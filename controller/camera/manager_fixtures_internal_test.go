@@ -79,7 +79,7 @@ var (
 	_                  = []string{videoAndAudioOffer, talkbackOffer, audioOnlyOffer, videoRefusedOffer, audioRefusedOffer, videoInactiveOffer, audioSendonlyOffer}
 )
 
-// statusErr is a device rejection carrying a Matter status
+// statusErr is the error for a camera's refusal with a status
 // (CameraStreamManagerTest.ts:95-100, matterjs-server at 0bd06f2).
 func statusErr(s contract.Status) error { return &interaction.StatusError{Status: s} }
 

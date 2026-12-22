@@ -181,8 +181,8 @@ func TestManagerUndeliverableUpdateParity(t *testing.T) {
 	})
 }
 
-// TestManagerFailedUpdateLifeParity: a failed update keeps its consent and
-// its place for 24 hours, silently (SoftwareUpdateManager.ts:1142-1214 at
+// TestManagerFailedUpdateLifeParity: 24 hours long a failed update stays in
+// its place with its consent, silently (SoftwareUpdateManager.ts:1142-1214 at
 // effbe2151).
 func TestManagerFailedUpdateLifeParity(t *testing.T) {
 	t.Parallel()

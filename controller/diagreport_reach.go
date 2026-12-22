@@ -207,7 +207,7 @@ func (rec *reachRecorder) addressOf(n *client.Node) (client.PeerAddress, bool) {
 	return a, ok
 }
 
-// forget drops the record of a node the registry decommissioned or
+// forget removes what is recorded for a node the registry decommissioned or
 // deleted, found by its peer address or, once that is cleared, by the
 // operational id last seen for its local id.
 func (rec *reachRecorder) forget(n *client.Node) {

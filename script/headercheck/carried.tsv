@@ -49,11 +49,6 @@ cluster/thermo/setpoints.go	matter.js	packages/node/src/behaviors/thermostat/The
 cluster/thermo/thermostat_server.go	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts
 controller/client/client_structure_jobs_parity_matterjs_test.go	matter.js	packages/node/src/node/client/ClientStructure.ts
 controller/client/export_test.go	matter.js	packages/node/src/node/client/ClientStructure.ts
-controller/facade_types.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts
-controller/ota.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts
-controller/software_updates.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts
-controller/softwareupdate/images.go	matter.js	packages/protocol/src/dcl/DclOtaUpdateService.ts
-controller/softwareupdate/types.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts
 device/base.go	matter.js	packages/model/src/logic/device-types/ModelLookups.ts
 diagreport/code_camera.go	matterjs-server	packages/ws-controller/src/types/WebSocketMessageTypes.ts
 endpoint/devicetype_subject.go	matter.js	packages/model/src/logic/device-types/DeviceTypeFacts.ts

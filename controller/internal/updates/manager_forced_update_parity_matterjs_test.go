@@ -179,12 +179,12 @@ func TestManagerRefusesAForcedUpdateParity(t *testing.T) {
 		// OtaTest.ts:4750
 		{
 			name:   "refuses a forced update to the version the node already runs, without changing anything",
-			target: testTarget(0), want: softwareupdate.ErrNotApplicable, reason: "not below the target",
+			target: testTarget(0), want: softwareupdate.ErrNotApplicable, reason: "already, the target is",
 		},
 		// OtaTest.ts:6720
 		{
 			name: "refuses a forced update to a version below the one the node runs, without changing anything", runs: 2,
-			target: testTarget(1), want: softwareupdate.ErrNotApplicable, reason: "not below the target",
+			target: testTarget(1), want: softwareupdate.ErrNotApplicable, reason: "already, the target is",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

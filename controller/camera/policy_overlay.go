@@ -15,20 +15,21 @@ type overlayBounds struct {
 	osd       overlayFlag
 }
 
-// overlaySupport says whether the camera advertises each overlay feature:
-// flagOn makes the allocate field mandatory, flagOff forbids it, and
-// flagUnstated means the feature map has not arrived and nothing is gated on
-// it. Mirrors matterjs-server
-// packages/ws-controller/src/camera/overlayPolicy.ts:15-22 at 0bd06f2.
+// overlaySupport is what the camera's feature map says of each overlay: with
+// flagOn an allocation must state the field, with flagOff it must not, and
+// with flagUnstated, before the map has arrived, either is let through.
+// Mirrors matterjs-server packages/ws-controller/src/camera/overlayPolicy.ts:15-22
+// at 0bd06f2.
 type overlaySupport struct {
 	watermark overlayFlag
 	osd       overlayFlag
 }
 
-// overlaySelection is resolveOverlays's answer: the overlays to send, or
-// the feature a caller demanded that the camera lacks (a capability
-// refusal, not a bound the ladder can relax). Mirrors matterjs-server
-// packages/ws-controller/src/camera/overlayPolicy.ts:24-27 at 0bd06f2.
+// overlaySelection is resolveOverlays's answer: the overlays to send, or the
+// overlay a caller insists on although the camera has no such feature; no
+// other stream configuration helps against that.
+// Mirrors matterjs-server packages/ws-controller/src/camera/overlayPolicy.ts:24-27
+// at 0bd06f2.
 type overlaySelection struct {
 	overlays overlayBounds
 	// unsupported is the feature the camera does not advertise; 0 when the
@@ -37,10 +38,10 @@ type overlaySelection struct {
 }
 
 // featureMapStated reports whether the camera's FeatureMap has arrived:
-// matter.js shows an empty map until the device reports it, and one of
-// Audio, Video and Snapshot is mandatory (§11.2.5, O.a+). Mirrors
-// matterjs-server packages/ws-controller/src/camera/devicePolicy.ts:13-19 at
-// 0bd06f2.
+// matter.js shows an empty map until the device reports it, and a camera has
+// at least one of Audio, Video and Snapshot (§11.2.5, O.a+).
+// Mirrors matterjs-server packages/ws-controller/src/camera/devicePolicy.ts:13-19
+// at 0bd06f2.
 func featureMapStated(features csdef.Feature) bool {
 	return features&(csdef.FeatureAudio|csdef.FeatureVideo|csdef.FeatureSnapshot) != 0
 }
@@ -75,12 +76,13 @@ func overlayField(stated, supported overlayFlag) overlayFlag {
 	}
 }
 
-// resolveOverlays decides the overlay fields of an allocation:
-// WatermarkEnabled and OSDEnabled must be present exactly when the feature
-// is advertised (conformance WMARK / OSD, §11.2.8.4, §11.2.8.8), and the
-// reference server answers INVALID_COMMAND otherwise. An unstated flag on a
-// supporting camera is sent as off, the §11.2.6.11 fallback. Mirrors
-// matterjs-server packages/ws-controller/src/camera/overlayPolicy.ts:36-52
+// resolveOverlays decides the overlay fields of an allocation. Each depends on
+// its feature: WatermarkEnabled is mandatory with WMARK and OSDEnabled with
+// OSD, and without the feature neither may be sent (§11.2.8.4, §11.2.8.8); the
+// reference server's answer to a wrong combination is INVALID_COMMAND. Where
+// the camera has the feature and the caller says nothing, off is sent, the
+// fallback of §11.2.6.11.
+// Mirrors matterjs-server packages/ws-controller/src/camera/overlayPolicy.ts:36-52
 // at 0bd06f2.
 func resolveOverlays(stated overlayBounds, support overlaySupport) overlaySelection {
 	if stated.watermark == flagOn && support.watermark == flagOff {
@@ -96,8 +98,8 @@ func resolveOverlays(stated overlayBounds, support overlaySupport) overlaySelect
 }
 
 // overlaysMatch reports whether a stream carrying carried serves a request
-// wanting wanted. An absent flag on the stream reads as off: the struct
-// reports it only when the feature is advertised (§11.2.6.11, §11.2.6.13).
+// wanting wanted. A stream of a camera without the feature has no such flag
+// (§11.2.6.11, §11.2.6.13), which counts as off.
 // Mirrors matterjs-server packages/ws-controller/src/camera/overlayPolicy.ts:54-64
 // at 0bd06f2.
 func overlaysMatch(carried, wanted overlayBounds) bool {

@@ -122,7 +122,7 @@ func TestOfferAnsweredWithoutSession(t *testing.T) {
 			f.respond = func(string) (any, error) { return nil, nil }
 			_, err := f.establish(t, datatype.EndpointNumber(psEndpoint), req)
 			var failure *StackError
-			if !errors.As(err, &failure) || !strings.Contains(err.Error(), "did not return a WebRTCSessionID") {
+			if !errors.As(err, &failure) || !strings.Contains(err.Error(), "without a WebRTCSessionID") {
 				t.Errorf("err = %v", err)
 			}
 			if calls := f.callsNow(); len(calls) != 1 || len(f.sessions()) != 0 {

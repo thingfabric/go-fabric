@@ -83,11 +83,11 @@ var pairProgressWant = []string{
 	"21.1 Subscribe started", "21.1 Subscribe succeeded",
 }
 
-// TestPairProgressAttestationFailure: a device whose attestation the
-// default policy rejects — the site's test Certification Declaration —
-// reports OperationalCredentials.DeviceAttestation failed with the error
-// Pair returns, and nothing after it (:438-462): no Subscribe 21.1
-// either.
+// TestPairProgressAttestationFailure: a device whose attestation the default
+// policy rejects — the site's test Certification Declaration — reports
+// OperationalCredentials.DeviceAttestation failed with the error Pair returns.
+// No step follows, not even Subscribe 21.1. In matter.js the error of a step
+// ends the flow as well (ControllerCommissioningFlow.ts:468-494 at effbe2151).
 func TestPairProgressAttestationFailure(t *testing.T) {
 	t.Parallel()
 	site, dev, c := siteController(t, fabrictest.Topology{}, nil)

@@ -8,20 +8,23 @@ import (
 	"strconv"
 )
 
-// pixelsPerMacroblock: a macroblock is 16x16 luma samples, which is how
-// H.264 states MaxFS and MaxMBPS. Mirrors matterjs-server
-// packages/ws-controller/src/camera/codecLevels.ts:17-18 at 0bd06f2.
+// pixelsPerMacroblock is the size of a macroblock in luma samples, 16 by 16;
+// H.264 counts MaxFS and MaxMBPS in macroblocks.
+// Mirrors matterjs-server packages/ws-controller/src/camera/codecLevels.ts:17-18
+// at 0bd06f2.
 const pixelsPerMacroblock = 256
 
-// bitsPerKilobit converts max-br and MaxBR, both in units of 1000 bits per
-// second (RFC 6184 §8.1, RFC 7798 §7.1). Mirrors matterjs-server
-// packages/ws-controller/src/camera/codecLevels.ts:19 at 0bd06f2.
+// bitsPerKilobit converts max-br and MaxBR to bits per second; their unit is
+// 1000 of those (RFC 6184 §8.1, RFC 7798 §7.1).
+// Mirrors matterjs-server packages/ws-controller/src/camera/codecLevels.ts:19
+// at 0bd06f2.
 const bitsPerKilobit = 1000
 
-// h264Level is one row of ITU-T H.264 (V15, 08/2021) Annex A, Table A-1
-// "Level limits": MaxMBPS (macroblocks per second), MaxFS (macroblocks) and
-// MaxBR (kbit/s). MaxBR is the Baseline/Main/Extended value (cpbBrVclFactor
-// 1000): the tighter bound, since High allows 1.25x.
+// h264Level is one row of the level limits in ITU-T H.264 (V15, 08/2021),
+// Table A-1 of Annex A. MaxFS is a number of macroblocks, MaxMBPS that number
+// per second, MaxBR a rate in kbit/s. The table's MaxBR applies to the
+// Baseline, Main and Extended profiles (cpbBrVclFactor 1000). High may have
+// 1.25 times as much, so for it the value is on the safe side.
 type h264Level struct {
 	maxMbps, maxFs, maxBr float64
 }
@@ -51,10 +54,11 @@ var h264LevelLimits = map[string]h264Level{
 	"6.2": {16711680, 139264, 800000},
 }
 
-// h264LevelIDCNames maps level_idc to its Table A-1 level. 11 is missing
-// because it means 1.1 or 1b depending on the profile; 9 is the other
-// spelling of 1b (H.264 §A.3.1). Mirrors matterjs-server
-// packages/ws-controller/src/camera/codecLevels.ts:49-73 at 0bd06f2.
+// h264LevelIDCNames has the Table A-1 level for a level_idc. Level 1b has two
+// spellings (H.264 §A.3.1): 9, which is here, and in some profiles 11. That is
+// 1.1 in the others, so h264LevelIDCNames leaves it out.
+// Mirrors matterjs-server packages/ws-controller/src/camera/codecLevels.ts:49-73
+// at 0bd06f2.
 var h264LevelIDCNames = map[int64]string{
 	9: "1b", 10: "1", 12: "1.2", 13: "1.3",
 	20: "2", 21: "2.1", 22: "2.2",
@@ -64,15 +68,17 @@ var h264LevelIDCNames = map[int64]string{
 	60: "6", 61: "6.1", 62: "6.2",
 }
 
-// constraintSet3Flag is constraint_set3_flag, the fourth flag in the
-// profile_iop byte (H.264 §7.3.2.1.1). Mirrors matterjs-server
-// packages/ws-controller/src/camera/codecLevels.ts:75-76 at 0bd06f2.
+// constraintSet3Flag is the bit of constraint_set3_flag in profile_iop (H.264
+// §7.3.2.1.1).
+// Mirrors matterjs-server packages/ws-controller/src/camera/codecLevels.ts:75-76
+// at 0bd06f2.
 const constraintSet3Flag = 0x10
 
-// h264Level1bProfiles: for profile_idc 66 (Baseline), 77 (Main) and 88
-// (Extended), level_idc 11 with constraint_set3_flag set is level 1b
-// (RFC 6184 §8.1); for any other profile it is 1.1. Mirrors matterjs-server
-// packages/ws-controller/src/camera/codecLevels.ts:78-82 at 0bd06f2.
+// h264Level1bProfiles are Baseline, Main and Extended, by profile_idc. In
+// these a level_idc of 11 is level 1b if constraint_set3_flag is set (RFC 6184
+// §8.1), and in all others level 1.1.
+// Mirrors matterjs-server packages/ws-controller/src/camera/codecLevels.ts:78-82
+// at 0bd06f2.
 var h264Level1bProfiles = map[int64]bool{66: true, 77: true, 88: true}
 
 var (
@@ -111,16 +117,17 @@ func h264ProfileLevelIDLimits(profileLevelID string) (videoCodecLimits, bool) {
 	}, true
 }
 
-// h265Level is MaxLumaPs from ITU-T H.265 (V5, 02/2018) Table A.8 and
-// MaxLumaSr from Table A.9. No bit rate: H.265 states MaxBR per tier, and
-// offers often leave the tier out.
+// h265Level is a level of ITU-T H.265 (V5, 02/2018): MaxLumaPs as in Table
+// A.8, MaxLumaSr as in Table A.9. MaxBR is missing, since it depends on the
+// tier and an offer need not name that.
 type h265Level struct {
 	maxLumaPs, maxLumaSr float64
 }
 
-// h265LevelLimits is Tables A.8 and A.9 keyed by general_level_idc (thirty
-// times the level number). Mirrors matterjs-server
-// packages/ws-controller/src/camera/codecLevels.ts:105-124 at 0bd06f2.
+// h265LevelLimits is Tables A.8 and A.9 by general_level_idc, which is 30
+// times the level.
+// Mirrors matterjs-server packages/ws-controller/src/camera/codecLevels.ts:105-124
+// at 0bd06f2.
 var h265LevelLimits = map[int64]h265Level{
 	30:  {36864, 552960},
 	60:  {122880, 3686400},
