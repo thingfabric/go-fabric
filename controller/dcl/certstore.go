@@ -637,7 +637,7 @@ func (s *CertificateStore) CDSigner(ctx context.Context, skid []byte) (*ecdsa.Pu
 	cancel()
 	if err != nil {
 		s.log.InfoContext(lctx, "dcl.certificates.cd_signer_fetch_failed", slog.String("skid", id), slog.Any("err", err),
-			slog.String("message", "The ledger did not answer for the CD signer "+id))
+			slog.String("message", "The ledger's answer for CD signer "+id+" did not come"))
 		return nil, false
 	}
 	for i := range certs {

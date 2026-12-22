@@ -307,7 +307,7 @@ func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLoo
 			return empty, nil
 		}
 		c.log.WarnContext(ctx, "dcl.revocation.lookup_failed", slog.String("akid", akid), slog.Any("err", err),
-			slog.String("message", "The ledger did not answer for the revocations of AKID "+akid))
+			slog.String("message", "No answer of the ledger on revocations of AKID "+akid+"; the next check asks again"))
 		return revocationLookup{}, err
 	}
 	// The ledger can answer with more than was asked: only CRLs of this issuer
