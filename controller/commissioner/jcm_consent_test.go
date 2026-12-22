@@ -8,6 +8,7 @@ import (
 	"errors"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/jcm"
@@ -206,9 +207,8 @@ func TestConsentEndsWhenTheFailSafeCannotBeKept(t *testing.T) {
 }
 
 // TestConsentAwaitsAReArmInFlight: when the stage ends while a periodic
-// re-arm waits for the device, the re-arm is cancelled and awaited before
-// askUserForConsent returns, so it overlaps neither the next step nor an
-// abort's disarm (Fable read F6).
+// re-arm waits for the device, the re-arm is cancelled, so the stage need not
+// wait for the device's answer (Fable read F6).
 func TestConsentAwaitsAReArmInFlight(t *testing.T) {
 	t.Parallel()
 	hold := make(chan struct{})
@@ -235,15 +235,42 @@ func TestConsentAwaitsAReArmInFlight(t *testing.T) {
 	result := make(chan stageEnd, 1)
 	go func() { result <- endOf(tr.askUserForConsent(ctx)) }()
 	eventually(t, "the re-arm started", f.armIntervalRunning)
-	ai := f.currentArmInterval()
 	holding.Store(true)
-	go clock.Advance(BTPIdleAliveInterval) // the fake clock runs the re-arm inside Advance
+	rearmed := make(chan struct{})
+	go func() {
+		defer close(rearmed)
+		clock.Advance(BTPIdleAliveInterval) // the fake clock runs the re-arm inside Advance
+	}()
 	<-held
 	cancel()
 	receive(t, "the stage to end", result)
-	if n := ai.active.Load(); n != 0 {
-		t.Fatalf("%d re-arm(s) still in flight when the stage returned", n)
-	}
+	receive(t, "the re-arm to end with the stage, the device still silent", rearmed)
+}
+
+// TestConsentEndsAfterTheReArm: the stage does not return before a re-arm in
+// flight has (Fable read F6).
+func TestConsentEndsAfterTheReArm(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		f, _, _, tr := consentFlow(t, waitingConsent(nil))
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		result := make(chan stageEnd, 1)
+		go func() { result <- endOf(tr.askUserForConsent(ctx)) }()
+		synctest.Wait()
+		ai := f.currentArmInterval()
+		ai.inflight.Add(1) // a re-arm in flight
+		cancel()
+		synctest.Wait()
+		select {
+		case r := <-result:
+			t.Errorf("the stage ended (%s) with a re-arm in flight", r.result)
+			ai.inflight.Done()
+		default:
+			ai.inflight.Done()
+			<-result
+		}
+	})
 }
 
 // TestConsentOnBLE: on BLE the re-arm timer runs already; the consent wait

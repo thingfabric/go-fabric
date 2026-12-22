@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -729,8 +728,6 @@ type armInterval struct {
 	stopped  bool
 	cancel   context.CancelFunc
 	inflight sync.WaitGroup
-	// active counts the re-arms in flight (what inflight waits for).
-	active atomic.Int32
 	// lapsed receives the cause once when the timer ends on its own.
 	lapsed chan error
 }
@@ -888,10 +885,8 @@ func (f *flow) scheduleArm(ctx context.Context, ai *armInterval) {
 		}
 		f.scheduleArm(ctx, ai)
 		ai.inflight.Add(1)
-		ai.active.Add(1)
 		f.mu.Unlock()
 		_, err := f.armFailsafe(ctx, max(f.defaultFailSafe, f.failSafeTimeLeft()))
-		ai.active.Add(-1)
 		ai.inflight.Done()
 		if err != nil && ctx.Err() == nil {
 			f.log.WarnContext(ctx, "matter.controller.commissioning.rearm_periodic_failed", slog.Any("err", err))
