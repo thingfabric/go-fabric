@@ -7035,7 +7035,7 @@
       "identifier": "TestPersistOnTheOtherStacksSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscriber_session_test.go",
-      "line": 904
+      "line": 915
     },
     {
       "package": "bridge",
@@ -7098,7 +7098,7 @@
       "identifier": "TestPrimingContentOnEitherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscriber_session_test.go",
-      "line": 481
+      "line": 490
     },
     {
       "package": "bridge",
@@ -8036,7 +8036,7 @@
       "identifier": "TestReportsOnTheOtherStacksSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscriber_session_test.go",
-      "line": 562
+      "line": 573
     },
     {
       "package": "bridge",
@@ -9261,7 +9261,7 @@
       "identifier": "TestStopDuringAReportOnTheOtherStacksSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscriber_session_test.go",
-      "line": 976
+      "line": 987
     },
     {
       "package": "bridge",
@@ -9541,7 +9541,7 @@
       "identifier": "TestSubscribeQuotaOnEitherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscriber_session_test.go",
-      "line": 441
+      "line": 448
     },
     {
       "package": "bridge",
@@ -9590,21 +9590,21 @@
       "identifier": "TestSubscriberSessionEnd",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscriber_session_test.go",
-      "line": 690
+      "line": 701
     },
     {
       "package": "bridge",
       "identifier": "TestSubscriberSessionEndsWhilePriming",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscriber_session_test.go",
-      "line": 935
+      "line": 946
     },
     {
       "package": "bridge",
       "identifier": "TestSubscriberSessionRefused",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscriber_session_test.go",
-      "line": 737
+      "line": 748
     },
     {
       "package": "bridge",
@@ -9793,7 +9793,7 @@
       "identifier": "TestSupersessionAcrossStacks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscriber_session_test.go",
-      "line": 793
+      "line": 804
     },
     {
       "package": "bridge",
