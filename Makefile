@@ -436,9 +436,9 @@ chipdm-check: ## run the CHIP data model cross-check against CHIP_ROOT; fails in
 chipcases-check: ## hold the certification family table to chip's Python cases at CHIP_TEST_IMAGE_COMMIT (CHIP_ROOT); fails instead of skipping without the checkout
 	GOFABRIC_CHIP_ROOT="$(abspath $(CHIP_ROOT))" GOFABRIC_CHIP_REQUIRED=1 $(GO) test -count=1 -run 'TestChipPythonCasesCovered|TestChipPythonCoverageSeeded|TestChipPyCaseID' -v ./internal/chiptool/
 
-.PHONY: pqc-examples-check
-pqc-examples-check: ## hold the ML-DSA attestation certificates the PQC tests mint to matter.js's examples at the schema pin (MATTERJS_DIR); fails instead of skipping without the clone
-	MATTERJS_DIR="$(abspath $(MATTERJS_DIR))" GOFABRIC_MATTERJS_REQUIRED=1 $(GO) test -count=1 -run 'TestPqcAnnexHCertificatesParityMatterJS' -v ./controller/attestation/
+.PHONY: pinned-examples-check
+pinned-examples-check: ## hold the certificates and setup data the tests carry in place of matter.js's to the originals at the schema pin (MATTERJS_DIR); fails instead of skipping without the clone
+	MATTERJS_DIR="$(abspath $(MATTERJS_DIR))" GOFABRIC_MATTERJS_REQUIRED=1 $(GO) test -count=1 -run 'TestPqcAnnexHCertificatesParityMatterJS|TestCertificatesPinnedSetParityMatterJS|TestQrCodeTlvDataPinnedParityMatterJS' -v ./controller/attestation/ ./secure/mattercert/ ./secure/setup/
 
 .PHONY: chipdm-report
 chipdm-report: ## rewrite the generated block of docs/chip-datamodel-crosscheck.md from CHIP_ROOT
@@ -789,7 +789,7 @@ workflow-lint: ## actionlint and zizmor over .github/workflows (pinned: ACTIONLI
 # What ci.yml runs, as make targets: `make ci` the guards that need no
 # network beyond the module proxy, `make ci-net` the five that read a clone
 # at a pinned commit (matter.js for cite-check, testparity-snapshot-check
-# and pqc-examples-check, matterjs-server for the first two, connectedhomeip
+# and pinned-examples-check, matterjs-server for the first two, connectedhomeip
 # for cite-check, chipdm-check and chipcases-check; MATTERJS_DIR,
 # MATTERJS_SERVER_DIR and CHIP_ROOT name them, `make chiptool-setup`
 # makes the last). Not in either, each for a reason script/requiredchecks
@@ -799,4 +799,4 @@ workflow-lint: ## actionlint and zizmor over .github/workflows (pinned: ACTIONLI
 ci: build build-32bit vet archcheck principles-check apidiff-check race lint cover-check bench-smoke reachability-check surface-check testparity-check bluez-check esphome-check wpasupplicant-check ble-wifi-light-check ## everything the pipeline runs offline (ci-net: the guards that read a pinned clone)
 
 .PHONY: ci-net
-ci-net: cite-check testparity-snapshot-check pqc-examples-check chipdm-check chipcases-check ## the pipeline's guards that read a clone at a pinned commit (matter.js and matterjs-server, connectedhomeip's data model and Python cases)
+ci-net: cite-check testparity-snapshot-check pinned-examples-check chipdm-check chipcases-check ## the pipeline's guards that read a clone at a pinned commit (matter.js and matterjs-server, connectedhomeip's data model and Python cases)

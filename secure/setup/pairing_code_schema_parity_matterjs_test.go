@@ -13,7 +13,10 @@ import (
 // Parity with matter.js packages/types/test/schema/PairingCodeSchemaTest.ts
 // and Base38SchemaTest.ts at 862ad75f: the QR and manual pairing codes, the
 // QR code's TLV data, assertValidPayloadIdentity, isValidPasscode and the
-// base38 codec. The vectors are the file's own; each case names its it.
+// base38 codec. The vectors are the file's own but for the two TLV
+// structures it takes from the specification, which are this module's
+// (TestQrCodeTlvDataPinnedParityMatterJS reads the originals); each case
+// names its it.
 // Not here (BD-Matter-SetupCodecShape): matter.js's decode(…, false) that
 // skips validation, the flowType a manual-code encode takes, and the TLV
 // data encoder — the Go decoders always validate, ManualCode is the
@@ -179,8 +182,8 @@ func TestQrCodeTlvDataParityMatterJS(t *testing.T) {
 	}
 	t.Run("encodes and decodes just serialNumber as string", func(t *testing.T) {
 		t.Parallel()
-		e, err := decode(t, "152C000A3132333435363738393018")
-		if err != nil || e.SerialNumber != "1234567890" || e.SerialNumberNumeric {
+		e, err := decode(t, "152C000A3430373138323235363318")
+		if err != nil || e.SerialNumber != "4071822563" || e.SerialNumberNumeric {
 			t.Fatalf("DecodeExtra = %+v, %v", e, err)
 		}
 	})
@@ -193,8 +196,8 @@ func TestQrCodeTlvDataParityMatterJS(t *testing.T) {
 	})
 	t.Run("encodes and decodes serial and vendor specific field with custom schema", func(t *testing.T) {
 		t.Parallel()
-		e, err := decode(t, "152C810656656E646F722C000A3132333435363738393018")
-		if err != nil || e.SerialNumber != "1234567890" || hex.EncodeToString(e.Vendor[0x81]) != "2c810656656e646f72" {
+		e, err := decode(t, "152C81065769646765742C000A3430373138323235363318")
+		if err != nil || e.SerialNumber != "4071822563" || hex.EncodeToString(e.Vendor[0x81]) != "2c8106576964676574" {
 			t.Fatalf("DecodeExtra = %+v, %v", e, err)
 		}
 	})

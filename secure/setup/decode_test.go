@@ -12,8 +12,8 @@ import (
 )
 
 // The vectors below are copied from matter.js
-// packages/types/test/schema/PairingCodeSchemaTest.ts; each cites its line
-// at 862ad75f.
+// packages/types/test/schema/PairingCodeSchemaTest.ts, but for the TLV tail
+// of TestQRCode_RoundTripWithTLVTail; each cites its line at 862ad75f.
 
 // qrVector is PairingCodeSchemaTest.ts:27-40 (QR_CODE, QR_CODE_DATA).
 var qrVector = Payload{
@@ -123,8 +123,9 @@ func TestQRCode_RoundTrip(t *testing.T) {
 
 func TestQRCode_RoundTripWithTLVTail(t *testing.T) {
 	t.Parallel()
-	// :258-276 — serial number and a vendor-specific field, from the spec.
-	raw := mustHex(t, "152C810656656E646F722C000A3132333435363738393018")
+	// The case of :258-276 — serial number and a vendor-specific field — on
+	// values of this module's own.
+	raw := mustHex(t, "152C81065769646765742C000A3430373138323235363318")
 	p := qrVector
 	p.Extra = &Extra{Raw: raw}
 	code, err := QRCode(p)
@@ -138,10 +139,10 @@ func TestQRCode_RoundTripWithTLVTail(t *testing.T) {
 	if got.Extra == nil || !bytes.Equal(got.Extra.Raw, raw) {
 		t.Fatalf("extra %+v", got.Extra)
 	}
-	if got.Extra.SerialNumber != "1234567890" || got.Extra.SerialNumberNumeric {
+	if got.Extra.SerialNumber != "4071822563" || got.Extra.SerialNumberNumeric {
 		t.Fatalf("serial %q", got.Extra.SerialNumber)
 	}
-	if v := got.Extra.Vendor[0x81]; !bytes.Equal(v, mustHex(t, "2C810656656E646F72")) {
+	if v := got.Extra.Vendor[0x81]; !bytes.Equal(v, mustHex(t, "2C8106576964676574")) {
 		t.Fatalf("vendor element %x", v)
 	}
 	// Re-encoding the decoded payload gives the same code.

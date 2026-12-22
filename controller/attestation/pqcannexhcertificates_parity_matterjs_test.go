@@ -7,12 +7,9 @@ import (
 	"bytes"
 	"crypto/x509"
 	"encoding/hex"
-	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"maps"
-	"os"
-	"os/exec"
 	"regexp"
 	"slices"
 	"strings"
@@ -20,7 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/internal/forward"
-	"thingfabric.dev/go-fabric/parity"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // annexHFile is matter.js's module of the nine example certificates.
@@ -29,57 +26,27 @@ const annexHFile = "packages/protocol/test/certificate/PqcAnnexHCertificates.ts"
 // annexHEntry is one certificate of annexHFile: its name and its PEM block.
 var annexHEntry = regexp.MustCompile("(?s)(\\w+): `(-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----)`")
 
-// annexHCerts reads the certificates of annexHFile from the matter.js
-// checkout at $MATTERJS_DIR, at the pin of parity/schema.json; missing says
-// what is not there when it cannot.
-func annexHCerts(t *testing.T) (ders map[string][]byte, missing string) {
-	t.Helper()
-	dir := os.Getenv("MATTERJS_DIR")
-	if dir == "" {
-		return nil, "MATTERJS_DIR is not set"
-	}
-	var s struct {
-		Matter struct {
-			SourceCommit string `json:"sourceCommit"`
-		} `json:"matter"`
-	}
-	if err := json.Unmarshal(parity.SchemaJSON(), &s); err != nil {
+// TestPqcAnnexHCertificatesParityMatterJS holds the certificates the PQC
+// tests mint (attestation.PQCExamples) to the nine matter.js's tests read:
+// the same names, the same shape, and the same verdicts in every case that
+// takes a certificate. Without the checkout it skips; under
+// GOFABRIC_MATTERJS_REQUIRED (make pinned-examples-check, in make ci-net) it
+// fails.
+func TestPqcAnnexHCertificatesParityMatterJS(t *testing.T) {
+	src, missing, err := paritytest.PinnedMatterJS(t.Context(), annexHFile)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Matter.SourceCommit == "" {
-		t.Fatal("parity/schema.json carries no matter.sourceCommit")
+	if missing != "" {
+		t.Skipf("not run, no matter.js checkout to read: %s; make pinned-examples-check runs it", missing)
 	}
-	if err := exec.CommandContext(t.Context(), "git", "-C", dir, "cat-file", "-e", s.Matter.SourceCommit+"^{commit}").Run(); err != nil { //nolint:gosec // a git read of the pinned commit
-		return nil, fmt.Sprintf("%s does not hold the pin %s: %v", dir, s.Matter.SourceCommit, err)
-	}
-	src, err := exec.CommandContext(t.Context(), "git", "-C", dir, "show", s.Matter.SourceCommit+":"+annexHFile).Output() //nolint:gosec // as above
-	if err != nil {
-		t.Fatalf("read %s at the pin: %v", annexHFile, err)
-	}
-	ders = map[string][]byte{}
+	ders := map[string][]byte{}
 	for _, m := range annexHEntry.FindAllSubmatch(src, -1) {
 		block, _ := pem.Decode(m[2])
 		if block == nil {
 			t.Fatalf("%s: no PEM", m[1])
 		}
 		ders[string(m[1])] = block.Bytes
-	}
-	return ders, ""
-}
-
-// TestPqcAnnexHCertificatesParityMatterJS holds the certificates the PQC
-// tests mint (attestation.PQCExamples) to the nine matter.js's tests read:
-// the same names, the same shape, and the same verdicts in every case that
-// takes a certificate. Without the checkout it skips; under
-// GOFABRIC_MATTERJS_REQUIRED (make pqc-examples-check, in make ci-net) it
-// fails.
-func TestPqcAnnexHCertificatesParityMatterJS(t *testing.T) {
-	ders, missing := annexHCerts(t)
-	if missing != "" {
-		if os.Getenv("GOFABRIC_MATTERJS_REQUIRED") != "" {
-			t.Fatalf("GOFABRIC_MATTERJS_REQUIRED is set, but there is no matter.js checkout to read: %s", missing)
-		}
-		t.Skipf("not run, no matter.js checkout to read: %s; make pqc-examples-check runs it", missing)
 	}
 	names := make([]string, 0, len(attestation.PQCExamples))
 	for _, a := range attestation.PQCExamples {

@@ -57,7 +57,7 @@ Prerequisites:
 
 `make help` lists the targets; `make ci` runs what the pipeline runs
 offline, `make ci-net` the five guards that read a clone at a pinned commit
-(`cite-check`, `testparity-snapshot-check`, `pqc-examples-check`,
+(`cite-check`, `testparity-snapshot-check`, `pinned-examples-check`,
 `chipdm-check`, `chipcases-check`). `TestMakeCIRunsWhatCIRuns`
 (`script/requiredchecks`) holds both to `ci.yml`; `test-32bit` (a Linux host)
 and `workflow-lint` (zizmor) stay outside them.
