@@ -174,7 +174,8 @@ func TestNodeServesTheTLSServers(t *testing.T) {
 		t.Fatalf("the node's TLS endpoint: %v", err)
 	}
 
-	// A transport holds the endpoint until its camera leaves the node.
+	// A transport holds the endpoint while its camera is away, and until it
+	// is forgotten.
 	conn := padef.TransportConfigurationStruct{ConnectionId: 1, TransportStatus: padef.TransportStatusInactive, TransportOptions: &opts, FabricIndex: 1}
 	if err := push.RestoreAttributes(context.Background(), specbase.Values{padef.AttrCurrentConnections: []padef.TransportConfigurationStruct{conn}}); err != nil {
 		t.Fatal(err)
@@ -191,7 +192,15 @@ func TestNodeServesTheTLSServers(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	if err := remove(); specserver.StatusOf(err) != contract.StatusInvalidInState {
+		t.Errorf("RemoveEndpoint while the camera is away: %v, want INVALID_IN_STATE", err)
+	}
+	if err := d.Act(func(n *node.Node) error {
+		return n.Aggregator().Forget(context.Background(), endpoint.StringKey("cam"))
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if err := remove(); err != nil {
-		t.Errorf("RemoveEndpoint once the camera left: %v", err)
+		t.Errorf("RemoveEndpoint once the camera is forgotten: %v", err)
 	}
 }

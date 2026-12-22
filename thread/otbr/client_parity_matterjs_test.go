@@ -13,8 +13,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/thread"
 	"thingfabric.dev/go-fabric/thread/otbr/otbrtest"
 )
@@ -573,4 +575,35 @@ func TestOtbrDecodeJSON(t *testing.T) {
 			t.Errorf("%q is the RLOC16 %#x", raw, n)
 		}
 	}
+}
+
+// TestClientTimeoutRunsOnItsClock: a request the border router does not answer
+// waits while Config.Clock stands, and ends once it passed the timeout.
+func TestClientTimeoutRunsOnItsClock(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		clk := clocktest.New(time.Unix(0, 0))
+		c, err := NewClient(Config{Host: "br.example", Timeout: time.Second, Clock: clk, HTTPClient: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			<-r.Context().Done()
+			return nil, r.Context().Err()
+		})}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		go func() {
+			_, err := c.Node(context.Background())
+			done <- err
+		}()
+		synctest.Wait()
+		select {
+		case err := <-done:
+			t.Fatalf("ended while the clock stood: %v", err)
+		default:
+		}
+		clk.Advance(time.Second)
+		if err := <-done; !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("after the timeout: %v", err)
+		}
+	})
 }

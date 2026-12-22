@@ -239,7 +239,7 @@
   {"file":"cluster/threadbr/management.go","noFile":27},
   {"file":"cluster/threadbr/management_chip_test.go","noFile":23},
   {"file":"cluster/tls/certificates.go","noFile":53},
-  {"file":"cluster/tls/client.go","noFile":27},
+  {"file":"cluster/tls/client.go","noFile":25},
   {"file":"cluster/tls/ids.go","noFile":1},
   {"file":"cluster/tls/tls_rules_test.go","noFile":38},
   {"file":"cluster/transition/ends_parity_matterjs_test.go","noFile":2},

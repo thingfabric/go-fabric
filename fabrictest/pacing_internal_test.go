@@ -228,3 +228,45 @@ func TestAFarStepWaitsForAWorkingGoroutine(t *testing.T) { //nolint:paralleltest
 		t.Errorf("the idle process waited %v for the far step", d)
 	}
 }
+
+// TestStoreCallsAndUnreadTimersHoldTheClock: a transaction on a controller's
+// store holds the site's clock past holdBudget, without a log line; so does a
+// timer whose time nobody received, up to the budget.
+func TestStoreCallsAndUnreadTimersHoldTheClock(t *testing.T) {
+	t.Parallel()
+	rec := &recordingTB{TB: t}
+	site := NewSite(rec, Options{Logger: slog.New(slog.DiscardHandler)})
+	db, err := site.openControllerDB(9, site.newGroup("controller 9"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const long = holdBudget + 200*time.Millisecond
+	ended := make(chan error, 1)
+	time.AfterFunc(long, func() { ended <- tx.Rollback() })
+	start := time.Now()
+	if err := site.Settle(pacingCtx(t)); err != nil {
+		t.Fatal(err)
+	}
+	if d := time.Since(start); d < long || rec.logs.Load() != 0 {
+		t.Errorf("settled after %v with %d logs, want the transaction's %v and none", d, rec.logs.Load(), long)
+	}
+	if err := <-ended; err != nil {
+		t.Fatal(err)
+	}
+
+	timer := site.Fake().NewTimer(time.Second)
+	defer timer.Stop()
+	if err := site.Step(pacingCtx(t), time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if rec.logs.Load() != 1 {
+		t.Errorf("%d logs for a timer nobody reads, want 1", rec.logs.Load())
+	}
+	if s := site.inflightString(); !strings.Contains(s, "not received") {
+		t.Errorf("in flight %q", s)
+	}
+}

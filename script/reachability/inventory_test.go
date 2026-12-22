@@ -131,10 +131,12 @@ const reachabilityUnreachedRatchet = 18
 // enums and bitmaps no field of their cluster has as its type — are reached
 // by the generated TestConstantsMatchTheDefinition. The class stays at 0,
 // so a generated annotation that returns is a visible change.
+// The mock/fake pattern 15 -> 16: clocktest.Fake.Unread, which TestUnread
+// and every fabrictest site call.
 var reachabilityWhitelistRatchet = map[string]int{
 	whitelistClassGenerated:         0,
 	whitelistClassHand:              2,
-	string(autoWhitelistMockPrefix): 15,
+	string(autoWhitelistMockPrefix): 16,
 }
 
 // reachabilityRedundantRatchet is the number of annotated identifiers a test

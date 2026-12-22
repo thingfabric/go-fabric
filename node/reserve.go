@@ -280,9 +280,9 @@ func (a *Aggregator) forgetKeys(ctx context.Context, keys, keep []string) error 
 		}
 	}
 	released := len(errs) == 0
-	errs = append(errs, a.n.nonVolatile.forget(ctx, keys))
+	gone := slices.DeleteFunc(slices.Clone(keys), func(k string) bool { return slices.Contains(keep, k) })
+	errs = append(errs, a.n.nonVolatile.forget(ctx, keys), a.n.dropTLSShares(ctx, gone))
 	if released {
-		gone := slices.DeleteFunc(slices.Clone(keys), func(k string) bool { return slices.Contains(keep, k) })
 		errs = append(errs, a.removeRecords(ctx, "", gone))
 	}
 	if err := errors.Join(errs...); err != nil {
@@ -462,7 +462,7 @@ func (a *Aggregator) eraseScope(ctx context.Context, scope string) error {
 		if err := a.n.persisted.release(ctx, rec.Key.String()); err != nil {
 			errs = append(errs, err)
 		}
-		errs = append(errs, eps.RemoveEndpoint(ctx, rec.Key))
+		errs = append(errs, a.n.dropTLSShares(ctx, []string{rec.Key.String()}), eps.RemoveEndpoint(ctx, rec.Key))
 	}
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("node: retire %s: %w", scope, err)

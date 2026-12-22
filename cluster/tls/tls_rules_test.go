@@ -295,7 +295,7 @@ func TestProvisionEndpointRules(t *testing.T) {
 	upd.EndpointId = spec.ValueOf[uint16](42)
 	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, upd) // instance :309-311
 	wantStatus(t, "unknown endpoint", err, contract.StatusNotFound)
-	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, 2); err != nil {
+	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, 2); err != nil {
 		t.Fatal(err)
 	}
 	_, err = m.MatterInvoke(ctx, tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id}) // instance :352, Core §14.5.7.5
@@ -310,19 +310,19 @@ func TestProvisionEndpointRules(t *testing.T) {
 	}
 	_, err = m.MatterInvoke(ctx, tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id})
 	wantStatus(t, "in use after the update", err, contract.StatusInvalidInState)
-	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, -5); err != nil { // instance :426
+	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, -5); err != nil { // instance :426
 		t.Fatal(err)
 	}
-	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, 127); err != nil {
+	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, 127); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, 127); err != nil {
+	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, 127); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, 2); !errors.Is(err, tls.ErrReferenceCount) { // instance :420-421
+	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, 2); !errors.Is(err, tls.ErrReferenceCount) { // instance :420-421
 		t.Fatal(err)
 	}
-	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), 99, 1); !errors.Is(err, tls.ErrNoEndpoint) {
+	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), 99, 1); !errors.Is(err, tls.ErrNoEndpoint) {
 		t.Fatal(err)
 	}
 	for i := range 9 {
@@ -361,7 +361,7 @@ func TestPersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := provisionEndpoint(t, m, provisionRequest(caid))
-	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, 3); err != nil {
+	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, 3); err != nil {
 		t.Fatal(err)
 	}
 	c2, err := tls.NewCertificateManagement(context.Background(), ccfg)
@@ -378,8 +378,8 @@ func TestPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e, ok := m2.ProvisionedEndpoint(datatype.FabricIndex(testFabric), id); !ok || e.ReferenceCount != 0 {
-		t.Fatalf("the restored endpoint %+v, %v: want it, counted by nobody yet", e, ok)
+	if e, ok := m2.ProvisionedEndpoint(datatype.FabricIndex(testFabric), id); !ok || e.ReferenceCount != 3 {
+		t.Fatalf("the restored endpoint %+v, %v: want it in use as it was saved", e, ok)
 	}
 	// A failed save keeps the table as it was and answers FAILURE.
 	st.failSet = true
@@ -454,3 +454,70 @@ func TestClientManagementInstallsItsChecker(t *testing.T) {
 		t.Fatalf("over a configured Checker: %v, want ErrDependencyChecker", err)
 	}
 }
+
+// TestEndpointSharesAreKeptByHolder: a restarted server refuses to remove an
+// endpoint before its holder is back; the holder then replaces its own share
+// and leaves the others'; a refused save and a count past 255 change nothing.
+func TestEndpointSharesAreKeptByHolder(t *testing.T) {
+	ctx, fabric := context.Background(), datatype.FabricIndex(testFabric)
+	st := &mapStore{}
+	certs, err := tls.NewCertificateManagement(ctx, tls.CertificateManagementConfig{MaxRootCertificates: 5, MaxClientCertificates: 5, Port: &mockKeys{invalid: map[string]bool{}}, Store: st, Key: "root"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	caid := provisionRoot(t, certs, testCertificate(t, 1))
+	open := func() *tls.ClientManagement {
+		t.Helper()
+		m, err := tls.NewClientManagement(ctx, tls.ClientManagementConfig{MaxProvisioned: 5, Certificates: lookupOnly{certs}, Store: st, Key: "root"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	m := open()
+	id := provisionEndpoint(t, m, provisionRequest(caid))
+	count := func(m *tls.ClientManagement) uint8 {
+		t.Helper()
+		e, ok := m.ProvisionedEndpoint(fabric, id)
+		if !ok {
+			t.Fatal("the endpoint is gone")
+		}
+		return e.ReferenceCount
+	}
+	hold := func(m *tls.ClientManagement, holder string, n uint8) error {
+		return m.HoldEndpoints(ctx, holder, []tcldef.EndpointUse{{FabricIndex: fabric, EndpointID: id, Count: n}, {FabricIndex: fabric, EndpointID: id + 1, Count: 1}})
+	}
+	if err := errors.Join(hold(m, "one", 2), hold(m, "two", 3)); err != nil || count(m) != 5 {
+		t.Fatalf("two holders: %v, count %d", err, count(m))
+	}
+	m = open()
+	_, err = m.MatterInvoke(peer(fabric), tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id})
+	wantStatus(t, "RemoveEndpoint after a restart", err, contract.StatusInvalidInState)
+	if err := hold(m, "one", 1); err != nil || count(m) != 4 {
+		t.Errorf("one is back with one use: %v, count %d", err, count(m))
+	}
+	if err := m.MutateEndpointReferenceCount(ctx, "one", fabric, id, -5); err != nil || count(m) != 3 {
+		t.Errorf("one takes more than it has: %v, count %d; want two's share", err, count(m))
+	}
+	if err := hold(m, "one", 253); !errors.Is(err, tls.ErrReferenceCount) || count(m) != 3 {
+		t.Errorf("past 255: %v, count %d", err, count(m))
+	}
+	st.failSet = true
+	if err := m.HoldEndpoints(ctx, "two", nil); err == nil || count(m) != 3 {
+		t.Errorf("a refused save: %v, count %d", err, count(m))
+	}
+	if err := hold(m, "two", 3); err != nil {
+		t.Errorf("an unchanged share was saved: %v", err)
+	}
+	st.failSet = false
+	if err := m.HoldEndpoints(ctx, "two", nil); err != nil {
+		t.Fatal(err)
+	}
+	_, err = m.MatterInvoke(peer(fabric), tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id})
+	wantStatus(t, "RemoveEndpoint once nobody holds it", err, contract.StatusSuccess)
+}
+
+// lookupOnly takes the checker of every server built on it.
+type lookupOnly struct{ *tls.CertificateManagement }
+
+func (lookupOnly) SetDependencyChecker(tcmdef.DependencyChecker) error { return nil }

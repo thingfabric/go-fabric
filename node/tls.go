@@ -7,7 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
+	"strconv"
 
 	tlscertificatemanagement "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
 	tlsclientmanagement "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
@@ -155,46 +155,59 @@ func (c *Config) tlsLevelErrors() []error {
 // tlsAttacher is a cluster server that takes the node's TLS lookups: the
 // PushAvStreamTransport server (cluster/camera PushTransport).
 type tlsAttacher interface {
-	AttachTLS(endpoints padef.TLSEndpoints, certificates padef.TLSCertificates)
-	ReleaseTLS()
+	AttachTLS(holder string, endpoints padef.TLSEndpoints, certificates padef.TLSCertificates)
 }
 
 // attachTLS hands the root's TLS servers to the push transports of the
-// topology t and releases those only the topology before had: a camera that
-// left holds no TLS endpoint, and one built anew for it counts its transports
-// itself. Without node TLS nothing changes.
-func (n *Node) attachTLS(before, t *endpoint.Topology) {
+// topology as its endpoints join, each under its endpoint's stable key;
+// without node TLS nothing changes. A camera that leaves keeps its share of
+// the TLS endpoints, as the node keeps its transports for its return
+// ([Aggregator.Remove]); [Node.dropTLSShares] ends it. One that is back
+// without the cluster holds nothing.
+func (n *Node) attachTLS(ctx context.Context, t *endpoint.Topology) {
 	certs, client := n.root.TLSCertificateManagement, n.root.TLSClientManagement
 	if certs == nil || client == nil {
 		return
 	}
-	now := tlsAttachers(t)
-	for _, a := range now {
-		a.AttachTLS(client, certs)
-	}
-	for _, a := range tlsAttachers(before) {
-		stays := func(b tlsAttacher) bool { return comparableValue(b) && b == a }
-		if comparableValue(a) && !slices.ContainsFunc(now, stays) {
-			a.ReleaseTLS()
-		}
-	}
-}
-
-// tlsAttachers are the servers of t that take the node's TLS lookups.
-func tlsAttachers(t *endpoint.Topology) []tlsAttacher {
-	if t == nil {
-		return nil
-	}
-	var out []tlsAttacher
 	for _, ep := range t.Endpoints {
 		if ep == nil {
 			continue
 		}
+		attached := false
 		for _, srv := range endpoint.ClusterServers(ep) {
 			if a, ok := srv.(tlsAttacher); ok {
-				out = append(out, a)
+				a.AttachTLS(tlsHolder(ep), client, certs)
+				attached = true
 			}
 		}
+		if !attached {
+			// A refused save leaves the share, which the next assembly ends.
+			_ = client.HoldEndpoints(context.WithoutCancel(ctx), tlsHolder(ep), nil)
+		}
 	}
-	return out
+}
+
+// tlsHolder names ep in the TLS endpoints' counts: its stable key, or "@" and
+// its number without one, as its nonvolatile values are kept.
+func tlsHolder(ep *endpoint.Endpoint) string {
+	if key, ok := keyString(ep.SourceKey); ok {
+		return key
+	}
+	return "@" + strconv.FormatUint(uint64(ep.ID), 10)
+}
+
+// dropTLSShares ends the shares of endpoints that left for good — a
+// [Aggregator.Forget], a retired partition: their transports are erased with
+// them, and nothing else would let an administrator remove the TLS endpoints
+// they used.
+func (n *Node) dropTLSShares(ctx context.Context, keys []string) error {
+	client := n.root.TLSClientManagement
+	if client == nil {
+		return nil
+	}
+	var errs []error
+	for _, key := range keys {
+		errs = append(errs, client.HoldEndpoints(ctx, key, nil))
+	}
+	return errors.Join(errs...)
 }

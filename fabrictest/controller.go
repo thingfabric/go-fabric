@@ -172,7 +172,7 @@ func (s *Site) AddController(opts ControllerOptions) *Controller {
 	}
 	c := &Controller{site: s, index: s.index(), opts: opts}
 	c.group = s.newGroup("controller " + strconv.Itoa(c.index))
-	db, err := s.openControllerDB(c.index)
+	db, err := s.openControllerDB(c.index, c.group)
 	if err != nil {
 		s.tb.Fatalf("fabrictest: controller %d: %v", c.index, err)
 	}

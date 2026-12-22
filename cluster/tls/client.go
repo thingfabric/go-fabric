@@ -159,11 +159,6 @@ func NewClientManagement(ctx context.Context, cfg ClientManagementConfig) (*Clie
 	if err := m.rec.validate(m.key); err != nil {
 		return nil, err
 	}
-	// The counts are of this process: whoever uses an endpoint counts itself
-	// again when it starts (Core §14.5.4.2).
-	for i := range m.rec.Endpoints {
-		m.rec.Endpoints[i].ReferenceCount = 0
-	}
 	m.ids.next = m.rec.Next
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		tcldef.CmdProvisionEndpoint: m.provision,
@@ -196,7 +191,7 @@ func endpointStruct(e endpointEntry) tcldef.TLSEndpointStruct {
 	}
 	return tcldef.TLSEndpointStruct{
 		EndpointId: e.EndpointID, Hostname: bytes.Clone(e.Hostname), Port: e.Port, Caid: e.CAID,
-		Ccdid: ccdid, ReferenceCount: e.ReferenceCount, FabricIndex: e.Fabric,
+		Ccdid: ccdid, ReferenceCount: uint8(e.references()), FabricIndex: e.Fabric, //nolint:gosec // G115: at most 255 (hold, validate)
 	}
 }
 
@@ -261,38 +256,71 @@ func (m *ClientManagement) ProvisionedEndpoint(fabricIndex datatype.FabricIndex,
 }
 
 // MutateEndpointReferenceCount implements [tcldef.Host]: delta moves the
-// count, never below 0; past 255 is [ErrReferenceCount]. The node's
-// PushAvStreamTransport servers count their transports with it. The counts
-// start at 0 with the server, so a host's own user of an endpoint counts itself
-// at every start. Mirrors chip's
-// example delegate (tls-client-management-instance.cpp:410-432).
+// holder's share, never below 0; a ReferenceCount past 255 is
+// [ErrReferenceCount]. The node's PushAvStreamTransport servers count their
+// transports with it. Mirrors chip's example delegate
+// (tls-client-management-instance.cpp:410-432), which keeps one number without
+// holders.
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the save and the
 // change's observers see it, and the call is not abortable.
-func (m *ClientManagement) MutateEndpointReferenceCount(ctx context.Context, fabricIndex datatype.FabricIndex, endpointID uint16, delta int8) error {
-	call := ctx
-	ctx = hostcall.Enter(ctx)
-	var err error
-	m.locked(func() {
+func (m *ClientManagement) MutateEndpointReferenceCount(ctx context.Context, holder string, fabricIndex datatype.FabricIndex, endpointID uint16, delta int8) error {
+	return m.changeShares(ctx, func() (bool, error) {
 		i := m.index(fabricIndex, endpointID)
 		if i < 0 {
-			err = ErrNoEndpoint
+			return false, ErrNoEndpoint
+		}
+		e := &m.rec.Endpoints[i]
+		return true, e.hold(holder, max(int(e.Holders[holder])+int(delta), 0)) // :418-426
+	})
+}
+
+// HoldEndpoints implements [tcldef.Host]: uses are all the endpoints holder
+// uses, in place of what it held before. One that is not provisioned is left
+// out; a ReferenceCount past 255 is [ErrReferenceCount] and changes nothing,
+// as a refused save does. An unchanged share is not saved again.
+//
+// ctx is the host's, as MutateEndpointReferenceCount's.
+func (m *ClientManagement) HoldEndpoints(ctx context.Context, holder string, uses []tcldef.EndpointUse) error {
+	return m.changeShares(ctx, func() (changed bool, err error) {
+		for i := range m.rec.Endpoints {
+			e := &m.rec.Endpoints[i]
+			n := 0
+			for _, u := range uses {
+				if u.FabricIndex == e.Fabric && u.EndpointID == e.EndpointID {
+					n += int(u.Count)
+				}
+			}
+			if n == int(e.Holders[holder]) {
+				continue
+			}
+			if err := e.hold(holder, n); err != nil {
+				return false, err
+			}
+			changed = true
+		}
+		return changed, nil
+	})
+}
+
+// changeShares runs change under mu, saves the table when it reports one and
+// publishes the list; an error of either leaves the table as it was.
+func (m *ClientManagement) changeShares(ctx context.Context, change func() (bool, error)) error {
+	call := ctx
+	ctx = hostcall.Enter(ctx)
+	var changed bool
+	var err error
+	m.locked(func() {
+		prev := cloneEndpoints(m.rec)
+		if changed, err = change(); err != nil {
+			m.rec = prev
 			return
 		}
-		prev := cloneEndpoints(m.rec)
-		e := &m.rec.Endpoints[i]
-		if -int(delta) <= int(e.ReferenceCount) { // :418
-			if int(delta)+int(e.ReferenceCount) > 255 { // :420-421
-				err = ErrReferenceCount
-				return
-			}
-			e.ReferenceCount = uint8(int(e.ReferenceCount) + int(delta)) //nolint:gosec // 0..255, checked above
-		} else {
-			e.ReferenceCount = 0 // :426
+		if changed {
+			err = m.commitLocked(ctx, prev)
 		}
-		err = m.commitLocked(ctx, prev)
 	})
-	if err != nil {
+	if err != nil || !changed {
 		return err
 	}
 	m.publishFor(ctx, call)
@@ -396,7 +424,7 @@ func (m *ClientManagement) provisionLocked(ctx context.Context, fabric datatype.
 		if i < 0 { // :309-311
 			return 0, spec.Errorf(contract.StatusNotFound, "TlsClientManagement: endpoint %d not found", req.EndpointId.Value)
 		}
-		entry.EndpointID, entry.ReferenceCount = req.EndpointId.Value, m.rec.Endpoints[i].ReferenceCount
+		entry.EndpointID, entry.Holders = req.EndpointId.Value, m.rec.Endpoints[i].Holders
 		m.rec.Endpoints[i] = entry
 	}
 	if err := m.commitLocked(ctx, prev); err != nil {
@@ -458,7 +486,7 @@ func (m *ClientManagement) remove(ctx context.Context, fields any) (any, error) 
 		case i < 0: // :350
 			err = spec.Errorf(contract.StatusNotFound, "TlsClientManagement: endpoint %d not found", req.EndpointId)
 			return
-		case m.rec.Endpoints[i].ReferenceCount != 0: // :352
+		case m.rec.Endpoints[i].references() != 0: // :352
 			err = spec.Errorf(contract.StatusInvalidInState, "TlsClientManagement: endpoint %d is in use", req.EndpointId)
 			return
 		}

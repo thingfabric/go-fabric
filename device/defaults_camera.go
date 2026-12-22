@@ -178,7 +178,7 @@ func newPushTransportServer(b defaultBuild) (contract.ClusterServer, error) {
 	}
 	cfg := camera.PushTransportConfig{
 		Features: padef.Feature(b.opts.Features), Port: d.PushTransportPort,
-		TLSEndpoints: d.TLSEndpoints, TLSCertificates: d.TLSCertificates,
+		TLSEndpoints: d.TLSEndpoints, TLSCertificates: d.TLSCertificates, TLSHolder: b.key,
 		Clock: b.clock,
 	}
 	if av, ok := b.sibling(csdef.ClusterID).(*camera.AvStream); ok {

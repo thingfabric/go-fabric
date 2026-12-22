@@ -552,9 +552,12 @@ fabric (`RESOURCE_EXHAUSTED`) and a certificate the port judges invalid
 (`DYNAMIC_CONSTRAINT_ERROR`), and keeps a certificate an endpoint names
 (`INVALID_IN_STATE`); an endpoint a user counts (`MutateEndpointReferenceCount`,
 as each push transport does) is not removed (`INVALID_IN_STATE`), and a second
-`ProvisionEndpoint` of it keeps the count. The counts start at 0 with the
-process: push transports count themselves again when the node hands their
-server the TLS servers, and a host's own user of an endpoint does the same. A peer reads the certificate lists with
+`ProvisionEndpoint` of it keeps the count. Each user has a share under
+its own name, a camera under its stable key, stored with the endpoint: it is in
+use from the start, before its camera is added again. A camera removed from the
+node keeps its share as it keeps its transports; `Aggregator.Forget` ends both.
+A host that counts a user of its own ends its share with
+`HoldEndpoints(ctx, holder, nil)`. A peer reads the certificate lists with
 the certificates only over a session that carries Large Messages (TCP);
 over UDP or BLE each entry carries its id and fabric alone, as the
 specification requires and chip encodes it

@@ -132,7 +132,7 @@ unit removes the line with the row.
 | BD-chip-Thermostat-Events | `ThermostatServer.ts:262` at `effbe2151`: implemented in matter.js behind a forward gate, not released — the model's events are emitted (`#setupEvents`, `:2070` ff.) only with the forward feature `thermostat-events`, and `initialize` throws otherwise (`:262-266`; class doc `:175-189`) (presence: the gate line, which goes when matter.js releases the feature; owner decision 291 keeps this row open as ahead of matter.js's forward gate; reconciled in pin-lift unit P4-A) | `packages/node/src/behaviors/thermostat/ThermostatServer.ts` | `"        if (this.features.events && !Specification.isForwardFeatureEnabled(\"thermostat-events\")) {"` | matter.js `ThermostatServer.ts:2074-2251` at `db91886c` (`#setupEvents`, `#setupSetpointChange`, `#setupLocalTemperatureChange`; `:2070`, `:2134`, `:2174` at `effbe2151`); the entry is `BD-chip-Thermostat-Events` | yes |
 | BD-matterjs-server-CameraStreamManagement | `camera-controller.ts:133` mandates the requestor as the device type's whole server set — matter.js's controller-side camera surface is the WebRtcTransportRequestor and nothing above it (absence: the tree at the pin holds six WebRTC behaviour files and one test under `packages/node`, no stream management) | `packages/node/src/devices/camera-controller.ts` | `"export const server = { mandatory: { WebRtcTransportRequestor: WebRtcTransportRequestorServer } };"` | matterjs-server `packages/ws-controller/src/camera/CameraStreamManager.ts`, `streamPolicy.ts`, `sdpConstraints.ts`, `sessionRegistry.ts` at 0bd06f2; connectedhomeip `WebRTCTransportProviderCluster.cpp` at 6170af84 for the provider's rules | no |
 | BD-chip-JointFabricDatastore-RulesInServer | `JointFabricDatastoreServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/joint-fabric-datastore/JointFabricDatastoreServer.ts` | `"export class JointFabricDatastoreServer extends JointFabricDatastoreBehavior {}"` | connectedhomeip `src/app/server/JointFabricDatastore.cpp` at `043d5633` (the refresh :546-1711, the operations :1738-3328, the sync queue :2855-2906), `JointFabricDatastore.h` (the capacities :683-688, the delegate :305-441, the queue bound :303), `src/app/clusters/joint-fabric-datastore-server/joint-fabric-datastore-server.cpp` (the 20 commands :294-786), tests `src/app/server/tests/TestJointFabricDatastore.cpp`, `examples/jf-admin-app/jfa-common/src/JFADatastoreSync.cpp` (the merge of one binding into the endpoint's list :1710-1748) | no |
-| BD-chip-JointFabricAdministrator-RulesInServer | `JointFabricAdministratorServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/joint-fabric-administrator/JointFabricAdministratorServer.ts` | `"export class JointFabricAdministratorServer extends JointFabricAdministratorBehavior {}"` | connectedhomeip `src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp` at `043d5633` (the handlers :190-760), `JCMAttemptOwner.h` (one joint commissioning per node, a limit Core §11.25.6.9 does not have and chip gives as its example's; here it ends with the joined fabric), `JCMCommissionee.{h,cpp}`, `src/app/server/JointFabricAdministrator.h`, `src/credentials/jcm/` (`TrustVerification.cpp`, `VendorIdVerificationClient.cpp`), tests `joint-fabric-administrator-server/tests/TestJCMCommissionee.cpp`, `TestJCMAttemptOwner.cpp`, `src/credentials/tests/jcm/` | no |
+| BD-chip-JointFabricAdministrator-RulesInServer | `JointFabricAdministratorServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/joint-fabric-administrator/JointFabricAdministratorServer.ts` | `"export class JointFabricAdministratorServer extends JointFabricAdministratorBehavior {}"` | connectedhomeip `src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp` at `043d5633` (the handlers :190-760; one joint commissioning per node, a limit chip gives as its example's, :111-113, and Core §11.25.6.9 does not have; here it ends with the joined fabric), `JCMAttemptOwner.h`, `JCMCommissionee.{h,cpp}`, `src/app/server/JointFabricAdministrator.h`, `src/credentials/jcm/` (`TrustVerification.cpp`, `VendorIdVerificationClient.cpp`), tests `joint-fabric-administrator-server/tests/TestJCMCommissionee.cpp`, `TestJCMAttemptOwner.cpp`, `src/credentials/tests/jcm/` | no |
 | BD-chip-JCM-Commissioner | `ControllerCommissioningFlow.ts:604-611` at `db91886c` runs `OperationalCredentials.Certificates` right after `OperationalCredentials.DeviceAttestation`, no Joint Commissioning step between (absence: the two step pushes, :601-613) | `packages/protocol/src/peer/ControllerCommissioningFlow.ts` | `"name: \"OperationalCredentials.DeviceAttestation\",\n            stepLogic: () => this.#deviceAttestation(),\n        });\n\n        this.commissioningSteps.push({\n            stepNumber: 11, // includes 11-13"` | connectedhomeip `src/controller/jcm/DeviceCommissioner.cpp` at `6170af84` (:45-550), `src/controller/jcm/AutoCommissioner.{h,cpp}` (the read paths `.h:56-66`), `src/controller/AutoCommissioner.cpp:522-531` (the stage after attestation), tests `src/controller/tests/jcm/TestJCMCommissioner.cpp` | no |
 | BD-Matter-SurfaceChange-ConfigurationVersion | `BasicInformationServer.ts:35-37` leaves the "when" to the application: the version is "seeded to 1 and constrained to only ever increase", and the application bumps it "with `increaseConfigurationVersion`" (`:132`); the only production caller at the pin is the bridged-to-root coupling, `BridgedDeviceBasicInformationServer.ts:86` | `packages/node/src/behaviors/basic-information/BasicInformationServer.ts` | `"node's configuration changes in a way clients should detect, bump it with {@link increaseConfigurationVersion},"` | this module: concept v11 §C.9, ADR 0030 decision 6, wave S4 — the node persists each endpoint's effective surface next to its ConfigurationVersion and raises the bridged and the root ConfigurationVersion (one change, matter.js's coupling) when the surface of a returning endpoint differs (`node/surface_stability.go`) | no |
 | BD-chip-FailSafeOfTheAccessingFabric | `OperationalCredentialsServer.ts:602-604` reads the one `failsafeContext` without asking for whose fabric it was armed (presence) | `packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts` | `"get #failsafeContext() {\n        return this.env.get(DeviceCommissioner).failsafeContext;\n    }"` | connectedhomeip `src/app/FailSafeContext.h:76-79` at `6170af84` (`IsFailSafeArmed(accessingFabricIndex)`), its callers `OperationalCredentialsCluster.cpp:341, :472, :760`, `ThreadBorderRouterManagementCluster.cpp:212`, `joint-fabric-administrator-server.cpp:325, :369`, `NetworkCommissioningCluster.cpp:155-172, :380, :568, :609` | no |
@@ -5416,20 +5416,25 @@ By design. Test roots enter through `attestation.Trust`'s own option
 
 ### BD-Matter-Switch-LockAsMutexAndOutbox — a switch input is applied when it is decided
 
-matter.js's `SwitchBaseServer` decides an input at once and applies the
-result later: `#applyQueuedResults` and `resetState` take the switch state
-lock, which another transaction may hold
-(`packages/node/src/behaviors/switch/SwitchServer.ts:88-95`, `:104-105`,
-`:192-217` at `effbe2151`). `cluster/switch` decides and applies an input
-under one mutex; its events and position changes leave through one outbox,
-in the order of the inputs, with no lock held.
+matter.js's `SwitchBaseServer` applies most inputs where it decides them. A
+debounced position, a LongPress and a MultiPressComplete it decides at once and
+applies later, under the switch state lock, which another transaction may hold
+(`packages/node/src/behaviors/switch/SwitchServer.ts:88-95`, `:153-157`,
+`:353`, `:366` at `effbe2151`); `resetState` takes the lock too (`:104-105`).
+`cluster/switch` decides and applies every input under one mutex; its events
+and position changes leave through one outbox, in the order of the inputs, with
+no lock held.
 
-Two of the 69 cases of `SwitchServerTest.ts` therefore expect something
-else (`TestSwitchServerResetState`): a reset waits for nothing, and it takes
-back no debounced position decided before it, which matter.js drops while
-its write still waits for the lock (`:98-119`, the results cleared). Where
-the test holds the lock to put an input between a decision and its reaction,
-the port puts it into the delivery of the decision's events.
+Five of the 69 cases of `SwitchServerTest.ts` see the difference. Three are
+ported with another order (`TestSwitchServerDebounce`): in the ones at `:573`
+and `:677` only the raw position's place in the sequence moves, which is no
+Matter attribute; in the one at `:618` CurrentPosition goes 0, 1, 2 where
+matter.js goes from 0 to 2, because a direct write there supersedes the
+debounced one still waiting for the lock (`SwitchServer.ts:184`). The events
+are the same. Two `resetState` cases are not ported: at `:3419` the reset waits
+for the lock, here for nothing; at `:3477` it drops a debounced position decided
+before it (the results cleared, `:109`), which here is applied by then.
+`TestSwitchServerResetState` holds what the module does in their place.
 
 By design: in the Go server no other transaction can hold a switch's state,
 so there is nothing to wait for.
@@ -7109,11 +7114,16 @@ replaces the one of 2026-10-28 for the model's cluster status EndpointInUse).
 Pinned by `tls/client_chip_test.go` (chip's 16 cases) and
 `cluster/tls:TestProvisionEndpointRules`.
 
-A ReferenceCount is this process's: a restored endpoint starts at 0 and each
-user counts itself again, so the value is the number of its users after a
-restart as well (Core §14.5.4.2). chip keeps the stored count and raises it
-(`BD-chip-PushAvStreamTransport-RulesInServer`). Pinned by
-`cluster/tls:TestPersistence`.
+An endpoint's ReferenceCount is the sum of its holders' shares, stored with
+the endpoint: each PushAvStreamTransport server has one, named by its device's
+stable key. RemoveEndpoint therefore refuses an endpoint in use from the first
+moment after a restart, and a camera that comes back, however late, replaces
+its own share (`HoldEndpoints`) instead of adding to it. chip stores one number
+without holders and raises it (`BD-chip-PushAvStreamTransport-RulesInServer`).
+A share outlives the removal of its device from the node, as the device's
+stored transports do, and ends with them: at `Aggregator.Forget` and
+`RetirePartition`. Pinned by `cluster/tls:TestEndpointSharesAreKeptByHolder`
+and `node:TestNodeServesTheTLSServers`.
 
 Review II, phase 4 (2026-11-14): connectedhomeip's
 `examples/all-clusters-app/all-clusters-common/src/tls-client-management-instance.cpp`
@@ -7238,7 +7248,7 @@ certification cases).
 
 Review II, phase 6a (R2-P6-sec-1602, owner decision 150), read again at `043d5633`: ModifyPushTransport runs the transport options' constraint checks, the stream checks and, since that commit, the TLS endpoint's as at the allocation, whose certificates the port gets anew (`PushAVStreamTransportLogic.cpp:1445`, `:1480`, `:1499`). Allocate's URL-form, stream-usage, zone-id, segment-duration, bandwidth and pre-roll checks are still not run on the new options, as in chip's HandleModifyPushTransport (`:1430-1563`); the connection keeps its fabric. The port doc says so (`PushTransportPort`, generated from `script/clustergen/ports_camera.go`).
 
-A transport is counted on its TLS endpoint, as in chip (`:285-294`, `:327-384`, `:1331-1376`, `:1506-1558` at `043d5633`): up before the camera allocates it or moves it to another endpoint, down when it leaves, not for a removed fabric, whose endpoints leave with it. Each camera counts its restored transports once when it gets the TLS servers, on counts that start at 0, so an endpoint two cameras use has the sum of both (Core §14.5.4.2); chip raises the stored count to each camera's own number, which gives the larger of the two and leaves a stored count that is too high (`:327-384`). A camera that leaves the node's topology counts its transports off; chip's shutdown was not read (unverified). What the count tells the TLS server's observers waits until the camera's command released its lock (`internal/hostcall.TellLater`). Pinned by `cluster/camera/push_reference_test.go` and `node:TestNodeServesTheTLSServers`.
+A transport is counted on its TLS endpoint, as in chip (`:285-294`, `:327-384`, `:1331-1376`, `:1506-1558` at `043d5633`): up before the camera allocates it or moves it to another endpoint, down when it leaves, not for a removed fabric, whose endpoints leave with it. Each camera states the transports it restored as its share when it gets the TLS servers, so an endpoint two cameras use has the sum of both (Core §14.5.4.2); chip raises the stored count to each camera's own number, which gives the larger of the two and leaves a stored count that is too high (`:327-384`). The shares are `BD-chip-TlsClientManagement-RulesInServer`'s. What the count tells the TLS server's observers waits until the camera's command released its lock (`internal/hostcall.TellLater`). Pinned by `cluster/camera/push_reference_test.go` and `node:TestNodeServesTheTLSServers`.
 
 Review II, close-out C3 (R2-C2-err-1602, decision 534): when a table
 refuses an entry the port has already created, the server undoes it at the

@@ -24,7 +24,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
-	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -162,7 +161,7 @@ func (s *Site) addDevice(topo Topology, base *node.Config) *Device {
 	} else if s.opts.StoreOnDisk {
 		path := filepath.Join(s.dir, "device"+strconv.Itoa(d.index)+".db")
 		var err error
-		if db, err = store.OpenSQLite(path); err != nil {
+		if db, err = openStore(d.group, path); err != nil {
 			s.tb.Fatalf("fabrictest: device store: %v", err)
 		}
 		d.store = node.StoreDB{DB: db}
