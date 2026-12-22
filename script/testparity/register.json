@@ -4736,7 +4736,7 @@
         "cluster/switch:TestSwitchServerMSMSRNotMSLMSM",
         "cluster/switch:TestSwitchServerResetState"
       ],
-      "reason": "All 69 cases in the ten describes are ported one to one onto cluster/switch on a clocktest.Fake: the validators, debounce, the latching switch, the momentary switch with and without release, long press and multi press, the action switch, and resetState with the switch state lock.",
+      "reason": "All 69 cases in the ten describes are ported one to one onto cluster/switch on a clocktest.Fake: the validators, debounce, the latching switch, the momentary switch with and without release, long press and multi press, the action switch, and resetState. The Go server applies an input when it decides it, so no case holds the switch state lock; two resetState cases expect what follows from that (BD-Matter-Switch-LockAsMutexAndOutbox).",
       "snapshotSha": "2d2fce0f4c31c1f2382221e0f30e9033d1babefd"
     },
     {
