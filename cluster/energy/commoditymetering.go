@@ -7,7 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
+	"slices"
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -102,12 +102,11 @@ func (s *CommodityMeteringServer) SetMaximumMeteredQuantities(ctx context.Contex
 	return tx.SetAttributes(contract.OriginHostSet, specbase.Values{commtr.AttrMaximumMeteredQuantities: *maximum})
 }
 
-// SetMeteredQuantity records MeteredQuantity
-// (CommodityMeteringCluster.cpp:173-200): nil is null; a list needs a
-// non-null MaximumMeteredQuantities and may not be longer; an entry's
-// TariffComponentIDs are copied up to 128 (CopyMeteredQuantityEntry,
-// :122-129). An equal list changes nothing, and a refused one leaves the
-// attribute as it was.
+// SetMeteredQuantity records MeteredQuantity; nil is null. A list equal to the
+// stored one changes nothing and is not checked. Any other needs a non-null
+// MaximumMeteredQuantities and may not be longer; of an entry's
+// TariffComponentIDs the first 128 are kept. A refused list leaves the
+// attribute as it was (CommodityMeteringCluster.cpp:173-200 at 043d5633).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.
@@ -118,6 +117,10 @@ func (s *CommodityMeteringServer) SetMeteredQuantity(ctx context.Context, quanti
 	defer s.mu.Unlock()
 	if quantities == nil {
 		return tx.SetAttributes(contract.OriginHostSet, specbase.Values{commtr.AttrMeteredQuantity: nil})
+	}
+	stored, _ := s.Value(commtr.AttrMeteredQuantity)
+	if old, ok := stored.([]commtr.MeteredQuantityStruct); ok && slices.EqualFunc(old, quantities, equalMeteredQuantity) {
+		return nil
 	}
 	v, _ := s.Value(commtr.AttrMaximumMeteredQuantities)
 	maximum, ok := v.(uint16)
@@ -135,10 +138,11 @@ func (s *CommodityMeteringServer) SetMeteredQuantity(ctx context.Context, quanti
 		}
 		out[i] = commtr.MeteredQuantityStruct{TariffComponentIds: append([]uint32{}, ids...), Quantity: q.Quantity}
 	}
-	if old, _ := s.Value(commtr.AttrMeteredQuantity); reflect.DeepEqual(old, out) {
-		return nil
-	}
 	return tx.SetAttributes(contract.OriginHostSet, specbase.Values{commtr.AttrMeteredQuantity: out})
+}
+
+func equalMeteredQuantity(a, b commtr.MeteredQuantityStruct) bool {
+	return a.Quantity == b.Quantity && slices.Equal(a.TariffComponentIds, b.TariffComponentIds)
 }
 
 // SetMeteredQuantityTimestamp records MeteredQuantityTimestamp, in Matter
