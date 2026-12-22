@@ -59,8 +59,7 @@ import (
 // (matter.js smoke-co-alarm-device.element.ts).
 const DeviceTypeSmokeCoAlarm datatype.DeviceTypeID = 0x0076
 
-// alarming reports whether the state is Warning or Critical, the two states
-// whose entry every alarm event reports
+// alarming is the condition of the alarm events
 // (smoke-co-alarm-cluster.resource.ts:124, :133, :142-143 at effbe2151).
 func alarming(a sdef.AlarmStateEnum) bool {
 	return a == sdef.AlarmStateWarning || a == sdef.AlarmStateCritical

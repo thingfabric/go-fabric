@@ -224,10 +224,10 @@ func scope(heat bool) string {
 	return "Cool"
 }
 
-// assertLimitWithinAbs is matter.js #assertLimitWithinAbs
-// (ThermostatServer.ts:1345-1352 at effbe2151): the user may not set a
-// setpoint limit past the absolute limits of its mode; no neighbour is moved
-// for it, the write is CONSTRAINT_ERROR, as in chip's ChangeLimits.
+// assertLimitWithinAbs answers CONSTRAINT_ERROR to a written limit outside
+// [absMin, absMax]; the reconcile comes after it. Mirrors matter.js
+// #assertLimitWithinAbs (ThermostatServer.ts:1345-1352 at effbe2151) and
+// chip's ChangeLimits.
 func (st *setpointState) assertLimitWithinAbs(heat bool, v int) error {
 	if m := st.mode(heat); v < m.absMin || v > m.absMax {
 		return spec.Errorf(contract.StatusConstraintError, "%sSetpointLimit %d outside the absolute limits [%d, %d]", scope(heat), v, m.absMin, m.absMax)
@@ -357,13 +357,12 @@ func (st *setpointState) reconcile(changed datatype.AttributeID) error {
 	return nil
 }
 
-// reconcileInitial repairs a configuration that breaks the setpoint
-// invariants. One side is kept, heating, or cooling on a server without HEAT:
+// reconcileInitial runs the reconcile of a write over the configuration, as
+// if one side had been written, heating, or cooling on a server without HEAT:
 // its user limits and occupied setpoint and MinCoolSetpointLimit are the
-// "changed" set, so the other side moves first. It returns the violation
-// found ("" when the configuration was valid) and the adjustments as "key
-// before -> after"; an error when a violation remains. Mirrors matter.js
-// effbe2151
+// "changed" set. It returns the violation found ("" when the configuration
+// was valid) and the adjustments as "key before -> after"; an error when a
+// violation remains. Mirrors matter.js effbe2151
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:1474-1501
 // (#reconcileInitialSetpoints). The changed set names the kept side's
 // unoccupied setpoint too; without OCC it takes no part ([setpointState]

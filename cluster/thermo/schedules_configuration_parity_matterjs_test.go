@@ -115,15 +115,12 @@ func TestParityMatterJS_SchedulesConfigurationTest(t *testing.T) {
 func TestParityMatterJS_SchedulesConfigurationTest_Remote(t *testing.T) {
 	t.Run("declines a remote write outside an atomic write when the application configured no schedules", func(t *testing.T) {
 		p := schedulesThermostatPair(t, schedulesConfig(5, nil))
-		// Quality T: outside an atomic write, no client's write of Schedules
-		// passes.
 		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule()}), contract.StatusInvalidInState, contract.StatusInvalidInState)
 		if got := p.srv.Schedules(); len(got) != 0 {
 			t.Fatalf("schedules %+v, want none", got)
 		}
 
-		// Control: the thermostat serves the attribute, and the atomic write
-		// takes the same value.
+		// Control: inside an atomic write.
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
 		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule()}), contract.StatusSuccess, contract.StatusSuccess)
 		p.atomic(t, p.pair, commitWrite, schedulesAttribute)

@@ -352,9 +352,8 @@ func (n *NativeSource) stopDriven(ctx context.Context, req lvldef.StopRequest) e
 	return n.stop(ctx)
 }
 
-// stopWithOnOffDriven is StopWithOnOff as the server drives it: as Stop,
-// without the gate, as matter.js's stopWithOnOff leaves Options out of
-// account (LevelControlServer.ts:571-580 at effbe2151).
+// stopWithOnOffDriven is [NativeSource.stopDriven] without the gate. Mirrors
+// matter.js stopWithOnOff (LevelControlServer.ts:571-580 at effbe2151).
 func (n *NativeSource) stopWithOnOffDriven(ctx context.Context, _ lvldef.StopRequest) error {
 	return n.stop(ctx)
 }

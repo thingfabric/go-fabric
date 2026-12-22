@@ -14,11 +14,10 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// LocalInstant is the current time in the two forms the schedules have:
-// matter.js LockSchedule.LocalInstant (LockSchedule.ts:86-95). For YearDay's
-// LocalStartTime and LocalEndTime it is in epoch seconds of the lock's local
-// clock, read without its offset; for WeekDay's Start/EndHour and Minute it
-// is the hour and minute on that clock.
+// LocalInstant is a time on the lock's clock in the units of the schedules:
+// EpochS for YearDay, whose LocalStartTime and LocalEndTime count local time
+// as if it were UTC, MinuteOfDay and DayOfWeek for WeekDay. Mirrors matter.js
+// LockSchedule.LocalInstant (LockSchedule.ts:86-95).
 type LocalInstant struct {
 	EpochS      int64
 	MinuteOfDay int
@@ -57,9 +56,9 @@ func matchesYearDay(y store.DoorLockYearDaySchedule, now LocalInstant) bool {
 	return now.EpochS >= int64(y.LocalStartTime) && now.EpochS <= int64(y.LocalEndTime)
 }
 
-// IsAccessGranted reports whether a user has access at this moment by its
-// schedules; a user type that is not schedule-restricted always has. Mirrors
-// matter.js LockSchedule.isAccessGranted (LockSchedule.ts:129-167).
+// IsAccessGranted applies the schedules of userIndex among weekDay and
+// yearDay to now; only the two schedule-restricted user types can be refused.
+// Mirrors matter.js LockSchedule.isAccessGranted (LockSchedule.ts:129-167).
 func IsAccessGranted(userType lockdef.UserTypeEnum, userIndex uint16, weekDay []store.DoorLockWeekDaySchedule,
 	yearDay []store.DoorLockYearDaySchedule, now LocalInstant,
 ) bool {

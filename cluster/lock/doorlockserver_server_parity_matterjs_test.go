@@ -45,8 +45,8 @@ func TestDoorLockServerParity(t *testing.T) {
 
 	t.Run("refuses SetCredential naming an OperationType its constraint omits", func(t *testing.T) {
 		f := createLock(t, nil)
-		// A request with a user of its own: no seeded record, whichever
-		// fabric owns it, matters here (DoorLockServerTest.ts:343).
+		// UserIndex null: SetCredential adds a user
+		// (DoorLockServerTest.ts:343).
 		req := addPin(2, "9876", noUser)
 
 		req.OperationType = lockdef.DataOperationTypeClear
@@ -142,8 +142,7 @@ func TestDoorLockServerParity(t *testing.T) {
 		if refused.Status != statusInvalidCommand {
 			t.Errorf("refused %d, want INVALID_COMMAND", refused.Status)
 		}
-		// 10 is the last index there is, so the next one is null
-		// (DoorLockServerTest.ts:563-564).
+		// createLock supports 10 PIN users (DoorLockServerTest.ts:563-564).
 		if n := nextIndex(refused.NextCredentialIndex); n != nil || refused.NextCredentialIndex == nil {
 			t.Errorf("next %v (present %v), want null", n, refused.NextCredentialIndex != nil)
 		}
@@ -265,8 +264,7 @@ func TestDoorLockServerParity(t *testing.T) {
 	t.Run("reports DUPLICATE ahead of a malformed user field", func(t *testing.T) {
 		f := createLock(t, nil)
 		f.setCredential(addPin(1, "1234", user1))
-		// A duplicate is found before the user fields are looked at, as in
-		// the CHIP SDK (DoorLockServerTest.ts:811).
+		// Both rules are broken here (DoorLockServerTest.ts:811).
 		both := addPin(2, "1234", user1)
 		both.UserStatus = spec.ValueOf(lockdef.UserStatusOccupiedEnabled)
 		if got := f.setCredential(both); got.Status != statusDuplicate {

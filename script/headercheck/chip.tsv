@@ -52,6 +52,7 @@ cluster/jointfabric/jcm_attempt.go	src/app/clusters/joint-fabric-administrator-s
 cluster/jointfabric/jcm_attempt_chip_test.go	src/app/clusters/joint-fabric-administrator-server/tests/TestJCMAttemptOwner.cpp,src/app/clusters/joint-fabric-administrator-server/tests/TestJCMCommissionee.cpp
 cluster/jointfabric/review2_p6_test.go	src/app/server/tests/TestJointFabricDatastore.cpp
 cluster/measurement/temperature_parity_test.go	src/app/clusters/temperature-measurement-server/TemperatureMeasurementCluster.cpp
+cluster/modebase/modebase_server.go	examples/all-clusters-app/all-clusters-common/src/rvc-modes.cpp
 cluster/netinfra/threaddir_chip_test.go	src/app/clusters/thread-network-directory-server/tests/TestThreadNetworkDirectoryCluster.cpp
 cluster/netinfra/wifimgmt.go	src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.cpp,src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.h
 cluster/netinfra/wifimgmt_chip_test.go	src/app/clusters/wifi-network-management-server/tests/TestWiFiNetworkManagementCluster.cpp

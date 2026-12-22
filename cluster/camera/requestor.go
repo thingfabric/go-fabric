@@ -25,10 +25,9 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// EarlySignalHoldTime bounds the wait of a signal whose session is not
-// registered: counted from the signal's arrival, and only as long as its peer
-// is held ([Requestor.HoldUnknownSignals]). Mirrors matter.js
-// WebRtcTransportRequestorServer.ts:24 (EARLY_SIGNAL_HOLD_TIME).
+// EarlySignalHoldTime is matter.js's EARLY_SIGNAL_HOLD_TIME
+// (WebRtcTransportRequestorServer.ts:24): [Requestor.HoldUnknownSignals]
+// keeps no signal longer.
 const EarlySignalHoldTime = 5 * time.Second
 
 // RequestorConfig carries the construction parameters of a [Requestor].
@@ -49,13 +48,11 @@ type RequestorConfig struct {
 // This file ports parts of matter.js
 // packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:26-48.
 //
-// The host registers a session with [Requestor.UpsertSession] as soon as the
-// provider named the id, from when on the peer's commands pass, and removes
-// it with [Requestor.RemoveSession] when it tears the stream down; End
-// removes it on the peer's side. While the host asks a provider for a new
-// session, it keeps a [Requestor.HoldUnknownSignals] hold for that provider,
-// so the signalling that arrives before the provider's response waits for the
-// registration instead of being refused. An End's removal, and a fabric's
+// CurrentSessions is the host's to keep: [Requestor.UpsertSession],
+// [Requestor.RemoveSession]; only the peer's End and the removal of its
+// fabric take a session out without it. A new session's signalling can
+// overtake the response that names its id, which is what
+// [Requestor.HoldUnknownSignals] is for. An End's removal, and a fabric's
 // ([Requestor.MatterDropFabric]), waits for the Offer, Answer and
 // IceCandidates calls at the port, so the port sees no signal for a session
 // after its End; a port that blocks in one of them holds back meanwhile every
@@ -174,14 +171,12 @@ func (r *Requestor) Sessions() []wrdef.WebRTCSessionStruct {
 	return deepcopy.Each(r.sessions)
 }
 
-// UpsertSession registers or updates a session the host has with a peer,
-// which appears in CurrentSessions; before it the peer's signalling is
-// refused, or held ([Requestor.HoldUnknownSignals]) and delivered once the
-// registration is stored. A session with the same [wrdef.SessionKey] is
-// replaced in place. The deprecated VideoStreamId and AudioStreamId carry the
-// first entry of VideoStreams and AudioStreams, null without one. The table
-// is held to the attribute's schema; a session it refuses is an error and
-// changes nothing. Mirrors matter.js
+// UpsertSession stores a session in CurrentSessions, in place of the one with
+// its [wrdef.SessionKey] if there is one, and then delivers the signals held
+// for it ([Requestor.HoldUnknownSignals]). The deprecated VideoStreamId and
+// AudioStreamId carry the first entry of VideoStreams and AudioStreams, null
+// without one. The table is held to the attribute's schema; a session it
+// refuses is an error and changes nothing. Mirrors matter.js
 // WebRtcTransportRequestorServer.ts:193-207.
 //
 // It must not be called from the server's own change notification.
@@ -221,32 +216,29 @@ func removeKey(sessions []wrdef.WebRTCSessionStruct, key wrdef.SessionKey) ([]wr
 	return slices.DeleteFunc(sessions, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == key }), true
 }
 
-// HoldUnknownSignals holds the signalling of a provider — fabricIndex's node
-// peerNodeID — for session ids the requestor does not track yet. The host
-// takes the hold while it asks the provider for a new session: the id is the
-// provider's to choose, and an Offer, Answer, IceCandidates or End with it
-// can overtake the SolicitOffer or ProvideOffer response that names it.
+// HoldUnknownSignals makes the signals of fabricIndex's node peerNodeID wait
+// whose session CurrentSessions does not have. A host needs it around a
+// SolicitOffer or ProvideOffer without a session id.
 //
-// While a hold for the peer exists, no signal of it that names an unknown
-// session is refused at once: it waits, also one that comes late for an ended
-// session. It is delivered once its session's registration is stored. Without
-// a registration it is refused (NOT_FOUND, and the [wrdef.RequestorRefusals]
-// report) once no hold for the peer exists, or [EarlySignalHoldTime] after
-// the signal arrived. A waiting signal releases its CASE session's turn, so
-// the peer's other messages on that session are handled meanwhile. Signals
-// held for one session are delivered without an order among them once it is
-// registered: an IceCandidates may reach the port before the Offer it belongs
-// to, and a held End may remove the session before a held Offer, which is
-// then refused NOT_FOUND. matter.js does not order one session's events
-// either (WebRtcTransportRequestorServer.ts:427-428; the test comment
+// Such a signal, one for an ended session included, waits for the first of
+// three: its session is stored, which delivers it; the peer's last hold is
+// released, or [EarlySignalHoldTime] is over, which refuse it (NOT_FOUND, and
+// the [wrdef.RequestorRefusals] report). A waiting signal releases its CASE
+// session's turn, so the peer's other messages on that session are handled
+// meanwhile. Signals held for one session are delivered without an order
+// among them once it is registered: an IceCandidates may reach the port
+// before the Offer it belongs to, and a held End may remove the session
+// before a held Offer, which is then refused NOT_FOUND. matter.js does not
+// order one session's events either
+// (WebRtcTransportRequestorServer.ts:427-428; the test comment
 // WebRtcTransportRequestorServerTest.ts:1337-1338).
 //
-// The host takes the hold before it sends the request and calls release when
-// the registration was tried, but before it ends a failed session at the
-// provider: what waits for that session is then refused without delay. Each
-// call is its own hold; release is idempotent, and only its first call can
-// end a wait. [Requestor.MatterClose] ends every hold taken before it; a hold
-// taken afterwards holds again.
+// release comes after the attempt to register the session. After a failed
+// attempt it comes before the host's EndSession as well, or the signals of
+// the failed session would wait for [EarlySignalHoldTime]. Each call is its
+// own hold; release is idempotent, and only its first call can end a wait.
+// [Requestor.MatterClose] ends every hold taken before it; a hold taken
+// afterwards holds again.
 //
 // Mirrors matter.js WebRtcTransportRequestorServer.ts:101-115
 // (holdUnknownSignals; its doc :59-101), with the holds ended by

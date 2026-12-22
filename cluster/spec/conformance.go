@@ -142,8 +142,7 @@ func (c Conformance) applicability(ctx FeatureContext, deprecatedIsOptional bool
 				provisional = true
 				continue
 			}
-			// A trailing "D" says that a later revision drops the element;
-			// what holds today stands before it.
+			// The "D" itself decides nothing.
 			if node.Op == schema.ConfDeprecated && i == len(c.Args)-1 {
 				continue
 			}

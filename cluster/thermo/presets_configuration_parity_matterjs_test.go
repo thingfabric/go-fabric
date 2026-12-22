@@ -68,8 +68,6 @@ func TestParityMatterJS_PresetsConfigurationTest(t *testing.T) {
 		p := commissionedThermostat(t, func(*fabrictest.Site) thermo.ThermostatConfig { return unconfiguredPresets() })
 		ctx := parityCtx(t)
 
-		// Quality T: outside an atomic write, no client's write of Presets
-		// passes.
 		statuses, err := p.writePresets(ctx, p.pair, []tdef.PresetStruct{newPreset()})
 		if err != nil {
 			t.Fatal(err)
@@ -81,8 +79,7 @@ func TestParityMatterJS_PresetsConfigurationTest(t *testing.T) {
 			t.Fatalf("presets %+v, want none", got)
 		}
 
-		// Control: the thermostat serves the attribute, and the atomic write
-		// takes the same value.
+		// Control: inside an atomic write.
 		if _, err := p.atomicRequest(ctx, p.pair, beginWrite, []datatype.AttributeID{presetsAttribute}, timeoutMs(5000)); err != nil {
 			t.Fatal(err)
 		}
@@ -127,8 +124,7 @@ func TestParityMatterJS_PresetsConfigurationTest(t *testing.T) {
 		preset := newPreset()
 		cfg := thermostatConfig(5, []tdef.PresetStruct{preset})
 		_, _, srv := onlineThermostat(t, cfg)
-		// The issued handles go into a copy; the host's own configuration
-		// stays as it wrote it.
+		// The server writes nothing into cfg.
 		if !preset.PresetHandle.Null || !cfg.Presets[0].PresetHandle.Null {
 			t.Errorf("configured preset given a handle: %+v", cfg.Presets[0])
 		}

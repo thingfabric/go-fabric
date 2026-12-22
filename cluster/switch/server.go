@@ -518,9 +518,9 @@ func (s *Server) event(ctx context.Context, id datatype.EventID, payload any) {
 	s.push(delivery{ctx: ctx, kind: changeEvent, event: id, payload: payload})
 }
 
-// decidePosition is what a change from previousPosition to position means:
-// its events, and the timers that begin or end with it. Mirrors matter.js
-// SwitchServer.ts:230-326.
+// decidePosition is matter.js's #decidePosition (SwitchServer.ts:230-326). It
+// reads previousPosition and position with the server's press state, queues
+// the events and starts or stops the two timers.
 func (s *Server) decidePosition(ctx context.Context, previousPosition, position uint8) {
 	if s.ls {
 		// A latching switch reports each change of position
@@ -532,13 +532,10 @@ func (s *Server) decidePosition(ctx context.Context, previousPosition, position 
 	neutral := s.neutralPosition
 	isPressed := position != neutral
 
-	// From one pressed position to another, a joystick's move for example:
-	// the press goes on, no new one begins (SwitchServer.ts:243-244).
+	// Pressed before and pressed now (SwitchServer.ts:243-244).
 	isMove := isPressed && previousPosition != neutral
 
-	// Whether this is a press of its own: not while a long press lasts, and
-	// for an action switch only at the start of a cycle
-	// (SwitchServer.ts:248-251).
+	// SwitchServer.ts:248-251.
 	var isNewPress bool
 	if s.as {
 		isNewPress = !isMove && !s.multiPressSequenceActive
@@ -573,11 +570,10 @@ func (s *Server) decidePosition(ctx context.Context, previousPosition, position 
 			s.currentIsLongPress = false
 			s.currentLongPressPosition = -1
 		case isMove && (s.as || s.currentIsLongPress):
-			// The move reports no InitialPress, so the long-press timer runs
-			// on with the press (SwitchServer.ts:285-287).
+			// The timer is left alone (SwitchServer.ts:285-287).
 			s.currentLongPressPosition = int(position)
 		default:
-			// A new press starts the timer anew (SwitchServer.ts:288-296).
+			// SwitchServer.ts:288-296.
 			s.longPressTimer.stop()
 			s.currentIsLongPress = false
 			s.currentLongPressPosition = int(position)
@@ -628,10 +624,9 @@ func (s *Server) countFurtherPress(ctx context.Context, position uint8) {
 	}
 }
 
-// handleLongPress runs when one press has lasted the long-press delay.
-// Mirrors matter.js SwitchServer.ts:343-354: a LongPress begins a cycle, so
-// there is none for a later press of a multi-press sequence, where the hold
-// is one more press.
+// handleLongPress is the long-press timer's end. After a first press it
+// reports LongPress and closes the multi-press sequence; in a later press of
+// a sequence it does nothing. Mirrors matter.js SwitchServer.ts:343-354.
 func (s *Server) handleLongPress(ctx context.Context) {
 	position := s.currentLongPressPosition
 	if position < 0 || s.currentNumberOfPresses > 1 {

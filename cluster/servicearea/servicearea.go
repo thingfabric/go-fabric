@@ -49,9 +49,9 @@
 // device, here the host's [sa.Skipper].
 //
 // EstimatedEndTime has quality Q; its reports follow the shouldEmit matter.js
-// installs (initialize, ServiceAreaServer.ts:57-71): at once when null or 0
-// is the old or the new value or when it decreases, otherwise through the
-// quiet throttle ([cluster.Quieter]).
+// installs (initialize, ServiceAreaServer.ts:57-71): a decrease and a change
+// from or to 0 or null go out at once, the others through the quiet throttle
+// ([cluster.Quieter]).
 package servicearea
 
 import (

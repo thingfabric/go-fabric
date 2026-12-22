@@ -372,9 +372,8 @@ func (s *ThermostatServer) followSystemModeLocked(mode tdef.SystemModeEnum) bool
 	return true
 }
 
-// localTemperatureChangeInterval separates two LocalTemperatureChange events
-// at least. Mirrors matter.js ThermostatServer.ts:50 at effbe2151
-// (LOCAL_TEMPERATURE_CHANGE_INTERVAL).
+// localTemperatureChangeInterval is matter.js's
+// LOCAL_TEMPERATURE_CHANGE_INTERVAL (ThermostatServer.ts:50 at effbe2151).
 const localTemperatureChangeInterval = 60 * time.Second
 
 // defaultLocalTemperatureChangeThreshold is the threshold without

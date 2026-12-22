@@ -299,10 +299,9 @@ func (s *DoorLockServer) ownerOf(credType uint8, index uint16) *uint16 {
 	return nil
 }
 
-// requestMatchesUseCase mirrors matter.js DoorLockServer.ts:1375-1401: user
-// fields belong to the SetCredential use case of § 5.2.10.20 that adds a user
-// with the credential, and to no other, but for the programming PIN, which is
-// modified with UserType ProgrammingUser alone.
+// requestMatchesUseCase is matter.js's #requestMatchesUseCase
+// (DoorLockServer.ts:1375-1401): whether UserStatus and UserType fit
+// OperationType and UserIndex as § 5.2.10.20 has them.
 func requestMatchesUseCase(req lockdef.SetCredentialRequest) bool {
 	switch {
 	case req.OperationType == lockdef.DataOperationTypeAdd && req.UserIndex.Null:
@@ -329,7 +328,7 @@ func (s *DoorLockServer) maxCredentialIndexForType(t lockdef.CredentialTypeEnum)
 	var v uint16
 	switch t {
 	case lockdef.CredentialTypeProgrammingPin:
-		// The programming PIN has no slots, so none is scanned or reported.
+		// One credential, at index 0.
 		return 0
 	case lockdef.CredentialTypePin:
 		v, _ = s.uint16Attr(lockdef.AttrNumberOfPinUsersSupported)

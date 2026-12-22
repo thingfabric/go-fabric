@@ -69,7 +69,6 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 		begin(t, p)
 		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule()}), contract.StatusSuccess, contract.StatusSuccess)
 
-		// Staged, so not stored yet: that is the commit's.
 		noneStored(t, p)
 
 		wantAtomic(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), contract.StatusSuccess, schedulesOK, nil)
@@ -83,8 +82,6 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 			t.Errorf("Schedules announced %d times, want 1", n)
 		}
 
-		// A later write of the schedule needs the issued handle, which the
-		// controller gets by the report.
 		if err := p.site.Eventually(ctx, "a Schedules report with the issued handle", func() bool {
 			last, ok := clientReports.last()
 			return ok && len(last) == 1 && len(last[0].ScheduleHandle.Value) == 16
@@ -223,8 +220,6 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 
 	t.Run("on a thermostat without Cooling and AutoMode", func(t *testing.T) {
 		presetHandle := []byte{0xaa}
-		// With a preset the transition has no setpoint of its own, so there
-		// is none to refuse for the missing features.
 		presetTransition := func(mode *tdef.SystemModeEnum) tdef.ScheduleTransitionStruct {
 			h := presetHandle
 			return tdef.ScheduleTransitionStruct{DayOfWeek: tdef.ScheduleDayOfWeekMonday, TransitionTime: 360, PresetHandle: &h, SystemMode: mode}
@@ -327,8 +322,6 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 			p := presetScheduling(t)
 			p.atomic(t, p.pair, beginWrite, both...)
 			writePresets(t, p, []tdef.PresetStruct{})
-			// Nothing in the schedule moves here; the pending Presets take
-			// its preset away.
 			statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{usingPreset()}), contract.StatusSuccess, contract.StatusConstraintError)
 			p.atomic(t, p.pair, rollbackWrite, both...)
 			if got := p.srv.Presets(); len(got) != 1 {

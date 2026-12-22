@@ -140,8 +140,8 @@ func (s *ThermostatServer) presetRules() presetRules {
 }
 
 // validatePresetWrite is matter.js #validatePresetWriteRequest
-// (ThermostatServer.ts:1834-1959 at effbe2151): it checks a client's Presets
-// write against the stored presets (seeding — old undefined — admits the
+// (ThermostatServer.ts:1834-1959 at effbe2151): the checks of a Presets
+// write, with old the stored presets (seeding — old undefined — admits the
 // handles the application states). issued are the handles this write's
 // normalisation issued. Preset by preset the handle is checked first, then
 // the scenario and whether its type takes a name, then the total and
@@ -178,13 +178,11 @@ func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seedi
 					return spec.Errorf(contract.StatusConstraintError, "BuiltIn of preset %s is not the stored one", key)
 				}
 			case seeding:
-				// Seeding: the host's configuration names the built-in
-				// presets, and nothing is stored yet.
+				// The configuration's own handles and BuiltIn values.
 			case !issued[key]:
 				return spec.Errorf(contract.StatusNotFound, "no stored preset has the handle %s, and a new one is written with a null handle", key)
 			case builtIn:
-				// This write's normalisation issued the handle: the preset is
-				// new, although it has one by now.
+				// key is in issued: the write had a null handle.
 				return spec.Errorf(contract.StatusConstraintError, "a new preset with BuiltIn true")
 			}
 			seen[key] = true
@@ -296,9 +294,7 @@ func normalizePresetCommit(presets, old []tdef.PresetStruct, seeding bool, issue
 			return spec.Errorf(contract.StatusConstraintError, "the built-in preset %s is missing from the write", handleKey(o.PresetHandle.Value))
 		}
 	}
-	// Only a preset that was stored can be removed: an ActivePresetHandle no
-	// stored preset has does not refuse the write
-	// (ThermostatServer.ts:2051-2063).
+	// active counts only when old has it (ThermostatServer.ts:2051-2063).
 	if active != nil && !handles[handleKey(active)] && slices.ContainsFunc(old, func(o tdef.PresetStruct) bool {
 		return !o.PresetHandle.Null && bytes.Equal(o.PresetHandle.Value, active)
 	}) {
@@ -676,9 +672,9 @@ func (s *ThermostatServer) activatePreset(ctx context.Context, handle []byte) er
 	return nil
 }
 
-// limitCoveringStored raises a configured limit to the length of the stored
-// list, with a notice: what clients stored under a higher limit stays.
-// Mirrors matter.js ThermostatServer.ts:383-389 at effbe2151
+// limitCoveringStored returns limit, or required when that is more, and logs
+// the change; NumberOfPresets and MaxThermostatSuggestions are read through
+// it. Mirrors matter.js ThermostatServer.ts:383-389 at effbe2151
 // (#limitCoveringStored), applied to NumberOfPresets at :289-294.
 func (s *ThermostatServer) limitCoveringStored(name string, limit uint8, required int, found string) uint8 {
 	if required <= int(limit) {

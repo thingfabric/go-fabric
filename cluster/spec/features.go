@@ -79,10 +79,9 @@ func CheckFeatures(def *Cluster, features uint32) error {
 	if extra := features &^ def.FeatureMask(); extra != 0 {
 		return fmt.Errorf("%w: %s 0x%X", ErrUnknownFeature, def.Name, extra)
 	}
-	// A feature selection is judged on features alone: a revision condition
-	// gates nothing in matter.js's IllegalFeatureCombinations
-	// (IllegalFeatureCombinations.ts:441-443; an optionalIf on a revision
-	// disallows nothing, :464-468).
+	// Conditions on ClusterRevision are left out, as in matter.js's
+	// IllegalFeatureCombinations (IllegalFeatureCombinations.ts:441-443,
+	// :464-468).
 	ctx := featuresOnly{Context(def, features)}
 	type group struct {
 		choice   *Choice
@@ -133,10 +132,9 @@ func CheckFeatures(def *Cluster, features uint32) error {
 	return nil
 }
 
-// featureApplicability judges one feature's conformance for CheckFeatures the
-// way matter.js judges a feature selection: of an otherwise list the first
-// entry that applies decides, and a later one counts only when none before it
-// does (IllegalFeatureCombinations.ts:388-390, addOtherwiseRules, behind
+// featureApplicability walks a feature's otherwise list to the first entry
+// that applies, for CheckFeatures, as matter.js does for a feature selection
+// (IllegalFeatureCombinations.ts:388-390, addOtherwiseRules, behind
 // FeatureSelectionErrors). Applicability mirrors Conformance.ts
 // computeApplicability instead, where a later mandatory term outranks an
 // earlier conditional one — right for attributes, commands and events
@@ -155,8 +153,7 @@ func featureApplicability(c Conformance, ctx FeatureContext) Applicability {
 			provisional = true
 			continue
 		}
-		// A trailing "D" says that a later revision drops the element; what
-		// holds today stands before it.
+		// The "D" itself decides nothing.
 		if node.Op == schema.ConfDeprecated && i == len(c.Args)-1 {
 			continue
 		}
@@ -172,7 +169,6 @@ func featureApplicability(c Conformance, ctx FeatureContext) Applicability {
 		}
 		return demands
 	}
-	// No entry of the list applies, so the feature may not be selected.
 	return ApplicabilityNone
 }
 

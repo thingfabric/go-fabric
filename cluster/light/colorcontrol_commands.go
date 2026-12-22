@@ -533,10 +533,10 @@ func (s *ColorControlServer) moveColor(ctx context.Context, fields any) error {
 	})
 }
 
-// moveXy is matter.js #moveXy and #holdAxis (ColorControlServer.ts:968-983 at
-// effbe2151), in one command: x and y move where their change is not 0; an
-// axis without a change stays at its value, and a transition a previous
-// command still runs on it is cancelled.
+// moveXy starts moveAxis's transitions for the axes with a change in one
+// engine command, which also cancels what still runs on an axis without one.
+// Mirrors matter.js #moveXy and #holdAxis (ColorControlServer.ts:968-983 at
+// effbe2151).
 func (s *ColorControlServer) moveXy(ctx context.Context, changeX, changeY float64, moveAxis func(attr datatype.AttributeID, change float64) transition.Transition) error {
 	s.stepCtx.Store(&armedContext{ctx: hostcall.Enter(ctx)})
 	c := s.engine.Command()
@@ -745,9 +745,9 @@ func (s *ColorControlServer) colorLoopSet(ctx context.Context, fields any) error
 	return nil
 }
 
-// startColorLoop is matter.js #startColorLoop
-// (ColorControlServer.ts:1234-1238 at effbe2151): only after
-// startColorLoopLogic has returned does the enhanced hue begin to move.
+// startColorLoop runs startColorLoopLogic and marks the enhanced hue as the
+// loop's to move. Mirrors matter.js #startColorLoop
+// (ColorControlServer.ts:1234-1238 at effbe2151).
 func (s *ColorControlServer) startColorLoop(ctx context.Context, startHue uint16) error {
 	if err := s.startColorLoopLogic(ctx, startHue); err != nil {
 		return err
@@ -756,9 +756,9 @@ func (s *ColorControlServer) startColorLoop(ctx context.Context, startHue uint16
 	return nil
 }
 
-// endColorLoopMovement is matter.js #endColorLoopMovement
-// (ColorControlServer.ts:1244-1251 at effbe2151): it ends a loop's movement
-// of the enhanced hue (stopColorLoopLogic); ColorLoopActive is left as it is.
+// endColorLoopMovement runs stopColorLoopLogic for a loop that moves the
+// enhanced hue, without a change of ColorLoopActive. Mirrors matter.js
+// #endColorLoopMovement (ColorControlServer.ts:1244-1251 at effbe2151).
 func (s *ColorControlServer) endColorLoopMovement() {
 	if !s.loopEngaged.Load() {
 		return

@@ -130,10 +130,9 @@ type suggestions struct {
 	// effbe2151, seeded with the largest stored id; 0 for none).
 	lastID uint8
 	// overridden is matter.js's overriddenSuggestionId
-	// (ThermostatServer.ts:3156 at effbe2151): the UniqueID of the suggestion
-	// that stopped being followed because ActivePresetHandle was set to
-	// another preset than its own, by a client or by the host; overriddenSet
-	// is false for none.
+	// (ThermostatServer.ts:3156 at effbe2151): the entry
+	// [ThermostatServer.trackOverrideLocked] marked, which is not followed;
+	// overriddenSet is false for none.
 	overridden    uint8
 	overriddenSet bool
 	// setpointWritten marks a SetAttributes with a setpoint for the current
@@ -565,11 +564,11 @@ func (s *ThermostatServer) removeExpiredLocked(now uint32) (removed, currentGone
 	return len(s.suggest.list) != n, currentGone
 }
 
-// nextSuggestionIDLocked is a new entry's UniqueID: counting on from the last
-// one given out, modulo 256, the first no entry has, so a just-removed id
-// rests for a round. Mirrors matter.js ThermostatServer.ts:2505-2513 at
-// effbe2151 (#nextSuggestionUniqueId); one is always free (the list has at
-// most MaxThermostatSuggestions entries, a uint8). The caller holds s.mu.
+// nextSuggestionIDLocked counts UniqueID up from the last one given out,
+// modulo 256, past those in the list, so a just-removed id does not come back
+// at once. The list has at most MaxThermostatSuggestions entries, a uint8, so
+// the count ends. Mirrors matter.js ThermostatServer.ts:2505-2513 at
+// effbe2151 (#nextSuggestionUniqueId). The caller holds s.mu.
 func (s *ThermostatServer) nextSuggestionIDLocked() uint8 {
 	held := func(id uint8) bool {
 		return slices.ContainsFunc(s.suggest.list, func(sg tdef.ThermostatSuggestionStruct) bool { return sg.UniqueId == id })
@@ -618,8 +617,7 @@ func (s *ThermostatServer) reevaluateSuggestions(ctx context.Context, tx *change
 	s.mu.Lock()
 	before, hadBefore := s.suggest.current, s.suggest.has
 	if !synced {
-		// Which entry is current is a question of the time, so without a
-		// synchronised one the override is left as it is.
+		// No current entry and no timer; overridden is kept.
 		s.suggest.has = false
 		reasonChanged := s.suggest.reason != nil
 		s.suggest.reason = nil
@@ -723,9 +721,8 @@ func (s *ThermostatServer) notifySuggestionChanges(ctx context.Context, tx *chan
 // current, the overridden entry — a change to its preset ends the override, a
 // change to another value (null included) overrides it, except a setpoint
 // write (setpointWrite) during a hold, which belongs to the hold: the last
-// re-evaluation's reason carries OngoingHold. To follow a suggestion is to
-// activate its own preset, which is no override. It reports whether the
-// override changed; the caller then re-evaluates. The caller holds s.mu.
+// re-evaluation's reason carries OngoingHold. It reports whether the override
+// changed; the caller then re-evaluates. The caller holds s.mu.
 func (s *ThermostatServer) trackOverrideLocked(handle []byte, setpointWrite bool) bool {
 	if s.features&tdef.FeatureThermostatSuggestions == 0 {
 		return false

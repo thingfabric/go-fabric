@@ -1004,9 +1004,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 		// overriddenSuggestionId is not served; the case reads it from the
 		// store, where the server keeps it.
 
-		// overriddenBeforeRestart is a thermostat that followed a suggestion
-		// for preset B, valid for 30 minutes, until a client set
-		// ActivePresetHandle to preset A
+		// overriddenBeforeRestart is overridden with an entry of 30 minutes
 		// (ThermostatSuggestionsTest.ts:1218-1228).
 		overriddenBeforeRestart := func(r *restartable, next *uint32) uint8 {
 			r.t.Helper()
@@ -1456,8 +1454,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 		})
 
 		t.Run("follows when one client Write writes a setpoint and ends the hold", func(t *testing.T) {
-			// A Write is one commit per attribute: the setpoint's comes
-			// before the hold's end, and so belongs to the hold.
+			// Two attributes, two commits, in the order of the Write.
 			p, _ := commissionedSuggestions(t, func(cfg *thermo.ThermostatConfig) {
 				on := tdef.TemperatureSetpointHoldSetpointHoldOn
 				cfg.TemperatureSetpointHold = &on

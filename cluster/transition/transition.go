@@ -192,13 +192,12 @@ type Transition struct {
 	// (matter.js onStep). For a cyclic property the value lies in
 	// [Min, Max+1). Optional.
 	OnStep func(value float64)
-	// OnEnd is the hook for the end of the transition (matter.js onEnd):
-	// called after the last value is settled, or when the command that
-	// cancels or replaces it concludes, and before [Engine.Stop] returns. A
-	// gradual replacement with a hook of its own goes on with the movement,
-	// and only its hook is called. [Engine.Close] and a step that fails call
-	// none. A server reports there what followed the transition, a coupled
-	// attribute of another cluster for example. Optional.
+	// OnEnd is called once when the transition has ended, with its last value
+	// applied, for a server that has something else to report then. A
+	// transition that a gradual one with an OnEnd of its own replaces does
+	// not end in this sense, and [Engine.Close] and a failing step call
+	// nothing. After a command it is called at the command's conclusion;
+	// [Engine.Stop] returns after it (matter.js onEnd). Optional.
 	OnEnd func()
 }
 
@@ -411,8 +410,7 @@ func (e *Engine) run(m *movement) {
 	e.mu.Lock()
 	m.seq = e.mark
 	e.running.Set(m.attr, m)
-	// A timer that runs out earlier stays: the running transitions' next step
-	// waits for it.
+	// Only when this movement's step is due before the timer.
 	delay := e.nextStepDelay(m.steppedAt)
 	if e.timer == nil || e.nextStepAt.After(m.steppedAt.Add(delay)) {
 		e.armLocked(m.steppedAt, delay)

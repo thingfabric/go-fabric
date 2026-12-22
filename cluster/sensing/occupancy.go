@@ -476,11 +476,10 @@ func (o *Occupancy) queueOccupancyLocked(ctx context.Context, tx *specserver.Tx,
 }
 
 // publish makes the queued stores in the order they were decided, outside mu,
-// so their change notification may set this server again. One goroutine at a
-// time has the queue: another that comes meanwhile leaves its store there and
-// returns, and so does a listener that sets the server from within a store's
-// notification; the first one makes those stores too, after that notification
-// has returned. A caller nobody races stores before it returns.
+// so their change notification may set this server again. publishing marks
+// the goroutine that does it; a set that finds the mark only queues its
+// store, one made from within a notification included. A caller nobody races
+// stores before it returns.
 func (o *Occupancy) publish() {
 	o.mu.Lock()
 	if o.publishing {

@@ -29,9 +29,9 @@ import (
 // handler per node environment; the Thermostat is its only user, so here
 // each server holds the states of its own endpoint).
 
-// maxAtomicTimeout bounds the hold a BeginWrite asks for: 9 s, the larger of
-// the two limits chip has, for Schedules. Mirrors matter.js
-// AtomicWriteState.ts:15-16 (MAXIMUM_ALLOWED_TIMEOUT) and :51.
+// maxAtomicTimeout is matter.js's MAXIMUM_ALLOWED_TIMEOUT
+// (AtomicWriteState.ts:15-16, :51); chip has it for Schedules and a shorter
+// one for Presets.
 const maxAtomicTimeout = 9 * time.Second
 
 // atomicPeer is the Atomic Writer of a state: matter.js's PeerAddress of
@@ -295,10 +295,10 @@ func (s *ThermostatServer) atomicSupported(attrID datatype.AttributeID) bool {
 // isGlobalAttribute is GeneratedCommandList … ClusterRevision.
 func isGlobalAttribute(id uint32) bool { return id >= 0xFFF8 && id <= 0xFFFD }
 
-// validateAtomicRequest is matter.js #validateRequest
-// (AtomicWriteHandler.ts:97-122), the checks a request has to pass before its
-// type matters: an operational peer, at least one attribute, every one
-// supported and none twice. A failed one refuses the command as a whole.
+// validateAtomicRequest makes the checks whose failure leaves no
+// AttributeStatus to answer: an operational peer, at least one attribute,
+// every one supported and none twice. Mirrors matter.js #validateRequest
+// (AtomicWriteHandler.ts:97-122).
 func (s *ThermostatServer) validateAtomicRequest(ctx context.Context, req tdef.AtomicRequestRequest) (atomicPeer, error) {
 	// #assertValidPeer (AtomicWriteHandler.ts:494-502): a remote actor on
 	// an operational session.
@@ -685,9 +685,8 @@ func atomicAttributeName(attr datatype.AttributeID) string {
 	return fmt.Sprintf("0x%04X", attr)
 }
 
-// statusOf is what AttributeStatus says of an attribute whose commit failed —
-// matter.js #statusOf (AtomicWriteHandler.ts:345-353): the Matter status the
-// error carries, FAILURE without one.
+// statusOf is matter.js's #statusOf (AtomicWriteHandler.ts:345-353): the
+// error's Matter status, else FAILURE.
 func statusOf(err error, step string, log *slog.Logger) contract.Status {
 	if sc, ok := asStatus(err); ok {
 		log.Debug("matter.thermostat.atomic_commit_failed", slog.String("step", step), slog.String("reason", err.Error()))

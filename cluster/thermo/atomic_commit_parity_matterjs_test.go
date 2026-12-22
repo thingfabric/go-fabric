@@ -227,8 +227,6 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 	t.Run("discards a valid Schedules write when the Presets write fails", func(t *testing.T) {
 		s := presetsAndSchedulesServer(t)
 		atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
-		// A write without the built-in preset can be staged; its CommitWrite
-		// is refused.
 		stage(t, s, presetsAttr, []tdef.PresetStruct{})
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
 		wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, both), contract.StatusFailure,
@@ -242,9 +240,8 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 		s := presetsAndSchedulesServer(t)
 		atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
 		stage(t, s, presetsAttr, append(s.Presets(), newUnoccupiedPreset()))
-		// 1440 lies past the end of the day, which the write itself would
-		// refuse; so the value is staged on the state, as matter.js's stageAs
-		// does.
+		// 1440 by the state, as matter.js's stageAs does: the server's own
+		// write would refuse it.
 		st := s.atomic.forPeer(s.clk.Now(), atomicPeer{fabricIndex: 1, nodeID: 1})
 		st.stageSchedules([]tdef.ScheduleStruct{scheduleAt(1440)})
 		wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, both), contract.StatusFailure,

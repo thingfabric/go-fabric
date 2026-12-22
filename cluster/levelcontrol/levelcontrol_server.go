@@ -943,9 +943,8 @@ func (s *Server) finish(name string, err error) (any, error) {
 // assertCurrentLevelKnown is matter.js #assertCurrentLevelKnown
 // (packages/node/src/behaviors/level-control/LevelControlServer.ts:363-370 at
 // effbe2151, called in move, moveWithOnOff, step and stepWithOnOff :418,
-// :439, :492, :518): CurrentLevel is what Move and Step start from, so a null
-// one answers FAILURE before Options, on every path — the engine's and the
-// hand-off's.
+// :439, :492, :518): FAILURE for a null CurrentLevel, before Options and on
+// every path, the engine's and the hand-off's.
 func (s *Server) assertCurrentLevelKnown(ctx context.Context, name string) error {
 	if _, known := s.src.CurrentLevel(ctx); !known {
 		return spec.Errorf(contract.StatusFailure, "levelcontrol: %s starts from CurrentLevel, which is null", name)

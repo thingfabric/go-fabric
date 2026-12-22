@@ -26,9 +26,8 @@ const (
 	clearAllSchedules uint8  = 0xFE
 )
 
-// maxExpiryDelay bounds one wait of an expiry timer. The deadline is an
-// instant of the wall clock, which may be set meanwhile: every re-arm reads
-// the clock again (DoorLockServer.ts:48-49).
+// maxExpiryDelay is the longest a server waits before it compares
+// ExpiringUserExpiresAt with its clock again (DoorLockServer.ts:48-49).
 const maxExpiryDelay = 24 * time.Hour
 
 // requestAs reads a command's decoded fields as T.
@@ -161,8 +160,9 @@ func (s *DoorLockServer) modifyUserLocked(ctx context.Context, req lockdef.SetUs
 	if err := s.checkUserRecord(&candidate); err != nil {
 		return err
 	}
-	// With another status or type an ExpiringUser begins again: its timeout
-	// runs from the next use (DoorLockServer.ts:311-315).
+	// ExpiringUserExpiresAt belongs to the old status and type;
+	// [DoorLockServer.armExpiringUserOnFirstUseLocked] sets the next one
+	// (DoorLockServer.ts:311-315).
 	restartsExpiry := status != existing.UserStatus || userType != existing.UserType
 	if restartsExpiry {
 		s.stopExpiryTimerLocked(userIndex)
@@ -296,9 +296,9 @@ func (s *DoorLockServer) clearUserLocked(ctx context.Context, userIndex uint16) 
 
 // ── ExpiringUser timeout (§ 5.2.6.18.8) ─────────────────────────────────
 //
-// What decides is the stored deadline: a timer that runs out only has it
-// compared with the clock again. A reboot must not lose it, so it is an
-// instant of the wall clock (DoorLockServer.ts:1203-1206).
+// ExpiringUserExpiresAt is stored with the user record.
+// [DoorLockServer.hasExpired] compares it with the clock, for the expiry
+// timer as for an operation of the user (DoorLockServer.ts:1203-1206).
 
 // hasExpired mirrors matter.js DoorLockServer.ts:1600-1603.
 func (s *DoorLockServer) hasExpired(user *store.DoorLockUser) bool {

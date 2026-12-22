@@ -95,8 +95,8 @@ func (h *testHardware) HandleLockOperation(_ context.Context, op lock.LockOperat
 	return h.failure
 }
 
-// hold lets no lock operation past the hardware before the returned function
-// is called (holdHardware, DoorLockServerTest.ts:137-140).
+// hold is holdHardware (DoorLockServerTest.ts:137-140); the returned function
+// lets the calls go on.
 func (h *testHardware) hold() func() {
 	gate := make(chan struct{})
 	h.mu.Lock()
@@ -106,8 +106,7 @@ func (h *testHardware) hold() func() {
 	return func() { once.Do(func() { close(gate) }) }
 }
 
-// nextCall is closed by the hardware's next lock operation (nextHardwareCall,
-// DoorLockServerTest.ts:143-145).
+// nextCall is nextHardwareCall (DoorLockServerTest.ts:143-145) as a channel.
 func (h *testHardware) nextCall() <-chan struct{} {
 	ch := make(chan struct{})
 	h.mu.Lock()

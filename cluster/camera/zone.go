@@ -57,9 +57,8 @@ type ZonesConfig struct {
 	// twice is refused (ErrZonesConfig).
 	Zones    []zmdef.ZoneInformationStruct
 	Triggers []zmdef.ZoneTriggerControlStruct
-	// LastZoneID is the ID the server assigned last, as the host persisted it
-	// with Zones: a new zone gets the next one no zone has, which keeps a
-	// removed zone's ID from coming back under another zone. nil asks the
+	// LastZoneID is where the server's zone IDs go on after a restart: the
+	// last one it assigned, which the host persists with Zones. nil asks the
 	// port ([LastZoneIDSource]) and, without an answer, continues after the
 	// highest ID in use; a value set here wins over the port's. The host
 	// learns each ID the server assigns through [zmdef.ZonePort]'s
@@ -227,17 +226,14 @@ func repeatedZoneID(zones []zmdef.ZoneInformationStruct) (uint16, bool) {
 	return 0, false
 }
 
-// maxZoneID is the last zone ID before the counter returns to 0 (matter.js
-// ZoneManagementServer.ts:24 at effbe2151, MAX_ZONE_ID).
+// maxZoneID is matter.js's MAX_ZONE_ID (ZoneManagementServer.ts:24 at
+// effbe2151).
 const maxZoneID = 0xfffe
 
-// nextZoneID is the ID of a new zone: counting on from last, the first no
-// zone has, so the ID of a zone just removed rests until the counter comes
-// round. Without a last ID it counts on from the largest one present, the
-// manufacturer's zones included, whose IDs are of the same sequence;
-// maxZoneID is followed by 0. Mirrors matter.js
-// ZoneManagementServer.ts:236-250 at effbe2151 (#nextZoneId). The caller
-// holds the zone limit, so an ID is free.
+// nextZoneID counts up from last, or from the highest ID of zones when last
+// is nil, and from maxZoneID on to 0, until an ID is free; the caller holds
+// the zone limit, so one is. Mirrors matter.js
+// ZoneManagementServer.ts:236-250 at effbe2151 (#nextZoneId).
 func nextZoneID(zones []zmdef.ZoneInformationStruct, last *uint16) uint16 {
 	used := make(map[uint16]bool, len(zones))
 	id := -1
@@ -453,9 +449,9 @@ func (z *Zones) checkVertices(zone zmdef.TwoDCartesianZoneStruct, exclude *uint1
 	return nil
 }
 
-// zoneExists reports a zone other than exclude with the use and an equal
-// vertex list, order included (matter.js ZoneManagementServer.ts:218-224,
-// TwoDCartesianGeometry.ts:17-22 at effbe2151, verticesEqual).
+// zoneExists reports a zone other than exclude with the use and the vertices
+// (matter.js ZoneManagementServer.ts:218-224, TwoDCartesianGeometry.ts:17-22
+// at effbe2151, verticesEqual).
 func (z *Zones) zoneExists(use zmdef.ZoneUseEnum, vertices []zmdef.TwoDCartesianVertexStruct, exclude *uint16) bool {
 	z.mu.Lock()
 	defer z.mu.Unlock()

@@ -523,11 +523,10 @@ func (s *Server) nextCoupling() uint64 {
 	return s.couplingGen
 }
 
-// stepCouple is a step's coupling (matter.js transition's onStep → couple):
-// it records what the transition couples to, as [Server.couple] does, and
-// switches nothing — the command's couple switched the device on once, at the
-// start, as in matter.js (LevelControlServer.ts:617-619, :661-693 at
-// effbe2151).
+// stepCouple records what a step couples to, as [Server.couple] does, but
+// switches nothing: the command's own couple has done that before the first
+// step (matter.js transition's onStep, LevelControlServer.ts:617-619,
+// :661-693 at effbe2151).
 func (s *Server) stepCouple(gen uint64, withOnOff bool, options uint8, target float64) {
 	c := s.couplingOf(withOnOff, options, target)
 	s.mu.Lock()

@@ -358,9 +358,9 @@ func (s *EvseServer) setLockedFrom(ctx context.Context, origin contract.Origin, 
 	return nil
 }
 
-// forceLocked stores v and reports the attribute even when it did not change:
-// chip's session setters do not compare, since its tests want a report when a
-// session begins and when it ends (EnergyEvseCluster.cpp:262-290).
+// forceLocked stores v and reports it without a comparison, as chip's setters
+// of the session attributes do (EnergyEvseCluster.cpp:262-290): the start and
+// the end of a session report them all.
 func (s *EvseServer) forceLocked(ctx context.Context, attrID datatype.AttributeID, v any) {
 	if !s.Serves(attrID) {
 		return

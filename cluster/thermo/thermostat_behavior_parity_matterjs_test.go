@@ -297,8 +297,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 	t.Run("AutoMode limit deadband", func(t *testing.T) {
 		t.Run("raises the coupled cool limit when a heat min limit write would violate the deadband", func(t *testing.T) {
 			n := createThermo(t, autoThermo(true))
-			// The cool limit is 1600 and the deadband 200, so a heat limit
-			// above 1400 moves it.
+			// 1410 + 200 is above minCool, 1600.
 			if err := n.set(t, minHeat, 1410); err != nil {
 				t.Fatal(err)
 			}
@@ -307,8 +306,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 
 		t.Run("lowers the coupled heat limit when a cool max limit write would violate the deadband", func(t *testing.T) {
 			n := createThermo(t, autoThermo(true))
-			// The heat limit is 3000 and the deadband 200, so a cool limit
-			// below 3200 moves it.
+			// 3190 - 200 is below maxHeat, 3000.
 			if err := n.set(t, maxCool, 3190); err != nil {
 				t.Fatal(err)
 			}
@@ -338,8 +336,6 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 			n := createThermo(t, autoThermo(true, func(c *thermo.ThermostatConfig) {
 				c.InitialHeatingSetpoint, c.InitialCoolingSetpoint = 1400, 1650
 			}))
-			// The limit goes past the cooling setpoint of 1650, which has to
-			// follow.
 			if err := n.set(t, minCool, 1700); err != nil {
 				t.Fatal(err)
 			}
@@ -350,9 +346,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 			n := createThermo(t, autoThermo(true, func(c *thermo.ThermostatConfig) {
 				c.MaxCoolSetpointLimit, c.AbsMaxCoolSetpointLimit, c.MaxHeatSetpointLimit = i16(3000), 3000, i16(2800)
 			}))
-			// A heat limit of 2900 asks for a cool limit of 3100, past its
-			// absolute 3000. The cool limit stops there and the heat limit at
-			// 2800, the deadband below it, as in chip's FixUserLimitDeadband.
+			// chip's FixUserLimitDeadband, its fallback.
 			if err := n.set(t, maxHeat, 2900); err != nil {
 				t.Fatal(err)
 			}
@@ -370,9 +364,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 			n := createThermo(t, autoThermo(true, func(c *thermo.ThermostatConfig) {
 				c.InitialHeatingSetpoint, c.InitialCoolingSetpoint = 1410, 1610
 			}))
-			// With both cool limits at 1600 the cooling setpoint is 1600, and
-			// the heating one yields to the deadband of 200, as in chip's
-			// FixRange.
+			// chip's FixRange.
 			if err := n.set(t, maxCool, 1600); err != nil {
 				t.Fatal(err)
 			}

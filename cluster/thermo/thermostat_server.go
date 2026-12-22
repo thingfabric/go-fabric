@@ -468,13 +468,11 @@ func resolveFeatures(features tdef.Feature) (tdef.Feature, error) {
 // to load — with [ErrPresets], a schedule configuration with
 // [ErrSchedules].
 //
-// Limits and initial setpoints that violate the setpoint rules are repaired.
-// One side is kept as it is, heating, or cooling on a server without HEAT,
-// and the other side's limits and setpoint give way; where they would have to
-// pass their absolute limits, the kept side gives way as well. New logs
-// matter.thermostat.initial_setpoints_adjusted with the violation and every
-// adjustment, and refuses with [ErrSetpoints] only when a violation remains.
-// Mirrors matter.js effbe2151
+// Limits and initial setpoints go through [setpointState.reconcileInitial],
+// so a configuration that breaks the setpoint rules is repaired where that is
+// possible. New logs matter.thermostat.initial_setpoints_adjusted with the
+// violation and every adjustment, and refuses with [ErrSetpoints] only when a
+// violation remains. Mirrors matter.js effbe2151
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:1474-1501
 // (#reconcileInitialSetpoints, run from #setupValidations at :1056-1057,
 // after the deadband is captured at :271-281); here the deadband is
@@ -1370,8 +1368,7 @@ func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID datatype.At
 		if role.setpoint() && s.clearActivePresetOnDirectWrite(ctx, nil, unoccupied) {
 			s.reevaluateSuggestions(ctx, nil)
 		}
-		// A setpoint the limit's reconcile moved keeps the active preset: the
-		// move is the server's own, for a limit or the deadband. Mirrors
+		// Not for a setpoint that moved because a limit was written. Mirrors
 		// matter.js
 		// packages/node/src/behaviors/thermostat/ThermostatServer.ts:748-773
 		// at effbe2151 (#leavePresetOnSetpointWrite skips a value
