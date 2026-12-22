@@ -23,7 +23,7 @@ func TestGoWorkCountsAsRegistryReaction(t *testing.T) {
 		t.Fatalf("counted %v while the reaction runs, want %s=1", snap, inflight.RegistryReactions)
 	}
 	close(release)
-	r.work.Wait()
+	WaitRegistry(r)
 	if g.Busy() {
 		t.Fatalf("still busy after the reaction returned: %v", g.Snapshot())
 	}

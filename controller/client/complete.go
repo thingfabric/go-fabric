@@ -64,7 +64,7 @@ func (r *Registry) CompleteCommissioning(ctx context.Context, nodeID datatype.No
 	if n := r.GetByAddress(addr); n != nil && n.IsCommissioned() {
 		return nil, fmt.Errorf("%w: %s", ErrAlreadyCommissioned, n.ID())
 	}
-	n, err := r.ForAddress(addr, "") //nolint:contextcheck // the peer's service resolves under the DNS-SD cache's context
+	n, err := r.ForAddress(ctx, addr, "")
 	var perr error
 	if n != nil && errors.Is(err, ErrNotPersisted) {
 		perr, err = err, nil
@@ -83,7 +83,8 @@ func (r *Registry) CompleteCommissioning(ctx context.Context, nodeID datatype.No
 
 // completeOperation is CompleteCommissioning's fabric operation on n.
 func (r *Registry) completeOperation(ctx context.Context, n *Node, addr PeerAddress, o CompleteOptions) error {
-	return r.runFabricOperation(n, opCommission, func() error {
+	dropped := false
+	err := r.runFabricOperation(ctx, n, opCommission, func(*held) error {
 		// A second call for the node that passed the check above before
 		// the first's ForAddress runs here after the first succeeded: it is
 		// refused, and the node the first commissioned stays. CommissionedAt,
@@ -98,13 +99,18 @@ func (r *Registry) completeOperation(ctx context.Context, n *Node, addr PeerAddr
 		}
 		perr, err := r.complete(ctx, n, addr, o)
 		if err != nil {
-			if derr := r.deleteNode(context.WithoutCancel(ctx), n, nil); derr != nil {
+			var derr error
+			if dropped, derr = r.deleteNode(context.WithoutCancel(ctx), n, nil); derr != nil {
 				r.log.WarnContext(ctx, "matter.controller.client.registry.complete_cleanup_failed", slog.String("node", n.ID()), slog.Any("err", derr))
 			}
 			return err
 		}
 		return perr
 	})
+	if dropped {
+		tellDeleted(ctx, n)
+	}
+	return err
 }
 
 // complete runs the completion on n. A save that fails does not stop it:

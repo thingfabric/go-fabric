@@ -5,6 +5,7 @@ package client
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/netip"
 	"time"
@@ -42,32 +43,21 @@ func SaveRecord(st Store, id string, rec Record) error {
 
 // WaitRegistry waits for the registry's background work (the reactions
 // and the label reconciliation) to end. The work it is to cover must have
-// started before the call: an Add from a zero counter concurrent with
-// Wait is a misuse of sync.WaitGroup ("calls with a positive delta that
-// occur when the counter is zero must happen before a Wait",
-// sync/waitgroup.go:68-69 at go1.27.4), which the race detector reports
-// as a read in Registry.goWork against the write in Wait. In a synctest
-// bubble, call synctest.Wait first: a bubble goroutine that parks or
-// exits happens before it returns (runtime/synctest.go:89-93,
-// runtime/proc.go:4491-4494, and the Wait's acquire at
-// runtime/synctest.go:307-311, go1.27.4). Review II, phase 5: the
-// alive-order tests waited right after the subscribe, while the
-// going-live alive could still start the label reconciliation.
-func WaitRegistry(r *Registry) { r.work.Wait() }
+// started before the call. In a synctest bubble, call synctest.Wait first:
+// the going-live alive could still start the label reconciliation (review
+// II, phase 5: the alive-order tests waited right after the subscribe).
+func WaitRegistry(r *Registry) { _ = r.waitIdle(context.Background()) }
 
 // HoldOperation registers a fabric operation of kind on n, as Commission
 // and Decommission do, until release is called.
 func HoldOperation(r *Registry, n *Node, kind string) (release func(), err error) {
-	op, err := r.registerOperation(n, kind)
-	if err != nil {
-		return nil, err
+	for _, k := range []operationKind{opCommission, opDecommission, opCertificateUpdate} {
+		if k.String() == kind {
+			h, op, err := r.registerOperation(context.Background(), n, k)
+			return func() { r.endOperation(h, op) }, err
+		}
 	}
-	return func() {
-		r.mu.Lock()
-		delete(r.ops, n)
-		r.mu.Unlock()
-		close(op.done)
-	}, nil
+	return nil, fmt.Errorf("no operation %q", kind)
 }
 
 // SaveSettingsAutoSubscribe sets and stores the node's autoSubscribe.
@@ -199,15 +189,11 @@ func SetReactionGate(r *Registry, gate func(n *Node, event datatype.EventID)) {
 // delivers a Leave of fabricIndex to it as a report does — live as the
 // report's — and reports whether the latch saw it.
 func NoteLeaveOnLatch(r *Registry, n *Node, fabricIndex datatype.FabricIndex, live bool) bool {
-	latch := &leaveLatch{fabricIndex: fabricIndex}
 	r.mu.Lock()
-	r.leaves[n] = latch
+	h := r.heldLocked(n)
 	r.mu.Unlock()
-	defer func() {
-		r.mu.Lock()
-		delete(r.leaves, n)
-		r.mu.Unlock()
-	}()
+	latch, stop := r.watchLeave(h, fabricIndex)
+	defer stop()
 	r.noteLeave(n, fabricIndex, live)
 	return latch.seen.Load()
 }
@@ -218,7 +204,7 @@ func NoteLeaveOnLatch(r *Registry, n *Node, fabricIndex datatype.FabricIndex, li
 // (DecommissionTest.ts:239 at effbe2151).
 func EmitLeave(r *Registry, n *Node, fabricIndex datatype.FabricIndex) {
 	r.onEvent(n, 0, basicinformation.ClusterID, basicinformation.EventLeave, basicinformation.LeaveEvent{FabricIndex: fabricIndex}, true)
-	r.work.Wait()
+	WaitRegistry(r)
 }
 
 // HoldsDefaultSubscription reports whether n holds a default subscription,

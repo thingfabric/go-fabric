@@ -315,9 +315,9 @@ func TestEraseDropsANodeItCannotDelete(t *testing.T) {
 	}
 }
 
-// TestCullStopsAtFirstFailure: of two expired nodes the store refuses to
-// erase, one round of the cull tries the first only.
-func TestCullStopsAtFirstFailure(t *testing.T) {
+// TestCullGoesOnAfterAFailure: of two expired nodes the store refuses to
+// erase, one round of the cull tries both.
+func TestCullGoesOnAfterAFailure(t *testing.T) {
 	t.Parallel()
 	h := newRegHarness(t)
 	st := &faultStore{Store: h.store}
@@ -333,7 +333,7 @@ func TestCullStopsAtFirstFailure(t *testing.T) {
 		return nil
 	})
 	h.tick()
-	if tried != 1 || r.Size() != 2 || !h.logs.has("matter.controller.client.registry.cull_failed") {
+	if tried != 2 || r.Size() != 2 || !h.logs.has("matter.controller.client.registry.cull_failed") {
 		t.Fatalf("tried %d, size %d", tried, r.Size())
 	}
 }

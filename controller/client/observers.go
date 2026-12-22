@@ -235,11 +235,12 @@ func (n *Node) OnSeeded(fn func(ctx context.Context)) (stop func()) {
 // a [Registry], or the peer's leaving it — matter.js
 // lifecycle.decommissioned (node/NodeLifecycle.ts:105-110), emitted when
 // the peer address is cleared (CommissioningClient.ts:637-646) and on a
-// leave event (node/client/Peers.ts:827). On a leave it runs inside the
-// [Registry]'s fabric operation, before the node's sessions go and it is
-// deleted (Peers.ts:826-833): fn must not start a fabric operation of the
-// same registry (decommission, a fabric change), which waits for that one
-// to end.
+// leave event (node/client/Peers.ts:827). It runs before the node is
+// deleted (Peers.ts:826-833), with no lock of the registry held: fn may
+// call the registry. The node itself is on its way out: a fabric operation
+// on it is refused, and [Registry.ForDevice] creates a new node for its
+// device. Only [Registry.Close] can wait for the reaction fn runs in,
+// until its context ends.
 func (n *Node) OnDecommissioned(fn func(ctx context.Context)) (stop func()) {
 	return ownSignal(&n.on.decommissioned, fn)
 }
@@ -250,8 +251,9 @@ func (n *Node) OnDecommissioned(fn func(ctx context.Context)) (stop func()) {
 // [Registry.CompleteCommissioning] that failed after the node was created
 // — once it closed; the registry no longer holds it. matter.js's Peers
 // carries a deleted observable of its own (node/client/Peers.ts:118 at
-// effbe2151). It can run inside the registry's fabric operation (Erase, a
-// leave): fn must not start a fabric operation of the same registry.
+// effbe2151). It runs after the operation that deleted the node ended, so
+// fn may call the registry; only [Registry.Close] can wait for the
+// reaction fn runs in, until its context ends.
 func (n *Node) OnDeleted(fn func(ctx context.Context)) (stop func()) {
 	return ownSignal(&n.on.deleted, fn)
 }

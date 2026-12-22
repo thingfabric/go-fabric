@@ -659,7 +659,7 @@ func TestClientNodeParity(t *testing.T) {
 		if reg.Size() != 0 {
 			t.Fatalf("registry size %d", reg.Size())
 		}
-		n, err := reg.ForAddress(p.Address, "")
+		n, err := reg.ForAddress(t.Context(), p.Address, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -687,7 +687,7 @@ func TestClientNodeParity(t *testing.T) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				nodes[i], _ = reg.ForAddress(p.Address, "")
+				nodes[i], _ = reg.ForAddress(t.Context(), p.Address, "")
 			}()
 		}
 		wg.Wait()

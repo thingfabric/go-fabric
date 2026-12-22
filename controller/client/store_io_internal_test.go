@@ -65,7 +65,7 @@ func TestNodeStoreIOUnderRegistryLifetime(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = r.Close(context.Background()) })
-	n, err := r.ForAddress(exchange.PeerAddress{FabricIndex: h.fabric.FabricIndex, NodeID: 0x42}, "")
+	n, err := r.ForAddress(t.Context(), exchange.PeerAddress{FabricIndex: h.fabric.FabricIndex, NodeID: 0x42}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

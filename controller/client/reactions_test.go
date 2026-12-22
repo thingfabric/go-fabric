@@ -6,6 +6,7 @@ package client_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"sync"
@@ -13,6 +14,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -308,6 +310,42 @@ func TestReactionShutDown(t *testing.T) {
 		client.WaitRegistry(sr.reg)
 		if len(sr.subs.Active()) != 1 || sr.reg.Size() != 1 {
 			t.Fatal("the shutdown closed the subscription or the node")
+		}
+	})
+}
+
+// TestLeaveObserversCanCallTheRegistry: the decommissioned and deleted
+// observers of a peer's leave run with nothing of the registry held: a
+// fabric operation on the leaving node is refused, its device gets a new
+// node, and Erase deletes it all, none of them waiting for the leave.
+func TestLeaveObserversCanCallTheRegistry(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		sr := newScriptedRegistry(t, seedCommissioned(3), nil)
+		n := sr.reg.Get("peer1")
+		client.UpdateRecord(n, func(r *client.Record) { r.DeviceIdentifier = "CAFE" })
+		sr.subscribe(t, n, sr.imageWithOpCreds("ours"), 33)
+		var told []string
+		sr.reg.OnNodeDecommissioned(func(ctx context.Context, x *client.Node) {
+			told = append(told, "decommissioned "+x.ID())
+			if err := sr.reg.Decommission(ctx, x); !errors.Is(err, client.ErrClosed) {
+				t.Errorf("Decommission = %v", err)
+			}
+			again, err := sr.reg.ForDevice(ctx, discovery.Device{InstanceID: "CAFE"}, "")
+			if err != nil || again == n {
+				t.Errorf("ForDevice = %v, %v", again, err)
+			}
+			sr.reg.Erase(ctx)
+			if sr.reg.Size() != 0 {
+				t.Errorf("Erase left %d nodes", sr.reg.Size())
+			}
+		})
+		sr.reg.OnNodeDeleted(func(_ context.Context, x *client.Node) { told = append(told, "deleted "+x.ID()) })
+		sr.pushEvents(t, 33, leaveEvent(12, 3))
+		synctest.Wait()
+		client.WaitRegistry(sr.reg)
+		if want := []string{"decommissioned peer1", "deleted peer1", "deleted peer2"}; !slices.Equal(told, want) {
+			t.Fatalf("told %v, want %v", told, want)
 		}
 	})
 }
