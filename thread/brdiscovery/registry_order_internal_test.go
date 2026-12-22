@@ -55,3 +55,18 @@ func TestRegistryListOrder(t *testing.T) {
 		t.Fatalf("after the return %v, want %v", got, want)
 	}
 }
+
+// TestRegistryInstancesOfOneRouterAreCapped: instances that all name one
+// border router reach the cap with nothing without an xa to drop; the
+// router goes with its instances, and the next one is taken.
+func TestRegistryInstancesOfOneRouterAreCapped(t *testing.T) {
+	t.Parallel()
+	r, stub, _ := newTestRegistry(t)
+	for i := range maxInstances {
+		stub.discover(t, makeXA(i)+"._meshcop._udp.local", txt{"xa": makeXA(1)}, "")
+	}
+	stub.discover(t, "next._meshcop._udp.local", txt{"xa": makeXA(2)}, "")
+	if got, want := listed(r), []string{makeXA(2)}; !slices.Equal(got, want) {
+		t.Fatalf("listed %v, want %v", got, want)
+	}
+}

@@ -60,3 +60,29 @@ func TestAPanickingObserver(t *testing.T) {
 		t.Fatalf("the observer after it ran %d times, want 2", ran)
 	}
 }
+
+// TestObserversGetTheConfiguredValues: the observers run under the values
+// of [Config].Context, also once it is cancelled; a closed service answers
+// a Refresh without telling them.
+func TestObserversGetTheConfiguredValues(t *testing.T) {
+	type key struct{}
+	ctx, cancel := context.WithCancel(context.WithValue(t.Context(), key{}, "v"))
+	h := newHarness(t, Config{Context: ctx}, router(1, 1024))
+	cancel()
+	told := 0
+	h.svc.OnChanged(func(ctx context.Context, _ Topology) {
+		told++
+		if ctx.Err() != nil || ctx.Value(key{}) != "v" {
+			t.Errorf("told under %v", ctx)
+		}
+	})
+	h.svc.Snapshot()
+	h.svc.Close()
+	h.set(router(1, 1024), router(2, 1025))
+	if got, err := h.svc.Refresh(t.Context()); err != nil || len(got.Nodes) != 2 {
+		t.Errorf("a closed service's Refresh lists %d nodes (%v), want 2", len(got.Nodes), err)
+	}
+	if told != 1 {
+		t.Errorf("told %d times, want once", told)
+	}
+}
