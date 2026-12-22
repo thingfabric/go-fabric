@@ -666,7 +666,7 @@ Package doc (lock/doorlock_server.go:1-5): "Package lock contains the DoorLock c
 - lock/credentials.go:272: clearAllCredentialsOfTypeLocked mirrors matter.js DoorLockServer.ts:1456-1470.
 - lock/credentials.go:286: removeCredentialFromUsersLocked mirrors matter.js DoorLockServer.ts:1472-1483.
 - lock/credentials.go:300: clearCredentialsForUserLocked mirrors matter.js DoorLockServer.ts:1447-1454.
-- lock/credentials.go:319: requestMatchesUseCase mirrors matter.js DoorLockServer.ts:1375-1401: of the SetCredential use cases of § 5.2.10.20 only the one that creates a user alongside the credential carries user fields, and the programming
+- lock/credentials.go:319: requestMatchesUseCase mirrors matter.js DoorLockServer.ts:1375-1401: of the SetCredential use cases of § 5.2.10.20 only the one that adds a user together with the credential has user fields, and the programming
 - lock/credentials.go:334: credentialIndexValid mirrors matter.js DoorLockServer.ts:1403-1413: § 5.2.6.24.2 states index 0 for the programming PIN, the one type that indexes into nothing; every other type indexes from 1.
 - lock/credentials.go:344: maxCredentialIndexForType mirrors matter.js DoorLockServer.ts:1415-1427.
 - lock/credentials.go:361: validateCredentialDataLength mirrors matter.js DoorLockServer.ts:1429-1445; a length attribute the selection does not serve admits no data.

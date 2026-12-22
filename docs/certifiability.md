@@ -169,7 +169,7 @@ kernel modules and stay weekly, outside that gate.
   as stated. matter.js proves its DUT controller by the TH device's log; here
   each step names its evidence instead: the DUT controller's return value or
   error, a state read on the daemon, or a line of the daemon's log.
-  The ports of TC-DD-3.12 and TC-DD-3.13 follow the pin's version: both start the
+  The ports of TC-DD-3.12 and 3.13 follow the pin's version: both start the
   daemon with `--custom-flow 1`, hold it to not having advertised in
   commissioning mode on every leg that runs, and on the IP leg open its window by the
   app pipe's `UserIntentCommissioningStart` before the discriminator check

@@ -651,8 +651,8 @@ session's `Signals` (or to `Observer.Signal` when there is no such
 `Session`). A `Session` holds what its host has not read yet up to 1024
 signals and 1 MiB; a camera that signals past that while the host does
 not read ends the session (`camera.EndSignalOverflow`, the
-[limits page](limits.md) has the row). The requestor answers `NOT_FOUND` to a command for a session it
-does not hold — chip's camera app only logs a refused Answer and sends
+[limits page](limits.md) has the row). The requestor answers `NOT_FOUND` to a command whose session
+it does not know — chip's camera app only logs a refused Answer and sends
 nothing else — so the refusal is logged (`camera.requestor.refused`, with
 the command, the session id and the node) and surfaces as
 `controller.CameraSignalRefused`, the refused command in

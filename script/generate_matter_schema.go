@@ -1117,8 +1117,8 @@ func writeFabricScopeFile(snap snapshot) error {
 	var buf bytes.Buffer
 	buf.WriteString(fileHeaderTpl)
 	buf.WriteString("// attributeFabricScopes lists every readable attribute whose effective\n")
-	buf.WriteString("// access in parity/schema.json is fabric-scoped (\"F\") or fabric-sensitive\n")
-	buf.WriteString("// (\"S\"): Sensitive for \"S\", and Fields, the ids of the fields of the\n")
+	buf.WriteString("// access in parity/schema.json has an \"F\" or an \"S\":\n")
+	buf.WriteString("// Sensitive for \"S\", and Fields, the ids of the fields of the\n")
 	buf.WriteString("// list entry's struct whose access is \"S\".\n")
 	buf.WriteString("var attributeFabricScopes = map[datatype.ClusterID]map[datatype.AttributeID]FabricScope{\n")
 	for _, c := range snap.Clusters {
