@@ -6,7 +6,6 @@ package updates
 import (
 	"context"
 	"log/slog"
-	"slices"
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
@@ -238,11 +237,11 @@ func (s providerPorts) MayDelegateConsentTo(_ context.Context, p mattercore.OTAP
 func (s providerPorts) ReportAttemptStatus(_ context.Context, a *mattercore.OTAUpdateAttempt, status mattercore.OTAUpdateStatus, unless ...mattercore.OTAUpdateStatus) bool {
 	s.m.mu.Lock()
 	defer s.m.unlock()
-	if a.Ended() || slices.Contains(unless, a.Status()) {
-		return false
+	previous, recorded := s.m.attempts.ReportStatus(a, status, unless...)
+	if recorded {
+		s.m.statusRecordedLocked(a, previous, status)
 	}
-	s.m.reportAttemptStatusLocked(a, status, 0)
-	return true
+	return recorded
 }
 
 // OfferUpdate implements mattercore.OTAUpdateManager (offerUpdate,
@@ -295,17 +294,17 @@ func (s providerPorts) ApplyUpdate(ctx context.Context, p mattercore.OTAPeer, to
 	if o, ok := applyOverrideFrom(ctx); ok && o.set {
 		applyDelay = wholeSeconds(o.delay)
 	}
-	a, allowed := m.attempts.ApplyUpdate(p, token, newVersion)
+	d := m.attempts.ApplyUpdate(p, token, newVersion, applyDelay)
 	switch {
-	case allowed:
-		m.reportAttemptStatusLocked(a, mattercore.OTAUpdateApplying, applyDelay) //nolint:contextcheck // the queue's work runs on the manager's lifetime
-	case a != nil:
-		m.reportAttemptStatusLocked(a, mattercore.OTAUpdateCancelled, 0) //nolint:contextcheck // the queue's work runs on the manager's lifetime
+	case d.Allowed:
+		m.statusRecordedLocked(d.Attempt, d.Previous, mattercore.OTAUpdateApplying) //nolint:contextcheck // the queue's work runs on the manager's lifetime
+	case d.Attempt != nil:
+		m.statusRecordedLocked(d.Attempt, d.Previous, mattercore.OTAUpdateCancelled) //nolint:contextcheck // the queue's work runs on the manager's lifetime
 	default:
 		m.log.InfoContext(ctx, "ota.manager.apply_version_zero_unknown_token", slog.String("node", peerString(peerOf(p))))
 		m.signal(peerOf(p), pairsignal.OTAUnknownTokenVersion0, 0, 0)
 	}
-	return allowed
+	return d.Allowed
 }
 
 // UpdateApplied implements mattercore.OTAUpdateManager (updateApplied,

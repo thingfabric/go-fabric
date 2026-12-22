@@ -325,7 +325,7 @@ func (m *Manager) forgetGone() {
 	maps.DeleteFunc(m.observed, func(p exchange.PeerAddress, _ uint32) bool { return gone(p) })
 	for _, a := range m.attempts.All() {
 		if gone(peerOf(a.Peer())) {
-			m.attempts.End(a)
+			m.attempts.ForgetPeer(a.Peer())
 		}
 	}
 	for p := range m.known {

@@ -669,7 +669,7 @@ func (p *OTAProvider) offerBDX(ctx context.Context, peer OTAPeer, img OTAImage, 
 	// OP:300-303: the attempt's end removes the listener and releases the
 	// registration, which cancels a transfer still running; a newer
 	// query's registration is not released.
-	attempt.OnEnd(func() {
+	attempt.onEnd(func() {
 		off()
 		reg.Release()
 	})

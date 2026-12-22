@@ -498,16 +498,12 @@ func New(cfg Config) (*Manager, error) {
 	if err := validateCheck(cfg.UpdateCheck); err != nil {
 		return nil, err
 	}
-	attempts, err := mattercore.NewOTAUpdateAttempts(mattercore.OTAUpdateAttemptsConfig{Clock: cfg.Clock})
-	if err != nil {
-		return nil, err
-	}
 	m := &Manager{
 		cfg: cfg, clock: clock.Or(cfg.Clock), rand: cfg.Rand, log: cfg.Logger,
 		suppress: true, known: map[exchange.PeerAddress]softwareupdate.AvailableUpdate{}, startUpSuppress: map[exchange.PeerAddress]datatype.SessionID{},
 		observed: map[exchange.PeerAddress]uint32{}, consents: map[exchange.PeerAddress]*consent{}, running: map[*announcement]struct{}{},
 		touched:  map[exchange.PeerAddress]uint64{},
-		attempts: attempts,
+		attempts: mattercore.NewOTAUpdateAttempts(mattercore.OTAUpdateAttemptsConfig{Clock: cfg.Clock}),
 	}
 	m.deps = liveDeps{m}
 	parent := cfg.Values
@@ -634,9 +630,7 @@ func (m *Manager) Close() {
 	}
 	a := m.announcements
 	m.announcements = nil
-	for _, at := range m.attempts.All() {
-		m.attempts.End(at)
-	}
+	m.attempts.EndAll()
 	m.unlock()
 	m.progress.stop()
 	m.stopLife()

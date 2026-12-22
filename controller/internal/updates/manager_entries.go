@@ -146,10 +146,7 @@ func (m *Manager) failUpdateLocked(e *queueEntry) {
 	m.abortAnnouncementLocked(e)
 	delete(m.startUpSuppress, p)
 	if ph.state == phaseProgress && ph.attempt != nil {
-		if ph.attempt.Status() == mattercore.OTAUpdateApplying {
-			m.attempts.SetStatus(ph.attempt, mattercore.OTAUpdateCancelled, 0)
-		}
-		m.attempts.End(ph.attempt)
+		m.attempts.Fail(ph.attempt)
 	}
 	e.phase = &updatePhase{state: phaseQueued}
 	if c := m.consents[p]; c == nil {

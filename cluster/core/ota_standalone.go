@@ -6,7 +6,6 @@ package core
 import (
 	"context"
 	"log/slog"
-	"slices"
 	"sync"
 	"time"
 
@@ -251,15 +250,12 @@ func (m *otaStandaloneManager) MayDelegateConsentTo(_ context.Context, _ OTAPeer
 // ReportAttemptStatus implements [OTAUpdateManager].
 func (m *otaStandaloneManager) ReportAttemptStatus(ctx context.Context, a *OTAUpdateAttempt, status OTAUpdateStatus, unless ...OTAUpdateStatus) bool {
 	m.mu.Lock()
-	if a.Ended() || slices.Contains(unless, a.Status()) {
-		m.mu.Unlock()
-		return false
-	}
-	previous := a.Status()
-	m.set.SetStatus(a, status, 0)
+	previous, recorded := m.set.ReportStatus(a, status, unless...)
 	m.mu.Unlock()
-	m.logStatus(ctx, a.Peer(), previous, status)
-	return true
+	if recorded {
+		m.logStatus(ctx, a.Peer(), previous, status)
+	}
+	return recorded
 }
 
 // OfferUpdate implements [OTAUpdateManager].
@@ -288,20 +284,17 @@ func (m *otaStandaloneManager) AttemptFor(_ context.Context, peer OTAPeer, token
 // ApplyUpdate implements [OTAUpdateManager].
 func (m *otaStandaloneManager) ApplyUpdate(ctx context.Context, peer OTAPeer, token []byte, newVersion uint32, applyDelay time.Duration) bool {
 	m.mu.Lock()
-	a, allowed := m.set.ApplyUpdate(peer, token, newVersion)
-	if a == nil {
-		m.mu.Unlock()
-		m.logger.InfoContext(ctx, "ota.provider.apply_version_zero_unknown_token", slog.Uint64("node_id", uint64(peer.NodeID)))
-		return allowed
-	}
-	previous, status, delay := a.Status(), OTAUpdateCancelled, time.Duration(0)
-	if allowed {
-		status, delay = OTAUpdateApplying, applyDelay
-	}
-	m.set.SetStatus(a, status, delay)
+	d := m.set.ApplyUpdate(peer, token, newVersion, applyDelay)
 	m.mu.Unlock()
-	m.logStatus(ctx, peer, previous, status)
-	return allowed
+	switch {
+	case d.Attempt == nil:
+		m.logger.InfoContext(ctx, "ota.provider.apply_version_zero_unknown_token", slog.Uint64("node_id", uint64(peer.NodeID)))
+	case d.Allowed:
+		m.logStatus(ctx, peer, d.Previous, OTAUpdateApplying)
+	default:
+		m.logStatus(ctx, peer, d.Previous, OTAUpdateCancelled)
+	}
+	return d.Allowed
 }
 
 // UpdateApplied implements [OTAUpdateManager]: the attempt of the token

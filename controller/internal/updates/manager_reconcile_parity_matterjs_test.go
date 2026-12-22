@@ -807,7 +807,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 		ended := pp.BeginQuery(context.Background(), testOTAPeer)
 		pp.OfferUpdate(context.Background(), ended, []byte{0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x01, 0x07}, 1)
 		r.m.mu.Lock()
-		r.m.attempts.End(ended) // by the provider, before the query is over
+		r.m.attempts.EndAttempt(ended) // by the provider, before the query is over
 		r.m.mu.Unlock()
 		pp.OfferAnswered(context.Background(), ended)
 		r.m.mu.Lock()

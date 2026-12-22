@@ -24,7 +24,7 @@ var (
 
 func newRuleAttempts() (*OTAUpdateAttempts, *clocktest.Fake) {
 	clk := clocktest.New(otaRulesStart)
-	return mustNew(NewOTAUpdateAttempts(OTAUpdateAttemptsConfig{Clock: clk})), clk
+	return NewOTAUpdateAttempts(OTAUpdateAttemptsConfig{Clock: clk}), clk
 }
 
 // offerTo is a requestor's answered offer of version under token.
@@ -155,7 +155,8 @@ func TestOTAUpdateAttemptsApplyTable(t *testing.T) {
 			if tc.before != nil {
 				tc.before(s)
 			}
-			a, allowed := s.ApplyUpdate(otaRulePeer, []byte{tc.token, 0, 0, 0, 0, 0, 0, 0}, tc.version)
+			d := s.ApplyUpdate(otaRulePeer, []byte{tc.token, 0, 0, 0, 0, 0, 0, 0}, tc.version, time.Minute)
+			a, allowed := d.Attempt, d.Allowed
 			got := "new"
 			switch a {
 			case nil:
@@ -166,6 +167,15 @@ func TestOTAUpdateAttemptsApplyTable(t *testing.T) {
 			if allowed != tc.allowed || got != tc.attempt {
 				t.Errorf("ApplyUpdate = %q, %t, want %q, %t", got, allowed, tc.attempt, tc.allowed)
 			}
+			if a != nil {
+				status, delay := OTAUpdateCancelled, time.Duration(0)
+				if allowed {
+					status, delay = OTAUpdateApplying, time.Minute
+				}
+				if a.Status() != status || a.ApplyDelay() != delay || d.Previous != OTAUpdateQuerying {
+					t.Errorf("recorded %v with %v after %v, want %v with %v", a.Status(), a.ApplyDelay(), d.Previous, status, delay)
+				}
+			}
 			// A new attempt answers the requestor's others.
 			if offer.Ended() != (tc.attempt == "new") || other.Ended() {
 				t.Errorf("the offer ended: %t, another requestor's: %t", offer.Ended(), other.Ended())
@@ -175,8 +185,8 @@ func TestOTAUpdateAttemptsApplyTable(t *testing.T) {
 }
 
 // TestOTAUpdateAttemptsPlainEndIsNotTaken: what a rule ends with EndAttempt is
-// the owner's to take, once; an attempt that ends as applied or for a removed
-// consent is not.
+// the owner's to take, once; an attempt that ends as applied or failed, for a removed
+// consent, with its requestor or with the owner is not.
 func TestOTAUpdateAttemptsPlainEndIsNotTaken(t *testing.T) {
 	t.Parallel()
 	s, _ := newRuleAttempts()
@@ -188,6 +198,14 @@ func TestOTAUpdateAttemptsPlainEndIsNotTaken(t *testing.T) {
 	s.RemoveConsent(otaRulePeer, 0, true)
 	if !applied.Ended() || !querying.Ended() || len(s.TakeEnded()) != 0 {
 		t.Error("a plain end is the owner's to take")
+	}
+	s.Fail(offerTo(t, s, otaRulePeer, 1, 2))
+	s.Begin(otaRulePeer)
+	s.ForgetPeer(otaRulePeer)
+	s.Begin(otaRulePeer)
+	s.EndAll()
+	if len(s.TakeEnded()) != 0 || len(s.All()) != 0 {
+		t.Error("the end of a failed, a forgotten or a closed owner's attempt is the owner's to take")
 	}
 	ended := offerTo(t, s, otaRulePeer, 1, 2)
 	s.EndAttempt(ended)

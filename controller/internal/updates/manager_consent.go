@@ -280,9 +280,7 @@ func (m *Manager) NodeDeleted(p exchange.PeerAddress) {
 	m.forgetKnownLocked(p)
 	delete(m.observed, p)
 	delete(m.touched, p)
-	for _, a := range m.attempts.Of(mattercore.OTAPeer{FabricIndex: p.FabricIndex, NodeID: p.NodeID}) {
-		m.attempts.End(a)
-	}
+	m.attempts.ForgetPeer(mattercore.OTAPeer{FabricIndex: p.FabricIndex, NodeID: p.NodeID})
 	m.scheduleExpiryLocked()
 	m.requestQueueRunLocked()
 	armer := m.cfg.Armer
