@@ -231,7 +231,7 @@ func TestLiveGroupSend(t *testing.T) {
 		}
 		conn.out <- mdns.QueryResponse{Msg: b}
 		res, err := com.Commission(ctx, commissioner.Options{
-			Fabric: fabric, Passcode: groupLivePasscode, NodeID: nodeID, Addresses: []*net.UDPAddr{addr}, OnAttestationFailure: attestation.Accept(),
+			Fabric: fabric, Passcode: groupLivePasscode, NodeID: nodeID, Addresses: []*net.UDPAddr{addr}, OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 		})
 		if err != nil {
 			t.Fatalf("Commission %s: %v", host, err)

@@ -14,8 +14,10 @@
 // NoAttestationStore for "no DclCertificateService"): the device's chain
 // ends in the VID-less CSA test PAA as MockServerNode's does, so "correct
 // PAA" is that root (TestCert_PAA_NoVID) and "wrong PAA" the FFF1 one.
-// onAttestationFailure is attestation.Policy
-// (OnFailure for the boolean, Decide for the callback); a matter.js
+// onAttestationFailure is attestation.Policy: its undefined is
+// AcceptUnjudged, not the zero value, which rejects
+// (BD-Matter-AttestationPolicy-ZeroRejects); its booleans are Accept and
+// Reject, its callback is Decide; a matter.js
 // CommissioningError is commissioner.ErrCommissioning, a
 // DeviceAttestationError an *attestation.Error.
 package client_test
@@ -89,7 +91,7 @@ func runAttestation(t *testing.T, store attestation.PAAStore, policy attestation
 	if err != nil {
 		t.Fatal(err)
 	}
-	o := client.CommissionOptions{}
+	o := client.CommissionOptions{OnAttestationFailure: unjudged}
 	o.Passcode, o.OnAttestationFailure = p.Device.Passcode(), policy
 	if err := site.Run(parityCtx(t), func(ctx context.Context) error {
 		run.err = reg.Commission(ctx, n, o)
@@ -147,15 +149,15 @@ func TestClientAttestationNoTrustStoreParity(t *testing.T) {
 	t.Parallel()
 	t.Run("commissions with default policy (undefined)", func(t *testing.T) {
 		t.Parallel()
-		runAttestation(t, nil, attestation.Policy{}).expectCommissioned(t)
+		runAttestation(t, nil, attestation.Policy{On: attestation.AcceptUnjudged}).expectCommissioned(t)
 	})
 	t.Run("commissions with onAttestationFailure=true", func(t *testing.T) {
 		t.Parallel()
-		runAttestation(t, nil, attestation.Accept()).expectCommissioned(t)
+		runAttestation(t, nil, attestation.Policy{On: attestation.Accept}).expectCommissioned(t)
 	})
 	t.Run("rejects with onAttestationFailure=false", func(t *testing.T) {
 		t.Parallel()
-		runAttestation(t, nil, attestation.Reject()).expectRejected(t, rejectedByPolicy)
+		runAttestation(t, nil, attestation.Policy{On: attestation.Reject}).expectRejected(t, rejectedByPolicy)
 	})
 	t.Run("custom callback receives DclServiceUnavailable warning and other findings", func(t *testing.T) {
 		t.Parallel()
@@ -186,7 +188,7 @@ func TestClientAttestationTrustStoreParity(t *testing.T) {
 
 	t.Run("commissions with default policy", func(t *testing.T) {
 		t.Parallel()
-		runAttestation(t, correct(), attestation.Policy{}).expectCommissioned(t)
+		runAttestation(t, correct(), attestation.Policy{On: attestation.AcceptUnjudged}).expectCommissioned(t)
 	})
 	t.Run("callback receives CertificationTypeTest and other expected findings", func(t *testing.T) {
 		t.Parallel()
@@ -201,7 +203,7 @@ func TestClientAttestationTrustStoreParity(t *testing.T) {
 	})
 	t.Run("rejects with onAttestationFailure=false despite valid chain", func(t *testing.T) {
 		t.Parallel()
-		runAttestation(t, correct(), attestation.Reject()).expectRejected(t, rejectedByPolicy)
+		runAttestation(t, correct(), attestation.Policy{On: attestation.Reject}).expectRejected(t, rejectedByPolicy)
 	})
 	t.Run("emits TrustedAsTestCertificate for the test PAA and the test CD signer, callback rejects", func(t *testing.T) {
 		t.Parallel()

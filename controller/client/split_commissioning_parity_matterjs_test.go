@@ -35,6 +35,7 @@ func initiate(t *testing.T, site *fabrictest.Site, u *fabrictest.Pair, nodeID da
 	err := site.Run(parityCtx(t), func(ctx context.Context) error {
 		_, err := u.Controller.Commissioner().Commission(ctx, commissioner.Options{
 			Fabric: u.Controller.Fabric(), Passcode: u.Device.Passcode(), NodeID: nodeID, Addresses: []*net.UDPAddr{u.Device.Addr()},
+			OnAttestationFailure: unjudged,
 			FinalizeCommissioning: func(_ context.Context, addr exchange.PeerAddress, dd *discovery.Device, params *sessionparams.Parameters) error {
 				h = handoff{addr, dd, params}
 				return nil

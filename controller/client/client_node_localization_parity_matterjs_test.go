@@ -83,7 +83,7 @@ func TestClientNodeSendsConstraintBreakingWriteParity(t *testing.T) {
 		}
 		cp := &clientPair{site: quietSite(t)}
 		cp.pair = cp.site.UncommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{sensor}}})
-		if cp.node, err = cp.pair.Controller.CommissionNode(parityCtx(t), cp.pair.Device, client.CommissionOptions{}); err != nil {
+		if cp.node, err = cp.pair.Controller.CommissionNode(parityCtx(t), cp.pair.Device, client.CommissionOptions{OnAttestationFailure: unjudged}); err != nil {
 			t.Fatal(err)
 		}
 		ep, ok := cp.pair.Device.EndpointOf("sensor:1")

@@ -368,7 +368,7 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 		t.Skipf("the daemon's commissionable record was not seen: multicast unavailable here (%v)", err)
 	}
 	res, err := com.Commission(ctx, commissioner.Options{
-		Fabric: fabric, Passcode: br.info.passcode, Addresses: udpAddrsOf(*found), DiscoveryData: found, OnAttestationFailure: attestation.Accept(),
+		Fabric: fabric, Passcode: br.info.passcode, Addresses: udpAddrsOf(*found), DiscoveryData: found, OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 	})
 	if err != nil {
 		br.dump(t)

@@ -4632,26 +4632,30 @@ policy". Issue #133.
 By design. A host extension with no matter.js behaviour to mirror; it
 only removes ways to commission, never adds one.
 
-### BD-Matter-AttestationPolicy-ZeroProceeds — the zero attestation policy lets commissioning proceed with a warning
+### BD-Matter-AttestationPolicy-ZeroRejects — an attestation policy left unset rejects
 
-matter.js's `ControllerCommissioningFlow.#resolveAttestationFindings`
-(`ControllerCommissioningFlow.ts:1359-1386` at `db021da0`) logs each
-attestation finding as a warning and proceeds when the controller set no
-policy; only `false` or a deciding function rejects. `attestation.Policy`'s
-zero value is that undefined policy (`controller/attestation/policy.go:14-17`,
-`:42-61`), so a host that drives `controller/commissioner` itself and sets
-nothing commissions a device whose chain does not verify
-(`controller/commissioner/commissioner.go:168-175`). The facade does not
-pass the zero value on: `controller.Pair` turns a zero
-`OnAttestationFailure` into `attestation.Reject()`
-(`controller/controller.go:904-906`, `:1086-1088`;
-`BD-Matter-Controller-PairRejectsFailedAttestation`). Hosts on the
-commissioner set `attestation.Reject()` for production; the security
-page and the controller guide say so. Raised in brief AW's report.
+Without an `onAttestationFailure`, matter.js's
+`#resolveAttestationFindings` logs each attestation finding as a warning and
+goes on, also after a failure that ended the validation; `false` and a function
+that says so reject (`ControllerCommissioningFlow.ts:1461-1488` at
+`effbe2151`). Its option's documentation marks that default for removal
+(`ControllerCommissioningFlow.ts:149` at `effbe2151`). The zero
+`attestation.Policy` rejects here, on `commissioner.Options` as on
+`controller.PairOptions`. matter.js's default is the value
+`attestation.AcceptUnjudged`, with the same warning for each finding; a host has
+to write it.
 
-By design. The zero value mirrors matter.js; a Go-only stricter default
-would change what a matter.js-shaped host expects, and the reference
-controller asks on a terminal and rejects otherwise.
+By design. The policy had two zero values, the commissioner's that went on and
+the controller's that rejected, told apart by a test of two fields that a
+consumer had to repeat. One value has one meaning in both layers now, and a
+field left out never lets a device pass whose chain does not verify. Owner
+decision 2026-12-22, stricter than matter.js on a security path. When matter.js
+removes its default, `AcceptUnjudged` goes with it. Pinned by
+`controller/attestation:TestRejectIsTheZeroDecision`,
+`controller/commissioner:TestCommissionerZeroPolicyRejects` and
+`controller:TestPairAttestationRejected`; the parity cases of matter.js's
+default run with the explicit value
+(`controller/client:TestClientAttestationNoTrustStoreParity`).
 
 ### BD-Matter-LastFabricReopenWithoutErase — after the last fabric goes the node reopens its window when idle, without a factory reset
 
@@ -5724,9 +5728,10 @@ matter.js's commissioning flow takes an `onAttestationFailure` policy:
 logging"** (`packages/protocol/src/certificate/DeviceAttestationValidator.ts:234`
 at `db021da0`; wired through `ControllerCommissioner.ts:64`, `:668` and
 `CommissioningClient.ts:293`). The module's composition root
-`controller.New` makes `Config.Attestation` required and
-`controller.Pair`'s zero `OnAttestationFailure` rejects (`controller/controller.go`, `attestation.Reject()` as the default):
-a host that wants matter.js's lenient default sets the policy to proceed.
+`controller.New` makes `Config.Attestation` required, and a zero
+`OnAttestationFailure` rejects
+(`BD-Matter-AttestationPolicy-ZeroRejects`): a host that wants matter.js's
+default writes `attestation.AcceptUnjudged`.
 Reasoning: a Go daemon has no interactive operator at pairing time who
 reads the warning; failing closed is the safer default for a product,
 and the host's one line restores matter.js's behaviour (phase 20d, brief

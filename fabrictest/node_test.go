@@ -46,7 +46,7 @@ func TestControllerCommissionNode(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	ctx := testContext(t)
 	p := site.UncommissionedPair(fabrictest.PairOptions{})
-	n, err := p.Controller.CommissionNode(ctx, p.Device, client.CommissionOptions{})
+	n, err := p.Controller.CommissionNode(ctx, p.Device, client.CommissionOptions{OnAttestationFailure: attestation.Policy{On: attestation.AcceptUnjudged}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -104,7 +104,7 @@ func TestRecordKeepsTheAttestedProduct(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{
 			rootOnly:   true,
 			controller: fabrictest.ControllerOptions{NoAttestationStore: true},
-			commission: client.CommissionOptions{OnAttestationFailure: attestation.Accept()},
+			commission: client.CommissionOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}},
 		})
 		if rec := cp.node.Record(); rec.AttestedVendorID != nil || rec.AttestedProductID != nil {
 			t.Fatalf("attested %v/%v without a trust store, want none", rec.AttestedVendorID, rec.AttestedProductID)
@@ -117,7 +117,7 @@ func TestRecordKeepsTheAttestedProduct(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{
 			rootOnly:   true,
 			controller: fabrictest.ControllerOptions{Attestation: attestationStore(false, secattestation.TestPAANoVIDCert)},
-			commission: client.CommissionOptions{OnAttestationFailure: attestation.Accept()},
+			commission: client.CommissionOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}},
 		})
 		if rec := cp.node.Record(); rec.AttestedVendorID != nil || rec.AttestedProductID != nil {
 			t.Fatalf("attested %v/%v after an accepted error finding, want none", rec.AttestedVendorID, rec.AttestedProductID)
@@ -127,7 +127,7 @@ func TestRecordKeepsTheAttestedProduct(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{
 			rootOnly:   true,
 			controller: fabrictest.ControllerOptions{Attestation: attestationStore(true, secattestation.TestPAAFFF1Cert)},
-			commission: client.CommissionOptions{OnAttestationFailure: attestation.Accept()},
+			commission: client.CommissionOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}},
 		})
 		if rec := cp.node.Record(); rec.AttestedVendorID != nil || rec.AttestedProductID != nil {
 			t.Fatalf("attested %v/%v after an accepted failure, want none", rec.AttestedVendorID, rec.AttestedProductID)

@@ -138,7 +138,7 @@ func (f *ccFabric) commission(ctx context.Context, addr *net.UDPAddr, nodeID dat
 	f.dns.out <- mdns.QueryResponse{Msg: b}
 	res, err := f.com.Commission(ctx, commissioner.Options{
 		Fabric: f.fab, Passcode: passcode, NodeID: nodeID, Addresses: []*net.UDPAddr{addr},
-		OnAttestationFailure: attestation.Accept(), Timeout: timeout,
+		OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Timeout: timeout,
 	})
 	if err != nil {
 		return nil, err

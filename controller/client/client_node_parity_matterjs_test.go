@@ -261,7 +261,7 @@ func TestClientNodeParity(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		n, err := p.Controller.CommissionNode(parityCtx(t), p.Device, client.CommissionOptions{})
+		n, err := p.Controller.CommissionNode(parityCtx(t), p.Device, client.CommissionOptions{OnAttestationFailure: unjudged})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -370,7 +370,7 @@ func TestClientNodeParity(t *testing.T) {
 		second := cp.site.AddDevice(fabrictest.Topology{Configure: func(c *node.Config) {
 			c.Commissioning.Discriminator, c.Commissioning.Passcode = 999, 22223333
 		}})
-		o := client.CommissionOptions{}
+		o := client.CommissionOptions{OnAttestationFailure: unjudged}
 		o.Passcode, o.NodeID = 11112222, addr.NodeID
 		_, err := cp.pair.Controller.CommissionNode(parityCtx(t), second, o)
 		if !errors.Is(err, commissioner.ErrNodeIDConflict) {
@@ -396,7 +396,7 @@ func TestClientNodeParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		o := client.CommissionOptions{}
+		o := client.CommissionOptions{OnAttestationFailure: unjudged}
 		o.Passcode = p.Device.Passcode()
 		if err := reg.Commission(parityCtx(t), n, o); !errors.Is(err, client.ErrNotLocated) {
 			t.Fatalf("commission without addresses: %v, want ErrNotLocated", err)
@@ -410,7 +410,7 @@ func TestClientNodeParity(t *testing.T) {
 		second := cp.site.AddDevice(fabrictest.Topology{Configure: func(c *node.Config) {
 			c.Commissioning.Discriminator, c.Commissioning.Passcode = 999, 22223333
 		}})
-		o := client.CommissionOptions{}
+		o := client.CommissionOptions{OnAttestationFailure: unjudged}
 		o.Passcode, o.NodeID = 11112222, addr.NodeID
 		_, err := cp.pair.Controller.CommissionNode(parityCtx(t), second, o)
 		if !errors.Is(err, commissioner.ErrNodeIDConflict) {
@@ -956,7 +956,7 @@ func TestClientNodeOrphanedPeerCleanupParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		o := client.CommissionOptions{}
+		o := client.CommissionOptions{OnAttestationFailure: unjudged}
 		o.Passcode = second.Passcode()
 		if err := reg.Commission(parityCtx(t), n2, o); !errors.Is(err, client.ErrFabricOperationInProgress) {
 			t.Fatalf("a second commission: %v, want ErrFabricOperationInProgress", err)

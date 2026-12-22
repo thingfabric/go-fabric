@@ -92,7 +92,7 @@ func (d *dutRun) setup(th *goTH) error {
 // accepted, as its judgeAttestation does without an attestation option
 // (:3186-3188).
 func (d *dutRun) pair(ctx context.Context, code string) (*client.Node, error) {
-	return d.ctrl.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: attestation.Accept()})
+	return d.ctrl.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 }
 
 // mark is where the TH's log stands now.

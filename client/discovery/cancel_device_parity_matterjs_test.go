@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
+	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
@@ -136,6 +137,7 @@ func interruptMidPASE(t *testing.T, interrupt func(midPASE)) error {
 			}
 			return n, reg.Commission(actx, n, client.CommissionOptions{Options: commissioner.Options{
 				Passcode:             dev.Passcode(),
+				OnAttestationFailure: attestation.Policy{On: attestation.AcceptUnjudged},
 				ClaimNodeIDAfterPASE: func(_ context.Context) (datatype.NodeID, bool) { return 0, win() },
 			}})
 		})
