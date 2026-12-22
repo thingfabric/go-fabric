@@ -43,26 +43,26 @@ import (
 //
 // A port of matter.js packages/node/src/behaviors/
 // ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts at
-// db91886c, rule for rule; each method names the lines it transcribes, and a
-// line read at effbe2151 says so. ota_requestor_query.go holds the query,
+// effbe2151, rule for rule; each method names the lines it transcribes.
+// ota_requestor_query.go holds the query,
 // download and apply half. Where the Go surface differs:
 //
 //   - matter.js's behavior state and transactions become a mutex; a query
 //     runs on its own goroutine, as matter.js's reactor timer runs it.
-//   - The host's extension interface (:1431-1435, requestUserConsent and
+//   - The host's extension interface (:1483-1487, requestUserConsent and
 //     applyUpdate) is the [OTAApplier] port; validateUpdateFile is not
 //     overridable — the host validates further in ApplyUpdate.
-//   - The download location (:201-217, a blob "ota-<vendor>-<product>" in
+//   - The download location (:210-226, a blob "ota-<vendor>-<product>" in
 //     the node's BDX store) is the file of that name in a host-provided
 //     directory, written through a temporary file ([bdx.FileSink]).
-//   - An HTTPS download (#handleHttpsDownload, :1008-1062) goes through
+//   - An HTTPS download (#handleHttpsDownload, :1032-1106) goes through
 //     the host's [OTAHTTPClient] and is bounded in size and time, which
 //     matter.js's fetch is not (BD-Matter-OTARequestor-HTTPS).
 //   - DefaultOTAProviders is fabric-scoped, which specserver.Server refuses
 //     (specserver.ErrFabricScoped), so the server is built on [specserver.Elements] as
 //     EcosystemInformation is.
 //   - The OtaRequestor device type that initialize adds to the endpoint
-//     (:181) is the host's to list in the root Descriptor:
+//     (:190) is the host's to list in the root Descriptor:
 //     [OTARequestorDeviceType].
 type OTASoftwareUpdateRequestor struct {
 	*specserver.Elements
@@ -102,7 +102,7 @@ type OTASoftwareUpdateRequestor struct {
 	state          otadef.UpdateStateEnum
 	progress       *uint8
 
-	// Persisted state beside the attributes (:1354, :1362).
+	// Persisted state beside the attributes (:1398, :1406).
 	active     []activeProvider
 	inProgress *updateInProgress
 	// dropOwed names each fabric whose drop removed active providers from
@@ -117,7 +117,7 @@ type OTASoftwareUpdateRequestor struct {
 	// save that lands clears it (review II, R5-store-5007).
 	saveOwed bool
 
-	// Internal state (:1397-1429).
+	// Internal state (:1449-1481).
 	timer        *queryTimer
 	queryRunning bool
 	// queryFabric is the fabric of the provider the running query asks, and
@@ -155,14 +155,14 @@ func (r *OTASoftwareUpdateRequestor) signal(e pairsignal.Event) {
 // OTARequestorConfig configures [NewOTASoftwareUpdateRequestor].
 type OTARequestorConfig struct {
 	// NodeInformation reads the root's BasicInformation, as matter.js's
-	// #basicInformationState does (:1214-1220). Required;
+	// #basicInformationState does (:1258-1264). Required;
 	// [BasicInformation.OTANodeInformation] is the usual source.
 	NodeInformation func() OTANodeInformation
 	// Connector reaches a provider; nil fails every query as a provider
 	// that cannot be reached (*bridge.Bridge implements it).
 	Connector OTAProviderConnector
 	// Applier is the host's extension interface; nil makes consent and
-	// apply fail as matter.js's unimplemented defaults do (:1293-1304).
+	// apply fail as matter.js's unimplemented defaults do (:1337-1348).
 	Applier OTAApplier
 	// Store persists DefaultOTAProviders and the requestor state; nil keeps
 	// both in memory. Every store.Port implements it.
@@ -173,11 +173,11 @@ type OTARequestorConfig struct {
 	// false, whose default is true; [OTASoftwareUpdateRequestor.SetUpdatePossible]
 	// changes it.
 	UpdatesDisabled bool
-	// CanConsent says the host can ask the user for consent (:1381,
+	// CanConsent says the host can ask the user for consent (:1425,
 	// default false).
 	CanConsent bool
 	// TransferProtocols are the download protocols QueryImage announces
-	// (transferProtocolsSupported, :1367-1372); empty is BDX synchronous
+	// (transferProtocolsSupported, :1411-1416); empty is BDX synchronous
 	// alone, matter.js's default. Add [provdef.DownloadProtocolHttps] only where
 	// the node reaches the image hosts, as matter.js advises there. A list
 	// without [provdef.DownloadProtocolBdxSynchronous] does not conform and is
@@ -207,14 +207,14 @@ type OTARequestorConfig struct {
 	// fails. It bounds no total time: a slow link that keeps delivering
 	// finishes.
 	HTTPSIdleTimeout time.Duration
-	// UpdateQueryInterval is how often a provider is queried (:1365,
+	// UpdateQueryInterval is how often a provider is queried (:1409,
 	// default 24 h).
 	UpdateQueryInterval time.Duration
-	// MinimumQueryInterval floors the delay a Busy answer names (:1335,
+	// MinimumQueryInterval floors the delay a Busy answer names (:1379,
 	// default 120 s; lowering it does not conform).
 	MinimumQueryInterval time.Duration
 	// MinimumApplyDelay floors the delay an AwaitNextAction answer names
-	// (:1346, default 2 min; lowering it does not conform).
+	// (:1390, default 2 min; lowering it does not conform).
 	MinimumApplyDelay time.Duration
 	// AnnouncedUpdateQueryDelay is the wait after an announcement other than a
 	// simple one; 0 is a random 1-600 s, so that the nodes of a fabric that are
@@ -240,13 +240,13 @@ type OTANodeInformation struct {
 }
 
 // OTAProviderConnector reaches an OTA provider over a secure session this
-// node initiates (matter.js #connectOtaProviderFor, :553-565).
+// node initiates (matter.js #connectOtaProviderFor, :562-574).
 type OTAProviderConnector interface {
 	ConnectOTAProvider(ctx context.Context, fabricIndex datatype.FabricIndex, providerNodeID datatype.NodeID) (OTAProviderSession, error)
 }
 
 // OTAHTTPClient sends the GET of an HTTPS download (matter.js's fetch,
-// :1009); *http.Client implements it. The request carries the download's
+// :1033); *http.Client implements it. The request carries the download's
 // context, which ends when the download stalls for
 // [OTARequestorConfig].HTTPSIdleTimeout. Its redirect policy is its own:
 // only the module's client, used when [OTARequestorConfig].HTTPClient is
@@ -264,7 +264,7 @@ type OTAProviderSession interface {
 	// An exchange that also has a `Reliable() bool` method reporting true
 	// runs over TCP, and the requestor asks for 8192-byte blocks on it
 	// instead of 1024 (matter.js `messenger.channel.type === "tcp"`,
-	// :962-963); the bridge's exchanges have it.
+	// :986-989); the bridge's exchanges have it.
 	OpenExchange(ctx context.Context) (bdx.Exchange, error)
 }
 
@@ -275,18 +275,18 @@ type reliableExchange interface {
 }
 
 // OTAApplier is the host's part of an update: matter.js's extension
-// interface (:1431-1435).
+// interface (:1483-1487).
 type OTAApplier interface {
 	// RequestUserConsent asks the user whether to update to the version;
 	// asked only when CanConsent is set and the provider wants consent
-	// (requestUserConsent, :1297-1304).
+	// (requestUserConsent, :1341-1348).
 	RequestUserConsent(ctx context.Context, newSoftwareVersion uint32, newSoftwareVersionString string) (bool, error)
 	// ApplyUpdate applies the downloaded, validated image at file
-	// (applyUpdate, :1293-1295). A product restarts into the new version,
+	// (applyUpdate, :1337-1339). A product restarts into the new version,
 	// after which [OTASoftwareUpdateRequestor.Start] reports it applied. An
 	// update that fails, or a node that keeps running the old version,
 	// deletes the file: a file left behind is applied again at the next
-	// query without asking the provider (:153-159).
+	// query without asking the provider (:155-161).
 	ApplyUpdate(ctx context.Context, newSoftwareVersion uint32, file string) error
 }
 
@@ -299,7 +299,7 @@ type OTARequestorStore interface {
 	SaveOTARequestorState(ctx context.Context, state []byte) error
 }
 
-// activeProvider is an ActiveProviderLocation (:65-69).
+// activeProvider is an ActiveProviderLocation (:67-71).
 type activeProvider struct {
 	Location otadef.ProviderLocation
 	// PreviousQueryTimestamp is milliseconds since the epoch, nil before
@@ -308,7 +308,7 @@ type activeProvider struct {
 	MetadataForNode        []byte
 }
 
-// updateInProgress is UpdateInProgressDetails (:71-75).
+// updateInProgress is UpdateInProgressDetails (:73-77).
 type updateInProgress struct {
 	NewSoftwareVersion uint32
 	Location           *otadef.ProviderLocation
@@ -316,7 +316,7 @@ type updateInProgress struct {
 }
 
 // pendingApply is an update #prepareApplyUpdate recorded, applied once the
-// query that prepared it ends (:1258-1259, transaction.onFinalize).
+// query that prepared it ends (:1302-1303, transaction.onFinalize).
 type pendingApply struct {
 	version uint32
 	file    string
@@ -324,18 +324,18 @@ type pendingApply struct {
 
 // The matter.js constants of the requestor.
 const (
-	// otaBdxMaxBlockSizeTCP: OTA_BDX_MAX_BLOCK_SIZE_TCP (:54), asked for
-	// over a TCP channel (:962-963).
+	// otaBdxMaxBlockSizeTCP: OTA_BDX_MAX_BLOCK_SIZE_TCP (:56), asked for
+	// over a TCP channel (:986-989).
 	otaBdxMaxBlockSizeTCP = 8192
-	// otaBdxMaxBlockSizeNonTCP: OTA_BDX_MAX_BLOCK_SIZE_NON_TCP (:55).
+	// otaBdxMaxBlockSizeNonTCP: OTA_BDX_MAX_BLOCK_SIZE_NON_TCP (:57).
 	otaBdxMaxBlockSizeNonTCP = 1024
-	// otaMaxBusyRetries: MAX_BUSY_RETRIES (:61).
+	// otaMaxBusyRetries: MAX_BUSY_RETRIES (:63).
 	otaMaxBusyRetries = 3
-	// otaBdxDownloadAttempts: "We try up to 3 times" (:965, :993).
+	// otaBdxDownloadAttempts: "We try up to 3 times" (:974, :1010).
 	otaBdxDownloadAttempts = 3
-	// otaMaxDelay caps every delay a provider requests (:809, :830, :913).
+	// otaMaxDelay caps every delay a provider requests (:818, :839, :922).
 	otaMaxDelay = 24 * time.Hour
-	// otaCommissionedQueryDelay: #scheduleInitialQuery (:251-253).
+	// otaCommissionedQueryDelay: #scheduleInitialQuery (:260-262).
 	otaCommissionedQueryDelay = 30 * time.Second
 )
 
@@ -351,7 +351,7 @@ const defaultOtaMaxDownloadSize = bdx.DefaultMaxTransferSize
 // [OTARequestorConfig].HTTPSIdleTimeout overrides it.
 const defaultOtaHTTPSIdleTimeout = 60 * time.Second
 
-// scheduleReason is ScheduleReason (:89-95).
+// scheduleReason is ScheduleReason (:91-97).
 type scheduleReason uint8
 
 const (
@@ -378,7 +378,7 @@ const (
 )
 
 // otaRequestorInst is the definition bound with AnnounceOtaProvider, which
-// matter.js's server implements (:376).
+// matter.js's server implements (:385).
 var otaRequestorInst = mustInstance(otadef.Definition, specserver.Selection{Commands: []datatype.CommandID{otadef.CmdAnnounceOtaProvider}})
 
 // Compile-time assertions.
@@ -391,7 +391,7 @@ var (
 )
 
 // OTARequestorDeviceType is the OtaRequestor device type the requestor's
-// endpoint lists (matter.js initialize, :181:
+// endpoint lists (matter.js initialize, :190:
 // `addDeviceTypes("OtaRequestor")`), with the revision of the schema
 // snapshot.
 func OTARequestorDeviceType() descdef.DeviceTypeStruct {
@@ -451,7 +451,7 @@ func NewOTASoftwareUpdateRequestor(cfg OTARequestorConfig) (*OTASoftwareUpdateRe
 		rnd:            cfg.Rand,
 		logger:         cfg.Logger,
 		updatePossible: !cfg.UpdatesDisabled,
-		// initialize (:175-178): an Unknown state becomes Idle.
+		// initialize (:184-187): an Unknown state becomes Idle.
 		state: otadef.UpdateStateIdle,
 	}
 	r.clock = clock.Or(cfg.TimeSource)
@@ -465,7 +465,7 @@ func NewOTASoftwareUpdateRequestor(cfg OTARequestorConfig) (*OTASoftwareUpdateRe
 	return r, nil
 }
 
-// downloadPath is the download location (:201-217): "ota-<vendor>-<product>"
+// downloadPath is the download location (:210-226): "ota-<vendor>-<product>"
 // in the download directory.
 func (r *OTASoftwareUpdateRequestor) downloadPath() string {
 	info := r.cfg.NodeInformation()
@@ -626,7 +626,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID dat
 		return nil, nil
 	}
 
-	// #assertDefaultOtaProviders (:339-349): one entry per FabricIndex.
+	// #assertDefaultOtaProviders (:348-358): one entry per FabricIndex.
 	seen := map[datatype.FabricIndex]bool{}
 	for _, p := range next {
 		if seen[p.FabricIndex] {
@@ -662,7 +662,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID dat
 }
 
 // handleUpdatedDefaultOtaProviders mirrors #handleUpdatedDefaultOtaProviders
-// (:352-368): the writing fabric's new provider becomes active, and a
+// (:361-377): the writing fabric's new provider becomes active, and a
 // requestor without a query timer schedules one 1-11 minutes out.
 func (r *OTASoftwareUpdateRequestor) handleUpdatedDefaultOtaProviders(ctx context.Context, fabric datatype.FabricIndex, entries []otadef.ProviderLocation) {
 	for _, p := range entries {
@@ -677,7 +677,7 @@ func (r *OTASoftwareUpdateRequestor) handleUpdatedDefaultOtaProviders(ctx contex
 	hasActive := len(r.active) > 0
 	r.mu.Unlock()
 	if noTimer && hasActive {
-		d := time.Duration(r.rnd(599)+60) * time.Second // :366, random delay 1..11 min
+		d := time.Duration(r.rnd(599)+60) * time.Second // :375, random delay 1..11 min
 		r.scheduleUpdateQuery(&d, reasonAnnounced, nil)
 	}
 }
@@ -764,9 +764,9 @@ func (r *OTASoftwareUpdateRequestor) deferAnnouncementLocked(a otaAnnouncement) 
 	r.announcedDuringQuery = append(r.announcedDuringQuery, a)
 }
 
-// announceOtaProvider mirrors announceOtaProvider (:376-420).
+// announceOtaProvider mirrors announceOtaProvider (:385-429).
 func (r *OTASoftwareUpdateRequestor) announceOtaProvider(ctx context.Context, fabric datatype.FabricIndex, req otadef.AnnounceOtaProviderRequest) error {
-	// :383-389: an accessing fabric is required.
+	// :392-398: an accessing fabric is required.
 	if fabric == 0 {
 		return spec.Errorf(contract.StatusUnsupportedAccess, "core: OtaSoftwareUpdateRequestor: announceOtaProvider not allowed without an accessing fabric.")
 	}
@@ -779,7 +779,7 @@ func (r *OTASoftwareUpdateRequestor) announceOtaProvider(ctx context.Context, fa
 	r.logger.InfoContext(ctx, "matter.ota.provider_announced",
 		slog.Int("reason", int(req.AnnouncementReason)), slog.Int("fabric_index", int(fabric)),
 		slog.Uint64("provider", uint64(req.ProviderNodeId)), slog.Int("endpoint", int(req.Endpoint)), slog.Int("vendor_id", int(req.VendorId)))
-	// :408-416: Urgent or UpdateAvailable query soon, a simple announcement
+	// :417-425: Urgent or UpdateAvailable query soon, a simple announcement
 	// only makes sure a query is scheduled.
 	if req.AnnouncementReason != otadef.AnnouncementReasonSimpleAnnouncement {
 		d := r.cfg.AnnouncedUpdateQueryDelay
@@ -793,7 +793,7 @@ func (r *OTASoftwareUpdateRequestor) announceOtaProvider(ctx context.Context, fa
 	return nil
 }
 
-// addActiveOtaProvider mirrors #addActiveOtaProvider (:423-442): the entry
+// addActiveOtaProvider mirrors #addActiveOtaProvider (:432-451): the entry
 // for (fabric, node) is added or replaced, with no query timestamp so it is
 // tried first.
 func (r *OTASoftwareUpdateRequestor) addActiveOtaProvider(ctx context.Context, p otadef.ProviderLocation, metadata []byte) {
@@ -849,7 +849,7 @@ func (r *OTASoftwareUpdateRequestor) activeIndexLocked(p otadef.ProviderLocation
 	return -1
 }
 
-// removeOtaProvider mirrors #removeOtaProvider (:445-460): out of the active
+// removeOtaProvider mirrors #removeOtaProvider (:454-469): out of the active
 // and the default list.
 func (r *OTASoftwareUpdateRequestor) removeOtaProvider(ctx context.Context, p otadef.ProviderLocation) {
 	r.mu.Lock()
@@ -889,7 +889,7 @@ func (r *OTASoftwareUpdateRequestor) removeOtaProvider(ctx context.Context, p ot
 }
 
 // markActiveOtaProviderNoUpdate mirrors #markActiveOtaProviderNoUpdate
-// (:463-476): the provider was asked now.
+// (:472-485): the provider was asked now.
 func (r *OTASoftwareUpdateRequestor) markActiveOtaProviderNoUpdate(ctx context.Context, p otadef.ProviderLocation) {
 	now := r.clock.Now().UnixMilli()
 	r.mu.Lock()
@@ -986,7 +986,7 @@ func (r *OTASoftwareUpdateRequestor) MatterHeldFabrics() []datatype.FabricIndex 
 }
 
 // SetUpdatePossible changes UpdatePossible, which starts or stops the
-// queries (#enableOrDisableUpdates, :316-336). ctx is the host's, entered
+// queries (#enableOrDisableUpdates, :325-345). ctx is the host's, entered
 // as every host call that changes module state is
 // (internal/hostcall.Enter): not abortable, no module request value; the
 // listeners and the event emitter see it.
@@ -1010,7 +1010,7 @@ func (r *OTASoftwareUpdateRequestor) enableOrDisableUpdates(ctx context.Context,
 		idle := r.state == otadef.UpdateStateIdle
 		r.mu.Unlock()
 		if !running || idle {
-			d := time.Duration(r.rnd(599)+60) * time.Second // :322, random delay 1..11 min
+			d := time.Duration(r.rnd(599)+60) * time.Second // :331, random delay 1..11 min
 			r.logger.Info("matter.ota.updates_enabled", slog.Duration("next_query", d))
 			r.scheduleUpdateQuery(&d, reasonNewQuery, nil)
 		}
@@ -1022,7 +1022,7 @@ func (r *OTASoftwareUpdateRequestor) enableOrDisableUpdates(ctx context.Context,
 	r.timer = nil
 	delayed := r.state == otadef.UpdateStateDelayedOnQuery
 	r.mu.Unlock()
-	// :331-334: nothing is scheduled any more, so a Busy provider's retry
+	// :340-343: nothing is scheduled any more, so a Busy provider's retry
 	// is no longer awaited.
 	if delayed {
 		r.resetStateToIdle(ctx, otadef.ChangeReasonSuccess)
@@ -1030,7 +1030,7 @@ func (r *OTASoftwareUpdateRequestor) enableOrDisableUpdates(ctx context.Context,
 }
 
 // Start brings the requestor online: it loads what was persisted and runs
-// matter.js's #online (:220-245) — the default providers join the active
+// matter.js's #online (:229-254) — the default providers join the active
 // ones when there are none, a query is scheduled 2-12 minutes out (or at
 // the regular interval right after an update), and an update that was in
 // progress is reported as applied or failed.
@@ -1083,7 +1083,7 @@ func (r *OTASoftwareUpdateRequestor) online(ctx context.Context) {
 	defaults := append([]otadef.ProviderLocation(nil), r.defaults...)
 	r.mu.Unlock()
 	if addDefaults {
-		// :223-228: retry removed default providers at least once after a
+		// :232-237: retry removed default providers at least once after a
 		// restart.
 		for _, p := range defaults {
 			r.addActiveOtaProvider(ctx, p, nil)
@@ -1098,7 +1098,7 @@ func (r *OTASoftwareUpdateRequestor) online(ctx context.Context) {
 	}
 	r.mu.Unlock()
 	if hasActive {
-		// :232-238: 2-12 minutes, never sooner than the 120 s the
+		// :241-247: 2-12 minutes, never sooner than the 120 s the
 		// specification allows between queries; right after an update the
 		// regular interval.
 		if details == nil {
@@ -1123,15 +1123,15 @@ func (r *OTASoftwareUpdateRequestor) online(ctx context.Context) {
 }
 
 // Commissioned schedules the query 30 s after a successful commissioning
-// (#scheduleInitialQuery, :251-253).
+// (#scheduleInitialQuery, :260-262).
 func (r *OTASoftwareUpdateRequestor) Commissioned() {
 	d := otaCommissionedQueryDelay
 	r.scheduleUpdateQuery(&d, reasonCommissioned, nil)
 }
 
 // Stop takes the requestor offline: the query timer stops (#goingOffline,
-// :247-249) and a running query's delays are cancelled (asyncDispose,
-// :1306-1309).
+// :256-258) and a running query's delays are cancelled (asyncDispose,
+// :1350-1353).
 func (r *OTASoftwareUpdateRequestor) Stop() {
 	r.mu.Lock()
 	r.stopped = true
