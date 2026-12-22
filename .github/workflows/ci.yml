@@ -364,6 +364,11 @@ jobs:
           du -sh "$CHIP_DIR"
       - name: cite-check
         run: make cite-check MATTERJS_DIR="$RUNNER_TEMP/matter.js" MATTERJS_SERVER_DIR="$RUNNER_TEMP/matterjs-server" CHIP_ROOT="$RUNNER_TEMP/connectedhomeip"
+      # The comment text the Go files share with the three sources
+      # (script/headercheck), read from the same clones: a file names the
+      # source of it, and no file gets more.
+      - name: header-check
+        run: make header-check MATTERJS_DIR="$RUNNER_TEMP/matter.js" MATTERJS_SERVER_DIR="$RUNNER_TEMP/matterjs-server" CHIP_ROOT="$RUNNER_TEMP/connectedhomeip"
       # The test-porting snapshots (script/testparity) regenerated from the
       # same two clones: testparity-check holds the register to the committed
       # snapshots, this step the snapshots to the pinned trees.

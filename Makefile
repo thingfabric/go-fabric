@@ -349,6 +349,26 @@ cite-check: no-untracked-go ## regenerate the citation artefacts, then fail on a
 	if [ $$rc -ne 0 ]; then echo "cite-check: hard errors (summary.md lists them)"; exit $$rc; fi
 	$(GO) test -count=1 -run 'Citecheck' ./script/citecheck/
 
+# The file header (script/headercheck): SPDX and copyright line, the latter
+# naming the projects a file has portions of. TestLicenseHeaderOnEveryGoFile
+# holds every file to its line offline; header-check measures the comment
+# text the files share with matter.js, connectedhomeip and matterjs-server.
+.PHONY: headers
+headers: ## set the copyright line of every file from what it says (generated files: their generators, see script/headercheck)
+	$(GO) run ./script/headercheck
+
+.PHONY: header-check
+header-check: ## fail when a file has comment text of a source it does not name, or more of it than script/headercheck/overlap.json records
+	@# Built, not `go run`, for the same reason as cite-check: exit 2 (no
+	@# clone, a commit missing) must not read as a finding.
+	@bin=$$(mktemp -d)/headercheck; $(GO) build -o $$bin ./script/headercheck || exit 1; \
+	$$bin -overlap -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT); rc=$$?; rm -rf $$(dirname $$bin); exit $$rc
+	$(GO) test -count=1 -run 'Headercheck' ./script/headercheck/
+
+.PHONY: header-report
+header-report: ## lower script/headercheck/overlap.json to the measured carried comment runs (a rise is refused); headercheckRunsRatchet follows in the same commit
+	$(GO) run ./script/headercheck -overlap -update -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
+
 # --- the real-commissioner guard ----------------------------------------
 #
 # CHIP_TEST_IMAGE (below) is the SINGLE SOURCE for the commissioner, the CSA
@@ -783,10 +803,10 @@ workflow-lint: ## actionlint and zizmor over .github/workflows (pinned: ACTIONLI
 	$(ZIZMOR) --offline .github/workflows
 
 # What ci.yml runs, as make targets: `make ci` the guards that need no
-# network beyond the module proxy, `make ci-net` the three that read a clone
-# at a pinned commit (matter.js and matterjs-server for cite-check and
-# testparity-snapshot-check, the connectedhomeip data model for
-# chipdm-check; MATTERJS_DIR,
+# network beyond the module proxy, `make ci-net` those that read a clone
+# at a pinned commit (matter.js and matterjs-server for cite-check,
+# header-check and testparity-snapshot-check, connectedhomeip for
+# the first two and chipdm-check; MATTERJS_DIR,
 # MATTERJS_SERVER_DIR and CHIP_ROOT name them, `make chiptool-setup`
 # makes the last). Not in either, each for a reason script/requiredchecks
 # records (TestMakeCIRunsWhatCIRuns): test-32bit needs a Linux host,
@@ -795,4 +815,4 @@ workflow-lint: ## actionlint and zizmor over .github/workflows (pinned: ACTIONLI
 ci: build build-32bit vet archcheck principles-check apidiff-check race lint cover-check bench-smoke reachability-check surface-check testparity-check bluez-check esphome-check wpasupplicant-check ble-wifi-light-check ## everything the pipeline runs offline (ci-net: the guards that read a pinned clone)
 
 .PHONY: ci-net
-ci-net: cite-check testparity-snapshot-check chipdm-check chipcases-check ## the pipeline's guards that read a clone at a pinned commit (matter.js and matterjs-server, connectedhomeip's data model and Python cases)
+ci-net: cite-check header-check testparity-snapshot-check chipdm-check chipcases-check ## the pipeline's guards that read a clone at a pinned commit (matter.js and matterjs-server, connectedhomeip's data model and Python cases)

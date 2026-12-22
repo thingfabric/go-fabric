@@ -1,0 +1,17 @@
+# path	source	reason
+bridge/outbound_reliable.go	matter.js	quotes UnsecuredSession.ts:36, in quotation marks
+bridge/outbound_reliable_unsecured_bound_test.go	connectedhomeip	quotes PairingSession.cpp:285-290, in quotation marks
+cluster/core/general_commissioning.go	connectedhomeip	quotes GeneralCommissioningCluster.cpp:429-435, in quotation marks
+cluster/core/general_commissioning_pase_session_test.go	connectedhomeip	quotes CommissioningWindowManager.cpp:240-241, in quotation marks
+cluster/core/general_commissioning_tc.go	connectedhomeip	quotes GeneralCommissioningCluster.cpp:357-374, in quotation marks
+cluster/core/network_commissioning_wifi.go	connectedhomeip	quotes CHIPDeviceConfig.h:406-414 and network-commissioning/constants.h:26-28, in quotation marks
+cluster/core/network_commissioning_wifi_scan_test.go	connectedhomeip	quotes network-commissioning/constants.h:26-28, in quotation marks
+cluster/core/operational_credentials.go	connectedhomeip	quotes OperationalKeystore.h:65 and :87-88, in quotation marks
+cluster/jointfabric/commissionee.go	connectedhomeip	quotes JCMCommissionee.cpp:71-81, in quotation marks
+cluster/servicearea/servicearea.go	connectedhomeip	quotes ServiceAreaCluster.cpp:506-512, in quotation marks
+cluster/servicearea/serviceareaserver_parity_matterjs_test.go	connectedhomeip	quotes ServiceAreaCluster.cpp:506-512, in quotation marks
+cluster/thermo/temperaturecontrol.go	connectedhomeip	quotes TemperatureControlCluster.cpp:191, in quotation marks
+contract/keystore.go	connectedhomeip	quotes OperationalKeystore.h:67, in quotation marks
+im/eventlog_test.go	matter.js	quotes OccurrenceManager.ts #findMinEventNumberIndex, in quotation marks
+secure/attestation/cd.go	connectedhomeip	lists the field values of the test Certification Declaration, which are data
+transport/tcp/listener.go	connectedhomeip	quotes TCPConfig.h:39-46, in quotation marks

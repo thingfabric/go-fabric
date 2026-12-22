@@ -270,6 +270,16 @@ enforces.
    not by periodically regenerated audit reports. Every change reads
    matter.js / chip first, mirrors behaviour (not just schema), cites the
    source, and extends the relevant guard.
+7. **New code is written in Go from a fact note** that states the behaviour
+   with its source lines. Comment prose is this module's own and cites the
+   source. Where a file deliberately follows the structure of a source file
+   (a protocol state machine that pin lifts follow method by method), the
+   file says so and names it ("a port of matter.js `packages/…`", "ports
+   parts of …"). `make header-check` (`script/headercheck`, in
+   `make ci-net`) fails on comment text shared with a source the file does
+   not name, and on any file with more of it than
+   `script/headercheck/overlap.json` records; `make header-report` lowers
+   that record.
 
 ### Where the host's obligation begins
 
@@ -350,7 +360,11 @@ describes updates the page in the same pull request.
 - Every new `.go` file opens with the Apache-2.0 header, or
   `TestLicenseHeaderOnEveryGoFile` fails naming it:
   `// SPDX-License-Identifier: Apache-2.0` and
-  `// Copyright (C) 2026 SukramJ.`
+  `// Copyright (C) 2026 The go-fabric Authors.`
+  (`AUTHORS`). The second line goes on to name matter.js, connectedhomeip or
+  matterjs-server when the file says it ports them, names one of their test
+  files as a test, or stands in `script/headercheck/carried.tsv`;
+  `make headers` sets it.
 - **No cgo.** The module builds with `CGO_ENABLED=0`; only the race run
   turns it on.
 - Five direct dependencies and one tool (`golang.org/x/exp/cmd/apidiff`, the

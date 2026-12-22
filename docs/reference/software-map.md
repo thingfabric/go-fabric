@@ -103,7 +103,7 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 
 ```mermaid
 flowchart TD
-  L8["support (61)"]
+  L8["support (63)"]
   L7["facade (3)"]
   L6["roles (24)"]
   L5["endpoints (6)"]
@@ -150,7 +150,7 @@ flowchart TD
 
 ### support
 
-61 packages.
+63 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -193,6 +193,8 @@ flowchart TD
 | `script/docscheck` | Package docscheck holds the guards of the developer documentation that a reader on GitHub, on the published site and in \`go doc\` relies on: the programs a page walks through are shown inline and equal the files the build compiles, and every in-repository file:line citation resolves. |
 | `script/errprefix` | Package errprefix guards the error-text convention of ADR 0026 P11: an error built with errors.New or fmt.Errorf from a string literal starts with "&lt;prefix&gt;:" where prefix is the name of the package the file belongs to (or of its directory), so a message read in a log names the layer it came from. |
 | `script/fabricscopecheck` | Package fabricscopecheck guards two rules of fabric-scoped data: the removal of a fabric's state, and its scoping on a read. |
+| `script/headercheck` | Package main keeps the copyright line of the module's files: the module's own, followed by the projects the file has portions of (matter.js, connectedhomeip, matterjs-server). |
+| `script/headercheck/fileheader` | Package fileheader states the two lines every source file of the module opens with, and decides from what a file says which copyright line it carries: the module's own, or the module's own followed by the projects the file has portions of. |
 | `script/levelgen` | Command levelgen generates the specification-level table (concept v11 §C.5, brief S3 part 2) from parity/levels/\*.json: schema/levels\_gen.go, then the generated block of docs/reference/spec-levels.md. |
 | `script/levelgen/leveltable` | Package leveltable reads the specification level files (parity/levels/&lt;level&gt;.json, extracted from matter.js's release tags by script/extract-levels-from-matter-js.ts) and renders what is generated from them: schema/levels\_gen.go and the generated block of docs/reference/spec-levels.md (concept v11 §C.5, brief S3 part 2). |
 | `script/loggercheck` | Package loggercheck guards the passing half of ADR 0026 principle 9: a component that holds a logger hands it to what it builds. |
