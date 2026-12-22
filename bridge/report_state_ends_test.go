@@ -276,9 +276,9 @@ func newFailingReportRig(t *testing.T) *failingReportRig {
 	_, _, peer := chunkTestPeer(t, b, nw, 75)
 	r := &failingReportRig{b: b, m: subscription.NewManager(subscription.Config{}, nil)}
 	b.AttachSubscriptionManager(r.m)
-	r.m.SetReportSender(func(ctx context.Context, sub *subscription.Subscription, rep subscription.Report) subscription.ReportOutcome {
+	r.m.SetReportSender(func(ctx context.Context, sub *subscription.Subscription, rep subscription.Report) {
 		r.reports = append(r.reports, rep)
-		return b.sendSubscriptionReport(ctx, sub, rep)
+		b.sendSubscriptionReport(ctx, sub, rep)
 	})
 	var err error
 	r.sub, err = r.m.Subscribe(subscription.SubscribeArgs{

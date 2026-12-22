@@ -58,8 +58,7 @@ type subTarget struct {
 // what holds for this report alone.
 type reportSend struct {
 	subTarget
-	exchangeID    datatype.ExchangeID
-	peerInitiator bool // the peer opened the exchange
+	exchangeID datatype.ExchangeID
 
 	// hasAck / ackCounter piggyback an acknowledgement on the next
 	// message sent for this target. Set only per chunk by the priming
@@ -1054,7 +1053,7 @@ func (b *Bridge) nextOutboundExchangeID() datatype.ExchangeID {
 // (packages/protocol/src/interaction/InteractionMessenger.ts:484
 // sendDataReport at effbe2151).
 //
-// Like [Bridge.streamInitialReportChunks] it waits for the peer's IM
+// Like [Bridge.streamPrimingChunks] it waits for the peer's IM
 // StatusResponse to each chunk but the last before sending the next — the
 // Matter chunking handshake (§10.2.3), and what matter.js does for an
 // ongoing report too (InteractionMessenger.ts sendDataReport →
@@ -1081,14 +1080,13 @@ func (b *Bridge) sendReportChunksNotify(target reportSend, report im.ReportData,
 	}
 	target.trace.noteChunks(len(chunks))
 	counters = make([]datatype.MessageCounter, 0, len(chunks))
-	ourRole := !target.peerInitiator
 	op := "subscribe.ongoing"
 	if target.flush {
 		op = "subscribe.flush"
 	}
 	leg := chunkLeg{
 		op: op, src: target.src,
-		sessionID: target.sessionID, exchangeID: target.exchangeID, role: ourRole, opcode: im.OpcodeReportData,
+		sessionID: target.sessionID, exchangeID: target.exchangeID, role: true, opcode: im.OpcodeReportData,
 		send: func(i int, body []byte) (datatype.MessageCounter, error) {
 			if i > 0 {
 				// Chunk N+1 piggybacks the ack of the peer's StatusResponse
@@ -1099,7 +1097,7 @@ func (b *Bridge) sendReportChunksNotify(target reportSend, report im.ReportData,
 				// free: its MessageExchange piggybacks the pending ack on
 				// the next send (packages/protocol/src/protocol/MessageExchange.ts:725-730
 				// at effbe2151, the pending ack taken for the message).
-				target = b.piggybackOwedAck(target, ourRole)
+				target = b.piggybackOwedAck(target)
 			}
 			return b.sendUnsolicitedIM(target, im.OpcodeReportData, body)
 		},
@@ -1179,10 +1177,6 @@ func (b *Bridge) sendInitiatedReportArmed(target reportSend, report im.ReportDat
 	freshExchangeID := b.nextOutboundExchangeID()
 	freshTarget := target
 	freshTarget.exchangeID = freshExchangeID
-	// Set peerInitiator=false so sendUnsolicitedIM's
-	// `Initiator: !target.peerInitiator` evaluates to true — we are the
-	// exchange initiator on this fresh exchange.
-	freshTarget.peerInitiator = false
 	// A chunk the peer leaves unanswered fails the send here, through the
 	// wait for its StatusResponse, and the reporter counts the failed
 	// update; it is no peer loss (noteReportUndelivered).
@@ -1251,8 +1245,8 @@ func (b *Bridge) awaitFlushedReport(ctx context.Context, op string, sessionID da
 // target's exchange attached, discharging the obligation so the ack pump
 // does not also send it standalone. target is returned unchanged when
 // nothing is owed or no tracker is wired.
-func (b *Bridge) piggybackOwedAck(target reportSend, ourRole bool) reportSend {
-	if counter, ok := b.takeOwedAck(target.sessionID, target.exchangeID, ourRole); ok {
+func (b *Bridge) piggybackOwedAck(target reportSend) reportSend {
+	if counter, ok := b.takeOwedAck(target.sessionID, target.exchangeID, true); ok {
 		target.hasAck = true
 		target.ackCounter = counter
 	}
@@ -1290,11 +1284,9 @@ func (b *Bridge) sendUnsolicitedIM(target reportSend, opcode uint8, payload []by
 	// sendReportChunksNotify is the caller; both ongoing reporters
 	// (attributes and events) and the flush reach it through
 	// sendInitiatedReportArmed, which forges a fresh bridge-opened exchange
-	// (target.peerInitiator=false → Initiator=true). A target with peerInitiator=true would answer on
-	// the peer-opened exchange instead — only meaningful while that
-	// exchange is still open on the peer's side.
+	// and names it in target.
 	respProto := message.ProtocolHeader{
-		Initiator:  !target.peerInitiator, // caller picks via target.peerInitiator
+		Initiator:  true,
 		Opcode:     opcode,
 		ExchangeID: target.exchangeID,
 		ProtocolID: im.InteractionModelProtocolID,
@@ -1368,7 +1360,7 @@ func (b *Bridge) sendUnsolicitedIM(target reportSend, opcode uint8, payload []by
 	if track {
 		// Not sent while an earlier message of the exchange waits for its
 		// acknowledgement ([outboundReliableTracker.TrackOnExchange]; hs 4b).
-		if err := tracker.TrackOnExchange(counter, target.sessionID, target.exchangeID, !target.peerInitiator, datagram, dest, b.clk().Now()); err != nil {
+		if err := tracker.TrackOnExchange(counter, target.sessionID, target.exchangeID, true, datagram, dest, b.clk().Now()); err != nil {
 			return 0, err
 		}
 	}

@@ -432,7 +432,7 @@ func (b *Bridge) sendForeignReport(r *foreignRoute, target reportSend, report im
 	}
 	defer x.Close()
 	target.src = r.over(b.handlerContext(), x, target.flush)
-	target.exchangeID, target.peerInitiator = x.ID(), false
+	target.exchangeID = x.ID()
 	counters, wait, err = b.sendReportChunksNotify(target, report, arm)
 	if err != nil {
 		return nil, 0, nil, err

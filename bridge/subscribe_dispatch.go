@@ -19,32 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
-// buildInitialReport assembles the initial ReportData for a Subscribe-Initial
-// whole: the drained form of [Bridge.newPrimingSource] and
-// [Bridge.primingEvents]. Returns the assembled report with
-// HasSubscription=false plus the count of matched attribute/event paths —
-// taken BEFORE DataVersionFilter suppression, so a caller can reject a
-// zero-matching Subscribe (ServerSubscription.ts:727-731 at effbe2151) without
-// misfiring on an all-cached re-subscribe. The Subscribe and the
-// re-establishment stream the same reports chunk by chunk instead
-// (review II, decision 44).
-func (b *Bridge) buildInitialReport(
-	subCtx context.Context,
-	dispatcher im.Dispatcher,
-	req im.SubscribeRequest,
-) (report im.ReportData, matchedPaths int) {
-	src := b.newPrimingSource(subCtx, dispatcher, req)
-	for rep, ok := src.next(); ok; rep, ok = src.next() {
-		report.Reports = append(report.Reports, rep)
-	}
-	matched := src.matched
-	if len(req.EventRequests) > 0 {
-		matched += b.primingEventPaths(subCtx, dispatcher, req)
-		report.EventReports = b.primingEvents(subCtx, dispatcher, req, false)
-	}
-	return report, matched
-}
-
 // primingSource generates the attribute reports of a priming report one
 // at a time, for the subject subCtx carries: each requested path in
 // request order, expanded by an [im.AttributeExpansion]; each result the
@@ -630,37 +604,10 @@ func subscribeRejectStatus(err error) contract.Status {
 	}
 }
 
-// streamInitialReportChunks encodes initialReport into per-datagram chunks
-// and sends them one at a time, blocking for a peer IM:StatusResponse
-// between each chunk (Matter §10.2.3).
-//
-// Subscribe-Initial chunk-streaming pattern mirrors matter.js
-// `InteractionMessenger.ts:sendDataReportMessage(_, waitForAck=true)`:
-// send one ReportData chunk, block on the peer's IM:StatusResponse for
-// this exchange, then send the next.
-//
-// Apple's ReadClient (`connectedhomeip/src/app/ReadClient.cpp:574`
-// → `OnMessageReceived`) emits exactly one StatusResponse per
-// inbound ReportData and stays in the per-chunk read state until
-// that response is on the wire.
-func (b *Bridge) streamInitialReportChunks(
-	ctx context.Context,
-	abort <-chan struct{},
-	src net.Addr,
-	requestHdr *message.Header,
-	proto message.ProtocolHeader,
-	subID uint32,
-	initialReport im.ReportData,
-) error {
-	limits := b.chunkLimitsFor(src, requestHdr.SessionID)
-	chunker := newReportChunker(b.logger, initialReport, limits.budget, limits.hardCap,
-		sliceAttributeReports(initialReport.Reports), func() []im.EventReport { return initialReport.EventReports })
-	return b.streamPrimingChunks(ctx, abort, src, requestHdr, proto, subID, chunker)
-}
-
-// streamPrimingChunks is [Bridge.streamInitialReportChunks] over a
-// chunker: chunk N+1 is generated only once the peer answered chunk N
-// (review II, decision 44).
+// streamPrimingChunks sends a priming report chunk by chunk: chunk N+1 is
+// generated only once the peer's StatusResponse answered chunk N (Matter
+// §10.2.3; review II, decision 44), as matter.js's
+// `InteractionMessenger.ts:sendDataReportMessage(_, waitForAck=true)` sends it.
 func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchronisation loop mirrors matter.js sendDataReportMessage; splitting would obscure the atomic arm→send→wait sequence
 	ctx context.Context,
 	abort <-chan struct{},

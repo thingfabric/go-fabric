@@ -192,13 +192,8 @@ func (m *Manager) recoverReport(sub *Subscription) {
 // MTRDevice and chip-tool's ReadClient both drop a subscription on a
 // timer that fires well before the ceiling.
 //
-// A sender that found nothing left to send for this subscriber says so
-// ([NothingForSubscriber]). The keep-alive that was due in the same pass
-// then goes out alone — the send interval's report is owed whether or not
-// the data it would have carried was for this subscriber's eyes — and a
-// pass without one is no report: it does not move the time of the last
-// report (review II, R2-P0-rv-A03). The bridge's sender sends such a pass
-// empty and counts it (owner decision 169).
+// A pass whose data the sender finds is not for this subscriber is a report all
+// the same (review II, R2-P0-rv-A03; owner decision 169).
 func (m *Manager) dueReport(ctx context.Context, sub *Subscription, now time.Time, send ReportSender) func() {
 	work, due := sub.drainDue(now, m.eventSourceOf(), false)
 	if !due {
@@ -206,7 +201,7 @@ func (m *Manager) dueReport(ctx context.Context, sub *Subscription, now time.Tim
 	}
 	return func() {
 		for {
-			sendDue(ctx, sub, work, send)
+			send(ctx, sub, Report{Paths: work.paths, Events: work.events, KeepAlive: work.keepAlive, Links: work.links})
 			// A report that failed on a session the subscription left
 			// meanwhile is resent at once on the new one (matter.js
 			// ServerSubscription.ts:569-577, :612-624 at effbe2151).
@@ -215,18 +210,4 @@ func (m *Manager) dueReport(ctx context.Context, sub *Subscription, now time.Tim
 			}
 		}
 	}
-}
-
-// sendDue sends the report of one pass, work, through send.
-func sendDue(ctx context.Context, sub *Subscription, work dueWork, send ReportSender) {
-	report := Report{Paths: work.paths, Events: work.events, KeepAlive: work.keepAlive, Links: work.links}
-	if send(ctx, sub, report) != NothingForSubscriber {
-		return
-	}
-	if work.keepAlive && (len(work.paths) > 0 || len(work.events) > 0) {
-		if send(ctx, sub, Report{KeepAlive: true}) != NothingForSubscriber {
-			return
-		}
-	}
-	sub.revokeReport(work)
 }

@@ -16,7 +16,7 @@ import (
 // [subscription.ReportSender]: attrs takes the attribute paths of a report
 // without events and the keep-alive, events a report that carries events
 // with the attribute paths due beside them, flush a flush. A report no
-// hook takes is not sent ([subscription.NothingForSubscriber]).
+// hook takes is dropped.
 type reportHooks struct {
 	mu     sync.Mutex
 	attrs  func(ctx context.Context, sub *subscription.Subscription, paths []im.ConcreteAttributePath)
@@ -34,7 +34,7 @@ func hooksOf(m *subscription.Manager) *reportHooks {
 }
 
 // send is the hooks' [subscription.ReportSender].
-func (h *reportHooks) send(ctx context.Context, sub *subscription.Subscription, r subscription.Report) subscription.ReportOutcome {
+func (h *reportHooks) send(ctx context.Context, sub *subscription.Subscription, r subscription.Report) {
 	h.mu.Lock()
 	attrs, events, flush := h.attrs, h.events, h.flush
 	h.mu.Unlock()
@@ -43,15 +43,14 @@ func (h *reportHooks) send(ctx context.Context, sub *subscription.Subscription, 
 		if flush != nil {
 			flush(ctx, sub, r.Events, r.Paths)
 		}
-		return subscription.Sent
+		return
 	case len(r.Events) > 0 && events != nil:
 		events(ctx, sub, r.Events, r.Paths)
-		return subscription.Sent
+		return
 	case attrs == nil || (len(r.Paths) == 0 && !r.KeepAlive):
-		return subscription.NothingForSubscriber
+		return
 	}
 	attrs(ctx, sub, r.Paths)
-	return subscription.Sent
 }
 
 // newSpiedManager builds a manager whose attribute reports and keep-alives

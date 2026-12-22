@@ -199,13 +199,12 @@ func TestEveryChangePathHoldsAdvancesAndMarks(t *testing.T) {
 					if err := b.AttachSubscriptionManager(m); err != nil {
 						t.Fatal(err)
 					}
-					m.SetReportSender(func(_ context.Context, _ *subscription.Subscription, r subscription.Report) subscription.ReportOutcome {
+					m.SetReportSender(func(_ context.Context, _ *subscription.Subscription, r subscription.Report) {
 						got.marks += len(r.Paths)
 						for _, l := range r.Links {
 							id, _ := tracetest.SpanFromContext(l)
 							got.linked += spans[id]
 						}
-						return subscription.Sent
 					})
 					sub, err := m.Subscribe(subscription.SubscribeArgs{PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 600, AttributePaths: []im.ConcreteAttributePath{{Endpoint: p.endpoint, HasEndpoint: true, Cluster: p.cluster, HasCluster: true}}})
 					if err != nil {

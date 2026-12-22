@@ -220,18 +220,16 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) error {
 // changes due with them ([Bridge.reportEventsWith]), anything else
 // as an attribute report, empty for a keep-alive
 // ([Bridge.reportSubscription]). It sends a pass whose data is all filtered
-// for the subscriber empty and counts it (owner decision 169), so its
-// outcome is always [subscription.Sent].
+// for the subscriber empty (owner decision 169).
 //
 // With a tracer the report is a span of its own
 // ([Bridge.sendSubscriptionReportTraced]).
-func (b *Bridge) sendSubscriptionReport(ctx context.Context, sub *subscription.Subscription, r subscription.Report) subscription.ReportOutcome {
+func (b *Bridge) sendSubscriptionReport(ctx context.Context, sub *subscription.Subscription, r subscription.Report) {
 	if b.obs.tracer.Load() != nil {
 		b.sendSubscriptionReportTraced(ctx, sub, r)
-		return subscription.Sent
+		return
 	}
 	b.dispatchSubscriptionReport(b.withoutIMTrace(ctx), sub, r)
-	return subscription.Sent
 }
 
 // dispatchSubscriptionReport sends r by its kind

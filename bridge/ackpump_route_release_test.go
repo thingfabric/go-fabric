@@ -84,7 +84,7 @@ func TestPiggybackedAckReleasesTheReplyRoute(t *testing.T) {
 			b, peerAddr := start(t)
 			const exchangeID datatype.ExchangeID = 22
 			b.owedInboundAck(peerAddr, buildMsgHdr(701), buildNeedsAckProto(exchangeID, 701))
-			got := b.piggybackOwedAck(reportSend{subTarget: subTarget{sessionID: 0}, exchangeID: exchangeID}, true)
+			got := b.piggybackOwedAck(reportSend{subTarget: subTarget{sessionID: 0}, exchangeID: exchangeID})
 			if !got.hasAck || got.ackCounter != 701 {
 				t.Fatalf("piggyback = (%v, %d), want (true, 701)", got.hasAck, got.ackCounter)
 			}

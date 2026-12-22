@@ -4,7 +4,7 @@
 package bridge
 
 // White-box tests for the extracted subscribe-dispatch helpers:
-// buildInitialReport, registerSubscription, streamInitialReportChunks.
+// the priming report, registerSubscription, chunkReportData.
 // Lives in package bridge for unexported-symbol access.
 
 import (
@@ -21,12 +21,12 @@ import (
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
-// ─── buildInitialReport ─────────────────────────────────────────────────────
+// ─── the priming report ─────────────────────────────────────────────────
 
-// TestBuildInitialReport_EmptyRequest_EmptyReport verifies that a
+// TestPrimingReport_EmptyRequest_EmptyReport verifies that a
 // SubscribeRequest with no AttributeRequests and no EventRequests produces an
 // empty ReportData with HasSubscription=false.
-func TestBuildInitialReport_EmptyRequest_EmptyReport(t *testing.T) {
+func TestPrimingReport_EmptyRequest_EmptyReport(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
@@ -36,28 +36,28 @@ func TestBuildInitialReport_EmptyRequest_EmptyReport(t *testing.T) {
 			t.Fatal("Start left no dispatcher")
 		}
 		req := im.SubscribeRequest{}
-		report, matched := b.buildInitialReport(context.Background(), dispatcher, req)
+		report, matched := b.primingReport(context.Background(), dispatcher, req)
 		if report.HasSubscription {
-			t.Error("buildInitialReport: HasSubscription must be false on return")
+			t.Error("primingReport: HasSubscription must be false on return")
 		}
 		if len(report.Reports) != 0 {
-			t.Errorf("buildInitialReport: empty request: got %d reports, want 0", len(report.Reports))
+			t.Errorf("primingReport: empty request: got %d reports, want 0", len(report.Reports))
 		}
 		if len(report.EventReports) != 0 {
-			t.Errorf("buildInitialReport: empty request: got %d event reports, want 0", len(report.EventReports))
+			t.Errorf("primingReport: empty request: got %d event reports, want 0", len(report.EventReports))
 		}
 		if matched != 0 {
-			t.Errorf("buildInitialReport: empty request: matched = %d, want 0", matched)
+			t.Errorf("primingReport: empty request: matched = %d, want 0", matched)
 		}
 	})
 }
 
-// TestBuildInitialReport_SortOrder verifies that multiple attribute reports
+// TestPrimingReport_SortOrder verifies that multiple attribute reports
 // are returned sorted by (endpoint, cluster, attribute) ascending — the order
 // matter.js's generateAttributeListReport enforces so Apple's HAP-Service-
 // Mapper can resolve Descriptor.PartsList before cluster surfaces it
 // references.
-func TestBuildInitialReport_SortOrder(t *testing.T) {
+func TestPrimingReport_SortOrder(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
@@ -74,9 +74,9 @@ func TestBuildInitialReport_SortOrder(t *testing.T) {
 				{HasEndpoint: false, HasCluster: false, HasAttribute: false},
 			},
 		}
-		report, matched := b.buildInitialReport(context.Background(), dispatcher, req)
+		report, matched := b.primingReport(context.Background(), dispatcher, req)
 		if matched != len(report.Reports) {
-			t.Errorf("buildInitialReport: matched = %d, want %d (len(report.Reports), no event paths requested)", matched, len(report.Reports))
+			t.Errorf("primingReport: matched = %d, want %d (len(report.Reports), no event paths requested)", matched, len(report.Reports))
 		}
 		for i := 1; i < len(report.Reports); i++ {
 			prev, curr := report.Reports[i-1].Path, report.Reports[i].Path
@@ -92,9 +92,9 @@ func TestBuildInitialReport_SortOrder(t *testing.T) {
 	})
 }
 
-// TestBuildInitialReport_EventOnlyEmptyLog_Establishes is the regression
+// TestPrimingReport_EventOnlyEmptyLog_Establishes is the regression
 // guard for the "matched counts REQUESTED event paths, not priming-log
-// records" fix in buildInitialReport: an event-only Subscribe (no
+// records" fix of the priming report: an event-only Subscribe (no
 // AttributeRequests) naming an event path the topology has — here
 // BridgedDeviceBasicInformation's ReachableChanged (0x03), mandatory and
 // listed on every bridged endpoint, standing in for a Switch (0x003B)
@@ -110,9 +110,8 @@ func TestBuildInitialReport_SortOrder(t *testing.T) {
 // StatusResponse(InvalidAction) and the button could never deliver its
 // future press. matter.js establishes an event subscription regardless
 // of the priming log (ServerSubscription.ts emits 0+ EventReports on
-// Subscribe-Initial); see subscribe_dispatch.go's buildInitialReport
-// EventRequests handling.
-func TestBuildInitialReport_EventOnlyEmptyLog_Establishes(t *testing.T) {
+// Subscribe-Initial); see [Bridge.primingEventPaths].
+func TestPrimingReport_EventOnlyEmptyLog_Establishes(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
@@ -137,18 +136,18 @@ func TestBuildInitialReport_EventOnlyEmptyLog_Establishes(t *testing.T) {
 			},
 		}
 		// A PASE subscriber: the PASE auth mode, not fabric 0, grants (W2-sec-03).
-		report, matched := b.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), dispatcher, req)
+		report, matched := b.primingReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), dispatcher, req)
 		if matched == 0 {
-			t.Fatal("buildInitialReport: matched = 0 for an event-only subscribe with an empty log — would misfire into no_match rejection")
+			t.Fatal("primingReport: matched = 0 for an event-only subscribe with an empty log — would misfire into no_match rejection")
 		}
 		if matched != len(req.EventRequests) {
-			t.Errorf("buildInitialReport: matched = %d, want %d (len(req.EventRequests))", matched, len(req.EventRequests))
+			t.Errorf("primingReport: matched = %d, want %d (len(req.EventRequests))", matched, len(req.EventRequests))
 		}
 		if len(report.EventReports) != 0 {
-			t.Errorf("buildInitialReport: EventReports = %d, want 0 (nothing buffered yet on an empty log)", len(report.EventReports))
+			t.Errorf("primingReport: EventReports = %d, want 0 (nothing buffered yet on an empty log)", len(report.EventReports))
 		}
 		if len(report.Reports) != 0 {
-			t.Errorf("buildInitialReport: Reports = %d, want 0 (no AttributeRequests in this subscribe)", len(report.Reports))
+			t.Errorf("primingReport: Reports = %d, want 0 (no AttributeRequests in this subscribe)", len(report.Reports))
 		}
 	})
 }
@@ -244,45 +243,13 @@ func TestRegisterSubscription_KeepSubscriptionsTrue_BothSurvive(t *testing.T) {
 	})
 }
 
-// ─── streamInitialReportChunks ──────────────────────────────────────────────
+// ─── chunkReportData ────────────────────────────────────────────────────────
 
-// TestStreamInitialReportChunks_EmptyReport_NoSend verifies that an empty
-// initialReport (no chunks) returns nil without attempting to send. The bridge
-// has no listener so any actual send would return an error — the test passes
-// iff no send is attempted and the function returns nil.
-func TestStreamInitialReportChunks_EmptyReport_NoSend(t *testing.T) {
-	t.Parallel()
-	inBubble(t, func(t *testing.T) {
-		b := newStartedBridge(t)
-		// No peer answers the chunk; bound the StatusResponse wait the way
-		// read_limits_test.go does instead of sitting out the full MRP-derived
-		// exchange timeout.
-		b.reports.setChunkTimeoutOverride(200 * time.Millisecond)
-		// A fresh started bridge has a listener, but an empty ReportData produces
-		// exactly one chunk (MoreChunkedMessages=false, zero reports) whose
-		// EncodeReportData call should still succeed.  Accept either nil or a send
-		// error here — what we are verifying is that the function does not panic
-		// and handles the empty case without incorrect state.
-		src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}
-		hdr := &message.Header{SessionID: 0}
-		proto := message.ProtocolHeader{ExchangeID: 2}
-		report := im.ReportData{}
-		// The call may return an error from sendReplyReliable (no real peer);
-		// but it must not panic.
-		_ = b.streamInitialReportChunks(context.Background(), nil, src, hdr, proto, 0, report)
-	})
-}
-
-// TestStreamInitialReportChunks_ChunkBudgetSplit verifies that a report large
+// TestChunkReportData_BudgetSplit verifies that a report large
 // enough to exceed reportChunkPayloadBudget in a single datagram is split into
-// multiple chunks by chunkReportData before sending. This exercises the seam
-// that was previously unreachable without a full subscribe round-trip.
-//
-// The test calls chunkReportData directly (same budget constant used by
-// streamInitialReportChunks) so it can inspect the output without a full
-// subscribe round-trip. The chunk invariants — MoreChunkedMessages flag
+// multiple chunks. The chunk invariants — MoreChunkedMessages flag
 // and last-chunk sentinel — mirror Matter §10.7.3.2.
-func TestStreamInitialReportChunks_ChunkBudgetSplit(t *testing.T) {
+func TestChunkReportData_BudgetSplit(t *testing.T) {
 	t.Parallel()
 
 	// Build a report that will exceed the per-chunk budget.
@@ -314,7 +281,6 @@ func TestStreamInitialReportChunks_ChunkBudgetSplit(t *testing.T) {
 		Reports:         reports,
 	}
 
-	// chunkReportData is the same function streamInitialReportChunks calls.
 	chunks, err := chunkReportData(nil, report, reportChunkPayloadBudget, reportChunkHardCap)
 	if err != nil {
 		t.Fatalf("chunkReportData: %v", err)

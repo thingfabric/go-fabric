@@ -161,16 +161,6 @@ func (s *Subscription) CurrentSessionID() datatype.SessionID {
 	return s.sessionID
 }
 
-// revokeReport undoes the report time work's pass stamped: the pass sent
-// nothing, so it is no report. A stamp somebody else set meanwhile stays.
-func (s *Subscription) revokeReport(work dueWork) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.lastReport.Equal(work.stamped) {
-		s.lastReport = work.prev
-	}
-}
-
 // markDirty records that an attribute path has a pending change. The
 // caller wakes the engine ([Manager.wake]).
 func (s *Subscription) markDirty(path im.ConcreteAttributePath) {
@@ -438,9 +428,6 @@ type dueWork struct {
 	// keepAlive: the send interval has elapsed since the last report, so
 	// a report goes out even when it carries nothing.
 	keepAlive bool
-	// stamped is the time of the last report this pass set, prev the one
-	// it replaced ([Subscription.revokeReport]).
-	stamped, prev time.Time
 	// sentOn is the session the subscription reported on when the pass
 	// took its data: the session the report goes out on.
 	sentOn datatype.SessionID
@@ -476,11 +463,7 @@ type dueWork struct {
 // to send — no source, the event gone from the log, none of the
 // subscription's paths — is not a report: the time of the last report
 // stays, so a dirty attribute past its floor and the keep-alive are not
-// held back by a report that was never sent. The same holds for a pass
-// whose data a sender filters down to nothing and does not send, which
-// only the sender can see: [NothingForSubscriber] and
-// [Subscription.revokeReport]. The bridge's sender sends the empty report
-// instead and the pass counts (owner decision 169).
+// held back by a report that was never sent.
 func (s *Subscription) drainDue(now time.Time, src EventSource, flush bool) (work dueWork, due bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -546,7 +529,6 @@ func (s *Subscription) drainLocked(now time.Time, src EventSource, flush, resend
 	// flight (takeLeftSessionResend): one this pass starts.
 	s.leftSessionRequeue = false
 	work.sentOn = s.sessionID
-	work.stamped, work.prev = now, s.lastReport
 	s.lastReport = now
 	return work, true
 }

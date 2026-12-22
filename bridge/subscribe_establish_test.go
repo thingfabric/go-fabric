@@ -3,15 +3,14 @@
 
 // White-box tests locking in the acceptance side of the Subscribe
 // matched-path gate (subscribe.go handleSubscribeRequest,
-// subscribe_dispatch.go buildInitialReport): a Subscribe that matches
+// subscribe_dispatch.go newPrimingSource): a Subscribe that matches
 // at least one path establishes normally (initial ReportData +
 // SubscribeResponse, subscription registered), and — the regression
 // this file exists to guard — an all-cached re-subscribe (every
 // matched cluster suppressed by a DataVersionFilter) still establishes
 // rather than being misclassified as "matched nothing". The matched
-// count buildInitialReport returns is taken BEFORE DataVersionFilter
-// suppression specifically so this case does not misfire; see
-// subscribe_dispatch.go:26-29 and matter.js
+// count ([primingSource.matched]) is taken BEFORE DataVersionFilter
+// suppression specifically so this case does not misfire; see matter.js
 // ServerSubscription.ts:727-731 at effbe2151. Companion to subscribe_reject_test.go
 // (the rejection side of the same gate).
 
@@ -207,7 +206,7 @@ func TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing(t *testi
 
 // TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishes
 // is the regression guard for the "matched BEFORE suppression" ordering
-// in buildInitialReport: a Subscribe whose only matched path is fully
+// in the priming source: a Subscribe whose only matched path is fully
 // suppressed by a DataVersionFilter (the controller's cached version
 // equals the cluster's current version, so the attribute is omitted
 // from the initial report) must still establish — an all-cached
@@ -240,7 +239,7 @@ func TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishe
 		dv := results[0].DataVersion
 		// contract.DataVersionTracker seeds a uniformly-random non-zero
 		// uint32 (see pkg/hmtypes/dataversion.go); the DataVersionFilter
-		// suppression guard in buildInitialReport only fires for
+		// suppression guard of the priming source only fires for
 		// DataVersion > 1 (the sentinel floor for clusters without
 		// per-instance tracking). A value <= 1 here would mean the random
 		// seed degenerated or AccessControl stopped tracking its own
@@ -269,7 +268,7 @@ func TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishe
 
 		// Must still be ReportData (suppressed to zero AttributeReports) then
 		// SubscribeResponse — NOT StatusResponse(InvalidAction). If
-		// buildInitialReport's matched count were computed AFTER suppression
+		// the priming source's matched count were computed AFTER suppression
 		// instead of before, this all-cached re-subscribe would misfire into
 		// rejectSubscribeInvalidAction here.
 		if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {

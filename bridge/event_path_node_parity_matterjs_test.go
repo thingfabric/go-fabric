@@ -81,7 +81,7 @@ func TestPrimingEventPathNamingAnotherNode(t *testing.T) {
 			{"wildcard, another node", im.ConcreteEventPath{Node: datatype.NodeID(other), HasNode: true}, 0, 0, nil},
 			{"wildcard, this node", im.ConcreteEventPath{Node: datatype.NodeID(local), HasNode: true}, 1, 1, nil},
 		} {
-			report, matched := b.buildInitialReport(ctx, d, im.SubscribeRequest{EventRequests: []im.ConcreteEventPath{c.path}})
+			report, matched := b.primingReport(ctx, d, im.SubscribeRequest{EventRequests: []im.ConcreteEventPath{c.path}})
 			data, statuses := eventReportsOf(report.EventReports)
 			if matched != c.matched || data != c.data || len(statuses) != len(c.statuses) || (len(statuses) == 1 && statuses[0] != c.statuses[0]) {
 				t.Errorf("%s: matched %d, events %d, statuses %v; want %d, %d, %v", c.name, matched, data, statuses, c.matched, c.data, c.statuses)

@@ -48,7 +48,7 @@ type recordingSender struct {
 	onRep func(sub *Subscription, r Report, index int)
 }
 
-func (s *recordingSender) send(_ context.Context, sub *Subscription, r Report) ReportOutcome {
+func (s *recordingSender) send(_ context.Context, sub *Subscription, r Report) {
 	s.mu.Lock()
 	index := len(s.sent)
 	s.sent = append(s.sent, sentReport{session: uint16(sub.CurrentSessionID()), report: r, at: s.clk.Now()})
@@ -57,7 +57,6 @@ func (s *recordingSender) send(_ context.Context, sub *Subscription, r Report) R
 	if on != nil {
 		on(sub, r, index)
 	}
-	return Sent
 }
 
 func (s *recordingSender) reports() []sentReport {

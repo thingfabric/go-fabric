@@ -1156,12 +1156,11 @@ func TestTick_UrgentEventAndDirty_OneReport(t *testing.T) {
 	var evMu sync.Mutex
 	eventCalls := 0
 	var tookPaths []im.ConcreteAttributePath
-	eventReporter := subscription.EventsWithPathsHook(func(_ context.Context, _ *subscription.Subscription, _ []im.EventReport, paths []im.ConcreteAttributePath) subscription.ReportOutcome {
+	eventReporter := subscription.EventsWithPathsHook(func(_ context.Context, _ *subscription.Subscription, _ []im.EventReport, paths []im.ConcreteAttributePath) {
 		evMu.Lock()
 		eventCalls++
 		tookPaths = append(tookPaths, paths...)
 		evMu.Unlock()
-		return subscription.Sent
 	})
 
 	m := newManager(subscription.Config{}, reporter)
