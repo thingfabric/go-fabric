@@ -117,6 +117,14 @@
 // and summary.md) — with -report, 0 then too; 2 when MATTERJS_DIR is no
 // git repository or lacks the pin. A check that did not run is not green.
 //
+// # The drift of a chip lift
+//
+// -chip-drift <commit> (`make chip-drift`, chipdrift.go) lists the
+// connectedhomeip files the production code cites that changed between that
+// commit and the harness commit, the ones that changed most first: what a
+// lift of the harness commit has to read. It checks nothing and writes no
+// artefact.
+//
 // # Regenerating
 //
 // `make cite-report` regenerates drift.json, summary.md and
@@ -159,15 +167,28 @@ type driftEntry struct {
 
 func main() {
 	var (
-		root    = flag.String("root", ".", "module root")
-		matter  = flag.String("matterjs", "", "matter.js clone (default $MATTERJS_DIR, else ../matter.js)")
-		server  = flag.String("server", "", "matterjs-server clone (default $MATTERJS_SERVER_DIR, else ../matterjs-server)")
-		chip    = flag.String("chip", "", "connectedhomeip clone holding the Makefile's CHIP_TEST_IMAGE_COMMIT (make passes CHIP_ROOT); empty skips the chip check")
-		out     = flag.String("out", "script/citecheck", "directory for drift.json and summary.md, relative to -root")
-		report  = flag.Bool("report", false, "exit 0 despite hard errors (make cite-report)")
-		fixFile = flag.String("fixes", "", "also write the derived corrections to this file")
+		root      = flag.String("root", ".", "module root")
+		matter    = flag.String("matterjs", "", "matter.js clone (default $MATTERJS_DIR, else ../matter.js)")
+		server    = flag.String("server", "", "matterjs-server clone (default $MATTERJS_SERVER_DIR, else ../matterjs-server)")
+		chip      = flag.String("chip", "", "connectedhomeip clone holding the Makefile's CHIP_TEST_IMAGE_COMMIT (make passes CHIP_ROOT); empty skips the chip check")
+		out       = flag.String("out", "script/citecheck", "directory for drift.json and summary.md, relative to -root")
+		report    = flag.Bool("report", false, "exit 0 despite hard errors (make cite-report)")
+		fixFile   = flag.String("fixes", "", "also write the derived corrections to this file")
+		driftFrom = flag.String("chip-drift", "", "measure how the chip files the production code cites changed from this commit (make chip-drift), and nothing else")
+		driftTo   = flag.String("chip-to", "", "the commit -chip-drift measures to; empty is the harness commit")
 	)
 	flag.Parse()
+	if *driftFrom != "" {
+		to := *driftTo
+		if to == "" {
+			to = readHarness(*root)
+		}
+		if err := chipDrift(*root, *chip, *driftFrom, to, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "citecheck:", err)
+			os.Exit(2)
+		}
+		return
+	}
 	dir := *matter
 	if dir == "" {
 		dir = os.Getenv("MATTERJS_DIR")

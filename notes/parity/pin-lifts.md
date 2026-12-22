@@ -37,6 +37,24 @@ feature selection the snapshot does not carry. Owner's work (Fable
 row); the reading map behind each section is a Sonnet `read-*.md` under
 `notes/reference/`, verified line by line before anything landed here.
 
+## Every chip lift: read what the production code follows
+
+Where matter.js has no server logic the module follows connectedhomeip, so a lift of the harness commit
+moves a reference as a matter.js lift does. The lift of 2026-12-21 compared only what the cases showed and
+left several servers at the former commit (below). A lift of `CHIP_TEST_IMAGE_COMMIT` therefore has these
+steps besides the image, the fixtures and the cases:
+
+1. `make chip-drift FROM=<the former commit>` before the citations move (`TO=<candidate>` measures a commit
+   the Makefile does not name yet): the chip files the production code cites that changed, the most changed
+   first, each with the citations that do not name the new commit and how many of those stand on changed lines.
+2. Every listed file that production code follows is read at both commits, the whole file where the server
+   follows the file and not only the cited lines: a new rule stands in lines nobody cited. The verdict per
+   file: **no change**, **have it**, **matter.js decides**, **gap**, or **kept** with its `by_design.md` entry.
+   The citations the tool cannot resolve are looked up by hand; "not measured" is no verdict.
+3. A gap whose old behaviour was chip's own is closed in the lift, with chip's tests ported from the new
+   commit; an entry of `by_design.md` that rests on chip's former behaviour is updated or retired with it.
+4. A citation moves to the new commit only with its file read; then `make chip-drift` counts it as done.
+
 ## CHIP harness 6170af84 → 043d5633 (2026-12-21, wave plan `notes/briefs/chip-image-lift-043d5633.md`)
 
 The first lift of the harness commit on its own (the matter.js pin stays effbe2151). Base image
@@ -81,6 +99,31 @@ stand as written at the lift):
   TSTATMSCH, WEBRTCP). Both ended red; WEBRTCP/2.11 passes with a case edit in run 50886669957.
 - `make cite-check` resolves chip citations at the harness commit and holds what it found by ratchet: 303 hard
   errors, 112 drifted. Their repair is the next wave's.
+
+### Second half: the servers that follow chip (2026-12-22)
+
+The drift measured over the production code's citations, every changed file it follows read (two reads, one
+of them the reference judge's), and closed here:
+
+- **Joint fabric** (`cluster/jointfabric`): the datastore as a whole — a removal is an intent of its own, a
+  node takes one sync at a time from a bounded queue (BUSY beyond it), a command is checked before it changes
+  anything, RefreshNode against the node's own state, a replaced key set reaches every member, a reserved or
+  versionless group CAT is refused (`BD-chip-JointFabricDatastore-RulesInServer`). The administrator binds a joint commissioning to the
+  fabric that announced it.
+- **TLS client and push transports** (`cluster/tls`, `cluster/camera`): ProvisionEndpoint keeps the
+  ReferenceCount and the push transports count in it. Owner decision 150 (chip's behaviour mirrored) stands;
+  its entries whose only reason was the former chip now state the present one.
+- **EnergyEvse** (`cluster/energy`): faults and deadlines after chip's rework (#74600, #75279); two entries of
+  decision 150 closed.
+- **Smaller rules**: the camera's viewport and start levels, the stream lists of a WebRTC re-offer, the
+  detections of a closed AmbientContextSensing server, a CASE Busy report without the R flag, `ieee80211w` for a
+  Wi-Fi network with a credential.
+- **The reference daemon**: the camera's three privacy modes per stream usage and its frame rate, the closure
+  panel in degrees.
+- **matter.js decides or Go already does it**: ColorControl's order of checks, DoorLock's SetCredential
+  indices, and the rows the reads list as such.
+- **Left**: AvAnalysis and the fields the matter.js snapshot does not carry; the tv-app's new elements for the
+  same reason; what the implementation read in chip beyond the judged facts waits for the reference judge.
 
 ## db91886c → effbe2151 (2026-12-20, owner "setz den Pin-Lift vollständig um")
 
