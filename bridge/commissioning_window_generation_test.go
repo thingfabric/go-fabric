@@ -5,9 +5,11 @@ package bridge
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/mdns"
 )
 
 // openAdmin opens an administrator's window on w and returns its
@@ -85,5 +87,48 @@ func TestCommissioningCompleteEndsItsOwnWindow(t *testing.T) {
 				t.Errorf("window open = %v, want %v", got, tc.stays)
 			}
 		})
+	}
+}
+
+// messageHook is a log handler that runs hooks[message] at each record.
+type messageHook struct {
+	slog.Handler
+	hooks map[string]func()
+}
+
+func (h messageHook) WithAttrs([]slog.Attr) slog.Handler { return h }
+
+func (h messageHook) WithGroup(string) slog.Handler { return h }
+
+func (h messageHook) Enabled(context.Context, slog.Level) bool { return true }
+
+func (h messageHook) Handle(_ context.Context, r slog.Record) error {
+	if hook := h.hooks[r.Message]; hook != nil {
+		hook()
+	}
+	return nil
+}
+
+// TestAttemptCapLeavesTheWindowOpenedSince: the attempts of one window
+// reach the cap, and before the bridge closes it, it is closed and another
+// administrator opens a window. That one stays open.
+func TestAttemptCapLeavesTheWindowOpenedSince(t *testing.T) {
+	t.Parallel()
+	hooks := map[string]func(){}
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, slog.New(messageHook{Handler: slog.DiscardHandler, hooks: hooks}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := openedWindow(t, b)
+	var second uint64
+	hooks["matter.rx.sc.pase_bruteforce"] = func() {
+		w.CloseFor(WindowClosedByHost)
+		second = openAdmin(t, w)
+	}
+	for range paseMaxErrors {
+		b.recordFailedAttempt(t.Context(), attemptPASEPairing)
+	}
+	if st := w.Snapshot(); second == 0 || !st.Open || st.Generation != second {
+		t.Errorf("window %+v, want the one opened since, %d, open", st, second)
 	}
 }

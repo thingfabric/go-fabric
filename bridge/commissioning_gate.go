@@ -115,8 +115,9 @@ func (g *commissioningGate) attemptWin() *CommissioningWindow { return g.attempt
 
 // countAttempt counts one failed commissioning attempt for the window open
 // now — the count starts again at the first attempt after a window opened
-// — and returns the count ([Bridge.recordFailedAttempt]).
-func (g *commissioningGate) countAttempt() int32 {
+// — and returns the count with that window's generation
+// ([Bridge.recordFailedAttempt]).
+func (g *commissioningGate) countAttempt() (n int32, window uint64) {
 	g.failedAttemptsMu.Lock()
 	defer g.failedAttemptsMu.Unlock()
 	// The generation is read under failedAttemptsMu, so attempts racing a
@@ -132,7 +133,7 @@ func (g *commissioningGate) countAttempt() int32 {
 		g.failedAttemptsWindow = generation
 		g.failedAttempts.Store(0)
 	}
-	return g.failedAttempts.Add(1)
+	return g.failedAttempts.Add(1), generation
 }
 
 // engageLockout refuses PASE for a cooldown from now that doubles with each

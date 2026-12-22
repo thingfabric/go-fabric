@@ -252,7 +252,7 @@ func (b *Bridge) recordFailedAttempt(ctx context.Context, reason failedAttempt) 
 	if reason == attemptPASEPairing {
 		b.count(ctx, contract.MetricPASEFailures)
 	}
-	n := b.gate.countAttempt()
+	n, generation := b.gate.countAttempt()
 	if b.logger != nil {
 		b.logger.Info("matter.commissioning.attempt_failed",
 			slog.Int("attempt", int(n)),
@@ -296,7 +296,9 @@ func (b *Bridge) recordFailedAttempt(ctx context.Context, reason failedAttempt) 
 		// restore; a genuine operator-initiated window open takes a different
 		// path and still starts clean.
 		b.gate.preserveLockout(true)
-		win.CloseFor(WindowClosedFailedAttempts)
+		// The window the attempts were counted for, not one opened since
+		// (DeviceCommissioner.ts:198 at effbe2151).
+		win.closeOnly(WindowClosedFailedAttempts, generation)
 		b.gate.preserveLockout(false)
 	}
 }
