@@ -221,6 +221,7 @@ var ErrNoFabric = errors.New("peer: no fabric")
 // session parameters only when the peer has none. Mirrors matter.js
 // PeerSet.addKnownPeer (PeerSet.ts:306-338).
 func (s *Set) AddKnownPeer(d Descriptor) (*Peer, error) {
+	d.OperationalAddress = located(d.OperationalAddress)
 	if p := s.Get(d.Address); p != nil {
 		p.mergeKnown(d)
 		return p, nil

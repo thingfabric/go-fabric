@@ -393,12 +393,8 @@ func (g *GeneralCommissioning) writeChanged(ctx context.Context, attrID datatype
 		return false, fmt.Errorf("%w: Breadcrumb expected, got %T", errGencommInvalidValue, value)
 	}
 	g.mu.Lock()
-	changed := g.breadcrumb != v
-	g.breadcrumb = v
+	changed := g.setBreadcrumbLocked(v)
 	if changed {
-		// A changed attribute advances the cluster's DataVersion
-		// (matter.js Datasource.ts:1672-1673 at effbe2151; review II,
-		// R2-P1-core-02).
 		g.dataVersion.Bump()
 	}
 	g.mu.Unlock()
@@ -600,14 +596,23 @@ func (g *GeneralCommissioning) handleSetRegulatoryConfig(fields any) (any, error
 		}, nil
 	}
 	g.mu.Lock()
+	configured := g.regulatoryConfig != req.NewRegulatoryConfig
 	g.regulatoryConfig = req.NewRegulatoryConfig
-	g.breadcrumb = req.Breadcrumb
-	// Bump DataVersion on successful config change.
-	// Mirrors chip MarkAttributeDirty(RegulatoryConfig) and matter.js
-	// GeneralCommissioningServer.ts state.regulatoryConfig mutation.
-	g.dataVersion.Bump()
+	if g.setBreadcrumbLocked(req.Breadcrumb) || configured {
+		g.dataVersion.Bump()
+	}
 	g.mu.Unlock()
 	return gencommdef.SetRegulatoryConfigResponse{ErrorCode: gencommdef.CommissioningErrorOk}, nil
+}
+
+// setBreadcrumbLocked sets the Breadcrumb and reports whether it moved: only
+// then does the DataVersion advance (matter.js
+// packages/node/src/behavior/state/managed/Datasource.ts:1672-1673,
+// :1692-1696 at effbe2151). Caller holds g.mu.
+func (g *GeneralCommissioning) setBreadcrumbLocked(v uint64) (changed bool) {
+	changed = g.breadcrumb != v
+	g.breadcrumb = v
+	return changed
 }
 
 // handleCommissioningComplete answers CommissioningComplete; completed,

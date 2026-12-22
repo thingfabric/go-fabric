@@ -27,29 +27,23 @@ const (
 	AwaitAborted
 )
 
-// PeerWakefulness answers two questions about a LIT ICD peer: can it be sent
-// to at this moment (Awake), and is it still there (Available)? It exists for
-// as long as the peer is on the fabric.
-//
-// Awake follows the peer's active mode as [PeerSchedule] estimates it from
-// every message received. Available turns false when the Check-In after that
-// does not come; a subscription held ([PeerWakefulness.HoldSubscription])
-// replaces that test, as such a peer reports and does not check in. A new peer
-// is neither until it is heard of. A peer that is no LIT (RequiresAwait false)
-// is always both, and no timer runs for it.
-//
+// PeerWakefulness is what the controller knows of a LIT ICD peer's sleep. A
+// sender asks Awake: the peer listens now, by [PeerSchedule]'s estimate. A
+// user interface asks Available, false once a Check-In is overdue; under a
+// subscription ([PeerWakefulness.HoldSubscription]) reports take the place of
+// Check-Ins and it stays true. Before anything was heard both are false. For a
+// peer that is no LIT (RequiresAwait false) both are true, and no timer runs.
 // The two deadlines come from a [PeerSchedule] fed the clock's monotonic
 // reading ([clock.MonotonicOf]), so a step of the wall clock moves neither:
 // matter.js feeds its schedule Time.nowUs (IcdPeerWakefulness.ts:148, :154,
-// :160) and compares on it (:100, :116, :226 at effbe2151). The timers run
-// on the injected clock. Every callback runs outside the wakefulness's lock,
-// on the goroutine of the change (a timer's for an expiry) — or, while the
-// callbacks of an earlier change still run, on that change's goroutine
-// after them: changes reach the observers one after the other, in the
-// order they happened, so the value an observer saw last is the state's.
-// A change's method may therefore return before its callbacks ran. Safe
-// for concurrent use.
-//
+// :160) and compares on it (:100, :116, :226 at effbe2151). The timers run on
+// the injected clock. Every callback runs outside the wakefulness's lock, on
+// the goroutine of the change (a timer's for an expiry) — or, while the
+// callbacks of an earlier change still run, on that change's goroutine after
+// them: changes reach the observers one after the other, in the order they
+// happened, so the value an observer saw last is the state's. A change's
+// method may therefore return before its callbacks ran. Safe for concurrent
+// use.
 // Mirrors matter.js packages/protocol/src/icd/IcdPeerWakefulness.ts:35-272;
 // its observables are the On… registrations and the signal channels.
 type PeerWakefulness struct {
@@ -173,9 +167,7 @@ func (w *PeerWakefulness) OnOperatingModeChanged(fn func(requiresAwait bool)) (u
 }
 
 // OnCheckInMissed registers fn for the moment a peer becomes unavailable by
-// silence. Changes the controller makes itself (a mode flip, a resume, a
-// teardown) do not call it, nor does anything while a subscription is held
-// (IcdPeerWakefulness.ts:82-88).
+// silence, and by nothing else (IcdPeerWakefulness.ts:82-88).
 func (w *PeerWakefulness) OnCheckInMissed(fn func()) (unsubscribe func()) {
 	return w.observe(wakeObserver{missed: fn})
 }
@@ -193,12 +185,11 @@ func (w *PeerWakefulness) observe(o wakeObserver) func() {
 	}
 }
 
-// NextCheckInDue is the time to show a user, on the wall clock. ok is false
-// whenever no Check-In is expected: for a peer that needs no awaiting or holds
-// a subscription with us, one never heard of, and one overdue
-// (IcdPeerWakefulness.ts:95-104). The deadline is kept on the monotonic
-// reading and converted at the current wall-clock offset, like matter.js's
-// IcdClient.nextExpectedCheckin
+// NextCheckInDue is the time to show a user, on the wall clock. ok is false if
+// there is nothing to show, no Check-In being expected or one overdue already
+// (IcdPeerWakefulness.ts:95-104). The deadline is kept on the
+// monotonic reading and converted at the current wall-clock offset, like
+// matter.js's IcdClient.nextExpectedCheckin
 // (packages/node/src/behavior/system/icd/IcdClient.ts:83-87 at effbe2151).
 func (w *PeerWakefulness) NextCheckInDue() (time.Time, bool) {
 	w.mu.Lock()
@@ -223,9 +214,9 @@ func (w *PeerWakefulness) nextCheckInDueLocked() (time.Time, bool) {
 	return due, true
 }
 
-// NextCheckInWithin is the default timeout for [PeerWakefulness.AwaitAwake]:
-// long enough for one Check-In to come, and never less than an IdleWindow
-// (IcdPeerWakefulness.ts:110-117).
+// NextCheckInWithin is the timeout to give [PeerWakefulness.AwaitAwake]
+// without a better idea. It covers one whole IdleWindow, more if the next
+// Check-In is due later (IcdPeerWakefulness.ts:110-117).
 func (w *PeerWakefulness) NextCheckInWithin() time.Duration {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -313,7 +304,7 @@ func (w *PeerWakefulness) NoteCheckIn(threshold *time.Duration) {
 	w.deliver(w.refreshLocked(true))
 }
 
-// NoteActive records a message from the peer or its answer
+// NoteActive is called for a message from the peer
 // (IcdPeerWakefulness.ts:153-156).
 func (w *PeerWakefulness) NoteActive() {
 	w.mu.Lock()
@@ -328,9 +319,9 @@ func (w *PeerWakefulness) NoteStayActive(promised time.Duration) {
 	w.deliver(w.refreshLocked(true))
 }
 
-// HoldSubscription tells the wakefulness of a subscription to the peer. Until
-// the last one is released no Check-In is expected, and a peer that falls
-// silent is noticed by the subscription. release may be called twice
+// HoldSubscription is called for the life of a subscription to the peer. The
+// subscription itself notices when the peer is gone, so the Check-In deadline
+// is off meanwhile. release may be called twice
 // (IcdPeerWakefulness.ts:168-179).
 func (w *PeerWakefulness) HoldSubscription() (release func()) {
 	w.mu.Lock()
@@ -349,10 +340,9 @@ func (w *PeerWakefulness) HoldSubscription() (release func()) {
 	}
 }
 
-// Suspend stops awaiting the peer, while it is not registered: the timers
-// stop and awake and available are emitted true, releasing parked
-// consumers; the observed activity is kept for Resume
-// (IcdPeerWakefulness.ts:185-191).
+// Suspend is for a peer whose registration ended. Its Check-Ins mean nothing
+// now, so whoever waits for one goes on, by awake and available emitted true.
+// The schedule stays for Resume (IcdPeerWakefulness.ts:185-191).
 func (w *PeerWakefulness) Suspend() {
 	w.mu.Lock()
 	w.suspendLocked()
@@ -400,10 +390,10 @@ func (w *PeerWakefulness) now() time.Time { return monotonicEpoch.Add(clock.Mono
 
 func (w *PeerWakefulness) awaitingLocked() bool { return w.requiresAwait && !w.suspended }
 
-// refreshLocked sets state and timers anew from the schedule
-// (IcdPeerWakefulness.ts:221-244). With reportMissed false, at the start of
-// awaiting, an overdue peer becomes unavailable and OnCheckInMissed stays
-// silent: nobody was waiting when it was due.
+// refreshLocked follows every change of the schedule: it compares both
+// deadlines with the clock and arms timers for those ahead
+// (IcdPeerWakefulness.ts:221-244). reportMissed is false where awaiting
+// begins; OnCheckInMissed is for a Check-In somebody waited for.
 func (w *PeerWakefulness) refreshLocked(reportMissed bool) []event {
 	if !w.awaitingLocked() {
 		return nil

@@ -85,7 +85,7 @@ var areaKeys = []string{
 	"case_admin_subject", "category", "ceiling", "changed", "channel",
 	"check", "chunk", "chunks", "cleared", "client_node_id",
 	"camera", "closed", "cluster_set", "code", "color_mode", "command", "command_name",
-	"concurrent", "configured_ms", "conn", "consecutive_errors", "consent", "context",
+	"concurrent", "configured_ms", "conn", "consecutive_errors", "context",
 	"count", "counter", "counter_start", "country",
 	"current", "datagram_bytes", "debug", "delay",
 	"detail", "device_type", "discriminator", "dropped", "duplicate",

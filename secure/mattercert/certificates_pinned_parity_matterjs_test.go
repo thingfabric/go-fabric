@@ -152,7 +152,7 @@ func certificatesPinnedICAC(t *testing.T, src []byte) certificatesICAC {
 func certificatesShape(c *Certificate) string {
 	e := c.Extensions
 	return fmt.Sprintf("serial %d; algorithms %d %d %d; issuer %v; subject %v; key %d; signature %d; extensions %v, ca %t, path length %t, key usage %#x, extended %v, key identifiers %d %d, others %d",
-		len(c.SerialNumber), c.SignatureAlgorithm, c.PublicKeyAlgorithm, c.EllipticCurveID, c.Issuer.Order, c.Subject.Order,
+		len(c.SerialNumber), c.SignatureAlgorithm, c.PublicKeyAlgorithm, c.EllipticCurveID, tagsOf(c.Issuer), tagsOf(c.Subject),
 		len(c.PublicKey), len(c.Signature), e.Order, e.BasicConstraintsIsCA, e.BasicConstraintsHasPathLen, e.KeyUsage,
 		e.ExtendedKeyUsage, len(e.SubjectKeyID), len(e.AuthorityKeyID), len(e.FutureExtensions))
 }

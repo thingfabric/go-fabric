@@ -14,6 +14,7 @@ import (
 	"context"
 	"net"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -23,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -790,4 +792,119 @@ func TestUnsecuredStandaloneAckCarriesOneNodeID(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestAckPump_RestsUntilARetransmission: with one reliable message waiting
+// for its acknowledgement the pump's next tick is that message's
+// retransmission, not ackPumpInterval on; an acknowledgement owed meanwhile
+// brings it back to the grid.
+func TestAckPump_RestsUntilARetransmission(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		b, fake, tracker := startIdlePump(t)
+		sent := b.clk().Now()
+		b.outboundReliable.Track(9, 1, 9, []byte{1}, loopbackSrc(), sent)
+		requireTicker(t, fake, "a tracked message")
+		fake.Advance(ackPumpInterval)
+		synctest.Wait()
+		due, ok := b.outboundReliable.nextDue()
+		if !ok {
+			t.Fatal("nothing due with a message in flight")
+		}
+		rest := fake.Armed()[0]
+		if at := fake.Now().Add(rest); at.Before(due) || at.Sub(due) >= ackPumpInterval {
+			t.Fatalf("the next tick at %v, the retransmission due at %v", at.Sub(sent), due.Sub(sent))
+		}
+		if rest <= 2*ackPumpInterval {
+			t.Fatalf("the pump ticks on in %v", rest)
+		}
+		fake.Advance(ackPumpInterval + ackPumpInterval/5)
+		tracker.Owe(mrp.ExchangeKey{SessionID: 1, ExchangeID: 3}, 4, fake.Now())
+		b.wakeAckPump()
+		if got, want := fake.Armed()[0], ackPumpInterval-ackPumpInterval/5; got != want {
+			t.Errorf("woken: the next tick in %v, want the grid's %v", got, want)
+		}
+	})
+}
+
+// wakingPeer is a peer whose retransmission base falls once it is awake.
+type wakingPeer struct {
+	sid  datatype.SessionID
+	base *atomic.Int64
+}
+
+func (p wakingPeer) Lookup(id datatype.SessionID) (*channel.Session, bool) { return nil, id == p.sid }
+
+func (p wakingPeer) PeerMRPSchedule(id datatype.SessionID) (idle, active, threshold time.Duration, peerActive, ok bool) {
+	return 7 * time.Second, 300 * time.Millisecond, 200 * time.Millisecond, true, id == p.sid
+}
+
+func (p wakingPeer) RetransmitBaseInterval(id datatype.SessionID, _ time.Time) (time.Duration, bool) {
+	return time.Duration(p.base.Load()), id == p.sid
+}
+
+// TestAckPump_LivenessKickWakesThePump: the kick schedules the outstanding
+// message anew at the interval the peer has now. When that is sooner than the
+// retransmission the pump rests for, the pump comes back to its grid.
+func TestAckPump_LivenessKickWakesThePump(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		b, fake, _ := startIdlePump(t)
+		nw := newTestNet()
+		peer := wakingPeer{sid: 0x0E30, base: new(atomic.Int64)}
+		peer.base.Store(int64(7 * time.Second))
+		b.mu.Lock()
+		b.listener, b.sessions = memListener(t, nw), peer
+		b.mu.Unlock()
+		kick := &exchangeKick{bdx: true, hasAck: true, ackCounter: 10}
+		if err := b.outboundReliable.trackKickable(500, peer.sid, 1, false, []byte{1}, silentPeer(t, nw), fake.Now(), 0, kick); err != nil {
+			t.Fatal(err)
+		}
+		b.outboundReliable.markSent(peer.sid, 500, fake.Now())
+		fake.Advance(ackPumpInterval)
+		synctest.Wait()
+		fake.Advance(time.Second)
+		if rest := fake.Armed()[0]; rest <= time.Second {
+			t.Fatalf("the pump rests for %v only, before the kick", rest)
+		}
+		peer.base.Store(int64(300 * time.Millisecond))
+		hdr := &message.Header{SessionID: peer.sid, MessageCounter: 10}
+		if !b.kickForLiveness(hdr, message.ProtocolHeader{Initiator: true, ExchangeID: 1, ProtocolID: 2, NeedsAck: true}) {
+			t.Fatal("no kick")
+		}
+		if rest := fake.Armed()[0]; rest > ackPumpInterval {
+			t.Errorf("after the kick the pump rests for %v", rest)
+		}
+	})
+}
+
+// TestAckPump_DropsAnExpiredPairingsRepliesAtItsEnd: the pump comes back when
+// the PASE claim ends, not at the next retransmission of what the pairing sent,
+// and rests again afterwards though nobody took the claim.
+func TestAckPump_DropsAnExpiredPairingsRepliesAtItsEnd(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		b, fake, _ := startIdlePump(t)
+		nw := newTestNet()
+		b.mu.Lock()
+		b.listener = memListener(t, nw)
+		b.mu.Unlock()
+		if !b.claimPaseInFlight(scKey(0x5104)) {
+			t.Fatal("the pairing did not get the claim")
+		}
+		fake.Advance(pasePairingTimeout - 300*time.Millisecond)
+		// The reply is due again long after the claim's end.
+		slow := &handshakePeerTiming{idle: 4 * time.Second, active: 4 * time.Second, threshold: 4 * time.Second, activeAt: fake.Now()}
+		b.outboundReliable.trackUnsecured(7, scKey(0x5104), []byte{1}, silentPeer(t, nw), fake.Now(), slow)
+		for range 8 {
+			fake.Advance(ackPumpInterval)
+			synctest.Wait()
+		}
+		if at, ok := b.outboundReliable.nextDue(); ok {
+			t.Errorf("a reply of the ended pairing waits on, due in %v", at.Sub(fake.Now()))
+		}
+		if armed := fake.Armed(); len(armed) != 0 {
+			t.Errorf("the pump holds timers %v with nothing left", armed)
+		}
+	})
 }

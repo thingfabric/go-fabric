@@ -343,7 +343,7 @@ func TestDecommissionParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		o := client.CommissionOptions{}
+		o := client.CommissionOptions{OnAttestationFailure: unjudged}
 		o.Passcode = cp.pair.Device.Passcode()
 		err = reg.Commission(parityCtx(t), cp.node, o)
 		if !errors.Is(err, client.ErrFabricOperationInProgress) || !strings.Contains(err.Error(), "a decommission attempt is already in progress") {
@@ -455,7 +455,7 @@ func TestDecommissionParity(t *testing.T) {
 		if err := cp.decommission(t); err != nil {
 			t.Fatal(err)
 		}
-		o := client.CommissionOptions{}
+		o := client.CommissionOptions{OnAttestationFailure: unjudged}
 		o.Passcode = cp.pair.Device.Passcode()
 		if err := cp.pair.Controller.Registry().Commission(parityCtx(t), cp.node, o); !errors.Is(err, client.ErrClosed) {
 			t.Fatalf("commission of the deleted node: %v, want ErrClosed", err)

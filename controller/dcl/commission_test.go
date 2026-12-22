@@ -157,7 +157,7 @@ func TestCommissionWithDCLStore(t *testing.T) {
 		switch f.Check {
 		case attestation.CertificationTypeTest, attestation.PaaTrustStoreTimeMismatch:
 		case attestation.TrustedAsTestCertificate:
-			if !strings.Contains(f.Message, "test CD signer") {
+			if !strings.Contains(f.Message, "test signer's signature") {
 				t.Errorf("finding %s: %s", f.Check, f.Message)
 			}
 		default:
@@ -173,7 +173,7 @@ func TestCommissionWithDCLStore(t *testing.T) {
 	empty.json("/dcl/pki/root-certificates", 200, map[string]any{"approvedRootCertificates": map[string]any{"certs": []any{}, "schemaVersion": 0}})
 	none := openStore(t, CertificateOptions{Client: empty.client(), UpdateInterval: -1})
 	com2, fabric2 := harnessCommissioner(t, none)
-	err = commission(t, com2, fabric2, harnessNode(t, nil), attestation.Reject())
+	err = commission(t, com2, fabric2, harnessNode(t, nil), attestation.Policy{On: attestation.Reject})
 	var ae *attestation.Error
 	if !errors.As(err, &ae) || ae.Check != attestation.PaaNotTrusted {
 		t.Fatalf("no PAA: %v", err)
@@ -204,7 +204,7 @@ func TestCommissionRevokedDAC(t *testing.T) {
 	f.publishPoints(pai, revocationPoint(pai, pai, nil, false, 0xFFF1, 0, f.url("/crl/pai"), crl))
 	store := openStore(t, CertificateOptions{Client: f.client(), UpdateInterval: -1})
 	com, fabric := harnessCommissioner(t, store)
-	err = commission(t, com, fabric, harnessNode(t, &secattestation.Chain{DACSigner: dacKey, DAC: dac.der, PAI: pai.der}), attestation.Reject())
+	err = commission(t, com, fabric, harnessNode(t, &secattestation.Chain{DACSigner: dacKey, DAC: dac.der, PAI: pai.der}), attestation.Policy{On: attestation.Reject})
 	var ae *attestation.Error
 	if !errors.As(err, &ae) || ae.Check != attestation.CertificateRevoked {
 		t.Fatalf("revoked DAC: %v", fmt.Sprint(err))

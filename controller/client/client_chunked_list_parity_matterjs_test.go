@@ -97,7 +97,7 @@ func TestClientChunkedListParity(t *testing.T) {
 
 	t.Run("reassembles chunked list via subscription", func(t *testing.T) {
 		t.Parallel()
-		site, n, ep := channelPair(t, client.CommissionOptions{})
+		site, n, ep := channelPair(t, client.CommissionOptions{OnAttestationFailure: unjudged})
 		if err := site.Eventually(parityCtx(t), "the default subscription", n.SubscriptionActive); err != nil {
 			t.Fatal(err)
 		}
@@ -114,7 +114,7 @@ func TestClientChunkedListParity(t *testing.T) {
 
 	t.Run("reassembles chunked list via direct read", func(t *testing.T) {
 		t.Parallel()
-		site, n, ep := channelPair(t, client.CommissionOptions{AutoSubscribe: boolPtr(false), NoInitialRead: true})
+		site, n, ep := channelPair(t, client.CommissionOptions{AutoSubscribe: boolPtr(false), NoInitialRead: true, OnAttestationFailure: unjudged})
 		var rep *interaction.Report
 		if err := site.Run(parityCtx(t), func(ctx context.Context) error {
 			var err error

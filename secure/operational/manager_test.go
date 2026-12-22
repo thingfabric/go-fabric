@@ -755,23 +755,20 @@ func TestManager_OpenFromPase_MultipleSessionsActive(t *testing.T) {
 	}
 }
 
-// TestCloseStaleEntries_WithNilEntry verifies that closeStaleEntries
-// does not panic when the slice contains a nil element.
-// This exercises the nil-guard in closeStaleEntries.
-// We use CloseFabric with an empty manager to exercise the code path
-// indirectly — the internal slice may be nil or empty.
+// TestCloseStaleEntries_WithNilFabric verifies that closing a fabric without
+// sessions tears down nothing and does not panic.
 func TestCloseStaleEntries_WithNilFabric(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()
 	// CloseFabric on an empty manager must not panic (exercises
-	// closeStaleEntries with an empty victims slice).
+	// teardown with an empty victims slice).
 	m.CloseFabric(99)
 	if m.Active() != 0 {
 		t.Fatalf("Active() = %d, want 0", m.Active())
 	}
 }
 
-// TestCloseStaleEntries_NilSessionGuard verifies that closeStaleEntries
+// TestCloseFabric_WithPlaceholderEntry verifies that a teardown
 // does not panic when a placeholder entry (Session==nil) ends up in the
 // victims slice. This happens when CloseFabric collects placeholder entries
 // (AllocateStake placeholders) from the map — those have Session==nil and are
@@ -782,7 +779,7 @@ func TestCloseFabric_WithPlaceholderEntry(t *testing.T) {
 
 	// AllocateStake inserts a placeholder entry with FabricIndex==0 (zero
 	// value). CloseFabric(0) must collect it in the victims slice but
-	// closeStaleEntries must not panic on its nil Session.
+	// the teardown must not panic on its nil Session.
 	stake, err := m.AllocateStake()
 	if err != nil {
 		t.Fatalf("AllocateStake: %v", err)

@@ -101,7 +101,7 @@ func TestPairDiscoveredPairs(t *testing.T) {
 	defer cancel()
 	var n *client.Node
 	if err := site.Run(ctx, func(ctx context.Context) (err error) {
-		n, err = c.PairDiscovered(ctx, found, dev.Passcode(), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		n, err = c.PairDiscovered(ctx, found, dev.Passcode(), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	}); err != nil {
 		t.Fatalf("PairDiscovered: %v", err)

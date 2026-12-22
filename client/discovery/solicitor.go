@@ -186,7 +186,7 @@ func (s *Solicitor) discover(so *solicitation, retries fabricclock.RetrySchedule
 }
 
 // run sends the first query at once — RFC 6762 §5.2's 20–120 ms initial
-// delay is skipped, as matter.js skips it (:189-193) — and the rest on the
+// delay is skipped, as matter.js skips it (DnssdSolicitor.ts:190-193) — and the rest on the
 // schedule. Mirrors matter.js effbe2151 DnssdSolicitor.ts:182-206.
 func (s *Solicitor) run(so *solicitation, retries fabricclock.RetrySchedule, active *activeDiscovery) {
 	schedule := retries.WithDefaults(DefaultRetries).Intervals(s.names.jitter)
@@ -302,14 +302,13 @@ func (s *Solicitor) knownAnswers(entries []*pendingSolicitation, further map[*as
 	return answers, true
 }
 
-// knownAnswersOf gives a name's records as known answers: each with its
-// remaining TTL, rounded up to a whole second so a remaining TTL under one
-// second is not sent as zero (a goodbye), and a record past half its TTL
-// left out so the responder refreshes it before it expires (RFC 6762
-// §7.1); without the cache-flush bit, which means nothing outside a
-// response (RFC 6762 §18.12). Mirrors matter.js
-// packages/general/src/net/dns-sd/DnssdSolicitor.ts:271-292 at effbe2151
-// (knownAnswersOf).
+// knownAnswersOf spares the responder answers we have (RFC 6762 §7.1). Only
+// records in the first half of their TTL are named; for the others an answer
+// is wanted. A TTL of 0 would say goodbye, so what remains is rounded up to
+// whole seconds. The cache-flush bit is a responder's (RFC 6762 §18.12) and
+// goes.
+// Mirrors matter.js packages/general/src/net/dns-sd/DnssdSolicitor.ts:271-292
+// at effbe2151 (knownAnswersOf).
 func knownAnswersOf(nm *Name, now time.Time) []mdns.DNSRecord {
 	out := make([]mdns.DNSRecord, 0, nm.records.len())
 	for _, r := range nm.records.values() {

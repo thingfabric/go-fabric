@@ -498,10 +498,15 @@ func (s *ThermostatServer) writeSchedules(ctx context.Context, v any) error {
 }
 
 // schedulesTLVEqual reports whether a and b encode alike.
-func schedulesTLVEqual(a, b []tdef.ScheduleStruct) bool {
-	enc := func(l []tdef.ScheduleStruct) []byte {
+func schedulesTLVEqual(a, b []tdef.ScheduleStruct) bool { return listTLVEqual(a, b) }
+
+// presetsTLVEqual reports whether a and b encode alike.
+func presetsTLVEqual(a, b []tdef.PresetStruct) bool { return listTLVEqual(a, b) }
+
+func listTLVEqual[T spec.Encodable](a, b []T) bool {
+	enc := func(l []T) []byte {
 		e := tlv.NewEncoder()
-		spec.List[tdef.ScheduleStruct](l).EncodeTLV(e, tlv.AnonymousTag())
+		spec.List[T](l).EncodeTLV(e, tlv.AnonymousTag())
 		out, _ := e.Bytes()
 		return out
 	}

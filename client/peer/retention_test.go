@@ -75,8 +75,8 @@ func attemptOf(p *Peer, addr string) *attempt {
 func retainedOf(c *connection) []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	out := make([]string, 0, len(c.retained))
-	for ap := range c.retained {
+	out := make([]string, 0, len(c.candidates.retained()))
+	for _, ap := range c.candidates.retained() {
 		out = append(out, ap.String())
 	}
 	return out
@@ -588,8 +588,8 @@ func (f *fakeMDNS) announceOn(t *testing.T, ifIndex int, rrs ...dns.RR) {
 }
 
 // TestIssue507_ZoneSpelledTwoWays: the stored operational address carries
-// its zone as the interface index (the session's spelling), discovery
-// spells it with the interface's name. The anchor treats them as one
+// its zone as the interface index, discovery spells it with the
+// interface's name. The anchor treats them as one
 // address: it is not anchored beside its own discovered spelling, and its
 // retention ends when the other spelling is advertised.
 func TestIssue507_ZoneSpelledTwoWays(t *testing.T) {
@@ -618,7 +618,7 @@ func TestIssue507_ZoneSpelledTwoWays(t *testing.T) {
 			}
 			c.mu.Lock()
 			defer c.mu.Unlock()
-			if n := len(c.attempts) + len(c.pending); n != 1 {
+			if n := c.candidates.attempts.Len() + c.candidates.queue.Len(); n != 1 {
 				t.Fatalf("%d attempts and pending addresses, want the discovered one alone", n)
 			}
 		})

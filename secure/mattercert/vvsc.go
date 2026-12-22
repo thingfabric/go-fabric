@@ -48,10 +48,10 @@ func ValidateVVSC(c *Certificate) error {
 	if c == nil {
 		return fmt.Errorf("%w: nil certificate", ErrInvalidVVSC)
 	}
-	if n := rdnCount(&c.Subject); n > maxDNRDNs {
+	if n := len(c.Subject); n > maxDNRDNs {
 		return fmt.Errorf("%w: subject carries %d RDNs, at most %d allowed", ErrInvalidVVSC, n, maxDNRDNs)
 	}
-	if n := rdnCount(&c.Issuer); n > maxDNRDNs {
+	if n := len(c.Issuer); n > maxDNRDNs {
 		return fmt.Errorf("%w: issuer carries %d RDNs, at most %d allowed", ErrInvalidVVSC, n, maxDNRDNs)
 	}
 	ext := c.Extensions
@@ -61,19 +61,19 @@ func ValidateVVSC(c *Certificate) error {
 	if ext.BasicConstraintsIsCA {
 		return fmt.Errorf("%w: a VVSC must not be a CA", ErrInvalidVVSC)
 	}
-	if !ext.HasKeyUsage || ext.KeyUsage != keyUsageDigitalSignature {
+	if !ext.HasKeyUsage || ext.KeyUsage != KeyUsageDigitalSignature {
 		return fmt.Errorf("%w: keyUsage must have only digitalSignature set: %#04x", ErrInvalidVVSC, ext.KeyUsage)
 	}
-	if !c.Subject.HasVVSID {
+	if !c.Subject.Has(DNVVSID) {
 		return fmt.Errorf("%w: subject must carry a matter-vvs-id", ErrInvalidVVSC)
 	}
-	if c.Subject.HasNodeID {
+	if c.Subject.Has(DNNodeID) {
 		return fmt.Errorf("%w: subject must not carry a matter-node-id", ErrInvalidVVSC)
 	}
-	if c.Subject.HasFabricID {
+	if c.Subject.Has(DNFabricID) {
 		return fmt.Errorf("%w: subject must not carry a matter-fabric-id", ErrInvalidVVSC)
 	}
-	if len(c.Subject.CASEAuthTags) > 0 {
+	if len(c.Subject.CASEAuthTags()) > 0 {
 		return fmt.Errorf("%w: subject must not carry CATs", ErrInvalidVVSC)
 	}
 	if !ext.HasSubjectKeyID || len(ext.SubjectKeyID) != 20 {

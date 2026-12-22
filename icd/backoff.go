@@ -42,9 +42,8 @@ type backOffState struct {
 	cyclesUntilNextSend int
 }
 
-// DoublingBackOff lets 1, 2, 4, … wakes pass between two unanswered Check-Ins,
-// up to the maximum back-off. A maximum no longer than the idle duration means
-// no back-off at all. Safe for concurrent use.
+// DoublingBackOff skips more wakes the longer a client stays silent: 1, 2, 4
+// and so on, until the pause is the maximum back-off. Safe for concurrent use.
 //
 // Mirrors matter.js IcdCheckInBackOff.ts:38-84 (DoublingCheckInBackOff).
 type DoublingBackOff struct {
@@ -102,8 +101,7 @@ func (b *DoublingBackOff) RecordSent(k ClientKey) {
 	st.cyclesUntilNextSend = gap - 1
 }
 
-// RecordAnswered drops the state, so the next wake sends
-// (IcdCheckInBackOff.ts:72-75).
+// RecordAnswered forgets the client's count (IcdCheckInBackOff.ts:72-75).
 func (b *DoublingBackOff) RecordAnswered(k ClientKey) { b.Forget(k) }
 
 // ResetAll is IcdCheckInBackOff.ts:77-79.

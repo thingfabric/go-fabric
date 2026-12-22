@@ -4,12 +4,12 @@
 package attestation
 
 import (
-	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/x509"
-	"encoding/hex"
-	"strings"
+	"errors"
+	"fmt"
+	"maps"
 	"time"
 
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
@@ -24,13 +24,14 @@ type PAA struct {
 	// Production is false for a test or development root.
 	Production bool
 	// FetchedAt is when the store obtained the root; the zero time is
-	// unknown and skips the PaaTrustStoreTimeMismatch check (DAV:388-401).
+	// unknown and skips the PaaTrustStoreTimeMismatch check
+	// (DeviceAttestationValidator.ts:388-401 at effbe2151).
 	FetchedAt time.Time
 }
 
 // PAAStore is the trust store [Validate] consults — the part of matter.js
-// DclCertificateService the validator uses (DeviceAttestationValidator.ts:
-// 321-486 at db021da0): getCertificate / getCertificateAsDer by subject key
+// DclCertificateService the validator uses (DeviceAttestationValidator.ts:367-530
+// at effbe2151): getCertificate / getCertificateAsDer by subject key
 // identifier with test certificates considered, acceptsTestCertificates,
 // lookupCdSigner, isRevoked. A lookup takes the validation's context: a
 // Commission that is canceled ends the lookups it started (E7).
@@ -39,7 +40,8 @@ type PAAStore interface {
 	// when the store has none or the lookup ended with ctx.
 	PAA(ctx context.Context, skid []byte) (PAA, bool)
 	// AcceptsTestCertificates reports whether a test root is trusted as
-	// one; when false a test root is an error finding (DAV:378-386).
+	// one; when false a test root is an error finding
+	// (DeviceAttestationValidator.ts:378-386 at effbe2151).
 	AcceptsTestCertificates() bool
 	// CDSigner returns the public key of the Certification Declaration
 	// signer whose subject key identifier is skid. [Validate] asks only
@@ -50,14 +52,15 @@ type PAAStore interface {
 	// 901-970 at effbe2151), never with a PAA or PAI key; a [StaticStore]
 	// answers with the keys its caller vouches for.
 	CDSigner(ctx context.Context, skid []byte) (*ecdsa.PublicKey, bool)
-	// IsRevoked reports whether the certificate with serial (the DER
-	// INTEGER content) issued under akid by the issuer whose DER DN is
-	// issuerDN (uppercase hex) is revoked — matter.js
-	// DclCertificateService.isRevoked(authorityKeyId, serialNumber,
-	// issuerDnHex) (DAV:477-498). A lookup that ctx ended is an error,
-	// never "not revoked"; a store that checks no revocation embeds
+	// IsRevoked reports whether a certificate is revoked: the one with
+	// serial, the content of its DER INTEGER, that the authority with the
+	// key identifier akid issued under the name issuer, the DER of its
+	// Name; a nil issuer asks for every name, one that is no Name for none. [Validate] asks about the
+	// DAC and the PAI (DeviceAttestationValidator.ts:477-498 at
+	// effbe2151). A lookup that ctx ended is an error, never "not
+	// revoked"; a store that checks no revocation embeds
 	// [NoRevocationCheck], which says so.
-	IsRevoked(ctx context.Context, akid, serial []byte, issuerDN string) (bool, error)
+	IsRevoked(ctx context.Context, akid, serial, issuer []byte) (bool, error)
 }
 
 // NoRevocationCheck is the revocation part of a [PAAStore] that holds no
@@ -70,43 +73,66 @@ type NoRevocationCheck struct{}
 
 // IsRevoked implements [PAAStore]: not revoked, unchecked — or ctx's
 // error when ctx has ended.
-func (NoRevocationCheck) IsRevoked(ctx context.Context, _, _ []byte, _ string) (bool, error) {
+func (NoRevocationCheck) IsRevoked(ctx context.Context, _, _, _ []byte) (bool, error) {
 	return false, ctx.Err()
 }
 
-// StaticStore is a [PAAStore] over a fixed set of roots and CD signers. Its
-// CD signers are the caller's: unlike a DCL answer they are not checked
-// against the CSA CD root, so the caller vouches that each is a CD signer.
-// It holds no revocation information ([NoRevocationCheck]).
+// StaticStore is a [PAAStore] over a fixed set of roots and CD signers
+// ([NewStaticStore]); the zero value holds none. It holds no revocation
+// information ([NoRevocationCheck]). It does not change and is safe for
+// concurrent use.
 type StaticStore struct {
 	NoRevocationCheck
-	// PAAs are the trusted roots.
-	PAAs []PAA
-	// CDSigners maps a CD signer's subject key identifier, as uppercase
-	// hex, to its public key.
-	CDSigners map[string]*ecdsa.PublicKey
-	// AcceptTest trusts test roots as such.
-	AcceptTest bool
+	roots      map[KeyID]PAA
+	signers    map[KeyID]*ecdsa.PublicKey
+	acceptTest bool
 }
 
-// PAA implements [PAAStore]: the first root whose certificate parses and
-// carries skid as its subject key identifier.
-func (s *StaticStore) PAA(_ context.Context, skid []byte) (PAA, bool) {
-	for _, p := range s.PAAs {
-		c, err := x509.ParseCertificate(p.DER)
-		if err == nil && bytes.Equal(c.SubjectKeyId, skid) {
-			return p, true
+// NewStaticStore is the store of roots and signers. A root that does not
+// parse, or has no subject key identifier to find it by, is an error; of two
+// roots with one key identifier the first counts. signers are the public keys
+// of the Certification Declaration signers by key identifier: unlike a ledger's
+// answer they are not checked against the CSA CD root, so the caller vouches
+// that each is one. acceptTest trusts the roots that are not production roots
+// as well.
+func NewStaticStore(roots []PAA, signers map[KeyID]*ecdsa.PublicKey, acceptTest bool) (*StaticStore, error) {
+	s := &StaticStore{roots: make(map[KeyID]PAA, len(roots)), signers: maps.Clone(signers), acceptTest: acceptTest}
+	for i, root := range roots {
+		c, err := x509.ParseCertificate(root.DER)
+		if err != nil {
+			return nil, fmt.Errorf("attestation: root %d: %w", i, err)
+		}
+		if len(c.SubjectKeyId) == 0 {
+			return nil, fmt.Errorf("attestation: root %d has no subject key identifier", i)
+		}
+		id := KeyIDOf(c.SubjectKeyId)
+		if _, has := s.roots[id]; !has {
+			s.roots[id] = root
 		}
 	}
-	return PAA{}, false
+	for id, key := range signers {
+		if id == "" {
+			return nil, errors.New("attestation: a CD signer has no key identifier")
+		}
+		if key == nil {
+			return nil, fmt.Errorf("attestation: CD signer %s has no key", id)
+		}
+	}
+	return s, nil
+}
+
+// PAA implements [PAAStore].
+func (s *StaticStore) PAA(_ context.Context, skid []byte) (PAA, bool) {
+	p, ok := s.roots[KeyIDOf(skid)]
+	return p, ok
 }
 
 // AcceptsTestCertificates implements [PAAStore].
-func (s *StaticStore) AcceptsTestCertificates() bool { return s.AcceptTest }
+func (s *StaticStore) AcceptsTestCertificates() bool { return s.acceptTest }
 
 // CDSigner implements [PAAStore].
 func (s *StaticStore) CDSigner(_ context.Context, skid []byte) (*ecdsa.PublicKey, bool) {
-	k, ok := s.CDSigners[strings.ToUpper(hex.EncodeToString(skid))]
+	k, ok := s.signers[KeyIDOf(skid)]
 	return k, ok
 }
 
@@ -118,10 +144,10 @@ func (s *StaticStore) CDSigner(_ context.Context, skid []byte) (*ecdsa.PublicKey
 // signer.
 func TestStore() *StaticStore {
 	return &StaticStore{
-		PAAs: []PAA{
-			{DER: secattestation.TestPAAFFF1Cert},
-			{DER: secattestation.TestPAANoVIDCert},
+		roots: map[KeyID]PAA{
+			KeyIDOf(secattestation.TestPAAFFF1SKID):  {DER: secattestation.TestPAAFFF1Cert},
+			KeyIDOf(secattestation.TestPAANoVIDSKID): {DER: secattestation.TestPAANoVIDCert},
 		},
-		AcceptTest: true,
+		acceptTest: true,
 	}
 }

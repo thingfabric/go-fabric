@@ -36,9 +36,11 @@ func TestPolicyDecisionTable(t *testing.T) {
 		proceed bool
 		log     string
 	}{
-		{"zero", attestation.Policy{}, true, "level=WARN msg=matter.controller.attestation.finding_accepted_for_backward_compatibility"},
-		{"accept", attestation.Accept(), true, "level=INFO msg=matter.controller.attestation.finding_accepted_by_policy"},
-		{"reject", attestation.Reject(), false, "level=INFO msg=matter.controller.attestation.finding_rejecting"},
+		{"zero", attestation.Policy{}, false, "level=INFO msg=matter.controller.attestation.finding_rejecting"},
+		{"accept unjudged", attestation.Policy{On: attestation.AcceptUnjudged}, true, "level=WARN msg=matter.controller.attestation.finding_accepted_for_backward_compatibility"},
+		{"accept", attestation.Policy{On: attestation.Accept}, true, "level=INFO msg=matter.controller.attestation.finding_accepted_by_policy"},
+		{"reject", attestation.Policy{On: attestation.Reject}, false, "level=INFO msg=matter.controller.attestation.finding_rejecting"},
+		{"a value out of range", attestation.Policy{On: 200}, false, "level=INFO msg=matter.controller.attestation.finding_rejecting"},
 	} {
 		for kind, findings := range kinds {
 			var buf bytes.Buffer
@@ -60,6 +62,15 @@ func TestPolicyDecisionTable(t *testing.T) {
 	}
 }
 
+// TestRejectIsTheZeroDecision: the order of the constants is what makes a
+// forgotten policy refuse.
+func TestRejectIsTheZeroDecision(t *testing.T) {
+	t.Parallel()
+	if attestation.OnFindings(0) != attestation.Reject || (attestation.Policy{}).On != attestation.Reject {
+		t.Error("the zero value is not Reject")
+	}
+}
+
 // TestDecideAloneDecides: with a function set the other field is not looked
 // at, the function sees every finding at once and its three answers are
 // returned as they are, unlogged.
@@ -72,7 +83,7 @@ func TestDecideAloneDecides(t *testing.T) {
 		reason  string
 		err     error
 	}
-	for _, base := range []attestation.Policy{{}, attestation.Accept(), attestation.Reject()} {
+	for _, base := range []attestation.Policy{{}, {On: attestation.Accept}, {On: attestation.Reject}} {
 		for _, want := range []answer{{true, "", nil}, {false, "", nil}, {false, "no", nil}, {false, "", boom}} {
 			var buf bytes.Buffer
 			calls := 0

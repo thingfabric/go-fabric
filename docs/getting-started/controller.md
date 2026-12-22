@@ -282,7 +282,7 @@ file controls every node paired to it.
 ## Pairing
 
 `Controller.Pair(ctx, code, controller.PairOptions{})` runs the four steps
-below. Its `OnAttestationFailure` defaults to `attestation.Reject()`, and
+below. Its `OnAttestationFailure` rejects unless you set it, and
 `AutoSubscribe` overrides the registry's default subscription. With a
 context without a deadline the search for the device ends after
 `controller.DefaultPairTimeout` (three minutes, matter.js's discovery
@@ -579,14 +579,14 @@ The policy decides what a finding does:
 
 | Policy | Effect on a finding |
 | --- | --- |
-| `attestation.Accept()` | proceeds; each finding is logged |
-| `attestation.Reject()` | rejects the commissioning |
+| `attestation.Policy{}`, the same as `Policy{On: attestation.Reject}` | rejects the commissioning |
+| `Policy{On: attestation.Accept}` | proceeds; each finding is logged |
+| `Policy{On: attestation.AcceptUnjudged}` | proceeds, with a warning per finding: matter.js's behaviour without a policy |
 | `Policy{Decide: …}` | your function decides alone |
-| zero value `Policy{}` | **proceeds**, with a warning per finding |
 
-The zero value proceeds because matter.js does the same for backward
-compatibility. Set the policy explicitly. (`controller.Pair` sets
-`attestation.Reject()` when its options leave the policy unset.)
+The zero value rejects in `controller.PairOptions` and in
+`commissioner.Options` alike. A device with a test certificate has findings, so
+a development setup states its policy.
 
 A rejection matches `commissioner.ErrAttestationRejected` through
 `errors.Is`, besides `commissioner.ErrCommissioning`, so a host tells a

@@ -76,16 +76,16 @@ var (
 	ErrInvalidRCAC = errors.New("mattercert: RCAC structural validation failed")
 )
 
-// KeyUsage bit masks per Matter §6.5.11.2 (mirrors RFC 5280 §4.2.1.3).
+// The bits of a certificate's key usage this module reads or sets
+// (RFC 5280 §4.2.1.3, in the order TLV has them).
 const (
-	// KeyUsageKeyCertSign must be set on every CA certificate.
-	// Mirrors chip src/credentials/CHIPCert.cpp ValidateChipRCAC keyCertSign check.
+	// KeyUsageDigitalSignature is a NOC's.
+	KeyUsageDigitalSignature uint16 = 1 << 0
+	// KeyUsageKeyCertSign is every CA's.
 	KeyUsageKeyCertSign uint16 = 1 << 5
-	// KeyUsageCRLSign is defined for completeness; chip does NOT require it
-	// on an RCAC — only keyCertSign is mandatory per CHIPCert.cpp:1143
-	// at 043d5633.
-	// Kept as a named constant so callers can inspect the bit without
-	// hard-coding the mask, but ValidateRCAC intentionally omits it.
+	// KeyUsageCRLSign is an ICAC's too. [ValidateRCAC] does not ask a root
+	// for it, as connectedhomeip does not (src/credentials/CHIPCert.cpp:1143
+	// at 043d5633).
 	KeyUsageCRLSign uint16 = 1 << 6
 )
 
@@ -140,21 +140,21 @@ func ValidateRCAC(c *Certificate) error {
 	// ChipDN::GetCertType :607-689, at 043d5633) and matter.js's Rcac.ts
 	// (:69-71, :74-76, :84-86, at effbe2151) share (R2-C2-par-0150,
 	// decision 516). A firmware-signing-id stays admitted, as matter.js admits it.
-	if c.Subject.HasICACID {
+	if c.Subject.Has(DNICACID) {
 		return fmt.Errorf("%w: root subject carries a matter-icac-id", ErrInvalidRCAC)
 	}
-	if c.Subject.HasFabricID && c.Subject.MatterFabricID == 0 {
+	if c.Subject.Has(DNFabricID) && c.Subject.FabricID() == 0 {
 		return fmt.Errorf("%w: root subject carries a fabric id of 0", ErrInvalidRCAC)
 	}
-	if len(c.Subject.CASEAuthTags) > 0 {
+	if len(c.Subject.CASEAuthTags()) > 0 {
 		return fmt.Errorf("%w: root subject carries CASE Authenticated Tags", ErrInvalidRCAC)
 	}
 	// Self-signed: Subject RCAC-ID must equal Issuer RCAC-ID. chip
 	// CHIPCert.cpp:1133 compares the whole DN, mSubjectDN.IsEqual(mIssuerDN);
 	// this compares the RCAC-IDs only.
-	if c.Subject.MatterRCACID != c.Issuer.MatterRCACID {
+	if c.Subject.RCACID() != c.Issuer.RCACID() {
 		return fmt.Errorf("%w: Subject RCAC-ID (0x%016X) != Issuer RCAC-ID (0x%016X); root must be self-signed",
-			ErrInvalidRCAC, c.Subject.MatterRCACID, c.Issuer.MatterRCACID)
+			ErrInvalidRCAC, c.Subject.RCACID(), c.Issuer.RCACID())
 	}
 	// SubjectKeyId and AuthorityKeyId present and 20 bytes each: matter.js
 	// Rcac.ts:112-126 and chip (LoadCert CHIPCert.cpp:144-145, the
@@ -300,8 +300,8 @@ func NewVerifierFromCertificate(root *Certificate) (*Verifier, error) {
 		return nil, err
 	}
 	v.rootSKID, v.hasRootSKID = [20]byte(root.Extensions.SubjectKeyID), true
-	v.rootFabricID, v.hasRootFabricID = root.Subject.MatterFabricID, root.Subject.HasFabricID
-	v.rootRCACID, v.hasRootRCACID = root.Subject.MatterRCACID, true // IsRoot above: it carries one
+	v.rootFabricID, v.hasRootFabricID = root.Subject.FabricID(), root.Subject.Has(DNFabricID)
+	v.rootRCACID, v.hasRootRCACID = root.Subject.RCACID(), true // IsRoot above: it carries one
 	return v, nil
 }
 
@@ -350,9 +350,9 @@ func (v *Verifier) Verify(noc, icac []byte) (sigma.PeerIdentity, error) {
 	// A root that names a fabric binds the NOC to it, with or without an
 	// ICAC in between — matter.js Noc.ts:119-128 at effbe2151 (the ICAC's
 	// fabric id is compared in checkICACShape).
-	if v.hasRootFabricID && v.rootFabricID != nocCert.Subject.MatterFabricID {
+	if v.hasRootFabricID && v.rootFabricID != nocCert.Subject.FabricID() {
 		return sigma.PeerIdentity{}, fmt.Errorf("%w: FabricId in NoC certificate does not match the fabricId in the parent certificate: root 0x%016X != NOC 0x%016X",
-			ErrChainBroken, v.rootFabricID, nocCert.Subject.MatterFabricID)
+			ErrChainBroken, v.rootFabricID, nocCert.Subject.FabricID())
 	}
 
 	var issuerKey *ecdsa.PublicKey
@@ -400,8 +400,8 @@ func (v *Verifier) Verify(noc, icac []byte) (sigma.PeerIdentity, error) {
 		switch {
 		case bytesEqual(nocCert.Extensions.AuthorityKeyID, icacCert.Extensions.SubjectKeyID):
 			issuerKey = icacPub
-			// Chain link check: NOC.Issuer.MatterICACID == ICAC.Subject.MatterICACID.
-			if nocCert.Issuer.MatterICACID != icacCert.Subject.MatterICACID || !icacCert.Subject.HasICACID {
+			// Chain link check: NOC.Issuer.ICACID() == ICAC.Subject.ICACID().
+			if nocCert.Issuer.ICACID() != icacCert.Subject.ICACID() || !icacCert.Subject.Has(DNICACID) {
 				return sigma.PeerIdentity{}, fmt.Errorf("%w: NOC issuer ICAC-ID does not match ICAC subject", ErrChainBroken)
 			}
 		case bytesEqual(nocCert.Extensions.AuthorityKeyID, rootSKID):
@@ -429,11 +429,11 @@ func (v *Verifier) Verify(noc, icac []byte) (sigma.PeerIdentity, error) {
 	}
 	id := sigma.PeerIdentity{
 		PublicKey: pub,
-		NodeID:    nocCert.Subject.MatterNodeID,
-		FabricID:  nocCert.Subject.MatterFabricID,
+		NodeID:    nocCert.Subject.NodeID(),
+		FabricID:  nocCert.Subject.FabricID(),
 	}
-	if len(nocCert.Subject.CASEAuthTags) > 0 {
-		id.CATs = append([]uint32(nil), nocCert.Subject.CASEAuthTags...)
+	if len(nocCert.Subject.CASEAuthTags()) > 0 {
+		id.CATs = append([]uint32(nil), nocCert.Subject.CASEAuthTags()...)
 	}
 	return id, nil
 }
@@ -447,15 +447,10 @@ const MaxOperationalCertTLVBytes = 400
 // 0xFFFF_FFEF_FFFF_FFFF (§2.5.5); mirrors matter.js NodeId.isOperationalNodeId.
 const maxOperationalNodeID = 0xFFFF_FFEF_FFFF_FFFF
 
-// keyUsage bits as the Matter TLV cert carries them (RFC 5280 bit
-// positions in a little-endian uint16 — matter.js ExtensionKeyUsageSchema).
 const (
-	keyUsageDigitalSignature   uint16 = 1 << 0
-	keyUsageKeyCertSign        uint16 = 1 << 5
-	keyUsageCRLSign            uint16 = 1 << 6
-	extendedKeyUsageServerAuth uint8  = 1
-	extendedKeyUsageClientAuth uint8  = 2
-	maxCASEAuthTags                   = 3
+	extendedKeyUsageServerAuth uint8 = 1
+	extendedKeyUsageClientAuth uint8 = 2
+	maxCASEAuthTags                  = 3
 )
 
 // maxDNRDNs is the RDN count a Matter certificate's subject or issuer may
@@ -468,22 +463,16 @@ const maxDNRDNs = 5
 // matter-vvs-id in the subject: for a NOC (Noc.ts:109-111 at effbe2151), an
 // ICAC (Icac.ts:93-95) and an RCAC (Rcac.ts:89-90).
 func checkDNLimits(c *Certificate, kind string) error {
-	if n := rdnCount(&c.Subject); n > maxDNRDNs {
+	if n := len(c.Subject); n > maxDNRDNs {
 		return fmt.Errorf("%w: %s subject carries %d RDNs, at most %d allowed", ErrMalformed, kind, n, maxDNRDNs)
 	}
-	if n := rdnCount(&c.Issuer); n > maxDNRDNs {
+	if n := len(c.Issuer); n > maxDNRDNs {
 		return fmt.Errorf("%w: %s issuer carries %d RDNs, at most %d allowed", ErrMalformed, kind, n, maxDNRDNs)
 	}
-	if c.Subject.HasVVSID {
+	if c.Subject.Has(DNVVSID) {
 		return fmt.Errorf("%w: %s subject must not carry a matter-vvs-id", ErrMalformed, kind)
 	}
 	return nil
-}
-
-// rdnCount is the number of attributes dn carries. Order is a sequence a caller
-// may leave out of a name it builds, so it does not decide alone.
-func rdnCount(dn *DistinguishedName) int {
-	return max(len(dn.Order), len(canonicalDNOrder(dn)))
 }
 
 // CheckCASEAuthTags reports whether the subject's CASE Authenticated Tags
@@ -499,11 +488,11 @@ func rdnCount(dn *DistinguishedName) int {
 // version 0: packages/protocol/src/certificate/kinds/definitions/
 // operational.ts:168, CaseAuthenticatedTag.ts:118-124).
 func (c *Certificate) CheckCASEAuthTags() error {
-	if len(c.Subject.CASEAuthTags) > maxCASEAuthTags {
-		return fmt.Errorf("%w: NOC carries %d CATs, at most %d allowed", ErrMalformed, len(c.Subject.CASEAuthTags), maxCASEAuthTags)
+	if len(c.Subject.CASEAuthTags()) > maxCASEAuthTags {
+		return fmt.Errorf("%w: NOC carries %d CATs, at most %d allowed", ErrMalformed, len(c.Subject.CASEAuthTags()), maxCASEAuthTags)
 	}
-	seen := make(map[uint32]struct{}, len(c.Subject.CASEAuthTags))
-	for _, cat := range c.Subject.CASEAuthTags {
+	seen := make(map[uint32]struct{}, len(c.Subject.CASEAuthTags()))
+	for _, cat := range c.Subject.CASEAuthTags() {
 		if cat&0xFFFF == 0 {
 			return fmt.Errorf("%w: CAT 0x%08X has version 0", ErrMalformed, cat)
 		}
@@ -529,13 +518,13 @@ func (c *Certificate) CheckCASEAuthTags() error {
 // cryptographically valid certificate from standing in for an identity it
 // does not name.
 func checkNOCShape(c *Certificate) error {
-	if c.Subject.HasICACID || c.Subject.HasRCACID {
+	if c.Subject.Has(DNICACID) || c.Subject.Has(DNRCACID) {
 		return fmt.Errorf("%w: NOC subject must not carry an ICAC-ID or RCAC-ID", ErrMalformed)
 	}
-	if c.Subject.MatterNodeID == 0 || c.Subject.MatterNodeID > maxOperationalNodeID {
-		return fmt.Errorf("%w: %w: 0x%016X", ErrMalformed, ErrNonOperationalNodeID, c.Subject.MatterNodeID)
+	if c.Subject.NodeID() == 0 || c.Subject.NodeID() > maxOperationalNodeID {
+		return fmt.Errorf("%w: %w: 0x%016X", ErrMalformed, ErrNonOperationalNodeID, c.Subject.NodeID())
 	}
-	if c.Subject.MatterFabricID == 0 {
+	if c.Subject.FabricID() == 0 {
 		return fmt.Errorf("%w: NOC fabric id must not be 0", ErrMalformed)
 	}
 	if err := c.CheckCASEAuthTags(); err != nil {
@@ -551,7 +540,7 @@ func checkNOCShape(c *Certificate) error {
 	if ext.HasBasicConstraints && ext.BasicConstraintsIsCA {
 		return fmt.Errorf("%w: NOC must not be a CA", ErrMalformed)
 	}
-	if !ext.HasKeyUsage || ext.KeyUsage&keyUsageDigitalSignature == 0 {
+	if !ext.HasKeyUsage || ext.KeyUsage&KeyUsageDigitalSignature == 0 {
 		return fmt.Errorf("%w: NOC keyUsage must carry digitalSignature", ErrMalformed)
 	}
 	if !ext.HasExtendedKeyUsage || !hasEKU(ext.ExtendedKeyUsage, extendedKeyUsageServerAuth) {
@@ -574,9 +563,9 @@ func checkNOCShape(c *Certificate) error {
 // (Icac.ts:159-163). matter.js compares the ids of an ICAC only, not those
 // of a NOC the root issued itself.
 func (v *Verifier) checkICACNamesRoot(icac *Certificate) error {
-	if v.hasRootRCACID && (!icac.Issuer.HasRCACID || icac.Issuer.MatterRCACID != v.rootRCACID) {
+	if v.hasRootRCACID && (!icac.Issuer.Has(DNRCACID) || icac.Issuer.RCACID() != v.rootRCACID) {
 		return fmt.Errorf("%w: ICAC issuer RCAC-ID 0x%016X is not the root's 0x%016X",
-			ErrChainBroken, icac.Issuer.MatterRCACID, v.rootRCACID)
+			ErrChainBroken, icac.Issuer.RCACID(), v.rootRCACID)
 	}
 	if v.hasRootSKID && !bytesEqual(icac.Extensions.AuthorityKeyID, v.rootSKID[:]) {
 		return fmt.Errorf("%w: ICAC authorityKeyIdentifier does not name the root", ErrChainBroken)
@@ -595,26 +584,26 @@ func checkICACShape(icac, noc *Certificate) error {
 	if err := checkDNLimits(icac, "ICAC"); err != nil {
 		return err
 	}
-	if icac.Subject.HasRCACID {
+	if icac.Subject.Has(DNRCACID) {
 		return fmt.Errorf("%w: ICAC subject must not carry an RCAC-ID", ErrMalformed)
 	}
-	if len(icac.Subject.CASEAuthTags) > 0 {
+	if len(icac.Subject.CASEAuthTags()) > 0 {
 		return fmt.Errorf("%w: ICAC must not carry CATs", ErrMalformed)
 	}
-	if icac.Subject.HasFabricID {
-		if icac.Subject.MatterFabricID == 0 {
+	if icac.Subject.Has(DNFabricID) {
+		if icac.Subject.FabricID() == 0 {
 			return fmt.Errorf("%w: ICAC fabric id must not be 0", ErrMalformed)
 		}
-		if noc.Subject.HasFabricID && icac.Subject.MatterFabricID != noc.Subject.MatterFabricID {
+		if noc.Subject.Has(DNFabricID) && icac.Subject.FabricID() != noc.Subject.FabricID() {
 			return fmt.Errorf("%w: ICAC fabric id 0x%016X does not match NOC fabric id 0x%016X",
-				ErrChainBroken, icac.Subject.MatterFabricID, noc.Subject.MatterFabricID)
+				ErrChainBroken, icac.Subject.FabricID(), noc.Subject.FabricID())
 		}
 	}
 	ext := icac.Extensions
 	if !ext.HasBasicConstraints || !ext.BasicConstraintsIsCA {
 		return fmt.Errorf("%w: ICAC must be a CA", ErrMalformed)
 	}
-	if !ext.HasKeyUsage || ext.KeyUsage&^keyUsageDigitalSignature != keyUsageKeyCertSign|keyUsageCRLSign {
+	if !ext.HasKeyUsage || ext.KeyUsage&^KeyUsageDigitalSignature != KeyUsageKeyCertSign|KeyUsageCRLSign {
 		return fmt.Errorf("%w: ICAC keyUsage must be keyCertSign and cRLSign (optionally digitalSignature), got %#04x", ErrMalformed, ext.KeyUsage)
 	}
 	if ext.HasExtendedKeyUsage && len(ext.ExtendedKeyUsage) > 0 {

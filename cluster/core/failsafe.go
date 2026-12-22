@@ -217,14 +217,13 @@ func (g *GeneralCommissioning) armFailSafeLocked(ctx context.Context, a failSafe
 		return nil, &failSafeRefusal{text: fmt.Sprintf("cumulative fail-safe cap of %d s exceeded", g.failSafe.maxCumulative/time.Second)}, nil
 	}
 	w.setDeadline(now.Add(time.Duration(a.seconds) * time.Second))
-	if a.breadcrumb != nil {
-		g.breadcrumb = *a.breadcrumb
+	if a.breadcrumb != nil && g.setBreadcrumbLocked(*a.breadcrumb) {
+		g.dataVersion.Bump()
 	}
 	if !extends && g.sessions != nil {
 		// Under this hold, so the attempt is counted before its end can be.
 		g.sessions.TrackFailSafeAttempt(ctx, true)
 	}
-	g.dataVersion.Bump()
 	g.watchFailSafeLocked(ctx)
 	return g.failSafeArmSignalLocked(string(a.via), extends, a.seconds), nil, nil
 }
@@ -365,26 +364,29 @@ const (
 // the close of the PASE sessions. That rollback counts as in flight from
 // here on ([GeneralCommissioning.trackRollbackLocked]). Caller holds mu.
 //
-// Every end resets the Breadcrumb and advances the DataVersion, as both
-// references do on every expiry (connectedhomeip
+// Every end resets the Breadcrumb, as both references do on every expiry
+// (connectedhomeip
 // src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:141-146
 // at 043d5633; matter.js packages/protocol/src/common/FailsafeContext.ts:318
-// at effbe2151).
+// at effbe2151). The DataVersion advances when that or the terms moved, as
+// matter.js's does; connectedhomeip advances it always (:377-381).
 func (g *GeneralCommissioning) endFailSafeLocked(e failSafeEnd) (after func(ctx context.Context)) {
 	signal, rollback := g.failSafeEndSignalLocked(e.cause), func(context.Context) {}
 	if e.kind == failSafeRolledBack {
 		rollback = g.trackRollbackLocked(g.failSafe.window)
 	}
-	reportBreadcrumb := g.breadcrumb != 0 && !e.silentBreadcrumb
 	g.failSafe.drop()
-	g.breadcrumb = 0
+	breadcrumbReset := g.setBreadcrumbLocked(0)
+	reportBreadcrumb := breadcrumbReset && !e.silentBreadcrumb
 	termsReverted := false
 	if e.kind == failSafeCommitted {
 		g.keepTermsLocked()
 	} else {
 		termsReverted = g.revertTermsLocked()
 	}
-	g.dataVersion.Bump()
+	if breadcrumbReset || termsReverted {
+		g.dataVersion.Bump()
+	}
 	return func(ctx context.Context) {
 		signal()
 		if termsReverted {

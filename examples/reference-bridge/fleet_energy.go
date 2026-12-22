@@ -261,8 +261,8 @@ func (w *demoWaterHeater) changeHeatingLocked(ctx context.Context) {
 		}
 		w.setDemandLocked(ctx, next)
 	case off:
-		// A one-shot boost whose heating stops has reached its target:
-		// the boost is complete (WaterHeaterDelegateImpl.cpp:437-455).
+		// Here the heat goes off at the boost's target, and a one-shot boost
+		// ends with that (WaterHeaterDelegateImpl.cpp:437-455).
 		if w.boosting && w.boost.OneShot != nil && *w.boost.OneShot {
 			w.boosting = false
 			w.stopTimerLocked()

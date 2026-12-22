@@ -29,8 +29,8 @@ func vvscCert(mutate func(c *mattercert.Certificate)) *mattercert.Certificate {
 	pub[0] = 0x04
 	c := &mattercert.Certificate{
 		SerialNumber: []byte{0x01}, SignatureAlgorithm: mattercert.SigAlgoECDSAWithSHA256,
-		Issuer:    mattercert.DistinguishedName{MatterRCACID: 1, HasRCACID: true},
-		Subject:   mattercert.DistinguishedName{MatterVVSID: 3, HasVVSID: true},
+		Issuer:    mattercert.DistinguishedName{{Tag: mattercert.DNRCACID, ID: 1}},
+		Subject:   mattercert.DistinguishedName{{Tag: mattercert.DNVVSID, ID: 3}},
 		NotBefore: 1, NotAfter: 0x7FFF_FFFF,
 		PublicKeyAlgorithm: mattercert.PubKeyAlgoEC, EllipticCurveID: mattercert.CurvePrime256v1, PublicKey: pub,
 		Extensions: mattercert.CertificateExtensions{
@@ -75,10 +75,16 @@ func TestVVSCProfileParity(t *testing.T) {
 		{"refuses a VVSC key usage bitmap with a bit that has no name", func(c *mattercert.Certificate) { c.Extensions.KeyUsage = 0x0001 | 0x0200 }},
 		{"refuses a VVSC with an empty key usage", func(c *mattercert.Certificate) { c.Extensions.KeyUsage = 0 }},
 		{"refuses a VVSC without digitalSignature", func(c *mattercert.Certificate) { c.Extensions.KeyUsage = 0x0020 }},
-		{"refuses a VVSC without a matter-vvs-id", func(c *mattercert.Certificate) { c.Subject.HasVVSID, c.Subject.MatterVVSID = false, 0 }},
-		{"refuses a matter-node-id", func(c *mattercert.Certificate) { c.Subject.HasNodeID, c.Subject.MatterNodeID = true, 0x1234 }},
-		{"refuses a matter-fabric-id", func(c *mattercert.Certificate) { c.Subject.HasFabricID, c.Subject.MatterFabricID = true, 1 }},
-		{"refuses CATs (Vvsc.ts:76-79)", func(c *mattercert.Certificate) { c.Subject.CASEAuthTags = []uint32{0x0001_0001} }},
+		{"refuses a VVSC without a matter-vvs-id", func(c *mattercert.Certificate) { c.Subject = nil }},
+		{"refuses a matter-node-id", func(c *mattercert.Certificate) {
+			c.Subject = append(c.Subject, mattercert.RDN{Tag: mattercert.DNNodeID, ID: 0x1234})
+		}},
+		{"refuses a matter-fabric-id", func(c *mattercert.Certificate) {
+			c.Subject = append(c.Subject, mattercert.RDN{Tag: mattercert.DNFabricID, ID: 1})
+		}},
+		{"refuses CATs (Vvsc.ts:76-79)", func(c *mattercert.Certificate) {
+			c.Subject = append(c.Subject, mattercert.RDN{Tag: mattercert.DNCASEAuthTag, ID: 0x0001_0001})
+		}},
 	}
 	for _, tc := range refused {
 		t.Run(tc.name, func(t *testing.T) {

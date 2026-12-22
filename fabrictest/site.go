@@ -25,8 +25,16 @@ import (
 var DefaultStart = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
 // DefaultSettle is the quiet period of [Site.Settle], and of [Site.Run]
-// before it moves a fake clock to its next deadline.
+// before it moves a fake clock to its next deadline, on a site whose work the
+// site cannot count whole: on loopback sockets, or on another clock than a
+// [clocktest.Fake].
 const DefaultSettle = 10 * time.Millisecond
+
+// countedSettle is the default quiet period of an in-memory site on a fake
+// clock. Its datagrams, its hosts' work in hand and its timers are counted, and
+// a goroutine of the process that works is seen; the period covers the instants
+// between two of these.
+const countedSettle = 3 * time.Millisecond
 
 // holdBudget is how long, on the wall clock, a host's counted work holds
 // a fake site clock while nothing on the site moves — no datagram sent,
@@ -38,6 +46,13 @@ const DefaultSettle = 10 * time.Millisecond
 // reason: counted in turns it would shrink when the machine is loaded.
 // Work of [pinning] has no budget.
 const holdBudget = time.Second
+
+// idleBudget is the budget of counted work in a process that has been idle all
+// that time — no goroutine runnable, running or in a system call: such work
+// waits for the clock or the peer (a report for its answer, a stop for that
+// report), and nothing but a step moves it. It holds on an in-memory site
+// alone; work that waits for a lock or the disk is [pinning]'s.
+const idleBudget = 100 * time.Millisecond
 
 // pinning is the work that holds the clock without a budget: a node.build and
 // a store call wait on no clock, so they cannot stall the site, and on a
@@ -93,7 +108,8 @@ type Options struct {
 	// parents and subtests) holds an open one, as the site's quiet check
 	// cannot tell another loopback site's work from its own.
 	Loopback bool
-	// Settle is the quiet period of [Site.Settle]; 0 is [DefaultSettle].
+	// Settle is the quiet period of [Site.Settle]; 0 is [DefaultSettle], or 3 ms
+	// on an in-memory site with a fake clock, whose work is counted.
 	Settle time.Duration
 	// Wait bounds [Site.Eventually] and [Site.Settle] on the Wall clock
 	// when their context has no deadline; 0 is [DefaultWait]. A context
@@ -192,7 +208,10 @@ func NewSite(tb TB, opts Options) *Site {
 		s.opts.Wait = DefaultWait
 	}
 	if s.opts.Settle <= 0 {
-		s.opts.Settle = DefaultSettle
+		s.opts.Settle = countedSettle
+		if s.strictBusy() {
+			s.opts.Settle = DefaultSettle
+		}
 	}
 	if !opts.Loopback {
 		s.net = newNetwork(s.clk, opts.Net)
@@ -338,6 +357,38 @@ func (s *Site) Step(ctx context.Context, d time.Duration) error {
 	s.fake.Advance(d)
 	if err := s.quiet(ctx, nil, s.waitUntil(ctx), nil); err != nil {
 		return fmt.Errorf("fabrictest: step: %w", err)
+	}
+	return nil
+}
+
+// advanceSteps bounds the steps of one [Site.Advance].
+const advanceSteps = 60
+
+// Advance moves a fake site clock by d from deadline to deadline, the site
+// quiet before each step and at the end, so what a timer starts runs before the
+// next one fires. A d with many deadlines is walked in at most about sixty
+// steps, each firing the timers in it in order as [Site.Step] does. Without a
+// fake clock it fails.
+func (s *Site) Advance(ctx context.Context, d time.Duration) error {
+	if s.fake == nil {
+		return errors.New("fabrictest: Advance needs a fake site clock (Options.Clock is not a clocktest.Fake)")
+	}
+	end, least, until := s.fake.Monotonic()+d, d/advanceSteps, s.waitUntil(ctx)
+	next := func() time.Duration {
+		left := end - s.fake.Monotonic()
+		if at, ok := s.fake.Next(); ok {
+			return min(left, max(at.Sub(s.fake.Now()), least))
+		}
+		return left
+	}
+	for next() > 0 {
+		if err := s.quiet(ctx, nil, until, next); err != nil {
+			return fmt.Errorf("fabrictest: advance: %w", err)
+		}
+		s.fake.Advance(next())
+	}
+	if err := s.quiet(ctx, nil, until, nil); err != nil {
+		return fmt.Errorf("fabrictest: advance: %w", err)
 	}
 	return nil
 }
@@ -560,6 +611,7 @@ func (s *Site) quiet(ctx context.Context, done <-chan struct{}, until time.Time,
 	wall := s.wall
 	since := wall.Now()
 	moved, starved := since, false
+	idle := since // since when the process has been idle
 	last, _, _ := s.state()
 	samples := make([]metrics.Sample, len(busyMetrics))
 	for i, name := range busyMetrics {
@@ -584,7 +636,7 @@ func (s *Site) quiet(ctx context.Context, done <-chan struct{}, until time.Time,
 		strict := s.strictBusy()
 		switch {
 		case cur != last || s.pending() > 0:
-			last, since, moved = cur, now, now
+			last, since, moved, idle = cur, now, now, now
 		case strict && s.busyHolds(samples, now.Sub(moved), max(grace(), holdBudget), &starved):
 			since = now
 		default:
@@ -592,14 +644,18 @@ func (s *Site) quiet(ctx context.Context, done <-chan struct{}, until time.Time,
 			if stable < s.opts.Settle {
 				break
 			}
-			if held && (pinned || stable < holdBudget) {
+			working := !strict && busy(samples, &s.inSyscall, false)
+			if strict || working {
+				idle = now
+			}
+			if held && (pinned || (stable < holdBudget && now.Sub(idle) < idleBudget)) {
 				break
 			}
-			if !strict && busy(samples, &s.inSyscall, false) && stable < grace() {
+			if working && stable < grace() {
 				break
 			}
 			if held {
-				s.tb.Logf("fabrictest: counted work held the clock %v with nothing moving; the site moves on without it (in flight: %s)", holdBudget, s.inflightString())
+				s.tb.Logf("fabrictest: counted work held the clock %v with nothing moving; the site moves on without it (in flight: %s)", stable.Round(100*time.Millisecond), s.inflightString())
 				s.abandon()
 			}
 			return nil

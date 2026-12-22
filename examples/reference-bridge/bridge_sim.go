@@ -112,7 +112,7 @@ func newDemoBridgeSim(ctx context.Context, f *fleet) (*demoBridgeSim, error) {
 		errs = append(errs, err)
 		return d
 	}
-	// Two sensors of one type under one parent are told apart by a number tag
+	// The tag is what a controller tells the two sensors apart by
 	// (#temperatureSensor, BridgeTestInstance.ts:306-317).
 	tagged := func(opts device.Options, tag device.SemanticTag) device.Options {
 		opts.Tags = []device.SemanticTag{tag}
@@ -123,8 +123,9 @@ func newDemoBridgeSim(ctx context.Context, f *fleet) (*demoBridgeSim, error) {
 	s.sensors = []*device.TemperatureSensor{
 		sensor(f.bridged("bridgesim-temp1", "TempSensor 1")),
 		sensor(f.bridged("bridgesim-temp2", "TempSensor 2")),
-		// The composed device's sensors are its parts and carry no
-		// BridgedDeviceBasicInformation of their own (BridgeTestInstance.ts:159-167).
+		// Only the composed device is described by a
+		// BridgedDeviceBasicInformation, not its sensors
+		// (BridgeTestInstance.ts:159-167).
 		sensor(tagged(f.part("demo:bridgesim-composed:temp1"), bridgeSimNumberTag(1, "One"))),
 		sensor(tagged(f.part("demo:bridgesim-composed:temp2"), bridgeSimNumberTag(2, "Two"))),
 	}

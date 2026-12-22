@@ -40,9 +40,9 @@ func (c ceiling) tighter(o ceiling) ceiling {
 	}
 }
 
-// videoCodecLimits are what an offer can decode of one codec, the least of all
-// its records. A parameter beats the record's level, which it can only raise
-// (RFC 6184 §8.1, RFC 7798 §7.1).
+// videoCodecLimits join what an offer says of one codec in several records: of
+// each value the least counts. In a record the level gives the values its
+// parameters leave out (RFC 6184 §8.1, RFC 7798 §7.1).
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:20-31
 // at 0bd06f2.
@@ -77,9 +77,10 @@ const (
 	mediaReceiving
 )
 
-// mediaDisposition is the offer's statement on one kind of media. codecs is
-// nil, never empty, when no receiving section has an a=rtpmap line, as with
-// static payload types alone; direction is set for mediaNotReceiving only.
+// mediaDisposition is what the offer says on audio or on video. Two fields
+// have a condition: codecs is nil if no receiving section names one, and
+// direction is set for mediaNotReceiving only.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:38-48
 // at 0bd06f2.
 type mediaDisposition struct {
@@ -182,9 +183,12 @@ var fmtpPatterns = func() map[string]*regexp.Regexp {
 	return patterns
 }()
 
-// fmtpReading is one fmtp number: absent, read, or unreadable, which must
-// never be treated as absent. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sdpConstraints.ts:103-109 at 0bd06f2.
+// fmtpReading separates the three outcomes of reading an fmtp number. A caller
+// may fall back to a default for a missing one, but not for one it cannot
+// read.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:103-109
+// at 0bd06f2.
 type fmtpReading struct {
 	present    bool
 	unreadable bool
@@ -221,8 +225,9 @@ func (r fmtpReading) statedNumber() ceiling {
 // packages/ws-controller/src/camera/sdpConstraints.ts:131 at 0bd06f2.
 const maxBitRateParameter = "max-br"
 
-// codecFmtpParameters are how one codec's fmtp spells its limits (RFC 6184
-// §8.1, RFC 7798 §7.1), with the factors to pixels and to frames per second.
+// codecFmtpParameters say under which names a codec's fmtp has its limits (RFC
+// 6184 §8.1, RFC 7798 §7.1), and by what each is multiplied to give pixels or
+// frames per second.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:133-144
 // at 0bd06f2.
@@ -236,9 +241,11 @@ type codecFmtpParameters struct {
 	frameRatePerUnit float64
 }
 
-// defaultFmtpParameters are H.264's names and units, without a level, for
-// a codec with no entry of its own. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sdpConstraints.ts:146-153 at 0bd06f2.
+// defaultFmtpParameters serve a codec that is not in the table: read like
+// H.264, but nothing is concluded from a level.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:146-153
+// at 0bd06f2.
 var defaultFmtpParameters = codecFmtpParameters{
 	maxFrameSize:     "max-fs",
 	maxSampleRate:    "max-mbps",
@@ -505,9 +512,9 @@ func effectiveDirection(section, session string) string {
 	}
 }
 
-// directionLine must match what parseSDP takes for a direction,
-// sdp-transform's grammar, prefix match included; else a rewrite would miss a
-// line that was read or hit one that was not.
+// directionLine has sdp-transform's grammar for a direction, prefix match
+// included, since parseSDP reads by it: what was read must be what is
+// rewritten.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:363-364
 // at 0bd06f2.
@@ -653,10 +660,9 @@ func directionOf(send, receive bool) string {
 
 // answerWithinOfferedDirections repairs the answer of a camera that says
 // sendrecv to a recvonly offer, which a WebRTC stack refuses to apply
-// ([answerDirectionsNarrowed]). It takes from each section what its
-// counterpart in the offer does not allow (RFC 3264 §6.1; counterparts by
-// order, §6) and touches nothing else. corrected has the numbers of the
-// changed sections, from 0.
+// ([answerDirectionsNarrowed]). Only the direction lines that go beyond the
+// offer change (RFC 3264 §6.1); corrected has the numbers of their sections,
+// from 0.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:437-467
 // at 0bd06f2.

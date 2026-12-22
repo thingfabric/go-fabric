@@ -46,7 +46,7 @@ func TestClientBridgeStructureBridgeParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		p := site.UncommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{composed, light}}})
-		n, err := p.Controller.CommissionNode(parityCtx(t), p.Device, client.CommissionOptions{})
+		n, err := p.Controller.CommissionNode(parityCtx(t), p.Device, client.CommissionOptions{OnAttestationFailure: unjudged})
 		if err != nil {
 			t.Fatal(err)
 		}

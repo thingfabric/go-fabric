@@ -31,13 +31,22 @@ const (
 	contactRestarted contactOutcome = "restarted"
 )
 
-// Why a kick may not restart an attempt — matter.js
-// InitialContactSchedule.KickBlocker (:199-209).
+// kickBlock is why a kick may not restart an attempt.
+type kickBlock string
+
 const (
-	kickBlockedEnded           = "ended"
-	kickBlockedAnswered        = "answered"
-	kickBlockedRetransmissions = "retransmissions"
-	kickBlockedSaving          = "saving"
+	// kickAllowed: nothing keeps the kick from it.
+	kickAllowed kickBlock = ""
+	// kickBlockedEnded: the attempt is over.
+	kickBlockedEnded kickBlock = "ended"
+	// kickBlockedAnswered: the peer has answered.
+	kickBlockedAnswered kickBlock = "answered"
+	// kickBlockedRetransmissions: Sigma1 was sent too few times to give up on
+	// it.
+	kickBlockedRetransmissions kickBlock = "retransmissions"
+	// kickBlockedSaving: the next transmission is near, a restart saves too
+	// little.
+	kickBlockedSaving kickBlock = "saving"
 )
 
 // initialContactSchedule is the Sigma1 transmission schedule of one
@@ -173,10 +182,10 @@ func (a *contactAttempt) onReceive() {
 	a.s.mu.Unlock()
 }
 
-// kickBlocker is why a kick may not restart the attempt, "" when it may;
+// kickBlocker is why a kick may not restart the attempt, if it may not;
 // it has no side effects. restartIsDelayedFallback measures the saving
 // against the start a restarted attempt would use (:112-126).
-func (a *contactAttempt) kickBlocker(saving time.Duration, restartIsDelayedFallback bool) string {
+func (a *contactAttempt) kickBlocker(saving time.Duration, restartIsDelayedFallback bool) kickBlock {
 	a.s.mu.Lock()
 	defer a.s.mu.Unlock()
 	switch {
@@ -194,7 +203,7 @@ func (a *contactAttempt) kickBlocker(saving time.Duration, restartIsDelayedFallb
 	if saving-restartDelay < a.s.timing.KickMinRestartSaving {
 		return kickBlockedSaving
 	}
-	return ""
+	return kickAllowed
 }
 
 // restart ends the attempt because a kick restarts the exchange, and

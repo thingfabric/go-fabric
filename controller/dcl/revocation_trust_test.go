@@ -84,7 +84,7 @@ func TestRevocationMatchesNamesAndSerials(t *testing.T) {
 	x := newRevocationFixture(t)
 	x.paiCRL(t, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
 	dac := x.pki.dac.cert
-	revoked := func(serial []byte, issuer string) bool {
+	revoked := func(serial, issuer []byte) bool {
 		t.Helper()
 		r, err := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, serial, issuer)
 		if err != nil {
@@ -92,12 +92,12 @@ func TestRevocationMatchesNamesAndSerials(t *testing.T) {
 		}
 		return r
 	}
-	serial, name := serialContent(dac.SerialNumber), hexUpper(dac.RawIssuer)
-	if !revoked(serial, name) || !revoked(serial, strings.ToLower(name)) {
+	serial, name := serialContent(dac.SerialNumber), dac.RawIssuer
+	if !revoked(serial, name) || !revoked(serial, nil) {
 		t.Error("the listed serial is not revoked under its issuer's name")
 	}
-	if revoked(serial, "not hex") || revoked(serial, name[1:]) {
-		t.Error("a name that is not hex matched the CRL's issuer")
+	if revoked(serial, []byte("no name")) || revoked(serial, name[1:]) {
+		t.Error("what is no name matched the CRL's issuer")
 	}
 	// The ledger's serials are compared as stated, an installed one as a
 	// number.
@@ -108,16 +108,29 @@ func TestRevocationMatchesNamesAndSerials(t *testing.T) {
 	if err := x.s.InstallRevocations([]RevocationSetEntry{{IssuerSubjectKeyID: akid, RevokedSerialNumbers: []string{"E1"}}}); err != nil {
 		t.Fatal(err)
 	}
-	for _, issuer := range []string{name, "", "not hex", hexUpper(x.pki.paa.cert.RawSubject)} {
+	for _, issuer := range [][]byte{name, nil, []byte("no name"), x.pki.paa.cert.RawSubject} {
 		if !revoked([]byte{0x00, 0xE1}, issuer) {
-			t.Errorf("an installed serial without an issuer name is not revoked under %q", issuer)
+			t.Errorf("an installed serial without an issuer name is not revoked under %x", issuer)
 		}
 	}
-	// A blank name decodes to no name.
+	// A blank name is stated and is nobody's: it lists the serial for a
+	// question without a name only.
 	if err := x.s.InstallRevocations([]RevocationSetEntry{{IssuerSubjectKeyID: akid, IssuerName: " ", RevokedSerialNumbers: []string{"00:00:E2"}}}); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string][]InstalledRevocation{akid: {{Serials: []string{"E1", "E2"}}}}
+	for _, issuer := range [][]byte{name, []byte("no name")} {
+		if revoked([]byte{0xE2}, issuer) {
+			t.Errorf("a serial under a blank name is revoked under %x", issuer)
+		}
+	}
+	if !revoked([]byte{0xE2}, nil) {
+		t.Error("a serial under a blank name is not revoked for a question without a name")
+	}
+	// A question that states an empty name asks for no named issuer.
+	if revoked(serial, []byte{}) || !revoked([]byte{0xE1}, []byte{}) {
+		t.Error("an empty name is taken for every name, or misses an entry without one")
+	}
+	want := map[string][]InstalledRevocation{akid: {{Serials: []string{"E1"}}, {Serials: []string{"E2"}}}}
 	if got := x.s.InstalledRevocations(); !reflect.DeepEqual(got, want) {
 		t.Errorf("installed %+v, want %+v", got, want)
 	}

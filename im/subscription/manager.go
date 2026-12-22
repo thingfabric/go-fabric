@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/restticker"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -132,15 +133,11 @@ type Manager struct {
 	icdIdleMax atomic.Uint32
 
 	// mu guards byID, sender, eventSource,
-	// nextID, onClosed, onTerminated, perFabric, ticker and idle.
+	// nextID, onClosed, onTerminated and perFabric.
 	mu        sync.RWMutex
 	byID      map[uint32]*Subscription
 	perFabric map[datatype.FabricIndex]int
 	nextID    uint32
-	// ticker is the running engine's, nil before and after it; idle says it
-	// is stopped because no subscription is held.
-	ticker clock.Ticker
-	idle   bool
 	// admissions counts the subscriptions admitted, the source of
 	// [Subscription.admitted].
 	admissions uint64
@@ -152,17 +149,20 @@ type Manager struct {
 	// for good — see [Manager.SetOnSubscriptionTerminated].
 	onTerminated func(subID uint32, fabricIndex datatype.FabricIndex)
 
+	// ticker is the engine's, nil before it runs ([Manager.wake]).
+	ticker atomic.Pointer[restticker.Ticker]
+
 	startOnce sync.Once
 	stopOnce  sync.Once
 	stopCh    chan struct{}
 	wg        sync.WaitGroup
 }
 
-// SetICDIdleModeDuration makes the manager a LIT-capable ICD publisher: a
-// subscriber gets the device's idle cycle as its MaxInterval, or its own floor
-// if that is longer, whatever it asked for, since a shorter one would wake the
-// device in between. The publisher limit needs no check here, §2.11 has it at
-// the IdleModeDuration or above. Zero restores the generic negotiation.
+// SetICDIdleModeDuration fixes the MaxInterval of a LIT-capable ICD: the
+// device's idle cycle, or the subscriber's floor if that is longer. What
+// ceiling the subscriber asked for does not matter. No publisher limit is
+// applied, since §2.11 never puts it below the IdleModeDuration. Zero restores
+// the generic negotiation.
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:305-315
 // at effbe2151 (#icdIdleMaxInterval) and chip's ReadHandler.
 func (m *Manager) SetICDIdleModeDuration(seconds uint16) { m.icdIdleMax.Store(uint32(seconds)) }
@@ -479,18 +479,15 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 	return sub, nil
 }
 
-// admitLocked enters sub in the tables as the latest admitted and starts
-// an idle engine's ticker, whose first tick is one TickInterval later.
-// Callers hold m.mu.
+// admitLocked enters sub in the tables as the latest admitted and wakes the
+// engine, whose first tick after a stop is one TickInterval later. Callers
+// hold m.mu.
 func (m *Manager) admitLocked(sub *Subscription) {
 	m.admissions++
 	sub.admitted = m.admissions
 	m.byID[sub.ID] = sub
 	m.perFabric[sub.FabricIndex]++
-	if m.idle {
-		m.idle = false
-		m.ticker.Reset(m.cfg.TickInterval)
-	}
+	m.wake()
 }
 
 // evictOldestLocked removes the oldest subscription of fabricIndex from
@@ -928,6 +925,9 @@ func (m *Manager) OnAttributeChanged(path im.ConcreteAttributePath) {
 	for _, sub := range matches {
 		sub.markDirty(path)
 	}
+	if len(matches) > 0 {
+		m.wake()
+	}
 }
 
 // OnAttributesChangedLinked is [Manager.OnAttributeChanged] for every path
@@ -974,11 +974,14 @@ func (m *Manager) OnAttributesChangedLinked(link context.Context, paths []im.Con
 	for _, mt := range matches {
 		mt.sub.markDirtyLinked(link, mt.paths)
 	}
+	if len(matches) > 0 {
+		m.wake()
+	}
 }
 
 // DeferReports carries out an InvokeRequest's DelayReportData, before the
-// invoke is dispatched and whatever becomes of its commands: no report that
-// one of endpoints could be in leaves for the next delay, to whomever it goes.
+// invoke is dispatched and whatever becomes of its commands. It applies to the
+// subscriptions of all subscribers that could report on one of endpoints.
 // delay is DelayMinMs plus the jitter the caller picked. Mirrors matter.js
 // InteractionServer #deferReports.
 func (m *Manager) DeferReports(endpoints map[datatype.EndpointNumber]bool, delay time.Duration) {
@@ -991,6 +994,7 @@ func (m *Manager) DeferReports(endpoints map[datatype.EndpointNumber]bool, delay
 			sub.DeferReports(now, delay)
 		}
 	}
+	m.wake() // a running deferral may have been shortened
 }
 
 // SubscribeArgs is the input to [Manager.Subscribe].
@@ -1088,6 +1092,9 @@ func (m *Manager) OnEventFired(ev EventFiring) {
 	m.mu.RUnlock()
 	for _, hit := range matches {
 		hit.sub.queueEvent(ev.Number, hit.urgent)
+	}
+	if len(matches) > 0 {
+		m.wake()
 	}
 }
 

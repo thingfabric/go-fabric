@@ -50,10 +50,9 @@ func (s videoRetrySteps) with(d videoRetryDimension, count int) videoRetrySteps 
 	return s
 }
 
-// maxVideoAsks bounds a search and so the time the endpoint is locked. It
-// leaves room for a camera that refuses everything from 8 Mbit/s down to 1: 1
-// ask, 22 for the bit rate, 2 for the frame rate, and for 2 smaller sizes 3
-// each, 31 in all.
+// maxVideoAsks bounds a search and so the time the endpoint is locked. A
+// camera that refuses everything from 8 Mbit/s down to 1 is through after 31
+// asks.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/videoWindowSearch.ts:24-31
 // at 0bd06f2.
@@ -98,8 +97,7 @@ func bitRateSteps(plan *videoPlan, resolutionSteps int) int {
 }
 
 // retryDimension is what the search knows of a value it lowers.
-// unpublishedFloor: it can go too low unnoticed, unlike the resolution, which
-// has MinViewport, and the bit rate, which has the trade-off points.
+// unpublishedFloor: nothing the camera publishes tells when it is too low.
 // chargesEncoder: lowering it helps against a capacity refusal
 // (MaxEncodedPixelRate, §11.2.7.2).
 //
@@ -160,10 +158,10 @@ func retryResolution(plan *videoPlan, steps int) resolution {
 	return r
 }
 
-// videoRefusal is the camera's refusal as the search sees it:
-// DynamicConstraintError is unservable, ResourceExhausted capacity. The latter
-// is good news in a way, as the reference camera app looks at its profiles
-// before its resources: there is one for the window.
+// videoRefusal sorts the camera's status by what the search does next. After
+// ResourceExhausted a smaller load can help, and the reference camera app
+// answers it only for a window one of its profiles has. After
+// DynamicConstraintError another window is needed.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/videoWindowSearch.ts:104-109
 // at 0bd06f2.
@@ -392,9 +390,8 @@ func (s *videoWindowSearch) noRoom() {
 	s.move = s.settle(s.step(dims, refusedCapacity))
 }
 
-// settle has the last word on a move: it stops the search at askLimit and
-// saves the last ask for the certification window, which is pointless once a
-// refusal was for capacity.
+// settle runs after each move and may end the search: at askLimit, where the
+// last ask goes to the certification window if no refusal was for capacity.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/videoWindowSearch.ts:271-297
 // at 0bd06f2.

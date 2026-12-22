@@ -127,7 +127,7 @@ func (f *liveFabric) commission(ctx context.Context, t *testing.T, n *node.Node,
 	}
 	f.dns.out <- f.operationalRecord(t, n, nodeID, host)
 	res, err := f.com.Commission(ctx, commissioner.Options{
-		Fabric: f.fab, Passcode: otaLivePasscode, NodeID: nodeID, Addresses: []*net.UDPAddr{addr}, OnAttestationFailure: attestation.Accept(),
+		Fabric: f.fab, Passcode: otaLivePasscode, NodeID: nodeID, Addresses: []*net.UDPAddr{addr}, OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 	})
 	if err != nil {
 		t.Fatalf("Commission %s: %v", host, err)

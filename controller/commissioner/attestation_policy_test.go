@@ -32,10 +32,10 @@ type attestationFailure struct {
 // attestationFailures are the kinds, the hard failures first.
 func attestationFailures() []attestationFailure {
 	return []attestationFailure{
-		{"an untrusted root", func(f *flow) { f.c.cfg.Attestation = &attestation.StaticStore{} }, `^attestation: PaaNotTrusted: PAA not found in trust store`},
+		{"an untrusted root", func(f *flow) { f.c.cfg.Attestation = &attestation.StaticStore{} }, `^attestation: PaaNotTrusted: The trust store has no PAA`},
 		{"a store that breaks", func(f *flow) { f.c.cfg.Attestation = panickingStore{attestation.TestStore()} }, `panicked`},
-		{"another vendor id", func(f *flow) { f.data.vendorID = new(datatype.VendorID(0xFFF2)) }, `^commissioner: Device attestation rejected by policy: CD vendor_id 0xFFF1 does not match`},
-		{"a test declaration", func(*flow) {}, `^commissioner: Device attestation produced 1 finding\(s\) and was rejected by policy$`},
+		{"another vendor id", func(f *flow) { f.data.vendorID = new(datatype.VendorID(0xFFF2)) }, `^commissioner: Device attestation rejected by policy: The CD is for vendor_id 0xFFF1, BasicInformation has VendorID 0xFFF2`},
+		{"a test declaration", func(*flow) {}, `^commissioner: The attestation policy refused the device, findings: 1$`},
 	}
 }
 
@@ -69,12 +69,12 @@ func expectAccepted(t *testing.T, name string, k attestationFailure, policy atte
 	}
 }
 
-// TestCommissionerZeroPolicyProceeds: Options without a policy go on after
-// any failure.
-func TestCommissionerZeroPolicyProceeds(t *testing.T) {
+// TestCommissionerZeroPolicyRejects: Options without a policy refuse a device
+// after any failure, the hard ones first.
+func TestCommissionerZeroPolicyRejects(t *testing.T) {
 	t.Parallel()
 	for _, k := range attestationFailures() {
-		expectAccepted(t, "zero", k, attestation.Policy{})
+		expectRejected(t, "zero", k, Options{}.OnAttestationFailure)
 	}
 }
 
@@ -87,7 +87,7 @@ func TestRejectedErrorShape(t *testing.T) {
 		return attestation.Policy{Decide: func(context.Context, []attestation.Finding) (bool, string, error) { return false, reason, err }}
 	}
 	for _, k := range attestationFailures() {
-		expectRejected(t, "Reject", k, attestation.Reject())
+		expectRejected(t, "Reject", k, attestation.Policy{On: attestation.Reject})
 		expectRejected(t, "false", k, answer("", nil))
 		_, err := failingFlow(t, k, answer("not this one", nil)).deviceAttestation(t.Context())
 		if !errors.Is(err, ErrAttestationRejected) || !errors.Is(err, ErrCommissioning) || !regexp.MustCompile(`^commissioner: not this one: .+`).MatchString(err.Error()) {
@@ -105,7 +105,8 @@ func TestRejectedErrorShape(t *testing.T) {
 func TestAcceptedFailureWithholdsAttestedPair(t *testing.T) {
 	t.Parallel()
 	for _, k := range attestationFailures() {
-		expectAccepted(t, "Accept", k, attestation.Accept())
+		expectAccepted(t, "Accept", k, attestation.Policy{On: attestation.Accept})
+		expectAccepted(t, "AcceptUnjudged", k, attestation.Policy{On: attestation.AcceptUnjudged})
 	}
 }
 
@@ -114,7 +115,7 @@ func TestAcceptedFailureWithholdsAttestedPair(t *testing.T) {
 func TestAcceptedFailureUsesTheDACKeyOrFails(t *testing.T) {
 	t.Parallel()
 	d := newAttestingDevice(t)
-	f := attestingFlow(t, d, attestation.Accept())
+	f := attestingFlow(t, d, attestation.Policy{On: attestation.Accept})
 	f.c.cfg.Attestation = &attestation.StaticStore{}
 	if _, err := f.deviceAttestation(t.Context()); err != nil {
 		t.Fatal(err)
@@ -124,7 +125,7 @@ func TestAcceptedFailureUsesTheDACKeyOrFails(t *testing.T) {
 	}
 	d = newAttestingDevice(t)
 	d.chain.DAC = []byte{0x30, 0x00}
-	if _, err := attestingFlow(t, d, attestation.Accept()).deviceAttestation(t.Context()); !errors.Is(err, ErrCommissioning) || !regexp.MustCompile(`the DAC cannot be parsed`).MatchString(err.Error()) {
+	if _, err := attestingFlow(t, d, attestation.Policy{On: attestation.Accept}).deviceAttestation(t.Context()); !errors.Is(err, ErrCommissioning) || !regexp.MustCompile(`the DAC does not parse`).MatchString(err.Error()) {
 		t.Errorf("a DAC that does not parse: %v", err)
 	}
 }
@@ -146,7 +147,7 @@ func TestPolicyNotAskedWhenContextEnded(t *testing.T) {
 	t.Parallel()
 	asked := false
 	for name, policy := range map[string]attestation.Policy{
-		"Accept": attestation.Accept(),
+		"Accept": {On: attestation.Accept},
 		"a function": {Decide: func(context.Context, []attestation.Finding) (bool, string, error) {
 			asked = true
 			return true, "", nil
@@ -185,7 +186,7 @@ func TestPolicyNotAskedWithoutFindings(t *testing.T) {
 	t.Parallel()
 	cd, signer := officialDeclaration(t)
 	for name, policy := range map[string]attestation.Policy{
-		"zero": {}, "Reject": attestation.Reject(), "Accept": attestation.Accept(),
+		"zero": {}, "Reject": {On: attestation.Reject}, "Accept": {On: attestation.Accept},
 		"a function": {Decide: func(context.Context, []attestation.Finding) (bool, string, error) {
 			t.Error("the policy was asked")
 			return false, "", nil

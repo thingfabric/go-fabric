@@ -608,10 +608,13 @@ func (p *atomicPresets) revert(ctx context.Context) error {
 		s.presetsBehind = true
 	}
 	s.mu.Lock()
+	changed := !presetsTLVEqual(s.presets, p.before)
 	s.presets = p.before
 	s.mu.Unlock()
 	s.unlockPersist()
-	s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), tdef.AttrPresets)
+	if changed {
+		s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), tdef.AttrPresets)
+	}
 	return err
 }
 

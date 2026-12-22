@@ -11,8 +11,8 @@ import "time"
 // (CHECK_IN_MARGIN).
 const CheckInMargin = 10 * time.Second
 
-// Timings are the three durations of the peer's ICD Management cluster
-// (IcdPeerSchedule.ts:92-96).
+// Timings are what the schedule calculates with, all three attributes of ICD
+// Management (IcdPeerSchedule.ts:92-96).
 type Timings struct {
 	ActiveModeThreshold time.Duration
 	ActiveModeDuration  time.Duration
@@ -52,8 +52,8 @@ func (s *PeerSchedule) Timings() Timings { return s.timings }
 // SetTimings replaces them (IcdPeerSchedule.ts:43-45).
 func (s *PeerSchedule) SetTimings(t Timings) { s.timings = t }
 
-// ActiveUntil estimates how long a message still reaches the peer; ok is false
-// as long as nothing was heard of it (IcdPeerSchedule.ts:48-50).
+// ActiveUntil is an estimate, from the timings and what was last heard of the
+// peer. Without the latter ok is false (IcdPeerSchedule.ts:48-50).
 func (s *PeerSchedule) ActiveUntil() (t time.Time, ok bool) { return s.activeUntil, s.set }
 
 // NextCheckInDue is ActiveUntil plus the IdleWindow
@@ -69,10 +69,10 @@ func (s *PeerSchedule) NextCheckInDue() (t time.Time, ok bool) {
 // (IcdPeerSchedule.ts:61-63).
 func (s *PeerSchedule) IdleWindow() time.Duration { return s.timings.IdleModeDuration + CheckInMargin }
 
-// NoteCheckIn records a Check-In. A threshold the Check-In carried is newer
-// than the one in the timings and used instead. The peer then stays active for
-// ActiveModeDuration or for the threshold, the longer one; adding them up, a
-// possible reading of the specification, is not what chip does. Mirrors
+// NoteCheckIn is for a Check-In, the sign that the peer has just woken: it is
+// active for ActiveModeDuration, or for its threshold if that is longer. chip
+// does not add the two up, though the specification could be read so. The
+// threshold is the Check-In's own if it had one. Mirrors
 // IcdPeerSchedule.ts:66-70.
 func (s *PeerSchedule) NoteCheckIn(now time.Time, threshold *time.Duration) {
 	t := s.timings.ActiveModeThreshold
@@ -82,7 +82,7 @@ func (s *PeerSchedule) NoteCheckIn(now time.Time, threshold *time.Duration) {
 	s.extendActive(now, max(s.timings.ActiveModeDuration, t))
 }
 
-// NoteActive records activity other than a Check-In (IcdPeerSchedule.ts:73-75).
+// NoteActive counts ActiveModeThreshold from now (IcdPeerSchedule.ts:73-75).
 func (s *PeerSchedule) NoteActive(now time.Time) { s.extendActive(now, s.timings.ActiveModeThreshold) }
 
 // NoteStayActive records a StayActive promise (IcdPeerSchedule.ts:78-80).

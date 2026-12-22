@@ -414,8 +414,8 @@ func caseDRLK32() goCertCase {
 				run: sends("ClearUser", doorlock.CmdClearUser, doorlock.ClearUserRequest{UserIndex: secondUserIndex}, -1),
 			},
 			{
-				// A credential added to an existing user carries a null
-				// UserStatus and UserType (TC-DRLK-3.2.test.ts:188).
+				// The user exists already, so UserStatus and UserType are null
+				// (TC-DRLK-3.2.test.ts:188).
 				n: "16", line: 185, title: "DUT sends SetCredential command to TH", pics: "DRLK.C.F08 & DRLK.C.C22.Tx",
 				run: sends("SetCredential", doorlock.CmdSetCredential, doorlock.SetCredentialRequest{
 					OperationType: doorlock.DataOperationTypeAdd, Credential: pinCredential, CredentialData: pin,

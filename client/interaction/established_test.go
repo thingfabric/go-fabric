@@ -56,7 +56,7 @@ func TestInteractionCloseEstablished(t *testing.T) {
 
 		// The sustained one's inner is lost and replaced: the old inner
 		// leaves the set, the new one joins it.
-		reg.GetPeer(sustained.Peer(), 2).Close()
+		interaction.PeerSubscription(reg, sustained.Peer(), 2).Close()
 		if <-active {
 			t.Fatal("active after the loss")
 		}
@@ -76,10 +76,10 @@ func TestInteractionCloseEstablished(t *testing.T) {
 		if n := interaction.EstablishedCount(c); n != 0 {
 			t.Fatalf("%d established after Close", n)
 		}
-		if reg.GetPeer(plain.Peer(), 1) != nil || reg.GetPeer(plain.Peer(), 5) != nil {
+		if interaction.PeerSubscription(reg, plain.Peer(), 1) != nil || interaction.PeerSubscription(reg, plain.Peer(), 5) != nil {
 			t.Fatal("a subscription of the closed interaction is still registered")
 		}
-		if as := reg.Active(); len(as) != 1 || as[0] != kept || reg.GetPeer(kept.Peer(), 3) == nil {
+		if as := reg.Active(); len(as) != 1 || as[0] != kept || interaction.PeerSubscription(reg, kept.Peer(), 3) == nil {
 			t.Fatalf("active %v, want only the other interaction's", as)
 		}
 		other.Close(nil)
@@ -108,7 +108,7 @@ func TestInteractionClosedEstablishesNothing(t *testing.T) {
 			t.Fatalf("registered after Close: %v, want ErrClosed", err)
 		}
 		<-sub.Done()
-		if reg.GetPeer(sub.Peer(), 9) != nil || len(reg.Active()) != 0 || interaction.EstablishedCount(c) != 0 {
+		if interaction.PeerSubscription(reg, sub.Peer(), 9) != nil || len(reg.Active()) != 0 || interaction.EstablishedCount(c) != 0 {
 			t.Fatal("a subscription outlives the closed interaction")
 		}
 	})

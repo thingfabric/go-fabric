@@ -30,7 +30,7 @@ func TestMaxReportBytesPerSessionReachesTheNodes(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	err := site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	if !errors.Is(err, interaction.ErrReportTooLarge) {
@@ -54,7 +54,7 @@ func TestMaxReportBytesPerSessionBoundsTheCommissioningSteps(t *testing.T) {
 	var failed []controller.PairingStep
 	err := site.Run(ctx, func(ctx context.Context) error {
 		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{
-			OnAttestationFailure: attestation.Accept(),
+			OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 			Progress: func(_ context.Context, s controller.PairingStep) {
 				if s.Phase == controller.PairingFailed {
 					failed = append(failed, s)
@@ -100,7 +100,7 @@ func TestMaxImageBytesPerNodeReachesTheNodes(t *testing.T) {
 	var n *client.Node
 	err := site.Run(ctx, func(ctx context.Context) error {
 		var err error
-		n, err = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		n, err = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	if err != nil {

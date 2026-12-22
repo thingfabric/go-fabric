@@ -7,6 +7,14 @@ bridge/reply.go	matter.js	packages/protocol/src/session/NodeSession.ts
 bridge/subscribe_wiring.go	matter.js	packages/node/src/behaviors/power-source/PowerSourceServer.ts
 bridge/subscription_reestablish.go	matter.js	packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts
 bridge/supersession.go	matter.js	packages/node/src/node/server/ServerSubscription.ts
+client/peer/descriptor.go	matter.js	packages/protocol/src/peer/PeerDescriptor.ts
+client/peer/initial_contact.go	matter.js	packages/protocol/src/peer/InitialContactSchedule.ts
+client/peer/monitor.go	matter.js	packages/protocol/src/peer/PeerAddressMonitor.ts
+client/peer/peer.go	matter.js	packages/protocol/src/peer/Peer.ts
+client/peer/reboot_armer.go	matter.js	packages/protocol/src/peer/RebootResubscribeArmer.ts
+client/peer/timing.go	matter.js	packages/protocol/src/peer/PeerTimingParameters.ts
+client/peer/transport.go	matter.js	packages/protocol/src/peer/Peer.ts
+client/peer/transport.go	matter.js	packages/protocol/src/peer/PeerConnection.ts
 cluster/core/access_control.go	matter.js	packages/node/src/behaviors/access-control/AccessControlServer.ts
 cluster/core/administrator_commissioning.go	matter.js	packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts
 cluster/core/basic_information.go	matter.js	packages/node/src/behaviors/basic-information/basic-information-validators.ts

@@ -210,7 +210,7 @@ func (t *jcmTrust) parseOperationalCredentials(r *interaction.Report) error {
 		found := false
 		for _, fd := range fabrics {
 			if vvs, has := field(fabricDef, fd, "VidVerificationStatement"); has && vvs != nil {
-				return fmt.Errorf("%w: a fabric with a VID Verification Statement is not commissioned", errJCMParse)
+				return fmt.Errorf("%w: this commissioner takes no fabric that has a VID Verification Statement", errJCMParse)
 			}
 			if idx, has := fieldUint[datatype.FabricIndex](fabricDef, fd, "FabricIndex"); has && idx == t.info.AdminFabricIndex {
 				rootKey, _ := fieldBytes(fabricDef, fd, "RootPublicKey")
@@ -319,7 +319,7 @@ func (t *jcmTrust) verifyAdministratorInformation(context.Context) (jcm.Result, 
 		return jcm.InvalidAdministratorFabricIndex, nil
 	}
 	noc, err := mattercert.Decode(t.info.AdminNOC)
-	if err != nil || !slices.ContainsFunc(noc.Subject.CASEAuthTags, func(c uint32) bool { return c>>16 == uint32(adminCATIdentifier) }) {
+	if err != nil || !slices.ContainsFunc(noc.Subject.CASEAuthTags(), func(c uint32) bool { return c>>16 == uint32(adminCATIdentifier) }) {
 		return jcm.InvalidAdministratorCAT, nil //nolint:nilerr // the result says what the NOC lacks, whether it decodes or not
 	}
 	return jcm.Success, nil
@@ -343,6 +343,17 @@ func (t *jcmTrust) performVendorIDVerification(ctx context.Context) (jcm.Result,
 type consentAnswer struct {
 	ok  bool
 	err error
+}
+
+// result is what the answer makes of the stage.
+func (a consentAnswer) result() (jcm.Result, error) {
+	switch {
+	case a.err != nil:
+		return jcm.InternalError, a.err
+	case !a.ok:
+		return jcm.UserDeniedConsent, nil
+	}
+	return jcm.Success, nil
 }
 
 // askUserForConsent asks the host (DeviceCommissioner.cpp:430-441 at 043d5633,
@@ -371,21 +382,17 @@ func (t *jcmTrust) askUserForConsent(ctx context.Context) (jcm.Result, error) {
 	answered := make(chan consentAnswer)
 	go func() {
 		ok, err := t.opts.Consent(asked, t.info)
+		answer := consentAnswer{ok, err}
 		select {
-		case answered <- consentAnswer{ok, err}:
+		case answered <- answer:
 		case <-asked.Done():
-			t.logger().InfoContext(asked, "matter.controller.commissioning.consent_dropped", slog.Bool("consent", ok), slog.Any("err", err))
+			late, _ := answer.result()
+			t.logger().InfoContext(asked, "matter.controller.commissioning.consent_dropped", slog.String("result", late.String()), slog.Any("err", err))
 		}
 	}()
 	select {
 	case a := <-answered:
-		switch {
-		case a.err != nil:
-			return jcm.InternalError, a.err
-		case !a.ok:
-			return jcm.UserDeniedConsent, nil
-		}
-		return jcm.Success, nil
+		return a.result()
 	case <-ctx.Done():
 		return jcm.InternalError, ctx.Err()
 	case err := <-lapsed:

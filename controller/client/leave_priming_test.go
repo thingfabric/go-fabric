@@ -49,7 +49,7 @@ func TestLeaveOfPrimingReportReactedLate(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	n, err := p.Controller.CommissionNode(ctx, p.Device, client.CommissionOptions{})
+	n, err := p.Controller.CommissionNode(ctx, p.Device, client.CommissionOptions{OnAttestationFailure: unjudged})
 	if err != nil {
 		t.Fatal(err)
 	}

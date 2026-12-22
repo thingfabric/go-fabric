@@ -50,7 +50,7 @@ func (r *termsRun) pair(th *goTH, tc *commissioner.TermsAndConditionsAcknowledge
 	defer cancel()
 	off := false
 	return r.ctrl.Pair(ctx, th.dut.info.manualCode, gocontroller.PairOptions{
-		AutoSubscribe: &off, OnAttestationFailure: attestation.Accept(), TermsAndConditions: tc,
+		AutoSubscribe: &off, OnAttestationFailure: attestation.Policy{On: attestation.Accept}, TermsAndConditions: tc,
 	})
 }
 

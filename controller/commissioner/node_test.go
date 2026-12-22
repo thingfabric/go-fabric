@@ -240,12 +240,12 @@ func TestCommissionTheNode(t *testing.T) {
 	defer cancel()
 
 	// A wrong passcode: the device is dropped; the error is the passcode's.
-	_, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: 11111111, NodeID: datatype.NodeID(commissionedNode), Addresses: udpAddrs(dev), DiscoveryData: &dev})
+	_, err := c.com.Commission(ctx, Options{OnAttestationFailure: unjudged, Fabric: c.fabric, Passcode: 11111111, NodeID: datatype.NodeID(commissionedNode), Addresses: udpAddrs(dev), DiscoveryData: &dev})
 	if !errors.Is(err, handshake.ErrPasscodeMismatch) {
 		t.Fatalf("wrong passcode: %v", err)
 	}
 
-	res, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, NodeID: datatype.NodeID(commissionedNode), Addresses: udpAddrs(dev), DiscoveryData: &dev})
+	res, err := c.com.Commission(ctx, Options{OnAttestationFailure: unjudged, Fabric: c.fabric, Passcode: nodePasscode, NodeID: datatype.NodeID(commissionedNode), Addresses: udpAddrs(dev), DiscoveryData: &dev})
 	if err != nil {
 		t.Fatalf("Commission: %v", err)
 	}
@@ -282,7 +282,7 @@ func TestCommissionTheNode(t *testing.T) {
 	if err := n.OpenBasicWindow(ctx, node.WindowCredentials{Discriminator: nodeDiscriminator, Passcode: nodePasscode, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt")}); err != nil {
 		t.Fatalf("OpenBasicWindow: %v", err)
 	}
-	_, err = c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, Addresses: []*net.UDPAddr{addr}})
+	_, err = c.com.Commission(ctx, Options{OnAttestationFailure: unjudged, Fabric: c.fabric, Passcode: nodePasscode, Addresses: []*net.UDPAddr{addr}})
 	if !errors.Is(err, ErrDeviceAlreadyCommissionedToThisFabric) {
 		t.Fatalf("second commissioning: %v", err)
 	}
@@ -293,7 +293,7 @@ func TestCommissionTheNode(t *testing.T) {
 		t.Fatalf("%d peers after the refused commissioning, want 1", c.set.Size())
 	}
 	// The requested node id is a peer now.
-	if _, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, NodeID: datatype.NodeID(commissionedNode), Addresses: []*net.UDPAddr{addr}}); !errors.Is(err, ErrNodeIDConflict) {
+	if _, err := c.com.Commission(ctx, Options{OnAttestationFailure: unjudged, Fabric: c.fabric, Passcode: nodePasscode, NodeID: datatype.NodeID(commissionedNode), Addresses: []*net.UDPAddr{addr}}); !errors.Is(err, ErrNodeIDConflict) {
 		t.Fatalf("node id conflict: %v", err)
 	}
 }
@@ -313,7 +313,7 @@ func TestFinalizeCommissioning(t *testing.T) {
 	var params *sessionparams.Parameters
 	res, err := c.com.Commission(ctx, Options{
 		Fabric: c.fabric, Passcode: nodePasscode, Addresses: []*net.UDPAddr{addr},
-		OnAttestationFailure: attestation.Accept(),
+		OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 		FinalizeCommissioning: func(_ context.Context, a exchange.PeerAddress, _ *discovery.Device, p *sessionparams.Parameters) error {
 			finalized, params = a, p
 			return nil
@@ -341,8 +341,8 @@ func TestRejectedAttestation(t *testing.T) {
 	c := newController(t, discovery.NewNames(newFakeMDNS(), discard()), "127.0.0.1:0")
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	_, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, Addresses: []*net.UDPAddr{addr}, OnAttestationFailure: attestation.Reject()})
-	if !errors.Is(err, ErrCommissioning) || err.Error() != "commissioner: Device attestation produced 1 finding(s) and was rejected by policy" {
+	_, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, Addresses: []*net.UDPAddr{addr}, OnAttestationFailure: attestation.Policy{On: attestation.Reject}})
+	if !errors.Is(err, ErrCommissioning) || err.Error() != "commissioner: The attestation policy refused the device, findings: 1" {
 		t.Fatalf("rejected attestation: %v", err)
 	}
 	if n.Root().GeneralCommissioning.FailSafeArmed() {
@@ -357,7 +357,7 @@ func TestRejectedAttestation(t *testing.T) {
 			return false, "not this one", nil
 		},
 	}})
-	if !errors.Is(err, ErrCommissioning) || err.Error() != "commissioner: not this one: commissioner: Device attestation produced 1 finding(s) and was rejected by policy" {
+	if !errors.Is(err, ErrCommissioning) || err.Error() != "commissioner: not this one: commissioner: The attestation policy refused the device, findings: 1" {
 		t.Fatalf("rejected with a reason: %v", err)
 	}
 }
@@ -401,7 +401,7 @@ func TestAcceptedFailedAttestation(t *testing.T) {
 	t.Parallel()
 	_, addr := startNode(t, nil, "127.0.0.1:0")
 	c := newController(t, discovery.NewNames(newFakeMDNS(), discard()), "127.0.0.1:0")
-	c.com.cfg.Attestation = &attestation.StaticStore{AcceptTest: true} // no PAA: PaaNotTrusted
+	c.com.cfg.Attestation = &attestation.StaticStore{} // no PAA: PaaNotTrusted
 	var seen []attestation.Finding
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -456,7 +456,7 @@ func TestCommissionForgetsTheDevice(t *testing.T) {
 	dev := c.find(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if _, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: 11111111, NodeID: datatype.NodeID(commissionedNode), Addresses: udpAddrs(dev), DiscoveryData: &dev}); err == nil {
+	if _, err := c.com.Commission(ctx, Options{OnAttestationFailure: unjudged, Fabric: c.fabric, Passcode: 11111111, NodeID: datatype.NodeID(commissionedNode), Addresses: udpAddrs(dev), DiscoveryData: &dev}); err == nil {
 		t.Fatal("a wrong passcode commissioned")
 	}
 	rec.mu.Lock()
@@ -464,7 +464,7 @@ func TestCommissionForgetsTheDevice(t *testing.T) {
 		t.Errorf("a failed commissioning forgot the device: %+v", rec.calls)
 	}
 	rec.mu.Unlock()
-	if _, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, NodeID: datatype.NodeID(commissionedNode), Addresses: udpAddrs(dev), DiscoveryData: &dev}); err != nil {
+	if _, err := c.com.Commission(ctx, Options{OnAttestationFailure: unjudged, Fabric: c.fabric, Passcode: nodePasscode, NodeID: datatype.NodeID(commissionedNode), Addresses: udpAddrs(dev), DiscoveryData: &dev}); err != nil {
 		t.Fatal(err)
 	}
 	rec.mu.Lock()

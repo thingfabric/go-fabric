@@ -113,10 +113,12 @@ func (s *ControlServer) reportError(ctx context.Context, tx *changetx.Tx, errs [
 	list := make([]closuredef.ClosureErrorEnum, len(errs))
 	copy(list, errs)
 	s.mu.Lock()
+	before := s.observedLocked()
 	s.errorList = list
 	s.reportMainStateLocked(closuredef.MainStateError)
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(ctx, contract.OriginHostSet, closuredef.AttrMainState, closuredef.AttrCurrentErrorList)
+	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(ctx, contract.OriginHostSet, changed...)
 	s.emit(ctx, []pendingEvent{{closuredef.EventOperationalError, OperationalErrorEvent{ErrorState: list}, s.inst.EventPriority(closuredef.EventOperationalError)}})
 }
 
@@ -138,6 +140,7 @@ func (s *ControlServer) setEngaged(ctx context.Context, tx *changetx.Tx, engaged
 		return
 	}
 	s.mu.Lock()
+	before := s.observedLocked()
 	was := s.mainState != closuredef.MainStateDisengaged
 	switch {
 	case !engaged:
@@ -145,8 +148,9 @@ func (s *ControlServer) setEngaged(ctx context.Context, tx *changetx.Tx, engaged
 	case s.mainState == closuredef.MainStateDisengaged:
 		s.reportMainStateLocked(closuredef.MainStateStopped)
 	}
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(ctx, contract.OriginHostSet, closuredef.AttrMainState)
+	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(ctx, contract.OriginHostSet, changed...)
 	if was != engaged {
 		s.emit(ctx, []pendingEvent{{closuredef.EventEngageStateChanged, closuredef.EngageStateChangedEvent{EngageValue: engaged}, s.inst.EventPriority(closuredef.EventEngageStateChanged)}})
 	}

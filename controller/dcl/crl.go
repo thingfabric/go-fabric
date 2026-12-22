@@ -237,30 +237,14 @@ func canonicalName(name []byte) ([]string, error) {
 	return out, nil
 }
 
-// decodeHex reads an even number of hex digits of either case.
-func decodeHex(s string) ([]byte, bool) {
-	if len(s)%2 != 0 {
-		return nil, false
-	}
-	out := make([]byte, len(s)/2)
-	for i := range out {
-		v, err := strconv.ParseUint(s[2*i:2*i+2], 16, 8)
-		if err != nil {
-			return nil, false
-		}
-		out[i] = byte(v)
-	}
-	return out, true
-}
-
 // crlParseResult is DclCertificateService.CrlParseResult
 // (DclCertificateService.ts:2240-2276).
 type crlParseResult struct {
 	// serials are the revoked serial numbers, uppercase hex of the DER
 	// INTEGER content.
 	serials map[string]struct{}
-	// issuerDN is the hex of the issuer Name DER, "" when absent.
-	issuerDN string
+	// issuer is the DER of the issuer Name, nil when absent.
+	issuer []byte
 	// authorityKeyID is uppercase hex, "" when absent.
 	authorityKeyID string
 	// tbs is the re-encoded tbsCertList the signature is over.
@@ -319,7 +303,7 @@ func parseCRL(crlDER, authorityName []byte) (crlParseResult, error) {
 		idx++
 	}
 	if at(derSequence) {
-		r.issuerDN = hexUpper(derEncode(tbs[idx]))
+		r.issuer = derEncode(tbs[idx])
 		idx++
 	}
 	if at(derUTCTime, derGeneralizedTime) {

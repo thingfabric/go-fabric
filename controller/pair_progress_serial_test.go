@@ -43,7 +43,7 @@ func TestPairRaceProgressRunsOneCallAtATime(t *testing.T) {
 	if err := site.Run(ctx, func(ctx context.Context) error {
 		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{
 			BLE: bletest.NewCentral(dev.BLE()), WiFi: &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
-			OnAttestationFailure: attestation.Accept(), Progress: progress,
+			OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Progress: progress,
 		})
 		return err
 	}); err != nil {

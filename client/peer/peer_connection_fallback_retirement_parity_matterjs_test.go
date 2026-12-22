@@ -42,7 +42,8 @@ func fallbackPeer(t *testing.T, discovered ...string) (*harness, *Peer) {
 func attemptAt(c *connection, addr string) *attempt {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.attempts[attemptKey{ap: addressOf(udpAddr(addr)).AddrPort()}]
+	att, _ := c.candidates.attempts.Get(attemptKey{ap: addressOf(udpAddr(addr)).AddrPort()})
+	return att
 }
 
 // TestPeerConnectionFallbackRetirementAfterStabilization is the describe
@@ -142,18 +143,18 @@ func TestPeerConnectionFallbackRetirementKeepAlive(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			_, p := fallbackPeer(t)
-			c := &connection{p: p, attempts: map[attemptKey]*attempt{}}
+			c := &connection{p: p}
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			opAttempt := &attempt{addr: op, ctx: ctx, cancel: cancel}
-			c.attempts[attemptKey{ap: op.AddrPort()}] = opAttempt
+			c.candidates.attempts.Set(attemptKey{ap: op.AddrPort()}, opAttempt)
 			if tc.others > 0 {
-				c.attempts[attemptKey{ap: other.AddrPort()}] = &attempt{addr: other, ctx: context.Background(), cancel: func() {}}
+				c.candidates.attempts.Set(attemptKey{ap: other.AddrPort()}, &attempt{addr: other, ctx: context.Background(), cancel: func() {}})
 			}
 			c.mu.Lock()
 			c.deleteAddressLocked(op, "test", tc.force)
 			c.mu.Unlock()
-			_, kept := c.attempts[attemptKey{ap: op.AddrPort()}]
+			kept := c.candidates.attempts.Has(attemptKey{ap: op.AddrPort()})
 			if tc.deleted == kept || tc.deleted != (ctx.Err() != nil) {
 				t.Fatalf("operational attempt kept %v, cancelled %v; want deleted %v", kept, ctx.Err() != nil, tc.deleted)
 			}

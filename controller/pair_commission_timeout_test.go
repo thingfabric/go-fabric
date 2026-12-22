@@ -61,7 +61,7 @@ func TestPairDiscoveredCommissionTimeout(t *testing.T) {
 	defer cancel()
 	err := site.Run(ctx, func(ctx context.Context) error {
 		_, err := c.PairDiscovered(ctx, found, dev.Passcode(), controller.PairOptions{
-			OnAttestationFailure: attestation.Accept(), CommissionTimeout: commissionBound, Progress: hook,
+			OnAttestationFailure: attestation.Policy{On: attestation.Accept}, CommissionTimeout: commissionBound, Progress: hook,
 		})
 		return err
 	})
@@ -84,7 +84,7 @@ func TestPairCommissionTimeoutBoundsEachAttempt(t *testing.T) {
 	defer cancel()
 	err := site.Run(ctx, func(ctx context.Context) error {
 		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{
-			OnAttestationFailure: attestation.Accept(), CommissionTimeout: commissionBound, Progress: hook,
+			OnAttestationFailure: attestation.Policy{On: attestation.Accept}, CommissionTimeout: commissionBound, Progress: hook,
 		})
 		return err
 	})

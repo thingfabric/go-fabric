@@ -51,7 +51,6 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
@@ -1294,8 +1293,8 @@ type PairOptions struct {
 	// subscription of the new node (client.CommissionOptions.AutoSubscribe);
 	// nil keeps it, as a resident program wants.
 	AutoSubscribe *bool
-	// OnAttestationFailure decides a node whose attestation fails; the zero
-	// value rejects it (attestation.Reject()).
+	// OnAttestationFailure decides about a node whose attestation has
+	// findings; the zero value rejects it.
 	OnAttestationFailure AttestationPolicy
 	// BLE, when set, is the Bluetooth LE central Pair finds the device
 	// through, by its advertisement in place of DNS-SD, and commissions it
@@ -1698,7 +1697,7 @@ func (opts PairOptions) keptCode(o CommissioningOptions, passcode uint32) string
 // the channel (nil over IP), the network, the terms acknowledgement,
 // the node id, the regulatory configuration, the CATs, Joint
 // Commissioning, the PASE and CASE budgets, progress and the attestation
-// policy (Reject by default), then a package test's seam (editForTest).
+// policy, then a package test's seam (editForTest).
 func (c *Controller) pairOptions(passcode uint32, channel commissioner.Channel, opts PairOptions, progress func(context.Context, PairingStep)) CommissioningOptions {
 	o := CommissioningOptions{
 		Passcode: passcode, NodeID: opts.NodeID, OnAttestationFailure: opts.OnAttestationFailure,
@@ -1708,9 +1707,6 @@ func (c *Controller) pairOptions(passcode uint32, channel commissioner.Channel, 
 		CATs: opts.CATs, JointFabric: opts.JointFabric, Timeout: opts.PASETimeout,
 		CASEConnectionTimeout: opts.CASEConnectionTimeout, CASEConnectionTiming: opts.CASEConnectionTiming,
 		Logger: opts.rec.logger(c.log),
-	}
-	if o.OnAttestationFailure.Decide == nil && o.OnAttestationFailure.OnFailure == nil {
-		o.OnAttestationFailure = attestation.Reject()
 	}
 	if opts.editForTest != nil {
 		opts.editForTest(&o)

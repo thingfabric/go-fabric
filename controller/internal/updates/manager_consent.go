@@ -139,10 +139,10 @@ func (m *Manager) AddUpdateConsent(_ context.Context, p exchange.PeerAddress, t 
 	return e != nil, nil
 }
 
-// storeConsentLocked is where a consent is written, and where the queue learns
-// of it: the peer's entry is retargeted, an applicable node without one is
-// queued. The result is that entry or nil. known tells whether running, the
-// node's version, was read; a consent to no higher version is not written.
+// storeConsentLocked puts a consent into the store and the queue in step. The
+// result is the node's queue entry, nil if it has none and gets none
+// (applicable is false). A consent that would not raise the node's version is
+// refused; known tells whether that version, running, was read.
 //
 // The consent is a new one also when it names the version that failed. So
 // failedAt is empty again and the update is reported from the start
@@ -342,11 +342,11 @@ func (m *Manager) postApplyingLocked(p exchange.PeerAddress, t softwareupdate.Ta
 	m.postEventLocked(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateApplying, Peer: p, Target: t})
 }
 
-// dropUndeliverableUpdate keeps the queue from waiting for a node that asked
-// and got nothing ([Manager.UpdateExistsFor] offered none, C-5): the update
-// fails. It is careful about who asks: an entry past phaseAnnounced belongs to
-// an attempt, and a reported version that is the target's, or not the cached
-// one, tells of a reboot the manager has yet to hear of.
+// dropUndeliverableUpdate fails the update of a node whose QueryImage was
+// answered with no image ([Manager.UpdateExistsFor] offered none, C-5), so
+// that the queue does not wait for it. An entry in another phase than
+// phaseAnnouncing or phaseAnnounced stays as it is, and so does one whose node
+// reported the target, a version above it, or one that is not the cached one.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2107-2141
 // at effbe2151 (dropUndeliverableUpdate).

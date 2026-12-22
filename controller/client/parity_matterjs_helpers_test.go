@@ -102,6 +102,7 @@ func newClientPair(t *testing.T, o clientPairOptions) *clientPair {
 		topo.Bridged = []node.Endpoint{l}
 	}
 	cp.pair = site.UncommissionedPair(fabrictest.PairOptions{Device: topo, Controller: o.controller})
+	o.commission.OnAttestationFailure = unjudged
 	n, err := cp.pair.Controller.CommissionNode(parityCtx(t), cp.pair.Device, o.commission)
 	if err != nil {
 		t.Fatal(err)
@@ -146,25 +147,12 @@ func (cp *clientPair) run(t *testing.T, fn func(ctx context.Context) error) {
 	}
 }
 
-// advanceStep is the step of [clientPair.advance].
-const advanceStep = 2 * time.Second
-
-// advance moves the site's fake clock by d in steps of advanceStep (or a
-// sixtieth of d when that is longer) under the quiet protocol
-// (Site.Step), so the work a step's timers start runs before the next —
-// MockTime.advance stepping the timers in order. (Moving deadline by
-// deadline under Site.Run is too slow for minutes of fake time; a single
-// jump fires an exchange's timeouts before its answers.)
+// advance moves the site's fake clock by d (Site.Advance) — MockTime.advance
+// stepping the timers in order.
 func (cp *clientPair) advance(t *testing.T, d time.Duration) {
 	t.Helper()
-	// A long advance takes at most about sixty steps.
-	unit := max(advanceStep, d/60)
-	for d > 0 {
-		step := min(d, unit)
-		d -= step
-		if err := cp.site.Step(parityCtx(t), step); err != nil {
-			t.Fatal(err)
-		}
+	if err := cp.site.Advance(parityCtx(t), d); err != nil {
+		t.Fatal(err)
 	}
 }
 

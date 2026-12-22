@@ -40,8 +40,8 @@ type ModeOptions struct {
 	// ActiveModeThreshold is the extension of the active window each
 	// network activity grants (Core §9.16.6.3).
 	ActiveModeThreshold time.Duration
-	// OnActiveEntered runs at power-up and at each wake. The device sends its
-	// Check-Ins from here.
+	// OnActiveEntered is where the device sends its Check-Ins. It runs at each
+	// wake, and once at power-up.
 	OnActiveEntered func()
 	// OnIdleEntered runs on every active→idle transition.
 	OnIdleEntered func()
@@ -93,8 +93,9 @@ func (s *ModeState) Mode() Mode {
 // IsActive reports active mode (IcdMode.ts:61-63).
 func (s *ModeState) IsActive() bool { return s.Mode() == ModeActive }
 
-// Start begins tracking on node online and enters active mode for
-// ActiveModeDuration. Idempotent. Mirrors IcdMode.ts:66-72 (start).
+// Start is called when the node goes online. The device is active first, for
+// ActiveModeDuration; a second call does nothing. Mirrors IcdMode.ts:66-72
+// (start).
 func (s *ModeState) Start() {
 	s.mu.Lock()
 	if s.running {
@@ -107,9 +108,9 @@ func (s *ModeState) Start() {
 	s.call(s.opts.OnActiveEntered)
 }
 
-// Stop pauses the machine on node offline: the window's timer stops, the
-// mode is idle, and nothing is reported. Idempotent. Mirrors IcdMode.ts:75-79
-// (stop).
+// Stop is called when the node goes offline. The host hears nothing of it: no
+// OnIdleEntered, although the mode is idle afterwards. Mirrors
+// IcdMode.ts:75-79 (stop).
 func (s *ModeState) Stop() {
 	s.mu.Lock()
 	s.running = false
@@ -121,9 +122,9 @@ func (s *ModeState) Stop() {
 // Close is Stop (IcdMode.ts:120-122, Symbol.dispose).
 func (s *ModeState) Close() { s.Stop() }
 
-// NoteActivity records network activity: an idle device wakes for
-// ActiveModeThreshold, an active one extends its window by it. Ignored
-// while stopped. Mirrors IcdMode.ts:82-91 (noteActivity).
+// NoteActivity is called for every message. It gives the device another
+// ActiveModeThreshold from now, and does nothing while stopped. Mirrors
+// IcdMode.ts:82-91 (noteActivity).
 func (s *ModeState) NoteActivity() {
 	s.mu.Lock()
 	if !s.running {
@@ -143,10 +144,9 @@ func (s *ModeState) NoteActivity() {
 	}
 }
 
-// RequestActive forces active mode for at least d, waking an idle device,
-// and returns the whole remaining active window the device is now committed
-// to, in whole milliseconds; zero while stopped. Mirrors IcdMode.ts:97-108
-// (requestActive).
+// RequestActive serves StayActiveRequest and the host. The result is what the
+// device can promise, d or what was left if that is more, in whole
+// milliseconds; zero while stopped. Mirrors IcdMode.ts:97-108 (requestActive).
 func (s *ModeState) RequestActive(d time.Duration) time.Duration {
 	s.mu.Lock()
 	if !s.running {
@@ -168,9 +168,8 @@ func (s *ModeState) RequestActive(d time.Duration) time.Duration {
 	return remaining
 }
 
-// EnterIdle forces idle mode now, unconditionally — the host's or the test
-// harness's control. A no-op while stopped or idle. Mirrors IcdMode.ts:111-118
-// (enterIdle).
+// EnterIdle ends the active window at once, for the host or a test harness.
+// Mirrors IcdMode.ts:111-118 (enterIdle).
 func (s *ModeState) EnterIdle() {
 	s.mu.Lock()
 	if !s.running || s.mode == ModeIdle {
@@ -198,9 +197,9 @@ func (s *ModeState) enterActiveLocked(forAtLeast time.Duration, now time.Time) {
 	s.scheduleActiveForLocked(max(s.opts.ActiveModeDuration, forAtLeast), now)
 }
 
-// scheduleActiveForLocked keeps the device active until now + fromNow, or as
-// long as it was going to be anyway, and re-arms the window timer
-// (IcdMode.ts:136-146, #scheduleActiveFor).
+// scheduleActiveForLocked sets activeUntil and its timer; a call that would
+// bring the end forward changes nothing (IcdMode.ts:136-146,
+// #scheduleActiveFor).
 func (s *ModeState) scheduleActiveForLocked(fromNow time.Duration, now time.Time) {
 	candidate := now.Add(fromNow)
 	if !s.activeUntil.IsZero() && !candidate.After(s.activeUntil) {

@@ -375,8 +375,10 @@ type CommissionOptions struct {
 // (node.Node.Sessions): the device completes its side of CASE after the
 // Success that lets the controller go on, and lists no session still
 // establishing, so without the wait a test reading the device's sessions
-// right after the call could find none. The wait is bounded by ctx. With
-// a fake site clock it runs under [Site.Run] and the wait under
+// right after the call could find none. The wait is bounded by ctx. A device
+// whose attestation has findings, as the site's test certificates have, is
+// accepted (attestation.AcceptUnjudged) unless opts.Edit sets another policy.
+// With a fake site clock it runs under [Site.Run] and the wait under
 // [Site.Eventually].
 func (c *Controller) Commission(ctx context.Context, d *Device, opts CommissionOptions) (*Pair, error) {
 	// One stack for the whole call, read under the lock a Restart takes
@@ -386,7 +388,7 @@ func (c *Controller) Commission(ctx context.Context, d *Device, opts CommissionO
 	c.mu.RUnlock()
 	o := commissioner.Options{
 		Fabric: fabric, Passcode: d.Passcode(), NodeID: opts.NodeID, Addresses: []*net.UDPAddr{d.Addr()},
-		Logger: c.opts.Logger,
+		Logger: c.opts.Logger, OnAttestationFailure: attestation.Policy{On: attestation.AcceptUnjudged},
 	}
 	if opts.Edit != nil {
 		opts.Edit(&o)

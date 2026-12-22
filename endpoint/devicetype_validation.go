@@ -93,11 +93,10 @@ type DeviceTypeViolation struct {
 	// Conditions are the names in that conformance that held for the
 	// endpoint — the conditions (and features) that made it apply.
 	Conditions []string
-	// AssertedAtRoot marks a violation that a node endpoint has only because a
-	// device type elsewhere in the scope sets a condition at Root — Camera's
-	// TimeSyncWithNtpcCond for the Root Node. [DeviceTypeValidator] never
-	// refuses it and reports it apart
-	// ([DeviceTypeVerdict].FreshAssertedAtRoot). Mirrors matter.js
+	// AssertedAtRoot marks a violation the node endpoint cannot help: without
+	// some other endpoint, whose device type asserts a condition at Root,
+	// there would be none. [DeviceTypeValidator] never refuses it and reports
+	// it apart ([DeviceTypeVerdict].FreshAssertedAtRoot). Mirrors matter.js
 	// DeviceTypeViolation.assertedAtRoot
 	// (packages/model/src/logic/device-types/DeviceTypeViolation.ts:53-59 at
 	// effbe2151).
@@ -530,7 +529,7 @@ func (v *DeviceTypeValidator) judge(all []DeviceTypeViolation, shape treeShape) 
 			byEndpoint[viol.Endpoint] = map[string]bool{}
 		}
 		byEndpoint[viol.Endpoint][viol.Key()] = viol.AssertedAtRoot
-		// It was only noted before and is binding now, so it is news (#judge,
+		// Known, but without consequences until now (#judge,
 		// DeviceTypeConformanceService.ts:479-494 at effbe2151).
 		if flagged, ok := v.reported[viol.Endpoint][viol.Key()]; ok && (!flagged || viol.AssertedAtRoot) {
 			continue

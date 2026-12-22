@@ -125,7 +125,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 	}
 	session := m.x.Session()
 	peer := exchange.PeerAddress{FabricIndex: session.FabricIndex(), NodeID: session.PeerNodeID()}
-	sub := r.GetPeer(peer, initial.SubscriptionID)
+	sub := r.getPeer(peer, initial.SubscriptionID)
 	if sub == nil {
 		r.log.InfoContext(ctx, "matter.controller.interaction.report_for_unknown_subscription", slog.Uint64("subscription_id", uint64(initial.SubscriptionID)))
 		r.sendStatus(ctx, m, contract.StatusInvalidSubscription)
@@ -145,9 +145,9 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 		sub.isReading = false
 		sub.timeoutAt = time.Time{}
 		sub.mu.Unlock()
-		r.ResetTimer()
+		r.resetTimer()
 		if interruption := m.reportInterruption; interruption != "" {
-			if r.IsBlocked() {
+			if r.isBlocked() {
 				r.log.DebugContext(ctx, "matter.controller.interaction.report_interrupted_during_shutdown",
 					slog.Uint64("subscription_id", uint64(initial.SubscriptionID)), slog.String("interruption", string(interruption)))
 			} else {

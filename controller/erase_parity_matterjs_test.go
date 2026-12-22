@@ -39,7 +39,7 @@ func TestControllerEraseParityMatterJS(t *testing.T) { //nolint:tparallel // the
 	var c *controller.Controller
 	run(func(ctx context.Context) (err error) { c, err = controller.New(ctx, cfg); return err })
 	run(func(ctx context.Context) error {
-		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	ctx := t.Context()
@@ -84,7 +84,7 @@ func TestControllerEraseParityMatterJS(t *testing.T) { //nolint:tparallel // the
 		}
 		fresh := site.AddDevice(fabrictest.Topology{})
 		run(func(ctx context.Context) error {
-			_, err := rebooted.Pair(ctx, manualCode(t, fresh), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+			_, err := rebooted.Pair(ctx, manualCode(t, fresh), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 			return err
 		})
 		if n := len(rebooted.Nodes()); n != 1 {

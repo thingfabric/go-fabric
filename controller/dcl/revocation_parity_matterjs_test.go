@@ -29,15 +29,15 @@ const (
 	dclRevOtherName     = "MDAxGDAWBgNVBAMMD01hdHRlciBUZXN0IFBBQTEUMBIGCisGAQQBgqJ8AgEMBEZGRjE="
 )
 
-// dclRevNameAsDerHex is nameAsDerHex
+// dclRevName is nameAsDerHex, as the bytes
 // (DclCertificateServiceRevocationTest.ts:27-29 at effbe2151).
-func dclRevNameAsDerHex(t *testing.T, b64 string) string {
+func dclRevName(t *testing.T, b64 string) []byte {
 	t.Helper()
 	der, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return hexUpper(der)
+	return der
 }
 
 func dclRevBytes(t *testing.T, h string) []byte {
@@ -91,9 +91,9 @@ func dclRevAsked(f *fakeDCL, part string) bool {
 	return false
 }
 
-func dclRevIsRevoked(t *testing.T, s *CertificateStore, akid string, serial []byte, issuerDN string) bool {
+func dclRevIsRevoked(t *testing.T, s *CertificateStore, akid string, serial, issuer []byte) bool {
 	t.Helper()
-	revoked, err := s.IsRevoked(context.Background(), dclRevBytes(t, akid), serial, issuerDN)
+	revoked, err := s.IsRevoked(context.Background(), dclRevBytes(t, akid), serial, issuer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestDclCertificateServiceRevocationOutsideTheDCL(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), dclRevNameAsDerHex(t, dclRevPAIName)) {
+		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), dclRevName(t, dclRevPAIName)) {
 			t.Fatal("installed serial not revoked")
 		}
 	})
@@ -133,14 +133,14 @@ func TestDclCertificateServiceRevocationOutsideTheDCL(t *testing.T) {
 			Client: f.client(), UpdateInterval: -1,
 			Revocations: []RevocationSetEntry{{IssuerSubjectKeyID: dclRevPAIAKID, RevokedSerialNumbers: []string{dclRevRevokedSerial}}},
 		}) // DclCertificateServiceRevocationTest.ts:77-86
-		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), "") {
+		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), nil) {
 			t.Fatal("constructor-given serial not revoked")
 		}
 	})
 
 	t.Run("passes a serial the set does not name to the DCL, which here knows nothing", func(t *testing.T) {
 		s, f := dclRevService(t, []RevocationSetEntry{{IssuerSubjectKeyID: dclRevPAIAKID, RevokedSerialNumbers: []string{dclRevRevokedSerial}}})
-		if dclRevIsRevoked(t, s, dclRevPAIAKID, other(t), "") {
+		if dclRevIsRevoked(t, s, dclRevPAIAKID, other(t), nil) {
 			t.Fatal("other serial revoked")
 		}
 		if !dclRevAsked(f, "/revocation-points/"+dclRevPAIAKID) {
@@ -150,7 +150,7 @@ func TestDclCertificateServiceRevocationOutsideTheDCL(t *testing.T) {
 
 	t.Run("answers a serial the set does name without asking the DCL", func(t *testing.T) {
 		s, f := dclRevService(t, []RevocationSetEntry{{IssuerSubjectKeyID: dclRevPAIAKID, RevokedSerialNumbers: []string{dclRevRevokedSerial}}})
-		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), "") {
+		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), nil) {
 			t.Fatal("installed serial not revoked")
 		}
 		if dclRevAsked(f, "/revocation-points/") {
@@ -162,10 +162,10 @@ func TestDclCertificateServiceRevocationOutsideTheDCL(t *testing.T) {
 		s, _ := dclRevService(t, []RevocationSetEntry{
 			{IssuerSubjectKeyID: dclRevPAIAKID, IssuerName: dclRevPAIName, RevokedSerialNumbers: []string{dclRevRevokedSerial}},
 		})
-		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), dclRevNameAsDerHex(t, dclRevPAIName)) {
+		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), dclRevName(t, dclRevPAIName)) {
 			t.Fatal("not revoked under its issuer")
 		}
-		if dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), dclRevNameAsDerHex(t, dclRevOtherName)) {
+		if dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), dclRevName(t, dclRevOtherName)) {
 			t.Fatal("revoked under another issuer")
 		}
 	})
@@ -175,7 +175,7 @@ func TestDclCertificateServiceRevocationOutsideTheDCL(t *testing.T) {
 			{IssuerSubjectKeyID: dclRevPAIAKID, IssuerName: dclRevPAIName, RevokedSerialNumbers: []string{dclRevRevokedSerial}},
 			{IssuerSubjectKeyID: dclRevPAIAKID, IssuerName: dclRevOtherName, RevokedSerialNumbers: []string{dclRevOtherSerial}},
 		})
-		pai, oth := dclRevNameAsDerHex(t, dclRevPAIName), dclRevNameAsDerHex(t, dclRevOtherName)
+		pai, oth := dclRevName(t, dclRevPAIName), dclRevName(t, dclRevOtherName)
 		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), pai) || !dclRevIsRevoked(t, s, dclRevPAIAKID, other(t), oth) {
 			t.Fatal("an issuer's own serial is not revoked")
 		}
@@ -192,7 +192,7 @@ func TestDclCertificateServiceRevocationOutsideTheDCL(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), dclRevNameAsDerHex(t, dclRevPAIName)) {
+		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), dclRevName(t, dclRevPAIName)) {
 			t.Fatal("not revoked")
 		}
 		if n := len(s.InstalledRevocations()[dclRevPAIAKID]); n != 1 {
@@ -207,21 +207,21 @@ func TestDclCertificateServiceRevocationOutsideTheDCL(t *testing.T) {
 		if !reflect.DeepEqual(second, []string{dclRevRevokedSerial}) {
 			t.Fatalf("second copy %v", second)
 		}
-		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), "") {
+		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), nil) {
 			t.Fatal("a reader's change reached the store")
 		}
 	})
 
 	t.Run("matches a serial whose top bit is set, which a certificate states with a leading zero", func(t *testing.T) {
 		s, _ := dclRevService(t, []RevocationSetEntry{{IssuerSubjectKeyID: dclRevPAIAKID, RevokedSerialNumbers: []string{"E1234567"}}})
-		if !dclRevIsRevoked(t, s, dclRevPAIAKID, dclRevBytes(t, "00E1234567"), "") {
+		if !dclRevIsRevoked(t, s, dclRevPAIAKID, dclRevBytes(t, "00E1234567"), nil) {
 			t.Fatal("zero-padded serial not revoked")
 		}
 	})
 
 	t.Run("matches on the key identifier alone where an entry states an empty issuer name", func(t *testing.T) {
 		s, _ := dclRevService(t, []RevocationSetEntry{{IssuerSubjectKeyID: dclRevPAIAKID, IssuerName: "", RevokedSerialNumbers: []string{dclRevRevokedSerial}}})
-		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), dclRevNameAsDerHex(t, dclRevOtherName)) {
+		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), dclRevName(t, dclRevOtherName)) {
 			t.Fatal("not revoked")
 		}
 	})
@@ -233,7 +233,7 @@ func TestDclCertificateServiceRevocationOutsideTheDCL(t *testing.T) {
 			{IssuerSubjectKeyID: dclRevPAIAKID, RevokedSerialNumbers: []string{"nonsense"}},
 		})
 		dclRevWantRefusal(t, err, "revokedSerialNumbers[0]")
-		if dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), "") {
+		if dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), nil) {
 			t.Fatal("half the set installed")
 		}
 	})
@@ -245,14 +245,14 @@ func TestDclCertificateServiceRevocationOutsideTheDCL(t *testing.T) {
 			{IssuerSubjectKeyID: dclRevPAIAKID, IssuerName: "not base64!", RevokedSerialNumbers: []string{dclRevOtherSerial}},
 		})
 		dclRevWantRefusal(t, err, "entry 1")
-		if dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), dclRevNameAsDerHex(t, dclRevPAIName)) {
+		if dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), dclRevName(t, dclRevPAIName)) {
 			t.Fatal("half the set installed")
 		}
 	})
 
 	t.Run("matches on the key identifier alone where an entry names no issuer", func(t *testing.T) {
 		s, _ := dclRevService(t, []RevocationSetEntry{{IssuerSubjectKeyID: dclRevPAIAKID, RevokedSerialNumbers: []string{dclRevRevokedSerial}}})
-		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), dclRevNameAsDerHex(t, dclRevOtherName)) {
+		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), dclRevName(t, dclRevOtherName)) {
 			t.Fatal("not revoked")
 		}
 	})
@@ -261,7 +261,7 @@ func TestDclCertificateServiceRevocationOutsideTheDCL(t *testing.T) {
 		s, _ := dclRevService(t, []RevocationSetEntry{
 			{IssuerSubjectKeyID: dclRevPAIAKID, IssuerName: dclRevPAIName, RevokedSerialNumbers: []string{dclRevRevokedSerial}},
 		})
-		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), "") {
+		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), nil) {
 			t.Fatal("not revoked")
 		}
 	})
@@ -271,7 +271,7 @@ func TestDclCertificateServiceRevocationOutsideTheDCL(t *testing.T) {
 			IssuerSubjectKeyID:   "63:54:0E:47:F6:4B:1C:38:D1:38:84:A4:62:D1:6C:19:5D:8F:FB:3C",
 			RevokedSerialNumbers: []string{"19:36:7d:97:8e:ac:53:3a"},
 		}})
-		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), "") {
+		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), nil) {
 			t.Fatal("not revoked")
 		}
 	})
@@ -287,10 +287,10 @@ func TestDclCertificateServiceRevocationOffline(t *testing.T) {
 		if err := s.InstallRevocations([]RevocationSetEntry{{IssuerSubjectKeyID: dclRevPAIAKID, RevokedSerialNumbers: []string{dclRevRevokedSerial}}}); err != nil {
 			t.Fatal(err)
 		}
-		if !dclRevIsRevoked(t, s, dclRevPAIAKID, dclRevBytes(t, dclRevRevokedSerial), "") {
+		if !dclRevIsRevoked(t, s, dclRevPAIAKID, dclRevBytes(t, dclRevRevokedSerial), nil) {
 			t.Fatal("installed serial not revoked")
 		}
-		if dclRevIsRevoked(t, s, dclRevPAIAKID, dclRevBytes(t, dclRevOtherSerial), "") {
+		if dclRevIsRevoked(t, s, dclRevPAIAKID, dclRevBytes(t, dclRevOtherSerial), nil) {
 			t.Fatal("other serial revoked")
 		}
 	})

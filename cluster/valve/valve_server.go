@@ -44,6 +44,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/moved"
 )
 
 // maxLevel is the full level, 100 %: the level of an Open without
@@ -445,6 +446,8 @@ func (s *Server) invoke(ctx context.Context, cmdID datatype.CommandID, fields an
 			return nil, fmt.Errorf("valve: Open: %w", err)
 		}
 		s.setAutoClose(at)
+		// The valve's state is the source's, which may tell of no change:
+		// the DataVersion advances with every command it took.
 		s.tracker().Bump()
 		return nil, nil
 	default: // Close, the one other command [specserver.InvokeHeld] hands over
@@ -575,8 +578,9 @@ func (s *Server) MatterTimeChanged() {
 		return
 	}
 	at := (uint64(now) + uint64(left)) * 1_000_000
-	s.setAutoClose(&at)
-	s.tracker().Bump()
+	if s.setAutoClose(&at) {
+		s.tracker().Bump()
+	}
 }
 
 // RequiresMatterTime reports whether the server cannot be served without
@@ -585,11 +589,14 @@ func (s *Server) MatterTimeChanged() {
 // at 043d5633) — a node without TimeSynchronization refuses such a valve.
 func (s *Server) RequiresMatterTime() bool { return s.timeSync }
 
-// setAutoClose records the AutoCloseTime of the last Open (nil: null).
-func (s *Server) setAutoClose(at *uint64) {
+// setAutoClose records the AutoCloseTime of the last Open (nil: null) and
+// reports whether it moved.
+func (s *Server) setAutoClose(at *uint64) (changed bool) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed = !moved.Equal(s.autoClose, at)
 	s.autoClose = at
-	s.mu.Unlock()
+	return changed
 }
 
 // openRequestFrom reads the Open request: the generated [valvedef.OpenRequest], by

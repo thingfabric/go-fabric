@@ -296,7 +296,7 @@ func TestLiveRegistry(t *testing.T) {
 		t.Fatalf("found %s %+v", n.ID(), rec)
 	}
 	if err := r.Commission(ctx, n, client.CommissionOptions{Options: commissioner.Options{
-		Passcode: testPasscode, NodeID: liveNode, OnAttestationFailure: attestation.Accept(),
+		Passcode: testPasscode, NodeID: liveNode, OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 	}}); err != nil {
 		t.Fatalf("Commission: %v", err)
 	}

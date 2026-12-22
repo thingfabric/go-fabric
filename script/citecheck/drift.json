@@ -68,7 +68,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 971,
+    "line": 972,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "effbe2151",
@@ -78,7 +78,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1017,
+    "line": 1018,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "effbe2151",
@@ -88,7 +88,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1236,
+    "line": 1237,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "effbe2151",
@@ -137,7 +137,7 @@
   },
   {
     "file": "bridge/exchange_routing.go",
-    "line": 372,
+    "line": 382,
     "citation": "InteractionServer.ts:465-474",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "at": "effbe2151",
@@ -414,15 +414,6 @@
     "occurrences": 4
   },
   {
-    "file": "client/peer/connection.go",
-    "line": 1780,
-    "citation": "PeerConnection.ts:742-765",
-    "resolved": "packages/protocol/src/peer/PeerConnection.ts",
-    "identifier": "handleConnectionError",
-    "nearest": 724,
-    "occurrences": 2
-  },
-  {
     "file": "client/peer/observer.go",
     "line": 89,
     "citation": "Peer.ts:190-195",
@@ -453,7 +444,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 980,
+    "line": 947,
     "citation": "GroupKeyManagementServer.ts:236",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "effbe2151",
@@ -463,7 +454,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1531,
+    "line": 1431,
     "citation": "GroupKeyManagementServer.ts:240",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "effbe2151",
@@ -482,7 +473,7 @@
   },
   {
     "file": "cluster/core/group_key_management_test.go",
-    "line": 954,
+    "line": 956,
     "citation": "group-key-management.element.ts:109",
     "resolved": "packages/model/src/standard/elements/group-key-management.element.ts",
     "at": "effbe2151",
@@ -509,6 +500,16 @@
     "identifier": "groupProperties",
     "nearest": 149,
     "occurrences": 16
+  },
+  {
+    "file": "cluster/core/icd_management.go",
+    "line": 949,
+    "citation": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-590",
+    "resolved": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
+    "at": "effbe2151",
+    "identifier": "RegisteredClients",
+    "nearest": 789,
+    "occurrences": 1
   },
   {
     "file": "cluster/core/identify_handler_parity_matterjs_test.go",
@@ -551,16 +552,6 @@
     "occurrences": 4
   },
   {
-    "file": "cluster/core/responses.go",
-    "line": 39,
-    "citation": "GroupKeyManagementServer.ts:540-550",
-    "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
-    "at": "effbe2151",
-    "identifier": "keySetRead",
-    "nearest": 524,
-    "occurrences": 1
-  },
-  {
     "file": "cluster/core/scenes_management.go",
     "line": 751,
     "citation": "ScenesManagementServer.ts:85-89",
@@ -572,7 +563,7 @@
   },
   {
     "file": "cluster/core/vid_verification.go",
-    "line": 149,
+    "line": 131,
     "citation": "OperationalCredentialsServer.ts:485-488",
     "resolved": "packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts",
     "at": "effbe2151",
@@ -795,69 +786,6 @@
     "occurrences": 2
   },
   {
-    "file": "controller/attestation/certificates_parity_matterjs_test.go",
-    "line": 54,
-    "citation": "CertificatesTest.ts:295",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "ProductID",
-    "nearest": 315,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/attestation/certificates_parity_matterjs_test.go",
-    "line": 81,
-    "citation": "CertificatesTest.ts:357",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "parseMatterFallbackVidPid",
-    "nearest": 378,
-    "occurrences": 10
-  },
-  {
-    "file": "controller/attestation/csr_parity_matterjs_test.go",
-    "line": 56,
-    "citation": "CertificatesTest.ts:714-718",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "DerBitString",
-    "nearest": 769,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/attestation/csr_parity_matterjs_test.go",
-    "line": 79,
-    "citation": "CertificatesTest.ts:708-713",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "PublicKeyEcPrime256v1",
-    "nearest": 763,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/attestation/csr_parity_matterjs_test.go",
-    "line": 97,
-    "citation": "CertificatesTest.ts:695",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "getPublicKeyFromCsr",
-    "nearest": 746,
-    "occurrences": 4
-  },
-  {
-    "file": "controller/attestation/policy_test.go",
-    "line": 15,
-    "citation": "ControllerCommissioningFlow.ts:1341-1368",
-    "resolved": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
-    "identifier": "#resolveAttestationFindings",
-    "nearest": 1420,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/attestation/pqc.go",
-    "line": 85,
-    "citation": "AttestationCertificates.ts:33",
-    "resolved": "packages/protocol/src/certificate/kinds/AttestationCertificates.ts",
-    "identifier": "parseAttestationCertificate",
-    "nearest": 51,
-    "occurrences": 4
-  },
-  {
     "file": "controller/client/node.go",
     "line": 476,
     "citation": "NetworkClient.ts:64-112",
@@ -936,7 +864,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 903,
+    "line": 905,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "at": "effbe2151",
@@ -1038,16 +966,6 @@
     "identifier": "CanConsent",
     "nearest": 338,
     "occurrences": 0
-  },
-  {
-    "file": "examples/reference-bridge/unit_testing.go",
-    "line": 44,
-    "citation": "unit-testing-cluster.ts:66-70",
-    "resolved": "support/chip-testing/src/cert/unit-testing-cluster.ts",
-    "at": "effbe2151",
-    "identifier": "listLongOctetString",
-    "nearest": 105,
-    "occurrences": 1
   },
   {
     "file": "groups/groupcast_test.go",
@@ -1248,7 +1166,7 @@
   },
   {
     "file": "node/node_test.go",
-    "line": 826,
+    "line": 836,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "effbe2151",
@@ -1317,7 +1235,7 @@
   },
   {
     "file": "secure/mattercert/verify.go",
-    "line": 546,
+    "line": 535,
     "citation": "OperationalBase.ts:91-97",
     "resolved": "packages/protocol/src/certificate/kinds/OperationalBase.ts",
     "at": "effbe2151",

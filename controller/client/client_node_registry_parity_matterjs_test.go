@@ -80,7 +80,7 @@ func commissionAs(t *testing.T, site *fabrictest.Site, pair *fabrictest.Pair, id
 	if o.Passcode == 0 {
 		o.Passcode = pair.Device.Passcode()
 	}
-	o.AutoSubscribe = boolPtr(false)
+	o.AutoSubscribe, o.OnAttestationFailure = boolPtr(false), unjudged
 	return n, site.Run(parityCtx(t), func(ctx context.Context) error { return reg.Commission(ctx, n, o) })
 }
 

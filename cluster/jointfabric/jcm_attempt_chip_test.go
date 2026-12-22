@@ -52,7 +52,7 @@ func TestJCMAttemptOwner(t *testing.T) {
 		"LaterExpiryAfterSuccessfulCompletion (:55)":  {begin(jcmFabric), end(other, false, jcmFabric), end(jcmFabric, true, 0), end(jcmFabric, false, 0)},
 		"NewAttemptAfterCompletionIsTracked (:72)":    {begin(jcmFabric), end(jcmFabric, true, 0), begin(other), end(jcmFabric, false, other), end(other, true, 0)},
 		"OtherFabricCannotTakeOverActiveAttempt(:83)": {open(jcmFabric, true, 0), begin(jcmFabric), open(other, false, jcmFabric), open(jcmFabric, true, jcmFabric), end(jcmFabric, true, 0), open(other, true, 0)},
-		"FailedFreshAnnounceReleasesOwner (:98,:109)": {begin(jcmFabric), failed(jcmFabric, false, true, 0), open(other, true, 0), end(jcmFabric, false, 0)},
+		"FailedFreshAnnounceReleasesOwner (:98, 109)": {begin(jcmFabric), failed(jcmFabric, false, true, 0), open(other, true, 0), end(jcmFabric, false, 0)},
 		"FailedRepeatAnnounceKeepsOwner (:119)":       {begin(jcmFabric), begin(jcmFabric), failed(jcmFabric, true, false, jcmFabric), open(other, false, jcmFabric), end(jcmFabric, true, 0)},
 		"OwnerWithoutFailSafeIsStale (:135)":          {begin(jcmFabric), open(other, false, jcmFabric), giveWay(false, false, true, 0), open(other, true, 0), begin(other), end(jcmFabric, false, other)},
 		"OwnerWithArmedFailSafeIsNotStale (:150)":     {begin(jcmFabric), giveWay(true, false, false, jcmFabric), open(other, false, jcmFabric)},

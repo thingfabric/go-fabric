@@ -25,7 +25,7 @@ import (
 
 // maxDERCertificateSize is matter.js MAX_DER_CERTIFICATE_SIZE
 // (kinds/common.ts:13), the limit of a traditional certificate
-// (Certificate.ts:617-622, :752-757).
+// (Certificate.ts:672-677, :811-816).
 const maxDERCertificateSize = 600
 
 // matterEpochOffset is matter.js MATTER_EPOCH_OFFSET_S, the Unix time of
@@ -33,7 +33,7 @@ const maxDERCertificateSize = 600
 const matterEpochOffset int64 = 946684800
 
 // nonWellDefined is X520.NON_WELL_DEFINED_DATE, 99991231235959Z, which
-// matter.js reads as 0 (Certificate.ts:589-593).
+// matter.js reads as 0 (Certificate.ts:631-635).
 var nonWellDefined = time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
 
 // attCert is a parsed attestation certificate.
@@ -45,8 +45,8 @@ type attCert struct {
 	notAfter  int64
 }
 
-// parseAttCert is Paa/Pai/Dac.fromAsn1 (kinds/AttestationCertificates.ts:
-// 50-233 at effbe2151): the DER parse with the size limit and the required
+// parseAttCert is Paa/Pai/Dac.fromAsn1 (kinds/AttestationCertificates.ts:50-233
+// at effbe2151): the DER parse with the size limit and the required
 // extensions of the kind, the Matter vendor and product id of the subject,
 // the validity in Matter epoch seconds; a DAC's key is EC P-256 (the Dac
 // constructor, :235-247 at effbe2151), and a DAC or PAI is held to its
@@ -57,12 +57,12 @@ type attCert struct {
 // [ErrMLDSAAttestationDisabled] (pqc.go). The PAA profile is not checked.
 //
 // acceptProfileViolation is AttestationParseOptions.acceptProfileViolation
-// (:29-48 at effbe2151): no profile check, and basic constraints not
+// (AttestationCertificates.ts:29-48 at effbe2151): no profile check, and basic constraints not
 // required of a PAA either; key usage and the key identifiers stay
 // required, as a certificate without them is unusable.
 func parseAttCert(der []byte, kind certKind, acceptProfileViolation bool) (*attCert, error) {
 	if len(der) > maxPQCDERCertificateSize {
-		return nil, fmt.Errorf("attestation: DER certificate of %d bytes exceeds the %d byte limit", len(der), maxPQCDERCertificateSize)
+		return nil, fmt.Errorf("attestation: the certificate is too long: %d bytes, at most %d", len(der), maxPQCDERCertificateSize)
 	}
 	c, err := x509.ParseCertificate(der)
 	if err != nil {
@@ -100,7 +100,7 @@ func parseAttCert(der []byte, kind certKind, acceptProfileViolation bool) (*attC
 	case usesMLDSA(c) && !forward.Enabled(forward.PQCPhase1):
 		return nil, fmt.Errorf("%w: this certificate uses %v", ErrMLDSAAttestationDisabled, c.SignatureAlgorithm)
 	case !usesMLDSA(c) && len(der) > maxDERCertificateSize:
-		return nil, fmt.Errorf("attestation: DER certificate of %d bytes exceeds the %d byte limit", len(der), maxDERCertificateSize)
+		return nil, fmt.Errorf("attestation: the certificate is too long: %d bytes, at most %d", len(der), maxDERCertificateSize)
 	}
 	enc, err := readEncoding(der)
 	if err != nil {
@@ -114,13 +114,13 @@ func parseAttCert(der []byte, kind certKind, acceptProfileViolation bool) (*attC
 	// chain fail later with a misleading mismatch; refuse it here. A DAC or
 	// PAI gets the profile's version rule below.
 	if (kind == kindPAA || kind == kindCDSigner) && !enc.isV3() {
-		return nil, fmt.Errorf("attestation: %s version field must be 2 (v3), not %s", kind, enc.version)
+		return nil, fmt.Errorf("attestation: %s is no X.509 v3 certificate, its version field (v3 is 2) reads %s", kind, enc.version)
 	}
 	a := &attCert{x509: c, vendorID: vid, productID: pid, notBefore: matterTime(c.NotBefore), notAfter: matterTime(c.NotAfter)}
 	switch kind {
 	case kindDAC:
 		if _, err := P256Key(c); err != nil {
-			return nil, fmt.Errorf("attestation: DAC public key must be EC P-256: %w", err)
+			return nil, fmt.Errorf("attestation: the DAC's key is no EC P-256 key: %w", err)
 		}
 		if !acceptProfileViolation {
 			err = assertDacProfile(&enc)
@@ -137,7 +137,7 @@ func parseAttCert(der []byte, kind certKind, acceptProfileViolation bool) (*attC
 	return a, nil
 }
 
-// matterTime is Certificate.ts:587-596 (parseDate): 0 for the
+// matterTime is Certificate.ts:601-639 (parseDate): 0 for the
 // non-well-defined date, else Matter epoch seconds.
 func matterTime(t time.Time) int64 {
 	if t.Equal(nonWellDefined) {
@@ -147,7 +147,7 @@ func matterTime(t time.Time) int64 {
 }
 
 // MatterIDs reads the vendor and product id of the subject DN by
-// matter.js's rule for a parse without acceptMalformedVidPid (db91886c;
+// matter.js's rule for a parse without acceptMalformedVidPid (effbe2151;
 // the rule is [matterIDsOfRaw]'s).
 func MatterIDs(c *x509.Certificate) (vid *datatype.VendorID, pid *uint16, err error) {
 	return matterIDsOfRaw(c.RawSubject)
@@ -157,18 +157,17 @@ func MatterIDs(c *x509.Certificate) (vid *datatype.VendorID, pid *uint16, err er
 // same way — matter.js parses the issuer with parseSubjectOrIssuer too
 // (Certificate.ts:729 at effbe2151), so a DAC whose PAI carries its vendor
 // id only in a `Mvid:` commonName still names its issuer's vendor
-// (CertificatesTest.ts:319-324, the Nuki DAC).
+// (CertificatesTest.ts:345-350, the Nuki DAC).
 func IssuerMatterIDs(c *x509.Certificate) (vid *datatype.VendorID, pid *uint16, err error) {
 	return matterIDsOfRaw(c.RawIssuer)
 }
 
-// matterIDsOfRaw is the vendor and product id of one DN, given as its DER,
-// by the rule of [attestids.FromRawName] without acceptMalformed — the DER
-// parse without acceptMalformedVidPid: a malformed or repeated
-// matter-oid-vid or matter-oid-pid attribute is a [*profileError],
+// matterIDsOfRaw is the vendor and product id of one DN, given as its DER, by
+// the rule of [attestids.FromRawName] without acceptMalformed. An id attribute
+// that is malformed or there twice is a [*profileError], matter.js's
 // CertificateProfileError; a malformed commonName fallback is an ordinary
-// error. The values are read from their content bytes whatever their
-// string tag (review II, R2-P6-par-2904).
+// error. The values are read from their content bytes whatever their string
+// tag (review II, R2-P6-par-2904).
 func matterIDsOfRaw(raw []byte) (vid *datatype.VendorID, pid *uint16, err error) {
 	vid, pid, err = attestids.FromRawName(raw, false)
 	if errors.Is(err, attestids.ErrMalformedAttribute) {

@@ -75,7 +75,7 @@ event's sender side beyond EnableSenderTesting's state (GC:405-431).
 - **Counter** (SM:192, :199, :981-1000): one node-global persisted group
   data counter, key `groupDataCounter`, reserve 1000, seeded above any
   legacy per-key maximum on first run (MS:15, :47, :71), rolls over to 0
-  like CHIP with a Warn near rollover (spec §4.6.4), never throws.
+  like CHIP with a Warn near rollover (spec §4.6.1.3), never throws.
 - **Peer side** (PEP:75, :98-102; `Peer.ts:418-419`): a group address
   takes no CASE; the exchange is created on the group session. CGI:
   read, subscribe and timed requests are refused; `suppressResponse` is

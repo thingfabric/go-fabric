@@ -423,7 +423,7 @@ func TestLiveBinding(t *testing.T) {
 			t.Fatal(err)
 		}
 		if err := reg.Commission(ctx, cn, client.CommissionOptions{
-			Options:       commissioner.Options{Passcode: testPasscode, NodeID: id, OnAttestationFailure: attestation.Accept()},
+			Options:       commissioner.Options{Passcode: testPasscode, NodeID: id, OnAttestationFailure: attestation.Policy{On: attestation.Accept}},
 			AutoSubscribe: &noSubscribe,
 		}); err != nil {
 			t.Fatalf("commissioning node %d: %v", id, err)

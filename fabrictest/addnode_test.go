@@ -9,6 +9,7 @@ import (
 	"time"
 
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -52,7 +53,7 @@ func TestAddNode(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := site.AddController(fabrictest.ControllerOptions{})
-	n, err := c.CommissionNode(ctx, dev, client.CommissionOptions{})
+	n, err := c.CommissionNode(ctx, dev, client.CommissionOptions{OnAttestationFailure: attestation.Policy{On: attestation.AcceptUnjudged}})
 	if err != nil {
 		t.Fatal(err)
 	}

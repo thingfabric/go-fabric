@@ -28,7 +28,7 @@ func sample() *diagreport.Report {
 	r := &diagreport.Report{
 		Schema: diagreport.SchemaID, Variant: diagreport.Full, Kind: diagreport.KindPairing, ID: "0123456789abcdef",
 		Role: diagreport.RoleController, Start: t0, End: at(30500), Outcome: diagreport.OutcomeFailed,
-		Error:   "commissioner: Failed to connect on any discovered server",
+		Error:   "commissioner: none of the device's addresses completed PASE",
 		Failure: kinds(diagreport.KindPASEUnreachable),
 		Module:  diagreport.Module{Version: "v0.40.0", GoVersion: "go1.25.5", OS: "linux", Arch: "amd64"},
 		Environment: diagreport.Environment{

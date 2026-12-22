@@ -1169,7 +1169,7 @@ own calls C1–C4 and the P2 review's L1/N1–N3 are recorded in
 | 743 | Owner (wizard, recommended; P0 Fable notes) | P1-C: an attempt-local deadline of the raw Busy delay at every address; the remaining divergence is only the hold's scope (proven address, Peer-wide) — `BD-Matter-PeerBusyDeadline` rewritten. |
 | 744 | Owner (wizard, recommended; P0 Fable notes) | P1-G: `HoldUnknownSignals` is a method on `*camera.Requestor` (additive); `wrdef.Host` unchanged (citation only). The session-turn release hook from `bridge/` is required (`bridge/` joins P1-G's paths, narrowly). |
 | 745 | Owner (wizard, recommended; P0 Fable notes) | P1-G: the wait outcome of a refused held signal is a `by_design` sentence, no interface change. |
-| 746 | Owner (wizard, recommended; P0 Fable notes) | P1-H: chip's arithmetic — the blind period in truncated whole seconds (elapsed >= 0 && < blind). |
+| 746 | Owner (wizard, recommended; P0 Fable notes) | P1-H: chip's arithmetic — the blind period in truncated whole seconds (elapsed >= 0 && < blind). 2026-12-22: chip's arithmetic is exact at 043d5633 and starts at the clip's end (examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:412-418); the simulation follows it. |
 | 747 | Owner (wizard, recommended; P2 review M1) | Signals held by `Requestor.HoldUnknownSignals` carry no order after the registration — matter.js's allowance (`WebRtcTransportRequestorServer.ts` :428-429, its test comment :1337-1338); one doc sentence and one `by_design` sentence, no FIFO. |
 | 748 | Owner (wizard, recommended; P2 review) | Host issues now: openccu-loom#1191 and go-fabric-server#87 — `BD-chip-Thermostat-Schedules` leaves `Surface().Extensions` with v0.29.0. |
 

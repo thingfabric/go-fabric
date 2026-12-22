@@ -445,6 +445,7 @@ func (w *WiFiNetworkCommissioning) onCommittedLocked() bool {
 // (R2-P5-port-09).
 func (w *WiFiNetworkCommissioning) linkChanged(c contract.WiFiLinkChange) {
 	w.mu.Lock()
+	before := w.observedLocked()
 	switch {
 	case c.Connected:
 		w.link = bytes.Clone(c.SSID)
@@ -462,10 +463,10 @@ func (w *WiFiNetworkCommissioning) linkChanged(c contract.WiFiLinkChange) {
 		w.lastConnectErr = nil
 	}
 	w.setStatusLocked(netcommdef.NetworkCommissioningStatusEnum(c.Status))
-	w.dataVersion.Bump()
+	changed := w.countLocked(before)
 	life := w.life // the radio's report runs under the lifetime's values (Start)
 	w.mu.Unlock()
-	w.changes.Notify(life, netcommAttrNetworks, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue)
+	w.changes.Notify(life, changed...)
 }
 
 // armDisconnectLocked takes the radio off its network on the clock, with a
@@ -495,11 +496,12 @@ func (w *WiFiNetworkCommissioning) disconnect() {
 		return
 	}
 	w.mu.Lock()
+	before := w.observedLocked()
 	w.link = nil
 	w.markConnectedLocked()
-	w.dataVersion.Bump()
+	changed := w.countLocked(before)
 	w.mu.Unlock()
-	w.changes.Notify(life, netcommAttrNetworks)
+	w.changes.Notify(life, changed...)
 }
 
 // connected runs the OnConnected hook after a successful join.
@@ -531,12 +533,13 @@ func (w *WiFiNetworkCommissioning) joinCommitted(ctx context.Context, target wif
 		link = w.linkAfterFailure(ctx)
 	}
 	w.mu.Lock()
+	before := w.observedLocked()
 	w.link = link
 	w.markConnectedLocked()
-	w.dataVersion.Bump()
 	if !ok && ctx.Err() != nil {
+		changed := w.countLocked(before)
 		w.mu.Unlock()
-		w.changes.Notify(ctx, netcommAttrNetworks)
+		w.changes.Notify(ctx, changed...)
 		return false
 	}
 	if ok {
@@ -547,8 +550,9 @@ func (w *WiFiNetworkCommissioning) joinCommitted(ctx context.Context, target wif
 	}
 	w.lastNetworkID = bytes.Clone(target.ssid)
 	w.setStatusLocked(status)
+	changed := w.countLocked(before)
 	w.mu.Unlock()
-	w.changes.Notify(ctx, netcommAttrNetworks, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue)
+	w.changes.Notify(ctx, changed...)
 	return ok
 }
 

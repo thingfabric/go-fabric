@@ -906,9 +906,9 @@ func (c *Client) warnDropped(n int, kind string) {
 	}
 }
 
-// supported leaves out records this client cannot be sure to understand: the
-// ledger marks a change of meaning by the schema version, and only 0 is known
-// (supportedRecords, DclClient.ts:305-313).
+// supported filters by the schema version, of which this client knows 0 alone;
+// a record of another would be read wrongly (supportedRecords,
+// DclClient.ts:305-313).
 func supported[T any](c *Client, in []versioned[T], kind string) []T {
 	out := make([]T, 0, len(in))
 	for i := range in {

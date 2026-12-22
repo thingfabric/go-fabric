@@ -4,12 +4,11 @@
 package commissioner
 
 // A port of matter.js packages/node/test/node/PaseBleChannelCloseTest.ts at
-// effbe2151 (#4908, #4922): a PASE session over a commissioning channel
-// ends with the channel — at once while PASE runs, when the channel closed
-// while the session was created, and during the commissioning flow.
-// matter.js's SilentBleChannel is losingChannel; its ForwardingBleChannel,
-// a TCP channel to a mock device presented as BLE, is forwardingChannel, a
-// UDP manager to a node on loopback presented as a [Channel].
+// effbe2151 (#4908, #4922): no PASE session outlives its commissioning
+// channel, whether the channel goes during PASE, while the session is being
+// made, or in the commissioning flow. SilentBleChannel there is losingChannel
+// here, and ForwardingBleChannel, whose device is behind TCP, is
+// forwardingChannel, whose device is a node behind UDP on loopback.
 
 import (
 	"context"
@@ -36,8 +35,8 @@ import (
 // (matter.js BleChannelClosedError) it wraps btp.ErrDisconnected.
 var errBLEGone = fmt.Errorf("test: BLE channel closed: %w", btp.ErrDisconnected)
 
-// losingChannel takes the first PASE message, never answers and loses the
-// link as it sends it — matter.js's SilentBleChannel (:31-61).
+// losingChannel is a BLE link that is gone with the first message sent on it
+// (SilentBleChannel, PaseBleChannelCloseTest.ts:31-61).
 type losingChannel struct {
 	mgr       *exchange.Manager
 	closed    chan struct{}
@@ -67,9 +66,9 @@ func (c *losingChannel) Close(context.Context) error {
 	return nil
 }
 
-// forwardingChannel is a [Channel] whose manager speaks UDP to a node: a
-// complete PASE runs over a channel the test can declare lost —
-// matter.js's ForwardingBleChannel (:63-112).
+// forwardingChannel is a [Channel] to a real node, by UDP, so PASE succeeds;
+// the test says when the link is lost (ForwardingBleChannel,
+// PaseBleChannelCloseTest.ts:63-112).
 type forwardingChannel struct {
 	mgr       *exchange.Manager
 	peer      *net.UDPAddr
@@ -192,7 +191,7 @@ func TestPaseBleChannelClose(t *testing.T) {
 		// PASE that waits for the device fails on it instead.
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		_, err = c.Commission(ctx, Options{Fabric: fabric, Passcode: 20202021, Channel: ch, Timeout: 90 * time.Second})
+		_, err = c.Commission(ctx, Options{OnAttestationFailure: unjudged, Fabric: fabric, Passcode: 20202021, Channel: ch, Timeout: 90 * time.Second})
 		if !errors.Is(err, errBLEGone) {
 			t.Fatalf("Commission: %v, want the channel's close as the cause", err)
 		}
@@ -208,7 +207,7 @@ func TestPaseBleChannelClose(t *testing.T) {
 		t.Parallel()
 		// The link goes once PASE returned the session and the watch during
 		// PASE ended (Commissioner.afterPASE) — matter.js loses it in
-		// sessions.added (:229-233), as deterministic: the check after PASE
+		// sessions.added (PaseBleChannelCloseTest.ts:229-233), as deterministic: the check after PASE
 		// must refuse the session.
 		phase, err := commissionOverForwarding(t, nil, (*forwardingChannel).loseLink)
 		if !errors.Is(err, errBLEGone) {

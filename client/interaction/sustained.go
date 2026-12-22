@@ -680,7 +680,7 @@ func (c *Interaction) tracedAttempt(ctx context.Context, peer exchange.PeerAddre
 	ctx, sp := c.trace().Start(ctx, contract.SpanIMSubscribe, contract.SpanClient)
 	defer func() { endSubscribe(sp, sub, err) }()
 	traceSubscribeRequest(sp, req)
-	return c.subscribeOnce(ctx, sp, peer, req, floor, ceiling, opts, c.subs.AddPeer)
+	return c.subscribeOnce(ctx, sp, peer, req, floor, ceiling, opts, c.subs.addPeer)
 }
 
 // refreshed is the request its RefreshRequest hook rewrites, with the

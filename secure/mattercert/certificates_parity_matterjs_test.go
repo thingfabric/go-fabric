@@ -13,7 +13,6 @@ import (
 	"bytes"
 	"encoding/hex"
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 
@@ -164,7 +163,7 @@ func certificatesVerifyCases(t *testing.T, sets []certificatesSet) {
 			}
 			t.Run("verify operational certificate via ICAC and ROOT with fabricId in ica matching", func(t *testing.T) {
 				icac, noc := certificatesDecode(t, set.icacTLV), certificatesDecode(t, set.nocTLV)
-				icac.Subject.HasFabricID, icac.Subject.MatterFabricID = true, noc.Subject.MatterFabricID
+				icac.Subject = with(icac.Subject, DNFabricID, uint64(noc.Subject.FabricID()))
 				if err := checkICACShape(icac, noc); err != nil {
 					t.Fatalf("checkICACShape: %v", err)
 				}
@@ -172,7 +171,7 @@ func certificatesVerifyCases(t *testing.T, sets []certificatesSet) {
 			})
 			t.Run("verify operational certificate via ICAC and ROOT with fabricId in ica not matching", func(t *testing.T) {
 				icac, noc := certificatesDecode(t, set.icacTLV), certificatesDecode(t, set.nocTLV)
-				icac.Subject.HasFabricID, icac.Subject.MatterFabricID = true, noc.Subject.MatterFabricID+1
+				icac.Subject = with(icac.Subject, DNFabricID, uint64(noc.Subject.FabricID()+1))
 				err := checkICACShape(icac, noc)
 				if !errors.Is(err, ErrChainBroken) || !strings.Contains(err.Error(), "does not match") {
 					t.Fatalf("checkICACShape = %v, want the fabric id mismatch", err)
@@ -197,11 +196,11 @@ func TestCertificatesSpecialNocEncodingCases(t *testing.T) {
 		// The spread {...subject, caseAuthenticatedTags} keeps the
 		// subject's key order and appends the tags
 		// (CertificatesTest.ts:567-574).
-		noc.Subject.Order = slices.DeleteFunc(noc.Subject.Order, func(tag uint8) bool { return tag == dnTagMatterCASEAuth })
-		for range cats {
-			noc.Subject.Order = append(noc.Subject.Order, dnTagMatterCASEAuth)
+		ids := make([]uint64, len(cats))
+		for i, cat := range cats {
+			ids[i] = uint64(cat)
 		}
-		noc.Subject.CASEAuthTags = cats
+		noc.Subject = with(noc.Subject, DNCASEAuthTag, ids...)
 		return noc
 	}
 	t.Run("generates the correct ASN1 bytes with three different CASE Authenticated Tags", func(t *testing.T) {
@@ -261,7 +260,7 @@ func TestCertificatesDecodeicacificate(t *testing.T) {
 		},
 		notBefore: 699685567, notAfter: 1376043072,
 		rcacID: 12810112911095562305, icacID: 12810112911095562322,
-		keyUsage: KeyUsageKeyCertSign | keyUsageCRLSign,
+		keyUsage: KeyUsageKeyCertSign | KeyUsageCRLSign,
 	})
 }
 
@@ -282,13 +281,13 @@ func certificatesICACCase(t *testing.T, icacTLV string, want certificatesICAC) {
 			t.Errorf("signature = %x", c.Signature)
 		}
 		// issuer: { rcacId } and nothing else.
-		if is := c.Issuer; !is.HasRCACID || is.MatterRCACID != want.rcacID ||
-			is.HasICACID || is.HasNodeID || is.HasFabricID || len(is.CASEAuthTags) != 0 {
+		if is := c.Issuer; !is.Has(DNRCACID) || is.RCACID() != want.rcacID ||
+			is.Has(DNICACID) || is.Has(DNNodeID) || is.Has(DNFabricID) || len(is.CASEAuthTags()) != 0 {
 			t.Errorf("issuer = %+v", is)
 		}
 		// subject: { icacId } and nothing else.
-		if s := c.Subject; !s.HasICACID || s.MatterICACID != want.icacID ||
-			s.HasRCACID || s.HasNodeID || s.HasFabricID || len(s.CASEAuthTags) != 0 {
+		if s := c.Subject; !s.Has(DNICACID) || s.ICACID() != want.icacID ||
+			s.Has(DNRCACID) || s.Has(DNNodeID) || s.Has(DNFabricID) || len(s.CASEAuthTags()) != 0 {
 			t.Errorf("subject = %+v", s)
 		}
 		ext := c.Extensions
@@ -467,7 +466,7 @@ func certificatesRootFabricIDCases(t *testing.T, sets []certificatesSet) {
 			icac, nocRaw := certificatesHex(t, set.icacTLV), certificatesHex(t, set.nocTLV)
 			verifyWithRoot := func(fabricID datatype.FabricID) error {
 				root := certificatesDecode(t, set.rootTLV)
-				root.Subject.MatterFabricID, root.Subject.HasFabricID = fabricID, true
+				root.Subject = with(root.Subject, DNFabricID, uint64(fabricID))
 				v, err := NewVerifierFromCertificate(root)
 				if err != nil {
 					t.Fatalf("NewVerifierFromCertificate: %v", err)
@@ -475,10 +474,10 @@ func certificatesRootFabricIDCases(t *testing.T, sets []certificatesSet) {
 				_, err = v.Verify(nocRaw, icac)
 				return err
 			}
-			if err := verifyWithRoot(noc.Subject.MatterFabricID); err != nil {
+			if err := verifyWithRoot(noc.Subject.FabricID()); err != nil {
 				t.Errorf("fabricId in root matching: %v", err)
 			}
-			err := verifyWithRoot(noc.Subject.MatterFabricID + 1)
+			err := verifyWithRoot(noc.Subject.FabricID() + 1)
 			if !errors.Is(err, ErrChainBroken) || !strings.Contains(err.Error(), "FabricId in NoC certificate does not match the fabricId in the parent certificate") {
 				t.Errorf("fabricId in root not matching: err = %v, want the parent fabric id refusal", err)
 			}

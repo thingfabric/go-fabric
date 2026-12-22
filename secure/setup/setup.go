@@ -2,15 +2,15 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package setup encodes Matter Onboarding Payloads per Matter Core
-// Specification 1.5.1 §5.1 (Manual Pairing Code) and §5.7 (QR Code
-// Onboarding Payload).
+// Specification 1.6.1 §5.1.4 (Manual Pairing Code) and §5.1.3 (QR
+// Code).
 //
 // Two outputs:
 //
 //   - [QRCode] returns the "MT:..." string. The bytes are a 88-bit
 //     little-endian struct (version, vendor_id, product_id,
 //     custom_flow, discovery_caps, discriminator, passcode,
-//     padding) base38-encoded with the alphabet from §5.7.4.
+//     padding) base38-encoded with the alphabet from §5.1.3.1.
 //
 //   - [ManualCode] returns the 11-digit decimal code with a Verhoeff
 //     check digit at position 11. The 4-bit upper discriminator and
@@ -28,7 +28,7 @@ import (
 )
 
 // DiscoveryCaps is the bitmap exposed in the QR onboarding payload
-// (Matter §5.7.4 RendezvousInformation). A node advertises ON_NETWORK
+// (Matter §5.1.1.4). A node advertises ON_NETWORK
 // (bit 2), and BLE (bit 1) beside it when it has a BLE radio
 // (node.Network.GATT, ADR 0031); Soft-AP is not served.
 type DiscoveryCaps uint8
@@ -101,11 +101,11 @@ func (p Payload) Validate() error {
 // spelling there would be a copy of this package's own bit-width rule.
 const MaxDiscriminator = 0x0FFF
 
-// base38Alphabet is the 38-character set from Matter §5.7.4.
+// base38Alphabet is the 38-character set from Matter §5.1.3.1.
 const base38Alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-."
 
 // QRCode encodes p into the "MT:..." onboarding string per Matter
-// §5.7. Errors out when p fails Validate, and refuses what matter.js's
+// §5.1.3.1. Errors out when p fails Validate, and refuses what matter.js's
 // encoder refuses: a version other than 0 and an invalid passcode
 // (QrPairingCodeSchema.validate, PairingCodeSchema.ts:279-286 at
 // effbe2151, INVALID_PASSCODES :160-162). The vendor/product identity rules
@@ -184,7 +184,7 @@ func extraLen(e *Extra) int {
 	return len(e.Raw)
 }
 
-// base38Encode encodes b into Matter base38 per §5.7.4. Each pair of
+// base38Encode encodes b into Matter base38 per §5.1.3.1. Each pair of
 // input bytes produces 3 output characters; a trailing single byte
 // produces 2; an empty trailer produces nothing.
 func base38Encode(b []byte) string {

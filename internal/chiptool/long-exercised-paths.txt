@@ -163,7 +163,9 @@ internal/facadeseam/
 internal/hostcall/
 internal/idvalue/
 internal/inflight/
+internal/interactionseam/
 internal/metriclabel/
+internal/moved/
 internal/nodeseam/
 internal/observe/
 internal/ordered/
@@ -171,6 +173,7 @@ internal/outbox/
 internal/pairsignal/
 internal/portbind/
 internal/reportchunk/
+internal/restticker/
 internal/sealseam/
 internal/serialqueue/
 internal/serverlife/
@@ -185,3 +188,4 @@ internal/valueenc/
 internal/valuejson/
 internal/vocabseam/
 internal/wrapseam/
+internal/writetx/

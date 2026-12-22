@@ -43,7 +43,7 @@ type FabricAuthority struct {
 	// II, R2-P6-conc-1858 (c), ADR 0026 P6).
 	mu       sync.Mutex
 	rotateMu sync.Mutex
-	rotated  map[datatype.FabricIndex]bool // #rotatedFabricIndices (:57)
+	rotated  map[datatype.FabricIndex]bool // #rotatedFabricIndices (FabricAuthority.ts:57)
 	added    map[int]func(context.Context, *Fabric)
 	nextObs  int
 }
@@ -56,12 +56,12 @@ func NewFabricAuthority(c *ca.CA, log *slog.Logger) *FabricAuthority {
 	return &FabricAuthority{ca: c, log: log, rotated: map[datatype.FabricIndex]bool{}, added: map[int]func(context.Context, *Fabric){}}
 }
 
-// CA is the authority's certificate authority (:72-75).
+// CA is the authority's certificate authority (FabricAuthority.ts:80-82).
 func (a *FabricAuthority) CA() *ca.CA { return a.ca }
 
 // OnFabricAdded calls fn with every fabric [FabricAuthority.CreateFabric]
 // creates, after it was persisted — the fabricAdded observable
-// (:108-110, :170-171) — until the returned function is called. ctx is
+// (FabricAuthority.ts:119-121, :176) — until the returned function is called. ctx is
 // CreateFabric's without its cancellation: the fabric is persisted when fn
 // runs.
 func (a *FabricAuthority) OnFabricAdded(fn func(ctx context.Context, f *Fabric)) (unsubscribe func()) {
@@ -78,7 +78,7 @@ func (a *FabricAuthority) OnFabricAdded(fn func(ctx context.Context, f *Fabric))
 }
 
 // CreateFabric mints a new fabric under the authority's CA and saves it in
-// cfg.Store — createFabric (:119-173): our node id, the IPK, the admin
+// cfg.Store — createFabric (FabricAuthority.ts:130-179): our node id, the IPK, the admin
 // vendor id (reserved ones refused), the label, the NOC; then
 // fabricAdded. A store that holds a fabric already is an error and keeps
 // its record: the store holds one fabric, and replacing it would drop the
@@ -121,7 +121,7 @@ func (a *FabricAuthority) CreateFabric(ctx context.Context, cfg FabricConfig) (*
 	return f, nil
 }
 
-// DefaultFabric is the authority's fabric — defaultFabric (:84-104): the
+// DefaultFabric is the authority's fabric — defaultFabric (FabricAuthority.ts:84-107): the
 // fabric cfg.Store holds, its label set to cfg.Label, and, with rotateNOC,
 // its operational key rotated the first time this authority returns it
 // (a new key pair and a new NOC from the CA under the stored NOC's fabric
@@ -189,7 +189,7 @@ func (a *FabricAuthority) reissueNonCanonicalNOC(ctx context.Context, f *Fabric,
 		return f, nil
 	}
 	subject := noc.Subject
-	newNOC, err := a.ca.GenerateNOC(ctx, noc.PublicKey, subject.MatterFabricID, subject.MatterNodeID, slices.Clone(subject.CASEAuthTags))
+	newNOC, err := a.ca.GenerateNOC(ctx, noc.PublicKey, subject.FabricID(), subject.NodeID(), subject.CASEAuthTags())
 	if err != nil {
 		return nil, fmt.Errorf("commissioner: reissue NOC: %w", err)
 	}
@@ -217,10 +217,10 @@ func (a *FabricAuthority) reissueNonCanonicalNOC(ctx context.Context, f *Fabric,
 var errFabricExists = errors.New("commissioner: the store holds a fabric already; CreateFabric does not replace it")
 
 // ErrNodeIDChanged is a stored fabric whose NOC names another node than
-// the fabric's root node id: its key cannot be rotated (:190-193).
+// the fabric's root node id: its key cannot be rotated (FabricAuthority.ts:191-193).
 var ErrNodeIDChanged = errors.New("commissioner: cannot rotate the NOC because the node id changed")
 
-// rotate is #rotateFabricNocKey (:181-205): once per fabric index and
+// rotate is #rotateFabricNocKey (FabricAuthority.ts:181-205): once per fabric index and
 // authority.
 func (a *FabricAuthority) rotate(ctx context.Context, f *Fabric, cfg FabricConfig) (*Fabric, error) {
 	a.rotateMu.Lock()
@@ -236,7 +236,7 @@ func (a *FabricAuthority) rotate(ctx context.Context, f *Fabric, cfg FabricConfi
 		return nil, fmt.Errorf("commissioner: rotate NOC: %w", err)
 	}
 	subject := noc.Subject
-	if subject.MatterNodeID != f.RootNodeID {
+	if subject.NodeID() != f.RootNodeID {
 		return nil, fmt.Errorf("%w: fabric %d", ErrNodeIDChanged, f.FabricIndex)
 	}
 	random := cfg.Rand
@@ -251,12 +251,12 @@ func (a *FabricAuthority) rotate(ctx context.Context, f *Fabric, cfg FabricConfi
 	if err != nil {
 		return nil, err
 	}
-	newNOC, err := a.ca.GenerateNOC(ctx, pub, subject.MatterFabricID, subject.MatterNodeID, slices.Clone(subject.CASEAuthTags))
+	newNOC, err := a.ca.GenerateNOC(ctx, pub, subject.FabricID(), subject.NodeID(), subject.CASEAuthTags())
 	if err != nil {
 		return nil, err
 	}
 	bcfg := FabricConfig{
-		FabricID: subject.MatterFabricID, RootNodeID: f.RootNodeID, VendorID: f.RootVendorID,
+		FabricID: subject.FabricID(), RootNodeID: f.RootNodeID, VendorID: f.RootVendorID,
 		Label: f.CurrentLabel(), FabricIndex: f.FabricIndex, Logger: a.log,
 	}
 	rotated, err := buildFabric(a.ca, bcfg, f.IPK, key, newNOC)

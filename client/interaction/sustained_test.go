@@ -85,7 +85,7 @@ func TestSustainedSubscription(t *testing.T) {
 		if sub.ID() != 11 || sub.MaxInterval() != 30*time.Second || !sub.Active() {
 			t.Fatalf("id %d, max interval %v", sub.ID(), sub.MaxInterval())
 		}
-		if len(reg.Active()) != 1 || reg.GetPeer(sub.Peer(), 11) == nil {
+		if len(reg.Active()) != 1 || interaction.PeerSubscription(reg, sub.Peer(), 11) == nil {
 			t.Fatal("registration")
 		}
 
@@ -111,7 +111,7 @@ func TestSustainedSubscription(t *testing.T) {
 			t.Fatal("not done after Close")
 		}
 		<-closed
-		if len(closed) != 0 || reg.GetPeer(sub.Peer(), 12) != nil || len(reg.Active()) != 0 || sub.Active() {
+		if len(closed) != 0 || interaction.PeerSubscription(reg, sub.Peer(), 12) != nil || len(reg.Active()) != 0 || sub.Active() {
 			t.Fatal("state after Close")
 		}
 		mu.Lock()

@@ -76,8 +76,7 @@ func TestNetworkProfilesParity(t *testing.T) {
 		})
 		t.Run("a configured bdx margin overrides the default and reaches the sub-profiles", func(t *testing.T) {
 			n := NewNetworkProfiles(nil, nil, nil)
-			three := 3 * s
-			n.SetDefaults(ProfilesConfig{Conservative: &PartialLimits{BDXAdditionalMrpDelay: &three}})
+			n.SetDefaults(ProfilesConfig{Conservative: ProfileOverride{BDXAdditionalMrpDelay: To(3 * s)}})
 			c := get(t, n, "conservative")
 			if c.AdditionalMrpDelay != 1500*ms || c.Margins.BDX != 3*s {
 				t.Errorf("delay %v bdx %v", c.AdditionalMrpDelay, c.Margins.BDX)
@@ -91,24 +90,24 @@ func TestNetworkProfilesParity(t *testing.T) {
 		})
 		t.Run("a configured value overrides the default and propagates to sub-profiles", func(t *testing.T) {
 			p := NewNetworkProfiles(nil, nil, nil).Configure("custom", Limits{
-				ConcreteLimits: ConcreteLimits{Exchanges: 4, AdditionalMrpDelay: durationPtr(3 * s)},
-				Connect:        &ConcreteLimits{Exchanges: 1},
-			}, nil)
+				ConcreteLimits: ConcreteLimits{Exchanges: 4, AdditionalMrpDelay: To(3 * s)},
+				Connect:        To(ConcreteLimits{Exchanges: 1}),
+			})
 			if p.AdditionalMrpDelay != 3*s || p.Connect.AdditionalMrpDelay != 3*s {
 				t.Errorf("delay %v connect %v", p.AdditionalMrpDelay, p.Connect.AdditionalMrpDelay)
 			}
 		})
 		t.Run("a sub-profile may override the inherited value", func(t *testing.T) {
 			p := NewNetworkProfiles(nil, nil, nil).Configure("custom2", Limits{
-				ConcreteLimits: ConcreteLimits{Exchanges: 4, AdditionalMrpDelay: durationPtr(3 * s)},
-				Connect:        &ConcreteLimits{Exchanges: 1, AdditionalMrpDelay: durationPtr(0)},
-			}, nil)
+				ConcreteLimits: ConcreteLimits{Exchanges: 4, AdditionalMrpDelay: To(3 * s)},
+				Connect:        To(ConcreteLimits{Exchanges: 1, AdditionalMrpDelay: To(time.Duration(0))}),
+			})
 			if p.AdditionalMrpDelay != 3*s || p.Connect.AdditionalMrpDelay != 0 {
 				t.Errorf("delay %v connect %v", p.AdditionalMrpDelay, p.Connect.AdditionalMrpDelay)
 			}
 		})
 		t.Run("defaults to zero when neither limits nor parent specify a value", func(t *testing.T) {
-			p := NewNetworkProfiles(nil, nil, nil).Configure("custom3", Limits{ConcreteLimits: ConcreteLimits{Exchanges: 4}}, nil)
+			p := NewNetworkProfiles(nil, nil, nil).Configure("custom3", Limits{ConcreteLimits: ConcreteLimits{Exchanges: 4}})
 			if p.AdditionalMrpDelay != 0 {
 				t.Errorf("delay %v", p.AdditionalMrpDelay)
 			}
@@ -118,9 +117,8 @@ func TestNetworkProfilesParity(t *testing.T) {
 		t.Parallel()
 		t.Run("layers successive assignments instead of resetting to static templates", func(t *testing.T) {
 			n := NewNetworkProfiles(nil, nil, nil)
-			two, three := 2*s, 3*s
-			n.SetDefaults(ProfilesConfig{Fast: &PartialLimits{PartialConcreteLimits: PartialConcreteLimits{AdditionalMrpDelay: &two}}})
-			n.SetDefaults(ProfilesConfig{Thread: &PartialLimits{PartialConcreteLimits: PartialConcreteLimits{AdditionalMrpDelay: &three}}})
+			n.SetDefaults(ProfilesConfig{Fast: ProfileOverride{LimitsOverride: LimitsOverride{AdditionalMrpDelay: To(2 * s)}}})
+			n.SetDefaults(ProfilesConfig{Thread: ProfileOverride{LimitsOverride: LimitsOverride{AdditionalMrpDelay: To(3 * s)}}})
 			fast, _ := n.Get("fast")
 			thread, _ := n.Get("thread")
 			if fast.AdditionalMrpDelay != 2*s || thread.AdditionalMrpDelay != 3*s {
@@ -139,6 +137,39 @@ func TestNetworkProfilesParity(t *testing.T) {
 			}
 		})
 	})
+}
+
+// TestNetworkProfilesOverride: an override changes what it gives and leaves
+// the rest, a sub-profile the template lacks is made of what is given for
+// it, a value given as zero counts as given, and every template id is
+// reached.
+func TestNetworkProfilesOverride(t *testing.T) {
+	t.Parallel()
+	n := NewNetworkProfiles(nil, nil, nil)
+	n.SetDefaults(ProfilesConfig{
+		Fast:   ProfileOverride{Connect: LimitsOverride{Exchanges: To(3)}},
+		Thread: ProfileOverride{LimitsOverride: LimitsOverride{Delay: To(time.Duration(0))}, Connect: LimitsOverride{Timeout: To(5 * time.Second)}},
+	})
+	if want := (Limits{
+		ConcreteLimits: ConcreteLimits{Exchanges: 200, AdditionalMrpDelay: To(time.Duration(0))},
+		Connect:        To(ConcreteLimits{Exchanges: 3}),
+	}); n.defaults.Fast != want {
+		t.Errorf("fast %+v, want %+v", n.defaults.Fast, want)
+	}
+	want := ConservativeLimits()
+	want.Delay = 0
+	want.Connect = To(ConcreteLimits{Exchanges: 4, Timeout: 5 * time.Second})
+	if n.defaults.Thread != want {
+		t.Errorf("thread %+v, want %+v", n.defaults.Thread, want)
+	}
+	if n.defaults.Conservative != ConservativeLimits() || n.defaults.WiFi != DefaultTemplates().WiFi {
+		t.Error("a template no override names has changed")
+	}
+	for _, id := range []string{NetworkFast, NetworkWiFi, NetworkThread, NetworkConservative, NetworkUnknown, NetworkUnlimited, NetworkICDLit} {
+		if p, err := n.Get(id); err != nil || p.ID != id {
+			t.Errorf("%s: %+v, %v", id, p, err)
+		}
+	}
 }
 
 // TestNetworkProfilesForMedium is NetworkProfiles.forPeer's selection

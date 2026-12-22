@@ -216,9 +216,8 @@ func parseHexBytes(s, where string, expectedLen int) ([]byte, error) {
 
 var rloc16String = regexp.MustCompile(`^(?:0x[0-9a-fA-F]{1,4}|\d{1,5})$`)
 
-// parseRloc16 reads an RLOC16 as either generation of the OTBR writes it,
-// before 2024 as a number and since then as "0x4800"; false for anything else
-// (parseHexBytes.ts:33-47).
+// parseRloc16 reads an RLOC16 from old and new border routers: since 2024 it
+// is a string such as "0x4800", no longer a number (parseHexBytes.ts:33-47).
 func parseRloc16(raw json.RawMessage) (uint16, bool) {
 	s, ok := asString(raw)
 	if !ok {

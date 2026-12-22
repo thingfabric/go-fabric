@@ -96,6 +96,7 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 // ones it stored, under ctx.
 func (s *Server) setState(ctx context.Context, tx *changetx.Tx, set map[datatype.AttributeID]bool, areas []sa.AreaStruct, mapList []sa.MapStruct, selected []uint32, current *uint32, progress []sa.ProgressStruct) error {
 	s.mu.Lock()
+	before := s.observedLocked()
 	oldAreas, oldMaps, oldSelected, oldCurrent, oldProgress := s.areas, s.maps, s.selected, s.current, s.progress
 	steps := []struct {
 		id    datatype.AttributeID
@@ -108,7 +109,6 @@ func (s *Server) setState(ctx context.Context, tx *changetx.Tx, set map[datatype
 		{sa.AttrCurrentArea, func() error { return s.checkCurrent(current) }, func() { s.current = clonePtr(current) }},
 		{sa.AttrProgress, func() error { return s.checkProgress(progress) }, func() { s.progress = deepcopy.Each(progress) }},
 	}
-	var changed []datatype.AttributeID
 	for _, st := range steps {
 		if !set[st.id] {
 			continue
@@ -119,13 +119,10 @@ func (s *Server) setState(ctx context.Context, tx *changetx.Tx, set map[datatype
 			return err
 		}
 		st.store()
-		changed = append(changed, st.id)
 	}
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	if len(changed) > 0 {
-		slices.Sort(changed)
-		s.changed(ctx, tx, changed...)
-	}
+	s.changed(ctx, tx, changed...)
 	return nil
 }
 

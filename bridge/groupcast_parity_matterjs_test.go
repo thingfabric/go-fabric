@@ -270,9 +270,9 @@ func checkGroupcastAttributeFixture(t *testing.T, f groupcastWireFixture) {
 		if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 			t.Fatal(err)
 		}
-		v := make([]mattercore.GroupInfoMapStruct, 0, len(fx))
+		v := make([]gkmdef.GroupInfoMapStruct, 0, len(fx))
 		for _, e := range fx {
-			v = append(v, mattercore.GroupInfoMapStruct{GroupID: e.GroupID, Endpoints: e.Endpoints, GroupName: e.GroupName, FabricIndex: e.FabricIndex})
+			v = append(v, gkmdef.GroupInfoMapStruct{GroupId: e.GroupID, Endpoints: e.Endpoints, GroupName: e.GroupName, FabricIndex: e.FabricIndex})
 		}
 		if got := encodeValue(t, v); got != f.BytesHex {
 			t.Fatalf("encoded %s\n  matter.js %s", got, f.BytesHex)
@@ -426,7 +426,7 @@ func nullableOf[T any](p *T) spec.Nullable[T] {
 // (bridge/testdata/groupcast-wire-fixtures.json) without its name.
 func TestGroupTableEntryWithoutNameLeavesTheFieldOut(t *testing.T) {
 	t.Parallel()
-	v := []mattercore.GroupInfoMapStruct{{GroupID: 7, Endpoints: []datatype.EndpointNumber{1}, FabricIndex: 1}}
+	v := []gkmdef.GroupInfoMapStruct{{GroupId: 7, Endpoints: []datatype.EndpointNumber{1}, FabricIndex: 1}}
 	if got, want := encodeValue(t, v), "1615240107360204011824fe011818"; got != want {
 		t.Errorf("encoded %s, want %s", got, want)
 	}

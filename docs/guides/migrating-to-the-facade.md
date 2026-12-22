@@ -788,7 +788,7 @@ is neither built in (`attestation.KnownCDSigner`: the CSA's five, 001–005, and
 one for tests) nor in the trust store with a certificate of the CSA's fails with the error `attestation.CdSignerUnknown`. A policy
 (`attestation.Policy.Decide`) or a test that looked for
 `CdSignerVerificationSkipped` looks for `CdSignerUnknown`; a
-`StaticStore` whose `CDSigners` held only the test CD signer can drop the
+`StaticStore` whose CD signers were only the test CD signer can drop the
 entry. New refusals a policy may see: `DacFormatInvalid`,
 `PaiFormatInvalid`, `CertificationDeclarationFormatInvalid` and
 `OfficialCdSignedByTestSigner`.

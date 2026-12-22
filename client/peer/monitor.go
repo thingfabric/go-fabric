@@ -209,6 +209,7 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 		return true
 	}
 	current := s.Route().AddrPort()
+	current = netip.AddrPortFrom(named(current.Addr()), current.Port())
 	discovered := unicastDestinations(p.service.Addresses())
 	log := p.log.With(slog.String("reason", reason.String()), slog.String("address", current.String()))
 	if p.icdAwaited() {

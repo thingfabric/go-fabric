@@ -9,10 +9,12 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller/internal/updates"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 )
 
 // ArmerObserver is the reboot armer's test seam (armerObserver, ota.go).
@@ -86,7 +88,10 @@ func OTAProviderDone(c *Controller) <-chan struct{} {
 // ServedRequestsBlocked reports whether c's client stack no longer
 // dispatches requests for the endpoints c serves. Take it before Close,
 // which drops the subscriptions.
-func ServedRequestsBlocked(c *Controller) func() bool { return c.subs.IsBlocked }
+func ServedRequestsBlocked(c *Controller) func() bool {
+	blocked := interactionseam.Blocked.(func(*interaction.Subscriptions) bool) //nolint:forcetypeassert // the seam's type
+	return func() bool { return blocked(c.subs) }
+}
 
 // UpdateManager is c's update manager, beside the host's facade
 // (SoftwareUpdates): a test reads what the provider asks it.

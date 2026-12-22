@@ -333,9 +333,9 @@ func (m *Manager) targetOfLocked(p exchange.PeerAddress, vid datatype.VendorID, 
 	return 0, false
 }
 
-// dequeueLocked takes the entry out; whoever drops one does it here, so an
-// announcement or a startUp suppression cannot outlive its entry. kind, if not
-// 0, is the event for the peer, with err. m.mu is held.
+// dequeueLocked is the one place an entry is taken out, so that its
+// announcement and startUp suppression always go too. kind, if not 0, is
+// reported for the peer, with err. m.mu is held.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:525-537
 // at effbe2151 (#dequeue).
@@ -348,9 +348,8 @@ func (m *Manager) dequeueLocked(e *queueEntry, kind softwareupdate.UpdateEventKi
 	}
 }
 
-// abortAnnouncementLocked ends a running announcement of the entry early;
-// its result is ignored anyway (#abortAnnouncement,
-// SoftwareUpdateManager.ts:590-593 at effbe2151).
+// abortAnnouncementLocked cancels the entry's announcement, if one is running
+// (#abortAnnouncement, SoftwareUpdateManager.ts:590-593 at effbe2151).
 func (m *Manager) abortAnnouncementLocked(e *queueEntry) {
 	if e.announcement != nil {
 		e.announcement.abort(errAnnouncementAborted)

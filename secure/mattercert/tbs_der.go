@@ -22,10 +22,7 @@ package mattercert
 import (
 	"crypto/elliptic"
 	"encoding/asn1"
-	"encoding/binary"
-	"encoding/hex"
 	"fmt"
-	"strings"
 	"time"
 )
 
@@ -147,130 +144,16 @@ var x520AttributeTypes = [...]int{3, 4, 5, 6, 7, 8, 10, 11, 12, 41, 42, 43, 44, 
 // packages/protocol/src/certificate/kinds/DistinguishedName.ts:489-583 at
 // effbe2151 (distinguishedNameToAsn1 and rdnToAsn1 with the X520 encoders,
 // packages/general/src/crypto/X520.ts:28-79).
-func standardDNAttribute(tag uint8) (oid asn1.ObjectIdentifier, asn1Tag int, ok bool) {
+func standardDNAttribute(tag DNTag) (oid asn1.ObjectIdentifier, asn1Tag int, ok bool) {
 	switch {
-	case tag == dnTagStandardLast:
+	case tag == dnStandardLast:
 		return oidDomainComponent, asn1.TagIA5String, true
-	case tag >= dnTagStandardFirst && tag < dnTagStandardLast:
-		return asn1.ObjectIdentifier{2, 5, 4, x520AttributeTypes[tag-dnTagStandardFirst]}, asn1.TagUTF8String, true
-	case tag >= dnTagPrintableFirst && tag <= dnTagPrintableLast:
-		return asn1.ObjectIdentifier{2, 5, 4, x520AttributeTypes[tag-dnTagPrintableFirst]}, asn1.TagPrintableString, true
+	case tag >= dnStandardFirst && tag < dnStandardLast:
+		return asn1.ObjectIdentifier{2, 5, 4, x520AttributeTypes[tag-dnStandardFirst]}, asn1.TagUTF8String, true
+	case tag >= dnPrintableFirst && tag <= dnPrintableLast:
+		return asn1.ObjectIdentifier{2, 5, 4, x520AttributeTypes[tag-dnPrintableFirst]}, asn1.TagPrintableString, true
 	}
 	return nil, 0, false
-}
-
-// buildDN encodes a Matter Distinguished Name as an X.509 RDNSequence
-// — a SEQUENCE OF SET OF AttributeTypeAndValue. Matter §6.5.6.3 places
-// each attribute in its own SET (one attribute per RDN), so we emit
-// one SET per present field.
-//
-// Matter IDs 64-bit are uppercase hex (16 chars). The 32-bit
-// case-authenticated-tags are uppercase hex (8 chars). The standard
-// X.520 attributes go out in their arrival position with their own string
-// type ([standardDNAttribute]) — matter.js
-// packages/protocol/src/certificate/kinds/DistinguishedName.ts:489-583 at
-// effbe2151 (distinguishedNameToAsn1, the arrival order by encodedRdnsOf,
-// :494); they used to be left out, which
-// failed every chain whose DNs carry them (Google's roots).
-func buildDN(dn DistinguishedName) []asn1.RawValue {
-	var rdns []asn1.RawValue
-	emitValue := func(oid asn1.ObjectIdentifier, value asn1.RawValue) {
-		attr := rdnAttribute{Type: oid, Value: value}
-		// SET OF AttributeTypeAndValue — single attribute, but still
-		// in a SET container per RFC 5280.
-		raw, err := asn1.Marshal(attr)
-		if err != nil {
-			// invariant: buildDN encodes the bridge's own hex identifiers
-			// and, as a RawValue whose bytes asn1.Marshal copies without
-			// looking at them, a peer's attribute strings into a fixed
-			// rdnAttribute shape, so a marshal failure here can only be a
-			// code defect (e.g. a bad OID), not remote-triggerable.
-			panic(fmt.Sprintf("matter cert: buildDN attr marshal: %v", err))
-		}
-		set := asn1.RawValue{
-			Class:      asn1.ClassUniversal,
-			Tag:        asn1.TagSet,
-			IsCompound: true,
-			Bytes:      raw,
-		}
-		setBytes, err := asn1.Marshal(set)
-		if err != nil {
-			// invariant: same reasoning as the attr marshal above — set
-			// wraps bytes we just produced ourselves.
-			panic(fmt.Sprintf("matter cert: buildDN set marshal: %v", err))
-		}
-		var setRaw asn1.RawValue
-		if _, err := asn1.Unmarshal(setBytes, &setRaw); err != nil {
-			// invariant: re-unmarshalling bytes this function marshalled
-			// two lines above; a failure here means asn1.Marshal itself
-			// produced non-round-trippable output, not a remote input
-			// problem.
-			panic(fmt.Sprintf("matter cert: buildDN set re-unmarshal: %v", err))
-		}
-		rdns = append(rdns, setRaw)
-	}
-	emit := func(oid asn1.ObjectIdentifier, value string) {
-		emitValue(oid, asn1.RawValue{Class: asn1.ClassUniversal, Tag: asn1.TagUTF8String, Bytes: []byte(value)})
-	}
-	// Walk the DN in the original TLV arrival order — matter.js's
-	// `Object.entries(data).forEach(...)` iterates insertion order
-	// and a re-ordered DN produces a different TBS-DER, so this
-	// loop is part of signature-verification correctness, not just
-	// canonicalisation.
-	//
-	// A DN built by hand without Order takes the order [Encode] writes it
-	// in, every attribute included: a TBS that left one out, or ordered
-	// them differently, would not be the certificate's.
-	order := dn.Order
-	if len(order) == 0 {
-		order = canonicalDNOrder(&dn)
-	}
-	catIdx, attrIdx := 0, 0
-	for _, tag := range order {
-		switch tag {
-		case dnTagMatterRCACID:
-			emit(oidMatterRCACID, hex16(dn.MatterRCACID))
-		case dnTagMatterICACID:
-			emit(oidMatterICACID, hex16(dn.MatterICACID))
-		case dnTagMatterNodeID:
-			emit(oidMatterNodeID, hex16(uint64(dn.MatterNodeID)))
-		case dnTagMatterFabricID:
-			emit(oidMatterFabricID, hex16(uint64(dn.MatterFabricID)))
-		case dnTagMatterVVSID:
-			emit(oidMatterVVSID, hex16(dn.MatterVVSID))
-		case dnTagMatterFirmwareSignID:
-			emit(oidMatterFirmwareSigningID, hex16(dn.MatterFirmwareSigningID))
-		case dnTagMatterCASEAuth:
-			if catIdx < len(dn.CASEAuthTags) {
-				emit(oidMatterCASEAuthTag, hex8(dn.CASEAuthTags[catIdx]))
-				catIdx++
-			}
-		default:
-			// A standard X.520 attribute in its arrival position; decodeDN
-			// collected Attributes in the same sequence as Order.
-			if oid, asn1Tag, ok := standardDNAttribute(tag); ok && attrIdx < len(dn.Attributes) {
-				emitValue(oid, asn1.RawValue{Class: asn1.ClassUniversal, Tag: asn1Tag, Bytes: []byte(dn.Attributes[attrIdx].Value)})
-				attrIdx++
-			}
-		}
-	}
-	return rdns
-}
-
-// hex16 returns an uppercase 16-character hex string of v (Matter §6.5.6.1
-// uses 16-char hex for 64-bit attributes).
-func hex16(v uint64) string {
-	var b [8]byte
-	binary.BigEndian.PutUint64(b[:], v)
-	return strings.ToUpper(hex.EncodeToString(b[:]))
-}
-
-// hex8 returns an uppercase 8-character hex string of v (32-bit CASE
-// authenticated tag).
-func hex8(v uint32) string {
-	var b [4]byte
-	binary.BigEndian.PutUint32(b[:], v)
-	return strings.ToUpper(hex.EncodeToString(b[:]))
 }
 
 // validityWindow is the X.509 Validity SEQUENCE per RFC 5280 §4.1.2.5.
@@ -328,12 +211,12 @@ func buildTBS(c *Certificate, serial []byte) (tbsCertificate, error) {
 		Parameters: asn1.RawValue{}, // ECDSA AlgorithmIdentifier carries no parameters
 	}
 
-	issuerRaw, err := wrapDN(buildDN(c.Issuer))
+	issuerRaw, err := dnToDER(c.Issuer)
 	if err != nil {
 		return tbs, fmt.Errorf("issuer: %w", err)
 	}
 	tbs.Issuer = issuerRaw
-	subjectRaw, err := wrapDN(buildDN(c.Subject))
+	subjectRaw, err := dnToDER(c.Subject)
 	if err != nil {
 		return tbs, fmt.Errorf("subject: %w", err)
 	}
@@ -373,20 +256,6 @@ func buildTBS(c *Certificate, serial []byte) (tbsCertificate, error) {
 	}
 	tbs.Extensions = exts
 	return tbs, nil
-}
-
-// wrapDN takes the per-RDN raw values and wraps them into the X.509
-// Name SEQUENCE OF.
-func wrapDN(rdns []asn1.RawValue) (asn1.RawValue, error) {
-	body, err := asn1.Marshal(rdns)
-	if err != nil {
-		return asn1.RawValue{}, fmt.Errorf("dn marshal: %w", err)
-	}
-	var raw asn1.RawValue
-	if _, err := asn1.Unmarshal(body, &raw); err != nil {
-		return asn1.RawValue{}, fmt.Errorf("dn re-unmarshal: %w", err)
-	}
-	return raw, nil
 }
 
 // extension is one X.509 v3 Extension SEQUENCE.

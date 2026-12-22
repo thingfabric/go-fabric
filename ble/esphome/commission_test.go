@@ -152,7 +152,7 @@ func pairOverBLE(t *testing.T, key string, discover bool) {
 	if err := site.Run(ctx, func(ctx context.Context) error {
 		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{
 			BLE: newCentral(t, key, discover, p), WiFi: &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
-			OnAttestationFailure: attestation.Accept(),
+			OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 		})
 		return err
 	}); err != nil {

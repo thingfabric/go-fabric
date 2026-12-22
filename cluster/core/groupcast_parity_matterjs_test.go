@@ -485,7 +485,7 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 	t.Run("a Groups-cluster group kept sender-only keeps its policy", func(t *testing.T) {
 		t.Parallel()
 		f := setup(t)
-		if _, err := f.gkm.MatterInvoke(admin, 0x00, keySetWrite(core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: testKey, EpochStartTime0: 5})); err != nil {
+		if _, err := f.gkm.MatterInvoke(admin, 0x00, keySetWrite(keySet{GroupKeySetID: 7, EpochKey0: testKey, EpochStartTime0: 5})); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := f.gkm.MatterWrite(admin, 0, []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 1}, {GroupId: 2, GroupKeySetId: 1}, {GroupId: 0x10, GroupKeySetId: 7}}); err != nil {
@@ -583,7 +583,7 @@ func TestGroupcastUpdateKeyAndAuxiliaryACLParityMatterJS(t *testing.T) {
 	// A legacy group keeps the PerGroup default when the flag is set
 	// ("keeps the feature-aware mcastAddrPolicy default on a legacy-only
 	// group").
-	if _, err := f.gkm.MatterInvoke(admin, 0x00, keySetWrite(core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: testKey, EpochStartTime0: 5})); err != nil {
+	if _, err := f.gkm.MatterInvoke(admin, 0x00, keySetWrite(keySet{GroupKeySetID: 7, EpochKey0: testKey, EpochStartTime0: 5})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.gkm.MatterWrite(admin, 0, []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 2}, {GroupId: 0x10, GroupKeySetId: 7}}); err != nil {
@@ -1062,14 +1062,14 @@ func (f *gcFixture) keyMap(t *testing.T, fabric datatype.FabricIndex) []gkmdef.G
 }
 
 // groupTable is the fabric's GroupKeyManagement GroupTable.
-func (f *gcFixture) groupTable(t *testing.T, fabric datatype.FabricIndex) []core.GroupInfoMapStruct {
+func (f *gcFixture) groupTable(t *testing.T, fabric datatype.FabricIndex) []gkmdef.GroupInfoMapStruct {
 	t.Helper()
 	v, ok := f.gkm.MatterRead(as(fabric, 5), 0x0001)
 	if !ok {
 		t.Fatal("GroupTable unreadable")
 	}
-	var out []core.GroupInfoMapStruct
-	for _, e := range v.([]core.GroupInfoMapStruct) {
+	var out []gkmdef.GroupInfoMapStruct
+	for _, e := range v.([]gkmdef.GroupInfoMapStruct) {
 		if e.FabricIndex == fabric {
 			out = append(out, e)
 		}
@@ -1349,7 +1349,7 @@ func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 		}
 		name := func() string {
 			for _, e := range f.groupTable(t, 1) {
-				if e.GroupID == 0x0300 && e.GroupName != nil {
+				if e.GroupId == 0x0300 && e.GroupName != nil {
 					return *e.GroupName
 				}
 			}
@@ -1412,7 +1412,7 @@ func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 		if ok, _ := f.mgr.HasKeyMapping(ctx, 1, 0x0002); ok {
 			t.Error("the unmapped group 2 reappeared in the operational key map")
 		}
-		if !slices.ContainsFunc(f.groupTable(t, 1), func(e core.GroupInfoMapStruct) bool { return e.GroupID == 0x0002 }) {
+		if !slices.ContainsFunc(f.groupTable(t, 1), func(e gkmdef.GroupInfoMapStruct) bool { return e.GroupId == 0x0002 }) {
 			t.Error("the unmapped group lost its endpoints")
 		}
 	})
@@ -1464,7 +1464,7 @@ func TestGroupcastEndpointMirrorParityMatterJS(t *testing.T) {
 		f := newGCFixture(t, 1)
 		f.join(admin, t, ianaReq(0x0103, []datatype.EndpointNumber{1, 2}, true))
 		table := f.groupTable(t, 1)
-		if len(table) != 1 || table[0].GroupID != 0x0103 || !slices.Equal(slices.Sorted(slices.Values(table[0].Endpoints)), []datatype.EndpointNumber{1, 2}) {
+		if len(table) != 1 || table[0].GroupId != 0x0103 || !slices.Equal(slices.Sorted(slices.Values(table[0].Endpoints)), []datatype.EndpointNumber{1, 2}) {
 			t.Errorf("GroupTable %+v, want group 0x0103 on [1 2]", table)
 		}
 		entries, err := f.mgr.GroupTable(context.Background(), 1)

@@ -248,11 +248,10 @@ func checkWindowAdvertised(th *goTH, w *cadminWindow, timeout time.Duration) err
 	return nil
 }
 
-// openWindowChecked is openWindowChecked (tc-cadmin-support.ts:417-457): it
-// opens a window for CW_DURATION_SECONDS and holds the daemon's log to that.
-// The result has the code the next commissioner needs, the one of the window's
-// fresh passcode or, for a basic window, the one the device came with
-// (thQrPayload).
+// openWindowChecked is openWindowChecked (tc-cadmin-support.ts:417-457). Its
+// result carries the code to join by: for an enhanced window the one with its
+// new passcode, otherwise the device's own (thQrPayload). The daemon's log
+// must show the window and CW_DURATION_SECONDS.
 func openWindowChecked(th *goTH, opener *client.Node, basic bool, who string) (cadminWindow, error) {
 	from := mark(th)
 	ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
@@ -309,7 +308,7 @@ func commissionThrough(th *goTH, r *cadminRole, label, who, code string, subscri
 	from := mark(th)
 	ctx, cancel := context.WithTimeout(th.ctx, 2*time.Minute)
 	defer cancel()
-	opts := gocontroller.PairOptions{OnAttestationFailure: attestation.Accept()}
+	opts := gocontroller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}}
 	if !subscribe {
 		off := false
 		opts.AutoSubscribe = &off
@@ -355,9 +354,8 @@ func describeFabricEntries(fs []operationalcredentials.FabricDescriptorStruct) s
 	return strings.Join(parts, ", ")
 }
 
-// controllerFabric is ControllerFabric (tc-cadmin-support.ts:555-567): the
-// controller's fabric as the device numbers it, and as DNS-SD names the device
-// on it.
+// controllerFabric is ControllerFabric (tc-cadmin-support.ts:555-567): by
+// index it is found in the Fabrics list, by instance name on DNS-SD.
 type controllerFabric struct {
 	index    uint8
 	instance string
@@ -371,9 +369,9 @@ func controllerFabricOf(th *goTH, r *cadminRole) (controllerFabric, error) {
 	return controllerFabric{index: uint8(v.El.Uint), instance: r.instance()}, nil //nolint:gosec // a fabric index
 }
 
-// checkFabricList is checkFabricList (tc-cadmin-support.ts:576-616): no fabric
-// is missing and none too many, and each entry is really the controller's: its
-// operational instance name can be computed from the entry.
+// checkFabricList is checkFabricList (tc-cadmin-support.ts:576-616). Each of
+// the expected fabrics is recognised by the instance name its entry gives; one
+// left over on either side fails.
 func checkFabricList(th *goTH, reader *client.Node, who string, expected map[string]controllerFabric) error {
 	fabrics, err := fabricEntries(th, reader)
 	if err != nil {
@@ -530,7 +528,7 @@ func windowLifetime(th *goTH, w cadminWindow) error {
 // requireRefused is requireRefused (tc-cadmin-window-support.ts:244-281) and
 // TC-CADMIN-1.1/1.2 step 11 (tc-cadmin-support.ts:1368-1407). Two things must
 // be so. The commissioner gives up within ABSENT_DEVICE_GIVE_UP
-// (isGiveUpOrRefusedPase, tc-cadmin-support.ts:286-289, over
+// (isGiveUpOrRefusedPase, tc-cadmin-support.ts:286-288, over
 // isCommissioningGiveUp, tc-dd-support.ts:1486-1496): in matter.js a
 // DiscoveryError or a DiscoveryAggregateError, here gocontroller.ErrNoDevice
 // when there was no candidate, or the PASE step reported failed when there was
@@ -566,10 +564,10 @@ func requireRefused(th *goTH, r *cadminRole, label, who string, w cadminWindow) 
 }
 
 // noRecordOrNoPase is noRecordOrNoPase with eitherNoRecordOrNoPase
-// (tc-cadmin-support.ts:262-318 at effbe2151): one of the two is enough, the
-// window's record gone within the probe or no PASE in the TH's log since the
-// mark. The former counts only if checkWindowAdvertised saw the record before.
-// An error names both.
+// (tc-cadmin-support.ts:262-318 at effbe2151). It takes either sign of a shut
+// window: no PASE in the TH's log since the mark, or no record on DNS-SD,
+// provided checkWindowAdvertised saw one before. The error has both
+// observations.
 func noRecordOrNoPase(th *goTH, w cadminWindow, from int) error {
 	absenceErr := th.commissionableAbsent(w.discriminator, th.dut.info.port, w.advertised, noRecordProbe)
 	noRecord := absenceErr == nil
@@ -589,7 +587,7 @@ func noRecordOrNoPase(th *goTH, w cadminWindow, from int) error {
 // with the pairing's progress reported to progress (nil: none).
 func (th *goTH) pairWith(ctx context.Context, c *gocontroller.Controller, code string, progress func(gocontroller.PairingStep)) (*client.Node, error) {
 	off := false
-	opts := gocontroller.PairOptions{AutoSubscribe: &off, OnAttestationFailure: attestation.Accept()}
+	opts := gocontroller.PairOptions{AutoSubscribe: &off, OnAttestationFailure: attestation.Policy{On: attestation.Accept}}
 	if progress != nil {
 		opts.Progress = func(_ context.Context, step gocontroller.PairingStep) { progress(step) }
 	}
@@ -1131,8 +1129,8 @@ func caseCADMIN118() goCertCase {
 				if err != nil {
 					return err
 				}
-				// removeFabricResponseFailure (tc-cadmin-support.ts:198-211): StatusCode Ok, and a
-				// fabricIndex it carries names the removed fabric.
+				// removeFabricResponseFailure (tc-cadmin-support.ts:198-211):
+				// a success that is about another fabric is none.
 				if st, ok := structField(r.Fields, 0); !ok || st.El.Uint != 0 {
 					return fmt.Errorf("RemoveFabric did not answer with success: NOCResponse statusCode is %s, not Ok", describeNode(st))
 				}

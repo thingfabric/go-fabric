@@ -74,7 +74,7 @@ func commissionableTarget(discriminator uint16) string {
 // of the daemon for the discriminator.
 var errNoCommissionableRecord = errors.New("no commissionable record")
 
-// assertAbsenceCheck is assertProbeOptions (mdns-probe.ts:372-388): it refuses
+// assertAbsenceCheck is assertProbeOptions (mdns-probe.ts:372-387): it refuses
 // an absence check with less than mdnsMinAbsenceWindow, or without the
 // mdnsControl for its target.
 func assertAbsenceCheck(target string, control *mdnsControl, d time.Duration) error {

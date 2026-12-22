@@ -78,7 +78,7 @@ func TestWhichPAAIsAccepted(t *testing.T) {
 				got = accepted
 			}
 			for _, fd := range result.Findings {
-				if fd.Check == attestation.TrustedAsTestCertificate && strings.HasPrefix(fd.Message, "PAA ") {
+				if fd.Check == attestation.TrustedAsTestCertificate && strings.HasPrefix(fd.Message, "The root ") {
 					got = refused
 				}
 			}
@@ -90,9 +90,9 @@ func TestWhichPAAIsAccepted(t *testing.T) {
 }
 
 func acceptsTestRoots() dcl.CertificateOptions {
-	return dcl.CertificateOptions{AcceptTestCertificates: new(true)}
+	return dcl.CertificateOptions{TestCertificates: dcl.TestCertificatesAccepted}
 }
 
 func refusesTestRoots() dcl.CertificateOptions {
-	return dcl.CertificateOptions{FetchTestCertificates: true, AcceptTestCertificates: new(false)}
+	return dcl.CertificateOptions{FetchTestCertificates: true, TestCertificates: dcl.TestCertificatesRefused}
 }

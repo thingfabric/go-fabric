@@ -481,12 +481,12 @@ func csaFutureSigner(t *testing.T) testCert {
 	return testCert{der: der, cert: c}
 }
 
-// standInCSA lets the store take signer as CSA-issued, as the matter.js
+// standInCSA is a check that takes signer as CSA-issued, as the matter.js
 // test's crypto accepts the root's signature over its TBSCertificate; every
 // other certificate is checked as attestation.VerifyCDSignerCertificate
 // checks it.
-func standInCSA(s *CertificateStore, signer testCert) {
-	s.verifyCDSigner = func(der, skid []byte) (*ecdsa.PublicKey, error) {
+func standInCSA(signer testCert) cdSignerCheck {
+	return func(der, skid []byte) (*ecdsa.PublicKey, error) {
 		if bytes.Equal(der, signer.der) && bytes.Equal(skid, signer.cert.SubjectKeyId) {
 			return attestation.P256Key(signer.cert)
 		}

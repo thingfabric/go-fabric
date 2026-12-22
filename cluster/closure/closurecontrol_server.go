@@ -44,6 +44,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/moved"
 )
 
 // PositioningVentilationFeatures is the feature set a garage drive with
@@ -491,6 +492,7 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 // outstanding (currentReports moved; the arrival rule of setCurrent).
 func (s *ControlServer) recordMove(ctx context.Context, target *closuredef.TargetPositionEnum, latch *bool, speed *closuredef.ThreeLevelAutoEnum, stateReports, currentReports uint64) {
 	s.mu.Lock()
+	before := s.observedLocked()
 	if target != nil {
 		t := *target
 		s.targetPosition = &t
@@ -504,13 +506,12 @@ func (s *ControlServer) recordMove(ctx context.Context, target *closuredef.Targe
 	if s.currentReports != currentReports {
 		s.clearFulfilledTargetsLocked(true, true)
 	}
-	attrs := []datatype.AttributeID{closuredef.AttrOverallTargetState}
 	if s.stateReports == stateReports {
 		s.mainState = closuredef.MainStateMoving
-		attrs = []datatype.AttributeID{closuredef.AttrMainState, closuredef.AttrOverallTargetState}
 	}
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.NotifyFrom(ctx, contract.OriginCommand, attrs...)
+	s.NotifyFrom(ctx, contract.OriginCommand, changed...)
 }
 
 // drive hands a checked MoveTo to the mover in the order a drive carries
@@ -579,14 +580,13 @@ func (s *ControlServer) invokeCalibrate(ctx context.Context) error {
 	// the drive reported while the calibrator had the command (Stopped from a
 	// calibration already done, Error) is newer and stays.
 	s.mu.Lock()
-	written := s.stateReports == stateReports
-	if written {
+	before := s.observedLocked()
+	if s.stateReports == stateReports {
 		s.mainState = closuredef.MainStateCalibrating
 	}
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	if written {
-		s.NotifyFrom(ctx, contract.OriginCommand, closuredef.AttrMainState)
-	}
+	s.NotifyFrom(ctx, contract.OriginCommand, changed...)
 	return nil
 }
 
@@ -630,20 +630,19 @@ func (s *ControlServer) invokeStop(ctx context.Context) error {
 		return fmt.Errorf("closure: Stop: %w", err)
 	}
 	s.mu.Lock()
+	before := s.observedLocked()
 	// MainState only: OverallTargetState keeps the target, as
 	// connectedhomeip's HandleStop touches MainState alone
 	// (ClosureControlCluster.cpp:536-556 at 043d5633; W3-club1-05). A
 	// MainState the drive reported while the mover had the Stop (Error,
 	// Disengaged) is newer and stays, as for MoveTo and Calibrate
 	// (stateReports; R2-C2-fsm-1550).
-	written := s.stateReports == stateReports
-	if written {
+	if s.stateReports == stateReports {
 		s.mainState = closuredef.MainStateStopped
 	}
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	if written {
-		s.NotifyFrom(ctx, contract.OriginCommand, closuredef.AttrMainState)
-	}
+	s.NotifyFrom(ctx, contract.OriginCommand, changed...)
 	return nil
 }
 
@@ -773,9 +772,12 @@ type currentReport struct {
 func (s *ControlServer) setCurrent(ctx context.Context, tx *changetx.Tx, r currentReport) {
 	var events []pendingEvent
 	defer func() { s.emit(ctx, events) }()
-	defer changetx.Or(tx, &s.AttributeChanges).NotifyFrom(ctx, contract.OriginHostSet, closuredef.AttrOverallCurrentState, closuredef.AttrOverallTargetState)
+	var changed []datatype.AttributeID
+	defer func() { changetx.Or(tx, &s.AttributeChanges).NotifyFrom(ctx, contract.OriginHostSet, changed...) }()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	before := s.observedLocked()
+	defer func() { changed = s.observedLocked().Since(before) }()
 	s.currentReports++
 	prevSecure := s.secureState
 	if r.setPosition {
@@ -844,6 +846,16 @@ func (s *ControlServer) targetStateLocked() *closuredef.OverallTargetStateStruct
 		Position: nullablePtr(s.targetPosition),
 		Latch:    s.latchField(s.targetLatch),
 		Speed:    copyOf(s.targetSpeed),
+	}
+}
+
+// observedLocked is what the server reports changes of. Caller holds s.mu.
+func (s *ControlServer) observedLocked() moved.State {
+	return moved.State{
+		{ID: closuredef.AttrMainState, V: s.mainState},
+		{ID: closuredef.AttrCurrentErrorList, V: s.errorList},
+		{ID: closuredef.AttrOverallCurrentState, V: s.currentStateLocked()},
+		{ID: closuredef.AttrOverallTargetState, V: s.targetStateLocked()},
 	}
 }
 
@@ -991,8 +1003,10 @@ func (s *ControlServer) checkErrorList(list []closuredef.ClosureErrorEnum) error
 // list.
 func (s *ControlServer) setErrorList(ctx context.Context, tx *changetx.Tx, list []closuredef.ClosureErrorEnum) {
 	s.mu.Lock()
+	before := s.observedLocked()
 	s.errorList = make([]closuredef.ClosureErrorEnum, len(list))
 	copy(s.errorList, list)
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(ctx, contract.OriginHostSet, closuredef.AttrCurrentErrorList)
+	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(ctx, contract.OriginHostSet, changed...)
 }

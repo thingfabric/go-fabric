@@ -357,7 +357,7 @@ const (
 // 10 %, 0 to 360 degrees about a centred vertical axis with a
 // top-inside overflow, as its second panel at 043d5633
 // (examples/closure-app/linux/ClosureManager.cpp:110-126, :235-241), latching and unlatching remotely; it starts fully
-// closed (100.00 %), latched, speed Auto, with a null target
+// closed (100.00 %), latched, speed Auto, with a target of null position and latch
 // (ClosureManager.cpp SetClosurePanelInitialState :209-256). A command unlatches first when
 // it must, moves a tick at a time, latches last when asked, and then
 // takes the target's fields as current (HandlePanelUnlatchAction,

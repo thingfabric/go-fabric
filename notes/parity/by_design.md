@@ -145,6 +145,7 @@ unit removes the line with the row.
 | BD-Matter-LogRing | absence: the default `LogDestination` formats a message and writes it (`LogDestination.ts:77-91` at `effbe2151`, `add` → `write`; the `json` format of #5101 is another formatter of the same destination), `Logger.ts` fans a message out to its destinations and keeps nothing, and no file under `packages/general/src/log/` holds past records or a run-time level a host reads back as records | `packages/general/src/log/LogDestination.ts` | `"        add(message: Diagnostic.Message) {\n            this.write(this.format(message), message);\n        },"` | matterjs-server's dashboard sets and reads the console and file levels only (`packages/dashboard/src/components/dialogs/settings/log-level-section.ts:56-82` at `0bd06f22`: `getLogLevel`/`setLogLevel`, no records); the ring is this module's own design for go-fabric-ui's operation page (issue #393, M9 U5) | no |
 | BD-chip-OccupancySensing-HoldTimer | `OccupancySensingServer.ts:76-85` clears the HoldTime dependents (:93-104) when HoldTime is unset and arms no timer (absence: the whole class body, :21-91) | `packages/node/src/behaviors/occupancy-sensing/OccupancySensingServer.ts` | `class OccupancySensingServer` | connectedhomeip `src/app/clusters/occupancy-sensor-server/OccupancySensingCluster.cpp` at `6170af84` (`SetHoldTime` :206-275, `SetOccupancy` :277-297, `TimerFired` :299-302, the aliases :151-155, :170-181, `SetHoldTimeLimits` :333-351), tests `tests/TestOccupancySensingCluster.cpp` | no |
 | BD-Matter-VIDStatementVerification | `VendorIdVerification.ts:263-271` at `db91886c` accepts a VID Verification Statement without a VVSC ("TODO Fail if not available!"), and `:232-240` leaves the path of the VVSC to a trust anchor a TODO (presence) | `packages/node/src/behaviors/operational-credentials/VendorIdVerification.ts` | `"// TODO Fail if not available!"` | the specification's procedure as matter.js quotes it at `VendorIdVerification.ts:233-240`; connectedhomeip does not support the statement (`src/credentials/jcm/VendorIdVerificationClient.cpp:103-104` at `6170af84`) | no |
+| BD-Matter-AttestationPolicy-ZeroRejects | `ControllerCommissioningFlow.ts:149` at `effbe2151`: the option's documentation leaves the removal of the accepting default a TODO (presence) | `packages/protocol/src/peer/ControllerCommissioningFlow.ts` | `"Make required in next breaking"` | this module's own (owner decision 2026-12-22): a policy left unset rejects; `attestation.AcceptUnjudged` is matter.js's default and goes when the marker does | no |
 | BD-Matter-Commissioner-TermsRequirementRead | `ControllerCommissioningFlow.ts:599` at `db91886c` leaves the terms-and-conditions consent a TODO after step 8.2 and the flow reads no TC attribute (presence) | `packages/protocol/src/peer/ControllerCommissioningFlow.ts` | `"// TODO Step 9: If device and Controller supports T&C Feature then User consent is handled"` | this module: connectedhomeip sends the acknowledgement as a parameter and reads no TC attribute either (`src/controller/CHIPDeviceController.cpp:2592-2603`, `:3946-3957` at `6170af84`); the device side it reads is its own TC server (`BD-chip-GeneralCommissioning-TermsAndConditions`) | no |
 | BD-Matter-ProvenOperationalHost | `ServerAddressSet.ts:165-184` ranks an address by class, health and DNS priority and knows no host; `PeerDescriptor.ts:48` persists the operational address, not the host it belonged to (presence) | `packages/general/src/net/ServerAddressSet.ts` | `"export function compareDesirability(a: ServerAddress, b: ServerAddress) {"` | the session itself: the node answered from an address, and one discovered SRV target owns it (issue 478's capture: a border router answering a node's instance with its own host) | no |
 | BD-Matter-ControllerDiagnostics | `PeerSet.ts:218` at `db021da0` exposes the peers as a live set (`get peers()`) and `SessionManager.ts:376` the sessions (`get sessions()`); no snapshot, trace or finding type serves a host's diagnostics view (presence) | `packages/protocol/src/peer/PeerSet.ts` | `"    get peers() {"` | this module's node-side facade (`node.SessionDiagnostics`, `diagevent.Ring`, `mdns.Diagnose`) applied to the controller role; matterjs-server at `0bd06f2` serves only Thread diagnostics (`packages/ws-controller/src/server/WebSocketControllerHandler.ts:144`) | no |
@@ -1238,7 +1239,11 @@ matter.js deletes an address when discovery drops it and aborts the attempt in f
 
 ### BD-Matter-PeerBusyDeadline — a Busy holds every address only from the proven address, and for the peer rather than the connection process
 
-matter.js holds every new Sigma1 of a connection process after a Busy from **any** address until the minimum wait the peer asked for has passed: the deadline `peerBusyUntil` is a local of one `PeerConnection` call (`packages/protocol/src/peer/PeerConnection.ts:176` at `db91886c`), set to now plus the raw `busyDelay` and only ever moved later (`holdNewSigma1WhilePeerBusy`, `:536-545`), recorded in `attemptOnce`'s catch for every address before `attempt.fail` and so before the `handleError` hook (`:683`, `:686`), and waited out before the attempt and again once its socket is open, each wait with a jitter drawn once (`waitWhilePeerBusy`, `:523-534`, `:558`, `:580`). This module does the same in value, jitter, handler independence and re-check (decision 734; `client/peer/connection.go` `holdBusyAt`, `waitOutBusy`) and differs in scope. Narrower: a Busy holds every address only when it arrives at the peer's proven operational address, zone aside (`Peer.provenAddress`); one from any other address — a foreign SRV target's (issue 507), or another address of the node's own host, whose AAAA record any host on the link can announce — is unauthenticated and holds only the attempt that received it, for at least the raw delay whatever the error handler returns (decision 743; review II, R2-P1-net-05, R2-P3-ctl-lan-07; pinned by `client/peer:TestBusyAtAnUnprovenAddressHoldsOnlyItsAttempt`, `TestBusyAtAnotherAddressOfTheProvenHostHoldsOnlyItsAttempt` and the unproven case of `TestPeerConnectionBusyParity`), so a node answering Busy from another of its own addresses is held per attempt where matter.js holds the connection. Wider: the deadline lives on the Peer (`client/peer/peer.go` `busyUntil`, `holdBusy`) across connection processes until it passes or a session is added, and a Busy handled while the peer has a session holds nothing; matter.js's ends with its process. Reason: an unauthenticated Busy must not let another host silence the node's proven address, and the node's Busy is the node's, not the process's — issue 507's node answered Busy with the 16-bit maximum (65.5 s) while discovery flipped its addresses. The narrower part does not retire (a security restriction of this module); the wider part retires when matter.js keeps the deadline on the peer.
+matter.js holds every new Sigma1 of a connection process after a Busy from **any** address until the minimum wait the peer asked for has passed: the deadline `peerBusyUntil` is a local of one `PeerConnection` call (`packages/protocol/src/peer/PeerConnection.ts:176` at `db91886c`), set to now plus the raw `busyDelay` and only ever moved later (`holdNewSigma1WhilePeerBusy`, `:536-545`), recorded in `attemptOnce`'s catch for every address before `attempt.fail` and so before the `handleError` hook (`:683`, `:686`), and waited out before the attempt and again once its socket is open, each wait with a jitter drawn once (`waitWhilePeerBusy`, `:523-534`, `:558`, `:580`). This module does the same in value, jitter, handler independence and re-check (decision 734; `client/peer/attempt.go` `holdBusyAt`, `waitOutBusy`) and differs in scope. Narrower: a Busy holds every address only when it arrives at the peer's proven operational address, its interface included (`Peer.provenAddress`); one from any other address — a foreign SRV target's (issue 507), or another address of the node's own host, whose AAAA record any host on the link can announce — is unauthenticated and holds only the attempt that received it, for at least the raw delay whatever the error handler returns (decision 743; review II, R2-P1-net-05, R2-P3-ctl-lan-07; pinned by `client/peer:TestBusyAtAnUnprovenAddressHoldsOnlyItsAttempt`, `TestBusyAtAnotherAddressOfTheProvenHostHoldsOnlyItsAttempt` and the unproven case of `TestPeerConnectionBusyParity`), so a node answering Busy from another of its own addresses is held per attempt where matter.js holds the connection. Wider: the deadline lives on the Peer (`client/peer/peer.go` `busyUntil`, `holdBusy`) across connection processes until it passes or a session is added, and a Busy handled while the peer has a session holds nothing; matter.js's ends with its process. Reason: an unauthenticated Busy must not let another host silence the node's proven address, and the node's Busy is the node's, not the process's — issue 507's node answered Busy with the 16-bit maximum (65.5 s) while discovery flipped its addresses. The narrower part does not retire (a security restriction of this module); the wider part retires when matter.js keeps the deadline on the peer.
+
+### BD-Matter-SecondSessionClosed — of two sessions one connection process establishes, the second is closed
+
+Two attempts of one connection process can each complete CASE before either learns of the other. matter.js keeps both sessions: the attempt that completes sets the process's result without looking whether there is one (`packages/protocol/src/peer/PeerConnection.ts:675-677` at `effbe2151`), and every session the session manager gets is added to its peer (`packages/protocol/src/peer/PeerSet.ts:104`, `:113-125`). Here (`client/peer/connection.go` `adopt`) the first is the process's and the peer's; the second never reaches the peer and is closed with a CloseSession, so the node learns of it. Reason: one session is in use, and none is left behind on a node that has few session slots; the operational address, which a Busy is measured against, stays the one of the session in use. Cost: when both transports of one address complete together, the session kept may be the less preferred one. Owner decision 2026-12-22. Pinned by `client/peer:TestConnectionSecondSessionIsNotAdopted`.
 
 ### BD-Matter-Commissioner-ReconnectProbe — during Reconnect the commissioner asks the device for its network state and connects to the addresses it reports
 
@@ -1784,7 +1789,8 @@ Code: `im/subscription/manager.go` `Subscribe()` comment.
 matter.js `packages/node/src/node/server/ServerSubscription.ts:191` gives each
 ServerSubscription its own `Time.getTimer(sendInterval, callback)`. chip uses
 per-ReadHandler state in the IM engine. go-fabric uses one shared ticker at
-`cfg.TickInterval` (default 250 ms) that iterates all subscriptions. A
+`cfg.TickInterval` (default 250 ms) that iterates all subscriptions and rests
+between the ticks at which none has anything due (`internal/restticker`). A
 subscription can fire up to 250 ms early compared to a strict per-timer model —
 unobservable by any Matter commissioner because it falls within the spec window
 and the MinIntervalFloor gate prevents over-reporting. The shared ticker is the
@@ -1834,7 +1840,8 @@ event loop) does not apply. No commissioner correctness impact.
 matter.js `packages/node/src/node/server/ServerSubscription.ts:191` owns an
 independent `Time.getTimer(sendInterval, callback)` per subscription. chip has
 per-ReadHandler state machines. go-fabric uses a shared 250 ms engine ticker in
-`im/subscription/engine.go:22-36` polling all subscriptions.
+`im/subscription/engine.go` (`Manager.run`) for all subscriptions, which rests
+until the first one has something due.
 Per-subscription goroutines would create O(N_subscriptions) goroutines with no
 functional advantage for a bridge with O(10) concurrent subscribers. Granularity
 is 250 ms vs. per-subscription precision — practically irrelevant.
@@ -4632,26 +4639,30 @@ policy". Issue #133.
 By design. A host extension with no matter.js behaviour to mirror; it
 only removes ways to commission, never adds one.
 
-### BD-Matter-AttestationPolicy-ZeroProceeds — the zero attestation policy lets commissioning proceed with a warning
+### BD-Matter-AttestationPolicy-ZeroRejects — an attestation policy left unset rejects
 
-matter.js's `ControllerCommissioningFlow.#resolveAttestationFindings`
-(`ControllerCommissioningFlow.ts:1359-1386` at `db021da0`) logs each
-attestation finding as a warning and proceeds when the controller set no
-policy; only `false` or a deciding function rejects. `attestation.Policy`'s
-zero value is that undefined policy (`controller/attestation/policy.go:14-17`,
-`:42-61`), so a host that drives `controller/commissioner` itself and sets
-nothing commissions a device whose chain does not verify
-(`controller/commissioner/commissioner.go:168-175`). The facade does not
-pass the zero value on: `controller.Pair` turns a zero
-`OnAttestationFailure` into `attestation.Reject()`
-(`controller/controller.go:904-906`, `:1086-1088`;
-`BD-Matter-Controller-PairRejectsFailedAttestation`). Hosts on the
-commissioner set `attestation.Reject()` for production; the security
-page and the controller guide say so. Raised in brief AW's report.
+Without an `onAttestationFailure`, matter.js's
+`#resolveAttestationFindings` logs each attestation finding as a warning and
+goes on, also after a failure that ended the validation; `false` and a function
+that says so reject (`ControllerCommissioningFlow.ts:1461-1488` at
+`effbe2151`). Its option's documentation marks that default for removal
+(`ControllerCommissioningFlow.ts:149` at `effbe2151`). The zero
+`attestation.Policy` rejects here, on `commissioner.Options` as on
+`controller.PairOptions`. matter.js's default is the value
+`attestation.AcceptUnjudged`, with the same warning for each finding; a host has
+to write it.
 
-By design. The zero value mirrors matter.js; a Go-only stricter default
-would change what a matter.js-shaped host expects, and the reference
-controller asks on a terminal and rejects otherwise.
+By design. The policy had two zero values, the commissioner's that went on and
+the controller's that rejected, told apart by a test of two fields that a
+consumer had to repeat. One value has one meaning in both layers now, and a
+field left out never lets a device pass whose chain does not verify. Owner
+decision 2026-12-22, stricter than matter.js on a security path. When matter.js
+removes its default, `AcceptUnjudged` goes with it. Pinned by
+`controller/attestation:TestRejectIsTheZeroDecision`,
+`controller/commissioner:TestCommissionerZeroPolicyRejects` and
+`controller:TestPairAttestationRejected`; the parity cases of matter.js's
+default run with the explicit value
+(`controller/client:TestClientAttestationNoTrustStoreParity`).
 
 ### BD-Matter-LastFabricReopenWithoutErase — after the last fabric goes the node reopens its window when idle, without a factory reset
 
@@ -5719,14 +5730,16 @@ BD-Matter-CommandOrigin-PerServerFlag names (brief BY-1).
 ### BD-Matter-Controller-PairRejectsFailedAttestation — `controller.Pair` rejects a node whose attestation fails unless the host decides otherwise
 
 matter.js's commissioning flow takes an `onAttestationFailure` policy:
-`true` proceeds, `false` rejects, a function decides per finding, and
-**`undefined` — the default — is "backward-compatible accept with
-logging"** (`packages/protocol/src/certificate/DeviceAttestationValidator.ts:234`
-at `db021da0`; wired through `ControllerCommissioner.ts:64`, `:668` and
-`CommissioningClient.ts:293`). The module's composition root
-`controller.New` makes `Config.Attestation` required and
-`controller.Pair`'s zero `OnAttestationFailure` rejects (`controller/controller.go`, `attestation.Reject()` as the default):
-a host that wants matter.js's lenient default sets the policy to proceed.
+`true` proceeds, `false` rejects, a function gets every finding at once and
+decides, and `undefined`, the default, accepts and logs a warning
+(`packages/protocol/src/certificate/DeviceAttestationValidator.ts:256` at
+`effbe2151`; wired through `packages/protocol/src/peer/ControllerCommissioner.ts:66`,
+`:723` and
+`packages/node/src/behavior/system/commissioning/CommissioningClient.ts:307`). The module's composition root
+`controller.New` makes `Config.Attestation` required, and a zero
+`OnAttestationFailure` rejects
+(`BD-Matter-AttestationPolicy-ZeroRejects`): a host that wants matter.js's
+default writes `attestation.AcceptUnjudged`.
 Reasoning: a Go daemon has no interactive operator at pairing time who
 reads the warning; failing closed is the safer default for a product,
 and the host's one line restores matter.js's behaviour (phase 20d, brief
@@ -6258,7 +6271,7 @@ matter.js validates the peer's session parameters inside `caseClient.pair`
 (`validateSessionParameters`, `packages/protocol/src/peer/PeerConnection.ts:608-628`
 at `b25ed960`), so a TCP attempt whose peer denies a TCP server while
 DNS-SD advertises none fails before the session exists. `client/handshake.CASE` has no validation hook,
-so `client/peer/connection.go` (brief CM §2) applies the same rule to the
+so `client/peer/attempt.go` (brief CM §2) applies the same rule to the
 established session's reported parameters: the peer is marked
 (`MarkTCPUnsupported`), the session closed, `ErrTCPUnsupported` returned,
 and the connection falls back to UDP as matter.js's does. Reasoning: the
@@ -8331,9 +8344,10 @@ handling gives an error that is neither a status response nor a
 `timing.delayAfterUnhandledError` and the category "general"
 (`:715-717`), a warning (`:762-764`) and another attempt. `client/peer`
 mirrors it: after `Set.Disconnect` an attempt returns `ErrNotConnectable`
-(`client/peer/connection.go:1381-1383`), which the classifier answers
-with `DelayAfterUnhandledError` and "general" (`:1747-1748`; the error
-handler may replace the delay or end the process, `:1643-1656`).
+(`client/peer/attempt.go` `attemptOnce`), which the classifier answers
+with `DelayAfterUnhandledError` and "general" (`classifyError`; the error
+handler may replace the delay or end the process,
+`handleConnectionError`).
 Mirrored, not improved: a refusal in `initiateConnection` would be an
 *Ahead of matter.js* row with `PeerSet.ts:85` as its marker (review II,
 W4-ctlnet-07). Pinned for the attempt's error by
@@ -10584,7 +10598,7 @@ The manager's record of a peer it created ends when the set no longer holds the 
 
 ### BD-chip-ClientSubscription-DisplacedCloses — a subscription displaced by one the peer granted the same id is closed, as connectedhomeip ends it
 
-matter.js keys a peer's subscriptions by id and replaces an entry without closing it (`forPeer.set(subscription.subscriptionId, subscription)`, `packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:140` at `db021da0`), and its liveness timer walks that table only. connectedhomeip has no table keyed by id: every `ReadClient` arms its own liveness timer (`src/app/ReadClient.cpp:976-993` at `6170af84`), and an unsolicited report goes to the first active client of that peer whose id matches (`src/app/InteractionModelEngine.cpp:1017-1030`); that a second client with the same id therefore runs into its own liveness timeout is inferred from those lines. Here (`client/interaction/subscriptions.go` `AddPeer`) a subscription displaced by one the peer granted the same id is closed at once with the timeout cause, so a sustained one re-establishes; closing at once rather than at its own MaxInterval is this module's choice, connectedhomeip's end is the later of the two. Review II, R2-P6-fsm-2105, owner decision 207. Pinned by `client/interaction:TestSubscriptionDisplacedByTheSameIDCloses`. Register row above; the row closes when matter.js ends a displaced subscription.
+matter.js keys a peer's subscriptions by id and replaces an entry without closing it (`forPeer.set(subscription.subscriptionId, subscription)`, `packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:140` at `db021da0`), and its liveness timer walks that table only. connectedhomeip has no table keyed by id: every `ReadClient` arms its own liveness timer (`src/app/ReadClient.cpp:976-993` at `6170af84`), and an unsolicited report goes to the first active client of that peer whose id matches (`src/app/InteractionModelEngine.cpp:1017-1030`); that a second client with the same id therefore runs into its own liveness timeout is inferred from those lines. Here (`client/interaction/subscriptions.go` `addPeer`) a subscription displaced by one the peer granted the same id is closed at once with the timeout cause, so a sustained one re-establishes; closing at once rather than at its own MaxInterval is this module's choice, connectedhomeip's end is the later of the two. Review II, R2-P6-fsm-2105, owner decision 207. Pinned by `client/interaction:TestSubscriptionDisplacedByTheSameIDCloses`. Register row above; the row closes when matter.js ends a displaced subscription.
 
 ### BD-Matter-SustainedSubscription-ShortLivedPaced — a peer that grants and drops a subscription at once is re-subscribed on a backoff
 
@@ -10958,6 +10972,10 @@ matter.js decodes an InvokeResponse with the command path's endpoint optional (`
 ### BD-Matter-HostCallIsTheHosts — a host call made under a controller's context keeps the host's authority (owner decision K1, #811)
 
 matter.js runs a reaction in the emitter's context: `#react` takes the context from the emission's last argument (`packages/node/src/behavior/internal/Reactors.ts:305`) and, unless the reactor is registered `offline`, executes in it (`:308-317`); `#bindReactor` creates the behavior on `agentFor(context)` (`:438-444`), so the reaction's state writes are authorised against the emitter's session (`packages/node/src/behavior/state/managed/values/StructManager.ts:185-186`) and share its transaction (for a reaction that runs before the commit). Only `offline` (or no emitter context) gives an independent `LocalActorContext` (`Reactors.ts:328-341`), all at `db91886c`. This module makes every host call the host's: an exported entry that changes module state (`Set`, `SetAttributes`, `MarkChanged`, `EmitEvent`, `Record<Event>`, the generated `Host` mutators and the hand-written host setters) passes its ctx through `internal/hostcall.Enter`, which strips cancellation and deadline and answers nil for every module request key — each key type carries the marker method `ModuleRequestKey()`, held by `TestEveryModuleContextKeyIsMarked` (`internal/hostcall/keys_test.go`). A host that hands an observer's ctx back into `Set` therefore changes state with origin `OriginHostSet`, no accessing subject (fail-closed) and no share in the triggering write's commit window, transaction, after-response hook or session turn; local reads keep running as `InternalSubject`. Reasoning: with explicit ctx parameters in Go, matter.js's join would happen by accident of which variable is in scope, where in matter.js it is a declared reactor option — so the module makes the host's authority a property of the call, and this only tightens (no ACL path widens). Not ahead of matter.js in one respect, deliberately: a failed host reaction to an event raised inside a request does not roll the request back. Concept v15 §D, decisions K1, A15, A18.
+
+### BD-Matter-GKM-MappingKeepsItsPlace — a group bound again by Groupcast keeps its place in the GroupKeyMap
+
+Groupcast's JoinGroup and UpdateGroupKey bind a group to a key set. matter.js takes the group's entry out of the list and appends the new one (`packages/node/src/behaviors/groupcast/GroupcastServer.ts:827-833` at `effbe2151`), so the entry moves to the end and a binding the list already had counts as a change unless it was the last. This module serves the order the store keeps, where a group bound again stays in its place, and a binding that was held leaves the DataVersion (`GroupKeyManagement.setGroupKeyMapping`). A controller finds an entry by its group id; the list has no meaning by position. Pinned by `cluster/core:TestGroupKeyManagementVersionSteps`.
 
 ### BD-Matter-GKM-MaxEpochStartDisablesSlot — a KeySetWrite whose EpochStartTime is 0xFFFFFFFFFFFFFFFF on the wire disables that slot, where matter.js refuses the command
 
