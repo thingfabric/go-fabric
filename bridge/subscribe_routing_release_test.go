@@ -14,6 +14,7 @@ import (
 	"net"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -45,7 +46,7 @@ func subscribeAndCapture(t *testing.T, b *Bridge, m *subscription.Manager, sessi
 		&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5555},
 		&message.Header{SessionID: datatype.SessionID(sessionID)},
 		message.ProtocolHeader{ExchangeID: 21, Initiator: true},
-		false,
+		contract.Subject{},
 	)
 	if _, ok := b.reports.targetMap().Load(sub.ID); !ok {
 		t.Fatalf("captureSubTarget did not record subscription %d", sub.ID)

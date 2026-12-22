@@ -190,8 +190,8 @@ func TestCommissioningCancelParity(t *testing.T) {
 			if !isCancel(err) || dev.expiries.Load() != 1 {
 				t.Fatalf("error %v, %d expiries; want the reason and 1", err, dev.expiries.Load())
 			}
-			// The expiry gets no answer either: the commissioning waits only the
-			// limit for a canceled expiry.
+			// The device is silent on the expiry too, and canceledExpiryWait
+			// ends the wait for it.
 			if settled := end.Sub(time.Unix(0, canceledAt.Load())); settled >= 3*time.Second {
 				t.Fatalf("settled %v after the cancel, want less than 3 s", settled)
 			}

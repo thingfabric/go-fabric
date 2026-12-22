@@ -18,6 +18,7 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -55,32 +56,32 @@ type keySetFixture struct {
 	GroupKeyMulticastPolicy *uint8  `json:"groupKeyMulticastPolicy"`
 }
 
-func (f keySetFixture) toStruct(t *testing.T) mattercore.GroupKeySetStruct {
+func (f keySetFixture) toStruct(t *testing.T) gkmdef.GroupKeySetStruct {
 	t.Helper()
-	key := func(s *string) []byte {
+	key := func(s *string) spec.Nullable[[]byte] {
 		if s == nil {
-			return nil
+			return spec.NullOf[[]byte]()
 		}
 		b, err := hex.DecodeString(*s)
 		if err != nil {
 			t.Fatalf("fixture key: %v", err)
 		}
-		return b
+		return spec.ValueOf(b)
 	}
-	start := func(v *uint64) uint64 {
+	start := func(v *uint64) spec.Nullable[uint64] {
 		if v == nil {
-			return 0
+			return spec.NullOf[uint64]()
 		}
-		return *v
+		return spec.ValueOf(*v)
 	}
-	gks := mattercore.GroupKeySetStruct{
-		GroupKeySetID: f.GroupKeySetID, GroupKeySecurityPolicy: f.GroupKeySecurityPolicy,
+	gks := gkmdef.GroupKeySetStruct{
+		GroupKeySetId: f.GroupKeySetID, GroupKeySecurityPolicy: gkmdef.GroupKeySecurityPolicyEnum(f.GroupKeySecurityPolicy),
 		EpochKey0: key(f.EpochKey0), EpochStartTime0: start(f.EpochStartTime0),
 		EpochKey1: key(f.EpochKey1), EpochStartTime1: start(f.EpochStartTime1),
 		EpochKey2: key(f.EpochKey2), EpochStartTime2: start(f.EpochStartTime2),
 	}
 	if f.GroupKeyMulticastPolicy != nil {
-		gks.GroupKeyMulticastPolicy = *f.GroupKeyMulticastPolicy
+		gks.GroupKeyMulticastPolicy = new(gkmdef.GroupKeyMulticastPolicyEnum(*f.GroupKeyMulticastPolicy))
 	}
 	return gks
 }
@@ -147,36 +148,15 @@ func TestGroupCommandPayloadsMatchMatterJS(t *testing.T) {
 				if !ok {
 					t.Fatalf("decoded %T, want the generated KeySetWriteRequest", got)
 				}
-				want := fx.toStruct(t)
-				key := func(n spec.Nullable[[]byte]) []byte {
-					if n.Null {
-						return nil
-					}
-					return n.Value
-				}
-				start := func(n spec.Nullable[uint64], fixture *uint64) bool {
-					if fixture == nil {
-						return n.Null
-					}
-					return !n.Null && n.Value == *fixture
-				}
-				var multicast uint8
-				if got.GroupKeySet.GroupKeyMulticastPolicy != nil {
-					multicast = uint8(*got.GroupKeySet.GroupKeyMulticastPolicy)
-				}
-				if g := got.GroupKeySet; g.GroupKeySetId != want.GroupKeySetID || uint8(g.GroupKeySecurityPolicy) != want.GroupKeySecurityPolicy ||
-					!slices.Equal(key(g.EpochKey0), want.EpochKey0) || !start(g.EpochStartTime0, fx.EpochStartTime0) ||
-					!slices.Equal(key(g.EpochKey1), want.EpochKey1) || !start(g.EpochStartTime1, fx.EpochStartTime1) ||
-					!slices.Equal(key(g.EpochKey2), want.EpochKey2) || !start(g.EpochStartTime2, fx.EpochStartTime2) ||
-					multicast != want.GroupKeyMulticastPolicy {
-					t.Fatalf("decoded %+v, want %+v", g, want)
+				if want := fx.toStruct(t); !reflect.DeepEqual(got.GroupKeySet, want) {
+					t.Fatalf("decoded %+v, want %+v", got.GroupKeySet, want)
 				}
 			case "KeySetReadResponse":
 				var fx keySetFixture
 				if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 					t.Fatal(err)
 				}
-				if got := encodeCommandFields(t, mattercore.KeySetReadResponse{GroupKeySet: fx.toStruct(t)}); got != f.BytesHex {
+				if got := encodeCommandFields(t, gkmdef.KeySetReadResponse{GroupKeySet: fx.toStruct(t)}); got != f.BytesHex {
 					t.Fatalf("encoded %s\n  matter.js %s", got, f.BytesHex)
 				}
 			case "KeySetReadAllIndicesResponse":
@@ -186,7 +166,7 @@ func TestGroupCommandPayloadsMatchMatterJS(t *testing.T) {
 				if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 					t.Fatal(err)
 				}
-				if got := encodeCommandFields(t, mattercore.KeySetReadAllIndicesResponse{GroupKeySetIDs: fx.GroupKeySetIDs}); got != f.BytesHex {
+				if got := encodeCommandFields(t, gkmdef.KeySetReadAllIndicesResponse{GroupKeySetIds: fx.GroupKeySetIDs}); got != f.BytesHex {
 					t.Fatalf("encoded %s\n  matter.js %s", got, f.BytesHex)
 				}
 			default:

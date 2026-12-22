@@ -263,7 +263,7 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (sub 
 	// registration, so no Close falls between the two and leaves a closed
 	// subscription in the active set (review II, R2-C2-conc-2101).
 	return c.subscribeOnce(ctx, sp, peer, req, floor, ceiling, req.exchangeOptions(), func(s *Subscription) {
-		c.subs.AddPeer(s)
+		c.subs.addPeer(s)
 		c.subs.addActive(s)
 	})
 }

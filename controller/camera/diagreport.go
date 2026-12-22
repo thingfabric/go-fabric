@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller"
@@ -67,6 +68,9 @@ type camRecorder struct {
 	now  func() time.Time
 	// after arms the signalling timeout (the controller's clock).
 	after func(time.Duration, func()) (stop func() bool)
+	// clk is the controller's clock, which bounds a cut; nil is the system
+	// clock.
+	clk clock.Clock
 	// values is the service's lifetime, whose values a cut report is
 	// kept under (cutContext); nil is context.Background().
 	values context.Context
@@ -101,7 +105,7 @@ func newCamRecorder(life context.Context, ctrl *controller.Controller) *camRecor
 	clk := ctrl.Clock()
 	return &camRecorder{
 		values: life,
-		keep:   func(ctx context.Context, r *diagreport.Report) { keepReport(ctrl, ctx, r) }, now: clk.Now, live: map[sessionKey]*camRecord{},
+		keep:   func(ctx context.Context, r *diagreport.Report) { keepReport(ctrl, ctx, r) }, clk: clk, now: clk.Now, live: map[sessionKey]*camRecord{},
 		after: func(d time.Duration, f func()) func() bool { return clk.AfterFunc(d, f).Stop },
 	}
 }
@@ -340,7 +344,7 @@ func (r *camRecorder) cut(rec *camRecord, outcome diagreport.Outcome) {
 	rep.NoteTruncated("camera.signals", dropped)
 	go func() {
 		defer r.wg.Done()
-		ctx, cancel := context.WithTimeout(r.cutContext(), camCutLimit)
+		ctx, cancel := clock.WithTimeout(r.cutContext(), r.clk, camCutLimit)
 		defer cancel()
 		r.keep(ctx, rep)
 	}()

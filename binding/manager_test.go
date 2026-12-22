@@ -6,6 +6,7 @@ package binding
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"testing"
@@ -453,5 +454,116 @@ func TestDetachRemovesInTheOrderOfEstablishment(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("removed %v, want %v", got, want)
+	}
+}
+
+// entryKeys are the source endpoints and entry keys of rs, in order.
+func entryKeys(rs []Resolution) []string {
+	out := make([]string, 0, len(rs))
+	for _, r := range rs {
+		out = append(out, fmt.Sprintf("%d/%s", r.SourceEndpoint, mattercore.BindingKey(r.Entry)))
+	}
+	return out
+}
+
+// TestRecheckGroupsResolvesInRegistrationOrder: the group entries a key
+// arrives for are established by source endpoint, in the order the
+// endpoints' first entries came, and within one in the order of its
+// entries — the order matter.js walks its two Maps in
+// (packages/node/src/behaviors/binding/BindingManager.ts:514-515 at
+// effbe2151) — whatever the numbers of the endpoints and groups are.
+func TestRecheckGroupsResolvesInRegistrationOrder(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, nil)
+	for _, ep := range []datatype.EndpointNumber{1, 2, 3} {
+		h.topo.setClients(ep, 0x0006)
+	}
+	h.listen()
+	var want []string
+	register := func(source datatype.EndpointNumber, group datatype.GroupID) {
+		h.m.Register(source, groupEntry(group))
+		want = append(want, fmt.Sprintf("%d/%s", source, mattercore.BindingKey(groupEntry(group))))
+	}
+	register(3, 9)
+	register(3, 2)
+	register(3, 5)
+	register(1, 7)
+	register(1, 4)
+	register(2, 6)
+	// A later entry of an endpoint that is known already keeps the
+	// endpoint's place.
+	h.m.Register(3, groupEntry(1))
+	want = slices.Insert(want, 3, "3/"+mattercore.BindingKey(groupEntry(1)))
+	h.flush()
+	if got := h.takeEstablished(); len(got) != 0 {
+		t.Fatalf("established without a key: %v", entryKeys(got))
+	}
+	for group := datatype.GroupID(1); group < 10; group++ {
+		h.topo.setKey(1, group, true)
+	}
+	h.m.GroupKeysChanged(1)
+	h.flush()
+	if got := entryKeys(h.takeEstablished()); !slices.Equal(got, want) {
+		t.Fatalf("established %v, want %v", got, want)
+	}
+}
+
+// TestRecheckGroupsAfterReattach: an endpoint whose server was replaced is
+// known again from its new entries on, behind the endpoints that stayed.
+func TestRecheckGroupsAfterReattach(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, nil)
+	h.topo.setClients(2, 0x0006)
+	h.listen()
+	h.m.Register(1, groupEntry(5))
+	h.m.Register(2, groupEntry(5))
+	// The entry that follows the detach at once belongs to the new server,
+	// though the old one's disposal runs after it was registered.
+	h.m.Detach(1)
+	h.m.Register(1, groupEntry(5))
+	h.flush()
+	h.topo.setKey(1, 5, true)
+	h.m.GroupKeysChanged(1)
+	h.flush()
+	key := mattercore.BindingKey(groupEntry(5))
+	if got, want := entryKeys(h.takeEstablished()), []string{"2/" + key, "1/" + key}; !slices.Equal(got, want) {
+		t.Fatalf("established %v, want %v", got, want)
+	}
+}
+
+// TestWakeResolvesInDormantOrder: dormant entries resolve in the order they
+// went dormant. An entry registered first that went dormant last — its
+// peer's session came last, when nothing observed established any more —
+// resolves last, as in matter.js's Map of them
+// (packages/node/src/behaviors/binding/BindingManager.ts:380-381, :416-418
+// at effbe2151).
+func TestWakeResolvesInDormantOrder(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, nil)
+	stop := h.listen()
+	nodes := []datatype.NodeID{200, 201, 202}
+	for _, n := range nodes {
+		h.m.Register(1, bindingdef.TargetStruct{FabricIndex: 1, Node: new(n), Endpoint: new(datatype.EndpointNumber(1))})
+	}
+	h.flush() // each waits for its peer's session
+	stop()
+	want := []datatype.NodeID{202, 200, 201}
+	for _, n := range want {
+		p, err := h.peers.For(peerAddr(1, n))
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.link.sessionAdded(p)
+		h.flush()
+	}
+	h.listen()
+	h.flush()
+	taken := h.takeEstablished()
+	got := make([]datatype.NodeID, 0, len(taken))
+	for _, r := range taken {
+		got = append(got, *r.Entry.Node)
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("established %v, want %v", got, want)
 	}
 }

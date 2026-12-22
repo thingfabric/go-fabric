@@ -224,11 +224,11 @@ func (r *Responder) goodbyesLocked(st *linkState, lr *linkRecords, now time.Time
 	return out
 }
 
-// publishLocked brings the peers on ifIndex up to date in one message:
-// goodbyes for what is no longer true, announcements for services (all
-// publishes every one) and for any service a goodbye would tear a gap in, if
-// the interface is listed. An empty message is not sent. The goodbyes that did
-// not get everywhere are planned again (InterfaceResponder.publish and
+// publishLocked is behind every announcement and every goodbye. all or
+// services says what the caller wants announced; a service whose record set a
+// goodbye clears is added, or it would be missing until the next query. An
+// interface no longer listed gets goodbyes alone. What did not arrive
+// everywhere is left to the goodbye retry (InterfaceResponder.publish and
 // #sendPublication, InterfaceResponder.ts:271-302, :445-490 at effbe2151).
 // Caller holds r.mu.
 func (r *Responder) publishLocked(l link, services map[string]bool, all bool) {
@@ -374,11 +374,11 @@ func (r *Responder) knownLinksLocked(ls []link) []link {
 	return out
 }
 
-// pruneLinkStatesLocked drops state no longer needed: records expired in the
-// peers' caches, once the one-second rule does not need them either, and whole
-// interfaces with nothing cached, deferred or to be retried that were idle for
-// recordCacheLifetime (InterfaceResponder.prune, InterfaceResponder.ts:142-160
-// at effbe2151). Caller holds r.mu.
+// pruneLinkStatesLocked bounds the memory for interfaces that come and go. A
+// record is needed while a peer may have it or the one-second rule asks for
+// it, an interface while it has a record or work left, and for
+// recordCacheLifetime after its last use (InterfaceResponder.prune,
+// InterfaceResponder.ts:142-160 at effbe2151). Caller holds r.mu.
 func (r *Responder) pruneLinkStatesLocked() {
 	now := r.clock.Load().Now()
 	for i, st := range r.linkStates {
@@ -423,10 +423,10 @@ func setKeyOf(rr dns.RR) string {
 	return strconv.Itoa(int(hdr.Rrtype)) + "-" + strconv.Itoa(int(hdr.Class&^classCacheFlush)) + "-" + strings.ToLower(hdr.Name)
 }
 
-// recordIdentity makes equal what is one record to RFC 6762 §10.1, so a
-// goodbye finds the record it is for: name, type, class and rdata. Names are
-// in lower case, those inside PTR and SRV rdata included (recordKeyOf,
-// InterfaceResponder.ts:991-1027 at effbe2151).
+// recordIdentity is the key under which a record is remembered, so that its
+// goodbye or a known answer is matched to it (RFC 6762 §10.1). TTL and
+// cache-flush bit are not in it, and letter case makes no difference in names
+// (recordKeyOf, InterfaceResponder.ts:991-1027 at effbe2151).
 func recordIdentity(rr dns.RR) string {
 	c := dns.Copy(rr)
 	hdr := c.Header()

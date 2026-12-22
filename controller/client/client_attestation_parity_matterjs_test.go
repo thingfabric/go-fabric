@@ -143,7 +143,7 @@ var (
 	reject = func(context.Context, []attestation.Finding) (bool, string, error) { return false, "", nil }
 )
 
-const rejectedByPolicy = `finding\(s\) and was rejected by policy`
+const rejectedByPolicy = `The attestation policy refused the device`
 
 func TestClientAttestationNoTrustStoreParity(t *testing.T) {
 	t.Parallel()
@@ -212,7 +212,7 @@ func TestClientAttestationTrustStoreParity(t *testing.T) {
 		// error finding (P2-D, #4939, :563); two TrustedAsTestCertificate
 		// findings, both errors (:565-566), one naming the test CD signer
 		// (:567).
-		r.expectRejected(t, `Device attestation rejected by policy: PAA .* is a test/development certificate`)
+		r.expectRejected(t, `Device attestation rejected by policy: The root .* is one for tests`)
 		var levels []attestation.Level
 		cdSigner := false
 		for _, f := range r.findings {
@@ -220,7 +220,7 @@ func TestClientAttestationTrustStoreParity(t *testing.T) {
 				continue
 			}
 			levels = append(levels, f.Level)
-			cdSigner = cdSigner || strings.Contains(f.Message, "test CD signer")
+			cdSigner = cdSigner || strings.Contains(f.Message, "test signer's signature")
 		}
 		if len(levels) != 2 || levels[0] != attestation.LevelError || levels[1] != attestation.LevelError {
 			t.Fatalf("findings %+v: want two TrustedAsTestCertificate errors, got levels %v", r.findings, levels)

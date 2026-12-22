@@ -381,7 +381,7 @@ func catUpdate(cat, version spec.Nullable[uint16], permission *dsdef.DatastoreAc
 }
 
 // TestUpdateGroupRejectsReservedCat is UpdateGroupRejectsReservedCatAndChangesNothing
-// (:4078), UpdateGroupRejectsCatVersionZero (:4061) and
+// (TestJointFabricDatastore.cpp:4078), UpdateGroupRejectsCatVersionZero (:4061) and
 // UpdateGroupRejectsCatChangeKeepingStoredVersionZero (:4108): a refused
 // CAT leaves the group as it was.
 func TestUpdateGroupRejectsReservedCat(t *testing.T) {
@@ -427,7 +427,7 @@ func groupWithKeySet(t *testing.T, d *Datastore, id uint16) {
 }
 
 // TestUpdateGroupKeySetChangeSendsRemovalOfOldKeySet is the case of that
-// name (:2269) with three members: every member gets the new key set and
+// name (TestJointFabricDatastore.cpp:2269) with three members: every member gets the new key set and
 // loses the replaced one.
 func TestUpdateGroupKeySetChangeSendsRemovalOfOldKeySet(t *testing.T) {
 	d, m := newMembers(t)
@@ -456,7 +456,7 @@ func TestUpdateGroupKeySetChangeSendsRemovalOfOldKeySet(t *testing.T) {
 }
 
 // TestDatastoreValidatesBeforeItChanges is AddKeySetRejectsEpochKeyOfWrongLength
-// (:599), AddKeySetRejectsUnknownSecurityPolicy (:626),
+// (TestJointFabricDatastore.cpp:599), AddKeySetRejectsUnknownSecurityPolicy (:626),
 // UpdateKeySetRejectsEpochKeyOfWrongLength (:650),
 // AddGroupRejectsCatOrVersionOutOfRange (:4137) and
 // AddRejectsDuplicateAndUndefinedNodeId (:4820).
@@ -505,7 +505,7 @@ func TestDatastoreValidatesBeforeItChanges(t *testing.T) {
 }
 
 // TestFailedSyncIsRecordedAndRetried is FailedAclRemovalRecordsCommitFailedAndKeepsRemovalIntent
-// (:1387), FailedAclRemovalIsRemovedByNextRefresh (:1407),
+// (TestJointFabricDatastore.cpp:1387), FailedAclRemovalIsRemovedByNextRefresh (:1407),
 // FailedAclAddRecordsCommitFailed (:1430), SyncTimeoutAndBusyRecordMatchingFailureCode
 // (:1451) and RefreshRetriesRecoverableCommitFailedAcl (:1343).
 func TestFailedSyncIsRecordedAndRetried(t *testing.T) {
@@ -540,7 +540,7 @@ func TestFailedSyncIsRecordedAndRetried(t *testing.T) {
 }
 
 // TestRefreshDropsRefusedEntries is RefreshDropsUnrecoverableCommitFailedAcl
-// (:1328), RefreshDropsUnrecoverableCommitFailedBinding (:1359) and
+// (TestJointFabricDatastore.cpp:1328), RefreshDropsUnrecoverableCommitFailedBinding (:1359) and
 // RefreshDropsUnrecoverableEndpointGroupFailure (:2183).
 func TestRefreshDropsRefusedEntries(t *testing.T) {
 	d, m := newMembers(t)
@@ -569,7 +569,7 @@ func TestRefreshDropsRefusedEntries(t *testing.T) {
 }
 
 // TestRefreshBlamesAWriteOnTheOnlyNewEntry is FailedRefreshAclWriteRecordsStatusOnOnlyNewEntry
-// (:1750) and FailedRemovalWhoseRefreshWriteFailsIsRetriedLater (:1671).
+// (TestJointFabricDatastore.cpp:1750) and FailedRemovalWhoseRefreshWriteFailsIsRetriedLater (:1671).
 func TestRefreshBlamesAWriteOnTheOnlyNewEntry(t *testing.T) {
 	d, m := newMembers(t)
 	ctx := t.Context()
@@ -613,7 +613,7 @@ func (n tooMany) SyncACLs(ctx context.Context, node datatype.NodeID, entries []d
 }
 
 // TestRefusedRefreshWriteSyncsEachNewEntryAlone is FailedRefreshAclWriteSyncsEachNewEntryOnItsOwn
-// (:1704): the node's one status for the list drops no entry; each is sent
+// (TestJointFabricDatastore.cpp:1704): the node's one status for the list drops no entry; each is sent
 // alone after the refresh and gets its own.
 func TestRefusedRefreshWriteSyncsEachNewEntryAlone(t *testing.T) {
 	d, m := newMembers(t)
@@ -636,7 +636,7 @@ func TestRefusedRefreshWriteSyncsEachNewEntryAlone(t *testing.T) {
 }
 
 // TestRefreshRunsItsLaterStagesAfterAFailure is BindingStageFailureStillRunsAclStage
-// (:1873) and RefreshCommitsNodeWhenGroupFetchFails (:3795).
+// (TestJointFabricDatastore.cpp:1873) and RefreshCommitsNodeWhenGroupFetchFails (:3795).
 func TestRefreshRunsItsLaterStagesAfterAFailure(t *testing.T) {
 	d, m := newMembers(t)
 	ctx := t.Context()
@@ -662,7 +662,7 @@ func TestRefreshRunsItsLaterStagesAfterAFailure(t *testing.T) {
 	}
 }
 
-// TestRefreshReleasesTheNode is RefreshReleasesGuardOnFetchFailure (:1827)
+// TestRefreshReleasesTheNode is RefreshReleasesGuardOnFetchFailure (TestJointFabricDatastore.cpp:1827)
 // and RefreshOfUnknownNodeReleasesGuard (:1861).
 func TestRefreshReleasesTheNode(t *testing.T) {
 	d, m := newMembers(t)
@@ -680,7 +680,7 @@ func TestRefreshReleasesTheNode(t *testing.T) {
 }
 
 // TestRefreshAdoptsWhatTheNodeHas is RefreshAdoptsOutOfBandAclWithFreshListId
-// (:1991), RefreshMatchesFetchedAclsByValue (:1972) and
+// (TestJointFabricDatastore.cpp:1991), RefreshMatchesFetchedAclsByValue (:1972) and
 // RefreshErasesRemovalTheNodeAlreadyCompleted (:2062).
 func TestRefreshAdoptsWhatTheNodeHas(t *testing.T) {
 	d, m := newMembers(t)
@@ -707,7 +707,7 @@ func TestRefreshAdoptsWhatTheNodeHas(t *testing.T) {
 }
 
 // TestRefusedRemovalIsRemovedWhenFoundAgain is UnrecoverableAclRemovalFailureIsRemovedAtNextRefresh
-// (:2293), UnrecoverableBindingRemovalFailureIsReaddedAsDeletePending
+// (TestJointFabricDatastore.cpp:2293), UnrecoverableBindingRemovalFailureIsReaddedAsDeletePending
 // (:2470), UnrecoverableEndpointGroupRemovalFailureIsReaddedAsDeletePending
 // (:2505) and UnrecoverableKeySetRemovalFailureIsRemovedAtNextRefresh
 // (:2530): the refresh drops the entries, and the next one removes what the
@@ -756,7 +756,7 @@ func TestRefusedRemovalIsRemovedWhenFoundAgain(t *testing.T) {
 		t.Errorf("the second refresh took the node's copies over")
 	}
 
-	// UnrecoverableAclRemovalTombstoneDroppedWhenNodeIsClean (:2323): the
+	// UnrecoverableAclRemovalTombstoneDroppedWhenNodeIsClean (TestJointFabricDatastore.cpp:2323): the
 	// node was clean once, so the value added there now is its own.
 	mustOK(t, d.RefreshNode(ctx, 123))
 	m.mu.Lock()
@@ -769,7 +769,7 @@ func TestRefusedRemovalIsRemovedWhenFoundAgain(t *testing.T) {
 }
 
 // TestRefreshWithAFullACLList is RefreshWithFullAclListAdoptsIntoRoomOfDroppedEntry
-// (:2398) and RefreshWithFullAclListRemovesTombstonedValue (:2435); that a
+// (TestJointFabricDatastore.cpp:2398) and RefreshWithFullAclListRemovesTombstonedValue (:2435); that a
 // refresh without room writes nothing is TestAddGroupAndMergesAreBounded.
 func TestRefreshWithAFullACLList(t *testing.T) {
 	d, m := newMembers(t)
@@ -808,7 +808,7 @@ func TestRefreshWithAFullACLList(t *testing.T) {
 	}
 }
 
-// TestAddCancelsPendingRemoval is AddCancelsPendingAclRemoval (:2557),
+// TestAddCancelsPendingRemoval is AddCancelsPendingAclRemoval (TestJointFabricDatastore.cpp:2557),
 // AddCancelsPendingBindingRemoval (:2618) and
 // AddCancelsPendingEndpointGroupRemoval (:2647).
 func TestAddCancelsPendingRemoval(t *testing.T) {
@@ -849,7 +849,7 @@ func TestAddCancelsPendingRemoval(t *testing.T) {
 }
 
 // TestReAddDuringRemovalRunsAfterIt is ReAddDuringNodeKeySetRemovalRunsAfterIt
-// (:2723), ReAddDuringEndpointGroupRemovalRunsAfterIt (:2675) and
+// (TestJointFabricDatastore.cpp:2723), ReAddDuringEndpointGroupRemovalRunsAfterIt (:2675) and
 // AddDuringInFlightAclRemovalKeepsEntry (:3516).
 func TestReAddDuringRemovalRunsAfterIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -890,7 +890,7 @@ func TestReAddDuringRemovalRunsAfterIt(t *testing.T) {
 	})
 }
 
-// TestGroupWaitsForItsKeySet is GroupAddWaitsForFailedKeySet (:2774) and
+// TestGroupWaitsForItsKeySet is GroupAddWaitsForFailedKeySet (TestJointFabricDatastore.cpp:2774) and
 // FailedKeySetWriteHoldsBackGroupAddDespiteQueuedUpdate (:2893).
 func TestGroupWaitsForItsKeySet(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -923,7 +923,7 @@ func TestGroupWaitsForItsKeySet(t *testing.T) {
 }
 
 // TestKeySetUpdatedDuringItsWrite is KeySetUpdatedDuringItsWriteIsWrittenAgain
-// (:2814), UpdateKeySetStoresKeySetThenSyncsNodeEntries (:568) and
+// (TestJointFabricDatastore.cpp:2814), UpdateKeySetStoresKeySetThenSyncsNodeEntries (:568) and
 // RefreshKeySetWriteDoesNotCommitUpdateMadeDuringIt (:2935).
 func TestKeySetUpdatedDuringItsWrite(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -979,7 +979,7 @@ func (m *members) holdNextAfter(name string, release func(), op func() func() er
 }
 
 // TestRefreshSyncsOnlyItsNodesKeySets is RefreshSyncsOnlyTheRefreshingNodesKeySets
-// (:3137), RefreshErasesKeySetRemovalTheNodeDoesNotNeed (:3225) and
+// (TestJointFabricDatastore.cpp:3137), RefreshErasesKeySetRemovalTheNodeDoesNotNeed (:3225) and
 // RefreshErasesRemovalOfKeySetNoLongerStored (:3261).
 func TestRefreshSyncsOnlyItsNodesKeySets(t *testing.T) {
 	d, m := newMembers(t)
@@ -1045,7 +1045,7 @@ func fillQueue(t *testing.T, d *Datastore, m *members) (release func()) {
 }
 
 // TestFullQueueIsBusy is RemovalWhenSyncQueueFullIsBusyAndChangesNothing
-// (:3299), AddWhenSyncQueueFullIsBusyAndChangesNothing (:3320),
+// (TestJointFabricDatastore.cpp:3299), AddWhenSyncQueueFullIsBusyAndChangesNothing (:3320),
 // UpdateGroupWhenSyncQueueFullIsBusyAndChangesNothing (:3695) and
 // RefreshNodeIsBusyWhileSyncQueued (:3427).
 func TestFullQueueIsBusy(t *testing.T) {
@@ -1092,7 +1092,7 @@ func TestFullQueueIsBusy(t *testing.T) {
 }
 
 // TestSyncsOfDifferentNodesRunSideBySide is AclSyncsOnDifferentNodesRunConcurrently
-// (:3407) and SyncQueuedDuringRefreshRunsAfterIt (:3443).
+// (TestJointFabricDatastore.cpp:3407) and SyncQueuedDuringRefreshRunsAfterIt (:3443).
 func TestSyncsOfDifferentNodesRunSideBySide(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d, m := newMembers(t)
@@ -1117,7 +1117,7 @@ func TestSyncsOfDifferentNodesRunSideBySide(t *testing.T) {
 }
 
 // TestUpdateGroupRewritesTheGroupsSubjects is the UpdateGroup subject cases
-// (:3846-4046): UpdateGroupRewritesCatSubjectToNewVersion,
+// (TestJointFabricDatastore.cpp:3846-4046): UpdateGroupRewritesCatSubjectToNewVersion,
 // UpdateGroupIgnoresCaseSubjectEqualToGroupId,
 // UpdateGroupRewritesOnCatIdentifierChange,
 // UpdateGroupRewritesEntryLeftAtOlderVersion,
@@ -1159,7 +1159,7 @@ func TestUpdateGroupRewritesTheGroupsSubjects(t *testing.T) {
 					t.Errorf("entry %+v", e)
 				}
 			}
-			if m.acl(123, 5).Superseded != nil { // CommitClearsSupersededValue (:3655)
+			if m.acl(123, 5).Superseded != nil { // CommitClearsSupersededValue (TestJointFabricDatastore.cpp:3655)
 				t.Error("the superseded value outlived the commit")
 			}
 		})
@@ -1167,7 +1167,7 @@ func TestUpdateGroupRewritesTheGroupsSubjects(t *testing.T) {
 }
 
 // TestUpdateGroupLeavesEntryBeingRemoved is UpdateGroupDoesNotSplitEntryBeingRemoved
-// (:3971) and UpdateGroupDoesNotRewriteEntryBeingRemoved (:4002).
+// (TestJointFabricDatastore.cpp:3971) and UpdateGroupDoesNotRewriteEntryBeingRemoved (:4002).
 func TestUpdateGroupLeavesEntryBeingRemoved(t *testing.T) {
 	d, m := newMembers(t)
 	ctx := t.Context()
@@ -1186,7 +1186,7 @@ func TestUpdateGroupLeavesEntryBeingRemoved(t *testing.T) {
 }
 
 // TestUpdateGroupWithoutRoomToSplit: the split would take NodeACLList past
-// its capacity (:2100-2114).
+// its capacity (JointFabricDatastore.cpp:2093-2102).
 func TestUpdateGroupWithoutRoomToSplit(t *testing.T) {
 	d, m := newMembers(t)
 	v := aclValue{Privilege: privOperate, AuthMode: authCASE, Subjects: []uint64{catSubject(0x2345, 1), 0xDEADBEEF}}
@@ -1203,7 +1203,7 @@ func TestUpdateGroupWithoutRoomToSplit(t *testing.T) {
 }
 
 // TestUpdatesReplaceWhatTheNodeHolds is BackToBackUpdatesKeepOldestSupersededValue
-// (:3611), BackToBackUpdatesReplaceTheValueTheNodeHolds (:3632),
+// (TestJointFabricDatastore.cpp:3611), BackToBackUpdatesReplaceTheValueTheNodeHolds (:3632),
 // RemovingEntryWithPendingUpdateSendsSupersededValue (:3714),
 // RemovalRemovesValueLeftByInFlightUpdate (:4191),
 // FailedCatRewriteIsRetriedAsReplaceAtRefresh (:4162),
@@ -1268,7 +1268,7 @@ func TestUpdatesReplaceWhatTheNodeHolds(t *testing.T) {
 }
 
 // TestRefreshOfAnUpdateTheNodeRefused is RefreshRestoresAclWhoseUpdateFailedForGood
-// (:3736), RefreshDoesNotReadoptSupersededValue (:2019) and
+// (TestJointFabricDatastore.cpp:3736), RefreshDoesNotReadoptSupersededValue (:2019) and
 // RefreshKeepsRemovalWhileNodeHoldsSupersededValue (:3768).
 func TestRefreshOfAnUpdateTheNodeRefused(t *testing.T) {
 	before := aclValue{Privilege: privOperate, AuthMode: authGroup, Subjects: []uint64{10}}
@@ -1308,7 +1308,7 @@ func TestRefreshOfAnUpdateTheNodeRefused(t *testing.T) {
 }
 
 // TestWipeDropsTheQueues is FabricRemovalIgnoresSyncCompletingAfterIt
-// (:4261) and FabricRemovalDuringRefreshReleasesIt (:4301).
+// (TestJointFabricDatastore.cpp:4261) and FabricRemovalDuringRefreshReleasesIt (:4301).
 func TestWipeDropsTheQueues(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d, m := newMembers(t)
@@ -1345,7 +1345,7 @@ func TestWipeDropsTheQueues(t *testing.T) {
 }
 
 // TestRefreshStampsTheNode: the node's entry carries the time of its last
-// change of state, and keeps it while there is no time (:1713-1736).
+// change of state, and keeps it while there is no time (JointFabricDatastore.cpp:1715-1736).
 func TestRefreshStampsTheNode(t *testing.T) {
 	d, _ := newMembers(t)
 	now, timed := uint32(1000), true
@@ -1392,7 +1392,7 @@ func TestRemovalSurvivesARestart(t *testing.T) {
 }
 
 // TestEditACL is the AclEntryValueEquals and ApplyAclEdit cases
-// (:4475-4690).
+// (TestJointFabricDatastore.cpp:4475-4682).
 func TestEditACL(t *testing.T) {
 	v := func(subjects ...uint64) aclValue {
 		return aclValue{Privilege: privView, AuthMode: authCASE, Subjects: subjects}

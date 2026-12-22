@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/im"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -836,6 +837,40 @@ func TestRow_FreshStartReportsAnotherFabricsUpdateWithoutTheArmingSession(t *tes
 				t.Fatalf("fabric %d's rolled-back update reported with session %#x, want %#x", first, reports[0].session, c.wantSession)
 			}
 		})
+	}
+}
+
+// TestRow_RollbackByCommandNamesItsSession: a fabric that ArmFailSafe(0)
+// rolls back is reported while the command runs, with the session it came on
+// — what the node closes that session after the response by, not before it
+// (node.forgetClientPeers).
+func TestRow_RollbackByCommandNamesItsSession(t *testing.T) {
+	t.Parallel()
+	ctx := overPASE(context.Background())
+	r := newRowRig(t, newRowStore(memstore.New()), nil)
+	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
+		t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
+	}
+	_, _, added := commissionTestFabric(ctx, t, r.oc)
+	session, after := &struct{ int }{}, &im.AfterResponse{}
+	removed, afterResponse := false, false
+	r.oc.OnFabricRemoved(func(ctx context.Context, fabricIndex datatype.FabricIndex) {
+		removed = fabricIndex == added && core.InvokeSessionFromContext(ctx) == any(session)
+		if !im.DeferAfterResponse(ctx, func() { afterResponse = true }) {
+			t.Error("the roll-back cannot wait for the response")
+		}
+	})
+	armCtx := core.WithInvokeSession(im.WithAfterResponse(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: added}), after), session)
+	resp, err := r.gc.MatterInvoke(armCtx, 0x00, gencommdef.ArmFailSafeRequest{})
+	if err != nil || resp.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
+		t.Fatalf("ArmFailSafe(0): %+v, %v", resp, err)
+	}
+	if !removed || afterResponse {
+		t.Fatalf("fabric %d reported with the command's session: %t; what waits for the response ran before it: %t", added, removed, afterResponse)
+	}
+	after.Run()
+	if !afterResponse {
+		t.Error("what waits for the response did not run after it")
 	}
 }
 

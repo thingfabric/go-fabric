@@ -60,10 +60,10 @@ func TestReferenceNodeChain(t *testing.T) {
 	}
 }
 
-// TestNoStore: with the Unchecked store only the local checks run, the CD
-// signature is verified with the built-in signers, and the warning of
-// DeviceAttestationValidator.ts:359-366 at effbe2151 precedes the CD
-// content's finding. A nil store is refused before any check (K10).
+// TestNoStore: with the Unchecked store the checks on the response run, the
+// CD's signer is one of the built-in ones or unknown, and the warning of
+// DeviceAttestationValidator.ts:359-366 at effbe2151 precedes the CD content's
+// finding. A nil store is refused before any check (K10).
 func TestNoStore(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, defaultSpec(), defaultCD())
@@ -198,9 +198,9 @@ func TestHardFailures(t *testing.T) {
 		{"undecodable CD", nil, func(c *cdSpec) { c.corruptCMS = true }, nil, attestation.CertificationDeclarationUnparseable},
 		{"undecodable CD content", nil, func(c *cdSpec) { c.corruptTLV = true }, nil, attestation.CertificationDeclarationUnparseable},
 		{"CD signature invalid", nil, func(c *cdSpec) { c.signer = otherKey }, nil, attestation.CertificationDeclarationSignatureInvalid},
-		// A CD that does not match the BasicInformation VendorID or
-		// ProductID is an error finding, not a hard failure (pin lift
-		// b25ed960, #4939): TestDeviceAttestationValidatorCDFields.
+		// Where BasicInformation is not what the CD says, the result has an
+		// error finding and no failure (#4939):
+		// TestDeviceAttestationValidatorCDFields.
 		{"only a dac origin vendor id", nil, func(c *cdSpec) { v := uint16(0xFFF1); c.originVID = &v }, nil, attestation.CertificationDeclarationFieldMismatch},
 		{"dac origin vendor mismatch", nil, func(c *cdSpec) {
 			v, p := uint16(0xFFF3), uint16(0x8000)

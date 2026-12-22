@@ -7,7 +7,6 @@ import (
 	"context"
 	"log/slog"
 	"net"
-	"net/netip"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -111,7 +110,7 @@ func (p *Peer) holdBusy(d time.Duration) {
 }
 
 // provenAddress reports whether a is the address a session proved to be
-// the node's: its operational address, zone aside. A Busy status report
+// the node's: its operational address. A Busy status report
 // arrives before CASE, unauthenticated, so only one received there is the
 // node's and holds the peer (holdBusy); one from another address — a
 // foreign SRV target's (issue 507, review II, R2-P1-net-05), or another
@@ -124,8 +123,7 @@ func (p *Peer) provenAddress(a discovery.Address) bool {
 	if op == nil {
 		return false
 	}
-	ap := addressOf(op).AddrPort()
-	return netip.AddrPortFrom(ap.Addr().WithZone(""), ap.Port()) == netip.AddrPortFrom(a.IP.WithZone(""), a.Port)
+	return addressOf(op).AddrPort() == a.AddrPort()
 }
 
 // busyRemaining is how long the peer's Busy deadline still holds, zero or
@@ -170,9 +168,10 @@ func (p *Peer) Networks() *NetworkProfiles { return p.set.networks }
 // (Peer.ts:336-338), NetworkProfiles.forPeer.
 func (p *Peer) Network() *NetworkProfile { return p.set.networks.ForPeer(p) }
 
-// LITMinIdleInterval is the idle interval a LIT ICD peer is assumed to
-// have when no source gives its SII: the 500 ms default is too aggressive
-// for a sleeping LIT ICD. Mirrors matter.js Peer.ts:59 (LIT_MIN_IDLE_INTERVAL).
+// LITMinIdleInterval is the idle interval assumed of a peer that operates as
+// LIT ICD and never named its SII. With the usual default of 500 ms it would
+// be sent the same message many times while it sleeps. The value is
+// matter.js's (packages/protocol/src/peer/Peer.ts:59 at effbe2151).
 const LITMinIdleInterval = 5 * time.Second
 
 // SetLongIdleTimeOperating sets the report of the peer's physical property
@@ -186,11 +185,9 @@ func (p *Peer) SetLongIdleTimeOperating(fn func() bool) {
 	p.litOperating.Store(&fn)
 }
 
-// SetICDAwait sets the report of whether the peer is a LIT ICD the
-// controller awaits — its ICD wakefulness's RequiresAwait. While it
-// reports true the address monitor never probes the peer: a sleeping LIT
-// ICD does not answer, and a failed probe would close a healthy session
-// (PeerAddressMonitor.ts:143-148). nil removes it.
+// SetICDAwait sets the report of whether the peer is a LIT ICD the controller
+// awaits — its ICD wakefulness's RequiresAwait. While it reports true the
+// address monitor never probes the peer (adoptICDAddress). nil removes it.
 func (p *Peer) SetICDAwait(fn func() bool) {
 	if fn == nil {
 		p.icdAwait.Store(nil)
@@ -444,14 +441,14 @@ func (p *Peer) addSession(s *exchange.Session) {
 	// the discovery cache's lock, and no session read waits behind it
 	// (review II, R2-P6-conc-2112).
 	discovered := p.service.Addresses()
-	p.mu.Lock()
+	at := p.lockAt(s)
 	if p.closed || slices.Contains(p.sessions, s) {
 		p.mu.Unlock()
 		return
 	}
 	p.sessions = append(p.sessions, s)
 	p.busyUntil = time.Time{}
-	p.followAddressLocked(s, discovered)
+	p.followAddressLocked(s, at, discovered)
 	// A later move of the session — a migration, or a new exchange the
 	// node opened from another address — carries the operational address
 	// with it: matter.js Peer.ts:161-163 observes
@@ -536,6 +533,21 @@ func (p *Peer) sessionAnnounced(s *exchange.Session, stopFollow func()) {
 	}
 }
 
+// lockAt takes the peer's lock and returns the address s is at then
+// ([located]), nil for a route without one. The address is located before
+// the lock is taken, and again when the session moved meanwhile.
+func (p *Peer) lockAt(s *exchange.Session) *net.UDPAddr {
+	for {
+		r := s.Route()
+		at := located(r.UDPAddr())
+		p.mu.Lock()
+		if s.Route() == r {
+			return at
+		}
+		p.mu.Unlock()
+	}
+}
+
 // followAddressLocked makes the session's address the operational address
 // (Peer.ts:142-144, :161-163).
 //
@@ -548,8 +560,10 @@ func (p *Peer) sessionAnnounced(s *exchange.Session, stopFollow func()) {
 //
 // addrs are the service's discovered addresses, read by the caller before
 // it took the lock (addSession).
-func (p *Peer) followAddressLocked(s *exchange.Session, addrs []discovery.Address) {
-	a := s.Route().UDPAddr()
+//
+// at is the session's address, from lockAt.
+func (p *Peer) followAddressLocked(s *exchange.Session, at *net.UDPAddr, addrs []discovery.Address) {
+	a := at
 	if a == nil {
 		return
 	}
@@ -596,9 +610,9 @@ func (p *Peer) learnHost(discovered []discovery.Address) {
 // operational address (Peer.ts:161-163, MessageChannel.networkAddressChanged).
 func (p *Peer) followAddress(s *exchange.Session) {
 	discovered := p.service.Addresses()
-	p.mu.Lock()
+	at := p.lockAt(s)
 	defer p.mu.Unlock()
-	p.followAddressLocked(s, discovered)
+	p.followAddressLocked(s, at, discovered)
 }
 
 // removeSession drops a closing session; the set's disconnected observers

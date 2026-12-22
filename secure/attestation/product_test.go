@@ -70,17 +70,15 @@ func TestProductIDsOfReadsTheOIDsElseTheCommonName(t *testing.T) {
 	}
 }
 
-// TestProductIDsAcceptMalformed: the cases of matter.js
-// AttestationCertificateProfileTest.ts describe "VendorID and ProductID in
-// the distinguished name" (:427-644 at effbe2151) that parse with
-// acceptMalformedVidPid, the option the device's read of its own DAC and
-// PAI sets (DeviceCertification.ts:116-120): a malformed or repeated
-// VendorID or ProductID reads as absent, still turns the commonName
-// fallback off, and the fallback's own rule is unchanged. The DNs are the
-// struct_dac_cert_version_v3 vector's as crypto/x509 parses them: the DAC
-// subject commonName "Matter Test DAC", VendorID FFF1, ProductID 8000
-// (AttestationCertificateProfileTest.ts:490); the PAI subject a commonName
-// and VendorID FFF1.
+// TestProductIDsAcceptMalformed: of matter.js's cases on the distinguished
+// name, those that parse with acceptMalformedVidPid
+// (AttestationCertificateProfileTest.ts:427-644 at effbe2151). The device sets
+// that option to read its own DAC and PAI (DeviceCertification.ts:116-120).
+// What it drops is the id alone: the commonName is not read in its place. The
+// DNs are as crypto/x509 parses those of the vector
+// struct_dac_cert_version_v3: the DAC's has the commonName "Matter Test DAC",
+// VendorID FFF1 and ProductID 8000 (AttestationCertificateProfileTest.ts:490),
+// the PAI's a commonName and VendorID FFF1.
 func TestProductIDsAcceptMalformed(t *testing.T) {
 	t.Parallel()
 	cn, vid, pid := attr(oidCommonName, "Matter Test DAC"), attr(oidMatterVendorID, "FFF1"), attr(oidMatterProductID, "8000")
@@ -91,24 +89,24 @@ func TestProductIDsAcceptMalformed(t *testing.T) {
 		wantP *uint16
 	}{
 		// "parses a DAC with a ${name} when accepting a malformed VendorID
-		// or ProductID, without the value" (:442-446).
+		// or ProductID, without the value" (AttestationCertificateProfileTest.ts:442-446).
 		{"lowercase VendorID", dnOf(cn, attr(oidMatterVendorID, "fff1"), pid), nil, id(0x8000)},
 		{"VendorID of the wrong length", dnOf(cn, attr(oidMatterVendorID, "FFF"), pid), nil, id(0x8000)},
 		{"non-hexadecimal ProductID", dnOf(cn, vid, attr(oidMatterProductID, "80G0")), new(datatype.VendorID(0xfff1)), nil},
 		{"repeated VendorID", dnOf(cn, vid, pid, vid), nil, id(0x8000)},
 		{"repeated ProductID", dnOf(cn, vid, pid, pid), new(datatype.VendorID(0xfff1)), nil},
 		// "keeps the valid one of the two values when only the other is
-		// malformed" (:454-459).
+		// malformed" (AttestationCertificateProfileTest.ts:454-459).
 		{"keeps the valid one of the two values", dnOf(cn, attr(oidMatterVendorID, "fff1"), pid), nil, id(0x8000)},
 		// "reads a VendorID as absent when the first of two VendorIDs is
-		// malformed and a malformed VendorID is accepted" (:461-467).
+		// malformed and a malformed VendorID is accepted" (AttestationCertificateProfileTest.ts:461-467).
 		{"the first of two VendorIDs malformed", dnOf(cn, attr(oidMatterVendorID, "fff1"), pid, vid), nil, id(0x8000)},
 		// "reports a malformed VendorID in the issuer of a DAC like one in
-		// the subject" (:469-473) and "reports a PAI with a malformed
+		// the subject" (AttestationCertificateProfileTest.ts:469-473) and "reports a PAI with a malformed
 		// VendorID as a profile violation" (:475-479), their accepting half.
 		{"a malformed VendorID of a PAI or an issuer", dnOf(attr(oidCommonName, "Matter Test PAI"), attr(oidMatterVendorID, "fff1")), nil, nil},
 		// "does not read the common name as VendorID when the OID value is
-		// malformed" (:481-487).
+		// malformed" (AttestationCertificateProfileTest.ts:481-487).
 		{"no commonName fallback over a malformed VendorID", dnOf(attr(oidCommonName, "Mvid:FFF2"), attr(oidMatterVendorID, "fff1")), nil, nil},
 		// The fallback's own rule (DistinguishedName.ts:345-374).
 		{"the first commonName with a value", dnOf(attr(oidCommonName, "Mvid:FFF1"), attr(oidCommonName, "Mvid:FFF2 Mpid:8000")), new(datatype.VendorID(0xfff1)), nil},

@@ -5,8 +5,9 @@ package peer
 
 // A port of matter.js packages/protocol/test/peer/PeerConnectionBusyTest.ts
 // at effbe2151: a BUSY answer holds every new Sigma1 until the minimum wait
-// the peer asked for has passed (PeerConnection.ts:176, :523-545, :558,
-// :580, :683).
+// the peer asked for has passed
+// (packages/protocol/src/peer/PeerConnection.ts:176, :523-545, :558, :580,
+// :683 at effbe2151).
 //
 // matter.js's fixture starts two addresses one second apart with no
 // jitter (delayBeforeNextAddress 1 s, delayAfterNetworkError 0); the rig
@@ -91,7 +92,7 @@ func TestPeerConnectionBusyParity(t *testing.T) {
 	t.Parallel()
 	ips := []string{"fd00::1", "fd00::2"}
 
-	// :200 — the BUSY from fd00::1 (in Go: the proven address).
+	// PeerConnectionBusyTest.ts:200 — the BUSY from fd00::1 (in Go: the proven address).
 	t.Run("holds the socket and Sigma1 of another address until the minimum wait has passed", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
@@ -119,8 +120,8 @@ func TestPeerConnectionBusyParity(t *testing.T) {
 		})
 	})
 
-	// :220 — the re-check once the socket is open (:580). In Go only a
-	// TCP dial blocks between the attempt's first wait and its Sigma1.
+	// PeerConnectionBusyTest.ts:220 — the re-check once the socket is open
+	// (PeerConnection.ts:580). In Go only a TCP dial blocks between the attempt's first wait and its Sigma1.
 	t.Run("holds the Sigma1 of a socket that opened while the BUSY arrived", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
@@ -195,7 +196,7 @@ func TestPeerConnectionBusyParity(t *testing.T) {
 		})
 	})
 
-	// :259 — random 0.5, delayAfterNetworkError 4 s: the end of the wait
+	// PeerConnectionBusyTest.ts:259 — random 0.5, delayAfterNetworkError 4 s: the end of the wait
 	// moves by 2 s.
 	t.Run("adds a random delay to the end of the wait of another address", func(t *testing.T) {
 		t.Parallel()
@@ -218,7 +219,7 @@ func TestPeerConnectionBusyParity(t *testing.T) {
 		})
 	})
 
-	// :288 — existing behaviour.
+	// PeerConnectionBusyTest.ts:288.
 	t.Run("lets a Sigma1 already sent on another address continue", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
@@ -240,7 +241,7 @@ func TestPeerConnectionBusyParity(t *testing.T) {
 		})
 	})
 
-	// :309-313 — the later of two ends, in both orders. The second BUSY
+	// PeerConnectionBusyTest.ts:309-313 — the later of two ends, in both orders. The second BUSY
 	// answers fd00::2, which holds its own attempt (decision 743) beside
 	// the peer's hold of the proven address's BUSY: fd00::2 waits for the
 	// later end. That the first BUSY's end does not hold fd00::1 longer
@@ -287,7 +288,7 @@ func TestPeerConnectionBusyParity(t *testing.T) {
 		})
 	}
 
-	// :350 — three addresses, the handler's 100 ms. matter.js's two
+	// PeerConnectionBusyTest.ts:350 — three addresses, the handler's 100 ms. matter.js's two
 	// 10 s BUSYs come from fd00::1 and fd00::2; here both must come from
 	// the proven fd00::1, which has one Sigma1 in flight, so the second
 	// is the hold its handling records (Peer.holdBusy, what holdBusyAt
@@ -325,7 +326,7 @@ func TestPeerConnectionBusyParity(t *testing.T) {
 		})
 	})
 
-	// :386 — the handler sees the BUSY and returns 100 ms; the minimum
+	// PeerConnectionBusyTest.ts:386 — the handler sees the BUSY and returns 100 ms; the minimum
 	// wait holds. In Go the unproven variant holds the attempt that
 	// received it (decision 743).
 	for _, c := range []struct{ name, at string }{
@@ -376,7 +377,7 @@ func TestPeerConnectionBusyParity(t *testing.T) {
 		})
 	}
 
-	// :414 — fd00::2's BUSY holds its attempt (in Go only its own); the
+	// PeerConnectionBusyTest.ts:414 — fd00::2's BUSY holds its attempt (in Go only its own); the
 	// session fd00::1 establishes ends it. The session is handed to the set
 	// with r.set.Adopt, not by completing the CASE in flight at fd00::1:
 	// the harness answers Sigma1 with status reports only and has no CASE

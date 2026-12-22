@@ -641,11 +641,7 @@ func (rec *pairRecorder) wifiLocked(e pairsignal.Event) {
 func (rec *pairRecorder) pollAddress(a *attemptRec, since time.Time) {
 	for {
 		if diagrecord.Environment("", false, false).IPv6 {
-			rec.mu.Lock()
-			if a.handover != nil && a.handover.AddressAt.IsZero() {
-				a.handover.AddressAt = rec.clk.Now()
-			}
-			rec.mu.Unlock()
+			rec.addressed(a)
 			return
 		}
 		rec.mu.Lock()
@@ -661,6 +657,17 @@ func (rec *pairRecorder) pollAddress(a *attemptRec, since time.Time) {
 			t.Stop()
 			return
 		}
+	}
+}
+
+// addressed records that the host has an IPv6 address, for the attempt that
+// still runs. One that ended has its report cut, which holds this very
+// timeline and is encoded without mu.
+func (rec *pairRecorder) addressed(a *attemptRec) {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	if rec.cur == a && a.handover != nil && a.handover.AddressAt.IsZero() {
+		a.handover.AddressAt = rec.clk.Now()
 	}
 }
 

@@ -3,16 +3,15 @@
 
 package peer
 
-// "refreshes a Sigma1 that is never acknowledged", the case matter.js
-// #4794 added to packages/node/test/node/ClientConnectivityTest.ts at
-// effbe2151 (:333-409), ported by meaning onto the connection process: a
-// peer whose Sigma1 messages are all lost is first sent one Sigma1 for at
-// least the MRP budget, then fresh ones — a new exchange and ephemeral key
-// each — three transmissions apiece with the backoff continued instead of
-// restarting at its base interval (attempt.fail, PeerConnection.ts:685-699
-// at effbe2151; the schedule is initial_contact.go's). matter.js loses every Sigma1 of a running
-// device for 20 minutes and then lets one through; here the socket
-// answers nothing, and the 20 minutes are read the same way.
+// The case matter.js #4794 added to
+// packages/node/test/node/ClientConnectivityTest.ts (:333-409 at effbe2151),
+// ported by meaning onto the connection process: what a peer is sent that
+// acknowledges no Sigma1 for 20 minutes. First one message, as often as MRP
+// sends any at least; then new ones, each on an exchange of its own and three
+// times, with the pauses of the backoff as long as they had become. matter.js
+// drops the messages on the way to a running device and lets one through at
+// the end; here the socket answers nothing. The schedule is
+// initial_contact.go's.
 
 import (
 	"testing"
@@ -76,8 +75,8 @@ func TestConnectionRefreshesUnacknowledgedSigma1Parity(t *testing.T) {
 		if first := byExchange[order[0]]; len(first.at) < exchange.MaxTransmissions {
 			t.Fatalf("the first Sigma1 went out %d times, want at least the MRP budget %d", len(first.at), exchange.MaxTransmissions)
 		}
-		// Each fresh Sigma1 whose three transmissions and final wait fit
-		// into the window goes out three times, continuing the backoff.
+		// Of the later messages only those count that had time for all their
+		// transmissions before the window closed.
 		refreshCycle := 4 * timing.MaxDelayBetweenInitialContactRetries
 		refreshed := 0
 		for _, id := range order[1:] {

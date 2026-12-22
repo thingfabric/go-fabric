@@ -14,12 +14,10 @@ import (
 	"strings"
 )
 
-// The onboarding payloads the DD cases hand the DUT, built field by field as
-// matter.js's harness builds them
-// (support/chip-testing/test/cert/tc-dd-support.ts at effbe2151). secure/setup
-// would not make the bad ones the negative cases need, with a version,
-// passcode or product id it knows to be invalid, so bits and digits are laid
-// out here and read back without judging them.
+// The onboarding payloads the DD cases hand the DUT. The negative cases need
+// some that secure/setup refuses to encode, so this file packs the bits and
+// digits itself and checks nothing. matter.js's harness has the same
+// (support/chip-testing/test/cert/tc-dd-support.ts at effbe2151).
 
 // base38Alphabet is § 5.1.3's Base-38 alphabet.
 const base38Alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-."

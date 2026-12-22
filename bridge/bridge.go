@@ -293,6 +293,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/restticker"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -628,8 +629,8 @@ type Bridge struct {
 	pumpCancel  context.CancelFunc // optional; nil when no AckTracker wired
 	pumpDone    chan struct{}
 	// ackPump is the running ACK pump's ticker state (runAckPump), nil
-	// while no pump runs; wakeAckPump re-arms an idle one.
-	ackPump atomic.Pointer[ackPumpTicker]
+	// while no pump runs; wakeAckPump wakes a resting one.
+	ackPump atomic.Pointer[restticker.Ticker]
 	started bool
 	// reannounces is the session re-announce goroutines
 	// (triggerSessionReannounce), added under mu while started and waited

@@ -104,9 +104,11 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 	})
 	t.Run("keeps the session and saves its record when the send of the Success fails after it went out", func(t *testing.T) {
 		t.Parallel()
-		// Once the Success went out the initiator may use the session, so
-		// a later failure of its send does not close it
-		// (CaseServer.ts:347-352 at effbe2151; decision 288). The send
+		// The initiator may be using the session already when the
+		// acknowledgement of our Success stays out: it is not closed for that
+		// (packages/protocol/src/session/case/CaseServer.ts:342-353 at
+		// effbe2151; decision 288).
+		// The send
 		// fails in its ack wait: the node's acknowledgements are lost and
 		// the responder is closed, which ends the wait.
 		r := newResponderRig(t)

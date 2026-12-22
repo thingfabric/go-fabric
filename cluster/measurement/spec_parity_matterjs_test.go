@@ -139,15 +139,15 @@ func TestElectricalValuesDecodeThroughTheGeneratedCodecs(t *testing.T) {
 	t.Parallel()
 	f := stubFloatSrc(12.5)
 	v, ok := mustServer(NewElectricalPower(ElectricalPowerConfig{Source: f})).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), epmdef.AttrAccuracy)
-	list, isList := v.([]AccuracyStruct)
+	list, isList := v.([]epmdef.MeasurementAccuracyStruct)
 	if !ok || !isList || len(list) != 4 {
 		t.Fatalf("ElectricalPowerMeasurement Accuracy = %T (%v), want an entry per served measurement type", v, ok)
 	}
-	if _, err := epmdef.Definition.Attribute(epmdef.AttrAccuracy).Decode(spectest.Decode(t, spectest.Encode(t, AccuracyList(list)))); err != nil {
+	if _, err := epmdef.Definition.Attribute(epmdef.AttrAccuracy).Decode(spectest.Decode(t, spectest.Encode(t, spec.List[epmdef.MeasurementAccuracyStruct](list)))); err != nil {
 		t.Errorf("ElectricalPowerMeasurement Accuracy does not decode: %v", err)
 	}
 	v, ok = mustServer(NewElectricalEnergy(ElectricalEnergyConfig{Source: f})).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), eemdef.AttrAccuracy)
-	acc, isStruct := v.(AccuracyStruct)
+	acc, isStruct := v.(eemdef.MeasurementAccuracyStruct)
 	if !ok || !isStruct {
 		t.Fatalf("ElectricalEnergyMeasurement Accuracy = %T (%v), want one AccuracyStruct", v, ok)
 	}

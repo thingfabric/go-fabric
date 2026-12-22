@@ -11,8 +11,8 @@
 // registry's [client.Registry.UpdateOperationalCertificate] of a
 // fabrictest pair, the device the module's node. matter.js injects its
 // faults by replacing
-// ClientInteraction.prototype.invoke and read (:304-355,
-// :465-498),
+// ClientInteraction.prototype.invoke and read (OperationalCertificateUpdateTest.ts:304-355,
+// :461-513),
 // Peer.prototype.connect (:741-749),
 // SessionManager.prototype.deleteResumptionRecord (:1567-1570),
 // ClientSubscriptions.prototype.closeForPeer (:1571-1576);
@@ -30,7 +30,7 @@
 // record; the ports that first store a stale index (STALE_FABRIC_INDEX)
 // and the refusal of an uncommissioned node live in controller/client,
 // which can set the record. Not ported: the two "after another
-// transaction releases the commissioning state" cases (:1064, :1077) —
+// transaction releases the commissioning state" cases (OperationalCertificateUpdateTest.ts:1064, :1077) —
 // matter.js's transaction lock on the behaviour state has no Go
 // counterpart, the record write takes no such lock.
 package commissioner_test
@@ -285,8 +285,8 @@ func (p *ocuPair) setBreadcrumb(v uint64) {
 	}
 }
 
-// expireFailsafe ends the device's fail-safe as an expiry does: the
-// device rolls back the pending NOC.
+// expireFailsafe has the same effect as the fail-safe's timer: a NOC not
+// committed yet is gone.
 func (p *ocuPair) expireFailsafe(ctx context.Context) {
 	ctx = contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: p.fabricIndex(), FabricFiltered: true})
 	if _, err := p.gc().MatterInvoke(ctx, gencomm.CmdArmFailSafe, gencomm.ArmFailSafeRequest{}); err != nil {
@@ -308,13 +308,13 @@ func (p *ocuPair) nodeLabelReaches(label string) {
 	})
 }
 
-// fault is CommandFault (:304-313).
+// fault is CommandFault (OperationalCertificateUpdateTest.ts:304-313).
 type fault struct {
 	delivered, answered bool
 	afterDelivery       func(ctx context.Context)
 }
 
-// intercept is interceptCommand (:315-355): the number of attempts to
+// intercept is interceptCommand (OperationalCertificateUpdateTest.ts:315-355): the number of attempts to
 // send the command.
 func (p *ocuPair) intercept(cluster datatype.ClusterID, command datatype.CommandID, f fault) *atomic.Int32 {
 	sent := new(atomic.Int32)
@@ -359,8 +359,8 @@ func (p *ocuPair) answer(cluster datatype.ClusterID, command datatype.CommandID,
 	})
 }
 
-// countCommissioningComplete counts the CommissioningComplete commands
-// that reach the device (:418-432).
+// countCommissioningComplete is OperationalCertificateUpdateTest.ts:418-432,
+// at the device.
 func (p *ocuPair) countCommissioningComplete() *atomic.Int32 {
 	handled := new(atomic.Int32)
 	p.answer(gencomm.ClusterID, gencomm.CmdCommissioningComplete, func(f spec.Encodable, next func(spec.Encodable) (interaction.Result, error)) (interaction.Result, error) {
@@ -371,7 +371,7 @@ func (p *ocuPair) countCommissioningComplete() *atomic.Int32 {
 }
 
 // refuseDisarm answers ArmFailSafe with expiry 0 with ValueOutsideRange
-// (:274-292).
+// (OperationalCertificateUpdateTest.ts:274-292).
 func (p *ocuPair) refuseDisarm() {
 	p.answer(gencomm.ClusterID, gencomm.CmdArmFailSafe, func(f spec.Encodable, next func(spec.Encodable) (interaction.Result, error)) (interaction.Result, error) {
 		if req, ok := f.(gencomm.ArmFailSafeRequest); ok && req.ExpiryLengthSeconds == 0 {
@@ -381,9 +381,10 @@ func (p *ocuPair) refuseDisarm() {
 	})
 }
 
-// missingResponse is reportMissingResponse (:375-412): the first matching
-// command's answer lacks its entry; delivered says whether the device
-// executed it.
+// missingResponse is reportMissingResponse
+// (OperationalCertificateUpdateTest.ts:375-412), for the first command that
+// matches. With delivered the device did as it was told, and only the answer
+// has no entry for it.
 func (p *ocuPair) missingResponse(cluster datatype.ClusterID, command datatype.CommandID, delivered bool) {
 	var faulted atomic.Bool
 	p.answer(cluster, command, func(f spec.Encodable, next func(spec.Encodable) (interaction.Result, error)) (interaction.Result, error) {
@@ -424,7 +425,7 @@ const (
 	readFabricIndex
 )
 
-// dropAttribute is dropAttributeReports (:461-478): the reads report no
+// dropAttribute is dropAttributeReports (OperationalCertificateUpdateTest.ts:461-478): the reads report no
 // value of the path at index while active holds.
 func (p *ocuPair) dropAttribute(index int, active func() bool) {
 	p.patch(func(s commissioner.NOCUpdateSeam) commissioner.NOCUpdateSeam {
@@ -440,7 +441,7 @@ func (p *ocuPair) dropAttribute(index int, active func() bool) {
 	})
 }
 
-// reportNOCs is reportNocs (:495-513): a read that starts while active
+// reportNOCs is reportNocs (OperationalCertificateUpdateTest.ts:495-513): a read that starts while active
 // holds reports the NOCs forge builds from the device's.
 func (p *ocuPair) reportNOCs(forge func([]opcreds.NOCStruct) []opcreds.NOCStruct, active func() bool) {
 	p.patch(func(s commissioner.NOCUpdateSeam) commissioner.NOCUpdateSeam {
@@ -462,14 +463,14 @@ func (p *ocuPair) reportNOCs(forge func([]opcreds.NOCStruct) []opcreds.NOCStruct
 	})
 }
 
-// reportNOCsOnce is reportNocsOnce (:516-523).
+// reportNOCsOnce is reportNocsOnce (OperationalCertificateUpdateTest.ts:516-523).
 func (p *ocuPair) reportNOCsOnce(forge func([]opcreds.NOCStruct) []opcreds.NOCStruct) {
 	var first atomic.Bool
 	first.Store(true)
 	p.reportNOCs(forge, func() bool { return first.Swap(false) })
 }
 
-// forged is forgedNocs (:526-529).
+// forged is forgedNocs (OperationalCertificateUpdateTest.ts:526-529).
 func forged(noc []byte) func([]opcreds.NOCStruct) []opcreds.NOCStruct {
 	return func(entries []opcreds.NOCStruct) []opcreds.NOCStruct {
 		out := make([]opcreds.NOCStruct, len(entries))
@@ -510,9 +511,9 @@ func keyBytes(t *testing.T, pub *ecdsa.PublicKey) []byte {
 	return k.Bytes()
 }
 
-// expectForgedRefused is expectForgedNocsRefused (:535-568): refused
-// before any fail-safe was armed — so before the CA issued a NOC, which
-// follows the arm.
+// expectForgedRefused is expectForgedNocsRefused
+// (OperationalCertificateUpdateTest.ts:535-568). No arm is proof enough that
+// the CA did not sign: it is asked after the arm.
 func (p *ocuPair) expectForgedRefused(forge func([]opcreds.NOCStruct) []opcreds.NOCStruct) {
 	p.t.Helper()
 	// issued: the serial of a probe NOC before and after the update — one
@@ -521,8 +522,8 @@ func (p *ocuPair) expectForgedRefused(forge func([]opcreds.NOCStruct) []opcreds.
 	arms := p.intercept(gencomm.ClusterID, gencomm.CmdArmFailSafe, fault{delivered: true, answered: true})
 	p.reportNOCsOnce(forge)
 	f := p.failure()
-	if !errors.Is(f, commissioner.ErrCertificateUpdateRefused) || !strings.Contains(f.Error(), "the certificate it reports did not verify") {
-		p.t.Fatalf("failure %v, want refused: the certificate it reports did not verify", f)
+	if !errors.Is(f, commissioner.ErrCertificateUpdateRefused) || !strings.Contains(f.Error(), "the certificate it shows as its own does not verify") {
+		p.t.Fatalf("failure %v, want refused: the certificate it shows as its own does not verify", f)
 	}
 	if f.Outcome != commissioner.CertificateUpdatePreviousKept {
 		p.t.Fatalf("outcome %v", f.Outcome)
@@ -572,18 +573,17 @@ func nocsrFailureOf(err error) attestation.NOCSRCheck {
 }
 
 const (
-	keepsPrevious = "keeps its previous certificate"
-	reverted      = "reverted to its previous certificate"
-	unknown       = "outcome is unknown"
+	keepsPrevious = "Its old certificate stays valid"
+	reverted      = "It has gone back to its old certificate"
+	unknown       = "which certificate it will use is not known"
 )
 
 // TestOperationalCertificateUpdate is the port. It runs alone among the
 // package's tests (not parallel): a fake site clock moves only while the
 // process is quiet.
 func TestOperationalCertificateUpdate(t *testing.T) {
-	// The end-to-end path against the module's own device: UpdateNOC, a
-	// fresh CASE session that authenticates the new NOC,
-	// CommissioningComplete.
+	// Against this module's own device, from one end to the other: a new NOC,
+	// a CASE session by it, and the commit.
 	t.Run("installs a NOC for a new key pair and keeps identity, fabric and ACLs", func(t *testing.T) {
 		p := newOCUPair(t, ocuOptions{})
 		idx := p.fabricIndex()
@@ -615,8 +615,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		if p.node.Record().FabricIndexOnPeer != storedIndex {
 			t.Fatal("the stored fabric index changed")
 		}
-		// CommissioningComplete disarmed the fail-safe, so the update
-		// survives its expiry.
+		// 120 s later there is no fail-safe left that could take the NOC back.
 		after := p.noc()
 		p.advance(120 * time.Second)
 		p.expectNOC(after, true)
@@ -708,8 +707,8 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		p.patch(func(s commissioner.NOCUpdateSeam) commissioner.NOCUpdateSeam {
 			next := s.Connect
 			s.Connect = func(ctx context.Context, pr *peer.Peer, o peer.ConnectOptions) (*exchange.Session, error) {
-				// The first two sessions carry UpdateNOC and
-				// CommissioningComplete; every later one fails.
+				// Session one is for UpdateNOC, session two for
+				// CommissioningComplete; there is no third.
 				if connects.Add(1) > 2 {
 					return nil, errUnresponsive
 				}
@@ -744,7 +743,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		for _, fs := range []time.Duration{29 * time.Second, 0x10000 * time.Second} {
 			err := p.updateWith(client.CertificateUpdateOptions{Failsafe: fs}, nil)
 			var ue *commissioner.CertificateUpdateError
-			if err == nil || errors.As(err, &ue) || !strings.Contains(err.Error(), "is outside") {
+			if err == nil || errors.As(err, &ue) || !strings.Contains(err.Error(), "a fail-safe of") {
 				t.Fatalf("fail-safe %s: %v", fs, err)
 			}
 		}
@@ -757,7 +756,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 			t.Fatal(err)
 		}
 		f := p.failure()
-		if !errors.Is(f, commissioner.ErrCertificateUpdateBusy) || !strings.Contains(f.Error(), "another administrator holds the fail-safe") {
+		if !errors.Is(f, commissioner.ErrCertificateUpdateBusy) || !strings.Contains(f.Error(), "a fail-safe of another administrator") {
 			t.Fatalf("failure %v", f)
 		}
 		expectOutcome(t, f, commissioner.CertificateUpdatePreviousKept, "")
@@ -807,7 +806,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		p.setBreadcrumb(7)
 		arms := p.intercept(gencomm.ClusterID, gencomm.CmdArmFailSafe, fault{})
 		f := p.failure()
-		if !errors.Is(f, commissioner.ErrCertificateUpdateBusy) || !strings.Contains(f.Error(), "Breadcrumb is 7, so another operation") {
+		if !errors.Is(f, commissioner.ErrCertificateUpdateBusy) || !strings.Contains(f.Error(), "Breadcrumb is 7, a sign that its fail-safe is in use") {
 			t.Fatalf("failure %v", f)
 		}
 		p.expectIndexReported(f)
@@ -865,8 +864,8 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		}
 	})
 
-	// § 11.18.6.9: UpdateNOC answers OK with the index of the updated
-	// fabric, which the update never changes.
+	// The device takes UpdateNOC and names index in its OK. UpdateNOC may only
+	// name the index the fabric had (§ 11.18.6.9).
 	answerUpdateNOCFor := func(p *ocuPair, index datatype.FabricIndex, sent func(noc []byte)) {
 		p.answer(opcreds.ClusterID, opcreds.CmdUpdateNoc, func(f spec.Encodable, next func(spec.Encodable) (interaction.Result, error)) (interaction.Result, error) {
 			if req, ok := f.(opcreds.UpdateNocRequest); ok && sent != nil {
@@ -927,7 +926,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		if f.FabricIndexOnPeer != idx || p.node.Record().FabricIndexOnPeer != idx {
 			t.Fatalf("index %d, stored %d, want %d", f.FabricIndexOnPeer, p.node.Record().FabricIndexOnPeer, idx)
 		}
-		// Both the lost UpdateNOC answer and the failed recovery.
+		// Two errors: no answer to UpdateNOC, and the recovery's.
 		var agg interface{ Unwrap() []error }
 		if !errors.As(f.Cause, &agg) || len(agg.Unwrap()) != 2 {
 			t.Fatalf("cause %v, want an aggregate of two", f.Cause)
@@ -938,12 +937,13 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		p := newOCUPair(t, ocuOptions{})
 		var newNOC atomic.Pointer[[]byte]
 		answerUpdateNOCFor(p, 200, func(noc []byte) { newNOC.Store(&noc) })
-		// The disarm reverts the device; reporting the new NOC afterwards
-		// looks like a commit by another operation.
+		// The device itself goes back to the old NOC with the disarm. What
+		// NOCs then shows is made up: the new one, as if committed by somebody
+		// else.
 		p.reportNOCs(func(entries []opcreds.NOCStruct) []opcreds.NOCStruct {
 			return forged(*newNOC.Load())(entries)
 		}, func() bool { return newNOC.Load() != nil })
-		f := p.rejected("the new certificate is in place")
+		f := p.rejected("the new certificate is valid")
 		expectOutcome(t, f, commissioner.CertificateUpdateNewInPlace, "")
 		p.expectCauseIndexReported(f)
 	})
@@ -952,7 +952,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		p := newOCUPair(t, ocuOptions{})
 		addr := p.pair.Controller.Fabric().AddressOf(0x4242)
 		_, err := p.com.UpdateOperationalCertificate(ocuCtx(t), commissioner.CertificateUpdateOptions{Address: addr, Fabric: p.pair.Controller.Fabric()})
-		if err == nil || !strings.Contains(err.Error(), "unknown peer") {
+		if err == nil || !strings.Contains(err.Error(), "which is no peer of this controller") {
 			t.Fatalf("got %v", err)
 		}
 	})
@@ -967,7 +967,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		foreign := &commissioner.Fabric{Fabric: f.Fabric, FabricID: f.FabricID, FabricIndex: f.FabricIndex, CA: other}
 		rec := p.node.Record()
 		_, err = p.com.UpdateOperationalCertificate(ocuCtx(t), commissioner.CertificateUpdateOptions{Address: *rec.PeerAddress, Fabric: foreign})
-		if err == nil || !strings.Contains(err.Error(), "not the certificate authority") {
+		if err == nil || !strings.Contains(err.Error(), "another controller is the CA") {
 			t.Fatalf("got %v", err)
 		}
 	})
@@ -1074,8 +1074,8 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 
 	t.Run("refuses a reported NOC whose CASE Authenticated Tags differ from the NOC the node authenticated with", func(t *testing.T) {
 		p := newOCUPair(t, ocuOptions{})
-		// An older NOC our CA issued to the same node verifies against the
-		// fabric root, node ID and fabric ID.
+		// Ours, for this node and fabric, only with other tags; it would
+		// verify.
 		p.expectForgedRefused(forged(ownNOC(p, p.pair.Controller.Fabric().FabricID, p.node.Record().PeerAddress.NodeID, []uint32{0xfffd_0001})))
 	})
 
@@ -1195,7 +1195,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			return c.Subject.CASEAuthTags
+			return c.Subject.CASEAuthTags()
 		}
 		if got := tags(); len(got) != 1 || got[0] != 0x1234_0001 {
 			t.Fatalf("CATs %#x", got)
@@ -1269,8 +1269,8 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		p.intercept(opcreds.ClusterID, opcreds.CmdUpdateNoc, fault{delivered: true, answered: true, afterDelivery: func(context.Context) { cancel(errors.New("aborted by test")) }})
 		cleanups := countDeletes(p)
 		expectOutcome(t, asUpdateError(t, p.updateWith(client.CertificateUpdateOptions{}, cancellable(&cancel))), commissioner.CertificateUpdateUnknown, unknown)
-		// Before the new session and once for the unknown outcome; a
-		// recovery would add one more.
+		// One for the session after UpdateNOC, one for the unknown outcome,
+		// and a third only if there had been a recovery.
 		if cleanups.Load() != 2 {
 			t.Fatalf("%d cleanups", cleanups.Load())
 		}
@@ -1310,7 +1310,8 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		p.expectNOC(before, false)
 	})
 
-	// Characterization: the read after a disarm also finds the committed NOC.
+	// What happens, not what should: after a disarm that came too late the
+	// read finds the new NOC.
 	t.Run("keeps the new NOC when CommissioningComplete took effect but the answer lacks its response", func(t *testing.T) {
 		p := newOCUPair(t, ocuOptions{})
 		before := p.noc()
@@ -1335,8 +1336,8 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 				sess, err := next(ctx, pr, o)
 				mu.Lock()
 				sessions = append(sessions, sess)
-				// The first session carries UpdateNOC, the second
-				// CommissioningComplete, the third the recovery.
+				// UpdateNOC, CommissioningComplete, recovery: the cancel comes
+				// at the third.
 				if len(sessions) == 3 {
 					cancel(errors.New("aborted by test"))
 				}
@@ -1363,8 +1364,8 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		loseUpdateNOCAnswer(p, p.expireFailsafe)
 		arms := p.intercept(gencomm.ClusterID, gencomm.CmdArmFailSafe, fault{delivered: true, answered: true})
 		expectOutcome(t, p.rejected(reverted), commissioner.CertificateUpdateReverted, reverted)
-		// Only the arm at the start: a fail-safe that already ended is not
-		// disarmed.
+		// One arm, the update's first, and no disarm: there was nothing left
+		// to end.
 		if arms.Load() != 1 || handled.Load() != 0 {
 			t.Fatalf("%d arms, %d CommissioningComplete", arms.Load(), handled.Load())
 		}

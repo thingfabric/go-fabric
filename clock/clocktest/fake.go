@@ -94,10 +94,9 @@ func (f *Fake) Set(t time.Time) {
 	f.mu.Unlock()
 }
 
-// StepWall is NTP's or the user's hand on the clock: only [Fake.Now] jumps, by
-// d; [Fake.Monotonic] and with it every timer goes on as before
-// (MockTime.stepWallClock, packages/testing/src/mocks/time.ts:472-478 at
-// effbe2151).
+// StepWall tests code against a corrected system time: [Fake.Now] jumps by d,
+// while no timer comes earlier or later for it (MockTime.stepWallClock,
+// packages/testing/src/mocks/time.ts:472-478 at effbe2151).
 func (f *Fake) StepWall(d time.Duration) {
 	f.mu.Lock()
 	f.wall += d

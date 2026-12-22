@@ -468,7 +468,7 @@ func TestElectricalPowerAccuracyPerServedType(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewElectricalPower(measurement.ElectricalPowerConfig{Source: fakeFloat{val: 1500, obs: true}}))
 	v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), epmdef.AttrAccuracy)
-	list, ok := v.([]measurement.AccuracyStruct)
+	list, ok := v.([]epmdef.MeasurementAccuracyStruct)
 	if !ok {
 		t.Fatalf("Accuracy = %T", v)
 	}
@@ -486,7 +486,7 @@ func TestElectricalPowerAccuracyPerServedType(t *testing.T) {
 	}
 	for i, w := range want {
 		e := list[i]
-		if e.MeasurementType != uint16(w.typ) || e.MinMeasuredValue != w.min || e.MaxMeasuredValue != w.max ||
+		if e.MeasurementType != w.typ || e.MinMeasuredValue != w.min || e.MaxMeasuredValue != w.max ||
 			len(e.AccuracyRanges) != 1 || e.AccuracyRanges[0].RangeMin != w.min || e.AccuracyRanges[0].RangeMax != w.max {
 			t.Errorf("Accuracy[%d] = %+v, want type %d over %d..%d", i, e, w.typ, w.min, w.max)
 		}

@@ -21,6 +21,7 @@ import (
 // fabricACLStore is an ACL store that keeps every fabric's list apart, as
 // the module's store does (store/acl.go ListACL by fabric index).
 type fabricACLStore struct {
+	noACLExtensions
 	mu    sync.Mutex
 	lists map[datatype.FabricIndex][]mstore.ACLEntry
 }

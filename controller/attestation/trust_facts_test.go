@@ -11,12 +11,10 @@ import (
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 )
 
-// TestResultCarriesTheTrustFacts: Validate says whether the chain ended
-// in a root the store holds as not production (TestPAA) and whether the
-// Certification Declaration was signed by the Matter test CD signer
-// (TestCDSigner) — the two facts the commissioner records the attested
-// pair on — without changing the findings (review II, R2-P6-sec-1803,
-// owner decisions 192 and 214).
+// TestResultCarriesTheTrustFacts: two facts of a Result say that test material
+// was involved, TestPAA for the root and TestCDSigner for the CD — the two
+// facts the commissioner records the attested pair on. They do not change the
+// findings (review II, R2-P6-sec-1803, owner decisions 192 and 214).
 func TestResultCarriesTheTrustFacts(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

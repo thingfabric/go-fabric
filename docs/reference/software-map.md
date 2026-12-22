@@ -103,21 +103,21 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 
 ```mermaid
 flowchart TD
-  L8["support (66)"]
+  L8["support (67)"]
   L7["facade (3)"]
   L6["roles (24)"]
   L5["endpoints (6)"]
   L4["servers (34)"]
-  L3["model-and-protocol (169)"]
-  L2["security-and-storage (22)"]
+  L3["model-and-protocol (170)"]
+  L2["security-and-storage (23)"]
   L1["transport (9)"]
-  L0["foundation (30)"]
+  L0["foundation (31)"]
   L8 -->|7| L7
   L8 -->|33| L6
   L8 -->|10| L5
   L8 -->|10| L4
   L8 -->|179| L3
-  L8 -->|13| L2
+  L8 -->|14| L2
   L8 -->|17| L1
   L8 -->|38| L0
   L7 -->|3| L6
@@ -130,7 +130,7 @@ flowchart TD
   L6 -->|6| L5
   L6 -->|12| L4
   L6 -->|266| L3
-  L6 -->|39| L2
+  L6 -->|40| L2
   L6 -->|20| L1
   L6 -->|73| L0
   L5 -->|32| L4
@@ -139,10 +139,10 @@ flowchart TD
   L5 -->|17| L0
   L4 -->|289| L3
   L4 -->|14| L2
-  L4 -->|126| L0
+  L4 -->|125| L0
   L3 -->|23| L2
   L3 -->|13| L1
-  L3 -->|468| L0
+  L3 -->|471| L0
   L2 -->|7| L1
   L2 -->|40| L0
   L1 -->|13| L0
@@ -150,7 +150,7 @@ flowchart TD
 
 ### support
 
-66 packages.
+67 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -180,6 +180,7 @@ flowchart TD
 | `internal/chiptool` | Package chiptool is this module's real-controller guard: it drives the CSA reference commissioner (chip-tool) and the CSA certification test harness (the YAML runner and the Python TC\_\* cases) against the reference daemon in examples/reference-bridge. |
 | `internal/failsafetest` | Package failsafetest is test support for the fail-safe role of the root's GeneralCommissioning server (\[core.FailSafeContext\]): a role whose hooks a test sets, and the servers built with it. |
 | `internal/paritytest` | Package paritytest is the shared support of the cluster packages' \*\_parity\_matterjs\_test.go files: the cluster entries of parity/schema.json, the matter.js HEAD pin, and one evaluator for the matter.js conformance expressions those tests check a server's attribute, command and event lists against. |
+| `internal/storeimage` | Package storeimage is test support: databases that begin with their schema. |
 | `internal/tracing/tracetest` | Package tracetest is a test's \[contract.Tracer\]: a \[Recorder\] that keeps every span with its parent, links, attributes, events and outcome, and fails the test on anything the port forbids — a span name, an event name or an attribute key outside contract's named sets, a span ended twice, an attribute after the end, a nil failure (concept v16 rules T6, D). |
 | `script/aheadcheck` | Package main implements the Ahead-of-matter.js marker check (issue #274, brief CN, \`make ahead-check\`). |
 | `script/apidiff` | Command apidiff is the API-break guard (ADR 0025 principle 9, concept v6 A.4): it compares the public packages of the module with the last release tag and prints the incompatible changes; with -check it fails when one of them is not named under \[Unreleased\] in CHANGELOG.md — in its Changed, Removed or Deprecated section — the README's rule "a break that is not in the changelog does not ship". |
@@ -318,7 +319,7 @@ flowchart TD
 
 ### model-and-protocol
 
-169 packages.
+170 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -480,6 +481,7 @@ flowchart TD
 | `internal/commissionbound` | Package commissionbound is the bound on a commissioning that controller.PairOptions.CommissionTimeout and client.CommissionOptions.CommissionTimeout set (go-fabric#554, #675): one implementation for both. |
 | `internal/dclseam` | Package dclseam carries the one-way seam through which the commissioner's ledger machinery in controller/dcl reaches the internals of the ledger client in package dcl: the guarded client of a ledger-named download, the client of a host-configured request and, for the tests of the CRL and GitHub downloads, the test seam of the destination guard. |
 | `internal/exchangeseam` | Package exchangeseam carries the one-way seams into client/exchange that are not public API. |
+| `internal/interactionseam` | Package interactionseam carries the one-way seam through which the tests of the controller look into the subscription registry of client/interaction, which shows a host only what a host needs. |
 | `internal/metriclabel` | Package metriclabel holds the module's side of the metric attributes (contract.MetricAttributeKeys, concept v17): the precomputed attribute sets the record sites pass to a contract.Metrics, the bookkeeping of a gauge kept per attribute set, the canonical key of a set and the check that a call carries exactly its name's keys. |
 | `internal/moved` | Package moved tells which attributes of a cluster server a change moved: the server takes its \[State\] before and after, and reports and counts in its DataVersion what \[State.Since\] answers — nothing for a value that was set to what it was. |
 | `internal/reportchunk` | Package reportchunk splits a ReportData interaction into messages, generated one report at a time: the chunker the device side (bridge) and the client stack's served reads (client/interaction) share (review II, decision 44: "generated chunk by chunk, as matter.js"; R2-P5-write-08). |
@@ -494,7 +496,7 @@ flowchart TD
 
 ### security-and-storage
 
-22 packages.
+23 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -508,6 +510,7 @@ flowchart TD
 | `internal/sealseam` | Package sealseam carries the one-way seams through which the controller reaches the seal of the two stores it keeps on one database — store's and its node registry's (controller/client/sqlstore) — where one operation must span both: the factory reset drops the registry's seal mark once the registry is empty, and controller.Reseal moves both stores to a new sealer in one transaction (decisions 194 and 195). |
 | `internal/sessionseam` | Package sessionseam carries the one-way seam into the session table of secure/operational that is not public API: the install of a session under a chosen id, which only a test fixture may ask for. |
 | `internal/storeseam` | Package storeseam opens a SQLite store that tells of its calls under way. |
+| `internal/writetx` | Package writetx runs a schema upgrade step under SQLite's write lock: a step that looks before it writes looks again there, so of two upgrades of one database the later one finds the work done. |
 | `secure` | Package secure is the root of the module's security packages and holds no code of its own: the Matter Secure Channel and its handshakes live in the packages below it. |
 | `secure/aesccm` | Package aesccm implements AES-CCM-128 with a 13-byte nonce and a 16-byte tag — the AEAD primitive Matter uses for Secure Channel frame encryption per Matter Core Specification §4.8.1. |
 | `secure/attestation` | Package attestation builds the Device Attestation chain (PAA → PAI → DAC) and the Certification Declaration (CD) the bridge presents to commissioners. |
@@ -539,7 +542,7 @@ flowchart TD
 
 ### foundation
 
-30 packages.
+31 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -563,6 +566,7 @@ flowchart TD
 | `internal/outbox` | Package outbox tells what an owner decided under its lock once the lock is released, in the order it was decided. |
 | `internal/pairsignal` | Package pairsignal carries the device side's diagnostic signals from where they happen — the bridge's PASE responder and invoke path, the root's GeneralCommissioning fail-safe, the Wi-Fi NetworkCommissioning server, the CASE responder, the subscription reporter, the fabric teardown and the operational advertisement — to the node's diagnostic recorders: the pairing recorder (node/diagreport.go) and the reachability recorder (node/diagreport\_reach.go), which share one sink — and the OTA signals of both roles (cluster/core's provider and requestor, the controller's update manager) to the ota recorders (internal/diagrecord/ota.go). |
 | `internal/portbind` | Package portbind classifies a listen error for the UDP/TCP port pair the bridge and the controller bind: \[Taken\] reports whether the TCP listener failed because its port cannot be bound while another port might be, the condition on which an auto-assigned pair is bound again (bridge openTransports, controller bindTransports). |
+| `internal/restticker` | Package restticker is the ticker of a loop that polls while it has work and rests while it knows when the next work is due: the subscription engine's and the bridge's acknowledgement pump's. |
 | `internal/serialqueue` | Package serialqueue is the serial callback goroutine of the facade's \`…Async\` callbacks: a device's (device) and the node's own (node's OnDiagnosticEventAsync). |
 | `internal/serverlife` | Package serverlife is the background work one cluster server owns: a context of the server's own, which the work a command starts after its answer runs under, and the goroutines that run it. |
 | `internal/sessionturn` | Package sessionturn carries the turn of a session's message through the context its handler runs under: of a session's messages the bridge handles one after the other (bridge/session\_order.go), and a handler that waits for something other than the session's next message — the peer's answer on the same session, a held WebRTC signal (decision 744, cluster/camera Requestor.HoldUnknownSignals) — hands the turn on first, so the message it waits for is not queued behind it. |

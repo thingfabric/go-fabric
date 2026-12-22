@@ -265,9 +265,9 @@ between module and host is unchanged, a host wires nothing.
 **What stays.** The controller has no bridge: its few endpoints are served by
 the handlers of `client/interaction.Server`, which a node no longer uses. One
 server for both roles is the single session layer's. The "Except" of
-*Compared* above no longer holds but for the last point: a command names its
-session to the clusters by identity, not by id, so a DiagnosticLogs transfer
-over BDX is denied on such a session (F-effbe2151-7).
-`interaction.ServerConfig.Dispatch` and `RequestContext` and
-`Bridge.ElementQualities` of the Consequences above are removed with the
-handlers they fed.
+*Compared* above no longer holds: BDX runs on such a session in both
+directions, a log transfer the node starts (`bridge.ForeignSession.InitiateBDX`)
+and an image a requestor downloads from the node's provider.
+`interaction.ServerConfig.Dispatch` and `Bridge.ElementQualities` of the
+Consequences above are removed with the handlers they fed; `RequestContext`
+stays for the controller, whose OTA provider compares sessions.

@@ -14,23 +14,16 @@ import (
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
-// The TCP initiator: matter.js Peer's resolveTransports
-// (packages/protocol/src/peer/Peer.ts:370-418 at effbe2151, with
-// #transportDecision) and its transport preference (:76-83), the
-// tcpUnsupported flag (:298-300, :358-360), PeerSet's
-// socket opening by address type (PeerSet.ts:274-304) and the
-// TcpUnsupportedError of a TCP session that denies TCP
-// (PeerCommunicationError.ts:22-26).
+// The TCP side of connecting to a peer: whether TCP is attempted, and what is
+// learned about a peer that turns out not to serve it. The decision is
+// matter.js's (packages/protocol/src/peer/Peer.ts:374-418 at effbe2151).
 
-// ErrTCPUnsupported is a peer that negotiated a TCP session but reports no
-// TCP server support — matter.js TcpUnsupportedError
-// (PeerCommunicationError.ts:22-26), raised from the session-parameter
-// validation of a TCP CASE attempt (PeerConnection.ts:651-673).
-var ErrTCPUnsupported = errors.New("peer: peer negotiated a TCP session but reports no TCP server support")
+// ErrTCPUnsupported is a TCP session whose peer says in it that it has no TCP
+// server. The attempt that got it closes the session, and [Peer.Connect] goes
+// on over UDP where the caller allows that.
+var ErrTCPUnsupported = errors.New("peer: the peer says in a TCP session that it has no TCP server")
 
-// ErrNoTCP is a TCP attempt without a TCP dialer — matter.js's
-// NetworkUnreachableError "No TCP interface available"
-// (PeerSet.ts:284-288). It is a network error.
+// ErrNoTCP is a TCP attempt without a TCP dialer. It is a network error.
 var ErrNoTCP = fmt.Errorf("%w: no TCP interface available", exchange.ErrNetwork)
 
 // DialTCP opens a TCP connection to a peer's operational address; the
@@ -41,7 +34,7 @@ type DialTCP func(ctx context.Context, addr *net.UDPAddr) (exchange.Channel, err
 // SetTransportPreference sets the peer's preferred transport for outgoing
 // connections: [route.TransportTCP] is a soft hint — the connection
 // falls back to UDP when the peer does not serve TCP — and anything else
-// clears it (Peer.ts:76-83; NetworkClient.ts:79).
+// clears it.
 func (p *Peer) SetTransportPreference(t route.Transport) {
 	p.mu.Lock()
 	p.preferTCP = t == route.TransportTCP
@@ -58,10 +51,9 @@ func (p *Peer) TransportPreference() route.Transport {
 	return route.TransportUDP
 }
 
-// MarkTCPUnsupported records that the peer does not serve TCP although a
-// TCP session to it was attempted; [Peer.ResolveTransports] honours it and
-// it is saved until a later session reports TCP server support
-// (Peer.ts:352-359, :178-180).
+// MarkTCPUnsupported stops TCP attempts at the peer
+// ([Peer.ResolveTransports]), also after a restart, because the mark is
+// saved. A session in which the peer says that it serves TCP lifts it.
 func (p *Peer) MarkTCPUnsupported() {
 	p.mu.Lock()
 	if !p.desc.TCPUnsupported {
@@ -71,18 +63,18 @@ func (p *Peer) MarkTCPUnsupported() {
 	p.mu.Unlock()
 }
 
-// ResolveTransports is the ordered list of transports to attempt, nil for
-// the default UDP (Peer.ts:365-416): a required transport (TCP or UDP)
-// alone; without a TCP preference (preferred, else the peer's) nil; with one, the session
-// parameters' TCP server bit decides — set: [TCP, UDP], cleared: nil — and
-// without it the DNS-SD T record's. A peer marked TCP-unsupported reports
-// the bit cleared (:298-299).
+// ResolveTransports is what to attempt a connection over, in this order; nil
+// is UDP alone. A required transport leaves no choice. Otherwise TCP needs a
+// preference, the call's or the peer's, and a peer that serves it. What the
+// peer said in a session decides that, also against its DNS-SD record; the T
+// key of the record counts only when no session said anything. UDP always
+// follows TCP.
 //
 // matter.js tells an absent bit (tag 8 left out) from a cleared one; the
 // module's session parameters are a bitmap and cannot, so a peer of Matter
 // 1.5 or later whose bitmap names no TCP role counts as absent and its T
-// record decides, while an older one counts as denying (its TCP cleared,
-// SessionParameters.ts:56-63).
+// record decides, while an older one counts as denying, as in matter.js
+// (packages/protocol/src/session/SessionParameters.ts:56-63 at effbe2151).
 func (p *Peer) ResolveTransports(required, preferred *route.Transport) []route.Transport {
 	if required != nil && (*required == route.TransportTCP || *required == route.TransportUDP) {
 		return []route.Transport{*required}
@@ -115,10 +107,10 @@ func (p *Peer) ResolveTransports(required, preferred *route.Transport) []route.T
 	return nil
 }
 
-// tcpDenied reports a TCP session whose peer parameters deny TCP while
-// DNS-SD does not advertise a TCP server — the validation of a TCP CASE
-// attempt (PeerConnection.ts:651-673): an absent bit never denies, and a
-// cleared one is overridden while the T record still names a server.
+// tcpDenied reports whether the parameters of a TCP session say that the peer
+// serves no TCP. Parameters that say nothing about it deny nothing, and a
+// denial does not count while the peer's T key names a server
+// (packages/protocol/src/peer/PeerConnection.ts:651-672 at effbe2151).
 func (p *Peer) tcpDenied(reported *sessionparams.Parameters) bool {
 	if reported == nil {
 		return false
@@ -133,9 +125,9 @@ func (p *Peer) tcpDenied(reported *sessionparams.Parameters) bool {
 	return !p.advertisesTCPServer()
 }
 
-// advertisesTCPServer reads the T key's TCP server bit: the live TXT
-// record's while the service has one, else the descriptor's
-// (Peer.ts:331-334, advertisedTransports).
+// advertisesTCPServer reads the T key's TCP server bit: the live TXT record's
+// while the service has one, for the descriptor follows it later; else the
+// descriptor's.
 func (p *Peer) advertisesTCPServer() bool {
 	if p.service.HasTXTRecord() {
 		t := p.service.TXTData().T

@@ -9,13 +9,14 @@ import (
 	"log/slog"
 	"net"
 	"slices"
-	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/restticker"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -414,6 +415,7 @@ func (b *Bridge) expediteDuplicateAck(sessionID datatype.SessionID, exchangeID d
 		return
 	}
 	tracker.ExpediteDue(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator})
+	b.wakeAckPump()
 }
 
 // kickForLiveness runs the liveness kick for a duplicate the peer sent on
@@ -446,6 +448,8 @@ func (b *Bridge) kickForLiveness(hdr *message.Header, proto message.ProtocolHead
 	kicked := tracker.kickForLiveness(hdr.SessionID, proto.ExchangeID, !proto.Initiator, hdr.MessageCounter, b.clk().Now(), active, threshold,
 		func(dest net.Addr, datagram []byte) error { return sendVia(listener, dest, datagram) })
 	if kicked {
+		// The message has a new schedule, which may be the earlier one.
+		b.wakeAckPump()
 		b.countRetransmit(hdr.SessionID)
 	}
 	return kicked
@@ -573,77 +577,68 @@ func (b *Bridge) runAckPump(ctx context.Context) {
 	if tracker == nil {
 		return
 	}
-	p := &ackPumpTicker{ticker: b.clk().NewTicker(ackPumpInterval)}
-	b.ackPump.Store(p)
+	ticker := restticker.New(b.clk(), ackPumpInterval)
+	b.ackPump.Store(ticker)
 	defer func() {
-		b.ackPump.CompareAndSwap(p, nil)
-		p.mu.Lock()
-		p.ticker.Stop()
-		p.mu.Unlock()
+		b.ackPump.CompareAndSwap(ticker, nil)
+		ticker.Stop()
 	}()
+	work := inflight.Of(b.clk())
 	for {
-		p.mu.Lock()
-		if !p.idle && b.ackPumpIdle(tracker, outbound) {
-			// Nothing to acknowledge, retransmit or sweep: the pump stops
-			// ticking until work arrives, so an idle node does not wake
-			// every ackPumpInterval and a fake clock moves to its next real
-			// deadline rather than in ackPumpInterval steps (brief FP2 §2:
-			// a test site waiting a subscription's max interval stepped
-			// 50 ms at a time). matter.js arms a timer per exchange instead
-			// of polling — the ack receipt timer and the retransmission
-			// timer (packages/protocol/src/protocol/MessageExchange.ts:274,
-			// :810 at effbe2151) — so its idle exchange layer holds no timer.
-			p.idle = true
-			p.ticker.Stop()
-		}
-		p.mu.Unlock()
+		// The pump rests until the first acknowledgement, retransmission or
+		// sweep is due, and stops while there is none: an idle node does not
+		// wake every ackPumpInterval, and a fake clock moves to its next real
+		// deadline rather than in ackPumpInterval steps (brief FP2 §2).
+		// matter.js arms a timer per exchange instead of polling — the ack
+		// receipt timer and the retransmission timer
+		// (packages/protocol/src/protocol/MessageExchange.ts:274, :810 at
+		// effbe2151) — so its idle exchange layer holds no timer.
+		seen := ticker.Wakes()
+		due, ok := b.ackPumpDue(tracker, outbound, b.clk().Now())
+		ticker.Rest(seen, due, ok)
 		select {
 		case <-ctx.Done():
 			return
-		case now := <-p.ticker.C():
+		case now := <-ticker.C():
+			work.Enter(inflight.AckPump)
 			b.ackPumpTick(tracker, outbound, now)
+			work.Leave(inflight.AckPump)
 		}
 	}
 }
 
-// ackPumpTicker is the running pump's ticker and whether it is idle, the
-// ticker stopped. mu orders the pump's idle decision against a producer's
-// wake.
-type ackPumpTicker struct {
-	mu     sync.Mutex
-	idle   bool
-	ticker clock.Ticker
-}
-
-// ackPumpIdle reports whether the pump has nothing to do: no
-// acknowledgement owed, no reliable message awaiting its ack and no
-// timed deadline left to sweep. The pump decides it under its ticker's
-// mutex, and a producer records its work before it wakes the pump
-// (wakeAckPump): a wake that races the decision waits for it and re-arms.
-func (b *Bridge) ackPumpIdle(tracker *mrp.AckTracker, outbound *outboundReliableTracker) bool {
-	return tracker.Pending() == 0 && (outbound == nil || outbound.Pending() == 0) && !b.routing.hasTimedDeadlines()
-}
-
-// wakeAckPump re-arms an idle ACK pump's ticker in the producer's own
-// call, not on the pump goroutine: the ticker's first tick is then
-// ackPumpInterval after the work was recorded whatever the scheduler
-// does, on the system clock as on a fake one — a pump goroutine
-// scheduled late would otherwise let a fake site clock pass an owed
-// acknowledgement for a later deadline before the ticker existed. It
-// keeps the pump's tick rather than arming a timer at the earliest due
-// time: the pump's cadence while it has work stays what it was, and a
-// timer per deadline would need a next-due query of the AckTracker, the
-// retransmission tracker and the timed table.
-func (b *Bridge) wakeAckPump() {
-	p := b.ackPump.Load()
-	if p == nil {
-		return
+// ackPumpDue is how long from now the pump has nothing to do; false with no
+// acknowledgement owed, no reliable message awaiting its ack and no timed
+// deadline left to sweep. A PASE claim that ends takes its pairing's replies
+// with it, so its end counts while there are any. A producer records its work before it wakes the pump
+// (wakeAckPump).
+func (b *Bridge) ackPumpDue(tracker *mrp.AckTracker, outbound *outboundReliableTracker, now time.Time) (due time.Duration, ok bool) {
+	due, ok = b.routing.nextTimedSweep(clock.MonotonicOf(b.clk()))
+	earlier := func(at time.Time, has bool) {
+		if d := at.Sub(now); has && (!ok || d < due) {
+			due, ok = d, true
+		}
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.idle {
-		p.idle = false
-		p.ticker.Reset(ackPumpInterval)
+	earlier(tracker.NextDue())
+	if outbound != nil {
+		earlier(outbound.nextDue())
+		// The end of a PASE claim ends what its pairing sent
+		// (dropExpiredPaseReplies), and is no due time once that is gone.
+		if key, end, held := b.sc.paseClaimEnd(); held && outbound.tracksUnsecuredBy(key, end) {
+			earlier(end.Add(1), true) // the claim still holds at its end
+		}
+	}
+	return due, ok
+}
+
+// wakeAckPump brings the pump's next tick within ackPumpInterval, in the
+// producer's own call, not on the pump goroutine: the tick is armed whatever
+// the scheduler does, on the system clock as on a fake one — a pump goroutine
+// scheduled late would otherwise let a fake site clock pass an owed
+// acknowledgement for a later deadline before the ticker existed.
+func (b *Bridge) wakeAckPump() {
+	if p := b.ackPump.Load(); p != nil {
+		p.Wake()
 	}
 }
 

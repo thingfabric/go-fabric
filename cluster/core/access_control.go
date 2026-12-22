@@ -42,10 +42,6 @@ import (
 // new fabric down via RemoveFabric.
 type AccessControl struct {
 	store ACLStoreFacade
-	// extStore is store when it keeps the Extension entries too, nil when it
-	// does not and they live in memory alone. It is looked up once, at
-	// construction.
-	extStore ACLExtensionPersistence
 	// log is [AccessControlConfig].Logger; nil is slog.Default().
 	log atomic.Pointer[slog.Logger]
 
@@ -196,11 +192,16 @@ func (e AuxiliaryAccessUpdatedEvent) EventFabric() datatype.FabricIndex { return
 // + the iCloud-Heim post-pairing step Apple's homed runs). ListFabrics is
 // what a write is checked against before it is stored ([FabricSource]): a
 // store that could not answer it would let a write of a removed fabric
-// store under the index the next fabric gets.
+// store under the index the next fabric gets. It keeps the Extension entries
+// too, under one setting for each fabric, as matter.js persists the extension
+// attribute like any other fabric-scoped state (TC-ACL-2.10 step 9 reboots
+// the DUT and reads the extension back).
 type ACLStoreFacade interface {
 	FabricSource
 	ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error)
 	ReplaceACL(ctx context.Context, fabricIndex datatype.FabricIndex, entries []store.ACLEntry) error
+	GetSetting(ctx context.Context, key store.SettingKey) (string, bool, error)
+	SetSetting(ctx context.Context, key store.SettingKey, value string) error
 }
 
 // Cluster ID + revision per Matter §9.10.
@@ -311,7 +312,6 @@ func NewAccessControl(ctx context.Context, cfg AccessControlConfig) (*AccessCont
 		return nil, err
 	}
 	a := &AccessControl{store: cfg.Store, limits: cfg.Limits}
-	a.extStore, _ = cfg.Store.(ACLExtensionPersistence)
 	a.log.Store(cfg.Logger)
 	a.loadExtensions(ctx)
 	a.loadACLHeld(ctx)
@@ -355,16 +355,6 @@ func (a *AccessControl) markACLHeld(fabric datatype.FabricIndex, held bool) {
 	a.aclHeld[fabric] = true
 }
 
-// ACLExtensionPersistence is the optional key-value side of the store an
-// AccessControl keeps its Extension entries in ([store.Store] has it).
-// matter.js persists the extension attribute like any other fabric-scoped
-// state; without persistence a reboot lost it (TC-ACL-2.10 step 9 reboots
-// the DUT and reads the extension back).
-type ACLExtensionPersistence interface {
-	GetSetting(ctx context.Context, key store.SettingKey) (string, bool, error)
-	SetSetting(ctx context.Context, key store.SettingKey, value string) error
-}
-
 // aclExtensionSettingKey is the settings key of one fabric's Extension.
 func aclExtensionSettingKey(fabric datatype.FabricIndex) store.Setting {
 	return store.Setting("access_control.extension." + strconv.Itoa(int(fabric)))
@@ -376,9 +366,6 @@ func aclExtensionSettingKey(fabric datatype.FabricIndex) store.Setting {
 // fails every index, and the per-fabric record is extLoadErr (review II,
 // R2-P7-acl-05).
 func (a *AccessControl) loadExtensions(ctx context.Context) {
-	if a.extStore == nil {
-		return
-	}
 	var (
 		failed     int
 		firstIndex int
@@ -404,7 +391,7 @@ func (a *AccessControl) loadExtensions(ctx context.Context) {
 // cannot be read, so the stored value is never overwritten unseen (review
 // II, R2-P6-err-1016). A read that succeeds clears the record.
 func (a *AccessControl) loadExtension(ctx context.Context, fabric datatype.FabricIndex) error {
-	v, found, err := a.extStore.GetSetting(ctx, aclExtensionSettingKey(fabric))
+	v, found, err := a.store.GetSetting(ctx, aclExtensionSettingKey(fabric))
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if err != nil {
@@ -431,14 +418,11 @@ func (a *AccessControl) loadExtension(ctx context.Context, fabric datatype.Fabri
 
 // persistExtension writes one fabric's Extension entries ("" clears them).
 func (a *AccessControl) persistExtension(ctx context.Context, fabric datatype.FabricIndex, entries []acldef.AccessControlExtensionStruct) error {
-	if a.extStore == nil {
-		return nil
-	}
 	v := ""
 	if len(entries) > 0 {
 		v = hex.EncodeToString(entries[0].Data)
 	}
-	return a.extStore.SetSetting(ctx, aclExtensionSettingKey(fabric), v)
+	return a.store.SetSetting(ctx, aclExtensionSettingKey(fabric), v)
 }
 
 // Compile-time assertions.

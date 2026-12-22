@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors.
 
 // JointFabricAdministrator rules: connectedhomeip has no unit test of the
-// server file (joint-fabric-administrator-server.cpp at 6170af84); its
+// server file (joint-fabric-administrator-server.cpp at 043d5633); its
 // statuses are the ones the Python cases TC_JFADMIN_1_x and 2_x check.
 package jointfabric
 
@@ -49,7 +49,7 @@ func setAdminIndex(t *testing.T, a *Administrator, idx datatype.FabricIndex) {
 	}
 }
 
-// TestOpenJointCommissioningWindowStatuses is HandleOJCW (:173-237).
+// TestOpenJointCommissioningWindowStatuses is HandleOJCW (joint-fabric-administrator-server.cpp:190-254).
 func TestOpenJointCommissioningWindowStatuses(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	ctx := caseCtx(t.Context(), 3)
@@ -57,15 +57,15 @@ func TestOpenJointCommissioningWindowStatuses(t *testing.T) {
 		_, err := fx.a.MatterInvoke(ctx, jfadef.CmdOpenJointCommissioningWindow, req)
 		return err
 	}
-	if code, ok := clusterCode(call(caseCtx(t.Context(), 9), ojcw())); !ok || code != uint8(jfadef.ICACCSRResponseStatusCodePakeParameterError) { // :197
+	if code, ok := clusterCode(call(caseCtx(t.Context(), 9), ojcw())); !ok || code != uint8(jfadef.ICACCSRResponseStatusCodePakeParameterError) { // joint-fabric-administrator-server.cpp:214
 		t.Errorf("unknown fabric: %d %v", code, ok)
 	}
-	if code, _ := clusterCode(call(ctx, ojcw())); code != uint8(jfadef.ICACCSRResponseStatusCodeInvalidAdministratorFabricIndex) { // :201-202
+	if code, _ := clusterCode(call(ctx, ojcw())); code != uint8(jfadef.ICACCSRResponseStatusCodeInvalidAdministratorFabricIndex) { // joint-fabric-administrator-server.cpp:218-219
 		t.Errorf("null AdministratorFabricIndex: %d", code)
 	}
 	setAdminIndex(t, fx.a, 3)
 	fx.arm(true)
-	if code, _ := clusterCode(call(ctx, ojcw())); code != uint8(jfadef.ICACCSRResponseStatusCodeBusy) { // :203
+	if code, _ := clusterCode(call(ctx, ojcw())); code != uint8(jfadef.ICACCSRResponseStatusCodeBusy) { // joint-fabric-administrator-server.cpp:220
 		t.Errorf("armed fail-safe: %d", code)
 	}
 	fx.arm(false)
@@ -79,7 +79,7 @@ func TestOpenJointCommissioningWindowStatuses(t *testing.T) {
 	} {
 		req := ojcw()
 		edit(&req)
-		if got := statusOf(call(ctx, req)); got != contract.StatusInvalidCommand { // :206-216
+		if got := statusOf(call(ctx, req)); got != contract.StatusInvalidCommand { // joint-fabric-administrator-server.cpp:223-233
 			t.Errorf("%s: %#x", name, got)
 		}
 	}
@@ -89,19 +89,19 @@ func TestOpenJointCommissioningWindowStatuses(t *testing.T) {
 	if p := fx.window.opened; len(p) != 1 || !p[0].JointFabric || p[0].AdminFabricIndex != 3 || p[0].AdminVendorID != fx.f.vendorID {
 		t.Fatalf("window opened with %+v", p)
 	}
-	if code, _ := clusterCode(call(ctx, ojcw())); code != uint8(jfadef.ICACCSRResponseStatusCodeBusy) { // :205
+	if code, _ := clusterCode(call(ctx, ojcw())); code != uint8(jfadef.ICACCSRResponseStatusCodeBusy) { // joint-fabric-administrator-server.cpp:222
 		t.Errorf("window open: %d", code)
 	}
 }
 
-// TestAnnounceJointFabricAdministrator is :239-290: the trust
+// TestAnnounceJointFabricAdministrator is joint-fabric-administrator-server.cpp:256-411: the trust
 // verification of the announcing commissioner marks the accessing
 // fabric's VID verified; an invalid endpoint is a ConstraintError, a
 // failing verification FAILURE.
 func TestAnnounceJointFabricAdministrator(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	ctx := caseCtx(t.Context(), 3)
-	if _, err := fx.a.MatterInvoke(ctx, AdministratorCmdAnnounce, announce(jcm.InvalidEndpointID)); statusOf(err) != contract.StatusConstraintError { // :272
+	if _, err := fx.a.MatterInvoke(ctx, AdministratorCmdAnnounce, announce(jcm.InvalidEndpointID)); statusOf(err) != contract.StatusConstraintError { // joint-fabric-administrator-server.cpp:360
 		t.Fatalf("invalid endpoint: %v", err)
 	}
 	if _, err := fx.a.MatterInvoke(ctx, AdministratorCmdAnnounce, announce(1)); err != nil {
@@ -111,13 +111,13 @@ func TestAnnounceJointFabricAdministrator(t *testing.T) {
 		t.Fatalf("verified %d, endpoint %d", fx.a.VIDVerifiedFabric(), fx.a.PeerAdministratorEndpoint())
 	}
 	// Another fabric's administrator over this fabric: the cross-check
-	// fails (CrossCheckAdministratorIds :325-340).
+	// fails (CrossCheckAdministratorIds JCMCommissionee.cpp:332-347).
 	other := newJFFabric(t, 3, adminCAT)
 	fx.a.reach = &fakeReach{f: other, adminIndex: 3}
 	if _, err := fx.a.MatterInvoke(ctx, AdministratorCmdAnnounce, announce(1)); statusOf(err) != contract.StatusFailure {
 		t.Fatalf("mismatched administrator: %v", err)
 	}
-	if fx.a.VIDVerifiedFabric() != 0 { // :249-250
+	if fx.a.VIDVerifiedFabric() != 0 { // joint-fabric-administrator-server.cpp:314-315
 		t.Fatal("the failed announcement kept the VID verified")
 	}
 	// Without a reach, the announcement fails.
@@ -127,7 +127,7 @@ func TestAnnounceJointFabricAdministrator(t *testing.T) {
 	}
 }
 
-// TestAnnounceBusy: a second announcement while one runs is Busy (:276).
+// TestAnnounceBusy: a second announcement while one runs is Busy (joint-fabric-administrator-server.cpp:364).
 func TestAnnounceBusy(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	reach := &fakeReach{f: fx.f, adminIndex: 3, block: true, waiting: make(chan struct{})}
@@ -143,23 +143,23 @@ func TestAnnounceBusy(t *testing.T) {
 	<-done
 }
 
-// TestICACCSRRequestStatuses is HandleICACCSRRequest (:305-354).
+// TestICACCSRRequestStatuses is HandleICACCSRRequest (joint-fabric-administrator-server.cpp:436-485).
 func TestICACCSRRequestStatuses(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	ctx := caseCtx(t.Context(), 3)
 	call := func(ctx context.Context) (any, error) {
 		return fx.a.MatterInvoke(ctx, jfadef.CmdIcaccsrRequest, jfadef.IcaccsrRequestRequest{})
 	}
-	if _, err := call(contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = datatype.AuthModePASE; return s }())); statusOf(err) != contract.StatusInvalidCommand { // :322
+	if _, err := call(contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = datatype.AuthModePASE; return s }())); statusOf(err) != contract.StatusInvalidCommand { // joint-fabric-administrator-server.cpp:453
 		t.Errorf("PASE: %v", err)
 	}
-	if _, err := call(ctx); statusOf(err) != contract.StatusFailsafeRequired { // :325
+	if _, err := call(ctx); statusOf(err) != contract.StatusFailsafeRequired { // joint-fabric-administrator-server.cpp:456
 		t.Errorf("unarmed: %v", err)
 	}
 	fx.arm(true)
 	if _, err := call(ctx); err == nil {
 		t.Error("an unverified fabric got the CSR")
-	} else if code, _ := clusterCode(err); code != uint8(jfadef.ICACCSRResponseStatusCodeVidNotVerified) { // :330-331
+	} else if code, _ := clusterCode(err); code != uint8(jfadef.ICACCSRResponseStatusCodeVidNotVerified) { // joint-fabric-administrator-server.cpp:461-462
 		t.Errorf("unverified: %d", code)
 	}
 	if _, err := fx.a.MatterInvoke(ctx, AdministratorCmdAnnounce, announce(1)); err != nil {
@@ -167,7 +167,7 @@ func TestICACCSRRequestStatuses(t *testing.T) {
 	}
 	if _, err := call(ctx); err == nil {
 		t.Error("CSR without AdministratorFabricIndex")
-	} else if code, _ := clusterCode(err); code != uint8(jfadef.ICACCSRResponseStatusCodeInvalidAdministratorFabricIndex) { // :336-337
+	} else if code, _ := clusterCode(err); code != uint8(jfadef.ICACCSRResponseStatusCodeInvalidAdministratorFabricIndex) { // joint-fabric-administrator-server.cpp:467-468
 		t.Errorf("null index: %d", code)
 	}
 	setAdminIndex(t, fx.a, 3)
@@ -179,7 +179,7 @@ func TestICACCSRRequestStatuses(t *testing.T) {
 		t.Fatalf("response %+v", resp)
 	}
 	fx.a.port = &fakePort{err: errors.New("no key")}
-	if _, err := call(ctx); statusOf(err) != contract.StatusFailure { // :340
+	if _, err := call(ctx); statusOf(err) != contract.StatusFailure { // joint-fabric-administrator-server.cpp:471
 		t.Errorf("port failure: %v", err)
 	}
 	// A port's refusal that names its status — a host's
@@ -191,7 +191,7 @@ func TestICACCSRRequestStatuses(t *testing.T) {
 	}
 }
 
-// TestAddICAC is HandleAddICAC (:356-391): the ICAC of the accessing
+// TestAddICAC is HandleAddICAC (joint-fabric-administrator-server.cpp:487-637): the ICAC of the accessing
 // fabric for the CSR's key passes, once per fail-safe.
 func TestAddICAC(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
@@ -206,12 +206,12 @@ func TestAddICAC(t *testing.T) {
 		t.Errorf("unarmed: %v", err)
 	}
 	fx.arm(true)
-	// chip answers a status alone (:390); the module answers the
-	// command's response with OK (decision 340).
+	// An ICACResponse with OK, as from chip
+	// (joint-fabric-administrator-server.cpp:631-639 at 043d5633).
 	if resp, err := call(fx.f.icac); err != nil || resp != (jfadef.IcacResponse{StatusCode: jfadef.ICACResponseStatusOk}) {
 		t.Fatalf("AddICAC = %v, %v; want ICACResponse OK", resp, err)
 	}
-	if _, err := call(fx.f.icac); statusOf(err) != contract.StatusConstraintError { // :372
+	if _, err := call(fx.f.icac); statusOf(err) != contract.StatusConstraintError { // joint-fabric-administrator-server.cpp:503
 		t.Errorf("second AddICAC: %v", err)
 	}
 	fx.a.OnCommissioningComplete(t.Context(), 3)
@@ -233,13 +233,13 @@ func TestAddICAC(t *testing.T) {
 		fx.arm(true)
 	}
 	fx.a.port = &fakePort{csr: other.csr(t)}
-	if resp, _ := call(fx.f.icac); resp != (jfadef.IcacResponse{StatusCode: jfadef.ICACResponseStatusInvalidPublicKey}) { // :378
+	if resp, _ := call(fx.f.icac); resp != (jfadef.IcacResponse{StatusCode: jfadef.ICACResponseStatusInvalidPublicKey}) { // joint-fabric-administrator-server.cpp:517-523
 		t.Errorf("another key: %v", resp)
 	}
 }
 
 // TestTransferAnchorAnswersSuccess: connectedhomeip's handlers are empty
-// (:439-449) and answer nothing to mirror. TransferAnchorRequest answers
+// (joint-fabric-administrator-server.cpp:750-760) and answer nothing to mirror. TransferAnchorRequest answers
 // its response refusing the transfer with NoUserConsent — no transfer is
 // performed (decision 341); TransferAnchorComplete, status-only, answers
 // SUCCESS.
@@ -298,9 +298,10 @@ func TestAnchorOnCommissioningComplete(t *testing.T) {
 }
 
 // TestICACCommandsNeedTheAccessingFabricsFailSafe pins ICACCSRRequest and
-// AddICAC under a fail-safe armed for another fabric: FAILSAFE_REQUIRED,
-// as joint-fabric-administrator-server.cpp:325-326, :369-370 at 6170af84
-// ask `IsFailSafeArmed(ctx.mCommandHandler.GetAccessingFabricIndex())`.
+// AddICAC under a fail-safe armed for another fabric: FAILSAFE_REQUIRED. chip
+// asks for the accessing fabric's in both
+// (joint-fabric-administrator-server.cpp:456-457 at 043d5633,
+// joint-fabric-administrator-server.cpp:500-501 at 043d5633).
 func TestICACCommandsNeedTheAccessingFabricsFailSafe(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	fx.a.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 5, true }, nil) // the fixture's CASE fabric is 3
@@ -318,7 +319,7 @@ func TestICACCommandsNeedTheAccessingFabricsFailSafe(t *testing.T) {
 // ID Verification — the announcement answers FAILURE and no fabric is
 // marked verified — where it used to take the commissioner's own RCAC as
 // the vendor's anchor, connectedhomeip's placeholder
-// (JCMCommissionee.cpp:71-81 at 6170af84). jcm.SelfAnchored is the
+// (JCMCommissionee.cpp:71-81 at 043d5633). jcm.SelfAnchored is the
 // explicit opt-in (review II, R2-P6-sec-1850, owner decision 190).
 func TestAnnounceWithoutTrustAnchorsFailsClosed(t *testing.T) {
 	fx := adminFixtureOf(t, AdministratorConfig{}, false)

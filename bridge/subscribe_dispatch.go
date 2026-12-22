@@ -389,9 +389,10 @@ func (b *Bridge) registerSubscription(
 	requestHdr *message.Header,
 	proto message.ProtocolHeader,
 	req im.SubscribeRequest,
+	subject contract.Subject,
 	initialReport *im.ReportData,
 ) (uint32, error) {
-	return b.registerSubscriptionAt(src, requestHdr, proto, req, initialReport, false)
+	return b.registerSubscriptionAt(src, requestHdr, proto, req, subject, initialReport, false)
 }
 
 // registerSubscriptionAt is [Bridge.registerSubscription]; evictAtQuota
@@ -402,6 +403,7 @@ func (b *Bridge) registerSubscriptionAt(
 	requestHdr *message.Header,
 	proto message.ProtocolHeader,
 	req im.SubscribeRequest,
+	subject contract.Subject,
 	initialReport *im.ReportData,
 	evictAtQuota bool,
 ) (uint32, error) {
@@ -411,7 +413,12 @@ func (b *Bridge) registerSubscriptionAt(
 	// drives delivery through the per-subscription subTarget.
 	var subID uint32
 	if m := b.subscriptionManagerLocked(); m != nil {
-		d := b.sessionDescriptorOrUnresolvable(requestHdr.SessionID)
+		d := b.sessionDescriptorOrUnresolvable(requestHdr.SessionID, src)
+		if r, foreign := src.(*foreignRoute); foreign && !b.keeps(r) {
+			// Its session ended; the subscriptions under the id by now are
+			// another session's, and this request replaces none of them.
+			return 0, fmt.Errorf("%w: %d", ErrForeignSessionUnknown, requestHdr.SessionID)
+		}
 		fabricIndex := d.Fabric
 		peerNodeID := subscriptionPeerNodeID(requestHdr, d.PeerNodeID)
 		localNodeID := d.localNodeID()
@@ -491,7 +498,7 @@ func (b *Bridge) registerSubscriptionAt(
 		subID = sub.ID
 		initialReport.HasSubscription = true
 		initialReport.SubscriptionID = subID
-		b.captureSubTarget(subID, reportRoute(src), requestHdr, proto, req.FabricFiltered)
+		b.captureSubTarget(subID, reportRoute(src), requestHdr, proto, subject)
 		// A newer session that superseded the request's while the route
 		// was captured has the subscription already ([Bridge.SessionSuperseded]).
 		b.followMovedSession(m, subID)
@@ -535,7 +542,7 @@ func (b *Bridge) teardownForSubscribe(src net.Addr, requestHdr *message.Header, 
 	if m == nil || req.KeepSubscriptions {
 		return
 	}
-	d := b.sessionDescriptorOrUnresolvable(requestHdr.SessionID)
+	d := b.sessionDescriptorOrUnresolvable(requestHdr.SessionID, src)
 	fabricIndex := d.Fabric
 	peerNodeID := subscriptionPeerNodeID(requestHdr, d.PeerNodeID)
 	// KeepSubscriptions=false teardown — Matter §8.5.2.3: when the
@@ -637,6 +644,8 @@ func subscribeRejectStatus(err error) contract.Status {
 	case errors.Is(err, subscription.ErrCadenceOutOfRange),
 		errors.Is(err, subscription.ErrCadenceInvertedAfterClamp):
 		return contract.StatusInvalidAction
+	case errors.Is(err, ErrForeignSessionUnknown):
+		return contract.StatusUnsupportedAccess
 	default:
 		return contract.StatusFailure
 	}

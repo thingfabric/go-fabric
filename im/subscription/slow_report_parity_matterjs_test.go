@@ -193,8 +193,8 @@ func TestSlowReportParityMatterJS(t *testing.T) {
 		return r
 	}
 
-	// ServerSubscriptionTest.ts:699-785: a keep-alive waits behind B, and an
-	// invoke defers reports. The deferral must not push it past the send
+	// ServerSubscriptionTest.ts:699-785: two things delay the keep-alive,
+	// report B and a deferral, and it still has to go out within the send
 	// interval.
 	t.Run("sends the keep-alive queued behind a slow report within the send interval despite a deferral", func(t *testing.T) {
 		t.Parallel()

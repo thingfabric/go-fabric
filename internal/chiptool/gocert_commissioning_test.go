@@ -248,11 +248,10 @@ func checkWindowAdvertised(th *goTH, w *cadminWindow, timeout time.Duration) err
 	return nil
 }
 
-// openWindowChecked is openWindowChecked (tc-cadmin-support.ts:417-457): it
-// opens a window for CW_DURATION_SECONDS and holds the daemon's log to that.
-// The result has the code the next commissioner needs, the one of the window's
-// fresh passcode or, for a basic window, the one the device came with
-// (thQrPayload).
+// openWindowChecked is openWindowChecked (tc-cadmin-support.ts:417-457). Its
+// result carries the code to join by: for an enhanced window the one with its
+// new passcode, otherwise the device's own (thQrPayload). The daemon's log
+// must show the window and CW_DURATION_SECONDS.
 func openWindowChecked(th *goTH, opener *client.Node, basic bool, who string) (cadminWindow, error) {
 	from := mark(th)
 	ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
@@ -354,9 +353,8 @@ func describeFabricEntries(fs []operationalcredentials.FabricDescriptorStruct) s
 	return strings.Join(parts, ", ")
 }
 
-// controllerFabric is ControllerFabric (tc-cadmin-support.ts:555-567): the
-// controller's fabric as the device numbers it, and as DNS-SD names the device
-// on it.
+// controllerFabric is ControllerFabric (tc-cadmin-support.ts:555-567): by
+// index it is found in the Fabrics list, by instance name on DNS-SD.
 type controllerFabric struct {
 	index    uint8
 	instance string
@@ -565,10 +563,10 @@ func requireRefused(th *goTH, r *cadminRole, label, who string, w cadminWindow) 
 }
 
 // noRecordOrNoPase is noRecordOrNoPase with eitherNoRecordOrNoPase
-// (tc-cadmin-support.ts:262-318 at effbe2151): one of the two is enough, the
-// window's record gone within the probe or no PASE in the TH's log since the
-// mark. The former counts only if checkWindowAdvertised saw the record before.
-// An error names both.
+// (tc-cadmin-support.ts:262-318 at effbe2151). It takes either sign of a shut
+// window: no PASE in the TH's log since the mark, or no record on DNS-SD,
+// provided checkWindowAdvertised saw one before. The error has both
+// observations.
 func noRecordOrNoPase(th *goTH, w cadminWindow, from int) error {
 	absenceErr := th.commissionableAbsent(w.discriminator, th.dut.info.port, w.advertised, noRecordProbe)
 	noRecord := absenceErr == nil
