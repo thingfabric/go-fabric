@@ -39,11 +39,11 @@ import (
 // for a status a transfer reports, the values of the query that offered
 // it.
 type OTAUpdateManager interface {
-	// BeginQuery starts the attempt of a QueryImage that just arrived
+	// BeginQuery makes the attempt a QueryImage gets at its arrival
 	// (SoftwareUpdateManager.ts:1733-1741 at effbe2151, as the lines below).
 	BeginQuery(ctx context.Context, peer OTAPeer) *OTAUpdateAttempt
-	// EndQuery ends the query: its attempt ends too, unless the provider
-	// answered the query with its offer (SoftwareUpdateManager.ts:1782-1791).
+	// EndQuery closes the query. The attempt goes on only if its offer is
+	// in the answer (SoftwareUpdateManager.ts:1782-1791).
 	EndQuery(ctx context.Context, a *OTAUpdateAttempt)
 	// AdmitQuery decides whether the query that arrived on the session of
 	// sessionID, from a requestor that reports reportedVersion, may get an
@@ -53,7 +53,7 @@ type OTAUpdateManager interface {
 	// MayDelegateConsentTo reports whether the requestor may obtain the
 	// user's consent itself (SoftwareUpdateManager.ts:631-647).
 	MayDelegateConsentTo(ctx context.Context, peer OTAPeer, req provdef.QueryImageRequest) bool
-	// ReportAttemptStatus records a status of the attempt, other than
+	// ReportAttemptStatus gives the attempt a new status, any but
 	// Done (SoftwareUpdateManager.ts:2022-2035), and reports whether it did: an ended attempt
 	// takes none, and a status in unless leaves the attempt as it is. The
 	// check and the report are one step under the manager's lock — the
@@ -66,11 +66,11 @@ type OTAUpdateManager interface {
 	// last wait; false when the attempt ended meanwhile, which the
 	// provider answers NotAvailable (SoftwareUpdateManager.ts:1743-1761).
 	OfferUpdate(ctx context.Context, a *OTAUpdateAttempt, token []byte, version uint32) bool
-	// OfferAnswered records that the provider answered the query with its
-	// offer (SoftwareUpdateManager.ts:1763-1780).
+	// OfferAnswered notes that the offer is in the query's answer
+	// (SoftwareUpdateManager.ts:1763-1780).
 	OfferAnswered(ctx context.Context, a *OTAUpdateAttempt)
-	// AttemptFor is the requestor's running attempt with an offer under
-	// token, nil when none (SoftwareUpdateManager.ts:1793-1800).
+	// AttemptFor is the requestor's attempt whose offer has token and that
+	// has not ended, else nil (SoftwareUpdateManager.ts:1793-1800).
 	AttemptFor(ctx context.Context, peer OTAPeer, token []byte) *OTAUpdateAttempt
 	// ApplyUpdate decides an ApplyUpdateRequest by the apply table and
 	// records the outcome, Applying with applyDelay or Cancelled; true

@@ -1036,8 +1036,8 @@ func TestOTARequestor_ApplyActions(t *testing.T) {
 	})
 }
 
-// TestOTARequestor_ApplyFailure: a failing applyUpdate forgets the update
-// and returns to Idle with Failure (OtaSoftwareUpdateRequestorServer.ts:1317-1325).
+// TestOTARequestor_ApplyFailure: after a failing applyUpdate the state is
+// Idle, reason Failure, and the update forgotten (OtaSoftwareUpdateRequestorServer.ts:1317-1325).
 func TestOTARequestor_ApplyFailure(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)

@@ -60,7 +60,7 @@ func maxPathsOf(t *testing.T, limit uint16) uint16 {
 
 // countAdvisories is countAdvisories (GeneralDiagnosticsFeaturesTest.ts:12-30):
 // the default server (DataModelTest selected) started against limit, and
-// the INFO lines naming "DataModelTest feature is enabled".
+// the INFO lines that call the feature optional.
 func countAdvisories(t *testing.T, limit uint16) int {
 	t.Helper()
 	var buf bytes.Buffer
@@ -69,7 +69,7 @@ func countAdvisories(t *testing.T, limit uint16) int {
 	if err := g.CheckDataModelTest(maxPathsOf(t, limit), logger); err != nil {
 		t.Fatalf("the default selection refused: %v", err)
 	}
-	return strings.Count(buf.String(), "DataModelTest feature is enabled")
+	return strings.Count(buf.String(), "data_model_test_optional")
 }
 
 // TestGeneralDiagnosticsFeatures ports the five cases of
@@ -105,7 +105,7 @@ func TestGeneralDiagnosticsFeatures(t *testing.T) {
 		t.Parallel()
 		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot, Features: &core.GeneralDiagnosticsFeatures{}}))
 		err := g.CheckDataModelTest(maxPathsOf(t, 0), nil)
-		if err == nil || !strings.Contains(err.Error(), "DataModelTest feature is mandatory with a maxPathsPerInvoke of 10") {
+		if err == nil || !strings.Contains(err.Error(), "maxPathsPerInvoke of 10 needs DataModelTest") {
 			t.Errorf("CheckDataModelTest = %v, want the mandatory-feature error for 10", err)
 		}
 	})

@@ -704,7 +704,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 		g.mu.Unlock()
 		return gencommdef.CommissioningCompleteResponse{
 			ErrorCode: gencommdef.CommissioningErrorInvalidAuthentication,
-			DebugText: "Command must be executed over CASE session.",
+			DebugText: "CommissioningComplete needs a CASE session.",
 		}, nil, nil
 	}
 	// Armed and not due: a deadline that passed between the settle and

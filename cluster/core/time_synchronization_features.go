@@ -122,8 +122,7 @@ const (
 )
 
 // The store keys: the module's own names for the four values chip's
-// TimeSyncDataProvider persists (TimeSyncDataProvider.cpp; chip's keys are
-// g/ts/tts, g/ts/dntp, g/ts/tz and g/ts/dsto,
+// TimeSyncDataProvider persists (TimeSyncDataProvider.cpp; chip has its keys at
 // src/lib/support/DefaultStorageKeyAllocator.h:287-290 at 043d5633).
 const (
 	timeSyncKeyTrustedTimeSource = "timesync.trusted_time_source"
@@ -709,7 +708,7 @@ func (t *TimeSynchronization) ensureLoadedLocked(ctx context.Context) {
 // ClearDSTOffset :826-832 at 043d5633): chip stores no empty list — it
 // deletes the key (:763-766, :989-993, :829) — so its load fails at every
 // start with no DST offsets, and here "empty after the load" stands for
-// it: nothing stored, [] stored, a store error, a value that does not
+// it: nothing stored, [] stored, a store error, a value that fails to
 // decode or one loadedDSTOffset drops (decision A42,
 // notes/review/fact-w4-b6.md §A42). The node's UTC is not asked, as chip's
 // Startup asks none; settleLocked emits only when a non-empty list runs

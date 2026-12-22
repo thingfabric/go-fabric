@@ -95,7 +95,7 @@ func (s userLabelSink) MatterWriteAttribute(ctx context.Context, _ datatype.Attr
 	}
 	if len(labels) > s.limit {
 		// matter.js UserLabelServer.ts:25-30.
-		return spec.Errorf(contract.StatusResourceExhausted, "UserLabel: LabelList length %d exceeds supported maximum of %d", len(labels), s.limit)
+		return spec.Errorf(contract.StatusResourceExhausted, "UserLabel: a LabelList of %d labels, this node keeps %d", len(labels), s.limit)
 	}
 	if s.onWrite != nil {
 		if err := s.onWrite(ctx, slices.Clone(labels)); err != nil {

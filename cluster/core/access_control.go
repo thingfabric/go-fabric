@@ -925,9 +925,9 @@ func (a *AccessControl) writeACL(ctx context.Context, value any) ([]datatype.Att
 		return nil, err
 	}
 	// An auxiliary entry is synthesised, never written. Mirrors
-	// matter.js AccessControlServer #validateAccessControlListChanges:
-	// "The spec forbids the field here without naming a status; CHIP
-	// answers FAILURE".
+	// matter.js AccessControlServer #validateAccessControlListChanges
+	// (AccessControlServer.ts:149-152 at effbe2151). No status is laid down
+	// for it; FAILURE is connectedhomeip's.
 	for i, e := range written {
 		if e.AuxiliaryType != nil {
 			return nil, spec.Errorf(contract.StatusFailure, "core: AccessControl: ACL[%d] must not include AuxiliaryType", i)
@@ -1609,10 +1609,10 @@ func aclIsValidGroupSubject(id uint64) bool {
 // fabric-scoped read of it can wedge a strict controller's decoder.
 func validateAccessControlExtensionData(data []byte) error {
 	if len(data) < 2 || data[0] != byte(tlv.TypeList) || data[len(data)-1] != byte(tlv.TypeEndContainer) {
-		return errors.New("core: extension must be a valid TLV")
+		return errors.New("core: the extension data is not one TLV list")
 	}
 	if err := tlv.Validate(data); err != nil {
-		return fmt.Errorf("extension must be a valid TLV: %w", err)
+		return fmt.Errorf("core: the extension data does not decode: %w", err)
 	}
 	// The list decodes as a tagged list (TlvTaggedList(…, true)): each of
 	// its members carries a context or profile tag, never an anonymous
@@ -1627,7 +1627,7 @@ func validateAccessControlExtensionData(data []byte) error {
 			continue
 		}
 		if depth == 1 && el.Tag.Kind == tlv.TagKindAnonymous {
-			return errors.New("core: extension must be a valid TLV: list member without a tag")
+			return errors.New("core: the extension data has a list member without a tag")
 		}
 		if el.Type == tlv.TypeStructure || el.Type == tlv.TypeArray || el.Type == tlv.TypeList {
 			depth++

@@ -967,7 +967,7 @@ func (g *GroupKeyManagement) validateGroupKeyMap(list []gkmdef.GroupKeyMapStruct
 	maxGroups := g.maxGroupsPerFabric
 	g.mu.RUnlock()
 	if len(list) > int(maxGroups) {
-		return spec.Errorf(contract.StatusResourceExhausted, "core: GroupKeyManagement: GroupKeyMap: too many groups per fabric, maximum is %d", maxGroups)
+		return spec.Errorf(contract.StatusResourceExhausted, "core: GroupKeyManagement: GroupKeyMap: a fabric maps at most %d groups", maxGroups)
 	}
 	return nil
 }
@@ -1027,7 +1027,7 @@ func keySetToStore(fabric datatype.FabricIndex, in gkmdef.GroupKeySetStruct) (st
 		}
 	}
 	if slots[0].key == nil || slots[0].start <= ipkDefaultEpochStartTime {
-		return invalid("EpochKey0 and EpochStartTime0 must be set")
+		return invalid("EpochKey0 or EpochStartTime0 is missing")
 	}
 	for i := 1; i < len(slots); i++ {
 		switch s, before := slots[i], slots[i-1]; {
@@ -1036,7 +1036,7 @@ func keySetToStore(fabric datatype.FabricIndex, in gkmdef.GroupKeySetStruct) (st
 		case s.key != nil && before.key == nil:
 			return invalid("EpochKey%d must be set if EpochKey%d is set", i-1, i)
 		case s.key != nil && s.start <= before.start:
-			return invalid("EpochStartTime%d must be set and greater than EpochStartTime%d", i, i-1)
+			return invalid("EpochStartTime%d is missing or not after EpochStartTime%d", i, i-1)
 		}
 	}
 	if in.GroupKeySecurityPolicy != gkmdef.GroupKeySecurityPolicyTrustFirst {
@@ -1419,7 +1419,7 @@ func (g *GroupKeyManagement) checkGroupKeyMapping(ctx context.Context, fabric da
 	maxGroups := g.maxGroupsPerFabric
 	g.mu.RUnlock()
 	if n > int(maxGroups) {
-		return spec.Errorf(contract.StatusResourceExhausted, "core: GroupKeyManagement: GroupKeyMap: too many groups per fabric, maximum is %d", maxGroups)
+		return spec.Errorf(contract.StatusResourceExhausted, "core: GroupKeyManagement: GroupKeyMap: a fabric maps at most %d groups", maxGroups)
 	}
 	return nil
 }

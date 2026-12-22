@@ -47,8 +47,8 @@ func newFabricForTest(seed byte) mstore.FabricRecord {
 	}
 }
 
-// makeP256Fixture returns a deterministic 65-byte uncompressed P-256 public
-// key. The bytes do not need to lie on the curve for store-layer tests.
+// makeP256Fixture returns a deterministic P-256 public key, uncompressed,
+// 65 bytes. The bytes do not need to lie on the curve for store-layer tests.
 func makeP256Fixture(seed byte) []byte {
 	out := make([]byte, 65)
 	out[0] = 0x04

@@ -192,10 +192,10 @@ type OTAProviderConfig struct {
 	// ([OTAStandaloneManagerConfig].SessionActivity): a host that knows it
 	// builds the manager itself.
 	Manager OTAUpdateManager
-	// ApplyDelay is how long a requestor allowed to apply an update waits
-	// before it applies: the DelayedActionTime of the Proceed answer and
-	// the apply delay the manager records with Applying, in whole seconds
-	// rounded up and at most a day. Zero applies at once.
+	// ApplyDelay is the wait between the permission to apply and the apply:
+	// the DelayedActionTime of the Proceed answer, which the manager records
+	// with Applying. It is rounded up to a whole second and capped at 24
+	// hours. Zero applies at once.
 	//
 	// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:433-442 at effbe2151
 	// (State.applyDelay, default 0; rounded at :353-358).
@@ -457,8 +457,8 @@ func (p *OTAProvider) signalQuery(peer OTAPeer, req provdef.QueryImageRequest, r
 	(*sink)(e)
 }
 
-// answerQuery answers the query; the offer is recorded after the last wait
-// on a host port, so nothing changes the decision before the answer goes.
+// answerQuery is the answer to a QueryImage. The offer is recorded only when
+// no host port is left to wait for, and so still holds when the answer goes.
 //
 // Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:162-322 at effbe2151
 // (#answerQuery).
@@ -487,8 +487,8 @@ func (p *OTAProvider) answerQuery(ctx context.Context, req provdef.QueryImageReq
 		return provdef.QueryImageResponse{}, err
 	}
 
-	// OtaSoftwareUpdateProviderServer.ts:200-232: a requestor that may obtain the consent itself gets the
-	// update without asking; else a required consent is asked for.
+	// OtaSoftwareUpdateProviderServer.ts:200-232: the consent is left to a requestor that may obtain it;
+	// for another one it is asked here, if it is required.
 	delegated := img.ConsentRequired && p.mgr.MayDelegateConsentTo(ctx, peer, req)
 	if img.ConsentRequired && !delegated {
 		if resp, answered, err := p.askConsent(ctx, req, peer, img, token, attempt, why); answered || err != nil {
@@ -595,8 +595,8 @@ func (p *OTAProvider) askConsent(ctx context.Context, req provdef.QueryImageRequ
 
 // offerBDX enables the requestor for the "ota" scope as the following
 // sender of a receiver-driven transfer with a five-minute idle timeout and
-// the manager's transfer options, limited to reading the offered image —
-// the update storage is shared by all requestors — and reports the
+// the manager's transfer options, limited to reading the offered image, since
+// other requestors' images are in the same storage, and reports the
 // transfers of the scope as the attempt's statuses until the attempt ends,
 // which releases the registration. It reports busy when the scope is held
 // with other details.
@@ -652,8 +652,8 @@ func (p *OTAProvider) offerBDX(ctx context.Context, peer OTAPeer, img OTAImage, 
 		if scope != otaScope || sp.FabricIndex != peer.FabricIndex || sp.NodeID != peer.NodeID {
 			return
 		}
-		// A failed download is retried on a fresh session, so the listener
-		// stays until the attempt ends (OtaSoftwareUpdateProviderServer.ts:281-287); a transfer in flight
+		// The listener stays until the attempt ends: after a failure the
+		// requestor downloads again, on another session (OtaSoftwareUpdateProviderServer.ts:281-287); a transfer in flight
 		// keeps the attempt alive.
 		p.reportStatus(armed, attempt, OTAUpdateDownloading)
 		s.OnProgress(func(context.Context, uint64, *uint64) { attempt.Touch() })

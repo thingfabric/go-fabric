@@ -118,7 +118,7 @@ func TestPin_ValidateRCAC_SubjectVsIssuer(t *testing.T) {
 //
 // The certificate is signed by its own key over the DER-encoded TBS bytes,
 // matching the verification path in mattercert — a fixture that merely
-// carried a zero signature would be rejected for the wrong reason.
+// carried a zero signature would be refused, but not for what the test is about.
 func buildRootCertWithIDs(t *testing.T, priv *ecdsa.PrivateKey, issuerRCACID, subjectRCACID uint64) []byte {
 	t.Helper()
 

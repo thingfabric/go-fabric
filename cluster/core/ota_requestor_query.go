@@ -298,7 +298,7 @@ func (r *OTASoftwareUpdateRequestor) updateAvailableFromProvider(ctx context.Con
 		return nil, outcomeFinished, nil
 	case provdef.StatusUpdateAvailable:
 	case provdef.StatusDownloadProtocolNotSupported:
-		// OtaSoftwareUpdateRequestorServer.ts:700-707: no need to query this one again.
+		// OtaSoftwareUpdateRequestorServer.ts:700-707: this provider is not asked again.
 		r.logger.InfoContext(ctx, "matter.ota.provider_removed_no_protocol", slog.Uint64("provider", uint64(loc.ProviderNodeId)))
 		r.signalCause("protocol-not-supported", 0, "")
 		r.removeOtaProvider(ctx, loc)
@@ -535,7 +535,7 @@ func (r *OTASoftwareUpdateRequestor) queryOtaProvider(ctx context.Context, sess 
 func (r *OTASoftwareUpdateRequestor) requestUserConsent(ctx context.Context, version uint32, versionString string) (bool, error) {
 	if r.cfg.Applier == nil {
 		// OtaSoftwareUpdateRequestorServer.ts:1345-1347, the unimplemented default.
-		return false, errors.New("core: seems 'canConsent' is set, but requestUserConsent() not implemented, declining update")
+		return false, errors.New("core: CanConsent is set and no applier is there to ask the user, the update is declined")
 	}
 	r.signalCause("consent-asked", version, "")
 	ok, err := r.cfg.Applier.RequestUserConsent(ctx, version, versionString)
@@ -777,7 +777,7 @@ func (w *otaHTTPSWriter) Write(p []byte) (int, error) {
 // location, in 8192-byte blocks over TCP and 1024-byte blocks otherwise
 // ([bdxMaxBlockSize]), bounded by MaxDownloadSize (OtaSoftwareUpdateRequestorServer.ts:982-991). An image
 // larger than MaxDownloadSize — this node's own BDX LengthTooLarge, which
-// it reports to the provider — fails the same way on every attempt and
+// it reports to the provider — would fail each attempt alike and
 // ends them at once (OtaSoftwareUpdateRequestorServer.ts:1007-1010); a provider's status, LengthTooLarge too,
 // is retried at once. The last failure becomes an otaDownloadError with
 // this node's BDX status code, the provider's protocol status, or no code
@@ -852,7 +852,7 @@ func (r *OTASoftwareUpdateRequestor) handleBdxDownload(ctx context.Context, sess
 			if timedOut && heardBytes > 0 {
 				bytes = heardBytes
 			}
-			return &otaDownloadError{code: code, msg: fmt.Sprintf("OTA BDX download failed after %d attempts: %v", attempt, err), bytesTransferred: bytes, cause: err, timedOut: timedOut}
+			return &otaDownloadError{code: code, msg: fmt.Sprintf("the BDX download of the image failed, attempt %d the last: %v", attempt, err), bytesTransferred: bytes, cause: err, timedOut: timedOut}
 		}
 		if silent {
 			// Attempt n+1 starts n/(attempts-1) of the window after it
@@ -965,10 +965,10 @@ func (r *OTASoftwareUpdateRequestor) validateUpdateFile(newSoftwareVersion *uint
 		switch {
 		case newSoftwareVersion == nil:
 			if current := r.cfg.NodeInformation().SoftwareVersion; header.SoftwareVersion <= current {
-				err = fmt.Errorf("%w: OTA file software version %d not newer than current %d", otaimage.ErrInvalid, header.SoftwareVersion, current)
+				err = fmt.Errorf("%w: the image has software version %d, the node runs %d", otaimage.ErrInvalid, header.SoftwareVersion, current)
 			}
 		case header.SoftwareVersion != *newSoftwareVersion:
-			err = fmt.Errorf("%w: OTA file software version %d does not match expected %d", otaimage.ErrInvalid, header.SoftwareVersion, *newSoftwareVersion)
+			err = fmt.Errorf("%w: the image has software version %d, offered was %d", otaimage.ErrInvalid, header.SoftwareVersion, *newSoftwareVersion)
 		}
 	}
 	if err != nil {
@@ -986,7 +986,7 @@ func (r *OTASoftwareUpdateRequestor) updateState(ctx context.Context, newState o
 	if !carries {
 		target = nil
 	} else if target == nil {
-		panic(fmt.Sprintf("core: OTA requestor: targetSoftwareVersion must be provided for state %d", newState))
+		panic(fmt.Sprintf("core: OTA requestor: state %d without its target software version", newState))
 	}
 	r.mu.Lock()
 	previous := r.state
@@ -1143,7 +1143,7 @@ func (r *OTASoftwareUpdateRequestor) applyPreparedUpdate(ctx context.Context, ve
 	}
 	var err error
 	if r.cfg.Applier == nil {
-		err = errors.New("core: to apply the update the applyUpdate() method must be implemented")
+		err = errors.New("core: no applier is configured, the update is not applied")
 	} else {
 		err = r.cfg.Applier.ApplyUpdate(ctx, version, file)
 	}

@@ -32,8 +32,8 @@ import (
 // with the Thread feature over a Thread Border Router's
 // [tbrmdef.BorderRouter], the one cluster/threadbr's management server
 // manages. Both clusters then reflect one network, as the border router's
-// device type demands of an endpoint that also supports the secondary
-// network interface device type (matter.js
+// device type demands of an endpoint that is a secondary network
+// interface too (matter.js
 // packages/node/src/devices/thread-border-router.ts:34-39 at effbe2151;
 // ADR 0027 decision 3). MaxNetworks is 1.
 //

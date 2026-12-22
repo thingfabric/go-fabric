@@ -15,10 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// OTAUpdateAttempt is one update flow of a requestor: a QueryImage, the
-// offer the provider makes under one update token, and how far the
-// requestor gets with that offer. An ApplyUpdateRequest under an unknown
-// update token starts one too.
+// OTAUpdateAttempt follows one requestor through one update, from its
+// QueryImage over the provider's offer, which has one update token, to the
+// end. It also begins with an ApplyUpdateRequest whose token no attempt has.
 //
 // This file is a port of matter.js
 // packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts;
@@ -71,8 +70,8 @@ func (a *OTAUpdateAttempt) Version() (uint32, bool) {
 	return a.version, a.offered
 }
 
-// ApplyAllowed reports whether the requestor may apply the offered version
-// under the token (OtaUpdateAttempts.ts:46-49 at effbe2151).
+// ApplyAllowed reports whether an apply of the offered version is admitted
+// with the attempt's token (OtaUpdateAttempts.ts:46-49 at effbe2151).
 func (a *OTAUpdateAttempt) ApplyAllowed() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -101,8 +100,8 @@ func (a *OTAUpdateAttempt) ApplyDelay() time.Duration {
 	return a.applyDelay
 }
 
-// Answered reports whether the provider answered the query with the
-// offer; only an answered attempt moves a queued update.
+// Answered reports whether the offer went out in the answer to the query.
+// Until then the attempt does not move a queued update.
 func (a *OTAUpdateAttempt) Answered() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -119,8 +118,8 @@ func (a *OTAUpdateAttempt) Ended() bool {
 // now is the attempt's clock, the system clock for the zero value.
 func (a *OTAUpdateAttempt) now() time.Time { return clock.Or(a.clock).Now() }
 
-// makeOffer records the offer, once; it allows the apply
-// ([OTAUpdateAttempts.MakeOffer]).
+// makeOffer gives the attempt its offer, which it gets once, and with it the
+// right to apply ([OTAUpdateAttempts.MakeOffer]).
 func (a *OTAUpdateAttempt) makeOffer(token []byte, version uint32) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -146,7 +145,7 @@ func (a *OTAUpdateAttempt) disallowApply() {
 	a.mu.Unlock()
 }
 
-// answer records that the provider answered the query with the offer
+// answer notes that the offer is in the query's answer
 // (OtaUpdateAttempts.ts:90-93 at effbe2151); [OTAUpdateAttempts.Answer] calls it.
 func (a *OTAUpdateAttempt) answer() {
 	a.mu.Lock()
@@ -166,8 +165,8 @@ func (a *OTAUpdateAttempt) setStatus(status OTAUpdateStatus, applyDelay time.Dur
 	a.mu.Unlock()
 }
 
-// Touch records activity that is no status change, such as BDX transfer
-// progress (OtaUpdateAttempts.ts:102-105 at effbe2151). The provider calls
+// Touch keeps the attempt from going stale without a new status, as a running
+// transfer does (OtaUpdateAttempts.ts:102-105 at effbe2151). The provider calls
 // it from a transfer's progress observer.
 func (a *OTAUpdateAttempt) Touch() {
 	a.mu.Lock()
@@ -186,7 +185,7 @@ func (a *OTAUpdateAttempt) IsStale(now time.Time) bool {
 	return a.lastActivity.Add(a.applyDelay + otaProgressTimeout).Before(now)
 }
 
-// OnEnd runs fn when the attempt ends, at once when it already ended
+// OnEnd has fn run at the attempt's end, or now if that is past
 // (OtaUpdateAttempts.ts:112-119 at effbe2151). fn runs where the end runs —
 // under the owner's lock — so it must not call back into the owner.
 func (a *OTAUpdateAttempt) OnEnd(fn func()) {
@@ -200,7 +199,7 @@ func (a *OTAUpdateAttempt) OnEnd(fn func()) {
 	a.mu.Unlock()
 }
 
-// end ends the attempt and runs its disposers ([OTAUpdateAttempts.End]).
+// end marks the attempt ended and calls what OnEnd collected ([OTAUpdateAttempts.End]).
 func (a *OTAUpdateAttempt) end() {
 	a.mu.Lock()
 	if a.ended {
@@ -286,8 +285,8 @@ func NewOTAUpdateAttempts(cfg OTAUpdateAttemptsConfig) (*OTAUpdateAttempts, erro
 // removal ends it, without a bound.
 const otaAttemptsPerFabric = 16
 
-// Begin starts an attempt, for a QueryImage that just arrived or an apply
-// under an unknown update token.
+// Begin makes a new attempt: at a QueryImage, or at an apply whose token
+// belongs to none.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:146-152 at effbe2151
 // (begin); the per-fabric share is the module's.
@@ -314,9 +313,9 @@ func (s *OTAUpdateAttempts) Begin(peer OTAPeer) *OTAUpdateAttempt {
 	return a
 }
 
-// Answer marks the attempt answered and returns the requestor's other
-// attempts with an offer, which it replaces; it does not end them
-// (AnswerAttempt does).
+// Answer sets the attempt answered. The result is what it replaces, the
+// requestor's other attempts that have an offer; ending them is
+// AnswerAttempt's.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:154-158 at effbe2151
 // (answer).
@@ -325,8 +324,8 @@ func (s *OTAUpdateAttempts) Answer(a *OTAUpdateAttempt) []*OTAUpdateAttempt {
 	return slices.DeleteFunc(s.Offered(a.peer), func(o *OTAUpdateAttempt) bool { return o == a })
 }
 
-// Find is the requestor's running attempt with an offer under token, nil
-// when none (OtaUpdateAttempts.ts:160-165 at effbe2151).
+// Find is the requestor's attempt whose offer has token and that has not
+// ended, else nil (OtaUpdateAttempts.ts:160-165 at effbe2151).
 func (s *OTAUpdateAttempts) Find(peer OTAPeer, token []byte) *OTAUpdateAttempt {
 	for _, a := range s.Of(peer) {
 		a.mu.Lock()
@@ -348,8 +347,8 @@ func (s *OTAUpdateAttempts) Offered(peer OTAPeer) []*OTAUpdateAttempt {
 	})
 }
 
-// Of are the requestor's running attempts, also those whose query made no
-// offer yet, oldest first (OtaUpdateAttempts.ts:172-175 at effbe2151).
+// Of are the requestor's attempts that have not ended, with an offer or
+// without, oldest first (OtaUpdateAttempts.ts:172-175 at effbe2151).
 func (s *OTAUpdateAttempts) Of(peer OTAPeer) []*OTAUpdateAttempt {
 	var out []*OTAUpdateAttempt
 	for _, a := range s.attempts {
@@ -421,8 +420,8 @@ func (s *OTAUpdateAttempts) TakeEnded() []*OTAUpdateAttempt {
 	return out
 }
 
-// AnswerAttempt marks the attempt answered and ends the requestor's
-// attempts it replaces.
+// AnswerAttempt is [OTAUpdateAttempts.Answer], and the attempts it replaces
+// end.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2068-2073 at effbe2151
 // (#answerAttempt).
@@ -432,8 +431,7 @@ func (s *OTAUpdateAttempts) AnswerAttempt(a *OTAUpdateAttempt) {
 	}
 }
 
-// EndQuery ends the query's attempt unless the provider answered the query
-// with its offer.
+// EndQuery ends the attempt of a query whose answer carried no offer.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1782-1791 at effbe2151
 // (endQuery).
@@ -530,11 +528,10 @@ type OTAAdmission struct {
 	NodeRestarted bool
 }
 
-// AdmitQuery decides whether a QueryImage that arrived on sessionID may
-// get an offer while the requestor has an attempt with an offer or a BDX
-// transfer, by the rows of matter.js's admission table that read attempts
-// alone — a node never gets an offer while one of its transfers stays
-// open:
+// AdmitQuery judges a QueryImage on sessionID against what the requestor
+// still has open, offered attempts and a BDX transfer: may it be offered an
+// image? No offer goes to a node with an open transfer. The rows are those
+// of matter.js's admission table that read attempts alone:
 //
 //   - row 0: every offered attempt that is stale ends;
 //   - row 1: with none left and no transfer, the query is admitted;

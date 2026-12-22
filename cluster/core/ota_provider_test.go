@@ -370,16 +370,16 @@ func TestOTAProvider_DownloadToApply(t *testing.T) {
 	if f.p.mgr.AttemptFor(context.Background(), otaTestPeer, *r.UpdateToken) != nil {
 		t.Fatal("Done left the attempt running (SoftwareUpdateManager.ts:1994-1995 at effbe2151)")
 	}
-	// The token's attempt ended, so a second apply under it is an apply
-	// under an unknown token, allowed for a version above 0
+	// The token's attempt ended, and with it the token is unknown: a second
+	// apply is allowed for a version above 0
 	// (SoftwareUpdateManager.ts:1928-1931 at effbe2151).
 	if a := f.apply(t, *r.UpdateToken, 2); a.Action != provdef.ApplyUpdateActionProceed {
 		t.Fatalf("a second apply after Done: %+v", a)
 	}
 }
 
-// TestOTAProvider_DelayedActionTime: the apply delay goes out in whole
-// seconds rounded up and at most a day (OtaSoftwareUpdateProviderServer.ts:353-358).
+// TestOTAProvider_DelayedActionTime: the apply delay goes out rounded up to
+// a whole second, and never above 24 hours (OtaSoftwareUpdateProviderServer.ts:353-358).
 func TestOTAProvider_DelayedActionTime(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

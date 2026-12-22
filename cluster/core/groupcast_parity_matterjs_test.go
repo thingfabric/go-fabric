@@ -266,7 +266,7 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// With the Sender feature an empty endpoint list is legal
+	// An empty endpoint list is legal with the feature Sender
 	// (GroupcastServer.ts:265-268 at effbe2151 refuses it only without Sender): the
 	// group joins sender-only — a Membership entry from groupProperties
 	// alone, no group table entry, no multicast membership to receive on
@@ -1449,7 +1449,7 @@ func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 		for i := range gkmCap + 1 {
 			tooMany = append(tooMany, gkmdef.GroupKeyMapStruct{GroupId: datatype.GroupID(i + 1), GroupKeySetId: 1, FabricIndex: 1}) //nolint:gosec // ≤ 23
 		}
-		refusal(t, func() error { _, err := f.gkm.MatterWrite(admin, 0x0000, tooMany); return err }(), contract.StatusResourceExhausted, "Too many groups per fabric")
+		refusal(t, func() error { _, err := f.gkm.MatterWrite(admin, 0x0000, tooMany); return err }(), contract.StatusResourceExhausted, "a fabric maps at most")
 	})
 }
 
@@ -1763,9 +1763,9 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 	})
 
 	// The cases of GroupcastServerTest.ts:1955-2191 at effbe2151 on two
-	// fabrics, testing enabled for the first (twoFabricTestingNode,
-	// :1910-1936). A message no candidate key passed names no fabric and
-	// is reported on the fabric under test, with the result
+	// fabrics, the first under test (twoFabricTestingNode,
+	// :1910-1936). A message no candidate key passed names no fabric; the
+	// one under test gets the event, with the result
 	// GroupMessageRejection.resultFor gives it, without its group id, from
 	// the address of the fabric that owns the group id
 	// (GroupcastServer.ts:530-538, :565-571 at effbe2151).
@@ -1875,8 +1875,8 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 		other := []byte{0xf0, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9, 0xfa, 0xfb, 0xfc, 0xfd, 0xfe, 0xff}
 		f.join(as(1, 5), t, groupcastdef.JoinGroupRequest{GroupId: 2, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 2, Key: new(other), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyPerGroup))})
 		f.emitter.take()
-		// Key set 2 is mapped to group 2 only, so it does not authenticate
-		// a message for group 1.
+		// Group 1 has no mapping to key set 2, so that key authenticates
+		// no message for it.
 		msg, err := f.mgr.Decode(context.Background(), gcSealGroup(t, f, 1, other, 1, 0x1000, 0x1234))
 		var rejected *groups.DecodeError
 		if msg != nil || !errors.As(err, &rejected) {
@@ -1894,8 +1894,8 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// Characterization: a plain header names no fabric, so the address
-	// keeps using the fabric under test.
+	// Without a fabric in a plain header, the address is derived for the
+	// fabric under test, as before.
 	t.Run("derives the arrival address of an unauthenticated plain header group id from the fabric under test", func(t *testing.T) {
 		t.Parallel()
 		f := twoFabrics(t)

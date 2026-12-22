@@ -32,10 +32,9 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// ICDFastPollingInterval is the MRP backoff addend of a node operating as an
-// ICD: an ICD in active mode polls for the acknowledgement only at its
-// fast-poll cadence, so the sender pads its retransmission backoff by one
-// such interval (Core §4.12.2.1). Mirrors matter.js
+// ICDFastPollingInterval is what an ICD adds to its MRP backoff. Awake, it
+// looks for the acknowledgement only once per fast poll, so a retransmission
+// waits one poll longer (Core §4.12.2.1). Mirrors matter.js
 // IcdManagementServer.ts:53 (ICD_FAST_POLLING_INTERVAL).
 const ICDFastPollingInterval = 200 * time.Millisecond
 
@@ -176,7 +175,7 @@ func (c ICDManagementConfig) Validate() error {
 	if c.has(icddef.FeatureUserActiveModeTrigger) && c.UserActiveModeTriggerInstruction == "" {
 		for _, h := range instructionRequiredTriggerHints {
 			if c.UserActiveModeTriggerHint&h.bit != 0 {
-				fail("UserActiveModeTriggerHint.%s requires a non-empty UserActiveModeTriggerInstruction", h.name)
+				fail("UserActiveModeTriggerHint.%s says nothing without a UserActiveModeTriggerInstruction", h.name)
 				break
 			}
 		}
@@ -193,7 +192,7 @@ type ICDModeEvent uint8
 
 // The three events.
 const (
-	// ICDActiveModeEntered: the initial power-up or an idle→active wake,
+	// ICDActiveModeEntered: power-up, or a wake from idle,
 	// where a CIP ICD sends its Check-Ins.
 	ICDActiveModeEntered ICDModeEvent = iota
 	// ICDIdleModeEntered: the device went idle.
@@ -546,8 +545,8 @@ func (s *ICDManagement) coverCounter(ctx context.Context, counter *icd.Counter, 
 	return last-s.counterSaved <= icd.BootBump // uint32 arithmetic: the counter wraps (Core §4.6.3)
 }
 
-// loadClients reads the persisted registrations and prunes the keys of
-// fabrics that no longer exist, so a stale ICDToken is never replayed
+// loadClients reads the persisted registrations. Those of a removed fabric go,
+// key included: nothing is ever sent with their ICDToken
 // (IcdManagementServer.ts:311-326).
 func (s *ICDManagement) loadClients(ctx context.Context) ([]icdClient, error) {
 	st := s.cfg.Store
@@ -630,14 +629,14 @@ func (s *ICDManagement) Registrations(fabricIndex datatype.FabricIndex) []icd.Re
 // inactive observer).
 func (s *ICDManagement) NoteActivity() { s.mode.NoteActivity() }
 
-// RequestActiveMode wakes the device for a full active window — the
-// idle→active transition at which a CIP ICD sends its Check-Ins. A no-op
-// while stopped. Mirrors IcdManagementServer.ts:632-634.
+// RequestActiveMode wakes the device, which then stays active for
+// ActiveModeDuration; at such a wake a CIP ICD sends its Check-Ins. Nothing
+// happens while stopped. Mirrors IcdManagementServer.ts:632-634.
 func (s *ICDManagement) RequestActiveMode() {
 	s.mode.RequestActive(time.Duration(s.cfg.ActiveModeDuration) * time.Millisecond)
 }
 
-// TriggerUserActiveMode is the device-physical User Active Mode Trigger:
+// TriggerUserActiveMode is what the user does on the device to wake it (UAT):
 // every client's back-off resets and the device wakes. UAT has no Matter
 // command. Mirrors IcdManagementServer.ts:642-645.
 func (s *ICDManagement) TriggerUserActiveMode() {
@@ -682,7 +681,7 @@ func (s *ICDManagement) SetOperatingMode(ctx context.Context, mode icddef.Operat
 	if !s.cfg.has(icddef.FeatureDynamicSitLitSupport) {
 		if mode != s.registrationModeLocked() {
 			s.mu.Unlock()
-			return fmt.Errorf("%w: without DynamicSitLitSupport the operating mode follows registration state and cannot be forced", ErrICDOperatingMode)
+			return fmt.Errorf("%w: the operating mode follows the registrations, only DynamicSitLitSupport lets a host set it", ErrICDOperatingMode)
 		}
 	} else {
 		s.forced = &mode
@@ -1190,7 +1189,7 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 			}
 		}
 		if taken >= int(s.cfg.ClientsSupportedPerFabric) {
-			return none, spec.Errorf(contract.StatusResourceExhausted, "core: ICD client slots exhausted for fabric")
+			return none, spec.Errorf(contract.StatusResourceExhausted, "core: the fabric has no ICD client slot left")
 		}
 		at, next = len(next), append(next, entry)
 	} else if err := assertMayModify(ctx, next[at].key, req.VerificationKey); err != nil {

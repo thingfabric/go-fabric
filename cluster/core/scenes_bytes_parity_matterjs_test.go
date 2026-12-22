@@ -24,8 +24,8 @@ func TestScenesManagementServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	t.Run("limits a fabric's remaining capacity by the entries other fabrics use", func(t *testing.T) {
 		t.Parallel()
-		// Another fabric fills the table up to three free entries, far
-		// fewer than this fabric's own share (63 of 128).
+		// The other fabric leaves three entries of the table free, where this
+		// one's quota would allow 63 of 128.
 		other := make([]core.SceneEntry, 128-3)
 		for i := range other {
 			other[i] = core.SceneEntry{FabricIndex: 2, SceneID: uint8(i)} //nolint:gosec // i < 125
@@ -65,7 +65,7 @@ func TestScenesManagementServerParityMatterJS(t *testing.T) {
 		addScene := func(sceneID uint8, name string) contract.Status {
 			return invoke(t, s, 0x00, scenesdef.AddSceneRequest{GroupId: 0, SceneId: sceneID, SceneName: name}).(core.SceneStatusResponse).Status
 		}
-		// 9 × "é" is 18 bytes in UTF-8 but only 9 UTF-16 code units.
+		// 9 × "é": 9 characters, 18 bytes in UTF-8.
 		if got := addScene(1, strings.Repeat("é", 9)); got != contract.StatusConstraintError {
 			t.Fatalf("18 bytes: %v, want CONSTRAINT_ERROR", got)
 		}

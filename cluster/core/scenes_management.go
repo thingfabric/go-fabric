@@ -463,7 +463,7 @@ func (st *ScenesState) infoOf(fabric datatype.FabricIndex) SceneInfoStruct {
 // (ScenesManagementServer.ts:268-269, RESOURCE_EXHAUSTED at 0) and GetSceneMembership (ScenesManagementServer.ts:479) read
 // as this does; chip FabricTableImpl::GetRemainingCapacity
 // (src/app/storage/FabricTableImpl.ipp) reads the same, the value TC-S-2.6
-// asserts. A change by one fabric moves the others' capacity
+// asserts. When one fabric adds or removes, the others' capacity moves
 // (ScenesManagementServer.ts:1031-1041 #updateRemainingCapacities), which [ScenesState.update]
 // reports. count is the fabric's own scene count.
 func (st *ScenesState) remainingCapacity(count int) int {
@@ -1065,7 +1065,7 @@ func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 	// which a group message, answered by no response, cannot tell apart —
 	// either way nothing changes.
 	if contract.SubjectOf(ctx).IsGroup() && slices.Contains(cmd.groups, 0) {
-		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: ScenesManagement: GroupID cannot be 0 in a group message")
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: ScenesManagement: a group message with GroupID 0")
 	}
 	// A table the store did not load answers every scene command with
 	// FAILURE until a load succeeds: a command on the empty table would

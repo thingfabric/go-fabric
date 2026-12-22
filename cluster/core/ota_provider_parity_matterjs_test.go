@@ -137,7 +137,7 @@ func TestParityMatterJS_OTAProviderApplyTable(t *testing.T) {
 	removed := func(f *otaFixture) { f.removeConsent(2, false) }
 	staleAfterRemoval := func(f *otaFixture) {
 		f.removeConsent(2, false)
-		// A new query of the node finds the attempt stale and ends it.
+		// The node's next query ends the attempt, which is stale by now.
 		f.clock.Advance(16 * time.Minute)
 		if r := f.query(t, 8, provdef.QueryImageRequest{VendorId: 0xFFF1, ProductId: 0x8001, SoftwareVersion: 1}); r.Status != provdef.StatusDownloadProtocolNotSupported {
 			t.Fatalf("the query that ends the stale attempt: %+v", r)
@@ -296,8 +296,8 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 		name            string
 		transfer, query time.Duration
 		download, stale bool
-		// attemptEnded ends the attempt outside the manager before the
-		// query, so only its transfer is left.
+		// attemptEnded ends the attempt outside the manager, so that the
+		// query meets a transfer without one.
 		attemptEnded      bool
 		querySession      uint16
 		admitted, ended   bool

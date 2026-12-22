@@ -312,7 +312,7 @@ func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, 
 	clientNodeID := caseSubject(ctx)
 	if clientNodeID == 0 {
 		c.log.WarnContext(ctx, "matter.commissioner_control.approval_not_case",
-			slog.String("message", "Commissioning approval request not executed via CASE session, failing with UNSUPPORTED_ACCESS"))
+			slog.String("message", "the approval request came over no CASE session: UNSUPPORTED_ACCESS"))
 		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "CommissionerControl: RequestCommissioningApproval needs a CASE session")
 	}
 	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
@@ -426,7 +426,7 @@ func (c *CommissionerControl) commissionNode(ctx context.Context, fields any) (a
 	clientNodeID := caseSubject(ctx)
 	if clientNodeID == 0 {
 		c.log.WarnContext(ctx, "matter.commissioner_control.commission_not_case",
-			slog.String("message", "Commission node request not executed via CASE session, failing with UNSUPPORTED_ACCESS"))
+			slog.String("message", "the request to commission came over no CASE session: UNSUPPORTED_ACCESS"))
 		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "CommissionerControl: CommissionNode needs a CASE session")
 	}
 	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
@@ -534,7 +534,7 @@ func (c *CommissionerControl) commission(ctx context.Context, release context.Ca
 	defer cancel()
 	if err := c.cfg.Commissioner.CommissionNode(ctx, rc); err != nil {
 		c.log.WarnContext(ctx, "matter.commissioner_control.commission_failed", slog.Uint64("request_id", rc.Request.RequestID), slog.Any("err", err),
-			slog.String("message", "Failed to reverse commission the fabric bridge"))
+			slog.String("message", "the client's node was not commissioned"))
 		return
 	}
 	c.log.InfoContext(ctx, "matter.commissioner_control.commissioned", slog.Uint64("request_id", rc.Request.RequestID))

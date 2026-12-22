@@ -181,9 +181,9 @@ type OTARequestorConfig struct {
 	// host's client — proxy, TLS roots — keeps its own redirect policy,
 	// so the https-only rule is the host's to set there.
 	HTTPClient OtaHTTPClient
-	// MaxDownloadSize is the largest OTA image in bytes that a BDX or an
-	// HTTPS download accepts; set it to what the device can store. A
-	// larger image ends the download without a retry, and a BDX provider
+	// MaxDownloadSize is the size in bytes up to which an image is
+	// downloaded, over BDX as over HTTPS: the room the device has for one.
+	// For a larger one there is one attempt, and a BDX provider
 	// is answered LengthTooLarge — a definite length above it at the
 	// transfer's negotiation, before the first block; an HTTPS
 	// Content-Length above it before the body is read. 0 is
@@ -276,8 +276,8 @@ type OtaApplier interface {
 	// (applyUpdate, OtaSoftwareUpdateRequestorServer.ts:1337-1339). A product restarts into the new version,
 	// after which [OTASoftwareUpdateRequestor.Start] reports it applied. An
 	// update that fails, or a node that keeps running the old version,
-	// deletes the file: a file left behind is applied again at the next
-	// query without asking the provider (OtaSoftwareUpdateRequestorServer.ts:155-161).
+	// deletes the file: the next query applies a file it still finds, and
+	// asks no provider (OtaSoftwareUpdateRequestorServer.ts:155-161).
 	ApplyUpdate(ctx context.Context, newSoftwareVersion uint32, file string) error
 }
 
@@ -428,7 +428,7 @@ func NewOTASoftwareUpdateRequestor(cfg OTARequestorConfig) (*OTASoftwareUpdateRe
 	}
 	switch {
 	case cfg.MaxDownloadSize < 0:
-		return nil, fmt.Errorf("core: OTA requestor MaxDownloadSize must be a number of bytes greater than 0, got %d", cfg.MaxDownloadSize)
+		return nil, fmt.Errorf("core: OTA requestor MaxDownloadSize is %d, not a size", cfg.MaxDownloadSize)
 	case cfg.MaxDownloadSize == 0:
 		cfg.MaxDownloadSize = defaultOtaMaxDownloadSize
 	}
@@ -625,7 +625,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID dat
 	for _, p := range next {
 		if seen[p.FabricIndex] {
 			r.writeMu.Unlock()
-			return nil, spec.Errorf(contract.StatusConstraintError, "core: OtaSoftwareUpdateRequestor: Only one defaultOtaProviders entry per FabricIndex %d is allowed.", p.FabricIndex)
+			return nil, spec.Errorf(contract.StatusConstraintError, "core: OtaSoftwareUpdateRequestor: fabric %d has two DefaultOTAProviders entries, one is allowed", p.FabricIndex)
 		}
 		seen[p.FabricIndex] = true
 	}
@@ -762,7 +762,7 @@ func (r *OTASoftwareUpdateRequestor) deferAnnouncementLocked(a otaAnnouncement) 
 func (r *OTASoftwareUpdateRequestor) announceOtaProvider(ctx context.Context, fabric datatype.FabricIndex, req otadef.AnnounceOtaProviderRequest) error {
 	// OtaSoftwareUpdateRequestorServer.ts:392-398: an accessing fabric is required.
 	if fabric == 0 {
-		return spec.Errorf(contract.StatusUnsupportedAccess, "core: OtaSoftwareUpdateRequestor: announceOtaProvider not allowed without an accessing fabric.")
+		return spec.Errorf(contract.StatusUnsupportedAccess, "core: OtaSoftwareUpdateRequestor: an AnnounceOTAProvider without a fabric is refused")
 	}
 	provider := otadef.ProviderLocation{FabricIndex: fabric, ProviderNodeId: req.ProviderNodeId, Endpoint: req.Endpoint}
 	var metadata []byte
@@ -1002,8 +1002,8 @@ func (r *OTASoftwareUpdateRequestor) enableOrDisableUpdates(ctx context.Context,
 	r.timer = nil
 	delayed := r.state == otadef.UpdateStateDelayedOnQuery
 	r.mu.Unlock()
-	// OtaSoftwareUpdateRequestorServer.ts:340-343: nothing is scheduled any more, so a Busy provider's retry
-	// is no longer awaited.
+	// OtaSoftwareUpdateRequestorServer.ts:340-343: the retry a Busy provider asked for is dropped with the
+	// schedule.
 	if delayed {
 		r.resetStateToIdle(ctx, otadef.ChangeReasonSuccess)
 	}
