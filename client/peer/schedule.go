@@ -310,7 +310,7 @@ func (c *connection) retireStaleFallback() {
 			stale := *c.fallback
 			c.fallback = nil
 			c.lastAttemptAt = time.Time{}
-			c.deleteAddressLocked(stale, "aborting fallback: no longer advertised, switching to discovered address", true)
+			c.deleteAddressLocked(stale, "the fallback is superseded by discovered addresses", true)
 			c.signal()
 		}
 		c.mu.Unlock()
@@ -465,7 +465,7 @@ func (c *connection) initiateAttemptLocked(t target) {
 		// A retained fallback is not deleted: its attempt goes on beside
 		// this one (retainLocked).
 		if !c.retainedLocked(c.fallback.AddrPort()) {
-			c.deleteAddressLocked(*c.fallback, "aborting attempt to last known address because device reports address change", false)
+			c.deleteAddressLocked(*c.fallback, "a discovered address starts in place of the fallback", false)
 		}
 		c.fallback = nil
 	}
@@ -482,9 +482,9 @@ func (c *connection) initiateAttemptLocked(t target) {
 	})
 }
 
-// deleteAddressLocked ends the attempts at a and takes it off the queue,
-// unless it is the last thread to the peer (keptAsFallbackLocked): it becomes
-// the fallback then.
+// deleteAddressLocked ends the attempts at a and takes it off the queue. An
+// address without which the process has nowhere to go (keptAsFallbackLocked)
+// becomes the fallback instead.
 func (c *connection) deleteAddressLocked(a discovery.Address, why string, force bool) {
 	ap := a.AddrPort()
 	if c.keptAsFallbackLocked(a, force) {

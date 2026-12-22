@@ -259,7 +259,7 @@ func TestConnectionOneAddressWhateverItsZoneIsSpelled(t *testing.T) {
 	t.Parallel()
 	ifi, err := net.InterfaceByIndex(1)
 	if err != nil {
-		t.Skip("no interface with index 1")
+		t.Fatalf("the loopback interface: %v", err)
 	}
 	synctest.Test(t, func(t *testing.T) {
 		h := newHarness(t, nil)

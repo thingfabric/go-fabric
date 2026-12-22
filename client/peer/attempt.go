@@ -287,8 +287,9 @@ func (c *connection) afterFailure(att *attempt, a *contactAttempt, err error) er
 	return err
 }
 
-// isDelayedFallback reports whether an attempt at att starts at the maximum
-// retry delay: the fallback, once another address was tried before it.
+// isDelayedFallback reports whether att is at the fallback and another
+// address was tried before: its Sigma1 then goes out at the longest retry
+// delay.
 func (c *connection) isDelayedFallback(att *attempt) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -337,7 +338,7 @@ func (c *connection) onKickLocked(origin kickOrigin, att *attempt, a *contactAtt
 	delayed := c.fallback != nil && c.fallback.AddrPort() == att.addr.AddrPort() && c.addrsAttempted > 1
 	if why := a.kickBlocker(x.RetransmissionRestartSaving(), delayed); why != kickAllowed {
 		if why == kickBlockedSaving {
-			log.Debug("matter.controller.peer.kick_suppressed", slog.String("reason", "restart would save too little time"))
+			log.Debug("matter.controller.peer.kick_suppressed", slog.String("reason", "the next transmission is near"))
 		}
 		return
 	}

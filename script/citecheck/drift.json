@@ -414,15 +414,6 @@
     "occurrences": 4
   },
   {
-    "file": "client/peer/connection.go",
-    "line": 1780,
-    "citation": "PeerConnection.ts:742-765",
-    "resolved": "packages/protocol/src/peer/PeerConnection.ts",
-    "identifier": "handleConnectionError",
-    "nearest": 724,
-    "occurrences": 2
-  },
-  {
     "file": "client/peer/observer.go",
     "line": 89,
     "citation": "Peer.ts:190-195",
@@ -664,15 +655,6 @@
     "identifier": "RemainingTime",
     "nearest": 630,
     "occurrences": 1
-  },
-  {
-    "file": "cluster/lock/doorlockserver_server_parity_matterjs_test.go",
-    "line": 145,
-    "citation": "DoorLockServerTest.ts:75-76",
-    "resolved": "packages/node/test/behaviors/door-lock/DoorLockServerTest.ts",
-    "identifier": "createLock",
-    "nearest": 96,
-    "occurrences": 19
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",

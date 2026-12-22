@@ -45,7 +45,7 @@ func (c *connection) withdrawnLocked(a discovery.Address) {
 		}
 		return
 	}
-	c.deleteAddressLocked(a, "aborting attempt because address is expired", false)
+	c.deleteAddressLocked(a, "the address is withdrawn", false)
 }
 
 // retainLocked keeps an address discovery stopped advertising as a
@@ -151,7 +151,7 @@ func (c *connection) provenHostReturnedLocked(a discovery.Address) {
 			continue
 		}
 		c.unretainLocked(ap)
-		c.deleteAddressLocked(r.addr, "aborting attempt because the proven host is advertised without its address", false)
+		c.deleteAddressLocked(r.addr, "the proven host is advertised without the address", false)
 	}
 }
 
@@ -238,6 +238,6 @@ func (c *connection) expire(ap netip.AddrPort, r *retention) {
 	c.p.log.Info("matter.controller.peer.address_retention_expired",
 		slog.String("address", r.addr.String()), slog.String("host", r.addr.Host),
 		slog.String("reason", r.reason), slog.Duration("after", c.p.set.clock.Now().Sub(r.since)))
-	c.deleteAddressLocked(r.addr, "aborting attempt because the retention of its address expired", false)
+	c.deleteAddressLocked(r.addr, "the retention of the address ran out", false)
 	c.maybeAttemptFallbackLocked()
 }

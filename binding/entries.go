@@ -103,8 +103,8 @@ func (t *table) unregisterAll(endpoint datatype.EndpointNumber) {
 	}
 }
 
-// awaitsGroup reports whether it is the registered group entry of its key
-// and not established.
+// awaitsGroup reports whether it is the group entry registered under its key
+// and still to be established.
 func (t *table) awaitsGroup(it *item) bool {
 	s, ok := t.sources.Get(it.source)
 	if !ok {

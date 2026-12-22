@@ -384,8 +384,8 @@ type Subscription struct {
 	isReading           bool
 	timeoutAt           time.Time
 	isClosed            bool
-	// compactPriming: the subscribe request is estimated to prime with
-	// little data ([primesCompactly]), so replacing the subscription costs
+	// compactPriming: the first report of the subscribe request is expected
+	// to be small ([primesCompactly]), so replacing the subscription costs
 	// little.
 	compactPriming bool
 	// reportsStarted counts the reports the peer began to send on the
@@ -452,15 +452,15 @@ func (s *Subscription) nextReportNumber() int {
 	return s.reportsStarted
 }
 
-// reportInterrupted decides whether the subscription is lost because
-// report number n ([Subscription.nextReportNumber]) did not complete, and
-// closes it if so: its owner replaces it before its timeout, and the peer's
-// late chunks are refused. It is lost when the report's middle is missing —
-// a chunk that never came, or an unacknowledged status to a chunk with more
-// to follow. An unacknowledged status to the last chunk leaves only the
-// peer in doubt; the subscription is then replaced where that is cheap, with
-// a compact priming. Nothing happens to one that is closed, or on which a
-// newer report has begun. The table is matter.js's
+// reportInterrupted closes the subscription when report number n
+// ([Subscription.nextReportNumber]), which broke off, took it along: its
+// owner then replaces it before its timeout, and the peer's late chunks are
+// refused. It is lost when the report's middle is missing — a chunk that
+// never came, or an unacknowledged status to a chunk with more to follow. An
+// unacknowledged status to the last chunk leaves only the peer in doubt; the
+// subscription is then replaced where that is cheap, with a compact priming.
+// A closed subscription, and one with a newer report under way, stay as they
+// are. The table is matter.js's
 // (packages/protocol/src/action/client/subscription/PeerSubscription.ts:68-126
 // at effbe2151).
 func (s *Subscription) reportInterrupted(n int, interruption reportInterruption) {
