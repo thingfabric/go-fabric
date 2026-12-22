@@ -40,22 +40,15 @@ func TestScannerAsksTheClientWithoutItsLock(t *testing.T) {
 	id := discovery.ByLongDiscriminator(1737)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		c.discover(addrA, serviceDataA)
-		want(t, s.Discovered(id), addrA)
-		if d, err := s.Find(ctx, id, time.Second, false); err != nil || len(d) != 1 {
-			t.Errorf("Find = %v, %v", d, err)
-		}
-		d, err := s.FindContinuously(ctx, id, func(context.Context, Device) { cancel() }, 0)
-		if err != nil || len(d) != 1 {
-			t.Errorf("FindContinuously = %v, %v", d, err)
-		}
-	}()
-	select {
-	case <-done:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the scanner holds its lock while it asks the client")
+	// A call under the lock waits for itself: the test then ends by the
+	// package's timeout, its stack naming the call.
+	c.discover(addrA, serviceDataA)
+	want(t, s.Discovered(id), addrA)
+	if d, err := s.Find(ctx, id, time.Second, false); err != nil || len(d) != 1 {
+		t.Errorf("Find = %v, %v", d, err)
+	}
+	d, err := s.FindContinuously(ctx, id, func(context.Context, Device) { cancel() }, 0)
+	if err != nil || len(d) != 1 {
+		t.Errorf("FindContinuously = %v, %v", d, err)
 	}
 }

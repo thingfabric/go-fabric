@@ -434,7 +434,7 @@ func TestDetachRemovesInTheOrderOfEstablishment(t *testing.T) {
 	h := newHarness(t, nil)
 	h.topo.servers[3] = []datatype.ClusterID{0x0006}
 	h.listen()
-	var want []string
+	want := make([]string, 0, 3)
 	for _, ep := range []uint16{3, 1, 2} {
 		e := bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(100)), Endpoint: new(datatype.EndpointNumber(ep))}
 		h.m.Register(1, e)
@@ -446,8 +446,9 @@ func TestDetachRemovesInTheOrderOfEstablishment(t *testing.T) {
 	}
 	h.m.Detach(1)
 	h.flush()
-	var got []string
-	for _, r := range h.takeRemoved() {
+	removed := h.takeRemoved()
+	got := make([]string, 0, len(removed))
+	for _, r := range removed {
 		got = append(got, mattercore.BindingKey(r.Entry))
 	}
 	if !slices.Equal(got, want) {

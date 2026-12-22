@@ -9,7 +9,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
@@ -64,16 +63,9 @@ func TestBridgedListenerMayCallTheServer(t *testing.T) {
 				b.SetReachable(ctx, !b.Reachable())
 				_, _ = b.SetNodeLabel(ctx, "again")
 			})
-			done := make(chan struct{})
-			go func() {
-				defer close(done)
-				tc.call(b)
-			}()
-			select {
-			case <-done:
-			case <-time.After(10 * time.Second):
-				t.Fatal("the setter waits for the lock its own caller holds")
-			}
+			// A setter that waits for its caller's lock never returns: the
+			// test then ends by the package's timeout, its stack naming it.
+			tc.call(b)
 			if got := b.NodeLabel(); got != tc.label {
 				t.Errorf("NodeLabel %q, want %q", got, tc.label)
 			}

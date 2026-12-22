@@ -82,17 +82,19 @@ func (d liveDeps) announceProvider(ctx context.Context, a *announcements, p exch
 }
 
 func (liveDeps) transferOf(p exchange.PeerAddress, r *bdx.Responder) bdxTransfer {
-	if s := responderSession(p, r); s != nil {
-		return s
+	s := responderSession(p, r)
+	if s == nil {
+		return nil // no typed nil in the interface
 	}
-	return nil // no typed nil in the interface
+	return s
 }
 
 func (liveDeps) admissionOf(p exchange.PeerAddress, r *bdx.Responder) admissionTransfer {
-	if s := responderSession(p, r); s != nil {
-		return s
+	s := responderSession(p, r)
+	if s == nil {
+		return nil // no typed nil in the interface
 	}
-	return nil // no typed nil in the interface
+	return s
 }
 
 func (d liveDeps) disablePeer(p exchange.PeerAddress) error { return d.m.responderDisable(p) }

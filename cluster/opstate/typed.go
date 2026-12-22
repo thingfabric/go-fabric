@@ -101,7 +101,7 @@ func (s *Server) decodePatch(values map[datatype.AttributeID]any) (statePatch, e
 		if err != nil {
 			return out, err
 		}
-		ok := false
+		var ok bool
 		switch id {
 		case opdef.AttrOperationalState:
 			out.state, ok = decode[State](v)

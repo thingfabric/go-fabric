@@ -1115,13 +1115,10 @@ func TestManagerAdmitsANewQueryOfANodeWithARunningAttemptParity(t *testing.T) {
 				start := transfer.at
 				r.m.mu.Lock()
 				r.m.cfg.SessionActivity = func(id datatype.SessionID) (time.Time, bool) {
-					switch id {
-					case query + 1:
-						return start.Add(tc.sessions[0]), true
-					case query:
+					if id == query {
 						return start.Add(tc.sessions[1]), true
 					}
-					return time.Time{}, false
+					return start.Add(tc.sessions[0]), id == query+1
 				}
 				r.m.mu.Unlock()
 			}

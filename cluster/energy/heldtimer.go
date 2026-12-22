@@ -41,6 +41,7 @@ func (t *heldTimer) arm(ctx context.Context, d time.Duration, held bool) {
 	}
 }
 
+//nolint:contextcheck // the context is the arming call's, kept with the timer
 func (t *heldTimer) run(d time.Duration) {
 	t.gen++
 	gen, ctx := t.gen, t.ctx

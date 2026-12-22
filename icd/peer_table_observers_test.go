@@ -18,8 +18,10 @@ func TestPeerFedObserversRunInOrder(t *testing.T) {
 	t.Parallel()
 	table := icd.NewPeerTable(nil, slog.New(slog.DiscardHandler))
 	defer table.Close()
-	var heard, want []int
-	for i := range 20 {
+	const observers = 20
+	var heard []int
+	want := make([]int, 0, observers)
+	for i := range observers {
 		table.OnPeerFed(func(datatype.NodeID) {
 			heard = append(heard, i)
 			if i == 3 {

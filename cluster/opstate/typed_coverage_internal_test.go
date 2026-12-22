@@ -57,7 +57,7 @@ func TestSetAttributesIsWholeOrNothing(t *testing.T) {
 	for id, bad := range map[datatype.AttributeID]any{
 		opdef.AttrPhaseList: []string{"rinse"}, opdef.AttrCurrentPhase: uint8(2),
 		opdef.AttrOperationalError: opdef.ErrorStateStruct{ErrorStateId: 0x7F}, opdef.AttrOperationalState: uint8(StateRunning),
-		opdef.AttrCountdownTime: uint32(CountdownTimeMax + 1),
+		opdef.AttrCountdownTime: CountdownTimeMax + 1,
 	} {
 		srv := newServer(t)
 		before, version := srv.held(), srv.MatterDataVersion()
