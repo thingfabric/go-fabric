@@ -64,11 +64,32 @@ func timestamped(ts uint64) []byte {
 	return binary.BigEndian.AppendUint64([]byte{0x0e, 0x08}, ts)
 }
 
+// pendingDataset is chipDataset with a Pending Timestamp of ts and a Delay
+// Timer of 30 s, which a SetPendingDatasetRequest needs.
+func pendingDataset(ts uint64) []byte {
+	ds := append(slices.Clone(chipDataset), 0x33, 0x08)
+	return append(binary.BigEndian.AppendUint64(ds, ts), 0x34, 0x04, 0x00, 0x00, 0x75, 0x30)
+}
+
+// withoutTLV is ds without its sub-TLVs of type typ.
+func withoutTLV(ds []byte, typ byte) []byte {
+	var out []byte
+	for i := 0; i < len(ds); i += 2 + int(ds[i+1]) {
+		if ds[i] != typ {
+			out = append(out, ds[i:i+2+int(ds[i+1])]...)
+		}
+	}
+	return out
+}
+
 // fakeBorderRouter is chip's MockDelegate (:42-115) as a BorderRouter:
 // the name "MockBR", a 16-byte agent id, Thread version 1, the interface
 // enabled, an active dataset with Active Timestamp 12345 and an empty
-// pending one. deferActivation keeps an activation waiting until release
-// or the server ends it; notFound answers no dataset (CHIP_ERROR_NOT_FOUND).
+// pending one; a dataset it activated is its active one from then on.
+// deferActivation keeps an activation waiting until release or the server
+// ends it, deferPending a pending dataset's set alike, holdRevert the
+// revert until it is closed; notFound answers no active dataset
+// (CHIP_ERROR_NOT_FOUND).
 type fakeBorderRouter struct {
 	mu              sync.Mutex
 	name            string
@@ -85,8 +106,13 @@ type fakeBorderRouter struct {
 	deferActivation bool
 	started         chan []byte
 	release         chan error
-	revertCalled    bool
-	commitCalled    bool
+	deferPending    bool
+	pendingStarted  chan struct{}
+	releasePending  chan error
+	holdRevert      chan struct{}
+	revertErr       error
+	reverts         int
+	commits         int
 	setPending      []byte
 	diag            thread.NodeDiagnostics
 	diagErr         error
@@ -96,7 +122,8 @@ func newFake() *fakeBorderRouter {
 	return &fakeBorderRouter{
 		name: "MockBR", agentID: make([]byte, 16), version: 1, enabled: true,
 		active: timestamped(12345), pending: []byte{},
-		started: make(chan []byte, 4), release: make(chan error, 1),
+		started: make(chan []byte, 8), release: make(chan error, 1),
+		pendingStarted: make(chan struct{}, 8), releasePending: make(chan error, 1),
 	}
 }
 
@@ -130,10 +157,10 @@ func (f *fakeBorderRouter) Dataset(_ context.Context, pending bool) ([]byte, err
 	switch {
 	case f.datasetErr != nil:
 		return nil, f.datasetErr
-	case f.notFound:
-		return nil, nil
 	case pending:
 		return slices.Clone(f.pending), nil
+	case f.notFound:
+		return nil, nil
 	}
 	return slices.Clone(f.active), nil
 }
@@ -143,38 +170,63 @@ func (f *fakeBorderRouter) SetActiveDataset(ctx context.Context, dataset []byte)
 	wait, err := f.deferActivation, f.activateErr
 	f.mu.Unlock()
 	f.started <- dataset
-	if !wait {
-		return err
+	if wait {
+		select {
+		case err = <-f.release:
+		case <-ctx.Done():
+			// chip's mCompleteOnRevert: the delegate completes the kept
+			// callback with CHIP_ERROR_CANCELLED.
+			return ctx.Err()
+		}
 	}
-	select {
-	case err := <-f.release:
-		return err
-	case <-ctx.Done():
-		// chip's mCompleteOnRevert: the delegate completes the kept
-		// callback with CHIP_ERROR_CANCELLED (:92-102).
-		return ctx.Err()
+	if err == nil {
+		f.set(func(f *fakeBorderRouter) { f.active, f.notFound = dataset, false })
 	}
+	return err
 }
 
 func (f *fakeBorderRouter) CommitActiveDataset(context.Context) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.commitCalled = true
+	f.commits++
 	return nil
 }
 
 func (f *fakeBorderRouter) RevertActiveDataset(context.Context) error {
 	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.revertCalled = true
-	return nil
+	f.reverts++
+	hold, err := f.holdRevert, f.revertErr
+	f.mu.Unlock()
+	if hold != nil {
+		<-hold
+	}
+	if err == nil {
+		f.set(func(f *fakeBorderRouter) { f.active, f.notFound = nil, true })
+	}
+	return err
 }
 
-func (f *fakeBorderRouter) SetPendingDataset(_ context.Context, dataset []byte) error {
+func (f *fakeBorderRouter) SetPendingDataset(ctx context.Context, dataset []byte) error {
+	f.mu.Lock()
+	wait, err := f.deferPending, f.pendingErr
+	f.setPending = dataset
+	f.mu.Unlock()
+	f.pendingStarted <- struct{}{}
+	if !wait {
+		return err
+	}
+	select {
+	case err := <-f.releasePending:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (f *fakeBorderRouter) counts() (reverts, commits int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.setPending = dataset
-	return f.pendingErr
+	return f.reverts, f.commits
 }
 
 func (f *fakeBorderRouter) Diagnostics(context.Context) (thread.NodeDiagnostics, error) {

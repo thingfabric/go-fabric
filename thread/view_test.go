@@ -155,3 +155,37 @@ func TestDatasetViewFirstOccurrenceAndSizes(t *testing.T) {
 		t.Error("the empty view is commissioned")
 	}
 }
+
+// TestDatasetViewIsComplete: a dataset is complete with every sub-TLV of an
+// active operational dataset, whatever else it carries.
+func TestDatasetViewIsComplete(t *testing.T) {
+	t.Parallel()
+	types := []thread.TLVType{
+		thread.TLVActiveTimestamp, thread.TLVChannel, thread.TLVChannelMask, thread.TLVExtPANID, thread.TLVMeshLocalPrefix,
+		thread.TLVNetworkKey, thread.TLVNetworkName, thread.TLVPANID, thread.TLVPSKc, thread.TLVSecurityPolicy,
+	}
+	blob := func(skip int) []byte {
+		out := []byte{byte(thread.TLVPendingTimestamp), 8, 0, 0, 0, 0, 0, 0, 0, 7}
+		for i, typ := range types {
+			if i != skip {
+				out = append(out, byte(typ), 0)
+			}
+		}
+		return out
+	}
+	for skip := -1; skip < len(types); skip++ {
+		v, err := thread.NewDatasetView(blob(skip))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := v.IsComplete(); got != (skip < 0) {
+			t.Errorf("IsComplete without sub-TLV %d of the list = %v", skip, got)
+		}
+		if ts, err := v.PendingTimestamp(); err != nil || ts != 7 {
+			t.Errorf("PendingTimestamp = %d, %v", ts, err)
+		}
+	}
+	if _, err := (thread.DatasetView{}).PendingTimestamp(); !errors.Is(err, thread.ErrTLVNotFound) {
+		t.Errorf("PendingTimestamp of an empty dataset = %v", err)
+	}
+}
