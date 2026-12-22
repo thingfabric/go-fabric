@@ -5574,8 +5574,8 @@ notes/parity/matter/generate-im-wire-fixtures.ts	78f99aa51efe	0
 notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	1ff8853e1604	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	b621821c1452	0
-notes/parity/matter_behaviour_findings.md	7dfb44a752a8	0
-notes/parity/matter_behaviour_findings_closed.md	765abd20f6a4	0
+notes/parity/matter_behaviour_findings.md	ceb89e97d09d	0
+notes/parity/matter_behaviour_findings_closed.md	1c2e5a278507	0
 notes/parity/matterjs_tests.md	ccc0fb58e2cc	0
 notes/parity/matterjsserver_tests.md	b1a27d451e6e	0
 notes/parity/pin-lifts.md	91b6c8bc29cf	0
@@ -5962,7 +5962,7 @@ script/headercheck/overlap.go	4b3fe92c696b	0
 script/headercheck/pairs.go	4fc87936d740	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	ca6518a09e9d	0
-script/headercheck/reads.tsv	67fef4fbb875	0
+script/headercheck/reads.tsv	a119e6ec805c	0
 script/headercheck/snapshot.go	27df694a0ff9	0
 script/headercheck/sources.go	c8991de92916	0
 script/headercheck/spectext.go	321842d16653	0
@@ -6041,7 +6041,7 @@ script/schemaconst/schemaconst.go	e16ba111660a	0
 script/schemaconst/schemaconst_test.go	5af19da48a17	0
 script/slogcheck/slogcheck_test.go	f7ee1cfd8689	0
 script/slogcheck/testdata/fixture/fixture.go	cdcc735a77a6	0
-script/slogkeys/slogkeys_test.go	7b12435daf23	0
+script/slogkeys/slogkeys_test.go	35c17548f1eb	0
 script/sqlitedsn/sqlitedsn_test.go	6929c502ff1e	0
 script/statuscheck/race_off_test.go	cd9a7c37d73d	0
 script/statuscheck/race_on_test.go	cd9a7c37d73d	0
