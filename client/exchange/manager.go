@@ -121,6 +121,46 @@ type Config struct {
 	// that run on it. It is the stack's one wiring point; nil traces
 	// nothing.
 	Tracer contract.Tracer
+	// Table is the node's session table the manager takes its local
+	// session ids from and tells of its secure sessions ([SessionTable]).
+	// Nil keeps an id space of the manager's own.
+	Table SessionTable
+}
+
+// SessionTable is the session table of a node that keeps secure sessions
+// beside a manager's: a node whose server and client stacks each own the
+// sessions they opened. The manager takes every local session id from it, so
+// an id names one session of the node whichever stack keeps it, and tells it
+// when a session of its own begins and ends, so what is keyed by the session
+// — a subscription the peer made on it — follows.
+//
+// The manager calls it with none of its locks held, possibly from several
+// goroutines at once; the calls for one session come in the order Hold,
+// Established, Closing, Release, each at most once but Closing, and
+// Established not for a session that closed before. An implementation must
+// not open or close a session of the manager from a call.
+//
+// The module's own: matter.js keeps the sessions of both roles in one
+// SessionManager (packages/protocol/src/session/SessionManager.ts:627-645,
+// :750-769 at effbe2151).
+type SessionTable interface {
+	// Allocate reserves a session id for a handshake.
+	Allocate(ctx context.Context) (datatype.SessionID, error)
+	// Hold keeps the reserved id for the session about to be registered
+	// under it. An error refuses the session: the id is not reserved any
+	// more.
+	Hold(id datatype.SessionID) error
+	// Established says that s's handshake completed. It runs before any
+	// message the peer sent on s is delivered, and before the per-peer
+	// cap evicts anything.
+	Established(s *Session)
+	// Closing says that s ends. flush asks for what is owed on it to go
+	// out first, bounded by ctx: s still takes exchanges until Closing
+	// returned.
+	Closing(ctx context.Context, s *Session, flush bool)
+	// Release gives the id back: its session is gone, or the handshake
+	// that reserved it failed.
+	Release(id datatype.SessionID)
 }
 
 // Manager is the controller's exchange manager: one socket, the session
@@ -135,6 +175,8 @@ type Manager struct {
 	peerLost func(s *Session, cause error)
 	// retransmitted is [Config.Retransmitted].
 	retransmitted func(s *Session)
+	// table is [Config.Table].
+	table SessionTable
 	// trace is [Config.Tracer]'s port.
 	trace tracing.Port
 	// localAdditional and localFixed are [Config].LocalAdditionalMrpDelay
@@ -231,6 +273,7 @@ func NewManager(conn Conn, cfg Config) (*Manager, error) {
 		local:           DefaultLocalParameters(),
 		peerLost:        cfg.PeerLost,
 		retransmitted:   cfg.Retransmitted,
+		table:           cfg.Table,
 		trace:           tracing.New(cfg.Tracer),
 		counter:         counter,
 		localAdditional: cfg.LocalAdditionalMrpDelay,
@@ -428,7 +471,13 @@ func randomOperationalNodeID() (datatype.NodeID, error) {
 // session is closed (the peer is told) and its id reused. Mirrors matter.js
 // SessionManager.ts:599-652 at effbe2151 (getNextAvailableSessionId,
 // findOldestInactiveSession, #takeSessionId).
+//
+// With a [Config].Table the id is the table's. A handshake that ends
+// without a session gives it back with [Manager.ReleaseSessionID].
 func (m *Manager) AllocateSessionID(ctx context.Context) (datatype.SessionID, error) {
+	if m.table != nil {
+		return m.table.Allocate(ctx)
+	}
 	m.mu.Lock()
 	for range int(m.sessionIDLimit) {
 		id := m.takeSessionIDLocked()
@@ -452,6 +501,17 @@ func (m *Manager) AllocateSessionID(ctx context.Context) (datatype.SessionID, er
 	defer m.mu.Unlock()
 	m.nextSessionID = oldest.id
 	return m.takeSessionIDLocked(), nil
+}
+
+// ReleaseSessionID gives back an id [Manager.AllocateSessionID] handed out
+// for a handshake that registered no session. An id a session holds is left
+// alone: it goes back when the session closes. Without a [Config].Table
+// nothing is reserved and the call does nothing.
+func (m *Manager) ReleaseSessionID(id datatype.SessionID) {
+	if m.table == nil || m.Session(id) != nil {
+		return
+	}
+	m.table.Release(id)
 }
 
 // takeSessionIDLocked returns the cursor's id and advances it.
@@ -562,6 +622,12 @@ func (m *Manager) newSecureSession(cfg SecureSessionConfig, establishing bool) (
 	if err != nil {
 		return nil, fmt.Errorf("exchange: %w", err)
 	}
+	if m.table != nil {
+		if err := m.table.Hold(cfg.ID); err != nil {
+			ch.Close()
+			return nil, fmt.Errorf("exchange: session id %d: %w", cfg.ID, err)
+		}
+	}
 	now := m.clock.Now()
 	s := &Session{
 		m:                    m,
@@ -612,21 +678,23 @@ func (m *Manager) newSecureSession(cfg SecureSessionConfig, establishing bool) (
 	s.position = m.registrations.Load()
 	m.registrations.Add(1)
 	m.sessions[cfg.ID] = s
-	var victims []*Session
-	if !establishing {
-		victims = m.excessPeerSessionsLocked(s)
-	}
 	m.mu.Unlock()
-	m.evict(victims)
+	if !establishing {
+		m.sessionEstablished(s)
+	}
 	return s, nil
 }
 
 // sessionEstablished runs what an established session sets off: the
-// per-peer cap for a responder session that was establishing until now.
-// Mirrors matter.js SessionManager.ts:757-769 at effbe2151
-// (#sessionEstablished, the eviction half; supersession is not modelled
-// here). A session that left the table meanwhile is not checked.
+// node's session table hears of it ([Config].Table), which moves the
+// subscriptions of the sessions it supersedes, then the per-peer cap for a
+// responder session. Mirrors matter.js SessionManager.ts:750-769 at
+// effbe2151 (#sessionEstablished: supersession first, then the eviction).
+// A session that left the table meanwhile is not checked.
 func (m *Manager) sessionEstablished(s *Session) {
+	if m.table != nil && !s.IsClosing() {
+		m.table.Established(s)
+	}
 	m.mu.Lock()
 	var victims []*Session
 	if m.sessions[s.id] == s {
@@ -697,16 +765,30 @@ func (m *Manager) Session(id datatype.SessionID) *Session {
 	return m.sessions[id]
 }
 
-// forget removes s from the session tables.
+// sessionClosing tells the node's session table that s ends
+// ([SessionTable].Closing).
+func (m *Manager) sessionClosing(ctx context.Context, s *Session, flush bool) {
+	if m.table != nil && s.secure != nil {
+		m.table.Closing(ctx, s, flush)
+	}
+}
+
+// forget removes s from the session tables; the id of a secure session goes
+// back to the node's session table.
 func (m *Manager) forget(s *Session) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	if s.secure == nil {
 		m.forgetUnsecuredLocked(s)
+		m.mu.Unlock()
 		return
 	}
-	if m.sessions[s.id] == s {
+	held := m.sessions[s.id] == s
+	if held {
 		delete(m.sessions, s.id)
+	}
+	m.mu.Unlock()
+	if held && m.table != nil {
+		m.table.Release(s.id)
 	}
 }
 
@@ -754,6 +836,7 @@ func (m *Manager) CloseSession(ctx context.Context, s *Session) {
 	}
 	s.markClosing()
 	s.mu.Unlock()
+	m.sessionClosing(ctx, s, false)
 	if s.secure != nil && !s.IsPeerLost() {
 		if x, err := m.Initiate(s, mrp.SecureChannelProtocolID, Options{}); err == nil {
 			report := mrp.StatusReport{
@@ -1629,10 +1712,16 @@ func (m *Manager) endSessionAtRollover(s *Session) {
 }
 
 // closeGracefully sends s a CloseSession and closes it on a goroutine of
-// the manager ([Manager.CloseSession]); a closed manager closed the
-// session already.
+// the manager ([Manager.CloseSession]), after what the node owes on it went
+// out ([SessionTable].Closing with flush); a closed manager closed the
+// session already. Mirrors matter.js
+// packages/protocol/src/session/NodeSession.ts:476-481 at effbe2151, where
+// the session's subscriptions close with a flush before it does.
 func (m *Manager) closeGracefully(s *Session) {
-	if !m.goWork(func() { m.CloseSession(m.lifetime, s) }) {
+	if !m.goWork(func() {
+		m.sessionClosing(m.lifetime, s, true)
+		m.CloseSession(m.lifetime, s)
+	}) {
 		s.Close()
 	}
 }

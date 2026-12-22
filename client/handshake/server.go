@@ -460,12 +460,13 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 	}
 	// The responder session id is taken before Sigma2 (or Sigma2_Resume)
 	// announces it (:173, :266).
-	sessionID, err := c.mgr.AllocateSessionID(ctx)
+	sessionID, err := reserveID(ctx, c.mgr)
 	if err != nil {
 		return err
 	}
+	defer sessionID.release()
 	fabrics := &responderFabrics{fabrics: c.cfg.Fabrics}
-	responder := sigma.NewResponder(nil, nil, sessionID)
+	responder := sigma.NewResponder(nil, nil, sessionID.id)
 	responder.SetIdentityResolver(fabrics)
 	local := c.mgr.LocalParameters()
 	// The responder's session parameters ride in Sigma2 and Sigma2_Resume
@@ -497,9 +498,9 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 		x.Session().SetTimingParameters(*sigma1.InitiatorSessionParams)
 	}
 	if result.IsResume() {
-		return c.resume(ctx, x, fabrics, lookup.rec, sigma1, result)
+		return c.resume(ctx, x, fabrics, lookup.rec, sigma1, result, sessionID)
 	}
-	return c.full(ctx, x, responder, fabrics, sigma1, result)
+	return c.full(ctx, x, responder, fabrics, sigma1, result, sessionID)
 }
 
 // resume is CaseServer.#resume after the MIC check (CaseServer.ts:157-229
@@ -523,7 +524,7 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 // The claim of the presented id ([recordLookup.ClaimResumptionID]) ends here:
 // with the record replaced, or with no session made of it. It stays when
 // the record could not be replaced, as the id would resume again.
-func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, fabrics *responderFabrics, record *ResumptionRecord, sigma1 sigma.Sigma1, result sigma.Sigma1ProcessResult) error {
+func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, fabrics *responderFabrics, record *ResumptionRecord, sigma1 sigma.Sigma1, result sigma.Sigma1ProcessResult, sessionID *reservedID) error {
 	held := false // the record could not be replaced
 	defer func() {
 		if !held {
@@ -535,7 +536,7 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, fabrics *
 	}
 	fabric := fabrics.chosen
 	keys := result.ResumeKeys
-	s, err := c.newEstablishingSession(exchange.SecureSessionConfig{
+	s, err := sessionID.registered(c.newEstablishingSession(exchange.SecureSessionConfig{
 		ID:    result.Established.SessionID,
 		Route: x.Session().Route(),
 		Channel: channel.Config{
@@ -554,7 +555,7 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, fabrics *
 		AuthMode:              datatype.AuthModeCASE,
 		FabricIndex:           fabric.Identity.FabricIndex,
 		Responder:             true,
-	})
+	}))
 	if err != nil {
 		return err
 	}
@@ -592,7 +593,7 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, fabrics *
 // session from that moment (:347-352). A session closed before its
 // establishment completed is refused with errClosedBeforeEstablished
 // (:354, :377-386) and not closed again: it is closing already.
-func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *sigma.Responder, fabrics *responderFabrics, sigma1 sigma.Sigma1, result sigma.Sigma1ProcessResult) error {
+func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *sigma.Responder, fabrics *responderFabrics, sigma1 sigma.Sigma1, result sigma.Sigma1ProcessResult, sessionID *reservedID) error {
 	fabric := fabrics.chosen
 	if err := c.sendAnswer(ctx, x, sigma1.InitiatorRandom, mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: result.Sigma2.Marshal()}); err != nil {
 		return err
@@ -612,7 +613,7 @@ func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *
 	keys := est.Keys
 	peerNodeID := est.PeerNodeID
 	cats := est.PeerCATs
-	s, err := c.newEstablishingSession(exchange.SecureSessionConfig{
+	s, err := sessionID.registered(c.newEstablishingSession(exchange.SecureSessionConfig{
 		ID:    est.SessionID,
 		Route: x.Session().Route(),
 		Channel: channel.Config{
@@ -630,7 +631,7 @@ func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *
 		AuthMode:              datatype.AuthModeCASE,
 		FabricIndex:           fabric.Identity.FabricIndex,
 		Responder:             true,
-	})
+	}))
 	if err != nil {
 		return err
 	}
