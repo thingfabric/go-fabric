@@ -193,12 +193,15 @@ func (e AuxiliaryAccessUpdatedEvent) EventFabric() datatype.FabricIndex { return
 // what a write is checked against before it is stored ([FabricSource]): a
 // store that could not answer it would let a write of a removed fabric
 // store under the index the next fabric gets. It keeps the Extension entries
-// too.
+// too, under one setting for each fabric, as matter.js persists the extension
+// attribute like any other fabric-scoped state (TC-ACL-2.10 step 9 reboots
+// the DUT and reads the extension back).
 type ACLStoreFacade interface {
 	FabricSource
-	ACLExtensionPersistence
 	ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error)
 	ReplaceACL(ctx context.Context, fabricIndex datatype.FabricIndex, entries []store.ACLEntry) error
+	GetSetting(ctx context.Context, key store.SettingKey) (string, bool, error)
+	SetSetting(ctx context.Context, key store.SettingKey, value string) error
 }
 
 // Cluster ID + revision per Matter §9.10.
@@ -350,16 +353,6 @@ func (a *AccessControl) markACLHeld(fabric datatype.FabricIndex, held bool) {
 		a.aclHeld = map[datatype.FabricIndex]bool{}
 	}
 	a.aclHeld[fabric] = true
-}
-
-// ACLExtensionPersistence is the key-value side of the store an
-// AccessControl keeps its Extension entries in ([store.Store] has it).
-// matter.js persists the extension attribute like any other fabric-scoped
-// state; without persistence a reboot lost it (TC-ACL-2.10 step 9 reboots
-// the DUT and reads the extension back).
-type ACLExtensionPersistence interface {
-	GetSetting(ctx context.Context, key store.SettingKey) (string, bool, error)
-	SetSetting(ctx context.Context, key store.SettingKey, value string) error
 }
 
 // aclExtensionSettingKey is the settings key of one fabric's Extension.

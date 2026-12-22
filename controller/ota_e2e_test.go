@@ -345,7 +345,7 @@ func TestOTAPushApplyServedBeforeTheQueuedEOFAck(t *testing.T) {
 // session its transfer runs on is Busy, and the transfer goes on to the
 // update's end; the provider took it for the requestor's restart, cancelled
 // the transfer and offered the image again. Mirrors matter.js
-// packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1863-1866 at effbe2151
+// packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1826-1866 at effbe2151
 // (admitQuery).
 func TestOTAQueryDuringTheTransferIsBusy(t *testing.T) {
 	t.Parallel()

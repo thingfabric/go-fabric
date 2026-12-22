@@ -359,7 +359,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 374,
+    "line": 380,
     "citation": "AttributeReadResponse.ts:160-162",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "effbe2151",
@@ -981,6 +981,16 @@
     "occurrences": 19
   },
   {
+    "file": "controller/ota_e2e_test.go",
+    "line": 348,
+    "citation": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1863-1866",
+    "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
+    "at": "effbe2151",
+    "identifier": "admitQuery",
+    "nearest": 1826,
+    "occurrences": 4
+  },
+  {
     "file": "controller/ota_parity_matterjs_test.go",
     "line": 253,
     "citation": "SoftwareUpdateManager.ts:1510-1523",
@@ -1197,6 +1207,16 @@
     "occurrences": 6
   },
   {
+    "file": "node/client_session_bdx_test.go",
+    "line": 151,
+    "citation": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1863-1866",
+    "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
+    "at": "effbe2151",
+    "identifier": "admitQuery",
+    "nearest": 1826,
+    "occurrences": 4
+  },
+  {
     "file": "node/config.go",
     "line": 56,
     "citation": "NetworkServer.ts:202-223",
@@ -1267,7 +1287,7 @@
   },
   {
     "file": "node/root.go",
-    "line": 778,
+    "line": 776,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "effbe2151",

@@ -360,8 +360,7 @@ func TestAccessControl_DropFabric_NoEntryIsNoop(t *testing.T) {
 	}
 }
 
-// settingsACLStore is a fakeACLStore with the settings side of
-// [core.ACLExtensionPersistence].
+// settingsACLStore is a fakeACLStore that keeps the Extension entries.
 type settingsACLStore struct {
 	fakeACLStore
 	settings map[string]string

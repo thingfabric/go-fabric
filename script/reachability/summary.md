@@ -1,16 +1,16 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 12586 across 333 test packages, and 421 package initializers.
+Entry points: 12631 across 333 test packages, and 421 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 29801 |
-| Reached by a test | 22819 |
-| Whitelisted | 6964 |
-| **Unreached** | **18** |
+| Total exported | 29816 |
+| Reached by a test | 22803 |
+| Whitelisted | 6994 |
+| **Unreached** | **19** |
 
 ## Top-20 packages by unreached exported identifiers
 
@@ -23,7 +23,7 @@ Entry points: 12586 across 333 test packages, and 421 package initializers.
 | controller/client | 2 | 0 | 0 |
 | bridge | 1 | 0 | 0 |
 | client/exchange | 1 | 0 | 0 |
-| cluster/core | 1 | 0 | 0 |
+| cluster/core | 1 | 1 | 0 |
 | secure/sigma | 1 | 0 | 0 |
 | transport/tcp | 1 | 0 | 0 |
 
@@ -31,8 +31,8 @@ Entry points: 12586 across 333 test packages, and 421 package initializers.
 
 | Package | Identifier | File | Line |
 |---|---|---|---|
-| bdx | ServerSession.InitType | bdx/responder.go | 669 |
-| bdx | ServerSession.Scope | bdx/responder.go | 663 |
+| bdx | ServerSession.InitType | bdx/responder.go | 658 |
+| bdx | ServerSession.Scope | bdx/responder.go | 652 |
 | bridge | Bridge.ControllerRTT | bridge/bridge.go | 1294 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 320 |
 | cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 739 |
@@ -42,11 +42,11 @@ Entry points: 12586 across 333 test packages, and 421 package initializers.
 | controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 423 |
 | controller/client | ICDClient.OnRegistered | controller/client/icd.go | 401 |
 | icd | ModeState.IsActive | icd/mode.go | 94 |
-| icd | PeerTable.NotePeerActive | icd/peer_table.go | 233 |
+| icd | PeerTable.NotePeerActive | icd/peer_table.go | 232 |
 | icd | Registrations.Clear | icd/registrations.go | 84 |
 | node | ICD.OnModeChangeAsync | node/icd.go | 332 |
-| node | Node.OTAProviderEndpoint | node/ota_provider.go | 215 |
-| node | Node.OnOTAProviderStatusAsync | node/ota_provider.go | 184 |
+| node | Node.OTAProviderEndpoint | node/ota_provider.go | 229 |
+| node | Node.OnOTAProviderStatusAsync | node/ota_provider.go | 198 |
 | secure/sigma | Initiator.PeerNodeID | secure/sigma/initiator.go | 150 |
 | transport/tcp | Dialer.OnPanicRecovered | transport/tcp/dialer.go | 36 |
 
@@ -61,6 +61,6 @@ Entry points: 12586 across 333 test packages, and 421 package initializers.
 | controller/client | 2 | 0 | 0 |
 | bridge | 1 | 0 | 0 |
 | client/exchange | 1 | 0 | 0 |
-| cluster/core | 1 | 0 | 0 |
+| cluster/core | 1 | 1 | 0 |
 | secure/sigma | 1 | 0 | 0 |
 | transport/tcp | 1 | 0 | 0 |

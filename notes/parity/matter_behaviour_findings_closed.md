@@ -1471,7 +1471,7 @@ offer it could not download. The node's responder takes them now
 there carried the session id 0, so the provider took a query repeated during
 the transfer for the requestor's restart and cancelled the transfer, where
 matter.js compares the ids and answers Busy
-(`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1863-1866`);
+(`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1826-1866`);
 it carries the session's id now, and so does a command on a controller's
 provider, which had the same defect on every session. Pinned by
 `node:TestLogsOverBDXOnAClientSession`, `node:TestOTAProviderOnAClientSession`,

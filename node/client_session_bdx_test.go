@@ -148,7 +148,7 @@ func (*heldSink) Close(error) error { return nil }
 // transfer alone: it is no restart. Mirrors matter.js
 // packages/protocol/src/bdx/BdxProtocol.ts:166-187 (a BDX exchange of any
 // secure session) and
-// packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1863-1866
+// packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1826-1866
 // (admitQuery) at effbe2151.
 func TestOTAProviderOnAClientSession(t *testing.T) {
 	image, err := otaimage.Create(otaimage.CreateOptions{

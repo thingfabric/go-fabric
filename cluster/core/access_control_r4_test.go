@@ -167,7 +167,7 @@ func TestAccessControlFabricDropReportsWhatShrank(t *testing.T) {
 }
 
 // noACLExtensions is the settings side of an ACL store of a test that keeps
-// no Extension entry (ACLExtensionPersistence).
+// no Extension entry.
 type noACLExtensions struct{}
 
 func (noACLExtensions) GetSetting(context.Context, store.SettingKey) (value string, ok bool, err error) {
