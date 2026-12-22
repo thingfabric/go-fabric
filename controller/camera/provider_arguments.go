@@ -49,9 +49,9 @@ const (
 	iceCandidateStruct = "WebRtcTransportDefinitions.ICECandidateStruct"
 )
 
-// originatingEndpointID is controller-owned: the session layer states the
-// requestor's own endpoint over any value a caller states
-// (providerSessions.establish), so the contract does not judge it.
+// originatingEndpointID is not the caller's to choose: whatever it states,
+// providerSessions.establish puts the local requestor's endpoint there, so the
+// contract does not judge it.
 // Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:119-120
 // at 0bd06f2.
 const originatingEndpointID = "OriginatingEndpointId"
@@ -104,7 +104,7 @@ func stringCheck(f *spec.Field) fieldCheck {
 // encoded request.
 func listCheck(f *spec.Field) fieldCheck {
 	if f.Type.Entry == nil {
-		panic("camera: the Matter model states no entry type for " + f.Name)
+		panic("camera: no entry type in the model for field " + f.Name)
 	}
 	entry := *f.Type.Entry
 	if f.Constraint.Entry != nil {
@@ -210,14 +210,15 @@ type fieldContract struct {
 	check     fieldCheck
 	mandatory bool
 	nullable  bool
-	// nullGates are the model names of the fields whose null this field's
-	// conformance is conditioned on.
+	// nullGates are model names of other fields: this one is in the request's
+	// conformance only when they are null.
 	nullGates []string
 }
 
 // nullComparedNames collects the names a conformance compares to null:
-// ProvideOffer.StreamUsage is "WebRTCSessionID == null, O" (§11.5.6.3). It
-// does not descend into ! or |, where the meaning would invert or vanish.
+// ProvideOffer.StreamUsage is "WebRTCSessionID == null, O" (§11.5.6.3). A
+// comparison below ! or | is left out, since it then means the opposite or
+// decides nothing alone.
 // Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:197-226
 // at 0bd06f2.
 func nullComparedNames(c spec.Conformance, into *[]string) {
@@ -368,9 +369,9 @@ func requestFields(name string) []spec.Field {
 	return commandFields(wpdef.Definition, name)
 }
 
-// providerContracts are built when the package loads, so a Matter model
-// this boundary cannot describe stops the program at start. Mirrors
-// matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:318-329
+// providerContracts are built when the package loads: a model with something
+// the contract has no notion of is found at the program's start.
+// Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:318-329
 // at 0bd06f2.
 var providerContracts = func() map[string]*fieldsContract {
 	contracts := make(map[string]*fieldsContract, len(providerCommandNames))
@@ -467,10 +468,10 @@ func checkProviderRequest[R ProviderRequest](req R, target string) (name string,
 	return name, notices, err
 }
 
-// fieldsPastTheirGate words a notice for each field the cluster describes
-// for a new session only (§11.5.6.3) that a request stating its gate
-// carries. They are forwarded, not refused: the camera decides. Mirrors
-// matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:346-373
+// fieldsPastTheirGate words a notice for each field of a request that names an
+// existing session although the field belongs to a new one (§11.5.6.3). It is
+// sent all the same; what comes of it is up to the camera.
+// Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:346-373
 // at 0bd06f2.
 func fieldsPastTheirGate(name string, contract *fieldsContract, stated map[uint32]spec.Node, target string) []string {
 	var notices []string
@@ -497,7 +498,7 @@ func fieldsPastTheirGate(name string, contract *fieldsContract, stated map[uint3
 			forTarget = " for " + target
 		}
 		notices = append(notices, fmt.Sprintf(
-			"%s%s states %s while %s is %s. The cluster describes %s for a request whose %s is null, so the camera may ignore %s; this boundary does not change %s.",
+			"%s%s has %s, and %s is %s. The cluster has %s in requests with a null %s only; the camera may ignore %s, and the controller sends %s unchanged.",
 			name, forTarget, strings.Join(statedFields, ", "), gate.property, valueText(gateValue), them, gate.property, them, them))
 	}
 	return notices

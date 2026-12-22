@@ -112,7 +112,7 @@ func TestSessionStreamsSelectParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("refuses a multi-stream list for a rev-1 provider rather than truncating it", func(t *testing.T) {
-		refused(t, offer(func(r *wpdef.ProvideOfferRequest) { r.VideoStreams = ssList(3, 5) }), 1, true, "videoStreams names 2 streams")
+		refused(t, offer(func(r *wpdef.ProvideOfferRequest) { r.VideoStreams = ssList(3, 5) }), 1, true, "videoStreams has 2 entries")
 	})
 	t.Run("down-converts the lists when the provider revision is unknown", func(t *testing.T) {
 		got := selected(t, offer(func(r *wpdef.ProvideOfferRequest) { r.VideoStreams = ssList(7) }), 0, false)
@@ -132,22 +132,22 @@ func TestSessionStreamsSelectParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("refuses a list sent beside a null auto-select on the other media kind", func(t *testing.T) {
-		refused(t, offer(func(r *wpdef.ProvideOfferRequest) { r.VideoStreams, r.AudioStreamId = ssList(5), ssNull }), 2, true, "videoStreams cannot be sent together with audioStreamId")
+		refused(t, offer(func(r *wpdef.ProvideOfferRequest) { r.VideoStreams, r.AudioStreamId = ssList(5), ssNull }), 2, true, "videoStreams and audioStreamId in one request")
 	})
 	t.Run("refuses a list sent beside the singular id of the same media kind", func(t *testing.T) {
-		refused(t, offer(func(r *wpdef.ProvideOfferRequest) { r.VideoStreams, r.VideoStreamId = ssList(5), ssID(7) }), 1, true, "videoStreams cannot be sent together with videoStreamId")
+		refused(t, offer(func(r *wpdef.ProvideOfferRequest) { r.VideoStreams, r.VideoStreamId = ssList(5), ssID(7) }), 1, true, "videoStreams and videoStreamId in one request")
 	})
 	t.Run("refuses an empty list whatever the provider's revision, rather than dropping it", func(t *testing.T) {
-		refused(t, offer(func(r *wpdef.ProvideOfferRequest) { r.VideoStreams = ssList() }), 1, true, "videoStreams names no stream")
-		refused(t, offer(func(r *wpdef.ProvideOfferRequest) { r.VideoStreams = ssList() }), 2, true, "videoStreams names no stream")
+		refused(t, offer(func(r *wpdef.ProvideOfferRequest) { r.VideoStreams = ssList() }), 1, true, "videoStreams is empty")
+		refused(t, offer(func(r *wpdef.ProvideOfferRequest) { r.VideoStreams = ssList() }), 2, true, "videoStreams is empty")
 	})
 	t.Run("says the revision is unread, not that the camera states revision 1, when it has not been read", func(t *testing.T) {
-		refused(t, offer(func(r *wpdef.ProvideOfferRequest) { r.VideoStreams = ssList(3, 5) }), 0, false, "has not read this camera's WebRTC Provider ClusterRevision")
-		refused(t, offer(func(r *wpdef.ProvideOfferRequest) { r.VideoStreams = ssList(3, 5) }), 1, true, "states cluster revision 1")
+		refused(t, offer(func(r *wpdef.ProvideOfferRequest) { r.VideoStreams = ssList(3, 5) }), 0, false, "has an unknown ClusterRevision")
+		refused(t, offer(func(r *wpdef.ProvideOfferRequest) { r.VideoStreams = ssList(3, 5) }), 1, true, "has ClusterRevision 1")
 	})
 	t.Run("leaves the request untouched when the other media kind is refused", func(t *testing.T) {
 		r := offer(func(r *wpdef.ProvideOfferRequest) { r.VideoStreams, r.AudioStreams = ssList(7), ssList(3, 5) })
-		refused(t, r, 1, true, "audioStreams names 2 streams")
+		refused(t, r, 1, true, "audioStreams has 2 entries")
 		if !same(r.VideoStreams, ssList(7)) || !same(r.AudioStreams, ssList(3, 5)) || r.VideoStreamId != nil {
 			t.Errorf("changed: %+v", r)
 		}
@@ -494,7 +494,7 @@ func TestSessionStreamsEstablishParityMatterjsServer(t *testing.T) {
 			return nil, errors.New("device unreachable")
 		}
 		_, err := f.establish(wpdef.ProvideOfferRequest{WebRtcSessionId: spec.Nullable[uint16]{Null: true}}, nil)
-		if !errors.As(err, &local) || !strings.Contains(err.Error(), "produced a session with no stream usage") || !slices.Equal(f.commands(), []string{callProvideOffer, callEndSession}) {
+		if !errors.As(err, &local) || !strings.Contains(err.Error(), "opened has no stream usage") || !slices.Equal(f.commands(), []string{callProvideOffer, callEndSession}) {
 			t.Errorf("%v %v", err, f.commands())
 		}
 	})
@@ -519,7 +519,7 @@ func TestSessionStreamsEstablishParityMatterjsServer(t *testing.T) {
 		}()
 		<-entered
 		f.clk.Advance(deviceCleanupBudget)
-		if err := <-done; !errors.As(err, &local) || !strings.Contains(err.Error(), "produced a session with no stream usage") {
+		if err := <-done; !errors.As(err, &local) || !strings.Contains(err.Error(), "opened has no stream usage") {
 			t.Errorf("err = %v", err)
 		}
 	})

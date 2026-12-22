@@ -59,10 +59,10 @@ func deviceForgotSession(err error) bool {
 	return errors.As(err, &se) && se.Status == contract.StatusNotFound
 }
 
-// endedOnDevice is true when the device ended the session, false when it
-// answered NotFound; any other failure is returned. Mirrors matterjs-server
-// packages/ws-controller/src/controller/webRtcSessionTracking.ts:43-52 at
-// 0bd06f2.
+// endedOnDevice turns the answer to an EndSession into a bool: true for
+// success, false for NotFound. An error other than NotFound is returned.
+// Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionTracking.ts:43-52
+// at 0bd06f2.
 func endedOnDevice(err error) (bool, error) {
 	switch {
 	case err == nil:
@@ -74,12 +74,12 @@ func endedOnDevice(err error) (bool, error) {
 	}
 }
 
-// invokeEndSession sends an EndSession and drops the local records on
-// success (deviceHeldSession true) and on deviceForgotSession (false); any
-// other failure keeps them, so a later stop, disconnect or shutdown still
-// ends the session. Mirrors matterjs-server
-// packages/ws-controller/src/controller/webRtcSessionTracking.ts:54-72 at
-// 0bd06f2.
+// invokeEndSession sends an EndSession. When the camera no longer has the
+// session afterwards, on success (deviceHeldSession true) or on
+// deviceForgotSession (false), the local records go. On another failure they
+// stay: a stop, a disconnect or the shutdown has to try again.
+// Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionTracking.ts:54-72
+// at 0bd06f2.
 func invokeEndSession(ctx context.Context, send func(context.Context) error, dropRecords func(deviceHeldSession bool)) error {
 	err := send(ctx)
 	switch {
@@ -91,18 +91,18 @@ func invokeEndSession(ctx context.Context, send func(context.Context) error, dro
 	return err
 }
 
-// sessionKey names a session on the wire: WebRTCSessionID is unique per
-// node (§11.4.5.1), and every route names a session by the endpoint too.
-// The camera hands the id of a lost session out again.
+// sessionKey names a session on the wire. A WebRTCSessionID is unique within
+// its node (§11.4.5.1); the endpoint is part of the key as it is part of each
+// route's address. The camera hands the id of a lost session out again.
 type sessionKey struct {
 	target
 	id uint16
 }
 
-// sessionOwner is who receives a session's signalling, and the name that
-// connection gave the session ("" for none). Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:18-22, :499-504 at
-// 0bd06f2.
+// sessionOwner is the connection that gets a session's signalling, with its
+// own name for the session ("" for none).
+// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:18-22,
+// :499-504 at 0bd06f2.
 type sessionOwner struct {
 	connectionID     string
 	clientSessionKey string
@@ -156,16 +156,16 @@ type lifecycle struct {
 
 	// tracked: the start was accepted; its end is announced to its owner.
 	tracked bool
-	// listed: a report listed the id; only then can a report without it
-	// end the session.
+	// listed is set by the first report with the id. Until then a report
+	// without it says nothing about the session.
 	listed bool
-	// cameraEnded is an end the camera told of — a report no longer listing
-	// the session, or the peer's End —, acted on once no EndSession for the
-	// session is in flight; the first evidence wins.
+	// cameraEnded is the first sign from the camera that the session is over:
+	// a report that lacks it, or the peer's End. It waits while an EndSession
+	// for the session is under way.
 	cameraEnded  *sessionEnd
 	endsInFlight int
-	// stopping is the one EndSession that stops and releases of this
-	// session share.
+	// stopping is the EndSession a stop or a release sent; whoever comes
+	// second waits for it as well.
 	stopping *outcome[bool]
 	over     bool
 }
@@ -180,10 +180,11 @@ func (s *lifecycle) has(k sessionKey) bool { return s.hasID && s.key() == k }
 // packages/ws-controller/src/camera/sessionRegistry.ts:75-79 at 0bd06f2.
 type trackRefusal uint8
 
-// The refusals: claimed (a release path is waiting for it), stopped (its
-// owner cancelled it), alreadyEnded (its end came before track) — the caller must end the session — and superseded: the id names
-// another session now, so the caller must not end it or drop its local
-// tracking.
+// The refusals. claimed: a release waits for the start. stopped: the owner
+// stopped it. alreadyEnded: the session ended before track. With these three
+// the caller must end the session. superseded: the id belongs to another
+// session by now, so there the caller leaves both the session and its local
+// tracking alone.
 const (
 	trackAccepted trackRefusal = iota
 	refusalClaimed
@@ -193,8 +194,8 @@ const (
 )
 
 // claimedSessions is what claim took over: tracked sessions, each to be
-// stopped with stop, and the starts in flight, whose channels close once
-// the establishing call, which ends the session itself, has finished.
+// stopped with stop, and the starts in flight. A start ends its session
+// itself; its channel closes when it is through.
 // Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:81-87
 // at 0bd06f2.
 type claimedSessions struct {
@@ -202,12 +203,13 @@ type claimedSessions struct {
 	starting []<-chan struct{}
 }
 
-// sessionRegistry ends and announces a session once and no more, in
-// whatever order a camera's reports and Ends, its reuse of ids, the stops
-// of hosts and the removal of nodes come. Ends the camera tells of are recorded and applied by settle
-// once no EndSession is in flight, so a finished EndSession names who asked
-// for it, and a failed one leaves the recorded end to apply. Mirrors
-// matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:89-497
+// sessionRegistry ends and announces a session once and no more, in whatever
+// order a camera's reports and Ends, its reuse of ids, the stops of hosts and
+// the removal of nodes come. What the camera tells of an end is only noted;
+// settle applies it when no EndSession is under way. If that EndSession
+// succeeds, its requester is named as the one who ended the session; if it
+// fails, the camera's end still counts.
+// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:89-497
 // at 0bd06f2.
 //
 // It is safe for concurrent use. announce and vanished run outside the
@@ -216,9 +218,9 @@ type claimedSessions struct {
 // same time; they may call into the registry.
 type sessionRegistry struct {
 	announce func(cameraSessionEnded)
-	// vanished is called for a tracked session a report no longer lists,
-	// after it was announced: the local requestor still holds it, since no
-	// EndSession or End went through it.
+	// vanished is called after the announcement when a report ended a tracked
+	// session. The local requestor learns of such an end here only, as there
+	// was neither an EndSession nor an End.
 	vanished func(*lifecycle, sessionEndCause)
 
 	mu sync.Mutex
@@ -261,15 +263,15 @@ func (r *sessionRegistry) unlock() {
 	r.mu.Unlock()
 }
 
-// begin registers a session being established; the caller finishes it,
-// however its call ends. The key check and the registration are
-// one step under the lock, so two concurrent starts of a connection cannot
-// both register one key (review II, R2-P1-cam-a-01, R2-P1-cam-b-03). It
-// refuses a key (non-empty) that already names a session of the connection,
-// on any node — a key names one session of its connection, so events and
-// commands are unambiguous —, and every start once the registry is closed.
-// Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:124-155 at 0bd06f2.
+// begin registers a session being established; the caller finishes it, however
+// its call ends. The key check and the registration are one step under the
+// lock, so two concurrent starts of a connection cannot both register one key
+// (review II, R2-P1-cam-a-01, R2-P1-cam-b-03). It refuses a key (non-empty)
+// that already names a session of the connection, whatever node that is on —
+// commands and events carry the key without the node —, and every start once
+// the registry is closed.
+// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:124-155
+// at 0bd06f2.
 func (r *sessionRegistry) begin(scope sessionScope) (*lifecycle, error) {
 	r.mu.Lock()
 	defer r.unlock()
@@ -277,7 +279,7 @@ func (r *sessionRegistry) begin(scope sessionScope) (*lifecycle, error) {
 		return nil, ErrClosed
 	}
 	if scope.clientSessionKey != "" && r.keyInUse(scope.sessionOwner) {
-		return nil, invalidArguments("Key %q already names a session of this owner that is starting or open", scope.clientSessionKey)
+		return nil, invalidArguments("Key %q is taken: the owner has a session of that name, starting or open", scope.clientSessionKey)
 	}
 	s := &lifecycle{scope: scope, starting: true, settled: make(chan struct{})}
 	r.starts = append(r.starts, s)
@@ -303,11 +305,12 @@ func (r *sessionRegistry) keyInUse(owner sessionOwner) bool {
 	return slices.ContainsFunc(r.starts, func(s *lifecycle) bool { return s.scope.sessionOwner == owner })
 }
 
-// find is the session of the scope, nil for none, and whether it is
-// tracked. A tracked session wins over its own start, which stays until
-// finish; never another connection's session: keys are scoped to the
-// connection. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:157-175 at 0bd06f2.
+// find is the session of the scope, nil for none, and whether it is tracked.
+// Between track and finish a session has its start and its tracked entry; find
+// answers with the entry. A key is looked up among the sessions of its own
+// connection only.
+// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:157-175
+// at 0bd06f2.
 func (r *sessionRegistry) find(scope sessionScope) (s *lifecycle, tracked bool) {
 	r.mu.Lock()
 	defer r.unlock()
@@ -338,10 +341,10 @@ func (r *sessionRegistry) cancel(s *lifecycle) bool {
 	return s.starting
 }
 
-// givenUp waits until the establishing call of a cancelled session
-// finished and answers with the outcome of its EndSession (gaveUp), or
-// false when it ended nothing: it gave up before the camera opened a
-// session, or the session's id names another session now.
+// givenUp waits for the establishing call of a cancelled session to finish. It
+// answers as that call's EndSession was answered (gaveUp), and with false when
+// none was sent: the camera had not opened a session yet, or has given its id
+// to another one.
 func (s *lifecycle) givenUp(ctx context.Context) (bool, error) {
 	select {
 	case <-s.settled:
@@ -367,9 +370,10 @@ func (r *sessionRegistry) gaveUp(s *lifecycle, ending *outcome[bool]) {
 	}
 }
 
-// claimRefusal is what track would refuse for a claim, asked before the
-// offer so a claimed start sends none; trackAccepted for none. Mirrors
-// matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:196-201
+// claimRefusal is the refusal a claim has in store for the start,
+// trackAccepted for none. A start asks before it sends its offer, and saves
+// the offer if there is one.
+// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:196-201
 // at 0bd06f2.
 func (r *sessionRegistry) claimRefusal(s *lifecycle) trackRefusal {
 	r.mu.Lock()
@@ -388,12 +392,12 @@ func (s *lifecycle) claimRefusal() trackRefusal {
 	}
 }
 
-// established gives a start the camera's id; it must be called before the
-// local requestor is given the session, so a later End can be attributed.
-// What was recorded under the id before was lost on the camera, whose ids
-// begin at 0 again with a reboot; issued says what becomes of it. Mirrors
-// matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:203-212 at 0bd06f2.
+// established gives a start the camera's id. It comes before the local
+// requestor learns of the session, or an End could arrive for an id nobody
+// has. What was recorded under the id before was lost on the camera, whose ids
+// begin at 0 again with a reboot; issued says what becomes of it.
+// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:203-212
+// at 0bd06f2.
 func (r *sessionRegistry) established(s *lifecycle, id uint16) {
 	r.mu.Lock()
 	defer r.unlock()
@@ -403,11 +407,12 @@ func (r *sessionRegistry) established(s *lifecycle, id uint16) {
 	}
 }
 
-// issued records that the camera handed the id to a session another route
-// established: a session still recorded under it is one the camera lost,
-// so a tracked one ends with the cause camera_restarted, and a start that
-// had the id is superseded. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:214-229 at 0bd06f2.
+// issued tells the registry of a session that was started past it and has the
+// id. The camera reuses an id only when it has lost the session that had it,
+// so a tracked session with the id ends with the cause camera_restarted, and a
+// start that had the id is superseded.
+// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:214-229
+// at 0bd06f2.
 func (r *sessionRegistry) issued(k sessionKey) {
 	r.mu.Lock()
 	defer r.unlock()
@@ -453,10 +458,11 @@ func (r *sessionRegistry) names(s *lifecycle) bool {
 	return s != nil && r.named(s.key()) == s
 }
 
-// track turns a start into a tracked session, or says why not: superseded
-// wins over a claim, because ending the id would end another session.
-// Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:257-275 at 0bd06f2.
+// track turns a start into a tracked session, or says why not. superseded is
+// checked before a claim: a claimed start ends its session, and here the id is
+// another's.
+// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:257-275
+// at 0bd06f2.
 func (r *sessionRegistry) track(s *lifecycle) trackRefusal {
 	r.mu.Lock()
 	defer r.unlock()
@@ -474,9 +480,10 @@ func (r *sessionRegistry) track(s *lifecycle) trackRefusal {
 	return trackAccepted
 }
 
-// finish ends a start once the establishing call has dealt with the
-// session, even by ending it: a claiming release waits for this. Mirrors
-// matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:277-282
+// finish ends a start; its caller must be done with the session then, whether
+// it runs or was ended, since a release that claimed the start goes on from
+// here.
+// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:277-282
 // at 0bd06f2.
 func (r *sessionRegistry) finish(s *lifecycle) {
 	r.mu.Lock()
@@ -489,12 +496,12 @@ func (r *sessionRegistry) finish(s *lifecycle) {
 	close(s.settled)
 }
 
-// signallingOwner is who receives the session's signalling, ok false when
-// no session has the id (raw provider route, or already dropped). A start
-// counts once established gave it the id: the local requestor accepts the
-// camera's signalling from then on, before track runs. A superseded start
-// does not. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:284-296 at 0bd06f2.
+// signallingOwner is who receives the session's signalling, ok false when no
+// session has the id (raw provider route, or already dropped). A start has an
+// owner as soon as established gave it its id, without waiting for track: the
+// camera's first signals come in that time. A superseded start does not.
+// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:284-296
+// at 0bd06f2.
 func (r *sessionRegistry) signallingOwner(k sessionKey) (sessionOwner, bool) {
 	r.mu.Lock()
 	defer r.unlock()
@@ -504,13 +511,14 @@ func (r *sessionRegistry) signallingOwner(k sessionKey) (sessionOwner, bool) {
 	return sessionOwner{}, false
 }
 
-// stop ends a session a host stopped, or one of an owner that went away or
-// of a service that closes. Concurrent calls for one session share one
-// EndSession and its answer: true when the camera ended the session, false
-// on NotFound; any other failure is returned and leaves the session to a
-// later attempt. An id nothing names is sent all the same: the camera's
-// CurrentSessions is the record of what exists. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:302-324 at 0bd06f2.
+// stop ends a session a host stopped, or one of an owner that went away or of
+// a service that closes. A session gets one EndSession at a time, whose result
+// all callers have: true for an ended session, false for NotFound. After any
+// other failure the session is still there, to be stopped again. The registry
+// can lack a session the camera has in CurrentSessions, so an unknown id is
+// sent as well.
+// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:302-324
+// at 0bd06f2.
 func (r *sessionRegistry) stop(ctx context.Context, k sessionKey, end sessionEnd, send func(context.Context) error) (bool, error) {
 	r.mu.Lock()
 	s := r.named(k)
@@ -568,10 +576,11 @@ func (r *sessionRegistry) endSession(ctx context.Context, k sessionKey, end sess
 	return r.end(ctx, s, k, end, send)
 }
 
-// end sends the EndSession, counted on the session from before send runs
-// until it settled, so settle waits for it; s is nil for an id nothing
-// names. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:347-370 at 0bd06f2.
+// end sends the EndSession; s is nil for an id nothing names. The session
+// counts it from the start of send to its result, and settle does nothing as
+// long as the count is above zero.
+// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:347-370
+// at 0bd06f2.
 func (r *sessionRegistry) end(ctx context.Context, s *lifecycle, k sessionKey, end sessionEnd, send func(context.Context) error) error {
 	if s == nil {
 		return invokeEndSession(ctx, send, func(deviceHeldSession bool) {
@@ -597,11 +606,11 @@ func (r *sessionRegistry) end(ctx context.Context, s *lifecycle, k sessionKey, e
 	return err
 }
 
-// endSessionAnswered applies an answered EndSession: a tracked session is
-// announced with the EndSession's requester, on NotFound with the end the
-// camera reported, if any. A session still being established is not
-// announced to its owner (its start fails instead); everyone else is told,
-// as for an id nothing names, unless the controller gave the session up.
+// endSessionAnswered applies an answered EndSession. The end of a tracked
+// session is put down to who sent the EndSession or, after a NotFound, to what
+// the camera reported before, if anything. The owner of a session still being
+// established hears of it from the failing start, so only the others are told;
+// an id nothing names is announced to all, except one the controller gave up.
 // Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:372-394
 // at 0bd06f2.
 func (r *sessionRegistry) endSessionAnswered(s *lifecycle, end sessionEnd, deviceHeldSession bool) {
@@ -621,11 +630,11 @@ func (r *sessionRegistry) endSessionAnswered(s *lifecycle, end sessionEnd, devic
 	}
 }
 
-// peerEnded records that the peer ended the session and reports whether a
-// tracked session had the id. With an EndSession in flight the end is
-// announced once that finished, with the EndSession's requester if it
-// succeeded. hasReason says whether the camera stated reason. Mirrors
-// matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:396-407
+// peerEnded records the peer's End and reports whether the id was that of a
+// tracked session. An EndSession under way is waited for before the
+// announcement, which names its requester if it succeeds. hasReason says
+// whether the camera stated reason.
+// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:396-407
 // at 0bd06f2.
 func (r *sessionRegistry) peerEnded(k sessionKey, reason uint8, hasReason bool) bool {
 	r.mu.Lock()
@@ -641,12 +650,12 @@ func (r *sessionRegistry) peerEnded(k sessionKey, reason uint8, hasReason bool) 
 	return s.tracked
 }
 
-// reconcile applies one CurrentSessions report of an endpoint (present: the
-// ids it lists for this controller), to tracked sessions and to starts the
-// camera gave an id. A session ends by a report only after an earlier
-// report listed it: a report built before a new session's offer does not
-// list it. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:409-432 at 0bd06f2.
+// reconcile compares the sessions of an endpoint, tracked or started and with
+// an id, with a report of its CurrentSessions; present is this controller's
+// part of the list. A missing id ends the session only if an earlier report
+// had it: the report may be older than the session.
+// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:409-432
+// at 0bd06f2.
 func (r *sessionRegistry) reconcile(t target, present map[uint16]bool, cause sessionEndCause) {
 	r.mu.Lock()
 	defer r.unlock()
@@ -697,10 +706,11 @@ func (r *sessionRegistry) abandon(s *lifecycle, end sessionEnd) {
 	s.over = true
 }
 
-// claim takes responsibility for every session in scope, established or
-// being established; a claimed start ends itself instead of being tracked.
-// Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:444-460 at 0bd06f2.
+// claim takes over all sessions of scope for a caller that will end them. A
+// start among them is only marked, and then ends itself instead of being
+// tracked.
+// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:444-460
+// at 0bd06f2.
 func (r *sessionRegistry) claim(matches func(sessionScope) bool) claimedSessions {
 	r.mu.Lock()
 	defer r.unlock()
@@ -719,9 +729,10 @@ func (r *sessionRegistry) claim(matches func(sessionScope) bool) claimedSessions
 	return out
 }
 
-// settle is the one decision point for an end the camera reported, applied
-// once no EndSession is in flight. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:462-468 at 0bd06f2.
+// settle ends a session the camera has reported as ended, unless an EndSession
+// is under way; no other place does.
+// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:462-468
+// at 0bd06f2.
 func (r *sessionRegistry) settle(s *lifecycle) {
 	if s.over || s.endsInFlight > 0 || !s.tracked || s.cameraEnded == nil {
 		return

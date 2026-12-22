@@ -214,9 +214,9 @@ type Service struct {
 	cancel context.CancelFunc
 	unsub  func()
 
-	// image reads the cameras' provider state; localNodeID is the
-	// PeerNodeID a camera stores for this controller; reported applies one
-	// report of an endpoint to the registry.
+	// image reads the cameras' provider state; localNodeID is this
+	// controller's node id, by which a camera's session names it as the peer;
+	// reported applies one report of an endpoint to the registry.
 	image       imageReader
 	localNodeID func() datatype.NodeID
 	reported    func(t target, present map[uint16]bool, restarted bool)
@@ -699,13 +699,13 @@ func (w serviceWatch) reported(t target, present map[uint16]bool, restarted bool
 	w.s.reported(t, present, restarted)
 }
 
-// reconcile applies one CurrentSessions report to the registry: a session
-// an earlier report listed and this one does not ends as camera_restarted
-// after a StartUp, else camera_dropped. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2283-2296 at
-// 0bd06f2. The same report then applies to the raw route's requestor
-// entries (providerSessions.reconcileUntracked; review II,
-// R2-P6-store-2203).
+// reconcile applies one CurrentSessions report to the registry. The end of a
+// session that was in a report and is no longer is put down to a restart
+// (camera_restarted) after a StartUp, and otherwise to the camera
+// (camera_dropped).
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2283-2296
+// at 0bd06f2. The same report then applies to the raw route's requestor
+// entries (providerSessions.reconcileUntracked; review II, R2-P6-store-2203).
 func (s *Service) reconcile(t target, present map[uint16]bool, restarted bool) {
 	cause := endCameraDropped
 	if restarted {

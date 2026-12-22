@@ -1179,7 +1179,7 @@ func TestSliceBSessionsEndpointLockParityMatterjsServer(t *testing.T) {
 					io.setState(state)
 					return csdef.VideoStreamAllocateResponse{VideoStreamId: 20}, nil
 				}
-				// The second call needs a size stream 20 cannot cover.
+				// Stream 20 is too small for the second call.
 				if allocs < 4 {
 					return nil, statusErr(contract.StatusResourceExhausted)
 				}
@@ -1461,7 +1461,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 		if !slices.Equal(foundNoEntry, []bool{true}) {
 			t.Fatalf("peer End found an entry: %v", foundNoEntry)
 		}
-		if le := sliceBLocal(t, err); !strings.Contains(le.msg, "was ended before this controller could track it") {
+		if le := sliceBLocal(t, err); !strings.Contains(le.msg, "ended while it was being started and cannot be used") {
 			t.Fatalf("err = %v", err)
 		}
 		if m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}, 0, false) || sliceBCount(io, cmdVideoStreamDeallocate) != 1 {
@@ -1584,16 +1584,16 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 		sliceBMustStart(t, m, "conn-1")
 		secondInFlight.Store(true)
 		_, err := sliceBStart(m, "conn-2", datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint))
-		if le := sliceBLocal(t, err); !strings.Contains(le.msg, "was ended before this controller could track it") {
+		if le := sliceBLocal(t, err); !strings.Contains(le.msg, "ended while it was being started and cannot be used") {
 			t.Fatalf("err = %v", err)
 		}
 		sliceBNoOwner(t, m, 42)
 	})
 }
 
-// sliceBGatedEnd is the source's listedSessionWithGatedEnd: a tracked
-// session 42 of conn-1 a report listed, whose next EndSession waits for an
-// answer.
+// sliceBGatedEnd is the source's listedSessionWithGatedEnd: conn-1 has the
+// tracked session 42, which was in a report; the next EndSession for it does
+// not return before the test answers it.
 type sliceBGatedEnd struct {
 	m       *manager
 	io      *fakeIO
@@ -2023,7 +2023,7 @@ func TestSliceBSessionsReportsParityMatterjsServer(t *testing.T) {
 		})
 		endings := endingsOf(m)
 		_, err := sliceBStart(m, "conn-1", datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint))
-		if le := sliceBLocal(t, err); !strings.Contains(le.msg, "was ended before this controller could track it") {
+		if le := sliceBLocal(t, err); !strings.Contains(le.msg, "ended while it was being started and cannot be used") {
 			t.Fatalf("err = %v", err)
 		}
 		sliceBNoOwner(t, m, 42)
@@ -2373,8 +2373,9 @@ func sliceBGatedOffer() *sliceBGated {
 	return g
 }
 
-// sliceBCancelled is the source's cancelledAfterOffer: a start cancelled by
-// its key once the camera made session 42, whose EndSession runs end.
+// sliceBCancelled is the source's cancelledAfterOffer: a stop by key reaches
+// the start after the camera has opened session 42. How the EndSession that
+// follows is answered is up to the test.
 type sliceBCancelled struct {
 	m        *manager
 	io       *fakeIO
@@ -2726,7 +2727,7 @@ func TestSliceBSessionsClientSessionKeysParityMatterjsServer(t *testing.T) {
 		c := sliceBCancelAfterOffer(t, func() error { return nil })
 		le := sliceBLocal(t, sliceBRecv(t, c.started, "the start").err)
 		sliceBRecv(t, c.stopping, "the stop")
-		if !strings.Contains(le.msg, "was ended: "+refusalReason(refusalStopped)) || len(c.io.abandoned) != 0 {
+		if !strings.Contains(le.msg, "the start ended WebRTC session 42: "+refusalReason(refusalStopped)) || len(c.io.abandoned) != 0 {
 			t.Fatalf("err = %v, abandoned = %v", le, c.io.abandoned)
 		}
 	})
@@ -2735,7 +2736,7 @@ func TestSliceBSessionsClientSessionKeysParityMatterjsServer(t *testing.T) {
 		c := sliceBCancelAfterOffer(t, func() error { return statusErr(contract.StatusNotFound) })
 		le := sliceBLocal(t, sliceBRecv(t, c.started, "the start").err)
 		sliceBRecv(t, c.stopping, "the stop")
-		if !strings.Contains(le.msg, "the camera no longer held it (EndSession answered NOT_FOUND)") || strings.Contains(le.msg, "was ended") || len(c.io.abandoned) != 0 {
+		if !strings.Contains(le.msg, "EndSession answered NOT_FOUND, so the camera has no such session") || strings.Contains(le.msg, "the start ended") || len(c.io.abandoned) != 0 {
 			t.Fatalf("err = %v, abandoned = %v", le, c.io.abandoned)
 		}
 	})
@@ -2747,14 +2748,14 @@ func TestSliceBSessionsClientSessionKeysParityMatterjsServer(t *testing.T) {
 		sliceBAwait(t, entered.ch, "the EndSession")
 		c.clk.Advance(deviceCleanupBudget)
 		le := sliceBLocal(t, sliceBRecv(t, c.started, "the start").err)
-		if !strings.Contains(le.msg, "the camera did not answer EndSession within the cleanup budget") {
+		if !strings.Contains(le.msg, "EndSession got no answer within the cleanup budget") {
 			t.Fatalf("err = %v", le)
 		}
 		if !slices.Equal(c.io.abandoned, []uint16{42}) {
 			t.Fatalf("abandoned = %v", c.io.abandoned)
 		}
 		stop := sliceBRecv(t, c.stopping, "the stop")
-		if le := sliceBLocal(t, stop.err); !strings.Contains(le.msg, "did not answer EndSession") {
+		if le := sliceBLocal(t, stop.err); !strings.Contains(le.msg, "got no answer within the cleanup budget") {
 			t.Fatalf("stop = %v", stop.err)
 		}
 	})
