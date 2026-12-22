@@ -54,13 +54,11 @@ func (n *Names) Watch(suffixes []string, fn func(NameState)) (stop func()) {
 		lower[i] = strings.ToLower(s)
 	}
 	w := &watch{n: n, suffixes: lower, fn: fn, names: map[*Name]*nameObserver{}}
-	if err := n.loop.call(w.start); err != nil {
-		return func() {}
-	}
-	return func() { _ = n.loop.call(w.stop) }
+	n.turn(w.start)
+	return func() { n.turn(w.stop) }
 }
 
-// watch is one [Names.Watch]; loop.mu guards its state.
+// watch is one [Names.Watch].
 type watch struct {
 	n        *Names
 	suffixes []string
@@ -78,9 +76,6 @@ func (w *watch) start() {
 }
 
 func (w *watch) stop() {
-	if w.stopped {
-		return
-	}
 	w.stopped = true
 	w.n.offDiscovered(w.disc)
 	for nm, o := range w.names {
@@ -102,7 +97,7 @@ func (w *watch) matches(qname string) bool {
 // discovered attaches an observer to a newly discovered name that
 // matches and reports its state.
 func (w *watch) discovered(nm *Name) {
-	if w.stopped || !w.matches(nm.qname) {
+	if !w.matches(nm.qname) {
 		return
 	}
 	if _, ok := w.names[nm]; ok {
@@ -122,22 +117,23 @@ func (w *watch) discovered(nm *Name) {
 // tell puts a call of fn in the outbox; it is dropped when the watch has
 // stopped by the time it is due.
 func (w *watch) tell(st NameState) {
-	w.n.loop.send(func() {
-		w.n.loop.mu.Lock()
-		stopped := w.stopped
-		w.n.loop.mu.Unlock()
-		if !stopped {
+	w.n.send(func() {
+		if !w.hasStopped() {
 			w.fn(st)
 		}
 	})
 }
 
+// hasStopped takes the lock.
+func (w *watch) hasStopped() bool {
+	w.n.mu.Lock()
+	defer w.n.mu.Unlock()
+	return w.stopped
+}
+
 // changed reports a watched name's change; a name that lost its last
 // record is reported once more and released.
 func (w *watch) changed(nm *Name, o *nameObserver) {
-	if w.stopped || w.names[nm] != o {
-		return
-	}
 	st := w.state(nm)
 	if !st.Discovered {
 		delete(w.names, nm)
@@ -147,9 +143,5 @@ func (w *watch) changed(nm *Name, o *nameObserver) {
 }
 
 func (w *watch) state(nm *Name) NameState {
-	st := NameState{QName: nm.qname, Parameters: maps.Clone(nm.parameters()), Discovered: nm.isDiscovered()}
-	for _, r := range nm.records.values() {
-		st.Records = append(st.Records, *r)
-	}
-	return st
+	return NameState{QName: nm.qname, Records: nm.snapshot(), Parameters: maps.Clone(nm.parameters()), Discovered: nm.isDiscovered()}
 }

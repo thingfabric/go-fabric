@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"net/netip"
+	"slices"
 	"strings"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -47,49 +48,28 @@ func (s *Service) Resolve(ctx context.Context) ([]Address, error) {
 // resolve is [Service.Resolve]; with knownSuffices it returns the
 // addresses the service already knows, most desirable first, without
 // starting a resolution, and resolves only when it knows none — checked
-// and started in one step on the loop, so an address arriving in between
-// is not taken for the known set. The TXT parameters it returns are read
-// in the same loop call as the addresses, so the two are one state of the
-// cache.
+// and started in one turn, so an address arriving in between is not taken
+// for the known set. The TXT parameters it returns are read in the same
+// turn as the addresses, so the two are one state of the cache.
 func (s *Service) resolve(ctx context.Context, knownSuffices bool) ([]Address, Parameters, error) {
-	found := make(chan struct{})
-	var stop func()
+	var r *resolution
 	var known []Address
 	var params Parameters
-	if err := s.names.loop.call(func() {
+	if !s.names.turn(func() {
 		if knownSuffices {
 			if known = s.orderedAddresses(); len(known) > 0 {
 				params = s.name.parameters()
 				return
 			}
 		}
-		stop = s.startResolution(found)
-	}); err != nil {
-		return nil, nil, err
-	}
-	if len(known) > 0 {
-		return known, params, nil
-	}
-	var err error
-	select {
-	case <-found:
-	case <-ctx.Done():
-		err = ctx.Err()
-	case <-s.names.loop.done:
+		r = s.startResolution()
+	}) {
 		return nil, nil, ErrClosed
 	}
-	var addrs []Address
-	if cerr := s.names.loop.call(func() {
-		stop()
-		addrs = s.orderedAddresses()
-		params = s.name.parameters()
-	}); cerr != nil {
-		return nil, nil, cerr
+	if r == nil {
+		return known, params, nil
 	}
-	if err != nil {
-		return nil, nil, err
-	}
-	return addrs, params, nil
+	return r.wait(ctx)
 }
 
 // OperationalInstance is what one resolution of a node's operational
@@ -150,120 +130,166 @@ func hasAddress(nm *Name) bool {
 	return false
 }
 
-// startResolution runs IpServiceResolution on the loop; found is closed
-// when a new address appears. The returned function stops it (idempotent).
-func (s *Service) startResolution(found chan struct{}) func() { //nolint:funlen // one resolution's closures share its state; split, they would pass it around
-	hosts := newOmap[*Name, struct{}]()
-	resolvers := make(map[*Name]func())
-	waiting := newOmap[*Name, struct{}]() // beyond maxHostDiscoveries, oldest first
-	stopped := false
-	var mainCancel func()
-	var observer *changeObserver
+// resolution is one running resolution of a service: the questions it has
+// open and the addresses the service had when it began. A new address ends
+// it. Its functions run in a turn, except [resolution.wait].
+type resolution struct {
+	s *Service
+	// ended is closed when it is over.
+	ended   chan struct{}
+	stopped bool
+	// known are the addresses that do not end it.
+	known    map[netip.AddrPort]bool
+	observer *changeObserver
+	// cancel ends the discovery of the service's own SRV and TXT.
+	cancel func()
+	// hosts are the SRV targets it follows. One without an address is
+	// asked for, its cancel in asking, or waits its turn in waiting beyond
+	// maxHostDiscoveries, the oldest first.
+	hosts   *omap[*Name, struct{}]
+	asking  map[*Name]func()
+	waiting *omap[*Name, struct{}]
+}
 
-	stop := func() {
-		if stopped {
-			return
-		}
-		stopped = true
-		if mainCancel != nil {
-			mainCancel()
-		}
-		for nm, cancel := range resolvers {
-			cancel()
-			delete(resolvers, nm)
-		}
-		waiting.clear()
-		if observer != nil {
-			s.offChanged(observer)
-		}
-		close(found)
+// startResolution begins a resolution. Mirrors matter.js
+// packages/general/src/net/dns-sd/IpServiceResolution.ts:26-134 at
+// effbe2151.
+func (s *Service) startResolution() *resolution {
+	r := &resolution{
+		s:       s,
+		ended:   make(chan struct{}),
+		known:   make(map[netip.AddrPort]bool, s.addresses.len()),
+		hosts:   newOmap[*Name, struct{}](),
+		asking:  make(map[*Name]func()),
+		waiting: newOmap[*Name, struct{}](),
 	}
-
-	// fill starts waiting targets while a place is free (one that found
-	// its addresses meanwhile needs none).
-	fill := func() {
-		for !stopped && len(resolvers) < maxHostDiscoveries {
-			nm, ok := waiting.first()
-			if !ok {
-				return
-			}
-			waiting.del(nm)
-			if hasAddress(nm) {
-				continue
-			}
-			cancel, _ := s.names.solicitor.discover(&solicitation{name: nm, types: []mdns.DNSType{mdns.DNSTypeA, mdns.DNSTypeAAAA}}, nil)
-			resolvers[nm] = cancel
-		}
-	}
-	// A host with no A/AAAA gets its own discovery (:39-64), at most
-	// maxHostDiscoveries at once.
-	addHost := func(nm *Name) {
-		if stopped || hosts.has(nm) {
-			return
-		}
-		hosts.set(nm, struct{}{})
-		if hasAddress(nm) {
-			return
-		}
-		waiting.set(nm, struct{}{})
-		fill()
-	}
-	// A host no longer targeted stops resolving (:66-75).
-	deleteHost := func(nm *Name) {
-		hosts.del(nm)
-		waiting.del(nm)
-		if cancel, ok := resolvers[nm]; ok {
-			delete(resolvers, nm)
-			cancel()
-		}
-		fill()
-	}
-
-	// Initial SRV targets (:77-84).
-	for _, r := range s.name.records.values() {
-		if r.Type == mdns.DNSTypeSRV {
-			addHost(s.names.get(r.SRV.Target))
-		}
-	}
-
-	// A new address ends the resolution; SRV changes update the hosts
-	// (:86-117).
-	existing := make(map[netip.AddrPort]bool, s.addresses.len())
 	for _, a := range s.addresses.values() {
-		existing[a.AddrPort()] = true
+		r.known[a.AddrPort()] = true
 	}
-	observer = s.onChanged(func() {
-		if stopped {
-			return
-		}
-		for _, a := range s.addresses.values() {
-			if !existing[a.AddrPort()] {
-				stop()
-				return
-			}
-		}
-		// By *Name: the cache folds case, so a target need not equal nm.qname.
-		targets := make(map[*Name]bool)
-		for _, r := range s.name.records.values() {
-			if r.Type == mdns.DNSTypeSRV {
-				nm := s.names.get(r.SRV.Target)
-				targets[nm] = true
-				addHost(nm)
-			}
-		}
-		for _, nm := range hosts.snapshotKeys() {
-			if !targets[nm] {
-				deleteHost(nm)
-			}
-		}
-	})
-
-	// SRV and TXT of the service, TXT explicitly because some responders
-	// leave it out of the additional records (:119-130).
-	mainCancel, _ = s.names.solicitor.discover(&solicitation{
+	for _, host := range s.targetNames() {
+		r.follow(host)
+	}
+	r.observer = s.onChanged(r.changed)
+	// TXT explicitly, because some responders leave it out of the
+	// additional records (:119-130).
+	r.cancel, _ = s.names.solicitor.discover(&solicitation{
 		name:       s.name,
 		types:      []mdns.DNSType{mdns.DNSTypeSRV, mdns.DNSTypeTXT},
-		associated: &associated{own: hosts.snapshotKeys},
+		associated: &associated{own: r.hosts.snapshotKeys},
 	}, nil)
-	return stop
+	return r
+}
+
+// targetNames are the names of the hosts the service's SRV records name.
+// They are compared as names: the cache folds case, so a target need not
+// equal its name's qname.
+func (s *Service) targetNames() []*Name {
+	var out []*Name
+	for _, r := range s.name.records.values() {
+		if r.Type == mdns.DNSTypeSRV {
+			out = append(out, s.names.get(r.SRV.Target))
+		}
+	}
+	return out
+}
+
+// wait waits for the resolution's end or ctx's, ends it, and returns what
+// the service knows then. It is called without the lock.
+func (r *resolution) wait(ctx context.Context) ([]Address, Parameters, error) {
+	var err error
+	select {
+	case <-r.ended:
+	case <-ctx.Done():
+		err = ctx.Err()
+	case <-r.s.names.done:
+		return nil, nil, ErrClosed
+	}
+	var addrs []Address
+	var params Parameters
+	if !r.s.names.turn(func() {
+		r.stop()
+		addrs, params = r.s.orderedAddresses(), r.s.name.parameters()
+	}) {
+		return nil, nil, ErrClosed
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	return addrs, params, nil
+}
+
+// stop ends the resolution and its questions; idempotent.
+func (r *resolution) stop() {
+	if r.stopped {
+		return
+	}
+	r.stopped = true
+	r.cancel()
+	for _, cancel := range r.asking {
+		cancel()
+	}
+	r.s.offChanged(r.observer)
+	close(r.ended)
+}
+
+// changed ends the resolution on a new address; otherwise it follows the
+// service's SRV targets (:86-117).
+func (r *resolution) changed() {
+	for _, a := range r.s.addresses.values() {
+		if !r.known[a.AddrPort()] {
+			r.stop()
+			return
+		}
+	}
+	targets := r.s.targetNames()
+	for _, host := range targets {
+		r.follow(host)
+	}
+	for _, host := range r.hosts.snapshotKeys() {
+		if !slices.Contains(targets, host) {
+			r.unfollow(host)
+		}
+	}
+}
+
+// follow takes up a target. One without an address gets a discovery of its
+// own (:39-64), at most maxHostDiscoveries at once.
+func (r *resolution) follow(host *Name) {
+	if r.hosts.has(host) {
+		return
+	}
+	r.hosts.set(host, struct{}{})
+	if !hasAddress(host) {
+		r.waiting.set(host, struct{}{})
+		r.ask()
+	}
+}
+
+// unfollow drops a host no longer targeted (:66-75).
+func (r *resolution) unfollow(host *Name) {
+	r.hosts.del(host)
+	r.waiting.del(host)
+	if cancel, ok := r.asking[host]; ok {
+		delete(r.asking, host)
+		cancel()
+	}
+	r.ask()
+}
+
+// ask starts the discoveries of waiting hosts while a place is free; a
+// host that found its addresses meanwhile needs none.
+func (r *resolution) ask() {
+	for len(r.asking) < maxHostDiscoveries {
+		host, ok := r.waiting.first()
+		if !ok {
+			return
+		}
+		r.waiting.del(host)
+		if hasAddress(host) {
+			continue
+		}
+		r.asking[host], _ = r.s.names.solicitor.discover(&solicitation{
+			name: host, types: []mdns.DNSType{mdns.DNSTypeA, mdns.DNSTypeAAAA},
+		}, nil)
+	}
 }

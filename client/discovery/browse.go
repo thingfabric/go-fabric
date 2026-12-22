@@ -55,25 +55,25 @@ func (n *Names) Browse(ctx context.Context, serviceType string) ([]Instance, err
 		return nil, errServiceType
 	}
 	b := &browse{n: n, st: st, instances: newOmap[string, *browsed](), hosts: map[string]bool{}}
-	if err := n.loop.call(b.start); err != nil {
-		return nil, err
+	if !n.turn(b.start) {
+		return nil, ErrClosed
 	}
 	select {
 	case <-ctx.Done():
-	case <-n.loop.done:
+	case <-n.done:
 		return nil, ErrClosed
 	}
 	var out []Instance
-	if err := n.loop.call(func() {
+	if !n.turn(func() {
 		out = b.collect()
 		b.stop()
-	}); err != nil {
-		return nil, err
+	}) {
+		return nil, ErrClosed
 	}
 	return out, nil
 }
 
-// browse is one running [Names.Browse]; loop-owned.
+// browse is one running [Names.Browse]; its functions run in a turn.
 type browse struct {
 	n         *Names
 	st        string

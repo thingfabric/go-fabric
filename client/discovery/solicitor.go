@@ -25,7 +25,7 @@ import (
 // a jitter factor outside [0, 1] (or NaN) as the bound it passed (0 for
 // NaN). matter.js takes them as given; this module's hardening (review
 // II, R3-api-3580): a shrinking schedule without a timeout or count would
-// send a query on every loop turn.
+// send queries without a pause.
 type Retries struct {
 	// Timeout bounds the schedule's total time.
 	Timeout time.Duration
@@ -199,7 +199,6 @@ type pendingSolicitation struct {
 type activeDiscovery struct {
 	waiting  map[*discoveryHandle]struct{}
 	timer    *timer
-	aborted  bool
 	finished chan struct{}
 }
 
@@ -209,16 +208,15 @@ type discoveryHandle struct{ _ byte }
 
 // Solicitor sends the queries of a [Names] cache, matter.js
 // QueryMulticaster (packages/general/src/net/dns-sd/DnssdSolicitor.ts):
-// solicitations made in one loop task go out as one packet, and repeated
+// solicitations made in one turn ([Names.turn]) go out as one packet, and repeated
 // discovery of one name runs one schedule however many callers want it.
 type Solicitor struct {
 	names *Names
 
-	// Loop-owned state below.
 	toSolicit   *omap[*Name, *pendingSolicitation]
 	discovering map[*Name]*activeDiscovery
-	scheduled   bool
-	closed      bool
+	// scheduled is set while the query for toSolicit is due.
+	scheduled bool
 }
 
 func newSolicitor(n *Names) *Solicitor {
@@ -233,11 +231,11 @@ func newSolicitor(n *Names) *Solicitor {
 func (n *Names) Solicitor() *Solicitor { return n.solicitor }
 
 // Solicit sends one query for the solicitation, coalesced with the other
-// solicitations of the same loop task. Mirrors matter.js effbe2151
-// DnssdSolicitor.ts:132-153.
+// solicitations of the same turn; none on a closed cache. Mirrors matter.js
+// effbe2151 DnssdSolicitor.ts:132-153.
 func (s *Solicitor) Solicit(sol Solicitation) {
 	so := solicitationOf(sol)
-	_ = s.names.loop.call(func() { s.solicit(so) })
+	s.names.turn(func() { s.solicit(so) })
 }
 
 // Discover queries for the discovery's name now and again on its retry
@@ -250,16 +248,19 @@ func (s *Solicitor) Discover(ctx context.Context, d Discovery) error {
 	var cancel func()
 	var finished chan struct{}
 	so := solicitationOf(d.Solicitation)
-	if err := s.names.loop.call(func() { cancel, finished = s.discover(so, d.Retries) }); err != nil {
-		return err
+	if !s.names.turn(func() { cancel, finished = s.discover(so, d.Retries) }) {
+		return ErrClosed
 	}
 	select {
 	case <-ctx.Done():
 	case <-finished:
-	case <-s.names.loop.done:
+	case <-s.names.done:
 		return ErrClosed
 	}
-	return s.names.loop.call(cancel)
+	if !s.names.turn(cancel) {
+		return ErrClosed
+	}
+	return nil
 }
 
 func solicitationOf(sol Solicitation) *solicitation {
@@ -270,12 +271,9 @@ func solicitationOf(sol Solicitation) *solicitation {
 	return so
 }
 
-// --- loop-side ---
+// The functions below run in a turn: the caller holds [Names]'s mu.
 
 func (s *Solicitor) solicit(so *solicitation) {
-	if s.closed {
-		return
-	}
 	p, ok := s.toSolicit.get(so.name)
 	if !ok {
 		p = &pendingSolicitation{name: so.name}
@@ -291,7 +289,7 @@ func (s *Solicitor) solicit(so *solicitation) {
 	}
 	if !s.scheduled {
 		s.scheduled = true
-		s.names.loop.macrotask(s.emit)
+		s.names.followUps = append(s.names.followUps, followUp{})
 	}
 }
 
@@ -332,7 +330,7 @@ func (s *Solicitor) run(so *solicitation, retries *Retries, active *activeDiscov
 			s.finish(active)
 			return
 		}
-		active.timer = s.names.loop.after(s.names.clock, interval, func() {
+		active.timer = s.names.after(interval, func() {
 			s.solicit(so)
 			step()
 		})
@@ -340,11 +338,8 @@ func (s *Solicitor) run(so *solicitation, retries *Retries, active *activeDiscov
 	step()
 }
 
+// abort ends a discovery; one that has ended stays so.
 func (s *Solicitor) abort(active *activeDiscovery) {
-	if active.aborted {
-		return
-	}
-	active.aborted = true
 	if active.timer != nil {
 		active.timer.stop()
 	}
@@ -366,7 +361,7 @@ func (s *Solicitor) emit() {
 	entries := s.toSolicit.values()
 	s.toSolicit.clear()
 	if slices.ContainsFunc(entries, func(e *pendingSolicitation) bool { return len(e.types) > 0 }) {
-		s.names.loop.send(func() { s.query(entries) })
+		s.names.send(func() { s.query(entries) })
 	}
 }
 
@@ -415,11 +410,10 @@ func (s *Solicitor) query(entries []*pendingSolicitation) {
 // knownAnswers are the known answers of entries, further the names the
 // callers' functions gave; false on a closed cache.
 func (s *Solicitor) knownAnswers(entries []*pendingSolicitation, further map[*associated][]*Name) ([]mdns.DNSRecord, bool) {
-	s.names.loop.mu.Lock()
-	defer s.names.loop.mu.Unlock()
-	if s.names.loop.closed {
+	if !s.names.open() {
 		return nil, false
 	}
+	defer s.names.mu.Unlock()
 	var answers []mdns.DNSRecord
 	now := s.names.clock.Now()
 	for _, e := range entries {
@@ -463,7 +457,6 @@ func knownAnswersOf(nm *Name, now time.Time) []mdns.DNSRecord {
 // close aborts every discovery. Mirrors matter.js effbe2151
 // DnssdSolicitor.ts:208-211.
 func (s *Solicitor) close() {
-	s.closed = true
 	for name, active := range s.discovering {
 		s.abort(active)
 		delete(s.discovering, name)

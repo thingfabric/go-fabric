@@ -149,20 +149,6 @@ func TestSolicitor_DiscoverEndsWithTheScheduleAndTheCache(t *testing.T) {
 	}
 }
 
-func TestSolicitor_ClosedSolicitorSendsNothing(t *testing.T) {
-	t.Parallel()
-	n, conn, _ := testNames(t)
-	inTurn(t, n, func() {
-		// Asked before the close and after it, both in the turn it ends.
-		n.solicitor.solicit(&solicitation{name: n.get(instQ), types: []mdns.DNSType{mdns.DNSTypeSRV}})
-		n.solicitor.close()
-		n.solicitor.solicit(&solicitation{name: n.get(instQ), types: []mdns.DNSType{mdns.DNSTypeTXT}})
-	})
-	if len(conn.queries(t)) != 0 {
-		t.Fatal("a closed solicitor must not send")
-	}
-}
-
 func waitFor(t *testing.T, cond func() bool) {
 	t.Helper()
 	eventually(t, "the condition", cond)

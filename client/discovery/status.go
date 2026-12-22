@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// statusState is the loop-owned state of a service's [Status].
+// statusState is the state of a service's [Status].
 type statusState struct {
 	connecting            map[*int]struct{}
 	connectionInitiatedAt time.Time
@@ -39,49 +39,60 @@ func (s *Service) Status() *Status { return &Status{s: s} }
 // Reachable is [Service.Reachable].
 func (st *Status) Reachable() bool { return st.s.Reachable() }
 
-// SetReachable sets the reachability: clearing it while a connection
+// SetReachable sets the reachability, on an open cache: clearing it while a connection
 // attempt is outstanding starts resolving, setting it with none
 // outstanding stops a resolution. Mirrors IpServiceStatus.ts:78-90.
 func (st *Status) SetReachable(reachable bool) {
-	_ = st.s.names.loop.call(func() { st.s.setReachable(reachable) })
+	st.s.names.turn(func() { st.s.setReachable(reachable) })
 }
 
 // IsConnecting reports whether a connection attempt registered with
-// [Status.Connecting] is outstanding (IpServiceStatus.ts:48-50).
+// [Status.Connecting] is outstanding (IpServiceStatus.ts:48-50); false on a
+// closed cache.
 func (st *Status) IsConnecting() bool {
-	var out bool
-	_ = st.s.names.loop.call(func() { out = len(st.s.status.connecting) > 0 })
-	return out
+	if !st.s.names.open() {
+		return false
+	}
+	defer st.s.names.mu.Unlock()
+	return len(st.s.status.connecting) > 0
 }
 
 // IsResolving reports whether the status is resolving the service
-// (IpServiceStatus.ts:74-76).
+// (IpServiceStatus.ts:74-76); false on a closed cache.
 func (st *Status) IsResolving() bool {
-	var out bool
-	_ = st.s.names.loop.call(func() { out = st.s.status.resolving != nil })
-	return out
+	if !st.s.names.open() {
+		return false
+	}
+	defer st.s.names.mu.Unlock()
+	return st.s.status.resolving != nil
 }
 
 // ConnectionInitiatedAt is when the latest connection attempt was
-// registered, zero once none is outstanding (IpServiceStatus.ts:100-102,
+// registered, zero once none is outstanding and on a closed cache
+// (IpServiceStatus.ts:100-102,
 // :119-123, :146).
 func (st *Status) ConnectionInitiatedAt() time.Time {
-	var out time.Time
-	_ = st.s.names.loop.call(func() { out = st.s.status.connectionInitiatedAt })
-	return out
+	if !st.s.names.open() {
+		return time.Time{}
+	}
+	defer st.s.names.mu.Unlock()
+	return st.s.status.connectionInitiatedAt
 }
 
 // LastReceiptAt is the last receipt from the service's node a connection
-// recorded, zero when none (IpServiceStatus.ts:92-98).
+// recorded, zero when none and on a closed cache (IpServiceStatus.ts:92-98).
 func (st *Status) LastReceiptAt() time.Time {
-	var out time.Time
-	_ = st.s.names.loop.call(func() { out = st.s.status.lastReceiptAt })
-	return out
+	if !st.s.names.open() {
+		return time.Time{}
+	}
+	defer st.s.names.mu.Unlock()
+	return st.s.status.lastReceiptAt
 }
 
-// SetLastReceiptAt records a receipt from the service's node.
+// SetLastReceiptAt records a receipt from the service's node, on an open
+// cache.
 func (st *Status) SetLastReceiptAt(at time.Time) {
-	_ = st.s.names.loop.call(func() { st.s.status.lastReceiptAt = at })
+	st.s.names.turn(func() { st.s.status.lastReceiptAt = at })
 }
 
 // Connecting registers a connection attempt whose outcome result
@@ -93,7 +104,7 @@ func (st *Status) SetLastReceiptAt(at time.Time) {
 func (st *Status) Connecting(result <-chan bool) {
 	s := st.s
 	token := new(int)
-	if err := s.names.loop.call(func() {
+	if !s.names.turn(func() {
 		if s.status.connecting == nil {
 			s.status.connecting = make(map[*int]struct{})
 		}
@@ -101,17 +112,17 @@ func (st *Status) Connecting(result <-chan bool) {
 		s.status.connectionInitiatedAt = s.names.clock.Now()
 		s.status.connecting[token] = struct{}{}
 		s.maybeStartResolving()
-	}); err != nil {
+	}) {
 		return
 	}
 	go func() {
 		var connected, settled bool
 		select {
 		case connected, settled = <-result:
-		case <-s.names.loop.done:
+		case <-s.names.done:
 			return
 		}
-		s.names.loop.post(func() { s.settle(token, connected, settled) })
+		s.names.turn(func() { s.settle(token, connected, settled) })
 	}()
 }
 
@@ -170,7 +181,7 @@ func (s *Service) maybeStartResolving() {
 	go func() {
 		defer close(done)
 		_, err := s.Resolve(ctx)
-		s.names.loop.post(func() { //nolint:contextcheck // a restarted resolution runs on the cache's context (s.names.ctx), never the ended one's
+		s.names.turn(func() { //nolint:contextcheck // a restarted resolution runs on the cache's context (s.names.ctx), never the ended one's
 			if err == nil {
 				s.names.logger.Debug("matter.discovery.status.resolved", slog.String("service", s.name.qname), slog.Int("addresses", s.addresses.len()), slog.String("targets", s.targets()))
 			}
@@ -182,9 +193,9 @@ func (s *Service) maybeStartResolving() {
 			// A resolution stopped (stopResolving) keeps its handle until
 			// this cleanup runs; an attempt on a service unreachable again
 			// meanwhile found it set and started none. Start it now when
-			// the status still asks for one — never once the cache is
-			// closing, whose context would end the new one at once
-			// (review II, R4-conc-4552; BD-Matter-IpServiceStatus-RestartInCleanup).
+			// the status still asks for one (review II, R4-conc-4552;
+			// BD-Matter-IpServiceStatus-RestartInCleanup). A closed cache
+			// runs no cleanup, so it starts none either.
 			// A resolution that ended on its own (an address appeared)
 			// starts nothing here: the next one starts from Connecting or
 			// the reachable-to-unreachable change (issue #623). Mirrors
@@ -192,7 +203,7 @@ func (s *Service) maybeStartResolving() {
 			// resolution's .finally clears #resolveAbort and #resolving and
 			// starts nothing; starts come from connecting() :149 and the
 			// isReachable setter :88).
-			if stopped && s.names.ctx.Err() == nil {
+			if stopped {
 				s.maybeStartResolving()
 			}
 		})
@@ -226,30 +237,26 @@ func (s *Service) stopResolving() {
 func (s *Service) Changes(ctx context.Context) <-chan struct{} {
 	out := make(chan struct{}, 1)
 	var obs *changeObserver
-	if err := s.names.loop.call(func() {
+	if !s.names.turn(func() {
 		obs = s.onChanged(func() {
 			select {
 			case out <- struct{}{}:
 			default:
 			}
 		})
-	}); err != nil {
+	}) {
 		close(out)
 		return out
 	}
 	go func() {
 		select {
 		case <-ctx.Done():
-		case <-s.names.loop.done:
+		case <-s.names.done:
 		}
-		// call, not post: a task the loop accepted but never ran (it shut
-		// down first) still has its channel closed here.
-		if err := s.names.loop.call(func() {
-			s.offChanged(obs)
-			close(out)
-		}); err != nil {
-			close(out)
-		}
+		// The observer sends in a turn only, so none is left to send once
+		// this one ran, or once the cache runs no more.
+		s.names.turn(func() { s.offChanged(obs) })
+		close(out)
 	}()
 	return out
 }
