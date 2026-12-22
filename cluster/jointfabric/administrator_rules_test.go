@@ -298,9 +298,10 @@ func TestAnchorOnCommissioningComplete(t *testing.T) {
 }
 
 // TestICACCommandsNeedTheAccessingFabricsFailSafe pins ICACCSRRequest and
-// AddICAC under a fail-safe armed for another fabric: FAILSAFE_REQUIRED, as
-// chip asks for the accessing fabric's
-// (joint-fabric-administrator-server.cpp:456-457, :500-501 at 043d5633).
+// AddICAC under a fail-safe armed for another fabric: FAILSAFE_REQUIRED. chip
+// asks for the accessing fabric's in both
+// (joint-fabric-administrator-server.cpp:456-457 at 043d5633,
+// joint-fabric-administrator-server.cpp:500-501 at 043d5633).
 func TestICACCommandsNeedTheAccessingFabricsFailSafe(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	fx.a.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 5, true }, nil) // the fixture's CASE fabric is 3

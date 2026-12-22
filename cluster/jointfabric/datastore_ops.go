@@ -885,9 +885,9 @@ func (d *Datastore) addBindingLocked(nodeID datatype.NodeID, endpointID datatype
 }
 
 // RemoveBindingFromEndpointForNode removes a node's endpoint's binding: it
-// goes DeletePending and is erased once the node lost it. An endpoint not
-// held is a ConstraintError, a binding not held ErrNotFound, a full sync
-// queue BUSY (JointFabricDatastore.cpp:2673-2692).
+// goes DeletePending and is erased once the node lost it
+// (JointFabricDatastore.cpp:2673-2692). An endpoint not held is a
+// ConstraintError, a binding not held ErrNotFound, a full sync queue BUSY.
 func (d *Datastore) RemoveBindingFromEndpointForNode(ctx context.Context, listID uint16, nodeID datatype.NodeID, endpointID datatype.EndpointNumber) error {
 	return d.do(ctx, func(p *syncPlan) error { return d.removeBindingLocked(listID, nodeID, endpointID, p) })
 }
@@ -958,9 +958,10 @@ func (e *aclEntry) stands(v aclValue) bool {
 	return e.equal(v) || (e.Superseded != nil && e.Superseded.equal(v))
 }
 
-// RemoveACLFromNode removes a node's ACL entry: it goes DeletePending and
-// is erased once the node lost it. A node not held is a ConstraintError, an
-// entry not held ErrNotFound, a full sync queue BUSY (JointFabricDatastore.cpp:3189-3206).
+// RemoveACLFromNode removes a node's ACL entry: it goes DeletePending and is
+// erased once the node lost it (JointFabricDatastore.cpp:3189-3206). A node
+// not held is a ConstraintError, an entry not held ErrNotFound, a full sync
+// queue BUSY.
 func (d *Datastore) RemoveACLFromNode(ctx context.Context, listID uint16, nodeID datatype.NodeID) error {
 	return d.do(ctx, func(p *syncPlan) error { return d.removeACLLocked(listID, nodeID, p) })
 }

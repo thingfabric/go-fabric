@@ -51,8 +51,8 @@ func keySet(id uint16) dsdef.DatastoreGroupKeySetStruct {
 
 // TestKeySetCommandStatuses is TC_JFDS_2_2: AddKeySet twice, UpdateKeySet and
 // RemoveKeySet of a key set not held, RemoveKeySet of 0, an invalid security
-// policy (JointFabricDatastore.cpp:1742-1795;
-// joint-fabric-datastore-server.cpp:325, :350).
+// policy. The checks are JointFabricDatastore.cpp:1742-1795 and
+// joint-fabric-datastore-server.cpp:325, :350.
 func TestKeySetCommandStatuses(t *testing.T) {
 	d := newStore(t, newTrackingSync())
 	for _, c := range []struct {
