@@ -81,9 +81,11 @@ type bleRuntime struct {
 	advCancel context.CancelFunc
 	advDone   chan struct{}
 	adv       bleAdvert
-	// central is the one connected central, nil without one; centralConn
-	// is its BTP connection once the BTP handshake opened one.
+	// central is the one connected central, nil without one, and
+	// centralGone its Disconnected; centralConn is its BTP connection once
+	// the BTP handshake opened one.
 	central     contract.BLEConnection
+	centralGone <-chan struct{}
 	centralConn transport.Conn
 	// receivers holds the receiver of every BTP connection until its
 	// handlers returned, so [Bridge.Stop] waits for them
@@ -558,24 +560,40 @@ func (b *Bridge) waitBLEHandlers(ctx context.Context) error {
 	return fmt.Errorf("bridge: BLE handlers: %w", ctx.Err())
 }
 
+// centralHeldLocked reports whether a connected central holds the BLE
+// place. One that disconnected holds it no longer, whether or not
+// acceptBLE's watch has noticed. b.ble.mu is held.
+func (r *bleRuntime) centralHeldLocked() bool {
+	if r.central == nil {
+		return false
+	}
+	select {
+	case <-r.centralGone:
+		return false
+	default:
+		return true
+	}
+}
+
 // acceptBLE is the GATT service's accept: one central at a time, its BTP
 // session served through the receive path.
 func (b *Bridge) acceptBLE(c contract.BLEConnection) {
+	gone := c.Disconnected()
 	b.ble.mu.Lock()
-	if b.ble.central != nil {
+	if b.ble.centralHeldLocked() {
 		b.ble.mu.Unlock()
 		b.logger.Info("matter.ble.central_refused", slog.String("peer", c.Remote()))
 		_ = c.Disconnect(b.runValues())
 		return
 	}
-	b.ble.central = c
+	b.ble.central, b.ble.centralGone, b.ble.centralConn = c, gone, nil
 	b.ble.mu.Unlock()
 	b.logger.Info("matter.ble.central_connected", slog.String("peer", c.Remote()))
 	go func() {
-		<-c.Disconnected()
+		<-gone
 		b.ble.mu.Lock()
 		if b.ble.central == c {
-			b.ble.central, b.ble.centralConn = nil, nil
+			b.ble.central, b.ble.centralGone, b.ble.centralConn = nil, nil, nil
 		}
 		b.ble.mu.Unlock()
 		b.logger.Info("matter.ble.central_disconnected", slog.String("peer", c.Remote()))

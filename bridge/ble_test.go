@@ -216,6 +216,31 @@ func TestBLEOneCentralAtATime(t *testing.T) {
 	})
 }
 
+// goneCentral is a central that disconnected.
+type goneCentral struct{ contract.BLEConnection }
+
+// TestBLECentralAfterOneThatLeft: a central that connects right after the
+// one before it disconnected is served, also before the bridge's watch of
+// that one has run.
+func TestBLECentralAfterOneThatLeft(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		h, p := newBLEHarness(t, nil)
+		gone := make(chan struct{})
+		close(gone)
+		h.bridge.ble.mu.Lock()
+		h.bridge.ble.central, h.bridge.ble.centralGone = goneCentral{}, gone
+		h.bridge.ble.mu.Unlock()
+		c := dialRadio(t, p)
+		if err := c.s.Send(h.sealedInvoke(0x312)); err != nil {
+			t.Fatal(err)
+		}
+		if proto := h.open(bleReply(t, c.replies)); proto.ExchangeID != 0x312 {
+			t.Fatalf("reply on exchange 0x%X", proto.ExchangeID)
+		}
+	})
+}
+
 // TestStopBLE: StopBLE stops the advertisement, disconnects the central
 // and unregisters the GATT service (matter.js endUncommissionedMode,
 // ServerNetworkRuntime.ts:294-308); a second StopBLE does nothing.
