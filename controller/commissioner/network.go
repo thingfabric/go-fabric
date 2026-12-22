@@ -70,8 +70,9 @@ const (
 	// channel during long actions, which keeps the BTP session alive
 	// (BTP_IDLE_ALIVE_INTERVAL, ControllerCommissioningFlow.ts:308).
 	BTPIdleAliveInterval = 25 * time.Second
-	// MinNetworkScanTimeout and MinNetworkConnectTimeout floor the
-	// device's ScanMaxTimeSeconds and ConnectMaxTimeSeconds (ControllerCommissioningFlow.ts:326-327).
+	// MinNetworkScanTimeout and MinNetworkConnectTimeout floor what the device
+	// says of a scan's and a connect's length
+	// (ControllerCommissioningFlow.ts:326-327).
 	MinNetworkScanTimeout    = 60 * time.Second
 	MinNetworkConnectTimeout = 60 * time.Second
 )
@@ -164,8 +165,8 @@ func decodeNetworks(n spec.Node) ([]netcomm.NetworkInfoStruct, error) {
 	return out, nil
 }
 
-// rootNetwork is the root endpoint's NetworkCommissioning FeatureMap and
-// Networks, as collected (ControllerCommissioningFlow.ts:1711-1716).
+// rootNetwork is what was collected of the root endpoint's network: the
+// features and the networks (ControllerCommissioningFlow.ts:1711-1716).
 func (f *flow) rootNetwork() (featureMap uint32, networks []netcomm.NetworkInfoStruct) {
 	for _, n := range f.data.networkFeatures {
 		if n.endpoint == rootEndpoint {

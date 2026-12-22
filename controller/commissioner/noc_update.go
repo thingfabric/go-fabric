@@ -105,13 +105,13 @@ const (
 	// at the old one (OperationalCertificateUpdate.ts:340-344).
 	CertificateUpdateReverted
 	// CertificateUpdateNewInPlace: the update was not to commit the new
-	// certificate and yet it is valid. A CommissioningComplete of somebody
-	// else on the fabric did it (OperationalCertificateUpdate.ts:329-334).
+	// certificate and yet it is valid. Somebody else on the fabric did it
+	// (OperationalCertificateUpdate.ts:329-334).
 	CertificateUpdateNewInPlace
 	// CertificateUpdateUnknown: the last read was not possible or does not
 	// settle it. The old certificate comes back with the end of the fail-safe,
-	// or a CommissioningComplete, the update's or another's on the fabric, has
-	// made the new one final (OperationalCertificateUpdate.ts:346-351).
+	// unless the new one was made final before, by the update or by another on
+	// the fabric (OperationalCertificateUpdate.ts:346-351).
 	CertificateUpdateUnknown
 )
 
@@ -675,8 +675,8 @@ func (u *nocUpdate) installNewCertificate(ctx context.Context, s adminSession) i
 		}}
 	}
 
-	// OperationalCertificateUpdate.ts:421-428: ArmFailSafe; an error code armed nothing, any other
-	// failure owes a disarm.
+	// The arm (OperationalCertificateUpdate.ts:421-428): an error code armed
+	// nothing, any other failure owes a disarm.
 	if err := u.armFailsafe(ctx, s.ia, fabricIndex); err != nil {
 		if !armRefusal(err) {
 			u.disarmFailsafe(ctx, s.ia)

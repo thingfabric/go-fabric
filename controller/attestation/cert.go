@@ -57,7 +57,7 @@ type attCert struct {
 // [ErrMLDSAAttestationDisabled] (pqc.go). The PAA profile is not checked.
 //
 // acceptProfileViolation is AttestationParseOptions.acceptProfileViolation
-// (AttestationCertificates.tsAttestationCertificates.ts:29-48 at effbe2151): no profile check, and basic constraints not
+// (AttestationCertificates.ts:29-48 at effbe2151): no profile check, and basic constraints not
 // required of a PAA either; key usage and the key identifiers stay
 // required, as a certificate without them is unusable.
 func parseAttCert(der []byte, kind certKind, acceptProfileViolation bool) (*attCert, error) {
@@ -137,7 +137,7 @@ func parseAttCert(der []byte, kind certKind, acceptProfileViolation bool) (*attC
 	return a, nil
 }
 
-// matterTime is Certificate.ts:629-638 (parseDate): 0 for the
+// matterTime is Certificate.ts:601-639 (parseDate): 0 for the
 // non-well-defined date, else Matter epoch seconds.
 func matterTime(t time.Time) int64 {
 	if t.Equal(nonWellDefined) {

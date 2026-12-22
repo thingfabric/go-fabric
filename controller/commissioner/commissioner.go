@@ -159,9 +159,10 @@ type Options struct {
 	// ThreadNetwork, when set, is the Thread network the device is to
 	// join (threadNetwork, ControllerCommissioningFlow.ts:110-113).
 	ThreadNetwork *ThreadNetwork
-	// DiscoveryData is the device as discovery found it, nil when
-	// unknown: its TXT parameters seed the PASE session (ControllerCommissioner.ts:472-481) and its
-	// instance id makes the addresses one device's (:618-637).
+	// DiscoveryData is the device as discovery found it, nil when unknown. Its
+	// TXT parameters seed the PASE session
+	// (ControllerCommissioner.ts:472-481), and its instance id makes the
+	// addresses one device's (:618-637).
 	DiscoveryData *discovery.Device
 	// Timeout is the PASE budget across every address; 0 is
 	// [DefaultPASETimeout].
@@ -195,9 +196,10 @@ type Options struct {
 	// findings; the zero value rejects it
 	// (BD-Matter-AttestationPolicy-ZeroRejects).
 	OnAttestationFailure attestation.Policy
-	// FinalizeCommissioning, when set, replaces the built-in operational
-	// CASE connection; the flow then stops before CommissioningComplete
-	// (ControllerCommissioner.ts:742-746, ControllerCommissioningFlow.ts:2149-2155).
+	// FinalizeCommissioning, when set, replaces the built-in operational CASE
+	// connection. The flow ends with it (ControllerCommissioner.ts:742-746,
+	// ControllerCommissioningFlow.ts:2149-2155). It sends no
+	// CommissioningComplete then.
 	FinalizeCommissioning func(ctx context.Context, addr exchange.PeerAddress, dd *discovery.Device, params *sessionparams.Parameters) error
 	// CASEConnectionTimeout bounds the operational CASE connection; 0 is
 	// [DefaultCASEConnectionTimeout]; it must be finite (ControllerCommissioner.ts:578-586).

@@ -222,7 +222,7 @@ func TestVerificationFailsAgainstAnotherRoot(t *testing.T) {
 }
 
 // TestVerifyVendorIDHonoursContext stands in for the liveness cases
-// (VendorIdVerificationClient.cpp:405-461): a verification whose context ended does not complete.
+// (TestVendorIdVerificationClient.cpp:405-461): a verification whose context ended does not complete.
 func TestVerifyVendorIDHonoursContext(t *testing.T) {
 	f := newJFFabric(t)
 	ctx, cancel := context.WithCancel(t.Context())

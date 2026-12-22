@@ -84,7 +84,7 @@ var ErrFabricMismatch = errors.New("commissioner: stored fabric does not match")
 // (packages/protocol/src/fabric/Fabric.ts:61-74 at effbe2151): the fabric id,
 // the root node id, the root vendor id (Fabric.ts:259), the identity
 // protection key, the label (Fabric.ts:189) and the fabric index
-// (Fabric.ts:554). The flow puts them into AddNOC and UpdateFabricLabel
+// (Fabric.ts:554). The flow hands them to the device
 // (ControllerCommissioningFlow.ts:1563-1565,
 // ControllerCommissioningFlow.ts:1608).
 //

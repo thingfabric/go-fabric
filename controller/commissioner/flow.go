@@ -1119,7 +1119,7 @@ func (f *flow) expiryOwed(failure error) bool {
 // Mirrors matter.js ControllerCommissioningFlow.ts:1049-1056 at effbe2151
 // (#deviceStoppedResponding).
 func deviceStoppedResponding(failure error) bool {
-	if ce, ok := failure.(*CommissioningError); ok && ce.Kind == ErrOperativeConnectionFailed { //nolint:errorlint // the top-level instanceof of ControllerCommissioningFlow.ts:1055
+	if ce, ok := failure.(*CommissioningError); ok && ce.Kind == ErrOperativeConnectionFailed { //nolint:errorlint // the top-level instanceof, as in matter.js
 		return false
 	}
 	return isChannelDrop(failure)

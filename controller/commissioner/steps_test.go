@@ -57,7 +57,7 @@ func (d *regulatoryDevice) handle(req imRequest) (opcode uint8, payload []byte, 
 }
 
 // TestConfigureRegulatoryInformation: only with a Wi-Fi or Thread
-// interface (CF:1109-1112); IndoorOutdoor takes the option (ControllerCommissioningFlow.ts:1232-1233);
+// interface (ControllerCommissioningFlow.ts:1216-1219); IndoorOutdoor takes the option (ControllerCommissioningFlow.ts:1232-1233);
 // the breadcrumb increments after the first SetRegulatoryConfig (:1248);
 // ValueOutsideRange retries once with "XX" (:1257-1282).
 func TestConfigureRegulatoryInformation(t *testing.T) {
@@ -109,9 +109,9 @@ func (d *nocDevice) handle(req imRequest) (opcode uint8, payload []byte, ok bool
 	return im.OpcodeInvokeResponse, invokeResponseOf(path, nocResponseValue{d.status}), true
 }
 
-// TestUpdateFabricLabel: without a fabric index the step fails (CF:1479-1485);
-// a LabelConflict is a recoverable error around FabricLabelConflictError
-// (ControllerCommissioningFlow.ts:1612-1614, :725-731).
+// TestUpdateFabricLabel: without a fabric index the step fails
+// (ControllerCommissioningFlow.ts:1593-1599); a label another fabric has is a
+// recoverable error (ControllerCommissioningFlow.ts:1612-1614, :725-731).
 func TestUpdateFabricLabel(t *testing.T) {
 	t.Parallel()
 	f, _ := newTestFlow(t, (&nocDevice{status: nocStatusLabelConflict}).handle)
@@ -155,7 +155,7 @@ func fabricsDevice(req imRequest) (opcode uint8, payload []byte, ok bool) {
 }
 
 // TestInitialDataFullFabricTable: commissionedFabrics >= supportedFabrics
-// is MaximumCommissionedFabricsReachedError (CF:759-763).
+// is MaximumCommissionedFabricsReachedError (ControllerCommissioningFlow.ts:788-792).
 func TestInitialDataFullFabricTable(t *testing.T) {
 	t.Parallel()
 	f, _ := newTestFlow(t, fabricsDevice)

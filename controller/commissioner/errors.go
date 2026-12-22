@@ -30,16 +30,17 @@ var (
 	// device's maximum cumulative failsafe (ControllerCommissioningFlow.ts:243).
 	ErrCommissioningTimeout = errors.New("commissioner: commissioning timeout")
 	// ErrDeviceAlreadyCommissionedToThisFabric: AddNOC answered
-	// FabricConflict (ControllerCommissioningFlow.ts:246).
+	// FabricConflict. In matter.js it is a class
+	// (ControllerCommissioningFlow.ts:246).
 	ErrDeviceAlreadyCommissionedToThisFabric = errors.New("commissioner: device already commissioned to this fabric")
-	// ErrFabricLabelConflict: UpdateFabricLabel answered LabelConflict
-	// (ControllerCommissioningFlow.ts:249).
+	// ErrFabricLabelConflict: UpdateFabricLabel answered LabelConflict. In
+	// matter.js it is a class (ControllerCommissioningFlow.ts:249).
 	ErrFabricLabelConflict = errors.New("commissioner: fabric label conflict")
 	// ErrNodeIDConflict: the node id is already a peer of the fabric
 	// (ControllerCommissioningFlow.ts:261).
 	ErrNodeIDConflict = errors.New("commissioner: node id conflict")
-	// ErrOperativeConnectionFailed: the operational CASE connection after
-	// AddNOC failed (ControllerCommissioningFlow.ts:264).
+	// ErrOperativeConnectionFailed: there was no operational CASE connection
+	// (ControllerCommissioningFlow.ts:264).
 	ErrOperativeConnectionFailed = errors.New("commissioner: operative connection failed")
 	// errRecoverable is RecoverableCommissioningError (ControllerCommissioningFlow.ts:267, not
 	// exported there either): the flow logs it and continues.

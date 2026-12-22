@@ -312,7 +312,7 @@ func (d *Datastore) RemoveAdmin(ctx context.Context, nodeID datatype.NodeID) err
 }
 
 // validPrivilege is a privilege of the enum; UpdateGroup takes another for
-// none given (JointFabricDatastore.cpp:2016-2018).
+// none given (JointFabricDatastore.cpp:1991-2018).
 func validPrivilege(p dsdef.DatastoreAccessControlEntryPrivilegeEnum) bool {
 	for i := range dsdef.DatastoreAccessControlEntryPrivilegeEnumDef.Values {
 		if dsdef.DatastoreAccessControlEntryPrivilegeEnumDef.Values[i].Value == uint64(p) {
@@ -808,7 +808,7 @@ func (d *Datastore) keySetUsedLocked(node datatype.NodeID, ks uint16, other func
 }
 
 // nextListIDLocked is one above the highest list id of the bindings and
-// the ACL entries (JointFabricDatastore.cpp:2504-2525); when the
+// the ACL entries (JointFabricDatastore.cpp:2504-2525). When the
 // highest is 0xFFFF, the lowest id no entry holds — one always exists,
 // the two lists together hold at most MaxGroups + MaxACLs entries. The
 // fallback is the module's: max+1 would wrap to 0, which an entry may
