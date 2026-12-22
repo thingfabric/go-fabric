@@ -55,7 +55,14 @@ func (h *lastStep) ProcessPake3([]byte) (mrp.HandshakeReply, error) {
 	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)}, nil
 }
 
-func (h *lastStep) establishedSession() (datatype.SessionID, bool) { return h.id, h.established }
+// step names the session the Pake3 established, as the module's adapter does.
+func (h *lastStep) step(stage paseStage, payload []byte) (stepResult, error) {
+	res, err := hostPaseHandler{h}.step(stage, payload)
+	if stage == paseAwaitPake3 && res.outcome == stepEstablished {
+		res.session = h.id
+	}
+	return res, err
+}
 
 // thenOnce is the window's fail-safe expirer that runs then after the first
 // expiry: a revoke has closed the PASE sessions and ended their fail-safe

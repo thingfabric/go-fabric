@@ -62,3 +62,27 @@ func (a *PaseAdapter) setPBKDFParams(iterations uint32, salt []byte, sessionID d
 func newPaseAdapterOn(v *spake2.Verifier) *PaseAdapter {
 	return NewPaseAdapter(PaseConfig{Verifier: func([]byte) *spake2.Verifier { return v }})
 }
+
+// establishedSessionReporter is a test's handler that names the session it
+// established.
+type establishedSessionReporter interface {
+	establishedSession() (sessionID datatype.SessionID, ok bool)
+}
+
+func namedSession(handler any) datatype.SessionID {
+	if r, ok := handler.(establishedSessionReporter); ok {
+		if id, established := r.establishedSession(); established {
+			return id
+		}
+	}
+	return 0
+}
+
+// namingCaseStep is a host's CASE step whose handler names its session.
+func namingCaseStep(h CaseHandler, stage caseStage, payload []byte) (stepResult, error) {
+	res, err := hostCaseHandler{h}.step(stage, payload)
+	if res.outcome == stepEstablished {
+		res.session = namedSession(h)
+	}
+	return res, err
+}

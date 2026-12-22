@@ -8520,12 +8520,11 @@ overwrite, and overwriting it after the call would break a host that derives
 later; and the shared secret passed to `store.Port.UpsertResumption`, because
 the port states no rule that a store does not keep the slice. The
 bridge's PASE adapter closes the verifier its factory made at every end of a
-pairing (`bridge/handlers.go`, `endHandshakeLocked`). The CASE adapter clears its copy
+pairing it sees (`bridge/handlers.go`, `endHandshakeLocked`), and at the
+latest when its provider lets it go. The CASE adapter clears its copy
 of the shared secret of every `sigma.Established` value it drops — a resume
 that installs no session, a resume or Sigma3 whose `CaseConfig.OnEstablished`
-refuses it, a Sigma3 with no callback, and one handed to the
-deprecated `CaseSessionEstablished` callback, which receives only the keys
-and the peer session id; a value a host's `SetOnEstablished` callback
+refuses it, and a Sigma3 with no callback; a value `CaseConfig.OnEstablished`
 installs is the host's record (`bridge/handlers.go`, `dropEstablished`;
 review II, C5-h1-n3, decision 658; pinned by
 `bridge:TestUninstalledResumeClearsItsSecret` and

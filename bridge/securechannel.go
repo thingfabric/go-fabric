@@ -161,10 +161,12 @@ func handshakeKeyOf(hdr *message.Header, exchangeID datatype.ExchangeID) Handsha
 // commissioner retries.
 type PaseHandlerProvider func(key HandshakeKey) PaseHandler
 
-// AttachPaseHandlerProvider wires a per-exchange PASE provider. When
-// set, the provider answers every inbound PASE opcode. Pass nil to
-// clear: every PASE opcode then reaches the noop handler, which refuses
-// ([ErrPaseHandlerMissing]). Either ends a pairing in progress: its next
+// AttachPaseHandlerProvider wires a per-exchange PASE provider, whose
+// handlers take the PBKDFParamRequest that begins a pairing and its Pake1 and
+// Pake3. Without one (nil clears it) a PBKDFParamRequest is answered
+// InvalidParameter and begins nothing. A provider that returns no handler for
+// a key leaves its message unanswered ([ErrPaseHandlerMissing]). The call
+// ends a pairing in progress, whichever way: its next
 // message begins nothing, what it sent is not retransmitted, and a session
 // its last message establishes while the call runs is closed.
 func (b *Bridge) AttachPaseHandlerProvider(p PaseHandlerProvider) {

@@ -125,6 +125,10 @@ func (h resumingHandlerW2B2a) establishedSession() (datatype.SessionID, bool) {
 	return datatype.SessionID(h.session), true
 }
 
+func (h resumingHandlerW2B2a) step(stage caseStage, payload []byte) (stepResult, error) {
+	return namingCaseStep(h, stage, payload)
+}
+
 // TestForeignSigma1ResumeNamesItsSessionW2B2a (C4, handshake_step.go
 // hostCaseHandler): a handler other than [CaseAdapter] that answers
 // Sigma1 with Sigma2_Resume established a session, and the Sigma1 step

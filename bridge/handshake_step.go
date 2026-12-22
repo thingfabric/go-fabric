@@ -152,8 +152,8 @@ func caseStepperOf(h CaseHandler) caseStepper {
 }
 
 // hostPaseHandler reads a step's result off a host's own handler: from the
-// reply, and from what the handler can name besides, asked once at once
-// after the step.
+// reply, and the initiator's SessionParameters, asked for once at once after
+// the step. Such a handler names no session.
 type hostPaseHandler struct{ PaseHandler }
 
 func (h hostPaseHandler) step(stage paseStage, payload []byte) (res stepResult, err error) {
@@ -169,7 +169,7 @@ func (h hostPaseHandler) step(stage paseStage, payload []byte) (res stepResult, 
 	switch {
 	case err != nil || failureReport(res.reply):
 	case stage == paseAwaitPake3:
-		res.outcome, res.session = stepEstablished, namedSession(h.PaseHandler)
+		res.outcome = stepEstablished
 	default:
 		res.outcome = stepAdvanced
 	}
@@ -191,26 +191,11 @@ func (h hostCaseHandler) step(stage caseStage, payload []byte) (res stepResult, 
 	switch {
 	case err != nil:
 	case establishedBy(res.reply):
-		res.outcome, res.session = stepEstablished, namedSession(h.CaseHandler)
+		res.outcome = stepEstablished
 	case stage == caseAwaitSigma1 && res.reply.Opcode != mrp.SCOpcodeStatusReport:
 		res.outcome = stepAdvanced
 	}
 	return res, err
-}
-
-// establishedSessionReporter is what a handler of this package other than
-// the adapters names its established session with.
-type establishedSessionReporter interface {
-	establishedSession() (sessionID datatype.SessionID, ok bool)
-}
-
-func namedSession(handler any) datatype.SessionID {
-	if r, ok := handler.(establishedSessionReporter); ok {
-		if id, established := r.establishedSession(); established {
-			return id
-		}
-	}
-	return 0
 }
 
 func statedParams(handler any) *sessionparams.Parameters {

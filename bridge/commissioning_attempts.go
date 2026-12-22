@@ -229,8 +229,8 @@ func (b *Bridge) paseSessionExists() bool {
 // PASE lockout as well, whichever kind of attempt reached it (owner
 // decision O-4), and PASE failures on a standing acceptor with no window
 // open are counted too — matter.js has no PASE server then. The PASE half
-// is counted from the handlePase error path for genuine pairing failures
-// only (not missing-handler or state-replay retransmits), an expired
+// is counted for every message that ended a pairing by its refusal — not for
+// one no handler was there to take ([ErrPaseHandlerMissing]) — an expired
 // pairing claim, a repeated PBKDFParamRequest and the peer's failure
 // StatusReport; only it moves [contract.MetricPASEFailures].
 func (b *Bridge) recordFailedAttempt(ctx context.Context, reason failedAttempt) {

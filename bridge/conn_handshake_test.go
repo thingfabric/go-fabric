@@ -46,6 +46,10 @@ func (h *handshakeCaseHandler) establishedSession() (datatype.SessionID, bool) {
 	return h.sessionID, h.established
 }
 
+func (h *handshakeCaseHandler) step(stage caseStage, payload []byte) (stepResult, error) {
+	return namingCaseStep(h, stage, payload)
+}
+
 // unsecuredSC is an unsecured Secure-Channel message from the initiator.
 func unsecuredSC(opcode mrp.SCOpcode, xid datatype.ExchangeID, counter datatype.MessageCounter) []byte {
 	hdr := message.Header{SessionID: 0, MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
