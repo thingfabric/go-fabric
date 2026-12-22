@@ -78,6 +78,18 @@ func TestFabricSensitiveEventsGoToTheirFabricAlone(t *testing.T) {
 	}
 }
 
+// TestEventOfANilPayloadHasNoOwner emits a typed nil pointer: the event is
+// recorded without a fabric instead of ending the emitting goroutine.
+func TestEventOfANilPayloadHasNoOwner(t *testing.T) {
+	t.Parallel()
+	b := newUnstartedBridge(t)
+	b.EmitEvent(context.Background(), 0, acldef.ClusterID, 0, (*acldef.AccessControlEntryChangedEvent)(nil), contract.EventPriorityInfo)
+	recs := b.eventLog.Query(0, acldef.ClusterID, 0, 0)
+	if len(recs) != 1 || recs[0].HasFabric {
+		t.Fatalf("records %+v, want one without a fabric", recs)
+	}
+}
+
 // grantAll is an access control list that grants everything.
 type grantAll struct{}
 

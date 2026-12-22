@@ -109,7 +109,7 @@ func (b *Bridge) claimPase(key HandshakeKey) paseClaim {
 // packages/protocol/src/session/pase/PaseServer.ts:129-138 at effbe2151: the
 // pairing timer closes the exchange with a TimeoutError, and a close with a
 // cause stops the retransmission timer at once
-// (packages/protocol/src/protocol/MessageExchange.ts:1187-1190, :1227).
+// (packages/protocol/src/protocol/MessageExchange.ts:1187-1190, :1229).
 //
 // A pairing that ended before its claim ran out holds no claim: what a
 // failing message left unacknowledged stays (owner decision 173).

@@ -6,6 +6,7 @@ package bridge
 import (
 	"context"
 	"log/slog"
+	"reflect"
 	"slices"
 	"sync"
 
@@ -205,7 +206,7 @@ func (b *Bridge) EmitEvent(ctx context.Context, endpoint datatype.EndpointNumber
 		EventID:  event,
 		Payload:  data,
 	}
-	if e, ok := data.(contract.FabricEvent); ok {
+	if e, ok := data.(contract.FabricEvent); ok && !nilPointer(data) {
 		rec.Fabric = e.EventFabric()
 		rec.HasFabric = rec.Fabric != datatype.NoFabric
 	}
@@ -218,6 +219,13 @@ func (b *Bridge) EmitEvent(ctx context.Context, endpoint datatype.EndpointNumber
 	if hook := b.onEvent.Load(); hook != nil {
 		(*hook)(b.hookContext(ctx), rec)
 	}
+}
+
+// nilPointer reports whether a payload is a typed nil pointer: it has no
+// fields to read a fabric from, so the event has no owner.
+func nilPointer(data any) bool {
+	v := reflect.ValueOf(data)
+	return v.Kind() == reflect.Pointer && v.IsNil()
 }
 
 // recordAndFanOut appends rec to the event log and tells the subscriptions

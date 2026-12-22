@@ -76,7 +76,9 @@ var ErrNoConnection = errors.New("btp: nil GATT connection or open function")
 //     ([NewPeripheral]).
 //   - open receives the connection once the session is established, before
 //     any of its messages, and returns the receiver of every reassembled
-//     Matter message, in order (:330-336); nil drops them.
+//     Matter message, in order (:330-336); nil drops them. It runs under
+//     the server's lock, which is what keeps that order, so it must not
+//     call back into the server.
 //   - The end of the C2 subscription closes the session and drops the
 //     connection (:93-96, :481-495); so does the session's own close — a
 //     missed acknowledgement, a protocol violation (:326-327). A dropped

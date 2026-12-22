@@ -956,9 +956,9 @@ func (t *outboundReliableTracker) Untrack(sessionID datatype.SessionID, counter 
 // exchange with a TimeoutError, and a close with a cause stops the
 // retransmission timer at once
 // (packages/protocol/src/session/pase/PaseServer.ts:129-138;
-// packages/protocol/src/protocol/MessageExchange.ts:1187-1190, :1227 at
+// packages/protocol/src/protocol/MessageExchange.ts:1187-1190, :1229 at
 // effbe2151); a pairing that fails on a message is closed without a cause
-// (PaseServer.ts:208-222) and keeps its unacknowledged message. This module
+// (PaseServer.ts:215-229) and keeps its unacknowledged message. This module
 // follows it ([Bridge.dropExpiredPaseReplies]). connectedhomeip's response
 // timeout clears the response-expected flag before the pairing session is
 // cleared, so the exchange is closed, not aborted, and keeps its entry
