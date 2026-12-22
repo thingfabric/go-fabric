@@ -692,7 +692,7 @@ chiptool_trigger_test.go	2cb479c5bef6	0
 client/discovery/browse.go	298c4a1bbdf5	0
 client/discovery/browse_test.go	f0b1e0959260	0
 client/discovery/c5_a6_test.go	210c3f499658	0
-client/discovery/callback_test.go	ea1834cb5554	0
+client/discovery/callback_test.go	0004a8eda62a	0
 client/discovery/cancel_device_parity_matterjs_test.go	ff2a4a0f5a19	0
 client/discovery/characterization_close_test.go	36b2d903c86d	0
 client/discovery/characterization_details_test.go	04885dedf143	0
@@ -706,7 +706,7 @@ client/discovery/characterization_test.go	37a0c514891d	0
 client/discovery/close_race_test.go	87fe19aaf368	0
 client/discovery/closed_cache_test.go	a7c6736a9654	0
 client/discovery/dnssd_names_parity_matterjs_test.go	7df10e1eb0e1	0
-client/discovery/doc.go	4c685ce8c733	0
+client/discovery/doc.go	9e2ada923fb3	0
 client/discovery/export_test.go	6c1eb17a72ad	0
 client/discovery/fuzz_txt_test.go	926729239192	0
 client/discovery/helpers_test.go	da16e6669c9e	0
@@ -716,8 +716,8 @@ client/discovery/imports_test.go	738c49f4165f	0
 client/discovery/instance_case_test.go	4657cc04d7e8	0
 client/discovery/known_answers_parity_matterjs_test.go	f4b2c414a44a	0
 client/discovery/link_local_zones_test.go	a207af9d5e13	0
-client/discovery/name.go	249908505fe8	0
-client/discovery/names.go	2da896da3c8a	0
+client/discovery/name.go	d59bcb7fcac0	0
+client/discovery/names.go	a3c4717e8b27	0
 client/discovery/names_bounds_test.go	479a34738237	0
 client/discovery/names_test.go	82524f26966c	0
 client/discovery/omap.go	feacc4cf1551	0
@@ -750,7 +750,7 @@ client/discovery/srv_target_test.go	cbbd22314134	0
 client/discovery/status.go	e20a4773a33a	0
 client/discovery/status_test.go	bc529e0a3b33	0
 client/discovery/status_w2b5_test.go	5cb809264c57	0
-client/discovery/turn.go	ae043422ac3a	0
+client/discovery/turn.go	b1fc15c1a444	0
 client/discovery/txt_data.go	6f91a1f3fc6e	0
 client/discovery/txt_data_parity_matterjs_test.go	04b50c0f7ed3	0
 client/discovery/txt_data_test.go	027c29dbdd45	0
@@ -1001,7 +1001,7 @@ clock/monotonic.go	c4ee747c09bf	0
 clock/monotonic_test.go	f6fecc193919	0
 clock/noraw_test.go	3921429ec55a	0
 clock/nowalldeadline_test.go	73cfb87ffa40	0
-clock/retry.go	94098d5ecf41	0
+clock/retry.go	fc6a2e67dff5	0
 clock/retry_test.go	75ad1a1270ba	0
 clock/sleep_ratchet_test.go	d0bb36cc77b5	0
 cluster/alarm/alarm_severity_event_test.go	8be792c3c286	0
@@ -5483,7 +5483,7 @@ notes/handover.md	08178b16299f	0
 notes/manual-test-plan-0.4.0.md	bb4960bca0ee	0
 notes/manual-test-plan-m7-ble-wifi.md	1fe755b45f08	0
 notes/manual-test-plan-mdns-responder.md	bde5ce3e18e7	0
-notes/parity/by_design.md	b4f9b53cd0d0	1
+notes/parity/by_design.md	2dce3c2607ef	1
 notes/parity/controller_profiles.md	d1ff0fe3cab6	0
 notes/parity/matter/README.md	fa94525f14cf	0
 notes/parity/matter/extract-conformance-cases.js	a134a656997a	0

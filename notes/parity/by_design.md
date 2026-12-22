@@ -3679,6 +3679,29 @@ Report AE, question 1.
 
 ---
 
+### BD-Matter-DnssdNameTurn — a name's observers hear all changes of one packet at once; an unused name goes after them
+
+matter.js `packages/general/src/net/dns-sd/DnssdName.ts` at `effbe2151`
+tells the first change of a name in a tick at once and alone: `notify()`
+(`:309-323`) runs without a pause up to `await this.emit(changes)`, and `emit`
+calls its observers synchronously (`packages/general/src/util/Observable.ts:304-360`);
+only the later changes of the tick are coalesced. A name without records and
+observers is deleted at once as well: `maybeDelete` (`:278-286`) awaits
+nothing. Its comments (`:267`, `:296`) state one notification and one check
+per batch. `client/discovery` does that: a turn — one packet, one call, one
+timer — ends with one notification per name and then drops the names nothing
+needs (`client/discovery/name.go`, `notify`, `deleteIfUnused`;
+`client/discovery/turn.go`, `settle`).
+
+By design. An observer sees a packet whole and never half of its records;
+the records and names left at the end are the same. It shows to a `Names.Watch`
+callback and in the order in which a service and the scanner see one packet's
+records. Pinned by `client/discovery:TestCharacterization_WatchOncePerNameAndPacket`,
+`TestCharacterization_UnusedNameGoesAfterTheBatch` and
+`TestCharacterization_ConcurrentUse`.
+
+---
+
 ### BD-Matter-MdnsQueryNotSplit — a DNS-SD query goes out as one packet; no relevance pre-filter; U+FFFD per invalid byte
 
 matter.js `packages/general/src/net/dns-sd/MdnsSocket.ts:121-265` (at
