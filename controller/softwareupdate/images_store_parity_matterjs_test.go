@@ -563,9 +563,9 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 	})
 }
 
-// flakyBlobs fails the next read of a stored image (not of its record) —
-// the cases' failNextRead (:1949-1956), which fails the next openBlob of a
-// PersistedFileDesignator.
+// flakyBlobs fails one read of a stored image, the next (its record's reads do
+// not count) — the cases' failNextRead (DclOtaUpdateServiceTest.ts:1958-1965
+// at effbe2151), which fails the next openBlob of a PersistedFileDesignator.
 type flakyBlobs struct {
 	MemoryBlobs
 	mu   sync.Mutex
@@ -661,7 +661,7 @@ func TestImagesOfflineParity(t *testing.T) {
 		t.Parallel()
 		f := newFetchMock(t)
 		imgs, info := storedV3(t, f, nil, true)
-		if _, err := imgs.DownloadUpdate(ctx, info, true); !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), "stored image is kept") {
+		if _, err := imgs.DownloadUpdate(ctx, info, true); !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), "the stored one stays") {
 			t.Fatalf("forced DownloadUpdate = %v", err)
 		}
 		if got := storedNames(imgs); !slices.Equal(got, []string{"fff1.8000.prod.3"}) {
@@ -678,7 +678,7 @@ func TestImagesOfflineParity(t *testing.T) {
 		f := newFetchMock(t)
 		imgs, info := storedV3(t, f, nil, true)
 		_, err := imgs.DownloadUpdate(ctx, badChecksum(info), false)
-		want := "no valid OTA image fff1.8000.prod.3 (v3.0.0) is stored and the service is offline, so none is downloaded"
+		want := "offline, and the store has no valid image fff1.8000.prod.3 (v3.0.0)"
 		if !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), want) {
 			t.Fatalf("DownloadUpdate = %v", err)
 		}
@@ -706,7 +706,7 @@ func TestImagesOfflineParity(t *testing.T) {
 			imgs, info := storedV3(t, f, b, true)
 			b.failNextRead(kind.err)
 			_, err := imgs.DownloadUpdate(ctx, info, false)
-			want := "cannot read stored OTA image fff1.8000.prod.3 (v3.0.0) to validate it and the service is offline; the stored image is kept"
+			want := "offline, and stored image fff1.8000.prod.3 (v3.0.0) is unreadable, it stays stored"
 			if !errors.Is(err, ErrOTA) || !errors.Is(err, kind.err) || !strings.Contains(err.Error(), want) {
 				t.Fatalf("DownloadUpdate = %v", err)
 			}
@@ -755,7 +755,7 @@ func TestImagesOfflineParity(t *testing.T) {
 		t.Parallel()
 		f := newFetchMock(t)
 		imgs, info := storedV3(t, f, nil, true)
-		if _, err := imgs.DownloadUpdate(ctx, badChecksum(info), true); !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), "stored image is kept") {
+		if _, err := imgs.DownloadUpdate(ctx, badChecksum(info), true); !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), "the stored one stays") {
 			t.Fatalf("DownloadUpdate = %v", err)
 		}
 		if got := storedNames(imgs); !slices.Equal(got, []string{"fff1.8000.prod.3"}) {

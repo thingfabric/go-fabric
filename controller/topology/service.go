@@ -82,12 +82,11 @@ type BorderRouters interface {
 	OnChange(fn func(brdiscovery.Event)) (unsubscribe func())
 }
 
-// The refresh paths, endpoint 0 — matterjs-server's THREAD_REFRESH_PATHS
-// and WIFI_REFRESH_PATHS at 0bd06f22 (NetworkTopologyService.ts:55, :61):
-// a Thread node's neighbour and route tables, interfaces, RLOC16, role,
-// network name and extended PAN id; a Wi-Fi node's BSSID, channel, RSSI
-// and network list. The route table is read as there, for the supplement
-// this port leaves out.
+// The refresh paths, endpoint 0 — matterjs-server's THREAD_REFRESH_PATHS and
+// WIFI_REFRESH_PATHS at 0bd06f22 (NetworkTopologyService.ts:55, :61): a Thread
+// node's neighbour and route tables, RLOC16, role, extended PAN id, network
+// name and interfaces; a Wi-Fi node's BSSID, channel, RSSI and network list.
+// The route table is read as there, for the supplement this port leaves out.
 var (
 	threadRefreshPaths = []client.AttributePath{
 		client.AttributeAt(0, threaddiagdef.ClusterID, threaddiagdef.AttrNeighborTable),

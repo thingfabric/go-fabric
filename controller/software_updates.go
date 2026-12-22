@@ -55,83 +55,88 @@ func (s *SoftwareUpdates) Observe(fn func(ctx context.Context, ev OTAUpdateEvent
 	return s.m.Observe(fn)
 }
 
-// AddUpdateConsent gives the consent to update the node to t's version; a
-// node has one consent:
+// AddUpdateConsent lets the node be updated to t's version and reports whether
+// an update of it is queued then. A node holds one consent, so a new one takes
+// the place of the last, whether that failed or not:
 //
-//   - no node has the address: [softwareupdate.ErrNoNode]; vendor or product of an
-//     applicable node differ: [softwareupdate.ErrMismatch] — nothing changes;
-//   - the node runs the target or a higher version: false, nothing stored;
-//   - the node is not applicable for updates: the consent is stored, false;
-//   - otherwise it replaces the node's consent, also a failed one; a queued
-//     update the node does not follow yet takes the version; true when the
-//     node has a queued update afterwards.
+//   - an address without a node is [softwareupdate.ErrNoNode], a vendor or
+//     product other than the applicable node's [softwareupdate.ErrMismatch];
+//     both leave everything as it was;
+//   - for a node already at t's version or above it stores nothing and returns
+//     false;
+//   - for a node that takes no updates now it stores the consent and returns
+//     false;
+//   - for every other it stores the consent and queues the update; one that is
+//     queued, and that the node has not begun to follow, changes to t's
+//     version.
 //
-// The update is announced with the next queue slot. A consent given while
-// the node follows an update to another version takes effect when that
-// update ends. The controller keeps the consents in [Config].DB across a
-// restart (BD-Matter-OTAManager-ConsentsPersist); matter.js keeps them in
-// memory only (SoftwareUpdateManager.ts:1557-1558 at effbe2151).
+// The announcement waits for its turn in the queue. While the node still
+// follows an update to another version, the consent waits for the end of that
+// one. The controller keeps the consents in [Config].DB across a restart
+// (BD-Matter-OTAManager-ConsentsPersist); matter.js keeps them in memory only
+// (SoftwareUpdateManager.ts:1557-1558 at effbe2151).
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1538-1567 at effbe2151
-// (addUpdateConsent).
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1538-1567
+// at effbe2151 (addUpdateConsent).
 func (s *SoftwareUpdates) AddUpdateConsent(ctx context.Context, p client.PeerAddress, t OTATarget) (bool, error) {
 	queued, err := s.m.AddUpdateConsent(ctx, p, t)
 	return queued, closed(err)
 }
 
-// ForceUpdate replaces the node's consent as [SoftwareUpdates.AddUpdateConsent]
-// does and announces the update at once, also while updates of other
-// nodes are in progress:
+// ForceUpdate stores the consent as [SoftwareUpdates.AddUpdateConsent] does,
+// but announces without waiting for the queue, whatever other nodes are doing:
 //
-//   - no node has the address: [softwareupdate.ErrNoNode]; not applicable for updates:
-//     [softwareupdate.ErrNotApplicable]; vendor or product differ: [softwareupdate.ErrMismatch] —
-//     nothing changes;
-//   - the node runs the target or a higher version: [softwareupdate.ErrNotApplicable];
-//   - a BDX transfer of the node runs for the target: the consent is
-//     replaced, the transfer continues and no announcement starts; one
-//     runs for another or an unknown version: [softwareupdate.ErrNotApplicable];
-//   - otherwise the consent is replaced, an update the node was announced
-//     for or follows is reset, and the announcement starts unless one runs.
+//   - an address without a node is [softwareupdate.ErrNoNode], another vendor
+//     or product [softwareupdate.ErrMismatch]; a node that takes no updates
+//     now, or is at t's version or above, is
+//     [softwareupdate.ErrNotApplicable]. None of them changes anything;
+//   - while the node downloads t's version over BDX, only the consent changes:
+//     the download goes on, unannounced;
+//   - while it downloads any other version, or one the manager does not know,
+//     the call is refused with [softwareupdate.ErrNotApplicable];
+//   - in every other case an update underway starts over with the new consent,
+//     and is announced unless an announcement is still running.
 //
-// A BDX registration of the node is not cancelled; the next transfer
-// replaces it. That an announcement started is not promised.
+// A BDX session registered for the node stays registered until its next
+// download takes the place. Success does not mean that the node was announced
+// to.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1455-1524 at effbe2151
-// (forceUpdate).
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1455-1524
+// at effbe2151 (forceUpdate).
 func (s *SoftwareUpdates) ForceUpdate(ctx context.Context, p client.PeerAddress, t OTATarget) error {
 	return closed(s.m.ForceUpdate(ctx, p, t))
 }
 
-// RemoveConsent removes the node's consent for version, or for any
-// version when it is 0. The node's offers of the version (of any, for 0)
-// lose their apply right, so an ApplyUpdateRequest under their token is
-// refused unless the update already applies, and its queries that made no
-// offer yet end, answered NotAvailable. The queued update to a removed
-// version:
+// RemoveConsent withdraws the node's consent for version, or whatever it holds
+// when version is 0. Offers of that version (of any, for 0) lose their apply
+// right, so an ApplyUpdateRequest under their token is refused unless the
+// update already applies, and the node's queries that made no offer yet end,
+// answered NotAvailable. What becomes of a queued update to that version
+// depends on how far it is:
 //
-//   - applies: continues, it can no longer be stopped;
-//   - was announced or is followed by the node: leaves the queue with
-//     updateFailed ([softwareupdate.ErrUpdateCancelled]), its BDX transfer cancelled;
-//   - is queued or announcing: leaves with updateFailed, its announcement
-//     aborted.
+//   - applying: nothing can stop it, it goes on;
+//   - announced, or taken up by the node: it is dropped with updateFailed
+//     ([softwareupdate.ErrUpdateCancelled]) and its BDX transfer cancelled;
+//   - waiting, or being announced: it is dropped with updateFailed and the
+//     announcement aborted.
 //
-// updateFailed is not reported again for an update whose failure it
-// reported. For 0, a transfer of the node is cancelled in every case but an
-// applying update. A consent left after an update was cancelled with its
-// transfer is queued again. After the controller's Close began it
+// An update that already had its updateFailed gets no second one. With 0, the
+// node's transfer is cancelled even if no queued update belongs to it, unless
+// an update applies. If the node still has a consent once a transfer was
+// cancelled, its update is queued anew. After the controller's Close began it
 // removes nothing and returns the closed error.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1639-1723 at effbe2151
-// (removeConsent).
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1639-1723
+// at effbe2151 (removeConsent).
 func (s *SoftwareUpdates) RemoveConsent(p client.PeerAddress, version uint32) error {
 	return closed(s.m.RemoveConsent(p, version))
 }
 
-// HasConsent reports a consent of the node, for version when it is not 0;
-// a failed update keeps its consent for 24 hours.
+// HasConsent reports a consent of the node, for version when it is not 0; the
+// consent of an update that failed counts for 24 more hours.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1627-1637 at effbe2151
-// (hasConsent).
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1627-1637
+// at effbe2151 (hasConsent).
 func (s *SoftwareUpdates) HasConsent(p client.PeerAddress, version uint32) bool {
 	return s.m.HasConsent(p, version)
 }
@@ -153,13 +158,13 @@ func (s *SoftwareUpdates) QueryUpdates(ctx context.Context, only *client.Node, i
 	return out, closed(err)
 }
 
-// QueuedUpdates is a snapshot of the update queue. A failed update is not
-// listed — updateFailed reported it — until the node retries it on its
-// own; the status is the phase's, stalled for an update underway without
-// activity or a moving transfer.
+// QueuedUpdates is a snapshot of the update queue. An update that failed is
+// absent from the moment updateFailed reported it, and back when the node
+// tries again unasked; the status is the phase's, stalled for an update
+// underway without activity or a moving transfer.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:388-430 at effbe2151
-// (queuedUpdates).
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:388-430
+// at effbe2151 (queuedUpdates).
 func (s *SoftwareUpdates) QueuedUpdates() []OTAPendingUpdate { return s.m.QueuedUpdates() }
 
 // AvailableUpdates is a snapshot of the updates the checks found, one per
