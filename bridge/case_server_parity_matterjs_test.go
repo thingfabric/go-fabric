@@ -36,10 +36,12 @@ func TestParity_CaseServer_KeepsDefaultTimingForARejectedSigma1(t *testing.T) {
 	otherRootPub := elliptic.Marshal(elliptic.P256(), otherRoot.X, otherRoot.Y) //nolint:staticcheck // the tests' encoding of the root key
 	ipk := newCaseTestIPK(t)
 	ours := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
-	responder := sigma.NewResponder(ours, caseTestVerifier{}, 0x2001)
-	responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: ourRootPub})
-	a := NewCaseAdapter(responder)
-	a.SetOnEstablished(func(sigma.Established) error { return nil })
+	responder := sigma.ResponderConfig{
+		Identity: ours, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		Resolver: oneFabricResolver{ours: ours, rootPub: ourRootPub},
+	}
+	a := NewCaseAdapter(CaseConfig{Responder: responder})
+	a.setOnEstablished(func(sigma.Established) error { return nil })
 
 	stated := sessionparams.Parameters{SessionIdleInterval: 0xffffffff, SessionActiveInterval: 0xffffffff}
 	// The initiator addresses a fabric under another root: no fabric of

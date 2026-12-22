@@ -24,7 +24,7 @@ func newPaseClaimRig(t *testing.T) (*unsecuredRig, *clocktest.Fake) {
 	r := newUnsecuredRigOn(t, clk)
 	provider := NewPerExchangePaseProvider(func() *PaseAdapter {
 		a := newPaseAdapterWithVerifier(t)
-		a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
+		a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
 		return a
 	})
 	provider.SetClock(clk)

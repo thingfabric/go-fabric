@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -36,4 +37,28 @@ func (a *CaseAdapter) establishedSession() (datatype.SessionID, bool) {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	return a.session, a.session != 0
+}
+
+// The tests set an adapter's callbacks after it was made, before its first
+// message, where a callback names the adapter itself.
+
+func (a *CaseAdapter) setOnEstablished(cb CaseEstablished) { a.cfg.OnEstablished = cb }
+
+func (a *CaseAdapter) setOnUnfinished(fn func(datatype.SessionID)) { a.cfg.OnUnfinished = fn }
+
+func (a *CaseAdapter) setOnCompletion(fn func(datatype.SessionID, bool) bool) {
+	a.cfg.OnCompletion = fn
+}
+
+func (a *PaseAdapter) setOnEstablished(cb PaseSessionEstablished) { a.cfg.OnEstablished = cb }
+
+func (a *PaseAdapter) setOnUnfinished(fn func(datatype.SessionID)) { a.cfg.OnUnfinished = fn }
+
+func (a *PaseAdapter) setPBKDFParams(iterations uint32, salt []byte, sessionID datatype.SessionID) {
+	a.cfg.Iterations, a.cfg.Salt, a.cfg.SessionID = iterations, salt, sessionID
+}
+
+// newPaseAdapterOn is an adapter whose pairings all run on v.
+func newPaseAdapterOn(v *spake2.Verifier) *PaseAdapter {
+	return NewPaseAdapter(PaseConfig{Verifier: func([]byte) *spake2.Verifier { return v }})
 }

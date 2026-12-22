@@ -43,14 +43,16 @@ func TestCaseEstablishedIsTheStepsOwnSession(t *testing.T) {
 	t.Parallel()
 	ipk := newCaseTestIPK(t)
 	initiator := newFixtureInitiator(t, newCaseTestIdentity(t, 0xAAAA, 1, ipk), caseTestVerifier{}, 0x1001)
-	responder := sigma.NewResponder(newCaseTestIdentity(t, 0xBBBB, 1, ipk), caseTestVerifier{}, 0x2001)
-	responder.SetSessionIDRenewer(func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev + 1, true })
 	resumeSigma1, secret, rid := buildResumeSigma1(t)
-	responder.SetResumptionStore(resumeRecords{string(rid): secret})
-	a := NewCaseAdapter(responder)
+	responder := sigma.ResponderConfig{
+		Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		RenewSessionID: func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev + 1, true },
+		Resumption:     resumeRecords{string(rid): secret},
+	}
+	a := NewCaseAdapter(CaseConfig{Responder: responder})
 
 	var got []sigma.Established
-	a.SetOnEstablished(func(est sigma.Established) error {
+	a.setOnEstablished(func(est sigma.Established) error {
 		if len(got) == 0 {
 			got = append(got, sigma.Established{}) // the outer call's slot
 			if op, _, err := replyParts(a.ProcessSigma1(resumeSigma1)); err != nil || op != mrp.SCOpcodeSigma2Resume {
@@ -119,18 +121,20 @@ func TestResumeAwaitsItsOwnInstalledSession(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newUnsecuredRig(t)
 		ipk := newCaseTestIPK(t)
-		responder := sigma.NewResponder(newCaseTestIdentity(t, 0xBBBB, 1, ipk), caseTestVerifier{}, 0x2001)
-		responder.SetSessionIDRenewer(func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev + 1, true })
 		first, secret1, rid1 := buildResumeSigma1(t)
 		second, secret2, rid2 := buildResumeSigma1(t)
-		responder.SetResumptionStore(resumeRecords{string(rid1): secret1, string(rid2): secret2})
-		a := NewCaseAdapter(responder)
+		responder := sigma.ResponderConfig{
+			Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			RenewSessionID: func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev + 1, true },
+			Resumption:     resumeRecords{string(rid1): secret1, string(rid2): secret2},
+		}
+		a := NewCaseAdapter(CaseConfig{Responder: responder})
 
 		hdr2, proto2 := r.request(mrp.SCOpcodeSigma1, 0x7002)
 		var step2 stepResult
 		var err2 error
 		calls := 0
-		a.SetOnEstablished(func(sigma.Established) error {
+		a.setOnEstablished(func(sigma.Established) error {
 			calls++
 			if calls == 1 {
 				step2, err2 = a.step(caseAwaitSigma1, second)
@@ -179,12 +183,12 @@ func TestSigma3WithoutStepValueIsNoEstablishment(t *testing.T) {
 	t.Parallel()
 	ipk := newCaseTestIPK(t)
 	initiator := newFixtureInitiator(t, newCaseTestIdentity(t, 0xAAAA, 1, ipk), caseTestVerifier{}, 0x1001)
-	responder := sigma.NewResponder(newCaseTestIdentity(t, 0xBBBB, 1, ipk), caseTestVerifier{}, 0x2001)
+	a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001}})
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, s2, err := replyParts(NewCaseAdapter(responder).ProcessSigma1(s1))
+	_, s2, err := replyParts(a.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,18 +196,17 @@ func TestSigma3WithoutStepValueIsNoEstablishment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if est, err := responder.ProcessSigma3(s3); err != nil || est == nil {
+	// The adapter does not see its responder finish; no callback installed.
+	if est, err := a.responder.ProcessSigma3(s3); err != nil || est == nil {
 		t.Fatalf("the finishing Sigma3: est %v, err %v", est, err)
 	}
 
-	a := NewCaseAdapter(nil)
-	a.SetResponder(responder) // already finished; no callback installed
 	// As a provider's adapter: the failed step leaves the provider and
 	// returns the responder's id, once each (C5-h1b-A).
 	detached := 0
 	var released []uint16
-	a.setDetach(func(bool) { detached++ })
-	a.SetOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
+	a.bindProvider(func(bool) { detached++ }, nil)
+	a.setOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
 	taken, err := a.processSigma3(s3)
 	reply3 := taken.reply
 	// The sentinel branch stands before the general error branch: behind
@@ -225,8 +228,8 @@ func TestSigma3WithoutStepValueIsNoEstablishment(t *testing.T) {
 	if established || id != 0 {
 		t.Fatalf("adapter reads established %v (session %#x) after a step without a value", established, id)
 	}
-	if detached != 1 || len(released) != 1 || datatype.SessionID(released[0]) != responder.SessionID() {
+	if detached != 1 || len(released) != 1 || datatype.SessionID(released[0]) != a.responder.SessionID() {
 		t.Fatalf("the failed step: detached %d times, released %#x; want once each, the responder's id %#x",
-			detached, released, responder.SessionID())
+			detached, released, a.responder.SessionID())
 	}
 }

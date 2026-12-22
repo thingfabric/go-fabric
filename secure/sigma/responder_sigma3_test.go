@@ -110,7 +110,7 @@ func TestResponderSigma3SignatureFailureCommitsNoPeerIdentity(t *testing.T) {
 			string(victimNOC): {0xABCD0001},
 		},
 	}
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), ver, 0x2001)
+	responder := NewResponder(ResponderConfig{Identity: newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), Verifier: ver, SessionID: 0x2001})
 	initiator := newFixtureInitiator(t, attackerID, testVerifier{}, 0x1001)
 
 	sigma1Bytes, err := initiator.GenerateSigma1()
@@ -160,7 +160,7 @@ func TestResponderSigma3FailureEndsHandshakeUntilNewSigma1(t *testing.T) {
 			string(victimNOC): {0xABCD0001},
 		},
 	}
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), ver, 0x2001)
+	responder := NewResponder(ResponderConfig{Identity: newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), Verifier: ver, SessionID: 0x2001})
 	initiator := newFixtureInitiator(t, attackerID, testVerifier{}, 0x1001)
 
 	sigma1Bytes, err := initiator.GenerateSigma1()

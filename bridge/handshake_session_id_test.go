@@ -54,7 +54,7 @@ func TestCASEMessagesThatStartNoHandshakeBuildNoAdapter(t *testing.T) {
 		var built atomic.Int32
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
 			built.Add(1)
-			return NewCaseAdapter(sigma.NewResponder(nil, caseTestVerifier{}, 1))
+			return NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Verifier: caseTestVerifier{}, SessionID: 1}})
 		})
 		r.b.AttachCaseHandlerProvider(provider)
 		peer := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
@@ -109,7 +109,7 @@ func TestPASEContinuationsThatStartNoHandshakeAreDroppedOnASharedHandler(t *test
 		r := newUnsecuredRig(t)
 		var made atomic.Int32
 		factory := newVerifierFactory(t, &made)
-		a := NewPaseAdapterWithFactory(factory)
+		a := NewPaseAdapter(PaseConfig{Verifier: factory})
 		r.b.attachSharedPaseHandler(a)
 		peer := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
 		_ = peer.send(mrp.SCOpcodePake1, 0x4000, []byte{0x15, 0x18}, nil)
@@ -156,8 +156,8 @@ func TestCASEAdapterReturnsItsSessionIDWhenItsHandshakeDoesNotFinish(t *testing.
 		t.Parallel()
 		var rec releaseRecorder
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-			a := NewCaseAdapter(sigma.NewResponder(nil, caseTestVerifier{}, 0x2001))
-			a.SetOnUnfinished(rec.release)
+			a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Verifier: caseTestVerifier{}, SessionID: 0x2001}})
+			a.setOnUnfinished(rec.release)
 			return a
 		})
 		var evicted []HandshakeKey
@@ -178,8 +178,8 @@ func TestCASEAdapterReturnsItsSessionIDWhenItsHandshakeDoesNotFinish(t *testing.
 		t.Parallel()
 		var rec releaseRecorder
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-			a := NewCaseAdapter(sigma.NewResponder(nil, caseTestVerifier{}, 0x2002))
-			a.SetOnUnfinished(rec.release)
+			a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Verifier: caseTestVerifier{}, SessionID: 0x2002}})
+			a.setOnUnfinished(rec.release)
 			return a
 		})
 		key := HandshakeKey{InitiatorNodeID: 0xC0DE, ExchangeID: 8}
@@ -193,8 +193,8 @@ func TestCASEAdapterReturnsItsSessionIDWhenItsHandshakeDoesNotFinish(t *testing.
 	t.Run("an established session keeps its id", func(t *testing.T) {
 		t.Parallel()
 		var rec releaseRecorder
-		a := NewCaseAdapter(sigma.NewResponder(nil, caseTestVerifier{}, 0x2003))
-		a.SetOnUnfinished(rec.release)
+		a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Verifier: caseTestVerifier{}, SessionID: 0x2003}})
+		a.setOnUnfinished(rec.release)
 		a.mu.Lock()
 		a.stage, a.session = caseEstablished, 0x2003
 		a.mu.Unlock()
@@ -213,8 +213,8 @@ func TestPASEAdapterReturnsItsSessionIDWhenItsProviderDropsIt(t *testing.T) {
 	var rec releaseRecorder
 	provider := NewPerExchangePaseProvider(func() *PaseAdapter {
 		a := newPaseAdapterWithVerifier(t)
-		a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 0x3001)
-		a.SetOnUnfinished(rec.release)
+		a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 0x3001)
+		a.setOnUnfinished(rec.release)
 		return a
 	})
 	key := HandshakeKey{InitiatorNodeID: 0xC0FFEE, ExchangeID: 7}

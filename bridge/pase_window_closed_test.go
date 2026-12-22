@@ -86,7 +86,7 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 			r := newUnsecuredRig(t)
 			r.b.AttachCommissioningWindow(NewDisarmedWindowForTest())
 			a := newPaseAdapterWithVerifier(t)
-			a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
+			a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
 			r.b.attachSharedPaseHandler(a)
 			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
 			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchange), request, nil)

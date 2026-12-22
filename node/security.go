@@ -1134,32 +1134,15 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 	if err != nil {
 		return nil, fmt.Errorf("allocate PASE session id: %w", err)
 	}
-	sessionID := stake.ID
-	adapter := bridge.NewPaseAdapterWithFactory(func(transcript []byte) *spake2.Verifier {
-		return spake2.NewVerifier(vc, nil, nil, transcript)
-	})
-	adapter.SetPBKDFParams(uint32(iterations), salt, sessionID) //nolint:gosec // NewVerifierContext / the window's command validation bound the iteration count
-	// The staked id goes back when the handshake can no longer finish
-	// (review II, R2-P3-lan-dev-02) — this handshake's stake only, which
-	// leaves a live session and another handshake's stake alone
-	// (R2-P3-dr-dev-07).
-	adapter.SetOnUnfinished(func(datatype.SessionID) { sessions.ReleaseStake(stake) })
-	// Our session parameters, the TCP roles included (PaseServer.ts:158
-	// responderSessionParams = sessions.sessionParameters); nil keeps the
-	// adapter's defaults.
-	if responderParams != nil {
-		p := *responderParams
-		adapter.SetResponderSessionParams(&p)
-	}
-	adapter.SetOnSessionEstablished(func(sharedSecret []byte, peerSessionID datatype.SessionID) error {
+	install := func(est bridge.PaseEstablished) error {
 		// Ke has served once the session's keys are derived from it, and
 		// this is the only copy outside the handshake's verifier
-		// (bridge.PaseSessionEstablished): overwritten on every way out.
+		// (bridge.PaseEstablished): overwritten on every way out.
 		// Best effort, within Go's limits (secure/sigma/zero.go);
 		// connectedhomeip clears the same
 		// (src/crypto/CHIPCryptoPALOpenSSL.cpp:1151-1152 at 043d5633,
 		// `ClearSecretData(Kae)`; review II, W1-sec-05, owner decision 6).
-		defer clear(sharedSecret)
+		defer clear(est.SharedSecret)
 		// PASE predates the fabric, so both node ids are zero.
 		// The install takes the stake, not the bare id: a stake an
 		// allocation at a full table took over installs nothing
@@ -1172,7 +1155,7 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 		// enters the table, as matter.js fixes them in the session's
 		// constructor (NodeSession.ts:105, Session.ts:103) before it
 		// registers the session (NodeSession.ts:163-165).
-		entry, err := sessions.OpenFromPase(stake, 0, 0, peerSessionID, sharedSecret, adapter.PeerSessionParams())
+		entry, err := sessions.OpenFromPase(stake, 0, 0, est.PeerSessionID, est.SharedSecret, est.PeerParameters)
 		if err != nil {
 			sessions.ReleaseStake(stake)
 			return err
@@ -1186,13 +1169,28 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 		// src/app/server/CommissioningWindowManager.cpp:279-281 at
 		// 043d5633, MarkForEviction and HandleFailedAttempt; review II,
 		// R2-P3-pase-03).
-		if err := root.failSafe.ArmOnPaseSession(life, sessionID); err != nil {
+		if err := root.failSafe.ArmOnPaseSession(life, stake.ID); err != nil {
 			sessions.CloseEntry(entry)
 			return fmt.Errorf("node: the PASE session's fail-safe: %w", err)
 		}
 		return nil
-	})
-	return adapter, nil
+	}
+	return bridge.NewPaseAdapter(bridge.PaseConfig{
+		Verifier: func(transcript []byte) *spake2.Verifier {
+			return spake2.NewVerifier(vc, nil, nil, transcript)
+		},
+		Iterations: uint32(iterations), //nolint:gosec // NewVerifierContext / the window's command validation bound the iteration count
+		Salt:       salt,
+		SessionID:  stake.ID,
+		// Our own, the TCP roles included (PaseServer.ts:158 at effbe2151);
+		// nil keeps the adapter's defaults.
+		SessionParameters: responderParams,
+		OnEstablished:     install,
+		// This handshake's stake only: a live session and another
+		// handshake's stake stay (review II, R2-P3-lan-dev-02,
+		// R2-P3-dr-dev-07).
+		OnUnfinished: func(datatype.SessionID) { sessions.ReleaseStake(stake) },
+	}), nil
 }
 
 // handshakeStake is the session id stake one CASE responder handshake
@@ -1245,8 +1243,7 @@ func (h *handshakeStake) commit() {
 
 // renew stakes an id for a handshake whose Sigma1 the responder accepted —
 // its first, or one that starts over — and releases the stake it held
-// before, if any: the responder's [sigma.Responder.SetSessionIDRenewer]
-// source.
+// before, if any ([sigma.ResponderConfig.RenewSessionID]).
 func (h *handshakeStake) renew(datatype.SessionID) (datatype.SessionID, bool) {
 	next, err := h.sessions.AllocateStake()
 	if err != nil {
@@ -1318,7 +1315,7 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 	// here: a Sigma1 that starts no handshake stakes nothing, so it cannot
 	// close the least recently active session at a full table (review II,
 	// R2-P3-dr-dev-08). The responder is built without an id and takes it
-	// from the renewer ([sigma.Responder.SetSessionIDRenewer]).
+	// from the renewer ([sigma.ResponderConfig.RenewSessionID]).
 	held := &handshakeStake{sessions: sessions, ids: ids}
 
 	identity := (*sigma.Identity)(nil)
@@ -1338,20 +1335,6 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 		verifier = rejectingVerifier{}
 	}
 
-	responder := sigma.NewResponder(identity, verifier, 0)
-	responder.SetIdentityResolver(handshakeResolver{ids: ids, held: held})
-	// Our session parameters ride in Sigma2 (CaseServer.ts:280
-	// responderSessionParams: sessions.sessionParameters); nil leaves
-	// NewCaseAdapter's defaults.
-	if responderParams != nil {
-		p := *responderParams
-		responder.SetSessionParameters(&p)
-	}
-	// The handshake's id, staked when its Sigma1 is accepted; a second
-	// Sigma1 on the same exchange — Apple grafts its iCloud companion
-	// fabric onto one — must not reuse the first session's slot.
-	responder.SetSessionIDRenewer(held.renew)
-
 	// Session resumption as the responder (Matter §4.13.2.4): a Sigma1
 	// presenting a resumption id this node issued resumes with
 	// Sigma2_Resume instead of a full handshake. matter.js CaseServer looks
@@ -1363,18 +1346,12 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 	// the handshake's completion ([caseEstablishment.complete];
 	// F-b25ed960-37); TC-SC-3.2 checks the resume.
 	storeCtx := context.WithoutCancel(life)
-	responder.SetResumptionStore(resumptionLookup{ctx: storeCtx, sessions: sessions, claims: &ids.claims, logger: ids.logger})
+	resumption := resumptionLookup{ctx: storeCtx, sessions: sessions, claims: &ids.claims, logger: ids.logger}
 
-	adapter := bridge.NewCaseAdapter(responder)
-	// The staked id goes back when the handshake fails or its adapter is
-	// dropped unfinished (review II, R2-P3-lan-dev-02) — this handshake's
-	// stake only, which leaves a live session and another handshake's
-	// stake alone (R2-P3-dr-dev-07).
-	adapter.SetOnUnfinished(held.release)
 	// The session is installed establishing; the bridge reports its
 	// handshake's end ([caseEstablishment]).
-	establishing := newCaseEstablishment(storeCtx, adapter, sessions, ids, logger, onOpened)
-	adapter.SetOnEstablished(func(est sigma.Established) error {
+	establishing := newCaseEstablishment(storeCtx, sessions, ids, logger, onOpened)
+	install := func(est sigma.Established) error {
 		// Everything is taken from the session the handshake step built
 		// (est) rather than captured at factory time — the destination
 		// resolver may have landed on a different fabric than the one
@@ -1466,8 +1443,28 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 			slog.Int("fabric_index", int(fabricIndex)),
 			slog.Uint64("node_id", uint64(peerNodeID)))
 		return nil
-	})
-	return adapter, nil
+	}
+	return bridge.NewCaseAdapter(bridge.CaseConfig{
+		Responder: sigma.ResponderConfig{
+			Identity: identity, Verifier: verifier,
+			Resolver: handshakeResolver{ids: ids, held: held},
+			// The handshake's id, staked when its Sigma1 is accepted; a
+			// second Sigma1 on the same exchange — Apple grafts its iCloud
+			// companion fabric onto one — must not reuse the first session's
+			// slot.
+			RenewSessionID: held.renew,
+			// Our own ride in Sigma2 (CaseServer.ts:280 at effbe2151); nil
+			// leaves the adapter's defaults.
+			SessionParameters: responderParams,
+			Resumption:        resumption,
+		},
+		OnEstablished: install,
+		OnCompletion:  establishing.complete,
+		// This handshake's stake only: a live session and another
+		// handshake's stake stay (review II, R2-P3-lan-dev-02,
+		// R2-P3-dr-dev-07).
+		OnUnfinished: held.release,
+	}), nil
 }
 
 // caseEstablishment holds the sessions one CASE adapter installed
@@ -1529,11 +1526,10 @@ func (p *pendingCASE) discard(claims *resumeClaims) {
 	clear(p.rec.SharedSecret)
 }
 
-// newCaseEstablishment is the bookkeeping of adapter, whose completion hook
-// it installs ([bridge.CaseAdapter.SetOnEstablishmentCompletion]).
-func newCaseEstablishment(ctx context.Context, adapter *bridge.CaseAdapter, sessions *operational.Manager, ids *caseIdentities, logger *slog.Logger, onOpened func(sessionID datatype.SessionID)) *caseEstablishment {
+// newCaseEstablishment is the bookkeeping of one adapter's sessions; its
+// complete is the adapter's completion hook ([bridge.CaseConfig.OnCompletion]).
+func newCaseEstablishment(ctx context.Context, sessions *operational.Manager, ids *caseIdentities, logger *slog.Logger, onOpened func(sessionID datatype.SessionID)) *caseEstablishment {
 	e := &caseEstablishment{ctx: ctx, sessions: sessions, ids: ids, onOpened: onOpened, logger: logger, afterPut: ids.testAfterAdmit}
-	adapter.SetOnEstablishmentCompletion(e.complete)
 	if ids.testEstablishment != nil {
 		ids.testEstablishment(e)
 	}

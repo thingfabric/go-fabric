@@ -395,8 +395,10 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 			c.acked <- uint32(proto.AckCounter)
 		}
 	case mrp.SCOpcodeSigma1:
-		resp := sigma.NewResponder(c.fab.controller, c.fab.verifier, datatype.SessionID(resumeCtrlSIDRun2))
-		resp.SetIdentityResolver(c.fab)
+		resp := sigma.NewResponder(sigma.ResponderConfig{
+			Identity: c.fab.controller, Verifier: c.fab.verifier, SessionID: datatype.SessionID(resumeCtrlSIDRun2),
+			Resolver: c.fab,
+		})
 		sigma2, err := sigma2Of(resp.ProcessSigma1(payload))
 		if err != nil {
 			c.t.Errorf("controller ProcessSigma1: %v", err)

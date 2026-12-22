@@ -254,7 +254,7 @@ func TestPerExchangeCaseProvider_EvictHookForgetsSigma1(t *testing.T) {
 	b.sc.putRecord(onExchange(99), sigma1Record{hash: [32]byte{0xCD}})
 	b.mu.Unlock()
 
-	provider := NewPerExchangeCaseProvider(func() *CaseAdapter { return &CaseAdapter{} })
+	provider := NewPerExchangeCaseProvider(func() *CaseAdapter { return NewCaseAdapter(CaseConfig{}) })
 	provider.OnEvict(b.ForgetSigma1Replied)
 	// Allocate an entry for exchange 99, then Reset evicts every entry and
 	// fires the eviction observers for each — exercising the same path the TTL

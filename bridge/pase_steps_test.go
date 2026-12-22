@@ -227,9 +227,9 @@ func TestPASEStakeNotReleasedWhenProviderDropsDuringPickup(t *testing.T) {
 	key := HandshakeKey{InitiatorNodeID: 0xC0FFEE, ExchangeID: stepExchange}
 	provider = NewPerExchangePaseProvider(func() *PaseAdapter {
 		a := newPaseAdapterWithVerifier(t)
-		a.SetOnUnfinished(func(datatype.SessionID) { mgr.ReleaseStake(stake) })
-		a.SetOnSessionEstablished(func(secret []byte, peer datatype.SessionID) error {
-			_, openErr := mgr.OpenFromPase(stake, 0, 0, peer, secret, nil)
+		a.setOnUnfinished(func(datatype.SessionID) { mgr.ReleaseStake(stake) })
+		a.setOnEstablished(func(est PaseEstablished) error {
+			_, openErr := mgr.OpenFromPase(stake, 0, 0, est.PeerSessionID, est.SharedSecret, est.PeerParameters)
 			provider.Forget(key)
 			return openErr
 		})

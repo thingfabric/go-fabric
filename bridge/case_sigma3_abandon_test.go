@@ -25,7 +25,7 @@ func TestSigma3TheHandlerDidNotTakeKeepsTheTrackedReport(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
-		a := NewCaseAdapter(sigma.NewResponder(nil, nil, 0x2000))
+		a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 0x2000}})
 		a.stage = caseEstablished
 		b.AttachCaseHandlerProvider(caseHandlerFunc(func(HandshakeKey) CaseHandler { return a }))
 		const exchange = uint16(9)

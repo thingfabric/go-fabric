@@ -446,7 +446,7 @@ func TestCASESigma2GiveUpWaitsTheFinalWait(t *testing.T) {
 // resumeRecordRig is a bridge on a fake clock whose per-exchange provider
 // resumes [buildResumeSigma1] into session 0x2001 and lets its adapters go
 // through the bridge's eviction hook; a hooked host installs the session
-// establishing ([CaseAdapter.SetOnEstablishmentCompletion]).
+// establishing ([CaseConfig.OnCompletion]).
 type resumeRecordRig struct {
 	*resumeRig
 	provider *PerExchangeCaseProvider
@@ -469,12 +469,14 @@ func newResumeRecordRig(t *testing.T, hooked bool) *resumeRecordRig {
 	sigma1, secret, rid := buildResumeSigma1(t)
 	rec := &completions{}
 	provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-		responder := sigma.NewResponder(id, caseTestVerifier{}, 0x2001)
-		responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
-		a := NewCaseAdapter(responder)
-		a.SetOnEstablished(func(sigma.Established) error { return nil })
+		responder := sigma.ResponderConfig{
+			Identity: id, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			Resumption: &fakeResumptionStore{id: rid, secret: secret},
+		}
+		a := NewCaseAdapter(CaseConfig{Responder: responder})
+		a.setOnEstablished(func(sigma.Established) error { return nil })
 		if hooked {
-			a.SetOnEstablishmentCompletion(rec.hook)
+			a.setOnCompletion(rec.hook)
 		}
 		return a
 	})
@@ -766,7 +768,7 @@ func TestCASESharedHandlerEndEndsOneKey(t *testing.T) {
 		if err := c.controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(completedCaseExchange), nil, &c.sigma2Counter); err != nil {
 			t.Fatal(err)
 		}
-		shared.setDetach(nil)
+		shared.bindProvider(nil, nil)
 		stepTo(clk, clk.Now().Add(c.r.b.caseSigma3Wait(false)))
 		if c.recordHeld() {
 			t.Fatal("the key's record outlived its Sigma3 wait")
@@ -926,7 +928,9 @@ func TestCASERecordEndRaces(t *testing.T) {
 			c.provider.factory = func() *CaseAdapter {
 				a := orig()
 				fresh = a
-				a.responder.SetIdentityResolver(hookedResolver{inner: c.resolver, before: func() { c.r.b.ForgetSigma1Replied(caseKey) }})
+				cfg := a.cfg.Responder
+				cfg.Resolver = hookedResolver{inner: c.resolver, before: func() { c.r.b.ForgetSigma1Replied(caseKey) }}
+				a.responder = sigma.NewResponder(cfg)
 				return a
 			}
 			before := c.released.Load()
@@ -956,19 +960,22 @@ func TestCASERecordEndRaces(t *testing.T) {
 			lastSigma2 := a.lastSigma2
 			a.mu.RUnlock()
 			var released []uint16
-			a.SetOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
+			a.setOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
 			const renewed = 0x2222
 			// The renewer runs inside the responder's step, after
 			// processSigma1's first check of the end; the router's end
 			// lands there: its critical section marks the adapter ended
 			// ([CaseAdapter.endHandshake], which returned the id held
 			// before the step).
-			a.responder.SetSessionIDRenewer(func(datatype.SessionID) (datatype.SessionID, bool) {
+			cfg := a.cfg.Responder
+			cfg.SessionID = 0
+			cfg.RenewSessionID = func(datatype.SessionID) (datatype.SessionID, bool) {
 				a.mu.Lock()
 				a.stage, a.releasedStaked = caseEnded, true
 				a.mu.Unlock()
 				return renewed, true
-			})
+			}
+			a.responder = sigma.NewResponder(cfg)
 			another, err := sigma.NewPeerInitiator(c.initiatorConfig)
 			if err != nil {
 				t.Fatal(err)

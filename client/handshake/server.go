@@ -466,16 +466,17 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 	}
 	defer sessionID.release()
 	fabrics := &responderFabrics{fabrics: c.cfg.Fabrics}
-	responder := sigma.NewResponder(nil, nil, sessionID.id)
-	responder.SetIdentityResolver(fabrics)
 	local := c.mgr.LocalParameters()
-	// The responder's session parameters ride in Sigma2 and Sigma2_Resume
-	// (:195-200, :272).
-	responder.SetSessionParameters(&local)
 	lookup := &recordLookup{rec: record, find: find, server: c}
-	if record != nil {
-		responder.SetResumptionStore(lookup)
+	cfg := sigma.ResponderConfig{
+		Resolver: fabrics, SessionID: sessionID.id,
+		// Sigma2 and Sigma2_Resume state them (:195-200, :272).
+		SessionParameters: &local,
 	}
+	if record != nil {
+		cfg.Resumption = lookup
+	}
+	responder := sigma.NewResponder(cfg)
 	// Resume first; a MIC that does not decrypt falls back to the full
 	// handshake (:127-135, :163-172) — secure/sigma's
 	// ProcessSigma1 does both. The third outcome of :137-147

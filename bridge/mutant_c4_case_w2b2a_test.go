@@ -89,8 +89,8 @@ func TestSigma3ThatEstablishedNothingCompletesNothingW2B2a(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		for _, outcome := range []stepOutcome{stepRefused, stepOfCompleted} {
 			r := newUnsecuredRig(t)
-			a := &CaseAdapter{}
-			a.SetOnEstablishmentCompletion(func(id datatype.SessionID, completed bool) bool {
+			a := NewCaseAdapter(CaseConfig{})
+			a.setOnCompletion(func(id datatype.SessionID, completed bool) bool {
 				t.Errorf("outcome %d: session %#x reported completed %v", outcome, id, completed)
 				return completed
 			})

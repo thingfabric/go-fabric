@@ -53,7 +53,7 @@ func TestUnsecuredWindowLivesWithItsHandshake(t *testing.T) {
 		)
 		salt := []byte("SPAKE2P Key Salt")
 		pase := newPaseAdapterWithVerifier(t)
-		pase.SetPBKDFParams(iterations, salt, 1)
+		pase.setPBKDFParams(iterations, salt, 1)
 		r.b.attachSharedPaseHandler(pase)
 
 		for i := range maxUnsecuredWindows {

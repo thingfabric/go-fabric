@@ -22,7 +22,7 @@ func TestAttachCaseHandlerProviderWiresTheEvictionObserver(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return b, NewPerExchangeCaseProvider(func() *CaseAdapter { return &CaseAdapter{} })
+		return b, NewPerExchangeCaseProvider(func() *CaseAdapter { return NewCaseAdapter(CaseConfig{}) })
 	}
 	evict := func(b *Bridge, p *PerExchangeCaseProvider) (recordKept bool) {
 		b.mu.Lock()
@@ -50,7 +50,7 @@ func TestAttachCaseHandlerProviderWiresTheEvictionObserver(t *testing.T) {
 	}{
 		{"detach", func(b *Bridge) { b.AttachCaseHandlerProvider(nil) }},
 		{"replace", func(b *Bridge) {
-			b.AttachCaseHandlerProvider(NewPerExchangeCaseProvider(func() *CaseAdapter { return &CaseAdapter{} }))
+			b.AttachCaseHandlerProvider(NewPerExchangeCaseProvider(func() *CaseAdapter { return NewCaseAdapter(CaseConfig{}) }))
 		}},
 		{"Stop", func(b *Bridge) { _ = b.Stop(context.Background()) }},
 	} {

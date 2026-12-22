@@ -591,7 +591,7 @@ func TestSigma1FloodDoesNotGrowTheRetransmitTable(t *testing.T) {
 			if err != nil {
 				t.Fatalf("GenerateSigma1: %v", err)
 			}
-			adapter := NewCaseAdapter(sigma.NewResponder(ours, caseTestVerifier{}, datatype.SessionID(0x2000+i)))
+			adapter := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Identity: ours, Verifier: caseTestVerifier{}, SessionID: datatype.SessionID(0x2000 + i)}})
 			hdr, proto := r.request(mrp.SCOpcodeSigma1, datatype.ExchangeID(0x8000+i))
 			// Every reply is sent: none is refused for a full table.
 			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, sigma1, caseAwaitSigma1, stepOf(adapter.ProcessSigma1, adapter)); err != nil {

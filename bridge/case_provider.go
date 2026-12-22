@@ -25,7 +25,7 @@ import (
 //
 // The factory MUST return a fully-configured CaseAdapter (sigma
 // responder seeded from the current operational identity, fabric
-// verifier, SetOnEstablished callback wired). It runs under the provider's
+// verifier, CaseConfig.OnEstablished set). It runs under the provider's
 // lock: it must not call the provider, nor block, as every other
 // handshake's Resolve waits for it. Operators rotate
 // the underlying identity by replacing the factory closure.
@@ -122,8 +122,7 @@ func (p *PerExchangeCaseProvider) Resolve(key HandshakeKey) CaseHandler {
 		p.mu.Unlock()
 		return nil
 	}
-	a.setDetach(func(evict bool) { p.drop(key, a, evict) })
-	a.setOnBegun(func() { p.began(key, a) })
+	a.bindProvider(func(evict bool) { p.drop(key, a, evict) }, func() { p.began(key, a) })
 	p.entries[key] = &caseEntry{adapter: a, lastTouched: p.clock.Load().Now()}
 	p.mu.Unlock()
 	return a
@@ -194,7 +193,7 @@ func (p *PerExchangeCaseProvider) leastRecentlyBegunLocked(keep HandshakeKey) (H
 }
 
 // drop removes key's entry when it still holds a — the adapter's handshake
-// failed ([CaseAdapter.SetOnUnfinished]) or the router ended it — and, when
+// failed ([CaseConfig.OnUnfinished]) or the router ended it — and, when
 // evict, reports the eviction. The router's end ([CaseAdapter.endHandshake])
 // does not: it ended the record itself, and a by-key forget after the entry
 // went could reach the record of a fresh adapter of the same key.
@@ -215,7 +214,7 @@ func (p *PerExchangeCaseProvider) drop(key HandshakeKey, a *CaseAdapter, evict b
 
 // dropped marks each adapter the provider let go as gone
 // ([CaseAdapter.markLeft]) and returns its staked session id
-// ([CaseAdapter.SetOnUnfinished]). Called without p.mu, before the
+// ([CaseConfig.OnUnfinished]). Called without p.mu, before the
 // eviction hook runs.
 func dropped(entries []*caseEntry) {
 	for _, e := range entries {

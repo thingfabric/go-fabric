@@ -28,10 +28,12 @@ func TestCaseStepTakesTheStatedSessionParams(t *testing.T) {
 	rootPub := elliptic.Marshal(elliptic.P256(), root.X, root.Y) //nolint:staticcheck // the tests' encoding of the root key
 	ipk := newCaseTestIPK(t)
 	ours := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
-	responder := sigma.NewResponder(ours, caseTestVerifier{}, 0x2001)
-	responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
-	a := NewCaseAdapter(responder)
-	a.SetOnEstablished(func(sigma.Established) error { return nil })
+	responder := sigma.ResponderConfig{
+		Identity: ours, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		Resolver: oneFabricResolver{ours: ours, rootPub: rootPub},
+	}
+	a := NewCaseAdapter(CaseConfig{Responder: responder})
+	a.setOnEstablished(func(sigma.Established) error { return nil })
 
 	stated := sessionparams.Parameters{SessionIdleInterval: 4321, SessionActiveInterval: 321, SessionActiveThreshold: 4000}
 	ini, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
@@ -84,15 +86,17 @@ func TestUninstalledResumeClearsItsSecret(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			ipk := newCaseTestIPK(t)
-			responder := sigma.NewResponder(newCaseTestIdentity(t, 0xBBBB, 1, ipk), caseTestVerifier{}, 0x2001)
 			s1, secret, rid := buildResumeSigma1(t)
-			responder.SetResumptionStore(resumeRecords{string(rid): secret})
-			a := NewCaseAdapter(responder)
+			responder := sigma.ResponderConfig{
+				Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+				Resumption: resumeRecords{string(rid): secret},
+			}
+			a := NewCaseAdapter(CaseConfig{Responder: responder})
 			if tc.callback {
-				a.SetOnEstablished(func(sigma.Established) error { return nil })
+				a.setOnEstablished(func(sigma.Established) error { return nil })
 			}
 			var dropped []sigma.Established
-			a.droppedForTest = func(est *sigma.Established) { dropped = append(dropped, *est) }
+			a.cfg.dropped = func(est *sigma.Established) { dropped = append(dropped, *est) }
 			for call := 1; call <= tc.dropped; call++ {
 				if op, _, err := replyParts(a.ProcessSigma1(s1)); err != nil || op != mrp.SCOpcodeSigma2Resume {
 					t.Fatalf("resume %d: opcode %#x, err %v; want a Sigma2_Resume", call, op, err)
@@ -143,9 +147,9 @@ func sigma3AdapterA7(t *testing.T) (*CaseAdapter, []byte, *[]sigma.Established) 
 	t.Helper()
 	ipk := newCaseTestIPK(t)
 	initiator := newFixtureInitiator(t, newCaseTestIdentity(t, 0xAAAA, 1, ipk), caseTestVerifier{}, 0x1001)
-	a := NewCaseAdapter(sigma.NewResponder(newCaseTestIdentity(t, 0xBBBB, 1, ipk), caseTestVerifier{}, 0x2001))
+	a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001}})
 	dropped := &[]sigma.Established{}
-	a.droppedForTest = func(est *sigma.Established) { *dropped = append(*dropped, *est) }
+	a.cfg.dropped = func(est *sigma.Established) { *dropped = append(*dropped, *est) }
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)
@@ -172,13 +176,15 @@ func TestDroppedSessionValuesClearTheirSecret(t *testing.T) {
 	t.Run("resume refused by the callback", func(t *testing.T) {
 		t.Parallel()
 		ipk := newCaseTestIPK(t)
-		responder := sigma.NewResponder(newCaseTestIdentity(t, 0xBBBB, 1, ipk), caseTestVerifier{}, 0x2001)
 		s1, secret, rid := buildResumeSigma1(t)
-		responder.SetResumptionStore(resumeRecords{string(rid): secret})
-		a := NewCaseAdapter(responder)
-		a.SetOnEstablished(refuse)
+		responder := sigma.ResponderConfig{
+			Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			Resumption: resumeRecords{string(rid): secret},
+		}
+		a := NewCaseAdapter(CaseConfig{Responder: responder})
+		a.setOnEstablished(refuse)
 		var dropped []sigma.Established
-		a.droppedForTest = func(est *sigma.Established) { dropped = append(dropped, *est) }
+		a.cfg.dropped = func(est *sigma.Established) { dropped = append(dropped, *est) }
 		if _, err := a.ProcessSigma1(s1); err == nil {
 			t.Fatal("a resume the callback refused: want an error")
 		}
@@ -187,7 +193,7 @@ func TestDroppedSessionValuesClearTheirSecret(t *testing.T) {
 	t.Run("Sigma3 refused by the callback", func(t *testing.T) {
 		t.Parallel()
 		a, s3, dropped := sigma3AdapterA7(t)
-		a.SetOnEstablished(refuse)
+		a.setOnEstablished(refuse)
 		if _, err := a.ProcessSigma3(s3); err == nil {
 			t.Fatal("a Sigma3 the callback refused: want an error")
 		}

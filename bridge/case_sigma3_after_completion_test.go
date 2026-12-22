@@ -53,7 +53,7 @@ type completedCase struct {
 	ring     *diagevent.Ring
 	sessions *atomic.Int32
 	// released counts the staked ids the adapters returned
-	// ([CaseAdapter.SetOnUnfinished]).
+	// ([CaseConfig.OnUnfinished]).
 	released *atomic.Int32
 	// initiator is the controller's side of the handshake.
 	initiator *sigma.Initiator
@@ -111,11 +111,13 @@ func prepareCASE(t *testing.T, r *unsecuredRig, clk clock.Clock) *completedCase 
 	ours.FabricIndex = datatype.FabricIndex(completedCaseFabricIndex)
 	sessions, released := new(atomic.Int32), new(atomic.Int32)
 	newAdapter := func() *CaseAdapter {
-		responder := sigma.NewResponder(ours, caseTestVerifier{}, completedCaseSessionID)
-		responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
-		a := NewCaseAdapter(responder)
-		a.SetOnEstablished(func(sigma.Established) error { sessions.Add(1); return nil })
-		a.SetOnUnfinished(func(datatype.SessionID) { released.Add(1) })
+		responder := sigma.ResponderConfig{
+			Identity: ours, Verifier: caseTestVerifier{}, SessionID: completedCaseSessionID,
+			Resolver: oneFabricResolver{ours: ours, rootPub: rootPub},
+		}
+		a := NewCaseAdapter(CaseConfig{Responder: responder})
+		a.setOnEstablished(func(sigma.Established) error { sessions.Add(1); return nil })
+		a.setOnUnfinished(func(datatype.SessionID) { released.Add(1) })
 		return a
 	}
 	c := &completedCase{r: r, ring: ring, sessions: sessions, released: released, resolver: oneFabricResolver{ours: ours, rootPub: rootPub}}

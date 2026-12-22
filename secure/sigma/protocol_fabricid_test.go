@@ -38,7 +38,7 @@ func runSigma3WithResponderVerifier(t *testing.T, respFabricID datatype.FabricID
 	respID := newTestIdentity(t, 0xBBBB, respFabricID, ipk)
 
 	initiator := newFixtureInitiator(t, initID, testVerifier{}, 0x1001)
-	responder := NewResponder(respID, respVerifier, 0x2001)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: respVerifier, SessionID: 0x2001})
 
 	sigma1Bytes, err := initiator.GenerateSigma1()
 	if err != nil {

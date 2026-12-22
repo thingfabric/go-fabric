@@ -942,8 +942,7 @@ func (m *Manager) OpenFromSigmaAsInitiator(s Stake, fabricIndex datatype.FabricI
 // the first time, a resumed one once the initiator's SigmaFinished
 // arrived. A handshake that fails before then closes the session with
 // [Manager.CloseEntry]; the resumption record is saved only after the
-// completion. bridge.CaseAdapter reports both outcomes
-// (SetOnEstablishmentCompletion).
+// completion. bridge.CaseConfig.OnCompletion is told both outcomes.
 //
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:314-327
 // (a new session: createSecureSession with `establishing: true`), :331

@@ -905,10 +905,12 @@ func interleavedResumeAdapter(t *testing.T, other uint16) (a *CaseAdapter, sigma
 	ipk := newCaseTestIPK(t)
 	id := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 	sigma1, secret, rid := buildResumeSigma1(t)
-	responder := sigma.NewResponder(id, caseTestVerifier{}, 0x2001)
-	responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
-	a = NewCaseAdapter(responder)
-	a.SetOnEstablished(func(sigma.Established) error {
+	responder := sigma.ResponderConfig{
+		Identity: id, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		Resumption: &fakeResumptionStore{id: rid, secret: secret},
+	}
+	a = NewCaseAdapter(CaseConfig{Responder: responder})
+	a.setOnEstablished(func(sigma.Established) error {
 		a.mu.Lock()
 		a.stage, a.session = caseEstablished, datatype.SessionID(other)
 		a.mu.Unlock()
@@ -1016,10 +1018,10 @@ func TestSigma3EstablisherNamesTheStepsSession(t *testing.T) {
 	const sid, other = 0x4242, 0x5151
 	inBubble(t, func(t *testing.T) {
 		r := newUnsecuredRig(t)
-		a := &CaseAdapter{}
+		a := NewCaseAdapter(CaseConfig{})
 		a.stage, a.session = caseEstablished, other
 		var completed []datatype.SessionID
-		a.SetOnEstablishmentCompletion(func(id datatype.SessionID, ok bool) bool { completed = append(completed, id); return ok })
+		a.setOnCompletion(func(id datatype.SessionID, ok bool) bool { completed = append(completed, id); return ok })
 		hdr, proto := r.request(mrp.SCOpcodeSigma3, 0x3303)
 		if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, caseAwaitSigma3, func([]byte) (stepResult, error) {
 			return stepResult{

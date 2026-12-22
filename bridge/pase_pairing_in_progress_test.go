@@ -36,8 +36,8 @@ func TestPASEMessagesOfOtherHandshakesLeaveAPairingInProgressAlone(t *testing.T)
 		provider := NewPerExchangePaseProvider(func() *PaseAdapter {
 			adapters.Add(1)
 			a := newPaseAdapterWithVerifier(t)
-			a.SetPBKDFParams(iterations, salt, 1)
-			a.SetOnSessionEstablished(func([]byte, datatype.SessionID) error { paseSessions.Add(1); return nil })
+			a.setPBKDFParams(iterations, salt, 1)
+			a.setOnEstablished(func(PaseEstablished) error { paseSessions.Add(1); return nil })
 			return a
 		})
 		r.b.AttachPaseHandlerProvider(provider.Resolve)

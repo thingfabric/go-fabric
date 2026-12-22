@@ -26,7 +26,7 @@ func TestPerExchangePaseProvider_Reuses(t *testing.T) {
 		var calls atomic.Int32
 		p := NewPerExchangePaseProvider(func() *PaseAdapter {
 			calls.Add(1)
-			return NewPaseAdapter(nil)
+			return newPaseAdapterOn(nil)
 		})
 		first := p.Resolve(onExchange(42))
 		second := p.Resolve(onExchange(42))
@@ -51,7 +51,7 @@ func TestPerExchangePaseProvider_IsolatesExchanges(t *testing.T) {
 		var calls atomic.Int32
 		p := NewPerExchangePaseProvider(func() *PaseAdapter {
 			calls.Add(1)
-			return NewPaseAdapter(nil)
+			return newPaseAdapterOn(nil)
 		})
 		a1 := p.Resolve(onExchange(1))
 		a2 := p.Resolve(onExchange(2))
@@ -104,7 +104,7 @@ func TestPerExchangePaseProvider_FactoryReturnsNil(t *testing.T) {
 func TestPerExchangePaseProvider_ForgetReleases(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		p := NewPerExchangePaseProvider(func() *PaseAdapter { return NewPaseAdapter(nil) })
+		p := NewPerExchangePaseProvider(func() *PaseAdapter { return newPaseAdapterOn(nil) })
 		first := p.Resolve(onExchange(5))
 		p.Forget(onExchange(5))
 		if got := p.Active(); got != 0 {
@@ -122,7 +122,7 @@ func TestPerExchangePaseProvider_ForgetReleases(t *testing.T) {
 func TestPerExchangePaseProvider_ResetClearsAll(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		p := NewPerExchangePaseProvider(func() *PaseAdapter { return NewPaseAdapter(nil) })
+		p := NewPerExchangePaseProvider(func() *PaseAdapter { return newPaseAdapterOn(nil) })
 		for id := uint16(1); id <= 5; id++ {
 			p.Resolve(onExchange(datatype.ExchangeID(id)))
 		}
@@ -143,7 +143,7 @@ func TestPerExchangePaseProvider_ResetClearsAll(t *testing.T) {
 func TestPerExchangePaseProvider_ReapBefore_EvictsStale(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		p := NewPerExchangePaseProvider(func() *PaseAdapter { return NewPaseAdapter(nil) })
+		p := NewPerExchangePaseProvider(func() *PaseAdapter { return newPaseAdapterOn(nil) })
 
 		// First Resolve populates exchange 1.
 		_ = p.Resolve(onExchange(1))
@@ -177,7 +177,7 @@ func TestPerExchangePaseProvider_ReapBefore_EvictsStale(t *testing.T) {
 func TestPerExchangePaseProvider_StartReaper_Cancels(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		p := NewPerExchangePaseProvider(func() *PaseAdapter { return NewPaseAdapter(nil) })
+		p := NewPerExchangePaseProvider(func() *PaseAdapter { return newPaseAdapterOn(nil) })
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 
@@ -214,7 +214,7 @@ func TestPerExchangePaseProvider_FactoryProducesRealAdapter(t *testing.T) {
 			t.Fatalf("NewVerifierContext: %v", err)
 		}
 		p := NewPerExchangePaseProvider(func() *PaseAdapter {
-			return NewPaseAdapter(spake2.NewVerifier(vc, nil, nil, []byte(spake2.MatterContext)))
+			return newPaseAdapterOn(spake2.NewVerifier(vc, nil, nil, []byte(spake2.MatterContext)))
 		})
 		if h := p.Resolve(onExchange(11)); h == nil {
 			t.Error("Resolve returned nil for a fully-functional factory")
@@ -229,7 +229,7 @@ func TestPerExchangePaseProvider_FactoryProducesRealAdapter(t *testing.T) {
 func TestStartReaperRefusesNonPositiveDurations(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		p := NewPerExchangePaseProvider(func() *PaseAdapter { return NewPaseAdapter(nil) })
+		p := NewPerExchangePaseProvider(func() *PaseAdapter { return newPaseAdapterOn(nil) })
 		defer p.Stop()
 		_ = p.Resolve(onExchange(1))
 		p.StartReaper(t.Context(), 0, time.Minute)
@@ -261,7 +261,7 @@ func (c *firedTimers) AfterFunc(d time.Duration, fn func()) clock.Timer {
 func TestPerExchangePaseProvider_StaleTimerSparesTheNextHandshake(t *testing.T) {
 	t.Parallel()
 	clk := &firedTimers{Fake: clocktest.New(time.UnixMilli(1_700_000_000_000))}
-	p := NewPerExchangePaseProvider(func() *PaseAdapter { return NewPaseAdapter(nil) })
+	p := NewPerExchangePaseProvider(func() *PaseAdapter { return newPaseAdapterOn(nil) })
 	p.SetClock(clk)
 	p.Resolve(onExchange(1))
 	p.Forget(onExchange(1))

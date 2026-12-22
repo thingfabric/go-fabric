@@ -232,7 +232,7 @@ func TestPASEStepNamesTheSessionItEstablished(t *testing.T) {
 	for _, installs := range []bool{true, false} {
 		a := newPaseAdapterWithVerifier(t)
 		if installs {
-			a.SetOnSessionEstablished(func([]byte, datatype.SessionID) error { return nil })
+			a.setOnEstablished(func(PaseEstablished) error { return nil })
 		}
 		pake3 := paseHandshakeToPake3(t, a)
 		res, err := a.step(paseAwaitPake3, pake3)
