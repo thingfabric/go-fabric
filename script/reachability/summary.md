@@ -1,16 +1,16 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 12615 across 333 test packages, and 421 package initializers.
+Entry points: 12668 across 335 test packages, and 423 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 29833 |
-| Reached by a test | 22832 |
-| Whitelisted | 6983 |
-| **Unreached** | **18** |
+| Total exported | 29874 |
+| Reached by a test | 22840 |
+| Whitelisted | 7017 |
+| **Unreached** | **17** |
 
 ## Top-20 packages by unreached exported identifiers
 
@@ -20,10 +20,10 @@ Entry points: 12615 across 333 test packages, and 421 package initializers.
 | icd | 3 | 0 | 0 |
 | node | 3 | 0 | 0 |
 | bdx | 2 | 0 | 0 |
-| controller/client | 2 | 0 | 0 |
 | bridge | 1 | 0 | 0 |
 | client/exchange | 1 | 0 | 0 |
 | cluster/core | 1 | 0 | 0 |
+| controller/client | 1 | 0 | 0 |
 | secure/sigma | 1 | 0 | 0 |
 | transport/tcp | 1 | 0 | 0 |
 
@@ -39,10 +39,9 @@ Entry points: 12615 across 333 test packages, and 421 package initializers.
 | cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 615 |
 | cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 716 |
 | cluster/jointfabric | Datastore.Status | cluster/jointfabric/datastore.go | 622 |
-| controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 423 |
-| controller/client | ICDClient.OnRegistered | controller/client/icd.go | 401 |
+| controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 424 |
 | icd | ModeState.IsActive | icd/mode.go | 94 |
-| icd | PeerTable.NotePeerActive | icd/peer_table.go | 232 |
+| icd | PeerTable.NotePeerActive | icd/peer_table.go | 229 |
 | icd | Registrations.Clear | icd/registrations.go | 84 |
 | node | ICD.OnModeChangeAsync | node/icd.go | 332 |
 | node | Node.OTAProviderEndpoint | node/ota_provider.go | 215 |
@@ -58,9 +57,9 @@ Entry points: 12615 across 333 test packages, and 421 package initializers.
 | icd | 3 | 0 | 0 |
 | node | 3 | 0 | 0 |
 | bdx | 2 | 0 | 0 |
-| controller/client | 2 | 0 | 0 |
 | bridge | 1 | 0 | 0 |
 | client/exchange | 1 | 0 | 0 |
 | cluster/core | 1 | 0 | 0 |
+| controller/client | 1 | 0 | 0 |
 | secure/sigma | 1 | 0 | 0 |
 | transport/tcp | 1 | 0 | 0 |
