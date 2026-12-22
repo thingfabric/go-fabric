@@ -6,6 +6,7 @@ package core
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"sync"
 	"testing"
@@ -406,6 +407,31 @@ func TestCommissionerControlRandFailure(t *testing.T) {
 	h.events.next(t)
 	if _, err := h.commission(caseCtx(clientNode), goodRequest, 30); statusOf(err) != contract.StatusFailure {
 		t.Fatalf("no randomness: %v", err)
+	}
+}
+
+// TestCommissionerControlPasscodeIsDrawn: the window's passcode is a drawn
+// one, not a random number reduced into the range, which would favour the
+// low passcodes.
+func TestCommissionerControlPasscodeIsDrawn(t *testing.T) {
+	t.Parallel()
+	h := newCCHarness(t, func(c *CommissionerControlConfig) {
+		random := make([]byte, commissionerControlSaltLength+10)                      // the salt, two candidates, the discriminator
+		binary.BigEndian.PutUint32(random[commissionerControlSaltLength:], 100000005) // past the range
+		binary.BigEndian.PutUint32(random[commissionerControlSaltLength+4:], 20202021)
+		c.Rand = bytes.NewReader(random)
+	})
+	if err := h.request(caseCtx(clientNode), goodRequest); err != nil {
+		t.Fatal(err)
+	}
+	<-h.approved
+	h.decisions <- true
+	h.events.next(t)
+	if _, err := h.commission(caseCtx(clientNode), goodRequest, 30); err != nil {
+		t.Fatal(err)
+	}
+	if rc := <-h.commissed; rc.Passcode != 20202021 {
+		t.Errorf("passcode %d, want the second candidate", rc.Passcode)
 	}
 }
 

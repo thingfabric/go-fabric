@@ -509,19 +509,17 @@ func (c *CommissionerControl) windowParams(request CommissioningApprovalRequest,
 	}, nil
 }
 
-// mintPasscode draws a valid setup passcode (setup.IsValidSetupPIN) and a
+// mintPasscode draws a setup passcode ([setup.RandomPasscode]) and a
 // 12-bit discriminator.
 func (c *CommissionerControl) mintPasscode() (passcode uint32, discriminator uint16, err error) {
-	var b [6]byte
-	for {
-		if _, err := io.ReadFull(c.rand, b[:]); err != nil {
-			return 0, 0, err
-		}
-		passcode = binary.BigEndian.Uint32(b[:4]) % 100000000
-		if setup.IsValidSetupPIN(passcode) {
-			return passcode, binary.BigEndian.Uint16(b[4:]) & 0x0FFF, nil
-		}
+	if passcode, err = setup.RandomPasscode(c.rand); err != nil {
+		return 0, 0, err
 	}
+	var b [2]byte
+	if _, err := io.ReadFull(c.rand, b[:]); err != nil {
+		return 0, 0, err
+	}
+	return passcode, binary.BigEndian.Uint16(b[:]) & 0x0FFF, nil
 }
 
 // commission is CCD HandleCommissionNode (:177-204), scheduled after the

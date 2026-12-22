@@ -33,9 +33,6 @@ const (
 	// windowIterations is CRYPTO_PBKDF_ITERATIONS_MIN
 	// (CommissioningClient.ts:525; packages/general/src/crypto/CryptoConstants.ts:24).
 	windowIterations = spake2.IterationsMin
-	// maxPasscodeAttempts is MAX_PASSCODE_GENERATION_ATTEMPTS
-	// (packages/protocol/src/session/pase/PaseClient.ts:33).
-	maxPasscodeAttempts = 100
 )
 
 // ErrNoBasicWindow is [WindowOptions].Basic on a node whose
@@ -120,7 +117,7 @@ func (n *Node) OpenCommissioningWindow(ctx context.Context, timeout time.Duratio
 	if err != nil {
 		return CommissioningWindow{}, err
 	}
-	passcode, err := randomPasscode()
+	passcode, err := setup.RandomPasscode(rand.Reader)
 	if err != nil {
 		return CommissioningWindow{}, err
 	}
@@ -223,22 +220,6 @@ func randomDiscriminator() (uint16, error) {
 		return 0, err
 	}
 	return binary.LittleEndian.Uint16(b[:]) % 4096, nil
-}
-
-// randomPasscode is PaseClient.generateRandomPasscode: 27-bit candidates,
-// invalid ones rejected (no modulo bias), at most
-// MAX_PASSCODE_GENERATION_ATTEMPTS tries (PaseClient.ts:55-67).
-func randomPasscode() (uint32, error) {
-	var b [4]byte
-	for range maxPasscodeAttempts {
-		if _, err := rand.Read(b[:]); err != nil {
-			return 0, err
-		}
-		if p := binary.LittleEndian.Uint32(b[:]) & 0x07FF_FFFF; setup.IsValidPasscode(p) {
-			return p, nil
-		}
-	}
-	return 0, fmt.Errorf("client: no valid passcode in %d tries: the entropy source is broken", maxPasscodeAttempts)
 }
 
 // pakePasscodeVerifier is PaseClient.generatePakePasscodeVerifier: w0 as a

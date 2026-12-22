@@ -9,7 +9,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -1446,34 +1445,9 @@ func RandomDiscriminator() (uint16, error) {
 	return binary.BigEndian.Uint16(b[:]) & 0x0FFF, nil
 }
 
-// maxPasscodeDraws bounds the candidates of one [RandomPasscode]: about
-// three in four are valid, so running out means a broken random source.
-// matter.js packages/protocol/src/session/pase/PaseClient.ts:33 at effbe2151
-// (MAX_PASSCODE_GENERATION_ATTEMPTS).
-const maxPasscodeDraws = 100
-
-// RandomPasscode returns a passcode drawn uniformly from the valid ones
-// ([setup.IsValidPasscode]): 1..99999998 without the all-same-digit
-// values, 12345678 and 87654321. A candidate is 27 random bits, and one
-// that is not valid is drawn again, never reduced into the range: a
-// remainder would make the low values more likely. Mirrors matter.js
-// packages/protocol/src/session/pase/PaseClient.ts:55-67 at effbe2151
-// (generateRandomPasscode).
-func RandomPasscode() (uint32, error) { return drawPasscode(rand.Reader) }
-
-// drawPasscode is [RandomPasscode] on the random bytes of r.
-func drawPasscode(r io.Reader) (uint32, error) {
-	var b [4]byte
-	for range maxPasscodeDraws {
-		if _, err := io.ReadFull(r, b[:]); err != nil {
-			return 0, fmt.Errorf("rand passcode: %w", err)
-		}
-		if v := binary.BigEndian.Uint32(b[:]) & (1<<27 - 1); setup.IsValidPasscode(v) {
-			return v, nil
-		}
-	}
-	return 0, fmt.Errorf("bridge: random passcode: no valid one in %d draws", maxPasscodeDraws)
-}
+// RandomPasscode is [setup.RandomPasscode] on crypto/rand: every valid
+// passcode with the same probability.
+func RandomPasscode() (uint32, error) { return setup.RandomPasscode(rand.Reader) }
 
 // RandomSalt returns 32 random bytes for the Spake2+ Verifier — the
 // longest salt Matter §3.10.1.5 admits (16 to 32 bytes). Mirrors matter.js
