@@ -138,12 +138,11 @@ type pendingAnnouncement struct {
 	all      bool
 }
 
-// announceLocked collects what one turn of the program registers, by a timer
-// of no delay on the responder's clock (matter.js: the next macrotask), and
-// announces it together. A starting node has two records, commissionable and
-// operational, with most of their contents in common; like this each interface
-// gets one message. RFC 6762's rate limit does not apply to announcements
-// (MdnsServer.ts:216-221 at effbe2151). Caller holds r.mu.
+// announceLocked waits for the current turn of the program to end, by a timer
+// of no delay on the responder's clock (matter.js: the next macrotask). A
+// starting node registers two records that share most of their contents, and
+// peers get both in one message per interface. The one-second rule is not
+// asked (MdnsServer.ts:216-221 at effbe2151). Caller holds r.mu.
 func (r *Responder) announceLocked(keys []string, all bool) {
 	p := r.pending
 	if p == nil {

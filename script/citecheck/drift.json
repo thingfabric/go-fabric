@@ -1031,16 +1031,6 @@
     "occurrences": 0
   },
   {
-    "file": "examples/reference-bridge/unit_testing.go",
-    "line": 44,
-    "citation": "unit-testing-cluster.ts:66-70",
-    "resolved": "support/chip-testing/src/cert/unit-testing-cluster.ts",
-    "at": "effbe2151",
-    "identifier": "listLongOctetString",
-    "nearest": 105,
-    "occurrences": 1
-  },
-  {
     "file": "groups/groupcast_test.go",
     "line": 390,
     "citation": "GroupSession.ts:372-375",

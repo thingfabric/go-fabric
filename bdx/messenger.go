@@ -108,10 +108,11 @@ type Messenger struct {
 	waiting       context.CancelCauseFunc
 }
 
-// Cancel makes every call on this Messenger fail with reason, a waiting
-// [Messenger.Next] at once — all but [Messenger.SendError], by which the peer
-// is told. It is safe to call from any goroutine. The first reason stays, and
-// after our BlockEof there is nothing left to cancel.
+// Cancel ends the transfer from outside, on any goroutine, for instance when
+// the host stops it: a call in progress in [Messenger.Next] returns reason,
+// and so does every call after it. Only [Messenger.SendError] goes on working,
+// because the peer has yet to be told. A second Cancel, or one after our
+// BlockEof, does nothing.
 //
 // Mirrors matter.js packages/protocol/src/bdx/BdxMessenger.ts:90-108 at
 // effbe2151 (cancel, cancelReason, #throwIfCancelled).
@@ -204,8 +205,8 @@ func (m *Messenger) Next(ctx context.Context, expected ...MessageType) (MessageT
 				return 0, nil, err
 			}
 		}
-		// Read what is there first: it may be the peer's own error status,
-		// which says more than our cancel (BdxMessenger.ts:138-139).
+		// Not checked before the read: what the peer said last may be its own
+		// error (BdxMessenger.ts:138-139).
 		if r := m.cancelled(); r != nil {
 			return 0, nil, r
 		}

@@ -75,10 +75,9 @@ func singleComponentModel() *dtLookups {
 	)
 }
 
-// guardedRootModel gives RootNode a requirement that comes and goes with a
-// condition set from elsewhere: Asserter always sets Guarded,
-// DuplicateAsserter as long as it has a double
-// (RuntimeValidationTest.ts:99-141). Declarer is there for the singleton.
+// guardedRootModel is for conditions that change while the node runs: what
+// RootNode needs depends on Guarded, and Guarded on which asserters are in the
+// tree (RuntimeValidationTest.ts:99-141).
 func guardedRootModel() *dtLookups {
 	return syntheticModel(
 		&schema.DeviceTypeDefinition{Name: "Base", Classification: "base", Conditions: []schema.Condition{"Duplicate"}},

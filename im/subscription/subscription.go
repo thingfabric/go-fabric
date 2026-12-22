@@ -147,8 +147,8 @@ type Subscription struct {
 	keepAliveOwed bool
 }
 
-// CurrentSessionID is the operational session reports go out on. Ask each
-// time: the subscriber may have opened another one ([Manager.MoveSession]).
+// CurrentSessionID changes with [Manager.MoveSession], so do not keep the
+// answer.
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:217-219
 // at effbe2151 (the session getter).
 func (s *Subscription) CurrentSessionID() datatype.SessionID {
@@ -867,11 +867,10 @@ func (s *Subscription) selectsEvent(path im.ConcreteEventPath) bool {
 // the latest: matter.js ServerSubscription SEND_DELAY.
 const deferSendSlack = 50 * time.Millisecond
 
-// DeferReports puts the next report off by delay (matter.js
-// ServerSubscription.deferReports, for an InvokeRequest's DelayReportData). It
-// cannot starve the subscriber: a second deferral during the first can only
-// make it shorter, and the keep-alive due at the end of the send interval is
-// never put off.
+// DeferReports holds the next report back until now + delay, but not past a
+// deferral that runs already, nor past the end of the send interval, when a
+// keep-alive is due (matter.js ServerSubscription.deferReports, for an
+// InvokeRequest's DelayReportData).
 func (s *Subscription) DeferReports(now time.Time, delay time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -397,8 +397,8 @@ func (m *Manager) clearPending(source datatype.EndpointNumber, key string, only 
 	return true
 }
 
-// emitEstablished hands the resolution to the observers. The last one may have
-// gone since parkUnlessListened looked; then the entry goes dormant after all
+// emitEstablished asks parkUnlessListened once more, because resolving took
+// time and an observer may be gone, and then tells the observers
 // (#emitEstablished, BindingManager.ts:339-367).
 func (m *Manager) emitEstablished(it *item, res Resolution) {
 	if m.parkUnlessListened(it) {

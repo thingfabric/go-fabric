@@ -142,10 +142,10 @@ func (w *Watcher) Running() bool {
 	return w.running
 }
 
-// Check compares the interfaces at once and, while the Watcher runs, reports
-// the changed names to changed and returns them. It is for hosts the operating
-// system notifies (matter.js Network.checkInterfaces, Network.ts:174-186 at
-// effbe2151). A stopped Watcher compares nothing.
+// Check is for a host that hears of network changes from the operating system
+// and need not wait for the interval. The result has the changed names, which
+// changed gets too; it is nil while the Watcher is stopped (matter.js
+// Network.checkInterfaces, Network.ts:174-186 at effbe2151).
 func (w *Watcher) Check() []string {
 	w.checkMu.Lock()
 	defer w.checkMu.Unlock()

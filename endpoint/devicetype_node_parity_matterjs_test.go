@@ -61,9 +61,9 @@ func lightSwitch(f *fakeTree, parent *fakeEP, name string, servers, clients []da
 	return ep.client(clients...)
 }
 
-// lightingFeatureModel puts conformance on a feature requirement: OnOffLight's
-// for OnOff's Lighting (validation/DeviceTypeConformanceTest.ts:183-205).
-// Names it can use are OFFONLY and Wanted.
+// lightingFeatureModel is for the cases on a feature's conformance: OnOffLight
+// wants OnOff's Lighting under the given one
+// (validation/DeviceTypeConformanceTest.ts:183-205).
 func lightingFeatureModel(c schema.Conformance) *dtLookups {
 	return syntheticModel(
 		&schema.DeviceTypeDefinition{Name: "Base", Classification: "base"},
@@ -270,9 +270,8 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		wantKinds(t, f.check(std, ep))
 	})
 
-	// validation/DeviceTypeConformanceTest.ts:488-504. BatteryStorage needs
-	// components that are not there; what these would have to have is not
-	// reported.
+	// validation/DeviceTypeConformanceTest.ts:488-504: the violations name the
+	// components BatteryStorage misses, not what would have to be on them.
 	t.Run("does not report a component's requirements against the composing endpoint", func(t *testing.T) {
 		t.Parallel()
 		f, root := standardTree()

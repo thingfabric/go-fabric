@@ -43,10 +43,10 @@ func (r *Responder) SetInterfaceCheckInterval(d time.Duration) {
 	r.watch.SetInterval(d)
 }
 
-// CheckInterfaces makes the comparison at once, for a host the operating
-// system tells of a change (matter.js Network.checkInterfaces,
-// Network.ts:174-186 at effbe2151). It does nothing while no service is
-// published.
+// CheckInterfaces is [netwatch.Watcher.Check] for the responder: the host
+// calls it when the operating system reports a change (matter.js
+// Network.checkInterfaces, Network.ts:174-186 at effbe2151). Without a
+// published service it does nothing.
 func (r *Responder) CheckInterfaces() {
 	r.watch.Check()
 }

@@ -137,31 +137,30 @@ type RequestEncoding struct {
 	OmitFalseFlags bool
 }
 
-// FalseRequestFlagsOmittedFromRevision is the Interaction Model revision from
-// which peers read an absent SuppressResponse or TimedRequest as false, so
-// false need not be sent
+// FalseRequestFlagsOmittedFromRevision divides the peers: one of this
+// Interaction Model revision or a later one is sent no SuppressResponse and no
+// TimedRequest that is false, an older one gets them written out
 // (InteractionClientMessenger.FALSE_REQUEST_FLAGS_OMITTED_FROM_REVISION,
 // packages/protocol/src/interaction/InteractionMessenger.ts:1622 at
 // effbe2151).
 const FalseRequestFlagsOmittedFromRevision = 14
 
-// RequestFlagsForSending decides whether a request states its flags when they
-// are false. It omits them for a peer that is known to understand that — this
-// module's [MatterInteractionModelRevision] and peerRevision both at least
-// [FalseRequestFlagsOmittedFromRevision] — and when the caller insists
-// (omitFalseFlags). A group has many members and no known revision, so group
+// RequestFlagsForSending saves two booleans in a request where the peer reads
+// their absence as false. That is certain from
+// [FalseRequestFlagsOmittedFromRevision] on, on both sides; omitFalseFlags
+// claims it without looking. In a group nobody's revision is known, so group
 // requests keep them. Every client sender of an Invoke or Write takes its
 // group requests — the Write before it is chunked, so chunk sizes and sent
 // bytes agree. One sender does not yet: the OTA requestor's invokes
 // (bridge.PeerSession.Invoke, bridge/ota_provider_link.go) write the zero
-// encoding, equal on the wire
-// while this module's revision is below 14, and must take the rule when
-// the revision is raised (TestRequestFlagsForSendingParityMatterJS fails
-// then). Mirrors matter.js InteractionClientMessenger.requestFlagsForSending
+// encoding, equal on the wire while this module's revision is below 14, and
+// must take the rule when the revision is raised
+// (TestRequestFlagsForSendingParityMatterJS fails then). Mirrors matter.js
+// InteractionClientMessenger.requestFlagsForSending
 // (packages/protocol/src/interaction/InteractionMessenger.ts:1640-1664 at
-// effbe2151, the rule :1647-1651), whose own revision is a defaulted
-// parameter only tests set (:1645). With this module's revision (12) only
-// omitFalseFlags omits.
+// effbe2151, the rule :1647-1651), whose own revision is a defaulted parameter
+// only tests set (:1645). With this module's revision (12) only omitFalseFlags
+// omits.
 func RequestFlagsForSending(omitFalseFlags, group bool, peerRevision uint16) RequestEncoding {
 	return requestFlagsForSending(omitFalseFlags, group, peerRevision, uint16(MatterInteractionModelRevision))
 }

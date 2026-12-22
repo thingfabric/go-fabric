@@ -69,10 +69,10 @@ func (s *PeerSchedule) NextCheckInDue() (t time.Time, ok bool) {
 // (IcdPeerSchedule.ts:61-63).
 func (s *PeerSchedule) IdleWindow() time.Duration { return s.timings.IdleModeDuration + CheckInMargin }
 
-// NoteCheckIn records a Check-In. A threshold the Check-In carried is newer
-// than the one in the timings and used instead. The peer then stays active for
-// ActiveModeDuration or for the threshold, the longer one; adding them up, a
-// possible reading of the specification, is not what chip does. Mirrors
+// NoteCheckIn is for a Check-In, the sign that the peer has just woken: it is
+// active for ActiveModeDuration, or for its threshold if that is longer. chip
+// does not add the two up, though the specification could be read so. The
+// threshold is the Check-In's own if it had one. Mirrors
 // IcdPeerSchedule.ts:66-70.
 func (s *PeerSchedule) NoteCheckIn(now time.Time, threshold *time.Duration) {
 	t := s.timings.ActiveModeThreshold

@@ -633,8 +633,8 @@ func (m *demoElectricalMeter) testEventTrigger(ctx context.Context, trigger uint
 	return true
 }
 
-// fakeReadingsEndpointMask is where a trigger names its endpoint; none, 0, is
-// all of them.
+// fakeReadingsEndpointMask cuts the endpoint out of a trigger code; the
+// readings are started on every endpoint if that leaves 0.
 // Mirrors matter.js support/chip-testing/src/cluster/FakeElectricalReadingsHandler.ts:13-14
 // at effbe2151 (TRIGGER_ENDPOINT_MASK).
 const fakeReadingsEndpointMask = contract.TestEventTriggerEndpointMask
