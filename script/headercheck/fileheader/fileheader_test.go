@@ -27,9 +27,9 @@ func testNotices(t *testing.T) Notices {
 		"matter.js\tpackages/protocol/src/session/GroupSession.ts\t2022-2023 Project CHIP Authors\n" +
 		"matter.js\tpackages/protocol/src/dcl/DclConfig.ts\t2026 Matter.js Authors\n" +
 		"matter.js\tpackages/protocol/test/groups/FabricGroupsManagerTest.ts\t2022-2023 Project CHIP Authors\n" +
-		"connectedhomeip\tsrc/a.cpp\t2023-2025 Project CHIP Authors\n" +
-		"connectedhomeip\tsrc/b.cpp\t2021 Project CHIP Authors\n" +
-		"connectedhomeip\tsrc/c.cpp\tnone\n" +
+		"connectedhomeip\tsrc/a-cpp\t2023-2025 Project CHIP Authors\n" +
+		"connectedhomeip\tsrc/b-cpp\t2021 Project CHIP Authors\n" +
+		"connectedhomeip\tsrc/c-cpp\tnone\n" +
 		"matterjs-server\t*\t2025-2026 Open Home Foundation\n" +
 		"zigbee-herdsman-converters\t*\t2018 Koen Kanters\naioesphomeapi\t*\t2018 Otto Winter\n")
 	if err != nil {
@@ -67,11 +67,11 @@ func TestWant(t *testing.T) {
 		{"a test file", "a/x_test.go", "The cases of FabricGroupsManagerTest.ts.", derivedFrom("matter.js, " + chipped)},
 		{"a test file beside another file", "a/x_test.go", "After FabricGroupsManagerTest.ts and XServer.ts.", derivedFrom("matter.js, Copyright 2022-2026 Matter.js Authors, " + chipped)},
 		{"a listed file", "a/l.go", "Own.", derivedFrom("matter.js, " + chipped)},
-		{"connectedhomeip", "a/a.go", "A port of connectedhomeip src/a.cpp.", derivedFrom("connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0")},
-		{"two of its files", "a/ab.go", "A port of connectedhomeip src/a.cpp.", derivedFrom("connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0")},
-		{"one without a notice", "a/c.go", "A port of connectedhomeip src/c.cpp.", derivedFrom("connectedhomeip, Copyright Project CHIP Authors, Apache-2.0")},
-		{"one without a row", "a/none.go", "A port of connectedhomeip src/a.cpp.", ""},
-		{"one without a notices row", "a/gone.go", "A port of connectedhomeip src/gone.cpp.", ""},
+		{"connectedhomeip", "a/a.go", "A port of connectedhomeip src/a-cpp.", derivedFrom("connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0")},
+		{"two of its files", "a/ab.go", "A port of connectedhomeip src/a-cpp.", derivedFrom("connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0")},
+		{"one without a notice", "a/c.go", "A port of connectedhomeip src/c-cpp.", derivedFrom("connectedhomeip, Copyright Project CHIP Authors, Apache-2.0")},
+		{"one without a row", "a/none.go", "A port of connectedhomeip src/a-cpp.", ""},
+		{"one without a notices row", "a/gone.go", "A port of connectedhomeip src/gone-cpp.", ""},
 		{"an MIT project", "a/x.go", "A port of aioesphomeapi's api.proto.", derivedFrom("aioesphomeapi, Copyright 2018 Otto Winter, MIT")},
 		{
 			"a table by its origin", "a/x.go", "A port of matter.js X.ts, which takes it from zigbee-herdsman-converters src/x.ts.",
@@ -84,7 +84,7 @@ func TestWant(t *testing.T) {
 	} {
 		tree := newTree("", nil, carried)
 		tree.notices = testNotices(t)
-		tree.chip = CHIPSources{"a/a.go": {"src/a.cpp"}, "a/ab.go": {"src/a.cpp", "src/b.cpp"}, "a/c.go": {"src/c.cpp"}, "a/gone.go": {"src/gone.cpp"}}
+		tree.chip = CHIPSources{"a/a.go": {"src/a-cpp"}, "a/ab.go": {"src/a-cpp", "src/b-cpp"}, "a/c.go": {"src/c-cpp"}, "a/gone.go": {"src/gone-cpp"}}
 		tree.add(tc.file, []byte(head+"// "+tc.text+"\n\npackage a\n"))
 		got, err := tree.Want(tc.file)
 		if got != tc.want || (err != nil) != (tc.want == "") {
@@ -127,16 +127,16 @@ func TestNotices(t *testing.T) {
 	const usual, chip = "// Copyright 2022-2026 Matter.js Authors\n", "// Copyright (c) 2025 Project CHIP Authors\n"
 	heads := [SourceCount]map[string]string{
 		MatterJS:         {"a.ts": usual, "b.ts": usual, "c.ts": chip, "d.ts": "x"},
-		CHIP:             {"a.cpp": chip, "b.cpp": "x", "c.cpp": chip},
+		CHIP:             {"a-cpp": chip, "b-cpp": "x", "c-cpp": chip},
 		MatterJSServer:   {"a.ts": "// Copyright 2025 Open Home Foundation\n"},
 		ZigbeeConverters: {ZigbeeConverters.LicenceFile(): "MIT License\n\nCopyright (c) 2018 Koen Kanters\n"},
 	}
-	n, err := CollectNotices(heads, []string{"a.cpp", "b.cpp", "gone.cpp"})
-	if err == nil || !strings.Contains(err.Error(), "gone.cpp") {
+	n, err := CollectNotices(heads, []string{"a-cpp", "b-cpp", "gone-cpp"})
+	if err == nil || !strings.Contains(err.Error(), "gone-cpp") {
 		t.Errorf("a source file that is not there gives %v", err)
 	}
 	const want = "matter.js\t*\t2022-2026 Matter.js Authors\nmatter.js\tc.ts\t2025 Project CHIP Authors\n" +
-		"connectedhomeip\ta.cpp\t2025 Project CHIP Authors\nconnectedhomeip\tb.cpp\tnone\nmatterjs-server\t*\t2025 Open Home Foundation\n" +
+		"connectedhomeip\ta-cpp\t2025 Project CHIP Authors\nconnectedhomeip\tb-cpp\tnone\nmatterjs-server\t*\t2025 Open Home Foundation\n" +
 		"zigbee-herdsman-converters\t*\t2018 Koen Kanters\naioesphomeapi\t*\tnone\n"
 	if _, rows, _ := strings.Cut(n.Text(), "\n"); rows != want {
 		t.Errorf("collected\n%s\nwant\n%s", rows, want)

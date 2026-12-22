@@ -253,8 +253,8 @@ func TestOverlapEndToEnd(t *testing.T) {
 	check("notices the sources no longer state", false, `2022-2025 Matter.js Authors" is not what the sources state`, `2022-2026 Matter.js Authors" is missing`)
 	check("the update writes them", true)
 	check("written", false)
-	put(fileheader.CHIPFile, "a/a.go\tsrc/gone.cpp\n")
-	check("a connectedhomeip file that is not there", false, "connectedhomeip has no src/gone.cpp")
+	put(fileheader.CHIPFile, "a/a.go\tsrc/gone-cpp\n")
+	check("a connectedhomeip file that is not there", false, "connectedhomeip has no src/gone-cpp")
 
 	dirs[fileheader.CHIP] = filepath.Join(root, "missing")
 	if err := runOverlap(&bytes.Buffer{}, root, dirs, false); !errors.Is(err, errEnv) {
