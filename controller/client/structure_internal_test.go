@@ -280,6 +280,40 @@ func TestStructureTree(t *testing.T) {
 	}
 }
 
+// TestStructureInstallsInTheOrderTheListsArrived: the parts of two owners
+// are installed in the order their owners' PartsLists first arrived, not by
+// number; a list reported again keeps its place.
+func TestStructureInstallsInTheOrderTheListsArrived(t *testing.T) {
+	t.Parallel()
+	n, rec, _ := testNode(t, &MemoryStore{})
+	desc := []uint32{uint32(descriptor.ClusterID)}
+	light := []uint64{dtOnOffLight}
+	installed := func(b *report) []string {
+		n.apply(wildcard, &b.r, true)
+		return slices.DeleteFunc(rec.take(), func(s string) bool { return !strings.HasPrefix(s, "endpoint ") })
+	}
+	b := &report{}
+	b.endpoint(0, []uint64{dtRootNode}, desc, 1, 2, 3).endpoint(3, light, desc).endpoint(1, light, desc).endpoint(2, light, desc)
+	if got, want := installed(b), []string{"endpoint 1", "endpoint 2", "endpoint 3"}; !slices.Equal(got, want) {
+		t.Fatalf("installed %v, want %v", got, want)
+	}
+	// Parts the root names follow the root's list, the oldest.
+	b = &report{}
+	b.endpoint(0, []uint64{dtRootNode}, desc, 1, 2, 3, 10, 20, 30)
+	b.endpoint(2, light, desc, 20).endpoint(1, light, desc, 10).endpoint(3, light, desc, 30)
+	b.endpoint(10, light, desc).endpoint(20, light, desc).endpoint(30, light, desc)
+	if got, want := installed(b), []string{"endpoint 10", "endpoint 20", "endpoint 30"}; !slices.Equal(got, want) {
+		t.Fatalf("installed %v, want %v", got, want)
+	}
+	// Parts the root does not name follow their owners' lists, 3, 1, 2.
+	b = &report{}
+	b.endpoint(2, light, desc, 20, 21).endpoint(1, light, desc, 10, 11).endpoint(3, light, desc, 30, 31)
+	b.endpoint(11, light, desc).endpoint(21, light, desc).endpoint(31, light, desc)
+	if got, want := installed(b), []string{"endpoint 31", "endpoint 11", "endpoint 21"}; !slices.Equal(got, want) {
+		t.Fatalf("installed %v, want %v", got, want)
+	}
+}
+
 // TestStructureUnknownCompositionWaits: a part whose claimant has not
 // reported its device types waits (:1374-1376) until it does.
 func TestStructureUnknownCompositionWaits(t *testing.T) {
