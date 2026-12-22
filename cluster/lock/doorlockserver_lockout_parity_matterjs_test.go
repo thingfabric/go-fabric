@@ -7,12 +7,13 @@
 // UserCodeTemporaryDisableTime and the attempt count, on
 // setUpScheduledLock (doorlockserver_harness_test.go).
 //
-// "measures the lockout on the monotonic clock" (:1457-1471 at effbe2151) is not
-// ported: it steps MockTime's wall clock alone and expects the lockout to
-// hold, but clocktest.Fake has one reading, so a step moves the lockout's
-// deadline reading as well. The server compares time.Time values, which
-// clock.System carries with a monotonic reading — the matter.js behaviour
-// in production, which no Go test clock can step apart.
+// "measures the lockout on the monotonic clock"
+// (DoorLockServerTest.ts:1457-1471 at effbe2151) is not ported: it steps
+// MockTime's wall clock alone and expects the lockout to hold, but
+// clocktest.Fake has one reading, so a step moves the lockout's deadline
+// reading as well. The server compares time.Time values, which clock.System
+// carries with a monotonic reading — the matter.js behaviour in production,
+// which no Go test clock can step apart.
 
 package lock_test
 

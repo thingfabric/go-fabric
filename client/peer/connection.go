@@ -453,11 +453,10 @@ func (c *connection) run() {
 		return
 	}
 	defer slot.Close()
-	result := make(chan bool, 1)
 	p.mu.Lock()
 	p.connectionInitiatedAt = p.set.clock.Now()
 	p.mu.Unlock()
-	p.status.Connecting(result)
+	settle := p.status.Connecting()
 
 	changes := p.service.AddressChanges(c.ctx)
 	c.goWork(c.scheduleAttempts)
@@ -497,7 +496,7 @@ func (c *connection) run() {
 		p.status.SetReachable(true)
 	}
 	c.cancel()
-	result <- len(p.Sessions()) > 0
+	settle(len(p.Sessions()) > 0, nil)
 	c.workers.Wait()
 }
 

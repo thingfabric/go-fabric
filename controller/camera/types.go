@@ -12,20 +12,21 @@ import (
 // The quirks of tested cameras that this package works around, each a named
 // constant so the workaround is found by its name.
 const (
-	// keyFrameIntervalMS is the only key frame interval a tested camera
-	// accepted in raw VideoStreamAllocate probes (2000, 3000, 3999, 5000 and
-	// 8000 were refused with DynamicConstraintError); the reference camera
-	// app uses it for every stream. Mirrors matterjs-server
-	// packages/ws-controller/src/camera/streamPolicy.ts:22-26 at 0bd06f2. The
-	// limitation is docs/CAMERA_LIMITATIONS.md:91 of matterjs-server
-	// ("key frame intervals other than 4000 ms").
+	// keyFrameIntervalMS is the key frame interval of the reference camera
+	// app, and the one value a camera took in tests with raw
+	// VideoStreamAllocate requests: 2000, 3000, 3999, 5000 and 8000 got a
+	// DynamicConstraintError.
+	// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:22-26
+	// at 0bd06f2. The limitation is docs/CAMERA_LIMITATIONS.md:91 of
+	// matterjs-server ("key frame intervals other than 4000 ms").
 	keyFrameIntervalMS = 4000
 
-	// defaultMaxFrameRate is the frame rate ceiling when the caller states
-	// no max_frame_rate: a tested camera accepted 640x480 at 90 fps and sent
-	// black video. Mirrors matterjs-server
-	// packages/ws-controller/src/camera/streamPolicy.ts:28-32 at 0bd06f2. The
-	// limitation is docs/CAMERA_LIMITATIONS.md:88 of matterjs-server.
+	// defaultMaxFrameRate caps the frame rate of a request without
+	// max_frame_rate, since cameras also accept rates they cannot encode: in a
+	// test, 640x480 at 90 fps gave a black picture.
+	// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:28-32
+	// at 0bd06f2. The limitation is docs/CAMERA_LIMITATIONS.md:88 of
+	// matterjs-server.
 	defaultMaxFrameRate = 30
 
 	// currentSessionsStreamIDsTrusted is false: a tested camera reported
@@ -66,17 +67,18 @@ func (r resolution) fitsUnder(ceiling resolution) bool {
 	return r.width <= ceiling.width && r.height <= ceiling.height
 }
 
-// resolutionTarget is a size a caller wants: at least one side is stated,
-// and 0 is a side not stated (the command boundary admits no 0). Mirrors
-// matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:19-20 at
-// 0bd06f2.
+// resolutionTarget is the size asked for, by width, height or both; 0 is a
+// side not stated (the command boundary admits no 0).
+// Mirrors matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:19-20
+// at 0bd06f2.
 type resolutionTarget struct {
 	width, height int
 }
 
-// overlayFlag is an overlay flag that may be unstated: an absent field is
-// "not stated", which is not the same as off. Mirrors matterjs-server
-// packages/ws-controller/src/camera/overlayPolicy.ts:9-13 at 0bd06f2.
+// overlayFlag is an overlay flag with three states: on, off, and unstated for
+// a field that is absent.
+// Mirrors matterjs-server packages/ws-controller/src/camera/overlayPolicy.ts:9-13
+// at 0bd06f2.
 type overlayFlag uint8
 
 // The three states of an overlay flag.
@@ -109,10 +111,11 @@ type videoEnvelope struct {
 	keyFrameInterval int
 }
 
-// videoBudgetNarrowing holds each ceiling of a request's first window that
-// the encoder budget made the request give up; a zero field gave up
-// nothing. Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraTypes.ts:35-39 at 0bd06f2.
+// videoBudgetNarrowing says what the request lost to the encoder budget: the
+// ceilings its first window had before it was made smaller; a zero field gave
+// up nothing.
+// Mirrors matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:35-39
+// at 0bd06f2.
 type videoBudgetNarrowing struct {
 	maxFrameRate  int
 	maxResolution resolution
@@ -162,11 +165,12 @@ type allocatedAudioStream struct {
 	referenceCount int
 }
 
-// allocatedSnapshotStream is a snapshot stream the camera reports. Its
-// overlays are not a promise: §11.2.8.8.6 lets a camera use the source
-// video stream's setting instead when no hardware encoder is involved.
-// Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraTypes.ts:76-94 at 0bd06f2.
+// allocatedSnapshotStream is a snapshot stream the camera reports. Its frames
+// can have other overlays than overlays says: without a hardware encoder a
+// camera may give them those of the video stream they are taken from
+// (§11.2.8.8.6).
+// Mirrors matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:76-94
+// at 0bd06f2.
 type allocatedSnapshotStream struct {
 	overlays         overlayBounds
 	snapshotStreamID uint16
@@ -175,13 +179,13 @@ type allocatedSnapshotStream struct {
 	maxResolution    resolution
 	quality          int
 	referenceCount   int
-	// frameRate is the rate this stream reserves in the encoded-pixel
-	// budget (§11.2.6.13.3).
+	// frameRate is the frames per second the encoded-pixel budget is charged
+	// with for this stream (§11.2.6.13.3).
 	frameRate int
-	// encodedPixels: the stream counts in the camera's encoded pixel rate
-	// (§11.2.6.13.8).
+	// encodedPixels: the stream takes a share of the camera's encoded pixel
+	// rate (§11.2.6.13.8).
 	encodedPixels bool
-	// hardwareEncoder: the stream uses one of the camera's
+	// hardwareEncoder: the stream occupies an encoder, of which the camera has
 	// MaxConcurrentEncoders (§11.2.6.13.9).
 	hardwareEncoder bool
 }
@@ -199,16 +203,15 @@ const (
 	endPeer sessionEndCause = "peer"
 	// endOtherConnection: another connection ended the session.
 	endOtherConnection sessionEndCause = "other_connection"
-	// endCameraRestarted: the camera restarted, or gave the session's id
-	// to a new session.
+	// endCameraRestarted: the camera restarted, or a newer session has the id.
 	endCameraRestarted sessionEndCause = "camera_restarted"
 	// endCameraDropped: the session is gone from CurrentSessions without
 	// an End.
 	endCameraDropped sessionEndCause = "camera_dropped"
-	// endNodeRemoved: the node was removed from the fabric.
+	// endNodeRemoved: the controller removed the camera's node.
 	endNodeRemoved sessionEndCause = "node_removed"
-	// endReleased: this controller ended it for its closing owner or at
-	// shutdown.
+	// endReleased: the controller ended the session itself, when its owner
+	// closed or at shutdown.
 	endReleased sessionEndCause = "released"
 	// endSignalOverflow: this controller ended it because its host let the
 	// session's signals pile up past the mailbox's bounds (review II,

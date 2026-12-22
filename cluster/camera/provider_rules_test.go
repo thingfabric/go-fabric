@@ -75,6 +75,10 @@ func TestProviderConfig(t *testing.T) {
 	}
 }
 
+// TestSolicitOfferRules holds chip's HandleSolicitOffer
+// (WebRTCTransportProviderCluster.cpp:660-905 at 043d5633) with
+// ICEServersFollowsSpecConstraints (:132-208), CheckPrivacyModes (:464-509),
+// ValidateStreamID and ValidateStreams (:561-656).
 func TestSolicitOfferRules(t *testing.T) {
 	ctx := peer(1, 0x55)
 	usage := wpdef.StreamUsageLiveView
@@ -87,37 +91,37 @@ func TestSolicitOfferRules(t *testing.T) {
 		utc     bool
 		want    contract.Status
 	}{
-		{"unknown usage", nil, solicit(4), true, contract.StatusConstraintError},                                                                                                            // :665-669
-		{"no stream field", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.VideoStreamId = nil }), true, contract.StatusInvalidCommand},                                         // :672-677
-		{"eleven ICE servers", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { s := make([]wpdef.ICEServerStruct, 11); r.IceServers = &s }), true, contract.StatusConstraintError}, // :143
-		{"eleven URLs", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.IceServers = &[]wpdef.ICEServerStruct{{Urls: urls(11)}} }), true, contract.StatusConstraintError},        // :157
+		{"unknown usage", nil, solicit(4), true, contract.StatusConstraintError},
+		{"no stream field", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.VideoStreamId = nil }), true, contract.StatusInvalidCommand},
+		{"eleven ICE servers", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { s := make([]wpdef.ICEServerStruct, 11); r.IceServers = &s }), true, contract.StatusConstraintError},
+		{"eleven URLs", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.IceServers = &[]wpdef.ICEServerStruct{{Urls: urls(11)}} }), true, contract.StatusConstraintError},
 		{"long URL", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) {
 			r.IceServers = &[]wpdef.ICEServerStruct{{Urls: []string{strings.Repeat("u", 2001)}}}
-		}), true, contract.StatusConstraintError}, // :165
-		{"long username", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.IceServers = &[]wpdef.ICEServerStruct{{Username: str(509)}} }), true, contract.StatusConstraintError},     // :181
-		{"long credential", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.IceServers = &[]wpdef.ICEServerStruct{{Credential: str(513)}} }), true, contract.StatusConstraintError}, // :188
+		}), true, contract.StatusConstraintError},
+		{"long username", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.IceServers = &[]wpdef.ICEServerStruct{{Username: str(509)}} }), true, contract.StatusConstraintError},
+		{"long credential", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.IceServers = &[]wpdef.ICEServerStruct{{Credential: str(513)}} }), true, contract.StatusConstraintError},
 		{"CAID 65535", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) {
 			c := uint16(65535)
 			r.IceServers = &[]wpdef.ICEServerStruct{{Caid: &c}}
-		}), true, contract.StatusConstraintError}, // :195
-		{"long policy", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.IceTransportPolicy = str(17) }), true, contract.StatusConstraintError},      // :700-707
-		{"hard privacy", func(f *fakeStreams) { f.hard = true }, solicit(usage), true, contract.StatusInvalidInState},                                          // :477
-		{"soft livestream privacy", func(f *fakeStreams) { f.softLive = true }, solicit(usage), true, contract.StatusInvalidInState},                           // :491
-		{"soft recording privacy", func(f *fakeStreams) { f.softRec = true }, solicit(wpdef.StreamUsageRecording), true, contract.StatusInvalidInState},        // :505
-		{"usage not prioritised", nil, solicit(wpdef.StreamUsageAnalysis), true, contract.StatusDynamicConstraintError},                                        // :718-723
-		{"lists and ids", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.VideoStreams = &[]uint16{1} }), true, contract.StatusInvalidCommand},      // :727-732
-		{"null id without streams", func(f *fakeStreams) { f.videos = nil }, solicit(usage), true, contract.StatusInvalidInState},                              // :581
-		{"unknown video id", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.VideoStreamId = nv(9) }), true, contract.StatusDynamicConstraintError}, // :595
-		{"unknown audio id", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.AudioStreamId = nv(9) }), true, contract.StatusDynamicConstraintError}, // :595
+		}), true, contract.StatusConstraintError},
+		{"long policy", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.IceTransportPolicy = str(17) }), true, contract.StatusConstraintError},
+		{"hard privacy", func(f *fakeStreams) { f.hard = true }, solicit(usage), true, contract.StatusInvalidInState},
+		{"soft livestream privacy", func(f *fakeStreams) { f.softLive = true }, solicit(usage), true, contract.StatusInvalidInState},
+		{"soft recording privacy", func(f *fakeStreams) { f.softRec = true }, solicit(wpdef.StreamUsageRecording), true, contract.StatusInvalidInState},
+		{"usage not prioritised", nil, solicit(wpdef.StreamUsageAnalysis), true, contract.StatusDynamicConstraintError},
+		{"lists and ids", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.VideoStreams = &[]uint16{1} }), true, contract.StatusInvalidCommand},
+		{"null id without streams", func(f *fakeStreams) { f.videos = nil }, solicit(usage), true, contract.StatusInvalidInState},
+		{"unknown video id", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.VideoStreamId = nv(9) }), true, contract.StatusDynamicConstraintError},
+		{"unknown audio id", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.AudioStreamId = nv(9) }), true, contract.StatusDynamicConstraintError},
 		{"list without streams", func(f *fakeStreams) { f.audios = nil }, solicit(usage, func(r *wpdef.SolicitOfferRequest) {
 			r.VideoStreamId, r.AudioStreams = nil, &[]uint16{3}
-		}), true, contract.StatusInvalidInState}, // :631
-		{"duplicate in list", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.VideoStreamId, r.VideoStreams = nil, &[]uint16{1, 1} }), true, contract.StatusAlreadyExists},        // :640
-		{"unknown in list", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.VideoStreamId, r.VideoStreams = nil, &[]uint16{1, 7} }), true, contract.StatusDynamicConstraintError}, // :651
+		}), true, contract.StatusInvalidInState},
+		{"duplicate in list", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.VideoStreamId, r.VideoStreams = nil, &[]uint16{1, 1} }), true, contract.StatusAlreadyExists},
+		{"unknown in list", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) { r.VideoStreamId, r.VideoStreams = nil, &[]uint16{1, 7} }), true, contract.StatusDynamicConstraintError},
 		{"turns without UTCTime", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) {
 			r.IceServers = &[]wpdef.ICEServerStruct{{Urls: []string{"turns:relay.example:5349"}}}
-		}), false, contract.StatusInvalidInState}, // :554
-		{"usage not supported", func(f *fakeStreams) { f.supported = []csdef.StreamUsageEnum{recording} }, solicit(usage), true, contract.StatusDynamicConstraintError}, // :799-804
+		}), false, contract.StatusInvalidInState},
+		{"usage not supported", func(f *fakeStreams) { f.supported = []csdef.StreamUsageEnum{recording} }, solicit(usage), true, contract.StatusDynamicConstraintError},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -135,6 +139,8 @@ func TestSolicitOfferRules(t *testing.T) {
 	}
 }
 
+// TestSolicitOfferSession holds the session of chip's HandleSolicitOffer
+// (WebRTCTransportProviderCluster.cpp:660-905 at 043d5633).
 func TestSolicitOfferSession(t *testing.T) {
 	p, m := newProvider(t, cameraStreams())
 	ctx := peer(1, 0x55)
@@ -142,9 +148,11 @@ func TestSolicitOfferSession(t *testing.T) {
 	resp, err := p.MatterInvoke(ctx, wpdef.CmdSolicitOffer, solicit(wpdef.StreamUsageLiveView))
 	wantCode(t, "solicit", statusOf(err), contract.StatusSuccess)
 	r := resp.(wpdef.SolicitOfferResponse)
-	// The first id is 0 (:435-440); the null VideoStreamID auto-selects
-	// the LiveView stream (camera-av-stream-manager.cpp:88-103) and the
-	// response carries it (:890-894).
+	// The first id is 0 (GenerateSessionId,
+	// WebRTCTransportProviderCluster.cpp:435-462); the null VideoStreamID
+	// auto-selects the LiveView stream (camera-av-stream-manager.cpp:88-103)
+	// and the response carries it
+	// (WebRTCTransportProviderCluster.cpp:889-893).
 	if r.WebRtcSessionId != 0 || !r.DeferredOffer || r.VideoStreamId == nil || r.VideoStreamId.Value != 1 || r.AudioStreamId != nil {
 		t.Fatalf("response %+v", r)
 	}
@@ -166,9 +174,11 @@ func TestSolicitOfferSession(t *testing.T) {
 	}
 	m.err = spec.Errorf(contract.StatusBusy, "standby")
 	_, err = p.MatterInvoke(ctx, wpdef.CmdSolicitOffer, solicit(wpdef.StreamUsageLiveView))
-	wantCode(t, "port status", statusOf(err), contract.StatusBusy) // :868-872
+	wantCode(t, "port status", statusOf(err), contract.StatusBusy)
 }
 
+// TestProvideOfferRules holds chip's HandleProvideOffer
+// (WebRTCTransportProviderCluster.cpp:908-1226 at 043d5633).
 func TestProvideOfferRules(t *testing.T) {
 	ctx := peer(1, 0x55)
 	usage := wpdef.StreamUsageLiveView
@@ -182,27 +192,27 @@ func TestProvideOfferRules(t *testing.T) {
 	}
 	p, m := newProvider(t, cameraStreams())
 	_, err := p.MatterInvoke(ctx, wpdef.CmdProvideOffer, newOffer(func(r *wpdef.ProvideOfferRequest) { u := wpdef.StreamUsageEnum(9); r.StreamUsage = &u }))
-	wantCode(t, "unknown usage", statusOf(err), contract.StatusConstraintError) // :923-927
+	wantCode(t, "unknown usage", statusOf(err), contract.StatusConstraintError)
 	_, err = p.MatterInvoke(ctx, wpdef.CmdProvideOffer, newOffer(func(r *wpdef.ProvideOfferRequest) { r.VideoStreamId = nil }))
-	wantCode(t, "no stream field", statusOf(err), contract.StatusInvalidCommand) // :930-935
+	wantCode(t, "no stream field", statusOf(err), contract.StatusInvalidCommand)
 	_, err = p.MatterInvoke(ctx, wpdef.CmdProvideOffer, newOffer(func(r *wpdef.ProvideOfferRequest) { r.StreamUsage = nil }))
 	wantCode(t, "new session without usage", statusOf(err), contract.StatusInvalidCommand)
 	_, err = p.MatterInvoke(ctx, wpdef.CmdProvideOffer, newOffer(func(r *wpdef.ProvideOfferRequest) { r.WebRtcSessionId = spec.ValueOf[uint16](7) }))
-	wantCode(t, "unknown session", statusOf(err), contract.StatusNotFound) // :986
+	wantCode(t, "unknown session", statusOf(err), contract.StatusNotFound)
 	_, err = p.MatterInvoke(ctx, wpdef.CmdProvideOffer, newOffer(func(r *wpdef.ProvideOfferRequest) { u := wpdef.StreamUsageAnalysis; r.StreamUsage = &u }))
-	wantCode(t, "not prioritised", statusOf(err), contract.StatusDynamicConstraintError) // :1061
+	wantCode(t, "not prioritised", statusOf(err), contract.StatusDynamicConstraintError)
 	_, err = p.MatterInvoke(ctx, wpdef.CmdProvideOffer, newOffer(func(r *wpdef.ProvideOfferRequest) { r.VideoStreams = &[]uint16{1} }))
-	wantCode(t, "lists and ids", statusOf(err), contract.StatusInvalidCommand) // :1070
+	wantCode(t, "lists and ids", statusOf(err), contract.StatusInvalidCommand)
 	f := cameraStreams()
 	f.supported = nil
 	q, _ := newProvider(t, f)
 	_, err = q.MatterInvoke(ctx, wpdef.CmdProvideOffer, newOffer())
-	wantCode(t, "cannot provide", statusOf(err), contract.StatusResourceExhausted) // :1118
+	wantCode(t, "cannot provide", statusOf(err), contract.StatusResourceExhausted)
 	f = cameraStreams()
 	f.hard = true
 	q, _ = newProvider(t, f)
 	_, err = q.MatterInvoke(ctx, wpdef.CmdProvideOffer, newOffer())
-	wantCode(t, "privacy", statusOf(err), contract.StatusInvalidInState) // :1054
+	wantCode(t, "privacy", statusOf(err), contract.StatusInvalidInState)
 
 	resp, err := p.MatterInvoke(ctx, wpdef.CmdProvideOffer, newOffer())
 	wantCode(t, "offer", statusOf(err), contract.StatusSuccess)
@@ -211,7 +221,8 @@ func TestProvideOfferRules(t *testing.T) {
 		t.Fatalf("offer %+v", a)
 	}
 	// A re-offer keeps the id and takes the deprecated id as named
-	// (:990-1012); it skips the privacy and stream checks.
+	// (WebRTCTransportProviderCluster.cpp:990-1012); it skips the privacy and
+	// stream checks.
 	_, err = p.MatterInvoke(ctx, wpdef.CmdProvideOffer, newOffer(func(r *wpdef.ProvideOfferRequest) {
 		r.WebRtcSessionId, r.StreamUsage, r.OriginatingEndpointId, r.VideoStreamId = spec.ValueOf(id), nil, nil, nv(2)
 	}))
@@ -241,7 +252,8 @@ func TestProvideOfferRules(t *testing.T) {
 	if a := m.offers[3]; a.VideoStreams == nil || !slices.Equal(*a.VideoStreams, []uint16{1}) || a.AudioStreams == nil || !slices.Equal(*a.AudioStreams, []uint16{3}) {
 		t.Fatalf("re-offer of audio %+v, want the session's video too", a)
 	}
-	// Another peer's re-offer of the session is NOT_FOUND (:414-433).
+	// Another peer's re-offer of the session is NOT_FOUND
+	// (WebRTCTransportProviderCluster.cpp:414-433).
 	_, err = p.MatterInvoke(peer(1, 0x66), wpdef.CmdProvideOffer, newOffer(func(r *wpdef.ProvideOfferRequest) { r.WebRtcSessionId = spec.ValueOf(id) }))
 	wantCode(t, "other peer", statusOf(err), contract.StatusNotFound)
 	if len(p.Sessions()) != 1 {
@@ -249,6 +261,9 @@ func TestProvideOfferRules(t *testing.T) {
 	}
 }
 
+// TestSignallingRules holds chip's HandleProvideAnswer,
+// HandleProvideICECandidates and HandleEndSession
+// (WebRTCTransportProviderCluster.cpp:1229-1314 at 043d5633).
 func TestSignallingRules(t *testing.T) {
 	ctx := peer(1, 0x55)
 	p, m := newProvider(t, cameraStreams())
@@ -257,7 +272,7 @@ func TestSignallingRules(t *testing.T) {
 	id := resp.(wpdef.SolicitOfferResponse).WebRtcSessionId
 
 	_, err = p.MatterInvoke(peer(2, 0x55), wpdef.CmdProvideAnswer, wpdef.ProvideAnswerRequest{WebRtcSessionId: id, Sdp: "a"})
-	wantCode(t, "answer other fabric", statusOf(err), contract.StatusNotFound) // :1238
+	wantCode(t, "answer other fabric", statusOf(err), contract.StatusNotFound)
 	_, err = p.MatterInvoke(ctx, wpdef.CmdProvideAnswer, wpdef.ProvideAnswerRequest{WebRtcSessionId: id, Sdp: "a"})
 	wantCode(t, "answer", statusOf(err), contract.StatusSuccess)
 	if len(m.answers) != 1 {
@@ -265,22 +280,22 @@ func TestSignallingRules(t *testing.T) {
 	}
 	cand := wpdef.ICECandidateStruct{Candidate: "c", SdpMid: spec.ValueOf(""), SdpmLineIndex: spec.NullOf[uint16]()}
 	_, err = p.MatterInvoke(ctx, wpdef.CmdProvideIceCandidates, wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: 99, IceCandidates: []wpdef.ICECandidateStruct{cand}})
-	wantCode(t, "empty SDPMid", statusOf(err), contract.StatusConstraintError) // :1263 before :1280
+	wantCode(t, "empty SDPMid", statusOf(err), contract.StatusConstraintError) // the candidates are checked before the session
 	cand.SdpMid = spec.NullOf[string]()
 	_, err = p.MatterInvoke(ctx, wpdef.CmdProvideIceCandidates, wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: 99, IceCandidates: []wpdef.ICECandidateStruct{cand}})
-	wantCode(t, "ICE unknown session", statusOf(err), contract.StatusNotFound) // :1280
+	wantCode(t, "ICE unknown session", statusOf(err), contract.StatusNotFound)
 	_, err = p.MatterInvoke(ctx, wpdef.CmdProvideIceCandidates, wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: id, IceCandidates: []wpdef.ICECandidateStruct{cand}})
 	wantCode(t, "ICE", statusOf(err), contract.StatusSuccess)
 
 	_, err = p.MatterInvoke(ctx, wpdef.CmdEndSession, wpdef.EndSessionRequest{WebRtcSessionId: id, Reason: 13})
-	wantCode(t, "unknown reason", statusOf(err), contract.StatusConstraintError) // :1298
+	wantCode(t, "unknown reason", statusOf(err), contract.StatusConstraintError)
 	_, err = p.MatterInvoke(ctx, wpdef.CmdEndSession, wpdef.EndSessionRequest{WebRtcSessionId: 99, Reason: 2})
-	wantCode(t, "end unknown", statusOf(err), contract.StatusNotFound) // :1304
+	wantCode(t, "end unknown", statusOf(err), contract.StatusNotFound)
 	m.err = errors.New("teardown failed")
 	_, err = p.MatterInvoke(ctx, wpdef.CmdEndSession, wpdef.EndSessionRequest{WebRtcSessionId: id, Reason: 2})
-	wantCode(t, "end with port error", statusOf(err), contract.StatusFailure) // :1313
+	wantCode(t, "end with port error", statusOf(err), contract.StatusFailure)
 	if len(p.Sessions()) != 0 {
-		t.Fatal("the session survived EndSession") // :1311
+		t.Fatal("the session survived EndSession")
 	}
 }
 

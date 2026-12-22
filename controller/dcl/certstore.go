@@ -35,8 +35,9 @@ const DefaultUpdateInterval = 24 * time.Hour
 // 2016-2071) this port has.
 type CertificateOptions struct {
 	// Client asks the production ledger. nil is matter.js's offline
-	// (:2061-2070): no update, no CRL, no certificate fetched on demand —
-	// the store holds what Store and AddCertificate gave it.
+	// (DclCertificateService.ts:2178-2187): the store asks nobody for updates,
+	// CRLs or missing certificates and holds what Store and AddCertificate
+	// gave it.
 	Client *dcl.Client
 	// TestClient asks the test-net ledger when FetchTestCertificates is
 	// set; nil is Client's settings against [dcl.TestNetURL] (DclConfig.test).
@@ -45,12 +46,14 @@ type CertificateOptions struct {
 	// (fetchTestCertificates, default false).
 	FetchTestCertificates bool
 	// AcceptTestCertificates trusts test roots as such; nil is
-	// FetchTestCertificates (acceptsTestCertificates, :433-435).
+	// FetchTestCertificates (acceptsTestCertificates,
+	// DclCertificateService.ts:433-435).
 	AcceptTestCertificates *bool
-	// FetchGitHubCertificates also fetches connectedhomeip's development
-	// PAAs and CD signers from GitHub, with FetchTestCertificates. Off by
-	// default — matter.js turns it on with fetchTestCertificates
-	// (:1000-1001); this module asks no third party unless told to.
+	// FetchGitHubCertificates also fetches connectedhomeip's development PAAs
+	// and CD signers from GitHub, with FetchTestCertificates. Off by default —
+	// matter.js turns it on with fetchTestCertificates
+	// (DclCertificateService.ts:1110-1119); this module asks no third party
+	// unless told to.
 	FetchGitHubCertificates bool
 	// GitHub is the development-certificate repository; the zero value is
 	// matter.js DclGithubConfig.defaults (DclConfig.ts:46-52),
@@ -133,12 +136,12 @@ type CertificateStore struct {
 	index  map[string]storedCertificate
 	closed bool
 	timer  clock.Timer
-	// fetching holds the in-flight update (#fetchPromise, :300): a slot
-	// of one, taken by lockFetch, which a waiter leaves when its context
-	// ends (review II, R2-P6-bound-1911).
+	// fetching holds the in-flight update (#fetchPromise,
+	// DclCertificateService.ts:314): a slot of one, taken by lockFetch, which
+	// a waiter leaves when its context ends (review II, R2-P6-bound-1911).
 	fetching chan struct{}
-	// githubRateLimited skips GitHub for the rest of one update (:297,
-	// :1165-1172).
+	// githubRateLimited skips GitHub for the rest of one update
+	// (DclCertificateService.ts:311, DclCertificateService.ts:1275-1282).
 	githubRateLimited bool
 
 	revocations *revocationCache
@@ -202,8 +205,9 @@ func OpenCertificateStore(ctx context.Context, opts CertificateOptions) (*Certif
 	if err := s.loadIndex(ctx); err != nil {
 		return nil, fmt.Errorf("dcl: load the trust store: %w", err)
 	}
-	// update answers an offline store by doing nothing (:342-343); a
-	// failed first update is logged, and the store opens on what it holds.
+	// update answers an offline store by doing nothing
+	// (DclCertificateService.ts:350-351); a failed first update is logged, and
+	// the store opens on what it holds.
 	_ = s.Update(ctx, false)
 	if !s.offline() && opts.UpdateInterval >= 0 {
 		s.scheduleUpdate() //nolint:contextcheck // the periodic update outlives the opening context
@@ -221,7 +225,7 @@ func (s *CertificateStore) interval() time.Duration {
 }
 
 // scheduleUpdate arms the periodic update ("DCL Certificate Update",
-// :348-350).
+// DclCertificateService.ts:353-359).
 func (s *CertificateStore) scheduleUpdate() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -235,10 +239,10 @@ func (s *CertificateStore) scheduleUpdate() {
 }
 
 // Close stops the periodic update and waits for a running one — close
-// (:896-906), which awaits #fetchPromise. A running periodic update is
-// cancelled first, so Close waits for its fetches to return, not for
-// every remaining root to be fetched or time out (W4-ctlint-12); an
-// update a caller started runs under the caller's context.
+// (DclCertificateService.ts:1006-1016), which awaits #fetchPromise. A running
+// periodic update is cancelled first, so Close waits for its fetches to
+// return, not for every remaining root to be fetched or time out
+// (W4-ctlint-12); an update a caller started runs under the caller's context.
 func (s *CertificateStore) Close() {
 	s.mu.Lock()
 	s.closed = true
@@ -277,8 +281,8 @@ func (s *CertificateStore) tryLockFetch() bool {
 
 func (s *CertificateStore) unlockFetch() { <-s.fetching }
 
-// awaitUpdate waits for a running update to settle (close :902-903), or
-// for ctx to end.
+// awaitUpdate waits for a running update to settle (close,
+// DclCertificateService.ts:1012-1013), or for ctx to end.
 func (s *CertificateStore) awaitUpdate(ctx context.Context) error {
 	if err := s.lockFetch(ctx); err != nil {
 		return err
@@ -294,7 +298,7 @@ func (s *CertificateStore) isClosed() bool {
 }
 
 // AcceptsTestCertificates implements attestation.PAAStore —
-// acceptsTestCertificates (:433-435).
+// acceptsTestCertificates (DclCertificateService.ts:433-435).
 func (s *CertificateStore) AcceptsTestCertificates() bool {
 	if s.opts.AcceptTestCertificates != nil {
 		return *s.opts.AcceptTestCertificates
@@ -302,14 +306,15 @@ func (s *CertificateStore) AcceptsTestCertificates() bool {
 	return s.opts.FetchTestCertificates
 }
 
-// isRelevant is #isRelevant (:380-387): a production certificate or a CD
-// signer always, a test PAA when test certificates are considered.
+// isRelevant is #isRelevant (DclCertificateService.ts:395-402): a production
+// certificate or a CD signer always, a test PAA when test certificates are
+// considered.
 func (s *CertificateStore) isRelevant(m CertificateMetadata, considerTest bool) bool {
 	return m.kind() != KindPAA || m.IsProduction || considerTest
 }
 
 // Certificates lists every stored certificate's metadata (certificates,
-// :406-409).
+// DclCertificateService.ts:421-424).
 func (s *CertificateStore) Certificates() []CertificateMetadata {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -450,7 +455,7 @@ func (s *CertificateStore) healed(ctx context.Context, id string, o GetCertifica
 		return e, nil
 	}
 	s.log.InfoContext(ctx, "dcl.certificates.cached_unparseable", slog.String("skid", id), slog.Any("err", err),
-		slog.String("message", "Cached certificate failed to parse; attempting one re-fetch from DCL to recover"))
+		slog.String("message", "The stored certificate does not parse; the ledger is asked for it once"))
 	refetched := s.tryRefetchRootCertificate(ctx, id, e.IsProduction)
 	if e, err = s.storedDER(id, o); err != nil {
 		return storedCertificate{}, err
@@ -458,7 +463,7 @@ func (s *CertificateStore) healed(ctx context.Context, id string, o GetCertifica
 	if refetched {
 		if _, err := parseTrustStoreCertificate(e.DER, e.kind()); err != nil {
 			s.log.WarnContext(ctx, "dcl.certificates.refetched_unparseable", slog.String("skid", id), slog.Any("err", err),
-				slog.String("message", "Re-fetched certificate also failed to parse"))
+				slog.String("message", "The ledger's certificate does not parse either"))
 		}
 	}
 	return e, nil
@@ -545,9 +550,9 @@ func pemEncode(der []byte) string {
 	return "-----BEGIN CERTIFICATE-----\n" + strings.Join(lines, "\n") + "\n-----END CERTIFICATE-----"
 }
 
-// tryRefetchRootCertificate is #tryRefetchRootCertificate (:531-563):
-// best effort, never an error. It reports whether the ledger's certificate
-// was stored.
+// tryRefetchRootCertificate is #tryRefetchRootCertificate
+// (DclCertificateService.ts:539-571): best effort, never an error. It reports
+// whether the ledger's certificate was stored.
 func (s *CertificateStore) tryRefetchRootCertificate(ctx context.Context, id string, isProduction bool) bool {
 	if s.offline() {
 		return false
@@ -563,7 +568,8 @@ func (s *CertificateStore) tryRefetchRootCertificate(ctx context.Context, id str
 	return stored && err == nil
 }
 
-// fetchAndStoreRootCertificateBySkid is :562-593.
+// fetchAndStoreRootCertificateBySkid is #fetchAndStoreRootCertificateBySkid
+// (DclCertificateService.ts:578-609).
 func (s *CertificateStore) fetchAndStoreRootCertificateBySkid(ctx context.Context, id string, isProduction, force bool) (bool, error) {
 	client := s.clientFor(isProduction)
 	refs, err := client.RootCertificates(ctx)
@@ -631,7 +637,7 @@ func (s *CertificateStore) CDSigner(ctx context.Context, skid []byte) (*ecdsa.Pu
 	cancel()
 	if err != nil {
 		s.log.InfoContext(lctx, "dcl.certificates.cd_signer_fetch_failed", slog.String("skid", id), slog.Any("err", err),
-			slog.String("message", "Failed to fetch CD signer "+id+" from DCL"))
+			slog.String("message", "The ledger's answer for CD signer "+id+" did not come"))
 		return nil, false
 	}
 	for i := range certs {
@@ -644,8 +650,9 @@ func (s *CertificateStore) CDSigner(ctx context.Context, skid []byte) (*ecdsa.Pu
 			s.log.DebugContext(lctx, "dcl.certificates.cd_signer_unverified", slog.String("skid", id), slog.String("source", "DCL"), slog.Any("err", err))
 			continue
 		}
-		// A stored CD signer that failed verification is replaced; a PAA
-		// under the same key identifier stays (:962-966 at effbe2151).
+		// Only a CD signer makes room, one the store could not verify; a PAA
+		// with this key identifier is kept (DclCertificateService.ts:962-966
+		// at effbe2151).
 		if !stored || e.kind() == KindCDSigner {
 			// The store write outlives the lookup's cancel: it is bounded
 			// by the Store, and a verified signer is worth keeping.
@@ -676,12 +683,12 @@ func (s *CertificateStore) putCDSigner(ctx context.Context, id string, der []byt
 	s.log.InfoContext(ctx, "dcl.certificates.added", slog.String("kind", string(KindCDSigner)), slog.String("skid", id), slog.Bool("production", true))
 }
 
-// AddCertificate puts a PAA or CD signer into the trust store — matter.js
-// addCertificate (dcl/DclCertificateService.ts:822-859 at effbe2151). It
-// reports false when a certificate with the same key identifier is stored
-// already (the store is then unchanged). A CD signer is the Matter test CD
-// signer's certificate or one attestation.VerifyCDSignerCertificate
-// accepts, as only those can sign a CD.
+// AddCertificate stores a trusted certificate the caller has, a PAA or a CD
+// signer — matter.js addCertificate (dcl/DclCertificateService.ts:822-859 at
+// effbe2151). It reports false when a certificate with the same key identifier
+// is stored already (the store is then unchanged). As a CD signer it takes the
+// Matter test CD signer's certificate and those
+// attestation.VerifyCDSignerCertificate accepts: no other key signs CDs.
 func (s *CertificateStore) AddCertificate(ctx context.Context, der []byte, kind Kind, production bool) (bool, error) {
 	c, err := parseTrustStoreCertificate(der, kind)
 	if err != nil {
@@ -711,7 +718,8 @@ func (s *CertificateStore) AddCertificate(ctx context.Context, der []byte, kind 
 	return true, nil
 }
 
-// checkCDSigner is addCertificate's CD signer rule (:843-851 at effbe2151).
+// checkCDSigner is addCertificate's CD signer rule
+// (DclCertificateService.ts:843-851 at effbe2151).
 func (s *CertificateStore) checkCDSigner(c *trustCert, der []byte) error {
 	skid := c.X509.SubjectKeyId
 	if !attestation.IsTestCDSigner(skid) {
@@ -720,7 +728,7 @@ func (s *CertificateStore) checkCDSigner(c *trustCert, der []byte) error {
 	}
 	test, _ := attestation.KnownCDSigner(skid)
 	if k, err := attestation.P256Key(c.X509); err != nil || !k.Equal(test.PublicKey) {
-		return errors.New("dcl: certificate has the test CD signer's key identifier but another key")
+		return errors.New("dcl: certificate has the key identifier of the test CD signer and a key of its own")
 	}
 	return nil
 }
@@ -732,8 +740,8 @@ func vidOrZero(c *trustCert) uint16 {
 	return uint16(*c.VendorID)
 }
 
-// loadIndex is #loadIndex (:911-947): every stored entry with its DER; an
-// entry without one is dropped with a warning.
+// loadIndex is #loadIndex (DclCertificateService.ts:1021-1057): every stored
+// entry with its DER; an entry without one is dropped with a warning.
 func (s *CertificateStore) loadIndex(ctx context.Context) error {
 	data, err := s.store.Load(ctx)
 	if err != nil {
@@ -756,7 +764,7 @@ func (s *CertificateStore) loadIndex(ctx context.Context) error {
 		e := &idx.Certificates[i]
 		if len(e.DER) == 0 || e.SubjectKeyID == "" {
 			s.log.WarnContext(ctx, "dcl.certificates.missing_in_storage", slog.String("skid", e.SubjectKeyID),
-				slog.String("message", "Certificate referenced in index but not found in storage"))
+				slog.String("message", "The index lists a certificate whose DER is not stored"))
 			invalid++
 			continue
 		}
@@ -768,7 +776,8 @@ func (s *CertificateStore) loadIndex(ctx context.Context) error {
 	return nil
 }
 
-// saveIndex is #saveIndex (:1046-1055); a failure is logged.
+// saveIndex is #saveIndex (DclCertificateService.ts:1156-1165); a failure is
+// logged.
 func (s *CertificateStore) saveIndex(ctx context.Context) {
 	s.mu.Lock()
 	if s.closed {
@@ -826,10 +835,10 @@ func (s *CertificateStore) storeCertificateLocked(id string, der []byte, m Certi
 	return true
 }
 
-// Update fetches the ledger's roots (and, with the options, the test
-// ledger's and GitHub's) — update (:952-972). One update runs at a time;
-// an offline or closed store does nothing. A failed update is logged and
-// returned.
+// Update fetches the ledger's roots (and, with the options, the test ledger's
+// and GitHub's) — update (DclCertificateService.ts:1062-1082). One update runs
+// at a time; an offline or closed store does nothing. A failed update is
+// logged and returned.
 func (s *CertificateStore) Update(ctx context.Context, force bool) error {
 	if s.isClosed() || s.offline() {
 		return nil
@@ -847,7 +856,8 @@ func (s *CertificateStore) Update(ctx context.Context, force bool) error {
 	return nil
 }
 
-// fetchCertificates is #fetchCertificates (:977-1023).
+// fetchCertificates is #fetchCertificates
+// (DclCertificateService.ts:1087-1133).
 func (s *CertificateStore) fetchCertificates(ctx context.Context, force bool) error {
 	if s.isClosed() {
 		return nil
@@ -912,7 +922,8 @@ const (
 // measured figure.
 const maxCertificatesPerRootAnswer = 16
 
-// fetchDclCertificates is #fetchDclCertificates (:1136-1153 at effbe2151).
+// fetchDclCertificates is #fetchDclCertificates
+// (DclCertificateService.ts:1136-1153 at effbe2151).
 func (s *CertificateStore) fetchDclCertificates(ctx context.Context, isProduction, force bool) error {
 	client := s.clientFor(isProduction)
 	refs, err := client.RootCertificates(ctx)
@@ -934,11 +945,12 @@ func (s *CertificateStore) fetchDclCertificates(ctx context.Context, isProductio
 	return nil
 }
 
-// fetchAndStoreCertificate is #fetchAndStoreCertificate (:1171-1258 at effbe2151): one
-// root's certificates, each stored under its own key identifier once its
-// DER parses as a PAA and carries the key identifier the ledger states —
-// at most maxCertificatesPerRootAnswer of them, ref's own first. It
-// reports whether the store holds a usable certificate for ref.
+// fetchAndStoreCertificate is #fetchAndStoreCertificate
+// (DclCertificateService.ts:1171-1258 at effbe2151): one root's certificates,
+// each stored under its own key identifier once its DER parses as a PAA and
+// carries the key identifier the ledger states — at most
+// maxCertificatesPerRootAnswer of them, ref's own first. It reports whether
+// the store holds a usable certificate for ref.
 func (s *CertificateStore) fetchAndStoreCertificate(ctx context.Context, client *dcl.Client, ref dcl.SubjectReference, isProduction, force bool) bool {
 	refID := normalizeKeyID(ref.SubjectKeyID)
 	if !force {
@@ -994,7 +1006,7 @@ func (s *CertificateStore) fetchAndStoreCertificate(ctx context.Context, client 
 		der, err := pemToDER(cert.PEMCert)
 		if err != nil {
 			s.log.InfoContext(ctx, "dcl.certificates.unusable", slog.String("skid", id), slog.Any("err", err),
-				slog.String("message", "DCL: certificate cannot be used as a PAA, skipped"))
+				slog.String("message", "The ledger's certificate does not parse as a PAA; it is not stored"))
 			continue
 		}
 		if !s.parseAndCheckSkid(der, KindPAA, id, "DCL") {
@@ -1010,8 +1022,8 @@ func (s *CertificateStore) fetchAndStoreCertificate(ctx context.Context, client 
 	return stored
 }
 
-// parseAndCheckSkid is #parseAndCheckSkid (:507-531): the DER parses as
-// kind and its own key identifier is the one stated for it.
+// parseAndCheckSkid is #parseAndCheckSkid (DclCertificateService.ts:507-531):
+// the DER parses as kind and its own key identifier is the one stated for it.
 func (s *CertificateStore) parseAndCheckSkid(der []byte, kind Kind, statedSkid, source string) bool {
 	c, err := parseTrustStoreCertificate(der, kind)
 	if err != nil {
@@ -1021,13 +1033,14 @@ func (s *CertificateStore) parseAndCheckSkid(der []byte, kind Kind, statedSkid, 
 	}
 	if derived := hexUpper(c.X509.SubjectKeyId); derived != statedSkid {
 		s.log.Warn("dcl.certificates.skid_mismatch", slog.String("source", source), slog.String("kind", string(kind)),
-			slog.String("message", fmt.Sprintf("%s: SKID mismatch entry=%s der-derived=%s, skipped", source, statedSkid, derived)))
+			slog.String("message", fmt.Sprintf("%s: the certificate for %s has the key identifier %s; it is not stored", source, statedSkid, derived)))
 		return false
 	}
 	return true
 }
 
-// hasTestCertificatesOfKind is #hasTestCertificatesOfKind (:1150-1157).
+// hasTestCertificatesOfKind is #hasTestCertificatesOfKind
+// (DclCertificateService.ts:1260-1267).
 func (s *CertificateStore) hasTestCertificatesOfKind(kind Kind) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1039,9 +1052,10 @@ func (s *CertificateStore) hasTestCertificatesOfKind(kind Kind) bool {
 	return false
 }
 
-// logGitHubFetchFailure is #logGithubFetchFailure (:1165-1172): a rate
-// limit flags the rest of the update to skip GitHub and is debug-worthy
-// only when test certificates of the kind are held already.
+// logGitHubFetchFailure is #logGithubFetchFailure
+// (DclCertificateService.ts:1275-1282): a rate limit flags the rest of the
+// update to skip GitHub and is debug-worthy only when test certificates of the
+// kind are held already.
 func (s *CertificateStore) logGitHubFetchFailure(ctx context.Context, message string, err error, kind Kind) {
 	var he *gitHubHTTPError
 	rateLimited := errors.As(err, &he) && he.isRateLimit()
@@ -1063,9 +1077,9 @@ func (s *CertificateStore) rateLimited() bool {
 	return s.githubRateLimited
 }
 
-// fetchGitHubCertificates is #fetchGitHubCertificates (:1177-1206): the
-// .der files of the PAA directory but the dcld_mirror_ ones, which the
-// ledger serves itself.
+// fetchGitHubCertificates is #fetchGitHubCertificates
+// (DclCertificateService.ts:1287-1316): the .der files of the PAA directory
+// but the dcld_mirror_ ones, which the ledger serves itself.
 func (s *CertificateStore) fetchGitHubCertificates(ctx context.Context, force bool) {
 	if s.rateLimited() {
 		return
@@ -1076,7 +1090,7 @@ func (s *CertificateStore) fetchGitHubCertificates(ctx context.Context, force bo
 		files, err = dir.ls(ctx)
 	}
 	if err != nil {
-		s.logGitHubFetchFailure(ctx, "Failed to fetch certificates from GitHub", err, KindPAA)
+		s.logGitHubFetchFailure(ctx, "No PAAs from GitHub", err, KindPAA)
 		return
 	}
 	paa := func(name string) bool { return !strings.HasPrefix(name, "dcld_mirror_") }
@@ -1089,7 +1103,8 @@ func (s *CertificateStore) fetchGitHubCertificates(ctx context.Context, force bo
 }
 
 // fetchGitHubCdSignerCertificates is #fetchGitHubCdSignerCertificates
-// (:1212-1237): every .der file of the CD signer directory.
+// (DclCertificateService.ts:1322-1347): every .der file of the CD signer
+// directory.
 func (s *CertificateStore) fetchGitHubCdSignerCertificates(ctx context.Context, force bool) {
 	if s.rateLimited() {
 		return
@@ -1100,7 +1115,7 @@ func (s *CertificateStore) fetchGitHubCdSignerCertificates(ctx context.Context, 
 		files, err = dir.ls(ctx)
 	}
 	if err != nil {
-		s.logGitHubFetchFailure(ctx, "Failed to fetch CD signer certificates from GitHub", err, KindCDSigner)
+		s.logGitHubFetchFailure(ctx, "No CD signers from GitHub", err, KindCDSigner)
 		return
 	}
 	for _, name := range s.capGitHubFiles(files, s.github.cfg.CDSignerCertPath, nil) {
@@ -1134,8 +1149,8 @@ func (s *CertificateStore) capGitHubFiles(files []string, dir string, keep func(
 }
 
 // fetchGitHubCertificate is #fetchGitHubCertificate and
-// #fetchGitHubCdSignerCertificate (:1242-1323): stored as a test
-// certificate under its own key identifier, named by its file.
+// #fetchGitHubCdSignerCertificate (DclCertificateService.ts:1352-1437): stored
+// as a test certificate under its own key identifier, named by its file.
 func (s *CertificateStore) fetchGitHubCertificate(ctx context.Context, dir *githubDir, name string, kind Kind, force bool) {
 	der, err := dir.getBinary(ctx, name)
 	var c *trustCert

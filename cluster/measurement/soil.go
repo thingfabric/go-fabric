@@ -45,12 +45,12 @@ type SoilMoistureSource interface {
 // SoilMeasurementCluster.cpp at the harness pin:
 //
 //   - SoilMoistureMeasurementLimits is the host's struct, fixed at
-//     construction and read back as given (:25-28, :38-39).
+//     construction and read back as given (SoilMeasurementCluster.cpp:25-28, :38-39).
 //   - SoilMoistureMeasuredValue starts null (:30) and stays null until the
 //     source has a reading.
 //   - A reading outside [MinMeasuredValue, MaxMeasuredValue] is refused
 //     with CONSTRAINT_ERROR and the attribute keeps its previous value
-//     (SetSoilMoistureMeasuredValue :58-71). The reading here is pulled
+//     (SetSoilMoistureMeasuredValue, :59-71). The reading here is pulled
 //     from the source on every read, so a refused reading is never
 //     stored: the read answers the last reading inside the limits that
 //     this server instance saw, or null when it saw none.
@@ -146,8 +146,9 @@ func (s *SoilMeasurementServer) measured(ctx context.Context) *uint8 {
 	}
 	s.applied = ticket
 	if !ok {
-		// No reading — null, as the attribute starts (:30) and as a
-		// null set stores it (:61, :68).
+		// No reading — null, as the attribute starts
+		// (SoilMeasurementCluster.cpp:30) and as a null set stores it (:61,
+		// :68).
 		s.last = nil
 		return nil
 	}
@@ -158,8 +159,9 @@ func (s *SoilMeasurementServer) measured(ctx context.Context) *uint8 {
 }
 
 // withinLimits rounds v to a whole percent and reports whether it lies in
-// [MinMeasuredValue, MaxMeasuredValue] (SetSoilMoistureMeasuredValue
-// :63-65); NaN and values outside the uint8 range never do.
+// [MinMeasuredValue, MaxMeasuredValue] (SetSoilMoistureMeasuredValue,
+// SoilMeasurementCluster.cpp:63-65); NaN and values outside the uint8 range
+// never do.
 func (s *SoilMeasurementServer) withinLimits(v float64) (uint8, bool) {
 	r := math.Round(v)
 	if math.IsNaN(r) || r < 0 || r > math.MaxUint8 {

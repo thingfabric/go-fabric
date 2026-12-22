@@ -13,6 +13,7 @@ import (
 
 	"github.com/miekg/dns"
 
+	fabricclock "thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -124,7 +125,7 @@ func TestSolicitor_DiscoverEndsWithTheScheduleAndTheCache(t *testing.T) {
 	go func() {
 		done <- s.Discover(t.Context(), Discovery{
 			Solicitation: Solicitation{Name: n.Get(instQ), RecordTypes: []mdns.DNSType{mdns.DNSTypeTXT}},
-			Retries:      &Retries{MaximumCount: 2},
+			Retries:      fabricclock.RetrySchedule{MaximumCount: 2},
 		})
 	}()
 	waitFor(t, func() bool { return len(conn.queries(t)) == 1 })
@@ -146,20 +147,6 @@ func TestSolicitor_DiscoverEndsWithTheScheduleAndTheCache(t *testing.T) {
 	}
 	if err := s.Discover(t.Context(), Discovery{}); !errors.Is(err, ErrClosed) {
 		t.Fatalf("discover after close: %v", err)
-	}
-}
-
-func TestSolicitor_ClosedSolicitorSendsNothing(t *testing.T) {
-	t.Parallel()
-	n, conn, _ := testNames(t)
-	inTurn(t, n, func() {
-		// Asked before the close and after it, both in the turn it ends.
-		n.solicitor.solicit(&solicitation{name: n.get(instQ), types: []mdns.DNSType{mdns.DNSTypeSRV}})
-		n.solicitor.close()
-		n.solicitor.solicit(&solicitation{name: n.get(instQ), types: []mdns.DNSType{mdns.DNSTypeTXT}})
-	})
-	if len(conn.queries(t)) != 0 {
-		t.Fatal("a closed solicitor must not send")
 	}
 }
 

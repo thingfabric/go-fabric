@@ -29,10 +29,9 @@ import (
 // handler per node environment; the Thermostat is its only user, so here
 // each server holds the states of its own endpoint).
 
-// maxAtomicTimeout bounds the hold a BeginWrite asks for. Mirrors matter.js
-// AtomicWriteState.ts:15-16 (MAXIMUM_ALLOWED_TIMEOUT = Seconds(9): "SDK uses
-// 3s for Presets and 9s for Schedules, so just use 9s in general") and
-// :51 (`Math.min(timeout, MAXIMUM_ALLOWED_TIMEOUT)`).
+// maxAtomicTimeout is matter.js's MAXIMUM_ALLOWED_TIMEOUT
+// (AtomicWriteState.ts:15-16, :51); chip has it for Schedules and a shorter
+// one for Presets.
 const maxAtomicTimeout = 9 * time.Second
 
 // atomicPeer is the Atomic Writer of a state: matter.js's PeerAddress of
@@ -118,7 +117,7 @@ func (a *atomicWriteState) live(now time.Time) bool {
 }
 
 // stagePresets records the Presets written inside the write
-// (AtomicWriteHandler.ts:264).
+// (AtomicWriteHandler.ts:272).
 func (a *atomicWriteState) stagePresets(list []tdef.PresetStruct) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -163,7 +162,7 @@ type atomicWrites struct {
 	states []*atomicWriteState
 }
 
-// add keeps st until it closes (AtomicWriteHandler.ts:227-228).
+// add keeps st until it closes (AtomicWriteHandler.ts:235-236).
 func (w *atomicWrites) add(st *atomicWriteState) {
 	st.onClosed = func() {
 		w.mu.Lock()
@@ -296,10 +295,10 @@ func (s *ThermostatServer) atomicSupported(attrID datatype.AttributeID) bool {
 // isGlobalAttribute is GeneratedCommandList … ClusterRevision.
 func isGlobalAttribute(id uint32) bool { return id >= 0xFFF8 && id <= 0xFFFD }
 
-// validateAtomicRequest is matter.js #validateRequest
-// (AtomicWriteHandler.ts:97-122): the checks every request type shares and
-// that fail the whole command — an operational peer, at least one
-// attribute, every one supported and none twice.
+// validateAtomicRequest makes the checks whose failure leaves no
+// AttributeStatus to answer: an operational peer, at least one attribute,
+// every one supported and none twice. Mirrors matter.js #validateRequest
+// (AtomicWriteHandler.ts:97-122).
 func (s *ThermostatServer) validateAtomicRequest(ctx context.Context, req tdef.AtomicRequestRequest) (atomicPeer, error) {
 	// #assertValidPeer (AtomicWriteHandler.ts:494-502): a remote actor on
 	// an operational session.
@@ -333,14 +332,14 @@ func (s *ThermostatServer) existingAtomicState(ctx context.Context, req tdef.Ato
 	}
 	st := s.atomic.forPeer(s.clk.Now(), peer)
 	if st == nil {
-		return nil, spec.Errorf(contract.StatusInvalidInState, "thermo: no atomic write in progress for this peer")
+		return nil, spec.Errorf(contract.StatusInvalidInState, "thermo: the peer has no atomic write open")
 	}
 	if len(st.attrs) != len(req.AttributeRequests) {
-		return nil, spec.Errorf(contract.StatusInvalidInState, "thermo: attribute requests do not match existing atomic write")
+		return nil, spec.Errorf(contract.StatusInvalidInState, "thermo: AttributeRequests differs from the open atomic write")
 	}
 	for _, attr := range st.attrs {
 		if !slices.Contains(req.AttributeRequests, attr) {
-			return nil, spec.Errorf(contract.StatusInvalidInState, "thermo: attribute requests do not match existing atomic write")
+			return nil, spec.Errorf(contract.StatusInvalidInState, "thermo: AttributeRequests differs from the open atomic write")
 		}
 	}
 	return st, nil
@@ -355,16 +354,16 @@ func (s *ThermostatServer) beginWrite(ctx context.Context, req tdef.AtomicReques
 	}
 	now := s.clk.Now()
 	// §7.15.6.4.1 step 1: a peer holding an atomic write on the cluster and
-	// endpoint is refused at command level (:170-176).
+	// endpoint is refused at command level (AtomicWriteHandler.ts:178-184).
 	if s.atomic.forPeer(now, peer) != nil {
-		return nil, spec.Errorf(contract.StatusInvalidInState, "thermo: an atomic write is already in progress for this peer on this cluster and endpoint")
+		return nil, spec.Errorf(contract.StatusInvalidInState, "thermo: the peer already has an atomic write open here")
 	}
 	if req.Timeout == nil {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "thermo: timeout missing for BeginWrite request")
 	}
 
 	// The location of the access check: the endpoint the command runs at
-	// (:187-193).
+	// (AtomicWriteHandler.ts:195-200).
 	path, _ := im.CommandPathFromContext(ctx)
 	command := contract.StatusSuccess
 	statuses := make([]tdef.AtomicAttributeStatusStruct, 0, len(req.AttributeRequests))
@@ -427,11 +426,12 @@ func (s *ThermostatServer) rollbackWrite(ctx context.Context, req tdef.AtomicReq
 // in the attributes' statuses. The state closes whatever the outcome.
 //
 // The unit runs in three passes, as matter.js's does: every staged
-// attribute's $AtomicChanging and store (:298-312, [atomicValue].staged),
-// then the $AtomicChanged checks of the ones that passed (:314-320,
-// changed) — which read the other attributes of the same unit as staged —
-// and, only when all passed, the commit ([ThermostatServer.commitAll],
-// which undoes the committed attributes when a later host port refuses).
+// attribute's $AtomicChanging and store (AtomicWriteHandler.ts:298-312,
+// [atomicValue].staged), then the $AtomicChanged checks of the ones that
+// passed (:314-320, changed) — which read the other attributes of the same
+// unit as staged — and, only when all passed, the commit
+// ([ThermostatServer.commitAll], which undoes the committed attributes when a
+// later host port refuses).
 func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicRequestRequest) (any, error) {
 	st, err := s.existingAtomicState(ctx, req)
 	if err != nil {
@@ -685,9 +685,8 @@ func atomicAttributeName(attr datatype.AttributeID) string {
 	return fmt.Sprintf("0x%04X", attr)
 }
 
-// statusOf is the status an attribute reports for an error raised while
-// committing it — matter.js #statusOf (AtomicWriteHandler.ts:345-353): a
-// refusal carrying a Matter status reports it, any other error FAILURE.
+// statusOf is matter.js's #statusOf (AtomicWriteHandler.ts:345-353): the
+// error's Matter status, else FAILURE.
 func statusOf(err error, step string, log *slog.Logger) contract.Status {
 	if sc, ok := asStatus(err); ok {
 		log.Debug("matter.thermostat.atomic_commit_failed", slog.String("step", step), slog.String("reason", err.Error()))
@@ -699,24 +698,24 @@ func statusOf(err error, step string, log *slog.Logger) contract.Status {
 
 // heldByPeer is the atomic write that holds attrID, for the peer of ctx to
 // stage its value in: matter.js AtomicWriteHandler.writeAttribute
-// (AtomicWriteHandler.ts:243-266) with #assertPendingWriteForAttributeAndPeer
-// (:452-472). No atomic write holding the attribute, or a request without an
+// (AtomicWriteHandler.ts:251-274) with #assertPendingWriteForAttributeAndPeer
+// (:460-482). No atomic write holding the attribute, or a request without an
 // Atomic Writer, is INVALID_IN_STATE; another peer's hold is answered
-// otherPeer — BUSY for Presets (CHIP and TC-TSTAT-4.2 step 15, :467-469),
-// INVALID_IN_STATE for Schedules (answersBusyToOtherPeer, :54-56, :474-479
+// otherPeer — BUSY for Presets (CHIP and TC-TSTAT-4.2 step 15),
+// INVALID_IN_STATE for Schedules (answersBusyToOtherPeer, :54-56
 // at effbe2151). The caller validates the value against the stored one — the
 // attribute's $AtomicChanging — before it stages it.
 func (s *ThermostatServer) heldByPeer(ctx context.Context, attrID datatype.AttributeID, otherPeer contract.Status) (*atomicWriteState, error) {
 	st := s.atomic.forAttribute(s.clk.Now(), attrID)
 	if st == nil {
-		return nil, spec.Errorf(contract.StatusInvalidInState, "thermo: there is no atomic write in progress for this attribute")
+		return nil, spec.Errorf(contract.StatusInvalidInState, "thermo: the attribute is in no open atomic write")
 	}
 	peer, ok := atomicPeerOf(ctx)
 	if !ok {
-		return nil, spec.Errorf(contract.StatusInvalidInState, "thermo: there is no atomic write in progress for this peer")
+		return nil, spec.Errorf(contract.StatusInvalidInState, "thermo: the peer has no atomic write open")
 	}
 	if st.peer != peer {
-		return nil, spec.Errorf(otherPeer, "thermo: attribute is part of an atomic write in progress for a different peer")
+		return nil, spec.Errorf(otherPeer, "thermo: the attribute is in the open atomic write of another peer")
 	}
 	return st, nil
 }
@@ -741,7 +740,7 @@ func (s *ThermostatServer) stagedByPeer(ctx context.Context, attrID datatype.Att
 // MatterDropFabric implements [contract.FabricScopedState], the port the
 // node calls on every server when a fabric is removed: the atomic writes
 // of fabricIndex's peers close — matter.js AtomicWriteHandler observes
-// FabricManager.events.deleting (AtomicWriteHandler.ts:75, :378-388).
+// FabricManager.events.deleting (AtomicWriteHandler.ts:83, :386-396).
 // They live in memory only, so it never fails.
 func (s *ThermostatServer) MatterDropFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	s.atomic.closeFabric(fabricIndex, s.logger())

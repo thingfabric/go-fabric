@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
@@ -115,11 +116,14 @@ type SubscribeRequest struct {
 	// the attempts of one establishment, and the pause before it replaces
 	// a subscription the peer dropped before it lasted the current
 	// interval. It is merged field by field over the default schedule
-	// ([RetrySchedule]): a zero field takes the default's field, so the zero value is the default
+	// (15 s, doubling, at most an hour, a quarter of jitter): a zero field
+	// takes the default's field, so the zero value is the default
 	// schedule; [NoMaximumInterval] and [NoJitter] say "none" where zero
-	// cannot. The merged schedule is taken as [RetrySchedule] says (review
+	// cannot. Its Timeout and MaximumCount are not read: a sustained
+	// subscription is retried until it is closed. The merged schedule is
+	// taken as [clock.RetrySchedule] says (review
 	// II, R3-api-3580, owner decisions 562, 566).
-	Retries RetrySchedule
+	Retries clock.RetrySchedule
 	// BootstrapRead, for a sustained subscription, runs before an attempt
 	// until it succeeds — the hook of bootstrapWithRead
 	// (SustainedSubscription.ts:209-223), which the node layer fills; an

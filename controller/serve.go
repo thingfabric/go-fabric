@@ -285,15 +285,15 @@ func (p cameraPort) End(ctx context.Context, session wrdef.WebRTCSessionStruct, 
 	p.s.emit(ctx, CameraSignal{Kind: CameraSignalEnd, Session: session, Reason: reason})
 }
 
-// Refused is the requestor's refusal observer: a command for a session it
-// does not hold is logged and fans out as [CameraSignalRefused] — matter.js's
-// refused event (packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:327-334
-// and :454 at effbe2151). A refused Answer is otherwise invisible on
-// this side, and the camera only logs it (issue 464); the ws-controller
-// of the reference server leaves the event unobserved. A refused Offer or
-// Answer is a failed establishment and logs a warning; a refused
-// ICECandidates or End is routine after this side ended the session and
-// logs at info.
+// Refused is the requestor's refusal observer: a command naming a session
+// unknown to it is logged and fans out as [CameraSignalRefused] — matter.js's
+// refused event
+// (packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:327-334
+// and :454 at effbe2151). A refused Answer is otherwise invisible on this
+// side, and the camera only logs it (issue 464); the ws-controller of the
+// reference server leaves the event unobserved. A refused Offer or Answer is a
+// failed establishment and logs a warning; a refused ICECandidates or End is
+// routine after this side ended the session and logs at info.
 func (p cameraPort) Refused(ctx context.Context, signal wrdef.Signal, id uint16, fabricIndex datatype.FabricIndex, node datatype.NodeID) {
 	if p.s.log != nil {
 		level := slog.LevelInfo

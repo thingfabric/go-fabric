@@ -218,7 +218,7 @@ func newWiredResponder(addrsByLink map[int][]string) (*Responder, *fakeWire, *cl
 	clk := clocktest.New(testEpoch)
 	r.SetClock(clk)
 	r.wire = w
-	r.random32 = func() uint32 { return 0 }
+	r.random = func() float64 { return 0 }
 	w.turn = func() { clk.Advance(0) }
 	return r, w, clk
 }

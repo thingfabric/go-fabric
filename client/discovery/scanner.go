@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/protocol/src/mdns/CommissionableMdnsScanner.ts (matter.js) — pin lifts are followed function by function.
+
 package discovery
 
 import (
@@ -13,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	fabricclock "thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
@@ -318,7 +321,7 @@ func (w *waiter) notify(d *Device) {
 const maxSeenInstances = maxCachedRecords
 
 // instanceSet is the instance ids a search has delivered, at most
-// maxSeenInstances, the oldest forgotten first. Loop-only.
+// maxSeenInstances, the oldest forgotten first.
 type instanceSet struct {
 	ids   map[string]struct{}
 	order []string // a ring of the ids in the order added once full
@@ -359,7 +362,6 @@ type speculativeTarget struct {
 type Scanner struct {
 	names *Names
 
-	// Loop-owned state below.
 	filter              *ingressFilter
 	discoveredObserver  *discoveredObserver
 	cache               *omap[string, *cachedDevice]
@@ -367,7 +369,7 @@ type Scanner struct {
 	waiters             []*waiter
 	speculative         *omap[string, *speculativeTarget]
 	speculativeObserver *nameObserver
-	cleanupTimer        stopper
+	cleanupTimer        *timer
 	closed              bool
 }
 
@@ -385,9 +387,7 @@ func NewScanner(names *Names) *Scanner {
 		speculative:         newOmap[string, *speculativeTarget](),
 		speculativeObserver: &nameObserver{},
 	}
-	if err := names.loop.call(s.start); err != nil {
-		s.closed = true
-	}
+	names.turn(s.start)
 	return s
 }
 
@@ -413,20 +413,15 @@ func isCommissionableName(name string) bool {
 }
 
 func (s *Scanner) armCleanup() {
-	s.cleanupTimer = s.names.clock.AfterFunc(speculativeCleanupInterval, func() {
-		s.names.loop.post(func() {
-			if s.closed {
-				return
-			}
-			s.pruneSpeculativeTargets()
-			s.armCleanup()
-		})
+	s.cleanupTimer = s.names.after(speculativeCleanupInterval, func() {
+		s.pruneSpeculativeTargets()
+		s.armCleanup()
 	})
 }
 
 // maxQueuedDeliveries is how many devices a search's delivery queue holds
 // while its found has not taken them — found may wait, for a Prepare slot
-// of a discovery session, while the loop keeps delivering. Past it the
+// of a discovery session, while the cache keeps delivering. Past it the
 // oldest queued device is dropped and the drop logged. It equals
 // maxSeenInstances: a device is queued as the waiter records its instance,
 // so a full queue holds the last maxSeenInstances instances recorded, the
@@ -435,9 +430,10 @@ func (s *Scanner) armCleanup() {
 // owner decision 573).
 const maxQueuedDeliveries = maxSeenInstances
 
-// deliveryQueue hands devices from the loop to a search's goroutine.
+// deliveryQueue hands devices from the cache's turns to a search's goroutine.
 type deliveryQueue struct {
-	// mu guards items and dropped.
+	// mu guards items and dropped; it is taken with the cache's lock held
+	// and holds nothing else.
 	mu    sync.Mutex
 	items []Device
 	// dropped counts the devices the bound dropped since the last drain.
@@ -515,12 +511,12 @@ func (s *Scanner) find(ctx context.Context, id Identifier, found func(Device), k
 			}
 		}
 	}
-	removeWaiter := func() { _ = s.names.loop.call(func() { s.removeWaiter(w) }) }
+	removeWaiter := func() { s.names.turn(func() { s.removeWaiter(w) }) }
 
 	invokedCached := false
-	//nolint:contextcheck // loop work is ctx-free; a status resolution it may start runs on the cache's own context
-	if err := s.names.loop.call(func() { invokedCached = s.register(w) }); err != nil {
-		return result, err
+	//nolint:contextcheck // a turn is ctx-free; a status resolution it may start runs on the cache's own context
+	if !s.names.turn(func() { invokedCached = s.register(w) }) {
+		return result, ErrClosed
 	}
 	deliver()
 	if invokedCached {
@@ -536,8 +532,8 @@ func (s *Scanner) find(ctx context.Context, id Identifier, found func(Device), k
 	}
 
 	var stop func()
-	if err := s.names.loop.call(func() { stop = s.startDiscovery(id) }); err != nil {
-		return result, err
+	if !s.names.turn(func() { stop = s.startDiscovery(id) }) {
+		return result, ErrClosed
 	}
 	var err error
 wait:
@@ -549,12 +545,12 @@ wait:
 			break wait
 		case <-cancelled:
 			break wait
-		case <-s.names.loop.done:
+		case <-s.names.done:
 			err = ErrClosed
 			break wait
 		}
 	}
-	_ = s.names.loop.call(func() {
+	s.names.turn(func() {
 		stop()
 		s.removeWaiter(w)
 	})
@@ -563,25 +559,27 @@ wait:
 }
 
 // Discovered returns the cached nodes id selects that have an address,
-// without querying. Mirrors matter.js effbe2151
+// without querying; none on a closed cache. Mirrors matter.js effbe2151
 // CommissionableMdnsScanner.ts:257-261.
 func (s *Scanner) Discovered(id Identifier) []Device {
+	if !s.names.open() {
+		return nil
+	}
+	defer s.names.mu.Unlock()
 	var out []Device
-	_ = s.names.loop.call(func() {
-		for _, c := range s.cache.values() {
-			d := s.refresh(c)
-			if id.matches(d) && len(d.Addresses) > 0 {
-				out = append(out, d.clone())
-			}
+	for _, c := range s.cache.values() {
+		d := s.refresh(c)
+		if id.matches(d) && len(d.Addresses) > 0 {
+			out = append(out, d.clone())
 		}
-	})
+	}
 	return out
 }
 
 // Cancel ends every running search for id; each returns what it found.
 // Mirrors matter.js effbe2151 CommissionableMdnsScanner.ts:263-269.
 func (s *Scanner) Cancel(id Identifier) {
-	_ = s.names.loop.call(func() {
+	s.names.turn(func() {
 		for _, w := range s.waiters {
 			if w.identifier == id {
 				w.cancel()
@@ -593,11 +591,9 @@ func (s *Scanner) Cancel(id Identifier) {
 // Close ends every search, stops the speculative queries, withdraws the
 // scanner's ingress filter and releases its services. Mirrors matter.js
 // effbe2151 CommissionableMdnsScanner.ts:116-137.
-func (s *Scanner) Close() {
-	_ = s.names.loop.call(s.close)
-}
+func (s *Scanner) Close() { s.names.turn(s.close) }
 
-// --- loop-side ---
+// The functions below run in a turn: the caller holds [Names]'s mu.
 
 // register adds the waiter after picking up the names discovered before
 // the scanner subscribed, and reports the cached matches; it reports
@@ -640,7 +636,7 @@ func (s *Scanner) startDiscovery(id Identifier) func() {
 	for _, qname := range qnames {
 		cancel, _ := s.names.solicitor.discover(
 			&solicitation{name: s.names.get(qname), types: []mdns.DNSType{mdns.DNSTypePTR}},
-			&Retries{MaximumInterval: CommissioningRetryInterval},
+			fabricclock.RetrySchedule{MaximumInterval: CommissioningRetryInterval},
 		)
 		cancels = append(cancels, cancel)
 	}
@@ -652,16 +648,11 @@ func (s *Scanner) startDiscovery(id Identifier) func() {
 }
 
 func (s *Scanner) close() {
-	if s.closed {
-		return
-	}
 	s.closed = true
 	for _, w := range s.waiters {
 		w.cancel()
 	}
-	if s.cleanupTimer != nil {
-		s.cleanupTimer.Stop()
-	}
+	s.cleanupTimer.stop()
 	for _, key := range s.speculative.snapshotKeys() {
 		t, _ := s.speculative.get(key)
 		t.cancel()
@@ -824,7 +815,7 @@ func (s *Scanner) followPointers(nm *Name) {
 		target.on(s.speculativeObserver)
 		cancel, _ := s.names.solicitor.discover(
 			&solicitation{name: target, types: types},
-			&Retries{MaximumInterval: CommissioningRetryInterval},
+			fabricclock.RetrySchedule{MaximumInterval: CommissioningRetryInterval},
 		)
 		s.speculative.set(key, &speculativeTarget{cancel: cancel, createdAt: s.names.clock.Now()})
 	}

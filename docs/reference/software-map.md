@@ -108,10 +108,10 @@ flowchart TD
   L6["roles (24)"]
   L5["endpoints (6)"]
   L4["servers (34)"]
-  L3["model-and-protocol (169)"]
+  L3["model-and-protocol (168)"]
   L2["security-and-storage (22)"]
   L1["transport (9)"]
-  L0["foundation (29)"]
+  L0["foundation (30)"]
   L8 -->|7| L7
   L8 -->|33| L6
   L8 -->|10| L5
@@ -132,20 +132,20 @@ flowchart TD
   L6 -->|266| L3
   L6 -->|39| L2
   L6 -->|20| L1
-  L6 -->|71| L0
+  L6 -->|72| L0
   L5 -->|32| L4
   L5 -->|155| L3
   L5 -->|1| L1
   L5 -->|17| L0
-  L4 -->|287| L3
+  L4 -->|285| L3
   L4 -->|14| L2
-  L4 -->|123| L0
+  L4 -->|126| L0
   L3 -->|23| L2
   L3 -->|13| L1
-  L3 -->|465| L0
+  L3 -->|467| L0
   L2 -->|7| L1
-  L2 -->|39| L0
-  L1 -->|12| L0
+  L2 -->|40| L0
+  L1 -->|13| L0
 ```
 
 ### support
@@ -317,7 +317,7 @@ flowchart TD
 
 ### model-and-protocol
 
-169 packages.
+168 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -480,7 +480,6 @@ flowchart TD
 | `internal/dclseam` | Package dclseam carries the one-way seam through which the commissioner's ledger machinery in controller/dcl reaches the internals of the ledger client in package dcl: the guarded client of a ledger-named download, the client of a host-configured request and, for the tests of the CRL and GitHub downloads, the test seam of the destination guard. |
 | `internal/exchangeseam` | Package exchangeseam carries the one-way seams into client/exchange that are not public API. |
 | `internal/metriclabel` | Package metriclabel holds the module's side of the metric attributes (contract.MetricAttributeKeys, concept v17): the precomputed attribute sets the record sites pass to a contract.Metrics, the bookkeeping of a gauge kept per attribute set, the canonical key of a set and the check that a call carries exactly its name's keys. |
-| `internal/outbox` | Package outbox tells what a server decided under its lock once the lock is released, in the order it was decided. |
 | `internal/reportchunk` | Package reportchunk splits a ReportData interaction into messages, generated one report at a time: the chunker the device side (bridge) and the client stack's served reads (client/interaction) share (review II, decision 44: "generated chunk by chunk, as matter.js"; R2-P5-write-08). |
 | `internal/subscriptionseam` | Package subscriptionseam carries the one-way seam through which the module's tests reach a subscription manager's engine tick, which is not public API: a test drives one tick at a time and waits for the reports it started, where production runs the manager's own ticker (review #69). |
 | `internal/surfaceseam` | Package surfaceseam carries the one-way seam through which the surface/surfacetest support package gives a surface.Policies value a controller profile the register (notes/parity/controller\_profiles.md) does not list. |
@@ -538,7 +537,7 @@ flowchart TD
 
 ### foundation
 
-29 packages.
+30 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -559,6 +558,7 @@ flowchart TD
 | `internal/netwatch` | Package netwatch notices changes of the host's network interfaces by comparing a snapshot of them at an interval — matter.js Network.interfacesChanged (packages/general/src/net/Network.ts:142-215 at effbe2151). |
 | `internal/observe` | Package observe is the one observer form of the module: the host callbacks of one event, registered with an \`On…(fn) (stop func())\` method and run in registration order, each guarded so that a panicking callback is logged and the others still run (ADR 0025 principles 8 and 10). |
 | `internal/ordered` | Package ordered is the module's map that iterates in the order its keys were added, for the tables whose order is seen: on the wire, in a list a host reads, or in the order callbacks run. |
+| `internal/outbox` | Package outbox tells what an owner decided under its lock once the lock is released, in the order it was decided. |
 | `internal/pairsignal` | Package pairsignal carries the device side's diagnostic signals from where they happen — the bridge's PASE responder and invoke path, the root's GeneralCommissioning fail-safe, the Wi-Fi NetworkCommissioning server, the CASE responder, the subscription reporter, the fabric teardown and the operational advertisement — to the node's diagnostic recorders: the pairing recorder (node/diagreport.go) and the reachability recorder (node/diagreport\_reach.go), which share one sink — and the OTA signals of both roles (cluster/core's provider and requestor, the controller's update manager) to the ota recorders (internal/diagrecord/ota.go). |
 | `internal/portbind` | Package portbind classifies a listen error for the UDP/TCP port pair the bridge and the controller bind: \[Taken\] reports whether the TCP listener failed because its port cannot be bound while another port might be, the condition on which an auto-assigned pair is bound again (bridge openTransports, controller bindTransports). |
 | `internal/serialqueue` | Package serialqueue is the serial callback goroutine of the facade's \`…Async\` callbacks: a device's (device) and the node's own (node's OnDiagnosticEventAsync). |

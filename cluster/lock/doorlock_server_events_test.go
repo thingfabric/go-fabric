@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package lock_test
 
@@ -134,11 +134,9 @@ func fabricCtx() context.Context {
 	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 }
 
-// TestDoorLockServer_EmitLockOperation_OperationTypeMapping verifies
-// the LockOperationType wire value per command: UnlockDoor→Unlock(1),
-// UnboltDoor→Unlock(1). Unbolting retracts the bolt without pulling the
-// latch, so the lock ends up Unlocked and reports an Unlock — matter.js
-// effbe2151 DoorLockServer.ts:208-217 and :1024-1025.
+// TestDoorLockServer_EmitLockOperation_OperationTypeMapping verifies the
+// LockOperationType wire value: 1, Unlock, for UnlockDoor and for UnboltDoor
+// (matter.js effbe2151 DoorLockServer.ts:208-217, :1024-1025).
 func TestDoorLockServer_EmitLockOperation_OperationTypeMapping(t *testing.T) {
 	t.Parallel()
 

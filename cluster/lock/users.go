@@ -26,9 +26,8 @@ const (
 	clearAllSchedules uint8  = 0xFE
 )
 
-// maxExpiryDelay is the longest single wait of an expiry timer; the
-// deadline is wall-clock time, so a longer wait re-arms and picks up clock
-// corrections (DoorLockServer.ts:48-49).
+// maxExpiryDelay is the longest a server waits before it compares
+// ExpiringUserExpiresAt with its clock again (DoorLockServer.ts:48-49).
 const maxExpiryDelay = 24 * time.Hour
 
 // requestAs reads a command's decoded fields as T.
@@ -152,8 +151,8 @@ func (s *DoorLockServer) modifyUserLocked(ctx context.Context, req lockdef.SetUs
 	if !req.CredentialRule.Null {
 		candidate.CredentialRule = uint8(req.CredentialRule.Value)
 	}
-	// Checked before the expiry timer or the record changes. matter.js
-	// stops the timer first (:312-315) and refuses in replaceUser
+	// Checked before the expiry timer or the record changes. matter.js stops
+	// the timer first (DoorLockServer.ts:311-315) and refuses in replaceUser
 	// (:317-326), so a refused Modify leaves its timer stopped until the
 	// PIN's next use or a restart; here a refused command changes nothing
 	// (by_design BD-Matter-DoorLock-RefusedModifyKeepsExpiryTimer). commit
@@ -161,8 +160,9 @@ func (s *DoorLockServer) modifyUserLocked(ctx context.Context, req lockdef.SetUs
 	if err := s.checkUserRecord(&candidate); err != nil {
 		return err
 	}
-	// A status or type change starts a new ExpiringUser cycle; the
-	// timeout arms again on the next first use (:311-315).
+	// ExpiringUserExpiresAt belongs to the old status and type;
+	// [DoorLockServer.armExpiringUserOnFirstUseLocked] sets the next one
+	// (DoorLockServer.ts:311-315).
 	restartsExpiry := status != existing.UserStatus || userType != existing.UserType
 	if restartsExpiry {
 		s.stopExpiryTimerLocked(userIndex)
@@ -282,7 +282,8 @@ func (s *DoorLockServer) clearUserLocked(ctx context.Context, userIndex uint16) 
 		return spec.Errorf(contract.StatusInvalidCommand, "lock: invalid user index %d", userIndex)
 	}
 	if s.findUser(userIndex) == nil {
-		// CHIP clears a user that does not exist silently (:404-407).
+		// CHIP clears a user that does not exist silently
+		// (DoorLockServer.ts:403-407).
 		return nil
 	}
 	s.clearCredentialsForUserLocked(userIndex)
@@ -295,9 +296,9 @@ func (s *DoorLockServer) clearUserLocked(ctx context.Context, userIndex uint16) 
 
 // ── ExpiringUser timeout (§ 5.2.6.18.8) ─────────────────────────────────
 //
-// The persisted deadline is the source of truth; the timer only triggers a
-// re-check against it. The deadline is wall-clock time because it has to
-// survive a reboot (DoorLockServer.ts:1203-1206).
+// ExpiringUserExpiresAt is stored with the user record; the expiry timer and
+// every operation of the user compare it with the clock
+// (DoorLockServer.ts:1203-1206).
 
 // hasExpired mirrors matter.js DoorLockServer.ts:1600-1603.
 func (s *DoorLockServer) hasExpired(user *store.DoorLockUser) bool {
@@ -332,7 +333,7 @@ func (s *DoorLockServer) armExpiryTimer(ctx context.Context, userIndex uint16, e
 	delay := min(max(remaining, 0), maxExpiryDelay)
 	t := &serverTimer{ctx: timerContext(ctx)}
 	// The action takes op: it runs in a goroutine of its own, as matter.js's
-	// callback waits for the lock (:166, `{ lock: true }`).
+	// callback waits for the lock (DoorLockServer.ts:166, `{ lock: true }`).
 	t.t = s.clock.AfterFunc(delay, func() { s.goTimerAction(t, func(ctx context.Context) { s.runExpireUser(ctx, userIndex, t) }) }) //nolint:contextcheck // the action runs under t.ctx, the arming call's values (timerContext), never cancelled
 	s.expiryTimers[userIndex] = t
 }
@@ -391,7 +392,7 @@ func (s *DoorLockServer) disableUserLocked(userIndex uint16) {
 
 // ── The user and credential store (LockAuth.Store, LockAuth.ts:129-278) ──
 
-// findUser is LockAuth.Store.findUser (:140-142): the live record.
+// findUser is LockAuth.Store.findUser (LockAuth.ts:140-142): the live record.
 func (s *DoorLockServer) findUser(userIndex uint16) *store.DoorLockUser {
 	for i := range s.data.Users {
 		if s.data.Users[i].UserIndex == userIndex {
@@ -401,7 +402,7 @@ func (s *DoorLockServer) findUser(userIndex uint16) *store.DoorLockUser {
 	return nil
 }
 
-// findNextOccupiedUserIndex is LockAuth.Store :144-152.
+// findNextOccupiedUserIndex is LockAuth.Store's (LockAuth.ts:144-152).
 func (s *DoorLockServer) findNextOccupiedUserIndex(after uint16) *uint16 {
 	var next *uint16
 	for _, u := range s.data.Users {
@@ -413,7 +414,7 @@ func (s *DoorLockServer) findNextOccupiedUserIndex(after uint16) *uint16 {
 	return next
 }
 
-// findAvailableUserIndex is LockAuth.Store :154-160.
+// findAvailableUserIndex is LockAuth.Store's (LockAuth.ts:154-160).
 func (s *DoorLockServer) findAvailableUserIndex(maxUsers uint16) (uint16, bool) {
 	for i := uint16(1); i <= maxUsers && i != 0; i++ {
 		if s.findUser(i) == nil {
@@ -423,7 +424,7 @@ func (s *DoorLockServer) findAvailableUserIndex(maxUsers uint16) (uint16, bool) 
 	return 0, false
 }
 
-// findUserIndexForCredential is LockAuth.Store :162-169.
+// findUserIndexForCredential is LockAuth.Store's (LockAuth.ts:162-169).
 func (s *DoorLockServer) findUserIndexForCredential(credType uint8, index uint16) (uint16, bool) {
 	for _, u := range s.data.Users {
 		for _, c := range u.Credentials {
@@ -539,10 +540,10 @@ func (s *DoorLockServer) checkEnumValue(field string, e *spec.Enum, v uint8) err
 		}
 	}
 	if !found {
-		return spec.Errorf(contract.StatusConstraintError, "lock: %s: Matter does not define the enum value %d for %s: %w", field, v, e.Name, specserver.ErrUnknownEnumValue)
+		return spec.Errorf(contract.StatusConstraintError, "lock: %s: %d is no value of %s: %w", field, v, e.Name, specserver.ErrUnknownEnumValue)
 	}
 	if !s.EnumSupported(e, n) {
-		return spec.Errorf(contract.StatusConstraintError, "lock: %s: Conformance %q: Matter does not allow enum value %s (%s) here: %w", field, text, name, what, specserver.ErrEnumValueConformance)
+		return spec.Errorf(contract.StatusConstraintError, "lock: %s: conformance %q rules out %s (%s): %w", field, text, name, what, specserver.ErrEnumValueConformance)
 	}
 	return nil
 }

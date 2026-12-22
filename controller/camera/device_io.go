@@ -63,11 +63,11 @@ type deviceIO interface {
 // controller holds with cameras (providerSessions).
 type sessionLayer interface {
 	// establish sends the offer and answers with the camera's. registered
-	// hears the session's id before the local requestor holds the session,
-	// so before any End for it can be routed, and returns the identity it
-	// registered under the id. Mirrors matterjs-server
-	// packages/ws-controller/src/camera/CameraStreamManager.ts:481-496 at
-	// 0bd06f2.
+	// hears the session's id first; only then does the local requestor hold
+	// the session and pass on its End. It returns the identity it registered
+	// under the id.
+	// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:481-496
+	// at 0bd06f2.
 	establish(ctx context.Context, t target, o offer, registered func(sessionID uint16) *lifecycle) (offerAnswer, error)
 	// endSession sends one EndSession and drops the local records once the
 	// camera ended the session or knew none.

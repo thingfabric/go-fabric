@@ -237,7 +237,7 @@
   },
   {
     "file": "client/discovery/parity_matterjs_test.go",
-    "line": 48,
+    "line": 49,
     "citation": "DnssdName.ts:25",
     "resolved": "packages/general/src/net/dns-sd/DnssdName.ts",
     "identifier": "installedAt",
@@ -246,7 +246,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 300,
+    "line": 343,
     "citation": "ExchangeManager.ts:440-489",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "at": "effbe2151",
@@ -256,7 +256,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 308,
+    "line": 351,
     "citation": "SecureChannelProtocol.ts:132-134",
     "resolved": "packages/protocol/src/securechannel/SecureChannelProtocol.ts",
     "identifier": "CaseServer",
@@ -314,7 +314,7 @@
   },
   {
     "file": "client/interaction/parity_matterjs_test.go",
-    "line": 55,
+    "line": 56,
     "citation": "ClientSubscription.ts:109",
     "resolved": "packages/protocol/src/action/client/subscription/ClientSubscription.ts",
     "identifier": "SubscriptionId",
@@ -359,7 +359,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 365,
+    "line": 389,
     "citation": "AttributeReadResponse.ts:160-162",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "effbe2151",
@@ -369,7 +369,7 @@
   },
   {
     "file": "client/interaction/server_test.go",
-    "line": 483,
+    "line": 488,
     "citation": "InteractionMessenger.ts:472-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -415,7 +415,7 @@
   },
   {
     "file": "client/peer/connection.go",
-    "line": 1781,
+    "line": 1780,
     "citation": "PeerConnection.ts:742-765",
     "resolved": "packages/protocol/src/peer/PeerConnection.ts",
     "identifier": "handleConnectionError",
@@ -610,7 +610,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 954,
+    "line": 955,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "at": "effbe2151",
@@ -666,6 +666,15 @@
     "occurrences": 1
   },
   {
+    "file": "cluster/lock/doorlockserver_server_parity_matterjs_test.go",
+    "line": 145,
+    "citation": "DoorLockServerTest.ts:75-76",
+    "resolved": "packages/node/test/behaviors/door-lock/DoorLockServerTest.ts",
+    "identifier": "createLock",
+    "nearest": 96,
+    "occurrences": 19
+  },
+  {
     "file": "cluster/matter_negative_write_parity_test.go",
     "line": 353,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1068",
@@ -716,7 +725,7 @@
   },
   {
     "file": "cluster/spec/features.go",
-    "line": 235,
+    "line": 230,
     "citation": "conformance-compiler.ts:856-860",
     "resolved": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
     "at": "effbe2151",
@@ -726,7 +735,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 202,
+    "line": 200,
     "citation": "ThermostatServer.ts:1904-1916",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -756,7 +765,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1245,
+    "line": 1244,
     "citation": "ThermostatServer.ts:1088",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -766,7 +775,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1532,
+    "line": 1530,
     "citation": "ThermostatServer.ts:437-438",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -776,7 +785,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_typed.go",
-    "line": 340,
+    "line": 339,
     "citation": "ThermostatServer.ts:2280-2291",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -936,7 +945,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 896,
+    "line": 906,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "at": "effbe2151",

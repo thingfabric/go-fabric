@@ -484,8 +484,8 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 		<-entered.ch
 		sliceDAdvanceBudget(t, clk)
 		<-starting
-		// The camera has not processed the give-back yet, so it still
-		// reports the stream.
+		// The deallocation has not reached the camera, whose report still has
+		// the stream.
 		io.setState(fixtureState().with(func(s *cameraState) { s.video = []allocatedVideoStream{sliceDStream9()} }))
 		reused, err := m.resolveVideoStream(ctx, sliceDLive(nil))
 		if err != nil {
@@ -989,8 +989,8 @@ func TestSliceDOverlaysParityMatterjsServer(t *testing.T) {
 		})
 		return m
 	}
-	// restoringManager refuses every ask for capacity, so the scope
-	// restores the victim, and that allocate succeeds.
+	// restoringManager refuses every ask for capacity; the only allocation
+	// that succeeds is the scope's, of the victim.
 	restoringManager := func(state *cameraState) (*manager, *sliceDIO) {
 		allocates := 0
 		m, io, _ := sliceDManager(state, func(_ *fakeIO, r *recordedInvoke) (any, error) {
@@ -1256,8 +1256,8 @@ func sliceDJpeg640() allocatedSnapshotStream {
 	}
 }
 
-// sliceDAnswerSnapshotWith5 refuses the 1080p snapshot capability and
-// answers the 640x480 one with stream 5.
+// sliceDAnswerSnapshotWith5 is stream 5 for the 640x480 snapshot capability,
+// and an error for the 1080p one.
 func sliceDAnswerSnapshotWith5(r *recordedInvoke) (any, error) {
 	switch r.command {
 	case cmdCaptureSnapshot:
@@ -1896,8 +1896,8 @@ func sliceDStaysFull(answers ...any) (*manager, *sliceDIO, func() int) {
 	return m, io, recordingAllocates
 }
 
-// sliceDServable is SERVABLE_STREAM: within every bound of a live view
-// without hints, kept out of reuse by its bit rate range.
+// sliceDServable is SERVABLE_STREAM: a live view without hints could use it,
+// but for its bit rate range it is not reused.
 func sliceDServable() allocatedVideoStream {
 	s := sliceDRecordingStream(9)
 	s.minBitRate, s.maxBitRate = 100000, 200000

@@ -29,18 +29,18 @@ var (
 	_ specserver.BeforeWriteSetter = (*Server)(nil)
 )
 
-// SetAttributes implements [specserver.AttributeSetter]: the host's own change,
-// all or nothing: one [Server.move] under the rules of the setters, told
-// as one change. OperationalError follows
-// [Server.SetOperationalError] (a value other than NoError moves the state
-// to Error and emits the OperationalError event), OperationalState
-// [Server.SetOperationalState] (applied after OperationalError, so leaving
-// Error clears it; an OperationalError other than NoError beside an
-// OperationalState other than Error is refused with [specserver.ErrInvalidValue],
-// since the state would clear the error the event just announced —
-// R2-P6-fsm-1568), PhaseList and CurrentPhase [Server.SetPhaseList] and
-// [Server.SetCurrentPhase], CountdownTime [Server.SetCountdownTime].
-// OperationalStateList is the configuration's ([specserver.ErrNotHeld]).
+// SetAttributes implements [specserver.AttributeSetter]: the host's own
+// change, all or nothing: one [Server.move] under the rules of the setters,
+// told as one change. OperationalError follows [Server.SetOperationalError]
+// (a value other than NoError moves the state to Error and is announced by
+// the OperationalError event), OperationalState [Server.SetOperationalState]
+// (applied after OperationalError, so leaving Error clears it; an
+// OperationalError other than NoError beside an OperationalState other than
+// Error is refused with [specserver.ErrInvalidValue], since the state would
+// clear the error the event just announced — R2-P6-fsm-1568), PhaseList and
+// CurrentPhase [Server.SetPhaseList] and [Server.SetCurrentPhase],
+// CountdownTime [Server.SetCountdownTime]. OperationalStateList is the
+// configuration's ([specserver.ErrNotHeld]).
 //
 // ctx is the host's, entered as [Server.SetOperationalState] enters it.
 func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) error {

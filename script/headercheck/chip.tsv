@@ -64,7 +64,6 @@ cluster/sensing/occupancy.go	src/app/clusters/occupancy-sensor-server/OccupancyS
 cluster/sensing/occupancy_chip_test.go	src/app/clusters/occupancy-sensor-server/tests/TestOccupancySensingCluster.cpp
 cluster/spec/cameraavsettingsuserlevelmanagement/server_gen.go	src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementCluster.h
 cluster/spec/cameraavstreammanagement/server_gen.go	src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.h
-cluster/spec/json.go	examples/chip-tool/commands/clusters/ComplexArgument.h
 cluster/spec/pushavstreamtransport/server_gen.go	src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-delegate.h
 cluster/spec/webrtctransportprovider/server_gen.go	src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h
 cluster/thermo/schedules_chip_test.go	src/app/clusters/thermostat-server/tests/TestThermostatClusterSchedules.cpp

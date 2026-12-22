@@ -61,17 +61,18 @@ func fabricRecords(auth *memoryAuth) func(*lock.Config) {
 
 // TestDropFabricClearsTheRemovedFabricFromUsersAndCredentials: a removed
 // fabric's index leaves the creator and last-modified fields of every
-// occupied user and credential and becomes the undefined index 0; the
-// users, their credentials and schedules stay, another fabric's fields
-// stay, and the records are persisted. A later fabric given the same
-// index is no user's creator. Mirrors connectedhomeip
+// occupied user and credential and becomes the undefined index 0; the users,
+// their credentials and schedules stay, another fabric's fields stay, and the
+// records are persisted. A later fabric given the same index is no user's
+// creator. Mirrors connectedhomeip
 // src/app/clusters/door-lock-server/CodegenIntegration.cpp:1495-1524 at
 // 043d5633 (DoorLockServer::OnFabricRemoved), :2206-2220
-// (clearFabricFromUsers: occupied users only) and :3341-3355
+// (clearFabricFromUsers: occupied users only) and :3349-3363
 // (clearFabricFromCredentials), with kUndefinedFabricIndex 0
-// (src/lib/core/DataModelTypes.h:69); GetUser and GetCredentialStatus
-// answer the cleared index as a value (:573, :577, :977, :981). matter.js
-// keeps the index (BD-Matter-DoorLock-CreatorFabricIndexCleared).
+// (src/lib/core/DataModelTypes.h:69); GetUser and GetCredentialStatus answer
+// the cleared index as a value (door-lock-server/CodegenIntegration.cpp:573,
+// :577, :977, :981). matter.js keeps the index
+// (BD-Matter-DoorLock-CreatorFabricIndexCleared).
 func TestDropFabricClearsTheRemovedFabricFromUsersAndCredentials(t *testing.T) {
 	t.Parallel()
 	auth := newMemoryAuth()

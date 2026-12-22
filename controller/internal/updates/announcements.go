@@ -222,13 +222,12 @@ func (a *announcements) announceDefaultProvider(ctx context.Context, p exchange.
 }
 
 // announceOtaProvider sends AnnounceOTAProvider to the node's requestor
-// endpoint under ctx, the caller's abort. It returns the failure when the
-// node cannot be reached, rejects the command, or ctx ends; the caller
-// decides what a failed announcement means for its update
-// (SoftwareUpdateManager's #announce).
+// endpoint under ctx, the caller's abort. An error means that the command did
+// not get through or was refused, or that ctx ended first; what follows for
+// the update is up to the caller (SoftwareUpdateManager's #announce).
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaAnnouncements.ts:252-272 at effbe2151
-// (announceOtaProvider).
+// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaAnnouncements.ts:252-272
+// at effbe2151 (announceOtaProvider).
 func (a *announcements) announceOtaProvider(ctx context.Context, n *client.Node, endpoint datatype.EndpointNumber, reason otareq.AnnouncementReasonEnum) error {
 	providerNodeID, providerEndpoint := a.m.provider()
 	req := otareq.AnnounceOtaProviderRequest{

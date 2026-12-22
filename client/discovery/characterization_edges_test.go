@@ -84,10 +84,9 @@ func TestCharacterization_ReachabilitySetTwiceChangesNothing(t *testing.T) {
 		svc := l.names.Service(chCFID, chNode)
 		defer svc.Close()
 		st := svc.Status()
-		attempt := make(chan bool, 1)
-		st.Connecting(attempt)
+		settle := st.Connecting()
 		st.SetReachable(true)
-		attempt <- true
+		settle(true, nil)
 		synctest.Wait()
 		if st.IsConnecting() || !st.Reachable() || !st.IsResolving() {
 			t.Fatalf("connecting %v, reachable %v, resolving %v; want only the last two", st.IsConnecting(), st.Reachable(), st.IsResolving())
@@ -109,21 +108,20 @@ func TestCharacterization_ResolvedIsLoggedOnSuccess(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name string
-		end  func(l *lan, attempt chan<- bool, q string)
+		end  func(l *lan, settle func(connected bool, err error), q string)
 		want int
 	}{
-		{"an address", func(l *lan, _ chan<- bool, q string) { l.receive(srv(q, chHostA), aaaa(chHostA, "fd00::1")) }, 1},
-		{"stopped", func(_ *lan, attempt chan<- bool, _ string) { attempt <- true }, 0},
+		{"an address", func(l *lan, _ func(bool, error), q string) { l.receive(srv(q, chHostA), aaaa(chHostA, "fd00::1")) }, 1},
+		{"stopped", func(_ *lan, settle func(bool, error), _ string) { settle(true, nil) }, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			characterizeWith(t, 0, slog.LevelDebug, func(l *lan) {
 				svc := l.names.Service(chCFID, chNode)
 				st := svc.Status()
-				attempt := make(chan bool, 1)
-				st.Connecting(attempt)
+				settle := st.Connecting()
 				synctest.Wait() // the resolution runs; one begun later waits for a further address
-				tc.end(l, attempt, svc.Name().QName())
+				tc.end(l, settle, svc.Name().QName())
 				synctest.Wait()
 				if st.IsResolving() {
 					l.t.Fatal("still resolving")

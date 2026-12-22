@@ -32,9 +32,10 @@ import (
 // WiFiNetworkManagementCluster.cpp at 043d5633, cited below by line.
 
 // ErrInvalidCredentials is a Wi-Fi credential pair
-// [WiFiManagementServer.SetNetworkCredentials] refuses: an SSID outside 1
-// to 32 bytes, or a passphrase that is neither 8 to 63 bytes nor 64
-// hexadecimal digits (chip's CHIP_ERROR_INVALID_ARGUMENT, :76-77).
+// [WiFiManagementServer.SetNetworkCredentials] refuses: an SSID outside 1 to
+// 32 bytes, or a passphrase that is neither 8 to 63 bytes nor 64 hexadecimal
+// digits (chip's CHIP_ERROR_INVALID_ARGUMENT,
+// WiFiNetworkManagementCluster.cpp:76-77).
 var ErrInvalidCredentials = errors.New("netinfra: invalid Wi-Fi network credentials")
 
 // maxSSIDLen is the SSID's capacity (WiFiNetworkManagementCluster.h:67,
@@ -50,11 +51,12 @@ type WiFiManagementConfig struct {
 }
 
 // WiFiManagementServer implements [contract.ClusterServer] for
-// WiFiNetworkManagement. The credentials are the host's state: it sets
-// them with [WiFiManagementServer.SetNetworkCredentials] and drops them
-// with [WiFiManagementServer.ClearNetworkCredentials]; Ssid and
-// PassphraseSurrogate read null without them (:114-117). The passphrase
-// is never an attribute, never logged and never part of an error: only
+// WiFiNetworkManagement. The credentials are the host's state: it sets them
+// with [WiFiManagementServer.SetNetworkCredentials] and drops them with
+// [WiFiManagementServer.ClearNetworkCredentials]; Ssid and
+// PassphraseSurrogate read null without them
+// (WiFiNetworkManagementCluster.cpp:114-117). The passphrase is never an
+// attribute, never logged and never part of an error: only
 // NetworkPassphraseRequest over a CASE session returns it (:129-138).
 type WiFiManagementServer struct {
 	*specserver.Elements
@@ -90,8 +92,9 @@ var (
 )
 
 // NewWiFiManagement builds a WiFiNetworkManagement server without
-// credentials: Ssid and PassphraseSurrogate null, FeatureMap 0 (:110-111),
-// NetworkPassphraseRequest accepted (:152-159).
+// credentials: Ssid and PassphraseSurrogate null, FeatureMap 0
+// (WiFiNetworkManagementCluster.cpp:105-121), NetworkPassphraseRequest
+// accepted (:152-159).
 func NewWiFiManagement(cfg WiFiManagementConfig) (*WiFiManagementServer, error) {
 	s := &WiFiManagementServer{clock: cfg.Clock}
 	if s.clock == nil {
@@ -109,8 +112,8 @@ func NewWiFiManagement(cfg WiFiManagementConfig) (*WiFiManagementServer, error) 
 }
 
 // validWPAPersonalCredential is chip's IsValidWpaPersonalCredential
-// (:44-56): a passphrase of 8 to 63 bytes, or a raw PSK of 64 hexadecimal
-// digits.
+// (WiFiNetworkManagementCluster.cpp:44-56): a passphrase of 8 to 63 bytes, or
+// a raw PSK of 64 hexadecimal digits.
 func validWPAPersonalCredential(credential []byte) bool {
 	if n := len(credential); n >= 8 && n <= 63 {
 		return true
@@ -183,11 +186,12 @@ func (s *WiFiManagementServer) SetNetworkCredentials(ctx context.Context, ssid, 
 	return tx.SetAttributes(contract.OriginHostSet, specbase.Values(changes))
 }
 
-// ClearNetworkCredentials drops the credentials (:62-72): Ssid and
-// PassphraseSurrogate read null and are reported; without credentials it
-// reports nothing. The surrogate's count survives, so the next passphrase
-// still advances it. ctx is the host's, entered as
-// [WiFiManagementServer.SetNetworkCredentials] enters it.
+// ClearNetworkCredentials drops the credentials
+// (WiFiNetworkManagementCluster.cpp:62-72): Ssid and PassphraseSurrogate read
+// null and are reported; without credentials it reports nothing. The
+// surrogate's count survives, so the next passphrase still advances it. ctx
+// is the host's, entered as [WiFiManagementServer.SetNetworkCredentials]
+// enters it.
 func (s *WiFiManagementServer) ClearNetworkCredentials(ctx context.Context) error {
 	tx := s.srv.Begin(hostcall.Enter(ctx))
 	defer tx.Commit() // after change's release: see change
@@ -230,8 +234,8 @@ func (s *WiFiManagementServer) Passphrase() []byte {
 }
 
 // networkPassphraseRequest is chip's NetworkPassphraseRequest
-// (:129-138): a session that is not CASE is UNSUPPORTED_ACCESS, a server
-// without credentials INVALID_IN_STATE.
+// (WiFiNetworkManagementCluster.cpp:129-138): a session that is not CASE is
+// UNSUPPORTED_ACCESS, a server without credentials INVALID_IN_STATE.
 func (s *WiFiManagementServer) networkPassphraseRequest(ctx context.Context, _ any) (any, error) {
 	if !isCASE(ctx) {
 		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "netinfra: NetworkPassphraseRequest needs a CASE session")
@@ -244,8 +248,8 @@ func (s *WiFiManagementServer) networkPassphraseRequest(ctx context.Context, _ a
 	return wdef.NetworkPassphraseResponse{Passphrase: slices.Clone(s.passphrase)}, nil
 }
 
-// isCASE reports whether a request arrived over a CASE session: chip's
-// `subjectDescriptor.authMode == Access::AuthMode::kCase` (:130), the
+// isCASE reports whether a request arrived over a CASE session: chip's check
+// of the subject's AuthMode (WiFiNetworkManagementCluster.cpp:130), the
 // module's one rule ([caseauth.IsCASE]).
 func isCASE(ctx context.Context) bool { return caseauth.IsCASE(ctx) }
 
@@ -296,7 +300,8 @@ func (s *WiFiManagementServer) MatterRead(ctx context.Context, attrID datatype.A
 }
 
 // MatterWrite implements [contract.ClusterServer]: both attributes are
-// read-only (:105-121 has no write), which the definition answers.
+// read-only (WiFiNetworkManagementCluster.cpp:105-121 has no write), which
+// the definition answers.
 //
 // It names the attributes the generated server's write changed.
 func (s *WiFiManagementServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {

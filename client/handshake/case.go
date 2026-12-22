@@ -190,10 +190,11 @@ func (c *caseClient) ept() time.Duration {
 
 // pair is #doPair up to the record save.
 func (c *caseClient) pair(ctx context.Context) (*exchange.Session, ResumptionRecord, bool, error) {
-	sessionID, err := c.mgr.AllocateSessionID(ctx)
+	sessionID, err := reserveID(ctx, c.mgr)
 	if err != nil {
 		return nil, ResumptionRecord{}, false, err
 	}
+	defer sessionID.release()
 	address := exchange.PeerAddress{FabricIndex: c.fabric.Identity.FabricIndex, NodeID: datatype.NodeID(c.peer)}
 	record, err := lookupResumption(ctx, c.log, "matter.controller.case.resumption_lookup_failed", func() (ResumptionRecord, bool, error) {
 		if c.opts.Resumption == nil {
@@ -208,7 +209,7 @@ func (c *caseClient) pair(ctx context.Context) (*exchange.Session, ResumptionRec
 	cfg := sigma.InitiatorConfig{
 		Identity:      c.fabric.Identity,
 		Verifier:      c.fabric.Verifier,
-		SessionID:     sessionID,
+		SessionID:     sessionID.id,
 		PeerNodeID:    datatype.NodeID(c.peer),
 		RootPublicKey: c.fabric.RootPublicKey,
 		SessionParams: &local,
@@ -261,7 +262,7 @@ func (c *caseClient) pair(ctx context.Context) (*exchange.Session, ResumptionRec
 }
 
 // resume is the Sigma2Resume branch, CaseClient.ts:168-233.
-func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *ResumptionRecord, sessionID datatype.SessionID, raw []byte) (*exchange.Session, ResumptionRecord, error) {
+func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *ResumptionRecord, sessionID *reservedID, raw []byte) (*exchange.Session, ResumptionRecord, error) {
 	if record == nil {
 		return nil, ResumptionRecord{}, sigma.ErrUnexpectedSigma2Resume
 	}
@@ -274,8 +275,8 @@ func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *
 	recordParams := record.SessionParameters
 	params := exchange.PeerParameters(ptr(exchange.Overlay(exchange.Overlay(c.us.Parameters(), &recordParams), res.PeerSessionParams)))
 	cats := record.CaseAuthenticatedTags
-	s, err := c.mgr.NewSecureSession(exchange.SecureSessionConfig{
-		ID:    sessionID,
+	s, err := sessionID.registered(c.mgr.NewSecureSession(exchange.SecureSessionConfig{
+		ID:    sessionID.id,
 		Route: c.us.Route(),
 		Channel: channel.Config{
 			EncryptKey:    res.Keys.I2RKey[:],
@@ -292,7 +293,7 @@ func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *
 		Resumed:               true,
 		AuthMode:              datatype.AuthModeCASE,
 		FabricIndex:           c.fabric.Identity.FabricIndex,
-	})
+	}))
 	if err != nil {
 		return nil, ResumptionRecord{}, err
 	}
@@ -308,7 +309,7 @@ func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *
 }
 
 // full is the Sigma2 branch, CaseClient.ts:234-367.
-func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID datatype.SessionID, raw []byte) (*exchange.Session, ResumptionRecord, error) {
+func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID *reservedID, raw []byte) (*exchange.Session, ResumptionRecord, error) {
 	sigma2, err := sigma.UnmarshalSigma2(raw)
 	if err != nil {
 		return nil, ResumptionRecord{}, fmt.Errorf("%w: malformed Sigma2: %w", ErrUnexpectedData, err)
@@ -344,8 +345,8 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	// (CASESession.cpp:2449-2473 → PairingSession.cpp:42-66 at 043d5633)
 	// and drops what arrives before (SessionManager.cpp:1025-1030).
 	// BD-Matter-CASEClient-SessionBeforeSigma3, owner decision 269.
-	s, err := newEstablishingSecureSession(c.mgr, exchange.SecureSessionConfig{
-		ID:    sessionID,
+	s, err := sessionID.registered(newEstablishingSecureSession(c.mgr, exchange.SecureSessionConfig{
+		ID:    sessionID.id,
 		Route: c.us.Route(),
 		Channel: channel.Config{
 			EncryptKey:    res.Keys.I2RKey[:],
@@ -361,7 +362,7 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 		AttestationChallenge:  res.Keys.AttestationChallenge[:],
 		AuthMode:              datatype.AuthModeCASE,
 		FabricIndex:           c.fabric.Identity.FabricIndex,
-	})
+	}))
 	if err != nil {
 		return nil, ResumptionRecord{}, err
 	}

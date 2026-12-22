@@ -35,10 +35,11 @@ var (
 	handleC = []byte("TestOcc")
 )
 
-// tsuggestConfig is chip's fixture (:161-172) — HEAT, COOL, PRES and
-// TSUGGEST with an Occupied preset of handle {1,2,3,4} — with the two
-// presets of the harness's thermostat besides (TC_TSTAT_4_3 needs two),
-// the hold served (its steps 7a-7c), and the Matter time of clk.
+// tsuggestConfig is chip's fixture
+// (TestThermostatSuggestionsAndHold.cpp:161-172) — HEAT, COOL, PRES and
+// TSUGGEST with an Occupied preset of handle {1,2,3,4} — with the two presets
+// of the harness's thermostat besides (TC_TSTAT_4_3 needs two), the hold
+// served (its steps 7a-7c), and the Matter time of clk.
 func tsuggestConfig(clk *suggestClock, edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
 	cfg := thermo.DefaultThermostatConfig()
 	cfg.Features = tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeaturePresets | tdef.FeatureThermostatSuggestions
@@ -64,35 +65,35 @@ func tsuggestConfig(clk *suggestClock, edit ...func(*thermo.ThermostatConfig)) t
 }
 
 // TestChipSuggestionsAttributesAndAddRemoveCommands ports
-// TestSuggestionsAttributesAndAddRemoveCommands (:161-242).
+// TestSuggestionsAttributesAndAddRemoveCommands
+// (TestThermostatSuggestionsAndHold.cpp:161-242).
 func TestChipSuggestionsAttributesAndAddRemoveCommands(t *testing.T) {
 	t.Parallel()
 	clk := newSuggestClock()
-	clk.setSynced(false) // :177-178, the mock clock at 0: unsynced
+	clk.setSynced(false) // the mock clock at 0: unsynced
 	srv := newTSUGGEST(t, tsuggestConfig(clk))
 	changes := recordChanges(srv)
 
-	// :180-183
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrMaxThermostatSuggestions); v != uint8(5) {
 		t.Errorf("MaxThermostatSuggestions %v, want 5", v)
 	}
-	// 1. :185-192, no synced clock.
+	// 1. No synced clock.
 	if _, err := addSuggestion(srv, handleA, nil, 60); statusOfErr(t, err) != contract.StatusInvalidInState {
 		t.Errorf("unsynced: %v, want INVALID_IN_STATE", err)
 	}
-	// 2. :194-195
+	// 2. The clock is synced.
 	clk.setSynced(true)
-	// 3. :197-204, the lifetime outside 30 to 1440 minutes.
+	// 3. The lifetime outside 30 to 1440 minutes.
 	for _, minutes := range []uint16{10, 2000} {
 		if _, err := addSuggestion(srv, handleA, nil, minutes); statusOfErr(t, err) != contract.StatusConstraintError {
 			t.Errorf("%d minutes: %v, want CONSTRAINT_ERROR", minutes, err)
 		}
 	}
-	// 4. :206-211
+	// 4. A handle no preset has.
 	if _, err := addSuggestion(srv, []byte{9, 9, 9, 9}, nil, 60); statusOfErr(t, err) != contract.StatusNotFound {
 		t.Errorf("unknown handle: %v, want NOT_FOUND", err)
 	}
-	// 5. :213-227
+	// 5. The suggestion is added.
 	id, err := addSuggestion(srv, handleA, nil, 60)
 	if err != nil || id == 0 {
 		t.Fatalf("add: id %d, %v", id, err)
@@ -103,14 +104,14 @@ func TestChipSuggestionsAttributesAndAddRemoveCommands(t *testing.T) {
 	if got := changes(); !slices.Contains(got, tdef.AttrThermostatSuggestions) || !slices.Contains(got, tdef.AttrCurrentThermostatSuggestion) {
 		t.Errorf("changes %v, want ThermostatSuggestions and CurrentThermostatSuggestion (the re-evaluation)", got)
 	}
-	// 6. :229-234
+	// 6. It is removed.
 	if err := removeSuggestion(srv, id); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
 	if got := readSuggestions(t, srv); len(got) != 0 {
 		t.Errorf("ThermostatSuggestions %v after the remove, want none", got)
 	}
-	// 7. :236-239
+	// 7. An id no entry has.
 	if err := removeSuggestion(srv, 0xFE); statusOfErr(t, err) != contract.StatusNotFound {
 		t.Errorf("remove 0xFE: %v, want NOT_FOUND", err)
 	}

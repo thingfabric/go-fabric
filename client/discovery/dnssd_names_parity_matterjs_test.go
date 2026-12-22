@@ -12,6 +12,7 @@ import (
 
 	"github.com/miekg/dns"
 
+	fabricclock "thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -487,11 +488,11 @@ func TestDnssdNamesFirstCallersRetriesDriveTheLoopParityMatterJS(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	done1, done2 := make(chan error, 1), make(chan error, 1)
 	go func() {
-		done1 <- s.Discover(ctx, Discovery{Solicitation: sol, Retries: &Retries{MaximumInterval: 2 * time.Second}})
+		done1 <- s.Discover(ctx, Discovery{Solicitation: sol, Retries: fabricclock.RetrySchedule{MaximumInterval: 2 * time.Second}})
 	}()
 	waitFor(t, func() bool { return len(conn.queries(t)) == 1 })
 	go func() {
-		done2 <- s.Discover(ctx, Discovery{Solicitation: sol, Retries: &Retries{MaximumInterval: 30 * time.Second}})
+		done2 <- s.Discover(ctx, Discovery{Solicitation: sol, Retries: fabricclock.RetrySchedule{MaximumInterval: 30 * time.Second}})
 	}()
 	waitFor(t, func() bool {
 		joined := false

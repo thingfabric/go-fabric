@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/general/src/net/dns-sd/IpService.ts (matter.js) — pin lifts are followed function by function.
+
 package discovery
 
 import (
@@ -183,7 +185,6 @@ type Service struct {
 	// resolves marks a caller's resolution ([NewService]).
 	resolves bool
 
-	// Loop-owned state below.
 	name         *Name
 	nameObserver *nameObserver
 	services     *omap[string, *srvEntry]
@@ -197,7 +198,7 @@ type Service struct {
 	// ended is closed by close: an AddressChanges stream ends on it.
 	ended chan struct{}
 	// streams counts the AddressChanges goroutines; Close waits for them.
-	// Added to on the loop while the service is open only.
+	// Added to in a turn while the service is open only.
 	streams sync.WaitGroup
 }
 
@@ -205,7 +206,7 @@ type Service struct {
 // names, seeded from the records already cached.
 func NewService(names *Names, qname string) *Service {
 	var s *Service
-	if err := names.loop.call(func() { s = newService(names, qname, true) }); err != nil {
+	if !names.turn(func() { s = newService(names, qname, true) }) {
 		ended := make(chan struct{})
 		close(ended)
 		return &Service{names: names, name: newName(qname, names), services: newOmap[string, *srvEntry](), addresses: newOmap[netip.AddrPort, Address](), closed: true, ended: ended}
@@ -241,35 +242,44 @@ func newService(names *Names, qname string, resolves bool) *Service {
 func (s *Service) Name() *Name { return s.name }
 
 // Addresses returns the known addresses, most desirable first
-// ([CompareDesirability]).
+// ([CompareDesirability]); none on a closed cache.
 func (s *Service) Addresses() []Address {
-	var out []Address
-	_ = s.names.loop.call(func() { out = s.orderedAddresses() })
-	return out
+	if !s.names.open() {
+		return nil
+	}
+	defer s.names.mu.Unlock()
+	return s.orderedAddresses()
 }
 
-// Parameters returns the service's TXT parameters.
+// Parameters returns the service's TXT parameters, nil on a closed cache.
 func (s *Service) Parameters() Parameters {
-	var out Parameters
-	_ = s.names.loop.call(func() { out = s.name.parameters() })
-	return out
+	if !s.names.open() {
+		return nil
+	}
+	defer s.names.mu.Unlock()
+	return s.name.parameters()
 }
 
 // HasTXTRecord reports whether a TXT record of the service is known, even
-// one without keys. Mirrors matter.js effbe2151 IpService.ts:103-110.
+// one without keys; false on a closed cache. Mirrors matter.js effbe2151
+// IpService.ts:103-110.
 func (s *Service) HasTXTRecord() bool {
-	var out bool
-	_ = s.names.loop.call(func() { out = s.hasTXTRecord() })
-	return out
+	if !s.names.open() {
+		return false
+	}
+	defer s.names.mu.Unlock()
+	return s.hasTXTRecord()
 }
 
 // Reachable reports whether the service is believed reachable: set when a
 // new address appears (matter.js IpServiceStatus.isReachable, set by
-// IpService.ts:324-325), and by [Status].
+// IpService.ts:324-325), and by [Status]. False on a closed cache.
 func (s *Service) Reachable() bool {
-	var out bool
-	_ = s.names.loop.call(func() { out = s.reachable })
-	return out
+	if !s.names.open() {
+		return false
+	}
+	defer s.names.mu.Unlock()
+	return s.reachable
 }
 
 // Close releases the service's observers, letting the cache drop its
@@ -279,7 +289,7 @@ func (s *Service) Reachable() bool {
 // stream, waiting for its goroutine. Idempotent.
 func (s *Service) Close() {
 	var resolving chan struct{}
-	_ = s.names.loop.call(func() {
+	s.names.turn(func() {
 		s.close()
 		s.stopResolving()
 		resolving = s.status.resolving
@@ -287,7 +297,7 @@ func (s *Service) Close() {
 	if resolving != nil {
 		select {
 		case <-resolving:
-		case <-s.names.loop.done:
+		case <-s.names.done:
 		}
 	}
 	s.streams.Wait()
@@ -312,22 +322,23 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 		}
 	}
 	var obs *changeObserver
-	if err := s.names.loop.call(func() {
+	s.names.turn(func() {
 		if s.closed {
 			return
 		}
 		obs = s.onChanged(signal)
 		s.streams.Add(1)
-		s.names.streams.Add(1)
-	}); err != nil || obs == nil {
+		s.names.workers.Add(1)
+	})
+	if obs == nil {
 		close(out)
 		return out
 	}
 	go func() {
-		defer s.names.streams.Done()
+		defer s.names.workers.Done()
 		defer s.streams.Done()
 		defer close(out)
-		defer func() { s.names.loop.post(func() { s.offChanged(obs) }) }()
+		defer s.forget(obs)
 		var known []netip.AddrPort
 		for {
 			// Clear the dirty flag before reading the set.
@@ -335,9 +346,8 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 			case <-dirty:
 			default:
 			}
-			var addrs []Address
-			closed := false
-			if err := s.names.loop.call(func() { addrs, closed = s.orderedAddresses(), s.closed }); err != nil || closed {
+			addrs, open := s.streamed()
+			if !open {
 				return
 			}
 			changes, next := diffAddresses(known, addrs)
@@ -350,7 +360,7 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 					return
 				case <-s.ended:
 					return
-				case <-s.names.loop.done:
+				case <-s.names.done:
 					return
 				}
 				if ctx.Err() != nil {
@@ -374,12 +384,30 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 				return
 			case <-s.ended:
 				return
-			case <-s.names.loop.done:
+			case <-s.names.done:
 				return
 			}
 		}
 	}()
 	return out
+}
+
+// forget removes an observer of the service's changes. It takes the lock.
+func (s *Service) forget(o *changeObserver) {
+	if s.names.open() {
+		s.offChanged(o)
+		s.names.mu.Unlock()
+	}
+}
+
+// streamed is the addresses an AddressChanges stream compares with what it
+// knows; false when the service or the cache has closed.
+func (s *Service) streamed() ([]Address, bool) {
+	if !s.names.open() {
+		return nil, false
+	}
+	defer s.names.mu.Unlock()
+	return s.orderedAddresses(), !s.closed
 }
 
 // diffAddresses computes one round of addressChanges: the deletions (in the
@@ -408,7 +436,7 @@ func diffAddresses(known []netip.AddrPort, addrs []Address) (changes []AddressCh
 	return append(changes, adds...), next
 }
 
-// --- loop-side ---
+// The functions below run in a turn: the caller holds [Names]'s mu.
 
 func (s *Service) orderedAddresses() []Address {
 	out := s.addresses.values()
@@ -451,9 +479,6 @@ func (s *Service) close() {
 // TXT change by its parameter signature. Mirrors matter.js effbe2151
 // IpService.ts:202-238.
 func (s *Service) onServiceChanged(c Changes) {
-	if s.closed {
-		return
-	}
 	before := s.targets()
 	txtUpdated, txtSuperseded := false, false
 	for _, r := range c.Updated {
@@ -590,9 +615,6 @@ func (s *Service) deleteOldestService() {
 
 // onAddressChanged. Mirrors matter.js effbe2151 IpService.ts:296-313.
 func (s *Service) onAddressChanged(e *srvEntry, c Changes) {
-	if s.closed {
-		return
-	}
 	for _, r := range c.Updated {
 		if ip, ok := ipOf(r); ok {
 			s.updateAddress(e, ip)
@@ -663,17 +685,19 @@ func (s *Service) deleteAddress(e *srvEntry, ip netip.Addr) {
 	s.notify()
 }
 
-// notify coalesces change notifications into one per macrotask. Mirrors
-// matter.js effbe2151 IpService.ts:342-355.
+// notify has the service's observers told once, after every name of the
+// turn has reacted. Mirrors matter.js effbe2151 IpService.ts:342-355.
 func (s *Service) notify() {
 	if s.notified {
 		return
 	}
 	s.notified = true
-	s.names.loop.macrotask(func() {
-		s.notified = false
-		for _, o := range slices.Clone(s.changed) {
-			o.fn()
-		}
-	})
+	s.names.changed = append(s.names.changed, s)
+}
+
+func (s *Service) emitChanged() {
+	s.notified = false
+	for _, o := range slices.Clone(s.changed) {
+		o.fn()
+	}
 }

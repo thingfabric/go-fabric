@@ -35,7 +35,6 @@ connectedhomeip	examples/camera-app/linux/src/clusters/push-av-stream-transport/
 connectedhomeip	examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp	2025 Project CHIP Authors
 connectedhomeip	examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp	2025 Project CHIP Authors
 connectedhomeip	examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp	2025 Project CHIP Authors
-connectedhomeip	examples/chip-tool/commands/clusters/ComplexArgument.h	2022 Project CHIP Authors
 connectedhomeip	examples/energy-gateway-app/commodity-metering/src/CommodityMeteringEventTriggers.cpp	2025 Project CHIP Authors
 connectedhomeip	examples/energy-gateway-app/commodity-price/src/CommodityPriceEventTriggers.cpp	2025 Project CHIP Authors
 connectedhomeip	examples/energy-gateway-app/commodity-tariff/include/CommodityTariffSamples.h	2025 Project CHIP Authors

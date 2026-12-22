@@ -33,8 +33,7 @@ func (s *soilStub) MatterSoilMoistureLimits() soildef.MeasurementAccuracyStruct 
 }
 
 // demoSoilLimits are the all-clusters app's limits
-// (examples/all-clusters-app/all-clusters-common/src/soil-measurement-stub.cpp
-// :30-41 at the harness pin), narrowed to 10..90 so a reading can fall
+// (soil-measurement-stub.cpp:30-41), narrowed to 10..90 so a reading can fall
 // outside them on both sides.
 func demoSoilLimits() soildef.MeasurementAccuracyStruct {
 	pm := uint16(10)

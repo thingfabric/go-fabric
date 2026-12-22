@@ -27,12 +27,12 @@ import (
 
 // Issue 464: the camera sends its Answer as soon as its ProvideOfferResponse
 // is out, on the same CASE session, and the controller's served requestor
-// answers NOT_FOUND to an Answer for a session it does not hold yet
+// answers NOT_FOUND to an Answer that comes before it has the session
 // (cluster/camera Requestor.findSessionStrict, matter.js
-// WebRtcTransportRequestorServer.ts:320-336 at effbe2151, #sessionOrRefuse). These cases run
-// the real requestor behind the session layer: the Answer is invoked on it
-// with the camera's CASE subject at the points of newSession the issue
-// names.
+// WebRtcTransportRequestorServer.ts:320-336 at effbe2151, #sessionOrRefuse).
+// These cases run the real requestor behind the session layer: the Answer is
+// invoked on it with the camera's CASE subject at the points of newSession the
+// issue names.
 
 // raceRequestor is the controller's requestor as the session layer sees it
 // (client_io.go's requestor), with a seam after the requestor took the

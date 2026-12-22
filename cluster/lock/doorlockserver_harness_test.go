@@ -7,15 +7,16 @@ package lock_test
 // door-lock/DoorLockServerTest.ts at effbe2151 (the
 // doorlockserver_*_parity_matterjs_test.go files).
 //
-// matter.js runs the file on a MockServerNode (createLock, :96-100) or on
-// a commissioned MockSite pair (setUpScheduledLock, :185-266); the port
-// runs both on a commissioned fabrictest pair, the lock a bridged endpoint
-// of the device (fabrictest.Endpoint). Where matter.js reads the lock's
-// state locally (lock.state.doorLock.users, lockState) the port reads the
-// server ([lock.DoorLockServer.Users], MatterRead); where it listens to the
-// lock's events (lock.events.doorLock.*.on) the port reads them from the
-// device's event log over the wire, newest since the last mark. Time is the
-// site's fake clock: MockTime.advance is Fake.Advance, MockTime.stepWallClock
+// matter.js runs the file on a MockServerNode (createLock,
+// DoorLockServerTest.ts:96-100) or on a commissioned MockSite pair
+// (setUpScheduledLock, :185-266); the port runs both on a commissioned
+// fabrictest pair, the lock a bridged endpoint of the device
+// (fabrictest.Endpoint). Where matter.js reads the lock's state locally
+// (lock.state.doorLock.users, lockState) the port reads the server
+// ([lock.DoorLockServer.Users], MatterRead); where it listens to the lock's
+// events (lock.events.doorLock.*.on) the port reads them from the device's
+// event log over the wire, newest since the last mark. Time is the site's
+// fake clock: MockTime.advance is Fake.Advance, MockTime.stepWallClock
 // Fake.Set, settled Site.Settle, withMockTime the site's Run that every wire
 // helper uses.
 
@@ -94,8 +95,8 @@ func (h *testHardware) HandleLockOperation(_ context.Context, op lock.LockOperat
 	return h.failure
 }
 
-// hold holds lock operations at the hardware until the returned function
-// is called (holdHardware, :137-140).
+// hold is holdHardware (DoorLockServerTest.ts:137-140); the returned function
+// lets the calls go on.
 func (h *testHardware) hold() func() {
 	gate := make(chan struct{})
 	h.mu.Lock()
@@ -105,8 +106,7 @@ func (h *testHardware) hold() func() {
 	return func() { once.Do(func() { close(gate) }) }
 }
 
-// nextCall is closed once the hardware receives its next lock operation
-// (nextHardwareCall, :142-145).
+// nextCall is nextHardwareCall (DoorLockServerTest.ts:143-145) as a channel.
 func (h *testHardware) nextCall() <-chan struct{} {
 	ch := make(chan struct{})
 	h.mu.Lock()

@@ -13,13 +13,14 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// resolvedStream is the stream a track got: its id, what it delivers and
-// how it came to serve. degraded: the stream misses the envelope the
-// controller would have allocated (the last rung, or an allocate answered
-// with an existing stream); evicted is the video streams the request
-// deallocated; budgetNarrowed the first window's ceilings the encoder
-// budget gave up (allocate path only). Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraTypes.ts:182-192 at 0bd06f2.
+// resolvedStream is the stream a track got: its id, what it delivers and how
+// it came to serve. degraded: the stream misses the envelope the controller
+// would have allocated, either because the ladder ended there or because the
+// camera returned one it had; evicted is the video streams the request
+// deallocated; budgetNarrowed the first window's ceilings the encoder budget
+// gave up (allocate path only).
+// Mirrors matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:182-192
+// at 0bd06f2.
 type resolvedStream struct {
 	streamID       uint16
 	video          *videoEnvelope
@@ -44,9 +45,10 @@ func envelopeOfVideoStream(s allocatedVideoStream) videoEnvelope {
 	}
 }
 
-// allocatedVideoStreamOf stands in for the camera's report until it
-// arrives; the allocate response carries only the id. Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:190-205
+// allocatedVideoStreamOf builds the entry of a new stream from the request, as
+// the response has nothing but the id. It serves until the camera reports the
+// stream.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:190-205
 // at 0bd06f2.
 func allocatedVideoStreamOf(id uint16, usage csdef.StreamUsageEnum, e videoEnvelope) allocatedVideoStream {
 	return allocatedVideoStream{
@@ -70,9 +72,10 @@ func videoAllocateRequest(usage csdef.StreamUsageEnum, e videoEnvelope) csdef.Vi
 	}
 }
 
-// knownVideoCodecs are the codecs with a wire name, the fallback for a
-// camera with no trade-off points. Mirrors matterjs-server
-// packages/ws-controller/src/camera/wireNames.ts:76-78 at 0bd06f2.
+// knownVideoCodecs are the codecs with a wire name, used when a camera states
+// no trade-off points.
+// Mirrors matterjs-server packages/ws-controller/src/camera/wireNames.ts:76-78
+// at 0bd06f2.
 var knownVideoCodecs = []csdef.VideoCodecEnum{csdef.VideoCodecH264, csdef.VideoCodecHevc, csdef.VideoCodecVvc, csdef.VideoCodecAv1}
 
 // requireCodecCandidates refuses an empty narrowing; device is the set
@@ -86,12 +89,12 @@ func requireCodecCandidates(narrowed, before []csdef.VideoCodecEnum, requested [
 	return narrowed, nil
 }
 
-// preferredVideoCodec is the device's codec, narrowed by what the offer
-// can decode, then by the caller's preference (whose order wins). Either
-// narrowing refuses when it leaves nothing; a codec the offer names but
-// whose decode ceiling it cannot read is a level problem. A camera with no
-// trade-off points falls back to every known codec. Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:253-286
+// preferredVideoCodec chooses among the codecs of the camera's trade-off
+// points, or among all known ones if it states none. First the codecs the
+// offer cannot decode go, then those the caller did not ask for; the caller's
+// order wins. When either step leaves no codec, that is the refusal; a codec
+// the offer names but whose decode ceiling it cannot read is a level problem.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:253-286
 // at 0bd06f2.
 func preferredVideoCodec(deviceCodecs []csdef.VideoCodecEnum, sdp *sdpVideoConstraints, hintCodecs []string) (csdef.VideoCodecEnum, error) {
 	candidates := deviceCodecs
@@ -142,9 +145,9 @@ type videoRequest struct {
 	allowEviction bool
 }
 
-// freedRoom is what one make-room step did: the camera refused, the
-// stream was gone already (NOT_FOUND, so the room is free although this
-// request evicted nothing), or this request evicted it.
+// freedRoom is what one make-room step did: the camera refused; the stream was
+// gone already (NOT_FOUND), which makes room without an eviction by this
+// request; or this request evicted it.
 type freedRoom struct {
 	streamID uint16
 	outcome  roomOutcome
@@ -174,11 +177,12 @@ func (m *manager) resolveVideoStream(ctx context.Context, req videoRequest) (*re
 	})
 }
 
-// resolveVideoStreamLocked walks the rungs, cheapest for everyone first:
-// reuse, allocate within the remaining encoder budget, narrow, evict an
-// unused stream (with allowEviction), then hand out a stream that meets
-// the caller's bounds but not the envelope, degraded. No rung gives up the
-// caller's bounds. The caller holds the endpoint lock and owns the scope.
+// resolveVideoStreamLocked tries five ways to a stream, in the order of what
+// they cost others: an existing stream; a new one the free encoder budget can
+// carry; a new one of a smaller window; with allowEviction, a new one in the
+// place of an unused stream; and at the end an existing stream outside the
+// envelope, which is degraded. The caller's bounds hold in all of them. It
+// needs the endpoint's lock, and the scope is its caller's.
 // Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1085-1427
 // at 0bd06f2.
 func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest, scope *allocationScope) (*resolvedStream, error) { //nolint:gocognit,gocyclo,funlen // one function, as the source is: split, the order of its rungs would hide
@@ -200,8 +204,8 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 	}
 	sel := resolveOverlays(stated, supportOf(st.features))
 	if sel.unsupported != 0 {
-		// Sending the field without the feature is INVALID_COMMAND
-		// (§11.2.8.4, conformance WMARK / OSD).
+		// An overlay field needs its feature, WMARK or OSD; the camera answers
+		// INVALID_COMMAND to one without it (§11.2.8.4).
 		e := incompatible(ReasonFeature)
 		e.Feature = featureName(sel.unsupported)
 		return nil, e
@@ -221,13 +225,13 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 		return nil, e
 	}
 	plan := selection.plan
-	// Ladder-local copies; freeing updates these, never st. Unreported
-	// snapshot streams count, because the report lags a snapshot followed
-	// by a start.
+	// The ladder's own lists: what it frees goes from these, st stays as read.
+	// The snapshot streams include those not reported yet, as a start can
+	// follow a snapshot faster than the report does.
 	liveStreams := slices.Clone(st.video)
 	liveSnapshots := known(&m.leases, t, st.snapshot)
-	// Never freed or listed as occupying: only the camera can state their
-	// reference counts.
+	// Without a report there is no reference count, so these are neither freed
+	// nor named as occupying.
 	unlisted := unreported(&m.leases, t, liveStreams)
 	bounds := newVideoCallerBounds(req.limits, req.hints)
 	candidates := func() []allocatedVideoStream { return append(slices.Clone(liveStreams), unlisted...) }
@@ -251,8 +255,8 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 	}
 
 	search := newVideoWindowSearch(plan, fitsBudget(nil), 0)
-	// Another controller's stream the degraded rung could hand out is
-	// never evicted for the same request; each candidate is tried once.
+	// Of another controller's streams, those the last rung may need are not
+	// evicted; no stream is a candidate twice.
 	videoCandidates := slices.DeleteFunc(slices.Clone(liveStreams), func(s allocatedVideoStream) bool {
 		return !m.leases.owns(t, s.ref()) && satisfiesVideoCallerBounds(&s, &bounds)
 	})
@@ -314,9 +318,9 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 			return true
 		}
 	}
-	// makeRoom frees one stream this request may take: this controller's
-	// own first, those the degraded rung could hand out last among them;
-	// another controller's snapshot stream before its video stream.
+	// makeRoom frees one of the streams the request may take. The order is:
+	// this controller's own, with those the last rung may need at the end;
+	// then another controller's snapshot stream; then its video stream.
 	makeRoom := func() bool {
 		return freeSnapshot(true) || freeVideo(true, false) || freeVideo(true, true) || freeSnapshot(false) || freeVideo(false, false)
 	}
@@ -326,8 +330,7 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 			break
 		}
 		if move.kind == moveMakeRoom {
-			// No allocate follows the last ask, so room made there would be
-			// for nothing.
+			// Only between two asks is room of any use.
 			if req.allowEviction && search.asksLeft() > 0 && makeRoom() {
 				search.roomMade()
 			} else {
@@ -357,18 +360,19 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 			}
 			continue
 		}
-		// §11.2.8.4: the camera answers a request matching one of its
-		// streams with that stream's id.
+		// The id can be that of an existing stream, if that one fits the
+		// request (§11.2.8.4).
 		if slices.ContainsFunc(candidates(), func(s allocatedVideoStream) bool { return s.videoStreamID == id }) {
 			cur, err := streamAfterAllocate(ctx, m, t, id, func(st *cameraState) []allocatedVideoStream { return st.video })
 			if err != nil {
 				return nil, err
 			}
 			if cur == nil {
-				return nil, stackError("VideoStreamAllocate answered with stream %d, which the camera no longer lists", id)
+				return nil, stackError("VideoStreamAllocate returned stream %d, and the camera has no such stream now", id)
 			}
 			if !satisfiesVideoCallerBounds(cur, &bounds) {
-				// A smaller window would be answered with the same stream.
+				// The camera would return this stream for the next smaller
+				// window too.
 				m.log.InfoContext(ctx, "camera.video.answered_outside_bounds", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("endpoint", int(t.endpointID)), slog.Int("stream_id", int(id)))
 				answeredOutside = &id
 				break
@@ -390,7 +394,8 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 		return reporting(out), nil
 	}
 
-	// Last rung: gives up the computed envelope, never the caller's bounds.
+	// At the end any stream within the caller's bounds will do, also one
+	// outside the envelope.
 	if d := findDegradedVideoStream(slices.DeleteFunc(candidates(), func(s allocatedVideoStream) bool {
 		return answeredOutside != nil && s.videoStreamID == *answeredOutside
 	}), &bounds, preferred); d != nil {
@@ -398,8 +403,8 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 		env := envelopeOfVideoStream(s)
 		return reporting(&resolvedStream{streamID: s.videoStreamID, video: &env, degraded: true, provenance: existingStreamProvenance(m.leases.reused(t, s))}), nil
 	}
-	// The request freed a stream the degraded rung would have handed out;
-	// its equivalent serves instead.
+	// What would have served here was freed to make room, so it is allocated
+	// again.
 	servable := make([]allocatedVideoStream, len(freedServable))
 	for i, f := range freedServable {
 		servable[i] = f.stream
@@ -423,8 +428,8 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 	for _, s := range liveStreams {
 		occupied = append(occupied, occupying(StreamVideo, s.videoStreamID, s.referenceCount))
 	}
-	// The ladder's list, so a snapshot stream this request freed is not
-	// named.
+	// From the ladder's list, which lacks the snapshot streams this request
+	// freed.
 	return nil, exhausted(st, append(occupied, encoderHoldingSnapshotStreams(liveSnapshots)...))
 }
 
@@ -435,11 +440,11 @@ type freedVideo struct {
 	restore func(context.Context) *allocatedVideoStream
 }
 
-// streamAfterAllocate is the stream as the camera lists it after an
-// allocate it answered with that existing stream, nil when it no longer
-// lists it. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:818-859 at
-// 0bd06f2.
+// streamAfterAllocate looks an existing stream up that an allocate returned:
+// the camera may have changed it for the request, so its current entry counts;
+// nil when it is gone.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:818-859
+// at 0bd06f2.
 func streamAfterAllocate[S allocatedStream](ctx context.Context, m *manager, t target, id uint16, listed func(*cameraState) []S) (*S, error) {
 	st, err := m.io.readCameraState(ctx, t)
 	if err != nil || st == nil {
@@ -453,11 +458,11 @@ func streamAfterAllocate[S allocatedStream](ctx context.Context, m *manager, t t
 	return nil, nil
 }
 
-// freeAnUnreferencedVideoStream deallocates one unreferenced video stream
-// of streams (chooseEvictionVictim) and returns its room, nil when there
-// was none. Unless the request spends the capacity and succeeds, an
-// equivalent stream is allocated back under a new id. Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1655-1714
+// freeAnUnreferencedVideoStream deallocates one unreferenced video stream of
+// streams (chooseEvictionVictim) and returns its room, nil when there was
+// none. If the request fails, or has no use for the room, a stream with the
+// same parameters takes its place, with another id.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1655-1714
 // at 0bd06f2.
 func (m *manager) freeAnUnreferencedVideoStream(ctx context.Context, t target, streams []allocatedVideoStream, priorities []csdef.StreamUsageEnum, scope *allocationScope) *freedRoom {
 	ours := func(s *allocatedVideoStream) bool { return m.leases.owns(t, s.ref()) }
@@ -499,11 +504,11 @@ func (m *manager) evicted(t target, ref streamRef) {
 	m.events.streamEvicted(StreamEvicted{NodeID: t.nodeID, Endpoint: t.endpointID, Kind: ref.kind, StreamID: ref.id})
 }
 
-// deallocateFailed: only NOT_FOUND proves the stream gone; any other
-// status keeps the lease. A stream already gone was not evicted by this
-// request, so nothing is announced or restored. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:1716-1732 at
-// 0bd06f2.
+// deallocateFailed ends the lease on NOT_FOUND only, as after another status
+// the stream may still be there. A NOT_FOUND is no eviction by this request:
+// it neither announces nor restores the stream.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1716-1732
+// at 0bd06f2.
 func (m *manager) deallocateFailed(t target, kind StreamKind, id uint16, err error) *freedRoom {
 	if statusIs(err, contract.StatusNotFound) {
 		m.leases.drop(t, streamRef{kind, id})
@@ -537,22 +542,22 @@ func (m *manager) freeSnapshotStream(ctx context.Context, t target, streams []al
 	return &freedRoom{streamID: victim.snapshotStreamID, outcome: roomEvicted, spend: spend}
 }
 
-// ownsSnapshotStream reports whether a reported snapshot stream is one
-// this controller allocated; stricter than leases.owns, the reported
-// parameters must match the lease, since a reissued id alone can name
-// another controller's stream. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:1779-1801 at
-// 0bd06f2.
+// ownsSnapshotStream reports whether this controller allocated the snapshot
+// stream. Unlike leases.owns it compares the stream with its lease, since the
+// camera can give the id of a stream that is gone to one of another
+// controller.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1779-1801
+// at 0bd06f2.
 func (m *manager) ownsSnapshotStream(t target, reported allocatedSnapshotStream) bool {
 	a, ok := m.leases.own(t, reported.ref()).(allocatedSnapshotStream)
 	return ok && a.imageCodec == reported.imageCodec && a.minResolution == reported.minResolution && a.maxResolution == reported.maxResolution
 }
 
-// reportedStreamIDs are the ids the camera reports now; read before a
-// restore, since the camera answers a request matching one of them with
-// its id. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:1803-1819 at
-// 0bd06f2.
+// reportedStreamIDs are the ids on the camera at this moment. A restore reads
+// them first, to tell a new stream from an existing one the camera returns for
+// the request.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1803-1819
+// at 0bd06f2.
 func (m *manager) reportedStreamIDs(ctx context.Context, t target, kind StreamKind) (map[uint16]bool, error) {
 	st, err := m.io.readCameraState(ctx, t)
 	if err != nil {
@@ -597,13 +602,12 @@ func (m *manager) restoreFreedSnapshotStream(ctx context.Context, t target, free
 	return nil
 }
 
-// restoreFreedVideoStream allocates a stream with the parameters of one
-// the make-room rung took: when the request did not use the capacity, or
-// as its degraded stream. Not an undo: the camera issues a new id. The
-// replacement is leased as ours, unless the camera answers with a stream it
-// already held; then nil. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:1871-1916 at
-// 0bd06f2.
+// restoreFreedVideoStream allocates a video stream like the freed one, either
+// because the request had no use for the room or to be its degraded stream.
+// The new stream has an id of its own, and this controller has the lease,
+// whoever had it before. It is nil if the camera returns an existing stream.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1871-1916
+// at 0bd06f2.
 func (m *manager) restoreFreedVideoStream(ctx context.Context, t target, freed allocatedVideoStream) (*allocatedVideoStream, error) {
 	env := envelopeOfVideoStream(freed)
 	known, err := m.reportedStreamIDs(ctx, t, StreamVideo)

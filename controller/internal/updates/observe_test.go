@@ -121,12 +121,12 @@ func TestObserveAppliedUpdate(t *testing.T) {
 }
 
 // TestObserveQueuedUpdateSequence: one update through #queueUpdate
-// (:892-920) and the statuses of its attempts reports queued,
-// transfer_started, applying, done — in that order, each once: queueing
-// the same target again (the periodic re-check) reports nothing, and the
-// Downloading of a retry after a BDX interruption (Cancelled resets the
-// entry, the node queries again) does not report the transfer started a
-// second time.
+// (SoftwareUpdateManager.ts:1266-1293) and the statuses of its attempts
+// reports queued, transfer_started, applying, done — in that order, each once:
+// queueing the same target again (the periodic re-check) reports nothing, and
+// the Downloading of a retry after a BDX interruption (Cancelled resets the
+// entry, the node queries again) does not report the transfer started a second
+// time.
 func TestObserveQueuedUpdateSequence(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -159,10 +159,11 @@ func TestObserveQueuedUpdateSequence(t *testing.T) {
 	})
 }
 
-// TestObserveQueuedTargetReplaced: a queued entry not yet in progress
-// that takes a different target (#queueUpdate's replacement, :907-914)
-// reports queued again, with the new target; once in progress, a new
-// target is skipped (:900-906) and reports nothing.
+// TestObserveQueuedTargetReplaced: a queued entry not yet in progress that
+// takes a different target (#retarget's replacement,
+// SoftwareUpdateManager.ts:499-506) reports queued again, with the new target;
+// once in progress, a new target is skipped (SoftwareUpdateManager.ts:488-490)
+// and reports nothing.
 func TestObserveQueuedTargetReplaced(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -186,9 +187,10 @@ func TestObserveQueuedTargetReplaced(t *testing.T) {
 	})
 }
 
-// TestObserveRemovedConsent: removing the consent of a queued update
-// reports the consent gone, then the update failed as cancelled
-// (removeConsent → #cancelUpdate, :1217-1232, :1091-1123).
+// TestObserveRemovedConsent: removing the consent of a queued update reports
+// the consent gone, then the update failed as cancelled (removeConsent,
+// SoftwareUpdateManager.ts:1670-1723, and its #dequeue,
+// SoftwareUpdateManager.ts:1710).
 func TestObserveRemovedConsent(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -210,8 +212,8 @@ func TestObserveRemovedConsent(t *testing.T) {
 	})
 }
 
-// TestObserveFailedApply: a node that restarts below the target after
-// Applying fails the update (#failAppliedUpdate, :875-880).
+// TestObserveFailedApply: a node that restarts below the target after Applying
+// fails the update (#failUpdate, SoftwareUpdateManager.ts:1063-1070).
 func TestObserveFailedApply(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

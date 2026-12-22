@@ -123,10 +123,10 @@ type endpointLock struct {
 	users int
 }
 
-// endpointLocks serialises work per endpoint, so concurrent starts cannot
-// both miss a reusable stream and allocate twins. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:652-671 at
-// 0bd06f2.
+// endpointLocks lets one start at a time work on an endpoint. Two at once
+// would each find no stream to reuse and allocate the same one twice.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:652-671
+// at 0bd06f2.
 type endpointLocks struct {
 	mu sync.Mutex
 	m  map[target]*endpointLock
@@ -188,12 +188,12 @@ type scopedReturn struct {
 	kept bool
 }
 
-// allocationScope is the device effects of one request, each with its way
-// back; settle runs what is due, newest first, so a session ends before its
-// streams are deallocated (the camera refuses at ReferenceCount > 0). It
-// belongs to the goroutine of the request. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:345-399 at
-// 0bd06f2.
+// allocationScope lists what a request has done to the device and how to undo
+// each of it; settle runs what is due, newest first, so a session ends before
+// its streams are deallocated (the camera refuses at ReferenceCount > 0). It
+// belongs to the goroutine of the request.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:345-399
+// at 0bd06f2.
 type allocationScope struct{ returns []*scopedReturn }
 
 // returnOnFailure gives this back unless the request succeeds.
@@ -201,8 +201,8 @@ func (s *allocationScope) returnOnFailure(give func(context.Context) error) {
 	s.returns = append(s.returns, &scopedReturn{give: give, kept: true})
 }
 
-// returnUnlessSpent gives this back unless the request both spends it and
-// succeeds; spend records the spending.
+// returnUnlessSpent undoes this at the end of a request that failed or did not
+// call spend.
 func (s *allocationScope) returnUnlessSpent(give func(context.Context) error) (spend func()) {
 	r := &scopedReturn{give: give}
 	s.returns = append(s.returns, r)
@@ -251,10 +251,10 @@ func (m *manager) settle(ctx context.Context, s *allocationScope, succeeded bool
 	}
 }
 
-// withAllocationScope runs work and, on every exit, gives back what it
-// caused but may not keep. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:1073-1083 at
-// 0bd06f2.
+// withAllocationScope runs work and then, whichever way work ended, undoes
+// what the request has no right to leave on the camera.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1073-1083
+// at 0bd06f2.
 func withAllocationScope[T any](ctx context.Context, m *manager, work func(*allocationScope) (T, error)) (T, error) {
 	s := &allocationScope{}
 	v, err := work(s)
@@ -262,10 +262,10 @@ func withAllocationScope[T any](ctx context.Context, m *manager, work func(*allo
 	return v, err
 }
 
-// requireState is the camera's state, or a typed failure when the endpoint
-// cannot stream; it reconciles the leases. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:916-929 at
-// 0bd06f2.
+// requireState reads the camera's state and reconciles the leases with it; an
+// endpoint without camera streaming is a typed error.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:916-929
+// at 0bd06f2.
 func (m *manager) requireState(ctx context.Context, t target) (*cameraState, error) {
 	st, err := m.io.readCameraState(ctx, t)
 	if err != nil {
@@ -278,11 +278,11 @@ func (m *manager) requireState(ctx context.Context, t target) (*cameraState, err
 	return st, nil
 }
 
-// requireStreamingState is requireState for a call that establishes a
-// WebRTC session: the clusters are checked first, so a provider-less
-// endpoint never gets a stream allocated. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:931-942 at
-// 0bd06f2.
+// requireStreamingState is requireState for a call that establishes a WebRTC
+// session. It looks for the provider cluster before anything else: without one
+// there is no session, and a stream would be allocated in vain.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:931-942
+// at 0bd06f2.
 func (m *manager) requireStreamingState(ctx context.Context, t target) (*cameraState, error) {
 	if missing := m.io.missingCameraClusters(ctx, t); len(missing) > 0 {
 		return nil, &NotSupportedError{Missing: missing}
@@ -336,12 +336,12 @@ func isUnanswered(err error) bool {
 	return errors.As(err, &e) && e.unanswered
 }
 
-// privacyFailure is the typed privacy refusal behind a device
-// INVALID_IN_STATE, or err unchanged. That status has other causes too, so
-// the switches, read after the refusal, decide; a failed read keeps the
-// device's refusal. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:944-967 at
-// 0bd06f2.
+// privacyFailure turns the camera's INVALID_IN_STATE into a [*PrivacyError] if
+// a privacy switch is on, and returns every other err as it is. The status
+// alone does not name privacy, so the switches are read once the refusal is
+// there; a failed read keeps the device's refusal.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:944-967
+// at 0bd06f2.
 func (m *manager) privacyFailure(ctx context.Context, t target, err error, modesOf func(privacyState) []PrivacyMode) error {
 	if isTyped(err) {
 		return err
@@ -364,10 +364,10 @@ func (m *manager) privacyFailure(ctx context.Context, t target, err error, modes
 	return &PrivacyError{Modes: modes, DeviceStatus: status}
 }
 
-// ladderReaction is the single place a Matter status becomes a ladder
-// decision. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:157-172 at
-// 0bd06f2.
+// ladderReaction maps the status of a refused allocation to what the ladder
+// does next; nothing else reads those statuses.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:157-172
+// at 0bd06f2.
 type ladderReaction uint8
 
 // The reactions: the device cannot serve the window, has no room, or the
@@ -438,11 +438,11 @@ func exhausted(st *cameraState, allocated []OccupyingStream) *ExhaustedError {
 	return e
 }
 
-// deallocate gives a stream back on a failure path: the lease goes on
-// success or NOT_FOUND; any other failure is logged and keeps it, so a
-// release can still reach the stream. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2187-2200 at
-// 0bd06f2.
+// deallocate releases a stream after a failure. Success and NOT_FOUND end the
+// lease; with every other answer, which is logged, the lease stays, so that a
+// release can try again.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2187-2200
+// at 0bd06f2.
 func (m *manager) deallocate(ctx context.Context, t target, lease *streamLease) error {
 	if err := m.io.deallocate(ctx, t, lease.ref.kind, lease.ref.id); err != nil && !statusIs(err, contract.StatusNotFound) {
 		m.log.WarnContext(ctx, "camera.giveback.failed", slog.String("kind", string(lease.ref.kind)), slog.Int("stream_id", int(lease.ref.id)), slog.Any("err", err))
@@ -452,9 +452,9 @@ func (m *manager) deallocate(ctx context.Context, t target, lease *streamLease) 
 	return nil
 }
 
-// sendEndSession ends a session with UserHangup; only through the
-// registry's stop, which counts it as an end of the session. Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2202-2211
+// sendEndSession ends a session with UserHangup. The registry's stop is its
+// only caller, as the registry has to know of every EndSession.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2202-2211
 // at 0bd06f2.
 func (m *manager) sendEndSession(k sessionKey) func(context.Context) error {
 	return func(ctx context.Context) error {

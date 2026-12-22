@@ -1629,7 +1629,7 @@ func (c *Controller) runPairingTraced(ctx context.Context, opts PairOptions, pre
 // pair is [Controller.runPairing] without the trace's final record.
 func (c *Controller) pair(ctx context.Context, opts PairOptions, prepare func() (pairRequest, error), rec *pairRecorder) (*client.Node, error) {
 	if opts.NodeID != 0 && !opts.NodeID.IsOperational() {
-		return nil, fmt.Errorf("%w: PairOptions.NodeID %v is not an operational node id", ErrConfiguration, opts.NodeID)
+		return nil, fmt.Errorf("%w: PairOptions.NodeID %v lies outside the operational node ids", ErrConfiguration, opts.NodeID)
 	}
 	req, err := prepare()
 	if err != nil {
