@@ -47,6 +47,11 @@ type ServerConfig struct {
 	ValueWriter  im.AttributeValueWriter
 	// ValueReader decodes a written value; nil is [wire.AttributeValueReader].
 	ValueReader im.AttributeValueReader
+	// RequestContext, when set, adds what the role's own servers read of the
+	// session s a request came on to the request's context: the OTA
+	// provider compares a query's session with a transfer's
+	// (cluster/core.WithInvokeSessionID). Serve does without it.
+	RequestContext func(ctx context.Context, s *exchange.Session) context.Context
 	// Serve, when set, serves a request a peer opens an exchange with on one
 	// of the sessions: opcode and payload are its first message, as it
 	// arrived on x. It decodes it, answers on x — a refusal included — reads
@@ -100,8 +105,9 @@ type Server struct {
 // NewServer returns the server of cfg over reports, the registry its
 // reports go to: from [Server.Register] on, a ReadRequest, WriteRequest,
 // InvokeRequest or TimedRequest that opens an exchange is served by cfg's
-// dispatcher, a SubscribeRequest InvalidAction, unless cfg has a Serve. It logs and keeps time with reports' logger and clock. A nil reports,
-// or a cfg with neither Dispatcher nor Serve, is an error.
+// dispatcher, a SubscribeRequest InvalidAction, unless cfg has a Serve. It
+// logs and keeps time with reports' logger and clock. A nil reports, or a cfg
+// with neither Dispatcher nor Serve, is an error.
 func NewServer(reports *Subscriptions, cfg ServerConfig) (*Server, error) {
 	if reports == nil {
 		return nil, errors.New("interaction: NewServer needs the Subscriptions its reports go to")
@@ -391,10 +397,14 @@ func requestSubject(x *exchange.Exchange, fabricFiltered, timed bool) contract.S
 }
 
 // requestContext is the context a served request runs under: with the
-// wildcard-read qualities when configured.
-func (s *Server) requestContext(ctx context.Context) context.Context {
+// wildcard-read qualities when configured and the role's facts of the session
+// ([ServerConfig].RequestContext).
+func (s *Server) requestContext(ctx context.Context, x *exchange.Exchange) context.Context {
 	if s.cfg.Qualities != nil {
 		ctx = im.WithElementQualities(ctx, s.cfg.Qualities)
+	}
+	if s.cfg.RequestContext != nil {
+		ctx = s.cfg.RequestContext(ctx, x.Session())
 	}
 	return ctx
 }
@@ -413,7 +423,7 @@ func (s *Server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequ
 		return status
 	}
 	d := s.cfg.Dispatcher
-	rctx := s.requestContext(ctx)
+	rctx := s.requestContext(ctx, x)
 	budget := x.Session().MaxPayloadSize()
 	write := reportchunk.Writer(s.cfg.ValueWriter)
 	chunker := reportchunk.New(im.ReportData{SuppressResponse: true}, budget, budget, write, reportchunk.Reads(im.NewReadReports(rctx, d, requestSubject(x, req.FabricFiltered, false), req)), nil, s.encodeFailed)
@@ -481,7 +491,7 @@ func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRe
 		return contract.StatusFailure
 	}
 	d := s.cfg.Dispatcher
-	wctx := s.requestContext(ctx)
+	wctx := s.requestContext(ctx, x)
 	resp := im.HandleWrite(wctx, d, requestSubject(x, false, timed), req).Response
 	if !resp.Status.IsSuccess() && !req.SuppressResponse {
 		return resp.Status
@@ -516,7 +526,7 @@ func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 	if status := im.ValidateInvokeBatch(req, s.cfg.MaxPathsPerInvoke); status != contract.StatusSuccess {
 		return status
 	}
-	ictx := s.requestContext(ctx)
+	ictx := s.requestContext(ctx, x)
 	after := &im.AfterResponse{}
 	defer after.Run()
 	ictx = im.WithAfterResponse(ictx, after)
