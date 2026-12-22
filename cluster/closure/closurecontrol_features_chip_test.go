@@ -22,8 +22,8 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// The MotionLatching, Instantaneous, Speed and Calibration rules, ported
-// by meaning from connectedhomeip
+// The MotionLatching, Instantaneous, Speed and Calibration rules, by
+// meaning a port of connectedhomeip
 // src/app/clusters/closure-control-server/tests/TestClosureControlCluster.cpp
 // at 6170af84 — the server is ahead of matter.js, whose
 // ClosureControlServer.ts:17 is the empty subclass

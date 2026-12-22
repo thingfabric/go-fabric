@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-// Mirrors chip src/app/tests/TestWriteInteraction.cpp — selected
+// A port of connectedhomeip src/app/tests/TestWriteInteraction.cpp — selected
 // TEST_F cases from the Write-side interaction model.
 //
 // chip exercises a full in-process WriteHandler / WriteClient pair with

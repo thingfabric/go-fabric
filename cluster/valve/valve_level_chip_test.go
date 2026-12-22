@@ -22,7 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// The Level and TimeSync rules, ported by meaning from connectedhomeip
+// The Level and TimeSync rules, by meaning a port of connectedhomeip
 // src/app/clusters/valve-configuration-and-control-server/tests/TestValveConfigurationAndControlCluster.cpp
 // at 6170af84 — the server is ahead of matter.js, whose
 // ValveConfigurationAndControlServer.ts:14 is the empty subclass

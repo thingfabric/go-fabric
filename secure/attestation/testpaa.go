@@ -29,9 +29,10 @@ import (
 
 // PAA: Matter Test PAA — VID 0xFFF1.
 //
-// Source: matter.js ChipPAAuthorities.ts (verbatim) — the Matter 1.1
-// specification appendix exposes the same key in PEM form. The
-// constants below match the X.509 certificate already shipped in
+// Source: this file ports parts of matter.js
+// packages/protocol/src/certificate/ChipPAAuthorities.ts, the bytes
+// unchanged — the Matter 1.1 specification appendix exposes the same key in
+// PEM form. The constants below match the X.509 certificate already shipped in
 // connectedhomeip's test attestation directory.
 //
 // Subject:  CN="Matter Test PAA", VendorID=0xFFF1

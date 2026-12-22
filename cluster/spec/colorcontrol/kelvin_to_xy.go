@@ -3,9 +3,10 @@
 
 package colorcontrol
 
-// kelvinToXYTable is matter.js's colour-temperature lookup table
-// (packages/node/src/behaviors/color-control/kelvinToXy.ts at the schema
-// pin, which takes it from zigbee-herdsman-converters src/lib/kelvinToXy.ts):
+// kelvinToXYTable is a port of matter.js
+// packages/node/src/behaviors/color-control/kelvinToXy.ts at the schema pin,
+// which takes the table from zigbee-herdsman-converters
+// src/lib/kelvinToXy.ts (MIT, Copyright (c) 2018 Koen Kanters):
 // the CIE 1931 x/y of a black body every 10 K from 1000 K to 20000 K,
 // transcribed value for value. Entry i is (1000 + 10·i) K.
 var kelvinToXYTable = [...][2]float64{

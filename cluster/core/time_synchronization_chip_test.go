@@ -3,7 +3,7 @@
 
 package core_test
 
-// TimeSynchronization's features after connectedhomeip at 6170af84:
+// TimeSynchronization's features, a port of connectedhomeip at 6170af84:
 // src/app/clusters/time-synchronization-server/tests/
 // TestTimeSynchronizationCluster.cpp (AttributeTest :71-181,
 // ReadAttributeTest :183-363, SetTrustedTimeSourceTest :365-418), ported

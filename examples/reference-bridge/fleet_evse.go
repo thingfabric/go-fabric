@@ -24,10 +24,10 @@ import (
 
 // --- device: an EV charger ---------------------------------------------------
 //
-// demoEvse is connectedhomeip's EVSE app (examples/evse-app/evse-common at
-// the harness pin 6170af84), the device the EEVSE, EEVSEM, DEM and DEMM
-// certification cases run against, transcribed onto this module's
-// servers: the EnergyEvse state machine is the server's
+// demoEvse is a port of connectedhomeip's EVSE app
+// (examples/evse-app/evse-common at the harness pin 6170af84), the device the
+// EEVSE, EEVSEM, DEM and DEMM certification cases run against, transcribed
+// onto this module's servers: the EnergyEvse state machine is the server's
 // (cluster/energy/evse.go); what stays here is the app's configuration,
 // its charging-schedule computation (EVSEManufacturerImpl.cpp) and its
 // test event triggers (EnergyEvseEventTriggers.cpp; examples/

@@ -48,7 +48,7 @@ const defaultSendTimeout = 30 * time.Second
 const readChunkSize = 16 * 1024
 
 // Conn is one TCP connection carrying length-framed Matter messages —
-// the Go translation of matter.js TcpChannel. It implements
+// in the role of matter.js's TcpChannel. It implements
 // [transport.Conn] with Reliable() == true.
 type Conn struct {
 	nc             net.Conn

@@ -18,9 +18,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The cases of connectedhomeip's
+// A port of connectedhomeip
 // src/app/clusters/thread-border-router-management-server/tests/
-// TestThreadBorderRouterManagementCluster.cpp at 6170af84, ported by
+// TestThreadBorderRouterManagementCluster.cpp at 6170af84, by
 // meaning, one test per TEST_F (all 22): chip's MockDelegate is
 // fakeBorderRouter, its FailSafeContext the FailSafe function (armed for the CASE fabric 1), its
 // BreadCrumbTracker breadcrumbs, and the platform events the server's

@@ -13,7 +13,7 @@ import (
 )
 
 // lightParity is what a matter.js light device file states, transcribed
-// line by line.
+// line by line: this file ports parts of matter.js packages/node/src/devices.
 type lightParity struct {
 	ty             *Type
 	id             datatype.DeviceTypeID

@@ -110,8 +110,8 @@ type SessionCloseObservable interface {
 // GracefulCloseNotifierSetter is the optional capability a
 // [SessionRegistry] implements to receive the bridge's outbound
 // CloseSession sender. The operational manager fires it once per
-// session before zeroising the keys on graceful teardown — the Go
-// translation of matter.js ExchangeManager.ts:767 (at db91886c) observing
+// session before zeroising the keys on graceful teardown — a port
+// of matter.js ExchangeManager.ts:767 (at db91886c) observing
 // session.gracefulClose and shipping the report via #sendCloseSession.
 type GracefulCloseNotifierSetter interface {
 	SetGracefulCloseNotifier(fn func(sessionID datatype.SessionID, sess *channel.Session))

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-// MatterScheduleConfiguration, the cases of connectedhomeip
+// MatterScheduleConfiguration, a port of connectedhomeip's cases of
 // src/app/clusters/thermostat-server/tests/TestThermostatClusterSchedules.cpp
 // at 645b267a that matter.js's three Schedules suites at db91886c have no
 // counterpart for (schedules_*_parity_matterjs_test.go hold the rules

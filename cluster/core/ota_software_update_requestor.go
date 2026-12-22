@@ -41,7 +41,7 @@ import (
 // image, downloads one over BDX — or over HTTPS where the host announces
 // it — has the host apply it and reports the outcome (ADR 0019).
 //
-// Mirrors matter.js packages/node/src/behaviors/
+// A port of matter.js packages/node/src/behaviors/
 // ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts, rule
 // for rule; each method names the lines it transcribes. Where the Go
 // surface differs:

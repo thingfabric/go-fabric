@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-// Mirrors chip src/app/tests/TestCommandInteraction.cpp — selected
+// A port of connectedhomeip src/app/tests/TestCommandInteraction.cpp — selected
 // TEST_F cases from the command-invocation interaction model.
 //
 // chip tests use a full in-process CommandSender / CommandHandlerImpl
