@@ -88,7 +88,7 @@ func newFakeClock() *fakeClock {
 }
 
 // advance moves the clock forward by d, firing each due timer in time
-// order and letting the loop process what it posted before the next.
+// order and letting the cache finish with it before the next.
 func (c *fakeClock) advance(n *Names, d time.Duration) {
 	target := c.Now().Add(d)
 	for {
@@ -97,10 +97,10 @@ func (c *fakeClock) advance(n *Names, d time.Duration) {
 			break
 		}
 		c.Advance(max(at.Sub(c.Now()), 0))
-		_ = n.loop.call(func() {})
+		settled(n)
 	}
 	c.Advance(max(target.Sub(c.Now()), 0))
-	_ = n.loop.call(func() {})
+	settled(n)
 }
 
 // testNames builds a cache on a fake connection and a fake clock.
@@ -129,9 +129,7 @@ func deliver(t *testing.T, n *Names, ifIndex int, answers []dns.RR, extra ...dns
 	if err != nil {
 		t.Fatalf("pack: %v", err)
 	}
-	if err := n.loop.call(func() { n.handleMessage(mdns.QueryResponse{Msg: b, IfIndex: ifIndex}) }); err != nil {
-		t.Fatalf("deliver: %v", err)
-	}
+	inTurn(t, n, func() { n.handleMessage(mdns.QueryResponse{Msg: b, IfIndex: ifIndex}) })
 }
 
 func hdr(name string, t uint16, ttl uint32, flush bool) dns.RR_Header {
@@ -156,14 +154,6 @@ func aRR(name, ip string, ttl uint32, flush bool) dns.RR {
 
 func aaaaRR(name, ip string, ttl uint32, flush bool) dns.RR {
 	return &dns.AAAA{Hdr: hdr(name, dns.TypeAAAA, ttl, flush), AAAA: net.ParseIP(ip)}
-}
-
-// onLoop runs fn on the cache's loop.
-func onLoop(t *testing.T, n *Names, fn func()) {
-	t.Helper()
-	if err := n.loop.call(fn); err != nil {
-		t.Fatalf("loop: %v", err)
-	}
 }
 
 func mdnsResponse(b []byte, ifIndex int) mdns.QueryResponse {

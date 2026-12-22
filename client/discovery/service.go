@@ -296,7 +296,8 @@ func (s *Service) Close() {
 // AddressChanges streams the service's addresses: first every known
 // address as an add, then — whenever the set changes — deletions first,
 // then additions in desirability order. The channel closes when ctx ends,
-// the service closes or the cache closes. Mirrors matter.js db91886c
+// the service closes or the cache closes, also while an element waits for
+// its reader. Mirrors matter.js db91886c
 // IpService.ts:137-200 (addressChanges), including its restart: when the
 // set changes while changes are being delivered, the set is read again
 // and an address already counted as known in the interrupted round is
@@ -317,11 +318,13 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 		}
 		obs = s.onChanged(signal)
 		s.streams.Add(1)
+		s.names.streams.Add(1)
 	}); err != nil || obs == nil {
 		close(out)
 		return out
 	}
 	go func() {
+		defer s.names.streams.Done()
 		defer s.streams.Done()
 		defer close(out)
 		defer func() { s.names.loop.post(func() { s.offChanged(obs) }) }()
@@ -346,6 +349,8 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 				case <-ctx.Done():
 					return
 				case <-s.ended:
+					return
+				case <-s.names.loop.done:
 					return
 				}
 				if ctx.Err() != nil {

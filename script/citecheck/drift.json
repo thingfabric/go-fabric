@@ -996,7 +996,7 @@
   },
   {
     "file": "client/peer/connection.go",
-    "line": 1772,
+    "line": 1779,
     "citation": "PeerConnection.ts:742-765",
     "resolved": "packages/protocol/src/peer/PeerConnection.ts",
     "identifier": "handleConnectionError",
@@ -1005,7 +1005,7 @@
   },
   {
     "file": "client/peer/connection.go",
-    "line": 1816,
+    "line": 1823,
     "citation": "SessionManager.ts:468-480",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "deleteResumptionRecord",

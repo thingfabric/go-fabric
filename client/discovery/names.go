@@ -169,6 +169,10 @@ type Names struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
+	// streams counts the AddressChanges goroutines of every service; Close
+	// waits for them. Added to on the loop only.
+	streams sync.WaitGroup
+
 	// Loop-owned state below.
 	names     *omap[string, *Name]
 	stagedIPs *omap[string, []stagedIP]
@@ -289,13 +293,15 @@ func (n *Names) run() {
 	}
 }
 
-// Close stops the cache: every discovery ends, every waiter returns, the
-// connection closes. Idempotent.
+// Close stops the cache: every discovery ends, every waiter returns, every
+// [Service.AddressChanges] stream has closed its channel when Close
+// returns, the connection closes. Idempotent.
 func (n *Names) Close() error {
 	n.closeOnce.Do(func() {
 		n.cancel()
 		close(n.loop.closing)
 		<-n.loop.done
+		n.streams.Wait()
 		if n.conn != nil {
 			_ = n.conn.Close()
 		}

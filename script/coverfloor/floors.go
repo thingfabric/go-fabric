@@ -144,7 +144,7 @@ var floors = []packageFloor{
 	// loop's done, a change against a restart), which no clock drives, so a
 	// fake clock cannot pin them (review 2026-11 W6-test-13). The floor is
 	// the whole percent below the lowest measurement.
-	{pkg: "thingfabric.dev/go-fabric/client/discovery", min: 94},
+	{pkg: "thingfabric.dev/go-fabric/client/discovery", min: 96},
 	{pkg: "thingfabric.dev/go-fabric/client/jcm", min: 83},
 	{pkg: "thingfabric.dev/go-fabric/groups", min: 93},
 	// contract is the host-facing interface vocabulary, and much of what is uncovered

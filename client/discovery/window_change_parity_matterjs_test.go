@@ -19,6 +19,7 @@ import (
 	"context"
 	"slices"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -75,6 +76,7 @@ func wcGoodbye(instance string, withHost bool) []dns.RR {
 // wcHarness is withHarness (:106-131): the cache, the scanner, the clock
 // and the device's connection.
 type wcHarness struct {
+	t     *testing.T
 	names *Names
 	conn  *fakeConn
 	clk   *fakeClock
@@ -86,7 +88,7 @@ func newWCHarness(t *testing.T) *wcHarness {
 	n, conn, clk := testNames(t)
 	s := NewScanner(n)
 	t.Cleanup(s.Close)
-	return &wcHarness{names: n, conn: conn, clk: clk, s: s}
+	return &wcHarness{t: t, names: n, conn: conn, clk: clk, s: s}
 }
 
 // announce is Device.announce (:83-89): the window's records in one
@@ -122,19 +124,20 @@ type wcState struct {
 
 func (h *wcHarness) state(instance string) wcState {
 	var st wcState
-	_ = h.names.loop.call(func() {
-		if nm := h.names.maybeGet(wcQname(instance)); nm != nil {
-			st.instanceDiscovered = nm.isDiscovered()
-		}
-		st.hostAddresses = []string{}
-		if nm := h.names.maybeGet(wcHostname); nm != nil {
-			for _, r := range nm.records.values() {
-				if r.Type == mdns.DNSTypeA || r.Type == mdns.DNSTypeAAAA {
-					st.hostAddresses = append(st.hostAddresses, r.IP.String())
+	st.hostAddresses = []string{}
+	for _, nm := range h.names.DiscoveredNames() {
+		switch {
+		case strings.EqualFold(nm.QName(), wcQname(instance)):
+			st.instanceDiscovered = true
+		case strings.EqualFold(nm.QName(), wcHostname):
+			recs := nm.Records()
+			for i := range recs {
+				if recs[i].Type == mdns.DNSTypeA || recs[i].Type == mdns.DNSTypeAAAA {
+					st.hostAddresses = append(st.hostAddresses, recs[i].IP.String())
 				}
 			}
 		}
-	})
+	}
 	sort.Strings(st.hostAddresses)
 	st.scannerAddresses = []string{}
 	devs := h.s.Discovered(ByInstanceID(instance))

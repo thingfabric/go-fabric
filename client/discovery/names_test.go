@@ -4,7 +4,7 @@
 package discovery
 
 import (
-	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -56,11 +56,11 @@ func TestNames_QueryKnownAnswersAreNotCached(t *testing.T) {
 	m.SetQuestion(dns.Fqdn(instQ), dns.TypeSRV)
 	m.Answer = []dns.RR{srvRR(instQ, hostQ, 5540, 120, false)}
 	b, _ := m.Pack()
-	onLoop(t, n, func() { n.handleMessage(mdnsResponse(b, 0)) })
+	inTurn(t, n, func() { n.handleMessage(mdnsResponse(b, 0)) })
 	if n.Has(instQ) {
 		t.Fatal("a query's known answer must not be cached")
 	}
-	onLoop(t, n, func() { n.handleMessage(mdnsResponse([]byte{1, 2, 3}, 0)) })
+	inTurn(t, n, func() { n.handleMessage(mdnsResponse([]byte{1, 2, 3}, 0)) })
 }
 
 func TestNames_StagedAddressReplayedWhenAnSRVNamesTheHost(t *testing.T) {
@@ -94,57 +94,104 @@ func TestNames_IrrelevantPacketIsNotStaged(t *testing.T) {
 	}
 }
 
+// TestNames_StagedGoodbyeAndFlushAndPrune: what is staged for a host shows
+// in the records an SRV naming the host brings into the cache.
 func TestNames_StagedGoodbyeAndFlushAndPrune(t *testing.T) {
 	t.Parallel()
-	n, _, clk := testNames(t)
-	deliver(t, n, 0, []dns.RR{txtRR(instQ, 120, true, "D=1")}, aRR(hostQ, "192.0.2.1", 120, true), aRR(hostQ, "192.0.2.2", 120, false))
-	// A goodbye for one staged address removes it from the stage.
-	deliver(t, n, 0, nil, aRR(hostQ, "192.0.2.2", 0, false))
-	onLoop(t, n, func() {
-		if s, _ := n.stagedIPs.get(hostQ); len(s) != 1 {
-			t.Errorf("staged = %d, want 1 after the goodbye", len(s))
+	relevant := []dns.RR{txtRR(instQ, 120, true, "D=1")}
+	replayed := func(t *testing.T, n *Names) []string {
+		t.Helper()
+		deliver(t, n, 0, []dns.RR{srvRR(instQ, hostQ, 5540, 120, true)})
+		recs := n.Get(hostQ).Records()
+		ips := make([]string, 0, len(recs))
+		for i := range recs {
+			ips = append(ips, recs[i].IP.String())
 		}
-	})
-	// A cache-flush A two seconds later supersedes the older staged A.
-	clk.advance(n, 2*time.Second)
-	deliver(t, n, 0, []dns.RR{txtRR(instQ, 120, true, "D=1")}, aRR(hostQ, "192.0.2.3", 120, true))
-	onLoop(t, n, func() {
-		s, _ := n.stagedIPs.get(hostQ)
-		if len(s) != 1 || s[0].record.IP.String() != "192.0.2.3" {
-			t.Errorf("staged after flush = %+v", s)
-		}
-	})
-	// A goodbye for the last one empties the host.
-	deliver(t, n, 0, nil, aRR(hostQ, "192.0.2.3", 0, false))
-	onLoop(t, n, func() {
-		if n.stagedIPs.has(hostQ) {
-			t.Error("host must leave the stage with its last address")
-		}
-	})
-	// Pruning drops a staged address once its graced TTL passed.
-	deliver(t, n, 0, []dns.RR{txtRR(instQ, 120, true, "D=1")}, aRR("other.local", "192.0.2.4", 20, false))
-	clk.advance(n, 2*time.Minute)
-	onLoop(t, n, func() {
-		if n.stagedIPs.has("other.local") {
-			t.Error("prune must drop an expired staged address")
-		}
-	})
+		return ips
+	}
+	for _, tc := range []struct {
+		name  string
+		stage func(t *testing.T, n *Names, clk *fakeClock)
+		want  []string
+	}{
+		{"a goodbye removes its address", func(t *testing.T, n *Names, _ *fakeClock) {
+			t.Helper()
+			deliver(t, n, 0, relevant, aRR(hostQ, "192.0.2.1", 120, true), aRR(hostQ, "192.0.2.2", 120, false))
+			deliver(t, n, 0, nil, aRR(hostQ, "192.0.2.2", 0, false))
+		}, []string{"192.0.2.1"}},
+		{"a cache-flush two seconds later supersedes", func(t *testing.T, n *Names, clk *fakeClock) {
+			t.Helper()
+			deliver(t, n, 0, relevant, aRR(hostQ, "192.0.2.1", 120, true))
+			clk.advance(n, 2*time.Second)
+			deliver(t, n, 0, relevant, aRR(hostQ, "192.0.2.3", 120, true))
+		}, []string{"192.0.2.3"}},
+		{"a goodbye for the last address empties the host", func(t *testing.T, n *Names, _ *fakeClock) {
+			t.Helper()
+			deliver(t, n, 0, relevant, aRR(hostQ, "192.0.2.3", 120, true))
+			deliver(t, n, 0, nil, aRR(hostQ, "192.0.2.3", 0, false))
+			if staged := stagedAddresses(t, n); staged != 0 {
+				t.Errorf("staged = %d after the last goodbye", staged)
+			}
+		}, []string{}},
+		{"an expired address goes", func(t *testing.T, n *Names, clk *fakeClock) {
+			t.Helper()
+			deliver(t, n, 0, relevant, aRR(hostQ, "192.0.2.4", 20, false))
+			clk.advance(n, 2*time.Minute)
+			if staged := stagedAddresses(t, n); staged != 0 {
+				t.Errorf("staged = %d past the lifetime", staged)
+			}
+		}, []string{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			n, _, clk := testNames(t)
+			tc.stage(t, n, clk)
+			if got := replayed(t, n); !equalStrings(got, tc.want) {
+				t.Fatalf("replayed %v, want %v", got, tc.want)
+			}
+		})
+	}
 }
 
+// TestNames_PruneKeepsStagedHostsUpToTheMark: at the high-water mark
+// itself the timer drops no host.
+func TestNames_PruneKeepsStagedHostsUpToTheMark(t *testing.T) {
+	t.Parallel()
+	n, _, clk := testNames(t)
+	hosts := make([]dns.RR, 0, stagedIPMaxHosts)
+	for i := range stagedIPMaxHosts {
+		hosts = append(hosts, aRR(fmt.Sprintf("h%d.local", i), "192.0.2.1", 120, false))
+	}
+	deliver(t, n, 0, []dns.RR{txtRR(instQ, 120, true, "D=1")}, hosts...)
+	clk.advance(n, stagedIPPruneInterval)
+	if got := stagedAddresses(t, n); got != stagedIPMaxHosts {
+		t.Fatalf("staged hosts = %d, want all %d", got, stagedIPMaxHosts)
+	}
+}
+
+// TestNames_PruneCapsStagedHosts: past the high-water mark the timer drops
+// the hosts touched longest ago, down to the low one.
 func TestNames_PruneCapsStagedHosts(t *testing.T) {
 	t.Parallel()
-	n, _, _ := testNames(t)
-	onLoop(t, n, func() {
-		now := n.clock.Now()
-		for i := range stagedIPMaxHosts + 1 {
-			rec := &Record{Name: "h", Type: mdns.DNSTypeA, TTL: time.Hour}
-			n.setStaged(string(rune('a'+i%26))+"-"+time.Duration(i).String(), []stagedIP{{record: rec, receivedAt: now}})
-		}
-		n.pruneStagedIPs()
-		if got := n.stagedIPs.len(); got != stagedIPMinHosts {
-			t.Errorf("staged hosts = %d, want %d", got, stagedIPMinHosts)
-		}
-	})
+	n, _, clk := testNames(t)
+	host := func(i int) string { return fmt.Sprintf("h%d.local", i) }
+	hosts := make([]dns.RR, 0, stagedIPMaxHosts+1)
+	for i := range stagedIPMaxHosts + 1 {
+		hosts = append(hosts, aRR(host(i), "192.0.2.1", 120, false))
+	}
+	deliver(t, n, 0, []dns.RR{txtRR(instQ, 120, true, "D=1")}, hosts...)
+	if got := stagedAddresses(t, n); got != stagedIPMaxHosts+1 {
+		t.Fatalf("staged hosts = %d before the prune", got)
+	}
+	clk.advance(n, stagedIPPruneInterval)
+	if got := stagedAddresses(t, n); got != stagedIPMinHosts {
+		t.Fatalf("staged hosts = %d, want %d", got, stagedIPMinHosts)
+	}
+	dropped := stagedIPMaxHosts + 1 - stagedIPMinHosts
+	deliver(t, n, 0, []dns.RR{srvRR(instQ, host(dropped-1), 5540, 120, false), srvRR(instQ, host(dropped), 5540, 120, false)})
+	if n.Get(host(dropped-1)).IsDiscovered() || !n.Get(host(dropped)).IsDiscovered() {
+		t.Fatal("the hosts dropped are not the ones touched longest ago")
+	}
 }
 
 func TestNames_ExpiryRemovesRecordsAndTheName(t *testing.T) {
@@ -168,12 +215,12 @@ func TestNames_ChangesAreCoalescedPerTask(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNames(t)
 	var got []Changes
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		nm := n.get(instQ)
 		nm.on(&nameObserver{fn: func(c Changes) { got = append(got, c) }})
 	})
 	deliver(t, n, 0, []dns.RR{srvRR(instQ, hostQ, 5540, 120, true), txtRR(instQ, 120, true, "D=1")})
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		if len(got) != 1 || len(got[0].Updated) != 2 || got[0].Name.QName() != instQ {
 			t.Errorf("changes = %+v, want one batch with two updates", got)
 		}
@@ -222,12 +269,6 @@ func TestNames_ClosedCacheRefusesWork(t *testing.T) {
 	}
 	if nm := n.Get(instQ); nm.QName() != instQ || nm.IsDiscovered() || nm.Records() != nil || nm.Parameters() != nil {
 		t.Fatal("a closed cache hands out a detached, empty name")
-	}
-	if err := n.loop.call(func() {}); !errors.Is(err, ErrClosed) {
-		t.Fatalf("call after close = %v", err)
-	}
-	if n.loop.post(func() {}) {
-		t.Fatal("post after close must fail")
 	}
 }
 

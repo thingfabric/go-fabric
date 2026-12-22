@@ -560,7 +560,7 @@ func TestParityDiscovery_CommissionableDevice(t *testing.T) {
 		deliver(t, n, 0, []dns.RR{txtRR(q, 120, false, entries...)})
 		var d Device
 		var ok bool
-		onLoop(t, n, func() { d, ok = buildDevice(n.get(q)) })
+		inTurn(t, n, func() { d, ok = buildDevice(n.get(q)) })
 		return d, ok
 	}
 	for i, c := range []struct {
@@ -592,20 +592,20 @@ func TestParityDiscovery_CommissionableDevice(t *testing.T) {
 	}
 
 	deliver(t, n, 0, []dns.RR{srvRR("Z._matterc._udp.local", "hostA.local", 5540, 120, true)})
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		if h := hostnameOf(n.get("Z._matterc._udp.local")); h != "hostA" {
 			t.Errorf("hostname = %q", h)
 		}
 	})
 	deliver(t, n, 0, []dns.RR{srvRR("Z._matterc._udp.local", "hostA.local", 5541, 120, false)})
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		if h := hostnameOf(n.get("Z._matterc._udp.local")); h != "hostA" {
 			t.Errorf("one host on two ports: %q", h)
 		}
 	})
 	clk.advance(n, 2*time.Second)
 	deliver(t, n, 0, []dns.RR{srvRR("Z._matterc._udp.local", "hostB.local", 5540, 120, false)})
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		if h := hostnameOf(n.get("Z._matterc._udp.local")); h != "" {
 			t.Errorf("two hosts: %q, want none", h)
 		}

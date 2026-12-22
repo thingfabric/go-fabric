@@ -40,7 +40,7 @@ func TestScanner_ContinuousSearchRetainsBoundedState(t *testing.T) {
 		waitFor(t, func() bool { return got.len() >= min(i+batch, total) })
 	}
 	var seen int
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		for _, w := range s.waiters {
 			seen = max(seen, w.seen.len())
 		}

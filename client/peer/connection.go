@@ -305,7 +305,8 @@ func (p *Peer) initiateConnection(opts ConnectOptions) *connection {
 // connection process starts (or is kicked) and Connect waits for it within
 // the connection timeout, then looks again. A process that ended with a
 // fatal error returns it; a timeout is a [*UnreachableError]; a closed
-// peer [ErrClosed]. With a transport list ([Peer.ResolveTransports]) the
+// peer [ErrClosed]. When the peer's DNS-SD cache closes, the process ends
+// with an error that is both [ErrClosed] and [discovery.ErrClosed]. With a transport list ([Peer.ResolveTransports]) the
 // newest session over its first transport that has one is returned.
 // Mirrors matter.js Peer.connect (Peer.ts:420-482) without the group
 // branch.
@@ -479,6 +480,12 @@ func (c *connection) run() {
 	}
 
 	c.mu.Lock()
+	// The stream ends with the process's context or with the cache. On a
+	// closed cache the next process would end at once as well, so this one
+	// is the last: Connect returns its error instead of starting another.
+	if c.ctx.Err() == nil && c.session == nil && c.fatal == nil {
+		c.fatal = fmt.Errorf("%w: %w", ErrClosed, discovery.ErrClosed)
+	}
 	connected := c.session != nil
 	// A session, or the end of the process, ends every retention.
 	for ap, r := range c.retained {

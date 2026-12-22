@@ -24,7 +24,7 @@ func TestOperational_ResolveKeepsAHostWhoseSRVTargetDiffersInCase(t *testing.T) 
 	t.Parallel()
 	n, conn, _ := testNames(t)
 	// Another service's resolution named the host first, in lower case.
-	onLoop(t, n, func() { n.get("host.local") })
+	inTurn(t, n, func() { n.get("host.local") })
 	deliver(t, n, 0, []dns.RR{srvRR(opQ, "HOST.local", 5540, 120, false)})
 	s := n.Service(opCFID, datatype.NodeID(opNode))
 	defer s.Close()
@@ -33,7 +33,7 @@ func TestOperational_ResolveKeepsAHostWhoseSRVTargetDiffersInCase(t *testing.T) 
 	go func() { _, err := s.Resolve(ctx); done <- err }()
 	waitFor(t, func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
 	discovering := func() (ok bool) {
-		onLoop(t, n, func() { _, ok = n.solicitor.discovering[n.get("host.local")] })
+		inTurn(t, n, func() { _, ok = n.solicitor.discovering[n.get("host.local")] })
 		return ok
 	}
 	if !discovering() {
@@ -41,7 +41,7 @@ func TestOperational_ResolveKeepsAHostWhoseSRVTargetDiffersInCase(t *testing.T) 
 	}
 	// Any change of the service re-reads its targets.
 	deliver(t, n, 0, []dns.RR{txtRR(opQ, 4500, false, "SII=5000")})
-	onLoop(t, n, func() {})
+	inTurn(t, n, func() {})
 	if !discovering() {
 		t.Fatal("the host discovery stopped after a change although the SRV still targets the host (spelling differs only in case)")
 	}
@@ -71,7 +71,7 @@ func TestStatus_ResolutionRestartsWhenNeededAgainBeforeItsCleanup(t *testing.T) 
 		t.Fatal("an unreachable service is not resolving")
 	}
 	var stopped chan struct{}
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		stopped = svc.status.resolving
 		svc.setReachable(true) // no attempt outstanding: stops the resolution
 		svc.status.connecting[new(int)] = struct{}{}
@@ -79,7 +79,7 @@ func TestStatus_ResolutionRestartsWhenNeededAgainBeforeItsCleanup(t *testing.T) 
 	})
 	eventually(t, "the stopped resolution's cleanup", func() bool {
 		var cur chan struct{}
-		onLoop(t, n, func() { cur = svc.status.resolving })
+		inTurn(t, n, func() { cur = svc.status.resolving })
 		return cur != stopped
 	})
 	if !st.IsResolving() {
