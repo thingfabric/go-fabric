@@ -101,7 +101,6 @@ node/ota_provider.go	matter.js	packages/node/src/behaviors/ota-software-update-p
 node/reserve.go	matter.js	packages/node/src/storage/server/ServerEndpointStores.ts
 node/surface_stability.go	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts
 schema/devicetype_requirements.go	matter.js	packages/model/src/logic/device-types/ModelLookups.ts
-script/clustergen/relaxed.go	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts
 script/devicegen/gen.go	matter.js	support/codegen/src/endpoints/RequirementGenerator.ts
 secure/attestation/testpaa.go	matter.js	packages/protocol/src/certificate/kinds/CertificationDeclaration.ts
 secure/channel/group.go	matter.js	packages/protocol/src/session/GroupSession.ts

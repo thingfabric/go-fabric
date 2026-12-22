@@ -17,11 +17,10 @@ import (
 	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
 )
 
-// This file measures the comment text the module's Go files share with
-// their sources: a carried run is a stretch of a comment block whose words
+// This file measures the comment text the module's files share with their
+// sources: a carried run is a stretch of a comment block whose words
 // stand in one comment block of a source as well, [runWords] or more in a
-// row, compared in lower case and without punctuation. Generated files are
-// left out. A run that stands in several sources is counted once, for the
+// row, compared in lower case and without punctuation. A run that stands in several sources is counted once, for the
 // source the file names if it names one of them.
 //
 // Two rules hold the result (`make header-check`):
@@ -33,8 +32,12 @@ import (
 //     exempt or neither. No file gets more, and no file without any gets
 //     one.
 //
-// The measurement is sufficient, not necessary: a port whose comments are
-// its own carries no run. overlap.json names its measure, so another one
+// Every tracked file is measured or has a row in unchecked.tsv; one that is
+// neither, or whose comments cannot be read to their end, fails.
+//
+// The measurement is sufficient, not necessary: it sees no code, no string
+// literal, no text of a file left out, no shorter or reworded run, and
+// nothing of another commit or part of a source. overlap.json names its measure, so another one
 // (names a file has in common with its source file, say) stands beside it
 // as a second key.
 
@@ -119,8 +122,9 @@ func (c *corpus) add(name string, blocks []fileheader.Block) {
 // match marks every window of the corpus that stands in a comment of
 // file, a file of src with the given text.
 func (c *corpus) match(src fileheader.Source, file, text string) {
-	for _, comment := range sourceComments(file, text) {
-		windows(words(comment), func(h uint64, _ int) {
+	comments, _ := fileheader.Comments(file, []byte(text)) // a comment without its end is read to the file's
+	for _, comment := range comments {
+		windows(words(comment.Text), func(h uint64, _ int) {
 			for _, p := range c.windows[h] {
 				found := p.block.found[p.at]
 				if found == nil {
@@ -193,53 +197,6 @@ func (c *corpus) runs(named func(file string) fileheader.Sources) []run {
 	return out
 }
 
-// sourceComments are the comment blocks of a source file, each as one
-// text: a /* */ comment that opens its line, consecutive line comments,
-// and a line comment after code. Python has the last two only.
-func sourceComments(name, src string) []string {
-	leader, blocks := "//", true
-	if strings.HasSuffix(name, ".py") {
-		leader, blocks = "#", false
-	}
-	var out []string
-	var lines []string
-	flush := func() {
-		if len(lines) > 0 {
-			out = append(out, strings.Join(lines, " "))
-		}
-		lines = nil
-	}
-	inBlock := false
-	for _, l := range strings.Split(src, "\n") {
-		t := strings.TrimSpace(l)
-		switch {
-		case inBlock:
-			body, _, closed := strings.Cut(t, "*/")
-			lines = append(lines, body)
-			if closed {
-				inBlock = false
-				flush()
-			}
-		case blocks && strings.HasPrefix(t, "/*"):
-			flush()
-			body, _, closed := strings.Cut(t[2:], "*/")
-			lines = append(lines, body)
-			if inBlock = !closed; closed {
-				flush()
-			}
-		case strings.HasPrefix(t, leader):
-			lines = append(lines, t[len(leader):])
-		default:
-			flush()
-			if _, after, ok := strings.Cut(t, " "+leader+" "); ok {
-				out = append(out, after)
-			}
-		}
-	}
-	flush()
-	return out
-}
-
 // clones are the directories of the sources' clones.
 type clones [fileheader.SourceCount]string
 
@@ -251,20 +208,18 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, update bool) error {
 	if err != nil {
 		return err
 	}
-	names, err := trackedFiles(root)
+	names, err := fileheader.Tracked(root)
 	if err != nil {
 		return err
 	}
-	names = slices.DeleteFunc(names, func(n string) bool { return !strings.HasSuffix(n, ".go") })
-	tree, err := fileheader.Read(root, names)
+	tree, err := fileheader.ReadTracked(root, names)
 	if err != nil {
 		return err
 	}
 	c := newCorpus()
-	for _, name := range names {
-		if !tree.Verdict(name).Generated {
-			c.add(name, tree.Blocks(name))
-		}
+	findings, err := c.fill(w, root, names, tree)
+	if err != nil {
+		return err
 	}
 	trees, err := sourceTrees(root, dirs)
 	if err != nil {
@@ -273,17 +228,20 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, update bool) error {
 	present := map[fileheader.Source]map[string]bool{}
 	for _, st := range trees {
 		files := map[string]bool{}
-		if err := st.read(func(name, text string) {
+		unread, err := st.read(func(name, text string) {
 			files[name] = true
 			c.match(st.source, name, text)
-		}); err != nil {
+		})
+		if err != nil {
 			return err
 		}
 		present[st.source] = files
-		fmt.Fprintf(w, "headercheck: read %d files of %s at %.8s\n", len(files), st.source, st.commit)
+		fmt.Fprintf(w, "headercheck: read %d files of %s at %.8s, below %v; %d have no comments of a known form\n",
+			len(files), st.source, st.commit, st.roots, unread)
 	}
 	found := c.runs(func(name string) fileheader.Sources { return tree.Verdict(name).Sources() })
-	findings, counts := judge(found, exempt)
+	judged, counts := judge(found, exempt)
+	findings = append(findings, judged...)
 
 	list, err := fileheader.ReadList(filepath.Join(root, filepath.FromSlash(fileheader.CarriedFile)))
 	if err != nil {
@@ -318,6 +276,44 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, update bool) error {
 		return fmt.Errorf("%d findings: write the comment in own words and cite the source; %s and overlap.go state the rules", len(findings), snapshotFile)
 	}
 	return nil
+}
+
+// fill reads the comments of the tracked files into the corpus and reports
+// each it could not.
+func (c *corpus) fill(w *bytes.Buffer, root string, names []string, tree *fileheader.Tree) ([]string, error) {
+	unchecked, err := fileheader.ReadUnchecked(root, fileheader.OverlapCheck)
+	if err != nil {
+		return nil, err
+	}
+	var findings []string
+	cov := &fileheader.Coverage{Total: len(names)}
+	for _, name := range names {
+		if unchecked.Excludes(name) {
+			cov.Count("left out by a row")
+			continue
+		}
+		if !tree.Has(name) {
+			cov.Count("not measured")
+			findings = append(findings, name+": a file the measurement cannot read: it needs a row in "+fileheader.UncheckedFile+" with the reason")
+			continue
+		}
+		blocks, err := tree.Blocks(name)
+		if err != nil {
+			cov.Count("not measured")
+			findings = append(findings, fmt.Sprintf("%s: its comments cannot be read: %v", name, err))
+			continue
+		}
+		cov.Count("measured")
+		c.add(name, blocks)
+	}
+	for _, p := range unchecked.Unused() {
+		findings = append(findings, fmt.Sprintf("unchecked.tsv: the overlap row %s leaves out no file", p))
+	}
+	if p := cov.Problem(); p != "" {
+		findings = append(findings, p)
+	}
+	fmt.Fprintf(w, "headercheck: %s\n", cov)
+	return findings, nil
 }
 
 // judge turns the carried runs into findings — a file that does not name

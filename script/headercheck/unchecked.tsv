@@ -1,0 +1,49 @@
+# pattern	checks	reason
+*.der	header,overlap	binary: a certificate or a signature
+*.json	header,overlap	JSON has no comments; NOTICE and THIRD-PARTY-NOTICES.md name what is derived
+*.md	header	a page has no file header; its text is measured
+*.pem	header,overlap	a certificate or a key
+.github/dependabot.yml	header	configuration of a service; its comments are measured
+.github/workflows/	header	workflow configuration; its comments are measured
+.gitignore	header,overlap	a list of patterns
+.golangci.yaml	header	tool configuration; its comments are measured
+AUTHORS	header,overlap	the list the header names
+LICENSE	header,overlap	the licence text, verbatim
+LICENSE-*.txt	header,overlap	a third party's licence text, verbatim
+NOTICE	header,overlap	the notice itself
+controller/dcl/snapshot/data/SOURCE	header,overlap	the record of a download
+docs/requirements.in	header,overlap	a list of packages
+docs/requirements.txt	header,overlap	a list of packages, written by pip-compile
+endpoint/testdata/stored_acl_decisions_713.golden	header,overlap	test data: the decisions a test compares with
+go.mod	header,overlap	written by the go command
+go.sum	header,overlap	written by the go command
+internal/chiptool/long-exercised-paths.txt	header,overlap	a list of paths a test reads
+internal/chiptool/testdata/pics-camera-sim/	header,overlap	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics-icd/	header,overlap	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics-jointfabric-sim/	header,overlap	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics-tc/	header,overlap	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics-thermostat-schedules/	header,overlap	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics-thread/	header,overlap	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics-timesync-full/	header,overlap	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics-tls-sim/	header,overlap	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics-wifi-sim/	header,overlap	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics/	header,overlap	PICS slices make generates from the running daemon
+internal/chiptool/testdata/reference-bridge.pics	header,overlap	a PICS file: codes and values
+licenses/	header,overlap	licence texts and notices of third parties, verbatim
+mkdocs.yml	header	tool configuration; its comments are measured
+notes/*.md	overlap	working notes and the parity registers: they quote the sources beside the citation
+notes/briefs/reports/BX3-scripts/	header	scripts kept with a dated report; their comments are measured
+notes/briefs/reports/BX4-scripts/	header	scripts kept with a dated report; their comments are measured
+notes/parity/matter/	header	fixture generators without a header line, which run inside the matter.js tree; their comments are measured
+notes/reads/2026-12-21-gkm-max64-probe.js	header	a probe kept with a dated read; its comments are measured
+script/aheadcheck/caught-up.txt	header,overlap	a list a check reads
+script/citecheck/testdata/sample.go.txt	header	a test fixture whose line numbers a test states; its comments are measured
+script/extract-from-matter-js.ts	header	a script without a header line; its comments are measured
+script/extract-levels-from-matter-js.ts	header	a script without a header line; its comments are measured
+script/headercheck/carried.tsv	header,overlap	a list of paths
+script/headercheck/exempt.tsv	header,overlap	a list of paths
+script/headercheck/unchecked.tsv	header,overlap	this list
+script/requiredchecks/required.txt	header,overlap	a list of job names
+secure/mattercert/testdata/fuzz/	header,overlap	fuzz corpus: input bytes
+secure/setup/testdata/fuzz/	header,overlap	fuzz corpus: input bytes
+tlv/testdata/fuzz/	header,overlap	fuzz corpus: input bytes

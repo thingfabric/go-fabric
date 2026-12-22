@@ -839,7 +839,7 @@ for (const raw of out.deviceTypes as any[]) {
 }
 
 // The Base device type has no id, so the loop above never emits it; its
-// requirements apply to every endpoint that lists a device type
+// requirements hold for an endpoint whatever device type it has
 // (DeviceTypeConformance.check, lookupsFor(model).baseDeviceTypes).
 const baseDeviceTypes: any[] = [];
 for (const m of (Matter as any).deviceTypes as any[]) {

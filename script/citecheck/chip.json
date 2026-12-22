@@ -1619,14 +1619,14 @@
     },
     {
       "file": "internal/chipdm/acknowledged.go",
-      "line": 260,
+      "line": 263,
       "citation": "globals/Commands.xml",
       "kind": "ambiguous",
       "candidates": 5
     },
     {
       "file": "internal/chipdm/acknowledged.go",
-      "line": 267,
+      "line": 270,
       "citation": "globals/Commands.xml",
       "kind": "ambiguous",
       "candidates": 5
@@ -2336,7 +2336,7 @@
     {
       "file": "cluster/fan/fancontrol_server.go",
       "tree": "connectedhomeip",
-      "line": 480,
+      "line": 479,
       "citation": "src/app/clusters/fan-control-server/FanControlCluster.cpp:401-411",
       "resolved": "src/app/clusters/fan-control-server/FanControlCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -3062,7 +3062,7 @@
     {
       "file": "secure/mattercert/verify.go",
       "tree": "connectedhomeip",
-      "line": 76,
+      "line": 80,
       "citation": "CHIPCert.cpp:1141",
       "resolved": "src/credentials/CHIPCert.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -3073,7 +3073,7 @@
     {
       "file": "secure/mattercert/verify.go",
       "tree": "connectedhomeip",
-      "line": 127,
+      "line": 131,
       "citation": "CHIPCert.cpp:1129",
       "resolved": "src/credentials/CHIPCert.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

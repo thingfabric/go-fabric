@@ -279,7 +279,9 @@ enforces.
    `make ci-net`) fails on comment text shared with a source the file does
    not name, and on any file with more of it than
    `script/headercheck/overlap.json` records; `make header-report` lowers
-   that record.
+   that record. Both header checks go through every tracked file: one they
+   do not check needs a row with its reason in
+   `script/headercheck/unchecked.tsv`.
 
 ### Where the host's obligation begins
 

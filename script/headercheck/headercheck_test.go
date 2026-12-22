@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -23,7 +22,7 @@ import (
 // a comment to write in own words; one that has to be taken (a file
 // renamed, a source that adopted the words at a pin lift) is an edit here
 // and in overlap.json with its reason in the commit.
-const headercheckRunsRatchet = 1067
+const headercheckRunsRatchet = 1061
 
 func TestHeadercheckRunsOnRatchet(t *testing.T) {
 	t.Parallel()
@@ -190,6 +189,7 @@ func fixture(t *testing.T) (root string, dirs clones, put func(name, text string
 	put(fileheader.ServerTests, `{"commit":"`+at+`","files":[{"path":"packages/ws-client/test/ATest.ts"}]}`)
 	put(fileheader.CarriedFile, "")
 	put(exemptFile, "")
+	put(fileheader.UncheckedFile, "*.json\theader,overlap\tdata\n*.tsv\theader,overlap\tdata\nMakefile\theader\ttest\n")
 	put(snapshotFile, `{"carriedRuns":{}}`)
 	return root, dirs, put
 }
@@ -227,6 +227,15 @@ func TestOverlapEndToEnd(t *testing.T) {
 	check("a drop", false, "a/a.go: 0 carried runs, the snapshot has 1: run `make header-report`")
 	check("the update lowers", true)
 	check("lowered", false)
+	put("a/new.xyz", "?")
+	check("a file of an unknown type", false, "a/new.xyz: a file the measurement cannot read", "1 not measured")
+	put("a/new.xyz.ts", "/* no end\n")
+	check("a file that cannot be read", false, "a/new.xyz.ts: its comments cannot be read", "2 not measured")
+	put(fileheader.UncheckedFile, "*.json\theader,overlap\tdata\n*.tsv\toverlap\tdata\n*.xyz\toverlap\ttest\n*.gone\toverlap\ttest\n")
+	put("a/new.xyz.ts", "/* an end */\n")
+	check("a row that leaves out nothing", false, "the overlap row *.gone leaves out no file")
+	put(fileheader.UncheckedFile, "*.json\toverlap\tdata\n*.tsv\toverlap\tdata\n*.xyz\toverlap\ttest\n")
+	check("a row for it", false)
 	put(fileheader.CarriedFile, "a/a.go\tmatter.js\tpackages/x/src/Gone.ts\n")
 	check("a listed source file that is not there", false, "matter.js has no packages/x/src/Gone.ts")
 
@@ -292,27 +301,6 @@ func TestHeaders(t *testing.T) {
 	}
 	if len(l.Rows) != 1 || l.Rows[0].Path != "a/listed.go" {
 		t.Errorf("the list holds %v, want the row of a/listed.go", l.Rows)
-	}
-}
-
-// TestSourceComments: the comment blocks of the sources' languages.
-func TestSourceComments(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name, src string
-		want      []string
-	}{
-		{"x.ts", "/** One\n * two */\nf(); // three\n// four\n// five\ng();\n/* six */\n", []string{"one two", "three", "four five", "six"}},
-		{"x.py", "# one\n# two\nf()  # three\n", []string{"one two", "three"}},
-	} {
-		comments := sourceComments(tc.name, tc.src)
-		got := make([]string, 0, len(comments))
-		for _, c := range comments {
-			got = append(got, strings.Join(words(c), " "))
-		}
-		if !slices.Equal(got, tc.want) {
-			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
-		}
 	}
 }
 

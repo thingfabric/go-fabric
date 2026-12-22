@@ -68,8 +68,8 @@ The provider allocates the session id, and it may signal before its
 SolicitOffer or ProvideOffer response reaches the host. A host that
 registers the session only after the response holds the provider's
 signals meanwhile: `release := Requestor.HoldUnknownSignals(fabricIndex,
-peerNodeID)` before it sends the request, `release()` after it tried
-to register the session and before any cleanup that ends the session at
+peerNodeID)` before it sends the request, `release()` once the
+registration succeeded or failed, and before it ends the session at
 the provider. While a hold for the peer exists, a signal for a session
 the requestor does not track waits for the registration — at most
 `camera.EarlySignalHoldTime` (5 s) from its arrival, timed on

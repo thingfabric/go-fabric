@@ -13,7 +13,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 
 	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
@@ -29,7 +28,6 @@ type sourceTree struct {
 	dir    string
 	commit string
 	roots  []string
-	exts   []string
 }
 
 // sourceTrees are the three sources: matter.js at the schema pin,
@@ -59,9 +57,9 @@ func sourceTrees(root string, dirs clones) ([]sourceTree, error) {
 		return nil, errors.New("parity/schema.json, the Makefile or " + fileheader.ServerTests + " names no commit of its source")
 	}
 	return []sourceTree{
-		{fileheader.MatterJS, dirs[fileheader.MatterJS], schema.Matter.SourceCommit, []string{"examples", "packages", "support"}, []string{".ts"}},
-		{fileheader.CHIP, dirs[fileheader.CHIP], string(chip[1]), []string{"examples", "src"}, []string{".cpp", ".h", ".py"}},
-		{fileheader.MatterJSServer, dirs[fileheader.MatterJSServer], server.Commit, []string{"packages/ws-client", "packages/ws-controller"}, []string{".ts"}},
+		{fileheader.MatterJS, dirs[fileheader.MatterJS], schema.Matter.SourceCommit, []string{"examples", "packages", "support"}},
+		{fileheader.CHIP, dirs[fileheader.CHIP], string(chip[1]), []string{"examples", "src"}},
+		{fileheader.MatterJSServer, dirs[fileheader.MatterJSServer], server.Commit, []string{"packages/ws-client", "packages/ws-controller"}},
 	}, nil
 }
 
@@ -78,40 +76,45 @@ func readJSON(name string, into any) error {
 	return nil
 }
 
-// read calls f with every file of the tree. It reads through git plumbing
+// read calls f with every file of the tree whose comments have a known
+// form and returns the number of the others. It reads through git plumbing
 // only, so the clone may stand at any commit.
-func (t *sourceTree) read(f func(name, text string)) error {
+func (t *sourceTree) read(f func(name, text string)) (unread int, err error) {
 	args := append([]string{"-C", t.dir, "ls-tree", "-r", "-z", t.commit, "--"}, t.roots...)
 	out, err := exec.Command("git", args...).Output() //nolint:gosec,noctx // G204: plumbing on the clone the caller names
 	if err != nil {
-		return fmt.Errorf("%w: no %s clone with %s at %s: %w", errEnv, t.source, t.commit, t.dir, err)
+		return 0, fmt.Errorf("%w: no %s clone with %s at %s: %w", errEnv, t.source, t.commit, t.dir, err)
 	}
 	var names, shas []string
 	for _, entry := range strings.Split(string(out), "\x00") {
 		meta, name, ok := strings.Cut(entry, "\t")
 		cols := strings.Fields(meta)
-		if ok && len(cols) == 3 && cols[1] == "blob" && slices.Contains(t.exts, filepath.Ext(name)) {
+		switch {
+		case !ok:
+		case len(cols) == 3 && cols[1] == "blob" && cols[0] != "120000" && fileheader.IsReadable(name):
 			names, shas = append(names, name), append(shas, cols[2])
+		default:
+			unread++
 		}
 	}
 	if len(names) == 0 {
-		return fmt.Errorf("%w: %s has no %v file below %v at %s", errEnv, t.dir, t.exts, t.roots, t.commit)
+		return 0, fmt.Errorf("%w: %s has no source file below %v at %s", errEnv, t.dir, t.roots, t.commit)
 	}
 	cmd := exec.Command("git", "-C", t.dir, "cat-file", "--batch") //nolint:gosec,noctx // G204: plumbing on the clone the caller names
 	cmd.Stdin = strings.NewReader(strings.Join(shas, "\n") + "\n")
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if err := cmd.Start(); err != nil {
-		return err
+		return 0, err
 	}
 	if err := readBlobs(bufio.NewReaderSize(pipe, 1<<20), names, f); err != nil {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
-		return fmt.Errorf("%w: %s: %w", errEnv, t.dir, err)
+		return 0, fmt.Errorf("%w: %s: %w", errEnv, t.dir, err)
 	}
-	return cmd.Wait()
+	return unread, cmd.Wait()
 }
 
 // readBlobs reads the output of git cat-file --batch for names.

@@ -227,7 +227,7 @@ the hooks such a host copied.
 | Call | Before | Now |
 | --- | --- | --- |
 | `AddUpdateConsent` for an address no node has | the consent was stored, `false` | `ErrNoNode` (also an `ErrNotApplicable`); nothing stored |
-| `AddUpdateConsent` for a version at or below the one the node runs | stored | `false, nil`, nothing stored |
+| `AddUpdateConsent` for a version no newer than the node's own | stored | `false, nil`, nothing stored |
 | `ForceUpdate` for an address no node has | `ErrNotApplicable`, the consent stored | `ErrNoNode` (`errors.Is(err, ErrNotApplicable)` still holds) |
 | `QueuedUpdates` | a failed update listed until it left the queue | a failed update is not listed for 24 hours unless the node retries it; an update whose announcement runs is `in-progress` |
 | `Observe` (`UpdateFailed`) | on a node's deletion and on each failure | once per consent; none on a node's deletion or a failed consent's 24-hour expiry |

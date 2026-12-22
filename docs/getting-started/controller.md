@@ -431,8 +431,8 @@ to the node and then deletes it. If the node refused the removal, or the
 removal was not confirmed, `Decommission` returns that error and keeps the
 node.
 
-`Registry.UpdateOperationalCertificate` replaces a commissioned node's
-operational certificate (NOC) with one for a new key pair, as matter.js's
+`Registry.UpdateOperationalCertificate` gives a commissioned node a new
+operational key pair and the certificate (NOC) for it, as matter.js's
 `ClientNode.updateOperationalCertificate`: under a fail-safe
 (`CertificateUpdateOptions.Failsafe`, 30 s to 0xFFFF s, one minute by
 default) the controller verifies the NOC the node reports, has it generate

@@ -220,8 +220,8 @@ var Acknowledged = []Acknowledgement{
 	},
 	{
 		ClassMatterJS, "ModeSelect.StandardNamespace", "type", "enum16", "namespace",
-		"The namespace type enumerates exactly the standard namespace ids, at the width of the semantic tag's " +
-			"NamespaceID (enum8), which every standard namespace id fits; TLV carries the value at its own width",
+		"The namespace type lists the standard namespace ids and no other, as wide as a semantic tag's " +
+			"NamespaceID (enum8); none of them needs more; TLV carries the value at its own width",
 		localOverride + "ModeSelectOverrides.ts", "",
 	},
 	{

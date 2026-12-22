@@ -1043,7 +1043,7 @@
   },
   {
     "file": "cluster/camera/requestor.go",
-    "line": 427,
+    "line": 429,
     "citation": "packages/node/src/behavior/state/managed/values/ListManager.ts:461-478",
     "resolved": "packages/node/src/behavior/state/managed/values/ListManager.ts",
     "identifier": "createProxy",
@@ -1192,7 +1192,7 @@
   },
   {
     "file": "cluster/core/ota_provider.go",
-    "line": 84,
+    "line": 85,
     "citation": "SoftwareUpdateManager.ts:95-102",
     "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
     "identifier": "OtaUpdateAvailableDetails",
@@ -1415,7 +1415,7 @@
   },
   {
     "file": "cluster/spec/features.go",
-    "line": 233,
+    "line": 235,
     "citation": "conformance-compiler.ts:857-858",
     "resolved": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
     "identifier": "addEnumMemberValidation",
@@ -2880,7 +2880,7 @@
   },
   {
     "file": "script/devicegen/gen.go",
-    "line": 378,
+    "line": 379,
     "citation": "support/codegen/src/endpoints/ClusterRequirements.ts:169-187",
     "resolved": "support/codegen/src/endpoints/ClusterRequirements.ts",
     "at": "db91886c",
@@ -3044,7 +3044,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 2307,
+    "line": 2308,
     "citation": "ExchangeManager.ts:693",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "gracefulClose",
@@ -3179,7 +3179,7 @@
   },
   {
     "file": "secure/sessionparams/sessionparams.go",
-    "line": 86,
+    "line": 84,
     "citation": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts:223-227",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "toLongForm",

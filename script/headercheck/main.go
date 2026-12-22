@@ -44,7 +44,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -81,32 +80,21 @@ func main() {
 	}
 }
 
-// trackedFiles are the files git tracks below root.
-func trackedFiles(root string) ([]string, error) {
-	out, err := exec.Command("git", "-C", root, "ls-files", "-z").Output() //nolint:gosec,noctx // G204: a fixed command on the caller's checkout
-	if err != nil {
-		return nil, fmt.Errorf("git ls-files: %w", err)
-	}
-	var names []string
-	for _, name := range strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00") {
-		if info, err := os.Lstat(filepath.Join(root, name)); err == nil && info.Mode().IsRegular() {
-			names = append(names, name)
-		}
-	}
-	return names, nil
-}
-
 // runHeaders rewrites the copyright lines of the tracked files below root.
 func runHeaders(w *bytes.Buffer, root string, dry bool) error {
-	tracked, err := trackedFiles(root)
+	tracked, err := fileheader.Tracked(root)
+	if err != nil {
+		return err
+	}
+	tree, err := fileheader.ReadTracked(root, tracked)
 	if err != nil {
 		return err
 	}
 	sources, docs := map[string][]string{}, map[string][]string{}
 	names := make([]string, 0, len(tracked))
 	for _, name := range tracked {
-		doc := fileheader.IsDoc(name)
-		if !doc && !fileheader.IsSource(name) {
+		page := strings.HasSuffix(name, ".md")
+		if !tree.Has(name) || page && !fileheader.IsDoc(name) {
 			continue
 		}
 		raw, err := os.ReadFile(filepath.Join(root, name)) //nolint:gosec // G304: a tracked file
@@ -114,18 +102,12 @@ func runHeaders(w *bytes.Buffer, root string, dry bool) error {
 			return err
 		}
 		lines := strings.Split(string(raw), "\n")
-		if doc {
+		if page {
 			docs[name] = lines
-			continue
-		}
-		if _, _, _, ok := fileheader.Head(lines); ok {
+		} else if _, _, _, ok := fileheader.Head(lines); ok {
 			sources[name] = lines
 			names = append(names, name)
 		}
-	}
-	tree, err := fileheader.Read(root, names)
-	if err != nil {
-		return err
 	}
 	changed, generated := 0, 0
 	perSource := map[string]int{}
@@ -175,6 +157,17 @@ func runHeaders(w *bytes.Buffer, root string, dry bool) error {
 		len(names), generated, changed)
 	for _, s := range sortedKeys(perSource) {
 		fmt.Fprintf(w, "  %5d %s\n", perSource[s], s)
+	}
+	if dry {
+		return nil
+	}
+	cov, wrong, err := fileheader.CheckHeaders(root)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(w, "%s\n", cov)
+	if len(wrong) > 0 {
+		fmt.Fprintf(w, "%d left for TestLicenseHeaderOnEveryGoFile: a generated file's line is its generator's, a file without a line needs one\n", len(wrong))
 	}
 	return nil
 }

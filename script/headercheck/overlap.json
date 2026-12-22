@@ -282,7 +282,6 @@
     "node/surface_stability.go": 1,
     "node/wildcard_path_flags_parity_matterjs_test.go": 1,
     "schema/devicetype_requirements.go": 2,
-    "script/clustergen/relaxed.go": 6,
     "script/devicegen/gen.go": 4,
     "secure/attestation/cd.go": 1,
     "secure/attestation/testpaa.go": 1,

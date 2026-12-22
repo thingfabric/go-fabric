@@ -57,9 +57,9 @@ var serverRelaxations = []struct {
 	entries []relaxation
 }{
 	{"cluster/core ICDManagement", []relaxation{
-		// "Drop the length bound on the verificationKey so a malformed key
-		// fails #assertMayModify's byte comparison rather than being
-		// rejected with ConstraintError before the handler runs": an
+		// A key of the wrong length reaches the handler, which compares it
+		// byte by byte (matter.js's #assertMayModify); the constraint
+		// would answer CONSTRAINT_ERROR first. An
 		// Administrator's key is ignored, a Manage caller's mismatch is
 		// FAILURE (review 2026-11 W3-clusec-06).
 		{kind: relaxRequestField, key: "IcdManagement.RegisterClient.VerificationKey", ref: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-69 at db91886c"},
@@ -70,14 +70,14 @@ var serverRelaxations = []struct {
 		// behavior can validate and return InvalidCommand".
 		{kind: relaxRequestField, key: "OperationalCredentials.AttestationRequest.AttestationNonce", ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at db91886c"},
 		{kind: relaxRequestField, key: "OperationalCredentials.CsrRequest.CsrNonce", ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at db91886c"},
-		// "The cluster requires INVALID_COMMAND for a CertificateType that
-		// CertificateChainTypeEnum does not define": the command's
+		// An undefined CertificateType is answered INVALID_COMMAND, the
+		// status this cluster asks for: the command's
 		// onValidationError answers every validation error with it.
 		{kind: relaxRefusal, key: "OperationalCredentials.CertificateChainRequest", refusal: statusInvalidCommand, ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:635-638 at db91886c"},
 	}},
 	{"cluster/core GeneralCommissioning", []relaxation{
-		// "The cluster answers an unknown regulatory location with
-		// ValueOutsideRange in the response, which the handler sets": the
+		// A location outside the enum is the handler's to refuse, with
+		// ValueOutsideRange as the response's error code: the
 		// field's validation is off (validate = false); the TLV check of
 		// its presence stays.
 		{kind: relaxRequestField, key: "GeneralCommissioning.SetRegulatoryConfig.NewRegulatoryConfig", ref: "matter.js packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:288-289 at db91886c"},
@@ -92,17 +92,17 @@ var serverRelaxations = []struct {
 		{kind: relaxRequestField, key: "Identify.TriggerEffect.EffectVariant", ref: identifyRelaxed},
 	}},
 	{"cluster/core AdministratorCommissioning", []relaxation{
-		// "relax constraints on OpenCommissioningWindow fields … so the
-		// behavior can validate and return PakeParameterError or
-		// INVALID_COMMAND" (BD-Matter-AdminCommissioning-OpenWindowParams).
+		// The server judges the PAKE parameters and the discriminator:
+		// its refusals are PakeParameterError and INVALID_COMMAND, not
+		// CONSTRAINT_ERROR (BD-Matter-AdminCommissioning-OpenWindowParams).
 		{kind: relaxRequestField, key: "AdministratorCommissioning.OpenCommissioningWindow.PakePasscodeVerifier", ref: adminCommRelaxed},
 		{kind: relaxRequestField, key: "AdministratorCommissioning.OpenCommissioningWindow.Iterations", ref: adminCommRelaxed},
 		{kind: relaxRequestField, key: "AdministratorCommissioning.OpenCommissioningWindow.Salt", ref: adminCommRelaxed},
 		{kind: relaxRequestField, key: "AdministratorCommissioning.OpenCommissioningWindow.Discriminator", ref: adminCommRelaxed},
 	}},
 	{"cluster/core Groups", []relaxation{
-		// "relax constraints on command request fields … so the behavior
-		// can validate and return proper Status responses".
+		// The server judges the group id and the name itself: its answer
+		// is the command's response with a status in it.
 		{kind: relaxRequestField, key: "Groups.AddGroup.GroupId", ref: groupsRelaxed},
 		{kind: relaxRequestField, key: "Groups.AddGroup.GroupName", ref: groupsRelaxed},
 		{kind: relaxRequestField, key: "Groups.AddGroupIfIdentifying.GroupId", ref: groupsRelaxed},
@@ -139,9 +139,9 @@ var serverRelaxations = []struct {
 		{kind: relaxRefusal, key: "DoorLock.GetHolidaySchedule", refusal: statusInvalidCommand, ref: doorLockRefusal},
 		{kind: relaxRefusal, key: "DoorLock.ClearCredential", refusal: statusInvalidCommand, ref: doorLockRefusal},
 		{kind: relaxRefusal, key: "DoorLock.GetCredentialStatus", refusal: statusInvalidCommand, ref: doorLockRefusal},
-		// The get*Schedule commands answer an index outside the supported
-		// range with a status in their response: the index fields' constraint
-		// is off (constraint = false), so the handler receives the raw value.
+		// A get*Schedule response carries the status for an index the lock
+		// does not support, so the handler sees the index as sent: the
+		// constraint of the index fields is off (constraint = false).
 		{kind: relaxRequestField, key: "DoorLock.GetWeekDaySchedule.WeekDayIndex", ref: doorLockIndex},
 		{kind: relaxRequestField, key: "DoorLock.GetWeekDaySchedule.UserIndex", ref: doorLockIndex},
 		{kind: relaxRequestField, key: "DoorLock.GetYearDaySchedule.YearDayIndex", ref: doorLockIndex},
