@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12687,
+  "entry_points": 12692,
   "initializers": 426,
   "entry_packages": [
     ".",
@@ -343,9 +343,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29875,
+    "total_exported": 29877,
     "reachable": 22828,
-    "whitelisted": 7029,
+    "whitelisted": 7031,
     "unreachable": 18
   },
   "by_package": [
@@ -15101,6 +15101,13 @@
     },
     {
       "package": "cluster/core",
+      "identifier": "TestHostCallsAreBoundedOnTheConfiguredClock",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/driver_bounds_clock_test.go",
+      "line": 58
+    },
+    {
+      "package": "cluster/core",
       "identifier": "TestICDManagementNoCheckInPassAfterStop",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/icd_management_stop_internal_test.go",
@@ -15230,28 +15237,28 @@
       "identifier": "TestNetcommCommandStatusOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_matrix_test.go",
-      "line": 230
+      "line": 231
     },
     {
       "package": "cluster/core",
       "identifier": "TestNetcommConnectAbandonedAnswersNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_matrix_test.go",
-      "line": 410
+      "line": 411
     },
     {
       "package": "cluster/core",
       "identifier": "TestNetcommConnectBounded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_matrix_test.go",
-      "line": 459
+      "line": 460
     },
     {
       "package": "cluster/core",
       "identifier": "TestNetcommExpiryReportedAttributes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_matrix_test.go",
-      "line": 338
+      "line": 339
     },
     {
       "package": "cluster/core",
@@ -43976,6 +43983,13 @@
     },
     {
       "package": "secure/mattercert",
+      "identifier": "TestDNIDWiderThanItsAttribute",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "secure/mattercert/dn_order_test.go",
+      "line": 59
+    },
+    {
+      "package": "secure/mattercert",
       "identifier": "TestDNLimitCountsEveryAttribute",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/dn_count_test.go",
@@ -44231,7 +44245,7 @@
       "identifier": "TestTBSOfAHandBuiltDNIsItsCertificates",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/dn_order_test.go",
-      "line": 27
+      "line": 28
     },
     {
       "package": "secure/mattercert",
