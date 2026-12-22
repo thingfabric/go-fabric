@@ -34,7 +34,7 @@ import (
 // on every cluster of every endpoint.
 //
 // AddNOC installs a fabric's first entry, the default Administer entry of
-// §11.18.6.8.1, as soon as the fabric is persisted; an administrator
+// §11.18.6.8, as soon as the fabric is persisted; an administrator
 // writes the Acl and Extension lists of its own fabric afterwards
 // ([AccessControl.MatterWrite]), and both are persisted. Apple Home reads
 // Acl right after CASE; an empty / missing cluster surfaces as
@@ -112,7 +112,7 @@ type AccessControl struct {
 
 	// Event surface — wired by the bridge during topology assembly via
 	// [SetMatterEventEmitter] + [SetEndpoint] so [MatterWrite] can fire
-	// the spec-mandated AccessControlEntryChanged event (Matter §9.10.7.1,
+	// the spec-mandated AccessControlEntryChanged event (Matter §9.10.9.1,
 	// event id 0x0, priority Info) on every ACL mutation. Mirrors matter.js
 	// packages/node/src/behaviors/access-control/AccessControlServer.ts where
 	// acl attribute writes trigger the entryChanged event.
@@ -1149,7 +1149,7 @@ func (a *AccessControl) commitACL(ctx context.Context, fabric datatype.FabricInd
 	}
 	// Snapshot old ACL before the replace so we can classify the
 	// change type for the spec-mandated AccessControlEntryChanged event
-	// (§9.10.7.1). We read before write; a store error here is
+	// (§9.10.9.1). We read before write; a store error here is
 	// non-fatal for the write itself — we fall back to ChangeType=Changed
 	// if the snapshot fails.
 	oldEntries, listErr := a.store.ListACL(ctx, fabric)
@@ -1183,7 +1183,7 @@ func (a *AccessControl) commitACL(ctx context.Context, fabric datatype.FabricInd
 // notifyACLChanged emits the AccessControlEntryChanged events of a stored
 // ACL write. The caller holds writeMu.
 func (a *AccessControl) notifyACLChanged(ctx context.Context, fabric datatype.FabricIndex, oldEntries, out []store.ACLEntry) {
-	// Emit AccessControlEntryChanged per Matter §9.10.7.1, one event per
+	// Emit AccessControlEntryChanged per Matter §9.10.9.1, one event per
 	// entry of the writing fabric, the way matter.js
 	// AccessControlServer.ts #handleAccessControlListChange does: each
 	// position of the new list is Added (no old entry there) or Changed,
@@ -1382,7 +1382,7 @@ func (a *AccessControl) commitExtension(ctx context.Context, fabric datatype.Fab
 // a stored Extension write. The caller holds writeMu.
 func (a *AccessControl) notifyExtensionChanged(ctx context.Context, fabric datatype.FabricIndex, c extensionCommit, stamped []acldef.AccessControlExtensionStruct) {
 	emitter, endpoint, oldExtensions := c.emitter, c.endpoint, c.oldExtensions
-	// Emit AccessControlExtensionChanged per Matter §9.10.7.2, the
+	// Emit AccessControlExtensionChanged per Matter §9.10.9.2, the
 	// same way notifyACLChanged emits AccessControlEntryChanged:
 	// one event per write, ChangeType derived from the per-fabric
 	// list-length delta, LatestValue=nil for a bulk-replace (spec
@@ -1534,7 +1534,7 @@ func describeAccessControl(auxiliary bool) contract.ClusterDescription {
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 // Called by the bridge during topology assembly so [MatterWrite] can
-// fire the §9.10.7.1 AccessControlEntryChanged event without the
+// fire the §9.10.9.1 AccessControlEntryChanged event without the
 // cluster holding a direct reference to the bridge. Idempotent.
 func (a *AccessControl) SetMatterEventEmitter(emitter contract.EventEmitter) {
 	a.mu.Lock()

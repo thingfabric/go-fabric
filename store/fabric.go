@@ -35,7 +35,7 @@ type FabricRecord struct {
 	// decode on every Sigma1.
 	RootPublicKey []byte
 	// RootCert is the full Matter Certificate TLV envelope received via
-	// AddTrustedRootCertificate (Matter §11.18.7.12). Mirrors matter.js
+	// AddTrustedRootCertificate (Matter §11.18.6.13). Mirrors matter.js
 	// `Fabric.rootCert` (Fabric.ts:70 at db91886c); served verbatim as
 	// each entry of OperationalCredentials.TrustedRootCertificates
 	// (matter.js OperationalCredentialsServer.ts:471-473). Apple Home
@@ -63,7 +63,7 @@ type FabricRecord struct {
 	// no difference.
 	Pending FabricPending
 	// VIDVerificationStatement and VVSC are the fabric's vendor ID
-	// verification data (SetVIDVerificationStatement, Matter §11.18.6.17);
+	// verification data (SetVIDVerificationStatement, Matter §11.18.6.14);
 	// nil is none, and an empty slice is stored as none and read back nil.
 	VIDVerificationStatement []byte
 	VVSC                     []byte

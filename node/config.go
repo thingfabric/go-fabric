@@ -572,7 +572,7 @@ type Commissioning struct {
 	// [WindowCredentials].
 	Salt []byte
 	// LocationCapability is GeneralCommissioning's LocationCapability
-	// (Matter §11.10.5.3), the regulatory locations the node supports and
+	// (Matter §11.10.6.4), the regulatory locations the node supports and
 	// SetRegulatoryConfig admits (GeneralCommissioningServer.ts:172-191),
 	// and the RegulatoryConfig the node starts with: [RegulatoryOutdoor] or
 	// [RegulatoryIndoorOutdoor]. The zero value is IndoorOutdoor, matter.js's
@@ -781,7 +781,7 @@ type BasicInformation struct {
 	NodeLabel    string
 	SerialNumber string
 	// UniqueID pins BasicInformation.UniqueID (quality F, Matter
-	// §11.1.5.13) to a value the host persisted itself; at most 32 UTF-8
+	// §11.1.5.19) to a value the host persisted itself; at most 32 UTF-8
 	// bytes. Empty, the facade pins it: the first boot of a store derives
 	// one (mattercore.DeriveUniqueID over the vendor, product, NodeLabel
 	// and SerialNumber) and keeps it under store.SettingUniqueID, every
@@ -1101,7 +1101,7 @@ var ErrOTAApplierRequired = errors.New("node: OTA.Applier must be set")
 // (main.go:121-125 at b4ea1f96^).
 const setupPasscodeMax = 99999998
 
-// Fabric-table bounds: Matter §11.18.4.4 limits SupportedFabrics to 1..254
+// Fabric-table bounds: Matter §11.18.5.3 limits SupportedFabrics to 1..254
 // (matter.js: "FabricBuilder uses 254 as max",
 // OperationalCredentialsServer.ts:86); the facade's default is 5.
 const (
@@ -1128,7 +1128,7 @@ func (c *Config) advertisedName() string {
 }
 
 // maxUniqueIDBytes is the UniqueID attribute's length ceiling (Matter
-// §11.1.5.13, 32 UTF-8 bytes), the bound mattercore.NewBasicInformation
+// §11.1.5.19, 32 UTF-8 bytes), the bound mattercore.NewBasicInformation
 // enforces too.
 const maxUniqueIDBytes = 32
 

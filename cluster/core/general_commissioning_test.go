@@ -594,7 +594,7 @@ func TestGencomm_FailSafeArmed_ReturnsFalseAfterWindowExpired(t *testing.T) {
 // reproduces Apple's Multi-Admin pairing: Hub#1 arms FailSafe on
 // fabric 1, AddNOC installs fabric 2 (system commissioner), and Apple
 // expects the bridge to honour CommissioningComplete on fabric 2.
-// Per Matter Core §11.18.6.16 a successful AddNOC SHALL re-arm the
+// Per Matter Core §11.18.6.8 a successful AddNOC SHALL re-arm the
 // FailSafe so the new fabric is the failsafe fabric. The daemon
 // implements this by calling [GeneralCommissioning.SetCurrentFabric]
 // from the OnFabricInstalled hook; this test verifies the contract

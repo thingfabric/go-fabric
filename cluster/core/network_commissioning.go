@@ -65,7 +65,7 @@ const (
 	NetworkCommFeatureEthernet = uint32(netcommdef.FeatureEthernetNetworkInterface)
 )
 
-// NetworkCommissioningStatusEnum values per Matter §11.9.5.5.
+// NetworkCommissioningStatusEnum values per Matter §11.9.5.4.
 const (
 	NetworkingStatusSuccess                = uint8(netcommdef.NetworkCommissioningStatusSuccess)
 	NetworkingStatusOutOfRange             = uint8(netcommdef.NetworkCommissioningStatusOutOfRange)
@@ -111,7 +111,7 @@ var netcommInst = mustInstance(netcommdef.Definition, specserver.Selection{Featu
 // 0x05 NetworkConfigResponse, 0x06 ConnectNetwork,
 // 0x07 ConnectNetworkResponse, 0x08 ReorderNetwork.
 
-// NetworkInfoStruct mirrors Matter §11.9.5.4.
+// NetworkInfoStruct mirrors Matter §11.9.5.5.
 type NetworkInfoStruct struct {
 	NetworkID []byte
 	Connected bool
@@ -239,7 +239,7 @@ func (n *NetworkCommissioning) writeChanged(ctx context.Context, attrID datatype
 	return changed, nil
 }
 
-// MatterWrite handles InterfaceEnabled writes (Matter §11.9.6.4).
+// MatterWrite handles InterfaceEnabled writes (Matter §11.9.6.5).
 // Other attributes are read-only. A write that changes the value advances
 // the DataVersion — the server keeps its own, so the dispatcher does not —
 // and reports Networks; an unchanged one does neither. Mirrors matter.js

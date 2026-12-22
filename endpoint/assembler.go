@@ -353,7 +353,7 @@ const deviceTypeRootNode = 0x0016
 
 // deviceTypeAggregator is the Matter Device Type ID for the
 // Aggregator endpoint (EP 1) that hosts bridged sub-endpoints in its
-// Descriptor.PartsList. Mirrors Matter Device Library §13.2
+// Descriptor.PartsList. Mirrors Matter Device Library §11.2
 // ("Aggregator" / 0x000E) and matter.js's `AggregatorDt.id`.
 const deviceTypeAggregator = 0x000E
 

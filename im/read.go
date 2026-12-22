@@ -950,7 +950,7 @@ func eventScope(cluster datatype.ClusterID, event datatype.EventID) schema.Event
 
 // eventPayloadFabricIndex extracts the FabricIndex a fabric-sensitive event
 // payload carries (e.g. AccessControl.AccessControlEntryChanged sets it per
-// §9.10.7.1). Mirrors matter.js EventReadResponse.ts #readAllowedEvents
+// §9.10.9.1). Mirrors matter.js EventReadResponse.ts #readAllowedEvents
 // `const fabricIndex = isObject(payload) ? payload.fabricIndex : undefined`:
 // the payload is duck-typed for a FabricIndex field rather than matched to a
 // concrete type (the IM layer stays cluster-blind and cannot import the

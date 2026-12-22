@@ -45,7 +45,7 @@ func TestGenDiag_ClusterRevision(t *testing.T) {
 }
 
 // TestGenDiag_ReadNetworkInterfaces reads `NetworkInterfaces` (Matter
-// §11.12.4.1) from the host the test runs on: a list of at most 8 named
+// §11.12.6.1) from the host the test runs on: a list of at most 8 named
 // entries. It may be empty — the server adds no entry of its own
 // (TestGeneralDiagnosticsNetworkInterfacesSelection holds the selection).
 func TestGenDiag_ReadNetworkInterfaces(t *testing.T) {

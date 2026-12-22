@@ -96,7 +96,7 @@ type SceneEntry struct {
 	Values         []SceneClusterValues `json:"values"`
 }
 
-// SceneInfoStruct is one entry of FabricSceneInfo (§1.4.9.5).
+// SceneInfoStruct is one entry of FabricSceneInfo (§1.4.7.2).
 type SceneInfoStruct struct {
 	SceneCount        uint8
 	CurrentScene      uint8

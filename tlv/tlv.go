@@ -106,7 +106,7 @@ func FullyQualifiedTag(vendor, profile uint16, number uint32) Tag {
 // used instead of the generic [Encoder.PutUTF8].
 //
 // Example: BasicInformation returns BoundedString{Value: nodeLabel, MaxBytes: 32}
-// for attribute 0x0005 (NodeLabel) per Matter §11.1.5.7.
+// for attribute 0x0005 (NodeLabel) per Matter §11.1.5.6.
 type BoundedString struct {
 	// Value is the UTF-8 string payload.
 	Value string

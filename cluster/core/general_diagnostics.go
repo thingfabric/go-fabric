@@ -29,7 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// NetworkInterfaceStruct mirrors Matter §11.12.4.1 (NetworkInterface
+// NetworkInterfaceStruct mirrors Matter §11.12.5.6 (NetworkInterface
 // struct) — the per-interface entry the GeneralDiagnostics
 // `NetworkInterfaces` (0x0000) attribute exposes. matter.js shape:
 // packages/model/src/standard/elements/general-diagnostics.element.ts

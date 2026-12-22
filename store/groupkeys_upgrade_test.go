@@ -34,7 +34,7 @@ func TestGroupKeyMapping_KeySetNeedNotExist(t *testing.T) {
 
 // TestRemoveGroupKeySet_DropsOnlyItsMappings: KeySetRemove removes the
 // fabric's entries naming the removed set and leaves every other one
-// (matter.js keySetRemove's groupKeyMap filter, core§11.2.7.4.1).
+// (matter.js keySetRemove's groupKeyMap filter, core§11.2.7.4).
 func TestRemoveGroupKeySet_DropsOnlyItsMappings(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

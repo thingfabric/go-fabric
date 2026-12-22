@@ -238,7 +238,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		OnFabricInstalled: d.onFabricInstalled,
 		// The fail-safe's control: the commands' check of the window, and
 		// a successful AddNOC re-arms the fail-safe onto its fabric, Matter
-		// §11.18.6.16 (wiring.go:172-178 at b4ea1f96^).
+		// §11.18.6.8 (wiring.go:172-178 at b4ea1f96^).
 		FailSafe: role.ctl,
 	}
 	if err := withAttestation(cfg, &opcredsCfg); err != nil {

@@ -220,7 +220,7 @@ func (b *Bridge) notifySessionsClosing(ids []datatype.SessionID) {
 // closePASESessionsOnCommissioningComplete clears the PASE sessions open
 // now — the one AddNOC adopted onto the fabric included — when the root's
 // GeneralCommissioning completed a CommissioningComplete (Matter
-// §11.10.6.6 step 4): the server calls it as the completion's session
+// §11.10.7.6 step 4): the server calls it as the completion's session
 // closer the bridge wired ([contract.GeneralCommissioningServer]) inside
 // its handling, before the response goes out — at once and silently (no CloseSession). The
 // response cannot need the PASE session: the command is CASE-only

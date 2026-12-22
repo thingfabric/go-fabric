@@ -818,7 +818,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		// RemoveFabric ~5 s after Subscribe-Initial.
 		mattercore.NetworkInterfaceList(x).EncodeTLV(enc, tag)
 	case []mattercore.FabricDescriptorStruct:
-		// OperationalCredentials.Fabrics (Matter §11.18.5.6).
+		// OperationalCredentials.Fabrics (Matter §11.18.5.2).
 		// fabric-sensitive list of struct; each entry:
 		//   [1]   RootPublicKey octet_string<65>
 		//   [2]   VendorID      vendor_id (uint16)
@@ -846,7 +846,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		}
 		_ = enc.EndContainer()
 	case []mattercore.NOCStruct:
-		// OperationalCredentials.NOCs (Matter §11.18.5.7).
+		// OperationalCredentials.NOCs (Matter §11.18.5.1).
 		// fabric-sensitive list of struct:
 		//   [1]   NOC          octet_string
 		//   [2]   ICAC         octet_string (nullable)
@@ -886,7 +886,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		}
 		_ = enc.EndContainer()
 	case []mattercore.GroupInfoMapStruct:
-		// GroupKeyManagement.GroupTable (Matter §11.2.10.5.2).
+		// GroupKeyManagement.GroupTable (Matter §11.2.6.2).
 		// fabric-sensitive list of struct{ GroupId u16, Endpoints
 		// list<u16>, GroupName string (optional: left out when nil, as
 		// matter.js leaves it out for a group without a name), FabricIndex
@@ -910,7 +910,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		}
 		_ = enc.EndContainer()
 	case matterlock.LockOperationEvent:
-		// DoorLock §5.2.10.3 LockOperation. Field tags per matter.js
+		// DoorLock §5.2.11.3 LockOperation. Field tags per matter.js
 		// door-lock-cluster.element.ts:181-195:
 		//   [0] LockOperationType enum8
 		//   [1] OperationSource   enum8
@@ -982,7 +982,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 	case mattercore.GroupcastTestingEvent:
 		encodeGroupcastTestingEvent(enc, tag, x)
 	case mattercore.AccessControlExtensionChangedEvent:
-		// AccessControl §9.10.7.2. Same field tags as
+		// AccessControl §9.10.9.2. Same field tags as
 		// AccessControlEntryChanged above, per matter.js
 		// access-control.element.ts:84-98, but LatestValue is an
 		// AccessControlExtensionStruct ([1] Data octstr, [254]

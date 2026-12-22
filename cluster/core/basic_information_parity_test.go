@@ -538,7 +538,7 @@ func TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated(t *testing.T)
 // pins the UniqueID stability contract: two BasicInformation instances
 // built from the same Config must return the same UniqueID. The spec
 // requires UniqueID to be stable "across reboots or re-configurations"
-// (Matter §11.1.5.22); a changing UniqueID on restart forces Apple Home
+// (Matter §11.1.5.19); a changing UniqueID on restart forces Apple Home
 // to re-provision the device.
 //
 // Source-Origin: derived from matter.js packages/model/src/standard/

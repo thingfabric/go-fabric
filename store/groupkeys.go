@@ -145,7 +145,7 @@ ORDER BY group_key_set_id ASC`, fabricIndex)
 // RemoveGroupKeySet deletes one key-set together with the GroupKeyMap
 // entries of the same fabric that name it, in one transaction. Mirrors
 // matter.js GroupKeyManagementServer.keySetRemove, which filters those
-// entries out of groupKeyMap (core§11.2.7.4.1). The map carries no foreign
+// entries out of groupKeyMap (core§11.2.7.4). The map carries no foreign
 // key to the key sets (an entry may name a set not written yet), so the
 // removal is explicit rather than a cascade.
 func (s *Store) RemoveGroupKeySet(ctx context.Context, fabricIndex datatype.FabricIndex, groupKeySetID uint16) error {
@@ -179,7 +179,7 @@ func (s *Store) inTx(ctx context.Context, op string, fn func(*sql.Tx) error) err
 }
 
 // GroupKeyMapping binds a GroupID to a GroupKeySetID inside a fabric
-// (Matter §11.2.10.4 GroupKeyMap attribute).
+// (Matter §11.2.6.1 GroupKeyMap attribute).
 type GroupKeyMapping struct {
 	FabricIndex   datatype.FabricIndex
 	GroupID       datatype.GroupID

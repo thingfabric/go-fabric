@@ -4,7 +4,7 @@
 package cluster
 
 // SpecificationVersion is the Matter Specification Version advertised
-// in BasicInformation.SpecificationVersion (Matter §11.1.5.16). The
+// in BasicInformation.SpecificationVersion (Matter §11.1.5.22). The
 // value encodes major / minor / patch / reserved as four bytes:
 //
 //	0x01 06 01 00 → 1.6.1.0

@@ -297,7 +297,7 @@ type MeasurementMaterializer func(src any, mc MeasurementContext) []ClusterServe
 // that need it need it at different moments: GenericSwitch captures it
 // at construction, because its press events address a Matter path, and
 // PowerSource takes it post-construction, because EndpointList
-// (Matter §11.7.6.20) must name the endpoint the power source feeds.
+// (Matter §11.7.7.32) must name the endpoint the power source feeds.
 // Both moments are available to a host kind, because the materialiser
 // owns the construction.
 //

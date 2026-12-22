@@ -652,7 +652,7 @@ func (g *GroupKeyManagement) MatterDataVersion() datatype.DataVersion {
 	return g.dataVersion.Current()
 }
 
-// GroupInfoMapStruct mirrors Matter §11.2.10.4.2.
+// GroupInfoMapStruct mirrors Matter §11.2.5.5.
 type GroupInfoMapStruct struct {
 	GroupID   datatype.GroupID
 	Endpoints []datatype.EndpointNumber
@@ -665,7 +665,7 @@ type GroupInfoMapStruct struct {
 	FabricIndex datatype.FabricIndex
 }
 
-// GroupKeySetStruct mirrors Matter §11.2.10.4.3.
+// GroupKeySetStruct mirrors Matter §11.2.5.4.
 //
 // A zero EpochStartTime1 / EpochStartTime2 stands for the null the wire
 // carries for an unused slot: a used slot's start time is always greater
@@ -906,7 +906,7 @@ func (g *GroupKeyManagement) writeFabric(ctx context.Context) (datatype.FabricIn
 }
 
 // MatterWrite handles GroupKeyMap as a writable attribute (Matter
-// §11.2.10.4.1). The IM layer pre-filters the list to the requesting
+// §11.2.6.1). The IM layer pre-filters the list to the requesting
 // fabric.
 //
 // It names the written attribute when it stored the
@@ -930,7 +930,7 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 		return nil, err
 	}
 
-	// Matter §11.2.10.4.1 semantics: writing GroupKeyMap REPLACES the
+	// Matter §11.2.6.1 semantics: writing GroupKeyMap REPLACES the
 	// fabric's list. Entries the controller left out are unbound, so the
 	// write has to delete them — keeping them would make a read
 	// contradict the controller's own write it just acknowledged.
@@ -1182,12 +1182,12 @@ func nullableBytes(v spec.Nullable[[]byte]) []byte {
 	return v.Value
 }
 
-// KeySetReadResponse mirrors Matter §11.2.10.6.3.
+// KeySetReadResponse mirrors Matter §11.2.7.3.
 type KeySetReadResponse struct {
 	GroupKeySet GroupKeySetStruct
 }
 
-// KeySetReadAllIndicesResponse mirrors Matter §11.2.10.6.5.
+// KeySetReadAllIndicesResponse mirrors Matter §11.2.7.6.
 type KeySetReadAllIndicesResponse struct {
 	GroupKeySetIDs []uint16
 }
@@ -1257,7 +1257,7 @@ func (g *GroupKeyManagement) MatterInvoke(ctx context.Context, cmdID datatype.Co
 // leaves such attributes out of the attrsChanged set. The attribute stays
 // readable; a controller sees a new value on its next read.
 //
-// WritePrivilege: GroupKeyMap (0x0000) requires Manage (4) per Matter §11.2.10 (access
+// WritePrivilege: GroupKeyMap (0x0000) requires Manage (4) per Matter §11.2.6.1 (access
 // "RW F VM"). Mirrors matter.js packages/model/src/standard/elements/
 // group-key-management.element.ts:28.
 //
@@ -1508,7 +1508,7 @@ func (g *GroupKeyManagement) handleKeySetRemove(ctx context.Context, fabric data
 	}
 	// Bump DataVersion after a successful KeySetRemove. The store has
 	// dropped the fabric's GroupKeyMap entries that referred to the key
-	// set in the same transaction (core§11.2.7.4.1; matter.js keySetRemove
+	// set in the same transaction (core§11.2.7.4; matter.js keySetRemove
 	// filters them out of groupKeyMap).
 	g.dataVersion.Bump()
 	g.syncGroups(ctx, fabric)

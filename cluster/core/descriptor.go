@@ -143,7 +143,7 @@ var errDescriptorReadOnly = spec.Errorf(contract.StatusUnsupportedWrite, "core: 
 // DescriptorConfig is a Descriptor server's static lists.
 type DescriptorConfig struct {
 	// DeviceTypes is the DeviceTypeList; at least one entry (Matter
-	// §9.5.5.1). A device type listed twice is kept once, at the revision
+	// §9.5.6.1). A device type listed twice is kept once, at the revision
 	// of its first entry (see [dedupeDeviceTypes]).
 	DeviceTypes []descdef.DeviceTypeStruct
 	// ServerList is the ServerList; nil serves an empty one until a

@@ -906,7 +906,7 @@ func TestGroupKeyMgmt_MatterGeneratedCommands(t *testing.T) {
 }
 
 // TestGKM_WriteGroupKeyMapRemovesDroppedBindings pins the replace
-// semantics of Matter §11.2.10.4.1: writing the fabric-scoped
+// semantics of Matter §11.2.6.1: writing the fabric-scoped
 // GroupKeyMap list replaces it, so a binding the controller left out is
 // unbound. Applying only the entries present leaves the dropped binding
 // readable, and the next read then contradicts the write the bridge

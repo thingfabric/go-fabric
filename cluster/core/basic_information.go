@@ -83,7 +83,7 @@ type BasicInformation struct {
 	// identityLabel is the NodeLabel the cluster was constructed with.
 	// It feeds [BasicInformation.uniqueID] instead of the live
 	// nodeLabel: UniqueID carries quality F (fixed for the lifetime of
-	// the device, Matter §11.1.5.13) — deriving it from a value a
+	// the device, Matter §11.1.5.19) — deriving it from a value a
 	// controller can write means renaming the bridge in Apple or Google
 	// Home silently changes the node's identity under the controller's
 	// cache.
@@ -125,7 +125,7 @@ type BasicInformation struct {
 	changes cluster.AttributeChanges
 }
 
-// CapabilityMinimaStruct mirrors Matter §11.1.5.18.
+// CapabilityMinimaStruct mirrors Matter §11.1.4.4.
 //
 // The four fields after SubscriptionsPerFabric carry conformance
 // "Rev >= v6" (basic-information.element.ts:173-184), so at the revision
@@ -211,7 +211,7 @@ type BasicInformationConfig struct {
 	SerialNumber       string
 	NodeLabel          string // user-writable; empty is the ProductName, as matter.js
 	Location           string // user-writable; "XX" for unset per spec
-	// UniqueID pins the UniqueID attribute (Matter §11.1.5.13) to a
+	// UniqueID pins the UniqueID attribute (Matter §11.1.5.19) to a
 	// previously persisted value. Empty means "derive one"
 	// ([DeriveUniqueID]); a caller that persists the derived value on
 	// first boot and passes it back on every later boot gives the
@@ -244,7 +244,7 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 		return nil, errors.New("core: BasicInformationConfig.ProductID must be non-zero")
 	}
 	// A pinned UniqueID goes on the wire verbatim, so it has to satisfy
-	// the attribute's own constraint: Matter §11.1.5.13 caps UniqueID at
+	// the attribute's own constraint: Matter §11.1.5.19 caps UniqueID at
 	// 32 UTF-8 bytes. (UniqueID == SerialNumber is a separate, softer
 	// concern — matter.js only warns about it in
 	// packages/node/src/behaviors/basic-information/basic-information-validators.ts:42-44,
@@ -701,7 +701,7 @@ func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.Attri
 // looked like a class identifier to Apple's HAP-Service mapper —
 // MTRDevice rejects the topology silently and the bridge surfaces as
 // "added but not supported". The hex output also satisfies the Matter
-// Core Spec §11.1.5.13 32-byte UTF-8 ceiling.
+// Core Spec §11.1.5.19 32-byte UTF-8 ceiling.
 //
 // Exported so a caller that migrates to a persisted UniqueID
 // ([Config.UniqueID]) can seed the store with the value the same
@@ -719,7 +719,7 @@ func DeriveUniqueID(vendorID datatype.VendorID, productID uint16, label, serialN
 // fixed at construction — in particular the configured label, never the
 // live [BasicInformation.nodeLabel] a controller can write, because
 // UniqueID carries quality F (fixed for the lifetime of the device,
-// Matter §11.1.5.13) and SerialNumber falls back to a UniqueID slice.
+// Matter §11.1.5.19) and SerialNumber falls back to a UniqueID slice.
 func (b *BasicInformation) uniqueID() string {
 	if b.pinnedUniqueID != "" {
 		return b.pinnedUniqueID
@@ -1089,7 +1089,7 @@ func (b *BasicInformation) SetEndpoint(endpoint datatype.EndpointNumber) {
 	b.mu.Unlock()
 }
 
-// EmitStartUp fires the Matter §11.1.8.1 StartUp event (id 0x0000,
+// EmitStartUp fires the Matter §11.1.6.1 StartUp event (id 0x0000,
 // priority Critical) with the current SoftwareVersion. No-op when the
 // emitter has not been wired yet — the daemon calls this once at startup
 // after topology assembly. Mirrors matter.js
@@ -1116,7 +1116,7 @@ func (b *BasicInformation) EmitStartUp(ctx context.Context) {
 		b.inst().EventPriority(basicInfoEventStartUp))
 }
 
-// EmitShutDown fires the Matter §11.1.8.2 ShutDown event (id 0x0001,
+// EmitShutDown fires the Matter §11.1.6.2 ShutDown event (id 0x0001,
 // priority Critical, no fields). No-op when the emitter has not been
 // wired yet — the daemon calls this in its shutdown hook. Mirrors
 // matter.js basic-information.element.ts:111 at db91886c.
@@ -1134,7 +1134,7 @@ func (b *BasicInformation) EmitShutDown(ctx context.Context) {
 		b.inst().EventPriority(basicInfoEventShutDown))
 }
 
-// EmitLeave fires the Matter §11.1.8.3 Leave event (id 0x0002, priority
+// EmitLeave fires the Matter §11.1.6.3 Leave event (id 0x0002, priority
 // Info) with the given fabricIndex. Called by the OperationalCredentials
 // cluster's RemoveFabric handler so subscribers learn which fabric
 // departed. No-op when the emitter has not been wired yet.
@@ -1153,7 +1153,7 @@ func (b *BasicInformation) EmitLeave(ctx context.Context, fabricIndex datatype.F
 		b.inst().EventPriority(basicInfoEventLeave))
 }
 
-// EmitReachableChanged fires the Matter §11.1.8.4 ReachableChanged event
+// EmitReachableChanged fires the Matter §11.1.6.4 ReachableChanged event
 // (id 0x0003, priority Info) when the Reachable attribute transitions.
 // The event conformance is "Reachable", meaning it is defined whenever the
 // Reachable attribute is present. For the Root endpoint and BDBI clusters

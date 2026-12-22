@@ -1373,7 +1373,7 @@ type PowerSourceServer struct {
 	// endpoint is the Matter endpoint this power source feeds, stamped
 	// post-construction by the endpoint assembler via [SetEndpoint] so
 	// EndpointList (0x001F) can name it. Zero means "unspecified", which
-	// Matter §11.7.6.20 permits (an empty list is reported in that case).
+	// Matter §11.7.7.32 permits (an empty list is reported in that case).
 	endpoint datatype.EndpointNumber
 }
 
@@ -1563,7 +1563,7 @@ func (s *PowerSourceServer) MatterRead(ctx context.Context, attrID datatype.Attr
 		// EndpointList names the endpoints this power source feeds. We mount
 		// one power source per bridged device endpoint, so the list is the
 		// single stamped endpoint. An unset (zero) endpoint reports the empty
-		// list, which Matter §11.7.6.20 permits as "unspecified".
+		// list, which Matter §11.7.7.32 permits as "unspecified".
 		// matter.js: power-source.element.ts EndpointList (0x001F).
 		if s.endpoint == 0 {
 			return []datatype.EndpointNumber{}, true
@@ -1612,7 +1612,7 @@ func (s *PowerSourceServer) MatterDescribe() contract.ClusterDescription {
 
 // percentToHalfPercent converts a 0-100 battery percentage to Matter's
 // BatPercentRemaining wire encoding — half-percent units, uint8
-// 0..200 — per Matter §11.7.6.5.2 / matter.js
+// 0..200 — per Matter §11.7.7.13 / matter.js
 // power-source-cluster.element.ts:68-71 (constraint "max 200"). Rounds
 // first, then clamps — a value like 100.4 % rounds to 200.8 half-
 // percent before the ceiling clamps it to 200, rather than clamping

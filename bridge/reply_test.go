@@ -603,7 +603,7 @@ func TestChunkReportData_MixedReports_Splits(t *testing.T) {
 }
 
 // bigPartsList returns a Descriptor.PartsList-shaped AttributeReport
-// (Matter §9.5.6.3) whose encoded []uint16 list alone exceeds
+// (Matter §9.5.6.4) whose encoded []uint16 list alone exceeds
 // reportChunkHardCap — the shape the finding names: a bridge with
 // enough endpoints that a single AttributeReport can never fit any
 // datagram, oversized or not.

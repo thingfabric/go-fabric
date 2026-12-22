@@ -308,7 +308,7 @@ func TestParityMatterJS_AccessControl_InvokeAlwaysErrors(t *testing.T) {
 // TestParityMatterJS_AccessControl_MaxSubjectsFloor4 asserts the
 // SubjectsPerAccessControlEntry limit is at least the spec floor of 4.
 //
-// Mirrors matter.js access-control.element.ts §9.10.8.3 — the Matter
+// Mirrors matter.js access-control.element.ts §9.10.6.5 — the Matter
 // Core Spec requires at least 4 subjects per entry; matter.js uses
 // `MAX_ACL_SUBJECTS_PER_ENTRY = 4`.
 func TestParityMatterJS_AccessControl_MaxSubjectsFloor4(t *testing.T) {
@@ -326,7 +326,7 @@ func TestParityMatterJS_AccessControl_MaxSubjectsFloor4(t *testing.T) {
 // TestParityMatterJS_AccessControl_MaxTargetsFloor4 asserts the
 // TargetsPerAccessControlEntry limit is at least 4.
 //
-// Mirrors matter.js access-control.element.ts §9.10.8.4.
+// Mirrors matter.js access-control.element.ts §9.10.6.6.
 func TestParityMatterJS_AccessControl_MaxTargetsFloor4(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
@@ -342,7 +342,7 @@ func TestParityMatterJS_AccessControl_MaxTargetsFloor4(t *testing.T) {
 // TestParityMatterJS_AccessControl_MaxEntriesFloor4 asserts the
 // AccessControlEntriesPerFabric limit is at least 4.
 //
-// Mirrors matter.js access-control.element.ts §9.10.8.5 — spec minimum
+// Mirrors matter.js access-control.element.ts §9.10.6.7 — spec minimum
 // is 3, but matter.js defaults to 4.
 func TestParityMatterJS_AccessControl_MaxEntriesFloor4(t *testing.T) {
 	t.Parallel()

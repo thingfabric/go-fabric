@@ -98,7 +98,7 @@ type OperationalCredentials struct {
 	// pendingCSRSession is the session that issued the pending
 	// CSRRequest ([invokeSessionBinding]): set in handleCSRRequest,
 	// compared strictly in handleAddNOC — the matter.js
-	// csrSessionId !== session.id guard of addNoc per Matter §11.18.7.5.5
+	// csrSessionId !== session.id guard of addNoc per Matter §11.18.6.8
 	// (OperationalCredentialsServer.ts:241-246 at db91886c). UpdateNOC
 	// compares no session: its CSR is consumed by any session of the
 	// fail-safe's fabric (matter.js updateNoc, :318-389, reads no
@@ -384,12 +384,12 @@ type StoreFacade interface {
 	UpsertIdentity(ctx context.Context, rec store.IdentityRecord) error
 	GetIdentity(ctx context.Context, fabricIndex datatype.FabricIndex) (store.IdentityRecord, error)
 	// ReplaceACL is the AddNOC default-entry insertion path; required
-	// by Matter §11.18.6.8.1 so the freshly-paired controller can
+	// by Matter §11.18.6.8 so the freshly-paired controller can
 	// read AccessControl.acl without ACCESS_DENIED.
 	ReplaceACL(ctx context.Context, fabricIndex datatype.FabricIndex, entries []store.ACLEntry) error
 	// UpsertGroupKeySet installs an epoch key slot for the given fabric.
 	// AddNOC calls this to populate KeySetID=0 (the IPK slot) per
-	// Matter §11.18.6.8.6 and chip
+	// Matter §11.18.6.8 and chip
 	// operational-credentials-server.cpp:484-496.
 	UpsertGroupKeySet(ctx context.Context, rec store.GroupKeySet) error
 	// UpdateFabricVendorVerification is SetVIDVerificationStatement's one
@@ -1267,7 +1267,7 @@ func (o *OperationalCredentials) MatterDataVersion() datatype.DataVersion {
 	return o.dataVersion.Current()
 }
 
-// FabricDescriptorStruct mirrors Matter §11.18.5.6.
+// FabricDescriptorStruct mirrors Matter §11.18.4.5.
 type FabricDescriptorStruct struct {
 	RootPublicKey            []byte
 	VendorID                 datatype.VendorID
@@ -1278,7 +1278,7 @@ type FabricDescriptorStruct struct {
 	FabricIndex              datatype.FabricIndex
 }
 
-// NOCStruct mirrors Matter §11.18.5.7.
+// NOCStruct mirrors Matter §11.18.4.4.
 // Vvsc (Tag 3) is the VID Verification Signed Credential blob; nil when no
 // VID-Verification Statement has been installed for this fabric via
 // SetVidVerificationStatement.
@@ -1496,7 +1496,7 @@ func (o *OperationalCredentials) readScoped(ctx context.Context, attrID datatype
 	if !request {
 		return o.readPlain(ctx, attrID)
 	}
-	// CurrentFabricIndex per Matter §11.18.6.6 is the FabricIndex of
+	// CurrentFabricIndex per Matter §11.18.5.6 is the FabricIndex of
 	// the requesting session. On CASE (fabricIndex > 0) we MUST return
 	// the session-fabric — Apple Multi-Admin Hub#1 reads on its CASE
 	// session 1 and expects `1`, not Hub#2's `2` (which the global
@@ -1609,28 +1609,28 @@ func (o *OperationalCredentials) MatterWrite(_ context.Context, attrID datatype.
 // (opcreds_requests.go) into the struct below, the shape the hand reader
 // produced before.
 
-// attestationRequest is the server's reading of AttestationRequest (Matter §11.18.7.1).
+// attestationRequest is the server's reading of AttestationRequest (Matter §11.18.6.1).
 type attestationRequest struct {
 	AttestationNonce []byte // 32 bytes
 }
 
-// certificateChainRequest is the server's reading of CertificateChainRequest (Matter §11.18.7.3).
+// certificateChainRequest is the server's reading of CertificateChainRequest (Matter §11.18.6.3).
 type certificateChainRequest struct {
 	CertificateType opcredsdef.CertificateChainTypeEnum
 }
 
-// CertificateChainResponse (Matter §11.18.7.4).
+// CertificateChainResponse (Matter §11.18.6.4).
 type CertificateChainResponse struct {
 	Certificate []byte
 }
 
-// csrRequest is the server's reading of CSRRequest (Matter §11.18.7.5).
+// csrRequest is the server's reading of CSRRequest (Matter §11.18.6.5).
 type csrRequest struct {
 	CSRNonce       []byte // 32 bytes
 	IsForUpdateNOC bool
 }
 
-// addNOCRequest is the server's reading of AddNOC (Matter §11.18.7.7).
+// addNOCRequest is the server's reading of AddNOC (Matter §11.18.6.8).
 type addNOCRequest struct {
 	NOCValue         []byte
 	ICACValue        []byte
@@ -1639,35 +1639,35 @@ type addNOCRequest struct {
 	AdminVendorID    datatype.VendorID
 }
 
-// updateNOCRequest is the server's reading of UpdateNOC (Matter §11.18.7.8).
+// updateNOCRequest is the server's reading of UpdateNOC (Matter §11.18.6.9).
 type updateNOCRequest struct {
 	NOCValue  []byte
 	ICACValue []byte
 }
 
-// NOCResponse (Matter §11.18.7.9).
+// NOCResponse (Matter §11.18.6.10).
 type NOCResponse struct {
 	StatusCode  opcredsdef.NodeOperationalCertStatusEnum
 	FabricIndex datatype.FabricIndex
 	DebugText   string
 }
 
-// updateFabricLabelRequest is the server's reading of UpdateFabricLabel (Matter §11.18.7.10).
+// updateFabricLabelRequest is the server's reading of UpdateFabricLabel (Matter §11.18.6.11).
 type updateFabricLabelRequest struct {
 	Label string
 }
 
-// removeFabricRequest is the server's reading of RemoveFabric (Matter §11.18.7.11).
+// removeFabricRequest is the server's reading of RemoveFabric (Matter §11.18.6.12).
 type removeFabricRequest struct {
 	FabricIndex datatype.FabricIndex
 }
 
-// addTrustedRootCertificateRequest is the server's reading of AddTrustedRootCertificate (Matter §11.18.7.12).
+// addTrustedRootCertificateRequest is the server's reading of AddTrustedRootCertificate (Matter §11.18.6.13).
 type addTrustedRootCertificateRequest struct {
 	RootCACertificate []byte
 }
 
-// setVidVerificationStatementRequest is the server's reading of SetVIDVerificationStatement (Matter §11.18.7.13, command 0x0C).
+// setVidVerificationStatementRequest is the server's reading of SetVIDVerificationStatement (Matter §11.18.6.14, command 0x0C).
 // The controller may supply a VendorId, a VidVerificationStatement (max 85
 // bytes), or a Vvsc (VID Verification Signed Credential, max 400 bytes).
 // All three fields are optional per the "O.a+" conformance rule.
@@ -1683,13 +1683,13 @@ type setVidVerificationStatementRequest struct {
 	HasVvsc                     bool
 }
 
-// signVidVerificationRequest is the server's reading of SignVIDVerificationRequest (Matter §11.18.7.14, command 0x0D).
+// signVidVerificationRequest is the server's reading of SignVIDVerificationRequest (Matter §11.18.6.15, command 0x0D).
 type signVidVerificationRequest struct {
 	FabricIndex     datatype.FabricIndex
 	ClientChallenge []byte // 32 bytes
 }
 
-// SignVidVerificationResponse (Matter §11.18.7.15, command 0x0E).
+// SignVidVerificationResponse (Matter §11.18.6.16, command 0x0E).
 type SignVidVerificationResponse struct {
 	FabricIndex          datatype.FabricIndex
 	FabricBindingVersion uint8
@@ -1795,7 +1795,7 @@ func opcredsCmdName(cmdID datatype.CommandID) string {
 //
 // The description's Reportable lists subscribe-able attributes.
 //
-// ReadPrivilege: NOCs (0x0000) requires Administer (5) per Matter §11.18.5.7 (access
+// ReadPrivilege: NOCs (0x0000) requires Administer (5) per Matter §11.18.5.1 (access
 // "R F A") — the NOC / ICAC certificate bytes must not be readable by a
 // merely-View subject (nor streamed to one via a wildcard subscribe). Every
 // other OperationalCredentials attribute is View. Mirrors matter.js
@@ -2108,7 +2108,7 @@ func (o *OperationalCredentials) handleCSRRequest(ctx context.Context, fields an
 	nocsrElements := encodeNOCSRElements(csr, req.CSRNonce)
 
 	// Store the session ID of this CSRRequest so handleAddNOC can enforce
-	// that AddNOC is issued from the same session per Matter §11.18.7.5.5
+	// that AddNOC is issued from the same session per Matter §11.18.6.8
 	// (matter.js OperationalCredentialsServer.ts:241-246 at db91886c; chip
 	// operational-credentials-server.cpp CSR failsafe binding).
 	csrSession := invokeSessionBinding(ctx)
@@ -2373,7 +2373,7 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 	// the only session-related guard would be `csrSessionId !==
 	// session.id` (MissingCsr), which the pendingKey == nil
 	// branch covers below.
-	// Enforce CSR session-ID binding per Matter §11.18.7.5.5 — reject
+	// Enforce CSR session-ID binding per Matter §11.18.6.8 — reject
 	// AddNOC from a session that did not issue the pending CSRRequest.
 	// Mirrors matter.js OperationalCredentialsServer.ts:241-246 at db91886c:
 	//   if (failsafeContext.csrSessionId !== this.context.session.id)
@@ -2628,7 +2628,7 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 		return addNOCStaged{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}
 	}
 
-	// Per Matter Core §11.18.6.8.1 the AddNOC implementation MUST
+	// Per Matter Core §11.18.6.8 the AddNOC implementation MUST
 	// install a default Access Control entry granting the
 	// CaseAdminSubject Administer privilege on every cluster of every
 	// endpoint. Without it the freshly-paired controller's first read
@@ -3309,7 +3309,7 @@ func (o *OperationalCredentials) handleAddTrustedRootCertificate(ctx context.Con
 	//     CASE responder + CompressedFabricID HKDF (Matter §4.13.2.4).
 	//   - pendingTrustRootDER: full Matter RCAC TLV bytes, served verbatim
 	//     by OperationalCredentials.TrustedRootCertificates (Matter
-	//     §11.18.5.13). Mirrors matter.js Fabric.rootCert
+	//     §11.18.5.5). Mirrors matter.js Fabric.rootCert
 	//     (Fabric.ts:68); Apple validates each list entry as a Matter
 	//     Certificate TLV — bare pubkey trips Bug I.
 	o.mu.Lock()

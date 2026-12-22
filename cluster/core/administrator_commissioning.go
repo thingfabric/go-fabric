@@ -465,7 +465,7 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 			return nil, fmt.Errorf("%w: Discriminator %d exceeds the maximum of %d", errAdmCommInvalidFields, params.Discriminator, maxDiscriminator)
 		}
 		// Populate AdminFabricIndex from IM dispatcher context per
-		// Matter §11.19.5.2 and matter.js
+		// Matter §11.19.7.2 and matter.js
 		// AdministratorCommissioningServer.ts:203
 		// `this.state.adminFabricIndex = adminFabric.fabricIndex`.
 		// AdminVendorID comes from the daemon-wired VendorIDResolver
@@ -646,7 +646,7 @@ var (
 	// AdministratorCommissioningServer.ts validates the same fields and
 	// raises StatusResponseError(InvalidCommand).
 	errAdmCommInvalidFields = spec.Errorf(contract.StatusInvalidCommand, "core: AdministratorCommissioning fields malformed")
-	// errAdmCommPakeParameter mirrors Matter §11.19.7.3
+	// errAdmCommPakeParameter mirrors Matter §11.19.6.1
 	// PakeParameterError (0x03). Surfaces when OpenCommissioningWindow
 	// receives Iterations / Salt / PAKEPasscodeVerifier values outside
 	// the spec-mandated ranges. Matter §11.19.7.3 mandates a
@@ -672,7 +672,7 @@ var (
 var ErrAdmCommBusy = statusCodeError(errAdmCommBusy)
 
 // ErrAdmCommPakeParameter is exported so the bridge dispatcher can
-// translate it into the §11.19.7.3 PakeParameterError (0x03) wire
+// translate it into the §11.19.6.1 PakeParameterError (0x03) wire
 // status when OpenCommissioningWindow receives invalid PAKE params.
 var ErrAdmCommPakeParameter = statusCodeError(errAdmCommPakeParameter)
 

@@ -737,7 +737,7 @@ func buildTestNOCAndRoot(t *testing.T) (
 }
 
 // extractPendingCSRPubKey decodes a CSRResponse.NOCSRElements payload
-// (Matter §11.18.7.6: an anonymous Structure with context tag 1 = DER
+// (Matter §11.18.6.6: an anonymous Structure with context tag 1 = DER
 // PKCS#10 CSR, tag 2 = the echoed nonce), parses the CSR, and returns
 // the embedded ECDSA public key both as the raw uncompressed EC-P256
 // point (65 bytes, 0x04-prefixed — the shape [buildCoreSignedCertForPubKey]

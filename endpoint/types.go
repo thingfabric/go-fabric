@@ -937,10 +937,10 @@ type Topology struct {
 	// endpoint_id ascending.
 	Endpoints []*Endpoint
 	// VendorID is the bridge's IANA-assigned vendor identifier
-	// (BasicInformation.VendorID, Matter §11.1.5.2).
+	// (BasicInformation.VendorID, Matter §11.1.5.3).
 	VendorID datatype.VendorID
 	// ProductID is the bridge's vendor-assigned product identifier
-	// (BasicInformation.ProductID, Matter §11.1.5.4).
+	// (BasicInformation.ProductID, Matter §11.1.5.5).
 	ProductID uint16
 	// CommissionsOverBLE states that the node commissions over Bluetooth
 	// LE (a node with a BLE radio, node.Network.GATT): the node condition

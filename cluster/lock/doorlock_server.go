@@ -69,7 +69,7 @@ const defaultSupportedOperatingModes = lockdef.OperatingModesAlwaysSet | lockdef
 var ErrConfig = errors.New("lock: configuration outside the cluster's model")
 
 // LockOperationEvent is the cluster-native payload for the DoorLock
-// LockOperation event (id 0x02, priority critical) per Matter §5.2.10.3
+// LockOperation event (id 0x02, priority critical) per Matter §5.2.11.3
 // of a server without the User feature. Field set mirrors matter.js
 // door-lock-cluster.element.ts:181-195; UserIndex, FabricIndex and
 // SourceNode are nullable (nil pointer → TLV null). The Credentials field

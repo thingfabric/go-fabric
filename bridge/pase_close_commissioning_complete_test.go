@@ -90,7 +90,7 @@ func (l caseOnFabricLookup) DescriptorFor(id datatype.SessionID) (SessionDescrip
 // TestCommissioningCompleteThroughTheBridgeClosesThePASESessions: a host
 // that wires the bridge and the root clusters itself — no node facade —
 // has the PASE sessions cleared by a successful CommissioningComplete,
-// before its response goes out, Matter §11.10.6.6 step 4. Mirrors matter.js
+// before its response goes out, Matter §11.10.7.6 step 4. Mirrors matter.js
 // packages/protocol/src/common/FailsafeContext.ts:138-160 at db91886c
 // (completeCommission; step 4 at :156-157 ends the PASE sessions left,
 // closePaseSession).

@@ -1958,7 +1958,7 @@ func (m *Manager) CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSess
 // ClosePASESessions tears down every session established via PASE —
 // including sessions whose FabricIndex was later rewritten by
 // [Manager.AdoptFabricIndex] (adoption does not change the session's
-// PASE nature). Matter §11.10.6.6 step 4 requires the server to clear
+// PASE nature). Matter §11.10.7.6 step 4 requires the server to clear
 // any still-established PASE session on a successful
 // CommissioningComplete, and the fail-safe expiry path does the same.
 // Mirrors matter.js FailsafeContext.ts:134 (completeCommission) and

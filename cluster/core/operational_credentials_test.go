@@ -646,7 +646,7 @@ func TestOpcreds_AddNOC_NeedsRootThenCSR(t *testing.T) {
 // pubkey would re-trigger Bug I.
 // TestAddNOC_InstallsIPKInGroupKeyManagement verifies that after a
 // successful AddNOC the IPK is written to GroupKeyManagement KeySetID=0
-// per Matter §11.18.6.8.6 and chip operational-credentials-server.cpp:484-496.
+// per Matter §11.18.6.8 and chip operational-credentials-server.cpp:484-496.
 // Uses a fakeStore that records UpsertGroupKeySet calls so the assertion
 // can check the stored key without hitting the DB.
 func TestAddNOC_InstallsIPKInGroupKeyManagement(t *testing.T) {
@@ -842,7 +842,7 @@ func TestRemoveFabric_FiresCleanupCallbacks(t *testing.T) {
 // --- AddTrustedRootCertificate guards ---
 
 // TestAddTrustedRoot_DuplicateRootInSameFailSafe verifies the duplicate-root
-// guard per Matter §11.18.6.4. A second AddTrustedRootCertificate call in the
+// guard per Matter §11.18.6.13. A second AddTrustedRootCertificate call in the
 // same FailSafe window (pendingTrustRoot already set) must return an error.
 // Mirrors chip HandleAddTrustedRootCertificate
 // VerifyOrExit(!failsafeContext.AddTrustedRootCertHasBeenInvoked(), ConstraintError)
@@ -870,7 +870,7 @@ func TestAddTrustedRoot_DuplicateRootInSameFailSafe(t *testing.T) {
 }
 
 // TestAddTrustedRoot_AfterNOCCommandRejected verifies the post-NOC guard per
-// Matter §11.18.6.4. AddTrustedRootCertificate called after AddNOC has already
+// Matter §11.18.6.13. AddTrustedRootCertificate called after AddNOC has already
 // been invoked in the same FailSafe window must return an error.
 // Mirrors chip HandleAddTrustedRootCertificate
 // VerifyOrExit(!failsafeContext.NocCommandHasBeenInvoked(), ConstraintError)
