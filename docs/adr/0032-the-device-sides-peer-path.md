@@ -268,3 +268,6 @@ server for both roles is the single session layer's. The "Except" of
 *Compared* above no longer holds but for the last point: a command names its
 session to the clusters by identity, not by id, so a DiagnosticLogs transfer
 over BDX is denied on such a session (F-effbe2151-7).
+`interaction.ServerConfig.Dispatch` and `RequestContext` and
+`Bridge.ElementQualities` of the Consequences above are removed with the
+handlers they fed.

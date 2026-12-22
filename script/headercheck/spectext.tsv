@@ -26,7 +26,7 @@
 AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	71d196e7bb28	0
+CHANGELOG.md	1dc972b58afe	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
@@ -1465,7 +1465,7 @@ cluster/core/ota_requestor_start_retry_test.go	1c92796d1861	0
 cluster/core/ota_software_update_requestor.go	91b90fc66d48	0
 cluster/core/ota_software_update_requestor_c5b_test.go	d9209fee6324	0
 cluster/core/ota_software_update_requestor_r4_test.go	b5cff1f324a3	0
-cluster/core/ota_software_update_requestor_test.go	1900d1cb8592	0
+cluster/core/ota_software_update_requestor_test.go	1610ef9ffe27	0
 cluster/core/ota_standalone.go	68331e35fd79	0
 cluster/core/ota_u5_parity_matterjs_test.go	188a3ce189e0	0
 cluster/core/parity_matterjs_test.go	38ab3c77c0ba	0
@@ -1759,7 +1759,7 @@ cluster/lock/doorlockserver_lockout_parity_matterjs_test.go	bcb36199fcc6	0
 cluster/lock/doorlockserver_operatingmode_parity_matterjs_test.go	214b4d0e0e9d	0
 cluster/lock/doorlockserver_operationevents_parity_matterjs_test.go	22b91e0a0985	0
 cluster/lock/doorlockserver_schedulerestricted_parity_matterjs_test.go	7b7e4b870ea5	0
-cluster/lock/doorlockserver_server_parity_matterjs_test.go	4c5b88d2a5b2	0
+cluster/lock/doorlockserver_server_parity_matterjs_test.go	931051a53f83	0
 cluster/lock/doorlockserver_userchange_parity_matterjs_test.go	c29289dbf2ce	0
 cluster/lock/doorlockserver_weekdaybounds_parity_matterjs_test.go	809f57365eff	0
 cluster/lock/fabric_state.go	dcb568968eac	0
