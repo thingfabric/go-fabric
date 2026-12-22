@@ -59,9 +59,9 @@ import (
 // (matter.js smoke-co-alarm-device.element.ts).
 const DeviceTypeSmokeCoAlarm datatype.DeviceTypeID = 0x0076
 
-// alarming reports whether the state is Warning or Critical — the two
-// values every "changes to either Warning or Critical state" event rule
-// is written against (resource :124, :133, :142-143 at effbe2151).
+// alarming reports whether the state is Warning or Critical, the two states
+// whose entry every alarm event reports
+// (smoke-co-alarm-cluster.resource.ts:124, :133, :142-143 at effbe2151).
 func alarming(a sdef.AlarmStateEnum) bool {
 	return a == sdef.AlarmStateWarning || a == sdef.AlarmStateCritical
 }
@@ -76,18 +76,18 @@ var optionalAttributes = []datatype.AttributeID{
 	sdef.AttrContaminationState, sdef.AttrSmokeSensitivityLevel, sdef.AttrExpiryDate, sdef.AttrUnmounted,
 }
 
-// DefaultExpressedStatePriority is the order ExpressedState is derived
-// in when the host gives none: the condition earliest in the list that
-// holds is the one expressed. The specification leaves the order to the
-// manufacturer (resource :27-30); this default is the order connectedhomeip's
-// smoke-co-alarm example application passes to
+// DefaultExpressedStatePriority is the order ExpressedState is derived in
+// when the host gives none: the condition earliest in the list that holds is
+// the one expressed. The specification leaves the order to the manufacturer
+// (smoke-co-alarm-cluster.resource.ts:27-30); this default is the order
+// connectedhomeip's smoke-co-alarm example application passes to
 // SmokeCoAlarmServer::SetExpressedStateByPriority — Inoperative first, then
-// these eight in this order (examples/smoke-co-alarm-app/
-// silabs/src/SmokeCoAlarmManager.cpp:33-37, telink/src/SmokeCoAlarmManager.cpp:31-35,
-// at the harness pin 043d5633). Inoperative is not in
-// it: when the host reports ExpressedState Inoperative it is expressed ahead of
-// everything, because an alarm that cannot detect has nothing else to
-// say truthfully.
+// these eight in this order
+// (examples/smoke-co-alarm-app/silabs/src/SmokeCoAlarmManager.cpp:33-37,
+// telink/src/SmokeCoAlarmManager.cpp:31-35, at the harness pin 043d5633).
+// Inoperative is not in it: when the host reports ExpressedState Inoperative
+// it is expressed ahead of everything, because an alarm that cannot detect
+// has nothing else to say truthfully.
 var DefaultExpressedStatePriority = []sdef.ExpressedStateEnum{
 	sdef.ExpressedStateSmokeAlarm,
 	sdef.ExpressedStateInterconnectSmoke,
@@ -300,10 +300,10 @@ func instanceOptions(cfg Config) specserver.Selection {
 // Revision returns the cluster revision of the generated definition.
 func Revision() uint16 { return sdef.Revision }
 
-// canExpress reports whether ExpressedState may take e under the
-// configured features and optional attributes: SmokeAlarm needs SMOKE,
-// CoAlarm needs CO, the two Interconnect values need their attribute
-// (element :89-101).
+// canExpress reports whether ExpressedState may take e under the configured
+// features and optional attributes: SmokeAlarm needs SMOKE, CoAlarm needs CO,
+// the two Interconnect values need their attribute
+// (smoke-co-alarm-cluster.element.ts:89-101).
 func (s *Server) canExpress(e sdef.ExpressedStateEnum) bool {
 	switch e {
 	case sdef.ExpressedStateSmokeAlarm:
@@ -326,7 +326,8 @@ func (s *Server) canExpress(e sdef.ExpressedStateEnum) bool {
 // without a source. Of the source's ExpressedState only Inoperative counts:
 // that the device cannot detect smoke or CO is the host's to know, and the
 // specification permits it only when BatteryAlert is Critical,
-// HardwareFaultAlert is true or Unmounted is true (resource :315-326).
+// HardwareFaultAlert is true or Unmounted is true
+// (smoke-co-alarm-cluster.resource.ts:315-326).
 func (s *Server) state(ctx context.Context) sdef.State {
 	if s.src == nil {
 		return sdef.State{SmokeSensitivityLevel: sdef.SensitivityStandard}
@@ -349,9 +350,9 @@ func (s *Server) OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe
 	})
 }
 
-// holds reports whether the condition behind e is present in st: an
-// expressed state has its own attribute away from Normal (resource
-// :30-34), read here from the other side.
+// holds reports whether the condition behind e is present in st: an expressed
+// state has its own attribute away from Normal
+// (smoke-co-alarm-cluster.resource.ts:30-34), read here from the other side.
 func holds(e sdef.ExpressedStateEnum, st sdef.State) bool {
 	switch e {
 	case sdef.ExpressedStateSmokeAlarm:
@@ -502,8 +503,8 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 	return []datatype.AttributeID{attrID}, nil
 }
 
-// selfTestBusy lists the ExpressedState values under which a self-test
-// is refused with BUSY (resource :201-204).
+// selfTestBusy lists the ExpressedState values under which a self-test is
+// refused with BUSY (smoke-co-alarm-cluster.resource.ts:201-204).
 var selfTestBusy = []sdef.ExpressedStateEnum{
 	sdef.ExpressedStateSmokeAlarm, sdef.ExpressedStateCoAlarm, sdef.ExpressedStateTesting,
 	sdef.ExpressedStateInterconnectSmoke, sdef.ExpressedStateInterconnectCo,
@@ -511,12 +512,11 @@ var selfTestBusy = []sdef.ExpressedStateEnum{
 
 // MatterInvoke dispatches SelfTestRequest.
 //
-// The specification's rule (resource :201-204): while ExpressedState is
-// SmokeAlarm, CoAlarm, Testing, InterconnectSmoke or InterconnectCO no
-// self-test starts and the command answers BUSY. Otherwise the request
-// reaches the host; on success the server
-// refreshes, so the TestInProgress / Testing the host now reports is
-// diffed from here on.
+// The specification's rule (smoke-co-alarm-cluster.resource.ts:201-204):
+// while ExpressedState is SmokeAlarm, CoAlarm, Testing, InterconnectSmoke or
+// InterconnectCO no self-test starts and the command answers BUSY. Otherwise
+// the request reaches the host; on success the server refreshes, so the
+// TestInProgress / Testing the host now reports is diffed from here on.
 func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if _, ok := s.src.(sdef.SelfTester); cmdID != sdef.CmdSelfTestRequest || !ok {
 		return nil, im.UnsupportedCommandf("alarm: unknown command 0x%02X", cmdID)

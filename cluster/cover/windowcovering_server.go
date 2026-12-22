@@ -100,14 +100,14 @@ var ErrEnumValue = errors.New("cover: Type or EndProductType not allowed under t
 // one call per command, both axes in it where matter.js triggers two
 // movements — instead of moving the covering itself.
 //
-// An error refuses the command and restores the previous target: an
-// error that carries an IM status ([im.StatusCodeError]) answers with it,
-// any other answers FAILURE — the rule thermo.Sink follows too.
-// The Mover runs inside the command: the command's answer waits for it,
-// so it returns once the device accepted the target, not once it arrived
-// (matter.js runs handleMovement as a worker and answers first,
-// :378-392). The device's position and movement come back through
-// [WindowCoveringServer.SetCurrentPosition] and
+// An error refuses the command and restores the previous target: an error
+// that carries an IM status ([im.StatusCodeError]) answers with it, any other
+// answers FAILURE — the rule thermo.Sink follows too. The Mover runs inside
+// the command: the command's answer waits for it, so it returns once the
+// device accepted the target, not once it arrived (matter.js runs
+// handleMovement as a worker and answers first,
+// WindowCoveringServer.ts:378-392). The device's position and movement come
+// back through [WindowCoveringServer.SetCurrentPosition] and
 // [WindowCoveringServer.SetOperationalStatus], which may be called from
 // inside the Mover. Debouncing is the host's.
 type Mover interface {
@@ -121,8 +121,8 @@ type Mover interface {
 	// none.
 	GoTo(ctx context.Context, lift, tilt *uint16) error
 	// Stop stops every movement (StopMotion, matter.js handleStopMovement
-	// :487-504). The server has set each served target to its current
-	// position.
+	// WindowCoveringServer.ts:487-504). The server has set each served target
+	// to its current position.
 	Stop(ctx context.Context) error
 }
 
@@ -201,8 +201,8 @@ type Config struct {
 	// a position or, without a [Mover] and a MoveStep, a command moves the
 	// covering. InitialPositionPercent100ths is then unused.
 	InitialPositionUnknown bool
-	// InitialTiltPositionUnknown is InitialPositionUnknown for the tilt
-	// axis (:51-52, :63-64, :75-76).
+	// InitialTiltPositionUnknown is InitialPositionUnknown for the tilt axis
+	// (window-covering-cluster.element.ts:50-53, :62-65, :74-77).
 	InitialTiltPositionUnknown bool
 	// MoveStep makes a movement travel: when non-zero a command moves the
 	// axis in six steps of MoveStep, reporting OperationalStatus Opening
@@ -508,10 +508,10 @@ func (s *WindowCoveringServer) MatterRead(ctx context.Context, attrID datatype.A
 // TiltPositionAware; Operational and LiftMovementReversed follow the Mode
 // attribute (#handleModeChanging, :185-190).
 const (
-	configStatusOperational          uint8 = 1 << 0 // constraint "0", element :110
-	configStatusLiftMovementReversed uint8 = 1 << 2 // constraint "2", element :112
-	configStatusLiftPositionAware    uint8 = 1 << 3 // constraint "3", element :113
-	configStatusTiltPositionAware    uint8 = 1 << 4 // constraint "4", element :114
+	configStatusOperational          uint8 = 1 << 0 // constraint "0", window-covering-cluster.element.ts:110
+	configStatusLiftMovementReversed uint8 = 1 << 2 // constraint "2"
+	configStatusLiftPositionAware    uint8 = 1 << 3 // constraint "3"
+	configStatusTiltPositionAware    uint8 = 1 << 4 // constraint "4"
 )
 
 // configStatusLocked derives ConfigStatus from the served axes and Mode:
@@ -773,9 +773,10 @@ func (o observed) changedSince(before observed) []datatype.AttributeID {
 // cancellation. Caller holds s.mu.
 func (s *WindowCoveringServer) simulateLocked(ctx context.Context, c command) {
 	if c.stop {
-		// matter.js handleStopMovement (:487-504 at effbe2151): each
-		// position-aware axis stops where it is, and the target follows the
-		// position; with no position-aware axis every movement is Stopped.
+		// matter.js handleStopMovement (WindowCoveringServer.ts:487-504 at
+		// effbe2151): each position-aware axis stops where it is, and the
+		// target follows the position; with no position-aware axis every
+		// movement is Stopped.
 		anyAware := false
 		for _, a := range []*axis{s.lift, s.tilt} {
 			if a == nil || !a.aware {
@@ -799,15 +800,15 @@ func (s *WindowCoveringServer) simulateLocked(ctx context.Context, c command) {
 	}
 }
 
-// invokeMover is MatterInvoke with a [Mover]: the inferred targets are
-// stored (StopMotion: each served axis's current position, :491-496) and
-// the Mover called — GoTo with the targets, Stop for StopMotion. The
-// server neither moves the covering nor changes OperationalStatus: both
-// are the device's, reported through the inbound setters. A Mover error
-// answers with its IM status, FAILURE without one, and restores the
-// previous target of each axis the command moved — unless
-// [WindowCoveringServer.SetTargetPosition] stored a newer one meanwhile,
-// which then stands (the host's report wins the overlap, by_design
+// invokeMover is MatterInvoke with a [Mover]: the inferred targets are stored
+// (StopMotion: each served axis's current position,
+// WindowCoveringServer.ts:491-496) and the Mover called — GoTo with the
+// targets, Stop for StopMotion. The server neither moves the covering nor
+// changes OperationalStatus: both are the device's, reported through the
+// inbound setters. A Mover error answers with its IM status, FAILURE without
+// one, and restores the previous target of each axis the command moved —
+// unless [WindowCoveringServer.SetTargetPosition] stored a newer one
+// meanwhile, which then stands (the host's report wins the overlap, by_design
 // BD-Matter-HostPort-OutsideTheSetterLock).
 func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID datatype.CommandID, c command) error {
 	s.op.Lock()
@@ -824,7 +825,7 @@ func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID datatype.C
 		}
 	}
 	// Only a position-aware axis stores its target; a stop's target is the
-	// position, null when it is unknown (:491-496).
+	// position, null when it is unknown (WindowCoveringServer.ts:491-496).
 	liftTarget := c.lift != nil && s.lift.aware
 	tiltTarget := c.tilt != nil && s.tilt.aware
 	var prevLift, prevTilt uint16
@@ -980,10 +981,10 @@ func (s *WindowCoveringServer) SetOperationalStatus(ctx context.Context, status 
 // its cancellation — the context of the command that started the travel.
 func (s *WindowCoveringServer) moveToLocked(ctx context.Context, a *axis, target uint16) {
 	if !a.aware {
-		// An axis without a position moves in the command's direction
-		// until StopMotion (matter.js #prepareMovement sets the axis's
-		// OperationalStatus, :420-446 at effbe2151; handleMovement moves
-		// no position, :336-356).
+		// An axis without a position moves in the command's direction until
+		// StopMotion (matter.js #prepareMovement sets the axis's
+		// OperationalStatus, WindowCoveringServer.ts:384-464 at effbe2151;
+		// handleMovement moves no position, :336-356).
 		dir := movementOpening
 		if target != 0 {
 			dir = movementClosing

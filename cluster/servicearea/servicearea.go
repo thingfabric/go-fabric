@@ -15,7 +15,7 @@
 // cluster/opstate ports OperationalStateServer: the server holds the
 // state, and every setter enforces what that server's reactors enforce —
 //
-//   - SupportedMaps: MapID and Name unique (#assertSupportedMaps :75-92);
+//   - SupportedMaps: MapID and Name unique (#assertSupportedMaps, ServiceAreaServer.ts:75-92);
 //   - SupportedAreas: AreaID unique; an area has LocationInfo or
 //     LandmarkInfo, and a LocationInfo is not empty; no two areas of one
 //     map with equal AreaInfo; with SupportedMaps non-empty no area has a
@@ -31,27 +31,27 @@
 // ValidationError. Each value is also held to the definition's own type
 // and constraint (list lengths, string lengths).
 //
-// SelectAreas answers as matter.js's selectAreas does (:196-213): every
-// requested area must be supported (UnsupportedArea otherwise,
-// assertSelectServiceArea :215-236), duplicates are dropped, and on
-// Success SelectedAreas becomes the selection and — with Progress served
-// and a non-empty selection — Progress lists every selected area as
-// Pending. The device-side decision matter.js leaves to the
-// assertSelectServiceArea extension point (InvalidInMode, InvalidSet) is
-// the host's [sa.Selector], asked after the default checks passed, as
-// matter.js's own CHIP test device does (support/chip-testing/src/cluster/
-// TestServiceAreaServer.ts selectAreas).
+// SelectAreas answers as matter.js's selectAreas does
+// (ServiceAreaServer.ts:196-213): every requested area must be supported
+// (UnsupportedArea otherwise, assertSelectServiceArea :215-236), duplicates
+// are dropped, and on Success SelectedAreas becomes the selection and — with
+// Progress served and a non-empty selection — Progress lists every selected
+// area as Pending. The device-side decision matter.js leaves to the
+// assertSelectServiceArea extension point (InvalidInMode, InvalidSet) is the
+// host's [sa.Selector], asked after the default checks passed, as matter.js's
+// own CHIP test device does
+// (support/chip-testing/src/cluster/TestServiceAreaServer.ts selectAreas).
 //
 // SkipArea is optional ("[CurrentArea | Progress]"); matter.js implements
-// only its default validation (assertSkipServiceArea :238-255:
-// InvalidAreaList with nothing selected, InvalidSkippedArea for an area
-// not selected) and leaves the rest to the device, here the host's
-// [sa.Skipper].
+// only its default validation (assertSkipServiceArea,
+// ServiceAreaServer.ts:238-255: InvalidAreaList with nothing selected,
+// InvalidSkippedArea for an area not selected) and leaves the rest to the
+// device, here the host's [sa.Skipper].
 //
-// EstimatedEndTime has quality Q; its reports follow the shouldEmit
-// matter.js installs (initialize :57-71): at once when it changes to or
-// from null or 0 or when it decreases, otherwise through the quiet
-// throttle ([cluster.Quieter]).
+// EstimatedEndTime has quality Q; its reports follow the shouldEmit matter.js
+// installs (initialize, ServiceAreaServer.ts:57-71): at once when null or 0
+// is the old or the new value or when it decreases, otherwise through the
+// quiet throttle ([cluster.Quieter]).
 package servicearea
 
 import (
@@ -171,8 +171,9 @@ var (
 	_ contract.AttributeChangeNotifier = (*Server)(nil)
 )
 
-// New builds a ServiceArea server and holds its initial state to the
-// rules, in the order matter.js's initialize checks them (:37-52).
+// New builds a ServiceArea server and holds its initial state to the rules,
+// in the order matter.js's initialize checks them
+// (ServiceAreaServer.ts:37-52).
 func New(cfg Config) (*Server, error) {
 	if cfg.Selector == nil {
 		return nil, ErrNoSelector
@@ -258,7 +259,7 @@ func (s *Server) checkValue(attrID datatype.AttributeID, v any) error {
 	return nil
 }
 
-// checkMaps is matter.js #assertSupportedMaps (:75-92).
+// checkMaps is matter.js #assertSupportedMaps (ServiceAreaServer.ts:75-92).
 func (s *Server) checkMaps(maps []sa.MapStruct) error {
 	if err := s.checkValue(sa.AttrSupportedMaps, spec.List[sa.MapStruct](maps)); err != nil {
 		return err
@@ -277,8 +278,8 @@ func (s *Server) checkMaps(maps []sa.MapStruct) error {
 	return nil
 }
 
-// checkAreas is matter.js #assertSupportedAreas (:94-147), against the
-// maps the server holds.
+// checkAreas is matter.js #assertSupportedAreas
+// (ServiceAreaServer.ts:94-147), against the maps the server holds.
 func (s *Server) checkAreas(areas []sa.AreaStruct) error {
 	if err := s.checkValue(sa.AttrSupportedAreas, spec.List[sa.AreaStruct](areas)); err != nil {
 		return err
@@ -293,10 +294,10 @@ func (s *Server) checkAreas(areas []sa.AreaStruct) error {
 		}
 		loc, land := a.AreaInfo.LocationInfo, a.AreaInfo.LandmarkInfo
 		if loc.Null && land.Null {
-			return invalid("Area %d has no location or landmark info", a.AreaId)
+			return invalid("area %d has neither LocationInfo nor LandmarkInfo", a.AreaId)
 		}
 		if !loc.Null && loc.Value.LocationName == "" && loc.Value.FloorNumber.Null && loc.Value.AreaType.Null && land.Null {
-			return invalid("Area %d has no location info", a.AreaId)
+			return invalid("the LocationInfo of area %d is empty", a.AreaId)
 		}
 		ids[a.AreaId] = true
 	}
@@ -312,7 +313,7 @@ func (s *Server) checkAreas(areas []sa.AreaStruct) error {
 				continue
 			}
 			if sameAreaInfo(a.AreaInfo, other.AreaInfo) {
-				return invalid("Areas must have a unique AreaInfo field, but area %d and area %d are equal", a.AreaId, other.AreaId)
+				return invalid("areas %d and %d have the same AreaInfo", a.AreaId, other.AreaId)
 			}
 		}
 	}
@@ -322,7 +323,7 @@ func (s *Server) checkAreas(areas []sa.AreaStruct) error {
 	}
 	if len(s.maps) > 0 {
 		if nullMap {
-			return invalid("Areas must not have a null mapId when supportedMaps is defined")
+			return invalid("an area without a MapID beside SupportedMaps")
 		}
 		// Each MapID names a SupportedMaps entry, as connectedhomeip
 		// requires (Application Cluster §1.17.5.4.2,
@@ -331,11 +332,11 @@ func (s *Server) checkAreas(areas []sa.AreaStruct) error {
 		// (ServiceAreaServer.ts:137-143 at effbe2151; R2-P6-fsm-1593).
 		for _, a := range areas {
 			if !s.mapHeld(a.MapId.Value) {
-				return invalid("Area %d's MapID %d is not in the supported maps list", a.AreaId, a.MapId.Value)
+				return invalid("area %d is on map %d, which SupportedMaps lacks", a.AreaId, a.MapId.Value)
 			}
 		}
 	} else if !nullMap || distinct > 1 {
-		return invalid("Areas must have a null mapId when supportedMaps is empty")
+		return invalid("an area with a MapID, but SupportedMaps is empty")
 	}
 	return nil
 }
@@ -387,14 +388,14 @@ func (s *Server) supported(id uint32) bool {
 	return slices.ContainsFunc(s.areas, func(a sa.AreaStruct) bool { return a.AreaId == id })
 }
 
-// checkSelected is matter.js #assertSelectedAreas (:149-160).
-// SelectedAreas is a list[uint32] without a length constraint ("desc"):
-// the definition adds nothing to check.
+// checkSelected is matter.js #assertSelectedAreas
+// (ServiceAreaServer.ts:149-160). SelectedAreas is a list[uint32] without a
+// length constraint ("desc"): the definition adds nothing to check.
 func (s *Server) checkSelected(ids []uint32) error {
 	seen := map[uint32]bool{}
 	for _, id := range ids {
 		if !s.supported(id) {
-			return invalid("AreaID %d is not in the supported areas list", id)
+			return invalid("SupportedAreas has no AreaID %d", id)
 		}
 		if seen[id] {
 			return invalid("AreaID %d is not unique", id)
@@ -404,16 +405,17 @@ func (s *Server) checkSelected(ids []uint32) error {
 	return nil
 }
 
-// checkCurrent is matter.js #assertCurrentArea (:162-172), less the
-// EstimatedEndTime reset the setter applies.
+// checkCurrent is matter.js #assertCurrentArea
+// (ServiceAreaServer.ts:162-172), less the EstimatedEndTime reset the setter
+// applies.
 func (s *Server) checkCurrent(id *uint32) error {
 	if id != nil && !s.supported(*id) {
-		return invalid("AreaID %d is not in the supported areas list", *id)
+		return invalid("SupportedAreas has no AreaID %d", *id)
 	}
 	return nil
 }
 
-// checkProgress is matter.js #assertProgress (:174-185).
+// checkProgress is matter.js #assertProgress (ServiceAreaServer.ts:174-185).
 func (s *Server) checkProgress(progress []sa.ProgressStruct) error {
 	if err := s.checkValue(sa.AttrProgress, spec.List[sa.ProgressStruct](progress)); err != nil {
 		return err
@@ -425,7 +427,7 @@ func (s *Server) checkProgress(progress []sa.ProgressStruct) error {
 		}
 		seen[p.AreaId] = true
 		if !s.supported(p.AreaId) {
-			return invalid("AreaID %d is not in the supported areas list", p.AreaId)
+			return invalid("SupportedAreas has no AreaID %d", p.AreaId)
 		}
 	}
 	return nil
@@ -591,7 +593,7 @@ func request[T any](fields any) (T, bool) {
 	return zero, false
 }
 
-// selectAreas is matter.js's selectAreas (:196-213) with
+// selectAreas is matter.js's selectAreas (ServiceAreaServer.ts:196-213) with
 // assertSelectServiceArea (:215-236) and the host's decision.
 func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error) {
 	s.mu.Lock()
@@ -601,7 +603,7 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 			s.mu.Unlock()
 			return sa.SelectAreasResponse{
 				Status:     sa.SelectAreasStatusUnsupportedArea,
-				StatusText: fmt.Sprintf("AreaID %d is not in the supported areas list", id),
+				StatusText: fmt.Sprintf("SupportedAreas has no AreaID %d", id),
 			}, nil
 		}
 		if !slices.Contains(validated, id) {
@@ -626,7 +628,7 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 			s.mu.Unlock()
 			return sa.SelectAreasResponse{
 				Status:     sa.SelectAreasStatusUnsupportedArea,
-				StatusText: fmt.Sprintf("AreaID %d left the supported areas list while the device took the selection", id),
+				StatusText: fmt.Sprintf("AreaID %d left SupportedAreas while the device took the selection", id),
 			}, nil
 		}
 	}
@@ -644,8 +646,8 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 	return sa.SelectAreasResponse{Status: sa.SelectAreasStatusSuccess, StatusText: text}, nil
 }
 
-// skipArea is matter.js's assertSkipServiceArea (:238-255), then the
-// host's Skipper.
+// skipArea is matter.js's assertSkipServiceArea
+// (ServiceAreaServer.ts:238-255), then the host's Skipper.
 func (s *Server) skipArea(ctx context.Context, area uint32) (any, error) {
 	s.mu.Lock()
 	none, selected := len(s.selected) == 0, slices.Contains(s.selected, area)
@@ -656,7 +658,7 @@ func (s *Server) skipArea(ctx context.Context, area uint32) (any, error) {
 	case !selected:
 		return sa.SkipAreaResponse{
 			Status:     sa.SkipAreaStatusInvalidSkippedArea,
-			StatusText: fmt.Sprintf("AreaID %d is not in the selected areas list", area),
+			StatusText: fmt.Sprintf("SelectedAreas has no AreaID %d", area),
 		}, nil
 	}
 	status, text, err := s.skipper.SkipArea(ctx, area)
@@ -838,9 +840,10 @@ func (s *Server) SetProgress(ctx context.Context, progress []sa.ProgressStruct) 
 	return nil
 }
 
-// RemoveSupportedAreasEntry removes an area and everything that names it:
-// it leaves SelectedAreas and Progress, and CurrentArea becomes null when
-// it was the area — matter.js removeSupportedAreasEntry (:257-270).
+// RemoveSupportedAreasEntry removes an area and everything that names it: it
+// leaves SelectedAreas and Progress, and CurrentArea becomes null when it was
+// the area — matter.js removeSupportedAreasEntry
+// (ServiceAreaServer.ts:257-270).
 //
 // ctx is the host's: the call enters it (internal/hostcall.Enter) — its
 // cancellation and deadline stripped, every module request value masked —
