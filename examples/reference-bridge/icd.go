@@ -115,7 +115,8 @@ func attachICD(d *demoICD, n *node.Node) {
 	d.icd = n.ICD()
 	d.modes = d.icd
 	if srv := n.Root().ICDManagement; srv != nil {
-		d.counter = srv.Counter().Advance
+		// The counter exists from the node's start on.
+		d.counter = func(by uint32) uint32 { return srv.Counter().Advance(by) }
 	}
 	d.mu.Unlock()
 	d.icd.OnModeChange(func(ctx context.Context, e node.ICDModeEvent) {
