@@ -814,7 +814,13 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// to move the PASE session onto the fabric an AddNOC installed
 	// (contract.CommissioningSession): stamped for that server's commands
 	// alone, per command ([rootCommissioningDispatcher]).
-	invokeDispatcher := b.withCommissioningSession(dispatcher, requestHdr.SessionID)
+	// Only a PASE session moves, and one another stack keeps is none: its
+	// command gets id 0, not an id the bridge would look up as its own.
+	commissioning := requestHdr.SessionID
+	if _, foreign := src.(*foreignRoute); foreign {
+		commissioning = 0
+	}
+	invokeDispatcher := b.withCommissioningSession(dispatcher, commissioning)
 	// The gate above passed, so a set Timed flag means a valid window.
 	invokeSubject.Timed = req.TimedRequest
 	// Whether the session carries Large Messages: it does exactly over a

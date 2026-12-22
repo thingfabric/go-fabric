@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/cluster/core"
 	acdef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -258,6 +259,9 @@ type stackRig struct {
 	other  *fakeForeignSession
 	remove func()
 	seen   *invokeFacts
+	// commissioning is the session the last command of
+	// OperationalCredentials could move onto a fabric.
+	commissioning *contract.CommissioningSession
 	// exchanges counts the exchanges the peer opened.
 	exchanges int
 }
@@ -267,7 +271,7 @@ type stackRig struct {
 func newStackRig(t *testing.T, cfg subscription.Config) *stackRig {
 	t.Helper()
 	b, nw := newStartedBridgeNet(t)
-	r := &stackRig{b: b, acl: &switchableACL{}, seen: &invokeFacts{}}
+	r := &stackRig{b: b, acl: &switchableACL{}, seen: &invokeFacts{}, commissioning: new(contract.CommissioningSession)}
 	r.acl.set(stackView(0x0006, wideCluster))
 	ac, err := core.NewAccessControl(t.Context(), core.AccessControlConfig{Store: &aclStoreFake{entries: []store.ACLEntry{
 		{FabricIndex: 1, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{uint64(stackPeer)}},
@@ -276,7 +280,7 @@ func newStackRig(t *testing.T, cfg subscription.Config) *stackRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustAttachRoot(t, b, []contract.ClusterServer{&countingOnOff{}, wideServer{r.seen}, ac})
+	mustAttachRoot(t, b, []contract.ClusterServer{&countingOnOff{}, wideServer{r.seen}, ac, credentialsServer{r.commissioning}})
 	b.AttachACLLister(r.acl)
 	if err := b.Reassemble(t.Context()); err != nil {
 		t.Fatal(err)
@@ -301,6 +305,36 @@ func newStackRig(t *testing.T, cfg subscription.Config) *stackRig {
 		t.Fatal(err)
 	}
 	return r
+}
+
+// credentialsServer stands for OperationalCredentials and notes the
+// commissioning session a command gets.
+type credentialsServer struct {
+	seen *contract.CommissioningSession
+}
+
+func (credentialsServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(opcredsdef.ClusterID)
+	d.AcceptedCommands = []datatype.CommandID{opcredsdef.CmdRemoveFabric}
+	return d
+}
+
+func (credentialsServer) MatterRead(context.Context, datatype.AttributeID) (any, bool) {
+	return nil, false
+}
+
+func (credentialsServer) MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error) {
+	return nil, contract.StatusError{Status: contract.StatusUnsupportedWrite}
+}
+
+func (s credentialsServer) MatterInvoke(ctx context.Context, _ datatype.CommandID, _ any) (any, error) {
+	*s.seen = contract.CommissioningSessionFromContext(ctx)
+	return nil, nil
+}
+
+// The bridge refuses the cluster's server without it.
+func (credentialsServer) OnAdminEntryInstalled(func(contract.ACLEntry)) (stop func()) {
+	return func() {}
 }
 
 // wideServer serves six attributes of 400 bytes each: more than one message
@@ -1653,6 +1687,29 @@ func TestInvokeSessionFacts(t *testing.T) {
 		r.request(t, true, im.OpcodeInvokeRequest, invokePayload(t, nil, 0))
 		if c := r.seen.challenge; len(c) != 0 {
 			t.Errorf("a session without a challenge gave the command % X", c)
+		}
+	})
+}
+
+// TestCommandOfTheOtherStackMovesNoSession: AddNOC moves the PASE session it
+// came on onto its fabric. A session the node opened is none, and its command
+// moves no session of the bridge that has the id by then.
+func TestCommandOfTheOtherStackMovesNoSession(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newWriteRig(t)
+		for _, tc := range []struct {
+			onOther bool
+			want    datatype.SessionID
+		}{{false, stackOwnID}, {true, 0}} {
+			*r.commissioning = nil
+			r.request(t, tc.onOther, im.OpcodeInvokeRequest, invokePayload(t, func(req *im.InvokeRequest) {
+				req.Invokes[0].Path = im.ConcreteCommandPath{Cluster: opcredsdef.ClusterID, Command: opcredsdef.CmdRemoveFabric}
+				req.Invokes[0].Fields = opcredsdef.RemoveFabricRequest{FabricIndex: 1}
+			}, 0))
+			if s, ok := (*r.commissioning).(commissioningSession); !ok || s.sessionID != tc.want {
+				t.Errorf("on the other stack %t: the command can move %+v, want session %d", tc.onOther, *r.commissioning, tc.want)
+			}
 		}
 	})
 }
