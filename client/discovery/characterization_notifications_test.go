@@ -147,7 +147,7 @@ func TestCharacterization_RefreshOutrunsTheExpiry(t *testing.T) {
 // TestCharacterization_UnusedNameGoesAfterTheBatch pins when a name
 // without records leaves: a packet that first leaves it unused and then
 // uses it — by a record of its own or as another name's target — keeps
-// it, one that only leaves it unused does not, and a view keeps it until
+// it, the same one a caller already holds; one that only leaves it unused does not, and a view keeps it until
 // it closes.
 func TestCharacterization_UnusedNameGoesAfterTheBatch(t *testing.T) {
 	t.Parallel()
@@ -165,9 +165,13 @@ func TestCharacterization_UnusedNameGoesAfterTheBatch(t *testing.T) {
 			t.Parallel()
 			characterize(t, func(l *lan) {
 				t := l.t
+				before := l.names.Get(chInstA)
 				l.receive(tc.records...)
 				if got := l.names.Has(chInstA); got != tc.kept {
 					t.Fatalf("cached = %v, want %v", got, tc.kept)
+				}
+				if same := l.names.Get(chInstA) == before; same != tc.kept {
+					t.Fatalf("the name handed out before is the cached one: %v, want %v", same, tc.kept)
 				}
 			})
 		})

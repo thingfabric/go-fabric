@@ -5,6 +5,7 @@ package discovery_test
 
 import (
 	"context"
+	"errors"
 	"math"
 	"strings"
 	"testing"
@@ -64,6 +65,32 @@ func TestCharacterization_OneResponseCausesOneQuery(t *testing.T) {
 		l.receive(chHostA+" 120 A 192.0.2.1", chHostB+" 120 A 192.0.2.2")
 		l.advance(time.Minute)
 		wantPackets(t, "nothing open", l.take())
+	})
+}
+
+// TestCharacterization_ViewChangeAsksInItsOwnPacket pins the one case in
+// which a response causes two packets: what the records themselves leave
+// open is asked for first, what the change of a view leads to — here the
+// host a resolution now needs — in a packet after it.
+func TestCharacterization_ViewChangeAsksInItsOwnPacket(t *testing.T) {
+	t.Parallel()
+	characterize(t, func(l *lan) {
+		t := l.t
+		s := discovery.NewScanner(l.names)
+		defer s.Close()
+		svc := l.names.Service(chCFID, chNode)
+		defer svc.Close()
+		q := svc.Name().QName()
+		ctx, cancel := context.WithCancel(t.Context())
+		wait := background(func() error { _, err := svc.Resolve(ctx); return err })
+		l.take()
+		l.receive(srv(q, chHostA), txt(q, `"SII=500"`), ptr(chType, chInstB))
+		wantPackets(t, "a pointer and a new target", l.take(),
+			[]string{chInstB + " SRV", chInstB + " TXT"}, []string{chHostA + " A", chHostA + " AAAA"})
+		cancel()
+		if err := wait(); !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
+		}
 	})
 }
 
