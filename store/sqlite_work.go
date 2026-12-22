@@ -10,7 +10,7 @@ import (
 )
 
 // workingConn tells work of its connection's calls under way
-// (internal/storework). A transaction counts from its begin to its end, the
+// (internal/storeseam). A transaction counts from its begin to its end, the
 // host's code between its statements included; rows count while the query
 // runs, not while they are read.
 type workingConn struct {

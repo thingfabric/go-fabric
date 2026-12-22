@@ -7,15 +7,15 @@ import (
 	"path/filepath"
 	"testing"
 
-	"thingfabric.dev/go-fabric/internal/storework"
+	"thingfabric.dev/go-fabric/internal/storeseam"
 )
 
-// TestStoreworkCountsTheCallsUnderWay: a transaction is under way from its
+// TestStoreseamCountsTheCallsUnderWay: a transaction is under way from its
 // begin to its end, any other call while it runs; none is left counted.
-func TestStoreworkCountsTheCallsUnderWay(t *testing.T) {
+func TestStoreseamCountsTheCallsUnderWay(t *testing.T) {
 	t.Parallel()
 	under, calls := int64(0), 0
-	db, err := storework.Open(filepath.Join(t.TempDir(), "w.db"), func(delta int64) {
+	db, err := storeseam.Open(filepath.Join(t.TempDir(), "w.db"), func(delta int64) {
 		under += delta
 		if delta > 0 {
 			calls++

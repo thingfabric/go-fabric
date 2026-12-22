@@ -14,7 +14,7 @@ import (
 	"os"
 	"sync"
 
-	"thingfabric.dev/go-fabric/internal/storework"
+	"thingfabric.dev/go-fabric/internal/storeseam"
 
 	// The pure-Go SQLite driver behind [OpenSQLite]. A host that hands the
 	// node its own handle (node.StoreDB) picks its driver itself.
@@ -75,10 +75,10 @@ func OpenSQLite(path string, pragmas ...string) (*sql.DB, error) {
 	return openSQLite(path, nil, pragmas...)
 }
 
-func init() { storework.Open = openSQLite }
+func init() { storeseam.Open = openSQLite }
 
 // openSQLite is OpenSQLite whose handle tells work, when it is set, of each
-// call under way: +1 as it begins, -1 once it returned (internal/storework).
+// call under way: +1 as it begins, -1 once it returned (internal/storeseam).
 func openSQLite(path string, work func(delta int64), pragmas ...string) (*sql.DB, error) {
 	if f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600); err == nil { //nolint:gosec // the caller's own store path
 		_ = f.Close()

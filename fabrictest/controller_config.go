@@ -14,7 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/internal/inflight"
-	"thingfabric.dev/go-fabric/internal/storework"
+	"thingfabric.dev/go-fabric/internal/storeseam"
 )
 
 // ControllerConfig is a controller.Config wired to the site, for a
@@ -88,7 +88,7 @@ func (s *Site) openControllerDB(index int, g *inflight.Group) (*sql.DB, error) {
 // openStore is store.OpenSQLite with the calls counted as g's work
 // (inflight.StoreCalls).
 func openStore(g *inflight.Group, path string, pragmas ...string) (*sql.DB, error) {
-	return storework.Open(path, func(delta int64) { g.Add(inflight.StoreCalls, delta) }, pragmas...)
+	return storeseam.Open(path, func(delta int64) { g.Add(inflight.StoreCalls, delta) }, pragmas...)
 }
 
 // controllerAddr is the address of controller index's socket on the

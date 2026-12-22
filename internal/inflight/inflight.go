@@ -73,7 +73,7 @@ const (
 	// a clock that moved meanwhile.
 	RegistryReactions = "registry.reactions"
 	// StoreCalls: a call to the host's SQLite store, a transaction from its
-	// begin to its end (internal/storework). It waits for the disk, and for
+	// begin to its end (internal/storeseam). It waits for the disk, and for
 	// other handles' writes in the same process, where no goroutine of the
 	// host reads as working.
 	StoreCalls = "store.calls"
