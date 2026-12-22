@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
+	"thingfabric.dev/go-fabric/internal/ordered"
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/route"
 )
@@ -168,7 +169,7 @@ type connection struct {
 	wake                chan struct{}
 
 	// mu guards the connection's state: every field below it, session
-	// through kickHandlers.
+	// through hintBesideUsed.
 	mu             sync.Mutex
 	session        *exchange.Session
 	fatal          error
@@ -179,7 +180,10 @@ type connection struct {
 	addrsAttempted int
 	lastRestartAt  time.Time
 	lastKickAt     time.Time
-	kickHandlers   map[*attempt]func(kickOrigin)
+	// kicks are the tries a kick may restart, in the order they began. The
+	// restart cooldown is the process's, so the first that could restart is
+	// the one that does.
+	kicks ordered.Map[*attempt, func(kickOrigin)]
 	// retained are the addresses discovery stopped advertising that the
 	// process goes on attempting for Timing.ProvenAddressRetention: the
 	// proven host's last addresses, or — no host learned — the stored
@@ -264,24 +268,23 @@ func (p *Peer) initiateConnection(opts ConnectOptions) *connection {
 	}
 	ctx, cancel := context.WithCancel(p.ctx)
 	c := &connection{
-		p:            p,
-		timing:       timing,
-		handleError:  handleError,
-		network:      network,
-		margin:       margin,
-		required:     opts.RequiredTransport,
-		preferred:    opts.PreferredTransport,
-		ctx:          ctx,
-		cancel:       cancel,
-		done:         make(chan struct{}),
-		wake:         make(chan struct{}, 1),
-		attempts:     make(map[attemptKey]*attempt),
-		kickHandlers: make(map[*attempt]func(kickOrigin)),
-		retained:     make(map[netip.AddrPort]*retention),
-		spent:        make(map[netip.AddrPort]bool),
-		hosts:        make(map[netip.AddrPort]string),
-		refall:       make(chan struct{}, 1),
-		hinted:       make(map[netip.AddrPort]hintState),
+		p:           p,
+		timing:      timing,
+		handleError: handleError,
+		network:     network,
+		margin:      margin,
+		required:    opts.RequiredTransport,
+		preferred:   opts.PreferredTransport,
+		ctx:         ctx,
+		cancel:      cancel,
+		done:        make(chan struct{}),
+		wake:        make(chan struct{}, 1),
+		attempts:    make(map[attemptKey]*attempt),
+		retained:    make(map[netip.AddrPort]*retention),
+		spent:       make(map[netip.AddrPort]bool),
+		hosts:       make(map[netip.AddrPort]string),
+		refall:      make(chan struct{}, 1),
+		hinted:      make(map[netip.AddrPort]hintState),
 	}
 	p.connecting = c
 	p.workers.Add(1)
@@ -1339,7 +1342,7 @@ func (c *connection) kickLocked(origin kickOrigin) {
 		return
 	}
 	c.lastKickAt = now
-	for _, h := range c.kickHandlers {
+	for h := range c.kicks.Values() {
 		h(origin)
 	}
 }
@@ -1419,11 +1422,11 @@ func (c *connection) attemptOnce(att *attempt, schedule *initialContactSchedule,
 		},
 	}
 	c.mu.Lock()
-	c.kickHandlers[att] = func(origin kickOrigin) { c.onKickLocked(origin, att, a, restart) }
+	c.kicks.Set(att, func(origin kickOrigin) { c.onKickLocked(origin, att, a, restart) })
 	c.mu.Unlock()
 	defer func() {
 		c.mu.Lock()
-		delete(c.kickHandlers, att)
+		c.kicks.Delete(att)
 		c.mu.Unlock()
 	}()
 

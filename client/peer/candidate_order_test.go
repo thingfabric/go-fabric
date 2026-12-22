@@ -5,6 +5,8 @@ package peer
 
 import (
 	"context"
+	"slices"
+	"strconv"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -175,5 +177,73 @@ func TestConnectionWithdrawnOperationalAddressBecomesFallback(t *testing.T) {
 				p.Close(context.Background())
 			})
 		})
+	}
+}
+
+// TestConnectionKickRestartsEarliestRegisteredAttempt: of two attempts a
+// kick could restart, it restarts the one whose exchange began first. The
+// restart cooldown is the process's, so only the first asked restarts, and
+// matter.js asks in the order its attempts registered
+// (packages/general/src/util/Observable.ts:200, :261 and
+// packages/protocol/src/peer/PeerConnection.ts:623-649 at effbe2151).
+func TestConnectionKickRestartsEarliestRegisteredAttempt(t *testing.T) {
+	t.Parallel()
+	for round := range 4 { // an order by chance would have to hold each time
+		t.Run(strconv.Itoa(round), func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				h := newHarness(t, func(c *Context) { c.Timing = &Timing{DelayBeforeNextAddress: time.Second} })
+				p, _ := h.set.For(testAddr)
+				h.announceAddrs(t, "fd00::1", "fd00::2")
+				eventually(t, "the addresses", func() bool { return len(p.Service().Addresses()) == 2 })
+				connectAsync(p, ConnectOptions{ConnectionTimeout: -1})
+				first := started(t, p, addr1)
+				synctest.Wait()
+				h.clock.Advance(time.Second)
+				second := started(t, p, addr2)
+				synctest.Wait()
+				x1, x2 := first.exchange.Load(), second.exchange.Load()
+				for range 120 {
+					if kickOpen(x1) && kickOpen(x2) {
+						break
+					}
+					h.clock.Advance(time.Second)
+					synctest.Wait()
+				}
+				if !kickOpen(x1) || !kickOpen(x2) || first.exchange.Load() != x1 || second.exchange.Load() != x2 {
+					t.Fatal("precondition: both attempts could restart")
+				}
+				p.Kick()
+				synctest.Wait()
+				if first.exchange.Load() == x1 {
+					t.Error("the attempt that began first was not restarted")
+				}
+				if second.exchange.Load() != x2 {
+					t.Error("the attempt that began second was restarted")
+				}
+			})
+		})
+	}
+}
+
+// TestKickAsksTheTriesInTheOrderTheyBegan: also a try that follows one that
+// ended comes behind those in progress.
+func TestKickAsksTheTriesInTheOrderTheyBegan(t *testing.T) {
+	t.Parallel()
+	h, c, _ := kickRecorder(t)
+	c.kicks.Clear()
+	var asked []int
+	atts := make([]*attempt, 12)
+	begin := func(i int) { c.kicks.Set(atts[i], func(kickOrigin) { asked = append(asked, i) }) }
+	for i := range atts {
+		atts[i] = &attempt{}
+		begin(i)
+	}
+	c.kicks.Delete(atts[3])
+	begin(3)
+	h.clock.Advance(time.Minute)
+	c.kick(kickConnect)
+	if want := []int{0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 3}; !slices.Equal(asked, want) {
+		t.Fatalf("asked %v, want %v", asked, want)
 	}
 }

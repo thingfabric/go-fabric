@@ -68,8 +68,8 @@ func kickRecorder(t *testing.T) (*harness, *connection, *[]string) {
 	h := newHarness(t, nil)
 	p, _ := h.set.For(testAddr)
 	received := &[]string{}
-	c := &connection{p: p, timing: h.set.Timing(), kickHandlers: map[*attempt]func(kickOrigin){}}
-	c.kickHandlers[&attempt{}] = func(o kickOrigin) { *received = append(*received, o.String()) }
+	c := &connection{p: p, timing: h.set.Timing()}
+	c.kicks.Set(&attempt{}, func(o kickOrigin) { *received = append(*received, o.String()) })
 	return h, c, received
 }
 
@@ -371,8 +371,7 @@ func TestPeerConnectionKickObserver(t *testing.T) {
 		registered := func() bool {
 			c.mu.Lock()
 			defer c.mu.Unlock()
-			_, ok := c.kickHandlers[att]
-			return ok
+			return c.kicks.Has(att)
 		}
 		if !registered() {
 			t.Fatal("the running try has no kick handler")
