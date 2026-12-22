@@ -507,7 +507,7 @@ func (m *modeSetpoints) holds(v int) bool { return v >= m.min && v <= m.max }
 //
 // Both moves heating and cooling together: each one's overshoot past its
 // limit is computed and the more limiting one taken from both, so their
-// spacing, and with it the deadband, is kept (:421-438). Heat or Cool moves
+// spacing, and with it the deadband, is kept (ThermostatServer.ts:421-438). Heat or Cool moves
 // one, and on an AUTO thermostat the other follows to keep the deadband or
 // the command is refused (:447-489). Under the AUTO invariants the follower
 // always fits ([setpointState.violation]); the refusal is matter.js's guard.

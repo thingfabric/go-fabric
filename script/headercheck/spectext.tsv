@@ -2537,7 +2537,7 @@ cluster/switch/store_paths_test.go	c4176f74ff62	0
 cluster/switch/switch_parity_matterjs_test.go	360963d75902	0
 cluster/switch/typed.go	9e36dd8234e4	0
 cluster/thermo/ahead.go	abaef44ee56f	0
-cluster/thermo/atomic.go	2404e2de80be	0
+cluster/thermo/atomic.go	9348cff87825	0
 cluster/thermo/atomic_commit_parity_matterjs_test.go	4741fa74c485	0
 cluster/thermo/atomic_commit_snapshot_test.go	427ac5e20423	0
 cluster/thermo/atomic_peer_internal_test.go	1b3835d89087	0
@@ -2581,7 +2581,7 @@ cluster/thermo/schedules_race_test.go	2510f2540c21	0
 cluster/thermo/schedules_rules_test.go	2d8d40faf704	0
 cluster/thermo/schedules_write.go	5409e0fc1b97	0
 cluster/thermo/set_one_commit_test.go	ab904fb68f11	0
-cluster/thermo/setpoints.go	dda7ea18882d	0
+cluster/thermo/setpoints.go	8311a5d17d1e	0
 cluster/thermo/setpoints_internal_test.go	9788f5e6fc16	0
 cluster/thermo/suggestions.go	80aeb136c7a5	0
 cluster/thermo/suggestions_rules_test.go	e4c28a999f8e	0
@@ -2599,7 +2599,7 @@ cluster/thermo/thermostat_payload_shapes_test.go	bdb50c7beca6	0
 cluster/thermo/thermostat_presets_rules_test.go	23ed87ce345b	0
 cluster/thermo/thermostat_presets_test.go	ebc39c822e0b	0
 cluster/thermo/thermostat_request_check_parity_matterjs_test.go	7330b1497d00	0
-cluster/thermo/thermostat_server.go	6594df52a415	0
+cluster/thermo/thermostat_server.go	88bcc71dc0a1	0
 cluster/thermo/thermostat_server_test.go	912902664207	0
 cluster/thermo/thermostat_setattributes_test.go	bdadc4eb18ea	0
 cluster/thermo/thermostat_setpoints_parity_test.go	3672a8948f8a	0
@@ -2644,7 +2644,7 @@ cluster/transition/movement.go	5d1d909fe0c8	0
 cluster/transition/ratefrom_test.go	667d1df2b053	0
 cluster/transition/settle_order_test.go	ce18b8724519	0
 cluster/transition/targetfrom_test.go	35c67e40fc57	0
-cluster/transition/transition.go	764d28579d23	0
+cluster/transition/transition.go	3fae42bdcefb	0
 cluster/transition/transition_parity_matterjs_test.go	99134a3edbe8	0
 cluster/valve/ahead.go	6836fc76af92	0
 cluster/valve/emit_event_veto_test.go	a114090bf9eb	0
@@ -3767,7 +3767,7 @@ docs/guides/persistence.md	2a9225a64397	0
 docs/guides/ports.md	57bcbacf7872	0
 docs/guides/sensing.md	11d191694154	0
 docs/guides/testing-in-process.md	ef2b23916520	0
-docs/guides/thermostat.md	67c36626022c	0
+docs/guides/thermostat.md	efb3e61ec8aa	0
 docs/guides/thread-border-router.md	49a0348ecb15	0
 docs/guides/troubleshooting.md	dc4ada6aaa63	0
 docs/history/concept-matter-1.6.1-and-device-layer.md	fe556e32ebce	0
@@ -5727,7 +5727,7 @@ script/ble-virtual/package-lock.json	722e8c0b0989	0
 script/ble-virtual/package.json	4bfdc8fb8b55	0
 script/ble-virtual/peripheral.mjs	fcc29363ebdf	0
 script/chiptool-setup.sh	e0d200bb6065	0
-script/citecheck/bare.json	1877f783e041	0
+script/citecheck/bare.json	6381d7cf81b9	0
 script/citecheck/barecheck.go	f0ef90a6c073	0
 script/citecheck/check.go	066266486b0f	0
 script/citecheck/chipcheck.go	f6e09f18579d	0
@@ -5859,7 +5859,7 @@ script/headercheck/overlap.go	c9ad9a2676ad	0
 script/headercheck/pairs.go	4fc87936d740	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	ca6518a09e9d	0
-script/headercheck/reads.tsv	4a9406d9f569	0
+script/headercheck/reads.tsv	801267ab67a6	0
 script/headercheck/snapshot.go	45f7bd22b68d	0
 script/headercheck/sources.go	c8991de92916	0
 script/headercheck/spectext.go	321842d16653	0

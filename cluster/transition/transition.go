@@ -84,6 +84,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/ordered"
 )
 
+// Structure: parallel to packages/node/src/behavior/Transitions.ts (matter.js) — the order of its steps is the behaviour, held by TestOnEndRunsAtEveryEnd.
+
 // DefaultStepInterval is the time between two steps of a gradual
 // transition: matter.js Transitions.DEFAULT_STEP_INTERVAL, the
 // LevelControl / ColorControl transitionStepInterval default.

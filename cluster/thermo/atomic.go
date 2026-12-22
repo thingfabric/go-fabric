@@ -530,7 +530,7 @@ type atomicValue interface {
 	// (AtomicWriteHandler.ts:298-312 at effbe2151).
 	staged() error
 	// changed is the attribute's $AtomicChanged, after every value of the
-	// unit was staged (:314-320).
+	// unit was staged (AtomicWriteHandler.ts:314-320).
 	changed() error
 	// commit stores the value; the caller holds s.op.
 	commit(ctx context.Context) error
@@ -648,8 +648,8 @@ func (c *atomicSchedules) staged() error {
 }
 
 // changed refuses a list that drops a built-in or the active schedule
-// (schedules$AtomicChanged, :2982-2987, #validateScheduleCommit
-// :3029-3059).
+// (schedules$AtomicChanged, ThermostatServer.ts:2982-2987,
+// #validateScheduleCommit :3029-3059, at effbe2151).
 func (c *atomicSchedules) changed() error {
 	s := c.u.s
 	s.mu.RLock()
