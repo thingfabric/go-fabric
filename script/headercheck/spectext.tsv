@@ -2973,7 +2973,7 @@ controller/client/erase_lock_internal_test.go	607d9945c6d2	0
 controller/client/event_history.go	0777537a5418	0
 controller/client/event_history_internal_test.go	ef928aa1a6b3	0
 controller/client/export_fabric_filter_test.go	e0ba292132d7	0
-controller/client/export_test.go	050020c62f80	0
+controller/client/export_test.go	9264949ae91e	0
 controller/client/fabric_label_reconciliation_parity_matterjs_test.go	f80c2a8988b3	0
 controller/client/fabriclist.go	9c6ef81112bb	0
 controller/client/fabriclist_internal_test.go	2e442c00eddf	0

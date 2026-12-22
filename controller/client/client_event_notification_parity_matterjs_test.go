@@ -78,6 +78,7 @@ func newSwitchPair(t *testing.T, multi bool) *switchPair {
 	sp.pair = site.UncommissionedPair(fabrictest.PairOptions{
 		Device: fabrictest.Topology{Bridged: []node.Endpoint{sw}},
 		Controller: fabrictest.ControllerOptions{Observe: func(r *client.Registry) {
+			r.OnNodeCommissioned(func(_ context.Context, n *client.Node) { client.ObserveRequests(n, nil) })
 			observeHooks(r, nodeHooks{Event: func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, e interaction.EventData, v any) {
 				if cluster != swdef.ClusterID {
 					return

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
@@ -28,33 +29,47 @@ var ConnectionStateFor = connectionStateFor
 // goes to the peer.
 type testRequests struct {
 	peerRequests
+	mu        sync.Mutex // guards the fields below
 	observe   func(interaction.SubscribeRequest)
 	intercept func(r SubscribeRequest, subscribe func() (*Subscription, error)) (*Subscription, error)
 	remove    func(fabricIndex datatype.FabricIndex, invoke func(fabricIndex datatype.FabricIndex) (Result, error)) (Result, error)
 }
 
-func (q testRequests) subscribe(ctx context.Context, ia *interaction.Interaction, r SubscribeRequest) (*Subscription, error) {
-	if q.observe != nil {
-		refresh := r.RefreshRequest
-		r.RefreshRequest = func(x SubscribeRequest) SubscribeRequest {
-			x = refresh(x)
-			q.observe(x)
-			return x
-		}
-		q.observe(r)
+func (q *testRequests) subscribe(ctx context.Context, ia *interaction.Interaction, r SubscribeRequest) (*Subscription, error) {
+	refresh := r.RefreshRequest
+	r.RefreshRequest = func(x SubscribeRequest) SubscribeRequest {
+		x = refresh(x)
+		q.see(x)
+		return x
 	}
-	if q.intercept != nil {
-		return q.intercept(r, func() (*Subscription, error) { return q.peerRequests.subscribe(ctx, ia, r) })
+	q.see(r)
+	q.mu.Lock()
+	intercept := q.intercept
+	q.mu.Unlock()
+	if intercept != nil {
+		return intercept(r, func() (*Subscription, error) { return q.peerRequests.subscribe(ctx, ia, r) })
 	}
 	return q.peerRequests.subscribe(ctx, ia, r)
 }
 
-func (q testRequests) removeFabric(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) (Result, error) {
+func (q *testRequests) see(r SubscribeRequest) {
+	q.mu.Lock()
+	observe := q.observe
+	q.mu.Unlock()
+	if observe != nil {
+		observe(r)
+	}
+}
+
+func (q *testRequests) removeFabric(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) (Result, error) {
 	invoke := func(fabricIndex datatype.FabricIndex) (Result, error) {
 		return q.peerRequests.removeFabric(ctx, n, fabricIndex)
 	}
-	if q.remove != nil {
-		return q.remove(fabricIndex, invoke)
+	q.mu.Lock()
+	remove := q.remove
+	q.mu.Unlock()
+	if remove != nil {
+		return remove(fabricIndex, invoke)
 	}
 	return invoke(fabricIndex)
 }
@@ -62,14 +77,21 @@ func (q testRequests) removeFabric(ctx context.Context, n *Node, fabricIndex dat
 // setRequests changes what stands in for n's requests.
 func setRequests(n *Node, set func(q *testRequests)) {
 	n.mu.Lock()
-	defer n.mu.Unlock()
-	q, _ := n.requests.(testRequests)
-	set(&q)
-	n.requests = q
+	q, ok := n.requests.(*testRequests)
+	if !ok {
+		q = &testRequests{}
+		n.requests = q
+	}
+	n.mu.Unlock()
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	set(q)
 }
 
 // ObserveRequests shows f every subscription request the node makes — the
-// first one and each refreshed one.
+// first one and each refreshed one. The refreshed requests of a subscription
+// made before the first ObserveRequests of n are not seen: a case that needs
+// them calls it, with nil, when the node is commissioned.
 func ObserveRequests(n *Node, f func(interaction.SubscribeRequest)) {
 	setRequests(n, func(q *testRequests) { q.observe = f })
 }
