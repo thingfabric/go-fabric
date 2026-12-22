@@ -253,7 +253,7 @@ func TestBridge_PaseLockedOutAtCap(t *testing.T) {
 //
 // The existing cap tests use a basic window (no restore closure), so they
 // never exercise the self-unlock. This one registers the production-shape
-// restore closure via setRestore.
+// restore closure via setRestoreOf.
 //
 // Bite check: dropping the preserveLockoutOnReset guard in
 // resetPaseFailures (or the Store(true) around RevokeWindow in
@@ -272,8 +272,9 @@ func TestBridge_PaseLockout_SurvivesInternalRestore(t *testing.T) {
 		b.attachSharedPaseHandler(configured)
 
 		w := openedWindow(t, b)
-		if !w.setRestore(func() { b.attachSharedPaseHandler(configured) }) {
-			t.Fatal("setRestore: window unexpectedly closed")
+		generation, _ := w.windowGeneration()
+		if !w.setRestoreOf(generation, func() { b.attachSharedPaseHandler(configured) }) {
+			t.Fatal("setRestoreOf: window unexpectedly closed")
 		}
 
 		for range paseMaxErrors {

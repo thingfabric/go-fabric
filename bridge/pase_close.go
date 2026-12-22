@@ -121,9 +121,14 @@ func (p commissioningSessions) TrackFailSafeAttempt(ctx context.Context, started
 // EndCommissioning ends the window after a successful
 // CommissioningComplete, as matter.js DeviceCommissioner does on
 // failsafeContext.commissioned (DeviceCommissioner.ts:164 at db91886c).
+// There the window closes before the fail-safe ends; here the fail-safe has
+// ended already, and an administrator may have opened a window since, which
+// stays ([commissioningGate.endsWithCommissioning]).
 func (p commissioningSessions) EndCommissioning() {
 	if w := p.b.gate.attemptWin(); w != nil {
-		w.EndCommissioning()
+		w.closeIf(WindowClosedCommissioned, func() bool {
+			return p.b.gate.endsWithCommissioning(w.own, w.generation)
+		})
 	}
 }
 

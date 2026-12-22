@@ -61,6 +61,9 @@ type commissioningGate struct {
 	// counts as a failed attempt iff that window is still open
 	// ([Bridge.failSafeSessionsClosed]).
 	failSafeWindow atomic.Uint64
+	// failSafeTracked: the root's GeneralCommissioning reports its
+	// fail-safe contexts, so failSafeWindow 0 says none was open.
+	failSafeTracked atomic.Bool
 
 	// paseLockoutUntil / paseLockoutStreak implement the timed half of
 	// the brute-force cap: reaching [paseMaxErrors] refuses PASE until
@@ -188,6 +191,7 @@ func (g *commissioningGate) preserveLockout(on bool) { g.preserveLockoutOnReset.
 func (g *commissioningGate) trackFailSafe(started bool) {
 	var armedIn uint64
 	if started {
+		g.failSafeTracked.Store(true)
 		if w := g.attemptWindow.Load(); w != nil {
 			if generation, open := w.windowGeneration(); open {
 				armedIn = generation
@@ -195,6 +199,15 @@ func (g *commissioningGate) trackFailSafe(started bool) {
 		}
 	}
 	g.failSafeWindow.Store(armedIn)
+}
+
+// endsWithCommissioning reports whether a CommissioningComplete ends the
+// window open now. While a fail-safe is armed no administrator opens a window, so
+// an administrator's window other than the one the completed fail-safe was
+// armed in opened after that fail-safe ended: it is not this
+// commissioning's and stays ([commissioningSessions.EndCommissioning]).
+func (g *commissioningGate) endsWithCommissioning(own bool, generation uint64) bool {
+	return own || !g.failSafeTracked.Load() || generation == g.failSafeWindow.Load()
 }
 
 // failSafeEndCounts takes the record of the fail-safe in force and reports

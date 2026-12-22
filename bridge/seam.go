@@ -67,6 +67,10 @@ func (s seamBridge) OpenOwnWindow(ctx context.Context, timeout time.Duration, op
 	return s.br.CommissioningWindow().openOwnWindow(ctx, timeout, opened)
 }
 
+func (s seamBridge) SetVerifierInstaller(install func(generation uint64, verifier []byte, iterations uint32, salt []byte) (restore func(), err error)) {
+	s.br.CommissioningWindow().setVerifierInstall(install)
+}
+
 func (s seamBridge) CommissionableInstance() string {
 	s.br.mu.RLock()
 	defer s.br.mu.RUnlock()

@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
@@ -70,18 +71,27 @@ func TestRefusedBasicWindowLeavesTheAdministratorsAcceptor(t *testing.T) {
 	}
 }
 
-// closingInstaller closes the window before it hands the verifier on.
-type closingInstaller struct {
-	bridge.PaseVerifierInstaller
-	window    *bridge.CommissioningWindow
-	installed func()
+// beforeInstall runs first ahead of the node's installer at the next
+// verifier handed over — between the window's open and the install — and
+// then after, and reports the calls of both.
+func beforeInstall(n *Node, first, then func()) (ran *bool) {
+	ran = new(bool)
+	bridgeseam.Of(n.br).SetVerifierInstaller(func(generation uint64, verifier []byte, iterations uint32, salt []byte) (func(), error) {
+		if *ran {
+			return n.window.installVerifier(generation, verifier, iterations, salt)
+		}
+		*ran = true
+		first()
+		restore, err := n.window.installVerifier(generation, verifier, iterations, salt)
+		then()
+		return restore, err
+	})
+	return ran
 }
 
-func (c closingInstaller) InstallVerifier(verifier []byte, iterations uint32, salt []byte) (func(), error) {
-	c.window.CloseFor(bridge.WindowClosedRevoked)
-	restore, err := c.PaseVerifierInstaller.InstallVerifier(verifier, iterations, salt)
-	c.installed()
-	return restore, err
+// enhanced is an administrator's window with verifier.
+func enhanced(verifier []byte) core.OpenWindowParams {
+	return core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Discriminator: 100, PAKEPasscodeVerifier: verifier, Iterations: 1000, Salt: stopTestSalt}
 }
 
 // TestVerifierOfAClosedWindowIsNotInstalled: an administrator's window
@@ -91,21 +101,75 @@ func TestVerifierOfAClosedWindowIsNotInstalled(t *testing.T) {
 	t.Parallel()
 	n, _, _ := commissionedKeeperNode(t, mdns.NewNoop())
 	w := n.br.CommissioningWindow()
-	installed := false
-	w.SetPaseVerifierInstaller(closingInstaller{PaseVerifierInstaller: n.window, window: w, installed: func() {
-		installed = true
+	installed := beforeInstall(n, func() { w.CloseFor(bridge.WindowClosedRevoked) }, func() {
 		if p, _ := n.window.attachedPase(); p != nil {
 			t.Error("the verifier of a closed window was attached")
 		}
-	}})
-	if err := w.OpenWindow(t.Context(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Discriminator: 100, PAKEPasscodeVerifier: testVerifier(t), Iterations: 1000, Salt: stopTestSalt}); err != nil {
+	})
+	if err := w.OpenWindow(t.Context(), enhanced(testVerifier(t))); err != nil {
 		t.Fatalf("OpenWindow: %v", err)
 	}
-	if !installed {
+	if !*installed {
 		t.Fatal("the verifier was never handed over")
 	}
 	if p, _ := n.window.attachedPase(); p != nil || n.Window().Open {
 		t.Errorf("after the open: acceptor %p, window open %v", p, n.Window().Open)
+	}
+}
+
+// TestVerifierOfAReplacedWindowIsNotInstalled: an administrator's window
+// ends between its open and the install of its verifier, and another window
+// is open by then. That one keeps its acceptor and stays open, whether the
+// late verifier is well formed or not, and whether the other window is an
+// administrator's or the node's own.
+func TestVerifierOfAReplacedWindowIsNotInstalled(t *testing.T) {
+	t.Parallel()
+	good := testVerifier(t)
+	offCurve := append([]byte(nil), good...)
+	offCurve[len(offCurve)-1] ^= 1
+	others := map[string]func(ctx context.Context, n *Node) error{
+		"enhanced": func(ctx context.Context, n *Node) error {
+			return n.br.CommissioningWindow().OpenWindow(ctx, enhanced(good))
+		},
+		"administrator's basic": func(ctx context.Context, n *Node) error {
+			return n.br.CommissioningWindow().OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true})
+		},
+		"own":        func(ctx context.Context, n *Node) error { return n.OpenOwnWindow(ctx, 0) },
+		"node basic": func(ctx context.Context, n *Node) error { return n.OpenBasicWindow(ctx, windowCreds(t)) },
+	}
+	for name, open := range others {
+		for kind, late := range map[string][]byte{"valid": good, "off the curve": offCurve} {
+			t.Run(name+"/"+kind, func(t *testing.T) {
+				t.Parallel()
+				n, _, _ := commissionedKeeperNode(t, mdns.NewNoop())
+				ctx, w := t.Context(), n.br.CommissioningWindow()
+				var want *bridge.PerExchangePaseProvider
+				var generation uint64
+				beforeInstall(n, func() {
+					if err := w.RevokeWindow(ctx); err != nil {
+						t.Errorf("RevokeWindow: %v", err)
+					}
+					if err := open(ctx, n); err != nil {
+						t.Errorf("the other window: %v", err)
+					}
+					want, _ = n.window.attachedPase()
+					generation = w.Snapshot().Generation
+				}, func() {
+					if p, _ := n.window.attachedPase(); p != want {
+						t.Error("the late verifier changed the acceptor of the open window")
+					}
+				})
+				if err := w.OpenWindow(ctx, enhanced(late)); (err != nil) != (kind != "valid") {
+					t.Fatalf("OpenWindow: %v", err)
+				}
+				if p, _ := n.window.attachedPase(); p == nil || p != want {
+					t.Errorf("acceptor %p after the late open, want the open window's %p", p, want)
+				}
+				if st := w.Snapshot(); !st.Open || st.Generation != generation {
+					t.Errorf("window %+v, want the other one, %d, still open", st, generation)
+				}
+			})
+		}
 	}
 }
 

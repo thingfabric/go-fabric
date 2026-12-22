@@ -59,9 +59,9 @@ func TestWindowAPIsAfterStop(t *testing.T) {
 	}
 	// Its verifier, installed once the node's window host stopped, is
 	// refused and starts no reaper.
-	if restore, err := n.window.InstallVerifier(testVerifier(t), 1000, stopTestSalt); err == nil {
+	if restore, err := n.window.installVerifier(1, testVerifier(t), 1000, stopTestSalt); err == nil {
 		restore()
-		t.Error("InstallVerifier after Stop succeeded, want an error")
+		t.Error("installVerifier after Stop succeeded, want an error")
 	}
 	if armed := fake.Armed(); len(armed) != 0 {
 		t.Errorf("armed after the calls: %v", armed)
