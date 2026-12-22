@@ -100,9 +100,12 @@ type DelayReportData struct {
 }
 
 // invokeDecodeStatusError is a malformed InvokeRequest field with the
-// status matter.js answers it with: a wrong type is a
-// ValidationDatatypeMismatchError (InvalidAction), a value outside the
-// field's range a ValidationError (ConstraintError).
+// status matter.js answers it with: a wrong type ends the decode with an
+// UnexpectedDataError, which carries no status, so the answer is Failure
+// (packages/types/src/tlv/TlvObject.ts:206-207, TlvNumber.ts:125-131,
+// packages/protocol/src/interaction/InteractionMessenger.ts:447-474 at
+// effbe2151); a value outside the field's range is a ValidationError
+// (ConstraintError).
 type invokeDecodeStatusError struct {
 	msg    string
 	status contract.Status
@@ -119,7 +122,7 @@ func readDelayReportData(dec *tlv.Decoder, el tlv.Element) (*DelayReportData, er
 		if el.IsContainer {
 			_ = skipContainer(dec)
 		}
-		return nil, invokeDecodeStatusError{"im: invalid InvokeRequest: DelayReportData not a structure", contract.StatusInvalidAction}
+		return nil, invokeDecodeStatusError{"im: invalid InvokeRequest: DelayReportData not a structure", contract.StatusFailure}
 	}
 	out := &DelayReportData{}
 	var later laterErrors
@@ -143,7 +146,7 @@ func readDelayReportData(dec *tlv.Decoder, el tlv.Element) (*DelayReportData, er
 			continue
 		}
 		if f.Type < tlv.TypeUnsignedInt1 || f.Type > tlv.TypeUnsignedInt8 {
-			return nil, invokeDecodeStatusError{"im: invalid InvokeRequest: DelayReportData field is not an unsigned integer", contract.StatusInvalidAction}
+			return nil, invokeDecodeStatusError{"im: invalid InvokeRequest: DelayReportData field is not an unsigned integer", contract.StatusFailure}
 		}
 		if f.Uint > 0xFFFF {
 			_ = later.keep(invokeDecodeStatusError{"im: invalid InvokeRequest: DelayReportData field exceeds uint16", contract.StatusConstraintError})

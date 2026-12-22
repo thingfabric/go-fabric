@@ -2412,7 +2412,8 @@ random jitter below DelayJitterWindowMs (`InteractionServer #deferReports`,
 matter.js's own CHIP test support for TC-IDM-1.5
 (`support/chip-testing/test/core/IDM.test.ts`). go-fabric decodes and
 validates the field the same way (`im.UnmarshalInvokeRequestTLV`: a wrong
-type InvalidAction, a value above uint16 ConstraintError) and always
+type Failure, `TlvObject.ts:206-207` and `InteractionMessenger.ts:447-474` at
+`effbe2151`; a value above uint16 ConstraintError) and always
 defers: `Bridge.deferReportsFor` before dispatch, `Manager.DeferReports` /
 `Subscription.DeferReports` with matter.js's rules (a running deferral only
 shortened, none past the send interval less 50 ms, a critical event not
