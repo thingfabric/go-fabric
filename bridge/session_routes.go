@@ -58,7 +58,9 @@ type sessionRoutes struct {
 	// mu serialises the session-route bindings with the
 	// per-connection session counts and handshake holds they keep
 	// ([sessionRoutes.bind], [sessionRoutes.unbind]). It is a leaf lock:
-	// nothing of the Bridge and no port is called under it.
+	// nothing of the Bridge and no port is called under it but the two
+	// notes to a connection ([sessionTrafficNoter], [sessionsEndedNoter]),
+	// which are told in the order the bindings changed.
 	mu sync.Mutex
 }
 

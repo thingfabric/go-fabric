@@ -20,7 +20,9 @@ import (
 //
 // The factory MUST return a fully-configured PaseAdapter (PBKDF
 // params + random source + onSessionEstablished callback already
-// wired) — the provider only handles the per-exchange isolation.
+// wired) — the provider only handles the per-exchange isolation. It runs
+// under the provider's lock: it must not call the provider, nor block, as
+// every other handshake's Resolve waits for it.
 //
 // Memory model: every Resolve stamps the entry's `lastTouched` so
 // stale entries (no Resolve hit within `ttl`) get reaped by the
@@ -78,7 +80,7 @@ func NewPerExchangePaseProvider(factory func() *PaseAdapter) *PerExchangePasePro
 // datagrams of the SAME active window across retransmits.
 //
 // 60 s hard timeout per Matter §4.13.1.7: every new exchange starts a
-// 60 s timer that calls Forget(key) on expiry. Mirrors
+// 60 s timer that ends its entry on expiry. Mirrors
 // matter.js PaseServer.ts:37 `PASE_PAIRING_TIMEOUT = Seconds(60)`.
 func (p *PerExchangePaseProvider) Resolve(key HandshakeKey) PaseHandler {
 	p.mu.Lock()
@@ -94,16 +96,12 @@ func (p *PerExchangePaseProvider) Resolve(key HandshakeKey) PaseHandler {
 	if a == nil {
 		return nil
 	}
-	eid := key // capture for closure
-	// Enforce 60 s per-exchange hard timeout per Matter §4.13.1.7.
-	expireTimer := p.clock.Load().AfterFunc(60*time.Second, func() {
-		p.Forget(eid)
-	})
-	p.entries[key] = &paseEntry{
-		adapter:     a,
-		lastTouched: p.clock.Load().Now(),
-		expireTimer: expireTimer,
-	}
+	e := &paseEntry{adapter: a, lastTouched: p.clock.Load().Now()}
+	// Enforce 60 s per-exchange hard timeout per Matter §4.13.1.7. The timer
+	// ends the entry it was started for: one that fired while the entry left
+	// must not take the next handshake under the key.
+	e.expireTimer = p.clock.Load().AfterFunc(60*time.Second, func() { p.forget(key, e) })
+	p.entries[key] = e
 	return a
 }
 
@@ -112,15 +110,22 @@ func (p *PerExchangePaseProvider) Resolve(key HandshakeKey) PaseHandler {
 // post-Pake3 hook when they want immediate cleanup; production
 // daemons typically rely on the TTL reaper instead.
 // Also cancels the entry's 60 s hard-timeout timer.
-func (p *PerExchangePaseProvider) Forget(key HandshakeKey) {
+func (p *PerExchangePaseProvider) Forget(key HandshakeKey) { p.forget(key, nil) }
+
+// forget removes key's entry; with only set, while it is that entry.
+func (p *PerExchangePaseProvider) forget(key HandshakeKey, only *paseEntry) {
 	p.mu.Lock()
 	e := p.entries[key]
+	if e == nil || (only != nil && e != only) {
+		p.mu.Unlock()
+		return
+	}
 	delete(p.entries, key)
 	p.mu.Unlock()
-	if e != nil && e.expireTimer != nil {
+	if e.expireTimer != nil {
 		e.expireTimer.Stop()
 	}
-	if e != nil && e.adapter != nil {
+	if e.adapter != nil {
 		e.adapter.dropped() // [PaseAdapter.dropped]
 	}
 }
@@ -167,12 +172,14 @@ func (p *PerExchangePaseProvider) StartReaper(parent context.Context, interval, 
 	if interval <= 0 || ttl <= 0 {
 		return
 	}
-	p.Stop() // cancel any prior reaper
-
 	ctx, cancel := context.WithCancel(parent)
 	p.mu.Lock()
+	prev := p.cancel
 	p.cancel = cancel
 	p.mu.Unlock()
+	if prev != nil {
+		prev() // taken in the same step: of two calls at once neither reaper is lost to Stop
+	}
 
 	p.reaperWG.Go(func() {
 		t := p.clock.Load().NewTicker(interval)

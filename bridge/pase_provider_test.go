@@ -5,11 +5,14 @@ package bridge
 
 import (
 	"context"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
@@ -238,4 +241,63 @@ func TestStartReaperRefusesNonPositiveDurations(t *testing.T) {
 			t.Fatalf("Active = %d after StartReaper with non-positive durations, want 1", got)
 		}
 	})
+}
+
+// firedTimers keeps the function of every one-shot timer armed on it, for a
+// test to run as a timer that had fired already.
+type firedTimers struct {
+	*clocktest.Fake
+	fns []func()
+}
+
+func (c *firedTimers) AfterFunc(d time.Duration, fn func()) clock.Timer {
+	c.fns = append(c.fns, fn)
+	return c.Fake.AfterFunc(d, fn)
+}
+
+// TestPerExchangePaseProvider_StaleTimerSparesTheNextHandshake: a 60 s timer
+// that fired while its entry was forgotten does not end the handshake that
+// started under the same key since.
+func TestPerExchangePaseProvider_StaleTimerSparesTheNextHandshake(t *testing.T) {
+	t.Parallel()
+	clk := &firedTimers{Fake: clocktest.New(time.UnixMilli(1_700_000_000_000))}
+	p := NewPerExchangePaseProvider(func() *PaseAdapter { return NewPaseAdapter(nil) })
+	p.SetClock(clk)
+	p.Resolve(onExchange(1))
+	p.Forget(onExchange(1))
+	next := p.Resolve(onExchange(1))
+	clk.fns[0]()
+	if got := p.Resolve(onExchange(1)); got != next {
+		t.Error("the first handshake's timer ended the second")
+	}
+	clk.fns[1]()
+	if n := p.Active(); n != 0 {
+		t.Errorf("Active = %d after the entry's own timer, want 0", n)
+	}
+}
+
+// TestPerExchangePaseProvider_ConcurrentStartReapers: of reapers started at
+// once each but one is cancelled, so Stop returns.
+func TestPerExchangePaseProvider_ConcurrentStartReapers(t *testing.T) {
+	t.Parallel()
+	for range 200 {
+		p := NewPerExchangePaseProvider(nil)
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		for range 4 {
+			wg.Go(func() {
+				<-start
+				p.StartReaper(context.Background(), time.Hour, time.Hour)
+			})
+		}
+		close(start)
+		wg.Wait()
+		stopped := make(chan struct{})
+		go func() { p.Stop(); close(stopped) }()
+		select {
+		case <-stopped:
+		case <-time.After(5 * time.Second):
+			t.Fatal("Stop waits for a reaper nobody can cancel")
+		}
+	}
 }
