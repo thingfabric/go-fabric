@@ -253,7 +253,7 @@ func enumUndefined(e *spec.Enum, v uint64) bool {
 
 // checkBitConformance refuses a value that sets a bit, or any bit of a
 // multi-bit member, whose conformance the instance's features leave no room
-// for. A bit has no record around it, so a conformance naming something only
+// for. It is judged on the features alone: a conformance naming something only
 // a record decides (an attribute, an unknown name) leaves it unjudged, as
 // one nobody can read does; a clear bit is never judged: a bit's conformance
 // says whether it may be set, never that it must be. The refusal is

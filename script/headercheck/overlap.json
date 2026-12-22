@@ -686,15 +686,6 @@
     "windows": "f64dd3e3"
    }
   ],
-  "cluster/specserver/field_conformance.go": [
-   {
-    "hash": "4c8ef2e87ff07054",
-    "words": 10,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
-    "windows": "4c8ef2e8"
-   }
-  ],
   "cluster/specserver/value_patcher_parity_matterjs_test.go": [
    {
     "hash": "49e8a40dc2584d70",
@@ -3478,15 +3469,6 @@
     "windows": "dbf2e90acc6a6ca6"
    }
   ],
-  "cluster/specserver/bound_expr.go": [
-   {
-    "hash": "40a16edf6293ea6d",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/model/src/aspects/Constraint.ts",
-    "windows": "49840f18d1700003"
-   }
-  ],
   "cluster/specserver/fabric_scope.go": [
    {
     "hash": "d2897d7d0957ec65",
@@ -3512,11 +3494,11 @@
     "windows": "0548458e1362ed0b"
    },
    {
-    "hash": "27f87e4c8ac9225c",
-    "words": 8,
+    "hash": "1d42eb54e561b1ad",
+    "words": 7,
     "source": "matter.js",
     "file": "packages/node/src/behavior/state/validation/ValueValidator.ts",
-    "windows": "1d42eb5449ca85cf"
+    "windows": "1d42eb54"
    }
   ],
   "cluster/specserver/write.go": [
@@ -3533,20 +3515,6 @@
     "source": "matter.js",
     "file": "packages/node/src/behavior/state/validation/ValueValidator.ts",
     "windows": "648c93a9583a4d7a"
-   },
-   {
-    "hash": "dd17cd770e890cb6",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/state/validation/ValueValidator.ts",
-    "windows": "e2aeabea84405df1"
-   },
-   {
-    "hash": "62cfa00d161cd36b",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/model/src/logic/definition-validation/ValueValidator.ts",
-    "windows": "62cfa00d"
    }
   ],
   "controller/client/certificate_update_parity_matterjs_test.go": [
@@ -5083,18 +5051,18 @@
   ],
   "cluster/specserver/field_conformance.go": [
    {
-    "hash": "29e13ab0aed7664a",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
-    "windows": "0a5ce8f40fb15db0"
-   },
-   {
     "hash": "88b712bf995d5f3a",
     "words": 9,
     "source": "matter.js",
     "file": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
     "windows": "9c76ce83752f5ad82b391bfbceb483a8"
+   },
+   {
+    "hash": "29e13ab0aed7664a",
+    "words": 7,
+    "source": "matter.js",
+    "file": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
+    "windows": "0a5ce8f40fb15db0"
    },
    {
     "hash": "a701461516c570f8",

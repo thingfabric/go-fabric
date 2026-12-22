@@ -17,10 +17,10 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// The branches of the conformance judge, the response check and the
-// default patcher that the ported matter.js tables do not reach: features
-// on either side, element names, malformed nodes, values of other
-// shapes.
+// The branches of the conformance judge, the response check and the default
+// patcher that the tables of conformance_parity_matterjs_test.go do not
+// reach: features on either side, element names, malformed nodes, values of
+// other shapes.
 
 var ctDef = &spec.Cluster{
 	ID: 0xFFF1FC0B, Name: "CT", Revision: 2,

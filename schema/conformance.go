@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/model/src/aspects/Conformance.ts (matter.js) — the order of its steps is the behaviour, held by TestConformanceApplicabilityParityMatterJS.
+
 package schema
 
 import "slices"
@@ -152,9 +154,11 @@ func (c Conformance) IsMandatory() bool {
 // IsDisallowed reports a bare "X".
 func (c Conformance) IsDisallowed() bool { return c.Op == ConfDisallowed }
 
-// Applicability mirrors Conformance.applicabilityFor (computeApplicability
-// in packages/model/src/aspects/Conformance.ts) for a server: deprecated
-// and obsolete terms are disallowed.
+// Applicability is what the expression makes of its element for a server; a
+// term that deprecates or retires the element disallows it. With the
+// functions below it is a port of matter.js
+// packages/model/src/aspects/Conformance.ts (applicabilityFor,
+// computeApplicability).
 func (c Conformance) Applicability(ctx FeatureContext) Applicability {
 	return c.applicability(ctx, false)
 }

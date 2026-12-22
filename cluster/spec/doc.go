@@ -26,7 +26,9 @@
 //     the conformance of every element as matter.js's AST, access, quality
 //     and constraint.
 //   - [CheckFeatures] and [Context]: a feature selection judged against the
-//     definition's conformances ([schema.Conformance.Applicability]).
+//     definition's conformances ([schema.Conformance.Applicability]); in parts
+//     a port of matter.js
+//     packages/model/src/logic/cluster-variance/IllegalFeatureCombinations.ts.
 //   - The TLV codecs generated structs are built from ([Node], the Put* and
 //     Decode* helpers, [Nullable]), the JSON form ([EncodeJSON]) and the
 //     registry ([Register], [DecodeRequest]) the bridge decodes generated

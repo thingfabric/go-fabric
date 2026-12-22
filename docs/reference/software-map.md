@@ -116,7 +116,7 @@ flowchart TD
   L8 -->|33| L6
   L8 -->|10| L5
   L8 -->|10| L4
-  L8 -->|179| L3
+  L8 -->|180| L3
   L8 -->|14| L2
   L8 -->|17| L1
   L8 -->|38| L0
@@ -139,10 +139,10 @@ flowchart TD
   L5 -->|17| L0
   L4 -->|289| L3
   L4 -->|14| L2
-  L4 -->|125| L0
+  L4 -->|126| L0
   L3 -->|23| L2
   L3 -->|13| L1
-  L3 -->|471| L0
+  L3 -->|472| L0
   L2 -->|7| L1
   L2 -->|40| L0
   L1 -->|13| L0
@@ -330,7 +330,7 @@ flowchart TD
 | `client/jcm` | Package jcm is the trust verification of Joint Commissioning (JCM), as far as both of its roles need it. |
 | `client/peer` | Package peer is the controller's view of the nodes on its fabrics: a \[Set\] of \[Peer\]s, each with its \[Descriptor\], its sessions, the connection process that establishes a CASE session when none is live, and the address monitor that follows the node's operational address (ADR 0020, stage 1). |
 | `cluster` | Package cluster contains Matter cluster server implementations that the bridge attaches to assembled endpoints. |
-| `cluster/spec` | Package spec is the model vocabulary of the generated cluster definitions: the types a generated definition is made of, their conformance, the TLV and JSON codecs built from them, the value forms and the status a server spells a wire status with. |
+| `cluster/spec` | Package spec is the model vocabulary of the generated cluster definitions: the types a generated definition is made of, their conformance (package schema's), the TLV and JSON codecs built from them, the value forms and the status a server spells a wire status with. |
 | `cluster/spec/accesscontrol` | Package accesscontrol is the generated definition of the Matter AccessControl cluster (0x001F, revision 3), from the matter.js model at effbe21 (Matter 1.6.1). |
 | `cluster/spec/accountlogin` | Package accountlogin is the generated definition of the Matter AccountLogin cluster (0x050E, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
 | `cluster/spec/actions` | Package actions is the generated definition of the Matter Actions cluster (0x0025, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
@@ -489,7 +489,7 @@ flowchart TD
 | `internal/surfaceseam` | Package surfaceseam carries the one-way seam through which the surface/surfacetest support package gives a surface.Policies value a controller profile the register (notes/parity/controller\_profiles.md) does not list. |
 | `internal/tracing` | Package tracing is the module's side of the tracing port (\[contract.Tracer\], concept v16): a \[Port\] each component holds, which costs a nil check and nothing else when no tracer is attached (rule T5), and the context rule of every span it begins (rule T2): of the context the tracer hands back only the values count, and a module request value is always the module's (\[hostcall.WithHostValues\]). |
 | `internal/valuejson` | Package valuejson renders a decoded TLV value as JSON in matterjs-server's forms — the decode half of controller/client's JSON codec (client.DecodeJSON), shared with the node facade (node.AttributeValue.JSON, node.Event.JSON) so a node and a controller render one value alike. |
-| `internal/vocabseam` | Package vocabseam carries the one-way seam through which the server runtime, cluster/specserver, reaches the unexported helpers of the model vocabulary, cluster/spec, that it shares with it (ADR 0033 decision 6): the held type of a relaxed constraint, the stored form of a value, the operands of a conformance node, the element-id check of a definition, the features-only view of a context and the probe of a Nullable. |
+| `internal/vocabseam` | Package vocabseam carries the one-way seam through which the server runtime, cluster/specserver, reaches the unexported helpers of the model vocabulary, cluster/spec, that it shares with it (ADR 0033 decision 6): the held type of a relaxed constraint, the stored form of a value, the element-id check of a definition, the features-only view of a context and the probe of a Nullable. |
 | `internal/wrapseam` | Package wrapseam carries the one-way seam through which a typed server — the generated &lt;cluster&gt;def.Server — is bound to the cluster server it types: by the device's typed accessors (device.ServerOf and the accessor of each declared cluster), by a generated declaration's hooks, and by this module's tests. |
 | `surface` | Package surface holds the served surface of a node as a value, and the policies that decide it (concept v11, ADR 0030 "The served surface is a value under policies"). |
 | `thread/brdiscovery` | Package brdiscovery is a passive registry of the Thread border routers on the LAN, discovered over DNS-SD: a port of matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts at effbe2151 for the fields a network topology needs. |

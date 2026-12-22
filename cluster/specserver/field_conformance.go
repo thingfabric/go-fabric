@@ -596,21 +596,17 @@ func (i *Elements) checkFieldConformance(where string, s *spec.Struct, rv reflec
 	return i.checkFields(where, s, rv, scope, nil)
 }
 
-// checkFields judges each field of the struct value rv in turn — its
-// conformance with the struct as the record, then, with value set, its
-// value (value(f)) — and then the choice groups' counts. Each error goes
-// to scope.reject: the first ends the check, unless scope collects them.
-// Mirrors matter.js
-// packages/node/src/behavior/state/validation/ValueValidator.ts:375-453
-// (createStructValidator: each member's validator in turn, its error
-// rejected :422-426, then the choices :429-449) over conformance.ts:20-58
-// (createConformanceValidator: the member's conformance, its error
-// rejected :44-52, then its value :54-56) at effbe2151 — with one
-// difference: matter.js throws a choice error (:432-438, :441-448), so
-// the first failing choice group ends the struct's check even with a
-// collector, while a collecting scope here records every failing group,
-// by name. The status is the same: the choices come after every field in
-// both, and the first error decides.
+// checkFields judges the struct value rv of s: of each field first whether it
+// may and must be there, with the struct as the record, and then, with value
+// set, its value; after the fields the counts of the choice groups, by name.
+// Each error goes to scope.reject: the first ends the check, unless scope
+// collects them.
+//
+// The order is matter.js's (packages/node/src/behavior/state/validation/ValueValidator.ts:375-453
+// at effbe2151). It throws the error of a choice group, so its first failing
+// group ends the struct's check even where errors are collected; a
+// collecting scope here gets every group's. The status is the same, since
+// the first error decides it.
 func (i *Elements) checkFields(where string, s *spec.Struct, rv reflect.Value, scope nameScope, value func(f *spec.Field) error) error {
 	rec := &confRecord{fields: s, value: rv, choices: map[string]*choiceGroup{}, scope: scope}
 	for fi := range s.Fields {
@@ -640,27 +636,21 @@ func (i *Elements) checkFields(where string, s *spec.Struct, rv reflect.Value, s
 	return nil
 }
 
-// CheckConformance holds the value of attrID to its type and constraint
-// and every struct field it carries — in the attribute's own struct, a
-// list's entries, a nested struct — to the field's conformance, with the
-// struct as the record a name resolves in (a sibling field, else an
-// attribute of the cluster through peers), the selected features and the
-// cluster's revision: a field the conformance requires and the value
-// leaves out, one it does not allow and the value carries, an enum value
-// whose conformance does not allow it or that the enum does not define,
-// and a choice group with too few or too many fields are refused with
-// CONSTRAINT_ERROR ([ErrConformance], [ErrEnumValueConformance],
-// [ErrUnknownEnumValue]). A [Server] calls it for a controller's write;
-// a self-held server may call it where it takes a struct.
+// CheckConformance holds the value of attrID to its type and constraint, and
+// every struct field it carries — in the attribute's own struct, a list's
+// entries, a nested struct — to the field's conformance. The struct is the
+// record a name resolves in: a sibling field, else an attribute of the
+// cluster through peers. Refused with CONSTRAINT_ERROR are a field the
+// conformance requires and the value leaves out, one it does not allow, an
+// enum value it does not allow or the enum does not define, and a choice
+// group with too few or too many fields ([ErrConformance],
+// [ErrEnumValueConformance], [ErrUnknownEnumValue]). A [Server] calls it for
+// a controller's write; a self-held server may call it where it takes a
+// struct.
 //
-// Mirrors matter.js
-// packages/node/src/behavior/state/validation/ValueValidator.ts:375-453
-// (createStructValidator) over conformance.ts:20-58
-// (createConformanceValidator) and conformance-compiler.ts:86-219
-// (astToFunction), :762-862 (addEnumMemberValidation, the conformance of
-// an enum's defined values); a value the enum does not define is refused
-// by createEnumValidator (state/validation/ValueValidator.ts:162-185) at
-// effbe2151.
+// Mirrors matter.js packages/node/src/behavior/state/validation/ValueValidator.ts:162-185
+// (enum values) and packages/node/src/behavior/state/validation/ValueValidator.ts:375-453
+// (struct members) at effbe2151.
 func (i *Elements) CheckConformance(attrID datatype.AttributeID, value any, peers Siblings) error {
 	a := i.def.Attribute(attrID)
 	if a == nil || value == nil {
@@ -671,30 +661,22 @@ func (i *Elements) CheckConformance(attrID datatype.AttributeID, value any, peer
 	return err
 }
 
-// checkResponse judges the presence of the response's fields a handler
-// returned by their conformance — with the request resolving the name of
-// the request command ("TestRequest.Enable"), the cluster's attributes a
-// name the response does not hold — and answers a failure FAILURE: a field
-// mandatory by the request left out, one the conformance does not allow
-// present. Mirrors matter.js
-// packages/node/src/node/integration/ProtocolService.ts:603-624
-// (validateCommandPayload), :700-703 (outerResolve: the request by the
-// request command's name) and :710-726 at effbe2151 (a response validation
-// error is a FailureError).
+// checkResponse judges whether the fields of the response a handler returned
+// are the ones their conformance asks for, and answers a failure FAILURE. The
+// name of the request command is its fields ("TestRequest.Enable"); a name
+// the response does not have is an attribute's. No response — nil, or a nil
+// pointer — is one without fields. Mirrors matter.js
+// packages/node/src/node/integration/ProtocolService.ts:603-624 and
+// packages/node/src/node/integration/ProtocolService.ts:700-726 at effbe2151.
 //
-// The fields' types, constraints and enum values, and the structs nested
-// in the response, are not judged here: the module's servers answer what
-// matter.js's behaviors answer, and some of it the response schema
-// refuses — DoorLock echoes an index out of range with its constraint
-// switched off (GetWeekDayScheduleResponse, DoorLockServer.ts:704-707) and answers a cluster status code in the
-// global status enum (SetCredentialResponse DUPLICATE, :441). An absent
-// response — nil, or a nil pointer — is judged as one without fields, so
-// a mandatory field is missing and the command answers FAILURE: matter.js
-// validates `data ?? {}` for the response too (Mirrors matter.js
-// packages/node/src/node/integration/ProtocolService.ts:617-618, :711-726
-// at effbe2151, completeResponse; F-b25ed960-30). A payload in neither the
-// definition's generated form nor a declared one ([payloadValue]) is not
-// judged.
+// The fields' types, constraints and enum values, and the structs nested in
+// the response, are not judged: the module's servers answer what matter.js's
+// behaviors answer, and the response schema refuses some of it — DoorLock
+// echoes an index out of range (packages/node/src/behaviors/door-lock/DoorLockServer.ts:704-707)
+// and puts a cluster status code into the global status enum
+// (packages/node/src/behaviors/door-lock/DoorLockServer.ts:441, at effbe2151). A
+// payload in neither the definition's generated form nor a declared one
+// ([payloadValue]) is not judged.
 func (i *Elements) checkResponse(cmdID datatype.CommandID, request, response any, peers Siblings, write im.CommandFieldsWriter) error {
 	req := i.def.Command(cmdID, spec.Request)
 	if req == nil {

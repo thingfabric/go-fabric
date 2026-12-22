@@ -170,8 +170,8 @@ func applyExact(op spec.BoundOp, l, r *big.Rat) (*big.Rat, bool) {
 }
 
 // ratOf is a numeric value as an exact rational: an integer of any width
-// exactly, a float as the binary value it holds; NaN, an infinity and a
-// value that is no number have none.
+// exactly, a float as the binary value it holds; false for NaN, for an
+// infinity and for anything but a number.
 func ratOf(v any) (*big.Rat, bool) {
 	v = specbase.Underlying(v)
 	if n, ok := asInt(v); ok {
