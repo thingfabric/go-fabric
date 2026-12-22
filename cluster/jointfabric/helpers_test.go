@@ -25,6 +25,7 @@ import (
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -205,7 +206,7 @@ func (r *fakeReach) SignVIDVerification(_ context.Context, _ jfadef.Peer, fabric
 	if err != nil {
 		return opcreds.SignVidVerificationResponse{}, nil, err
 	}
-	tbs, err := jcm.ToBeSigned(fabricIndex, challenge, att, rcac.PublicKey, r.f.fabricID, r.f.vendorID)
+	tbs, err := attestation.VendorBinding{RootPublicKey: rcac.PublicKey, FabricID: r.f.fabricID, VendorID: r.f.vendorID}.ToBeSigned(challenge, att, fabricIndex, nil)
 	if err != nil {
 		return opcreds.SignVidVerificationResponse{}, nil, err
 	}

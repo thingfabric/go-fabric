@@ -64,7 +64,7 @@ func TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID(t *testing.T) {
 	if len(closed) != 1 || closed[0] != stake.ID {
 		t.Fatalf("onSessionClose calls = %v, want [%d] — the displaced session never fired the close cascade", closed, stake.ID)
 	}
-	if _, err := first.session.Encrypt(&message.Header{}, 0, []byte{0x01}); err == nil {
+	if _, err := first.session.Encrypt(&message.Header{}, []byte{0x01}); err == nil {
 		t.Error("displaced session still encrypts — its key material was never zeroised")
 	}
 	got, err := m.Get(stake.ID)
@@ -102,7 +102,7 @@ func TestOpenFromPaseWithID_ClosesSessionOccupyingTheID(t *testing.T) {
 	if len(closed) != 1 || closed[0] != stake.ID {
 		t.Fatalf("onSessionClose calls = %v, want [%d]", closed, stake.ID)
 	}
-	if _, err := occupant.session.Encrypt(&message.Header{}, 0, []byte{0x01}); err == nil {
+	if _, err := occupant.session.Encrypt(&message.Header{}, []byte{0x01}); err == nil {
 		t.Error("displaced session still encrypts — its key material was never zeroised")
 	}
 }

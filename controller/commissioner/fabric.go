@@ -96,11 +96,7 @@ type Fabric struct {
 	RootNodeID   datatype.NodeID
 	RootVendorID datatype.VendorID
 	IPK          []byte
-	// Label is the fabric label the fabric was built with; read the
-	// current one with [Fabric.CurrentLabel] once [Fabric.SetLabel] may
-	// run.
-	Label       string
-	FabricIndex datatype.FabricIndex
+	FabricIndex  datatype.FabricIndex
 	// CA is the authority that issues the fabric's NOCs.
 	CA *ca.CA
 
@@ -109,10 +105,12 @@ type Fabric struct {
 	// when FabricConfig.OperationalSigner keeps it; Identity.Signer is
 	// key then, and fabricRecord persists it from here.
 	key *ecdsa.PrivateKey
-	// labelMu guards Label against SetLabel; setLabelMu serialises
+	// label is the fabric label ([Fabric.CurrentLabel]). labelMu guards it
+	// against SetLabel; setLabelMu serialises
 	// SetLabel across its save, so CurrentLabel never waits for the store
 	// (review II, R2-P6-conc-1858). store is FabricConfig.Store, where
 	// SetLabel saves.
+	label      string
 	labelMu    sync.RWMutex
 	setLabelMu sync.Mutex
 	store      ca.FabricStore
@@ -198,7 +196,7 @@ func saveCutLabel(ctx context.Context, store ca.FabricStore, rec ca.FabricRecord
 func (f *Fabric) CurrentLabel() string {
 	f.labelMu.RLock()
 	defer f.labelMu.RUnlock()
-	return f.Label
+	return f.label
 }
 
 // SetLabel sets the fabric's label and saves the fabric record when it
@@ -232,7 +230,7 @@ func (f *Fabric) SetLabel(ctx context.Context, label string) error {
 		}
 	}
 	f.labelMu.Lock()
-	f.Label = label
+	f.label = label
 	f.labelMu.Unlock()
 	return nil
 }
@@ -554,7 +552,7 @@ func buildFabric(c *ca.CA, cfg FabricConfig, ipk []byte, key *ecdsa.PrivateKey, 
 		RootNodeID:   cfg.RootNodeID,
 		RootVendorID: cfg.VendorID,
 		IPK:          append([]byte(nil), ipk...),
-		Label:        cfg.Label,
+		label:        cfg.Label,
 		FabricIndex:  cfg.FabricIndex,
 		CA:           c,
 	}, nil

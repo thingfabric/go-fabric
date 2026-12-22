@@ -215,7 +215,7 @@ func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) error {
 	// The bridge owns the sessions: a revoke of its window closes the
 	// PASE sessions, whether or not the host wired a [PaseSessionCloser]
 	// (pase_close.go).
-	w.setSessionOwner(b.closePASESessionsOnRevoke, b.closePASESessionOfWindow)
+	w.setSessionOwner(b.closePASESessionsOnRevoke, b.closePASESessionsOf)
 	// A window that opens, times out, is revoked or ends with a
 	// commissioning changes WindowStatus, AdminFabricIndex and
 	// AdminVendorId; subscribers learn of it like of any attribute change

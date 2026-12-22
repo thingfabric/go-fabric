@@ -52,11 +52,11 @@ func TestOpenFromSigmaAsInitiator_TalksToResponderSession(t *testing.T) {
 		t.Helper()
 		var hdr message.Header
 		hdr.SessionID = 0x1
-		out, err := from.Encrypt(&hdr, 0, payload)
+		out, err := from.Encrypt(&hdr, payload)
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, _, err := to.Decrypt(&hdr, 0, out.Ciphertext)
+		got, _, err := to.Decrypt(&hdr, out.Ciphertext)
 		if err != nil {
 			t.Fatalf("decrypt: %v", err)
 		}

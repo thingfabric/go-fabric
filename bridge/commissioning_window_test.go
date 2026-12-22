@@ -29,9 +29,9 @@ type fakePaseSessionCloser struct {
 	err   error
 }
 
-func (f *fakePaseSessionCloser) ClosePaseSessions(_ context.Context) error {
+func (f *fakePaseSessionCloser) ClosePaseSessions(context.Context, bridge.PaseSessionScope) ([]datatype.SessionID, error) {
 	f.calls.Add(1)
-	return f.err
+	return nil, f.err
 }
 
 // ─── CommissioningWindow unit tests ──────────────────────────────────────────
@@ -200,7 +200,7 @@ func TestCommissioningWindow_TransitionHook_CalledOnOpenAndRevoke(t *testing.T) 
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
 	var count atomic.Int32
-	w.OnTransition(func() { count.Add(1) })
+	w.OnTransition(func(bridge.WindowState) { count.Add(1) })
 
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
@@ -225,15 +225,15 @@ func TestCommissioningWindow_OnTransitionAddsAndContainsPanics(t *testing.T) {
 	w := bridge.NewDisarmedWindowForTest()
 	var mu sync.Mutex
 	var got []string
-	record := func(s string) func() {
-		return func() {
+	record := func(s string) func(bridge.WindowState) {
+		return func(bridge.WindowState) {
 			mu.Lock()
 			got = append(got, s)
 			mu.Unlock()
 		}
 	}
 	w.OnTransition(record("first"))
-	w.OnTransition(func() { panic("transition") })
+	w.OnTransition(func(bridge.WindowState) { panic("transition") })
 	stop := w.OnTransition(record("second"))
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
 		t.Fatalf("OpenWindow: %v", err)
@@ -310,7 +310,7 @@ func TestCommissioningWindowOpener_SecondOpen_ReturnsAlreadyOpen(t *testing.T) {
 // ─── FailSafeExpirer ─────────────────────────────────────────
 
 // TestCommissioningWindow_RevokeWindow_DisarmsFailSafe: RevokeWindow
-// expires the PASE-armed fail-safe through the expirer (Matter §11.19.7.3
+// expires the PASE-armed fail-safe through the expirer (Matter §11.19.8.3
 // step 1; owner decision 42), unconditionally and before the window-state
 // check, and never through a zero-second arm.
 func TestCommissioningWindow_RevokeWindow_DisarmsFailSafe(t *testing.T) {
@@ -387,7 +387,7 @@ func TestCommissioningWindow_OpenAfterRevoke_NotBusy(t *testing.T) {
 
 // TestCommissioningWindow_PaseSessionCloser_CalledOnRevoke verifies that the
 // PaseSessionCloser is invoked on RevokeWindow regardless of whether the
-// window is open — per Matter §11.19.7.3 step 1.
+// window is open — per Matter §11.19.8.3 step 1.
 func TestCommissioningWindow_PaseSessionCloser_CalledOnRevoke(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
@@ -411,7 +411,7 @@ func TestCommissioningWindow_PaseSessionCloser_CalledOnRevoke(t *testing.T) {
 
 // TestCommissioningWindow_PaseSessionCloser_CalledOnRevokeEvenWhenClosed
 // verifies that ClosePaseSessions is called even when no commissioning window
-// is open — §11.19.7.3 step 1 is unconditional.
+// is open — §11.19.8.3 step 1 is unconditional.
 func TestCommissioningWindow_PaseSessionCloser_CalledOnRevokeEvenWhenClosed(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
@@ -716,7 +716,7 @@ func TestCommissioningWindow_FabricRemovedClearsTheAdminFabric(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
 	var fired atomic.Int32
-	w.OnTransition(func() { fired.Add(1) })
+	w.OnTransition(func(bridge.WindowState) { fired.Add(1) })
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600, AdminFabricIndex: 2, AdminVendorID: 0xFFF1,
 	}); err != nil {

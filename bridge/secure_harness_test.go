@@ -248,7 +248,7 @@ func (h *secureHarness) exchangeOn(xid datatype.ExchangeID, opcode uint8, payloa
 	}
 	plain := append(headerBytes(proto), payload...)
 	hdr := message.Header{SessionID: harnessLocalSessionID}
-	sealed, err := h.peer.Encrypt(&hdr, securityFlagsByte(&hdr), plain)
+	sealed, err := h.peer.Encrypt(&hdr, plain)
 	if err != nil {
 		h.t.Fatalf("controller Encrypt: %v", err)
 	}
@@ -274,7 +274,7 @@ func (h *secureHarness) exchangeOn(xid datatype.ExchangeID, opcode uint8, payloa
 		if err != nil {
 			h.t.Fatalf("reply header: %v", err)
 		}
-		body, _, err := h.peer.Decrypt(&rhdr, securityFlagsByte(&rhdr), append([]byte(nil), buf[hdrLen:n]...))
+		body, _, err := h.peer.Decrypt(&rhdr, append([]byte(nil), buf[hdrLen:n]...))
 		if err != nil {
 			h.t.Fatalf("controller Decrypt: %v (%s)", err, strayDatagram(h.conn, src, h.bridge.LocalAddr(), buf[:n]))
 		}

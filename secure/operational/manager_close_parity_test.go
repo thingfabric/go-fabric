@@ -49,7 +49,7 @@ type closeRecorder struct {
 // wire installs all three hooks on m.
 func (r *closeRecorder) wire(m *Manager) {
 	m.SetGracefulCloseNotifier(func(sessionID datatype.SessionID, sess *channel.Session) {
-		_, err := sess.Encrypt(&message.Header{}, 0, []byte{0x01})
+		_, err := sess.Encrypt(&message.Header{}, []byte{0x01})
 		r.mu.Lock()
 		r.graceful = append(r.graceful, sessionID)
 		r.encryptOK = append(r.encryptOK, err == nil)
@@ -132,7 +132,7 @@ func TestReapIdle_NotifiesPeerBeforeKeyZeroise(t *testing.T) {
 	if n := m.Active(); n != 0 {
 		t.Errorf("Active() = %d, want 0 after reap", n)
 	}
-	if _, err := entry.session.Encrypt(&message.Header{}, 0, []byte{0x01}); err == nil {
+	if _, err := entry.session.Encrypt(&message.Header{}, []byte{0x01}); err == nil {
 		t.Error("Encrypt after reap succeeded — session keys were not zeroised")
 	}
 }
@@ -403,7 +403,7 @@ func TestCloseAllGraceful_DeadlinePastSkipsNotifications(t *testing.T) {
 	if len(closed) != 1 {
 		t.Errorf("onSessionClose calls = %v, want 1 — local teardown must complete", closed)
 	}
-	if _, err := entry.session.Encrypt(&message.Header{}, 0, []byte{0x01}); err == nil {
+	if _, err := entry.session.Encrypt(&message.Header{}, []byte{0x01}); err == nil {
 		t.Error("Encrypt after CloseAllGraceful succeeded — keys were not zeroised")
 	}
 }

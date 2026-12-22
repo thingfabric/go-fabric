@@ -316,6 +316,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/valueenc", min: 96, why: "#625: the two decoder-error returns of the one-element check are not reached by the tests; raised with P10S-test-7202"},
 	{pkg: "thingfabric.dev/go-fabric/internal/caseauth", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/aclrule", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/aclsubject", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/logring", min: 99},
 	{pkg: "thingfabric.dev/go-fabric/mdns", min: 95},
 	{

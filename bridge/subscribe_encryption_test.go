@@ -131,7 +131,7 @@ func TestSendUnsolicitedIM_EncryptedRoundTrip(t *testing.T) {
 		}
 
 		body := got[hdrLen:]
-		plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), body)
+		plain, _, err := peerSess.Decrypt(&hdr, body)
 		if err != nil {
 			t.Fatalf("peer.Decrypt: %v", err)
 		}

@@ -325,7 +325,9 @@ func TestLiveRegistry(t *testing.T) {
 	if err := n.Stop(ctx); err != nil {
 		t.Fatal(err)
 	}
-	lr.fabric.Label = "renamed"
+	if err := lr.fabric.SetLabel(ctx, "renamed"); err != nil {
+		t.Fatal(err)
+	}
 	alive := lr.hooks.count(&lr.hooks.alive)
 	if err := n.Start(ctx); err != nil {
 		t.Fatal(err)

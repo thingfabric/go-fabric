@@ -830,20 +830,9 @@ func (s *Subscription) takeEventsLocked(src EventSource) []im.EventReport {
 	s.eventsHaveReported = true
 	out := make([]im.EventReport, 0, len(records))
 	for _, rec := range records {
-		path := im.ConcreteEventPath{
-			HasEndpoint: true, HasCluster: true, HasEvent: true,
-			Endpoint: rec.Endpoint, Cluster: rec.Cluster, Event: rec.EventID,
+		if report := rec.Report(); s.selectsEvent(report.Path) {
+			out = append(out, report)
 		}
-		if !s.selectsEvent(path) {
-			continue
-		}
-		out = append(out, im.EventReport{
-			Path:      path,
-			Number:    rec.Number,
-			Priority:  rec.Priority,
-			Timestamp: rec.EpochMS,
-			Data:      im.AttributeValue{Value: rec.Payload},
-		})
 	}
 	return out
 }

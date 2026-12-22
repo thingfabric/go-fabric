@@ -191,7 +191,7 @@ func readEventReport(t *testing.T, peerConn deadlineConn, peerSess *channel.Sess
 		if err != nil {
 			t.Fatalf("UnmarshalHeader: %v", err)
 		}
-		plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), buf[hdrLen:n])
+		plain, _, err := peerSess.Decrypt(&hdr, buf[hdrLen:n])
 		if err != nil {
 			t.Fatalf("Decrypt: %v", err)
 		}

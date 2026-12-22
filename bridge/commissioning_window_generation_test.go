@@ -16,11 +16,10 @@ import (
 // generation.
 func openAdmin(t *testing.T, w *CommissioningWindow) uint64 {
 	t.Helper()
-	generation, err := w.openWindow(t.Context(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Discriminator: 0xABC})
-	if err != nil {
+	if err := w.OpenWindow(t.Context(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Discriminator: 0xABC}); err != nil {
 		t.Fatal(err)
 	}
-	return generation
+	return w.Snapshot().Generation
 }
 
 // TestLateEndOfAWindowLeavesTheNextOne: what is left to do to a window
@@ -151,7 +150,7 @@ func TestLockoutKeptByTheCapsCloseOnly(t *testing.T) {
 		b := newUnstartedBridge(t)
 		w := openedWindow(t, b)
 		w.setRestoreOf(w.Snapshot().Generation, func() { b.AttachPaseHandlerProvider(acceptor) })
-		stop := w.OnTransition(func() {
+		stop := w.OnTransition(func(WindowState) {
 			if !w.isOpen() {
 				if err := w.openOwnWindow(t.Context(), 0, true, nil); err != nil {
 					t.Error(err)

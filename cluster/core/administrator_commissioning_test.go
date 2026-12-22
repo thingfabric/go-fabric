@@ -451,36 +451,6 @@ func TestAdmComm_Invoke_OpenWindow_PASEReturnsPakeParameterError(t *testing.T) {
 	}
 }
 
-// TestAdmComm_Invoke_OpenWindow_CallerProvidedVendorIDWins guards the
-// explicit-caller path: when the controller-side caller pre-populates
-// AdminVendorID (test scenario, or alternative wiring), the resolver does
-// not overwrite it. This keeps the resolver strictly opt-in.
-func TestAdmComm_Invoke_OpenWindow_CallerProvidedVendorIDWins(t *testing.T) {
-	t.Parallel()
-	ac := newAdmComm()
-	ctrl := &fakeWindowController{}
-	ac.SetControllerForTest(ctrl)
-
-	ac.SetVendorIDResolverForTest(func(_ context.Context, _ datatype.FabricIndex) datatype.VendorID {
-		return 0x1349
-	})
-
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 4, FabricFiltered: true})
-	_, err := ac.MatterInvoke(ctx, admCommCmdOpenWindow, core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 300,
-		Iterations:                  1000,
-		Salt:                        make([]byte, 16),
-		PAKEPasscodeVerifier:        make([]byte, 97),
-		AdminVendorID:               0xABCD,
-	})
-	if err != nil {
-		t.Fatalf("MatterInvoke(OpenWindow): %v", err)
-	}
-	if got := ctrl.capturedParams.AdminVendorID; got != 0xABCD {
-		t.Errorf("AdminVendorID = 0x%04X, want 0xABCD (caller-provided wins)", got)
-	}
-}
-
 // TestAdmComm_PakeParameterError_ClusterStatus locks the matter.js element
 // definition: administrator-commissioning.element.ts:61 assigns id 0x3 to
 // PakeParameterError. The wire ClusterStatus byte must be 0x03.

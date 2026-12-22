@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // VendorInfo is one vendor — matter.js VendorInfo
@@ -152,11 +153,22 @@ type VendorInfoService struct {
 	cancelPeriodic context.CancelFunc
 
 	fetchMu  sync.Mutex // one fetch at a time (#fetchPromise, :243-256)
-	fetching chan struct{}
+	fetching *vendorFetch
 
-	obsMu     sync.Mutex
-	observers map[int]func(context.Context, VendorUpdate)
-	nextObs   int
+	observers observe.Listeners[observedUpdate]
+}
+
+// vendorFetch is a refresh in flight: err is its outcome, set before done
+// closes.
+type vendorFetch struct {
+	done chan struct{}
+	err  error
+}
+
+// observedUpdate is a [VendorUpdate] with the context its observers get.
+type observedUpdate struct {
+	ctx context.Context
+	VendorUpdate
 }
 
 // NewVendorInfoService builds the service — the construction of
@@ -254,8 +266,8 @@ func (s *VendorInfoService) Vendors() []VendorInfo {
 // Update refreshes the vendors from the ledger and stores what it answered
 // — update with #fetchVendorsFromDcl (:238-262, :369-388): nothing on a
 // closed or offline service; a refresh already running is waited for
-// instead of a second; a failure is logged and returned, the vendors
-// known stay. Each refresh is reported to the observers ([Observe]).
+// instead of a second, and its outcome is this call's; a failure is logged
+// and returned, the vendors known stay. Each refresh is reported to the observers ([Observe]).
 func (s *VendorInfoService) Update(ctx context.Context) error {
 	s.mu.Lock()
 	closed := s.closed
@@ -267,19 +279,20 @@ func (s *VendorInfoService) Update(ctx context.Context) error {
 	if wait := s.fetching; wait != nil {
 		s.fetchMu.Unlock()
 		select {
-		case <-wait:
+		case <-wait.done:
+			return wait.err
 		case <-ctx.Done():
 			return ctx.Err()
 		}
-		return nil
 	}
-	done := make(chan struct{})
-	s.fetching = done
+	fetch := &vendorFetch{done: make(chan struct{})}
+	s.fetching = fetch
 	s.fetchMu.Unlock()
 	n, err := s.fetchVendors(ctx)
 	s.fetchMu.Lock()
 	s.fetching = nil
-	close(done)
+	fetch.err = err
+	close(fetch.done)
 	s.fetchMu.Unlock()
 	if err != nil {
 		s.log.Info("matter.controller.dcl.vendor_info.update_failed", slog.Any("err", err))
@@ -417,36 +430,19 @@ func (s *VendorInfoService) save(ctx context.Context, vendors []VendorInfo) erro
 // Observe calls fn after every refresh from the ledger, until the returned
 // function is called. matter.js's service has no observable (its users
 // read it); the hook is this module's, for a UI that shows the vendors.
-// fn runs on the refresh's goroutine and must not block. ctx is the
+// The observers run in the order they were added, on the refresh's goroutine,
+// and must not block; a panic in one is logged and the others still run. ctx is the
 // refresh's context without its cancellation: the caller's of [VendorInfoService.Update],
 // the service's own for a periodic refresh.
 func (s *VendorInfoService) Observe(fn func(ctx context.Context, u VendorUpdate)) (unsubscribe func()) {
-	s.obsMu.Lock()
-	defer s.obsMu.Unlock()
-	if s.observers == nil {
-		s.observers = map[int]func(context.Context, VendorUpdate){}
+	if fn == nil {
+		return func() {}
 	}
-	id := s.nextObs
-	s.nextObs++
-	s.observers[id] = fn
-	return func() {
-		s.obsMu.Lock()
-		delete(s.observers, id)
-		s.obsMu.Unlock()
-	}
+	return s.observers.Add(func(u observedUpdate) { fn(u.ctx, u.VendorUpdate) })
 }
 
 func (s *VendorInfoService) notify(ctx context.Context, u VendorUpdate) {
-	ctx = context.WithoutCancel(ctx)
-	s.obsMu.Lock()
-	fns := make([]func(context.Context, VendorUpdate), 0, len(s.observers))
-	for _, fn := range s.observers {
-		fns = append(fns, fn)
-	}
-	s.obsMu.Unlock()
-	for _, fn := range fns {
-		fn(ctx, u)
-	}
+	s.observers.Emit(s.log, "matter.controller.dcl.vendor_info.observer_panic", "refresh", observedUpdate{context.WithoutCancel(ctx), u})
 }
 
 // Close stops the periodic refresh and waits for a running one — close
@@ -472,6 +468,6 @@ func (s *VendorInfoService) Close() {
 	wait := s.fetching
 	s.fetchMu.Unlock()
 	if wait != nil {
-		<-wait
+		<-wait.done
 	}
 }

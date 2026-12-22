@@ -118,7 +118,7 @@
   },
   {
     "file": "bridge/commissioning_window.go",
-    "line": 1456,
+    "line": 1449,
     "citation": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts:524",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "randomBytes",
@@ -127,7 +127,7 @@
   },
   {
     "file": "bridge/event_acl_test.go",
-    "line": 93,
+    "line": 94,
     "citation": "EventReadResponse.ts:79",
     "resolved": "packages/protocol/src/action/server/EventReadResponse.ts",
     "at": "effbe2151",
@@ -453,7 +453,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1040,
+    "line": 980,
     "citation": "GroupKeyManagementServer.ts:236",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "effbe2151",
@@ -463,7 +463,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1626,
+    "line": 1531,
     "citation": "GroupKeyManagementServer.ts:240",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "effbe2151",
@@ -473,7 +473,7 @@
   },
   {
     "file": "cluster/core/group_key_management_failure_test.go",
-    "line": 150,
+    "line": 158,
     "citation": "packages/model/src/standard/elements/group-key-management.element.ts:58",
     "resolved": "packages/model/src/standard/elements/group-key-management.element.ts",
     "identifier": "GroupKeyMap",
@@ -492,7 +492,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 580,
+    "line": 583,
     "citation": "GroupcastServer.ts:313-328",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "at": "effbe2151",
@@ -572,7 +572,7 @@
   },
   {
     "file": "cluster/core/vid_verification.go",
-    "line": 155,
+    "line": 148,
     "citation": "OperationalCredentialsServer.ts:485-488",
     "resolved": "packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts",
     "at": "effbe2151",
@@ -1204,7 +1204,7 @@
   },
   {
     "file": "im/event_authorization_test.go",
-    "line": 231,
+    "line": 202,
     "citation": "EventReadResponse.ts:79",
     "resolved": "packages/protocol/src/action/server/EventReadResponse.ts",
     "at": "effbe2151",
@@ -1214,7 +1214,7 @@
   },
   {
     "file": "im/read.go",
-    "line": 595,
+    "line": 585,
     "citation": "packages/protocol/src/action/server/AttributeReadResponse.ts:238-274",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "effbe2151",
@@ -1359,7 +1359,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1357,
+    "line": 1361,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:213-226",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "effbe2151",
@@ -1399,7 +1399,7 @@
   },
   {
     "file": "secure/mattercert/verify.go",
-    "line": 540,
+    "line": 546,
     "citation": "OperationalBase.ts:91-97",
     "resolved": "packages/protocol/src/certificate/kinds/OperationalBase.ts",
     "at": "effbe2151",

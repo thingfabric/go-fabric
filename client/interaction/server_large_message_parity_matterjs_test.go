@@ -105,7 +105,7 @@ func TestServeInvokeLargeMessageGateParity(t *testing.T) {
 			}
 			hdr := message.Header{SessionID: 0x0106, MessageCounter: 0x500}
 			proto := message.ProtocolHeader{Initiator: true, Opcode: im.OpcodeInvokeRequest, ExchangeID: 0x7302, ProtocolID: im.InteractionModelProtocolID}
-			sealed, err := peer.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(proto), provideOffer(t)...))
+			sealed, err := peer.Encrypt(&hdr, append(headerBytes(proto), provideOffer(t)...))
 			if err != nil {
 				t.Fatal(err)
 			}

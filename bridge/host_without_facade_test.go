@@ -394,3 +394,5 @@ func (r lateResolver) ResolveSigma1Destination(dest [32]byte, random [sigma.Rand
 	}
 	return c.ResolveSigma1Destination(dest, random)
 }
+
+func (lateResolver) CommitResolution() {}

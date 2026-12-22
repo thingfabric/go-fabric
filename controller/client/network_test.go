@@ -502,7 +502,7 @@ func (s *scripted) within(t *testing.T, d time.Duration) (msg, bool) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			plain, _, err := s.peer.Decrypt(&hdr, hdr.NonceSecurityFlags(), b[hl:])
+			plain, _, err := s.peer.Decrypt(&hdr, b[hl:])
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -17,6 +17,9 @@ import (
 // another node than the full handshake's initiator.
 type resumeRecords map[string][]byte
 
+// ClaimResumptionID grants every claim.
+func (resumeRecords) ClaimResumptionID([]byte) (func(), bool) { return func() {}, true }
+
 func (s resumeRecords) GetByID(id []byte) (*sigma.ResumptionRecord, error) {
 	secret, ok := s[string(id)]
 	if !ok {

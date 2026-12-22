@@ -218,16 +218,7 @@ func UnmarshalSubscribeRequestTLV(dec *tlv.Decoder) (SubscribeRequest, error) { 
 			// packages/types/src/protocol/types/TlvEventFilter.ts:16-17.
 			// Mirrors chip src/app/ReadHandler.cpp:598 ProcessEventFilters.
 			if !el.IsContainer || el.Type != tlv.TypeArray {
-				// Malformed but non-fatal: skip the field. Draining is
-				// only correct for a container — a scalar is already
-				// consumed, and skipContainer would swallow the
-				// enclosing SubscribeRequest struct's EndContainer.
-				if el.IsContainer {
-					if err := skipContainer(dec); err != nil {
-						return SubscribeRequest{}, err
-					}
-				}
-				continue
+				return SubscribeRequest{}, fmt.Errorf("%w: EventFilters not array", ErrInvalidSubscribeRequest)
 			}
 			filters, err := readEventFilterArray(dec)
 			if err := later.keep(err); err != nil {

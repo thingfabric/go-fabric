@@ -111,7 +111,7 @@ flowchart TD
   L3["model-and-protocol (168)"]
   L2["security-and-storage (21)"]
   L1["transport (9)"]
-  L0["foundation (28)"]
+  L0["foundation (29)"]
   L8 -->|7| L7
   L8 -->|33| L6
   L8 -->|10| L5
@@ -119,7 +119,7 @@ flowchart TD
   L8 -->|178| L3
   L8 -->|12| L2
   L8 -->|17| L1
-  L8 -->|36| L0
+  L8 -->|37| L0
   L7 -->|3| L6
   L7 -->|4| L5
   L7 -->|8| L4
@@ -140,11 +140,11 @@ flowchart TD
   L4 -->|284| L3
   L4 -->|14| L2
   L4 -->|122| L0
-  L3 -->|22| L2
+  L3 -->|23| L2
   L3 -->|13| L1
-  L3 -->|463| L0
+  L3 -->|465| L0
   L2 -->|7| L1
-  L2 -->|38| L0
+  L2 -->|39| L0
   L1 -->|12| L0
 ```
 
@@ -536,7 +536,7 @@ flowchart TD
 
 ### foundation
 
-28 packages.
+29 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -544,6 +544,7 @@ flowchart TD
 | `clock/clocktest` | Package clocktest is the test clock of the module: \[Fake\], a \[clock.Clock\] whose time moves only when the test moves it. |
 | `datatype` | Package datatype holds the Matter identifier types: one named Go type per identifier that crosses the Interaction Model, a report or a cluster field — \[ClusterID\], \[AttributeID\], \[CommandID\], \[EventID\], \[EndpointNumber\], \[FabricIndex\], \[NodeID\], \[DeviceTypeID\], \[VendorID\], \[GroupID\], \[FabricID\], \[EventNumber\] and \[DataVersion\] — and one per transport identifier of the message and protocol headers: \[SessionID\], \[ExchangeID\] and \[MessageCounter\]. |
 | `diagreport` | Package diagreport is the diagnostic report: one versioned record per operation (schema \[SchemaID\]), the diagnosis read from it, and its two renderings — the full report a host keeps locally or hands to an assistant, and the public one fit for an issue tracker. |
+| `internal/aclsubject` | Package aclsubject is the match of one access-control subject against a requester: a node id, or a CASE Authenticated Tag (CAT) written as a subject id. |
 | `internal/attestids` | Package attestids reads the Matter vendor and product id of an attestation certificate's distinguished name — the one implementation of that rule. |
 | `internal/clockvar` | Package clockvar holds a \[clock.Clock\] that a component's SetClock may replace while its goroutines read it: an atomic pointer, so a reader never needs the component's own lock (some read it while holding that lock, which a mutex-guarded clock would deadlock on). |
 | `internal/dclguard` | Package dclguard holds what the ledger client in package dcl and the commissioner's downloads in controller/dcl share about the destination guard of a ledger-named download and the bound on an answer: plain values both import, so neither reads them through a seam (review II, decision 577: the CRL download and the GitHub fallback stayed with the commissioner, the guard with dcl). |

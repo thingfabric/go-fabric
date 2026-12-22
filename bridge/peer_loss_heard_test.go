@@ -88,7 +88,7 @@ func (r *heardRig) standaloneAck(t *testing.T, counter datatype.MessageCounter) 
 		ExchangeID: r.ex.exchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 	}
 	hdr := message.Header{SessionID: r.sid}
-	sealed, err := r.peer.Encrypt(&hdr, securityFlagsByte(&hdr), headerBytes(proto))
+	sealed, err := r.peer.Encrypt(&hdr, headerBytes(proto))
 	if err != nil {
 		t.Fatalf("Encrypt: %v", err)
 	}

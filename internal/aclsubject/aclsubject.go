@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+// Package aclsubject is the match of one access-control subject against a
+// requester: a node id, or a CASE Authenticated Tag (CAT) written as a
+// subject id. The access-control rule (internal/aclrule) and the suppression
+// of ICD Check-Ins (icd) decide with it, so the two cannot disagree on whom a
+// subject names.
+package aclsubject
+
+import (
+	"slices"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
+
+// The subject ids of CASE Authenticated Tags: 0xFFFF_FFFD in the upper half,
+// the tag in the lower one, its identifier above its version.
+const (
+	catPrefix uint64 = 0xFFFF_FFFD_0000_0000
+	catMask   uint64 = 0xFFFF_FFFF_0000_0000
+)
+
+// OfCAT is the subject id of the tag cat.
+func OfCAT(cat uint32) uint64 { return catPrefix | uint64(cat) }
+
+// Covers reports whether subject names the requester with the node id node and
+// the tags cats: the node id itself, or a tag it covers ([CoversCAT]). A
+// subject of another kind, a group id say, names no one.
+func Covers(subject uint64, node datatype.NodeID, cats []uint32) bool {
+	if subject&catMask == catPrefix {
+		tag := uint32(subject & 0xFFFF_FFFF)
+		return slices.ContainsFunc(cats, func(held uint32) bool { return CoversCAT(tag, held) })
+	}
+	return node != 0 && subject == uint64(node)
+}
+
+// CoversCAT reports whether the tag of a subject covers the tag held: the
+// same identifier, held in at least the subject's version. A subject's tag of
+// version 0 is invalid and covers none, as in connectedhomeip
+// (src/lib/core/CASEAuthTag.h:184-200 at 043d5633,
+// CheckSubjectAgainstCATs); matter.js has no rule for it
+// (BD-Matter-ACL-CATVersionZero).
+func CoversCAT(tag, held uint32) bool {
+	version := tag & 0xFFFF
+	return version != 0 && tag>>16 == held>>16 && held&0xFFFF >= version
+}

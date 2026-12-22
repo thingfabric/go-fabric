@@ -1077,3 +1077,5 @@ func (r hookedResolver) ResolveSigma1Destination(destinationID [32]byte, initiat
 	r.before()
 	return r.inner.ResolveSigma1Destination(destinationID, initiatorRandom)
 }
+
+func (r hookedResolver) CommitResolution() { r.inner.CommitResolution() }

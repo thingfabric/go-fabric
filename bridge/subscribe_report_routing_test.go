@@ -41,7 +41,7 @@ func readOneIMDatagram(t *testing.T, peerConn deadlineConn, peerSess *channel.Se
 	if err != nil {
 		t.Fatalf("UnmarshalHeader: %v", err)
 	}
-	plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), buf[hdrLen:n])
+	plain, _, err := peerSess.Decrypt(&hdr, buf[hdrLen:n])
 	if err != nil {
 		t.Fatalf("peer.Decrypt: %v", err)
 	}
@@ -73,7 +73,7 @@ func readOneIMDatagramFrom(t *testing.T, peerConn deadlineConn, from *net.UDPAdd
 		if err != nil {
 			t.Fatalf("UnmarshalHeader: %v", err)
 		}
-		plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), buf[hdrLen:n])
+		plain, _, err := peerSess.Decrypt(&hdr, buf[hdrLen:n])
 		if err != nil {
 			t.Fatalf("peer.Decrypt: %v", err)
 		}
@@ -92,7 +92,7 @@ func encryptIMFromPeer(t *testing.T, peerSess *channel.Session, localSessionID d
 	proto.ProtocolID = im.InteractionModelProtocolID
 	body := append(headerBytes(proto), payload...)
 	hdr := message.Header{SessionID: localSessionID}
-	enc, err := peerSess.Encrypt(&hdr, securityFlagsByte(&hdr), body)
+	enc, err := peerSess.Encrypt(&hdr, body)
 	if err != nil {
 		t.Fatalf("peer Encrypt: %v", err)
 	}

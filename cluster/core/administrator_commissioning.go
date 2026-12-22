@@ -80,17 +80,9 @@ const (
 // OpenBasicCommissioningWindow and the BasicWindowOpen status
 // (administrator-commissioning.element.ts:23, :43, :55).
 var (
-	admCommInst      = mustAdmCommInstance(0)
-	admCommInstBasic = mustAdmCommInstance(uint32(admdef.FeatureBasic))
+	admCommInst      = mustInstance(admdef.Definition, specserver.Selection{})
+	admCommInstBasic = mustInstance(admdef.Definition, specserver.Selection{Features: uint32(admdef.FeatureBasic)})
 )
-
-func mustAdmCommInstance(features uint32) *specserver.Elements {
-	inst, err := specserver.NewElements(admdef.Definition, specserver.Selection{Features: features})
-	if err != nil {
-		panic(fmt.Sprintf("core: AdministratorCommissioning: %v", err))
-	}
-	return inst
-}
 
 // WindowController is the bridge-side surface
 // AdministratorCommissioning routes its commands through. The host
@@ -420,9 +412,6 @@ func assertNoCommissioningInProgress(ctx context.Context, c WindowController, fa
 func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	a.mu.RLock()
 	c := a.controller
-	vr := a.vendorResolver
-	fc := a.fabricCounter
-	failSafeCheck := a.isFailSafeArmed
 	a.mu.RUnlock()
 
 	switch cmdID {
@@ -431,68 +420,18 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 		if !ok {
 			return nil, errAdmCommInvalidFields
 		}
-		// The check order of matter.js's openCommissioningWindow
-		// (AdministratorCommissioningServer.ts:70-113 at effbe2151, #4878):
-		// the administrator's fabric first — a session without one (PASE
-		// before AddNOC) answers PAKEParameterError as chip does
-		// (#adminFabric, :171-180) — then Busy for an armed fail-safe or
-		// an administrator's open window (#assertNoCommissioningInProgress,
-		// :216-224), then the PAKE parameters (:82-90, each
-		// PAKEParameterError), then the timeout (INVALID_COMMAND,
-		// #windowTimeout called at :91, :229-239) and the discriminator (:92-97,
-		// INVALID_COMMAND). Ours checks the discriminator here and the
-		// timeout in the controller's OpenWindow, bound to the commissioned
-		// state — both INVALID_COMMAND, so the order between the two is not
-		// observable. A malformed-and-busy request surfaces Busy, not the
-		// parameter error.
-		fabIdx, _, _ := contract.SubjectOf(ctx).FabricView() // a peer's fabric only
-		if fabIdx == 0 {
-			return nil, fmt.Errorf("%w: opening a commissioning window requires a session on a fabric", errAdmCommPakeParameter)
-		}
-		if err := assertNoCommissioningInProgress(ctx, c, failSafeCheck); err != nil {
-			return nil, err
-		}
-		if n := len(params.PAKEPasscodeVerifier); n != pakeVerifierBytes {
-			return nil, fmt.Errorf("%w: PAKEPasscodeVerifier length=%d, want %d", errAdmCommPakeParameter, n, pakeVerifierBytes)
-		}
-		if params.Iterations < pakeIterationsMin || params.Iterations > pakeIterationsMax {
-			return nil, fmt.Errorf("%w: Iterations=%d not in [%d, %d]", errAdmCommPakeParameter, params.Iterations, pakeIterationsMin, pakeIterationsMax)
-		}
-		if n := len(params.Salt); n < pakeSaltMinBytes || n > pakeSaltMaxBytes {
-			return nil, fmt.Errorf("%w: Salt length=%d not in [%d, %d]", errAdmCommPakeParameter, n, pakeSaltMinBytes, pakeSaltMaxBytes)
-		}
-		if params.Discriminator > maxDiscriminator {
-			return nil, fmt.Errorf("%w: Discriminator %d exceeds the maximum of %d", errAdmCommInvalidFields, params.Discriminator, maxDiscriminator)
-		}
-		// Populate AdminFabricIndex from IM dispatcher context per
-		// Matter §11.19.7.2 and matter.js
-		// AdministratorCommissioningServer.ts:203
-		// `this.state.adminFabricIndex = adminFabric.fabricIndex`.
-		// AdminVendorID comes from the daemon-wired VendorIDResolver
-		// (fabric store lookup; matter.js :204 takes the admin fabric's
-		// rootVendorId). A session without a fabric never gets here — it
-		// was refused above (#adminFabric) — so fabIdx is never 0; a
-		// VendorID left at zero (no resolver wired, or one that answers
-		// 0) is what the bridge controller surfaces as AdminVendorIsNull.
-		params.AdminFabricIndex = fabIdx
-		if vr != nil && params.AdminVendorID == 0 {
-			params.AdminVendorID = vr(ctx, fabIdx)
-		}
-		// Determine whether the bridge is uncommissioned (FabricCount == 0)
-		// so the window controller applies the 48-h timeout upper bound for
-		// a first-time pairing scenario per Matter §11.19.8.1. Default to
-		// false (commissioned, 900-s cap) when no counter is wired.
-		if fc != nil {
-			if n, err := fc(ctx); err == nil && n == 0 {
-				params.IsUncommissioned = true
-			}
-		}
-		if err := c.OpenWindow(ctx, params); err != nil {
-			return nil, err
-		}
-		return nil, nil
+		return nil, a.openWindow(ctx, c, params)
 	case matterCmdAdmCommOpenBasicWindow:
-		return a.openBasicWindow(ctx, fields, c, vr, fc, failSafeCheck)
+		if !a.basic {
+			// Without the BC feature the command is UnsupportedCommand
+			// (conformance "BC", administrator-commissioning.element.ts:43).
+			return nil, errAdmCommUnsupportedCommand
+		}
+		timeout, ok := openBasicWindowTimeout(fields)
+		if !ok {
+			return nil, errAdmCommInvalidFields
+		}
+		return nil, a.openWindow(ctx, c, OpenWindowParams{CommissioningTimeoutSeconds: timeout, IsBasicWindow: true})
 	case matterCmdAdmCommRevoke:
 		if c == nil {
 			return nil, errAdmCommBusy
@@ -527,67 +466,87 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 	}
 }
 
-// openBasicWindow is OpenBasicCommissioningWindow (BC), MatterInvoke's
-// case split out with the collaborators it read under the lock.
-func (a *AdministratorCommissioning) openBasicWindow(ctx context.Context, fields any, c WindowController, vr VendorIDResolver,
-	fc FabricCounter, failSafeCheck func() bool,
-) (any, error) {
-	if !a.basic {
-		// Without the BC feature the command is UnsupportedCommand
-		// (conformance "BC", administrator-commissioning.element.ts:43).
-		return nil, errAdmCommUnsupportedCommand
-	}
-	timeout, ok := openBasicWindowTimeout(fields)
-	if !ok {
-		return nil, errAdmCommInvalidFields
-	}
-	// The basic window takes the enhanced window's gates minus the
-	// PAKE parameters it does not carry: a session on a fabric
-	// (PAKEParameterError without one), no armed fail-safe and no open
-	// administrator window (Busy), a controller; the window's own
-	// timeout bounds are the controller's
-	// (bridge.CommissioningWindow.OpenWindow), as matter.js's
-	// openBasicCommissioningWindow runs #adminFabric and
-	// #assertNoCommissioningInProgress like openCommissioningWindow
-	// (AdministratorCommissioningServer.ts:116-127, :171-180, :216-224
-	// at effbe2151) and opens through DeviceCommissioner
-	// .allowBasicCommissioning with the node's own passcode.
+// openWindow opens the window params asks for, for both open commands: params
+// carries the command's own fields and its kind, everything else is set here.
+//
+// The check order is matter.js's openCommissioningWindow
+// (AdministratorCommissioningServer.ts:70-113 at effbe2151, #4878): the
+// administrator's fabric first — a session without one (PASE before AddNOC)
+// answers PAKEParameterError as chip does (#adminFabric, :171-180) — then
+// Busy for an armed fail-safe or an administrator's open window
+// (#assertNoCommissioningInProgress, :216-224), then the PAKE parameters
+// (:82-90, each PAKEParameterError), then the timeout (INVALID_COMMAND,
+// #windowTimeout called at :91, :229-239) and the discriminator (:92-97,
+// INVALID_COMMAND). Ours checks the discriminator here and the timeout in the
+// controller's OpenWindow, bound to the commissioned state — both
+// INVALID_COMMAND, so the order between the two is not observable. A
+// malformed-and-busy request surfaces Busy, not the parameter error. A basic
+// window, for which the node's own passcode serves, has the first two gates
+// and no PAKE parameters (openBasicCommissioningWindow, :116-127).
+func (a *AdministratorCommissioning) openWindow(ctx context.Context, c WindowController, params OpenWindowParams) error {
 	fabIdx, _, _ := contract.SubjectOf(ctx).FabricView() // a peer's fabric only
 	if fabIdx == 0 {
-		return nil, fmt.Errorf("%w: opening a commissioning window requires a session on a fabric", errAdmCommPakeParameter)
+		return fmt.Errorf("%w: opening a commissioning window requires a session on a fabric", errAdmCommPakeParameter)
 	}
-	if err := assertNoCommissioningInProgress(ctx, c, failSafeCheck); err != nil {
-		return nil, err
+	if err := assertNoCommissioningInProgress(ctx, c, a.isFailSafeArmed); err != nil {
+		return err
 	}
-	params := OpenWindowParams{
-		CommissioningTimeoutSeconds: timeout,
-		IsBasicWindow:               true,
-		AdminFabricIndex:            fabIdx,
-	}
-	if vr != nil {
-		params.AdminVendorID = vr(ctx, fabIdx)
-	}
-	if fc != nil {
-		if n, err := fc(ctx); err == nil && n == 0 {
-			params.IsUncommissioned = true
+	if !params.IsBasicWindow {
+		if err := checkVerifierParams(params); err != nil {
+			return err
 		}
 	}
-	if err := c.OpenWindow(ctx, params); err != nil {
-		return nil, err
+	// The administrator is the session's fabric and its vendor, always
+	// (AdministratorCommissioningServer.ts:203-204). A vendor of 0 — no
+	// resolver, or one that knows none — reads as a null AdminVendorId.
+	params.AdminFabricIndex = fabIdx
+	if a.vendorResolver != nil {
+		params.AdminVendorID = a.vendorResolver(ctx, fabIdx)
 	}
-	return nil, nil
+	// Without a fabric the window may stay open for 48 h (Matter
+	// §11.19.8.1); no counter, or one that fails, counts as commissioned.
+	if a.fabricCounter != nil {
+		n, err := a.fabricCounter(ctx)
+		params.IsUncommissioned = err == nil && n == 0
+	}
+	return c.OpenWindow(ctx, params)
+}
+
+// checkVerifierParams holds the fields of OpenCommissioningWindow a verifier
+// is made of, and its discriminator, to their ranges.
+func checkVerifierParams(params OpenWindowParams) error {
+	if n := len(params.PAKEPasscodeVerifier); n != pakeVerifierBytes {
+		return fmt.Errorf("%w: PAKEPasscodeVerifier length=%d, want %d", errAdmCommPakeParameter, n, pakeVerifierBytes)
+	}
+	if params.Iterations < pakeIterationsMin || params.Iterations > pakeIterationsMax {
+		return fmt.Errorf("%w: Iterations=%d not in [%d, %d]", errAdmCommPakeParameter, params.Iterations, pakeIterationsMin, pakeIterationsMax)
+	}
+	if n := len(params.Salt); n < pakeSaltMinBytes || n > pakeSaltMaxBytes {
+		return fmt.Errorf("%w: Salt length=%d not in [%d, %d]", errAdmCommPakeParameter, n, pakeSaltMinBytes, pakeSaltMaxBytes)
+	}
+	if params.Discriminator > maxDiscriminator {
+		return fmt.Errorf("%w: Discriminator %d exceeds the maximum of %d", errAdmCommInvalidFields, params.Discriminator, maxDiscriminator)
+	}
+	return nil
 }
 
 // openWindowParams takes the OpenCommissioningWindow fields: the
 // [OpenWindowParams] the bridge decodes, by value or pointer, or the
-// generated request a caller in process may hand over.
+// generated request a caller in process may hand over. Of the first only the
+// command's own fields are taken.
 func openWindowParams(fields any) (OpenWindowParams, bool) {
 	switch f := fields.(type) {
 	case OpenWindowParams:
-		return f, true
+		return OpenWindowParams{
+			CommissioningTimeoutSeconds: f.CommissioningTimeoutSeconds,
+			PAKEPasscodeVerifier:        f.PAKEPasscodeVerifier,
+			Discriminator:               f.Discriminator,
+			Iterations:                  f.Iterations,
+			Salt:                        f.Salt,
+		}, true
 	case *OpenWindowParams:
 		if f != nil {
-			return *f, true
+			return openWindowParams(*f)
 		}
 	case admdef.OpenCommissioningWindowRequest:
 		return OpenWindowParams{

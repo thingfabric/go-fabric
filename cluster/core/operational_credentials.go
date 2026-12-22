@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -423,34 +424,36 @@ type StoreFacade interface {
 	SetSettings(ctx context.Context, values map[store.SettingKey]string) error
 }
 
-// Cluster ID + revision per Matter §11.18.
+// The cluster's elements, from the generated definition.
 const (
-	opcredsClusterID       datatype.ClusterID = 0x003E
-	opcredsClusterRevision uint16             = 2 // 1.5.1 baseline
+	opcredsClusterID = opcredsdef.ClusterID
 
-	opcredsAttrNOCs                    datatype.AttributeID = 0x0000
-	opcredsAttrFabrics                 datatype.AttributeID = 0x0001
-	opcredsAttrSupportedFabrics        datatype.AttributeID = 0x0002
-	opcredsAttrCommissionedFabrics     datatype.AttributeID = 0x0003
-	opcredsAttrTrustedRootCertificates datatype.AttributeID = 0x0004
-	opcredsAttrCurrentFabricIndex      datatype.AttributeID = 0x0005
+	opcredsAttrNOCs                    = opcredsdef.AttrNocs
+	opcredsAttrFabrics                 = opcredsdef.AttrFabrics
+	opcredsAttrSupportedFabrics        = opcredsdef.AttrSupportedFabrics
+	opcredsAttrCommissionedFabrics     = opcredsdef.AttrCommissionedFabrics
+	opcredsAttrTrustedRootCertificates = opcredsdef.AttrTrustedRootCertificates
+	opcredsAttrCurrentFabricIndex      = opcredsdef.AttrCurrentFabricIndex
 
-	opcredsCmdAttestationRequest          datatype.CommandID = 0x00
-	opcredsCmdAttestationResponse         datatype.CommandID = 0x01
-	opcredsCmdCertificateChainRequest     datatype.CommandID = 0x02
-	opcredsCmdCertificateChainResponse    datatype.CommandID = 0x03
-	opcredsCmdCSRRequest                  datatype.CommandID = 0x04
-	opcredsCmdCSRResponse                 datatype.CommandID = 0x05
-	opcredsCmdAddNOC                      datatype.CommandID = 0x06
-	opcredsCmdUpdateNOC                   datatype.CommandID = 0x07
-	opcredsCmdNOCResponse                 datatype.CommandID = 0x08
-	opcredsCmdUpdateFabricLabel           datatype.CommandID = 0x09
-	opcredsCmdRemoveFabric                datatype.CommandID = 0x0A
-	opcredsCmdAddTrustedRootCertificate   datatype.CommandID = 0x0B
-	opcredsCmdSetVidVerificationStatement datatype.CommandID = 0x0C
-	opcredsCmdSignVidVerificationRequest  datatype.CommandID = 0x0D
-	opcredsCmdSignVidVerificationResponse datatype.CommandID = 0x0E
+	opcredsCmdAttestationRequest          = opcredsdef.CmdAttestationRequest
+	opcredsCmdCertificateChainRequest     = opcredsdef.CmdCertificateChainRequest
+	opcredsCmdCSRRequest                  = opcredsdef.CmdCsrRequest
+	opcredsCmdAddNOC                      = opcredsdef.CmdAddNoc
+	opcredsCmdUpdateNOC                   = opcredsdef.CmdUpdateNoc
+	opcredsCmdUpdateFabricLabel           = opcredsdef.CmdUpdateFabricLabel
+	opcredsCmdRemoveFabric                = opcredsdef.CmdRemoveFabric
+	opcredsCmdAddTrustedRootCertificate   = opcredsdef.CmdAddTrustedRootCertificate
+	opcredsCmdSetVidVerificationStatement = opcredsdef.CmdSetVidVerificationStatement
+	opcredsCmdSignVidVerificationRequest  = opcredsdef.CmdSignVidVerificationRequest
 )
+
+// opcredsInst is the definition bound to what the server serves: every
+// element of it is mandatory.
+var opcredsInst = mustInstance(opcredsdef.Definition, specserver.Selection{})
+
+// opcredsDescription is [OperationalCredentials.MatterDescribe]'s value,
+// built once: the cluster serves the same elements on every node.
+var opcredsDescription = describeWithGlobals(opcredsInst, opcredsAttrFabrics, opcredsAttrCommissionedFabrics, opcredsAttrCurrentFabricIndex)
 
 // Errors.
 
@@ -1411,62 +1414,11 @@ func (o *OperationalCredentials) readPlain(ctx context.Context, attrID datatype.
 		current := o.currentFabric
 		o.mu.RUnlock()
 		return current, true
-	case spec.AttrFeatureMap:
-		return uint32(0), true
-	case spec.AttrClusterRevision:
-		return opcredsClusterRevision, true
-	// Global attributes 0xFFF8, 0xFFF9, 0xFFFB: Apple Home caches
-	// GeneratedCommandList / AcceptedCommandList / AttributeList during
-	// the initial subscribe sweep and marks the
-	// cluster unknown when they return UnsupportedAttribute. Adding these
-	// cases mirrors matter.js, whose cluster backing fills them for every
-	// server (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:109-140
-	// at effbe2151), and chip OperationalCredentialsCluster.cpp:1216-1284 at
-	// 043d5633 (Attributes, AcceptedCommands, GeneratedCommands).
-	case spec.AttrGeneratedCommandList:
-		// OpCreds generated commands: AttestationResponse (0x01),
-		// CertificateChainResponse (0x03), CSRResponse (0x05),
-		// NOCResponse (0x08), SignVidVerificationResponse (0x0E).
-		return []datatype.CommandID{
-			opcredsCmdAttestationResponse,         // 0x01
-			opcredsCmdCertificateChainResponse,    // 0x03
-			opcredsCmdCSRResponse,                 // 0x05
-			opcredsCmdNOCResponse,                 // 0x08
-			opcredsCmdSignVidVerificationResponse, // 0x0E
-		}, true
-	case spec.AttrAcceptedCommandList:
-		// OpCreds accepted commands per Matter §11.18.
-		// SetVidVerificationStatement (0x0C) and SignVidVerificationRequest
-		// (0x0D) are mandatory in the current cluster revision.
-		return []datatype.CommandID{
-			opcredsCmdAttestationRequest,          // 0x00
-			opcredsCmdCertificateChainRequest,     // 0x02
-			opcredsCmdCSRRequest,                  // 0x04
-			opcredsCmdAddNOC,                      // 0x06
-			opcredsCmdUpdateNOC,                   // 0x07
-			opcredsCmdUpdateFabricLabel,           // 0x09
-			opcredsCmdRemoveFabric,                // 0x0A
-			opcredsCmdAddTrustedRootCertificate,   // 0x0B
-			opcredsCmdSetVidVerificationStatement, // 0x0C
-			opcredsCmdSignVidVerificationRequest,  // 0x0D
-		}, true
-	case spec.AttrAttributeList:
-		// Full attribute list per Matter §11.18.4 + global attrs.
-		return []datatype.AttributeID{
-			opcredsAttrNOCs,                    // 0x0000
-			opcredsAttrFabrics,                 // 0x0001
-			opcredsAttrSupportedFabrics,        // 0x0002
-			opcredsAttrCommissionedFabrics,     // 0x0003
-			opcredsAttrTrustedRootCertificates, // 0x0004
-			opcredsAttrCurrentFabricIndex,      // 0x0005
-			spec.AttrFeatureMap,                // 0xFFFC
-			spec.AttrClusterRevision,           // 0xFFFD
-			spec.AttrGeneratedCommandList,      // 0xFFF8
-			spec.AttrAcceptedCommandList,       // 0xFFF9
-			spec.AttrAttributeList,             // 0xFFFB
-		}, true
 	}
-	return nil, false
+	// The global lists are served whole: Apple Home caches them during the
+	// initial subscribe sweep and marks a cluster unknown whose read of one
+	// answers UnsupportedAttribute.
+	return readGlobal(opcredsInst, opcredsDescription, attrID)
 }
 
 // readScoped is MatterRead's read by its reader.
@@ -1809,58 +1761,6 @@ func opcredsCmdName(cmdID datatype.CommandID) string {
 // packages/model/src/standard/elements/operational-credentials.element.ts.
 func (*OperationalCredentials) MatterDescribe() contract.ClusterDescription {
 	return opcredsDescription
-}
-
-// opcredsDescription is [OperationalCredentials.MatterDescribe]'s value, built once: the cluster serves the same elements on every node.
-var opcredsDescription = contract.ClusterDescription{
-	ID:           opcredsClusterID,
-	FilteredRead: true,
-	Attributes: []datatype.AttributeID{
-		opcredsAttrNOCs,
-		opcredsAttrFabrics,
-		opcredsAttrSupportedFabrics,
-		opcredsAttrCommissionedFabrics,
-		opcredsAttrTrustedRootCertificates,
-		opcredsAttrCurrentFabricIndex,
-		spec.AttrFeatureMap,
-		spec.AttrClusterRevision,
-		spec.AttrGeneratedCommandList,
-		spec.AttrAcceptedCommandList,
-		spec.AttrAttributeList,
-	},
-	AcceptedCommands: []datatype.CommandID{
-		opcredsCmdAttestationRequest,          // 0x00
-		opcredsCmdCertificateChainRequest,     // 0x02
-		opcredsCmdCSRRequest,                  // 0x04
-		opcredsCmdAddNOC,                      // 0x06
-		opcredsCmdUpdateNOC,                   // 0x07
-		opcredsCmdUpdateFabricLabel,           // 0x09
-		opcredsCmdRemoveFabric,                // 0x0A
-		opcredsCmdAddTrustedRootCertificate,   // 0x0B
-		opcredsCmdSetVidVerificationStatement, // 0x0C
-		opcredsCmdSignVidVerificationRequest,  // 0x0D
-	},
-	GeneratedCommands: []datatype.CommandID{
-		opcredsCmdAttestationResponse,         // 0x01
-		opcredsCmdCertificateChainResponse,    // 0x03
-		opcredsCmdCSRResponse,                 // 0x05
-		opcredsCmdNOCResponse,                 // 0x08
-		opcredsCmdSignVidVerificationResponse, // 0x0E
-	},
-	Reportable:    []datatype.AttributeID{opcredsAttrFabrics, opcredsAttrCommissionedFabrics, opcredsAttrCurrentFabricIndex},
-	ReadPrivilege: map[datatype.AttributeID]datatype.Privilege{opcredsAttrNOCs: datatype.PrivilegeAdminister},
-	InvokePrivilege: map[datatype.CommandID]datatype.Privilege{
-		opcredsCmdAttestationRequest:          datatype.PrivilegeAdminister,
-		opcredsCmdCertificateChainRequest:     datatype.PrivilegeAdminister,
-		opcredsCmdCSRRequest:                  datatype.PrivilegeAdminister,
-		opcredsCmdAddNOC:                      datatype.PrivilegeAdminister,
-		opcredsCmdUpdateNOC:                   datatype.PrivilegeAdminister,
-		opcredsCmdUpdateFabricLabel:           datatype.PrivilegeAdminister,
-		opcredsCmdRemoveFabric:                datatype.PrivilegeAdminister,
-		opcredsCmdAddTrustedRootCertificate:   datatype.PrivilegeAdminister,
-		opcredsCmdSetVidVerificationStatement: datatype.PrivilegeAdminister,
-		opcredsCmdSignVidVerificationRequest:  datatype.PrivilegeAdminister,
-	},
 }
 
 func (o *OperationalCredentials) handleAttestationRequest(ctx context.Context, fields any) (any, error) {

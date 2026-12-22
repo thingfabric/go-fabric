@@ -72,7 +72,7 @@ func TestWindowDoesNotOpenAfterAStopDuringTheOpen(t *testing.T) {
 	check := func(t *testing.T, w *CommissioningWindow, open func() error) {
 		t.Helper()
 		hooks := 0
-		w.OnTransition(func() { hooks++ })
+		w.OnTransition(func(WindowState) { hooks++ })
 		if err := open(); !errors.Is(err, ErrStopped) || errors.Is(err, ErrCommissioningBlocked) {
 			t.Fatalf("open = %v, want ErrStopped alone", err)
 		}
@@ -136,7 +136,7 @@ func TestStoppedWindowReadsClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	hooks := 0
-	w.OnTransition(func() { hooks++ })
+	w.OnTransition(func(WindowState) { hooks++ })
 	w.stopTimer()
 	if w.IsOpen(context.Background()) || w.IsOwnWindow() {
 		t.Fatalf("after the stop: open=%v own=%v, want closed", w.IsOpen(context.Background()), w.IsOwnWindow())

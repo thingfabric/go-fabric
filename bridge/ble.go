@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/btp"
@@ -691,8 +692,13 @@ func (r *connReceiver) deliver(msg []byte) {
 	r.wg.Add(1)
 	r.mu.Unlock()
 	msg = append([]byte(nil), msg...)
+	// Counted from the delivery on: a test site's clock does not run to the
+	// peer's timeout while the handler — a PASE step, say — still computes.
+	work := inflight.Of(r.b.clk())
+	work.Enter(inflight.ConnMessages)
 	go func() {
 		defer r.wg.Done()
+		defer work.Leave(inflight.ConnMessages)
 		defer func() { <-r.inFlight }()
 		var once sync.Once
 		release := func() { once.Do(func() { close(turn) }) }

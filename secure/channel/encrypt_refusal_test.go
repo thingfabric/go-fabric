@@ -32,7 +32,7 @@ func TestEncryptRefusesHeadersMatterJSDoesNotEncode(t *testing.T) {
 		{"group without destination group", message.Header{SessionID: 0x1234, SessionType: message.SessionGroup, HasSourceNodeID: true, SourceNodeID: 1}, message.ErrGroupHeader},
 	} {
 		hdr := c.hdr
-		if out, err := s.Encrypt(&hdr, hdr.SecurityFlags(), []byte("x")); !errors.Is(err, c.want) || out != nil {
+		if out, err := s.Encrypt(&hdr, []byte("x")); !errors.Is(err, c.want) || out != nil {
 			t.Errorf("%s: %v, %v; want %v", c.name, out, err, c.want)
 		}
 	}

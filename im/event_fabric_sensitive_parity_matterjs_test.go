@@ -26,7 +26,7 @@ import (
 )
 
 // fakeMessageCompleteEvent stands in for Messages.MessageCompleteEvent
-// (access "S V"): the IM layer reads its FabricIndex field by name.
+// (access "S V").
 type fakeMessageCompleteEvent struct {
 	MessageID                []byte
 	FutureMessagesPreference uint8
@@ -51,6 +51,7 @@ func messageCompleteReport(recordFabric uint8) EventReport {
 			MessageID:   []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0x00, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff},
 			FabricIndex: datatype.FabricIndex(recordFabric),
 		}},
+		Fabric: datatype.FabricIndex(recordFabric), HasFabric: true,
 	}
 }
 

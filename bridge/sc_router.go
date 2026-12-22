@@ -57,11 +57,11 @@ type scRouter struct {
 	paseInFlightSince time.Time
 	// paseClaimWindow is the generation of the window the claim was taken
 	// in, paseSteps are the PASE messages in their handlers, and
-	// paseEstablished is the PASE session established last (pase_step.go).
-	// Guarded by mu.
+	// paseEstablished are the PASE sessions established, each with its
+	// window, the last of each window (pase_step.go). Guarded by mu.
 	paseClaimWindow uint64
 	paseSteps       []*paseStep
-	paseEstablished paseSessionOf
+	paseEstablished []paseSessionOf
 	// paseBusyRecorded is set once a PBKDFParamRequest refused for the
 	// current claim was recorded into the diagnostics ring
 	// ([Bridge.firstBusyOfClaim]); claimPase clears it when it hands the
@@ -210,6 +210,17 @@ func (r *scRouter) claimPase(key HandshakeKey, now time.Time, window uint64) (cl
 	return paseClaimTaken, expired, held, old
 }
 
+// expiredPaseClaim returns the handshake whose claim ran out by now and that
+// nobody took the slot from yet, and the time the claim ended.
+func (r *scRouter) expiredPaseClaim(now time.Time) (key HandshakeKey, end time.Time, ok bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.paseInFlightSince.IsZero() || now.Sub(r.paseInFlightSince) <= pasePairingTimeout {
+		return HandshakeKey{}, time.Time{}, false
+	}
+	return r.paseInFlight, r.paseInFlightSince.Add(pasePairingTimeout), true
+}
+
 // setPaseTrace gives the claim key holds its span t and arms, on clk, the
 // end of t at the claim's expiry: a PASE handshake is over once its claim
 // ran out ([Bridge.resolvePaseContinuation]), though the claim itself is
@@ -296,24 +307,36 @@ func (r *scRouter) beginPaseStep(key HandshakeKey) *paseStep {
 // endPaseStep leaves step, which established the session id (0: none), and
 // reports whether the pairing was aborted meanwhile. The session of one that
 // was not is recorded for a revoke of its window
-// ([Bridge.closePASESessionOfWindow]): whichever of the acceptor's end and
-// the step's end comes first, one of the two closes a session that outlived
-// its window's revoke.
-func (r *scRouter) endPaseStep(step *paseStep, id datatype.SessionID) (aborted bool) {
+// ([Bridge.closePASESessionsOf]): whichever of the acceptor's end and the
+// step's end comes first, one of the two closes a session that outlived its
+// window's revoke. open names the PASE sessions open now; the record of any
+// other is dropped.
+func (r *scRouter) endPaseStep(step *paseStep, id datatype.SessionID, open []datatype.SessionID) (aborted bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.paseSteps = slices.DeleteFunc(r.paseSteps, func(s *paseStep) bool { return s == step })
 	if !step.aborted && id != 0 {
-		r.paseEstablished = paseSessionOf{id: id, window: step.window}
+		r.paseEstablished = slices.DeleteFunc(r.paseEstablished, func(s paseSessionOf) bool {
+			return s.id == id || s.window == step.window || !slices.Contains(open, s.id)
+		})
+		r.paseEstablished = append(r.paseEstablished, paseSessionOf{id: id, window: step.window})
 	}
 	return step.aborted
 }
 
-// lastPaseSession is the PASE session established last.
-func (r *scRouter) lastPaseSession() paseSessionOf {
+// takePaseSessions removes the PASE sessions established in the scope's
+// windows from the record and returns them, for the caller to close.
+func (r *scRouter) takePaseSessions(scope PaseSessionScope) (taken []paseSessionOf) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.paseEstablished
+	r.paseEstablished = slices.DeleteFunc(r.paseEstablished, func(s paseSessionOf) bool {
+		in := scope.Includes(s.window)
+		if in {
+			taken = append(taken, s)
+		}
+		return in
+	})
+	return taken
 }
 
 // firstBusyOfClaim reports whether a refused PBKDFParamRequest is the

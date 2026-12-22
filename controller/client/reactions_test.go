@@ -243,7 +243,7 @@ func (sr *scriptedRegistry) sendOn(t *testing.T, ch *channel.Session, id uint16,
 	t.Helper()
 	sr.counter++
 	hdr := message.Header{SessionID: datatype.SessionID(id), MessageCounter: 0x100 + sr.counter}
-	sealed, err := ch.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(proto), payload...))
+	sealed, err := ch.Encrypt(&hdr, append(headerBytes(proto), payload...))
 	if err != nil {
 		t.Fatal(err)
 	}

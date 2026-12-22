@@ -1055,6 +1055,16 @@ type EventEmitter interface {
 	MatterEmitEvent(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, priority EventPriority)
 }
 
+// FabricEvent is the payload of an event that belongs to one fabric. An event
+// whose access is fabric-sensitive in the model is disclosed to that fabric
+// alone; one whose payload does not implement FabricEvent, or answers 0, has
+// no owner and is disclosed to nobody. The generated payloads implement it; a
+// host that emits a payload type of its own for such an event does too.
+type FabricEvent interface {
+	// EventFabric is the fabric the event belongs to.
+	EventFabric() datatype.FabricIndex
+}
+
 // EventReceiver is implemented by cluster servers that emit
 // events. The bridge calls SetMatterEventEmitter at endpoint-assembly
 // time so the cluster can fire events at any later moment without

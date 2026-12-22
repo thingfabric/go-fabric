@@ -261,18 +261,15 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 			}
 		})
 	})
-	// A PASE claim that ran out leaves what its handshake sent to MRP when
-	// another handshake takes the slot, as both references leave a reply
-	// at their own timeout (owner decision 173); the same initiator taking
-	// it again on the same exchange drops it, or the old reply would read
-	// as the new handshake's (review II, R7).
+	// What a pairing sent goes with its claim when that ran out, whoever takes
+	// the slot (matter.js PaseServer.ts:129-138 at effbe2151); without a taker
+	// the pump drops it ([TestExpiredPaseClaimDropsItsReplies]).
 	for _, c := range []struct {
-		name     string
-		next     HandshakeKey
-		wantKept int
+		name string
+		next HandshakeKey
 	}{
-		{"a PASE handshake whose claim another handshake takes over after the timeout", scKey(0x5005), 1},
-		{"a PASE handshake whose claim its initiator takes again on the same exchange after the timeout", scKey(0x5004), 0},
+		{"a PASE handshake whose claim another handshake takes over after the timeout", scKey(0x5005)},
+		{"a PASE handshake whose claim its initiator takes again on the same exchange after the timeout", scKey(0x5004)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -291,8 +288,8 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 				if !r.b.claimPaseInFlight(c.next) {
 					t.Fatal("the slot was not free after the pairing timeout")
 				}
-				if got := len(r.tracked(t, 0x5004)); got != c.wantKept {
-					t.Errorf("entries of the timed-out handshake = %d, want %d", got, c.wantKept)
+				if got := len(r.tracked(t, 0x5004)); got != 0 {
+					t.Errorf("entries of the timed-out handshake = %d, want 0", got)
 				}
 			})
 		})

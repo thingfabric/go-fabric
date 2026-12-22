@@ -116,7 +116,7 @@ func TestSendReply_NeverSetsThePrivacyFlag(t *testing.T) {
 		if err != nil {
 			t.Fatalf("UnmarshalHeader: %v", err)
 		}
-		if _, _, err := peerSess.Decrypt(&hdr, datagram[3], datagram[hdrLen:]); err != nil {
+		if _, _, err := peerSess.Decrypt(&hdr, datagram[hdrLen:]); err != nil {
 			t.Fatalf("peer Decrypt of the reply: %v", err)
 		}
 	})

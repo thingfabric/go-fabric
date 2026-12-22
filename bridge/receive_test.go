@@ -249,7 +249,7 @@ func sealTestDatagram(t *testing.T, peerSess *channel.Session, proto, payload []
 	t.Helper()
 	hdr := message.Header{SessionID: paseTestSessionID}
 	body := append(append([]byte{}, proto...), payload...)
-	enc, err := peerSess.Encrypt(&hdr, securityFlagsByte(&hdr), body)
+	enc, err := peerSess.Encrypt(&hdr, body)
 	if err != nil {
 		t.Fatalf("peer Encrypt: %v", err)
 	}
@@ -265,7 +265,7 @@ func openTestReply(t *testing.T, peerSess *channel.Session, got []byte) []byte {
 	if err != nil {
 		t.Fatalf("UnmarshalHeader: %v", err)
 	}
-	plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), got[hdrLen:])
+	plain, _, err := peerSess.Decrypt(&hdr, got[hdrLen:])
 	if err != nil {
 		t.Fatalf("peer Decrypt: %v", err)
 	}

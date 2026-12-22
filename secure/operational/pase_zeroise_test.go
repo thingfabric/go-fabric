@@ -73,20 +73,20 @@ func TestOpenFromPaseOverwritesTheKeyBlock(t *testing.T) {
 			}
 			var hdr message.Header
 			hdr.SessionID = 0x2222
-			out, err := entry.session.Encrypt(&hdr, 0, []byte("under R2I"))
+			out, err := entry.session.Encrypt(&hdr, []byte("under R2I"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got, _, err := peer.Decrypt(&hdr, 0, out.Ciphertext); err != nil || !bytes.Equal(got, []byte("under R2I")) {
+			if got, _, err := peer.Decrypt(&hdr, out.Ciphertext); err != nil || !bytes.Equal(got, []byte("under R2I")) {
 				t.Fatalf("the peer reads %q, %v: the session lost its key with the block", got, err)
 			}
 			var back message.Header
 			back.SessionID = entry.sessionID
-			in, err := peer.Encrypt(&back, 0, []byte("under I2R"))
+			in, err := peer.Encrypt(&back, []byte("under I2R"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got, _, err := entry.session.Decrypt(&back, 0, in.Ciphertext); err != nil || !bytes.Equal(got, []byte("under I2R")) {
+			if got, _, err := entry.session.Decrypt(&back, in.Ciphertext); err != nil || !bytes.Equal(got, []byte("under I2R")) {
 				t.Fatalf("the session reads %q, %v: it lost its key with the block", got, err)
 			}
 		})

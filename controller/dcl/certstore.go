@@ -337,12 +337,11 @@ func (s *CertificateStore) PAA(ctx context.Context, skid []byte) (attestation.PA
 	id := hexUpper(skid)
 	ctx, cancel := s.attestationContext(ctx)
 	defer cancel()
-	der, err := s.CertificateDER(ctx, id, GetCertificateOptions{ConsiderTestCertificates: &considerAll})
+	e, err := s.healed(ctx, id, GetCertificateOptions{ConsiderTestCertificates: &considerAll})
 	if err != nil {
 		return attestation.PAA{}, false
 	}
-	e, _ := s.lookup(id)
-	return attestation.PAA{DER: der, Production: e.IsProduction, FetchedAt: e.FetchedAt}, true
+	return attestation.PAA{DER: e.DER, Production: e.IsProduction, FetchedAt: e.FetchedAt}, true
 }
 
 // attestationLookupTimeout bounds PAA's and CDSigner's lookups within the
@@ -434,26 +433,35 @@ func (s *CertificateStore) CertificatePEM(skid string, o GetCertificateOptions) 
 // matter.js packages/protocol/src/dcl/DclCertificateService.ts:449-480
 // (getCertificateAsDer).
 func (s *CertificateStore) CertificateDER(ctx context.Context, skid string, o GetCertificateOptions) ([]byte, error) {
-	id := normalizeKeyID(skid)
+	e, err := s.healed(ctx, normalizeKeyID(skid), o)
+	return e.DER, err
+}
+
+// healed is the row CertificateDER answers from, read once: its bytes and its
+// metadata belong together. After the re-fetch it is the row as the store
+// holds it then — replaced meanwhile, or gone.
+func (s *CertificateStore) healed(ctx context.Context, id string, o GetCertificateOptions) (storedCertificate, error) {
 	e, err := s.storedDER(id, o)
 	if err != nil {
-		return nil, err
+		return storedCertificate{}, err
 	}
-	if _, err := parseTrustStoreCertificate(e.DER, e.kind()); err != nil {
-		s.log.InfoContext(ctx, "dcl.certificates.cached_unparseable", slog.String("skid", id), slog.Any("err", err),
-			slog.String("message", "Cached certificate failed to parse; attempting one re-fetch from DCL to recover"))
-		refetched, ok := s.tryRefetchRootCertificate(ctx, id, e.IsProduction, s.considers(o))
-		if !ok {
-			return e.DER, nil
-		}
-		if _, err := parseTrustStoreCertificate(refetched, e.kind()); err != nil {
+	_, err = parseTrustStoreCertificate(e.DER, e.kind())
+	if err == nil {
+		return e, nil
+	}
+	s.log.InfoContext(ctx, "dcl.certificates.cached_unparseable", slog.String("skid", id), slog.Any("err", err),
+		slog.String("message", "Cached certificate failed to parse; attempting one re-fetch from DCL to recover"))
+	refetched := s.tryRefetchRootCertificate(ctx, id, e.IsProduction)
+	if e, err = s.storedDER(id, o); err != nil {
+		return storedCertificate{}, err
+	}
+	if refetched {
+		if _, err := parseTrustStoreCertificate(e.DER, e.kind()); err != nil {
 			s.log.WarnContext(ctx, "dcl.certificates.refetched_unparseable", slog.String("skid", id), slog.Any("err", err),
 				slog.String("message", "Re-fetched certificate also failed to parse"))
-			return e.DER, nil
 		}
-		return refetched, nil
 	}
-	return e.DER, nil
+	return e, nil
 }
 
 // GetOrFetchCertificateOptions is getOrFetchCertificate's options
@@ -538,29 +546,21 @@ func pemEncode(der []byte) string {
 }
 
 // tryRefetchRootCertificate is #tryRefetchRootCertificate (:531-563):
-// best effort, never an error; the re-fetched entry is filtered as the
-// lookup was (:564-567 at effbe2151).
-func (s *CertificateStore) tryRefetchRootCertificate(ctx context.Context, id string, isProduction, considerTest bool) ([]byte, bool) {
+// best effort, never an error. It reports whether the ledger's certificate
+// was stored.
+func (s *CertificateStore) tryRefetchRootCertificate(ctx context.Context, id string, isProduction bool) bool {
 	if s.offline() {
-		return nil, false
+		return false
 	}
 	if s.lockFetch(ctx) != nil {
-		return nil, false
+		return false
 	}
 	defer s.unlockFetch()
 	stored, err := s.fetchAndStoreRootCertificateBySkid(ctx, id, isProduction, true)
 	if err != nil {
 		s.log.WarnContext(ctx, "dcl.certificates.refetch_failed", slog.String("skid", id), slog.Any("err", err))
-		return nil, false
 	}
-	if !stored {
-		return nil, false
-	}
-	e, ok := s.lookup(id)
-	if !ok || !s.isRelevant(e.CertificateMetadata, considerTest) || len(e.DER) == 0 {
-		return nil, false
-	}
-	return e.DER, true
+	return stored && err == nil
 }
 
 // fetchAndStoreRootCertificateBySkid is :562-593.

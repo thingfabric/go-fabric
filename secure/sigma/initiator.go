@@ -236,9 +236,7 @@ func (i *Initiator) processSigma2(sigma2Bytes []byte) ([]byte, error) { //nolint
 	fail := func(err error) ([]byte, error) {
 		secretHook("sharedSecret", shared)
 		zero(shared)
-		i.ephPriv = nil
-		i.state = initiatorStateFailed
-		return nil, err
+		return nil, i.failLocked(err)
 	}
 	sigma2, err := UnmarshalSigma2(sigma2Bytes)
 	if err != nil {
@@ -364,6 +362,14 @@ func (i *Initiator) processSigma2(sigma2Bytes []byte) ([]byte, error) { //nolint
 	return i.sigma3Bytes, nil
 }
 
+// failLocked ends the handshake with err: a step that failed is the last one,
+// and the ephemeral private key goes with it. Caller holds i.mu.
+func (i *Initiator) failLocked(err error) error {
+	i.ephPriv = nil
+	i.state = initiatorStateFailed
+	return err
+}
+
 // ProcessSigma2Resume consumes the responder's Sigma2_Resume wire payload.
 // On success the session is established and no Sigma3 follows; the caller
 // answers with a StatusReport(Success).
@@ -379,13 +385,11 @@ func (i *Initiator) ProcessSigma2Resume(raw []byte) error {
 		return fmt.Errorf("%w: GenerateSigma1 must run first", ErrSessionState)
 	}
 	if i.resumption == nil {
-		i.state = initiatorStateFailed
-		return ErrUnexpectedSigma2Resume
+		return i.failLocked(ErrUnexpectedSigma2Resume)
 	}
 	s2r, err := UnmarshalSigma2Resume(raw)
 	if err != nil {
-		i.state = initiatorStateFailed
-		return err
+		return i.failLocked(err)
 	}
 	rec := i.resumption
 	// The resumption key and the session-key material end here on every
@@ -395,18 +399,15 @@ func (i *Initiator) ProcessSigma2Resume(raw []byte) error {
 	i.ephPriv = nil
 	resumeKey, err := hkdfDerive(rec.SharedSecret, resumeSalt(i.random, s2r.ResumptionID), HKDFInfoSigma2Resume, SessionKeySize)
 	if err != nil {
-		i.state = initiatorStateFailed
-		return fmt.Errorf("sigma resume: KDFSR2: %w", err)
+		return i.failLocked(fmt.Errorf("sigma resume: KDFSR2: %w", err))
 	}
 	sc.add("resume.s2rk", resumeKey)
 	if !verifyResumeMIC(resumeKey, s2r.Sigma2ResumeMIC, nonceResume2MIC) {
-		i.state = initiatorStateFailed
-		return fmt.Errorf("%w: sigma2ResumeMIC", ErrUnauthenticated)
+		return i.failLocked(fmt.Errorf("%w: sigma2ResumeMIC", ErrUnauthenticated))
 	}
 	final, err := hkdfDerive(rec.SharedSecret, resumeSalt(i.random, rec.ResumptionID), HKDFInfoSessionResumptionKeys, FinalKeyMaterialSize)
 	if err != nil {
-		i.state = initiatorStateFailed
-		return fmt.Errorf("sigma resume: session keys: %w", err)
+		return i.failLocked(fmt.Errorf("sigma resume: session keys: %w", err))
 	}
 	sc.add("resume.sessionKeyMaterial", final)
 	copy(i.keys.I2RKey[:], final[0:SessionKeySize])
@@ -524,10 +525,11 @@ func UnmarshalSigma2(b []byte) (Sigma2, error) {
 		}
 		switch tag {
 		case 1:
-			if len(val.octets) != RandomSize {
-				return s, fmt.Errorf("%w: sigma2 random length=%d", ErrSessionState, len(val.octets))
+			random, err := octetsOf(val, RandomSize)
+			if err != nil {
+				return s, fmt.Errorf("%w: sigma2 random: %w", ErrSessionState, err)
 			}
-			copy(s.ResponderRandom[:], val.octets)
+			copy(s.ResponderRandom[:], random)
 			seen |= 1
 		case 2:
 			id, err := sessionIDOf(val)
@@ -537,17 +539,14 @@ func UnmarshalSigma2(b []byte) (Sigma2, error) {
 			s.ResponderSessionID = id
 			seen |= 2
 		case 3:
-			if len(val.octets) != EphPubKeySize {
-				return s, fmt.Errorf("%w: sigma2 ephPub length=%d", ErrSessionState, len(val.octets))
+			if s.ResponderEphPubKey, err = octetsOf(val, EphPubKeySize); err != nil {
+				return s, fmt.Errorf("%w: sigma2 ephPub: %w", ErrSessionState, err)
 			}
-			s.ResponderEphPubKey = append([]byte(nil), val.octets...)
 			seen |= 4
 		case 4:
-			enc, err := octetsOf(val, anyLength)
-			if err != nil {
+			if s.Encrypted2, err = octetsOf(val, anyLength); err != nil {
 				return s, fmt.Errorf("%w: sigma2 encrypted2: %w", ErrSessionState, err)
 			}
-			s.Encrypted2 = enc
 			seen |= 8
 		case 5:
 			sp, err := sessionParamsOf(dec, val)
@@ -588,16 +587,14 @@ func UnmarshalSigma2Resume(b []byte) (Sigma2Resume, error) {
 		}
 		switch tag {
 		case 1:
-			if len(val.octets) != ResumptionIDSize {
-				return s, fmt.Errorf("%w: sigma2resume resumptionId length=%d", ErrSessionState, len(val.octets))
+			if s.ResumptionID, err = octetsOf(val, ResumptionIDSize); err != nil {
+				return s, fmt.Errorf("%w: sigma2resume resumptionId: %w", ErrSessionState, err)
 			}
-			s.ResumptionID = append([]byte(nil), val.octets...)
 			seen |= 1
 		case 2:
-			if len(val.octets) != aesccm.TagSize {
-				return s, fmt.Errorf("%w: sigma2resume mic length=%d", ErrSessionState, len(val.octets))
+			if s.Sigma2ResumeMIC, err = octetsOf(val, aesccm.TagSize); err != nil {
+				return s, fmt.Errorf("%w: sigma2resume mic: %w", ErrSessionState, err)
 			}
-			s.Sigma2ResumeMIC = append([]byte(nil), val.octets...)
 			seen |= 2
 		case 3:
 			id, err := sessionIDOf(val)

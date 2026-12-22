@@ -70,7 +70,7 @@ func TestSecureChannelMessengerStatusReportsThatMustNotBeReliable(t *testing.T) 
 		if err != nil {
 			t.Fatal(err)
 		}
-		plain, _, err := peer.Decrypt(&hdr, hdr.NonceSecurityFlags(), sent[0][n:])
+		plain, _, err := peer.Decrypt(&hdr, sent[0][n:])
 		if err != nil {
 			t.Fatal(err)
 		}

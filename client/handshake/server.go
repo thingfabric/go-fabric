@@ -351,6 +351,10 @@ func (r *responderFabrics) ResolveSigma1Destination(destinationID [32]byte, init
 	return f.Identity, f.Verifier, true
 }
 
+// CommitResolution implements sigma.IdentityResolver: the server reads what
+// was resolved only after the Sigma1 was accepted.
+func (*responderFabrics) CommitResolution() {}
+
 // ResolveFabricIndex implements sigma.FabricIndexResolver for the resume
 // path: the record's fabric (CaseServer.ts:162 at effbe2151).
 func (r *responderFabrics) ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) {
@@ -373,7 +377,7 @@ type recordLookup struct {
 	server  *CASEServer
 }
 
-// ClaimResumptionID implements the sigma responder's optional claim, as the
+// ClaimResumptionID implements [sigma.ResumptionStore], as the
 // device's responder does (owner decision 231): the id is held until its
 // record was replaced or the resume ended without a session, so a second
 // Sigma1 that presents it meanwhile takes the full handshake. The record is
@@ -454,11 +458,6 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 	if err != nil {
 		return err
 	}
-	us := x.Session()
-	// The initiator's parameters time the unsecured session (:120-123).
-	if sigma1.InitiatorSessionParams != nil {
-		us.SetTimingParameters(*sigma1.InitiatorSessionParams)
-	}
 	// The responder session id is taken before Sigma2 (or Sigma2_Resume)
 	// announces it (:173, :266).
 	sessionID, err := c.mgr.AllocateSessionID(ctx)
@@ -489,6 +488,14 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 	// handshake starts.
 	started = true
 	c.remember(sigma1.InitiatorRandom)
+	// From here on the initiator's parameters time the unsecured session; the
+	// report for a refused Sigma1 keeps the default intervals. Mirrors
+	// matter.js packages/protocol/src/session/case/CaseServer.ts:
+	// #adoptPeerTimingParameters (:145-155 at effbe2151), called once the
+	// resume MIC verified (:181) or the destination id named a fabric (:247).
+	if sigma1.InitiatorSessionParams != nil {
+		x.Session().SetTimingParameters(*sigma1.InitiatorSessionParams)
+	}
 	if result.IsResume() {
 		return c.resume(ctx, x, fabrics, lookup.rec, sigma1, result)
 	}

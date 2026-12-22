@@ -109,14 +109,13 @@ func assertOneCloseSession(t *testing.T, got []peerDatagram, peerSID datatype.Se
 	}
 }
 
-// facadePaseCloser is what the node facade wires as the window's
-// PaseSessionCloser (node/commissioning.go paseCloser): a silent close of
-// every fabric-0 session on the same manager.
+// facadePaseCloser is a host's PaseSessionCloser that keeps no contract: a
+// silent close of every fabric-0 session on the bridge's own manager.
 type facadePaseCloser struct{ sessions *operational.Manager }
 
-func (c facadePaseCloser) ClosePaseSessions(context.Context) error {
+func (c facadePaseCloser) ClosePaseSessions(context.Context, PaseSessionScope) ([]datatype.SessionID, error) {
 	c.sessions.CloseFabric(0)
-	return nil
+	return nil, nil
 }
 
 func assertPASEClosed(t *testing.T, mgr *operational.Manager, sid datatype.SessionID) {

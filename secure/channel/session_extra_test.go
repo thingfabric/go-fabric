@@ -55,7 +55,7 @@ func TestNewSessionWithZeroInitialCounterUsesRand(t *testing.T) {
 	}
 	// Encrypt once to confirm the session is functional.
 	var hdr message.Header
-	if _, err := sess.Encrypt(&hdr, 0, []byte("ping")); err != nil {
+	if _, err := sess.Encrypt(&hdr, []byte("ping")); err != nil {
 		t.Fatalf("Encrypt on rand-seeded session: %v", err)
 	}
 }
@@ -73,10 +73,10 @@ func TestSessionCloseZeroesKeys(t *testing.T) {
 
 	// Both operations must fail after close.
 	var hdr message.Header
-	if _, err := alice.Encrypt(&hdr, 0, []byte("x")); err == nil {
+	if _, err := alice.Encrypt(&hdr, []byte("x")); err == nil {
 		t.Fatal("Encrypt after Close must return error")
 	}
-	if _, _, err := bob.Decrypt(&hdr, 0, []byte("x")); err == nil {
+	if _, _, err := bob.Decrypt(&hdr, []byte("x")); err == nil {
 		t.Fatal("Decrypt after Close must return error")
 	}
 }
@@ -137,12 +137,12 @@ func TestDecryptFallsBackToPeerWhenSourceNodeIDAbsent(t *testing.T) {
 	// the peer-node-id fallback; bob.PeerNodeID == alice.LocalNodeID, so
 	// the nonce still matches and the plaintext recovers.
 	var hdr message.Header
-	out, err := alice.Encrypt(&hdr, 0, []byte("hello"))
+	out, err := alice.Encrypt(&hdr, []byte("hello"))
 	if err != nil {
 		t.Fatalf("alice Encrypt: %v", err)
 	}
 
-	plain, _, err := bob.Decrypt(&hdr, 0, out.Ciphertext)
+	plain, _, err := bob.Decrypt(&hdr, out.Ciphertext)
 	if err != nil {
 		t.Fatalf("bob Decrypt (source-node-id fallback): %v", err)
 	}

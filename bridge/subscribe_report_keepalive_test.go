@@ -140,7 +140,7 @@ func TestReportSubscription_EmptyPathsRequestsAStatus(t *testing.T) {
 		if err != nil {
 			t.Fatalf("UnmarshalHeader: %v", err)
 		}
-		plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), got[hdrLen:])
+		plain, _, err := peerSess.Decrypt(&hdr, got[hdrLen:])
 		if err != nil {
 			t.Fatalf("peer.Decrypt: %v", err)
 		}
