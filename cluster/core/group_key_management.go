@@ -1431,6 +1431,14 @@ func (g *GroupKeyManagement) handleKeySetRead(ctx context.Context, fabric dataty
 		return nil, fmt.Errorf("%w: KeySetReadRequest expected, got %T", errGroupKeyMgmtInvalidArg, fields)
 	}
 	rec, err := g.store.GetGroupKeySet(ctx, fabric, req.GroupKeySetId)
+	if req.GroupKeySetId == 0 && errors.Is(err, store.ErrGroupKeySetNotFound) {
+		// Key set 0 is the fabric's IPK and exists with the fabric. AddNOC
+		// writes a row for it; a fabric from before it did has none, and
+		// KeySetReadAllIndices lists the key set all the same. matter.js
+		// answers it from the fabric
+		// (GroupKeyManagementServer.ts:531-537 at effbe2151).
+		rec, err = store.GroupKeySet{FabricIndex: fabric, SecurityPolicy: store.SecurityPolicyTrustFirst}, nil
+	}
 	if errors.Is(err, store.ErrGroupKeySetNotFound) {
 		// A KeySetRead / KeySetRemove that targets a group key set that
 		// does not exist on the fabric answers IM NotFound (0x8b), matching
