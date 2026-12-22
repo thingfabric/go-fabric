@@ -2,20 +2,6 @@
   "harness": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
   "hard": [
     {
-      "file": "cluster/jointfabric/datastore.go",
-      "line": 63,
-      "citation": "StatusCode.cpp:41-62",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/jointfabric/datastore_ops.go",
-      "line": 1067,
-      "citation": "StatusCode.cpp:41-62",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
       "file": "cluster/threadbr/diagnostics_test.go",
       "line": 27,
       "citation": "test/fixtures/otbr-rest/diagnostics.json",
@@ -685,17 +671,6 @@
       "occurrences": 4
     },
     {
-      "file": "cluster/jointfabric/datastore_rules_test.go",
-      "tree": "connectedhomeip",
-      "line": 54,
-      "citation": "JointFabricDatastore.cpp:1158",
-      "resolved": "src/app/server/JointFabricDatastore.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "RemoveKeySet",
-      "nearest": 1921,
-      "occurrences": 1
-    },
-    {
       "file": "cluster/levelcontrol/levelcontrol_transitions_parity_matterjs_test.go",
       "tree": "connectedhomeip",
       "line": 380,
@@ -874,7 +849,7 @@
     {
       "file": "controller/commissioner/commissioner.go",
       "tree": "connectedhomeip",
-      "line": 219,
+      "line": 221,
       "citation": "examples/jf-control-app/commands/pairing/PairingCommand.cpp:120-121",
       "resolved": "examples/jf-control-app/commands/pairing/PairingCommand.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -885,7 +860,7 @@
     {
       "file": "controller/commissioner/flow.go",
       "tree": "connectedhomeip",
-      "line": 236,
+      "line": 237,
       "citation": "src/app/server/CommissioningWindowManager.cpp:265-283",
       "resolved": "src/app/server/CommissioningWindowManager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

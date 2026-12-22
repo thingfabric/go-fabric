@@ -197,7 +197,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 674,
+    "line": 673,
     "citation": "InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -207,7 +207,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 756,
+    "line": 755,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "effbe2151",
@@ -359,7 +359,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 389,
+    "line": 374,
     "citation": "AttributeReadResponse.ts:160-162",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "effbe2151",
@@ -795,60 +795,6 @@
     "occurrences": 2
   },
   {
-    "file": "controller/attestation/certificates_parity_matterjs_test.go",
-    "line": 54,
-    "citation": "CertificatesTest.ts:295",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "ProductID",
-    "nearest": 315,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/attestation/certificates_parity_matterjs_test.go",
-    "line": 81,
-    "citation": "CertificatesTest.ts:357",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "parseMatterFallbackVidPid",
-    "nearest": 378,
-    "occurrences": 10
-  },
-  {
-    "file": "controller/attestation/csr_parity_matterjs_test.go",
-    "line": 56,
-    "citation": "CertificatesTest.ts:714-718",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "DerBitString",
-    "nearest": 769,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/attestation/csr_parity_matterjs_test.go",
-    "line": 79,
-    "citation": "CertificatesTest.ts:708-713",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "PublicKeyEcPrime256v1",
-    "nearest": 763,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/attestation/csr_parity_matterjs_test.go",
-    "line": 97,
-    "citation": "CertificatesTest.ts:695",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "getPublicKeyFromCsr",
-    "nearest": 746,
-    "occurrences": 4
-  },
-  {
-    "file": "controller/attestation/pqc.go",
-    "line": 85,
-    "citation": "AttestationCertificates.ts:33",
-    "resolved": "packages/protocol/src/certificate/kinds/AttestationCertificates.ts",
-    "identifier": "parseAttestationCertificate",
-    "nearest": 51,
-    "occurrences": 4
-  },
-  {
     "file": "controller/client/node.go",
     "line": 476,
     "citation": "NetworkClient.ts:64-112",
@@ -927,7 +873,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 906,
+    "line": 905,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "at": "effbe2151",
@@ -1029,16 +975,6 @@
     "identifier": "CanConsent",
     "nearest": 338,
     "occurrences": 0
-  },
-  {
-    "file": "examples/reference-bridge/unit_testing.go",
-    "line": 42,
-    "citation": "unit-testing-cluster.ts:66-70",
-    "resolved": "support/chip-testing/src/cert/unit-testing-cluster.ts",
-    "at": "effbe2151",
-    "identifier": "listLongOctetString",
-    "nearest": 105,
-    "occurrences": 1
   },
   {
     "file": "groups/groupcast_test.go",
