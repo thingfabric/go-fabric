@@ -297,31 +297,31 @@ func createMsAsMslMsmSwitch(t *testing.T) *device {
 
 // The beforeEach of each describe.
 
-func debounceDevice(t *testing.T) *device { // :191-194
+func debounceDevice(t *testing.T) *device {
 	t.Helper()
 	d := createLatchingSwitch(t)
 	d.s.SetDebounceDelay(50 * time.Millisecond)
 	return d
 }
 
-func msMsrMslDevice(t *testing.T) *device { // :816-819
+func msMsrMslDevice(t *testing.T) *device {
 	t.Helper()
 	d := createMsMsrMslSwitch(t)
 	d.s.SetLongPressDelay(100 * time.Millisecond)
 	return d
 }
 
-func msMsrDevice(t *testing.T) *device { // :1039-1041
+func msMsrDevice(t *testing.T) *device {
 	t.Helper()
 	return createMsMsrSwitch(t)
 }
 
-func msDevice(t *testing.T) *device { // :1215-1217
+func msDevice(t *testing.T) *device {
 	t.Helper()
 	return createMsSwitch(t)
 }
 
-func msMsrMslMsmDevice(t *testing.T) *device { // :1284-1289
+func msMsrMslMsmDevice(t *testing.T) *device {
 	t.Helper()
 	d := createMsMsrMslMsmSwitch(t)
 	d.s.SetLongPressDelay(100 * time.Millisecond)
@@ -330,7 +330,7 @@ func msMsrMslMsmDevice(t *testing.T) *device { // :1284-1289
 	return d
 }
 
-func msAsMslMsmDevice(t *testing.T) *device { // :2361-2366
+func msAsMslMsmDevice(t *testing.T) *device {
 	t.Helper()
 	d := createMsAsMslMsmSwitch(t)
 	d.s.SetLongPressDelay(100 * time.Millisecond)
@@ -339,14 +339,14 @@ func msAsMslMsmDevice(t *testing.T) *device { // :2361-2366
 	return d
 }
 
-func msMsrMsmDevice(t *testing.T) *device { // :3221-3224
+func msMsrMsmDevice(t *testing.T) *device {
 	t.Helper()
 	d := createMsMsrMsmSwitch(t)
 	d.s.SetMultiPressDelay(150 * time.Millisecond)
 	return d
 }
 
-func resetStateDevice(t *testing.T) *device { // :3299-3304
+func resetStateDevice(t *testing.T) *device {
 	t.Helper()
 	d := createMsMsrMslMsmSwitch(t)
 	d.s.SetLongPressDelay(100 * time.Millisecond)

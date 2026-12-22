@@ -48,11 +48,11 @@ func dataset(ts byte, extPanID []byte) []byte {
 }
 
 var (
-	exPanID1 = []byte{0x39, 0x75, 0x8e, 0xc8, 0x14, 0x4b, 0x07, 0xfb} // :95
-	exPanID2 = []byte{0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x11, 0x22} // :96
-	exPanID3 = bytes.Repeat([]byte{0x33}, 8)                          // :97
-	exPanID4 = bytes.Repeat([]byte{0x44}, 8)                          // :330
-	exPanID5 = bytes.Repeat([]byte{0x55}, 8)                          // :335-342
+	exPanID1 = []byte{0x39, 0x75, 0x8e, 0xc8, 0x14, 0x4b, 0x07, 0xfb}
+	exPanID2 = []byte{0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x11, 0x22}
+	exPanID3 = bytes.Repeat([]byte{0x33}, 8)
+	exPanID4 = bytes.Repeat([]byte{0x44}, 8)
+	exPanID5 = bytes.Repeat([]byte{0x55}, 8)
 
 	dataset1        = dataset(1, exPanID1) // kDataset1
 	dataset1Updated = dataset(2, exPanID1) // kDataset1Updated

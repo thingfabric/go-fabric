@@ -40,6 +40,8 @@ func TestPushConfig(t *testing.T) {
 	}
 }
 
+// TestPushOptionRules holds chip's ValidateIncomingTransportOptions
+// (PushAVStreamTransportLogic.cpp:571-847 at 043d5633).
 func TestPushOptionRules(t *testing.T) {
 	str := func(n int) string { return strings.Repeat("s", n) }
 	cases := []struct {
@@ -48,52 +50,52 @@ func TestPushOptionRules(t *testing.T) {
 		edit     func(*padef.TransportOptionsStruct)
 		want     contract.Status
 	}{
-		{"usage", 1, func(o *padef.TransportOptionsStruct) { o.StreamUsage = 4 }, contract.StatusConstraintError}, // :391-392
+		{"usage", 1, func(o *padef.TransportOptionsStruct) { o.StreamUsage = 4 }, contract.StatusConstraintError},
 		{"video name", 1, func(o *padef.TransportOptionsStruct) {
 			o.VideoStreams = &[]padef.VideoStreamStruct{{VideoStreamName: str(17)}}
-		}, contract.StatusConstraintError}, // :413-415
+		}, contract.StatusConstraintError},
 		{"audio name", 1, func(o *padef.TransportOptionsStruct) {
 			o.AudioStreams = &[]padef.AudioStreamStruct{{AudioStreamName: ""}}
-		}, contract.StatusConstraintError}, // :441-443
-		{"TLS endpoint id", 1, func(o *padef.TransportOptionsStruct) { o.TlsEndpointId = 65535 }, contract.StatusConstraintError},                                         // :451
-		{"short URL", 1, func(o *padef.TransportOptionsStruct) { o.Url = "https://a/" }, contract.StatusConstraintError},                                                  // :456-457
-		{"trigger type", 1, func(o *padef.TransportOptionsStruct) { o.TriggerOptions.TriggerType = 3 }, contract.StatusConstraintError},                                   // :465-466
-		{"zone without sensitivity", 1, func(o *padef.TransportOptionsStruct) { o.TriggerOptions.MotionZones.Value[0].Sensitivity = nil }, contract.StatusInvalidCommand}, // :486-487
-		{"zone sensitivity 11", 1, func(o *padef.TransportOptionsStruct) { o.TriggerOptions.MotionZones.Value[0].Sensitivity = u8(11) }, contract.StatusConstraintError},  // :491-493
-		{"zone sensitivity without PERZONESENS", 0, func(o *padef.TransportOptionsStruct) {}, contract.StatusInvalidCommand},                                              // :500
-		{"no time control", 1, func(o *padef.TransportOptionsStruct) { o.TriggerOptions.MotionTimeControl = nil }, contract.StatusInvalidCommand},                         // :516
-		{"InitialDuration 0", 1, func(o *padef.TransportOptionsStruct) { o.TriggerOptions.MotionTimeControl.InitialDuration = 0 }, contract.StatusConstraintError},        // :521-522
-		{"MaxDuration 0", 1, func(o *padef.TransportOptionsStruct) { o.TriggerOptions.MotionTimeControl.MaxDuration = 0 }, contract.StatusConstraintError},                // :528-529
+		}, contract.StatusConstraintError},
+		{"TLS endpoint id", 1, func(o *padef.TransportOptionsStruct) { o.TlsEndpointId = 65535 }, contract.StatusConstraintError},
+		{"short URL", 1, func(o *padef.TransportOptionsStruct) { o.Url = "https://a/" }, contract.StatusConstraintError},
+		{"trigger type", 1, func(o *padef.TransportOptionsStruct) { o.TriggerOptions.TriggerType = 3 }, contract.StatusConstraintError},
+		{"zone without sensitivity", 1, func(o *padef.TransportOptionsStruct) { o.TriggerOptions.MotionZones.Value[0].Sensitivity = nil }, contract.StatusInvalidCommand},
+		{"zone sensitivity 11", 1, func(o *padef.TransportOptionsStruct) { o.TriggerOptions.MotionZones.Value[0].Sensitivity = u8(11) }, contract.StatusConstraintError},
+		{"zone sensitivity without PERZONESENS", 0, func(o *padef.TransportOptionsStruct) {}, contract.StatusInvalidCommand},
+		{"no time control", 1, func(o *padef.TransportOptionsStruct) { o.TriggerOptions.MotionTimeControl = nil }, contract.StatusInvalidCommand},
+		{"InitialDuration 0", 1, func(o *padef.TransportOptionsStruct) { o.TriggerOptions.MotionTimeControl.InitialDuration = 0 }, contract.StatusConstraintError},
+		{"MaxDuration 0", 1, func(o *padef.TransportOptionsStruct) { o.TriggerOptions.MotionTimeControl.MaxDuration = 0 }, contract.StatusConstraintError},
 		{"zones on a command trigger", 1, func(o *padef.TransportOptionsStruct) {
 			o.TriggerOptions.TriggerType = padef.TransportTriggerTypeCommand
-		}, contract.StatusInvalidCommand}, // :545
+		}, contract.StatusInvalidCommand},
 		{"time control on a command trigger", 1, func(o *padef.TransportOptionsStruct) {
 			o.TriggerOptions.TriggerType, o.TriggerOptions.MotionZones = padef.TransportTriggerTypeCommand, nil
-		}, contract.StatusInvalidCommand}, // :550
-		{"no motion sensitivity without PERZONESENS", 0, func(o *padef.TransportOptionsStruct) { zonesNoSens(o) }, contract.StatusInvalidCommand}, // :558-559
+		}, contract.StatusInvalidCommand},
+		{"no motion sensitivity without PERZONESENS", 0, func(o *padef.TransportOptionsStruct) { zonesNoSens(o) }, contract.StatusInvalidCommand},
 		{"motion sensitivity 11", 0, func(o *padef.TransportOptionsStruct) {
 			zonesNoSens(o)
 			v := spec.ValueOf[uint8](11)
 			o.TriggerOptions.MotionSensitivity = &v
-		}, contract.StatusConstraintError}, // :564-566
+		}, contract.StatusConstraintError},
 		{"motion sensitivity with PERZONESENS", 1, func(o *padef.TransportOptionsStruct) {
 			v := spec.ValueOf[uint8](3)
 			o.TriggerOptions.MotionSensitivity = &v
-		}, contract.StatusInvalidCommand}, // :573-574
-		{"no pre-roll", 1, func(o *padef.TransportOptionsStruct) { o.TriggerOptions.MaxPreRollLen = nil }, contract.StatusInvalidCommand}, // :584
+		}, contract.StatusInvalidCommand},
+		{"no pre-roll", 1, func(o *padef.TransportOptionsStruct) { o.TriggerOptions.MaxPreRollLen = nil }, contract.StatusInvalidCommand},
 		{"pre-roll on a continuous trigger", 1, func(o *padef.TransportOptionsStruct) {
 			o.TriggerOptions = padef.TransportTriggerOptionsStruct{TriggerType: padef.TransportTriggerTypeContinuous, MaxPreRollLen: u16(1)}
-		}, contract.StatusInvalidCommand}, // :591-592
-		{"ingest method", 1, func(o *padef.TransportOptionsStruct) { o.IngestMethod = 1 }, contract.StatusConstraintError},                                              // :600-601
-		{"container type", 1, func(o *padef.TransportOptionsStruct) { o.ContainerOptions.ContainerType = 1 }, contract.StatusConstraintError},                           // :606-607
-		{"no CMAF options", 1, func(o *padef.TransportOptionsStruct) { o.ContainerOptions.CmafContainerOptions = nil }, contract.StatusInvalidCommand},                  // :612
-		{"CMAF interface", 1, func(o *padef.TransportOptionsStruct) { o.ContainerOptions.CmafContainerOptions.CmafInterface = 3 }, contract.StatusConstraintError},      // :617-622
-		{"segment 65501", 1, func(o *padef.TransportOptionsStruct) { o.ContainerOptions.CmafContainerOptions.SegmentDuration = 65501 }, contract.StatusConstraintError}, // :627-630
-		{"chunk above half", 1, func(o *padef.TransportOptionsStruct) { o.ContainerOptions.CmafContainerOptions.ChunkDuration = 501 }, contract.StatusConstraintError},  // :638
+		}, contract.StatusInvalidCommand},
+		{"ingest method", 1, func(o *padef.TransportOptionsStruct) { o.IngestMethod = 1 }, contract.StatusConstraintError},
+		{"container type", 1, func(o *padef.TransportOptionsStruct) { o.ContainerOptions.ContainerType = 1 }, contract.StatusConstraintError},
+		{"no CMAF options", 1, func(o *padef.TransportOptionsStruct) { o.ContainerOptions.CmafContainerOptions = nil }, contract.StatusInvalidCommand},
+		{"CMAF interface", 1, func(o *padef.TransportOptionsStruct) { o.ContainerOptions.CmafContainerOptions.CmafInterface = 3 }, contract.StatusConstraintError},
+		{"segment 65501", 1, func(o *padef.TransportOptionsStruct) { o.ContainerOptions.CmafContainerOptions.SegmentDuration = 65501 }, contract.StatusConstraintError},
+		{"chunk above half", 1, func(o *padef.TransportOptionsStruct) { o.ContainerOptions.CmafContainerOptions.ChunkDuration = 501 }, contract.StatusConstraintError},
 		{"metadata without METADATA", 1, func(o *padef.TransportOptionsStruct) {
 			b := true
 			o.ContainerOptions.CmafContainerOptions.MetadataEnabled = &b
-		}, contract.StatusInvalidCommand}, // :644-646
+		}, contract.StatusInvalidCommand},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -103,7 +105,7 @@ func TestPushOptionRules(t *testing.T) {
 			_, err := pushInvoke(p, padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: o})
 			wantCode(t, tc.name, statusOf(err), tc.want)
 			_, err = pushInvoke(p, padef.CmdModifyPushTransport, padef.ModifyPushTransportRequest{ConnectionId: 1, TransportOptions: o})
-			wantCode(t, tc.name+" (modify)", statusOf(err), tc.want) // :1290-1297
+			wantCode(t, tc.name+" (modify)", statusOf(err), tc.want)
 		})
 	}
 }
@@ -115,6 +117,8 @@ func zonesNoSens(o *padef.TransportOptionsStruct) {
 	}
 }
 
+// TestPushAllocateRules holds chip's HandleAllocatePushTransport
+// (PushAVStreamTransportLogic.cpp:1064-1381 at 043d5633).
 func TestPushAllocateRules(t *testing.T) {
 	alloc := func(p *camera.PushTransport, o padef.TransportOptionsStruct) error {
 		_, err := pushInvoke(p, padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: o})
@@ -124,24 +128,24 @@ func TestPushAllocateRules(t *testing.T) {
 	for range 4 {
 		allocatePush(t, p, motionOptions())
 	}
-	wantCode(t, "capacity", statusOf(alloc(p, motionOptions())), contract.StatusResourceExhausted) // :889-905
+	wantCode(t, "capacity", statusOf(alloc(p, motionOptions())), contract.StatusResourceExhausted)
 	if _, err := p.MatterInvoke(peer(2, 0x55), padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: motionOptions()}); err != nil {
 		t.Fatalf("the capacity is per fabric: %v", err)
 	}
 
 	q, _ := newPush(t, func(c *camera.PushTransportConfig) { c.TLSEndpoints = nil })
-	wantPushCluster(t, "no TLS client management", alloc(q, motionOptions()), padef.StatusCodeInvalidTlsEndpoint) // :966-972
+	wantPushCluster(t, "no TLS client management", alloc(q, motionOptions()), padef.StatusCodeInvalidTlsEndpoint)
 	q, qm := newPush(t, func(c *camera.PushTransportConfig) { c.TLSCertificates = nil })
-	if err := alloc(q, motionOptions()); err != nil || qm.credentials[0].RootCertificate != nil { // :951-954
+	if err := alloc(q, motionOptions()); err != nil || qm.credentials[0].RootCertificate != nil {
 		t.Fatalf("without certificates: %v %+v", err, qm.credentials)
 	}
 	o := motionOptions()
 	o.Url = "http://example.com/stream/"
 	q, _ = newPush(t)
-	wantPushCluster(t, "URL", alloc(q, o), padef.StatusCodeInvalidUrl) // :998-1012
+	wantPushCluster(t, "URL", alloc(q, o), padef.StatusCodeInvalidUrl)
 
 	q, _ = newPush(t, func(c *camera.PushTransportConfig) { s := pushStreams(); s.supported = nil; c.Streams = s })
-	wantPushCluster(t, "usage", alloc(q, motionOptions()), padef.StatusCodeInvalidStreamUsage) // :1015-1022
+	wantPushCluster(t, "usage", alloc(q, motionOptions()), padef.StatusCodeInvalidStreamUsage)
 
 	zones := func(z ...padef.TransportZoneOptionsStruct) padef.TransportOptionsStruct {
 		o := motionOptions()
@@ -154,24 +158,24 @@ func TestPushAllocateRules(t *testing.T) {
 	}
 	null := padef.TransportZoneOptionsStruct{Zone: spec.NullOf[uint16](), Sensitivity: u8(3)}
 	q, _ = newPush(t)
-	wantCode(t, "zone twice", statusOf(alloc(q, zones(zone(1), zone(1)))), contract.StatusAlreadyExists) // :1052-1057
-	wantCode(t, "null zone twice", statusOf(alloc(q, zones(null, null))), contract.StatusAlreadyExists)  // :1063-1068
+	wantCode(t, "zone twice", statusOf(alloc(q, zones(zone(1), zone(1)))), contract.StatusAlreadyExists)
+	wantCode(t, "null zone twice", statusOf(alloc(q, zones(null, null))), contract.StatusAlreadyExists)
 	many := make([]padef.TransportZoneOptionsStruct, 9)
 	for i := range many {
 		many[i] = zone(uint16(100 + i))
 	}
-	wantCode(t, "beyond MaxZones", statusOf(alloc(q, zones(many...))), contract.StatusDynamicConstraintError) // :1074-1078
-	wantPushCluster(t, "unknown zone", alloc(q, zones(zone(5))), padef.StatusCodeInvalidZone)                 // :1082-1095
+	wantCode(t, "beyond MaxZones", statusOf(alloc(q, zones(many...))), contract.StatusDynamicConstraintError)
+	wantPushCluster(t, "unknown zone", alloc(q, zones(zone(5))), padef.StatusCodeInvalidZone)
 	r, _ := newPush(t, func(c *camera.PushTransportConfig) { c.Zones = nil })
 	wantCode(t, "no zones server", statusOf(alloc(r, zones(zone(1)))), contract.StatusDynamicConstraintError)
 
 	o = motionOptions()
 	o.ContainerOptions.CmafContainerOptions.SegmentDuration = 1250
 	o.ContainerOptions.CmafContainerOptions.ChunkDuration = 600
-	wantPushCluster(t, "segment duration", alloc(q, o), padef.StatusCodeInvalidOptions) // :1119-1132
+	wantPushCluster(t, "segment duration", alloc(q, o), padef.StatusCodeInvalidOptions)
 	o = motionOptions()
 	o.TriggerOptions.MaxPreRollLen = u16(300)
-	wantPushCluster(t, "pre-roll", alloc(q, o), padef.StatusCodeInvalidPreRollLength) // :1167-1181
+	wantPushCluster(t, "pre-roll", alloc(q, o), padef.StatusCodeInvalidPreRollLength)
 	o.TriggerOptions.MaxPreRollLen = u16(0)
 	if err := alloc(q, o); err != nil { // a zero pre-roll is not checked
 		t.Fatal(err)
@@ -182,12 +186,14 @@ func TestPushAllocateRules(t *testing.T) {
 	}
 	s, sm := newPush(t)
 	sm.err = errors.New("uploader down")
-	wantCode(t, "port error", statusOf(alloc(s, motionOptions())), contract.StatusFailure) // :1193-1210
+	wantCode(t, "port error", statusOf(alloc(s, motionOptions())), contract.StatusFailure)
 	if len(s.Connections()) != 0 {
 		t.Fatal("a refused transport was stored")
 	}
 }
 
+// TestPushStreamRules holds chip's ValidateStreamParameters
+// (PushAVStreamTransportLogic.cpp:849-1061 at 043d5633).
 func TestPushStreamRules(t *testing.T) {
 	alloc := func(o padef.TransportOptionsStruct) error {
 		p, _ := newPush(t)
@@ -207,23 +213,23 @@ func TestPushStreamRules(t *testing.T) {
 	}
 	o := motionOptions()
 	o.VideoStreams = &[]padef.VideoStreamStruct{{VideoStreamName: "v", VideoStreamId: 1}}
-	wantCode(t, "both", statusOf(alloc(o)), contract.StatusInvalidCommand)                                                                                                                                                                // :681
-	wantCode(t, "neither", statusOf(alloc(withLists(nil, nil))), contract.StatusInvalidCommand)                                                                                                                                           // :684
-	wantPushCluster(t, "duplicate video", alloc(withLists([]padef.VideoStreamStruct{{VideoStreamName: "v", VideoStreamId: 1}, {VideoStreamName: "v", VideoStreamId: 11}}, nil)), padef.StatusCodeDuplicateStreamValues)                   // :706-713
-	wantPushCluster(t, "duplicate audio", alloc(withLists(nil, []padef.AudioStreamStruct{{AudioStreamName: "a", AudioStreamId: 2}, {AudioStreamName: "b", AudioStreamId: 2}})), padef.StatusCodeDuplicateStreamValues)                    // :743-750
-	wantPushCluster(t, "audio named as video", alloc(withLists([]padef.VideoStreamStruct{{VideoStreamName: "x", VideoStreamId: 1}}, []padef.AudioStreamStruct{{AudioStreamName: "x", AudioStreamId: 2}})), padef.StatusCodeInvalidStream) // :756-764
-	wantCode(t, "unknown listed video", statusOf(alloc(withLists([]padef.VideoStreamStruct{{VideoStreamName: "v", VideoStreamId: 5}}, nil))), contract.StatusInvalidCommand)                                                              // :718-723
-	wantCode(t, "unknown listed audio", statusOf(alloc(withLists(nil, []padef.AudioStreamStruct{{AudioStreamName: "a", AudioStreamId: 5}}))), contract.StatusInvalidCommand)                                                              // :766-771
+	wantCode(t, "both", statusOf(alloc(o)), contract.StatusInvalidCommand)
+	wantCode(t, "neither", statusOf(alloc(withLists(nil, nil))), contract.StatusInvalidCommand)
+	wantPushCluster(t, "duplicate video", alloc(withLists([]padef.VideoStreamStruct{{VideoStreamName: "v", VideoStreamId: 1}, {VideoStreamName: "v", VideoStreamId: 11}}, nil)), padef.StatusCodeDuplicateStreamValues)
+	wantPushCluster(t, "duplicate audio", alloc(withLists(nil, []padef.AudioStreamStruct{{AudioStreamName: "a", AudioStreamId: 2}, {AudioStreamName: "b", AudioStreamId: 2}})), padef.StatusCodeDuplicateStreamValues)
+	wantPushCluster(t, "audio named as video", alloc(withLists([]padef.VideoStreamStruct{{VideoStreamName: "x", VideoStreamId: 1}}, []padef.AudioStreamStruct{{AudioStreamName: "x", AudioStreamId: 2}})), padef.StatusCodeInvalidStream)
+	wantCode(t, "unknown listed video", statusOf(alloc(withLists([]padef.VideoStreamStruct{{VideoStreamName: "v", VideoStreamId: 5}}, nil))), contract.StatusInvalidCommand)
+	wantCode(t, "unknown listed audio", statusOf(alloc(withLists(nil, []padef.AudioStreamStruct{{AudioStreamName: "a", AudioStreamId: 5}}))), contract.StatusInvalidCommand)
 	o = motionOptions()
 	o.VideoStreamId = nv(5)
-	wantPushCluster(t, "unknown video id", alloc(o), padef.StatusCodeInvalidStream) // :807-818
+	wantPushCluster(t, "unknown video id", alloc(o), padef.StatusCodeInvalidStream)
 	o = motionOptions()
 	o.AudioStreamId = nv(5)
-	wantPushCluster(t, "unknown audio id", alloc(o), padef.StatusCodeInvalidStream) // :850-861
+	wantPushCluster(t, "unknown audio id", alloc(o), padef.StatusCodeInvalidStream)
 	o = motionOptions()
 	o.StreamUsage = padef.StreamUsageRecording
 	o.VideoStreamId = nnull()
-	wantCode(t, "no stream of the usage", statusOf(alloc(o)), contract.StatusInvalidInState) // :794-802
+	wantCode(t, "no stream of the usage", statusOf(alloc(o)), contract.StatusInvalidInState)
 	o = motionOptions()
 	o.VideoStreamId, o.AudioStreamId = nnull(), nnull()
 	p, m := newPush(t)
@@ -240,6 +246,9 @@ func TestPushStreamRules(t *testing.T) {
 	_ = m
 }
 
+// TestPushConnectionRules holds chip's commands on an allocated transport,
+// HandleDeallocatePushTransport to HandleManuallyTriggerTransport
+// (PushAVStreamTransportLogic.cpp:1383-1765 at 043d5633).
 func TestPushConnectionRules(t *testing.T) {
 	p, m := newPush(t)
 	conn := allocatePush(t, p, motionOptions())
@@ -249,17 +258,17 @@ func TestPushConnectionRules(t *testing.T) {
 	}
 	other := peer(2, 0x55)
 	_, err := p.MatterInvoke(other, padef.CmdDeallocatePushTransport, padef.DeallocatePushTransportRequest{ConnectionId: id})
-	wantCode(t, "dealloc other fabric", statusOf(err), contract.StatusNotFound) // :1245
+	wantCode(t, "dealloc other fabric", statusOf(err), contract.StatusNotFound)
 	_, err = p.MatterInvoke(other, padef.CmdModifyPushTransport, padef.ModifyPushTransportRequest{ConnectionId: id, TransportOptions: motionOptions()})
-	wantCode(t, "modify other fabric", statusOf(err), contract.StatusNotFound) // :1306
+	wantCode(t, "modify other fabric", statusOf(err), contract.StatusNotFound)
 	_, err = p.MatterInvoke(other, padef.CmdSetTransportStatus, padef.SetTransportStatusRequest{ConnectionId: spec.ValueOf(id), TransportStatus: padef.TransportStatusActive})
-	wantCode(t, "status other fabric", statusOf(err), contract.StatusNotFound) // :1398-1402
+	wantCode(t, "status other fabric", statusOf(err), contract.StatusNotFound)
 	_, err = pushInvoke(p, padef.CmdSetTransportStatus, padef.SetTransportStatusRequest{ConnectionId: spec.ValueOf(id), TransportStatus: 2})
-	wantCode(t, "status 2", statusOf(err), contract.StatusConstraintError) // :1374-1377
+	wantCode(t, "status 2", statusOf(err), contract.StatusConstraintError)
 	_, err = p.MatterInvoke(other, padef.CmdFindTransport, padef.FindTransportRequest{ConnectionId: spec.NullOf[uint16]()})
-	wantCode(t, "find none", statusOf(err), contract.StatusNotFound) // :1590-1594
+	wantCode(t, "find none", statusOf(err), contract.StatusNotFound)
 	_, err = pushInvoke(p, padef.CmdFindTransport, padef.FindTransportRequest{ConnectionId: spec.ValueOf[uint16](77)})
-	wantCode(t, "find unknown", statusOf(err), contract.StatusNotFound) // :1580-1585
+	wantCode(t, "find unknown", statusOf(err), contract.StatusNotFound)
 	if v, _ := p.MatterRead(other, padef.AttrCurrentConnections); len(v.(spec.List[padef.TransportConfigurationStruct])) != 0 {
 		t.Fatal("another fabric reads the connection")
 	}
@@ -271,34 +280,36 @@ func TestPushConnectionRules(t *testing.T) {
 	base := padef.ManuallyTriggerTransportRequest{ConnectionId: id, ActivationReason: padef.TriggerActivationReasonUserInitiated}
 	r := base
 	r.ActivationReason = 4
-	wantCode(t, "reason", statusOf(trig(r)), contract.StatusConstraintError) // :1454-1458
+	wantCode(t, "reason", statusOf(trig(r)), contract.StatusConstraintError)
 	r = base
 	r.TimeControl = &padef.TransportMotionTriggerTimeControlStruct{MaxDuration: 1}
-	wantCode(t, "InitialDuration 0", statusOf(trig(r)), contract.StatusConstraintError) // :1463-1469
+	wantCode(t, "InitialDuration 0", statusOf(trig(r)), contract.StatusConstraintError)
 	r.TimeControl = &padef.TransportMotionTriggerTimeControlStruct{InitialDuration: 1}
-	wantCode(t, "MaxDuration 0", statusOf(trig(r)), contract.StatusConstraintError) // :1470-1476
+	wantCode(t, "MaxDuration 0", statusOf(trig(r)), contract.StatusConstraintError)
 	r = base
 	r.ConnectionId = 77
-	wantCode(t, "trigger unknown", statusOf(trig(r)), contract.StatusNotFound)         // :1481-1487
-	wantPushCluster(t, "inactive", trig(base), padef.StatusCodeInvalidTransportStatus) // :1504-1510
+	wantCode(t, "trigger unknown", statusOf(trig(r)), contract.StatusNotFound)
+	wantPushCluster(t, "inactive", trig(base), padef.StatusCodeInvalidTransportStatus)
 	// SetTransportStatus with a null id sets every connection of the fabric.
 	allocatePush(t, p, motionOptions())
 	_, err = pushInvoke(p, padef.CmdSetTransportStatus, padef.SetTransportStatusRequest{ConnectionId: spec.NullOf[uint16](), TransportStatus: padef.TransportStatusActive})
-	wantCode(t, "status all", statusOf(err), contract.StatusSuccess) // :1381-1390
+	wantCode(t, "status all", statusOf(err), contract.StatusSuccess)
 	for _, c := range p.Connections() {
 		if c.TransportStatus != padef.TransportStatusActive {
 			t.Fatalf("connection %d inactive", c.ConnectionId)
 		}
 	}
 	wantCode(t, "trigger", statusOf(trig(base)), contract.StatusSuccess)
-	wantCode(t, "trigger busy", statusOf(trig(base)), contract.StatusBusy) // :1496-1502
+	wantCode(t, "trigger busy", statusOf(trig(base)), contract.StatusBusy)
 	_, err = pushInvoke(p, padef.CmdDeallocatePushTransport, padef.DeallocatePushTransportRequest{ConnectionId: id})
-	wantCode(t, "dealloc busy", statusOf(err), contract.StatusBusy) // :1250-1252
+	wantCode(t, "dealloc busy", statusOf(err), contract.StatusBusy)
 	_, err = pushInvoke(p, padef.CmdModifyPushTransport, padef.ModifyPushTransportRequest{ConnectionId: id, TransportOptions: motionOptions()})
-	wantCode(t, "modify busy", statusOf(err), contract.StatusBusy) // :1311-1313
+	wantCode(t, "modify busy", statusOf(err), contract.StatusBusy)
 	_ = m
 }
 
+// TestPushTriggerKinds holds chip's HandleManuallyTriggerTransport
+// (PushAVStreamTransportLogic.cpp:1665-1765 at 043d5633).
 func TestPushTriggerKinds(t *testing.T) {
 	p, _ := newPush(t)
 	cont := motionOptions()
@@ -310,9 +321,9 @@ func TestPushTriggerKinds(t *testing.T) {
 	_, err := pushInvoke(p, padef.CmdSetTransportStatus, padef.SetTransportStatusRequest{ConnectionId: spec.NullOf[uint16](), TransportStatus: padef.TransportStatusActive})
 	wantCode(t, "activate", statusOf(err), contract.StatusSuccess)
 	_, err = pushInvoke(p, padef.CmdManuallyTriggerTransport, padef.ManuallyTriggerTransportRequest{ConnectionId: c1.ConnectionId})
-	wantPushCluster(t, "continuous", err, padef.StatusCodeInvalidTriggerType) // :1512-1518
+	wantPushCluster(t, "continuous", err, padef.StatusCodeInvalidTriggerType)
 	_, err = pushInvoke(p, padef.CmdManuallyTriggerTransport, padef.ManuallyTriggerTransportRequest{ConnectionId: c2.ConnectionId})
-	wantCode(t, "command without time control", statusOf(err), contract.StatusDynamicConstraintError) // :1520-1526
+	wantCode(t, "command without time control", statusOf(err), contract.StatusDynamicConstraintError)
 
 	f := pushStreams()
 	f.softRec = true
@@ -321,7 +332,7 @@ func TestPushTriggerKinds(t *testing.T) {
 	o.StreamUsage = padef.StreamUsageAnalysis
 	conn := allocatePush(t, q, o)
 	_, err = pushInvoke(q, padef.CmdManuallyTriggerTransport, padef.ManuallyTriggerTransportRequest{ConnectionId: conn.ConnectionId})
-	wantCode(t, "privacy", statusOf(err), contract.StatusInvalidInState) // :1489-1494
+	wantCode(t, "privacy", statusOf(err), contract.StatusInvalidInState)
 }
 
 // eventLog records the emitted events.
@@ -336,6 +347,9 @@ func (l *eventLog) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber,
 	l.mu.Unlock()
 }
 
+// TestPushEventsAndExpiry holds chip's NotifyTransportStarted and
+// NotifyTransportStopped (PushAVStreamTransportLogic.cpp:2197-2264 at
+// 043d5633).
 func TestPushEventsAndExpiry(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_000_000, 0))
 	p, m := newPush(t, func(c *camera.PushTransportConfig) { c.Clock = clk })
@@ -354,7 +368,7 @@ func TestPushEventsAndExpiry(t *testing.T) {
 		t.Fatal(err)
 	}
 	if statusOf(p.TransportStarted(context.Background(), 99, padef.TransportTriggerTypeMotion, nil, nil)) != contract.StatusNotFound || statusOf(p.TransportStopped(context.Background(), 99, nil)) != contract.StatusNotFound {
-		t.Fatal("an unknown connection's event") // :1985-1990, :2022-2027
+		t.Fatal("an unknown connection's event")
 	}
 	if len(log.events) != 2 {
 		t.Fatalf("events %+v", log.events)

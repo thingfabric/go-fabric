@@ -323,20 +323,20 @@ func checkAvStreamConfig(cfg AvStreamConfig) error {
 	}
 	imageAttrs := has(csdef.AttrImageFlipHorizontal) || has(csdef.AttrImageFlipVertical) || has(csdef.AttrImageRotation)
 	switch {
-	case f&(csdef.FeatureVideo|csdef.FeatureAudio|csdef.FeatureSnapshot) == 0: // :113-119
+	case f&(csdef.FeatureVideo|csdef.FeatureAudio|csdef.FeatureSnapshot) == 0:
 		return fmt.Errorf("%w: none of VDO, ADO and SNP", ErrAvStreamConfig)
 	case f&(csdef.FeatureImageControl|csdef.FeatureWatermark|csdef.FeatureOnScreenDisplay|csdef.FeatureHighDynamicRange) != 0 &&
-		f&(csdef.FeatureVideo|csdef.FeatureSnapshot) == 0: // :121-130
+		f&(csdef.FeatureVideo|csdef.FeatureSnapshot) == 0:
 		return fmt.Errorf("%w: ICTL, WMARK, OSD and HDR need VDO or SNP", ErrAvStreamConfig)
-	case f&csdef.FeatureSpeaker != 0 && f&csdef.FeatureAudio == 0: // :132-139
+	case f&csdef.FeatureSpeaker != 0 && f&csdef.FeatureAudio == 0:
 		return fmt.Errorf("%w: SPKR needs ADO", ErrAvStreamConfig)
-	case has(csdef.AttrNightVisionIllum) && f&csdef.FeatureNightVision == 0: // :141-150
+	case has(csdef.AttrNightVisionIllum) && f&csdef.FeatureNightVision == 0:
 		return fmt.Errorf("%w: NightVisionIllum needs NV", ErrAvStreamConfig)
-	case has(csdef.AttrMicrophoneAgcEnabled) && f&csdef.FeatureAudio == 0: // :152-159
+	case has(csdef.AttrMicrophoneAgcEnabled) && f&csdef.FeatureAudio == 0:
 		return fmt.Errorf("%w: MicrophoneAgcEnabled needs ADO", ErrAvStreamConfig)
-	case imageAttrs && f&csdef.FeatureImageControl == 0: // :161-172
+	case imageAttrs && f&csdef.FeatureImageControl == 0:
 		return fmt.Errorf("%w: ImageRotation and the image flips need ICTL", ErrAvStreamConfig)
-	case f&csdef.FeatureImageControl != 0 && !imageAttrs: // :174-184
+	case f&csdef.FeatureImageControl != 0 && !imageAttrs:
 		return fmt.Errorf("%w: ICTL needs ImageRotation or an image flip", ErrAvStreamConfig)
 	}
 	return nil
@@ -961,21 +961,21 @@ func (a *AvStream) videoStreamAllocate(ctx context.Context, fields any) (any, er
 		return spec.Errorf(contract.StatusConstraintError, "CameraAvStreamManagement: VideoStreamAllocate %s", what)
 	}
 	switch {
-	case !liveStreamUsage(req.StreamUsage): // :2195-2201
+	case !liveStreamUsage(req.StreamUsage):
 		return nil, constraint("StreamUsage")
-	case req.VideoCodec > csdef.VideoCodecAv1: // :2203-2207
+	case req.VideoCodec > csdef.VideoCodecAv1:
 		return nil, constraint("VideoCodec")
-	case req.MinFrameRate < 1 || req.MinFrameRate > req.MaxFrameRate: // :2209-2211
+	case req.MinFrameRate < 1 || req.MinFrameRate > req.MaxFrameRate:
 		return nil, constraint("frame rates")
 	case req.MinResolution.Width < 1 || req.MinResolution.Height < 1 || req.MaxResolution.Width < 1 || req.MaxResolution.Height < 1,
-		req.MinResolution.Width > req.MaxResolution.Width || req.MinResolution.Height > req.MaxResolution.Height: // :2213-2222
+		req.MinResolution.Width > req.MaxResolution.Width || req.MinResolution.Height > req.MaxResolution.Height:
 		return nil, constraint("resolutions")
-	case req.MinBitRate < 1 || req.MinBitRate > req.MaxBitRate: // :2224-2226
+	case req.MinBitRate < 1 || req.MinBitRate > req.MaxBitRate:
 		return nil, constraint("bit rates")
 	case req.KeyFrameInterval > 65500: // :2228, kMaxKeyFrameIntervalMaxValue
 		return nil, constraint("KeyFrameInterval")
 	}
-	if !a.prioritised(req.StreamUsage) { // :2230-2235
+	if !a.prioritised(req.StreamUsage) {
 		return nil, spec.Errorf(contract.StatusInvalidInState, "CameraAvStreamManagement: StreamUsage %d is not in StreamUsagePriorities", req.StreamUsage)
 	}
 	args := csdef.VideoStreamStruct{
@@ -986,20 +986,20 @@ func (a *AvStream) videoStreamAllocate(ctx context.Context, fields any) (any, er
 		KeyFrameInterval: req.KeyFrameInterval,
 		WatermarkEnabled: cloneBool(req.WatermarkEnabled), OsdEnabled: cloneBool(req.OsdEnabled),
 	}
-	id, err := a.video.VideoStreamAllocate(ctx, args) // :2253
+	id, err := a.video.VideoStreamAllocate(ctx, args)
 	if err != nil {
 		return nil, portError("VideoStreamAllocate", err)
 	}
 	action, stream, fresh := csdef.StreamNewAllocation, args.Clone(), false
 	if err := a.commandChange(ctx, func() []datatype.AttributeID {
 		i := slices.IndexFunc(a.videos, func(s csdef.VideoStreamStruct) bool { return s.VideoStreamId == id })
-		if i < 0 { // :2263-2271
+		if i < 0 {
 			fresh = true
 			stream.VideoStreamId = id
 			a.videos = append(a.videos, stream.Clone())
 			return []datatype.AttributeID{csdef.AttrAllocatedVideoStreams}
 		}
-		changed := narrowVideoStream(&a.videos[i], args) // :2272-2283
+		changed := narrowVideoStream(&a.videos[i], args)
 		action, stream = csdef.StreamReuse, a.videos[i].Clone()
 		if !changed {
 			return nil
@@ -1162,32 +1162,32 @@ func (a *AvStream) audioStreamAllocate(ctx context.Context, fields any) (any, er
 		return spec.Errorf(contract.StatusConstraintError, "CameraAvStreamManagement: AudioStreamAllocate %s", what)
 	}
 	switch {
-	case !liveStreamUsage(req.StreamUsage): // :2377-2383
+	case !liveStreamUsage(req.StreamUsage):
 		return nil, constraint("StreamUsage")
-	case req.AudioCodec > csdef.AudioCodecAacLc: // :2385-2389
+	case req.AudioCodec > csdef.AudioCodecAacLc:
 		return nil, constraint("AudioCodec")
 	case req.ChannelCount < 1 || req.ChannelCount > 8: // :2391-2395, kMaxChannelCount
 		return nil, constraint("ChannelCount")
-	case req.SampleRate == 0: // :2397
+	case req.SampleRate == 0:
 		return nil, constraint("SampleRate")
-	case req.BitRate == 0: // :2399
+	case req.BitRate == 0:
 		return nil, constraint("BitRate")
-	case req.BitDepth != 8 && req.BitDepth != 16 && req.BitDepth != 24 && req.BitDepth != 32: // :2401-2405
+	case req.BitDepth != 8 && req.BitDepth != 16 && req.BitDepth != 24 && req.BitDepth != 32:
 		return nil, constraint("BitDepth")
 	}
-	if !a.prioritised(req.StreamUsage) { // :2407-2412
+	if !a.prioritised(req.StreamUsage) {
 		return nil, spec.Errorf(contract.StatusInvalidInState, "CameraAvStreamManagement: StreamUsage %d is not in StreamUsagePriorities", req.StreamUsage)
 	}
 	args := csdef.AudioStreamStruct{
 		StreamUsage: req.StreamUsage, AudioCodec: req.AudioCodec, ChannelCount: req.ChannelCount,
 		SampleRate: req.SampleRate, BitRate: req.BitRate, BitDepth: req.BitDepth,
 	}
-	id, err := a.audio.AudioStreamAllocate(ctx, args) // :2425
+	id, err := a.audio.AudioStreamAllocate(ctx, args)
 	if err != nil {
 		return nil, portError("AudioStreamAllocate", err)
 	}
 	if err := a.commandChange(ctx, func() []datatype.AttributeID {
-		if slices.ContainsFunc(a.audios, func(s csdef.AudioStreamStruct) bool { return s.AudioStreamId == id }) { // :2432-2443
+		if slices.ContainsFunc(a.audios, func(s csdef.AudioStreamStruct) bool { return s.AudioStreamId == id }) {
 			return nil
 		}
 		args.AudioStreamId = id
@@ -1257,47 +1257,47 @@ func (a *AvStream) snapshotStreamAllocate(ctx context.Context, fields any) (any,
 	if !ok {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: SnapshotStreamAllocate payload %T", fields)
 	}
-	if !a.optionalFieldsMatch(req.WatermarkEnabled, req.OsdEnabled) { // :2486, :2491
+	if !a.optionalFieldsMatch(req.WatermarkEnabled, req.OsdEnabled) {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: WatermarkEnabled or OSDEnabled does not match the features")
 	}
 	constraint := func(what string) error {
 		return spec.Errorf(contract.StatusConstraintError, "CameraAvStreamManagement: SnapshotStreamAllocate %s", what)
 	}
 	switch {
-	case req.ImageCodec > csdef.ImageCodecHeic: // :2493-2497
+	case req.ImageCodec > csdef.ImageCodecHeic:
 		return nil, constraint("ImageCodec")
-	case req.MaxFrameRate == 0: // :2499-2503
+	case req.MaxFrameRate == 0:
 		return nil, constraint("MaxFrameRate")
 	case req.MinResolution.Width < 1 || req.MinResolution.Height < 1 || req.MaxResolution.Width < 1 || req.MaxResolution.Height < 1,
-		req.MinResolution.Width > req.MaxResolution.Width || req.MinResolution.Height > req.MaxResolution.Height: // :2505-2514
+		req.MinResolution.Width > req.MaxResolution.Width || req.MinResolution.Height > req.MaxResolution.Height:
 		return nil, constraint("resolutions")
 	case req.Quality < 1 || req.Quality > 100: // :2516-2520, kMaxImageQualityMetric
 		return nil, constraint("Quality")
 	}
 	capability, ok := matchingSnapshotCapability(a.snapshotCapabilities(), req.ImageCodec, req.MaxFrameRate, req.MinResolution, req.MaxResolution)
-	if !ok { // :2553-2557
+	if !ok {
 		return nil, spec.Errorf(contract.StatusDynamicConstraintError, "CameraAvStreamManagement: no SnapshotCapabilities entry matches the request")
 	}
 	args := csdef.SnapshotStreamStruct{
 		ImageCodec: req.ImageCodec, FrameRate: req.MaxFrameRate,
 		MinResolution: req.MinResolution, MaxResolution: req.MaxResolution, Quality: req.Quality,
-		EncodedPixels:    capability.RequiresEncodedPixels, // :2547-2551
+		EncodedPixels:    capability.RequiresEncodedPixels,
 		WatermarkEnabled: cloneBool(req.WatermarkEnabled), OsdEnabled: cloneBool(req.OsdEnabled),
 	}
 	if capability.RequiresEncodedPixels && capability.RequiresHardwareEncoder != nil {
 		args.HardwareEncoder = *capability.RequiresHardwareEncoder
 	}
-	id, err := a.snapshot.SnapshotStreamAllocate(ctx, args) // :2560
+	id, err := a.snapshot.SnapshotStreamAllocate(ctx, args)
 	if err != nil {
 		return nil, portError("SnapshotStreamAllocate", err)
 	}
 	fresh := false
 	if err := a.commandChange(ctx, func() []datatype.AttributeID {
-		if i := slices.IndexFunc(a.snapshots, func(s csdef.SnapshotStreamStruct) bool { return s.SnapshotStreamId == id }); i < 0 { // :2573-2590
+		if i := slices.IndexFunc(a.snapshots, func(s csdef.SnapshotStreamStruct) bool { return s.SnapshotStreamId == id }); i < 0 {
 			fresh = true
 			args.SnapshotStreamId = id
 			a.snapshots = append(a.snapshots, args.Clone())
-		} else if !narrowSnapshotStream(&a.snapshots[i], args) { // :2591-2596
+		} else if !narrowSnapshotStream(&a.snapshots[i], args) {
 			return nil
 		}
 		return []datatype.AttributeID{csdef.AttrAllocatedSnapshotStreams}
@@ -1414,11 +1414,11 @@ func (a *AvStream) setStreamPriorities(ctx context.Context, fields any) (any, er
 	a.mu.Lock()
 	allocated := len(a.videos) > 0 || len(a.audios) > 0 || len(a.snapshots) > 0
 	a.mu.Unlock()
-	if allocated { // :2688-2690
+	if allocated {
 		return nil, spec.Errorf(contract.StatusInvalidInState, "CameraAvStreamManagement: streams are allocated")
 	}
 	supported := a.supportedStreamUsages()
-	for _, u := range req.StreamPriorities { // :2692-2705
+	for _, u := range req.StreamPriorities {
 		if u > csdef.StreamUsageLiveView {
 			return nil, spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: unknown StreamUsage %d", u)
 		}
@@ -1453,16 +1453,16 @@ func (a *AvStream) captureSnapshot(ctx context.Context, fields any) (any, error)
 	none := len(a.snapshots) == 0
 	known := !req.SnapshotStreamId.Null && slices.ContainsFunc(a.snapshots, func(s csdef.SnapshotStreamStruct) bool { return s.SnapshotStreamId == req.SnapshotStreamId.Value })
 	a.mu.Unlock()
-	if none { // :2736-2739
+	if none {
 		return nil, spec.Errorf(contract.StatusNotFound, "CameraAvStreamManagement: no snapshot stream is allocated")
 	}
-	if !req.SnapshotStreamId.Null && !known { // :2741-2747
+	if !req.SnapshotStreamId.Null && !known {
 		return nil, spec.Errorf(contract.StatusNotFound, "CameraAvStreamManagement: snapshot stream %d not found", req.SnapshotStreamId.Value)
 	}
-	if req.RequestedResolution.Width < 1 || req.RequestedResolution.Height < 1 { // :2749-2750
+	if req.RequestedResolution.Width < 1 || req.RequestedResolution.Height < 1 {
 		return nil, spec.Errorf(contract.StatusConstraintError, "CameraAvStreamManagement: RequestedResolution %dx%d", req.RequestedResolution.Width, req.RequestedResolution.Height)
 	}
-	if stored[bool](a, csdef.AttrSoftLivestreamPrivacyModeEnabled) || stored[bool](a, csdef.AttrHardPrivacyModeOn) { // :2754
+	if stored[bool](a, csdef.AttrSoftLivestreamPrivacyModeEnabled) || stored[bool](a, csdef.AttrHardPrivacyModeOn) {
 		return nil, spec.Errorf(contract.StatusInvalidInState, "CameraAvStreamManagement: a privacy mode is on")
 	}
 	var streamID *uint16
@@ -1470,11 +1470,11 @@ func (a *AvStream) captureSnapshot(ctx context.Context, fields any) (any, error)
 		id := req.SnapshotStreamId.Value
 		streamID = &id
 	}
-	image, err := a.capture.CaptureSnapshot(ctx, streamID, req.RequestedResolution) // :2757
+	image, err := a.capture.CaptureSnapshot(ctx, streamID, req.RequestedResolution)
 	if err != nil {
 		return nil, portError("CaptureSnapshot", err)
 	}
-	if len(image.Data) > a.maxImage { // :2764-2769
+	if len(image.Data) > a.maxImage {
 		return nil, spec.Errorf(contract.StatusResourceExhausted, "CameraAvStreamManagement: image of %d bytes exceeds %d", len(image.Data), a.maxImage)
 	}
 	return image, nil

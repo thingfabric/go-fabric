@@ -503,7 +503,7 @@ func nonNilSchedules(in []evse.ChargingTargetScheduleStruct) []evse.ChargingTarg
 // --- the attribute setters with their checks (EvseCluster.cpp:47-289) ----
 
 func (s *EvseServer) setStateLocked(ctx context.Context, st evse.StateEnum) {
-	if s.State() == st { // :49
+	if s.State() == st {
 		return
 	}
 	_ = s.setLocked(ctx, evse.AttrState, st)
@@ -511,7 +511,7 @@ func (s *EvseServer) setStateLocked(ctx context.Context, st evse.StateEnum) {
 }
 
 func (s *EvseServer) setSupplyStateLocked(ctx context.Context, st evse.SupplyStateEnum) {
-	if s.SupplyState() == st { // :59
+	if s.SupplyState() == st {
 		return
 	}
 	_ = s.setLocked(ctx, evse.AttrSupplyState, st)
@@ -720,7 +720,7 @@ func (s *EvseServer) SetHardwareState(ctx context.Context, next evse.StateEnum) 
 	defer s.unlock(ctx)
 	old := s.hwState
 	switch next {
-	case evse.StateNotPluggedIn: // :609-628
+	case evse.StateNotPluggedIn:
 		switch old {
 		case evse.StateNotPluggedIn:
 		case evse.StatePluggedInNoDemand, evse.StatePluggedInDemand:
@@ -729,7 +729,7 @@ func (s *EvseServer) SetHardwareState(ctx context.Context, next evse.StateEnum) 
 		default:
 			s.hwState = next
 		}
-	case evse.StatePluggedInNoDemand: // :630-652
+	case evse.StatePluggedInNoDemand:
 		switch old {
 		case evse.StateNotPluggedIn:
 			s.hwState = next
@@ -741,7 +741,7 @@ func (s *EvseServer) SetHardwareState(ctx context.Context, next evse.StateEnum) 
 		default:
 			s.hwState = next
 		}
-	case evse.StatePluggedInDemand: // :653-676
+	case evse.StatePluggedInDemand:
 		switch old {
 		case evse.StateNotPluggedIn:
 			s.hwState = next
@@ -754,7 +754,7 @@ func (s *EvseServer) SetHardwareState(ctx context.Context, next evse.StateEnum) 
 		default:
 			s.hwState = next
 		}
-	default: // :678-682
+	default:
 		return demFailure("hardware state %d is not an input", next)
 	}
 	return nil
@@ -810,13 +810,13 @@ func (s *EvseServer) SetVehicleID(ctx context.Context, id string) error {
 	ctx = hostcall.Enter(ctx)
 	s.lock(ctx)
 	defer s.unlock(ctx)
-	if (s.vehicleID != nil && *s.vehicleID == id) || (s.vehicleID == nil && id == "") { // :759-764
+	if (s.vehicleID != nil && *s.vehicleID == id) || (s.vehicleID == nil && id == "") {
 		return nil
 	}
-	if len(id) > evseMaxVehicleIDLen { // :766-770
+	if len(id) > evseMaxVehicleIDLen {
 		return demFailure("vehicle id of %d bytes", len(id))
 	}
-	if id == "" { // :773-778
+	if id == "" {
 		s.vehicleID = nil
 		return s.setLocked(ctx, evse.AttrVehicleId, nil)
 	}
@@ -1401,36 +1401,36 @@ func (s *EvseServer) validateTargets(schedules []evse.ChargingTargetScheduleStru
 	var days uint8
 	soc := s.HasFeature(evse.FeatureSoCReporting)
 	for _, sch := range schedules {
-		mask := uint8(sch.DayOfWeekForSequence) & evseDayOfWeekMask // :518
-		if mask == 0 {                                              // :521-522
+		mask := uint8(sch.DayOfWeekForSequence) & evseDayOfWeekMask
+		if mask == 0 {
 			return demConstraint("DayOfWeekForSequence is empty")
 		}
-		if days&mask != 0 { // :524-525
+		if days&mask != 0 {
 			return demConstraint("DayOfWeekForSequence 0x%02X repeats a day", mask)
 		}
 		days |= mask
 		for _, t := range sch.ChargingTargets {
-			if t.TargetTimeMinutesPastMidnight > evseMaxMinutesPastMidnight { // :537-538
+			if t.TargetTimeMinutesPastMidnight > evseMaxMinutesPastMidnight {
 				return demConstraint("TargetTimeMinutesPastMidnight %d", t.TargetTimeMinutesPastMidnight)
 			}
-			if soc { // :540-547
+			if soc {
 				if t.TargetSoC == nil {
 					return spec.Errorf(contract.StatusInvalidCommand, "energy: SoCReporting without TargetSoC")
 				}
 				if *t.TargetSoC > evseMaxTargetSoC {
 					return demConstraint("TargetSoC %d", *t.TargetSoC)
 				}
-			} else if t.TargetSoC != nil && *t.TargetSoC != evseMaxTargetSoC { // :548-553
+			} else if t.TargetSoC != nil && *t.TargetSoC != evseMaxTargetSoC {
 				return demConstraint("TargetSoC must be 100 without SoCReporting")
 			}
-			if t.TargetSoC == nil && t.AddedEnergy == nil { // :555-556
+			if t.TargetSoC == nil && t.AddedEnergy == nil {
 				return demFailure("a target needs AddedEnergy or TargetSoC")
 			}
-			if t.AddedEnergy != nil && *t.AddedEnergy < 0 { // :558-560
+			if t.AddedEnergy != nil && *t.AddedEnergy < 0 {
 				return demConstraint("AddedEnergy %d", *t.AddedEnergy)
 			}
 		}
-		if len(sch.ChargingTargets) > evseMaxTargetsPerDay { // :564-565
+		if len(sch.ChargingTargets) > evseMaxTargetsPerDay {
 			return spec.Errorf(contract.StatusResourceExhausted, "energy: %d targets in a day", len(sch.ChargingTargets))
 		}
 	}
@@ -1455,7 +1455,7 @@ func (s *EvseServer) setTargets(ctx context.Context, fields any) (any, error) {
 		return nil, err
 	}
 	s.targets = merged
-	s.notifyLocked(EvseChargingPreferencesChanged) // :396
+	s.notifyLocked(EvseChargingPreferencesChanged)
 	return nil, nil
 }
 
@@ -1473,20 +1473,20 @@ func (s *EvseServer) setTargets(ctx context.Context, fields any) (any, error) {
 func mergeTargets(current, updates []evse.ChargingTargetScheduleStruct) ([]evse.ChargingTargetScheduleStruct, error) {
 	list := nonNilSchedules(deepcopy.Each(current))
 	for _, n := range updates {
-		newMask := uint8(n.DayOfWeekForSequence) & evseDayOfWeekMask // :271-272
+		newMask := uint8(n.DayOfWeekForSequence) & evseDayOfWeekMask
 		found := false
 		next := make([]evse.ChargingTargetScheduleStruct, 0, len(list)+1)
 		for _, c := range list {
-			cur := uint8(c.DayOfWeekForSequence) & evseDayOfWeekMask // :285-286
-			a, b := cur&newMask, cur&^newMask                        // :293-294
-			if cur == a {                                            // :298-314
+			cur := uint8(c.DayOfWeekForSequence) & evseDayOfWeekMask
+			a, b := cur&newMask, cur&^newMask
+			if cur == a {
 				next = append(next, evse.ChargingTargetScheduleStruct{DayOfWeekForSequence: evse.TargetDayOfWeekBitmap(a), ChargingTargets: deepcopy.Each(n.ChargingTargets)})
 				found = true
 				continue
 			}
-			next = append(next, evse.ChargingTargetScheduleStruct{DayOfWeekForSequence: evse.TargetDayOfWeekBitmap(b), ChargingTargets: c.ChargingTargets}) // :315-329
+			next = append(next, evse.ChargingTargetScheduleStruct{DayOfWeekForSequence: evse.TargetDayOfWeekBitmap(b), ChargingTargets: c.ChargingTargets})
 		}
-		if !found { // :343-366
+		if !found {
 			if len(next) >= evseMaxTargetsDays {
 				return nil, spec.Errorf(contract.StatusResourceExhausted, "energy: more than %d target schedules", evseMaxTargetsDays)
 			}

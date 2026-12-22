@@ -434,19 +434,19 @@ func parseDataset(blob []byte) (directoryEntry, error) {
 	if err != nil {
 		return directoryEntry{}, datasetError("not a framed dataset of at most %d bytes", maxDatasetLen)
 	}
-	extPANID, err := view.ExtPANID() // :246-253
+	extPANID, err := view.ExtPANID()
 	if err != nil {
 		return directoryEntry{}, datasetError("%w", err)
 	}
-	timestamp, err := view.ActiveTimestamp() // :209-216
+	timestamp, err := view.ActiveTimestamp()
 	if err != nil {
 		return directoryEntry{}, datasetError("%w", err)
 	}
-	channel, err := view.Channel() // :218-227
+	channel, err := view.Channel()
 	if err != nil {
 		return directoryEntry{}, datasetError("%w", err)
 	}
-	name, err := view.NetworkName() // :273-281
+	name, err := view.NetworkName()
 	if err != nil {
 		return directoryEntry{}, datasetError("%w", err)
 	}
@@ -454,12 +454,12 @@ func parseDataset(blob []byte) (directoryEntry, error) {
 		return directoryEntry{}, datasetError("an empty Network Name")
 	}
 	for _, check := range []func() error{
-		func() error { _, err := view.ChannelMask(); return err },     // :301-308
-		func() error { _, err := view.NetworkKey(); return err },      // :264-271
-		func() error { _, err := view.MeshLocalPrefix(); return err }, // :255-262
-		func() error { _, err := view.PANID(); return err },           // :283-290
-		func() error { _, err := view.PSKc(); return err },            // :292-299
-		func() error { _, err := view.SecurityPolicy(); return err },  // :310-317
+		func() error { _, err := view.ChannelMask(); return err },
+		func() error { _, err := view.NetworkKey(); return err },
+		func() error { _, err := view.MeshLocalPrefix(); return err },
+		func() error { _, err := view.PANID(); return err },
+		func() error { _, err := view.PSKc(); return err },
+		func() error { _, err := view.SecurityPolicy(); return err },
 	} {
 		if err := check(); err != nil {
 			return directoryEntry{}, datasetError("%w", err)

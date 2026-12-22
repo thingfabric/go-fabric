@@ -84,7 +84,7 @@ func TestParityMatterJS_OnOffSnapshot(t *testing.T) {
 func TestParityMatterJS_OnOffServerBehaviour(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, onoffdef.FeatureLighting, onoffdef.Patch{})
-	f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 10, 20)) // :216-224
+	f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 10, 20))
 	f.want(lt{OnOff: true, GSC: true, OnTime: 10, OffWaitTime: 20})
 
 	f.clock.Advance(time.Second) // :245-251: OnTime reaches 0 → off, OffWaitTime 0
@@ -214,7 +214,7 @@ func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 0}, 1500) // :283-288 delayed
 		f.clock.Advance(1400 * time.Millisecond)
 		f.want(lt{OnOff: true, GSC: true})
-		f.clock.Advance(100 * time.Millisecond) // :299-309
+		f.clock.Advance(100 * time.Millisecond)
 		f.want(lt{GSC: true})
 
 		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 1000)

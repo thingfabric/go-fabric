@@ -49,13 +49,13 @@ func TestThermostatRequestCheckParityMatterJS(t *testing.T) {
 	}
 	t.Run("SetpointRaiseLower through the interaction layer", func(t *testing.T) {
 		t.Parallel()
-		t.Run("leaves refusing Heat without the Heating feature to the handler, with INVALID_COMMAND", func(t *testing.T) { // :521-525
+		t.Run("leaves refusing Heat without the Heating feature to the handler, with INVALID_COMMAND", func(t *testing.T) {
 			t.Parallel()
 			if got := raiseLowerOnCoolingThermostat(t, tdef.SetpointRaiseLowerModeHeat); got != contract.StatusInvalidCommand {
 				t.Errorf("status %v, want INVALID_COMMAND", got)
 			}
 		})
-		t.Run("refuses a mode the enum does not define with CONSTRAINT_ERROR", func(t *testing.T) { // :527-529
+		t.Run("refuses a mode the enum does not define with CONSTRAINT_ERROR", func(t *testing.T) {
 			t.Parallel()
 			if got := raiseLowerOnCoolingThermostat(t, tdef.SetpointRaiseLowerModeEnum(3)); got != contract.StatusConstraintError {
 				t.Errorf("status %v, want CONSTRAINT_ERROR", got)

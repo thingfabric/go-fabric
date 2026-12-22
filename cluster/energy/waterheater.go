@@ -305,20 +305,20 @@ func (s *WaterHeaterManagementServer) checkBoost(info whm.WaterHeaterBoostInfoSt
 	invalid := func(msg string) error { return spec.Errorf(contract.StatusInvalidCommand, "%s", "energy: Boost: "+msg) }
 	if !s.HasFeature(whm.FeatureTankPercent) {
 		if info.TargetPercentage != nil || info.TargetReheat != nil {
-			return invalid("TargetPercentage or TargetReheat without the TankPercent feature") // :187-191
+			return invalid("TargetPercentage or TargetReheat without the TankPercent feature")
 		}
 		return nil
 	}
 	switch {
-	case info.TargetPercentage != nil && *info.TargetPercentage > 100: // :155-161
+	case info.TargetPercentage != nil && *info.TargetPercentage > 100:
 		return invalid(fmt.Sprintf("TargetPercentage %d > 100", *info.TargetPercentage))
 	case info.TargetReheat == nil:
 		return nil
-	case *info.TargetReheat > 100: // :166-170
+	case *info.TargetReheat > 100:
 		return invalid(fmt.Sprintf("TargetReheat %d > 100", *info.TargetReheat))
-	case info.TargetPercentage == nil: // :172-176
+	case info.TargetPercentage == nil:
 		return invalid("TargetReheat without TargetPercentage")
-	case info.OneShot != nil: // :178-182
+	case info.OneShot != nil:
 		return invalid("TargetReheat together with OneShot")
 	}
 	return nil

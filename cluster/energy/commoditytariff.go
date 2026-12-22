@@ -371,7 +371,7 @@ func (s *CommodityTariffServer) updateTariff(ctx context.Context, tx *specserver
 	if err := crossValidateTariff(&t, uctx); err != nil {
 		return err
 	}
-	if t.StartDate != nil && *t.StartDate > now { // :64-68
+	if t.StartDate != nil && *t.StartDate > now {
 		s.pending = &delayedTariff{start: *t.StartDate, values: t.values()}
 		return nil
 	}
@@ -411,7 +411,7 @@ func (s *CommodityTariffServer) dataUpdatedLocked(ctx context.Context, tx *specs
 		return err
 	}
 	for _, id := range []datatype.AttributeID{ct.AttrTariffUnit, ct.AttrStartDate, ct.AttrTariffInfo, ct.AttrDayEntries, ct.AttrTariffPeriods, ct.AttrTariffComponents} {
-		if s.value(id) == nil { // :599-604
+		if s.value(id) == nil {
 			return nil
 		}
 	}
@@ -508,13 +508,13 @@ func validateTariff(t *Tariff, ctx *tariffUpdateCtx) error { //nolint:gocyclo,cy
 		(t.IndividualDays != nil && len(t.IndividualDays) == 0) || (t.CalendarPeriods != nil && len(t.CalendarPeriods) == 0) {
 		return fmt.Errorf("%w: an empty list", ErrTariffListLength) // CreateNewListValue, DataMgmt.h:582-584
 	}
-	if t.TariffUnit != nil && *t.TariffUnit > ct.TariffUnitKVAh { // :611-617
+	if t.TariffUnit != nil && *t.TariffUnit > ct.TariffUnitKVAh {
 		return invalid("TariffUnit %d", *t.TariffUnit)
 	}
-	if t.StartDate != nil && *t.StartDate != 0 && ctx.updateTS > *t.StartDate { // :633-648
+	if t.StartDate != nil && *t.StartDate != 0 && ctx.updateTS > *t.StartDate {
 		return invalid("StartDate %d before the update at %d", *t.StartDate, ctx.updateTS)
 	}
-	if t.DefaultRandomizationType != nil && *t.DefaultRandomizationType > ct.DayEntryRandomizationTypeRandomNegative { // :650-656
+	if t.DefaultRandomizationType != nil && *t.DefaultRandomizationType > ct.DayEntryRandomizationTypeRandomNegative {
 		return invalid("DefaultRandomizationType %d", *t.DefaultRandomizationType)
 	}
 	if t.TariffInfo != nil {
@@ -533,7 +533,7 @@ func validateTariff(t *Tariff, ctx *tariffUpdateCtx) error { //nolint:gocyclo,cy
 		}
 	}
 	if t.TariffComponents != nil {
-		if len(t.TariffComponents) > tariffMaxListLength { // :822-826
+		if len(t.TariffComponents) > tariffMaxListLength {
 			return fmt.Errorf("%w: TariffComponents", ErrTariffListLength)
 		}
 		for _, c := range t.TariffComponents {
@@ -543,7 +543,7 @@ func validateTariff(t *Tariff, ctx *tariffUpdateCtx) error { //nolint:gocyclo,cy
 		}
 	}
 	if t.TariffPeriods != nil {
-		if len(t.TariffPeriods) > tariffMaxListLength { // :853-857
+		if len(t.TariffPeriods) > tariffMaxListLength {
 			return fmt.Errorf("%w: TariffPeriods", ErrTariffListLength)
 		}
 		for _, p := range t.TariffPeriods {
@@ -571,27 +571,27 @@ func validateTariff(t *Tariff, ctx *tariffUpdateCtx) error { //nolint:gocyclo,cy
 // PRICE the Currency present and, when not null, below 999; without
 // PRICE no Currency.
 func validateTariffInfo(info *ct.TariffInformationStruct, ctx *tariffUpdateCtx) error {
-	if !info.TariffLabel.Null && len(info.TariffLabel.Value) > tariffMaxString { // :670-671
+	if !info.TariffLabel.Null && len(info.TariffLabel.Value) > tariffMaxString {
 		return invalid("TariffLabel too long")
 	}
-	if !info.ProviderName.Null && len(info.ProviderName.Value) > tariffMaxString { // :673-674
+	if !info.ProviderName.Null && len(info.ProviderName.Value) > tariffMaxString {
 		return invalid("ProviderName too long")
 	}
-	ctx.blockMode = ct.BlockModeNoBlock // :683-686
-	if !info.BlockMode.Null {           // :677-682
+	ctx.blockMode = ct.BlockModeNoBlock
+	if !info.BlockMode.Null {
 		if info.BlockMode.Value > ct.BlockModeIndividual {
 			return invalid("BlockMode %d", info.BlockMode.Value)
 		}
 		ctx.blockMode = info.BlockMode.Value
 	}
-	if ctx.features&ct.FeaturePricing != 0 { // :689-703
+	if ctx.features&ct.FeaturePricing != 0 {
 		if info.Currency == nil {
 			return invalid("Currency missing with PRICE")
 		}
 		if !info.Currency.Null && info.Currency.Value.Currency >= tariffMaxCurrencyValue {
 			return invalid("Currency %d", info.Currency.Value.Currency)
 		}
-	} else if info.Currency != nil { // :704-708
+	} else if info.Currency != nil {
 		return invalid("Currency without PRICE")
 	}
 	return nil
@@ -602,19 +602,19 @@ func validateTariffInfo(info *ct.TariffInformationStruct, ctx *tariffUpdateCtx) 
 // below 1500; with RNDM both randomization fields present and the type
 // in the enum.
 func validateDayEntries(entries []ct.DayEntryStruct, ctx *tariffUpdateCtx) error {
-	if len(entries) > tariffMaxListLength { // :729-733
+	if len(entries) > tariffMaxListLength {
 		return fmt.Errorf("%w: DayEntries", ErrTariffListLength)
 	}
 	seen := map[uint32]bool{}
 	for _, e := range entries {
-		if seen[e.DayEntryId] { // :739-743
+		if seen[e.DayEntryId] {
 			return fmt.Errorf("%w: DayEntryID %d", ErrTariffDuplicateID, e.DayEntryId)
 		}
 		seen[e.DayEntryId] = true
-		if e.StartTime >= tariffDayEntryDurationLimit { // :425-426
+		if e.StartTime >= tariffDayEntryDurationLimit {
 			return invalid("DayEntry %d StartTime %d", e.DayEntryId, e.StartTime)
 		}
-		if ctx.features&ct.FeatureRandomization != 0 { // :428-441
+		if ctx.features&ct.FeatureRandomization != 0 {
 			if e.RandomizationOffset == nil || e.RandomizationType == nil {
 				return invalid("DayEntry %d without its randomization", e.DayEntryId)
 			}
@@ -632,25 +632,25 @@ func validateDayEntries(entries []ct.DayEntryStruct, ctx *tariffUpdateCtx) error
 // day references), and the days of week either none at all (a single
 // rotating day) or the full week.
 func validateDayPatterns(patterns []ct.DayPatternStruct, ctx *tariffUpdateCtx) error {
-	if len(patterns) > tariffMaxDayPatterns { // :772-776
+	if len(patterns) > tariffMaxDayPatterns {
 		return fmt.Errorf("%w: DayPatterns", ErrTariffListLength)
 	}
 	seen := map[uint32]bool{}
 	var mask ct.DayPatternDayOfWeekBitmap
 	for _, p := range patterns {
-		if seen[p.DayPatternId] { // :781-785
+		if seen[p.DayPatternId] {
 			return fmt.Errorf("%w: DayPatternID %d", ErrTariffDuplicateID, p.DayPatternId)
 		}
 		seen[p.DayPatternId] = true
 		mask |= p.DaysOfWeek
-		if len(p.DayEntryIds) == 0 || len(p.DayEntryIds) > tariffMaxDayEntryIDs { // :407-408
+		if len(p.DayEntryIds) == 0 || len(p.DayEntryIds) > tariffMaxDayEntryIDs {
 			return invalid("DayPattern %d with %d DayEntryIDs", p.DayPatternId, len(p.DayEntryIds))
 		}
-		if err := addIDs(p.DayEntryIds, ctx.dayEntryRefsFromDays, "DayEntryID in DayPatterns"); err != nil { // :412-416
+		if err := addIDs(p.DayEntryIds, ctx.dayEntryRefsFromDays, "DayEntryID in DayPatterns"); err != nil {
 			return err
 		}
 	}
-	if mask != 0 && mask != tariffFullWeekMask { // :797-804
+	if mask != 0 && mask != tariffFullWeekMask {
 		return invalid("DayPatterns cover days of week 0x%02X", uint8(mask))
 	}
 	return nil
@@ -662,13 +662,13 @@ func validateDayPatterns(patterns []ct.DayPatternStruct, ctx *tariffUpdateCtx) e
 // only with its feature, its enum in range and its amounts positive; the
 // id unique, recorded with the features its fields use.
 func validateTariffComponent(c ct.TariffComponentStruct, ctx *tariffUpdateCtx) error { //nolint:gocyclo,cyclop // one rule per field, as chip states them
-	if c.TariffComponentId == 0 { // :452
+	if c.TariffComponentId == 0 {
 		return invalid("TariffComponentID 0")
 	}
-	if (ctx.blockMode == ct.BlockModeNoBlock) == !c.Threshold.Null { // :454-457
+	if (ctx.blockMode == ct.BlockModeNoBlock) == !c.Threshold.Null {
 		return invalid("TariffComponent %d Threshold against BlockMode %d", c.TariffComponentId, ctx.blockMode)
 	}
-	if c.Label != nil && !c.Label.Null && len(c.Label.Value) > tariffMaxString { // :460-464
+	if c.Label != nil && !c.Label.Null && len(c.Label.Value) > tariffMaxString {
 		return invalid("TariffComponent %d Label too long", c.TariffComponentId)
 	}
 	var features ct.Feature
@@ -679,7 +679,7 @@ func validateTariffComponent(c ct.TariffComponentStruct, ctx *tariffUpdateCtx) e
 		features |= f
 		return nil
 	}
-	if c.Price != nil && !c.Price.Null { // :467-477
+	if c.Price != nil && !c.Price.Null {
 		if err := need(ct.FeaturePricing, "Price"); err != nil {
 			return err
 		}
@@ -687,12 +687,12 @@ func validateTariffComponent(c ct.TariffComponentStruct, ctx *tariffUpdateCtx) e
 			return invalid("TariffComponent %d PriceType %d", c.TariffComponentId, c.Price.Value.PriceType)
 		}
 	}
-	if c.FriendlyCredit != nil { // :480-487
+	if c.FriendlyCredit != nil {
 		if err := need(ct.FeatureFriendlyCredit, "FriendlyCredit"); err != nil {
 			return err
 		}
 	}
-	if c.AuxiliaryLoad != nil { // :490-500
+	if c.AuxiliaryLoad != nil {
 		if err := need(ct.FeatureAuxiliaryLoad, "AuxiliaryLoad"); err != nil {
 			return err
 		}
@@ -700,7 +700,7 @@ func validateTariffComponent(c ct.TariffComponentStruct, ctx *tariffUpdateCtx) e
 			return invalid("TariffComponent %d RequiredState %d", c.TariffComponentId, c.AuxiliaryLoad.RequiredState)
 		}
 	}
-	if c.PeakPeriod != nil { // :503-514
+	if c.PeakPeriod != nil {
 		if err := need(ct.FeaturePeakPeriod, "PeakPeriod"); err != nil {
 			return err
 		}
@@ -708,7 +708,7 @@ func validateTariffComponent(c ct.TariffComponentStruct, ctx *tariffUpdateCtx) e
 			return invalid("TariffComponent %d PeakPeriod", c.TariffComponentId)
 		}
 	}
-	if pt := c.PowerThreshold; pt != nil { // :517-541
+	if pt := c.PowerThreshold; pt != nil {
 		if err := need(ct.FeaturePowerThreshold, "PowerThreshold"); err != nil {
 			return err
 		}
@@ -718,7 +718,7 @@ func validateTariffComponent(c ct.TariffComponentStruct, ctx *tariffUpdateCtx) e
 			return invalid("TariffComponent %d PowerThreshold", c.TariffComponentId)
 		}
 	}
-	if _, dup := ctx.componentFeatures[c.TariffComponentId]; dup { // :550-554
+	if _, dup := ctx.componentFeatures[c.TariffComponentId]; dup {
 		return fmt.Errorf("%w: TariffComponentID %d", ErrTariffDuplicateID, c.TariffComponentId)
 	}
 	ctx.componentFeatures[c.TariffComponentId] = features
@@ -730,22 +730,22 @@ func validateTariffComponent(c ct.TariffComponentStruct, ctx *tariffUpdateCtx) e
 // DayEntryIDs, none in another period; 1 to 20 TariffComponentIDs, unique
 // within the period.
 func validateTariffPeriod(p ct.TariffPeriodStruct, ctx *tariffUpdateCtx) error {
-	if !p.Label.Null && (len(p.Label.Value) > tariffMaxString || p.Label.Value == "") { // :564-576
+	if !p.Label.Null && (len(p.Label.Value) > tariffMaxString || p.Label.Value == "") {
 		return invalid("TariffPeriod Label %q", p.Label.Value)
 	}
-	if len(p.DayEntryIds) == 0 || len(p.DayEntryIds) > tariffMaxPeriodItemIDs { // :578-579
+	if len(p.DayEntryIds) == 0 || len(p.DayEntryIds) > tariffMaxPeriodItemIDs {
 		return invalid("TariffPeriod with %d DayEntryIDs", len(p.DayEntryIds))
 	}
-	if len(p.TariffComponentIds) == 0 || len(p.TariffComponentIds) > tariffMaxPeriodItemIDs { // :581-582
+	if len(p.TariffComponentIds) == 0 || len(p.TariffComponentIds) > tariffMaxPeriodItemIDs {
 		return invalid("TariffPeriod with %d TariffComponentIDs", len(p.TariffComponentIds))
 	}
-	if err := addIDs(p.DayEntryIds, ctx.dayEntryRefsFromPeriods, "DayEntryID in TariffPeriods"); err != nil { // :585-589
+	if err := addIDs(p.DayEntryIds, ctx.dayEntryRefsFromPeriods, "DayEntryID in TariffPeriods"); err != nil {
 		return err
 	}
-	if err := addIDs(p.TariffComponentIds, map[uint32]bool{}, "TariffComponentID in a TariffPeriod"); err != nil { // :591-594
+	if err := addIDs(p.TariffComponentIds, map[uint32]bool{}, "TariffComponentID in a TariffPeriod"); err != nil {
 		return err
 	}
-	for _, id := range p.TariffComponentIds { // :596
+	for _, id := range p.TariffComponentIds {
 		ctx.componentRefsByPeriods[id] = true
 	}
 	return nil
@@ -756,21 +756,21 @@ func validateTariffPeriod(p ct.TariffPeriodStruct, ctx *tariffUpdateCtx) error {
 // DayEntryIDs each, none already referenced by a day pattern or another
 // day.
 func validateIndividualDays(days []ct.DayStruct, ctx *tariffUpdateCtx) error {
-	if len(days) > tariffMaxIndividualDays { // :887-891
+	if len(days) > tariffMaxIndividualDays {
 		return fmt.Errorf("%w: IndividualDays", ErrTariffListLength)
 	}
 	var previous uint32
 	for _, d := range days {
-		if d.Date <= previous { // :897-901
+		if d.Date <= previous {
 			return invalid("IndividualDays date %d not after %d", d.Date, previous)
 		}
-		if d.DayType > ct.DayTypeEvent { // :904-907
+		if d.DayType > ct.DayTypeEvent {
 			return invalid("IndividualDays DayType %d", d.DayType)
 		}
-		if len(d.DayEntryIds) == 0 || len(d.DayEntryIds) > tariffMaxDayEntryIDs { // :910-913
+		if len(d.DayEntryIds) == 0 || len(d.DayEntryIds) > tariffMaxDayEntryIDs {
 			return invalid("IndividualDays day with %d DayEntryIDs", len(d.DayEntryIds))
 		}
-		if err := addIDs(d.DayEntryIds, ctx.dayEntryRefsFromDays, "DayEntryID in IndividualDays"); err != nil { // :916-920
+		if err := addIDs(d.DayEntryIds, ctx.dayEntryRefsFromDays, "DayEntryID in IndividualDays"); err != nil {
 			return err
 		}
 		previous = d.Date
@@ -783,20 +783,20 @@ func validateIndividualDays(days []ct.DayStruct, ctx *tariffUpdateCtx) error {
 // first period's StartDate unset (null or 0) exactly when the tariff's
 // StartDate is 0; every later one set and after the one before.
 func validateCalendarPeriods(periods []ct.CalendarPeriodStruct, ctx *tariffUpdateCtx) error {
-	if ctx.tariffStart == nil { // :947-951
+	if ctx.tariffStart == nil {
 		return invalid("CalendarPeriods without the tariff's StartDate")
 	}
 	start := *ctx.tariffStart
 	var previous spec.Nullable[uint32]
 	for i, p := range periods {
-		if len(p.DayPatternIds) == 0 || len(p.DayPatternIds) > tariffMaxCalendarPatternIDs { // :956-961
+		if len(p.DayPatternIds) == 0 || len(p.DayPatternIds) > tariffMaxCalendarPatternIDs {
 			return invalid("CalendarPeriod with %d DayPatternIDs", len(p.DayPatternIds))
 		}
-		if err := addIDs(p.DayPatternIds, ctx.patternRefsFromCalendar, "DayPatternID in CalendarPeriods"); err != nil { // :964-968
+		if err := addIDs(p.DayPatternIds, ctx.patternRefsFromCalendar, "DayPatternID in CalendarPeriods"); err != nil {
 			return err
 		}
 		set := !p.StartDate.Null && p.StartDate.Value > 0
-		if i == 0 { // :971-993
+		if i == 0 {
 			if start == 0 && set {
 				return invalid("the first CalendarPeriod has a StartDate while the tariff's is 0")
 			}
@@ -806,10 +806,10 @@ func validateCalendarPeriods(periods []ct.CalendarPeriodStruct, ctx *tariffUpdat
 			previous = p.StartDate
 			continue
 		}
-		if p.StartDate.Null { // :996-1000
+		if p.StartDate.Null {
 			return invalid("CalendarPeriod %d without StartDate", i)
 		}
-		if !previous.Null && p.StartDate.Value <= previous.Value { // :1003-1007
+		if !previous.Null && p.StartDate.Value <= previous.Value {
 			return invalid("CalendarPeriod %d StartDate not after the one before", i)
 		}
 		previous = p.StartDate
@@ -819,7 +819,7 @@ func validateCalendarPeriods(periods []ct.CalendarPeriodStruct, ctx *tariffUpdat
 
 // crossValidateTariff is TariffDataUpd_CrossValidator (Server.cpp:138-288).
 func crossValidateTariff(t *Tariff, ctx *tariffUpdateCtx) error { //nolint:gocyclo,cyclop // chip's checks in chip's order
-	if t.TariffInfo == nil || t.DayEntries == nil || t.TariffComponents == nil || t.TariffPeriods == nil { // :143-146
+	if t.TariffInfo == nil || t.DayEntries == nil || t.TariffComponents == nil || t.TariffPeriods == nil {
 		return ErrTariffMissing
 	}
 	dayEntries := map[uint32]*ct.DayEntryStruct{}
@@ -834,7 +834,7 @@ func crossValidateTariff(t *Tariff, ctx *tariffUpdateCtx) error { //nolint:gocyc
 	for _, p := range t.DayPatterns {
 		patterns[p.DayPatternId] = true
 	}
-	known := func(refs map[uint32]bool, has func(uint32) bool, what string) error { // :168-174
+	known := func(refs map[uint32]bool, has func(uint32) bool, what string) error {
 		for id := range refs {
 			if !has(id) {
 				return fmt.Errorf("%w: %s %d", ErrTariffUnknownID, what, id)
@@ -843,23 +843,23 @@ func crossValidateTariff(t *Tariff, ctx *tariffUpdateCtx) error { //nolint:gocyc
 		return nil
 	}
 	hasEntry := func(id uint32) bool { return dayEntries[id] != nil }
-	if err := known(ctx.dayEntryRefsFromPeriods, hasEntry, "DayEntryID"); err != nil { // :177
+	if err := known(ctx.dayEntryRefsFromPeriods, hasEntry, "DayEntryID"); err != nil {
 		return err
 	}
-	if err := known(ctx.componentRefsByPeriods, func(id uint32) bool { return components[id] != nil }, "TariffComponentID"); err != nil { // :178
+	if err := known(ctx.componentRefsByPeriods, func(id uint32) bool { return components[id] != nil }, "TariffComponentID"); err != nil {
 		return err
 	}
-	if t.DayPatterns != nil || t.IndividualDays != nil { // :181-192
+	if t.DayPatterns != nil || t.IndividualDays != nil {
 		if err := known(ctx.dayEntryRefsFromDays, hasEntry, "DayEntryID"); err != nil {
 			return err
 		}
 	}
-	if t.CalendarPeriods != nil { // :195-200
+	if t.CalendarPeriods != nil {
 		if err := known(ctx.patternRefsFromCalendar, func(id uint32) bool { return patterns[id] }, "DayPatternID"); err != nil {
 			return err
 		}
 	}
-	if t.IndividualDays == nil && t.CalendarPeriods == nil { // :202
+	if t.IndividualDays == nil && t.CalendarPeriods == nil {
 		return ErrTariffNoDays
 	}
 	type startDuration struct{ start, duration uint16 }
@@ -867,15 +867,15 @@ func crossValidateTariff(t *Tariff, ctx *tariffUpdateCtx) error { //nolint:gocyc
 		value    int64
 		features ct.Feature
 	}
-	for _, p := range t.TariffPeriods { // :232-285
+	for _, p := range t.TariffPeriods {
 		seen := map[startDuration]bool{}
 		for _, id := range p.DayEntryIds {
 			e := dayEntries[id]
-			pair := startDuration{e.StartTime, tariffDayEntryDurationLimit} // :250-253
+			pair := startDuration{e.StartTime, tariffDayEntryDurationLimit}
 			if e.Duration != nil {
 				pair.duration = *e.Duration
 			}
-			if seen[pair] { // :255
+			if seen[pair] {
 				return fmt.Errorf("%w: two day entries of a period at %d for %d", ErrTariffDuplicateID, pair.start, pair.duration)
 			}
 			seen[pair] = true
@@ -884,7 +884,7 @@ func crossValidateTariff(t *Tariff, ctx *tariffUpdateCtx) error { //nolint:gocyc
 		for _, id := range p.TariffComponentIds {
 			c := components[id]
 			features := ctx.componentFeatures[id]
-			if c.Threshold.Null || (c.Predicted != nil && *c.Predicted) || features == 0 { // :277-280
+			if c.Threshold.Null || (c.Predicted != nil && *c.Predicted) || features == 0 {
 				continue
 			}
 			for _, th := range thresholds { // haveJointFeatures, :96-104
@@ -957,7 +957,7 @@ func dayOfWeek(epochS uint32) ct.DayPatternDayOfWeekBitmap {
 // (DayIsValid, :732-739).
 func (s *CommodityTariffServer) findDay(ts uint32) (ct.DayStruct, bool) {
 	dayStart := ts - ts%tariffSecondsPerDay
-	if days, _ := s.value(ct.AttrIndividualDays).([]ct.DayStruct); days != nil { // :677-686
+	if days, _ := s.value(ct.AttrIndividualDays).([]ct.DayStruct); days != nil {
 		for _, d := range days {
 			if d.Date >= dayStart && d.Date < dayStart+tariffSecondsPerDay {
 				return d, d.Date != 0
@@ -971,7 +971,7 @@ func (s *CommodityTariffServer) findDay(ts uint32) (ct.DayStruct, bool) {
 	start, _ := s.value(ct.AttrStartDate).(uint32)
 	var period *ct.CalendarPeriodStruct
 	first := true
-	for i := range calendar { // :693-710
+	for i := range calendar {
 		entry := &calendar[i]
 		if first && start == 0 && (entry.StartDate.Null || entry.StartDate.Value == 0) {
 			period, first = entry, false
@@ -990,7 +990,7 @@ func (s *CommodityTariffServer) findDay(ts uint32) (ct.DayStruct, bool) {
 	}
 	patterns, _ := s.value(ct.AttrDayPatterns).([]ct.DayPatternStruct)
 	weekday := dayOfWeek(ts)
-	for _, id := range period.DayPatternIds { // :714-725
+	for _, id := range period.DayPatternIds {
 		for _, p := range patterns {
 			if p.DayPatternId == id && p.DaysOfWeek&weekday != 0 {
 				return ct.DayStruct{Date: dayStart, DayType: ct.DayTypeStandard, DayEntryIds: slices.Clone(p.DayEntryIds)}, dayStart != 0
@@ -1006,20 +1006,20 @@ func (s *CommodityTariffServer) findDay(ts uint32) (ct.DayStruct, bool) {
 // after midnight, replaced when it exists and its date differs.
 func (s *CommodityTariffServer) updateDayLocked(ctx context.Context, tx *specserver.Tx, now uint32) error {
 	current, ok := s.findDay(now)
-	if !ok { // :959-963
+	if !ok {
 		return fmt.Errorf("energy: CommodityTariff: no current day at %d", now)
 	}
 	differs := func(day ct.DayStruct, attr datatype.AttributeID) bool {
 		old, isDay := s.value(attr).(ct.DayStruct)
 		return !isDay || old.Date != day.Date
 	}
-	if differs(current, ct.AttrCurrentDay) { // :973-977
+	if differs(current, ct.AttrCurrentDay) {
 		if err := s.set(ctx, tx, ct.AttrCurrentDay, current); err != nil {
 			return err
 		}
 	}
-	next, ok := s.findDay(now + (tariffSecondsPerDay - now%tariffSecondsPerDay) + 1) // :979-980
-	if ok && differs(next, ct.AttrNextDay) {                                         // :982-986
+	next, ok := s.findDay(now + (tariffSecondsPerDay - now%tariffSecondsPerDay) + 1)
+	if ok && differs(next, ct.AttrNextDay) {
 		return s.set(ctx, tx, ct.AttrNextDay, next)
 	}
 	return nil
@@ -1035,24 +1035,24 @@ func (s *CommodityTariffServer) findDayEntry(ids []uint32, minutes uint16) (curr
 	for i, id := range ids {
 		next = nil
 		current = s.dayEntryByID(id)
-		if current == nil { // :753-756
+		if current == nil {
 			continue
 		}
 		if i+1 < len(ids) {
 			next = s.dayEntryByID(ids[i+1])
 		}
-		duration := tariffDayEntryDurationLimit - current.StartTime // :769
+		duration := tariffDayEntryDurationLimit - current.StartTime
 		switch {
 		case current.Duration != nil:
 			duration = *current.Duration
 		case next != nil && next.StartTime < tariffDayEntryDurationLimit:
-			if next.StartTime <= current.StartTime { // :777-781
+			if next.StartTime <= current.StartTime {
 				duration = tariffDayEntryDurationLimit - current.StartTime + next.StartTime
 			} else {
 				duration = next.StartTime - current.StartTime
 			}
 		}
-		if current.StartTime <= minutes && current.StartTime+duration > minutes { // :790-794
+		if current.StartTime <= minutes && current.StartTime+duration > minutes {
 			return current, next, duration - (minutes - current.StartTime)
 		}
 	}
@@ -1063,7 +1063,7 @@ func (s *CommodityTariffServer) findDayEntry(ids []uint32, minutes uint16) (curr
 // (Server.cpp:991-1091).
 func (s *CommodityTariffServer) updateDayEntryLocked(ctx context.Context, tx *specserver.Tx, now uint32) error {
 	day, ok := s.value(ct.AttrCurrentDay).(ct.DayStruct)
-	if !ok { // :993-996
+	if !ok {
 		return errors.New("energy: CommodityTariff: no current day")
 	}
 	minutes := uint16((now % tariffSecondsPerDay) / 60) //nolint:gosec // below 1440
@@ -1073,7 +1073,7 @@ func (s *CommodityTariffServer) updateDayEntryLocked(ctx context.Context, tx *sp
 	if current != nil {
 		entry, date = *current, day.Date+uint32(current.StartTime)*60
 	}
-	if !reflect.DeepEqual(s.value(ct.AttrCurrentDayEntry), entry) || !reflect.DeepEqual(s.value(ct.AttrCurrentDayEntryDate), date) { // :1041
+	if !reflect.DeepEqual(s.value(ct.AttrCurrentDayEntry), entry) || !reflect.DeepEqual(s.value(ct.AttrCurrentDayEntryDate), date) {
 		if current != nil {
 			if err := s.setPeriodComponentsLocked(ctx, tx, current.DayEntryId, ct.AttrCurrentTariffComponents); err != nil {
 				return err
@@ -1083,14 +1083,14 @@ func (s *CommodityTariffServer) updateDayEntryLocked(ctx context.Context, tx *sp
 			return err
 		}
 	}
-	entry, date = nil, nil // :1058-1071
+	entry, date = nil, nil
 	if next != nil {
 		entry = *next
 		if d, ok := s.value(ct.AttrCurrentDayEntryDate).(uint32); ok {
 			date = d + uint32(remain)*60
 		}
 	}
-	if !reflect.DeepEqual(s.value(ct.AttrNextDayEntry), entry) || !reflect.DeepEqual(s.value(ct.AttrNextDayEntryDate), date) { // :1073
+	if !reflect.DeepEqual(s.value(ct.AttrNextDayEntry), entry) || !reflect.DeepEqual(s.value(ct.AttrNextDayEntryDate), date) {
 		if next != nil {
 			if err := s.setPeriodComponentsLocked(ctx, tx, next.DayEntryId, ct.AttrNextTariffComponents); err != nil {
 				return err
@@ -1113,16 +1113,16 @@ func (s *CommodityTariffServer) setPeriodComponentsLocked(ctx context.Context, t
 			break
 		}
 	}
-	if period == nil { // :844-847
+	if period == nil {
 		return fmt.Errorf("%w: no tariff period references day entry %d", ErrTariffUnknownID, dayEntryID)
 	}
-	if len(period.TariffComponentIds) == 0 || len(period.TariffComponentIds) > tariffMaxPeriodItemIDs { // :852
+	if len(period.TariffComponentIds) == 0 || len(period.TariffComponentIds) > tariffMaxPeriodItemIDs {
 		return fmt.Errorf("%w: period components", ErrTariffListLength)
 	}
 	out := make([]ct.TariffComponentStruct, 0, len(period.TariffComponentIds))
 	for _, id := range period.TariffComponentIds {
 		c := s.componentByID(id)
-		if c == nil { // :862
+		if c == nil {
 			return fmt.Errorf("%w: TariffComponentID %d", ErrTariffUnknownID, id)
 		}
 		out = append(out, *c)
@@ -1152,11 +1152,11 @@ func (s *CommodityTariffServer) getTariffComponent(_ context.Context, fields any
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.active { // :1104-1107
+	if !s.active {
 		return nil, spec.Errorf(contract.StatusFailure, "energy: GetTariffComponent: the tariff is not available")
 	}
 	component := s.componentByID(id)
-	if component == nil { // :1110-1114
+	if component == nil {
 		return nil, spec.Errorf(contract.StatusNotFound, "energy: GetTariffComponent: no component %d", id)
 	}
 	var label []byte
@@ -1168,7 +1168,7 @@ func (s *CommodityTariffServer) getTariffComponent(_ context.Context, fields any
 		}
 		if !p.Label.Null {
 			if !first {
-				if len(label)+2 >= tariffDefaultStringValuesMaxBuf { // :1138-1147
+				if len(label)+2 >= tariffDefaultStringValuesMaxBuf {
 					break
 				}
 				label = append(label, ';', ' ')
@@ -1179,20 +1179,20 @@ func (s *CommodityTariffServer) getTariffComponent(_ context.Context, fields any
 			n := min(len(p.Label.Value), tariffDefaultStringValuesMaxBuf-len(label))
 			label = append(label, p.Label.Value[:n]...)
 			first = false
-			if len(label) >= tariffDefaultStringValuesMaxBuf { // :1161-1165
+			if len(label) >= tariffDefaultStringValuesMaxBuf {
 				break
 			}
 		}
-		for _, de := range p.DayEntryIds { // :1168-1179
+		for _, de := range p.DayEntryIds {
 			if len(ids) >= tariffMaxListLength {
 				break
 			}
 			ids = append(ids, de)
 		}
 	}
-	slices.Sort(ids) // :1183
+	slices.Sort(ids)
 	resp := ct.GetTariffComponentResponse{Label: spec.NullOf[string](), DayEntryIds: ids, TariffComponent: *component}
-	if len(label) > 0 { // :1188-1191
+	if len(label) > 0 {
 		resp.Label = spec.ValueOf(string(label))
 	}
 	return resp, nil
@@ -1215,11 +1215,11 @@ func (s *CommodityTariffServer) getDayEntry(_ context.Context, fields any) (any,
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.active { // :1217-1220
+	if !s.active {
 		return nil, spec.Errorf(contract.StatusFailure, "energy: GetDayEntry: the tariff is not available")
 	}
 	entry := s.dayEntryByID(id)
-	if entry == nil { // :1223-1232
+	if entry == nil {
 		return nil, spec.Errorf(contract.StatusNotFound, "energy: GetDayEntry: no day entry %d", id)
 	}
 	return ct.GetDayEntryResponse{DayEntry: *entry}, nil

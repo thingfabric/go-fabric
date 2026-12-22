@@ -188,27 +188,27 @@ func (s *DiagnosticsServer) read(ctx context.Context) (map[datatype.AttributeID]
 		datasetValues(view, values)
 	}
 	if commissioned && diagErr == nil {
-		values[tnd.AttrPartitionId] = diag.LeaderData.PartitionID                     // DTNDP :295-299
-		values[tnd.AttrWeighting] = uint16(diag.LeaderData.Weighting)                 // :301-305
-		values[tnd.AttrDataVersion] = uint16(diag.LeaderData.DataVersion)             // :307-311
-		values[tnd.AttrStableDataVersion] = uint16(diag.LeaderData.StableDataVersion) // :313-317
-		values[tnd.AttrLeaderRouterId] = diag.LeaderData.LeaderRouterID               // :319-323
-		values[tnd.AttrExtAddress] = extAddress(diag.ExtAddress)                      // :672-686
-		values[tnd.AttrRloc16] = diag.Rloc16                                          // :687-689
+		values[tnd.AttrPartitionId] = diag.LeaderData.PartitionID // DTNDP :295-299
+		values[tnd.AttrWeighting] = uint16(diag.LeaderData.Weighting)
+		values[tnd.AttrDataVersion] = uint16(diag.LeaderData.DataVersion)
+		values[tnd.AttrStableDataVersion] = uint16(diag.LeaderData.StableDataVersion)
+		values[tnd.AttrLeaderRouterId] = diag.LeaderData.LeaderRouterID
+		values[tnd.AttrExtAddress] = extAddress(diag.ExtAddress)
+		values[tnd.AttrRloc16] = diag.Rloc16
 	}
 	if s.features&tnd.FeatureMleCounts != 0 {
 		var c thread.MleCounters
 		if diag.Self != nil && diag.Self.MleCounters != nil {
 			c = *diag.Self.MleCounters
 		}
-		values[tnd.AttrDetachedRoleCount] = c.DetachedRole // :325-329
+		values[tnd.AttrDetachedRoleCount] = c.DetachedRole
 		values[tnd.AttrChildRoleCount] = c.ChildRole
 		values[tnd.AttrRouterRoleCount] = c.RouterRole
 		values[tnd.AttrLeaderRoleCount] = c.LeaderRole
 		values[tnd.AttrAttachAttemptCount] = c.AttachAttempts
 		values[tnd.AttrPartitionIdChangeCount] = c.PartitionIDChanges
 		values[tnd.AttrBetterPartitionAttachAttemptCount] = c.BetterPartitionAttachAttempts
-		values[tnd.AttrParentChangeCount] = c.ParentChanges // :367-371
+		values[tnd.AttrParentChangeCount] = c.ParentChanges
 	}
 	if s.features&tnd.FeatureErrorCounts != 0 {
 		values[tnd.AttrOverrunCount] = uint64(0) // DTNDP :178-182
@@ -218,10 +218,10 @@ func (s *DiagnosticsServer) read(ctx context.Context) (map[datatype.AttributeID]
 		if diag.Self != nil && diag.Self.MacCounters != nil {
 			c = *diag.Self.MacCounters
 		}
-		values[tnd.AttrTxUnicastCount] = c.IfOutUcastPkts       // :379-383
-		values[tnd.AttrTxBroadcastCount] = c.IfOutBroadcastPkts // :385-389
-		values[tnd.AttrRxUnicastCount] = c.IfInUcastPkts        // :481-485
-		values[tnd.AttrRxBroadcastCount] = c.IfInBroadcastPkts  // :487-491
+		values[tnd.AttrTxUnicastCount] = c.IfOutUcastPkts
+		values[tnd.AttrTxBroadcastCount] = c.IfOutBroadcastPkts
+		values[tnd.AttrRxUnicastCount] = c.IfInUcastPkts
+		values[tnd.AttrRxBroadcastCount] = c.IfInBroadcastPkts
 	}
 	var errs []error
 	if diagErr != nil {
@@ -241,7 +241,7 @@ func unconfigured() map[datatype.AttributeID]any {
 		tnd.AttrRoutingRole:             tnd.RoutingRoleUnspecified,
 		tnd.AttrNeighborTable:           spec.List[tnd.NeighborTableStruct]{},
 		tnd.AttrRouteTable:              spec.List[tnd.RouteTableStruct]{},
-		tnd.AttrActiveNetworkFaultsList: []any{}, // :666-670
+		tnd.AttrActiveNetworkFaultsList: []any{},
 	}
 	for _, id := range []datatype.AttributeID{
 		tnd.AttrChannel, tnd.AttrNetworkName, tnd.AttrPanId, tnd.AttrExtendedPanId, tnd.AttrMeshLocalPrefix,

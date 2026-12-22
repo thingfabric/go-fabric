@@ -706,7 +706,7 @@ func (s *Server) onWithTimedOff(ctx context.Context, st *state, fields any) erro
 	if !ok {
 		return spec.Errorf(contract.StatusInvalidCommand, "OnWithTimedOff payload %T", fields)
 	}
-	if req.OnOffControl&onoffdef.OnOffControlAcceptOnlyWhenOn != 0 && !st.onOff { // :200-202
+	if req.OnOffControl&onoffdef.OnOffControlAcceptOnlyWhenOn != 0 && !st.onOff {
 		return nil
 	}
 	if st.offWaitTime > 0 && !st.onOff { // :204-215: delayed off — only lower OffWaitTime
@@ -716,14 +716,14 @@ func (s *Server) onWithTimedOff(ctx context.Context, st *state, fields any) erro
 		}
 		return nil
 	}
-	st.onTime = max(req.OnTime, st.onTime)   // :217
-	st.offWaitTime = req.OffWaitTime         // :218
-	if st.onTime != 0 && st.onTime != hold { // :220-224
+	st.onTime = max(req.OnTime, st.onTime)
+	st.offWaitTime = req.OffWaitTime
+	if st.onTime != 0 && st.onTime != hold {
 		st.timedOnRunning = true
 	} else {
 		st.timedOnRunning = false
 	}
-	return s.on(ctx, st) // :225
+	return s.on(ctx, st)
 }
 
 // timedOnTick is OnOffServer.ts:240-254: 0xFFFF holds (the timer stops);

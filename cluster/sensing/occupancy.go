@@ -256,7 +256,7 @@ func NewOccupancy(cfg OccupancyConfig) (*Occupancy, error) {
 		if cfg.HoldTimeLimits != nil {
 			limits = *cfg.HoldTimeLimits
 		}
-		o.limits = sanitizeOccupancyLimits(limits) // :99
+		o.limits = sanitizeOccupancyLimits(limits)
 		o.holdTime = o.limits[2]
 		if cfg.HoldTime != nil {
 			if h := *cfg.HoldTime; h < o.limits[0] || h > o.limits[1] {
@@ -351,11 +351,11 @@ func (k occSink) MatterWriteAttribute(ctx context.Context, attrID datatype.Attri
 // The stores, and a re-armed timer's expiry, run under ctx.
 func (o *Occupancy) setHoldTime(ctx context.Context, tx *specserver.Tx, h uint16, origin contract.Origin) (changed bool, err error) {
 	o.mu.Lock()
-	if !o.hold { // :208
+	if !o.hold {
 		o.mu.Unlock()
 		return false, spec.Errorf(contract.StatusUnsupportedAttribute, "OccupancySensing: HoldTime is not served")
 	}
-	if h < o.limits[0] || h > o.limits[1] { // :209-210
+	if h < o.limits[0] || h > o.limits[1] {
 		o.mu.Unlock()
 		return false, spec.Errorf(contract.StatusConstraintError, "OccupancySensing: HoldTime %d outside %d..%d", h, o.limits[0], o.limits[1])
 	}
@@ -365,7 +365,7 @@ func (o *Occupancy) setHoldTime(ctx context.Context, tx *specserver.Tx, h uint16
 	}
 	o.holdTime = h
 	elapsedAll := false
-	if o.timer != nil { // :234-258
+	if o.timer != nil {
 		elapsed := clock.MonotonicOf(o.clock) - o.started
 		hold := time.Duration(h) * time.Second
 		if elapsed >= hold {
@@ -381,7 +381,7 @@ func (o *Occupancy) setHoldTime(ctx context.Context, tx *specserver.Tx, h uint16
 			aliases = append(aliases, id)
 		}
 	}
-	if len(aliases) > 0 { // :217-232
+	if len(aliases) > 0 {
 		o.pending = append(o.pending, occStore{ctx: ctx, tx: tx, changed: aliases})
 	}
 	if elapsedAll {

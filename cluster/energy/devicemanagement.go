@@ -375,7 +375,7 @@ func (s *DeviceEnergyManagementServer) setOptOutState(ctx context.Context, tx *s
 	defer s.mu.Unlock()
 	old := s.OptOutState()
 	next := state
-	if (old == dem.OptOutStateGridOptOut && state == dem.OptOutStateLocalOptOut) || (old == dem.OptOutStateLocalOptOut && state == dem.OptOutStateGridOptOut) { // :1283-1291
+	if (old == dem.OptOutStateGridOptOut && state == dem.OptOutStateLocalOptOut) || (old == dem.OptOutStateLocalOptOut && state == dem.OptOutStateGridOptOut) {
 		next = dem.OptOutStateOptOut
 	}
 	if err := s.setLocked(ctx, tx, contract.OriginHostSet, dem.AttrOptOutState, next); err != nil {
@@ -383,21 +383,21 @@ func (s *DeviceEnergyManagementServer) setOptOutState(ctx context.Context, tx *s
 	}
 	local, grid := next&dem.OptOutStateLocalOptOut != 0, next&dem.OptOutStateGridOptOut != 0
 	var errs []error
-	if s.powerAdjustInProgress { // :1302-1311
+	if s.powerAdjustInProgress {
 		if c := s.PowerAdjustmentCapability(); c != nil &&
 			((local && c.Cause == dem.PowerAdjustReasonLocalOptimizationAdjustment) ||
 				(grid && c.Cause == dem.PowerAdjustReasonGridOptimizationAdjustment)) {
 			errs = append(errs, s.cancelPowerAdjustLocked(ctx, tx, contract.OriginHostSet, dem.CauseUserOptOut))
 		}
 	}
-	if s.pauseInProgress { // :1314-1324
+	if s.pauseInProgress {
 		if f := s.Forecast(); f != nil &&
 			((local && f.ForecastUpdateReason == dem.ForecastUpdateReasonLocalOptimization) ||
 				(grid && f.ForecastUpdateReason == dem.ForecastUpdateReasonGridOptimization)) {
 			errs = append(errs, s.cancelPauseLocked(ctx, tx, contract.OriginHostSet, dem.CauseUserOptOut))
 		}
 	}
-	if f := s.Forecast(); f != nil { // :1339-1374
+	if f := s.Forecast(); f != nil {
 		if (f.ForecastUpdateReason == dem.ForecastUpdateReasonLocalOptimization && local) ||
 			(f.ForecastUpdateReason == dem.ForecastUpdateReasonGridOptimization && grid) {
 			f.ForecastUpdateReason = dem.ForecastUpdateReasonInternalOptimization
@@ -479,22 +479,22 @@ func (s *DeviceEnergyManagementServer) emitLocked(ctx context.Context, eventID d
 // outside the enum is CONSTRAINT_ERROR (chip's INVALID_VALUE, the same
 // code 0x87), as is a cause the user opted out of.
 func (s *DeviceEnergyManagementServer) checkOptOut(cause dem.AdjustmentCauseEnum) error {
-	if cause > dem.AdjustmentCauseGridOptimization { // :280-284
+	if cause > dem.AdjustmentCauseGridOptimization {
 		return spec.Errorf(contract.StatusConstraintError, "energy: adjustment cause %d is invalid", cause)
 	}
 	switch s.OptOutState() {
-	case dem.OptOutStateNoOptOut: // :300-302
+	case dem.OptOutStateNoOptOut:
 		return nil
-	case dem.OptOutStateLocalOptOut: // :304-313
+	case dem.OptOutStateLocalOptOut:
 		if cause == dem.AdjustmentCauseGridOptimization {
 			return nil
 		}
-	case dem.OptOutStateGridOptOut: // :303-312
+	case dem.OptOutStateGridOptOut:
 		if cause == dem.AdjustmentCauseLocalOptimization {
 			return nil
 		}
-	case dem.OptOutStateOptOut: // :326-328
-	default: // :330-332
+	case dem.OptOutStateOptOut:
+	default:
 		return spec.Errorf(contract.StatusConstraintError, "energy: invalid OptOutState %d", s.OptOutState())
 	}
 	return spec.Errorf(contract.StatusConstraintError, "energy: the user opted out of cause %d", cause)
@@ -584,17 +584,17 @@ func (s *DeviceEnergyManagementServer) powerAdjustRequest(ctx context.Context, f
 	defer s.op.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.checkOptOut(r.Cause); err != nil { // :332
+	if err := s.checkOptOut(r.Cause); err != nil {
 		return nil, err
 	}
 	c := s.PowerAdjustmentCapability()
-	if c == nil { // :336-340
+	if c == nil {
 		return nil, demConstraint("PowerAdjustmentCapability is null")
 	}
-	if !withinRange(r.Power, r.Duration, *c) { // :342-347
+	if !withinRange(r.Power, r.Duration, *c) {
 		return nil, demConstraint("power %d mW for %d s is outside PowerAdjustmentCapability", r.Power, r.Duration)
 	}
-	if st := s.EsaState(); st != dem.ESAStateOnline && st != dem.ESAStatePowerAdjustActive { // :349-353
+	if st := s.EsaState(); st != dem.ESAStateOnline && st != dem.ESAStatePowerAdjustActive {
 		return nil, demInvalidInState("ESAState %d", st)
 	}
 	if err := s.delegatePowerAdjustLocked(ctx, tx, r); err != nil {
@@ -610,9 +610,9 @@ func (s *DeviceEnergyManagementServer) powerAdjustRequest(ctx context.Context, f
 
 func (s *DeviceEnergyManagementServer) delegatePowerAdjustLocked(ctx context.Context, tx *specserver.Tx, r dem.PowerAdjustRequestRequest) error {
 	generateEvent := false
-	if s.powerAdjustInProgress { // :106-109
+	if s.powerAdjustInProgress {
 		s.powerAdjustTimer.stop()
-	} else { // :110-122
+	} else {
 		generateEvent = true
 		start, ok := s.nowEpoch()
 		if !ok { // DelegateImpl.cpp:115-120: no time, the request fails
@@ -620,20 +620,20 @@ func (s *DeviceEnergyManagementServer) delegatePowerAdjustLocked(ctx context.Con
 		}
 		s.powerAdjustStartUtc = start
 	}
-	if err := s.hook(func() error { return s.manager.PowerAdjust(ctx, r.Power, r.Duration, r.Cause) }); err != nil { // :125-132
+	if err := s.hook(func() error { return s.manager.PowerAdjust(ctx, r.Power, r.Duration, r.Cause) }); err != nil {
 		return demRefusal("PowerAdjustRequest", err)
 	}
-	if err := s.setLocked(ctx, tx, contract.OriginCommand, dem.AttrEsaState, dem.ESAStatePowerAdjustActive); err != nil { // :134
+	if err := s.setLocked(ctx, tx, contract.OriginCommand, dem.AttrEsaState, dem.ESAStatePowerAdjustActive); err != nil {
 		return err
 	}
 	// The delegate's default case (:148-150) is unreachable here: the
 	// cluster refused a cause outside the enum first (Cluster.cpp:292-296).
 	reason := powerAdjustReason(r.Cause)
-	if err := s.setCapabilityCauseLocked(ctx, tx, contract.OriginCommand, reason); err != nil { // :138-146
+	if err := s.setCapabilityCauseLocked(ctx, tx, contract.OriginCommand, reason); err != nil {
 		return err
 	}
-	s.powerAdjustInProgress = true                                                 // :155
-	s.powerAdjustTimer.arm(ctx, time.Duration(r.Duration)*time.Second, s.quiesced) // :157
+	s.powerAdjustInProgress = true
+	s.powerAdjustTimer.arm(ctx, time.Duration(r.Duration)*time.Second, s.quiesced)
 	// chip undoes the request when logging the event fails (:166-178,
 	// HandlePowerAdjustRequestFailure :188-200); PowerAdjustStart is in
 	// the EventList whenever the command is (both "PA"), so it cannot.
@@ -700,13 +700,13 @@ func (s *DeviceEnergyManagementServer) cancelPowerAdjustRequest(ctx context.Cont
 	defer s.op.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if st := s.EsaState(); st != dem.ESAStatePowerAdjustActive { // :390
+	if st := s.EsaState(); st != dem.ESAStatePowerAdjustActive {
 		return nil, demInvalidInState("ESAState %d, not PowerAdjustActive", st)
 	}
 	if err := s.cancelPowerAdjustLocked(ctx, tx, contract.OriginCommand, dem.CauseCancelled); err != nil {
 		return nil, demRefusal("CancelPowerAdjustRequest", err)
 	}
-	if c := s.PowerAdjustmentCapability(); c == nil || c.Cause != dem.PowerAdjustReasonNoAdjustment { // :407-423
+	if c := s.PowerAdjustmentCapability(); c == nil || c.Cause != dem.PowerAdjustReasonNoAdjustment {
 		return nil, demConstraint("PowerAdjustmentCapability cause not reset")
 	}
 	return nil, nil
@@ -725,23 +725,23 @@ func (s *DeviceEnergyManagementServer) startTimeAdjustRequest(ctx context.Contex
 	defer s.op.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.checkOptOut(r.Cause); err != nil { // :424
+	if err := s.checkOptOut(r.Cause); err != nil {
 		return nil, err
 	}
 	f := s.Forecast()
-	if f == nil { // :426-431
+	if f == nil {
 		return nil, demFailure("Forecast is null")
 	}
 	// Kept as the guard it is in chip: the command needs STA, under which
 	// both fields are "STA" and the store refuses a forecast without them
 	// (review II, R2-P6-par-1304), so no stored forecast reaches it.
-	if f.EarliestStartTime == nil || f.LatestEndTime == nil { // :448-452
+	if f.EarliestStartTime == nil || f.LatestEndTime == nil {
 		return nil, demFailure("EarliestStartTime / LatestEndTime absent")
 	}
 	earliest := f.EarliestStartTime.Value
 	if f.EarliestStartTime.Null { // :446-456: null means now
 		now, ok := s.nowEpoch()
-		if !ok { // :449-453
+		if !ok {
 			return nil, demFailure("unable to get the current time")
 		}
 		earliest = now
@@ -749,23 +749,23 @@ func (s *DeviceEnergyManagementServer) startTimeAdjustRequest(ctx context.Contex
 	// uint32 throughout, as chip's (:462, :470): a host forecast whose
 	// EndTime is before its StartTime and a start near 2^32 wrap (review
 	// II, R2-P6-wire-1617, kept as chip's).
-	duration := f.EndTime - f.StartTime  // :462
-	if r.RequestedStartTime < earliest { // :463-468
+	duration := f.EndTime - f.StartTime
+	if r.RequestedStartTime < earliest {
 		return nil, demConstraint("RequestedStartTime %d before EarliestStartTime %d", r.RequestedStartTime, earliest)
 	}
-	if r.RequestedStartTime+duration > *f.LatestEndTime { // :470-475
+	if r.RequestedStartTime+duration > *f.LatestEndTime {
 		return nil, demConstraint("RequestedStartTime + duration %d after LatestEndTime %d", r.RequestedStartTime+duration, *f.LatestEndTime)
 	}
-	originalID := f.ForecastId // :478
+	originalID := f.ForecastId
 
 	// The delegate (DelegateImpl.cpp:352-406); its default case
 	// (:367-370) is unreachable after the cluster's cause check.
 	reason, _ := forecastReason(r.Cause)
 	f.ForecastUpdateReason = reason
-	f.ForecastId++ // :373
+	f.ForecastId++
 	savedStart, savedEnd := f.StartTime, f.EndTime
-	f.StartTime, f.EndTime = r.RequestedStartTime, r.RequestedStartTime+duration                                            // :383-384
-	if herr := s.hook(func() error { return s.manager.StartTimeAdjust(ctx, r.RequestedStartTime, r.Cause) }); herr != nil { // :386-400
+	f.StartTime, f.EndTime = r.RequestedStartTime, r.RequestedStartTime+duration
+	if herr := s.hook(func() error { return s.manager.StartTimeAdjust(ctx, r.RequestedStartTime, r.Cause) }); herr != nil {
 		// chip restores the times and resets the reason to
 		// InternalOptimization; the incremented ForecastID stays.
 		f.ForecastUpdateReason = dem.ForecastUpdateReasonInternalOptimization
@@ -799,21 +799,21 @@ func (s *DeviceEnergyManagementServer) pauseRequest(ctx context.Context, fields 
 	defer s.op.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.checkOptOut(r.Cause); err != nil { // :530
+	if err := s.checkOptOut(r.Cause); err != nil {
 		return nil, err
 	}
-	if st := s.EsaState(); st != dem.ESAStateOnline && st != dem.ESAStatePowerAdjustActive && st != dem.ESAStatePaused { // :532-535
+	if st := s.EsaState(); st != dem.ESAStateOnline && st != dem.ESAStatePowerAdjustActive && st != dem.ESAStatePaused {
 		return nil, demConstraint("ESAState %d", st)
 	}
 	f := s.Forecast()
-	if f == nil { // :549-554
+	if f == nil {
 		return nil, demFailure("Forecast is null")
 	}
-	if f.ActiveSlotNumber.Null { // :558-562
+	if f.ActiveSlotNumber.Null {
 		return nil, demFailure("ActiveSlotNumber is null")
 	}
 	active := int(f.ActiveSlotNumber.Value)
-	if active >= len(f.Slots) { // :552-558
+	if active >= len(f.Slots) {
 		return nil, demFailure("ActiveSlotNumber %d of %d slots", active, len(f.Slots))
 	}
 	slot := f.Slots[active]
@@ -821,34 +821,34 @@ func (s *DeviceEnergyManagementServer) pauseRequest(ctx context.Context, fields 
 	// Kept as the guard it is in chip: the command needs PAU, under which
 	// the store refuses a slot without these fields (review II,
 	// R2-P6-par-1304), so no stored forecast reaches it.
-	case slot.SlotIsPausable == nil, slot.MinPauseDuration == nil, slot.MaxPauseDuration == nil: // :562-578
+	case slot.SlotIsPausable == nil, slot.MinPauseDuration == nil, slot.MaxPauseDuration == nil:
 		return nil, demFailure("slot %d lacks SlotIsPausable, MinPauseDuration or MaxPauseDuration", active)
-	case !*slot.SlotIsPausable: // :580-584
+	case !*slot.SlotIsPausable:
 		return nil, demFailure("slot %d is not pausable", active)
-	case r.Duration < *slot.MinPauseDuration || r.Duration > *slot.MaxPauseDuration: // :586-591
+	case r.Duration < *slot.MinPauseDuration || r.Duration > *slot.MaxPauseDuration:
 		return nil, demConstraint("pause duration %d outside %d..%d", r.Duration, *slot.MinPauseDuration, *slot.MaxPauseDuration)
 	}
 
 	// The delegate (DelegateImpl.cpp:425-492).
 	generateEvent := false
-	if s.pauseInProgress { // :430-433
+	if s.pauseInProgress {
 		s.pauseTimer.stop()
-	} else { // :434-441
+	} else {
 		generateEvent = true
 		s.pauseInProgress = true
 	}
-	s.pauseTimer.arm(ctx, time.Duration(r.Duration)*time.Second, s.quiesced)                            // :443
-	if herr := s.hook(func() error { return s.manager.Pause(ctx, r.Duration, r.Cause) }); herr != nil { // :451-460
+	s.pauseTimer.arm(ctx, time.Duration(r.Duration)*time.Second, s.quiesced)
+	if herr := s.hook(func() error { return s.manager.Pause(ctx, r.Duration, r.Cause) }); herr != nil {
 		s.pauseFailureLocked(ctx, tx)
 		return nil, demRefusal("PauseRequest", herr)
 	}
 	if generateEvent { // :462-473; Paused is listed whenever PauseRequest is (both "PAU")
 		_ = s.emitLocked(ctx, dem.EventPaused, dem.PausedEvent{})
 	}
-	if err := s.setLocked(ctx, tx, contract.OriginCommand, dem.AttrEsaState, dem.ESAStatePaused); err != nil { // :475
+	if err := s.setLocked(ctx, tx, contract.OriginCommand, dem.AttrEsaState, dem.ESAStatePaused); err != nil {
 		return nil, err
 	}
-	if reason, ok := forecastReason(r.Cause); ok { // :478-489
+	if reason, ok := forecastReason(r.Cause); ok {
 		f.ForecastUpdateReason = reason
 		if err := s.setForecastLocked(ctx, tx, contract.OriginCommand, f); err != nil {
 			return nil, err
@@ -913,19 +913,19 @@ func (s *DeviceEnergyManagementServer) resumeRequest(ctx context.Context, _ any)
 	defer s.op.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if st := s.EsaState(); st != dem.ESAStatePaused { // :604
+	if st := s.EsaState(); st != dem.ESAStatePaused {
 		return nil, demInvalidInState("ESAState %d, not Paused", st)
 	}
-	if !s.pauseInProgress { // :624-626, :645
+	if !s.pauseInProgress {
 		return nil, demFailure("no pause in progress")
 	}
-	if f := s.Forecast(); f != nil { // :629-636
+	if f := s.Forecast(); f != nil {
 		f.ForecastUpdateReason = dem.ForecastUpdateReasonInternalOptimization
 		if err := s.setForecastLocked(ctx, tx, contract.OriginCommand, f); err != nil {
 			return nil, err
 		}
 	}
-	if err := s.cancelPauseLocked(ctx, tx, contract.OriginCommand, dem.CauseCancelled); err != nil { // :638-642
+	if err := s.cancelPauseLocked(ctx, tx, contract.OriginCommand, dem.CauseCancelled); err != nil {
 		return nil, demRefusal("ResumeRequest", err)
 	}
 	// The cluster's post-conditions (:609-613).
@@ -955,37 +955,37 @@ func (s *DeviceEnergyManagementServer) modifyForecastRequest(ctx context.Context
 	defer s.op.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.checkOptOut(r.Cause); err != nil { // :626
+	if err := s.checkOptOut(r.Cause); err != nil {
 		return nil, err
 	}
 	f := s.Forecast()
-	if f == nil { // :628-633
+	if f == nil {
 		return nil, demFailure("Forecast is null")
 	}
 	pfr := s.HasFeature(dem.FeaturePowerForecastReporting)
 	for _, a := range r.SlotAdjustments {
-		if int(a.SlotIndex) >= len(f.Slots) { // :642-646
+		if int(a.SlotIndex) >= len(f.Slots) {
 			return nil, demFailure("bad slot index %d", a.SlotIndex)
 		}
-		if !f.ActiveSlotNumber.Null && uint16(a.SlotIndex) < f.ActiveSlotNumber.Value { // :649-653
+		if !f.ActiveSlotNumber.Null && uint16(a.SlotIndex) < f.ActiveSlotNumber.Value {
 			return nil, demConstraint("slot %d already ran", a.SlotIndex)
 		}
 		slot := f.Slots[a.SlotIndex]
 		if pfr && (a.NominalPower == nil || slot.MinPowerAdjustment == nil || slot.MaxPowerAdjustment == nil ||
-			*a.NominalPower < *slot.MinPowerAdjustment || *a.NominalPower > *slot.MaxPowerAdjustment) { // :670-679
+			*a.NominalPower < *slot.MinPowerAdjustment || *a.NominalPower > *slot.MaxPowerAdjustment) {
 			return nil, demConstraint("bad NominalPower for slot %d", a.SlotIndex)
 		}
 		if slot.MinDurationAdjustment == nil || slot.MaxDurationAdjustment == nil ||
-			a.Duration < *slot.MinDurationAdjustment || a.Duration > *slot.MaxDurationAdjustment { // :669-675
+			a.Duration < *slot.MinDurationAdjustment || a.Duration > *slot.MaxDurationAdjustment {
 			return nil, demConstraint("bad Duration for slot %d", a.SlotIndex)
 		}
 	}
 
 	// The delegate (DelegateImpl.cpp:662-707).
-	if f.ForecastId != r.ForecastId { // :672-675
+	if f.ForecastId != r.ForecastId {
 		return nil, demFailure("ForecastID %d, current %d", r.ForecastId, f.ForecastId)
 	}
-	if herr := s.hook(func() error { return s.manager.ModifyForecast(ctx, r.ForecastId, r.SlotAdjustments, r.Cause) }); herr != nil { // :688-696
+	if herr := s.hook(func() error { return s.manager.ModifyForecast(ctx, r.ForecastId, r.SlotAdjustments, r.Cause) }); herr != nil {
 		return nil, demRefusal("ModifyForecastRequest", herr)
 	}
 	return nil, s.adjustForecastLocked(ctx, tx, f, r.Cause)
@@ -1018,19 +1018,19 @@ func (s *DeviceEnergyManagementServer) requestConstraintBasedForecast(ctx contex
 	defer s.op.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.checkOptOut(r.Cause); err != nil { // :695
+	if err := s.checkOptOut(r.Cause); err != nil {
 		return nil, err
 	}
-	now, ok := s.nowEpoch() // :697-703
+	now, ok := s.nowEpoch()
 	if !ok {
 		return nil, demFailure("failed to get the UTC time")
 	}
 	if len(r.Constraints) > 0 {
 		c := r.Constraints[0]
-		if c.StartTime < now { // :713-716
+		if c.StartTime < now {
 			return nil, demConstraint("constraint StartTime %d before now %d", c.StartTime, now)
 		}
-		if s.HasFeature(dem.FeaturePowerForecastReporting) { // :718-742
+		if s.HasFeature(dem.FeaturePowerForecastReporting) {
 			if c.NominalPower == nil {
 				return nil, spec.Errorf(contract.StatusInvalidCommand, "energy: constraint without NominalPower")
 			}
@@ -1041,7 +1041,7 @@ func (s *DeviceEnergyManagementServer) requestConstraintBasedForecast(ctx contex
 				return nil, spec.Errorf(contract.StatusInvalidCommand, "energy: constraint without MaximumEnergy")
 			}
 		}
-		if s.HasFeature(dem.FeatureStateForecastReporting) { // :744-757
+		if s.HasFeature(dem.FeatureStateForecastReporting) {
 			if c.LoadControl == nil {
 				return nil, spec.Errorf(contract.StatusInvalidCommand, "energy: constraint without LoadControl")
 			}
@@ -1052,7 +1052,7 @@ func (s *DeviceEnergyManagementServer) requestConstraintBasedForecast(ctx contex
 	}
 	// The overlap check adds in uint32, as chip's (:778-779): a start near
 	// 2^32 wraps (R2-P6-wire-1617, kept as chip's).
-	for i := 1; i < len(r.Constraints); i++ { // :767-793
+	for i := 1; i < len(r.Constraints); i++ {
 		prev, c := r.Constraints[i-1], r.Constraints[i]
 		if c.StartTime < prev.StartTime || prev.StartTime+prev.Duration >= c.StartTime {
 			return nil, demConstraint("overlapping constraint times")
@@ -1061,10 +1061,10 @@ func (s *DeviceEnergyManagementServer) requestConstraintBasedForecast(ctx contex
 
 	// The delegate (DelegateImpl.cpp:721-763).
 	f := s.Forecast()
-	if f == nil { // :726-729
+	if f == nil {
 		return nil, demFailure("Forecast is null")
 	}
-	if herr := s.hook(func() error { return s.manager.RequestConstraintBasedForecast(ctx, r.Constraints, r.Cause) }); herr != nil { // :730-738
+	if herr := s.hook(func() error { return s.manager.RequestConstraintBasedForecast(ctx, r.Constraints, r.Cause) }); herr != nil {
 		return nil, demRefusal("RequestConstraintBasedForecast", herr)
 	}
 	return nil, s.adjustForecastLocked(ctx, tx, f, r.Cause)
@@ -1080,13 +1080,13 @@ func (s *DeviceEnergyManagementServer) cancelRequest(ctx context.Context, _ any)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	f := s.Forecast()
-	if f == nil { // :808-812
+	if f == nil {
 		return nil, demFailure("cancelling on a null forecast")
 	}
-	if f.ForecastUpdateReason == dem.ForecastUpdateReasonInternalOptimization { // :826-830
+	if f.ForecastUpdateReason == dem.ForecastUpdateReasonInternalOptimization {
 		return nil, demInvalidInState("ForecastUpdateReason is already InternalOptimization")
 	}
-	f.ForecastUpdateReason = dem.ForecastUpdateReasonInternalOptimization // :780
+	f.ForecastUpdateReason = dem.ForecastUpdateReasonInternalOptimization
 	if err := s.setForecastLocked(ctx, tx, contract.OriginCommand, f); err != nil {
 		return nil, err
 	}

@@ -422,24 +422,24 @@ func checkICEServers(servers *[]wpdef.ICEServerStruct) error {
 	if servers == nil {
 		return nil
 	}
-	if len(*servers) > 10 { // :143
+	if len(*servers) > 10 {
 		return spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: %d ICE servers", len(*servers))
 	}
 	for _, s := range *servers {
-		if len(s.Urls) > 10 { // :157
+		if len(s.Urls) > 10 {
 			return spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: %d ICE server URLs", len(s.Urls))
 		}
 		for _, u := range s.Urls {
-			if len(u) > 2000 { // :165
+			if len(u) > 2000 {
 				return spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: ICE server URL of %d characters", len(u))
 			}
 		}
 		switch {
-		case s.Username != nil && len(*s.Username) > 508: // :181
+		case s.Username != nil && len(*s.Username) > 508:
 			return spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: ICE server username of %d bytes", len(*s.Username))
-		case s.Credential != nil && len(*s.Credential) > 512: // :188
+		case s.Credential != nil && len(*s.Credential) > 512:
 			return spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: ICE server credential of %d bytes", len(*s.Credential))
-		case s.Caid != nil && *s.Caid > 65534: // :195
+		case s.Caid != nil && *s.Caid > 65534:
 			return spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: ICE server CAID %d", *s.Caid)
 		}
 	}
@@ -476,12 +476,12 @@ func (p *Provider) streamID(id *spec.Nullable[uint16], video bool) (*[]uint16, e
 		kind, has = "video", len(p.view.videos()) > 0
 	}
 	if id.Null {
-		if !has { // :581
+		if !has {
 			return nil, spec.Errorf(contract.StatusInvalidInState, "WebRtcTransportProvider: no allocated %s stream", kind)
 		}
 		return &[]uint16{}, nil
 	}
-	if !p.view.allocated(id.Value, video) { // :595
+	if !p.view.allocated(id.Value, video) {
 		return nil, spec.Errorf(contract.StatusDynamicConstraintError, "WebRtcTransportProvider: %s stream %d is not allocated", kind, id.Value)
 	}
 	return &[]uint16{id.Value}, nil
@@ -498,18 +498,18 @@ func (p *Provider) streamList(in *[]uint16, video bool, out *[]uint16) (*[]uint1
 	if video {
 		kind, has = "video", len(p.view.videos()) > 0
 	}
-	if !has { // :631
+	if !has {
 		return nil, spec.Errorf(contract.StatusInvalidInState, "WebRtcTransportProvider: no allocated %s stream", kind)
 	}
 	seen := map[uint16]bool{}
 	for _, id := range *in {
-		if seen[id] { // :640
+		if seen[id] {
 			return nil, spec.Errorf(contract.StatusAlreadyExists, "WebRtcTransportProvider: %s stream %d twice", kind, id)
 		}
 		seen[id] = true
 	}
 	for _, id := range *in {
-		if !p.view.allocated(id, video) { // :651
+		if !p.view.allocated(id, video) {
 			return nil, spec.Errorf(contract.StatusDynamicConstraintError, "WebRtcTransportProvider: %s stream %d is not allocated", kind, id)
 		}
 	}
@@ -537,15 +537,15 @@ type offerRequest struct {
 // R2-P6-par-1304).
 func checkConstraints(r offerRequest) error {
 	switch {
-	case r.usage > usageLiveView: // :665-669, :923-927
+	case r.usage > usageLiveView:
 		return spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: StreamUsage %d", r.usage)
-	case r.videoID == nil && r.audioID == nil && r.videoStreams == nil && r.audioStreams == nil: // :672-677, :930-935
+	case r.videoID == nil && r.audioID == nil && r.videoStreams == nil && r.audioStreams == nil:
 		return spec.Errorf(contract.StatusInvalidCommand, "WebRtcTransportProvider: no stream requested")
 	}
-	if err := checkICEServers(r.iceServers); err != nil { // :689-697
+	if err := checkICEServers(r.iceServers); err != nil {
 		return err
 	}
-	if r.policy != nil && len(*r.policy) > 16 { // :700-707
+	if r.policy != nil && len(*r.policy) > 16 {
 		return spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: ICETransportPolicy of %d characters", len(*r.policy))
 	}
 	return nil
@@ -556,25 +556,25 @@ func checkConstraints(r offerRequest) error {
 // prioritised usage, the deprecated and the list fields exclusive, each
 // stream field against the allocated streams.
 func (p *Provider) checkStreams(r offerRequest) (videos, audios *[]uint16, err error) {
-	if err := p.view.checkPrivacy("WebRtcTransportProvider", r.usage); err != nil { // :711-716
+	if err := p.view.checkPrivacy("WebRtcTransportProvider", r.usage); err != nil {
 		return nil, nil, err
 	}
-	if !p.view.usagePrioritised(r.usage) { // :718-723
+	if !p.view.usagePrioritised(r.usage) {
 		return nil, nil, spec.Errorf(contract.StatusDynamicConstraintError, "WebRtcTransportProvider: StreamUsage %d is not in StreamUsagePriorities", r.usage)
 	}
-	if (r.videoStreams != nil || r.audioStreams != nil) && (r.videoID != nil || r.audioID != nil) { // :727-732
+	if (r.videoStreams != nil || r.audioStreams != nil) && (r.videoID != nil || r.audioID != nil) {
 		return nil, nil, spec.Errorf(contract.StatusInvalidCommand, "WebRtcTransportProvider: the stream lists and the stream ids together")
 	}
-	if videos, err = p.streamID(r.videoID, true); err != nil { // :750-754
+	if videos, err = p.streamID(r.videoID, true); err != nil {
 		return nil, nil, err
 	}
-	if audios, err = p.streamID(r.audioID, false); err != nil { // :757-761
+	if audios, err = p.streamID(r.audioID, false); err != nil {
 		return nil, nil, err
 	}
-	if videos, err = p.streamList(r.videoStreams, true, videos); err != nil { // :764-768
+	if videos, err = p.streamList(r.videoStreams, true, videos); err != nil {
 		return nil, nil, err
 	}
-	if audios, err = p.streamList(r.audioStreams, false, audios); err != nil { // :771-775
+	if audios, err = p.streamList(r.audioStreams, false, audios); err != nil {
 		return nil, nil, err
 	}
 	return videos, audios, nil
@@ -609,10 +609,10 @@ func (p *Provider) solicitOffer(ctx context.Context, fields any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := p.checkTurnsOrStuns(req.IceServers); err != nil { // :788-794
+	if err := p.checkTurnsOrStuns(req.IceServers); err != nil {
 		return nil, err
 	}
-	if !p.view.autoSelect(r.usage, videos, audios) { // :799-804
+	if !p.view.autoSelect(r.usage, videos, audios) {
 		return nil, spec.Errorf(contract.StatusDynamicConstraintError, "WebRtcTransportProvider: the camera cannot provide StreamUsage %d", r.usage)
 	}
 	node, fabric := peerOf(ctx)
@@ -622,7 +622,7 @@ func (p *Provider) solicitOffer(ctx context.Context, fields any) (any, error) {
 	} else if refused {
 		return p.refuseSolicitOffer(ctx, req, node, fabric, videos, audios)
 	}
-	id, err := p.generateSessionID() // :808-814
+	id, err := p.generateSessionID()
 	if err != nil {
 		return nil, err
 	}
@@ -631,21 +631,21 @@ func (p *Provider) solicitOffer(ctx context.Context, fields any) (any, error) {
 		IceServers: req.IceServers, IceTransportPolicy: req.IceTransportPolicy, MetadataEnabled: req.MetadataEnabled,
 		PeerNodeID: node, FabricIndex: fabric, OriginatingEndpointID: req.OriginatingEndpointId,
 	}
-	session, deferred, err := p.port.SolicitOffer(ctx, args) // :865-872
+	session, deferred, err := p.port.SolicitOffer(ctx, args)
 	if err != nil {
 		p.settleClaim(fabric, crossed, false)
 		return nil, portError("SolicitOffer", err)
 	}
-	if err := p.upsertSession(ctx, contract.OriginCommand, session); err != nil { // :875
+	if err := p.upsertSession(ctx, contract.OriginCommand, session); err != nil {
 		p.settleClaim(fabric, crossed, false)
 		return nil, p.abandonSession(ctx, session.Id, err)
 	}
 	p.settleClaim(fabric, crossed, true)
 	resp := wpdef.SolicitOfferResponse{WebRtcSessionId: session.Id, DeferredOffer: deferred}
-	if req.VideoStreamId != nil { // :890-894
+	if req.VideoStreamId != nil {
 		resp.VideoStreamId = streamIDOf(session.VideoStreamId)
 	}
-	if req.AudioStreamId != nil { // :896-900
+	if req.AudioStreamId != nil {
 		resp.AudioStreamId = streamIDOf(session.AudioStreamId)
 	}
 	return resp, nil
@@ -683,13 +683,13 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 		usage: uint8(usage), videoID: req.VideoStreamId, audioID: req.AudioStreamId,
 		videoStreams: req.VideoStreams, audioStreams: req.AudioStreams, iceServers: req.IceServers, policy: req.IceTransportPolicy,
 	}
-	if err := checkConstraints(r); err != nil { // :921-967
+	if err := checkConstraints(r); err != nil {
 		return nil, err
 	}
 	var existing wpdef.WebRTCSessionStruct
 	if !req.WebRtcSessionId.Null {
 		var ok bool
-		if existing, ok = p.matchingSession(ctx, req.WebRtcSessionId.Value); !ok { // :980-987
+		if existing, ok = p.matchingSession(ctx, req.WebRtcSessionId.Value); !ok {
 			return nil, spec.Errorf(contract.StatusNotFound, "WebRtcTransportProvider: session %d not found", req.WebRtcSessionId.Value)
 		}
 		if req.StreamUsage == nil {
@@ -718,14 +718,14 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 			return nil, err
 		}
 	} else {
-		videos, audios, err := p.checkStreams(r) // :1048-1109
+		videos, audios, err := p.checkStreams(r)
 		if err != nil {
 			return nil, err
 		}
-		if !p.view.autoSelect(r.usage, videos, audios) { // :1113-1119
+		if !p.view.autoSelect(r.usage, videos, audios) {
 			return nil, spec.Errorf(contract.StatusResourceExhausted, "WebRtcTransportProvider: the camera cannot provide StreamUsage %d", r.usage)
 		}
-		if err := p.checkTurnsOrStuns(req.IceServers); err != nil { // :1139-1144
+		if err := p.checkTurnsOrStuns(req.IceServers); err != nil {
 			return nil, err
 		}
 		var refused bool
@@ -734,19 +734,19 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 		} else if refused {
 			return nil, errSessionBound
 		}
-		if args.SessionID, err = p.generateSessionID(); err != nil { // :1147-1153
+		if args.SessionID, err = p.generateSessionID(); err != nil {
 			return nil, err
 		}
 		args.VideoStreams, args.AudioStreams = videos, audios
 	}
-	session, err := p.port.ProvideOffer(ctx, args) // :1194-1201
+	session, err := p.port.ProvideOffer(ctx, args)
 	if err != nil {
 		if newSession {
 			p.settleClaim(fabric, crossed, false)
 		}
 		return nil, portError("ProvideOffer", err)
 	}
-	if err := p.upsertSession(ctx, contract.OriginCommand, session); err != nil { // :1204
+	if err := p.upsertSession(ctx, contract.OriginCommand, session); err != nil {
 		if newSession {
 			p.settleClaim(fabric, crossed, false)
 			return nil, p.abandonSession(ctx, session.Id, err)
@@ -761,10 +761,10 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 		p.touch(existing.Id) // an accepted re-offer (decision 704)
 	}
 	resp := wpdef.ProvideOfferResponse{WebRtcSessionId: session.Id}
-	if req.VideoStreamId != nil { // :1210-1214
+	if req.VideoStreamId != nil {
 		resp.VideoStreamId = streamIDOf(session.VideoStreamId)
 	}
-	if req.AudioStreamId != nil { // :1216-1220
+	if req.AudioStreamId != nil {
 		resp.AudioStreamId = streamIDOf(session.AudioStreamId)
 	}
 	return resp, nil
@@ -803,10 +803,10 @@ func (p *Provider) provideAnswer(ctx context.Context, fields any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, ok := p.matchingSession(ctx, req.WebRtcSessionId); !ok { // :1238
+	if _, ok := p.matchingSession(ctx, req.WebRtcSessionId); !ok {
 		return nil, spec.Errorf(contract.StatusNotFound, "WebRtcTransportProvider: session %d not found", req.WebRtcSessionId)
 	}
-	if err := p.port.ProvideAnswer(ctx, req.WebRtcSessionId, req.Sdp); err != nil { // :1242
+	if err := p.port.ProvideAnswer(ctx, req.WebRtcSessionId, req.Sdp); err != nil {
 		return nil, portError("ProvideAnswer", err)
 	}
 	p.touch(req.WebRtcSessionId)
@@ -822,14 +822,14 @@ func (p *Provider) provideIceCandidates(ctx context.Context, fields any) (any, e
 		return nil, err
 	}
 	for _, c := range req.IceCandidates {
-		if !c.SdpMid.Null && c.SdpMid.Value == "" { // :1259-1264
+		if !c.SdpMid.Null && c.SdpMid.Value == "" {
 			return nil, spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: an empty SDPMid")
 		}
 	}
-	if _, ok := p.matchingSession(ctx, req.WebRtcSessionId); !ok { // :1280
+	if _, ok := p.matchingSession(ctx, req.WebRtcSessionId); !ok {
 		return nil, spec.Errorf(contract.StatusNotFound, "WebRtcTransportProvider: session %d not found", req.WebRtcSessionId)
 	}
-	if err := p.port.ProvideIceCandidates(ctx, req.WebRtcSessionId, slices.Clone(req.IceCandidates)); err != nil { // :1284
+	if err := p.port.ProvideIceCandidates(ctx, req.WebRtcSessionId, slices.Clone(req.IceCandidates)); err != nil {
 		return nil, portError("ProvideICECandidates", err)
 	}
 	p.touch(req.WebRtcSessionId)
@@ -862,14 +862,14 @@ func (p *Provider) endSession(ctx context.Context, fields any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if req.Reason > maxEndReason { // :1294-1298
+	if req.Reason > maxEndReason {
 		return nil, spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: end reason %d", req.Reason)
 	}
-	if _, ok := p.matchingSession(ctx, req.WebRtcSessionId); !ok { // :1304
+	if _, ok := p.matchingSession(ctx, req.WebRtcSessionId); !ok {
 		return nil, spec.Errorf(contract.StatusNotFound, "WebRtcTransportProvider: session %d not found", req.WebRtcSessionId)
 	}
-	perr := p.port.EndSession(ctx, req.WebRtcSessionId, wpdef.WebRTCEndReasonEnum(req.Reason)) // :1308
-	serr := p.removeSession(ctx, contract.OriginCommand, req.WebRtcSessionId)                  // :1311
+	perr := p.port.EndSession(ctx, req.WebRtcSessionId, wpdef.WebRTCEndReasonEnum(req.Reason))
+	serr := p.removeSession(ctx, contract.OriginCommand, req.WebRtcSessionId)
 	if perr != nil {
 		return nil, portError("EndSession", perr)
 	}

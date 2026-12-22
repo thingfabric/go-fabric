@@ -191,14 +191,14 @@ func (r *Requestor) Sessions() []wrdef.WebRTCSessionStruct {
 func (r *Requestor) UpsertSession(ctx context.Context, session wrdef.WebRTCSessionStruct) error {
 	ctx = hostcall.Enter(ctx)
 	enriched := session.Clone()
-	enriched.VideoStreamId = firstStream(session.VideoStreams) // :197
-	enriched.AudioStreamId = firstStream(session.AudioStreams) // :198
+	enriched.VideoStreamId = firstStream(session.VideoStreams)
+	enriched.AudioStreamId = firstStream(session.AudioStreams)
 	return r.change(ctx, contract.OriginHostSet, func(sessions []wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) {
 		idx := slices.IndexFunc(sessions, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == wrdef.KeyOf(session) })
-		if idx == -1 { // :202-203
+		if idx == -1 {
 			return append(sessions, enriched), true
 		}
-		sessions[idx] = enriched // :204-205
+		sessions[idx] = enriched
 		return sessions, true
 	})
 }
@@ -263,7 +263,7 @@ func (r *Requestor) HoldUnknownSignals(fabricIndex datatype.FabricIndex, peerNod
 	return func() {
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		if _, ok := r.holds[h]; ok { // :110-113
+		if _, ok := r.holds[h]; ok {
 			delete(r.holds, h)
 			r.recheckLocked()
 		}
@@ -536,7 +536,7 @@ func (r *Requestor) iceCandidates(ctx context.Context, fields any) (any, error) 
 	if !ok {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "WebRtcTransportRequestor: IceCandidates payload %T", fields)
 	}
-	if len(req.IceCandidates) == 0 { // :280-284
+	if len(req.IceCandidates) == 0 {
 		return nil, spec.Errorf(contract.StatusConstraintError, "WebRtcTransportRequestor: ICE candidates list must not be empty")
 	}
 	key, err := r.awaitSession(ctx, wrdef.SignalIceCandidates, req.WebRtcSessionId)
@@ -668,7 +668,7 @@ func (r *Requestor) awaitSession(ctx context.Context, signal wrdef.Signal, id ui
 		r.waiters[w] = struct{}{}
 	}
 	r.mu.Unlock()
-	if !held { // :366-368
+	if !held {
 		return key, nil
 	}
 	defer func() {
@@ -679,7 +679,7 @@ func (r *Requestor) awaitSession(ctx context.Context, signal wrdef.Signal, id ui
 	timeout := r.clock.NewTimer(EarlySignalHoldTime) // :373, from the arrival
 	defer timeout.Stop()
 	sessionturn.Leave(ctx)
-	for { // :374-384
+	for {
 		r.mu.Lock()
 		held, wake := !w.registered && r.isHeldLocked(key), r.recheck
 		r.mu.Unlock()

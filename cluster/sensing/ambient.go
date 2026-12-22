@@ -38,15 +38,15 @@ const (
 	DefaultHoldTimeMax                uint16 = 300
 	DefaultHoldTimeDefault            uint16 = 50
 
-	maxACSensed                   = 2   // :37
-	maxACTypeSupported            = 50  // :38
-	maxSimultaneousDetectionLimit = 10  // :39
-	minObjectCount                = 1   // :40
-	maxSemanticTagLabelLength     = 64  // :41
-	maxPredictedACType            = 100 // :42
-	maxPredictedActivity          = 20  // :43
-	minCrowdCount                 = 1   // :45
-	maxCrowdCount                 = 254 // :46
+	maxACSensed                   = 2
+	maxACTypeSupported            = 50
+	maxSimultaneousDetectionLimit = 10
+	minObjectCount                = 1
+	maxSemanticTagLabelLength     = 64
+	maxPredictedACType            = 100
+	maxPredictedActivity          = 20
+	minCrowdCount                 = 1
+	maxCrowdCount                 = 254
 )
 
 // The tag counts of chip's namespace tables (namespace.h:29-45, :50-75,
@@ -202,7 +202,7 @@ var sourced = []datatype.AttributeID{
 // conformance yields).
 func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
 	f := cfg.Features
-	if f&(def.FeatureHumanActivity|def.FeatureObjectCounting|def.FeatureObjectIdentification|def.FeatureSoundIdentification) == 0 { // :52-54
+	if f&(def.FeatureHumanActivity|def.FeatureObjectCounting|def.FeatureObjectIdentification|def.FeatureSoundIdentification) == 0 {
 		return nil, fmt.Errorf("%w: none of HA, OC, OI, AUD", ErrAmbientContextConfig)
 	}
 	opts := specserver.Selection{Features: uint32(f), Attributes: servedAttributes(f, cfg.ServeObjectCount)}
@@ -215,10 +215,10 @@ func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
 	st := acState{sdl: DefaultSimultaneousDetectionLimit, occ: defaultObjectCountConfig()}
 	st.limits = [3]uint16{DefaultHoldTimeMin, DefaultHoldTimeMax, DefaultHoldTimeDefault}
 	if cfg.HoldTimeLimits != nil {
-		st.limits = sanitizeLimits(*cfg.HoldTimeLimits) // :55
+		st.limits = sanitizeLimits(*cfg.HoldTimeLimits)
 	}
 	st.holdTime = st.limits[2]
-	if cfg.HoldTime != nil && *cfg.HoldTime >= st.limits[0] && *cfg.HoldTime <= st.limits[1] { // :56, :74-85
+	if cfg.HoldTime != nil && *cfg.HoldTime >= st.limits[0] && *cfg.HoldTime <= st.limits[1] {
 		st.holdTime = *cfg.HoldTime
 	}
 	if cfg.SimultaneousDetectionLimit != 0 {
@@ -338,7 +338,7 @@ func attr(st *acState, id datatype.AttributeID) any {
 		return st.audio
 	case def.AttrAmbientContextType:
 		list := spec.List[def.AmbientContextTypeStruct]{}
-		if len(st.supported) > 0 { // :547
+		if len(st.supported) > 0 {
 			for _, d := range st.detections {
 				list = append(list, d.info.Clone())
 			}
@@ -385,13 +385,13 @@ func (k acSink) MatterWriteAttribute(_ context.Context, attrID datatype.Attribut
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	switch attrID {
-	case def.AttrObjectCountConfig: // :145-149
+	case def.AttrObjectCountConfig:
 		cfg, _ := value.(def.ObjectCountConfigStruct)
 		if err := c.checkObjectCountConfig(&c.st, cfg); err != nil {
 			return err
 		}
 		c.st.occ = cfg.Clone()
-	case def.AttrHoldTime: // :150-155
+	case def.AttrHoldTime:
 		h, _ := value.(uint16)
 		if h == c.st.holdTime { // :153: the same value is a success
 			return nil
@@ -422,11 +422,11 @@ func checkHoldTime(st *acState, h uint16) error {
 // namespace and on the supported list; a manufacturer tag with a label; a
 // label of at most 64 characters.
 func (c *AmbientContext) checkObjectCountConfig(st *acState, cfg def.ObjectCountConfigStruct) error {
-	if deref(cfg.ObjectCountThreshold) < minObjectCount { // :306
+	if deref(cfg.ObjectCountThreshold) < minObjectCount {
 		return constraint("ObjectCountThreshold below %d", minObjectCount)
 	}
 	tag := deref(cfg.CountingObject)
-	if tag.MfgCode.Null { // :309-325
+	if tag.MfgCode.Null {
 		if tag.NamespaceId != def.NamespaceIdentifiedObject {
 			return constraint("CountingObject namespace %d is not IdentifiedObject", tag.NamespaceId)
 		}
@@ -441,10 +441,10 @@ func (c *AmbientContext) checkObjectCountConfig(st *acState, cfg def.ObjectCount
 // a label, and a label is at most 64 characters.
 func checkLabel(cfg def.ObjectCountConfigStruct) error {
 	tag := deref(cfg.CountingObject)
-	if !tag.MfgCode.Null && tag.Label == nil { // :330
+	if !tag.MfgCode.Null && tag.Label == nil {
 		return constraint("CountingObject with a MfgCode needs a Label")
 	}
-	if tag.Label != nil && !tag.Label.Null && len(tag.Label.Value) > maxSemanticTagLabelLength { // :338
+	if tag.Label != nil && !tag.Label.Null && len(tag.Label.Value) > maxSemanticTagLabelLength {
 		return constraint("CountingObject Label longer than %d", maxSemanticTagLabelLength)
 	}
 	return nil
@@ -473,7 +473,7 @@ func (c *AmbientContext) checkSupported(list []def.Semtag) error {
 		enabled := t.NamespaceId == def.NamespaceIdentifiedHumanActivity && c.HasFeature(def.FeatureHumanActivity) ||
 			t.NamespaceId == def.NamespaceIdentifiedObject && c.HasFeature(def.FeatureObjectIdentification) ||
 			t.NamespaceId == def.NamespaceIdentifiedSound && c.HasFeature(def.FeatureSoundIdentification)
-		if !enabled { // :748
+		if !enabled {
 			return invalid("AmbientContextTypeSupported tag %d/%d outside the selected features", t.NamespaceId, t.Tag)
 		}
 		idx := t.Tag
@@ -481,12 +481,12 @@ func (c *AmbientContext) checkSupported(list []def.Semtag) error {
 			idx = 0
 		}
 		key := [2]uint8{uint8(t.NamespaceId), idx}
-		if seen[key] { // :775
+		if seen[key] {
 			return invalid("AmbientContextTypeSupported tag %d/%d twice", t.NamespaceId, t.Tag)
 		}
 		seen[key] = true
 	}
-	if len(list) == 0 || len(list) > maxACTypeSupported { // :194
+	if len(list) == 0 || len(list) > maxACTypeSupported {
 		return invalid("AmbientContextTypeSupported of %d tags, want 1..%d", len(list), maxACTypeSupported)
 	}
 	return nil
@@ -503,19 +503,19 @@ func (c *AmbientContext) checkPredicted(list []def.PredictedActivityStruct) erro
 	var last uint32
 	for i, p := range list {
 		start, end := deref(p.StartTimestamp), deref(p.EndTimestamp)
-		if start >= end { // :853
+		if start >= end {
 			return invalid("PredictedActivity %d starts at %d, not before its end %d", i, start, end)
 		}
-		if last >= start { // :854
+		if last >= start {
 			return invalid("PredictedActivity %d starts at %d, not after the previous end %d", i, start, last)
 		}
 		last = end
 		if p.AmbientContextType != nil {
 			tags := *p.AmbientContextType
-			if len(tags) > maxPredictedACType { // :860
+			if len(tags) > maxPredictedACType {
 				return invalid("PredictedActivity %d has %d tags", i, len(tags))
 			}
-			for _, t := range tags { // :861-877
+			for _, t := range tags {
 				var ok bool
 				switch t.NamespaceId {
 				case def.NamespaceIdentifiedObject:
@@ -524,14 +524,14 @@ func (c *AmbientContext) checkPredicted(list []def.PredictedActivityStruct) erro
 					ok = c.HasFeature(def.FeatureSoundIdentification)
 				case def.NamespaceIdentifiedHumanActivity:
 					ok = c.HasFeature(def.FeatureHumanActivity)
-				default: // :874-875
+				default:
 				}
 				if !ok {
 					return invalid("PredictedActivity %d tag %d/%d outside the selected features", i, t.NamespaceId, t.Tag)
 				}
 			}
 		}
-		if c.HasFeature(def.FeatureObjectCounting) && p.CrowdCount != nil { // :880-888
+		if c.HasFeature(def.FeatureObjectCounting) && p.CrowdCount != nil {
 			if n := *p.CrowdCount; n < minCrowdCount || n > maxCrowdCount {
 				return invalid("PredictedActivity %d CrowdCount %d outside %d..%d", i, n, minCrowdCount, maxCrowdCount)
 			}
@@ -621,7 +621,7 @@ func (c *AmbientContext) rearmLocked(ctx context.Context) {
 // (.cpp:498-509) and RemoveExpiredItems (:792-820).
 func (c *AmbientContext) timerFired(ctx context.Context, gen uint64) {
 	_ = c.mutate(ctx, func(st *acState, events *[]event) error {
-		if gen != c.gen || (len(st.detections) == 0 && st.count == 0) { // :500
+		if gen != c.gen || (len(st.detections) == 0 && st.count == 0) {
 			return errStale
 		}
 		now := c.clock.Now()
@@ -631,10 +631,10 @@ func (c *AmbientContext) timerFired(ctx context.Context, gen uint64) {
 				kept = append(kept, d)
 				continue
 			}
-			*events = append(*events, c.endEvent(d.startEpoch, d.start)) // :807
+			*events = append(*events, c.endEvent(d.startEpoch, d.start))
 		}
 		st.detections = kept
-		if st.count > 0 && !st.countEnd.After(now) { // :812-819
+		if st.count > 0 && !st.countEnd.After(now) {
 			st.count = 0
 			*events = append(*events, c.endEvent(st.countEpoch, st.countStart))
 			st.countStart, st.countEnd = time.Time{}, time.Time{}
@@ -672,7 +672,7 @@ func updateDetections(st *acState) {
 			}
 		}
 	}
-	st.reached = st.count >= deref(st.occ.ObjectCountThreshold) // :636-639
+	st.reached = st.count >= deref(st.occ.ObjectCountThreshold)
 }
 
 // sameDetection is chip's CompareAmbientContextSensed (.cpp:511-527): the
@@ -697,11 +697,11 @@ func sameDetection(a, b def.AmbientContextTypeStruct) bool {
 func (c *AmbientContext) AddDetection(ctx context.Context, d def.AmbientContextTypeStruct) error {
 	ctx = hostcall.Enter(ctx)
 	tags := deref(d.AmbientContextSensed)
-	if len(tags) == 0 || len(tags) > maxACSensed { // :208
+	if len(tags) == 0 || len(tags) > maxACSensed {
 		return invalid("a detection of %d tags, want 1..%d", len(tags), maxACSensed)
 	}
 	return c.mutate(ctx, func(st *acState, events *[]event) error {
-		for _, t := range tags { // :209, :780-790
+		for _, t := range tags {
 			if !slices.ContainsFunc(st.supported, func(s def.Semtag) bool { return s.NamespaceId == t.NamespaceId && s.Tag == t.Tag }) {
 				return fmt.Errorf("%w: tag %d/%d is not in AmbientContextTypeSupported", ErrNotSupported, t.NamespaceId, t.Tag)
 			}
@@ -713,13 +713,13 @@ func (c *AmbientContext) AddDetection(ctx context.Context, d def.AmbientContextT
 		existing := slices.IndexFunc(st.detections, func(x detection) bool { return sameDetection(x.info, d) })
 		now := c.clock.Now()
 		var hold time.Duration
-		if existing < 0 { // :251-267
+		if existing < 0 {
 			info := d.Clone()
 			cl := deepcopy.Each(tags)
 			info.AmbientContextSensed = &cl
 			item = detection{info: info, start: now, startEpoch: epochMS(now)}
 			hold = time.Duration(st.holdTime) * time.Second
-		} else { // :268-283
+		} else {
 			item = st.detections[existing]
 			st.detections = slices.Delete(st.detections, existing, existing+1)
 			elapsed := now.Sub(item.start).Truncate(time.Second)
@@ -731,12 +731,12 @@ func (c *AmbientContext) AddDetection(ctx context.Context, d def.AmbientContextT
 				hold = limit - elapsed
 			}
 		}
-		item.end = item.start.Add(hold) // :284
-		if existing < 0 {               // :285-288
+		item.end = item.start.Add(hold)
+		if existing < 0 {
 			info := item.info
 			*events = append(*events, event{def.EventAmbientContextDetectStarted, def.AmbientContextDetectStartedEvent{AmbientContextDetected: &info}})
 		}
-		st.detections = slices.Insert(st.detections, 0, item) // :289
+		st.detections = slices.Insert(st.detections, 0, item)
 		updateDetections(st)
 		return nil
 	})
@@ -751,14 +751,14 @@ func (c *AmbientContext) AddDetection(ctx context.Context, d def.AmbientContextT
 // ctx is the host's, entered as [AmbientContext.AddDetection] enters it.
 func (c *AmbientContext) SetObjectCount(ctx context.Context, count uint16) error {
 	ctx = hostcall.Enter(ctx)
-	if !c.HasFeature(def.FeatureObjectCounting) || !c.HasFeature(def.FeatureObjectIdentification) { // :371
+	if !c.HasFeature(def.FeatureObjectCounting) || !c.HasFeature(def.FeatureObjectIdentification) {
 		return fmt.Errorf("%w: ObjectCount needs OC and OI", ErrNotSupported)
 	}
-	if count < minObjectCount { // :373
+	if count < minObjectCount {
 		return invalid("ObjectCount %d below %d", count, minObjectCount)
 	}
 	return c.mutate(ctx, func(st *acState, events *[]event) error {
-		if st.count == count { // :374
+		if st.count == count {
 			return errStale
 		}
 		now := c.clock.Now()
@@ -830,7 +830,7 @@ func (c *AmbientContext) set(st *acState, id datatype.AttributeID, v any) error 
 			return invalid("HoldTimeLimits %T", v)
 		}
 		st.limits = sanitizeLimits(l)
-		if st.holdTime < st.limits[0] || st.holdTime > st.limits[1] { // :459-465
+		if st.holdTime < st.limits[0] || st.holdTime > st.limits[1] {
 			st.holdTime = st.limits[2]
 		}
 	case def.AttrHoldTime:
