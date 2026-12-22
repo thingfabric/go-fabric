@@ -126,10 +126,6 @@ type failSafeEnd struct {
 	armed []string
 	// terms is whether the acceptance stays.
 	terms bool
-	// disarmed is what it does without one, wipes whether it then resets a
-	// written Breadcrumb and advances the version.
-	disarmed []string
-	wipes    bool
 	// needsArmed: without an armed fail-safe this end does not exist.
 	needsArmed bool
 }
@@ -165,16 +161,6 @@ func failSafeEnds() []failSafeEnd {
 				}
 			},
 			armed: []string{"signal commissioned fabric=1"}, terms: true, needsArmed: true,
-		},
-		{
-			name: "ArmFailSafeFor(0)",
-			end: func(t *testing.T, r *failSafeLog) {
-				t.Helper()
-				if err := r.gc.Ctl().ArmFailSafeFor(context.Background(), 0, rigFabric); err != nil {
-					t.Fatal(err)
-				}
-			},
-			armed: []string{"report terms"}, wipes: true,
 		},
 		{
 			name:  "shutdown",
@@ -265,18 +251,14 @@ func TestFailSafeEndsMatrix(t *testing.T) {
 				r.take()
 				version := r.gc.MatterDataVersion()
 				e.end(t, r)
-				if got := r.take(); !slices.Equal(got, e.disarmed) {
-					t.Errorf("the end did %q, want %q", got, e.disarmed)
+				if got := r.take(); len(got) != 0 {
+					t.Errorf("the end did %q, want nothing", got)
 				}
-				want, steps := uint64(5), datatype.DataVersion(0)
-				if e.wipes {
-					want, steps = 0, 1
+				if got := r.breadcrumb(t); got != 5 {
+					t.Errorf("Breadcrumb %d, want 5", got)
 				}
-				if got := r.breadcrumb(t); got != want {
-					t.Errorf("Breadcrumb %d, want %d", got, want)
-				}
-				if got := r.gc.MatterDataVersion(); got != version+steps {
-					t.Errorf("DataVersion moved by %d, want %d", got-version, steps)
+				if got := r.gc.MatterDataVersion(); got != version {
+					t.Errorf("DataVersion moved by %d", got-version)
 				}
 			})
 		})
@@ -291,7 +273,7 @@ func TestFailSafeForcedExpiryBreadcrumbReport(t *testing.T) {
 	t.Parallel()
 	for _, e := range failSafeEnds() {
 		switch e.name {
-		case "ArmFailSafe(0)", "timer", "CommissioningComplete", "ArmFailSafeFor(0)":
+		case "ArmFailSafe(0)", "timer", "CommissioningComplete":
 			continue
 		}
 		for _, breadcrumb := range []uint64{0, 7} {
@@ -315,26 +297,30 @@ func TestFailSafeForcedExpiryBreadcrumbReport(t *testing.T) {
 	}
 }
 
-// TestArmFailSafeForZeroWhileDisarmed holds what the host form's zero does
-// without an armed fail-safe: it wipes a Breadcrumb written while disarmed,
-// advances the version, and reports neither.
-func TestArmFailSafeForZeroWhileDisarmed(t *testing.T) {
+// TestArmFailSafeForRefusesZero: the role's arm has a length. A zero is an
+// error, armed or not, and changes nothing: what ends the fail-safe is
+// [core.FailSafeControl.ExpireFailSafe], with its rollback.
+func TestArmFailSafeForRefusesZero(t *testing.T) {
 	t.Parallel()
-	r := newFailSafeLog(t, core.GeneralCommissioningConfig{})
-	r.setBreadcrumb(t, 5)
-	r.take()
-	version := r.gc.MatterDataVersion()
-	if err := r.gc.Ctl().ArmFailSafeFor(context.Background(), 0, 0); err != nil {
-		t.Fatal(err)
-	}
-	if got := r.breadcrumb(t); got != 0 {
-		t.Errorf("Breadcrumb %d, want 0", got)
-	}
-	if got := r.gc.MatterDataVersion(); got != version+1 {
-		t.Errorf("DataVersion moved by %d, want 1", got-version)
-	}
-	if got := r.take(); len(got) != 0 {
-		t.Errorf("it did %q, want nothing seen", got)
+	for _, armed := range []bool{false, true} {
+		r := newFailSafeLog(t, core.GeneralCommissioningConfig{})
+		if armed {
+			if err := r.gc.Ctl().ArmFailSafeFor(context.Background(), 60, 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r.setBreadcrumb(t, 5)
+		r.take()
+		version := r.gc.MatterDataVersion()
+		if err := r.gc.Ctl().ArmFailSafeFor(context.Background(), 0, 0); err == nil {
+			t.Errorf("armed %t: a length of 0 is taken", armed)
+		}
+		if got := r.breadcrumb(t); got != 5 {
+			t.Errorf("armed %t: Breadcrumb %d, want 5", armed, got)
+		}
+		if got := r.take(); len(got) != 0 || r.gc.MatterDataVersion() != version || r.gc.FailSafeArmed() != armed {
+			t.Errorf("armed %t: it did %q, the version moved by %d, armed %t", armed, got, r.gc.MatterDataVersion()-version, r.gc.FailSafeArmed())
+		}
 	}
 }
 

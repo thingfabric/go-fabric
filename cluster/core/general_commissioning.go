@@ -801,23 +801,13 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 // CommissioningComplete commit the other's row.
 func (g *GeneralCommissioning) armFailSafeFor(ctx context.Context, seconds uint32, fabricIndex datatype.FabricIndex) error {
 	if seconds == 0 {
-		g.resetFailSafe(ctx)
-		return nil
+		return errGencommArmWithoutLength
 	}
 	refused, err := g.armFailSafe(ctx, failSafeArm{via: failSafeByHost, seconds: seconds, fabric: fabricIndex, pase: fabricIndex == 0})
 	if refused != nil {
 		return fmt.Errorf("%w: armed for fabric %d, not %d", errGencommArmedForAnotherFabric, refused.holder, fabricIndex)
 	}
 	return err
-}
-
-// resetFailSafe drops the fail-safe, armed or not, without the role's
-// rollback, so a caller inside that rollback does not enter it again.
-func (g *GeneralCommissioning) resetFailSafe(ctx context.Context) {
-	g.mu.Lock()
-	after := g.endFailSafeLocked(failSafeEnd{kind: failSafeReset, silentBreadcrumb: true})
-	g.mu.Unlock()
-	after(ctx)
 }
 
 // expireFailSafe expires an armed fail-safe at once, with the cleanup its

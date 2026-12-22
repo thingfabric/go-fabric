@@ -79,6 +79,6 @@ func TestGencomm_PASESessionIsCoveredOrClosed(t *testing.T) {
 		if _, ok := gc.FailSafeFabric(); stillOpen && !ok {
 			t.Fatal("PASE session 2 is open without a fail-safe: the rollback's close did not name it, and its arm armed nothing yet reported no refusal")
 		}
-		_ = gc.Ctl().ArmFailSafeFor(context.Background(), 0, 0)
+		_ = gc.Close(context.Background())
 	})
 }

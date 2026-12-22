@@ -340,7 +340,7 @@ func (g *GeneralCommissioning) close(ctx context.Context) error {
 type failSafeEnd struct {
 	kind failSafeEndKind
 	// cause is the pairing recorder's word for the end
-	// ([pairsignal.FailSafeEnded]); "" records none.
+	// ([pairsignal.FailSafeEnded]).
 	cause string
 	// silentBreadcrumb: the Breadcrumb's reset is not reported here. Set by
 	// the commands of this cluster, whose changes the bridge finds by
@@ -357,9 +357,6 @@ const (
 	failSafeRolledBack failSafeEndKind = iota
 	// failSafeCommitted keeps it: the caller has stored it.
 	failSafeCommitted
-	// failSafeReset drops the state alone, for a caller that runs inside
-	// the role's rollback: the terms are undone, the role is not called.
-	failSafeReset
 )
 
 // endFailSafeLocked ends the armed window as e says and answers what runs
@@ -374,10 +371,7 @@ const (
 // at 043d5633; matter.js packages/protocol/src/common/FailsafeContext.ts:318
 // at effbe2151).
 func (g *GeneralCommissioning) endFailSafeLocked(e failSafeEnd) (after func(ctx context.Context)) {
-	signal, rollback := func() {}, func(context.Context) {}
-	if e.cause != "" {
-		signal = g.failSafeEndSignalLocked(e.cause)
-	}
+	signal, rollback := g.failSafeEndSignalLocked(e.cause), func(context.Context) {}
 	if e.kind == failSafeRolledBack {
 		rollback = g.trackRollbackLocked(g.failSafe.window)
 	}

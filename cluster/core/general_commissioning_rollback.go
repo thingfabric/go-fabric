@@ -166,6 +166,9 @@ var errGencommClosed = errors.New("core: GeneralCommissioning: closed, the node 
 // fail-safe is armed for another fabric.
 var errGencommArmedForAnotherFabric = errors.New("core: GeneralCommissioning: the fail-safe is armed for another fabric")
 
+// errGencommArmWithoutLength answers ArmFailSafeFor with a length of 0.
+var errGencommArmWithoutLength = errors.New("core: GeneralCommissioning: a fail-safe is armed for at least a second; ExpireFailSafe ends it")
+
 // settleArmLocked settles what an earlier fail-safe left
 // ([GeneralCommissioning.settleExpiryLocked]) for the arm a. A closed server
 // arms nothing, whether it closed before or during the wait. An arm for a
