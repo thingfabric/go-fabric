@@ -68,6 +68,8 @@ type fakeSubscriberSession struct {
 	// closed fails every later call, as an exchange layer does once the
 	// session is gone.
 	closed bool
+	// onDescribe, when set, runs after the session was described.
+	onDescribe func()
 	// onSend, when set, runs before a message is taken.
 	onSend func(opcode uint8)
 }
@@ -83,8 +85,12 @@ func newFakeSubscriberSession(id datatype.SessionID, fabric datatype.FabricIndex
 func (s *fakeSubscriberSession) ID() datatype.SessionID { return s.id }
 func (s *fakeSubscriberSession) Descriptor() SessionDescriptor {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.d
+	d, hook := s.d, s.onDescribe
+	s.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	return d
 }
 
 func (*fakeSubscriberSession) PeerAddr() net.Addr {
@@ -980,6 +986,38 @@ func TestSubscriberSessionEndsWhilePriming(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestSubscriberSessionEndsWhileARequestIsAdmitted: a session that ends
+// between the request's lookup and its admission — at each read of its
+// descriptor in turn — admits nothing: the subscription is taken back, no
+// report goes out, and the end does not have to be noticed by a failed send.
+func TestSubscriberSessionEndsWhileARequestIsAdmitted(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		for at := 1; ; at++ {
+			r := newStackRig(t, subscription.Config{})
+			calls := 0
+			r.other.set(func(s *fakeSubscriberSession) {
+				s.onDescribe = func() {
+					if calls++; calls == at {
+						r.remove()
+					}
+				}
+			})
+			got := r.subscribe(t, true, subscribePayload(t, im.SubscribeRequest{KeepSubscriptions: true, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{stackPath(0x0006, 0)}}))
+			if calls < at {
+				if at < 3 {
+					t.Fatalf("the session was described %d times: the test shows nothing", calls)
+				}
+				return // every read before the priming was tried
+			}
+			if n := r.mgr.Active(); n != 0 {
+				t.Fatalf("gone at read %d: %d subscriptions", at, n)
+			}
+			refusal(t, got)
+		}
+	})
 }
 
 // TestStopDuringAReportOnTheOtherStacksSession: the bridge's Stop does not

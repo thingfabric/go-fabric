@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -110,6 +111,9 @@ type SubscriberSendOptions struct {
 // session; the one a request or a report runs on carries its exchange too.
 type subscriberRoute struct {
 	session SubscriberSession
+	// added is the route the table holds for the session, on a route made
+	// from it ([subscriberRoute.over]).
+	added *subscriberRoute
 	// exchange is nil on a route that only names the session.
 	exchange *subscriberLeg
 }
@@ -133,7 +137,7 @@ func (r *subscriberRoute) String() string { return srcString(r.session.PeerAddr(
 
 // over is r on the exchange x, whose waits end with ctx.
 func (r *subscriberRoute) over(ctx context.Context, x SubscriberExchange, once bool) *subscriberRoute {
-	return &subscriberRoute{session: r.session, exchange: &subscriberLeg{
+	return &subscriberRoute{session: r.session, added: r, exchange: &subscriberLeg{
 		send: func(opcode uint8, payload []byte, opts SubscriberSendOptions) error {
 			return x.Send(ctx, opcode, payload, opts)
 		},
@@ -218,6 +222,18 @@ func (b *Bridge) AddSubscriberSession(s SubscriberSession) (remove func(), err e
 			m.CloseSession(s.ID())
 		}
 	}, nil
+}
+
+// subscriberGone reports whether sub, just admitted for a request that came
+// over src, reports on a session of another stack that ended meanwhile. The
+// session's end takes it out of the table before it closes the session's
+// subscriptions ([Bridge.AddSubscriberSession]), so either that close finds
+// sub or this look finds the table without the session. A session of the
+// bridge needs none of it: its turn keeps its close behind the request. A
+// subscription that moved to a newer session since is that session's.
+func (b *Bridge) subscriberGone(src net.Addr, sub *subscription.Subscription) bool {
+	r, ok := src.(*subscriberRoute)
+	return ok && sub.CurrentSessionID() == r.session.ID() && b.routes.subscriber(r.session.ID()) != r.added
 }
 
 // ServeSubscribe serves a SubscribeRequest a peer sent on a session of

@@ -245,7 +245,12 @@ move as within the bridge. matter.js: `SessionManager.ts:750-769`,
 `:1233-1250`.
 
 **Compared.** With matter.js: equal in what a subscriber sees, whoever opened
-the session. With connectedhomeip: equal, its engine takes every request the
+the session, with one exception, the one the bridge's own sessions have. When
+a session closes while the node runs, matter.js ends its subscriptions for
+good and drops their records (`NodeSession.ts:383-395`,
+`ServerSubscription.ts:785-790` at effbe2151); here the subscription closes
+and its record stays, so a restart establishes it again
+(`notes/parity/matter_behaviour_findings.md`, the point on matter.js #4742). With connectedhomeip: equal, its engine takes every request the
 same way (`src/app/InteractionModelEngine.cpp:1094-1110` at 043d5633) and a
 newer session shifts the holders of the older whatever the role
 (`src/transport/SecureSessionTable.h:100-121`). With before: a peer whose
