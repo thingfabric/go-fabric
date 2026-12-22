@@ -190,7 +190,16 @@ func (c *clientSessions) flushAll(ctx context.Context) {
 }
 
 // serveClientSession hands a request that arrived on a session of a client
-// stack to the bridge's server ([interaction.ServerConfig].Serve).
+// stack to the bridge's server ([interaction.ServerConfig].Serve): every
+// request, with the messages that follow in its interaction, so it is served
+// as on a session of the bridge — by the endpoint tree of the moment, under
+// the same gates and bounds.
+//
+// A command finds the session by its identity (core.WithInvokeSession, the
+// *exchange.Session), not by its id: an id names a session the bridge's
+// registry keeps, and a flow that resolves it there finds none for a session
+// of the client stack. A DiagnosticLogs transfer over BDX is such a flow and
+// is denied on one (F-effbe2151-7).
 func (n *Node) serveClientSession(ctx context.Context, x *exchange.Exchange, opcode uint8, payload []byte) error {
 	return n.br.ServeRequest(ctx, x.Session().ID(), foreignExchange{x}, opcode, payload)
 }

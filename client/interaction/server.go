@@ -47,16 +47,6 @@ type ServerConfig struct {
 	ValueWriter  im.AttributeValueWriter
 	// ValueReader decodes a written value; nil is [wire.AttributeValueReader].
 	ValueReader im.AttributeValueReader
-	// Dispatch, when set, returns the dispatcher of each request in place of
-	// Dispatcher: a role whose endpoint tree is re-assembled serves the tree
-	// of the moment (a node's bridge, whose dispatcher each assembly
-	// replaces). A nil answer — no tree yet — answers the request Failure.
-	Dispatch func() im.Dispatcher
-	// RequestContext, when set, adds the role's own facts of the session to
-	// each request's context — what the role's own server stamps for a
-	// session of its own — on top of the server's fabric, subject, node id
-	// and qualities; the timed and Large Message stamps follow it.
-	RequestContext func(ctx context.Context, s *exchange.Session) context.Context
 	// Serve, when set, serves a request a peer opens an exchange with on one
 	// of the sessions: opcode and payload are its first message, as it
 	// arrived on x. It decodes it, answers on x — a refusal included — reads
@@ -111,13 +101,13 @@ type Server struct {
 // reports go to: from [Server.Register] on, a ReadRequest, WriteRequest,
 // InvokeRequest or TimedRequest that opens an exchange is served by cfg's
 // dispatcher, a SubscribeRequest InvalidAction, unless cfg has a Serve. It logs and keeps time with reports' logger and clock. A nil reports,
-// or a cfg with neither Dispatcher nor Dispatch, is an error.
+// or a cfg with neither Dispatcher nor Serve, is an error.
 func NewServer(reports *Subscriptions, cfg ServerConfig) (*Server, error) {
 	if reports == nil {
 		return nil, errors.New("interaction: NewServer needs the Subscriptions its reports go to")
 	}
-	if cfg.Dispatcher == nil && cfg.Dispatch == nil {
-		return nil, errors.New("interaction: ServerConfig needs a Dispatcher or Dispatch")
+	if cfg.Dispatcher == nil && cfg.Serve == nil {
+		return nil, errors.New("interaction: ServerConfig needs a Dispatcher or Serve")
 	}
 	if cfg.MaxPathsPerInvoke <= 0 {
 		cfg.MaxPathsPerInvoke = 1
@@ -155,13 +145,6 @@ func (s *Server) serves(opcode uint8) bool {
 		return s.cfg.Serve != nil
 	}
 	return false
-}
-
-// handsOver reports whether the role's own server ([ServerConfig].Serve)
-// serves a request with opcode; a timed interaction stays with the handlers
-// below.
-func (s *Server) handsOver(opcode uint8) bool {
-	return s.cfg.Serve != nil && opcode != im.OpcodeTimedRequest
 }
 
 // HandleExchange handles an IM exchange a peer opened with first. A first
@@ -222,7 +205,7 @@ func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 // announces.
 func (s *Server) handle(ctx context.Context, x *exchange.Exchange, first *exchange.Message) {
 	defer x.Close()
-	if s.handsOver(first.Opcode) {
+	if s.cfg.Serve != nil {
 		// The role's server answers it, a request that does not decode
 		// included, under a span of its own.
 		if err := s.cfg.Serve(ctx, x, first.Opcode, first.Payload); err != nil {
@@ -381,15 +364,6 @@ func decodeFailureOf(payload []byte, err error) contract.Status {
 	return decodeFailure(err)
 }
 
-// dispatcher is the dispatcher a request is served by
-// ([ServerConfig].Dispatch, else Dispatcher); nil when the role has no tree.
-func (s *Server) dispatcher() im.Dispatcher {
-	if s.cfg.Dispatch != nil {
-		return s.cfg.Dispatch()
-	}
-	return s.cfg.Dispatcher
-}
-
 // requestSubject is the subject a served request acts for, as the
 // device-side bridge states it (bridge/receive_dispatch.go): only a CASE
 // session reaches it (HandleExchange refuses any other), so the CASE auth
@@ -416,16 +390,11 @@ func requestSubject(x *exchange.Exchange, fabricFiltered, timed bool) contract.S
 	}
 }
 
-// requestContext is the context a served request runs under: the
-// wildcard-read qualities when configured and the role's own facts of the
-// session ([ServerConfig.RequestContext]).
-func (s *Server) requestContext(ctx context.Context, x *exchange.Exchange) context.Context {
-	sess := x.Session()
+// requestContext is the context a served request runs under: with the
+// wildcard-read qualities when configured.
+func (s *Server) requestContext(ctx context.Context) context.Context {
 	if s.cfg.Qualities != nil {
 		ctx = im.WithElementQualities(ctx, s.cfg.Qualities)
-	}
-	if s.cfg.RequestContext != nil {
-		ctx = s.cfg.RequestContext(ctx, sess)
 	}
 	return ctx
 }
@@ -443,11 +412,8 @@ func (s *Server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequ
 	if status := im.ValidateReadPaths(req.AttributeRequests, req.EventRequests); status != contract.StatusSuccess {
 		return status
 	}
-	d := s.dispatcher()
-	if d == nil {
-		return contract.StatusFailure
-	}
-	rctx := s.requestContext(ctx, x)
+	d := s.cfg.Dispatcher
+	rctx := s.requestContext(ctx)
 	budget := x.Session().MaxPayloadSize()
 	write := reportchunk.Writer(s.cfg.ValueWriter)
 	chunker := reportchunk.New(im.ReportData{SuppressResponse: true}, budget, budget, write, reportchunk.Reads(im.NewReadReports(rctx, d, requestSubject(x, req.FabricFiltered, false), req)), nil, s.encodeFailed)
@@ -505,9 +471,8 @@ func (s *Server) awaitChunkStatus(ctx context.Context, x *exchange.Exchange) boo
 // A chunked write (MoreChunkedMessages) is refused whole with FAILURE
 // before any of it is applied: this server answers one WriteRequest per
 // exchange and would apply the first chunk alone — an ACL replace would
-// leave the list at its first chunk. It fails closed until ADR 0032's
-// single session layer serves these sessions with the bridge's server
-// (review II, decision 242; F-effbe2151-6).
+// leave the list at its first chunk (review II, decision 242). A node's
+// chunked writes are its bridge's ([ServerConfig].Serve).
 func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRequest, timed bool, tr *served) contract.Status {
 	if req.TimedRequest != timed {
 		return contract.StatusTimedRequestMismatch
@@ -515,11 +480,8 @@ func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRe
 	if req.MoreChunkedMessages {
 		return contract.StatusFailure
 	}
-	d := s.dispatcher()
-	if d == nil {
-		return contract.StatusFailure
-	}
-	wctx := s.requestContext(ctx, x)
+	d := s.cfg.Dispatcher
+	wctx := s.requestContext(ctx)
 	resp := im.HandleWrite(wctx, d, requestSubject(x, false, timed), req).Response
 	if !resp.Status.IsSuccess() && !req.SuppressResponse {
 		return resp.Status
@@ -554,14 +516,11 @@ func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 	if status := im.ValidateInvokeBatch(req, s.cfg.MaxPathsPerInvoke); status != contract.StatusSuccess {
 		return status
 	}
-	ictx := s.requestContext(ctx, x)
+	ictx := s.requestContext(ctx)
 	after := &im.AfterResponse{}
 	defer after.Run()
 	ictx = im.WithAfterResponse(ictx, after)
-	d := s.dispatcher()
-	if d == nil {
-		return contract.StatusFailure
-	}
+	d := s.cfg.Dispatcher
 	resp := im.HandleInvokeRequest(ictx, d, requestSubject(x, false, timed), req)
 	for i := range resp.Responses {
 		wire.ResponseCommandOf(&resp.Responses[i])

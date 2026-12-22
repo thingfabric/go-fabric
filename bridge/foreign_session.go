@@ -259,7 +259,8 @@ func (b *Bridge) foreignGone(src net.Addr, sub *subscription.Subscription) bool 
 // ServeRequest serves a request a peer sent on a session of another stack
 // ([Bridge.AddForeignSession]): opcode and payload are its message as it
 // arrived on x, and x brings the messages that follow in the interaction,
-// the chunks of a write. It is the bridge's own path from the Interaction Model entry
+// the chunks of a write, the write or invoke of a timed one. It is the
+// bridge's own path from the Interaction Model entry
 // on — the decode, the order of the refusals, the bounds, the access checks,
 // the reports — with the session's own subject; every answer goes out on x.
 // It returns once the interaction is over; the caller closes x, which sends
@@ -294,19 +295,44 @@ func (b *Bridge) ServeRequest(ctx context.Context, sessionID datatype.SessionID,
 			return err
 		}
 		var err error
-		if proto.Opcode, payload, err = x.Receive(ctx, writeTxTTL, nil); err != nil {
+		if proto.Opcode, payload, err = b.nextForeignMessage(ctx, x, key); err != nil {
 			return fmt.Errorf("bridge: foreign session: the interaction's next message: %w", err)
 		}
 	}
 }
 
 // expectsMore reports whether the interaction on key's exchange has a
-// message to come: a chunked write whose last chunk announced more.
-func (b *Bridge) expectsMore(key mrp.ExchangeKey) bool { return b.writeContinues(key) }
+// message to come: a chunked write whose last chunk announced more, or a
+// timed interaction whose write or invoke has not come.
+func (b *Bridge) expectsMore(key mrp.ExchangeKey) bool {
+	_, timed := b.routing.timedDeadlines.Load(timedKey{sessionID: key.SessionID, exchangeID: key.ExchangeID})
+	return timed || b.writeContinues(key)
+}
+
+// nextForeignMessage waits for the next message of the interaction on key's
+// exchange: a write's next chunk as long as the bridge keeps the write open
+// ([writeTxTTL]); a timed interaction's write or invoke for its window and,
+// as one that comes late is answered TIMEOUT, the exchange's own wait after.
+func (b *Bridge) nextForeignMessage(ctx context.Context, x ForeignExchange, key mrp.ExchangeKey) (opcode uint8, payload []byte, err error) {
+	raw, timed := b.routing.timedDeadlines.Load(timedKey{sessionID: key.SessionID, exchangeID: key.ExchangeID})
+	if !timed {
+		return x.Receive(ctx, writeTxTTL, nil)
+	}
+	if deadline, ok := raw.(time.Time); ok {
+		if window := deadline.Sub(b.clk().Now()); window > 0 {
+			if opcode, payload, err = x.Receive(ctx, window, nil); err == nil {
+				return opcode, payload, nil
+			}
+		}
+	}
+	return x.Receive(ctx, 0, nil)
+}
 
 // endForeignExchange gives back what an interaction left open on key's
-// exchange: the holds of a chunked write that got no last chunk.
+// exchange: the holds of a chunked write that got no last chunk, a timed
+// window nothing came in.
 func (b *Bridge) endForeignExchange(key mrp.ExchangeKey) {
+	b.routing.timedDeadlines.Delete(timedKey{sessionID: key.SessionID, exchangeID: key.ExchangeID})
 	if _, open := b.routing.writeTxs.Load(key); open {
 		b.endWriteInteraction(key)
 	}

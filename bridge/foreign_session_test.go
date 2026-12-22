@@ -1524,3 +1524,113 @@ func TestInvokeSessionFacts(t *testing.T) {
 		}
 	})
 }
+
+// TestTimedInteractionOnEitherStack: the timed window's rules are the same on
+// both stacks, answer for answer.
+func TestTimedInteractionOnEitherStack(t *testing.T) {
+	t.Parallel()
+	window := func(t *testing.T) stackMessage {
+		t.Helper()
+		enc := tlv.NewEncoder()
+		im.TimedRequest{TimeoutMs: 500}.MarshalTLV(enc)
+		body, err := enc.Bytes()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return stackMessage{opcode: im.OpcodeTimedRequest, payload: body}
+	}
+	timedWrite := func(t *testing.T, edit func(*im.WriteRequest)) stackMessage {
+		t.Helper()
+		return stackMessage{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, func(r *im.WriteRequest) {
+			r.TimedRequest = true
+			if edit != nil {
+				edit(r)
+			}
+		})}
+	}
+	timedInvoke := func(t *testing.T) stackMessage {
+		t.Helper()
+		return stackMessage{opcode: im.OpcodeInvokeRequest, payload: invokePayload(t, func(r *im.InvokeRequest) { r.TimedRequest = true }, 0)}
+	}
+	for _, tc := range []struct {
+		name string
+		msgs func(t *testing.T) []stackMessage
+		// full leaves the session no timed interaction to open.
+		full bool
+		// last is the final answer: a message type, and the status of a
+		// StatusResponse.
+		opcode uint8
+		status contract.Status
+	}{
+		{name: "a write in time", msgs: func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{window(t), timedWrite(t, nil)}
+		}, opcode: im.OpcodeWriteResponse},
+		{name: "an invoke in time", msgs: func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{window(t), timedInvoke(t)}
+		}, opcode: im.OpcodeInvokeResponse},
+		{name: "an invoke too late", msgs: func(t *testing.T) []stackMessage {
+			t.Helper()
+			late := timedInvoke(t)
+			late.meanwhile = func() { time.Sleep(time.Second) }
+			return []stackMessage{window(t), late}
+		}, opcode: im.OpcodeStatusResponse, status: contract.StatusTimeout},
+		{name: "a write without the flag", msgs: func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{window(t), {opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, nil)}}
+		}, opcode: im.OpcodeStatusResponse, status: contract.StatusTimedRequestMismatch},
+		{name: "a chunked write", msgs: func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{window(t), timedWrite(t, more)}
+		}, opcode: im.OpcodeStatusResponse, status: contract.StatusInvalidAction},
+		{name: "a second TimedRequest", msgs: func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{window(t), window(t)}
+		}, opcode: im.OpcodeStatusResponse, status: contract.StatusInvalidAction},
+		{name: "every timed interaction of the session open", full: true, msgs: func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{window(t)}
+		}, opcode: im.OpcodeStatusResponse, status: contract.StatusBusy},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				r := newWriteRig(t)
+				if tc.full {
+					for _, id := range []datatype.SessionID{stackOwnID, stackOtherID} {
+						for i := range maxPendingTimedRequests {
+							r.b.routing.timedDeadlines.Store(timedKey{sessionID: id, exchangeID: datatype.ExchangeID(i)}, time.Now().Add(time.Hour))
+						}
+					}
+				}
+				own := r.converse(t, false, tc.msgs(t)...)
+				other := r.converse(t, true, tc.msgs(t)...)
+				sameAnswers(t, own, other)
+				last := other[len(other)-1]
+				if last.opcode != tc.opcode || last.opcode == im.OpcodeStatusResponse && refusal(t, other[len(other)-1:]) != tc.status {
+					t.Errorf("answered %+v at last, want opcode %#x, %s", last, tc.opcode, tc.status)
+				}
+			})
+		})
+	}
+}
+
+// TestAbandonedTimedWindowOnTheOtherStack: a timed interaction whose write or
+// invoke never comes leaves no window behind once its exchange ended.
+func TestAbandonedTimedWindowOnTheOtherStack(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newWriteRig(t)
+		enc := tlv.NewEncoder()
+		im.TimedRequest{TimeoutMs: 500}.MarshalTLV(enc)
+		body, err := enc.Bytes()
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.converse(t, true, stackMessage{opcode: im.OpcodeTimedRequest, payload: body})
+		if r.b.routing.hasTimedDeadlines() {
+			t.Fatal("the window outlived its exchange")
+		}
+	})
+}

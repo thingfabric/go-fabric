@@ -457,7 +457,7 @@ func TestServeWrite(t *testing.T) {
 // nothing of it reaches the dispatcher, so the list stays as it was rather
 // than at its first chunk. The server answers one WriteRequest per
 // exchange until ADR 0032's single session layer (review II,
-// decision 242; F-effbe2151-6).
+// decision 242).
 func TestServeChunkedWriteRefusedWhole(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -889,8 +889,9 @@ func TestServeHandsOver(t *testing.T) {
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 		serve(t, s, reg, interaction.ServerConfig{Dispatcher: &fakeDispatcher{}, Serve: func(ctx context.Context, x *exchange.Exchange, _ uint8, payload []byte) error {
 			calls = append(calls, call{x.Session(), slices.Clone(payload)})
-			if answer != nil {
-				return answer
+			if refused := answer; refused != nil {
+				answer = nil // the next request is served
+				return refused
 			}
 			return x.Send(ctx, im.OpcodeSubscribeResponse, []byte{0x15, 0x18}, exchange.SendOptions{ExpectAckOnly: true})
 		}})
@@ -917,10 +918,10 @@ func TestServeHandsOver(t *testing.T) {
 			_, calls := rig(t, s, errors.New("test: refused"))
 			s.push(t, 0x7602, im.OpcodeSubscribeRequest, request(t))
 			synctest.Wait()
-			s.push(t, 0x7603, im.OpcodeTimedRequest, timedRequest(t, 100))
-			expectStatus(t, s, contract.StatusSuccess) // the next answer, nothing before it
+			s.push(t, 0x7603, im.OpcodeSubscribeRequest, request(t))
+			s.ackPushed(t, expectOpcode(t, s, im.OpcodeSubscribeResponse)) // the next answer, nothing before it
 			synctest.Wait()
-			if len(*calls) != 1 {
+			if len(*calls) != 2 {
 				t.Fatalf("%d calls", len(*calls))
 			}
 		})

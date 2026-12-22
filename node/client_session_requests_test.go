@@ -220,3 +220,49 @@ func TestAttestationOnAClientSession(t *testing.T) {
 		t.Fatal("the signature is not over the challenge of the session the request came on")
 	}
 }
+
+// TestTimedInteractionOnAClientSession: a command that comes after its timed
+// window is answered TIMEOUT, one inside it runs, and a second TimedRequest
+// inside a running window is refused.
+func TestTimedInteractionOnAClientSession(t *testing.T) {
+	site, p, _ := controllerOnClientSession(t)
+	pr := fabrictestseam.PairOf(p).Peer()
+	timed := encodeRequest(t, func(e *tlv.Encoder) { im.TimedRequest{TimeoutMs: 500}.MarshalTLV(e) })
+	arm := encodeRequest(t, func(e *tlv.Encoder) {
+		im.MarshalInvokeRequestTLV(e, im.InvokeRequest{TimedRequest: true, Invokes: []im.CommandInvocation{{
+			Path:   im.ConcreteCommandPath{Cluster: gcdef.ClusterID, Command: gcdef.CmdArmFailSafe},
+			Fields: gcdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 3},
+		}}}, wire.CommandFieldsWriter)
+	})
+	status := func(msg *exchange.Message) contract.Status {
+		t.Helper()
+		sr, err := im.UnmarshalStatusResponseTLV(tlv.NewDecoder(msg.Payload))
+		if msg.Opcode != im.OpcodeStatusResponse || err != nil {
+			t.Errorf("opcode %#x, %v; want a StatusResponse", msg.Opcode, err)
+			return contract.StatusFailure
+		}
+		return sr.Status
+	}
+	converse(t, site, pr, func(ctx context.Context, c conversation) {
+		if s := status(c.say(ctx, im.OpcodeTimedRequest, timed)); s != contract.StatusSuccess {
+			t.Errorf("TimedRequest: %s", s)
+		}
+		if msg := c.say(ctx, im.OpcodeInvokeRequest, arm); msg.Opcode != im.OpcodeInvokeResponse {
+			t.Errorf("the command inside its window: opcode %#x", msg.Opcode)
+		}
+	})
+	converse(t, site, pr, func(ctx context.Context, c conversation) {
+		status(c.say(ctx, im.OpcodeTimedRequest, timed))
+		late := site.Clock().NewTimer(2 * time.Second)
+		<-late.C()
+		if s := status(c.say(ctx, im.OpcodeInvokeRequest, arm)); s != contract.StatusTimeout {
+			t.Errorf("the command after its window: %s, want TIMEOUT", s)
+		}
+	})
+	converse(t, site, pr, func(ctx context.Context, c conversation) {
+		status(c.say(ctx, im.OpcodeTimedRequest, timed))
+		if s := status(c.say(ctx, im.OpcodeTimedRequest, timed)); s != contract.StatusInvalidAction {
+			t.Errorf("a TimedRequest inside a window: %s, want INVALID_ACTION", s)
+		}
+	})
+}

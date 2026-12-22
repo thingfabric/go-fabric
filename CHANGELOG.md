@@ -44,6 +44,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- **Break:** `client/interaction`: `ServerConfig.Dispatch` and `ServerConfig.RequestContext` are removed; they existed for a node's client stack, which hands its requests over with `ServerConfig.Serve` now. Migration: a role with a server of its own sets `Serve`; one that serves a fixed tree sets `Dispatcher`.
 - `controller`: error, log and notice texts of the camera, DCL, BLE and software-update parts are worded anew; error values, codes and log keys are unchanged. A host that compares such a text compares the error value instead (`errors.Is`).
 - **Break:** `dcl`: the source of an update is a `dcl.Source`: `SourceLocal`, `SourceProduction` and `SourceTest` are of it, and so are `OTAUpdate.Source`, `softwareupdate.UpdateInfo.Source` and `softwareupdate.SoftwareUpdateInfo.Source`; all were strings, and the values are the same. Migration: compare with the constants, or convert with `string(…)`.
 - **Break:** `dcl`: `OTAVersions.CheckForUpdate` has no target argument; `OTAVersions.CheckForVersion(ctx, vid, pid, current, version)` checks one version. `OTAVersions.CheckVersion` and `OTAVersions.IsApplicable` are removed. Migration: drop the `nil`, or call `CheckForVersion`, which answers for one version what `CheckVersion` answered for one ledger.
@@ -163,6 +164,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `node`: the other requests on a session the node opened itself are served by the node's server too: a read reports events, a chunked write is applied whole and shares its holds with the other sessions (it was refused with FAILURE), a change a command makes reaches the subscriptions, a command that comes after its timed window is answered TIMEOUT, and the bounds per session apply (F-effbe2151-6).
 - `node`: a controller's SubscribeRequest on a session the node opened itself (to its OTA provider, a camera's requestor, a bound peer) is served by the node's subscription server, as on any other session; it was answered InvalidAction, so a controller that is the node's OTA provider got no subscription after an update's restart while that session was the only one left. The subscription moves to a newer session of the same peer, whichever side opened either, and what it owes, the ShutDown event included, goes out before the node closes its own sessions (F-db021da0-51).
 - `bdx`, `diagevent`, `controller`, `controller/topology`, `thread/brdiscovery`: a panic in an observer's callback is logged (`….observer_panic`) and the other observers still run, as everywhere else in the module; it unwound the goroutine that delivered the event. The callbacks of `Controller.OnCameraSignal` run in the order they were registered; the order was random. `Registry.OnChange` with a nil callback registers nothing.
 - `im`: an InvokeRequest whose DelayReportData is no structure, or has a field that is no unsigned integer, is answered FAILURE, as matter.js answers it; it was INVALID_ACTION.
