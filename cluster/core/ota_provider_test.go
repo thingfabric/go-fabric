@@ -404,7 +404,7 @@ func (f otaConsentFunc) RequestConsent(context.Context, OTAPeer, provdef.QueryIm
 
 // TestOTAProvider_Consent: an image that needs a consent the requestor
 // cannot give is asked for (OtaSoftwareUpdateProviderServer.ts:200-232): without a consent port (Unknown,
-// OtaSoftwareUpdateProviderServer.ts:399) and when denied it is NotAvailable, while obtaining it is Busy
+// requestUserConsentForUpdate, OtaSoftwareUpdateProviderServer.ts:399) and when denied it is NotAvailable, while obtaining it is Busy
 // after the port's delay or 120 s (OtaSoftwareUpdateProviderServer.ts:206, OtaSoftwareUpdateProviderServer.ts:219-223), granted it is
 // offered. A requestor that can consent gets it without asking, with
 // UserConsentNeeded (OtaSoftwareUpdateProviderServer.ts:319: only a delegated consent).

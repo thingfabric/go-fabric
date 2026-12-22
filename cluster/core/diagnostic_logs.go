@@ -142,7 +142,7 @@ const (
 
 	// logTransferBlockSize is CHIP_CONFIG_BDX_LOG_TRANSFER_MAX_BLOCK_SIZE
 	// (src/lib/core/CHIPConfig.h:1970-1972, 1024), the block size the
-	// SendInit offers (BDXDiagnosticLogsProvider.cpp:39, BDXDiagnosticLogsProvider.cpp:74).
+	// SendInit offers (kBdxMaxBlockSize, BDXDiagnosticLogsProvider.cpp:39, BDXDiagnosticLogsProvider.cpp:74).
 	logTransferBlockSize = 1024
 	// logTransferTimeout is kBdxTimeout (BDXDiagnosticLogsProvider.cpp:36-37, five minutes).
 	logTransferTimeout = 5 * time.Minute

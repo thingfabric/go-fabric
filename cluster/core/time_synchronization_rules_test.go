@@ -195,7 +195,7 @@ func TestTimeSyncTimeZoneStatusAndDefault(t *testing.T) {
 }
 
 // With a database that knows the zone, SetTimeZone takes its DST offsets
-// and answers DSTOffsetRequired false with DSTStatus(true) (TimeSynchronizationCluster.cpp:1192-1203).
+// and answers DSTOffsetRequired false with DSTStatus(true) (SetTimeZoneResponse, TimeSynchronizationCluster.cpp:1192-1203).
 func TestTimeSyncTimeZoneDatabase(t *testing.T) {
 	t.Parallel()
 	full := tsdef.TimeZoneDatabaseFull
@@ -260,7 +260,7 @@ func TestTimeSyncSetDSTOffsetRules(t *testing.T) {
 
 // LocalTime adds the zone's offset and the DST offset in effect; the last
 // DST offset expiring empties the list (DSTTableEmpty) and LocalTime turns
-// null (TimeSynchronizationCluster.cpp:954-1010).
+// null (UpdateDSTOffsetState, TimeSynchronizationCluster.cpp:954-1010).
 func TestTimeSyncLocalTime(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

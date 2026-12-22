@@ -161,14 +161,21 @@ cluster/core/group_key_management.go	matter.js	packages/node/src/behaviors/group
 cluster/core/groupcast.go	matter.js	packages/node/src/behaviors/groupcast/GroupcastServer.ts	226-241, 243-343, 345-373, 378-419, 421-440, 442-453, 455-476, 508-571, 809-824, 847-853	portion	the statements of the lines
 cluster/core/groups.go	matter.js	packages/node/src/behaviors/groups/GroupsServer.ts	94-126, 128-149, 151-176, 178-202, 204-217, 219-231	portion	the statements of the lines
 cluster/core/icd_management.go	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	418-441	portion	the statements of the lines
+cluster/core/icd_management_test.go	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	57-61, 756-763	portion	the outcome for a VerificationKey of another length
 cluster/core/identify.go	matter.js	packages/node/src/behaviors/identify/IdentifyServer.ts	118-123, 134-138, 149-180, 187-191	portion	the statements of the lines
 cluster/core/network_commissioning_core.go	connectedhomeip	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp	143-153, 603-632, 848-906, 997-1019	portion	the statements of the lines
 cluster/core/network_commissioning_thread.go	connectedhomeip	src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp	112-154, 156-176, 178-191, 193-203, 205-250, 284-299, 301-315	portion	the statements of the lines
 cluster/core/network_commissioning_wifi.go	connectedhomeip	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp	82-89, 318-346, 380-446, 411-431, 949-964	portion	the statements of the lines
 cluster/core/network_commissioning_wifi.go	connectedhomeip	src/platform/Linux/NetworkCommissioningWiFiDriver.cpp	223-230	mirrors behaviour	the order and the outcomes of the steps
+cluster/core/operational_credentials.go	connectedhomeip	src/controller/CHIPDeviceController.cpp	4219-4224	portion	the outcome for a node id that is not operational
+cluster/core/operational_credentials.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	241-253, 330-336	portion	the statements of the lines
 cluster/core/operational_credentials_keystore.go	connectedhomeip	src/crypto/PersistentStorageOperationalKeystore.cpp	170-198, 200-238, 239-253, 254-269, 277-296, 297-304, 305-328	portion	the pending-key state machine: the methods in the source's order (HasPending, Has, New, Activate, Commit, Remove, RevertPending, Sign; Go :118-262), the three state members (pending key, its fabric, active flag; Go :39-56) and each method's guards in the source's order
+cluster/core/ota_provider_test.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	1928-1931	portion	the outcome for a token of an ended attempt
+cluster/core/ota_provider_test.go	matter.js	packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts	353-358	portion	the rounding and the bound of the delay
+cluster/core/ota_standalone.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	1733-1741, 1763-1800, 2022-2035	portion	the statements of the lines
 cluster/core/time_synchronization_client.go	connectedhomeip	src/app/clusters/time-synchronization-server/DefaultTimeSyncDelegate.cpp	42-58	mirrors behaviour	the order and the outcomes of the steps
 cluster/core/time_synchronization_client.go	connectedhomeip	src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp	401-428, 436-493, 527-541, 543-556	portion	the statements of the lines
+cluster/core/user_label.go	matter.js	packages/node/src/behaviors/user-label/UserLabelServer.ts	22-31	portion	the outcome for a list that is too long
 cluster/core/utf8.go	matter.js	packages/general/src/util/Bytes.ts	156-159	portion	the statements of the lines
 cluster/core/vid_verification.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	505-524	mirrors behaviour	the order and the outcomes of the steps
 cluster/core/vid_verification.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	478-503	portion	not read since the file was rewritten, in doubt a portion

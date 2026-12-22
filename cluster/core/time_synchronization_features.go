@@ -163,7 +163,7 @@ type timeSyncState struct {
 // zero config serves no feature: UTCTime, Granularity and TimeSource of
 // the node's UTC, SetUTCTime. It
 // does no I/O: [TimeSynchronization.MatterStart] loads the stored state,
-// as chip's Startup does (TimeSynchronizationCluster.cpp:333-353), or the first command or change of the
+// as chip's Startup does (LoadTimeZone and the others, TimeSynchronizationCluster.cpp:333-353), or the first command or change of the
 // node's UTC does when no start came first; until then the server serves
 // the defaults — no trusted time source, the one default time zone
 // (offset 0) and no DST offsets.
@@ -662,7 +662,7 @@ func (t *TimeSynchronization) onTransition() {
 }
 
 // MatterStart implements [contract.Lifecycle]: the first start loads the
-// stored state, as chip's Startup does (TimeSynchronizationCluster.cpp:333-353); every start reports an
+// stored state, as chip's Startup does (LoadTimeZone and the others, TimeSynchronizationCluster.cpp:333-353); every start reports an
 // empty DST list ([TimeSynchronization.runLocked]), settles what passed
 // while the server was not running and sets the transition timer.
 // Idempotent while started.
@@ -1014,7 +1014,7 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 	return resp, nil
 }
 
-// validDSTOffsets is chip's SetDSTOffset list check (TimeSynchronizationCluster.cpp:787-812): each
+// validDSTOffsets is chip's SetDSTOffset list check (validStarting, validUntil, TimeSynchronizationCluster.cpp:787-812): each
 // entry ends after it starts, starts no earlier than the previous ended,
 // and only the last may run open-ended.
 func validDSTOffsets(list []timesyncdef.DSTOffsetStruct) error {
@@ -1100,7 +1100,7 @@ func ntpAddressValid(s string) bool {
 	return err == nil && a.Is6() && !a.Is4In6()
 }
 
-// ntpAddressDomain is IsNTPAddressDomain (TimeSynchronizationCluster.cpp:33-39): no address, and a dot.
+// ntpAddressDomain is IsNTPAddressDomain (DefaultTimeSyncDelegate.cpp:33-39): no address, and a dot.
 func ntpAddressDomain(s string) bool { return !ntpAddressValid(s) && strings.Contains(s, ".") }
 
 // handleSetDefaultNTP is chip's HandleSetDefaultNTP (TimeSynchronizationCluster.cpp:1249-1278): a

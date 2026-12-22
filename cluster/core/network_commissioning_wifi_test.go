@@ -365,7 +365,7 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	if len(d.connects) != 1 || string(d.connects[0]) != "lab" {
 		t.Fatalf("driver connects %q", d.connects)
 	}
-	// A refused connect records the error value (OnResult NetworkCommissioningCluster.cpp:876-880).
+	// A refused connect records the error value (SetLastConnectErrorValue in OnResult, NetworkCommissioningCluster.cpp:876-880).
 	d.connStatus = uint8(netcommdef.NetworkCommissioningStatusAuthFailure)
 	r, _ = w.MatterInvoke(ctx, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("lab")})
 	if cr := r.(netcommdef.ConnectNetworkResponse); cr.NetworkingStatus != netcommdef.NetworkCommissioningStatusAuthFailure || cr.ErrorValue.Value != -7 {

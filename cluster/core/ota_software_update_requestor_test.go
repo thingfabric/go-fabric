@@ -495,7 +495,7 @@ func TestOTARequestor_OnlineAddsDefaultsAndSchedules(t *testing.T) {
 // TestOTARequestor_PreviousUpdateApplied: #handlePreviousUpdateOnStart
 // (OtaSoftwareUpdateRequestorServer.ts:264-322) with the new version running: VersionApplied, Applying → Idle
 // (Success), NotifyUpdateApplied; the next query at the regular interval
-// (OtaSoftwareUpdateRequestorServer.ts:241-246).
+// (#scheduleUpdateQuery, OtaSoftwareUpdateRequestorServer.ts:241-246).
 func TestOTARequestor_PreviousUpdateApplied(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -735,7 +735,7 @@ func TestOTARequestor_ChooseProvider(t *testing.T) {
 // TestOTARequestor_FullUpdate: the whole query (OtaSoftwareUpdateRequestorServer.ts:593-966) — QueryImage with
 // the node's identity and BDX only, Querying → Downloading (target) →
 // Applying (target), the BDX download in 1024-byte receiver-driven blocks,
-// ApplyUpdateRequest, the apply after the query (OtaSoftwareUpdateRequestorServer.ts:1302-1329) and Idle.
+// ApplyUpdateRequest, the apply after the query (applyPreparedUpdate, OtaSoftwareUpdateRequestorServer.ts:1302-1329) and Idle.
 func TestOTARequestor_FullUpdate(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)

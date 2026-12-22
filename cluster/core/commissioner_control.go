@@ -172,7 +172,7 @@ const (
 //   - RequestCommissioningApproval over anything but CASE is
 //     UNSUPPORTED_ACCESS (CommissionerControlCluster.cpp:141-148); otherwise the request is taken
 //     when no other is open (CommissionerControlDelegate.cpp:77, FAILURE when one is) and answered
-//     SUCCESS (CommissionerControlCluster.cpp:175), the Approver asked asynchronously and its
+//     SUCCESS (HandleRequestCommissioningApproval, CommissionerControlCluster.cpp:175), the Approver asked asynchronously and its
 //     decision reported in a CommissioningRequestResult event with the
 //     request id, the client's node id, the fabric index and SUCCESS,
 //     FAILURE or TIMEOUT (CommissionerControlDelegate.cpp:79-83, CommissionerControlDelegate.cpp:117).
@@ -180,7 +180,7 @@ const (
 //     CONSTRAINT_ERROR, CommissionerControlCluster.cpp:189-194 — the generated decoder does), then
 //     CASE (UNSUPPORTED_ACCESS, CommissionerControlCluster.cpp:196-201), then that an approved
 //     request waits, from the same client, with the same id (FAILURE,
-//     CommissionerControlDelegate.cpp:139-145, the statuses TC_CCTRL_2_2.py:185-191 and TC_CCTRL_2_2.py:252-259
+//     CommissionerControlDelegate.cpp:139-145, the statuses TC_CCTRL_2_2.py:185-191 and TC_CCTRL_2_2.py:252-259 (`InteractionModelError`)
 //     expect); it answers ReverseOpenCommissioningWindow with a window
 //     the server minted (CommissionerControlDelegate.cpp:154-175) and then hands the commissioning to
 //     the ReverseCommissioner (CommissionerControlCluster.cpp:217-226), the state reset after it

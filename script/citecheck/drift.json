@@ -503,7 +503,7 @@
   },
   {
     "file": "cluster/core/icd_management.go",
-    "line": 973,
+    "line": 972,
     "citation": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-590",
     "resolved": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
     "at": "effbe2151",
@@ -550,6 +550,78 @@
     "identifier": "admitQuery",
     "nearest": 1826,
     "occurrences": 4
+  },
+  {
+    "file": "cluster/core/ota_provider_test.go",
+    "line": 407,
+    "citation": "OtaSoftwareUpdateProviderServer.ts:399",
+    "resolved": "packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts",
+    "identifier": "NotAvailable",
+    "nearest": 248,
+    "occurrences": 3
+  },
+  {
+    "file": "cluster/core/ota_requestor_https_test.go",
+    "line": 448,
+    "citation": "OtaSoftwareUpdateRequestorServer.ts:1139-1140",
+    "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
+    "identifier": "DownloadError",
+    "nearest": 1099,
+    "occurrences": 0
+  },
+  {
+    "file": "cluster/core/ota_requestor_query.go",
+    "line": 243,
+    "citation": "OtaSoftwareUpdateRequestorServer.ts:763-770",
+    "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
+    "identifier": "updateDetails",
+    "nearest": 856,
+    "occurrences": 4
+  },
+  {
+    "file": "cluster/core/ota_requestor_query.go",
+    "line": 313,
+    "citation": "OtaSoftwareUpdateRequestorServer.ts:710-770",
+    "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
+    "identifier": "#updateAvailableFromProvider",
+    "nearest": 659,
+    "occurrences": 2
+  },
+  {
+    "file": "cluster/core/ota_requestor_query.go",
+    "line": 315,
+    "citation": "OtaSoftwareUpdateRequestorServer.ts:710-720",
+    "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
+    "identifier": "UpdateAvailable",
+    "nearest": 654,
+    "occurrences": 2
+  },
+  {
+    "file": "cluster/core/ota_requestor_query.go",
+    "line": 785,
+    "citation": "OtaSoftwareUpdateRequestorServer.ts:1011-1026",
+    "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
+    "identifier": "otaDownloadError",
+    "nearest": 1192,
+    "occurrences": 4
+  },
+  {
+    "file": "cluster/core/ota_software_update_requestor_test.go",
+    "line": 498,
+    "citation": "OtaSoftwareUpdateRequestorServer.ts:241-246",
+    "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
+    "identifier": "NotifyUpdateApplied",
+    "nearest": 159,
+    "occurrences": 1
+  },
+  {
+    "file": "cluster/core/ota_software_update_requestor_test.go",
+    "line": 738,
+    "citation": "OtaSoftwareUpdateRequestorServer.ts:1302-1329",
+    "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
+    "identifier": "ApplyUpdateRequest",
+    "nearest": 1382,
+    "occurrences": 2
   },
   {
     "file": "cluster/core/scenes_management.go",

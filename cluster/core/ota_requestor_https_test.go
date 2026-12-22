@@ -445,7 +445,7 @@ func TestOTARequestorHTTPS_SlowButSteady(t *testing.T) {
 
 // TestOTARequestorHTTPS_Refused: an http:// URI is refused whatever is
 // announced (OtaSoftwareUpdateRequestorServer.ts:1149-1150), an https:// URI while HTTPS is not announced
-// (OtaSoftwareUpdateRequestorServer.ts:1139-1140): no request, no DownloadError (neither is an
+// (transferProtocolsSupported, OtaSoftwareUpdateRequestorServer.ts:1139-1140): no request, no DownloadError (neither is an
 // OtaDownloadError, OtaSoftwareUpdateRequestorServer.ts:936), Idle with Failure (OtaSoftwareUpdateRequestorServer.ts:939).
 func TestOTARequestorHTTPS_Refused(t *testing.T) {
 	t.Parallel()

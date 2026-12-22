@@ -38,7 +38,7 @@ import (
 //     RequiredTCNotAccepted) before it records the acceptance
 //     (HandleSetTCAcknowledgements GeneralCommissioningCluster.cpp:617-650); the acceptance is tentative
 //     while the fail-safe is armed and committed at CommissioningComplete,
-//     committed at once otherwise (GeneralCommissioningCluster.cpp:662-669, DefaultTermsAndConditionsProvider
+//     committed at once otherwise (IsFailSafeArmed, GeneralCommissioningCluster.cpp:662-669, DefaultTermsAndConditionsProvider
 //     CommitAcceptance DefaultTermsAndConditionsProvider.cpp:153-164);
 //   - CommissioningComplete refuses without an acceptance
 //     (TCAcknowledgementsNotReceived), with one below the version

@@ -240,7 +240,7 @@ func (r *OTASoftwareUpdateRequestor) connect(ctx context.Context, p otadef.Provi
 	return r.cfg.Connector.ConnectOtaProvider(ctx, p.FabricIndex, p.ProviderNodeId)
 }
 
-// updateDetails is what a provider offers (OtaSoftwareUpdateRequestorServer.ts:763-770).
+// updateDetails is what a provider offers (imageUri to delayedActionTime, OtaSoftwareUpdateRequestorServer.ts:763-770).
 type updateDetails struct {
 	imageURI              string
 	softwareVersion       uint32
@@ -310,9 +310,9 @@ func (r *OTASoftwareUpdateRequestor) updateAvailableFromProvider(ctx context.Con
 }
 
 // offeredUpdate holds an UpdateAvailable answer to the checks of
-// #updateAvailableFromProvider (OtaSoftwareUpdateRequestorServer.ts:710-770).
+// #updateAvailableFromProvider (imageUri to userConsentNeeded, OtaSoftwareUpdateRequestorServer.ts:710-770).
 func (r *OTASoftwareUpdateRequestor) offeredUpdate(ctx context.Context, resp provdef.QueryImageResponse, delayed uint32, query provdef.QueryImageRequest, loc otadef.ProviderLocation) (*updateDetails, queryOutcome, error) {
-	// OtaSoftwareUpdateRequestorServer.ts:710-720: the mandatory fields of an UpdateAvailable answer.
+	// OtaSoftwareUpdateRequestorServer.ts:710-720, from imageUri to updateToken: the mandatory fields of an UpdateAvailable answer.
 	if resp.ImageUri == nil || resp.SoftwareVersion == nil || resp.SoftwareVersionString == nil || resp.UpdateToken == nil {
 		r.logger.InfoContext(ctx, "matter.ota.response_incomplete")
 		r.signalCause("response-incomplete", 0, "")
@@ -782,7 +782,7 @@ func (w *otaHTTPSWriter) Write(p []byte) (int, error) {
 // is retried at once. The last failure becomes an otaDownloadError with
 // this node's BDX status code, the provider's protocol status, or no code
 // for any other error, and with the bytes the attempt transferred
-// (OtaSoftwareUpdateRequestorServer.ts:1011-1026).
+// (OtaDownloadError, OtaSoftwareUpdateRequestorServer.ts:1011-1026).
 //
 // One departure, BD-Spec-OTARequestor-BDXIdleTimeOut (Core §11.20.3.5,
 // the BDX idle time-out of no less than five minutes; ADR 0037): matter.js

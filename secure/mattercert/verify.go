@@ -136,7 +136,7 @@ func ValidateRCAC(c *Certificate) error {
 		return fmt.Errorf("%w: %w", ErrInvalidRCAC, err)
 	}
 	// A root subject carries no icac-id, no fabric id of 0 and no CATs:
-	// the refusals chip's certificate-type test (CHIPCert.cpp:1131,
+	// the refusals chip's certificate-type test (ValidateCertificateType, CHIPCert.cpp:1131,
 	// ChipDN::GetCertType :607-689, at 043d5633) and matter.js's Rcac.ts
 	// (:69-71, :74-76, :84-86, at effbe2151) share (R2-C2-par-0150,
 	// decision 516). A firmware-signing-id stays admitted, as matter.js admits it.

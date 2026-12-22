@@ -259,9 +259,9 @@ func TestTimeSyncAdoptsTheTrustedNodesTime(t *testing.T) {
 	}
 }
 
-// A failed or useless read goes to the NTP fallback (TimeSynchronizationCluster.cpp:430-434, TimeSynchronizationCluster.cpp:488-491);
+// A failed or useless read goes to the NTP fallback (TimeSynchronizationCluster.cpp:430-434, AttemptToGetFallbackNTPTimeFromDelegate TimeSynchronizationCluster.cpp:488-491);
 // without DefaultNTP or an NTPClient, or with a failing one, the node
-// emits TimeFailure (TimeSynchronizationCluster.cpp:384-397, TimeSynchronizationCluster.cpp:521-524).
+// emits TimeFailure (EmitTimeFailureEvent, TimeSynchronizationCluster.cpp:384-397, TimeSynchronizationCluster.cpp:521-524).
 func TestTimeSyncFallbackAndTimeFailure(t *testing.T) {
 	t.Parallel()
 	ntpAt := tsNow.Add(-2 * time.Hour)
@@ -340,7 +340,7 @@ func TestTimeSyncNewTrustedSourceAsksAgain(t *testing.T) {
 	if r := peer.took(); len(r) != 0 {
 		t.Fatalf("reads %v before Start, want none", r)
 	}
-	// Started without a source: TimeFailure (TimeSynchronizationCluster.cpp:537, TimeSynchronizationCluster.cpp:384-388).
+	// Started without a source: TimeFailure (AttemptToGetTime with EmitTimeFailureEvent, TimeSynchronizationCluster.cpp:537, TimeSynchronizationCluster.cpp:384-388).
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTrustedTimeSource, tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.NullOf[tsdef.FabricScopedTrustedTimeSourceStruct]()}); err != nil {
 		t.Fatal(err)

@@ -1908,7 +1908,7 @@ func (o *OperationalCredentials) handleCSRRequest(ctx context.Context, fields an
 	// packages/protocol/src/common/FailsafeContext.ts:61 (FabricBuilder.create
 	// once per context) and :180-189 (createCertificateSigningRequest over
 	// the builder's pair, :185). connectedhomeip draws a new pair on every
-	// CSRRequest (crypto/OperationalKeystore.h:65, which replaces the
+	// CSRRequest (NewOpKeypairForFabric, crypto/OperationalKeystore.h:65, which replaces the
 	// one pending for the fabric); a
 	// request for another target — the fabric an UpdateNOC replaces the
 	// key of, or the fabric an AddNOC installs — draws one here too.
@@ -2275,7 +2275,7 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 	// below carries this subject, and chip reaches the same rejection one
 	// step later, when that entry fails AccessControl::Entry validation
 	// (chip src/access/AccessControl.cpp:76-88 IsValidCaseNodeId →
-	// GetCASEAuthTagVersion != 0, enforced at AccessControl.cpp:736). A version-0 CAT
+	// GetCASEAuthTagVersion != 0, enforced with IsValidCaseNodeId at AccessControl.cpp:736). A version-0 CAT
 	// accepted here would be persisted as an Administer entry that no
 	// controller can ever rewrite, because every round-trip of the ACL
 	// attribute rejects it.
