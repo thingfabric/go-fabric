@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// The rules of the TLS servers no chip case reaches, each against the
-// connectedhomeip line it checks (TLSCertificateManagementCluster.cpp,
-// TLSClientManagementCluster.cpp and the example delegates at 6170af84).
+// The rules of the TLS servers no chip case reaches, each against
+// connectedhomeip's TLSCertificateManagementCluster.cpp,
+// TLSClientManagementCluster.cpp or the example delegates.
 package tls_test
 
 import (
@@ -292,7 +292,7 @@ func TestProvisionEndpointRules(t *testing.T) {
 	m, _, roots := newClient(t)
 	ctx := peer(datatype.FabricIndex(testFabric))
 	id := provisionEndpoint(t, m, provisionRequest(roots[0]))
-	_, err := m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, provisionRequest(roots[1])) // instance :280-288
+	_, err := m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, provisionRequest(roots[1]))
 	if code, ok := clusterCode(err); !ok || code != uint8(tcldef.StatusCodeEndpointAlreadyInstalled) {
 		t.Fatalf("same host and port: %v", err)
 	}
@@ -306,15 +306,15 @@ func TestProvisionEndpointRules(t *testing.T) {
 	upd := provisionRequest(roots[1])
 	upd.Port = 8443
 	upd.EndpointId = spec.ValueOf[uint16](42)
-	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, upd) // instance :309-311
+	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, upd)
 	wantStatus(t, "unknown endpoint", err, contract.StatusNotFound)
 	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, 2); err != nil {
 		t.Fatal(err)
 	}
-	_, err = m.MatterInvoke(ctx, tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id}) // instance :352, Core §14.5.7.5
+	_, err = m.MatterInvoke(ctx, tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id}) // Core §14.5.7.5
 	wantStatus(t, "in use", err, contract.StatusInvalidInState)
 	// An update keeps the id and the count, so the endpoint stays in use
-	// (instance :309-326 at 043d5633).
+	// (tls-client-management-instance.cpp:310-326 at 043d5633).
 	upd.EndpointId = spec.ValueOf(id)
 	resp, err := invoke[tcldef.ProvisionEndpointResponse](ctx, t, m, tcldef.CmdProvisionEndpoint, upd)
 	wantStatus(t, "update", err, contract.StatusSuccess)
@@ -323,7 +323,7 @@ func TestProvisionEndpointRules(t *testing.T) {
 	}
 	_, err = m.MatterInvoke(ctx, tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id})
 	wantStatus(t, "in use after the update", err, contract.StatusInvalidInState)
-	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, -5); err != nil { // instance :426
+	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, -5); err != nil { // the count stops at 0
 		t.Fatal(err)
 	}
 	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, 127); err != nil {
@@ -332,7 +332,7 @@ func TestProvisionEndpointRules(t *testing.T) {
 	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, 127); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, 2); !errors.Is(err, tls.ErrReferenceCount) { // instance :420-421
+	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, 2); !errors.Is(err, tls.ErrReferenceCount) { // a count above 255
 		t.Fatal(err)
 	}
 	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), 99, 1); !errors.Is(err, tls.ErrNoEndpoint) {
@@ -345,7 +345,7 @@ func TestProvisionEndpointRules(t *testing.T) {
 	}
 	r := provisionRequest(roots[0])
 	r.Port = 2000
-	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, r) // instance :296-297
+	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, r)
 	wantStatus(t, "capacity", err, contract.StatusResourceExhausted)
 }
 

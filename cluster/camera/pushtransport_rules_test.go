@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// PushAvStreamTransport rules no chip case reaches, each against the
-// connectedhomeip line it checks (PushAVStreamTransportLogic.cpp at
-// 6170af84; the stream and zone answers are the camera app's,
-// push-av-stream-manager.cpp).
+// PushAvStreamTransport rules no chip case reaches, each against
+// connectedhomeip's PushAVStreamTransportLogic.cpp; the stream and zone
+// answers are the camera app's, push-av-stream-manager.cpp.
 package camera_test
 
 import (

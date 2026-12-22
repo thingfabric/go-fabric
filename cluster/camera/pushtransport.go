@@ -110,12 +110,12 @@ type PushTransportConfig struct {
 
 // PushTransport implements [contract.ClusterServer] for
 // PushAvStreamTransport: connectedhomeip's server logic over the generated
-// server — the transport options' validation, the TLS endpoint, the URL,
-// the streams and the motion zones checked before the [padef.PushTransportPort]
+// server — the transport options' validation, the TLS endpoint, the URL, the
+// streams and the motion zones checked before the [padef.PushTransportPort]
 // allocates a transport, the per-fabric connection table with its expiry
 // timers, and the PushTransportBegin and PushTransportEnd events the host
-// reports. Mirrors PushAVStreamTransportLogic.cpp at 6170af84 (matter.js's
-// server is the generated behaviour).
+// reports. Mirrors PushAVStreamTransportLogic.cpp (matter.js's server is the
+// generated behaviour).
 type PushTransport struct {
 	*specserver.Elements
 	specserver.SelfHeld
