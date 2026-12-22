@@ -186,8 +186,12 @@ type AuxiliaryAccessUpdatedEvent struct {
 // and writes. ReplaceACL is the post-CASE write path Apple Home uses
 // to install HomePod / AppleTV edge controllers as additional
 // Administer subjects after CommissioningComplete (see Matter §9.10
-// + the iCloud-Heim post-pairing step Apple's homed runs).
+// + the iCloud-Heim post-pairing step Apple's homed runs). ListFabrics is
+// what a write is checked against before it is stored ([FabricSource]): a
+// store that could not answer it would let a write of a removed fabric
+// store under the index the next fabric gets.
 type ACLStoreFacade interface {
+	FabricSource
 	ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error)
 	ReplaceACL(ctx context.Context, fabricIndex datatype.FabricIndex, entries []store.ACLEntry) error
 }
@@ -301,14 +305,10 @@ func NewAccessControl(ctx context.Context, cfg AccessControlConfig) (*AccessCont
 }
 
 // loadACLHeld marks every fabric the store lists whose Acl rows are not
-// empty (aclHeld). A store that cannot list fabrics, or a list that fails,
-// marks nothing: such a fabric is marked at its next read or write.
+// empty (aclHeld). A list that fails marks nothing: such a fabric is marked
+// at its next read or write.
 func (a *AccessControl) loadACLHeld(ctx context.Context) {
-	lister, ok := a.store.(fabricLister)
-	if !ok {
-		return
-	}
-	recs, err := lister.ListFabrics(ctx)
+	recs, err := a.store.ListFabrics(ctx)
 	if err != nil {
 		return
 	}
@@ -809,28 +809,10 @@ func (a *AccessControl) listACLMarking(ctx context.Context, fabric datatype.Fabr
 // not fabric-sensitive lists, so matter.js ListManager createProxy filters
 // them only for `session.fabricFiltered` — an unfiltered read sees every
 // fabric's entries — whose fabric-sensitive fields ("S") the dispatcher
-// withholds from a session whose fabric does not own the entry. A store that
-// cannot enumerate fabrics leaves the accessing one, as before. A session
+// withholds from a session whose fabric does not own the entry. A session
 // without a fabric (accessing 0) adds none of its own.
 func (a *AccessControl) unfilteredFabrics(ctx context.Context, accessing datatype.FabricIndex) ([]datatype.FabricIndex, error) {
-	lister, ok := a.store.(fabricLister)
-	if !ok {
-		// The fabrics this server holds an Extension of are known without
-		// the store; the Acl of another fabric is not (review II,
-		// N4-w3core-1).
-		var out []datatype.FabricIndex
-		a.mu.RLock()
-		for fabric := range a.extensions {
-			out = append(out, fabric)
-		}
-		a.mu.RUnlock()
-		if accessing != 0 {
-			out = append(out, accessing)
-		}
-		slices.Sort(out)
-		return slices.Compact(out), nil
-	}
-	recs, err := lister.ListFabrics(ctx)
+	recs, err := a.store.ListFabrics(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("core: AccessControl: list fabrics: %w", err)
 	}
@@ -857,17 +839,12 @@ func (a *AccessControl) unfilteredFabrics(ctx context.Context, accessing datatyp
 // holds — one removed while the write was on its way, whose removal's
 // clear has already run: without the check the write would store under a
 // removed index (review II, R2-P6-store-1010, N4-notesE-1). A pending row
-// counts as held. A store that cannot list fabrics refuses nothing; a
-// listing that fails refuses the write with FAILURE, as [fabricListed]
-// does (fail closed): the Extension's setting has no tie to the fabric row
-// that would refuse it instead (review II, R2-P7-acl-02). writeMu is held,
-// as by MatterDropFabric.
+// counts as held. A listing that fails refuses the write with FAILURE, as
+// [fabricListed] does (fail closed): the Extension's setting has no tie to
+// the fabric row that would refuse it instead (review II, R2-P7-acl-02).
+// writeMu is held, as by MatterDropFabric.
 func (a *AccessControl) fabricGone(ctx context.Context, fabric datatype.FabricIndex, attr string) error {
-	lister, ok := a.store.(fabricLister)
-	if !ok {
-		return nil
-	}
-	listed, err := fabricListed(ctx, lister, fabric)
+	listed, err := fabricListed(ctx, a.store, fabric)
 	if err != nil {
 		// A security-path server's refusal because its store failed is
 		// FAILURE, whatever the store's error carries: storeFailure keeps
@@ -1752,8 +1729,8 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry contract.ACLEntry) {
 // undoes the other (review II, R2-P6-sec-2401). Nothing is stored for a
 // fabric the store does not list when the lock is taken, nor for one an
 // AddNOC has not committed (store.FabricPendingAdd): its ACL is AddNOC's
-// until the commit; both answer (false, nil). A store that cannot list
-// fabrics answers an error and stores nothing (fail closed). An entry
+// until the commit; both answer (false, nil). A fabric
+// list that fails is an error and nothing is stored (fail closed). An entry
 // without a valid fabric index, or one a write of Acl refuses by itself
 // (privilege, auth mode — PASE included —, subjects, targets and their
 // number), is refused before the lock, and nothing is stored: a
@@ -1795,11 +1772,7 @@ func (a *AccessControl) ensureEntryLocked(ctx context.Context, entry store.ACLEn
 	fabric := entry.FabricIndex
 	a.writeMu.Lock()
 	defer a.writeMu.Unlock()
-	lister, ok := a.store.(fabricLister)
-	if !ok {
-		return false, errors.New("core: AccessControl.EnsureEntry: the store lists no fabrics")
-	}
-	fabrics, err := lister.ListFabrics(ctx)
+	fabrics, err := a.store.ListFabrics(ctx)
 	if err != nil {
 		return false, fmt.Errorf("core: AccessControl.EnsureEntry: list fabrics: %w", err)
 	}

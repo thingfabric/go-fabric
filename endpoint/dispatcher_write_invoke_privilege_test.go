@@ -34,6 +34,11 @@ func (stubACLStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []st
 	return nil
 }
 
+// ListFabrics satisfies core.ACLStoreFacade.
+func (stubACLStore) ListFabrics(context.Context) ([]store.FabricRecord, error) {
+	return []store.FabricRecord{{FabricIndex: 1}}, nil
+}
+
 var _ mattercore.ACLStoreFacade = stubACLStore{}
 
 // recordingACLStore is a [mattercore.ACLStoreFacade] that counts
@@ -50,6 +55,11 @@ func (r *recordingACLStore) ListACL(_ context.Context, _ datatype.FabricIndex) (
 func (r *recordingACLStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []store.ACLEntry) error {
 	r.replaced++
 	return nil
+}
+
+// ListFabrics satisfies core.ACLStoreFacade.
+func (*recordingACLStore) ListFabrics(context.Context) ([]store.FabricRecord, error) {
+	return []store.FabricRecord{{FabricIndex: 1}}, nil
 }
 
 var _ mattercore.ACLStoreFacade = (*recordingACLStore)(nil)
