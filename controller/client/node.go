@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -177,7 +178,7 @@ func unloadedNode(ctx context.Context, cfg nodeSpec) *Node {
 	if cfg.owner != nil {
 		io = cfg.owner.storeIO()
 	}
-	n.persist = &persister{store: n.store, io: io, nodeID: cfg.ID, interval: cfg.FlushInterval, clock: n.clock, log: n.log, image: &n.mu}
+	n.persist = &persister{store: n.store, io: io, nodeID: cfg.ID, interval: cfg.FlushInterval, clock: n.clock, log: n.log, writes: storeWrites{inflight: inflight.Of(n.clock)}, image: &n.mu}
 	return n
 }
 
@@ -205,8 +206,9 @@ func (n *Node) load(ctx context.Context) error {
 		n.settings.defaultSubscription, changed = cfg.DefaultSubscription.clone(), true
 	}
 	if changed {
-		n.warnUnsaved(n.saveSettingsLocked()) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+		n.warnUnsaved(n.settingsSaved(ctx, n.saveSettingsLocked()))
 	}
+	_ = n.persist.writes.drain(ctx) // what the load dropped from the store; a failure is logged
 	n.s.recordedFabricFiltered = n.settings.cacheFabricFiltered
 	n.deliver(n.values(), n.s.takeEmissions(), false) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	n.backfillFabricIndexOnPeer()                     //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
@@ -446,17 +448,26 @@ func (n *Node) loadEntries(ctx context.Context) error {
 	return nil
 }
 
-// saveSettingsLocked persists the settings; a store error is returned as
-// [ErrNotPersisted]. The caller holds n.mu (or owns n exclusively).
-func (n *Node) saveSettingsLocked() error {
+// saveSettingsLocked adds the write of the settings; settingsSaved is its
+// outcome. The caller holds n.mu (or owns n exclusively).
+func (n *Node) saveSettingsLocked() *storeWrite {
 	if n.erased {
 		return nil
 	}
 	values, err := n.settings.encode()
-	if err == nil {
-		err = n.store.SaveEntries(n.persist.storeIO(), n.cfg.ID, map[store.SettingKey]entryFields{entrySettings: values})
-	}
 	if err != nil {
+		return notStored(err)
+	}
+	return n.persist.writes.add(func() error {
+		return n.store.SaveEntries(n.persist.storeIO(), n.cfg.ID, map[store.SettingKey]entryFields{entrySettings: values})
+	})
+}
+
+// settingsSaved waits within ctx for w, a write of the settings; one that
+// failed, or whose end ctx did not see, is [ErrNotPersisted]. The caller
+// holds no lock of the node.
+func (n *Node) settingsSaved(ctx context.Context, w *storeWrite) error {
+	if err := w.wait(ctx); err != nil {
 		return fmt.Errorf("%w: settings of node %q: %w", ErrNotPersisted, n.cfg.ID, err)
 	}
 	return nil
@@ -624,8 +635,10 @@ func (n *Node) Stop(ctx context.Context) error {
 		n.recompute()       //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
 		return werr
 	}
-	n.persist.stop() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-	n.recompute()    //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
+	if serr := n.persist.stop(ctx); serr != nil {
+		err = serr
+	}
+	n.recompute() //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
 	return err
 }
 
@@ -698,9 +711,10 @@ func (n *Node) SetAutoSubscribe(ctx context.Context, on bool) error {
 		return nil
 	}
 	n.settings.autoSubscribe = on
-	perr := n.saveSettingsLocked() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	w := n.saveSettingsLocked()
 	started := n.started && !n.closing
 	n.mu.Unlock()
+	perr := n.settingsSaved(ctx, w)
 	if !started {
 		return perr
 	}
@@ -755,8 +769,9 @@ func (n *Node) Disable(ctx context.Context) error {
 	n.mu.Lock()
 	n.disabling--
 	n.settings.disabled = true
-	perr := n.saveSettingsLocked() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	w := n.saveSettingsLocked()
 	n.mu.Unlock()
+	perr := n.settingsSaved(ctx, w)
 	n.recompute() //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
 	return perr
 }
@@ -772,8 +787,9 @@ func (n *Node) Enable(ctx context.Context) error {
 		return nil
 	}
 	n.settings.disabled = false
-	perr := n.saveSettingsLocked() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	w := n.saveSettingsLocked()
 	n.mu.Unlock()
+	perr := n.settingsSaved(ctx, w)
 	return errors.Join(n.Start(ctx), perr)
 }
 
@@ -817,14 +833,28 @@ func (n *Node) Erase(ctx context.Context) error {
 	n.props = nil
 	n.frozen = false
 	n.erased = true
+	// The rows go behind every write added before, and no write is added
+	// after: the node is erased. An erase whose turn comes after ctx ended
+	// is not begun.
+	erase := n.persist.writes.add(func() error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return n.store.EraseNode(ctx, n.cfg.ID)
+	})
 	n.mu.Unlock()
-	// The store is the host's (SQLite in the reference controller): it is
-	// erased with the node's lock released (ADR 0026 P6).
 	n.events.clear()
-	if err := n.store.EraseNode(ctx, n.cfg.ID); err != nil {
+	if err := erase.wait(ctx); err != nil {
 		return fmt.Errorf("client: erase node %s from the store: %w", n.cfg.ID, err)
 	}
 	return nil
+}
+
+// isErased reports that [Node.Erase] forgot the image and the record.
+func (n *Node) isErased() bool {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	return n.erased
 }
 
 // ConnectionState is the node's connection state

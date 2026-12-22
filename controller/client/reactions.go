@@ -81,7 +81,7 @@ func (r *Registry) goWork(fn func()) {
 	go func() {
 		defer func() {
 			r.mu.Lock()
-			r.endWorkLocked()
+			r.work.endLocked()
 			r.mu.Unlock()
 		}()
 		defer r.inflight.Leave(inflight.RegistryReactions)
@@ -154,10 +154,10 @@ func (r *Registry) onLeave(n *Node, fabricIndex datatype.FabricIndex, live bool)
 		return
 	}
 	// The device is off the fabric whatever becomes of the delete: a restart
-	// must not find the node commissioned.
-	n.warnUnsaved(n.updateRecord(func(rec *Record) { rec.leaving = true }))
+	// that finds the node must not drive it.
+	n.warnUnsaved(n.updateRecord(r.ctx, func(rec *Record) { rec.leaving = true }))
 	if n.icd != nil {
-		_ = n.icd.onDecommissioned() // logged
+		_ = n.icd.onDecommissioned(r.ctx) // logged
 	}
 	fire(r.values(), n, "decommissioned", &n.on.decommissioned, &n.all.decommissioned, struct{}{})
 	if p := n.peer(); p != nil {

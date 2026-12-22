@@ -1106,7 +1106,7 @@ controller/camera/types.go	811813481413	mirrors behaviour	matterjs-server	packag
 controller/camera/watch_stop_internal_test.go	2b367857ec96	own	-	-	whole	-
 controller/camera/wire_names.go	8b5f044e2964	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/wireNames.ts	whole	-
 controller/camera/wire_names_parity_matterjsserver_test.go	14227d394fbd	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/wireNames.ts	passages	-
-controller/client/addresses.go	45571c2296a4	parallel structure	matter.js	packages/node/src/node/client/Peers.ts	whole	-
+controller/client/addresses.go	f7459c8aa848	parallel structure	matter.js	packages/node/src/node/client/Peers.ts	passages	-
 controller/client/adopt_window_internal_test.go	5e4dcfd315d6	own	-	-	whole	-
 controller/client/attested_product_test.go	1df6896be006	own	-	-	whole	-
 controller/client/cache.go	e74b702caeab	mirrors behaviour	matter.js	packages/node/src/storage/client/DatasourceCache.ts	whole	-
@@ -1114,10 +1114,11 @@ controller/client/cache_internal_test.go	d4ebc92d2ad5	mirrors behaviour	matter.j
 controller/client/client_emit_events_parity_matterjs_test.go	972454018e11	mirrors behaviour	matter.js	packages/node/src/node/client/ClientStructure.ts	passages	-
 controller/client/client_event_timestamps_parity_matterjs_test.go	bb5760ae2113	ported test	matter.js	packages/node/test/node/ClientEventNotificationTest.ts	passages	-
 controller/client/cluster.go	6b4a6c4dccb7	parallel structure	matter.js	packages/node/src/node/client/ClientStructure.ts	whole	-
-controller/client/complete.go	4b2f172bd2cb	mirrors behaviour	matter.js	packages/node/src/node/client/Peers.ts	whole	-
-controller/client/config.go	2315afbe7cd8	mirrors behaviour	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts	whole	-
+controller/client/complete.go	21a7b8daff4e	mirrors behaviour	matter.js	packages/node/src/node/client/Peers.ts	whole	-
+controller/client/config.go	df52cd05d438	mirrors behaviour	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts	whole	-
 controller/client/conformance.go	ce6e784ca5a7	own	-	-	whole	-
 controller/client/connection_state_address_parity_matterjs_test.go	2bf0ec2f6eb2	ported test	matter.js	packages/node/test/behavior/system/network/ConnectionStateTest.ts	passages	-
+controller/client/delete_internal_test.go	71a71ee69470	own	-	-	whole	-
 controller/client/doc.go	830142799ef4	own	-	-	whole	-
 controller/client/endpoint.go	adece42a8b24	parallel structure	matter.js	packages/node/src/node/client/ClientStructure.ts	whole	-
 controller/client/entries.go	24711fa450c1	own	-	-	whole	-
@@ -1126,9 +1127,11 @@ controller/client/event_history_internal_test.go	cc4c233b999a	own	-	-	whole	-
 controller/client/export_fabric_filter_test.go	d509738cbc2c	own	-	-	passages	-
 controller/client/export_test.go	828380e28ed6	own	-	-	passages	-
 controller/client/fabriclist.go	833145321087	own	-	-	whole	-
-controller/client/fabricops.go	a7ec0e2f6735	parallel structure	matter.js	packages/node/src/node/client/Peers.ts	whole	-
+controller/client/fabricops.go	395cab432a04	mirrors behaviour	matter.js	packages/node/src/behavior/system/commissioning/CommissioningClient.ts	passages	-
+controller/client/held.go	56c9bf7024ea	mirrors behaviour	matter.js	packages/node/src/node/client/Peers.ts	whole	-
+controller/client/held_internal_test.go	05fd7b4c66e9	own	-	-	whole	-
 controller/client/helpers_test.go	da594342c451	own	-	-	whole	-
-controller/client/icd.go	2b02b76bf123	parallel structure	matter.js	packages/node/src/behavior/system/icd/IcdClient.ts	whole	-
+controller/client/icd.go	ae4834d28d8a	parallel structure	matter.js	packages/node/src/behavior/system/icd/IcdClient.ts	whole	-
 controller/client/icd_close_internal_test.go	2e09b459cd3f	own	-	-	whole	-
 controller/client/icd_errors.go	1be4700997c5	mirrors behaviour	matter.js	packages/node/src/behavior/system/icd/IcdMultiAdminError.ts	whole	-
 controller/client/icd_forget_test.go	702d20a9ef90	own	-	-	whole	-
@@ -1138,15 +1141,15 @@ controller/client/image_bounds.go	412e928ed0eb	own	-	-	whole	-
 controller/client/image_bounds_structure_internal_test.go	1c4624993aa6	own	-	-	whole	-
 controller/client/image_total_internal_test.go	9e8904cb9b05	own	-	-	whole	-
 controller/client/initial_read_retry_test.go	b3e4fe363a92	own	-	-	whole	-
-controller/client/interact.go	649748f26fab	parallel structure	matter.js	packages/node/src/node/client/ClientNodeInteraction.ts	whole	-
+controller/client/interact.go	fdb259d41160	parallel structure	matter.js	packages/node/src/node/client/ClientNodeInteraction.ts	passages	-
 controller/client/jobs.go	98b8f56134f6	mirrors behaviour	matter.js	packages/node/src/node/client/ClientStructure.ts	whole	-
 controller/client/json.go	6bfc3974e647	mirrors behaviour	-	-	whole	-
 controller/client/json_compat_test.go	ec67d89e2689	mirrors behaviour	-	-	passages	-
 controller/client/json_value_of_test.go	f0caa5488b5a	mirrors behaviour	-	-	passages	-
 controller/client/known.go	33db8683f5d0	own	-	-	whole	-
 controller/client/label.go	61725cdf7224	mirrors behaviour	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts	whole	-
-controller/client/network.go	c71c40d38d4f	parallel structure	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts	whole	-
-controller/client/node.go	f2ceab29333a	mirrors behaviour	matter.js	packages/node/src/node/ClientNode.ts	whole	-
+controller/client/network.go	bfce7c1de5e8	parallel structure	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts	passages	-
+controller/client/node.go	d973eb94668a	mirrors behaviour	matter.js	packages/node/src/node/ClientNode.ts	whole	-
 controller/client/node_disable_race_test.go	9e6f2cc6ac76	mirrors behaviour	matter.js	packages/node/src/node/ClientNode.ts	passages	-
 controller/client/observers.go	13f13c062a8d	mirrors behaviour	matter.js	packages/node/src/node/client/ClientStructureEvents.ts	whole	-
 controller/client/onboarding.go	99b2427c9136	own	-	-	whole	-
@@ -1158,11 +1161,11 @@ controller/client/ping.go	f08c554cfb12	mirrors behaviour	matter.js	packages/prot
 controller/client/ping_address_test.go	2de139a06119	ported test	matter.js	packages/node/test/node/DecommissionTest.ts	passages	-
 controller/client/properties.go	3c3b850f72e2	parallel structure	matter.js	packages/node/src/node/NodePhysicalProperties.ts	whole	-
 controller/client/raw_id_list_internal_test.go	61920ab477eb	own	-	-	whole	-
-controller/client/reactions.go	5e6b57ce2ed7	parallel structure	matter.js	packages/node/src/node/client/Peers.ts	whole	-
+controller/client/reactions.go	f8f5b8284bce	parallel structure	matter.js	packages/node/src/node/client/Peers.ts	passages	-
 controller/client/reactions_internal_test.go	93384cd6f43c	own	-	-	whole	-
-controller/client/record.go	54a5d8b92159	mirrors behaviour	matter.js	packages/node/src/behavior/system/commissioning/CommissioningClient.ts	whole	-
+controller/client/record.go	2f20877ec69d	mirrors behaviour	matter.js	packages/node/src/behavior/system/commissioning/CommissioningClient.ts	whole	-
 controller/client/redact.go	7506283ec3a9	own	-	-	whole	-
-controller/client/registry.go	2271caa5fed6	parallel structure	matter.js	packages/node/src/node/client/Peers.ts	whole	-
+controller/client/registry.go	ddcf9569e72b	mirrors behaviour	matter.js	packages/node/src/node/client/Peers.ts	passages	-
 controller/client/registry_close_internal_test.go	279ec4cd7418	own	-	-	whole	-
 controller/client/registry_ids_internal_test.go	a836e558501c	own	-	-	whole	-
 controller/client/registry_live_test.go	0e3f2947ee94	mirrors behaviour	matter.js	packages/node/src/node/client/Peers.ts	whole	-

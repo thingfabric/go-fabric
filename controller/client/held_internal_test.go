@@ -7,11 +7,13 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // within fails the test when fn does not return: the bound names the
@@ -31,10 +33,11 @@ func within(t *testing.T, what string, fn func()) {
 // closed once it does.
 func hungErase(st *faultStore) (hung <-chan struct{}, release func()) {
 	in, out := make(chan struct{}), make(chan struct{})
-	var once sync.Once
+	var first atomic.Bool
 	st.on(func(op string) error {
-		if op == "erase" {
-			once.Do(func() { close(in); <-out })
+		if op == "erase" && first.CompareAndSwap(false, true) {
+			close(in)
+			<-out
 		}
 		return nil
 	})
@@ -66,9 +69,8 @@ func TestRegistryOperationsWaitOnContext(t *testing.T) {
 		if err := r.Commission(t.Context(), n, CommissionOptions{}); !errors.Is(err, ErrClosed) {
 			t.Errorf("Commission of the node being erased = %v", err)
 		}
-		// The address's protocol peer goes with the node.
-		if _, err := r.ForAddress(shortly(t), leaver, ""); !errors.Is(err, context.DeadlineExceeded) {
-			t.Errorf("ForAddress of the node being erased = %v", err)
+		if again, err := r.ForAddress(t.Context(), leaver, ""); err != nil || again == n {
+			t.Errorf("ForAddress of the node being erased = %v, %v", again, err)
 		}
 		if err := r.Close(shortly(t)); !errors.Is(err, context.DeadlineExceeded) {
 			t.Errorf("Close = %v", err)
@@ -203,5 +205,149 @@ func TestUnexpired(t *testing.T) {
 	rec.Addresses = []NetworkAddress{fresh, fresh}
 	if kept, expired := unexpired(rec, now); expired || kept != nil {
 		t.Fatalf("kept %v, expired %v of a record with nothing to drop", kept, expired)
+	}
+}
+
+// TestHungRecordWriteHoldsNobody: while a store hangs in one node's own
+// write — its record, its ICD registration — the registry's calls for other
+// nodes go on, and one that needs that node, or Close, ends with its
+// context.
+func TestHungRecordWriteHoldsNobody(t *testing.T) {
+	t.Parallel()
+	for op, write := range map[string]func(n *Node){
+		"save record": func(n *Node) { _ = n.updateRecord(context.Background(), func(rec *Record) { rec.DeviceName = "x" }) },
+		"save icd": func(n *Node) {
+			n.icd.commitMu.Lock()
+			w := n.icd.persist(&ICDRegistration{Key: make([]byte, 16), CounterStart: 2})
+			n.icd.commitMu.Unlock()
+			_ = w.wait(context.Background())
+		},
+		"save settings": func(n *Node) { _ = n.SetAutoSubscribe(context.Background(), true) },
+	} {
+		t.Run(op, func(t *testing.T) {
+			t.Parallel()
+			h := newRegHarness(t)
+			r, n, st := h.leaving(t)
+			_ = n.updateRecord(t.Context(), func(rec *Record) { rec.DeviceIdentifier = "CAFE" })
+			in, out := make(chan struct{}), make(chan struct{})
+			release := sync.OnceFunc(func() { close(out) })
+			defer release()
+			var hung atomic.Bool
+			st.on(func(got string) error {
+				if got == op && hung.CompareAndSwap(false, true) {
+					close(in)
+					<-out
+				}
+				return nil
+			})
+			go write(n)
+			<-in
+			within(t, "a call beside the hung write", func() {
+				if _, err := r.ForDevice(t.Context(), device("BEEF", "[fd00::1]:5540"), ""); err != nil {
+					t.Errorf("ForDevice = %v", err)
+				}
+				if _, err := r.ForAddress(t.Context(), exchange.PeerAddress{FabricIndex: 1, NodeID: 0x20}, ""); err != nil {
+					t.Errorf("ForAddress = %v", err)
+				}
+				if got, err := r.ForDevice(shortly(t), device("CAFE"), ""); got != n || !errors.Is(err, context.DeadlineExceeded) || !errors.Is(err, ErrNotPersisted) {
+					t.Errorf("ForDevice of the node itself = %v, %v", got, err)
+				}
+				if err := r.Close(shortly(t)); !errors.Is(err, context.DeadlineExceeded) {
+					t.Errorf("Close = %v", err)
+				}
+			})
+			release()
+			if err := r.Close(t.Context()); err != nil {
+				t.Fatalf("the second Close = %v", err)
+			}
+		})
+	}
+}
+
+// TestCloseWaitsForAFabricOperation: Close ends the context of a
+// decommission under way and waits for it, within its own; the node of one
+// that was cut is unfinished after a restart.
+func TestCloseWaitsForAFabricOperation(t *testing.T) {
+	t.Parallel()
+	h := newRegHarness(t)
+	r, n, _ := h.leaving(t)
+	told, out := make(chan struct{}), make(chan struct{})
+	PatchRemoveFabric(r, func(datatype.FabricIndex, func(datatype.FabricIndex) (Result, error)) (Result, error) {
+		close(told)
+		<-out
+		return Result{}, context.Canceled
+	})
+	ended := make(chan error, 1)
+	go func() { ended <- r.Decommission(context.Background(), n) }()
+	<-told
+	if err := r.Close(shortly(t)); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Close = %v, with the decommission under way", err)
+	}
+	close(out)
+	if err := r.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-ended:
+		if !errors.Is(err, ErrClosed) {
+			t.Fatalf("Decommission = %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the decommission outlived Close")
+	}
+	h.expectUnfinished(t, h.restarted(t, r))
+}
+
+// TestAddressOfADecommissionedNodeIsFree: a node created for the address
+// while the former node is deleted keeps its protocol peer.
+func TestAddressOfADecommissionedNodeIsFree(t *testing.T) {
+	t.Parallel()
+	for name, remove := range map[string]func(r *Registry, n *Node) error{
+		"decommission": func(r *Registry, n *Node) error { return r.Decommission(context.Background(), n) },
+		"erase":        func(r *Registry, _ *Node) error { r.Erase(context.Background()); return nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			h := newRegHarness(t)
+			r, n, st := h.leaving(t)
+			PatchRemoveFabric(r, removalConfirmed)
+			var again *Node
+			st.on(func(op string) error {
+				if op == "erase" && again == nil {
+					var err error
+					if again, err = r.ForAddress(t.Context(), leaver, ""); err != nil {
+						t.Error(err)
+					}
+				}
+				return nil
+			})
+			within(t, "the delete", func() {
+				if err := remove(r, n); err != nil {
+					t.Error(err)
+				}
+			})
+			if again == nil || again == n || r.Get(again.ID()) != again {
+				t.Fatalf("the address's node is %v", again)
+			}
+			if p := h.set.Get(leaver); p == nil || p != again.peer() {
+				t.Fatal("the new node's peer went with the former node")
+			}
+		})
+	}
+}
+
+// TestWhoDropsANodeClosesItsICDClient: of two deletes of one node at a time,
+// the one that fails leaves no open client behind.
+func TestWhoDropsANodeClosesItsICDClient(t *testing.T) {
+	t.Parallel()
+	h := newRegHarness(t)
+	r, n, _ := h.leaving(t)
+	was := n.icd.onDeleted()
+	n.icd.reopen(was) // a delete that failed beside the one that drops n
+	if !h.icdPeer(r) {
+		t.Fatal("the client did not reopen")
+	}
+	if !r.drop(n) || h.icdPeer(r) || n.icd.Registered() {
+		t.Fatal("the dropped node's client is open")
 	}
 }

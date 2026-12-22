@@ -84,7 +84,7 @@ func (r *Registry) CompleteCommissioning(ctx context.Context, nodeID datatype.No
 // completeOperation is CompleteCommissioning's fabric operation on n.
 func (r *Registry) completeOperation(ctx context.Context, n *Node, addr PeerAddress, o CompleteOptions) error {
 	dropped := false
-	err := r.runFabricOperation(ctx, n, opCommission, func(*held) error {
+	err := r.runFabricOperation(ctx, n, opCommission, func(ctx context.Context, h *held) error {
 		// A second call for the node that passed the check above before
 		// the first's ForAddress runs here after the first succeeded: it is
 		// refused, and the node the first commissioned stays. CommissionedAt,
@@ -97,7 +97,7 @@ func (r *Registry) completeOperation(ctx context.Context, n *Node, addr PeerAddr
 		if !n.Record().CommissionedAt.IsZero() {
 			return fmt.Errorf("%w: %s", ErrAlreadyCommissioned, n.ID())
 		}
-		perr, err := r.complete(ctx, n, addr, o)
+		perr, err := r.complete(ctx, h, addr, o)
 		if err != nil {
 			var derr error
 			if dropped, derr = r.deleteNode(context.WithoutCancel(ctx), n, nil); derr != nil {
@@ -116,7 +116,8 @@ func (r *Registry) completeOperation(ctx context.Context, n *Node, addr PeerAddr
 // complete runs the completion on n. A save that fails does not stop it:
 // the failed saves come back as perr ([ErrNotPersisted]) beside err, the
 // completion's own failure, which alone deletes the node.
-func (r *Registry) complete(ctx context.Context, n *Node, addr PeerAddress, o CompleteOptions) (perr, err error) {
+func (r *Registry) complete(ctx context.Context, h *held, addr PeerAddress, o CompleteOptions) (perr, err error) {
+	n := h.node
 	if o.DiscoveryData != nil || o.SessionParameters != nil {
 		d := peer.Descriptor{Address: addr, ReportedSessionParameters: o.SessionParameters}
 		if o.DiscoveryData != nil {
@@ -129,15 +130,16 @@ func (r *Registry) complete(ctx context.Context, n *Node, addr PeerAddress, o Co
 			return nil, err
 		}
 		pd := p.Descriptor()
-		perr = n.updateRecord(func(rec *Record) { rec.applyPeer(pd) }) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+		perr = n.updateRecord(ctx, func(rec *Record) { rec.applyPeer(pd) })
 	}
 	n.mu.Lock()
 	n.settings.defaultSubscription = o.DefaultSubscription.clone()
 	n.settings.autoSubscribe = o.AutoSubscribe.on()
 	n.cfg.NoInitialRead = o.NoInitialRead
 	n.newlyCommissioned = true
-	perr = errors.Join(perr, n.saveSettingsLocked()) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	w := n.saveSettingsLocked()
 	n.mu.Unlock()
+	perr = errors.Join(perr, n.settingsSaved(ctx, w))
 	if err := n.Start(ctx); err != nil {
 		return nil, err
 	}
@@ -156,8 +158,11 @@ func (r *Registry) complete(ctx context.Context, n *Node, addr PeerAddress, o Co
 	if resp.ErrorCode != gencomm.CommissioningErrorOk {
 		return nil, &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete failed for %d: %d %q", addr.NodeID, resp.ErrorCode, resp.DebugText)}
 	}
+	if r.leavingRegistry(h) {
+		return nil, &NodeGoneError{Node: n.ID(), Address: addr}
+	}
 	now := r.clock.Now()
-	perr = errors.Join(perr, n.updateRecord(func(rec *Record) { rec.CommissionedAt = now })) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	perr = errors.Join(perr, n.updateRecord(ctx, func(rec *Record) { rec.CommissionedAt = now }))
 	r.log.InfoContext(ctx, "matter.controller.client.registry.commissioning_completed", slog.String("node", n.ID()), slog.String("peer", peerAddressString(addr)))
 	fire(ctx, n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})
 	return perr, nil

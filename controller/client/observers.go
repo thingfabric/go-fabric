@@ -196,7 +196,9 @@ func (n *Node) OnConnectionStateChanged(fn func(ctx context.Context, s Connectio
 
 // OnSubscriptionStatusChanged registers fn for every time the default
 // subscription gained or lost its underlying subscription
-// (NetworkClient.ts:226-231 at effbe2151).
+// (NetworkClient.ts:226-231 at effbe2151). [Node.Stop] waits for the
+// announcements, so fn must not stop, close, forget or erase its node: that
+// would wait for fn until its context ends.
 func (n *Node) OnSubscriptionStatusChanged(fn func(ctx context.Context, active bool)) (stop func()) {
 	return own(&n.on.subscriptionStatusChanged, fn)
 }
@@ -235,8 +237,8 @@ func (n *Node) OnSeeded(fn func(ctx context.Context)) (stop func()) {
 // a [Registry], or the peer's leaving it — matter.js
 // lifecycle.decommissioned (node/NodeLifecycle.ts:105-110), emitted when
 // the peer address is cleared (CommissioningClient.ts:637-646) and on a
-// leave event (node/client/Peers.ts:827). It runs before the node is
-// deleted (Peers.ts:826-833), with no lock of the registry held: fn may
+// leave event (node/client/Peers.ts:884 at effbe2151). It runs before the
+// node is deleted (Peers.ts:883-890), with no lock of the registry held: fn may
 // call the registry. The node itself is on its way out: a fabric operation
 // on it is refused, and [Registry.ForDevice] creates a new node for its
 // device. Only [Registry.Close] can wait for the reaction fn runs in,

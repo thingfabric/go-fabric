@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"sync"
 	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -28,7 +29,8 @@ import (
 //     operation over and a leave one under decommission; otherwise a
 //     removal runs beside the operation, which finds its node closed, and
 //     Erase and Forget beside the others';
-//   - one node is created per device and per address (creation).
+//   - one node is created per device and per address (creation), and none
+//     for an address whose protocol peer is being deleted.
 
 // operationKind is what a fabric operation does — matter.js FabricOperation
 // (packages/node/src/node/client/Peers.ts:80 at effbe2151).
@@ -38,17 +40,18 @@ const (
 	opCommission operationKind = iota
 	opDecommission
 	opCertificateUpdate
+	opKeepCommissioned
 )
 
 // String names the operation in the refusal of a second one.
 func (k operationKind) String() string {
-	return [...]string{"commission", "decommission", "certificate update"}[k]
+	return [...]string{"commission", "decommission", "certificate update", "take-back"}[k]
 }
 
 // verb is what the refused operation was to do to the node — matter.js
 // FABRIC_OPERATION_VERBS (Peers.ts:82-86 at effbe2151).
 func (k operationKind) verb() string {
-	return [...]string{"commission", "decommission", "update the operational certificate of"}[k]
+	return [...]string{"commission", "decommission", "update the operational certificate of", "keep the commissioning of"}[k]
 }
 
 // operation is a fabric operation in flight — an entry of
@@ -63,9 +66,6 @@ type operation struct {
 
 // removal is a delete in flight that no fabric operation runs.
 type removal struct {
-	// addr is the node's address when the removal began; its protocol
-	// peer goes with the node.
-	addr *PeerAddress
 	// decided: the node goes. Until it is set the cull is still looking
 	// at the node, and may leave it.
 	decided bool
@@ -82,8 +82,12 @@ type held struct {
 	leave *leaveLatch
 	// unfollow ends the record's following of the node's peer.
 	unfollow func()
-	// dropped: the registry holds the node no longer.
-	dropped bool
+	// addr is the address [Registry.ForAddress] created the node for.
+	addr *PeerAddress
+	// deleting counts the deletes of the node under way; dropped: the
+	// registry holds the node no longer.
+	deleting int
+	dropped  bool
 }
 
 // leaveLatch is the decommission's watch for the peer's leave event
@@ -134,51 +138,66 @@ func until(ctx context.Context, done <-chan struct{}) error {
 	}
 }
 
-// beginWorkLocked counts work that Close waits for; false once the
-// registry is closed. The caller holds mu.
+// activity counts what is under way. The registry's mu guards it.
+type activity struct {
+	n int
+	// idle is closed when n reaches zero, nil while nobody waits.
+	idle chan struct{}
+}
+
+func (a *activity) endLocked() {
+	a.n--
+	if a.n == 0 && a.idle != nil {
+		close(a.idle)
+		a.idle = nil
+	}
+}
+
+// wait waits within ctx until nothing is under way.
+func (a *activity) wait(ctx context.Context, mu *sync.Mutex) error {
+	mu.Lock()
+	if a.n == 0 {
+		mu.Unlock()
+		return nil
+	}
+	if a.idle == nil {
+		a.idle = make(chan struct{})
+	}
+	idle := a.idle
+	mu.Unlock()
+	return until(ctx, idle)
+}
+
+// beginWorkLocked counts work; false once the registry is closed. The
+// caller holds mu.
 func (r *Registry) beginWorkLocked() bool {
 	if r.closed {
 		return false
 	}
-	r.working++
+	r.work.n++
 	return true
-}
-
-func (r *Registry) endWorkLocked() {
-	r.working--
-	if r.working == 0 && r.idle != nil {
-		close(r.idle)
-		r.idle = nil
-	}
-}
-
-// waitIdle waits within ctx until no work runs.
-func (r *Registry) waitIdle(ctx context.Context) error {
-	r.mu.Lock()
-	if r.working == 0 {
-		r.mu.Unlock()
-		return nil
-	}
-	if r.idle == nil {
-		r.idle = make(chan struct{})
-	}
-	idle := r.idle
-	r.mu.Unlock()
-	return until(ctx, idle)
 }
 
 // runFabricOperation runs fn as the node's one fabric operation. Mirrors
 // matter.js packages/node/src/node/client/Peers.ts:638-656 at effbe2151
 // (Peers.#runFabricOperation): registered first, refused for a node that is
 // gone (:641) or has one running (:642-647); the entry is removed and its
-// waiters released however fn ends (:652-655).
-func (r *Registry) runFabricOperation(ctx context.Context, n *Node, kind operationKind, fn func(h *held) error) error {
+// waiters released however fn ends (:652-655). The context fn runs under
+// ends with the registry too; an error that brings is [ErrClosed] as well.
+func (r *Registry) runFabricOperation(ctx context.Context, n *Node, kind operationKind, fn func(ctx context.Context, h *held) error) error {
 	h, op, err := r.registerOperation(ctx, n, kind)
 	if err != nil {
 		return err
 	}
 	defer r.endOperation(h, op)
-	return fn(h)
+	opCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(r.ctx, cancel)()
+	err = fn(opCtx, h)
+	if err != nil && r.ctx.Err() != nil && ctx.Err() == nil && !errors.Is(err, ErrClosed) {
+		return fmt.Errorf("%w: %w", ErrClosed, err)
+	}
+	return err
 }
 
 // registerOperation enters an operation of kind on n. It waits within ctx
@@ -216,6 +235,7 @@ func (r *Registry) registerOperation(ctx context.Context, n *Node, kind operatio
 		}
 		op := &operation{kind: kind, done: make(chan struct{})}
 		h.op = op
+		r.operations.n++
 		r.mu.Unlock()
 		return h, op, nil
 	}
@@ -224,6 +244,7 @@ func (r *Registry) registerOperation(ctx context.Context, n *Node, kind operatio
 func (r *Registry) endOperation(h *held, op *operation) {
 	r.mu.Lock()
 	h.op = nil
+	r.operations.endLocked()
 	r.mu.Unlock()
 	close(op.done)
 }
@@ -232,7 +253,6 @@ func (r *Registry) endOperation(h *held, op *operation) {
 // ended, which it waits for within ctx. A node that is gone, or that
 // another removal takes, is [ErrClosed].
 func (r *Registry) claim(ctx context.Context, h *held) (release func(), err error) {
-	addr := addressOf(h.node)
 	for {
 		r.mu.Lock()
 		switch {
@@ -240,7 +260,7 @@ func (r *Registry) claim(ctx context.Context, h *held) (release func(), err erro
 			r.mu.Unlock()
 			return nil, ErrClosed
 		case h.removal == nil:
-			release = r.claimLocked(h, addr, true)
+			release = r.claimLocked(h, true)
 			r.mu.Unlock()
 			return release, nil
 		}
@@ -255,24 +275,23 @@ func (r *Registry) claim(ctx context.Context, h *held) (release func(), err erro
 // claimIdle enters an undecided removal of h's node for the cull; nil when
 // something works on the node, it is gone, or the registry is closed.
 func (r *Registry) claimIdle(h *held) (release func()) {
-	addr := addressOf(h.node)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.closed || h.dropped || h.op != nil || h.removal != nil {
 		return nil
 	}
-	return r.claimLocked(h, addr, false)
+	return r.claimLocked(h, false)
 }
 
-func (r *Registry) claimLocked(h *held, addr *PeerAddress, decided bool) (release func()) {
-	own := &removal{addr: addr, decided: decided, done: make(chan struct{})}
+func (r *Registry) claimLocked(h *held, decided bool) (release func()) {
+	own := &removal{decided: decided, done: make(chan struct{})}
 	h.removal = own
 	counted := r.beginWorkLocked()
 	return func() {
 		r.mu.Lock()
 		h.removal = nil
 		if counted {
-			r.endWorkLocked()
+			r.work.endLocked()
 		}
 		r.mu.Unlock()
 		close(own.done)
@@ -346,18 +365,17 @@ func (r *Registry) reserve(ctx context.Context, c *creation, find func() (n *Nod
 }
 
 // conflictLocked is the end of what stands in the way of c: a creation for
-// the same device or address, or a removal that takes the address's
-// protocol peer with it. The caller holds mu.
+// the same device or address, or the delete of the address's protocol peer.
+// The caller holds mu.
 func (r *Registry) conflictLocked(c *creation) <-chan struct{} {
-	same := func(a *PeerAddress) bool { return a != nil && c.addr != nil && *a == *c.addr }
 	for _, other := range r.creating {
-		if c.device != "" && other.device == c.device || same(other.addr) {
+		if c.device != "" && other.device == c.device || c.addr != nil && other.addr != nil && *other.addr == *c.addr {
 			return other.done
 		}
 	}
-	for _, h := range r.held {
-		if h.removal != nil && same(h.removal.addr) {
-			return h.removal.done
+	if c.addr != nil {
+		if gone := r.peersGoing[*c.addr]; gone != nil {
+			return gone
 		}
 	}
 	return nil
@@ -384,7 +402,7 @@ func (r *Registry) reserveLocked(c *creation) (release func(), err error) {
 	return func() {
 		r.mu.Lock()
 		r.creating = slices.DeleteFunc(r.creating, func(x *creation) bool { return x == c })
-		r.endWorkLocked()
+		r.work.endLocked()
 		r.mu.Unlock()
 		close(c.done)
 	}, nil
@@ -395,6 +413,13 @@ func (r *Registry) reserveLocked(c *creation) (release func(), err error) {
 func (r *Registry) idTakenLocked(id string) bool {
 	return slices.ContainsFunc(r.held, func(h *held) bool { return h.node.ID() == id }) ||
 		slices.ContainsFunc(r.creating, func(c *creation) bool { return c.id == id })
+}
+
+// leavingRegistry reports h's node being deleted, or gone.
+func (r *Registry) leavingRegistry(h *held) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return h.dropped || h.deleting > 0
 }
 
 // addressOf is n's peer address, nil when it has none.
@@ -458,9 +483,6 @@ func (r *Registry) eraseNode(ctx context.Context, h *held) {
 		r.log.WarnContext(ctx, "matter.controller.client.registry.delete_failed", slog.String("node", n.ID()), slog.Any("err", err))
 		if err := n.Close(ctx); err != nil {
 			r.log.WarnContext(ctx, "matter.controller.client.registry.close_failed", slog.String("node", n.ID()), slog.Any("err", err))
-		}
-		if n.icd != nil {
-			n.icd.onDeleted() // the failed delete opened it again
 		}
 		dropped = r.drop(n)
 	}

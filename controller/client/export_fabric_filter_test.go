@@ -36,8 +36,15 @@ func RecordedCacheFabricFiltered(n *Node) *bool {
 // forgetting nothing — ClientNodeStore.recordCacheFabricFiltered.
 func RecordCacheFabricFiltered(n *Node, filtered bool) error {
 	n.mu.Lock()
-	defer n.mu.Unlock()
-	return n.recordCacheFabricFilteredLocked(filtered)
+	w := n.recordCacheFabricFilteredLocked(filtered, nil)
+	n.mu.Unlock()
+	err := w.wait(context.Background())
+	if err == nil {
+		n.mu.Lock()
+		n.s.recordedFabricFiltered = &filtered
+		n.mu.Unlock()
+	}
+	return err
 }
 
 // AdoptFabricFilter is ClientStructure.adoptFabricFilter.

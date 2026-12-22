@@ -161,7 +161,7 @@ var defaultCASEConnectionTiming = Timing{
 // failed step, as matter.js reports nothing after a failure
 // (ControllerCommissioningFlow.ts:468-493 at effbe2151).
 func (r *Registry) Commission(ctx context.Context, n *Node, o CommissionOptions) error {
-	return r.runFabricOperation(ctx, n, opCommission, func(h *held) error { return r.commission(ctx, h, o) })
+	return r.runFabricOperation(ctx, n, opCommission, func(ctx context.Context, h *held) error { return r.commission(ctx, h, o) })
 }
 
 func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions) error {
@@ -205,6 +205,9 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	if err != nil {
 		return ended(err)
 	}
+	if r.leavingRegistry(h) {
+		return r.commissionedGone(ctx, h, res.Address)
+	}
 	// The device carries our fabric now: the record takes its address
 	// before the peer is looked up, so a lookup that fails leaves a node
 	// that can still be reached and decommissioned. Mirrors matter.js
@@ -216,7 +219,7 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	// node is bound and started, and [ErrNotPersisted] is returned at the
 	// end so the caller knows a restart would lose the node.
 	now := r.clock.Now()
-	perr := n.updateRecord(func(rec *Record) { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	perr := n.updateRecord(ctx, func(rec *Record) {
 		a := res.Address
 		rec.PeerAddress = &a
 		rec.CommissionedAt = now
@@ -231,15 +234,16 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 		}
 	}
 	d := p.Descriptor()
-	perr = errors.Join(perr, n.updateRecord(func(rec *Record) { rec.applyPeer(d) })) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-	r.bindPeer(h, p)                                                                 //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	perr = errors.Join(perr, n.updateRecord(ctx, func(rec *Record) { rec.applyPeer(d) }))
+	r.bindPeer(h, p) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	n.mu.Lock()
 	n.settings.defaultSubscription = o.DefaultSubscription.clone()
 	n.settings.autoSubscribe = o.AutoSubscribe.on()
 	n.cfg.NoInitialRead = o.NoInitialRead
 	n.newlyCommissioned = true
-	perr = errors.Join(perr, n.saveSettingsLocked()) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	w := n.saveSettingsLocked()
 	n.mu.Unlock()
+	perr = errors.Join(perr, n.settingsSaved(ctx, w))
 	if o.OnboardingCode != "" {
 		n.keepPairedCode(o.OnboardingCode, rec.CommissioningMode) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	}
@@ -247,11 +251,22 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	fire(ctx, n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})
 	commissioner.ReportSubscribe(ctx, o.Progress, commissioner.StepStarted, nil)
 	if err := n.Start(ctx); err != nil {
+		if r.leavingRegistry(h) {
+			err = r.commissionedGone(ctx, h, res.Address)
+		}
 		commissioner.ReportSubscribe(ctx, o.Progress, commissioner.StepFailed, err)
 		return errors.Join(err, perr)
 	}
 	commissioner.ReportSubscribe(ctx, o.Progress, commissioner.StepSucceeded, nil)
 	return perr
+}
+
+// commissionedGone ends a commission whose node was deleted under it: the
+// protocol peer the commissioning made goes.
+func (r *Registry) commissionedGone(ctx context.Context, h *held, addr PeerAddress) error {
+	r.unbindPeer(h)
+	r.deletePeer(context.WithoutCancel(ctx), h.node, addr)
+	return &NodeGoneError{Node: h.node.ID(), Address: addr}
 }
 
 // Decommission removes the node from its fabric and deletes it — matter.js
@@ -266,13 +281,15 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 //
 // The store learns of the removal before the device does: when it cannot
 // take that note the decommission ends with [ErrNotPersisted], the device
-// untouched. From then until the device refuses, a host that restarts finds
-// the node gone, or not commissioned. A store that fails after the device
-// left does not stop the decommission; its error is returned joined with
-// the delete's (by_design BD-Matter-DecommissionNote).
+// untouched. A host that stops from then on, before the device's answer is
+// stored, finds the node again as [Node.DecommissionUnfinished]; so does one
+// that closes the registry under the command. A store that fails after the
+// device left does not stop the decommission; its error is returned joined
+// with the delete's, when that failed too (by_design
+// BD-Matter-DecommissionNote).
 func (r *Registry) Decommission(ctx context.Context, n *Node) error {
 	var dropped bool
-	err := r.runFabricOperation(ctx, n, opDecommission, func(h *held) (err error) {
+	err := r.runFabricOperation(ctx, n, opDecommission, func(ctx context.Context, h *held) (err error) {
 		var former *PeerAddress
 		var unsaved error
 		if n.IsCommissioned() {
@@ -282,7 +299,7 @@ func (r *Registry) Decommission(ctx context.Context, n *Node) error {
 			}
 		}
 		dropped, err = r.deleteNode(ctx, n, former)
-		if unsaved != nil {
+		if err != nil && unsaved != nil {
 			return errors.Join(unsaved, err)
 		}
 		return err
@@ -292,6 +309,69 @@ func (r *Registry) Decommission(ctx context.Context, n *Node) error {
 	}
 	return err
 }
+
+// DecommissionUnfinished reports a node whose removal from the fabric began
+// and whose end is not known: the host stopped while the device was told, or
+// the device left and the node's delete failed. The node is commissioned as
+// far as the registry knows and keeps its address and its peer, but
+// [Registry.Start] leaves it alone. The host decides: [Registry.Decommission]
+// asks the device again, [Registry.Forget] drops a node whose device is
+// known to be off the fabric, and [Registry.KeepCommissioned] takes the
+// removal back.
+func (n *Node) DecommissionUnfinished() bool {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	return n.record.leaving && n.record.PeerAddress != nil && n.loadErr == nil
+}
+
+// UnfinishedDecommissions are the nodes with [Node.DecommissionUnfinished].
+// A host asks once after [NewRegistry].
+func (r *Registry) UnfinishedDecommissions() []*Node {
+	var out []*Node
+	for _, n := range r.Nodes() {
+		if n.DecommissionUnfinished() {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// KeepCommissioned takes an unfinished decommission of n back: the node is
+// an ordinary commissioned one again, which the caller starts. It does not
+// ask the device. A store that refuses the change is [ErrNotPersisted] and
+// the decommission stays unfinished. Without an unfinished decommission it
+// does nothing.
+func (r *Registry) KeepCommissioned(ctx context.Context, n *Node) error {
+	return r.runFabricOperation(ctx, n, opKeepCommissioned, func(ctx context.Context, _ *held) error {
+		if !n.DecommissionUnfinished() {
+			return nil
+		}
+		err := n.updateRecord(ctx, func(rec *Record) { rec.leaving = false })
+		if err != nil {
+			n.warnUnsaved(n.updateRecord(ctx, func(rec *Record) { rec.leaving = true }))
+		}
+		return err
+	})
+}
+
+// NodeGoneError ends a commissioning that succeeded on the device while its
+// node was deleted ([Registry.Erase], [Registry.Forget]): the device is on
+// our fabric at Address and the registry has no node for it.
+// [Registry.ForAddress] makes one, to use the device or to decommission it.
+// errors.Is(err, [ErrClosed]) holds for it.
+type NodeGoneError struct {
+	// Node is the deleted node's local id.
+	Node string
+	// Address is the device's peer address.
+	Address PeerAddress
+}
+
+func (e *NodeGoneError) Error() string {
+	return fmt.Sprintf("%v: node %s was deleted while its device was commissioned, which is on the fabric at %s", ErrClosed, e.Node, peerAddressString(e.Address))
+}
+
+// Is reports target as [ErrClosed].
+func (e *NodeGoneError) Is(target error) bool { return target == ErrClosed }
 
 // CertificateUpdateOptions configure [Registry.UpdateOperationalCertificate]
 // — matter.js CommissioningClient.OperationalCertificateUpdateOptions
@@ -327,7 +407,7 @@ type CertificateUpdateOptions struct {
 // While the update runs, a commission, decommission or second update of
 // the node is [ErrFabricOperationInProgress].
 func (r *Registry) UpdateOperationalCertificate(ctx context.Context, n *Node, o CertificateUpdateOptions) error {
-	return r.runFabricOperation(ctx, n, opCertificateUpdate, func(*held) error {
+	return r.runFabricOperation(ctx, n, opCertificateUpdate, func(ctx context.Context, _ *held) error {
 		addr, ok := n.commissionedAddress()
 		if !ok {
 			return fmt.Errorf("%w: cannot update the operational certificate of %s because it is not commissioned", ErrNotCommissioned, n.ID())
@@ -346,11 +426,11 @@ func (r *Registry) UpdateOperationalCertificate(ctx context.Context, n *Node, o 
 		if err != nil {
 			var ue *commissioner.CertificateUpdateError
 			if errors.As(err, &ue) && ue.FabricIndexOnPeer != 0 {
-				n.warnUnsaved(r.storeReportedFabricIndex(n, ue.FabricIndexOnPeer)) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+				n.warnUnsaved(r.storeReportedFabricIndex(ctx, n, ue.FabricIndexOnPeer))
 			}
 			return err
 		}
-		return r.storeReportedFabricIndex(n, res.FabricIndexOnPeer) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+		return r.storeReportedFabricIndex(ctx, n, res.FabricIndexOnPeer)
 	})
 }
 
@@ -358,9 +438,9 @@ func (r *Registry) UpdateOperationalCertificate(ctx context.Context, n *Node, o 
 // with a warning when another one was stored; a save failure is returned
 // as [ErrNotPersisted]. Mirrors matter.js CommissioningClient
 // .#storeReportedFabricIndex (CommissioningClient.ts:557-571 at effbe2151).
-func (r *Registry) storeReportedFabricIndex(n *Node, fabricIndex datatype.FabricIndex) error {
+func (r *Registry) storeReportedFabricIndex(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) error {
 	var known datatype.FabricIndex
-	perr := n.updateRecord(func(rec *Record) {
+	perr := n.updateRecord(ctx, func(rec *Record) {
 		known = rec.FabricIndexOnPeer
 		rec.FabricIndexOnPeer = fabricIndex
 	})
@@ -419,16 +499,19 @@ func (r *Registry) decommission(ctx context.Context, h *held) (former *PeerAddre
 	latch, stop := r.watchLeave(h, fabricIndex)
 	defer stop()
 	r.log.DebugContext(ctx, "matter.controller.client.registry.removing_fabric", slog.String("node", n.ID()), slog.String("peer", peerName), slog.Int("fabric_index", int(fabricIndex)))
-	// kept takes the note back from a removal the device refused, or did
-	// not confirm, and returns err.
-	kept := func(err error) error { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-		if perr := n.updateRecord(func(rec *Record) { rec.leaving = false }); perr != nil {
+	// kept puts the note back as it was after a removal the device refused,
+	// or did not confirm, and returns err. A node whose earlier
+	// decommission is unfinished stays so.
+	noted := rec.leaving
+	kept := func(err error) error {
+		// Also when ctx is what ended the attempt.
+		if perr := n.updateRecord(context.WithoutCancel(ctx), func(rec *Record) { rec.leaving = noted }); perr != nil {
 			return errors.Join(err, perr)
 		}
 		return err
 	}
-	if err := n.updateRecord(func(rec *Record) { rec.leaving = true }); err != nil { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-		n.warnUnsaved(kept(nil)) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	if err := n.updateRecord(ctx, func(rec *Record) { rec.leaving = true }); err != nil {
+		n.warnUnsaved(kept(nil))
 		return nil, nil, err
 	}
 	n.mu.RLock()
@@ -450,6 +533,11 @@ func (r *Registry) decommission(ctx context.Context, h *held) (former *PeerAddre
 	} else {
 		seen := latch.seen.Load()
 		if !seen && !removalConfirmedBy(err) {
+			if r.ctx.Err() != nil {
+				// The registry closed under the command: how it ended is not
+				// known, and the note says so.
+				return nil, nil, err
+			}
 			return nil, nil, kept(err)
 		}
 		reason := "session closed"
@@ -464,12 +552,12 @@ func (r *Registry) decommission(ctx context.Context, h *held) (former *PeerAddre
 	if p := n.peer(); p != nil {
 		p.Disconnect(ctx, ErrPeerLeft)
 	}
-	unsaved = n.updateRecord((*Record).decommissioned) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	unsaved = n.updateRecord(ctx, (*Record).decommissioned)
 	r.log.InfoContext(ctx, "matter.controller.client.registry.decommissioned", slog.String("node", n.ID()), slog.String("formerly", peerName))
 	// The cleared peer address is lifecycle.decommissioned
 	// (CommissioningClient.ts:637-646).
 	if n.icd != nil {
-		unsaved = errors.Join(unsaved, n.icd.onDecommissioned()) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+		unsaved = errors.Join(unsaved, n.icd.onDecommissioned(ctx))
 	}
 	fire(ctx, n, "decommissioned", &n.on.decommissioned, &n.all.decommissioned, struct{}{})
 	return &addr, unsaved, nil

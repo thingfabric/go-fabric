@@ -110,7 +110,7 @@ func SaveRecord(st Store, id string, rec Record) error {
 // started before the call. In a synctest bubble, call synctest.Wait first:
 // the going-live alive could still start the label reconciliation (review
 // II, phase 5: the alive-order tests waited right after the subscribe).
-func WaitRegistry(r *Registry) { _ = r.waitIdle(context.Background()) }
+func WaitRegistry(r *Registry) { _ = r.work.wait(context.Background(), &r.mu) }
 
 // HoldOperation registers a fabric operation of kind on n, as Commission
 // and Decommission do, until release is called.
@@ -127,10 +127,10 @@ func HoldOperation(r *Registry, n *Node, kind string) (release func(), err error
 // SaveSettingsAutoSubscribe sets and stores the node's autoSubscribe.
 func SaveSettingsAutoSubscribe(n *Node) error {
 	n.mu.Lock()
-	defer n.mu.Unlock()
 	n.settings.autoSubscribe = true
-	n.saveSettingsLocked()
-	return nil
+	w := n.saveSettingsLocked()
+	n.mu.Unlock()
+	return n.settingsSaved(context.Background(), w)
 }
 
 // KnownVersions is the version filters a read of req sends — matter.js
@@ -152,7 +152,7 @@ func CacheFabricFiltered(n *Node) bool {
 
 // UpdateRecord edits the node's commissioning record and stores it — what
 // matter.js does with peer.set({ commissioning: … }).
-func UpdateRecord(n *Node, f func(r *Record)) { n.updateRecord(f) }
+func UpdateRecord(n *Node, f func(r *Record)) { _ = n.updateRecord(context.Background(), f) }
 
 // MaxEventNumber is the highest event number the node stored —
 // matter.js peer.stateOf(NetworkClient).maxEventNumber.
@@ -393,7 +393,7 @@ func CompleteOperation(ctx context.Context, r *Registry, n *Node, o CompleteOpti
 
 // AddRecordAddress adds a to n's record addresses, as a discovery would.
 func AddRecordAddress(n *Node, a netip.AddrPort) {
-	n.updateRecord(func(r *Record) {
+	n.updateRecord(context.Background(), func(r *Record) {
 		r.Addresses = append(r.Addresses, NetworkAddress{IP: a.Addr(), Port: a.Port()})
 	})
 }

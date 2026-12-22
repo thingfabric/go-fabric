@@ -434,10 +434,14 @@ node.
 
 The removal is noted in the store before the node is told. When the store
 refuses the note, `Decommission` returns `client.ErrNotPersisted` and the
-node is not told. A host that stops between the note and the end finds the
-node not commissioned at its next start, with the warning
-`matter.controller.client.registry.decommission_unfinished`; if the node
-never got the command it still carries the fabric and has to be reset.
+node is not told. A host that stops before the outcome is stored finds the
+node again at its next start with `Node.DecommissionUnfinished()`: still
+commissioned, with its address, but not started. Ask for such nodes once
+after start with `Registry.UnfinishedDecommissions()` and decide:
+
+- `Registry.Decommission` asks the node again,
+- `Registry.Forget` drops a node you know to be off the fabric,
+- `Registry.KeepCommissioned` takes the removal back; then start the node.
 
 `Registry.UpdateOperationalCertificate` gives a commissioned node a new
 operational key pair and the certificate (NOC) for it, as matter.js's

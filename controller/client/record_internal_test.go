@@ -301,10 +301,10 @@ func TestNodeRecord(t *testing.T) {
 	if eps, err := st.Load(t.Context(), "peer1"); err != nil || len(eps) != 0 {
 		t.Fatalf("the record is in the image: %v (%v)", eps, err)
 	}
-	n.updateRecord(func(r *Record) { r.Addresses = r.Addresses[:1] })
-	n.updateRecord(func(r *Record) { r.Addresses = nil })
-	n.updateRecord(func(r *Record) { r.Addresses = []NetworkAddress{{IP: netip.MustParseAddr("fd00::3"), Port: 1}} })
-	n.updateRecord(func(r *Record) { r.PeerAddress = nil })
+	n.updateRecord(context.Background(), func(r *Record) { r.Addresses = r.Addresses[:1] })
+	n.updateRecord(context.Background(), func(r *Record) { r.Addresses = nil })
+	n.updateRecord(context.Background(), func(r *Record) { r.Addresses = []NetworkAddress{{IP: netip.MustParseAddr("fd00::3"), Port: 1}} })
+	n.updateRecord(context.Background(), func(r *Record) { r.PeerAddress = nil })
 	for _, want := range []string{"operational_address_changed", "operational_address_cleared", "operational_address_set"} {
 		if !logs.has("matter.controller.client." + want) {
 			t.Errorf("no %s", want)

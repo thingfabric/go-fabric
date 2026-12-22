@@ -58,10 +58,10 @@ func TestCullUncommissioned(t *testing.T) {
 	if h.clock.armed() != 1 {
 		t.Fatal("the timer is not armed")
 	}
-	stale.updateRecord(func(rec *Record) { rec.Addresses[0].TTL = time.Second })
+	stale.updateRecord(context.Background(), func(rec *Record) { rec.Addresses[0].TTL = time.Second })
 	fresh, _ := r.ForDevice(t.Context(), device("FRESH", "[fd00::2]:5540"), "")
 	// The node's own lifespan is two minutes; its address lives longer.
-	fresh.updateRecord(func(rec *Record) { rec.TTL = 2 * time.Minute })
+	fresh.updateRecord(context.Background(), func(rec *Record) { rec.TTL = 2 * time.Minute })
 	h.tick()
 	if r.Get("peer1") != nil || r.Get("peer2") == nil {
 		t.Fatalf("after the first tick %v", ids(r.Nodes()))

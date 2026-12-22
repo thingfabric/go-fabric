@@ -106,7 +106,7 @@ func (r *Registry) cullNode(ctx context.Context, h *held, now time.Time) error {
 	kept, expired := unexpired(n.Record(), now)
 	if !expired {
 		if kept != nil {
-			n.warnUnsaved(n.updateRecord(func(rec *Record) { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+			n.warnUnsaved(n.updateRecord(ctx, func(rec *Record) {
 				if kept, _ := unexpired(*rec, now); kept != nil {
 					rec.Addresses = kept
 				}
@@ -158,7 +158,7 @@ func (r *Registry) ForDevice(ctx context.Context, d Device, id string) (*Node, e
 			return n, err
 		}
 		now := r.clock.Now()
-		perr := n.updateRecord(func(rec *Record) { rec.applyDevice(&d, now) }) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+		perr := n.updateRecord(ctx, func(rec *Record) { rec.applyDevice(&d, now) })
 		// The cull may have looked at the node before the sighting was in
 		// its record: then the search is made again.
 		gone, undecided := r.departing(n)
@@ -181,7 +181,7 @@ func (r *Registry) createFor(ctx context.Context, id string, d Device) (*Node, e
 		return nil, err
 	}
 	now := r.clock.Now()
-	perr := h.node.updateRecord(func(rec *Record) { rec.applyDevice(&d, now) }) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	perr := h.node.updateRecord(ctx, func(rec *Record) { rec.applyDevice(&d, now) })
 	r.add(h)
 	return h.node, perr
 }

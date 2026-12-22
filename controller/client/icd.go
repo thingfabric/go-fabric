@@ -207,11 +207,11 @@ type ICDClient struct {
 	env icdEnv
 	log *slog.Logger
 
-	// commitMu is matter.js's ICD state lock: every write of the stored
-	// registration and the receive path holds it, the store's write
-	// included, so what is stored, what is in memory and what the fabric's
-	// table holds change in one order; a slow store delays the next
-	// Check-In. It is never held across the network or a listener.
+	// commitMu is matter.js's ICD state lock: every change of the stored
+	// registration and of the receive path holds it, and adds its store
+	// write under it, so what is stored, what is in memory and what the
+	// fabric's table holds change in one order. It is never held across the
+	// store, the network or a listener.
 	commitMu sync.Mutex
 
 	// mu guards the fields below. It is never held across the network, the
@@ -559,27 +559,32 @@ func (op *icdOperation) wait(ctx context.Context) error {
 // (IcdClient.ts:334-336). The caller holds mu.
 func (c *ICDClient) ownsLocked(op *icdOperation) bool { return c.op == op && op.ctx.Err() == nil }
 
-// commitIfOwned runs write under the state lock while op owns the
-// registration and reports whether it ran (IcdClient.ts:356-372).
-func (c *ICDClient) commitIfOwned(op *icdOperation, write func()) bool {
+// commitIfOwned runs change under the state lock while op owns the
+// registration, waits for the store write it returns and tells the
+// listeners. It reports whether change ran, and the store's error — or
+// op's, abandoned while it waited (IcdClient.ts:356-372).
+func (c *ICDClient) commitIfOwned(op *icdOperation, change func() *storeWrite) (owned bool, err error) {
 	c.commitMu.Lock()
 	c.mu.Lock()
-	owned := c.ownsLocked(op)
+	owned = c.ownsLocked(op)
 	c.mu.Unlock()
+	var w *storeWrite
 	if owned {
-		write()
+		w = change()
 	}
 	c.commitMu.Unlock()
+	err = w.wait(op.ctx)
 	c.announce.Deliver(false)
-	return owned
+	return owned, err
 }
 
 // persist stores reg, nil to clear it — the only writer of the
-// stored registration (IcdClient.ts:444-456). The caller holds commitMu.
-// The registration in memory takes reg either way; a store error is logged
-// and returned — a commit that fails in its second phase, whose state
-// stays committed in memory (IcdClientTest.ts:806-824 at effbe2151).
-func (c *ICDClient) persist(reg *ICDRegistration) error {
+// stored registration (IcdClient.ts:444-456). The caller holds commitMu,
+// and waits for the write without it. The registration in memory takes reg
+// either way; a store error is logged — a commit that fails in its second
+// phase, whose state stays committed in memory (IcdClientTest.ts:806-824
+// at effbe2151).
+func (c *ICDClient) persist(reg *ICDRegistration) *storeWrite {
 	var before bool
 	c.mu.Lock()
 	before = c.reg != nil
@@ -596,13 +601,7 @@ func (c *ICDClient) persist(reg *ICDRegistration) error {
 		c.reg = &r
 	}
 	c.mu.Unlock()
-	values, err := reg.encode()
-	if err == nil {
-		err = c.n.saveICD(values)
-	}
-	if err != nil {
-		c.log.Warn("matter.controller.client.store_write_failed", slog.String("what", "icd registration"), slog.Any("err", err))
-	}
+	w := c.n.saveICD(reg)
 	// The key's change is announced after the commit (IcdClient.ts:142-150).
 	var fn func()
 	switch {
@@ -616,18 +615,28 @@ func (c *ICDClient) persist(reg *ICDRegistration) error {
 	if fn != nil {
 		c.announce.Add(fn)
 	}
-	return err
+	return w
 }
 
-// saveICD stores the ICD client's registration: the keys in the secret
-// entry, the rest beside it, in one write.
-func (n *Node) saveICD(values entryFields) error {
+// saveICD adds the write of the ICD client's registration: the keys in the
+// secret entry, the rest beside it, in one.
+func (n *Node) saveICD(reg *ICDRegistration) *storeWrite {
+	values, err := reg.encode()
+	if err != nil {
+		return notStored(err)
+	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.erased {
 		return nil
 	}
-	return n.store.SaveEntries(n.persist.storeIO(), n.cfg.ID, splitEntry(values, entryICD, entryICDKeys, icdFieldKey, icdFieldPendingKey))
+	return n.persist.writes.add(func() error {
+		err := n.store.SaveEntries(n.persist.storeIO(), n.cfg.ID, splitEntry(values, entryICD, entryICDKeys, icdFieldKey, icdFieldPendingKey))
+		if err != nil {
+			n.log.Warn("matter.controller.client.store_write_failed", slog.String("what", "icd registration"), slog.Any("err", err))
+		}
+		return err
+	})
 }
 
 // Register registers this controller as a Check-In client of the peer: a
@@ -784,13 +793,14 @@ func (c *ICDClient) registerOnPeer(op *icdOperation, opts ICDRegisterOptions) er
 	if err != nil {
 		return c.abandoned(op, err)
 	}
-	var stored error
-	if !c.commitIfOwned(op, func() {
+	owned, stored := c.commitIfOwned(op, func() *storeWrite {
 		reg := &ICDRegistration{Key: key, CounterStart: counter, MonitoredSubject: subject, ClientType: o.ClientType}
-		stored = c.persist(reg)
+		w := c.persist(reg)
 		// The peer just answered: it is reachable; seed its window.
 		c.feed(table, addr, reg, true)
-	}) {
+		return w
+	})
+	if !owned {
 		return fmt.Errorf("%w: ICD registration was abandoned", ErrICDAbandoned)
 	}
 	// A store that refused the registration fails the call; the
@@ -798,12 +808,12 @@ func (c *ICDClient) registerOnPeer(op *icdOperation, opts ICDRegisterOptions) er
 	// matter.js: #commitIfOwned on failure follows the committed
 	// registration again and rethrows, and register awaits it,
 	// IcdClient.ts:356-372, :576-591 at effbe2151).
-	return stored
+	return c.abandoned(op, stored)
 }
 
 // abandoned maps an error of an abandoned operation to ErrICDAbandoned.
 func (c *ICDClient) abandoned(op *icdOperation, err error) error {
-	if op.ctx.Err() != nil {
+	if err != nil && op.ctx.Err() != nil {
 		return fmt.Errorf("%w: %w", ErrICDAbandoned, err)
 	}
 	return err
@@ -929,14 +939,15 @@ func (c *ICDClient) Forget(ctx context.Context) error {
 // returns the cleared key, ok false when op no longer owns the
 // registration (IcdClient.ts:683-691).
 func (c *ICDClient) clearLocal(op *icdOperation) (key []byte, ok bool) {
-	ok = c.commitIfOwned(op, func() {
+	ok, _ = c.commitIfOwned(op, func() *storeWrite {
 		c.mu.Lock()
 		if c.reg != nil {
 			key = bytes.Clone(c.reg.Key)
 		}
 		c.mu.Unlock()
-		_ = c.persist(nil)
+		w := c.persist(nil)
 		c.dropReceivePath()
+		return w
 	})
 	return key, ok
 }
@@ -1078,8 +1089,9 @@ func (c *ICDClient) onCheckIn(in icd.ReceivedCheckIn) {
 		c.commitMu.Unlock()
 		return
 	}
+	var w *storeWrite
 	if entry, ok := table.PeerFor(fed.NodeID); ok {
-		_ = c.persist(&ICDRegistration{
+		w = c.persist(&ICDRegistration{
 			Key: entry.Key, PendingKey: entry.PendingKey, CounterStart: entry.CounterStart, LastOffset: entry.LastOffset,
 			MonitoredSubject: reg.MonitoredSubject, ClientType: reg.ClientType,
 		})
@@ -1094,6 +1106,7 @@ func (c *ICDClient) onCheckIn(in icd.ReceivedCheckIn) {
 		c.on.checkedIn.Emit(c.log, icdListenerFailed, "checked_in", event[ICDCheckIn]{ctx: c.n.values(), v: ICDCheckIn{Counter: in.Counter, ActiveModeThreshold: in.ActiveModeThreshold}})
 	})
 	c.commitMu.Unlock()
+	_ = w.wait(c.lifetime()) // logged
 	c.announce.Deliver(false)
 }
 
@@ -1126,22 +1139,22 @@ func (c *ICDClient) offerKey(op *icdOperation) error {
 	}
 	var req *icddef.RegisterClientRequest
 	var failure error
-	if !c.commitIfOwned(op, func() {
+	owned, stored := c.commitIfOwned(op, func() *storeWrite {
 		c.mu.Lock()
 		reg := c.reg
 		c.mu.Unlock()
 		if reg == nil {
 			failure = fmt.Errorf("%w: ICD key refresh requires an existing registration", ErrICDOperation)
-			return
+			return nil
 		}
 		entry, ok := table.PeerFor(addr.NodeID)
 		if !ok {
 			failure = fmt.Errorf("%w: ICD key refresh requires the peer's Check-In receive path", ErrICDOperation)
-			return
+			return nil
 		}
 		// A Check-In under the pending key may have confirmed it meanwhile.
 		if reg.PendingKey != nil && entry.PendingKey == nil && bytes.Equal(entry.Key, reg.PendingKey) {
-			return
+			return nil
 		}
 		key := reg.PendingKey
 		if key == nil {
@@ -1150,24 +1163,25 @@ func (c *ICDClient) offerKey(op *icdOperation) error {
 		}
 		_ = table.SetPendingKey(addr.NodeID, key)
 		entry.PendingKey = key
-		// A pending key the store refused is not offered: the refresh
-		// fails, the key stays pending in memory and the next Check-In
-		// retries (IcdClient.ts:882-901, :860-869 at effbe2151; the commit
-		// that persists it rejects).
-		if err := c.persist(&ICDRegistration{
-			Key: entry.Key, PendingKey: key, CounterStart: entry.CounterStart, LastOffset: entry.LastOffset,
-			MonitoredSubject: reg.MonitoredSubject, ClientType: reg.ClientType,
-		}); err != nil {
-			failure = fmt.Errorf("client: storing the offered ICD key: %w", err)
-			return
-		}
 		verification := bytes.Clone(reg.Key)
 		req = &icddef.RegisterClientRequest{CheckInNodeId: own, MonitoredSubject: reg.MonitoredSubject, Key: key, ClientType: reg.ClientType, VerificationKey: &verification}
-	}) {
+		return c.persist(&ICDRegistration{
+			Key: entry.Key, PendingKey: key, CounterStart: entry.CounterStart, LastOffset: entry.LastOffset,
+			MonitoredSubject: reg.MonitoredSubject, ClientType: reg.ClientType,
+		})
+	})
+	if !owned {
 		return fmt.Errorf("%w: ICD key refresh was abandoned", ErrICDAbandoned)
 	}
 	if failure != nil || req == nil {
 		return failure
+	}
+	// A pending key the store refused is not offered: the refresh
+	// fails, the key stays pending in memory and the next Check-In
+	// retries (IcdClient.ts:882-901, :860-869 at effbe2151; the commit
+	// that persists it rejects).
+	if stored != nil {
+		return c.abandoned(op, fmt.Errorf("client: storing the offered ICD key: %w", stored))
 	}
 	// The refresh waits for a sleeping peer as every interaction does.
 	if err := HoldUntilICDPeerAwake(op.ctx, c.Wakefulness(), addr, 0, c.log); err != nil {
@@ -1177,7 +1191,7 @@ func (c *ICDClient) offerKey(op *icdOperation) error {
 	if err != nil {
 		return c.abandoned(op, err)
 	}
-	c.commitIfOwned(op, func() {
+	_, _ = c.commitIfOwned(op, func() *storeWrite { // a store error is logged
 		ok, _ := table.ConfirmKey(addr.NodeID, req.Key, counter)
 		if !ok {
 			c.log.Warn("matter.controller.client.icd_refresh_unknown_key", slog.String("peer", peerAddressString(addr)))
@@ -1186,11 +1200,12 @@ func (c *ICDClient) offerKey(op *icdOperation) error {
 		reg := c.reg
 		c.mu.Unlock()
 		if entry, ok := table.PeerFor(addr.NodeID); ok && reg != nil {
-			_ = c.persist(&ICDRegistration{
+			return c.persist(&ICDRegistration{
 				Key: entry.Key, PendingKey: entry.PendingKey, CounterStart: entry.CounterStart, LastOffset: entry.LastOffset,
 				MonitoredSubject: reg.MonitoredSubject, ClientType: reg.ClientType,
 			})
 		}
+		return nil
 	})
 	return nil
 }
@@ -1348,8 +1363,8 @@ func (c *ICDClient) dslsPeerHasRegistrations(ctx context.Context) (bool, error) 
 // onDecommissioned clears the registration locally — the peer removed our
 // fabric, so no UnregisterClient is possible — and removes the peer with
 // its wakefulness. Mirrors IcdClient.ts:426-438. The error is the store's,
-// which keeps the registration then.
-func (c *ICDClient) onDecommissioned() (err error) {
+// which keeps the registration then, or ctx's when it ended first.
+func (c *ICDClient) onDecommissioned(ctx context.Context) error {
 	c.mu.Lock()
 	if c.op != nil {
 		c.op.cancel()
@@ -1365,11 +1380,13 @@ func (c *ICDClient) onDecommissioned() (err error) {
 	fed := c.fed
 	c.fed = nil
 	c.mu.Unlock()
+	var w *storeWrite
 	if reg != nil {
-		err = c.persist(nil)
+		w = c.persist(nil)
 	}
 	c.unwatchAll()
 	c.commitMu.Unlock()
+	err := w.wait(ctx)
 	c.announce.Deliver(false)
 	if fed != nil {
 		if t := c.env.table(fed.FabricIndex); t != nil {
@@ -1434,9 +1451,10 @@ type icdReception struct {
 	lastCheckInAt time.Time
 }
 
-// reopen undoes onDeleted for a node whose delete failed: the registry
-// still holds the node, so the client takes its peer's Check-Ins again
-// under the registration it had. A client that was closed before stays so.
+// reopen undoes onDeleted for a node whose delete failed before the node
+// was erased: the registry still holds it with its record, so the client
+// takes its peer's Check-Ins again under the registration it had. A client
+// that was closed before stays so.
 func (c *ICDClient) reopen(was icdReception) {
 	if !was.open {
 		return
