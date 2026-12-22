@@ -251,8 +251,7 @@ func pqcFixture(t *testing.T, paaAlg, paiAlg attestation.KeyAlgorithm, paiSigner
 	_, _ = rand.Read(challenge)
 	_, _ = rand.Read(nonce)
 	el := elements(t, buildCD(t, defaultCD()), nonce)
-	store := attestation.TestStore()
-	store.PAAs = []attestation.PAA{{DER: paa.Raw}}
+	store := roots(true, attestation.PAA{DER: paa.Raw})
 	return fixture{
 		ctx: attestation.Context{Challenge: challenge, Store: store},
 		data: attestation.Data{

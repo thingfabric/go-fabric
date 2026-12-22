@@ -46,7 +46,7 @@ func newWindowPair(t *testing.T) *windowPair {
 	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{Logger: slog.New(slog.DiscardHandler)})
 	wp := &windowPair{site: site, pair: site.UncommissionedPair(fabrictest.PairOptions{})}
-	n, err := wp.pair.Controller.CommissionNode(windowCtx(t), wp.pair.Device, client.CommissionOptions{})
+	n, err := wp.pair.Controller.CommissionNode(windowCtx(t), wp.pair.Device, client.CommissionOptions{OnAttestationFailure: unjudged})
 	if err != nil {
 		t.Fatal(err)
 	}

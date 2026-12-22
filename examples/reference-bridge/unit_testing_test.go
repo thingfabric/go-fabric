@@ -251,7 +251,7 @@ func TestUnitTestingListAppend(t *testing.T) {
 	var st client.WriteStatuses
 	var read *client.Report
 	if err := site.Run(ctx, func(ctx context.Context) error {
-		n, err := c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		n, err := c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		if err != nil {
 			return err
 		}

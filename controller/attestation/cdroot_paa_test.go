@@ -77,8 +77,8 @@ func TestCSACDRootIsNoPAA(t *testing.T) {
 	}
 	for name, store := range map[string]attestation.PAAStore{
 		"the ledger's certificate":        ledger,
-		"another of its key":              &attestation.StaticStore{PAAs: []attestation.PAA{{DER: der, Production: true}}},
-		"another of its key, a test root": &attestation.StaticStore{PAAs: []attestation.PAA{{DER: der}}},
+		"another of its key":              roots(false, attestation.PAA{DER: der, Production: true}),
+		"another of its key, a test root": roots(false, attestation.PAA{DER: der}),
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

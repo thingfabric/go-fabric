@@ -191,14 +191,9 @@ type Options struct {
 	// the commissioning after step 0.1 with a [*TermsRequiredError]
 	// (BD-Matter-Commissioner-TermsRequirementRead).
 	TermsAndConditions *TermsAndConditionsAcknowledgement
-	// OnAttestationFailure is the attestation policy
-	// (DeviceAttestationValidator.ts:266 at effbe2151). The zero value
-	// accepts every finding: a device whose attestation failed is
-	// commissioned and the findings are logged, as matter.js's flow does
-	// without a callback (ControllerCommissioningFlow.ts:1472-1487 at
-	// effbe2151); the controller facade sets attestation.Reject() by
-	// default. notes/parity/by_design.md BD-Matter-AttestationPolicy-ZeroProceeds
-	// and BD-Matter-Controller-PairRejectsFailedAttestation.
+	// OnAttestationFailure decides about a device whose attestation has
+	// findings; the zero value rejects it
+	// (BD-Matter-AttestationPolicy-ZeroRejects).
 	OnAttestationFailure attestation.Policy
 	// FinalizeCommissioning, when set, replaces the built-in operational
 	// CASE connection; the flow then stops before CommissioningComplete

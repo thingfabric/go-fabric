@@ -103,6 +103,7 @@ func newOCUPair(t *testing.T, o ocuOptions) *ocuPair {
 	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{Logger: slog.New(slog.DiscardHandler)})
 	pair := site.UncommissionedPair(fabrictest.PairOptions{Controller: o.controller})
+	o.commission.OnAttestationFailure = attestation.Policy{On: attestation.AcceptUnjudged}
 	n, err := pair.Controller.CommissionNode(ocuCtx(t), pair.Device, o.commission)
 	if err != nil {
 		t.Fatal(err)

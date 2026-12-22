@@ -386,7 +386,7 @@ func checkChain(ctx context.Context, store PAAStore, dac, pai *attCert, findings
 	// issuer DN) (DAV:477-498). A store with no revocation information
 	// says so by embedding NoRevocationCheck. "Not revoked" counts only
 	// from a lookup ctx did not end, whatever the store answered (E7).
-	revoked, err := store.IsRevoked(ctx, dac.x509.AuthorityKeyId, serialBytes(dac.x509.SerialNumber), strings.ToUpper(hex.EncodeToString(dac.x509.RawIssuer)))
+	revoked, err := store.IsRevoked(ctx, dac.x509.AuthorityKeyId, serialBytes(dac.x509.SerialNumber), dac.x509.RawIssuer)
 	if err == nil && !revoked {
 		err = ctx.Err()
 	}
@@ -396,7 +396,7 @@ func checkChain(ctx context.Context, store PAAStore, dac, pai *attCert, findings
 	if revoked {
 		return nil, false, fail(CertificateRevoked, "Device Attestation Certificate has been revoked")
 	}
-	revoked, err = store.IsRevoked(ctx, paiAkid, serialBytes(pai.x509.SerialNumber), strings.ToUpper(hex.EncodeToString(pai.x509.RawIssuer)))
+	revoked, err = store.IsRevoked(ctx, paiAkid, serialBytes(pai.x509.SerialNumber), pai.x509.RawIssuer)
 	if err == nil && !revoked {
 		err = ctx.Err()
 	}

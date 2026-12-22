@@ -345,6 +345,17 @@ type consentAnswer struct {
 	err error
 }
 
+// result is what the answer makes of the stage.
+func (a consentAnswer) result() (jcm.Result, error) {
+	switch {
+	case a.err != nil:
+		return jcm.InternalError, a.err
+	case !a.ok:
+		return jcm.UserDeniedConsent, nil
+	}
+	return jcm.Success, nil
+}
+
 // askUserForConsent asks the host (DeviceCommissioner.cpp:430-441 at 043d5633,
 // AskUserForConsent) with the fail-safe kept armed. It ends with the first of
 // the host's answer, the end of ctx and the end of the fail-safe: a fail-safe
@@ -371,21 +382,17 @@ func (t *jcmTrust) askUserForConsent(ctx context.Context) (jcm.Result, error) {
 	answered := make(chan consentAnswer)
 	go func() {
 		ok, err := t.opts.Consent(asked, t.info)
+		answer := consentAnswer{ok, err}
 		select {
-		case answered <- consentAnswer{ok, err}:
+		case answered <- answer:
 		case <-asked.Done():
-			t.logger().InfoContext(asked, "matter.controller.commissioning.consent_dropped", slog.Bool("consent", ok), slog.Any("err", err))
+			late, _ := answer.result()
+			t.logger().InfoContext(asked, "matter.controller.commissioning.consent_dropped", slog.String("result", late.String()), slog.Any("err", err))
 		}
 	}()
 	select {
 	case a := <-answered:
-		switch {
-		case a.err != nil:
-			return jcm.InternalError, a.err
-		case !a.ok:
-			return jcm.UserDeniedConsent, nil
-		}
-		return jcm.Success, nil
+		return a.result()
 	case <-ctx.Done():
 		return jcm.InternalError, ctx.Err()
 	case err := <-lapsed:

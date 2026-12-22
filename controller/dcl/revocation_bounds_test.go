@@ -31,7 +31,7 @@ func TestRevocationCacheExpiresUnaskedAuthorities(t *testing.T) {
 	}
 	x.clock.advance(61 * time.Minute)
 	// Another authority (the PAA: no points, cached as empty).
-	if _, err := x.s.IsRevoked(context.Background(), x.pki.paa.skid(), []byte{1}, ""); err != nil {
+	if _, err := x.s.IsRevoked(context.Background(), x.pki.paa.skid(), []byte{1}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if cached(paiID) {

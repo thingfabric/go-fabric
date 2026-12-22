@@ -61,7 +61,7 @@ func failNodeLoad(t *testing.T, sealed bool) {
 	var id string
 	var addr client.PeerAddress
 	run(func(ctx context.Context) error {
-		n, err := first.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		n, err := first.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		if err != nil {
 			return err
 		}

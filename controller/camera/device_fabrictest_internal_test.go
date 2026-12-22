@@ -231,7 +231,7 @@ func newDevSiteWith(t *testing.T, manual bool, beforePair func(d *devSite)) *dev
 		if err != nil {
 			return err
 		}
-		d.n, err = d.c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		d.n, err = d.c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	var ok bool
@@ -413,7 +413,7 @@ func TestDeviceIOImageParityMatterjsServer(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		d.n, err = d.c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		d.n, err = d.c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	d.ep, _ = d.dev.EndpointOf("camera")
