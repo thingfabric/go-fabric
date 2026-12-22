@@ -83,14 +83,8 @@ func (b *Bridge) AttachGroupMessaging(g GroupMessaging) {
 	}
 	b.mu.Lock()
 	b.groupMessaging = g
-	b.groupMessagingGen++
-	gen := b.groupMessagingGen
+	attached := b.groups.attachPort()
 	b.mu.Unlock()
-	attached := func() bool {
-		b.mu.RLock()
-		defer b.mu.RUnlock()
-		return b.groupMessagingGen == gen
-	}
 	g.OnMembershipChanged(func() {
 		if attached() {
 			b.reconcileGroupMemberships()

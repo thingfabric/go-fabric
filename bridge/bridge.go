@@ -615,10 +615,6 @@ type Bridge struct {
 	// groupMessaging authenticates group messages and names the
 	// multicast groups to join; noop until AttachGroupMessaging.
 	groupMessaging GroupMessaging
-	// groupMessagingGen counts AttachGroupMessaging: a callback the port
-	// before registered compares it, as two ports of a non-comparable type
-	// cannot be compared.
-	groupMessagingGen uint64
 	// groups is the multicast-membership reconciler ([groupMembership]),
 	// a state component with its own lock.
 	groups groupMembership

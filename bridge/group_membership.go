@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -25,6 +26,11 @@ import (
 // a call into the host (the GroupMessaging port, the clock, the logger) or
 // the socket, and the Bridge's mu is never taken under it.
 type groupMembership struct {
+	// ports counts the GroupMessaging ports attached so far: a callback of
+	// a port compares it to tell whether another took its place, as two
+	// ports of a non-comparable type cannot be compared.
+	ports atomic.Uint64
+
 	mu sync.Mutex
 	// member is the started socket; joined the addresses joined.
 	member multicastMember
@@ -43,6 +49,13 @@ type groupMembership struct {
 	// is the pending retry after a failed join.
 	joinFailed map[string]struct{}
 	joinRetry  clock.Timer
+}
+
+// attachPort counts a port attached and returns whether it is still the
+// last one, for its callbacks.
+func (g *groupMembership) attachPort() (current func() bool) {
+	n := g.ports.Add(1)
+	return func() bool { return g.ports.Load() == n }
 }
 
 // groupHost is what the reconciler calls back into; the Bridge implements
