@@ -500,7 +500,7 @@ func (c *Commissioner) disarmPASE(ctx context.Context, s *exchange.Session, ch C
 	}
 	if ctx.Err() != nil {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), canceledExpiryWait)
+		ctx, cancel = clock.WithTimeout(context.WithoutCancel(ctx), c.cfg.Clock, canceledExpiryWait)
 		defer cancel()
 	}
 	if _, err := c.sessionInteraction(mgr, s).Invoke(ctx, rootEndpoint, gencomm.ArmFailSafeRequest{Breadcrumb: initialBreadcrumb}, interaction.InvokeOptions{}); err != nil {
@@ -561,7 +561,7 @@ func (c *Commissioner) closePASE(ctx context.Context, s *exchange.Session, ch Ch
 // a Channel is the attempt's only address here.
 func (c *Commissioner) establishOverChannel(ctx context.Context, ch Channel, timeout time.Duration, passcode uint32, log *slog.Logger) (*exchange.Session, error) {
 	log.InfoContext(ctx, "matter.controller.commissioning.establish_pase", slog.String("peer", ch.Route().String()), slog.String("channel", "ble"))
-	pctx, cancel := context.WithTimeout(ctx, timeout)
+	pctx, cancel := clock.WithTimeout(ctx, c.cfg.Clock, timeout)
 	defer cancel()
 	paired := make(chan struct{})
 	watched := make(chan struct{})

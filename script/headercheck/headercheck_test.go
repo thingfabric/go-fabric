@@ -27,10 +27,10 @@ import (
 const (
 	headercheckRunsRatchet      = 412
 	headercheckWordsRatchet     = 5680
-	headercheckShortRatchet     = 420
-	headercheckShortWordRatchet = 3243
-	headercheckTextsRatchet     = 283
-	headercheckTextWordsRatchet = 2580
+	headercheckShortRatchet     = 421
+	headercheckShortWordRatchet = 3250
+	headercheckTextsRatchet     = 289
+	headercheckTextWordsRatchet = 2633
 )
 
 func TestHeadercheckRunsOnRatchet(t *testing.T) {

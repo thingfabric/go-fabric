@@ -40,8 +40,8 @@ type ModeOptions struct {
 	// ActiveModeThreshold is the extension of the active window each
 	// network activity grants (Core §9.16.6.3).
 	ActiveModeThreshold time.Duration
-	// OnActiveEntered runs at power-up and at each wake. The device sends its
-	// Check-Ins from here.
+	// OnActiveEntered is where the device sends its Check-Ins. It runs at each
+	// wake, and once at power-up.
 	OnActiveEntered func()
 	// OnIdleEntered runs on every active→idle transition.
 	OnIdleEntered func()

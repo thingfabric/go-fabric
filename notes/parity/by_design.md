@@ -1785,7 +1785,8 @@ Code: `im/subscription/manager.go` `Subscribe()` comment.
 matter.js `packages/node/src/node/server/ServerSubscription.ts:191` gives each
 ServerSubscription its own `Time.getTimer(sendInterval, callback)`. chip uses
 per-ReadHandler state in the IM engine. go-fabric uses one shared ticker at
-`cfg.TickInterval` (default 250 ms) that iterates all subscriptions. A
+`cfg.TickInterval` (default 250 ms) that iterates all subscriptions and rests
+between the ticks at which none has anything due (`internal/restticker`). A
 subscription can fire up to 250 ms early compared to a strict per-timer model —
 unobservable by any Matter commissioner because it falls within the spec window
 and the MinIntervalFloor gate prevents over-reporting. The shared ticker is the
@@ -1835,7 +1836,8 @@ event loop) does not apply. No commissioner correctness impact.
 matter.js `packages/node/src/node/server/ServerSubscription.ts:191` owns an
 independent `Time.getTimer(sendInterval, callback)` per subscription. chip has
 per-ReadHandler state machines. go-fabric uses a shared 250 ms engine ticker in
-`im/subscription/engine.go:22-36` polling all subscriptions.
+`im/subscription/engine.go` (`Manager.run`) for all subscriptions, which rests
+until the first one has something due.
 Per-subscription goroutines would create O(N_subscriptions) goroutines with no
 functional advantage for a bridge with O(10) concurrent subscribers. Granularity
 is 250 ms vs. per-subscription precision — practically irrelevant.

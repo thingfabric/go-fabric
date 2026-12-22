@@ -14,8 +14,8 @@ gate for these paths.
 | UDP read loop (one) | `bridge.Start` | per datagram | `bridge.Stop` (context cancel, socket close) |
 | Datagram handlers | the read loop | one per datagram, or per session (below) | returns; `bridge.Stop` waits for them, bounded by its context |
 | TCP accept loop and one reader per connection | `bridge.Start` with `Network.TCP` | per message | `bridge.Stop` (readers and their handler calls waited for, bounded by its context) |
-| ACK pump | `bridge.Start`, when an ACK tracker is attached | every 50 ms while an acknowledgement is owed, a reliable message awaits its ack or a timed deadline stands; asleep otherwise, woken by new work | `bridge.Stop` |
-| Subscription engine tick | `Node.Start` | every 250 ms | `Node.Stop` |
+| ACK pump | `bridge.Start`, when an ACK tracker is attached | at most 50 ms after the first deadline of an owed acknowledgement, a tracked message or a timed exchange; asleep while there is none, woken by new work | `bridge.Stop` |
+| Subscription engine tick | `Node.Start` | at most 250 ms after the first subscription has something due; a change, an event or a new subscription wakes it; asleep without a subscription | `Node.Stop` |
 | One report per due subscription | the engine tick | at most one at a time per subscription | returns |
 | Session reaper | `Node.Start` | sweep every minute; evicts sessions idle for 5 minutes | `Node.Stop` (and waited for) |
 | PASE and CASE handler reapers | `Node.Start` | sweep every 30 s; evict handlers idle for a minute | `Node.Stop` |

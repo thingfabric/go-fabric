@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -581,7 +582,7 @@ func (u *nocUpdate) connectCase(ctx context.Context, timeout time.Duration) (adm
 // ctx ends, bounded by forgetDisconnectBound so a process slow to stop
 // cannot hold the update; the sessions are given up either way.
 func (u *nocUpdate) forgetSessions(ctx context.Context, reason string) {
-	dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), forgetDisconnectBound)
+	dctx, cancel := clock.WithTimeout(context.WithoutCancel(ctx), u.c.cfg.Clock, forgetDisconnectBound)
 	u.seam.disconnect(dctx, u.peer, fabricChangedError{reason: reason})
 	cancel()
 	if err := u.seam.deleteResumptionRecord(context.WithoutCancel(ctx), u.address); err != nil {

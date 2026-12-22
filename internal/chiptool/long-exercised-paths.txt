@@ -172,6 +172,7 @@ internal/outbox/
 internal/pairsignal/
 internal/portbind/
 internal/reportchunk/
+internal/restticker/
 internal/sealseam/
 internal/serialqueue/
 internal/serverlife/
@@ -186,3 +187,4 @@ internal/valueenc/
 internal/valuejson/
 internal/vocabseam/
 internal/wrapseam/
+internal/writetx/

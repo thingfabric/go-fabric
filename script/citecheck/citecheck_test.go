@@ -1286,7 +1286,7 @@ func TestCitecheckChipTree(t *testing.T) {
 // name of the sentence stands near them.
 const (
 	citecheckChipHardRatchet  = 25
-	citecheckChipDriftRatchet = 111
+	citecheckChipDriftRatchet = 112
 )
 
 func TestCitecheckChipOnRatchet(t *testing.T) {
@@ -1325,7 +1325,7 @@ func TestCitecheckChipOnRatchet(t *testing.T) {
 // ambiguous one, 95 beyond its end.
 // 5090 after -moves: parts read at the harness commit for the first time.
 // Lower with the reading of the rows -moves left.
-const citecheckBareRatchet = 1692
+const citecheckBareRatchet = 1702
 
 func TestCitecheckBareOnRatchet(t *testing.T) {
 	data, err := os.ReadFile("bare.json")

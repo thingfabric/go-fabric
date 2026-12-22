@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+
+	"thingfabric.dev/go-fabric/internal/writetx"
 )
 
 // schemaDDL is the DDL this package's queries are written against.
@@ -180,25 +182,29 @@ func Upgrade(ctx context.Context, db *sql.DB) error {
 	if err := dropGroupKeyMapKeySetForeignKey(ctx, db); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
-	if err := addMigrationColumns(ctx, db, "v8"); err != nil {
+	tables, err := tableColumns(ctx, db)
+	if err != nil {
+		return fmt.Errorf("store: upgrade: inspect the tables: %w", err)
+	}
+	if err := addMigrationColumns(ctx, db, tables, "v8"); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
 	if err := moveVIDSettings(ctx, db); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
-	if err := addMigrationColumns(ctx, db, "v9"); err != nil {
+	if err := addMigrationColumns(ctx, db, tables, "v9"); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
-	if err := addMigrationColumns(ctx, db, "v10"); err != nil {
+	if err := addMigrationColumns(ctx, db, tables, "v10"); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
-	if err := addMigrationColumns(ctx, db, "v11"); err != nil {
+	if err := addMigrationColumns(ctx, db, tables, "v11"); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
-	if err := addMigrationColumns(ctx, db, "v12"); err != nil {
+	if err := addMigrationColumns(ctx, db, tables, "v12"); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
-	if err := addMigrationColumns(ctx, db, "v13"); err != nil {
+	if err := addMigrationColumns(ctx, db, tables, "v13"); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
 	// After v10: the ICD key's setting is read with its seal mark.
@@ -266,41 +272,64 @@ func stampSchema(ctx context.Context, db *sql.DB) error {
 // earlier release may lack one of the two tables, which the schema's
 // CREATE TABLE IF NOT EXISTS then creates with the columns already in it.
 // The statements run in one transaction, so a failure adds none of them;
-// a table that does not exist is left alone.
-func addMigrationColumns(ctx context.Context, db *sql.DB, version string) error {
-	var due []string
-	for _, m := range addColumnRE.FindAllStringSubmatch(mustMigrationFile(version+".up.sql"), -1) {
-		var tables, columns int
-		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, m[2]).Scan(&tables); err != nil {
-			return fmt.Errorf("inspect %s: %w", m[2], err)
-		}
-		if tables == 0 {
-			continue
-		}
-		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, m[2], m[3]).Scan(&columns); err != nil {
-			return fmt.Errorf("inspect %s: %w", m[2], err)
-		}
-		if columns == 0 {
-			due = append(due, m[1])
-		}
-	}
-	if len(due) == 0 {
+// a table that does not exist is left alone. tables are the tables before any
+// version ran: no version adds a column another one names. When it lacks a
+// column the tables are read again under the write lock: another process that
+// upgrades the same file may have added it meanwhile.
+func addMigrationColumns(ctx context.Context, db *sql.DB, tables map[string]map[string]bool, version string) error {
+	if len(missingColumns(tables, version)) == 0 {
 		return nil
 	}
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("add the %s columns: %w", version, err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	for _, stmt := range due {
-		if _, err := tx.ExecContext(ctx, stmt); err != nil {
-			return fmt.Errorf("add the %s columns: %w", version, err)
+	if err := writetx.Run(ctx, db, func(conn *sql.Conn) error {
+		tables, err := tableColumns(ctx, conn)
+		if err != nil {
+			return err
 		}
-	}
-	if err := tx.Commit(); err != nil {
+		for _, stmt := range missingColumns(tables, version) {
+			if _, err := conn.ExecContext(ctx, stmt); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
 		return fmt.Errorf("add the %s columns: %w", version, err)
 	}
 	return nil
+}
+
+// missingColumns is the migration version's ADD COLUMN statements whose column
+// the table in tables lacks.
+func missingColumns(tables map[string]map[string]bool, version string) (due []string) {
+	for _, m := range addColumnRE.FindAllStringSubmatch(mustMigrationFile(version+".up.sql"), -1) {
+		if columns := tables[m[2]]; columns != nil && !columns[m[3]] {
+			due = append(due, m[1])
+		}
+	}
+	return due
+}
+
+// tableColumns is the database's tables, each with the names of its columns.
+func tableColumns(ctx context.Context, q interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+},
+) (map[string]map[string]bool, error) {
+	rows, err := q.QueryContext(ctx, `SELECT m.name, c.name FROM sqlite_master AS m JOIN pragma_table_info(m.name) AS c WHERE m.type = 'table'`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	tables := map[string]map[string]bool{}
+	for rows.Next() {
+		var table, column string
+		if err := rows.Scan(&table, &column); err != nil {
+			return nil, err
+		}
+		if tables[table] == nil {
+			tables[table] = map[string]bool{}
+		}
+		tables[table][column] = true
+	}
+	return tables, rows.Err()
 }
 
 // addColumnRE matches one ALTER TABLE … ADD COLUMN statement of a
@@ -409,26 +438,42 @@ func readVIDSettings(ctx context.Context, tx *sql.Tx) ([]vidSetting, error) {
 // references matter_group_key_map, so the rebuild needs no foreign_keys
 // pragma change.
 func dropGroupKeyMapKeySetForeignKey(ctx context.Context, db *sql.DB) error {
-	var n int
-	if err := db.QueryRowContext(
-		ctx,
-		`SELECT COUNT(*) FROM pragma_foreign_key_list('matter_group_key_map') WHERE "table" = 'matter_group_keys'`,
-	).Scan(&n); err != nil {
-		return fmt.Errorf("inspect matter_group_key_map: %w", err)
+	due, err := groupKeyMapHasKeySetForeignKey(ctx, db)
+	if err != nil || !due {
+		return err
 	}
-	if n == 0 {
-		return nil
-	}
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("rebuild matter_group_key_map: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, mustMigrationFile("v3.up.sql")); err != nil {
-		return fmt.Errorf("rebuild matter_group_key_map: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
+	return rebuildGroupKeyMap(ctx, db)
+}
+
+// rebuildGroupKeyMap runs v3's rebuild unless the table lost its foreign key
+// meanwhile: the rebuild copies v3's columns only, so a second one would drop
+// what later versions added to the table.
+func rebuildGroupKeyMap(ctx context.Context, db *sql.DB) error {
+	if err := writetx.Run(ctx, db, func(conn *sql.Conn) error {
+		due, err := groupKeyMapHasKeySetForeignKey(ctx, conn)
+		if err != nil || !due {
+			return err
+		}
+		_, err = conn.ExecContext(ctx, mustMigrationFile("v3.up.sql"))
+		return err
+	}); err != nil {
 		return fmt.Errorf("rebuild matter_group_key_map: %w", err)
 	}
 	return nil
+}
+
+// groupKeyMapHasKeySetForeignKey reports whether matter_group_key_map still
+// has the foreign key into matter_group_keys.
+func groupKeyMapHasKeySetForeignKey(ctx context.Context, q interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+},
+) (bool, error) {
+	var n int
+	if err := q.QueryRowContext(
+		ctx,
+		`SELECT COUNT(*) FROM pragma_foreign_key_list('matter_group_key_map') WHERE "table" = 'matter_group_keys'`,
+	).Scan(&n); err != nil {
+		return false, fmt.Errorf("inspect matter_group_key_map: %w", err)
+	}
+	return n > 0, nil
 }

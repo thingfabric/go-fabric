@@ -297,14 +297,13 @@ type Manager struct {
 	attached    map[datatype.EndpointNumber]attachment
 	rechecks    map[datatype.FabricIndex]bool
 	seq         uint64
-	// registered is every registered group entry, whether its group has a key
-	// or not.
+	// registered lets a resolution on the worker see what the callers did
+	// meanwhile. Register and Unregister change it when they are called, not
+	// when the worker gets there, and so does the disposal of a server. An
+	// entry whose group has no key yet is in it as well.
 	// Mirrors matter.js packages/node/src/behaviors/binding/BindingManager.ts
-	// ServerRecord .groups (:39-40): register and unregister change it when
-	// they are called (:119-141), disposeServer drops a server's when it is
-	// called (:191-195), so a resolution under way on the worker sees an
-	// unregister or a disposal that came in meanwhile (#isRegisteredGroup,
-	// :528-532).
+	// ServerRecord.groups (:39-40, :119-141, :191-195) and #isRegisteredGroup
+	// (:528-532).
 	registered map[regKey]*item
 
 	// state is the worker's; stateMu lets Established read it.
