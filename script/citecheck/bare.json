@@ -333,7 +333,6 @@
   {"file":"dcl/ota.go","noFile":7},
   {"file":"dcl/ota_test.go","noFile":7},
   {"file":"dcl/vendorinfo.go","noFile":18},
-  {"file":"dcl/vendorinfo_parity_matterjs_test.go","noFile":1},
   {"file":"device/airquality_chip_test.go","noFile":1},
   {"file":"device/cluster_features_parity_matterjs_test.go","noFile":5},
   {"file":"device/descriptor_client_list_parity_matterjs_test.go","noFile":3},
