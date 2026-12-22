@@ -26,10 +26,10 @@ import (
 // the device's server-stack sessions with the controller and has the
 // device open a session to the controller from its client stack: the
 // controller's commands then arrive on the session the device opened.
-func controllerOnClientSession(t *testing.T) (p *fabrictest.Pair, ctlAddr exchange.PeerAddress) {
+func controllerOnClientSession(t *testing.T) (site *fabrictest.Site, p *fabrictest.Pair, ctlAddr exchange.PeerAddress) {
 	t.Helper()
 	ctx := parityCtx(t)
-	site := tcpSite(t)
+	site = tcpSite(t)
 	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("l:1"), Name: "l"})
 	if err != nil {
 		t.Fatal(err)
@@ -39,8 +39,44 @@ func controllerOnClientSession(t *testing.T) (p *fabrictest.Pair, ctlAddr exchan
 	}}})
 	fabric := oneFabric(t, p.Device)
 	ctlAddr = exchange.PeerAddress{FabricIndex: fabric.FabricIndex, NodeID: p.Controller.Fabric().RootNodeID}
-	if err := site.Run(ctx, func(ctx context.Context) error {
+	if err := site.Run(ctx, func(context.Context) error {
 		p.Device.Node().Sessions().CloseAllGraceful(time.Now().Add(time.Second))
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	deviceConnects(t, site, p, ctlAddr)
+	if n := len(p.Device.Node().Sessions().Sessions()); n != 0 {
+		t.Fatalf("the device still holds %d server-stack sessions", n)
+	}
+	// The device's server-stack sessions are gone on its side; the
+	// controller learns it from their CloseSession. Wait until the
+	// controller's peer holds no open session but those the device's
+	// client stack opened, so no command below can pick a session the
+	// device already closed (R2-P6-test-3106, N6a-flake-3; a hardening,
+	// the stale window was not seen in 120 probe runs).
+	waitLive(t, "the controller to drop the device's closed server-stack sessions", func() bool {
+		opened := map[datatype.SessionID]bool{}
+		if dp := p.Device.Node().Peers().Get(ctlAddr); dp != nil {
+			for _, s := range dp.Sessions() {
+				opened[s.ID()] = true
+			}
+		}
+		for _, s := range fabrictestseam.PairOf(p).Peer().Sessions() {
+			if !s.IsClosed() && !opened[s.PeerSessionID()] {
+				return false
+			}
+		}
+		return len(opened) > 0
+	})
+	return site, p, ctlAddr
+}
+
+// deviceConnects has the device open a session to the controller at ctlAddr
+// from its client stack.
+func deviceConnects(t *testing.T, site *fabrictest.Site, p *fabrictest.Pair, ctlAddr exchange.PeerAddress) {
+	t.Helper()
+	if err := site.Run(parityCtx(t), func(ctx context.Context) error {
 		pr, err := p.Device.Node().Peers().For(ctlAddr)
 		if err != nil {
 			return err
@@ -66,30 +102,6 @@ func controllerOnClientSession(t *testing.T) (p *fabrictest.Pair, ctlAddr exchan
 	}); err != nil {
 		t.Fatalf("the device's own session to the controller: %v", err)
 	}
-	if n := len(p.Device.Node().Sessions().Sessions()); n != 0 {
-		t.Fatalf("the device still holds %d server-stack sessions", n)
-	}
-	// The device's server-stack sessions are gone on its side; the
-	// controller learns it from their CloseSession. Wait until the
-	// controller's peer holds no open session but those the device's
-	// client stack opened, so no command below can pick a session the
-	// device already closed (R2-P6-test-3106, N6a-flake-3; a hardening,
-	// the stale window was not seen in 120 probe runs).
-	waitLive(t, "the controller to drop the device's closed server-stack sessions", func() bool {
-		opened := map[datatype.SessionID]bool{}
-		if dp := p.Device.Node().Peers().Get(ctlAddr); dp != nil {
-			for _, s := range dp.Sessions() {
-				opened[s.ID()] = true
-			}
-		}
-		for _, s := range fabrictestseam.PairOf(p).Peer().Sessions() {
-			if !s.IsClosed() && !opened[s.PeerSessionID()] {
-				return false
-			}
-		}
-		return len(opened) > 0
-	})
-	return p, ctlAddr
 }
 
 // clientSessionsWith is the device's client-stack sessions with addr.
@@ -120,7 +132,7 @@ func eventuallyNoClientSession(t *testing.T, d *fabrictest.Device, addr exchange
 // R3-2; matter.js closes the invoking session after its exchange).
 func TestCommandOnAClientSessionGetsItsResponse(t *testing.T) {
 	t.Run("RemoveFabric", func(t *testing.T) {
-		p, ctlAddr := controllerOnClientSession(t)
+		_, p, ctlAddr := controllerOnClientSession(t)
 		fabric := oneFabric(t, p.Device)
 		res, err := fabrictest.Invoke(parityCtx(t), p, 0, spec.CustomRequest{Cluster: ocCluster, Command: opcreds.CmdRemoveFabric, Fields: opcreds.RemoveFabricRequest{FabricIndex: fabric.FabricIndex}})
 		if status := nocStatus(t, res, err); status != 0 {
@@ -132,7 +144,7 @@ func TestCommandOnAClientSessionGetsItsResponse(t *testing.T) {
 		eventuallyNoClientSession(t, p.Device, ctlAddr)
 	})
 	t.Run("UpdateNOC", func(t *testing.T) {
-		p, ctlAddr := controllerOnClientSession(t)
+		_, p, ctlAddr := controllerOnClientSession(t)
 		fabric := oneFabric(t, p.Device)
 		if status := updateNOC(t, p, p.Controller.Fabric().FabricID, fabric.NodeID); status != 0 {
 			t.Fatalf("UpdateNOC StatusCode %d, want Ok", status)

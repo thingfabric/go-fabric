@@ -1,0 +1,1046 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+package bridge
+
+// A subscription on a session another stack of the node keeps
+// (foreign_session.go) runs through the bridge's own subscription server:
+// every case here runs a request on a session of the bridge and on one of
+// the other stack and compares what the peer gets and what the bridge keeps.
+// matter.js has one server for every session, whoever opened it
+// (packages/node/src/node/server/InteractionServer.ts:240-268 at effbe2151).
+
+import (
+	"context"
+	"errors"
+	"net"
+	"reflect"
+	"slices"
+	"sync"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"thingfabric.dev/go-fabric/cluster/core"
+	acdef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/tlv"
+	"thingfabric.dev/go-fabric/transport/message"
+)
+
+const (
+	stackOwnID   datatype.SessionID = 10 // the bridge's session of the peer
+	stackOtherID datatype.SessionID = 20 // the other stack's session of the same peer
+	stackPeer    datatype.NodeID    = 0xAAAA
+	stackNode    uint64             = 0x1111
+)
+
+// stackMessage is one message a peer got: its opcode, its payload and the
+// exchange it came on.
+type stackMessage struct {
+	opcode   uint8
+	payload  []byte
+	exchange datatype.ExchangeID
+}
+
+// fakeForeignSession is a session of another stack. Its peer answers
+// every ReportData with answer's status, Success without one.
+type fakeForeignSession struct {
+	id datatype.SessionID
+
+	mu   sync.Mutex
+	d    SessionDescriptor
+	got  []stackMessage
+	next datatype.ExchangeID
+	open int
+	// answer, when set, is the peer's answer to report n (0 the first);
+	// answered false leaves it unanswered.
+	answer func(n int) (status contract.Status, answered bool)
+	// reports counts the ReportData messages.
+	reports int
+	// closed fails every later call, as an exchange layer does once the
+	// session is gone.
+	closed bool
+	// onDescribe, when set, runs after the session was described.
+	onDescribe func()
+	// onSend, when set, runs before a message is taken.
+	onSend func(opcode uint8)
+}
+
+var errFakeSessionClosed = errors.New("test: session closed")
+
+func newFakeForeignSession(id datatype.SessionID, fabric datatype.FabricIndex, node datatype.NodeID, cats ...uint32) *fakeForeignSession {
+	return &fakeForeignSession{id: id, next: 0x500, d: SessionDescriptor{
+		AuthMode: datatype.AuthModeCASE, Fabric: fabric, PeerNodeID: node, PeerCATs: cats, LocalNodeID: datatype.NodeID(stackNode),
+	}}
+}
+
+func (s *fakeForeignSession) ID() datatype.SessionID { return s.id }
+func (s *fakeForeignSession) Descriptor() SessionDescriptor {
+	s.mu.Lock()
+	d, hook := s.d, s.onDescribe
+	s.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	return d
+}
+
+func (*fakeForeignSession) PeerAddr() net.Addr {
+	return &net.UDPAddr{IP: net.IPv6loopback, Port: 5541}
+}
+func (*fakeForeignSession) LargeMessages() bool { return false }
+func (*fakeForeignSession) MaxPayload() int     { return 0 }
+
+func (s *fakeForeignSession) Initiate() (ForeignExchange, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return nil, errFakeSessionClosed
+	}
+	s.next++
+	s.open++
+	return &fakeForeignExchange{s: s, id: s.next}, nil
+}
+
+func (s *fakeForeignSession) messages() []stackMessage {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.got)
+}
+
+func (s *fakeForeignSession) set(fn func(s *fakeForeignSession)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	fn(s)
+}
+
+// fakeForeignExchange is one exchange of a [fakeForeignSession].
+type fakeForeignExchange struct {
+	s  *fakeForeignSession
+	id datatype.ExchangeID
+	n  int // the report sent last
+}
+
+func (x *fakeForeignExchange) ID() datatype.ExchangeID { return x.id }
+
+func (x *fakeForeignExchange) Send(ctx context.Context, opcode uint8, payload []byte, _ ForeignSendOptions) error {
+	x.s.mu.Lock()
+	hook := x.s.onSend
+	x.s.mu.Unlock()
+	if hook != nil {
+		hook(opcode)
+	}
+	x.s.mu.Lock()
+	defer x.s.mu.Unlock()
+	if x.s.closed {
+		return errFakeSessionClosed
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if opcode == im.OpcodeReportData {
+		x.n = x.s.reports
+		x.s.reports++
+	}
+	x.s.got = append(x.s.got, stackMessage{opcode: opcode, payload: slices.Clone(payload), exchange: x.id})
+	return nil
+}
+
+func (x *fakeForeignExchange) Receive(ctx context.Context, timeout time.Duration, abort <-chan struct{}) (opcode uint8, payload []byte, err error) {
+	x.s.mu.Lock()
+	answer, closed := x.s.answer, x.s.closed
+	x.s.mu.Unlock()
+	if closed {
+		return 0, nil, errFakeSessionClosed
+	}
+	status, answered := contract.StatusSuccess, true
+	if answer != nil {
+		status, answered = answer(x.n)
+	}
+	if answered {
+		body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
+		return im.OpcodeStatusResponse, body, err
+	}
+	if timeout == 0 {
+		timeout = 10 * time.Second
+	}
+	select {
+	case <-time.After(timeout):
+		return 0, nil, errors.New("test: no answer")
+	case <-abort:
+		return 0, nil, errors.New("test: aborted")
+	case <-ctx.Done():
+		return 0, nil, ctx.Err()
+	}
+}
+
+func (x *fakeForeignExchange) Close() {
+	x.s.mu.Lock()
+	defer x.s.mu.Unlock()
+	x.s.open--
+}
+
+// stackRig is a started bridge with one session of the peer in each stack.
+type stackRig struct {
+	b      *Bridge
+	mgr    *subscription.Manager
+	acl    *switchableACL
+	conn   *memnet.Conn
+	addr   *net.UDPAddr
+	peer   *channel.Session
+	other  *fakeForeignSession
+	remove func()
+}
+
+// newStackRig serves an OnOff server and an AccessControl server on the
+// root endpoint. The peer holds View on the OnOff cluster of fabric 1.
+func newStackRig(t *testing.T, cfg subscription.Config) *stackRig {
+	t.Helper()
+	b, nw := newStartedBridgeNet(t)
+	r := &stackRig{b: b, acl: &switchableACL{}}
+	r.acl.set(stackView(0x0006))
+	ac, err := core.NewAccessControl(t.Context(), core.AccessControlConfig{Store: &aclStoreFake{entries: []store.ACLEntry{
+		{FabricIndex: 1, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{uint64(stackPeer)}},
+		{FabricIndex: 2, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{0xBEEF}},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustAttachRoot(t, b, []contract.ClusterServer{&countingOnOff{}, ac})
+	b.AttachACLLister(r.acl)
+	if err := b.Reassemble(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var own *channel.Session
+	own, r.peer = identityTestPair(t, stackNode, uint64(stackPeer), 0x10, 0x20)
+	b.AttachSessionLookup(identityTestLookup{
+		sess:    map[datatype.SessionID]*channel.Session{stackOwnID: own},
+		fabric:  map[datatype.SessionID]uint8{stackOwnID: 1},
+		subject: map[datatype.SessionID]uint64{stackOwnID: uint64(stackPeer)},
+	})
+	r.mgr = subscription.NewManager(cfg, nil)
+	if err := b.AttachSubscriptionManager(r.mgr); err != nil && !errors.Is(err, ErrRequiredPortFixed) {
+		t.Fatal(err)
+	}
+	r.conn, r.addr = openPeerSocket(t, nw)
+	r.other = newFakeForeignSession(stackOtherID, 1, stackPeer)
+	if r.remove, err = b.AddForeignSession(r.other); err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// stackView grants the peer View on clusters of fabric 1.
+func stackView(clusters ...datatype.ClusterID) contract.ACLEntry {
+	e := contract.ACLEntry{FabricIndex: 1, Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{uint64(stackPeer)}}
+	for _, c := range clusters {
+		e.Targets = append(e.Targets, contract.ACLTarget{Cluster: &c})
+	}
+	return e
+}
+
+func stackPath(cluster datatype.ClusterID, attribute datatype.AttributeID) im.ConcreteAttributePath {
+	return im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Cluster: cluster, Attribute: attribute}
+}
+
+// subscribe sends payload as a SubscribeRequest on the bridge's session or
+// on the other stack's and returns what the peer got until the request was
+// served, every report answered Success.
+func (r *stackRig) subscribe(t *testing.T, onOther bool, payload []byte) []stackMessage {
+	t.Helper()
+	if onOther {
+		before := len(r.other.messages())
+		x, err := r.other.Initiate()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = r.b.ServeSubscribe(t.Context(), stackOtherID, x, payload)
+		x.Close()
+		return r.other.messages()[before:]
+	}
+	hdr := &message.Header{SessionID: stackOwnID, MessageCounter: 201}
+	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 77, Initiator: true}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = r.b.handleIMOpcode(t.Context(), r.addr, hdr, proto, payload)
+	}()
+	var got []stackMessage
+	for {
+		synctest.Wait()
+		served := false
+		select {
+		case <-done:
+			served = true
+		default:
+		}
+		buf := make([]byte, 2048)
+		_ = r.conn.SetReadDeadline(time.Now().Add(time.Millisecond))
+		n, _, err := r.conn.ReadFromUDP(buf)
+		if err != nil {
+			if served {
+				return got
+			}
+			continue
+		}
+		hdr, hl, err := message.UnmarshalHeader(buf[:n])
+		if err != nil {
+			t.Fatal(err)
+		}
+		plain, _, err := r.peer.Decrypt(&hdr, buf[hl:n])
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, pl, err := message.UnmarshalProtocolHeader(plain)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, stackMessage{opcode: p.Opcode, payload: plain[pl:], exchange: p.ExchangeID})
+		if p.Opcode == im.OpcodeReportData {
+			r.b.signalStatusResponseRX(stackOwnID, p.ExchangeID, p.Initiator, contract.StatusSuccess)
+		}
+	}
+}
+
+func subscribePayload(t *testing.T, req im.SubscribeRequest) []byte {
+	t.Helper()
+	enc := tlv.NewEncoder()
+	req.MarshalTLV(enc)
+	body, err := enc.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
+// refusal is the status of the StatusResponse that is all the peer got.
+func refusal(t *testing.T, got []stackMessage) contract.Status {
+	t.Helper()
+	if len(got) != 1 || got[0].opcode != im.OpcodeStatusResponse {
+		t.Fatalf("the peer got %+v, want one StatusResponse", got)
+	}
+	sr, err := im.UnmarshalStatusResponseTLV(tlv.NewDecoder(got[0].payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sr.Status
+}
+
+// established decodes the priming report and the SubscribeResponse that are
+// all the peer got.
+func established(t *testing.T, got []stackMessage) (*im.ReportData, im.SubscribeResponse) {
+	t.Helper()
+	if len(got) != 2 || got[0].opcode != im.OpcodeReportData || got[1].opcode != im.OpcodeSubscribeResponse {
+		t.Fatalf("the peer got %+v, want one ReportData and the SubscribeResponse", got)
+	}
+	if got[0].exchange != got[1].exchange {
+		t.Fatalf("the answers went out on exchanges %d and %d, want the request's", got[0].exchange, got[1].exchange)
+	}
+	rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(got[0].payload), attributeValueReader, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := im.UnmarshalSubscribeResponseTLV(tlv.NewDecoder(got[1].payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &rd, resp
+}
+
+// onBothStacks runs body once per stack, each on a rig of its own.
+func onBothStacks(t *testing.T, cfg subscription.Config, body func(t *testing.T, r *stackRig, onOther bool)) {
+	t.Helper()
+	for _, onOther := range []bool{false, true} {
+		name := "a session of the bridge"
+		if onOther {
+			name = "a session of the other stack"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) { body(t, newStackRig(t, cfg), onOther) })
+		})
+	}
+}
+
+// TestSubscribeGatesOnEitherStack: every refusal of a SubscribeRequest, in
+// the order the bridge asks them, comes with the same status and the same
+// side effects on both stacks. The peer holds one subscription on each
+// session before: a KeepSubscriptions=false request ends both or neither,
+// whichever session it came on (InteractionServer.ts:657-675 at effbe2151
+// walks every session of the peer).
+func TestSubscribeGatesOnEitherStack(t *testing.T) {
+	t.Parallel()
+	good := stackPath(0x0006, 0)
+	tooMany := slices.Repeat([]im.ConcreteAttributePath{good}, im.MaxReadPaths+1)
+	for _, tc := range []struct {
+		name     string
+		payload  func(t *testing.T) []byte
+		prepare  func(r *stackRig, id datatype.SessionID)
+		want     contract.Status
+		tornDown bool
+	}{
+		{name: "a request that does not decode", payload: func(*testing.T) []byte { return []byte{0x15, 0x24} }, want: contract.StatusFailure},
+		{name: "over the path ceiling", payload: func(t *testing.T) []byte {
+			t.Helper()
+			return subscribePayload(t, im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: tooMany})
+		}, want: contract.StatusPathsExhausted},
+		{name: "every chunk wait of the session taken", payload: func(t *testing.T) []byte {
+			t.Helper()
+			return subscribePayload(t, im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{good}})
+		}, prepare: func(r *stackRig, id datatype.SessionID) {
+			for range maxChunkWaitsPerSession {
+				r.b.claimChunkWait(context.Background(), id, true)
+			}
+		}, want: contract.StatusBusy},
+		{name: "no path", payload: func(t *testing.T) []byte {
+			t.Helper()
+			return subscribePayload(t, im.SubscribeRequest{MaxIntervalCeiling: 60})
+		}, want: contract.StatusInvalidAction, tornDown: true},
+		{name: "an illegal path", payload: func(t *testing.T) []byte {
+			t.Helper()
+			return subscribePayload(t, im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{{HasEndpoint: true, HasAttribute: true}}})
+		}, want: contract.StatusInvalidAction, tornDown: true},
+		{name: "an inverted cadence", payload: func(t *testing.T) []byte {
+			t.Helper()
+			return subscribePayload(t, im.SubscribeRequest{MinIntervalFloor: 90, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{good}})
+		}, want: contract.StatusInvalidAction, tornDown: true},
+		{name: "a path the subject may not read", payload: func(t *testing.T) []byte {
+			t.Helper()
+			return subscribePayload(t, im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}})
+		}, want: contract.StatusInvalidAction, tornDown: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			onBothStacks(t, subscription.Config{}, func(t *testing.T, r *stackRig, onOther bool) {
+				t.Helper()
+				for _, id := range []datatype.SessionID{stackOwnID, stackOtherID} {
+					if _, err := r.mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: stackPeer, SessionID: id, MaxIntervalCeiling: 60, KeepSubscriptions: true, AttributePaths: []im.ConcreteAttributePath{good}}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				id := stackOwnID
+				if onOther {
+					id = stackOtherID
+				}
+				if tc.prepare != nil {
+					tc.prepare(r, id)
+				}
+				if got := refusal(t, r.subscribe(t, onOther, tc.payload(t))); got != tc.want {
+					t.Errorf("answered %s, want %s", got, tc.want)
+				}
+				want := 2
+				if tc.tornDown {
+					want = 0
+				}
+				if n := r.mgr.Active(); n != want {
+					t.Errorf("%d subscriptions after the refusal, want %d", n, want)
+				}
+			})
+		})
+	}
+}
+
+// TestSubscribeQuotaOnEitherStack: a fabric at its quota makes room for a
+// request that reads something and refuses one that reads nothing without
+// ending anybody's subscription.
+func TestSubscribeQuotaOnEitherStack(t *testing.T) {
+	t.Parallel()
+	fill := func(t *testing.T, r *stackRig) uint32 {
+		t.Helper()
+		sub, err := r.mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: 0xCCCC, SessionID: 30, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{stackPath(0x0006, 0)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sub.ID
+	}
+	t.Run("a readable path", func(t *testing.T) {
+		t.Parallel()
+		onBothStacks(t, subscription.Config{MaxSubscriptionsPerFabric: 1}, func(t *testing.T, r *stackRig, onOther bool) {
+			t.Helper()
+			oldest := fill(t, r)
+			_, resp := established(t, r.subscribe(t, onOther, subscribePayload(t, im.SubscribeRequest{KeepSubscriptions: true, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{stackPath(0x0006, 0)}})))
+			if _, err := r.mgr.Get(oldest); err == nil {
+				t.Error("the oldest subscription is still there")
+			}
+			if _, err := r.mgr.Get(resp.SubscriptionID); err != nil || r.mgr.Active() != 1 {
+				t.Errorf("subscription %d: %v; %d active, want 1", resp.SubscriptionID, err, r.mgr.Active())
+			}
+		})
+	})
+	t.Run("no readable path", func(t *testing.T) {
+		t.Parallel()
+		onBothStacks(t, subscription.Config{MaxSubscriptionsPerFabric: 1}, func(t *testing.T, r *stackRig, onOther bool) {
+			t.Helper()
+			oldest := fill(t, r)
+			if got := refusal(t, r.subscribe(t, onOther, subscribePayload(t, im.SubscribeRequest{KeepSubscriptions: true, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}}))); got != contract.StatusInvalidAction {
+				t.Errorf("answered %s, want INVALID_ACTION", got)
+			}
+			if _, err := r.mgr.Get(oldest); err != nil {
+				t.Error("a subject that may read nothing ended another's subscription")
+			}
+		})
+	})
+}
+
+// TestPrimingContentOnEitherStack: the same request primes the same reports
+// on both stacks: the subject's grant decides what a wildcard shows, and a
+// fabric-filtered read of a fabric-scoped list shows the peer's fabric only.
+func TestPrimingContentOnEitherStack(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		grant contract.ACLEntry
+		paths []im.ConcreteAttributePath
+		check func(t *testing.T, rd *im.ReportData)
+	}{
+		{"View on one cluster, a wildcard", stackView(0x0006), []im.ConcreteAttributePath{{}}, func(t *testing.T, rd *im.ReportData) {
+			t.Helper()
+			for _, rep := range rd.Reports {
+				if rep.Path.Cluster != 0x0006 {
+					t.Errorf("a report of cluster %#x, on which the subject holds nothing", rep.Path.Cluster)
+				}
+			}
+			if len(rd.Reports) == 0 {
+				t.Error("no report of the cluster the subject may read")
+			}
+		}},
+		{"the ACL, fabric-filtered", func() contract.ACLEntry {
+			e := stackView()
+			e.Privilege = datatype.PrivilegeAdminister
+			return e
+		}(), []im.ConcreteAttributePath{accessControlACLPath()}, func(t *testing.T, rd *im.ReportData) {
+			t.Helper()
+			if len(rd.Reports) != 1 || rd.Reports[0].IsStatus {
+				t.Fatalf("reports %+v, want the ACL", rd.Reports)
+			}
+			if acl, ok := rd.Reports[0].Value.Value.([]acdef.AccessControlEntryStruct); !ok || len(acl) != 1 || acl[0].FabricIndex != 1 {
+				t.Errorf("ACL %+v, want fabric 1's one entry", rd.Reports[0].Value.Value)
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				r := newStackRig(t, subscription.Config{})
+				r.acl.set(tc.grant)
+				req := subscribePayload(t, im.SubscribeRequest{KeepSubscriptions: true, FabricFiltered: true, MaxIntervalCeiling: 60, AttributeRequests: tc.paths})
+				own, _ := established(t, r.subscribe(t, false, req))
+				other, _ := established(t, r.subscribe(t, true, req))
+				tc.check(t, other)
+				own.SubscriptionID, other.SubscriptionID = 0, 0
+				if !reflect.DeepEqual(own, other) {
+					t.Errorf("primed on the bridge's session\n%+v\nand on the other stack's\n%+v", own, other)
+				}
+			})
+		})
+	}
+}
+
+// subscribeOther establishes a subscription on the other stack's session to
+// the OnOff attribute and returns it.
+func (r *stackRig) subscribeOther(t *testing.T) *subscription.Subscription {
+	t.Helper()
+	_, resp := established(t, r.subscribe(t, true, subscribePayload(t, im.SubscribeRequest{KeepSubscriptions: true, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{stackPath(0x0006, 0)}})))
+	sub, err := r.mgr.Get(resp.SubscriptionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sub.CurrentSessionID() != stackOtherID {
+		t.Fatalf("the subscription reports on session %d, want %d", sub.CurrentSessionID(), stackOtherID)
+	}
+	raw, _ := r.b.reports.loadTarget(sub.ID)
+	target, _ := raw.(subTarget)
+	if kept, ok := target.src.(*foreignRoute); !ok || kept.exchange != nil {
+		t.Fatalf("the subscription keeps the route %#v, want the session's without the request's exchange", target.src)
+	}
+	return sub
+}
+
+// change marks the OnOff attribute changed and runs one pass of the engine.
+func (r *stackRig) change(at time.Duration) {
+	r.mgr.OnAttributeChanged(stackPath(0x0006, 0))
+	subscriptionseam.Of(r.mgr).Tick(context.Background(), time.Now().Add(at))
+}
+
+// TestReportsOnTheOtherStacksSession: each report opens an exchange of its
+// own on the session and closes it; the peer's answer settles it — Success
+// keeps the subscription, another status ends it, three reports without an
+// answer end it and leave the session
+// (packages/node/src/node/server/ServerSubscription.ts:563-610, :976-988 at
+// effbe2151).
+func TestReportsOnTheOtherStacksSession(t *testing.T) {
+	t.Parallel()
+	t.Run("answered", func(t *testing.T) {
+		t.Parallel()
+		inBubble(t, func(t *testing.T) {
+			r := newStackRig(t, subscription.Config{})
+			sub := r.subscribeOther(t)
+			before := len(r.other.messages())
+			r.change(time.Second)
+			r.change(2 * time.Second)
+			got := r.other.messages()[before:]
+			if len(got) != 2 || got[0].exchange == got[1].exchange || got[0].opcode != im.OpcodeReportData {
+				t.Fatalf("two changes went out as %+v, want two reports on two exchanges", got)
+			}
+			if sub.IsClosed() || r.other.open != 0 {
+				t.Fatalf("closed %v, %d exchanges open; want an open subscription and none", sub.IsClosed(), r.other.open)
+			}
+		})
+	})
+	t.Run("a keep-alive", func(t *testing.T) {
+		t.Parallel()
+		inBubble(t, func(t *testing.T) {
+			r := newStackRig(t, subscription.Config{})
+			sub := r.subscribeOther(t)
+			before := len(r.other.messages())
+			subscriptionseam.Of(r.mgr).Tick(context.Background(), time.Now().Add(sub.SendInterval()+time.Second))
+			if got := r.other.messages()[before:]; len(got) != 1 || got[0].opcode != im.OpcodeReportData {
+				t.Fatalf("the send interval's end brought %+v, want one empty report", got)
+			}
+		})
+	})
+	t.Run("refused", func(t *testing.T) {
+		t.Parallel()
+		inBubble(t, func(t *testing.T) {
+			r := newStackRig(t, subscription.Config{})
+			sub := r.subscribeOther(t)
+			r.other.set(func(s *fakeForeignSession) {
+				s.answer = func(int) (contract.Status, bool) { return contract.StatusInvalidSubscription, true }
+			})
+			r.change(time.Second)
+			if !sub.IsClosed() {
+				t.Fatal("the subscription outlived the peer's INVALID_SUBSCRIPTION")
+			}
+		})
+	})
+	t.Run("unanswered three times", func(t *testing.T) {
+		t.Parallel()
+		inBubble(t, func(t *testing.T) {
+			r := newStackRig(t, subscription.Config{})
+			sub := r.subscribeOther(t)
+			r.other.set(func(s *fakeForeignSession) {
+				s.answer = func(int) (contract.Status, bool) { return 0, false }
+			})
+			for i := 1; i <= sendErrorRetryLimit; i++ {
+				r.change(time.Duration(i) * time.Minute)
+				if sub.IsClosed() {
+					t.Fatalf("closed after %d unanswered reports", i)
+				}
+			}
+			r.change(5 * time.Minute)
+			if !sub.IsClosed() {
+				t.Fatal("still open after three unanswered reports")
+			}
+			if r.b.routes.foreignSession(stackOtherID) == nil {
+				t.Fatal("the unanswered reports ended the session")
+			}
+		})
+	})
+	t.Run("given up by the engine's stop", func(t *testing.T) {
+		t.Parallel()
+		inBubble(t, func(t *testing.T) {
+			r := newStackRig(t, subscription.Config{})
+			sub := r.subscribeOther(t)
+			r.other.set(func(s *fakeForeignSession) {
+				s.answer = func(int) (contract.Status, bool) { return 0, false }
+			})
+			ctx, stop := context.WithCancel(t.Context())
+			reported := make(chan struct{})
+			go func() {
+				defer close(reported)
+				r.mgr.OnAttributeChanged(stackPath(0x0006, 0))
+				subscriptionseam.Of(r.mgr).Tick(ctx, time.Now().Add(time.Second))
+			}()
+			synctest.Wait()
+			stop()
+			<-reported
+			// No verdict on the peer: nothing counted, the change owed again.
+			if _, counted := r.b.reports.sendErrorCountMap().Load(sub.ID); counted || sub.IsClosed() {
+				t.Fatalf("a report given up counted as failed (%v), closed %v", counted, sub.IsClosed())
+			}
+			before := len(r.other.messages())
+			r.other.set(func(s *fakeForeignSession) { s.answer = nil })
+			subscriptionseam.Of(r.mgr).Tick(t.Context(), time.Now().Add(sub.SendInterval()+time.Minute))
+			after := r.other.messages()[before:]
+			if len(after) != 1 {
+				t.Fatalf("%d reports after, want one", len(after))
+			}
+			rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(after[0].payload), attributeValueReader, nil)
+			if err != nil || len(rd.Reports) != 1 {
+				t.Fatalf("the next report is %+v, %v; want the change again", rd, err)
+			}
+		})
+	})
+	t.Run("the grant removed", func(t *testing.T) {
+		t.Parallel()
+		inBubble(t, func(t *testing.T) {
+			r := newStackRig(t, subscription.Config{})
+			sub := r.subscribeOther(t)
+			before := len(r.other.messages())
+			r.acl.set(otherAdminEntry(0xA0AD))
+			r.change(time.Second)
+			r.change(2 * time.Second)
+			if !sub.IsClosed() {
+				t.Fatal("the subscription outlived its subject's last grant")
+			}
+			for _, m := range r.other.messages()[before:] {
+				rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(m.payload), attributeValueReader, nil)
+				if err != nil || len(rd.Reports) != 0 {
+					t.Fatalf("a report after the grant went: %+v, %v", rd, err)
+				}
+			}
+		})
+	})
+}
+
+// TestForeignSessionEnd: the subscriptions of a session of the other
+// stack close with it, a report under way is given up without a verdict on
+// the peer, nothing is sent after, and the id is free for another session.
+func TestForeignSessionEnd(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newStackRig(t, subscription.Config{})
+		sub := r.subscribeOther(t)
+		r.other.set(func(s *fakeForeignSession) {
+			s.answer = func(int) (contract.Status, bool) { return 0, false }
+		})
+		reported := make(chan struct{})
+		go func() {
+			defer close(reported)
+			r.change(time.Second)
+		}()
+		synctest.Wait() // the report waits for its answer
+		start := time.Now()
+		r.remove()
+		<-reported
+		if waited := time.Since(start); waited != 0 {
+			t.Errorf("the report waited %s past its session's end", waited)
+		}
+		if !sub.IsClosed() || r.mgr.Active() != 0 {
+			t.Fatalf("closed %v, %d active after the session's end", sub.IsClosed(), r.mgr.Active())
+		}
+		if _, ok := r.b.reports.loadTarget(sub.ID); ok {
+			t.Error("the subscription's route outlived it")
+		}
+		after := len(r.other.messages())
+		r.change(time.Minute)
+		if n := len(r.other.messages()); n != after {
+			t.Errorf("%d messages after the session's end", n-after)
+		}
+		if d, known := r.b.describeSession(stackOtherID); known {
+			t.Errorf("the session is still described: %+v", d)
+		}
+		if _, err := r.b.AddForeignSession(newFakeForeignSession(stackOtherID, 1, 0xDDDD)); err != nil {
+			t.Errorf("the id is not free: %v", err)
+		}
+		r.remove() // a second end, after another session took the id
+		if r.b.routes.foreignSession(stackOtherID) == nil {
+			t.Error("a session's second end took the session that has its id now")
+		}
+	})
+}
+
+// TestForeignSessionRefused: a session without a CASE subject is not
+// added; one that lost its subject, an id both stacks know, and a session
+// the bridge was not told of have none, so no request on them is admitted.
+func TestForeignSessionRefused(t *testing.T) {
+	t.Parallel()
+	good := im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{stackPath(0x0006, 0)}}
+	inBubble(t, func(t *testing.T) {
+		r := newStackRig(t, subscription.Config{})
+		for name, d := range map[string]SessionDescriptor{
+			"PASE":                {AuthMode: datatype.AuthModePASE, Fabric: 1, PeerNodeID: stackPeer},
+			"no auth mode":        {Fabric: 1, PeerNodeID: stackPeer},
+			"no fabric":           {AuthMode: datatype.AuthModeCASE, PeerNodeID: stackPeer},
+			"unresolvable fabric": {AuthMode: datatype.AuthModeCASE, Fabric: 0xFF, PeerNodeID: stackPeer},
+			"no peer node":        {AuthMode: datatype.AuthModeCASE, Fabric: 1},
+		} {
+			s := newFakeForeignSession(21, 1, stackPeer)
+			s.d = d
+			if _, err := r.b.AddForeignSession(s); !errors.Is(err, ErrForeignSessionSubject) {
+				t.Errorf("%s: %v, want ErrForeignSessionSubject", name, err)
+			}
+			// The same descriptor on a session added before gives no subject.
+			r.other.set(func(o *fakeForeignSession) { o.d = d })
+			if got := refusal(t, r.subscribe(t, true, subscribePayload(t, good))); got != contract.StatusInvalidAction {
+				t.Errorf("%s: a request was answered %s, want INVALID_ACTION", name, got)
+			}
+			if n := r.mgr.Active(); n != 0 {
+				t.Errorf("%s: %d subscriptions", name, n)
+			}
+		}
+		if _, err := r.b.AddForeignSession(newFakeForeignSession(stackOwnID, 1, stackPeer)); !errors.Is(err, ErrForeignSessionID) {
+			t.Errorf("the id of a session of the bridge: %v, want ErrForeignSessionID", err)
+		}
+		if _, err := r.b.AddForeignSession(newFakeForeignSession(stackOtherID, 1, stackPeer)); !errors.Is(err, ErrForeignSessionID) {
+			t.Errorf("the id of another session of the stack: %v, want ErrForeignSessionID", err)
+		}
+
+		// An id both stacks know, however it came about, has no subject.
+		r.b.routes.addForeign(stackOwnID, &foreignRoute{session: newFakeForeignSession(stackOwnID, 1, stackPeer)})
+		if s := r.b.sessionSubject(stackOwnID, true); !reflect.DeepEqual(s, contract.Subject{}) {
+			t.Errorf("an id of two sessions has the subject %+v", s)
+		}
+
+		stray := newFakeForeignSession(40, 1, stackPeer)
+		x, _ := stray.Initiate()
+		if err := r.b.ServeSubscribe(t.Context(), 40, x, subscribePayload(t, good)); !errors.Is(err, ErrForeignSessionUnknown) {
+			t.Errorf("a request on an unknown session: %v", err)
+		}
+		if got := refusal(t, stray.messages()); got != contract.StatusUnsupportedAccess {
+			t.Errorf("a request on an unknown session was answered %s", got)
+		}
+	})
+}
+
+// TestSupersessionAcrossStacks: a subscription follows its subscriber to a
+// newer session of either stack and reports there from then on, keeping its
+// id; the older session stays. A newer session that is gone already takes
+// nothing: the subscription closes. Mirrors matter.js
+// packages/node/src/node/server/ServerSubscription.ts:819-834 at effbe2151
+// (#follow, for a session of either role).
+func TestSupersessionAcrossStacks(t *testing.T) {
+	t.Parallel()
+	readOwn := func(t *testing.T, r *stackRig) uint8 {
+		t.Helper()
+		_ = r.conn.SetReadDeadline(time.Now().Add(time.Millisecond))
+		buf := make([]byte, 2048)
+		n, _, err := r.conn.ReadFromUDP(buf)
+		if err != nil {
+			t.Fatalf("nothing arrived on the bridge's session: %v", err)
+		}
+		hdr, hl, err := message.UnmarshalHeader(buf[:n])
+		if err != nil {
+			t.Fatal(err)
+		}
+		plain, _, err := r.peer.Decrypt(&hdr, buf[hl:n])
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, _, err := message.UnmarshalProtocolHeader(plain)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.b.signalStatusResponseRX(stackOwnID, p.ExchangeID, p.Initiator, contract.StatusSuccess)
+		return p.Opcode
+	}
+	t.Run("from the other stack to the bridge", func(t *testing.T) {
+		t.Parallel()
+		inBubble(t, func(t *testing.T) {
+			r := newStackRig(t, subscription.Config{})
+			sub := r.subscribeOther(t)
+			r.b.routes.storePeer(stackOwnID, r.addr)
+			r.b.SessionSuperseded(stackOtherID, stackOwnID)
+			before := len(r.other.messages())
+			reported := make(chan struct{})
+			go func() { defer close(reported); r.change(time.Second) }()
+			synctest.Wait()
+			if op := readOwn(t, r); op != im.OpcodeReportData {
+				t.Fatalf("opcode %#x, want ReportData", op)
+			}
+			<-reported
+			if sub.IsClosed() || len(r.other.messages()) != before {
+				t.Fatalf("closed %v, %d messages on the session it left", sub.IsClosed(), len(r.other.messages())-before)
+			}
+			r.remove() // the older session's end does not reach it
+			if sub.IsClosed() {
+				t.Fatal("the end of the session it left closed the subscription")
+			}
+		})
+	})
+	t.Run("to a session of the bridge its peer is silent on", func(t *testing.T) {
+		t.Parallel()
+		inBubble(t, func(t *testing.T) {
+			r := newStackRig(t, subscription.Config{})
+			sub := r.subscribeOther(t)
+			r.b.SessionSuperseded(stackOtherID, stackOwnID)
+			raw, _ := r.b.reports.loadTarget(sub.ID)
+			target, _ := raw.(subTarget)
+			if target.sessionID != stackOwnID || target.src == nil || target.src.String() != r.other.PeerAddr().String() {
+				t.Fatalf("routed on session %d to %v, want session %d at the address the peer had", target.sessionID, target.src, stackOwnID)
+			}
+		})
+	})
+	t.Run("from the bridge to the other stack", func(t *testing.T) {
+		t.Parallel()
+		inBubble(t, func(t *testing.T) {
+			r := newStackRig(t, subscription.Config{})
+			_, resp := established(t, r.subscribe(t, false, subscribePayload(t, im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{stackPath(0x0006, 0)}})))
+			r.b.SessionSuperseded(stackOwnID, stackOtherID)
+			r.change(time.Second)
+			got := r.other.messages()
+			if len(got) != 1 || got[0].opcode != im.OpcodeReportData {
+				t.Fatalf("the newer session got %+v, want the report", got)
+			}
+			if sub, err := r.mgr.Get(resp.SubscriptionID); err != nil || sub.CurrentSessionID() != stackOtherID {
+				t.Fatalf("subscription %d: %v", resp.SubscriptionID, err)
+			}
+		})
+	})
+	t.Run("to a session that is gone", func(t *testing.T) {
+		t.Parallel()
+		inBubble(t, func(t *testing.T) {
+			r := newStackRig(t, subscription.Config{})
+			_, resp := established(t, r.subscribe(t, false, subscribePayload(t, im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{stackPath(0x0006, 0)}})))
+			r.remove()
+			r.b.SessionSuperseded(stackOwnID, stackOtherID)
+			if _, err := r.mgr.Get(resp.SubscriptionID); err == nil {
+				t.Fatal("the subscription stayed on a session that is gone")
+			}
+		})
+	})
+	t.Run("not to another subject", func(t *testing.T) {
+		t.Parallel()
+		inBubble(t, func(t *testing.T) {
+			r := newStackRig(t, subscription.Config{})
+			sub := r.subscribeOther(t)
+			if _, err := r.b.AddForeignSession(newFakeForeignSession(22, 2, stackPeer)); err != nil {
+				t.Fatal(err)
+			}
+			r.b.SessionSuperseded(stackOtherID, 22)
+			if sub.CurrentSessionID() != stackOtherID || sub.IsClosed() {
+				t.Fatalf("on session %d, closed %v; want it left where it was", sub.CurrentSessionID(), sub.IsClosed())
+			}
+		})
+	})
+}
+
+// TestPersistOnTheOtherStacksSession: a subscription on the other stack's
+// session is recorded once, by id, fabric and peer node, as every other
+// (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:134-162
+// at effbe2151); the record outlives the session, and with persistence off
+// there is none.
+func TestPersistOnTheOtherStacksSession(t *testing.T) {
+	t.Parallel()
+	for _, on := range []bool{true, false} {
+		t.Run(map[bool]string{true: "on", false: "off"}[on], func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				r := newStackRig(t, subscription.Config{})
+				st := newMemSubscriptionStore()
+				r.b.AttachSubscriptionStore(st)
+				r.b.SetSubscriptionPersistence(on)
+				sub := r.subscribeOther(t)
+				r.remove()
+				st.mu.Lock()
+				defer st.mu.Unlock()
+				if !on {
+					if len(st.rows) != 0 {
+						t.Fatalf("%d records with persistence off", len(st.rows))
+					}
+					return
+				}
+				row, ok := st.rows[sub.ID]
+				if len(st.rows) != 1 || !ok || row.fabric != 1 || row.node != stackPeer {
+					t.Fatalf("records %+v, want one of subscription %d on fabric 1 for node %#x", st.rows, sub.ID, stackPeer)
+				}
+			})
+		})
+	}
+}
+
+// TestForeignSessionEndsWhilePriming: a session that ends at any point of
+// the priming leaves no subscription, no route and no chunk wait behind.
+func TestForeignSessionEndsWhilePriming(t *testing.T) {
+	t.Parallel()
+	for _, at := range []uint8{im.OpcodeReportData, im.OpcodeSubscribeResponse} {
+		t.Run(map[uint8]string{im.OpcodeReportData: "at the report", im.OpcodeSubscribeResponse: "at the response"}[at], func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				r := newStackRig(t, subscription.Config{})
+				ended := make(chan struct{})
+				r.other.set(func(s *fakeForeignSession) {
+					var once sync.Once
+					s.onSend = func(opcode uint8) {
+						if opcode != at {
+							return
+						}
+						once.Do(func() {
+							go func() {
+								defer close(ended)
+								r.remove()
+								r.other.set(func(s *fakeForeignSession) { s.closed = true })
+							}()
+						})
+					}
+				})
+				r.subscribe(t, true, subscribePayload(t, im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{stackPath(0x0006, 0)}}))
+				<-ended
+				synctest.Wait()
+				if n := r.mgr.Active(); n != 0 {
+					t.Errorf("%d subscriptions on a session that is gone", n)
+				}
+				for range maxChunkWaitsPerSession {
+					if _, ok := r.b.claimChunkWait(t.Context(), stackOtherID, true); !ok {
+						t.Fatal("a chunk wait of the session was never given back")
+					}
+				}
+			})
+		})
+	}
+}
+
+// TestForeignSessionEndsWhileARequestIsAdmitted: a session that ends
+// between the request's lookup and its admission — at each read of its
+// descriptor in turn — admits nothing: the subscription is taken back, no
+// report goes out, and the end does not have to be noticed by a failed send.
+func TestForeignSessionEndsWhileARequestIsAdmitted(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		for at := 1; ; at++ {
+			r := newStackRig(t, subscription.Config{})
+			calls := 0
+			r.other.set(func(s *fakeForeignSession) {
+				s.onDescribe = func() {
+					calls++
+					if calls == at {
+						r.remove()
+					}
+				}
+			})
+			got := r.subscribe(t, true, subscribePayload(t, im.SubscribeRequest{KeepSubscriptions: true, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{stackPath(0x0006, 0)}}))
+			if calls < at {
+				if at < 3 {
+					t.Fatalf("the session was described %d times: the test shows nothing", calls)
+				}
+				return // every read before the priming was tried
+			}
+			if n := r.mgr.Active(); n != 0 {
+				t.Fatalf("gone at read %d: %d subscriptions", at, n)
+			}
+			refusal(t, got)
+		}
+	})
+}
+
+// TestStopDuringAReportOnTheOtherStacksSession: the bridge's Stop does not
+// wait out the peer's answer to a report on a session of the other stack.
+func TestStopDuringAReportOnTheOtherStacksSession(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newStackRig(t, subscription.Config{})
+		r.subscribeOther(t)
+		r.other.set(func(s *fakeForeignSession) {
+			s.answer = func(int) (contract.Status, bool) { return 0, false }
+		})
+		reported := make(chan struct{})
+		go func() { defer close(reported); r.change(time.Second) }()
+		synctest.Wait()
+		if err := r.b.Stop(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-reported:
+		case <-time.After(time.Second):
+			t.Fatal("the report outlived the bridge's Stop")
+		}
+	})
+}

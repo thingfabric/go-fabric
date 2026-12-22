@@ -225,8 +225,8 @@ func (s *ThermostatServer) currentOccupancyWrittenLocked(direct []datatype.Attri
 }
 
 // clearActivePresetAfterSet ends the active preset for the setpoints in
-// direct, those a SetAttributes named; what the reconcile moved beside them
-// is not among them. Mirrors matter.js
+// direct, those a SetAttributes named, and only for one of the occupancy in
+// effect; what the reconcile moved beside them is not among them. Mirrors matter.js
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:748-773 at
 // effbe2151 (#leavePresetOnSetpointWrite skips a value
 // #noteReconciledSetpoints recorded, :1431-1466).

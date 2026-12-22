@@ -39,6 +39,8 @@ import (
 // tells them apart). Session 0 is the unsecured session, which carries no
 // IM ([Bridge.sessionSubject]); review II, R2-P6-doc-0515.
 type subTarget struct {
+	// src is where the peer is reached; a *foreignRoute when another
+	// stack of the node keeps the session (foreign_session.go).
 	src                 net.Addr
 	hasPeerSourceNodeID bool
 	peerSourceNodeID    datatype.NodeID
@@ -1298,6 +1300,9 @@ func (b *Bridge) sendReportChunksNotify(target subTarget, report im.ReportData, 
 // [Bridge.awaitFlushedReport], which disarms it. A failed send disarms
 // it here.
 func (b *Bridge) sendInitiatedReportArmed(target subTarget, report im.ReportData, arm bool) (counters []datatype.MessageCounter, exchangeID datatype.ExchangeID, wait <-chan statusAnswer, err error) {
+	if r, ok := target.src.(*foreignRoute); ok {
+		return b.sendForeignReport(r, target, report, arm)
+	}
 	freshExchangeID := b.nextOutboundExchangeID()
 	freshTarget := target
 	freshTarget.exchangeID = freshExchangeID

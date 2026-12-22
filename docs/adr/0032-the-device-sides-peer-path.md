@@ -211,3 +211,55 @@ servers — `camera.PeerConnector.ConnectPeer`
 (`cluster/core/ota_software_update_requestor.go`) — which the node
 implements over its peer path (`node/peer_path.go`). The Context paragraph keeps
 its wording as the history of the decision.
+
+## Amendment of 2026-12-22 — one session-id space, and a subscription on either stack
+
+The two points this ADR left open for the subscription are closed; two
+exchange layers remain.
+
+**One id space.** A node's client stacks take their local session ids from
+the bridge's session table: `operational.Manager.AllocateStake` reserves one
+for a handshake, `Manager.HoldStake` keeps it for the session, and its close
+gives it back (`exchange.Config.Table`, implemented in
+`node/client_sessions.go`). A session id names one session of the node, on
+the wire, in the logs and in the subscription manager. Of the alternatives, a
+second name for the foreign session would give one session two ids, and an
+opaque key in `im/subscription` would be a public break taken back at the
+single session layer.
+
+**One subscription server.** A SubscribeRequest on a session the node opened
+goes to `bridge.Bridge.ServeSubscribe` as it arrived and runs through the
+bridge's own Interaction Model entry: the same refusals in the same order,
+the same subject rules on that session's CASE identity, the same quota,
+priming, reports, persistence. Only the sending differs — a port of two
+interfaces, `bridge.ForeignSession` and `ForeignExchange`, that the
+node implements over its client stack, so `bridge` still imports nothing of
+`client/`. matter.js's subscription is cut at the same place, a session and a
+way to open an exchange on it
+(`packages/node/src/node/server/ServerSubscription.ts:118-124` at effbe2151).
+
+**Supersession across the stacks.** A held session takes part in the session
+table's supersession rule once established (`Manager.EstablishHeld`), in both
+directions and in one order with the table's own sessions; the subscriptions
+move as within the bridge. matter.js: `SessionManager.ts:750-769`,
+`:1233-1250`.
+
+**Compared.** With matter.js: equal in what a subscriber sees, whoever opened
+the session, with one exception, the one the bridge's own sessions have. When
+a session closes while the node runs, matter.js ends its subscriptions for
+good and drops their records (`NodeSession.ts:383-395`,
+`ServerSubscription.ts:785-790` at effbe2151); here the subscription closes
+and its record stays, so a restart establishes it again
+(`notes/parity/matter_behaviour_findings.md`, the point on matter.js #4742). With connectedhomeip: equal, its engine takes every request the
+same way (`src/app/InteractionModelEngine.cpp:1094-1110` at 043d5633) and a
+newer session shifts the holders of the older whatever the role
+(`src/transport/SecureSessionTable.h:100-121`). With before: a peer whose
+only live session is one the node opened gets its subscription; it was
+answered InvalidAction at every retry while that session lived. The cut
+between module and host is unchanged, a host wires nothing.
+
+**What stays.** Read, Write, Invoke and Timed on such a session are served by
+the client stack's server with the differences of F-effbe2151-6; the single
+session layer, or the same hand-over for each of them, closes those. The
+"Except" of *Compared* above holds for the read's events only, and a request
+still names its session to the clusters by identity, not by id.

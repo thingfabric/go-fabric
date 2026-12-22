@@ -510,15 +510,18 @@ func (m *Manager) SetOnSessionSuperseded(fn func(olderID, newerID datatype.Sessi
 // guarantee a PASE session's unspecified peer node id, which matter.js
 // relies on for older (:1239-1241).
 func (m *Manager) supersededByLocked(newer *Entry) []*Entry {
-	fabricIndex, peerNodeID := newer.FabricIndex(), newer.session.PeerNodeID()
-	cats := newer.session.PeerCATs()
-	bucket := m.livePeerBucketLocked(peerNodeID)
+	subject, ok := newer.caseSubject()
+	if !ok {
+		return nil
+	}
+	bucket := m.livePeerBucketLocked(subject.PeerNodeID)
 	var older []*Entry
 	for _, e := range bucket {
-		if e == newer || e.session == nil || e.establishing || e.isPase {
+		if e == newer || e.establishing || e.isPase {
 			continue
 		}
-		if e.FabricIndex() != fabricIndex || e.session.PeerNodeID() != peerNodeID || !equalCATSets(cats, e.session.PeerCATs()) {
+		former, ok := e.caseSubject()
+		if !ok || former.FabricIndex != subject.FabricIndex || former.PeerNodeID != subject.PeerNodeID || !equalCATSets(subject.PeerCATs, former.PeerCATs) {
 			continue
 		}
 		older = append(older, e)
@@ -533,14 +536,18 @@ func (m *Manager) supersededByLocked(newer *Entry) []*Entry {
 	return older
 }
 
-// indexPeerLocked adds e, a CASE session just installed, to the peer
-// index. Caller holds m.mu.
+// indexPeerLocked adds e, a CASE session just installed or a held one just
+// established ([Manager.EstablishHeld]), to the peer index. Caller holds
+// m.mu.
 func (m *Manager) indexPeerLocked(e *Entry) {
 	if m.byPeer == nil {
 		m.byPeer = map[datatype.NodeID][]*Entry{}
 	}
-	peer := e.session.PeerNodeID()
-	m.byPeer[peer] = append(m.byPeer[peer], e)
+	subject, ok := e.caseSubject()
+	if !ok {
+		return
+	}
+	m.byPeer[subject.PeerNodeID] = append(m.byPeer[subject.PeerNodeID], e)
 }
 
 // livePeerBucketLocked returns the indexed sessions of peerNodeID that
@@ -567,10 +574,14 @@ func (m *Manager) livePeerBucketLocked(peerNodeID datatype.NodeID) []*Entry {
 // last session. A placeholder (no session) was never indexed. Caller holds
 // m.mu for writing.
 func (m *Manager) unindexPeerLocked(e *Entry) {
-	if e == nil || e.session == nil {
+	if e == nil {
 		return
 	}
-	peer := e.session.PeerNodeID()
+	subject, ok := e.caseSubject()
+	if !ok {
+		return
+	}
+	peer := subject.PeerNodeID
 	bucket := m.byPeer[peer]
 	i := slices.Index(bucket, e)
 	if i < 0 {
@@ -815,6 +826,10 @@ type Entry struct {
 	// createdAt is when the session was installed with its keys
 	// ([Entry.CreatedAt]).
 	createdAt time.Time
+	// held marks an id kept for a session another table of the node owns
+	// ([Manager.HoldStake]); nil for a stake and for a session of this
+	// manager. Guarded by the manager's mu.
+	held *heldEntry
 	// lastActivityMono, lastPeerActivityMono and createdAtMono are the
 	// same stamps on the clock's monotonic reading (clock.MonotonicOf): the
 	// readings every interval is judged on — the peer-active threshold,
@@ -1274,11 +1289,12 @@ type placeholderRef struct {
 	e  *Entry
 }
 
-// stakes reports whether ref's id still holds the placeholder ref staked.
-// Caller holds m.mu.
+// stakes reports whether ref's id still holds the placeholder ref staked,
+// not a hold it became ([Manager.HoldStake]): an install takes the id of a
+// stake only, and so does the allocator at a full table. Caller holds m.mu.
 func (m *Manager) stakes(ref placeholderRef) bool {
 	cur, ok := m.sessions[ref.id]
-	return ok && cur == ref.e && cur.session == nil
+	return ok && cur == ref.e && cur.session == nil && cur.held == nil
 }
 
 // compactPlaceholdersLocked drops the queue's references to ids that no
@@ -1301,11 +1317,14 @@ const placeholderQueueSlack = 64
 // ReleaseStake frees s's id when the handshake that staked it never
 // reached its install — only while the id still holds s's
 // placeholder: an id an allocation at a full table gave to another
-// handshake since, or one a session holds now, stays as it is.
+// handshake since, or one a session holds now, stays as it is. It ends a
+// hold the same way ([Manager.HoldStake]), once the session it stood for is
+// gone; its session-close observers do not run, as it was no session of
+// this manager.
 func (m *Manager) ReleaseStake(s Stake) {
 	m.mu.Lock()
-	if m.stakes(placeholderRef{id: s.ID, e: s.e}) {
-		delete(m.sessions, s.ID)
+	if m.holdsLocked(s) {
+		m.removeLocked(s.ID, s.e)
 	}
 	m.mu.Unlock()
 }
@@ -1779,7 +1798,7 @@ func (m *Manager) AdoptFabricIndex(sessionID datatype.SessionID, newFabricIndex 
 func (m *Manager) Close(sessionID datatype.SessionID) error {
 	m.mu.Lock()
 	entry, ok := m.sessions[sessionID]
-	if !ok {
+	if !ok || entry.held != nil {
 		m.mu.Unlock()
 		return ErrSessionNotFound
 	}
@@ -1801,7 +1820,7 @@ func (m *Manager) CloseEntry(e *Entry) bool {
 		return false
 	}
 	m.mu.Lock()
-	if cur, ok := m.sessions[e.sessionID]; !ok || cur != e {
+	if cur, ok := m.sessions[e.sessionID]; !ok || cur != e || e.held != nil {
 		m.mu.Unlock()
 		return false
 	}
@@ -1904,6 +1923,9 @@ func (m *Manager) CloseAllGraceful(deadline time.Time) int {
 	m.mu.Lock()
 	victims := make([]*Entry, 0, len(m.sessions))
 	for id, e := range m.sessions {
+		if e != nil && e.held != nil {
+			continue // another table's session, which that table ends
+		}
 		m.removeLocked(id, e)
 		if e == nil || e.session == nil {
 			continue // placeholder — no keys, no peer to notify
@@ -1923,7 +1945,7 @@ func (m *Manager) CloseFabric(fabricIndex datatype.FabricIndex) {
 	m.mu.Lock()
 	victims := make([]*Entry, 0)
 	for id, entry := range m.sessions {
-		if entry.FabricIndex() == fabricIndex {
+		if entry.held == nil && entry.FabricIndex() == fabricIndex {
 			victims = append(victims, entry)
 			m.removeLocked(id, entry)
 		}
@@ -1947,7 +1969,7 @@ func (m *Manager) CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSess
 	m.mu.Lock()
 	victims := make([]*Entry, 0)
 	for id, entry := range m.sessions {
-		if entry.FabricIndex() == fabricIndex && id != exceptSessionID {
+		if entry.held == nil && entry.FabricIndex() == fabricIndex && id != exceptSessionID {
 			victims = append(victims, entry)
 			m.removeLocked(id, entry)
 		}
@@ -2139,11 +2161,18 @@ func closeStaleEntries(entries []*Entry) {
 	}
 }
 
-// Active returns the count of live sessions.
+// Active returns the count of live sessions. An id held for another
+// table's session ([Manager.HoldStake]) is not counted.
 func (m *Manager) Active() int {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	return len(m.sessions)
+	active := 0
+	for _, e := range m.sessions {
+		if e == nil || e.held == nil {
+			active++
+		}
+	}
+	return active
 }
 
 // SessionCount is the number of live sessions of the table that share a
@@ -2278,6 +2307,9 @@ func (m *Manager) reapIdle(idleTimeout time.Duration) {
 	m.mu.Lock()
 	var idle []idleEntry
 	for id, e := range m.sessions {
+		if e.held != nil {
+			continue // released by its owner ([Manager.HoldStake])
+		}
 		if e.session == nil {
 			// Placeholder for a handshake that has not opened its
 			// session yet. Young ones belong to a handshake still in
@@ -2468,14 +2500,17 @@ type SessionTableOccupancy struct {
 	Live int
 	// Reserved counts ids staked by a handshake that has not completed.
 	Reserved int
+	// Held counts the ids another session table of the node holds for
+	// sessions of its own ([Manager.HoldStake]).
+	Held int
 	// Capacity is the size of the allocator's id space.
 	Capacity int
 }
 
-// Free returns the ids neither a live session nor a staked handshake
-// holds. Never negative.
+// Free returns the ids neither a live session, a staked handshake nor
+// another table's session holds. Never negative.
 func (o SessionTableOccupancy) Free() int {
-	free := o.Capacity - o.Live - o.Reserved
+	free := o.Capacity - o.Live - o.Reserved - o.Held
 	if free < 0 {
 		return 0
 	}
@@ -2491,6 +2526,8 @@ func (m *Manager) Occupancy() SessionTableOccupancy {
 		switch {
 		case e == nil:
 			continue
+		case e.held != nil:
+			occ.Held++
 		case e.session == nil:
 			occ.Reserved++
 		default:

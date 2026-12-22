@@ -112,12 +112,13 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 	if _, err := rand.Read(random[:]); err != nil {
 		return nil, fmt.Errorf("handshake: random: %w", err)
 	}
-	sessionID, err := mgr.AllocateSessionID(ctx)
+	sessionID, err := reserveID(ctx, mgr)
 	if err != nil {
 		return nil, err
 	}
+	defer sessionID.release()
 	local := mgr.LocalParameters()
-	req := encodePBKDFParamRequest(random[:], sessionID, &local)
+	req := encodePBKDFParamRequest(random[:], sessionID.id, &local)
 	if err := send(ctx, x, mrp.SCOpcodePBKDFParamRequest, req, exchange.SendOptions{ExpectedProcessingTime: DefaultNormalProcessingTime}); err != nil {
 		return nil, err
 	}
@@ -196,8 +197,8 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 		return nil, err
 	}
 	defer clear(keys)
-	return mgr.NewSecureSession(exchange.SecureSessionConfig{
-		ID:    sessionID,
+	return sessionID.registered(mgr.NewSecureSession(exchange.SecureSessionConfig{
+		ID:    sessionID.id,
 		Route: us.Route(),
 		Channel: channel.Config{
 			EncryptKey:    keys[0:16],
@@ -209,7 +210,7 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 		AttestationChallenge: keys[32:48],
 		SuppressPeerLoss:     opts.SuppressPeerLoss,
 		AuthMode:             datatype.AuthModePASE,
-	})
+	}))
 }
 
 // paseKeyBlock derives the 48 bytes the PASE session keys and the

@@ -246,7 +246,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 300,
+    "line": 343,
     "citation": "ExchangeManager.ts:440-489",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "at": "effbe2151",
@@ -256,7 +256,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 308,
+    "line": 351,
     "citation": "SecureChannelProtocol.ts:132-134",
     "resolved": "packages/protocol/src/securechannel/SecureChannelProtocol.ts",
     "identifier": "CaseServer",
@@ -359,7 +359,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 365,
+    "line": 389,
     "citation": "AttributeReadResponse.ts:160-162",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "effbe2151",
@@ -369,7 +369,7 @@
   },
   {
     "file": "client/interaction/server_test.go",
-    "line": 483,
+    "line": 488,
     "citation": "InteractionMessenger.ts:472-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -664,6 +664,15 @@
     "identifier": "RemainingTime",
     "nearest": 630,
     "occurrences": 1
+  },
+  {
+    "file": "cluster/lock/doorlockserver_server_parity_matterjs_test.go",
+    "line": 145,
+    "citation": "DoorLockServerTest.ts:75-76",
+    "resolved": "packages/node/test/behaviors/door-lock/DoorLockServerTest.ts",
+    "identifier": "createLock",
+    "nearest": 96,
+    "occurrences": 19
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
