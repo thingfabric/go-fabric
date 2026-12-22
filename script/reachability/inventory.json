@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12159,
+  "entry_points": 12217,
   "initializers": 414,
   "entry_packages": [
     ".",
@@ -331,9 +331,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29532,
+    "total_exported": 29536,
     "reachable": 22748,
-    "whitelisted": 6765,
+    "whitelisted": 6769,
     "unreachable": 19
   },
   "by_package": [
@@ -10213,42 +10213,49 @@
       "identifier": "MaxConcurrentPreparations",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/export_test.go",
-      "line": 12
+      "line": 19
     },
     {
       "package": "client/discovery",
       "identifier": "MaxRaceAttempts",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/export_test.go",
-      "line": 9
+      "line": 16
     },
     {
       "package": "client/discovery",
       "identifier": "MaxRaceUnwinding",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/export_test.go",
-      "line": 11
+      "line": 18
     },
     {
       "package": "client/discovery",
       "identifier": "MaxRaceWaiting",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/export_test.go",
-      "line": 10
+      "line": 17
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "NewNamesOn",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/export_test.go",
+      "line": 37
     },
     {
       "package": "client/discovery",
       "identifier": "RaceStaggerCeiling",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/export_test.go",
-      "line": 8
+      "line": 15
     },
     {
       "package": "client/discovery",
       "identifier": "RaceWaiting",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/export_test.go",
-      "line": 17
+      "line": 24
     },
     {
       "package": "client/discovery",
@@ -10276,14 +10283,14 @@
       "identifier": "TestBrowse_Refusals",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/browse_test.go",
-      "line": 163
+      "line": 157
     },
     {
       "package": "client/discovery",
       "identifier": "TestBrowse_TracksOnlyAdvertisedInstances",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/browse_test.go",
-      "line": 183
+      "line": 177
     },
     {
       "package": "client/discovery",
@@ -10297,7 +10304,7 @@
       "identifier": "TestCommissionableMdnsScannerWindowChange",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/window_change_parity_matterjs_test.go",
-      "line": 199
+      "line": 202
     },
     {
       "package": "client/discovery",
@@ -10479,7 +10486,7 @@
       "identifier": "TestNames_CachedAddressesPerHostAreBounded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_bounds_test.go",
-      "line": 178
+      "line": 171
     },
     {
       "package": "client/discovery",
@@ -10493,49 +10500,49 @@
       "identifier": "TestNames_ChangesAreCoalescedPerTask",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_test.go",
-      "line": 167
+      "line": 198
     },
     {
       "package": "client/discovery",
       "identifier": "TestNames_ClosedCacheRefusesWork",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_test.go",
-      "line": 212
+      "line": 243
     },
     {
       "package": "client/discovery",
       "identifier": "TestNames_Constructors",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_test.go",
-      "line": 241
+      "line": 266
     },
     {
       "package": "client/discovery",
       "identifier": "TestNames_DependencyReleasedWithTheSRV",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_test.go",
-      "line": 198
+      "line": 229
     },
     {
       "package": "client/discovery",
       "identifier": "TestNames_ExpiryRemovesRecordsAndTheName",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_test.go",
-      "line": 150
+      "line": 181
     },
     {
       "package": "client/discovery",
       "identifier": "TestNames_FloodEvictsUnresolvedNamesFirst",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_bounds_test.go",
-      "line": 222
+      "line": 215
     },
     {
       "package": "client/discovery",
       "identifier": "TestNames_InterfaceNameOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_test.go",
-      "line": 234
+      "line": 259
     },
     {
       "package": "client/discovery",
@@ -10549,7 +10556,7 @@
       "identifier": "TestNames_PruneCapsStagedHosts",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_test.go",
-      "line": 134
+      "line": 158
     },
     {
       "package": "client/discovery",
@@ -10570,14 +10577,14 @@
       "identifier": "TestNames_SourceInterfaceKeptForAAAAOnly",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_test.go",
-      "line": 183
+      "line": 214
     },
     {
       "package": "client/discovery",
       "identifier": "TestNames_StagedAddressGoesWhenACachedRecordWould",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_bounds_test.go",
-      "line": 161
+      "line": 154
     },
     {
       "package": "client/discovery",
@@ -10591,21 +10598,21 @@
       "identifier": "TestNames_StagedAddressesAreWithinTheCacheBound",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_bounds_test.go",
-      "line": 87
+      "line": 80
     },
     {
       "package": "client/discovery",
       "identifier": "TestNames_StagedGoodbyeAndFlushAndPrune",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_test.go",
-      "line": 97
+      "line": 99
     },
     {
       "package": "client/discovery",
       "identifier": "TestNames_StagedHostReplaysAtMostItsBound",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_bounds_test.go",
-      "line": 130
+      "line": 123
     },
     {
       "package": "client/discovery",
@@ -10906,7 +10913,7 @@
       "identifier": "TestScanner_CleanupTimerRunsEveryHalfHour",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/scanner_test.go",
-      "line": 323
+      "line": 310
     },
     {
       "package": "client/discovery",
@@ -10941,7 +10948,7 @@
       "identifier": "TestScanner_InvalidTXTNeverBuildsAndNameExpiryDropsTheCache",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/scanner_test.go",
-      "line": 189
+      "line": 188
     },
     {
       "package": "client/discovery",
@@ -10949,6 +10956,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/scanner_test.go",
       "line": 289
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestSeam_ClosedCacheRunsNothing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/seam_test.go",
+      "line": 66
     },
     {
       "package": "client/discovery",
@@ -11004,7 +11018,7 @@
       "identifier": "TestService_SRVTargetsAreBounded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/service_targets_bound_test.go",
-      "line": 22
+      "line": 23
     },
     {
       "package": "client/discovery",
@@ -11032,7 +11046,7 @@
       "identifier": "TestSolicitor_ClosedSolicitorSendsNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/solicitor_test.go",
-      "line": 156
+      "line": 152
     },
     {
       "package": "client/discovery",
@@ -11067,7 +11081,7 @@
       "identifier": "TestSolicitor_SplitQuerySendsEveryDatagram",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/solicitor_test.go",
-      "line": 181
+      "line": 177
     },
     {
       "package": "client/discovery",
@@ -12482,6 +12496,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/busy_proven_test.go",
       "line": 22
+    },
+    {
+      "package": "client/peer",
+      "identifier": "TestCharacterization_ConnectFollowsTheCache",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/peer/characterization_discovery_test.go",
+      "line": 50
     },
     {
       "package": "client/peer",
@@ -40772,6 +40793,13 @@
     },
     {
       "package": "node",
+      "identifier": "TestCharacterization_ResolverOnTheCache",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/operational_resolver_internal_test.go",
+      "line": 107
+    },
+    {
+      "package": "node",
       "identifier": "TestClientServerStampsTheSessionIdentity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/peer_client_internal_test.go",
@@ -41013,7 +41041,7 @@
       "identifier": "TestOperationalInstanceOfMapsTheTXTIntervals",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/operational_resolver_internal_test.go",
-      "line": 69
+      "line": 75
     },
     {
       "package": "node",
@@ -41076,7 +41104,7 @@
       "identifier": "TestResolverCacheIsTheClientStacks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/operational_resolver_internal_test.go",
-      "line": 42
+      "line": 48
     },
     {
       "package": "node",
