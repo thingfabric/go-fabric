@@ -17,8 +17,8 @@ import (
 )
 
 // endpointSync is a DatastoreSync that holds the member node's Binding
-// list per endpoint, as jf-admin-app's delegate reads it (examples/jf-admin-app/linux/JFADatastoreSync.cpp:1717-1719
-// at 6170af84), and records each whole-list write.
+// list per endpoint, as jf-admin-app's delegate reads it (examples/jf-admin-app/jfa-common/src/JFADatastoreSync.cpp:1721-1723
+// at 043d5633), and records each whole-list write.
 type endpointSync struct {
 	*trackingSync
 	mu2       sync.Mutex
@@ -89,8 +89,8 @@ func (s *endpointSync) lastWrite(t *testing.T) endpointWrite {
 }
 
 // TestEndpointBindingSyncAppendsToFetchedList: the add of a binding
-// reaches the port as the endpoint's current list plus the entry (JFADatastoreSync.cpp:1717-1747 at
-// 6170af84); the entry commits.
+// reaches the port as the endpoint's current list plus the entry (JFADatastoreSync.cpp:1721-1738 at
+// 043d5633); the entry commits.
 func TestEndpointBindingSyncAppendsToFetchedList(t *testing.T) {
 	s := newEndpointSync()
 	existing := dsdef.DatastoreBindingTargetStruct{Node: ptr[datatype.NodeID](0x2222), Endpoint: ptr[datatype.EndpointNumber](3)}
@@ -114,8 +114,8 @@ func TestEndpointBindingSyncAppendsToFetchedList(t *testing.T) {
 // TestEndpointBindingSyncRemovesByTarget: the remove of a binding writes
 // the endpoint's list without the entries whose target matches — the
 // node's entries carry no list id, so the match is by node, group,
-// endpoint and cluster (JFADatastoreSync.cpp:1731-1741 at 6170af84); the
-// last binding's removal writes the empty list (:663 at 6170af84).
+// endpoint and cluster (JFADatastoreSync.cpp:1735-1736 at 043d5633); the
+// last binding's removal writes the empty list (JFADatastoreSync.cpp:685 at 043d5633).
 func TestEndpointBindingSyncRemovesByTarget(t *testing.T) {
 	s := newEndpointSync()
 	d := nodeWithEndpointSync(t, s)

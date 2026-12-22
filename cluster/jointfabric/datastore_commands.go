@@ -60,43 +60,43 @@ func (d *Datastore) commands() map[datatype.CommandID]specserver.CommandHandler 
 
 func (d *Datastore) commandTable() map[datatype.CommandID]specserver.CommandHandler {
 	return map[datatype.CommandID]specserver.CommandHandler{
-		dsdef.CmdAddKeySet: handler("AddKeySet", func(ctx context.Context, r dsdef.AddKeySetRequest) error { // :294-315
+		dsdef.CmdAddKeySet: handler("AddKeySet", func(ctx context.Context, r dsdef.AddKeySetRequest) error { // joint-fabric-datastore-server.cpp:294-315
 			return d.AddGroupKeySetEntry(ctx, r.GroupKeySet)
 		}),
-		dsdef.CmdUpdateKeySet: handler("UpdateKeySet", func(ctx context.Context, r dsdef.UpdateKeySetRequest) error { // :317-340
-			if !d.IsGroupKeySetEntryPresent(r.GroupKeySet.GroupKeySetId) { // :325
+		dsdef.CmdUpdateKeySet: handler("UpdateKeySet", func(ctx context.Context, r dsdef.UpdateKeySetRequest) error { // joint-fabric-datastore-server.cpp:317-340
+			if !d.IsGroupKeySetEntryPresent(r.GroupKeySet.GroupKeySetId) { // joint-fabric-datastore-server.cpp:325
 				return notFoundStatus("group key set %d is not in the datastore", r.GroupKeySet.GroupKeySetId)
 			}
 			return d.doAsync(ctx, func(p *syncPlan) error { return d.updateKeySetLocked(r.GroupKeySet, p) })
 		}),
-		dsdef.CmdRemoveKeySet: handler("RemoveKeySet", func(ctx context.Context, r dsdef.RemoveKeySetRequest) error { // :342-365
-			if !d.IsGroupKeySetEntryPresent(r.GroupKeySetId) { // :350
+		dsdef.CmdRemoveKeySet: handler("RemoveKeySet", func(ctx context.Context, r dsdef.RemoveKeySetRequest) error { // joint-fabric-datastore-server.cpp:342-365
+			if !d.IsGroupKeySetEntryPresent(r.GroupKeySetId) { // joint-fabric-datastore-server.cpp:350
 				return notFoundStatus("group key set %d is not in the datastore", r.GroupKeySetId)
 			}
 			return d.RemoveGroupKeySetEntry(ctx, r.GroupKeySetId)
 		}),
-		dsdef.CmdAddGroup: handler("AddGroup", func(ctx context.Context, r dsdef.AddGroupRequest) error { // :367-388
+		dsdef.CmdAddGroup: handler("AddGroup", func(ctx context.Context, r dsdef.AddGroupRequest) error { // joint-fabric-datastore-server.cpp:367-388
 			return d.AddGroup(ctx, r)
 		}),
-		dsdef.CmdUpdateGroup: handler("UpdateGroup", func(ctx context.Context, r dsdef.UpdateGroupRequest) error { // :390-411
+		dsdef.CmdUpdateGroup: handler("UpdateGroup", func(ctx context.Context, r dsdef.UpdateGroupRequest) error { // joint-fabric-datastore-server.cpp:390-411
 			return d.doAsync(ctx, func(p *syncPlan) error { return d.updateGroupLocked(r, p) })
 		}),
-		dsdef.CmdRemoveGroup: handler("RemoveGroup", func(ctx context.Context, r dsdef.RemoveGroupRequest) error { // :413-434
+		dsdef.CmdRemoveGroup: handler("RemoveGroup", func(ctx context.Context, r dsdef.RemoveGroupRequest) error { // joint-fabric-datastore-server.cpp:413-434
 			return d.RemoveGroup(ctx, r.GroupId)
 		}),
-		dsdef.CmdAddAdmin: handler("AddAdmin", func(ctx context.Context, r dsdef.AddAdminRequest) error { // :436-466
+		dsdef.CmdAddAdmin: handler("AddAdmin", func(ctx context.Context, r dsdef.AddAdminRequest) error { // joint-fabric-datastore-server.cpp:436-466
 			return d.AddAdmin(ctx, dsdef.DatastoreAdministratorInformationEntryStruct(r))
 		}),
-		dsdef.CmdUpdateAdmin: handler("UpdateAdmin", func(ctx context.Context, r dsdef.UpdateAdminRequest) error { // :468-490
+		dsdef.CmdUpdateAdmin: handler("UpdateAdmin", func(ctx context.Context, r dsdef.UpdateAdminRequest) error { // joint-fabric-datastore-server.cpp:468-490
 			return d.UpdateAdmin(ctx, r.NodeId, r.FriendlyName, r.Icac)
 		}),
-		dsdef.CmdRemoveAdmin: handler("RemoveAdmin", func(ctx context.Context, r dsdef.RemoveAdminRequest) error { // :492-514
+		dsdef.CmdRemoveAdmin: handler("RemoveAdmin", func(ctx context.Context, r dsdef.RemoveAdminRequest) error { // joint-fabric-datastore-server.cpp:492-514
 			return d.RemoveAdmin(ctx, r.NodeId)
 		}),
-		dsdef.CmdAddPendingNode: handler("AddPendingNode", func(ctx context.Context, r dsdef.AddPendingNodeRequest) error { // :516-538
+		dsdef.CmdAddPendingNode: handler("AddPendingNode", func(ctx context.Context, r dsdef.AddPendingNodeRequest) error { // joint-fabric-datastore-server.cpp:516-538
 			return d.AddPendingNode(ctx, r.NodeId, r.FriendlyName)
 		}),
-		dsdef.CmdRefreshNode: handler("RefreshNode", func(ctx context.Context, r dsdef.RefreshNodeRequest) error { // :540-563
+		dsdef.CmdRefreshNode: handler("RefreshNode", func(ctx context.Context, r dsdef.RefreshNodeRequest) error { // joint-fabric-datastore-server.cpp:540-563
 			rf, rctx, err := d.beginRefresh(ctx, r.NodeId)
 			if err != nil {
 				return err
@@ -114,33 +114,33 @@ func (d *Datastore) commandTable() map[datatype.CommandID]specserver.CommandHand
 			}
 			return nil
 		}),
-		dsdef.CmdUpdateNode: handler("UpdateNode", func(ctx context.Context, r dsdef.UpdateNodeRequest) error { // :565-585
+		dsdef.CmdUpdateNode: handler("UpdateNode", func(ctx context.Context, r dsdef.UpdateNodeRequest) error { // joint-fabric-datastore-server.cpp:565-585
 			return d.UpdateNode(ctx, r.NodeId, r.FriendlyName)
 		}),
-		dsdef.CmdRemoveNode: handler("RemoveNode", func(ctx context.Context, r dsdef.RemoveNodeRequest) error { // :587-606
+		dsdef.CmdRemoveNode: handler("RemoveNode", func(ctx context.Context, r dsdef.RemoveNodeRequest) error { // joint-fabric-datastore-server.cpp:587-606
 			return d.RemoveNode(ctx, r.NodeId)
 		}),
-		dsdef.CmdUpdateEndpointForNode: handler("UpdateEndpointForNode", func(ctx context.Context, r dsdef.UpdateEndpointForNodeRequest) error { // :608-632
+		dsdef.CmdUpdateEndpointForNode: handler("UpdateEndpointForNode", func(ctx context.Context, r dsdef.UpdateEndpointForNodeRequest) error { // joint-fabric-datastore-server.cpp:608-632
 			return d.UpdateEndpointForNode(ctx, r.NodeId, r.EndpointId, r.FriendlyName)
 		}),
-		dsdef.CmdAddGroupIdToEndpointForNode: handler("AddGroupIDToEndpointForNode", func(ctx context.Context, r dsdef.AddGroupIdToEndpointForNodeRequest) error { // :634-658
+		dsdef.CmdAddGroupIdToEndpointForNode: handler("AddGroupIDToEndpointForNode", func(ctx context.Context, r dsdef.AddGroupIdToEndpointForNodeRequest) error { // joint-fabric-datastore-server.cpp:634-658
 			return d.doAsync(ctx, func(p *syncPlan) error { return d.addGroupIDToEndpointLocked(r.NodeId, r.EndpointId, r.GroupId, p) })
 		}),
-		dsdef.CmdRemoveGroupIdFromEndpointForNode: handler("RemoveGroupIDFromEndpointForNode", func(ctx context.Context, r dsdef.RemoveGroupIdFromEndpointForNodeRequest) error { // :660-684
+		dsdef.CmdRemoveGroupIdFromEndpointForNode: handler("RemoveGroupIDFromEndpointForNode", func(ctx context.Context, r dsdef.RemoveGroupIdFromEndpointForNodeRequest) error { // joint-fabric-datastore-server.cpp:660-684
 			return d.doAsync(ctx, func(p *syncPlan) error {
 				return d.removeGroupIDFromEndpointLocked(r.NodeId, r.EndpointId, r.GroupId, p)
 			})
 		}),
-		dsdef.CmdAddBindingToEndpointForNode: handler("AddBindingToEndpointForNode", func(ctx context.Context, r dsdef.AddBindingToEndpointForNodeRequest) error { // :686-710
+		dsdef.CmdAddBindingToEndpointForNode: handler("AddBindingToEndpointForNode", func(ctx context.Context, r dsdef.AddBindingToEndpointForNodeRequest) error { // joint-fabric-datastore-server.cpp:686-710
 			return d.doAsync(ctx, func(p *syncPlan) error { return d.addBindingLocked(r.NodeId, r.EndpointId, r.Binding, p) })
 		}),
-		dsdef.CmdRemoveBindingFromEndpointForNode: handler("RemoveBindingFromEndpointForNode", func(ctx context.Context, r dsdef.RemoveBindingFromEndpointForNodeRequest) error { // :712-736
+		dsdef.CmdRemoveBindingFromEndpointForNode: handler("RemoveBindingFromEndpointForNode", func(ctx context.Context, r dsdef.RemoveBindingFromEndpointForNodeRequest) error { // joint-fabric-datastore-server.cpp:712-736
 			return d.doAsync(ctx, func(p *syncPlan) error { return d.removeBindingLocked(r.ListId, r.NodeId, r.EndpointId, p) })
 		}),
-		dsdef.CmdAddAclToNode: handler("AddACLToNode", func(ctx context.Context, r dsdef.AddAclToNodeRequest) error { // :738-761
+		dsdef.CmdAddAclToNode: handler("AddACLToNode", func(ctx context.Context, r dsdef.AddAclToNodeRequest) error { // joint-fabric-datastore-server.cpp:738-761
 			return d.doAsync(ctx, func(p *syncPlan) error { return d.addACLLocked(r.NodeId, r.AclEntry, p) })
 		}),
-		dsdef.CmdRemoveAclFromNode: handler("RemoveACLFromNode", func(ctx context.Context, r dsdef.RemoveAclFromNodeRequest) error { // :763-786
+		dsdef.CmdRemoveAclFromNode: handler("RemoveACLFromNode", func(ctx context.Context, r dsdef.RemoveAclFromNodeRequest) error { // joint-fabric-datastore-server.cpp:763-786
 			return d.doAsync(ctx, func(p *syncPlan) error { return d.removeACLLocked(r.ListId, r.NodeId, p) })
 		}),
 	}

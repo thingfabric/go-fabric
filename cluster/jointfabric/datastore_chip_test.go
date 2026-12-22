@@ -2,16 +2,18 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright Project CHIP Authors, Apache-2.0.
 
 // JointFabricDatastore: a port of connectedhomeip
-// src/app/server/tests/TestJointFabricDatastore.cpp, by meaning; the line
-// numbers here are 6170af84's, the cases added since are in
-// datastore_sync_chip_test.go. chip's JointFabricDatastore is the
-// Datastore's host methods; its TrackingDelegate (:45-198) is trackingSync,
-// which answers each sync at once and records the last one of each kind;
-// its DummyListener (:36-43) is a NodeList change subscription. The span
-// ownership cases (:256, :283, :325) hold here as "the datastore keeps
-// its own copy of what it was given". The deferred-completion cases
-// (:676-876) run the operation in a goroutine whose port call blocks until
-// the test releases it, while other operations run.
+// src/app/server/tests/TestJointFabricDatastore.cpp at 043d5633, by meaning;
+// the cases that need a sync the test holds back are in
+// datastore_sync_chip_test.go. The commands of chip's JointFabricDatastore are
+// host methods of the Datastore. trackingSync, for TrackingDelegate
+// (TestJointFabricDatastore.cpp:229-482), answers each sync at once and
+// records the last one of each kind; a NodeList change subscription stands for
+// DummyListener (TestJointFabricDatastore.cpp:151-159). Where chip checks who
+// owns a span (TestJointFabricDatastore.cpp:541, :683, :725), the check here
+// is that the datastore keeps its own copy of what it was given. The cases of
+// a completion that arrives late (TestJointFabricDatastore.cpp:1123-1324) run
+// the operation in a goroutine, whose port call the test releases, with others
+// running meanwhile.
 package jointfabric
 
 import (
@@ -28,7 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// trackingSync is TrackingDelegate (:45-198).
+// trackingSync is TrackingDelegate (TestJointFabricDatastore.cpp:229-482).
 type trackingSync struct {
 	mu                    sync.Mutex
 	endpointsToFetch      []dsdef.DatastoreEndpointEntryStruct
@@ -192,7 +194,7 @@ func newStore(t *testing.T, port dsdef.DatastoreSync) *Datastore {
 	return d
 }
 
-// nodeListChanges counts NodeList change reports — DummyListener (:36-43).
+// nodeListChanges counts NodeList change reports — DummyListener (TestJointFabricDatastore.cpp:151-159).
 func nodeListChanges(d *Datastore) (count func() int, unsubscribe func()) {
 	var mu sync.Mutex
 	n := 0
@@ -213,7 +215,7 @@ func mustOK(t *testing.T, err error) {
 	}
 }
 
-// TestAddPendingNodeNotifiesListener is :200-210.
+// TestAddPendingNodeNotifiesListener is TestJointFabricDatastore.cpp:484-494.
 func TestAddPendingNodeNotifiesListener(t *testing.T) {
 	d := newStore(t, nil)
 	count, unsub := nodeListChanges(d)
@@ -224,7 +226,7 @@ func TestAddPendingNodeNotifiesListener(t *testing.T) {
 	}
 }
 
-// TestRemoveListenerPreventsNotification is :212-224.
+// TestRemoveListenerPreventsNotification is TestJointFabricDatastore.cpp:496-508.
 func TestRemoveListenerPreventsNotification(t *testing.T) {
 	d := newStore(t, nil)
 	count, unsub := nodeListChanges(d)
@@ -235,7 +237,7 @@ func TestRemoveListenerPreventsNotification(t *testing.T) {
 	}
 }
 
-// TestRefreshNonExistentNodeFails is :226-235.
+// TestRefreshNonExistentNodeFails is TestJointFabricDatastore.cpp:510-519.
 func TestRefreshNonExistentNodeFails(t *testing.T) {
 	d := newStore(t, newTrackingSync())
 	if err := d.RefreshNode(t.Context(), 999); err == nil {
@@ -243,7 +245,7 @@ func TestRefreshNonExistentNodeFails(t *testing.T) {
 	}
 }
 
-// TestUpdateNodeChangesFriendlyNameAndNotifiesListener is :237-254.
+// TestUpdateNodeChangesFriendlyNameAndNotifiesListener is TestJointFabricDatastore.cpp:521-539.
 func TestUpdateNodeChangesFriendlyNameAndNotifiesListener(t *testing.T) {
 	d := newStore(t, newTrackingSync())
 	mustOK(t, d.AddPendingNode(t.Context(), 123, "original-name"))
@@ -258,7 +260,7 @@ func TestUpdateNodeChangesFriendlyNameAndNotifiesListener(t *testing.T) {
 	}
 }
 
-// TestAddGroupKeySetEntryOwnsSpanData is :256-281: the stored key set is
+// TestAddGroupKeySetEntryOwnsSpanData is TestJointFabricDatastore.cpp:541-564: the stored key set is
 // the datastore's copy.
 func TestAddGroupKeySetEntryOwnsSpanData(t *testing.T) {
 	d := newStore(t, nil)
@@ -274,7 +276,7 @@ func TestAddGroupKeySetEntryOwnsSpanData(t *testing.T) {
 	}
 }
 
-// TestAddAndUpdateAdminOwnsFriendlyNameAndIcac is :283-323.
+// TestAddAndUpdateAdminOwnsFriendlyNameAndIcac is TestJointFabricDatastore.cpp:683-723.
 func TestAddAndUpdateAdminOwnsFriendlyNameAndIcac(t *testing.T) {
 	d := newStore(t, newTrackingSync())
 	icac := []byte{0x01, 0x02, 0x03}
@@ -291,7 +293,7 @@ func TestAddAndUpdateAdminOwnsFriendlyNameAndIcac(t *testing.T) {
 	}
 }
 
-// TestAddGroupAndUpdateEndpointOwnBufferBackedFriendlyNames is :325-357.
+// TestAddGroupAndUpdateEndpointOwnBufferBackedFriendlyNames is TestJointFabricDatastore.cpp:725-757.
 func TestAddGroupAndUpdateEndpointOwnBufferBackedFriendlyNames(t *testing.T) {
 	d := newStore(t, newTrackingSync())
 	mustOK(t, d.AddGroup(t.Context(), dsdef.AddGroupRequest{GroupId: 10, FriendlyName: "living-room", GroupKeySetId: spec.Nullable[uint16]{Value: 99}, GroupCat: nullU16(), GroupCatVersion: nullU16(), GroupPermission: dsdef.DatastoreAccessControlEntryPrivilegeView}))
@@ -310,7 +312,7 @@ func TestAddGroupAndUpdateEndpointOwnBufferBackedFriendlyNames(t *testing.T) {
 
 func nullU16() spec.Nullable[uint16] { return spec.Nullable[uint16]{Null: true} }
 
-// updateGroupWithNull is :370-443: a field AddGroup stored null takes the
+// updateGroupWithNull is TestJointFabricDatastore.cpp:770-843: a field AddGroup stored null takes the
 // UpdateGroup's value.
 func updateGroupWithNull(t *testing.T, add dsdef.AddGroupRequest, upd dsdef.UpdateGroupRequest, check func(dsdef.DatastoreGroupInformationEntryStruct) bool) {
 	t.Helper()
@@ -323,7 +325,7 @@ func updateGroupWithNull(t *testing.T, add dsdef.AddGroupRequest, upd dsdef.Upda
 	}
 }
 
-// TestUpdateGroupWithNullStoredGroupKeySetIDSucceeds is :370-393.
+// TestUpdateGroupWithNullStoredGroupKeySetIDSucceeds is TestJointFabricDatastore.cpp:770-793.
 func TestUpdateGroupWithNullStoredGroupKeySetIDSucceeds(t *testing.T) {
 	updateGroupWithNull(t,
 		dsdef.AddGroupRequest{GroupId: 10, FriendlyName: "group-a", GroupKeySetId: nullU16(), GroupCat: nullU16(), GroupCatVersion: nullU16(), GroupPermission: dsdef.DatastoreAccessControlEntryPrivilegeView},
@@ -333,7 +335,7 @@ func TestUpdateGroupWithNullStoredGroupKeySetIDSucceeds(t *testing.T) {
 		})
 }
 
-// TestUpdateGroupWithNullStoredGroupCATSucceeds is :395-418.
+// TestUpdateGroupWithNullStoredGroupCATSucceeds is TestJointFabricDatastore.cpp:795-818.
 func TestUpdateGroupWithNullStoredGroupCATSucceeds(t *testing.T) {
 	updateGroupWithNull(t,
 		dsdef.AddGroupRequest{GroupId: 11, FriendlyName: "group-b", GroupKeySetId: nullU16(), GroupCat: nullU16(), GroupCatVersion: nullU16(), GroupPermission: dsdef.DatastoreAccessControlEntryPrivilegeView},
@@ -343,7 +345,7 @@ func TestUpdateGroupWithNullStoredGroupCATSucceeds(t *testing.T) {
 		})
 }
 
-// TestUpdateGroupWithNullStoredGroupCATVersionSucceeds is :420-443.
+// TestUpdateGroupWithNullStoredGroupCATVersionSucceeds is TestJointFabricDatastore.cpp:820-843.
 func TestUpdateGroupWithNullStoredGroupCATVersionSucceeds(t *testing.T) {
 	updateGroupWithNull(t,
 		dsdef.AddGroupRequest{GroupId: 12, FriendlyName: "group-c", GroupKeySetId: nullU16(), GroupCat: nullU16(), GroupCatVersion: nullU16(), GroupPermission: dsdef.DatastoreAccessControlEntryPrivilegeView},
@@ -353,7 +355,7 @@ func TestUpdateGroupWithNullStoredGroupCATVersionSucceeds(t *testing.T) {
 		})
 }
 
-// TestRefreshNodeFetchesGroupKeySetsAndCommitsNode is :445-476, with the
+// TestRefreshNodeFetchesGroupKeySetsAndCommitsNode is TestJointFabricDatastore.cpp:845-873, with the
 // key set the node reports not adopted: chip's case expects key set 77 in
 // GroupKeySetList, which owner decision 129 refuses (R2-P6-sec-1106,
 // ahead of chip).
@@ -374,7 +376,7 @@ func TestRefreshNodeFetchesGroupKeySetsAndCommitsNode(t *testing.T) {
 	}
 }
 
-// groupOnEndpoint is the setup of :478-583: node 123, endpoint 1, group 10
+// groupOnEndpoint is the setup of TestJointFabricDatastore.cpp:875-981: node 123, endpoint 1, group 10
 // with key set 55.
 func groupOnEndpoint(t *testing.T) (*Datastore, *trackingSync) {
 	t.Helper()
@@ -387,7 +389,7 @@ func groupOnEndpoint(t *testing.T) (*Datastore, *trackingSync) {
 	return d, s
 }
 
-// TestAddGroupIDToEndpointForNodeAddsMissingNodeKeySet is :478-514.
+// TestAddGroupIDToEndpointForNodeAddsMissingNodeKeySet is TestJointFabricDatastore.cpp:875-912.
 func TestAddGroupIDToEndpointForNodeAddsMissingNodeKeySet(t *testing.T) {
 	d, s := groupOnEndpoint(t)
 	if len(d.EndpointGroupIDList()) != 1 {
@@ -406,7 +408,7 @@ func TestAddGroupIDToEndpointForNodeAddsMissingNodeKeySet(t *testing.T) {
 }
 
 // TestAddGroupIDToEndpointForNodeIsIdempotentForDuplicateAssignments is
-// :516-544.
+// TestJointFabricDatastore.cpp:914-942.
 func TestAddGroupIDToEndpointForNodeIsIdempotentForDuplicateAssignments(t *testing.T) {
 	d, s := groupOnEndpoint(t)
 	s.reset()
@@ -416,7 +418,7 @@ func TestAddGroupIDToEndpointForNodeIsIdempotentForDuplicateAssignments(t *testi
 	}
 }
 
-// TestRemoveGroupIdFromEndpointSyncsDeletePendingEntries is :546-583.
+// TestRemoveGroupIdFromEndpointSyncsDeletePendingEntries is TestJointFabricDatastore.cpp:944-981.
 func TestRemoveGroupIdFromEndpointSyncsDeletePendingEntries(t *testing.T) {
 	d, s := groupOnEndpoint(t)
 	s.reset()
@@ -442,7 +444,7 @@ func nodeWithEndpoint(t *testing.T, s *trackingSync) *Datastore {
 	return d
 }
 
-// TestAddBindingAssignsListIdAndStoresCommittedEntry is :585-608.
+// TestAddBindingAssignsListIdAndStoresCommittedEntry is TestJointFabricDatastore.cpp:983-1006.
 func TestAddBindingAssignsListIdAndStoresCommittedEntry(t *testing.T) {
 	s := newTrackingSync()
 	d := nodeWithEndpoint(t, s)
@@ -456,7 +458,7 @@ func TestAddBindingAssignsListIdAndStoresCommittedEntry(t *testing.T) {
 	}
 }
 
-// TestRemoveBindingSyncsDeletePendingPayload is :610-635.
+// TestRemoveBindingSyncsDeletePendingPayload is TestJointFabricDatastore.cpp:1008-1033.
 func TestRemoveBindingSyncsDeletePendingPayload(t *testing.T) {
 	s := newTrackingSync()
 	d := nodeWithEndpoint(t, s)
@@ -476,7 +478,7 @@ func TestRemoveBindingSyncsDeletePendingPayload(t *testing.T) {
 
 var viewCASE = dsdef.DatastoreAccessControlEntryStruct{Privilege: dsdef.DatastoreAccessControlEntryPrivilegeView, AuthMode: dsdef.DatastoreAccessControlEntryAuthModeCase, Subjects: spec.Nullable[[]uint64]{Null: true}, Targets: spec.Nullable[[]dsdef.DatastoreAccessControlTargetStruct]{Null: true}}
 
-// TestAddAclDeduplicatesAndRemoveAclSyncsDeletePayload is :637-666.
+// TestAddAclDeduplicatesAndRemoveAclSyncsDeletePayload is TestJointFabricDatastore.cpp:1035-1064.
 func TestAddAclDeduplicatesAndRemoveAclSyncsDeletePayload(t *testing.T) {
 	s := newTrackingSync()
 	d := newStore(t, s)
@@ -535,7 +537,7 @@ func addBindingsBeside(t *testing.T, d *Datastore, targets []dsdef.DatastoreBind
 	}
 }
 
-// TestRemoveBindingIteratorUseAfterFree is :708-749: the removal's commit
+// TestRemoveBindingIteratorUseAfterFree is TestJointFabricDatastore.cpp:1155-1196: the removal's commit
 // finds the entry by its key after other bindings were added meanwhile.
 // chip's delegate completes asynchronously, so the adds return while the
 // removal's push is held; here they run beside it (addBindingsBeside).
@@ -564,7 +566,7 @@ func TestRemoveBindingIteratorUseAfterFree(t *testing.T) {
 	})
 }
 
-// TestRemoveAclIteratorUseAfterFree is :787-827.
+// TestRemoveAclIteratorUseAfterFree is TestJointFabricDatastore.cpp:1235-1275.
 func TestRemoveAclIteratorUseAfterFree(t *testing.T) {
 	s := newTrackingSync()
 	d := newStore(t, s)
@@ -584,7 +586,7 @@ func TestRemoveAclIteratorUseAfterFree(t *testing.T) {
 	}
 }
 
-// TestAddBindingBackReferenceMarksWrongEntry is :835-876: the deferred
+// TestAddBindingBackReferenceMarksWrongEntry is TestJointFabricDatastore.cpp:1283-1324: the deferred
 // commit marks the binding that was pushed, not the newest one.
 func TestAddBindingBackReferenceMarksWrongEntry(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -616,7 +618,7 @@ func TestAddBindingBackReferenceMarksWrongEntry(t *testing.T) {
 	})
 }
 
-// TestOnFabricRemovedWipesDatastoreOnlyForAnchorFabric is :880-941.
+// TestOnFabricRemovedWipesDatastoreOnlyForAnchorFabric is TestJointFabricDatastore.cpp:4328-4392.
 func TestOnFabricRemovedWipesDatastoreOnlyForAnchorFabric(t *testing.T) {
 	ctx := t.Context()
 	d := newStore(t, newTrackingSync())
