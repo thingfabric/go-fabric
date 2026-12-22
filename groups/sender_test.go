@@ -653,7 +653,14 @@ func TestSenderEndsBesideSends(t *testing.T) {
 					t.Error(err)
 				}
 				started <- struct{}{}
-				for {
+				for last := false; !last; {
+					// Read before the pass, so that each sender makes a
+					// whole one after the removal.
+					select {
+					case <-stop:
+						last = true
+					default:
+					}
 					s := kept
 					if i%2 == 1 {
 						if s, err = m.Sender(ctx, 1, 257); err != nil {
@@ -665,11 +672,6 @@ func TestSenderEndsBesideSends(t *testing.T) {
 					}
 					if err := s.Send(ctx, nil, 1, 8); err != nil && !errors.Is(err, ErrSenderEnded) {
 						t.Error(err)
-					}
-					select {
-					case <-stop:
-						return
-					default:
 					}
 				}
 			})
@@ -684,7 +686,6 @@ func TestSenderEndsBesideSends(t *testing.T) {
 			t.Fatal(err)
 		}
 		tr.revoked.Store(1)
-		time.Sleep(100 * time.Microsecond)
 		close(stop)
 		wg.Wait()
 		if n := tr.late.Load(); n != 0 {
