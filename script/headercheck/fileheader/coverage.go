@@ -257,6 +257,17 @@ func CheckHeaders(root string) (*Coverage, []string, error) {
 		}
 		cov.Set(name, outcomes[i])
 	}
+	judging := make([][]string, len(names))
+	Each(len(names), func(i int) {
+		if tree.Has(names[i]) {
+			judging[i] = tree.Judging(names[i])
+		}
+	})
+	for i, name := range names {
+		for _, j := range judging[i] {
+			wrong = append(wrong, name+": "+j)
+		}
+	}
 	wrong = append(wrong, tree.decided.unused()...)
 	wrong = append(wrong, tree.registered.unfound()...)
 	untracked, err := untrackedGo(root)

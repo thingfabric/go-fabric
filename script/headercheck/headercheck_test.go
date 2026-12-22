@@ -279,6 +279,7 @@ func fixture(t *testing.T) (root string, dirs clones, put func(name, text string
 	put(parallelFile, "")
 	put(fileheader.FollowedFile, "")
 	put(fileheader.ReadsFile, "")
+	put(fileheader.WordsFile, "")
 	put("THIRD-PARTY-NOTICES.md", "matter.js, connectedhomeip and others\n")
 	put(fileheader.CHIPFile, "")
 	put(fileheader.NoticesFile, notices)

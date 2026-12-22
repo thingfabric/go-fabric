@@ -19,7 +19,7 @@ import (
 // found something in, or did not look at. Exact in both directions; a file
 // that is reworded, declared or read lowers its number in the same commit, and
 // no change raises one. `go run ./script/headercheck -ledger` lists them.
-var headercheckOpen = [checks]int{classCheck: 346, textCheck: 788, structureCheck: 198, noticeCheck: 0}
+var headercheckOpen = [checks]int{classCheck: 346, textCheck: 788, structureCheck: 198, noticeCheck: 0, wordingCheck: 0}
 
 func TestHeadercheckLedger(t *testing.T) {
 	t.Parallel()
@@ -74,6 +74,7 @@ func TestLedgerStates(t *testing.T) {
 		"a/said_test.go": "package a\n\n" + function,
 		"a/run.sh":       "exit\n",
 		"a/page.md":      "Text.\n",
+		"a/judges.md":    "The server of matter.js is clumsy here.\n",
 	}
 	hash := func(name string) string { return fileheader.CodeHash(name, []byte(goHead+files[name])) }
 	for name, text := range files {
@@ -102,25 +103,27 @@ func TestLedgerStates(t *testing.T) {
 	put(snapshotFile, run)
 
 	want := map[string][checks]state{
-		"a/plain.go":         {measured, measured, measured, notApplicable},
-		"a/text.go":          {measured, open, measured, open},
-		"a/measured.go":      {measured, measured, open, notApplicable},
-		"a/declared.go":      {measured, measured, measured, open},
-		"a/nothing.go":       {measured, measured, open, open},
-		"a/notest.go":        {measured, measured, open, open},
-		"a/read.go":          {read, measured, read, notApplicable},
-		"a/noreason.go":      {read, measured, open, notApplicable},
-		"a/stale.go":         {measured, measured, open, notApplicable},
-		"a/staleown.go":      {measured, measured, measured, notApplicable},
-		"a/layout.go":        {read, measured, read, notApplicable},
-		"a/untrue.go":        {open, measured, read, open},
-		"a/true.go":          {read, measured, open, open},
-		"a/case_test.go":     {open, measured, read, open},
-		"a/said_test.go":     {open, measured, read, notApplicable},
-		"a/run.sh":           {measured, measured, open, notApplicable},
-		"a/page.md":          {measured, measured, notApplicable, notApplicable},
-		"parity/schema.json": {measured, notApplicable, notApplicable, notApplicable},
+		"a/plain.go":         {measured, measured, measured, notApplicable, measured},
+		"a/text.go":          {measured, open, measured, open, measured},
+		"a/measured.go":      {measured, measured, open, notApplicable, measured},
+		"a/declared.go":      {measured, measured, measured, open, measured},
+		"a/nothing.go":       {measured, measured, open, open, measured},
+		"a/notest.go":        {measured, measured, open, open, measured},
+		"a/read.go":          {read, measured, read, notApplicable, measured},
+		"a/noreason.go":      {read, measured, open, notApplicable, measured},
+		"a/stale.go":         {measured, measured, open, notApplicable, measured},
+		"a/staleown.go":      {measured, measured, measured, notApplicable, measured},
+		"a/layout.go":        {read, measured, read, notApplicable, measured},
+		"a/untrue.go":        {open, measured, read, open, measured},
+		"a/true.go":          {read, measured, open, open, measured},
+		"a/case_test.go":     {open, measured, read, open, measured},
+		"a/said_test.go":     {open, measured, read, notApplicable, measured},
+		"a/run.sh":           {measured, measured, open, notApplicable, measured},
+		"a/page.md":          {measured, measured, notApplicable, notApplicable, measured},
+		"a/judges.md":        {measured, measured, notApplicable, notApplicable, open},
+		"parity/schema.json": {measured, notApplicable, notApplicable, notApplicable, notApplicable},
 	}
+	put(fileheader.WordsFile, "clumsy\tstate the behaviour\n")
 	put("THIRD-PARTY-NOTICES.md", "none\n")
 	check := func() {
 		t.Helper()
@@ -165,7 +168,7 @@ func TestLedgerStates(t *testing.T) {
 	put("a/new.xyz", "?")
 	cells := want["a/text.go"]
 	cells[textCheck] = read
-	want["a/text.go"], want["a/new.xyz"] = cells, [checks]state{open, open, notApplicable, notApplicable}
+	want["a/text.go"], want["a/new.xyz"] = cells, [checks]state{open, open, notApplicable, notApplicable, notApplicable}
 	check()
 }
 

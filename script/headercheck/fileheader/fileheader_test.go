@@ -732,6 +732,45 @@ func TestClass(t *testing.T) {
 	}
 }
 
+// TestJudging: a word that judges is found beside a project, before or behind
+// it, and not further off, beside nothing or in a sentence that is decided.
+func TestJudging(t *testing.T) {
+	t.Parallel()
+	const decided = "The better name is matter.js's."
+	words, err := ParseWords("clumsy\tstate the behaviour\nbetter\tstate the difference\nis wrong\tstate the behaviour\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := ParseDecisions("a.go\t" + wordingKey + HashWords(Words(decided)) + "\t" + opening(decided) + "\ta.go:1: about a name\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree := newTree("", nil, &List{})
+	tree.decided, tree.projects = d, testProjects(t)
+	tree.judging, tree.named = slices.Sorted(maps.Keys(words)), tree.projects.projectWords()
+	for text, want := range map[string]int{
+		"The clumsy loop of matter.js runs twice.":               1,
+		"This is better than connectedhomeip's.":                 1,
+		"matter.js is wrong here.":                               1,
+		"libfoo's parser is clumsy, and matter.js's is clumsy.":  1,
+		"matter.js sends one packet for each.":                   0,
+		"A clumsy name.":                                         0,
+		"matter.js answers a wrong length with ConstraintError.": 0,
+		"matter.js waits for the first of the answers a peer gives, and a clumsy name of ours says so.": 0,
+		decided: 0,
+	} {
+		tree.add("a.go", []byte(head+"package a\n\n// "+text+"\n"))
+		if got := tree.Judging("a.go"); len(got) != want {
+			t.Errorf("%q: %q, want %d", text, got, want)
+		}
+	}
+	for _, text := range []string{"clumsy\n", "Clumsy\tx\n", "a b c\tx\n", "a\tx\na\tx\n"} {
+		if _, err := ParseWords(text); err == nil {
+			t.Errorf("%q was accepted", text)
+		}
+	}
+}
+
 // TestCodeHash: a read holds over another comment, not over other code.
 func TestCodeHash(t *testing.T) {
 	t.Parallel()

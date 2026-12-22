@@ -268,8 +268,9 @@ func deniedInSentence(before string) bool {
 // DecidedFile lists what somebody read against the source and found to be no
 // portion of it: the path; the hash of a sentence with a verb of taking over
 // and a source, or [annotatedKey] and the number of code lines and
-// declarations annotated with a source's lines, or [namedKey]; the sentence's
-// first words, or the source's name; the reason with what was read, a file and its lines. A
+// declarations annotated with a source's lines, [namedKey], or
+// [wordingKey] and the hash of a sentence; the sentence's first words, or the
+// source's name; the reason with what was read, a file and its lines. A
 // row holds for its words, or up to its number, only.
 const DecidedFile = "script/headercheck/decided.tsv"
 

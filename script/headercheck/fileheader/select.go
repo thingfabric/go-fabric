@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -122,7 +123,10 @@ type Tree struct {
 	registered  *Registers
 	projects    *Projects
 	followed    *Followed
-	files       map[string]*file
+	// judging are the words of [WordsFile], named the projects as words.
+	judging []string
+	named   map[string]bool
+	files   map[string]*file
 	// mu guards verdicts, those made since the last file was added.
 	mu       sync.Mutex
 	verdicts map[string]Verdict
@@ -183,6 +187,11 @@ func Read(root string, names []string) (*Tree, error) {
 	if t.followed, err = ReadFollowed(root); err != nil {
 		return nil, err
 	}
+	words, err := ReadWords(root)
+	if err != nil {
+		return nil, err
+	}
+	t.judging, t.named = slices.Sorted(maps.Keys(words)), t.projects.projectWords()
 	files, errs := make([]*file, len(names)), make([]error, len(names))
 	Each(len(names), func(i int) {
 		src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(names[i]))) //nolint:gosec // G304: a file of the checkout

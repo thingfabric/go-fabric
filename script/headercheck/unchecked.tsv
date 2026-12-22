@@ -53,6 +53,7 @@ script/headercheck/chip.tsv	header,overlap	own	a list of paths
 script/headercheck/decided.tsv	header,overlap	own	a list of paths and hashes
 script/headercheck/exempt.tsv	header,overlap	own	a list of paths
 script/headercheck/followed.tsv	header,overlap	own	a list of paths and lines
+script/headercheck/judging.tsv	header,overlap	own	a list of words
 script/headercheck/licences.tsv	header,overlap	own	the names and licences of projects, data of the check
 script/headercheck/notices.tsv	header,overlap	own	a list of paths and notices
 script/headercheck/parallel.tsv	header,overlap	own	a list of paths

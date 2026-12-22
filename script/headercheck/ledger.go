@@ -55,11 +55,12 @@ const (
 	textCheck
 	structureCheck
 	noticeCheck
+	wordingCheck
 	checks
 )
 
 func (c check) String() string {
-	return [checks]string{"class", "carried text", "structure", "notices"}[c]
+	return [checks]string{"class", "carried text", "structure", "notices", "wording"}[c]
 }
 
 // standing is what the ledger is computed from.
@@ -282,6 +283,19 @@ func (s *standing) notices(name string) cell {
 	return cell{measured, "its head and the notices of its module name every source"}
 }
 
+// wording is the state of what name says of other projects.
+func (s *standing) wording(name string) cell {
+	switch {
+	case !s.tree.Has(name):
+		return cell{notApplicable, "no comments and no prose"}
+	case len(s.tree.Judging(name)) > 0:
+		return cell{open, "a word that judges stands beside a project"}
+	case s.tree.WordingDecided(name):
+		return cell{read, "by decided.tsv"}
+	}
+	return cell{measured, "no word of judging.tsv beside a project"}
+}
+
 // row is a line of the ledger.
 type row struct {
 	name  string
@@ -297,6 +311,7 @@ func (s *standing) ledger() ([]row, error) {
 		r.cells[textCheck] = s.text(r.name)
 		r.cells[structureCheck], err[1] = s.structure(r.name)
 		r.cells[noticeCheck] = s.notices(r.name)
+		r.cells[wordingCheck] = s.wording(r.name)
 		out[i], errs[i] = r, cmpErr(err[:])
 	})
 	return out, cmpErr(errs)
