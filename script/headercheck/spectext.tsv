@@ -277,7 +277,7 @@ bridge/commissioning_window_test.go	0f871025e565	0
 bridge/commissioning_window_verifier_test.go	879ebd13ce98	0
 bridge/component_host_test.go	f94d97b1d6eb	0
 bridge/configuration_version_test.go	65aac5e21769	0
-bridge/conn.go	3bac35a2f55c	0
+bridge/conn.go	22bfade47553	0
 bridge/conn_addrless_test.go	a9cb997a3626	0
 bridge/conn_handshake_initiator_test.go	b86f989f4fb4	0
 bridge/conn_handshake_test.go	82f18e9bc050	0
