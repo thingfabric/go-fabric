@@ -268,13 +268,17 @@ func deniedInSentence(before string) bool {
 // DecidedFile lists what somebody read against the source and found to be no
 // portion of it: the path; the hash of a sentence with a verb of taking over
 // and a source, or [annotatedKey] and the number of code lines and
-// declarations annotated with a source's lines; the sentence's first words, or
-// the source's name; the reason with what was read, a file and its lines. A
+// declarations annotated with a source's lines, or [namedKey]; the sentence's
+// first words, or the source's name; the reason with what was read, a file and its lines. A
 // row holds for its words, or up to its number, only.
 const DecidedFile = "script/headercheck/decided.tsv"
 
 // openingWords is how many words of the sentence a row shows.
 const openingWords = 8
+
+// namedKey is the key of a decision that a test file names a test file of the
+// source, which its row gives, and ports no case of it.
+const namedKey = "names a test"
 
 type decision struct{ path, key, opening string }
 
@@ -289,6 +293,18 @@ func (d *Decisions) use(row decision) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.used[row] = true
+}
+
+// withoutPorts is o without the sources a row says name takes no case from.
+func (d *Decisions) withoutPorts(name string, o origins) origins {
+	for s := range o {
+		row := decision{name, namedKey, Source(s).String()} //nolint:gosec // G115: an index of the array of sources
+		if len(o[s]) > 0 && slices.Contains(d.rows, row) {
+			d.use(row)
+			o[s] = nil
+		}
+	}
+	return o
 }
 
 // ReadDecisions reads the list of the module at root.
@@ -341,7 +357,7 @@ func (d *Decisions) unused() []string {
 	var out []string
 	for _, r := range d.rows {
 		if !d.used[r] {
-			out = append(out, fmt.Sprintf("%s: the row %s %s decides nothing", DecidedFile, r.path, r.key))
+			out = append(out, fmt.Sprintf("%s: the row %s, %s, %s decides nothing", DecidedFile, r.path, r.key, r.opening))
 		}
 	}
 	return out
@@ -398,6 +414,13 @@ func (t *Tree) unnamed(sentence string, have Sources) string {
 		return src.String()
 	}
 	return t.otherOrigin(sentence)
+}
+
+// Mentions reports whether name names the project s anywhere.
+func (t *Tree) Mentions(name string, s Source) bool {
+	return slices.ContainsFunc(t.files[name].blocks, func(b Block) bool {
+		return containsAny(strings.ToLower(b.Text), sourceHints[s]) && mentions[s].MatchString(plain(b.Text))
+	})
 }
 
 // Words are the words of a comment, in lower case. White space, a slash, a

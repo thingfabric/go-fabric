@@ -44,12 +44,16 @@
 //
 // -overlap (`make header-check`) measures the comment text the files share
 // with their sources instead and holds it to the list and to the ratchet
-// overlap.json, the texts of string literals to the list, and notices.tsv to
-// the headers of the sources; -overlap
+// overlap.json, the texts of string literals the same way, the structure of
+// the files to parallel.tsv (pairs.go, script/headercheck/structure), and
+// notices.tsv to the headers of the sources; -overlap
 // -update (`make header-report`) lowers the ratchet and writes the notices;
 // -accept (`make header-accept REASON=…`) takes a new run into the record
 // with its reason and prints it with the lines it stands in on both sides
 // (overlap.go, snapshot.go).
+//
+// -ledger prints what is open: the state of every check of every tracked
+// file, computed offline from the tree and the records (ledger.go).
 //
 // Exit status: 0; 1 for a finding of -overlap or a failed run; 2 when a
 // source's clone or commit is missing.
@@ -72,6 +76,7 @@ func main() {
 		root    = flag.String("root", ".", "module root")
 		dry     = flag.Bool("n", false, "print what would change, change nothing")
 		overlap = flag.Bool("overlap", false, "measure the comment text shared with the sources")
+		ledger  = flag.Bool("ledger", false, "print the open cells of the ledger and the totals; with -n every cell")
 		update  = flag.Bool("update", false, "with -overlap: write the notices and take what is gone out of the record")
 		accept  = flag.String("accept", "", "with -overlap: also take new runs into the record, with this reason")
 		matter  = flag.String("matterjs", "../matter.js", "matter.js clone holding the schema pin")
@@ -81,7 +86,9 @@ func main() {
 	flag.Parse()
 	var out bytes.Buffer
 	var err error
-	if *overlap {
+	if *ledger {
+		err = runLedger(&out, *root, *dry)
+	} else if *overlap {
 		dirs := clones{fileheader.MatterJS: *matter, fileheader.CHIP: *chip, fileheader.MatterJSServer: *server}
 		err = runOverlap(&out, *root, dirs, overlapMode{update: *update, accept: *accept})
 	} else {

@@ -84,9 +84,7 @@ func goLiterals(src []byte) []Block {
 		case token.RPAREN:
 			depth--
 			inner = min(inner, depth)
-		case token.LBRACE:
-			// The body of a function literal is no argument: its statements
-			// end at their own semicolons.
+		default:
 		}
 		after = tok
 	}

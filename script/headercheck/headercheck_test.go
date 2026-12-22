@@ -18,15 +18,17 @@ import (
 )
 
 // headercheckRunsRatchet and headercheckWordsRatchet are the carried runs
-// the committed overlap.json holds in comments, and their words, the two
-// others those in string literals. All are exact, checked
+// the committed overlap.json holds in comments, and their words, the next two
+// the shorter ones, the last two those in string literals. All are exact, checked
 // in both directions, as citecheckDriftRatchet is: a drop lowers them in the
 // same commit. A rise is a comment to write in own words; one that has to be
 // taken (a file renamed, a source that adopted the words at a pin lift) goes
 // through make header-accept with its reason.
 const (
-	headercheckRunsRatchet      = 1092
-	headercheckWordsRatchet     = 16169
+	headercheckRunsRatchet      = 1280
+	headercheckWordsRatchet     = 18791
+	headercheckShortRatchet     = 1657
+	headercheckShortWordRatchet = 12741
 	headercheckTextsRatchet     = 682
 	headercheckTextWordsRatchet = 6179
 )
@@ -38,7 +40,7 @@ func TestHeadercheckRunsOnRatchet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ratchets := [len(measures)][2]int{{headercheckRunsRatchet, headercheckWordsRatchet}, {headercheckTextsRatchet, headercheckTextWordsRatchet}}
+	ratchets := [len(measures)][2]int{{headercheckRunsRatchet, headercheckWordsRatchet}, {headercheckShortRatchet, headercheckShortWordRatchet}, {headercheckTextsRatchet, headercheckTextWordsRatchet}}
 	for i, m := range measures {
 		held := *m.of(&s)
 		if runs, words := totals(held); runs != ratchets[i][0] || words != ratchets[i][1] {
@@ -137,7 +139,7 @@ func TestJudge(t *testing.T) {
 		{"exempt for other words", measure(fileheader.Sources{}, other), []exemption{{"a.go", "matter.js", x, hash}}, 2},
 		{"needless exemption", named, []exemption{{"a.go", "matter.js", x, hash}}, 1},
 	} {
-		if findings := judge(tc.found, tc.exempt); len(findings) != tc.want {
+		if findings := judge(tc.found, tc.exempt, nil, func(*run) bool { return false }); len(findings) != tc.want {
 			t.Errorf("%s: findings %q, want %d", tc.name, findings, tc.want)
 		}
 	}
@@ -145,7 +147,7 @@ func TestJudge(t *testing.T) {
 
 // rec is the record of a run with these words.
 func rec(words string) recorded {
-	return record(&run{words: fileheader.Words(words), from: place{fileheader.MatterJS, "X.ts"}})
+	return record(&run{size: runWords, words: fileheader.Words(words), from: place{fileheader.MatterJS, "X.ts"}})
 }
 
 // TestCompare: the record holds words, not a number. A swapped, a grown and
@@ -274,6 +276,10 @@ func fixture(t *testing.T) (root string, dirs clones, put func(name, text string
 	put(fileheader.CarriedFile, "")
 	put(fileheader.DecidedFile, "")
 	put(exemptFile, "")
+	put(parallelFile, "")
+	put(fileheader.FollowedFile, "")
+	put(fileheader.ReadsFile, "")
+	put("THIRD-PARTY-NOTICES.md", "matter.js, connectedhomeip and others\n")
 	put(fileheader.CHIPFile, "")
 	put(fileheader.NoticesFile, notices)
 	put(fileheader.ProjectsFile, "matter.js\t-\tApache-2.0\nconnectedhomeip\t-\tApache-2.0\nmatterjs-server\t-\tApache-2.0\nzigbee-herdsman-converters\t-\tMIT\naioesphomeapi\t-\tMIT\n")
@@ -281,12 +287,29 @@ func fixture(t *testing.T) (root string, dirs clones, put func(name, text string
 	put("script/testparity/matterjsserver_register.json", `{"entries":[]}`)
 	put(fileheader.ZigbeeConverters.LicenceFile(), "Copyright (c) 2018 Koen Kanters\n")
 	put(fileheader.AioESPHomeAPI.LicenceFile(), "Copyright (c) 2018 Otto Winter\n")
-	put(fileheader.UncheckedFile, "*.json\theader,overlap\tdata\n*.tsv\theader,overlap\tdata\n*.txt\theader,overlap\tdata\nMakefile\theader\ttest\n")
+	put(fileheader.UncheckedFile, "*.json\theader,overlap\tdata\tdata\n*.tsv\theader,overlap\tdata\tdata\n*.txt\theader,overlap\tdata\tdata\nMakefile\theader\tdata\ttest\n")
 	commitModule = func() { git(root, "commit", "-q", "--allow-empty", "-m", "x") }
 	commitModule()
-	put(snapshotFile, `{"carriedRuns":{},"carriedTexts":{}}`)
+	put(snapshotFile, `{"carriedRuns":{},"carriedShort":{},"carriedTexts":{}}`)
 	commitModule()
 	return root, dirs, put, commitModule
+}
+
+// amend adds a file to the repository at dir and returns its new commit.
+func amend(t *testing.T, dir, name, text string) string {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out []byte
+	for _, args := range [][]string{{"add", "-A"}, {"commit", "-q", "-m", "x"}, {"rev-parse", "HEAD"}} {
+		var err error
+		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"}, args...)...) //nolint:gosec,noctx // G204: fixed arguments
+		if out, err = cmd.Output(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return strings.TrimSpace(string(out))
 }
 
 const goHead = "// SPDX-License-Identifier: Apache-2.0\n// Copyright (C) 2026 SukramJ.\n\n"
@@ -410,10 +433,10 @@ func TestOverlapEndToEnd(t *testing.T) {
 	check("a file of an unknown type", "a/new.xyz: a file the measurement cannot read", "1 not measured")
 	put("a/new.xyz.ts", "/* no end\n")
 	check("a file that cannot be read", "a/new.xyz.ts: its comments cannot be read", "2 not measured")
-	put(fileheader.UncheckedFile, "*.json\theader,overlap\tdata\n*.tsv\toverlap\tdata\n*.txt\toverlap\tdata\n*.xyz\toverlap\ttest\n*.gone\toverlap\ttest\n")
+	put(fileheader.UncheckedFile, "*.json\theader,overlap\tdata\tdata\n*.tsv\toverlap\tdata\tdata\n*.txt\toverlap\tdata\tdata\n*.xyz\toverlap\tdata\ttest\n*.gone\toverlap\tdata\ttest\n")
 	put("a/new.xyz.ts", "/* an end */\n")
 	check("a row that leaves out nothing", "the overlap row *.gone leaves out no file")
-	put(fileheader.UncheckedFile, "*.json\toverlap\tdata\n*.tsv\toverlap\tdata\n*.txt\toverlap\tdata\n*.xyz\toverlap\ttest\n")
+	put(fileheader.UncheckedFile, "*.json\toverlap\tdata\tdata\n*.tsv\toverlap\tdata\tdata\n*.txt\toverlap\tdata\tdata\n*.xyz\toverlap\tdata\ttest\n")
 	check("a row for it")
 
 	put(fileheader.NoticesFile, strings.Replace(notices, "2022-2026", "2022-2025", 1))

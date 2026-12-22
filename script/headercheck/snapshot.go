@@ -27,6 +27,9 @@ type snapshot struct {
 	// CarriedRuns are the carried runs by file; a file without any is not
 	// in it.
 	CarriedRuns map[string][]recorded `json:"carriedRuns"`
+	// CarriedShort are the runs in comments that are shorter than those:
+	// seven to nine words. An exemption takes one out of the record.
+	CarriedShort map[string][]recorded `json:"carriedShort"`
 	// CarriedTexts are the runs in the string literals of production code,
 	// recorded the same way.
 	CarriedTexts map[string][]recorded `json:"carriedTexts"`
@@ -41,6 +44,7 @@ type key struct {
 
 var measures = [...]key{
 	{"comments", runWords, func(s *snapshot) *map[string][]recorded { return &s.CarriedRuns }},
+	{"comments, seven to nine words long,", shortWords, func(s *snapshot) *map[string][]recorded { return &s.CarriedShort }},
 	{"string literals", literalWords, func(s *snapshot) *map[string][]recorded { return &s.CarriedTexts }},
 }
 
@@ -82,14 +86,14 @@ func (r *recorded) place(w *bytes.Buffer, all []run, file string, trees []source
 			return err
 		}
 		blocks := fileheader.Literals(r.File, []byte(text))
-		if !all[i].literal {
+		if all[i].size != literalWords {
 			comments, err := fileheader.Comments(r.File, []byte(text))
 			if err != nil {
 				return err
 			}
 			blocks = fileheader.Runs(comments)
 		}
-		want := " " + strings.Join(all[i].words[:all[i].size()], " ") + " "
+		want := " " + strings.Join(all[i].words[:all[i].size], " ") + " "
 		for _, b := range blocks {
 			for _, words := range readings(b.Text) {
 				if r.From == "" && strings.Contains(" "+strings.Join(words, " ")+" ", want) {
@@ -113,8 +117,8 @@ const windowDigits = 8
 
 func record(r *run) recorded {
 	var b strings.Builder
-	for i := 0; i+r.size() <= len(r.words); i++ {
-		b.WriteString(fileheader.HashWords(r.words[i : i+r.size()])[:windowDigits])
+	for i := 0; i+r.size <= len(r.words); i++ {
+		b.WriteString(fileheader.HashWords(r.words[i : i+r.size])[:windowDigits])
 	}
 	return recorded{Hash: r.hash(), Words: len(r.words), Source: r.from.source.String(), File: r.from.file, Windows: b.String()}
 }
@@ -234,7 +238,7 @@ func holdRecord(w *bytes.Buffer, root string, found []run, trees []sourceTree, m
 	for _, m := range measures {
 		var runs []run
 		for i := range found {
-			if found[i].size() == m.size {
+			if found[i].size == m.size {
 				runs = append(runs, found[i])
 			}
 		}
@@ -262,10 +266,12 @@ func holdRecord(w *bytes.Buffer, root string, found []run, trees []sourceTree, m
 		if err := next.write(name); err != nil {
 			return nil, err
 		}
-		runs, words := totals(next.CarriedRuns)
-		texts, textWords := totals(next.CarriedTexts)
-		fmt.Fprintf(w, "headercheck: %s written: headercheckRunsRatchet = %d, headercheckWordsRatchet = %d, headercheckTextsRatchet = %d, headercheckTextWordsRatchet = %d\n",
-			snapshotFile, runs, words, texts, textWords)
+		fmt.Fprintf(w, "headercheck: %s written; the ratchets:", snapshotFile)
+		for _, m := range measures {
+			runs, words := totals(*m.of(&next))
+			fmt.Fprintf(w, " {%d, %d}", runs, words)
+		}
+		fmt.Fprintln(w)
 		committed = next
 	}
 	return append(findings, checkBase(base, committed)...), nil
@@ -331,35 +337,43 @@ func checkBase(base *snapshot, committed snapshot) []string {
 	return out
 }
 
-// baseSnapshot is the record of the commit this one is compared with: where
-// it leaves origin/main, or, on main itself and in a pull request's shallow
-// merge checkout, its first parent. It is nil when that commit has none.
+// baseSnapshot is the record of the base commit, nil when that has none.
 func baseSnapshot(root string) (*snapshot, string, error) {
+	raw, base, err := atBase(root, snapshotFile)
+	if err != nil || raw == "" {
+		return nil, base, err
+	}
+	s, err := parseSnapshot([]byte(raw))
+	return &s, base, err
+}
+
+// atBase is the file called name at the commit this one is compared with, ""
+// when that has none: where it leaves origin/main, or, on main itself and in a
+// pull request's shallow merge checkout, its first parent.
+func atBase(root, name string) (text, commit string, err error) {
 	git := func(args ...string) (string, error) {
 		out, err := exec.Command("git", append([]string{"-C", root}, args...)...).Output() //nolint:gosec,noctx // G204: plumbing on the caller's checkout
 		return strings.TrimSpace(string(out)), err
 	}
 	head, err := git("rev-parse", "HEAD")
 	if err != nil {
-		return nil, "", fmt.Errorf("%w: %s has no commit: %w", errEnv, root, err)
+		return "", "", fmt.Errorf("%w: %s has no commit: %w", errEnv, root, err)
 	}
 	base, err := git("merge-base", "HEAD", "origin/main")
 	if err != nil || base == head {
 		if base, err = git("rev-parse", "--verify", "-q", "HEAD^1"); err != nil {
-			return nil, "", fmt.Errorf("%w: neither origin/main nor a parent commit to compare the record with (fetch-depth 2 has one): %w", errEnv, err)
+			return "", "", fmt.Errorf("%w: neither origin/main nor a parent commit to compare the record with (fetch-depth 2 has one): %w", errEnv, err)
 		}
 	}
-	listed, err := git("ls-tree", "--name-only", base, "--", snapshotFile)
+	listed, err := git("ls-tree", "--name-only", base, "--", name)
 	if err != nil {
-		return nil, "", fmt.Errorf("%w: %w", errEnv, err)
+		return "", "", fmt.Errorf("%w: %w", errEnv, err)
 	}
 	if listed == "" {
-		return nil, base, nil
+		return "", base, nil
 	}
-	raw, err := git("cat-file", "blob", base+":"+snapshotFile)
-	if err != nil {
-		return nil, "", fmt.Errorf("%w: %w", errEnv, err)
+	if text, err = git("cat-file", "blob", base+":"+name); err != nil {
+		return "", "", fmt.Errorf("%w: %w", errEnv, err)
 	}
-	s, err := parseSnapshot([]byte(raw))
-	return &s, base, err
+	return text, base, nil
 }

@@ -265,7 +265,20 @@ func ReadCHIPSources(root string) (CHIPSources, error) {
 	if err != nil {
 		return nil, err
 	}
-	return ParseCHIPSources(string(raw))
+	out, err := ParseCHIPSources(string(raw))
+	if err != nil {
+		return nil, err
+	}
+	followed, err := ReadFollowed(root)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range followed.rows {
+		if r.Source == CHIP && !slices.Contains(out[r.Path], r.File) {
+			out[r.Path] = append(out[r.Path], r.File)
+		}
+	}
+	return out, nil
 }
 
 // ParseCHIPSources reads rows of path and source files; the two are
