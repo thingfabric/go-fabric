@@ -962,10 +962,6 @@ func (w *WiFiNetworkCommissioning) switchOnForConnect(ctx context.Context) (bool
 	return true, nil
 }
 
-func netcommStatus(code contract.Status, format string, args ...any) error {
-	return spec.Errorf(code, "%s", fmt.Sprintf(format, args...))
-}
-
 // MatterInvoke implements [contract.ClusterServer] (InvokeCommand,
 // :1143-1199): Busy while a command's scan or connect runs — the command
 // claims the driver in the hold of this check (review II, N3-net-1). A rejoin
@@ -1074,28 +1070,6 @@ func (w *WiFiNetworkCommissioning) setStatusLocked(s netcommdef.NetworkCommissio
 
 func (w *WiFiNetworkCommissioning) indexLocked(id []byte) int {
 	return slices.IndexFunc(w.networks, func(n wifiNetwork) bool { return bytes.Equal(n.ssid, id) })
-}
-
-func statusOK(s netcommdef.NetworkCommissioningStatusEnum) bool {
-	return s == netcommdef.NetworkCommissioningStatusSuccess
-}
-
-func debugText(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
-
-// configResponse is a NetworkConfigResponse with the index on success
-// (FillDebugTextAndNetworkIndex, :143-153).
-func configResponse(status netcommdef.NetworkCommissioningStatusEnum, index int) netcommdef.NetworkConfigResponse {
-	r := netcommdef.NetworkConfigResponse{NetworkingStatus: status}
-	if statusOK(status) {
-		i := uint8(index) //nolint:gosec // bounded by MaxNetworks
-		r.NetworkIndex = &i
-	}
-	return r
 }
 
 // maxNetworksInScanResponse bounds the results of a ScanNetworksResponse:
