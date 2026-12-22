@@ -40,6 +40,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- `fabrictest`: before its clock steps to a far deadline a site waits longer for a goroutine of the process that still works, up to a fifth of the step; an idle process steps at once. On a busy machine the clock could pass such work.
 - `im/subscription`: a node without a subscription no longer wakes every 250 ms: the report engine stops ticking until one is admitted.
 - **Break:** `core.ACLStoreFacade` includes `core.FabricSource.ListFabrics`, `ListFabrics(ctx) ([]store.FabricRecord, error)`. It was an optional method, and with a store that lacked it a write of Acl or Extension for a fabric already removed was stored under its index. Migration: an ACL store of the host's own adds the method, answering the fabrics it holds; `store.Store` and every `store.Port` have it.
 - **Break:** `bridge.FailSafeExpirer.ExpireFailSafeOfPASESession(ctx, id)` is a new method of the interface; it ends the fail-safe one PASE session armed; `core.FailSafeControl` implements it. Migration: a host with an expirer of its own adds the method; passing the control of its `core.GeneralCommissioning`, as before, needs nothing.
