@@ -29,8 +29,8 @@ const (
 	headercheckWordsRatchet     = 18475
 	headercheckShortRatchet     = 1636
 	headercheckShortWordRatchet = 12577
-	headercheckTextsRatchet     = 682
-	headercheckTextWordsRatchet = 6179
+	headercheckTextsRatchet     = 681
+	headercheckTextWordsRatchet = 6169
 )
 
 func TestHeadercheckRunsOnRatchet(t *testing.T) {
