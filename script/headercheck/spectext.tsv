@@ -23,7 +23,7 @@
 .github/workflows/release.yml	ba4697562372	0
 .gitignore	4860d6a6b44d	0
 .golangci.yaml	95c46a656eb2	0
-AGENTS.md	6d2cfe1d4804	0
+AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
 CHANGELOG.md	db0920f4e6d6	0
@@ -3678,13 +3678,13 @@ diagreport/testdata/pairing-full.json	d55213145732	0
 diagreport/testdata/pairing-public.json	3957fde02541	0
 diagreport/testdata/pairing-public.md	491edbe2079f	0
 diagreport/troubleshooting_doc_test.go	8212ad031392	0
-doc.go	3fc4c492c2c6	0
-docs/adr/0001-matter-commissioning-bring-up.md	f78c60a04367	0
-docs/adr/0002-im-opcode-dispatch-seam.md	1e656e9c713e	0
-docs/adr/0003-sigma-resume-extraction.md	9ae2212c82eb	0
+doc.go	96b867fcd677	0
+docs/adr/0001-matter-commissioning-bring-up.md	d21b61be1fe4	0
+docs/adr/0002-im-opcode-dispatch-seam.md	993fb820cdf8	0
+docs/adr/0003-sigma-resume-extraction.md	e2db309cb6ac	0
 docs/adr/0004-groups-cluster-stays-stub.md	7a79f60ba1fc	0
 docs/adr/0005-bridge-decomposition.md	5108c8cf06cf	0
-docs/adr/0006-subscribe-dispatch-seam.md	55a4dd0584f7	0
+docs/adr/0006-subscribe-dispatch-seam.md	c0556d0f5cd0	0
 docs/adr/0007-chiptool-send-receive-matrix.md	2271a35ef5a6	0
 docs/adr/0008-subscription-resumption.md	b16d209f2dca	0
 docs/adr/0009-groups-and-group-messaging.md	e6e40d178f07	0
@@ -3718,7 +3718,7 @@ docs/adr/0036-the-server-contract.md	45362584195d	0
 docs/adr/0037-spec-over-matterjs-when-a-certification-case-tests-it.md	29aff448aa2c	0
 docs/adr/0038-operational-keystore-port.md	0a82e3c305ff	0
 docs/adr/README.md	6d5aaa0ca237	0
-docs/architecture.md	b64248d826ce	0
+docs/architecture.md	cb66b14838cb	0
 docs/certifiability.md	34cc77e0d870	0
 docs/chip-datamodel-crosscheck.md	388eb11993ba	0
 docs/concept-v13-roadmap-extension.md	c30f7e5ef183	0
@@ -3766,7 +3766,7 @@ docs/history/concept-v9-fabric-ui.md	f4b9d6ae091f	0
 docs/index.md	e8283b673046	0
 docs/matter-ecosystem-observations.md	70ecafe844cd	0
 docs/matter-parity-contract.md	ef81e4964f2a	0
-docs/matterjs-comparison.md	0990432e7ea9	0
+docs/matterjs-comparison.md	1366a3be31d1	0
 docs/reference/device-types.md	2184c5041a35	0
 docs/reference/glossary.md	a30462c79e6b	1
 docs/reference/provenance.md	0375a911d259	0
@@ -3774,7 +3774,7 @@ docs/reference/software-map.md	e95ec75f0ef1	0
 docs/reference/spec-levels.md	b83a68ec2331	0
 docs/requirements.in	d1edf0e42661	0
 docs/roadmap.md	55b479eee0ec	0
-docs/security.md	92458654eebc	0
+docs/security.md	f456a8e5a1dd	0
 docs/why-go-fabric.md	8de845d84299	0
 eligibility/compat.go	4e1ebc6b696b	0
 eligibility/compat_internal_test.go	83620aecfab9	0
@@ -5427,11 +5427,11 @@ notes/briefs/review-2026-11-w3.md	867644073f52	0
 notes/briefs/review-2026-11-w4.md	f0ca02bc90eb	0
 notes/briefs/review-2026-11-w5.md	63c2d752c7be	0
 notes/briefs/review-2026-11-w6.md	b8e74e4b6d14	0
-notes/handover.md	e4ec2d29db0e	0
+notes/handover.md	ee94654fba17	0
 notes/manual-test-plan-0.4.0.md	bb4960bca0ee	0
 notes/manual-test-plan-m7-ble-wifi.md	55a37d917f3d	0
 notes/manual-test-plan-mdns-responder.md	bde5ce3e18e7	0
-notes/parity/by_design.md	fb5dfe400000	2
+notes/parity/by_design.md	ed76b43f1294	2
 notes/parity/controller_profiles.md	d1ff0fe3cab6	0
 notes/parity/matter/README.md	fa94525f14cf	0
 notes/parity/matter/extract-conformance-cases.js	a134a656997a	0
@@ -5445,7 +5445,7 @@ notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	1ff8853e1604	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	b621821c1452	0
 notes/parity/matter_behaviour_findings.md	0a9c294c5769	0
-notes/parity/matter_behaviour_findings_closed.md	cb789313cff3	0
+notes/parity/matter_behaviour_findings_closed.md	828765cc4184	0
 notes/parity/matterjs_tests.md	499f2f2b1836	0
 notes/parity/matterjsserver_tests.md	b1a27d451e6e	0
 notes/parity/pin-lifts.md	89efbdd10450	0

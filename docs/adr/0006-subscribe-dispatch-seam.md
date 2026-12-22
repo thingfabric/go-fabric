@@ -99,7 +99,7 @@ removed from the orchestrator; `gocognit` is retained on
 
 - **Single extracted method for chunks + subscribe-response.** Rejected:
   the chunk streaming and the subscribe-response send are semantically
-  distinct (different Matter spec sections §10.6.6 vs §10.6.5); merging
+  distinct (different Matter spec sections §10.7.3 vs §10.7.5); merging
   them would conflate concerns that are individually legible when separate.
 - **Expose `buildInitialReport` as a non-method package-level function.**
   Rejected: the function reads `b.eventLog` and calls `b.logger`; a
