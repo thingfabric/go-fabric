@@ -83,9 +83,8 @@ func isNotFound(err error) bool {
 // revision mismatch surfaces as "Attribute report <private> is not
 // parsed into a known struct" and aborts HAP service rebuild with
 // HAPErrorDomain Code=14 ("No Endpoints In Use at endpoint 0").
-// Matter §1.4 guarantees strict-superset semantics — revisions never
-// shrink — so a too-high value is also rejected by mappers with
-// per-version schema tables.
+// A too-high value is also rejected by mappers with per-version schema
+// tables.
 func deviceTypeRevision(deviceType datatype.DeviceTypeID) uint16 {
 	// Bridge-specific overrides — device types where we deliberately
 	// diverge from matter.js HEAD. Each entry must reference the

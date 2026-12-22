@@ -242,7 +242,7 @@ import (
 // were read at to effbe2151.
 // Lower with the reading of the rows -moves left: ranges corrected at the
 // pin, unit by unit.
-const citecheckDriftRatchet = 196
+const citecheckDriftRatchet = 189
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -447,7 +447,7 @@ const citecheckDriftRatchet = 196
 // comparing commits, a citation recorded as wrong.
 // Lower with that reading. What stays off the pin says where a test port
 // was taken from, compares commits, or waits for a change of the code.
-const citecheckOffPinRatchet = 246
+const citecheckOffPinRatchet = 204
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
@@ -1285,7 +1285,7 @@ func TestCitecheckChipTree(t *testing.T) {
 // time: each new row was read, and its lines hold the statement although no
 // name of the sentence stands near them.
 const (
-	citecheckChipHardRatchet  = 35
+	citecheckChipHardRatchet  = 33
 	citecheckChipDriftRatchet = 126
 )
 
@@ -1325,7 +1325,7 @@ func TestCitecheckChipOnRatchet(t *testing.T) {
 // ambiguous one, 95 beyond its end.
 // 5090 after -moves: parts read at the harness commit for the first time.
 // Lower with the reading of the rows -moves left.
-const citecheckBareRatchet = 5045
+const citecheckBareRatchet = 5042
 
 func TestCitecheckBareOnRatchet(t *testing.T) {
 	data, err := os.ReadFile("bare.json")

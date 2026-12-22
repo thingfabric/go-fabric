@@ -26,8 +26,9 @@ import (
 // outside the manager's lock so it can safely block on the wire.
 //
 // Shared engine ticker vs. matter.js per-subscription timer (by-design):
-// matter.js (`packages/node/src/node/server/ServerSubscription.ts:191`) gives
-// each ServerSubscription its own `Time.getTimer(sendInterval, callback)`.
+// matter.js (`packages/node/src/node/server/ServerSubscription.ts:200-202`
+// at effbe2151) gives each ServerSubscription its own
+// `Time.getTimer(…, sendInterval, …)`.
 // chip (`src/app/ReadHandler.cpp`) uses per-ReadHandler state inside the IM
 // engine — one state machine per subscription. go-fabric uses a single shared
 // ticker (default 250 ms) that iterates all subscriptions. The ticker granularity

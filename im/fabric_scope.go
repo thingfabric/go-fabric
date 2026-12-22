@@ -55,7 +55,7 @@ type FabricScope struct {
 //     scope.Fields names;
 //   - the reader's own entry is kept as it is.
 //
-// Mirrors matter.js at db91886c: the list filter of
+// Mirrors matter.js at effbe2151: the list filter of
 // packages/node/src/behavior/state/managed/values/ListManager.ts:608-618
 // (createProxy filters a fabric-scoped list for a remote reader when the
 // read is fabric-filtered, or for every remote read of a fabric-sensitive
@@ -67,18 +67,18 @@ type FabricScope struct {
 // owning fabric differs, whatever session.fabricFiltered says, and the
 // encoder leaves the undefined member out
 // (packages/types/src/tlv/TlvObject.ts:128-134;
-// packages/protocol/src/interaction/InteractionMessenger.ts:580-583,
-// :867). An entry without a FabricIndex is the one place it departs:
+// packages/protocol/src/interaction/InteractionMessenger.ts:593-597,
+// :880). An entry without a FabricIndex is the one place it departs:
 // matter.js's FabricFilteredListProxyHandler shows such an entry to every
-// fabric (ListManager.ts:480-481); connectedhomeip's list encoder refuses
+// fabric (ListManager.ts:491-497); connectedhomeip's list encoder refuses
 // it with CHIP_ERROR_INVALID_FABRIC_INDEX when its index is
 // kUndefinedFabricIndex, 0 (src/app/AttributeValueEncoder.h:100,
-// src/lib/core/DataModelTypes.h:69 at 6170af84), and the report engine
+// src/lib/core/DataModelTypes.h:69 at 043d5633), and the report engine
 // answers the path with that error's status (src/app/reporting/Engine.cpp:487-498,
 // with no test of an expanded path), which is FAILURE
 // (src/protocols/interaction_model/StatusCode.cpp:41-63, :62;
 // CHIP_ERROR_INVALID_FABRIC_INDEX is CHIP_CORE_ERROR(0x71),
-// src/lib/core/CHIPError.h:1335) — on a concrete and a wildcard read, a
+// src/lib/core/CHIPError.h:1343) — on a concrete and a wildcard read, a
 // priming and a change report alike. So does this function's caller: the
 // status rides a wildcard read, a re-established subscription's priming
 // report and a change report too, where the bridge otherwise leaves

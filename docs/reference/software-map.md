@@ -470,7 +470,7 @@ flowchart TD
 | `dcl` | Package dcl is the client of the CSA Distributed Compliance Ledger: the port of matter.js packages/protocol/src/dcl/ at 0ceb202d (ADR 0020 stage 6) — \[Client\] is DclClient.ts, \[OTAVersions\] the parts of DclOtaUpdateService.ts that answer whether a software version is in the ledger and with which checksum, \[VendorInfoService\] the vendor and product information, and \[Store\] the store a trust store is kept in between runs. |
 | `eligibility` | Package eligibility answers two Matter-side questions that every host bridging to Matter has to answer the same way: what will Matter make of this source, and what will the ecosystem on the other end of the fabric make of the result. |
 | `groups` | Package groups is the node's operational view of group communication: for every fabric, the group key sets in derived form (operational group keys, privacy keys, group session ids), the GroupKeyMap that binds a group to a key set, the group table that names the local endpoints of each group, the Groupcast cluster's per-group properties (multicast address policy, auxiliary-ACL flag), and the replay-protection state of received group messages. |
-| `im` | Package im implements the Matter Interaction Model per Matter Core Specification §10.6. |
+| `im` | Package im implements the Matter Interaction Model per Matter Core Specification §8, encoded as its §10. |
 | `im/subscription` | Package subscription implements the Matter subscription state machine layered on top of the \[im\] message codecs. |
 | `internal/aclrule` | Package aclrule is the access-control covering rule: whether an access-control entry's subjects name a requester, whether its targets cover an (endpoint, cluster) and which privileges its privilege grants. |
 | `internal/caseauth` | Package caseauth tells a request that arrived over a CASE session apart, for the cluster servers that answer a command over CASE only (the connectedhomeip servers' \`authMode == Access::AuthMode::kCase\`). |
@@ -565,6 +565,6 @@ flowchart TD
 | `parity` | Package parity provides the matter.js HEAD schema snapshot to all matter-side parity tests in one embed location. |
 | `schema` | Package schema exposes typed Go lookups for Matter cluster and device-type metadata extracted from matter.js HEAD. |
 | `thread` | Package thread is the module's codec for the Thread operational dataset and the MeshCoP TLV stream it is written in (Thread spec §8.10), and the data model of a Thread node's diagnostics: the dataset a controller hands a Thread device in AddOrUpdateThreadNetwork, and the dataset a Thread Border Router serves and is given (ADR 0027). |
-| `tlv` | Package tlv implements the Matter TLV (Type-Length-Value) codec per Matter Core Specification §A.7. |
+| `tlv` | Package tlv implements the Matter TLV (Type-Length-Value) codec per Matter Core Specification Appendix A. |
 
 <!-- END GENERATED -->

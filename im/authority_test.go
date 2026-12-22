@@ -169,10 +169,10 @@ func TestGroupInvokeReport(t *testing.T) {
 	}
 	// Fields that do not decode: the command fails on each endpoint access
 	// control lets it reach (2, not the denied 3) with the decode status,
-	// and runs nowhere. matter.js CommandInvokeResponse authorises before
-	// it decodes the fields (3e4c88b8, #4526); this expectation used to
-	// be "nothing dispatched", which reported the decode failure as an
-	// access denial.
+	// and runs nowhere. matter.js authorises each target before
+	// #invokeCommand decodes the fields
+	// (packages/protocol/src/action/server/CommandInvokeResponse.ts:378-395,
+	// :484-487 at effbe2151).
 	bad := toggle
 	bad.DecodeStatus = contract.StatusConstraintError
 	invokedBefore := len(d.invoked)

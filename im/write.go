@@ -16,7 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// WriteRequestMessage tag numbers (Matter Core Spec §10.6.5).
+// WriteRequestMessage tag numbers (Matter Core Spec §10.7.6).
 const (
 	tagWriteReqSuppressResponse uint8 = 0
 	tagWriteReqTimedRequest     uint8 = 1
@@ -41,7 +41,7 @@ type WriteRequest struct {
 	// absent; HasSuppressResponse says whether the field was present. The
 	// two differ only on a group write: there an absent SuppressResponse
 	// counts as true, an explicit false is refused (matter.js
-	// InteractionServer.ts:410-413, :454-459 at db91886c;
+	// InteractionServer.ts:410-413, :454-459 at effbe2151;
 	// [HandleGroupWrite]). [UnmarshalWriteRequestTLV] sets both; a
 	// hand-built request without HasSuppressResponse reads as absent.
 	// [WriteRequest.MarshalTLV] writes SuppressResponse only when true and
@@ -54,7 +54,7 @@ type WriteRequest struct {
 	TimedRequest bool
 	Writes       []AttributeWrite
 	// MoreChunkedMessages signals that further WriteRequest chunks
-	// follow on the same exchange (Matter §10.6.5 tag 3). Each chunk
+	// follow on the same exchange (Matter §10.7.6.2 tag 3). Each chunk
 	// is answered with its own WriteResponse — matter.js
 	// InteractionServer.ts:573-585 at effbe2151 sends a per-chunk
 	// WriteResponse and then reads the next chunk. The flag is invalid in
@@ -351,7 +351,7 @@ type WriteOutcome struct {
 // d implements [ACLChecker], the requesting fabric's privilege is verified
 // before each write path is dispatched, at the location the path resolves
 // to. The required privilege for a plain Write is Operate (3) per Matter
-// §9.10.4.4, raised per attribute by [AttributeWritePrivilegeProvider].
+// §7.6, raised per attribute by [AttributeWritePrivilegeProvider].
 // subject is the requesting subject; the zero value — no subject — is
 // refused at the ACL gate with UnsupportedAccess (checkSubjectACL). A PASE
 // subject bypasses the ACL check by its auth mode
@@ -419,7 +419,7 @@ type writeHandler struct {
 	aclActive     bool
 	// writePrivilege returns the minimum privilege needed to write the
 	// given resolved (endpoint, cluster, attribute), Operate (3) — the
-	// Matter §9.10.4.4 default write privilege — for an attribute without
+	// Matter §7.6 default write privilege — for an attribute without
 	// an elevated requirement ([AttributeWritePrivilegeProvider]).
 	writePrivilege func(datatype.EndpointNumber, datatype.ClusterID, datatype.AttributeID) datatype.Privilege
 	tx             *WriteTransaction
@@ -474,7 +474,7 @@ func newWriteHandler(ctx context.Context, d Dispatcher, subject contract.Subject
 
 // authorizeWildcard gates each location a wildcard-endpoint write
 // resolves to: an attribute another interaction holds is skipped
-// (AttributeWriteResponse.ts:355-358), then the ACL decides.
+// (AttributeWriteResponse.ts:362-365 at effbe2151), then the ACL decides.
 func (h *writeHandler) authorizeWildcard(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) contract.Status {
 	if h.tx.heldByOther(h.fabricIndex, endpoint, clusterID, attrID) {
 		return contract.StatusBusy
@@ -520,8 +520,7 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	// that carries them ends the interaction with InvalidAction when it
 	// is reached, the elements before it written. Mirrors matter.js
 	// packages/protocol/src/action/server/AttributeWriteResponse.ts:66-73
-	// at effbe2151 ("WildcardPathFlags are not allowed in write
-	// interactions"), the first check of each element of process(),
+	// at effbe2151 (InvalidAction), the first check of each element of process(),
 	// which runs after the interaction's BUSY checks
 	// (packages/node/src/node/server/InteractionServer.ts:510-536).
 	if w.Path.WildcardPathFlags != 0 {
@@ -547,9 +546,8 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	// value — under one flat Operate check — to every attribute the
 	// cluster exposes, AccessControl.ACL included. matter.js refuses
 	// such a path with a StatusResponse of INVALID_ACTION for the whole
-	// write (packages/protocol/src/action/server/AttributeWriteResponse.ts:278-285
-	// "Wildcard path write must specify a clusterId and attributeId",
-	// :305-312 "Wildcard path write must specify an attributeId"); this
+	// write (packages/protocol/src/action/server/AttributeWriteResponse.ts:287-292,
+	// :318-319 at effbe2151); this
 	// side answers the path alone and goes on — an open finding
 	// (notes/parity/matter_behaviour_findings.md, brief BI).
 	if !w.Path.HasCluster || !w.Path.HasAttribute {
@@ -635,8 +633,8 @@ func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
 	// InvalidAction, after the client-side guard.
 	//
 	// DataVersion mismatch check on a concrete endpoint. Mirrors
-	// matter.js AttributeWriteResponse.ts:254-257 and chip
-	// WriteHandler.cpp DataVersion guard: a DataVersion that is present
+	// matter.js AttributeWriteResponse.ts:261-264 at effbe2151 and chip
+	// src/app/WriteHandler.cpp:817-825 at 043d5633: a DataVersion that is present
 	// is compared, 0 included.
 	if namesStaleDataVersion(h.ctx, h.d, h.subject, w) {
 		return h.answer(w.Path, contract.StatusDataVersionMismatch, pairsignal.OriginMessage)
@@ -651,11 +649,11 @@ func (h *writeHandler) dispatch(w AttributeWrite) elementStep {
 	// dispatcher and mutates state as it goes, so every resolved
 	// location has to be authorized there — a check on the returned
 	// results would run after the value already landed. Mirrors
-	// matter.js AttributeWriteResponse.ts:324-343.
+	// matter.js AttributeWriteResponse.ts:338-353 at effbe2151.
 	//
 	// A wildcard write skips, silently, an attribute another
 	// interaction's chunked write holds (matter.js
-	// AttributeWriteResponse.ts:355-358 isHeldByOtherWrite).
+	// AttributeWriteResponse.ts:362-365 #isHeldByOtherWrite at effbe2151).
 	//
 	// A path with a numeric ListIndex, and a value its attribute's type
 	// cannot decode, is never written: where its value would be written
@@ -779,9 +777,9 @@ func (g *valueGate) wrap(inner WriteAuthorizer) WriteAuthorizer {
 // (hasDV, dvReader), the write carries a DataVersion (HasDataVersion; 0 is
 // an ordinary version), the cluster has a version, and the write reaches
 // the gate at all ([reachesWriteGates], asked last). Mirrors matter.js
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:254-257
-// (`if (version !== undefined && version !== cluster.version)`) and
-// connectedhomeip src/app/WriteHandler.cpp:818-825
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264
+// at effbe2151 (`if (version !== undefined && version !== cluster.version)`)
+// and connectedhomeip src/app/WriteHandler.cpp:817-825 at 043d5633
 // (`if (aPath.mDataVersion.HasValue())`).
 func namesStaleDataVersion(ctx context.Context, d Dispatcher, subject contract.Subject, w AttributeWrite) bool {
 	if w.HasDataVersion && w.Path.HasEndpoint {

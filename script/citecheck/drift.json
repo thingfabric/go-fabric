@@ -891,15 +891,6 @@
     "occurrences": 4
   },
   {
-    "file": "contract/change.go",
-    "line": 17,
-    "citation": "packages/node/src/behavior/state/managed/Datasource.ts:393-395",
-    "resolved": "packages/node/src/behavior/state/managed/Datasource.ts",
-    "identifier": "ValueObserver",
-    "nearest": 302,
-    "occurrences": 3
-  },
-  {
     "file": "contract/identify.go",
     "line": 26,
     "citation": "IdentifyServer.ts:62",
@@ -1279,7 +1270,7 @@
     "line": 772,
     "citation": "packages/node/src/endpoints/bridged-node.ts:39-73",
     "resolved": "packages/node/src/endpoints/bridged-node.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "BridgedNode",
     "nearest": 135,
     "occurrences": 1
@@ -1289,28 +1280,19 @@
     "line": 72,
     "citation": "RequirementGenerator.ts:188",
     "resolved": "support/codegen/src/endpoints/RequirementGenerator.ts",
+    "at": "effbe2151",
     "identifier": "mandatory",
     "nearest": 208,
     "occurrences": 9
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 786,
-    "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:250-258",
-    "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
-    "at": "db91886c",
-    "identifier": "writeValue",
-    "nearest": 274,
-    "occurrences": 3
-  },
-  {
-    "file": "endpoint/dispatcher.go",
-    "line": 1394,
-    "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:426-460",
+    "line": 1395,
+    "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "InteractionServerMessenger",
-    "nearest": 307,
+    "nearest": 320,
     "occurrences": 4
   },
   {
@@ -1476,11 +1458,21 @@
     "occurrences": 7
   },
   {
+    "file": "im/authority_test.go",
+    "line": 174,
+    "citation": "packages/protocol/src/action/server/CommandInvokeResponse.ts:378-395",
+    "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
+    "at": "effbe2151",
+    "identifier": "#invokeCommand",
+    "nearest": 350,
+    "occurrences": 3
+  },
+  {
     "file": "im/client_mandatory_test.go",
     "line": 19,
     "citation": "TlvObject.ts:131",
     "resolved": "packages/types/src/tlv/TlvObject.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "TlvField",
     "nearest": 403,
     "occurrences": 1
@@ -1490,6 +1482,7 @@
     "line": 231,
     "citation": "EventReadResponse.ts:79",
     "resolved": "packages/protocol/src/action/server/EventReadResponse.ts",
+    "at": "effbe2151",
     "identifier": "AccessControl",
     "nearest": 11,
     "occurrences": 10
@@ -1499,6 +1492,7 @@
     "line": 595,
     "citation": "packages/protocol/src/action/server/AttributeReadResponse.ts:238-274",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
+    "at": "effbe2151",
     "identifier": "addConcrete",
     "nearest": 202,
     "occurrences": 2
@@ -1506,67 +1500,31 @@
   {
     "file": "im/read_expansion.go",
     "line": 358,
-    "citation": "packages/node/src/node/integration/ProtocolService.ts:457-531",
+    "citation": "packages/node/src/node/integration/ProtocolService.ts:450-524",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "clusterTypeProtocolOf",
-    "nearest": 423,
+    "nearest": 416,
     "occurrences": 2
   },
   {
     "file": "im/subscription/handler_parity_test.go",
-    "line": 295,
-    "citation": "packages/node/src/node/server/ServerSubscription.ts:301-311",
+    "line": 116,
+    "citation": "packages/node/src/node/server/ServerSubscription.ts:317-347",
     "resolved": "packages/node/src/node/server/ServerSubscription.ts",
-    "identifier": "#addOutstandingAttributes",
-    "nearest": 349,
-    "occurrences": 3
-  },
-  {
-    "file": "im/subscription/handler_parity_test.go",
-    "line": 344,
-    "citation": "packages/node/src/node/server/ServerSubscription.ts:314-337",
-    "resolved": "packages/node/src/node/server/ServerSubscription.ts",
-    "identifier": "#handleClusterStateChanges",
-    "nearest": 362,
+    "identifier": "#determineSendingIntervals",
+    "nearest": 273,
     "occurrences": 2
-  },
-  {
-    "file": "im/subscription/handler_parity_test.go",
-    "line": 353,
-    "citation": "packages/node/src/node/server/ServerSubscription.ts:320-322",
-    "resolved": "packages/node/src/node/server/ServerSubscription.ts",
-    "identifier": "#isClosed",
-    "nearest": 368,
-    "occurrences": 13
-  },
-  {
-    "file": "im/subscription/handler_parity_test.go",
-    "line": 417,
-    "citation": "packages/node/src/node/server/ServerSubscription.ts:666-668",
-    "resolved": "packages/node/src/node/server/ServerSubscription.ts",
-    "identifier": "#isClosed",
-    "nearest": 624,
-    "occurrences": 13
   },
   {
     "file": "im/timed.go",
     "line": 58,
     "citation": "packages/node/src/node/server/InteractionServer.ts:431-441",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "StatusResponse",
     "nearest": 253,
     "occurrences": 1
-  },
-  {
-    "file": "im/write.go",
-    "line": 658,
-    "citation": "AttributeWriteResponse.ts:355-358",
-    "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
-    "identifier": "isHeldByOtherWrite",
-    "nearest": 497,
-    "occurrences": 3
   },
   {
     "file": "internal/chiptool/gocert_appliance_test.go",
@@ -1776,24 +1734,6 @@
     "identifier": "toLongForm",
     "nearest": 183,
     "occurrences": 2
-  },
-  {
-    "file": "tlv/codec_parity_test.go",
-    "line": 245,
-    "citation": "packages/types/test/tlv/TlvStringTest.ts:104",
-    "resolved": "packages/types/test/tlv/TlvStringTest.ts",
-    "identifier": "TlvByteString",
-    "nearest": 148,
-    "occurrences": 8
-  },
-  {
-    "file": "tlv/codec_parity_test.go",
-    "line": 253,
-    "citation": "packages/types/test/tlv/TlvStringTest.ts:112",
-    "resolved": "packages/types/test/tlv/TlvStringTest.ts",
-    "identifier": "TlvByteString",
-    "nearest": 148,
-    "occurrences": 8
   },
   {
     "file": "transport/message/fuzz_message_test.go",

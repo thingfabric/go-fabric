@@ -13,7 +13,8 @@ import (
 
 // TestUnmarshalStatusResponseTLV_RoundTrip pins that the decoder reads
 // back what MarshalTLV writes, for a Success and for the two statuses a
-// controller uses to disown a subscription (ServerSubscription.ts:866).
+// controller uses to disown a subscription (matter.js
+// packages/node/src/node/server/ServerSubscription.ts:977 at effbe2151).
 func TestUnmarshalStatusResponseTLV_RoundTrip(t *testing.T) {
 	t.Parallel()
 	for _, status := range []contract.Status{contract.StatusSuccess, contract.StatusFailure, contract.StatusInvalidSubscription} {

@@ -35,13 +35,6 @@
       "candidates": 159
     },
     {
-      "file": "endpoint/dispatcher_acl_test.go",
-      "line": 253,
-      "citation": "AccessControl.h:53",
-      "kind": "ambiguous",
-      "candidates": 4
-    },
-    {
       "file": "examples/reference-bridge/fleet_node.go",
       "line": 88,
       "citation": "examples/all-clusters-app/all-clusters-common/include/all-clusters-common/include/bridged-actions-stub.h:36-40",
@@ -51,12 +44,6 @@
       "file": "examples/reference-bridge/media.go",
       "line": 543,
       "citation": "application-launcher-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "im/dispatcher.go",
-      "line": 93,
-      "citation": "src/app/clusters/access-control-server/access-control-server.cpp",
       "kind": "file not found"
     },
     {
@@ -1239,7 +1226,7 @@
     {
       "file": "im/invoke.go",
       "tree": "connectedhomeip",
-      "line": 550,
+      "line": 551,
       "citation": "src/app/CommandHandlerImpl.cpp:282",
       "resolved": "src/app/CommandHandlerImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1294,7 +1281,7 @@
     {
       "file": "im/write_parity_test.go",
       "tree": "connectedhomeip",
-      "line": 401,
+      "line": 400,
       "citation": "src/app/tests/TestWriteInteraction.cpp:1551",
       "resolved": "src/app/tests/TestWriteInteraction.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1602,7 +1589,7 @@
     {
       "file": "tlv/decode.go",
       "tree": "connectedhomeip",
-      "line": 307,
+      "line": 308,
       "citation": "TLVReader.cpp:861-863",
       "resolved": "src/lib/core/TLVReader.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1614,7 +1601,7 @@
       "file": "tlv/strict_validate_test.go",
       "tree": "connectedhomeip",
       "line": 24,
-      "citation": "TLVReader.cpp:869-871",
+      "citation": "TLVReader.cpp:861-863",
       "resolved": "src/lib/core/TLVReader.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "EndOfContainer",

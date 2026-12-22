@@ -341,7 +341,7 @@
   {"file":"dcl/ota_test.go","noFile":7},
   {"file":"dcl/vendorinfo.go","noFile":18},
   {"file":"device/airquality_chip_test.go","noFile":1},
-  {"file":"device/cluster_features_parity_matterjs_test.go","noFile":8},
+  {"file":"device/cluster_features_parity_matterjs_test.go","noFile":5},
   {"file":"device/descriptor_client_list_parity_matterjs_test.go","noFile":3},
   {"file":"device/descriptor_device_types_tags_parity_matterjs_test.go","noFile":2},
   {"file":"device/power_source_parity_matterjs_test.go","noFile":1},

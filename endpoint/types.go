@@ -154,9 +154,9 @@ type Endpoint struct {
 	// chip bridge-app sets parentEndpointId = 1 for every bridged
 	// endpoint via AddDeviceEndpoint(..., parentEndpointId). matter.js
 	// establishes the same relationship via aggregator.add(child).
-	// Per Matter §9.5.3, ParentEndpoint is optional for flat bridges
-	// (all bridged directly under Aggregator) but chip populates it
-	// for every bridged endpoint. We mirror chip's behaviour.
+	// A flat bridge (all bridged directly under the Aggregator) could do
+	// without the parent; chip populates it for every bridged endpoint,
+	// and so does this module.
 	// Mirrors chip examples/bridge-app/linux/main.cpp:265-280
 	// AddDeviceEndpoint(..., parentEndpointId=1).
 	ParentEndpointID datatype.EndpointNumber

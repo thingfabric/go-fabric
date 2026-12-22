@@ -60,7 +60,7 @@ import (
 // the cascade above is that clearAll. Go types the port by area instead of by key-value
 // context, so a backend stores records, not opaque values.
 
-// Fabrics is the fabric table (Matter §11.18.5, FabricDescriptorStruct).
+// Fabrics is the fabric table (Matter §11.18.4.5, FabricDescriptorStruct).
 // Each row carries its own commit state ([FabricPending]): an AddNOC or
 // UpdateNOC writes its fabric at once and marks the row, CommissioningComplete
 // commits it, a fail-safe expiry or a start-up rolls it back — so the state

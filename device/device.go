@@ -769,7 +769,7 @@ func (d *Device) MatterClusterServers() []contract.ClusterServer { return d.Serv
 // (its deviceType requirements, schema.DeviceTypeDefinitionOf, through its
 // base types), except under a BridgedNode, whose "Separate Endpoints"
 // pattern hosts any application device type on descendants
-// (packages/node/src/endpoints/bridged-node.ts:39-73 at db91886c).
+// (packages/node/src/endpoints/bridged-node.ts:39-73 at effbe2151).
 //
 // A part of another device moves while it is bound to no running node:
 // it leaves its former owner's parts — and that owner's node, which has

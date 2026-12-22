@@ -46,7 +46,7 @@ var errFilterElement = errors.New("im: malformed filter element")
 // readDataVersionFilterArray parses an Array of DataVersionFilter structs.
 // The array opener has already been consumed by the caller.
 // Called from [UnmarshalReadRequestTLV] and [UnmarshalSubscribeRequestTLV].
-// Each element is a struct per Matter Core Spec §10.6.4 DataVersionFilter:
+// Each element is a struct per Matter Core Spec §10.6.3 DataVersionFilter:
 //
 //	tag 0 = Path (List: tag 1=EndpointID, tag 2=ClusterID)
 //	tag 1 = DataVersion (uint32)
@@ -79,7 +79,7 @@ func readDataVersionFilterArray(dec *tlv.Decoder) ([]DataVersionFilter, error) {
 
 // readDataVersionFilterFields parses the inner fields of a DataVersionFilter
 // struct after the struct opener has been consumed.
-// Matter §10.6.4 DataVersionFilterIB:
+// Matter §10.6.3 DataVersionFilterIB:
 //
 //	tag 0 = Path (ClusterPathIB — a List with tag 1=EndpointID, tag 2=ClusterID)
 //	tag 1 = DataVersion (uint32)
@@ -187,7 +187,7 @@ func readClusterPathFields(dec *tlv.Decoder) (node datatype.NodeID, hasNode bool
 }
 
 // readEventFilterArray parses an Array of EventFilterIB structs per
-// Matter Core Spec §10.6.9. The array opener has already been consumed
+// Matter Core Spec §10.6.6. The array opener has already been consumed
 // by the caller. Called from [UnmarshalSubscribeRequestTLV] and
 // [UnmarshalReadRequestTLV].
 //
@@ -222,7 +222,7 @@ func readEventFilterArray(dec *tlv.Decoder) ([]EventMinimumNumber, error) {
 // readEventFilterFields parses the inner fields of an EventFilterIB struct
 // after the struct opener has been consumed.
 //
-// Matter §10.6.9 EventFilterIB:
+// Matter §10.6.6 EventFilterIB:
 //
 //	tag 0 = NodeID (uint64, optional)
 //	tag 1 = EventMin (uint64, mandatory)

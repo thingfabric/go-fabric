@@ -87,8 +87,8 @@ func (*gateDispatcher) EventPathStatus(p ConcreteEventPath) contract.Status {
 }
 
 // TestDispatchEndpoints is matter.js's dispatch-endpoint set
-// (CommandInvokeResponseTest.ts "reports the endpoints it dispatches to
-// before any command runs" at 862ad75f): a concrete path that passes its
+// (packages/node/test/node/CommandInvokeResponseTest.ts:667-790 at
+// effbe2151, the "reports the endpoints" cases): a concrete path that passes its
 // checks, the targets of a wildcard, nothing for a refused path; and the
 // wildcard invoke runs on the targets only.
 func TestDispatchEndpoints(t *testing.T) {

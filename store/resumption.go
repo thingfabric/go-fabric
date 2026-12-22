@@ -15,12 +15,12 @@ import (
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
-// ResumptionRecord is a CASE resumption-id row (Matter §4.13.2.4).
+// ResumptionRecord is a CASE resumption-id row (Matter §4.14.2.2).
 // One per (fabric, peer_node) pair; reused on every successful
 // resumption.
 //
 // CASEAuthTags carries the set of CASE Authenticated Tags extracted
-// from the peer's operational certificate (Matter §6.6.5.1 / Core
+// from the peer's operational certificate (Matter §6.6.2.1.2 / Core
 // §4.13.2.2). Tags allow the responder to grant fabric-scoped ACL
 // privilege to resumed sessions without re-validating the full NOC.
 // Persisted as JSON in the `case_authenticated_tags` column (migration
@@ -43,13 +43,14 @@ import (
 // other role takes that role. A record stored before schema v12 did not
 // record its role and counts as Initiator false.
 //
-// matter.js ref: packages/protocol/src/session/case/
+// The counterpart in matter.js is ResumptionRecord
+// (packages/protocol/src/session/SessionManager.ts:85-98 at effbe2151).
 type ResumptionRecord struct {
 	FabricIndex       datatype.FabricIndex
 	PeerNodeID        datatype.NodeID
 	ResumptionID      []byte   // 16 bytes
 	SharedSecret      []byte   // 32 bytes (HKDF input for resumed sessions)
-	CASEAuthTags      []uint32 // optional; nil == no CATs (Matter §6.6.5.1)
+	CASEAuthTags      []uint32 // optional; nil == no CATs (Matter §6.6.2.1.2)
 	SessionParameters sessionparams.Parameters
 	Initiator         bool // the node's CASE client wrote it (schema v12)
 }
@@ -247,8 +248,9 @@ DELETE FROM matter_resumption WHERE fabric_index = ? AND peer_node_id = ?`,
 // RemoveResumptionsByFabric deletes every resumption record bound to
 // fabricIndex. Called from the OnFabricRemoved hook to clean up
 // resumption state for a fabric that was just removed via RemoveFabric;
-// mirrors chip src/credentials/FabricTable.cpp Delete() resumption
-// teardown. Independent of the matter_fabrics FK so callers don't have
+// mirrors the fabric delegate of chip's server, which deletes the
+// fabric's resumption state on that event (src/app/server/Server.h:650-653,
+// :707-718 at 043d5633). Independent of the matter_fabrics FK so callers don't have
 // to rely on SQLite's CASCADE behaviour for defense-in-depth.
 func (s *Store) RemoveResumptionsByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if _, err := s.db.ExecContext(ctx, `

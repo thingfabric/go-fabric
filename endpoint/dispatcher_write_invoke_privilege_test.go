@@ -126,7 +126,7 @@ var _ mattercore.StoreFacade = stubOpCredsStore{}
 // (0x0030). It stands in for an ordinary cluster that implements neither
 // [contract.ClusterDescription] nor
 // [contract.ClusterDescription], so the dispatcher
-// falls back to the Matter §9.10.4.4 default (Operate, 3) for every
+// falls back to the Matter §7.6 default (Operate, 3) for every
 // attribute/command on it.
 const plainClusterID datatype.ClusterID = 0x0201
 
@@ -168,10 +168,10 @@ func privilegeTestTopology(t *testing.T) *Topology {
 // TestTopologyDispatcher_MinWritePrivilege locks the per-attribute write
 // privilege the dispatcher reports for the mounted root clusters, the
 // Operate default for non-elevated attributes and View for a path that does
-// not resolve. Mirrors Matter §9.10.5.3 (AccessControl.ACL /
+// not resolve. Mirrors Matter §9.10.6 (AccessControl.ACL /
 // Extension → Administer) and matter.js
-// packages/model/src/standard/elements/access-control.element.ts:28,32 +
-// general-commissioning.element.ts:26.
+// packages/model/src/standard/elements/access-control.element.ts:31,35 +
+// general-commissioning.element.ts:26 at effbe2151.
 func TestTopologyDispatcher_MinWritePrivilege(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(privilegeTestTopology(t))
@@ -444,9 +444,9 @@ func TestHandleWriteRequest_OperateAttributeNotBlockedByPrivilegeGate(t *testing
 // attribute the cluster exposes — including AccessControl.ACL, which is
 // Administer-gated. Matter reserves wildcard paths for Read/Subscribe;
 // mirrors matter.js
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:278-283
-// ("Wildcard path write must specify a clusterId and attributeId") and
-// :308-311 ("Wildcard path write must specify an attributeId").
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:287-292
+// (a wildcard write without a cluster or an attribute id is InvalidAction)
+// and :318-319 (without an attribute id) at effbe2151.
 func TestHandleWriteRequest_RejectsWildcardAttributePath(t *testing.T) {
 	t.Parallel()
 	aclStore := &recordingACLStore{}

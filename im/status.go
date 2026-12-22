@@ -27,18 +27,18 @@ type StatusCodeError interface {
 }
 
 // MatterClusterStatusError extends [StatusCodeError] with the
-// cluster-specific status (Matter §10.6.2.2 Table 53) an error carries
+// cluster-specific status (Matter §10.6.17) an error carries
 // beside its IM status. When the dispatcher finds it via errors.As and
 // MatterClusterStatus reports one, it encodes StatusIB with both
 // Status and ClusterStatus; without one, the IM status alone.
 //
-// Use case: AdministratorCommissioning §11.19.7.3 PAKEParameterError,
+// Use case: AdministratorCommissioning §11.19.6.1 PAKEParameterError,
 // FAILURE with the cluster status 0x03 — a server spells it with
 // cluster/spec's ClusterErrorf.
 type MatterClusterStatusError interface {
 	StatusCodeError
 	// MatterClusterStatus returns the cluster-specific status code to
-	// embed in StatusIB.ClusterStatus per Matter Core Spec §10.6.2.2,
+	// embed in StatusIB.ClusterStatus per Matter Core Spec §10.6.17,
 	// and whether the error carries one.
 	MatterClusterStatus() (uint8, bool)
 }
@@ -66,7 +66,7 @@ func (unsupportedCommandError) Is(target error) bool {
 }
 
 // ErrUnsupportedCommand is the sentinel [UnsupportedCommandf] values
-// match under errors.Is. Matter §10.6.7.4 UnsupportedCommand (0x81).
+// match under errors.Is. Matter §8.10.1 UnsupportedCommand (0x81).
 var ErrUnsupportedCommand StatusCodeError = unsupportedCommandError{"im: unsupported command"}
 
 // UnsupportedCommandf builds an error that carries the message verbatim
@@ -76,7 +76,7 @@ func UnsupportedCommandf(format string, args ...any) error {
 	return unsupportedCommandError{msg: fmt.Sprintf(format, args...)}
 }
 
-// StatusIB tag numbers (Matter Core Spec §10.6.2).
+// StatusIB tag numbers (Matter Core Spec §10.6.17).
 const (
 	tagStatusIBStatus        uint8 = 0
 	tagStatusIBClusterStatus uint8 = 1

@@ -283,7 +283,7 @@ func TestReadParity_ChunkingSessionNotRequired(t *testing.T) {
 // Source-Origin: derived invariant from chip src/app/tests/TestReadInteraction.cpp
 // TestReadChunking (line 2047).
 //
-// Matter Core Spec §10.6.3.2 requires the server to wait for a
+// Matter Core Spec §10.2.3 requires the server to wait for a
 // StatusResponse(Success) from the client after each non-final ReportData
 // chunk (i.e. every ReportData with MoreChunkedMessages=true). chip's
 // ReadHandler.cpp:EncodeAttributeReportIBs loop explicitly waits for the
@@ -302,7 +302,7 @@ func TestReadParity_ChunkingSessionNotRequired(t *testing.T) {
 // in the integration suite via chip-tool test brief §T7.
 func TestReadParity_PerChunkStatusResponseWait(t *testing.T) {
 	// Source-Origin: derived invariant from chip src/app/tests/TestReadInteraction.cpp:2047
-	// (TestReadChunking) + Matter Core Spec §10.6.3.2 per-chunk ack requirement.
+	// (TestReadChunking) + Matter Core Spec §10.2.3 per-chunk ack requirement.
 	t.Skip("FixMe: structural encoding of SuppressResponse per MoreChunkedMessages flag requires the ReportData marshal path in the secure-session send layer; the per-chunk StatusResponse wait itself is enforced by the session layer (tested end-to-end in chip-tool brief §T7 via TestReadChunking)")
 }
 

@@ -24,9 +24,9 @@ import (
 // [Device.Identify] registers or replaces the handlers at run time.
 //
 // matter.js's application overrides IdentifyServer's identify and
-// triggerEffect (packages/node/src/behaviors/identify/IdentifyServer.ts:130-139
-// at db91886c) and states identifyType in the behavior's initial state,
-// which initialize keeps (:37-40).
+// triggerEffect (packages/node/src/behaviors/identify/IdentifyServer.ts:145-147,
+// :157-180 at effbe2151) and states identifyType in the behavior's initial
+// state, which initialize keeps (:37-39).
 
 var _ contract.IdentifyHandler = (*Device)(nil)
 
