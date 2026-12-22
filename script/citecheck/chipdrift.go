@@ -18,88 +18,37 @@ import (
 // lift (notes/parity/pin-lifts.md, "Every chip lift"). A measurement, no
 // guard: it writes to standard output and exits 0 whatever it found.
 
-// chipHunk is the range of old lines a hunk of the difference replaces;
-// an insertion has none and stands behind line lo.
-type chipHunk struct{ lo, count int }
+// added is how many lines the difference adds.
+func (d *fileDiff) added() (n int) {
+	for _, h := range d.hunks {
+		n += h.newLen
+	}
+	return n
+}
 
-// chipFileDiff is one file's difference.
-type chipFileDiff struct {
-	added, removed int
-	gone           bool
-	hunks          []chipHunk
+// removed is how many lines the difference takes away.
+func (d *fileDiff) removed() (n int) {
+	for _, h := range d.hunks {
+		n += h.oldLen
+	}
+	return n
 }
 
 // touches reports whether a hunk changes a line of lo to hi, or inserts
 // between two of them.
-func (d *chipFileDiff) touches(lo, hi int) bool {
-	return slices.ContainsFunc(d.hunks, func(h chipHunk) bool {
-		if h.count == 0 {
-			return h.lo >= lo && h.lo < hi
+func (d *fileDiff) touches(lo, hi int) bool {
+	return slices.ContainsFunc(d.hunks, func(h hunk) bool {
+		if h.oldLen == 0 {
+			return h.oldLo >= lo && h.oldLo < hi
 		}
-		return h.lo <= hi && h.lo+h.count > lo
+		return h.oldLo <= hi && h.oldLo+h.oldLen > lo
 	})
-}
-
-// parseDiff reads `git diff -U0 --no-renames`, with the paths unprefixed.
-func parseDiff(out string) (map[string]*chipFileDiff, error) {
-	files := map[string]*chipFileDiff{}
-	var cur *chipFileDiff
-	rest := 0 // lines of the open hunk still to come
-	for line := range strings.Lines(out) {
-		line = strings.TrimSuffix(line, "\n")
-		if rest > 0 {
-			if !strings.HasPrefix(line, `\`) {
-				rest--
-			}
-			continue
-		}
-		switch {
-		case strings.HasPrefix(line, "diff --git "):
-			// "diff --git <path> <path>": the same path twice, no renames.
-			names := strings.TrimPrefix(line, "diff --git ")
-			cur = &chipFileDiff{}
-			files[names[:len(names)/2]] = cur
-		case strings.HasPrefix(line, "deleted file"):
-			cur.gone = true
-		case strings.HasPrefix(line, "@@ "):
-			parts := strings.Fields(line)
-			if cur == nil || len(parts) < 3 {
-				return nil, fmt.Errorf("git diff: hunk %q", line)
-			}
-			lo, oldCount, err := hunkRange(parts[1])
-			if err != nil {
-				return nil, err
-			}
-			_, newCount, err := hunkRange(parts[2])
-			if err != nil {
-				return nil, err
-			}
-			cur.hunks = append(cur.hunks, chipHunk{lo: lo, count: oldCount})
-			cur.removed += oldCount
-			cur.added += newCount
-			rest = oldCount + newCount
-		}
-	}
-	return files, nil
-}
-
-// hunkRange reads "-12,3", "+12" and the like.
-func hunkRange(s string) (lo, count int, err error) {
-	first, n, several := strings.Cut(s[1:], ",")
-	count = 1
-	if lo, err = strconv.Atoi(first); err == nil && several {
-		count, err = strconv.Atoi(n)
-	}
-	if err != nil {
-		return 0, 0, fmt.Errorf("git diff: range %q: %w", s, err)
-	}
-	return lo, count, nil
 }
 
 // chipDriftFile is one changed chip file with what cites it.
 type chipDriftFile struct {
 	path  string
-	diff  *chipFileDiff
+	diff  *fileDiff
 	lines int // of the old file
 	// open are the citations that do not name the new commit yet; touched
 	// those of them whose lines the difference changes.
@@ -197,11 +146,11 @@ func citedChipFiles(ments []mention, ix [2]*chipIndex) (cited map[string][]*ment
 }
 
 // diffOf is the difference of the cited files, in one git call.
-func diffOf(repo *gitRepo, from, to string, cited map[string][]*mention) (map[string]*chipFileDiff, error) {
+func diffOf(repo *gitRepo, from, to string, cited map[string][]*mention) (map[string]*fileDiff, error) {
 	if len(cited) == 0 {
 		return nil, nil
 	}
-	args := []string{"diff", "-U0", "--no-renames", "--no-prefix", "--no-color", "--no-ext-diff", from, to, "--"}
+	args := []string{"diff", "-U0", "--no-renames", "--no-color", "--no-ext-diff", from, to, "--"}
 	for path := range cited {
 		args = append(args, ":(literal)"+path)
 	}
@@ -209,7 +158,7 @@ func diffOf(repo *gitRepo, from, to string, cited map[string][]*mention) (map[st
 	if err != nil {
 		return nil, err
 	}
-	return parseDiff(string(out))
+	return parseDiff(out)
 }
 
 // chipDriftText is the reading list and, below it, what could not be
@@ -217,17 +166,17 @@ func diffOf(repo *gitRepo, from, to string, cited map[string][]*mention) (map[st
 func chipDriftText(rows []*chipDriftFile, cited int, unresolved []*mention, from, to string) string {
 	var w strings.Builder
 	slices.SortFunc(rows, func(a, b *chipDriftFile) int {
-		return cmp.Or(cmp.Compare(b.diff.added+b.diff.removed, a.diff.added+a.diff.removed), cmp.Compare(a.path, b.path))
+		return cmp.Or(cmp.Compare(b.diff.added()+b.diff.removed(), a.diff.added()+a.diff.removed()), cmp.Compare(a.path, b.path))
 	})
 	fmt.Fprintf(&w, "connectedhomeip %s to %s: %d of the %d files the production code cites changed\n", short(from), short(to), len(rows), cited)
 	fmt.Fprintf(&w, "old lines gone, +added -removed, citations not at %s (of them on changed lines), file, cited by\n\n", short(to))
 	for _, r := range rows {
 		gone := "new"
 		switch {
-		case r.diff.gone:
+		case r.diff.newPath == "":
 			gone = "gone"
 		case r.lines > 0:
-			gone = strconv.Itoa(100*r.diff.removed/r.lines) + "%"
+			gone = strconv.Itoa(100*r.diff.removed()/r.lines) + "%"
 		}
 		by := make([]string, 0, len(r.by))
 		for f := range r.by {
@@ -237,7 +186,7 @@ func chipDriftText(rows []*chipDriftFile, cited int, unresolved []*mention, from
 		for i, f := range by {
 			by[i] = fmt.Sprintf("%s(%d)", f, r.by[f])
 		}
-		fmt.Fprintf(&w, "%4s  +%d -%d  %d of %d (%d)  %s <- %s\n", gone, r.diff.added, r.diff.removed, r.open, r.all, r.touched, r.path, strings.Join(by, ", "))
+		fmt.Fprintf(&w, "%4s  +%d -%d  %d of %d (%d)  %s <- %s\n", gone, r.diff.added(), r.diff.removed(), r.open, r.all, r.touched, r.path, strings.Join(by, ", "))
 	}
 	if len(unresolved) == 0 {
 		return w.String()

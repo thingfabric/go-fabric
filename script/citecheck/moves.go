@@ -115,7 +115,7 @@ func parseDiff(out []byte) (map[string]*fileDiff, error) {
 			cur.newPath = ""
 		case strings.HasPrefix(text, "@@ "):
 			m := hunkRE.FindSubmatch(line)
-			if m == nil {
+			if m == nil || cur == nil {
 				return nil, fmt.Errorf("diff hunk %q", text)
 			}
 			h := hunk{num(m[1]), num(m[2]), num(m[3]), num(m[4])}

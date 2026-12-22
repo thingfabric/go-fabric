@@ -90,8 +90,8 @@ func TestChipDrift(t *testing.T) {
 // TestParseDiffRefuses: a hunk header that cannot be read is an error, not
 // a file without changes.
 func TestParseDiffRefuses(t *testing.T) {
-	for _, out := range []string{"@@ -1 +1 @@\n", "diff --git x x\n@@ -a +1 @@\n", "diff --git x x\n@@ -1 +1,b @@\n"} {
-		if _, err := parseDiff(out); err == nil {
+	for _, out := range []string{"@@ -1 +1 @@\n", "diff --git a/x b/x\n@@ -a +1 @@\n", "diff --git a/x b/x\n@@ -1 +1,b @@\n"} {
+		if _, err := parseDiff([]byte(out)); err == nil {
 			t.Errorf("%q was read", out)
 		}
 	}
