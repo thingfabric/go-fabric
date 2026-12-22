@@ -7,7 +7,6 @@ import (
 	"context"
 	"testing"
 
-
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
