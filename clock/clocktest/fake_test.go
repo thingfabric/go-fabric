@@ -417,3 +417,29 @@ func TestNextWithNothingArmed(t *testing.T) {
 		t.Fatalf("Next = %v %v on a fake with nothing armed, want zero false", at, ok)
 	}
 }
+
+// TestUnread: a fired timer or ticker counts until its time is received, or
+// it is stopped or reset.
+func TestUnread(t *testing.T) {
+	t.Parallel()
+	clk := clocktest.New(time.Unix(0, 0))
+	timer, ticker := clk.NewTimer(time.Second), clk.NewTicker(time.Second)
+	clk.AfterFunc(time.Second, func() {})
+	want := func(step string, n int) {
+		t.Helper()
+		if got := clk.Unread(); got != n {
+			t.Errorf("%s: %d unread, want %d", step, got, n)
+		}
+	}
+	want("armed", 0)
+	clk.Advance(2 * time.Second)
+	want("fired", 2)
+	<-timer.C()
+	want("the timer read", 1)
+	ticker.Reset(time.Second)
+	want("the ticker reset", 0)
+	clk.Advance(time.Second)
+	want("the ticker fired again", 1)
+	ticker.Stop()
+	want("the ticker stopped", 0)
+}

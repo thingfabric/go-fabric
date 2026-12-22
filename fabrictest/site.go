@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"runtime/metrics"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -35,9 +36,13 @@ const DefaultSettle = 10 * time.Millisecond
 // after MAX_HOST_ASYNC_MS (packages/testing/src/mocks/time.ts:63-70 and
 // :169-180 at effbe2151), measured on the host's clock for the same
 // reason: counted in turns it would shrink when the machine is loaded.
-// A node.build (inflight.NodeBuild) holds the clock without a budget: it
-// waits on no clock, so it cannot stall the site, and it can take longer.
+// Work of [pinning] has no budget.
 const holdBudget = time.Second
+
+// pinning is the work that holds the clock without a budget: a node.build and
+// a store call wait on no clock, so they cannot stall the site, and on a
+// loaded machine they can take longer.
+var pinning = []string{inflight.NodeBuild, inflight.StoreCalls}
 
 // busyGrace bounds the process-wide goroutine check on an in-memory site
 // with a fake clock: a runnable goroutine delays a step by at most this
@@ -141,6 +146,8 @@ type Site struct {
 	// (matter.js marks the operation abandoned, time.ts:169-180). Guarded
 	// by mu.
 	abandoned map[*inflight.Group]map[string]int64
+	// staleUnread is the same for the timers whose time nobody received.
+	staleUnread int
 
 	// inSyscall is the number of the process's standing goroutines in a
 	// system call (os/signal's loop, once a test of the binary called
@@ -422,15 +429,21 @@ func (s *Site) hostClock(g *inflight.Group) clock.Clock {
 type siteState struct {
 	sent    uint64
 	changes uint64
+	unread  int
 }
 
 // state is the site's look for the quiet check: held reports counted
-// work beyond its abandoned level, pinned a node.build, which holds the
-// clock without a budget.
+// work beyond its abandoned level or a timer's time nobody received yet
+// ([clocktest.Fake.Unread]), pinned work without a budget ([pinning]).
 func (s *Site) state() (st siteState, held, pinned bool) {
 	st.sent = s.sent()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.fake != nil {
+		st.unread = s.fake.Unread()
+		held = st.unread > s.staleUnread
+		s.staleUnread = min(s.staleUnread, st.unread)
+	}
 	for _, g := range s.groups {
 		st.changes += g.Changes()
 		snap := g.Snapshot()
@@ -440,9 +453,7 @@ func (s *Site) state() (st siteState, held, pinned bool) {
 				held = true
 			}
 		}
-		if snap[inflight.NodeBuild] > 0 {
-			pinned = true
-		}
+		pinned = pinned || slices.ContainsFunc(pinning, func(c string) bool { return snap[c] > 0 })
 		for c, a := range ab {
 			if v := snap[c]; v < a {
 				if v <= 0 {
@@ -461,6 +472,9 @@ func (s *Site) state() (st siteState, held, pinned bool) {
 func (s *Site) abandon() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.fake != nil {
+		s.staleUnread = s.fake.Unread()
+	}
 	if s.abandoned == nil {
 		s.abandoned = map[*inflight.Group]map[string]int64{}
 	}
@@ -473,7 +487,7 @@ func (s *Site) abandon() {
 			s.abandoned[g] = map[string]int64{}
 		}
 		for c, v := range snap {
-			if c == inflight.NodeBuild {
+			if slices.Contains(pinning, c) {
 				continue
 			}
 			s.abandoned[g][c] = max(s.abandoned[g][c], v)
@@ -488,6 +502,11 @@ func (s *Site) inflightString() string {
 	groups := s.groups
 	s.mu.Unlock()
 	var out string
+	if s.fake != nil {
+		if n := s.fake.Unread(); n > 0 {
+			out = fmt.Sprintf("clock %d fired, not received", n)
+		}
+	}
 	for _, g := range groups {
 		snap := g.Snapshot()
 		if len(snap) == 0 {

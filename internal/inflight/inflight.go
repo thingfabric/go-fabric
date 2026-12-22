@@ -72,6 +72,11 @@ const (
 	// mutex uncounted would see the subscription it checks timed out by
 	// a clock that moved meanwhile.
 	RegistryReactions = "registry.reactions"
+	// StoreCalls: a call to the host's SQLite store, a transaction from its
+	// begin to its end (internal/storework). It waits for the disk, and for
+	// other handles' writes in the same process, where no goroutine of the
+	// host reads as working.
+	StoreCalls = "store.calls"
 	// AttributeWrite: one attribute write of a request being applied. The
 	// request's datagram is counted already (UDPDatagrams); this one moves
 	// with every write, so a message of hundreds is seen to go on and holds

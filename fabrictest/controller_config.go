@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/storework"
 )
 
 // ControllerConfig is a controller.Config wired to the site, for a
@@ -58,7 +59,7 @@ func (s *Site) ControllerConfig(opts ControllerOptions) controller.Config {
 	}
 	index := s.index()
 	g := s.newGroup("controller " + strconv.Itoa(index))
-	db, err := s.openControllerDB(index)
+	db, err := s.openControllerDB(index, g)
 	if err != nil {
 		s.tb.Fatalf("fabrictest: controller %d: %v", index, err)
 	}
@@ -73,14 +74,21 @@ func (s *Site) ControllerConfig(opts ControllerOptions) controller.Config {
 }
 
 // openControllerDB opens the SQLite database of controller index in the
-// site's directory, closed with the site.
-func (s *Site) openControllerDB(index int) (*sql.DB, error) {
-	db, err := controller.OpenDB(filepath.Join(s.dir, "controller"+strconv.Itoa(index)+".db"))
+// site's directory as controller.OpenDB does, its calls counted in g; it is
+// closed with the site.
+func (s *Site) openControllerDB(index int, g *inflight.Group) (*sql.DB, error) {
+	db, err := openStore(g, filepath.Join(s.dir, "controller"+strconv.Itoa(index)+".db"), "journal_mode(WAL)")
 	if err != nil {
 		return nil, err
 	}
 	s.onClose(func() { s.logTeardown(fmt.Sprintf("controller %d: close the store", index), db.Close()) })
 	return db, nil
+}
+
+// openStore is store.OpenSQLite with the calls counted as g's work
+// (inflight.StoreCalls).
+func openStore(g *inflight.Group, path string, pragmas ...string) (*sql.DB, error) {
+	return storework.Open(path, func(delta int64) { g.Add(inflight.StoreCalls, delta) }, pragmas...)
 }
 
 // controllerAddr is the address of controller index's socket on the
