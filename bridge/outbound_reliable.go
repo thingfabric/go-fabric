@@ -1003,13 +1003,26 @@ func (t *outboundReliableTracker) dropUnsecuredTrackedBy(hk HandshakeKey, end ti
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for _, key := range slices.Clone(t.unsecured) {
-		e := t.pending[key]
-		if e.exchangeID == hk.ExchangeID && e.initiator == hk.InitiatorNodeID && !e.trackedAt.After(end) {
+		if t.pending[key].sentBy(hk, end) {
 			t.dropLocked(key)
 			dropped++
 		}
 	}
 	return dropped
+}
+
+// tracksUnsecuredBy reports whether dropUnsecuredTrackedBy has an entry to
+// drop.
+func (t *outboundReliableTracker) tracksUnsecuredBy(hk HandshakeKey, end time.Time) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return slices.ContainsFunc(t.unsecured, func(key outboundKey) bool { return t.pending[key].sentBy(hk, end) })
+}
+
+// sentBy reports whether the unsecured entry was tracked for the handshake hk
+// no later than end.
+func (p *outboundEntry) sentBy(hk HandshakeKey, end time.Time) bool {
+	return p.exchangeID == hk.ExchangeID && p.initiator == hk.InitiatorNodeID && !p.trackedAt.After(end)
 }
 
 // DropSession drops every entry of the secure session sessionID — the

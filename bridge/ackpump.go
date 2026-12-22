@@ -448,6 +448,8 @@ func (b *Bridge) kickForLiveness(hdr *message.Header, proto message.ProtocolHead
 	kicked := tracker.kickForLiveness(hdr.SessionID, proto.ExchangeID, !proto.Initiator, hdr.MessageCounter, b.clk().Now(), active, threshold,
 		func(dest net.Addr, datagram []byte) error { return sendVia(listener, dest, datagram) })
 	if kicked {
+		// The message has a new schedule, which may be the earlier one.
+		b.wakeAckPump()
 		b.countRetransmit(hdr.SessionID)
 	}
 	return kicked
@@ -607,7 +609,8 @@ func (b *Bridge) runAckPump(ctx context.Context) {
 
 // ackPumpDue is how long from now the pump has nothing to do; false with no
 // acknowledgement owed, no reliable message awaiting its ack and no timed
-// deadline left to sweep. A producer records its work before it wakes the pump
+// deadline left to sweep. A PASE claim that ends takes its pairing's replies
+// with it, so its end counts while there are any. A producer records its work before it wakes the pump
 // (wakeAckPump).
 func (b *Bridge) ackPumpDue(tracker *mrp.AckTracker, outbound *outboundReliableTracker, now time.Time) (due time.Duration, ok bool) {
 	due, ok = b.routing.nextTimedSweep(clock.MonotonicOf(b.clk()))
@@ -619,6 +622,11 @@ func (b *Bridge) ackPumpDue(tracker *mrp.AckTracker, outbound *outboundReliableT
 	earlier(tracker.NextDue())
 	if outbound != nil {
 		earlier(outbound.nextDue())
+		// The end of a PASE claim ends what its pairing sent
+		// (dropExpiredPaseReplies), and is no due time once that is gone.
+		if key, end, held := b.sc.paseClaimEnd(); held && outbound.tracksUnsecuredBy(key, end) {
+			earlier(end.Add(1), true) // the claim still holds at its end
+		}
 	}
 	return due, ok
 }

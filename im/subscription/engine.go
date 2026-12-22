@@ -33,7 +33,7 @@ import (
 // `Time.getTimer(…, sendInterval, …)`.
 // chip (`src/app/ReadHandler.cpp`) uses per-ReadHandler state inside the IM
 // engine — one state machine per subscription. go-fabric uses a single shared
-// ticker (a 250 ms grid by default) that iterates all subscriptions. The ticker granularity
+// ticker (250 ms by default) that iterates all subscriptions. The ticker granularity
 // means a subscription's report can fire up to 250 ms early compared to a strict
 // per-timer model. This is unobservable by any Matter commissioner (Apple Home,
 // chip-tool) because the early-fire falls well within the spec-allowed window and
