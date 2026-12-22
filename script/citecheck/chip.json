@@ -520,7 +520,7 @@
     {
       "file": "cluster/camera/chime.go",
       "tree": "connectedhomeip",
-      "line": 73,
+      "line": 66,
       "citation": "ChimeCluster.cpp:75-81",
       "resolved": "src/app/clusters/chime-server/ChimeCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1026,7 +1026,7 @@
     {
       "file": "cluster/netinfra/threaddir.go",
       "tree": "connectedhomeip",
-      "line": 410,
+      "line": 423,
       "citation": "ThreadNetworkDirectoryCluster.cpp:231-245",
       "resolved": "src/app/clusters/thread-network-directory-server/ThreadNetworkDirectoryCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1037,7 +1037,7 @@
     {
       "file": "cluster/servicearea/servicearea.go",
       "tree": "connectedhomeip",
-      "line": 887,
+      "line": 888,
       "citation": "ServiceAreaCluster.cpp:970-995",
       "resolved": "src/app/clusters/service-area-server/ServiceAreaCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

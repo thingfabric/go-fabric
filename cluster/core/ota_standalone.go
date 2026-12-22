@@ -95,10 +95,6 @@ type otaStandaloneManager struct {
 	activity func(datatype.SessionID) (time.Time, bool)
 	clock    clock.Clock
 	logger   *slog.Logger
-
-	// restartedForTests, nil in production, learns the session of each
-	// query admitted for the requestor's restart.
-	restartedForTests func(sessionID datatype.SessionID)
 }
 
 var (
@@ -125,7 +121,7 @@ func NewOTAStandaloneManager(cfg OTAStandaloneManagerConfig) OTAUpdateManager {
 	}
 	clk := clock.Or(cfg.Clock)
 	return &otaStandaloneManager{
-		set: &OTAUpdateAttempts{clock: clk}, bdx: cfg.BDX, maxBlock: cfg.BDXMaxBlockSize,
+		set: &OTAUpdateAttempts{clock: clk, keepsNone: true}, bdx: cfg.BDX, maxBlock: cfg.BDXMaxBlockSize,
 		delegate: cfg.DelegateConsentToRequestor, activity: cfg.SessionActivity, clock: clk, logger: logger,
 	}
 }
@@ -165,46 +161,23 @@ type OTAStandaloneManagerConfig struct {
 	Logger *slog.Logger
 }
 
-// unlock releases m.mu and then tells the status observer of each status
-// the step recorded. The ended attempts have no queue to reset.
-func (m *otaStandaloneManager) unlock(reports []otaStatusReport) {
-	m.set.TakeEnded()
-	m.mu.Unlock()
-	for _, r := range reports {
-		m.logger.Info("ota.provider.status", slog.Uint64("node_id", uint64(r.peer.NodeID)), slog.String("state", r.status.String()),
-			slog.String("previous", r.previous.String()))
-	}
-}
-
-// otaStatusReport is a status an attempt took, told after the lock.
-type otaStatusReport struct {
-	peer             OTAPeer
-	status, previous OTAUpdateStatus
-	version          uint32
-}
-
-func reportOf(a *OTAUpdateAttempt, previous OTAUpdateStatus) otaStatusReport {
-	v, _ := a.Version()
-	return otaStatusReport{peer: a.Peer(), status: a.Status(), previous: previous, version: v}
-}
-
-func (m *otaStandaloneManager) setStatus(a *OTAUpdateAttempt, status OTAUpdateStatus, delay time.Duration) otaStatusReport {
-	previous := a.Status()
-	m.set.SetStatus(a, status, delay)
-	return reportOf(a, previous)
+// logStatus logs a status the requestor's attempt took, outside m.mu.
+func (m *otaStandaloneManager) logStatus(ctx context.Context, peer OTAPeer, previous, status OTAUpdateStatus) {
+	m.logger.InfoContext(ctx, "ota.provider.status", slog.Uint64("node_id", uint64(peer.NodeID)), slog.String("state", status.String()),
+		slog.String("previous", previous.String()))
 }
 
 // BeginQuery implements [OTAUpdateManager].
 func (m *otaStandaloneManager) BeginQuery(_ context.Context, peer OTAPeer) *OTAUpdateAttempt {
 	m.mu.Lock()
-	defer m.unlock(nil)
+	defer m.mu.Unlock()
 	return m.set.Begin(peer)
 }
 
 // EndQuery implements [OTAUpdateManager].
 func (m *otaStandaloneManager) EndQuery(_ context.Context, a *OTAUpdateAttempt) {
 	m.mu.Lock()
-	defer m.unlock(nil)
+	defer m.mu.Unlock()
 	m.set.EndQuery(a)
 }
 
@@ -226,7 +199,7 @@ func (m *otaStandaloneManager) AdmitQuery(ctx context.Context, peer OTAPeer, ses
 	if ad.Running != nil && !ad.CancelTransfer && !ad.Admitted {
 		m.logger.InfoContext(ctx, "ota.provider.busy", slog.Uint64("node_id", uint64(peer.NodeID)), slog.String("attempt", ad.Running.String()))
 	}
-	m.unlock(nil)
+	m.mu.Unlock()
 	if !ad.CancelTransfer {
 		return ad.Admitted
 	}
@@ -234,16 +207,13 @@ func (m *otaStandaloneManager) AdmitQuery(ctx context.Context, peer OTAPeer, ses
 		m.logger.WarnContext(ctx, "ota.provider.reboot_cancel_failed", slog.Any("err", err))
 		return false
 	}
-	m.logger.InfoContext(ctx, "ota.provider.transfer_cancelled", slog.Uint64("node_id", uint64(peer.NodeID)), slog.Bool("orphaned", ad.Running == nil))
+	m.logger.InfoContext(ctx, "ota.provider.transfer_cancelled", slog.Uint64("node_id", uint64(peer.NodeID)), slog.Uint64("session_id", uint64(sessionID)), slog.Bool("orphaned", ad.Running == nil))
 	if ad.Running == nil {
 		return true
 	}
 	m.mu.Lock()
 	m.set.EndAttempt(ad.Running)
-	m.unlock(nil)
-	if m.restartedForTests != nil {
-		m.restartedForTests(sessionID)
-	}
+	m.mu.Unlock()
 	return true
 }
 
@@ -278,27 +248,30 @@ func (m *otaStandaloneManager) MayDelegateConsentTo(_ context.Context, _ OTAPeer
 }
 
 // ReportAttemptStatus implements [OTAUpdateManager].
-func (m *otaStandaloneManager) ReportAttemptStatus(_ context.Context, a *OTAUpdateAttempt, status OTAUpdateStatus, unless ...OTAUpdateStatus) bool {
+func (m *otaStandaloneManager) ReportAttemptStatus(ctx context.Context, a *OTAUpdateAttempt, status OTAUpdateStatus, unless ...OTAUpdateStatus) bool {
 	m.mu.Lock()
 	if a.Ended() || slices.Contains(unless, a.Status()) {
-		m.unlock(nil)
+		m.mu.Unlock()
 		return false
 	}
-	m.unlock([]otaStatusReport{m.setStatus(a, status, 0)})
+	previous := a.Status()
+	m.set.SetStatus(a, status, 0)
+	m.mu.Unlock()
+	m.logStatus(ctx, a.Peer(), previous, status)
 	return true
 }
 
 // OfferUpdate implements [OTAUpdateManager].
 func (m *otaStandaloneManager) OfferUpdate(_ context.Context, a *OTAUpdateAttempt, token []byte, version uint32) bool {
 	m.mu.Lock()
-	defer m.unlock(nil)
+	defer m.mu.Unlock()
 	return m.set.OfferUpdate(a, token, version)
 }
 
 // OfferAnswered implements [OTAUpdateManager].
 func (m *otaStandaloneManager) OfferAnswered(_ context.Context, a *OTAUpdateAttempt) {
 	m.mu.Lock()
-	defer m.unlock(nil)
+	defer m.mu.Unlock()
 	if !a.Ended() {
 		m.set.AnswerAttempt(a)
 	}
@@ -307,7 +280,7 @@ func (m *otaStandaloneManager) OfferAnswered(_ context.Context, a *OTAUpdateAtte
 // AttemptFor implements [OTAUpdateManager].
 func (m *otaStandaloneManager) AttemptFor(_ context.Context, peer OTAPeer, token []byte) *OTAUpdateAttempt {
 	m.mu.Lock()
-	defer m.unlock(nil)
+	defer m.mu.Unlock()
 	return m.set.Find(peer, token)
 }
 
@@ -315,30 +288,33 @@ func (m *otaStandaloneManager) AttemptFor(_ context.Context, peer OTAPeer, token
 func (m *otaStandaloneManager) ApplyUpdate(ctx context.Context, peer OTAPeer, token []byte, newVersion uint32, applyDelay time.Duration) bool {
 	m.mu.Lock()
 	a, allowed := m.set.ApplyUpdate(peer, token, newVersion)
-	var reports []otaStatusReport
-	switch {
-	case allowed:
-		reports = append(reports, m.setStatus(a, OTAUpdateApplying, applyDelay))
-	case a != nil:
-		reports = append(reports, m.setStatus(a, OTAUpdateCancelled, 0))
-	default:
+	if a == nil {
+		m.mu.Unlock()
 		m.logger.InfoContext(ctx, "ota.provider.apply_version_zero_unknown_token", slog.Uint64("node_id", uint64(peer.NodeID)))
+		return allowed
 	}
-	m.unlock(reports)
+	previous, status, delay := a.Status(), OTAUpdateCancelled, time.Duration(0)
+	if allowed {
+		status, delay = OTAUpdateApplying, applyDelay
+	}
+	m.set.SetStatus(a, status, delay)
+	m.mu.Unlock()
+	m.logStatus(ctx, peer, previous, status)
 	return allowed
 }
 
 // UpdateApplied implements [OTAUpdateManager]: the attempt of the token
-// ends Done. The status observer learns Done with the reported version for
-// every NotifyUpdateApplied, as it did before the attempts.
-func (m *otaStandaloneManager) UpdateApplied(_ context.Context, peer OTAPeer, token []byte, softwareVersion uint32) {
+// ends Done. Done is logged for every NotifyUpdateApplied, also for one
+// without an attempt.
+func (m *otaStandaloneManager) UpdateApplied(ctx context.Context, peer OTAPeer, token []byte, _ uint32) {
 	m.mu.Lock()
 	previous := OTAUpdateUnknown
 	if a := m.set.Find(peer, token); a != nil {
 		previous = a.Status()
 	}
 	m.set.UpdateApplied(peer, token)
-	m.unlock([]otaStatusReport{{peer: peer, status: OTAUpdateDone, previous: previous, version: softwareVersion}})
+	m.mu.Unlock()
+	m.logStatus(ctx, peer, previous, OTAUpdateDone)
 }
 
 // BDXTransferOptionsFor implements [OTAUpdateManager].
@@ -353,7 +329,7 @@ func (m *otaStandaloneManager) BDXTransferOptionsFor(_ context.Context, _ OTAPee
 func (m *otaStandaloneManager) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	m.mu.Lock()
 	peers := m.set.DropFabric(fabricIndex)
-	m.unlock(nil)
+	m.mu.Unlock()
 	if m.bdx != nil {
 		for _, peer := range peers {
 			if err := m.bdx.DisablePeerForScope(peer.bdx(), otaScope, true); err != nil {
@@ -368,6 +344,6 @@ func (m *otaStandaloneManager) MatterDropFabric(ctx context.Context, fabricIndex
 // of the running attempts.
 func (m *otaStandaloneManager) MatterHeldFabrics() []datatype.FabricIndex {
 	m.mu.Lock()
-	defer m.unlock(nil)
+	defer m.mu.Unlock()
 	return m.set.Fabrics()
 }

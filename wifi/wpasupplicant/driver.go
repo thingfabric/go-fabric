@@ -1174,19 +1174,17 @@ const rawPSKHexLength = 64
 // (wpa_supplicant.conf:971-974). So:
 //
 //   - the SSID goes as a string when it is valid UTF-8 without NUL —
-//     connectedhomeip's form (:936-940 at 6170af84) and what its test mock
+//     connectedhomeip's form (:1014 at 043d5633) and what its test mock
 //     sees — and as a byte array otherwise, which reaches wpa_supplicant as
 //     the hex form of its octets;
 //   - a credential of exactly 64 hex digits is the raw PSK and goes as a
 //     byte array of its 32 bytes: as a string (connectedhomeip's form)
 //     wpa_supplicant would quote it and refuse it as an over-long
 //     passphrase. Every other credential goes as a string; one that is not
-//     valid UTF-8 or holds a NUL cannot be a D-Bus string and is refused.
-//
-// A network with a credential carries ieee80211w 1, management frame
-// protection when the access point has it
-// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1017 at
-// 043d5633).
+//     valid UTF-8 or holds a NUL cannot be a D-Bus string and is refused;
+//   - a network with a credential offers protected management frames
+//     without demanding them, ieee80211w 1, as connectedhomeip (:1016-1017
+//     at 043d5633), for an access point that requires them.
 //
 // Empty credentials join an open network: key_mgmt "NONE" without a psk
 // (connectedhomeip sends psk "" with "SAE WPA-PSK").
@@ -1201,19 +1199,24 @@ func networkArgs(ssid, credentials []byte) (args map[string]dbus.Variant, refusa
 		args["key_mgmt"] = dbus.MakeVariant("NONE")
 		return args, ""
 	}
-	args["key_mgmt"] = dbus.MakeVariant("SAE WPA-PSK")
-	args["ieee80211w"] = dbus.MakeVariant(int32(1))
 	if len(credentials) == rawPSKHexLength {
 		if psk, err := hex.DecodeString(string(credentials)); err == nil {
-			args["psk"] = dbus.MakeVariant(psk)
-			return args, ""
+			return withKey(args, psk), ""
 		}
 	}
 	if !utf8.Valid(credentials) || bytes.IndexByte(credentials, 0) >= 0 {
 		return nil, "the credential is not valid UTF-8 or holds a NUL; wpa_supplicant's D-Bus AddNetwork takes a passphrase as a string"
 	}
-	args["psk"] = dbus.MakeVariant(string(credentials))
-	return args, ""
+	return withKey(args, string(credentials)), ""
+}
+
+// withKey adds the settings of a network with a credential, psk a
+// passphrase (string) or a raw PSK (bytes).
+func withKey(args map[string]dbus.Variant, psk any) map[string]dbus.Variant {
+	args["psk"] = dbus.MakeVariant(psk)
+	args["key_mgmt"] = dbus.MakeVariant("SAE WPA-PSK")
+	args["ieee80211w"] = dbus.MakeVariant(int32(1)) // capable
+	return args
 }
 
 // int32Property is one of the interface's int properties, 0 when the

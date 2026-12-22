@@ -162,3 +162,32 @@ func TestDEMCommandAfterQuiesceArmsNoTimer(t *testing.T) {
 		t.Fatalf("after the time left: events %v, ESAState %d", ids, srv.EsaState())
 	}
 }
+
+// TestDEMAFinishedAdjustmentIsNotResumed: an adjustment cancelled while the
+// server is off the topology leaves no timer for the reassembly to arm.
+func TestDEMAFinishedAdjustmentIsNotResumed(t *testing.T) {
+	t.Parallel()
+	clk := clocktest.New(time.Unix(1700000000, 0))
+	srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
+		Features: demPFRSet, EsaType: dem.ESATypeEvse, EsaState: dem.ESAStateOnline,
+		AbsMinPower: 1200000, AbsMaxPower: 7600000, Manager: &demHost{}, Clock: clk,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(srv.Close)
+	if err := srv.SetPowerAdjustmentCapability(context.Background(), triggerCapability()); err != nil {
+		t.Fatal(err)
+	}
+	if err := demInvoke(srv, dem.CmdPowerAdjustRequest, dem.PowerAdjustRequestRequest{Power: 10000000, Duration: 20, Cause: dem.AdjustmentCauseLocalOptimization}); err != nil {
+		t.Fatal(err)
+	}
+	_ = srv.MatterClose(context.Background())
+	if err := demInvoke(srv, dem.CmdCancelPowerAdjustRequest, dem.CancelPowerAdjustRequestRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	srv.SetEndpoint(3)
+	if n := clk.Pending(); n != 0 {
+		t.Fatalf("%d timers armed for the cancelled adjustment", n)
+	}
+}

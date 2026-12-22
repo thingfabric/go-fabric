@@ -246,7 +246,7 @@ func addNetworkArgs(t *testing.T, b *fakeBus) map[string]dbus.Variant {
 }
 
 // TestConnect: the current network is removed, the network added
-// ({ssid, psk, key_mgmt "SAE WPA-PSK"}), the interface disconnected and
+// ({ssid, psk, key_mgmt "SAE WPA-PSK", ieee80211w 1}), the interface disconnected and
 // the network selected, in that order; "completed" after "associating" is
 // Success.
 func TestConnect(t *testing.T) {
@@ -619,7 +619,11 @@ func TestConnectRawPSK(t *testing.T) {
 		if status, debug, _ := d.ConnectNetwork(t.Context(), []byte("lab"), []byte(tc.cred)); status != statusSuccess {
 			t.Fatalf("ConnectNetwork = %d %q", status, debug)
 		}
-		psk := addNetworkArgs(t, b)["psk"].Value()
+		args := addNetworkArgs(t, b)
+		if args["ieee80211w"].Value() != int32(1) || args["key_mgmt"].Value() != "SAE WPA-PSK" {
+			t.Errorf("AddNetwork key_mgmt %v, ieee80211w %v", args["key_mgmt"], args["ieee80211w"])
+		}
+		psk := args["psk"].Value()
 		if tc.bytes {
 			want, _ := hex.DecodeString(raw)
 			if got, ok := psk.([]byte); !ok || !bytes.Equal(got, want) || len(got) != 32 {

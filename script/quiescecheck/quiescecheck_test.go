@@ -71,6 +71,7 @@ const modulePath = "thingfabric.dev/go-fabric/"
 // that own them, each a finding to fix or to record there — the reason
 // says what the timer is, not that it is safe.
 var exceptions = map[string]string{
+	"cluster/energy.heldTimer": "a timer of DeviceEnergyManagementServer, whose MatterClose holds both it has",
 	// Helpers: each arms the timer of the type that holds it, which the
 	// rule holds instead.
 	"cluster.Quieter":                 "helper: the throttle of a quieter attribute; its holder quiesces it (Quieter.Stop)",

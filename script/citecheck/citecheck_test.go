@@ -443,7 +443,7 @@ const citecheckDriftRatchet = 246
 // effbe2151, moved there. What is left is to be read: a text the lift
 // changed, a line part whose file the sentence leaves open, a sentence
 // comparing commits, a citation recorded as wrong.
-const citecheckOffPinRatchet = 449
+const citecheckOffPinRatchet = 448
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

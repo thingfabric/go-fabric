@@ -135,10 +135,11 @@ type Server struct {
 	veto   specserver.WriteVeto
 	// commands counts the commands whose handlers run: the changes made
 	// meanwhile are OriginCommand — the handler moves the state through
-	// the host setters, which take no context. A count, not a flag, so a
-	// command that ends does not clear another's (R2-P6-conc-1509); a host
-	// setter on another goroutine while a command runs is still counted
-	// as the command's.
+	// the host setters, and a host call's context carries no origin
+	// (internal/hostcall.Enter). A count, not a flag, so a command that
+	// ends does not clear another's (R2-P6-conc-1509); a host setter on
+	// another goroutine while a command runs is still counted as the
+	// command's (BD-Matter-CommandOrigin-PerServerFlag).
 	commands atomic.Int32
 	// op serialises the server's own SelectAreas and SkipArea from the
 	// check to the store, so the stored selection is the one the
