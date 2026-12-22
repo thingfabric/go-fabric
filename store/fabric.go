@@ -245,7 +245,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			}
 			_ = rows.Close()
 		}
-		_ = bumpNextFabricIndex(ctx, tx, occupied)
+		_ = bumpNextFabricIndex(ctx, tx, idx, occupied)
 	}
 
 	if err := tx.Commit(); err != nil {

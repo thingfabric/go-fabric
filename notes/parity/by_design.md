@@ -2436,7 +2436,13 @@ same fabric the two differ: matter.js names the fabric's root node, this
 module the node that sent the request. For the usual single administrator
 they are the same node; the field is nullable (review 2026-11 W3-clusec-08
 corrected this paragraph, which said AccessControlEntryChanged reports
-null). Retire by persisting CaseAdminSubject on the fabric record.
+null). The module names the node that made the change, as connectedhomeip
+does (`subjectDescriptor.subject`,
+`src/app/clusters/access-control-server/access-control-cluster.cpp:200`,
+`:716` at `043d5633`) and as Core §9.10.9.1 describes the field; it is
+matter.js that departs from the specification here, so there is nothing to
+retire on this side: naming the fabric's root node instead would move the
+module away from both.
 
 ---
 
@@ -10127,6 +10133,14 @@ Three answers. connectedhomeip marks its context busy when the fail-safe expires
 ### BD-Matter-ACL-NoAdministerEntryAtStart — a fabric whose ACL holds no entry gets no Administer entry at start
 
 When its node comes online, matter.js gives every fabric whose ACL holds no entry an Administer entry for CASE with the subject `fabric.rootNodeId` on the whole node, "Backward compatibility to Matter.js before 0.9.1" (`#online`, `packages/node/src/behaviors/access-control/AccessControlServer.ts:83-103` at `db91886c`); the reaction is bound to the node's `online` lifecycle (`:79-80`), so it runs at every start. This module writes a fabric's Administer entry once, for the CaseAdminSubject of its AddNOC (`cluster/core/operational_credentials.go:2271-2281`), and nothing at start adds one — `NewAccessControl` loads the stored extensions and no more (`cluster/core/access_control.go:280-287`) — so an ACL its administrator emptied stays empty across a restart. By design (owner decision 79; review II, R2-P4-coresec-08): the module grants no privilege unasked; matter.js's entry migrates its own older data, and granted at every start it would undo an administrator that emptied the ACL on purpose. Who sees it: an administrator that removed every entry of its fabric's ACL and restarts the node finds one Administer entry on a matter.js node and none here. No test pins the empty ACL across a restart (none was found; unverified); connectedhomeip was not read (unverified).
+
+### BD-Matter-ACL-EnsureEntryValidates — an ACL entry the host adds is checked like one a controller writes
+
+matter.js validates the Acl attribute only for a write by a remote actor: `#validateAccessControlListChanges` returns at `:154` when the context has none, before its checks (`packages/node/src/behaviors/access-control/AccessControlServer.ts:176-267` at `effbe2151`), so an entry the node adds itself is stored as it is. `core.AccessControl.EnsureEntry` applies to the entry what a controller's write applies to each of its entries: privilege, auth mode (PASE refused), Group with Administer, subjects (a CAT of version 0 refused), targets, and the number of subjects and targets. Why (owner decision 2026-12-22): a list with an entry the write refuses cannot be written back by the administrator that reads it, and the caller is a host's program, which gets an error it can act on. AccessControlEntriesPerFabric is not applied, as in matter.js: the node's own Operate entry for a served WebRTC requestor or OTA provider is stored also as the fifth of a fabric that uses its four. Who sees it: an embedder that calls EnsureEntry with an invalid entry; the module's own caller (`node/local_acl.go`) passes none. Pinned by `TestAccessControlEnsureEntryRefusesAnInvalidEntry` and `TestAccessControlEnsureEntryPastTheFabricsLimit` (`cluster/core`).
+
+### BD-Matter-ACL-CATVersionZero — an ACL entry with a CASE Authenticated Tag of version 0 matches nobody
+
+matter.js's subject match compares identifier and version and has no rule for version 0 (`packages/protocol/src/interaction/subjectMatches.ts:18-31` at `effbe2151`): an entry with a tag of version 0 would grant every holder of the tag's identifier. Its write refuses such an entry (`AccessControlServer.ts:207-209`), so the match never meets one that came over the network. connectedhomeip requires the entry's version to be above 0 in the match itself (`src/lib/core/CASEAuthTag.h:193` at `043d5633`), and `internal/aclrule` does the same (owner decision 2026-12-22): the tag is invalid, and an entry that reached the store by another way than the write must not grant. No difference to matter.js is visible to a peer. Pinned by `TestCASEGrant`'s case "CAT entry of version 0" (`internal/aclrule`).
 
 ### BD-Matter-AccessControl-EnsureEntryWholeEntry — the node's own ACL entry is "already there" only when the whole entry is equal
 

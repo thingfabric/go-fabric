@@ -212,7 +212,7 @@ func resumeSalt(random [RandomSize]byte, resumptionID []byte) []byte {
 // produces the Sigma3 bytes. The Sigma3 key salt hashes the Sigma2 as
 // received, so the wire bytes are the input, never a re-encoded struct.
 // A call before [Initiator.GenerateSigma1] is [ErrSessionState]; a payload
-// that does not decode is refused without changing the handshake state.
+// that does not decode ends the handshake, as any other refused Sigma2.
 func (i *Initiator) ProcessSigma2Bytes(raw []byte) ([]byte, error) {
 	return i.processSigma2(raw)
 }
@@ -227,10 +227,6 @@ func (i *Initiator) processSigma2(sigma2Bytes []byte) ([]byte, error) { //nolint
 	if i.state != initiatorStateSigma1Sent {
 		return nil, fmt.Errorf("%w: GenerateSigma1 must run first", ErrSessionState)
 	}
-	sigma2, err := UnmarshalSigma2(sigma2Bytes)
-	if err != nil {
-		return nil, err
-	}
 	// S2K, S3K, the salts that carry the IPK and the session-key material
 	// end with this step on every way out; a failure takes the shared
 	// secret with it ([zero]).
@@ -243,6 +239,10 @@ func (i *Initiator) processSigma2(sigma2Bytes []byte) ([]byte, error) { //nolint
 		i.ephPriv = nil
 		i.state = initiatorStateFailed
 		return nil, err
+	}
+	sigma2, err := UnmarshalSigma2(sigma2Bytes)
+	if err != nil {
+		return fail(err)
 	}
 	if err := validatePoint(sigma2.ResponderEphPubKey); err != nil {
 		return fail(err)
@@ -543,7 +543,11 @@ func UnmarshalSigma2(b []byte) (Sigma2, error) {
 			s.ResponderEphPubKey = append([]byte(nil), val.octets...)
 			seen |= 4
 		case 4:
-			s.Encrypted2 = append([]byte(nil), val.octets...)
+			enc, err := octetsOf(val, anyLength)
+			if err != nil {
+				return s, fmt.Errorf("%w: sigma2 encrypted2: %w", ErrSessionState, err)
+			}
+			s.Encrypted2 = enc
 			seen |= 8
 		case 5:
 			sp, err := sessionParamsOf(dec, val)

@@ -611,9 +611,10 @@ func (r *Responder) ProcessSigma1(sigma1Bytes []byte) (Sigma1ProcessResult, erro
 		return Sigma1ProcessResult{}, err
 	}
 
-	// Attempt resume path only when Sigma1 carries both optional fields
-	// AND a store is wired. Mirrors matter.js CaseServer.ts:#handleSigma1:
-	// `sigma1.resumptionId !== undefined && sigma1.initiatorResumeMic !== undefined`.
+	// Attempt the resume path only when Sigma1 carries both optional fields
+	// and a store is wired. A Sigma1 with one of the two does not get here:
+	// [UnmarshalSigma1] refused it above, as matter.js CaseServer.ts:111-113
+	// at effbe2151 refuses it before the test for both (:116).
 	if r.resumptionStore != nil &&
 		len(sigma1.ResumptionID) == ResumptionIDSize &&
 		len(sigma1.InitiatorResumeMIC) == ResumptionIDSize {
@@ -985,6 +986,11 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 		}
 		identity, verifier = id, ver
 	}
+	if identity == nil {
+		// No resolver and no constructor-time identity, or a resolver that
+		// answered ok without one: there is nothing to sign Sigma2 with.
+		return Sigma2{}, fmt.Errorf("%w: responder has no operational identity", ErrSessionState)
+	}
 
 	initEphBytes := sigma1.InitiatorEphPubKey
 	if err := validatePoint(initEphBytes); err != nil {
@@ -1284,13 +1290,4 @@ func (r *Responder) dropSharedLocked() {
 	secretHook("sharedSecret", r.shared)
 	zero(r.shared)
 	r.shared = nil
-}
-
-// constantTimeKeysEqual is a debugging aid the test code uses to
-// compare initiator/responder keys in constant time. Only exposed for
-// testing — production code should compare via crypto/subtle directly.
-func constantTimeKeysEqual(a, b SessionKeys) bool {
-	return constantTimeEqual(a.I2RKey[:], b.I2RKey[:]) &&
-		constantTimeEqual(a.R2IKey[:], b.R2IKey[:]) &&
-		constantTimeEqual(a.AttestationChallenge[:], b.AttestationChallenge[:])
 }

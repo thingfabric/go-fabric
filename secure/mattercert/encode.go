@@ -91,6 +91,11 @@ func encodeDN(e *tlv.Encoder, tag uint8, dn *DistinguishedName) error {
 			attrIdx++
 		}
 	}
+	if len(dn.Order) != 0 {
+		if tag, missing := missingFromOrder(dn); missing {
+			return fmt.Errorf("%w: DN order leaves out attribute %d, which the DN carries", ErrMalformed, tag)
+		}
+	}
 	return e.EndContainer()
 }
 
@@ -111,11 +116,11 @@ func canonicalDNOrder(dn *DistinguishedName) []uint8 {
 	if dn.HasFabricID {
 		order = append(order, dnTagMatterFabricID)
 	}
-	if dn.HasFirmwareSigningID {
-		order = append(order, dnTagMatterFirmwareSignID)
-	}
 	if dn.HasVVSID {
 		order = append(order, dnTagMatterVVSID)
+	}
+	if dn.HasFirmwareSigningID {
+		order = append(order, dnTagMatterFirmwareSignID)
 	}
 	for range dn.CASEAuthTags {
 		order = append(order, dnTagMatterCASEAuth)
@@ -124,6 +129,22 @@ func canonicalDNOrder(dn *DistinguishedName) []uint8 {
 		order = append(order, a.Tag)
 	}
 	return order
+}
+
+// missingFromOrder returns an attribute dn carries and its Order does not
+// name, or names fewer times than dn holds it.
+func missingFromOrder(dn *DistinguishedName) (tag uint8, missing bool) {
+	var named [256]int
+	for _, t := range dn.Order {
+		named[t]++
+	}
+	for _, t := range canonicalDNOrder(dn) {
+		if named[t] == 0 {
+			return t, true
+		}
+		named[t]--
+	}
+	return 0, false
 }
 
 // encodeExtensions writes the extensions list (top-level tag 10) in ext's

@@ -193,10 +193,10 @@ func (s *Snapshot) consume(fsys fs.FS, sec Section, kind ctldcl.Kind, dir string
 			s.skipped++
 			continue
 		}
-		if _, ok := s.paas[skid]; ok {
-			continue
-		}
-		if _, ok := s.cdSigners[skid]; ok {
+		_, isPAA := s.paas[skid]
+		_, isCDSigner := s.cdSigners[skid]
+		if isPAA || isCDSigner {
+			s.skipped++
 			continue
 		}
 		if kind == ctldcl.KindPAA {
@@ -219,7 +219,8 @@ func (s *Snapshot) Source() Source { return s.src }
 // Len is the number of PAAs and CD signers loaded.
 func (s *Snapshot) Len() (paas, cdSigners int) { return len(s.paas), len(s.cdSigners) }
 
-// Skipped is the number of entries skipped (test, expired, unusable).
+// Skipped is the number of entries skipped (test, expired,
+// unusable, or under a key identifier loaded before).
 func (s *Snapshot) Skipped() int { return s.skipped }
 
 // PAA implements [attestation.PAAStore].

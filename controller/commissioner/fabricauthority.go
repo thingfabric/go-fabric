@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 
@@ -109,8 +110,8 @@ func (a *FabricAuthority) CreateFabric(ctx context.Context, cfg FabricConfig) (*
 	a.log.DebugContext(ctx, "matter.controller.fabric.created", slog.Int("fabric_index", int(f.FabricIndex)))
 	a.mu.Lock()
 	fns := make([]func(context.Context, *Fabric), 0, len(a.added))
-	for _, fn := range a.added {
-		fns = append(fns, fn)
+	for _, id := range slices.Sorted(maps.Keys(a.added)) { // in the order they were added
+		fns = append(fns, a.added[id])
 	}
 	a.mu.Unlock()
 	notifyCtx := context.WithoutCancel(ctx)

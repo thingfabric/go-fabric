@@ -217,8 +217,16 @@ func buildDN(dn DistinguishedName) []asn1.RawValue {
 	// and a re-ordered DN produces a different TBS-DER, so this
 	// loop is part of signature-verification correctness, not just
 	// canonicalisation.
+	//
+	// A DN built by hand without Order takes the order [Encode] writes it
+	// in, every attribute included: a TBS that left one out, or ordered
+	// them differently, would not be the certificate's.
+	order := dn.Order
+	if len(order) == 0 {
+		order = canonicalDNOrder(&dn)
+	}
 	catIdx, attrIdx := 0, 0
-	for _, tag := range dn.Order {
+	for _, tag := range order {
 		switch tag {
 		case dnTagMatterRCACID:
 			emit(oidMatterRCACID, hex16(dn.MatterRCACID))
@@ -244,34 +252,6 @@ func buildDN(dn DistinguishedName) []asn1.RawValue {
 				emitValue(oid, asn1.RawValue{Class: asn1.ClassUniversal, Tag: asn1Tag, Bytes: []byte(dn.Attributes[attrIdx].Value)})
 				attrIdx++
 			}
-		}
-	}
-	// Fallback path: caller built a DN without populating Order
-	// (e.g. test code constructing a synthetic DistinguishedName by
-	// hand). Emit every Matter attribute in spec-canonical order so a
-	// hand-built DN still produces a consistent TBS — an attribute the
-	// fallback skipped would sign a TBS the certificate does not carry.
-	if len(dn.Order) == 0 {
-		if dn.HasRCACID {
-			emit(oidMatterRCACID, hex16(dn.MatterRCACID))
-		}
-		if dn.HasICACID {
-			emit(oidMatterICACID, hex16(dn.MatterICACID))
-		}
-		if dn.HasNodeID {
-			emit(oidMatterNodeID, hex16(uint64(dn.MatterNodeID)))
-		}
-		if dn.HasFabricID {
-			emit(oidMatterFabricID, hex16(uint64(dn.MatterFabricID)))
-		}
-		if dn.HasVVSID {
-			emit(oidMatterVVSID, hex16(dn.MatterVVSID))
-		}
-		if dn.HasFirmwareSigningID {
-			emit(oidMatterFirmwareSigningID, hex16(dn.MatterFirmwareSigningID))
-		}
-		for _, cat := range dn.CASEAuthTags {
-			emit(oidMatterCASEAuthTag, hex8(cat))
 		}
 	}
 	return rdns

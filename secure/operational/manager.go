@@ -734,13 +734,13 @@ type Entry struct {
 	// published, never rewritten; read as a copy via
 	// [Entry.AttestationChallenge].
 	attestationChallenge []byte
-	// allocatedAt is when [Manager.AllocateStake] staked this entry as a
-	// placeholder for an in-flight handshake. It stays zero for
-	// entries that were opened with a session directly. Guarded by the
-	// manager's mu (not the entry's) — written once at allocation and
-	// read by the reaper and the id allocator, both of which already
-	// hold that lock.
-	allocatedAt time.Time
+	// allocatedAtMono is the clock's monotonic reading
+	// ([clock.MonotonicOf]) when [Manager.AllocateStake] staked this entry
+	// as a placeholder for an in-flight handshake; meaningless for an entry
+	// opened with a session. Guarded by the manager's mu (not the entry's)
+	// — written once at allocation and read by the reaper, which holds that
+	// lock.
+	allocatedAtMono time.Duration
 	// lastActivity is updated on every inbound Decrypt and outbound
 	// Encrypt call so the reaper can evict long-idle entries.
 	// Mirrors chip src/transport/SecureSession.h:240-248 MarkActive /
@@ -1089,6 +1089,9 @@ var (
 	// under it since. Nothing is installed and the id's holder stays as it
 	// is (review II, N3-findev-1).
 	ErrStakeLost = errors.New("operational: session id stake lost")
+	// ErrNotPASE is returned by [Manager.AdoptFabricIndex] for a session
+	// that is not a PASE session.
+	ErrNotPASE = errors.New("operational: not a PASE session")
 )
 
 // SetClock sets the clock the manager stamps sessions with and paces the
@@ -1181,7 +1184,7 @@ func (m *Manager) AllocateStake() (Stake, error) {
 	// same id out twice; the stake's install replaces it. The stamp
 	// is what lets the reaper tell an in-flight handshake from one
 	// that was abandoned — see [PlaceholderIDTTL].
-	e := &Entry{sessionID: id, allocatedAt: m.clk().Now(), clock: m.clk()}
+	e := &Entry{sessionID: id, allocatedAtMono: clock.MonotonicOf(m.clk()), clock: m.clk()}
 	m.sessions[id] = e
 	m.placeholders = append(m.placeholders, placeholderRef{id: id, e: e})
 	m.compactPlaceholdersLocked()
@@ -1742,14 +1745,19 @@ func (m *Manager) AttestationChallengeFor(sessionID datatype.SessionID) ([]byte,
 // — Apple aborts the pair attempt with `MTRErrorDomain Code=9
 // "System Commissioner Pairing — Completing"`.
 //
-// Returns [ErrSessionNotFound] when no session matches sessionID.
+// Returns [ErrSessionNotFound] when no session matches sessionID, an id
+// only staked included, and [ErrNotPASE] for a CASE session, whose fabric is
+// the one its handshake proved: neither changes.
 // Idempotent: setting the same FabricIndex twice is a no-op.
 func (m *Manager) AdoptFabricIndex(sessionID datatype.SessionID, newFabricIndex datatype.FabricIndex) error {
 	m.mu.RLock()
 	entry, ok := m.sessions[sessionID]
 	m.mu.RUnlock()
-	if !ok {
+	if !ok || entry.session == nil {
 		return ErrSessionNotFound
+	}
+	if !entry.IsPASE() {
+		return ErrNotPASE
 	}
 	entry.setFabricIndex(newFabricIndex)
 	return nil
@@ -2256,9 +2264,11 @@ func (m *Manager) StopReaper() {
 // out of the table afterwards, each only while it is still the entry
 // under its id and still idle.
 func (m *Manager) reapIdle(idleTimeout time.Duration) {
-	now := m.clk().Now()
-	cutoff := now.Add(-idleTimeout)
-	placeholderCutoff := now.Add(-PlaceholderIDTTL)
+	// Ages are differences of the clock's monotonic reading, so a step of
+	// the wall clock neither closes sessions nor reclaims ids.
+	now := clock.MonotonicOf(m.clk())
+	cutoff := now - idleTimeout
+	placeholderCutoff := now - PlaceholderIDTTL
 	type idleEntry struct {
 		id datatype.SessionID
 		e  *Entry
@@ -2274,7 +2284,7 @@ func (m *Manager) reapIdle(idleTimeout time.Duration) {
 			// session to close and no peer to notify — the entry is
 			// dropped silently rather than routed through the close
 			// cascade.
-			if !e.allocatedAt.IsZero() && e.allocatedAt.Before(placeholderCutoff) {
+			if e.allocatedAtMono < placeholderCutoff {
 				delete(m.sessions, id)
 			}
 			continue
@@ -2316,17 +2326,17 @@ func (m *Manager) reapIdle(idleTimeout time.Duration) {
 
 // idleSince reports whether e's last activity — its creation when it
 // never carried a message (a commissioning still in flight is inside the
-// timeout) — lies before cutoff. An entry without either time is never
-// idle.
-func idleSince(e *Entry, cutoff time.Time) bool {
-	la := e.LastActivity()
-	if la.IsZero() {
-		la = e.CreatedAt()
-		if la.IsZero() {
+// timeout) — lies before cutoff, a reading of the clock's monotonic time.
+// An entry without either time is never idle.
+func idleSince(e *Entry, cutoff time.Duration) bool {
+	last, active := e.lastActivityMonotonic()
+	if !active {
+		if e.CreatedAt().IsZero() {
 			return false
 		}
+		last = e.CreatedAtMonotonic()
 	}
-	return la.Before(cutoff)
+	return last < cutoff
 }
 
 // PersistResumption stores rec so a returning peer can resume via

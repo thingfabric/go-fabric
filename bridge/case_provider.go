@@ -25,7 +25,9 @@ import (
 //
 // The factory MUST return a fully-configured CaseAdapter (sigma
 // responder seeded from the current operational identity, fabric
-// verifier, SetOnEstablished callback wired). Operators rotate
+// verifier, SetOnEstablished callback wired). It runs under the provider's
+// lock: it must not call the provider, nor block, as every other
+// handshake's Resolve waits for it. Operators rotate
 // the underlying identity by replacing the factory closure.
 //
 // Memory model: one adapter per handshake, for the handshake's lifetime.

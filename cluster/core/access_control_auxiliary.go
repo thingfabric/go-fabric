@@ -183,6 +183,13 @@ func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, d
 	maps.Copy(epochs, noted)
 	a.mu.Unlock()
 	entries, err := auxiliaryEntries(ctx, src, 0)
+	// The fabrics the events go to are read before anything is applied: a
+	// run that applied the entries and then failed to read them would leave
+	// the next one nothing to report.
+	var known []datatype.FabricIndex
+	if err == nil && emit {
+		known, err = src.Fabrics(ctx)
+	}
 	if err != nil {
 		if f, ok := requestFabricOf(actor); ok {
 			deferred = mergeAuxContexts(map[datatype.FabricIndex]context.Context{f: actor}, deferred)
@@ -219,10 +226,6 @@ func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, d
 	slices.Sort(changed)
 	a.dataVersion.Bump()
 	if !emit || emitter == nil {
-		return
-	}
-	known, err := src.Fabrics(ctx)
-	if err != nil {
 		return
 	}
 	var accessing datatype.FabricIndex
@@ -343,9 +346,9 @@ func unionKeys(a, b map[datatype.FabricIndex][]store.ACLEntry) map[datatype.Fabr
 
 // adminNodeIDOf names the node behind a change: the CASE subject of the
 // request, none for PASE or a change without a request. matter.js reports
-// the accessing fabric's root node id (`#adminDataFromSession`); the
-// subject of the CASE session is the node that acted, which this module
-// can name without persisting the fabric's CaseAdminSubject.
+// the accessing fabric's root node id (`#adminDataFromSession`), whoever
+// sent the request; the subject of the CASE session is the node that acted
+// (BD-Matter-AuxiliaryAccessAdminNode).
 func adminNodeIDOf(ctx context.Context) *datatype.NodeID {
 	if contract.SubjectOf(ctx).IsPASE() {
 		return nil

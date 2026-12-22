@@ -126,6 +126,15 @@ func TestLoad(t *testing.T) {
 		t.Fatalf("%d PAAs loaded, %d skipped", n, s.Skipped())
 	}
 
+	// Skipped: a key identifier loaded before.
+	s, err = load(mapFS(t, Source{PAA: section(good, good)}, files), testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := s.Len(); n != 1 || s.Skipped() != 1 {
+		t.Fatalf("a repeated entry: %d PAAs loaded, %d skipped, want 1 and 1", n, s.Skipped())
+	}
+
 	// Malformed: the load of the kind stops; what came before is kept.
 	bad := good
 	bad.SHA256 = strings.Repeat("0", 64)

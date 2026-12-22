@@ -397,7 +397,7 @@ func UnmarshalSigma1(b []byte) (Sigma1, error) {
 			ErrSessionState, hasRandom, hasSessionID, hasDestination)
 	}
 	// Resumption-tag all-or-nothing rule (chip CASESession.cpp:2438-2449
-	// `CHIP_ERROR_UNEXPECTED_TLV_ELEMENT`). The Matter spec §4.13.2.2
+	// `CHIP_ERROR_UNEXPECTED_TLV_ELEMENT`). Matter Core §4.14.2.3
 	// pairs tag 6 (resumptionId) and tag 7 (initiatorResumeMic) — a
 	// commissioner that sends one without the other is non-spec and
 	// chip's strict parser rejects the entire Sigma1. Mirror the
@@ -648,7 +648,11 @@ func UnmarshalSigma3(b []byte) (Sigma3, error) {
 		}
 		switch tag {
 		case 1:
-			s.Encrypted3 = append([]byte(nil), val.octets...)
+			enc, err := octetsOf(val, anyLength)
+			if err != nil {
+				return s, fmt.Errorf("%w: sigma3 encrypted3: %w", ErrSessionState, err)
+			}
+			s.Encrypted3 = enc
 		default:
 			if val.container {
 				if err := dec.skipContainer(); err != nil {

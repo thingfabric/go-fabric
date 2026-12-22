@@ -1137,9 +1137,16 @@ func (g *GeneralCommissioning) handleCommissioningComplete(ctx context.Context) 
 	if err != nil {
 		return nil, nil, err
 	}
+	ran := false
 	role.FailSafeCommit(ctx, func(commit func(ctx context.Context) error) {
+		ran = true
 		resp, completed, err = g.completeCommissioning(ctx, commit)
 	})
+	if !ran {
+		// A role that breaks its contract: nothing was judged or written,
+		// and the fail-safe is still armed.
+		return nil, nil, spec.Errorf(contract.StatusFailure, "core: CommissioningComplete: the fail-safe role's commit did not run the completion")
+	}
 	return resp, completed, err
 }
 

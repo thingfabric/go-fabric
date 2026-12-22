@@ -223,7 +223,8 @@ func (b *Bridge) releaseCASEHandshakeEverywhere(key HandshakeKey) {
 
 // sessionTrafficNoter is the capability of a connection whose listener
 // measures idleness by the host's notes of session traffic
-// (transport/tcp Conn.NoteSessionTraffic).
+// (transport/tcp Conn.NoteSessionTraffic). It is called under the session
+// routes' lock: it must not block and must not call the bridge.
 type sessionTrafficNoter interface {
 	NoteSessionTraffic()
 }
@@ -244,7 +245,8 @@ func noteSessionTraffic(route net.Addr) {
 
 // sessionsEndedNoter is the capability of a connection whose listener
 // counts what is sent on it as session traffic until told that its last
-// session ended (transport/tcp Conn.NoteSessionsEnded).
+// session ended (transport/tcp Conn.NoteSessionsEnded). It is called under
+// the session routes' lock, as [sessionTrafficNoter].
 type sessionsEndedNoter interface {
 	NoteSessionsEnded()
 }

@@ -176,6 +176,33 @@ func TestReapIdleTakesANeverUsedSessionAfterTheTimeout(t *testing.T) {
 	}
 }
 
+// TestReapIdleIgnoresAWallClockStep: a clock set forward past the idle
+// timeout and the placeholder TTL ages nothing — no session is closed and no
+// handshake loses its id; the monotonic reading does. The clock's Now
+// carries no monotonic part, as an injected one's may not.
+func TestReapIdleIgnoresAWallClockStep(t *testing.T) {
+	t.Parallel()
+	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
+	m := NewManager(newMinimalFakeStore())
+	m.SetClock(clk)
+	openReaperSession(t, m, 0xB0B)                // never carried a message
+	openReaperSession(t, m, 0xB0C).MarkActiveRx() // carried one
+	if _, err := m.AllocateStake(); err != nil {
+		t.Fatal(err)
+	}
+
+	clk.StepWall(24 * time.Hour)
+	m.reapIdle(reaperTestIdle)
+	if n := m.Active(); n != 3 {
+		t.Fatalf("Active() = %d after the wall clock was set forward, want all 3", n)
+	}
+	clk.Advance(max(reaperTestIdle, PlaceholderIDTTL) + time.Second)
+	m.reapIdle(reaperTestIdle)
+	if n := m.Active(); n != 0 {
+		t.Fatalf("Active() = %d after the timeouts elapsed, want 0", n)
+	}
+}
+
 // TestStopReaperWaitsForTheReaper pins the reaper's owner (G1-14, ADR
 // 0026 principle 5): StopReaper returns once the goroutine returned —
 // its deferred ticker Stop has run, so nothing is armed on the clock —

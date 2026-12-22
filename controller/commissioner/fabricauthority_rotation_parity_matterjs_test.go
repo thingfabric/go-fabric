@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/controller/ca"
@@ -243,4 +244,47 @@ func TestFabricAuthorityFabricAdded(t *testing.T) {
 	if len(added) != 1 || added[0] != f {
 		t.Fatalf("added %v, want the created fabric once", added)
 	}
+}
+
+// TestFabricAuthorityObserversRunInTheirOrder: several fabricAdded
+// observers are called in the order they were added, on every run.
+func TestFabricAuthorityObserversRunInTheirOrder(t *testing.T) {
+	t.Parallel()
+	a := NewFabricAuthority(faCA(t), nil)
+	var order []int
+	for i := range 32 {
+		a.OnFabricAdded(func(context.Context, *Fabric) { order = append(order, i) })
+	}
+	if _, err := a.CreateFabric(context.Background(), FabricConfig{FabricID: 1, RootNodeID: 100}); err != nil {
+		t.Fatal(err)
+	}
+	if len(order) != 32 || !slices.IsSorted(order) {
+		t.Errorf("observers ran in the order %v", order)
+	}
+}
+
+// TestFabricRecordBesideSetLabel: the record of a fabric is read while
+// SetLabel stores another label (make race).
+func TestFabricRecordBesideSetLabel(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	authority := faCA(t)
+	f, err := NewFabric(ctx, authority, FabricConfig{FabricID: 1, RootNodeID: 100, Label: "a"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		for i := range 100 {
+			if err := f.SetLabel(ctx, []string{"a", "b"}[i%2]); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	for range 100 {
+		if l := fabricRecord(f, authority).Label; l != "a" && l != "b" {
+			t.Errorf("label %q", l)
+		}
+	}
+	wg.Wait()
 }

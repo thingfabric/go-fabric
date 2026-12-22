@@ -96,14 +96,19 @@ func isCASEAuthTagSubject(s uint64) bool {
 
 // matchesCATSubject reports whether any CAT in subjectCATs is granted by
 // the entry's CAT subject. Mirrors
-// connectedhomeip/src/lib/core/CASEAuthTag.h:174-190
-// (CATValues::CheckSubjectAgainstCATs): identifiers must match exactly,
-// and the requester's CAT version must be present (>0) and at least the
-// entry's version (so a v1 grant covers a v1-NOC holder but a v2 grant
-// does not cover a v1-NOC holder).
+// connectedhomeip/src/lib/core/CASEAuthTag.h:184-200 at 043d5633
+// (CATValues::CheckSubjectAgainstCATs): identifiers must match exactly, the
+// entry's version must not be 0, and the requester's version must be at
+// least the entry's (so a v1 grant covers a v2-NOC holder but a v2 grant
+// does not cover a v1-NOC holder). An entry of version 0 matches nobody:
+// matter.js has no such rule and refuses the entry at the write only
+// (BD-Matter-ACL-CATVersionZero).
 func matchesCATSubject(entryCAT uint32, subjectCATs []uint32) bool {
 	entryID := uint16(((entryCAT & kCATIdentifierMask) >> 16) & 0xFFFF)
 	entryVer := uint16((entryCAT & kCATVersionMask) & 0xFFFF)
+	if entryVer == 0 {
+		return false
+	}
 	for _, sub := range subjectCATs {
 		if sub == 0 {
 			continue
@@ -112,9 +117,6 @@ func matchesCATSubject(entryCAT uint32, subjectCATs []uint32) bool {
 		subVer := uint16((sub & kCATVersionMask) & 0xFFFF)
 		if subID != entryID {
 			continue
-		}
-		if subVer == 0 {
-			continue // chip CASEAuthTag.h:184 — only present versions match
 		}
 		if subVer >= entryVer {
 			return true

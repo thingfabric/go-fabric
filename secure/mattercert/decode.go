@@ -85,10 +85,6 @@ var (
 	// ErrUnsupportedAlgorithm is returned for non-ECDSA signatures or
 	// non-P-256 keys.
 	ErrUnsupportedAlgorithm = errors.New("mattercert: unsupported algorithm")
-	// ErrSubjectIncomplete is returned when the Subject DN does not
-	// carry the required identifiers (NodeID for NOC, FabricID where
-	// applicable).
-	ErrSubjectIncomplete = errors.New("mattercert: subject identifiers missing")
 )
 
 // Certificate is the decoded form of a Matter operational certificate.
@@ -632,11 +628,6 @@ func validateMandatory(c *Certificate) error {
 	}
 	if c.NotAfter != 0 && c.NotAfter <= c.NotBefore {
 		return fmt.Errorf("%w: NotAfter (%d) <= NotBefore (%d)", ErrMalformed, c.NotAfter, c.NotBefore)
-	}
-	if c.IsNOC() {
-		if !c.Subject.HasNodeID || !c.Subject.HasFabricID {
-			return fmt.Errorf("%w: NOC subject must carry NodeID + FabricID", ErrSubjectIncomplete)
-		}
 	}
 	return nil
 }

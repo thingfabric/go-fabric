@@ -2001,12 +2001,7 @@ func (d *TopologyDispatcher) auxiliaryAdvertised() bool {
 		if srv.MatterDescribe().ID != 0x001F {
 			continue
 		}
-		v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC)
-		if !ok {
-			return false
-		}
-		fm, ok := v.(uint32)
-		return ok && fm&accessControlFeatureAuxiliary != 0
+		return featureMapOf(srv)&accessControlFeatureAuxiliary != 0
 	}
 	return false
 }

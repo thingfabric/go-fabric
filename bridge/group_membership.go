@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -25,6 +26,11 @@ import (
 // a call into the host (the GroupMessaging port, the clock, the logger) or
 // the socket, and the Bridge's mu is never taken under it.
 type groupMembership struct {
+	// ports counts the GroupMessaging ports attached so far: a callback of
+	// a port compares it to tell whether another took its place, as two
+	// ports of a non-comparable type cannot be compared.
+	ports atomic.Uint64
+
 	mu sync.Mutex
 	// member is the started socket; joined the addresses joined.
 	member multicastMember
@@ -43,6 +49,13 @@ type groupMembership struct {
 	// is the pending retry after a failed join.
 	joinFailed map[string]struct{}
 	joinRetry  clock.Timer
+}
+
+// attachPort counts a port attached and returns whether it is still the
+// last one, for its callbacks.
+func (g *groupMembership) attachPort() (current func() bool) {
+	n := g.ports.Add(1)
+	return func() bool { return g.ports.Load() == n }
 }
 
 // groupHost is what the reconciler calls back into; the Bridge implements
@@ -166,14 +179,15 @@ func (g *groupMembership) reconcile(h groupHost) {
 // [groupMembership.reconcile] against member, the socket, and
 // joined, the addresses joined when the run began. It reads the wanted
 // addresses from the port and calls the socket with the component lock released,
-// and commits each outcome under it. It reports whether a join failed.
+// and commits each outcome under it. It reports whether the read or a
+// join failed, which the caller retries.
 func (g *groupMembership) reconcileOnce(h groupHost, member multicastMember, joined map[string]net.IP) bool {
 	ctx, cancel := clock.WithTimeout(h.groupContext(), h.clk(), 5*time.Second)
 	defer cancel()
 	memberships, err := h.groupMemberships(ctx)
 	if err != nil {
 		h.groupLogger().WarnContext(ctx, "matter.groups.memberships", slog.Any("err", err))
-		return false
+		return true // retried as a failed join is
 	}
 	wanted := make(map[string]net.IP, len(memberships))
 	for _, m := range memberships {

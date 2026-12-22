@@ -219,6 +219,32 @@ func TestGKM_KeySetRead_Miss(t *testing.T) {
 	}
 }
 
+// TestGKM_KeySetRead_IPKWithoutARow: on a store that holds no row for key
+// set 0 (a fabric added before AddNOC wrote one) the key set
+// KeySetReadAllIndices lists can be read, as matter.js answers it from the
+// fabric (GroupKeyManagementServer.ts:531-537 at effbe2151, the values of
+// FabricGroups.ts:38-52).
+func TestGKM_KeySetRead_IPKWithoutARow(t *testing.T) {
+	t.Parallel()
+	gkm := newGKM(t)
+	resp, err := gkm.MatterInvoke(fabricCtx(1), gkmdef.CmdKeySetReadAllIndices, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids := resp.(core.KeySetReadAllIndicesResponse).GroupKeySetIDs; !slices.Equal(ids, []uint16{0}) {
+		t.Fatalf("KeySetReadAllIndices = %v, want key set 0", ids)
+	}
+	resp, err = gkm.MatterInvoke(fabricCtx(1), gkmdef.CmdKeySetRead, gkmdef.KeySetReadRequest{GroupKeySetId: 0})
+	if err != nil {
+		t.Fatalf("KeySetRead(0): %v", err)
+	}
+	ks := resp.(core.KeySetReadResponse).GroupKeySet
+	if ks.GroupKeySetID != 0 || ks.GroupKeySecurityPolicy != 0 || ks.EpochStartTime0 != 0 ||
+		ks.EpochKey0 != nil || ks.EpochKey1 != nil || ks.EpochKey2 != nil || ks.EpochStartTime1 != 0 || ks.EpochStartTime2 != 0 {
+		t.Errorf("KeySetRead(0) = %+v, want the IPK's key set without a key", ks)
+	}
+}
+
 func TestGKM_KeySetRemove(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)

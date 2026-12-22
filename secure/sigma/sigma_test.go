@@ -47,6 +47,13 @@ type testSubject struct {
 	fabricID datatype.FabricID
 }
 
+// constantTimeKeysEqual compares two sets of session keys.
+func constantTimeKeysEqual(a, b SessionKeys) bool {
+	return constantTimeEqual(a.I2RKey[:], b.I2RKey[:]) &&
+		constantTimeEqual(a.R2IKey[:], b.R2IKey[:]) &&
+		constantTimeEqual(a.AttestationChallenge[:], b.AttestationChallenge[:])
+}
+
 // newTestIdentity returns a fresh Identity whose NOC is just the
 // uncompressed P-256 public key — a shortcut for testing the Sigma
 // protocol layer without TLV-encoded certificates. Both the
