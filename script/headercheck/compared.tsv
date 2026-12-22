@@ -80,6 +80,7 @@ client/interaction/provider.go	matter.js	packages/protocol/src/protocol/Exchange
 client/interaction/provider.go	matter.js	packages/protocol/src/protocol/ExchangeProvider.ts	82-91	protocol layout	laid down in Core §11.1.4.4
 client/interaction/server.go	matter.js	packages/node/src/node/server/InteractionServer.ts	240-268, 335-390, 422-441, 998-1027	mirrors behaviour	the order and the outcomes of the steps
 client/interaction/server.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	358-478, 362-438, 414-428	mirrors behaviour	the order and the outcomes of the steps
+client/interaction/subscriptions.go	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	135-141, 163-171, 227-280	portion	the statements of the lines
 client/interaction/sustained.go	matter.js	packages/general/src/net/RetrySchedule.ts	44-58	portion	the statements of the lines
 client/interaction/sustained.go	matter.js	packages/protocol/src/action/client/subscription/SustainedSubscription.ts	116-337, 120-121, 141-158, 160-200, 204-224, 225-229, 301-312, 339-364, 369-377, 379-384, 449-452, 459-508, 515-532, 539-551, 614-630	portion	the statements of the lines
 client/interaction/write.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	1344-1407	portion	the statements of the lines
@@ -88,6 +89,9 @@ client/jcm/vendorid.go	matter.js	packages/node/src/behaviors/operational-credent
 client/jcm/vendorid.go	connectedhomeip	src/credentials/jcm/VendorIdVerificationClient.h	66-67	portion	the statements of the lines
 client/jcm/vendorid.go	connectedhomeip	src/crypto/CHIPCryptoPAL.cpp	943-1000	protocol layout	laid down in Core §6.4.10.1
 client/jcm/vendorid.go	connectedhomeip	src/crypto/CHIPCryptoPAL.h	122-155	protocol layout	laid down in Core §6.4.10.1
+client/peer/attempt.go	matter.js	packages/protocol/src/peer/PeerConnection.ts	479-700	portion	the statements of the lines
+client/peer/connection.go	matter.js	packages/protocol/src/peer/PeerConnection.ts	125-223	portion	the statements of the lines
+client/peer/network.go	matter.js	packages/protocol/src/peer/NetworkProfile.ts	123-221	portion	the statements of the lines
 client/peer/observer.go	matter.js	packages/protocol/src/peer/Peer.ts	64-92, 190-205	portion	the statements of the lines
 client/peer/observer.go	matter.js	packages/protocol/src/peer/PeerSet.ts	60, 131-145	portion	the statements of the lines
 client/peer/peer.go	matter.js	packages/protocol/src/peer/Peer.ts	95-122	mirrors behaviour	the order and the outcomes of the steps
@@ -96,6 +100,7 @@ client/peer/peer.go	matter.js	packages/protocol/src/peer/PeerSet.ts	315-337	port
 client/peer/probe.go	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	378-430	portion	the statements of the lines
 client/peer/probe.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	1038-1075	mirrors behaviour	the order and the outcomes of the steps
 client/peer/probe.go	matter.js	packages/protocol/src/peer/PeerExchangeProvider.ts	85-90, 131-136	portion	the statements of the lines
+client/peer/schedule.go	matter.js	packages/protocol/src/peer/PeerConnection.ts	230-450	portion	the statements of the lines
 client/peer/semaphore.go	matter.js	packages/general/src/util/Semaphore.ts	70-126, 131-144, 149-188, 201-219, 224-231, 250-255	portion	the statements of the lines
 client/peer/set.go	matter.js	packages/protocol/src/peer/PeerSet.ts	116-125	portion	the statements of the lines
 clock/retry.go	matter.js	packages/general/src/net/RetrySchedule.ts	28-60, 67-107	portion	the configuration type and the computation of the next interval

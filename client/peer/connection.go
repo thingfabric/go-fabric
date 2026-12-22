@@ -56,9 +56,9 @@ type ConnectOptions struct {
 	// Network names the network profile whose throttle the connection process
 	// takes a slot of — its connect sub-profile when it has one — for a
 	// process this call starts; "" is the peer's medium profile. A sustained
-	// subscription to a LIT ICD names "icdLit", the unthrottled one, so its
-	// subscribe lands inside the peer's brief active window. A name no
-	// profile has fails the call with [ErrUnknownNetworkProfile].
+	// subscription to a LIT ICD names "icdLit", the unthrottled one: such a
+	// peer listens only briefly, and a queued subscribe would miss it. A name
+	// no profile has fails the call with [ErrUnknownNetworkProfile].
 	Network string
 	// AdditionalMrpDelay, when set, is the MRP margin of the CASE exchange in
 	// place of the medium profile's connect margin.

@@ -122,8 +122,8 @@ type Topology interface {
 	HasServer(endpoint datatype.EndpointNumber, cluster datatype.ClusterID) bool
 	// ClientClusters are the endpoint's declared client clusters.
 	ClientClusters(endpoint datatype.EndpointNumber) []datatype.ClusterID
-	// HasGroupKey reports whether the fabric maps the group to a key set
-	// it holds.
+	// HasGroupKey reports whether the fabric has a key for the group: a
+	// mapping of the group to a key set, and the key set itself.
 	HasGroupKey(fabricIndex datatype.FabricIndex, groupID datatype.GroupID) bool
 }
 

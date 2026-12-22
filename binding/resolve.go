@@ -167,7 +167,7 @@ func (m *Manager) observed() bool {
 	return len(m.established) > 0
 }
 
-// parkUnlessListened keeps an entry dormant while nothing observes
+// parkUnlessListened leaves an entry dormant without an observer of
 // established, so that a host without use for bindings pays for no peer and
 // no CASE session (as matter.js does,
 // packages/node/src/behaviors/binding/BindingManager.ts:369-408 at
