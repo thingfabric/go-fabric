@@ -139,6 +139,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - `cluster/camera`: a write of the SelectedChime the server already holds answers NOT_FOUND once that sound is no longer installed, as connectedhomeip checks it; it answered SUCCESS. `Chime` keeps SelectedChime and Enabled only as served attributes, so a set the server refuses cannot leave `SelectedChime()` ahead of the attribute.
 - `cluster/core`: BridgedDeviceBasicInformation tells its change listeners after its locks are released, as documented; a listener that called `SetReachable`, `SetNodeLabel` or `SetHostName` blocked for good. ReachableChanged events keep the order of the changes.
 - `cluster/core`: one change of a Descriptor list advances the root's or Aggregator's Descriptor DataVersion once. Concurrent reads during a topology change could advance it up to three times, so a controller was sent the unchanged cluster again.
+- `cluster/core`: ScenesManagement reads the scene-able attributes and their bounds from the generated definitions. AddScene keeps a ColorTemperatureMireds above 65279, as matter.js does; it was cut to 65279. StoreScene keeps a value a host's own server answers as a generated enum or a `spec.Nullable`, and logs one it cannot store; such a value was left out of the scene without a word.
 
 ## [0.45.0] — 2026-12-19
 
