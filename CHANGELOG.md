@@ -194,6 +194,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `cluster/core`: with a store that refuses every write of the ICDCounter, the counter stays within the 1000 values a restart skips; the Check-Ins due go out once a write succeeds. It ran on, so a client that registered then held a start value the restarted device was behind.
 - `secure/mattercert`: `Verifier.Verify` refuses, with `ErrMalformed`, a NOC whose issuer names neither an ICAC nor a root, as matter.js and connectedhomeip do; signed by the fabric's CA it was accepted straight under the root and under an ICAC of id 0.
 - `secure/mattercert`: `TBSToDER` refuses a CASE Authenticated Tag of more than 32 bits in a name, as `Encode` does; it wrote a ninth digit.
 - `cluster/core`: the message that wakes an idle ICD is served with the ICDCounter the wake's Check-Ins use; the counter moved beside the request, so a read that woke the device answered the old or the new value by chance.

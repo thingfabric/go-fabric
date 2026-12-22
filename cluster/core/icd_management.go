@@ -794,7 +794,7 @@ func (s *ICDManagement) activeEntered() {
 }
 
 // takeCheckIns takes the counter's steps for the Check-Ins of a wake
-// ([ICDManagement.dueCheckIns]) and returns what sends them, in the
+// ([ICDManagement.dueCheckIns], [ICDManagement.stepCounter]) and returns what sends them, in the
 // background; while a pass is still sending, a wake has none. So the message
 // that woke the device is served with the new ICDCounter: connectedhomeip wakes, and advances
 // the counter, before it hands the message on
@@ -821,12 +821,13 @@ func (s *ICDManagement) takeCheckIns() (sendAll func()) {
 	s.mu.Unlock()
 	var due []icd.CheckInRequest
 	if started && send != nil && counter != nil {
-		due = s.dueCheckIns(counter)
+		due = s.dueCheckIns()
 	}
 	if len(due) == 0 {
 		s.sending.Store(false)
 		return none
 	}
+	stepped := s.stepCounter(counter, due, false)
 	return func() {
 		s.mu.Lock()
 		if !s.started {
@@ -843,16 +844,15 @@ func (s *ICDManagement) takeCheckIns() (sendAll func()) {
 			defer s.passes.Done()
 			defer g.Leave(inflight.ICDCheckIns)
 			defer s.sending.Store(false)
-			s.sendCheckIns(ctx, send, counter, due)
+			s.sendCheckIns(ctx, send, counter, due, stepped)
 		}()
 	}
 }
 
 // dueCheckIns is the Check-Ins of a wake: one for each Permanent registration
 // whose monitored subject has no active subscription and whose back-off lets
-// it, each with a step of the counter, taken here at once. It neither stores
-// nor sends.
-func (s *ICDManagement) dueCheckIns(counter *icd.Counter) []icd.CheckInRequest {
+// it.
+func (s *ICDManagement) dueCheckIns() []icd.CheckInRequest {
 	s.mu.Lock()
 	subjects := s.subjects
 	fabrics := slices.Sorted(maps.Keys(s.fabrics))
@@ -883,23 +883,47 @@ func (s *ICDManagement) dueCheckIns(counter *icd.Counter) []icd.CheckInRequest {
 			}
 		}
 	}
-	if len(due) == 0 {
-		return nil
+	return due
+}
+
+// stepCounter takes a step of the counter for each of due, all at once, and
+// reports whether it did. It neither stores nor sends. Without stored — the
+// store has just taken the counter — it takes none that would lead the counter
+// past the value a restart begins with ([icd.BootBump] past the stored one), so
+// a store that keeps refusing cannot make a value that was served, or handed to
+// a registering client, one a restarted device falls behind.
+func (s *ICDManagement) stepCounter(counter *icd.Counter, due []icd.CheckInRequest, stored bool) bool {
+	n := uint32(len(due)) //nolint:gosec // a registration each
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !stored && counter.Value()+n-s.counterSaved > icd.BootBump { // uint32 arithmetic, as in coverCounter
+		return false
 	}
-	first := counter.Reserve(uint32(len(due))) //nolint:gosec // a registration each
+	first := counter.Reserve(n)
 	for i := range due {
 		due[i].Counter = first + uint32(i) //nolint:gosec // as above
 	}
 	s.dataVersion.Bump()
-	return due
+	return true
 }
 
 // sendCheckIns sends the Check-Ins of due once their counters are safe to use
 // ([ICDManagement.coverCounter]); otherwise none goes out, and the steps they
-// took are left unused. A failed send is logged, never returned. A stopped
+// took are left unused. Those the wake took no steps for (stepped is false) take
+// them here, once the store has the counter. A failed send is logged, never returned. A stopped
 // server sends nothing more and writes no counter (R2-C2-conc-1005).
-func (s *ICDManagement) sendCheckIns(ctx context.Context, send func(context.Context, icd.CheckInRequest) (bool, error), counter *icd.Counter, due []icd.CheckInRequest) {
-	if ctx.Err() != nil || !s.coverCounter(ctx, counter, due[len(due)-1].Counter) {
+func (s *ICDManagement) sendCheckIns(ctx context.Context, send func(context.Context, icd.CheckInRequest) (bool, error), counter *icd.Counter, due []icd.CheckInRequest, stepped bool) {
+	if ctx.Err() != nil {
+		return
+	}
+	if !stepped {
+		if err := s.saveCounter(ctx, counter); err != nil {
+			s.logger.WarnContext(ctx, "icd.management.persist_counter", slog.Any("err", err))
+			return
+		}
+		s.stepCounter(counter, due, true)
+	}
+	if !s.coverCounter(ctx, counter, due[len(due)-1].Counter) {
 		return
 	}
 	for _, req := range due {
