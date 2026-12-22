@@ -549,7 +549,7 @@ func TestNetworkStepsRegistration(t *testing.T) {
 		var out []string
 		for _, s := range f.steps {
 			if s.number == 16 {
-				out = append(out, fmt.Sprintf("%d.%d %s rearm=%v", s.number, s.sub, s.name, f.reArmBefore[[2]int{s.number, s.sub}]))
+				out = append(out, fmt.Sprintf("%d.%d %s rearm=%v", s.number, s.sub, s.name, s.reArm))
 			}
 		}
 		return strings.Join(out, "; ")
@@ -560,14 +560,12 @@ func TestNetworkStepsRegistration(t *testing.T) {
 	}
 	f.opts.WiFiNetwork = &WiFiNetwork{SSID: "a", Credentials: "b"}
 	f.opts.ThreadNetwork = &ThreadNetwork{OperationalDataset: []byte{1}}
-	f.steps, f.reArmBefore = nil, map[[2]int]bool{}
 	f.initializeSteps()
 	if got := names(f); got != "16.1 NetworkCommissioning.Validate rearm=false; 16.2 NetworkCommissioning.Wifi rearm=true; 16.3 NetworkCommissioning.Thread rearm=true" {
 		t.Fatalf("with credentials: %s", got)
 	}
 	f.opts.WiFiNetwork, f.opts.ThreadNetwork = nil, nil
 	f.ble = true
-	f.steps = nil
 	f.initializeSteps()
 	if got := names(f); got != "16.1 NetworkCommissioning.Validate rearm=false" {
 		t.Fatalf("BLE: %s", got)
@@ -612,10 +610,9 @@ func TestFlowRearmsBeforeNetworkStep(t *testing.T) {
 	f, _ := newTestFlow(t, d.handle)
 	ran := 0
 	f.steps = []step{
-		{7, 1, "GeneralCommissioning.ArmFailsafe", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
-		{16, 2, "NetworkCommissioning.Wifi", func(context.Context) (stepResult, error) { ran++; return stepSuccess, nil }},
+		{number: 7, sub: 1, name: "GeneralCommissioning.ArmFailsafe", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
+		{number: 16, sub: 2, name: "NetworkCommissioning.Wifi", reArm: true, run: func(context.Context) (stepResult, error) { ran++; return stepSuccess, nil }},
 	}
-	f.reArmBefore = map[[2]int]bool{{16, 2}: true}
 	if err := f.execute(context.Background()); err != nil {
 		t.Fatal(err)
 	}

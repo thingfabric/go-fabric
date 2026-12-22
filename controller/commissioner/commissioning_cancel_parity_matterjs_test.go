@@ -106,18 +106,18 @@ func isCommand(command datatype.CommandID) func(imRequest) bool {
 // command (matter.js's case cancels at the CSRRequest); readStep for a
 // step's read.
 func armStep(f *flow) step {
-	return step{7, 1, "GeneralCommissioning.ArmFailsafe", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }}
+	return step{number: 7, sub: 1, name: "GeneralCommissioning.ArmFailsafe", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }}
 }
 
 func regulatoryStep(f *flow) step {
-	return step{11, 1, "command", func(ctx context.Context) (stepResult, error) {
+	return step{number: 11, sub: 1, name: "command", run: func(ctx context.Context) (stepResult, error) {
 		_, err := f.invoke(ctx, gencomm.SetRegulatoryConfigRequest{CountryCode: "XX", Breadcrumb: f.breadcrumb()}, false)
 		return stepSuccess, err
 	}}
 }
 
 func readStep(f *flow) step {
-	return step{8, 1, "read", func(ctx context.Context) (stepResult, error) {
+	return step{number: 8, sub: 1, name: "read", run: func(ctx context.Context) (stepResult, error) {
 		_, _, err := f.readValues(ctx, rootAttr(gencomm.ClusterID, gencomm.AttrBreadcrumb))
 		return stepSuccess, err
 	}}
@@ -207,8 +207,8 @@ func TestCommissioningCancelParity(t *testing.T) {
 		ran := false
 		f.steps = []step{
 			armStep(f),
-			{8, 1, "custom", func(context.Context) (stepResult, error) { cancel(errCallerGaveUp); return stepSuccess, nil }},
-			{9, 1, "after", func(context.Context) (stepResult, error) { ran = true; return stepSuccess, nil }},
+			{number: 8, sub: 1, name: "custom", run: func(context.Context) (stepResult, error) { cancel(errCallerGaveUp); return stepSuccess, nil }},
+			{number: 9, sub: 1, name: "after", run: func(context.Context) (stepResult, error) { ran = true; return stepSuccess, nil }},
 		}
 		err := f.execute(ctx)
 		if !isCancel(err) || ran || dev.expiries.Load() != 1 || f.failsafeMayBeArmed() {
@@ -223,7 +223,7 @@ func TestCommissioningCancelParity(t *testing.T) {
 		defer cancel(nil)
 		dev.onComplete = func() { cancel(errCallerGaveUp) }
 		f, _ := newTestFlow(t, dev.handle)
-		f.steps = []step{armStep(f), {20, 1, "GeneralCommissioning.Complete", f.completeCommissioning}}
+		f.steps = []step{armStep(f), {number: 20, sub: 1, name: "GeneralCommissioning.Complete", run: f.completeCommissioning}}
 		err := f.execute(ctx)
 		if err != nil || dev.expiries.Load() != 0 || f.failsafeMayBeArmed() {
 			t.Fatalf("error %v, %d expiries, may be armed %v; want nil, 0 and false", err, dev.expiries.Load(), f.failsafeMayBeArmed())
@@ -238,7 +238,7 @@ func TestCommissioningCancelParity(t *testing.T) {
 		defer cancel(nil)
 		dev.onComplete = func() { cancel(errCallerGaveUp) }
 		f, _ := newTestFlow(t, dev.handle)
-		f.steps = []step{armStep(f), {20, 1, "GeneralCommissioning.Complete", f.completeCommissioning}}
+		f.steps = []step{armStep(f), {number: 20, sub: 1, name: "GeneralCommissioning.Complete", run: f.completeCommissioning}}
 		err := f.execute(ctx)
 		if !errors.Is(err, ErrCommissioning) || errors.Is(err, errCallerGaveUp) || errors.Is(err, context.Canceled) {
 			t.Fatalf("error %v, want the CommissioningError", err)
@@ -257,7 +257,7 @@ func TestCommissioningCancelParity(t *testing.T) {
 			cancel(errCallerGaveUp)
 			return nil, nil
 		}
-		f.steps = []step{armStep(f), {18, 1, "Reconnect", f.reconnectWithDevice}, {20, 1, "GeneralCommissioning.Complete", f.completeCommissioning}}
+		f.steps = []step{armStep(f), {number: 18, sub: 1, name: "Reconnect", run: f.reconnectWithDevice}, {number: 20, sub: 1, name: "GeneralCommissioning.Complete", run: f.completeCommissioning}}
 		if err := f.execute(ctx); err != nil {
 			t.Fatalf("error %v, want nil", err)
 		}
@@ -287,7 +287,7 @@ func TestCommissioningCancelParity(t *testing.T) {
 		f.transition = func(ctx context.Context, addr exchange.PeerAddress, concurrent bool) (*interaction.Interaction, error) {
 			return f.c.transitionToCase(ctx, pase, addr, concurrent, opts)
 		}
-		f.steps = []step{armStep(f), {18, 1, "Reconnect", f.reconnectWithDevice}}
+		f.steps = []step{armStep(f), {number: 18, sub: 1, name: "Reconnect", run: f.reconnectWithDevice}}
 		err := f.execute(ctx)
 		if !isCancel(err) || started.Load() || dev.expiries.Load() != 1 || f.failsafeMayBeArmed() {
 			t.Fatalf("error %v, finalization started %v, %d expiries; want the reason, false and 1", err, started.Load(), dev.expiries.Load())
@@ -307,7 +307,7 @@ func TestCommissioningCancelParity(t *testing.T) {
 			var f *flow
 			f, clock = newTestFlow(t, dev.handle)
 			gone := errors.New("the device stopped answering")
-			f.steps = []step{armStep(f), {8, 1, "fail", func(context.Context) (stepResult, error) { return 0, gone }}}
+			f.steps = []step{armStep(f), {number: 8, sub: 1, name: "fail", run: func(context.Context) (stepResult, error) { return 0, gone }}}
 			end, err := runDriven(t, clock, func() error { return f.execute(ctx) })
 			if !isCancel(err) || errors.Is(err, gone) {
 				t.Fatalf("error %v, want the cancel's reason, not the step's", err)
@@ -332,7 +332,7 @@ func TestSplitCommissioningHandOffOutlastsTimeLimit(t *testing.T) {
 		clock.Advance(101 * time.Second)
 		return nil, nil
 	}
-	f.steps = []step{armStep(f), {18, 1, "Reconnect", f.reconnectWithDevice}}
+	f.steps = []step{armStep(f), {number: 18, sub: 1, name: "Reconnect", run: f.reconnectWithDevice}}
 	if err := f.execute(context.Background()); err != nil {
 		t.Fatalf("error %v, want nil: the hand-off decides", err)
 	}
