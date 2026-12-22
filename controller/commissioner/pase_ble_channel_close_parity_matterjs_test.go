@@ -264,6 +264,7 @@ func wantUnreached(t *testing.T, err error) {
 func TestPaseOverChannelFailureClass(t *testing.T) {
 	t.Parallel()
 	silent := func(t *testing.T) Channel {
+		t.Helper()
 		ch := &losingChannel{closed: make(chan struct{})}
 		ch.loseOnce.Do(func() {}) // the link stays; nothing answers
 		mgr, err := exchange.NewManager(ch, exchange.Config{})

@@ -131,8 +131,8 @@ func DecodeQRCode(s string) (Payload, error) {
 //
 // Mirrors matter.js packages/types/src/schema/PairingCodeSchema.ts:330-345
 // (QrPairingCodeSchema.decodeInternal) followed by the validation decode
-// runs by default (packages/types/src/schema/Schema.ts:18-25): version 0 and a valid passcode (:279-286),
-// the vendor/product identity (:289-293). A TLV tail is parsed with
+// runs by default (packages/types/src/schema/Schema.ts:18-25): version 0 and a valid passcode (PairingCodeSchema.ts:279-286),
+// the vendor/product identity (PairingCodeSchema.ts:289-293). A TLV tail is parsed with
 // [DecodeExtra] when it decodes and kept as raw bytes otherwise.
 func DecodeQRCodes(s string) ([]Payload, error) {
 	if !strings.HasPrefix(s, qrPrefix) {
@@ -377,8 +377,8 @@ func skipRest(dec *tlv.Decoder) error {
 //
 // Mirrors matter.js packages/types/src/schema/PairingCodeSchema.ts:461-493
 // (ManualPairingCodeSchema.decodeInternal) followed by the default
-// validation (packages/types/src/schema/Schema.ts:18-25): the passcode (:429-431) and the
-// vendor/product identity (:457-459).
+// validation (packages/types/src/schema/Schema.ts:18-25): the passcode (PairingCodeSchema.ts:429-431) and the
+// vendor/product identity (PairingCodeSchema.ts:457-459).
 func DecodeManualCode(s string) (ManualPayload, error) {
 	// Spaces and hyphens, which people type, and whatever else is no digit
 	// (PairingCodeSchema.ts:462).
