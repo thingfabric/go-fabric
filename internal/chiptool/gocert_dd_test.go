@@ -93,7 +93,7 @@ func (d *ddRun) discriminatorHonored(devices ...*bridgeProcess) func(th *goTH) e
 		}
 		ctx, cancel := context.WithTimeout(th.ctx, ddAbsentGiveUp)
 		defer cancel()
-		if n, err := d.ctrl.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: attestation.Accept()}); err == nil {
+		if n, err := d.ctrl.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}}); err == nil {
 			_ = d.ctrl.Registry().Decommission(th.ctx, n)
 			return fmt.Errorf("a code naming discriminator %d commissioned a device", absent)
 		}

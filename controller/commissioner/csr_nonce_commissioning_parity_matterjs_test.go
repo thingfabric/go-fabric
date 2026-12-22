@@ -202,7 +202,7 @@ func TestCsrNonceCommissioningParity(t *testing.T) {
 		t.Parallel()
 		d := newAttestingDevice(t)
 		d.wrongCSRNonce = true
-		err := attestAndCertify(t, attestingFlow(t, d, attestation.Accept()))
+		err := attestAndCertify(t, attestingFlow(t, d, attestation.Policy{On: attestation.Accept}))
 		var ne *attestation.NOCSRError
 		if !errors.Is(err, ErrCommissioning) || !errors.As(err, &ne) || ne.Check != attestation.NOCSRCSRNonceMismatch {
 			t.Fatalf("certificates = %v, want the NocsrError CsrNonceMismatch as a commissioning error", err)
@@ -215,7 +215,7 @@ func TestCsrNonceCommissioningParity(t *testing.T) {
 	t.Run("goes on past the CSR when the CSRResponse carries the nonce sent", func(t *testing.T) {
 		t.Parallel()
 		d := newAttestingDevice(t)
-		err := attestAndCertify(t, attestingFlow(t, d, attestation.Accept()))
+		err := attestAndCertify(t, attestingFlow(t, d, attestation.Policy{On: attestation.Accept}))
 		var ne *attestation.NOCSRError
 		if errors.As(err, &ne) || !d.rootAdded() {
 			t.Fatalf("certificates = %v, root added %v: want the flow past the CSR", err, d.rootAdded())
@@ -230,7 +230,7 @@ func TestCsrNonceCommissioningParity(t *testing.T) {
 func TestCertificatesRequiresTheDACKey(t *testing.T) {
 	t.Parallel()
 	d := newAttestingDevice(t)
-	f := attestingFlow(t, d, attestation.Accept())
+	f := attestingFlow(t, d, attestation.Policy{On: attestation.Accept})
 	_, err := f.certificates(context.Background())
 	if !errors.Is(err, errNoDACKey) || errors.Is(err, ErrCommissioning) {
 		t.Fatalf("certificates without a DAC key = %v, want errNoDACKey", err)
@@ -293,8 +293,12 @@ func TestClientAttestationBasicInformationVendorIDParity(t *testing.T) {
 	})
 	t.Run("names every error finding when the policy rejects", func(t *testing.T) {
 		t.Parallel()
-		testOnly := &attestation.StaticStore{PAAs: attestation.TestStore().PAAs} // paaAsTestOnly: the PAAs are test roots, test certificates refused
-		_, _, err := run(t, testOnly, attestation.Reject())
+		// paaAsTestOnly: the PAA is a test root, test certificates are refused.
+		testOnly, err := attestation.NewStaticStore([]attestation.PAA{{DER: secattestation.TestPAANoVIDCert}}, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _, err = run(t, testOnly, attestation.Policy{On: attestation.Reject})
 		var ce *CommissioningError
 		if !errors.As(err, &ce) || !errors.Is(err, ErrAttestationRejected) {
 			t.Fatalf("deviceAttestation = %v, want a CommissioningError", err)

@@ -67,7 +67,7 @@ func TestNodeBLEFollowsCommissioning(t *testing.T) {
 	}
 
 	// CommissioningComplete (here over IP) takes the node off the radio.
-	cn, err := pair.Controller.CommissionNode(bleCtx(t), dev, client.CommissionOptions{})
+	cn, err := pair.Controller.CommissionNode(bleCtx(t), dev, client.CommissionOptions{OnAttestationFailure: attestation.Policy{On: attestation.AcceptUnjudged}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func commissionOverBLE(t *testing.T, site *fabrictest.Site, dev *fabrictest.Devi
 	_, err := c.Commission(bleCtx(t), dev, fabrictest.CommissionOptions{Edit: func(o *commissioner.Options) {
 		o.Addresses, o.Channel = nil, ch
 		o.WiFiNetwork = &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"}
-		o.OnAttestationFailure = attestation.Accept()
+		o.OnAttestationFailure = attestation.Policy{On: attestation.Accept}
 		if progress != nil {
 			o.Progress = func(_ context.Context, s commissioner.Step) { progress(s) }
 		}

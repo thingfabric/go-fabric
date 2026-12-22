@@ -84,7 +84,7 @@ func newTCPPairWith(t *testing.T, ctl fabrictest.ControllerOptions, deviceTCP *n
 		_ = site.Run(ctx, tp.c.Close)
 	})
 	tp.run(t, func(ctx context.Context) (err error) {
-		tp.n, err = tp.c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		tp.n, err = tp.c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	ep, ok := dev.EndpointOf("ep1")

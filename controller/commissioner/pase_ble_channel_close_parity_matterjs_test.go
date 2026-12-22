@@ -192,7 +192,7 @@ func TestPaseBleChannelClose(t *testing.T) {
 		// PASE that waits for the device fails on it instead.
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		_, err = c.Commission(ctx, Options{Fabric: fabric, Passcode: 20202021, Channel: ch, Timeout: 90 * time.Second})
+		_, err = c.Commission(ctx, Options{OnAttestationFailure: unjudged, Fabric: fabric, Passcode: 20202021, Channel: ch, Timeout: 90 * time.Second})
 		if !errors.Is(err, errBLEGone) {
 			t.Fatalf("Commission: %v, want the channel's close as the cause", err)
 		}

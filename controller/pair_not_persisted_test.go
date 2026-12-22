@@ -53,10 +53,10 @@ func TestPairCommissionsWhenTheNodeRecordWasNotSaved(t *testing.T) {
 		options func(dev *fabrictest.Device) controller.PairOptions
 	}{
 		{"over discovery", func(*fabrictest.Device) controller.PairOptions {
-			return controller.PairOptions{OnAttestationFailure: attestation.Accept()}
+			return controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}}
 		}},
 		{"at a known address", func(dev *fabrictest.Device) controller.PairOptions {
-			return controller.PairOptions{OnAttestationFailure: attestation.Accept(), Address: dev.Addr()}
+			return controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Address: dev.Addr()}
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -309,7 +309,7 @@ func commissionThrough(th *goTH, r *cadminRole, label, who, code string, subscri
 	from := mark(th)
 	ctx, cancel := context.WithTimeout(th.ctx, 2*time.Minute)
 	defer cancel()
-	opts := gocontroller.PairOptions{OnAttestationFailure: attestation.Accept()}
+	opts := gocontroller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}}
 	if !subscribe {
 		off := false
 		opts.AutoSubscribe = &off
@@ -589,7 +589,7 @@ func noRecordOrNoPase(th *goTH, w cadminWindow, from int) error {
 // with the pairing's progress reported to progress (nil: none).
 func (th *goTH) pairWith(ctx context.Context, c *gocontroller.Controller, code string, progress func(gocontroller.PairingStep)) (*client.Node, error) {
 	off := false
-	opts := gocontroller.PairOptions{AutoSubscribe: &off, OnAttestationFailure: attestation.Accept()}
+	opts := gocontroller.PairOptions{AutoSubscribe: &off, OnAttestationFailure: attestation.Policy{On: attestation.Accept}}
 	if progress != nil {
 		opts.Progress = func(_ context.Context, step gocontroller.PairingStep) { progress(step) }
 	}

@@ -255,7 +255,7 @@ _ = site.Run(ctx, func(ctx context.Context) (err error) { c, err = controller.Ne
 defer site.Run(ctx, c.Close)
 code, _ := setup.ManualCode(dev.Discriminator(), dev.Passcode())
 _ = site.Run(ctx, func(ctx context.Context) error {
-	_, err := c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+	_, err := c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 	return err
 })
 ```

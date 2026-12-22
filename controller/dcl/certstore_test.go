@@ -19,7 +19,13 @@ import (
 
 func openStore(t *testing.T, opts CertificateOptions) *CertificateStore {
 	t.Helper()
-	s, err := OpenCertificateStore(context.Background(), opts)
+	return openStoreChecking(t, opts, attestation.VerifyCDSignerCertificate)
+}
+
+// openStoreChecking is [openStore] with the check of the CD signers.
+func openStoreChecking(t *testing.T, opts CertificateOptions, verify cdSignerCheck) *CertificateStore {
+	t.Helper()
+	s, err := openCertificateStore(context.Background(), opts, verify)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +67,7 @@ func TestCertificateStoreRoundTrip(t *testing.T) {
 	if _, ok := off.CDSigner(context.Background(), pki.pai.skid()); ok {
 		t.Fatal("an offline store fetched a CD signer")
 	}
-	if revoked, err := off.IsRevoked(context.Background(), pki.pai.skid(), []byte{1}, ""); revoked || err != nil {
+	if revoked, err := off.IsRevoked(context.Background(), pki.pai.skid(), []byte{1}, nil); revoked || err != nil {
 		t.Fatal("an offline store checked revocation")
 	}
 	if off.Update(context.Background(), true) != nil {
@@ -130,9 +136,8 @@ func TestCertificateStoreTestNet(t *testing.T) {
 	if !s.AcceptsTestCertificates() {
 		t.Fatal("FetchTestCertificates does not accept test certificates")
 	}
-	no := false
-	if (&CertificateStore{opts: CertificateOptions{FetchTestCertificates: true, AcceptTestCertificates: &no}}).AcceptsTestCertificates() {
-		t.Fatal("AcceptTestCertificates false ignored")
+	if (&CertificateStore{opts: CertificateOptions{FetchTestCertificates: true, TestCertificates: TestCertificatesRefused}}).AcceptsTestCertificates() {
+		t.Fatal("TestCertificatesRefused ignored")
 	}
 
 	// The same root in the production ledger: upgraded.
@@ -213,8 +218,7 @@ func TestCertificateStoreCDSigner(t *testing.T) {
 	signer := csaFutureSigner(t)
 	f.addRoot(pki.paa)
 	f.addBySKID(signer)
-	s := openStore(t, CertificateOptions{Client: f.client(), Clock: newManualClock()})
-	standInCSA(s, signer)
+	s := openStoreChecking(t, CertificateOptions{Client: f.client(), Clock: newManualClock()}, standInCSA(signer))
 	key, ok := s.CDSigner(context.Background(), signer.skid())
 	if !ok || !key.Equal(signer.cert.PublicKey) {
 		t.Fatal("CD signer not fetched")

@@ -347,7 +347,7 @@ type blockingStore struct {
 	release chan struct{}
 }
 
-func (s *blockingStore) IsRevoked(context.Context, []byte, []byte, string) (bool, error) {
+func (s *blockingStore) IsRevoked(context.Context, []byte, []byte, []byte) (bool, error) {
 	s.cancel(errCallerGaveUp)
 	<-s.release
 	return false, nil
