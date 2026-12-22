@@ -169,7 +169,7 @@ func TestRegisterSubscription_NoManager_ReturnsZeroSubID(t *testing.T) {
 		req := im.SubscribeRequest{}
 		report := im.ReportData{}
 
-		subID, err := b.registerSubscription(src, hdr, proto, req, &report)
+		subID, err := b.registerSubscription(src, hdr, proto, req, b.sessionSubject(hdr.SessionID, false), &report)
 		if err != nil {
 			t.Fatalf("no manager: err = %v, want nil", err)
 		}
@@ -215,7 +215,7 @@ func TestRegisterSubscription_KeepSubscriptionsTrue_BothSurvive(t *testing.T) {
 			MaxIntervalCeiling: 60,
 		}
 		report1 := im.ReportData{}
-		subID1, err := b.registerSubscription(loopbackSrc(), hdr, proto, req1, &report1)
+		subID1, err := b.registerSubscription(loopbackSrc(), hdr, proto, req1, b.sessionSubject(hdr.SessionID, false), &report1)
 		if err != nil {
 			t.Fatalf("registerSubscription (first): %v", err)
 		}
@@ -232,7 +232,7 @@ func TestRegisterSubscription_KeepSubscriptionsTrue_BothSurvive(t *testing.T) {
 			MaxIntervalCeiling: 60,
 		}
 		report2 := im.ReportData{}
-		subID2, err := b.registerSubscription(loopbackSrc(), hdr, proto, req2, &report2)
+		subID2, err := b.registerSubscription(loopbackSrc(), hdr, proto, req2, b.sessionSubject(hdr.SessionID, false), &report2)
 		if err != nil {
 			t.Fatalf("registerSubscription (second): %v", err)
 		}
@@ -376,7 +376,7 @@ func TestRegisterSubscription_KeepSubscriptionsFalse_ReplacesThePeersOthers(t *t
 			}
 		}
 		var report im.ReportData
-		subID1, err := b.registerSubscription(loopbackSrc(), hdr, proto, req(0x0006), &report)
+		subID1, err := b.registerSubscription(loopbackSrc(), hdr, proto, req(0x0006), b.sessionSubject(hdr.SessionID, false), &report)
 		if err != nil || subID1 == 0 {
 			t.Fatalf("registerSubscription (first): %d, %v", subID1, err)
 		}
@@ -385,7 +385,7 @@ func TestRegisterSubscription_KeepSubscriptionsFalse_ReplacesThePeersOthers(t *t
 			t.Fatal(err)
 		}
 		first.EndPriming(time.Now()) // established
-		subID2, err := b.registerSubscription(loopbackSrc(), hdr, proto, req(0x0008), &report)
+		subID2, err := b.registerSubscription(loopbackSrc(), hdr, proto, req(0x0008), b.sessionSubject(hdr.SessionID, false), &report)
 		if err != nil || subID2 == 0 {
 			t.Fatalf("registerSubscription (second): %d, %v", subID2, err)
 		}

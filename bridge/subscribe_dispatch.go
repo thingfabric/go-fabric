@@ -389,9 +389,10 @@ func (b *Bridge) registerSubscription(
 	requestHdr *message.Header,
 	proto message.ProtocolHeader,
 	req im.SubscribeRequest,
+	subject contract.Subject,
 	initialReport *im.ReportData,
 ) (uint32, error) {
-	return b.registerSubscriptionAt(src, requestHdr, proto, req, initialReport, false)
+	return b.registerSubscriptionAt(src, requestHdr, proto, req, subject, initialReport, false)
 }
 
 // registerSubscriptionAt is [Bridge.registerSubscription]; evictAtQuota
@@ -402,6 +403,7 @@ func (b *Bridge) registerSubscriptionAt(
 	requestHdr *message.Header,
 	proto message.ProtocolHeader,
 	req im.SubscribeRequest,
+	subject contract.Subject,
 	initialReport *im.ReportData,
 	evictAtQuota bool,
 ) (uint32, error) {
@@ -496,7 +498,7 @@ func (b *Bridge) registerSubscriptionAt(
 		subID = sub.ID
 		initialReport.HasSubscription = true
 		initialReport.SubscriptionID = subID
-		b.captureSubTarget(subID, reportRoute(src), requestHdr, proto, req.FabricFiltered)
+		b.captureSubTarget(subID, reportRoute(src), requestHdr, proto, subject)
 		// A newer session that superseded the request's while the route
 		// was captured has the subscription already ([Bridge.SessionSuperseded]).
 		b.followMovedSession(m, subID)

@@ -1714,6 +1714,41 @@ func TestCommandOfTheOtherStackMovesNoSession(t *testing.T) {
 	})
 }
 
+// TestSubscriptionKeepsTheRequestsSubject: every report of a subscription is
+// authorised as the peer whose request was judged, whatever the session is
+// described as afterwards.
+func TestSubscriptionKeepsTheRequestsSubject(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		targets := 0
+		for at := 1; ; at++ {
+			r := newStackRig(t, subscription.Config{})
+			calls := 0
+			r.other.set(func(s *fakeForeignSession) {
+				s.onDescribe = func() {
+					if calls++; calls == at {
+						s.set(func(s *fakeForeignSession) { s.d.PeerNodeID = 0x2222 })
+					}
+				}
+			})
+			r.subscribe(t, true, subscribePayload(t, im.SubscribeRequest{KeepSubscriptions: true, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{stackPath(0x0006, 0)}}))
+			if calls < at {
+				if targets == 0 {
+					t.Fatal("no subscription was made: the test shows nothing")
+				}
+				return
+			}
+			r.b.reports.targetMap().Range(func(_, v any) bool {
+				targets++
+				if target, ok := v.(subTarget); !ok || target.subject.NodeID != stackPeer || target.subject.LargeMessage {
+					t.Errorf("described anew after read %d: the reports go to %+v", at, target.subject)
+				}
+				return true
+			})
+		}
+	})
+}
+
 // TestTimedInteractionOnEitherStack: the timed window's rules are the same on
 // both stacks, answer for answer.
 func TestTimedInteractionOnEitherStack(t *testing.T) {
