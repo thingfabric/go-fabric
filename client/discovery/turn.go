@@ -39,19 +39,27 @@ func (n *Names) open() bool {
 }
 
 // turn runs fn under the cache's lock, then what follows from it
-// ([Names.settle]), and hands out what the two decided to send or to tell
-// ([Names.deliver]). It reports whether it ran, which it does not on a
+// ([Names.settle]), and hands out what the two put in the outbox once the
+// lock is released. It reports whether it ran, which it does not on a
 // closed cache. One exported call, one received packet and one timer are a
 // turn each. A turn never begins inside another: fn and what it calls use
 // the unexported functions.
 func (n *Names) turn(fn func()) bool {
+	if !n.decide(fn) {
+		return false
+	}
+	n.outbox.Deliver(false)
+	return true
+}
+
+// decide is a turn without the delivery.
+func (n *Names) decide(fn func()) bool {
 	if !n.open() {
 		return false
 	}
 	defer n.mu.Unlock()
 	fn()
 	n.settle()
-	n.deliver()
 	return true
 }
 
@@ -103,52 +111,6 @@ func (n *Names) react() {
 		} else {
 			r.name.emitChanges()
 		}
-	}
-}
-
-// send puts out in the outbox. Called from a turn; out runs without the
-// lock.
-func (n *Names) send(out func()) { n.outbox = append(n.outbox, out) }
-
-// deliver empties the outbox in order, releasing the lock for each output,
-// unless another goroutine does so already or a caller up this goroutine's
-// stack: an output that begins a turn leaves what that turn adds to the
-// delivery it is part of. The caller holds the lock.
-func (n *Names) deliver() {
-	if n.delivering != nil {
-		return
-	}
-	done := make(chan struct{})
-	n.delivering = done
-	defer func() {
-		n.delivering = nil
-		close(done)
-	}()
-	for len(n.outbox) > 0 {
-		out := n.outbox[0]
-		n.outbox[0] = nil
-		n.outbox = n.outbox[1:]
-		n.handOut(out)
-	}
-}
-
-func (n *Names) handOut(out func()) {
-	n.mu.Unlock()
-	defer n.mu.Lock()
-	out()
-}
-
-// caughtUp waits until what the turns so far put in the outbox has been
-// handed out, or the cache closes. Not for a call a callback may make: it
-// would wait for itself.
-func (n *Names) caughtUp() {
-	reached := make(chan struct{})
-	if !n.turn(func() { n.send(func() { close(reached) }) }) {
-		return
-	}
-	select {
-	case <-reached:
-	case <-n.done:
 	}
 }
 

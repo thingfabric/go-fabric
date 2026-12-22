@@ -30,7 +30,10 @@ func inTurn(t *testing.T, n *Names, fn func()) {
 
 // settled waits until the turns begun so far have ended and what they send
 // and tell has been handed out; on a closed cache they have.
-func settled(n *Names) { n.caughtUp() }
+func settled(n *Names) {
+	n.turn(func() {})
+	n.outbox.Deliver(true)
+}
 
 // receiveNow processes one response as the cache's reader does; a closed
 // cache takes none.
@@ -119,8 +122,8 @@ func TestSeam_FollowUpsOfATurn(t *testing.T) {
 		}
 		n.handleMessage(mdns.QueryResponse{Msg: b})
 		followUps := n.settle()
-		n.deliver()
 		n.mu.Unlock()
+		n.outbox.Deliver(false)
 		queries := min(1+services, 2)
 		if followUps != queries+services {
 			t.Errorf("%d services: %d follow-ups, want %d", services, followUps, queries+services)

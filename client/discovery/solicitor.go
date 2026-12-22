@@ -235,7 +235,7 @@ func (s *Solicitor) emit() {
 	entries := s.toSolicit.values()
 	s.toSolicit.clear()
 	if slices.ContainsFunc(entries, func(e *pendingSolicitation) bool { return len(e.types) > 0 }) {
-		s.names.send(func() { s.query(entries) })
+		s.names.outbox.Add(func() { s.query(entries) })
 	}
 }
 

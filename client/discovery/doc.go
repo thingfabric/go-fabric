@@ -33,7 +33,7 @@
 // two packets. Packets and callbacks leave after the lock is released
 // ([Names] has the rule for callbacks).
 //
-// The package imports mdns, clock, datatype, internal/ordered and the
-// standard library only; it does not import bridge/, node/, device/ or
-// endpoint/ (ADR 0020).
+// The package imports mdns, clock, datatype, internal/ordered,
+// internal/outbox and the standard library only; it does not import
+// bridge/, node/, device/ or endpoint/ (ADR 0020).
 package discovery
