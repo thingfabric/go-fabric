@@ -114,9 +114,8 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// DeviceTypeConformanceServiceTest.ts:136-146: the mode a node takes without one stated is warn — Go's
-	// zero DeviceTypeValidationMode (node.Config.DeviceTypeValidation,
-	// Bridge's default validator).
+	// DeviceTypeConformanceServiceTest.ts:136-146: the mode a node takes without one stated is warn, here
+	// the zero value of the mode.
 	t.Run("is in warn mode unless the environment says otherwise", func(t *testing.T) {
 		t.Parallel()
 		var unset DeviceTypeValidationMode

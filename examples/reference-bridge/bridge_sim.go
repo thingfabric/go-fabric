@@ -41,8 +41,8 @@ import (
 
 // Bridge-simulation constants (BridgeTestInstance.ts).
 const (
-	// bridgeSimOneDegree is one step of warmBridgedTemperatureSensors, 1 °C in
-	// the cluster's unit (ONE_DEGREE, BridgeTestInstance.ts:46).
+	// bridgeSimOneDegree is one step of the warming command, 1 °C in the
+	// cluster's unit (ONE_DEGREE, BridgeTestInstance.ts:46).
 	bridgeSimOneDegree = 100
 	// bridgeSimInitialCelsius is every sensor's starting reading:
 	// INITIAL_MEASURED_VALUE 100 (BridgeTestInstance.ts:50) in hundredths of a degree; the
@@ -58,7 +58,7 @@ const (
 	bridgeSimComposedLabel = "Composed Device"
 )
 
-// bridgeSimRenames are the labels renameBridgedLights gives the two lights
+// bridgeSimRenames are the labels the renaming command gives the two lights
 // (BridgeTestInstance.ts:234-237).
 var bridgeSimRenames = [2]string{"Light 1b", "Light 2b"}
 
@@ -66,7 +66,7 @@ var bridgeSimRenames = [2]string{"Light 1b", "Light 2b"}
 // acts on, and the Aggregator it adds and removes lights through.
 type demoBridgeSim struct {
 	// light1 and light2 are the two lights the commands name (BridgeTestInstance.ts:207);
-	// light2 is built up front and added only by addBridgedLight.
+	// light2 is built up front and joins the Aggregator by command only.
 	light1, light2 *bridgeSimLight
 	// actionLights are "Action Light 1"–"4" (BridgeTestInstance.ts:169-172), which no command
 	// touches.

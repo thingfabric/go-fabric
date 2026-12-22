@@ -265,7 +265,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// validation/DeviceTypeConformanceTest.ts:599-609: the node endpoint with an OnOff client. The root is the
+	// validation/DeviceTypeConformanceTest.ts:599-609: the node endpoint with a client of an application cluster. The root is the
 	// assembler's and declares no clients; the predicate is RootNode's.
 	t.Run("is not added to a node endpoint with an application client", func(t *testing.T) {
 		t.Parallel()

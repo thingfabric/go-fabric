@@ -69,7 +69,7 @@
     },
     {
       "file": "internal/chiptool/chipcases_test.go",
-      "line": 641,
+      "line": 640,
       "citation": "admin_storage.json",
       "kind": "file not found"
     },
@@ -78,13 +78,6 @@
       "line": 573,
       "citation": "TC_CNET_4_11.py",
       "kind": "file not found"
-    },
-    {
-      "file": "internal/chiptool/families_table_test.go",
-      "line": 619,
-      "citation": "NetworkCommissioningWiFiDriver.cpp",
-      "kind": "ambiguous",
-      "candidates": 11
     },
     {
       "file": "internal/chiptool/families_table_test.go",
@@ -97,13 +90,6 @@
       "line": 910,
       "citation": "Test_TC_ACT_2_1/2_2/3_2.yaml",
       "kind": "file not found"
-    },
-    {
-      "file": "internal/chiptool/gocert_media_test.go",
-      "line": 461,
-      "citation": "KeypadInputManager.cpp",
-      "kind": "ambiguous",
-      "candidates": 3
     },
     {
       "file": "internal/chiptool/gocert_media_test.go",
@@ -132,13 +118,6 @@
       "citation": "ota_image_tool.py",
       "kind": "ambiguous",
       "candidates": 2
-    },
-    {
-      "file": "internal/chiptool/subscription_proof_test.go",
-      "line": 24,
-      "citation": "ReportCommand.h",
-      "kind": "ambiguous",
-      "candidates": 3
     },
     {
       "file": "internal/chiptool/subscription_proof_test.go",
@@ -1040,17 +1019,6 @@
       "identifier": "MeterType",
       "nearest": 62,
       "occurrences": 0
-    },
-    {
-      "file": "examples/reference-bridge/fleet_energy_market.go",
-      "tree": "connectedhomeip",
-      "line": 219,
-      "citation": "CommodityPriceEventTriggers.cpp:59-67",
-      "resolved": "examples/energy-gateway-app/commodity-price/src/CommodityPriceEventTriggers.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "ExVAT",
-      "nearest": 31,
-      "occurrences": 1
     },
     {
       "file": "examples/reference-bridge/fleet_esa.go",

@@ -216,8 +216,8 @@ func priceDescription(amount int64) string {
 	return "High"
 }
 
-// priceComponents are the triggers' ExVAT and VAT components (CommodityPriceEventTriggers.cpp:59-67,
-// :123-131).
+// priceComponents splits a price as the triggers do, 95 % net and 5 % tax
+// (CommodityPriceEventTriggers.cpp:59-67, :123-131).
 func priceComponents(amount int64) []cp.CommodityPriceComponentStruct {
 	return []cp.CommodityPriceComponentStruct{
 		{Price: amount * 95 / 100, Source: cp.TariffPriceTypeStandard, Description: ptr("ExVAT")},

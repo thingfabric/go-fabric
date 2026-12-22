@@ -66,7 +66,7 @@ const (
 	brLogTimeout = 15 * time.Second
 	// brOneDegree is one warming (ONE_DEGREE, TC-BR-4.test.ts:102).
 	brOneDegree = 100
-	// brRenamed is the name renameBridgedLights gives the first light
+	// brRenamed is the first light's name after the renaming
 	// (RENAMED_LABEL, TC-BR-4.test.ts:99).
 	brRenamed = "Light 1b"
 )
@@ -104,8 +104,8 @@ type brRun struct {
 	sensors         []datatype.EndpointNumber
 	composed        datatype.EndpointNumber
 	composedSensors []datatype.EndpointNumber
-	// named are NAMED_DEVICES (TC-BR-4.test.ts:84-86): every endpoint carrying
-	// BridgedDeviceBasicInformation.
+	// named are NAMED_DEVICES (TC-BR-4.test.ts:84-86): every endpoint
+	// a bridge names.
 	named []datatype.EndpointNumber
 	// added is the light step 3c added (ADDED_LIGHT_ENDPOINT, TC-BR-4.test.ts:96).
 	added datatype.EndpointNumber

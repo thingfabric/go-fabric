@@ -45,7 +45,7 @@ func init() {
 // ColorControl with the case's features (its mirrored feature PICS) and OnOff.
 // The TS has it fixed, endpoint 1 on both THs (tc-cc-support.ts:35-36); its
 // precondition checks the features there (tc-cc-support.ts:145-160) and
-// switches that light's OnOff on (tc-cc-support.ts:162-167).
+// switches that light on (tc-cc-support.ts:162-167).
 func ccEndpoint(features ...string) string {
 	return "CC.S & OO.S & " + strings.Join(features, " & ")
 }
@@ -434,9 +434,10 @@ func caseI32() goCertCase {
 // caseOO32 mirrors TC-OO-3.2: the OnOff commands of a Lighting light.
 func caseOO32() goCertCase {
 	var n *client.Node
+	// ON_TIME and OFF_WAIT_TIME (TC-OO-3.2.test.ts:27-28).
 	const (
-		onTime      = 50 // ON_TIME (TC-OO-3.2.test.ts:27)
-		offWaitTime = 30 // OFF_WAIT_TIME (TC-OO-3.2.test.ts:28)
+		onTime      = 50
+		offWaitTime = 30
 	)
 	send := func(name string, cmd datatype.CommandID, fields spec.Encodable) func(th *goTH) error {
 		return func(th *goTH) error {
@@ -448,8 +449,7 @@ func caseOO32() goCertCase {
 		}
 	}
 	return goCertCase{
-		// OffWithEffect, OnWithRecallGlobalScene and OnWithTimedOff need the
-		// Lighting feature (TC-OO-3.2.test.ts:16-17).
+		// Three of the commands need the Lighting feature (TC-OO-3.2.test.ts:16-17).
 		tc: "TC-OO-3.2", line: 60, pics: []string{"OO.C"}, at: "OO.S & OO.S.F00",
 		steps: []goStep{
 			{n: "0", line: 61, title: "the DUT commissions the TH", run: func(th *goTH) error {

@@ -530,13 +530,13 @@ func windowLifetime(th *goTH, w cadminWindow) error {
 // requireRefused is requireRefused (tc-cadmin-window-support.ts:244-281) and
 // TC-CADMIN-1.1/1.2 step 11 (tc-cadmin-support.ts:1368-1407). Two things must
 // be so. The commissioner gives up within ABSENT_DEVICE_GIVE_UP
-// (isGiveUpOrRefusedPase, tc-cadmin-window-support.ts:286-289, over
+// (isGiveUpOrRefusedPase, tc-cadmin-support.ts:286-289, over
 // isCommissioningGiveUp, tc-dd-support.ts:1486-1496): in matter.js a
 // DiscoveryError or a DiscoveryAggregateError, here gocontroller.ErrNoDevice
 // when there was no candidate, or the PASE step reported failed when there was
 // one (controller/pair_race.go pairDiscovered). And the window is really shut:
 // it is not advertised any more, or the TH took no PASE (noRecordOrNoPase,
-// tc-cadmin-window-support.ts:291-303).
+// tc-cadmin-support.ts:294-300).
 func requireRefused(th *goTH, r *cadminRole, label, who string, w cadminWindow) error {
 	if err := r.ensure(th, label); err != nil {
 		return err
@@ -1396,7 +1396,7 @@ func caseCNET420() goCertCase {
 				run: send(networkcommissioning.CmdScanNetworks, "scanNetworks", networkcommissioning.ScanNetworksRequest{Breadcrumb: bc(1)}),
 			},
 			{n: "2", line: 153, file: "tc-cnet-support.ts", title: "DUT sends the ArmFailSafe command to the TH", run: func(th *goTH) error {
-				// FAIL_SAFE_SECONDS 60 (tc-cnet-support.ts:22), Breadcrumb 2; ErrorCode (tag 0) OK.
+				// FAIL_SAFE_SECONDS 60 (tc-cnet-support.ts:22), Breadcrumb 2. The answer is OK in its first field.
 				if _, err := th.invoke(node, cmdPath(0, generalcommissioning.ClusterID, generalcommissioning.CmdArmFailSafe),
 					generalcommissioning.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 2}, true, client.InvokeOptions{}); err != nil {
 					return fmt.Errorf("armFailSafe: %w", err)

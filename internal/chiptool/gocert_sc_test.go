@@ -72,8 +72,8 @@ func (th *goTH) commissionable(d uint16, port int, timeout time.Duration) (*disc
 
 // commissionableAmong is commissionable for one daemon out of several: only
 // records under the given instance names count, which its log has (matter.js's
-// expectMdns with commissionableInstanceNames, mdns-check.ts:74-75, in
-// checkMdns mdns-check.ts:128; commissionableTarget, mdns-probe.ts:77-90: the
+// expectMdns with commissionableInstanceNames, mdns-check.ts:74-75, applied at
+// mdns-check.ts:128; as there, mdns-probe.ts:77-90, the
 // first label of a PTR answer's instance compares without case). Daemons of
 // earlier cases may have had the same discriminator. No instances: every
 // record of the daemon counts.

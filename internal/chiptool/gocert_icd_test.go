@@ -254,7 +254,8 @@ func caseICDM61() goCertCase {
 				if r.n == nil {
 					return errors.New("step 0 did not commission the TH")
 				}
-				const stayActive = 10 * time.Second // STAY_ACTIVE_DURATION_MS (TC-ICDM-6.1.test.ts:32)
+				// STAY_ACTIVE_DURATION_MS (TC-ICDM-6.1.test.ts:32).
+				const stayActive = 10 * time.Second
 				from := mark(th)
 				ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
 				defer cancel()
@@ -322,7 +323,7 @@ func caseICDB13() goCertCase {
 	return goCertCase{
 		tc: "TC-ICDB-1.3", line: 145, role: roleDUT, pics: []string{"ICDB.C"},
 		// TH_ARGS (TC-ICDB-1.3.test.ts:68-75): the lit-icd app with a 5 s idle and a 1 s active
-		// window, and TestEventTrigger armed with ENABLE_KEY.
+		// window, and the test triggers armed with ENABLE_KEY.
 		daemonArgs: []string{"--icd-lit", "--icd-idle-mode-duration", "5", "--icd-active-mode-duration-ms", "1000", "--enable-key", hex.EncodeToString(icdbEnableKey)},
 		declare:    icdDeclare,
 		finalize: func(th *goTH) {

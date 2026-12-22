@@ -96,7 +96,7 @@ func randomCounterStart() (uint32, error) {
 //     (SessionManager.ts:1120-1121, MessagingState.ts:41-60); this module
 //     never sent a group message and has none, so the seed is absent and the
 //     random start of MessageCounter.ts:60 stays;
-//   - then #reserveAhead stores the first mark (MessageCounter.ts:150-152).
+//   - then the first mark is stored (MessageCounter.ts:150-152).
 func newDataCounter(ctx context.Context, st CounterStore, logger *slog.Logger, random func() (uint32, error)) (*dataCounter, error) {
 	c := &dataCounter{st: st, logger: logger}
 	stored, ok, err := st.GetMetadataCounter(ctx, GroupDataCounterKey)

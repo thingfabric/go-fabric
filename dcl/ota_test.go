@@ -38,7 +38,7 @@ func sum256(b []byte) string {
 }
 
 // TestOTAVersions: the highest applicable version above the current one
-// (#queryDclForUpdate, DclOtaUpdateService.ts:234-287 at effbe2151) — present
+// (DclOtaUpdateService.ts:234-287 at effbe2151) — present
 // with its checksum; a version that is not valid, has no https URL or whose
 // range excludes the current one is skipped (#isVersionApplicable, :807-840);
 // a vendor the ledger does not know has none; a targeted version alone is

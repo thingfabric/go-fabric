@@ -705,7 +705,7 @@ func caseIDM41() goCertCase {
 				run: modify(thermostat.ClusterID, thermostat.AttrLocalTemperatureCalibration, []spec.Encodable{spec.Int8(-7), spec.Int8(-12), spec.Int8(-15)}, []string{"-7", "-12", "-15"}),
 			},
 			{
-				// UnitTesting.floatSingle on endpoint 1 (TC-IDM-4.1.test.ts:279-284), each value
+				// The float attribute on endpoint 1 (TC-IDM-4.1.test.ts:279-284), each value
 				// exact in single precision (:285-286).
 				n: "7", line: 274, title: "subscription to a float attribute, modified", pics: "MCORE.IDM.C.SubscribeRequest.Attribute.DataType_FloatingPoint",
 				run: func(th *goTH) error {

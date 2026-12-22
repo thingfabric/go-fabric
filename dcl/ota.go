@@ -208,8 +208,8 @@ func lookupAttrs(source Source, vid datatype.VendorID, pid uint16, current uint3
 	return []any{slog.String("source", string(source)), slog.Int("vendor_id", int(vid)), slog.Int("product_id", int(pid)), slog.Uint64("current", uint64(current))}
 }
 
-// oneVersion is #queryDclForUpdate (DclOtaUpdateService.ts:215-232 at effbe2151) with a targeted
-// version: its record when it is applicable, else [ErrNotFound].
+// oneVersion is matter.js's lookup with a targeted version
+// (DclOtaUpdateService.ts:215-232 at effbe2151): its record when it is applicable, else [ErrNotFound].
 func (o *OTAVersions) oneVersion(ctx context.Context, l ledger, vid datatype.VendorID, pid uint16, version, current uint32) (SoftwareVersion, error) {
 	v, ok, err := o.checkVersion(ctx, l.Client, vid, pid, version, current)
 	if err != nil {
@@ -221,7 +221,8 @@ func (o *OTAVersions) oneVersion(ctx context.Context, l ledger, vid datatype.Ven
 	return v, nil
 }
 
-// newest is #queryDclForUpdate (DclOtaUpdateService.ts:234-287 at effbe2151) without one: the
+// newest is matter.js's lookup without one (DclOtaUpdateService.ts:234-287
+// at effbe2151): the
 // listed versions above current, highest first, until one is applicable —
 // at most maxOTAVersionsPerCheck of them. Nothing applicable, or the
 // ledger's NOT_FOUND, is [ErrNotFound]; a failed lookup is its error, and
@@ -345,7 +346,7 @@ func isApplicable(v SoftwareVersion, current uint32, log *slog.Logger) bool {
 }
 
 // Download writes the image of the ledger record u to w —
-// downloadUpdate's network half (DclOtaUpdateService.ts:688-714): an https OTA URL only, the GET
+// the network half of matter.js's (DclOtaUpdateService.ts:688-714): an https OTA URL only, the GET
 // bounded by [DefaultDownloadTimeout] and sent through the download
 // client of o.Client: the host's [Client].HTTPClient, else the guarded
 // client, which connects to public addresses only

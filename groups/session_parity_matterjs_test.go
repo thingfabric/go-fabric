@@ -333,8 +333,8 @@ func secureSessionRejection(t *testing.T, m *Manager, datagram []byte) *DecodeEr
 // of packages/protocol/test/session/SecureSessionTest.ts:582-902 at
 // effbe2151, the cases that do not reach into the payload codec or the
 // crypto backend (Decode does not parse the payload: the bridge does).
-// A candidate that opens the message still fails when GroupKeyMap does
-// not map its group to a key set holding its key (GroupSession.ts:432-434).
+// A candidate that opens the message still fails when its group
+// is mapped to key sets without its key (GroupSession.ts:432-434).
 func TestSecureSessionGroupKeyMapCheck(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

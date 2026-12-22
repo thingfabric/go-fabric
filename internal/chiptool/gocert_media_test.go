@@ -458,8 +458,8 @@ func caseKEYPADINPUT31() goCertCase {
 	const keyCodeUp = 1 // KEY_CODE_UP (TC-KEYPADINPUT-3.1.test.ts:16)
 	return mediaCase("TC-KEYPADINPUT-3.1", 20, "KEYPADINPUT.C", "KEYPADINPUT.S", dtCastingVideoPlayer,
 		// The key has no attribute to land in; chip's tv-app answers
-		// UnsupportedKey for a key it does not handle (tv-common's
-		// KeypadInputManager.cpp:26-98, the daemon's tvKeys), so the response status 0 is the
+		// UnsupportedKey for a key it does not handle (
+		// examples/tv-app/tv-common/clusters/keypad-input/KeypadInputManager.cpp:26-98, the daemon's tvKeys), so the response status 0 is the
 		// daemon's evidence that a navigation key arrived.
 		mediaStep{n: "1", line: 24, pics: "KEYPADINPUT.C.C00.Tx", title: "DUT sends SendKey command to TH", send: mediaCommand{
 			cluster: keypadinput.ClusterID, cmd: keypadinput.CmdSendKey, name: "SendKey Up",

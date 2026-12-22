@@ -281,9 +281,10 @@ func caseACT32() goCertCase {
 		n        *client.Node
 		actionID uint16 = 0x1001 // ACTION_ID (TC-ACT-3.2.test.ts:15)
 	)
+	// DURATION and TRANSITION_TIME (TC-ACT-3.2.test.ts:21-22).
 	const (
-		duration       uint32 = 100_000 // DURATION (TC-ACT-3.2.test.ts:21)
-		transitionTime uint32 = 1_234   // TRANSITION_TIME (TC-ACT-3.2.test.ts:22)
+		duration       uint32 = 100_000
+		transitionTime uint32 = 1_234
 	)
 	issue := func(step int, cmd datatype.CommandID, third *uint32, thirdIs16 bool) func(th *goTH) error {
 		return func(th *goTH) error {
@@ -576,11 +577,12 @@ func caseLVL81() goCertCase {
 // caseS31 mirrors TC-S-3.1: the ScenesManagement commands on a light.
 func caseS31() goCertCase {
 	var n *client.Node
+	// GROUP_KEY_SET_ID and GROUP (TC-S-3.1.test.ts:35-36), and the scenes.
 	const (
-		keySet  uint16           = 0x01a1 // GROUP_KEY_SET_ID (TC-S-3.1.test.ts:35)
-		group   datatype.GroupID = 0x0001 // GROUP (TC-S-3.1.test.ts:36)
-		scene   uint8            = 0x01   // SCENE_ID (TC-S-3.1.test.ts:38)
-		copied  uint8            = 0x02   // COPIED_SCENE_ID (TC-S-3.1.test.ts:39)
+		keySet  uint16           = 0x01a1
+		group   datatype.GroupID = 0x0001
+		scene   uint8            = 0x01 // SCENE_ID (TC-S-3.1.test.ts:38)
+		copied  uint8            = 0x02 // COPIED_SCENE_ID (TC-S-3.1.test.ts:39)
 		sceneNm                  = "scene1"
 	)
 	start := epochUs(1_600_000_000_000_000)

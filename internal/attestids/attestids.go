@@ -66,14 +66,13 @@ func (e *attributeError) Is(target error) bool { return target == ErrMalformedAt
 //     order, an invalid value reported before a repetition; with
 //     acceptMalformed the id is read as absent, whatever the other attribute
 //     of its type says (DistinguishedName.ts:258,
-//     DistinguishedName.ts:318-320);
-//   - the commonName fallback is read only when the DN carries neither
+//     DistinguishedName.ts:318-320).
+//   - The fallback is read only when the DN carries neither
 //     attribute, a malformed one counting (Certificate.ts:343, :377-381). Both
 //     ids then come from one commonName, the first in DN order with either of
 //     them in its first 64 bytes (DistinguishedName.ts:345-374); a prefix
 //     without 4 uppercase hex digits in a commonName read is an error under
-//     either policy, which acceptMalformedVidPid does not cover
-//     (DistinguishedName.ts:63-72).
+//     either policy (DistinguishedName.ts:63-72).
 //
 // A value that is not a string counts as malformed; a commonName that is
 // not a string is not read. crypto/x509 has decoded the values by their

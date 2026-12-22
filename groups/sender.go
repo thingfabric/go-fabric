@@ -27,7 +27,7 @@ import (
 // packages/protocol/src/session/SessionManager.ts:854-886
 // (groupSessionForAddress), packages/protocol/src/session/GroupSession.ts
 // (create, encode), packages/protocol/src/protocol/MessageExchange.ts:752-796
-// (#send on a group session) and packages/protocol/src/groups/
+// (the header of a group message) and packages/protocol/src/groups/
 // (Groups.currentKeyForId, KeySets.currentKeyForId, errors.ts).
 
 // Errors of [Manager.Sender] and [Sender.Send].
@@ -366,7 +366,8 @@ func (m *Manager) nextExchangeID() (datatype.ExchangeID, error) {
 		}
 		m.exchangeID, m.exchangeSeeded = datatype.ExchangeID(binary.LittleEndian.Uint16(b[:])), true
 	}
-	m.exchangeID++ // wraps 0xFFFF to 0 as ExchangeManager.ts:812-814 does
+	// 0 follows 0xFFFF, as in matter.js (ExchangeManager.ts:812-814).
+	m.exchangeID++
 	return m.exchangeID, nil
 }
 
@@ -381,8 +382,8 @@ func (m *Manager) nextExchangeID() (datatype.ExchangeID, error) {
 // the operational key ([channel.EncryptGroup],
 // [channel.ObfuscateGroupHeader]).
 //
-// Mirrors matter.js MessageExchange.#send on a group session
-// (MessageExchange.ts:752-796) with GroupSession.encode
+// Mirrors matter.js: the header of a group message
+// (MessageExchange.ts:752-796), GroupSession.encode
 // (GroupSession.ts:298-326) and MessageCodec.encodePacket
 // (MessageCodec.ts:451-456).
 func (s *Sender) Send(ctx context.Context, payload []byte, protocol uint16, opcode uint8) error {
