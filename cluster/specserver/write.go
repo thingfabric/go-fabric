@@ -5,7 +5,6 @@ package specserver
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"math"
 	"math/big"
@@ -573,59 +572,6 @@ func (i *Elements) satisfiesInt(c spec.Constraint, v *big.Int, peers Siblings) b
 	return true
 }
 
-// boundExact is [Elements.bound] computed exactly ([Elements.evalBoundExact]).
-func (i *Elements) boundExact(b *spec.Bound, peers Siblings) (*big.Rat, bool) {
-	switch {
-	case b == nil:
-		return nil, false
-	case b.Expr != "":
-		return i.evalBoundExact(parseBoundExpr(b.Expr), peers)
-	case b.Ref == "":
-		return new(big.Rat).SetInt64(b.Int), true
-	}
-	v, ok := i.resolveName(b.Ref, peers)
-	if !ok {
-		return nil, false
-	}
-	return ratOf(v)
-}
-
-// ratOf is a numeric value as an exact rational: an integer of any width
-// exactly, a float as the binary value it holds; NaN, an infinity and a
-// value that is no number have none.
-func ratOf(v any) (*big.Rat, bool) {
-	v = specbase.Underlying(v)
-	if n, ok := asInt(v); ok {
-		return new(big.Rat).SetInt64(n), true
-	}
-	if n, ok := asUint(v); ok {
-		return new(big.Rat).SetInt(new(big.Int).SetUint64(n)), true
-	}
-	if f, ok := asFloat(v); ok && !math.IsNaN(f) && !math.IsInf(f, 0) {
-		return new(big.Rat).SetFloat64(f), true
-	}
-	return nil, false
-}
-
-func (i *Elements) bound(b *spec.Bound, peers Siblings) (float64, bool) {
-	switch {
-	case b == nil:
-		return 0, false
-	case b.Expr != "":
-		// An expression the generator keeps as its tree — arithmetic,
-		// maxOf / minOf, a dotted reference or a unit value it could not
-		// restate in the type's units — is computed (bound_expr.go).
-		return i.evalBound(parseBoundExpr(b.Expr), peers)
-	case b.Ref == "":
-		return float64(b.Int), true
-	}
-	v, ok := i.resolveName(b.Ref, peers)
-	if !ok {
-		return 0, false
-	}
-	return asFloat(v)
-}
-
 // resolveName is the value of the sibling attribute a reference names, or
 // of a field of it.
 func (i *Elements) resolveName(ref string, peers Siblings) (any, bool) {
@@ -653,32 +599,6 @@ func (i *Elements) resolveName(ref string, peers Siblings) (any, bool) {
 		}
 	}
 	return v, true
-}
-
-// dottedReference is the qualified name a "." expression tree of
-// references spells ("holdTimeLimits.holdTimeMin"), or "" for any other
-// expression.
-func dottedReference(expr string) string {
-	var node struct {
-		Type string          `json:"type"`
-		Name string          `json:"name"`
-		LHS  json.RawMessage `json:"lhs"`
-		RHS  json.RawMessage `json:"rhs"`
-	}
-	if err := json.Unmarshal([]byte(expr), &node); err != nil {
-		return ""
-	}
-	switch node.Type {
-	case "reference":
-		return node.Name
-	case ".":
-		lhs, rhs := dottedReference(string(node.LHS)), dottedReference(string(node.RHS))
-		if lhs == "" || rhs == "" {
-			return ""
-		}
-		return lhs + "." + rhs
-	}
-	return ""
 }
 
 // structField is the field of struct value v whose name is name, matched

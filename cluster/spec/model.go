@@ -134,22 +134,56 @@ type Quality struct {
 	Atomic         bool // T
 }
 
-// Bound is one side of a constraint: a number, the name of a sibling
-// element whose value bounds this one ("minMeasuredValue"), or an
-// expression tree (Expr, matter.js's Constraint.Expression as JSON) the
-// runtime computes — arithmetic, maxOf / minOf and qualified references
-// over the sibling attributes. An expression naming a value that does not
-// resolve, or a unit value the generator could not restate in the type's
-// units, admits every value, as matter.js's does when it cannot compute
-// one.
+// Bound is one side of a constraint, in one of three forms: a number
+// (Int, also the zero value), the value of a sibling element (Ref, named
+// as the constraint names it: "minMeasuredValue", or a member of its value,
+// "holdTimeLimits.holdTimeMin"), or an expression over such values (Expr).
+// A bound without a number — one that names what does not resolve —
+// admits every value, as matter.js's does.
 type Bound struct {
 	Int  int64
 	Ref  string
-	Expr string
+	Expr *BoundExpr
 }
 
 // IsInt reports whether the bound is a number.
-func (b *Bound) IsInt() bool { return b != nil && b.Ref == "" && b.Expr == "" }
+func (b *Bound) IsInt() bool { return b != nil && b.Ref == "" && b.Expr == nil }
+
+// BoundOp is what a node of a [BoundExpr] computes.
+type BoundOp uint8
+
+// The nodes of a bound's expression.
+const (
+	// BoundUnresolved has no number: a value stated in a unit the element's
+	// type does not scale.
+	BoundUnresolved BoundOp = iota
+	// BoundNumber is Num.
+	BoundNumber
+	// BoundRef is the value Ref names, as [Bound.Ref].
+	BoundRef
+	// BoundAdd, BoundSub, BoundMul and BoundDiv compute their two operands;
+	// they have a number when both have one.
+	BoundAdd
+	BoundSub
+	BoundMul
+	BoundDiv
+	// BoundPow raises its first operand to its second; the sign stays
+	// outside the power, so -2 and 62 are -(2^62).
+	BoundPow
+	// BoundMax and BoundMin choose among the operands that have a number.
+	BoundMax
+	BoundMin
+)
+
+// BoundExpr is the expression of a [Bound], a tree: numbers and references
+// are its leaves. Written by script/clustergen; specserver.Elements computes
+// it beside the values of the sibling attributes.
+type BoundExpr struct {
+	Op   BoundOp
+	Num  float64
+	Ref  string
+	Args []BoundExpr
+}
 
 // Constraint is an element's effective constraint, the fields of matter.js's
 // Constraint aspect: a single value, a range, a set ("in"), list entries,

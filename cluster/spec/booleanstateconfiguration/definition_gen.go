@@ -232,7 +232,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "SENSLVL", Op: schema.ConfName, Name: "SENSLVL"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{NonVolatile: true},
-			Constraint:  spec.Constraint{Text: "max supportedSensitivityLevels - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"supportedSensitivityLevels\"},\"rhs\":1}"}},
+			Constraint:  spec.Constraint{Text: "max supportedSensitivityLevels - 1", Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "supportedSensitivityLevels"}, {Op: spec.BoundNumber, Num: 1}}}}},
 		},
 		{
 			ID: AttrSupportedSensitivityLevels, Name: "SupportedSensitivityLevels",
@@ -248,7 +248,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "[SENSLVL]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "SENSLVL"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
-			Constraint:  spec.Constraint{Text: "max supportedSensitivityLevels - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"supportedSensitivityLevels\"},\"rhs\":1}"}},
+			Constraint:  spec.Constraint{Text: "max supportedSensitivityLevels - 1", Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "supportedSensitivityLevels"}, {Op: spec.BoundNumber, Num: 1}}}}},
 		},
 		{
 			ID: AttrAlarmsActive, Name: "AlarmsActive",

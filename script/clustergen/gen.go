@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
 	"thingfabric.dev/go-fabric/script/schemaconst"
 )
@@ -1862,78 +1863,96 @@ func constraintLiteral(c *constraint, typeName, metatype string) string {
 // (packages/model/src/logic/EncodedConstraint.ts:30-32, convertValue
 // :252-258 → EncodedValue at effbe2151, applied at
 // packages/node/src/behavior/state/validation/constraint.ts:83) — and any
-// other expression as its JSON tree, which the runtime computes
-// (cluster/specserver/bound_expr.go). A unit the type does not scale stays an
-// expression and admits every value, as matter.js's unscaled bound does
-// (EncodedConstraint.ts:56-61).
+// other expression as a tree the runtime computes
+// (cluster/specserver/bound_expr.go). A unit the type does not scale is
+// spec.BoundUnresolved and admits every value, as matter.js's unscaled bound
+// does (EncodedConstraint.ts:56-61).
 //
 // A bound of any other shape fails the generation ([renderError], recovered
-// in generate): the runtime reads an expression it does not know as one
-// without a number, which admits every value, so a snapshot that states a
-// bound in a new way must not turn a constrained element into an
+// in generate): one without a number admits every value, so a snapshot that
+// states a bound in a new way must not turn a constrained element into an
 // unconstrained one unnoticed (R2-P0-par-B05, as confLiteral refuses an
 // unknown conformance node).
 func boundLiteral(raw json.RawMessage, typeName, metatype string) string {
 	if len(raw) == 0 {
 		return ""
 	}
-	if n, ok := intOf(raw); ok {
-		return fmt.Sprintf("&spec.Bound{Int: %d}", n)
-	}
-	var fv map[string]any
-	if json.Unmarshal(raw, &fv) == nil {
-		if n, ok := encodedUnit(fv, typeName, metatype); ok && n == math.Trunc(n) && math.Abs(n) <= 1<<53 {
-			return fmt.Sprintf("&spec.Bound{Int: %d}", int64(n))
-		}
-	}
-	if ref := referenceOf(raw); ref != "" {
-		return fmt.Sprintf("&spec.Bound{Ref: %q}", ref)
-	}
-	if err := checkBoundExpr(raw); err != nil {
+	b, err := boundOf(raw, typeName, metatype)
+	if err != nil {
 		panic(renderError{fmt.Errorf("constraint bound %s: %w", raw, err)})
 	}
-	var compact bytes.Buffer
-	if json.Compact(&compact, raw) != nil {
-		compact.Reset()
-		compact.Write(raw)
+	switch {
+	case b.Expr != nil:
+		return "&spec.Bound{Expr: &spec.BoundExpr" + boundExprLiteral(b.Expr) + "}"
+	case b.Ref != "":
+		return fmt.Sprintf("&spec.Bound{Ref: %q}", b.Ref)
 	}
-	return fmt.Sprintf("&spec.Bound{Expr: %q}", compact.String())
+	return fmt.Sprintf("&spec.Bound{Int: %d}", b.Int)
 }
 
-// The node types of a bound expression the runtime computes
-// (cluster/specserver/bound_expr.go parseBoundNode and evalBound), beside a
-// number and a reference. TestBoundNodeTypesAreComputed holds the two
-// lists together: a type added here that the runtime does not compute
-// fails there.
-var (
-	boundOperators = map[string]bool{"+": true, "-": true, "*": true, "/": true, "^": true}
-	boundFunctions = map[string]bool{"maxOf": true, "minOf": true}
-	// boundUnits are the unit values encodedUnit restates; one the
-	// carrying type does not scale is the whole bound, never an operand.
-	boundUnits = map[string]bool{"celsius": true, "percent": true}
-)
-
-// checkBoundExpr accepts a bound boundLiteral renders as an expression: a
-// number, a unit value the type does not scale, or a tree of the node
-// types above.
-func checkBoundExpr(raw json.RawMessage) error {
-	var node struct {
+// boundOf reads one bound of an element of type typeName.
+func boundOf(raw json.RawMessage, typeName, metatype string) (spec.Bound, error) {
+	if n, ok := intOf(raw); ok && string(bytes.TrimSpace(raw)) != "null" {
+		return spec.Bound{Int: n}, nil
+	}
+	var unit struct {
 		Type  string   `json:"type"`
 		Value *float64 `json:"value"`
 	}
-	if json.Unmarshal(raw, &node) == nil && boundUnits[node.Type] {
-		if node.Value == nil {
-			return fmt.Errorf("unit value %q without a number", node.Type)
+	if json.Unmarshal(raw, &unit) == nil && boundUnits[unit.Type] {
+		if unit.Value == nil {
+			return spec.Bound{}, fmt.Errorf("unit value %q without a number", unit.Type)
 		}
-		return nil
+		n, ok := encodedUnit(map[string]any{"type": unit.Type, "value": *unit.Value}, typeName, metatype)
+		if ok && n == math.Trunc(n) && math.Abs(n) <= 1<<53 {
+			return spec.Bound{Int: int64(n)}, nil
+		}
+		return spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundUnresolved}}, nil
 	}
-	return checkBoundNode(raw)
+	e, err := boundExprOf(raw)
+	switch {
+	case err != nil:
+		return spec.Bound{}, err
+	case e.Op == spec.BoundRef:
+		return spec.Bound{Ref: e.Ref}, nil
+	}
+	return spec.Bound{Expr: &e}, nil
 }
 
-func checkBoundNode(raw json.RawMessage) error {
+// boundUnits are the unit values encodedUnit restates; one is a whole
+// bound, never an operand.
+var boundUnits = map[string]bool{"celsius": true, "percent": true}
+
+// boundOperator is an operator or function of a bound's expression: the
+// node type of the snapshot, the runtime's node and the constant that names
+// it.
+type boundOperator struct {
+	node     string
+	op       spec.BoundOp
+	constant string
+	// variadic takes one operand or more in "args", the others two, "lhs"
+	// and "rhs".
+	variadic bool
+}
+
+var boundOperators = []boundOperator{
+	{node: "+", op: spec.BoundAdd, constant: "BoundAdd"},
+	{node: "-", op: spec.BoundSub, constant: "BoundSub"},
+	{node: "*", op: spec.BoundMul, constant: "BoundMul"},
+	{node: "/", op: spec.BoundDiv, constant: "BoundDiv"},
+	{node: "^", op: spec.BoundPow, constant: "BoundPow"},
+	{node: "maxOf", op: spec.BoundMax, constant: "BoundMax", variadic: true},
+	{node: "minOf", op: spec.BoundMin, constant: "BoundMin", variadic: true},
+}
+
+// boundExprOf reads the expression of a bound: a number, a reference — a
+// dotted one is the reference of its joined name — or an operator of
+// boundOperators over such expressions.
+func boundExprOf(raw json.RawMessage) (spec.BoundExpr, error) {
+	var none spec.BoundExpr
 	var n float64
 	if json.Unmarshal(raw, &n) == nil && string(bytes.TrimSpace(raw)) != "null" {
-		return nil
+		return spec.BoundExpr{Op: spec.BoundNumber, Num: n}, nil
 	}
 	var node struct {
 		Type string            `json:"type"`
@@ -1943,62 +1962,64 @@ func checkBoundNode(raw json.RawMessage) error {
 		Args []json.RawMessage `json:"args"`
 	}
 	if err := json.Unmarshal(raw, &node); err != nil {
-		return fmt.Errorf("neither a number nor a node: %w", err)
-	}
-	switch {
-	case node.Type == "reference":
-		if node.Name == "" {
-			return errors.New("reference without a name")
-		}
-		return nil
-	case node.Type == ".":
-		// "A.B": a name on each side.
-		for _, side := range []json.RawMessage{node.LHS, node.RHS} {
-			if !dottedName(side) {
-				return fmt.Errorf("dotted reference with the operand %s", side)
-			}
-		}
-		return nil
-	case boundOperators[node.Type]:
-		if len(node.LHS) == 0 || len(node.RHS) == 0 {
-			return fmt.Errorf("operator %q without both operands", node.Type)
-		}
-		if err := checkBoundNode(node.LHS); err != nil {
-			return err
-		}
-		return checkBoundNode(node.RHS)
-	case boundFunctions[node.Type]:
-		if len(node.Args) == 0 {
-			return fmt.Errorf("function %q without arguments", node.Type)
-		}
-		for _, a := range node.Args {
-			if err := checkBoundNode(a); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	return fmt.Errorf("unknown bound node type %q", node.Type)
-}
-
-// dottedName reports whether raw is a reference or a "." of two names.
-func dottedName(raw json.RawMessage) bool {
-	var node struct {
-		Type string          `json:"type"`
-		Name string          `json:"name"`
-		LHS  json.RawMessage `json:"lhs"`
-		RHS  json.RawMessage `json:"rhs"`
-	}
-	if len(raw) == 0 || json.Unmarshal(raw, &node) != nil {
-		return false
+		return none, fmt.Errorf("neither a number nor a node: %w", err)
 	}
 	switch node.Type {
 	case "reference":
-		return node.Name != ""
+		if node.Name == "" {
+			return none, errors.New("reference without a name")
+		}
+		return spec.BoundExpr{Op: spec.BoundRef, Ref: node.Name}, nil
 	case ".":
-		return dottedName(node.LHS) && dottedName(node.RHS)
+		var names []string
+		for _, side := range []json.RawMessage{node.LHS, node.RHS} {
+			e, err := boundExprOf(side)
+			if err != nil || e.Op != spec.BoundRef {
+				return none, fmt.Errorf("dotted reference with the operand %s", side)
+			}
+			names = append(names, e.Ref)
+		}
+		return spec.BoundExpr{Op: spec.BoundRef, Ref: strings.Join(names, ".")}, nil
 	}
-	return false
+	i := slices.IndexFunc(boundOperators, func(o boundOperator) bool { return o.node == node.Type })
+	if i < 0 {
+		return none, fmt.Errorf("unknown bound node type %q", node.Type)
+	}
+	operands := node.Args
+	if !boundOperators[i].variadic {
+		operands = []json.RawMessage{node.LHS, node.RHS}
+	}
+	if len(operands) == 0 || slices.ContainsFunc(operands, func(o json.RawMessage) bool { return len(o) == 0 }) {
+		return none, fmt.Errorf("bound node %q without its operands", node.Type)
+	}
+	out := spec.BoundExpr{Op: boundOperators[i].op}
+	for _, o := range operands {
+		e, err := boundExprOf(o)
+		if err != nil {
+			return none, err
+		}
+		out.Args = append(out.Args, e)
+	}
+	return out, nil
+}
+
+// boundExprLiteral renders e without its type name.
+func boundExprLiteral(e *spec.BoundExpr) string {
+	switch e.Op {
+	case spec.BoundUnresolved:
+		return "{Op: spec.BoundUnresolved}"
+	case spec.BoundNumber:
+		return "{Op: spec.BoundNumber, Num: " + strconv.FormatFloat(e.Num, 'g', -1, 64) + "}"
+	case spec.BoundRef:
+		return fmt.Sprintf("{Op: spec.BoundRef, Ref: %q}", e.Ref)
+	default:
+	}
+	args := make([]string, len(e.Args))
+	for n := range e.Args {
+		args[n] = boundExprLiteral(&e.Args[n])
+	}
+	i := slices.IndexFunc(boundOperators, func(o boundOperator) bool { return o.op == e.Op })
+	return "{Op: spec." + boundOperators[i].constant + ", Args: []spec.BoundExpr{" + strings.Join(args, ", ") + "}}"
 }
 
 // referenceOf reads a FieldValue reference ({"type":"reference","name":…}).

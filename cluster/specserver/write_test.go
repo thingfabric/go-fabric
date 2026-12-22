@@ -60,7 +60,7 @@ var writeCluster = &spec.Cluster{
 		rw(10, "Choice", spec.Type{Kind: spec.KindUint, Bits: 8}, spec.Quality{}, spec.Constraint{Text: "0, 5 to 6", Parts: []spec.Constraint{
 			{Value: &spec.Bound{Int: 0}}, {Min: &spec.Bound{Int: 5}, Max: &spec.Bound{Int: 6}},
 		}}),
-		rw(11, "Computed", spec.Type{Kind: spec.KindUint, Bits: 8}, spec.Quality{}, spec.Constraint{Text: "max x - 1", Max: &spec.Bound{Expr: "x - 1"}}),
+		rw(11, "Computed", spec.Type{Kind: spec.KindUint, Bits: 8}, spec.Quality{}, spec.Constraint{Text: "max x - 1", Max: &spec.Bound{Expr: plus("x", -1)}}),
 		{ID: 12, Name: "MinScale", Type: spec.Type{Kind: spec.KindFloat32}, Conformance: op(schema.ConfMandatory), Access: spec.Access{RW: spec.RWRead}},
 		{ID: 13, Name: "MaxScale", Type: spec.Type{Kind: spec.KindFloat32}, Conformance: op(schema.ConfMandatory), Access: spec.Access{RW: spec.RWRead}},
 		rw(14, "Fixed", spec.Type{Kind: spec.KindUint, Bits: 8}, spec.Quality{Fixed: true}, spec.Constraint{}),

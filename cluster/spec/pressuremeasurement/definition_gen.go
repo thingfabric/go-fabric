@@ -82,7 +82,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
-			Constraint:  spec.Constraint{Text: "minMeasuredValue + 1 to 32767", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"reference\",\"name\":\"minMeasuredValue\"},\"rhs\":1}"}, Max: &spec.Bound{Int: 32767}},
+			Constraint:  spec.Constraint{Text: "minMeasuredValue + 1 to 32767", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundAdd, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "minMeasuredValue"}, {Op: spec.BoundNumber, Num: 1}}}}, Max: &spec.Bound{Int: 32767}},
 		},
 		{
 			ID: AttrTolerance, Name: "Tolerance",
@@ -115,7 +115,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "EXT", Op: schema.ConfName, Name: "EXT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
-			Constraint:  spec.Constraint{Text: "minScaledValue + 1 to 32767", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"reference\",\"name\":\"minScaledValue\"},\"rhs\":1}"}, Max: &spec.Bound{Int: 32767}},
+			Constraint:  spec.Constraint{Text: "minScaledValue + 1 to 32767", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundAdd, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "minScaledValue"}, {Op: spec.BoundNumber, Num: 1}}}}, Max: &spec.Bound{Int: 32767}},
 		},
 		{
 			ID: AttrScaledTolerance, Name: "ScaledTolerance",

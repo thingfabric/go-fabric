@@ -1068,7 +1068,7 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "NetworkingStatus", Type: spec.Type{Name: "NetworkCommissioningStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: NetworkCommissioningStatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "DebugText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 512", Max: &spec.Bound{Int: 512}}},
-				{ID: 2, Name: "NetworkIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "NetworkingStatus == Success", Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "NetworkingStatus"}, {Op: schema.ConfName, Name: "Success"}}}, Constraint: spec.Constraint{Text: "max maxNetworks - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"maxNetworks\"},\"rhs\":1}"}}},
+				{ID: 2, Name: "NetworkIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "NetworkingStatus == Success", Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "NetworkingStatus"}, {Op: schema.ConfName, Name: "Success"}}}, Constraint: spec.Constraint{Text: "max maxNetworks - 1", Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "maxNetworks"}, {Op: spec.BoundNumber, Num: 1}}}}}},
 			},
 			Decode: decodeNetworkConfigResponse,
 		},

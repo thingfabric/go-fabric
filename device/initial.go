@@ -183,7 +183,7 @@ func excludesZero(c spec.Constraint) bool {
 		return true
 	}
 	literal := func(b *spec.Bound) (int64, bool) {
-		if b == nil || b.Ref != "" || b.Expr != "" {
+		if !b.IsInt() {
 			return 0, false
 		}
 		return b.Int, true

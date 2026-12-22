@@ -55,7 +55,12 @@ func (r record) peers(id datatype.AttributeID) (any, bool) { v, ok := r[id]; ret
 var uint16Type = spec.Type{Kind: spec.KindUint, Bits: 16}
 
 // ref is a reference node of matter.js's Constraint.Expression tree.
-func ref(name string) string { return `{"type":"reference","name":"` + name + `"}` }
+func ref(name string) spec.BoundExpr { return spec.BoundExpr{Op: spec.BoundRef, Ref: name} }
+
+// plus is ref(name) + n.
+func plus(name string, n float64) *spec.BoundExpr {
+	return &spec.BoundExpr{Op: spec.BoundAdd, Args: []spec.BoundExpr{ref(name), {Op: spec.BoundNumber, Num: n}}}
+}
 
 func TestConstraintParityMatterJS(t *testing.T) {
 	t.Parallel()
@@ -124,7 +129,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 	// :71-84: "min (MinVal + 1)".
 	t.Run("min with expression", func(t *testing.T) {
 		t.Parallel()
-		c := spec.Constraint{Text: "min minVal + 1", Min: &spec.Bound{Expr: `{"type":"+","lhs":` + ref("minVal") + `,"rhs":1}`}}
+		c := spec.Constraint{Text: "min minVal + 1", Min: &spec.Bound{Expr: plus("minVal", 1)}}
 		run(t, constraintCluster(uint16Type, c, spec.Attribute{Name: "MinVal"}), c.Text, []check{
 			{"accepts if over", uint64(6), record{1: uint16(4)}, true},
 			{"rejects if under", uint64(4), record{1: uint16(4)}, false},
@@ -148,7 +153,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 	// :182-197: "0 to NumberOfPositions-1".
 	t.Run("range with expression", func(t *testing.T) {
 		t.Parallel()
-		c := spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: `{"type":"-","lhs":` + ref("numberOfPositions") + `,"rhs":1}`}}
+		c := spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: plus("numberOfPositions", -1)}}
 		run(t, constraintCluster(uint16Type, c, spec.Attribute{Name: "NumberOfPositions"}), c.Text, []check{
 			{"accepts if under", uint64(1), record{1: uint16(2)}, true},
 			{"rejects if over", uint64(2), record{1: uint16(2)}, false},

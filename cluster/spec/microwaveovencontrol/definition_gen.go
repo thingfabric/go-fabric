@@ -218,7 +218,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "PWRLMTS", Op: schema.ConfName, Name: "PWRLMTS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
-			Constraint:  spec.Constraint{Text: "minPower + 1 to 100", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"reference\",\"name\":\"minPower\"},\"rhs\":1}"}, Max: &spec.Bound{Int: 100}},
+			Constraint:  spec.Constraint{Text: "minPower + 1 to 100", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundAdd, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "minPower"}, {Op: spec.BoundNumber, Num: 1}}}}, Max: &spec.Bound{Int: 100}},
 		},
 		{
 			ID: AttrPowerStep, Name: "PowerStep",

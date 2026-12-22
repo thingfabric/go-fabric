@@ -256,7 +256,7 @@ func TestLiterals(t *testing.T) {
 			t.Errorf("defaultLiteral(%s, %s) = %q, want %q", c.in, c.typ, got, c.want)
 		}
 	}
-	if got := boundLiteral(raw(`{"type":"-","lhs":{"type":"reference","name":"x"},"rhs":1}`), "", ""); !strings.Contains(got, "Expr") {
+	if got := boundLiteral(raw(`{"type":"-","lhs":{"type":"reference","name":"x"},"rhs":1}`), "", ""); got != `&spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "x"}, {Op: spec.BoundNumber, Num: 1}}}}` {
 		t.Errorf("boundLiteral expression %q", got)
 	}
 	// A bound the runtime could not compute fails the generation: as an
@@ -266,7 +266,7 @@ func TestLiterals(t *testing.T) {
 		`{"type":"+","lhs":{"type":"bogus"},"rhs":1}`, `{"type":"maxOf","args":[]}`, `{"type":"minOf","args":[1,{"type":"bogus"}]}`,
 		`{"type":"reference"}`, `{"type":".","lhs":{"type":"reference","name":"a"},"rhs":1}`,
 		`{"type":"+","lhs":{"type":"celsius","value":1},"rhs":1}`, `{"type":"fahrenheit","value":70}`, `{"type":"celsius"}`,
-		`"text"`, `true`, `[1]`, `{`,
+		`"text"`, `true`, `[1]`, `{`, `null`,
 	} {
 		func() {
 			defer func() {
@@ -279,15 +279,15 @@ func TestLiterals(t *testing.T) {
 	}
 	// Every shape the generator accepts is rendered.
 	for in, want := range map[string]string{
-		`12.5`:                           `&spec.Bound{Expr: "12.5"}`,
-		`{"type":"^","lhs":-2,"rhs":62}`: "Expr",
-		`{"type":"/","lhs":{"type":"reference","name":"a"},"rhs":2}`:                               "Expr",
-		`{"type":"*","lhs":-1,"rhs":{"type":"+","lhs":1,"rhs":2}}`:                                 "Expr",
-		`{"type":"maxOf","args":[{"type":"reference","name":"a"},10]}`:                             "Expr",
-		`{"type":"minOf","args":[1]}`:                                                              "Expr",
-		`{"type":".","lhs":{"type":"reference","name":"a"},"rhs":{"type":"reference","name":"b"}}`: "Expr",
+		`12.5`:                           `{Op: spec.BoundNumber, Num: 12.5}}`,
+		`{"type":"^","lhs":-2,"rhs":62}`: `{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}`,
+		`{"type":"/","lhs":{"type":"reference","name":"a"},"rhs":2}`:                               `{Op: spec.BoundDiv, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "a"}, {Op: spec.BoundNumber, Num: 2}}}}`,
+		`{"type":"*","lhs":-1,"rhs":{"type":"+","lhs":1,"rhs":2}}`:                                 `{Op: spec.BoundAdd, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 1}, {Op: spec.BoundNumber, Num: 2}}}}}}`,
+		`{"type":"maxOf","args":[{"type":"reference","name":"a"},10]}`:                             `{Op: spec.BoundMax, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "a"}, {Op: spec.BoundNumber, Num: 10}}}}`,
+		`{"type":"minOf","args":[1]}`:                                                              `{Op: spec.BoundMin, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 1}}}}`,
+		`{"type":".","lhs":{"type":"reference","name":"a"},"rhs":{"type":"reference","name":"b"}}`: `&spec.Bound{Ref: "a.b"}`,
 	} {
-		if got := boundLiteral(raw(in), "uint8", "integer"); !strings.Contains(got, want) {
+		if got := boundLiteral(raw(in), "uint8", "integer"); !strings.HasSuffix(got, want) {
 			t.Errorf("boundLiteral(%s) = %s, want %s", in, got, want)
 		}
 	}
@@ -297,12 +297,12 @@ func TestLiterals(t *testing.T) {
 	// A unit bound is restated in the carrying type's encoding units
 	// (EncodedConstraint.ts:252-258 at effbe2151): "0 to 12.7°C" of a
 	// SignedTemperature is 127, "0.01%" of a percent100ths 1; a type
-	// that scales no unit leaves the expression (W3-clugen-01).
+	// that scales no unit leaves a bound without a number (W3-clugen-01).
 	for _, c := range []struct{ in, typ, meta, want string }{
 		{`{"type":"celsius","value":12.7}`, "SignedTemperature", "integer", "&spec.Bound{Int: 127}"},
 		{`{"type":"percent","value":0.01}`, "percent100ths", "integer", "&spec.Bound{Int: 1}"},
 		{`{"type":"percent","value":100}`, "percent100ths", "integer", "&spec.Bound{Int: 10000}"},
-		{`{"type":"celsius","value":12.7}`, "uint8", "integer", `&spec.Bound{Expr: "{\"type\":\"celsius\",\"value\":12.7}"}`},
+		{`{"type":"celsius","value":12.7}`, "uint8", "integer", `&spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundUnresolved}}`},
 	} {
 		if got := boundLiteral(raw(c.in), c.typ, c.meta); got != c.want {
 			t.Errorf("boundLiteral(%s, %s) = %s, want %s", c.in, c.typ, got, c.want)

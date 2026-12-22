@@ -133,7 +133,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "TN", Op: schema.ConfName, Name: "TN"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
-			Constraint:  spec.Constraint{Text: "max maxTemperature - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"maxTemperature\"},\"rhs\":1}"}},
+			Constraint:  spec.Constraint{Text: "max maxTemperature - 1", Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "maxTemperature"}, {Op: spec.BoundNumber, Num: 1}}}}},
 		},
 		{
 			ID: AttrMaxTemperature, Name: "MaxTemperature",
@@ -149,7 +149,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "STEP", Op: schema.ConfName, Name: "STEP"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
-			Constraint:  spec.Constraint{Text: "1 to maxTemperature - minTemperature", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"maxTemperature\"},\"rhs\":{\"type\":\"reference\",\"name\":\"minTemperature\"}}"}},
+			Constraint:  spec.Constraint{Text: "1 to maxTemperature - minTemperature", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "maxTemperature"}, {Op: spec.BoundRef, Ref: "minTemperature"}}}}},
 		},
 		{
 			ID: AttrSelectedTemperatureLevel, Name: "SelectedTemperatureLevel",

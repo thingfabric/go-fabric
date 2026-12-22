@@ -100,7 +100,7 @@ func (v *HarmonicMeasurementStruct) DecodeTLV(n spec.Node) error {
 // HarmonicMeasurementStructDef describes HarmonicMeasurementStruct.
 var HarmonicMeasurementStructDef = &spec.Struct{Name: "HarmonicMeasurementStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Order", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 1, Name: "Measurement", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}}},
+	{ID: 1, Name: "Measurement", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}}},
 }}
 
 // MeasurementRangeStruct is the MeasurementRangeStruct struct.
@@ -219,16 +219,16 @@ func (v MeasurementRangeStruct) Clone() MeasurementRangeStruct {
 // MeasurementRangeStructDef describes MeasurementRangeStruct.
 var MeasurementRangeStructDef = &spec.Struct{Name: "MeasurementRangeStruct", Fields: []spec.Field{
 	{ID: 0, Name: "MeasurementType", Type: spec.Type{Name: "MeasurementTypeEnum", Kind: spec.KindEnum, Bits: 16, Enum: MeasurementTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "Min", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}}},
-	{ID: 2, Name: "Max", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}}},
+	{ID: 1, Name: "Min", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}}},
+	{ID: 2, Name: "Max", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}}},
 	{ID: 3, Name: "StartTimestamp", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "EndTimestamp", Op: schema.ConfName, Name: "EndTimestamp"}},
-	{ID: 4, Name: "EndTimestamp", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc}, Constraint: spec.Constraint{Text: "min startTimestamp + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"reference\",\"name\":\"startTimestamp\"},\"rhs\":1}"}}},
+	{ID: 4, Name: "EndTimestamp", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc}, Constraint: spec.Constraint{Text: "min startTimestamp + 1", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundAdd, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "startTimestamp"}, {Op: spec.BoundNumber, Num: 1}}}}}},
 	{ID: 5, Name: "MinTimestamp", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "EndTimestamp", Op: schema.ConfName, Name: "EndTimestamp"}},
-	{ID: 6, Name: "MaxTimestamp", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "EndTimestamp", Op: schema.ConfName, Name: "EndTimestamp"}, Constraint: spec.Constraint{Text: "min minTimestamp + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"reference\",\"name\":\"minTimestamp\"},\"rhs\":1}"}}},
+	{ID: 6, Name: "MaxTimestamp", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "EndTimestamp", Op: schema.ConfName, Name: "EndTimestamp"}, Constraint: spec.Constraint{Text: "min minTimestamp + 1", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundAdd, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "minTimestamp"}, {Op: spec.BoundNumber, Num: 1}}}}}},
 	{ID: 7, Name: "StartSystime", Type: spec.Type{Name: "systime-ms", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "EndSystime", Op: schema.ConfName, Name: "EndSystime"}},
-	{ID: 8, Name: "EndSystime", Type: spec.Type{Name: "systime-ms", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc}, Constraint: spec.Constraint{Text: "min startSystime + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"reference\",\"name\":\"startSystime\"},\"rhs\":1}"}}},
+	{ID: 8, Name: "EndSystime", Type: spec.Type{Name: "systime-ms", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc}, Constraint: spec.Constraint{Text: "min startSystime + 1", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundAdd, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "startSystime"}, {Op: spec.BoundNumber, Num: 1}}}}}},
 	{ID: 9, Name: "MinSystime", Type: spec.Type{Name: "systime-ms", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "EndSystime", Op: schema.ConfName, Name: "EndSystime"}},
-	{ID: 10, Name: "MaxSystime", Type: spec.Type{Name: "systime-ms", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "EndSystime", Op: schema.ConfName, Name: "EndSystime"}, Constraint: spec.Constraint{Text: "min minSystime + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"reference\",\"name\":\"minSystime\"},\"rhs\":1}"}}},
+	{ID: 10, Name: "MaxSystime", Type: spec.Type{Name: "systime-ms", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "EndSystime", Op: schema.ConfName, Name: "EndSystime"}, Constraint: spec.Constraint{Text: "min minSystime + 1", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundAdd, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "minSystime"}, {Op: spec.BoundNumber, Num: 1}}}}}},
 }}
 
 // MeasurementTypeEnum is the MeasurementTypeEnum enum16.
@@ -346,8 +346,8 @@ func (v MeasurementAccuracyStruct) Clone() MeasurementAccuracyStruct {
 var MeasurementAccuracyStructDef = &spec.Struct{Name: "MeasurementAccuracyStruct", Fields: []spec.Field{
 	{ID: 0, Name: "MeasurementType", Type: spec.Type{Name: "MeasurementTypeEnum", Kind: spec.KindEnum, Bits: 16, Enum: MeasurementTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Measured", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 2, Name: "MinMeasuredValue", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}}},
-	{ID: 3, Name: "MaxMeasuredValue", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}}},
+	{ID: 2, Name: "MinMeasuredValue", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}}},
+	{ID: 3, Name: "MaxMeasuredValue", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}}},
 	{ID: 4, Name: "AccuracyRanges", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MeasurementAccuracyRangeStruct", Kind: spec.KindStruct, Struct: MeasurementAccuracyRangeStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 }}
 
@@ -443,12 +443,12 @@ func (v MeasurementAccuracyRangeStruct) Clone() MeasurementAccuracyRangeStruct {
 
 // MeasurementAccuracyRangeStructDef describes MeasurementAccuracyRangeStruct.
 var MeasurementAccuracyRangeStructDef = &spec.Struct{Name: "MeasurementAccuracyRangeStruct", Fields: []spec.Field{
-	{ID: 0, Name: "RangeMin", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}}},
-	{ID: 1, Name: "RangeMax", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}}},
+	{ID: 0, Name: "RangeMin", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}}},
+	{ID: 1, Name: "RangeMax", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}}},
 	{ID: 2, Name: "PercentMax", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "max 10000", Max: &spec.Bound{Int: 10000}}},
 	{ID: 3, Name: "PercentMin", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "[PercentMax]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PercentMax"}}}, Constraint: spec.Constraint{Text: "max percentTypical", Max: &spec.Bound{Ref: "percentTypical"}}},
 	{ID: 4, Name: "PercentTypical", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "[PercentMin]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PercentMin"}}}, Constraint: spec.Constraint{Text: "percentMin to percentMax", Min: &spec.Bound{Ref: "percentMin"}, Max: &spec.Bound{Ref: "percentMax"}}},
-	{ID: 5, Name: "FixedMax", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "max (2^62) - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"^\",\"lhs\":2,\"rhs\":62},\"rhs\":1}"}}},
+	{ID: 5, Name: "FixedMax", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "max (2^62) - 1", Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}, {Op: spec.BoundNumber, Num: 1}}}}}},
 	{ID: 6, Name: "FixedMin", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "[FixedMax]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "FixedMax"}}}, Constraint: spec.Constraint{Text: "max fixedMax", Max: &spec.Bound{Ref: "fixedMax"}}},
 	{ID: 7, Name: "FixedTypical", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "[FixedMin]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "FixedMin"}}}, Constraint: spec.Constraint{Text: "fixedMin to fixedMax", Min: &spec.Bound{Ref: "fixedMin"}, Max: &spec.Bound{Ref: "fixedMax"}}},
 }}
@@ -571,7 +571,7 @@ var Definition = &spec.Cluster{
 			Conformance:   spec.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
-			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}},
+			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}},
 			Default:       spec.NullDefault{},
 			QuietInterval: time.Second,
 		},
@@ -581,7 +581,7 @@ var Definition = &spec.Cluster{
 			Conformance:   spec.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
-			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}},
+			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}},
 			Default:       spec.NullDefault{},
 			QuietInterval: time.Second,
 		},
@@ -591,7 +591,7 @@ var Definition = &spec.Cluster{
 			Conformance:   spec.Conformance{Text: "[ALTC]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ALTC"}}},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
-			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}},
+			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}},
 			Default:       spec.NullDefault{},
 			QuietInterval: time.Second,
 		},
@@ -601,7 +601,7 @@ var Definition = &spec.Cluster{
 			Conformance:   spec.Conformance{Text: "[ALTC]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ALTC"}}},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
-			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}},
+			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}},
 			Default:       spec.NullDefault{},
 			QuietInterval: time.Second,
 		},
@@ -611,7 +611,7 @@ var Definition = &spec.Cluster{
 			Conformance:   spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
-			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}},
+			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}},
 			QuietInterval: time.Second,
 		},
 		{
@@ -620,7 +620,7 @@ var Definition = &spec.Cluster{
 			Conformance:   spec.Conformance{Text: "[ALTC]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ALTC"}}},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
-			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}},
+			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}},
 			Default:       spec.NullDefault{},
 			QuietInterval: time.Second,
 		},
@@ -630,7 +630,7 @@ var Definition = &spec.Cluster{
 			Conformance:   spec.Conformance{Text: "[ALTC]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ALTC"}}},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
-			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}},
+			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}},
 			Default:       spec.NullDefault{},
 			QuietInterval: time.Second,
 		},
@@ -640,7 +640,7 @@ var Definition = &spec.Cluster{
 			Conformance:   spec.Conformance{Text: "[ALTC]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ALTC"}}},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
-			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}},
+			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}},
 			Default:       spec.NullDefault{},
 			QuietInterval: time.Second,
 		},
@@ -650,7 +650,7 @@ var Definition = &spec.Cluster{
 			Conformance:   spec.Conformance{Text: "[ALTC]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ALTC"}}},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
-			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}},
+			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}},
 			Default:       spec.NullDefault{},
 			QuietInterval: time.Second,
 		},
@@ -660,7 +660,7 @@ var Definition = &spec.Cluster{
 			Conformance:   spec.Conformance{Text: "[ALTC]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ALTC"}}},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
-			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}},
+			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}},
 			Default:       spec.NullDefault{},
 			QuietInterval: time.Second,
 		},
@@ -710,7 +710,7 @@ var Definition = &spec.Cluster{
 			Conformance:   spec.Conformance{Text: "[POLY]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "POLY"}}},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
-			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}},
+			Constraint:    spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}},
 			Default:       spec.NullDefault{},
 			QuietInterval: time.Second,
 		},

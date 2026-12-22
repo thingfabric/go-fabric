@@ -90,7 +90,7 @@ func (v *ElectricalGridConditionsStruct) DecodeTLV(n spec.Node) error {
 // ElectricalGridConditionsStructDef describes ElectricalGridConditionsStruct.
 var ElectricalGridConditionsStructDef = &spec.Struct{Name: "ElectricalGridConditionsStruct", Fields: []spec.Field{
 	{ID: 0, Name: "PeriodStart", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "PeriodEnd", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "min periodStart + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"reference\",\"name\":\"periodStart\"},\"rhs\":1}"}}},
+	{ID: 1, Name: "PeriodEnd", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "min periodStart + 1", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundAdd, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "periodStart"}, {Op: spec.BoundNumber, Num: 1}}}}}},
 	{ID: 2, Name: "GridCarbonIntensity", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 3, Name: "GridCarbonLevel", Type: spec.Type{Name: "ThreeLevelEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 4, Name: "LocalCarbonIntensity", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},

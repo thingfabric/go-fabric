@@ -100,7 +100,7 @@ func (v *HoldTimeLimitsStruct) DecodeTLV(n spec.Node) error {
 // HoldTimeLimitsStructDef describes HoldTimeLimitsStruct.
 var HoldTimeLimitsStructDef = &spec.Struct{Name: "HoldTimeLimitsStruct", Fields: []spec.Field{
 	{ID: 0, Name: "HoldTimeMin", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 1, Name: "HoldTimeMax", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min maxOf(holdTimeMin, 10)", Min: &spec.Bound{Expr: "{\"type\":\"maxOf\",\"args\":[{\"type\":\"reference\",\"name\":\"holdTimeMin\"},10]}"}}},
+	{ID: 1, Name: "HoldTimeMax", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min maxOf(holdTimeMin, 10)", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundMax, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "holdTimeMin"}, {Op: spec.BoundNumber, Num: 10}}}}}},
 	{ID: 2, Name: "HoldTimeDefault", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "holdTimeMin to holdTimeMax", Min: &spec.Bound{Ref: "holdTimeMin"}, Max: &spec.Bound{Ref: "holdTimeMax"}}},
 }}
 
@@ -224,7 +224,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Constraint:  spec.Constraint{Text: "holdTimeLimits.holdTimeMin to holdTimeLimits.holdTimeMax", Min: &spec.Bound{Expr: "{\"type\":\".\",\"lhs\":{\"type\":\"reference\",\"name\":\"holdTimeLimits\"},\"rhs\":{\"type\":\"reference\",\"name\":\"holdTimeMin\"}}"}, Max: &spec.Bound{Expr: "{\"type\":\".\",\"lhs\":{\"type\":\"reference\",\"name\":\"holdTimeLimits\"},\"rhs\":{\"type\":\"reference\",\"name\":\"holdTimeMax\"}}"}},
+			Constraint:  spec.Constraint{Text: "holdTimeLimits.holdTimeMin to holdTimeLimits.holdTimeMax", Min: &spec.Bound{Ref: "holdTimeLimits.holdTimeMin"}, Max: &spec.Bound{Ref: "holdTimeLimits.holdTimeMax"}},
 		},
 		{
 			ID: AttrHoldTimeLimits, Name: "HoldTimeLimits",
