@@ -469,10 +469,11 @@ func (s *ManagementServer) setActiveDataset(ctx context.Context, fields any) (an
 }
 
 // complete ends op with the port's err (OnSetActiveDone, OnSetPendingDone);
-// one the fail-safe's expiry took over is ignored. A successful activation
-// writes its breadcrumb; one the border router refused without a change
-// takes back the mark it set, and any other failure leaves it, since the
-// dataset may be partly applied. The attributes are read again before the
+// one the fail-safe's expiry took over is ignored. What an activation
+// leaves behind depends on its end: on success the breadcrumb, on a refusal
+// that changed nothing the mark as it was before, and on every other
+// failure the mark it set, so that the fail-safe's expiry reverts whatever
+// the border router took over. The attributes are read again before the
 // request is answered.
 func (s *ManagementServer) complete(ctx context.Context, op *operation, err error) {
 	status, rejected := driverStatus(err)
@@ -537,8 +538,7 @@ func (s *ManagementServer) OnFailSafeExpired(ctx context.Context) {
 
 // OnCommissioningComplete is the kCommissioningComplete event (:405-413):
 // the border router commits an uncommitted active dataset; a failure is
-// logged. While a revert runs the mark belongs to a fail-safe that expired,
-// and nothing is committed.
+// logged. It does nothing during a revert, which takes that dataset away.
 func (s *ManagementServer) OnCommissioningComplete(ctx context.Context) {
 	s.mu.Lock()
 	if !s.uncommitted || s.op != nil && s.op.kind == opRevert {

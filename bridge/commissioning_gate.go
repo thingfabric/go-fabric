@@ -61,6 +61,9 @@ type commissioningGate struct {
 	// counts as a failed attempt iff that window is still open
 	// ([Bridge.failSafeSessionsClosed]).
 	failSafeWindow atomic.Uint64
+	// failSafeTracked: the root's GeneralCommissioning reports its
+	// fail-safe contexts, so failSafeWindow 0 says none was open.
+	failSafeTracked atomic.Bool
 
 	// paseLockoutUntil / paseLockoutStreak implement the timed half of
 	// the brute-force cap: reaching [paseMaxErrors] refuses PASE until
@@ -75,15 +78,15 @@ type commissioningGate struct {
 	paseLockoutUntil  time.Time
 	paseLockoutStreak int
 
-	// preserveLockoutOnReset makes [Bridge.resetPaseFailures] keep an
-	// in-force lockout instead of clearing it. It is raised only while
-	// [Bridge.recordFailedAttempt] drives the cap's own RevokeWindow — that
-	// revoke runs the window's restore closure synchronously, which
-	// re-attaches the configured PASE acceptor and would otherwise clear
-	// the lockout microseconds after it was engaged (the guessing then
-	// continues at full rate). An operator-initiated fresh window open
-	// leaves the flag clear and still starts with a clean budget.
-	preserveLockoutOnReset atomic.Bool
+	// paseLockoutWindow is the generation of the window whose attempts
+	// engaged the lockout (0: before the first), and paseLockoutCloses
+	// says that the cap closes that window. The lockout ends when a window
+	// is opened after it ([commissioningGate.liftLocked]). Until then an
+	// acceptor attached by the handling of that close — the opener's
+	// restore, the node's own window coming back — keeps it: cleared
+	// there, the guessing would go on at full rate. Guarded by mu.
+	paseLockoutWindow uint64
+	paseLockoutCloses bool
 
 	// paseClosing names the PASE sessions whose close the bridge has
 	// scheduled and not yet run ([Bridge.paseSessionsCloser]): they are
@@ -112,8 +115,9 @@ func (g *commissioningGate) attemptWin() *CommissioningWindow { return g.attempt
 
 // countAttempt counts one failed commissioning attempt for the window open
 // now — the count starts again at the first attempt after a window opened
-// — and returns the count ([Bridge.recordFailedAttempt]).
-func (g *commissioningGate) countAttempt() int32 {
+// — and returns the count with that window's generation
+// ([Bridge.recordFailedAttempt]).
+func (g *commissioningGate) countAttempt() (n int32, window uint64) {
 	g.failedAttemptsMu.Lock()
 	defer g.failedAttemptsMu.Unlock()
 	// The generation is read under failedAttemptsMu, so attempts racing a
@@ -129,15 +133,17 @@ func (g *commissioningGate) countAttempt() int32 {
 		g.failedAttemptsWindow = generation
 		g.failedAttempts.Store(0)
 	}
-	return g.failedAttempts.Add(1)
+	return g.failedAttempts.Add(1), generation
 }
 
 // engageLockout refuses PASE for a cooldown from now that doubles with each
 // lockout of the streak, up to [paseLockoutMaxCooldown], starts the count
-// over and returns the cooldown ([Bridge.engagePaseLockout]).
-func (g *commissioningGate) engageLockout(now time.Time) time.Duration {
+// over and returns the cooldown ([Bridge.engagePaseLockout]). window is the
+// generation the attempts were counted for.
+func (g *commissioningGate) engageLockout(now time.Time, window uint64) time.Duration {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	g.liftLocked()
 	g.paseLockoutStreak++
 	cooldown := paseLockoutCooldown
 	for range g.paseLockoutStreak - 1 {
@@ -148,39 +154,58 @@ func (g *commissioningGate) engageLockout(now time.Time) time.Duration {
 	}
 	cooldown = min(cooldown, paseLockoutMaxCooldown)
 	g.paseLockoutUntil = now.Add(cooldown)
+	g.paseLockoutWindow, g.paseLockoutCloses = window, false
+	if w := g.attemptWindow.Load(); w != nil {
+		current, open := w.windowGeneration()
+		g.paseLockoutCloses = open && current == window
+	}
 	g.failedAttempts.Store(0)
 	return cooldown
 }
 
-// lockoutUntil returns the end of the lockout, zero when none was engaged
-// ([Bridge.paseLockedOut]).
+// lockoutUntil returns the end of the lockout, zero when none is in force
+// or a window was opened since ([Bridge.paseLockedOut]).
 func (g *commissioningGate) lockoutUntil() time.Time {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	g.liftLocked()
 	return g.paseLockoutUntil
 }
 
 // clearCount starts the count of failed attempts over.
 func (g *commissioningGate) clearCount() { g.failedAttempts.Store(0) }
 
-// clearLockout clears the lockout and its streak unless an in-force lockout
-// is being preserved ([Bridge.resetPaseFailures]).
+// clearLockout clears the lockout and its streak for a fresh acceptor
+// ([Bridge.resetPaseFailures]), unless the cap closed a window for it and
+// none was opened since: that acceptor comes of the close.
 func (g *commissioningGate) clearLockout() {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	// An in-force lockout survives the internal restore the brute-force cap
-	// itself triggers (see [Bridge.recordFailedAttempt]): clearing it there
-	// would unlock PASE the instant it locked. Every other caller — a fresh
-	// operator-initiated window open — leaves preserveLockoutOnReset clear
-	// and gets a clean budget.
-	if !g.preserveLockoutOnReset.Load() {
-		g.paseLockoutUntil = time.Time{}
-		g.paseLockoutStreak = 0
+	g.liftLocked()
+	if !g.paseLockoutCloses {
+		g.endLockoutLocked()
 	}
 }
 
-// preserveLockout raises or lowers preserveLockoutOnReset.
-func (g *commissioningGate) preserveLockout(on bool) { g.preserveLockoutOnReset.Store(on) }
+// liftLocked ends the lockout once a window was opened after the one whose
+// attempts engaged it. The window the node brings back by itself after the
+// cap's close does not count ([CommissioningWindow.lastOpened]). Caller
+// holds mu; the window's lock is taken under it.
+func (g *commissioningGate) liftLocked() {
+	if g.paseLockoutUntil.IsZero() {
+		return
+	}
+	if w := g.attemptWindow.Load(); w != nil && w.lastOpened() > g.paseLockoutWindow {
+		g.endLockoutLocked()
+	}
+}
+
+// endLockoutLocked ends the lockout and its streak. Caller holds mu.
+func (g *commissioningGate) endLockoutLocked() {
+	g.paseLockoutUntil = time.Time{}
+	g.paseLockoutStreak = 0
+	g.paseLockoutWindow, g.paseLockoutCloses = 0, false
+}
 
 // trackFailSafe records the generation of the window open when a fail-safe
 // starts (none: 0), and forgets it when the server closes
@@ -188,6 +213,7 @@ func (g *commissioningGate) preserveLockout(on bool) { g.preserveLockoutOnReset.
 func (g *commissioningGate) trackFailSafe(started bool) {
 	var armedIn uint64
 	if started {
+		g.failSafeTracked.Store(true)
 		if w := g.attemptWindow.Load(); w != nil {
 			if generation, open := w.windowGeneration(); open {
 				armedIn = generation
@@ -195,6 +221,15 @@ func (g *commissioningGate) trackFailSafe(started bool) {
 		}
 	}
 	g.failSafeWindow.Store(armedIn)
+}
+
+// endsWithCommissioning reports whether a CommissioningComplete ends the
+// window open now. While a fail-safe is armed no administrator opens a window, so
+// an administrator's window other than the one the completed fail-safe was
+// armed in opened after that fail-safe ended: it is not this
+// commissioning's and stays ([commissioningSessions.EndCommissioning]).
+func (g *commissioningGate) endsWithCommissioning(own bool, generation uint64) bool {
+	return own || !g.failSafeTracked.Load() || generation == g.failSafeWindow.Load()
 }
 
 // failSafeEndCounts takes the record of the fail-safe in force and reports

@@ -20,6 +20,12 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
+// sensorListeners is how many callbacks a started bridge holds on the
+// source of one bridged measurement endpoint: the endpoint's own
+// ([Bridge.rewireMeasurementListeners]) and the one of the cluster server
+// that hands its source's notifier on.
+const sensorListeners = 2
+
 // countingSensor is a temperature source that counts the callbacks the
 // bridge has registered with it and not unregistered. Its server reads it
 // on every read and registers no callback of its own but hands the bridge's
@@ -75,8 +81,8 @@ func TestStartDuringStopIsRefused(t *testing.T) {
 			}}}})
 		})
 		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
-		if got := src.live.Load(); got == 0 {
-			t.Fatal("no listener on the started bridge")
+		if got := src.live.Load(); got != sensorListeners {
+			t.Fatalf("%d listeners on the started bridge, want %d", got, sensorListeners)
 		}
 
 		// A handler in flight: Stop waits for it.

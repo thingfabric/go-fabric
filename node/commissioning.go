@@ -153,7 +153,7 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 
 	// No PaseSessionCloser: the bridge closes the PASE sessions of the
 	// registry by itself, each by id once it is idle (F-b25ed960-56).
-	window.SetPaseVerifierInstaller(h)
+	bridgeseam.Of(h.br).SetVerifierInstaller(h.installVerifier)
 	// The facade's callback is the window's first: the window is not yet
 	// reachable by a host ([Node.Bridge] hands it out after New), so every
 	// host callback registers after it, runs after it and cannot remove it
@@ -176,7 +176,7 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 			// own window with the configured credentials comes back, as at
 			// start. After the observer saw the close, so the host sees
 			// close, then open.
-			h.reopenIfDecommissioned(ctx, st) //nolint:contextcheck // as above
+			h.reopenIfDecommissioned(ctx, st, window.Snapshot().CloseReason == bridge.WindowClosedFailedAttempts) //nolint:contextcheck // as above
 		}
 	})
 	return nil
@@ -223,6 +223,7 @@ func (h *commissioningHost) settleAcceptor(window *bridge.CommissioningWindow) (
 		// A later transition ran first and settled this state.
 		return false
 	}
+	restarted := st.Generation != h.settled.Generation
 	h.settled = st
 	prev, own := h.active, h.paseOfLocked(st.Generation)
 	h.opening = slices.DeleteFunc(h.opening, func(p *windowPASE) bool { return p == own })
@@ -245,8 +246,12 @@ func (h *commissioningHost) settleAcceptor(window *bridge.CommissioningWindow) (
 		// configured passcode — matter.js allowBasicCommissioning builds
 		// the PASE server from the node's own passcode
 		// (DeviceCommissioner.ts:129-136 at db91886c).
-		h.renewSalt(st.OpenedAt)
-		h.setAcceptor(h.baseline)
+		// Attached once per window: a change of the open window (its
+		// administrator's fabric removed) leaves a pairing in progress.
+		if restarted || h.acceptor != h.baseline {
+			h.renewSalt(st.OpenedAt)
+			h.setAcceptor(h.baseline)
+		}
 	case st.Open && !st.SuppliedVerifier:
 		// A window the host opened on the bridge itself
 		// ([bridge.CommissioningWindowOpener]), whose acceptor is the
@@ -423,7 +428,7 @@ func (h *commissioningHost) openBasic(ctx context.Context, vc *spake2.VerifierCo
 		h.installMu.Unlock()
 		return ErrStopped
 	}
-	b.provider = h.newWindowProvider(vc, iterations, salt) //nolint:contextcheck // the provider outlives this call; the adapters it builds carry no ctx of their own (as InstallVerifier's)
+	b.provider = h.newWindowProvider(vc, iterations, salt) //nolint:contextcheck // the provider outlives this call; the adapters it builds carry no ctx of their own (as installVerifier's)
 	h.opening = append(h.opening, b)
 	h.installMu.Unlock()
 	defer func() {
@@ -593,8 +598,13 @@ func (h *commissioningHost) renewSalt(openedAt time.Time) {
 }
 
 // setAcceptor attaches p as the bridge's PASE acceptor (nil: none);
-// installMu is held.
+// installMu is held. The pairing of the acceptor before it ends: its state
+// goes and the session id staked for it returns, so a Pake3 of it still in
+// its handler establishes no session.
 func (h *commissioningHost) setAcceptor(p *bridge.PerExchangePaseProvider) {
+	if prev := h.acceptor; prev != nil {
+		defer prev.Reset()
+	}
 	h.acceptor = p
 	if p == nil {
 		h.br.AttachPaseHandlerProvider(nil)
@@ -607,8 +617,9 @@ func (h *commissioningHost) setAcceptor(p *bridge.PerExchangePaseProvider) {
 // gone and no window is open (a rolled-back first commissioning leaves the
 // node's own window open, which keeps its timer). With
 // [Commissioning].WindowOnDemand it opens nothing: the window is the
-// host's to open.
-func (h *commissioningHost) reopenIfDecommissioned(ctx context.Context, st store.Fabrics) {
+// host's to open. afterAttemptCap: the window it follows closed at the
+// failed-attempt limit, whose lockout the reopened one does not lift.
+func (h *commissioningHost) reopenIfDecommissioned(ctx context.Context, st store.Fabrics, afterAttemptCap bool) {
 	if h.onDemand {
 		return
 	}
@@ -619,14 +630,29 @@ func (h *commissioningHost) reopenIfDecommissioned(ctx context.Context, st store
 	if recs, err := st.ListFabrics(ctx); err != nil || len(recs) > 0 {
 		return
 	}
-	if err := win.OpenOwnWindow(ctx, 0); err != nil {
+	open := func() error { return win.OpenOwnWindow(ctx, 0) }
+	if afterAttemptCap {
+		open = func() error { return bridgeseam.Of(h.br).ReopenOwnWindow(ctx) }
+	}
+	if err := open(); err != nil {
 		h.logger.WarnContext(ctx, "commissioning.own_window", slog.Any("err", err))
 	}
 }
 
-// InstallVerifier implements [bridge.PaseVerifierInstaller]: for the
-// window's lifetime, PASE runs against the commissioner's verifier.
-func (h *commissioningHost) InstallVerifier(verifier []byte, iterations uint32, salt []byte) (func(), error) {
+// installVerifier is the window's installer of an administrator's PASE
+// verifier (bridgeseam.Bridge.SetVerifierInstaller): for the lifetime of
+// the window generation names, PASE runs against it. The administrator's
+// open runs the installer after it let go of the window, so another
+// administrator may have replaced it: a verifier whose window is not the
+// open one is not installed, and the acceptor attached now stays. matter.js
+// sets the PASE server and opens its window in one step
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:249-250 at
+// effbe2151).
+//
+// The window's end needs nothing of the returned restore but the log: the
+// acceptor goes with the transition ([commissioningHost.settleAcceptor]),
+// which knows whose acceptor is attached.
+func (h *commissioningHost) installVerifier(generation uint64, verifier []byte, iterations uint32, salt []byte) (func(), error) {
 	const want = spake2.VerifierW0Size + spake2.VerifierLSize // 97 bytes, Matter §3.10.5
 	if len(verifier) != want {
 		return nil, fmt.Errorf("node: PAKE passcode verifier is %d bytes, want %d", len(verifier), want)
@@ -640,42 +666,26 @@ func (h *commissioningHost) InstallVerifier(verifier []byte, iterations uint32, 
 	if h.stopped {
 		return nil, ErrStopped
 	}
-	window := h.br.CommissioningWindow()
-	st := window.Snapshot()
-	if !st.SuppliedVerifier {
+	st := h.br.CommissioningWindow().Snapshot()
+	if !st.SuppliedVerifier || st.Generation != generation {
 		// The window was closed since it opened — revoked, or its time
 		// ran out: nothing is installed for a closed window, and nothing
 		// is left to restore.
 		return func() {}, nil
 	}
 	p := &windowPASE{provider: h.newWindowProvider(vc, iterations, salt)}
-	p.generation.Store(st.Generation)
+	p.generation.Store(generation)
 	if h.active != nil {
 		h.active.provider.Stop()
 	}
 	h.active = p
 	h.setAcceptor(p.provider)
 	h.logger.Info("pase.window.verifier_installed", slog.Int("iterations", int(iterations)))
-	return func() { h.endVerifier(window, p) }, nil
-}
-
-// endVerifier ends p with its window: the acceptor follows the window as
-// it is now, as after any transition, and p goes even if the window that is
-// open is another's.
-func (h *commissioningHost) endVerifier(window *bridge.CommissioningWindow, p *windowPASE) {
-	h.settleAcceptor(window)
-	h.installMu.Lock()
-	defer h.installMu.Unlock()
-	if h.active == p {
-		h.active = nil
-		h.setAcceptor(nil)
-	}
-	p.provider.Stop()
-	h.logger.Info("pase.window.verifier_restored")
+	return func() { h.logger.Info("pase.window.verifier_restored") }, nil
 }
 
 // newWindowProvider is a running PASE acceptor over vc for one window: the
-// one an administrator's verifier (InstallVerifier) and
+// one an administrator's verifier (installVerifier) and
 // [Node.OpenBasicWindow]'s credentials get. installMu is held, and the node
 // has not stopped: none starts its reaper on a stopped node (review II,
 // R2-P2-stop-02).

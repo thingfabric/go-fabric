@@ -69,7 +69,11 @@ const (
 // A claim taken begins the handshake's span (matter.pase, concept v16 §E),
 // held with the claim; the span of a claim that ran out ends failed.
 func (b *Bridge) claimPase(key HandshakeKey) paseClaim {
-	claim, expired, held, old := b.sc.claimPase(key, b.clk().Now())
+	var window uint64
+	if w := b.gate.attemptWin(); w != nil {
+		window, _ = w.windowGeneration()
+	}
+	claim, expired, held, old := b.sc.claimPase(key, b.clk().Now(), window)
 	if claim != paseClaimTaken {
 		return claim
 	}

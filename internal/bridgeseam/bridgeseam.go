@@ -71,6 +71,16 @@ type Bridge interface {
 	// window's lock where it opens: opened stores it and returns. A window
 	// is attached (the node facade attaches one at construction).
 	OpenOwnWindow(ctx context.Context, timeout time.Duration, opened func(generation uint64)) error
+	// ReopenOwnWindow is the attached commissioning window's
+	// OpenOwnWindow for the default time that leaves a PASE lockout in
+	// force: the node brings its window back after too many failed
+	// attempts closed another one.
+	ReopenOwnWindow(ctx context.Context) error
+	// SetVerifierInstaller is the attached commissioning window's
+	// SetPaseVerifierInstaller with an installer that is told the
+	// generation of the window a verifier is for, nil for none. A window
+	// is attached.
+	SetVerifierInstaller(install func(generation uint64, verifier []byte, iterations uint32, salt []byte) (restore func(), err error))
 	// CommissionableInstance is the instance name of the commissionable
 	// record the bridge published, "" for none.
 	CommissionableInstance() string

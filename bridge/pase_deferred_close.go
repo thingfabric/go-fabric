@@ -82,7 +82,13 @@ type paseDeferredClose struct {
 // ([Bridge.enterSessionTurn]); a caller outside the receive path is held
 // the same way.
 func (b *Bridge) closePASESessionsOnRevoke(ctx context.Context) {
-	ids := b.markPASECloses(b.listPASESessions())
+	b.revokePASESessions(ctx, b.listPASESessions())
+}
+
+// revokePASESessions is [Bridge.closePASESessionsOnRevoke] for the PASE
+// sessions ids.
+func (b *Bridge) revokePASESessions(ctx context.Context, ids []datatype.SessionID) {
+	ids = b.markPASECloses(ids)
 	if len(ids) == 0 {
 		return
 	}

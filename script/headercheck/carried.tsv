@@ -1,7 +1,6 @@
 # path	source	source file
 binding/manager.go	matter.js	packages/node/src/behaviors/binding/BindingManager.ts
 binding/resolve.go	matter.js	packages/node/src/behaviors/binding/BindingManager.ts
-bridge/commissioning_window.go	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts
 bridge/handshake_retransmit_parity_matterjs_test.go	matter.js	packages/protocol/src/session/case/CaseServer.ts
 bridge/ota_provider_link.go	matter.js	packages/protocol/src/protocol/MessageExchange.ts
 bridge/outbound_reliable_unsecured_bound_test.go	matter.js	packages/protocol/src/session/SessionIntervals.ts

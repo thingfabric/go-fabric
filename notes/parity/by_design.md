@@ -122,7 +122,7 @@ unit removes the line with the row.
 | BD-chip-WiFiNetworkManagement-RulesInServer | `WiFiNetworkManagementServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/wi-fi-network-management/WiFiNetworkManagementServer.ts` | `"export class WiFiNetworkManagementServer extends WiFiNetworkManagementBehavior {}"` | connectedhomeip `src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.cpp` at `6170af84` (`ClearNetworkCredentials` :62, `SetNetworkCredentials` :74, `ReadAttribute` :105, `InvokeCommand` :123) | no |
 | BD-chip-WiFiNetworkCommissioningServer | `NetworkCommissioningServer.ts:18` is the generated empty subclass (absence: the class line, 18 lines in all) | `packages/node/src/behaviors/network-commissioning/NetworkCommissioningServer.ts` | `"export class NetworkCommissioningServer extends NetworkCommissioningBehavior {}"` | connectedhomeip `src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp` at `6170af84` (the handlers, `Init` :200-214, `OnNetworkingStatusChange` :283-307, `OnCommissioningComplete` :984-990), `src/platform/Linux/NetworkCommissioningWiFiDriver.cpp` (`Init` :77-128, `CommitConfiguration` :135-167) | no |
 | BD-chip-ThreadNetworkDirectory-RulesInServer | `ThreadNetworkDirectoryServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/thread-network-directory/ThreadNetworkDirectoryServer.ts` | `"export class ThreadNetworkDirectoryServer extends ThreadNetworkDirectoryBehavior {}"` | connectedhomeip `src/app/clusters/thread-network-directory-server/ThreadNetworkDirectoryCluster.cpp` at `6170af84` (`WritePreferredExtendedPanId` :139, `ReadThreadNetworks` :153, `HandleAddNetworkRequest` :214, `HandleRemoveNetworkRequest` :278, `HandleOperationalDatasetRequest` :309; `ThreadNetworkDirectoryStorage.h`) | no |
-| BD-Thread-TBRM-ChipLogic | `ThreadBorderRouterManagementServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/thread-border-router-management/ThreadBorderRouterManagementServer.ts` | `"export class ThreadBorderRouterManagementServer extends ThreadBorderRouterManagementBehavior {}"` | connectedhomeip `src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp` at `043d5633` (`StatusForDriverError` :38, `HandleGetDataset` :213, `HandleSetActiveDataset` :238, `HandleSetPendingDataset` :268, `OnFailSafeExpired` :381, `OnCommissioningComplete` :405), tests `tests/TestThreadBorderRouterManagementClusterNew.cpp` | no |
+| BD-Thread-TBRM-ChipLogic | `ThreadBorderRouterManagementServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/thread-border-router-management/ThreadBorderRouterManagementServer.ts` | `"export class ThreadBorderRouterManagementServer extends ThreadBorderRouterManagementBehavior {}"` | connectedhomeip `src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp` at `043d5633` (`StatusForDriverError` :38, `HandleGetDataset` :215, `HandleSetActiveDataset` :239, `HandleSetPendingDataset` :268, `OnFailSafeExpired` :381, `OnCommissioningComplete` :406), tests `tests/TestThreadBorderRouterManagementClusterNew.cpp` | no |
 | BD-Thread-TBRM-ChipLogic | `ThreadBorderRouterManagementServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/thread-border-router-management/ThreadBorderRouterManagementServer.ts` | `"export class ThreadBorderRouterManagementServer extends ThreadBorderRouterManagementBehavior {}"` | this module's own, ahead of connectedhomeip (review II, R3-fsm-3350, owner decision 545): the activation flag moves to *not configured* only through an activation of this delegate, and a clear that succeeded returns it (`thread/otbr/borderrouter.go`). chip marker: `src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp:186-212` at `6170af84` — `CommitActiveDataset` saves `IsThreadAttached()` (`:188`) at every CommissioningComplete (`ThreadBorderRouterManagementCluster.cpp:319-322`), `RevertActiveDataset` reverts on the flag (`:201-207`) and saves it `false` again (`:208`); matter.js has no server logic (the row above). Review II, run 4 (R4-fsm-4302, R4-fsm-4303), as corrected in run 5 (R5-fsm-5401): an activation the border router refuses with a 4xx takes only itself off the uncommitted activations, which are counted one by one, and a clear returns the flag only when no activation started while it ran; chip marker `GenericThreadBorderRouterDelegate.cpp:131`, `:136-140` at `6170af84` (the flag saved `false` before the attach and left on every error) | no |
 | BD-Thread-TND-FromBorderRouter | `ThreadNetworkDiagnosticsServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/thread-network-diagnostics/ThreadNetworkDiagnosticsServer.ts` | `"export class ThreadNetworkDiagnosticsServer extends ThreadNetworkDiagnosticsBehavior {}"` | connectedhomeip `src/app/clusters/thread-network-diagnostics-server/DirectThreadNetworkDiagnosticsProvider.cpp` at `6170af84` (`ReadAttribute` :59, the unconfigured nulls :65-92, `RoutingRole` :104-145, OverrunCount :178-182, the tables :184-293, the counts :325-571, the dataset attributes :577-689, `ResetCounts` :735-738), `ThreadNetworkDiagnosticsCluster.cpp` | no |
 | BD-Thread-NetComm-ThreadVariant | `NetworkCommissioningServer.ts:18` is the empty subclass: no network-type branch, no Thread logic (absence: the class line, 18 lines in all) | `packages/node/src/behaviors/network-commissioning/NetworkCommissioningServer.ts` | `"export class NetworkCommissioningServer extends NetworkCommissioningBehavior {}"` | connectedhomeip `src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp` at `6170af84` (the Thread paths: `HandleScanNetworks` :349-367, `HandleAddOrUpdateThreadNetwork` :561-587, `OnFinished` :904-928, `ReadAttribute` :1102-1108) over `src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp` | yes |
@@ -9753,7 +9753,8 @@ pin.
 This module closes the window at the same cap (`paseMaxErrors` = 20) and in
 addition refuses PASE for a timed cooldown, 15 minutes doubling up to 4 hours
 (`paseLockoutCooldown`, `paseLockoutMaxCooldown`, `bridge/securechannel.go`);
-opening a commissioning window clears it.
+opening a commissioning window clears it, except the own window the node brings
+back by itself after the cap closed a basic one.
 
 Ahead of matter.js (register row `BD-Matter-PASE-TimedLockout`). Reason: an
 uncommissioned daemon answers PASE from its configured passcode with no window
@@ -9770,22 +9771,22 @@ RevokeCommissioning whose fail-safe end is the twentieth engages it too and
 still answers success, as matter.js's does
 (`packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:137-158`
 at `db91886c`). The count restarts with every window open
-(`DeviceCommissioner.ts:289-299`); the lockout ends with its cooldown or a
-freshly attached acceptor. PASE failures with no window open are counted as
+(`DeviceCommissioner.ts:289-299`); the lockout ends with its cooldown, a
+window opened after the one it closed, or, when it closed none, a freshly
+attached acceptor. PASE failures with no window open are counted as
 well — matter.js has no PASE commissioner then (`:323-327`). A fail-safe
 armed with no window open is not counted (owner decision O-5, 375; `:162`,
 `:170-172`), nor one that outlives its window (`:181-184`).
 The count is one counter attributed by the window's generation, which
 advances with every open (`bridge/commissioning_window.go`, `OpenOwnWindow`
 and `OpenWindow`): the first attempt recorded after an open starts it at 0
-(`recordFailedAttempt`). A PASE failure carries no window of its own, so the
-failure of a pairing whose window was replaced while it ran — its Pake step
-still in its handler at the change, or its claim running out under a host
-that keeps its acceptor across the change — counts for the new window, at
-most one per change, where matter.js drops it (the handler is bound to the
-window it was set for, `DeviceCommissioner.ts:249-251`, and
-`#countFailedAttempt` returns when `this.#window !== window`, `:182-184`);
-stricter than matter.js, kept. Pinned by
+(`recordFailedAttempt`). A new acceptor ends the pairing in progress, its Pake
+step still in its handler included, and that pairing counts no more, as in
+matter.js (the handler is bound to the window it was set for,
+`DeviceCommissioner.ts:249-251`, and `#countFailedAttempt` returns when
+`this.#window !== window`, `:182-184`). Under a host that keeps its acceptor
+across the change, the old pairing's claim running out counts for the new
+window, at most one per change; stricter than matter.js, kept. Pinned by
 `TestPaseFailureOfAReplacedWindowWithoutReattach`,
 `TestPaseFailureOfAReplacedWindowAfterReattach` and
 `TestPaseFailureOfAReplacedWindowInFlight`.
@@ -9795,6 +9796,26 @@ with a GeneralCommissioning server of its own has the PASE half only. Pinned by 
 `TestBridge_PaseLockoutBacksOffOnRepeatedCaps` and
 `TestBridge_PaseLockoutClosesOnlyTheWindow`. Retire when matter.js keeps
 PASE refused beyond the window.
+
+### BD-Matter-PaseSessionOfAClosedWindow — a pairing whose window closes during its last message leaves no session
+
+matter.js's PASE server aborts the pairing in progress when it closes
+(`packages/protocol/src/session/pase/PaseServer.ts:231-234` at `effbe2151`),
+which ends the wait for the peer's next message. A pairing that has read its
+Pake3 goes on: it creates the session (`:184-202`), also after a
+RevokeCommissioning that looked for a PASE session first
+(`packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:145-148`).
+Here that session is closed and the fail-safe it armed ends, whichever of the
+two comes first: when the acceptor went while the Pake3 was handled, as soon
+as its handler returns (`bridge/pase_step.go`, `inPaseStep`); when the pairing
+completed after the revoke closed the open PASE sessions, once the window is
+closed (`closePASESessionOfWindow`). The commissioner gets no success report.
+A session established before the window closed by its timer, by the host or by
+CommissioningComplete is not touched. Stricter than matter.js, and the same to
+a commissioner whose pairing succeeded or never got that far. Reason: a PASE
+session carries the commissioning channel's Administer access, and the revoke
+answers that it is gone. Pinned by `bridge:TestLateSessionGoesWithItsWindow`.
+Retire when matter.js closes the session of such a pairing.
 
 ### BD-Matter-Shutdown-CloseSessionKept — the node's shutdown tells each peer with a CloseSession, where matter.js ends its sessions without one
 

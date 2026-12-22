@@ -436,7 +436,7 @@ const citecheckDriftRatchet = 362
 // matter.js's catch re-ranged at effbe2151 with the behaviour it explains.
 // 4899 with the provenance unit: port statements name their source file
 // without a line where they had cited it at db91886c.
-const citecheckOffPinRatchet = 4899
+const citecheckOffPinRatchet = 4896
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -9,6 +9,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -70,6 +71,10 @@ type FailSafeExpirer interface {
 //
 // When no installer is wired (Basic Commissioning Window, or no verifier
 // supplied), OpenWindow leaves the configured acceptor in place.
+//
+// The window may close, and another may open with a verifier of its own,
+// while InstallVerifier runs. OpenWindow then calls the restore closure at
+// once, so a restore leaves an acceptor installed after its own alone.
 type PaseVerifierInstaller interface {
 	// InstallVerifier installs a window-lifetime PASE acceptor from the
 	// 97-byte Matter PAKE passcode verifier (w0 || L) plus the PBKDF
@@ -177,6 +182,9 @@ type CommissioningWindow struct {
 	// ([core.OpenWindowParams].JointFabric), advertised CM=3.
 	jointFabric bool
 
+	// openedLast is generation as the last deliberate open left it
+	// ([CommissioningWindow.lastOpened]).
+	openedLast uint64
 	// closeTimer fires when the window expires so the bridge auto-
 	// reverts to "no PASE acceptor". Cancelled when RevokeWindow
 	// closes the window early.
@@ -228,11 +236,17 @@ type CommissioningWindow struct {
 	// sessions' peers with a CloseSession and before it closes them
 	// itself. Set by [Bridge.AttachCommissioningWindow].
 	sessionOwner func(ctx context.Context)
+	// lateSession, when non-nil, closes the PASE session that bridge
+	// established after sessionOwner ran, if it came from the window
+	// generation names or an earlier one, and reports whether there was
+	// one. RevokeWindow calls it once the window is closed.
+	lateSession func(ctx context.Context, generation uint64) bool
 
-	// paseVerifierInstaller, when non-nil, installs a window-lifetime PASE
+	// installVerifier, when non-nil, installs a window-lifetime PASE
 	// acceptor from a commissioner-supplied PAKE verifier on the Enhanced
-	// Commissioning Window path (see [PaseVerifierInstaller]).
-	paseVerifierInstaller PaseVerifierInstaller
+	// Commissioning Window path: a host's [PaseVerifierInstaller], or the
+	// node's own, which is told the window the verifier is for.
+	installVerifier verifierInstall
 
 	// running counts the transitions whose hooks have not finished:
 	// taken where the state changes (transitionHooks, under mu), given back
@@ -297,10 +311,10 @@ func (w *CommissioningWindow) SetPaseSessionCloser(c PaseSessionCloser) {
 }
 
 // setSessionOwner wires (or clears, when nil) the bridge's own close of
-// its PASE sessions; see the sessionOwner field.
-func (w *CommissioningWindow) setSessionOwner(closePASE func(ctx context.Context)) {
+// its PASE sessions; see the sessionOwner and lateSession fields.
+func (w *CommissioningWindow) setSessionOwner(closePASE func(ctx context.Context), closeLate func(ctx context.Context, generation uint64) bool) {
 	w.mu.Lock()
-	w.sessionOwner = closePASE
+	w.sessionOwner, w.lateSession = closePASE, closeLate
 	w.mu.Unlock()
 }
 
@@ -309,8 +323,26 @@ func (w *CommissioningWindow) setSessionOwner(closePASE func(ctx context.Context
 // PAKE verifier on the Enhanced Commissioning Window path (see
 // [PaseVerifierInstaller]). Safe to call concurrently with [OpenWindow].
 func (w *CommissioningWindow) SetPaseVerifierInstaller(i PaseVerifierInstaller) {
+	if i == nil {
+		w.setVerifierInstall(nil)
+		return
+	}
+	w.setVerifierInstall(func(_ uint64, verifier []byte, iterations uint32, salt []byte) (func(), error) {
+		return i.InstallVerifier(verifier, iterations, salt)
+	})
+}
+
+// verifierInstall installs the PASE acceptor of the window generation
+// names ([WindowState].Generation) from an administrator's verifier, and
+// returns what ends it with that window ([PaseVerifierInstaller]).
+type verifierInstall func(generation uint64, verifier []byte, iterations uint32, salt []byte) (restore func(), err error)
+
+// setVerifierInstall sets the window's installer, nil for none: a host's
+// ([CommissioningWindow.SetPaseVerifierInstaller]) or the node's
+// (internal/bridgeseam).
+func (w *CommissioningWindow) setVerifierInstall(install verifierInstall) {
 	w.mu.Lock()
-	w.paseVerifierInstaller = i
+	w.installVerifier = install
 	w.mu.Unlock()
 }
 
@@ -656,7 +688,15 @@ func (w *CommissioningWindow) blockedLocked() error {
 // packages/node/src/behavior/system/commissioning/CommissioningServer.ts
 // enterCommissionableMode.
 func (w *CommissioningWindow) OpenOwnWindow(ctx context.Context, timeout time.Duration) error {
-	return w.openOwnWindow(ctx, timeout, nil)
+	return w.openOwnWindow(ctx, timeout, false, nil)
+}
+
+// lastOpened is the generation of the window opened last, the ones the
+// node brought back by itself after the attempt cap left out; 0 for none.
+func (w *CommissioningWindow) lastOpened() uint64 {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	return w.openedLast
 }
 
 // openOwnWindow is [CommissioningWindow.OpenOwnWindow] that hands opened,
@@ -664,8 +704,10 @@ func (w *CommissioningWindow) OpenOwnWindow(ctx context.Context, timeout time.Du
 // window opens: whoever reads that generation from the window afterwards
 // finds what opened recorded for it. The node binds a basic window's
 // credentials to its window with it (internal/bridgeseam). opened takes no
-// lock and calls nothing of the window.
-func (w *CommissioningWindow) openOwnWindow(ctx context.Context, timeout time.Duration, opened func(generation uint64)) error {
+// lock and calls nothing of the window. keepLockout: the node brings its
+// window back after the attempt cap closed another one, which leaves the
+// lockout of those attempts in force.
+func (w *CommissioningWindow) openOwnWindow(ctx context.Context, timeout time.Duration, keepLockout bool, opened func(generation uint64)) error {
 	if err := w.openRefusedEarly(); err != nil {
 		return err
 	}
@@ -698,12 +740,16 @@ func (w *CommissioningWindow) openOwnWindow(ctx context.Context, timeout time.Du
 		return ErrAdministratorWindowOpen
 	}
 	if w.closeTimer != nil {
-		// A window the node restarts is replaced without closing it.
+		// A restart: the old timer must not close the new window, and no
+		// close is reported.
 		w.closeTimer.Stop()
 	}
 	w.open = true
 	w.own = true
 	w.generation++
+	if !keepLockout {
+		w.openedLast = w.generation
+	}
 	if opened != nil {
 		opened(w.generation)
 	}
@@ -871,8 +917,15 @@ func (w *CommissioningWindow) currentWindowLocked() core.WindowStatusSnapshot {
 // commissioner's ArmFailSafe or the 60 s arm of its PASE session
 // (core.FailSafeControl.ArmOnPaseSession) does, as in matter.js.
 func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWindowParams) error {
+	_, err := w.openWindow(ctx, params)
+	return err
+}
+
+// openWindow is [CommissioningWindow.OpenWindow] that names the window it
+// opened, for a caller with something left to do to that window alone.
+func (w *CommissioningWindow) openWindow(ctx context.Context, params core.OpenWindowParams) (generation uint64, err error) {
 	if err := w.openRefusedEarly(); err != nil {
-		return err
+		return 0, err
 	}
 	// Reject if a FailSafe from a prior commissioning session is still
 	// armed. Opening a window while another commissioner's FailSafe is
@@ -883,13 +936,13 @@ func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWi
 	checker := w.failSafeChecker
 	w.mu.RUnlock()
 	if checker == nil || checker.FailSafeArmed() {
-		return core.ErrAdmCommBusy
+		return 0, core.ErrAdmCommBusy
 	}
 
 	w.mu.Lock()
 	if err := w.adminOpenRefusedLocked(); err != nil {
 		w.mu.Unlock()
-		return err
+		return 0, err
 	}
 	maxTimeout := uint32(commissioningWindowMaxSec)
 	if params.IsUncommissioned {
@@ -912,7 +965,7 @@ func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWi
 	}
 	if uint32(params.CommissioningTimeoutSeconds) < 180 || uint32(params.CommissioningTimeoutSeconds) > maxTimeout {
 		w.mu.Unlock()
-		return ErrCommissioningWindowDurationInvalid
+		return 0, ErrCommissioningWindowDurationInvalid
 	}
 	var replaced func()
 	if w.open {
@@ -926,6 +979,7 @@ func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWi
 	}
 	w.open = true
 	w.generation++
+	w.openedLast = w.generation
 	w.discriminator = params.Discriminator
 	w.durationSec = params.CommissioningTimeoutSeconds
 	w.openedAt = w.clock.Load().Now()
@@ -959,7 +1013,7 @@ func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWi
 		runClose(closeHook, restore)
 	})
 	w.closeTimer = timer
-	generation := w.generation
+	generation = w.generation
 	w.mu.Unlock()
 	// The open's transition is given back however OpenWindow leaves: by its
 	// hooks when they run, and otherwise here — after a failed install's
@@ -975,18 +1029,21 @@ func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWi
 		replaced()
 	}
 	if err := w.installSuppliedVerifier(ctx, params, generation); err != nil {
-		return err
+		return 0, err
 	}
 
 	hookRan = true
 	hook()
-	return nil
+	return generation, nil
 }
 
 // installSuppliedVerifier is OpenWindow's install of the window's PASE
 // acceptor when an administrator supplied a verifier; a failed install
 // revokes the window and returns the error. generation names the window
-// the verifier is for.
+// the verifier is for; when it is no longer the open one — revoked or run
+// out since, another administrator's possibly open in its place — nothing
+// is installed or revoked, and the open answers as if its window closed
+// right after.
 func (w *CommissioningWindow) installSuppliedVerifier(ctx context.Context, params core.OpenWindowParams, generation uint64) error {
 	// Enhanced Commissioning Window: install a PASE acceptor built from the
 	// commissioner-supplied PAKE verifier for the window lifetime, so PASE
@@ -996,14 +1053,14 @@ func (w *CommissioningWindow) installSuppliedVerifier(ctx context.Context, param
 	// PaseServer.fromVerificationValue. The install happens before OpenWindow
 	// returns — the cluster InvokeResponse, and therefore the commissioner's
 	// first PASE datagram, come after — and the configured acceptor is
-	// restored on close via setRestore (both the timer and RevokeWindow fire
+	// restored on close via setRestoreOf (both the timer and RevokeWindow fire
 	// w.restore). Basic windows and the REST/local passcode path carry no
 	// verifier and keep the configured acceptor untouched.
 	w.mu.RLock()
-	installer := w.paseVerifierInstaller
+	install, current := w.installVerifier, w.open && w.generation == generation
 	w.mu.RUnlock()
-	if installer != nil && !params.IsBasicWindow && len(params.PAKEPasscodeVerifier) > 0 {
-		restore, err := installer.InstallVerifier(params.PAKEPasscodeVerifier, params.Iterations, params.Salt)
+	if install != nil && current && !params.IsBasicWindow && len(params.PAKEPasscodeVerifier) > 0 {
+		restore, err := install(generation, params.PAKEPasscodeVerifier, params.Iterations, params.Salt)
 		if err != nil {
 			// The open's hooks are not run; its transition is given back
 			// once the revoke below returned (the deferred give-back).
@@ -1015,7 +1072,7 @@ func (w *CommissioningWindow) installSuppliedVerifier(ctx context.Context, param
 			// w.mu — is closed by the revoke, as an administrator's
 			// RevokeCommissioning closes it; nobody gains a session the
 			// failed open promised (review II, N-noc-5).
-			_ = w.revokeWindow(ctx, WindowClosedOpenFailed)
+			_ = w.revokeFailedOpen(ctx, generation)
 			return fmt.Errorf("install PASE verifier: %w", err)
 		}
 		if !w.setRestoreOf(generation, restore) {
@@ -1028,26 +1085,15 @@ func (w *CommissioningWindow) installSuppliedVerifier(ctx context.Context, param
 	return nil
 }
 
-// setRestore records the closure invoked on every close transition
-// so the ephemeral PASE adapter installed by the opener is replaced
-// by the bridge's long-lived configured acceptor regardless of which
+// setRestoreOf records the closure invoked on every close transition of
+// the window generation names, so the PASE acceptor its opener installed
+// is replaced by the bridge's long-lived configured one regardless of which
 // path closes the window. Called by the opener immediately after the
-// successful OpenWindow.
+// successful open.
 //
-// Returns false if the window has since closed (race against the
-// timer) so the caller can revert the swap itself.
-func (w *CommissioningWindow) setRestore(restore func()) bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if !w.open {
-		return false
-	}
-	w.restore = restore
-	return true
-}
-
-// setRestoreOf is setRestore for the window generation names: false as well
-// when another window opened since.
+// Returns false if that window has closed since — its timer, a revoke —
+// whether or not another one opened, so the caller can revert the swap
+// itself.
 func (w *CommissioningWindow) setRestoreOf(generation uint64, restore func()) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -1068,8 +1114,35 @@ func (w *CommissioningWindow) RevokeWindow(ctx context.Context) error {
 	return w.revokeWindow(ctx, WindowClosedRevoked)
 }
 
+// expirePASEFailSafe ends the fail-safe armed over PASE, with its
+// rollback.
+func (w *CommissioningWindow) expirePASEFailSafe(ctx context.Context) {
+	w.mu.RLock()
+	expirer := w.failSafeExpirer
+	w.mu.RUnlock()
+	if expirer != nil {
+		expirer.ExpireFailSafeArmedOverPASE(context.WithoutCancel(ctx))
+	}
+}
+
+// revokeFailedOpen is revokeWindow for the window generation names, whose
+// open failed after it opened: it touches nothing once that window closed,
+// whoever's is open now.
+func (w *CommissioningWindow) revokeFailedOpen(ctx context.Context, generation uint64) error {
+	if current, open := w.windowGeneration(); !open || current != generation {
+		return nil
+	}
+	return w.revoke(ctx, WindowClosedOpenFailed, func() bool { return w.generation == generation })
+}
+
 // revokeWindow is [CommissioningWindow.RevokeWindow] closing for reason.
 func (w *CommissioningWindow) revokeWindow(ctx context.Context, reason WindowCloseReason) error {
+	return w.revoke(ctx, reason, func() bool { return true })
+}
+
+// revoke is revokeWindow closing the window open then only if closes, asked
+// under w.mu, says so.
+func (w *CommissioningWindow) revoke(ctx context.Context, reason WindowCloseReason, closes func() bool) error {
 	// Matter §11.19.7.3 step 1: close any open PASE session before
 	// touching window state. Mirrors matter.js
 	// packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:143-147
@@ -1107,15 +1180,19 @@ func (w *CommissioningWindow) revokeWindow(ctx context.Context, reason WindowClo
 	// Busy. A fail-safe an administrator armed over CASE is left alone
 	// (owner decision 42; core.FailSafeControl.ExpireFailSafeArmedOverPASE
 	// names where matter.js and connectedhomeip differ).
-	w.mu.RLock()
-	expirer := w.failSafeExpirer
-	w.mu.RUnlock()
-	if expirer != nil {
-		expirer.ExpireFailSafeArmedOverPASE(context.WithoutCancel(ctx))
-	}
+	w.expirePASEFailSafe(ctx)
 
+	// A pairing that completed since step 1 left a session: it goes once
+	// the window is closed and no further one can complete, with the
+	// fail-safe it armed.
 	w.mu.Lock()
-	if !w.open {
+	generation, late := w.generation, w.lateSession
+	defer func() {
+		if late != nil && late(ctx, generation) {
+			w.expirePASEFailSafe(ctx)
+		}
+	}()
+	if !w.open || !closes() {
 		w.mu.Unlock()
 		// Idempotent — internal Bridge.RevokeWindow is callable from
 		// timer expiry, shutdown path, and the cluster wire handler.
@@ -1140,7 +1217,7 @@ func (w *CommissioningWindow) revokeWindow(ctx context.Context, reason WindowClo
 // Restore is invoked exactly once per successful generation, after
 // the window closes (early revoke or timer expiry), so the bridge's
 // long-lived configured PASE acceptor is re-armed. The opener wires
-// it via [CommissioningWindow.setRestore] so both close paths fire
+// it via [CommissioningWindow.setRestoreOf] so both close paths fire
 // it deterministically.
 type EphemeralCredentials struct {
 	Discriminator uint16
@@ -1273,10 +1350,11 @@ func (o *CommissioningWindowOpener) OpenCommissioningWindow(ctx context.Context,
 		return OpenCommissioningWindowResult{}, ErrCommissioningWindowNotConfigured
 	}
 
-	if err := o.window.OpenWindow(ctx, core.OpenWindowParams{
+	generation, err := o.window.openWindow(ctx, core.OpenWindowParams{
 		CommissioningTimeoutSeconds: durationSeconds,
 		Discriminator:               disc,
-	}); err != nil {
+	})
+	if err != nil {
 		if restore != nil {
 			restore()
 		}
@@ -1287,12 +1365,12 @@ func (o *CommissioningWindowOpener) OpenCommissioningWindow(ctx context.Context,
 	}
 
 	// Wire restore so both window-close paths (RevokeWindow + timer
-	// expiry) re-arm the configured PASE adapter. setRestore returns
+	// expiry) re-arm the configured PASE adapter. setRestoreOf returns
 	// false if the window flipped closed already (lost the race with
 	// the timer); restore inline in that case so we never leak the
 	// ephemeral adapter.
 	if restore != nil {
-		if !o.window.setRestore(restore) {
+		if !o.window.setRestoreOf(generation, restore) {
 			restore()
 		}
 	}
@@ -1308,12 +1386,12 @@ func (o *CommissioningWindowOpener) OpenCommissioningWindow(ctx context.Context,
 	if err != nil {
 		// Best-effort: revoke the window so the daemon doesn't dangle
 		// a half-open state. RevokeWindow itself fires the restore.
-		_ = o.window.revokeWindow(ctx, WindowClosedOpenFailed)
+		_ = o.window.revokeFailedOpen(ctx, generation)
 		return OpenCommissioningWindowResult{}, err
 	}
 	manual, err := setup.ManualCode(disc, pass)
 	if err != nil {
-		_ = o.window.revokeWindow(ctx, WindowClosedOpenFailed)
+		_ = o.window.revokeFailedOpen(ctx, generation)
 		return OpenCommissioningWindowResult{}, err
 	}
 	return OpenCommissioningWindowResult{
@@ -1336,27 +1414,33 @@ func RandomDiscriminator() (uint16, error) {
 	return binary.BigEndian.Uint16(b[:]) & 0x0FFF, nil
 }
 
-// RandomPasscode returns a uniformly-random 8-decimal-digit passcode
-// from the §5.1.1.1.1 valid-passcode set: a candidate that fails
-// [setup.IsValidPasscode] — 0, the all-same-digit values 11111111..99999999,
-// 12345678 and 87654321, matter.js packages/types/src/schema/
-// PairingCodeSchema.ts:160-162 INVALID_PASSCODES at db91886c — is
-// re-rolled, as matter.js PaseClient.generateRandomPasscode does
-// (packages/protocol/src/session/pase/PaseClient.ts:55-67). The rule is
-// that one function; this one only draws.
-func RandomPasscode() (uint32, error) {
-	for {
-		var b [4]byte
-		if _, err := rand.Read(b[:]); err != nil {
+// maxPasscodeDraws bounds the candidates of one [RandomPasscode]: about
+// three in four are valid, so running out means a broken random source.
+// matter.js packages/protocol/src/session/pase/PaseClient.ts:33 at effbe2151
+// (MAX_PASSCODE_GENERATION_ATTEMPTS).
+const maxPasscodeDraws = 100
+
+// RandomPasscode returns a passcode drawn uniformly from the valid ones
+// ([setup.IsValidPasscode]): 1..99999998 without the all-same-digit
+// values, 12345678 and 87654321. A candidate is 27 random bits, and one
+// that is not valid is drawn again, never reduced into the range: a
+// remainder would make the low values more likely. Mirrors matter.js
+// packages/protocol/src/session/pase/PaseClient.ts:55-67 at effbe2151
+// (generateRandomPasscode).
+func RandomPasscode() (uint32, error) { return drawPasscode(rand.Reader) }
+
+// drawPasscode is [RandomPasscode] on the random bytes of r.
+func drawPasscode(r io.Reader) (uint32, error) {
+	var b [4]byte
+	for range maxPasscodeDraws {
+		if _, err := io.ReadFull(r, b[:]); err != nil {
 			return 0, fmt.Errorf("rand passcode: %w", err)
 		}
-		// 0..99999998: 99999999 is out of range anyway.
-		v := binary.BigEndian.Uint32(b[:]) % 99999999
-		if !setup.IsValidPasscode(v) {
-			continue
+		if v := binary.BigEndian.Uint32(b[:]) & (1<<27 - 1); setup.IsValidPasscode(v) {
+			return v, nil
 		}
-		return v, nil
 	}
+	return 0, fmt.Errorf("bridge: random passcode: no valid one in %d draws", maxPasscodeDraws)
 }
 
 // RandomSalt returns 32 random bytes for the Spake2+ Verifier — the
@@ -1430,8 +1514,20 @@ func (w *CommissioningWindow) EndCommissioning() {
 // reason as why it closed ([WindowState].CloseReason). No-op when no window
 // is open.
 func (w *CommissioningWindow) CloseFor(reason WindowCloseReason) {
+	w.closeIf(reason, func() bool { return true })
+}
+
+// closeOnly is [CommissioningWindow.CloseFor] for the window generation
+// names: no-op once that window closed, whoever's is open now.
+func (w *CommissioningWindow) closeOnly(reason WindowCloseReason, generation uint64) {
+	w.closeIf(reason, func() bool { return w.generation == generation })
+}
+
+// closeIf is CloseFor closing the window open now only if closes, asked
+// under w.mu, says so.
+func (w *CommissioningWindow) closeIf(reason WindowCloseReason, closes func() bool) {
 	w.mu.Lock()
-	if !w.open {
+	if !w.open || !closes() {
 		w.mu.Unlock()
 		return
 	}
