@@ -115,9 +115,7 @@ func TestTransportsHoldAReferenceOnTheirTLSEndpoint(t *testing.T) {
 	allocatePush(t, p, expiring)
 	tls.want(t, "a transport that expires", map[uint16]int{1: 1, 2: 1})
 	clk.Advance(5 * time.Second)
-	for deadline := time.Now().Add(2 * time.Second); len(p.Connections()) != 1 && time.Now().Before(deadline); {
-		time.Sleep(time.Millisecond)
-	}
+
 	p.Close()
 	_, _ = p.MatterInvoke(peer(1, 0x55), padef.CmdFindTransport, padef.FindTransportRequest{}) // behind the expiry on op
 	tls.want(t, "the transport expired", map[uint16]int{1: 0, 2: 1})

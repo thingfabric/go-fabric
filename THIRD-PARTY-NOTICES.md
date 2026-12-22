@@ -165,8 +165,11 @@ matter.js leaves a behaviour open. Derived from it:
   | | `src/app/server/JointFabricAdministrator.h` | 2025 |
   | `cluster/jointfabric/commissionee.go` | `src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp` | 2025 |
   | | `src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.h` | 2025 |
+  | `cluster/jointfabric/datastore_entries.go` | `src/app/server/JointFabricDatastore.cpp` | 2025 |
+  | | `src/app/server/JointFabricDatastore.h` | 2025 |
   | `cluster/jointfabric/datastore_ops.go` | `src/app/server/JointFabricDatastore.cpp` | 2025 |
   | `cluster/jointfabric/datastore_refresh.go` | `src/app/server/JointFabricDatastore.cpp` | 2025 |
+  | `cluster/jointfabric/jcm_attempt.go` | `src/app/clusters/joint-fabric-administrator-server/JCMAttemptOwner.h` | 2025 |
   | `cluster/sensing/ambient.go` | `src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp` | 2026 |
   | `cluster/sensing/occupancy.go` | `src/app/clusters/occupancy-sensor-server/OccupancySensingCluster.cpp` | 2025 |
   | `cluster/thermo/setpoints.go` | `src/app/clusters/thermostat-server/Setpoints.cpp` | 2026 |

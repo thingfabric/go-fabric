@@ -25,18 +25,9 @@ func TestGroupcastTestingTimerMayWait(t *testing.T) {
 	}
 	run := func(t *testing.T, f *gcFixture, op uint8) {
 		t.Helper()
-		done := make(chan contract.Status, 1)
-		go func() {
-			_, st := f.invoke(as(1, 5), 0x05, groupcastdef.GroupcastTestingRequest{TestOperation: groupcastdef.GroupcastTestingEnum(op)})
-			done <- st
-		}()
-		select {
-		case st := <-done:
-			if st != contract.StatusSuccess {
-				t.Fatalf("GroupcastTesting: %v", st)
-			}
-		case <-time.After(10 * time.Second):
-			t.Fatal("GroupcastTesting does not return")
+		// A deadlock ends the test run at its time limit.
+		if _, st := f.invoke(as(1, 5), 0x05, groupcastdef.GroupcastTestingRequest{TestOperation: groupcastdef.GroupcastTestingEnum(op)}); st != contract.StatusSuccess {
+			t.Fatalf("GroupcastTesting: %v", st)
 		}
 	}
 	t.Run("fires while armed", func(t *testing.T) {

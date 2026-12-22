@@ -282,13 +282,13 @@ func chipDefaults() map[datatype.AttributeID]any {
 func (a *AvStream) checkInitial(cfg AvStreamConfig) error {
 	if cfg.Features&csdef.FeatureVideo != 0 {
 		if err := a.checkViewport(stored[csdef.ViewportStruct](a, csdef.AttrViewport)); err != nil {
-			return fmt.Errorf("the initial Viewport: %w", err)
+			return fmt.Errorf("camera: the initial Viewport: %w", err)
 		}
 	}
 	levels := func(name string, minID, levelID, maxID datatype.AttributeID) error {
 		low, level, high := stored[uint8](a, minID), stored[uint8](a, levelID), stored[uint8](a, maxID)
 		if low > level || level > high || high > maxAudioLevel {
-			return fmt.Errorf("the initial %s level %d is not within %d to %d, at most %d", name, level, low, high, maxAudioLevel)
+			return fmt.Errorf("camera: the initial %s level %d is not within %d to %d, at most %d", name, level, low, high, maxAudioLevel)
 		}
 		return nil
 	}
