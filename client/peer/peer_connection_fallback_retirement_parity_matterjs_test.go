@@ -21,7 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 )
 
-const addrAlt = "[fd00::5]:5540" // the discovered alternative, :116
+const addrAlt = "[fd00::5]:5540" // the discovered alternative, PeerConnectionFallbackRetirementTest.ts:114
 
 // fallbackPeer is a peer whose operational address addr9 is the fallback,
 // with the given addresses discovered, on matter.js's timing: without the
@@ -60,10 +60,10 @@ func TestPeerConnectionFallbackRetirementAfterStabilization(t *testing.T) {
 		fb := attemptAt(c, addr9)
 		h.announceAddrs(t, "fd00::5")
 		h.clock.waitTimer(t, 10*time.Second) // the debounce
-		h.clock.Advance(5 * time.Second)     // :145
+		h.clock.Advance(5 * time.Second)     // PeerConnectionFallbackRetirementTest.ts:151
 		h.announceAddrs(t, "fd00::5", "fd00::9")
 		eventually(t, "the re-advertised fallback", func() bool { return len(p.Service().Addresses()) == 2 })
-		h.clock.Advance(6 * time.Second) // :150
+		h.clock.Advance(6 * time.Second) // PeerConnectionFallbackRetirementTest.ts:156
 		h.clock.Yield()
 		// Discovery naming the fallback promotes it to a real address
 		// (PeerConnection.ts:356-362), so Go's flag clears where the mirror's
@@ -80,7 +80,7 @@ func TestPeerConnectionFallbackRetirementAfterStabilization(t *testing.T) {
 		h.sigma1(t, addr9)
 		c := process(p)
 		fb := attemptAt(c, addr9)
-		for range 60 { // :172, the Sigma1 retransmissions drained
+		for range 60 { // PeerConnectionFallbackRetirementTest.ts:176, the Sigma1 retransmissions drained
 			h.clock.Advance(time.Second)
 			h.udp.drain()
 		}
