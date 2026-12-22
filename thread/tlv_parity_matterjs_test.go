@@ -27,7 +27,7 @@ func mustHex(t *testing.T, s string) []byte {
 
 func wantTruncated(t *testing.T, err error) {
 	t.Helper()
-	if !errors.Is(err, ErrThreadTLV) || !strings.Contains(strings.ToLower(err.Error()), "cut off") {
+	if !errors.Is(err, ErrThreadTLV) || !strings.Contains(strings.ToLower(err.Error()), "cut off") && !strings.Contains(err.Error(), "truncated") {
 		t.Fatalf("err = %v, want a truncated ErrThreadTLV", err)
 	}
 }

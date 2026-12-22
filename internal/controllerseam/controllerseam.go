@@ -104,12 +104,12 @@ type OTAScript struct {
 // OtaScriptedQueryAnswer (packages/testing/src/chip/cert/
 // controller-adapter.ts:560-582 at effbe2151).
 type QueryImageScript struct {
-	// Response, when set, is answered as it stands and the provider is not
-	// asked: its answer stages an in-progress entry and registers the peer
-	// for BDX, which a status stated over it afterwards would leave behind
-	// (InProcessControllerAdapter.ts:685-698 at effbe2151). A scripted UpdateAvailable
-	// names an image the provider does not hold; its fields are the
-	// script's to fill (#unheldUpdate, InProcessControllerAdapter.ts:731-749 at
+	// Response, when set, is answered as it stands, without a call of the
+	// provider: that would stage an in-progress entry and register the peer
+	// for BDX, and neither fits another status sent in its place
+	// (InProcessControllerAdapter.ts:685-698 at effbe2151). In an
+	// UpdateAvailable the script has to fill every field, for the provider has
+	// no such image (#unheldUpdate, InProcessControllerAdapter.ts:731-749 at
 	// effbe2151).
 	Response *provdef.QueryImageResponse
 	// UserConsentNeeded, without Response, is laid over the provider's own
@@ -133,24 +133,24 @@ type QueryImageScript struct {
 //     not apply yet is refused, an applying one proceeds, an unknown token
 //     with a version above 0 proceeds as a new attempt, version 0 under an
 //     unknown token is refused; DelayedActionTime is not laid over it.
-//   - Proceed runs the provider's own path with DelayedActionTime in place
-//     of the manager's ApplyDelay; the provider still refuses an update it holds
-//     no consent for, and the delay is not laid over that refusal.
+//   - Proceed runs the provider's own path with DelayedActionTime in place of
+//     the manager's ApplyDelay. An update without a consent is refused all the
+//     same, without the delay.
 type ApplyUpdateScript struct {
 	Action            provdef.ApplyUpdateActionEnum
 	DelayedActionTime *uint32
 }
 
-// ProviderExchange is one command the provider answered, with the answer —
-// one entry of matter.js OtaProviderExchanges (controller-adapter.ts:481-485
-// at effbe2151). Exactly one of the three exchange fields is set. A command the
-// provider rejected is not reported: an answer is recorded once it was
-// produced (InProcessControllerAdapter.ts:626-628 at effbe2151).
+// ProviderExchange is one command and the provider's answer to it — one entry
+// of matter.js OtaProviderExchanges (controller-adapter.ts:481-485 at
+// effbe2151). Exactly one of the three exchange fields is set. A command the
+// provider rejected has no answer and is not reported
+// (InProcessControllerAdapter.ts:626-628 at effbe2151).
 type ProviderExchange struct {
 	Peer exchange.PeerAddress
-	// At is when the provider received the command, on the manager's
-	// clock: only the difference between two exchanges means anything
-	// (receivedAtMs, controller-adapter.ts:420-431 at effbe2151).
+	// At is when the provider received the command, on the manager's clock;
+	// use it to measure the time between two exchanges (receivedAtMs,
+	// controller-adapter.ts:420-431 at effbe2151).
 	At                  time.Time
 	QueryImage          *QueryImageExchange
 	ApplyUpdate         *ApplyUpdateExchange

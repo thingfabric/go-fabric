@@ -58,7 +58,7 @@ var normalizationRules = map[string]string{
 	"fabric-index":         "CHIP's XML does not list the FabricIndex of a fabric-scoped value; the specification implies it.",
 	"datatype-fabric":      "matter.js marks a fabric-scoped struct by its FabricIndex field, CHIP on the struct.",
 	"type-metabase":        "CHIP states the primitive or base type a named type builds on (enum8, map8, uint8); the snapshot names the type.",
-	"type-alias":           "The specification and CHIP name the same type differently (matter.js by-design.ts TYPE_ALIASES).",
+	"type-alias":           "One type under two names (matter.js by-design.ts TYPE_ALIASES).",
 	"value-table-m":        "An enum value, bitmap bit or status code CHIP marks M where the specification's table has no conformance column.",
 	"feature-o":            "A feature CHIP marks O where the specification's feature table has no conformance column.",
 	"quality-reportable":   "CHIP does not model matter.js's P (reportable) quality.",
@@ -66,7 +66,7 @@ var normalizationRules = map[string]string{
 	"descriptor-required":  "Every device type requires Descriptor; CHIP's device-type files do not restate it.",
 	"member-access":        "The snapshot carries a struct, command or event field's access only where it is fabric-sensitive.",
 	"scoped-global":        "CHIP defines the type globally; matter.js scopes it to the cluster that uses it (compared there).",
-	"core-global":          "The Interaction Model status codes, event priority and semantic namespace ids are global types of the Core specification that CHIP's data model XML does not restate.",
+	"core-global":          "The Interaction Model status codes, event priority and semantic namespace ids are global types of the Core specification, absent from CHIP's XML.",
 	"superset-requirement": "A superset device type: matter.js derives it from the subset type and restates the subset's requirements, CHIP lists only its own.",
 	"type-bound":           "The snapshot's effective constraint closes a CHIP lower bound with the upper bound of the type (percent 100, percent100ths 10000).",
 	"enum-as-integer":      "CHIP types a value enumN where the snapshot states the integer of the same width.",
@@ -108,8 +108,8 @@ func Compare(ours, chip *Model) *Result {
 		chipGlobal: map[string]bool{},
 		ourGlobal:  map[string]*Element{},
 	}
-	// A cluster with an id of its own may still be the base of another, as
-	// Operational State is (compare.ts #bases).
+	// Every cluster can be a base, with or without an id: Operational State
+	// has one (compare.ts #bases).
 	for _, cl := range slices.Concat(chip.Clusters, chip.BaseClusters) {
 		c.chipBases[canonicalName(cl.Name)] = cl
 	}
@@ -260,8 +260,7 @@ func (c *comparer) effective(cl *Cluster) chipMembers {
 	return out
 }
 
-// inherit merges a derived CHIP element over the base element it refines:
-// what the derived element states wins, the rest is the base's.
+// inherit fills in what a derived CHIP element leaves out, from its base.
 func inherit(derived, base *Element) *Element {
 	out := *base
 	if derived.ID != nil {
@@ -629,8 +628,8 @@ func (c *comparer) constraint(path []string, chip, ours *Element) {
 // into an element's effective constraint.
 var typeBounds = map[string]string{"percent": "100", "percent100ths": "10000"}
 
-// access compares facet by facet: CHIP states only the facets the
-// specification lists (compare.ts #access).
+// access leaves a facet alone that CHIP does not state: the snapshot has
+// inherited it, and there is nothing to hold it against (compare.ts #access).
 func (c *comparer) access(path []string, chip, ours *Element, ctx elemCtx) {
 	ca := chip.Access
 	if ca == nil {
@@ -708,9 +707,9 @@ func (c *comparer) quality(path []string, chip, ours *Element, ctx elemCtx) {
 	c.value(path, "quality", chipText, ourText)
 }
 
-// defaults is compare.ts #default with defaultKey: CHIP names the enum entry
-// a default refers to where the snapshot holds its value, and states
-// temperatures and percentages in their encoded units.
+// defaults puts both sides into one form: an enum default is an entry's name
+// in the XML and a value in the snapshot, a temperature or percentage is
+// encoded there and not here (compare.ts #default with defaultKey).
 func (c *comparer) defaults(path []string, chip, ours *Element) {
 	if chip.Default == nil {
 		return

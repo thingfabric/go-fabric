@@ -641,14 +641,14 @@ func TestProfileVendorProductIDInTheDN(t *testing.T) {
 			dnAttributeOf(t, s, commonNameOID).Elements[1].Bytes = []byte("Matter Mpid:")
 			asCommonName(t, s, vendorIDOID, "Mvid:FFF1 Mpid:8000")
 			dropProductID(t, s)
-		}), `Mpid: not followed by 4 uppercase hex digits`)
+		}), `Mpid: in a commonName needs 4 uppercase hex digits`)
 	})
 	t.Run("refuses a value that byte 64 of a commonName cuts", func(t *testing.T) {
 		t.Parallel()
 		refused(t, dacWithFallback(t, func(s *derNode) {
 			asCommonName(t, s, vendorIDOID, x(56)+"Mvid:FFF1")
 			dropProductID(t, s)
-		}), `Mvid: not followed by 4 uppercase hex digits`)
+		}), `Mvid: in a commonName needs 4 uppercase hex digits`)
 	})
 
 	t.Run("reports a DAC with a malformed VendorID as DacFormatInvalid", func(t *testing.T) {

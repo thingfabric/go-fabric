@@ -285,7 +285,7 @@ func TestRevocationRejectedPoints(t *testing.T) {
 			p := revocationPoint(x.pki.pai, x.pki.pai, nil, false, 0xFFF1, 0x8000, x.f.url("/crl/x"), []byte{0x30, 0x05, 0x01})
 			x.f.publishPoints(x.pki.pai, p)
 		}},
-		{"signer not PEM", "No BEGIN line", func(t *testing.T, x *revocationFixture) {
+		{"signer not PEM", "BEGIN line is missing", func(t *testing.T, x *revocationFixture) {
 			t.Helper()
 			p := revocationPoint(x.pki.pai, x.pki.pai, nil, false, 0xFFF1, 0x8000, x.f.url("/crl/x"), nil)
 			p["crlSignerCertificate"] = "nope"
