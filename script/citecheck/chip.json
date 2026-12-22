@@ -2,13 +2,6 @@
   "harness": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
   "hard": [
     {
-      "file": "ble/bluez/peripheral_linux_test.go",
-      "line": 171,
-      "citation": "BLEManagerImpl.cpp:379",
-      "kind": "ambiguous",
-      "candidates": 26
-    },
-    {
       "file": "cluster/jointfabric/datastore.go",
       "line": 61,
       "citation": "StatusCode.cpp:41-62",
@@ -46,13 +39,6 @@
       "line": 17,
       "citation": "Test_TC_ACT_2_1/2_2/3_2.yaml",
       "kind": "file not found"
-    },
-    {
-      "file": "examples/reference-bridge/tls.go",
-      "line": 30,
-      "citation": "all-clusters-app.matter:8072",
-      "kind": "ambiguous",
-      "candidates": 2
     },
     {
       "file": "internal/chipdm/acknowledged.go",
@@ -113,13 +99,6 @@
       "kind": "file not found"
     },
     {
-      "file": "internal/chiptool/gocert_light_test.go",
-      "line": 251,
-      "citation": "all-clusters-app.matter:8917",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
       "file": "internal/chiptool/gocert_media_test.go",
       "line": 460,
       "citation": "KeypadInputManager.cpp",
@@ -146,48 +125,6 @@
       "citation": "MediaInputManager.cpp:93-114",
       "kind": "ambiguous",
       "candidates": 3
-    },
-    {
-      "file": "internal/chiptool/gocert_media_test.go",
-      "line": 688,
-      "citation": "MediaPlaybackManager.cpp:264-276",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "internal/chiptool/gocert_media_test.go",
-      "line": 699,
-      "citation": "MediaPlaybackManager.cpp:249-262",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "internal/chiptool/gocert_media_test.go",
-      "line": 714,
-      "citation": "MediaPlaybackManager.cpp:324-352",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "internal/chiptool/gocert_media_test.go",
-      "line": 766,
-      "citation": "TargetNavigatorManager.cpp:57-81",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "internal/chiptool/groups_proof_test.go",
-      "line": 26,
-      "citation": "CHIPCommand.cpp:539",
-      "kind": "ambiguous",
-      "candidates": 5
-    },
-    {
-      "file": "internal/chiptool/groups_proof_test.go",
-      "line": 43,
-      "citation": "ModelCommand.cpp:28-37",
-      "kind": "ambiguous",
-      "candidates": 4
     },
     {
       "file": "internal/chiptool/otaplumbing_test.go",
@@ -1037,17 +974,6 @@
       "identifier": "AddNetwork",
       "nearest": 214,
       "occurrences": 5
-    },
-    {
-      "file": "cluster/netinfra/threaddir_chip_test.go",
-      "tree": "connectedhomeip",
-      "line": 27,
-      "citation": "TestThreadNetworkDirectoryCluster.cpp:514",
-      "resolved": "src/app/clusters/thread-network-directory-server/tests/TestThreadNetworkDirectoryCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "SafeAttributePersistenceProvider",
-      "nearest": 561,
-      "occurrences": 1
     },
     {
       "file": "cluster/servicearea/servicearea.go",

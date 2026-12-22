@@ -1285,8 +1285,8 @@ func TestCitecheckChipTree(t *testing.T) {
 // time: each new row was read, and its lines hold the statement although no
 // name of the sentence stands near them.
 const (
-	citecheckChipHardRatchet  = 38
-	citecheckChipDriftRatchet = 132
+	citecheckChipHardRatchet  = 29
+	citecheckChipDriftRatchet = 131
 )
 
 func TestCitecheckChipOnRatchet(t *testing.T) {
@@ -1325,7 +1325,7 @@ func TestCitecheckChipOnRatchet(t *testing.T) {
 // ambiguous one, 95 beyond its end.
 // 5090 after -moves: parts read at the harness commit for the first time.
 // Lower with the reading of the rows -moves left.
-const citecheckBareRatchet = 4991
+const citecheckBareRatchet = 4989
 
 func TestCitecheckBareOnRatchet(t *testing.T) {
 	data, err := os.ReadFile("bare.json")

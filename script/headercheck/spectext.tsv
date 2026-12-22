@@ -96,7 +96,7 @@ ble/bluez/fakebus_linux_test.go	4143948fc503	0
 ble/bluez/go.mod	b88877b9ec9b	0
 ble/bluez/peripheral_adapter_linux_test.go	894bf25a6ff3	0
 ble/bluez/peripheral_linux.go	58f1c73bf84f	0
-ble/bluez/peripheral_linux_test.go	36ce6280857e	0
+ble/bluez/peripheral_linux_test.go	b5a0c0b821a4	0
 ble/bluez/peripheral_linux_w2b1_test.go	7d799ee573d2	0
 ble/bluez/peripheral_options.go	a5bd35916827	0
 ble/bluez/peripheral_other.go	eb82b2033563	0
@@ -363,7 +363,7 @@ bridge/groups_harness_test.go	4a0a66ec36d6	0
 bridge/groups_parity_matterjs_test.go	78107ad0462e	0
 bridge/groups_wire_test.go	58605580db79	0
 bridge/hand_read_checked_tree_test.go	8c8ff93aa7b8	0
-bridge/handlers.go	a19924d9e023	0
+bridge/handlers.go	c029df19e4d4	0
 bridge/handlers_extra_test.go	5fd8ef8f2b22	0
 bridge/handlers_test.go	77cbaea1dd1b	0
 bridge/handshake_failure_unreported_test.go	367451130987	0
@@ -1336,7 +1336,7 @@ cluster/core/identify_countdown_parity_matterjs_test.go	cb2cb9be5c95	0
 cluster/core/identify_handler_parity_matterjs_test.go	ad6c6530853b	0
 cluster/core/identify_lifecycle_parity_matterjs_test.go	a7b36729b548	0
 cluster/core/identify_owner_test.go	b1e2eb2b25b6	0
-cluster/core/identify_quiesce_test.go	43ae8dea8131	0
+cluster/core/identify_quiesce_test.go	4017bbf1b76d	0
 cluster/core/identify_time_bounds_parity_matterjs_test.go	9536b577941c	0
 cluster/core/identify_type_parity_matterjs_test.go	3310ff9c240a	0
 cluster/core/identify_version_test.go	ca31f1e61f65	0
@@ -1852,7 +1852,7 @@ cluster/netinfra/netinfra_wire_test.go	490f28431958	0
 cluster/netinfra/reentry_test.go	6b7e717816ec	0
 cluster/netinfra/set_one_commit_test.go	e5674390648e	0
 cluster/netinfra/threaddir.go	757351d97548	0
-cluster/netinfra/threaddir_chip_test.go	c1e19b616cfa	0
+cluster/netinfra/threaddir_chip_test.go	925895a5d814	0
 cluster/netinfra/threaddir_preferred_test.go	6cd50eb0f2b8	0
 cluster/netinfra/wifimgmt.go	5522d08f024f	0
 cluster/netinfra/wifimgmt_chip_test.go	a86b653975d4	0
@@ -4040,7 +4040,7 @@ examples/reference-bridge/timers.go	09f48da30432	0
 examples/reference-bridge/timers_test.go	53fbfb16ce6a	0
 examples/reference-bridge/timers_window_test.go	999ef7153f55	0
 examples/reference-bridge/timesync.go	1ac8164fd208	0
-examples/reference-bridge/tls.go	7d40287e3db7	0
+examples/reference-bridge/tls.go	36116e48dce3	0
 examples/reference-bridge/tls_keys_test.go	ff89234e32b0	0
 examples/reference-bridge/tracing.go	6c00a972d59b	0
 examples/reference-bridge/tracing_test.go	f3e0365bca02	0
@@ -4455,9 +4455,9 @@ internal/chiptool/gocert_dd_test.go	66e4bd437db7	0
 internal/chiptool/gocert_dddut_test.go	679bac6bff32	0
 internal/chiptool/gocert_icd_test.go	f5fdba2a3a30	0
 internal/chiptool/gocert_idm_test.go	e16cd4395f0f	1
-internal/chiptool/gocert_light_test.go	0470b36877a3	0
+internal/chiptool/gocert_light_test.go	e0e58f049f64	0
 internal/chiptool/gocert_mdns_test.go	2913b991faa2	0
-internal/chiptool/gocert_media_test.go	ce687e826efc	0
+internal/chiptool/gocert_media_test.go	a4adb2049d35	0
 internal/chiptool/gocert_payload_test.go	c293e273e547	0
 internal/chiptool/gocert_sc_test.go	b3ed566aa6e7	0
 internal/chiptool/gocert_select_test.go	bac2a424a3c6	0
@@ -4467,7 +4467,7 @@ internal/chiptool/gocert_tcp_test.go	a58b10fed4ed	0
 internal/chiptool/gocert_test.go	9c95692b1a71	0
 internal/chiptool/gocontroller_test.go	c1e96e6dd0b8	0
 internal/chiptool/golden_test.go	2cfbc3bc7dfc	0
-internal/chiptool/groups_proof_test.go	9e2b44b3a08f	0
+internal/chiptool/groups_proof_test.go	da1addcb251f	0
 internal/chiptool/harness_test.go	3275bfff11e3	0
 internal/chiptool/image/Dockerfile	bb3a80a3d337	0
 internal/chiptool/image_pin_test.go	ebbb5745ad67	0
@@ -5696,7 +5696,7 @@ script/ble-virtual/package-lock.json	722e8c0b0989	0
 script/ble-virtual/package.json	4bfdc8fb8b55	0
 script/ble-virtual/peripheral.mjs	fcc29363ebdf	0
 script/chiptool-setup.sh	e0d200bb6065	0
-script/citecheck/bare.json	bb0b3c76e7d2	0
+script/citecheck/bare.json	055b48d0c0cd	0
 script/citecheck/barecheck.go	f0ef90a6c073	0
 script/citecheck/check.go	066266486b0f	0
 script/citecheck/chipcheck.go	f6e09f18579d	0
@@ -5798,7 +5798,7 @@ script/headercheck/carried.tsv	3e23f76f9e18	0
 script/headercheck/chip.tsv	9d76d8e59b3c	0
 script/headercheck/compared.go	0cb8811d6193	0
 script/headercheck/compared_test.go	320171efe0ba	0
-script/headercheck/decided.tsv	bcafee3d6704	0
+script/headercheck/decided.tsv	9e7ea4c6c1ce	0
 script/headercheck/exempt.tsv	7a268816d063	0
 script/headercheck/fileheader/annotated.go	8fc32f2939d1	0
 script/headercheck/fileheader/class.go	f5ae3d937004	0

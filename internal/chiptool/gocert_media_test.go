@@ -685,7 +685,7 @@ func caseMEDIAPLAYBACK67() goCertCase {
 			n: "5", line: 40, pics: "MEDIAPLAYBACK.C.C08.Tx", title: "DUT sends SkipForward command to TH",
 			run: skip(mediaplayback.CmdSkipForward, "SkipForward 10000", mediaplayback.SkipForwardRequest{DeltaPositionMilliseconds: delta},
 				func(pos, duration uint64) uint64 { return min(pos+delta, duration) },
-				"HandleSkipForward, MediaPlaybackManager.cpp:264-276"),
+				"HandleSkipForward, examples/tv-app/tv-common/clusters/media-playback/MediaPlaybackManager.cpp:264-276"),
 		},
 		mediaStep{
 			n: "6", line: 46, pics: "MEDIAPLAYBACK.C.C09.Tx", title: "DUT sends SkipBackward command to TH",
@@ -696,7 +696,7 @@ func caseMEDIAPLAYBACK67() goCertCase {
 					}
 					return 0
 				},
-				"HandleSkipBackward, MediaPlaybackManager.cpp:249-262"),
+				"HandleSkipBackward, examples/tv-app/tv-common/clusters/media-playback/MediaPlaybackManager.cpp:249-262"),
 		},
 	)
 }
@@ -711,7 +711,8 @@ func caseMEDIAPLAYBACK610() goCertCase {
 	)
 	// active holds a track attribute's Id to the one the command named:
 	// chip's HandleActivateAudioTrack / HandleActivateTextTrack make the
-	// listed track of that id active (tv-common's MediaPlaybackManager.cpp:324-352).
+	// listed track of that id active
+	// (examples/tv-app/tv-common/clusters/media-playback/MediaPlaybackManager.cpp:324-352).
 	active := func(attr datatype.AttributeID, what, want string) func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 		return func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 			got, err := th.mediaTrackID(n, ep, attr)
@@ -763,7 +764,7 @@ func caseTGTNAV82() goCertCase {
 			},
 			check: func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 				// The payload: chip's HandleNavigateTarget makes the
-				// target current (tv-common's TargetNavigatorManager.cpp:57-81).
+				// target current (examples/tv-app/tv-common/clusters/target-navigator/TargetNavigatorManager.cpp:57-81).
 				got, err := th.mediaReadU8(n, ep, targetnavigator.ClusterID, targetnavigator.AttrCurrentTarget)
 				if err != nil {
 					return err

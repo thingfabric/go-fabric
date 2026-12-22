@@ -40,8 +40,7 @@ var (
 	// only) commissioning passcode lives at PasscodeId 0
 	// (DEFAULT_PASSCODE_ID per Matter §4.14.1.2); a non-zero id addresses
 	// a multi-passcode onboarding slot the bridge does not implement.
-	// Mirrors matter.js
-	// packages/protocol/src/session/pase/PaseServer.ts:151-153 at effbe2151
+	// Mirrors matter.js PaseServer.ts:151-153 at effbe2151
 	// (throw UnexpectedDataError when passcodeId !== DEFAULT_PASSCODE_ID).
 	ErrUnsupportedPasscodeID = errors.New("bridge: unsupported PASE passcode id")
 )
@@ -416,9 +415,8 @@ func (a *PaseAdapter) ProcessPake1(payload []byte) (reply mrp.HandshakeReply, er
 		// a malformed Pake1 included — toward the cap of the window;
 		// swallowing the error into a self-emitted StatusReport (returning a
 		// nil Go error) let an attacker hammer Pake1 without ever tripping the
-		// cap. Mirrors matter.js
-		// packages/protocol/src/session/pase/PaseServer.ts:179 (readPasePake1)
-		// → :102-103, :118-120 (pairingFailed) at effbe2151.
+		// cap. Mirrors matter.js PaseServer.ts:179 (readPasePake1) →
+		// :102-103, :118-120 (pairingFailed) at effbe2151.
 		a.endHandshakeLocked()
 		return mrp.HandshakeReply{}, fmt.Errorf("bridge: Pake1 decode: %w", err)
 	}
@@ -427,8 +425,7 @@ func (a *PaseAdapter) ProcessPake1(payload []byte) (reply mrp.HandshakeReply, er
 		// Clear the verifier and surface the crypto error (invalid pA
 		// curve point, RNG failure) so handlePase emits the single
 		// StatusReport(FAILURE) and counts the attempt toward the
-		// brute-force cap. Mirrors matter.js
-		// packages/protocol/src/session/pase/PaseServer.ts:181
+		// brute-force cap. Mirrors matter.js PaseServer.ts:181
 		// (computeSecretAndVerifiersFromX) → :102-103, :118-120
 		// (pairingFailed) at effbe2151.
 		a.endHandshakeLocked()
@@ -1370,8 +1367,7 @@ func (a *CaseAdapter) pendingOnFabric(fabricIndex datatype.FabricIndex) bool {
 // caseFailureProtocolCode maps a CASE handshake failure to the
 // Secure-Channel protocol code the StatusReport carries: a Sigma1 that
 // addresses no fabric this node holds is NoSharedTrustRoots, any other
-// failure InvalidParameter. Mirrors matter.js CaseServer.ts:90-96 at
-// effbe2151.
+// failure InvalidParameter (matter.js CaseServer.ts:90-96 at effbe2151).
 func caseFailureProtocolCode(err error) mrp.SecureChannelStatusCode {
 	if errors.Is(err, sigma.ErrNoSharedTrustRoots) {
 		return mrp.SecureChannelStatusNoSharedTrustRoots
