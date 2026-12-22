@@ -5893,7 +5893,7 @@ script/headercheck/overlap.go	c9ad9a2676ad	0
 script/headercheck/pairs.go	4fc87936d740	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	ca6518a09e9d	0
-script/headercheck/reads.tsv	7512c6a0647f	0
+script/headercheck/reads.tsv	0e5cf4be634e	0
 script/headercheck/snapshot.go	45f7bd22b68d	0
 script/headercheck/sources.go	c8991de92916	0
 script/headercheck/spectext.go	321842d16653	0
