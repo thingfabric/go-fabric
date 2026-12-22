@@ -593,7 +593,7 @@ cluster/core/operational_credentials.go	a8f0f08b56ed	parallel structure	connecte
 cluster/core/operational_credentials_addnoc_length_cap_test.go	45a60ce20a03	mirrors behaviour	matter.js	packages/model/src/standard/elements/operational-credentials.element.ts	passages	-
 cluster/core/operational_credentials_addnoc_rollback_test.go	72f8a5a05d91	mirrors behaviour	connectedhomeip	src/lib/core/NodeId.h	whole	-
 cluster/core/operational_credentials_fabricfilter_test.go	4eb517ff0425	own	-	-	passages	-
-cluster/core/operational_credentials_keystore.go	75cb73a3b7f9	own	-	-	whole	-
+cluster/core/operational_credentials_keystore.go	75cb73a3b7f9	parallel structure	connectedhomeip	src/crypto/PersistentStorageOperationalKeystore.cpp	passages	-
 cluster/core/operational_credentials_nocvalidation_test.go	95143bd41dab	mirrors behaviour	matter.js	packages/protocol/src/fabric/Fabric.ts	passages	-
 cluster/core/operational_credentials_parity_test.go	2cd9005878ff	ported test	matter.js	packages/protocol/test/fabric/FabricManagerTest.ts	passages	-
 cluster/core/operational_credentials_pending.go	63743109a881	own	-	-	whole	-
@@ -1274,9 +1274,9 @@ controller/links.go	4419e7f0f481	own	-	-	whole	-
 controller/metrics.go	f96b3ca8f1f9	own	-	-	whole	-
 controller/open.go	bbb16c1737da	own	-	-	whole	-
 controller/ota.go	032f5d1ceab8	mirrors behaviour	matter.js	packages/protocol/src/peer/RebootResubscribeArmer.ts	whole	-
-controller/ota_available.go	0600d5d7b54d	own	-	-	whole	-
+controller/ota_available.go	6cf8db6af847	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	passages	-
 controller/ota_close_order_test.go	8e7d8ea3be71	own	-	-	whole	-
-controller/ota_consents.go	49c3c796806c	own	-	-	whole	-
+controller/ota_consents.go	49c3c796806c	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	passages	-
 controller/ota_e2e_test.go	c7b15953b7a2	ported test	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	passages	-
 controller/ota_handoff.go	05ea3ea17213	own	-	-	whole	-
 controller/ota_node_deleted_unavailable_test.go	364aee01eafc	own	-	-	whole	-
@@ -1563,7 +1563,7 @@ examples/reference-bridge/tls.go	deb7defb1dbc	mirrors behaviour	connectedhomeip	
 examples/reference-bridge/tls_keys_test.go	af61799aec16	own	-	-	whole	-
 examples/reference-bridge/tracing.go	74a40a63d6cb	own	-	-	whole	-
 examples/reference-bridge/tracing_test.go	2b6bcfd2132a	own	-	-	whole	-
-examples/reference-bridge/unit_testing.go	61868ce3541a	mirrors behaviour	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts	whole	-
+examples/reference-bridge/unit_testing.go	61868ce3541a	parallel structure	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts	passages	-
 examples/reference-bridge/wifi.go	f232a8097b54	mirrors behaviour	connectedhomeip	examples/all-clusters-app/all-clusters-common/src/wifi-diagnostics-stub.cpp	whole	-
 examples/reference-bridge/wifisim.go	03299fbec28c	own	-	-	whole	-
 examples/reference-controller/cli/bind.go	ee70d3ce13b7	own	-	-	whole	-
@@ -1781,12 +1781,12 @@ internal/clockvar/clockvar.go	f9bf8916abd0	own	-	-	whole	-
 internal/commissionbound/commissionbound.go	85455ca0c962	own	-	-	whole	-
 internal/controllerseam/controllerseam.go	a041466e1136	mirrors behaviour	matter.js	packages/testing/src/chip/cert/controller-adapter.ts	whole	-
 internal/coreseam/coreseam.go	37983ff4f5c6	own	-	-	whole	-
-internal/dclcert/dclcert.go	80a72a083f3b	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	whole	-
+internal/dclcert/dclcert.go	e1cb3c465fbc	mirrors behaviour	matter.js	packages/general/src/crypto/Pem.ts	passages	-
 internal/dclfetch/dclfetch.go	e57314ee2217	mirrors behaviour	connectedhomeip	src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp	whole	-
 internal/dclguard/dclguard.go	8a62f8f556d6	own	-	-	whole	-
 internal/dclseam/dclseam.go	1437acf5bf61	own	-	-	whole	-
 internal/deepcopy/deepcopy.go	f8d5f8838908	own	-	-	whole	-
-internal/der/der.go	003dd15fb26b	own	-	-	whole	-
+internal/der/der.go	846eecd9fa32	mirrors behaviour	matter.js	packages/general/src/codec/DerCodec.ts	passages	-
 internal/der/der_test.go	6fd524837662	own	-	-	whole	-
 internal/deviceseam/deviceseam.go	785c5c78bdc3	own	-	-	whole	-
 internal/diagrecord/capture.go	35104fe4819c	own	-	-	whole	-
@@ -2270,7 +2270,7 @@ store/grouptable.go	c7cbb36edc18	mirrors behaviour	matter.js	packages/node/src/b
 store/icd.go	35e36249b09a	mirrors behaviour	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	whole	-
 store/icd_cipher.go	c41a4b394482	own	-	-	whole	-
 store/identity.go	ec16ad8ff495	own	-	-	whole	-
-store/lock.go	0a4f54b2bdb1	own	-	-	whole	-
+store/lock.go	fcb65fe859b7	mirrors behaviour	matter.js	packages/nodejs/src/fs/lock-utils.ts	passages	-
 store/lock_flock.go	91ab94761453	own	-	-	whole	-
 store/lock_other.go	18b1f25ef008	own	-	-	whole	-
 store/lock_windows.go	b5aeea703d82	own	-	-	whole	-

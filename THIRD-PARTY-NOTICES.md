@@ -144,6 +144,7 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.h` | 2021 Project CHIP Authors |
 | `cluster/core/network_commissioning_wifi.go` | `src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp` | 2021-2025 Project CHIP Authors |
 | `cluster/core/operational_credentials.go` | `src/controller/CHIPDeviceController.cpp` | 2020-2024 Project CHIP Authors; 2013-2017 Nest Labs, Inc |
+| `cluster/core/operational_credentials_keystore.go` | `src/crypto/PersistentStorageOperationalKeystore.cpp` | 2022 Project CHIP Authors |
 | `cluster/core/time_synchronization_client.go` | `src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp` | 2023-2025 Project CHIP Authors |
 | `cluster/core/time_synchronization_features.go` | `src/app/clusters/time-synchronization-server/DefaultTimeSyncDelegate.cpp` | 2023 Project CHIP Authors |
 |  | `src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp` | 2023-2025 Project CHIP Authors |
@@ -211,6 +212,7 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `examples/energy-management/energy-management-triggers/DEMTestEventTriggers.cpp` | 2024 Project CHIP Authors |
 |  | `examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp` | 2023-2024 Project CHIP Authors |
 |  | `examples/evse-app/evse-common/src/EnergyEvseEventTriggers.cpp` | 2024 Project CHIP Authors |
+| `examples/reference-bridge/fleet_kitchen.go` | `examples/all-clusters-app/all-clusters-common/include/dishwasher-mode.h` | 2023 Project CHIP Authors |
 | `examples/reference-bridge/fleet_sensors.go` | `examples/all-clusters-app/all-clusters-common/src/soil-measurement-stub.cpp` | 2025 Project CHIP Authors |
 | `examples/reference-bridge/media.go` | `examples/tv-app/tv-common/clusters/account-login/AccountLoginManager.cpp` | 2021 Project CHIP Authors |
 |  | `examples/tv-app/tv-common/clusters/account-login/AccountLoginManager.h` | 2021 Project CHIP Authors |

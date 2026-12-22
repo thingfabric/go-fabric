@@ -641,15 +641,6 @@
     "windows": "14ab95a2b36013176dd6ac33f35eb9a58001777da50020794af805f6e86388416fabe1dfa3e2f05ef8eb9626d913cda6a513fe84b8f0c75d29aaf308fc2a2fbb"
    }
   ],
-  "cluster/core/general_commissioning.go": [
-   {
-    "hash": "3861c18f70020e27",
-    "words": 12,
-    "source": "connectedhomeip",
-    "file": "src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp",
-    "windows": "1a094e0b9d99dde22cc90a85"
-   }
-  ],
   "cluster/core/groupcast_parity_matterjs_test.go": [
    {
     "hash": "f980c17f7032fa28",
