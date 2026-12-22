@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -86,6 +86,7 @@ func (s *fakeSubscriberSession) Descriptor() SessionDescriptor {
 	defer s.mu.Unlock()
 	return s.d
 }
+
 func (*fakeSubscriberSession) PeerAddr() net.Addr {
 	return &net.UDPAddr{IP: net.IPv6loopback, Port: 5541}
 }
