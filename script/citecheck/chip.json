@@ -1910,13 +1910,13 @@
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1274,
+      "line": 1277,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1277,
+      "line": 1280,
       "citation": "chip.json",
       "kind": "file not found"
     },
@@ -1930,12 +1930,6 @@
       "file": "script/docscheck/registers_test.go",
       "line": 44,
       "citation": "registers.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/headercheck/overlap.go",
-      "line": 34,
-      "citation": "overlap.json",
       "kind": "file not found"
     },
     {

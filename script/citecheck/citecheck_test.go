@@ -434,9 +434,9 @@ const citecheckDriftRatchet = 362
 // effbe2151 when they moved into CheckFixedHeader.
 // 4902 with the OTA requestor's failed query: diagreport's citation of
 // matter.js's catch re-ranged at effbe2151 with the behaviour it explains.
-// 4898 with the provenance unit's port statements: four citations at
-// db91886c became statements that name the source file without a line.
-const citecheckOffPinRatchet = 4898
+// 4899 with the provenance unit: port statements name their source file
+// without a line where they had cited it at db91886c.
+const citecheckOffPinRatchet = 4899
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
@@ -1256,9 +1256,12 @@ func TestCitecheckChipTree(t *testing.T) {
 // (cluster/tls, examples/reference-bridge, internal/chiptool) were correct
 // citations the drift heuristic could not anchor, now named by an
 // identifier inside their cited lines.
+// 303 / 92 with the provenance unit: the unit test ports of im and store
+// cite the lines of TestCommandInteraction, TestReadInteraction,
+// TestWriteInteraction and TestFabricTable at the harness commit.
 const (
 	citecheckChipHardRatchet  = 303
-	citecheckChipDriftRatchet = 112
+	citecheckChipDriftRatchet = 92
 )
 
 func TestCitecheckChipOnRatchet(t *testing.T) {

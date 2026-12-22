@@ -31,9 +31,9 @@ import (
 //     cited), which holds for these words of this source file only;
 //   - the copyright line and the lists beside it fit the source file the
 //     text stands in: its holder, its row in carried.tsv or chip.tsv;
-//   - overlap.json records every carried run by the hash of its words,
+//   - the record (snapshot.go) holds every carried run by the hash of its words,
 //     attributed, exempt or neither. A run that is not in it, or is longer
-//     than there, fails, whatever became of the file's others (snapshot.go).
+//     than there, fails, whatever became of the file's others.
 //
 // Every tracked file is measured or has a row in unchecked.tsv; one that is
 // neither, or whose comments cannot be read to their end, fails.
