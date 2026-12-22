@@ -194,6 +194,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `secure/mattercert`: `Verifier.Verify` refuses, with `ErrMalformed`, a NOC whose issuer names neither an ICAC nor a root, as matter.js and connectedhomeip do; signed by the fabric's CA it was accepted straight under the root and under an ICAC of id 0.
 - `secure/mattercert`: `TBSToDER` refuses a CASE Authenticated Tag of more than 32 bits in a name, as `Encode` does; it wrote a ninth digit.
 - `cluster/core`: the message that wakes an idle ICD is served with the ICDCounter the wake's Check-Ins use; the counter moved beside the request, so a read that woke the device answered the old or the new value by chance.
 - `cluster/core`: GroupKeyManagement's DataVersion stays when a KeySetWrite carries the key set as it is held or a Groupcast command leaves the GroupKeyMap as it was. IcdManagement reports RegisteredClients only when an entry moved — a RegisterClient that brings a new key alone advances the DataVersion, one that repeats the registration does neither — and advances its DataVersion with every step of the ICDCounter, so a read filtered by the old version gets the new counter. SetVIDVerificationStatement advances OperationalCredentials' DataVersion only when the vendor id, the statement or the VVSC moved.
