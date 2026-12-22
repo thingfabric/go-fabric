@@ -1,6 +1,6 @@
 name: matter.js pin
 
-# This module is a semantic port of matter.js pinned at one commit:
+# This module follows matter.js as its reference implementation, pinned at one commit:
 # parity/schema.json records it as matter.sourceCommit, and every parity test
 # plus the generated schema/ package is true against that revision and no
 # other. Nothing in the repository can see the pin expire — the schema parity
