@@ -148,7 +148,7 @@ cluster/core/general_commissioning_tc.go	connectedhomeip	src/app/clusters/genera
 cluster/core/general_commissioning_tc.go	connectedhomeip	src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp	617-675	portion	the statements of the lines
 cluster/core/general_commissioning_tc.go	connectedhomeip	src/app/server/DefaultTermsAndConditionsProvider.cpp	153-165	portion	the statements of the lines
 cluster/core/general_diagnostics.go	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	93-95, 99-101, 107-118, 144-153, 186-204, 213-223, 225-233, 253-298, 459-467, 506-518	portion	the statements of the lines
-cluster/core/group_key_management.go	matter.js	packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts	437-448, 461-497, 540-550	mirrors behaviour	the checks and their statuses, laid down in Core §11.2.7.1 and §11.2.7.2
+cluster/core/group_key_management.go	matter.js	packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts	437-448, 461-497, 540-550	mirrors behaviour	the checks and their statuses, laid down in Core §4.17.3.1, §11.2.5.4, §11.2.7.1 and §11.2.7.2
 cluster/core/group_key_management.go	matter.js	packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts	502-519, 690-698, 708-728	portion	the statements of the lines
 cluster/core/groupcast.go	matter.js	packages/node/src/behaviors/groupcast/GroupcastServer.ts	226-241, 243-343, 345-373, 378-419, 421-440, 442-453, 455-476, 508-571, 809-824, 847-853	portion	the statements of the lines
 cluster/core/groups.go	matter.js	packages/node/src/behaviors/groups/GroupsServer.ts	94-126, 128-149, 151-176, 178-202, 204-217, 219-231	portion	the statements of the lines
@@ -498,7 +498,7 @@ secure/mattercert/der.go	matter.js	packages/general/src/codec/DerCodec.ts	288-31
 secure/mattercert/der.go	matter.js	packages/general/src/crypto/EcdsaSignature.ts	23-37	mirrors behaviour	the order and the outcomes of the steps
 secure/mattercert/der.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	400-406, 431-493, 494-596, 667-837, 698-705, 742-776	portion	the statements of the lines
 secure/mattercert/dn.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	242-249, 302-358	portion	the statements of the lines
-secure/mattercert/dn.go	matter.js	packages/protocol/src/certificate/kinds/DistinguishedName.ts	277-283, 489-583	mirrors behaviour	the order and the outcomes of the steps
+secure/mattercert/dn.go	matter.js	packages/protocol/src/certificate/kinds/DistinguishedName.ts	277-283, 489-583, 613-666	mirrors behaviour	the order and the outcomes of the steps
 secure/mattercert/dn.go	matter.js	packages/protocol/src/certificate/kinds/definitions/asn.ts	93-114	protocol layout	laid down in Core §6.5.6.1
 secure/mattercert/dn.go	matter.js	packages/protocol/src/certificate/kinds/definitions/operational.ts	56-112	protocol layout	laid down in Core §6.5.6.1
 secure/mattercert/tbs_der.go	matter.js	packages/general/src/crypto/X520.ts	46-75	protocol layout	laid down in Core §6.5.6.1
