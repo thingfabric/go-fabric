@@ -35,8 +35,9 @@ import (
 //   - src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-storage.h: the rules cited below;
 //   - examples/camera-app/linux/src/clusters/push-av-stream-transport/push-av-stream-manager.cpp: the check of the pre-roll length.
 
-// The spec's bounds (connectedhomeip push-av-stream-transport-server/
-// constants.h:37-45, PushAVStreamTransportLogic.cpp:39-40) and chip's
+// The spec's bounds (connectedhomeip
+// push-av-stream-transport-server/constants.h:37-45,
+// PushAVStreamTransportLogic.cpp:40-41) and chip's
 // CHIP_CONFIG_MAX_NUM_PUSH_TRANSPORTS (src/lib/core/CHIPConfig.h:2099).
 const (
 	minURLLength                   = 13
@@ -89,9 +90,9 @@ type PushTransportConfig struct {
 	// its ZoneManagement server; nil is a camera without either.
 	Streams StreamSource
 	Zones   ZoneSource
-	// TLSEndpoints and TLSCertificates are the node's TlsClientManagement
-	// and TlsCertificateManagement servers (push-av-stream-transport-server/CodegenIntegration.cpp:124,
-	// :133).
+	// TLSEndpoints and TLSCertificates are the node's TlsClientManagement and
+	// TlsCertificateManagement servers
+	// (push-av-stream-transport-server/CodegenIntegration.cpp:140, :149).
 	TLSEndpoints    padef.TLSEndpoints
 	TLSCertificates padef.TLSCertificates
 	// TLSHolder names the server where it counts its transports on their TLS
@@ -290,10 +291,10 @@ func (p *PushTransport) Connections() []padef.TransportConfigurationStruct {
 
 // AttachTLS hands the server the node's TLS servers and the name it counts
 // its transports under, the endpoint's stable key: each lookup the
-// configuration left nil is set, one the host set stays. The node calls it for
-// every PushAvStreamTransport of its topology when it mounts the TLS servers
-// on endpoint 0 (node.Config.TLS); chip wires the same delegates
-// (CodegenIntegration.cpp:124, :133).
+// configuration left nil is set, one the host set stays. The node calls it
+// for every PushAvStreamTransport of its topology when it mounts the TLS
+// servers on endpoint 0 (node.Config.TLS); chip wires the same delegates
+// (CodegenIntegration.cpp:140, :149).
 //
 // The server states its share of the endpoints when they are not the ones it
 // has: at the first call, and under another node.
@@ -535,9 +536,9 @@ func (p *PushTransport) validateContainer(c padef.ContainerOptionsStruct) error 
 // the usage's stream (INVALID_IN_STATE without one), an id must be allocated
 // (InvalidStream). It returns the options to store: the deprecated ids become
 // one-stream lists named "video" and "audio", and an empty list is stored
-// absent (push-av-stream-transport-storage.h:436-462, :495-506, :539-550 at
-// 6170af84: TransportOptionsStorage copies a list stream by stream and clears
-// one with no stream).
+// absent (push-av-stream-transport-storage.h:430-457, :495-506, :539-550:
+// TransportOptionsStorage copies a list stream by stream and clears one with
+// no stream).
 func (p *PushTransport) validateStreams(o padef.TransportOptionsStruct) (padef.TransportOptionsStruct, error) {
 	out := o
 	if out.VideoStreams != nil && len(*out.VideoStreams) == 0 {
@@ -627,9 +628,10 @@ func (p *PushTransport) validateStreamLists(o padef.TransportOptionsStruct) erro
 // oldStream resolves a deprecated stream id: null is the camera app's
 // SelectVideoStream/SelectAudioStream, the first allocated stream of the
 // usage (push-av-stream-manager.cpp:669-723), any refusal INVALID_IN_STATE
-// (:1056-1064, :1099-1107); an id is SetVideoStream/SetAudioStream, an
-// allocated stream (:759-800), InvalidStream otherwise (:1069-1080,
-// :1112-1123).
+// (PushAVStreamTransportLogic.cpp:981-986, :1024-1029); an id is
+// SetVideoStream/SetAudioStream, an allocated stream
+// (push-av-stream-manager.cpp:759-800), InvalidStream otherwise
+// (PushAVStreamTransportLogic.cpp:995-1001, :1038-1044).
 func (p *PushTransport) oldStream(usage padef.StreamUsageEnum, id spec.Nullable[uint16], video bool) (uint16, error) {
 	if id.Null {
 		if video {

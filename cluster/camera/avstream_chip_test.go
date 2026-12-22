@@ -3,17 +3,14 @@
 
 // CameraAvStreamManagement: a port of connectedhomeip
 // src/app/clusters/camera-av-stream-management-server/tests/
-// TestCameraAVStreamManagementCluster.cpp at 6170af84, by meaning; the
-// line numbers of its cases are of that commit. chip's ClusterTester
-// reads, writes and invokes the cluster directly; here the server's
-// MatterRead, MatterWrite and MatterInvoke do. The fixture is
-// MakeInitArguments (:90-125) with InitializeCameraAVSMDefaults
-// (:295-318), the mock delegate MockCameraAVStreamManagementDelegate
-// (:127-287). The 57 cases of TestCameraAVStreamManagementCluster are
-// ported; the seven of TestCodegenCameraAVStreamManagementMigration
-// (:1790-1929) are left out: they test connectedhomeip's move of a stored
-// scalar from its earlier persistence provider to the current one, and
-// this module has one store and no earlier one to move from.
+// TestCameraAVStreamManagementCluster.cpp, by meaning, its 57 cases of
+// 6170af84. chip's ClusterTester reads, writes and invokes the cluster
+// directly; here the server's MatterRead, MatterWrite and MatterInvoke do.
+// The fixture and the mock delegate are chip's, each cited where it stands.
+// The seven cases of TestCodegenCameraAVStreamManagementMigration are left
+// out: they test connectedhomeip's move of a stored scalar from its earlier
+// persistence provider to the current one, and this module has one store and
+// no earlier one to move from.
 package camera_test
 
 import (

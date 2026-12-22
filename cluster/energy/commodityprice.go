@@ -359,7 +359,7 @@ func (s *CommodityPriceServer) getDetailedPrice(_ context.Context, fields any) (
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	resp := cp.GetDetailedPriceResponse{CurrentPrice: spec.NullOf[cp.CommodityPriceStruct]()}
-	if s.current != nil { // GetCurrentPrice, :272-284
+	if s.current != nil { // GetCurrentPrice
 		resp.CurrentPrice = spec.ValueOf(filterDetails(*s.current, details))
 	}
 	return resp, nil

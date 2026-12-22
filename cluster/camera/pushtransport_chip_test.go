@@ -3,13 +3,13 @@
 
 // PushAvStreamTransport: a port of connectedhomeip
 // src/app/clusters/push-av-stream-transport-server/tests/
-// TestPushAVStreamTransportCluster.cpp and TestURLParsing.cpp at 6170af84,
-// by meaning. chip's TestPushAVStreamTransportDelegateImpl (:153-357) is
-// mockPush; its stream and zone answers (all success) are fakeStreams and
+// TestPushAVStreamTransportCluster.cpp and TestURLParsing.cpp, by meaning,
+// the cases it had at 6170af84. chip's TestPushAVStreamTransportDelegateImpl
+// is mockPush; its stream and zone answers (all success) are fakeStreams and
 // fakeZones holding the ids the cases name; TestTLSClientManagementDelegate
-// (:359-423) is fakeTLS. The server is built with PERZONESENS
-// (BitFlags<Feature>(1), :445). The two UpdateMotionZoneOptions cases
-// (:1761, :2069) are left out: the command is not in the matter.js model.
+// is fakeTLS. The server is built with PERZONESENS (BitFlags<Feature>(1)).
+// The two UpdateMotionZoneOptions cases are left out: the command is not in
+// the matter.js model.
 package camera_test
 
 import (

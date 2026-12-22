@@ -2,17 +2,16 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025-2026 Project CHIP Authors, Apache-2.0.
 
 // ZoneManagement: a port of connectedhomeip
-// src/app/clusters/zone-management-server/tests/TestZoneManagementCluster.cpp
-// at 6170af84, by meaning, with the line numbers of that commit — kept
-// for the cases matter.js's ZoneManagementServerTest.ts at effbe2151 has
-// no counterpart for
-// (zone_parity_matterjs_test.go ports that file; its polygon table
-// contains TestZonePolygon.cpp's and replaces it). chip's ClusterTester
-// reads, writes and invokes the cluster directly; here the server's
-// MatterRead, MatterWrite and MatterInvoke do, the MockDelegate (:47-152)
+// src/app/clusters/zone-management-server/tests/TestZoneManagementCluster.cpp,
+// by meaning — kept for the cases matter.js's ZoneManagementServerTest.ts at
+// effbe2151 has no counterpart for (zone_parity_matterjs_test.go ports that
+// file; its polygon table contains TestZonePolygon.cpp's and replaces it).
+// chip's ClusterTester reads, writes and invokes the cluster directly; here
+// the server's MatterRead, MatterWrite and MatterInvoke do, the MockDelegate
 // is mockZones, chip's attribute storage is the host's (the change
-// notification and ZonesConfig). TestZoneManagementClusterBackwardsCompatibility.cpp
-// tests chip's own storage migration and is left out.
+// notification and ZonesConfig).
+// TestZoneManagementClusterBackwardsCompatibility.cpp tests chip's own
+// storage migration and is left out.
 package camera_test
 
 import (

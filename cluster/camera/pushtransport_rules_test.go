@@ -414,12 +414,12 @@ func TestPushAttachTLS(t *testing.T) {
 
 // TestPushEmptyStreamListIsStoredAbsent: an empty VideoStreams or
 // AudioStreams list is stored absent — in the allocate response, in
-// CurrentConnections and after a modify — beside a deprecated stream id
-// as beside the other list. Mirrors connectedhomeip
-// src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-storage.h:430-456
-// at 043d5633 (TransportOptionsStorage copies the request's lists stream
-// by stream) and :495-505, :539-550 (a list with no stream is cleared,
-// not set empty).
+// CurrentConnections and after a modify — beside a deprecated stream id as
+// beside the other list. Mirrors connectedhomeip
+// src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-storage.h:430-457
+// at 043d5633 (TransportOptionsStorage copies the request's lists stream by
+// stream) and :495-506, :539-550 (a list with no stream is cleared, not set
+// empty).
 func TestPushEmptyStreamListIsStoredAbsent(t *testing.T) {
 	p, _ := newPush(t)
 	read := func(id uint16) padef.TransportOptionsStruct {

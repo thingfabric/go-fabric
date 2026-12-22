@@ -23,31 +23,28 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// EnergyEvse (0x0099), a port of connectedhomeip transcribed rule by rule, cited by file name and line:
+// EnergyEvse (0x0099), a port of connectedhomeip, rule by rule:
 //
-//   - EvseCluster.cpp — src/app/clusters/energy-evse-server/
-//     EnergyEvseCluster.cpp: the attribute setters' constraints, the
-//     writes, the command field checks and ValidateTargets; Constants.h
-//     next to it is the source of the limits below.
-//   - EvseDelegate.cpp — examples/evse-app/evse-common/src/
-//     EnergyEvseDelegateImpl.cpp: the EVSE state machine — what the
-//     commands and the hardware inputs (the delegate's Hw* calls) do to
-//     State, SupplyState and FaultState, the current limits, the session,
-//     the ChargingEnabledUntil timer and the six events. The certification
-//     cases (TC_EEVSE_2_x) are written against it. Its fault and deadline
-//     handling is 043d5633's (ff2472ff8d6, #74600), and a line of it is
-//     that commit's where the comment names it.
-//   - TargetsStore.cpp — examples/evse-app/evse-common/src/
-//     EnergyEvseTargetsStore.cpp: how SetTargets merges a schedule into
-//     the stored ones.
+//   - src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp: the
+//     attribute setters' constraints, the writes, the command field checks
+//     and ValidateTargets; Constants.h next to it is the source of the
+//     limits below.
+//   - examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp: the EVSE
+//     state machine — what the commands and the hardware inputs (the
+//     delegate's Hw* calls) do to State, SupplyState and FaultState, the
+//     current limits, the session, the ChargingEnabledUntil timer and the
+//     six events. The certification cases (TC_EEVSE_2_x) are written
+//     against it. Its fault and deadline handling is ff2472ff8d6's
+//     (#74600).
+//   - examples/evse-app/evse-common/src/EnergyEvseTargetsStore.cpp: how
+//     SetTargets merges a schedule into the stored ones.
 //
 // The device side drives the state machine through the setters below (the
 // Hw* inputs); the host port [EvseHost] reads the energy meter and is told
 // of the changes chip's EVSECallbacks report.
 
-// The limits of Constants.h (src/app/clusters/energy-evse-server/
-// Constants.h:24-32) and of the app (examples/evse-app/evse-common/include/
-// EvseTargetsConfig.h:36-39).
+// The limits of the cluster (src/app/clusters/energy-evse-server/Constants.h:24-32)
+// and of the app (examples/evse-app/evse-common/include/EvseTargetsConfig.h:36-39).
 const (
 	evseMinimumChargeCurrentLimit int64  = 0      // kMinimumChargeCurrentLimit
 	evseMinimumChargeCurrent      int64  = 6000   // kMinimumChargeCurrent, the MinimumChargeCurrent default
@@ -58,7 +55,7 @@ const (
 	evseDayOfWeekMask                    = 0x7F   // kDayOfWeekBitmapMask, kAllTargetDaysMask
 	evseMaxVehicleIDLen                  = 32     // kMaxVehicleIDBufSize
 	evseMinimumMainsVoltage       int64  = 100000 // kMinimumMainsVoltage_mV
-	evseDefaultMainsVoltage       int64  = 230000 // mNominalMainsVoltage (EnergyEvseDelegateImpl.h:313)
+	evseDefaultMainsVoltage       int64  = 230000 // mNominalMainsVoltage (EnergyEvseDelegateImpl.h:328)
 )
 
 // EvseChange is one of the changes chip's EVSE delegate reports to the
@@ -68,21 +65,22 @@ type EvseChange uint8
 
 // The changes.
 const (
-	// EvseStateChanged: State or SupplyState changed (EvseDelegate.cpp:
-	// 1309-1323).
+	// EvseStateChanged: State or SupplyState changed
+	// (EnergyEvseDelegateImpl.cpp:1598-1612).
 	EvseStateChanged EvseChange = iota + 1
-	// EvseChargeCurrentChanged: MaximumChargeCurrent changed (:1279-1292).
+	// EvseChargeCurrentChanged: MaximumChargeCurrent changed
+	// (EnergyEvseDelegateImpl.cpp:1568-1581).
 	EvseChargeCurrentChanged
 	// EvseDischargeCurrentChanged: MaximumDischargeCurrent changed
-	// (:1294-1307).
+	// (EnergyEvseDelegateImpl.cpp:1583-1596).
 	EvseDischargeCurrentChanged
 	// EvseChargingPreferencesChanged: SetTargets or ClearTargets succeeded
-	// (:1325-1337).
+	// (EnergyEvseDelegateImpl.cpp:1614-1626).
 	EvseChargingPreferencesChanged
 )
 
-// EvseHost is the host port: the energy meter the EnergyTransferStarted /
-// Stopped events read (EvseDelegate.cpp:1339-1354, the
+// EvseHost is the host port: the energy meter the EnergyTransferStarted
+// /Stopped events read (EnergyEvseDelegateImpl.cpp:1628-1643, the
 // EnergyMeterReadingRequested callback), and the change notifications.
 //
 // EvseEnergyMeter is called with the server's state lock held and must not
@@ -90,7 +88,7 @@ const (
 // the change has finished and the lock is released — chip calls it
 // synchronously from within; the host may call the server from it, as
 // chip's app recomputes NextChargeStartTime there
-// (examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp:485-525).
+// (examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp:495-535).
 type EvseHost interface {
 	// EvseEnergyMeter returns the cumulative imported (discharging false)
 	// or exported energy in mWh. The transfer events read it; the session
@@ -106,7 +104,7 @@ type EvseHost interface {
 // EvseConfig carries the construction parameters.
 type EvseConfig struct {
 	Features evse.Feature
-	// The optional attributes (EvseCluster.cpp:405-432,
+	// The optional attributes (EnergyEvseCluster.cpp:406-433,
 	// OptionalAttributes) and the optional StartDiagnostics command.
 	UserMaximumChargeCurrent bool
 	RandomizationDelayWindow bool
@@ -114,14 +112,14 @@ type EvseConfig struct {
 	StartDiagnostics         bool
 	// Host reads the meter and is told of changes; nil reads 0 and tells
 	// nobody, as chip's delegate without a registered callback
-	// (EvseDelegate.cpp:1286-1289).
+	// (EnergyEvseDelegateImpl.cpp:1575-1578).
 	Host EvseHost
 	// Clock is the wall clock the epoch-s times are read from and the
 	// enable timer runs on. Nil is [clock.System].
 	Clock clock.Clock
 }
 
-// evseSession is EvseSession (EvseDelegate.cpp:1747-1846).
+// evseSession is EvseSession (EnergyEvseDelegateImpl.cpp:2012-2104).
 type evseSession struct {
 	startTime         uint32
 	chargedAtStart    int64
@@ -160,7 +158,7 @@ type EvseServer struct {
 	pending  []EvseChange
 	endpoint datatype.EndpointNumber
 
-	// The delegate's members (EnergyEvseDelegateImpl.h:306-322).
+	// The delegate's members (EnergyEvseDelegateImpl.h:321-335).
 	maxHwCharge       int64
 	maxHwDischarge    int64
 	cableLimit        int64
@@ -212,7 +210,7 @@ func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
 	if cfg.ApproximateEvEfficiency {
 		opts.Attributes = append(opts.Attributes, evse.AttrApproximateEvEfficiency)
 	}
-	if cfg.Features&evse.FeatureRfid != 0 { // Rfid is "[RFID]"; chip emits it (EvseDelegate.cpp:731-743)
+	if cfg.Features&evse.FeatureRfid != 0 { // Rfid is "[RFID]"; chip emits it
 		opts.Events = append(opts.Events, evse.EventRfid)
 	}
 	if cfg.StartDiagnostics {
@@ -360,9 +358,9 @@ func (s *EvseServer) setLockedFrom(ctx context.Context, origin contract.Origin, 
 	return nil
 }
 
-// forceLocked stores v and reports the attribute even when it did not
-// change: chip's session setters do not compare, "because the tests
-// expect reports at session boundaries" (EvseCluster.cpp:261-289).
+// forceLocked stores v and reports the attribute even when it did not change:
+// chip's session setters do not compare, since its tests want a report when a
+// session begins and when it ends (EnergyEvseCluster.cpp:262-290).
 func (s *EvseServer) forceLocked(ctx context.Context, attrID datatype.AttributeID, v any) {
 	if !s.Serves(attrID) {
 		return
@@ -475,7 +473,7 @@ func (s *EvseServer) CableAssemblyLimit() int64 {
 	return s.cableLimit
 }
 
-// IsPluggedIn is IsEvsePluggedIn (EvseDelegate.cpp:1733-1738).
+// IsPluggedIn is IsEvsePluggedIn (EnergyEvseDelegateImpl.cpp:1998-2003).
 func (s *EvseServer) IsPluggedIn() bool {
 	switch s.State() {
 	case evse.StatePluggedInCharging, evse.StatePluggedInDemand, evse.StatePluggedInDischarging, evse.StatePluggedInNoDemand:
@@ -500,14 +498,14 @@ func nonNilSchedules(in []evse.ChargingTargetScheduleStruct) []evse.ChargingTarg
 	return in
 }
 
-// --- the attribute setters with their checks (EvseCluster.cpp:47-289) ----
+// --- the attribute setters with their checks (EnergyEvseCluster.cpp:47-290)
 
 func (s *EvseServer) setStateLocked(ctx context.Context, st evse.StateEnum) {
 	if s.State() == st {
 		return
 	}
 	_ = s.setLocked(ctx, evse.AttrState, st)
-	s.notifyLocked(EvseStateChanged) // :52 OnStateChanged → :1500-1504
+	s.notifyLocked(EvseStateChanged) // OnStateChanged
 }
 
 func (s *EvseServer) setSupplyStateLocked(ctx context.Context, st evse.SupplyStateEnum) {
@@ -515,7 +513,7 @@ func (s *EvseServer) setSupplyStateLocked(ctx context.Context, st evse.SupplySta
 		return
 	}
 	_ = s.setLocked(ctx, evse.AttrSupplyState, st)
-	s.notifyLocked(EvseStateChanged) // :62 OnSupplyStateChanged → :1506-1510
+	s.notifyLocked(EvseStateChanged) // OnSupplyStateChanged
 }
 
 func (s *EvseServer) setMinimumChargeCurrentLocked(ctx context.Context, mA int64) {
@@ -525,7 +523,7 @@ func (s *EvseServer) setMinimumChargeCurrentLocked(ctx context.Context, mA int64
 // --- device-side inputs: the delegate's Hw* calls ---------------------------
 
 // SetMaxHardwareChargeCurrent is HwSetMaxHardwareChargeCurrentLimit
-// (EvseDelegate.cpp:489-500): a negative limit is CONSTRAINT_ERROR.
+// (EnergyEvseDelegateImpl.cpp:639-650): a negative limit is CONSTRAINT_ERROR.
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers, the events and the host's EvseChanged see it, and the call
@@ -543,7 +541,7 @@ func (s *EvseServer) SetMaxHardwareChargeCurrent(ctx context.Context, mA int64) 
 }
 
 // SetMaxHardwareDischargeCurrent is HwSetMaxHardwareDischargeCurrentLimit
-// (EvseDelegate.cpp:510-521).
+// (EnergyEvseDelegateImpl.cpp:660-671).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers, the events and the host's EvseChanged see it, and the call
@@ -560,8 +558,8 @@ func (s *EvseServer) SetMaxHardwareDischargeCurrent(ctx context.Context, mA int6
 	return nil
 }
 
-// SetNominalMainsVoltage is HwSetNominalMainsVoltage (EvseDelegate.cpp:
-// 531-542): below 100 V is CONSTRAINT_ERROR.
+// SetNominalMainsVoltage is HwSetNominalMainsVoltage
+// (EnergyEvseDelegateImpl.cpp:681-692): below 100 V is CONSTRAINT_ERROR.
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers, the events and the host's EvseChanged see it, and the call
@@ -601,8 +599,9 @@ func (s *EvseServer) SetCircuitCapacity(ctx context.Context, mA int64) error {
 	return nil
 }
 
-// SetCableAssemblyLimit is HwSetCableAssemblyLimit (EvseDelegate.cpp:
-// 766-779 at 043d5633): the cable limits both directions.
+// SetCableAssemblyLimit is HwSetCableAssemblyLimit
+// (EnergyEvseDelegateImpl.cpp:766-779 at 043d5633): the cable limits both
+// directions.
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers, the events and the host's EvseChanged see it, and the call
@@ -621,9 +620,9 @@ func (s *EvseServer) SetCableAssemblyLimit(ctx context.Context, mA int64) error 
 }
 
 // SetUserMaximumChargeCurrent records the user's limit, as the cluster's
-// setter and the delegate's change handler do (EvseCluster.cpp:135-143;
-// EvseDelegate.cpp:1565-1571): a negative limit is CONSTRAINT_ERROR, and
-// the charge limit is recomputed.
+// setter and the delegate's change handler do (EnergyEvseCluster.cpp:136-144;
+// EnergyEvseDelegateImpl.cpp:1828-1836): a negative limit is
+// CONSTRAINT_ERROR, and the charge limit is recomputed.
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers, the events and the host's EvseChanged see it, and the call
@@ -646,7 +645,7 @@ func (s *EvseServer) SetUserMaximumChargeCurrent(ctx context.Context, mA int64) 
 }
 
 // SetStateOfCharge records the vehicle's state of charge; nil is null
-// (EvseCluster.cpp:200-207).
+// (EnergyEvseCluster.cpp:201-208).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers, the events and the host's EvseChanged see it, and the call
@@ -659,7 +658,7 @@ func (s *EvseServer) SetStateOfCharge(ctx context.Context, percent *uint8) error
 }
 
 // SetBatteryCapacity records the vehicle's battery capacity in mWh; nil is
-// null (EvseCluster.cpp:209-216).
+// null (EnergyEvseCluster.cpp:210-217).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers, the events and the host's EvseChanged see it, and the call
@@ -681,7 +680,7 @@ type ChargeSchedule struct {
 	TargetSoC      *uint8
 }
 
-// SetChargeSchedule records the next charge (EvseCluster.cpp:155-189).
+// SetChargeSchedule records the next charge (EnergyEvseCluster.cpp:156-190).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers, the events and the host's EvseChanged see it, and the call
@@ -706,10 +705,10 @@ func (s *EvseServer) SetChargeSchedule(ctx context.Context, c ChargeSchedule) er
 	return nil
 }
 
-// SetHardwareState is HwSetState (EvseDelegate.cpp:605-685): the
+// SetHardwareState is HwSetState (EnergyEvseDelegateImpl.cpp:794-874): the
 // hardware's plug and demand state drives the state machine. Only
-// NotPluggedIn, PluggedInNoDemand and PluggedInDemand are inputs; any
-// other is FAILURE.
+// NotPluggedIn, PluggedInNoDemand and PluggedInDemand are inputs; any other
+// is FAILURE.
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers, the events and the host's EvseChanged see it, and the call
@@ -787,7 +786,8 @@ func (s *EvseServer) SetFault(ctx context.Context, fault evse.FaultStateEnum) er
 	return nil
 }
 
-// ReportRFID is HwSetRFID (EvseDelegate.cpp:731-743): the Rfid event.
+// ReportRFID is HwSetRFID (EnergyEvseDelegateImpl.cpp:927-934): the Rfid
+// event.
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers, the events and the host's EvseChanged see it, and the call
@@ -799,9 +799,9 @@ func (s *EvseServer) ReportRFID(ctx context.Context, uid []byte) error {
 	return s.emitLocked(ctx, evse.EventRfid, evse.RfidEvent{Uid: uid})
 }
 
-// SetVehicleID is HwSetVehicleID (EvseDelegate.cpp:753-787): an unchanged
-// id is accepted and changes nothing, one longer than 32 bytes is FAILURE,
-// an empty one is null.
+// SetVehicleID is HwSetVehicleID (EnergyEvseDelegateImpl.cpp:944-978): an
+// unchanged id is accepted and changes nothing, one longer than 32 bytes is
+// FAILURE, an empty one is null.
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers, the events and the host's EvseChanged see it, and the call
@@ -824,9 +824,9 @@ func (s *EvseServer) SetVehicleID(ctx context.Context, id string) error {
 	return s.setLocked(ctx, evse.AttrVehicleId, id)
 }
 
-// DiagnosticsComplete is HwDiagnosticsComplete (EvseDelegate.cpp:818-833):
-// from DisabledDiagnostics back to Disabled; in any other SupplyState it
-// is FAILURE.
+// DiagnosticsComplete is HwDiagnosticsComplete
+// (EnergyEvseDelegateImpl.cpp:1009-1024): from DisabledDiagnostics back to
+// Disabled; in any other SupplyState it is FAILURE.
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers, the events and the host's EvseChanged see it, and the call
@@ -866,14 +866,16 @@ func (s *EvseServer) transferLocked() (evse.StateEnum, bool) {
 
 // followHardwareLocked sets State from what the hardware reports. During a
 // fault State stays Fault: the sessions and their events go on, and State
-// catches up when the fault clears (SetStateFromHardwareState, :1213-1232).
+// catches up when the fault clears (SetStateFromHardwareState,
+// EnergyEvseDelegateImpl.cpp:1213-1232).
 func (s *EvseServer) followHardwareLocked(ctx context.Context, st evse.StateEnum) {
 	if s.FaultState() == evse.FaultStateNoError {
 		s.setStateLocked(ctx, st)
 	}
 }
 
-// evPluggedInLocked is HandleEVPluggedInEvent (:1082-1102).
+// evPluggedInLocked is HandleEVPluggedInEvent
+// (EnergyEvseDelegateImpl.cpp:1082-1102).
 func (s *EvseServer) evPluggedInLocked(ctx context.Context) {
 	if st := s.State(); st != evse.StateNotPluggedIn && st != evse.StateFault {
 		return
@@ -884,7 +886,8 @@ func (s *EvseServer) evPluggedInLocked(ctx context.Context) {
 	s.followHardwareLocked(ctx, s.hwState)
 }
 
-// evNotDetectedLocked is HandleEVNotDetectedEvent (:1104-1124).
+// evNotDetectedLocked is HandleEVNotDetectedEvent
+// (EnergyEvseDelegateImpl.cpp:1104-1124).
 func (s *EvseServer) evNotDetectedLocked(ctx context.Context) {
 	if st, ok := s.transferLocked(); ok {
 		s.energyTransferStoppedLocked(ctx, evse.EnergyTransferStoppedReasonOther, st)
@@ -898,15 +901,17 @@ func (s *EvseServer) evNotDetectedLocked(ctx context.Context) {
 	if e := s.nullI64(evse.AttrSessionEnergyCharged); e != nil {
 		ev.SessionEnergyCharged = *e
 	}
-	// chip always sets SessionEnergyDischarged (:1671), from the session
-	// value it keeps whether V2X is served or not.
+	// chip always sets SessionEnergyDischarged
+	// (EnergyEvseDelegateImpl.cpp:1671), from the session value it keeps
+	// whether V2X is served or not.
 	discharged := -s.session.dischargedAtStart
 	ev.SessionEnergyDischarged = &discharged
 	_ = s.emitLocked(ctx, evse.EventEvNotDetected, ev)
 	s.followHardwareLocked(ctx, evse.StateNotPluggedIn)
 }
 
-// evNoDemandLocked is HandleEVNoDemandEvent (:1126-1146).
+// evNoDemandLocked is HandleEVNoDemandEvent
+// (EnergyEvseDelegateImpl.cpp:1126-1146).
 func (s *EvseServer) evNoDemandLocked(ctx context.Context) {
 	if st, ok := s.transferLocked(); ok {
 		s.recalculateSessionDurationLocked(ctx)
@@ -916,8 +921,9 @@ func (s *EvseServer) evNoDemandLocked(ctx context.Context) {
 	s.followHardwareLocked(ctx, evse.StatePluggedInNoDemand)
 }
 
-// evDemandLocked is HandleEVDemandEvent (:1147-1211). During a fault
-// SupplyState is DisabledError, so nothing starts.
+// evDemandLocked is HandleEVDemandEvent
+// (EnergyEvseDelegateImpl.cpp:1147-1211). During a fault SupplyState is
+// DisabledError, so nothing starts.
 func (s *EvseServer) evDemandLocked(ctx context.Context) {
 	switch s.SupplyState() {
 	case evse.SupplyStateChargingEnabled:
@@ -941,7 +947,8 @@ func (s *EvseServer) startChargingLocked(ctx context.Context) {
 	s.energyTransferStartedLocked(ctx)
 }
 
-// checkFaultOrDiagnosticLocked is CheckFaultOrDiagnostic (:1234-1248).
+// checkFaultOrDiagnosticLocked is CheckFaultOrDiagnostic
+// (EnergyEvseDelegateImpl.cpp:1234-1248).
 func (s *EvseServer) checkFaultOrDiagnosticLocked() error {
 	if s.FaultState() != evse.FaultStateNoError {
 		return demFailure("EVSE is faulted (%d)", s.FaultState())
@@ -952,7 +959,8 @@ func (s *EvseServer) checkFaultOrDiagnosticLocked() error {
 	return nil
 }
 
-// chargingEnabledLocked is HandleChargingEnabledEvent (:1250-1309).
+// chargingEnabledLocked is HandleChargingEnabledEvent
+// (EnergyEvseDelegateImpl.cpp:1250-1309).
 func (s *EvseServer) chargingEnabledLocked(ctx context.Context) {
 	switch s.SupplyState() {
 	case evse.SupplyStateDisabled:
@@ -967,8 +975,9 @@ func (s *EvseServer) chargingEnabledLocked(ctx context.Context) {
 	s.scheduleEnabledCheckLocked(ctx)
 }
 
-// dischargingEnabledLocked is HandleDischargingEnabledEvent (:1310-1364):
-// it changes no State, the discharge is DEM's to ask for.
+// dischargingEnabledLocked is HandleDischargingEnabledEvent
+// (EnergyEvseDelegateImpl.cpp:1310-1364): it changes no State, the discharge
+// is DEM's to ask for.
 func (s *EvseServer) dischargingEnabledLocked(ctx context.Context) {
 	switch s.SupplyState() {
 	case evse.SupplyStateDisabled:
@@ -983,8 +992,9 @@ func (s *EvseServer) dischargingEnabledLocked(ctx context.Context) {
 	s.scheduleEnabledCheckLocked(ctx)
 }
 
-// faultRaisedLocked is HandleFaultRaised (:1405-1421): the first of several
-// faults saves what the clear returns to.
+// faultRaisedLocked is HandleFaultRaised
+// (EnergyEvseDelegateImpl.cpp:1405-1421): the first of several faults saves
+// what the clear returns to.
 func (s *EvseServer) faultRaisedLocked(ctx context.Context) {
 	if s.supplyBeforeFault == nil {
 		s.supplyBeforeFault, s.stateBeforeFault = new(s.SupplyState()), new(s.State())
@@ -993,14 +1003,14 @@ func (s *EvseServer) faultRaisedLocked(ctx context.Context) {
 	s.setSupplyStateLocked(ctx, evse.SupplyStateDisabledError)
 }
 
-// faultClearedLocked is HandleFaultCleared (:1422-1503). SupplyState comes
-// back first and a deadline that passed during the fault is carried out
-// while State is still Fault, so that nothing starts under it. State is then
-// the hardware's: a vehicle that wants current gets it when SupplyState
-// allows it — a discharge only if one ran before the fault, for demand alone
-// is not DEM's request. The transfer the fault paused goes on without an
-// event; one that does not go on is reported stopped, one that begins
-// started.
+// faultClearedLocked is HandleFaultCleared
+// (EnergyEvseDelegateImpl.cpp:1422-1503). SupplyState comes back first and a
+// deadline that passed during the fault is carried out while State is still
+// Fault, so that nothing starts under it. State is then the hardware's: a
+// vehicle that wants current gets it when SupplyState allows it — a discharge
+// only if one ran before the fault, for demand alone is not DEM's request.
+// The transfer the fault paused goes on without an event; one that does not
+// go on is reported stopped, one that begins started.
 func (s *EvseServer) faultClearedLocked(ctx context.Context) error {
 	if s.supplyBeforeFault == nil {
 		return demFailure("no state recorded before the fault")
@@ -1030,10 +1040,11 @@ func (s *EvseServer) faultClearedLocked(ctx context.Context) error {
 	return nil
 }
 
-// computeChargeLimitLocked is ComputeMaxChargeCurrentLimit (:1227-1247):
-// the least of the hardware, circuit, cable, command and user limits;
-// MaximumChargeCurrent changes, and is reported from origin, only when it
-// moved, as a part of the operation's Tx (see mu).
+// computeChargeLimitLocked is ComputeMaxChargeCurrentLimit
+// (EnergyEvseDelegateImpl.cpp:1516-1536): the least of the hardware, circuit,
+// cable, command and user limits; MaximumChargeCurrent changes, and is
+// reported from origin, only when it moved, as a part of the operation's Tx
+// (see mu).
 func (s *EvseServer) computeChargeLimitLocked(ctx context.Context, origin contract.Origin) {
 	old := s.actualCharge
 	s.actualCharge = min(s.maxHwCharge, s.CircuitCapacity(), s.cableLimit, s.chargeFromCommand, s.userMaxCharge)
@@ -1044,7 +1055,7 @@ func (s *EvseServer) computeChargeLimitLocked(ctx context.Context, origin contra
 }
 
 // computeDischargeLimitLocked is ComputeMaxDischargeCurrentLimit
-// (:1258-1277): the user limit does not take part.
+// (EnergyEvseDelegateImpl.cpp:1547-1566): the user limit does not take part.
 func (s *EvseServer) computeDischargeLimitLocked(ctx context.Context) {
 	old := s.actualDischarge
 	s.actualDischarge = min(s.maxHwDischarge, s.CircuitCapacity(), s.cableLimit, s.dischargeFromCmd)
@@ -1069,7 +1080,7 @@ func (s *EvseServer) sessionIDLocked() uint32 {
 }
 
 // energyTransferStartedLocked is SendEnergyTransferStartedEvent
-// (:1400-1439).
+// (EnergyEvseDelegateImpl.cpp:1677-1710).
 func (s *EvseServer) energyTransferStartedLocked(ctx context.Context) {
 	ev := evse.EnergyTransferStartedEvent{SessionId: s.sessionIDLocked(), State: s.State(), MaximumCurrent: s.MaximumChargeCurrent()}
 	s.importedAtTransfer = s.meterLocked(ctx, false)
@@ -1084,8 +1095,9 @@ func (s *EvseServer) energyTransferStartedLocked(ctx context.Context) {
 }
 
 // energyTransferStoppedLocked is SendEnergyTransferStoppedEvent
-// (:1716-1744 at 043d5633) for the transfer of State st, which during a
-// fault is not State; EnergyDischarged is chip's start-minus-now.
+// (EnergyEvseDelegateImpl.cpp:1716-1744 at 043d5633) for the transfer of
+// State st, which during a fault is not State; EnergyDischarged is chip's
+// start-minus-now.
 func (s *EvseServer) energyTransferStoppedLocked(ctx context.Context, reason evse.EnergyTransferStoppedReasonEnum, st evse.StateEnum) {
 	ev := evse.EnergyTransferStoppedEvent{
 		SessionId: s.sessionIDLocked(), State: st, Reason: reason,
@@ -1098,8 +1110,8 @@ func (s *EvseServer) energyTransferStoppedLocked(ctx context.Context, reason evs
 	_ = s.emitLocked(ctx, evse.EventEnergyTransferStopped, ev)
 }
 
-// emitFaultLocked is SendFaultEvent (:1476-1494): SessionID may be null,
-// State is the one before the fault.
+// emitFaultLocked is SendFaultEvent (EnergyEvseDelegateImpl.cpp:1746-1758):
+// SessionID may be null, State is the one before the fault.
 func (s *EvseServer) emitFaultLocked(ctx context.Context, fault evse.FaultStateEnum) {
 	ev := evse.FaultEvent{SessionId: spec.NullOf[uint32](), State: s.State(), FaultStatePreviousState: s.FaultState(), FaultStateCurrentState: fault}
 	if id := s.SessionID(); id != nil {
@@ -1115,11 +1127,12 @@ func (s *EvseServer) emitLocked(ctx context.Context, eventID datatype.EventID, d
 	return s.events.raise(ctx, s.srv, eventID, data)
 }
 
-// startSessionLocked is EvseSession::StartSession (:1747-1783), which the
-// delegate calls with meter values 0 (:900).
+// startSessionLocked is EvseSession::StartSession
+// (EnergyEvseDelegateImpl.cpp:2012-2046), which the delegate calls with meter
+// values 0 (:1091).
 func (s *EvseServer) startSessionLocked(ctx context.Context) {
 	start, ok := s.nowEpoch()
-	if !ok { // :1752-1758: no time, no session
+	if !ok { // no time, no session
 		return
 	}
 	s.session = evseSession{startTime: start}
@@ -1133,13 +1146,13 @@ func (s *EvseServer) startSessionLocked(ctx context.Context) {
 	s.forceLocked(ctx, evse.AttrSessionEnergyDischarged, int64(0))
 }
 
-// stopSessionLocked is EvseSession::StopSession (:1792-1797), called with
-// meter values 0 (:925). SessionEnergyCharged and SessionEnergyDischarged
-// therefore read 0 for every session: nothing else writes them, as chip's
-// UpdateEnergyCharged / Discharged are called only from StopSession
-// (EnergyEvseDelegateImpl.cpp:1795-1796). The host's EvseEnergyMeter feeds
-// the EnergyTransferStarted / Stopped events only (review II,
-// R2-P6-fsm-1615, kept as chip's).
+// stopSessionLocked is EvseSession::StopSession
+// (EnergyEvseDelegateImpl.cpp:2055-2060), called with meter values 0 (:1121).
+// SessionEnergyCharged and SessionEnergyDischarged therefore read 0 for every
+// session: nothing else writes them, as chip's UpdateEnergyCharged
+// /Discharged are called only from StopSession (:2058-2059). The host's
+// EvseEnergyMeter feeds the EnergyTransferStarted / Stopped events only
+// (review II, R2-P6-fsm-1615, kept as chip's).
 func (s *EvseServer) stopSessionLocked(ctx context.Context) {
 	s.recalculateSessionDurationLocked(ctx)
 	s.forceLocked(ctx, evse.AttrSessionEnergyCharged, -s.session.chargedAtStart)
@@ -1147,10 +1160,10 @@ func (s *EvseServer) stopSessionLocked(ctx context.Context) {
 }
 
 // recalculateSessionDurationLocked is RecalculateSessionDuration
-// (:1806-1821).
+// (EnergyEvseDelegateImpl.cpp:2069-2082).
 func (s *EvseServer) recalculateSessionDurationLocked(ctx context.Context) {
 	now, ok := s.nowEpoch()
-	if !ok { // :1810-1817: no time, the duration stays
+	if !ok { // no time, the duration stays
 		return
 	}
 	s.forceLocked(ctx, evse.AttrSessionDuration, now-s.session.startTime)
@@ -1158,11 +1171,12 @@ func (s *EvseServer) recalculateSessionDurationLocked(ctx context.Context) {
 
 // --- the enabled-until timer (EnergyEvseDelegateImpl.cpp:261-498 at 043d5633) -------
 
-// scheduleEnabledCheckLocked is ScheduleCheckOnEnabledTimeout (:389-467 at
-// 043d5633): a timer to the earliest enabled-until time of the supply
-// state, none without one; a time already passed is carried out at once.
-// The timer runs under ctx entered (hostcall.Enter, concept v15 A15): the
-// arming change's host values, none of its request's.
+// scheduleEnabledCheckLocked is ScheduleCheckOnEnabledTimeout
+// (EnergyEvseDelegateImpl.cpp:389-467 at 043d5633): a timer to the earliest
+// enabled-until time of the supply state, none without one; a time already
+// passed is carried out at once. The timer runs under ctx entered
+// (hostcall.Enter, concept v15 A15): the arming change's host values, none of
+// its request's.
 func (s *EvseServer) scheduleEnabledCheckLocked(ctx context.Context) {
 	armed := hostcall.Enter(ctx)
 	s.stopEnabledTimerLocked()
@@ -1202,7 +1216,8 @@ func (s *EvseServer) scheduleEnabledCheckLocked(ctx context.Context) {
 // time (EnergyEvseDelegateImpl.cpp:422-430 at 043d5633).
 const evseNoTimeRecheck = 30 * time.Second
 
-// earliest is GetEarliestTime (:261-269 at 043d5633).
+// earliest is GetEarliestTime (EnergyEvseDelegateImpl.cpp:261-269 at
+// 043d5633).
 func earliest(a, b *uint32) *uint32 {
 	switch {
 	case a == nil:
@@ -1215,13 +1230,13 @@ func earliest(a, b *uint32) *uint32 {
 	return b
 }
 
-func expired(t *uint32, now uint32) bool { return t != nil && *t <= now } // IsTimeExpired (:278-281 at 043d5633)
+func expired(t *uint32, now uint32) bool { return t != nil && *t <= now } // IsTimeExpired
 
-// enabledStateExpirationLocked is HandleEnabledStateExpiration (:296-377 at
-// 043d5633), while charging and discharging are enabled: both passed
-// disables; one alone leaves the other enabled and ends its own transfer.
-// A vehicle that still wants current when its discharge ends is charged, as
-// any demand under ChargingEnabled.
+// enabledStateExpirationLocked is HandleEnabledStateExpiration
+// (EnergyEvseDelegateImpl.cpp:296-377 at 043d5633), while charging and
+// discharging are enabled: both passed disables; one alone leaves the other
+// enabled and ends its own transfer. A vehicle that still wants current when
+// its discharge ends is charged, as any demand under ChargingEnabled.
 func (s *EvseServer) enabledStateExpirationLocked(ctx context.Context, now uint32) {
 	charging := expired(s.nullU32(evse.AttrChargingEnabledUntil), now)
 	discharging := expired(s.nullU32(evse.AttrDischargingEnabledUntil), now)
@@ -1287,7 +1302,7 @@ func (s *EvseServer) stopEnabledTimerLocked() {
 
 // --- commands ---------------------------------------------------------------
 
-// disable is HandleDisable (EvseCluster.cpp:466-470) over Disable
+// disable is HandleDisable (EnergyEvseCluster.cpp:467-471) over Disable
 // (EnergyEvseDelegateImpl.cpp:45-117 at 043d5633).
 func (s *EvseServer) disable(ctx context.Context, _ any) (any, error) {
 	s.lock(ctx)
@@ -1295,10 +1310,10 @@ func (s *EvseServer) disable(ctx context.Context, _ any) (any, error) {
 	return nil, s.disableLocked(ctx)
 }
 
-// disableLocked is Disable with HandleDisabledEvent (:1365-1396 at
-// 043d5633). Diagnostics refuse it, also behind a fault, and nothing
-// changes. A fault does not: the clear then returns to Disabled, and the
-// transfer the fault paused is over.
+// disableLocked is Disable with HandleDisabledEvent
+// (EnergyEvseDelegateImpl.cpp:1365-1396 at 043d5633). Diagnostics refuse it,
+// also behind a fault, and nothing changes. A fault does not: the clear then
+// returns to Disabled, and the transfer the fault paused is over.
 func (s *EvseServer) disableLocked(ctx context.Context) error {
 	faulted := s.FaultState() != evse.FaultStateNoError
 	supply := s.SupplyState()
@@ -1335,7 +1350,7 @@ func (s *EvseServer) enableCharging(ctx context.Context, fields any) (any, error
 	if err != nil {
 		return nil, err
 	}
-	switch { // EvseCluster.cpp:482-484
+	switch {
 	case r.MinimumChargeCurrent < evseMinimumChargeCurrentLimit, r.MaximumChargeCurrent < evseMinimumChargeCurrentLimit:
 		return nil, demConstraint("negative charge current")
 	case r.MinimumChargeCurrent > r.MaximumChargeCurrent:
@@ -1365,7 +1380,7 @@ func (s *EvseServer) enableDischarging(ctx context.Context, fields any) (any, er
 	if err != nil {
 		return nil, err
 	}
-	if r.MaximumDischargeCurrent < evseMinimumChargeCurrentLimit { // EvseCluster.cpp:498
+	if r.MaximumDischargeCurrent < evseMinimumChargeCurrentLimit {
 		return nil, demConstraint("negative discharge current")
 	}
 	s.lock(ctx)
@@ -1384,8 +1399,9 @@ func (s *EvseServer) enableDischarging(ctx context.Context, fields any) (any, er
 	return nil, nil
 }
 
-// startDiagnostics is HandleStartDiagnostics (EvseCluster.cpp:503-507)
-// over StartDiagnostics (EvseDelegate.cpp:356-373): only from Disabled.
+// startDiagnostics is HandleStartDiagnostics (EnergyEvseCluster.cpp:514-523)
+// over StartDiagnostics (EnergyEvseDelegateImpl.cpp:506-523): only from
+// Disabled.
 func (s *EvseServer) startDiagnostics(ctx context.Context, _ any) (any, error) {
 	s.lock(ctx)
 	defer s.unlock(ctx)
@@ -1396,7 +1412,7 @@ func (s *EvseServer) startDiagnostics(ctx context.Context, _ any) (any, error) {
 	return nil, nil
 }
 
-// validateTargets is ValidateTargets (EvseCluster.cpp:509-572).
+// validateTargets is ValidateTargets (EnergyEvseCluster.cpp:578-641).
 func (s *EvseServer) validateTargets(schedules []evse.ChargingTargetScheduleStruct) error {
 	var days uint8
 	soc := s.HasFeature(evse.FeatureSoCReporting)
@@ -1437,9 +1453,9 @@ func (s *EvseServer) validateTargets(schedules []evse.ChargingTargetScheduleStru
 	return nil
 }
 
-// setTargets is HandleSetTargets (EvseCluster.cpp:574-586) over SetTargets
-// (EvseDelegate.cpp:378-399) and the store's merge (TargetsStore.cpp:
-// 245-389).
+// setTargets is HandleSetTargets (EnergyEvseCluster.cpp:643-655) over
+// SetTargets (EnergyEvseDelegateImpl.cpp:528-549) and the store's merge
+// (EnergyEvseTargetsStore.cpp:245-389).
 func (s *EvseServer) setTargets(ctx context.Context, fields any) (any, error) {
 	r, err := energyRequest[evse.SetTargetsRequest]("SetTargets", fields)
 	if err != nil {
@@ -1459,17 +1475,17 @@ func (s *EvseServer) setTargets(ctx context.Context, fields any) (any, error) {
 	return nil, nil
 }
 
-// mergeTargets is EvseTargetsDelegate::SetTargets (TargetsStore.cpp:
-// 245-389). For each new schedule, every stored one whose days lie wholly
-// inside the new days takes the new targets (and keeps its own days); any
-// other loses the new days. A new schedule that replaced none is
-// appended; an eighth is RESOURCE_EXHAUSTED (:345, CHIP_ERROR_NO_MEMORY →
-// EvseDelegate.cpp:387-390). As in chip, a new schedule that replaced a
-// stored one is not appended for the days that one did not cover: with
-// Monday stored, SetTargets Monday+Tuesday leaves Monday with the new
-// targets and Tuesday stored nowhere (review II, R2-P6-fsm-1604, kept as
-// chip's; a stored schedule cannot lose all its days — its days inside the
-// new ones are the replaced case).
+// mergeTargets is EvseTargetsDelegate::SetTargets
+// (EnergyEvseTargetsStore.cpp:245-389). For each new schedule, every stored
+// one whose days lie wholly inside the new days takes the new targets (and
+// keeps its own days); any other loses the new days. A new schedule that
+// replaced none is appended; an eighth is RESOURCE_EXHAUSTED (:345,
+// CHIP_ERROR_NO_MEMORY → EnergyEvseDelegateImpl.cpp:537-540). As in chip, a
+// new schedule that replaced a stored one is not appended for the days that
+// one did not cover: with Monday stored, SetTargets Monday+Tuesday leaves
+// Monday with the new targets and Tuesday stored nowhere (review II,
+// R2-P6-fsm-1604, kept as chip's; a stored schedule cannot lose all its days
+// — its days inside the new ones are the replaced case).
 func mergeTargets(current, updates []evse.ChargingTargetScheduleStruct) ([]evse.ChargingTargetScheduleStruct, error) {
 	list := nonNilSchedules(deepcopy.Each(current))
 	for _, n := range updates {
@@ -1497,15 +1513,15 @@ func mergeTargets(current, updates []evse.ChargingTargetScheduleStruct) ([]evse.
 	return list, nil
 }
 
-// getTargets is HandleGetTargets (EvseCluster.cpp:588-598).
+// getTargets is HandleGetTargets (EnergyEvseCluster.cpp:657-667).
 func (s *EvseServer) getTargets(_ context.Context, _ any) (any, error) {
 	s.mu.Lock() // a read: nothing to tell
 	defer s.mu.Unlock()
 	return evse.GetTargetsResponse{ChargingTargetSchedules: nonNilSchedules(deepcopy.Each(s.targets))}, nil
 }
 
-// clearTargets is HandleClearTargets (EvseCluster.cpp:600-604) over
-// ClearTargets (EvseDelegate.cpp:429-454).
+// clearTargets is HandleClearTargets (EnergyEvseCluster.cpp:669-673) over
+// ClearTargets (EnergyEvseDelegateImpl.cpp:579-604).
 func (s *EvseServer) clearTargets(ctx context.Context, _ any) (any, error) {
 	s.lock(ctx)
 	defer s.unlock(ctx)
@@ -1515,10 +1531,10 @@ func (s *EvseServer) clearTargets(ctx context.Context, _ any) (any, error) {
 }
 
 // MatterWriteAttribute implements [specserver.Sink]: the cluster's writes
-// (EvseCluster.cpp:351-377). An unchanged value is a success that does
-// nothing (:359, :365, :371); UserMaximumChargeCurrent must not be
-// negative (:138) and recomputes the charge limit (EvseDelegate.cpp:
-// 1565-1571).
+// (WriteAttribute, EnergyEvseCluster.cpp:352-378). An unchanged value is a
+// success that does nothing; UserMaximumChargeCurrent must not be negative
+// (SetUserMaximumChargeCurrent, :136-144) and recomputes the charge limit
+// (EnergyEvseDelegateImpl.cpp:1828-1836).
 func (s *EvseServer) MatterWriteAttribute(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	if attrID != evse.AttrUserMaximumChargeCurrent {
 		return nil
