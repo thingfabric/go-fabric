@@ -11,8 +11,8 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 | Resolved: exact path from a tree root (packages/, support/, examples/) | 3620 |
 | Resolved: unique suffix | 278 |
 | Resolved: unique basename | 8609 |
-| Checked at their own `at <sha>`, the pin | 5642 |
-| **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 448 |
+| Checked at their own `at <sha>`, the pin | 5645 |
+| **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 445 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 668 |
 | Drift-checked (the sentence names a name the file contains) | 5651 |
 | Hard-checked only | 6856 |
@@ -27,7 +27,7 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 |---|---|---|
 | `b25ed960` | 7 | 0 |
 | `d87d1de4` | 2 | 0 |
-| `db91886c` | 438 | 32 |
+| `db91886c` | 435 | 32 |
 | `e812bd07` | 1 | 0 |
 
 ## Counted, not ratcheted
@@ -39,14 +39,14 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 702 |
 | … checked at another matter.js commit | 32 |
 | … with a hard error at the commit it was checked at | 3 |
-| A bare line part after a .ts citation or after no file (read by paragraph, below) | 3396 |
-| A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 2837 |
-| … naming a commit that is no matter.js commit | 1280 |
-| … at a commit other than the harness commit `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT) | 338 |
+| A bare line part after a .ts citation or after no file (read by paragraph, below) | 3390 |
+| A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 2869 |
+| … naming a commit that is no matter.js commit | 1350 |
+| … at a commit other than the harness commit `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT) | 304 |
 
 | chip commit | chip citations |
 |---|---|
-| `6170af84` | 326 |
+| `6170af84` | 292 |
 | `6170af8461b10b1766044122ac83332c6d00ab20` | 10 |
 | `645b267a` | 1 |
 | `6feac778f196483b6355d35fc529f183b293b71f` | 1 |
@@ -57,12 +57,12 @@ Read by paragraph: each means the file named last before it, at its sentence's c
 
 | Metric | Count |
 |---|---|
-| Bare line parts in Go files that cite a source | 10142 |
-| … after a file of another language or tree (not checked) | 189 |
-| … no file named before it in the paragraph | 4955 |
+| Bare line parts in Go files that cite a source | 9918 |
+| … after a file of another language or tree (not checked) | 172 |
+| … no file named before it in the paragraph | 4741 |
 | … file not found or ambiguous | 28 |
 | … beyond the end of the file | 107 |
-| **Bare line parts that cite nothing a reader can open** | 5090 |
+| **Bare line parts that cite nothing a reader can open** | 4876 |
 
 ## connectedhomeip citations at the harness commit
 
@@ -70,19 +70,19 @@ Resolved in `CHIP_ROOT` at `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT); hard er
 
 | Metric | Count |
 |---|---|
-| Bound by the file, dropped: no file of the tree, nor named in a chip sentence of the Go file, at no chip commit of the Go file | 53 |
+| Bound by the file, dropped: no file of the tree, nor named in a chip sentence of the Go file, at no chip commit of the Go file | 50 |
 | Named in a chip sentence, dropped: a file of this repository, none of the tree | 18 |
-| Not checked: naming another chip commit | 338 |
-| Checked at the harness commit | 2499 |
-| … resolved: exact path | 825 |
-| … resolved: unique suffix | 71 |
-| … resolved: unique basename | 1320 |
-| … resolved: a name the Go file or its package defines | 144 |
+| Not checked: naming another chip commit | 304 |
+| Checked at the harness commit | 2565 |
+| … resolved: exact path | 837 |
+| … resolved: unique suffix | 72 |
+| … resolved: unique basename | 1382 |
+| … resolved: a name the Go file or its package defines | 135 |
 | … resolved: named in full elsewhere in the Go file | 74 |
-| … naming no line (resolution only) | 534 |
-| … drift-checked (the sentence names a name the file contains) | 958 |
+| … naming no line (resolution only) | 548 |
+| … drift-checked (the sentence names a name the file contains) | 988 |
 | … file not found | 35 |
 | … ambiguous | 30 |
 | … line beyond end of file | 1 |
 | **Chip hard errors** | 66 |
-| **Chip drift** | 124 |
+| **Chip drift** | 112 |
