@@ -262,12 +262,14 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	otaRequestor := r.OTARequestor
 	observer := d.onCommissioningComplete
 	commissioned := func(ctx context.Context, fabricIndex datatype.FabricIndex) {
+		// The node first: its participants keep what the commissioning
+		// did, which nothing after it may cost them.
+		if observer != nil {
+			observer(ctx, fabricIndex)
+		}
 		if otaRequestor != nil {
 			// A query 30 s after a commissioning (wiring.go:210-215 at b4ea1f96^).
 			otaRequestor.Commissioned()
-		}
-		if observer != nil {
-			observer(ctx, fabricIndex)
 		}
 	}
 	// The limits are given at construction and judged there: one outside

@@ -5,6 +5,7 @@ package node
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"sync"
 
@@ -15,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	obs "thingfabric.dev/go-fabric/internal/observe"
 )
 
 // FailSafeParticipant is a cluster server whose commands run under the
@@ -50,7 +52,9 @@ type FailSafeParticipant interface {
 // committed on a node that lost its network.
 //
 // It runs while the node holds off every other command of the
-// commissioning: it writes its store and calls nothing of the node.
+// commissioning: it writes its store and calls nothing of the node. A panic
+// of it fails the command as an error does; a nil undo has nothing to take
+// back.
 type FailSafeCommitPreparer interface {
 	PrepareCommit(ctx context.Context) (undo func(ctx context.Context), err error)
 }
@@ -129,11 +133,14 @@ func attachFailSafeTo(ctx context.Context, gc *GeneralCommissioningServer, p Fai
 
 // prepareCommit has every participant store what it must before the fabric
 // is committed. undo takes all of it back; an error has done so already.
+// The credentials and the fail-safe are locked around it, so a panic of a
+// participant — a host's code — is its error here, and one of an undo is
+// logged and the next still runs.
 func (s *failSafeParticipants) prepareCommit(ctx context.Context) (undo func(ctx context.Context), err error) {
 	var undos []func(ctx context.Context)
 	undo = func(ctx context.Context) {
 		for _, u := range slices.Backward(undos) {
-			u(ctx)
+			obs.Contain(nil, "node.failsafe.undo_panic", "prepare_commit_undo", func() { u(ctx) })
 		}
 	}
 	for _, p := range s.all() {
@@ -141,14 +148,26 @@ func (s *failSafeParticipants) prepareCommit(ctx context.Context) (undo func(ctx
 		if !ok {
 			continue
 		}
-		u, err := c.PrepareCommit(ctx)
+		u, err := prepareOne(ctx, c)
 		if err != nil {
 			undo(context.WithoutCancel(ctx))
 			return nil, err
 		}
-		undos = append(undos, u)
+		if u != nil {
+			undos = append(undos, u)
+		}
 	}
 	return undo, nil
+}
+
+// prepareOne is c's PrepareCommit, a panic of it an error.
+func prepareOne(ctx context.Context, c FailSafeCommitPreparer) (undo func(ctx context.Context), err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			undo, err = nil, fmt.Errorf("node: PrepareCommit of %T panicked: %v", c, r)
+		}
+	}()
+	return c.PrepareCommit(ctx)
 }
 
 // completed commits every participant, the root's first.

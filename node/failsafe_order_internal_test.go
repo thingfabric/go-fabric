@@ -6,12 +6,14 @@ package node
 import (
 	"context"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
@@ -215,3 +217,69 @@ func TestWiFiRevertsOnceAfterAReassembly(t *testing.T) {
 		t.Errorf("the expiry ran\n%q, want\n%q", got, want)
 	}
 }
+
+// panickingPreparer is a host's participant whose PrepareCommit panics.
+type panickingPreparer struct{ orderParticipant }
+
+func (*panickingPreparer) PrepareCommit(context.Context) (undo func(ctx context.Context), err error) {
+	panic("the host's store is gone")
+}
+
+// undoPreparer is a participant whose undo panics after it noted its call.
+type undoPreparer struct {
+	orderParticipant
+	undone *bool
+}
+
+func (p *undoPreparer) PrepareCommit(context.Context) (undo func(ctx context.Context), err error) {
+	return func(context.Context) {
+		*p.undone = true
+		panic("the host's store is gone")
+	}, nil
+}
+
+// TestPanicInPrepareCommitFailsTheCommand: PrepareCommit runs while the
+// credentials and the fail-safe are locked, so a host's panic there must
+// not unwind through them. The command fails, what was prepared before is
+// taken back — a panic in one undo does not stop the next —, the fail-safe
+// stays armed and still ends.
+func TestPanicInPrepareCommitFailsTheCommand(t *testing.T) {
+	t.Parallel()
+	n, admin, _ := failSafeOrderNode(t)
+	note := func(string) {}
+	var undone bool
+	n.failSafe.mu.Lock()
+	n.failSafe.participants = []FailSafeParticipant{
+		&undoPreparer{orderParticipant{"undone", note}, &undone}, &panickingPreparer{orderParticipant{"panics", note}},
+	}
+	n.failSafe.mu.Unlock()
+	commissioner := contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: admin})
+	var err error
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				t.Fatalf("the panic left CommissioningComplete: %v", r)
+			}
+		}()
+		_, err = n.root.GeneralCommissioning.MatterInvoke(commissioner, gencommdef.CmdCommissioningComplete, nil)
+	}()
+	if specserver.StatusOf(err) != contract.StatusFailure {
+		t.Errorf("CommissioningComplete: %v, want FAILURE", err)
+	}
+	if !undone {
+		t.Error("the write prepared before the panic was not taken back")
+	}
+	if v, _, err := n.st.GetSetting(t.Context(), wifiNetworksSetting); err != nil || strings.Contains(v, "ssid") {
+		t.Errorf("the Wi-Fi list ahead of the commit stays stored: %q, %v", v, err)
+	}
+	if !n.root.failSafe.FailSafeArmed() {
+		t.Error("the failed commit ended the fail-safe")
+	}
+	n.root.failSafe.ExpireFailSafe(context.Background()) // takes both locks
+	if n.root.failSafe.FailSafeArmed() {
+		t.Error("the fail-safe did not end")
+	}
+}
+
+// wifiNetworksSetting is where the Wi-Fi server keeps its committed list.
+const wifiNetworksSetting store.SecretSetting = "netcomm.wifi.networks"
