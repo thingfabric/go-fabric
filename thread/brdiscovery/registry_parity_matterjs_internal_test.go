@@ -80,7 +80,7 @@ func newTestRegistry(t *testing.T) (*Registry, *stubNames, *clocktest.Fake) {
 func (r *Registry) sourcesOf(xa string) []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if rec, ok := r.entries[xa]; ok {
+	if rec, ok := r.entries.Get(xa); ok {
 		return slices.Clone(rec.sources)
 	}
 	return nil

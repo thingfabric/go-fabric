@@ -177,8 +177,8 @@ func (a reach) String() string {
 // its announcement, with the send's reach. Caller holds r.mu.
 func (r *Responder) observePublishLocked(l link, services map[string]bool, all, goodbye, announced bool, rc reach) {
 	var instances []string
-	for _, key := range r.order {
-		if e := r.services[key]; e != nil && (all || services[key]) {
+	for key, e := range r.services.All() {
+		if all || services[key] {
 			instances = append(instances, e.svc.InstanceName)
 		}
 	}

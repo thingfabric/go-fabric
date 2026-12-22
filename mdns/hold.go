@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/miekg/dns"
+
+	"thingfabric.dev/go-fabric/internal/ordered"
 )
 
 // The RFC 6762 §6 one-second rule as matter.js keeps it per interface
@@ -72,23 +74,16 @@ func (st *linkState) sinceCachedMulticast(rr dns.RR, now time.Time) time.Duratio
 // addressSetsOf is addressSetsOf (:898-908): the A and AAAA records of rrs
 // grouped by name, the unit of the hold.
 func addressSetsOf(rrs []dns.RR) [][]dns.RR {
-	var order []string
-	sets := map[string][]dns.RR{}
+	var sets ordered.Map[string, []dns.RR]
 	for _, rr := range rrs {
 		if t := rr.Header().Rrtype; t != dns.TypeA && t != dns.TypeAAAA {
 			continue
 		}
 		name := strings.ToLower(rr.Header().Name)
-		if _, ok := sets[name]; !ok {
-			order = append(order, name)
-		}
-		sets[name] = append(sets[name], rr)
+		set, _ := sets.Get(name)
+		sets.Set(name, append(set, rr))
 	}
-	out := make([][]dns.RR, 0, len(order))
-	for _, n := range order {
-		out = append(out, sets[n])
-	}
-	return out
+	return slices.Collect(sets.Values())
 }
 
 // holdBackLocked is #holdBack (:398-443): rrs without the records the rule

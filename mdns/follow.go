@@ -62,7 +62,7 @@ func (r *Responder) follow() {
 	r.followMu.Lock()
 	defer r.followMu.Unlock()
 	r.mu.Lock()
-	want := !r.closed && len(r.order) > 0
+	want := !r.closed && r.services.Len() > 0
 	if !want {
 		r.stopChangeRepeatLocked()
 	}
@@ -103,7 +103,7 @@ func (r *Responder) interfacesChanged(names []string) {
 	kept, retaken := r.retakeHostName()
 	r.mu.Lock()
 	defer r.unlock()
-	if r.closed || len(r.order) == 0 || r.wire == nil {
+	if r.closed || r.services.Len() == 0 || r.wire == nil {
 		return
 	}
 	if retaken && r.moveHostLocked(kept) {
@@ -158,8 +158,8 @@ func (r *Responder) retakeHostName() (kept string, retaken bool) {
 	}
 	r.mu.Lock()
 	var fallback string
-	for _, k := range r.order {
-		if e := r.services[k]; e.svc.hostNameDefaulted {
+	for e := range r.services.Values() {
+		if e.svc.hostNameDefaulted {
 			fallback = e.svc.HostName
 			break
 		}
@@ -181,8 +181,7 @@ func (r *Responder) retakeHostName() (kept string, retaken bool) {
 // name. Caller holds r.mu.
 func (r *Responder) moveHostLocked(kept string) bool {
 	moved := false
-	for _, k := range r.order {
-		e := r.services[k]
+	for e := range r.services.Values() {
 		if e.gen != nil || !e.svc.hostNameDefaulted {
 			continue
 		}

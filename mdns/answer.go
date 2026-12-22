@@ -246,8 +246,7 @@ func (r *Responder) recordsForLocked(ifIndex int, addrs func() []net.IP) *linkRe
 	// an interface left without addresses therefore names the service
 	// records too (BD-Matter-MdnsFollowsAdvertisedAddresses).
 	if addrs := addrs(); len(addrs) > 0 {
-		for _, key := range r.order {
-			e := r.services[key]
+		for key, e := range r.services.All() {
 			var hostAddrs []net.IP
 			if e.ownsHost {
 				hostAddrs = addrs
@@ -275,7 +274,7 @@ func (r *Responder) recordsForLocked(ifIndex int, addrs func() []net.IP) *linkRe
 
 // receiveLocked handles one inbound packet. Caller holds r.mu.
 func (r *Responder) receiveLocked(msg *dns.Msg, ifIndex int, src *net.UDPAddr) {
-	if r.closed || len(r.order) == 0 || r.wire == nil {
+	if r.closed || r.services.Len() == 0 || r.wire == nil {
 		return
 	}
 	// Ignore an interface without records.
@@ -421,7 +420,7 @@ func (r *Responder) processTruncated(key string, query *truncatedQuery, gen uint
 		return
 	}
 	delete(r.answers.truncated, key)
-	if len(t.msg.Question) == 0 || r.closed || r.wire == nil || len(r.order) == 0 {
+	if len(t.msg.Question) == 0 || r.closed || r.wire == nil || r.services.Len() == 0 {
 		return
 	}
 	t.msg.Truncated = false
@@ -468,7 +467,7 @@ func (r *Responder) answerNextLocked(query *dns.Msg, ifIndex int, src *net.UDPAd
 		return q.Qtype != dns.TypeA && q.Qtype != dns.TypeAAAA
 	})
 	allUnicast := !slices.ContainsFunc(query.Question, func(q dns.Question) bool { return q.Qclass&classCacheFlush == 0 })
-	for _, key := range r.order {
+	for key := range r.services.Keys() {
 		if visited[key] {
 			continue
 		}
@@ -511,7 +510,11 @@ func (r *Responder) answerNextLocked(query *dns.Msg, ifIndex int, src *net.UDPAd
 		}
 		l := r.linkLocked(ifIndex)
 		r.sendLocked(splitResponse(query.Id, sendable(sentAnswers, all, unicast), sendable(sentAdditional, all, unicast)), l, dst, sentAnswers)
-		if !slices.ContainsFunc(r.order, func(k string) bool { return !visited[k] }) {
+		more := false
+		for key := range r.services.Keys() {
+			more = more || !visited[key]
+		}
+		if !more {
 			return
 		}
 		// RFC 6762 §6: 20–120 ms between the packets of one answer

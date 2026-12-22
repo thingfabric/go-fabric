@@ -51,10 +51,7 @@ func withTTL(rr dns.RR, ttl uint32) dns.RR {
 func setGen(r *Responder, key string, gen func() []dns.RR) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, ok := r.services[key]; !ok {
-		r.order = append(r.order, key)
-	}
-	r.services[key] = &entry{key: key, gen: gen}
+	r.services.Set(key, &entry{key: key, gen: gen})
 	r.resetLocked()
 }
 
@@ -63,7 +60,7 @@ func withdrawKey(r *Responder, keys ...string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, key := range keys {
-		if e, ok := r.services[key]; ok {
+		if e, ok := r.services.Get(key); ok {
 			r.removeLocked(e)
 		}
 	}

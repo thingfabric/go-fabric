@@ -34,6 +34,7 @@ import (
 
 	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/ordered"
 	"thingfabric.dev/go-fabric/transport/btp"
 )
 
@@ -42,11 +43,10 @@ var ErrUnknownPeripheral = errors.New("bletest: unknown peripheral")
 
 // Central is an in-memory ble.Central.
 type Central struct {
-	// mu guards callback, order, peripherals, scanning, starts and stops.
+	// mu guards callback, peripherals, scanning, starts and stops.
 	mu          sync.Mutex
 	callback    func(ble.Peripheral, []byte)
-	peripherals map[string]*Peripheral
-	order       []string
+	peripherals ordered.Map[string, *Peripheral] // by address, as added
 	scanning    bool
 	starts      int
 	stops       int
@@ -56,7 +56,7 @@ var _ ble.Central = (*Central)(nil)
 
 // NewCentral returns a central reaching the peripherals.
 func NewCentral(ps ...*Peripheral) *Central {
-	c := &Central{peripherals: map[string]*Peripheral{}}
+	c := &Central{}
 	for _, p := range ps {
 		c.Add(p)
 	}
@@ -66,10 +66,7 @@ func NewCentral(ps ...*Peripheral) *Central {
 // Add makes p reachable; it advertises while the central scans.
 func (c *Central) Add(p *Peripheral) {
 	c.mu.Lock()
-	if _, ok := c.peripherals[p.Address]; !ok {
-		c.order = append(c.order, p.Address)
-	}
-	c.peripherals[p.Address] = p
+	c.peripherals.Set(p.Address, p)
 	scanning := c.scanning
 	c.mu.Unlock()
 	p.mu.Lock()
@@ -94,9 +91,9 @@ func (c *Central) StartScanning(context.Context) error {
 	c.mu.Lock()
 	c.scanning = true
 	c.starts++
-	order := append([]string(nil), c.order...)
+	addresses := slices.Collect(c.peripherals.Keys())
 	c.mu.Unlock()
-	for _, a := range order {
+	for _, a := range addresses {
 		c.Advertise(a)
 	}
 	return nil
@@ -124,7 +121,7 @@ func (c *Central) Scanning() (scanning bool, starts, stops int) {
 // the node does.
 func (c *Central) Advertise(address string) {
 	c.mu.Lock()
-	p := c.peripherals[address]
+	p, _ := c.peripherals.Get(address)
 	cb := c.callback
 	c.mu.Unlock()
 	if p == nil || cb == nil {
@@ -147,7 +144,7 @@ func (c *Central) isScanning() bool {
 // Connect implements ble.Central.
 func (c *Central) Connect(ctx context.Context, p ble.Peripheral) (ble.Connection, error) {
 	c.mu.Lock()
-	per := c.peripherals[p.Address]
+	per, _ := c.peripherals.Get(p.Address)
 	c.mu.Unlock()
 	if per == nil {
 		return nil, ErrUnknownPeripheral

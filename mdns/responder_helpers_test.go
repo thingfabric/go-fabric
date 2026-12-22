@@ -228,10 +228,7 @@ func newWiredResponder(addrsByLink map[int][]string) (*Responder, *fakeWire, *cl
 func setRecords(r *Responder, key string, rrs ...dns.RR) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, ok := r.services[key]; !ok {
-		r.order = append(r.order, key)
-	}
-	r.services[key] = &entry{key: key, gen: func() []dns.RR { return rrs }}
+	r.services.Set(key, &entry{key: key, gen: func() []dns.RR { return rrs }})
 	r.resetLocked()
 }
 

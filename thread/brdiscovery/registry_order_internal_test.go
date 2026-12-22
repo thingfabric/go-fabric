@@ -11,8 +11,9 @@ import (
 
 // listed is the ExtAddress of every entry in List's order.
 func listed(r *Registry) []string {
-	var out []string
-	for _, e := range r.List() {
+	entries := r.List()
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
 		out = append(out, e.ExtAddress)
 	}
 	return out

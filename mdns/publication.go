@@ -261,7 +261,7 @@ func (r *Responder) publishLocked(l link, services map[string]bool, all bool) {
 	}
 	var complete []dns.RR
 	if !r.closed {
-		for _, key := range r.order {
+		for key := range r.services.Keys() {
 			rrs := lr.byService[key]
 			if all || services[key] || anyReplaces(rrs, replaced) {
 				complete = append(complete, rrs...)
