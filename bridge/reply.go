@@ -254,7 +254,8 @@ func (b *Bridge) sendReplyTimed(
 	if r, ok := src.(*foreignRoute); ok {
 		// A session of another stack: its exchange sends, acknowledges
 		// and retransmits (foreign_session.go).
-		return r.reply(responseOpcode, responsePayload)
+		more := b.expectsMore(mrp.ExchangeKey{SessionID: requestHdr.SessionID, ExchangeID: requestProto.ExchangeID, Initiator: !requestProto.Initiator})
+		return r.reply(responseOpcode, responsePayload, !more)
 	}
 	b.mu.RLock()
 	listener := b.listener

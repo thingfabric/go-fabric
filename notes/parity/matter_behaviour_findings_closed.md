@@ -1416,7 +1416,7 @@ Moved from the open register on 2026-12-22, text verbatim, the closing note appe
 
 **Closed 2026-12-22 for the subscription; the rest is F-effbe2151-6.** A
 SubscribeRequest on a session a node's client stack opened runs through the
-bridge's own Interaction Model entry (`bridge.Bridge.ServeSubscribe`,
+bridge's own Interaction Model entry (`bridge.Bridge.ServeRequest`, first `ServeSubscribe`,
 `bridge/foreign_session.go`): the same refusals in the same order, the
 subject of that session's CASE identity, the same quota, priming report,
 reports and record. The client stacks take their session ids from the session
@@ -1428,3 +1428,27 @@ stack (`operational.Manager.EstablishHeld`), as in matter.js
 `effbe2151`). Pinned by `controller:TestSubscribeOnASessionTheDeviceOpened`,
 `node:TestSubscribeOnAClientSession`, `node:TestSubscriptionFollowsAcrossStacks`
 and `bridge:TestSubscribeGatesOnEitherStack`.
+
+## Closed by the requests on a session the node opened (unit SL, part B, 2026-12-22)
+
+Moved from the open register on 2026-12-22, text verbatim, the closing note appended.
+
+- **F-effbe2151-6: the requests a peer sends on a session the node opened, other than a SubscribeRequest, are served by the client stack's server, not by the bridge's.** What stays of F-db021da0-51 (closed 2026-12-22 for the subscription). On such a session a write takes none of the bridge's write holds, so it is not answered BUSY for an attribute a chunked write on a bridge session holds; a chunked write is refused whole with FAILURE (owner decision 242, `Server.write`, `client/interaction/server.go`; pinned by `client/interaction:TestServeChunkedWriteRefusedWhole`); the bridge's bound on chunk waits per session applies to subscriptions only; a read reports no events (events in a subscription are reported, the bridge builds that report); the before-and-after snapshot of an invoke's clusters does not run, so a change reaches the subscriptions through the servers' own notifications only; and a CommissioningComplete there does not close the PASE sessions (`closePASESessionsOnCommissioningComplete`). Not deliberate: matter.js serves every request on every session with one server (`packages/node/src/node/server/InteractionServer.ts:240-268` at `effbe2151`). Fix: the single session layer of ADR 0032, or each request handed to the bridge's Interaction Model entry as the SubscribeRequest is (`bridge.Bridge.ServeSubscribe`).
+
+**Closed 2026-12-22:** every request a peer sends on a session the node opened
+runs through the bridge's Interaction Model entry
+(`bridge.Bridge.ServeRequest`, `bridge/foreign_session.go`;
+`interaction.ServerConfig.Serve`), the further messages of a chunked write or
+a timed interaction included: one set of write holds, chunk waits, open
+chunked writes and timed windows for both stacks, events in a read, the
+snapshot around an invoke. The clause on CommissioningComplete was out of
+date: the command's server closes the PASE sessions through a port of the
+bridge, whatever session carried it (`commissioningSessions`,
+`bridge/pase_close.go`). The client stack's own handlers serve the
+controller's endpoints only. Pinned by
+`bridge:TestReadOnEitherStack`, `TestWriteHoldAcrossStacks`,
+`TestInvokeOnEitherStack`, `TestInvokeSessionFacts`,
+`TestTimedInteractionOnEitherStack` and, on the wire,
+`node:TestReadOnAClientSessionReportsEvents`,
+`TestChunkedWriteOnAClientSession`, `TestInvokeOnAClientSessionReportsItsChange`,
+`TestAttestationOnAClientSession`, `TestTimedInteractionOnAClientSession`.

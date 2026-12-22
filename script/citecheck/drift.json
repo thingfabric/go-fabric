@@ -197,7 +197,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 674,
+    "line": 673,
     "citation": "InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -207,7 +207,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 756,
+    "line": 755,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "effbe2151",
@@ -359,7 +359,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 389,
+    "line": 374,
     "citation": "AttributeReadResponse.ts:160-162",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "effbe2151",
