@@ -247,7 +247,7 @@ func TestFabricAuthorityFabricAdded(t *testing.T) {
 }
 
 // TestFabricAuthorityObserversRunInTheirOrder: several fabricAdded
-// observers are called in the order they were added, on every run.
+// observers are called in their order of registration, on every run.
 func TestFabricAuthorityObserversRunInTheirOrder(t *testing.T) {
 	t.Parallel()
 	a := NewFabricAuthority(faCA(t), nil)

@@ -157,7 +157,7 @@ func verifierFor(t *testing.T, passcode uint32) admdef.OpenCommissioningWindowRe
 }
 
 // TestLateVerifierLeavesTheOtherAdministratorsWindow: an administrator's
-// OpenCommissioningWindow replaces the window the node opened itself, and
+// OpenCommissioningWindow replaces the node's own window, and
 // while the device still handles that replacement — the window is open, its
 // verifier not installed yet — another administrator revokes it and opens
 // one of its own. The first administrator's verifier comes too late: the
