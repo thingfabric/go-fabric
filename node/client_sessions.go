@@ -223,6 +223,14 @@ func (s foreignSession) ID() datatype.SessionID { return s.s.ID() }
 // Descriptor implements [bridge.ForeignSession].
 func (s foreignSession) Descriptor() bridge.SessionDescriptor { return descriptorOf(s.s) }
 
+// Identity implements [bridge.ForeignSession]: the *exchange.Session, by
+// which the node finds the session a command came on
+// ([invokingClientSession]).
+func (s foreignSession) Identity() any { return s.s }
+
+// AttestationChallenge implements [bridge.ForeignSession].
+func (s foreignSession) AttestationChallenge() []byte { return s.s.AttestationChallenge() }
+
 // PeerAddr implements [bridge.ForeignSession].
 func (s foreignSession) PeerAddr() net.Addr {
 	if a := s.s.Route().AddrPort(); a.IsValid() {

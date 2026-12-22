@@ -9,8 +9,10 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"reflect"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -43,6 +45,9 @@ var (
 	// ErrForeignSessionID refuses a session whose id another session
 	// has: the stacks do not share one id space.
 	ErrForeignSessionID = errors.New("bridge: foreign session: the session id is another session's")
+	// ErrForeignSessionIdentity refuses a session without an identity: a
+	// command on it could not be told from one on another.
+	ErrForeignSessionIdentity = errors.New("bridge: foreign session: no identity")
 	// ErrForeignSessionUnknown is a request on a session that was not
 	// added, or is closing.
 	ErrForeignSessionUnknown = errors.New("bridge: foreign session: not known")
@@ -60,6 +65,15 @@ type ForeignSession interface {
 	// identity CASE authenticated. The bridge builds the subject of the
 	// peer's subscriptions from it, as from a session of its own.
 	Descriptor() SessionDescriptor
+	// Identity is a pointer that is this session's alone for as long as it
+	// lives. A command names the session it came on by it
+	// (core.WithInvokeSession): the CSR of a fail-safe binds to it, and
+	// the node closes the session after the response of a command that ends
+	// its fabric or replaces its identity.
+	Identity() any
+	// AttestationChallenge is the challenge of the session's key schedule,
+	// over which the node signs its attestation and its CSR.
+	AttestationChallenge() []byte
 	// PeerAddr is the peer's address on the session, over a connection
 	// the address of its other end: where the bridge sends a
 	// subscription's first report after the subscription moved to a newer
@@ -195,11 +209,15 @@ func reportRoute(src net.Addr) net.Addr {
 // A session that names no CASE subject is refused
 // ([ErrForeignSessionSubject]): a PASE session of the client side, a
 // commissionee's, serves no subscription. So is one whose id is another
-// session's ([ErrForeignSessionID]).
+// session's ([ErrForeignSessionID]), and one without an identity
+// ([ErrForeignSessionIdentity]).
 func (b *Bridge) AddForeignSession(s ForeignSession) (remove func(), err error) {
 	d := s.Descriptor()
 	if s.ID() == 0 || d.AuthMode != datatype.AuthModeCASE || !d.Fabric.IsValid() || d.PeerNodeID == 0 {
 		return nil, ErrForeignSessionSubject
+	}
+	if id := reflect.ValueOf(s.Identity()); id.Kind() != reflect.Pointer || id.IsNil() {
+		return nil, ErrForeignSessionIdentity
 	}
 	b.mu.RLock()
 	sessions := b.sessions
@@ -292,6 +310,36 @@ func (b *Bridge) endForeignExchange(key mrp.ExchangeKey) {
 	if _, open := b.routing.writeTxs.Load(key); open {
 		b.endWriteInteraction(key)
 	}
+}
+
+// withInvokeSession stamps what a command's server reads of the session the
+// command came on: for a session of the bridge its id, its identity and its
+// attestation challenge from the registry; for one of another stack its
+// identity and its challenge from the session itself. Its id is not
+// stamped: an id a command carries names a session of the bridge's
+// registry, which keeps none under it ([core.WithInvokeSessionID]).
+func (b *Bridge) withInvokeSession(ctx context.Context, src net.Addr, sessionID datatype.SessionID) context.Context {
+	if r, ok := src.(*foreignRoute); ok {
+		ctx = core.WithInvokeSession(ctx, r.session.Identity())
+		if challenge := r.session.AttestationChallenge(); len(challenge) > 0 {
+			ctx = core.WithInvokeAttestationChallenge(ctx, challenge)
+		}
+		return ctx
+	}
+	// The operational session id, so OperationalCredentials.handleAddNOC can
+	// verify it matches the session that issued the CSRRequest (matter.js
+	// OperationalCredentialsServer.ts session-ID binding guard).
+	ctx = core.WithInvokeSessionID(ctx, sessionID)
+	// And the session's identity, which no session of another stack shares:
+	// the CSR of a fail-safe binds to it whichever stack holds the session
+	// ([core.WithInvokeSession]; review II, Fable R2-1).
+	if sess := b.lookupSession(sessionID); sess != nil {
+		ctx = core.WithInvokeSession(ctx, sess)
+	}
+	if challenge, ok := b.sessionAttestationChallenge(sessionID); ok {
+		ctx = core.WithInvokeAttestationChallenge(ctx, challenge)
+	}
+	return ctx
 }
 
 // describeForeign is the descriptor of the session of another stack under

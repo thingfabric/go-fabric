@@ -193,7 +193,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 // PASE), the timed interaction and the Large Message fact, the largest
 // payload of the session's messages and its attestation challenge.
 //
-// Subscribe, Read and Write requests go to the bridge's server whole
+// Every request but a TimedRequest goes to the bridge's server whole
 // ([Node.serveClientSession]).
 //
 // The session is named by its identity (core.WithInvokeSession, the
@@ -201,8 +201,8 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 // session the bridge's registry keeps, and a flow that resolves it there (a
 // DiagnosticLogs transfer) would find an id held for the client stack and no
 // session. What the bridge's server adds beyond the gates is not on this
-// path for the other requests (F-effbe2151-6): a write in a
-// timed interaction and an invoke reach the bridge's subscriptions through
+// path for the other requests (F-effbe2151-6): the write or
+// invoke of a timed interaction reaches the bridge's subscriptions through
 // the servers' own change notifications only.
 func (n *Node) clientServerConfig() interaction.ServerConfig {
 	maxPaths := int(n.cfg.Limits.MaxPathsPerInvoke)

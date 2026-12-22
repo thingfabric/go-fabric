@@ -76,6 +76,8 @@ type fakeForeignSession struct {
 	closed bool
 	// onDescribe, when set, runs after the session was described.
 	onDescribe func()
+	// anonymous sessions have no identity.
+	anonymous bool
 	// onSend, when set, runs before a message is taken.
 	onSend func(opcode uint8)
 }
@@ -102,8 +104,16 @@ func (s *fakeForeignSession) Descriptor() SessionDescriptor {
 func (*fakeForeignSession) PeerAddr() net.Addr {
 	return &net.UDPAddr{IP: net.IPv6loopback, Port: 5541}
 }
-func (*fakeForeignSession) LargeMessages() bool { return false }
-func (*fakeForeignSession) MaxPayload() int     { return 0 }
+
+func (s *fakeForeignSession) Identity() any {
+	if s.anonymous {
+		return nil
+	}
+	return s
+}
+func (*fakeForeignSession) AttestationChallenge() []byte { return bytes.Repeat([]byte{0xC4}, 16) }
+func (*fakeForeignSession) LargeMessages() bool          { return false }
+func (*fakeForeignSession) MaxPayload() int              { return 0 }
 
 func (s *fakeForeignSession) Initiate() (ForeignExchange, error) {
 	s.mu.Lock()
@@ -215,6 +225,7 @@ type stackRig struct {
 	peer   *channel.Session
 	other  *fakeForeignSession
 	remove func()
+	seen   *invokeFacts
 	// exchanges counts the exchanges the peer opened.
 	exchanges int
 }
@@ -224,7 +235,7 @@ type stackRig struct {
 func newStackRig(t *testing.T, cfg subscription.Config) *stackRig {
 	t.Helper()
 	b, nw := newStartedBridgeNet(t)
-	r := &stackRig{b: b, acl: &switchableACL{}}
+	r := &stackRig{b: b, acl: &switchableACL{}, seen: &invokeFacts{}}
 	r.acl.set(stackView(0x0006, wideCluster))
 	ac, err := core.NewAccessControl(t.Context(), core.AccessControlConfig{Store: &aclStoreFake{entries: []store.ACLEntry{
 		{FabricIndex: 1, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{uint64(stackPeer)}},
@@ -233,7 +244,7 @@ func newStackRig(t *testing.T, cfg subscription.Config) *stackRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustAttachRoot(t, b, []contract.ClusterServer{&countingOnOff{}, wideServer{}, ac})
+	mustAttachRoot(t, b, []contract.ClusterServer{&countingOnOff{}, wideServer{r.seen}, ac})
 	b.AttachACLLister(r.acl)
 	if err := b.Reassemble(t.Context()); err != nil {
 		t.Fatal(err)
@@ -259,12 +270,22 @@ func newStackRig(t *testing.T, cfg subscription.Config) *stackRig {
 
 // wideServer serves six attributes of 400 bytes each: more than one message
 // carries.
-type wideServer struct{}
+type wideServer struct{ seen *invokeFacts }
+
+// invokeFacts is what a command's server read of the session it came on.
+type invokeFacts struct {
+	id        datatype.SessionID
+	session   any
+	challenge []byte
+	subject   contract.Subject
+}
 
 const wideCluster datatype.ClusterID = 0xFFF1FC01
 
 func (wideServer) MatterDescribe() contract.ClusterDescription {
-	return paritytest.Describe(wideCluster, 0, 1, 2, 3, 4, 5)
+	d := paritytest.Describe(wideCluster, 0, 1, 2, 3, 4, 5)
+	d.AcceptedCommands = []datatype.CommandID{0, 1}
+	return d
 }
 
 func (wideServer) MatterRead(_ context.Context, id datatype.AttributeID) (any, bool) {
@@ -275,8 +296,13 @@ func (wideServer) MatterWrite(_ context.Context, id datatype.AttributeID, _ any)
 	return []datatype.AttributeID{id}, nil
 }
 
-func (wideServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
-	return nil, errors.New("test: no command")
+// MatterInvoke notes the session's facts; command 1 fails.
+func (w wideServer) MatterInvoke(ctx context.Context, id datatype.CommandID, _ any) (any, error) {
+	*w.seen = invokeFacts{core.InvokeSessionIDFromContext(ctx), core.InvokeSessionFromContext(ctx), core.InvokeAttestationChallengeFromContext(ctx), contract.SubjectOf(ctx)}
+	if id != 0 {
+		return nil, contract.StatusError{Status: contract.StatusFailure}
+	}
+	return nil, nil
 }
 
 // stackView grants the peer View on clusters of fabric 1.
@@ -847,6 +873,11 @@ func TestForeignSessionRefused(t *testing.T) {
 				t.Errorf("%s: %d subscriptions", name, n)
 			}
 		}
+		nameless := newFakeForeignSession(23, 1, stackPeer)
+		nameless.anonymous = true
+		if _, err := r.b.AddForeignSession(nameless); !errors.Is(err, ErrForeignSessionIdentity) {
+			t.Errorf("a session without an identity: %v, want ErrForeignSessionIdentity", err)
+		}
 		if _, err := r.b.AddForeignSession(newFakeForeignSession(stackOwnID, 1, stackPeer)); !errors.Is(err, ErrForeignSessionID) {
 			t.Errorf("the id of a session of the bridge: %v, want ErrForeignSessionID", err)
 		}
@@ -1406,6 +1437,90 @@ func TestChunkedWritesOpenOnTheOtherStack(t *testing.T) {
 		got := r.converse(t, true, stackMessage{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, more)})
 		if len(got) != 1 || writeAnswer(t, got[0]) != contract.StatusBusy {
 			t.Fatalf("answered %+v, want BUSY", got)
+		}
+	})
+}
+
+// invokePayload is an InvokeRequest of commands of the wide server.
+func invokePayload(t *testing.T, edit func(*im.InvokeRequest), commands ...datatype.CommandID) []byte {
+	t.Helper()
+	req := im.InvokeRequest{}
+	for i, c := range commands {
+		req.Invokes = append(req.Invokes, im.CommandInvocation{
+			Path:       im.ConcreteCommandPath{Cluster: wideCluster, Command: c},
+			CommandRef: uint16(i), HasCommandRef: len(commands) > 1, //nolint:gosec // a test's few commands
+		})
+	}
+	if edit != nil {
+		edit(&req)
+	}
+	enc := tlv.NewEncoder()
+	im.MarshalInvokeRequestTLV(enc, req, defaultCommandFieldsWriter)
+	body, err := enc.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
+// TestInvokeOnEitherStack: an invoke is answered with the same messages on
+// both stacks, a refusal included.
+func TestInvokeOnEitherStack(t *testing.T) {
+	t.Parallel()
+	for name, payload := range map[string]func(t *testing.T) []byte{
+		"a command":            func(t *testing.T) []byte { t.Helper(); return invokePayload(t, nil, 0) },
+		"a command that fails": func(t *testing.T) []byte { t.Helper(); return invokePayload(t, nil, 1) },
+		"an unknown command":   func(t *testing.T) []byte { t.Helper(); return invokePayload(t, nil, 9) },
+		"suppressed": func(t *testing.T) []byte {
+			t.Helper()
+			return invokePayload(t, func(r *im.InvokeRequest) { r.SuppressResponse = true }, 0)
+		},
+		"a Timed flag without a window": func(t *testing.T) []byte {
+			t.Helper()
+			return invokePayload(t, func(r *im.InvokeRequest) { r.TimedRequest = true }, 0)
+		},
+		"a batch beyond the bound": func(t *testing.T) []byte {
+			t.Helper()
+			return invokePayload(t, nil, slices.Repeat([]datatype.CommandID{0}, 300)...)
+		},
+		"a request that does not decode": func(*testing.T) []byte { return []byte{0x15, 0x24} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				r := newWriteRig(t)
+				body := payload(t)
+				own := r.request(t, false, im.OpcodeInvokeRequest, body)
+				other := r.request(t, true, im.OpcodeInvokeRequest, body)
+				sameAnswers(t, own, other)
+				if (name == "suppressed") != (len(other) == 0) {
+					t.Errorf("%d answers", len(other))
+				}
+			})
+		})
+	}
+}
+
+// TestInvokeSessionFacts: a command finds the session it came on, whichever
+// stack keeps it: the session's own identity and challenge and the peer's
+// subject. Only a session of the bridge gives it an id, which a server
+// resolves in the bridge's registry.
+func TestInvokeSessionFacts(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newWriteRig(t)
+		r.request(t, false, im.OpcodeInvokeRequest, invokePayload(t, nil, 0))
+		own := *r.seen
+		r.request(t, true, im.OpcodeInvokeRequest, invokePayload(t, nil, 0))
+		other := *r.seen
+		if own.id != stackOwnID || own.session == nil {
+			t.Errorf("on the bridge's session: id %d, session %v", own.id, own.session)
+		}
+		if other.id != 0 || other.session != any(r.other) || !bytes.Equal(other.challenge, r.other.AttestationChallenge()) {
+			t.Errorf("on the other stack's session: id %d, session %v, challenge % X; want no id, that session and its challenge", other.id, other.session, other.challenge)
+		}
+		if !reflect.DeepEqual(own.subject, other.subject) {
+			t.Errorf("subjects %+v and %+v", own.subject, other.subject)
 		}
 	})
 }

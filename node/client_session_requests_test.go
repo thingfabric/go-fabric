@@ -4,16 +4,27 @@
 package node_test
 
 import (
+	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/sha256"
+	"crypto/x509"
+	"math/big"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acdef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	gcdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -134,5 +145,78 @@ func TestChunkedWriteOnAClientSession(t *testing.T) {
 	entries, err := p.Device.Node().Store().ListACL(parityCtx(t), ctlAddr.FabricIndex)
 	if err != nil || len(entries) != 2 {
 		t.Fatalf("ACL %+v, %v; want the two entries of the chunked write", entries, err)
+	}
+}
+
+// TestInvokeOnAClientSessionReportsItsChange: what a command changes without
+// its server's notice, the fail-safe's Breadcrumb, reaches a subscription.
+func TestInvokeOnAClientSessionReportsItsChange(t *testing.T) {
+	site, p, _ := controllerOnClientSession(t)
+	var breadcrumb atomic.Uint64
+	if _, err := fabrictest.Subscribe(parityCtx(t), p, interaction.SubscribeRequest{
+		Attributes:         []im.ConcreteAttributePath{{Cluster: gcdef.ClusterID, Attribute: gcdef.AttrBreadcrumb, HasEndpoint: true, HasCluster: true, HasAttribute: true}},
+		MinIntervalFloor:   interaction.Interval(0),
+		MaxIntervalCeiling: interaction.Interval(time.Hour),
+		Updated: func(_ context.Context, r *interaction.Report) error {
+			if v, ok := r.Value(0, gcdef.ClusterID, gcdef.AttrBreadcrumb); ok {
+				breadcrumb.Store(v.El.Uint)
+			}
+			return nil
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fabrictest.Invoke(parityCtx(t), p, 0, gcdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 7}); err != nil {
+		t.Fatal(err)
+	}
+	// Well before the subscription's next keep-alive.
+	for range 20 {
+		if breadcrumb.Load() == 7 {
+			return
+		}
+		if err := site.Step(parityCtx(t), time.Second); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Fatalf("Breadcrumb %d reported within 20 s, want 7", breadcrumb.Load())
+}
+
+// TestAttestationOnAClientSession: the device signs its attestation over the
+// challenge of the session the request came on, the one it opened.
+func TestAttestationOnAClientSession(t *testing.T) {
+	_, p, _ := controllerOnClientSession(t)
+	octets := func(cmd datatype.CommandID, tag uint32, fields tlvFields) []byte {
+		t.Helper()
+		res, err := invokeOC(t, p, cmd, fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		el, _ := field(res.Fields, tag)
+		if len(el.Octets) == 0 {
+			t.Fatalf("command %#x answered %+v", cmd, res)
+		}
+		return el.Octets
+	}
+	dac, err := x509.ParseCertificate(octets(opcreds.CmdCertificateChainRequest, 0, func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(0), 1) }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, ok := dac.PublicKey.(*ecdsa.PublicKey)
+	if !ok {
+		t.Fatalf("DAC key %T", dac.PublicKey)
+	}
+	res, err := invokeOC(t, p, opcreds.CmdAttestationRequest, tlvFields(func(e *tlv.Encoder) { e.PutOctets(tlv.ContextTag(0), bytes.Repeat([]byte{7}, 32)) }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	elements, _ := field(res.Fields, 0)
+	sig, _ := field(res.Fields, 1)
+	if len(sig.Octets) != 64 {
+		t.Fatalf("AttestationResponse %+v", res)
+	}
+	session := fabrictestseam.PairOf(p).Peer().NewestSession()
+	digest := sha256.Sum256(append(bytes.Clone(elements.Octets), session.AttestationChallenge()...))
+	if !ecdsa.Verify(key, digest[:], new(big.Int).SetBytes(sig.Octets[:32]), new(big.Int).SetBytes(sig.Octets[32:])) {
+		t.Fatal("the signature is not over the challenge of the session the request came on")
 	}
 }
