@@ -72,7 +72,7 @@ func (cp *clientPair) deviceCommissioned(t *testing.T) bool {
 func unstructured(t *testing.T, def *client.SubscribeOptions) *clientPair {
 	t.Helper()
 	return newClientPair(t, clientPairOptions{commission: client.CommissionOptions{
-		AutoSubscribe: boolPtr(false), NoInitialRead: true, DefaultSubscription: def,
+		AutoSubscribe: client.AutoSubscribeOff, NoInitialRead: true, DefaultSubscription: def,
 	}})
 }
 

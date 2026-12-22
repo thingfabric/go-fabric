@@ -247,9 +247,8 @@ func cmdPair(e *env, args []string) error { //nolint:funlen // one flag per line
 	return withStack(e, func(s *stack) error {
 		ctx, cancel := e.timeoutCtx()
 		defer cancel()
-		noSubscribe := false
 		opts := controller.PairOptions{
-			AutoSubscribe: &noSubscribe, OnAttestationFailure: s.policy, WiFi: wifi, Thread: thread,
+			AutoSubscribe: client.AutoSubscribeOff, OnAttestationFailure: s.policy, WiFi: wifi, Thread: thread,
 			NodeID: nodeID,
 		}
 		over := ""

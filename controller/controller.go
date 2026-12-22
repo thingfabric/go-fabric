@@ -1289,10 +1289,10 @@ func (c *Controller) Commissioner() *Commissioner {
 // PairOptions configure [Controller.Pair] and [Controller.PairDiscovered];
 // the zero value pairs with the defaults.
 type PairOptions struct {
-	// AutoSubscribe, when non-nil, overrides the registry's default
-	// subscription of the new node (client.CommissionOptions.AutoSubscribe);
-	// nil keeps it, as a resident program wants.
-	AutoSubscribe *bool
+	// AutoSubscribe is whether the new node keeps the default subscription
+	// (client.CommissionOptions.AutoSubscribe); the zero value does, as a
+	// resident program wants.
+	AutoSubscribe client.AutoSubscribe
 	// OnAttestationFailure decides about a node whose attestation has
 	// findings; the zero value rejects it.
 	OnAttestationFailure AttestationPolicy

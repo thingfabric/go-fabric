@@ -382,7 +382,7 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 	t.Parallel()
 	t.Run("applies reports of a sustained subscription by the fabric filter its refreshRequest returned", func(t *testing.T) {
 		t.Parallel()
-		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: boolPtr(false)}})
+		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: client.AutoSubscribeOff}})
 		var once sync.Once
 		reported := make(chan struct{})
 		// BootstrapRead stands for bootstrapWithRead: the Go node layer
@@ -436,7 +436,7 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 	})
 	t.Run("keeps data versions on restart with an unchanged fabric filter", func(t *testing.T) {
 		t.Parallel()
-		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: boolPtr(false)}})
+		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: client.AutoSubscribeOff}})
 		before := filteredClusters(cp.node, true)
 		if !slices.Contains(before, basicinfo.ClusterID) {
 			t.Fatalf("filters before the restart %v lack BasicInformation", before)

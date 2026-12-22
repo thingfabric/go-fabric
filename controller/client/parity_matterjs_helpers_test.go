@@ -115,7 +115,7 @@ func newClientPair(t *testing.T, o clientPairOptions) *clientPair {
 		}
 		cp.lightEP = ep
 	}
-	if o.commission.AutoSubscribe == nil || *o.commission.AutoSubscribe {
+	if o.commission.AutoSubscribe != client.AutoSubscribeOff {
 		cp.eventually(t, "the default subscription", n.SubscriptionActive)
 	}
 	return cp

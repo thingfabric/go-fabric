@@ -32,7 +32,7 @@ type CompleteOptions struct {
 	SessionParameters *SessionParameters
 	// AutoSubscribe, DefaultSubscription and NoInitialRead are a
 	// commission's ([CommissionOptions]).
-	AutoSubscribe       *bool
+	AutoSubscribe       AutoSubscribe
 	DefaultSubscription *SubscribeOptions
 	NoInitialRead       bool
 }
@@ -133,7 +133,7 @@ func (r *Registry) complete(ctx context.Context, n *Node, addr PeerAddress, o Co
 	}
 	n.mu.Lock()
 	n.settings.defaultSubscription = o.DefaultSubscription.clone()
-	n.settings.autoSubscribe = o.AutoSubscribe == nil || *o.AutoSubscribe
+	n.settings.autoSubscribe = o.AutoSubscribe.on()
 	n.cfg.NoInitialRead = o.NoInitialRead
 	n.newlyCommissioned = true
 	perr = errors.Join(perr, n.saveSettingsLocked()) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off

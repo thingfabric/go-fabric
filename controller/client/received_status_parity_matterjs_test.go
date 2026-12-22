@@ -30,7 +30,7 @@ func TestReceivedStatusParity(t *testing.T) {
 
 	t.Run("keeps the origin of a device status in EndpointReadFailedError", func(t *testing.T) {
 		t.Parallel()
-		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: boolPtr(false)}})
+		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: client.AutoSubscribeOff}})
 		if err := cp.pair.Device.Node().Aggregator().Remove(parityCtx(t), endpoint.StringKey("light:1")); err != nil {
 			t.Fatal(err)
 		}

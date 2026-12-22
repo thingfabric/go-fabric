@@ -412,7 +412,6 @@ func TestLiveBinding(t *testing.T) {
 	}
 
 	// Steps 2-4: TH1 commissions the DUT, TH2 and TH3.
-	noSubscribe := false
 	commissioned := map[datatype.NodeID]*client.Node{}
 	for _, id := range []datatype.NodeID{bindDUT, bindTH2, bindTH3} {
 		cn, err := reg.ForDevice(ctx, discovery.Device{
@@ -424,7 +423,7 @@ func TestLiveBinding(t *testing.T) {
 		}
 		if err := reg.Commission(ctx, cn, client.CommissionOptions{
 			Options:       commissioner.Options{Passcode: testPasscode, NodeID: id, OnAttestationFailure: attestation.Policy{On: attestation.Accept}},
-			AutoSubscribe: &noSubscribe,
+			AutoSubscribe: client.AutoSubscribeOff,
 		}); err != nil {
 			t.Fatalf("commissioning node %d: %v", id, err)
 		}

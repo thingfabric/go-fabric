@@ -107,7 +107,7 @@ func newICDPair(t *testing.T, o icdPairOptions) *icdPair {
 		t.Fatal(err)
 	}
 	cp.node = n
-	if o.commission.AutoSubscribe == nil || *o.commission.AutoSubscribe {
+	if o.commission.AutoSubscribe != client.AutoSubscribeOff {
 		cp.eventually(t, "the default subscription", n.SubscriptionActive)
 	}
 	return &icdPair{clientPair: cp, reg: cp.pair.Controller.Registry()}
@@ -361,8 +361,7 @@ func TestIcdClientParity(t *testing.T) {
 			}
 		})
 		t.Run("refuses register() without an established subscription", func(t *testing.T) {
-			off := false
-			p := newICDPair(t, icdPairOptions{commission: client.CommissionOptions{AutoSubscribe: &off}})
+			p := newICDPair(t, icdPairOptions{commission: client.CommissionOptions{AutoSubscribe: client.AutoSubscribeOff}})
 			err := p.do(t, func(ctx context.Context) error { return p.icd().Register(ctx, client.ICDRegisterOptions{}) })
 			if !errors.Is(err, client.ErrICDOperation) || p.icd().Registered() {
 				t.Fatalf("Register = %v", err)

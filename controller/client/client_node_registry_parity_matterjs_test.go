@@ -80,7 +80,7 @@ func commissionAs(t *testing.T, site *fabrictest.Site, pair *fabrictest.Pair, id
 	if o.Passcode == 0 {
 		o.Passcode = pair.Device.Passcode()
 	}
-	o.AutoSubscribe, o.OnAttestationFailure = boolPtr(false), unjudged
+	o.AutoSubscribe, o.OnAttestationFailure = client.AutoSubscribeOff, unjudged
 	return n, site.Run(parityCtx(t), func(ctx context.Context) error { return reg.Commission(ctx, n, o) })
 }
 
@@ -198,7 +198,7 @@ func TestClientNodeRegistryParity(t *testing.T) {
 
 	t.Run("backfills fabricIndexOnPeer from operational credentials on reload when state was cleared", func(t *testing.T) {
 		t.Parallel()
-		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: boolPtr(false)}})
+		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: client.AutoSubscribeOff}})
 		captured := cp.node.Record().FabricIndexOnPeer
 		if captured == 0 {
 			t.Fatal("no fabric index captured at commissioning")

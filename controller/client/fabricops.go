@@ -59,6 +59,23 @@ func (n *Node) isClosing() bool {
 	return n.closing
 }
 
+// AutoSubscribe is a commission's choice of the default subscription; the
+// node keeps it with its settings, and [Node.SetAutoSubscribe] changes it.
+type AutoSubscribe uint8
+
+const (
+	// AutoSubscribeDefault leaves the choice to this package: the node
+	// subscribes — "unless disabled explicitly"
+	// (CommissioningClient.ts:310-311 at effbe2151).
+	AutoSubscribeDefault AutoSubscribe = iota
+	// AutoSubscribeOn subscribes the node whatever the default is.
+	AutoSubscribeOn
+	// AutoSubscribeOff leaves the node without the default subscription.
+	AutoSubscribeOff
+)
+
+func (a AutoSubscribe) on() bool { return a != AutoSubscribeOff }
+
 // CommissionOptions configure [Registry.Commission] — matter.js
 // CommissioningClient.CommissioningOptions as far as the Go commissioner
 // takes them.
@@ -70,9 +87,9 @@ type CommissionOptions struct {
 	// (defaultCaseConnectionTiming, CommissioningClient.ts:891-904 at
 	// effbe2151).
 	commissioner.Options
-	// AutoSubscribe nil or true subscribes the node — "unless disabled
-	// explicitly" (CommissioningClient.ts:310-311).
-	AutoSubscribe *bool
+	// AutoSubscribe is whether the node keeps the default subscription
+	// from its start on.
+	AutoSubscribe AutoSubscribe
 	// DefaultSubscription narrows the default subscription; nil is the
 	// wildcard (:309).
 	DefaultSubscription *SubscribeOptions
@@ -213,7 +230,7 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	r.bindPeer(h, p)                                                                 //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	n.mu.Lock()
 	n.settings.defaultSubscription = o.DefaultSubscription.clone()
-	n.settings.autoSubscribe = o.AutoSubscribe == nil || *o.AutoSubscribe
+	n.settings.autoSubscribe = o.AutoSubscribe.on()
 	n.cfg.NoInitialRead = o.NoInitialRead
 	n.newlyCommissioned = true
 	perr = errors.Join(perr, n.saveSettingsLocked()) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
