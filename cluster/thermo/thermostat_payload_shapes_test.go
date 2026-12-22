@@ -18,7 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// thermoAttrOccupiedHeatingSetpoint / Cooling are 0x0012 / 0x0011 per
+// tdef.AttrOccupiedHeatingSetpoint / Cooling are 0x0012 / 0x0011 per
 // matter.js packages/model/src/standard/elements/thermostat-cluster.element.ts.
 const (
 	attrLocalTemperature       datatype.AttributeID = 0x0000

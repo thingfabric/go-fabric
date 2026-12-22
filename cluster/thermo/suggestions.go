@@ -89,8 +89,6 @@ const (
 	// suggestionHorizon is how far ahead an EffectiveTime may lie: 24 h
 	// (ThermostatClusterSuggestions.cpp:194-200).
 	suggestionHorizon = 24 * 60 * 60
-	// holdOn is TemperatureSetpointHoldEnum SetpointHoldOn.
-	holdOn = uint8(tdef.TemperatureSetpointHoldSetpointHoldOn)
 )
 
 // suggestions is the TSUGGEST state; the server's mu guards it.
@@ -680,7 +678,7 @@ func (s *ThermostatServer) determineCurrentLocked(now uint32, written bool) (fol
 	id := current.UniqueId
 	presetActive := s.activePresetHandle != nil && bytes.Equal(s.activePresetHandle, current.PresetHandle)
 	bits := s.suggest.hostReason
-	if s.hold == holdOn {
+	if s.hold == tdef.TemperatureSetpointHoldSetpointHoldOn {
 		bits |= uint16(tdef.ThermostatSuggestionNotFollowingReasonOngoingHold)
 	}
 	var none uint16

@@ -6,7 +6,7 @@
 //
 // The state is unexported (cluster/thermo/atomic.go, the port of
 // AtomicWriteState.ts), so the port runs in the package, on a
-// clocktest.Fake; matter.js's `closed` Observable is whenClosed.
+// clocktest.Fake; matter.js's `closed` Observable is onClosed.
 package thermo
 
 import (
@@ -32,7 +32,7 @@ func TestAtomicWriteStateParity(t *testing.T) {
 		t.Parallel()
 		st := newParityAtomicState()
 		closedCount := 0
-		st.whenClosed(func() { closedCount++ })
+		st.onClosed = func() { closedCount++ }
 
 		st.close()
 		st.close()

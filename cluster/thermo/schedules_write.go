@@ -84,7 +84,7 @@ func (s *ThermostatServer) scheduleRules(presets []tdef.PresetStruct) scheduleRu
 		maxSchedules:   int(s.numberOfSchedules),
 		maxTransitions: int(s.numberOfScheduleTransitions),
 		perDay:         s.transitionsPerDay,
-		st:             s.setpointState(),
+		st:             s.setpoints,
 		presets:        presets,
 	}
 }
@@ -112,11 +112,11 @@ func (r scheduleRules) scheduleType(mode tdef.SystemModeEnum) (tdef.ScheduleType
 // the absolute one, with no deadband term (the deadband between a
 // transition's two setpoints is a check of its own, :2956-2964).
 func (r scheduleRules) heatLimits() (lo, hi int) {
-	return max(r.st.minHeat, r.st.absMinHeat), min(r.st.maxHeat, r.st.absMaxHeat)
+	return r.st.heat.effectiveLimits()
 }
 
 func (r scheduleRules) coolLimits() (lo, hi int) {
-	return max(r.st.minCool, r.st.absMinCool), min(r.st.maxCool, r.st.absMaxCool)
+	return r.st.cool.effectiveLimits()
 }
 
 // validateSchedules validates list against the schedules it replaces and
@@ -473,21 +473,22 @@ func (s *ThermostatServer) writeSchedules(ctx context.Context, v any) error {
 	if err != nil {
 		return err
 	}
-	return s.stageAtomicAttribute(ctx, tdef.AttrSchedules, contract.StatusInvalidInState, func() (any, error) {
-		s.mu.RLock()
-		presets := s.presets
-		if v, ok := s.pendingAtomicValue(ctx, tdef.AttrPresets); ok {
-			if pending, isList := v.([]tdef.PresetStruct); isList {
-				presets = pending
-			}
-		}
-		stored, rules := s.schedules, s.scheduleRules(presets)
-		s.mu.RUnlock()
-		if _, err := rules.validateSchedules(stored, list); err != nil {
-			return nil, err
-		}
-		return deepcopy.Each(list), nil
-	})
+	st, err := s.heldByPeer(ctx, tdef.AttrSchedules, contract.StatusInvalidInState)
+	if err != nil {
+		return err
+	}
+	pending := s.stagedByPeer(ctx, tdef.AttrPresets).presets
+	s.mu.RLock()
+	if pending == nil {
+		pending = s.presets
+	}
+	stored, rules := s.schedules, s.scheduleRules(pending)
+	s.mu.RUnlock()
+	if _, err := rules.validateSchedules(stored, list); err != nil {
+		return err
+	}
+	st.stageSchedules(deepcopy.Each(list))
+	return nil
 }
 
 // schedulesTLVEqual reports whether a and b encode alike.
@@ -502,7 +503,7 @@ func schedulesTLVEqual(a, b []tdef.ScheduleStruct) bool {
 }
 
 // commitSchedules stores the schedules an atomic write staged, after
-// precommitAtomic passed: every new schedule gets a handle
+// its checks passed: every new schedule gets a handle
 // ([issueScheduleHandles]) and a null BuiltIn is resolved against the
 // stored schedules ([resolveScheduleBuiltIns]) — matter.js
 // #normalizeSchedules at pre-commit (ThermostatServer.ts:3001-3022 at
