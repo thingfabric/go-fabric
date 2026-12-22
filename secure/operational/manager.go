@@ -1089,6 +1089,9 @@ var (
 	// under it since. Nothing is installed and the id's holder stays as it
 	// is (review II, N3-findev-1).
 	ErrStakeLost = errors.New("operational: session id stake lost")
+	// ErrNotPASE is returned by [Manager.AdoptFabricIndex] for a session
+	// that is not a PASE session.
+	ErrNotPASE = errors.New("operational: not a PASE session")
 )
 
 // SetClock sets the clock the manager stamps sessions with and paces the
@@ -1742,14 +1745,19 @@ func (m *Manager) AttestationChallengeFor(sessionID datatype.SessionID) ([]byte,
 // — Apple aborts the pair attempt with `MTRErrorDomain Code=9
 // "System Commissioner Pairing — Completing"`.
 //
-// Returns [ErrSessionNotFound] when no session matches sessionID.
+// Returns [ErrSessionNotFound] when no session matches sessionID, an id
+// only staked included, and [ErrNotPASE] for a CASE session, whose fabric is
+// the one its handshake proved: neither changes.
 // Idempotent: setting the same FabricIndex twice is a no-op.
 func (m *Manager) AdoptFabricIndex(sessionID datatype.SessionID, newFabricIndex datatype.FabricIndex) error {
 	m.mu.RLock()
 	entry, ok := m.sessions[sessionID]
 	m.mu.RUnlock()
-	if !ok {
+	if !ok || entry.session == nil {
 		return ErrSessionNotFound
+	}
+	if !entry.IsPASE() {
+		return ErrNotPASE
 	}
 	entry.setFabricIndex(newFabricIndex)
 	return nil

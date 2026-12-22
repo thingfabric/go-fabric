@@ -174,11 +174,9 @@ func TestManager_AdoptFabricIndex(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()
 
-	// Open a "PASE-style" session with FabricIndex=0 (the established
-	// PASE state on chip's commissioner-side flow).
-	e, err := openSigmaFresh(m, 0, 1, 100, testKeys())
+	e, err := openPaseFresh(m, 1, 100, 0, make([]byte, 16))
 	if err != nil {
-		t.Fatalf("OpenFromSigma: %v", err)
+		t.Fatalf("OpenFromPase: %v", err)
 	}
 	if e.FabricIndex() != 0 {
 		t.Fatalf("seed FabricIndex = %d, want 0", e.FabricIndex())
@@ -208,12 +206,37 @@ func TestManager_AdoptFabricIndex_UnknownSession(t *testing.T) {
 	}
 }
 
+// TestManager_AdoptFabricIndex_NoPASESession: a CASE session keeps the
+// fabric its handshake proved, and an id that is only staked names no
+// session.
+func TestManager_AdoptFabricIndex_NoPASESession(t *testing.T) {
+	t.Parallel()
+	m, _ := newTestManager()
+	e, err := openSigmaFresh(m, 1, 100, 200, testKeys())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.AdoptFabricIndex(e.SessionID(), 2); !errors.Is(err, operational.ErrNotPASE) {
+		t.Errorf("AdoptFabricIndex on a CASE session = %v, want ErrNotPASE", err)
+	}
+	if e.FabricIndex() != 1 {
+		t.Errorf("the CASE session moved to fabric %d", e.FabricIndex())
+	}
+	stake, err := m.AllocateStake()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.AdoptFabricIndex(stake.ID, 2); !errors.Is(err, operational.ErrSessionNotFound) {
+		t.Errorf("AdoptFabricIndex on a staked id = %v, want ErrSessionNotFound", err)
+	}
+}
+
 // TestManager_AdoptFabricIndex_Idempotent ensures setting the same
 // FabricIndex twice is a no-op (no double-commit, no error).
 func TestManager_AdoptFabricIndex_Idempotent(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()
-	e, _ := openSigmaFresh(m, 2, 1, 100, testKeys())
+	e, _ := openPaseFresh(m, 1, 100, 0, make([]byte, 16))
 	for i := range 3 {
 		if err := m.AdoptFabricIndex(e.SessionID(), 2); err != nil {
 			t.Fatalf("AdoptFabricIndex iteration %d: %v", i, err)
