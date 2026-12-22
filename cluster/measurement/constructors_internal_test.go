@@ -71,10 +71,27 @@ func TestConstructorsRefuseAMissingInput(t *testing.T) {
 	if _, err := NewPowerSource(PowerSourceConfig{}); !errors.Is(err, ErrNoSupply) {
 		t.Errorf("PowerSource err = %v, want ErrNoSupply", err)
 	}
-	if _, err := NewSoilMeasurement(SoilMeasurementConfig{}); !errors.Is(err, ErrNoSoilSource) {
-		t.Errorf("SoilMeasurement err = %v, want ErrNoSoilSource", err)
+	if _, err := NewSoilMeasurement(SoilMeasurementConfig{}); !errors.Is(err, ErrNoSource) {
+		t.Errorf("SoilMeasurement err = %v, want ErrNoSource", err)
 	}
-	for _, s := range []PowerSupply{BatteryChargeLevel{}, BatteryPercentRemaining{}, WiredSupply{}} {
-		s.powerSupply()
+	for name, build := range map[string]func() error{
+		"Temperature":        func() error { _, err := NewTemperature(TemperatureConfig{}); return err },
+		"Humidity":           func() error { _, err := NewHumidity(HumidityConfig{}); return err },
+		"Illuminance":        func() error { _, err := NewIlluminance(IlluminanceConfig{}); return err },
+		"Pressure":           func() error { _, err := NewPressure(PressureConfig{}); return err },
+		"Flow":               func() error { _, err := NewFlow(FlowConfig{}); return err },
+		"ElectricalPower":    func() error { _, err := NewElectricalPower(ElectricalPowerConfig{}); return err },
+		"ElectricalEnergy":   func() error { _, err := NewElectricalEnergy(ElectricalEnergyConfig{}); return err },
+		"AirQuality":         func() error { _, err := NewAirQuality(AirQualityConfig{}); return err },
+		"CO2Concentration":   func() error { _, err := NewCO2Concentration(ConcentrationConfig{}); return err },
+		"BatteryChargeLevel": func() error { _, err := NewPowerSource(PowerSourceConfig{Supply: BatteryChargeLevel{}}); return err },
+		"BatteryPercentRemaining": func() error {
+			_, err := NewPowerSource(PowerSourceConfig{Supply: BatteryPercentRemaining{}})
+			return err
+		},
+	} {
+		if err := build(); !errors.Is(err, ErrNoSource) {
+			t.Errorf("%s err = %v, want ErrNoSource", name, err)
+		}
 	}
 }

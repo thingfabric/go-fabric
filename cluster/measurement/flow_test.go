@@ -60,7 +60,6 @@ func TestFlowServerUnobservedAndNilSourceReadNull(t *testing.T) {
 	t.Parallel()
 	for name, srv := range map[string]*FlowServer{
 		"unobserved": mustServer(NewFlow(FlowConfig{Source: flowSrc{value: 3, observed: false}})),
-		"nil source": mustServer(NewFlow(FlowConfig{Source: nil})),
 	} {
 		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMeasuredValue)
 		if !ok || got != nil {
@@ -77,7 +76,7 @@ func TestFlowServerStaticAttributesAndGlobals(t *testing.T) {
 		attrMaxMeasuredValue:     uint16(65534),
 		attrTolerance:            uint16(0),
 		spec.AttrFeatureMap:      uint32(0),
-		spec.AttrClusterRevision: FlowRevision(),
+		spec.AttrClusterRevision: flowdef.Revision,
 	}
 	for id, w := range want {
 		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
