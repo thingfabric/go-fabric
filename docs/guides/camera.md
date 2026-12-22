@@ -51,7 +51,7 @@ WebRtcTransportRequestor:
 2. The camera invokes `Offer`, `Answer`, `IceCandidates` and `End`. Each
    command must name a session that the invoking peer holds: the same id,
    on the peer's fabric, from the peer's node. The session is looked up
-   by all three, because each provider allocates its own ids.
+   by all three, as two providers may use the same id.
 3. A held session is handed to the `RequestorPort` with the signal:
    `Offer(session, request)`, `Answer(session, sdp)`,
    `IceCandidates(session, candidates)` or `End(session, reason)`. `End`
@@ -64,7 +64,7 @@ WebRtcTransportRequestor:
 6. The host calls `Requestor.RemoveSession` when it tears a stream down
    itself.
 
-The provider allocates the session id, and it may signal before its
+The camera gives the session its id, and it may signal before its
 SolicitOffer or ProvideOffer response reaches the host. A host that
 registers the session only after the response holds the provider's
 signals meanwhile: `release := Requestor.HoldUnknownSignals(fabricIndex,
@@ -345,7 +345,7 @@ MaxUserDefinedZones of at least 5 and at most MaxZones with USERDEFINED,
 SensitivityMax of 2 to 10, and TwoDCartesianMax, the largest vertex. The
 zones and triggers the host persisted arrive in `Zones` and `Triggers`.
 `LastZoneID` is the ID the server assigned last, as the host persisted it
-with the zones (nil: continue after the highest ID in use); a camera built
+with the zones (nil: one more than the highest); a camera built
 through the device facade, which cannot set it, has its `ZonePort` answer
 it through the optional `camera.LastZoneIDSource`, read once when the
 server is built. Zones repeating an ID are refused.
@@ -411,7 +411,7 @@ CurrentSessions, and for a solicited offer whether the offer is
 deferred. An error the port returns is the command's answer: its status
 when the error carries one (a `contract.StatusError` — `INVALID_IN_STATE`
 for a relay that cannot produce an offer of its own — or an error carrying
-an IM status), `FAILURE` otherwise. A `ProvideOffer` with a session id is a re-offer of the
+an IM status), `FAILURE` otherwise. A `ProvideOffer` naming a session is a re-offer of the
 invoker's session (`NOT_FOUND` for another peer's); the port gets the streams the
 session uses from then on, its own where the re-offer names none of a kind. `ProvideAnswer`,
 `ProvideICECandidates` and `EndSession` name a session of the invoker's
@@ -647,12 +647,12 @@ onto matterjs-server's `camera_*` error codes (`*IncompatibleError`,
 the controller's requestor, and `Controller.OnCameraSignal` hands each to
 its listeners as a `CameraSignal`: Offer, Answer, ICECandidates and End
 with the session they name, which `camera.Service` routes to the
-session's `Signals` (or to `Observer.Signal` for a session no `Session`
-holds). A `Session` holds what its host has not read yet up to 1024
+session's `Signals` (or to `Observer.Signal` when there is no such
+`Session`). A `Session` holds what its host has not read yet up to 1024
 signals and 1 MiB; a camera that signals past that while the host does
 not read ends the session (`camera.EndSignalOverflow`, the
-[limits page](limits.md) has the row). The requestor answers `NOT_FOUND` to a command for a session it
-does not hold — chip's camera app only logs a refused Answer and sends
+[limits page](limits.md) has the row). The requestor answers `NOT_FOUND` to a command whose session
+it does not know — chip's camera app only logs a refused Answer and sends
 nothing else — so the refusal is logged (`camera.requestor.refused`, with
 the command, the session id and the node) and surfaces as
 `controller.CameraSignalRefused`, the refused command in

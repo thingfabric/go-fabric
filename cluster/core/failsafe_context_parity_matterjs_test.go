@@ -56,7 +56,7 @@ func failsafeContextBuildFabric(t *testing.T, caseAdminSubject uint64) opcredsde
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
 	}
-	noc, ok := resp.(core.NOCResponse)
+	noc, ok := nocAnswerOf(resp)
 	if !ok {
 		t.Fatalf("AddNOC response %T, want NOCResponse", resp)
 	}

@@ -124,7 +124,7 @@ func run(ctx context.Context, o options, out io.Writer) error {
 		wifi = d
 	}
 
-	// The zero Network listens on :5540 on every interface and advertises
+	// The zero Network listens on port 5540 of every interface and advertises
 	// over DNS-SD on the interfaces as they come; the Wi-Fi interface's
 	// addresses join once the node is on the network.
 	n, err := newNode(ctx, o, node.Network{}, radio, wifi)

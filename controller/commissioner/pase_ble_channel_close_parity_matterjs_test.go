@@ -147,7 +147,7 @@ func channelCommissioner(t *testing.T) (*Commissioner, *Fabric) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = udpMgr.Close(context.Background()) })
-	return &Commissioner{ctx: Context{Exchanges: udpMgr, Clock: clock.System{}}, log: discard()}, fabric
+	return &Commissioner{cfg: Context{Exchanges: udpMgr, Clock: clock.System{}}, log: discard()}, fabric
 }
 
 // commissionOverForwarding commissions a node on loopback over a

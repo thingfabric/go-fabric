@@ -31,7 +31,7 @@ import (
 func TestRvcOperationalStateServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 
-	// :54-61.
+	// RvcOperationalStateServerTest.ts:54-61.
 	t.Run("supports base commands", func(t *testing.T) {
 		t.Parallel()
 		srv, err := opstate.NewRvcOperationalState(opstate.Config{

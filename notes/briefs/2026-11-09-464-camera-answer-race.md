@@ -45,8 +45,8 @@ measured 4/12 on 2026-11-08) and session 1 (step 7).
    `trackableSession`/`offerSent`; the withdraw/end-on-failure order is
    kept (a session that cannot be tracked is removed from the requestor
    again). This is matterjs-server's `signallingOwner` contract
-   (`sessionRegistry.ts:289-296`: the local requestor accepts the camera's
-   signalling from then on).
+   (`sessionRegistry.ts:289-296`: from then on the camera's signals are
+   taken by the local requestor).
 2. The remaining window — the response decoded but `establishing` not yet
    run — closes with W9's queue notifier if reachable: when the invoke's
    exchange is accessible from `p.send`'s path without a new seam through

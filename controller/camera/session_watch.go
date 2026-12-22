@@ -14,21 +14,25 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// restartMarkTimeout is how long after a StartUp event an endpoint's first
-// CurrentSessions change still counts as the restart. Mirrors
-// matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:13-18
+// restartMarkTimeout bounds how long a StartUp event explains a session that
+// went away: the emptied list may follow some report batches later, but not
+// much later.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:13-18
 // at 0bd06f2.
 const restartMarkTimeout = 30 * time.Second
 
-// leftoverSweepRetryDelay: a sweep with a failed EndSession runs again at
-// the first batch end this long after the failure. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:20-21
+// leftoverSweepRetryDelay is the least time between a failed sweep and the
+// next.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:20-21
 // at 0bd06f2.
 const leftoverSweepRetryDelay = 30 * time.Second
 
-// maxFailedLeftoverSweeps bounds the EndSession traffic toward a camera
-// that keeps refusing it. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:23-27
+// maxFailedLeftoverSweeps ends the attempts on a camera that will not end its
+// sessions.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:23-27
 // at 0bd06f2.
 const maxFailedLeftoverSweeps = 3
 
@@ -42,19 +46,17 @@ type sessionPeer struct {
 // packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:29-43
 // at 0bd06f2.
 type watchIO interface {
-	// localNodeID is the PeerNodeID a camera stores for this controller.
+	// localNodeID is the PeerNodeID to look for.
 	localNodeID() datatype.NodeID
 	providerEndpoints(nodeID datatype.NodeID) []datatype.EndpointNumber
 	// currentSessions is the provider's CurrentSessions from the image;
 	// ok false without the cluster.
 	currentSessions(t target) (sessions []sessionPeer, ok bool)
-	// requestorSessionIDs are the ids of the provider's sessions the local
-	// requestor holds, from every route of this run.
+	// requestorSessionIDs are the ids a sweep must spare.
 	requestorSessionIDs(t target) map[uint16]bool
-	// endSession is EndSession for a session no local record names.
+	// endSession ends a leftover.
 	endSession(ctx context.Context, k sessionKey) error
-	// reported is one report of an endpoint: present holds the ids it lists
-	// for this controller.
+	// reported passes an endpoint's report on; present is our ids in it.
 	reported(t target, present map[uint16]bool, restarted bool)
 }
 
@@ -85,16 +87,16 @@ type endpointWatch struct {
 	retryAt  time.Time
 }
 
-// sessionWatch watches each camera's CurrentSessions (§11.5.5.1) and
-// reports every change at the end of the report batch, so a StartUp event
-// in the same batch marks it as a restart whatever order the batch had. At
-// the first batch end per endpoint and run it ends the sessions the camera
-// lists for this controller that the local requestor does not hold — a
-// controller that stopped without EndSession leaves them pinning streams.
-// The sweep waits while an offer to the endpoint is in flight; one whose
-// EndSession failed runs again after leftoverSweepRetryDelay, at most
-// maxFailedLeftoverSweeps times. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:45-252
+// sessionWatch follows each camera's CurrentSessions (§11.5.5.1) for two
+// purposes. It tells the registry of sessions that went away, after a whole
+// report batch, since only the batch shows whether a StartUp explains them.
+// And it cleans up after an earlier run of the controller: a session of ours
+// that no local entry knows still holds streams, so the first batch of an
+// endpoint is followed by a sweep that ends it. Failed sweeps are repeated,
+// within leftoverSweepRetryDelay and maxFailedLeftoverSweeps; an offer in
+// flight holds one off.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:45-252
 // at 0bd06f2.
 type sessionWatch struct {
 	io  watchIO
@@ -163,9 +165,10 @@ func (w *sessionWatch) startedUp(nodeID datatype.NodeID) {
 	}
 }
 
-// establishingDo wraps every call that can make the camera create a
-// session, until the local requestor holds it. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:105-116
+// establishingDo holds the sweep off while work runs, for in that time a
+// session on the camera without a local entry is a new one and no leftover.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:105-116
 // at 0bd06f2.
 func establishingDo[T any](w *sessionWatch, t target, work func() (T, error)) (T, error) {
 	w.mu.Lock()
@@ -370,8 +373,8 @@ func (w *sessionWatch) sweepFailed(t target) {
 	}
 	e := n.endpoints[t.endpointID]
 	if e == nil || !e.swept {
-		// Node removal or sweepAgain reset the endpoint while the
-		// EndSession ran.
+		// The endpoint is no longer the one the sweep began for (node removal,
+		// sweepAgain).
 		return
 	}
 	e.failures++

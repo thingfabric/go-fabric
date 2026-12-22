@@ -300,9 +300,11 @@ func statedFeatureNames(features csdef.Feature) []string {
 	return out
 }
 
-// lacksFeature: an unstated map never lacks a feature, so the request
-// goes to the device and it answers for itself. Mirrors matterjs-server
-// packages/ws-controller/src/camera/devicePolicy.ts:25-28 at 0bd06f2.
+// lacksFeature is true only on the camera's word; before its FeatureMap is
+// read a request goes out and the camera judges it.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/devicePolicy.ts:25-28
+// at 0bd06f2.
 func lacksFeature(features, feature csdef.Feature) bool {
 	return featureMapStated(features) && features&feature == 0
 }

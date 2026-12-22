@@ -124,7 +124,7 @@ func TestImagesFindDeleteParity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	// :939-1018
+	// DclOtaUpdateServiceTest.ts:948-1027 at effbe2151
 	t.Run("lists all stored OTA images", func(t *testing.T) {
 		t.Parallel()
 		imgs := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
@@ -145,7 +145,7 @@ func TestImagesFindDeleteParity(t *testing.T) {
 		}
 	})
 
-	// :1020-1025
+	// DclOtaUpdateServiceTest.ts:1029-1034 at effbe2151
 	t.Run("returns empty array when no updates are stored", func(t *testing.T) {
 		t.Parallel()
 		if f := softwareupdate.NewImages(softwareupdate.ImagesConfig{}).Find(ctx, softwareupdate.FindOptions{}); len(f) != 0 {
@@ -153,7 +153,7 @@ func TestImagesFindDeleteParity(t *testing.T) {
 		}
 	})
 
-	// :1027-1070
+	// DclOtaUpdateServiceTest.ts:1036-1118 at effbe2151
 	t.Run("filters by mode using new mode parameter", func(t *testing.T) {
 		t.Parallel()
 		imgs := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
@@ -166,7 +166,7 @@ func TestImagesFindDeleteParity(t *testing.T) {
 		}
 	})
 
-	// :1157-1170
+	// DclOtaUpdateServiceTest.ts:1166-1179 at effbe2151
 	t.Run("deletes specific OTA file by filename", func(t *testing.T) {
 		t.Parallel()
 		imgs := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
@@ -180,7 +180,7 @@ func TestImagesFindDeleteParity(t *testing.T) {
 		}
 	})
 
-	// :1514-1560
+	// DclOtaUpdateServiceTest.ts:1523-1569 at effbe2151
 	t.Run("stores multiple versions for same vid/pid/mode", func(t *testing.T) {
 		t.Parallel()
 		imgs := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
@@ -197,7 +197,7 @@ func TestImagesFindDeleteParity(t *testing.T) {
 		}
 	})
 
-	// :1562-1620
+	// DclOtaUpdateServiceTest.ts:1571-1630 at effbe2151
 	t.Run("stores files with three different modes", func(t *testing.T) {
 		t.Parallel()
 		imgs := softwareupdate.NewImages(softwareupdate.ImagesConfig{})

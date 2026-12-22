@@ -251,6 +251,11 @@ func (b *Bridge) sendReplyTimed(
 		b.load.imSent.Add(1)
 		b.countIMRun(contract.MetricIMSent, requestHdr.SessionID, requestHdr.SessionType == message.SessionGroup)
 	}
+	if r, ok := src.(*foreignRoute); ok {
+		// A session of another stack: its exchange sends, acknowledges
+		// and retransmits (foreign_session.go).
+		return r.reply(responseOpcode, responsePayload)
+	}
 	b.mu.RLock()
 	listener := b.listener
 	sessions := b.sessions
@@ -493,11 +498,19 @@ type SessionTransportResolver interface {
 // UDP hard cap is the budget and the cap, a smaller one caps the UDP
 // budget and is the hard cap.
 func (b *Bridge) chunkLimitsFor(dst net.Addr, sessionID datatype.SessionID) chunkLimits {
+	if r, ok := dst.(*foreignRoute); ok {
+		return r.limits()
+	}
 	size, ok := b.connMessageLimit(dst, sessionID)
 	if !ok {
 		return udpChunkLimits
 	}
-	n := size - 200
+	return connChunkLimits(size - 200)
+}
+
+// connChunkLimits are the chunk limits of a session over a connection that
+// carries n bytes of payload in one message.
+func connChunkLimits(n int) chunkLimits {
 	if n > reportChunkHardCap {
 		return chunkLimits{budget: n, hardCap: n}
 	}

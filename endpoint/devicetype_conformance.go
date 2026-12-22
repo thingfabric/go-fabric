@@ -31,8 +31,9 @@ import (
 // Base's requirements only ever make something mandatory; a requirement
 // whose conformance names something unknown is not judged.
 
-// dtFacts is what device type validation reads of a tree of endpoints
-// (matter.js DeviceTypeFacts). Every endpoint it names is present.
+// dtFacts is all the validation knows of the topology, so it runs on an
+// assembled tree and on a test's alike (matter.js DeviceTypeFacts). It must
+// know every endpoint number it returns.
 type dtFacts interface {
 	parentOf(ep datatype.EndpointNumber) (datatype.EndpointNumber, bool)
 	partsOf(ep datatype.EndpointNumber) []datatype.EndpointNumber
@@ -104,8 +105,8 @@ func (p *dtPass) of(ep datatype.EndpointNumber) *dtResolved {
 	r := &dtResolved{ep: ep, p: p, servers: map[datatype.ClusterID]bool{}, clients: map[datatype.ClusterID]bool{}, features: map[datatype.ClusterID][]string{}}
 	listed := map[datatype.DeviceTypeID]bool{}
 	for _, id := range p.facts.deviceTypeIDs(ep) {
-		// A device type the model does not define states no requirement
-		// that could be checked. One the list names twice counts once —
+		// An unknown device type has no requirements here. A repeated one
+		// counts once —
 		// toward Base's Duplicate condition, where matter.js tallies each
 		// endpoint's application device types as a set
 		// (packages/model/src/logic/device-types/ConditionAssertions.ts:715-727
@@ -128,8 +129,7 @@ func (p *dtPass) of(ep datatype.EndpointNumber) *dtResolved {
 	return r
 }
 
-// featuresOf are the codes of the features the endpoint's server cluster
-// supports; none when it has no such server.
+// featuresOf reads the FeatureMap of a server cluster, as codes.
 func (r *dtResolved) featuresOf(cluster datatype.ClusterID) []string {
 	if !r.servers[cluster] {
 		return nil
@@ -142,8 +142,7 @@ func (r *dtResolved) featuresOf(cluster datatype.ClusterID) []string {
 	return f
 }
 
-// hasApplicationServer: a server application cluster exists on the
-// endpoint (Base's Server condition).
+// hasApplicationServer is Base's Server condition.
 func (r *dtResolved) hasApplicationServer() bool {
 	for c := range r.servers {
 		if r.p.l.m.classification(c) == schema.ClusterClassApplication {
@@ -153,9 +152,8 @@ func (r *dtResolved) hasApplicationServer() bool {
 	return false
 }
 
-// hasBindableApplicationClient: a client application cluster a binding may
-// direct exists on the endpoint (Base's Client condition, with matter.js's
-// interpretation that an unbindable client does not count).
+// hasBindableApplicationClient is Base's Client condition as matter.js
+// interprets it: an application client counts only if a binding can direct it.
 func (r *dtResolved) hasBindableApplicationClient() bool {
 	for c := range r.clients {
 		if r.p.l.m.classification(c) == schema.ClusterClassApplication && r.p.l.m.bindable(c) {
@@ -165,8 +163,7 @@ func (r *dtResolved) hasBindableApplicationClient() bool {
 	return false
 }
 
-// isNodeEndpoint: a device type of the endpoint is classified a node, which
-// makes the endpoint the root of a node scope.
+// isNodeEndpoint tells whether a node scope starts here.
 func (r *dtResolved) isNodeEndpoint() bool {
 	for _, dt := range r.deviceTypes {
 		if dt.Classification == schema.DeviceClassNode {
@@ -270,8 +267,7 @@ func (p *dtPass) isInScope(ep, nodeEp datatype.EndpointNumber) bool {
 	return true
 }
 
-// nodeScopeOf: the node endpoint and its descendants, without a node
-// endpoint below it and that one's descendants.
+// nodeScopeOf stops at the next node endpoint, which has a scope of its own.
 func (p *dtPass) nodeScopeOf(nodeEp datatype.EndpointNumber) []datatype.EndpointNumber {
 	scope := []datatype.EndpointNumber{nodeEp}
 	var visit func(ep datatype.EndpointNumber)
@@ -301,8 +297,8 @@ func applicationDeviceTypeIDs(r *dtResolved) []datatype.DeviceTypeID {
 	return ids
 }
 
-// isDuplicate is ConditionAssertions.isDuplicate: the endpoint and a
-// sibling share an application device type (Base's Duplicate condition).
+// isDuplicate is Base's Duplicate condition, a sibling of the same kind
+// (ConditionAssertions.isDuplicate).
 func (p *dtPass) isDuplicate(ep datatype.EndpointNumber) bool {
 	parent, ok := p.facts.parentOf(ep)
 	if !ok {
@@ -401,8 +397,8 @@ func (p *dtPass) unknownStated(ep datatype.EndpointNumber) []DeviceTypeViolation
 	return out
 }
 
-// dtAssertion is a condition requirement of an endpoint's device type that
-// asserts its condition.
+// dtAssertion is a condition requirement found to apply: its condition is now
+// to be set.
 type dtAssertion struct {
 	req       *schema.DeviceTypeRequirement
 	owner     string
@@ -410,8 +406,8 @@ type dtAssertion struct {
 	condition string
 }
 
-// dtScopeConditions is ConditionAssertions ScopeConditions: the conditions
-// of the endpoints of one node scope, derived per endpoint on request.
+// dtScopeConditions answers "does this condition hold here" for one node scope
+// and remembers the answers (ConditionAssertions ScopeConditions).
 type dtScopeConditions struct {
 	p              *dtPass
 	nodeEp         datatype.EndpointNumber
@@ -581,12 +577,11 @@ func (s *dtScopeConditions) rootAssertedOf(ep datatype.EndpointNumber) map[strin
 	return s.rootAsserted
 }
 
-// assertedOn: ep's underived conditions with those asserted on it — by
-// itself at Self, by the composers whose composition covers it at
-// Descendant, and, for the node endpoint, by any endpoint of the scope at
-// Root. Chains are not followed. A name only a Root assertion makes true
-// is recorded for rootAssertedOf (ConditionAssertions.ts:449-471 at
-// effbe2151, #assertedOn).
+// assertedOn completes the derived conditions of ep by those other device
+// types set on it: Self, Descendant and Root are where a requirement says its
+// condition goes. It is one step, a condition set here sets no other. For
+// rootAssertedOf it notes what is true by a Root assertion alone (#assertedOn,
+// ConditionAssertions.ts:449-471 at effbe2151).
 func (s *dtScopeConditions) assertedOn(ep datatype.EndpointNumber) map[string]bool {
 	conds := map[string]bool{}
 	for c := range s.underivedOf(ep) {
@@ -682,9 +677,9 @@ type dtContext struct {
 	memoize bool
 }
 
-// check is DeviceTypeConformance.check: the departures of ep from the
-// requirements of its device types and of Base, each reported once by key,
-// the first device type's report kept, never Base's.
+// check is the whole judgement of one endpoint. Two device types may find the
+// same fault: the first one's report is kept, and Base, judged last, adds only
+// what is new (DeviceTypeConformance.check).
 // judged is check for an endpoint in a node scope, and nothing for one no
 // node endpoint is above: matter.js's service judges the endpoints of a
 // node scope and leaves any other unjudged
@@ -710,9 +705,8 @@ func (p *dtPass) check(ep datatype.EndpointNumber) []DeviceTypeViolation {
 	violations := p.unknownStated(ep)
 	judged := p.checkDeviceTypes(facts, conditions, collection, true)
 	if rootAsserted := collection.rootAssertedOf(ep); len(rootAsserted) > 0 {
-		// A requirement only Root assertions make mandatory is one whose
-		// violation goes away without them (DeviceTypeConformance.ts:65-79
-		// at effbe2151).
+		// Judge again without the Root assertions and see whether it is still
+		// there (DeviceTypeConformance.ts:65-79 at effbe2151).
 		unasserted := map[string]bool{}
 		for name := range conditions {
 			if !rootAsserted[name] {
@@ -757,8 +751,7 @@ func (p *dtPass) checkDeviceTypes(facts *dtResolved, conditions map[string]bool,
 	var violations []DeviceTypeViolation
 	deviceTypes := append([]*schema.DeviceTypeDefinition(nil), facts.deviceTypes...)
 	if len(deviceTypes) > 0 {
-		// Every device type derives from Base, so its requirements apply
-		// once per endpoint rather than once per device type.
+		// Base, once for all device types.
 		deviceTypes = append(deviceTypes, p.l.m.base...)
 	}
 	for _, dt := range deviceTypes {
@@ -773,8 +766,8 @@ func (p *dtPass) checkDeviceTypes(facts *dtResolved, conditions map[string]bool,
 	return violations
 }
 
-// checkClusters judges the server and client cluster requirements among
-// reqs.
+// checkClusters is used twice: for a device type's own requirements, and for
+// those a component requirement nests.
 func (c *dtContext) checkClusters(reqs []schema.DeviceTypeRequirement) {
 	for i := range reqs {
 		switch reqs[i].Element {
@@ -927,8 +920,8 @@ func (i dtInstance) applies() bool {
 
 func (i dtInstance) tolerated() bool { return i.applicability == spec.ApplicabilityConditional }
 
-// dtComponent is the requirements of one device type for one component
-// device type.
+// dtComponent collects dt's requirements for one other device type; each is an
+// instance to fill.
 type dtComponent struct {
 	deviceType *schema.DeviceTypeDefinition
 	instances  []dtInstance
@@ -979,8 +972,8 @@ func (p *dtPass) groupComponents(dt *schema.DeviceTypeDefinition, conditions, un
 	return found
 }
 
-// candidatesOf: the endpoints of the composition scope that list the
-// component device type exactly.
+// candidatesOf goes by the exact device type; a type derived from the
+// component's is not one.
 func (p *dtPass) candidatesOf(facts *dtResolved, comp *dtComponent) []*dtResolved {
 	var out []*dtResolved
 	for _, ep := range facts.compositionScope() {
@@ -1012,8 +1005,8 @@ func (p *dtPass) failuresOf(candidate *dtResolved, instance *schema.DeviceTypeRe
 	return violations
 }
 
-// checkComposition judges the endpoint as the composer of the component
-// device types its device type requires (Core § 9.2.3).
+// checkComposition looks down from the endpoint: are the components its device
+// type needs there (Core § 9.2.3)?
 func (c *dtContext) checkComposition(collection *dtScopeConditions) {
 	var comps []*dtComponent
 	if c.memoize {
@@ -1030,7 +1023,7 @@ func (c *dtContext) checkComposition(collection *dtScopeConditions) {
 				*c.violations = append(*c.violations, DeviceTypeViolation{
 					DeviceType: c.deviceType.Name, DeviceTypeID: c.deviceType.ID,
 					Requirement: "device:" + comp.deviceType.Name, Kind: ViolationDisallowed,
-					Detail: fmt.Sprintf("Disallowed component device type %s is present on %d endpoint(s)", comp.deviceType.Name, len(found)),
+					Detail: fmt.Sprintf("The device type %s may not be a component here; endpoints with it: %d", comp.deviceType.Name, len(found)),
 				})
 			}
 			continue
@@ -1043,9 +1036,8 @@ func (c *dtContext) checkComposition(collection *dtScopeConditions) {
 	c.checkChoices(comps, candidates)
 }
 
-// checkCount reports a number of component endpoints outside the range an
-// applying requirement's constraint states; a mandatory one without a
-// constraint needs at least one.
+// checkCount reports a component with too few or too many endpoints;
+// "mandatory" without a count is read as 1 or more.
 func (c *dtContext) checkCount(comp *dtComponent, count int) {
 	for _, inst := range comp.instances {
 		var rng schema.CountRange
@@ -1065,7 +1057,7 @@ func (c *dtContext) checkCount(comp *dtComponent, count int) {
 		*c.violations = append(*c.violations, DeviceTypeViolation{
 			DeviceType: c.deviceType.Name, DeviceTypeID: c.deviceType.ID,
 			Requirement: "device:" + comp.deviceType.Name, Kind: ViolationInstanceCount,
-			Detail: fmt.Sprintf("Component device type %s requires %s endpoint(s) in the composition; found %d", comp.deviceType.Name, describeRange(rng), count),
+			Detail: fmt.Sprintf("Endpoints with the component device type %s: %s required, %d present", comp.deviceType.Name, describeRange(rng), count),
 		})
 	}
 }
@@ -1104,7 +1096,7 @@ func (c *dtContext) checkInstances(comp *dtComponent, candidates []*dtResolved, 
 		unoffered := commonPaths(row)
 		switch {
 		case satisfiable:
-			reason = "every endpoint that satisfies it fills another instance"
+			reason = "the endpoints that could fill it are needed for other instances"
 		case len(unoffered) > 0:
 			reason = "no candidate offers " + strings.Join(unoffered, ", ")
 		default:
@@ -1141,8 +1133,9 @@ func commonPaths(row [][]DeviceTypeViolation) []string {
 	return out
 }
 
-// matchInstances assigns each instance a distinct candidate it accepts, by
-// augmenting paths; -1 for an instance left unmatched.
+// matchInstances is a bipartite matching by augmenting paths, so an endpoint
+// two instances could use goes to the one with no other choice. matched[i] is
+// instance i's candidate, or -1.
 func matchInstances(accepts [][]bool) []int {
 	owners := map[int]int{}
 	var assign func(instance int, visited map[int]bool) bool
@@ -1173,9 +1166,8 @@ func matchInstances(accepts [][]bool) []int {
 	return matched
 }
 
-// dtChoiceMember is a component device type a choice names, and whether
-// it is a member because one of its requirements applies or only
-// tolerated.
+// dtChoiceMember is one alternative of a choice, with the counts it may have.
+// applies false is an alternative that is allowed and not asked for.
 type dtChoiceMember struct {
 	applies bool
 	ranges  []schema.CountRange
@@ -1211,8 +1203,9 @@ func collectChoices(comps []*dtComponent) []*dtChoice {
 	return order
 }
 
-// add records inst of comp: the ranges of a member that applies come only
-// from its applying choice requirements.
+// add notes inst with its component. Counts of tolerated instances are for a
+// member without an applying one; add drops them when that comes and takes no
+// more.
 func (ch *dtChoice) add(comp *dtComponent, inst dtInstance) {
 	applying := inst.applies()
 	m, ok := ch.members[comp]
@@ -1256,9 +1249,9 @@ func (ch *dtChoice) tally(candidates map[*dtComponent][]*dtResolved) (satisfied,
 	return satisfied, tolerated, judged
 }
 
-// checkChoices judges choice conformance across the component requirements
-// that name the same choice (Core § 7.3.14): a tolerated member counts when
-// it is satisfied but is never needed.
+// checkChoices is for component requirements of the kind "one of these" (Core
+// § 7.3.14); tally counts what is there. Tolerated members can help a choice
+// over its count.
 func (c *dtContext) checkChoices(comps []*dtComponent, candidates map[*dtComponent][]*dtResolved) {
 	for _, ch := range collectChoices(comps) {
 		satisfied, tolerated, judged := ch.tally(candidates)
@@ -1286,7 +1279,7 @@ func (c *dtContext) checkChoices(comps []*dtComponent, candidates map[*dtCompone
 		*c.violations = append(*c.violations, DeviceTypeViolation{
 			DeviceType: c.deviceType.Name, DeviceTypeID: c.deviceType.ID,
 			Requirement: "device:" + strings.Join(names, "|"), Kind: ViolationInstanceCount,
-			Detail: fmt.Sprintf("Requires %s %d of component device types %s; found %d", bound, num, strings.Join(names, ", "), satisfied),
+			Detail: fmt.Sprintf("A choice needs %s %d of the component device types %s; %d are met", bound, num, strings.Join(names, ", "), satisfied),
 		})
 	}
 }
@@ -1348,7 +1341,7 @@ func (p *dtPass) unfilled(composer datatype.EndpointNumber, facts *dtResolved, f
 	role := fmt.Sprintf("component %s of %s %s", f.comp.deviceType.Name, f.deviceType.Name, p.facts.describe(composer))
 	detail := fmt.Sprintf("Endpoint is %s but fails %s", role, strings.Join(paths, ", "))
 	if inst.Instance != 0 {
-		detail = fmt.Sprintf("Endpoint is %s but satisfies none of its instances; instance %d, the closest, fails %s", role, inst.Instance, strings.Join(paths, ", "))
+		detail = fmt.Sprintf("The endpoint is %s, and meets no instance of that; it comes closest to instance %d, but fails %s", role, inst.Instance, strings.Join(paths, ", "))
 	}
 	return DeviceTypeViolation{
 		DeviceType: f.deviceType.Name, DeviceTypeID: f.deviceType.ID,
@@ -1357,10 +1350,8 @@ func (p *dtPass) unfilled(composer datatype.EndpointNumber, facts *dtResolved, f
 	}, true
 }
 
-// checkComponentOf reports the endpoint where it fills a component
-// requirement of an endpoint composing it but satisfies the nested
-// requirements of none of its instances. A tolerated instance it satisfies
-// is enough; only an applying one makes it a component to judge.
+// checkComponentOf looks up from the endpoint: whichever ancestor needs it as
+// a component also says what it must have. unfilled does the comparison.
 func (p *dtPass) checkComponentOf(violations *[]DeviceTypeViolation, facts *dtResolved, collection *dtScopeConditions) {
 	if len(facts.deviceTypes) == 0 || facts.isNodeEndpoint() {
 		return
@@ -1374,15 +1365,15 @@ func (p *dtPass) checkComponentOf(violations *[]DeviceTypeViolation, facts *dtRe
 				}
 			}
 		}
-		// A composer beyond the node endpoint has its conditions elsewhere.
+		// Further up is another node's composition.
 		if p.of(composer).isNodeEndpoint() {
 			break
 		}
 	}
 }
 
-// checkDescendantCounts reports each Descendant condition whose number of
-// endpoints lies outside the range its constraint states (Core § 9.2.6).
+// checkDescendantCounts covers Descendant conditions with a count, like "on
+// one endpoint at least" (Core § 9.2.6).
 func (p *dtPass) checkDescendantCounts(violations *[]DeviceTypeViolation, assertions []dtDescendantAssertion) {
 	for _, a := range assertions {
 		rng := a.assertion.req.Count
@@ -1392,7 +1383,7 @@ func (p *dtPass) checkDescendantCounts(violations *[]DeviceTypeViolation, assert
 		*violations = append(*violations, DeviceTypeViolation{
 			DeviceType: a.assertion.owner, Requirement: "condition:" + a.assertion.req.Name, Kind: ViolationInstanceCount,
 			Conformance: a.assertion.req.Conformance.Text,
-			Detail: fmt.Sprintf("Condition %s must hold for %s endpoint(s) of %s in the composition; found %d",
+			Detail: fmt.Sprintf("Endpoints with the condition %s: %s of %s required, %d present",
 				a.assertion.req.Name, describeRange(rng), a.assertion.declarer, len(a.matches)),
 		})
 	}
@@ -1434,16 +1425,16 @@ func describeInstance(comp *dtComponent, inst *schema.DeviceTypeRequirement) str
 
 // --- singletons --------------------------------------------------------------------
 
-// dtSingleton is a server cluster a device type in the node scope declares
-// a singleton (Core § 7.7.3).
+// dtSingleton is a cluster with that quality in the node scope: which device
+// type gives it and which endpoints may have it.
 type dtSingleton struct {
 	cluster    string
 	deviceType string
 	endpoints  map[datatype.EndpointNumber]bool
 }
 
-// checkSingletons reports each server cluster of the endpoint that a device
-// type elsewhere in its node scope declares a singleton.
+// checkSingletons finds clusters of the endpoint that belong on another one
+// (Core § 7.7.3).
 func (p *dtPass) checkSingletons(violations *[]DeviceTypeViolation, facts *dtResolved) {
 	nodeEp, ok := p.nodeEndpointOf(facts.ep)
 	if !ok {
@@ -1477,7 +1468,7 @@ func (p *dtPass) checkSingletons(violations *[]DeviceTypeViolation, facts *dtRes
 		*violations = append(*violations, DeviceTypeViolation{
 			DeviceType: s.deviceType, Requirement: s.cluster, Kind: ViolationSingletonMisplaced,
 			Cluster: id, HasCluster: true,
-			Detail: fmt.Sprintf("Server cluster %s is a singleton of %s in this node scope, so it may appear only on an endpoint that lists that device type or a device type listing the cluster", s.cluster, s.deviceType),
+			Detail: fmt.Sprintf("Server cluster %s is a singleton in this node, by %s; it belongs on an endpoint with that device type or with another one that lists the cluster", s.cluster, s.deviceType),
 		})
 	}
 }
@@ -1514,10 +1505,9 @@ func listedServerClusters(facts *dtResolved) map[datatype.ClusterID]bool {
 	return listed
 }
 
-// baseWaivers: the Base requirements not judged on the endpoint — a child
-// of an Aggregator that lists BridgedNode is told apart by its NodeLabel,
-// so Base's TagList requirement under Duplicate is waived (Core § 9.2.9;
-// Device § 11.2.6).
+// baseWaivers drops Base's TagList requirement, by path, for a bridged device:
+// its NodeLabel tells it from its siblings (Core § 9.2.9; Device § 11.2.6),
+// which the model has no way to say.
 func (p *dtPass) baseWaivers(facts *dtResolved) map[string]bool {
 	parent, ok := p.facts.parentOf(facts.ep)
 	if !ok || p.l.aggregator == nil || p.l.bridgedNode == nil {

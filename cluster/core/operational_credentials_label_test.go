@@ -48,7 +48,7 @@ func addNOCLabel(t *testing.T, cfg core.OpcredsConfig) string {
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
 	}
-	noc, ok := resp.(core.NOCResponse)
+	noc, ok := nocAnswerOf(resp)
 	if !ok || noc.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC = %#v, want OK", resp)
 	}

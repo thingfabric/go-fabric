@@ -163,7 +163,7 @@ mutated in place anyway) — the module reports the change.
 
 ### 9. TC-EEVSE-2.3 step 19 (501) — by_design candidate, no change
 
-matter.js validates the request against the model before the behavior
+matter.js checks a request by the model ahead of the behavior,
 runs (`CommandInvokeResponse.ts:485-487`, `requestTlv.validate`; skipped
 only for a behavior with a config-decorated command method,
 `ProtocolService.ts:342-347`), and `ChargingTargets` is "max 10"

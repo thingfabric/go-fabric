@@ -249,7 +249,7 @@ var matterJSCasesNotRun = map[string]gap{
 		"EthernetNetworkDiagnostics does not offer, with neither PacketCounts nor ErrorCounts "+
 		"(`EthernetNetworkDiagnosticsConfig.Attributes` in `cluster/core/ethernet_network_diagnostics.go`; DGETH.S.C00.Rsp=0): a port would record its only step skipped"),
 	"DGTHREAD/3.4": notPorted(classHarness, "TC-DGTHREAD-3.4.test.ts:27", "needs ResetCounts and OverrunCount "+
-		"(the ErrorCounts feature, :22, :38-89): the daemon's Thread variant serves them (`--otbr` against a live OTBR REST API, the "+
+		"(the ErrorCounts feature, lines 22 and 38-89): the daemon's Thread variant serves them (`--otbr` against a live OTBR REST API, the "+
 		"DGTHREAD family's composition, run by otbr-virtual.yml), which the Go-TH leg does not start; the default composition's "+
 		"network manager runs ThreadNetworkDiagnostics on a simulated border router without ErrorCounts (FeatureMap 0, no "+
 		"ResetCounts, no OverrunCount: script/surfacecheck/surface.json)"),
@@ -262,9 +262,9 @@ var matterJSCasesNotRun = map[string]gap{
 		"twice, each AttestationNonce observable: matter.js reads it from its TH's log; the daemon logs none, and the "+
 		"controller's nonce reaches only controller/attestation's validation input (validate.go:40-41)"),
 	"OPCREDS/3.3": notPorted(classHarness, "TC-OPCREDS-3.3.test.ts:455", "needs, with the Go controller as DUT, the CSRResponse and AddNOC "+
-		"fields observable on the TH (steps 5b and 7b, :510, :543): matter.js reads them from its TH's log; the daemon logs the command "+
+		"fields observable on the TH (steps 5b and 7b, lines 510 and 543): matter.js reads them from its TH's log; the daemon logs the command "+
 		"names only (`matter.opcreds.cmd` in `cluster/core/operational_credentials.go`). The controller's UpdateNOC for a node it "+
-		"commissioned (step 11, :703-758) exists: `client.Registry.UpdateOperationalCertificate` over "+
+		"commissioned (step 11, lines 703-758) exists: `client.Registry.UpdateOperationalCertificate` over "+
 		"`controller/commissioner/noc_update.go`"),
 	"DA/1.4": daDUT("TC-DA-1.4.test.ts:458", ":279"),
 	"DA/1.8": daDUT("TC-DA-1.8.test.ts:200", ":105"),

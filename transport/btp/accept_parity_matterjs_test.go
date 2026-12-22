@@ -183,7 +183,7 @@ func TestAcceptRefusesNil(t *testing.T) {
 }
 
 // TestAcceptHandshakeThenSubscribeParityMatterJS: the handshake request on
-// C1 is kept and not answered (:269-276); the C2 subscription starts the
+// C1 is kept and not answered (BlenoBleServer.ts:269-276); the C2 subscription starts the
 // session at min(ATT_MTU-3, offered, 244) (:313-314) with the response as
 // the first indication, opens it, and later C1 writes feed it (:279-283).
 func TestAcceptHandshakeThenSubscribeParityMatterJS(t *testing.T) {
@@ -220,7 +220,7 @@ func TestAcceptHandshakeThenSubscribeParityMatterJS(t *testing.T) {
 	if len(msgs) != 1 || !bytes.Equal(msgs[0], []byte{1, 2, 3}) {
 		t.Fatalf("messages = %x", msgs)
 	}
-	// The subscription stopped the handshake timer (:310).
+	// The subscription stopped the handshake timer (BlenoBleServer.ts:310).
 	clk.Advance(ConnRspTimeout)
 	if f.isGone() {
 		t.Fatal("the handshake timer dropped an established connection")
@@ -228,7 +228,7 @@ func TestAcceptHandshakeThenSubscribeParityMatterJS(t *testing.T) {
 }
 
 // TestAcceptRefusesSubscribeBeforeHandshakeParityMatterJS: a subscription
-// before a handshake request starts nothing (:302-304); the handshake that
+// before a handshake request starts nothing (BlenoBleServer.ts:302-304); the handshake that
 // follows and a new subscription do.
 func TestAcceptRefusesSubscribeBeforeHandshakeParityMatterJS(t *testing.T) {
 	f, o := acceptFake(t, newFakeClock())
@@ -244,7 +244,7 @@ func TestAcceptRefusesSubscribeBeforeHandshakeParityMatterJS(t *testing.T) {
 }
 
 // TestAcceptRefusesSecondSessionParityMatterJS: a second handshake and
-// subscription on a running session start no second one (:305-309). In
+// subscription on a running session start no second one (BlenoBleServer.ts:305-309). In
 // matter.js the kept second request restarts the handshake timer
 // (:269-271), which the refused subscription does not stop (the throw at
 // :305-309 comes before the stop at :310), so it drops the connection
@@ -332,7 +332,7 @@ func TestAcceptHandshakeTimeoutParityMatterJS(t *testing.T) {
 
 // TestAcceptUnsubscribeClosesParityMatterJS: the end of the C2
 // subscription closes the server — the connection dropped, the session
-// closed (:93-96, :481-495).
+// closed (BlenoBleServer.ts:93-96, :481-495).
 func TestAcceptUnsubscribeClosesParityMatterJS(t *testing.T) {
 	f, o := acceptFake(t, newFakeClock())
 	f.write(handshakeRequest(100))
@@ -350,7 +350,7 @@ func TestAcceptUnsubscribeClosesParityMatterJS(t *testing.T) {
 }
 
 // TestAcceptDisconnectClosesParityMatterJS: the platform's disconnect
-// closes the session (:208-226).
+// closes the session (BlenoBleServer.ts:208-226).
 func TestAcceptDisconnectClosesParityMatterJS(t *testing.T) {
 	f, o := acceptFake(t, newFakeClock())
 	f.write(handshakeRequest(100))
@@ -369,7 +369,7 @@ func TestAcceptDisconnectClosesParityMatterJS(t *testing.T) {
 
 // TestAcceptSessionCloseDisconnectsParityMatterJS: the session's own close
 // — here a protocol violation, a sequence number out of order — drops the
-// connection through its disconnect callback (:326-327).
+// connection through its disconnect callback (BlenoBleServer.ts:326-327).
 func TestAcceptSessionCloseDisconnectsParityMatterJS(t *testing.T) {
 	f, _ := acceptFake(t, newFakeClock())
 	f.write(handshakeRequest(100))
@@ -383,7 +383,7 @@ func TestAcceptSessionCloseDisconnectsParityMatterJS(t *testing.T) {
 
 // TestAcceptRefusesDataWithoutSessionParityMatterJS: a C1 write that is no
 // handshake request, without a session, is refused and changes nothing
-// (:284-287).
+// (BlenoBleServer.ts:284-287).
 func TestAcceptRefusesDataWithoutSessionParityMatterJS(t *testing.T) {
 	f, o := acceptFake(t, newFakeClock())
 	f.write([]byte{0x05, 0x00, 0x01, 0x00, 0x01})
@@ -393,7 +393,7 @@ func TestAcceptRefusesDataWithoutSessionParityMatterJS(t *testing.T) {
 }
 
 // TestAcceptIndicationWaitsForConfirmationParityMatterJS: an indication
-// completes with the central's confirmation (:318-324, :349-356): the
+// completes with the central's confirmation (BlenoBleServer.ts:318-324, :349-356): the
 // session is opened only once its handshake response was confirmed, and
 // a connection that drops while the indication waits releases it.
 func TestAcceptIndicationWaitsForConfirmationParityMatterJS(t *testing.T) {

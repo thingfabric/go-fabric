@@ -4,8 +4,8 @@
 package energy
 
 // The WaterHeaterManagement test event triggers, connectedhomeip's values
-// (src/app/clusters/water-heater-management-server/WaterHeaterManagementTestEventTriggerHandler.h:47-68 at 043d5633; handler :76-84).
-// A trigger carries them with its endpoint bits
+// (WaterHeaterManagementTestEventTriggerHandler.h:47-68 at 043d5633; handler
+// :74-84). A trigger carries them with its endpoint bits
 // (contract.TestEventTriggerEndpointMask), which a handler clears before it
 // compares them.
 const (
@@ -55,8 +55,8 @@ const (
 )
 
 // The DeviceEnergyManagement test event triggers, connectedhomeip's values
-// (src/app/clusters/device-energy-management-server/DeviceEnergyManagementTestEventTriggerHandler.h:46-82 at 043d5633; handler :90-98).
-// A trigger carries them with its endpoint bits
+// (DeviceEnergyManagementTestEventTriggerHandler.h:46-82 at 043d5633; handler
+// :88-98). A trigger carries them with its endpoint bits
 // (contract.TestEventTriggerEndpointMask), which a handler clears before it
 // compares them.
 const (

@@ -80,10 +80,10 @@ func executeStanding(t *testing.T, f *flow) error {
 func TestCommissioningFailsafeExpiry(t *testing.T) {
 	t.Parallel()
 	arm := func(f *flow) step {
-		return step{7, 1, "GeneralCommissioning.ArmFailsafe", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }}
+		return step{number: 7, sub: 1, name: "GeneralCommissioning.ArmFailsafe", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }}
 	}
 	failing := func(n int, err error) step {
-		return step{n, 1, "Failing step", func(context.Context) (stepResult, error) { return 0, err }}
+		return step{number: n, sub: 1, name: "Failing step", run: func(context.Context) (stepResult, error) { return 0, err }}
 	}
 	// ended is the device's ArmFailSafe(0) answered and the flow counting no
 	// fail-safe any more — matter.js's armedAfterFailure false.
@@ -172,7 +172,7 @@ func TestCommissioningFailsafeExpiry(t *testing.T) {
 		dev := &failsafeDevice{info: expiryInfo}
 		f, _ := newTestFlow(t, dev.handle)
 		boom := errors.New("Simulated failure after the session closed (test)")
-		f.steps = []step{arm(f), {15, 1, "Failing step", func(context.Context) (stepResult, error) {
+		f.steps = []step{arm(f), {number: 15, sub: 1, name: "Failing step", run: func(context.Context) (stepResult, error) {
 			f.interaction().Session().Close()
 			return 0, boom
 		}}}
@@ -210,13 +210,13 @@ func TestCommissioningFailsafeExpiry(t *testing.T) {
 		ia, s := operationalInteraction(t, clock, operational.handle)
 		f.steps = []step{
 			arm(f),
-			{18, 1, "Reconnect", func(context.Context) (stepResult, error) {
+			{number: 18, sub: 1, name: "Reconnect", run: func(context.Context) (stepResult, error) {
 				f.mu.Lock()
 				f.ia = ia
 				f.mu.Unlock()
 				return stepSuccess, nil
 			}},
-			{20, 1, "Failing step", func(context.Context) (stepResult, error) { return 0, failure(s) }},
+			{number: 20, sub: 1, name: "Failing step", run: func(context.Context) (stepResult, error) { return 0, failure(s) }},
 		}
 		return f, pase, operational
 	}
@@ -250,7 +250,7 @@ func TestCommissioningFailsafeExpiry(t *testing.T) {
 		})
 		// #failSafeMayBeArmed is cleared once CommissioningComplete
 		// succeeded (:2193).
-		f.steps = []step{arm(f), {20, 1, "GeneralCommissioning.Complete", f.completeCommissioning}, failing(98, boom)}
+		f.steps = []step{arm(f), {number: 20, sub: 1, name: "GeneralCommissioning.Complete", run: f.completeCommissioning}, failing(98, boom)}
 		if err := executeStanding(t, f); err != boom { //nolint:errorlint // returned as is
 			t.Fatalf("error %v, want the step's error as it is", err)
 		}
@@ -291,8 +291,8 @@ func TestFailsafeExpiryChecksTheResponse(t *testing.T) {
 	})
 	boom := errors.New("step failure")
 	f.steps = []step{
-		{7, 1, "arm", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
-		{15, 1, "fail", func(context.Context) (stepResult, error) { return 0, boom }},
+		{number: 7, sub: 1, name: "arm", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
+		{number: 15, sub: 1, name: "fail", run: func(context.Context) (stepResult, error) { return 0, boom }},
 	}
 	if err := executeStanding(t, f); err != boom { //nolint:errorlint // returned as is
 		t.Fatalf("error %v, want the step's error", err)
@@ -333,8 +333,8 @@ func TestFailsafeExpiryAwaitsTheRearmInFlight(t *testing.T) {
 		boom := errors.New("step failure")
 		var before atomic.Int32
 		f.steps = []step{
-			{7, 1, "arm", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
-			{15, 1, "fail", func(ctx context.Context) (stepResult, error) {
+			{number: 7, sub: 1, name: "arm", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
+			{number: 15, sub: 1, name: "fail", run: func(ctx context.Context) (stepResult, error) {
 				f.startArmInterval(ctx)
 				// The timer's re-arm runs inside Advance until it is answered.
 				go clock.Advance(f.armPeriod())
@@ -388,8 +388,8 @@ func TestFailsafeExpirySkipCancelsTheRearmInFlight(t *testing.T) {
 		})
 		sc := scriptedOf(t, f)
 		f.steps = []step{
-			{7, 1, "arm", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
-			{15, 1, "fail", func(ctx context.Context) (stepResult, error) {
+			{number: 7, sub: 1, name: "arm", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
+			{number: 15, sub: 1, name: "fail", run: func(ctx context.Context) (stepResult, error) {
 				f.startArmInterval(ctx)
 				go clock.Advance(f.armPeriod())
 				<-held

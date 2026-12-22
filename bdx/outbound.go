@@ -68,13 +68,13 @@ func (f *outboundFlow) readDataChunk() (data []byte, done bool, err error) {
 	n, err := io.ReadFull(f.data, buf)
 	switch {
 	case err == nil:
-		// A full block; matter.js does not look past it (:82 only
+		// A full block; matter.js does not look past it (OutboundFlow.ts:82 only
 		// checks a short one).
 	case errors.Is(err, io.EOF):
-		// :73-81: no value and done — an empty last block.
+		// OutboundFlow.ts:73-81: no value and done — an empty last block.
 		done = true
 	case errors.Is(err, io.ErrUnexpectedEOF):
-		// :82-91: less than a block, and the stream ended after it.
+		// OutboundFlow.ts:82-91: less than a block, and the stream ended after it.
 		done = true
 	default:
 		return nil, false, err

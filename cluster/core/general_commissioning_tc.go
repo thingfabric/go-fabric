@@ -180,7 +180,7 @@ func (g *GeneralCommissioning) handleSetTCAcknowledgements(ctx context.Context, 
 	}
 	prev := g.tcTemporal
 	g.tcTemporal = &accepted
-	if g.failSafeArmed {
+	if g.failSafe.window != nil {
 		g.tcTouched = true
 	} else if err := g.commitTermsLocked(ctx); err != nil {
 		// Outside a fail-safe nothing would revert an acceptance the store
@@ -264,6 +264,14 @@ func (g *GeneralCommissioning) revertTermsLocked() bool {
 	}
 	g.tcTemporal = nil
 	return true
+}
+
+// keepTermsLocked puts a tentative acceptance the window's
+// CommissioningComplete has stored in force. Caller holds g.mu.
+func (g *GeneralCommissioning) keepTermsLocked() {
+	if g.tcTouched {
+		g.tcCommitted, g.tcTemporal, g.tcTouched = g.tcTemporal, nil, false
+	}
 }
 
 // lastFabricRemoved resets the terms-and-conditions acceptance once the

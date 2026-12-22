@@ -42,9 +42,9 @@ var (
 )
 
 // ErrMalformedAttribute is wrapped by the error [FromName] returns, without
-// acceptMalformed, for a matter-oid-vid or matter-oid-pid attribute that is
-// not exactly 4 uppercase hex digits or that occurs more than once. The
-// commonName fallback's refusal does not wrap it.
+// acceptMalformed, for a vendor or product id attribute (OIDVendorID,
+// OIDProductID) it cannot take: another value than 4 uppercase hex digits, or
+// a second occurrence. The commonName fallback's refusal does not wrap it.
 var ErrMalformedAttribute = errors.New("attestids: malformed Matter id attribute")
 
 // attributeError is a malformed or repeated id attribute; its text is the
@@ -59,20 +59,20 @@ func (e *attributeError) Is(target error) bool { return target == ErrMalformedAt
 // parseSubjectOrIssuer and decodeDistinguishedName read them
 // (Certificate.ts:302-382, DistinguishedName.ts:252-328 at effbe2151):
 //
-//   - a matter-oid-vid or matter-oid-pid attribute must be exactly 4
-//     uppercase hex digits (parseMatterRdnHex, Certificate.ts:242-249,
-//     :341-353) and occur once (DistinguishedName.ts:261-270, :277-281).
-//     Without acceptMalformed either violation is an error wrapping
-//     [ErrMalformedAttribute], the first in DN order, an invalid value
-//     reported before a repetition; with acceptMalformed the id is read as
-//     absent, whatever the other attribute of its type says (:258, :318-320);
-//   - the commonName fallback is read only when the DN carries neither
-//     attribute, a malformed one counting (Certificate.ts:343, :377-381):
-//     the first commonName, in DN order, that carries a VendorID or
-//     ProductID supplies both, searched in its first 64 bytes
-//     (DistinguishedName.ts:345-374); a prefix without 4 uppercase hex
-//     digits in a commonName read is an error under either policy, which
-//     acceptMalformedVidPid does not cover (:63-72).
+//   - each id attribute must be exactly 4 uppercase hex digits
+//     (parseMatterRdnHex, Certificate.ts:242-249, :341-353) and occur once
+//     (DistinguishedName.ts:261-270, :277-281). Without acceptMalformed either
+//     violation is an error wrapping [ErrMalformedAttribute], the first in DN
+//     order, an invalid value reported before a repetition; with
+//     acceptMalformed the id is read as absent, whatever the other attribute
+//     of its type says (DistinguishedName.ts:258,
+//     DistinguishedName.ts:318-320).
+//   - The fallback is read only when the DN carries neither
+//     attribute, a malformed one counting (Certificate.ts:343, :377-381). Both
+//     ids then come from one commonName, the first in DN order with either of
+//     them in its first 64 bytes (DistinguishedName.ts:345-374); a prefix
+//     without 4 uppercase hex digits in a commonName read is an error under
+//     either policy (DistinguishedName.ts:63-72).
 //
 // A value that is not a string counts as malformed; a commonName that is
 // not a string is not read. crypto/x509 has decoded the values by their
@@ -193,12 +193,12 @@ func fromAttributes(attrs []attribute, acceptMalformed bool) (vid *datatype.Vend
 		switch {
 		case !ok:
 			if !acceptMalformed {
-				return nil, nil, &attributeError{msg: fmt.Sprintf("Invalid %s %q: expected exactly 4 uppercase hexadecimal digits", field, s)}
+				return nil, nil, &attributeError{msg: fmt.Sprintf("%s %q is not made of 4 uppercase hex digits", field, s)}
 			}
 			*unusable = true
 		case *out != nil:
 			if !acceptMalformed {
-				return nil, nil, &attributeError{msg: fmt.Sprintf("Distinguished name contains %s more than once", field)}
+				return nil, nil, &attributeError{msg: fmt.Sprintf("the name has %s twice", field)}
 			}
 			*unusable = true
 		default:
@@ -282,7 +282,7 @@ func FallbackID(cn, prefix string) (*uint16, error) {
 		return &id, nil
 	}
 	if strings.Contains(cn, prefix) {
-		return nil, fmt.Errorf("attestation: commonName contains %s not followed by 4 uppercase hex digits", prefix)
+		return nil, fmt.Errorf("attestation: %s in a commonName needs 4 uppercase hex digits after it", prefix)
 	}
 	return nil, nil
 }

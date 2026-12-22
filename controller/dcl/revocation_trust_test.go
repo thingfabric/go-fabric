@@ -129,16 +129,16 @@ func TestRevocationMatchesNamesAndSerials(t *testing.T) {
 func TestParseRevocationSetReadsTheStatedKeys(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, set, want string }{
-		{"a key in another case is another key", `[{"Issuer_Subject_Key_Id":"AB","revoked_serial_numbers":[]}]`, "entry 0 states issuer_subject_key_id as something other than a string"},
+		{"a key in another case is another key", `[{"Issuer_Subject_Key_Id":"AB","revoked_serial_numbers":[]}]`, "entry 0: issuer_subject_key_id is no string"},
 		{"another case beside the key changes nothing", `[{"issuer_subject_key_id":"AB","Issuer_Name":5,"TYPE":1,"revoked_serial_numbers":[]}]`, ""},
-		{"null for the type", `[{"type":null,"issuer_subject_key_id":"AB","revoked_serial_numbers":[]}]`, `entry 0 states type "null" rather than "revocation_set"`},
-		{"a number for the type", `[{"type":7,"issuer_subject_key_id":"AB","revoked_serial_numbers":[]}]`, `entry 0 states type "7" rather than "revocation_set"`},
-		{"null for the issuer name", `[{"issuer_subject_key_id":"AB","issuer_name":null,"revoked_serial_numbers":[]}]`, "entry 0 states issuer_name as something other than a string"},
+		{"null for the type", `[{"type":null,"issuer_subject_key_id":"AB","revoked_serial_numbers":[]}]`, `entry 0: the type is "null", want "revocation_set"`},
+		{"a number for the type", `[{"type":7,"issuer_subject_key_id":"AB","revoked_serial_numbers":[]}]`, `entry 0: the type is "7", want "revocation_set"`},
+		{"null for the issuer name", `[{"issuer_subject_key_id":"AB","issuer_name":null,"revoked_serial_numbers":[]}]`, "entry 0: issuer_name is no string"},
 		{"an empty issuer name is none", `[{"issuer_subject_key_id":"AB","issuer_name":"","revoked_serial_numbers":[]}]`, ""},
-		{"null for the serials", `[{"issuer_subject_key_id":"AB","revoked_serial_numbers":null}]`, "entry 0 states revoked_serial_numbers as something other than a list"},
-		{"null among the serials", `[{"issuer_subject_key_id":"AB","revoked_serial_numbers":["01",null]}]`, "entry 0 states revoked_serial_numbers[1] as something other than a string"},
-		{"null for an entry", `[{"issuer_subject_key_id":"AB","revoked_serial_numbers":[]},null]`, "entry 1 is not an object"},
-		{"null for the set", `null`, "must be an array of entries"},
+		{"null for the serials", `[{"issuer_subject_key_id":"AB","revoked_serial_numbers":null}]`, "entry 0: revoked_serial_numbers is no list"},
+		{"null among the serials", `[{"issuer_subject_key_id":"AB","revoked_serial_numbers":["01",null]}]`, "entry 0: revoked_serial_numbers[1] is no string"},
+		{"null for an entry", `[{"issuer_subject_key_id":"AB","revoked_serial_numbers":[]},null]`, "entry 1: no object"},
+		{"null for the set", `null`, "is no array of entries"},
 		{"text after the set", `[] []`, "is not JSON"},
 		{"colons go, the case stays", `[{"issuer_subject_key_id":"a:bC:D","revoked_serial_numbers":["0:0"]}]`, ""},
 	} {

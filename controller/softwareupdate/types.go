@@ -18,22 +18,20 @@ import (
 // (OtaProgress.ts:14 at effbe2151, Minutes(15)), the provider's too.
 const ProgressTimeout = 15 * time.Minute
 
-// ErrNotApplicable is a node that is not currently applicable for OTA
-// updates — matter.js's OtaUpdateError of forceUpdate
+// ErrNotApplicable is a node no update can be sent to at the moment, or not
+// the one asked for — matter.js's OtaUpdateError of forceUpdate
 // (SoftwareUpdateManager.ts:1486-1489 at effbe2151).
-var ErrNotApplicable = errors.New("softwareupdate: node is not currently applicable for OTA updates")
+var ErrNotApplicable = errors.New("softwareupdate: the node takes no such update now")
 
-// ErrNoNode is a peer address no node has: [Manager.AddUpdateConsent] and
-// [Manager.ForceUpdate] change nothing for it — matter.js's OtaUpdateError
-// of #otaEndpointFor (SoftwareUpdateManager.ts:1574-1578 at effbe2151), as
-// for a node removed after the caller looked it up.
-// It is an [ErrNotApplicable] too (errors.Is), as matter.js throws the one
-// OtaUpdateError for both (C-24).
+// ErrNoNode answers a call about a peer address the registry does not have
+// (any more). It wraps [ErrNotApplicable], so errors.Is finds both: matter.js
+// has the one OtaUpdateError here (#otaEndpointFor,
+// SoftwareUpdateManager.ts:1574-1578 at effbe2151; C-24).
 var ErrNoNode error = noNodeError{}
 
 type noNodeError struct{}
 
-func (noNodeError) Error() string { return "softwareupdate: no node has the peer address" }
+func (noNodeError) Error() string { return "softwareupdate: no node at this peer address" }
 func (noNodeError) Unwrap() error { return ErrNotApplicable }
 
 // ErrMismatch is a consent whose vendor or product does not match the
@@ -45,7 +43,8 @@ var ErrMismatch = errors.New("softwareupdate: node does not match the given vend
 // (SoftwareUpdateManager.ts:66-76 at effbe2151).
 var ErrTransferOptions = errors.New("softwareupdate: invalid transfer options")
 
-// Target names the update a consent applies to and how to transfer it —
+// Target is an update to consent to: the node's vendor and product, the
+// version, and the BDX options of its transfer —
 // SoftwareUpdateManager.UpdateTarget (SoftwareUpdateManager.ts:2207-2224 at
 // effbe2151).
 type Target struct {
@@ -61,9 +60,9 @@ type Target struct {
 	BDXAdditionalMrpDelay *time.Duration
 }
 
-// TransferOptions are a peer's BDX options — bdxTransferOptionsFor
-// (SoftwareUpdateManager.ts:1526-1536 at effbe2151): 0 and nil leave the
-// decision to the peer and its medium.
+// TransferOptions limit how BDX may move an image to one peer
+// (bdxTransferOptionsFor, SoftwareUpdateManager.ts:1526-1536 at effbe2151).
+// The zero value sets no limit.
 type TransferOptions struct {
 	MaxBlockSize       *uint16
 	AdditionalMrpDelay *time.Duration

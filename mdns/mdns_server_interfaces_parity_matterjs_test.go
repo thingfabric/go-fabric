@@ -44,7 +44,7 @@ func newHostFixture(t *testing.T) (*Responder, *fakeWire, *fakeClock, Service) {
 	return r, w, clk, svc
 }
 
-// goodbyeInterfaces is the test's goodbyeInterfaces (:3559-3565): the
+// goodbyeInterfaces is the test's goodbyeInterfaces (MdnsServerTest.ts:3559-3565): the
 // interface of every SRV goodbye.
 func goodbyeInterfaces(ps []sentPacket) []int {
 	var out []int
@@ -156,7 +156,7 @@ func TestMdnsServerHostNameInterfaces(t *testing.T) {
 		r, w, clk, svc := newHostFixture(t)
 		key := noopKey(svc.InstanceName, svc.ServiceType)
 		// matter.js's fixture does not follow interface changes
-		// (checkInterfaces, :3260-3263); neither does this one.
+		// (checkInterfaces, MdnsServerTest.ts:3260-3263); neither does this one.
 		r.watch.Stop()
 		w.setAddrs(2, "10.0.0.3")
 		clk.Advance(14 * time.Minute)
@@ -206,10 +206,10 @@ func TestMdnsServerHostNameInterfaces(t *testing.T) {
 	})
 }
 
-// The describe "announcing the services whose records replace records that
-// get a goodbye" (:3440-3504). The responder never re-chooses the host name
-// (BD-Matter-MdnsFollowsAdvertisedAddresses), so the replacement here is a
-// changed host address, not a moved host name.
+// MdnsServerTest.ts:3440-3504, services announced because of a goodbye. The
+// responder never re-chooses the host name
+// (BD-Matter-MdnsFollowsAdvertisedAddresses), so here a host address changes
+// and not the host name.
 func TestMdnsServerHostNameReplacingAnnouncements(t *testing.T) {
 	t.Parallel()
 	const bar = "bar.b.c.d."

@@ -123,7 +123,7 @@ func (s *ColorControlServer) invoke(ctx context.Context, cmdID datatype.CommandI
 // assertRate is matter.js #assertRate.
 func assertRate(mode ccdef.MoveModeEnum, rate float64) error {
 	if (mode == ccdef.MoveModeUp || mode == ccdef.MoveModeDown) && rate == 0 {
-		return spec.Errorf(contract.StatusInvalidCommand, "light: Rate must not be 0 when moving Up or Down")
+		return spec.Errorf(contract.StatusInvalidCommand, "light: a move Up or Down with Rate 0")
 	}
 	return nil
 }
@@ -131,7 +131,7 @@ func assertRate(mode ccdef.MoveModeEnum, rate float64) error {
 // assertStepSize is matter.js #assertStepSize.
 func assertStepSize(step float64, what string) error {
 	if step == 0 {
-		return spec.Errorf(contract.StatusInvalidCommand, "%s", "light: "+what+" step size must not be 0")
+		return spec.Errorf(contract.StatusInvalidCommand, "%s", "light: "+what+" step of size 0")
 	}
 	return nil
 }
@@ -347,9 +347,9 @@ func (s *ColorControlServer) moveSaturation(ctx context.Context, fields any) err
 	if err := s.setColorMode(ctx, ColorModeHueSaturation); err != nil {
 		return err
 	}
-	// matter.js moveSaturationLogic (:714-722): to the bound in the
-	// direction of travel, which a light without managed transitions takes
-	// at once.
+	// matter.js moveSaturationLogic (ColorControlServer.ts:714-722): to the
+	// bound in the direction of travel, which a light without managed
+	// transitions takes at once.
 	up := r.MoveMode == ccdef.MoveModeUp
 	target := float64(minSaturationValue)
 	if up {
@@ -533,10 +533,10 @@ func (s *ColorControlServer) moveColor(ctx context.Context, fields any) error {
 	})
 }
 
-// moveXy is matter.js #moveXy and #holdAxis (ColorControlServer.ts
-// :968-983 at effbe2151), in one command: each of x and y whose change is
-// not 0 moves; the other holds its value — a transition a previous
-// command still runs on it is cancelled.
+// moveXy starts moveAxis's transitions for the axes with a change in one
+// engine command, which also cancels what still runs on an axis without one.
+// Mirrors matter.js #moveXy and #holdAxis (ColorControlServer.ts:968-983 at
+// effbe2151).
 func (s *ColorControlServer) moveXy(ctx context.Context, changeX, changeY float64, moveAxis func(attr datatype.AttributeID, change float64) transition.Transition) error {
 	s.stepCtx.Store(&armedContext{ctx: hostcall.Enter(ctx)})
 	c := s.engine.Command()
@@ -565,7 +565,7 @@ func (s *ColorControlServer) stepColor(ctx context.Context, fields any) error {
 		return err
 	}
 	if r.StepX == 0 && r.StepY == 0 {
-		return spec.Errorf(contract.StatusInvalidCommand, "light: Color step sizes must not be 0")
+		return spec.Errorf(contract.StatusInvalidCommand, "light: StepColor with StepX and StepY 0")
 	}
 	if !s.executes(uint8(r.OptionsMask), uint8(r.OptionsOverride)) {
 		return nil
@@ -745,9 +745,9 @@ func (s *ColorControlServer) colorLoopSet(ctx context.Context, fields any) error
 	return nil
 }
 
-// startColorLoop is matter.js #startColorLoop (ColorControlServer.ts
-// :1234-1238 at effbe2151): the loop moves the enhanced hue once
-// startColorLoopLogic returned.
+// startColorLoop runs startColorLoopLogic and marks the enhanced hue as the
+// loop's to move. Mirrors matter.js #startColorLoop
+// (ColorControlServer.ts:1234-1238 at effbe2151).
 func (s *ColorControlServer) startColorLoop(ctx context.Context, startHue uint16) error {
 	if err := s.startColorLoopLogic(ctx, startHue); err != nil {
 		return err
@@ -756,15 +756,14 @@ func (s *ColorControlServer) startColorLoop(ctx context.Context, startHue uint16
 	return nil
 }
 
-// endColorLoopMovement is matter.js #endColorLoopMovement
-// (ColorControlServer.ts:1244-1251 at effbe2151): a loop that moves the
-// enhanced hue stops moving it (stopColorLoopLogic); ColorLoopActive is
-// left as it is.
+// endColorLoopMovement runs stopColorLoopLogic for a loop that moves the
+// enhanced hue, without a change of ColorLoopActive. Mirrors matter.js
+// #endColorLoopMovement (ColorControlServer.ts:1244-1251 at effbe2151).
 func (s *ColorControlServer) endColorLoopMovement() {
 	if !s.loopEngaged.Load() {
 		return
 	}
-	s.engine.Stop(ccdef.AttrEnhancedCurrentHue) // stopColorLoopLogic, :1281-1283
+	s.engine.Stop(ccdef.AttrEnhancedCurrentHue) // stopColorLoopLogic
 	s.loopEngaged.Store(false)
 }
 

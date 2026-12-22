@@ -230,7 +230,7 @@ type Node struct {
 	bindings      *BindingManager
 	bindSync      bindingSync
 	// failSafe holds the topology's fail-safe participants (failsafe.go).
-	failSafe failSafeSync
+	failSafe failSafeParticipants
 	// matterTime holds the topology's Matter time participants
 	// (matter_time.go).
 	matterTime matterTimeSync
@@ -542,7 +542,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		onWiFiConnected:         n.wifiConnected,
 		onFabricInstalled:       n.observedFabricInstalled,
 		onCommissioningComplete: n.commissioningCompleted,
-		onFailSafeExpired:       n.failSafeExpired,
+		failSafe:                &n.failSafe,
 		advertised:              n.advertisedInterfaces(),
 		testEnableKey:           n.testEventTriggerConfig().EnableKey,
 		testEventTriggers:       n.testEventTriggers(),
@@ -1489,7 +1489,7 @@ func (n *Node) observedFabricChanged(ctx context.Context, fabricIndex datatype.F
 // root's CommissioningComplete hook calls it after its own body
 // (root.go).
 func (n *Node) commissioningCompleted(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	n.failSafeCommitted(ctx, fabricIndex)
+	n.failSafe.completed(ctx, fabricIndex)
 	n.commissioned.Store(true)
 	n.leaveRadioWhenCommissioned() //nolint:contextcheck // the stop outlives the CommissioningComplete request on purpose (its response must not wait for the radio); it is bounded by the node's lifetime, n.life
 	// Matter §11.10.7.6 step 4, the PASE sessions cleared after the

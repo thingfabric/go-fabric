@@ -297,7 +297,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 	t.Run("resolves a group binding written before the sender holds the group's key once it does, and sends", func(t *testing.T) {
 		b, h := groupSwitch(t)
 		b.writeBinding(t, 0, bindingdef.TargetStruct{Group: new(bqGroup)})
-		b.waitReason(t, slog.LevelInfo, "Group binding waits for the fabric to hold a key for the group")
+		b.waitReason(t, slog.LevelInfo, "Binding entry waits for a key of its group")
 		if got := h.takeEstablished(); len(got) != 0 {
 			t.Fatalf("established %+v before the key", got)
 		}
@@ -319,7 +319,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		b, _ := groupSwitch(t)
 		sent := recordGroupDatagrams(t, b.site)
 		_, err := b.dev.Node().Groups().Sender(parityCtx(t), b.fabric, bqGroup)
-		if !errors.Is(err, groups.ErrNoKey) || !strings.Contains(err.Error(), "no group key set found for groupId 5") {
+		if !errors.Is(err, groups.ErrNoKey) || !strings.Contains(err.Error(), "GroupKeyMap has no entry for group 5") {
 			t.Fatalf("group send without a key: %v, want ErrNoKey for groupId 5", err)
 		}
 		if got := sent.all(); len(got) != 0 {

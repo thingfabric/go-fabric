@@ -342,13 +342,11 @@ type WriteOutcome struct {
 // supplies a DataVersion in an AttributeDataIB (0 included) and d implements
 // [DataVersionReader], the cluster's current version is queried; a mismatch
 // returns StatusDataVersionMismatch (0x92) instead of dispatching the write.
-//
 // ACL gate: mirrors matter.js's access passes of a write,
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:222-225 (the
-// View pass before existence) and :243-248 (the write privilege) at
-// effbe2151, and chip src/app/WriteHandler.cpp:769 at 043d5633 "Execute the
-// ACL Access Granting Algorithm before existence checks". When
-// d implements [ACLChecker], the requesting fabric's privilege is verified
+// View pass before existence) and :243-248 (the write privilege) at effbe2151,
+// and the order of chip's src/app/WriteHandler.cpp:769 at 043d5633. When d
+// implements [ACLChecker], the requesting fabric's privilege is verified
 // before each write path is dispatched, at the location the path resolves
 // to. The required privilege for a plain Write is Operate (3) per Matter
 // §7.6, raised per attribute by [AttributeWritePrivilegeProvider].

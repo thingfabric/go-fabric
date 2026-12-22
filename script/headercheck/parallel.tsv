@@ -35,7 +35,7 @@ cluster/core/ota_software_update_requestor.go	matter.js	packages/node/src/behavi
 cluster/core/ota_standalone.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	names
 cluster/core/scenes_management.go	matter.js	packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts	names
 cluster/energy/devicemanagement.go	connectedhomeip	examples/energy-management/device-energy-management/src/DeviceEnergyManagementDelegateImpl.cpp	names
-cluster/jointfabric/commissionee.go	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp	names, bodies
+cluster/jointfabric/commissionee.go	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp	names
 cluster/jointfabric/datastore_ops.go	connectedhomeip	src/app/server/JointFabricDatastore.cpp	names
 cluster/levelcontrol/held.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	names
 cluster/light/colorcontrol_commands.go	connectedhomeip	src/app/clusters/color-control-server/ColorControlCluster.cpp	names
@@ -119,5 +119,4 @@ thread/dataset_parity_matterjs_test.go	matter.js	packages/protocol/test/thread/O
 thread/otbr/client.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts	names, bodies
 thread/otbr/client_parity_matterjs_test.go	matter.js	packages/thread-br-client/test/OtbrRestClientTest.ts	bodies
 thread/otbr/translate.go	matter.js	packages/thread-br-client/src/otbr-rest/translation.ts	bodies
-transport/btp/session.go	matter.js	packages/protocol/src/ble/BtpSessionHandler.ts	bodies
 transport/mrp/messagereceptionstate_parity_matterjs_test.go	matter.js	packages/protocol/test/protocol/MessageReceptionStateTest.ts	bodies

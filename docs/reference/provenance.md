@@ -20,6 +20,10 @@ its package comments describe the measurements in detail.
 3. **A file with a portion of another project says so.** Its copyright line
    names the project, the holder and the licence; `THIRD-PARTY-NOTICES.md`
    lists the works.
+   A portion is about five statements, members or table rows in the source's
+   order that neither a protocol nor a required behaviour fixes. In doubt it is
+   a portion. A notice goes only when a read of the code against the source
+   found none; rewording comments or messages removes no notice.
 4. **A file with the structure of a source file declares it:**
    `// Structure: parallel to <path> (<project>) — <reason>.`, a comment of its
    own. The reason is one of these:
@@ -90,7 +94,8 @@ All below `script/headercheck/`:
 | `compared.tsv` | functions compared with a source's: a portion, the behaviour, or a protocol layout with its section | `make compared FROM=…` |
 | `reads.tsv` | the class a read found, by the hash of the code that was read | by hand |
 | `carried.tsv`, `chip.tsv` | the source files of a portion | by hand |
-| `decided.tsv`, `exempt.tsv` | what was read and is no portion, with the reason | by hand |
+| `decided.tsv` | what was read and is no portion, with the reason | by hand |
+| `exempt.tsv` | shared runs that stay, with the reason: a name, a quotation with its source, a text a peer reads | by hand |
 | `unchecked.tsv` | files a check leaves out, with class and reason | by hand |
 | `works.tsv`, `licences.tsv` | the works, their revisions and licences | by hand |
 

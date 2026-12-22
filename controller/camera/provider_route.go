@@ -33,19 +33,19 @@ func (s *Service) Provider(node *client.Node, endpoint datatype.EndpointNumber) 
 }
 
 // ProvideOffer sends the host's ProvideOffer: a new session's offer
-// (WebRtcSessionId null) or a re-offer of a live one. The request is held
-// to the cluster's model first — a refusal matches [ErrInvalidArgument]
-// and sends nothing — and then gets the controller's requestor endpoint as
-// its originating endpoint, its stream fields reconciled with the
-// camera's cluster revision, and a new session registered with the
-// requestor. notices are what the request states that the camera may
-// ignore — a field the cluster describes for a new session only, on a
-// re-offer — forwarded unchanged, for the host to log. After the
-// service's Close it is [ErrClosed] and sends nothing: a session it opened
-// then is one nothing would end (review II, R2-P1-cam-b-04). It follows
-// the session rule of matterjs-server's send_webrtc_provider_command for
-// ProvideOffer (docs/websockets_api.md:1895 of matterjs-server at
-// 0bd06f2: the server fills in the originating endpoint).
+// (WebRtcSessionId null) or a re-offer of a live one. The request is held to
+// the cluster's model first — a refusal matches [ErrInvalidArgument] and sends
+// nothing — and then gets the controller's requestor endpoint as its
+// originating endpoint, its stream fields reconciled with the camera's cluster
+// revision, and a new session registered with the requestor. notices are what
+// the request states that the camera may ignore — on a re-offer, a field that
+// only a new session's offer has a use for — forwarded unchanged, for the host
+// to log. After the service's Close it is [ErrClosed] and sends nothing: a
+// session it opened then is one nothing would end (review II, R2-P1-cam-b-04).
+// It follows the session rule of matterjs-server's
+// send_webrtc_provider_command for ProvideOffer (docs/websockets_api.md:1895
+// of matterjs-server at 0bd06f2: the server fills in the originating
+// endpoint).
 func (p *Provider) ProvideOffer(ctx context.Context, req wpdef.ProvideOfferRequest) (resp wpdef.ProvideOfferResponse, notices []string, err error) {
 	notices, err = providerSend(p, req, func() error {
 		a, err := p.establish(ctx, provideOffer(req))

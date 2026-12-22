@@ -21,8 +21,8 @@ import (
 
 // --- device: a smoke and CO alarm ---------------------------------------------
 
-// smokeExpiryDate is the alarm's end of service, 2036-01-01, in Matter
-// epoch seconds (seconds since 2000-01-01 UTC).
+// smokeExpiryDate is the alarm's end of service, 2036-01-01, as the wire has
+// it: in seconds since 2000 (UTC).
 var smokeExpiryDate = uint32(time.Date(2036, 1, 1, 0, 0, 0, 0, time.UTC).Sub(time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)) / time.Second)
 
 // demoSmokeAlarm is a battery-powered smoke and CO alarm.

@@ -142,8 +142,8 @@ only when it is a one-commit change; otherwise describe it.
 
 - RemoveFabric under a foreign fail-safe counts as final
   (`packages/node/src/behavior/system/commissioning/CommissioningServer.ts:114-116`,
-  `3b4864b2`) and the factory reset after the last fabric waits for the
-  fail-safe to end and for open sessions to close, cancelled when a
+  `3b4864b2`) and the factory reset after the last fabric waits for a
+  disarmed fail-safe and for open sessions to close, cancelled when a
   fabric exists afterwards (`:178-199`). Go: `node/commissioning.go:282`
   `reopenIfDecommissioned`, `node/node.go:287`, the RemoveFabric hook in
   `cluster/core/operational_credentials.go`.

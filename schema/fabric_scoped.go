@@ -29,8 +29,8 @@ func IsFabricScopedInvoke(clusterID datatype.ClusterID, commandID datatype.Comma
 }
 
 // IsFabricScopedWrite reports whether the (cluster, attribute) pair is a
-// writable attribute whose effective access is fabric-scoped ("F") or
-// fabric-sensitive ("S") — matter.js's limits.fabricScoped
+// writable attribute with an "F" or an "S" in its effective access —
+// matter.js's limits.fabricScoped
 // (packages/protocol/src/action/server/AccessControl.ts:524 at effbe2151:
 // `access.fabric === Access.Fabric.Scoped || access.fabric ===
 // Access.Fabric.Sensitive`) on an attribute with limits.writable. A write to
@@ -45,8 +45,8 @@ func IsFabricScopedWrite(clusterID datatype.ClusterID, attributeID datatype.Attr
 }
 
 // IsFabricScopedRead reports whether the (cluster, attribute) pair is a
-// readable attribute whose effective access is fabric-scoped ("F") or
-// fabric-sensitive ("S") — matter.js's limits.fabricScoped
+// readable attribute with an "F" or an "S" in its effective access —
+// matter.js's limits.fabricScoped
 // (packages/protocol/src/action/server/AccessControl.ts:524 at effbe2151) on
 // an attribute with limits.readable: what a request reads of it depends on
 // the accessing fabric (packages/node/src/behavior/state/managed/values/

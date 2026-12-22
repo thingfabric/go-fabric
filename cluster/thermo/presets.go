@@ -94,7 +94,7 @@ func presetsValue(v any) ([]tdef.PresetStruct, error) {
 func handleKey(h []byte) string { return hex.EncodeToString(h) }
 
 // presetName is a preset's name, nil for "no name": absent and null are
-// one value (ThermostatServer.ts:1396-1398).
+// one value (ThermostatServer.ts:1859).
 func presetName(p tdef.PresetStruct) *string {
 	if p.Name == nil || p.Name.Null {
 		return nil
@@ -140,14 +140,14 @@ func (s *ThermostatServer) presetRules() presetRules {
 }
 
 // validatePresetWrite is matter.js #validatePresetWriteRequest
-// (ThermostatServer.ts:1834-1959 at effbe2151): presets a client wants to
-// store, against the presets they replace (seeding — old undefined —
-// admits the handles the application states). issued are the handles this
-// write's normalisation issued. Each appended preset is checked in order:
-// its handle, scenario and name support, then the total and per-scenario
-// counts, then the duplicate name (:1904-1927), so an unknown
-// handle in an over-long list is NOT_FOUND and one more unnamed preset for
-// a full scenario RESOURCE_EXHAUSTED.
+// (ThermostatServer.ts:1834-1959 at effbe2151): the checks of a Presets
+// write, with old the stored presets (seeding — old undefined — admits the
+// handles the application states). issued are the handles this write's
+// normalisation issued. Preset by preset the handle is checked first, then
+// the scenario and whether its type takes a name, then the total and
+// per-scenario counts, then the duplicate name (:1896-1919), so an unknown
+// handle in an over-long list is NOT_FOUND and one more unnamed preset for a
+// full scenario RESOURCE_EXHAUSTED.
 func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seeding bool, issued map[string]bool) error {
 	oldByHandle := map[string]tdef.PresetStruct{}
 	for _, p := range old {
@@ -175,21 +175,19 @@ func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seedi
 			switch {
 			case known:
 				if !p.BuiltIn.Null && oldPreset.BuiltIn != p.BuiltIn {
-					return spec.Errorf(contract.StatusConstraintError, "Cannot change built-in status of preset with presetHandle %s", key)
+					return spec.Errorf(contract.StatusConstraintError, "BuiltIn of preset %s is not the stored one", key)
 				}
 			case seeding:
-				// Initial seeding, where the application states the presets
-				// the device ships with.
+				// The configuration's own handles and BuiltIn values.
 			case !issued[key]:
-				return spec.Errorf(contract.StatusNotFound, "Preset with presetHandle %s does not exist in old Presets, cannot add new Presets with non-null presetHandle", key)
+				return spec.Errorf(contract.StatusNotFound, "no stored preset has the handle %s, and a new one is written with a null handle", key)
 			case builtIn:
-				// The handle is one this write asked for, so the preset is
-				// an addition whatever it now carries.
-				return spec.Errorf(contract.StatusConstraintError, "Can not add a new built-in preset")
+				// key is in issued: the write had a null handle.
+				return spec.Errorf(contract.StatusConstraintError, "a new preset with BuiltIn true")
 			}
 			seen[key] = true
 		} else if builtIn {
-			return spec.Errorf(contract.StatusConstraintError, "Can not add a new built-in preset")
+			return spec.Errorf(contract.StatusConstraintError, "a new preset with BuiltIn true")
 		}
 
 		t, ok := types[p.PresetScenario]
@@ -197,7 +195,7 @@ func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seedi
 			return spec.Errorf(contract.StatusConstraintError, "No PresetType defined for scenario %s", scenario)
 		}
 		if name != nil && t.PresetTypeFeatures&tdef.PresetTypeFeaturesSupportsNames == 0 {
-			return spec.Errorf(contract.StatusConstraintError, "Preset names are not supported for scenario %s", scenario)
+			return spec.Errorf(contract.StatusConstraintError, "the preset type of scenario %s takes no name", scenario)
 		}
 		// Mirrors matter.js ThermostatServer.ts:1904-1916 at effbe2151
 		// (#validatePresetWriteRequest): the total and the per-scenario
@@ -206,7 +204,7 @@ func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seedi
 			return spec.Errorf(contract.StatusResourceExhausted, "Number of presets (%d) exceeds NumberOfPresets (%d)", len(presets), r.numberOfPresets)
 		}
 		if count := counts[p.PresetScenario]; count == int(t.NumberOfPresets) {
-			return spec.Errorf(contract.StatusResourceExhausted, "Number of presets (%d) for scenario %s exceeds allowed number (%d)", count+1, scenario, t.NumberOfPresets)
+			return spec.Errorf(contract.StatusResourceExhausted, "%d presets of scenario %s, its limit is %d", count+1, scenario, t.NumberOfPresets)
 		}
 		counts[p.PresetScenario]++
 		// Null takes part as a name: a scenario holds one unnamed preset
@@ -218,18 +216,18 @@ func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seedi
 
 		if r.cool {
 			if p.CoolingSetpoint == nil {
-				return spec.Errorf(contract.StatusConstraintError, "Preset for scenario %s is missing required coolingSetpoint", scenario)
+				return spec.Errorf(contract.StatusConstraintError, "a preset of scenario %s without CoolingSetpoint", scenario)
 			}
 			if c := int(*p.CoolingSetpoint); c < r.coolMin || c > r.coolMax {
-				return spec.Errorf(contract.StatusConstraintError, "Preset coolingSetpoint (%d) for scenario %s is out of bounds [%d, %d]", c, scenario, r.coolMin, r.coolMax)
+				return spec.Errorf(contract.StatusConstraintError, "CoolingSetpoint %d of a preset of scenario %s outside [%d, %d]", c, scenario, r.coolMin, r.coolMax)
 			}
 		}
 		if r.heat {
 			if p.HeatingSetpoint == nil {
-				return spec.Errorf(contract.StatusConstraintError, "Preset for scenario %s is missing required heatingSetpoint", scenario)
+				return spec.Errorf(contract.StatusConstraintError, "a preset of scenario %s without HeatingSetpoint", scenario)
 			}
 			if h := int(*p.HeatingSetpoint); h < r.heatMin || h > r.heatMax {
-				return spec.Errorf(contract.StatusConstraintError, "Preset heatingSetpoint (%d) for scenario %s is out of bounds [%d, %d]", h, scenario, r.heatMin, r.heatMax)
+				return spec.Errorf(contract.StatusConstraintError, "HeatingSetpoint %d of a preset of scenario %s outside [%d, %d]", h, scenario, r.heatMin, r.heatMax)
 			}
 		}
 	}
@@ -293,15 +291,14 @@ func normalizePresetCommit(presets, old []tdef.PresetStruct, seeding bool, issue
 	}
 	for _, o := range old {
 		if !o.BuiltIn.Null && o.BuiltIn.Value && !o.PresetHandle.Null && !newBuiltIn[handleKey(o.PresetHandle.Value)] {
-			return spec.Errorf(contract.StatusConstraintError, "Cannot remove built-in preset with presetHandle %s", handleKey(o.PresetHandle.Value))
+			return spec.Errorf(contract.StatusConstraintError, "the built-in preset %s is missing from the write", handleKey(o.PresetHandle.Value))
 		}
 	}
-	// The specification refuses the removal of the active preset, not a
-	// handle that named no preset to begin with (:1567-1579).
+	// active counts only when old has it (ThermostatServer.ts:2051-2063).
 	if active != nil && !handles[handleKey(active)] && slices.ContainsFunc(old, func(o tdef.PresetStruct) bool {
 		return !o.PresetHandle.Null && bytes.Equal(o.PresetHandle.Value, active)
 	}) {
-		return spec.Errorf(contract.StatusInvalidInState, "Cannot remove preset %s while it is the active preset", handleKey(active))
+		return spec.Errorf(contract.StatusInvalidInState, "the active preset %s is missing from the write", handleKey(active))
 	}
 	return nil
 }
@@ -675,10 +672,9 @@ func (s *ThermostatServer) activatePreset(ctx context.Context, handle []byte) er
 	return nil
 }
 
-// limitCoveringStored is the value for a limit attribute that the stored
-// list does not exceed: a configuration that lowers a limit below what
-// clients already stored raises it, with a notice, and the stored entries
-// stay. Mirrors matter.js ThermostatServer.ts:383-389 at effbe2151
+// limitCoveringStored returns limit, or required when that is more, and logs
+// the change; NumberOfPresets and MaxThermostatSuggestions are read through
+// it. Mirrors matter.js ThermostatServer.ts:383-389 at effbe2151
 // (#limitCoveringStored), applied to NumberOfPresets at :289-294.
 func (s *ThermostatServer) limitCoveringStored(name string, limit uint8, required int, found string) uint8 {
 	if required <= int(limit) {
@@ -746,7 +742,7 @@ func (s *ThermostatServer) seedPresets(cfg ThermostatConfig) error {
 		return !p.PresetHandle.Null && bytes.Equal(p.PresetHandle.Value, active)
 	}) {
 		s.logger().WarnContext(ctx, "matter.thermostat.active_preset_cleared",
-			slog.String("active_preset_handle", handleKey(active)), slog.String("reason", "matches no preset, reporting no active preset"))
+			slog.String("active_preset_handle", handleKey(active)), slog.String("reason", "no preset has this handle"))
 		// The clear is a change of the handle at the start: its event goes
 		// out with the start's (ThermostatEventsTest.ts:485-505 at effbe2151).
 		s.queueStartupEventLocked(tdef.EventActivePresetChange, activePresetChange(active, nil))

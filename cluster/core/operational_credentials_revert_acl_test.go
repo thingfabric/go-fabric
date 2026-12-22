@@ -114,7 +114,7 @@ func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC: unexpected IM error: %v", err)
 	}
-	nocResp, ok := resp.(core.NOCResponse)
+	nocResp, ok := nocAnswerOf(resp)
 	if !ok {
 		t.Fatalf("AddNOC response type = %T, want core.NOCResponse", resp)
 	}

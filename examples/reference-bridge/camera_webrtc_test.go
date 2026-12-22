@@ -320,8 +320,8 @@ func simProvideOffer(t *testing.T, c *demoCamera, video, audio uint16) uint16 {
 // turned on ends it with End reason PrivacyMode, 11 (steps 11-12,
 // TC_AVSM_2_17.py:322-332), out of CurrentSessions and its streams
 // released (steps 13-15). Mirrors chip's camera-app
-// (webrtc-provider-manager.cpp:522, :531-532, :1124-1150, :1063-1087,
-// :990-1000 at 6170af84).
+// (webrtc-provider-manager.cpp:598-608, :1176-1205, :1267-1299 at
+// 043d5633).
 func TestCameraSimAnswersOfferAndEndsOnPrivacy(t *testing.T) {
 	t.Parallel()
 	c, _, _ := simCamera(t, cameraOptions{})

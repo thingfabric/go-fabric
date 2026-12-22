@@ -12,7 +12,7 @@ import (
 )
 
 // referenceBridgeBanner is the daemon's startup block, captured verbatim
-// from a real `./bin/reference-bridge --db <tmp> --listen :0` run. It is a
+// from a real `./bin/reference-bridge --db <tmp>` run, --listen with port 0. It is a
 // recording, not a reconstruction: the ephemeral port below is the one the
 // daemon actually bound, which is the property the suite depends on.
 const referenceBridgeBanner = `

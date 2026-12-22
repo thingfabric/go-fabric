@@ -108,16 +108,13 @@ type Messenger struct {
 	waiting       context.CancelCauseFunc
 }
 
-// Cancel ends the transfer on this exchange with reason: a [Messenger.Next]
-// that waits for a message returns reason at once, and every later read or
-// send of a transfer message returns it. A send already under way is not
-// interrupted, and [Messenger.SendError] still works, so the owner of the
-// transfer can tell the peer why it ended. Only the first call counts, and
-// none once a BlockEof was sent: the peer then has all data, and only its
-// BlockAckEof is outstanding. It is safe to call from any goroutine.
+// Cancel makes every call on this Messenger fail with reason, a waiting
+// [Messenger.Next] at once — all but [Messenger.SendError], by which the peer
+// is told. It is safe to call from any goroutine. The first reason stays, and
+// after our BlockEof there is nothing left to cancel.
 //
-// Mirrors matter.js packages/protocol/src/bdx/BdxMessenger.ts:90-108 (at effbe2151)
-// (cancel, cancelReason, #throwIfCancelled).
+// Mirrors matter.js packages/protocol/src/bdx/BdxMessenger.ts:90-108 at
+// effbe2151 (cancel, cancelReason, #throwIfCancelled).
 func (m *Messenger) Cancel(reason *Error) {
 	if reason == nil {
 		return
@@ -207,8 +204,8 @@ func (m *Messenger) Next(ctx context.Context, expected ...MessageType) (MessageT
 				return 0, nil, err
 			}
 		}
-		// A queued message ends the wait before the cancel is seen; a
-		// peer's error status still wins (BdxMessenger.ts:138-139).
+		// Read what is there first: it may be the peer's own error status,
+		// which says more than our cancel (BdxMessenger.ts:138-139).
 		if r := m.cancelled(); r != nil {
 			return 0, nil, r
 		}
@@ -251,13 +248,13 @@ func statusReportError(payload []byte, expected []MessageType) error {
 	if sr.General != mrp.GeneralStatusSuccess {
 		return &StatusResponseError{
 			GeneralStatus: sr.General, ProtocolStatus: code,
-			Msg: fmt.Sprintf("Received general error status for protocol %d (%s)", sr.ProtocolID, hint),
+			Msg: fmt.Sprintf("status report of protocol %d with a general failure (%s)", sr.ProtocolID, hint),
 		}
 	}
 	if code != StatusSuccess {
 		return &StatusResponseError{
 			GeneralStatus: sr.General, ProtocolStatus: code,
-			Msg: fmt.Sprintf("Received general success status, but protocol status is not Success (%s)", hint),
+			Msg: fmt.Sprintf("status report with general success, but a protocol status of failure (%s)", hint),
 		}
 	}
 	return nil
@@ -400,7 +397,7 @@ func (m *Messenger) ReadBlockQuery(ctx context.Context) (MessageType, Body, erro
 	if expectedCounter != nil {
 		got := counterOf(v)
 		if got != *expectedCounter {
-			return 0, nil, newError(StatusBadBlockCounter, "Received BlockQuery with unexpected block counter: %d, expected: %d", got, *expectedCounter)
+			return 0, nil, newError(StatusBadBlockCounter, "BlockQuery has block counter %d, want %d", got, *expectedCounter)
 		}
 	}
 	return t, v, nil

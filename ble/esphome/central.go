@@ -432,7 +432,7 @@ func (c *Central) forgetProxy(p *proxy) {
 }
 
 // IsPeripheralReachable implements ble.Reachability — matter.js's
-// isPeripheralReachable for "a transport that routes through remote proxies"
+// isPeripheralReachable, which is there for transports that go through proxies
 // (packages/protocol/src/common/BleScanner.ts:46-52): a connected proxy that
 // is not busy reported the peripheral and has a connection slot for it
 // (BluetoothConnectionsFreeResponse, api.proto:2089-2100).

@@ -46,11 +46,10 @@ type Subscription struct {
 	FabricIndex datatype.FabricIndex
 	// PeerNodeID is the commissioner node that owns the subscription.
 	PeerNodeID datatype.NodeID
-	// sessionID is the operational session id this subscription reports
-	// on ([Subscription.CurrentSessionID]). [Manager.CloseSession] tears
-	// down every subscription with a matching id. It changes when a newer
-	// session of the subscriber supersedes it ([Manager.MoveSession]); it
-	// is written under the manager's and the subscription's lock.
+	// sessionID is where reports go now ([Subscription.CurrentSessionID]);
+	// [Manager.CloseSession] ends the subscription with it.
+	// [Manager.MoveSession] changes it. Written under the manager's and the
+	// subscription's lock.
 	sessionID datatype.SessionID
 
 	// MinIntervalFloor / MaxIntervalCeiling come from the request
@@ -135,11 +134,11 @@ type Subscription struct {
 	// subscription was priming ([Subscription.PrimedEvents]).
 	primingEventsMax datatype.EventNumber
 	closed           bool
-	// leftSessionRequeue is set when the data of a report sent on a session
-	// the subscription has left since ([Manager.MoveSession]) is owed again
-	// uncounted ([Subscription.RequeueAbortedAttributes],
-	// [Subscription.RequeueAbortedEvents]): the engine resends at once on
-	// the new session ([Subscription.takeLeftSessionResend]).
+	// leftSessionRequeue: a report failed after [Manager.MoveSession] had
+	// taken the subscription to a new session. Its data is owed again and the
+	// failure not counted ([Subscription.RequeueAbortedAttributes],
+	// [Subscription.RequeueAbortedEvents]); the engine resends at once on the
+	// new session ([Subscription.takeLeftSessionResend]).
 	leftSessionRequeue bool
 	// keepAliveOwed: the report that failed on the session the
 	// subscription left was the send interval's, so its resend goes out
@@ -148,11 +147,10 @@ type Subscription struct {
 	keepAliveOwed bool
 }
 
-// CurrentSessionID returns the id of the operational session the
-// subscription reports on. It changes when a newer session of the
-// subscriber supersedes that session ([Manager.MoveSession]). Mirrors
-// matter.js packages/node/src/node/server/ServerSubscription.ts:214-219 at
-// effbe2151 (the session getter).
+// CurrentSessionID is the operational session reports go out on. Ask each
+// time: the subscriber may have opened another one ([Manager.MoveSession]).
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:217-219
+// at effbe2151 (the session getter).
 func (s *Subscription) CurrentSessionID() datatype.SessionID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -392,16 +390,13 @@ func (s *Subscription) EndPriming(now time.Time) {
 	s.mu.Unlock()
 }
 
-// PrimedEvents records latest, the highest event number the priming
-// report carried; called before [Subscription.EndPriming]. An event that
-// fired while the subscription was priming and was read into that report
-// is not owed again: what is owed starts after latest, and nothing is
-// owed when no later event fired. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:435-441 at effbe2151
-// (activate: the outstanding number corrected to the latest seeded one
-// plus one, or cleared — "We already sent out the latest event number").
-// A priming report that carried no event does not call it. Review II,
-// R2-P1-req2-03.
+// PrimedEvents records latest, the highest event number the priming report
+// carried; called before [Subscription.EndPriming]. Events up to it that fired
+// during the priming would otherwise go out twice. Without a later one nothing
+// is owed.
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:435-441
+// at effbe2151 (activate). A priming report that carried no event does not
+// call it. Review II, R2-P1-req2-03.
 func (s *Subscription) PrimedEvents(latest datatype.EventNumber) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -465,20 +460,22 @@ type dueWork struct {
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts at
 // effbe2151:
 //
-//   - A report is asked for by an attribute change (:380-382) or by an
-//     event an urgent path of the subscriber covers (:396-398); an event
-//     no urgent path covers is owed and asks for nothing.
+//   - A report is asked for by an attribute change
+//     (ServerSubscription.ts:380-382) or by an event an urgent path of the
+//     subscriber covers (ServerSubscription.ts:396-398); an event no urgent
+//     path covers is owed and asks for nothing.
 //   - What was asked for waits for max(lastUpdateTime + minIntervalFloor,
-//     deferredUntil) (#prepareDataUpdate, :464-473) — an urgent event as
-//     an attribute change, whatever the event's priority.
-//   - The send interval's pass (#startSendInterval, :480-485) sends
-//     without being asked: what is owed, or a keep-alive when nothing is.
+//     deferredUntil) (#prepareDataUpdate, ServerSubscription.ts:458-482) — an
+//     urgent event as an attribute change, whatever the event's priority.
+//   - The send interval's pass (#startSendInterval,
+//     ServerSubscription.ts:484-489) sends without being asked: what is owed,
+//     or a keep-alive when nothing is.
 //   - One pass takes the attribute changes and the events' minimum number
 //     together and stamps the time of the last report once (#sendUpdate,
-//     :539-551).
+//     ServerSubscription.ts:543-555).
 //
-// flush takes everything whatever the intervals, for the report of a
-// fabric that leaves (#flush, :753-763); it sends no keep-alive.
+// flush takes everything whatever the intervals, for the report of a fabric
+// that leaves (#flush, ServerSubscription.ts:773-783); it sends no keep-alive.
 //
 // A pass that was asked for by an urgent event alone and finds no event
 // to send — no source, the event gone from the log, none of the
@@ -559,10 +556,9 @@ func (s *Subscription) drainLocked(now time.Time, src EventSource, flush, resend
 	return work, true
 }
 
-// takeLeftSessionResend decides, after the report work was sent, whether
-// it failed on a session the subscription has left since — its data owed
-// again uncounted while the subscription reports on another session — and
-// takes the report that resends it at once on the new one. A report that
+// takeLeftSessionResend is asked after each send: did it fail only because the
+// subscription moved to another session meanwhile (leftSessionRequeue)? Then
+// it
 // carried the keep-alive owes it to the resend. The resend is held by a
 // deferral as any report is: then the owed data asks for the report the
 // deferral's end lets through.
@@ -871,11 +867,11 @@ func (s *Subscription) selectsEvent(path im.ConcreteEventPath) bool {
 // the latest: matter.js ServerSubscription SEND_DELAY.
 const deferSendSlack = 50 * time.Millisecond
 
-// DeferReports holds the subscription's next report off by delay, once:
-// matter.js ServerSubscription.deferReports, which an InvokeRequest's
-// DelayReportData triggers. A deferral that is still running is only ever
-// shortened, and none holds a report past the send interval after the
-// last report (the keep-alive due then).
+// DeferReports puts the next report off by delay (matter.js
+// ServerSubscription.deferReports, for an InvokeRequest's DelayReportData). It
+// cannot starve the subscriber: a second deferral during the first can only
+// make it shorter, and the keep-alive due at the end of the send interval is
+// never put off.
 func (s *Subscription) DeferReports(now time.Time, delay time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

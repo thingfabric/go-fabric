@@ -183,8 +183,9 @@ func receiverAccept(length *uint64) bdx.ReceiveAccept {
 
 // TestReceive_ReceiverDrive_DrivingReceivingFlow mirrors matter.js
 // flow/DrivingReceivingFlow.ts: BlockQuery per block, BlockAckEof with the
-// last counter; the ReceiveInit offers what OtaSoftwareUpdateRequestorServer
-// #handleBdxDownload asks (:982-991: ReceiverDrive only, 1024 bytes).
+// last counter. The ReceiveInit offers what #handleBdxDownload asks
+// (OtaSoftwareUpdateRequestorServer.ts:968-991 at effbe2151: ReceiverDrive
+// only, 1024 bytes).
 func TestReceive_ReceiverDrive_DrivingReceivingFlow(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

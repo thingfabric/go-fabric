@@ -199,7 +199,7 @@ func TestCharacterization_CancelAndClose(t *testing.T) {
 		l.take()
 		l.advance(time.Second)
 		wantPackets(t, "what goes on", l.take(),
-			[]string{chType + " PTR"}, []string{"_L2._sub." + chType + " PTR"}, []string{chInstA + " SRV", chInstA + " TXT"})
+			[]string{chType + " PTR", "_L2._sub." + chType + " PTR", chInstA + " SRV", chInstA + " TXT"})
 		s.Close()
 		s.Close()
 		for _, wait := range []func() error{first, second, other} {

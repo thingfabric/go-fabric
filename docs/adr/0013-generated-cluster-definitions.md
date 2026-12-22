@@ -91,8 +91,8 @@ without their types and access.
      `CheckFeatures` — the feature-selection check (`FeatureSelectionErrors`:
      choice groups such as "O.a+", disallowed and dependent features);
    - `New(def, Options{Features, Attributes, Commands, Events})` → an
-     `Instance`: an element is present when its conformance is mandatory for
-     the selection, or optional / conditional and declared by the host
+     `Instance`: an element is there if the selection makes it
+     mandatory, or if it is optional / conditional and declared by the host
      (`ValidatedElements`); declaring a disallowed or undefined element is an
      error. The instance answers AttributeList, AcceptedCommandList,
      GeneratedCommandList (responses of the accepted requests), EventList,

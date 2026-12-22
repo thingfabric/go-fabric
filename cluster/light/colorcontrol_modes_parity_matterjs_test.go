@@ -447,7 +447,8 @@ func TestEnhancedHueCommands(t *testing.T) {
 		t.Error("MoveToHue left the enhanced mode")
 	}
 	// The enhanced mode again derives the enhanced hue from the hue
-	// (#deriveEnhancedHue, :1942-1946): StepHue by 1 from 5 << 8.
+	// (#deriveEnhancedHue, ColorControlServer.ts:1942-1946): StepHue by 1
+	// from 5 << 8.
 	invoke(t, srv, ccdef.CmdEnhancedStepHue, ccdef.EnhancedStepHueRequest{StepMode: ccdef.StepModeUp, StepSize: 1})
 	if h := read(t, srv, ccdef.AttrEnhancedCurrentHue); h != 5<<8+1 {
 		t.Errorf("EnhancedStepHue after the switch = %d, want %d", h, 5<<8+1)

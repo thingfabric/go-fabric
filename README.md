@@ -65,9 +65,8 @@ As of `v0.24.0` (2026-11-22); the starting point of the milestones is [the roadm
 
 ## Not certified
 
-This is an independent open-source implementation. It is **not certified by
-the Connectivity Standards Alliance**, and it is not a project of the
-Alliance. No warranty or assurance is made about rights that may be required
+This is an independent open-source implementation. It has **no certification** from the Connectivity
+Standards Alliance and is not a project of the Alliance. No warranty or assurance is made about rights that may be required
 to implement it. Using it does not certify anything: it does not assure
 compliance with the Matter specification, and it does not convey any right to
 describe a device, product or service built with it as Matter compliant,

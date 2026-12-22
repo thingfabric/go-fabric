@@ -221,8 +221,6 @@ func TestSessionRegistryStopFailureKeepsTheSession(t *testing.T) {
 func TestSessionRegistryEndSessionOfAnUnknownID(t *testing.T) {
 	var announced []cameraSessionEnded
 	r := newSessionRegistry(func(e cameraSessionEnded) { announced = append(announced, e) }, func(*lifecycle, sessionEndCause) {})
-	// An id nothing names is sent all the same, and its end told to every
-	// connection (no owner).
 	if err := r.endSession(context.Background(), sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 7}, sessionEnd{cause: endOtherConnection}, func(context.Context) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
@@ -245,8 +243,7 @@ func TestSessionRegistryEstablishingSessionEndedByEndSession(t *testing.T) {
 	if owner, ok := r.signallingOwner(sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 42}); !ok || owner.connectionID != "conn-1" {
 		t.Errorf("signallingOwner = %+v, %v", owner, ok)
 	}
-	// Another connection ends the session the start is still establishing:
-	// the owner's start fails instead, everyone else is told.
+	// The owner learns of it from its start.
 	if err := r.endSession(context.Background(), sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 42}, sessionEnd{cause: endOtherConnection, requestedBy: "conn-2"}, func(context.Context) error { return nil }); err != nil {
 		t.Fatal(err)
 	}

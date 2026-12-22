@@ -4,14 +4,11 @@
 package outbox_test
 
 import (
-	"context"
 	"slices"
 	"sync"
 	"testing"
 	"testing/synctest"
 
-	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/outbox"
 )
 
@@ -38,10 +35,6 @@ func (j *journal) is(t *testing.T, want ...string) {
 	}
 }
 
-func peer() context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
-}
-
 func TestCallsRunInTheOrderAdded(t *testing.T) {
 	t.Parallel()
 	var q outbox.Queue
@@ -51,12 +44,12 @@ func TestCallsRunInTheOrderAdded(t *testing.T) {
 		// A listener that calls the server back: its call comes after the
 		// ones already queued.
 		q.Add(j.add("c"))
-		q.Deliver(context.Background())
+		q.Deliver(false)
 	})
 	q.Add(j.add("b"))
-	q.Deliver(context.Background())
+	q.Deliver(false)
 	j.is(t, "a", "b", "c")
-	q.Deliver(context.Background())
+	q.Deliver(false)
 	j.is(t, "a", "b", "c")
 }
 
@@ -66,34 +59,34 @@ func TestHoldKeepsTheCalls(t *testing.T) {
 	var j journal
 	q.Hold()
 	q.Add(j.add("a"))
-	q.Deliver(peer())
+	q.Deliver(true)
 	j.is(t)
 	q.Release()
 	j.is(t)
-	q.Deliver(context.Background())
+	q.Deliver(false)
 	j.is(t, "a")
 }
 
-// TestAPeerWaitsForItsCalls: beside a running delivery a peer's request
-// returns once its own calls ran, any other caller at once.
-func TestAPeerWaitsForItsCalls(t *testing.T) {
+// TestAwaitWaitsForTheOwnCalls: beside a running delivery a caller that
+// awaits returns once its own calls ran, any other at once.
+func TestAwaitWaitsForTheOwnCalls(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var q outbox.Queue
 		var j journal
 		release := make(chan struct{})
 		q.Add(func() { <-release })
-		go q.Deliver(context.Background())
+		go q.Deliver(false)
 		synctest.Wait()
 
 		q.Add(j.add("host"))
-		q.Deliver(context.Background()) // leaves it
+		q.Deliver(false) // leaves it
 		j.is(t)
 
 		answered := false
 		go func() {
 			q.Add(j.add("peer"))
-			q.Deliver(peer())
+			q.Deliver(true)
 			answered = true
 		}()
 		synctest.Wait()
@@ -121,9 +114,42 @@ func TestAPanickingCallLeavesTheRest(t *testing.T) {
 				t.Error("the panic did not reach the caller")
 			}
 		}()
-		q.Deliver(context.Background())
+		q.Deliver(false)
 	}()
 	j.is(t)
-	q.Deliver(peer())
+	q.Deliver(true)
 	j.is(t, "b")
+}
+
+// TestCloseDropsWhatHasNotBegun: Close returns under the owner's lock; no
+// call begins after it, one that awaits gives up, and the channel tells
+// when the call in progress has returned.
+func TestCloseDropsWhatHasNotBegun(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var q outbox.Queue
+		var j journal
+		release := make(chan struct{})
+		q.Add(func() { <-release; j.add("in progress")() })
+		go q.Deliver(false)
+		synctest.Wait()
+		q.Add(j.add("waiting"))
+		awaited := make(chan struct{})
+		go func() { q.Deliver(true); close(awaited) }()
+		synctest.Wait()
+
+		idle := q.Close()
+		<-awaited
+		q.Add(j.add("later"))
+		q.Deliver(true)
+		select {
+		case <-idle:
+			t.Error("idle with a call in progress")
+		default:
+		}
+		close(release)
+		<-idle
+		<-q.Close()
+		j.is(t, "in progress")
+	})
 }

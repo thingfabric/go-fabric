@@ -21,8 +21,8 @@ type SenderContext struct {
 	// ResolveAddress returns a client's operational address, nil when it
 	// is unknown; best effort.
 	ResolveAddress func(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (*net.UDPAddr, error)
-	// SendUnsecured sends payload as an unsecured Secure Channel message
-	// of opcode to addr, without MRP, and reports whether it went out.
+	// SendUnsecured sends payload to addr as a Secure Channel message of
+	// opcode, in the clear and once, and reports whether it went out.
 	SendUnsecured func(ctx context.Context, addr *net.UDPAddr, opcode mrp.SCOpcode, payload []byte) (bool, error)
 	// Logger receives the debug lines of a failed delivery; nil is
 	// slog.Default.
@@ -40,10 +40,10 @@ type CheckInRequest struct {
 	ActiveModeThreshold uint16
 }
 
-// Sender builds and sends the device's Check-In messages (Secure Channel
-// opcode 0x50), unsecured, to a registered client. Delivery is best effort:
-// an unresolvable client or a failed send is false, never an error. An
-// encoding failure is a defect, not a delivery failure, and is returned.
+// Sender sends a registered client its Check-In. The message is lost when the
+// client's address is not known or the network refuses it: that is false and
+// no error, as the next wake sends another. An error means that the Check-In
+// could not be built, a defect.
 //
 // Mirrors matter.js protocol/src/icd/IcdCheckInSender.ts:38-70
 // (IcdCheckInSender).

@@ -224,10 +224,9 @@ func (s *ThermostatServer) currentOccupancyWrittenLocked(direct []datatype.Attri
 	return slices.Contains(direct, setpointAttr(true, unoccupied)) || slices.Contains(direct, setpointAttr(false, unoccupied))
 }
 
-// clearActivePresetAfterSet ends the active preset in effect for each
-// occupied or unoccupied setpoint a SetAttributes wrote directly, as a
-// local direct change does; a setpoint that only moved to keep the limits
-// or the deadband keeps it. Mirrors matter.js
+// clearActivePresetAfterSet ends the active preset for the setpoints in
+// direct, those a SetAttributes named, and only for one of the occupancy in
+// effect; what the reconcile moved beside them is not among them. Mirrors matter.js
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:748-773 at
 // effbe2151 (#leavePresetOnSetpointWrite skips a value
 // #noteReconciledSetpoints recorded, :1431-1466).

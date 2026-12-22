@@ -28,7 +28,7 @@ type SecurityPolicy struct {
 // (SecurityPolicy.decode).
 func DecodeSecurityPolicy(value []byte) (SecurityPolicy, error) {
 	if len(value) != 4 {
-		return SecurityPolicy{}, fmt.Errorf("%w: security policy must be 4 bytes, got %d", ErrThreadDataset, len(value))
+		return SecurityPolicy{}, fmt.Errorf("%w: a security policy of %d bytes, not 4", ErrThreadDataset, len(value))
 	}
 	return SecurityPolicy{
 		RotationTime: binary.BigEndian.Uint16(value),

@@ -295,7 +295,7 @@ func (c *Client) ProbeNode(ctx context.Context) (format KeyFormat, networkName s
 	}
 	rec, ok := asObject(body)
 	if format = keyFormat(body); !ok || format == "" {
-		return "", "", nil, protocolError("/node did not return an OTBR node object")
+		return "", "", nil, protocolError("/node answered with something else than a node")
 	}
 	extPANID, err = read(rec, "/node", func(f *fields) []byte {
 		networkName = f.str("networkName")
@@ -415,14 +415,13 @@ func (c *Client) ExtAddress(ctx context.Context) ([]byte, error) {
 	return c.hexEndpoint(ctx, "/node/ext-address", 8)
 }
 
-// ExtPANID fetches the 8-byte Extended PAN ID from /node/ext-panid
-// (OtbrRestClient.ts:319-324).
+// ExtPANID reads /node/ext-panid, 8 bytes (OtbrRestClient.ts:319-324).
 func (c *Client) ExtPANID(ctx context.Context) ([]byte, error) {
 	return c.hexEndpoint(ctx, "/node/ext-panid", 8)
 }
 
-// BorderAgentID fetches the 16-byte Border Agent ID from /node/ba-id
-// (OtbrRestClient.ts:326-333); [CodeUnsupported] on older firmware.
+// BorderAgentID reads /node/ba-id, 16 bytes (OtbrRestClient.ts:326-333);
+// [CodeUnsupported] on older firmware.
 func (c *Client) BorderAgentID(ctx context.Context) ([]byte, error) {
 	return c.hexEndpoint(ctx, "/node/ba-id", 16)
 }
@@ -518,8 +517,8 @@ type DiagnosticsAPI string
 
 // The diagnostics flavours.
 const (
-	// DiagnosticsAPICollection is the post-2024 action model under
-	// /api/diagnostics.
+	// DiagnosticsAPICollection is /api/diagnostics, where a request is an
+	// action (builds since 2024).
 	DiagnosticsAPICollection DiagnosticsAPI = "collection"
 	// DiagnosticsAPILegacy is the GET /diagnostics snapshot.
 	DiagnosticsAPILegacy DiagnosticsAPI = "legacy"
@@ -558,10 +557,10 @@ func (c *Client) setState(ctx context.Context, enable bool) error {
 	return c.mutate(ctx, http.MethodPut, "/node/state", "application/json", []byte(body))
 }
 
-// setDataset PUTs a dataset's TLVs as text/plain hex to the active or the
-// pending endpoint (setActiveDataset, setPendingDataset, #putDataset,
-// OtbrRestClient.ts:417-442, :521-524); [CodeConflict] when Thread is
-// active and the active dataset cannot be replaced in place.
+// setDataset PUTs the TLVs in hex, as text/plain, to one of the two dataset
+// endpoints (setActiveDataset, setPendingDataset, #putDataset,
+// OtbrRestClient.ts:417-442, :521-524). The border router refuses a new active
+// dataset while its Thread interface is up: [CodeConflict].
 func (c *Client) setDataset(ctx context.Context, pending bool, tlvs []byte) error {
 	path := "/node/dataset/active"
 	if pending {

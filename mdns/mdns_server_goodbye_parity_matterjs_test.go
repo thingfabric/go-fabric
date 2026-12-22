@@ -29,7 +29,7 @@ import (
 	"github.com/miekg/dns"
 )
 
-// gbQ is one question of the describe's query (:1837-1846).
+// gbQ is one question of the describe's query (MdnsServerTest.ts:1837-1846).
 type gbQ struct {
 	name  string
 	qtype uint16
@@ -55,7 +55,7 @@ func answersOf(ps []sentPacket) []dns.RR {
 	return out
 }
 
-// warnings is the describe's warnings (:1833-1835): the levels above debug.
+// warnings is the describe's warnings (MdnsServerTest.ts:1833-1835): the levels above debug.
 func warnings(logs logRecorder) []slog.Level {
 	logs.mu.Lock()
 	defer logs.mu.Unlock()

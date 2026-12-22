@@ -33,10 +33,9 @@ import (
 )
 
 // CDSignerKeyIDs are the key identifiers of the production Certification
-// Declaration signers the snapshot fetches: the CSA's "Certification
-// Declaration Signing Key 001" to "005", the official keys of
-// connectedhomeip's DefaultDeviceAttestationVerifier (gCdSigningKey001Kid
-// … gCdSigningKey005Kid,
+// Declaration signers the snapshot fetches: the CSA's five, 001 to 005, the
+// official keys of connectedhomeip's DefaultDeviceAttestationVerifier
+// (gCdSigningKey001Kid … gCdSigningKey005Kid,
 // src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp:146-256
 // at the harness pin 043d5633). matter.js builds in the same five keys
 // (packages/protocol/src/certificate/CdSigners.ts:19-43 at effbe2151) and asks

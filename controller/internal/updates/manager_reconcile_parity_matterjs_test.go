@@ -78,8 +78,8 @@ func (r *managerRig) offerToRequestor(canConsent bool) (softwareupdate.Available
 
 var lastUpdateToken atomic.Uint64
 
-// deliverOffer makes the calls the OTA provider makes for a QueryImage
-// whose offer of version reached the node, and returns the attempt
+// deliverOffer stands for the provider that answers a QueryImage with version:
+// it calls the manager as the provider would, and returns the attempt
 // (OtaTest.ts:102-115 at effbe2151).
 func deliverOffer(t *testing.T, r *managerRig, version uint32) *mattercore.OTAUpdateAttempt {
 	t.Helper()
@@ -95,8 +95,8 @@ func deliverOffer(t *testing.T, r *managerRig, version uint32) *mattercore.OTAUp
 	return a
 }
 
-// reportStatus delivers an offer of version as deliverOffer does and
-// reports status for it (OtaTest.ts:122-134 at effbe2151).
+// reportStatus is a deliverOffer of version followed by status
+// (OtaTest.ts:122-134 at effbe2151).
 func reportStatus(t *testing.T, r *managerRig, version uint32, status mattercore.OTAUpdateStatus) *mattercore.OTAUpdateAttempt {
 	t.Helper()
 	a := deliverOffer(t, r, version)
@@ -621,8 +621,9 @@ func (r *managerRig) phases() []phase {
 	return out
 }
 
-// consentsAndTargets are the versions testPeer has a consent for and the
-// targets of the queued updates (OtaTest.ts:4497-4510 at effbe2151).
+// consentsAndTargets are two lists of versions: those testPeer has consents
+// for, and those its queued updates lead to (OtaTest.ts:4497-4510 at
+// effbe2151).
 func (r *managerRig) consentsAndTargets() (consents, targets []uint32) {
 	r.m.mu.Lock()
 	defer r.m.mu.Unlock()
@@ -784,7 +785,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 		r := newManagerRig(t, nil)
 		r.interceptAnnouncements(hanging)
 		r.consentTo(t, 2)
-		offered := deliverOffer(t, r, 1) // as offered by an override that obtained the consent for 1
+		offered := deliverOffer(t, r, 1) // an image source with a consent of its own offers 1
 		pp := providerPorts{r.m}
 		ofRemoved := pp.BeginQuery(context.Background(), testOTAPeer) // an offer of 2 whose query still runs
 		if !pp.OfferUpdate(context.Background(), ofRemoved, []byte{0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x01, 0x02}, 2) {
@@ -806,7 +807,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 		ended := pp.BeginQuery(context.Background(), testOTAPeer)
 		pp.OfferUpdate(context.Background(), ended, []byte{0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x01, 0x07}, 1)
 		r.m.mu.Lock()
-		r.m.attempts.End(ended) // as the provider ends an attempt while its query still runs
+		r.m.attempts.End(ended) // by the provider, before the query is over
 		r.m.mu.Unlock()
 		pp.OfferAnswered(context.Background(), ended)
 		r.m.mu.Lock()
@@ -1032,8 +1033,7 @@ func TestManagerAdmitsANewQueryOfANodeWithARunningAttemptParity(t *testing.T) {
 		{
 			what: "cancels a BDX transfer that is left without an attempt, on the session of the query", attemptEnded: true,
 			transfer: func(now time.Time) *restartedTransfer { return &restartedTransfer{id: query, at: now} },
-			// The attempt ended outside the manager, so the queue still names it.
-			want: outcome{admitted: true, ended: true, stillLinked: true, cancels: 1},
+			want:     outcome{admitted: true, ended: true, stillLinked: true, cancels: 1},
 		},
 		{
 			what: "cancels a BDX transfer that a restart left without an attempt and suppresses the startUp", attemptEnded: true,

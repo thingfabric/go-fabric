@@ -702,12 +702,11 @@ func storeValidation(info *UpdateInfo) otaimage.FileOptions {
 	return opts
 }
 
-// recordMeta records the specification version of the stored image name;
-// 0 removes the record. The record is optional, so a failure is logged and
-// fails nothing. Mirrors matter.js #recordMetadata
-// (DclOtaUpdateService.ts:489-512 at effbe2151); an unset value is 0 here,
-// the one invalid value a uint32 can carry
-// (isSpecificationVersion, DclOtaUpdateService.ts:73-75 at effbe2151).
+// recordMeta writes the record beside the stored image name, or removes it for
+// the version 0, which stands for matter.js's unset value
+// (isSpecificationVersion, DclOtaUpdateService.ts:73-75 at effbe2151). It
+// returns no error: the callers have a usable image either way. Mirrors
+// matter.js #recordMetadata (DclOtaUpdateService.ts:489-512 at effbe2151).
 func (i *Images) recordMeta(ctx context.Context, name string, spec uint32) {
 	var err error
 	if spec == 0 {
@@ -749,11 +748,11 @@ func (i *Images) readMeta(ctx context.Context, name string) uint32 {
 func verifyHeader(h otaimage.Header, info UpdateInfo) error {
 	switch {
 	case h.VendorID != info.VendorID:
-		return fmt.Errorf("%w: OTA image vendor ID mismatch: expected %d, got %d", ErrOTA, info.VendorID, h.VendorID)
+		return fmt.Errorf("%w: the update is of vendor %d, its image of vendor %d", ErrOTA, info.VendorID, h.VendorID)
 	case h.ProductID != info.ProductID:
-		return fmt.Errorf("%w: OTA image product ID mismatch: expected %d, got %d", ErrOTA, info.ProductID, h.ProductID)
+		return fmt.Errorf("%w: the update is for product %d, its image for product %d", ErrOTA, info.ProductID, h.ProductID)
 	case h.SoftwareVersion != info.SoftwareVersion:
-		return fmt.Errorf("%w: OTA image software version mismatch: expected %d, got %d", ErrOTA, info.SoftwareVersion, h.SoftwareVersion)
+		return fmt.Errorf("%w: the update is to software version %d, its image has version %d", ErrOTA, info.SoftwareVersion, h.SoftwareVersion)
 	}
 	return nil
 }
@@ -838,7 +837,7 @@ type DeleteOptions struct {
 // (BD-Matter-OtaImages-DeleteProductWithoutMode).
 func (i *Images) Delete(ctx context.Context, opts DeleteOptions) (int, error) {
 	if opts.Filename == "" && opts.Products.scope == everyProduct {
-		return 0, fmt.Errorf("%w: either filename or vendor ID must be provided to delete files", ErrOTA)
+		return 0, fmt.Errorf("%w: delete options name neither a file nor products", ErrOTA)
 	}
 	if opts.Filename != "" && !filenamePattern.MatchString(opts.Filename) {
 		return 0, fmt.Errorf("%w: invalid OTA filename format: %s", ErrOTA, opts.Filename)
@@ -1066,8 +1065,8 @@ const (
 	storedUnchecked
 	storedValid
 	storedInvalid
-	// storedUnreadable is a stored image that cannot be read: a storage or
-	// I/O error says nothing about the image content.
+	// storedUnreadable is a stored image the store fails to read: the error is
+	// the storage's and says nothing about the image content.
 	storedUnreadable
 )
 
@@ -1102,13 +1101,12 @@ func (i *Images) checkStored(ctx context.Context, name string, info UpdateInfo, 
 	return storedValid, nil
 }
 
-// DownloadUpdate makes info's image available in the store and returns
-// its filename — downloadUpdate (DclOtaUpdateService.ts:636-731 at
-// effbe2151). A stored image that validates is used, unless force asks for
-// a new download, and the specification version info carries is recorded
-// for it; a stored image that fails validation is removed. Online a
-// stored image that cannot be read, or one force replaces, is removed
-// too and the ledger's image is downloaded, verified and stored.
+// DownloadUpdate returns the store's filename of a checked image for info, so
+// the caller can serve it: the image already stored if it validates, else, and
+// always with force, one fetched from info's URL (downloadUpdate,
+// DclOtaUpdateService.ts:636-731 at effbe2151). The stored image it cannot use
+// gives way to the fetched one. The specification version in info is recorded
+// beside the image.
 //
 // Offline (no ledger) nothing is downloaded and the call fails with
 // [ErrOTA] unless a stored image validates: after removing one that failed
@@ -1178,8 +1176,7 @@ func (i *Images) downloadUpdate(ctx context.Context, name string, info UpdateInf
 		}
 		return name, nil
 	}
-	// Offline nothing can replace the image, so only one shown to be
-	// invalid is removed (DclOtaUpdateService.ts:667-672 at effbe2151).
+	// Offline: see DclOtaUpdateService.ts:667-672 at effbe2151.
 	keep := i.offline() && (check == storedUnchecked || check == storedUnreadable)
 	if check != storedMissing && !keep {
 		i.discard(ctx, name)
@@ -1187,17 +1184,17 @@ func (i *Images) downloadUpdate(ctx context.Context, name string, info UpdateInf
 	if i.offline() {
 		switch {
 		case check == storedUnreadable:
-			return "", fmt.Errorf("%w: cannot read stored OTA image %s (%s) to validate it and the service is offline; the stored image is kept: %w",
+			return "", fmt.Errorf("%w: offline, and stored image %s (%s) is unreadable, it stays stored: %w",
 				ErrOTA, name, info.SoftwareVersionString, readErr)
 		case keep:
-			return "", fmt.Errorf("%w: cannot force a download of OTA image %s (%s) while the service is offline; the stored image is kept",
+			return "", fmt.Errorf("%w: offline, so image %s (%s) cannot be downloaded anew, the stored one stays",
 				ErrOTA, name, info.SoftwareVersionString)
 		}
-		return "", fmt.Errorf("%w: no valid OTA image %s (%s) is stored and the service is offline, so none is downloaded",
+		return "", fmt.Errorf("%w: offline, and the store has no valid image %s (%s)",
 			ErrOTA, name, info.SoftwareVersionString)
 	}
 	if info.record == nil {
-		return "", fmt.Errorf("%w: no OTA URL provided in update info for %s (%s)", ErrOTA, name, info.SoftwareVersionString)
+		return "", fmt.Errorf("%w: the update to %s (%s) has no download URL", ErrOTA, name, info.SoftwareVersionString)
 	}
 	if s, ok := i.blobs.(BlobStreamer); ok {
 		if err := i.downloadInto(ctx, s, name, info); err != nil {
@@ -1389,20 +1386,20 @@ func UpdateInfoFromImage(r io.Reader, opts LocalImageOptions) (UpdateInfo, error
 func (i *Images) UpdateInfoFromURL(ctx context.Context, fileURL string, opts LocalImageOptions) (UpdateInfo, error) {
 	scheme, _, _ := strings.Cut(fileURL, ":")
 	if scheme = strings.ToLower(scheme); scheme != "https" && scheme != "http" {
-		return UpdateInfo{}, fmt.Errorf("%w: only HTTP(S) URLs are supported; for a local file use UpdateInfoFromImage", ErrOTA)
+		return UpdateInfo{}, fmt.Errorf("%w: the URL is neither http nor https; UpdateInfoFromImage reads a local file", ErrOTA)
 	}
 	if i.offline() {
-		return UpdateInfo{}, fmt.Errorf("%w: cannot read OTA image from %s: the service is offline, use UpdateInfoFromImage instead", ErrOTA, fileURL)
+		return UpdateInfo{}, fmt.Errorf("%w: offline, so %s is not fetched; UpdateInfoFromImage reads an image without the network", ErrOTA, fileURL)
 	}
 	// Only the header is read: the download ends once its bytes are in
 	// (review II, R2-P6-bound-1903).
 	var head headerWriter
 	if err := i.ledger.DownloadHostURL(ctx, dcl.SoftwareVersion{OTAURL: fileURL}, &head); err != nil && !errors.Is(err, errHeaderRead) {
-		return UpdateInfo{}, fmt.Errorf("%w: failed to read OTA image from %s: %w", ErrOTA, fileURL, err)
+		return UpdateInfo{}, fmt.Errorf("%w: image at %s: %w", ErrOTA, fileURL, err)
 	}
 	u, err := UpdateInfoFromImage(bytes.NewReader(head.buf), opts)
 	if err != nil {
-		return UpdateInfo{}, fmt.Errorf("failed to read OTA image from %s: %w", fileURL, err)
+		return UpdateInfo{}, fmt.Errorf("image at %s: %w", fileURL, err)
 	}
 	u.record = &imageRecord{hostURL: true, SoftwareVersion: dcl.SoftwareVersion{
 		VID: u.VendorID, PID: u.ProductID, SoftwareVersion: u.SoftwareVersion, SoftwareVersionString: u.SoftwareVersionString,

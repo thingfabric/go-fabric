@@ -195,10 +195,7 @@ func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 	// asked for again.
 	r.dropDownloadedImage(ctx, "matter.ota.file_dropped")
 
-	r.mu.Lock()
-	r.progress = nil
-	r.mu.Unlock()
-	r.changed(ctx, otadef.AttrUpdateStateProgress)
+	r.setProgress(ctx, nil)
 
 	provider := r.chooseUpdateProvider()
 	if provider == nil {

@@ -28,6 +28,9 @@ type fakeConn struct {
 	// fail with the error it returns; the message is still recorded.
 	fail     func(attempt int) error
 	attempts int
+	// take, when set, takes an injected response at once, in place of the
+	// channel, whose reader runs whenever the scheduler lets it.
+	take func(mdns.QueryResponse)
 }
 
 func newFakeConn() *fakeConn { return &fakeConn{out: make(chan mdns.QueryResponse, 256)} }
@@ -113,6 +116,7 @@ func testNames(t *testing.T) (*Names, *fakeConn, *fakeClock) {
 		random:        func() uint32 { return 0 },
 		interfaceName: func(i int) string { return map[int]string{0: "", 7: "eth7"}[i] },
 	})
+	conn.take = func(r mdns.QueryResponse) { receiveNow(n, r) }
 	t.Cleanup(func() { _ = n.Close() })
 	return n, conn, clk
 }
@@ -164,7 +168,9 @@ func ptrRR(name, target string, ttl uint32) dns.RR {
 	return &dns.PTR{Hdr: hdr(name, dns.TypePTR, ttl, false), Ptr: dns.Fqdn(target)}
 }
 
-// inject queues a response on the fake connection, as the network would.
+// inject delivers a response on the fake connection, as the network
+// would. On a cache of testNames it is processed when inject returns, also
+// when the device answers from inside a Send.
 func inject(t *testing.T, c *fakeConn, ifIndex int, answers []dns.RR, extra ...dns.RR) {
 	t.Helper()
 	m := new(dns.Msg)
@@ -175,7 +181,12 @@ func inject(t *testing.T, c *fakeConn, ifIndex int, answers []dns.RR, extra ...d
 	if err != nil {
 		t.Fatalf("pack: %v", err)
 	}
-	c.out <- mdns.QueryResponse{Msg: b, IfIndex: ifIndex}
+	r := mdns.QueryResponse{Msg: b, IfIndex: ifIndex}
+	if c.take != nil {
+		c.take(r)
+		return
+	}
+	c.out <- r
 }
 
 // asked reports whether any sent query asks for name/type.

@@ -50,8 +50,8 @@ type StartRequest struct {
 	ICEServers         []wpdef.ICEServerStruct
 	ICETransportPolicy ICETransportPolicy
 	MetadataEnabled    bool
-	// AllowEviction lets the start deallocate an unused stream to make
-	// room; nil allows it.
+	// AllowEviction false protects other controllers' idle streams on a full
+	// camera, at the price of a refusal or a lesser stream. nil is true.
 	AllowEviction *bool
 	// Talkback forwards the offer's sending audio sections unchanged;
 	// without it they are rewritten not to send. It needs an Offer.
@@ -231,8 +231,9 @@ type Session struct {
 	Streams []Lease
 	// Evicted are the video streams the start deallocated to make room.
 	Evicted []uint16
-	// Talkback: the host asked for it, the offer's audio can send, the
-	// camera states half or full duplex and the session carries audio.
+	// Talkback: the host's audio is played. False although asked for means the
+	// offer sends none, the camera has no two-way talk or the session got no
+	// audio stream.
 	Talkback bool
 	// SessionRef is the start's owner and key.
 	SessionRef
@@ -665,10 +666,10 @@ func (req StartRequest) args() (startArgs, error) {
 		return startArgs{}, invalidArguments("Key needs an Owner: a key names a session within its owner's")
 	}
 	if req.Key != "" && jsLength(req.Key) > clientSessionKeyMaxLength {
-		return startArgs{}, invalidArguments("Key must be a string of 1 to %d characters", clientSessionKeyMaxLength)
+		return startArgs{}, invalidArguments("Key is longer than %d characters", clientSessionKeyMaxLength)
 	}
 	if req.ICETransportPolicy != "" && spec.StringLength(string(req.ICETransportPolicy)) > iceServerLimits.maxTransportPolicyLength {
-		return startArgs{}, invalidArguments("ICETransportPolicy must be a string of 1 to %d characters", iceServerLimits.maxTransportPolicyLength)
+		return startArgs{}, invalidArguments("ICETransportPolicy is longer than %d characters", iceServerLimits.maxTransportPolicyLength)
 	}
 	if err := validateICEServers(req.ICEServers); err != nil {
 		return startArgs{}, err
@@ -719,7 +720,7 @@ func checkResolution(r *csdef.VideoResolutionStruct, field string) (resolution, 
 	}
 	w, h := cameraFieldRanges.resolutionWidth, cameraFieldRanges.resolutionHeight
 	if int64(r.Width) < w.min || int64(r.Width) > w.max || int64(r.Height) < h.min || int64(r.Height) > h.max {
-		return resolution{}, invalidArguments("%s must be an object whose width is %s and whose height is %s", field, rangeText(w), rangeText(h))
+		return resolution{}, invalidArguments("%s is out of range: the width is %s, the height %s", field, rangeText(w), rangeText(h))
 	}
 	return resolutionOf(*r), nil
 }
@@ -877,12 +878,12 @@ type Snapshot struct {
 	Provenance Provenance
 }
 
-// Snapshot captures one still frame from a snapshot stream the camera
-// keeps, adopting one within the request's bounds or allocating one.
-// After Close it is [ErrClosed] and allocates nothing (review II,
-// R2-P1-cam-b-04). Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2389-2649 at
-// 0bd06f2.
+// Snapshot returns one picture. The first call may allocate a stream for it,
+// which later calls find again and [Service.ReleaseStream] frees. After Close
+// it is [ErrClosed] and allocates nothing (review II, R2-P1-cam-b-04).
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2389-2649
+// at 0bd06f2.
 func (s *Service) Snapshot(ctx context.Context, req SnapshotRequest) (*Snapshot, error) {
 	if s.isClosed() {
 		return nil, ErrClosed
@@ -898,7 +899,7 @@ func (s *Service) Snapshot(ctx context.Context, req SnapshotRequest) (*Snapshot,
 	args := snapshotArgs{t: t, maxResolution: maxRes, codec: req.Codec, overlays: overlayBoundsOf(req.Overlays.Watermark, req.Overlays.OSD)}
 	if rt := req.Resolution; rt != nil {
 		if rt.Width == 0 && rt.Height == 0 {
-			return nil, invalidArguments("resolution must be an object with a width, a height, or both")
+			return nil, invalidArguments("resolution has neither a width nor a height")
 		}
 		args.target = &resolutionTarget{width: int(rt.Width), height: int(rt.Height)}
 	}

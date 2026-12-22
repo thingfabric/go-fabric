@@ -186,10 +186,7 @@ func (b *Bridge) claimChunkWait(ctx context.Context, sessionID datatype.SessionI
 		return func() {}, true
 	}
 	var fabric datatype.FabricIndex
-	b.mu.RLock()
-	sessions := b.sessions
-	b.mu.RUnlock()
-	if d, has := describeSessionWith(sessions, sessionID); has {
+	if d, has := b.describeSession(sessionID); has {
 		fabric = d.Fabric
 	}
 	share := 0

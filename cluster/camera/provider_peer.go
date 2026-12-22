@@ -83,8 +83,9 @@ var (
 	// not hold (chip: "WebTransport not found for sessionId",
 	// CHIP_ERROR_INTERNAL).
 	ErrUnknownSession = errors.New("camera: no WebRTC session of the id")
-	// ErrNoICECandidates is an IceCandidates signal without a candidate
-	// (chip SendICECandidatesCommand :1377-1381, CHIP_ERROR_INCORRECT_STATE).
+	// ErrNoICECandidates is an IceCandidates signal without a candidate (chip
+	// SendICECandidatesCommand webrtc-provider-manager.cpp:1377-1381,
+	// CHIP_ERROR_INCORRECT_STATE).
 	ErrNoICECandidates = errors.New("camera: no ICE candidates to send")
 )
 
@@ -98,25 +99,28 @@ func (p *Provider) AttachPeerConnector(c PeerConnector) {
 	p.mu.Unlock()
 }
 
-// Offer sends the camera's SDP offer for a session SolicitOffer opened —
-// the deferred offer of a camera that was in standby, or the offer that
-// follows SolicitOffer at once — as the requestor's Offer command (chip
-// SendOfferCommand :1208-1237: the session id and the local description).
+// Offer sends the camera's SDP offer for a session SolicitOffer opened — the
+// deferred offer of a camera that was in standby, or the offer that follows
+// SolicitOffer at once — as the requestor's Offer command (chip
+// SendOfferCommand webrtc-provider-manager.cpp:1208-1237: the session id and
+// the local description).
 func (p *Provider) Offer(ctx context.Context, sessionID uint16, sdp string) error {
 	return p.signal(ctx, sessionID, wrdef.CmdOffer, wrdef.OfferRequest{WebRtcSessionId: sessionID, Sdp: sdp})
 }
 
-// Answer sends the camera's SDP answer to a ProvideOffer as the
-// requestor's Answer command (chip SendAnswerCommand :1322-1351).
+// Answer sends the camera's SDP answer to a ProvideOffer as the requestor's
+// Answer command (chip SendAnswerCommand
+// webrtc-provider-manager.cpp:1322-1352).
 func (p *Provider) Answer(ctx context.Context, sessionID uint16, sdp string) error {
 	return p.signal(ctx, sessionID, wrdef.CmdAnswer, wrdef.AnswerRequest{WebRtcSessionId: sessionID, Sdp: sdp})
 }
 
 // IceCandidates sends the ICE candidates the camera gathered as the
 // requestor's IceCandidates command (chip SendICECandidatesCommand
-// :1354-1431); an empty list is [ErrNoICECandidates] and is not sent. An
-// empty SDPMid goes as null (chip :1390-1397: SetNonNull for a mid, SetNull
-// without one) — the requestor's schema admits no empty one.
+// webrtc-provider-manager.cpp:1354-1432); an empty list is
+// [ErrNoICECandidates] and is not sent. An empty SDPMid goes as null (chip
+// :1390-1397: SetNonNull for a mid, SetNull without one) — the requestor's
+// schema admits no empty one.
 func (p *Provider) IceCandidates(ctx context.Context, sessionID uint16, candidates []wpdef.ICECandidateStruct) error {
 	if len(candidates) == 0 {
 		return ErrNoICECandidates

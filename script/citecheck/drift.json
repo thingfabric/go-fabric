@@ -237,7 +237,7 @@
   },
   {
     "file": "client/discovery/parity_matterjs_test.go",
-    "line": 48,
+    "line": 49,
     "citation": "DnssdName.ts:25",
     "resolved": "packages/general/src/net/dns-sd/DnssdName.ts",
     "identifier": "installedAt",
@@ -246,7 +246,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 300,
+    "line": 343,
     "citation": "ExchangeManager.ts:440-489",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "at": "effbe2151",
@@ -256,7 +256,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 308,
+    "line": 351,
     "citation": "SecureChannelProtocol.ts:132-134",
     "resolved": "packages/protocol/src/securechannel/SecureChannelProtocol.ts",
     "identifier": "CaseServer",
@@ -314,7 +314,7 @@
   },
   {
     "file": "client/interaction/parity_matterjs_test.go",
-    "line": 55,
+    "line": 56,
     "citation": "ClientSubscription.ts:109",
     "resolved": "packages/protocol/src/action/client/subscription/ClientSubscription.ts",
     "identifier": "SubscriptionId",
@@ -359,7 +359,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 365,
+    "line": 389,
     "citation": "AttributeReadResponse.ts:160-162",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "effbe2151",
@@ -369,7 +369,7 @@
   },
   {
     "file": "client/interaction/server_test.go",
-    "line": 483,
+    "line": 488,
     "citation": "InteractionMessenger.ts:472-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -415,7 +415,7 @@
   },
   {
     "file": "client/peer/connection.go",
-    "line": 1781,
+    "line": 1780,
     "citation": "PeerConnection.ts:742-765",
     "resolved": "packages/protocol/src/peer/PeerConnection.ts",
     "identifier": "handleConnectionError",
@@ -552,7 +552,7 @@
   },
   {
     "file": "cluster/core/responses.go",
-    "line": 86,
+    "line": 39,
     "citation": "GroupKeyManagementServer.ts:540-550",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "effbe2151",
@@ -572,7 +572,7 @@
   },
   {
     "file": "cluster/core/vid_verification.go",
-    "line": 148,
+    "line": 149,
     "citation": "OperationalCredentialsServer.ts:485-488",
     "resolved": "packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts",
     "at": "effbe2151",
@@ -610,7 +610,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 954,
+    "line": 955,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "at": "effbe2151",
@@ -716,7 +716,7 @@
   },
   {
     "file": "cluster/spec/features.go",
-    "line": 235,
+    "line": 230,
     "citation": "conformance-compiler.ts:856-860",
     "resolved": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
     "at": "effbe2151",
@@ -726,7 +726,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 202,
+    "line": 200,
     "citation": "ThermostatServer.ts:1904-1916",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -756,7 +756,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1245,
+    "line": 1244,
     "citation": "ThermostatServer.ts:1088",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -766,7 +766,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1532,
+    "line": 1530,
     "citation": "ThermostatServer.ts:437-438",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -776,7 +776,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_typed.go",
-    "line": 340,
+    "line": 339,
     "citation": "ThermostatServer.ts:2280-2291",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -936,7 +936,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 896,
+    "line": 903,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "at": "effbe2151",
@@ -1011,7 +1011,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1395,
+    "line": 1394,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -1041,7 +1041,7 @@
   },
   {
     "file": "examples/reference-bridge/unit_testing.go",
-    "line": 43,
+    "line": 42,
     "citation": "unit-testing-cluster.ts:66-70",
     "resolved": "support/chip-testing/src/cert/unit-testing-cluster.ts",
     "at": "effbe2151",
@@ -1050,30 +1050,11 @@
     "occurrences": 1
   },
   {
-    "file": "groups/counter.go",
-    "line": 57,
-    "citation": "SessionManager.ts:981-1007",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "#createGroupDataMessageCounter",
-    "nearest": 1043,
-    "occurrences": 3
-  },
-  {
-    "file": "groups/decode.go",
-    "line": 168,
-    "citation": "GroupSession.ts:372-375",
-    "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
-    "identifier": "GroupKeyMap",
-    "nearest": 335,
-    "occurrences": 2
-  },
-  {
     "file": "groups/groupcast_test.go",
-    "line": 389,
+    "line": 390,
     "citation": "GroupSession.ts:372-375",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "decodeWithCandidateKeys",
     "nearest": 345,
     "occurrences": 2
@@ -1083,17 +1064,17 @@
     "line": 170,
     "citation": "GroupSession.ts:432-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "GroupKeyMap",
     "nearest": 335,
     "occurrences": 2
   },
   {
     "file": "groups/manager_test.go",
-    "line": 44,
+    "line": 43,
     "citation": "GroupSession.ts:430-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "DecodeError",
     "nearest": 459,
     "occurrences": 0
@@ -1103,7 +1084,7 @@
     "line": 312,
     "citation": "GroupSession.ts:430-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "decodeWithCandidateKeys",
     "nearest": 345,
     "occurrences": 2
@@ -1113,74 +1094,20 @@
     "line": 234,
     "citation": "GroupSession.ts:432-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "GroupKeyMap",
     "nearest": 335,
     "occurrences": 2
   },
   {
     "file": "groups/request_chunk_test.go",
-    "line": 31,
+    "line": 30,
     "citation": "Write.ts:162-184",
     "resolved": "packages/protocol/src/action/request/Write.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "AccessControl",
     "nearest": 18,
     "occurrences": 4
-  },
-  {
-    "file": "groups/sender.go",
-    "line": 218,
-    "citation": "SessionManager.ts:712-744",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "groupSessionForAddress",
-    "nearest": 854,
-    "occurrences": 1
-  },
-  {
-    "file": "groups/sender.go",
-    "line": 396,
-    "citation": "GroupSession.ts:173-179",
-    "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "identifier": "usePrivacy",
-    "nearest": 220,
-    "occurrences": 1
-  },
-  {
-    "file": "groups/sender_test.go",
-    "line": 352,
-    "citation": "ExchangeManager.ts:736-741",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "ExchangeCounter",
-    "nearest": 803,
-    "occurrences": 3
-  },
-  {
-    "file": "groups/session_parity_matterjs_test.go",
-    "line": 33,
-    "citation": "SecureSessionTest.ts:122-166",
-    "resolved": "packages/protocol/test/session/SecureSessionTest.ts",
-    "identifier": "groupFabric",
-    "nearest": 233,
-    "occurrences": 24
-  },
-  {
-    "file": "groups/session_parity_matterjs_test.go",
-    "line": 340,
-    "citation": "GroupSession.ts:431-433",
-    "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "identifier": "GroupKeyMap",
-    "nearest": 335,
-    "occurrences": 2
-  },
-  {
-    "file": "groups/sessionmanager_parity_matterjs_test.go",
-    "line": 29,
-    "citation": "SessionManagerTest.ts:592-602",
-    "resolved": "packages/protocol/test/session/SessionManagerTest.ts",
-    "identifier": "keySet",
-    "nearest": 926,
-    "occurrences": 7
   },
   {
     "file": "im/authority_test.go",
@@ -1224,7 +1151,7 @@
   },
   {
     "file": "im/read_expansion.go",
-    "line": 358,
+    "line": 357,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:450-524",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
     "at": "effbe2151",
@@ -1268,15 +1195,6 @@
     "identifier": "identifyTime",
     "nearest": 40,
     "occurrences": 6
-  },
-  {
-    "file": "internal/chiptool/gocert_light_test.go",
-    "line": 438,
-    "citation": "TC-OO-3.2.test.ts:27",
-    "resolved": "support/chip-testing/test/cert/TC-OO-3.2.test.ts",
-    "identifier": "onTime",
-    "nearest": 123,
-    "occurrences": 2
   },
   {
     "file": "node/config.go",
@@ -1349,7 +1267,7 @@
   },
   {
     "file": "node/root.go",
-    "line": 796,
+    "line": 778,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "effbe2151",
@@ -1379,7 +1297,7 @@
   },
   {
     "file": "script/devicegen/gen.go",
-    "line": 379,
+    "line": 377,
     "citation": "support/codegen/src/endpoints/ClusterRequirements.ts:169-187",
     "resolved": "support/codegen/src/endpoints/ClusterRequirements.ts",
     "at": "effbe2151",

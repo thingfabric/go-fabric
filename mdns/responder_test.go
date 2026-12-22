@@ -179,12 +179,11 @@ func TestResponder_BroadcastSchedule(t *testing.T) {
 // service keeps answering.
 func TestResponder_ScheduleEndsAtTheCommissioningTimeout(t *testing.T) {
 	t.Parallel()
-	sched := newRetrySchedule(defaultBroadcastSchedule)
-	sched.random32 = func() uint32 { return 0 }
+	sched := defaultBroadcastSchedule.Intervals(func() float64 { return 0 })
 	var total time.Duration
 	n := 0
 	for {
-		d, ok := sched.next()
+		d, ok := sched.Next()
 		if !ok {
 			break
 		}
@@ -200,13 +199,12 @@ func TestResponder_ScheduleEndsAtTheCommissioningTimeout(t *testing.T) {
 	}
 	// Jitter is at most a quarter of the base interval and the 90 s cap
 	// includes it (RetrySchedule.ts:44-53).
-	j := newRetrySchedule(defaultBroadcastSchedule)
-	j.random32 = func() uint32 { return 1<<32 - 1 }
-	if d, _ := j.next(); d <= time.Second || d >= 1250*time.Millisecond {
+	j := defaultBroadcastSchedule.Intervals(func() float64 { return 1 - 1.0/(1<<32) })
+	if d, _ := j.Next(); d <= time.Second || d >= 1250*time.Millisecond {
 		t.Errorf("first jittered interval %v, want in (1s, 1.25s)", d)
 	}
 	for range 10 {
-		if d, _ := j.next(); d > 90*time.Second {
+		if d, _ := j.Next(); d > 90*time.Second {
 			t.Errorf("interval %v exceeds the 90 s cap", d)
 		}
 	}

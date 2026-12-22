@@ -57,14 +57,12 @@ const (
 	UpdateApplying
 	// UpdateDone: the node runs the target version.
 	UpdateDone
-	// UpdateFailed: the queued update failed, was cancelled with
-	// RemoveConsent, or ended without a consent left; Err is
-	// [ErrNotApplied] or [ErrUpdateCancelled]. A failure is reported once
-	// per consent: the consent stays 24 hours, the node may retry the
-	// update on its own meanwhile, and UpdateDone follows when that
-	// succeeds. The update of a node deleted, or whose failed consent
-	// expired, ends without an event (SoftwareUpdateManager.ts:2319-2325 at
-	// effbe2151).
+	// UpdateFailed closes a queued update without success; Err tells a failure
+	// ([ErrNotApplied]) from a withdrawal ([ErrUpdateCancelled]). A listener
+	// sees one per consent, and can still see UpdateDone after it, as a node
+	// may repeat the update by itself while the consent lasts. What ends
+	// without a listener's concern, the node's deletion or an expired consent,
+	// has no event (SoftwareUpdateManager.ts:2319-2325 at effbe2151).
 	UpdateFailed
 	// UpdateQueued: an update entered the queue (#queueUpdate)
 	// — a consent that queues, ForceUpdate, or a check that found an

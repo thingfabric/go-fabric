@@ -30,12 +30,12 @@ import (
 // wifiOn builds a Wi-Fi server on st with an armed failsafe.
 func wifiOn(t *testing.T, st store.Settings, d *simDriver) *WiFiNetworkCommissioning {
 	t.Helper()
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, Store: st,
-		SetBreadcrumb: func(v uint64) { t.Errorf("breadcrumb %d written outside a command", v) },
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
+		Driver: d, Store: st,
+
 		// A held clock: a rejoin the server arms stays armed.
 		Clock: clocktest.New(time.Unix(0, 0)),
-	})
+	}, func() (datatype.FabricIndex, bool) { return 0, true }, func(v uint64) { t.Errorf("breadcrumb %d written outside a command", v) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,30 +180,30 @@ func TestWiFiNetworkCommissioningStoredValueRules(t *testing.T) {
 	}
 }
 
-// TestWiFiStoreNetworksAheadOfTheCommit pins review II R2-P2-store-01:
-// StoreNetworks writes the staged list before the fabric's commit and
+// TestWiFiPrepareCommitAheadOfTheCommit pins review II R2-P2-store-01:
+// PrepareCommit writes the staged list before the fabric's commit and
 // leaves the list in force alone; its restore, for a fabric commit that
 // failed, writes the committed list back; after a commit that landed,
 // OnCommissioningComplete commits the stored list in memory.
-func TestWiFiStoreNetworksAheadOfTheCommit(t *testing.T) {
+func TestWiFiPrepareCommitAheadOfTheCommit(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	st := memstore.New()
 	w := wifiOn(t, st, &simDriver{})
 	if _, err := w.MatterInvoke(ctx, netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("lab"), Credentials: []byte("secret12")}); err != nil {
 		t.Fatal(err)
 	}
-	restore, err := w.StoreNetworks(ctx)
+	restore, err := w.PrepareCommit(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n := wifiNetworks(t, wifiOn(t, st, &simDriver{})); len(n) != 1 {
-		t.Fatalf("after StoreNetworks a restart finds %v, want lab", n)
+		t.Fatalf("after PrepareCommit a restart finds %v, want lab", n)
 	}
 	restore(ctx)
 	if n := wifiNetworks(t, wifiOn(t, st, &simDriver{})); len(n) != 0 {
 		t.Fatalf("after the restore a restart finds %v, want the committed (empty) list", n)
 	}
-	if _, err := w.StoreNetworks(ctx); err != nil {
+	if _, err := w.PrepareCommit(ctx); err != nil {
 		t.Fatal(err)
 	}
 	w.OnCommissioningComplete(ctx, 0)

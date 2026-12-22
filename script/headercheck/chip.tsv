@@ -26,6 +26,7 @@ cluster/core/commissioner_control.go	examples/fabric-sync/bridge/CommissionerCon
 cluster/core/diagnostic_logs.go	src/app/clusters/diagnostic-logs-server/BDXDiagnosticLogsProvider.cpp,src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp
 cluster/core/ecosystem_information.go	src/app/clusters/ecosystem-information-server/ecosystem-information-server.cpp
 cluster/core/general_commissioning_tc_chip_test.go	src/app/clusters/general-commissioning-server/tests/TestGeneralCommissioningCluster.cpp
+cluster/core/network_commissioning_core.go	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
 cluster/core/network_commissioning_thread.go	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp,src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp,src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.h
 cluster/core/network_commissioning_thread_test.go	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementCluster.cpp
 cluster/core/network_commissioning_wifi.go	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
@@ -63,7 +64,6 @@ cluster/sensing/occupancy.go	src/app/clusters/occupancy-sensor-server/OccupancyS
 cluster/sensing/occupancy_chip_test.go	src/app/clusters/occupancy-sensor-server/tests/TestOccupancySensingCluster.cpp
 cluster/spec/cameraavsettingsuserlevelmanagement/server_gen.go	src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementCluster.h
 cluster/spec/cameraavstreammanagement/server_gen.go	src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.h
-cluster/spec/json.go	examples/chip-tool/commands/clusters/ComplexArgument.h
 cluster/spec/pushavstreamtransport/server_gen.go	src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-delegate.h
 cluster/spec/webrtctransportprovider/server_gen.go	src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h
 cluster/thermo/schedules_chip_test.go	src/app/clusters/thermostat-server/tests/TestThermostatClusterSchedules.cpp

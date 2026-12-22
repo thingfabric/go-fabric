@@ -252,8 +252,8 @@ type Handover struct {
 	// "non-concurrent".
 	Shape            string    `json:"shape"`
 	ConnectNetworkAt time.Time `json:"connect_network_at,omitzero"`
-	// AddressAt is when the host first had an IPv6 address on an
-	// interface that is up and multicast-capable after the join.
+	// AddressAt is when the host first had an IPv6 address after the join, on
+	// an interface that is up and can do multicast.
 	AddressAt      time.Time `json:"address_at,omitzero"`
 	BLEClosedAt    time.Time `json:"ble_closed_at,omitzero"`
 	BLECloseReason string    `json:"ble_close_reason,omitempty"`

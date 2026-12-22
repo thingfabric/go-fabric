@@ -28,13 +28,13 @@ var writeTimeout = 30 * time.Second
 // (packages/nodejs-ble/src/NobleBleChannel.ts at effbe2151).
 const (
 	// connectTimeout bounds Device1.Connect — the "BLE connect timeout"
-	// of two minutes (:203).
+	// of two minutes (NobleBleClient.ts:203).
 	connectTimeout = 2 * time.Minute
 	// interviewTimeout bounds the wait for the resolved GATT database —
-	// the "BLE interview timeout" of one minute (:220).
+	// the "BLE interview timeout" of one minute (NobleBleClient.ts:220).
 	interviewTimeout = time.Minute
 	// disconnectTimeout bounds StopNotify and Disconnect, which wait on a
-	// peripheral that may have vanished — BLE_DISCONNECT_TIMEOUT (:38).
+	// peripheral that may have vanished — BLE_DISCONNECT_TIMEOUT (NobleBleClient.ts:38).
 	disconnectTimeout = 5 * time.Second
 )
 
@@ -279,7 +279,7 @@ func (c *central) StartScanning(ctx context.Context) error {
 	closed := c.closed
 	c.mu.Unlock()
 	if closed {
-		return nil // NobleBleClient.startScanning when closing (:148)
+		return nil // NobleBleClient.startScanning when closing (NobleBleClient.ts:148)
 	}
 	filter := map[string]dbus.Variant{
 		"Transport":     dbus.MakeVariant("le"),
@@ -392,10 +392,10 @@ func (c *central) handle(sig *dbus.Signal) {
 					conn.enqueue(v)
 				}
 			}
-			// The ATT_MTU exchange landed: BlueZ registers att_exchange
-			// for every characteristic it exports and emits
-			// PropertiesChanged("MTU") on its path when an exchange
-			// completes (src/gatt-client.c:1806-1812 and :1859-1862 at
+			// The ATT_MTU exchange landed: BlueZ registers att_exchange for
+			// every characteristic it exports and emits
+			// PropertiesChanged("MTU") on its path when an exchange completes
+			// (src/gatt-client.c:1806-1812 and src/gatt-client.c:1859-1862 at
 			// 5.88, commit 3a6b5f5ec, since 5.62).
 			if mtu, ok := variantAs[uint16](changed["MTU"], hasKey(changed, "MTU")); ok {
 				if conn := c.connectionOfC1(sig.Path); conn != nil {
@@ -435,7 +435,7 @@ func (c *central) deviceChanged(path dbus.ObjectPath, changed map[string]dbus.Va
 
 // serviceData reports the Matter service data in a device's ServiceData
 // (org.bluez.Device.rst, Properties, "dict ServiceData": UUID → bytes) —
-// NobleBleClient.handleDiscoveredDevice (:165-201), which ignores data of
+// NobleBleClient.handleDiscoveredDevice (NobleBleClient.ts:165-201), which ignores data of
 // any length but eight.
 func (c *central) serviceData(addr string, props map[string]dbus.Variant) {
 	sd, ok := variantAs[map[string]dbus.Variant](props["ServiceData"], hasKey(props, "ServiceData"))
@@ -692,22 +692,22 @@ type connection struct {
 }
 
 // takeMTU reads C1's MTU property at discovery
-// (org.bluez.GattCharacteristic.rst, Properties, "uint16 MTU
-// [read-only]", :399-403 at 5.88; since 5.62, commits 1abf1400f and
-// aaa0c4996). The property is the link's current ATT_MTU
-// (characteristic_get_mtu, bt_att_get_mtu, src/gatt-client.c:909-923 at
-// 5.88), so it reads 23, BT_ATT_DEFAULT_LE_MTU, until an exchange
-// completes. BlueZ exchanges before it discovers the services, and the
-// characteristic objects exist only after discovery (gatt_client_init,
-// src/shared/gatt-client.c:2154-2163, and exchange_mtu_cb, :1616-1655, at
-// 5.88), so a value above 23 is the exchange's result and settles at
-// once. A 23 is ambiguous — no exchange yet (BlueZ skips its own when its
-// configured MTU is the default, :2154-2157; a peripheral's may still
-// come) or the peer's true maximum — so it waits for the exchange signal
-// (handle) or the 2 s settle timeout, where the minimum is right anyway,
-// as matter.js waits for noble's "mtu" event (attMtuOf,
-// NobleBleChannel.ts:528-569 at effbe2151). No property, a BlueZ before
-// 5.62, reports no exchange ever: settled at 0, the BTP minimum.
+// (org.bluez.GattCharacteristic.rst:399-403, Properties, "uint16 MTU
+// [read-only]", at 5.88; since 5.62, commits 1abf1400f and aaa0c4996). The
+// property is the link's current ATT_MTU (characteristic_get_mtu,
+// bt_att_get_mtu, src/gatt-client.c:909-923 at 5.88), so it reads 23,
+// BT_ATT_DEFAULT_LE_MTU, until an exchange completes. BlueZ exchanges before
+// it discovers the services, and the characteristic objects exist only after
+// discovery (gatt_client_init, src/shared/gatt-client.c:2154-2163, and
+// exchange_mtu_cb, src/shared/gatt-client.c:1616-1655, at 5.88), so a value
+// above 23 is the exchange's result and settles at once. A 23 is ambiguous —
+// no exchange yet (BlueZ skips its own when its configured MTU is the default,
+// src/shared/gatt-client.c:2154-2157; a peripheral's may still come) or the
+// peer's true maximum — so it waits for the exchange signal (handle) or the 2
+// s settle timeout, where the minimum is right anyway, as matter.js waits for
+// noble's "mtu" event (attMtuOf, NobleBleChannel.ts:528-569 at effbe2151). No
+// property, a BlueZ before 5.62, reports no exchange ever: settled at 0, the
+// BTP minimum.
 func (k *connection) takeMTU(props map[string]dbus.Variant) {
 	mtu, ok := variantAs[uint16](props["MTU"], hasKey(props, "MTU"))
 	switch {

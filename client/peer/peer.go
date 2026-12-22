@@ -440,10 +440,9 @@ func (p *Peer) save() (again bool) {
 // (`#added`, packages/general/src/util/Set.ts:140), which runs before the adopting
 // call adds its session (PeerSet.ts:121-124).
 func (p *Peer) addSession(s *exchange.Session) {
-	// The discovered addresses are read before the lock: the read waits
-	// for the discovery loop, and the peer's lock held across it would
-	// hold every session read behind a busy loop (review II,
-	// R2-P6-conc-2112).
+	// The discovered addresses are read before the lock: the read takes
+	// the discovery cache's lock, and no session read waits behind it
+	// (review II, R2-P6-conc-2112).
 	discovered := p.service.Addresses()
 	p.mu.Lock()
 	if p.closed || slices.Contains(p.sessions, s) {

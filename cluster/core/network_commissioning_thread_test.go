@@ -368,7 +368,7 @@ func TestThreadNetworkCommissioningInterfaceEnabled(t *testing.T) {
 		t.Errorf("InterfaceEnabled after the border router went down = %v", v)
 	}
 	n.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }, nil)
-	if !n.armedFor(ctx) {
+	if _, err := n.admit(ctx, "RemoveNetwork"); err != nil {
 		t.Error("AttachFailSafe did not wire the fail-safe")
 	}
 	n.Refresh(ctx)

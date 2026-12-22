@@ -42,6 +42,10 @@ import (
 // new fabric down via RemoveFabric.
 type AccessControl struct {
 	store ACLStoreFacade
+	// extStore is store when it keeps the Extension entries too, nil when it
+	// does not and they live in memory alone. It is looked up once, at
+	// construction.
+	extStore ACLExtensionPersistence
 	// log is [AccessControlConfig].Logger; nil is slog.Default().
 	log atomic.Pointer[slog.Logger]
 
@@ -307,6 +311,7 @@ func NewAccessControl(ctx context.Context, cfg AccessControlConfig) (*AccessCont
 		return nil, err
 	}
 	a := &AccessControl{store: cfg.Store, limits: cfg.Limits}
+	a.extStore, _ = cfg.Store.(ACLExtensionPersistence)
 	a.log.Store(cfg.Logger)
 	a.loadExtensions(ctx)
 	a.loadACLHeld(ctx)
@@ -371,8 +376,7 @@ func aclExtensionSettingKey(fabric datatype.FabricIndex) store.Setting {
 // fails every index, and the per-fabric record is extLoadErr (review II,
 // R2-P7-acl-05).
 func (a *AccessControl) loadExtensions(ctx context.Context) {
-	p, ok := a.store.(ACLExtensionPersistence)
-	if !ok {
+	if a.extStore == nil {
 		return
 	}
 	var (
@@ -381,7 +385,7 @@ func (a *AccessControl) loadExtensions(ctx context.Context) {
 		firstErr   error
 	)
 	for f := 1; f <= 254; f++ {
-		if err := a.loadExtension(ctx, p, datatype.FabricIndex(f)); err != nil {
+		if err := a.loadExtension(ctx, datatype.FabricIndex(f)); err != nil {
 			if failed == 0 {
 				firstIndex, firstErr = f, err
 			}
@@ -399,8 +403,8 @@ func (a *AccessControl) loadExtensions(ctx context.Context) {
 // Extension write reads it again first, and is refused while it still
 // cannot be read, so the stored value is never overwritten unseen (review
 // II, R2-P6-err-1016). A read that succeeds clears the record.
-func (a *AccessControl) loadExtension(ctx context.Context, p ACLExtensionPersistence, fabric datatype.FabricIndex) error {
-	v, found, err := p.GetSetting(ctx, aclExtensionSettingKey(fabric))
+func (a *AccessControl) loadExtension(ctx context.Context, fabric datatype.FabricIndex) error {
+	v, found, err := a.extStore.GetSetting(ctx, aclExtensionSettingKey(fabric))
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if err != nil {
@@ -427,15 +431,14 @@ func (a *AccessControl) loadExtension(ctx context.Context, p ACLExtensionPersist
 
 // persistExtension writes one fabric's Extension entries ("" clears them).
 func (a *AccessControl) persistExtension(ctx context.Context, fabric datatype.FabricIndex, entries []acldef.AccessControlExtensionStruct) error {
-	p, ok := a.store.(ACLExtensionPersistence)
-	if !ok {
+	if a.extStore == nil {
 		return nil
 	}
 	v := ""
 	if len(entries) > 0 {
 		v = hex.EncodeToString(entries[0].Data)
 	}
-	return p.SetSetting(ctx, aclExtensionSettingKey(fabric), v)
+	return a.extStore.SetSetting(ctx, aclExtensionSettingKey(fabric), v)
 }
 
 // Compile-time assertions.
@@ -1325,9 +1328,7 @@ func (a *AccessControl) commitExtension(ctx context.Context, fabric datatype.Fab
 		// The stored Extension of the fabric could not be read: it is
 		// read again now, and a write that would replace a value nobody
 		// saw is refused (review II, R2-P6-err-1016).
-		if p, ok := a.store.(ACLExtensionPersistence); ok {
-			loadErr = a.loadExtension(ctx, p, fabric)
-		}
+		loadErr = a.loadExtension(ctx, fabric)
 		if loadErr != nil {
 			// FAILURE is the write's status, whatever the store's
 			// error carries: storeFailure keeps a host status in it

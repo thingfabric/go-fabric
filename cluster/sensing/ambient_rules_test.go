@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
-// The rules of chip's AmbientContextSensingCluster.cpp at 6170af84 that
-// TestAmbientContextSensingCluster.cpp does not reach: the configuration,
-// the events, the hold extension, the eviction at the limit, the predicted
+// The rules of chip's AmbientContextSensingCluster.cpp that
+// TestAmbientContextSensingCluster.cpp does not reach: the configuration, the
+// events, the hold extension, the eviction at the limit, the predicted
 // activity checks and the attributes that are the server's.
 package sensing_test
 

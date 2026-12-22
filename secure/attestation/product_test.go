@@ -130,7 +130,7 @@ func TestProductIDsAcceptMalformed(t *testing.T) {
 		dnOf(attr(oidCommonName, "Mvid:fff1")),
 		dnOf(attr(oidCommonName, strings.Repeat("x", 56)+"Mvid:FFF1")),
 	} {
-		if v, p, err := productIDsOf(dn); err == nil || !strings.Contains(err.Error(), "not followed by 4 uppercase hex digits") {
+		if v, p, err := productIDsOf(dn); err == nil || !strings.Contains(err.Error(), "needs 4 uppercase hex digits") {
 			t.Errorf("productIDsOf(%q) = (%s, %s, %v), want the malformed-prefix refusal", dn.Names[0].Value, fmtID(v), fmtID(p), err)
 		}
 	}
@@ -157,7 +157,7 @@ func TestValidateProductOverAMalformedVendorID(t *testing.T) {
 		t.Fatalf("ValidateProduct(other ProductID) = %v, want ErrProductMismatch", err)
 	}
 	badIssuer := &Chain{DAC: selfSignedWith(t, dnOf(attr(oidCommonName, "Mvid:")), attr(oidMatterVendorID, "FFF1")), PAI: chain.PAI}
-	if err := ValidateProduct(badIssuer, 0xfff1, 0x8000); err == nil || !strings.Contains(err.Error(), "Mvid: not followed by 4 uppercase hex digits") {
+	if err := ValidateProduct(badIssuer, 0xfff1, 0x8000); err == nil || !strings.Contains(err.Error(), "Mvid: in a commonName needs 4 uppercase hex digits") {
 		t.Fatalf("ValidateProduct(issuer commonName \"Mvid:\") = %v, want the malformed-prefix refusal", err)
 	}
 }

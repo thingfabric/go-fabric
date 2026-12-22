@@ -26,10 +26,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// defaultHostName is the SRV target host name when none is configured:
-// the hardware address of the first up, non-loopback, multicast interface
-// with addresses and a non-zero MAC, kept while that MAC stays present
-// ([hostNameChooser]), as 12 uppercase hex digits, followed by "0000" — matter.js
+// defaultHostName is the SRV target host name when none is configured: the MAC
+// address [hostNameChooser] settles on, as 12 uppercase hex digits, followed
+// by "0000" — matter.js
 // hostnameForMac (MdnsServer.ts:620-622 at effbe2151: the MAC without
 // colons, upper case, and "0000"), which satisfies the Matter host-name
 // rule TC-SC-4.3 checks (12 or 16 uppercase hexadecimal characters derived
@@ -57,10 +56,9 @@ func defaultHostName() string {
 	return h
 }
 
-// macHostName is the MAC-derived host name of chooser over the interfaces
-// list reads, or the 16-digit name hashed from the OS host name without a
-// usable MAC; addressed reports that the chooser found an up interface
-// with addresses and a non-zero MAC.
+// macHostName is the host name made from the MAC chooser settles on; without a
+// usable one it is a 16-digit name hashed from the OS host name, and addressed
+// is false.
 func macHostName(list func() ([]hostNameIface, error), chooser *hostNameChooser) (name string, addressed bool) {
 	ifaces, err := list()
 	if h := chooser.choose(ifaces, err == nil); h != "" {
@@ -263,14 +261,13 @@ func listHostNameIfaces() ([]hostNameIface, error) {
 	return out, nil
 }
 
-// hostNameChooser keeps the MAC-derived host name stable: the current name
-// while an interface still carries its MAC, otherwise the first candidate —
-// an up, multicast, non-loopback interface with addresses and a non-zero
-// 6-byte MAC. "" when there is none; when the interfaces cannot be listed
-// the current name stays. Mirrors matter.js
-// packages/protocol/src/mdns/MdnsServer.ts:461-489 (#chooseHostname) at
-// effbe2151: a querier that hears the node on several interfaces must see
-// one host, so the name may not follow interface order.
+// hostNameChooser settles on one MAC address for the host name and stays with
+// it: peers that hear the node on two interfaces would otherwise take it for
+// two hosts. A new choice is made only when the MAC is gone. It is the first
+// usable one of an interface that is up and multicast, not loopback, and has
+// addresses; "" when there is none. Interfaces that cannot be listed change
+// nothing. Mirrors matter.js packages/protocol/src/mdns/MdnsServer.ts:461-489
+// (#chooseHostname) at effbe2151.
 type hostNameChooser struct {
 	// mu guards current.
 	mu      sync.Mutex
@@ -478,12 +475,12 @@ type OperationalServiceConfig struct {
 	HostName string
 	// Addresses are the local IPv6 / IPv4 addresses.
 	Addresses []net.IP
-	// SessionActiveThreshold is the Matter 1.4 SAT TXT key — the
-	// minimum time the node SHOULD stay active after network activity
-	// (matter.js packages/protocol/src/session/SessionIntervals.ts:48
-	// default 4000 ms). Apple Home + chip-tool's MRP timer reads SAT
-	// to size its retry budget; absence collapses retries to a stale
-	// 4000 ms hardcode. Zero triggers the matter.js default.
+	// SessionActiveThreshold is the SAT TXT key (Matter 1.4), how long a peer
+	// may count on the node being active after its last message
+	// (matter.js packages/protocol/src/session/SessionIntervals.ts:48, default
+	// 4000 ms). Apple Home's and chip-tool's MRP timer size their retry budget
+	// by it; absence collapses retries to a stale 4000 ms hardcode. Zero
+	// triggers the matter.js default.
 	SessionActiveThreshold uint32
 	// SessionIdleInterval / SessionActiveInterval are the MRP idle /
 	// active retransmission tuning hints (Matter §4.3.4 SII / SAI).
@@ -643,9 +640,9 @@ type CommissionableServiceConfig struct {
 	Logger *slog.Logger
 }
 
-// PairingHints is the pairing hint bitmap of the commissionable record's
-// `PH` key (Matter §4.3.1.6): bits 0 to 22, each one a way to put the
-// device into commissioning mode. matter.js models all 23 bits
+// PairingHints is the pairing hint bitmap of the commissionable record's `PH`
+// key (Matter §4.3.1.6): bits 0 to 22, each saying what a user can do to have
+// the device commissionable. matter.js models all 23 bits
 // (packages/protocol/src/advertisement/PairingHintBitmap.ts, the last
 // at :145 at effbe2151). connectedhomeip keeps the hint in 16 bits
 // (src/lib/dnssd/Types.h:240 at 043d5633) and reads a PH value above
@@ -735,18 +732,18 @@ func (c CommissionableServiceConfig) Validate() error {
 	hints := c.Hints
 	if hints == 0 {
 		if c.PairingInstruction != "" {
-			return fmt.Errorf("%w: pairing instructions provided but no pairing hint set", ErrInvalidService)
+			return fmt.Errorf("%w: a pairing instruction without a pairing hint", ErrInvalidService)
 		}
 		return nil
 	}
 	needsInstruction := bits.OnesCount32(uint32(hints) & pairingHintsRequiringInstruction)
 	switch {
 	case needsInstruction > 1:
-		return fmt.Errorf("%w: only one pairing hint requiring instructions can be set, but got %d", ErrInvalidService, needsInstruction)
+		return fmt.Errorf("%w: at most one pairing hint may need a pairing instruction, %d do", ErrInvalidService, needsInstruction)
 	case needsInstruction == 1 && c.PairingInstruction == "":
-		return fmt.Errorf("%w: pairing instructions are required when a pairing hint requiring instructions is set", ErrInvalidService)
+		return fmt.Errorf("%w: the pairing hint needs a pairing instruction", ErrInvalidService)
 	case needsInstruction == 0 && c.PairingInstruction != "":
-		return fmt.Errorf("%w: pairing instructions provided but no pairing hint requiring instructions set", ErrInvalidService)
+		return fmt.Errorf("%w: a pairing instruction, and no pairing hint needs one", ErrInvalidService)
 	}
 	return nil
 }
@@ -771,11 +768,11 @@ const (
 )
 
 // capAdvertisedIntervals reduces SII, SAI and SAT above their bound to the
-// bound, logging matter.mdns.interval_capped once per capped value; a
-// value within its bound is kept. Mirrors matter.js effbe2151
-// packages/protocol/src/session/SessionIntervals.ts:69-91
-// (forAdvertisement: "Out-of-range values are reduced to the maximum
-// rather than rejected", each cap logged at :72-83), applied to every
+// bound, logging matter.mdns.interval_capped once per capped value; a value
+// within its bound is kept. A capped record is better than none, so nothing is
+// refused. Mirrors matter.js effbe2151
+// packages/protocol/src/session/SessionIntervals.ts:69-91 (forAdvertisement,
+// each cap logged at SessionIntervals.ts:72-83), applied to every
 // advertisement by packages/protocol/src/advertisement/mdns/
 // MdnsAdvertisement.ts:53. matter.js logs the cap at info level; here it
 // is a warning, since it means a host configured an interval the record

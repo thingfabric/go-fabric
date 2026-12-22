@@ -24,6 +24,7 @@ matter.js	support/chip-testing/.mocharc.cjs	2022-2023 Project CHIP Authors
 matter.js	support/chip-testing/patched-test-files/TestAccessControlCluster.yaml	2022 Project CHIP Authors
 matter.js	support/chip-testing/patched-test-files/TestOperationalCredentialsCluster.yaml	2021 Project CHIP Authors
 matter.js	support/codegen/src/mom/spec/header-detection-heuristics.ts	2022-2024 Matter.js Authors
+connectedhomeip	examples/all-clusters-app/all-clusters-common/include/dishwasher-mode.h	2023 Project CHIP Authors
 connectedhomeip	examples/all-clusters-app/all-clusters-common/src/rvc-modes.cpp	2023-2026 Project CHIP Authors
 connectedhomeip	examples/all-clusters-app/all-clusters-common/src/soil-measurement-stub.cpp	2025 Project CHIP Authors
 connectedhomeip	examples/all-clusters-app/all-clusters-common/src/tls-certificate-management-instance.cpp	2025 Matter Authors
@@ -35,7 +36,6 @@ connectedhomeip	examples/camera-app/linux/src/clusters/push-av-stream-transport/
 connectedhomeip	examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp	2025 Project CHIP Authors
 connectedhomeip	examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp	2025 Project CHIP Authors
 connectedhomeip	examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp	2025 Project CHIP Authors
-connectedhomeip	examples/chip-tool/commands/clusters/ComplexArgument.h	2022 Project CHIP Authors
 connectedhomeip	examples/energy-gateway-app/commodity-metering/src/CommodityMeteringEventTriggers.cpp	2025 Project CHIP Authors
 connectedhomeip	examples/energy-gateway-app/commodity-price/src/CommodityPriceEventTriggers.cpp	2025 Project CHIP Authors
 connectedhomeip	examples/energy-gateway-app/commodity-tariff/include/CommodityTariffSamples.h	2025 Project CHIP Authors
@@ -180,6 +180,7 @@ connectedhomeip	src/credentials/tests/TestFabricTable.cpp	2021 Project CHIP Auth
 connectedhomeip	src/credentials/tests/jcm/TestTrustVerification.cpp	2025 Project CHIP Authors
 connectedhomeip	src/credentials/tests/jcm/TestVendorIdVerificationClient.cpp	2025 Project CHIP Authors
 connectedhomeip	src/crypto/OperationalKeystore.h	2022 Project CHIP Authors
+connectedhomeip	src/crypto/PersistentStorageOperationalKeystore.cpp	2022 Project CHIP Authors
 connectedhomeip	src/crypto/tests/TestChipCryptoPAL.cpp	2020-2023 Project CHIP Authors
 connectedhomeip	src/crypto/tests/TestPersistentStorageOpKeyStore.cpp	2022 Project CHIP Authors
 connectedhomeip	src/include/platform/CHIPDeviceConfig.h	2020 Project CHIP Authors; 2019-2020 Google LLC; 2018 Nest Labs, Inc

@@ -69,8 +69,8 @@ plus an explicit `retake()`; the first `hostName()` after a `retake()` asks
 again.
 
 **L1 — no caching without an addressed interface.** The verdict "unanswered"
-(and "foreign") is cached only when the chooser found an up interface with
-addresses and a non-zero MAC (`hostNameChooser.choose` returned a MAC name).
+(and "foreign") is cached only when the chooser found an interface that
+is up, has an address and a real MAC (`hostNameChooser.choose` returned a MAC name).
 Otherwise the verdict is not stored; the next `hostName()` asks again, and a
 Debug line `mdns.hostname.verdict_deferred` says why. The "served" verdict
 is always cached.

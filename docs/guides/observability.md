@@ -429,7 +429,7 @@ of each:
 | `reachability` | a reachability probe run's verdict: answered on its address or an alternate, or given up (warning) | "Node 5C50D14E724B52F1 answered no session-suspect probe; the session is given up." |
 | `icd` | an accepted ICD Check-In, a missed one (warning) | "Node 5C50D14E724B52F1 checked in (counter 12)." |
 | `ota` | a status of a node's software update; `Cancelled` as a warning | "Node 5C50D14E724B52F1's software update is Downloading (version 2)." |
-| `camera` | a WebRTC signal the controller's requestor refused (a node's command for a session it does not hold, answered NOT_FOUND); Offer and Answer as warnings | "The controller refused node 5C50D14E724B52F1's WebRTC answer for session 3: no such session." |
+| `camera` | a WebRTC signal the controller's requestor refused (a node's command naming an unknown session, answered NOT_FOUND); Offer and Answer as warnings | "The controller refused node 5C50D14E724B52F1's WebRTC answer for session 3: no such session." |
 
 The host's own observers — `PairOptions.Progress`, the registry's
 `OnNode…`, `SoftwareUpdates().Observe`, `Controller.OnCameraSignal` — still run,

@@ -122,7 +122,7 @@ func TestOpcredsKeystore_UpdateNOCExpiryRestoresTheKey(t *testing.T) {
 			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
 			resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
-			if err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+			if err != nil || nocAnswer(resp).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 				t.Fatalf("UpdateNOC = %+v, %v", resp, err)
 			}
 			newPub := nocPublicKey(ctx, t, st, idx)
@@ -161,7 +161,7 @@ func TestOpcredsKeystore_RestartWithAPendingKey(t *testing.T) {
 			oldPub := nocPublicKey(ctx, t, st, committed)
 			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: committed, FabricFiltered: true})
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
-			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || nocAnswer(resp).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 				t.Fatalf("UpdateNOC = %+v, %v", resp, err)
 			}
 			restarted := restartOpcreds(t, st)
@@ -230,7 +230,7 @@ func TestOpcredsKeystore_DisarmDrawsANewPair(t *testing.T) {
 	if bytes.Equal(second, first) {
 		t.Fatal("the CSRRequest after the disarm answered over the old pair")
 	}
-	add := func(pub []byte) core.NOCResponse {
+	add := func(pub []byte) nocResult {
 		t.Helper()
 		resp, err := r.oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{
 			NocValue:         buildCoreSignedCertForPubKey(t, pub, false, rootPriv, testDefaultFabricID, testDefaultNodeID),
@@ -241,7 +241,7 @@ func TestOpcredsKeystore_DisarmDrawsANewPair(t *testing.T) {
 		if err != nil {
 			t.Fatalf("AddNOC: %v", err)
 		}
-		return resp.(core.NOCResponse)
+		return nocAnswer(resp)
 	}
 	if got := add(first); got.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidPublicKey {
 		t.Fatalf("AddNOC over the old pair = %d (%s), want InvalidPublicKey", got.StatusCode, got.DebugText)
@@ -419,7 +419,7 @@ func TestOpcredsKeystore_HostKeystoreKeepsTheKey(t *testing.T) {
 			}
 			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
-			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || nocAnswer(resp).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 				t.Fatalf("UpdateNOC = %+v, %v", resp, err)
 			}
 			emptyKey("UpdateNOC")
@@ -433,7 +433,7 @@ func TestOpcredsKeystore_HostKeystoreKeepsTheKey(t *testing.T) {
 			if err != nil {
 				t.Fatalf("SignVIDVerificationRequest: %v", err)
 			}
-			if sig := resp.(core.SignVidVerificationResponse).Signature; len(sig) != 64 {
+			if sig := resp.(opcredsdef.SignVidVerificationResponse).Signature; len(sig) != 64 {
 				t.Fatalf("SignVIDVerificationRequest signature of %d bytes", len(sig))
 			}
 		})
@@ -497,7 +497,7 @@ func TestOpcredsKeystore_CSRForAnotherTargetDrawsANewPair(t *testing.T) {
 		t.Fatal("a CSRRequest back to UpdateNOC answered over an earlier pair")
 	}
 	nocRaw := buildCoreSignedCertForPubKey(t, back, false, rootPriv, testDefaultFabricID, testDefaultNodeID)
-	if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+	if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || nocAnswer(resp).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("UpdateNOC over the last pair = %+v, %v", resp, err)
 	}
 	if !signsWith(t, ks.Signer(idx), back) {
@@ -555,7 +555,7 @@ func TestOpcredsKeystore_CommitRefusedDeletesTheFabric(t *testing.T) {
 					commitForTest(t, oc)
 					fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 					nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
-					if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+					if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || nocAnswer(resp).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 						t.Fatalf("UpdateNOC = %+v, %v", resp, err)
 					}
 				}
@@ -664,7 +664,7 @@ func TestOpcredsKeystore_HostKeystoreUpdateRollbackOnASealedStore(t *testing.T) 
 	oldNOC := nocPublicKey(ctx, t, st, idx)
 	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 	nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
-	if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+	if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || nocAnswer(resp).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("UpdateNOC = %+v, %v", resp, err)
 	}
 	oc.OnFailSafeExpiry(ctx, idx)
@@ -823,7 +823,7 @@ func TestOpcredsKeystore_ActivateErrorsMapAsChip(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := resp.(core.NOCResponse).StatusCode; got != tc.want {
+			if got := nocAnswer(resp).StatusCode; got != tc.want {
 				t.Fatalf("AddNOC with Activate failing %v = %d, want %d", tc.err, got, tc.want)
 			}
 			if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 0 {

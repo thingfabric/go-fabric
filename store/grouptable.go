@@ -18,9 +18,9 @@ import (
 type GroupTableEntry struct {
 	FabricIndex datatype.FabricIndex
 	GroupID     datatype.GroupID
-	// GroupName is the name the Groups cluster last wrote for the group,
-	// "" included; nil for a group that has none, such as one Groupcast
-	// JoinGroup created. A backend stores the difference (migration v13).
+	// GroupName is the last name from the Groups cluster, "" included; nil is
+	// a group without any, as Groupcast JoinGroup creates them. A backend
+	// stores the difference (migration v13).
 	GroupName *string
 	Endpoints []datatype.EndpointNumber
 }

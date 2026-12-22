@@ -24,7 +24,7 @@ import (
 // closingStep is matter.js's "Leave the commissioning channel": it leaves
 // less than half of the 60 s failsafe and closes the session.
 func closingStep(f *flow, clock *fakeClock, number, sub int, advance time.Duration) step {
-	return step{number, sub, "Leave the commissioning channel", func(context.Context) (stepResult, error) {
+	return step{number: number, sub: sub, name: "Leave the commissioning channel", run: func(context.Context) (stepResult, error) {
 		clock.Advance(advance)
 		f.interaction().Session().Close()
 		return stepSuccess, nil
@@ -38,7 +38,7 @@ func TestCommissioningClosedSessionReArmParity(t *testing.T) {
 		dev := &failsafeDevice{info: gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 900}}
 		f, clock := newTestFlow(t, dev.handle)
 		f.steps = []step{
-			{7, 1, "GeneralCommissioning.ArmFailsafe", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
+			{number: 7, sub: 1, name: "GeneralCommissioning.ArmFailsafe", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
 			closingStep(f, clock, 16, 9, 40*time.Second),
 		}
 		if err := f.execute(context.Background()); err != nil {
@@ -55,11 +55,10 @@ func TestCommissioningClosedSessionReArmParity(t *testing.T) {
 		dev := &failsafeDevice{info: gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 900}}
 		f, clock := newTestFlow(t, dev.handle)
 		ran := false
-		f.reArmBefore[[2]int{16, 2}] = true
 		f.steps = []step{
-			{7, 1, "GeneralCommissioning.ArmFailsafe", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
+			{number: 7, sub: 1, name: "GeneralCommissioning.ArmFailsafe", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
 			closingStep(f, clock, 16, 1, time.Second),
-			{16, 2, "network", func(context.Context) (stepResult, error) { ran = true; return stepSuccess, nil }},
+			{number: 16, sub: 2, name: "network", reArm: true, run: func(context.Context) (stepResult, error) { ran = true; return stepSuccess, nil }},
 		}
 		if err := f.execute(context.Background()); err != nil {
 			t.Fatalf("flow error %v", err)

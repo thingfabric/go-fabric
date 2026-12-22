@@ -122,13 +122,13 @@ func cdSignerCert(t *testing.T) testCert {
 	return mint(t, certSpec{cn: "Matter Test CD Signing Authority", usage: x509.KeyUsageDigitalSignature, key: secattestation.TestCMSSignerPrivateKey, skid: secattestation.TestCMSSignerSKID}, &paa)
 }
 
-// TestCommissionWithDCLStore: the module's commissioner attests the
-// reference node against a CertificateStore fed by a ledger that holds
-// the CSA test PAA and serves the test CD signer by key identifier —
-// matter.js's DclCertificateService in DeviceAttestationValidator's place
-// (ControllerCommissioner.ts:720). The PAA is found, the CD signature is
-// verified with the fetched signer; the findings are the test CD's info
-// alone. A ledger without the PAA is PaaNotTrusted.
+// TestCommissionWithDCLStore: the module's commissioner attests the reference
+// node against a CertificateStore fed by a ledger that holds the CSA test PAA
+// and serves the test CD signer by key identifier — matter.js's
+// DclCertificateService in DeviceAttestationValidator's place
+// (ControllerCommissioner.ts:718-722 at effbe2151). The PAA is found and the
+// CD's signature verifies; the findings are the test CD's info alone. A ledger
+// without the PAA is PaaNotTrusted.
 func TestCommissionWithDCLStore(t *testing.T) {
 	f := newFakeDCL(t)
 	paa := testCert{der: secattestation.TestPAANoVIDCert}
@@ -149,9 +149,9 @@ func TestCommissionWithDCLStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Commission: %v", err)
 	}
-	// The node's CD is signed by the Matter test CD signer, which is built
-	// in: it is not fetched, and under the store's production-only policy
-	// it is a recoverable TrustedAsTestCertificate
+	// The Matter test CD signer, whose key signed the node's CD, is built in:
+	// it is not fetched, and under the store's production-only policy it is a
+	// recoverable TrustedAsTestCertificate
 	// (DeviceAttestationValidator.ts:525-533 at effbe2151).
 	for _, f := range findings {
 		switch f.Check {

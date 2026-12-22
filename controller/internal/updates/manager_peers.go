@@ -64,13 +64,12 @@ func (m *Manager) softwareVersionOf(p exchange.PeerAddress) (uint32, bool) {
 	return st.SoftwareVersion, ok
 }
 
-// otaEndpointFor is the OTA requestor endpoint of the node while it is
-// applicable for updates: ErrNoNode while no node has the address,
-// [ErrMismatch] for an applicable node whose vendor or product differ from
-// t's. Called without m.mu.
+// otaEndpointFor resolves the target of a consent, or says why there is none:
+// ErrNoNode, [ErrMismatch]. A node that takes no updates now is not compared.
+// Call it without m.mu, it reads the registry.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1569-1588 at effbe2151
-// (#otaEndpointFor).
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1569-1588
+// at effbe2151 (#otaEndpointFor).
 func (m *Manager) otaEndpointFor(p exchange.PeerAddress, t softwareupdate.Target) (endpoint datatype.EndpointNumber, applicable bool, err error) {
 	endpoint, vid, pid, found, applicable := m.deps.nodeOTARequestor(p)
 	switch {
@@ -85,9 +84,8 @@ func (m *Manager) otaEndpointFor(p exchange.PeerAddress, t softwareupdate.Target
 }
 
 // registryOTARequestor is the node's OTA requestor endpoint, vendor and
-// product from the registry's node (liveDeps): found is false while no
-// node has the address, applicable false while the node is not applicable
-// for updates.
+// product from the registry's node (liveDeps): found is false while no node
+// has the address, applicable false while the node takes no updates.
 func (m *Manager) registryOTARequestor(p exchange.PeerAddress) (endpoint datatype.EndpointNumber, vid datatype.VendorID, pid uint16, found, applicable bool) {
 	n := m.nodeAt(p)
 	if n == nil {

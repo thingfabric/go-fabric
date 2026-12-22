@@ -34,6 +34,11 @@ func (s *sessionMap) LoadAndDelete(id datatype.SessionID) (any, bool) {
 // Delete is sync.Map.Delete.
 func (s *sessionMap) Delete(id datatype.SessionID) { s.m.Delete(id) }
 
+// CompareAndDelete is sync.Map.CompareAndDelete.
+func (s *sessionMap) CompareAndDelete(id datatype.SessionID, old any) bool {
+	return s.m.CompareAndDelete(id, old)
+}
+
 // Range is sync.Map.Range over the typed keys.
 func (s *sessionMap) Range(f func(id datatype.SessionID, v any) bool) {
 	s.m.Range(func(k, v any) bool {

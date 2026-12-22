@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller
 
@@ -64,11 +64,10 @@ type OTAConfig struct {
 	MaxBDXBlockSize           uint16
 	BDXAdditionalMrpDelay     *time.Duration
 	ApplyDelay                time.Duration
-	// DelegateConsentToRequestor is the manager's (default off):
-	// on, a node whose QueryImage says it can obtain the user's consent
-	// itself is offered the newest applicable stored image without a
-	// consent given to the manager, with UserConsentNeeded, and may apply
-	// it.
+	// DelegateConsentToRequestor leaves the question to the node's own user,
+	// when the node can put it (UserConsentNeeded in the answer to its query).
+	// false, the default, keeps every update behind
+	// [SoftwareUpdates.AddUpdateConsent].
 	DelegateConsentToRequestor bool
 	// RequestConsent asks the user for an update a requestor that cannot
 	// consent needs consent for; nil answers Unknown, which declines. The

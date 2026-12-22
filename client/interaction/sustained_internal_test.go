@@ -9,6 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/icd"
 )
 
@@ -17,21 +18,26 @@ import (
 // sum is clamped to the hour; the zero configuration is 1 s, ×2.
 func TestRetries(t *testing.T) {
 	t.Parallel()
-	r := newRetries(defaultSustainRetries, func() float64 { return 0 })
+	r := defaultSustainRetries.Intervals(func() float64 { return 0 })
 	want := []time.Duration{15 * time.Second, 30 * time.Second, time.Minute, 2 * time.Minute, 4 * time.Minute, 8 * time.Minute, 16 * time.Minute, 32 * time.Minute, time.Hour, time.Hour}
 	for i, w := range want {
-		if got := r.next(); got != w {
+		if got := next(r); got != w {
 			t.Fatalf("interval %d = %v, want %v", i, got, w)
 		}
 	}
-	j := newRetries(defaultSustainRetries, func() float64 { return 0.9999 })
-	if got := j.next(); got != 15*time.Second+3749*time.Millisecond {
+	j := defaultSustainRetries.Intervals(func() float64 { return 0.9999 })
+	if got := next(j); got != 15*time.Second+3749*time.Millisecond {
 		t.Fatalf("jittered first interval %v", got)
 	}
-	z := newRetries(RetrySchedule{}, func() float64 { return 0.5 })
-	if a, b := z.next(), z.next(); a != time.Second || b != 2*time.Second {
+	z := clock.RetrySchedule{}.Intervals(func() float64 { return 0.5 })
+	if a, b := next(z), next(z); a != time.Second || b != 2*time.Second {
 		t.Fatalf("defaults %v, %v", a, b)
 	}
+}
+
+func next(r *clock.RetryIntervals) time.Duration {
+	d, _ := r.Next()
+	return d
 }
 
 // feedInWindow is a wakefulness provider whose peer is registered in the
@@ -182,14 +188,15 @@ func TestSustainRetriesMergeOverTheDefault(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name string
-		in   RetrySchedule
-		want RetrySchedule
+		in   clock.RetrySchedule
+		want clock.RetrySchedule
 	}{
-		{"zero", RetrySchedule{}, defaultSustainRetries},
-		{"initial only", RetrySchedule{InitialInterval: 5 * time.Second}, RetrySchedule{InitialInterval: 5 * time.Second, BackoffFactor: 2, MaximumInterval: time.Hour, JitterFactor: 0.25}},
-		{"maximum only", RetrySchedule{MaximumInterval: 10 * time.Minute}, RetrySchedule{InitialInterval: 15 * time.Second, BackoffFactor: 2, MaximumInterval: 10 * time.Minute, JitterFactor: 0.25}},
-		{"backoff and jitter", RetrySchedule{BackoffFactor: 3, JitterFactor: 0.5}, RetrySchedule{InitialInterval: 15 * time.Second, BackoffFactor: 3, MaximumInterval: time.Hour, JitterFactor: 0.5}},
-		{"none", RetrySchedule{MaximumInterval: NoMaximumInterval, JitterFactor: NoJitter}, RetrySchedule{InitialInterval: 15 * time.Second, BackoffFactor: 2, MaximumInterval: NoMaximumInterval, JitterFactor: NoJitter}},
+		{"zero", clock.RetrySchedule{}, defaultSustainRetries},
+		{"an end is not read", clock.RetrySchedule{Timeout: time.Second, MaximumCount: 1}, defaultSustainRetries},
+		{"initial only", clock.RetrySchedule{InitialInterval: 5 * time.Second}, clock.RetrySchedule{InitialInterval: 5 * time.Second, BackoffFactor: 2, MaximumInterval: time.Hour, JitterFactor: 0.25}},
+		{"maximum only", clock.RetrySchedule{MaximumInterval: 10 * time.Minute}, clock.RetrySchedule{InitialInterval: 15 * time.Second, BackoffFactor: 2, MaximumInterval: 10 * time.Minute, JitterFactor: 0.25}},
+		{"backoff and jitter", clock.RetrySchedule{BackoffFactor: 3, JitterFactor: 0.5}, clock.RetrySchedule{InitialInterval: 15 * time.Second, BackoffFactor: 3, MaximumInterval: time.Hour, JitterFactor: 0.5}},
+		{"none", clock.RetrySchedule{MaximumInterval: NoMaximumInterval, JitterFactor: NoJitter}, clock.RetrySchedule{InitialInterval: 15 * time.Second, BackoffFactor: 2, MaximumInterval: NoMaximumInterval, JitterFactor: NoJitter}},
 	} {
 		if got := sustainRetries(SubscribeRequest{Retries: tc.in}); got != tc.want {
 			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)
@@ -198,15 +205,15 @@ func TestSustainRetriesMergeOverTheDefault(t *testing.T) {
 
 	// "None" reaches the schedule: no cap at the default's hour, no
 	// jitter at a draw near 1.
-	r := newRetries(sustainRetries(SubscribeRequest{Retries: RetrySchedule{
+	r := sustainRetries(SubscribeRequest{Retries: clock.RetrySchedule{
 		InitialInterval: 40 * time.Minute, MaximumInterval: NoMaximumInterval, JitterFactor: NoJitter,
-	}}), func() float64 { return 0.9999 })
-	if a, b := r.next(), r.next(); a != 40*time.Minute || b != 80*time.Minute {
+	}}).Intervals(func() float64 { return 0.9999 })
+	if a, b := next(r), next(r); a != 40*time.Minute || b != 80*time.Minute {
 		t.Fatalf("no maximum, no jitter: %v, %v", a, b)
 	}
 	// Without them the default's hour and quarter of jitter hold.
-	m := newRetries(sustainRetries(SubscribeRequest{Retries: RetrySchedule{InitialInterval: 40 * time.Minute}}), func() float64 { return 0.5 })
-	if a, b := m.next(), m.next(); a != 45*time.Minute || b != time.Hour {
+	m := sustainRetries(SubscribeRequest{Retries: clock.RetrySchedule{InitialInterval: 40 * time.Minute}}).Intervals(func() float64 { return 0.5 })
+	if a, b := next(m), next(m); a != 45*time.Minute || b != time.Hour {
 		t.Fatalf("merged: %v, %v", a, b)
 	}
 }

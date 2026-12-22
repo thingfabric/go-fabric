@@ -7,8 +7,8 @@ and drives other nodes. It follows
 [matter.js](https://github.com/matter-js/matter.js) as its reference
 implementation: defaults, constraints, wire shapes and behaviours are
 mirrored from it, and standing tests hold the module to it
-([why go-fabric](why-go-fabric.md)). It is **not certified** by the Connectivity Standards
-Alliance, and nothing built on it may be described as certified.
+([why go-fabric](why-go-fabric.md)). It has **no certification** from the Connectivity
+Standards Alliance, and nothing built on it may be described as certified.
 
 ## Where to start
 

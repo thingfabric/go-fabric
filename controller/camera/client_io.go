@@ -117,10 +117,11 @@ func (io *clientIO) missingCameraClusters(_ context.Context, t target) []datatyp
 	return missing
 }
 
-// readWebRTCSessions takes the stream ids from the revision-2 lists and
-// the deprecated revision-1 fields (§11.4.5.5). Mirrors matterjs-server
-// packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:179-194 at
-// 0bd06f2.
+// readWebRTCSessions accepts both forms a provider may list streams in,
+// revision 1's single id and the lists since (§11.4.5.5).
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:179-194
+// at 0bd06f2.
 func (io *clientIO) readWebRTCSessions(_ context.Context, t target) ([]DeviceSession, bool) {
 	c := io.cluster(t, wpdef.ClusterID)
 	if c == nil {

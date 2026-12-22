@@ -428,7 +428,6 @@ func TestCommandsErrorsToWireCapabilitiesParityMatterjsServer(t *testing.T) {
 			t.Fatalf("privacy = %+v", p)
 		}
 	})
-	// Absent means the camera has no such switch, not that it is off.
 	t.Run("emits snake_case keys and omits absent capabilities", func(t *testing.T) {
 		c := cmdErrCapabilities(t, &cameraState{})
 		if c.Privacy != (Privacy{}) || len(c.Features) != 0 || c.Video.Sensor != nil || c.Limits.MaxNetworkBandwidth != nil {

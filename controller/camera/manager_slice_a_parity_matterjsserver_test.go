@@ -151,9 +151,8 @@ func sliceAEvictions(m *manager) func() []StreamEvicted {
 // sliceACapture is the fixture camera's still frame.
 var sliceACapture = csdef.CaptureSnapshotResponse{Data: []byte{1}, ImageCodec: csdef.ImageCodecJpeg, Resolution: csdef.VideoResolutionStruct{Width: 1920, Height: 1080}}
 
-// sliceASnapshotHolder is SNAPSHOT_HOLDER, a snapshot stream of our own as
-// the camera reports it (CameraStreamManagerTest.ts:911-923,
-// matterjs-server at 0bd06f2).
+// sliceASnapshotHolder is SNAPSHOT_HOLDER (CameraStreamManagerTest.ts:911-923,
+// matterjs-server at 0bd06f2), a stream of ours.
 func sliceASnapshotHolder() allocatedSnapshotStream {
 	return allocatedSnapshotStream{
 		snapshotStreamID: 5, overlays: noOverlays, imageCodec: csdef.ImageCodecJpeg,
@@ -162,10 +161,10 @@ func sliceASnapshotHolder() allocatedSnapshotStream {
 	}
 }
 
-// sliceAShortOfEncoders is cameraShortOfEncoders: a camera that answers a
-// snapshot allocate and capture and refuses every video allocate while the
-// snapshot stream exists; override answers first when it handles the
-// invoke (CameraStreamManagerTest.ts:925-952, matterjs-server at 0bd06f2).
+// sliceAShortOfEncoders is cameraShortOfEncoders
+// (CameraStreamManagerTest.ts:925-952, matterjs-server at 0bd06f2): a camera
+// whose one encoder the snapshot stream has. override, when it handles an
+// invoke, goes first.
 func sliceAShortOfEncoders(state *cameraState, override func(*recordedInvoke) (any, bool, error)) (*manager, *fakeIO) {
 	snapshotStreamLive := false
 	m, io, _ := managerWith(state, func(r *recordedInvoke) (any, error) {

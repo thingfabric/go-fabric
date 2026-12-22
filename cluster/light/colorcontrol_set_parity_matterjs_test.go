@@ -104,7 +104,7 @@ func TestSetStoresAndReportsWithoutTheWriter(t *testing.T) {
 
 // TestSetSwitchesTheModeAsACommandDoes: a Set in another mode leaves the
 // state a command of that mode leaves for the same colour — the mode
-// switch's conversion (switchColorMode, matter.js ColorControlServer.ts:1454-1540)
+// switch's conversion (switchColorMode, matter.js ColorControlServer.ts:1560-1648)
 // followed by the new mode's own fields — and reports the colour modes.
 // The expectation comes from a second server that runs the command.
 func TestSetSwitchesTheModeAsACommandDoes(t *testing.T) {

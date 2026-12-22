@@ -92,10 +92,9 @@ func (t TCPConfig) maxInboundConnections() int {
 	return t.MaxInboundConnections
 }
 
-// localParameters are our session parameters with the TCP roles: TCP is
-// reported in our session parameters, not only over DNS-SD, so a peer
-// learns it during PASE and CASE (ServerNetworkRuntime.ts:355-364); the
-// MAX_TCP_MESSAGE_SIZE field only when a TCP role is (SessionManager.ts:346-359).
+// localParameters go into PASE and CASE. The TCP roles are in them besides
+// DNS-SD (ServerNetworkRuntime.ts:204-210 at effbe2151), and only a TCP role
+// adds MAX_TCP_MESSAGE_SIZE (SessionManager.ts:438-444 at effbe2151).
 func localParameters(t TCPConfig, s *SessionIntervals) *sessionparams.Parameters {
 	if !t.Incoming && !t.Outgoing && s == nil {
 		return nil

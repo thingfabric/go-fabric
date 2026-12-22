@@ -39,7 +39,7 @@ Do this section together with §5 (#440), both in `mdns/`; one `make chiptool-te
 ## 3 — #438 im: a lone list ADD answers BUSY as matter.js does
 
 matter.js at db021da0 `packages/node/src/node/server/InteractionServer.ts:511-531` (a chunked
-write element with a list index not preceded by a replace of the same attribute in the same
+write element with a list index without a replace of that attribute earlier in the
 interaction → BUSY, the "previous processed path" marker unchanged), marker scoped to the whole
 interaction across chunks `:456-458`, `:529` — re-read these lines first and re-pin if they moved.
 Module: `im/write.go` and `endpoint/dispatcher.go` (the list-append path). matter.js's order: this

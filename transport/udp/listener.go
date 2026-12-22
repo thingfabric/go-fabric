@@ -39,7 +39,7 @@ const MatterPort = 5540
 const MaxDatagramSize = 2048
 
 // maxConcurrentDispatch bounds the number of in-flight per-datagram handler
-// goroutines. The operational UDP socket (:5540) is LAN-exposed and processes
+// goroutines. The operational UDP socket (port 5540) is LAN-exposed and processes
 // datagrams before PASE/CASE authentication, so an unauthenticated flood would
 // otherwise spawn one goroutine per packet without limit and exhaust memory.
 // Legitimate operation needs only a handful of concurrent exchanges; 1024 is

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/outbox"
 )
 
 // AwaitResult is what ended an [PeerWakefulness.AwaitAwake].
@@ -26,17 +27,16 @@ const (
 	AwaitAborted
 )
 
-// PeerWakefulness is the controller's view of one LIT ICD peer for the
-// peer's lifetime on a fabric: whether it is awake — in its estimated
-// active mode, so a message reaches it now — and whether it is available —
-// not offline. Any message from the peer wakes it as a Check-In does, for
-// its ActiveModeThreshold. While the controller holds a subscription to
-// the peer, the subscription's liveness decides and the peer counts as
-// available; otherwise the peer's next Check-In is due after its active
-// mode plus IdleModeDuration, and once that passes the Check-In is missed.
-// Awake implies available. A LIT peer without observed activity starts
-// asleep and unavailable; a peer that needs no awaiting (RequiresAwait
-// false: not LIT) is always awake and available, with no timers.
+// PeerWakefulness answers two questions about a LIT ICD peer: can it be sent
+// to at this moment (Awake), and is it still there (Available)? It exists for
+// as long as the peer is on the fabric.
+//
+// Awake follows the peer's active mode as [PeerSchedule] estimates it from
+// every message received. Available turns false when the Check-In after that
+// does not come; a subscription held ([PeerWakefulness.HoldSubscription])
+// replaces that test, as such a peer reports and does not check in. A new peer
+// is neither until it is heard of. A peer that is no LIT (RequiresAwait false)
+// is always both, and no timer runs for it.
 //
 // The two deadlines come from a [PeerSchedule] fed the clock's monotonic
 // reading ([clock.MonotonicOf]), so a step of the wall clock moves neither:
@@ -73,17 +73,9 @@ type PeerWakefulness struct {
 	gen           uint64
 	observers     map[uint64]wakeObserver
 	nextObserver  uint64
-	// pending holds the changes not yet delivered, oldest first; the
-	// goroutine that set delivering drains it.
-	pending    []delivery
-	delivering bool
-}
-
-// delivery is one change's events and the observers registered when it
-// happened.
-type delivery struct {
-	evs []event
-	obs []wakeObserver
+	// outbox holds the changes not yet told, each with the observers
+	// registered when it happened.
+	outbox outbox.Queue
 }
 
 type wakeObserver struct {
@@ -109,7 +101,7 @@ func NewPeerWakefulness(c clock.Clock) *PeerWakefulness {
 	}
 }
 
-// Awake reports send-now: the peer is in its estimated active mode
+// Awake tells whether a message sent now would arrive
 // (IcdPeerWakefulness.ts:51-53).
 func (w *PeerWakefulness) Awake() bool {
 	w.mu.Lock()
@@ -143,9 +135,9 @@ func (w *PeerWakefulness) ModeSignal() <-chan struct{} {
 	return w.modeEdge
 }
 
-// AwaitAwake waits until the peer is awake, at most timeout on the
-// wakefulness's clock and until ctx ends, and reports what ended the wait
-// (IcdPeerWakefulness.ts:56-66).
+// AwaitAwake blocks a sender until the peer is reachable, for timeout at most
+// by the wakefulness's clock. The result says whether it is, or whether the
+// time or ctx ran out (IcdPeerWakefulness.ts:56-66).
 func (w *PeerWakefulness) AwaitAwake(ctx context.Context, timeout time.Duration) AwaitResult {
 	awake, next := w.AwakeSignal()
 	if awake {
@@ -180,9 +172,10 @@ func (w *PeerWakefulness) OnOperatingModeChanged(fn func(requiresAwait bool)) (u
 	return w.observe(wakeObserver{mode: fn})
 }
 
-// OnCheckInMissed registers fn for every missed Check-In of a peer the
-// controller awaits — never while subscribed, on a mode flip, on resume or
-// on teardown (IcdPeerWakefulness.ts:82-88).
+// OnCheckInMissed registers fn for the moment a peer becomes unavailable by
+// silence. Changes the controller makes itself (a mode flip, a resume, a
+// teardown) do not call it, nor does anything while a subscription is held
+// (IcdPeerWakefulness.ts:82-88).
 func (w *PeerWakefulness) OnCheckInMissed(fn func()) (unsubscribe func()) {
 	return w.observe(wakeObserver{missed: fn})
 }
@@ -200,13 +193,12 @@ func (w *PeerWakefulness) observe(o wakeObserver) func() {
 	}
 }
 
-// NextCheckInDue is the deadline of the peer's next Check-In on the wall
-// clock; ok is false when the peer needs no awaiting, while a subscription
-// is held, before any activity and once the deadline passed
+// NextCheckInDue is the time to show a user, on the wall clock. ok is false
+// whenever no Check-In is expected: for a peer that needs no awaiting or holds
+// a subscription with us, one never heard of, and one overdue
 // (IcdPeerWakefulness.ts:95-104). The deadline is kept on the monotonic
-// reading and converted at the current wall-clock offset, as matter.js's
-// IcdClient.nextExpectedCheckin exposes it: "The wakefulness runs on the
-// monotonic clock; expose the deadline on the wall clock"
+// reading and converted at the current wall-clock offset, like matter.js's
+// IcdClient.nextExpectedCheckin
 // (packages/node/src/behavior/system/icd/IcdClient.ts:83-87 at effbe2151).
 func (w *PeerWakefulness) NextCheckInDue() (time.Time, bool) {
 	w.mu.Lock()
@@ -231,9 +223,9 @@ func (w *PeerWakefulness) nextCheckInDueLocked() (time.Time, bool) {
 	return due, true
 }
 
-// NextCheckInWithin is how long a controller waits by default for the peer
-// to wake: until NextCheckInDue, but at least the longest the peer may
-// idle (IcdPeerWakefulness.ts:110-117).
+// NextCheckInWithin is the default timeout for [PeerWakefulness.AwaitAwake]:
+// long enough for one Check-In to come, and never less than an IdleWindow
+// (IcdPeerWakefulness.ts:110-117).
 func (w *PeerWakefulness) NextCheckInWithin() time.Duration {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -263,13 +255,11 @@ func (w *PeerWakefulness) SetRequiresAwait(v bool) {
 	w.deliver(w.setRequiresAwaitLocked(v))
 }
 
-// SetOperatingMode is SetRequiresAwait followed, when active is true, by
-// NoteActive — as one step: a consumer woken by ModeSignal finds the
-// activity already recorded. A live flip into LIT is proof the peer is
-// awake, and matter.js sets requiresAwait and notes the peer active with no
-// await between, so its sustained subscription re-checks awake after both
-// and recreates in-window without a not-live dip. Two calls would let a
-// recreate run between them and park on a peer it then sees asleep.
+// SetOperatingMode is SetRequiresAwait and, when active is true, NoteActive in
+// one step. A peer that reports its flip into LIT is awake at that moment.
+// matter.js makes both changes without an await in between, so its sustained
+// subscription, which the flip wakes, finds the peer awake and recreates at
+// once. With two calls here a
 // Observers get the events in matter.js's order: the flip's, the mode
 // change, then the activity's. In Go they are delivered after both
 // changes, so an observer of the mode change already reads the activity
@@ -338,9 +328,9 @@ func (w *PeerWakefulness) NoteStayActive(promised time.Duration) {
 	w.deliver(w.refreshLocked(true))
 }
 
-// HoldSubscription registers a subscription the controller holds to the
-// peer: while any is held the peer reports instead of checking in, so the
-// subscription's liveness decides availability. The release is idempotent
+// HoldSubscription tells the wakefulness of a subscription to the peer. Until
+// the last one is released no Check-In is expected, and a peer that falls
+// silent is noticed by the subscription. release may be called twice
 // (IcdPeerWakefulness.ts:168-179).
 func (w *PeerWakefulness) HoldSubscription() (release func()) {
 	w.mu.Lock()
@@ -410,10 +400,10 @@ func (w *PeerWakefulness) now() time.Time { return monotonicEpoch.Add(clock.Mono
 
 func (w *PeerWakefulness) awaitingLocked() bool { return w.requiresAwait && !w.suspended }
 
-// refreshLocked re-arms the timers from the schedule
-// (IcdPeerWakefulness.ts:221-244). reportMissed is false when awaiting
-// starts (a mode flip, a resume): a deadline that passed meanwhile makes
-// the peer unavailable without a missed Check-In.
+// refreshLocked sets state and timers anew from the schedule
+// (IcdPeerWakefulness.ts:221-244). With reportMissed false, at the start of
+// awaiting, an overdue peer becomes unavailable and OnCheckInMissed stays
+// silent: nobody was waiting when it was due.
 func (w *PeerWakefulness) refreshLocked(reportMissed bool) []event {
 	if !w.awaitingLocked() {
 		return nil
@@ -519,11 +509,10 @@ func (w *PeerWakefulness) emitAvailableLocked(v bool) event {
 }
 
 // deliver releases the lock the caller holds and runs the callbacks of evs
-// — after those of every earlier change. The changes queue under the lock
-// in the order they happened; one goroutine at a time drains the queue
-// outside it, so two concurrent changes cannot reach an observer in the
-// opposite order, and a callback that changes the state again queues its
-// change behind its own instead of waiting for itself.
+// — after those of every earlier change, in the order the changes happened;
+// a callback that changes the state again has its change told behind its
+// own. A callback that panics keeps the rest of its change from being told;
+// the next change's delivery tells what waited behind it.
 func (w *PeerWakefulness) deliver(evs []event) {
 	if len(evs) == 0 {
 		w.mu.Unlock()
@@ -534,45 +523,16 @@ func (w *PeerWakefulness) deliver(evs []event) {
 	for i, id := range ids {
 		obs[i] = w.observers[id]
 	}
-	w.pending = append(w.pending, delivery{evs: evs, obs: obs})
-	if w.delivering {
-		w.mu.Unlock()
-		return
-	}
-	w.delivering = true
-	for len(w.pending) > 0 {
-		d := w.pending[0]
-		w.pending[0] = delivery{}
-		w.pending = w.pending[1:]
-		w.mu.Unlock()
-		w.runDelivery(d)
-		w.mu.Lock()
-	}
-	w.pending = nil
-	w.delivering = false
+	w.outbox.Add(func() { runCallbacks(evs, obs) })
 	w.mu.Unlock()
+	w.outbox.Deliver(false)
 }
 
-// runDelivery runs one change's callbacks outside the lock. A callback
-// that panics ends the drain: the panic goes on up the draining goroutine,
-// and the next change's deliver drains what is left.
-func (w *PeerWakefulness) runDelivery(d delivery) {
-	ok := false
-	defer func() {
-		if !ok {
-			w.mu.Lock()
-			w.delivering = false
-			w.mu.Unlock()
-		}
-	}()
-	runCallbacks(d)
-	ok = true
-}
-
-// runCallbacks runs d's callbacks in order: per event, every observer.
-func runCallbacks(d delivery) {
-	for _, e := range d.evs {
-		for _, o := range d.obs {
+// runCallbacks runs one change's callbacks in order: per event, every
+// observer.
+func runCallbacks(evs []event, obs []wakeObserver) {
+	for _, e := range evs {
+		for _, o := range obs {
 			switch {
 			case e.kind == 0 && o.awake != nil:
 				o.awake(e.value)

@@ -83,7 +83,7 @@ func (r *holdChangeRecorder) attrs(origin contract.Origin) []datatype.AttributeI
 // temperatureSetpointHoldDuration to null when the hold is present
 // (ThermostatServer.ts:851-855), and ValidatedElements.ts:252 counts a
 // defined state as implemented. SetpointHoldExpiryTimestamp is not
-// served (left unset, :372-379); with the running
+// served (left unset, ThermostatServer.ts:858-866); with the running
 // state ThermostatRunningState.
 func TestTemperatureSetpointHoldServedOnRequest(t *testing.T) {
 	t.Parallel()

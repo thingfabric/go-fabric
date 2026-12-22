@@ -1414,7 +1414,7 @@ The camera accepted the session but did not send its offer or answer in time.
 
 ### `camera-signal-refused` {#camera-signal-refused}
 
-This controller refused a signal of the camera for a session it does not hold.
+This controller does not know the session of a signal the camera sent, and refused it.
 
 - Constant: `CodeCameraSignalRefused` ([`diagreport/code_camera.go`](../../diagreport/code_camera.go))
 - Reported in: [`camera`](#kind-camera) (diagnosis)
@@ -1485,7 +1485,7 @@ The application stopped reading the session's signals, so the session was ended.
 
 ### `camera-not-supported` {#camera-not-supported}
 
-The endpoint does not support camera streaming.
+The endpoint lacks a cluster camera streaming needs.
 
 - Constant: `CodeCameraNotSupported` ([`diagreport/code_camera.go`](../../diagreport/code_camera.go))
 - Reported in: [`camera`](#kind-camera) (diagnosis)

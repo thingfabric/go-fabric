@@ -27,7 +27,8 @@ func TestBtpCodecDecodeHandshakeRequest(t *testing.T) {
 }
 
 func TestBtpCodecDecodeHandshakeRequestMultipleVersions(t *testing.T) {
-	// Even version index in the low nibble, odd in the high: [4,5,6] => 54 06 00 00.
+	// Versions 4, 5, 6 are the bytes 54 06, a nibble each and the low one
+	// first.
 	got, err := DecodeHandshakeRequest(unhex(t, "656c54060000b90006"))
 	if err != nil {
 		t.Fatal(err)
@@ -132,13 +133,13 @@ func wantProtocolError(t *testing.T, err error, msg string) {
 
 func TestBtpCodecErrors(t *testing.T) {
 	_, err := DecodeHandshakeRequest(unhex(t, "0d6c04000000b90006"))
-	wantProtocolError(t, err, "Header for expected BTP Handshake Request is incorrect.")
+	wantProtocolError(t, err, "not a BTP handshake, by its flags")
 	_, err = DecodeHandshakeRequest(unhex(t, "656d04000000b90006"))
-	wantProtocolError(t, err, "Management Opcode for BTP Handshake Request is incorrect.")
+	wantProtocolError(t, err, "not a BTP handshake, by its opcode")
 	_, err = DecodeHandshakeRequest(unhex(t, "656c00000000b90006"))
 	wantProtocolError(t, err, "No valid version provided.")
 	_, err = DecodePacket(unhex(t, "65000044"+"00"+btpVectorPayload))
-	wantProtocolError(t, err, "Management Opcode for BTPHandshake Request is not expected")
+	wantProtocolError(t, err, "a BTP handshake inside a session")
 
 	payload := unhex(t, btpVectorPayload)
 	// matter.js's DECODED_PACKET_4 sets ackNumber 15231, which no uint8
@@ -149,23 +150,23 @@ func TestBtpCodecErrors(t *testing.T) {
 	}{
 		{
 			Packet{Header: Header{IsEndingSegment: true, IsBeginningSegment: true}, Payload: Payload{AckNumber: u8(0x7f), SegmentPayload: payload}},
-			"Ack number shouldn't be set because header flag is not set.",
+			"an ack number without its header flag",
 		},
 		{
 			Packet{Header: Header{HasAckNumber: true, IsEndingSegment: true, IsBeginningSegment: true}, Payload: Payload{SegmentPayload: payload}},
-			"Ack number needs to be set because header flag is set.",
+			"the ack flag without an ack number",
 		},
 		{
 			Packet{Header: Header{IsEndingSegment: true, IsContinuingSegment: true}, Payload: Payload{MessageLength: u16(0x44), SegmentPayload: payload}},
-			"Message length shouldn't be set because the package is not a beginning segment.",
+			"a message length outside the beginning segment",
 		},
 		{
 			Packet{Header: Header{IsEndingSegment: true, IsBeginningSegment: true}, Payload: Payload{SegmentPayload: payload}},
-			"Message length needs to be set because packet is a beginning segment.",
+			"a beginning segment without the message length",
 		},
 		{
 			Packet{Header: Header{HasManagementOpcode: true, IsEndingSegment: true, IsBeginningSegment: true}, Payload: Payload{SegmentPayload: payload}},
-			"Please use the specific methods to encode a Handshake packet",
+			"a handshake is not encoded as a data packet",
 		},
 	}
 	for _, c := range encodeCases {
@@ -177,11 +178,11 @@ func TestBtpCodecErrors(t *testing.T) {
 // The refusals of BtpCodec.ts:156-167 the matter.js test does not reach.
 func TestBtpCodecFlagConsistency(t *testing.T) {
 	_, err := EncodePacket(Packet{Header: Header{IsBeginningSegment: true, IsContinuingSegment: true}, Payload: Payload{MessageLength: u16(1), SegmentPayload: []byte{1}}})
-	wantProtocolError(t, err, "Beginning and continuing segment flags can't be set at the same time.")
+	wantProtocolError(t, err, "a segment both beginning and continuing")
 	_, err = EncodePacket(Packet{Header: Header{IsEndingSegment: true}, Payload: Payload{SegmentPayload: []byte{1}}})
-	wantProtocolError(t, err, "Ending segment flag can't be set without continuing segment flag.")
+	wantProtocolError(t, err, "an ending segment that neither begins nor continues")
 	_, err = EncodePacket(Packet{Header: Header{IsContinuingSegment: true}})
-	wantProtocolError(t, err, "Payload needs to be set because header flag indicates a message with payload.")
+	wantProtocolError(t, err, "a segment without a payload")
 }
 
 func TestBtpCodecTruncated(t *testing.T) {

@@ -36,10 +36,9 @@ func MonitoredSubjectCovered(monitoredSubject uint64, subjects []SubscriptionSub
 	})
 }
 
-// SubscriptionSubjects is the device's view of the CASE sessions on one
-// fabric that hold an active subscription — matter.js's
-// activeSubscriptionSubjects (IcdCheckInSuppression.ts:39-53) over its
-// session manager. A closing session is left out by the implementation, so
-// it cannot suppress a Check-In the client needs. The bridge implements it
-// over its subscription manager.
+// SubscriptionSubjects lists who has an active subscription on the fabric, by
+// the CASE sessions — matter.js's activeSubscriptionSubjects
+// (IcdCheckInSuppression.ts:39-53) over its session manager. An implementation
+// has to leave out a session that is closing: its client is about to need the
+// Check-In. The bridge implements it over its subscription manager.
 type SubscriptionSubjects func(fabricIndex datatype.FabricIndex) []SubscriptionSubject
