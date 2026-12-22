@@ -735,7 +735,7 @@ client/discovery/scanner_parity_matterjs_test.go	08c2119e934a	0
 client/discovery/scanner_ptr_bound_test.go	e757597cca6f	0
 client/discovery/scanner_test.go	2223ab0accaf	0
 client/discovery/scanner_txt_update_test.go	03b379977bf9	0
-client/discovery/seam_test.go	8abb2edadb58	0
+client/discovery/seam_test.go	d8f07217e702	0
 client/discovery/service.go	b5b960dea9b5	0
 client/discovery/service_targets_bound_test.go	4d9769ca82d3	0
 client/discovery/service_test.go	179e6115b19e	0
@@ -747,7 +747,7 @@ client/discovery/session_race_test.go	839df13572f1	0
 client/discovery/solicitor.go	b474ecc9ef5b	0
 client/discovery/solicitor_test.go	2786b3aece0f	0
 client/discovery/srv_target_test.go	cbbd22314134	0
-client/discovery/status.go	3fd14a716f46	0
+client/discovery/status.go	e20a4773a33a	0
 client/discovery/status_test.go	bc529e0a3b33	0
 client/discovery/status_w2b5_test.go	5cb809264c57	0
 client/discovery/turn.go	d05209b83062	0
@@ -5475,7 +5475,7 @@ notes/handover.md	08178b16299f	0
 notes/manual-test-plan-0.4.0.md	bb4960bca0ee	0
 notes/manual-test-plan-m7-ble-wifi.md	1fe755b45f08	0
 notes/manual-test-plan-mdns-responder.md	bde5ce3e18e7	0
-notes/parity/by_design.md	e3df01b1d915	1
+notes/parity/by_design.md	d7981634afd1	1
 notes/parity/controller_profiles.md	d1ff0fe3cab6	0
 notes/parity/matter/README.md	fa94525f14cf	0
 notes/parity/matter/extract-conformance-cases.js	a134a656997a	0
@@ -5490,7 +5490,7 @@ notes/parity/matter/generate-session-params-fixtures.ts	1ff8853e1604	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	b621821c1452	0
 notes/parity/matter_behaviour_findings.md	d5195a0267be	0
 notes/parity/matter_behaviour_findings_closed.md	828765cc4184	0
-notes/parity/matterjs_tests.md	a11ec31d4f17	0
+notes/parity/matterjs_tests.md	66937d92be39	0
 notes/parity/matterjsserver_tests.md	b1a27d451e6e	0
 notes/parity/pin-lifts.md	5ced27edb391	0
 notes/parity/sweeps/2026-10-f07365a8-85cf6647.md	041ada25ffbf	0
@@ -5757,7 +5757,7 @@ script/citecheck/order_test.go	5185f56e653e	0
 script/citecheck/registers.go	0c38f26fe75e	0
 script/citecheck/testdata/expect.json	4e98d1048174	0
 script/citecheck/testdata/sample.go.txt	ca6f5f7e849c	0
-script/closecheck/closecheck_test.go	497249f9cca9	0
+script/closecheck/closecheck_test.go	95cf4c5d40a0	0
 script/closecheck/testdata/fixture/fixture.go	7bc51bd059de	0
 script/clustergen/base_types_test.go	8974155bfc11	0
 script/clustergen/bound_runtime_test.go	497933674ff1	0
@@ -5970,7 +5970,7 @@ script/testparity/matterjs_tests.json	b5c7924eb262	0
 script/testparity/matterjsserver_register.json	8aac85b88d09	0
 script/testparity/matterjsserver_tests.json	8d58b31fb195	0
 script/testparity/register.go	32d4452ea339	0
-script/testparity/register.json	a0f8a87758a8	0
+script/testparity/register.json	ffe7d266d81b	0
 script/testparity/register_test.go	24c19e251c46	0
 script/testparity/render.go	8c7d58581c15	0
 script/testquality/testquality_test.go	55baa294ef0a	0

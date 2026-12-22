@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12509,
+  "entry_points": 12511,
   "initializers": 421,
   "entry_packages": [
     ".",
@@ -337,9 +337,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29736,
+    "total_exported": 29738,
     "reachable": 22804,
-    "whitelisted": 6914,
+    "whitelisted": 6916,
     "unreachable": 18
   },
   "by_package": [
@@ -11150,14 +11150,28 @@
       "identifier": "TestSeam_ClosedCacheRunsNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/seam_test.go",
-      "line": 83
+      "line": 85
     },
     {
       "package": "client/discovery",
       "identifier": "TestSeam_FollowUpsOfATurn",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/seam_test.go",
-      "line": 98
+      "line": 100
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestSeam_StreamThatFindsTheCacheClosed",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/seam_test.go",
+      "line": 161
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestSeam_TimerStoppedWhileItWaits",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/seam_test.go",
+      "line": 136
     },
     {
       "package": "client/discovery",
