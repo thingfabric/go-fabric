@@ -28,6 +28,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
@@ -314,13 +315,19 @@ func (s *dclCertSvcSaves) saves() int {
 // await construction: the store over f, a fake clock and opts.
 func dclCertSvcOpen(t *testing.T, f *dclCertSvcFetch, opts CertificateOptions) *CertificateStore {
 	t.Helper()
+	return dclCertSvcOpenChecking(t, f, opts, attestation.VerifyCDSignerCertificate)
+}
+
+// dclCertSvcOpenChecking is dclCertSvcOpen with the check of the CD signers.
+func dclCertSvcOpenChecking(t *testing.T, f *dclCertSvcFetch, opts CertificateOptions, verify cdSignerCheck) *CertificateStore {
+	t.Helper()
 	if opts.Client == nil && f != nil {
 		opts.Client = f.client()
 	}
 	if opts.Clock == nil {
 		opts.Clock = newManualClock()
 	}
-	s, err := OpenCertificateStore(context.Background(), opts)
+	s, err := openCertificateStore(context.Background(), opts, verify)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -341,10 +348,11 @@ func dclCertSvcCorrupt(s *CertificateStore, skid string) []byte {
 	return corrupt
 }
 
-func dclCertSvcBool(b bool) *bool { return &b }
-
 func dclCertSvcConsider(b bool) GetCertificateOptions {
-	return GetCertificateOptions{ConsiderTestCertificates: dclCertSvcBool(b)}
+	if b {
+		return GetCertificateOptions{TestCertificates: TestCertificatesAccepted}
+	}
+	return GetCertificateOptions{TestCertificates: TestCertificatesRefused}
 }
 
 func dclCertSvcMustCert(t *testing.T, s *CertificateStore, skid string) CertificateMetadata {
@@ -1158,9 +1166,10 @@ func TestDclCertificateServiceLookupCdSigner(t *testing.T) {
 	})
 	t.Run("a CSA-issued signer that is not built in: trusts it from the DCL, stores it, and then finds it without asking again", func(t *testing.T) {
 		t.Parallel()
-		f, s := online(t)
 		future := csaFutureSigner(t)
-		standInCSA(s, future)
+		f := &dclCertSvcFetch{}
+		f.addMocks("")
+		s := dclCertSvcOpenChecking(t, f, CertificateOptions{}, standInCSA(future))
 		skidAnswer(f, futureSKID, secattestation.TestPAAFFF1Cert, future.der)
 		k, ok := s.CDSigner(context.Background(), future.skid())
 		if !ok || !k.Equal(key001.cert.PublicKey) {
@@ -1175,9 +1184,10 @@ func TestDclCertificateServiceLookupCdSigner(t *testing.T) {
 	})
 	t.Run("a CSA-issued signer that is not built in: replaces a stored certificate that does not verify once the DCL answers with one that does", func(t *testing.T) {
 		t.Parallel()
-		f, s := online(t)
 		future := csaFutureSigner(t)
-		standInCSA(s, future)
+		f := &dclCertSvcFetch{}
+		f.addMocks("")
+		s := dclCertSvcOpenChecking(t, f, CertificateOptions{}, standInCSA(future))
 		// A stored CD signer under the key identifier that does not verify.
 		s.storeCertificate(futureSKID, secattestation.TestPAAFFF1Cert, CertificateMetadata{SubjectKeyID: futureSKID, Kind: KindCDSigner}, false)
 		skidAnswer(f, futureSKID, future.der)
@@ -1447,7 +1457,7 @@ func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 	}
 	// open is openServiceAfterSeed (DclCertificateServiceTest.ts:2248-2262 at
 	// effbe2151): empty ledgers.
-	open := func(t *testing.T, store dcl.Store, fetchTest bool, accept *bool) *CertificateStore {
+	open := func(t *testing.T, store dcl.Store, fetchTest bool, accept TestCertificates) *CertificateStore {
 		t.Helper()
 		f := &dclCertSvcFetch{}
 		f.add(dclCertSvcProdHost+dclCertSvcRootListPath, dclCertSvcRootList())
@@ -1458,12 +1468,12 @@ func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 		if store == nil {
 			store = &dcl.MemoryStore{}
 		}
-		return dclCertSvcOpen(t, f, CertificateOptions{Store: store, FetchTestCertificates: fetchTest, FetchGitHubCertificates: fetchTest, AcceptTestCertificates: accept})
+		return dclCertSvcOpen(t, f, CertificateOptions{Store: store, FetchTestCertificates: fetchTest, FetchGitHubCertificates: fetchTest, TestCertificates: accept})
 	}
 	none := GetCertificateOptions{}
 	t.Run("hides cached test certificates from getCertificate when fetchTestCertificates is disabled", func(t *testing.T) {
 		t.Parallel()
-		s := open(t, seed(t), false, nil)
+		s := open(t, seed(t), false, TestCertificatesDefault)
 		for _, skid := range []string{dclCertSvcNoVIDSKID, dclCertSvcFFF1SKID} {
 			if _, ok := s.Certificate(skid, none); ok {
 				t.Fatalf("%s visible", skid)
@@ -1475,7 +1485,7 @@ func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 	})
 	t.Run("returns cached test certificates again when fetchTestCertificates is re-enabled", func(t *testing.T) {
 		t.Parallel()
-		s := open(t, seed(t), true, nil)
+		s := open(t, seed(t), true, TestCertificatesDefault)
 		for _, skid := range []string{dclCertSvcNoVIDSKID, dclCertSvcFFF1SKID} {
 			if p, ok := dclCertSvcIsProduction(s, skid, none); !ok || p {
 				t.Fatalf("%s: production %v found %v", skid, p, ok)
@@ -1484,7 +1494,7 @@ func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 	})
 	t.Run("rejects DER/PEM lookups for hidden test certificates", func(t *testing.T) {
 		t.Parallel()
-		s := open(t, seed(t), false, nil)
+		s := open(t, seed(t), false, TestCertificatesDefault)
 		if _, err := s.CertificateDER(ctx, dclCertSvcNoVIDSKID, none); !errors.Is(err, ErrCertificateNotFound) {
 			t.Fatalf("DER: %v", err)
 		}
@@ -1507,7 +1517,7 @@ func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 	// The nested group considerTestCertificates per-call override.
 	t.Run("returns cached test certificate when override is true and fetchTestCertificates is disabled", func(t *testing.T) {
 		t.Parallel()
-		s := open(t, seed(t), false, nil)
+		s := open(t, seed(t), false, TestCertificatesDefault)
 		if _, ok := s.Certificate(dclCertSvcNoVIDSKID, none); ok {
 			t.Fatal("visible without the override")
 		}
@@ -1517,7 +1527,7 @@ func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 	})
 	t.Run("filters cached test certificate when override is false even if fetchTestCertificates is enabled", func(t *testing.T) {
 		t.Parallel()
-		s := open(t, seed(t), true, nil)
+		s := open(t, seed(t), true, TestCertificatesDefault)
 		if _, ok := s.Certificate(dclCertSvcNoVIDSKID, none); !ok {
 			t.Fatal("hidden without the override")
 		}
@@ -1527,7 +1537,7 @@ func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 	})
 	t.Run("getCertificateAsDer returns DER when override is true", func(t *testing.T) {
 		t.Parallel()
-		s := open(t, seed(t), false, nil)
+		s := open(t, seed(t), false, TestCertificatesDefault)
 		if _, err := s.CertificateDER(ctx, dclCertSvcNoVIDSKID, none); !errors.Is(err, ErrCertificateNotFound) {
 			t.Fatalf("without the override: %v", err)
 		}
@@ -1538,14 +1548,14 @@ func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 	})
 	t.Run("getCertificateAsDer throws when explicit override is false even if fetchTestCertificates is on", func(t *testing.T) {
 		t.Parallel()
-		s := open(t, seed(t), true, nil)
+		s := open(t, seed(t), true, TestCertificatesDefault)
 		if _, err := s.CertificateDER(ctx, dclCertSvcNoVIDSKID, dclCertSvcConsider(false)); !errors.Is(err, ErrCertificateNotFound) {
 			t.Fatalf("%v", err)
 		}
 	})
 	t.Run("getCertificateAsPem returns PEM when override is true", func(t *testing.T) {
 		t.Parallel()
-		s := open(t, seed(t), false, nil)
+		s := open(t, seed(t), false, TestCertificatesDefault)
 		if _, err := s.CertificatePEM(dclCertSvcNoVIDSKID, none); !errors.Is(err, ErrCertificateNotFound) {
 			t.Fatalf("without the override: %v", err)
 		}
@@ -1556,7 +1566,7 @@ func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 	})
 	t.Run("getOrFetchCertificate respects the considerTestCertificates override on local hits", func(t *testing.T) {
 		t.Parallel()
-		s := open(t, seed(t), false, nil)
+		s := open(t, seed(t), false, TestCertificatesDefault)
 		if _, ok := found(s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{})); ok {
 			t.Fatal("visible without the override")
 		}
@@ -1575,11 +1585,10 @@ func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 		if _, ok := s.Certificate(dclCertSvcNoVIDSKID, dclCertSvcConsider(true)); ok {
 			t.Fatal("held before the fetch")
 		}
-		test := dclCertSvcBool(false)
-		if _, ok := found(s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{IsProduction: test})); ok {
+		if _, ok := found(s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{TestLedger: true})); ok {
 			t.Fatal("a fetched test certificate passed the policy")
 		}
-		m, ok := found(s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{IsProduction: test, GetCertificateOptions: dclCertSvcConsider(true)}))
+		m, ok := found(s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{TestLedger: true, GetCertificateOptions: dclCertSvcConsider(true)}))
 		if !ok || m.IsProduction {
 			t.Fatalf("%+v %v", m, ok)
 		}
@@ -1588,19 +1597,19 @@ func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 	// The nested group acceptTestCertificates trust policy.
 	t.Run("defaults acceptsTestCertificates to false when neither flag is set", func(t *testing.T) {
 		t.Parallel()
-		if open(t, nil, false, nil).AcceptsTestCertificates() {
+		if open(t, nil, false, TestCertificatesDefault).AcceptsTestCertificates() {
 			t.Fatal("accepts")
 		}
 	})
 	t.Run("defaults acceptsTestCertificates to fetchTestCertificates when only fetch is set", func(t *testing.T) {
 		t.Parallel()
-		if !open(t, nil, true, nil).AcceptsTestCertificates() {
+		if !open(t, nil, true, TestCertificatesDefault).AcceptsTestCertificates() {
 			t.Fatal("does not accept")
 		}
 	})
 	t.Run("accepts (and makes visible) test certificates without fetching them", func(t *testing.T) {
 		t.Parallel()
-		s := open(t, seed(t), false, dclCertSvcBool(true))
+		s := open(t, seed(t), false, TestCertificatesAccepted)
 		if !s.AcceptsTestCertificates() {
 			t.Fatal("does not accept")
 		}
@@ -1612,7 +1621,7 @@ func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 	})
 	t.Run("fetches but does not accept test certificates when acceptTestCertificates is false", func(t *testing.T) {
 		t.Parallel()
-		s := open(t, seed(t), true, dclCertSvcBool(false))
+		s := open(t, seed(t), true, TestCertificatesRefused)
 		if s.AcceptsTestCertificates() {
 			t.Fatal("accepts")
 		}
