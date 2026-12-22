@@ -204,7 +204,7 @@
     },
     {
       "file": "cluster/jointfabric/datastore_ops.go",
-      "line": 1049,
+      "line": 1066,
       "citation": "StatusCode.cpp:41-62",
       "kind": "ambiguous",
       "candidates": 2
@@ -409,7 +409,7 @@
     },
     {
       "file": "node/tls.go",
-      "line": 30,
+      "line": 31,
       "citation": "push-av-stream-transport-server/push-av-stream-transport-server/CodegenIntegration.cpp:124",
       "kind": "file not found"
     },
@@ -1499,7 +1499,7 @@
     {
       "file": "node/tls.go",
       "tree": "connectedhomeip",
-      "line": 25,
+      "line": 26,
       "citation": "examples/all-clusters-app/all-clusters-common/src/tls-certificate-management-instance.cpp:261",
       "resolved": "examples/all-clusters-app/all-clusters-common/src/tls-certificate-management-instance.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

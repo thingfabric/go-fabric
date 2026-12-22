@@ -26,7 +26,7 @@
 AGENTS.md	6d2cfe1d4804	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	056942cad2ee	0
+CHANGELOG.md	d092791f8d9a	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
@@ -1085,8 +1085,8 @@ cluster/camera/provider_peer_test.go	3d41750ffb31	0
 cluster/camera/provider_rules_test.go	6b5b77f381da	0
 cluster/camera/publish_test.go	edeced5e9298	0
 cluster/camera/push_commit_test.go	a7f0091f27b4	0
-cluster/camera/push_reference_test.go	b0d00b61974d	0
-cluster/camera/pushtransport.go	028ba79e4a6d	0
+cluster/camera/push_reference_test.go	f31cf2f0fc68	0
+cluster/camera/pushtransport.go	94a415cb6f62	0
 cluster/camera/pushtransport_cert_test.go	e93703605185	0
 cluster/camera/pushtransport_chip_test.go	4d351be52d34	0
 cluster/camera/pushtransport_rules_test.go	4972163930fe	0
@@ -1629,12 +1629,13 @@ cluster/jointfabric/datastore_commands.go	6e4e3dd55242	0
 cluster/jointfabric/datastore_endpoint_sync_test.go	744141cae5cb	0
 cluster/jointfabric/datastore_entries.go	6df4d34d23a5	0
 cluster/jointfabric/datastore_hostcall_test.go	c0440b7ce1da	0
-cluster/jointfabric/datastore_ops.go	df9908a60a4b	0
+cluster/jointfabric/datastore_ops.go	0f91dda9609b	0
 cluster/jointfabric/datastore_queue.go	5a0b9617ea61	0
-cluster/jointfabric/datastore_refresh.go	a399bf9c3eb1	0
+cluster/jointfabric/datastore_refresh.go	b7683a14acf0	0
 cluster/jointfabric/datastore_refresh_push_test.go	a63773809904	0
 cluster/jointfabric/datastore_rules_test.go	74ae6851c1e8	0
-cluster/jointfabric/datastore_sync_chip_test.go	d03b13346d58	0
+cluster/jointfabric/datastore_shared_keyset_test.go	f03d9b0207af	0
+cluster/jointfabric/datastore_sync_chip_test.go	c090f2e8f1cd	0
 cluster/jointfabric/doc.go	2a8868034cf2	0
 cluster/jointfabric/endpointlist_bound_test.go	99b33a239c6d	0
 cluster/jointfabric/helpers_test.go	18bc910fb0a3	0
@@ -2271,7 +2272,7 @@ cluster/spec/pumpconfigurationandcontrol/definition_gen_test.go	601aba139fe5	0
 cluster/spec/pumpconfigurationandcontrol/server_gen.go	fe0226d4d239	0
 cluster/spec/pushavstreamtransport/definition_gen.go	7d783a7e7282	0
 cluster/spec/pushavstreamtransport/definition_gen_test.go	68ab6b8d5846	0
-cluster/spec/pushavstreamtransport/server_gen.go	6fd99d5d8c79	0
+cluster/spec/pushavstreamtransport/server_gen.go	94a88b0150df	0
 cluster/spec/radonconcentrationmeasurement/definition_gen.go	c333a74c4152	0
 cluster/spec/radonconcentrationmeasurement/definition_gen_test.go	6550ee0a557e	0
 cluster/spec/radonconcentrationmeasurement/server_gen.go	16378e9bb0e4	0
@@ -2625,7 +2626,7 @@ cluster/threadbr/threadbr_wire_test.go	84f45c673d6e	0
 cluster/tls/certificates.go	38ba2edb2c35	0
 cluster/tls/certificates_chip_test.go	9b5bdd06f714	0
 cluster/tls/certificates_large_message_test.go	4c84a49b58d9	0
-cluster/tls/client.go	d158211f5fa7	0
+cluster/tls/client.go	90d9c3b758b6	0
 cluster/tls/client_chip_test.go	591e3ff93089	0
 cluster/tls/doc.go	e61e4275a21c	0
 cluster/tls/ids.go	ee9e79e590b3	0
@@ -2635,7 +2636,7 @@ cluster/tls/persist_validate_test.go	1087e3f89b34	0
 cluster/tls/reentry_test.go	c5e76b3a13cd	0
 cluster/tls/tls_concurrency_test.go	5f29e33b02f1	0
 cluster/tls/tls_fuzz_test.go	0e5e485856cb	0
-cluster/tls/tls_rules_test.go	ab03b7291a6f	0
+cluster/tls/tls_rules_test.go	1374e0a05303	0
 cluster/transition/cancelat_test.go	8048ecf9fbc7	0
 cluster/transition/ends_parity_matterjs_test.go	ac7aa3b42a45	0
 cluster/transition/ratefrom_test.go	667d1df2b053	0
@@ -3742,7 +3743,7 @@ docs/getting-started/controller.md	63b78a088616	0
 docs/getting-started/device.md	d6a52ba30f48	0
 docs/guides/advanced-seams.md	7b8df44dfddb	0
 docs/guides/ble-proxies.md	5bfaee44997e	0
-docs/guides/camera.md	7f98c34c8cbb	0
+docs/guides/camera.md	09c93a864a6d	0
 docs/guides/concurrency.md	627ca337d39d	0
 docs/guides/diagnostic-reports.md	b4e1b12d59c7	0
 docs/guides/embed-in-a-daemon.md	46d7265b4c80	0
@@ -3757,7 +3758,7 @@ docs/guides/network-infrastructure.md	fd6571c96f27	0
 docs/guides/observability.md	928f21dc38bf	0
 docs/guides/operations.md	4d350cb40913	0
 docs/guides/persistence.md	2a9225a64397	0
-docs/guides/ports.md	0a7993de6bda	0
+docs/guides/ports.md	57bcbacf7872	0
 docs/guides/sensing.md	11d191694154	0
 docs/guides/testing-in-process.md	ef2b23916520	0
 docs/guides/thermostat.md	67c36626022c	0
@@ -5071,8 +5072,8 @@ node/time_format_config_test.go	948a002ccb82	0
 node/time_peer_reader.go	e8566f674dc3	0
 node/time_synchronization_client_wire_test.go	3147f91a7823	0
 node/time_synchronization_wire_test.go	e7ef95708fda	0
-node/tls.go	5eee9c4f6506	0
-node/tls_test.go	796de0289006	0
+node/tls.go	b91229e3b8b5	0
+node/tls_test.go	f7ff97526578	0
 node/topology_tags_internal_test.go	ef5539566f12	0
 node/tracing.go	a51f0d647ddb	0
 node/tracing/logtrace/logtrace.go	ce3f9f4d59be	0
@@ -5451,9 +5452,9 @@ notes/briefs/review-2026-11-w5.md	63c2d752c7be	0
 notes/briefs/review-2026-11-w6.md	b8e74e4b6d14	0
 notes/handover.md	e4ec2d29db0e	0
 notes/manual-test-plan-0.4.0.md	bb4960bca0ee	0
-notes/manual-test-plan-m7-ble-wifi.md	55a37d917f3d	0
+notes/manual-test-plan-m7-ble-wifi.md	1fe755b45f08	0
 notes/manual-test-plan-mdns-responder.md	bde5ce3e18e7	0
-notes/parity/by_design.md	8c1c4cd1d579	1
+notes/parity/by_design.md	8679c8aaefe6	1
 notes/parity/controller_profiles.md	d1ff0fe3cab6	0
 notes/parity/matter/README.md	fa94525f14cf	0
 notes/parity/matter/extract-conformance-cases.js	a134a656997a	0
@@ -5466,7 +5467,7 @@ notes/parity/matter/generate-im-wire-fixtures.ts	78f99aa51efe	0
 notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	1ff8853e1604	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	b621821c1452	0
-notes/parity/matter_behaviour_findings.md	0a9c294c5769	0
+notes/parity/matter_behaviour_findings.md	d5195a0267be	0
 notes/parity/matter_behaviour_findings_closed.md	cb789313cff3	0
 notes/parity/matterjs_tests.md	499f2f2b1836	0
 notes/parity/matterjsserver_tests.md	b1a27d451e6e	0
@@ -5718,7 +5719,7 @@ script/ble-virtual/package-lock.json	722e8c0b0989	0
 script/ble-virtual/package.json	4bfdc8fb8b55	0
 script/ble-virtual/peripheral.mjs	fcc29363ebdf	0
 script/chiptool-setup.sh	e0d200bb6065	0
-script/citecheck/bare.json	4e7a7993a1ed	0
+script/citecheck/bare.json	2c78bbb9fca9	0
 script/citecheck/barecheck.go	f0ef90a6c073	0
 script/citecheck/check.go	066266486b0f	0
 script/citecheck/chipcheck.go	f6e09f18579d	0
@@ -5756,7 +5757,7 @@ script/clustergen/module_datatypes_test.go	c9aa6d97713e	0
 script/clustergen/names.go	4e0496dcfd65	0
 script/clustergen/nullable_struct_default_p10_test.go	2ca05ab97342	0
 script/clustergen/port_types_test.go	419cdceadbbe	0
-script/clustergen/ports_camera.go	d991956ba789	0
+script/clustergen/ports_camera.go	3e4367bf8533	0
 script/clustergen/ports_device.go	65f95340d65e	0
 script/clustergen/ports_jointfabric.go	e8bd1dbdb2b2	0
 script/clustergen/ports_media.go	5451b0884492	0
