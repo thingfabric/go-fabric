@@ -212,7 +212,7 @@ func EmitLeave(r *Registry, n *Node, fabricIndex datatype.FabricIndex) {
 func HoldsDefaultSubscription(n *Node) bool {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
-	return n.subOwner != nil
+	return n.defaultSub != nil
 }
 
 // Started reports whether n is started.
@@ -293,24 +293,7 @@ func OnRegisterChecked(c *ICDClient, fn func()) {
 func DefaultSubscriptionLatched(n *Node) bool {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
-	return n.subLatched
-}
-
-// OnAdoptAnnouncing sets the test seam adoptDefaultSubscription calls
-// between adopting a subscription that latched true and announcing it.
-func OnAdoptAnnouncing(n *Node, fn func()) {
-	n.mu.Lock()
-	n.adoptAnnouncing = fn
-	n.mu.Unlock()
-}
-
-// OnSubOwnerLocking sets the test seam an ender (Stop,
-// endDefaultSubscription) calls before it takes the current default
-// subscription owner's announce lock.
-func OnSubOwnerLocking(n *Node, fn func()) {
-	n.mu.Lock()
-	n.subOwnerLocking = fn
-	n.mu.Unlock()
+	return n.defaultSub != nil && n.defaultSub.sub == nil && n.defaultSub.active
 }
 
 // AwaitICDCommit waits until the registration commit in flight on c, if

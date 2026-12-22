@@ -101,21 +101,14 @@ type Node struct {
 	erased bool
 	// newlyCommissioned is Internal.isNewlyCommissioned (NetworkClient.ts:570-576).
 	newlyCommissioned bool
-	// sub is the default subscription, activeSubscription (:380-382).
-	sub *Subscription
-	// subOwner names the default subscription being established or held —
-	// matter.js internal.subscriptionOwner (NetworkClient.ts:165-167,
-	// :207, :245): its callbacks and event emits act only while it is
-	// current, so a replaced or ended one never acts for its successor.
-	subOwner *subscriptionOwner
-	// subReported is the subscription status last announced for the
-	// current default subscription — subscriptionActive as
-	// #endDefaultSubscription reads it (NetworkClient.ts:243-252 at effbe2151).
-	subReported bool
-	// subLatched is the last ActiveChanged of the current owner's
-	// subscription before adoption, announced at adoption
-	// (adoptDefaultSubscription); reset wherever subOwner is cleared.
-	subLatched bool
+	// defaultSub is the default subscription being established or held, nil
+	// for none — matter.js internal.subscriptionOwner and
+	// activeSubscription (NetworkClient.ts:165-167, :207, :245, :380-382).
+	defaultSub *defaultSub
+	// statuses carries the announcements of the default subscription's
+	// status, each added under mu with the change it tells: they are told
+	// in the order the status changed, whichever goroutine changed it.
+	statuses outbox.Queue
 	// likelyOffline is the latch of NetworkClient.ts:404-407 at effbe2151.
 	likelyOffline bool
 	seeded        bool
@@ -126,13 +119,6 @@ type Node struct {
 	stopObserve     func()
 	warned          map[[2]uint64]bool
 	warnedFull      bool // warned reached maxUnknownWarned, and that was logged
-	// adoptAnnouncing is a test seam: adoptDefaultSubscription calls it
-	// once it adopted a subscription whose ActiveChanged latched true,
-	// before it announces it.
-	adoptAnnouncing func()
-	// subOwnerLocking is a test seam: lockSubOwner calls it before it
-	// takes a current owner's announce lock.
-	subOwnerLocking func()
 	// requestObserver is a test seam: it sees each subscription request the
 	// node hands to the interaction.
 	requestObserver func(SubscribeRequest)
@@ -581,13 +567,11 @@ func (n *Node) start(ctx context.Context) (started bool, err error) {
 // flush and returns nil once the stop is complete. Erase and the
 // registry's delete stop first and do nothing after a Stop that failed.
 func (n *Node) Stop(ctx context.Context) error {
-	// The owner's announce lock serialises the end's announcement after the
-	// subscription's own (lockSubOwner); it is released before Stop waits.
-	owner := n.lockSubOwner()
+	n.mu.Lock()
 	n.started = false
 	n.labelReconciled = false
-	sub, stop, wasActive := n.sub, n.stopObserve, n.subReported
-	n.sub, n.stopObserve, n.subOwner, n.subReported, n.subLatched = nil, nil, nil, false, false
+	sub, stop := n.takeDefaultSubLocked(ctx), n.stopObserve
+	n.stopObserve = nil
 	if !n.frozen {
 		n.propertiesLocked()
 		n.frozen = true
@@ -606,17 +590,14 @@ func (n *Node) Stop(ctx context.Context) error {
 	// cancelWithMutex closes the interaction
 	// (packages/node/src/node/ClientNode.ts:326-335), and through
 	// #endDefaultSubscription when the behaviour is disposed still reported
-	// active (NetworkClient.ts:469-471, :243-251). Here Stop clears the owner
+	// active (NetworkClient.ts:469-471, :243-251). Here Stop clears the default
 	// first, so the subscription's own ActiveChanged(false) says nothing and
 	// Stop announces it itself (review II, R2-P6-fsm-2350).
-	if wasActive {
-		n.announceSubscriptionStatus(ctx, false, nil) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-	}
-	owner.unlockAnnounce()
+	told := n.tellStatuses()
 	// The flush timer stops before anything is waited for: no path out of
 	// Stop leaves it armed (review II, R2-P0-rv-C03).
 	n.persist.halt()
-	var err error
+	err := until(ctx, told)
 	if sub != nil {
 		sub.Close()
 		select {

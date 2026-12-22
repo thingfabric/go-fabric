@@ -72,7 +72,7 @@ func InterceptSubscribe(n *Node, f func(r SubscribeRequest, subscribe func() (*S
 func DefaultSubscriptionOf(n *Node) *Subscription {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
-	return n.sub
+	return n.adoptedLocked()
 }
 
 // DefaultSubscriptionOwned reports whether a default subscription is held
@@ -80,7 +80,7 @@ func DefaultSubscriptionOf(n *Node) *Subscription {
 func DefaultSubscriptionOwned(n *Node) bool {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
-	return n.subOwner != nil
+	return n.defaultSub != nil
 }
 
 // apply is applyIn in the current epoch: the internal tests feed the image
