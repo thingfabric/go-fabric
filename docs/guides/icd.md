@@ -70,10 +70,10 @@ first, and a store that refuses that too sends no Check-In. See
 
 ### The mode machine: `Node.ICD()`
 
-A node of this module never actually sleeps, and stays reachable. The
-idle/active mode is a logical state that drives the specification's
-behaviour and the host's power hooks. It never cycles on its own. The host
-drives it through the handle `Node.ICD()` returns, which is nil for a node
+A node of this module never actually sleeps, and stays reachable. Its
+idle/active mode is a state for the specification's rules and for the host's
+power management, and changes only when told to: the host does that through the
+handle `Node.ICD()` returns, which is nil for a node
 that is not an ICD:
 
 | Method | Effect |

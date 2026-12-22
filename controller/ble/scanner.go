@@ -27,12 +27,12 @@ import (
 // RECORD_MAX_AGE) and the default discovery timeout of
 // findCommissionableDevices (:543-546) at effbe2151.
 const (
-	// StaleEntryAge is how long a device must have been silent for its record
-	// to give way to another address that sends the same service data, and,
-	// when the client reports listening time, to be no candidate any more.
+	// StaleEntryAge separates two devices with the same service data from one
+	// that changed its address: after this much silence the new address takes
+	// the record. With a [ListeningClock] a record this old is also left out
+	// of a discovery.
 	StaleEntryAge = 60 * time.Second
-	// RecordMaxAge is the age after which a record is forgotten (§5.4.2.3: no
-	// device advertises at the rapid interval for longer).
+	// RecordMaxAge bounds the memory of devices heard (§5.4.2.3).
 	RecordMaxAge = 15 * time.Minute
 	// DefaultDiscoveryTimeout is [Scanner.Find]'s timeout when none is given.
 	DefaultDiscoveryTimeout = 10 * time.Second
@@ -128,8 +128,8 @@ type ScannerOptions struct {
 
 // Scanner finds commissionable devices by their BLE advertisements — matter.js
 // BleScanner (packages/protocol/src/common/BleScanner.ts:124-674) at
-// effbe2151. All discoveries share the one radio: it scans while there is at
-// least one. It is safe for concurrent use.
+// effbe2151. Discoveries may overlap; the last one to end stops the radio. It
+// is safe for concurrent use.
 type Scanner struct {
 	client Central
 	clock  clock.Clock

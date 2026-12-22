@@ -31,9 +31,9 @@
 // [BorderRouter], whose activation the Thread Border Router Management
 // server runs under the node's fail-safe. matter.js's factoryReset,
 // setCommissionerState, the joiner operations and the collection API's
-// actions are not wrapped at all: thread-br-client's README warns that they
-// "can silently partition or brick a network", and nothing the servers
-// serve needs them. MeshCoP (CoAP over DTLS with EC-JPAKE) stays out (ADR
+// actions are not wrapped at all: they can break up the user's Thread network
+// (thread-br-client's README has a warning), and nothing the servers serve
+// needs them. MeshCoP (CoAP over DTLS with EC-JPAKE) stays out (ADR
 // 0027 decision 5).
 //
 // The package sits in the support layer (script/archcheck): it imports the

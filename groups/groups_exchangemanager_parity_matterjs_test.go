@@ -215,7 +215,7 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 	t.Run("reports a privacy group message with a payload shorter than the MIC as failed authentication", func(t *testing.T) {
 		t.Parallel()
 		m, st, _ := secureSessionGroupFabric(t)
-		// The fixed header and the obfuscated region take 18 bytes.
+		// 18 bytes of header, the masked part included.
 		datagram := emCheckIn(t, st, 1, 0x2000, checkIn)[:18+15]
 		_, err := m.Decode(ctx, datagram)
 		emWantReport(t, err, TestResultFailedAuth)
@@ -256,9 +256,9 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 		emWantReport(t, r, TestResultFailedAuth)
 	})
 
-	// ExchangeManagerTest.ts:728-758: a group data message with the R or
-	// the A flag is dropped unreported before the reception window takes
-	// its counter (SessionManager.ts:917-925 at effbe2151).
+	// ExchangeManagerTest.ts:728-758: the R or the A flag drops a group data
+	// message without a report and without use of its counter
+	// (SessionManager.ts:917-925 at effbe2151).
 	for _, tc := range []struct {
 		flag  string
 		proto message.ProtocolHeader
@@ -288,7 +288,6 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 			if msg, err := m.Decode(ctx, emCheckIn(t, st, 1, 0x2000, tc.proto)); msg != nil || err == nil {
 				t.Fatalf("flagged Decode = %+v, %v; want the message dropped", msg, err)
 			}
-			// The same counter without the flag is no replay.
 			msg, err := m.Decode(ctx, emCheckIn(t, st, 1, 0x2000, checkIn))
 			if err != nil {
 				t.Fatal(err)
@@ -351,8 +350,7 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 	t.Run("tries the keys of a privacy group message with message extensions", func(t *testing.T) {
 		t.Parallel()
 		m, st, _ := secureSessionGroupFabric(t)
-		// Insert an empty extension block after the obfuscated region and
-		// announce it; the MIC no longer matches.
+		// Two bytes put in and announced break the MIC.
 		sent := emCheckIn(t, st, 1, 0x2000, checkIn)
 		datagram := slices.Concat(sent[:18], []byte{0x00, 0x00}, sent[18:])
 		datagram[3] |= 0x20

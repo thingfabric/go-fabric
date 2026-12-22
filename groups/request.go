@@ -14,18 +14,16 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// The Interaction Model face of a [Sender]: the requests a group can carry.
-// Mirrors matter.js ClientGroupInteraction
-// (packages/node/src/node/client/ClientGroupInteraction.ts at effbe2151):
-// a group message names no endpoint, nobody answers it, and reads,
-// subscriptions and timed requests are refused — so the Sender offers
-// Invoke and Write only, each without a response.
+// What a [Sender] can carry of the Interaction Model: Invoke and Write,
+// without an endpoint and without an answer. The rest needs one node to
+// answer, and matter.js ClientGroupInteraction refuses it
+// (packages/node/src/node/client/ClientGroupInteraction.ts at effbe2151).
 
 // RequestOptions configures [Sender.Invoke] and [Sender.Write].
 type RequestOptions struct {
 	// Timed asks for a timed request, which a group refuses
 	// ([ErrInvalidGroupOperation]; ClientGroupInteraction.ts:48-50,
-	// :74-76).
+	// ClientGroupInteraction.ts:74-76).
 	Timed bool
 	// DisableListChunking writes a list value as one AttributeDataIB; by
 	// default a group write lists a list value REPLACE-ALL with the empty
@@ -57,7 +55,7 @@ func (s *Sender) Invoke(ctx context.Context, req spec.RequestPayload, opts Reque
 		return fmt.Errorf("%w: an invoke needs a request", ErrInvalidGroupOperation)
 	}
 	if opts.Timed {
-		return fmt.Errorf("%w: timed requests are not supported for group address invokes", ErrInvalidGroupOperation)
+		return fmt.Errorf("%w: a group invoke cannot be timed", ErrInvalidGroupOperation)
 	}
 	cluster, command := req.RequestCommand()
 	path := im.WildcardCommandPath{Cluster: cluster, Command: command}
@@ -108,10 +106,10 @@ func (s *Sender) logInvoke(path im.WildcardCommandPath) {
 // im.WriteRequest.MarshalTLV's.
 func (s *Sender) Write(ctx context.Context, path im.ConcreteAttributePath, value spec.Encodable, opts RequestOptions) error {
 	if opts.Timed {
-		return fmt.Errorf("%w: timed requests are not supported for group address writes", ErrInvalidGroupOperation)
+		return fmt.Errorf("%w: a group write cannot be timed", ErrInvalidGroupOperation)
 	}
 	if path.HasEndpoint || !path.HasCluster || !path.HasAttribute {
-		return fmt.Errorf("%w: not all attribute write paths are valid for group address writes", ErrInvalidGroupOperation)
+		return fmt.Errorf("%w: the path of a group write names cluster and attribute and no endpoint", ErrInvalidGroupOperation)
 	}
 	if value == nil {
 		return fmt.Errorf("%w: a write needs a value", ErrInvalidGroupOperation)

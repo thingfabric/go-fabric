@@ -105,7 +105,7 @@
 
 - **Severity:** note · **Confidence:** confirmed
 - **Where:** `cluster/core/scenes_management.go:458-472` enumerates `s.cfg.Fabrics(ctx)` and nothing else; with a nil `Fabrics` the mandatory list is always empty. The assembler wires it to the fabric store (`endpoint/materialize.go:530-533`, `groups/manager.go:532-543` `StoredFabrics` = every commissioned fabric), so the bridge is right; a host constructing the server directly through the exported `ScenesConfig` is not.
-- **Fix:** when `Fabrics` is nil, fall back to the accessing fabric of the request (`im.FabricFilterFromContext`) so the accessing fabric's own entry is always served, as matter.js's fabric-scoped state is.
+- **Fix:** when `Fabrics` is nil, fall back to the accessing fabric of the request (`im.FabricFilterFromContext`) so that a fabric always gets its own entry, as matter.js's fabric-scoped state is.
 
 ---
 

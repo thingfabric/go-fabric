@@ -41,9 +41,8 @@ import (
 // SpeedSetting; a setting written while off follows the cluster's rules,
 // but the currents stay zero; On brings the currents back to the settings,
 // a null setting leaving its current as it is. This is chip's example
-// delegate (connectedhomeip 043d5633
-// examples/all-devices-app/all-devices-common/device/capabilities/fan-load/impl/LoggingFanDelegate.cpp:55-80
-// ApplyOnOffToFan, :233-237 a settings change while off, :260-276 the
+// delegate (LoggingFanDelegate.cpp of the all-devices app at 043d5633, lines
+// 55-80 ApplyOnOffToFan, 233-237 a settings change while off, 260-276 the
 // startup and change hooks), which TC-FAN-4.1 checks
 // (src/python_testing/TC_FAN_4_1.py:201-312). The coupling is the
 // device's, not the cluster server's: matter.js has none
@@ -254,9 +253,10 @@ func copyUint8(v *uint8) *uint8 {
 // of one preset each, Automatic and SupportsNames, NumberOfPresets 5, and
 // two presets shipped with the device ("UD", UserDefined; "Occ", Occupied,
 // built-in), kept in the daemon's store. TC-TSTAT-4.2 fills each scenario
-// once and counts null — "no name" — as a name that may not repeat within
-// a scenario, so a single scenario of five unnamed presets refuses its
-// step 13. No Occupancy: the endpoint has no occupancy sensor.
+// once. For that null has to count as a name like others, which only one
+// preset of a scenario can have; with five unnamed presets in a single
+// scenario step 13 of the case would be refused. No Occupancy: the endpoint
+// has no occupancy sensor.
 //
 // It serves the optional TemperatureSetpointHold (off: following its
 // program; with it TemperatureSetpointHoldDuration, null) and

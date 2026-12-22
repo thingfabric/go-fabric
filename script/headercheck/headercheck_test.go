@@ -25,12 +25,12 @@ import (
 // taken (a file renamed, a source that adopted the words at a pin lift) goes
 // through make header-accept with its reason.
 const (
-	headercheckRunsRatchet      = 657
-	headercheckWordsRatchet     = 8931
-	headercheckShortRatchet     = 1268
-	headercheckShortWordRatchet = 9717
-	headercheckTextsRatchet     = 491
-	headercheckTextWordsRatchet = 4441
+	headercheckRunsRatchet      = 417
+	headercheckWordsRatchet     = 5763
+	headercheckShortRatchet     = 424
+	headercheckShortWordRatchet = 3271
+	headercheckTextsRatchet     = 289
+	headercheckTextWordsRatchet = 2639
 )
 
 func TestHeadercheckRunsOnRatchet(t *testing.T) {
@@ -424,9 +424,18 @@ func TestOverlapEndToEnd(t *testing.T) {
 	check("a text in a test")
 	literal("a/a.go")
 	check("a text of the source", "the file does not name the source of a/a.go:6: 7 words of matter.js "+xt, fresh)
-	put(exemptFile, "a/a.go\tmatter.js\t"+xt+"\t"+fileheader.HashWords(strings.Fields("the payload of carries more bytes than"))+"\tcommon words\n")
-	check("a text, exempt and not on the record", fresh)
+	peer := "a/a.go\tmatter.js\t" + xt + "\t" + fileheader.HashWords(strings.Fields("the payload of carries more bytes than")) + "\ta peer reads it\n"
+	put(exemptFile, peer)
+	check("a text, exempt")
+	put("a/a.go", goHead+"package a\n\n// A port of matter.js T.ts.\nvar x = \"pkg: \" + \""+text+"\"\n")
+	check("a text, exempt in a file that names the source")
+	run("the update keeps its row", overlapMode{update: true})
+	if raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(exemptFile))); err != nil || string(raw) != peer {
+		t.Errorf("exempt.tsv holds %q (%v), want %q", raw, err, peer)
+	}
 	put(exemptFile, "")
+	check("the same text without the row", fresh)
+	literal("a/a.go")
 	put(fileheader.CarriedFile, "a/a.go\tmatter.js\t"+xt+"\n")
 	check("a text, listed and not on the record", fresh)
 	printed.Reset()

@@ -12,7 +12,9 @@ bdx/otaimage/otaimage.go	matter.js	packages/protocol/src/ota/OtaImageWriter.ts	1
 bdx/responder.go	matter.js	packages/protocol/src/bdx/BdxProtocol.ts	85-133, 122-131, 135-142, 149-164, 166-270, 185-219, 220-226, 255-261, 279-286, 315-321, 337-340, 345-372	portion	the statements of the lines
 bdx/serve.go	matter.js	packages/protocol/src/bdx/BdxSession.ts	65	portion	the statements of the lines
 bdx/serve.go	matter.js	packages/protocol/src/bdx/bdx-session-initiator.ts	62-68, 70-110, 112-116, 187-223, 257-298, 276-287	portion	the statements of the lines
+binding/manager.go	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	25-147, 191-237, 663-701	portion	its operations and the order of their steps
 binding/reason.go	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	707-720	portion	the statements of the lines
+binding/resolve.go	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	109-117, 143-228, 239-661	portion	its operations and the order of their steps
 ble/bluez/central_linux.go	matter.js	packages/nodejs-ble/src/NobleBleChannel.ts	261-271, 780-789	mirrors behaviour	the order and the outcomes of the steps
 ble/bluez/central_linux.go	matter.js	packages/nodejs-ble/src/NobleBleChannel.ts	34-38, 203, 220, 299-440, 521-569, 571-590	portion	the statements of the lines
 ble/bluez/central_linux.go	matter.js	packages/nodejs-ble/src/NobleBleClient.ts	140-145, 147-162, 164-201	portion	the statements of the lines
@@ -349,6 +351,7 @@ examples/reference-bridge/fleet_sensors.go	matter.js	support/chip-testing/src/si
 examples/reference-bridge/fleet_sensors.go	connectedhomeip	examples/all-clusters-app/all-clusters-common/src/soil-measurement-stub.cpp	30-41	portion	the statements of the lines
 examples/reference-bridge/fleet_servicearea.go	matter.js	support/chip-testing/src/cluster/TestServiceAreaServer.ts	15-24, 32-37, 61-71	portion	the statements of the lines
 examples/reference-bridge/icd.go	matter.js	support/chip-testing/src/cluster/IcdTestEventServer.ts	15-20, 46-83, 100-107	portion	the statements of the lines
+examples/reference-bridge/light_switch.go	matter.js	support/chip-testing/src/LightSwitchTestInstance.ts	65-68, 148-157, 181-246	portion	its operations and the order of their steps
 examples/reference-bridge/media.go	matter.js	support/chip-testing/src/cluster/TestAccountLoginServer.ts	29-31, 33-37	portion	the statements of the lines
 examples/reference-bridge/media.go	connectedhomeip	examples/tv-app/tv-common/clusters/account-login/AccountLoginManager.cpp	31-47, 56-66	portion	the statements of the lines
 examples/reference-bridge/media.go	connectedhomeip	examples/tv-app/tv-common/clusters/application-launcher/ApplicationLauncherManager.cpp	37-48	portion	the statements of the lines
@@ -419,6 +422,7 @@ internal/chipdm/chipxml.go	matter.js	support/codegen/src/chipdm/xml.ts	48-63, 65
 internal/chipdm/compare.go	matter.js	support/codegen/src/chipdm/by-design.ts	22-31, 331	portion	the statements of the lines
 internal/chipdm/compare.go	matter.js	support/codegen/src/chipdm/compare.ts	90-106, 108-143, 145-164, 166-240, 242-305, 307-340, 342-386, 388-431, 534-576, 584-616, 624-638, 646-695, 697-738, 740-747, 840-854, 881-900, 951-973, 998-1000, 1002-1004	portion	the statements of the lines
 internal/chipdm/compare.go	matter.js	support/codegen/src/chipdm/values.ts	10, 61-90	portion	the statements of the lines
+internal/chiptool/gocert_mdns_test.go	matter.js	support/chip-testing/src/cert/mdns-probe.ts	372-387	portion	the checks of an absence and their order
 internal/netwatch/netwatch.go	matter.js	packages/general/src/net/Network.ts	91-95, 142-156, 181-215, 251-254	portion	the statements of the lines
 internal/reportchunk/reportchunk.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	652-804, 668-736	mirrors behaviour	the order and the outcomes of the steps
 internal/reportchunk/reportchunk.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	513-533	portion	the statements of the lines

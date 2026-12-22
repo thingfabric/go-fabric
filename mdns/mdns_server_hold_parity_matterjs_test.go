@@ -50,7 +50,7 @@ func (s *stampWire) waitFor(d time.Duration) {
 	}
 }
 
-// multicastSince is the test's multicastSince (:1250-1258): the multicast
+// multicastSince is the test's multicastSince (MdnsServerTest.ts:1256-1263): the multicast
 // packets taken at or after since that answer a record of rrtype with a
 // positive TTL.
 func (s *stampWire) multicastSince(since time.Time, rrtype uint16) []stampedPacket {
@@ -69,7 +69,7 @@ func (s *stampWire) multicastSince(since time.Time, rrtype uint16) []stampedPack
 	return out
 }
 
-// clientSource is CLIENT_IPv4 (:44).
+// clientSource is CLIENT_IPv4 (MdnsServerTest.ts:43).
 var clientSource = &net.UDPAddr{IP: net.ParseIP("192.168.200.2"), Port: 5353}
 
 func TestMdnsServerSameAnyQueryOnceTheSecondPassed(t *testing.T) {
@@ -108,7 +108,7 @@ func TestMdnsServerLastMulticastAnswer(t *testing.T) {
 		r, w, clk := newServerFixture()
 		return r, &stampWire{w: w, clk: clk}, clk
 	}
-	// query is the describe's query (:1235-1248): one question per type,
+	// query is the describe's query (MdnsServerTest.ts:1240-1254): one question per type,
 	// A for the host name, from the client.
 	query := func(t *testing.T, r *Responder, qu bool, types ...uint16) {
 		t.Helper()

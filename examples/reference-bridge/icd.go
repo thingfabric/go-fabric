@@ -21,12 +21,12 @@ import (
 // at effbe2151), for the ICD client certification cases the Go controller
 // runs as the DUT (TC-ICDM-6.1, TC-ICDB-1.3): the root serves ICD
 // Management with CheckInProtocolSupport, UserActiveModeTrigger,
-// LongIdleTimeSupport and DynamicSitLitSupport (:52-57), the app's
-// timings (:92-93, :156-175), a fixed idle/active cadence so a
-// registered client receives unsolicited Check-Ins, and the ICD test event
-// triggers on TestEventTrigger (support/chip-testing/src/cluster/
-// IcdTestEventServer.ts:15-20, :46-83). Off by default: the daemon's
-// composition and its chip-tool goldens do not move.
+// LongIdleTimeSupport and DynamicSitLitSupport (IcdTestInstance.ts:52-57) and
+// the app's timings (IcdTestInstance.ts:92-93, :156-175). The daemon wakes in
+// a fixed rhythm by itself, or a client without a subscription would hear
+// nothing of it, and takes the ICD test event triggers
+// (support/chip-testing/src/cluster/IcdTestEventServer.ts:15-20, :46-83). Off
+// by default: the daemon's composition and its chip-tool goldens do not move.
 
 // ICD test event triggers (IcdTestEventServer.ts:15-20): cluster 0x46 in
 // the high 16 bits.
@@ -140,7 +140,7 @@ func (d *demoICD) arm(after time.Duration, fn func(gen uint64)) {
 	d.window.armLocked(after, fn)
 }
 
-// activeWindowDone is #onActiveWindowDone (:100-107): AddActiveMode holds
+// activeWindowDone is #onActiveWindowDone (IcdTestEventServer.ts:100-107): AddActiveMode holds
 // the device active, otherwise it goes idle.
 //
 // The mode request runs after d.mu is released: the node's ICD calls the
@@ -163,7 +163,7 @@ func (d *demoICD) activeWindowDone(gen uint64) {
 	modes.EnterIdleMode()
 }
 
-// idleWindowDone is #onIdleWindowDone (:120-122): the device wakes. The
+// idleWindowDone is #onIdleWindowDone (IcdTestEventServer.ts:120-122): the device wakes. The
 // request runs after d.mu is released, as activeWindowDone's.
 func (d *demoICD) idleWindowDone(gen uint64) {
 	d.mu.Lock()
@@ -188,12 +188,12 @@ func (d *demoICD) stop() {
 
 // errICDCounter is a counter trigger on a node without the Check-In
 // counter (IcdTestEventServer.ts:77-83).
-var errICDCounter = errors.New("ICD counter triggers need the Check-In Protocol feature")
+var errICDCounter = errors.New("no Check-In counter on this node")
 
-// testEventTrigger is triggerTestEvent (IcdTestEventServer.ts:46-75) for
-// the ICD triggers; handled is false for any other, which the fleet's
-// dispatch goes on with. The back-off trigger (…05) is out of scope, as
-// in matter.js (:71-73).
+// testEventTrigger is triggerTestEvent (IcdTestEventServer.ts:46-75) for the
+// ICD triggers; handled is false for any other, which the fleet's dispatch
+// goes on with. Neither this nor matter.js's (IcdTestEventServer.ts:71-73)
+// knows the trigger for the back-off (…05).
 func (d *demoICD) testEventTrigger(ctx context.Context, trigger uint64) (handled bool, err error) {
 	if d == nil {
 		return false, nil
@@ -214,9 +214,9 @@ func (d *demoICD) testEventTrigger(ctx context.Context, trigger uint64) (handled
 		d.mu.Lock()
 		d.keepActive = false
 		d.mu.Unlock()
-	// The amounts CHIP's CheckInCounter advances by: the next Check-In
-	// shows half the range used, or repeats the counter of the one before
-	// (:56-63).
+	// As chip's CheckInCounter: 2^31-1 forward puts the counter half a range
+	// away, 2^32-1 forward one back, so that the next Check-In repeats a value
+	// (IcdTestEventServer.ts:56-63).
 	case triggerICDInvalidateHalfCounterVals, triggerICDInvalidateAllCounterVals:
 		if counter == nil {
 			return true, errICDCounter

@@ -19,11 +19,10 @@ import (
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
-// queueUpdateLocked brings the queue in line with the peer's consent for the
-// product: an entry the peer has is retargeted (#retarget), a peer without one
-// gets it. Then the queue runs, in which a failed update stays unannounced. It
-// returns the peer's entry, if any. A new entry reports [UpdateQueued]
-// (Go-only, matter.js emits nothing here). m.mu is held.
+// queueUpdateLocked gives the consent for the product its entry, new or
+// retargeted, and lets the queue run. The result is the entry, nil if the peer
+// has none in the end. [UpdateQueued] for a new entry is Go-only. m.mu is
+// held.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1261-1293
 // at effbe2151 (#queueUpdate).
@@ -50,12 +49,12 @@ func (m *Manager) triggerQueuedUpdate() {
 	m.unlock()
 }
 
-// runQueueLocked runs the update queue: an entry whose node is gone leaves it
-// without an event, a stalled entry is reset, and with no entry active the
-// first queued entry that is not failed is announced. Entries never reset come
-// first, the others by the time of their reset, the earliest first. The timer
-// calls it every 5 minutes as long as an entry is waiting or active. gone says
-// which peers no node has the address of (readPresenceLocked). m.mu is held.
+// runQueueLocked is one turn of the queue, made after each change and by a
+// timer every 5 minutes while the queue is not empty. It tidies up first (gone
+// nodes, stalled entries), then announces to one node, and only if no other is
+// being updated. Fresh entries are served before those reset, which wait in
+// line by resetAt, so a node that never answers cannot block the rest. gone is
+// readPresenceLocked's answer. m.mu is held.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1295-1340
 // at effbe2151 (#triggerQueuedUpdate).
@@ -147,13 +146,10 @@ func (m *Manager) queueTick(gen uint64) {
 	m.unlock()
 }
 
-// startAnnouncementLocked announces the provider to the entry's node, so that
-// the node sends a QueryImage. The entry must be queued, and updates, the
-// announcements and the node must be ready: suppressed updates, announcements
-// that do not run yet and an open BDX transfer of the node each prevent it. If
-// the node is gone, its entry is dropped. The entry is announcing at once, its
-// announcement aborts after [ProgressTimeout] and runs on a goroutine Close
-// aborts and waits for. m.mu is held.
+// startAnnouncementLocked makes the node send its QueryImage. The call is safe
+// for any entry: it does nothing where an announcement is out of place, and
+// drops an entry without a node. The send has [ProgressTimeout], on a
+// goroutine that Close cancels and waits for. m.mu is held.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1368-1397
 // at effbe2151 (#startAnnouncement).
@@ -181,11 +177,10 @@ func (m *Manager) startAnnouncementLocked(e *queueEntry, gone func(exchange.Peer
 	m.work.Go(func() { m.runAnnouncement(a, e, phase, run, p, endpoint) })
 }
 
-// runAnnouncement sends the announcement and records its outcome in the entry:
-// announced, or, after an error or an abort, queued and reset now. It records
-// nothing in an entry that is no longer in phase, for an attempt or a reset
-// has moved it on; on a removed entry it has no effect (its phase is written,
-// as matter.js writes it, but the entry is in no queue).
+// runAnnouncement is the goroutine of one announcement. An entry still in
+// phase gets the outcome, announced or back in the queue; one that moved on in
+// the meantime does not. Writing to an entry removed meanwhile is harmless,
+// nobody reads it.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1399-1415
 // at effbe2151 (#runAnnouncement).

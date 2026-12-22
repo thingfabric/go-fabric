@@ -38,7 +38,7 @@ Counts: high 0 · medium 2 · low 3 · note 2.
 
 - **Go:** `client/peer/connection.go:260-279` (`Connect`: `sessionFor` at `:262`, then `initiateConnection` at `:267`), `:189-201` (`initiateConnection` checks only `p.connecting`), `:236-247` (the process goroutine clears `p.connecting` after `run` returns, `:239-243`); `client/peer/peer.go:335-362` (`addSession` appends, then `sessionAdded`).
 - **Claim:** the session check and the process check are not atomic. Caller A sees no session at `:262` → the running process completes the CASE handshake, `Adopt` → `addSession` appends the session, cancels the process, and the goroutine clears `p.connecting` → A reaches `initiateConnection` at `:267`, finds no process and starts a new one. Nothing in `run` checks for an existing session, so it runs a full second CASE handshake to the same node. The result is two sessions on the device (session slots per fabric are limited) and doubled handshake traffic.
-- **matter.js:** `Peer.ts:438-462` checks `newestSession()` and calls `#initiateConnection` synchronously in one turn of the event loop, so no session can appear in between.
+- **matter.js:** `Peer.ts:438-462` checks `newestSession()` and calls `#initiateConnection` synchronously, in the same event-loop turn, so no session can appear in between.
 - **Fix:** in `initiateConnection`, under `p.mu`, return a completed `connection` (no fatal) when `p.sessions` holds a live session over the requested transports. `Connect`'s loop then picks it up.
 - **Confidence:** plausible (window is the process teardown; not reproduced).
 

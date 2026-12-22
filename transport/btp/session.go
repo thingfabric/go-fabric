@@ -187,14 +187,14 @@ type Session struct {
 	// the queue, pendingFirstAck, onStall and the sessionTimers' state. It is
 	// released around the Message, Write and Disconnect callbacks.
 	mu sync.Mutex
-	// Receive side (:32-35): the message being reassembled, the last
+	// Receive side (BtpSessionHandler.ts:32-35): the message being reassembled, the last
 	// sequence number received, the last acknowledgement received.
 	reassembling    bool
 	incomingLen     int
 	incoming        []byte
 	prevIncomingSeq int
 	prevIncomingAck int
-	// Send side (:40-43): the last sequence number sent, the last
+	// Send side (BtpSessionHandler.ts:40-43): the last sequence number sent, the last
 	// sequence number we acknowledged, the queue.
 	seq            int
 	prevAckedSeq   int
@@ -202,7 +202,7 @@ type Session struct {
 	sendInProgress bool
 	active         bool
 	// pendingFirstAck are the messages sent while the peer has sent
-	// nothing yet; nil once any packet arrived (:55-60).
+	// nothing yet; nil once any packet arrived (BtpSessionHandler.ts:55-60).
 	pendingFirstAck [][]byte
 	pendingLive     bool
 	onStall         func(replay [][]byte)
@@ -267,7 +267,7 @@ func (t *sessionTimer) stop() {
 // maxDataSize 0 is matter.js's undefined. One departure: a request that
 // states a window of 0 is refused, as connectedhomeip does.
 //
-// It never drops the connection, nor does matter.js's (:89-90): the caller
+// It never drops the connection, nor does matter.js's (BtpSessionHandler.ts:89-90): the caller
 // of a refused request does, once it has recorded why.
 func NewPeripheral(maxDataSize int, handshakeRequest []byte, cb Callbacks, opts Options) (*Session, error) {
 	req, err := DecodeHandshakeRequest(handshakeRequest)
@@ -286,7 +286,7 @@ func NewPeripheral(maxDataSize int, handshakeRequest []byte, cb Callbacks, opts 
 		for i, v := range req.Versions {
 			vs[i] = strconv.Itoa(v)
 		}
-		return nil, &ProtocolError{Message: "No supported BTP version found in " + strings.Join(vs, ","), Cause: ErrVersion}
+		return nil, &ProtocolError{Message: "no BTP version in common, the central has " + strings.Join(vs, ","), Cause: ErrVersion}
 	}
 	attMTU := MinimumATTMTU
 	if maxDataSize > MinimumATTMTU {
@@ -299,7 +299,7 @@ func NewPeripheral(maxDataSize int, handshakeRequest []byte, cb Callbacks, opts 
 	// A window of 0 is refused, as connectedhomeip does
 	// (src/ble/BLEEndPoint.cpp:1014 at 043d5633,
 	// VerifyOrReturnError(req.mWindowSize > 0, CHIP_ERROR_INVALID_ARGUMENT),
-	// after which Receive releases the connection, :1162-1169, :1294-1297).
+	// after which Receive releases the connection, src/ble/BLEEndPoint.cpp:1162-1169, src/ble/BLEEndPoint.cpp:1294-1297).
 	// matter.js answers it with window 0
 	// (packages/protocol/src/ble/BtpSessionHandler.ts:130 at effbe2151); a
 	// peer that can never be sent a packet is no session (owner decision
@@ -333,7 +333,7 @@ func NewPeripheral(maxDataSize int, handshakeRequest []byte, cb Callbacks, opts 
 // does not close the connection, the caller does, as for every error here.
 func NewCentral(handshakeResponse []byte, cb Callbacks, requestedSegmentSize int, opts Options) (*Session, error) {
 	if requestedSegmentSize < MinimumATTMTU {
-		return nil, fmt.Errorf("btp: requested BTP segment size must be an integer of at least %d, got %d", MinimumATTMTU, requestedSegmentSize)
+		return nil, fmt.Errorf("btp: the least segment size is %d, asked for is %d", MinimumATTMTU, requestedSegmentSize)
 	}
 	resp, err := DecodeHandshakeResponse(handshakeResponse)
 	if err != nil {
@@ -346,10 +346,10 @@ func NewCentral(handshakeResponse []byte, cb Callbacks, requestedSegmentSize int
 	// below the minimum leaves no room for a payload byte beside the
 	// largest header.
 	if resp.WindowSize == 0 {
-		return nil, protocolError("BTP handshake response has a selected window size of 0")
+		return nil, protocolError("the handshake response leaves no window")
 	}
 	if fragment < MinimumBTPSegmentSize {
-		return nil, protocolError(fmt.Sprintf("BTP handshake response selects segment size %d, below the minimum of %d", fragment, MinimumBTPSegmentSize))
+		return nil, protocolError(fmt.Sprintf("the handshake response has segment size %d, the least is %d", fragment, MinimumBTPSegmentSize))
 	}
 	return newSession(RoleCentral, resp.Version, fragment, int(resp.WindowSize), cb, opts)
 }
@@ -410,13 +410,13 @@ func (s *Session) WindowSize() int { return s.windowSize }
 // (BtpSessionHandler.ts:62-65). A suspended session does not close it.
 func (s *Session) Closed() <-chan struct{} { return s.closed }
 
-// OnStall observes the stall matter.js reports as stalledAfterHandshake
-// (BtpSessionHandler.ts:67-84): a central session above the minimum
-// segment size whose peer completed the handshake and then sent no BTP
-// packet before the acknowledgement timeout, although we sent it Matter
-// data. The session is suspended, f receives the unacknowledged Matter
-// messages in submission order, and the transport owns what happens next.
-// Without an observer the session closes on that timeout instead.
+// OnStall gives a central's transport the chance to save a connection on which
+// the peer went silent right after the handshake. The usual cause is a segment
+// size it cannot take, so this is for sessions with more than the smallest. f
+// gets every message the peer has not acknowledged, in the order they were
+// sent, and the session is suspended: f may open another one on the
+// connection, or not. Without an f the session closes, as at any other timeout
+// (matter.js stalledAfterHandshake, BtpSessionHandler.ts:67-84).
 func (s *Session) OnStall(f func(replay [][]byte)) {
 	s.mu.Lock()
 	s.onStall = f
@@ -470,7 +470,7 @@ func (s *Session) HandleIncoming(data []byte) error {
 // judged at the beginning segment; connectedhomeip bounds the reassembled
 // data instead, by its one reassembly buffer, and refuses at the segment
 // that overflows it, CHIP_ERROR_INBOUND_MESSAGE_TOO_BIG
-// (src/ble/BtpEngine.cpp:305, :312-314, :326-331 at 043d5633); matter.js
+// (src/ble/BtpEngine.cpp:305, src/ble/BtpEngine.cpp:312-331 at 043d5633); matter.js
 // bounds it by the declared 16-bit length only
 // (packages/protocol/src/ble/BtpSessionHandler.ts:337, :346-354 at
 // effbe2151). The controller's channel holds the same bound
@@ -480,9 +480,9 @@ const maxInboundMessage = udp.MaxDatagramSize
 func (s *Session) handleIncomingLocked(data []byte) error {
 	if len(data) > s.fragmentSize {
 		// Apple seems to read the ATT_MTU as the size of one ATT packet
-		// (:264-275): three bytes over are accepted.
+		// (BtpSessionHandler.ts:264-275): three bytes over are accepted.
 		if len(data) > s.fragmentSize+3 {
-			return protocolError(fmt.Sprintf("Received data %d bytes exceeds fragment size of %d bytes", len(data), s.fragmentSize))
+			return protocolError(fmt.Sprintf("a packet of %d bytes, segments have %d at most", len(data), s.fragmentSize))
 		}
 		s.log.Warn("matter.btp.rx_oversized", slog.Int("bytes", len(data)), slog.Int("fragment_size", s.fragmentSize))
 	}
@@ -492,13 +492,13 @@ func (s *Session) handleIncomingLocked(data []byte) error {
 	}
 	h, p := pk.Header, pk.Payload
 	if h.IsHandshakeRequest || h.HasManagementOpcode {
-		return protocolError("BTP packet must not be a handshake request or have a management opcode.")
+		return protocolError("a handshake packet inside a session")
 	}
 	if len(p.SegmentPayload) == 0 && !h.HasAckNumber {
-		return protocolError("BTP packet must have a segment payload or an ack number.")
+		return protocolError("a packet with neither a segment nor an ack")
 	}
 	if int(p.SequenceNumber) != (s.prevIncomingSeq+1)%256 {
-		return protocolError("Expected and actual BTP packets sequence number does not match")
+		return protocolError("a sequence number out of order")
 	}
 	s.prevIncomingSeq = int(p.SequenceNumber)
 	s.pendingFirstAck, s.pendingLive = nil, false
@@ -507,18 +507,18 @@ func (s *Session) handleIncomingLocked(data []byte) error {
 	}
 	if h.HasAckNumber && p.AckNumber != nil {
 		// A valid ack lies in the outstanding interval
-		// (prevIncomingAck, seq], as a wrap-safe distance (:311-318).
+		// (prevIncomingAck, seq], as a wrap-safe distance (BtpSessionHandler.ts:311-318).
 		// The interval is open at prevIncomingAck: an ack number already
 		// received acknowledges nothing and is refused, as is any ack
 		// while nothing is outstanding — connectedhomeip
-		// src/ble/BtpEngine.cpp:142-162 (IsValidAck) and :169
+		// src/ble/BtpEngine.cpp:142-162 (IsValidAck) and src/ble/BtpEngine.cpp:169
 		// (BLE_ERROR_INVALID_ACK) at 043d5633, where matter.js accepts
 		// the repeated one (BtpSessionHandler.ts:310-327 at effbe2151;
 		// review II, R2-P3-ble-03).
 		ack := int(*p.AckNumber)
 		outstanding := modularDistance(s.prevIncomingAck, s.seq)
 		if d := modularDistance(s.prevIncomingAck, ack); d == 0 || d > outstanding {
-			return protocolError(fmt.Sprintf("Invalid Ack Number, Ack Number: %d, Sequence Number: %d, Previous AckNumber: %d", ack, s.seq, s.prevIncomingAck))
+			return protocolError(fmt.Sprintf("ack of %d, outstanding are the packets up to %d after %d", ack, s.seq, s.prevIncomingAck))
 		}
 		s.ackReceiveTimer.stop()
 		s.prevIncomingAck = ack
@@ -529,7 +529,7 @@ func (s *Session) handleIncomingLocked(data []byte) error {
 	switch {
 	case h.IsBeginningSegment:
 		if s.reassembling {
-			return protocolError("BTP message flow error! New beginning packet was received without previous message being completed.")
+			return protocolError("a beginning segment before the last message was complete")
 		}
 		if n := int(*p.MessageLength); n > maxInboundMessage {
 			return protocolError(fmt.Sprintf("BTP message length %d exceeds the %d-byte inbound bound", n, maxInboundMessage))
@@ -537,22 +537,22 @@ func (s *Session) handleIncomingLocked(data []byte) error {
 		s.reassembling, s.incomingLen, s.incoming = true, int(*p.MessageLength), p.SegmentPayload
 	case h.IsContinuingSegment || h.IsEndingSegment:
 		if !s.reassembling {
-			return protocolError("BTP Continuing or ending packet received without beginning packet.")
+			return protocolError("a segment of a message that never began")
 		}
 		if len(p.SegmentPayload) == 0 {
-			return protocolError("BTP Continuing or ending packet received without payload.")
+			return protocolError("an empty segment")
 		}
 		if n := len(s.incoming) + len(p.SegmentPayload); n > s.incomingLen {
-			return protocolError(fmt.Sprintf("BTP reassembled length %d exceeds declared message length %d", n, s.incomingLen))
+			return protocolError(fmt.Sprintf("%d bytes received of a message of %d", n, s.incomingLen))
 		}
 		s.incoming = append(s.incoming, p.SegmentPayload...)
 	}
 	if h.IsEndingSegment {
 		if !s.reassembling {
-			return protocolError("BTP beginning packet missing but ending packet received.")
+			return protocolError("the end of a message that never began")
 		}
 		if len(s.incoming) != s.incomingLen {
-			return protocolError(fmt.Sprintf("BTP packet payload length does not match message length: %d !== %d", len(s.incoming), s.incomingLen))
+			return protocolError(fmt.Sprintf("a complete message of %d bytes was announced with %d", len(s.incoming), s.incomingLen))
 		}
 		msg := s.incoming
 		s.reassembling, s.incomingLen, s.incoming = false, 0, nil
@@ -563,8 +563,8 @@ func (s *Session) handleIncomingLocked(data []byte) error {
 			return err
 		}
 	}
-	// A received ack may have reopened the remote window: flush what was
-	// held back, which piggybacks the ack (:382-385).
+	// The ack may have made room in the peer's window. What goes out now
+	// carries our ack too (BtpSessionHandler.ts:382-385).
 	if err := s.processSendQueueLocked(); err != nil {
 		return err
 	}
@@ -582,7 +582,7 @@ func (s *Session) Send(msg []byte) error {
 		return &FlowError{Message: "BTP session is not active"}
 	}
 	if len(msg) == 0 {
-		return &FlowError{Message: "BTP packet must not be empty"}
+		return &FlowError{Message: "an empty message cannot be sent"}
 	}
 	if len(msg) > 0xFFFF {
 		// The message length field is 16 bits (BtpCodec.ts:182).
@@ -608,7 +608,7 @@ func (s *Session) processSendQueueLocked() error {
 	for len(s.queue) > 0 {
 		hasAck := s.prevIncomingSeq != s.prevAckedSeq
 		// §4.19.4.7: not into a full window, and not into the reserved
-		// last slot without an ack (:425-432).
+		// last slot without an ack (BtpSessionHandler.ts:425-432).
 		if !s.canSend(hasAck) {
 			break
 		}
@@ -642,7 +642,7 @@ func (s *Session) processSendQueueLocked() error {
 			a := uint8(s.prevIncomingSeq) //nolint:gosec // a sequence number, 0..255
 			pk.Payload.AckNumber = &a
 			// Commit the ack before the write, so a concurrent send cannot
-			// ack the same sequence twice (:490-494).
+			// ack the same sequence twice (BtpSessionHandler.ts:490-494).
 			s.prevAckedSeq = s.prevIncomingSeq
 		}
 		if isBeginning {
@@ -659,14 +659,14 @@ func (s *Session) processSendQueueLocked() error {
 		s.mu.Lock()
 		if werr != nil {
 			// The sequence number is spent whether or not the packet
-			// arrived: the session cannot go on (:496-505).
+			// arrived: the session cannot go on (BtpSessionHandler.ts:496-505).
 			s.queue = nil
 			s.sendInProgress = false
 			return s.handleFailedWriteLocked(werr)
 		}
 		if !s.active {
 			// Suspended during the write: the transport is someone else's
-			// now (:507-513).
+			// now (BtpSessionHandler.ts:507-513).
 			s.queue = nil
 			s.sendInProgress = false
 			return nil
@@ -675,8 +675,8 @@ func (s *Session) processSendQueueLocked() error {
 			s.ackReceiveTimer.start()
 		}
 		if s.role == RoleCentral {
-			// Unique data restarts the central's idle timer (:518-524).
-			// It is the "Central Device Idle Timer" (:48): a peripheral
+			// Unique data restarts the central's idle timer (BtpSessionHandler.ts:518-524).
+			// It is the "Central Device Idle Timer" (BtpSessionHandler.ts:48): a peripheral
 			// session runs none, so a central that completed the
 			// handshake and then goes silent is not bounded here. Above
 			// this package the bridge bounds it — a BLE connection that
@@ -696,7 +696,7 @@ func (s *Session) processSendQueueLocked() error {
 	s.sendInProgress = false
 	// An ack that could not be piggybacked would otherwise wait for the
 	// send-ack timer, which may have fired while the send held the lock
-	// (:533-536).
+	// (BtpSessionHandler.ts:533-536).
 	return s.sendStandaloneAckLocked()
 }
 
@@ -718,9 +718,9 @@ func (s *Session) Close() error {
 	return s.cb.Disconnect()
 }
 
-// handleFailedWriteLocked ends the session after a failed write and
-// returns the error unless it is a disconnect (BtpSessionHandler.ts:557-577).
-// A write that fails after the session ended is only logged.
+// handleFailedWriteLocked closes the session, which cannot go on without the
+// packet. The error is returned, but for a disconnect, which is no fault. Of a
+// session already closed nothing is left to do (BtpSessionHandler.ts:557-577).
 func (s *Session) handleFailedWriteLocked(err error) error {
 	if !s.active {
 		s.log.Debug("matter.btp.write_failed_after_end", slog.Any("err", err))
@@ -743,9 +743,9 @@ func (s *Session) handleFailedWriteLocked(err error) error {
 	return err
 }
 
-// Suspend ends the session without touching the transport, so the same
-// BLE connection can carry a renegotiated session; Closed stays open and
-// Disconnect is not called (BtpSessionHandler.ts:579-586).
+// Suspend stops the session and nothing else: Closed stays open and Disconnect
+// is not called, because another session is to follow on the connection
+// (BtpSessionHandler.ts:579-586).
 func (s *Session) Suspend() {
 	s.mu.Lock()
 	s.stopTimersLocked()
@@ -823,7 +823,8 @@ func (s *Session) sendStandaloneAckLocked() error {
 		s.ackReceiveTimer.start()
 	}
 	s.sendInProgress = false
-	// Flush a message queued while the ack held the send lock (:659-660).
+	// Send may have been called during the write
+	// (BtpSessionHandler.ts:659-660).
 	return s.processSendQueueLocked()
 }
 
@@ -896,24 +897,25 @@ func (s *Session) nextSequenceNumber() uint8 {
 	return uint8(s.seq) //nolint:gosec // wrapped to 0..255 above
 }
 
-// modularDistance is the wrap-safe forward distance modulo 256; the -1
-// sentinels read as 255 (BtpSessionHandler.ts:714-717 at effbe2151).
+// modularDistance is how many steps lead from one sequence number to another,
+// going round at 256. A -1, for none yet, counts as 255
+// (BtpSessionHandler.ts:714-717 at effbe2151).
 func modularDistance(from, to int) int {
 	return ((to-from)%256 + 256) % 256
 }
 
-// remoteWindowFreeSlots gates our sending (§4.19.4.7, :719-722).
+// remoteWindowFreeSlots gates our sending (§4.19.4.7, BtpSessionHandler.ts:719-722).
 func (s *Session) remoteWindowFreeSlots() int {
 	return s.windowSize - modularDistance(s.prevIncomingAck, s.seq)
 }
 
-// localWindowFreeSlots drives the immediate acknowledgement (§4.19.4.8, :724-729).
+// localWindowFreeSlots drives the immediate acknowledgement (§4.19.4.8, BtpSessionHandler.ts:724-729).
 func (s *Session) localWindowFreeSlots() int {
 	return s.windowSize - modularDistance(s.prevAckedSeq, s.prevIncomingSeq)
 }
 
 // canSend is §4.19.4.7: a data-only packet leaves the last slot free; an
-// ack-bearing one may use it (:731-737).
+// ack-bearing one may use it (BtpSessionHandler.ts:731-737).
 func (s *Session) canSend(carriesAck bool) bool {
 	free := s.remoteWindowFreeSlots()
 	if free <= 0 {

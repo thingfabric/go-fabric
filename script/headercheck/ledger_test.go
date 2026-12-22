@@ -20,7 +20,7 @@ import (
 // found something in, or did not look at. Exact in both directions; a file
 // that is reworded, declared or read lowers its number in the same commit, and
 // no change raises one. `go run ./script/headercheck -ledger` lists them.
-var headercheckOpen = [checks]int{classCheck: 217, textCheck: 614, structureCheck: 188, noticeCheck: 0, wordingCheck: 0, specCheck: 13}
+var headercheckOpen = [checks]int{classCheck: 211, textCheck: 303, structureCheck: 188, noticeCheck: 0, wordingCheck: 0, specCheck: 8}
 
 // moduleStanding is this repository's standing, read once for the tests that
 // hold it: reading the tree takes most of their time under the race detector.

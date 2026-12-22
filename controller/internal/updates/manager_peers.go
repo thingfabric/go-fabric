@@ -64,10 +64,9 @@ func (m *Manager) softwareVersionOf(p exchange.PeerAddress) (uint32, bool) {
 	return st.SoftwareVersion, ok
 }
 
-// otaEndpointFor is the endpoint updates of the node go through, its OTA
-// requestor, while it is applicable for updates: ErrNoNode while no node has
-// the address, [ErrMismatch] for an applicable node whose vendor or product
-// differ from t's. Called without m.mu.
+// otaEndpointFor resolves the target of a consent, or says why there is none:
+// ErrNoNode, [ErrMismatch]. A node that takes no updates now is not compared.
+// Call it without m.mu, it reads the registry.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1569-1588
 // at effbe2151 (#otaEndpointFor).

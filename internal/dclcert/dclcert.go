@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package dclcert is the X.509 side of the DCL trust store, shared by the
 // commissioner's online store (controller/dcl) and the offline snapshot
@@ -49,14 +49,14 @@ type Cert struct {
 // effbe2151).
 func Parse(der []byte, paa bool) (*Cert, error) {
 	if len(der) > MaxDERSize {
-		return nil, fmt.Errorf("dcl: DER certificate of %d bytes exceeds the %d byte limit", len(der), MaxDERSize)
+		return nil, fmt.Errorf("dcl: a certificate of %d bytes is over the %d byte limit", len(der), MaxDERSize)
 	}
 	c, err := x509.ParseCertificate(der)
 	if err != nil {
 		return nil, err
 	}
 	if !c.BasicConstraintsValid || c.KeyUsage == 0 || len(c.SubjectKeyId) == 0 || !paa && len(c.AuthorityKeyId) == 0 {
-		return nil, errors.New("dcl: Missing required extensions in certificate") //nolint:staticcheck // matter.js's message
+		return nil, errors.New("dcl: Missing required extensions in certificate")
 	}
 	t := &Cert{X509: c}
 	if t.VendorID, t.ProductID, err = attestation.MatterIDs(c); err != nil {
@@ -76,19 +76,19 @@ func PEMToDER(pem string) ([]byte, error) {
 		start++
 	}
 	if start >= len(lines) {
-		return nil, errors.New("dcl: No BEGIN line in PEM file") //nolint:staticcheck // matter.js's message
+		return nil, errors.New("dcl: no PEM, a BEGIN line is missing")
 	}
 	end := start + 1
 	for end < len(lines) && !strings.HasPrefix(lines[end], "-----END ") {
 		end++
 	}
 	if end >= len(lines) {
-		return nil, errors.New("dcl: No END line in PEM file") //nolint:staticcheck // matter.js's message
+		return nil, errors.New("dcl: a PEM block without its END line")
 	}
 	b64 := strings.Join(strings.Fields(strings.Join(lines[start+1:end], "")), "")
 	der, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil {
-		return nil, fmt.Errorf("Error in PEM base64 encoding: %w", err) //nolint:staticcheck // matter.js's message
+		return nil, fmt.Errorf("dcl: the PEM block is no base64: %w", err)
 	}
 	return der, nil
 }

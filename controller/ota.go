@@ -64,10 +64,10 @@ type OTAConfig struct {
 	MaxBDXBlockSize           uint16
 	BDXAdditionalMrpDelay     *time.Duration
 	ApplyDelay                time.Duration
-	// DelegateConsentToRequestor is the manager's (default off): when set, a
-	// node whose QueryImage says it can ask the user itself needs no stored
-	// consent. It gets the highest stored version that fits, marked
-	// UserConsentNeeded, and may apply it.
+	// DelegateConsentToRequestor leaves the question to the node's own user,
+	// when the node can put it (UserConsentNeeded in the answer to its query).
+	// false, the default, keeps every update behind
+	// [SoftwareUpdates.AddUpdateConsent].
 	DelegateConsentToRequestor bool
 	// RequestConsent asks the user for an update a requestor that cannot
 	// consent needs consent for; nil answers Unknown, which declines. The

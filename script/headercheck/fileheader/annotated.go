@@ -38,7 +38,7 @@ var (
 	// statement it annotates it as one behind it does.
 	onlyLines = regexp.MustCompile(`^(?:(?:see|cf\.?) )?\(?(?:` + citedFile + `)?(?::|#L)\d+(?:[-–,\d :]*)\)?\.?$`)
 	// identity opens a doc comment that says what the declaration is in the
-	// source: "Play is HandlePlay (:124-134)".
+	// source: "Play is HandlePlay (X.cpp:124-134)".
 	identity = regexp.MustCompile(`^(?:The )?[\w.]+ (?:is|are) (?:[^.;:()]|\w\.\w){1,80}[ (](` + citedFile + `)?(?::|#L)\d+`)
 	cited    = regexp.MustCompile(citedFile)
 )

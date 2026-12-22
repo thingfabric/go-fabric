@@ -104,8 +104,9 @@ const (
 	PresenceOptional
 )
 
-// ElementRequirement is an attribute, command or event requirement: the
-// alteration matter.js's ClusterRequirements.ingestElement makes of it
+// ElementRequirement is a requirement on an element of a cluster, be it
+// attribute, command or event: the alteration matter.js's
+// ClusterRequirements.ingestElement makes of it
 // (ClusterRequirements.ts:137-208). Only numeric bounds and defaults are
 // carried, as matter.js carries them.
 type ElementRequirement struct {

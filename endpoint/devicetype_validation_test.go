@@ -364,7 +364,7 @@ func TestDeviceTypeSingletons(t *testing.T) {
 	if slices.Contains(kindsOf(f.check(l, root)), "singletonMisplaced BasicInformation") {
 		t.Error("the root's own singleton reported misplaced")
 	}
-	// An endpoint in no node scope is not judged for singletons.
+	// Singletons are not judged outside of a node scope.
 	g := newFakeTree()
 	orphan := g.add("orphan", nil, dtOnOffLight).server(clBasicInfo)
 	if slices.Contains(kindsOf(g.check(l, orphan)), "singletonMisplaced BasicInformation") {

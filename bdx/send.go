@@ -178,7 +178,7 @@ func startSend(ctx context.Context, f *outboundFlow, modes []DriverMode, opts Se
 	}
 	return &Transfer{
 		f: f,
-		// :258: the sender drives exactly when the accept says senderDrive.
+		// As matter.js bdx-session-initiator.ts:295 at effbe2151.
 		isDriver: accept.TransferControl.SenderDrive,
 		res:      Result{Length: f.total, Mode: mode, BlockSize: uint16(f.blockSize), StartOffset: startOffset}, //nolint:gosec // bounded by the accept's uint16
 	}, nil

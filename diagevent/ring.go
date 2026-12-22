@@ -76,8 +76,8 @@ const (
 // [Ring.Snapshot] and the node's DiagnosticLogs provider share; the
 // values are decimal or the address's text.
 const (
-	// DetailPeer is the network address of the controller at the other
-	// end of the session or the handshake.
+	// DetailPeer is the network address of the controller the session or the
+	// handshake is with.
 	DetailPeer = "peer"
 	// DetailSessionID is the secure session's local id (decimal).
 	DetailSessionID = "session_id"

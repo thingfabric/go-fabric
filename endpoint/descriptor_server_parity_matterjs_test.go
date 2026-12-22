@@ -310,7 +310,7 @@ func TestDescriptorServerAddTags(t *testing.T) {
 func TestDescriptorServerComposition(t *testing.T) {
 	t.Parallel()
 
-	// :249-321 — the Aggregator and the bridged node list every
+	// DescriptorServerTest.ts:249-321 — the Aggregator and the bridged node list every
 	// descendant, the light its child.
 	t.Run("lists every descendant for an aggregator and a bridged node and only children for a light", func(t *testing.T) {
 		t.Parallel()
@@ -322,7 +322,7 @@ func TestDescriptorServerComposition(t *testing.T) {
 		expectPartsList(t, topo, light, sub)
 	})
 
-	// The aggregator of :323-350, whose device type list changes, is the
+	// The aggregator of DescriptorServerTest.ts:323-350, whose device type list changes, is the
 	// part "composer" here: under it a bridged-node part over a light over
 	// a light, as in createBridgedNodeTree (:284-321).
 	tree := func(composer datatype.DeviceTypeID) endpoint.Spec {
@@ -331,7 +331,7 @@ func TestDescriptorServerComposition(t *testing.T) {
 				dsSpec("node", dsDtBridgedNode, dsSpec("light", dsDtOnOffLight, dsSpec("sublight", dsDtOnOffLight)))))
 	}
 
-	// :323-336
+	// DescriptorServerTest.ts:323-336
 	t.Run("lists every descendant once a full-family device type is added at runtime", func(t *testing.T) {
 		t.Parallel()
 		d := newDSTree(t)
@@ -345,7 +345,7 @@ func TestDescriptorServerComposition(t *testing.T) {
 		expectPartsList(t, topo, composer, node, light, sub)
 	})
 
-	// :338-349
+	// DescriptorServerTest.ts:338-349
 	t.Run("lists only children once the full-family device type is replaced at runtime", func(t *testing.T) {
 		t.Parallel()
 		d := newDSTree(t)

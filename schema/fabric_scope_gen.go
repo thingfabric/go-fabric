@@ -10,8 +10,8 @@ package schema
 import "thingfabric.dev/go-fabric/datatype"
 
 // attributeFabricScopes lists every readable attribute whose effective
-// access in parity/schema.json is fabric-scoped ("F") or fabric-sensitive
-// ("S"): Sensitive for "S", and Fields, the ids of the fields of the
+// access in parity/schema.json has an "F" or an "S":
+// Sensitive for "S", and Fields, the ids of the fields of the
 // list entry's struct whose access is "S".
 var attributeFabricScopes = map[datatype.ClusterID]map[datatype.AttributeID]FabricScope{
 	0x001E: { // Binding

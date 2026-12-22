@@ -60,8 +60,7 @@ working — the
 
 The read loop copies each datagram and hands it on without blocking.
 
-**Messages of one secure unicast session are handled one at a time, in
-arrival order.** The listener keys them by their session id and queues
+**Messages of one secure unicast session are handled in order, never two at once.** The listener keys them by their session id and queues
 them, so a Read sent right behind an Invoke sees the Invoke's effect. A
 handler that sends and then waits for the peer's answer on the same session
 releases its turn first, so the answer is not queued behind it. Examples

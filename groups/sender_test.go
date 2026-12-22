@@ -91,8 +91,9 @@ func senderSetup(t *testing.T) (*Manager, *memStore, *fakeTransport) {
 }
 
 // TestSenderKeySelection pins the current-key rules of Groups.currentKeyForId
-// and KeySets.currentKeyForId (Groups.ts:122-133, KeySets.ts:108-135) and the
-// order SessionManager.groupSessionForAddress fails in (:712-744).
+// and KeySets.currentKeyForId (Groups.ts:130-141, KeySets.ts:108-135) and the
+// order SessionManager.groupSessionForAddress fails in
+// (SessionManager.ts:854-886).
 func TestSenderKeySelection(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -181,11 +182,9 @@ func collidingEpochKeys(t *testing.T) (a, b []byte) {
 	return nil, nil
 }
 
-// TestSenderCacheIsKeyedByKey: a cached outbound session is reused for the
-// same fabric, group session id and operational key — and never matched by
-// the session id alone (GroupSession.matches, GroupSession.ts:226-237;
-// SessionManager.ts:725-732). Two key sets whose keys hash to one session
-// id get two sessions.
+// TestSenderCacheIsKeyedByKey: two key sets whose keys hash to one session id
+// get two sessions, as only an equal key finds a cached one
+// (GroupSession.matches, GroupSession.ts:278-284; SessionManager.ts:867-874).
 func TestSenderCacheIsKeyedByKey(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -349,7 +348,7 @@ func TestSenderSendsTheGroupMessage(t *testing.T) {
 }
 
 // TestNextExchangeIDWraps: ExchangeCounter wraps past 0xFFFF to 0
-// (ExchangeManager.ts:736-741).
+// (ExchangeManager.ts:803-817).
 func TestNextExchangeIDWraps(t *testing.T) {
 	t.Parallel()
 	m, _ := NewManager(newMemStore(), nil)

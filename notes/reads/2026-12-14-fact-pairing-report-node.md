@@ -159,7 +159,7 @@ the one field of that request the report may keep.
 ### 1.6 CASE on the new fabric and the first subscription
 
 - Sigma1: matter.js `CS.ts:104-148`; no fabric for the destination id → StatusReport NoSharedTrustRoots
-  `:90-92`; any other failure → InvalidParam `:94-96`, skipped when the exchange is closing or a send is
+  `:90-92`; any other failure → InvalidParam `:94-96`, skipped on a closing exchange or while a send is
   unacked `:86-88`. chip `protocols/secure_channel/CASESession.cpp:888-943` (NoSharedRoot `:934-937`,
   InvalidParam `:939-942`); a second Sigma1 during a handshake gets **Busy** with a wait time
   (`protocols/secure_channel/CASEServer.cpp:85-127`) — matter.js has no such answer.

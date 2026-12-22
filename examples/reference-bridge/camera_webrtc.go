@@ -27,17 +27,17 @@ import (
 )
 
 // The camera's WebRTC signalling, as connectedhomeip's camera-app at the
-// harness pin 6170af84 does it
+// harness pin 043d5633 does it
 // (examples/camera-app/linux/src/clusters/webrtc-provider/
 // webrtc-provider-manager.cpp): a ProvideOffer counts the session's
-// streams (AcquireAudioVideoStreams, :522), the offer goes to the peer
+// streams (AcquireAudioVideoStreams, :598), the offer goes to the peer
 // connection and its answer to the requestor as the Answer command once
-// the local description is there (:531-532, OnLocalDescription
-// :1124-1150, ScheduleAnswerSend :865-889, SendAnswerCommand :1189-1218);
-// a session's end releases the streams (CleanupSession :1021-1032); soft
+// the local description is there (:607-608, HandleLocalDescription
+// :1267-1299, ScheduleAnswerSend :966-985, SendAnswerCommand :1322-1352);
+// a session's end releases the streams (CleanupSession :1131-1163); soft
 // livestream privacy turned on ends every session with End reason
-// PrivacyMode (LiveStreamPrivacyModeChanged :1063-1087, the End at
-// :990-1000; camera-device.cpp:1670-1677).
+// PrivacyMode (PrivacyModesChanged :1176-1205;
+// camera-device.cpp:2628-2640).
 //
 // The camera-app has a media stack that describes its sessions; this
 // simulation has none and writes the descriptions itself, by the rules
@@ -56,9 +56,9 @@ type camSessionStreams struct{ videos, audios []uint16 }
 // waits for that, on the provider's change notification — and the
 // requestor knows it only once it read ProvideOfferResponse
 // (WebRTCTransportProviderClient::HandleProvideOfferResponse →
-// UpsertSession, src/controller/webrtc/WebRTCTransportProviderClient.cpp:
-// 312-334 at 6170af84); before that its Answer handler answers NOT_FOUND
-// (WebRTCTransportRequestorCluster.cpp:199-202). The camera-app sends the
+// RecordOfferedSession, src/controller/webrtc/WebRTCTransportProviderClient.cpp:
+// 402-415 at 043d5633); before that its Answer handler answers NOT_FOUND
+// (WebRTCTransportRequestorCluster.cpp:214-215). The camera-app sends the
 // Answer from a lambda scheduled after the command (ScheduleAnswerSend),
 // so the response leaves first; here a NOT_FOUND is retried instead, on
 // the camera's clock, a few times: the window is the requestor reading
@@ -102,7 +102,7 @@ func (c *demoCamera) sessionSignal(id uint16) *camSessionSignal {
 	return sig
 }
 
-// sessionEnded is the camera-app's CleanupSession (:1021-1050) for the
+// sessionEnded is the camera-app's CleanupSession (webrtc-provider-manager.cpp:1131-1163) for the
 // simulation: the session's streams are released and its pending Answer
 // stopped.
 func (c *demoCamera) sessionEnded(ctx context.Context, id uint16) {
@@ -136,8 +136,8 @@ func (c *demoCamera) provider() (*wpdef.Server, wpdef.Host, bool) {
 }
 
 // acquireStreams is AcquireAudioVideoStreams
-// (webrtc-provider-manager.cpp:1331-1344 →
-// camera-av-stream-manager.cpp:966-1025 OnTransportAcquireAudioVideoStreams):
+// (webrtc-provider-manager.cpp:1464-1482 →
+// camera-av-stream-manager.cpp:1063-1140 OnTransportAcquireAudioVideoStreams):
 // each of the session's streams is counted up; one the stream management
 // refuses is logged and not counted. What was counted is kept for the
 // release.
@@ -169,9 +169,9 @@ func (c *demoCamera) acquireStreams(ctx context.Context, id uint16, videos, audi
 	c.mu.Unlock()
 }
 
-// releaseStreams is ReleaseAudioVideoStreams (:1346-1359 →
+// releaseStreams is ReleaseAudioVideoStreams (webrtc-provider-manager.cpp:1484-1500 →
 // OnTransportReleaseAudioVideoStreams, camera-av-stream-manager.cpp:
-// 1027-1086): the streams the session counted are counted down, once.
+// 1143-1201): the streams the session counted are counted down, once.
 func (c *demoCamera) releaseStreams(ctx context.Context, id uint16) {
 	c.countDown(ctx, id, c.takeStreams(id))
 }

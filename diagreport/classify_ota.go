@@ -24,7 +24,7 @@ const (
 	// kMaxBusyProviderRetryCount, DefaultOTARequestorDriver.h:117,
 	// DefaultOTARequestorDriver.cpp:222-229, :363, :517-521 — three each);
 	// the Busy answer after the last retry, the fourth in a row, is the
-	// finding (chip then moves on to its next provider, :223-227).
+	// finding (chip asks the next provider then, :223-227).
 	otaBusyRetries = 3
 	// otaRestartGrace is the time after an apply's delay in which a
 	// restarted node is expected back (matter.js RebootResubscribeArmer,

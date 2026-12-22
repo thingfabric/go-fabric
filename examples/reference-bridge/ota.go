@@ -165,7 +165,7 @@ func (a *otaApplier) verify(version uint32, file string) (node.OTAImageHeader, e
 	}
 	switch {
 	case h.SoftwareVersion != version:
-		return h, fmt.Errorf("ota: image is version %d but the provider announced %d", h.SoftwareVersion, version)
+		return h, fmt.Errorf("ota: the image has version %d, announced was %d", h.SoftwareVersion, version)
 	case h.PayloadSize == 0:
 		return h, errors.New("ota: image carries no payload")
 	case h.VendorID != 0 && h.VendorID != a.vendorID:

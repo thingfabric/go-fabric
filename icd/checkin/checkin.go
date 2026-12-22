@@ -13,11 +13,9 @@
 // AES-CCM-128 (secure/aesccm) for the AEAD, and matter.js's
 // UnexpectedDataError is ErrMalformed.
 //
-// Wire layout of a payload (CheckInMessage.ts:25):
-//
-//	nonce(13) ‖ AES-128-CCM(counter LE32 ‖ applicationData) ‖ MIC(16)
-//
-// with nonce = the first 13 bytes of HMAC-SHA256(key, counter LE32).
+// A payload is three parts in a row (CheckInMessage.ts:25): the [Nonce], the
+// AES-128-CCM ciphertext of the counter (little endian, 4 bytes) and the
+// application data, and the 16-byte MIC.
 package checkin
 
 import (
@@ -56,8 +54,8 @@ const KeyRefreshOffset uint32 = 0x80000000
 // "not this key" and nothing else.
 var ErrMalformed = errors.New("checkin: malformed Check-In payload")
 
-// Nonce derives the 13-byte nonce of counter under key: the first 13 bytes
-// of HMAC-SHA256(key, counter LE32) (Core §4.22.3.1).
+// Nonce derives counter's nonce under key, a truncated HMAC-SHA256 (Core
+// §4.22.3.1), so sender and receiver need not agree on one.
 //
 // Mirrors matter.js CheckInMessage.ts:36-40 (generateNonce).
 func Nonce(key []byte, counter uint32) []byte {
@@ -166,8 +164,8 @@ func ValidateCounter(counter, counterStart, lastOffset uint32) Validation {
 	return Validation{Valid: offset > lastOffset, Offset: offset, RefreshNeeded: RefreshNeededAt(offset)}
 }
 
-// RefreshNeededAt reports whether an offset from a key's starting counter
-// requires a key refresh: at 2^31 and above.
+// RefreshNeededAt tells whether a key is worn out: half of the counter's range
+// is used, and beyond it old and new counters could be confused.
 //
 // Mirrors matter.js CheckInMessage.ts:134-136 (refreshNeededAt).
 func RefreshNeededAt(offset uint32) bool {

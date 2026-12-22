@@ -1,15 +1,15 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 12573 across 333 test packages, and 421 package initializers.
+Entry points: 12543 across 333 test packages, and 421 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 29794 |
-| Reached by a test | 22821 |
-| Whitelisted | 6955 |
+| Total exported | 29763 |
+| Reached by a test | 22804 |
+| Whitelisted | 6941 |
 | **Unreached** | **18** |
 
 ## Top-20 packages by unreached exported identifiers
@@ -31,10 +31,10 @@ Entry points: 12573 across 333 test packages, and 421 package initializers.
 
 | Package | Identifier | File | Line |
 |---|---|---|---|
-| bdx | ServerSession.InitType | bdx/responder.go | 669 |
-| bdx | ServerSession.Scope | bdx/responder.go | 663 |
+| bdx | ServerSession.InitType | bdx/responder.go | 658 |
+| bdx | ServerSession.Scope | bdx/responder.go | 652 |
 | bridge | Bridge.ControllerRTT | bridge/bridge.go | 1294 |
-| client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 320 |
+| client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 277 |
 | cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 739 |
 | cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 615 |
 | cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 716 |
@@ -42,7 +42,7 @@ Entry points: 12573 across 333 test packages, and 421 package initializers.
 | controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 423 |
 | controller/client | ICDClient.OnRegistered | controller/client/icd.go | 401 |
 | icd | ModeState.IsActive | icd/mode.go | 94 |
-| icd | PeerTable.NotePeerActive | icd/peer_table.go | 233 |
+| icd | PeerTable.NotePeerActive | icd/peer_table.go | 232 |
 | icd | Registrations.Clear | icd/registrations.go | 84 |
 | node | ICD.OnModeChangeAsync | node/icd.go | 332 |
 | node | Node.OTAProviderEndpoint | node/ota_provider.go | 215 |

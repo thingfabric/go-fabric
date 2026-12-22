@@ -118,12 +118,10 @@ type Config struct {
 	// NodeDeleted left behind until the host calls
 	// [Manager.CheckForUpdates].
 	UpdateCheck softwareupdate.CheckPolicy
-	// DelegateConsentToRequestor lets a node that can ask its user itself
-	// (RequestorCanConsent in its QueryImage) update without a consent stored
-	// here: it is offered the highest stored version that fits it, with
-	// UserConsentNeeded, and may apply it (State.delegateConsentToRequestor,
-	// SoftwareUpdateManager.ts:2174-2187 at effbe2151, default false). Off,
-	// such a node is offered only a version the manager holds a consent for.
+	// DelegateConsentToRequestor is [controller.OTAConfig]'s switch
+	// (State.delegateConsentToRequestor, SoftwareUpdateManager.ts:2174-2187 at
+	// effbe2151): the consent this manager would ask for is left to a node
+	// with RequestorCanConsent.
 	DelegateConsentToRequestor bool
 	// AnnounceAsDefaultProvider writes the provider as every node's
 	// default provider (State.announceAsDefaultProvider, default false).
@@ -172,8 +170,8 @@ type Config struct {
 	Logger *slog.Logger
 }
 
-// consent is what the application allowed for one peer; a peer has at most one
-// — UpdateConsent (SoftwareUpdateManager.ts:78-85 at effbe2151).
+// consent is the application's yes for one peer, kept by peer address
+// (UpdateConsent, SoftwareUpdateManager.ts:78-85 at effbe2151).
 type consent struct {
 	softwareupdate.Target
 	peer exchange.PeerAddress
@@ -182,10 +180,9 @@ type consent struct {
 	failedAt time.Time
 }
 
-// failedUpdateRetention is the time a consent and its queue entry outlive the
-// failure of the update: a node that tries again unasked within it is served,
-// but the manager announces nothing to it — FAILED_UPDATE_RETENTION
-// (SoftwareUpdateManager.ts:120-124 at effbe2151).
+// failedUpdateRetention gives a node that needs several attempts the time to
+// make them by itself (FAILED_UPDATE_RETENTION,
+// SoftwareUpdateManager.ts:120-124 at effbe2151).
 const failedUpdateRetention = 24 * time.Hour
 
 // phaseState is where a queued update stands — UpdatePhase's state
@@ -193,13 +190,12 @@ const failedUpdateRetention = 24 * time.Hour
 type phaseState uint8
 
 const (
-	// phaseQueued is an entry to be announced, unless its consent has failed;
-	// resetAt is the time of the reset that put it here, if one did.
+	// phaseQueued: it is the manager's turn to announce; resetAt orders the
+	// entries that had their turn already.
 	phaseQueued phaseState = iota
 	// phaseAnnouncing: the announcement runs.
 	phaseAnnouncing
-	// phaseAnnounced: the announcement reached the node at since, and no
-	// attempt of the node was answered yet.
+	// phaseAnnounced: it is the node's turn to query, since the time in since.
 	phaseAnnounced
 	// phaseProgress: the node follows attempt.
 	phaseProgress
@@ -236,10 +232,8 @@ type updatePhase struct {
 	bdxTransferred *uint64
 }
 
-// underway reports an entry whose node has the announcement or an attempt;
-// while the announcement is still being sent it is false, as another version
-// can take the entry then (isUnderway, SoftwareUpdateManager.ts:126-132 at
-// effbe2151).
+// underway tells whether the node knows of this update, so that the target
+// must stay (isUnderway, SoftwareUpdateManager.ts:126-132 at effbe2151).
 func (p *updatePhase) underway() bool {
 	return p.state == phaseAnnounced || p.state == phaseProgress
 }
@@ -341,8 +335,8 @@ type queueEntry struct {
 	peer     exchange.PeerAddress
 	endpoint datatype.EndpointNumber
 	phase    *updatePhase
-	// announcement aborts the entry's announcement; it is kept while that
-	// runs, whatever phase an attempt has given the entry.
+	// announcement cancels the send in progress, whichever phase the entry is
+	// in by then.
 	announcement *announcement
 	// transferStarted is whether [UpdateTransferStarted] was emitted for
 	// the entry's update; a reset leaves it, so a retry of the same update

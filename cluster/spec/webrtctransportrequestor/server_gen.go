@@ -199,7 +199,7 @@ func (s *Server) HandleEnd(fn func(ctx context.Context, req EndRequest) (struct{
 // the id is the provider's, so its node and the fabric belong to the
 // key.
 // Mirrors matter.js WebRtcTransportRequestorServer.ts:407
-// (SessionKey) and :396-398 (isSameSession).
+// (SessionKey) and WebRtcTransportRequestorServer.ts:396-398 (isSameSession).
 type SessionKey struct {
 	ID          uint16
 	FabricIndex datatype.FabricIndex

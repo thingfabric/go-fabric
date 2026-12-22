@@ -38,7 +38,7 @@ func TestStatusReportLayoutParityMatterJS(t *testing.T) {
 			[]byte{0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0xE8, 0x03},
 		},
 		{
-			// Empty protocol data is not encoded (:44-46).
+			// Empty protocol data is not encoded (ProtocolStatusMessage.ts:44-46).
 			"empty protocol data",
 			mrp.StatusReport{General: mrp.GeneralStatusFailure, Protocol: uint16(mrp.SecureChannelStatusInvalidParam), Data: []byte{}},
 			[]byte{0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00},
