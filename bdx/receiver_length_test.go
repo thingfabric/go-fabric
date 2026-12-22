@@ -105,12 +105,12 @@ func (s lengthStorage) Create(context.Context, string) (bdx.Sink, error) {
 }
 
 // TestResponder_ScopeMaxTransferSize: a scope's MaxTransferSize refuses a
-// SendInit announcing more before a sink is created, and ends a transfer
-// without a definite length before a byte past it reaches the sink. Ports
-// matter.js packages/protocol/test/bdx/BdxTest.ts "refuses a SendInit
-// whose definite length exceeds the maximum transfer size" and "ends a
-// transfer without definite length that exceeds the maximum transfer
-// size" by meaning (at effbe2151).
+// SendInit announcing more before a sink is created; of a transfer that states
+// no length, no byte past it reaches the sink. Ports
+// matter.js packages/protocol/test/bdx/BdxTest.ts "refuses a SendInit whose
+// definite length exceeds the maximum transfer size" and "ends a transfer
+// without definite length that exceeds the maximum transfer size" by meaning
+// (at effbe2151).
 func TestResponder_ScopeMaxTransferSize(t *testing.T) {
 	t.Parallel()
 	open := func(t *testing.T, length *uint64) (*pipeEnd, lengthStorage, context.Context) {

@@ -32,7 +32,7 @@ func (m *Manager) recordLocked(source datatype.EndpointNumber) *record {
 	return rec
 }
 
-// forgetIfEmptyLocked drops an empty record (#forgetIfEmpty, :143-147).
+// forgetIfEmptyLocked drops an empty record (#forgetIfEmpty, BindingManager.ts:143-147).
 // Called with stateMu held.
 func (m *Manager) forgetIfEmptyLocked(source datatype.EndpointNumber) {
 	if rec := m.records[source]; rec != nil && rec.empty() {
@@ -63,14 +63,14 @@ func (m *Manager) info(msg, reason string, it *item, extra ...any) {
 // #resolveAndEmit (BindingManager.ts:239-337), in its order.
 func (m *Manager) resolveAndEmit(it *item) {
 	clients, isOurNode, ok := m.admit(it)
-	if !ok || m.parkUnlessListened(it) { // :287-289
+	if !ok || m.parkUnlessListened(it) { // BindingManager.ts:287-289
 		return
 	}
 	e := it.entry
 	topo := m.cfg.Topology
 	res := Resolution{Entry: e, SourceEndpoint: it.source, Clients: clients}
 	switch {
-	case e.Group != nil: // :292-305
+	case e.Group != nil: // BindingManager.ts:292-305
 		if !topo.HasGroupKey(e.FabricIndex, valueOf(e.Group)) {
 			m.info("binding.group.waiting", reasonGroupWaitsForKey, it)
 			return
@@ -81,15 +81,15 @@ func (m *Manager) resolveAndEmit(it *item) {
 		}
 		res.Kind, res.Group, res.Endpoint = KindGroup, target, it.source
 		// An unregister or a withdrawn key may have come in meanwhile
-		// (:332-335).
+		// (BindingManager.ts:332-335).
 		if !m.isRegisteredGroup(it) || !topo.HasGroupKey(e.FabricIndex, valueOf(e.Group)) {
 			return
 		}
 		m.emitEstablished(it, res)
-	case isOurNode: // :306-311
+	case isOurNode: // BindingManager.ts:306-311
 		res.Kind, res.Endpoint = KindServer, valueOf(e.Endpoint)
 		m.emitEstablished(it, res)
-	default: // :313-329
+	default: // BindingManager.ts:313-329
 		if m.cfg.Peers == nil {
 			m.drop(reasonClientStackDisabled, it)
 			return
@@ -125,19 +125,19 @@ func (m *Manager) admit(it *item) (clients []datatype.ClusterID, isOurNode, ok b
 	e := it.entry
 	topo := m.cfg.Topology
 	hasNode, hasGroup := e.Node != nil, e.Group != nil
-	if hasNode == hasGroup { // :242-247
+	if hasNode == hasGroup { // BindingManager.ts:242-247
 		m.drop(reasonNodeXorGroup, it)
 		return nil, false, false
 	}
-	clients, unbindable := selectClientClusters(topo.ClientClusters(it.source), e) // :249-256
+	clients, unbindable := selectClientClusters(topo.ClientClusters(it.source), e) // BindingManager.ts:249-256
 	if len(clients) == 0 {
 		m.drop(ignoredEntryReason(it.source, valueOf(e.Cluster), e.Cluster != nil, unbindable), it)
 		return nil, false, false
 	}
 	ourID, fabricKnown := topo.NodeID(e.FabricIndex)
-	isOurNode = hasNode && fabricKnown && ourID == valueOf(e.Node) // :258, :629-634
+	isOurNode = hasNode && fabricKnown && ourID == valueOf(e.Node) // BindingManager.ts:258, :629-634
 	switch {
-	case hasGroup: // :259-266
+	case hasGroup: // BindingManager.ts:259-266
 		if !fabricKnown {
 			m.drop(reasonGroupFabricUnknown, it)
 			return nil, false, false
@@ -145,7 +145,7 @@ func (m *Manager) admit(it *item) (clients []datatype.ClusterID, isOurNode, ok b
 		if !m.isRegisteredGroup(it) {
 			return nil, false, false
 		}
-	case isOurNode: // :267-281
+	case isOurNode: // BindingManager.ts:267-281
 		if e.Endpoint == nil || !topo.HasEndpoint(valueOf(e.Endpoint)) {
 			m.drop(reasonSelfNoEndpoint, it)
 			return nil, false, false
@@ -154,7 +154,7 @@ func (m *Manager) admit(it *item) (clients []datatype.ClusterID, isOurNode, ok b
 			m.drop(reasonSelfNoServer, it)
 			return nil, false, false
 		}
-	case e.Endpoint == nil: // :282-285
+	case e.Endpoint == nil: // BindingManager.ts:282-285
 		m.drop(reasonClientNoEndpoint, it)
 		return nil, false, false
 	}
@@ -186,9 +186,9 @@ func (m *Manager) observed() bool {
 	return len(m.established) > 0
 }
 
-// parkUnlessListened keeps an entry dormant while nothing observes
-// established, so no peer is registered and no CASE session opened; it
-// reports whether it parked the entry — matter.js #parkUnlessListened
+// parkUnlessListened makes an entry dormant if established has no observer;
+// then no peer is registered and no CASE session opened. It reports whether it
+// parked the entry — matter.js #parkUnlessListened
 // (BindingManager.ts:369-408), the info logged once per entry.
 func (m *Manager) parkUnlessListened(it *item) bool {
 	if m.observed() {
@@ -236,7 +236,7 @@ func (m *Manager) wakeAll() {
 	}
 }
 
-// clearDormant forgets a dormant entry (#clearDormant, :424-434).
+// clearDormant forgets a dormant entry (#clearDormant, BindingManager.ts:424-434).
 func (m *Manager) clearDormant(source datatype.EndpointNumber, key string) bool {
 	m.stateMu.Lock()
 	defer m.stateMu.Unlock()
@@ -397,8 +397,8 @@ func (m *Manager) clearPending(source datatype.EndpointNumber, key string, only 
 	return true
 }
 
-// emitEstablished records a resolution and emits established for it, or
-// parks the entry again when nothing observes established any more —
+// emitEstablished keeps the resolution and tells the observers of established,
+// or, if the last of them has gone, makes the entry dormant once more —
 // matter.js #emitEstablished (BindingManager.ts:339-367).
 func (m *Manager) emitEstablished(it *item, res Resolution) {
 	if m.parkUnlessListened(it) {
@@ -417,8 +417,8 @@ func (m *Manager) emitEstablished(it *item, res Resolution) {
 	}
 }
 
-// dropEstablished removes an established entry and emits removed for it
-// (#dropEstablished, :149-189).
+// dropEstablished ends an established entry, with removed as its event
+// (#dropEstablished, BindingManager.ts:149-189).
 func (m *Manager) dropEstablished(source datatype.EndpointNumber, key string) {
 	m.stateMu.Lock()
 	rec := m.records[source]
@@ -449,7 +449,7 @@ func (m *Manager) emitRemoved(res Resolution, failLevel slog.Level) {
 }
 
 // call runs one handler; a panic is logged with reason, not raised —
-// matter.js catches a handler's error and logs it (:358-366, :180-188).
+// matter.js catches a handler's error and logs it (BindingManager.ts:358-366, :180-188).
 func (m *Manager) call(h *handler, res Resolution, reason string, it *item, level slog.Level) {
 	defer func() {
 		if r := recover(); r != nil {

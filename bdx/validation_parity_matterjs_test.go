@@ -67,8 +67,8 @@ func withReceiveAcceptLength(t *testing.T, length *uint64) func(uint8, []byte) (
 	})
 }
 
-// receiveFromManipulatedPeer receives 2048 bytes as Receiver-Driver, like an
-// OTA requestor, from a responder whose messages are changed.
+// receiveFromManipulatedPeer is an OTA requestor's download, 2048 bytes with
+// Receiver Drive, from a responder with altered messages.
 func receiveFromManipulatedPeer(t *testing.T, maxBlockSize uint16, maxTransferSize uint64, manipulate func(uint8, []byte) (uint8, []byte)) bdxRun {
 	t.Helper()
 	data := bdxRandom(2048)
@@ -86,7 +86,7 @@ func TestBdxPeerInputValidation_TransferLength(t *testing.T) {
 		r := receiveFromManipulatedPeer(t, 0, 0, withReceiveAcceptLength(t, u64(1000)))
 		be := expectOwnError(t, r.clientErr, bdx.StatusLengthMismatch)
 		lastStatus(t, "client", r.client, bdx.StatusLengthMismatch)
-		// The first block of 966 bytes fits; the second would pass 1000.
+		// 966 bytes are below the limit of 1000, two blocks of them above it.
 		if be.BytesTransferred != 966 || r.clientSink.buf.Len() != 966 || r.clientSink.committed {
 			t.Fatalf("transferred %d, sink %d (committed %v), want 966 and no commit", be.BytesTransferred, r.clientSink.buf.Len(), r.clientSink.committed)
 		}
@@ -233,8 +233,8 @@ func TestBdxPeerInputValidation_BlockSize(t *testing.T) {
 			}))
 			be := expectOwnError(t, r.clientErr, bdx.StatusBadMessageContent)
 			lastStatus(t, "client", r.client, bdx.StatusBadMessageContent)
-			// Only the four Blocks of 500 bytes before the BlockEof reach
-			// the sink.
+			// The sink has the four Blocks, 500 bytes each, and not the
+			// BlockEof's data.
 			want := uint64(0)
 			if kind == bdx.MessageBlockEOF {
 				want = 2000

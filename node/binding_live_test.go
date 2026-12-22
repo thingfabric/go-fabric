@@ -527,7 +527,7 @@ func TestLiveBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitLive(t, "the group entry waiting for its key", func() bool {
-		return dutLog.has("INFO Group binding waits for the fabric to hold a key for the group")
+		return dutLog.has("INFO Binding entry waits for a key of its group")
 	})
 	if res, err := commissioned[bindDUT].Invoke(ctx, 0, spec.CustomRequest{Cluster: 0x003F, Command: 0x00, Fields: keySetWrite{id: keySet}}, interaction.InvokeOptions{}); err != nil || res.Status != contract.StatusSuccess {
 		t.Fatalf("KeySetWrite: %+v %v", res, err)

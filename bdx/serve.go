@@ -98,7 +98,7 @@ func Serve(ctx context.Context, m *Messenger, opts ServeOptions) (Result, error)
 		return serveReceiver(ctx, m, modes, opts)
 	}
 	// BdxSession.fromMessage (BdxSession.ts:63-68).
-	err := newError(StatusUnexpectedMessage, "Invalid message type for BDX session initialization: %s (%d)", opts.InitType, uint8(opts.InitType))
+	err := newError(StatusUnexpectedMessage, "%s (%d) opens no transfer", opts.InitType, uint8(opts.InitType))
 	_ = m.SendError(ctx, err.Code)
 	return Result{}, err
 }
@@ -107,7 +107,7 @@ func Serve(ctx context.Context, m *Messenger, opts ServeOptions) (Result, error)
 func checkDesignator(opts ServeOptions) error {
 	incoming, want := FileDesignator(opts.Init.FileDesignator).Text(), opts.TransferFileDesignator.Text()
 	if incoming != want {
-		return newError(StatusFileDesignatorUnknown, "File designator in Init message (%s) does not match the configured transfer file designator (%s)", incoming, want)
+		return newError(StatusFileDesignatorUnknown, "the Init is for the file %s, this side serves %s", incoming, want)
 	}
 	return nil
 }
@@ -127,14 +127,14 @@ func determineAccept(m *Messenger, modes []DriverMode, opts ServeOptions) (tc Tr
 		}
 	}
 	if !found {
-		return tc, 0, nil, newError(StatusTransferMethodNotSupported, "Can not determine a valid transfer mode")
+		return tc, 0, nil, newError(StatusTransferMethodNotSupported, "no transfer mode of the Init is supported")
 	}
 	size := capBlockSizeToTransport(m, int(init.MaxBlockSize))
 	if opts.MaxBlockSize != 0 && size > int(opts.MaxBlockSize) {
 		size = int(opts.MaxBlockSize)
 	}
 	if size < 1 {
-		return tc, 0, nil, newError(StatusBadMessageContent, "Max Block Size must be between 1 and 65535bytes")
+		return tc, 0, nil, newError(StatusBadMessageContent, "the max block size is not in 1 to 65535")
 	}
 	if init.MaxLength != nil {
 		if *init.MaxLength > maxSafeInteger {
@@ -176,12 +176,12 @@ func negotiateSender(ctx context.Context, f *outboundFlow, modes []DriverMode, o
 		return Result{}, err
 	}
 	if opts.Open == nil {
-		return Result{}, newError(StatusFileDesignatorUnknown, "File designator %s does not point to an existing file in the storage to send data", opts.TransferFileDesignator.Text())
+		return Result{}, newError(StatusFileDesignatorUnknown, "the storage has no file %s", opts.TransferFileDesignator.Text())
 	}
 	blob, err := opts.Open(ctx)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return Result{}, newError(StatusFileDesignatorUnknown, "File designator %s does not point to an existing file in the storage to send data", opts.TransferFileDesignator.Text())
+			return Result{}, newError(StatusFileDesignatorUnknown, "the storage has no file %s", opts.TransferFileDesignator.Text())
 		}
 		return Result{}, err
 	}
@@ -200,13 +200,13 @@ func negotiateSender(ctx context.Context, f *outboundFlow, modes []DriverMode, o
 		return Result{}, err
 	}
 	size := uint64(max(blob.Size(), 0))
-	// :90-95: a start offset must lie inside the blob, checked before the
+	// bdx-session-initiator.ts:90-95: a start offset must lie inside the blob, checked before the
 	// length; offset 0 of an empty blob is an empty transfer.
 	if startOffset > 0 && startOffset >= size {
-		return Result{}, newError(StatusStartOffsetNotSupported, "Start offset %d is not below the size %d of blob %s", startOffset, size, opts.TransferFileDesignator.Text())
+		return Result{}, newError(StatusStartOffsetNotSupported, "start offset %d lies past the %d bytes of %s", startOffset, size, opts.TransferFileDesignator.Text())
 	}
 	if length != nil {
-		// :97-105: a definite length must fit what the blob holds past
+		// bdx-session-initiator.ts:97-105: a definite length must fit what the blob holds past
 		// the offset.
 		available := int64(size) - int64(startOffset) //nolint:gosec // both bounded by maxSafeInteger
 		if int64(*length) > available {               //nolint:gosec // bounded by maxSafeInteger
@@ -216,7 +216,7 @@ func negotiateSender(ctx context.Context, f *outboundFlow, modes []DriverMode, o
 	if err := f.m.SendReceiveAccept(ctx, ReceiveAccept{TransferControl: tc, MaxBlockSize: blockSize, Length: length}); err != nil {
 		return Result{}, err
 	}
-	// collectAcceptParameters (:257-298), then OutboundFlow.initTransfer
+	// collectAcceptParameters (bdx-session-initiator.ts:257-298), then OutboundFlow.initTransfer
 	// (OutboundFlow.ts:30-65): the blob from the offset, cut to the
 	// negotiated length or to what lies past the offset (:37, at
 	// effbe2151).

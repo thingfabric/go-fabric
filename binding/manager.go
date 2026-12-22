@@ -126,16 +126,17 @@ type Topology interface {
 	// ours — matter.js `fabrics.has` / `fabrics.for(index).nodeId`
 	// (BindingManager.ts:260, :629-634).
 	NodeID(fabricIndex datatype.FabricIndex) (datatype.NodeID, bool)
-	// HasEndpoint reports whether the endpoint exists (:268).
+	// HasEndpoint reports whether the endpoint exists (BindingManager.ts:268).
 	HasEndpoint(endpoint datatype.EndpointNumber) bool
 	// HasServer reports whether the endpoint serves the cluster
-	// (#endpointHasClusterServer, :534-538).
+	// (#endpointHasClusterServer, BindingManager.ts:534-538).
 	HasServer(endpoint datatype.EndpointNumber, cluster datatype.ClusterID) bool
 	// ClientClusters are the endpoint's declared client clusters — its
-	// type's clientClusters (:550).
+	// type's clientClusters (BindingManager.ts:550).
 	ClientClusters(endpoint datatype.EndpointNumber) []datatype.ClusterID
-	// HasGroupKey reports whether the fabric maps the group to a key set
-	// it holds (#holdsGroupKey, :466-474).
+	// HasGroupKey reports whether the fabric has a key for the group: a
+	// mapping of the group to a key set, and the key set itself
+	// (#holdsGroupKey, BindingManager.ts:466-474).
 	HasGroupKey(fabricIndex datatype.FabricIndex, groupID datatype.GroupID) bool
 }
 
@@ -185,8 +186,7 @@ type record struct {
 	// established iterates in the order the entries were established, as
 	// matter.js's Map does.
 	established ordered.Map[string, Resolution]
-	// dormant are the entries that resolve once something observes
-	// established.
+	// dormant are the entries waiting for an observer of established.
 	dormant map[string]*item
 }
 
@@ -297,12 +297,12 @@ type Manager struct {
 	attached    map[datatype.EndpointNumber]attachment
 	rechecks    map[datatype.FabricIndex]bool
 	seq         uint64
-	// registered is every registered group entry, resolved or waiting for
-	// the fabric to hold a key for its group. Mirrors matter.js
-	// packages/node/src/behaviors/binding/BindingManager.ts ServerRecord
-	// .groups (:39-40): register and unregister change it when they are
-	// called (:119-141), disposeServer drops a server's when it is called
-	// (:191-195), so a resolution under way on the worker sees an
+	// registered is every registered group entry, whether its group has a key
+	// or not.
+	// Mirrors matter.js packages/node/src/behaviors/binding/BindingManager.ts
+	// ServerRecord .groups (:39-40): register and unregister change it when
+	// they are called (:119-141), disposeServer drops a server's when it is
+	// called (:191-195), so a resolution under way on the worker sees an
 	// unregister or a disposal that came in meanwhile (#isRegisteredGroup,
 	// :528-532).
 	registered map[regKey]*item
@@ -411,7 +411,7 @@ func (m *Manager) Attach(endpoint datatype.EndpointNumber, b *mattercore.Binding
 	}
 	stop := b.OnChange(func(_ context.Context, _ datatype.FabricIndex, added, removed []bindingdef.TargetStruct) {
 		// BindingServer registers the added entries, then unregisters
-		// the removed ones (:136-148).
+		// the removed ones (BindingManager.ts:136-148).
 		for _, e := range added {
 			m.Register(endpoint, e)
 		}
@@ -611,7 +611,7 @@ func (m *Manager) GroupKeysChanged(fabricIndex datatype.FabricIndex) {
 }
 
 // Close detaches every Binding server, emitting removed for each
-// established binding (BindingManager.disposeServer, :191-228, as on the
+// established binding (BindingManager.disposeServer, BindingManager.ts:191-228, as on the
 // node's shutdown — BindingServer.ts:52), stops the worker and the
 // background connections, and waits for them. Work asked for before Close
 // runs first; work asked for after it is dropped. Idempotent; not to be
