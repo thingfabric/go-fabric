@@ -214,17 +214,6 @@ type bridgeOptions struct {
 	extraArgs []string
 }
 
-// harnessExtensions are the "Ahead of matter.js" register rows
-// (notes/parity/by_design.md) every daemon the harness starts enables, off
-// in the daemon by default: BD-chip-ClosureControl-RulesInServer MotionLatching,
-// Speed and Calibration on the garage (TC-CLCTRL-3.1, 4.2: CLCTRL.S.F06,
-// F01); BD-chip-Valve-RulesInServer Level and TimeSync on the garden tap
-// (TC-VALCC-3.2, 3.3: VALCC.S.F01, A0006).
-var harnessExtensions = []string{
-	"BD-chip-ClosureControl-RulesInServer",
-	"BD-chip-Valve-RulesInServer",
-}
-
 // chipTestEnableKey is the test enable key CHIP's apps and certification
 // cases use by default (PIXIT.DGGEN.TEST_EVENT_TRIGGER_KEY,
 // 000102030405060708090a0b0c0d0e0f).
@@ -278,10 +267,8 @@ func startBridgeWith(t *testing.T, bin string, flags map[string]bool, opts bridg
 	// MCORE.SC.S.TCP=1 (testdata/reference-bridge.pics) and TC-SC-4.3
 	// checks the operational T key against it (chip 043d5633
 	// src/python_testing/mdns_discovery/utils/network.py:78-92
-	// is_dut_tcp_supported: "T key present and not 0"). --ota-harness
-	// applies a downloaded OTA image in place so TC-SU cases that read the
-	// new SoftwareVersion see it (brief N).
-	args := []string{"--db", opts.dbPath, "--listen", opts.listen, "--ota-harness"}
+	// is_dut_tcp_supported: "T key present and not 0").
+	args := []string{"--db", opts.dbPath, "--listen", opts.listen}
 	if flags["log-level"] {
 		// The daemon-side view of a failed handshake is the only thing that
 		// says which stage stopped; chip-tool's output alone cannot.
@@ -296,43 +283,11 @@ func startBridgeWith(t *testing.T, bin string, flags map[string]bool, opts bridg
 	if opts.thermostatSchedules {
 		args = append(args, "--thermostat-schedules")
 	}
-	// --extensions enables the "Ahead of matter.js" register rows of
-	// harnessExtensions on every daemon, for the reason --wifi below is on
-	// every one: the PICS slices are generated once from one daemon.
-	if flags["extensions"] && len(harnessExtensions) > 0 {
-		args = append(args, "--extensions", strings.Join(harnessExtensions, ","))
-	}
-	// --wifi serves WiFiNetworkDiagnostics on the root from the daemon's
-	// simulated Wi-Fi link (examples/reference-bridge/wifi.go, brief AM),
-	// for the DGWIFI family. Every daemon of the suite carries it, not only
-	// the family's: the PICS slices are generated once from one daemon
-	// (devicePICS) and TC-IDM-10.4 holds them against every run, so the
-	// device has to be the same device in every case.
-	if flags["wifi"] {
-		args = append(args, "--wifi")
-	}
 	// --unit-testing on the Go-TH leg's DUT alone (bridgeOptions.unitTesting).
 	if opts.unitTesting {
 		args = append(args, "--unit-testing")
 	}
-	// --media adds the video player and content app the media families run
-	// against (examples/reference-bridge/media.go, ADR 0022); every daemon
-	// carries it for the same reason it carries --wifi. --media-messages
-	// adds Messages to the player, as chip's tv-app serves it (the MESS
-	// family): chip's TC-IDM-10.5 at 043d5633 judges the player's
-	// `[Rev >= v2]` term against its declared revision
-	// (matter/testing/conformance.py:329-336,
-	// device_conformance_tests.py:421-424; notes/reads/2026-12-21-cert-
-	// wave-fact.md §d), so the cluster no longer needs a variant of its own.
-	if flags["media"] {
-		args = append(args, "--media")
-		if flags["media-messages"] {
-			args = append(args, "--media-messages")
-		}
-	}
-	// A family row's variant composition (familyrun_test.go
-	// daemonVariants: --wifi-sim for CNETWIFI).
-	args = append(args, daemonVariants[daemonVariant]...)
+	args = append(args, compositionArgs(func(f string) bool { return flags[f] }, daemonVariant)...)
 	args = append(args, opts.extraArgs...)
 	// On a host whose LAN interfaces have no IPv6, the MAC-derived SRV
 	// target carries only IPv4 address records, and the image's chip-tool

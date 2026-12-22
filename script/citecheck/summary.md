@@ -70,7 +70,7 @@ Resolved in `CHIP_ROOT` at `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT); hard er
 
 | Metric | Count |
 |---|---|
-| Bound by the file, dropped: no file of the tree, nor named in a chip sentence of the Go file, at no chip commit of the Go file | 48 |
+| Bound by the file, dropped: no file of the tree, nor named in a chip sentence of the Go file, at no chip commit of the Go file | 51 |
 | Named in a chip sentence, dropped: a file of this repository, none of the tree | 18 |
 | Not checked: naming another chip commit | 104 |
 | Checked at the harness commit | 2807 |

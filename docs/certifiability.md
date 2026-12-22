@@ -774,7 +774,7 @@ case counts as passed in its family; one no family of the harness image lists is
 | Case | Steps run | Steps skipped | Source |
 | --- | ---: | ---: | --- |
 | BR/4 | 15 | 0 | Go controller as DUT, after matter.js `TC-BR-4.test.ts`; in no family of the harness image |
-| CAMERA-GO/1.1 | 7 | 0 | Go controller as DUT, the camera acceptance of issue 410: one WebRTC session against chip-camera-app at 6170af84, the SDP over TCP (gocert_camera_test.go); in no family of the harness image |
+| CAMERA-GO/1.1 | 7 | 0 | Go controller as DUT, the camera acceptance of issue 410: one WebRTC session against chip-camera-app at 043d5633, the SDP over TCP (gocert_camera_test.go); in no family of the harness image |
 | CGENTC-GO/1.1 | 3 | 0 | Go controller as DUT, the terms-and-conditions acceptance of issue 449: the commissioner reads the daemon's --tc-required requirement and fails early without the acknowledgement (gocert_tc_test.go); in no family of the harness image |
 | DD/1.8 | 7 | 0 | Go controller as DUT, after matter.js `TC-DD-1.8.test.ts` |
 | DD/1.9 | 2 | 0 | Go controller as DUT, after matter.js `TC-DD-1.9.test.ts` |

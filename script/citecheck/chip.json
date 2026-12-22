@@ -63,13 +63,13 @@
     },
     {
       "file": "internal/chiptool/chipcases_test.go",
-      "line": 354,
+      "line": 353,
       "citation": "test_env.yaml",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/chipcases_test.go",
-      "line": 681,
+      "line": 641,
       "citation": "admin_storage.json",
       "kind": "file not found"
     },
