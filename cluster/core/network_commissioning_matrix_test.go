@@ -452,32 +452,51 @@ func TestNetcommConnectAbandonedAnswersNothing(t *testing.T) {
 	}
 }
 
-// TestThreadConnectUnbounded holds that the Thread server's ConnectNetwork
-// waits for a border router that does not answer beyond the
-// ConnectMaxTimeSeconds it advertises, until the fail-safe expires.
-func TestThreadConnectUnbounded(t *testing.T) {
+// TestNetcommConnectBounded: a driver that does not answer holds a
+// ConnectNetwork for the ConnectMaxTimeSeconds the server advertises and no
+// longer — it then fails, and the next command has its turn. The staged
+// network stays for another try; the fail-safe is what reverts it.
+func TestNetcommConnectBounded(t *testing.T) {
 	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
-		f := netcommFlavors()[1]
-		u := f.make(t)
-		u.arm(true)
-		u.call(t, f.add, f.good)
-		u.radio.setHold(true, false)
-		done := make(chan string, 1)
-		go func() {
-			done <- u.call(t, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: f.id})
-		}()
-		<-u.radio.entered
-		time.Sleep(time.Hour)
-		synctest.Wait()
-		select {
-		case got := <-done:
-			t.Fatalf("answered %s after ConnectMaxTimeSeconds", got)
-		default:
-		}
-		u.OnFailSafeExpired(context.Background(), 0)
-		if got := <-done; got != "nothing" {
-			t.Errorf("answered %s after the expiry, want nothing", got)
-		}
-	})
+	for _, f := range netcommFlavors() {
+		t.Run(f.name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				u := f.make(t)
+				u.arm(true)
+				u.call(t, f.add, f.good)
+				u.radio.setHold(true, false)
+				done := make(chan string, 1)
+				go func() {
+					done <- u.call(t, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: f.id, Breadcrumb: bc(9)})
+				}()
+				<-u.radio.entered
+				time.Sleep(2*time.Second - time.Nanosecond)
+				synctest.Wait()
+				select {
+				case got := <-done:
+					t.Fatalf("answered %s before ConnectMaxTimeSeconds", got)
+				default:
+				}
+				time.Sleep(time.Nanosecond)
+				synctest.Wait()
+				select {
+				case got := <-done:
+					if got == "status 0" || got == "nothing" {
+						t.Errorf("answered %s, want a failed join", got)
+					}
+				default:
+					u.OnFailSafeExpired(context.Background(), 0) // ends it
+					t.Fatal("not answered after ConnectMaxTimeSeconds")
+				}
+				if slices.Contains(u.crumbs, 9) {
+					t.Error("the failed connect wrote its Breadcrumb")
+				}
+				u.radio.setHold(false, false)
+				if got := u.call(t, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: f.id}); got != "status 0" {
+					t.Errorf("another try answered %s", got)
+				}
+			})
+		})
+	}
 }

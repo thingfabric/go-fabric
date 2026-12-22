@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"time"
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -100,6 +101,8 @@ type ThreadNetworkCommissioningConfig struct {
 	BorderRouter tbrmdef.BorderRouter
 	// ScanMaxTimeSeconds and ConnectMaxTimeSeconds; 0 are the Thread
 	// driver's 10 and 20 (GenericNetworkCommissioningThreadDriver.h:87-90).
+	// ConnectMaxTimeSeconds bounds the attach a ConnectNetwork makes: a
+	// border router that has not answered by then fails the command.
 	ScanMaxTimeSeconds, ConnectMaxTimeSeconds uint8
 }
 
@@ -646,7 +649,9 @@ func (n *ThreadNetworkCommissioning) connect(ctx context.Context, req netcommdef
 	}
 	status := n.matchLocked(req.NetworkId)
 	staged := slices.Clone(n.staging)
-	attach, cancel := context.WithCancel(ctx)
+	// The attach ends with the ConnectMaxTimeSeconds the server advertises,
+	// as the Wi-Fi server's join does, or with the fail-safe.
+	attach, cancel := context.WithTimeout(ctx, time.Duration(n.connectMax)*time.Second)
 	defer cancel()
 	if statusOK(status) {
 		n.backupLocked()
