@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -27,7 +27,7 @@ func (r taggedSessions) DescriptorFor(id datatype.SessionID) (SessionDescriptor,
 }
 
 // The sessions and the tag of the tests below: the attribute is readable by the
-// tag alone.
+// tag alone, on fabric 1 and on fabric 2.
 const (
 	taggedFormer = datatype.SessionID(50)
 	taggedNewer  = datatype.SessionID(51)
@@ -41,10 +41,13 @@ func taggedSubscription(t *testing.T) (*Bridge, *subscription.Subscription, tagg
 	t.Helper()
 	peer := datatype.NodeID(readsNothingSubject)
 	acl := &switchableACL{}
-	acl.set(contract.ACLEntry{
-		FabricIndex: 1, Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE,
-		Subjects: []uint64{0xFFFF_FFFD_0000_0000 | uint64(readingTag)},
-	})
+	reads := func(fabric datatype.FabricIndex) contract.ACLEntry {
+		return contract.ACLEntry{
+			FabricIndex: fabric, Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE,
+			Subjects: []uint64{0xFFFF_FFFD_0000_0000 | uint64(readingTag)},
+		}
+	}
+	acl.set(reads(1), reads(2))
 	b := readsNothingBridge(t, acl, &countingOnOff{})
 	sessions := taggedSessions{
 		&supersessionRegistry{

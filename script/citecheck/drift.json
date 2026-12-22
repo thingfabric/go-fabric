@@ -137,7 +137,7 @@
   },
   {
     "file": "bridge/exchange_routing.go",
-    "line": 382,
+    "line": 376,
     "citation": "InteractionServer.ts:465-474",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "at": "effbe2151",

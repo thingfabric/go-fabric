@@ -95,8 +95,8 @@ func (b *Bridge) sessionLive(sessionID datatype.SessionID) bool {
 }
 
 // supersedingSubjectMatches reports whether newerID's fabric, subject
-// node and CASE Authenticated Tags are those of every subscription on olderID. The session registry
-// established newerID as a session of the same subject, but the hook names
+// node and CASE Authenticated Tags are those of every subscription on olderID.
+// The session registry established newerID as a session of the same subject, but the hook names
 // both by id outside its lock: an id freed and allocated again in between
 // would name another subject's session, and nothing moves onto it.
 //

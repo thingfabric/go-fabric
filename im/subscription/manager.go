@@ -210,11 +210,11 @@ type State interface {
 	// [Manager.CloseFabricExcept]), or that the transport released without the
 	// peer having said anything ([Manager.Release]), is not terminated.
 	//
-	// That is the line matter.js draws with ServerSubscription.isTerminated: a
-	// subscription is told of once, by its cancelled event
-	// (packages/node/src/node/server/ServerSubscription.ts:853-873 at
-	// effbe2151), and what listens asks isTerminated (:221-223) — the persisted
-	// record is forgotten
+	// That is the line matter.js draws with ServerSubscription's isTerminated
+	// (packages/node/src/node/server/ServerSubscription.ts:221-223 at
+	// effbe2151): a subscription is told of once, by its cancelled event
+	// (:853-873), and what listens asks isTerminated — the persisted record is
+	// forgotten
 	// (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:168-187)
 	// and the fabric announced again
 	// (packages/protocol/src/protocol/DeviceAdvertiser.ts:174-179) for a

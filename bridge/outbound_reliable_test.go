@@ -446,14 +446,19 @@ func TestArmStatusResponseWait_OrphanPreviousWaiter(t *testing.T) {
 	})
 }
 
-// TestSubscription_CloseUnknownCounterNoOp verifies that the close
-// path is safe to call with an unknown counter (race: peer ACKed
-// before our Tick saw the abandonment).
+// TestSubscription_CloseUnknownCounterNoOp: giving up a message no report
+// waits for (race: the peer acknowledged it before the tick saw the
+// abandonment) changes nothing for the report that rides the same exchange.
 func TestSubscription_CloseUnknownCounterNoOp(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}
-	// Must not panic; Pending stays empty.
-	b.noteReportUndelivered(0, 5, 0xDEAD)
+	b.plantTarget(9, subTarget{src: loopbackSrc(), sessionID: 1})
+	b.plantReport(9, 1, 5, 0xBEEF)
+	b.noteReportUndelivered(1, 5, 0xDEAD)
+	b.noteReportUndelivered(0, 5, 0xBEEF)
+	if !b.reportUnderWay(9, 0xBEEF) {
+		t.Error("an unknown message ended the report under way")
+	}
 }
 
 // TestReport_PeerUnreachable_ClosesSubscriptionWithoutMRP verifies the

@@ -425,11 +425,8 @@ func pinnableACL(l endpointpkg.ACLLister) endpointpkg.ACLLister {
 // packages/node/src/node/server/ServerSubscription.ts:898-906 builds every
 // update.
 func (b *Bridge) subscriptionAttributeReports(ctx context.Context, dispatcher im.Dispatcher, target subTarget, sub *subscription.Subscription, paths []im.ConcreteAttributePath) []im.AttributeReport {
-	// Authorize + fabric-project every ongoing report against the
-	// identity captured at Subscribe time, so a CASE subject cannot
-	// keep receiving attributes it is not permitted to read (or another
-	// fabric's fabric-scoped rows). Mirrors the subCtx stamping the
-	// initial read applies in handleSubscribeRequest.
+	// The report is authorized and fabric-projected as target's subject
+	// ([Bridge.reportTarget]), as the initial read is by the Subscribe's.
 	readCtx := withReadAuthority(contract.WithSubject(ctx, target.subject), dispatcher)
 	var reports []im.AttributeReport
 	for _, path := range b.unskippedChangedPaths(readCtx, dispatcher, sub, paths) {
@@ -998,10 +995,9 @@ func (b *Bridge) reportTarget(st *reportState) (target subTarget, ok bool) {
 //
 // LargeMessage is the route's this report goes out on ([Bridge.currentPeerAddr],
 // the route [Bridge.reportSubscription] sends to): a session's route can move,
-// and a server
-// whose answer depends on the transport (TlsCertificateManagement's
-// certificate fields, Core §14.4.5.2) must answer for the transport that
-// carries it, as a Read is answered for its own.
+// and a server whose answer depends on the transport (TlsCertificateManagement's
+// certificate fields, Core §14.4.5.2) must answer for the transport that carries
+// it, as a Read is answered for its own.
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:890-895
 // at effbe2151: an update is read as the remote actor of the exchange it opens on

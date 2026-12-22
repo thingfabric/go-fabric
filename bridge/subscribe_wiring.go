@@ -416,11 +416,11 @@ func (b *Bridge) wireAttributeNotifiers(set *listenerSet, mgr *subscription.Mana
 // Datasource.ts:1662-1673 at effbe2151, advanceVersion once per commit),
 // and a change with another origin made while a write to the endpoint is
 // applied is held and settled against the write's record when it ends
-// ([Bridge.holdWritten]).
+// ([Bridge.markChanged]).
 //
 // ctx is the change's, as the server's notify seam handed it (its
-// cancellation stripped there): it reaches the host's hook and nothing
-// else. The hold, the advance and the marks are decided by the change's
+// cancellation stripped there): it reaches the host's hook, and the
+// reports link to it ([Bridge.mark]). The hold, the advance and the marks are decided by the change's
 // origin and the bridge's tables, never by a value of ctx, and run to
 // their end whatever becomes of it; the report itself goes out under the
 // subscription's run context.
