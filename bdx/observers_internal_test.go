@@ -4,8 +4,11 @@
 package bdx
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -139,34 +142,34 @@ func TestStartedListeners(t *testing.T) {
 	offB = add("b", func() { offB(); offC() })
 	offC = add("c", func() {})
 	add("d", func() {})
-	r.started(s)
-	r.started(s)
+	tell := func() { r.started.Emit(s.values, r.logger, observerPanic, "session_started", s) }
+	tell()
+	tell()
 	if want := []string{"a", "b", "c", "d", "a", "d"}; !slices.Equal(got, want) {
 		t.Fatalf("ran %v, want %v", got, want)
 	}
 }
 
-// TestAPanickingObserver: a panic in one observer unwinds the session's
-// goroutine; the observers after it do not run.
+// TestAPanickingObserver: a panic in one observer is logged; it neither
+// unwinds the session's goroutine nor keeps the event from the observers
+// after it.
 func TestAPanickingObserver(t *testing.T) {
 	t.Parallel()
 	for _, ev := range events {
 		t.Run(ev.name, func(t *testing.T) {
 			t.Parallel()
+			var log bytes.Buffer
 			s := observed()
+			s.logger = slog.New(slog.NewTextHandler(&log, nil))
 			ran := false
 			ev.on(s, func(context.Context) { panic("boom") })
 			ev.on(s, func(context.Context) { ran = true })
-			func() {
-				defer func() {
-					if recover() == nil {
-						t.Error("the panic did not reach the caller")
-					}
-				}()
-				ev.tell(s)
-			}()
-			if ran {
-				t.Error("the observer after it ran")
+			ev.tell(s)
+			if !ran {
+				t.Error("the observer after it did not run")
+			}
+			if out := log.String(); !strings.Contains(out, "event="+ev.name) || !strings.Contains(out, "panic=boom") {
+				t.Errorf("logged %q", out)
 			}
 		})
 	}
@@ -184,7 +187,7 @@ func TestObserversUnderConcurrentRegistration(t *testing.T) {
 			for range 50 {
 				off := r.OnSessionStarted(func(context.Context, *ServerSession, string) {})
 				s.OnProgress(func(context.Context, uint64, *uint64) {})
-				r.started(s)
+				r.started.Emit(s.values, r.logger, observerPanic, "session_started", s)
 				s.progress(s.values, 1, nil)
 				off()
 			}

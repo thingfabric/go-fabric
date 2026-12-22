@@ -57,25 +57,17 @@ func TestRegistryEventsBeforeTheFirstObserver(t *testing.T) {
 	}
 }
 
-// TestRegistryAPanickingObserver: a panic in an observer unwinds the caller,
-// the observers after it do not run, and the registry tells nothing more.
+// TestRegistryAPanickingObserver: a panic in an observer is logged; the
+// observers after it run, and the registry goes on telling its events.
 func TestRegistryAPanickingObserver(t *testing.T) {
 	t.Parallel()
 	r, stub, _ := newTestRegistry(t)
-	stop := r.OnChange(func(Event) { panic("boom") })
+	r.OnChange(func(Event) { panic("boom") })
 	told := 0
 	r.OnChange(func(Event) { told++ })
-	func() {
-		defer func() {
-			if recover() == nil {
-				t.Error("the panic did not reach the caller")
-			}
-		}()
-		stub.discover(t, "1._meshcop._udp.local", txt{"xa": makeXA(1)}, "")
-	}()
-	stop()
+	stub.discover(t, "1._meshcop._udp.local", txt{"xa": makeXA(1)}, "")
 	stub.discover(t, "2._meshcop._udp.local", txt{"xa": makeXA(2)}, "")
-	if told != 0 {
-		t.Fatalf("told %d events", told)
+	if told != 2 {
+		t.Fatalf("told %d events, want 2", told)
 	}
 }

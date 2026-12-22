@@ -87,13 +87,11 @@ type Responder struct {
 
 	// log is the responder's logger, set by [Responder.SetLogger].
 	log atomic.Pointer[slog.Logger]
-	// observers are the [Responder.OnObserve] callbacks, observerCount
-	// their number (an event is built only while one listens), and
-	// observed the events of the current critical section, emitted by
-	// [Responder.unlock] once mu is released.
-	observers     observe.Listeners[ResponderEvent]
-	observerCount atomic.Int32
-	observed      []ResponderEvent
+	// observers are the [Responder.OnObserve] callbacks (an event is built
+	// only while one listens), and observed the events of the current
+	// critical section, emitted by [Responder.unlock] once mu is released.
+	observers observe.Listeners[ResponderEvent]
+	observed  []ResponderEvent
 	// clock paces the broadcast schedule and the answer windows.
 	clock clockvar.Var
 	// random32, when set, replaces the schedule's jitter source (tests).

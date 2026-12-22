@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
-	"sync"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/camera"
@@ -22,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -104,10 +104,10 @@ type served struct {
 	dispatcher *endpoint.TopologyDispatcher
 	requestor  *CameraRequestor
 
-	mu        sync.Mutex
-	listeners map[uint64]func(context.Context, CameraSignal)
-	nextID    uint64
-	withdraw  func(context.Context) error
+	log     *slog.Logger
+	signals observe.ContextListeners[CameraSignal]
+
+	withdraw func(context.Context) error
 }
 
 // servesEndpoints reports whether cfg composes a tree at all.
@@ -129,11 +129,11 @@ func (c *Controller) serveEndpoints(ctx context.Context, cfg Config, log *slog.L
 
 // composeTree builds the tree and installs it.
 func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
-	s := &served{listeners: map[uint64]func(context.Context, CameraSignal){}}
+	s := &served{log: log}
 	var endpoints []*endpoint.Endpoint
 	parts := []datatype.EndpointNumber{}
 	if cfg.Camera != nil {
-		requestor, err := camera.NewRequestor(camera.RequestorConfig{Port: cameraPort{s: s, log: log, ring: c.diagRing}})
+		requestor, err := camera.NewRequestor(camera.RequestorConfig{Port: cameraPort{s: s, ring: c.diagRing}})
 		if err != nil {
 			return err
 		}
@@ -263,8 +263,7 @@ func (servedQualities) AttributeFixed(cluster datatype.ClusterID, attribute data
 // cameraPort is the requestor's port: every signal, and every refusal,
 // fans out to the listeners of [Controller.OnCameraSignal].
 type cameraPort struct {
-	s   *served
-	log *slog.Logger
+	s *served
 	// ring is the controller's diagnostic trace a refusal enters; nil
 	// records nothing.
 	ring *diagevent.Ring
@@ -296,12 +295,12 @@ func (p cameraPort) End(ctx context.Context, session wrdef.WebRTCSessionStruct, 
 // ICECandidates or End is routine after this side ended the session and
 // logs at info.
 func (p cameraPort) Refused(ctx context.Context, signal wrdef.Signal, id uint16, fabricIndex datatype.FabricIndex, node datatype.NodeID) {
-	if p.log != nil {
+	if p.s.log != nil {
 		level := slog.LevelInfo
 		if signal == wrdef.SignalOffer || signal == wrdef.SignalAnswer {
 			level = slog.LevelWarn
 		}
-		p.log.Log(ctx, level, "camera.requestor.refused", slog.String("kind", string(signal)), slog.Int("webrtc_session_id", int(id)), slog.Uint64("node_id", uint64(node)))
+		p.s.log.Log(ctx, level, "camera.requestor.refused", slog.String("kind", string(signal)), slog.Int("webrtc_session_id", int(id)), slog.Uint64("node_id", uint64(node)))
 	}
 	severity := diagevent.SeverityInfo
 	if signal == wrdef.SignalOffer || signal == wrdef.SignalAnswer {
@@ -317,19 +316,10 @@ func (p cameraPort) Refused(ctx context.Context, signal wrdef.Signal, id uint16,
 
 var _ wrdef.RequestorRefusals = cameraPort{}
 
-// emit fans sig out to the listeners under the command's ctx without its
-// cancellation: the command is served when they run.
+// emit fans sig out to the listeners under the command's ctx: the command
+// is served when they run.
 func (s *served) emit(ctx context.Context, sig CameraSignal) {
-	ctx = context.WithoutCancel(ctx)
-	s.mu.Lock()
-	fns := make([]func(context.Context, CameraSignal), 0, len(s.listeners))
-	for _, fn := range s.listeners {
-		fns = append(fns, fn)
-	}
-	s.mu.Unlock()
-	for _, fn := range fns {
-		fn(ctx, sig)
-	}
+	s.signals.Emit(ctx, s.log, "matter.controller.camera_signal.observer_panic", "camera_signal", sig)
 }
 
 // CameraRequestor is the WebRtcTransportRequestor the controller serves
@@ -344,7 +334,8 @@ func (c *Controller) CameraRequestor() *CameraRequestor {
 
 // OnCameraSignal calls fn for every command a camera invokes on the
 // requestor, on the serving goroutine; the camera service subscribes
-// here. The returned function unsubscribes. Without [Config.Camera], and
+// here. Several callbacks run in the order they were registered; a panic
+// in one is logged and the others still run. The returned function unsubscribes. Without [Config.Camera], and
 // once Close has begun, fn is never called. ctx is the context of the
 // command the camera invoked, without its cancellation: the handler base
 // ([Config].HandlerContext) with the request's values.
@@ -353,16 +344,7 @@ func (c *Controller) OnCameraSignal(fn func(ctx context.Context, sig CameraSigna
 	if _, ok := c.open(); !ok || s == nil || fn == nil {
 		return func() {}
 	}
-	s.mu.Lock()
-	s.nextID++
-	id := s.nextID
-	s.listeners[id] = fn
-	s.mu.Unlock()
-	return func() {
-		s.mu.Lock()
-		delete(s.listeners, id)
-		s.mu.Unlock()
-	}
+	return s.signals.Add(fn)
 }
 
 // advertiseOperational publishes the operational record of RootNodeID

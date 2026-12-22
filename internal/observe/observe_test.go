@@ -5,6 +5,8 @@ package observe_test
 
 import (
 	"bytes"
+	"context"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -198,5 +200,52 @@ func TestConcurrentAddStopEmit(t *testing.T) {
 		if v, _ := calls.Load(i); v != true {
 			t.Errorf("goroutine %d: its callback missed its own emission", i)
 		}
+	}
+}
+
+func TestLenCountsTheRegistered(t *testing.T) {
+	t.Parallel()
+	var l observe.Listeners[int]
+	a, b := l.Add(func(int) {}), l.Add(func(int) {})
+	if l.Len() != 2 {
+		t.Fatalf("%d registered, want 2", l.Len())
+	}
+	a()
+	a()
+	if l.Len() != 1 {
+		t.Fatalf("%d registered, want 1", l.Len())
+	}
+	b()
+	if l.Len() != 0 {
+		t.Fatalf("%d registered, want 0", l.Len())
+	}
+}
+
+// TestContextListeners: the callbacks get the event's values without its
+// cancellation, a nil context as the background one, in registration order;
+// a nil callback registers nothing.
+func TestContextListeners(t *testing.T) {
+	t.Parallel()
+	type key struct{}
+	var l observe.ContextListeners[int]
+	l.Add(nil)()
+	var got []string
+	on := func(tag string) func() {
+		return l.Add(func(ctx context.Context, v int) {
+			if ctx.Err() != nil {
+				t.Errorf("%s ran under a cancelled context", tag)
+			}
+			got = append(got, fmt.Sprintf("%s%d %v", tag, v, ctx.Value(key{})))
+		})
+	}
+	stop := on("a")
+	on("b")
+	ctx, cancel := context.WithCancel(context.WithValue(t.Context(), key{}, "v"))
+	cancel()
+	l.Emit(ctx, discard(), "m", "e", 1)
+	stop()
+	l.Emit(nil, discard(), "m", "e", 2) //nolint:staticcheck // the nil context is the case
+	if want := []string{"a1 v", "b1 v", "b2 <nil>"}; fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("ran %q, want %q", got, want)
 	}
 }

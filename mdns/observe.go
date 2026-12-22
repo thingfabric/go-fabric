@@ -8,7 +8,6 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/miekg/dns"
@@ -114,18 +113,7 @@ func ipStrings(ips []net.IP) []string {
 // §1.5, §7.4, §7.5): a responder of its own sees the queries a system
 // responder in front of it would hide.
 func (r *Responder) OnObserve(fn func(ResponderEvent)) (stop func()) {
-	if fn == nil {
-		return func() {}
-	}
-	remove := r.observers.Add(fn)
-	r.observerCount.Add(1)
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			remove()
-			r.observerCount.Add(-1)
-		})
-	}
+	return r.observers.Add(fn)
 }
 
 // maxObservedPending bounds the events one critical section collects
@@ -157,7 +145,7 @@ func (r *Responder) unlock() {
 }
 
 // observing reports whether an observer listens.
-func (r *Responder) observing() bool { return r.observerCount.Load() > 0 }
+func (r *Responder) observing() bool { return r.observers.Len() > 0 }
 
 // String names the reach as a [ResponderEvent] carries it.
 func (a reach) String() string {

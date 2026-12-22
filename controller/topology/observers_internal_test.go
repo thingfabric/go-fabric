@@ -45,29 +45,18 @@ func TestObserversRunInOrder(t *testing.T) {
 	}
 }
 
-// TestAPanickingObserver: a panic in an observer unwinds the caller; the
-// observers after it do not run, and the service still tells the next
-// graph.
+// TestAPanickingObserver: a panic in an observer is logged; it neither
+// unwinds the caller, which may be the service's own goroutine, nor keeps
+// the graph from the observers after it.
 func TestAPanickingObserver(t *testing.T) {
 	h := newHarness(t, Config{}, router(1, 1024))
-	stop := h.svc.OnChanged(func(context.Context, Topology) { panic("boom") })
+	h.svc.OnChanged(func(context.Context, Topology) { panic("boom") })
 	ran := 0
 	h.svc.OnChanged(func(context.Context, Topology) { ran++ })
-	func() {
-		defer func() {
-			if recover() == nil {
-				t.Error("the panic did not reach the caller")
-			}
-		}()
-		h.svc.Snapshot()
-	}()
-	if ran != 0 {
-		t.Fatalf("the observer after it ran %d times", ran)
-	}
-	stop()
+	h.svc.Snapshot()
 	h.set(router(1, 1024), router(2, 1025))
 	h.svc.Snapshot()
-	if ran != 1 {
-		t.Fatalf("ran %d times, want 1", ran)
+	if ran != 2 {
+		t.Fatalf("the observer after it ran %d times, want 2", ran)
 	}
 }

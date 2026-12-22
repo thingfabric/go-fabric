@@ -32,6 +32,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/ordered"
 	"thingfabric.dev/go-fabric/mdns"
 )
@@ -137,8 +138,7 @@ type Registry struct {
 	instances map[string]*instance
 	evicted   map[string]uint64 // instance qnames (lower) ignored until gone → when tombstoned (seq)
 	seq       uint64            // orders instances and tombstones
-	observers map[int]func(Event)
-	nextObs   int
+	observers observe.Listeners[Event]
 	pending   []Event
 	emitting  bool
 	closed    bool
@@ -179,7 +179,7 @@ func newRegistry(w watcher, cfg Config) *Registry {
 	r := &Registry{
 		clk: clock.Or(cfg.Clock), log: cfg.Logger,
 		instances: map[string]*instance{},
-		evicted:   map[string]uint64{}, observers: map[int]func(Event){},
+		evicted:   map[string]uint64{},
 	}
 	if r.log == nil {
 		r.log = slog.Default()
@@ -204,7 +204,6 @@ func (r *Registry) Close() {
 	r.closed = true
 	r.entries.Clear()
 	clear(r.instances)
-	clear(r.observers)
 	r.pending = nil
 	r.mu.Unlock()
 	r.stop()
@@ -250,31 +249,30 @@ func (r *Registry) Get(extAddress string) (Entry, bool) {
 // OnChange calls fn with every event until the returned function is
 // called. fn runs one call at a time, on the goroutine that caused the
 // event — the DNS-SD cache's loop for an instance, a caller of List or Get
-// for a prune; it may call List and Get, and must not block. The cache's
+// for a prune; it may call List and Get, and must not block. A panic in it is
+// logged and the other observers still run. The cache's
 // loop is not re-entrant (client/discovery/loop.go:75), so fn must not
 // call [Registry.Close], controller.Controller.Close or anything else
 // that reaches the DNS-SD cache ([discovery.Names]): that deadlocks the
 // cache. On a nil *Registry (the controller's when its registry is
 // disabled) fn is never called and unsubscribe is a no-op.
 func (r *Registry) OnChange(fn func(Event)) (unsubscribe func()) {
-	if r == nil {
+	if r == nil || fn == nil {
 		return func() {}
 	}
+	return r.observers.Add(func(e Event) {
+		// Close may have run while an earlier observer was called: nobody
+		// is told after it.
+		if !r.isClosed() {
+			fn(e)
+		}
+	})
+}
+
+func (r *Registry) isClosed() bool {
 	r.mu.Lock()
-	id := r.nextObs
-	r.nextObs++
-	if !r.closed {
-		r.observers[id] = fn
-	}
-	r.mu.Unlock()
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			r.mu.Lock()
-			delete(r.observers, id)
-			r.mu.Unlock()
-		})
-	}
+	defer r.mu.Unlock()
+	return r.closed
 }
 
 // emitLocked queues an event for delivery. An update of an entry whose
@@ -284,7 +282,7 @@ func (r *Registry) OnChange(fn func(Event)) (unsubscribe func()) {
 // an update, so without it the queue grows with the observations rather
 // than with the entries (review II, R2-P6-bound-2027).
 func (r *Registry) emitLocked(kind EventKind, rec *record) {
-	if len(r.observers) == 0 {
+	if r.observers.Len() == 0 {
 		return
 	}
 	if kind == EventUpdated {
@@ -303,8 +301,7 @@ func (r *Registry) emitLocked(kind EventKind, rec *record) {
 }
 
 // deliver hands the queued events to the observers, one at a time; a
-// delivery already running (an observer's own List) takes the rest. It
-// checks for Close before each observer call.
+// delivery already running (an observer's own List) takes the rest.
 func (r *Registry) deliver() {
 	r.mu.Lock()
 	if r.emitting {
@@ -315,27 +312,8 @@ func (r *Registry) deliver() {
 	for len(r.pending) > 0 {
 		ev := r.pending[0]
 		r.pending = r.pending[1:]
-		ids := make([]int, 0, len(r.observers))
-		for id := range r.observers {
-			ids = append(ids, id)
-		}
-		slices.Sort(ids)
-		fns := make([]func(Event), 0, len(ids))
-		for _, id := range ids {
-			fns = append(fns, r.observers[id])
-		}
 		r.mu.Unlock()
-		for _, fn := range fns {
-			// Close may have run while an earlier observer was called:
-			// nobody is told after it.
-			r.mu.Lock()
-			closed := r.closed
-			r.mu.Unlock()
-			if closed {
-				break
-			}
-			fn(ev)
-		}
+		r.observers.Emit(r.log, "matter.thread.brdiscovery.observer_panic", "border_router", ev)
 		r.mu.Lock()
 	}
 	r.emitting = false

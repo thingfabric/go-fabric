@@ -59,23 +59,17 @@ func TestObserversRunInOrder(t *testing.T) {
 	}
 }
 
-// TestAPanickingObserver: a panic in an observer unwinds the recording
-// goroutine; the event is in the ring, the observers after it do not run.
+// TestAPanickingObserver: a panic in an observer is logged; it neither
+// unwinds the recording goroutine, the receive path, nor keeps the event
+// from the observers after it.
 func TestAPanickingObserver(t *testing.T) {
 	t.Parallel()
 	r := NewRing(2)
 	ran := false
 	r.Observe(func(context.Context, Event) { panic("boom") })
 	r.Observe(func(context.Context, Event) { ran = true })
-	func() {
-		defer func() {
-			if recover() == nil {
-				t.Error("the panic did not reach the caller")
-			}
-		}()
-		r.Record(t.Context(), Event{Message: "m"})
-	}()
-	if ran || len(r.Snapshot()) != 1 {
+	r.Record(t.Context(), Event{Message: "m"})
+	if !ran || len(r.Snapshot()) != 1 {
 		t.Fatalf("ran %v, ring %v", ran, r.Snapshot())
 	}
 }

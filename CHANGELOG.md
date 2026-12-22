@@ -106,6 +106,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `bdx`, `diagevent`, `controller`, `controller/topology`, `thread/brdiscovery`: a panic in an observer's callback is logged (`….observer_panic`) and the other observers still run, as everywhere else in the module; it unwound the goroutine that delivered the event. The callbacks of `Controller.OnCameraSignal` run in the order they were registered; the order was random. `Registry.OnChange` with a nil callback registers nothing.
 - **Security:** `controller/attestation`: the CSA root of the Certification Declaration signers is refused as a PAA (`PaaNotTrusted`), as connectedhomeip does. The production ledger lists it among the PAAs, so the embedded snapshot and a DCL-backed store hold it (`BD-chip-Attestation-CDRootIsNoPAA`).
 - `cluster/core`: a `GroupcastConfig.TestingTimer` that fires while it is armed, or whose cancellation waits for a running callback, no longer deadlocks the Groupcast server.
 - `bridge`: a `CaseInitiatorProvider` that returns an initiation without an Initiator gets its `OnAbandoned`, so what it reserved is released.
