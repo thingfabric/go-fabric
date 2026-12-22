@@ -40,10 +40,11 @@ import (
 )
 
 const (
-	stackOwnID   datatype.SessionID = 10 // the bridge's session of the peer
-	stackOtherID datatype.SessionID = 20 // the other stack's session of the same peer
-	stackPeer    datatype.NodeID    = 0xAAAA
-	stackNode    uint64             = 0x1111
+	stackOwnID    datatype.SessionID = 10 // the bridge's session of the peer
+	stackBesideID datatype.SessionID = 11 // another one, for a request beside a running conversation
+	stackOtherID  datatype.SessionID = 20 // the other stack's session of the same peer
+	stackPeer     datatype.NodeID    = 0xAAAA
+	stackNode     uint64             = 0x1111
 )
 
 // stackMessage is one message a peer got: its opcode, its payload and the
@@ -148,9 +149,17 @@ type fakeForeignExchange struct {
 	follow func() (opcode uint8, payload []byte, ok bool)
 	// chunked: the message sent last is one the peer answers with a status.
 	chunked bool
+	// onID, when set, runs when the bridge asks for the id, which it does
+	// once it looked the exchange's session up.
+	onID func()
 }
 
-func (x *fakeForeignExchange) ID() datatype.ExchangeID { return x.id }
+func (x *fakeForeignExchange) ID() datatype.ExchangeID {
+	if x.onID != nil {
+		x.onID()
+	}
+	return x.id
+}
 
 func (x *fakeForeignExchange) Send(ctx context.Context, opcode uint8, payload []byte, _ ForeignSendOptions) error {
 	x.s.mu.Lock()
@@ -216,13 +225,22 @@ func (x *fakeForeignExchange) Close() {
 }
 
 // stackRig is a started bridge with one session of the peer in each stack.
+// ownEnd is the peer's end of a session of the bridge.
+type ownEnd struct {
+	id   datatype.SessionID
+	conn *memnet.Conn
+	addr *net.UDPAddr
+	peer *channel.Session
+}
+
 type stackRig struct {
-	b      *Bridge
-	mgr    *subscription.Manager
-	acl    *switchableACL
-	conn   *memnet.Conn
-	addr   *net.UDPAddr
-	peer   *channel.Session
+	b   *Bridge
+	mgr *subscription.Manager
+	acl *switchableACL
+	ownEnd
+	// beside is a second session of the bridge with the same peer, for a
+	// request sent while another conversation runs.
+	beside ownEnd
 	other  *fakeForeignSession
 	remove func()
 	seen   *invokeFacts
@@ -249,18 +267,21 @@ func newStackRig(t *testing.T, cfg subscription.Config) *stackRig {
 	if err := b.Reassemble(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	var own *channel.Session
+	r.id, r.beside.id = stackOwnID, stackBesideID
+	var own, beside *channel.Session
 	own, r.peer = identityTestPair(t, stackNode, uint64(stackPeer), 0x10, 0x20)
+	beside, r.beside.peer = identityTestPair(t, stackNode, uint64(stackPeer), 0x30, 0x40)
 	b.AttachSessionLookup(identityTestLookup{
-		sess:    map[datatype.SessionID]*channel.Session{stackOwnID: own},
-		fabric:  map[datatype.SessionID]uint8{stackOwnID: 1},
-		subject: map[datatype.SessionID]uint64{stackOwnID: uint64(stackPeer)},
+		sess:    map[datatype.SessionID]*channel.Session{stackOwnID: own, stackBesideID: beside},
+		fabric:  map[datatype.SessionID]uint8{stackOwnID: 1, stackBesideID: 1},
+		subject: map[datatype.SessionID]uint64{stackOwnID: uint64(stackPeer), stackBesideID: uint64(stackPeer)},
 	})
 	r.mgr = subscription.NewManager(cfg, nil)
 	if err := b.AttachSubscriptionManager(r.mgr); err != nil && !errors.Is(err, ErrRequiredPortFixed) {
 		t.Fatal(err)
 	}
 	r.conn, r.addr = openPeerSocket(t, nw)
+	r.beside.conn, r.beside.addr = openPeerSocket(t, nw)
 	r.other = newFakeForeignSession(stackOtherID, 1, stackPeer)
 	if r.remove, err = b.AddForeignSession(r.other); err != nil {
 		t.Fatal(err)
@@ -357,16 +378,21 @@ func (r *stackRig) converse(t *testing.T, onOther bool, msgs ...stackMessage) []
 		x.Close()
 		return r.other.messages()[before:]
 	}
-	hdr := &message.Header{SessionID: stackOwnID, MessageCounter: 201}
+	return r.converseOn(t, r.ownEnd, datatype.ExchangeID(0x100+r.exchanges), msgs...) //nolint:gosec // a test's few exchanges
+}
+
+// converseOn is [stackRig.converse] on a session of the bridge.
+func (r *stackRig) converseOn(t *testing.T, on ownEnd, exchangeID datatype.ExchangeID, msgs ...stackMessage) []stackMessage {
+	t.Helper()
+	hdr := &message.Header{SessionID: on.id, MessageCounter: 201}
 	done := make(chan struct{})
-	exchangeID := datatype.ExchangeID(0x100 + r.exchanges) //nolint:gosec // a test's few exchanges
 	go func() {
 		defer close(done)
 		for _, m := range msgs {
 			if m.meanwhile != nil {
 				m.meanwhile()
 			}
-			_ = r.b.handleIMOpcode(t.Context(), r.addr, hdr, message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: m.opcode, ExchangeID: exchangeID, Initiator: true}, m.payload)
+			_ = r.b.handleIMOpcode(t.Context(), on.addr, hdr, message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: m.opcode, ExchangeID: exchangeID, Initiator: true}, m.payload)
 		}
 	}()
 	var got []stackMessage
@@ -379,8 +405,8 @@ func (r *stackRig) converse(t *testing.T, onOther bool, msgs ...stackMessage) []
 		default:
 		}
 		buf := make([]byte, 2048)
-		_ = r.conn.SetReadDeadline(time.Now().Add(time.Millisecond))
-		n, _, err := r.conn.ReadFromUDP(buf)
+		_ = on.conn.SetReadDeadline(time.Now().Add(time.Millisecond))
+		n, _, err := on.conn.ReadFromUDP(buf)
 		if err != nil {
 			if served {
 				return got
@@ -391,7 +417,7 @@ func (r *stackRig) converse(t *testing.T, onOther bool, msgs ...stackMessage) []
 		if err != nil {
 			t.Fatal(err)
 		}
-		plain, _, err := r.peer.Decrypt(&hdr, buf[hl:n])
+		plain, _, err := on.peer.Decrypt(&hdr, buf[hl:n])
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -401,7 +427,7 @@ func (r *stackRig) converse(t *testing.T, onOther bool, msgs ...stackMessage) []
 		}
 		got = append(got, stackMessage{opcode: p.Opcode, payload: plain[pl:], exchange: p.ExchangeID})
 		if p.Opcode == im.OpcodeReportData {
-			r.b.signalStatusResponseRX(stackOwnID, p.ExchangeID, p.Initiator, contract.StatusSuccess)
+			r.b.signalStatusResponseRX(on.id, p.ExchangeID, p.Initiator, contract.StatusSuccess)
 		}
 	}
 }
@@ -1122,6 +1148,91 @@ func TestForeignSessionEndsWhileARequestIsAdmitted(t *testing.T) {
 	})
 }
 
+// TestRequestOfASessionWhoseIDWasGivenAnother: a session ends once the
+// bridge looked a request's session up, and another peer's takes its id. The
+// request is the old session's and has no subject; it is not served as the
+// new peer's, who may read and write where the old one may not.
+func TestRequestOfASessionWhoseIDWasGivenAnother(t *testing.T) {
+	t.Parallel()
+	path := stackPath(wideCluster, 0)
+	for name, tc := range map[string]struct {
+		opcode  uint8
+		want    contract.Status
+		payload func(t *testing.T) []byte
+	}{
+		"read": {im.OpcodeReadRequest, contract.StatusUnsupportedAccess, func(t *testing.T) []byte {
+			t.Helper()
+			return readPayload(t, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{path}})
+		}},
+		"write":  {im.OpcodeWriteRequest, contract.StatusUnsupportedAccess, func(t *testing.T) []byte { t.Helper(); return writePayload(t, 0, nil) }},
+		"invoke": {im.OpcodeInvokeRequest, contract.StatusUnsupportedAccess, func(t *testing.T) []byte { t.Helper(); return invokePayload(t, nil, 0) }},
+		"subscribe": {im.OpcodeSubscribeRequest, contract.StatusUnsupportedAccess, func(t *testing.T) []byte {
+			t.Helper()
+			return subscribePayload(t, im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{path}})
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				r := newWriteRig(t)
+				const newPeer datatype.NodeID = 0x2222
+				e := stackView()
+				e.Privilege, e.Subjects = datatype.PrivilegeAdminister, []uint64{uint64(newPeer)}
+				r.acl.set(e)
+				x := &fakeForeignExchange{s: r.other, id: 0x100}
+				x.onID = func() {
+					x.onID = nil
+					r.remove()
+					next := newFakeForeignSession(stackOtherID, 1, newPeer)
+					if _, err := r.b.AddForeignSession(next); err != nil {
+						t.Error(err)
+					}
+					own, _ := next.Initiate()
+					if err := r.b.ServeRequest(t.Context(), stackOtherID, own, im.OpcodeSubscribeRequest, subscribePayload(t, im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{path}})); err != nil {
+						t.Error(err)
+					}
+				}
+				_ = r.b.ServeRequest(t.Context(), stackOtherID, x, tc.opcode, tc.payload(t))
+				if s := r.seen.subject; s.NodeID != 0 {
+					t.Errorf("the command ran for node %#x", s.NodeID)
+				}
+				if n := r.mgr.Active(); n != 1 {
+					t.Errorf("%d subscriptions, want the new peer's", n)
+				}
+				got := r.other.messages()
+				if len(got) == 0 {
+					t.Fatal("no answer")
+				}
+				if s := firstStatus(t, got[0]); s != tc.want {
+					t.Errorf("answered %s, want %s", s, tc.want)
+				}
+			})
+		})
+	}
+}
+
+// firstStatus is the status of m's first path or command, or of the message
+// itself: Success for a value.
+func firstStatus(t *testing.T, m stackMessage) contract.Status {
+	t.Helper()
+	switch m.opcode {
+	case im.OpcodeReportData:
+		report, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(m.payload), nil, nil)
+		if err != nil || len(report.Reports) == 0 {
+			t.Fatalf("%+v, %v", report, err)
+		}
+		return report.Reports[0].Status.Status
+	case im.OpcodeInvokeResponse:
+		resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(m.payload), nil)
+		if err != nil || len(resp.Responses) == 0 {
+			t.Fatalf("%+v, %v", resp, err)
+		}
+		return resp.Responses[0].Status.Status
+	default:
+		return writeAnswer(t, m)
+	}
+}
+
 // TestStopDuringAReportOnTheOtherStacksSession: the bridge's Stop does not
 // wait out the peer's answer to a report on a session of the other stack.
 func TestStopDuringAReportOnTheOtherStacksSession(t *testing.T) {
@@ -1324,18 +1435,14 @@ func TestWriteHoldAcrossStacks(t *testing.T) {
 }
 
 // oneWrite is the status of a write of attribute by the peer beside whatever
-// else runs: on a second session of the other stack, or on the bridge's
-// session with the answer recorded instead of read off the peer's socket,
-// which another conversation reads.
+// else runs, on a second session of either stack.
 func (r *stackRig) oneWrite(t *testing.T, onOther bool, attribute datatype.AttributeID) contract.Status {
 	t.Helper()
-	s := newFakeForeignSession(31, 1, stackPeer)
+	var got []stackMessage
 	if !onOther {
-		hdr := &message.Header{SessionID: stackOwnID}
-		x := &fakeForeignExchange{s: s, id: 0x700}
-		route := (&foreignRoute{session: s}).over(t.Context(), x, false)
-		_ = r.b.handleIMOpcode(t.Context(), route, hdr, message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: 0x700, Initiator: true}, writePayload(t, attribute, nil))
+		got = r.converseOn(t, r.beside, 0x700, stackMessage{opcode: im.OpcodeWriteRequest, payload: writePayload(t, attribute, nil)})
 	} else {
+		s := newFakeForeignSession(31, 1, stackPeer)
 		remove, err := r.b.AddForeignSession(s)
 		if err != nil {
 			t.Error(err)
@@ -1343,8 +1450,8 @@ func (r *stackRig) oneWrite(t *testing.T, onOther bool, attribute datatype.Attri
 		}
 		defer remove()
 		_ = r.b.ServeRequest(t.Context(), 31, &fakeForeignExchange{s: s, id: 0x700}, im.OpcodeWriteRequest, writePayload(t, attribute, nil))
+		got = s.messages()
 	}
-	got := s.messages()
 	if len(got) != 1 {
 		t.Errorf("%d answers to one write", len(got))
 		return contract.StatusFailure

@@ -253,7 +253,13 @@ func (b *Bridge) AddForeignSession(s ForeignSession) (remove func(), err error) 
 // subscription that moved to a newer session since is that session's.
 func (b *Bridge) foreignGone(src net.Addr, sub *subscription.Subscription) bool {
 	r, ok := src.(*foreignRoute)
-	return ok && sub.CurrentSessionID() == r.session.ID() && b.routes.foreignSession(r.session.ID()) != r.added
+	return ok && sub.CurrentSessionID() == r.session.ID() && !b.keeps(r)
+}
+
+// keeps reports whether the bridge still knows the session of r, a request's
+// route: the very one, not another that has its id since.
+func (b *Bridge) keeps(r *foreignRoute) bool {
+	return r.added != nil && b.routes.foreignSession(r.session.ID()) == r.added
 }
 
 // ServeRequest serves a request a peer sent on a session of another stack

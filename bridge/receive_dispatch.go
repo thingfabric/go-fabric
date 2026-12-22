@@ -629,7 +629,7 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 	// ACL write Apple sends right after AddNOC still travels the PASE
 	// channel; without the PASE auth mode it is evaluated as fabric N /
 	// node-id 0 and denied.
-	writeSubject := b.sessionSubject(requestHdr.SessionID, false)
+	writeSubject := b.sessionSubjectOn(requestHdr.SessionID, false, src)
 	b.imTraceOf(ctx).noteSubject(writeSubject)
 	// The gate above passed, so a set TimedRequest flag means a valid
 	// window; the dispatcher answers an attribute with the timed quality
@@ -807,7 +807,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// GeneralCommissioningServer.ts:218-243), AccessControl Write
 	// validation (AuthMode-vs-fabric coupling), and
 	// OperationalCredentials AddNOC PASE-only guard.
-	invokeSubject := b.sessionSubject(requestHdr.SessionID, false)
+	invokeSubject := b.sessionSubjectOn(requestHdr.SessionID, false, src)
 	b.imTraceOf(ctx).noteSubject(invokeSubject)
 	invokeCtx := b.withInvokeSession(ctx, src, requestHdr.SessionID)
 	// The session's owner, as the root's OperationalCredentials reaches it

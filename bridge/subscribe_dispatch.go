@@ -411,7 +411,12 @@ func (b *Bridge) registerSubscriptionAt(
 	// drives delivery through the per-subscription subTarget.
 	var subID uint32
 	if m := b.subscriptionManagerLocked(); m != nil {
-		d := b.sessionDescriptorOrUnresolvable(requestHdr.SessionID)
+		d := b.sessionDescriptorOrUnresolvable(requestHdr.SessionID, src)
+		if r, foreign := src.(*foreignRoute); foreign && !b.keeps(r) {
+			// Its session ended; the subscriptions under the id by now are
+			// another session's, and this request replaces none of them.
+			return 0, fmt.Errorf("%w: %d", ErrForeignSessionUnknown, requestHdr.SessionID)
+		}
 		fabricIndex := d.Fabric
 		peerNodeID := subscriptionPeerNodeID(requestHdr, d.PeerNodeID)
 		localNodeID := d.localNodeID()
@@ -535,7 +540,7 @@ func (b *Bridge) teardownForSubscribe(src net.Addr, requestHdr *message.Header, 
 	if m == nil || req.KeepSubscriptions {
 		return
 	}
-	d := b.sessionDescriptorOrUnresolvable(requestHdr.SessionID)
+	d := b.sessionDescriptorOrUnresolvable(requestHdr.SessionID, src)
 	fabricIndex := d.Fabric
 	peerNodeID := subscriptionPeerNodeID(requestHdr, d.PeerNodeID)
 	// KeepSubscriptions=false teardown — Matter §8.5.2.3: when the
@@ -637,6 +642,8 @@ func subscribeRejectStatus(err error) contract.Status {
 	case errors.Is(err, subscription.ErrCadenceOutOfRange),
 		errors.Is(err, subscription.ErrCadenceInvertedAfterClamp):
 		return contract.StatusInvalidAction
+	case errors.Is(err, ErrForeignSessionUnknown):
+		return contract.StatusUnsupportedAccess
 	default:
 		return contract.StatusFailure
 	}
