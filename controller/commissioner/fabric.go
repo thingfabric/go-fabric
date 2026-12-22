@@ -81,11 +81,12 @@ var ErrFabricMismatch = errors.New("commissioner: stored fabric does not match")
 // Fabric is our side of a fabric the commissioner commissions into:
 // [handshake.Fabric] (our operational identity, the root public key, the
 // verifier) and what the flow needs of matter.js Fabric
-// (packages/protocol/src/fabric/Fabric.ts:61-74 at effbe2151): the fabric
-// id, the root node id (caseAdminSubject, ControllerCommissioningFlow.ts:1565),
-// the root vendor id (adminVendorId, :1564, Fabric.ts:259), the identity
-// protection key (:1563), the label (:1608, Fabric.ts:189) and the fabric
-// index (Fabric.ts:554).
+// (packages/protocol/src/fabric/Fabric.ts:61-74 at effbe2151): the fabric id,
+// the root node id, the root vendor id (Fabric.ts:259), the identity
+// protection key, the label (Fabric.ts:189) and the fabric index
+// (Fabric.ts:554). The flow puts them into AddNOC and UpdateFabricLabel
+// (ControllerCommissioningFlow.ts:1563-1565,
+// ControllerCommissioningFlow.ts:1608).
 //
 // A Fabric must not be copied after first use: it holds the label's
 // locks. The zero value is usable for [Fabric.SetLabel] and
@@ -147,7 +148,7 @@ func validLabel(label string) error {
 // that ends between two characters, with a warning through log (nil
 // discards it), as
 // cluster/core BasicInformation.RestoreNodeLabel cuts a stored NodeLabel
-// (cluster/core/basic_information.go:969, shortenStored :990, the cut
+// (cluster/core/basic_information.go, shortenStored, by the cut
 // truncateUTF8 in cluster/core/utf8.go) (go-fabric #587, decision 557).
 // shortened reports whether it was cut; loadFabric then saves the
 // record once with the cut label (saveCutLabel, decision 597).
@@ -285,7 +286,7 @@ func newFabric(ctx context.Context, c *ca.CA, cfg FabricConfig) (*Fabric, error)
 	case cfg.VendorID == 0:
 		cfg.VendorID = defaultAdminVendorID
 	case cfg.VendorID > maxOperationalVendorID:
-		return nil, fmt.Errorf("commissioner: Admin vendor ID %#x is reserved (0x0000 or above 0xFFF4); devices refuse it in AddNOC", cfg.VendorID)
+		return nil, fmt.Errorf("commissioner: vendor ID %#x cannot be an administrator's: AddNOC does not take 0x0000 or a value above 0xFFF4", cfg.VendorID)
 	}
 	if cfg.Rand == nil {
 		cfg.Rand = rand.Reader

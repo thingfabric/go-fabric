@@ -28,8 +28,8 @@ func TestThreadNetworkNameResolution(t *testing.T) {
 	}
 	var (
 		datasetMyNet     = ds("03054d794e6574") // ThreadNetworkNameResolutionTest.ts:10
-		datasetNoName    = ds("01021234")       // :12
-		datasetMalformed = ds("0305")           // :14
+		datasetNoName    = ds("01021234")       // ThreadNetworkNameResolutionTest.ts:12
+		datasetMalformed = ds("0305")           // ThreadNetworkNameResolutionTest.ts:14
 	)
 	resolve := func(name string, dataset []byte) (string, error) {
 		return resolveThreadNetworkName(&ThreadNetwork{NetworkName: name, OperationalDataset: dataset}, discard())

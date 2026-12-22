@@ -43,7 +43,7 @@ func faPublicKey(t *testing.T, f *Fabric) []byte {
 	return b
 }
 
-// faGatedStore holds SaveFabric until release closes (the GatedDriver, :73-85).
+// faGatedStore holds SaveFabric until release closes (the GatedDriver, FabricAuthorityTest.ts:73-85).
 type faGatedStore struct {
 	ca.MemoryStore
 	writing chan struct{}
@@ -59,7 +59,7 @@ func (g *faGatedStore) SaveFabric(ctx context.Context, r ca.FabricRecord) error 
 	return g.MemoryStore.SaveFabric(ctx, r)
 }
 
-// faFailingStore refuses every SaveFabric (the FailingDriver, :108-119).
+// faFailingStore refuses every SaveFabric (the FailingDriver, FabricAuthorityTest.ts:108-119).
 type faFailingStore struct {
 	ca.MemoryStore
 	err error
@@ -67,13 +67,13 @@ type faFailingStore struct {
 
 func (f *faFailingStore) SaveFabric(context.Context, ca.FabricRecord) error { return f.err }
 
-// TestFabricAuthorityCreateFabric: describe "createFabric" (:57).
+// TestFabricAuthorityCreateFabric: describe "createFabric" (FabricAuthorityTest.ts:57).
 func TestFabricAuthorityCreateFabric(t *testing.T) {
 	t.Parallel()
 	t.Run("refuses a vendor ID above 0xFFF4 as admin vendor ID", func(t *testing.T) {
 		t.Parallel()
 		_, err := NewFabric(context.Background(), faCA(t), FabricConfig{FabricID: 1, RootNodeID: 100, Label: "test-fabric", VendorID: 0xfff5})
-		if err == nil || !regexp.MustCompile(`Admin vendor ID 0xfff5 is reserved`).MatchString(err.Error()) {
+		if err == nil || !regexp.MustCompile(`vendor ID 0xfff5 cannot be an administrator's`).MatchString(err.Error()) {
 			t.Fatalf("NewFabric = %v, want the reserved-vendor refusal (:67)", err)
 		}
 	})
@@ -111,7 +111,7 @@ func TestFabricAuthorityCreateFabric(t *testing.T) {
 	})
 	t.Run("rejects when the fabric list cannot be persisted", func(t *testing.T) {
 		t.Parallel()
-		diskFull := errors.New("Disk full") //nolint:staticcheck // ST1005: the matter.js StorageError text, :115
+		diskFull := errors.New("Disk full") //nolint:staticcheck // ST1005: the matter.js StorageError text, FabricAuthorityTest.ts:115
 		_, err := NewFabric(context.Background(), faCA(t), FabricConfig{FabricID: 1, RootNodeID: 100, Label: "test-fabric", Store: &faFailingStore{err: diskFull}})
 		if !errors.Is(err, diskFull) || !strings.Contains(err.Error(), "Disk full") {
 			t.Fatalf("NewFabric = %v, want the store's Disk full", err)
@@ -133,14 +133,14 @@ func TestFabricAuthorityDefaultAdminVendorID(t *testing.T) {
 	}
 }
 
-// TestFabricAuthorityKeypairRotation: describe "keypair rotation" (:129) —
+// TestFabricAuthorityKeypairRotation: describe "keypair rotation" (FabricAuthorityTest.ts:129) —
 // NewFabric, the load without rotation.
 func TestFabricAuthorityKeypairRotation(t *testing.T) {
 	t.Parallel()
 	t.Run("does not rotate when rotateNoc=false", func(t *testing.T) {
 		t.Parallel()
 		c, st := faCA(t), &ca.MemoryStore{}
-		cfg := FabricConfig{Label: "test-fabric", VendorID: 0xfff1, RootNodeID: 100, FabricID: 1, Store: st} // :292-297
+		cfg := FabricConfig{Label: "test-fabric", VendorID: 0xfff1, RootNodeID: 100, FabricID: 1, Store: st} // FabricAuthorityTest.ts:292-297
 		initial, err := NewFabric(context.Background(), c, cfg)
 		if err != nil {
 			t.Fatal(err)
@@ -155,12 +155,12 @@ func TestFabricAuthorityKeypairRotation(t *testing.T) {
 	})
 }
 
-// TestFabricAuthorityFabricCreation: describe "fabric creation" (:423).
+// TestFabricAuthorityFabricCreation: describe "fabric creation" (FabricAuthorityTest.ts:423).
 func TestFabricAuthorityFabricCreation(t *testing.T) {
 	t.Parallel()
 	t.Run("creates fabric with specified configuration", func(t *testing.T) {
 		t.Parallel()
-		f, err := NewFabric(context.Background(), faCA(t), FabricConfig{Label: "test-fabric", VendorID: 0xfff1, RootNodeID: 100, FabricID: 1}) // :425-430
+		f, err := NewFabric(context.Background(), faCA(t), FabricConfig{Label: "test-fabric", VendorID: 0xfff1, RootNodeID: 100, FabricID: 1}) // FabricAuthorityTest.ts:425-430
 		if err != nil {
 			t.Fatal(err)
 		}

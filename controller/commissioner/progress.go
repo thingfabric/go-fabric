@@ -68,7 +68,7 @@ func (p StepPhase) String() string {
 // the last report (:468-491).
 //
 // Err is the error of a Failed step: the step's own, or that of the
-// failsafe bookkeeping after it (:429-455). A recoverable failure
+// failsafe bookkeeping after it (ControllerCommissioningFlow.ts:429-455). A recoverable failure
 // (RecoverableCommissioningError, :459-464) is reported Failed and the
 // flow goes on; a step whose result is Failure without an error — 98.1
 // without a fabric index (:1593-1599) — is Failed with a nil Err.
@@ -178,12 +178,12 @@ type StepData struct {
 	Reconnect *ReconnectState
 }
 
-// ReconnectState is the device's network state the reconnect probe read
-// last (step 18.1), each field unset when the device did not report it.
+// ReconnectState is what the last probe of step 18.1 could read of the
+// device's network; a field the device left out is unset.
 type ReconnectState struct {
-	// ThreadRole is ThreadNetworkDiagnostics RoutingRole by its enum name
-	// ("Leader", "Router", …; "undefined" for a value the enum does not
-	// define), "" when not reported.
+	// ThreadRole is ThreadNetworkDiagnostics RoutingRole, by name ("Leader",
+	// "Router", …). "undefined" is a number without a name, "" no RoutingRole
+	// at all.
 	ThreadRole string
 	// ThreadChannel is ThreadNetworkDiagnostics Channel.
 	ThreadChannel *uint16

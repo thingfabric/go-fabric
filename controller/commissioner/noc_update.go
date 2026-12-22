@@ -33,19 +33,19 @@ import (
 // (COMMISSIONING_COMPLETE_MARGIN), :59 (MIN_FAILSAFE), :62 (MAX_FAILSAFE)
 // and :108 (DEFAULT_FAILSAFE) at effbe2151.
 const (
-	// DefaultCertificateUpdateFailsafe is the fail-safe armed for the whole
-	// update when [CertificateUpdateOptions].Failsafe is 0.
+	// DefaultCertificateUpdateFailsafe is what
+	// [CertificateUpdateOptions].Failsafe 0 means.
 	DefaultCertificateUpdateFailsafe = time.Minute
-	// MinCertificateUpdateFailsafe is the shortest fail-safe: it leaves
-	// time for the CASE reconnect after the margin kept back for
-	// CommissioningComplete.
+	// MinCertificateUpdateFailsafe is the shortest one accepted. Less than
+	// that, and nothing would be left for the CASE reconnect once
+	// commissioningCompleteMargin is taken off.
 	MinCertificateUpdateFailsafe = 30 * time.Second
-	// MaxCertificateUpdateFailsafe is the longest: ArmFailSafe carries the
-	// expiry as uint16 seconds (§ 11.10.7.2).
+	// MaxCertificateUpdateFailsafe is the longest one accepted:
+	// ExpiryLengthSeconds is a uint16 (§ 11.10.7.2).
 	MaxCertificateUpdateFailsafe = 0xffff * time.Second
 
-	// commissioningCompleteMargin is the fail-safe time kept back so
-	// CommissioningComplete can still arrive after the reconnect.
+	// commissioningCompleteMargin is not given to the reconnect; it is for
+	// CommissioningComplete, which has to arrive before the fail-safe ends.
 	commissioningCompleteMargin = 10 * time.Second
 )
 
@@ -65,11 +65,11 @@ type CertificateUpdateOptions struct {
 	// up among the commissioner's [Context].Fabrics by the address's
 	// fabric index.
 	Fabric *Fabric
-	// Failsafe is the fail-safe armed for the whole update, including the
-	// CASE reconnect with the new certificate: 0 is
-	// [DefaultCertificateUpdateFailsafe]; it must lie between
-	// [MinCertificateUpdateFailsafe] and [MaxCertificateUpdateFailsafe]. A
-	// peer ends the fail-safe early at its MaxCumulativeFailsafeSeconds.
+	// Failsafe has to cover the update from ArmFailSafe to
+	// CommissioningComplete, with a new CASE session in between. 0 is
+	// [DefaultCertificateUpdateFailsafe]; other values lie between
+	// [MinCertificateUpdateFailsafe] and [MaxCertificateUpdateFailsafe]. The
+	// peer's MaxCumulativeFailsafeSeconds can make it shorter, without notice.
 	Failsafe time.Duration
 }
 
@@ -78,12 +78,10 @@ type CertificateUpdateOptions struct {
 // OperationalCertificateUpdate.Result (OperationalCertificateUpdate.ts:145-154
 // at effbe2151).
 type CertificateUpdateResult struct {
-	// FabricIndexOnPeer is the CurrentFabricIndex the peer reported for
-	// our fabric before the update. An OK NOCResponse carries the same
-	// index; after a lost NOCResponse it is not confirmed that way.
+	// FabricIndexOnPeer is the peer's CurrentFabricIndex, which it stated
+	// before the update. The NOCResponse confirms it, unless that was lost.
 	FabricIndexOnPeer datatype.FabricIndex
-	// OperationalPublicKey is the public key of the new node operational
-	// key pair.
+	// OperationalPublicKey is the key the new NOC is for.
 	OperationalPublicKey []byte
 }
 
@@ -99,20 +97,21 @@ type CertificateUpdateOutcome int
 // the cause of another [*CertificateUpdateError], a step's failure whose
 // outcome the outer error states.
 const (
-	// CertificateUpdatePreviousKept: the update changed nothing on the
-	// peer, which keeps its previous certificate (:281-284).
+	// CertificateUpdatePreviousKept: the peer never got as far as the new
+	// certificate; the old one is valid
+	// (OperationalCertificateUpdate.ts:281-284).
 	CertificateUpdatePreviousKept CertificateUpdateOutcome = iota + 1
-	// CertificateUpdateReverted: the peer installed the new certificate
-	// and reverted to its previous one (:340-344).
+	// CertificateUpdateReverted: the peer had the new certificate and is back
+	// at the old one (OperationalCertificateUpdate.ts:340-344).
 	CertificateUpdateReverted
-	// CertificateUpdateNewInPlace: the new certificate is in place,
-	// because another operation of the same fabric completed the
-	// fail-safe after the update refused to commit it (:329-334).
+	// CertificateUpdateNewInPlace: the update was not to commit the new
+	// certificate and yet it is valid. A CommissioningComplete of somebody
+	// else on the fabric did it (OperationalCertificateUpdate.ts:329-334).
 	CertificateUpdateNewInPlace
-	// CertificateUpdateUnknown: the update could not determine which
-	// certificate the peer holds; the peer reverts to its previous one
-	// when its fail-safe expires unless this update or another operation
-	// of the fabric completed it (:346-351).
+	// CertificateUpdateUnknown: the last read was not possible or does not
+	// settle it. The old certificate comes back with the end of the fail-safe,
+	// or a CommissioningComplete, the update's or another's on the fabric, has
+	// made the new one final (OperationalCertificateUpdate.ts:346-351).
 	CertificateUpdateUnknown
 )
 
@@ -134,17 +133,17 @@ func (o CertificateUpdateOutcome) String() string {
 // [*CertificateUpdateError]. Nothing changed on the peer; the error's
 // Outcome is [CertificateUpdatePreviousKept].
 var (
-	// ErrCertificateUpdateBusy: the fail-safe of the peer may be in use —
-	// ArmFailSafe answered BusyWithOtherAdmin, or Breadcrumb was not 0
-	// before arming. The caller may retry later. matter.js
-	// OperationalCertificateUpdateBusyError (OperationalCertificateUpdate.ts:89-93
-	// at effbe2151).
-	ErrCertificateUpdateBusy = errors.New("commissioner: the fail-safe of the peer may be in use")
-	// ErrCertificateUpdateRefused: the peer refused ArmFailSafe with an
-	// error code other than BusyWithOtherAdmin, or the certificate it
-	// reports for its fabric does not verify. A retry fails the same way
-	// until the cause on the peer is fixed. matter.js
-	// OperationalCertificateUpdateRefusedError (:95-100).
+	// ErrCertificateUpdateBusy: not now. Either Breadcrumb was other than 0,
+	// or ArmFailSafe was answered with BusyWithOtherAdmin; both hint at a
+	// fail-safe of somebody else. A later try can succeed. Mirrors matter.js
+	// OperationalCertificateUpdateBusyError
+	// (OperationalCertificateUpdate.ts:89-93 at effbe2151).
+	ErrCertificateUpdateBusy = errors.New("commissioner: the peer's fail-safe is possibly taken")
+	// ErrCertificateUpdateRefused: not until something changes on the peer. It
+	// answered ArmFailSafe with another error code than BusyWithOtherAdmin, or
+	// it showed a certificate as its own that does not verify. Mirrors
+	// matter.js OperationalCertificateUpdateRefusedError
+	// (OperationalCertificateUpdate.ts:95-100).
 	ErrCertificateUpdateRefused = errors.New("commissioner: the peer refused the operational certificate update")
 )
 
@@ -158,9 +157,8 @@ type CertificateUpdateError struct {
 	// Outcome is which certificate the peer holds afterwards; zero on an
 	// error that is the cause of another.
 	Outcome CertificateUpdateOutcome
-	// FabricIndexOnPeer is the CurrentFabricIndex the peer reported for
-	// our fabric at the start of the update; 0 when the update failed
-	// before or while reading it, or the peer reported an invalid value.
+	// FabricIndexOnPeer is the peer's CurrentFabricIndex, read first of all; 0
+	// if that read did not come about or gave no valid index.
 	FabricIndexOnPeer datatype.FabricIndex
 	// Message is matter.js's message.
 	Message string
@@ -191,10 +189,9 @@ func (e *CertificateUpdateError) Unwrap() []error {
 	return out
 }
 
-// armRefusal reports whether err is a Busy or Refused error: the update
-// armed no fail-safe, so nothing on the peer needs to be undone. Mirrors
-// matter.js OperationalCertificateUpdate.ts:842-847 at effbe2151
-// (isArmRefusal).
+// armRefusal reports whether err, a Busy or a Refused error, came before there
+// was a fail-safe. Then there is no rollback to wait for. Mirrors matter.js
+// OperationalCertificateUpdate.ts:842-847 at effbe2151 (isArmRefusal).
 func armRefusal(err error) bool {
 	var e *CertificateUpdateError
 	return errors.As(err, &e) && (e.kind == ErrCertificateUpdateBusy || e.kind == ErrCertificateUpdateRefused) //nolint:errorlint // the identity of the kind
@@ -209,7 +206,7 @@ func armRefusal(err error) bool {
 // not TransientPeerCommunicationError:
 // packages/protocol/src/peer/PeerCommunicationError.ts:105-112 at effbe2151 (FabricChangedError)
 // packages/protocol/src/peer/OperationalCertificateUpdate.ts:790 at effbe2151 (forgetSessions' disconnect cause)
-var ErrFabricChanged = errors.New("commissioner: the fabric associated with this session has changed")
+var ErrFabricChanged = errors.New("commissioner: the session is on another fabric now")
 
 // fabricChangedError is the reason-carrying form of ErrFabricChanged the
 // update force-closes the peer's sessions with, the update's reason as
@@ -286,37 +283,38 @@ func (c *Commissioner) nocSeam() nocUpdateSeam {
 	return c.defaultNOCUpdateSeam()
 }
 
-// UpdateOperationalCertificate replaces the node operational certificate
-// (NOC) of a commissioned peer with one for a freshly generated key pair;
-// the node id, the fabric, the CASE Authenticated Tags and the
-// fabric-scoped data on the peer stay unchanged. Mirrors matter.js
-// packages/protocol/src/peer/OperationalCertificateUpdate.ts:158-353 at
-// effbe2151 (OperationalCertificateUpdate.update):
+// UpdateOperationalCertificate gives a peer a new key pair and the NOC for it,
+// which this controller, as the fabric's CA, issues. What the peer is on the
+// fabric does not change: node id, CASE Authenticated Tags, fabric-scoped
+// data.
+// Mirrors matter.js packages/protocol/src/peer/OperationalCertificateUpdate.ts:158-353
+// at effbe2151 (OperationalCertificateUpdate.update); which situation leads to
+// which step is its table (OperationalCertificateUpdate.ts:185-214).
 //
-//	session 1: [read] ArmFailSafe ─ CertificateChainRequest(DAC) ─ CSRRequest(IsForUpdateNOC) ─ UpdateNOC
-//	session 2: [read] CommissioningComplete
+// Nothing is armed before one fabric-filtered read of Breadcrumb, NOCs and
+// CurrentFabricIndex. A Breadcrumb other than 0 may mean a fail-safe in use on
+// the fabric ([ErrCertificateUpdateBusy]). The NOC read has to verify against
+// the fabric's root, the fabric id and the peer's node id, and to have the
+// CASE Authenticated Tags of the peer's session
+// ([ErrCertificateUpdateRefused]).
 //
-// CSRRequest and UpdateNOC share one CASE session (§ 11.18.6.7.2); the
-// peer keeps that session only until the NOCResponse is delivered, so
-// CommissioningComplete goes over a new CASE session that authenticates
-// the new NOC. Each session's commands go through an interaction bound to
-// exactly that session, closed after its steps.
+// Then two CASE sessions, each with an interaction of its own that is closed
+// after its steps. On the first the fail-safe is armed, with a random
+// Breadcrumb other than 0; the DAC is read, for the signature under the CSR;
+// then follow CSRRequest (IsForUpdateNOC) and UpdateNOC, which belong on one
+// session (§ 11.18.6.7.2). That session is lost with the change of the NOC, so
+// the second one is by the new NOC. It reads the three attributes again and
+// sends CommissioningComplete only if they show the Breadcrumb it armed with and
+// the new NOC, and if UpdateNOC had named our fabric index. If they show
+// Breadcrumb 0 and the old NOC, the fail-safe has ended and nothing is sent.
+// In any other case, and when CommissioningComplete is refused, the fail-safe
+// is ended and a further session reads which NOC the peer has. UpdateNOC, or a
+// step after it, may stay without an answer: then the second session's steps
+// are tried once more.
 //
-// Before arming, the update reads Breadcrumb, the fabric's NOCs and
-// CurrentFabricIndex (fabric-filtered); it arms nothing when Breadcrumb
-// is not 0 ([ErrCertificateUpdateBusy]: another operation of the fabric
-// may hold the fail-safe) or when the reported NOC does not verify
-// against the fabric root, the peer's node id and the fabric id, or its
-// CASE Authenticated Tags differ from those the peer authenticated with
-// ([ErrCertificateUpdateRefused]). It arms with a random non-zero
-// Breadcrumb and sends CommissioningComplete only over a session on which
-// it has just read its own Breadcrumb and the new NOC. In every other case,
-// a refused CommissioningComplete among them, it disarms, and a further
-// session shows what the peer holds; an UpdateNOC or a later step that goes
-// unanswered gets one recovery pass. The step table is matter.js's
-// (OperationalCertificateUpdate.ts:185-214). After UpdateNOC, after a
-// rollback and on an unknown outcome it gives up the peer's sessions,
-// drops the resumption record and restarts the peer's subscriptions.
+// After UpdateNOC, after a rollback and on an unknown outcome the peer's
+// sessions are given up, its resumption record is dropped and its
+// subscriptions are restarted.
 //
 // ctx is matter.js's abort (W3): it ends the waits for a CASE session and
 // decides whether a recovery pass runs (an abort after UpdateNOC skips
@@ -330,41 +328,40 @@ func (c *Commissioner) nocSeam() nocUpdateSeam {
 // is the serialized entry, under the node's fabric-operation lock, as for
 // a commission.
 //
-// Errors: a plain error for an unknown peer, a fabric whose CA the
-// commissioner does not hold, a fail-safe out of range, no CASE session
-// at the start or a cancel before the start read (the context's cause);
-// otherwise a [*CertificateUpdateError] that states the outcome and
-// carries the CurrentFabricIndex read at the start, 0 when that read
-// failed.
+// Errors: a plain error is for what ends the call before the peer was read.
+// Address is not a peer, the commissioner is not the CA of its fabric,
+// Failsafe is out of range, there was no CASE session, or ctx ended (the error
+// is its cause). From then on it is a [*CertificateUpdateError] with the
+// outcome and the peer's CurrentFabricIndex, 0 if that read failed.
 func (c *Commissioner) UpdateOperationalCertificate(ctx context.Context, o CertificateUpdateOptions) (CertificateUpdateResult, error) {
 	address := o.Address
 	// OperationalCertificateUpdate.ts:249-263: the unknown peer, the CA and
 	// the fail-safe range, each an ImplementationError.
 	p := c.cfg.Peers.Get(address)
 	if p == nil {
-		return CertificateUpdateResult{}, fmt.Errorf("commissioner: cannot update the operational certificate of unknown peer %s", peerName(address))
+		return CertificateUpdateResult{}, fmt.Errorf("commissioner: no certificate update for %s, which is no peer of this controller", peerName(address))
 	}
 	f, err := c.fabricOf(address, o.Fabric)
 	if err != nil {
 		return CertificateUpdateResult{}, err
 	}
-	// The root of the fabric must be the CA's (:254-258): matter.js
+	// The root of the fabric must be the CA's (OperationalCertificateUpdate.ts:254-258): matter.js
 	// compares the root certificates, this module the root public keys,
 	// which a fabric keeps.
 	if f.CA == nil || !bytes.Equal(f.CA.RootPublicKey(), f.RootPublicKey) {
-		return CertificateUpdateResult{}, fmt.Errorf("commissioner: cannot update the operational certificate of %s because we are not the certificate authority of fabric %d", peerName(address), f.FabricIndex)
+		return CertificateUpdateResult{}, fmt.Errorf("commissioner: no certificate update for %s: another controller is the CA of fabric %d", peerName(address), f.FabricIndex)
 	}
 	failsafe := o.Failsafe
 	if failsafe == 0 {
 		failsafe = DefaultCertificateUpdateFailsafe
 	}
 	if failsafe < MinCertificateUpdateFailsafe || failsafe > MaxCertificateUpdateFailsafe {
-		return CertificateUpdateResult{}, fmt.Errorf("commissioner: fail-safe %s for the operational certificate update of %s is outside %s to %s",
+		return CertificateUpdateResult{}, fmt.Errorf("commissioner: a fail-safe of %s for the certificate update of %s, want %s to %s",
 			failsafe, peerName(address), MinCertificateUpdateFailsafe, MaxCertificateUpdateFailsafe)
 	}
 
 	u := &nocUpdate{c: c, seam: c.nocSeam(), peer: p, address: address, fabric: f, failsafe: failsafe}
-	// :265-269: the first session, then the fail-safe's clock starts —
+	// OperationalCertificateUpdate.ts:265-269: the first session, then the fail-safe's clock starts —
 	// after the connect, before the reads.
 	first, err := u.connectCase(ctx, 0)
 	if err != nil {
@@ -379,10 +376,10 @@ func (c *Commissioner) UpdateOperationalCertificate(ctx context.Context, o Certi
 		return CertificateUpdateResult{}, err
 	}
 	installed := u.installNewCertificate(ctx, first)
-	// :273-275: the first interaction is closed however the steps ended.
+	// OperationalCertificateUpdate.ts:273-275: the first interaction is closed however the steps ended.
 	first.ia.Close(nil)
 
-	// :277-285: a refused start throws a Busy or Refused error as it is,
+	// OperationalCertificateUpdate.ts:277-285: a refused start throws a Busy or Refused error as it is,
 	// anything else the base error: the previous certificate kept.
 	if installed.kind == installRefused {
 		if armRefusal(installed.cause) {
@@ -393,7 +390,7 @@ func (c *Commissioner) UpdateOperationalCertificate(ctx context.Context, o Certi
 		}
 		return CertificateUpdateResult{}, &CertificateUpdateError{
 			Outcome: CertificateUpdatePreviousKept, FabricIndexOnPeer: installed.fabricIndex, Cause: installed.cause,
-			Message: fmt.Sprintf("Updating the operational certificate of %s failed; it keeps its previous certificate", peerName(address)),
+			Message: fmt.Sprintf("The certificate update of %s failed. Its old certificate stays valid", peerName(address)),
 		}
 	}
 	return u.complete(ctx, installed, failsafeLeft)
@@ -438,7 +435,7 @@ func (u *nocUpdate) complete(ctx context.Context, installed installed, failsafeL
 		if err != nil {
 			if cause != nil {
 				err = &aggregateError{
-					message: fmt.Sprintf("Recovering the operational certificate update of %s failed after an earlier step failed", peerName(address)),
+					message: fmt.Sprintf("A step of the certificate update of %s failed, and so did the recovery", peerName(address)),
 					errs:    []error{cause, err},
 				}
 			}
@@ -456,20 +453,20 @@ func (u *nocUpdate) complete(ctx context.Context, installed installed, failsafeL
 		if installed.refusal != nil {
 			return CertificateUpdateResult{}, &CertificateUpdateError{
 				Outcome: CertificateUpdateNewInPlace, FabricIndexOnPeer: fabricIndex, Cause: installed.refusal,
-				Message: fmt.Sprintf("Updating the operational certificate of %s failed; the new certificate is in place, because another operation of the same fabric completed the fail-safe", peerName(address)),
+				Message: fmt.Sprintf("The certificate update of %s failed, and yet the new certificate is valid: somebody else on the fabric sent CommissioningComplete", peerName(address)),
 			}
 		}
 		return CertificateUpdateResult{FabricIndexOnPeer: fabricIndex, OperationalPublicKey: installed.operationalPublicKey}, nil
 	case completionReverted:
 		return CertificateUpdateResult{}, &CertificateUpdateError{
 			Outcome: CertificateUpdateReverted, FabricIndexOnPeer: fabricIndex, Cause: stepCause,
-			Message: fmt.Sprintf("Updating the operational certificate of %s failed; it reverted to its previous certificate", peerName(address)),
+			Message: fmt.Sprintf("The certificate update of %s failed. It has gone back to its old certificate", peerName(address)),
 		}
 	default:
-		u.forgetSessions(ctx, "Outcome of the operational certificate update is unknown")
+		u.forgetSessions(ctx, "Nobody knows how the certificate update ended")
 		return CertificateUpdateResult{}, &CertificateUpdateError{
 			Outcome: CertificateUpdateUnknown, FabricIndexOnPeer: fabricIndex, Cause: stepCause,
-			Message: fmt.Sprintf("Updating the operational certificate of %s failed and its outcome is unknown; the peer reverts to its previous certificate when its fail-safe expires, unless this update or another operation of the same fabric completed that fail-safe", peerName(address)),
+			Message: fmt.Sprintf("The certificate update of %s failed, and which certificate it will use is not known. It is the old one after the fail-safe expires, or the new one if a CommissioningComplete, ours or another's on the fabric, arrived before", peerName(address)),
 		}
 	}
 }
@@ -485,11 +482,11 @@ func (c *Commissioner) fabricOf(address exchange.PeerAddress, f *Fabric) (*Fabri
 			}
 		}
 		if f == nil {
-			return nil, fmt.Errorf("commissioner: cannot update the operational certificate of %s: no fabric of index %d", peerName(address), address.FabricIndex)
+			return nil, fmt.Errorf("commissioner: no certificate update for %s: there is no fabric %d", peerName(address), address.FabricIndex)
 		}
 	}
 	if f.FabricIndex != address.FabricIndex {
-		return nil, fmt.Errorf("commissioner: cannot update the operational certificate of %s: fabric %d is not its fabric", peerName(address), f.FabricIndex)
+		return nil, fmt.Errorf("commissioner: no certificate update for %s: it is not on fabric %d", peerName(address), f.FabricIndex)
 	}
 	return f, nil
 }
@@ -509,8 +506,8 @@ func peerName(a exchange.PeerAddress) string {
 	return fmt.Sprintf("@%x:%x", a.FabricIndex, a.NodeID)
 }
 
-// randomBreadcrumb is a random non-zero uint64, so the Breadcrumb tells
-// this update's fail-safe from any other. Mirrors matter.js
+// randomBreadcrumb marks a fail-safe as this update's: a later read of another
+// value, or of 0, is not ours. Never 0, which is no mark. Mirrors matter.js
 // OperationalCertificateUpdate.ts:540-544 at effbe2151 (randomBreadcrumb).
 func randomBreadcrumb(r io.Reader) (uint64, error) {
 	var b [8]byte
@@ -561,7 +558,7 @@ func (u *nocUpdate) connectCase(ctx context.Context, timeout time.Duration) (adm
 		return adminSession{}, err
 	}
 	if !s.IsSecure() || s.FabricIndex() == 0 {
-		return adminSession{}, fmt.Errorf("commissioner: peer %s did not yield a CASE session", peerName(u.address))
+		return adminSession{}, fmt.Errorf("commissioner: no CASE session with %s", peerName(u.address))
 	}
 	ia := u.c.sessionInteraction(u.peer.Exchanges(), s)
 	if u.seam.opened != nil {
@@ -570,16 +567,17 @@ func (u *nocUpdate) connectCase(ctx context.Context, timeout time.Duration) (adm
 	return adminSession{session: s, ia: ia}, nil
 }
 
-// forgetSessions gives up our sessions with a peer that cleared them
-// without notice, drops the resumption record of the replaced certificate
-// and restarts the peer's subscriptions instead of waiting for them to
-// time out; a failed step is logged and the next runs. Mirrors matter.js
-// OperationalCertificateUpdate.ts:784-800 at effbe2151 (forgetSessions).
+// forgetSessions is for a peer that has just dropped its sessions with us, or
+// may have, and does not say so. Ours are closed, the resumption record
+// belongs to a certificate that is gone, and the subscriptions start anew at
+// once, not after a timeout. A step that fails is logged and the next runs.
+// Mirrors matter.js OperationalCertificateUpdate.ts:784-800 at effbe2151
+// (forgetSessions).
 //
-// The disconnect waits for the peer's connection process to end after
-// its cancel (client/peer stopConnecting) under a context no cancel of
-// ctx ends, bounded by forgetDisconnectBound so a process slow to stop
-// cannot hold the update; the sessions are given up either way.
+// The disconnect waits for the peer's connection process to end after its
+// cancel (client/peer stopConnecting) under a context no cancel of ctx ends,
+// bounded by forgetDisconnectBound so a process slow to stop cannot hold the
+// update; the sessions are given up either way.
 func (u *nocUpdate) forgetSessions(ctx context.Context, reason string) {
 	dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), forgetDisconnectBound)
 	u.seam.disconnect(dctx, u.peer, fabricChangedError{reason: reason})
@@ -590,9 +588,9 @@ func (u *nocUpdate) forgetSessions(ctx context.Context, reason string) {
 	u.seam.closeForPeer(u.address)
 }
 
-// installKind is the outcome of the steps over the first session —
-// matter.js InstalledCertificate (OperationalCertificateUpdate.ts:356-360
-// at effbe2151).
+// installKind is how far installNewCertificate came: not to a new NOC, perhaps
+// to one, or to one. Mirrors matter.js InstalledCertificate
+// (OperationalCertificateUpdate.ts:356-360 at effbe2151).
 type installKind int
 
 const (
@@ -608,8 +606,8 @@ type installed struct {
 	// fabricIndex is the CurrentFabricIndex read before arming, 0 when
 	// the read failed.
 	fabricIndex datatype.FabricIndex
-	// nocValue, operationalPublicKey and previousNOC are the new NOC, its
-	// key and the verified NOC the peer held before (set unless refused).
+	// nocValue is the new NOC and operationalPublicKey its key; previousNOC is
+	// the one that was verified before (all set unless refused).
 	nocValue, operationalPublicKey, previousNOC []byte
 	// refusal is why the update must not commit the new NOC;
 	// CommissioningComplete is then never sent.
@@ -627,7 +625,7 @@ func (u *nocUpdate) invoke(ctx context.Context, ia *interaction.Interaction, req
 // OperationalCertificateUpdate.ts:913-922 at effbe2151 (responseOf).
 func responseOf(res interaction.Result, command string, decode func(spec.Node) error) error {
 	if !res.HasFields {
-		return fmt.Errorf("%w: %s was answered with a status instead of a response", errUnexpectedResponse, command)
+		return fmt.Errorf("%w: only a status came back for %s", errUnexpectedResponse, command)
 	}
 	return response(res, command, decode)
 }
@@ -642,17 +640,17 @@ func receivedStatus(err error) bool {
 	return errors.As(err, &se)
 }
 
-// installNewCertificate reads Breadcrumb, CurrentFabricIndex and the
-// current NOC, then runs ArmFailSafe, CertificateChainRequest, CSRRequest
-// and UpdateNOC over s. The new NOC keeps the CASE Authenticated Tags of
-// the current one. It does not arm when Breadcrumb is not 0 or the
-// current NOC cannot be read or does not verify; on a failure after
-// arming and before UpdateNOC reached the peer it disarms over s. Mirrors
-// matter.js OperationalCertificateUpdate.ts:382-532 at effbe2151
+// installNewCertificate is everything on the first session, from the read
+// before the fail-safe to UpdateNOC. The CASE Authenticated Tags of the new
+// NOC are those of the old one, which is why the old one has to verify first.
+// What goes wrong up to there, a Breadcrumb other than 0 included, leaves no
+// fail-safe; what goes wrong between ArmFailSafe and UpdateNOC, or is
+// UpdateNOC's refusal, ends the fail-safe on s. Mirrors matter.js
+// OperationalCertificateUpdate.ts:382-532 at effbe2151
 // (installNewCertificate).
 func (u *nocUpdate) installNewCertificate(ctx context.Context, s adminSession) installed {
 	addr := peerName(u.address)
-	// :388-395: the start read; nothing armed.
+	// OperationalCertificateUpdate.ts:388-395: the start read; nothing armed.
 	state, err := u.certificateState(ctx, s.ia)
 	if err == nil {
 		err = state.startState(addr)
@@ -661,23 +659,23 @@ func (u *nocUpdate) installNewCertificate(ctx context.Context, s adminSession) i
 		return installed{kind: installRefused, cause: err}
 	}
 	fabricIndex := state.fabricIndex
-	// :397-408: the reported NOC verified first.
+	// OperationalCertificateUpdate.ts:397-408: the reported NOC verified first.
 	previousNOC, previousCATs, err := u.verifiedCurrentNOC(state.nocs, s.session.CaseAuthenticatedTags())
 	if err != nil {
 		return installed{kind: installRefused, fabricIndex: fabricIndex, cause: &CertificateUpdateError{
 			kind: ErrCertificateUpdateRefused, FabricIndexOnPeer: fabricIndex, Cause: err,
-			Message: fmt.Sprintf("Cannot update the operational certificate of %s: the certificate it reports did not verify", addr),
+			Message: fmt.Sprintf("No certificate update for %s: the certificate it shows as its own does not verify", addr),
 		}}
 	}
-	// :409-419: Breadcrumb not 0 — another operation may hold the fail-safe.
+	// OperationalCertificateUpdate.ts:409-419: Breadcrumb not 0 — another operation may hold the fail-safe.
 	if *state.breadcrumb != 0 {
 		return installed{kind: installRefused, fabricIndex: fabricIndex, cause: &CertificateUpdateError{
 			kind: ErrCertificateUpdateBusy, FabricIndexOnPeer: fabricIndex,
-			Message: fmt.Sprintf("Cannot update the operational certificate of %s: its Breadcrumb is %d, so another operation of the same fabric may hold the fail-safe; retry later", addr, *state.breadcrumb),
+			Message: fmt.Sprintf("No certificate update for %s now: its Breadcrumb is %d, a sign that its fail-safe is in use on this fabric. Try again later", addr, *state.breadcrumb),
 		}}
 	}
 
-	// :421-428: ArmFailSafe; an error code armed nothing, any other
+	// OperationalCertificateUpdate.ts:421-428: ArmFailSafe; an error code armed nothing, any other
 	// failure owes a disarm.
 	if err := u.armFailsafe(ctx, s.ia, fabricIndex); err != nil {
 		if !armRefusal(err) {
@@ -686,7 +684,7 @@ func (u *nocUpdate) installNewCertificate(ctx context.Context, s adminSession) i
 		return installed{kind: installRefused, fabricIndex: fabricIndex, cause: err}
 	}
 
-	// :430-480: the DAC, the CSR, its check against the DAC and the session's
+	// OperationalCertificateUpdate.ts:430-480: the DAC, the CSR, its check against the DAC and the session's
 	// challenge, the NOC; a failure disarms.
 	nocValue, operationalKey, err := u.issueCertificate(ctx, s, previousCATs)
 	if err != nil {
@@ -695,9 +693,10 @@ func (u *nocUpdate) installNewCertificate(ctx context.Context, s adminSession) i
 	}
 	cert := installed{fabricIndex: fabricIndex, nocValue: nocValue, operationalPublicKey: operationalKey, previousNOC: previousNOC}
 
-	// :482-504: UpdateNOC; a status the peer sent refused it (disarm), any
-	// other failure leaves it unconfirmed — the peer may have applied it
-	// and then dropped the session or its NOCResponse.
+	// UpdateNOC (OperationalCertificateUpdate.ts:482-504). If the peer answers
+	// with a status it refused, and the fail-safe is ended. With any other
+	// error it is open which NOC the peer has: the answer can be lost with the
+	// session after the new one was taken.
 	var icac *[]byte
 	if v := u.fabric.CA.ICACCert(); v != nil {
 		icac = &v
@@ -719,7 +718,7 @@ func (u *nocUpdate) installNewCertificate(ctx context.Context, s adminSession) i
 		return cert
 	}
 
-	// :506-518: a status code other than OK refused it.
+	// OperationalCertificateUpdate.ts:506-518: a status code other than OK refused it.
 	if nr.status != nocStatusOk {
 		u.disarmFailsafe(ctx, s.ia)
 		msg := fmt.Sprintf("UpdateNOC failed with %s (%d)", nocStatusName(nr.status), nr.status)
@@ -729,8 +728,9 @@ func (u *nocUpdate) installNewCertificate(ctx context.Context, s adminSession) i
 		return installed{kind: installRefused, fabricIndex: fabricIndex, cause: &CertificateUpdateError{FabricIndexOnPeer: fabricIndex, Message: msg}}
 	}
 
-	// :520-529, § 11.18.6.9: an OK NOCResponse carries the index of the
-	// updated fabric, which UpdateNOC never changes.
+	// UpdateNOC leaves the fabric index as it is (§ 11.18.6.9), so an OK with
+	// another one, or with none, was not for our fabric
+	// (OperationalCertificateUpdate.ts:520-529).
 	cert.kind = installInstalled
 	if nr.fabricIndex == nil || *nr.fabricIndex != fabricIndex {
 		answered := "none"
@@ -739,7 +739,7 @@ func (u *nocUpdate) installNewCertificate(ctx context.Context, s adminSession) i
 		}
 		cert.refusal = &CertificateUpdateError{
 			FabricIndexOnPeer: fabricIndex,
-			Message:           fmt.Sprintf("UpdateNOC answered OK for fabric index %s instead of %d, the CurrentFabricIndex read before", answered, fabricIndex),
+			Message:           fmt.Sprintf("UpdateNOC succeeded on fabric index %s, but CurrentFabricIndex was %d", answered, fabricIndex),
 		}
 	}
 	return cert
@@ -820,19 +820,19 @@ func (u *nocUpdate) armFailsafe(ctx context.Context, ia *interaction.Interaction
 	if resp.ErrorCode == gencomm.CommissioningErrorBusyWithOtherAdmin {
 		return &CertificateUpdateError{
 			kind: ErrCertificateUpdateBusy, FabricIndexOnPeer: fabricIndex,
-			Message: fmt.Sprintf("Cannot update the operational certificate of %s: ArmFailSafe failed because another administrator holds the fail-safe or a commissioning window is open; retry later", addr),
+			Message: fmt.Sprintf("No certificate update for %s now: it answered BusyWithOtherAdmin, for a fail-safe of another administrator or an open commissioning window. Try again later", addr),
 		}
 	}
 	return &CertificateUpdateError{
 		kind: ErrCertificateUpdateRefused, FabricIndexOnPeer: fabricIndex,
-		Message: fmt.Sprintf("Cannot update the operational certificate of %s: ArmFailSafe failed with %s", addr, commissioningErrorText(resp.ErrorCode, resp.DebugText)),
+		Message: fmt.Sprintf("No certificate update for %s: it refused ArmFailSafe with %s", addr, commissioningErrorText(resp.ErrorCode, resp.DebugText)),
 	}
 }
 
-// disarmFailsafe expires the fail-safe at once, so the peer rolls back:
-// ArmFailSafe(0, Breadcrumb 0), no extended response timeout. It reports
-// whether the peer confirmed the disarm; a failure is logged, as it only
-// delays the rollback until the fail-safe expires. Mirrors matter.js
+// disarmFailsafe has the peer roll back now, by ArmFailSafe with expiry 0 and
+// Breadcrumb 0 and with no extended response timeout, and reports whether it
+// agreed. If it did not, the peer rolls back later, by the fail-safe's timer,
+// so that is logged and no more. Mirrors matter.js
 // OperationalCertificateUpdate.ts:879-907 at effbe2151 (disarmFailsafe).
 func (u *nocUpdate) disarmFailsafe(ctx context.Context, ia *interaction.Interaction) bool {
 	res, err := u.invoke(ctx, ia, gencomm.ArmFailSafeRequest{}, false)
@@ -876,8 +876,8 @@ type completion struct {
 	cause error
 }
 
-// disarmed is a step that disarmed after UpdateNOC, so only another read
-// tells the outcome (:549-554).
+// disarmed is the fail-safe ended while the peer had the new NOC: whether it
+// is still there has to be read (OperationalCertificateUpdate.ts:549-554).
 type disarmed struct {
 	confirmed bool
 	cause     error
@@ -891,21 +891,21 @@ type disarmed struct {
 // 0 the default. Mirrors matter.js OperationalCertificateUpdate.ts:556-628 at
 // effbe2151 (completeUpdate).
 func (u *nocUpdate) completeUpdate(ctx context.Context, cert installed, timeout time.Duration) (*completion, error) {
-	u.forgetSessions(ctx, "Operational certificate of the peer was updated")
+	u.forgetSessions(ctx, "The peer has a new certificate")
 	done, ended, err := u.commitOrDisarm(ctx, cert, timeout)
 	if err != nil || done != nil {
 		return done, err
 	}
 	// Nothing is sent but the read, also after a disarm the peer did not
 	// confirm, as in matter.js.
-	u.forgetSessions(ctx, "Peer may have reverted to its previous operational certificate")
+	u.forgetSessions(ctx, "The peer may be back at its old certificate")
 	state, err := u.readState(ctx, timeout)
 	if err != nil {
 		if ended.cause == nil {
 			return nil, err
 		}
 		return nil, &aggregateError{
-			message: fmt.Sprintf("CommissioningComplete failed and the certificate state of %s could not be read again", peerName(u.address)),
+			message: fmt.Sprintf("CommissioningComplete failed, and %s did not tell which certificate it has now", peerName(u.address)),
 			errs:    []error{ended.cause, err},
 		}
 	}
@@ -1009,11 +1009,12 @@ type operationalCertificate struct {
 	noc, icac []byte
 }
 
-// certificateState reads Breadcrumb, the NOCs and CurrentFabricIndex of
-// the accessing fabric in one fabric-filtered request, under a context no
-// cancel ends. Values of another type count as not reported; a NOCs
-// entry without a NOC octet string is skipped. Mirrors matter.js
-// OperationalCertificateUpdate.ts:736-775 at effbe2151 (certificateState).
+// certificateState reads, in one request and filtered to our fabric, what the
+// decisions of the update rest on: Breadcrumb, NOCs, CurrentFabricIndex. The
+// caller's cancel does not end it. What has the wrong type is as if not
+// reported, and a NOCs entry without the octet string of a NOC is left out.
+// Mirrors matter.js OperationalCertificateUpdate.ts:736-775 at effbe2151
+// (certificateState).
 func (u *nocUpdate) certificateState(ctx context.Context, ia *interaction.Interaction) (certificateState, error) {
 	values, ok, err := u.seam.read(context.WithoutCancel(ctx), ia, []im.ConcreteAttributePath{
 		rootAttr(gencomm.ClusterID, gencomm.AttrBreadcrumb),
@@ -1072,9 +1073,10 @@ func nocEntry(n spec.Node) (operationalCertificate, bool) {
 	return e, found
 }
 
-// startState checks the start read: Breadcrumb and the NOCs reported and
-// CurrentFabricIndex a valid fabric index. Mirrors matter.js
-// OperationalCertificateUpdate.ts:688-701 at effbe2151 (readStartState).
+// startState refuses to begin on a guess: each of the three values has to have
+// been reported, and CurrentFabricIndex has to be one a fabric can have.
+// Mirrors matter.js OperationalCertificateUpdate.ts:688-701 at effbe2151
+// (readStartState).
 func (st certificateState) startState(addr string) error {
 	switch {
 	case st.breadcrumb == nil:
@@ -1098,9 +1100,9 @@ const (
 	heldPrevious
 )
 
-// heldNOC is which of the two certificates st shows as the only NOC of
-// the fabric; heldOther for anything else — no NOCs value, an empty list,
-// a NOC of another rotation. Mirrors matter.js
+// heldNOC says which certificate st found on the peer. It is the new or the
+// old one only when NOCs has a single entry that is byte for byte that
+// certificate; all else is heldOther. Mirrors matter.js
 // OperationalCertificateUpdate.ts:670-686 at effbe2151 (heldNoc).
 func (st certificateState) heldNOC(cert installed) held {
 	if len(st.nocs) != 1 {
@@ -1115,20 +1117,19 @@ func (st certificateState) heldNOC(cert installed) held {
 	return heldOther
 }
 
-// verifiedCurrentNOC is the one NOC the peer reports for the accessing
-// fabric and its CASE Authenticated Tags. The NOCs value is the peer's
-// data, so the NOC must chain to the fabric's root and name the peer's
-// node id and the fabric id before our CA copies its tags — else a peer
-// could obtain tags it never held — and its tags must equal sessionCATs,
-// those of the NOC the peer proved to hold in CASE, because an older NOC
-// our CA issued to the same node verifies too and may carry tags a later
-// rotation removed. Mirrors matter.js OperationalCertificateUpdate.ts:703-734
-// at effbe2151 (verifiedCurrentNoc), with Fabric.verifyCredentials
-// (packages/protocol/src/fabric/Fabric.ts:359-369) as the fabric's
-// verifier.
+// verifiedCurrentNOC decides which CASE Authenticated Tags the new NOC gets.
+// They are taken from the NOC in the peer's NOCs, and the peer can write there
+// what it likes, so before our CA signs them again: there is exactly one NOC,
+// it chains to the fabric's root and has the fabric's id and the peer's node
+// id, or the peer could give itself a tag. And its tags are sessionCATs, those
+// of the CASE session, or the peer could show an old NOC of its own, by our CA
+// and valid, to get back a tag that was taken from it. Mirrors matter.js
+// OperationalCertificateUpdate.ts:703-734 at effbe2151 (verifiedCurrentNoc),
+// with Fabric.verifyCredentials
+// (packages/protocol/src/fabric/Fabric.ts:359-369) as the fabric's verifier.
 func (u *nocUpdate) verifiedCurrentNOC(nocs []operationalCertificate, sessionCATs []uint32) (noc []byte, cats []uint32, err error) {
 	if len(nocs) != 1 {
-		return nil, nil, fmt.Errorf("%w: peer reported %d NOCs for its fabric instead of one", errUnexpectedResponse, len(nocs))
+		return nil, nil, fmt.Errorf("%w: %d NOCs in the peer's list, want the one of our fabric", errUnexpectedResponse, len(nocs))
 	}
 	noc, icac := nocs[0].noc, nocs[0].icac
 	v := u.fabric.Verifier
@@ -1140,12 +1141,12 @@ func (u *nocUpdate) verifiedCurrentNOC(nocs []operationalCertificate, sessionCAT
 		return nil, nil, err
 	}
 	if subject.NodeID != u.address.NodeID || subject.FabricID != u.fabric.FabricID {
-		return nil, nil, fmt.Errorf("%w: reported NOC is for node %016X of fabric %d, not node %016X of fabric %d",
+		return nil, nil, fmt.Errorf("%w: the NOC in the peer's list names node %016X of fabric %d, the peer is node %016X of fabric %d",
 			errUnexpectedResponse, subject.NodeID, subject.FabricID, u.address.NodeID, u.fabric.FabricID)
 	}
 	cats = subject.CATs
 	if len(cats) != len(sessionCATs) || slices.ContainsFunc(cats, func(t uint32) bool { return !slices.Contains(sessionCATs, t) }) {
-		return nil, nil, fmt.Errorf("%w: reported NOC carries CASE Authenticated Tags %s, not %s of the NOC the node authenticated with",
+		return nil, nil, fmt.Errorf("%w: the NOC in the peer's list has the CATs %s, the peer's CASE session %s",
 			errUnexpectedResponse, catList(cats), catList(sessionCATs))
 	}
 	return noc, cats, nil

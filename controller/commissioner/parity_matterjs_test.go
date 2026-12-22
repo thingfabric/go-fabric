@@ -52,8 +52,8 @@ func TestParityConstants(t *testing.T) {
 
 // TestParityStepTable: the steps of an IP channel and their order
 // (CF:536-663): 0.1, 7.1, 8.1, 8.2, 10.1, 11.1, 15.1, 18.1, 20.1, 98.1 —
-// no NetworkCommissioning steps (BLE only, :595-625), no OTA provider step
-// (its option, :648-655); the breadcrumb starts at 1 (:327).
+// no NetworkCommissioning steps (BLE only, ControllerCommissioningFlow.ts:624-654), no OTA provider step
+// (its option, :677-684); the breadcrumb starts at 1 (:349).
 func TestParityStepTable(t *testing.T) {
 	t.Parallel()
 	f, _ := newTestFlow(t, func(imRequest) (uint8, []byte, bool) { return 0, nil, false })
@@ -134,7 +134,7 @@ func TestParityErrorClassification(t *testing.T) {
 }
 
 // TestParityOperationalCredentialsResults: #ensureOperationalCredentialsSuccess
-// (CF:674-709) and #ensureGeneralCommissioningSuccess (:712-719).
+// (CF:674-709) and #ensureGeneralCommissioningSuccess (ControllerCommissioningFlow.ts:741-748).
 func TestParityOperationalCredentialsResults(t *testing.T) {
 	t.Parallel()
 	f, _ := newTestFlow(t, func(imRequest) (uint8, []byte, bool) { return 0, nil, false })
@@ -146,9 +146,9 @@ func TestParityOperationalCredentialsResults(t *testing.T) {
 		msg     string
 	}{
 		{"addNoc", nocStatusOk, nil, ""},
-		{"addNoc", nocStatusFabricConflict, ErrDeviceAlreadyCommissionedToThisFabric, "Commission error: This device is already commissioned into this fabric. You cannot commission it again."},
-		{"addNoc", nocStatusTableFull, ErrMaximumCommissionedFabricsReached, "Commission error: This device reached the maximum number of fabrics it can be part of. Please remove a fabric before trying to add another one."},
-		{"updateFabricLabel", nocStatusLabelConflict, ErrFabricLabelConflict, `Cannot set fabric label to "test" because another fabric on this device already uses this name. Please adjust fabric labels to be unique.`},
+		{"addNoc", nocStatusFabricConflict, ErrDeviceAlreadyCommissionedToThisFabric, "The device is on this fabric already and cannot join it twice."},
+		{"addNoc", nocStatusTableFull, ErrMaximumCommissionedFabricsReached, "The device has no room for another fabric. Take it off one of its fabrics first."},
+		{"updateFabricLabel", nocStatusLabelConflict, ErrFabricLabelConflict, `The label "test" is taken on this device, by another of its fabrics. Give this fabric another label.`},
 		{"updateFabricLabel", nocStatusFabricConflict, ErrCommissioning, `Commission error for "updateFabricLabel": FabricConflict (9), dbg, fabricIndex: 3`},
 		{"addNoc", 3, ErrCommissioning, `Commission error for "addNoc": InvalidNoc (3), dbg, fabricIndex: 3`},
 	}
