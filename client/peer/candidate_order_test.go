@@ -280,7 +280,7 @@ func TestConnectionOneAddressWhateverItsZoneIsSpelled(t *testing.T) {
 		synctest.Wait()
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		if n := len(c.attempts) + len(c.pending); n != 1 {
+		if n := c.candidates.attempts.Len() + c.candidates.queue.Len(); n != 1 {
 			t.Errorf("%d attempts and pending addresses at one address of %s", n, ifi.Name)
 		}
 	})

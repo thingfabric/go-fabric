@@ -174,8 +174,6 @@ type connection struct {
 	session        *exchange.Session
 	fatal          error
 	candidates     candidates
-	attempts       map[attemptKey]*attempt
-	pending        []target
 	fallback       *discovery.Address
 	lastAttemptAt  time.Time
 	addrsAttempted int
@@ -185,11 +183,6 @@ type connection struct {
 	// restart cooldown is the process's, so the first that could restart is
 	// the one that does.
 	kicks ordered.Map[*attempt, func(kickOrigin)]
-	// retained are the addresses discovery stopped advertising that the
-	// process goes on attempting for Timing.ProvenAddressRetention: the
-	// proven host's last addresses, or — no host learned — the stored
-	// operational address (retainLocked, issue 507).
-	retained map[netip.AddrPort]*retention
 	// refall wakes retireStaleFallback when the fallback was marked or a
 	// retention ended — a change the service's own notification does not
 	// carry (rewakeLocked).
@@ -269,8 +262,6 @@ func (p *Peer) initiateConnection(opts ConnectOptions) *connection {
 		cancel:      cancel,
 		done:        make(chan struct{}),
 		wake:        make(chan struct{}, 1),
-		attempts:    make(map[attemptKey]*attempt),
-		retained:    make(map[netip.AddrPort]*retention),
 		refall:      make(chan struct{}, 1),
 	}
 	p.connecting = c
@@ -477,9 +468,8 @@ func (c *connection) run() {
 	}
 	connected := c.session != nil
 	// A session, or the end of the process, ends every retention.
-	for ap, r := range c.retained {
-		r.timer.Stop()
-		delete(c.retained, ap)
+	for _, ap := range c.candidates.retained() {
+		c.unretainLocked(ap)
 	}
 	c.mu.Unlock()
 	if connected {
@@ -538,7 +528,7 @@ func (c *connection) scheduleAttempts() {
 			c.mu.Unlock()
 			return
 		}
-		if len(c.pending) == 0 {
+		if c.candidates.queue.Len() == 0 {
 			c.mu.Unlock()
 			select {
 			case <-c.wake:
@@ -560,7 +550,9 @@ func (c *connection) scheduleAttempts() {
 				continue
 			}
 		}
-		c.initiateAttemptLocked(c.shiftLocked(c.p.service.Addresses()))
+		if t, ok := c.shiftLocked(c.p.service.Addresses()); ok {
+			c.initiateAttemptLocked(t)
+		}
 		c.mu.Unlock()
 	}
 }
@@ -574,7 +566,7 @@ func (c *connection) scheduleAttempts() {
 // (fallbackFirstLocked), then the retained addresses ahead of the rest
 // (retainLocked), the hinted ones after the rest (HintAddresses). The
 // proven host is learned first (learnHost).
-func (c *connection) shiftLocked(discovered []discovery.Address) target {
+func (c *connection) shiftLocked(discovered []discovery.Address) (t target, ok bool) {
 	c.p.learnHost(discovered)
 	known := c.p.operationalHost()
 	host := provenHost(known, discovered)
@@ -588,7 +580,7 @@ func (c *connection) shiftLocked(discovered []discovery.Address) target {
 				return 1
 			}
 		}
-		if ar, br := c.retained[a.AddrPort()] != nil, c.retained[b.AddrPort()] != nil; ar != br {
+		if ar, br := c.retainedLocked(a.AddrPort()), c.retainedLocked(b.AddrPort()); ar != br {
 			if ar {
 				return -1
 			}
@@ -604,23 +596,14 @@ func (c *connection) shiftLocked(discovered []discovery.Address) target {
 	}
 	transports := c.p.ResolveTransports(c.required, c.preferred)
 	index := func(t target) int {
-		for i, tr := range transports {
-			if (tr == route.TransportTCP) == t.tcp {
-				return i
-			}
-		}
-		return -1
+		return slices.IndexFunc(transports, func(tr route.Transport) bool { return (tr == route.TransportTCP) == t.tcp })
 	}
-	best := 0
-	for i := 1; i < len(c.pending); i++ {
-		d := rank(c.pending[i].addr, c.pending[best].addr)
-		if d < 0 || (d == 0 && transports != nil && index(c.pending[i]) < index(c.pending[best])) {
-			best = i
+	return c.candidates.next(func(a, b target) int {
+		if d := rank(a.addr, b.addr); d != 0 {
+			return d
 		}
-	}
-	t := c.pending[best]
-	c.pending = append(c.pending[:best], c.pending[best+1:]...)
-	return t
+		return index(a) - index(b)
+	})
 }
 
 // provenHost is the peer's operational host (Descriptor.OperationalHost)
@@ -743,16 +726,15 @@ func (c *connection) expand(a discovery.Address) []target {
 // takes the host discovery names for the same address, so the proven
 // host ranks it (compareForHost); that counts as queued.
 func (c *connection) pendingAddLocked(t target) bool {
-	for i, x := range c.pending {
-		if x.key() == t.key() {
-			if x.addr.Host == "" && t.addr.Host != "" {
-				c.pending[i].addr.Host = t.addr.Host
-				return true
-			}
+	if queued, ok := c.candidates.queue.Get(t.key()); ok {
+		if queued.Host != "" || t.addr.Host == "" {
 			return false
 		}
+		queued.Host = t.addr.Host
+		c.candidates.queue.Set(t.key(), queued)
+		return true
 	}
-	c.pending = append(c.pending, t)
+	c.candidates.queue.Set(t.key(), t.addr)
 	c.signal()
 	return true
 }
@@ -776,7 +758,7 @@ func (c *connection) preemptForProvenLocked(a discovery.Address) {
 		return
 	}
 	var discovered []discovery.Address
-	for _, att := range c.attempts {
+	for att := range c.candidates.attempts.Values() {
 		if att.addr.Host == host {
 			return
 		}
@@ -791,20 +773,6 @@ func (c *connection) preemptForProvenLocked(a discovery.Address) {
 	}
 	c.lastAttemptAt = time.Time{}
 	c.signal()
-}
-
-// pendingDeleteLocked unqueues every variant of a.
-func (c *connection) pendingDeleteLocked(a discovery.Address) {
-	kept := c.pending[:0]
-	for _, x := range c.pending {
-		if x.addr.AddrPort() != a.AddrPort() {
-			kept = append(kept, x)
-		}
-	}
-	if len(kept) != len(c.pending) {
-		c.pending = kept
-		c.signal()
-	}
 }
 
 // retireStaleFallback drops the speculative fallback once discovery
@@ -879,7 +847,7 @@ func (c *connection) fallbackSuperseded() bool {
 // so nothing is stranded.
 func (c *connection) fallbackSupersededLocked() bool {
 	fb := c.fallback
-	if fb == nil || c.retained[fb.AddrPort()] != nil {
+	if fb == nil || c.retainedLocked(fb.AddrPort()) {
 		return false
 	}
 	addrs := c.p.service.Addresses()
@@ -924,7 +892,7 @@ func (c *connection) addAddressLocked(a discovery.Address) {
 	c.unretainLocked(ap)
 	c.provenHostReturnedLocked(a)
 	for _, v := range c.expand(a) {
-		if _, ok := c.attempts[v.key()]; ok {
+		if c.candidates.attempts.Has(v.key()) {
 			if c.fallback != nil && c.fallback.AddrPort() == a.AddrPort() {
 				c.fallback = nil
 				c.kickLocked(kickDiscover)
@@ -953,7 +921,7 @@ func (c *connection) addAddressLocked(a discovery.Address) {
 // Without a proven host the operational address is queued, too, while
 // discovery advertises other addresses and not it (anchorLocked).
 func (c *connection) maybeAttemptFallbackLocked() {
-	if c.anchorLocked() || len(c.attempts) > 0 || len(c.pending) > 0 {
+	if c.anchorLocked() || c.candidates.attempts.Len() > 0 || c.candidates.queue.Len() > 0 {
 		return
 	}
 	if discovered := c.p.service.Addresses(); len(discovered) > 0 && !provenHostAbsent(c.p.operationalHost(), discovered) {
@@ -975,22 +943,6 @@ func (c *connection) maybeAttemptFallbackLocked() {
 // retentionOn reports whether the process retains addresses
 // (Timing.ProvenAddressRetention positive).
 func (c *connection) retentionOn() bool { return c.timing.ProvenAddressRetention > 0 }
-
-// queuedLocked reports whether a variant of a is attempted or pending.
-func (c *connection) queuedLocked(a discovery.Address) bool {
-	ap := a.AddrPort()
-	for k := range c.attempts {
-		if k.ap == ap {
-			return true
-		}
-	}
-	for _, x := range c.pending {
-		if x.addr.AddrPort() == ap {
-			return true
-		}
-	}
-	return false
-}
 
 // withdrawnLocked handles discovery's deletion of a: the address is
 // retained when retainLocked keeps it — marked as fallback where
@@ -1043,11 +995,11 @@ func (c *connection) withdrawnLocked(a discovery.Address) {
 func (c *connection) retainLocked(a discovery.Address, reason string) bool {
 	// The process ended: nothing is retained for it any more (run's
 	// cleanup ran, or runs, before the attempts' goroutines return).
-	if c.ctx.Err() != nil || !c.retentionOn() || !c.queuedLocked(a) {
+	if c.ctx.Err() != nil || !c.retentionOn() || !c.candidates.inUse(a.AddrPort()) {
 		return false
 	}
 	ap := a.AddrPort()
-	if c.retained[ap] != nil {
+	if c.retainedLocked(ap) {
 		return true
 	}
 	discovered := c.p.service.Addresses()
@@ -1069,21 +1021,26 @@ func (c *connection) retainLocked(a discovery.Address, reason string) bool {
 	}
 	r := &retention{addr: a, since: c.p.set.clock.Now(), reason: reason}
 	r.timer = c.p.set.clock.AfterFunc(c.timing.ProvenAddressRetention, func() { c.expire(ap, r) })
-	c.retained[ap] = r
+	c.candidates.note(ap, func(k *candidate) { k.retention = r })
 	c.signal() // the order, and the anchor's start beside it, may change
 	c.p.log.Info("matter.controller.peer.address_retained", slog.String("address", a.String()), slog.String("host", a.Host), slog.String("reason", reason))
 	return true
 }
 
+// retainedLocked reports whether the address at ap is retained.
+func (c *connection) retainedLocked(ap netip.AddrPort) bool {
+	return c.candidates.at(ap).retention != nil
+}
+
 // unretainLocked ends the retention of the address at ap, if any, without
 // deleting it.
 func (c *connection) unretainLocked(ap netip.AddrPort) {
-	r := c.retained[ap]
+	r := c.candidates.at(ap).retention
 	if r == nil {
 		return
 	}
 	r.timer.Stop()
-	delete(c.retained, ap)
+	c.candidates.note(ap, func(k *candidate) { k.retention = nil })
 	c.rewakeLocked()
 }
 
@@ -1094,7 +1051,7 @@ func (c *connection) unretainLocked(ap netip.AddrPort) {
 // it.
 func (c *connection) provenHostReturnedLocked(a discovery.Address) {
 	host := c.p.operationalHost()
-	if host == "" || a.Host != host || len(c.retained) == 0 {
+	if host == "" || a.Host != host {
 		return
 	}
 	discovered := c.p.service.Addresses()
@@ -1107,7 +1064,8 @@ func (c *connection) provenHostReturnedLocked(a discovery.Address) {
 			fresh[d.AddrPort()] = true
 		}
 	}
-	for ap, r := range c.retained {
+	for _, ap := range c.candidates.retained() {
+		r := c.candidates.at(ap).retention
 		if r.addr.Host != host || fresh[ap] {
 			continue
 		}
@@ -1135,14 +1093,14 @@ func (c *connection) anchorLocked() bool {
 	if c.candidates.at(ap).spent {
 		return false
 	}
-	if c.retained[ap] != nil {
+	if c.retainedLocked(ap) {
 		return true
 	}
 	discovered := c.p.service.Addresses()
 	if len(discovered) == 0 || advertised(discovered, ap) {
 		return false
 	}
-	if !c.queuedLocked(a) {
+	if !c.candidates.inUse(a.AddrPort()) {
 		for _, v := range c.expand(a) {
 			c.pendingAddLocked(v)
 		}
@@ -1161,7 +1119,7 @@ func (c *connection) anchorLocked() bool {
 // addresses after it do. With a proven host the stagger stays: the other
 // targets are foreign ones.
 func (c *connection) anchorBesideLocked() bool {
-	if c.besideUsed || len(c.retained) == 0 || c.p.operationalHost() != "" {
+	if c.besideUsed || c.p.operationalHost() != "" {
 		return false
 	}
 	op := c.p.Descriptor().OperationalAddress
@@ -1169,24 +1127,10 @@ func (c *connection) anchorBesideLocked() bool {
 		return false
 	}
 	ap := addressOf(op).AddrPort()
-	if c.retained[ap] == nil {
+	if !c.retainedLocked(ap) {
 		return false
 	}
-	inFlight := false
-	for k := range c.attempts {
-		if k.ap == ap {
-			inFlight = true
-		}
-	}
-	if !inFlight {
-		return false
-	}
-	for _, x := range c.pending {
-		if x.addr.AddrPort() != ap {
-			return true
-		}
-	}
-	return false
+	return c.candidates.attempted(ap) && c.candidates.queuedBeside(ap)
 }
 
 // advertised reports whether discovered carries ap.
@@ -1205,7 +1149,7 @@ func advertised(discovered []discovery.Address, ap netip.AddrPort) bool {
 func (c *connection) expire(ap netip.AddrPort, r *retention) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.ctx.Err() != nil || c.retained[ap] != r {
+	if c.ctx.Err() != nil || c.candidates.at(ap).retention != r {
 		return
 	}
 	c.unretainLocked(ap)
@@ -1224,7 +1168,7 @@ func (c *connection) expire(ap netip.AddrPort, r *retention) {
 // when it is the only attempt, and stops marking it either way.
 func (c *connection) initiateAttemptLocked(t target) {
 	key := t.key()
-	if _, ok := c.attempts[key]; ok {
+	if c.candidates.attempts.Has(key) {
 		return
 	}
 	ctx, cancel := context.WithCancel(c.ctx)
@@ -1234,18 +1178,18 @@ func (c *connection) initiateAttemptLocked(t target) {
 	if c.fallback != nil && c.fallback.AddrPort() != key.ap {
 		// A retained fallback is not deleted: its attempt goes on beside
 		// this one (retainLocked).
-		if c.retained[c.fallback.AddrPort()] == nil {
+		if !c.retainedLocked(c.fallback.AddrPort()) {
 			c.deleteAddressLocked(*c.fallback, "aborting attempt to last known address because device reports address change", false)
 		}
 		c.fallback = nil
 	}
-	c.attempts[key] = att
+	c.candidates.attempts.Set(key, att)
 	c.goWork(func() {
 		defer cancel()
 		c.connect(att)
 		c.mu.Lock()
-		if c.attempts[key] == att {
-			delete(c.attempts, key)
+		if running, _ := c.candidates.attempts.Get(key); running == att {
+			c.candidates.attempts.Delete(key)
 			c.maybeAttemptFallbackLocked()
 		}
 		c.mu.Unlock()
@@ -1263,15 +1207,17 @@ func (c *connection) deleteAddressLocked(a discovery.Address, why string, force 
 		return
 	}
 	c.unretainLocked(ap)
-	for k, att := range c.attempts {
-		if k.ap != ap {
+	for _, v := range variants(ap) {
+		att, ok := c.candidates.attempts.Delete(v)
+		if !ok {
 			continue
 		}
-		c.p.log.Debug("matter.controller.peer.attempt_aborted", slog.String("address", a.String()), slog.Bool("tcp", k.tcp), slog.String("reason", why))
+		c.p.log.Debug("matter.controller.peer.attempt_aborted", slog.String("address", a.String()), slog.Bool("tcp", v.tcp), slog.String("reason", why))
 		att.cancel()
-		delete(c.attempts, k)
 	}
-	c.pendingDeleteLocked(a)
+	if c.candidates.unqueue(ap) {
+		c.signal()
+	}
 }
 
 // keptAsFallbackLocked is the keep-alive guard of deleteAddressLocked: an
@@ -1283,12 +1229,7 @@ func (c *connection) keptAsFallbackLocked(a discovery.Address, force bool) bool 
 	if force || op == nil || addressOf(op).AddrPort() != ap {
 		return false
 	}
-	for k := range c.attempts {
-		if k.ap != ap {
-			return false
-		}
-	}
-	return true
+	return !c.candidates.attemptedBeside(ap)
 }
 
 // kick emits a kick through the throttle (Peer.ts:634-641: at most one
@@ -1359,7 +1300,7 @@ func (c *connection) attemptOnce(att *attempt, schedule *initialContactSchedule,
 	})
 	c.mu.Lock()
 	markedFallback := c.fallback != nil && c.fallback.AddrPort() == att.addr.AddrPort()
-	retained := c.retained[att.addr.AddrPort()] != nil
+	retained := c.retainedLocked(att.addr.AddrPort())
 	c.mu.Unlock()
 
 	a, err := schedule.begin(c.isDelayedFallback(att))

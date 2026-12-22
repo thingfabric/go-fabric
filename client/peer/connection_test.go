@@ -146,7 +146,7 @@ func TestFallbackRetiredAfterStabilization(t *testing.T) {
 			c := process(p)
 			c.mu.Lock()
 			defer c.mu.Unlock()
-			_, ok := c.attempts[attemptKey{ap: addressOf(udpAddr(addr9)).AddrPort()}]
+			ok := c.candidates.attempts.Has(attemptKey{ap: addressOf(udpAddr(addr9)).AddrPort()})
 			return !ok && c.fallback == nil
 		})
 	})
@@ -189,7 +189,7 @@ func TestOperationalAddressStaysAsFallback(t *testing.T) {
 			c := process(p)
 			c.mu.Lock()
 			defer c.mu.Unlock()
-			return c.fallback != nil && len(c.attempts) == 1
+			return c.fallback != nil && c.candidates.attempts.Len() == 1
 		})
 		// The attempt is the same exchange: it retransmits on.
 		h.clock.Advance(5 * time.Second)

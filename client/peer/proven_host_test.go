@@ -103,7 +103,7 @@ func TestProvenHostPreemptsTheStagger(t *testing.T) {
 		}
 		c := process(p)
 		c.mu.Lock()
-		running := len(c.attempts)
+		running := c.candidates.attempts.Len()
 		c.mu.Unlock()
 		if running != 2 {
 			t.Fatalf("%d attempts running, want the router's and the proven host's", running)
@@ -205,8 +205,8 @@ func TestPendingAddAdoptsTheHost(t *testing.T) {
 	if !c.pendingAddLocked(target{addr: discovered}) {
 		t.Fatal("adopting the host does not count")
 	}
-	if len(c.pending) != 1 || c.pending[0].addr.Host != "node1234.local" {
-		t.Fatalf("pending %+v", c.pending)
+	if _, queued, _ := c.candidates.queue.First(); c.candidates.queue.Len() != 1 || queued.Host != "node1234.local" {
+		t.Fatalf("%d queued, the first %+v", c.candidates.queue.Len(), queued)
 	}
 	if c.pendingAddLocked(target{addr: discovered}) {
 		t.Fatal("a second add of the same entry counts")

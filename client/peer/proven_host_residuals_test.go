@@ -79,7 +79,7 @@ func TestProvenHostAbsentTriesTheOperationalAddressFirst(t *testing.T) {
 		eventually(t, "the operational address's attempt", func() bool {
 			c.mu.Lock()
 			defer c.mu.Unlock()
-			first = c.attempts[key]
+			first, _ = c.candidates.attempts.Get(key)
 			return first != nil
 		})
 		h.clock.waitTimer(t, 45*time.Second)
@@ -90,7 +90,7 @@ func TestProvenHostAbsentTriesTheOperationalAddressFirst(t *testing.T) {
 		h.clock.Advance(35*time.Second - time.Millisecond)
 		h.noSigma1(t, routerLL)
 		c.mu.Lock()
-		same, n := c.attempts[key] == first, len(c.attempts)
+		same, n := attemptUnder(c, key) == first, c.candidates.attempts.Len()
 		c.mu.Unlock()
 		if !same || n != 1 {
 			t.Fatalf("attempts %d, the first kept %v: want the operational address's attempt alone", n, same)
@@ -98,7 +98,7 @@ func TestProvenHostAbsentTriesTheOperationalAddressFirst(t *testing.T) {
 		h.clock.Advance(time.Millisecond)
 		h.sigma1(t, routerLL)
 		c.mu.Lock()
-		same = c.attempts[key] == first
+		same = attemptUnder(c, key) == first
 		c.mu.Unlock()
 		if !same {
 			t.Fatal("the operational address's attempt did not continue")
@@ -158,7 +158,7 @@ func TestProvenHostAbsentFallbackNotRetired(t *testing.T) {
 		eventually(t, "the operational address's attempt", func() bool {
 			c.mu.Lock()
 			defer c.mu.Unlock()
-			first = c.attempts[key]
+			first, _ = c.candidates.attempts.Get(key)
 			return first != nil
 		})
 		h.clock.Advance(time.Second)
@@ -168,7 +168,7 @@ func TestProvenHostAbsentFallbackNotRetired(t *testing.T) {
 		h.clock.Advance(DefaultTiming().AddressChangeStabilizationDelay + time.Second)
 		synctest.Wait()
 		c.mu.Lock()
-		same, fb := c.attempts[key] == first, c.fallback != nil
+		same, fb := attemptUnder(c, key) == first, c.fallback != nil
 		c.mu.Unlock()
 		if !same || !fb {
 			t.Fatalf("the operational address's attempt kept %v, still the fallback %v: want both", same, fb)
@@ -194,14 +194,15 @@ func TestShiftRanksTheFallbackFirst(t *testing.T) {
 		fb := addressOf(udpAddr(addr1))
 		for _, marked := range []bool{true, false} {
 			c := &connection{p: p, wake: make(chan struct{}, 1)}
-			c.pending = []target{{addr: discovered[0]}, {addr: fb}}
+			c.candidates.queue.Set(attemptKey{ap: discovered[0].AddrPort()}, discovered[0])
+			c.candidates.queue.Set(attemptKey{ap: fb.AddrPort()}, fb)
 			want := routerLL
 			if marked {
 				c.fallback = &fb
 				want = addr1
 			}
 			c.mu.Lock()
-			got := c.shiftLocked(discovered)
+			got, _ := c.shiftLocked(discovered)
 			c.mu.Unlock()
 			if got.addr.String() != want {
 				t.Fatalf("fallback marked %v: shifted %v, want %s", marked, got.addr, want)

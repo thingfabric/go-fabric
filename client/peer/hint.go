@@ -58,7 +58,7 @@ func (p *Peer) HintAddresses(addrs ...netip.AddrPort) int {
 			continue
 		}
 		a := discovery.Address{IP: named(ip), Port: ap.Port()}
-		if c.candidates.at(a.AddrPort()).hint != hintNone || c.queuedLocked(a) {
+		if c.candidates.at(a.AddrPort()).hint != hintNone || c.candidates.inUse(a.AddrPort()) {
 			continue
 		}
 		if c.candidates.hinted() >= MaxHintedAddresses {
@@ -176,16 +176,16 @@ func (c *connection) hintedLocked(a discovery.Address) bool {
 // One discovered address starts this way, as one starts beside the anchor
 // (anchorBesideLocked); the addresses after it keep the stagger.
 func (c *connection) hintBesideLocked() bool {
-	if c.hintBesideUsed || len(c.attempts) == 0 {
+	if c.hintBesideUsed || c.candidates.attempts.Len() == 0 {
 		return false
 	}
-	for _, att := range c.attempts {
+	for att := range c.candidates.attempts.Values() {
 		if !c.hintedLocked(att.addr) {
 			return false
 		}
 	}
-	for _, x := range c.pending {
-		if !c.hintedLocked(x.addr) {
+	for a := range c.candidates.queue.Values() {
+		if !c.hintedLocked(a) {
 			return true
 		}
 	}

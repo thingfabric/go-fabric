@@ -18,6 +18,11 @@ import (
 // the process's decision, and nothing here calls out.
 type candidates struct {
 	known ordered.Map[netip.AddrPort, *candidate]
+	// queue are the addresses to attempt, a variant each, in the order they
+	// were queued.
+	queue ordered.Map[attemptKey, discovery.Address]
+	// attempts are the attempts in flight, in the order they started.
+	attempts ordered.Map[attemptKey, *attempt]
 }
 
 // candidate is what the process knows of one address.
@@ -43,6 +48,77 @@ func (t *candidates) at(ap netip.AddrPort) candidate {
 		return *k
 	}
 	return candidate{}
+}
+
+// variants are the two ways to attempt the address ap.
+func variants(ap netip.AddrPort) [2]attemptKey {
+	return [2]attemptKey{{ap: ap}, {ap: ap, tcp: true}}
+}
+
+// inUse reports whether a variant of the address ap is queued or attempted.
+func (t *candidates) inUse(ap netip.AddrPort) bool {
+	for _, v := range variants(ap) {
+		if t.queue.Has(v) || t.attempts.Has(v) {
+			return true
+		}
+	}
+	return false
+}
+
+// attempted reports whether a variant of the address ap is attempted.
+func (t *candidates) attempted(ap netip.AddrPort) bool {
+	for _, v := range variants(ap) {
+		if t.attempts.Has(v) {
+			return true
+		}
+	}
+	return false
+}
+
+// attemptedBeside reports whether another address than ap is attempted.
+func (t *candidates) attemptedBeside(ap netip.AddrPort) bool {
+	for v := range t.attempts.Keys() {
+		if v.ap != ap {
+			return true
+		}
+	}
+	return false
+}
+
+// queuedBeside reports whether another address than ap is queued.
+func (t *candidates) queuedBeside(ap netip.AddrPort) bool {
+	for v := range t.queue.Keys() {
+		if v.ap != ap {
+			return true
+		}
+	}
+	return false
+}
+
+// unqueue takes the variants of the address ap off the queue and reports
+// whether there was one.
+func (t *candidates) unqueue(ap netip.AddrPort) bool {
+	found := false
+	for _, v := range variants(ap) {
+		_, ok := t.queue.Delete(v)
+		found = found || ok
+	}
+	return found
+}
+
+// next takes the best target off the queue, of equals the one queued first;
+// ok is false for an empty queue. compare is negative when its first target
+// goes first.
+func (t *candidates) next(compare func(a, b target) int) (best target, ok bool) {
+	for v, a := range t.queue.All() {
+		if x := (target{addr: a, tcp: v.tcp}); !ok || compare(x, best) < 0 {
+			best, ok = x, true
+		}
+	}
+	if ok {
+		t.queue.Delete(best.key())
+	}
+	return best, ok
 }
 
 // hinted counts the addresses that were hinted.

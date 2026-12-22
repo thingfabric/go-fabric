@@ -75,8 +75,8 @@ func attemptOf(p *Peer, addr string) *attempt {
 func retainedOf(c *connection) []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	out := make([]string, 0, len(c.retained))
-	for ap := range c.retained {
+	out := make([]string, 0, len(c.candidates.retained()))
+	for _, ap := range c.candidates.retained() {
 		out = append(out, ap.String())
 	}
 	return out
@@ -618,7 +618,7 @@ func TestIssue507_ZoneSpelledTwoWays(t *testing.T) {
 			}
 			c.mu.Lock()
 			defer c.mu.Unlock()
-			if n := len(c.attempts) + len(c.pending); n != 1 {
+			if n := c.candidates.attempts.Len() + c.candidates.queue.Len(); n != 1 {
 				t.Fatalf("%d attempts and pending addresses, want the discovered one alone", n)
 			}
 		})
