@@ -552,7 +552,8 @@ func (m *Manager) Release(id uint32) error {
 // m.mu.
 func (m *Manager) removeLocked(sub *Subscription) {
 	delete(m.byID, sub.ID)
-	if m.perFabric[sub.FabricIndex]--; m.perFabric[sub.FabricIndex] <= 0 {
+	m.perFabric[sub.FabricIndex]--
+	if m.perFabric[sub.FabricIndex] <= 0 {
 		delete(m.perFabric, sub.FabricIndex)
 	}
 }
