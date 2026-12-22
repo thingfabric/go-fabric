@@ -113,6 +113,10 @@ type PaseConfig struct {
 // (packages/protocol/src/session/pase/PaseServer.ts:150, :179, :185 at
 // effbe2151), and connectedhomeip compares each with mNextExpectedMsg
 // (src/protocols/secure_channel/PASESession.cpp:929-931 at 043d5633).
+//
+// The bridge keeps the order of a pairing it runs, for every handler
+// ([scRouter.beginPaseStep]). The adapter keeps its own for a program that
+// hands it messages without a bridge.
 type paseStage uint8
 
 const (
@@ -122,6 +126,8 @@ const (
 	paseAwaitPake1
 	// paseAwaitPake3: the Pake1 was answered.
 	paseAwaitPake3
+	// paseBusy: a message is with its handler; the bridge's claim only.
+	paseBusy
 )
 
 // errPaseStepOutOfOrder refuses a PASE message the pairing does not take

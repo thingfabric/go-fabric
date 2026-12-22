@@ -45,11 +45,13 @@ var (
 // bridge's session manager picks up the new session in a separate
 // hook).
 //
-// A pairing takes each message once and in order, and the handler keeps
-// that order: it answers a message the pairing does not take next with an
-// error and forgets the pairing, as [PaseAdapter] does. Any error but
-// [ErrPaseHandlerMissing] ends the pairing in the bridge, which sends one
-// failure report and counts a failed attempt.
+// The bridge hands a handler each message of a pairing once and in order:
+// the PBKDFParamRequest that took the one slot for a pairing, then one Pake1,
+// then one Pake3, the next only once the one before was answered. A message
+// out of that order never reaches the handler; it ends the pairing, as an
+// error the handler returns does (but [ErrPaseHandlerMissing]) and a failure
+// report it answers with: one failed attempt is counted, and, unless the
+// handler sent its own, a failure report goes out.
 //
 // Method naming mirrors the spec opcode names. The bridge's router
 // fans out by opcode → method, so adding a new PASE opcode is a

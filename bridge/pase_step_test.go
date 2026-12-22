@@ -143,7 +143,7 @@ func TestLateSessionGoesWithItsWindow(t *testing.T) {
 					return r.fs.ArmOnPaseSession(t.Context(), id)
 				}}
 				r.b.attachSharedPaseHandler(h)
-				beginPase(t, r.b, scKey(1))
+				beginPaseAt(t, r.b, scKey(1), paseAwaitPake3)
 				tc.run(t, r.w, h, func() {
 					if err := r.b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake3, 1, false, 0), nil); err != nil {
 						t.Errorf("Pake3: %v", err)
@@ -185,7 +185,7 @@ func TestUnnamedSessionGoesWithItsWindow(t *testing.T) {
 		h := &lastStep{id: 0x22, establish: func() error { r.reg.open(0x22); return nil }}
 		h.after = func() { r.b.AttachPaseHandlerProvider(nil) }
 		r.b.attachSharedPaseHandler(unnamedStep{h})
-		beginPase(t, r.b, scKey(1))
+		beginPaseAt(t, r.b, scKey(1), paseAwaitPake3)
 		r.pake3(t, 1)
 		open := r.reg.Sessions()
 		if !h.established || len(open) != 1 || open[0].SessionID != 0x11 {
@@ -231,7 +231,7 @@ func (r *laterWindow) pair(t *testing.T, id datatype.SessionID, exchange datatyp
 	t.Helper()
 	openAdmin(t, r.w)
 	r.b.attachSharedPaseHandler(r.step(id))
-	beginPase(t, r.b, scKey(exchange))
+	beginPaseAt(t, r.b, scKey(exchange), paseAwaitPake3)
 	r.pake3(t, exchange)
 }
 
@@ -310,7 +310,7 @@ func TestFailedOpenEndsItsOwnPairing(t *testing.T) {
 		r := newLaterWindow(t)
 		r.w.SetPaseVerifierInstaller(failingInstaller{then: func() {
 			r.b.attachSharedPaseHandler(r.step(0x11))
-			beginPase(t, r.b, scKey(1))
+			beginPaseAt(t, r.b, scKey(1), paseAwaitPake3)
 			r.pake3(t, 1)
 		}})
 		r.failOpen(t)
@@ -358,7 +358,7 @@ func TestAbortedStepLeavesTheNextWindowsFailSafe(t *testing.T) {
 			r.pair(t, 0x22, 2)
 		}
 		r.b.attachSharedPaseHandler(late)
-		beginPase(t, r.b, scKey(1))
+		beginPaseAt(t, r.b, scKey(1), paseAwaitPake3)
 		r.pake3(t, 1)
 		if !late.established {
 			t.Fatal("the late pairing established no session")
@@ -393,7 +393,7 @@ func TestFailedOpenEndsItsPairingBesideTheNextWindows(t *testing.T) {
 				r.reg.open(0x11)
 				return nil
 			}})
-			beginPase(t, r.b, scKey(1))
+			beginPaseAt(t, r.b, scKey(1), paseAwaitPake3)
 			r.pake3(t, 1)
 			paired = true
 		}})

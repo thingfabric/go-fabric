@@ -203,7 +203,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
-- `bridge`: a PASE pairing takes each step once and in order, as in matter.js and connectedhomeip. Another Pake1, or a Pake3 before the Pake1, ends the pairing: it is answered InvalidParam and counts as one failed attempt. The first of two Pake1s was replaced by the second. A `PaseHandler` of a host keeps the same order; a `spake2.ErrSessionState` it returns now ends the pairing like any other error.
+- `bridge`: a PASE pairing takes each step once and in order, as in matter.js and connectedhomeip. Another Pake1, or a Pake3 before the Pake1, ends the pairing: it is answered InvalidParam and counts as one failed attempt. The first of two Pake1s was replaced by the second. The bridge keeps the order for a host's own `PaseHandler` too: a message out of it reaches no handler. A `spake2.ErrSessionState` a handler returns ends the pairing like any other error.
 - `bridge`: a PASE pairing that ends without a session counts as one failed attempt, as in matter.js and connectedhomeip, also when several of its messages are being handled as it ends; each counted. The message that ends it is answered, the others are acknowledged. A host's `PaseHandler` that refuses a message with a failure report of its own ends the pairing and counts too.
 - `bridge`: a PBKDFParamRequest that meets no PASE acceptor is answered InvalidParam also on a bridge without a commissioning window and while a window is open without one, as in matter.js; it was not answered.
 - `bridge`: a PASE session a host's own `PaseHandler` establishes while its commissioning window closes is closed, as one of the module's adapter is.

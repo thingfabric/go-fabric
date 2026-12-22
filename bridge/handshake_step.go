@@ -75,8 +75,10 @@ func (s paseStage) String() string {
 		return "pbkdf_param_req"
 	case paseAwaitPake1:
 		return "pake1"
-	default:
+	case paseAwaitPake3:
 		return "pake3"
+	default:
+		return "busy"
 	}
 }
 

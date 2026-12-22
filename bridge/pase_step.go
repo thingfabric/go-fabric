@@ -23,6 +23,8 @@ var errPairingAborted = errors.New("bridge: the PASE pairing was over before its
 type paseStep struct {
 	// claim is the pairing's claim of the slot.
 	claim uint64
+	// stage is the message it handles.
+	stage paseStage
 	// window is the generation of the window the pairing began in.
 	window uint64
 	// aborted: the acceptor was detached or replaced while it ran.
@@ -52,9 +54,9 @@ type paseSessionOf struct {
 func (b *Bridge) inPaseStep(key HandshakeKey, stage paseStage, h PaseHandler) func(payload []byte) (stepResult, error) {
 	return func(payload []byte) (stepResult, error) {
 		before := b.listPASESessions()
-		running := b.sc.beginPaseStep(key)
-		if running == nil {
-			return stepResult{}, errPairingAborted
+		running, span, err := b.sc.beginPaseStep(key, stage)
+		if err != nil {
+			return stepResult{span: span}, err
 		}
 		res, err := paseStepperOf(h).step(stage, payload)
 		ends := res.outcome != stepAdvanced

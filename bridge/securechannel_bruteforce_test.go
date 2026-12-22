@@ -495,6 +495,7 @@ func TestBridge_PaseInFlightSlotReleasedBeforePake3Reply(t *testing.T) {
 		if _, _, err := peer.ReadFromUDP(buf); err != nil {
 			t.Fatalf("no PBKDFParamResponse: %v", err)
 		}
+		b.sc.setPaseStage(paseAwaitPake3)
 		done := make(chan error, 1)
 		go func() {
 			done <- b.dispatchSecureChannel(src, scHdr(), scProto(mrp.SCOpcodePake3, datatype.ExchangeID(xid), false, 0), nil)

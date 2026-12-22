@@ -79,3 +79,10 @@ func (r *scRouter) paseClaimNamed(key HandshakeKey) bool {
 	defer r.mu.Unlock()
 	return !r.paseInFlightSince.IsZero() && r.paseInFlight == key
 }
+
+// setPaseStage sets the message the claimed pairing takes next.
+func (r *scRouter) setPaseStage(stage paseStage) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.paseClaimStage = stage
+}

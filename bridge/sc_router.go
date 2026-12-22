@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -56,11 +57,14 @@ type scRouter struct {
 	paseInFlight      HandshakeKey
 	paseInFlightSince time.Time
 	// paseClaimID numbers the claims: a step ends the claim it began under,
-	// never one the same handshake key took since. paseClaimWindow is the
+	// never one the same handshake key took since. paseClaimStage is the
+	// message the claimed pairing takes next, paseBusy while one is with its
+	// handler ([scRouter.beginPaseStep]). paseClaimWindow is the
 	// generation of the window the claim was taken in, paseSteps are the PASE messages in their handlers, and
 	// paseEstablished are the PASE sessions established, each with its
 	// window, the last of each window (pase_step.go). Guarded by mu.
 	paseClaimID     uint64
+	paseClaimStage  paseStage
 	paseClaimWindow uint64
 	paseSteps       []*paseStep
 	paseEstablished []paseSessionOf
@@ -194,6 +198,7 @@ func (r *scRouter) claimPase(key HandshakeKey, now time.Time, window uint64) (cl
 	r.paseInFlight = key
 	r.paseInFlightSince = now
 	r.paseClaimID++
+	r.paseClaimStage = paseAwaitRequest
 	r.paseClaimWindow = window
 	r.paseBusyRecorded = false
 	old = r.paseTrace
@@ -276,18 +281,28 @@ func (r *scRouter) takeAnyPaseTrace() *handshakeTrace {
 	return t
 }
 
-// beginPaseStep enters a step of the handshake key; nil when that handshake
-// does not hold the claim, which an acceptor's end takes from it
+// beginPaseStep enters the step of stage of the handshake key; nil when that
+// handshake does not hold the claim, which an acceptor's end takes from it
 // ([scRouter.attachPase]).
-func (r *scRouter) beginPaseStep(key HandshakeKey) *paseStep {
+//
+// This is where a pairing's order is kept, for every handler: the claim takes
+// the message its stage names and no other, and none while one is with its
+// handler. A message it does not take ends the pairing here —
+// [errPaseStepOutOfOrder], with the pairing's span for the caller to end —
+// and reaches no handler.
+func (r *scRouter) beginPaseStep(key HandshakeKey, stage paseStage) (step *paseStep, span *handshakeTrace, err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.paseInFlightSince.IsZero() || r.paseInFlight != key {
-		return nil
+		return nil, nil, errPairingAborted
 	}
-	s := &paseStep{claim: r.paseClaimID, window: r.paseClaimWindow}
-	r.paseSteps = append(r.paseSteps, s)
-	return s
+	if r.paseClaimStage != stage {
+		return nil, r.freeClaimLocked(), fmt.Errorf("%w: %s", errPaseStepOutOfOrder, stage)
+	}
+	r.paseClaimStage = paseBusy
+	step = &paseStep{claim: r.paseClaimID, stage: stage, window: r.paseClaimWindow}
+	r.paseSteps = append(r.paseSteps, step)
+	return step, nil, nil
 }
 
 // endPaseStep leaves step, which established the session id (0: none), and
@@ -316,9 +331,10 @@ func (r *scRouter) endPaseStep(step *paseStep, id datatype.SessionID, ends bool,
 		r.paseEstablished = append(r.paseEstablished, paseSessionOf{id: id, window: step.window})
 	}
 	if ends {
-		span = r.freeClaimLocked()
+		return r.freeClaimLocked(), false
 	}
-	return span, false
+	r.paseClaimStage = step.stage + 1
+	return nil, false
 }
 
 // paseSessionRecorded reports whether id is a session a step established
