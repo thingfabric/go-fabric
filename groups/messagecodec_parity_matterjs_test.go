@@ -6,7 +6,9 @@ package groups
 // A port of matter.js packages/protocol/test/codec/MessageCodecTest.ts at
 // 862ad75f: the privacy-enhanced packet truncated below the MIC length. The
 // Go subject is the group decode (tryDecrypt), where the privacy region is
-// unmasked; the rest of the file is ported in transport/message.
+// unmasked; the rest of the file is ported in transport/message. The packet
+// is connectedhomeip's, src/transport/tests/TestSessionManagerDispatch.cpp:317-318
+// at 043d5633, cut to 26 bytes.
 
 import (
 	"encoding/hex"

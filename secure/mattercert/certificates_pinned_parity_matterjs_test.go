@@ -4,8 +4,11 @@
 package mattercert
 
 import (
+	"bytes"
 	"fmt"
 	"regexp"
+	"strconv"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/internal/paritytest"
@@ -20,8 +23,9 @@ var (
 
 // TestCertificatesPinnedSetParityMatterJS reads that set from the matter.js
 // checkout at the pin: every case that runs over the certificate sets holds
-// for it too, and each of its certificates has the shape of its counterpart
-// in certificatesOwnSet. Without the checkout it skips (paritytest.PinnedMatterJS).
+// for it too, each of its certificates has the shape of its counterpart in
+// certificatesOwnSet, and its ICAC decodes to the values matter.js's
+// "decodeicacificate" expects of it. Without the checkout it skips (paritytest.PinnedMatterJS).
 func TestCertificatesPinnedSetParityMatterJS(t *testing.T) {
 	t.Parallel()
 	src, missing, err := paritytest.PinnedMatterJS(t.Context(), "packages/protocol/test/certificate/TestCertificates.ts")
@@ -68,6 +72,78 @@ func TestCertificatesPinnedSetParityMatterJS(t *testing.T) {
 	certificatesRecodeCases(t, sets)
 	certificatesRootFabricIDCases(t, sets)
 	certificatesFromASN1Cases(t, sets)
+
+	src, _, err = paritytest.PinnedMatterJS(t.Context(), "packages/protocol/test/certificate/CertificatesTest.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	certificatesICACCase(t, theirs.icacTLV, certificatesPinnedICAC(t, src))
+}
+
+// certificatesPinnedICAC reads the values "decodeicacificate" expects from
+// the source of CertificatesTest.ts.
+func certificatesPinnedICAC(t *testing.T, src []byte) certificatesICAC {
+	t.Helper()
+	_, block, found := bytes.Cut(src, []byte(`describe("decodeicacificate"`))
+	if found {
+		block, _, found = bytes.Cut(block, []byte("\n    });"))
+	}
+	if !found {
+		t.Fatal(`CertificatesTest.ts holds no describe "decodeicacificate"`)
+	}
+	field := func(name, value string) string {
+		m := regexp.MustCompile(name+`:\s*`+value).FindAllSubmatch(block, -1)
+		if len(m) != 1 {
+			t.Fatalf("%s: %d values, want 1", name, len(m))
+		}
+		return string(m[0][1])
+	}
+	number := func(name, value string) uint64 {
+		n, err := strconv.ParseUint(field(name, value), 10, 64)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		return n
+	}
+	octets := func(name string) (out []byte) {
+		for item := range strings.SplitSeq(field(name, `new Uint8Array\(\[([^\]]*)\]\)`), ",") {
+			if item = strings.TrimSpace(item); item == "" { // the trailing comma
+				continue
+			}
+			n, err := strconv.ParseUint(item, 10, 8)
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			out = append(out, byte(n))
+		}
+		return out
+	}
+	const plain, bigInt = `(\d+)`, `BigInt\("(\d+)"\)`
+	want := certificatesICAC{
+		serial: octets("serialNumber"), pub: octets("ellipticCurvePublicKey"),
+		ski: octets("subjectKeyIdentifier"), aki: octets("authorityKeyIdentifier"), sig: octets("signature"),
+		notBefore: number("notBefore", plain), notAfter: number("notAfter", plain),
+		rcacID: number("rcacId", bigInt), icacID: number("icacId", bigInt),
+	}
+	// RFC 5280 §4.2.1.3, bit 0 first.
+	for bit, name := range []string{
+		"digitalSignature", "nonRepudiation", "keyEncipherment", "dataEncipherment", "keyAgreement",
+		"keyCertSign", "cRLSign", "encipherOnly", "decipherOnly",
+	} {
+		if field(name, `(true|false)`) == "true" {
+			want.keyUsage |= 1 << bit
+		}
+	}
+	// What certificatesICACCase holds every ICAC to.
+	for _, name := range []string{"signatureAlgorithm", "publicKeyAlgorithm", "ellipticCurveIdentifier"} {
+		if n := number(name, plain); n != 1 {
+			t.Fatalf("%s: %d, want 1", name, n)
+		}
+	}
+	if field("basicConstraints", `(\{[^}]*\})`) != "{ isCa: true }" {
+		t.Fatal("basicConstraints: not { isCa: true }")
+	}
+	return want
 }
 
 // certificatesShape is what a certificate shares with one of the same

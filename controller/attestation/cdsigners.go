@@ -8,9 +8,9 @@ package attestation
 //
 //   - the CSA "Certification Declaration Signing Key" 001 to 005, built in
 //     ([KnownCDSigner]);
-//   - the Matter test CD signer of Appendix F, built in and marked
-//     ([KnownCDSigner], [IsTestCDSigner]); the caller applies its test
-//     policy;
+//   - the Matter test CD signer (connectedhomeip's
+//     Chip-Test-CD-Signing-Cert.pem), built in and marked ([KnownCDSigner],
+//     [IsTestCDSigner]); the caller applies its test policy;
 //   - a certificate the CSA "Matter Certification and Testing CA" issued
 //     and signed ([VerifyCDSignerCertificate]), for a DCL answer.
 //
@@ -88,8 +88,9 @@ type CDSigner struct {
 
 // The Matter test CD signer (connectedhomeip
 // credentials/test/certification-declaration/Chip-Test-CD-Signing-Cert.pem at
-// 043d5633) as this package's own trust anchor: copies taken at initialisation, so a later change to the exported
-// secure/attestation test variables cannot move what this package trusts.
+// 043d5633) as this package's own trust anchor: copies taken at
+// initialisation, so a later change to the exported secure/attestation test
+// variables cannot move what this package trusts.
 var (
 	testCDSignerSKID  = mustHex("62fa823359acfaa9963e1cfa140addf504f37160")
 	testCDSignerPoint = func() []byte {
@@ -118,7 +119,7 @@ func KnownCDSigner(skid []byte) (CDSigner, bool) {
 }
 
 // IsTestCDSigner is CdSigners.isTestSigner (CdSigners.ts:85-88 at
-// db91886c): skid names the Matter test CD signer of Appendix F.
+// db91886c): skid names the Matter test CD signer.
 func IsTestCDSigner(skid []byte) bool {
 	return bytes.Equal(skid, testCDSignerSKID)
 }

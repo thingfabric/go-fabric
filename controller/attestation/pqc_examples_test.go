@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io"
 	"math/big"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -89,17 +90,39 @@ var pqcExampleDERs = sync.OnceValues(func() (map[string][]byte, error) {
 		// CreateCertificate copies the issuer's key identifier only where
 		// the two subjects differ; a DAC here has its PAI's subject.
 		tmpl.AuthorityKeyId = parent.SubjectKeyId
-		der, err := x509.CreateCertificate(nil, tmpl, parent, key.Public(), keys[s.Issuer])
+		mint := func() (*x509.Certificate, error) {
+			der, err := x509.CreateCertificate(nil, tmpl, parent, key.Public(), keys[s.Issuer])
+			if err != nil {
+				return nil, err
+			}
+			return x509.ParseCertificate(der)
+		}
+		c, err := mint()
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", s.Name, err)
 		}
-		if certs[s.Name], err = x509.ParseCertificate(der); err != nil {
+		// CreateCertificate writes keyUsage before basicConstraints,
+		// matter.js's certificates have them the other way round. Extra
+		// extensions replace its own and keep their order.
+		tmpl.ExtraExtensions = slices.Clone(c.Extensions)
+		slices.SortStableFunc(tmpl.ExtraExtensions, func(a, b pkix.Extension) int {
+			return pqcExtensionRank(a) - pqcExtensionRank(b)
+		})
+		if c, err = mint(); err != nil {
 			return nil, fmt.Errorf("%s: %w", s.Name, err)
 		}
-		ders[s.Name] = der
+		certs[s.Name], ders[s.Name] = c, c.Raw
 	}
 	return ders, nil
 })
+
+// pqcExtensionRank puts basicConstraints first and leaves the rest as it is.
+func pqcExtensionRank(e pkix.Extension) int {
+	if e.Id.Equal(asn1.ObjectIdentifier{2, 5, 29, 19}) {
+		return 0
+	}
+	return 1
+}
 
 func pqcExampleTemplate(s PQCExampleSpec, serial int64, pub crypto.PublicKey) (*x509.Certificate, error) {
 	spki, err := x509.MarshalPKIXPublicKey(pub)

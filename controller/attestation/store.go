@@ -113,7 +113,7 @@ func (s *StaticStore) CDSigner(_ context.Context, skid []byte) (*ecdsa.PublicKey
 // TestStore is the CSA test trust store: the two test PAAs of
 // secure/attestation (the roots the reference node's chain and
 // chip-tool's test chains end in) as test roots, and test certificates
-// accepted, which also trusts the Appendix F test CD signer — built in
+// accepted, which also trusts the Matter test CD signer — built in
 // like the CSA CD signing keys ([KnownCDSigner]), so the store lists no CD
 // signer.
 func TestStore() *StaticStore {

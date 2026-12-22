@@ -5,8 +5,9 @@ package channel_test
 
 // A port of matter.js packages/protocol/test/codec/MessagePrivacyTest.ts at
 // 862ad75f: the privacy nonce, key derivation and header obfuscation
-// against connectedhomeip's vectors (src/transport/tests/TestCryptoContext.cpp
-// at 043d5633).
+// against connectedhomeip's vectors at 043d5633: the nonce of
+// src/transport/tests/TestCryptoContext.cpp:42-44, the keys and the header of
+// src/transport/tests/TestSessionManagerDispatch.cpp:261-262 and :314-318.
 
 import (
 	"bytes"
