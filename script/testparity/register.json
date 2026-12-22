@@ -9656,7 +9656,7 @@
       "go": [
         "icd:TestIcdCounter"
       ],
-      "reason": "The boot bump, the change callback on increment and advance, the wrap at 2^32, and the refused advance as ErrCounterAdvance; the fractional and NaN advances are not representable in the Go signature, so the refusal holds the two ends of the range (icd/counter_parity_matterjs_test.go).",
+      "reason": "The boot bump, the change callback on increment and advance, the wrap at 2^32, ported to icd/counter_parity_matterjs_test.go. The refused advance has no subject: the Go method takes a uint32, which is an integer from 0 to 0xffffffff.",
       "snapshotSha": "2bb80a11d7cdce1a0fc21e256b5f2ded6c168250"
     },
     {

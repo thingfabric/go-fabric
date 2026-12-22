@@ -6,8 +6,6 @@ package icd
 import (
 	"crypto/rand"
 	"encoding/binary"
-	"errors"
-	"fmt"
 	"sync"
 )
 
@@ -16,10 +14,6 @@ import (
 // this many increments were lost unpersisted (Core §4.6.3). Mirrors
 // matter.js IcdCounter.ts:16 (BOOT_BUMP).
 const BootBump = 1000
-
-// ErrCounterAdvance reports an advance outside 0 to 0xffffffff, matter.js's
-// ImplementationError of IcdCounter.ts:78-80.
-var ErrCounterAdvance = errors.New("icd: an ICD counter advances by an integer from 0 to 0xffffffff")
 
 // Counter is the device's Check-In counter, the ICDCounter attribute
 // (quality "N C"). Its owner constructs it from the persisted value,
@@ -73,27 +67,23 @@ func (c *Counter) Value() uint32 {
 // Increment advances the counter by one and returns the new value
 // (IcdCounter.ts:64-66).
 func (c *Counter) Increment() uint32 {
-	v, _ := c.Advance(1) // 1 is always in range
-	return v
+	return c.Advance(1)
 }
 
 // Advance advances the counter by `by`, wrapping at 2^32, reports the new
 // value to the change callback and returns it. It is for the test event
 // triggers that invalidate counter values, as CHIP's
-// InvalidateHalfCheckInCounterValues does; an advance outside 0 to
-// 0xffffffff returns [ErrCounterAdvance] and changes nothing.
+// InvalidateHalfCheckInCounterValues does.
 //
-// Mirrors matter.js IcdCounter.ts:77-84 (advance).
-func (c *Counter) Advance(by int64) (uint32, error) {
-	if by < 0 || by > 0xffffffff {
-		return 0, fmt.Errorf("%w, not %d", ErrCounterAdvance, by)
-	}
+// Mirrors matter.js IcdCounter.ts:77-84 (advance), whose check of the range
+// is by's type here.
+func (c *Counter) Advance(by uint32) uint32 {
 	c.mu.Lock()
-	c.value += uint32(by)
+	c.value += by
 	v, fn := c.value, c.changed
 	c.mu.Unlock()
 	if fn != nil {
 		fn(v)
 	}
-	return v, nil
+	return v
 }
