@@ -1452,3 +1452,28 @@ controller's endpoints only. Pinned by
 `node:TestReadOnAClientSessionReportsEvents`,
 `TestChunkedWriteOnAClientSession`, `TestInvokeOnAClientSessionReportsItsChange`,
 `TestAttestationOnAClientSession`, `TestTimedInteractionOnAClientSession`.
+
+## Closed by the BDX exchanges on a session the node opened (unit SL, part C, 2026-12-22)
+
+Moved from the open register on 2026-12-22, text verbatim, the closing note appended.
+
+- **F-effbe2151-7: a DiagnosticLogs transfer over BDX is denied on a session the node opened.** The server opens the transfer's exchange on the command's session by its bridge id (`DiagnosticLogs.initializeTransfer`, `cluster/core/diagnostic_logs.go`), and a command on a session of a client stack carries an identity and no id (`Bridge.withInvokeSession`, `bridge/foreign_session.go`), so RetrieveLogsRequest with the BDX protocol answers Denied there; the response payload serves the logs that fit it. connectedhomeip needs a secure session with a peer only (the lines cited at that function); whose session it is was not read further (unverified). Before the bridge served these requests the answer was the same. Not deliberate. Fix: `exchange.BDXExchange` of the client stack behind `bridge.ForeignSession`, and an exchange opener that takes the session's identity.
+
+**Closed 2026-12-22:** the stack a command came on states how a BDX exchange
+is opened on its session (`core.WithInvokeBDX`, stamped by
+`Bridge.withInvokeSession`), and `bridge.ForeignSession.InitiateBDX` opens it
+on the client stack. The other direction had the same gap, beyond what the
+entry says: a BDX exchange a peer opened on such a session reached no
+responder, so a requestor that queried the node's OTA provider there got an
+offer it could not download. The node's responder takes them now
+(`node.serveBDX`), as matter.js's one BdxProtocol does
+(`packages/protocol/src/bdx/BdxProtocol.ts:166-187` at `effbe2151`). A command
+there carried the session id 0, so the provider took a query repeated during
+the transfer for the requestor's restart and cancelled the transfer, where
+matter.js compares the ids and answers Busy
+(`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1826-1866`);
+it carries the session's id now, and so does a command on a controller's
+provider, which had the same defect on every session. Pinned by
+`node:TestLogsOverBDXOnAClientSession`, `node:TestOTAProviderOnAClientSession`,
+`controller:TestOTAQueryDuringTheTransferIsBusy` and
+`bridge:TestInvokeSessionFacts`.

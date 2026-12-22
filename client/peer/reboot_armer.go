@@ -13,22 +13,22 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 )
 
-// The reboot armer's timings (RebootResubscribeArmer.ts:18-30).
+// The reboot armer's timings, matter.js's
+// (packages/protocol/src/peer/RebootResubscribeArmer.ts:18-30 at effbe2151).
 const (
-	// RebootResubscribeGrace is the grace after the returning device's new
-	// session before its subscriptions are forced to re-subscribe.
+	// RebootResubscribeGrace is how long a device that came back has to send
+	// a report on its own before our subscriptions with it are made anew.
 	RebootResubscribeGrace = 30 * time.Second
-	// rebootExpectedReturn is how long a device may take to come back
-	// after it applies (EXPECTED_RETURN_TIMEOUT).
+	// rebootExpectedReturn is how long a device may take to come back once it
+	// began to apply.
 	rebootExpectedReturn = 3 * time.Minute
-	// rebootMaxApplyDelay is the longest apply delay a device waits; a
-	// requestor may treat a longer one as this (MAX_APPLY_DELAY).
+	// rebootMaxApplyDelay is what of an apply delay counts: a device need not
+	// wait longer.
 	rebootMaxApplyDelay = 24 * time.Hour
 )
 
 // RebootReturnTimeout is how long an armed device may take to return: the
-// apply delay, at least 0 and at most a day, plus three minutes. Mirrors
-// matter.js RebootResubscribeArmer.ts:112-114 (returnTimeout).
+// apply delay, at least 0 and at most a day, plus three minutes.
 func RebootReturnTimeout(applyDelay time.Duration) time.Duration {
 	return min(max(applyDelay, 0), rebootMaxApplyDelay) + rebootExpectedReturn
 }
@@ -46,29 +46,27 @@ type ArmerSession interface {
 	CreatedAt() time.Time
 }
 
-// RebootArmerContext is what the reboot armer acts on — matter.js's
-// SessionManager and ClientSubscriptions.
+// RebootArmerContext is what the reboot armer acts on: the sessions and the
+// subscriptions of the controller.
 type RebootArmerContext struct {
 	// Clock runs the deadlines; nil is the system clock.
 	Clock clock.Clock
 	// ClosePeerSessionsRegisteredBefore closes the peer's sessions that
 	// registered before keep — the dead pre-reboot ones — and keeps keep
 	// and every session registered after it, whatever their creation
-	// times (SessionManager.handlePeerShutdown with a session,
-	// exchange.Manager.HandlePeerLossBefore).
+	// times (exchange.Manager.HandlePeerLossBefore).
 	ClosePeerSessionsRegisteredBefore func(peer exchange.PeerAddress, keep ArmerSession)
-	// SessionsRegisteredSince returns the open sessions with the peer of s
-	// that registered at or after it, s among them, also those whose
-	// handshake still runs; none for a session that never registered
-	// (SessionManager.sessionsRegisteredSince,
-	// exchange.Manager.SessionsRegisteredSince). Nil: only the sessions
+	// SessionsRegisteredSince returns s and the peer's other open sessions
+	// that registered after it, also those whose handshake still runs; none
+	// for a session that never registered
+	// (exchange.Manager.SessionsRegisteredSince). Nil: only the sessions
 	// handed to SessionAdded count as the return's.
 	SessionsRegisteredSince func(s ArmerSession) []ArmerSession
 	// PeerLost gives every session of the peer up as unresponsive
-	// (SessionManager.handlePeerLoss).
+	// (exchange.Manager.HandlePeerLossBefore without one to keep).
 	PeerLost func(peer exchange.PeerAddress)
 	// CloseSubscriptions closes our subscriptions with the peer, so the
-	// sustained ones re-subscribe (ClientSubscriptions.closeForPeer).
+	// sustained ones re-subscribe (interaction.Subscriptions.CloseForPeer).
 	CloseSubscriptions func(peer exchange.PeerAddress)
 	// Logger receives the lines; nil is slog.Default.
 	Logger *slog.Logger
@@ -84,10 +82,9 @@ type armState struct {
 	// registered after it is the return's whenever it reports.
 	announcing ArmerSession
 	reported   bool
-	// reportedBeforeReturn are the sessions that carried a report before
-	// the return: a returning device may send its priming report before
-	// its announcing session is established (RebootResubscribeArmer.ts:33-37
-	// at effbe2151).
+	// reportedBeforeReturn are the sessions a report came over while the
+	// return was not known yet: the device can report on one session before
+	// another, which tells us that it is back, is established.
 	reportedBeforeReturn []ArmerSession
 	graceTimer           clock.Timer
 	returnTimer          clock.Timer
@@ -104,7 +101,8 @@ type armState struct {
 // registry; the OTA provider path arms a peer when it lets it apply.
 // Safe for concurrent use.
 //
-// Mirrors matter.js packages/protocol/src/peer/RebootResubscribeArmer.ts:66-234.
+// Its behaviour is matter.js's
+// (packages/protocol/src/peer/RebootResubscribeArmer.ts:66-235 at effbe2151).
 type RebootResubscribeArmer struct {
 	ctx   RebootArmerContext
 	clock clock.Clock
@@ -125,8 +123,8 @@ func NewRebootResubscribeArmer(ctx RebootArmerContext) *RebootResubscribeArmer {
 	return &RebootResubscribeArmer{ctx: ctx, clock: clock.Or(ctx.Clock), log: log, armed: map[exchange.PeerAddress]*armState{}}
 }
 
-// Arm expects peer to restart within applyDelay and the return timeout,
-// replacing a previous arming of it (RebootResubscribeArmer.ts:85-106).
+// Arm expects peer to restart within the return timeout of applyDelay
+// ([RebootReturnTimeout]), replacing a previous arming of it.
 func (a *RebootResubscribeArmer) Arm(peer exchange.PeerAddress, applyDelay time.Duration) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -140,8 +138,7 @@ func (a *RebootResubscribeArmer) Arm(peer exchange.PeerAddress, applyDelay time.
 	st.returnTimer = a.clock.AfterFunc(RebootReturnTimeout(applyDelay), func() { a.returnTimedOut(peer, gen) })
 }
 
-// Disarm forgets peer; a no-op for a peer not armed
-// (RebootResubscribeArmer.ts:116-125).
+// Disarm forgets peer; a no-op for a peer not armed.
 func (a *RebootResubscribeArmer) Disarm(peer exchange.PeerAddress) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -169,9 +166,7 @@ func stopTimers(st *armState) {
 // before it close and the grace window starts; it and the sessions
 // registered since it are the return's, and the return counts as
 // reported when one of them carried a report before it; a later one joins
-// the return's evidence; one we opened announces nothing. Mirrors matter.js
-// packages/protocol/src/peer/RebootResubscribeArmer.ts:127-131 at effbe2151
-// (#onSessionRegistered) and :133-164 (#onSessionAdded).
+// the return's evidence; one we opened announces nothing.
 func (a *RebootResubscribeArmer) SessionAdded(s ArmerSession) {
 	peer := s.Peer()
 	a.mu.Lock()
@@ -181,8 +176,8 @@ func (a *RebootResubscribeArmer) SessionAdded(s ArmerSession) {
 		return
 	}
 	if st.returned {
-		// The device opens further sessions for its own reasons; the grace
-		// window it runs in stands.
+		// Not a second reboot: a device may open any number of sessions. The
+		// grace window goes on.
 		st.sessions = append(st.sessions, s)
 		a.mu.Unlock()
 		return
@@ -227,12 +222,11 @@ func (a *RebootResubscribeArmer) SessionAdded(s ArmerSession) {
 
 // ReportStarted is a report over a session: one over a session of the
 // return keeps the subscriptions; one before the return is remembered, and
-// counts once its session turns out to be the return's. A session
-// registered after the announcing one is the return's as matter.js adds
-// it on registration (#onSessionRegistered), read here from
-// SessionsRegisteredSince when it reports. Mirrors matter.js
-// packages/protocol/src/peer/RebootResubscribeArmer.ts:179-193 at effbe2151
-// (#onReportStarted).
+// counts once its session turns out to be the return's. Whether a session
+// registered after the announcing one is asked when it reports
+// (SessionsRegisteredSince); matter.js notes it when it registers
+// (packages/protocol/src/peer/RebootResubscribeArmer.ts:127-131 at
+// effbe2151).
 func (a *RebootResubscribeArmer) ReportStarted(s ArmerSession) {
 	peer := s.Peer()
 	a.mu.Lock()
@@ -268,7 +262,7 @@ func (a *RebootResubscribeArmer) ReportStarted(s ArmerSession) {
 }
 
 // graceExpired closes the subscriptions of a peer no post-return report
-// reached (RebootResubscribeArmer.ts:166-177).
+// reached.
 func (a *RebootResubscribeArmer) graceExpired(peer exchange.PeerAddress, gen uint64) {
 	a.mu.Lock()
 	st := a.armed[peer]
@@ -287,7 +281,7 @@ func (a *RebootResubscribeArmer) graceExpired(peer exchange.PeerAddress, gen uin
 }
 
 // returnTimedOut recovers a peer that did not return: its sessions are
-// given up and its subscriptions closed (RebootResubscribeArmer.ts:195-225).
+// given up and its subscriptions closed.
 func (a *RebootResubscribeArmer) returnTimedOut(peer exchange.PeerAddress, gen uint64) {
 	a.mu.Lock()
 	st := a.armed[peer]
@@ -298,7 +292,7 @@ func (a *RebootResubscribeArmer) returnTimedOut(peer exchange.PeerAddress, gen u
 	a.disarmLocked(peer)
 	a.mu.Unlock()
 	a.log.Info("matter.controller.peer.reboot_return_timeout", slog.String("peer", addressString(peer)),
-		slog.String("reason", "no session after the expected reboot; assuming it restarted, reconnecting"))
+		slog.String("reason", "the device opened no session after its expected reboot; its sessions and subscriptions are made anew"))
 	if fn := a.ctx.PeerLost; fn != nil {
 		fn(peer)
 	}
@@ -307,7 +301,7 @@ func (a *RebootResubscribeArmer) returnTimedOut(peer exchange.PeerAddress, gen u
 	}
 }
 
-// Close disarms every peer (RebootResubscribeArmer.ts:227-234).
+// Close disarms every peer.
 func (a *RebootResubscribeArmer) Close() {
 	a.mu.Lock()
 	defer a.mu.Unlock()

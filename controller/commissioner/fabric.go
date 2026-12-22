@@ -430,9 +430,9 @@ func checkStoredNOC(c *ca.CA, rec ca.FabricRecord, key *ecdsa.PublicKey) error {
 	if err != nil {
 		return fmt.Errorf("%w: the stored NOC: %w", ErrFabricMismatch, err)
 	}
-	if noc.Subject.MatterNodeID != rec.RootNodeID || noc.Subject.MatterFabricID != rec.FabricID {
+	if noc.Subject.NodeID() != rec.RootNodeID || noc.Subject.FabricID() != rec.FabricID {
 		return fmt.Errorf("%w: the stored NOC names node 0x%016X on fabric 0x%016X, the record node 0x%016X on fabric 0x%016X",
-			ErrFabricMismatch, noc.Subject.MatterNodeID, noc.Subject.MatterFabricID, rec.RootNodeID, rec.FabricID)
+			ErrFabricMismatch, noc.Subject.NodeID(), noc.Subject.FabricID(), rec.RootNodeID, rec.FabricID)
 	}
 	return nil
 }

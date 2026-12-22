@@ -1615,15 +1615,15 @@ func TestElectricalPowerServerAccuracyRangesNonEmpty(t *testing.T) {
 	if !ok {
 		t.Fatal("MatterRead(0x0002 Accuracy) ok = false, want true")
 	}
-	list, ok := v.([]measurement.AccuracyStruct)
+	list, ok := v.([]epmdef.MeasurementAccuracyStruct)
 	if !ok {
-		t.Fatalf("Accuracy value is %T, want []AccuracyStruct", v)
+		t.Fatalf("Accuracy value is %T, want []MeasurementAccuracyStruct", v)
 	}
 	if len(list) == 0 {
 		t.Fatal("Accuracy list is empty; Matter §2.13.5.2.2.5 requires ≥ 1 AccuracyRanges entry")
 	}
 	if len(list[0].AccuracyRanges) == 0 {
-		t.Fatalf("AccuracyRanges[0] is empty; Matter §2.13.5.2.2.5 requires ≥ 1 AccuracyRangeStruct entry")
+		t.Fatalf("AccuracyRanges[0] is empty; Matter §2.13.5.2.2.5 requires ≥ 1 range")
 	}
 }
 
@@ -1639,12 +1639,12 @@ func TestElectricalEnergyServerAccuracyRangesNonEmpty(t *testing.T) {
 	}
 	// One struct, not a list: electrical-energy-measurement.element.ts
 	// types Accuracy "MeasurementAccuracyStruct".
-	acc, ok := v.(measurement.AccuracyStruct)
+	acc, ok := v.(eemdef.MeasurementAccuracyStruct)
 	if !ok {
-		t.Fatalf("Accuracy value is %T, want AccuracyStruct", v)
+		t.Fatalf("Accuracy value is %T, want MeasurementAccuracyStruct", v)
 	}
 	if len(acc.AccuracyRanges) == 0 {
-		t.Fatalf("AccuracyRanges[0] is empty; Matter §2.12.5.1.2.5 requires ≥ 1 AccuracyRangeStruct entry")
+		t.Fatalf("AccuracyRanges[0] is empty; Matter §2.12.5.1.2.5 requires ≥ 1 range")
 	}
 }
 

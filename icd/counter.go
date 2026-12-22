@@ -84,3 +84,14 @@ func (c *Counter) Advance(by uint32) uint32 {
 	}
 	return v
 }
+
+// Reserve takes the next n values for the caller, n at least 1, and returns
+// the first of them. Unlike [Counter.Advance] it reports nothing: the caller
+// stores the counter before it uses a value.
+func (c *Counter) Reserve(n uint32) (first uint32) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	first = c.value + 1
+	c.value += n
+	return first
+}

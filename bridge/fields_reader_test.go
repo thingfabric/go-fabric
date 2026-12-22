@@ -17,7 +17,6 @@ import (
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -159,7 +158,7 @@ func TestRewriteInvokeResponseCommand_CertificateChainResponse(t *testing.T) {
 	t.Parallel()
 	ent := &im.InvokeResponseEntry{
 		IsStatus: false,
-		Response: mattercore.CertificateChainResponse{},
+		Response: opcredsdef.CertificateChainResponse{},
 	}
 	ent.Path.Command = 0x02
 	rewriteInvokeResponseCommand(ent)
@@ -185,7 +184,7 @@ func TestRewriteInvokeResponseCommand_NOCResponse(t *testing.T) {
 	t.Parallel()
 	ent := &im.InvokeResponseEntry{
 		IsStatus: false,
-		Response: mattercore.NOCResponse{},
+		Response: opcredsdef.NocResponse{},
 	}
 	ent.Path.Command = 0x06
 	rewriteInvokeResponseCommand(ent)

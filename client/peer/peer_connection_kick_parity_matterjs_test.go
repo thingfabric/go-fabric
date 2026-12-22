@@ -121,7 +121,7 @@ func TestPeerConnectionKickOrigin(t *testing.T) {
 		t.Parallel()
 		h, c, received := kickRecorder(t)
 		c.kick(kickDiscover)
-		h.clock.Advance(3*time.Second + time.Millisecond) // :152
+		h.clock.Advance(3*time.Second + time.Millisecond) // PeerConnectionKickTest.ts:150
 		c.kick(kickConnect)
 		if !equalStrings(*received, []string{"discover", "connect"}) {
 			t.Fatalf("received %v", *received)
@@ -185,7 +185,7 @@ func TestPeerConnectionKickRateLimiting(t *testing.T) {
 			[]step{{0, kickConnect, true}, {10 * time.Minute, kickConnect, true}},
 			[]string{"connect", "connect"},
 		},
-		{"uses independent thresholds for different origins", nil, []step{ // :236-254
+		{"uses independent thresholds for different origins", nil, []step{ // PeerConnectionKickTest.ts:235-257
 			{0, kickDiscover, true},
 			{10 * time.Minute, kickConnect, true},
 			{20 * time.Minute, kickDiscover, false},
@@ -198,7 +198,7 @@ func TestPeerConnectionKickRateLimiting(t *testing.T) {
 		},
 		{
 			"allows custom thresholds via PeerTimingParameters override",
-			&Timing{KickRestartCooldown: KickRestartCooldown{AddressChange: 60 * time.Second, Connect: 10 * time.Second}}, // :274-279
+			&Timing{KickRestartCooldown: KickRestartCooldown{AddressChange: 60 * time.Second, Connect: 10 * time.Second}}, // PeerConnectionKickTest.ts:275-282
 			[]step{{0, kickDiscover, true}, {30 * time.Second, kickDiscover, false}, {30 * time.Second, kickDiscover, true}},
 			[]string{"discover", "discover"},
 		},
@@ -341,7 +341,7 @@ func TestPeerConnectionKickLocalAbort(t *testing.T) {
 		})
 		c, att, x := kickableTry(t, h, p)
 		ids := map[uint16]bool{uint16(x.ID()): true}
-		for range 2 { // :366, three tries, the first two restarted
+		for range 2 { // PeerConnectionKickTest.ts:332-359, three tries, the first two restarted
 			p.Kick()
 			ended(t, x, "a restarting kick")
 			h.sigma1(t, addr1)

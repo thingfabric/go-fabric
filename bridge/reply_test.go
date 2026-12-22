@@ -20,10 +20,11 @@ import (
 	"slices"
 	"testing"
 
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/contract"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -837,9 +838,9 @@ func TestChunkReportData_OversizedSingleEventDowngradesToStatus(t *testing.T) {
 // ─── FabricDescriptorStruct TLV encoding ─────────────────────────────────────
 
 // encodeFabricList is a test helper that encodes a
-// []mattercore.FabricDescriptorStruct via defaultAttributeValueWriter and
+// []opcredsdef.FabricDescriptorStruct via defaultAttributeValueWriter and
 // returns the raw TLV bytes.
-func encodeFabricList(t *testing.T, fabrics []mattercore.FabricDescriptorStruct) []byte {
+func encodeFabricList(t *testing.T, fabrics []opcredsdef.FabricDescriptorStruct) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	defaultAttributeValueWriter(enc, tlv.AnonymousTag(), im.AttributeValue{Value: fabrics})
@@ -855,12 +856,12 @@ func encodeFabricList(t *testing.T, fabrics []mattercore.FabricDescriptorStruct)
 // in the TLV output when the field is nil.
 func TestFabricDescriptorStruct_VidVerificationStatement_TLVOmittedWhenNil(t *testing.T) {
 	t.Parallel()
-	fabrics := []mattercore.FabricDescriptorStruct{
+	fabrics := []opcredsdef.FabricDescriptorStruct{
 		{
 			RootPublicKey: make([]byte, 65),
-			VendorID:      0x1234,
-			FabricID:      1,
-			NodeID:        2,
+			VendorId:      0x1234,
+			FabricId:      1,
+			NodeId:        2,
 			Label:         "test",
 			FabricIndex:   1,
 		},
@@ -882,14 +883,14 @@ func TestFabricDescriptorStruct_VidVerificationStatement_TLVPresentWhenSet(t *te
 	t.Parallel()
 	stmt := make([]byte, 10)
 	stmt[0] = 0xAB
-	fabrics := []mattercore.FabricDescriptorStruct{
+	fabrics := []opcredsdef.FabricDescriptorStruct{
 		{
 			RootPublicKey:            make([]byte, 65),
-			VendorID:                 0x1234,
-			FabricID:                 1,
-			NodeID:                   2,
+			VendorId:                 0x1234,
+			FabricId:                 1,
+			NodeId:                   2,
 			Label:                    "test",
-			VidVerificationStatement: stmt,
+			VidVerificationStatement: &stmt,
 			FabricIndex:              1,
 		},
 	}

@@ -50,7 +50,7 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 			KeepSubscriptions:  true,
 		}
 		var stamp im.ReportData
-		subID, err := b.registerSubscription(src, hdr, proto, req, &stamp)
+		subID, err := b.registerSubscription(src, hdr, proto, req, b.sessionSubject(hdr.SessionID, false), &stamp)
 		if err != nil {
 			t.Fatal(err)
 		}

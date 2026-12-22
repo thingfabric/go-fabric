@@ -319,7 +319,7 @@ func (t *jcmTrust) verifyAdministratorInformation(context.Context) (jcm.Result, 
 		return jcm.InvalidAdministratorFabricIndex, nil
 	}
 	noc, err := mattercert.Decode(t.info.AdminNOC)
-	if err != nil || !slices.ContainsFunc(noc.Subject.CASEAuthTags, func(c uint32) bool { return c>>16 == uint32(adminCATIdentifier) }) {
+	if err != nil || !slices.ContainsFunc(noc.Subject.CASEAuthTags(), func(c uint32) bool { return c>>16 == uint32(adminCATIdentifier) }) {
 		return jcm.InvalidAdministratorCAT, nil //nolint:nilerr // the result says what the NOC lacks, whether it decodes or not
 	}
 	return jcm.Success, nil

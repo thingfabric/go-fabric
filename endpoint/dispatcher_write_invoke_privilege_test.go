@@ -24,7 +24,7 @@ import (
 // construct a real AccessControl cluster server. MinWritePrivilege is a
 // pure (attrID) → privilege switch that never touches the backing store,
 // so the facade need not hold any data.
-type stubACLStore struct{}
+type stubACLStore struct{ noACLExtensions }
 
 func (stubACLStore) ListACL(_ context.Context, _ datatype.FabricIndex) ([]store.ACLEntry, error) {
 	return nil, nil
@@ -45,6 +45,7 @@ var _ mattercore.ACLStoreFacade = stubACLStore{}
 // ReplaceACL calls, so a test can assert that a denied write never
 // reached the persistent ACL table.
 type recordingACLStore struct {
+	noACLExtensions
 	replaced int
 }
 
@@ -588,3 +589,13 @@ func TestTopologyDispatcher_MinReadPrivilege(t *testing.T) {
 		})
 	}
 }
+
+// noACLExtensions is the settings side of an ACL store of a test that keeps
+// no Extension entry.
+type noACLExtensions struct{}
+
+func (noACLExtensions) GetSetting(context.Context, store.SettingKey) (value string, ok bool, err error) {
+	return "", false, nil
+}
+
+func (noACLExtensions) SetSetting(context.Context, store.SettingKey, string) error { return nil }

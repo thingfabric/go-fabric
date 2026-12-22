@@ -61,7 +61,7 @@ func TestVerifyVVSCIssuedBy(t *testing.T) {
 		t.Errorf("another key: %v, want ErrSignatureInvalid", err)
 	}
 	changed := *signed
-	changed.Subject.MatterVVSID++
+	changed.Subject = mattercert.DistinguishedName{{Tag: mattercert.DNVVSID, ID: 0xFFFF}}
 	if err := mattercert.VerifyVVSCIssuedBy(&changed, pubOf(issuer)); !errors.Is(err, mattercert.ErrSignatureInvalid) {
 		t.Errorf("a field changed after signing: %v, want ErrSignatureInvalid", err)
 	}
