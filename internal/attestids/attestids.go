@@ -198,7 +198,7 @@ func fromAttributes(attrs []attribute, acceptMalformed bool) (vid *datatype.Vend
 			*unusable = true
 		case *out != nil:
 			if !acceptMalformed {
-				return nil, nil, &attributeError{msg: fmt.Sprintf("%s occurs twice in the name", field)}
+				return nil, nil, &attributeError{msg: fmt.Sprintf("the name has %s twice", field)}
 			}
 			*unusable = true
 		default:

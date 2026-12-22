@@ -189,7 +189,7 @@ func TestImagesStreamedDownloadRefused(t *testing.T) {
 			l.OTAFileSize++
 			info.record = &imageRecord{SoftwareVersion: l}
 			return info
-		}, "size", 1, 0},
+		}, "bytes", 1, 0},
 		{"the header's version", func(_ *fetchMock, info UpdateInfo) UpdateInfo {
 			info.SoftwareVersion, info.record.SoftwareVersion.SoftwareVersion = 4, 4
 			return info

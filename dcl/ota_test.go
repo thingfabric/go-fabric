@@ -213,7 +213,7 @@ func TestOTADownload(t *testing.T) {
 	var oe *OTAError
 	for url, want := range map[string]string{
 		"":                 "the update has no OTA URL",
-		"ftp://x.invalid/": `Unsupported protocol "ftp:"`,
+		"ftp://x.invalid/": `the scheme "ftp"`,
 		"not a url":        "Invalid OTA URL",
 		f.url("/missing"):  "no download from the OTA URL: 404",
 	} {

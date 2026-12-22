@@ -88,7 +88,7 @@ func PEMToDER(pem string) ([]byte, error) {
 	b64 := strings.Join(strings.Fields(strings.Join(lines[start+1:end], "")), "")
 	der, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil {
-		return nil, fmt.Errorf("Error in PEM base64 encoding: %w", err)
+		return nil, fmt.Errorf("dcl: the PEM block is no base64: %w", err)
 	}
 	return der, nil
 }

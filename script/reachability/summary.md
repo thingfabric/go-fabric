@@ -31,8 +31,8 @@ Entry points: 12552 across 333 test packages, and 421 package initializers.
 
 | Package | Identifier | File | Line |
 |---|---|---|---|
-| bdx | ServerSession.InitType | bdx/responder.go | 669 |
-| bdx | ServerSession.Scope | bdx/responder.go | 663 |
+| bdx | ServerSession.InitType | bdx/responder.go | 658 |
+| bdx | ServerSession.Scope | bdx/responder.go | 652 |
 | bridge | Bridge.ControllerRTT | bridge/bridge.go | 1294 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 277 |
 | cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 739 |
@@ -42,7 +42,7 @@ Entry points: 12552 across 333 test packages, and 421 package initializers.
 | controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 423 |
 | controller/client | ICDClient.OnRegistered | controller/client/icd.go | 401 |
 | icd | ModeState.IsActive | icd/mode.go | 94 |
-| icd | PeerTable.NotePeerActive | icd/peer_table.go | 233 |
+| icd | PeerTable.NotePeerActive | icd/peer_table.go | 232 |
 | icd | Registrations.Clear | icd/registrations.go | 84 |
 | node | ICD.OnModeChangeAsync | node/icd.go | 332 |
 | node | Node.OTAProviderEndpoint | node/ota_provider.go | 215 |

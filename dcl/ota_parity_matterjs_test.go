@@ -463,7 +463,7 @@ func TestDclOtaUpdateServiceDownloadUpdate(t *testing.T) {
 		m := &dclOtaMockFetch{}
 		m.addBytes("file:///tmp/ota-v3.bin", img)
 		_, err := dclOtaDownloadUpdate(ctx, dclOtaDownloader(m), dclOtaUpdateInfo("file:///tmp/ota-v3.bin", len(img)))
-		if err == nil || !strings.Contains(err.Error(), `Unsupported protocol "file:"`) {
+		if err == nil || !strings.Contains(err.Error(), `the scheme "file"`) {
 			t.Fatal(err)
 		}
 		if calls := m.callLog(); len(calls) != 0 {

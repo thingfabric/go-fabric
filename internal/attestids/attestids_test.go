@@ -48,7 +48,7 @@ func TestFromNamePolicies(t *testing.T) {
 		{"attribute wins over the commonName", dn(attr(OIDCommonName, "Mvid:0001 Mpid:0002"), vid), "FFF1", "-", "", "FFF1", "-", "", false},
 		{"lowercase VendorID", dn(cn, attr(OIDVendorID, "fff1"), pid), "", "", "vendorId \"fff1\" is not made", "-", "8000", "", true},
 		{"non-string ProductID", dn(cn, vid, attr(OIDProductID, 5)), "", "", "productId \"\" is not made", "FFF1", "-", "", true},
-		{"repeated VendorID", dn(cn, vid, pid, vid), "", "", "vendorId occurs twice in the name", "-", "8000", "", true},
+		{"repeated VendorID", dn(cn, vid, pid, vid), "", "", "the name has vendorId twice", "-", "8000", "", true},
 		{"malformed attribute blocks the fallback", dn(attr(OIDCommonName, "Mvid:FFF2"), attr(OIDVendorID, "fff1")), "", "", "vendorId \"fff1\" is", "-", "-", "", true},
 		{"commonName fallback", dn(attr(OIDCommonName, "Mvid:FFF1 Mpid:8000")), "FFF1", "8000", "", "FFF1", "8000", "", false},
 		{"first commonName with a value", dn(attr(OIDCommonName, "Mvid:FFF1"), attr(OIDCommonName, "Mvid:FFF2 Mpid:8000")), "FFF1", "-", "", "FFF1", "-", "", false},

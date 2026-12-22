@@ -53,7 +53,7 @@ func TestDropReasons(t *testing.T) {
 		},
 		{
 			name: "unbindable clients", setup: func(h *harness) { h.topo.setClients(1, 0x0553, 0x0554) },
-			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1))}, want: "Binding entry ignored: a binding does not direct the clients WebRtcTransportProvider, WebRtcTransportRequestor",
+			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1))}, want: "Binding entry ignored: the clients WebRtcTransportProvider, WebRtcTransportRequestor choose their peers without one",
 		},
 		{name: "group on an unknown fabric", entry: bindingdef.TargetStruct{FabricIndex: 9, Group: new(datatype.GroupID(5))}, want: "Group binding fabric unknown"},
 		{name: "self-binding without endpoint", entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(100))}, want: "Binding entry names no endpoint of this node"},

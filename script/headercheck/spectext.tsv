@@ -75,10 +75,10 @@ bdx/validation_parity_matterjs_test.go	550fae30fe27	0
 binding/doc.go	5845f9ce9d96	0
 binding/helpers_test.go	0d5fcf950b5f	0
 binding/manager.go	ef06d650c203	0
-binding/manager_parity_matterjs_test.go	6219899bde3e	0
-binding/manager_test.go	216c87b90a51	0
+binding/manager_parity_matterjs_test.go	30639d5643f8	0
+binding/manager_test.go	509040bc6ae3	0
 binding/must_new_internal_test.go	29ad2f578850	0
-binding/reason.go	4b515739cd5b	0
+binding/reason.go	42ed65532f63	0
 binding/release_test.go	0b4254b0995b	0
 binding/resolve.go	2a44157490c6	0
 ble/bluez/NOTICE	2bc3011995d7	0
@@ -3368,7 +3368,7 @@ controller/softwareupdate/events.go	5fad53178e6d	0
 controller/softwareupdate/found_helper_test.go	c15c7dbfb9ed	0
 controller/softwareupdate/images.go	54f257740684	0
 controller/softwareupdate/images_bound_test.go	93bcdf5bb40d	0
-controller/softwareupdate/images_checksum_test.go	4cfd7eae2aa1	0
+controller/softwareupdate/images_checksum_test.go	cbe4cac929f6	0
 controller/softwareupdate/images_destination_test.go	46641f6c7ed5	0
 controller/softwareupdate/images_download_volume_test.go	c9c59b668988	0
 controller/softwareupdate/images_header_url_test.go	3af5625f7b10	0
@@ -3431,8 +3431,8 @@ dcl/guard_proxy_dial_test.go	b0c7053671f4	0
 dcl/helpers_test.go	75363cac7889	0
 dcl/ota.go	1c85e4f1ef13	0
 dcl/ota_cap_test.go	350995eff526	0
-dcl/ota_parity_matterjs_test.go	aa5e12c0f251	0
-dcl/ota_test.go	56e12193f9f2	0
+dcl/ota_parity_matterjs_test.go	057266cb9ebb	0
+dcl/ota_test.go	5009c517b54f	0
 dcl/schema_version_test.go	a33d6421f567	0
 dcl/seam.go	75d62a3b94ea	0
 dcl/store.go	efc178a65e24	0
@@ -4096,7 +4096,7 @@ examples/reference-bridge/wifisim_test.go	d504c2cde406	0
 examples/reference-bridge/wire_shape_test.go	c4a246ecf607	0
 examples/reference-bridge/wiring_test.go	d7798e795fae	0
 examples/reference-controller/README.md	e19841209ac7	0
-examples/reference-controller/cli/args_test.go	74eb5b80dec1	0
+examples/reference-controller/cli/args_test.go	fecbff285353	0
 examples/reference-controller/cli/bind.go	c0dc5e669b0d	0
 examples/reference-controller/cli/cakey.go	668f3fb5f501	0
 examples/reference-controller/cli/cakey_test.go	95244c6155ce	0
@@ -4286,7 +4286,7 @@ im/attribute_order_parity_matterjs_test.go	ec86b8ee56e5	0
 im/attribute_report_dataversion_test.go	0498088d056f	0
 im/authority.go	feed2f52ec33	0
 im/authority_test.go	ea3b6361ea8e	0
-im/client.go	8bc6aa41e265	0
+im/client.go	4a9a51e9a20d	0
 im/client_decode_range_parity_matterjs_test.go	c9820225269e	0
 im/client_mandatory_test.go	66d18b41319c	0
 im/client_parity_matterjs_test.go	2192fb3c05b4	0
@@ -4446,8 +4446,8 @@ internal/aclrule/aclrule.go	a06443349f68	0
 internal/aclrule/aclrule_test.go	11cc1b84a7e5	0
 internal/aclsubject/aclsubject.go	c30e23f98e81	0
 internal/aclsubject/aclsubject_test.go	763367d7d10a	0
-internal/attestids/attestids.go	93d387854f52	0
-internal/attestids/attestids_test.go	a281c98f9497	0
+internal/attestids/attestids.go	0e8cb4dbc247	0
+internal/attestids/attestids_test.go	733400698127	0
 internal/attestids/dn_value_tags_parity_matterjs_test.go	c6a40ad12abe	0
 internal/attestids/raw_name_structure_test.go	ad5604efc47b	0
 internal/bridgeseam/bridgeseam.go	9d0cafb5dcb1	0
@@ -4552,7 +4552,7 @@ internal/commissionbound/commissionbound.go	e304e63a6b97	0
 internal/commissionbound/commissionbound_test.go	5169177236a0	0
 internal/controllerseam/controllerseam.go	9c09823c9794	0
 internal/coreseam/coreseam.go	0c7aa3ebf657	0
-internal/dclcert/dclcert.go	afe091e16a0c	0
+internal/dclcert/dclcert.go	681af30a99f0	0
 internal/dclcert/dclcert_test.go	40065e0d5f82	0
 internal/dclfetch/dclfetch.go	5f5385e81848	0
 internal/dclfetch/dclfetch_test.go	4d66988f92a2	0

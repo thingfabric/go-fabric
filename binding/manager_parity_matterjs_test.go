@@ -458,7 +458,7 @@ func TestBindingManagerClientSelectionParityMatterJS(t *testing.T) {
 	t.Run("names both clusters when an entry matches only several clients a binding never directs", func(t *testing.T) {
 		t.Parallel()
 		expectWarnings(t, warningsFor(t, deviceClients(t, dtOnOffLight, clOTAProvider, clWebRTCProvider), 0, false),
-			"Binding entry ignored: a binding does not direct the clients OtaSoftwareUpdateProvider, WebRtcTransportProvider")
+			"Binding entry ignored: the clients OtaSoftwareUpdateProvider, WebRtcTransportProvider choose their peers without one")
 	})
 
 	t.Run("says so when an entry without a cluster reaches an endpoint without client clusters", func(t *testing.T) {

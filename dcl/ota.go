@@ -400,9 +400,9 @@ func (o *OTAVersions) download(ctx context.Context, u SoftwareVersion, w io.Writ
 	}
 	switch scheme := strings.ToLower(parsed.Scheme); {
 	case hostURL && scheme != "https" && scheme != "http":
-		return &OTAError{Message: fmt.Sprintf(`the OTA URL has the scheme "%s", neither https nor http`, scheme)}
+		return &OTAError{Message: fmt.Sprintf(`the OTA URL has the scheme %q, neither https nor http`, scheme)}
 	case !hostURL && scheme != "https":
-		return &OTAError{Message: fmt.Sprintf(`the OTA URL has the scheme "%s", and one of a ledger record must be https`, scheme)}
+		return &OTAError{Message: fmt.Sprintf(`the OTA URL has the scheme %q, and one of a ledger record must be https`, scheme)}
 	}
 	bound := o.maxImageSize()
 	if u.OTAFileSize > uint64(bound) { //nolint:gosec // bound is positive

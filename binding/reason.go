@@ -48,7 +48,7 @@ func ignoredEntryReason(sourceEndpoint datatype.EndpointNumber, filterCluster da
 		for _, c := range unbindable {
 			names = append(names, clusterName(c))
 		}
-		return fmt.Sprintf("Binding entry ignored: a binding does not direct the clients %s", strings.Join(names, ", "))
+		return fmt.Sprintf("Binding entry ignored: the clients %s choose their peers without one", strings.Join(names, ", "))
 	}
 	if !hasFilter {
 		return fmt.Sprintf("Binding entry ignored: endpoint %d declares no client", sourceEndpoint)

@@ -137,9 +137,9 @@ type RequestEncoding struct {
 	OmitFalseFlags bool
 }
 
-// FalseRequestFlagsOmittedFromRevision: peers of this Interaction Model
-// revision and above read an absent SuppressResponse or TimedRequest as false,
-// so false need not be sent
+// FalseRequestFlagsOmittedFromRevision is the Interaction Model revision from
+// which peers read an absent SuppressResponse or TimedRequest as false, so
+// false need not be sent
 // (InteractionClientMessenger.FALSE_REQUEST_FLAGS_OMITTED_FROM_REVISION,
 // packages/protocol/src/interaction/InteractionMessenger.ts:1622 at
 // effbe2151).
