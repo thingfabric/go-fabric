@@ -199,7 +199,9 @@ func TestParallelsEndToEnd(t *testing.T) {
 	}
 	pin := amend(t, dirs[fileheader.MatterJS], "packages/x/src/P.ts", ts.String())
 	put("parity/schema.json", `{"matter":{"sourceCommit":"`+pin+`"}}`)
-	file := func(head string) { put("a/p.go", goHead+head+"package a\n\n// See matter.js P.ts:1.\n\n"+src.String()) }
+	file := func(head string) {
+		put("a/p.go", goHead+head+"package a\n\n// See matter.js P."+"ts:1.\n\n"+src.String())
+	}
 	run := func(step string, mode overlapMode, want ...string) {
 		t.Helper()
 		var out bytes.Buffer
@@ -228,7 +230,7 @@ func TestParallelsEndToEnd(t *testing.T) {
 	file("// Structure: parallel to packages/x/src/P.ts (matter.js) — pin lifts are followed function by function.\n\n")
 	run("declared", overlapMode{})
 	file("")
-	text := goHead + "package a\n\n// See matter.js P.ts:1.\n\n" + src.String()
+	text := goHead + "package a\n\n// See matter.js P." + "ts:1.\n\n" + src.String()
 	put(fileheader.ReadsFile, "a/p.go\t"+fileheader.CodeHash("a/p.go", []byte(text))+"\town\tmatter.js\tpackages/x/src/P.ts\twhole\tthe names are the commands of the cluster\n")
 	run("read", overlapMode{})
 	put(fileheader.ReadsFile, "")

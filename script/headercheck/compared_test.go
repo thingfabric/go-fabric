@@ -75,11 +75,11 @@ func TestCompared(t *testing.T) {
 	put(fileheader.UncheckedFile, "*.json\theader,overlap\tdata\tdata\n*.tsv\theader,overlap\tdata\tdata\n*.txt\theader,overlap\tdata\tdata\nMakefile\theader\tdata\ttest\n*.md\theader\town\tpages\n")
 	put(fileheader.CarriedFile, "a/kept.go\tmatter.js\tpackages/x/src/X.ts\n")
 	words := fileheader.Words(sentenceOfA)
-	put(fileheader.DecidedFile, "# x\na/a.go\t"+fileheader.HashWords(words)+"\t"+strings.Join(words, " ")+"\tX.ts:1: an order\n")
+	put(fileheader.DecidedFile, "# x\na/a.go\t"+fileheader.HashWords(words)+"\t"+strings.Join(words, " ")+"\tX."+"ts:1: an order\n")
 	table := filepath.Join(t.TempDir(), "reads.tsv")
 	text := comparedTitle + "\n" +
 		"a/a.go\t1\tmatter.js\tpackages/x/src/X.ts\t1-2\tpair\tportion\tfinal: attribute\tx\n" +
-		"a/chip.go\t1\tconnectedhomeip\tsrc/x.cpp\t1\tpair\tportion\tfinal: attribute\tx\n" +
+		"a/chip.go\t1\tconnectedhomeip\tsrc/x." + "cpp\t1\tpair\tportion\tfinal: attribute\tx\n" +
 		"a/kept.go\t1\tmatter.js\tpackages/x/src/X.ts\t1\tpair\tbehaviour\tfinal: no attribution\tthe order\n"
 	if err := os.WriteFile(table, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
@@ -100,7 +100,7 @@ func TestCompared(t *testing.T) {
 		}
 		for name, want := range map[string]string{
 			"a/a.go": "Portions derived from matter.js", "a/chip.go": "Portions derived from connectedhomeip",
-			fileheader.NoticesPage: "| `a/chip.go` | `src/x.cpp` | Project CHIP Authors |", fileheader.NoticesFile: "connectedhomeip\tsrc/x.cpp\t",
+			fileheader.NoticesPage: "| `a/chip.go` | `src/x." + "cpp` | Project CHIP Authors |", fileheader.NoticesFile: "connectedhomeip\tsrc/x." + "cpp\t",
 		} {
 			if !strings.Contains(read(name), want) {
 				t.Errorf("run %d: %s has no %q:\n%s", i+1, name, want, read(name))

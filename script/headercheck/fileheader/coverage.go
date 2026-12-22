@@ -115,14 +115,19 @@ func (u *Unchecked) Excludes(name string) bool {
 	return found
 }
 
-// Class is the class the first row for name gives it, "" for none.
+// Class is the class the row with the longest pattern for name gives it, ""
+// for none.
 func (u *Unchecked) Class(name string) Class {
+	var best *uncheckedRow
 	for _, r := range u.rows {
-		if r.matches(name) {
-			return r.class
+		if r.matches(name) && (best == nil || len(r.pattern) > len(best.pattern)) {
+			best = r
 		}
 	}
-	return ""
+	if best == nil {
+		return ""
+	}
+	return best.class
 }
 
 // Unused are the patterns that left no file out.

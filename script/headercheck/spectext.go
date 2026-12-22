@@ -40,8 +40,9 @@ const specEnv = "MATTER_SPEC_TEXT"
 
 // specFile is the record: a comment for each document with its hash, then
 // path, the hash of the file's words and the number of runs, separated by
-// tabs. A file that is no text has none, nor has a third party's text kept
-// verbatim, by its row of unchecked.tsv.
+// tabs. A file that is no text has none, nor has by its row of unchecked.tsv a
+// third party's text kept verbatim or a list a program writes from files that
+// are compared.
 const specFile = "script/headercheck/spectext.tsv"
 
 // specWords is the shortest run that counts.
@@ -131,9 +132,9 @@ var quotedText = regexp.MustCompile(`"((?:[^"\\]|\\.)*)"`)
 
 // textOf are all the texts of a tracked file: its comments or paragraphs and
 // its string literals, or, of a file of no known form, its paragraphs. ok is
-// false for a file that is no text, or a third party's.
+// false for a file that is no text, a third party's or a written list.
 func textOf(tree *fileheader.Tree, kept *fileheader.Unchecked, name string, raw []byte) (texts []fileheader.Block, ok bool, err error) {
-	if name == specFile || bytes.IndexByte(raw, 0) >= 0 || !utf8.Valid(raw) || kept.Class(name) == fileheader.ClassThirdParty {
+	if name == specFile || bytes.IndexByte(raw, 0) >= 0 || !utf8.Valid(raw) || slices.Contains([]fileheader.Class{fileheader.ClassThirdParty, fileheader.ClassWritten}, kept.Class(name)) {
 		return nil, false, nil
 	}
 	if tree.Has(name) {
