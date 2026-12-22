@@ -195,7 +195,7 @@ func InvokeUntimed(ctx context.Context, p *Pair, ep datatype.EndpointNumber, req
 }
 
 // InvokeTimed is [Invoke] as a timed invoke — interaction.invoke with
-// options.timed (:427).
+// options.timed (node-helpers.ts:436-451).
 func InvokeTimed(ctx context.Context, p *Pair, ep datatype.EndpointNumber, req spec.RequestPayload) (client.Result, error) {
 	return invoke(ctx, p, ep, req, client.InvokeOptions{Timed: true})
 }

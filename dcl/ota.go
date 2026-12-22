@@ -208,7 +208,7 @@ func lookupAttrs(source Source, vid datatype.VendorID, pid uint16, current uint3
 	return []any{slog.String("source", string(source)), slog.Int("vendor_id", int(vid)), slog.Int("product_id", int(pid)), slog.Uint64("current", uint64(current))}
 }
 
-// oneVersion is #queryDclForUpdate (:215-232 at effbe2151) with a targeted
+// oneVersion is #queryDclForUpdate (DclOtaUpdateService.ts:215-232 at effbe2151) with a targeted
 // version: its record when it is applicable, else [ErrNotFound].
 func (o *OTAVersions) oneVersion(ctx context.Context, l ledger, vid datatype.VendorID, pid uint16, version, current uint32) (SoftwareVersion, error) {
 	v, ok, err := o.checkVersion(ctx, l.Client, vid, pid, version, current)
@@ -221,7 +221,7 @@ func (o *OTAVersions) oneVersion(ctx context.Context, l ledger, vid datatype.Ven
 	return v, nil
 }
 
-// newest is #queryDclForUpdate (:234-287 at effbe2151) without one: the
+// newest is #queryDclForUpdate (DclOtaUpdateService.ts:234-287 at effbe2151) without one: the
 // listed versions above current, highest first, until one is applicable —
 // at most maxOTAVersionsPerCheck of them. Nothing applicable, or the
 // ledger's NOT_FOUND, is [ErrNotFound]; a failed lookup is its error, and
@@ -271,7 +271,7 @@ func (o *OTAVersions) newest(ctx context.Context, l ledger, vid datatype.VendorI
 	return SoftwareVersion{}, ErrNotFound
 }
 
-// lookupFailure is :279-286 at effbe2151: NOT_FOUND is no update ([ErrNotFound]),
+// lookupFailure is DclOtaUpdateService.ts:279-286 at effbe2151: NOT_FOUND is no update ([ErrNotFound]),
 // anything else a failed check, logged and returned.
 func (o *OTAVersions) lookupFailure(err error, vid datatype.VendorID, pid uint16, attrs []any) error {
 	if IsNotFound(err) {
@@ -279,13 +279,13 @@ func (o *OTAVersions) lookupFailure(err error, vid datatype.VendorID, pid uint16
 		return ErrNotFound
 	}
 	o.log().Info("dcl.ota.check_failed", append(attrs, slog.Any("err", err),
-		slog.String("message", fmt.Sprintf("Failed to check for updates for VID: %d, PID: %d", vid, pid)))...)
+		slog.String("message", fmt.Sprintf("The update check for vendor %d, product %d failed", vid, pid)))...)
 	return err
 }
 
 // checkVersion fetches the record of one software version and reports
 // whether it is applicable over current — #checkSpecificVersion
-// (:722-764). An applicable version carries the specification version of
+// (DclOtaUpdateService.ts:743-785). An applicable version carries the specification version of
 // its compliance record, else the version record's.
 func (o *OTAVersions) checkVersion(ctx context.Context, c *Client, vid datatype.VendorID, pid uint16, version, current uint32) (SoftwareVersion, bool, error) {
 	v, err := c.ModelVersion(ctx, vid, pid, version)
@@ -293,7 +293,7 @@ func (o *OTAVersions) checkVersion(ctx context.Context, c *Client, vid datatype.
 		return SoftwareVersion{}, false, err
 	}
 	if v.SoftwareVersion != version {
-		return SoftwareVersion{}, false, &OTAError{Message: fmt.Sprintf("Version mismatch: requested %d, but DCL returned %d", version, v.SoftwareVersion)}
+		return SoftwareVersion{}, false, &OTAError{Message: fmt.Sprintf("the ledger was asked for version %d and answered with %d", version, v.SoftwareVersion)}
 	}
 	if !isApplicable(v, current, o.log()) {
 		o.log().Debug("dcl.ota.not_applicable", slog.Uint64("version", uint64(version)), slog.Bool("valid", v.SoftwareVersionValid),
@@ -309,10 +309,9 @@ func (o *OTAVersions) checkVersion(ctx context.Context, c *Client, vid datatype.
 	return v, true, nil
 }
 
-// specificationVersionOf reads the specification version of a software
-// version from its compliance record of the "matter" certification; 0
-// when the record states none or the lookup fails, which does not fail
-// the check.
+// specificationVersionOf reads the specification version from the "matter"
+// compliance record of a software version; 0 when the record states none or
+// the lookup fails, which does not fail the check.
 //
 // Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:771-781
 // (#specificationVersionOf) with DclClient.fetchComplianceInfo
@@ -324,14 +323,14 @@ func (o *OTAVersions) specificationVersionOf(ctx context.Context, c *Client, vid
 		return info.SpecificationVersion
 	}
 	o.log().Debug("dcl.ota.no_specification_version", slog.String("message",
-		fmt.Sprintf("No specification version from compliance info for VID: %d, PID: %d, version %d: %s", vid, pid, version, err.Error())))
+		fmt.Sprintf("The compliance record for vendor %d, product %d, version %d gives no specification version: %s", vid, pid, version, err.Error())))
 	return 0
 }
 
-// isApplicable is #isVersionApplicable (:786-819): a valid version with an
+// isApplicable is #isVersionApplicable (DclOtaUpdateService.ts:807-840): a valid version with an
 // https OTA URL whose applicable range holds current. A record without a
 // maximum maps to math.MaxUint32 (rawSoftwareVersion.mapped), unbounded as
-// in matter.js (:811-816); a stated maximum of 0 applies to version 0
+// in matter.js (:832-837); a stated maximum of 0 applies to version 0
 // only.
 func isApplicable(v SoftwareVersion, current uint32, log *slog.Logger) bool {
 	if !v.SoftwareVersionValid || strings.TrimSpace(v.OTAURL) == "" {
@@ -339,14 +338,14 @@ func isApplicable(v SoftwareVersion, current uint32, log *slog.Logger) bool {
 	}
 	if !strings.HasPrefix(strings.ToLower(v.OTAURL), "https://") {
 		log.Warn("dcl.ota.invalid_url", slog.String("url", v.OTAURL),
-			slog.String("message", fmt.Sprintf("Invalid OTA URL from DCL: %q - must use https:// protocol", v.OTAURL)))
+			slog.String("message", fmt.Sprintf("The ledger's OTA URL %q is not https", v.OTAURL)))
 		return false
 	}
 	return current >= v.MinApplicableSoftwareVersion && current <= v.MaxApplicableSoftwareVersion
 }
 
 // Download writes the image of the ledger record u to w —
-// downloadUpdate's network half (:667-709): an https OTA URL only, the GET
+// downloadUpdate's network half (DclOtaUpdateService.ts:688-714): an https OTA URL only, the GET
 // bounded by [DefaultDownloadTimeout] and sent through the download
 // client of o.Client: the host's [Client].HTTPClient, else the guarded
 // client, which connects to public addresses only
@@ -392,7 +391,7 @@ func (o *OTAVersions) DownloadHostURL(ctx context.Context, u SoftwareVersion, w 
 // download is Download (hostURL false) and DownloadHostURL (true).
 func (o *OTAVersions) download(ctx context.Context, u SoftwareVersion, w io.Writer, hostURL bool) error {
 	if strings.TrimSpace(u.OTAURL) == "" {
-		return &OTAError{Message: "No OTA URL provided in update info"}
+		return &OTAError{Message: "the update has no OTA URL"}
 	}
 	parsed, err := url.Parse(u.OTAURL)
 	if err != nil || parsed.Scheme == "" {
@@ -400,9 +399,9 @@ func (o *OTAVersions) download(ctx context.Context, u SoftwareVersion, w io.Writ
 	}
 	switch scheme := strings.ToLower(parsed.Scheme); {
 	case hostURL && scheme != "https" && scheme != "http":
-		return &OTAError{Message: fmt.Sprintf(`Unsupported protocol "%s:" in OTA URL. Only "https:", "http:" are supported`, scheme)}
+		return &OTAError{Message: fmt.Sprintf(`the OTA URL has the scheme "%s", neither https nor http`, scheme)}
 	case !hostURL && scheme != "https":
-		return &OTAError{Message: fmt.Sprintf(`Unsupported protocol "%s:" in OTA URL of a ledger record. Only "https:" is supported`, scheme)}
+		return &OTAError{Message: fmt.Sprintf(`the OTA URL has the scheme "%s", and one of a ledger record must be https`, scheme)}
 	}
 	bound := o.maxImageSize()
 	if u.OTAFileSize > uint64(bound) { //nolint:gosec // bound is positive
@@ -416,7 +415,7 @@ func (o *OTAVersions) download(ctx context.Context, u SoftwareVersion, w io.Writ
 	ctx, cancel := context.WithTimeout(ctx, DefaultDownloadTimeout)
 	defer cancel()
 	fail := func(err error) error {
-		return &OTAError{Message: "Failed to download OTA image from " + u.OTAURL, Err: err}
+		return &OTAError{Message: "no download from " + u.OTAURL, Err: err}
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.OTAURL, http.NoBody)
 	if err != nil {
@@ -432,7 +431,7 @@ func (o *OTAVersions) download(ctx context.Context, u SoftwareVersion, w io.Writ
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return &OTAError{Message: fmt.Sprintf("Failed to download OTA image: %d %s", resp.StatusCode, http.StatusText(resp.StatusCode))}
+		return &OTAError{Message: fmt.Sprintf("no download from the OTA URL: %d %s", resp.StatusCode, http.StatusText(resp.StatusCode))}
 	}
 	// One byte past the limit tells an answer of exactly the limit from a
 	// longer one. A limit of math.MaxInt64 has no byte past it an int64
@@ -522,26 +521,26 @@ func VerifyImage(r io.Reader, u SoftwareVersion, log *slog.Logger) (otaimage.Hea
 	matched := false
 	if u.OTAChecksum != "" {
 		if got := base64.StdEncoding.EncodeToString(sum.Sum(nil)); got != u.OTAChecksum {
-			return otaimage.Header{}, fmt.Errorf("%w: OTA full file checksum mismatch: expected %q, got %q", otaimage.ErrInvalid, u.OTAChecksum, got)
+			return otaimage.Header{}, fmt.Errorf("%w: the file's checksum is to be %q and is %q", otaimage.ErrInvalid, u.OTAChecksum, got)
 		}
 		matched = true
 	}
 	if u.OTAFileSize > 0 && len(prefix.b) >= 12 {
 		if total := binary.LittleEndian.Uint64(prefix.b[4:12]); total != u.OTAFileSize {
 			if !matched {
-				return otaimage.Header{}, fmt.Errorf("%w: OTA file size mismatch: expected %d, got %d", otaimage.ErrInvalid, u.OTAFileSize, total)
+				return otaimage.Header{}, fmt.Errorf("%w: the file is to have %d bytes and has %d", otaimage.ErrInvalid, u.OTAFileSize, total)
 			}
 			log.Warn("dcl.ota.size_mismatch", slog.String("message",
-				fmt.Sprintf("OTA file size mismatch, but checksum matched: expected %d, got %d", u.OTAFileSize, total)))
+				fmt.Sprintf("The file is to have %d bytes and has %d; its checksum is right, so it is used", u.OTAFileSize, total)))
 		}
 	}
 	switch {
 	case h.VendorID != u.VID:
-		return otaimage.Header{}, &OTAError{Message: fmt.Sprintf("OTA image vendor ID mismatch: expected %d, got %d", u.VID, h.VendorID)}
+		return otaimage.Header{}, &OTAError{Message: fmt.Sprintf("the update is of vendor %d, its image of vendor %d", u.VID, h.VendorID)}
 	case h.ProductID != u.PID:
-		return otaimage.Header{}, &OTAError{Message: fmt.Sprintf("OTA image product ID mismatch: expected %d, got %d", u.PID, h.ProductID)}
+		return otaimage.Header{}, &OTAError{Message: fmt.Sprintf("the update is for product %d, its image for product %d", u.PID, h.ProductID)}
 	case h.SoftwareVersion != u.SoftwareVersion:
-		return otaimage.Header{}, &OTAError{Message: fmt.Sprintf("OTA image software version mismatch: expected %d, got %d", u.SoftwareVersion, h.SoftwareVersion)}
+		return otaimage.Header{}, &OTAError{Message: fmt.Sprintf("the update is to software version %d, its image has version %d", u.SoftwareVersion, h.SoftwareVersion)}
 	}
 	return h, nil
 }

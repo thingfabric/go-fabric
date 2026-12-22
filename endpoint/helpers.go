@@ -41,9 +41,9 @@ func listedDeviceTypes(ep *Endpoint) []datatype.DeviceTypeID {
 	return out
 }
 
-// composesFullFamily reports whether one of ep's listed device types
-// composes the endpoint's PartsList of every descendant rather than of its
-// own children (Core § 9.2.7), read from the schema at run time.
+// composesFullFamily reports whether the endpoint's PartsList goes beyond its
+// children to all descendants, which one of its device types decides (Core §
+// 9.2.7), read from the schema at run time.
 //
 // Mirrors matter.js packages/node/src/behaviors/descriptor/DescriptorServer.ts:262-270
 // (#composesFullFamily: some entry of the DeviceTypeList whose

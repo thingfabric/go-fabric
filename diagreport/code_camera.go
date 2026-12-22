@@ -110,7 +110,7 @@ var cameraCatalogue = map[Code]entry{
 		steps: []StepHint{hintCamHost},
 	},
 	CodeCameraNotSupported: {
-		responsibility: ResponsibilityUser, summary: "The endpoint does not support camera streaming.",
+		responsibility: ResponsibilityUser, summary: "The endpoint lacks a cluster camera streaming needs.",
 		steps: []StepHint{hintCamEndpoint},
 	},
 	CodeCameraStreamInUse: {

@@ -420,7 +420,7 @@ func TestDclOtaUpdateServiceDownloadUpdate(t *testing.T) {
 		m := &dclOtaMockFetch{}
 		m.addJSON(url, map[string]any{"error": "Not found"}, http.StatusNotFound)
 		_, err := dclOtaDownloadUpdate(ctx, dclOtaDownloader(m), dclOtaUpdateInfo(url, 0))
-		wantOTAError(t, err, "Failed to download OTA image")
+		wantOTAError(t, err, "no download from")
 	})
 
 	for _, tc := range []struct {
@@ -430,9 +430,9 @@ func TestDclOtaUpdateServiceDownloadUpdate(t *testing.T) {
 		version uint32
 		want    string
 	}{
-		{"throws error on vendor ID mismatch", 0xfff2, 0x8000, 3, "vendor ID mismatch"},
-		{"throws error on product ID mismatch", 0xfff1, 0x8001, 3, "product ID mismatch"},
-		{"throws error on software version mismatch", 0xfff1, 0x8000, 4, "software version mismatch"},
+		{"throws error on vendor ID mismatch", 0xfff2, 0x8000, 3, "the update is of vendor"},
+		{"throws error on product ID mismatch", 0xfff1, 0x8001, 3, "the update is for product"},
+		{"throws error on software version mismatch", 0xfff1, 0x8000, 4, "the update is to software version"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -474,7 +474,7 @@ func TestDclOtaUpdateServiceDownloadUpdate(t *testing.T) {
 	t.Run("throws error for unsupported protocols", func(t *testing.T) {
 		t.Parallel()
 		_, err := dclOtaDownloadUpdate(ctx, dclOtaDownloader(&dclOtaMockFetch{}), dclOtaUpdateInfo("ftp://example.com/ota-v3.bin", 0))
-		wantOTAError(t, err, `Unsupported protocol "ftp:" in OTA URL`)
+		wantOTAError(t, err, `the OTA URL has the scheme "ftp"`)
 	})
 
 	t.Run("throws error for invalid URLs", func(t *testing.T) {

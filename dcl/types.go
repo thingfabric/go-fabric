@@ -87,8 +87,8 @@ type DeviceModel struct {
 }
 
 // mapped is mapRawDeviceModel (DclClient.ts:337-358): the LSF revision only
-// with an LSF URL, the Terms and Conditions revision, digest and size only
-// with their URL.
+// with an LSF URL; revision, digest and size of the Terms and Conditions only
+// with theirs.
 func (m DeviceModel) mapped() DeviceModel {
 	if m.LSFURL == "" {
 		m.LSFRevision = 0

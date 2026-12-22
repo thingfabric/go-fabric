@@ -90,8 +90,8 @@ func lightWithGKM(f *fakeTree, parent *fakeEP, name string) *fakeEP {
 	return light(f, parent, name).server(clGroupKeyMgmt)
 }
 
-// nodelessModel: no device type is a node; RootNode declares
-// GroupKeyManagement a singleton and OnOffLight requires Identify
+// nodelessModel has no node device type, but one with a singleton, RootNode's
+// GroupKeyManagement, and one with a mandatory cluster, OnOffLight's Identify
 // (ConstructionValidationTest.ts:181-198).
 func nodelessModel() *dtLookups {
 	return syntheticModel(

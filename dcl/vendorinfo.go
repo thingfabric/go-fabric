@@ -101,17 +101,17 @@ type VendorInfoOptions struct {
 	// Client is the ledger; nil is the production ledger (DclConfig.production).
 	Client *Client
 	// Store keeps the fetched vendors across runs — matter.js's "vendors"
-	// storage context "info" (:184-186); nil is a [MemoryStore].
+	// storage context "info" (DclVendorInfoService.ts:190-191); nil is a [MemoryStore].
 	Store Store
 	// UpdateInterval is the period of the refresh; 0 is
 	// [DefaultVendorUpdateInterval], negative disables it (matter.js's null).
 	UpdateInterval time.Duration
 	// Offline never asks the ledger: the service serves the stored, seeded
-	// and static vendors and answers every product as absent (:214-216,
+	// and static vendors and answers every product as absent (DclVendorInfoService.ts:214-216,
 	// :238-241, :264-267).
 	Offline bool
 	// Seed, when set, replaces a store holding fewer vendors than its
-	// ExpectedCount (#consumeVendorSeed, :405-456).
+	// ExpectedCount (#consumeVendorSeed, DclVendorInfoService.ts:405-456).
 	Seed *VendorSeed
 	// Clock paces the refresh; nil is the system clock.
 	Clock clock.Clock
@@ -152,7 +152,7 @@ type VendorInfoService struct {
 	periodic       context.Context
 	cancelPeriodic context.CancelFunc
 
-	fetchMu  sync.Mutex // one fetch at a time (#fetchPromise, :243-256)
+	fetchMu  sync.Mutex // one fetch at a time (#fetchPromise, DclVendorInfoService.ts:243-256)
 	fetching *vendorFetch
 
 	observers observe.Listeners[observedUpdate]
@@ -172,7 +172,7 @@ type observedUpdate struct {
 }
 
 // NewVendorInfoService builds the service — the construction of
-// DclVendorInfoService (:176-212): the stored vendors, then the seed when
+// DclVendorInfoService (DclVendorInfoService.ts:176-212): the stored vendors, then the seed when
 // the store holds fewer than its ExpectedCount, then the static vendors
 // for every id still unknown, then a refresh (unless offline) and, unless
 // offline or disabled, the periodic refresh. A failed refresh is logged;
@@ -238,11 +238,11 @@ func (s *VendorInfoService) run(t clock.Ticker) {
 	}
 }
 
-// Offline reports whether the service never asks the ledger (:214-216).
+// Offline reports whether the service never asks the ledger (DclVendorInfoService.ts:214-216).
 func (s *VendorInfoService) Offline() bool { return s.opts.Offline }
 
 // InfoFor is the vendor of id; false when the service knows none
-// (infoFor, :221-224).
+// (infoFor, DclVendorInfoService.ts:221-224).
 func (s *VendorInfoService) InfoFor(id datatype.VendorID) (VendorInfo, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -251,7 +251,7 @@ func (s *VendorInfoService) InfoFor(id datatype.VendorID) (VendorInfo, bool) {
 }
 
 // Vendors is every vendor the service knows, in id order (the vendors
-// getter, :228-231).
+// getter, DclVendorInfoService.ts:228-231).
 func (s *VendorInfoService) Vendors() []VendorInfo {
 	s.mu.Lock()
 	out := make([]VendorInfo, 0, len(s.index))
@@ -264,7 +264,7 @@ func (s *VendorInfoService) Vendors() []VendorInfo {
 }
 
 // Update refreshes the vendors from the ledger and stores what it answered
-// — update with #fetchVendorsFromDcl (:238-262, :369-388): nothing on a
+// — update with #fetchVendorsFromDcl (DclVendorInfoService.ts:238-262, :369-388): nothing on a
 // closed or offline service; a refresh already running is waited for
 // instead of a second, and its outcome is this call's; a failure is logged
 // and returned, the vendors known stay. Each refresh is reported to the observers ([Observe]).
@@ -326,7 +326,7 @@ func (s *VendorInfoService) fetchVendors(ctx context.Context) (int, error) {
 }
 
 // ProductInfoFor is the product vid/pid from the ledger — productInfoFor
-// (:264-279) with #normalizeProductModel (:281-342): false on a closed or
+// (DclVendorInfoService.ts:264-279) with #normalizeProductModel (:281-342): false on a closed or
 // offline service and for a product the ledger does not have (NOT_FOUND);
 // another error of the ledger is returned.
 func (s *VendorInfoService) ProductInfoFor(ctx context.Context, vid datatype.VendorID, pid uint16) (ProductInfo, bool, error) {
@@ -359,7 +359,7 @@ func (s *VendorInfoService) ProductInfoFor(ctx context.Context, vid datatype.Ven
 	}, true, nil
 }
 
-// loadVendors is #loadVendors (:344-356).
+// loadVendors is #loadVendors (DclVendorInfoService.ts:344-356).
 func (s *VendorInfoService) loadVendors(ctx context.Context) error {
 	b, err := s.store.Load(ctx)
 	if err != nil {
@@ -382,7 +382,7 @@ func (s *VendorInfoService) loadVendors(ctx context.Context) error {
 	return nil
 }
 
-// consumeSeed is #consumeVendorSeed (:405-456): skipped when the store
+// consumeSeed is #consumeVendorSeed (DclVendorInfoService.ts:405-456): skipped when the store
 // already holds ExpectedCount vendors; otherwise the seed replaces the
 // index and is stored. The snapshot validated its entries when it loaded.
 func (s *VendorInfoService) consumeSeed(ctx context.Context, seed VendorSeed) error {
@@ -404,7 +404,7 @@ func (s *VendorInfoService) consumeSeed(ctx context.Context, seed VendorSeed) er
 	return nil
 }
 
-// addStaticVendors is #addStaticVendors (:358-367): a static vendor only
+// addStaticVendors is #addStaticVendors (DclVendorInfoService.ts:358-367): a static vendor only
 // for an id no record names. The static vendors are never stored.
 func (s *VendorInfoService) addStaticVendors() {
 	s.mu.Lock()
@@ -446,7 +446,7 @@ func (s *VendorInfoService) notify(ctx context.Context, u VendorUpdate) {
 }
 
 // Close stops the periodic refresh and waits for a running one — close
-// (:458-468). A running periodic refresh is cancelled first, so Close
+// (DclVendorInfoService.ts:458-468). A running periodic refresh is cancelled first, so Close
 // waits for its request in flight; a refresh a caller started runs under
 // the caller's context. Idempotent; a concurrent Close returns once the
 // first has cleaned up.

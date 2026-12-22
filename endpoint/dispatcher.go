@@ -868,10 +868,9 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 	}
 	// Every entry of a written fabric-scoped value carries the
 	// accessing fabric, whatever the request wrote
-	// (R2-P6-acl-0402). matter.js injects
-	// the accessing fabric into every decoded write value
-	// ("We always inject the current fabricIndex for writes",
-	// packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484
+	// (R2-P6-acl-0402). matter.js, too, puts the accessing fabric into every
+	// decoded write value
+	// (packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484
 	// at effbe2151) before the behaviour sees it.
 	if scope != nil {
 		v.Value = stampAccessingFabric(v.Value, scope.Fabric)

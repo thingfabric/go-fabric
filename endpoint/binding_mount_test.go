@@ -193,7 +193,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 		return deviceTypeSource{dt: onOffSwitch, servers: append([]contract.ClusterServer{dtServer{id: identify, cmds: []datatype.CommandID{0x00, 0x40}}}, extra...)}
 	}
 
-	// :541-556: a behavior with the Binding server's id is not replaced. A Go
+	// validation/DeviceTypeConformanceTest.ts:541-556: a behavior with the Binding server's id is not replaced. A Go
 	// server with cluster id 0x001E is a Binding cluster server — there is
 	// no behavior id apart from the cluster — so the source's is kept and no
 	// second is mounted; the "missing Binding" verdict over a non-cluster
@@ -216,7 +216,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :558-566: OnOffLightDevice.withClientClusters(OnOffClient).
+	// validation/DeviceTypeConformanceTest.ts:558-566: OnOffLightDevice.withClientClusters(OnOffClient).
 	t.Run("is added for an application client the developer adds", func(t *testing.T) {
 		t.Parallel()
 		topo, ep := assembleOne(t, Spec{
@@ -233,7 +233,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :578-586 with matter.js's CameraControllerDevice: its application
+	// validation/DeviceTypeConformanceTest.ts:578-586 with matter.js's CameraControllerDevice: its application
 	// clients (WebRtcTransportProvider M) are ones a binding never directs.
 	t.Run("is neither added nor required where every application client is one a binding never directs", func(t *testing.T) {
 		t.Parallel()
@@ -249,7 +249,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :588-597: PowerSourceEndpoint.withClientClusters(OnOffClient), a
+	// validation/DeviceTypeConformanceTest.ts:588-597: PowerSourceEndpoint.withClientClusters(OnOffClient), a
 	// utility endpoint.
 	t.Run("is not added to a utility endpoint with an application client", func(t *testing.T) {
 		t.Parallel()
@@ -265,7 +265,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :599-609: the node endpoint with an OnOff client. The root is the
+	// validation/DeviceTypeConformanceTest.ts:599-609: the node endpoint with an OnOff client. The root is the
 	// assembler's and declares no clients; the predicate is RootNode's.
 	t.Run("is not added to a node endpoint with an application client", func(t *testing.T) {
 		t.Parallel()
@@ -280,7 +280,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :611-622: a Binding server the source declares is kept.
+	// validation/DeviceTypeConformanceTest.ts:611-622: a Binding server the source declares is kept.
 	t.Run("keeps the Binding server the developer declares", func(t *testing.T) {
 		t.Parallel()
 		own := mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))
@@ -290,7 +290,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :624-633: a simple device type the model does not define is not
+	// validation/DeviceTypeConformanceTest.ts:624-633: a simple device type the model does not define is not
 	// judged and gets no Binding.
 	t.Run("is not added to an endpoint of a device type the model does not define, which is not judged", func(t *testing.T) {
 		t.Parallel()
@@ -308,7 +308,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :635-646: the DeviceTypeList states OnOffLightSwitch beside a
+	// validation/DeviceTypeConformanceTest.ts:635-646: the DeviceTypeList states OnOffLightSwitch beside a
 	// manufacturer-specific primary type.
 	t.Run("is added where the DeviceTypeList states a simple device type the endpoint type does not", func(t *testing.T) {
 		t.Parallel()
@@ -324,7 +324,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :648-658: the mount does not consult the validation mode — the
+	// validation/DeviceTypeConformanceTest.ts:648-658: the mount does not consult the validation mode — the
 	// assembler has none — and an off-mode validator over the topology
 	// changes nothing.
 	t.Run("is added with validation off", func(t *testing.T) {

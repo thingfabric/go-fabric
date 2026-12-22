@@ -9,7 +9,7 @@
 //
 // matter.js adds each generated endpoint type to a node's root (a
 // BridgedNode under an Aggregator, RootNode as the node's own root) with
-// the per-type state of its fixtures table (the shared state :52-169, the
+// the per-type state of its fixtures table (the shared state StandardDeviceTypeCorpusTest.ts:52-169, the
 // table :171-273); here each committed kit type is built with
 // the host's statements of the device package's fixtures
 // (conformance_test.go, and the required values of initial_values_test.go,

@@ -1485,7 +1485,7 @@ The application stopped reading the session's signals, so the session was ended.
 
 ### `camera-not-supported` {#camera-not-supported}
 
-The endpoint does not support camera streaming.
+The endpoint lacks a cluster camera streaming needs.
 
 - Constant: `CodeCameraNotSupported` ([`diagreport/code_camera.go`](../../diagreport/code_camera.go))
 - Reported in: [`camera`](#kind-camera) (diagnosis)

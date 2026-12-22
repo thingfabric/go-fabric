@@ -75,9 +75,9 @@ func (m *dtModel) all() []*schema.DeviceTypeDefinition {
 // dtLookups holds the lookups shared by every validation in one model.
 type dtLookups struct {
 	m *dtModel
-	// scopes is RequirementResolver.conditionsOf per device type: every
-	// condition its requirements may name, keyed by lowercased name — the
-	// Base device type's and its lineage's unqualified, every device type's
+	// scopes is RequirementResolver.conditionsOf per device type: the
+	// conditions its requirements can refer to, by lowercased name — the Base
+	// device type's and its lineage's unqualified, every device type's
 	// qualified ("declarer.name").
 	scopes map[*schema.DeviceTypeDefinition]map[string]dtCondition
 	// unqualified are the declared spellings reachable without a qualifier:
@@ -136,7 +136,8 @@ func buildDeviceTypeLookups(m *dtModel) *dtLookups {
 		for k, v := range common {
 			scope[k] = v
 		}
-		// The lineage, farthest base first, so a nearer declaration wins.
+		// The lineage from the base down: of two declarations the later one,
+		// nearer to the type, counts.
 		var lineage []*schema.DeviceTypeDefinition
 		seen := map[string]bool{}
 		for cur := dt; cur != nil && !seen[cur.Name]; cur = byName[cur.Base] {
@@ -182,8 +183,8 @@ func (l *dtLookups) conformanceOf(r *schema.DeviceTypeRequirement) spec.Conforma
 	return l.conformances[r]
 }
 
-// componentOf is ModelLookups.componentOf: the device type a component
-// requirement names, nil for any other requirement or an undefined one.
+// componentOf is ModelLookups.componentOf: which device type a component
+// requirement is about, nil for any other requirement or an undefined one.
 func (l *dtLookups) componentOf(r *schema.DeviceTypeRequirement) *schema.DeviceTypeDefinition {
 	if r.Element != schema.RequirementDeviceType || !r.Referent.Resolved {
 		return nil
@@ -206,8 +207,8 @@ func componentsDeclaredBy(dt *schema.DeviceTypeDefinition) bool {
 // knownNames is ModelLookups.knownNamesOf for a requirement whose endpoint
 // scope is (dt, cluster): all are the unqualified conditions of dt and the
 // features of the cluster, features the features alone. dt is nil for a
-// component device type the model does not define; hasCluster is false for
-// a cluster requirement's own conformance.
+// component device type unknown to the model; hasCluster is false for a
+// cluster requirement's own conformance.
 func (l *dtLookups) knownNames(dt *schema.DeviceTypeDefinition, cluster datatype.ClusterID, hasCluster bool) (all, features map[string]bool) {
 	features = map[string]bool{}
 	if hasCluster {
@@ -308,7 +309,7 @@ func (l *dtLookups) resolveStated(scopes []*schema.DeviceTypeDefinition, name st
 	return "", suggestion
 }
 
-// Structural conditions the Base device type defines in terms of the tree
+// Structural conditions, which Base derives from the tree
 // (ConditionAssertions.ts StructuralCondition).
 const (
 	condNode      = "Node"

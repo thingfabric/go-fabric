@@ -61,8 +61,8 @@ func lightSwitch(f *fakeTree, parent *fakeEP, name string, servers, clients []da
 	return ep.client(clients...)
 }
 
-// lightingFeatureModel is validation/DeviceTypeConformanceTest.ts:183-205: OnOffLight
-// requires OnOff with its Lighting feature under conformance, which may
+// lightingFeatureModel is validation/DeviceTypeConformanceTest.ts:183-205:
+// OnOffLight's OnOff has the feature Lighting under conformance, which may
 // name OnOff's OFFONLY and OnOffLight's condition Wanted.
 func lightingFeatureModel(c schema.Conformance) *dtLookups {
 	return syntheticModel(
@@ -270,9 +270,10 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		wantKinds(t, f.check(std, ep))
 	})
 
-	// validation/DeviceTypeConformanceTest.ts:488-504: a light listing BatteryStorage,
-	// whose ElectricalSensor component requires ElectricalPowerMeasurement;
-	// the missing components are reported by count only.
+	// validation/DeviceTypeConformanceTest.ts:488-504: a light listing
+	// BatteryStorage, whose ElectricalSensor component requires
+	// ElectricalPowerMeasurement; for the missing components only their number
+	// is a violation.
 	t.Run("does not report a component's requirements against the composing endpoint", func(t *testing.T) {
 		t.Parallel()
 		f, root := standardTree()
@@ -509,8 +510,9 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		wantKinds(t, f.check(l, asserter))
 	})
 
-	// validation/DeviceTypeConformanceTest.ts:941-966: OnOffLight's Groups requirement
-	// names a condition only Foreigner declares; undecided, not disallowed.
+	// validation/DeviceTypeConformanceTest.ts:941-966: the conformance of
+	// OnOffLight's Groups is a condition of another device type, Foreigner;
+	// undecided, not disallowed.
 	t.Run("does not treat another device type's condition as known to a requirement", func(t *testing.T) {
 		t.Parallel()
 		l := syntheticModel(

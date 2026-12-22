@@ -34,8 +34,7 @@ const (
 
 // fixtureModel: Light requires OnOff with the LT feature under lighting and
 // the Pending attribute (M), which OnOff itself defines under pending;
-// Composer requires at least two Lights; RootNode declares Singleton a
-// singleton.
+// Composer needs two Lights or more; RootNode has the singleton Singleton.
 func fixtureModel(lighting schema.Conformance, pendingProvisional bool) *dtLookups {
 	singleton := clusterReq("Singleton", singletonID, confO())
 	singleton.Singleton = true
@@ -115,7 +114,7 @@ func TestParityMatterJSComponentCount(t *testing.T) {
 	f.add("light2", complete, lightID).server(6)
 	found := f.check(l, lonely)
 	wantKinds(t, found, "instanceCount device:Light")
-	if d := detailsOf(found); len(d) == 1 && d[0] != "Component device type Light requires min 2 endpoint(s) in the composition; found 1" {
+	if d := detailsOf(found); len(d) == 1 && d[0] != "Endpoints with the component device type Light: min 2 required, 1 present" {
 		t.Errorf("detail = %q", d[0])
 	}
 	wantKinds(t, f.check(l, complete))
@@ -137,8 +136,7 @@ func TestParityMatterJSSingletonMisplaced(t *testing.T) {
 	wantKinds(t, f.check(l, root))
 }
 
-// "takes the node conditions the facts state for every endpoint of the
-// node scope"
+// The conditions the facts give the node apply to all endpoints in its scope.
 func TestParityMatterJSNodeConditions(t *testing.T) {
 	t.Parallel()
 	l := fixtureModel(confO(), true)
@@ -195,7 +193,7 @@ func TestParityMatterJSInstanceCountRanges(t *testing.T) {
 	f.add("light4", gated, lightID).server(6)
 	found := f.check(l, gated)
 	wantKinds(t, found, "instanceCount device:Light")
-	if d := detailsOf(found); len(d) == 1 && d[0] != "Component device type Light requires max 1 endpoint(s) in the composition; found 2" {
+	if d := detailsOf(found); len(d) == 1 && d[0] != "Endpoints with the component device type Light: max 1 required, 2 present" {
 		t.Errorf("detail = %q", d[0])
 	}
 
@@ -270,7 +268,7 @@ func TestParityMatterJSChoices(t *testing.T) {
 	f.add("plug2", gated, plugID).server(6, "LT")
 	found := f.check(l, gated)
 	wantKinds(t, found, "instanceCount device:Light|Plug")
-	if d := detailsOf(found); len(d) == 1 && d[0] != "Requires exactly 1 of component device types Light, Plug; found 2" {
+	if d := detailsOf(found); len(d) == 1 && d[0] != "A choice needs exactly 1 of the component device types Light, Plug; 2 are met" {
 		t.Errorf("detail = %q", d[0])
 	}
 
@@ -280,7 +278,7 @@ func TestParityMatterJSChoices(t *testing.T) {
 	wantKinds(t, f.check(l, plug3))
 
 	empty := f.add("empty", root, composer4ID)
-	if d := detailsOf(f.check(l, empty)); !slices.Equal(d, []string{"Requires exactly 1 of component device types Light, Plug; found 0"}) {
+	if d := detailsOf(f.check(l, empty)); !slices.Equal(d, []string{"A choice needs exactly 1 of the component device types Light, Plug; 0 are met"}) {
 		t.Errorf("empty composer = %v", d)
 	}
 }
@@ -311,7 +309,7 @@ func TestParityMatterJSChoiceRanges(t *testing.T) {
 	f.add("light1", twoLights, lightID).server(6)
 	f.add("light2", twoLights, lightID).server(6)
 	if d := detailsOf(f.check(l, twoLights)); !slices.Equal(d, []string{
-		"Component device type Light requires min 3 endpoint(s) in the composition; found 2",
+		"Endpoints with the component device type Light: min 3 required, 2 present",
 	}) {
 		t.Errorf("twoLights = %v", d)
 	}
@@ -319,8 +317,8 @@ func TestParityMatterJSChoiceRanges(t *testing.T) {
 	oneLight := f.add("oneLight", root, composer6ID)
 	f.add("light3", oneLight, lightID).server(6)
 	if d := detailsOf(f.check(l, oneLight)); !slices.Equal(d, []string{
-		"Component device type Light requires min 2 endpoint(s) in the composition; found 1",
-		"Requires exactly 1 of component device types Light, Plug; found 0",
+		"Endpoints with the component device type Light: min 2 required, 1 present",
+		"A choice needs exactly 1 of the component device types Light, Plug; 0 are met",
 	}) {
 		t.Errorf("oneLight = %v", d)
 	}
@@ -345,7 +343,7 @@ func TestParityMatterJSComponentEndpoints(t *testing.T) {
 	plain := f.add("plain", composer, lightID).server(6)
 	found := f.check(disallowing, plain)
 	wantKinds(t, found, "missing device:Composer5/Light")
-	if d := detailsOf(found); len(d) == 1 && d[0] != "Endpoint is component Light of Composer5 composer but satisfies none of its instances; instance 1, the closest, fails OnOff.LT" {
+	if d := detailsOf(found); len(d) == 1 && d[0] != "The endpoint is component Light of Composer5 composer, and meets no instance of that; it comes closest to instance 1, but fails OnOff.LT" {
 		t.Errorf("detail = %q", d[0])
 	}
 
@@ -357,14 +355,14 @@ func TestParityMatterJSComponentEndpoints(t *testing.T) {
 
 	empty := f.add("empty", root, composer5ID)
 	if d := detailsOf(f.check(l, empty)); !slices.Equal(d, []string{
-		"Component device type Light requires min 1 endpoint(s) in the composition; found 0",
+		"Endpoints with the component device type Light: min 1 required, 0 present",
 	}) {
 		t.Errorf("empty = %v", d)
 	}
 }
 
-// baseServersModel: Base mandates Binding under "Simple & Client", Tagged
-// under Duplicate and Networked under CustomNetworkConfig.
+// baseServersModel: Base mandates Binding under "Simple & Client", as well as
+// Tagged, under Duplicate, and Networked, under CustomNetworkConfig.
 func baseServersModel() *dtLookups {
 	and := schema.Conformance{Text: "Simple & Client", Op: "&", Args: []schema.Conformance{confName("Simple"), confName("Client")}}
 	return syntheticModel(
