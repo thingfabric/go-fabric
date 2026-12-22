@@ -632,6 +632,9 @@ type CaseAdapter struct {
 	// gate is already closed (the responder takes a fresh id for a
 	// resume on a finished handshake, matter.js CaseServer.ts:173).
 	establishedSessionID datatype.SessionID
+	// step is the step that set established last, nil when something else
+	// did ([CaseAdapter.establishLocked]).
+	step *establishStep
 	// lastSigma2 is the Sigma2 wire reply of the current handshake, so
 	// a Sigma1 that yields the same bytes is recognised as the
 	// responder's idempotent replay rather than a restart.
@@ -1092,6 +1095,7 @@ func (a *CaseAdapter) SetResponder(r *sigma.Responder) {
 	a.responder = r
 	a.established = false
 	a.establishedSessionID = 0
+	a.step = nil
 	a.lastSigma2 = nil
 	a.stepPeer = nil
 	a.mu.Unlock()
@@ -1262,10 +1266,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 			return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: endedRefusal()}, taken, nil
 		}
 		install := !a.established || sessionID != a.establishedSessionID
-		prevEstablished, prevSessionID, prevPeer := a.established, a.establishedSessionID, a.stepPeer
-		a.established = true
-		a.establishedSessionID = sessionID
-		a.stepPeer = taken.peer
+		step := a.establishLocked(sessionID, taken.peer)
 		onEstablished := a.establishedCallbackLocked()
 		a.mu.Unlock()
 		if !install || onEstablished == nil {
@@ -1297,14 +1298,13 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 				// what it was, and an adapter whose handshake had not
 				// begun ends as a failed Sigma1 ends it — it leaves its
 				// provider and returns its staked id — rather than wait
-				// for the reaper (review II, R2-P6-sec-0301). The value no
-				// host installed is dropped with its secret cleared.
+				// for the reaper (review II, R2-P6-sec-0301). A Sigma1
+				// that ran on the adapter meanwhile keeps it: the state is
+				// that handshake's, and so is the id the responder
+				// announces. The value no host installed is dropped with
+				// its secret cleared.
 				a.dropEstablished(result.Established)
-				a.mu.Lock()
-				a.established, a.establishedSessionID, a.stepPeer = prevEstablished, prevSessionID, prevPeer
-				begun := a.established || a.lastSigma2 != nil
-				a.mu.Unlock()
-				if !begun {
+				if !a.stepRefused(step) {
 					a.handshakeFailed()
 				}
 				return mrp.HandshakeReply{}, taken, fmt.Errorf("bridge: CASE resume session pickup: %w", err)
@@ -1314,6 +1314,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 			// (R5-sec-5103).
 			taken.resumeInstalled = sessionID
 		}
+		a.stepInstalled(step)
 		a.sigma1BeganHandshake()
 		taken.sessionID, taken.named = sessionID, true
 		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2Resume, Payload: out}, taken, nil
@@ -1338,6 +1339,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 	}
 	if !bytes.Equal(out, a.lastSigma2) {
 		a.established = false
+		a.step = nil
 		a.lastSigma2 = out
 		a.stepPeer = taken.peer
 	}
@@ -1478,9 +1480,8 @@ func (a *CaseAdapter) processSigma3(payload []byte) (reply mrp.HandshakeReply, o
 	// above and does not re-register the operational session — that
 	// double-registers the same session-id in opMgr and confuses Apple's
 	// session table.
-	a.established = true
 	sessionID := est.SessionID
-	a.establishedSessionID = sessionID
+	step := a.establishLocked(sessionID, a.stepPeer)
 	onEstablished := a.establishedCallbackLocked()
 	a.mu.Unlock()
 	// A host that installs establishing (node) installs the session
@@ -1500,25 +1501,12 @@ func (a *CaseAdapter) processSigma3(payload []byte) (reply mrp.HandshakeReply, o
 		a.dropEstablished(est)
 	} else if err := onEstablished(*est); err != nil {
 		a.dropEstablished(est)
-		a.sigma3PickupFailed()
+		a.sigma3PickupFailed(step)
 		return mrp.HandshakeReply{}, sigma3Failed, taken, fmt.Errorf("bridge: CASE session pickup: %w", err)
 	}
+	a.stepInstalled(step)
 	taken.sessionID, taken.named = sessionID, true
 	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: caseEstablishedReport()}, sigma3Established, taken, nil
-}
-
-// sigma3PickupFailed ends a handshake whose Sigma3 the responder verified
-// but whose session was not installed (no keys, or the host refused it):
-// the adapter no longer reads established — a later Sigma3 is not taken
-// for one of a completed handshake — and, as a failed Sigma3 ends it, it
-// leaves its provider and returns its staked id. The resume arm of
-// [CaseAdapter.ProcessSigma1] rolls back the same way (review II,
-// R2-C2-fsm-0401; R2-P6-sec-0301).
-func (a *CaseAdapter) sigma3PickupFailed() {
-	a.mu.Lock()
-	a.established, a.establishedSessionID = false, 0
-	a.mu.Unlock()
-	a.handshakeFailed()
 }
 
 // caseEstablishedReport is the StatusReport(Success, SessionEstablishmentSuccess)
