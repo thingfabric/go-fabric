@@ -322,3 +322,20 @@ func TestDefinitionsBitsGolden(t *testing.T) {
 	}
 	golden(t, "bits.golden", out)
 }
+
+// TestDefinitionsDefaultsGolden holds the stored form of every default the
+// generated definitions state, "none" where the runtime gives no value.
+func TestDefinitionsDefaultsGolden(t *testing.T) {
+	t.Parallel()
+	var out []string
+	for _, def := range definitions(t) {
+		specserver.EachDefaultForTests(def, func(where string, stored any, ok bool) {
+			if !ok {
+				out = append(out, where+": none")
+				return
+			}
+			out = append(out, fmt.Sprintf("%s: %T %+v", where, stored, stored))
+		})
+	}
+	golden(t, "defaults.golden", out)
+}

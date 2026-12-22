@@ -23,6 +23,7 @@ ble/esphome/licenses/	header,overlap	third party	licence texts and notices of th
 cluster/specserver/testdata/bits.golden	header,overlap	data	test data: the judgements a test compares with
 cluster/specserver/testdata/bounds.golden	header,overlap	data	test data: the judgements a test compares with
 cluster/specserver/testdata/conformance.golden	header,overlap	data	test data: the judgements a test compares with
+cluster/specserver/testdata/defaults.golden	header,overlap	data	test data: the judgements a test compares with
 cluster/specserver/testdata/fields.golden	header,overlap	data	test data: the judgements a test compares with
 controller/dcl/snapshot/data/SOURCE	header,overlap	data	the record of a download
 docs/requirements.in	header,overlap	own	a list of packages

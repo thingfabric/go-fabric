@@ -135,3 +135,23 @@ func EachConformanceForTests(def *spec.Cluster, visit func(c schema.Conformance)
 		}
 	})
 }
+
+// EachDefaultForTests calls visit for every element of def that states a
+// default, with the stored form of it; ok is false for one the runtime
+// leaves the element without a value.
+func EachDefaultForTests(def *spec.Cluster, visit func(where string, stored any, ok bool)) {
+	for n := range def.Attributes {
+		if a := &def.Attributes[n]; a.Default != nil {
+			v, ok := defaultValue(a)
+			visit(def.Name+"."+a.Name, v, ok)
+		}
+	}
+	eachTypeForTests(def, func(spec.Type) {}, func(where string, s *spec.Struct) {
+		for n := range s.Fields {
+			if f := &s.Fields[n]; f.Default != nil {
+				v, ok := defaultOf(f.Type, f.Default)
+				visit(where+"."+f.Name, v, ok)
+			}
+		}
+	})
+}
