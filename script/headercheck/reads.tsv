@@ -103,7 +103,6 @@ bridge/chunk_send.go	6439478ce588	mirrors behaviour	matter.js	packages/protocol/
 bridge/chunk_timeout_test.go	54d8b03cb6e4	mirrors behaviour	matter.js	packages/protocol/src/protocol/MRP.ts	passages	-
 bridge/chunk_waits.go	5ea6ce88d041	own	-	-	whole	-
 bridge/cmdsignal.go	b7ec91d653d8	own	-	-	whole	-
-bridge/codec.go	9a36a2f1ef13	own	-	-	whole	-
 bridge/commissioning_attempts.go	b2ebd5325abf	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	whole	-
 bridge/commissioning_gate.go	826abe4c9809	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	whole	-
 bridge/commissioning_gate_access_test.go	0d236e65029f	own	-	-	whole	-
