@@ -95,7 +95,8 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// DeviceTypeConformanceServiceTest.ts:119-134: without a device type the endpoint violates nothing.
+	// DeviceTypeConformanceServiceTest.ts:119-134; no device type, no
+	// violation.
 	t.Run("logs a violation again once it disappeared and returned", func(t *testing.T) {
 		t.Parallel()
 		f, root := nodeTree()

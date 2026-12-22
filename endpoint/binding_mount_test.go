@@ -290,7 +290,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// validation/DeviceTypeConformanceTest.ts:624-633: a simple device type the model does not define is not
+	// validation/DeviceTypeConformanceTest.ts:624-633: the endpoint is not
 	// judged and gets no Binding.
 	t.Run("is not added to an endpoint of a device type the model does not define, which is not judged", func(t *testing.T) {
 		t.Parallel()

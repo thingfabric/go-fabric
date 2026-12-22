@@ -361,8 +361,8 @@ func TestParityMatterJSComponentEndpoints(t *testing.T) {
 	}
 }
 
-// baseServersModel: Base mandates Binding under "Simple & Client", as well as
-// Tagged, under Duplicate, and Networked, under CustomNetworkConfig.
+// baseServersModel is a Base with three mandatory servers: Binding, by "Simple
+// & Client", Tagged, by Duplicate, and Networked, by CustomNetworkConfig.
 func baseServersModel() *dtLookups {
 	and := schema.Conformance{Text: "Simple & Client", Op: "&", Args: []schema.Conformance{confName("Simple"), confName("Client")}}
 	return syntheticModel(

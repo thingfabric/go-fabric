@@ -466,7 +466,7 @@ func HostServer(srv contract.ClusterServer) Declaration {
 // has moved, so the endpoint's reportable attributes are reported. It is
 // the Go form of a matter.js host setting behavior state from its own
 // device events, whose Datasource then reports the change
-// (packages/node/src/behavior/state/managed/Datasource.ts). A server that
+// (behavior/state/managed/Datasource.ts). A server that
 // notifies its own changes ([contract.ChangeNotifier] or
 // [contract.AttributeChangeNotifier]) is heard by the bridge without it;
 // the relay is for a host model whose servers do not forward its

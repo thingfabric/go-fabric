@@ -97,14 +97,14 @@ type DeviceTypeViolation struct {
 	// Conditions are the names in that conformance that held for the
 	// endpoint — the conditions (and features) that made it apply.
 	Conditions []string
-	// AssertedAtRoot marks a violation of the node endpoint that exists only
-	// because a device type elsewhere in the scope sets a condition at Root —
-	// Camera's TimeSyncWithNtpcCond for the Root Node. [DeviceTypeValidator]
-	// never
-	// refuses it and reports it apart ([DeviceTypeVerdict].FreshAssertedAtRoot).
-	// Mirrors matter.js DeviceTypeViolation.assertedAtRoot
-	// (packages/model/src/logic/device-types/DeviceTypeViolation.ts:53-59
-	// at effbe2151).
+	// AssertedAtRoot marks a violation that a node endpoint has only because a
+	// device type elsewhere in the scope sets a condition at Root — Camera's
+	// TimeSyncWithNtpcCond for the Root Node. [DeviceTypeValidator] never
+	// refuses it and reports it apart
+	// ([DeviceTypeVerdict].FreshAssertedAtRoot). Mirrors matter.js
+	// DeviceTypeViolation.assertedAtRoot
+	// (packages/model/src/logic/device-types/DeviceTypeViolation.ts:53-59 at
+	// effbe2151).
 	AssertedAtRoot bool
 }
 
@@ -313,11 +313,10 @@ func featureMapOf(srv contract.ClusterServer) uint32 {
 	return uintOf(v)
 }
 
-// assembledNodeConditions: CustomNetworkConfig for a node that does not
-// commission over BLE, none for one that does — matter.js
-// ServerEndpointFacts.nodeConditionsOf (ServerEndpointFacts.ts:131-145 at
-// effbe2151): without BLE its network can only have been configured
-// beforehand, by the host.
+// assembledNodeConditions: CustomNetworkConfig is met without BLE
+// commissioning, when the host must have configured the network itself —
+// matter.js ServerEndpointFacts.nodeConditionsOf
+// (ServerEndpointFacts.ts:131-145 at effbe2151).
 func assembledNodeConditions(overBLE bool) func(datatype.EndpointNumber) []string {
 	if overBLE {
 		return func(datatype.EndpointNumber) []string { return nil }

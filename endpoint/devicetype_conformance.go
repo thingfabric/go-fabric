@@ -153,9 +153,8 @@ func (r *dtResolved) hasApplicationServer() bool {
 	return false
 }
 
-// hasBindableApplicationClient: the endpoint has the client of an application
-// cluster that a binding may direct (Base's Client condition, with matter.js's
-// interpretation that an unbindable client does not count).
+// hasBindableApplicationClient is Base's Client condition as matter.js
+// interprets it: an application client counts only if a binding can direct it.
 func (r *dtResolved) hasBindableApplicationClient() bool {
 	for c := range r.clients {
 		if r.p.l.m.classification(c) == schema.ClusterClassApplication && r.p.l.m.bindable(c) {
