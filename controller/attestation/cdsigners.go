@@ -91,9 +91,10 @@ func isCSACDRoot(c *x509.Certificate) bool {
 type CDSigner struct {
 	// PublicKey verifies the CD signature.
 	PublicKey *ecdsa.PublicKey
-	// IsTestSigner is for the caller, who has to refuse this key where test
-	// certificates are not accepted, and for every CD that is not a test or a
-	// provisional one.
+	// IsTestSigner: everybody has the private key, so the signature proves
+	// nothing about a product. [Validate] takes it on a CD of type test or
+	// provisional only, and where the store does not accept test certificates
+	// it is an error finding, for the policy to decide.
 	IsTestSigner bool
 }
 
