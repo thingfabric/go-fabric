@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12187,
+  "entry_points": 12188,
   "initializers": 416,
   "entry_packages": [
     ".",
@@ -333,9 +333,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29540,
+    "total_exported": 29542,
     "reachable": 22749,
-    "whitelisted": 6772,
+    "whitelisted": 6774,
     "unreachable": 19
   },
   "by_package": [
@@ -23200,21 +23200,28 @@
       "identifier": "PQCExample",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/attestation/pqc_examples_test.go",
-      "line": 55
+      "line": 56
     },
     {
       "package": "controller/attestation",
       "identifier": "PQCExampleSpec",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/attestation/pqc_examples_test.go",
-      "line": 33
+      "line": 34
     },
     {
       "package": "controller/attestation",
       "identifier": "PQCExamples",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/attestation/pqc_examples_test.go",
-      "line": 42
+      "line": 43
+    },
+    {
+      "package": "controller/attestation",
+      "identifier": "PQCFeatureOffParse",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/attestation/pqcattestationcertificates_parity_matterjs_test.go",
+      "line": 184
     },
     {
       "package": "controller/attestation",
@@ -23284,14 +23291,14 @@
       "identifier": "TestCertificatesPaaFromAsn1",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/attestation/certificates_parity_matterjs_test.go",
-      "line": 136
+      "line": 137
     },
     {
       "package": "controller/attestation",
       "identifier": "TestCertificatesParseMatterFallbackVidPid",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/attestation/certificates_parity_matterjs_test.go",
-      "line": 86
+      "line": 87
     },
     {
       "package": "controller/attestation",
@@ -23361,7 +23368,7 @@
       "identifier": "TestPqcAttestationCertificatesParsing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/attestation/pqcattestationcertificates_parity_matterjs_test.go",
-      "line": 188
+      "line": 193
     },
     {
       "package": "controller/attestation",
@@ -34799,7 +34806,7 @@
       "identifier": "TestMessageCodecPrivacyTruncated",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/messagecodec_parity_matterjs_test.go",
-      "line": 16
+      "line": 18
     },
     {
       "package": "groups",
@@ -42198,7 +42205,7 @@
       "identifier": "TestCertificatesDecodeicacificate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 236
+      "line": 246
     },
     {
       "package": "secure/mattercert",
@@ -42226,7 +42233,14 @@
       "identifier": "TestCertificatesOperationalCertDecodeSizeLimits",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 297
+      "line": 312
+    },
+    {
+      "package": "secure/mattercert",
+      "identifier": "TestCertificatesOwnSetIsMinted",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "secure/mattercert/certificates_mint_test.go",
+      "line": 155
     },
     {
       "package": "secure/mattercert",
@@ -42240,21 +42254,21 @@
       "identifier": "TestCertificatesPinnedSetParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_pinned_parity_matterjs_test.go",
-      "line": 25
+      "line": 29
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestCertificatesRecodeParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 394
+      "line": 410
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestCertificatesRootFabricIDParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 436
+      "line": 452
     },
     {
       "package": "secure/mattercert",
@@ -47105,35 +47119,35 @@
       "identifier": "TestMessageCodecDecode",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/message/messagecodec_parity_matterjs_test.go",
-      "line": 103
+      "line": 105
     },
     {
       "package": "transport/message",
       "identifier": "TestMessageCodecDecodeRefusesCrossFieldShapes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/message/messagecodec_parity_matterjs_test.go",
-      "line": 264
+      "line": 266
     },
     {
       "package": "transport/message",
       "identifier": "TestMessageCodecEncode",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/message/messagecodec_parity_matterjs_test.go",
-      "line": 182
+      "line": 184
     },
     {
       "package": "transport/message",
       "identifier": "TestMessageCodecEncodePrivacy",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/message/messagecodec_parity_matterjs_test.go",
-      "line": 164
+      "line": 166
     },
     {
       "package": "transport/message",
       "identifier": "TestMessageCodecEncodeRefusesTheReservedDestSize",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/message/messagecodec_parity_matterjs_test.go",
-      "line": 321
+      "line": 323
     },
     {
       "package": "transport/message",

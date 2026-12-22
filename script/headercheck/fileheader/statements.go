@@ -96,7 +96,7 @@ var (
 
 func denied(before string) bool {
 	at := denial.FindStringSubmatchIndex(before)
-	return at != nil && !restriction.MatchString(before[at[2]:at[3]])
+	return len(at) == 4 && !restriction.MatchString(before[at[2]:at[3]])
 }
 
 // sentences splits a text at the ends of its sentences.
@@ -271,12 +271,12 @@ func (d *Decisions) unused() []string {
 	return out
 }
 
-// undecided finds a sentence that names a source beside a verb of taking
+// undecided finds the sentences that name a source beside a verb of taking
 // over and that nothing decides.
 func (t *Tree) undecided(name string) string {
 	f := t.files[name]
 	have := t.Verdict(name).Sources()
-	found := ""
+	var found []string
 	for _, b := range f.blocks {
 		for _, sentence := range sentences(plain(b.Text)) {
 			if !takeover.MatchString(sentence) {
@@ -294,13 +294,11 @@ func (t *Tree) undecided(name string) string {
 			if _, classified := t.statedIn(sentence); classified || t.decided.has(name, sentence) {
 				continue
 			}
-			if found == "" {
-				found = fmt.Sprintf("line %d: %q names a source beside a verb of taking over, and nothing decides it: state the port, "+
-					"say it in other words, or give %s the row %s\t%s\t<reason>", b.Line, sentence, DecidedFile, name, HashWords(Words(sentence)))
-			}
+			found = append(found, fmt.Sprintf("line %d: %q names a source beside a verb of taking over, and nothing decides it: state the port, "+
+				"say it in other words, or give %s the row %s\t%s\t<reason>", b.Line, sentence, DecidedFile, name, HashWords(Words(sentence))))
 		}
 	}
-	return found
+	return strings.Join(found, "; ")
 }
 
 // Words are the words of a comment, in lower case. White space, a slash, a

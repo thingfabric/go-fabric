@@ -58,6 +58,9 @@ script/ble-virtual-test.sh	fe0ed1b06bcc7bed	a tool or a file is copied or taken 
 script/clustergen/ports_tls.go	7cffb146ee614de8	the port named is a host interface or a network port
 script/generate_matter_schema.go	0e2357601f64f732	describes the output, which its header attributes
 script/testparity/main.go	7612f31711eba296	names a port that is in another file or register
+script/testparity/main.go	b492a6cffb535a90	names a port that is in another file or register
+script/testparity/main.go	c3848a5653702a49	names a port that is in another file or register
+script/testparity/register.go	d27d8ab0106b1d68	names a port that is in another file or register
 secure/channel/privacy.go	9882db1db929e9f6	the verb is about a value at run time or in a test, not about code
 secure/mattercert/tbs_der.go	1dda7da286640eb7	the verb is about a value at run time or in a test, not about code
 secure/mattercert/tbs_der.go	f199b93ba86cb669	the verb is about a value at run time or in a test, not about code

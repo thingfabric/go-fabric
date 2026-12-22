@@ -47,6 +47,7 @@ examples/reference-bridge/fleet_energy.go	examples/water-heater-app/water-heater
 examples/reference-bridge/fleet_evse.go	examples/energy-management/energy-management-triggers/DEMTestEventTriggers.cpp,examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp,examples/evse-app/evse-common/src/EnergyEvseEventTriggers.cpp
 groups/crypto_parity_matterjs_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
 groups/manager_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
+groups/messagecodec_parity_matterjs_test.go	src/transport/tests/TestSessionManagerDispatch.cpp
 groups/sender_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
 groups/session_parity_matterjs_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
 groups/sessionmanager_parity_matterjs_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
@@ -56,10 +57,11 @@ im/timed_status_test.go	src/app/tests/TestTimedHandler.cpp
 im/write_parity_test.go	src/app/tests/TestWriteInteraction.cpp
 mdns/parity_matterjs_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
 mdns/rotating_id_test.go	src/setup_payload/tests/TestAdditionalDataPayload.cpp
-secure/channel/privacy_parity_matterjs_test.go	src/transport/tests/TestCryptoContext.cpp
+secure/channel/privacy_parity_matterjs_test.go	src/transport/tests/TestCryptoContext.cpp,src/transport/tests/TestSessionManagerDispatch.cpp
 secure/sigma/fabric_parity_matterjs_test.go	src/protocols/secure_channel/tests/TestCASESession.cpp
 secure/sigma/ipk_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
 store/fabric_parity_test.go	src/credentials/tests/TestFabricTable.cpp
 thread/otbr/live_test.go	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementCluster.cpp
 thread/view_test.go	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementCluster.cpp
+transport/message/messagecodec_parity_matterjs_test.go	src/transport/tests/TestSessionManagerDispatch.cpp
 wifi/wpasupplicant/bss.go	src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp

@@ -43,7 +43,7 @@ import (
 //
 // The measurement is sufficient, not necessary: it sees no code, no string
 // literal, no text of a file left out, no shorter or reworded run, and
-// nothing of another commit or part of a source. overlap.json names its
+// nothing of another commit or part of a source. The record names its
 // measure, so another one (names a file has in common with its source file,
 // say) stands beside it as a second key.
 

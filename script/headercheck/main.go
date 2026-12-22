@@ -12,9 +12,9 @@
 //
 //   - a file one of the generators writes from an extract of matter.js's
 //     model names matter.js; the generator writes the line;
-//   - a test file that names a test file of a source is derived from it;
-//   - a file whose comments state a port of a source, or whose package
-//     comment does, is derived from it. A denied statement does not count;
+//   - a test file that names a test file of a source names the source;
+//   - a file whose comments state a port, or whose package comment does,
+//     names the source stated. A denied statement does not count;
 //   - carried.tsv lists the files with portions of a source that do not
 //     say so, each with its source file.
 //

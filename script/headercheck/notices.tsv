@@ -88,6 +88,7 @@ connectedhomeip	src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaS
 connectedhomeip	src/protocols/secure_channel/tests/TestCASESession.cpp	2021 Project CHIP Authors
 connectedhomeip	src/setup_payload/tests/TestAdditionalDataPayload.cpp	2021-2022 Project CHIP Authors
 connectedhomeip	src/transport/tests/TestCryptoContext.cpp	2022 Project CHIP Authors
+connectedhomeip	src/transport/tests/TestSessionManagerDispatch.cpp	2020-2021 Project CHIP Authors
 matterjs-server	*	2025-2026 Open Home Foundation
 matterjs-server	packages/ws-controller/.mocharc.cjs	2022-2023 Project CHIP Authors
 zigbee-herdsman-converters	*	2018 Koen Kanters
