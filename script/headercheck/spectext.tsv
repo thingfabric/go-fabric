@@ -582,7 +582,7 @@ bridge/subscribe.go	d85ec9589d5a	0
 bridge/subscribe_acl_test.go	53935668f78a	0
 bridge/subscribe_change_report_parity_matterjs_test.go	bd84c6c61a07	0
 bridge/subscribe_closed_report_test.go	56443454da97	0
-bridge/subscribe_dispatch.go	0da09d68d2ac	0
+bridge/subscribe_dispatch.go	31bee59a3db4	0
 bridge/subscribe_dispatch_test.go	0cd6e01541db	0
 bridge/subscribe_encryption_test.go	3e85ccc56424	0
 bridge/subscribe_establish_test.go	d87fb5fa61b5	0
@@ -617,8 +617,8 @@ bridge/subscribe_send_helpers_test.go	36dc31cbbaa4	0
 bridge/subscribe_stop_unanswered_chunk_test.go	e1bfbc73d4d7	0
 bridge/subscribe_teardown_order_test.go	bc21b92d75b5	0
 bridge/subscribe_wiring.go	b7d1a491437f	0
-bridge/subscriber_session.go	e5e076064f27	0
-bridge/subscriber_session_test.go	7ac9b211291b	0
+bridge/subscriber_session.go	98cd56e64810	0
+bridge/subscriber_session_test.go	591b846edeb3	0
 bridge/subscription_end_reconnect_test.go	e8eaa7f68d9b	0
 bridge/subscription_persistence.go	b5936da3dc6f	0
 bridge/subscription_persistence_bound_test.go	e9d176b03af7	0
@@ -3750,7 +3750,7 @@ docs/adr/0028-site-paces-by-counted-work.md	d44929fe7759	0
 docs/adr/0029-icd-split-by-role.md	25c8c2352617	0
 docs/adr/0030-the-served-surface-is-a-value-under-policies.md	aca4c6251f9c	0
 docs/adr/0031-ble-and-wifi-provisioning-on-the-device-side.md	786ae46bb2a8	0
-docs/adr/0032-the-device-sides-peer-path.md	ed2162f51c81	0
+docs/adr/0032-the-device-sides-peer-path.md	bec7677ab48f	0
 docs/adr/0033-cluster-spec-split-vocabulary-and-server-runtime.md	bbc6055fc07e	0
 docs/adr/0034-one-transport-seam.md	b6da8a502a49	0
 docs/adr/0035-module-private-seams.md	81ed73b3d26e	0
