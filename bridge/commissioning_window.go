@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -1072,7 +1072,7 @@ func (w *CommissioningWindow) installSuppliedVerifier(ctx context.Context, param
 			// w.mu — is closed by the revoke, as an administrator's
 			// RevokeCommissioning closes it; nobody gains a session the
 			// failed open promised (review II, N-noc-5).
-			_ = w.revokeOnly(ctx, WindowClosedOpenFailed, generation)
+			_ = w.revokeFailedOpen(ctx, generation)
 			return fmt.Errorf("install PASE verifier: %w", err)
 		}
 		if !w.setRestoreOf(generation, restore) {
@@ -1125,13 +1125,14 @@ func (w *CommissioningWindow) expirePASEFailSafe(ctx context.Context) {
 	}
 }
 
-// revokeOnly is revokeWindow for the window generation names: it touches
-// nothing once that window closed, whoever's is open now.
-func (w *CommissioningWindow) revokeOnly(ctx context.Context, reason WindowCloseReason, generation uint64) error {
+// revokeFailedOpen is revokeWindow for the window generation names, whose
+// open failed after it opened: it touches nothing once that window closed,
+// whoever's is open now.
+func (w *CommissioningWindow) revokeFailedOpen(ctx context.Context, generation uint64) error {
 	if current, open := w.windowGeneration(); !open || current != generation {
 		return nil
 	}
-	return w.revoke(ctx, reason, func() bool { return w.generation == generation })
+	return w.revoke(ctx, WindowClosedOpenFailed, func() bool { return w.generation == generation })
 }
 
 // revokeWindow is [CommissioningWindow.RevokeWindow] closing for reason.
@@ -1385,12 +1386,12 @@ func (o *CommissioningWindowOpener) OpenCommissioningWindow(ctx context.Context,
 	if err != nil {
 		// Best-effort: revoke the window so the daemon doesn't dangle
 		// a half-open state. RevokeWindow itself fires the restore.
-		_ = o.window.revokeOnly(ctx, WindowClosedOpenFailed, generation)
+		_ = o.window.revokeFailedOpen(ctx, generation)
 		return OpenCommissioningWindowResult{}, err
 	}
 	manual, err := setup.ManualCode(disc, pass)
 	if err != nil {
-		_ = o.window.revokeOnly(ctx, WindowClosedOpenFailed, generation)
+		_ = o.window.revokeFailedOpen(ctx, generation)
 		return OpenCommissioningWindowResult{}, err
 	}
 	return OpenCommissioningWindowResult{
@@ -1439,7 +1440,7 @@ func drawPasscode(r io.Reader) (uint32, error) {
 			return v, nil
 		}
 	}
-	return 0, fmt.Errorf("rand passcode: no valid one in %d draws", maxPasscodeDraws)
+	return 0, fmt.Errorf("bridge: random passcode: no valid one in %d draws", maxPasscodeDraws)
 }
 
 // RandomSalt returns 32 random bytes for the Spake2+ Verifier — the

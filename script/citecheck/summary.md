@@ -6,16 +6,16 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 12481 |
-| Go files citing | 2032 |
-| Resolved: exact path from a tree root (packages/, support/, examples/) | 3618 |
+| Citations | 12485 |
+| Go files citing | 2034 |
+| Resolved: exact path from a tree root (packages/, support/, examples/) | 3621 |
 | Resolved: unique suffix | 278 |
-| Resolved: unique basename | 8585 |
-| Checked at their own `at <sha>`, the pin | 1163 |
-| **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 4899 |
+| Resolved: unique basename | 8586 |
+| Checked at their own `at <sha>`, the pin | 1170 |
+| **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 4896 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 668 |
-| Drift-checked (the sentence names a name the file contains) | 5645 |
-| Hard-checked only | 6836 |
+| Drift-checked (the sentence names a name the file contains) | 5646 |
+| Hard-checked only | 6839 |
 | **Hard errors** | 0 |
 | **Drift** | 362 |
 
@@ -25,11 +25,11 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 
 | Commit | Line citations | Bare parts bound to a file |
 |---|---|---|
-| `862ad75f` | 1 | 1 |
+| `862ad75f` | 0 | 1 |
 | `b25ed960` | 7 | 0 |
 | `d87d1de4` | 2 | 0 |
 | `db021da0` | 1 | 0 |
-| `db91886c` | 4887 | 341 |
+| `db91886c` | 4885 | 341 |
 | `e812bd07` | 1 | 0 |
 
 ## Counted, not ratcheted

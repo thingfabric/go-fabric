@@ -2709,7 +2709,7 @@
     {
       "file": "node/commissioning.go",
       "tree": "connectedhomeip",
-      "line": 331,
+      "line": 336,
       "citation": "CommissioningWindowManager.cpp:491",
       "resolved": "src/app/server/CommissioningWindowManager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

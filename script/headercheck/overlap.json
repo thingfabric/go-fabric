@@ -135,15 +135,6 @@
     "windows": "9c4f36f0b808a1061f2eda939baa2d4b647c725dddf10920b7845e9ab3439274"
    }
   ],
-  "bridge/commissioning_window.go": [
-   {
-    "hash": "ca644c3567f77523",
-    "words": 10,
-    "source": "matter.js",
-    "file": "packages/protocol/src/protocol/DeviceCommissioner.ts",
-    "windows": "ca644c35"
-   }
-  ],
   "bridge/handshake_retransmit_parity_matterjs_test.go": [
    {
     "hash": "6bedc8f206fa5075",

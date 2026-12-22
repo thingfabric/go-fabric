@@ -35,7 +35,7 @@ func TestLateEndOfAWindowLeavesTheNextOne(t *testing.T) {
 	w.CloseFor(WindowClosedByHost)
 	second := openAdmin(t, w)
 
-	if err := w.revokeOnly(t.Context(), WindowClosedOpenFailed, first); err != nil {
+	if err := w.revokeFailedOpen(t.Context(), first); err != nil {
 		t.Fatal(err)
 	}
 	w.closeOnly(WindowClosedFailedAttempts, first)
