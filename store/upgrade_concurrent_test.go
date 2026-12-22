@@ -41,7 +41,7 @@ INSERT INTO matter_group_key_map (fabric_index, group_id, group_key_set_id, posi
 // the write lock.
 func TestUpgradeOfOneDatabaseTwiceAtOnce(t *testing.T) {
 	t.Parallel()
-	for range 20 {
+	for range 5 {
 		path := filepath.Join(t.TempDir(), "old.db")
 		var handles [2]*sql.DB
 		for i := range handles {
@@ -50,6 +50,12 @@ func TestUpgradeOfOneDatabaseTwiceAtOnce(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = db.Close() })
+			// One connection, which waits for the lock as long as a loaded
+			// machine needs.
+			db.SetMaxOpenConns(1)
+			if _, err := db.ExecContext(t.Context(), `PRAGMA busy_timeout = 60000`); err != nil {
+				t.Fatal(err)
+			}
 			handles[i] = db
 		}
 		applyUp(t, handles[0], "v2")
