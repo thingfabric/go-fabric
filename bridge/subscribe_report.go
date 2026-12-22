@@ -97,7 +97,7 @@ func (b *Bridge) reportSubscription(ctx context.Context, sub *subscription.Subsc
 		return
 	}
 	st := reportStateOf(sub)
-	target, ok := b.reportTarget(st)
+	target, ok := b.reportTarget(sub)
 	if !ok {
 		return
 	}
@@ -467,7 +467,7 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 		return
 	}
 	st := reportStateOf(sub)
-	target, ok := b.reportTarget(st)
+	target, ok := b.reportTarget(sub)
 	if !ok {
 		return
 	}
@@ -973,22 +973,45 @@ func (b *Bridge) releaseReportCounter(sessionID datatype.SessionID, counter data
 	}
 }
 
-// reportTarget is where one report of a subscription goes and the subject it is
-// judged by ([Bridge.reportSubject]); ok is false once the subscription ended, or
-// when it has no route.
-func (b *Bridge) reportTarget(st *reportState) (target subTarget, ok bool) {
-	if target, ok = st.current(); ok {
-		target.subject = b.reportSubject(target)
+// reportTarget is where one report of sub goes and the subject it is judged by
+// ([Bridge.reportSubject]); ok is false once sub ended, or when it has no route.
+//
+// A session that is not the subscriber's any more ends sub here, without a
+// message: nothing sent on it would reach the subscriber. sub is closed, not
+// terminated, as at the session's own close, so its stored record stays for the
+// re-establishment.
+func (b *Bridge) reportTarget(sub *subscription.Subscription) (target subTarget, ok bool) {
+	st := reportStateOf(sub)
+	for {
+		if target, ok = st.current(); !ok {
+			return target, false
+		}
+		if target.subject, ok = b.reportSubject(target); ok {
+			return target, true
+		}
+		// The session may have been superseded, and closed, since target was
+		// read: the reports go on with the newer one.
+		if !st.follow(sub) && !st.left(target.sessionID) {
+			break
+		}
 	}
-	return target, ok
+	if b.logger != nil {
+		b.logger.Debug("matter.subscribe.session_not_the_subscribers",
+			slog.Int("subscription_id", int(sub.ID)),
+			slog.Int("session_id", int(target.sessionID)))
+	}
+	if st.m != nil {
+		_ = st.m.Release(sub.ID) // ErrNotFound is fine: closed at the same moment
+	}
+	return subTarget{}, false
 }
 
 // reportSubject is the subject one report to target is read as: the one the
 // session it goes out on has at that moment, CASE Authenticated Tags included.
 // target.subject is the subscriber the subscription was made for, and the
-// session has to be its CASE session still: a session that is gone, or an id
-// that names another peer's session by now, has no subject here, and every
-// attribute and event is refused.
+// session has to be its session still, of the same kind, fabric and node: ok is
+// false for a session that is gone and for an id that names another session by
+// now.
 //
 // A subscription made over PASE keeps its subject: AddNOC puts the session onto
 // a fabric, and the commissioner's implicit Administer grant stays.
@@ -1002,16 +1025,18 @@ func (b *Bridge) reportTarget(st *reportState) (target subTarget, ok bool) {
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:890-895
 // at effbe2151: an update is read as the remote actor of the exchange it opens on
 // the subscription's session.
-func (b *Bridge) reportSubject(target subTarget) contract.Subject {
-	s := target.subject
-	if !s.IsPASE() {
-		s = b.describedSubject(target.sessionID, s.FabricFiltered, target.src)
-		if s.AuthMode != datatype.AuthModeCASE || s.Fabric != target.subject.Fabric || s.NodeID != target.subject.NodeID {
-			return contract.Subject{}
-		}
+func (b *Bridge) reportSubject(target subTarget) (s contract.Subject, ok bool) {
+	s = b.describedSubject(target.sessionID, target.subject.FabricFiltered, target.src)
+	switch subscriber := target.subject; {
+	case s.AuthMode != subscriber.AuthMode || !s.IsPeer():
+		return contract.Subject{}, false
+	case s.IsPASE():
+		s = subscriber
+	case s.Fabric != subscriber.Fabric || s.NodeID != subscriber.NodeID:
+		return contract.Subject{}, false
 	}
 	s.LargeMessage = routeCarriesLargeMessages(b.currentPeerAddr(target.sessionID, target.src))
-	return s
+	return s, true
 }
 
 // nextOutboundExchangeID allocates the exchange identifier of a

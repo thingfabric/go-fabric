@@ -142,6 +142,7 @@ func TestICDSeams(t *testing.T) {
 			b.plantTarget(2, subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
 			b.plantTarget(3, subTarget{sessionID: 8, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0x5678}})
 			b.plantTarget(4, subTarget{sessionID: 9, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x4444}})
+			b.undescribe(9) // a subscription whose session nobody knows
 			b.plantTarget(5, subTarget{subject: contract.Subject{AuthMode: datatype.AuthModePASE}})
 			got := b.ActiveSubscriptionSubjects(1)
 			if len(got) != 1 || got[0].NodeID != 0x1234 { // one per session, whichever subscription comes first

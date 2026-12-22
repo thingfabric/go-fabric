@@ -63,7 +63,7 @@ func (b *Bridge) SessionSuperseded(olderID, newerID datatype.SessionID) {
 	}
 	var moved int
 	for _, subID := range ids {
-		if sub, err := m.Get(subID); err == nil && reportStateOf(sub).follow(sub.CurrentSessionID()) {
+		if sub, err := m.Get(subID); err == nil && reportStateOf(sub).follow(sub) {
 			moved++
 		}
 	}
@@ -96,9 +96,10 @@ func (b *Bridge) sessionLive(sessionID datatype.SessionID) bool {
 
 // supersedingSubjectMatches reports whether newerID's fabric, subject
 // node and CASE Authenticated Tags are those of every subscription on olderID.
-// The session registry established newerID as a session of the same subject, but the hook names
-// both by id outside its lock: an id freed and allocated again in between
-// would name another subject's session, and nothing moves onto it.
+// The session registry established newerID as a session of the same subject,
+// but the hook names both by id outside its lock: an id freed and allocated
+// again in between would name another subject's session, and nothing moves onto
+// it.
 //
 // A newerID the session lookup still holds is judged on one read of its
 // descriptor ([SessionDescriptorResolver]): it takes nothing when it is a
