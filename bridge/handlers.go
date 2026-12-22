@@ -279,8 +279,8 @@ func randPBKDFRandom() [spake2.PBKDFRandomSize]byte {
 // malformed one and one whose point is not on the curve are errors that end
 // the pairing; the bridge answers with one failure report and counts a failed
 // attempt, as matter.js counts whatever ends a pairing before its session is
-// established (packages/protocol/src/session/pase/PaseServer.ts:179-181,
-// :102-103, :118-120 at effbe2151).
+// established (packages/protocol/src/session/pase/PaseServer.ts:179-181 at
+// effbe2151, PaseServer.ts:102-103 and PaseServer.ts:118-120).
 func (a *PaseAdapter) ProcessPake1(payload []byte) (reply mrp.HandshakeReply, err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -907,9 +907,10 @@ func (a *CaseAdapter) step(stage caseStage, payload []byte) (res stepResult, err
 // processSigma1 is [CaseAdapter.ProcessSigma1] with what this one call took.
 // The initiator's SessionParameters are the ones this Sigma1 states, and
 // only once the responder accepted it: a refused Sigma1's report is paced by
-// the defaults (matter.js
-// packages/protocol/src/session/case/CaseServer.ts:145-155, called at :181
-// and :246-247 at effbe2151).
+// the defaults, as in matter.js, whose #adoptPeerTimingParameters
+// (packages/protocol/src/session/case/CaseServer.ts:145-155 at effbe2151) runs
+// after the resume MIC verified (CaseServer.ts:181) and after the destination
+// id named a fabric (CaseServer.ts:246-247).
 func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
 	if a.handshakeEnded() {
 		// The router ended this adapter's handshake while the Sigma1 was
