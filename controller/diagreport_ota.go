@@ -49,6 +49,7 @@ const otaCutLimit = 10 * time.Second
 // goroutine.
 type otaRecorder struct {
 	c    *Controller
+	clk  Clock // the controller's clock, which bounds a cut; nil is the system clock
 	book *diagrecord.OTABook
 	// report cuts and keeps k's report ([Controller.updateReport]).
 	report func(ctx context.Context, k diagrecord.OTAKey) error
@@ -63,7 +64,7 @@ type otaRecorder struct {
 }
 
 func newOTARecorder(c *Controller) *otaRecorder {
-	rec := &otaRecorder{c: c, pending: map[diagrecord.OTAKey]bool{}}
+	rec := &otaRecorder{c: c, clk: c.clock, pending: map[diagrecord.OTAKey]bool{}}
 	rec.report = func(ctx context.Context, k diagrecord.OTAKey) error {
 		_, err := c.updateReport(ctx, k, nil, diagreport.TriggerUpdateEnded)
 		if err != nil && !errors.Is(err, diagreport.ErrNoRecord) {
@@ -155,7 +156,7 @@ func (rec *otaRecorder) cut(k diagrecord.OTAKey) {
 	go func() {
 		defer rec.wg.Done()
 		for {
-			ctx, cancel := clock.WithTimeout(rec.c.lifeValues(), rec.c.clock, otaCutLimit)
+			ctx, cancel := clock.WithTimeout(rec.c.lifeValues(), rec.clk, otaCutLimit)
 			_ = rec.report(ctx, k)
 			cancel()
 			rec.mu.Lock()

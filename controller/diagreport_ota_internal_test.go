@@ -94,7 +94,7 @@ func TestOTACutUnderControllerLifetime(t *testing.T) {
 func TestOTACutBoundOnTheConfiguredClock(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC))
-	rec := &otaRecorder{c: &Controller{clock: clk}, pending: map[diagrecord.OTAKey]bool{}}
+	rec := newOTARecorder(&Controller{clock: clk})
 	under := make(chan context.Context)
 	rec.report = func(ctx context.Context, _ diagrecord.OTAKey) error {
 		under <- ctx

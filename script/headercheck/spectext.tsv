@@ -3242,7 +3242,7 @@ controller/diagnostics_site_test.go	01722f2c5c35	0
 controller/diagreport.go	2dab4e26d6ef	0
 controller/diagreport_internal_test.go	d722de4f271b	0
 controller/diagreport_keep.go	77b680224822	0
-controller/diagreport_ota.go	cf1c805c2eb8	0
+controller/diagreport_ota.go	a9af23e6998f	0
 controller/diagreport_ota_internal_test.go	00d5c493d9c1	0
 controller/diagreport_reach.go	f663fe76c40d	0
 controller/diagreport_reach_internal_test.go	2982cdbf5c98	0
