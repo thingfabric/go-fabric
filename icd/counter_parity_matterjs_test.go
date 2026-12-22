@@ -84,3 +84,17 @@ func TestRandomInitialValue(t *testing.T) {
 		}
 	}
 }
+
+// TestCounterReserve: a caller takes values no one else gets, across the wrap
+// too, and the change callback hears nothing of it.
+func TestCounterReserve(t *testing.T) {
+	t.Parallel()
+	c := icd.NewCounter(0xFFFFFFFF - icd.BootBump - 1) // two steps before the wrap
+	c.OnChange(func(v uint32) { t.Errorf("reported %d", v) })
+	if first := c.Reserve(3); first != 0xFFFFFFFF || c.Value() != 1 {
+		t.Errorf("took from %#x and left %d, want 0xffffffff and 1", first, c.Value())
+	}
+	if first := c.Reserve(1); first != 2 {
+		t.Errorf("took %d, want 2", first)
+	}
+}

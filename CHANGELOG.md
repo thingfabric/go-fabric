@@ -14,6 +14,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Added
 
+- `icd`: `Counter.Reserve(n)` takes the next n values of the Check-In counter at once and leaves storing it to the caller.
 - `secure/mattercert`: `KeyUsageDigitalSignature`, and `DistinguishedName.Has`, `NodeID`, `FabricID`, `RCACID`, `ICACID` and `CASEAuthTags` over the attributes `DNNodeID` to `DNVVSID`.
 - `bridge`: `Bridge.AddForeignSession` and `Bridge.ServeRequest` with the ports `ForeignSession`, `ForeignExchange` and `ForeignSendOptions`: the requests on a session another stack of the node keeps are served by the bridge's server. `node` uses them; a host that composes `bridge` and `client/exchange` itself can.
 - `client/interaction`: `ServerConfig.Serve` hands the requests to a server of the role's own; nil keeps the package's handlers, which answer a SubscribeRequest InvalidAction as before.
@@ -182,6 +183,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `cluster/core`: the message that wakes an idle ICD is served with the ICDCounter the wake's Check-Ins use; the counter moved beside the request, so a read that woke the device answered the old or the new value by chance.
 - `cluster/core`: GroupKeyManagement's DataVersion stays when a KeySetWrite carries the key set as it is held or a Groupcast command leaves the GroupKeyMap as it was. IcdManagement reports RegisteredClients only when an entry moved — a RegisterClient that brings a new key alone advances the DataVersion, one that repeats the registration does neither — and advances its DataVersion with every step of the ICDCounter, so a read filtered by the old version gets the new counter. SetVIDVerificationStatement advances OperationalCredentials' DataVersion only when the vendor id, the statement or the VVSC moved.
 - `secure/mattercert`: `Decode` refuses, with `ErrMalformed`, a certificate without its issuer, notBefore, notAfter or subject, or whose basic constraints have no isCA, as matter.js and connectedhomeip do; a missing member was read as its zero value.
 - `controller/dcl`: an entry of an installed revocation set whose `issuer_name` is only whitespace names nobody, as in matter.js; its serials were revoked under every issuer of the authority. An entry without an `issuer_name` still counts for every issuer.

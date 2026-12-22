@@ -263,6 +263,10 @@ type ICDManagement struct {
 	mode    *icd.ModeState
 	backOff *icd.DoublingBackOff
 
+	// counterSave makes the writes of the counter one after the other
+	// (saveCounter). It is held across the store and taken before mu.
+	counterSave sync.Mutex
+
 	// mu guards the fields below it. It is never held across the store,
 	// the sender, a port or a callback.
 	mu      sync.Mutex
@@ -270,7 +274,7 @@ type ICDManagement struct {
 	// counterSaved is the last counter value the store took
 	// (saveCounter); a restart seeds the counter icd.BootBump past it, so
 	// a Check-In counter at most that far past it is never handed out
-	// again (coveredCheckIn).
+	// again (coverCounter).
 	counterSaved  uint32
 	clients       []icdClient                                 // registeredClients with icdKeys, in registration order
 	fabrics       map[datatype.FabricIndex]*icd.Registrations // fabric.icd, the operational view
@@ -495,11 +499,11 @@ func (s *ICDManagement) loadCounter(ctx context.Context) (*icd.Counter, error) {
 		seed = icd.RandomInitialValue()
 	}
 	counter := icd.NewCounter(seed)
-	if err := s.saveCounter(ctx, counter.Value()); err != nil {
+	if err := s.saveCounter(ctx, counter); err != nil {
 		return nil, err
 	}
-	counter.OnChange(func(v uint32) {
-		if err := s.saveCounter(context.WithoutCancel(ctx), v); err != nil {
+	counter.OnChange(func(uint32) {
+		if err := s.saveCounter(context.WithoutCancel(ctx), counter); err != nil {
 			s.logger.WarnContext(ctx, "icd.management.persist_counter", slog.Any("err", err))
 		}
 		// ICDCounter moved; its quality C keeps it out of the reports. A read
@@ -509,7 +513,13 @@ func (s *ICDManagement) loadCounter(ctx context.Context) (*icd.Counter, error) {
 	return counter, nil
 }
 
-func (s *ICDManagement) saveCounter(ctx context.Context, v uint32) error {
+// saveCounter stores the counter's value and notes it as counterSaved. One
+// call runs at a time and stores the value of its turn, so of two the store
+// keeps the later one.
+func (s *ICDManagement) saveCounter(ctx context.Context, counter *icd.Counter) error {
+	s.counterSave.Lock()
+	defer s.counterSave.Unlock()
+	v := counter.Value()
 	if st := s.cfg.Store; st != nil {
 		if err := st.SaveICDCounter(ctx, v); err != nil {
 			return fmt.Errorf("core: icd management: save counter: %w", err)
@@ -521,25 +531,19 @@ func (s *ICDManagement) saveCounter(ctx context.Context, v uint32) error {
 	return nil
 }
 
-// coveredCheckIn reports whether the counter's next Check-In value is
-// covered by the stored one: a restart seeds the counter at the stored
-// value plus icd.BootBump (icd.NewCounter, IcdManagementServer.ts:260-272),
-// so a value at most that far past it is never handed out again. One
-// further past it — the store refused the counter's writes while it ran
-// on — is stored first; a store that refuses that too sends no Check-In.
-func (s *ICDManagement) coveredCheckIn(ctx context.Context, counter *icd.Counter) bool {
-	next := counter.Value() + 1
-	s.mu.Lock()
-	saved := s.counterSaved
-	s.mu.Unlock()
-	if next-saved <= icd.BootBump { // uint32 arithmetic: the counter wraps (Core §4.6.3)
+// coverCounter stores the counter before a Check-In uses it and reports
+// whether every value up to last may be used: the store has them, or a restart
+// skips them, for it starts [icd.BootBump] past the stored value
+// (R2-P2-store-11).
+func (s *ICDManagement) coverCounter(ctx context.Context, counter *icd.Counter, last uint32) bool {
+	err := s.saveCounter(ctx, counter)
+	if err == nil {
 		return true
 	}
-	if err := s.saveCounter(ctx, next); err != nil {
-		s.logger.WarnContext(ctx, "icd.management.persist_counter", slog.Any("err", err))
-		return false
-	}
-	return true
+	s.logger.WarnContext(ctx, "icd.management.persist_counter", slog.Any("err", err))
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return last-s.counterSaved <= icd.BootBump // uint32 arithmetic: the counter wraps (Core §4.6.3)
 }
 
 // loadClients reads the persisted registrations and prunes the keys of
@@ -586,7 +590,7 @@ func (s *ICDManagement) loadClients(ctx context.Context) ([]icdClient, error) {
 
 // Stop is matter.js's goingOffline reaction (IcdManagementServer.ts:291, :345-347):
 // the mode machine stops without a transition. It waits for the Check-In
-// pass in flight; none starts after it (startCheckIns). Idempotent.
+// pass in flight; none starts after it (takeCheckIns). Idempotent.
 func (s *ICDManagement) Stop() {
 	s.mode.Stop()
 	s.mu.Lock()
@@ -780,62 +784,84 @@ func (c icdClient) registration() icd.Registration {
 	return icd.Registration{CheckInNodeID: c.checkInNodeID, MonitoredSubject: c.monitoredSubject, Key: c.key, ClientType: icd.ClientType(c.clientType)}
 }
 
-// activeEntered emits ActiveModeEntered and starts a Check-In pass
-// (IcdManagementServer.ts:287, :298).
+// activeEntered is a wake: the Check-Ins take their steps of the counter, the
+// host's observers hear of the active mode, which may be where it powers its
+// radio, and the Check-Ins go out.
 func (s *ICDManagement) activeEntered() {
+	send := s.takeCheckIns()
 	s.emit(ICDActiveModeEntered)
-	s.startCheckIns()
+	send()
 }
 
-// startCheckIns runs one Check-In pass in the background unless one is in
-// flight; the pass is counted work of the host (internal/inflight). A
-// stopped server starts none: the mode machine calls OnActiveEntered after
-// releasing its lock, so a wake decided before Stop can arrive after it.
-// started is read and the pass counted under mu, which Stop clears it
-// under before it waits, so no pass is added beside or after that wait
-// (review II, R2-C2-conc-1005).
-func (s *ICDManagement) startCheckIns() {
-	if !s.cfg.has(icddef.FeatureCheckInProtocolSupport) || !s.sending.CompareAndSwap(false, true) {
-		return
-	}
-	s.mu.Lock()
-	ctx := s.life
-	if ctx == nil || !s.started {
-		s.mu.Unlock()
-		s.sending.Store(false)
-		return
-	}
-	s.passes.Add(1)
-	s.mu.Unlock()
-	g := inflight.Of(s.clock)
-	g.Enter(inflight.ICDCheckIns)
-	go func() {
-		defer s.passes.Done()
-		defer g.Leave(inflight.ICDCheckIns)
-		defer s.sending.Store(false)
-		s.sendCheckIns(ctx)
-	}()
-}
-
-// sendCheckIns sends a Check-In to every Permanent registration a
-// subscription of its monitored subject does not cover, gated by the
-// per-client back-off; the counter goes out post-increment, so the first
-// Check-In carries an offset of at least 1 (Core §9.15.1, §9.16.5.3.2,
-// §4.6.3). A failed send is logged, never returned.
+// takeCheckIns takes the counter's steps for the Check-Ins of a wake
+// ([ICDManagement.dueCheckIns]) and returns what sends them, in the
+// background; while a pass is still sending, a wake has none. So the message
+// that woke the device is served with the new ICDCounter: connectedhomeip wakes, and advances
+// the counter, before it hands the message on
+// (src/messaging/ExchangeContext.cpp:600, :624 and
+// src/app/icd/server/ICDManager.cpp:716-728, :551-554, :227-235 at 043d5633),
+// matter.js as the message's activity begins
+// (packages/node/src/node/server/InteractionServer.ts:259,
+// packages/node/src/behaviors/icd-management/IcdManagementServer.ts:300-304,
+// :404-439 at effbe2151). The store and the network are the pass's: the wake
+// runs on the receive path.
 //
-// Mirrors matter.js IcdManagementServer.ts:404-445 (#sendCheckIns).
-func (s *ICDManagement) sendCheckIns(ctx context.Context) {
+// The pass is counted work of the host (internal/inflight), from where it
+// begins to send: a stopped server starts none, whether a wake decided before
+// Stop arrives after it or the host stops the node as it hears of the wake.
+// started is read and the pass counted under mu, under which Stop clears it
+// before it waits (review II, R2-C2-conc-1005).
+func (s *ICDManagement) takeCheckIns() (sendAll func()) {
+	none := func() {}
+	if !s.cfg.has(icddef.FeatureCheckInProtocolSupport) || !s.sending.CompareAndSwap(false, true) {
+		return none
+	}
 	s.mu.Lock()
-	send, subjects, counter := s.send, s.subjects, s.counter
+	send, counter, started := s.send, s.counter, s.started
+	s.mu.Unlock()
+	var due []icd.CheckInRequest
+	if started && send != nil && counter != nil {
+		due = s.dueCheckIns(counter)
+	}
+	if len(due) == 0 {
+		s.sending.Store(false)
+		return none
+	}
+	return func() {
+		s.mu.Lock()
+		if !s.started {
+			s.mu.Unlock()
+			s.sending.Store(false)
+			return
+		}
+		ctx := s.life
+		s.passes.Add(1)
+		s.mu.Unlock()
+		g := inflight.Of(s.clock)
+		g.Enter(inflight.ICDCheckIns)
+		go func() {
+			defer s.passes.Done()
+			defer g.Leave(inflight.ICDCheckIns)
+			defer s.sending.Store(false)
+			s.sendCheckIns(ctx, send, counter, due)
+		}()
+	}
+}
+
+// dueCheckIns is the Check-Ins of a wake: one for each Permanent registration
+// whose monitored subject has no active subscription and whose back-off lets
+// it, each with a step of the counter, taken here at once. It neither stores
+// nor sends.
+func (s *ICDManagement) dueCheckIns(counter *icd.Counter) []icd.CheckInRequest {
+	s.mu.Lock()
+	subjects := s.subjects
 	fabrics := slices.Sorted(maps.Keys(s.fabrics))
 	views := make([]*icd.Registrations, len(fabrics))
 	for i, f := range fabrics {
 		views[i] = s.fabrics[f]
 	}
 	s.mu.Unlock()
-	if send == nil || counter == nil {
-		return
-	}
+	var due []icd.CheckInRequest
 	for i, fabricIndex := range fabrics {
 		var subs []icd.SubscriptionSubject
 		if subjects != nil {
@@ -846,35 +872,48 @@ func (s *ICDManagement) sendCheckIns(ctx context.Context) {
 				continue
 			}
 			key := icd.ClientKey{FabricIndex: fabricIndex, CheckInNodeID: reg.CheckInNodeID}
-			if icd.MonitoredSubjectCovered(reg.MonitoredSubject, subs) {
-				s.backOff.RecordAnswered(key)
-				continue
-			}
-			if !s.backOff.ShouldSend(key) {
-				continue
-			}
-			if ctx.Err() != nil {
-				return // stopped: not even the counter is written (R2-C2-conc-1005)
-			}
-			if !s.coveredCheckIn(ctx, counter) {
-				return
-			}
-			s.backOff.RecordSent(key)
-			if ctx.Err() != nil {
-				return
-			}
-			ok, err := send(ctx, icd.CheckInRequest{
-				FabricIndex: fabricIndex, PeerNodeID: reg.CheckInNodeID, Key: reg.Key,
-				Counter: counter.Increment(), ActiveModeThreshold: s.cfg.ActiveModeThreshold,
-			})
 			switch {
-			case err != nil:
-				s.logger.WarnContext(ctx, "icd.management.checkin_failed", slog.Uint64("fabric_index", uint64(fabricIndex)),
-					slog.Uint64("node_id", uint64(reg.CheckInNodeID)), slog.Any("err", err))
-			case !ok:
-				s.logger.DebugContext(ctx, "icd.management.checkin_not_sent", slog.Uint64("fabric_index", uint64(fabricIndex)),
-					slog.Uint64("node_id", uint64(reg.CheckInNodeID)))
+			case icd.MonitoredSubjectCovered(reg.MonitoredSubject, subs):
+				s.backOff.RecordAnswered(key)
+			case s.backOff.ShouldSend(key):
+				s.backOff.RecordSent(key)
+				due = append(due, icd.CheckInRequest{
+					FabricIndex: fabricIndex, PeerNodeID: reg.CheckInNodeID, Key: reg.Key, ActiveModeThreshold: s.cfg.ActiveModeThreshold,
+				})
 			}
+		}
+	}
+	if len(due) == 0 {
+		return nil
+	}
+	first := counter.Reserve(uint32(len(due))) //nolint:gosec // a registration each
+	for i := range due {
+		due[i].Counter = first + uint32(i) //nolint:gosec // as above
+	}
+	s.dataVersion.Bump()
+	return due
+}
+
+// sendCheckIns sends the Check-Ins of due once their counters are safe to use
+// ([ICDManagement.coverCounter]); otherwise none goes out, and the steps they
+// took are left unused. A failed send is logged, never returned. A stopped
+// server sends nothing more and writes no counter (R2-C2-conc-1005).
+func (s *ICDManagement) sendCheckIns(ctx context.Context, send func(context.Context, icd.CheckInRequest) (bool, error), counter *icd.Counter, due []icd.CheckInRequest) {
+	if ctx.Err() != nil || !s.coverCounter(ctx, counter, due[len(due)-1].Counter) {
+		return
+	}
+	for _, req := range due {
+		if ctx.Err() != nil {
+			return
+		}
+		ok, err := send(ctx, req)
+		switch {
+		case err != nil:
+			s.logger.WarnContext(ctx, "icd.management.checkin_failed", slog.Uint64("fabric_index", uint64(req.FabricIndex)),
+				slog.Uint64("node_id", uint64(req.PeerNodeID)), slog.Any("err", err))
+		case !ok:
+			s.logger.DebugContext(ctx, "icd.management.checkin_not_sent", slog.Uint64("fabric_index", uint64(req.FabricIndex)),
+				slog.Uint64("node_id", uint64(req.PeerNodeID)))
 		}
 	}
 }
