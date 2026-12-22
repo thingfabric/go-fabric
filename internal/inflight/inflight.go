@@ -37,6 +37,11 @@ const (
 	// UDPDatagrams: a datagram read from the host's socket until the
 	// listener's handler for it returned (or the listener dropped it).
 	UDPDatagrams = "udp.datagrams"
+	// ConnMessages: a Matter message a connection without a socket of the
+	// site's network delivered to the bridge (BTP), until the bridge's
+	// handler for it returned or it was dropped: what UDPDatagrams is to a
+	// datagram.
+	ConnMessages = "conn.messages"
 	// ExchangeDelivered: a message an exchange queued for its reader, or
 	// handed to it, until the reader's next call on the exchange (the
 	// next Next, a Send, Close) or the exchange's end.
