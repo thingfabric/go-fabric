@@ -175,6 +175,7 @@ internal/serverlife/
 internal/sessionseam/
 internal/sessionturn/
 internal/specbase/
+internal/storeseam/
 internal/subscriptionseam/
 internal/surfaceseam/
 internal/tracing/

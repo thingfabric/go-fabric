@@ -4500,7 +4500,7 @@ internal/chiptool/harness_test.go	3275bfff11e3	0
 internal/chiptool/image/Dockerfile	d186f5aa3c1a	0
 internal/chiptool/image_pin_test.go	4b7dae420021	0
 internal/chiptool/interactive_test.go	93fccf770db4	0
-internal/chiptool/long-exercised-paths.txt	8ecd46c8c087	0
+internal/chiptool/long-exercised-paths.txt	f8d6405a8dbf	0
 internal/chiptool/matterjs_cert_cases_test.go	87349605933c	0
 internal/chiptool/matterjs_test.go	256c2f3a68cf	0
 internal/chiptool/notported_test.go	46b18d8e81a1	0
