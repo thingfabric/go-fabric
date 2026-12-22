@@ -14,8 +14,8 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 | Checked at their own `at <sha>`, the pin | 6753 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 46 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 655 |
-| Drift-checked (the sentence names a name the file contains) | 6229 |
-| Hard-checked only | 7579 |
+| Drift-checked (the sentence names a name the file contains) | 6230 |
+| Hard-checked only | 7578 |
 | **Hard errors** | 0 |
 | **Drift** | 139 |
 
@@ -41,12 +41,12 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 | … with a hard error at the commit it was checked at | 1 |
 | A bare line part after a .ts citation or after no file (read by paragraph, below) | 3476 |
 | A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 3343 |
-| … naming a commit that is no matter.js commit | 1505 |
-| … at a commit other than the harness commit `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT) | 38 |
+| … naming a commit that is no matter.js commit | 1503 |
+| … at a commit other than the harness commit `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT) | 35 |
 
 | chip commit | chip citations |
 |---|---|
-| `6170af84` | 36 |
+| `6170af84` | 33 |
 | `645b267a` | 1 |
 | `6feac778f196483b6355d35fc529f183b293b71f` | 1 |
 
@@ -71,11 +71,11 @@ Resolved in `CHIP_ROOT` at `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT); hard er
 |---|---|
 | Bound by the file, dropped: no file of the tree, nor named in a chip sentence of the Go file, at no chip commit of the Go file | 60 |
 | Named in a chip sentence, dropped: a file of this repository, none of the tree | 18 |
-| Not checked: naming another chip commit | 38 |
-| Checked at the harness commit | 3305 |
-| … resolved: exact path | 973 |
+| Not checked: naming another chip commit | 35 |
+| Checked at the harness commit | 3308 |
+| … resolved: exact path | 974 |
 | … resolved: unique suffix | 96 |
-| … resolved: unique basename | 2116 |
+| … resolved: unique basename | 2118 |
 | … resolved: a name the Go file or its package defines | 0 |
 | … resolved: named in full elsewhere in the Go file | 95 |
 | … naming no line (resolution only) | 603 |

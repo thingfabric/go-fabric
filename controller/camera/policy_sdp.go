@@ -225,9 +225,9 @@ func (r fmtpReading) statedNumber() ceiling {
 // packages/ws-controller/src/camera/sdpConstraints.ts:131 at 0bd06f2.
 const maxBitRateParameter = "max-br"
 
-// codecFmtpParameters say under which names a codec's fmtp has its limits, and
-// by what each is multiplied to give pixels or frames per second (RFC 6184
-// §8.1, RFC 7798 §7.1).
+// codecFmtpParameters say under which names a codec's fmtp has its limits (RFC
+// 6184 §8.1, RFC 7798 §7.1), and by what each is multiplied to give pixels or
+// frames per second.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:133-144
 // at 0bd06f2.
