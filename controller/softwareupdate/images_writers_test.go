@@ -13,8 +13,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"thingfabric.dev/go-fabric/dcl"
 )
 
 // TestImagesOneWriterPerName (review II, R2-P6-conc-1901, carried
@@ -31,8 +29,8 @@ func TestImagesOneWriterPerName(t *testing.T) {
 	img := createOtaImage(t, 0xfff1, 0x8000, 3)
 	sum := sha256.Sum256(img)
 	info := ledgerUpdate("https://example.invalid/ota.bin", 0xfff1, 0x8000, 3, len(img), 7)
-	info.ledger.OTAChecksum = base64.StdEncoding.EncodeToString(sum[:])
-	info.ledger.OTAChecksumType = 1
+	info.record.OTAChecksum = base64.StdEncoding.EncodeToString(sum[:])
+	info.record.OTAChecksumType = 1
 
 	backends := map[string]func() Blobs{
 		"streamed": func() Blobs { return &streamAndPutBlobs{} },
@@ -55,7 +53,7 @@ func TestImagesOneWriterPerName(t *testing.T) {
 				imgs := NewImages(ImagesConfig{Blobs: backend(), Ledger: hostLedger(0), Logger: quietLog()})
 				var calls atomic.Int32
 				entered, release := make(chan struct{}), make(chan struct{})
-				imgs.download = func(_ context.Context, _ dcl.SoftwareVersion, w io.Writer) error {
+				imgs.fetch = func(_ context.Context, _ UpdateInfo, w io.Writer) error {
 					if calls.Add(1) == 1 { // the first writer: other bytes, late
 						close(entered)
 						<-release
@@ -64,13 +62,6 @@ func TestImagesOneWriterPerName(t *testing.T) {
 					}
 					_, err := w.Write(img)
 					return err
-				}
-				waiting := make(chan struct{}, 1)
-				imgs.names.waited = func(string) {
-					select {
-					case waiting <- struct{}{}:
-					default:
-					}
 				}
 				firstErr := make(chan error, 1)
 				go func() {
@@ -83,6 +74,7 @@ func TestImagesOneWriterPerName(t *testing.T) {
 					err  error
 				}
 				secondDone := make(chan result, 1)
+				waiting := contended(t.Context(), &imgs.names, "fff1.8000.prod.3")
 				go func() {
 					name, err := second(imgs)
 					secondDone <- result{name, err}
@@ -112,6 +104,30 @@ func TestImagesOneWriterPerName(t *testing.T) {
 			})
 		}
 	}
+}
+
+// contended closes the returned channel once a second writer of the name
+// has come for its lock.
+func contended(ctx context.Context, n *nameLocks, name string) <-chan struct{} {
+	out := make(chan struct{})
+	users := func() int {
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		if l := n.locks[name]; l != nil {
+			return l.users
+		}
+		return 0
+	}
+	go func() {
+		for users() < 2 {
+			if ctx.Err() != nil {
+				return
+			}
+			time.Sleep(time.Millisecond)
+		}
+		close(out)
+	}()
+	return out
 }
 
 // streamAndPutBlobs is a BlobStreamer that also takes and returns whole
@@ -159,9 +175,9 @@ func TestImagesWriteNeedsTheRecordRemoved(t *testing.T) {
 	img := createOtaImage(t, 0xfff1, 0x8000, 3)
 	sum := sha256.Sum256(img)
 	info := ledgerUpdate("https://example.invalid/ota.bin", 0xfff1, 0x8000, 3, len(img), 7)
-	info.ledger.OTAChecksum = base64.StdEncoding.EncodeToString(sum[:])
-	info.ledger.OTAChecksumType = 1
-	name := fileName(0xfff1, 0x8000, ModeProd, 3)
+	info.record.OTAChecksum = base64.StdEncoding.EncodeToString(sum[:])
+	info.record.OTAChecksumType = 1
+	name := "fff1.8000.prod.3"
 
 	t.Run("Store", func(t *testing.T) {
 		t.Parallel()
@@ -178,7 +194,7 @@ func TestImagesWriteNeedsTheRecordRemoved(t *testing.T) {
 		t.Parallel()
 		b := &failOriginDelete{}
 		imgs := NewImages(ImagesConfig{Blobs: b, Ledger: hostLedger(0), Logger: quietLog()})
-		imgs.download = func(_ context.Context, _ dcl.SoftwareVersion, w io.Writer) error {
+		imgs.fetch = func(_ context.Context, _ UpdateInfo, w io.Writer) error {
 			_, err := w.Write(img)
 			return err
 		}
@@ -199,11 +215,11 @@ func TestImagesWriterWaitHonoursTheContext(t *testing.T) {
 	img := createOtaImage(t, 0xfff1, 0x8000, 3)
 	sum := sha256.Sum256(img)
 	info := ledgerUpdate("https://example.invalid/ota.bin", 0xfff1, 0x8000, 3, len(img), 7)
-	info.ledger.OTAChecksum = base64.StdEncoding.EncodeToString(sum[:])
-	info.ledger.OTAChecksumType = 1
+	info.record.OTAChecksum = base64.StdEncoding.EncodeToString(sum[:])
+	info.record.OTAChecksumType = 1
 	imgs := NewImages(ImagesConfig{Blobs: &streamAndPutBlobs{}, Ledger: hostLedger(0), Logger: quietLog()})
 	entered, release := make(chan struct{}), make(chan struct{})
-	imgs.download = func(_ context.Context, _ dcl.SoftwareVersion, w io.Writer) error {
+	imgs.fetch = func(_ context.Context, _ UpdateInfo, w io.Writer) error {
 		close(entered)
 		<-release
 		_, err := w.Write(img)

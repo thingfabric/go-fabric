@@ -101,8 +101,8 @@ func ledgerUpdate(url string, vid datatype.VendorID, pid uint16, version uint32,
 		MinApplicableSoftwareVersion: version - 1, MaxApplicableSoftwareVersion: version - 1, SpecificationVersion: spec,
 	}
 	return UpdateInfo{
-		VendorID: uint16(vid), ProductID: pid, SoftwareVersion: version, SoftwareVersionString: v.SoftwareVersionString,
-		MinApplicable: version - 1, MaxApplicable: version - 1, SpecificationVersion: spec, Source: dcl.SourceProduction, ledger: &v,
+		VendorID: vid, ProductID: pid, SoftwareVersion: version, SoftwareVersionString: v.SoftwareVersionString,
+		MinApplicable: version - 1, MaxApplicable: version - 1, SpecificationVersion: spec, Source: dcl.SourceProduction, record: &imageRecord{SoftwareVersion: v},
 	}
 }
 
@@ -241,7 +241,6 @@ func TestImagesDeleteParity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	vendor, product := datatype.VendorID(0xfff1), uint16(0x8000)
-	yes := true
 	remainingIs8001 := func(t *testing.T, imgs *Images) {
 		t.Helper()
 		if r := imgs.Find(ctx, FindOptions{}); len(r) != 1 || r[0].ProductID != 0x8001 {
@@ -253,7 +252,7 @@ func TestImagesDeleteParity(t *testing.T) {
 	t.Run("deletes specific product file", func(t *testing.T) {
 		t.Parallel()
 		imgs, _, _ := deleteFixture(t)
-		if _, err := imgs.Delete(ctx, DeleteOptions{VendorID: &vendor, ProductID: &product, IsProduction: &yes}); err != nil {
+		if _, err := imgs.Delete(ctx, DeleteOptions{Products: OneProduct(vendor, product), Modes: ModesOf(ModeProd)}); err != nil {
 			t.Fatal(err)
 		}
 		remainingIs8001(t, imgs)
@@ -263,7 +262,7 @@ func TestImagesDeleteParity(t *testing.T) {
 	t.Run("deletes all files for a vendor", func(t *testing.T) {
 		t.Parallel()
 		imgs, _, _ := deleteFixture(t)
-		if n, err := imgs.Delete(ctx, DeleteOptions{VendorID: &vendor, IsProduction: &yes}); err != nil || n != 2 {
+		if n, err := imgs.Delete(ctx, DeleteOptions{Products: VendorProducts(vendor), Modes: ModesOf(ModeProd)}); err != nil || n != 2 {
 			t.Fatalf("Delete = %d, %v, want 2", n, err)
 		}
 		if r := imgs.Find(ctx, FindOptions{}); len(r) != 0 {
@@ -294,7 +293,7 @@ func TestImagesDeleteParity(t *testing.T) {
 		t.Parallel()
 		imgs, _, _ := deleteFixture(t)
 		other := uint16(0x9999)
-		if n, err := imgs.Delete(ctx, DeleteOptions{VendorID: &vendor, ProductID: &other, IsProduction: &yes}); err != nil || n != 0 {
+		if n, err := imgs.Delete(ctx, DeleteOptions{Products: OneProduct(vendor, other), Modes: ModesOf(ModeProd)}); err != nil || n != 0 {
 			t.Fatalf("Delete = %d, %v, want 0", n, err)
 		}
 	})
@@ -318,7 +317,7 @@ func TestImagesDeleteParity(t *testing.T) {
 		if r := imgs.Find(ctx, FindOptions{}); len(r) != 3 {
 			t.Fatalf("stored %v, want 3", filenames(r))
 		}
-		if n, err := imgs.Delete(ctx, DeleteOptions{VendorID: &vendor, ProductID: &product, Mode: ModeProd}); err != nil || n != 2 {
+		if n, err := imgs.Delete(ctx, DeleteOptions{Products: OneProduct(vendor, product), Modes: ModesOf(ModeProd)}); err != nil || n != 2 {
 			t.Fatalf("Delete = %d, %v, want 2", n, err)
 		}
 		remainingIs8001(t, imgs)
@@ -330,10 +329,10 @@ func TestImagesDeleteParity(t *testing.T) {
 	t.Run("refuses a pattern without a vendor and narrows by product without a mode", func(t *testing.T) {
 		t.Parallel()
 		imgs, _, _ := deleteFixture(t)
-		if _, err := imgs.Delete(ctx, DeleteOptions{ProductID: &product}); !errors.Is(err, ErrOTA) {
+		if _, err := imgs.Delete(ctx, DeleteOptions{Modes: ModesOf(ModeProd)}); !errors.Is(err, ErrOTA) {
 			t.Fatalf("Delete without vendor = %v", err)
 		}
-		if n, err := imgs.Delete(ctx, DeleteOptions{VendorID: &vendor, ProductID: &product}); err != nil || n != 1 {
+		if n, err := imgs.Delete(ctx, DeleteOptions{Products: OneProduct(vendor, product)}); err != nil || n != 1 {
 			t.Fatalf("Delete = %d, %v, want 1", n, err)
 		}
 		remainingIs8001(t, imgs)
@@ -394,7 +393,7 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 	}
 	entry := func(t *testing.T, imgs *Images) StoredImage {
 		t.Helper()
-		found := imgs.Find(ctx, FindOptions{VendorID: &vendor, ProductID: &product})
+		found := imgs.Find(ctx, FindOptions{Products: OneProduct(vendor, product)})
 		if len(found) != 1 {
 			t.Fatalf("found %v, want one image", filenames(found))
 		}
@@ -410,8 +409,7 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		if got := entry(t, imgs).SpecificationVersion; got != 0x01040200 {
 			t.Fatalf("specification version %#x", got)
 		}
-		yes := true
-		u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true, IsProduction: &yes}))
+		u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{Stored: StoredModes(), Ledgers: ProductionLedger}))
 		if !ok || u.SoftwareVersion != 3 || u.SpecificationVersion != 0x01040200 {
 			t.Fatalf("update %+v (%v)", u, ok)
 		}
@@ -485,9 +483,9 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		imgs := onlineImages(b)
 		mustDownload(t, imgs, info, true)
 		broken := info
-		v := *info.ledger
+		v := info.record.SoftwareVersion
 		v.OTAURL = f.url("/broken.bin")
-		broken.ledger = &v
+		broken.record = &imageRecord{SoftwareVersion: v}
 		if _, err := imgs.DownloadUpdate(ctx, broken, true); !errors.Is(err, ErrOTA) {
 			t.Fatalf("DownloadUpdate of a missing image = %v", err)
 		}
@@ -521,7 +519,7 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		b := &MemoryBlobs{}
 		imgs := onlineImages(b)
 		mustDownload(t, imgs, info, true)
-		if n, err := imgs.Delete(ctx, DeleteOptions{VendorID: &vendor, ProductID: &product, Mode: ModeProd}); err != nil || n != 1 {
+		if n, err := imgs.Delete(ctx, DeleteOptions{Products: OneProduct(vendor, product), Modes: ModesOf(ModeProd)}); err != nil || n != 1 {
 			t.Fatalf("Delete = %d, %v", n, err)
 		}
 		if hasBlob(t, b, meta) {
@@ -536,7 +534,7 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		b := &MemoryBlobs{}
 		imgs := onlineImages(b)
 		mustDownload(t, imgs, info, true)
-		if n, err := imgs.Delete(ctx, DeleteOptions{VendorID: &vendor}); err != nil || n != 1 {
+		if n, err := imgs.Delete(ctx, DeleteOptions{Products: VendorProducts(vendor)}); err != nil || n != 1 {
 			t.Fatalf("Delete = %d, %v", n, err)
 		}
 		if hasBlob(t, b, meta) {
@@ -614,12 +612,12 @@ func TestImagesOfflineParity(t *testing.T) {
 		return imgs, info
 	}
 	storedNames := func(imgs *Images) []string {
-		return filenames(imgs.Find(ctx, FindOptions{VendorID: &vendor, ProductID: &product}))
+		return filenames(imgs.Find(ctx, FindOptions{Products: OneProduct(vendor, product)}))
 	}
 	badChecksum := func(info UpdateInfo) UpdateInfo {
-		v := *info.ledger
+		v := info.record.SoftwareVersion
 		v.OTAChecksum, v.OTAChecksumType = "x", 99
-		info.ledger = &v
+		info.record = &imageRecord{SoftwareVersion: v}
 		return info
 	}
 
@@ -628,7 +626,7 @@ func TestImagesOfflineParity(t *testing.T) {
 		t.Parallel()
 		f := newFetchMock(t)
 		imgs, _ := storedV3(t, f, nil, true)
-		u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true}))
+		u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{Stored: StoredModes(ModeTest, ModeLocal)}))
 		if !ok || u.SoftwareVersion != 3 || u.Source != dcl.SourceProduction {
 			t.Fatalf("stored update %+v (%v)", u, ok)
 		}
@@ -802,7 +800,7 @@ func TestImagesOfflineParity(t *testing.T) {
 		if name := mustDownload(t, imgs, info, false); name != "fff1.8000.local.3" {
 			t.Fatalf("designator %q", name)
 		}
-		if got := imgs.Find(ctx, FindOptions{Mode: ModeLocal}); len(got) != 1 || got[0].SpecificationVersion != 0x01060100 {
+		if got := imgs.Find(ctx, FindOptions{Modes: ModesOf(ModeLocal)}); len(got) != 1 || got[0].SpecificationVersion != 0x01060100 {
 			t.Fatalf("stored %+v", got)
 		}
 	})

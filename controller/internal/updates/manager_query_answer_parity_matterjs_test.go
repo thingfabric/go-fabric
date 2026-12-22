@@ -428,7 +428,7 @@ func TestManagerLocalImageOverTheLedgerParity(t *testing.T) {
 // nothing.
 func ledgerFinds(t *testing.T, r *managerRig) uint32 {
 	t.Helper()
-	info, err := r.m.cfg.Images.CheckForUpdate(context.Background(), 0xFFF1, 0x8001, 0, softwareupdate.CheckOptions{IncludeStored: true, StoredModes: r.m.storedModes()})
+	info, err := r.m.cfg.Images.CheckForUpdate(context.Background(), 0xFFF1, 0x8001, 0, softwareupdate.CheckOptions{Stored: r.m.storedModes()})
 	if err != nil {
 		t.Fatal(err)
 	}
