@@ -136,6 +136,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - LevelControl's reaction to an On/Off change no longer waits for the transition engine while the On/Off cluster holds its queue, which could deadlock against a step that switches the device off; it cancels only what ran when the Off arrived, and the skip of a level command's own switch no longer skips a change in the other direction.
 - mDNS: a late wait timer of a completed truncated query no longer answers the same querier's next truncated query from its first part.
 - BDX: a failed or cancelled transfer no longer writes its byte counts into the `*Error` passed to `Messenger.Cancel`; they go on a copy that still matches it under `errors.Is`.
+- `cluster/camera`: a write of the SelectedChime the server already holds answers NOT_FOUND once that sound is no longer installed, as connectedhomeip checks it; it answered SUCCESS. `Chime` keeps SelectedChime and Enabled only as served attributes, so a set the server refuses cannot leave `SelectedChime()` ahead of the attribute.
 
 ## [0.45.0] — 2026-12-19
 
