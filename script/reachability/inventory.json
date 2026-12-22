@@ -331,9 +331,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29547,
+    "total_exported": 29548,
     "reachable": 22748,
-    "whitelisted": 6780,
+    "whitelisted": 6781,
     "unreachable": 19
   },
   "by_package": [
@@ -22376,6 +22376,13 @@
     },
     {
       "package": "controller",
+      "identifier": "Armer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/export_ota_test.go",
+      "line": 22
+    },
+    {
+      "package": "controller",
       "identifier": "ArmerObserver",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/export_ota_test.go",
@@ -22386,7 +22393,7 @@
       "identifier": "ArmerSessionOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_ota_test.go",
-      "line": 22
+      "line": 25
     },
     {
       "package": "controller",
@@ -22561,7 +22568,7 @@
       "identifier": "HoldBDXReceive",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_ota_test.go",
-      "line": 41
+      "line": 44
     },
     {
       "package": "controller",
@@ -22652,7 +22659,7 @@
       "identifier": "OTAProviderDone",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_ota_test.go",
-      "line": 52
+      "line": 55
     },
     {
       "package": "controller",
@@ -22701,7 +22708,7 @@
       "identifier": "PeerSessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_ota_test.go",
-      "line": 31
+      "line": 34
     },
     {
       "package": "controller",
@@ -22750,7 +22757,7 @@
       "identifier": "ServedRequestsBlocked",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_ota_test.go",
-      "line": 62
+      "line": 65
     },
     {
       "package": "controller",
@@ -23128,7 +23135,7 @@
       "identifier": "UpdateManager",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_ota_test.go",
-      "line": 66
+      "line": 69
     },
     {
       "package": "controller",
