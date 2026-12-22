@@ -34,7 +34,7 @@
 //
 // A proxy forwards advertisements, and answers GATT requests, to one API
 // client: the last one that subscribed to its advertisements
-// (bluetooth_proxy.cpp:740-765, "the newest subscriber wins"). Home
+// (bluetooth_proxy.cpp:740-765), whoever had it before. Home
 // Assistant's Bluetooth integration is usually that client. Subscribing
 // therefore takes the proxy away from Home Assistant for as long as this
 // central scans or holds a connection, and Home Assistant takes it back when
