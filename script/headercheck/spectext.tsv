@@ -26,7 +26,7 @@
 AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	82ee8ebce5d1	0
+CHANGELOG.md	a96c9eba29a6	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
@@ -248,14 +248,13 @@ bridge/change_wiring.go	3a8ecd579275	0
 bridge/change_wiring_access_test.go	7eacac6572f8	0
 bridge/change_wiring_test.go	6d0b04498982	0
 bridge/chunk_limits_test.go	d0b323154fa4	0
-bridge/chunk_send.go	09fb924ebc6f	0
+bridge/chunk_send.go	b7fd8940f34e	0
 bridge/chunk_timeout_test.go	a051ded4cf9f	0
 bridge/chunk_wait_bound_test.go	25b10e5f6b1b	0
 bridge/chunk_wait_share_test.go	9f090119a3cd	0
 bridge/chunk_waits.go	f0509b453a42	0
 bridge/cmdsignal.go	50cc37268f87	0
 bridge/cmdsignal_test.go	c5d54267ff1d	0
-bridge/codec.go	217c59538fc4	0
 bridge/colorcontrol_fields_e2e_test.go	ad1e06477441	0
 bridge/colorcontrol_parity_matterjs_test.go	0c30c84fdf00	0
 bridge/commissioned_window_test.go	d2abedeab7f6	0
@@ -299,7 +298,7 @@ bridge/diag_session_fabric.go	d0d5b1e45ce8	0
 bridge/diag_session_fabric_test.go	0a7df399c394	0
 bridge/diagsecret.go	6187c21f232b	0
 bridge/dormant_wiring_test.go	8360705c9e06	0
-bridge/element_qualities.go	9b53bddaf27e	0
+bridge/element_qualities.go	de6919767fff	0
 bridge/empty_snapshotter_test.go	ca92aff51709	0
 bridge/encodable_slice_test.go	b9790cbf3608	0
 bridge/energy_measured_event_test.go	66b9236d84c0	0
@@ -341,8 +340,8 @@ bridge/flush_chunked_test.go	cbb5592e96ab	0
 bridge/flush_refused_parity_matterjs_test.go	3f1e2b920536	0
 bridge/flush_untracked_test.go	d7f368059b90	0
 bridge/flush_wait_test.go	3986545bd9ff	0
-bridge/foreign_session.go	73ad4eea96dd	0
-bridge/foreign_session_test.go	14c53dba29b1	0
+bridge/foreign_session.go	3c4cf610d262	0
+bridge/foreign_session_test.go	9badcb50aad4	0
 bridge/frame.go	aaf4bdbe05ec	0
 bridge/fuzz_fan_fields_test.go	1e76462c3a7f	0
 bridge/fuzz_groupcast_fields_test.go	fb3167c51c4f	0
@@ -503,7 +502,7 @@ bridge/reassemble_quiesce_test.go	53ded8077dcd	0
 bridge/reassemble_removed_endpoint_parity_matterjs_test.go	1077a99460ac	0
 bridge/receive.go	88479c88744f	0
 bridge/receive_awaits_ack_test.go	290980678a31	0
-bridge/receive_dispatch.go	0b5ccc8c48c0	0
+bridge/receive_dispatch.go	e73ce1874999	0
 bridge/receive_incorrect_ack_test.go	b2b4b5dea9c9	0
 bridge/receive_route_replay_test.go	eac2175319f3	0
 bridge/receive_test.go	2971ccd9c1f8	0
@@ -895,11 +894,10 @@ client/interaction/report_interruption_parity_matterjs_test.go	25f1224b7591	0
 client/interaction/retries_bound_internal_test.go	29a5438ed082	0
 client/interaction/scripted_test.go	71672b1266cd	0
 client/interaction/served_internal_test.go	20723b63c79f	0
-client/interaction/server.go	8c47778252f0	0
-client/interaction/server_dispatch_test.go	c3ba44ecc8a8	0
+client/interaction/server.go	d0fc38064780	0
 client/interaction/server_encode_failure_test.go	6f8ff2a13ec6	0
 client/interaction/server_large_message_parity_matterjs_test.go	29071b607c4a	0
-client/interaction/server_test.go	77adff34a6d1	0
+client/interaction/server_test.go	c7c4a2bf2716	0
 client/interaction/subscribe.go	e9daf270abed	0
 client/interaction/subscribe_request_parity_matterjs_test.go	d7fae9da71a8	0
 client/interaction/subscribe_test.go	c1b3e633fc9b	0
@@ -3768,7 +3766,7 @@ docs/adr/0028-site-paces-by-counted-work.md	d44929fe7759	0
 docs/adr/0029-icd-split-by-role.md	25c8c2352617	0
 docs/adr/0030-the-served-surface-is-a-value-under-policies.md	aca4c6251f9c	0
 docs/adr/0031-ble-and-wifi-provisioning-on-the-device-side.md	786ae46bb2a8	0
-docs/adr/0032-the-device-sides-peer-path.md	7646dd0c0e1b	0
+docs/adr/0032-the-device-sides-peer-path.md	4087ff182aa2	0
 docs/adr/0033-cluster-spec-split-vocabulary-and-server-runtime.md	bbc6055fc07e	0
 docs/adr/0034-one-transport-seam.md	b6da8a502a49	0
 docs/adr/0035-module-private-seams.md	81ed73b3d26e	0
@@ -3824,7 +3822,7 @@ docs/history/concept-v9-fabric-ui.md	f4b9d6ae091f	0
 docs/index.md	5343090a38d4	0
 docs/matter-ecosystem-observations.md	70ecafe844cd	0
 docs/matter-parity-contract.md	ef81e4964f2a	0
-docs/matterjs-comparison.md	b487372d984f	0
+docs/matterjs-comparison.md	6653de24aee2	0
 docs/reference/device-types.md	2184c5041a35	0
 docs/reference/glossary.md	44058bcccc2e	0
 docs/reference/provenance.md	adf1ae4893d3	0
@@ -4833,12 +4831,13 @@ node/case_resumption_record_parity_matterjs_test.go	108041633fee	0
 node/case_stake_after_accept_test.go	5ac2c0a02657	0
 node/case_stake_lost_internal_test.go	cfb5692d0259	0
 node/case_staked_id_test.go	da98e2b1b473	0
-node/client.go	337d5b9f0a9f	0
+node/client.go	64e6bc0ef66f	0
 node/client_fabric_internal_test.go	2773b78baf85	0
 node/client_fabric_teardown_internal_test.go	03a53ccb2263	0
 node/client_session_command_test.go	bd59596a8a2a	0
+node/client_session_requests_test.go	7cefb288a516	0
 node/client_session_subscribe_test.go	5335a853fe17	0
-node/client_sessions.go	13f2d17197d3	0
+node/client_sessions.go	82e97cea3aa8	0
 node/client_stack_test.go	641de604c793	0
 node/client_test.go	72a49b4a7a45	0
 node/cluster_features_parity_matterjs_test.go	5d90310a1054	0
@@ -5031,7 +5030,7 @@ node/pase_close_parity_matterjs_test.go	509cf39376a1	0
 node/pase_failsafe_refused_internal_test.go	297f8cf5a568	0
 node/pase_revoke_facade_test.go	9e9cfcb6ec35	0
 node/pase_session_gate_test.go	a998d0f2e2df	0
-node/peer_client_internal_test.go	87e3f9c9b4f5	0
+node/peer_client_internal_test.go	52261a36e1c6	0
 node/peer_path.go	2b829195302a	0
 node/peer_path_test.go	a7a22780486f	0
 node/pending_fabric_restart_test.go	a28dbc86806a	0
@@ -5507,7 +5506,7 @@ notes/handover.md	fc04136411c6	0
 notes/manual-test-plan-0.4.0.md	bb4960bca0ee	0
 notes/manual-test-plan-m7-ble-wifi.md	1fe755b45f08	0
 notes/manual-test-plan-mdns-responder.md	bde5ce3e18e7	0
-notes/parity/by_design.md	0dc11f564f3e	0
+notes/parity/by_design.md	e61696b2d0c8	0
 notes/parity/controller_profiles.md	d1ff0fe3cab6	0
 notes/parity/matter/README.md	084dda365d40	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
@@ -5521,8 +5520,8 @@ notes/parity/matter/generate-im-wire-fixtures.ts	78f99aa51efe	0
 notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	1ff8853e1604	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	b621821c1452	0
-notes/parity/matter_behaviour_findings.md	3d332f303a81	0
-notes/parity/matter_behaviour_findings_closed.md	305e7b1913b8	0
+notes/parity/matter_behaviour_findings.md	7ef8c0431021	0
+notes/parity/matter_behaviour_findings_closed.md	8667687e6628	0
 notes/parity/matterjs_tests.md	ccc0fb58e2cc	0
 notes/parity/matterjsserver_tests.md	b1a27d451e6e	0
 notes/parity/pin-lifts.md	91b6c8bc29cf	0
@@ -5560,7 +5559,7 @@ notes/reference/read-matterjs-inventory-roadmap.md	922f4aa94213	0
 notes/reference/read-matterjs-tests-862ad75f.md	8a05354133c5	0
 notes/reference/read-test-helpers-for-fabrictest.md	83265da0ae9e	0
 notes/review/2026-11-13/README.md	a09d78367920	0
-notes/review/2026-11-13/decisions.md	5aa055468f13	0
+notes/review/2026-11-13/decisions.md	cc03381b1b65	0
 notes/review/2026-11-13/phase-0-diffreview-controller.md	494da5469fc8	0
 notes/review/2026-11-13/phase-0-diffreview-crypto.md	560d4d0f2ae5	0
 notes/review/2026-11-13/phase-0-fix-w1w2.md	6e1f68dc7b7f	0
@@ -5909,7 +5908,7 @@ script/headercheck/overlap.go	4b3fe92c696b	0
 script/headercheck/pairs.go	4fc87936d740	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	ca6518a09e9d	0
-script/headercheck/reads.tsv	c41881442712	0
+script/headercheck/reads.tsv	b001a970f15f	0
 script/headercheck/snapshot.go	27df694a0ff9	0
 script/headercheck/sources.go	c8991de92916	0
 script/headercheck/spectext.go	321842d16653	0
@@ -6354,7 +6353,7 @@ surface/testdata/report.golden.json	7b52b84995ab	0
 surface/withheld_marshal_test.go	b7817ae1eeda	0
 thread/brdiscovery/observers_internal_test.go	00d84b98a2c0	0
 thread/brdiscovery/registry.go	4adb12235468	0
-thread/brdiscovery/registry_internal_test.go	e14b4a01e881	0
+thread/brdiscovery/registry_internal_test.go	fdb234a249e4	0
 thread/brdiscovery/registry_order_internal_test.go	c172ead06af6	0
 thread/brdiscovery/registry_parity_matterjs_internal_test.go	c8cffe770fdf	0
 thread/brdiscovery/registry_test.go	554e631b29cc	0
