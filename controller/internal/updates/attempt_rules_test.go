@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+package updates
+
+import (
+	"bytes"
+	"context"
+	"slices"
+	"testing"
+	"time"
+
+	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/client/exchange"
+	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
+	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/datatype"
+)
+
+// ended waits for the end of a transfer.
+func ended(t *testing.T, what string, done <-chan struct{}) {
+	t.Helper()
+	limit, stop := context.WithTimeout(context.Background(), 5*time.Second)
+	defer stop()
+	select {
+	case <-done:
+	case <-limit.Done():
+		t.Fatalf("%s was not cancelled", what)
+	}
+}
+
+// TestOTAAdmissionStandaloneAndManagerAgree: a requestor with no queued update
+// is answered the same by the manager without a queue and the controller's,
+// query for query, across a transfer, its restart and an orphaned transfer.
+func TestOTAAdmissionStandaloneAndManagerAgree(t *testing.T) {
+	t.Parallel()
+	script := func(t *testing.T, r *attemptRig) []provdef.StatusEnum {
+		t.Helper()
+		var got []provdef.StatusEnum
+		query := func(session datatype.SessionID) provdef.QueryImageResponse {
+			resp := r.query(t, session, 1)
+			got = append(got, resp.Status)
+			return resp
+		}
+		query(7)
+		offer := query(7) // replaces the offer before it
+		first := r.startTransfer(t, 7, *offer.ImageUri)
+		query(7) // while its own transfer runs
+		r.clock.Advance(time.Second)
+		offer = query(8) // restarted
+		ended(t, "the transfer of the restarted requestor", first)
+		second := r.startTransfer(t, 8, *offer.ImageUri)
+		r.clock.Advance(time.Second)
+		r.notify(t, *offer.UpdateToken, 2) // leaves the transfer without an attempt
+		query(9)
+		ended(t, "the orphaned transfer", second)
+		return got
+	}
+	want := []provdef.StatusEnum{
+		provdef.StatusUpdateAvailable, provdef.StatusUpdateAvailable, provdef.StatusBusy, provdef.StatusUpdateAvailable, provdef.StatusUpdateAvailable,
+	}
+	t.Run("the controller's manager", func(t *testing.T) {
+		t.Parallel()
+		if got := script(t, newAttemptRig(t)); !slices.Equal(got, want) {
+			t.Errorf("answers %v, want %v", got, want)
+		}
+	})
+	t.Run("the standalone manager", func(t *testing.T) {
+		t.Parallel()
+		r := &attemptRig{managerRig: newManagerRig(t, nil), bdx: bdx.NewResponder(nil)}
+		r.bdx.SetClock(r.clock)
+		p, err := mattercore.NewOTAProvider(mattercore.OTAProviderConfig{
+			ImageSource: attemptSource{img: bytes.Repeat([]byte{0x42}, 3000)}, BDX: r.bdx, Clock: r.clock,
+			NodeID: func(datatype.FabricIndex) (datatype.NodeID, bool) { return 1, true },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.p = p
+		if got := script(t, r); !slices.Equal(got, want) {
+			t.Errorf("answers %v, want %v", got, want)
+		}
+	})
+}
+
+// TestManagerCloseEndsAttemptsEntryKeepsFollowing: Close ends every attempt,
+// and a queued update goes on following the one it followed.
+func TestManagerCloseEndsAttemptsEntryKeepsFollowing(t *testing.T) {
+	t.Parallel()
+	r := newManagerRig(t, nil)
+	r.queue(2, statusPtr(mattercore.OTAUpdateDownloading))
+	a := r.m.attempts.All()[0]
+	r.m.Close()
+	if !a.Ended() {
+		t.Error("the attempt outlived Close")
+	}
+	wantPhases(t, r, phase{2, "progress", tokenHex(a)})
+}
+
+// TestManagerNodeDeletedEndsAttemptsWithoutReset: the attempts of a deleted node
+// end and its queued update goes without having been reset for a retry; another
+// node's attempt runs on.
+func TestManagerNodeDeletedEndsAttemptsWithoutReset(t *testing.T) {
+	t.Parallel()
+	var events []softwareupdate.UpdateEventKind
+	r := newManagerRig(t, nil)
+	r.on = func(ev softwareupdate.UpdateEvent) { events = append(events, ev.Kind) }
+	r.queue(2, statusPtr(mattercore.OTAUpdateDownloading))
+	a := r.m.attempts.All()[0]
+	other := providerPorts{r.m}.BeginQuery(context.Background(), mattercore.OTAPeer{FabricIndex: 1, NodeID: 0x99})
+	r.setNode(true, nil)
+	r.m.NodeDeleted(testPeer)
+	if !a.Ended() || other.Ended() {
+		t.Errorf("the deleted node's attempt ended: %t, another's: %t", a.Ended(), other.Ended())
+	}
+	wantPhases(t, r)
+	if want := []softwareupdate.UpdateEventKind{softwareupdate.UpdateConsentChanged}; !slices.Equal(events, want) {
+		t.Errorf("events %v, want %v", events, want)
+	}
+}
+
+// TestManagerFailUpdateCancelsOnlyAnApplyingAttempt: a failed update ends its
+// attempt, whose last status is Cancelled when it applied and stays otherwise.
+func TestManagerFailUpdateCancelsOnlyAnApplyingAttempt(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct{ before, after mattercore.OTAUpdateStatus }{
+		"applying":    {mattercore.OTAUpdateApplying, mattercore.OTAUpdateCancelled},
+		"downloading": {mattercore.OTAUpdateDownloading, mattercore.OTAUpdateDownloading},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newManagerRig(t, nil)
+			r.interceptAnnouncements(hanging)
+			r.queue(2, statusPtr(tc.before))
+			a := r.m.attempts.All()[0]
+			failUpdate(t, r.m)
+			if a.Status() != tc.after || !a.Ended() {
+				t.Errorf("the attempt is %v, ended %t, want %v and ended", a.Status(), a.Ended(), tc.after)
+			}
+			if failed, _ := r.counts(); failed != 1 {
+				t.Errorf("%d updates reported failed", failed)
+			}
+		})
+	}
+}
+
+// TestManagerConsentReplacedKeepsTheOldOffersApplyRight: a consent to another
+// version takes no right from an offer already made; only its removal does.
+func TestManagerConsentReplacedKeepsTheOldOffersApplyRight(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		remove uint32
+		want   bool
+	}{
+		"replaced":            {0, true},
+		"and the old removed": {2, false},
+		"and the new removed": {3, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newManagerRig(t, nil)
+			r.interceptAnnouncements(hanging)
+			r.consentTo(t, 2)
+			offer := deliverOffer(t, r, 2)
+			r.consentTo(t, 3)
+			if tc.remove != 0 {
+				if err := r.m.RemoveConsent(testPeer, tc.remove); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got := r.applyUpdate(offer.Token(), 2); got != tc.want {
+				t.Errorf("the apply of the old offer is allowed: %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestManagerApplyUnderATokenOfAnEndedAttemptProceeds: the token of an attempt
+// that ended is an unknown one, so an apply of a version under it is allowed,
+// and one of version 0 is not.
+func TestManagerApplyUnderATokenOfAnEndedAttemptProceeds(t *testing.T) {
+	t.Parallel()
+	r := newManagerRig(t, nil)
+	r.interceptAnnouncements(hanging)
+	r.consentTo(t, 2)
+	offer := deliverOffer(t, r, 2)
+	if err := r.m.RemoveConsent(testPeer, 0); err != nil {
+		t.Fatal(err)
+	}
+	if r.applyUpdate(offer.Token(), 2) {
+		t.Fatal("the offer kept its apply right")
+	}
+	r.m.mu.Lock()
+	r.m.attempts.EndAttempt(offer)
+	r.m.unlock()
+	if r.applyUpdate(offer.Token(), 0) || !r.applyUpdate(offer.Token(), 2) {
+		t.Error("want version 0 refused and version 2 allowed under the ended attempt's token")
+	}
+}
+
+// orderedStore is both stores of a manager; it lists what was saved.
+type orderedStore struct{ saved []string }
+
+type orderedConsents struct{ *orderedStore }
+
+func (orderedConsents) Load(context.Context) ([]softwareupdate.StoredConsent, error) { return nil, nil }
+
+func (s orderedConsents) Save(context.Context, []softwareupdate.StoredConsent) error {
+	s.saved = append(s.saved, "consents")
+	return nil
+}
+
+type orderedAvailable struct{ *orderedStore }
+
+func (orderedAvailable) Load(context.Context) ([]softwareupdate.AvailableUpdate, error) {
+	return nil, nil
+}
+
+func (s orderedAvailable) Save(context.Context, []softwareupdate.AvailableUpdate) error {
+	s.saved = append(s.saved, "available")
+	return nil
+}
+
+// TestManagerSavesConsentsBeforeKnownUpdates: a change of both saves the
+// consents first, before the call that made it returns.
+func TestManagerSavesConsentsBeforeKnownUpdates(t *testing.T) {
+	t.Parallel()
+	st := &orderedStore{}
+	r := newPersistRig()
+	m, err := New(Config{
+		Registry: r.manager(t).cfg.Registry, Images: softwareupdate.NewImages(softwareupdate.ImagesConfig{}), Clock: r.clock,
+		Consents: orderedConsents{st}, AvailableUpdates: orderedAvailable{st}, UpdateCheck: softwareupdate.CheckOnRequestOnly(), Logger: quietLog(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(m.Close)
+	m.seams().node = r.nodeOf
+	m.seams().announce = func(context.Context, exchange.PeerAddress, datatype.EndpointNumber) error { return nil }
+	m.Start()
+	addConsent(t, m, 2)
+	m.mu.Lock()
+	m.known[testPeer] = softwareupdate.AvailableUpdate{Peer: testPeer}
+	m.mu.Unlock()
+	st.saved = nil
+	m.NodeDeleted(testPeer)
+	if want := []string{"consents", "available"}; !slices.Equal(st.saved, want) {
+		t.Errorf("saved %v, want %v", st.saved, want)
+	}
+}
