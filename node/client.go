@@ -628,7 +628,7 @@ func (n *Node) observeTopology(inner func(context.Context) (*endpoint.Topology, 
 		// What the servers restored for a fabric the table no longer
 		// holds goes before the topology is served (fabric_state.go).
 		n.reconcileFabricState(ctx, t)
-		n.attachFailSafe(ctx, t)
+		n.failSafe.attachTopology(ctx, n.root.GeneralCommissioning, t)
 		n.attachTLS(ctx, t)
 		n.attachNodeServices(t)
 		n.bindSync.mu.Lock()

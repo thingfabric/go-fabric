@@ -70,7 +70,7 @@ type WiFiNetworkCommissioning struct {
 	// RevertConfiguration).
 	networks  []wifiNetwork
 	committed []wifiNetwork
-	// stored is the list StoreNetworks wrote ahead of the fabric's
+	// stored is the list PrepareCommit wrote ahead of the fabric's
 	// commit, which OnCommissioningComplete then commits in memory without
 	// a second write; nil when none is outstanding.
 	stored []wifiNetwork
@@ -108,16 +108,6 @@ type wifiNetwork struct {
 type WiFiNetworkCommissioningConfig struct {
 	// Driver scans and connects. Required.
 	Driver contract.WiFiDriver
-	// FailSafe is the node's fail-safe port — armed, and for which fabric
-	// ([GeneralCommissioning.FailSafeFabric]); the network commands need
-	// the window of their accessing fabric (EnsureFailsafeIsArmed over
-	// IsFailSafeArmed(GetAccessingFabricIndex()),
-	// NetworkCommissioningCluster.cpp:155-172, :380, :568, :609, :644 at
-	// 043d5633; by_design BD-chip-FailSafeOfTheAccessingFabric).
-	FailSafe func() (datatype.FabricIndex, bool)
-	// SetBreadcrumb writes GeneralCommissioning's Breadcrumb
-	// (UpdateBreadcrumb, :589-593); nil writes none.
-	SetBreadcrumb func(uint64)
 	// MaxNetworks is the number of networks the list holds; 0 is 1, the
 	// Linux driver's (src/platform/Linux/NetworkCommissioningDriver.h:88 at
 	// 043d5633).
@@ -196,7 +186,6 @@ func NewWiFiNetworkCommissioning(cfg WiFiNetworkCommissioningConfig) (*WiFiNetwo
 	}
 	w.kind, w.inst, w.backend = "Wi-Fi", wifiNetcommInst, w
 	w.hooks = netcommHooks{yieldLocked: w.yieldLocked, freedLocked: w.rejoinNowLocked, beforeConnect: w.enableForConnect}
-	w.failSafe, w.setBreadcrumb = cfg.FailSafe, cfg.SetBreadcrumb
 	w.enabled = true
 	w.maxNetworks = cmp.Or(cfg.MaxNetworks, 1)
 	w.scanMax, w.connectMax = cmp.Or(cfg.ScanMaxTimeSeconds, 10), cmp.Or(cfg.ConnectMaxTimeSeconds, 30)
@@ -212,10 +201,10 @@ func NewWiFiNetworkCommissioning(cfg WiFiNetworkCommissioningConfig) (*WiFiNetwo
 // value that does not open (store.ErrUnseal), a store without the sealer
 // (store.ErrNoSealer), an I/O error — is its error: the server then
 // starts with no network in force and refuses to store a list
-// ([WiFiNetworkCommissioning.StoreNetworks]), so the stored value is
+// ([WiFiNetworkCommissioning.PrepareCommit]), so the stored value is
 // never overwritten with one built over a list it could not read (review
 // II, seal F5). That refusal fails a commissioning closed only where
-// StoreNetworks runs inside the fail-safe's durable commit
+// PrepareCommit runs inside the fail-safe's durable commit
 // ([FailSafeContext].FailSafeCommit, as the node plays it):
 // without that wiring OnCommissioningComplete's own save refuses the same
 // way, but its failure is only logged and the commissioning completes
@@ -280,7 +269,7 @@ func (w *WiFiNetworkCommissioning) saveLocked(ctx context.Context, list []wifiNe
 	return nil
 }
 
-// StoreNetworks writes the staged networks as the stored committed list,
+// PrepareCommit writes the staged networks as the stored committed list,
 // ahead of the fabric's commit: CommissioningComplete runs it inside its
 // durable commit ([FailSafeContext].FailSafeCommit), before the
 // commit of the fabric row, so a store that refuses the list fails
@@ -291,10 +280,10 @@ func (w *WiFiNetworkCommissioning) saveLocked(ctx context.Context, list []wifiNe
 // connectedhomeip commits the network after the fabric and ignores the
 // result, NetworkCommissioningCluster.cpp:989-995 at 043d5633 — the order
 // is this module's own). The list in force is not changed:
-// OnCommissioningComplete commits it. restore writes the committed list
+// OnCommissioningComplete commits it. undo writes the committed list
 // back, for a commit that fails after this write; its own failure is
 // logged.
-func (w *WiFiNetworkCommissioning) StoreNetworks(ctx context.Context) (restore func(ctx context.Context), err error) {
+func (w *WiFiNetworkCommissioning) PrepareCommit(ctx context.Context) (undo func(ctx context.Context), err error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	staged := slices.Clone(w.networks)
@@ -1085,7 +1074,7 @@ func (w *WiFiNetworkCommissioning) connectLocked(id []byte) netcommJoin {
 // driver's KVS put, NetworkCommissioningWiFiDriver.cpp:135-168). ctx is the
 // CommissioningComplete request's context; the store write runs under it.
 //
-// When StoreNetworks wrote the list ahead of the fabric's commit, the
+// When PrepareCommit wrote the list ahead of the fabric's commit, the
 // stored list is committed in memory and not written again.
 //
 // A link on none of the committed networks starts their rejoin

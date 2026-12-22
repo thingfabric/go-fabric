@@ -148,10 +148,10 @@ func netcommFlavors() []netcommFlavor {
 			make: func(t *testing.T) *netcommUnderTest {
 				t.Helper()
 				u := &netcommUnderTest{radio: newNetcommRadio()}
-				w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-					Driver: u.radio, FailSafe: u.failSafe, SetBreadcrumb: u.crumb, ConnectMaxTimeSeconds: 2, ScanMaxTimeSeconds: 2,
+				w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
+					Driver: u.radio, ConnectMaxTimeSeconds: 2, ScanMaxTimeSeconds: 2,
 					Clock: clocktest.New(time.Unix(0, 0)), // held: no rejoin runs
-				})
+				}, u.failSafe, u.crumb)
 				if err != nil {
 					t.Fatal(err)
 				}

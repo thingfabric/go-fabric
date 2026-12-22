@@ -193,3 +193,25 @@ func TestFailSafeCommitOrder(t *testing.T) {
 		t.Errorf("the completion ran\n%q, want\n%q", got, want)
 	}
 }
+
+// TestWiFiRevertsOnceAfterAReassembly: the root's Wi-Fi server is a
+// participant of its own, not one of the topology's: a reassembled topology
+// that carries the root's servers does not revert it a second time.
+func TestWiFiRevertsOnceAfterAReassembly(t *testing.T) {
+	t.Parallel()
+	n, _, take := failSafeOrderNode(t)
+	if err := n.Bridge().Reassemble(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	take()
+	n.root.failSafe.ExpireFailSafe(context.Background())
+	want := []string{
+		"signal shutdown row-pending network pase-open",
+		"breadcrumb row-pending network pase-open",
+		"wifi pase-open",
+		"session closed",
+	}
+	if got := take(); !slices.Equal(got, want) {
+		t.Errorf("the expiry ran\n%q, want\n%q", got, want)
+	}
+}
