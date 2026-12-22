@@ -1103,6 +1103,7 @@ func (m *Manager) deliver(s *Session, counter datatype.MessageCounter, body []by
 	msg := &Message{
 		Counter:     counter,
 		ProtocolID:  proto.ProtocolID,
+		vendorID:    proto.VendorID,
 		Opcode:      proto.Opcode,
 		ExchangeID:  proto.ExchangeID,
 		Initiator:   proto.Initiator,
@@ -1398,7 +1399,7 @@ func (m *Manager) route(s *Session, msg *Message, duplicate bool, src route.Rout
 	// A Secure Channel message that opens an exchange on a secure session
 	// goes to the Secure Channel handler (ExchangeManager.ts:407-440); an
 	// unsolicited standalone ack opens nothing (:413-420).
-	if s.secure != nil && msg.ProtocolID == mrp.SecureChannelProtocolID && msg.Initiator && !duplicate {
+	if s.secure != nil && msg.of(mrp.SecureChannelProtocolID) && msg.Initiator && !duplicate {
 		if msg.isStandaloneAck() && !msg.RequiresAck {
 			m.log.Debug("matter.controller.drop", slog.String("reason", "unsolicited standalone ack"), slog.Int("session_id", int(s.id)))
 			return false
@@ -1452,7 +1453,7 @@ func (m *Manager) route(s *Session, msg *Message, duplicate bool, src route.Rout
 // matter.js, which looks the session up by the node id alone (review II,
 // R2-P6-sec-1801, R2-P6-bound-1802, owner decision 189).
 func (m *Manager) handlerFor(s *Session, msg *Message) ProtocolHandler {
-	if msg.ProtocolID == mrp.SecureChannelProtocolID {
+	if msg.of(mrp.SecureChannelProtocolID) {
 		if s.secure != nil || !s.inbound {
 			return nil
 		}
@@ -1472,7 +1473,7 @@ func (m *Manager) handlerFor(s *Session, msg *Message) ProtocolHandler {
 		}
 		return nil
 	}
-	if s.secure == nil {
+	if s.secure == nil || msg.vendorID != 0 {
 		return nil
 	}
 	return m.handler(msg.ProtocolID)

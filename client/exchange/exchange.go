@@ -31,6 +31,10 @@ type Message struct {
 	// ProtocolID and Opcode name the message.
 	ProtocolID uint16
 	Opcode     uint8
+	// vendorID qualifies ProtocolID, 0 for the common protocols. A vendor's
+	// protocol is another one, whatever its 16 bits: no handler takes it and
+	// no exchange of a common protocol does ([Message.of]).
+	vendorID uint16
 	// ExchangeID is the exchange the message belongs to.
 	ExchangeID datatype.ExchangeID
 	// Initiator is the sender's I flag.
@@ -44,12 +48,17 @@ type Message struct {
 	Payload []byte
 }
 
+// of reports whether m is a message of the common protocol. Mirrors matter.js,
+// whose protocol id is the vendor's and the protocol's in one number
+// (packages/protocol/src/codec/MessageCodec.ts:468-469 at effbe2151).
+func (m *Message) of(protocol uint16) bool { return m.vendorID == 0 && m.ProtocolID == protocol }
+
 func (m *Message) isStandaloneAck() bool {
-	return m.ProtocolID == mrp.SecureChannelProtocolID && mrp.SCOpcode(m.Opcode) == mrp.StandaloneAckOpcode
+	return m.of(mrp.SecureChannelProtocolID) && mrp.SCOpcode(m.Opcode) == mrp.StandaloneAckOpcode
 }
 
 func (m *Message) isStatusReport() bool {
-	return m.ProtocolID == mrp.SecureChannelProtocolID && mrp.SCOpcode(m.Opcode) == mrp.SCOpcodeStatusReport
+	return m.of(mrp.SecureChannelProtocolID) && mrp.SCOpcode(m.Opcode) == mrp.SCOpcodeStatusReport
 }
 
 // Options configures [Manager.Initiate] — matter.js
@@ -1015,7 +1024,7 @@ func (x *Exchange) onMessageReceived(msg *Message, duplicate bool) {
 	x.mu.Lock()
 	x.receivedCount++
 	standalone := msg.isStandaloneAck()
-	if msg.ProtocolID != x.protocol && !standalone && !msg.isStatusReport() {
+	if !msg.of(x.protocol) && !standalone && !msg.isStatusReport() {
 		x.mu.Unlock()
 		x.m.log.Debug("matter.controller.drop", slog.String("reason", "unexpected protocol"), slog.Int("exchange_id", int(x.id)))
 		return
