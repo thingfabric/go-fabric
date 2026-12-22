@@ -313,9 +313,12 @@ const testparityPlannedRatchet = 2
 // Certification wave U4 (U6 findings): ExchangeManagerTest.ts 4,
 // MdnsServerTest.ts 1 and MdnsSocketTest.ts 1 ported, MdnsSocketTest.ts 2
 // left by-design (BD-mDNS-Send-JoinedFailures): 859 missing.
+// Unit U3 (controller OTA cases) completes OtaTest.ts: 65 of its missing
+// cases ported on the update manager and the controller, one left:
+// 189 ported, 793 missing.
 const (
-	testparityPortedRatchet  = 188
-	testparityMissingRatchet = 859
+	testparityPortedRatchet  = 189
+	testparityMissingRatchet = 793
 )
 
 // testparityLeftRatchet is the number of left it cases summed over the
@@ -456,7 +459,10 @@ const (
 // same entry, no count change): 878 (summed with U6).
 // Certification wave U4 (U6 findings): MdnsSocketTest.ts 2 (by-design,
 // BD-mDNS-Send-JoinedFailures): 880.
-const testparityLeftRatchet = 880
+// Unit U3 leaves OtaTest.ts's update that keeps following its ended attempt
+// over a controller restart (by-design, BD-Matter-OTAManager-ConsentsPersist):
+// 881.
+const testparityLeftRatchet = 881
 
 // The matterjs-server register's four ratchets, exact in both directions as
 // the matter.js register's are (the comments above give the rules). Set by

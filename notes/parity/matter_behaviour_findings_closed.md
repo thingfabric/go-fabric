@@ -1377,3 +1377,33 @@ next fixture run measures TC-IDM-10.5 with it. The same case now also runs
 `check_device_type_revisions`, which compares each declared DeviceTypeList
 revision with chip's data model (`device_conformance_tests.py:338-360`), so a
 declared revision that differs from chip's fails TC-IDM-10.5 by itself.
+
+## Closed by the controller OTA cases (unit U3, 2026-12-22)
+
+Moved from the open register on 2026-12-22, text verbatim, the closing note appended.
+
+Found by the phase-32 port of `packages/node/test/behaviors/ota/OtaTest.ts`
+(brief phase 32, 2026-11-04). Line numbers at `862ad75f`.
+
+- **The reboot armer's two OtaTest.ts cases are not ported yet.** matter.js
+  arms `RebootResubscribeArmer` at Applying and keys on the first session
+  the device opens after its restart (`RebootResubscribeArmer.ts:117-163`):
+  the NotifyUpdateApplied session to the provider or the device's
+  re-established subscription; then it closes the older sessions
+  (Mechanism A) and forces a re-subscription when no report arrives within
+  30 s (Mechanism B). Since phase 37 both sessions reach
+  `controller.sessionAdded`: the provider is the controller itself and the
+  controller publishes its operational record (issue 410), so a device
+  resolves it to re-establish a persisted subscription. What stays open is
+  the port of OtaTest.ts:706-813 ("closes older sessions and does not
+  re-subscribe a device that feeds its subscription") and :815-890 ("force
+  re-subscribes (Mechanism B) when the subscription is not fed within the
+  grace window") onto `fabrictest`, with the site answering the
+  controller's operational record. Route: phase 37 wave D.
+
+**Closed 2026-12-22:** both cases are ported (`controller:TestOTARebootParity`),
+on a site whose device keeps its old session open at the controller, restarts
+into the new version and returns on a session of its own: the old session is
+closed, a fed subscription is kept past the grace, one that is not fed is
+closed when the grace ends. The subscription that should follow the second
+case is F-db021da0-51's.
