@@ -27,6 +27,9 @@
 // holds the licence of every project the comments name: a port of one whose
 // licence is not accepted always fails.
 //
+// works.tsv lists every work the tree refers to, documents included, and how
+// it is compared with the module's text and code.
+//
 // The notice is the one in the header of the source file named: notices.tsv
 // records them, chip.tsv the connectedhomeip files of each file with
 // portions of it.

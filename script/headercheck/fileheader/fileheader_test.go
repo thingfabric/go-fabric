@@ -409,6 +409,7 @@ func TestProblem(t *testing.T) {
 		{"an accepted project's port", "a.go", head + "package a\n\n// The parser is ported from libbar's.\n", true},
 		{"a port of a file of another language", "a.go", head + "package a\n\n// Ported from parser.rs.\n", true},
 		{"a repository of the list", "a.go", head + "package a\n\n// See https://github.com/foo/libfoo.\n", false},
+		{"a repository elsewhere", "a.go", head + "package a\n\n// See https://codeberg.org/foo/other.\n", true},
 		{"a repository not in the list", "a.go", head + "package a\n\n// See https://github.com/foo/other.\n", true},
 		{"annotated line by line", "a.go", head + "package a\n" + strings.Repeat("\nvar _ = 1 // Foo."+"cpp:12", 5) + "\n", true},
 		{"annotated, four lines", "a.go", head + "package a\n" + strings.Repeat("\nvar _ = 1 // Foo."+"cpp:12", 4) + "\n", false},
@@ -617,8 +618,8 @@ func TestParseProjectsRefuses(t *testing.T) {
 // a second time: a row added, removed or given another licence fails until
 // this table says the same.
 var projectLicences = map[string]string{
-	"Apache-2.0": "connectedhomeip, Home Assistant, home-assistant-matter-bridge, matter.js, matterjs-server, pigweed, python-matter-server",
-	"MIT": "aioesphomeapi, aiohomematic, bleak-esphome, bleno, cenkalti/backoff, dustin/go-humanize, grandcat/zeroconf, mattn/go-isatty, " +
+	"Apache-2.0": "connectedhomeip, ESP-IDF, OpenSSL, Home Assistant, home-assistant-matter-bridge, matter.js, matterjs-server, pigweed, python-matter-server",
+	"MIT": "actionlint, zizmor, aioesphomeapi, aiohomematic, bleak-esphome, bleno, cenkalti/backoff, dustin/go-humanize, grandcat/zeroconf, mattn/go-isatty, " +
 		"ncruces/go-strftime, noble, zigbee-herdsman-converters",
 	"BSD-2-Clause": "godbus/dbus",
 	"BSD-3-Clause": "filippo.io/nistec, flynn/noise, golang.org/x, google/uuid, miekg/dns, modernc.org/sqlite, OpenThread, ot-br-posix, " +
@@ -628,6 +629,7 @@ var projectLicences = map[string]string{
 	"GPL-2.0":         "BlueZ, crudini, Linux kernel, NetworkManager",
 	"GPL-3.0":         "ESPHome, golangci/golangci-lint, zigbee2mqtt",
 	"CC-BY-NC-SA-4.0": "Open Home Foundation AI policy",
+	"unread":          "bluezoo, GStreamer, mbedTLS, mDNSResponder",
 }
 
 // TestProjectLicences holds the list to the table, in both directions.
@@ -651,6 +653,60 @@ func TestProjectLicences(t *testing.T) {
 	}
 	if !maps.Equal(have, want) {
 		t.Errorf("%s and projectLicences differ: a licence is read from the project before either changes\nlist  %v\ntable %v", ProjectsFile, have, want)
+	}
+}
+
+// openWorks are the works nothing was decided about yet. It is exact and only
+// falls.
+const openWorks = 41
+
+// TestWorks holds the list of works to the tree.
+func TestWorks(t *testing.T) {
+	t.Parallel()
+	open, wrong, err := CheckWorks(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range wrong {
+		t.Error(w)
+	}
+	if open != openWorks {
+		t.Errorf("%s has %d open works, the ratchet is %d", WorksFile, open, openWorks)
+	}
+}
+
+// TestUnlistedWorks: a document or a module no row has is a finding.
+func TestUnlistedWorks(t *testing.T) {
+	t.Parallel()
+	works, err := ParseWorks("IETF RFC\tdocument\t\\bRFC ?\\d+\t-\topen\tcited\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree := newTree("", nil, &List{})
+	tree.projects = testProjects(t)
+	for text, wrong := range map[string]bool{
+		"See RFC 6762 §5.4.": false, "See PKCS #7.": true, "See ETSI EN 303.": true, "See ISO 8601.": true, "A plain text.": false,
+	} {
+		tree.add("a.go", []byte(head+"package a\n\n// "+text+"\n"))
+		if got := tree.unlistedDocument("a.go", works); (got != "") != wrong {
+			t.Errorf("%q: %q", text, got)
+		}
+	}
+	for text, wrong := range map[string]bool{
+		"module x\n\nrequire (\n\tgithub.com/foo/libfoo/v2 v2.0.0\n)\n": false, "module x\n\nrequire (\n\tgithub.com/foo/other v1.0.0 // indirect\n)\n": true,
+		"module x\n\nrequire thingfabric.dev/go-fabric v0.1.0\n": false,
+	} {
+		if got := tree.unlistedModule(text); (got != "") != wrong {
+			t.Errorf("%q: %q", text, got)
+		}
+	}
+	for name, text := range map[string]string{
+		"a column missing": "x\tproject\t-\t-\topen\n", "no way to compare": "x\tproject\t-\t-\tlater\ty\n", "no kind": "x\tbook\t-\t-\topen\ty\n",
+		"twice": "x\tproject\t-\t-\topen\ty\nx\tproject\t-\t-\topen\ty\n", "no pattern": "x\tdocument\t(\t-\topen\ty\n",
+	} {
+		if _, err := ParseWorks(text); err == nil {
+			t.Errorf("%s: read", name)
+		}
 	}
 }
 
