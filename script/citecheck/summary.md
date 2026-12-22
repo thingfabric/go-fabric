@@ -12,7 +12,7 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 | Resolved: unique suffix | 278 |
 | Resolved: unique basename | 8585 |
 | Checked at their own `at <sha>`, the pin | 1163 |
-| **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 4899 |
+| **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 4898 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 668 |
 | Drift-checked (the sentence names a name the file contains) | 5645 |
 | Hard-checked only | 6836 |
@@ -29,16 +29,16 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 | `b25ed960` | 7 | 0 |
 | `d87d1de4` | 2 | 0 |
 | `db021da0` | 1 | 0 |
-| `db91886c` | 4887 | 341 |
+| `db91886c` | 4886 | 341 |
 | `e812bd07` | 1 | 0 |
 
 ## Counted, not ratcheted
 
 | Reference | Count |
 |---|---|
-| A .ts file named without a line part | 3076 |
-| … whose sentence names another matter.js commit | 734 |
-| A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 703 |
+| A .ts file named without a line part | 3084 |
+| … whose sentence names another matter.js commit | 733 |
+| A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 701 |
 | … checked at another matter.js commit | 342 |
 | … with a hard error at the commit it was checked at | 2 |
 | A bare line part after a .ts citation or after no file (not checked) | 3388 |
