@@ -44,12 +44,11 @@ const privacyHeaderOffset = 4
 // It has to name a destination group and a source node id
 // ([ErrNotGroupHeader]). The header's bytes, as [message.Header.MarshalPacket]
 // writes them and before any obfuscation, are the associated data of the
-// AES-CCM. The 13-byte nonce (Matter §4.8.1.1) is of their fourth byte, the
-// security flags, the message counter, and the source node id. That id is
-// taken from the header, where a receiver takes it from as well, and
-// sourceNodeID, the sender's own, has to be the same
-// ([ErrSourceNodeMismatch]): with another one in the nonce nobody could open
-// the message.
+// AES-CCM. Its nonce comes from buildNonce, as for every secured message
+// (Matter §4.8.1.1); all it needs is in the header, so a receiver can rebuild
+// it. sourceNodeID, the sender's own id, is therefore only compared with the
+// header's ([ErrSourceNodeMismatch]): with another one in the nonce nobody
+// could open the message.
 // Mirrors matter.js packages/protocol/src/session/GroupSession.ts:298-326 at
 // effbe2151 (GroupSession.encode).
 func EncryptGroup(operationalKey []byte, sourceNodeID datatype.NodeID, header message.Header, payload []byte) (headerBytes, ciphertext []byte, err error) {
