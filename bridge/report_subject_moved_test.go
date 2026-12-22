@@ -55,7 +55,7 @@ func movedSubscription(t *testing.T, newerCATs []uint32) (b *Bridge, sub *subscr
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.reports.storeTarget(sub.ID, subTarget{src: loopbackSrc(), sessionID: former, subject: b.sessionSubject(former, true)})
+	b.plantTarget(sub.ID, subTarget{src: loopbackSrc(), sessionID: former, subject: b.sessionSubject(former, true)})
 	if n := len(reportedAttributes(b, sub)); n != 1 {
 		t.Fatalf("%d attributes reported on the former session, want 1: its peer has the tag", n)
 	}

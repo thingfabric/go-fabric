@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -120,7 +119,7 @@ func TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange(t *testing.T
 			subID             uint32 = 8585
 			subscribeExchange uint16 = 17
 		)
-		b.reports.targetMap().Store(subID, subTarget{
+		b.plantTarget(subID, subTarget{
 			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
@@ -128,7 +127,7 @@ func TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange(t *testing.T
 			sessionID:           sessionID,
 		})
 
-		b.reportEventsWith(context.Background(), &subscription.Subscription{ID: subID}, oneEventReport(), noDuePaths)
+		b.reportEventsWith(context.Background(), b.subscriptionByID(subID), oneEventReport(), noDuePaths)
 
 		proto, _, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
 		if !ok {
@@ -166,7 +165,7 @@ func TestOngoingReportsFollowThePeerAddressOfLaterInboundTraffic(t *testing.T) {
 		newAddr := newConn.UDPAddr()
 
 		const subID uint32 = 8686
-		b.reports.targetMap().Store(subID, subTarget{
+		b.plantTarget(subID, subTarget{
 			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 oldAddr,
 			hasPeerSourceNodeID: true,
@@ -187,7 +186,7 @@ func TestOngoingReportsFollowThePeerAddressOfLaterInboundTraffic(t *testing.T) {
 			t.Fatalf("dispatch: %v", err)
 		}
 
-		b.reportEventsWith(context.Background(), &subscription.Subscription{ID: subID}, oneEventReport(), noDuePaths)
+		b.reportEventsWith(context.Background(), b.subscriptionByID(subID), oneEventReport(), noDuePaths)
 
 		if _, _, got := readOneIMDatagram(t, newConn, peerSess, time.Second); !got {
 			t.Error("no report reached the peer's current address")

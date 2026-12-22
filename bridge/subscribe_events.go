@@ -70,7 +70,8 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	if sub == nil || len(events) == 0 {
 		return
 	}
-	target, ok := b.subscriptionTargetOf(sub)
+	st := reportStateOf(sub)
+	target, ok := st.current()
 	if !ok {
 		return
 	}
@@ -120,7 +121,7 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 
 	// The engine's stop ends the wait for a chunk's answer (W2-conc-06),
 	// and so does the subscription's close (R2-P6-fsm-0513).
-	abort, endAbort := b.reportAbort(ctx, sub.ID)
+	abort, endAbort := st.abort(ctx)
 	defer endAbort()
 	send := reportSend{subTarget: target, abort: abort}
 

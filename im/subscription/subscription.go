@@ -68,6 +68,9 @@ type Subscription struct {
 	// EventRequests). Wildcards work via Has* flags. Empty slice = no
 	// event fan-out for this subscription.
 	EventPaths []im.ConcreteEventPath
+	// State is the reporting side's, given at the admission and never changed;
+	// nil for none.
+	State State
 
 	// admitted orders the subscriptions by admission: the manager's
 	// count when it admitted this one, so the lowest is a fabric's

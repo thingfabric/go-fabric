@@ -276,11 +276,6 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 	localNodeID := d.localNodeID()
 	rec.AttributeRequests = pathsForThisNode(rec.AttributeRequests, localNodeID)
 	rec.EventRequests = im.EventPathsForNode(rec.EventRequests, localNodeID)
-	sub, err := m.Restore(rec, link.sessionID)
-	if err != nil {
-		return err
-	}
-	b.recordSubscriptionsActive(ctx, m)
 	target := subTarget{
 		src:       link.addr,
 		sessionID: link.sessionID,
@@ -295,11 +290,12 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 			FabricFiltered: rec.IsFabricFiltered,
 		},
 	}
-	b.reports.storeTarget(sub.ID, target)
-	// A newer session that superseded link's while the route was stored
-	// has the subscription already ([Bridge.SessionSuperseded]).
-	b.followMovedSession(m, sub.ID)
-	if b.releaseTargetOfClosed(m, sub.ID) {
+	sub, err := m.Restore(rec, link.sessionID, b.newReportState(m, target))
+	if err != nil {
+		return err
+	}
+	b.recordSubscriptionsActive(ctx, m)
+	if sub.IsClosed() {
 		return fmt.Errorf("bridge: former subscription %d closed while it was re-established", sub.ID)
 	}
 

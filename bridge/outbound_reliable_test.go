@@ -296,26 +296,24 @@ func TestOutboundReliable_AckIsSessionScoped(t *testing.T) {
 // TestSubscription_AutoCloseOnMaxRetries verifies that an outbound
 // report counter hitting the retransmit cap is one failed update of the
 // subscription that recorded it: the record is consumed, and the third
-// such update in a row reaps the subscription's routing target. Pure
-// white-box — operates on the maps directly because constructing a real
-// subscription.Manager requires more wiring than the assertion needs.
+// such update in a row ends the subscription.
 func TestSubscription_AutoCloseOnMaxRetries(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}
-	const sessionID = uint16(0)
+	const sessionID = datatype.SessionID(0)
 	const subID = uint32(7)
-	b.reports.targetMap().Store(subID, subTarget{})
+	b.plantTarget(subID, subTarget{})
 
 	for failed := 1; failed <= 3; failed++ {
 		counter := uint32(98 + failed)
-		b.reports.counterOwnerMap().Store(reportCounterKey(datatype.SessionID(sessionID), datatype.MessageCounter(counter)), &owedReport{subID: subID})
+		b.plantReport(subID, sessionID, 5, datatype.MessageCounter(counter))
 
-		b.noteReportUndelivered(datatype.SessionID(sessionID), datatype.MessageCounter(counter))
+		b.noteReportUndelivered(sessionID, 5, datatype.MessageCounter(counter))
 
-		if _, ok := b.reports.counterOwnerMap().Load(reportCounterKey(datatype.SessionID(sessionID), datatype.MessageCounter(counter))); ok {
+		if b.reportUnderWay(subID, datatype.MessageCounter(counter)) {
 			t.Fatalf("failed update %d: counter record still present", failed)
 		}
-		_, live := b.reports.targetMap().Load(subID)
+		_, live := b.plantedTarget(subID)
 		if live != (failed < 3) {
 			t.Fatalf("after %d failed updates subTarget present=%v, want %v", failed, live, failed < 3)
 		}
@@ -323,7 +321,7 @@ func TestSubscription_AutoCloseOnMaxRetries(t *testing.T) {
 }
 
 // TestCloseSubscriptionByCounter_IsSessionScoped verifies the H4 fix
-// on the bridge's reportCounterOwner bookkeeping: two subscriptions
+// of the bridge's reports under way: two subscriptions
 // whose ongoing reports happen to reuse the same bare MessageCounter
 // value under different SessionIDs are independent. Reaping session
 // A's counter (retransmit-cap eviction) must not also reap session
@@ -331,33 +329,33 @@ func TestSubscription_AutoCloseOnMaxRetries(t *testing.T) {
 func TestCloseSubscriptionByCounter_IsSessionScoped(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}
-	const sessionA = uint16(11)
-	const sessionB = uint16(22)
-	const sharedCounter = uint32(321)
+	const sessionA = datatype.SessionID(11)
+	const sessionB = datatype.SessionID(22)
+	const sharedCounter = datatype.MessageCounter(321)
 	const subA = uint32(101)
 	const subB = uint32(202)
 
-	b.reports.counterOwnerMap().Store(reportCounterKey(datatype.SessionID(sessionA), datatype.MessageCounter(sharedCounter)), &owedReport{subID: subA})
-	b.reports.counterOwnerMap().Store(reportCounterKey(datatype.SessionID(sessionB), datatype.MessageCounter(sharedCounter)), &owedReport{subID: subB})
-	b.reports.targetMap().Store(subA, subTarget{})
-	b.reports.targetMap().Store(subB, subTarget{})
+	b.plantTarget(subA, subTarget{sessionID: sessionA})
+	b.plantTarget(subB, subTarget{sessionID: sessionB})
+	b.plantReport(subA, sessionA, 5, sharedCounter)
+	b.plantReport(subB, sessionB, 5, sharedCounter)
 	// Session A's subscription is at its third failed update.
-	b.reports.sendErrorCountMap().Store(subA, sendErrorRetryLimit)
+	b.setFailedUpdates(subA, sendErrorRetryLimit)
 
-	b.noteReportUndelivered(datatype.SessionID(sessionA), datatype.MessageCounter(sharedCounter))
+	b.noteReportUndelivered(sessionA, 5, sharedCounter)
 
-	if _, ok := b.reports.counterOwnerMap().Load(reportCounterKey(datatype.SessionID(sessionA), datatype.MessageCounter(sharedCounter))); ok {
+	if b.reportUnderWay(subA, sharedCounter) {
 		t.Error("session A counter→subID mapping still present after close")
 	}
-	if _, ok := b.reports.targetMap().Load(subA); ok {
+	if _, ok := b.plantedTarget(subA); ok {
 		t.Error("session A subTarget still present after close")
 	}
 	// Session B's entries — sharing the bare counter value — must
 	// survive untouched.
-	if _, ok := b.reports.counterOwnerMap().Load(reportCounterKey(datatype.SessionID(sessionB), datatype.MessageCounter(sharedCounter))); !ok {
+	if !b.reportUnderWay(subB, sharedCounter) {
 		t.Error("session B counter→subID mapping was reaped by session A's close")
 	}
-	if _, ok := b.reports.targetMap().Load(subB); !ok {
+	if _, ok := b.plantedTarget(subB); !ok {
 		t.Error("session B subTarget was reaped by session A's close")
 	}
 }
@@ -371,17 +369,18 @@ func TestCloseSubscriptionByCounter_IsSessionScoped(t *testing.T) {
 func TestSubscription_ReleaseCounterOnPeerAck(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}
-	const sessionID = uint16(0)
-	const counter = uint32(0xCAFE)
-	b.reports.counterOwnerMap().Store(reportCounterKey(datatype.SessionID(sessionID), datatype.MessageCounter(counter)), &owedReport{subID: 42})
-	b.reports.sendErrorCountMap().Store(uint32(42), 2)
+	const sessionID = datatype.SessionID(0)
+	const counter = datatype.MessageCounter(0xCAFE)
+	b.plantTarget(42, subTarget{})
+	b.plantReport(42, sessionID, 5, counter)
+	b.setFailedUpdates(42, 2)
 
-	b.releaseReportCounter(datatype.SessionID(sessionID), datatype.MessageCounter(counter))
+	b.releaseReportCounter(sessionID, counter)
 
-	if _, ok := b.reports.counterOwnerMap().Load(reportCounterKey(datatype.SessionID(sessionID), datatype.MessageCounter(counter))); ok {
+	if b.reportUnderWay(42, counter) {
 		t.Error("counter mapping still present after release")
 	}
-	if raw, _ := b.reports.sendErrorCountMap().Load(uint32(42)); raw != 2 {
+	if raw, _ := b.failedUpdatesOf(42); raw != 2 {
 		t.Errorf("failed updates after the acknowledgement: %v, want still 2", raw)
 	}
 }
@@ -454,12 +453,7 @@ func TestSubscription_CloseUnknownCounterNoOp(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}
 	// Must not panic; Pending stays empty.
-	b.noteReportUndelivered(0, datatype.MessageCounter(0xDEAD))
-	count := 0
-	b.reports.targetMap().Range(func(_, _ any) bool { count++; return true })
-	if count != 0 {
-		t.Errorf("subTargets unexpectedly populated: %d", count)
-	}
+	b.noteReportUndelivered(0, 5, 0xDEAD)
 }
 
 // TestReport_PeerUnreachable_ClosesSubscriptionWithoutMRP verifies the
@@ -499,7 +493,7 @@ func TestReport_PeerUnreachable_ClosesSubscriptionWithoutMRP(t *testing.T) {
 
 		// Plant a subTarget whose SessionID (55) is not in the session manager —
 		// sendUnsolicitedIM will return ErrUnsolicitedSessionMissing.
-		b.reports.targetMap().Store(sub.ID, subTarget{
+		b.plantTarget(sub.ID, subTarget{
 			src:       &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540},
 			sessionID: 55,
 		})
@@ -516,7 +510,7 @@ func TestReport_PeerUnreachable_ClosesSubscriptionWithoutMRP(t *testing.T) {
 		}
 
 		// subTarget must be deleted after the cap-exceeding call.
-		if _, ok := b.reports.targetMap().Load(sub.ID); ok {
+		if _, ok := b.plantedTarget(sub.ID); ok {
 			t.Error("subTarget still present after 3 send failures — should have been deleted")
 		}
 		// Manager must have evicted the subscription.
@@ -558,7 +552,7 @@ func TestReport_PeerUnreachable_RetriesBeforeEviction(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Subscribe: %v", err)
 		}
-		b.reports.targetMap().Store(sub.ID, subTarget{
+		b.plantTarget(sub.ID, subTarget{
 			src:       &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540},
 			sessionID: 55,
 		})
@@ -568,7 +562,7 @@ func TestReport_PeerUnreachable_RetriesBeforeEviction(t *testing.T) {
 
 		// First failure: counter=1, subscription stays alive.
 		b.reportSubscription(context.Background(), sub, paths)
-		if _, ok := b.reports.targetMap().Load(sub.ID); !ok {
+		if _, ok := b.plantedTarget(sub.ID); !ok {
 			t.Fatal("subscription evicted after 1 send error; want still active (retry-cap is 2)")
 		}
 		if mgr.Active() != 1 {
@@ -577,7 +571,7 @@ func TestReport_PeerUnreachable_RetriesBeforeEviction(t *testing.T) {
 
 		// Second failure: counter=2, subscription stays alive.
 		b.reportSubscription(context.Background(), sub, paths)
-		if _, ok := b.reports.targetMap().Load(sub.ID); !ok {
+		if _, ok := b.plantedTarget(sub.ID); !ok {
 			t.Fatal("subscription evicted after 2 send errors; want still active (retry-cap is 2)")
 		}
 		if mgr.Active() != 1 {
@@ -586,7 +580,7 @@ func TestReport_PeerUnreachable_RetriesBeforeEviction(t *testing.T) {
 
 		// Third failure: counter=3 exceeds cap → eviction.
 		b.reportSubscription(context.Background(), sub, paths)
-		if _, ok := b.reports.targetMap().Load(sub.ID); ok {
+		if _, ok := b.plantedTarget(sub.ID); ok {
 			t.Error("subscription not evicted after 3 send errors; want closed")
 		}
 		if mgr.Active() != 0 {

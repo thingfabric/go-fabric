@@ -27,3 +27,9 @@ func newTestManager(cfg Config) *Manager {
 	m.SetReportSender(DiscardReports)
 	return m
 }
+
+// EndFunc is a [State] that is its Ended.
+type EndFunc func(sub *Subscription, terminated bool)
+
+// Ended implements [State].
+func (f EndFunc) Ended(sub *Subscription, terminated bool) { f(sub, terminated) }

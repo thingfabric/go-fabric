@@ -727,8 +727,7 @@ func (r *stackRig) subscribeOther(t *testing.T) *subscription.Subscription {
 	if sub.CurrentSessionID() != stackOtherID {
 		t.Fatalf("the subscription reports on session %d, want %d", sub.CurrentSessionID(), stackOtherID)
 	}
-	raw, _ := r.b.reports.loadTarget(sub.ID)
-	target, _ := raw.(subTarget)
+	target, _ := r.b.plantedTarget(sub.ID)
 	if kept, ok := target.src.(*foreignRoute); !ok || kept.exchange != nil {
 		t.Fatalf("the subscription keeps the route %#v, want the session's without the request's exchange", target.src)
 	}
@@ -834,7 +833,7 @@ func TestReportsOnTheOtherStacksSession(t *testing.T) {
 			stop()
 			<-reported
 			// No verdict on the peer: nothing counted, the change owed again.
-			if _, counted := r.b.reports.sendErrorCountMap().Load(sub.ID); counted || sub.IsClosed() {
+			if _, counted := r.b.failedUpdatesOf(sub.ID); counted || sub.IsClosed() {
 				t.Fatalf("a report given up counted as failed (%v), closed %v", counted, sub.IsClosed())
 			}
 			before := len(r.other.messages())
@@ -898,7 +897,7 @@ func TestForeignSessionEnd(t *testing.T) {
 		if !sub.IsClosed() || r.mgr.Active() != 0 {
 			t.Fatalf("closed %v, %d active after the session's end", sub.IsClosed(), r.mgr.Active())
 		}
-		if _, ok := r.b.reports.loadTarget(sub.ID); ok {
+		if _, ok := r.b.plantedTarget(sub.ID); ok {
 			t.Error("the subscription's route outlived it")
 		}
 		after := len(r.other.messages())
@@ -1038,8 +1037,7 @@ func TestSupersessionAcrossStacks(t *testing.T) {
 			r := newStackRig(t, subscription.Config{})
 			sub := r.subscribeOther(t)
 			r.b.SessionSuperseded(stackOtherID, stackOwnID)
-			raw, _ := r.b.reports.loadTarget(sub.ID)
-			target, _ := raw.(subTarget)
+			target, _ := r.b.plantedTarget(sub.ID)
 			if target.sessionID != stackOwnID || target.src == nil || target.src.String() != r.other.PeerAddr().String() {
 				t.Fatalf("routed on session %d to %v, want session %d at the address the peer had", target.sessionID, target.src, stackOwnID)
 			}
@@ -1738,7 +1736,7 @@ func TestSubscriptionKeepsTheRequestsSubject(t *testing.T) {
 				}
 				return
 			}
-			r.b.reports.targetMap().Range(func(_, v any) bool {
+			r.b.reports.rangeTargets(func(_, v any) bool {
 				targets++
 				if target, ok := v.(subTarget); !ok || target.subject.NodeID != stackPeer || target.subject.LargeMessage {
 					t.Errorf("described anew after read %d: the reports go to %+v", at, target.subject)

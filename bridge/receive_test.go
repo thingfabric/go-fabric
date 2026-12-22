@@ -738,28 +738,19 @@ func TestTimedRequest_SessionScopeIsolation(t *testing.T) {
 
 // ─── subscription target capture tests ───────────────────────────────────
 
-// TestCaptureSubTarget_StoresMetadata verifies that captureSubTarget
-// records every routing field the reportSubscription pump needs. Skips
-// when subID==0 (no manager) or src is nil so the receiver is safe to
-// call from the early-fail branches in handleSubscribeRequest.
-func TestCaptureSubTarget_StoresMetadata(t *testing.T) {
+// TestSubscribeTarget verifies that a subscription's target holds every
+// routing field its reports need.
+func TestSubscribeTarget(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
 	src := &net.UDPAddr{IP: net.IPv4(192, 168, 1, 5), Port: 5540}
 	hdr := &message.Header{
 		SessionID:       7,
 		HasSourceNodeID: true,
 		SourceNodeID:    0xDEADBEEFCAFEBABE,
 	}
-	b.captureSubTarget(99, src, hdr, contract.Subject{})
-
-	raw, ok := b.reports.targetMap().Load(uint32(99))
-	if !ok {
-		t.Fatal("subTarget for ID 99 not stored")
-	}
-	target, ok := raw.(subTarget)
-	if !ok {
-		t.Fatalf("subTargets value type = %T, want subTarget", raw)
+	target := subscribeTarget(src, hdr, contract.Subject{LargeMessage: true})
+	if target.subject.LargeMessage {
+		t.Error("the request's transport is taken for the reports'")
 	}
 	if target.src != src {
 		t.Errorf("src = %v, want %v", target.src, src)
@@ -769,25 +760,6 @@ func TestCaptureSubTarget_StoresMetadata(t *testing.T) {
 	}
 	if !target.hasPeerSourceNodeID || target.peerSourceNodeID != 0xDEADBEEFCAFEBABE {
 		t.Errorf("peerSourceNodeID echo missing or wrong: %+v", target)
-	}
-}
-
-// TestCaptureSubTarget_SkipsZeroOrNil verifies that the early-return
-// branches don't pollute the map.
-func TestCaptureSubTarget_SkipsZeroOrNil(t *testing.T) {
-	t.Parallel()
-	b := &Bridge{}
-	src := &net.UDPAddr{IP: net.IPv4(1, 2, 3, 4), Port: 1}
-	hdr := &message.Header{}
-
-	b.captureSubTarget(0, src, hdr, contract.Subject{}) // subID==0
-	b.captureSubTarget(1, nil, hdr, contract.Subject{}) // nil src
-	b.captureSubTarget(2, src, nil, contract.Subject{}) // nil hdr
-
-	count := 0
-	b.reports.targetMap().Range(func(_, _ any) bool { count++; return true })
-	if count != 0 {
-		t.Errorf("unexpected entries in subTargets: %d", count)
 	}
 }
 

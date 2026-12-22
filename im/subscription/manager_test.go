@@ -292,10 +292,15 @@ func TestSubscribe_EvictAtQuotaEndsTheFabricsOldest(t *testing.T) {
 	t.Parallel()
 	m := newManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil)
 	var terminated []uint32
-	m.SetOnSubscriptionTerminated(func(id uint32, _ datatype.FabricIndex) { terminated = append(terminated, id) })
+	state := subscription.EndFunc(func(sub *subscription.Subscription, forGood bool) {
+		if forGood {
+			terminated = append(terminated, sub.ID)
+		}
+	})
 	subscribe := func(fabric datatype.FabricIndex, peer uint64, session uint16, evict bool) (*subscription.Subscription, error) {
 		args := defaultArgs()
 		args.FabricIndex, args.PeerNodeID, args.SessionID, args.EvictAtQuota = fabric, datatype.NodeID(peer), datatype.SessionID(session), evict
+		args.State = state
 		return m.Subscribe(args)
 	}
 	other, err := subscribe(2, 0xB001, 50, false)

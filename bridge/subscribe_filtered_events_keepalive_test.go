@@ -64,7 +64,7 @@ func TestReportWhoseEventsAreAllFilteredGoesOutEmpty(t *testing.T) {
 			sessionID:           sessionID,
 			subject:             contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xBBBB5555},
 		}
-		b.reports.targetMap().Store(sub.ID, target)
+		b.plantTarget(sub.ID, target)
 		t0 = time.Now()
 		sub.TouchLastReport(t0)
 		b.EmitEvent(context.Background(), 1, switchCluster, initialPress, uint8(1), contract.EventPriority(im.EventPriorityInfo))

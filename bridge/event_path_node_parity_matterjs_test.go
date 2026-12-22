@@ -115,7 +115,6 @@ func TestSubscriptionEventPathsForThisNode(t *testing.T) {
 
 		_, peerAddr := newSubscribeTestPeer(t, nw)
 		hdr := &message.Header{SessionID: sessionID, MessageCounter: 7}
-		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 9}
 		startUp := im.ConcreteEventPath{Endpoint: 0, Cluster: 0x0028, Event: 0x00, HasEndpoint: true, HasCluster: true, HasEvent: true}
 		mine := startUp
 		mine.Node, mine.HasNode = localNodeID, true
@@ -128,13 +127,9 @@ func TestSubscriptionEventPathsForThisNode(t *testing.T) {
 			MaxIntervalCeiling: 60,
 		}
 		var stamp im.ReportData
-		subID, err := b.registerSubscription(peerAddr, hdr, proto, req, b.sessionSubject(hdr.SessionID, false), &stamp)
+		sub, err := b.registerSubscription(peerAddr, hdr, req, b.sessionSubject(hdr.SessionID, false), &stamp)
 		if err != nil {
 			t.Fatalf("registerSubscription: %v", err)
-		}
-		sub, err := mgr.Get(subID)
-		if err != nil {
-			t.Fatalf("Get: %v", err)
 		}
 		if len(sub.EventPaths) != 1 || sub.EventPaths[0] != startUp {
 			t.Fatalf("subscription event paths %+v, want [%+v]", sub.EventPaths, startUp)

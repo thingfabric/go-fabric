@@ -27,7 +27,7 @@ var bridgeComponentFiles = map[string][]string{
 	"commissioningGate": {"commissioning_gate.go", "commissioning_gate_access_test.go"},
 	"changeWiring":      {"change_wiring.go", "change_wiring_access_test.go", "subscribe_wiring.go"},
 	"groupMembership":   {"group_membership.go", "group_membership_access_test.go"},
-	"reporter":          {"reporter.go", "reporter_access_test.go", "subscribe_report.go"},
+	"reporter":          {"reporter.go", "reporter_access_test.go", "report_state.go", "subscribe_report.go"},
 	"scRouter":          {"sc_router.go", "sc_router_access_test.go"},
 	"sessionRoutes":     {"session_routes.go", "session_routes_access_test.go"},
 }

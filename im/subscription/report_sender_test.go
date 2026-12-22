@@ -78,7 +78,7 @@ func TestManagerWithoutAReportSenderRefusesSubscriptions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Subscribe with a sender: %v", err)
 	}
-	if _, err := m.Restore(sub.PeerSubscription(false), 7); !errors.Is(err, subscription.ErrNoReportSender) {
+	if _, err := m.Restore(sub.PeerSubscription(false), 7, nil); !errors.Is(err, subscription.ErrNoReportSender) {
 		t.Fatalf("Restore without a sender: err = %v, want ErrNoReportSender", err)
 	}
 

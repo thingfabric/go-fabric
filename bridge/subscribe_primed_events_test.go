@@ -50,7 +50,7 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 			KeepSubscriptions:  true,
 		}
 		var stamp im.ReportData
-		subID, err := b.registerSubscription(src, hdr, proto, req, b.sessionSubject(hdr.SessionID, false), &stamp)
+		sub, err := b.registerSubscription(src, hdr, req, b.sessionSubject(hdr.SessionID, false), &stamp)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -62,7 +62,7 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 			t.Fatalf("the priming report carries %d events, want the one fired", len(primed.EventReports))
 		}
 		primed.HasSubscription, primed.SubscriptionID = stamp.HasSubscription, stamp.SubscriptionID
-		if err := b.sendSubscribeResponse(context.Background(), src, hdr, proto, req, subID, primed); err != nil {
+		if err := b.sendSubscribeResponse(context.Background(), src, hdr, proto, req, sub.ID, primed); err != nil {
 			t.Fatalf("sendSubscribeResponse: %v", err)
 		}
 		subscriptionseam.Of(mgr).Tick(context.Background(), b.clk().Now().Add(2*time.Second))

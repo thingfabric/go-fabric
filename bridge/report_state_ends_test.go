@@ -20,28 +20,25 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// reportStateOf names each place the bridge still keeps something of
-// subscription subID in.
-func reportStateOf(b *Bridge, subID uint32) []string {
+// reportStateKept names what is left of sub's reports: its target, its count of
+// failed updates, the exchange and the message of its last report, the wait for
+// its end.
+func reportStateKept(b *Bridge, sub *subscription.Subscription) []string {
 	var kept []string
 	note := func(what string, has bool) {
 		if has {
 			kept = append(kept, what)
 		}
 	}
-	has := func(m *sync.Map, key any) bool { _, ok := m.Load(key); return ok }
-	holds := func(m *sync.Map, match func(v any) bool) (found bool) {
-		m.Range(func(_, v any) bool { found = match(v); return !found })
-		return found
-	}
-	note("target", has(b.reports.targetMap(), subID))
-	note("access", has(b.reports.accessMap(), subID))
-	note("failed updates", has(b.reports.sendErrorCountMap(), subID))
-	note("report exchange", has(b.reports.subExchangeMap(), subID))
-	note("exchange owner", holds(b.reports.exchangeOwnerMap(), func(v any) bool { return v == subID }))
-	note("report counter", holds(b.reports.counterOwnerMap(), func(v any) bool { o, ok := v.(*owedReport); return ok && o.subID == subID }))
-	note("abort", has(&b.routing.primingAborts, subID))
-	note("quiet end", b.reports.terminatingQuietly(subID))
+	st := reportStateOf(sub)
+	note("life", st.life.Err() == nil)
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	note("target", !st.ended)
+	note("failed updates", st.failed != 0 && !st.ended)
+	note("report exchange", st.hasExchange)
+	note("exchange index", len(b.reports.exchangesOf(sub)) != 0)
+	note("report under way", st.underWay != nil)
 	return kept
 }
 
@@ -86,22 +83,20 @@ func plantReportState(t *testing.T, b *Bridge, m *subscription.Manager, session 
 	sub, err := m.Subscribe(subscription.SubscribeArgs{
 		FabricIndex: 1, PeerNodeID: reportStatePeer, SessionID: session, MaxIntervalCeiling: 60, EvictAtQuota: true,
 		AttributePaths: []im.ConcreteAttributePath{rootOnOffPath()},
+		State: b.newReportState(m, subTarget{
+			src: loopbackSrc(), sessionID: session,
+			subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: reportStatePeer},
+		}),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	sub.EndPriming(time.Now())
-	b.reports.storeTarget(sub.ID, subTarget{
-		src: loopbackSrc(), sessionID: session,
-		subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: reportStatePeer},
-	})
-	b.reports.accessMap().Store(sub.ID, &subjectAccess{})
-	b.noteSubscriptionSendError(sub.ID, "report", errChunkUnanswered)
-	b.rememberReportExchange(sub.ID, session, reportStateExchange)
-	b.reports.counterOwnerMap().Store(reportCounterKey(session, 4242), &owedReport{subID: sub.ID, exchangeID: reportStateExchange})
-	abort = b.primingAbort(sub.ID)
-	if kept := reportStateOf(b, sub.ID); len(kept) != 7 {
-		t.Fatalf("planted %v, want every place but the quiet end", kept)
+	b.noteSubscriptionSendError(sub, "report", errChunkUnanswered)
+	b.plantReport(sub.ID, session, reportStateExchange, 4242)
+	abort, _ = reportStateOf(sub).abort(context.Background())
+	if kept := reportStateKept(b, sub); len(kept) != 6 {
+		t.Fatalf("planted %v, want every part", kept)
 	}
 	return sub, abort
 }
@@ -120,21 +115,21 @@ var bridgeSideEnds = []struct {
 		}
 	}},
 	{"the third failed update", "report-unacknowledged", 3, func(b *Bridge, sub *subscription.Subscription) {
-		b.noteSubscriptionSendError(sub.ID, "report", errChunkUnanswered)
-		b.noteSubscriptionSendError(sub.ID, "report", errChunkUnanswered)
+		b.noteSubscriptionSendError(sub, "report", errChunkUnanswered)
+		b.noteSubscriptionSendError(sub, "report", errChunkUnanswered)
 	}},
 	{"the third failed update, out of retransmissions", "report-unacknowledged", 3, func(b *Bridge, sub *subscription.Subscription) {
-		b.noteSubscriptionSendError(sub.ID, "report", errChunkUnanswered)
-		b.noteReportUndelivered(reportStateSession, 4242)
+		b.noteSubscriptionSendError(sub, "report", errChunkUnanswered)
+		b.noteReportUndelivered(reportStateSession, reportStateExchange, 4242)
 	}},
 	{"a refused report", "peer-refused", 0, func(b *Bridge, sub *subscription.Subscription) {
-		b.closeRefusedSubscription(sub.ID, reportStateExchange, errChunkRejected)
+		b.closeRefusedSubscription(sub, reportStateExchange, errChunkRejected)
 	}},
 	{"a refusal nobody waits for", "peer-refused", 0, func(b *Bridge, _ *subscription.Subscription) {
 		b.closeSubscriptionByExchange(reportStateSession, reportStateExchange, contract.StatusFailure)
 	}},
 	{"a refused flush", "peer-refused", 0, func(b *Bridge, sub *subscription.Subscription) {
-		b.closeRefusedFlush(sub.ID, reportStateExchange, errChunkRejected)
+		b.closeRefusedFlush(sub, reportStateExchange, errChunkRejected)
 	}},
 }
 
@@ -190,7 +185,7 @@ func TestEveryEndOfASubscriptionLeavesNoReportState(t *testing.T) {
 				if !sub.IsClosed() {
 					t.Fatal("the subscription lives on")
 				}
-				if kept := reportStateOf(b, sub.ID); len(kept) != 0 {
+				if kept := reportStateKept(b, sub); len(kept) != 0 {
 					t.Errorf("the bridge keeps %v", kept)
 				}
 				select {
@@ -204,8 +199,7 @@ func TestEveryEndOfASubscriptionLeavesNoReportState(t *testing.T) {
 }
 
 // TestAnEndIsSignalledOnceWithItsCause: each end the bridge decides is announced
-// once, with its cause, before the close. The close itself is signalled twice,
-// by the manager's two hooks: as closed, then as terminated.
+// once, with its cause, before the close, and the close once, as terminated.
 func TestAnEndIsSignalledOnceWithItsCause(t *testing.T) {
 	t.Parallel()
 	for _, e := range bridgeSideEnds {
@@ -217,7 +211,6 @@ func TestAnEndIsSignalledOnceWithItsCause(t *testing.T) {
 				e.end(b, sub)
 				want := []string{
 					fmt.Sprintf("%s %q %d", pairsignal.SubscriptionEnding, e.cause, e.count),
-					fmt.Sprintf("%s %q 0", pairsignal.SubscriptionClosed, ""),
 					fmt.Sprintf("%s %q 0", pairsignal.SubscriptionClosed, "terminated"),
 				}
 				seen := signals()
@@ -242,11 +235,11 @@ func TestARefusedFlushStartsNoReconnect(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name  string
-		end   func(b *Bridge, subID uint32)
+		end   func(b *Bridge, sub *subscription.Subscription)
 		again bool
 	}{
-		{"report", func(b *Bridge, subID uint32) { b.closeRefusedSubscription(subID, 5, errChunkRejected) }, true},
-		{"flush", func(b *Bridge, subID uint32) { b.closeRefusedFlush(subID, 5, errChunkRejected) }, false},
+		{"report", func(b *Bridge, sub *subscription.Subscription) { b.closeRefusedSubscription(sub, 5, errChunkRejected) }, true},
+		{"flush", func(b *Bridge, sub *subscription.Subscription) { b.closeRefusedFlush(sub, 5, errChunkRejected) }, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -255,7 +248,8 @@ func TestARefusedFlushStartsNoReconnect(t *testing.T) {
 				m := subscription.NewManager(subscription.Config{}, nil)
 				b.AttachSubscriptionManager(m)
 				sub := subscribeOn(t, m, 2, 0xC2, 0x20)
-				c.end(b, sub.ID)
+				b.plantTarget(sub.ID, subTarget{sessionID: 0x20})
+				c.end(b, sub)
 				b.reannounces.Wait()
 				if d, _ := adv.events(); (len(d) > 0) != c.again || !sub.IsClosed() {
 					t.Errorf("closed %v, reconnect events %v; want closed and events %v", sub.IsClosed(), d, c.again)
@@ -296,7 +290,7 @@ func newFailingReportRig(t *testing.T) *failingReportRig {
 		t.Fatal(err)
 	}
 	r.sub.EndPriming(time.Now())
-	b.reports.storeTarget(r.sub.ID, subTarget{src: peer, sessionID: 175, subject: contract.Subject{AuthMode: datatype.AuthModePASE}})
+	b.plantTarget(r.sub.ID, subTarget{src: peer, sessionID: 175, subject: contract.Subject{AuthMode: datatype.AuthModePASE}})
 	return r
 }
 
@@ -332,7 +326,7 @@ func TestAFailedReportWithEventsIsOneFailedUpdate(t *testing.T) {
 			if reps := r.tick(at); len(reps) != 1 || len(reps[0].Paths) != 1 || len(reps[0].Events) != failed {
 				t.Fatalf("report %d: %+v, want one with the attribute and every event so far", failed, reps)
 			}
-			if n, _ := r.b.reports.sendErrorCountMap().Load(r.sub.ID); n != failed {
+			if n, _ := r.b.failedUpdatesOf(r.sub.ID); n != failed {
 				t.Fatalf("%v failed updates counted after %d", n, failed)
 			}
 		}
@@ -390,7 +384,7 @@ func TestAStatusResponseOnAnOlderReportExchangeEndsNothing(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b, m, _ := reportStateBridge(t, 1)
 		sub, _ := plantReportState(t, b, m, reportStateSession)
-		b.rememberReportExchange(sub.ID, reportStateSession, reportStateExchange+1)
+		b.plantReport(sub.ID, reportStateSession, reportStateExchange+1, 4243)
 		b.closeSubscriptionByExchange(reportStateSession, reportStateExchange, contract.StatusFailure)
 		b.closeSubscriptionByExchange(reportStateSession+1, reportStateExchange+1, contract.StatusFailure)
 		if sub.IsClosed() {
@@ -409,7 +403,7 @@ func TestAStatusResponseOnAnOlderReportExchangeEndsNothing(t *testing.T) {
 func TestRetransmissionsRunOutWhileTheAnswerArrivesSettlesOnce(t *testing.T) {
 	t.Parallel()
 	failedUpdates := func(r *undeliveredReportRig) int {
-		n, _ := r.dev.br.reports.sendErrorCountMap().Load(r.sub.ID)
+		n, _ := r.dev.br.failedUpdatesOf(r.sub.ID)
 		count, _ := n.(int)
 		return count
 	}
@@ -418,12 +412,12 @@ func TestRetransmissionsRunOutWhileTheAnswerArrivesSettlesOnce(t *testing.T) {
 		r = newUndeliveredReportRig(t, 0x1901)
 		done = r.reportPaths(t, []im.ConcreteAttributePath{undeliveredReportPath})
 		counter := r.pending(t)
-		raw, ok := r.dev.br.reports.subExchangeMap().Load(r.sub.ID)
+		key, ok := lastReportExchange(r.sub)
 		if !ok {
 			t.Fatal("the report has no exchange")
 		}
-		return r, done, raw.(mrp.ExchangeKey), func() {
-			r.dev.br.noteReportUndelivered(r.reportSID, datatype.MessageCounter(counter))
+		return r, done, key, func() {
+			r.dev.br.noteReportUndelivered(r.reportSID, key.ExchangeID, datatype.MessageCounter(counter))
 		}
 	}
 	t.Run("given up first", func(t *testing.T) {
@@ -472,8 +466,7 @@ func TestRetransmissionsRunOutWhileTheAnswerArrivesSettlesOnce(t *testing.T) {
 }
 
 // TestReportOnExchangeZero: the exchange counter wraps to 0, and a report on
-// that exchange is answered and refused as any other. Its give-up counts, but
-// does not end the reporter's wait: 0 also stands for no exchange there.
+// that exchange is answered, refused and given up as any other.
 func TestReportOnExchangeZero(t *testing.T) {
 	t.Parallel()
 	start := func(t *testing.T) (*undeliveredReportRig, <-chan struct{}, uint32) {
@@ -482,8 +475,8 @@ func TestReportOnExchangeZero(t *testing.T) {
 		r.dev.br.outboundExchangeID.Store(0xFFFF)
 		done := r.reportPaths(t, []im.ConcreteAttributePath{undeliveredReportPath})
 		counter := r.pending(t)
-		if raw, _ := r.dev.br.reports.subExchangeMap().Load(r.sub.ID); raw != (mrp.ExchangeKey{SessionID: r.reportSID, Initiator: true}) {
-			t.Fatalf("the report rides %+v, want exchange 0", raw)
+		if key, _ := lastReportExchange(r.sub); key != reportExchangeKey(r.reportSID, 0) {
+			t.Fatalf("the report rides %+v, want exchange 0", key)
 		}
 		return r, done, counter
 	}
@@ -505,15 +498,15 @@ func TestReportOnExchangeZero(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r, done, counter := start(t)
 			from := time.Now()
-			r.dev.br.noteReportUndelivered(r.reportSID, datatype.MessageCounter(counter))
-			if n, _ := r.dev.br.reports.sendErrorCountMap().Load(r.sub.ID); n != 1 {
+			r.dev.br.noteReportUndelivered(r.reportSID, 0, datatype.MessageCounter(counter))
+			if n, _ := r.dev.br.failedUpdatesOf(r.sub.ID); n != 1 {
 				t.Errorf("%v failed updates, want 1", n)
 			}
 			<-done
-			if waited := time.Since(from); waited == 0 {
-				t.Error("the give-up ended the wait; it does so on every exchange but 0")
+			if waited := time.Since(from); waited != 0 {
+				t.Errorf("the reporter waited %v on after the give-up", waited)
 			}
-			if n, _ := r.dev.br.reports.sendErrorCountMap().Load(r.sub.ID); n != 1 {
+			if n, _ := r.dev.br.failedUpdatesOf(r.sub.ID); n != 1 {
 				t.Errorf("%v failed updates after the wait ran out, want still 1", n)
 			}
 		})

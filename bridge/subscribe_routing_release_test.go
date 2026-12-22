@@ -3,12 +3,8 @@
 
 package bridge
 
-// The bridge-side routing tables are keyed by subscription ID and are
-// only ever written when a SubscribeRequest succeeds. Every path that
-// terminates a subscription in the manager must therefore release
-// them, or the entries outlive the subscription for the daemon's whole
-// uptime — and resolveSessionPeerAddr ranges over subTargets on every
-// graceful session close.
+// What the bridge keeps of a subscription's reports ends with the subscription,
+// whichever path closes it: the exchange index is the one table beside it.
 
 import (
 	"net"
@@ -41,15 +37,7 @@ func subscribeAndCapture(t *testing.T, b *Bridge, m *subscription.Manager, sessi
 	if err != nil {
 		t.Fatalf("Subscribe: %v", err)
 	}
-	b.captureSubTarget(
-		sub.ID,
-		&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5555},
-		&message.Header{SessionID: datatype.SessionID(sessionID)},
-		contract.Subject{},
-	)
-	if _, ok := b.reports.targetMap().Load(sub.ID); !ok {
-		t.Fatalf("captureSubTarget did not record subscription %d", sub.ID)
-	}
+	b.plantTarget(sub.ID, subscribeTarget(&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5555}, &message.Header{SessionID: datatype.SessionID(sessionID)}, contract.Subject{}))
 	return sub.ID
 }
 
@@ -79,15 +67,16 @@ func TestSubscriptionCloseReleasesBridgeRouting(t *testing.T) {
 				b.AttachSubscriptionManager(m)
 
 				subID := subscribeAndCapture(t, b, m, 9, 4)
-				b.reports.counterOwnerMap().Store(reportCounterKey(9, 4242), &owedReport{subID: subID})
+				b.plantReport(subID, 9, 5, 4242)
+				sub := b.subscriptionByID(subID)
 
 				tc.close(m, subID)
 
-				if _, ok := b.reports.targetMap().Load(subID); ok {
+				if _, ok := b.plantedTarget(subID); ok {
 					t.Errorf("subTarget for subscription %d survived %s", subID, tc.name)
 				}
-				if _, ok := b.reports.counterOwnerMap().Load(reportCounterKey(9, 4242)); ok {
-					t.Errorf("reportCounterOwner entry for subscription %d survived %s", subID, tc.name)
+				if keys := b.reports.exchangesOf(sub); len(keys) != 0 {
+					t.Errorf("exchanges %v of subscription %d survived %s", keys, subID, tc.name)
 				}
 			})
 		})

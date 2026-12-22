@@ -40,15 +40,13 @@ func TestSubscriptionTargetOfANilRouteIsNoneAR630(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
 	for i, src := range []net.Addr{nil, (*net.UDPAddr)(nil), &connRoute{}} {
-		sub := &subscription.Subscription{ID: uint32(100 + i)}
-		b.reports.targetMap().Store(sub.ID, subTarget{src: src, sessionID: 7})
-		if got, ok := b.subscriptionTargetOf(sub); ok {
+		sub := b.plantTarget(uint32(100+i), subTarget{src: src, sessionID: 7})
+		if got, ok := reportStateOf(sub).current(); ok {
 			t.Errorf("route %#v: target %+v, want none", src, got)
 		}
 	}
-	live := &subscription.Subscription{ID: 200}
-	b.reports.targetMap().Store(live.ID, subTarget{src: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, sessionID: 7})
-	if _, ok := b.subscriptionTargetOf(live); !ok {
+	live := b.plantTarget(200, subTarget{src: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, sessionID: 7})
+	if _, ok := reportStateOf(live).current(); !ok {
 		t.Error("a target with a route is none")
 	}
 }
