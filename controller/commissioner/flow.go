@@ -175,9 +175,8 @@ type flow struct {
 	transition transitionFunc
 	// hint hands addresses the reconnect probe learned to the running
 	// operational connection (peer.Peer.HintAddresses); nil hands none.
-	hint    func([]netip.AddrPort)
-	steps   []step
-	results map[[2]int]stepResult
+	hint  func([]netip.AddrPort)
+	steps []step
 	// ble is the commissioning channel's type: BLE (Options.Channel) or IP
 	// (interaction.channelType, :596).
 	ble bool
@@ -220,7 +219,6 @@ func newFlow(c *Commissioner, ia *interaction.Interaction, opts Options, address
 	f := &flow{
 		c: c, log: c.logFor(opts), ia: ia, opts: opts, fabric: opts.Fabric, address: address,
 		challenge: append([]byte(nil), challenge...), transition: transition,
-		results:         map[[2]int]stepResult{},
 		ble:             opts.Channel != nil,
 		defaultFailSafe: DefaultFailSafeTime,
 		expiryWait:      canceledExpiryWait,
@@ -291,8 +289,7 @@ func (f *flow) now() time.Time { return f.c.ctx.Clock.Now() }
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:406-495 at
 // effbe2151: each step in order, the caller's cancel checked at its entry
 // before the re-arm (:413); a step with reArmFailsafe re-arms first
-// (:414-421); Stop ends the loop as soon as the result is recorded
-// (:425-427), before the bookkeeping; after a successful step with a
+// (:414-421); Stop ends the loop (:425-427) before the bookkeeping; after a successful step with a
 // failsafe armed, a total past the device's maximum cumulative failsafe is
 // a CommissioningTimeoutError (:429-440) and less than half the default
 // failsafe left re-arms (:447-455). A recoverable error is logged and the
@@ -339,7 +336,6 @@ func (f *flow) execute(ctx context.Context) error {
 			res, err = s.run(f.requestContext(sctx))
 		}
 		if err == nil {
-			f.results[[2]int{s.number, s.sub}] = res
 			if res == stepStop {
 				f.endStep(sctx, &sp, s, phaseOf(res), nil)
 				break

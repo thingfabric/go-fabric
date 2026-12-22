@@ -270,7 +270,7 @@ func TestFlowErrorClasses(t *testing.T) {
 	if err := f.execute(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(order, []int{10, 18}) || len(dev.armed()) != 0 || f.results[[2]int{18, 1}] != stepStop {
+	if !slices.Equal(order, []int{10, 18}) || len(dev.armed()) != 0 {
 		t.Fatalf("order %v, arms %v", order, dev.armed())
 	}
 }
