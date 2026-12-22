@@ -1265,8 +1265,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 			a.dropEstablished(result.Established)
 			return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: endedRefusal()}, taken, nil
 		}
-		install := !a.established || sessionID != a.establishedSessionID
-		step := a.establishLocked(sessionID, taken.peer)
+		install, step := a.resumeLocked(sessionID, taken.peer)
 		onEstablished := a.establishedCallbackLocked()
 		a.mu.Unlock()
 		if !install || onEstablished == nil {

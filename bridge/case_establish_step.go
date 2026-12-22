@@ -52,9 +52,24 @@ func (a *CaseAdapter) establishLocked(sessionID datatype.SessionID, peer *sessio
 	return step
 }
 
+// resumeLocked is establishLocked for a resume that announces sessionID. One
+// that repeats the session the adapter is established under is a replay: it
+// installs nothing and makes no step, since the host may still refuse the
+// session it repeats. The caller holds a.mu.
+func (a *CaseAdapter) resumeLocked(sessionID datatype.SessionID, peer *sessionparams.Parameters) (install bool, step *establishStep) {
+	if a.established && sessionID == a.establishedSessionID {
+		a.stepPeer = peer
+		return false, nil
+	}
+	return true, a.establishLocked(sessionID, peer)
+}
+
 // stepInstalled ends step with its session installed, or none to install:
-// nothing before it is ever given back.
+// nothing before it is ever given back. nil, a replay's, ends nothing.
 func (a *CaseAdapter) stepInstalled(step *establishStep) {
+	if step == nil {
+		return
+	}
 	a.mu.Lock()
 	step.prev = nil
 	a.mu.Unlock()

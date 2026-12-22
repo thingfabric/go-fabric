@@ -147,3 +147,39 @@ func TestOverlappingResumesBothRefused(t *testing.T) {
 		t.Errorf("after both were refused: session %#x (%v), %d adapters; want none", id, ok, p.Active())
 	}
 }
+
+// TestResumeReplayDoesNotKeepARefusedResume: a second resume that announces
+// the session id of the first — a replay, which installs nothing — is
+// answered while the host still judges the first's session. The host refuses
+// it, and the adapter ends: the replay established nothing that stays.
+func TestResumeReplayDoesNotKeepARefusedResume(t *testing.T) {
+	t.Parallel()
+	ipk := newCaseTestIPK(t)
+	first, secret1, rid1 := buildResumeSigma1(t)
+	second, secret2, rid2 := buildResumeSigma1(t)
+	responder := sigma.NewResponder(newCaseTestIdentity(t, 0xBBBB, 1, ipk), caseTestVerifier{}, 0x2001)
+	responder.SetSessionIDRenewer(func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev, true })
+	responder.SetResumptionStore(resumeRecords{string(rid1): secret1, string(rid2): secret2})
+	p := NewPerExchangeCaseProvider(func() *CaseAdapter { return NewCaseAdapter(responder) })
+	a, ok := p.Resolve(HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}).(*CaseAdapter)
+	if !ok {
+		t.Fatal("no adapter")
+	}
+	calls := 0
+	a.SetOnEstablished(func(sigma.Established) error {
+		calls++
+		if op, _, err := replyParts(a.ProcessSigma1(second)); err != nil || op != mrp.SCOpcodeSigma2Resume {
+			t.Errorf("the replay: opcode %#x, err %v; want a Sigma2_Resume", op, err)
+		}
+		return errors.New("stake lost")
+	})
+	if _, err := a.ProcessSigma1(first); err == nil {
+		t.Error("the first resume's pickup error did not come back")
+	}
+	if calls != 1 {
+		t.Fatalf("the host was asked %d times, want once", calls)
+	}
+	if id, ok := a.establishedSession(); ok || p.Active() != 0 {
+		t.Errorf("after the refusal: session %#x (%v), %d adapters; want none", id, ok, p.Active())
+	}
+}
