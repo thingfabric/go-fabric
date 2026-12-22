@@ -3,21 +3,21 @@
   "hard": [
     {
       "file": "ble/bluez/peripheral_linux.go",
-      "line": 463,
+      "line": 466,
       "citation": "BLEManagerImpl.cpp:377",
       "kind": "ambiguous",
       "candidates": 26
     },
     {
       "file": "ble/bluez/peripheral_linux.go",
-      "line": 466,
+      "line": 469,
       "citation": "BLEManagerImpl.cpp:770-790",
       "kind": "ambiguous",
       "candidates": 26
     },
     {
       "file": "ble/bluez/peripheral_linux.go",
-      "line": 1798,
+      "line": 1801,
       "citation": "BLEManagerImpl.cpp:699-712",
       "kind": "ambiguous",
       "candidates": 26
@@ -37,27 +37,27 @@
     },
     {
       "file": "cluster/camera/pushtransport.go",
-      "line": 81,
+      "line": 87,
       "citation": "CodegenIntegration.cpp:124",
       "kind": "ambiguous",
       "candidates": 102
     },
     {
       "file": "cluster/camera/pushtransport.go",
-      "line": 145,
+      "line": 151,
       "citation": "Logic.cpp:89-96",
       "kind": "file not found"
     },
     {
       "file": "cluster/camera/pushtransport.go",
-      "line": 235,
+      "line": 241,
       "citation": "CodegenIntegration.cpp:124",
       "kind": "ambiguous",
       "candidates": 102
     },
     {
       "file": "cluster/camera/pushtransport.go",
-      "line": 666,
+      "line": 672,
       "citation": "Logic.cpp:1119-1132",
       "kind": "file not found"
     },
@@ -83,35 +83,35 @@
     },
     {
       "file": "cluster/core/commissioner_control.go",
-      "line": 84,
+      "line": 89,
       "citation": "CommissionerControlDelegate.cpp:186-193",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/core/commissioner_control.go",
-      "line": 117,
+      "line": 122,
       "citation": "CommissionerControlDelegate.cpp:240-245",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/core/commissioner_control.go",
-      "line": 127,
+      "line": 132,
       "citation": "CommissionerControlDelegate.cpp:121",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/core/commissioner_control.go",
-      "line": 145,
+      "line": 150,
       "citation": "CommissionerControlDelegate.h:50-58",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/core/commissioner_control.go",
-      "line": 452,
+      "line": 457,
       "citation": "CommissionerControlDelegate.h:40",
       "kind": "ambiguous",
       "candidates": 2
@@ -170,28 +170,28 @@
     },
     {
       "file": "cluster/core/network_commissioning_wifi.go",
-      "line": 104,
+      "line": 107,
       "citation": "NetworkCommissioningWiFiDriver.cpp:275-310",
       "kind": "ambiguous",
       "candidates": 11
     },
     {
       "file": "cluster/core/network_commissioning_wifi.go",
-      "line": 152,
+      "line": 155,
       "citation": "NetworkCommissioningDriver.h:85",
       "kind": "ambiguous",
       "candidates": 14
     },
     {
       "file": "cluster/core/network_commissioning_wifi.go",
-      "line": 1216,
+      "line": 1219,
       "citation": "NetworkCommissioningWiFiDriver.cpp:175-199",
       "kind": "ambiguous",
       "candidates": 11
     },
     {
       "file": "cluster/core/network_commissioning_wifi.go",
-      "line": 1415,
+      "line": 1418,
       "citation": "NetworkCommissioningWiFiDriver.cpp:135-167",
       "kind": "ambiguous",
       "candidates": 11
@@ -216,70 +216,70 @@
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 761,
+      "line": 760,
       "citation": "operational-credentials-server.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 1423,
+      "line": 1422,
       "citation": "endpoint_config.h",
       "kind": "ambiguous",
       "candidates": 5
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 1907,
+      "line": 1906,
       "citation": "DataModel/Attestation.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 2100,
+      "line": 2099,
       "citation": "OperationalKeystore.h:65",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 2114,
+      "line": 2113,
       "citation": "operational-credentials-server.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 2330,
+      "line": 2329,
       "citation": "operational-credentials-server.cpp:399",
       "kind": "file not found"
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 2383,
+      "line": 2382,
       "citation": "operational-credentials-server.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 2870,
+      "line": 2869,
       "citation": "operational-credentials-server.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 2978,
+      "line": 2977,
       "citation": "OperationalKeystore.h:87-88",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 3010,
+      "line": 3009,
       "citation": "operational-credentials-server.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 3249,
+      "line": 3248,
       "citation": "operational-credentials-server.cpp",
       "kind": "file not found"
     },
@@ -358,502 +358,502 @@
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 29,
+      "line": 35,
       "citation": "Server.cpp",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 33,
+      "line": 39,
       "citation": "DataMgmt.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 35,
+      "line": 41,
       "citation": "DataMgmt.h",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 77,
+      "line": 83,
       "citation": "Server.cpp:143-146",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 80,
+      "line": 86,
       "citation": "DataMgmt.h:563-566",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 89,
+      "line": 95,
       "citation": "Server.cpp:1243-1273",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 92,
+      "line": 98,
       "citation": "DataMgmt.h:770-776",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 94,
+      "line": 100,
       "citation": "DataMgmt.h:555-588",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 211,
+      "line": 217,
       "citation": "Server.cpp:896-904",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 214,
+      "line": 220,
       "citation": "Server.cpp:64-68",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 229,
+      "line": 235,
       "citation": "DataMgmt.h:538",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 230,
+      "line": 236,
       "citation": "Server.cpp:575-586",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 304,
+      "line": 310,
       "citation": "DataMgmt.cpp:76-88",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 316,
+      "line": 322,
       "citation": "Server.cpp:43-71",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 375,
+      "line": 381,
       "citation": "Server.cpp:290-314",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 397,
+      "line": 403,
       "citation": "Server.cpp:588-610",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 427,
+      "line": 433,
       "citation": "Server.cpp:330-357",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 467,
+      "line": 473,
       "citation": "Server.cpp:316-328",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 507,
+      "line": 513,
       "citation": "DataMgmt.cpp:611-1012",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 571,
+      "line": 577,
       "citation": "DataMgmt.cpp:658-711",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 603,
+      "line": 609,
       "citation": "DataMgmt.cpp:713-754",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 632,
+      "line": 638,
       "citation": "DataMgmt.cpp:756-807",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 663,
+      "line": 669,
       "citation": "DataMgmt.cpp:446-557",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 732,
+      "line": 738,
       "citation": "DataMgmt.cpp:559-599",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 757,
+      "line": 763,
       "citation": "DataMgmt.cpp:873-926",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 784,
+      "line": 790,
       "citation": "DataMgmt.cpp:928-1013",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 823,
+      "line": 829,
       "citation": "Server.cpp:138-288",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 906,
+      "line": 912,
       "citation": "Server.cpp:925-949",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 947,
+      "line": 953,
       "citation": "Server.cpp:658-667",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 955,
+      "line": 961,
       "citation": "Server.cpp:669-730",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 1006,
+      "line": 1012,
       "citation": "Server.cpp:951-989",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 1031,
+      "line": 1037,
       "citation": "Server.cpp:741-798",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 1066,
+      "line": 1072,
       "citation": "Server.cpp:991-1091",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 1108,
+      "line": 1114,
       "citation": "Server.cpp:835-891",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 1138,
+      "line": 1144,
       "citation": "Server.cpp:1099-1210",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/commoditytariff.go",
-      "line": 1204,
+      "line": 1210,
       "citation": "Server.cpp:1212-1241",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 39,
+      "line": 41,
       "citation": "Cluster.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 43,
+      "line": 45,
       "citation": "DelegateImpl.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 109,
+      "line": 111,
       "citation": "DelegateImpl.cpp:39",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 191,
+      "line": 193,
       "citation": "DelegateImpl.cpp:38-43",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 295,
+      "line": 297,
       "citation": "DelegateImpl.cpp:1190-1207",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 314,
+      "line": 316,
       "citation": "DelegateImpl.cpp:1209-1221",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 323,
+      "line": 325,
       "citation": "DelegateImpl.cpp:1223-1235",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 333,
+      "line": 335,
       "citation": "DelegateImpl.cpp:1237-1248",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 345,
+      "line": 347,
       "citation": "DelegateImpl.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 360,
+      "line": 362,
       "citation": "DelegateImpl.cpp:1274-1377",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 464,
+      "line": 466,
       "citation": "DelegateImpl.cpp:1250-1260",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 484,
+      "line": 486,
       "citation": "Cluster.cpp:275-322",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 546,
+      "line": 548,
       "citation": "Cluster.cpp:66-82",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 559,
+      "line": 561,
       "citation": "Cluster.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 569,
+      "line": 571,
       "citation": "DelegateImpl.cpp:359-371",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 580,
+      "line": 582,
       "citation": "Cluster.cpp:324-379",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 581,
+      "line": 583,
       "citation": "DelegateImpl.cpp:100-181",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 636,
+      "line": 638,
       "citation": "Cluster.cpp:280-284",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 721,
+      "line": 723,
       "citation": "DelegateImpl.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 746,
+      "line": 748,
       "citation": "DelegateImpl.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 763,
+      "line": 765,
       "citation": "DelegateImpl.cpp:278-298",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 773,
+      "line": 775,
       "citation": "Cluster.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 774,
+      "line": 776,
       "citation": "DelegateImpl.cpp:255-266",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 794,
+      "line": 796,
       "citation": "Cluster.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 795,
+      "line": 797,
       "citation": "DelegateImpl.cpp:352-406",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 840,
+      "line": 842,
       "citation": "DelegateImpl.cpp:352-406",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 868,
+      "line": 870,
       "citation": "Cluster.cpp:522-594",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 869,
+      "line": 871,
       "citation": "DelegateImpl.cpp:425-492",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 911,
+      "line": 913,
       "citation": "DelegateImpl.cpp:425-492",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 939,
+      "line": 941,
       "citation": "DelegateImpl.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 953,
+      "line": 955,
       "citation": "DelegateImpl.cpp:531-546",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 975,
+      "line": 977,
       "citation": "DelegateImpl.cpp:558-588",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 988,
+      "line": 990,
       "citation": "Cluster.cpp:596-616",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 989,
+      "line": 991,
       "citation": "DelegateImpl.cpp:622-646",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1026,
+      "line": 1028,
       "citation": "Cluster.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1027,
+      "line": 1029,
       "citation": "DelegateImpl.cpp:662-707",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1065,
+      "line": 1067,
       "citation": "DelegateImpl.cpp:662-707",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1077,
+      "line": 1079,
       "citation": "DelegateImpl.cpp:686-704",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1087,
+      "line": 1089,
       "citation": "Cluster.cpp:686-796",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1088,
+      "line": 1090,
       "citation": "DelegateImpl.cpp:721-763",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1143,
+      "line": 1145,
       "citation": "DelegateImpl.cpp:721-763",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1154,
+      "line": 1156,
       "citation": "Cluster.cpp:798-826",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1155,
+      "line": 1157,
       "citation": "DelegateImpl.cpp:776-798",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1208,
+      "line": 1210,
       "citation": "DelegateImpl.cpp:45-53",
       "kind": "file not found"
     },
@@ -1192,14 +1192,14 @@
     },
     {
       "file": "cluster/jointfabric/datastore_ops.go",
-      "line": 1075,
+      "line": 1078,
       "citation": "StatusCode.cpp:41-62",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/sensing/ambient.go",
-      "line": 49,
+      "line": 52,
       "citation": "namespace.h:29-45",
       "kind": "file not found"
     },
@@ -1289,14 +1289,14 @@
     },
     {
       "file": "cluster/tls/certificates.go",
-      "line": 52,
+      "line": 57,
       "citation": "CodegenIntegration.cpp",
       "kind": "ambiguous",
       "candidates": 102
     },
     {
       "file": "contract/keystore.go",
-      "line": 94,
+      "line": 97,
       "citation": "OperationalKeystore.h:75-76",
       "kind": "ambiguous",
       "candidates": 2
@@ -1330,7 +1330,7 @@
     },
     {
       "file": "endpoint/dispatcher.go",
-      "line": 2067,
+      "line": 2066,
       "citation": "AccessControl.h:53",
       "kind": "ambiguous",
       "candidates": 4
@@ -1357,66 +1357,6 @@
       "candidates": 2
     },
     {
-      "file": "examples/reference-bridge/camera_webrtc.go",
-      "line": 449,
-      "citation": "description.cpp:108-143",
-      "kind": "file not found"
-    },
-    {
-      "file": "examples/reference-bridge/camera_webrtc.go",
-      "line": 451,
-      "citation": "impl/peerconnection.cpp:924-953",
-      "kind": "file not found"
-    },
-    {
-      "file": "examples/reference-bridge/camera_webrtc.go",
-      "line": 453,
-      "citation": "impl/icetransport.cpp:204-217",
-      "kind": "file not found"
-    },
-    {
-      "file": "examples/reference-bridge/camera_webrtc.go",
-      "line": 458,
-      "citation": "impl/peerconnection.cpp:1113-1122",
-      "kind": "file not found"
-    },
-    {
-      "file": "examples/reference-bridge/camera_webrtc.go",
-      "line": 462,
-      "citation": "description.cpp:1150-1160",
-      "kind": "file not found"
-    },
-    {
-      "file": "examples/reference-bridge/camera_webrtc.go",
-      "line": 466,
-      "citation": "description.cpp:290-360",
-      "kind": "file not found"
-    },
-    {
-      "file": "examples/reference-bridge/camera_webrtc.go",
-      "line": 528,
-      "citation": "description.cpp:90",
-      "kind": "file not found"
-    },
-    {
-      "file": "examples/reference-bridge/camera_webrtc_test.go",
-      "line": 95,
-      "citation": "description.cpp:549-561",
-      "kind": "file not found"
-    },
-    {
-      "file": "examples/reference-bridge/camera_webrtc_test.go",
-      "line": 122,
-      "citation": "description.cpp:1150-1160",
-      "kind": "file not found"
-    },
-    {
-      "file": "examples/reference-bridge/camera_webrtc_test.go",
-      "line": 157,
-      "citation": "description.cpp:187-189",
-      "kind": "file not found"
-    },
-    {
       "file": "examples/reference-bridge/fleet_closure.go",
       "line": 360,
       "citation": "ClosureManager.cpp",
@@ -1425,174 +1365,174 @@
     },
     {
       "file": "examples/reference-bridge/fleet_energy_market.go",
-      "line": 47,
+      "line": 54,
       "citation": "TestEventTriggerHandler.h",
       "kind": "file not found"
     },
     {
       "file": "examples/reference-bridge/fleet_energy_market.go",
-      "line": 135,
+      "line": 142,
       "citation": "CodegenIntegration.cpp:35-45",
       "kind": "ambiguous",
       "candidates": 102
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 114,
+      "line": 131,
       "citation": "MediaPlaybackManager.h:74-123",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 119,
+      "line": 136,
       "citation": "ContentLauncherManager.h:47",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 122,
+      "line": 139,
       "citation": "ApplicationLauncherManager.cpp:27",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 124,
+      "line": 141,
       "citation": "MediaInputManager.cpp:25-38",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 129,
+      "line": 146,
       "citation": "AudioOutputManager.cpp:27-40",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 135,
+      "line": 152,
       "citation": "ChannelManager.cpp:30-65",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 142,
+      "line": 159,
       "citation": "TargetNavigatorManager.h:35",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 146,
+      "line": 163,
       "citation": "WakeOnLanManager.cpp:52-65",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 283,
+      "line": 300,
       "citation": "MediaPlaybackManager.cpp:130-132",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 288,
+      "line": 305,
       "citation": "MediaPlaybackManager.h:125-126",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 294,
+      "line": 311,
       "citation": "MediaPlaybackManager.cpp",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 414,
+      "line": 431,
       "citation": "MediaPlaybackManager.h:77-118",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 422,
+      "line": 439,
       "citation": "MediaPlaybackManager.h",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 450,
+      "line": 467,
       "citation": "MediaPlaybackManager.cpp:305-333",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 482,
+      "line": 499,
       "citation": "KeypadInputManager.cpp:26-98",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 493,
+      "line": 510,
       "citation": "KeypadInputManager.cpp:31-95",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 504,
+      "line": 521,
       "citation": "ContentLauncherManager.cpp",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 583,
+      "line": 600,
       "citation": "MediaInputManager.cpp",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 611,
+      "line": 628,
       "citation": "AudioOutputManager.cpp",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 635,
+      "line": 652,
       "citation": "ChannelManager.cpp:32-54",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 702,
+      "line": 719,
       "citation": "TargetNavigatorManager.cpp:58-74",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 714,
+      "line": 731,
       "citation": "LowPowerManager.cpp:21-26",
       "kind": "ambiguous",
       "candidates": 4
     },
     {
       "file": "examples/reference-bridge/media.go",
-      "line": 724,
+      "line": 741,
       "citation": "AccountLoginManager.cpp",
       "kind": "ambiguous",
       "candidates": 2
@@ -1612,14 +1552,14 @@
     },
     {
       "file": "internal/chipdm/acknowledged.go",
-      "line": 260,
+      "line": 263,
       "citation": "globals/Commands.xml",
       "kind": "ambiguous",
       "candidates": 5
     },
     {
       "file": "internal/chipdm/acknowledged.go",
-      "line": 267,
+      "line": 270,
       "citation": "globals/Commands.xml",
       "kind": "ambiguous",
       "candidates": 5
@@ -1891,25 +1831,25 @@
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1178,
+      "line": 1180,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1248,
+      "line": 1250,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1274,
+      "line": 1281,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1277,
+      "line": 1284,
       "citation": "chip.json",
       "kind": "file not found"
     },
@@ -1934,7 +1874,7 @@
     },
     {
       "file": "wifi/wpasupplicant/driver.go",
-      "line": 43,
+      "line": 47,
       "citation": "DBusWpaInterface.xml",
       "kind": "ambiguous",
       "candidates": 2
@@ -1955,7 +1895,7 @@
     {
       "file": "ble/bluez/peripheral_linux.go",
       "tree": "connectedhomeip",
-      "line": 114,
+      "line": 117,
       "citation": "BluezEndpoint.cpp:526",
       "resolved": "src/platform/Linux/bluez/BluezEndpoint.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2054,7 +1994,7 @@
     {
       "file": "cluster/camera/avstream.go",
       "tree": "connectedhomeip",
-      "line": 417,
+      "line": 422,
       "citation": "CameraAVStreamManagementCluster.cpp:1763-1773",
       "resolved": "src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2065,7 +2005,7 @@
     {
       "file": "cluster/camera/avstream.go",
       "tree": "connectedhomeip",
-      "line": 602,
+      "line": 607,
       "citation": "CameraAVStreamManagementCluster.cpp:1834-1838",
       "resolved": "src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2076,7 +2016,7 @@
     {
       "file": "cluster/camera/chime.go",
       "tree": "connectedhomeip",
-      "line": 70,
+      "line": 73,
       "citation": "ChimeCluster.cpp:75-81",
       "resolved": "src/app/clusters/chime-server/ChimeCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2087,7 +2027,7 @@
     {
       "file": "cluster/camera/provider.go",
       "tree": "connectedhomeip",
-      "line": 30,
+      "line": 34,
       "citation": "WebRTCTransportProviderCluster.cpp:42",
       "resolved": "src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2098,7 +2038,7 @@
     {
       "file": "cluster/camera/provider.go",
       "tree": "connectedhomeip",
-      "line": 55,
+      "line": 59,
       "citation": "webrtc-provider-manager.cpp:830-836",
       "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2120,7 +2060,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 61,
+      "line": 67,
       "citation": "push-av-stream-manager.cpp:530-562",
       "resolved": "examples/camera-app/linux/src/clusters/push-av-stream-transport/push-av-stream-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2131,7 +2071,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 552,
+      "line": 558,
       "citation": "push-av-stream-manager.cpp:474-528",
       "resolved": "examples/camera-app/linux/src/clusters/push-av-stream-transport/push-av-stream-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2142,7 +2082,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 664,
+      "line": 670,
       "citation": "push-av-stream-manager.cpp:397-434",
       "resolved": "examples/camera-app/linux/src/clusters/push-av-stream-transport/push-av-stream-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2153,7 +2093,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 740,
+      "line": 746,
       "citation": "push-av-stream-manager.cpp:436-472",
       "resolved": "examples/camera-app/linux/src/clusters/push-av-stream-transport/push-av-stream-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2219,7 +2159,7 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 3089,
+      "line": 3088,
       "citation": "OperationalCredentialsCluster.cpp:719-725",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2329,7 +2269,7 @@
     {
       "file": "cluster/fan/fancontrol_server.go",
       "tree": "connectedhomeip",
-      "line": 480,
+      "line": 479,
       "citation": "src/app/clusters/fan-control-server/FanControlCluster.cpp:401-411",
       "resolved": "src/app/clusters/fan-control-server/FanControlCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2340,7 +2280,7 @@
     {
       "file": "cluster/jointfabric/administrator.go",
       "tree": "connectedhomeip",
-      "line": 379,
+      "line": 383,
       "citation": "JointFabricAdministrator.h:80",
       "resolved": "src/app/server/JointFabricAdministrator.h",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2351,7 +2291,7 @@
     {
       "file": "cluster/jointfabric/administrator.go",
       "tree": "connectedhomeip",
-      "line": 461,
+      "line": 465,
       "citation": "joint-fabric-administrator-server.cpp:223-226",
       "resolved": "src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2494,7 +2434,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 58,
+      "line": 63,
       "citation": "camera-device.h:84-88",
       "resolved": "examples/camera-app/linux/include/camera-device.h",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2505,7 +2445,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 121,
+      "line": 126,
       "citation": "zone-manager.cpp:27",
       "resolved": "examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2516,7 +2456,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 440,
+      "line": 445,
       "citation": "camera-app.cpp:77",
       "resolved": "examples/camera-app/camera-common/src/camera-app.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2527,7 +2467,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 837,
+      "line": 842,
       "citation": "webrtc-provider-manager.cpp:618-629",
       "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2538,7 +2478,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 1285,
+      "line": 1290,
       "citation": "zone-manager.cpp:230-289",
       "resolved": "examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2549,7 +2489,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 1336,
+      "line": 1341,
       "citation": "zone-manager.cpp:169-228",
       "resolved": "examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2560,7 +2500,7 @@
     {
       "file": "examples/reference-bridge/camera_webrtc.go",
       "tree": "connectedhomeip",
-      "line": 131,
+      "line": 139,
       "citation": "webrtc-provider-manager.cpp:1331-1344",
       "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2571,7 +2511,7 @@
     {
       "file": "examples/reference-bridge/camera_webrtc.go",
       "tree": "connectedhomeip",
-      "line": 132,
+      "line": 140,
       "citation": "camera-av-stream-manager.cpp:966-1025",
       "resolved": "examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2582,7 +2522,7 @@
     {
       "file": "examples/reference-bridge/camera_webrtc.go",
       "tree": "connectedhomeip",
-      "line": 460,
+      "line": 603,
       "citation": "webrtc-provider-manager.cpp:502-517",
       "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2593,7 +2533,7 @@
     {
       "file": "examples/reference-bridge/camera_webrtc_test.go",
       "tree": "connectedhomeip",
-      "line": 324,
+      "line": 364,
       "citation": "webrtc-provider-manager.cpp:618-629",
       "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2615,7 +2555,7 @@
     {
       "file": "examples/reference-bridge/media.go",
       "tree": "connectedhomeip",
-      "line": 42,
+      "line": 59,
       "citation": "tv-app.matter:4384-4385",
       "resolved": "examples/tv-app/tv-common/tv-app.matter",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2626,7 +2566,7 @@
     {
       "file": "examples/reference-bridge/media.go",
       "tree": "connectedhomeip",
-      "line": 77,
+      "line": 94,
       "citation": "AppTv.cpp:667",
       "resolved": "examples/tv-app/tv-common/src/AppTv.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2657,39 +2597,6 @@
       "occurrences": 1
     },
     {
-      "file": "im/invoke_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 24,
-      "citation": "src/app/tests/TestCommandInteraction.cpp:1326",
-      "resolved": "src/app/tests/TestCommandInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestCommandHandlerEncodeSimpleCommandData",
-      "nearest": 1450,
-      "occurrences": 1
-    },
-    {
-      "file": "im/invoke_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 60,
-      "citation": "src/app/tests/TestCommandInteraction.cpp:1403",
-      "resolved": "src/app/tests/TestCommandInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestCommandHandlerEncodeSimpleStatusCode",
-      "nearest": 1527,
-      "occurrences": 1
-    },
-    {
-      "file": "im/invoke_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 190,
-      "citation": "src/app/tests/TestCommandInteraction.cpp:819",
-      "resolved": "src/app/tests/TestCommandInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestCommandInvalidMessage1",
-      "nearest": 926,
-      "occurrences": 2
-    },
-    {
       "file": "im/read.go",
       "tree": "connectedhomeip",
       "line": 290,
@@ -2701,201 +2608,14 @@
       "occurrences": 6
     },
     {
-      "file": "im/read_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 27,
-      "citation": "src/app/tests/TestReadInteraction.cpp:911",
-      "resolved": "src/app/tests/TestReadInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestReadClientGenerateAttributePathList",
-      "nearest": 1005,
-      "occurrences": 4
-    },
-    {
-      "file": "im/read_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 60,
-      "citation": "src/app/tests/TestReadInteraction.cpp:938",
-      "resolved": "src/app/tests/TestReadInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestReadClientGenerateInvalidAttributePathList",
-      "nearest": 1032,
-      "occurrences": 4
-    },
-    {
-      "file": "im/read_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 93,
-      "citation": "src/app/tests/TestReadInteraction.cpp:1746",
-      "resolved": "src/app/tests/TestReadInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestReadInvalidAttributePathRoundtrip",
-      "nearest": 2253,
-      "occurrences": 4
-    },
-    {
-      "file": "im/read_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 125,
-      "citation": "src/app/tests/TestReadInteraction.cpp:1479",
-      "resolved": "src/app/tests/TestReadInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestReadWildcard",
-      "nearest": 1988,
-      "occurrences": 4
-    },
-    {
-      "file": "im/read_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 152,
-      "citation": "src/app/tests/TestReadInteraction.cpp:1249",
-      "resolved": "src/app/tests/TestReadInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestReadRoundtripWithDataVersionFilter",
-      "nearest": 1431,
-      "occurrences": 4
-    },
-    {
-      "file": "im/read_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 183,
-      "citation": "src/app/tests/TestReadInteraction.cpp:1303",
-      "resolved": "src/app/tests/TestReadInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestReadRoundtripWithNoMatchPathDataVersionFilter",
-      "nearest": 1485,
-      "occurrences": 4
-    },
-    {
-      "file": "im/read_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 216,
-      "citation": "src/app/tests/TestReadInteraction.cpp:1788",
-      "resolved": "src/app/tests/TestReadInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestProcessSubscribeRequest",
-      "nearest": 2296,
-      "occurrences": 4
-    },
-    {
-      "file": "im/read_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 270,
-      "citation": "src/app/tests/TestReadInteraction.cpp:1536",
-      "resolved": "src/app/tests/TestReadInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestReadChunking",
-      "nearest": 2044,
-      "occurrences": 6
-    },
-    {
-      "file": "im/read_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 304,
-      "citation": "src/app/tests/TestReadInteraction.cpp:1536",
-      "resolved": "src/app/tests/TestReadInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestReadChunking",
-      "nearest": 2044,
-      "occurrences": 6
-    },
-    {
-      "file": "im/write_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 25,
-      "citation": "src/app/tests/TestWriteInteraction.cpp:422",
-      "resolved": "src/app/tests/TestWriteInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestWriteHandler",
-      "nearest": 1068,
-      "occurrences": 1
-    },
-    {
-      "file": "im/write_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 70,
-      "citation": "src/app/tests/TestWriteInteraction.cpp:462",
-      "resolved": "src/app/tests/TestWriteInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestWriteRoundtripWithClusterObjects",
-      "nearest": 120,
-      "occurrences": 2
-    },
-    {
-      "file": "im/write_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 101,
-      "citation": "src/app/tests/TestWriteInteraction.cpp:556",
-      "resolved": "src/app/tests/TestWriteInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestWriteRoundtripWithClusterObjectsVersionMatch",
-      "nearest": 1644,
-      "occurrences": 1
-    },
-    {
-      "file": "im/write_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 108,
-      "citation": "src/app/tests/TestWriteInteraction.cpp:556",
-      "resolved": "src/app/tests/TestWriteInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestWriteRoundtripWithClusterObjectsVersionMatch",
-      "nearest": 1644,
-      "occurrences": 1
-    },
-    {
-      "file": "im/write_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 138,
-      "citation": "src/app/tests/TestWriteInteraction.cpp:601",
-      "resolved": "src/app/tests/TestWriteInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestWriteRoundtripWithClusterObjectsVersionMismatch",
-      "nearest": 1689,
-      "occurrences": 1
-    },
-    {
-      "file": "im/write_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 173,
-      "citation": "src/app/tests/TestWriteInteraction.cpp:650",
-      "resolved": "src/app/tests/TestWriteInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestWriteRoundtrip",
-      "nearest": 1738,
-      "occurrences": 1
-    },
-    {
-      "file": "im/write_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 262,
-      "citation": "src/app/tests/TestWriteInteraction.cpp:812",
-      "resolved": "src/app/tests/TestWriteInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestWriteHandlerReceiveEmptyWriteRequest",
-      "nearest": 185,
-      "occurrences": 2
-    },
-    {
-      "file": "im/write_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 279,
-      "citation": "src/app/tests/TestWriteInteraction.cpp:856",
-      "resolved": "src/app/tests/TestWriteInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestWriteInvalidMessage1",
-      "nearest": 186,
-      "occurrences": 2
-    },
-    {
       "file": "im/write_parity_test.go",
       "tree": "connectedhomeip",
       "line": 401,
-      "citation": "src/app/tests/TestWriteInteraction.cpp:462",
+      "citation": "src/app/tests/TestWriteInteraction.cpp:1551",
       "resolved": "src/app/tests/TestWriteInteraction.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "WriteResponse",
-      "nearest": 574,
+      "nearest": 2013,
       "occurrences": 2
     },
     {
@@ -3011,7 +2731,7 @@
     {
       "file": "script/clustergen/ports_camera.go",
       "tree": "connectedhomeip",
-      "line": 338,
+      "line": 351,
       "citation": "WebRTCTransportProviderCluster.h:50-68",
       "resolved": "src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -3055,7 +2775,7 @@
     {
       "file": "secure/mattercert/verify.go",
       "tree": "connectedhomeip",
-      "line": 76,
+      "line": 80,
       "citation": "CHIPCert.cpp:1141",
       "resolved": "src/credentials/CHIPCert.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -3066,7 +2786,7 @@
     {
       "file": "secure/mattercert/verify.go",
       "tree": "connectedhomeip",
-      "line": 127,
+      "line": 131,
       "citation": "CHIPCert.cpp:1129",
       "resolved": "src/credentials/CHIPCert.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -3121,8 +2841,8 @@
     {
       "file": "store/fabric_parity_test.go",
       "tree": "connectedhomeip",
-      "line": 199,
-      "citation": "src/credentials/tests/TestFabricTable.cpp:2470",
+      "line": 200,
+      "citation": "src/credentials/tests/TestFabricTable.cpp:2474-2478",
       "resolved": "src/credentials/tests/TestFabricTable.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "TestFabricLabelChange",
@@ -3132,8 +2852,8 @@
     {
       "file": "store/fabric_parity_test.go",
       "tree": "connectedhomeip",
-      "line": 293,
-      "citation": "src/credentials/tests/TestFabricTable.cpp:3244-3246",
+      "line": 294,
+      "citation": "src/credentials/tests/TestFabricTable.cpp:3249",
       "resolved": "src/credentials/tests/TestFabricTable.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "DeleteFabricCallsDelegate",
@@ -3143,7 +2863,7 @@
     {
       "file": "thread/view.go",
       "tree": "connectedhomeip",
-      "line": 101,
+      "line": 105,
       "citation": "ThreadOperationalDataset.h:239",
       "resolved": "src/lib/support/ThreadOperationalDataset.h",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

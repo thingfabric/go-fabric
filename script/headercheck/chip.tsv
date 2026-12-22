@@ -65,6 +65,7 @@ cluster/thermo/suggestions_tc_tstat_4_3_test.go	src/app/clusters/thermostat-serv
 cluster/threadbr/helpers_test.go	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementCluster.cpp
 cluster/threadbr/management.go	src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp
 cluster/threadbr/management_chip_test.go	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementCluster.cpp
+cluster/threadbr/management_driver_chip_test.go	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementClusterNew.cpp
 cluster/tls/certificates.go	examples/all-clusters-app/all-clusters-common/src/tls-certificate-management-instance.cpp,src/app/clusters/tls-certificate-management-server/CertificateTableImpl.cpp,src/app/clusters/tls-certificate-management-server/TLSCertificateManagementCluster.cpp
 cluster/tls/certificates_chip_test.go	src/app/clusters/tls-certificate-management-server/tests/TestTLSCertificateManagementCluster.cpp
 cluster/tls/client.go	examples/all-clusters-app/all-clusters-common/src/tls-client-management-instance.cpp,src/app/clusters/tls-client-management-server/TLSClientManagementCluster.cpp
