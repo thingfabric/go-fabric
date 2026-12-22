@@ -51,7 +51,7 @@ const (
 
 // originatingEndpointID is controller-owned: the session layer states the
 // requestor's own endpoint over any value a caller states
-// (providerSessions.establishOwned), so the contract does not judge it.
+// (providerSessions.establish), so the contract does not judge it.
 // Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:119-120
 // at 0bd06f2.
 const originatingEndpointID = "OriginatingEndpointId"

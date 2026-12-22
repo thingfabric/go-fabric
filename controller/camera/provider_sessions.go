@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
@@ -25,34 +26,6 @@ import (
 // at 0bd06f2.
 const streamListMinRevision = 2
 
-// offerStreams are the four stream fields of an offer request.
-type offerStreams struct {
-	videoStreams, audioStreams *[]uint16
-	videoID, audioID           *spec.Nullable[uint16]
-}
-
-func streamsOf(fields spec.Encodable) *offerStreams {
-	switch f := fields.(type) {
-	case wpdef.ProvideOfferRequest:
-		return &offerStreams{videoStreams: f.VideoStreams, audioStreams: f.AudioStreams, videoID: f.VideoStreamId, audioID: f.AudioStreamId}
-	case wpdef.SolicitOfferRequest:
-		return &offerStreams{videoStreams: f.VideoStreams, audioStreams: f.AudioStreams, videoID: f.VideoStreamId, audioID: f.AudioStreamId}
-	}
-	return nil
-}
-
-func withStreams(fields spec.Encodable, s *offerStreams) spec.Encodable {
-	switch f := fields.(type) {
-	case wpdef.ProvideOfferRequest:
-		f.VideoStreams, f.AudioStreams, f.VideoStreamId, f.AudioStreamId = s.videoStreams, s.audioStreams, s.videoID, s.audioID
-		return f
-	case wpdef.SolicitOfferRequest:
-		f.VideoStreams, f.AudioStreams, f.VideoStreamId, f.AudioStreamId = s.videoStreams, s.audioStreams, s.videoID, s.audioID
-		return f
-	}
-	return fields
-}
-
 // selectWebRTCStreamFields reconciles an offer's stream fields with the
 // provider's revision: both forms is refused (the provider answers
 // INVALID_COMMAND, §11.5.6.1, §11.5.6.3); an empty list is refused; below
@@ -60,77 +33,67 @@ func withStreams(fields spec.Encodable, s *offerStreams) spec.Encodable {
 // the singular id and a longer one is refused. A refusal changes nothing.
 // Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionStreams.ts:52-104
 // at 0bd06f2.
-func selectWebRTCStreamFields(fields spec.Encodable, revision uint16, known bool) (spec.Encodable, error) {
-	s := streamsOf(fields)
-	if s == nil {
-		return fields, nil
-	}
+func selectWebRTCStreamFields(o offer, revision uint16, known bool) (offer, error) {
+	kinds := []struct {
+		name    string
+		streams *offeredStreams
+	}{{"video", &o.video}, {"audio", &o.audio}}
 	var listed, singular []string
-	if s.videoStreams != nil {
-		listed = append(listed, "videoStreams")
-	}
-	if s.audioStreams != nil {
-		listed = append(listed, "audioStreams")
-	}
-	if s.videoID != nil {
-		singular = append(singular, "videoStreamId")
-	}
-	if s.audioID != nil {
-		singular = append(singular, "audioStreamId")
+	for _, k := range kinds {
+		if k.streams.list != nil {
+			listed = append(listed, k.name+"Streams")
+		}
+		if k.streams.id != nil {
+			singular = append(singular, k.name+"StreamId")
+		}
 	}
 	if len(listed) > 0 && len(singular) > 0 {
-		return nil, invalidArguments("%s cannot be sent together with %s: the WebRTC provider refuses a request that states both the stream lists and the stream ids they deprecate. Send one form for both media kinds.",
+		return offer{}, invalidArguments("%s cannot be sent together with %s: the WebRTC provider refuses a request that states both the stream lists and the stream ids they deprecate. Send one form for both media kinds.",
 			strings.Join(listed, " and "), strings.Join(singular, " and "))
 	}
-	type entry struct {
-		list, kind string
-		ids        *[]uint16
-		id         **spec.Nullable[uint16]
-	}
-	entries := []entry{{"videoStreams", "video", s.videoStreams, &s.videoID}, {"audioStreams", "audio", s.audioStreams, &s.audioID}}
-	for _, e := range entries {
-		if e.ids != nil && len(*e.ids) == 0 {
-			return nil, invalidArguments("%s names no stream. Leave it out to ask for no %s stream.", e.list, e.kind)
+	for _, k := range kinds {
+		if k.streams.list != nil && len(*k.streams.list) == 0 {
+			return offer{}, invalidArguments("%sStreams names no stream. Leave it out to ask for no %s stream.", k.name, k.name)
 		}
 	}
 	if known && revision >= streamListMinRevision {
-		return fields, nil
+		return o, nil
 	}
 	why := "this controller has not read this camera's WebRTC Provider ClusterRevision"
 	if known {
 		why = "this camera's WebRTC Provider states cluster revision " + strconv.Itoa(int(revision))
 	}
-	for _, e := range entries {
-		if e.ids != nil && len(*e.ids) > 1 {
-			return nil, invalidArguments("%s names %d streams, and %s, so this request can carry one %s stream at most. Ask for one %s stream.", e.list, len(*e.ids), why, e.kind, e.kind)
+	for _, k := range kinds {
+		list := k.streams.list
+		switch {
+		case list == nil:
+		case len(*list) > 1:
+			return offer{}, invalidArguments("%sStreams names %d streams, and %s, so this request can carry one %s stream at most. Ask for one %s stream.", k.name, len(*list), why, k.name, k.name)
+		default:
+			*k.streams = offeredStreams{id: &spec.Nullable[uint16]{Value: (*list)[0]}}
 		}
 	}
-	out := *s
-	if s.videoStreams != nil {
-		out.videoID, out.videoStreams = &spec.Nullable[uint16]{Value: (*s.videoStreams)[0]}, nil
-	}
-	if s.audioStreams != nil {
-		out.audioID, out.audioStreams = &spec.Nullable[uint16]{Value: (*s.audioStreams)[0]}, nil
-	}
-	return withStreams(fields, &out), nil
+	return o, nil
 }
 
-// resolveWebRTCSessionStreams is a session's streams: a non-empty list
-// verbatim; a stated id; a null id the provider's echo; nil when the
+// resolve is the session's streams of the kind: a non-empty list verbatim;
+// a stated id; for a null id the one the camera answered; nil when the
 // request left the kind out. Mirrors matterjs-server
 // packages/ws-controller/src/controller/webRtcSessionStreams.ts:24-39 at
 // 0bd06f2.
-func resolveWebRTCSessionStreams(list *[]uint16, requestID, responseID *spec.Nullable[uint16]) []uint16 {
-	if list != nil && len(*list) > 0 {
-		return slices.Clone(*list)
+func (s offeredStreams) resolve(answered *spec.Nullable[uint16]) []uint16 {
+	switch {
+	case s.list != nil && len(*s.list) > 0:
+		return slices.Clone(*s.list)
+	case s.id == nil:
+		return nil
+	case !s.id.Null:
+		return []uint16{s.id.Value}
+	case answered != nil && !answered.Null:
+		return []uint16{answered.Value}
+	default:
+		return nil
 	}
-	if requestID != nil && !requestID.Null {
-		return []uint16{requestID.Value}
-	}
-	if requestID != nil && requestID.Null && responseID != nil && !responseID.Null {
-		return []uint16{responseID.Value}
-	}
-	return nil
 }
 
 // tlsICEScheme is an ICE URL that needs a valid clock for its certificate
@@ -138,58 +101,16 @@ func resolveWebRTCSessionStreams(list *[]uint16, requestID, responseID *spec.Nul
 // packages/ws-controller/src/controller/iceServerClock.ts:13 at 0bd06f2.
 var tlsICEScheme = regexp.MustCompile(`(?i)^(turns|stuns):`)
 
-// offerChecksClock reports whether the camera checks its clock for the
+// checksClock reports whether the camera checks its clock for the
 // offer: a SolicitOffer, or a ProvideOffer for a new session, with a
 // turns: or stuns: ICE server (§11.5.6.1.10, §11.5.6.3.12). Mirrors
 // matterjs-server packages/ws-controller/src/controller/iceServerClock.ts:16-40
 // at 0bd06f2.
-func offerChecksClock(fields spec.Encodable) bool {
-	var servers *[]wpdef.ICEServerStruct
-	switch f := fields.(type) {
-	case wpdef.ProvideOfferRequest:
-		if !f.WebRtcSessionId.Null {
-			return false
-		}
-		servers = f.IceServers
-	case wpdef.SolicitOfferRequest:
-		servers = f.IceServers
-	default:
+func (o offer) checksClock() bool {
+	if o.live != nil || o.iceServers == nil {
 		return false
 	}
-	if servers == nil {
-		return false
-	}
-	for _, s := range *servers {
-		if slices.ContainsFunc(s.Urls, tlsICEScheme.MatchString) {
-			return true
-		}
-	}
-	return false
-}
-
-// offerWithClockRetry sends an offer; when the camera checks its clock for
-// it and refuses with INVALID_IN_STATE, it pushes time once and sends the
-// same offer once more. A failed push, or a second offer failing without a
-// device status, returns the first refusal; a second device refusal is
-// returned. Mirrors matterjs-server
-// packages/ws-controller/src/controller/iceServerClock.ts:42-93 at 0bd06f2.
-func offerWithClockRetry(ctx context.Context, fields spec.Encodable, invoke func(context.Context) (any, error), syncTime func(context.Context) error, log *slog.Logger) (any, error) {
-	resp, refusal := invoke(ctx)
-	if refusal == nil || !statusIs(refusal, contract.StatusInvalidInState) || !offerChecksClock(fields) {
-		return resp, refusal
-	}
-	if err := syncTime(ctx); err != nil {
-		log.InfoContext(ctx, "camera.offer.clock_push_failed", slog.Any("err", err))
-		return nil, refusal
-	}
-	resp, err := invoke(ctx)
-	if err != nil {
-		if _, ok := deviceStatusOf(err); ok {
-			return nil, err
-		}
-		return nil, refusal
-	}
-	return resp, nil
+	return slices.ContainsFunc(*o.iceServers, func(s wpdef.ICEServerStruct) bool { return slices.ContainsFunc(s.Urls, tlsICEScheme.MatchString) })
 }
 
 // providerKey is a session with the provider endpoint it runs on, the
@@ -210,13 +131,14 @@ type providerNodes interface {
 	// providerRevision is the provider's ClusterRevision, known false
 	// before it was read; an error when the endpoint has no provider.
 	providerRevision(t target) (revision uint16, known bool, err error)
-	invokeProvider(ctx context.Context, t target, command string, fields spec.Encodable) (any, error)
-	// invokeEstablishing is invokeProvider for ProvideOffer and
-	// SolicitOffer; arrived, when not nil, is called with the response at
-	// its arrival, decoded as the result is, on the receive path — before
-	// the handler of a message the camera sends after it runs. It must
-	// not block and must not call back into the node.
-	invokeEstablishing(ctx context.Context, t target, command string, fields spec.Encodable, arrived func(resp any)) (any, error)
+	// sendOffer sends the offer and returns the camera's answer, nil when
+	// it named no session. arrived, when not nil, is called with the
+	// answer at its arrival, on the receive path — before the handler of a
+	// message the camera sends after it runs. It must not block and must
+	// not call back into the node.
+	sendOffer(ctx context.Context, t target, o offer, arrived func(offerAnswer)) (*offerAnswer, error)
+	// sendEndSession sends one EndSession and changes no record.
+	sendEndSession(ctx context.Context, t target, sessionID uint16, reason uint8) error
 	syncTime(ctx context.Context, nodeID datatype.NodeID) error
 }
 
@@ -244,14 +166,12 @@ type providerSessions struct {
 	requestor   requestorTable
 	fabricIndex datatype.FabricIndex
 	watch       *sessionWatch
+	clk         clock.Clock
 	log         *slog.Logger
-	// cleanup is the context a cleanup end runs under: detached, within
-	// the cleanup budget.
-	cleanup func(context.Context) (context.Context, context.CancelFunc)
 	// values is the service's values (its life without the
 	// cancellation): the context of a requestor-table change no caller's
 	// context reaches — an offer's answer at its arrival, a session a
-	// report dropped. nil is context.Background().
+	// report dropped.
 	values context.Context //nolint:containedctx // the service's values for the requestor table's host setters
 
 	mu     sync.Mutex
@@ -277,6 +197,12 @@ type providerSessions struct {
 	// dropping, nil outside tests, runs in reconcileUntracked between the
 	// decision to drop an entry and the drop (R2-C2-conc-2202).
 	dropping func(k providerKey)
+}
+
+// newProviderSessions is a session layer over the nodes and the requestor;
+// watch is nil for none.
+func newProviderSessions(values context.Context, nodes providerNodes, requestor requestorTable, fabricIndex datatype.FabricIndex, watch *sessionWatch, clk clock.Clock, log *slog.Logger) *providerSessions {
+	return &providerSessions{nodes: nodes, requestor: requestor, fabricIndex: fabricIndex, watch: watch, clk: clk, log: log, values: values, offers: map[providerKey]*sentOffer{}}
 }
 
 // close refuses every session answered from now on; it returns once no
@@ -405,46 +331,28 @@ func (p *providerSessions) tracks(k providerKey) bool {
 	return ok
 }
 
-// establish sends a ProvideOffer or SolicitOffer and stores the session
-// with the local requestor; while it runs, the leftover sweep skips the
-// endpoint. establishing is called with the id before the requestor holds
-// the session. Mirrors matterjs-server
+// establish sends an offer and stores its session with the local
+// requestor; while it runs, the leftover sweep skips the endpoint.
+// registered, when not nil, is called with a new session's id before the
+// requestor holds the session, and returns the identity recorded with the
+// session's offer and requestor entry, nil for a session no registration
+// names. Mirrors matterjs-server
 // packages/ws-controller/src/controller/WebRtcProviderSessions.ts:181-233
 // at 0bd06f2.
-func (p *providerSessions) establish(ctx context.Context, t target, fields spec.Encodable, establishing func(uint16)) (any, error) {
-	return p.establishOwned(ctx, t, fields, func(id uint16) *lifecycle {
-		if establishing != nil {
-			establishing(id)
-		}
-		return nil
-	})
-}
-
-// establishOwned is establish whose establishing returns the identity of
-// the session it registered under the id, recorded with the session's
-// offer and requestor entry.
-func (p *providerSessions) establishOwned(ctx context.Context, t target, fields spec.Encodable, establishing func(uint16) *lifecycle) (any, error) {
+func (p *providerSessions) establish(ctx context.Context, t target, o offer, registered func(uint16) *lifecycle) (offerAnswer, error) {
 	revision, known, err := p.nodes.providerRevision(t)
 	if err != nil {
-		return nil, err
+		return offerAnswer{}, err
 	}
-	origin := p.requestor.endpointID()
-	switch f := fields.(type) {
-	case wpdef.ProvideOfferRequest:
-		f.OriginatingEndpointId = &origin
-		fields = f
-	case wpdef.SolicitOfferRequest:
-		f.OriginatingEndpointId = origin
-		fields = f
+	o.origin = p.requestor.endpointID()
+	if o, err = selectWebRTCStreamFields(o, revision, known); err != nil {
+		return offerAnswer{}, err
 	}
-	if fields, err = selectWebRTCStreamFields(fields, revision, known); err != nil {
-		return nil, err
-	}
-	run := func() (any, error) {
-		if po, ok := fields.(wpdef.ProvideOfferRequest); ok && !po.WebRtcSessionId.Null {
-			return p.reOffer(ctx, t, po)
+	run := func() (offerAnswer, error) {
+		if o.live != nil {
+			return p.reOffer(ctx, t, o)
 		}
-		return p.newSession(ctx, t, fields, establishing)
+		return p.newSession(ctx, t, o, registered)
 	}
 	if p.watch == nil {
 		return run()
@@ -452,30 +360,29 @@ func (p *providerSessions) establishOwned(ctx context.Context, t target, fields 
 	return establishingDo(p.watch, t, run)
 }
 
-// send invokes an establishing command with the clock retry; arrived hears
-// each response at its arrival (providerNodes.invokeEstablishing).
-func (p *providerSessions) send(ctx context.Context, t target, fields spec.Encodable, arrived func(resp any)) (any, error) {
-	command := callSolicitOffer
-	if _, ok := fields.(wpdef.ProvideOfferRequest); ok {
-		command = callProvideOffer
+// offerWithClockRetry sends an offer; when the camera checks its clock for
+// it and refuses with INVALID_IN_STATE, it pushes time once and sends the
+// same offer once more. A failed push, or a second offer failing without a
+// device status, returns the first refusal; a second device refusal is
+// returned. Mirrors matterjs-server
+// packages/ws-controller/src/controller/iceServerClock.ts:42-93 at 0bd06f2.
+func (p *providerSessions) offerWithClockRetry(ctx context.Context, t target, o offer, arrived func(offerAnswer)) (*offerAnswer, error) {
+	answer, refusal := p.nodes.sendOffer(ctx, t, o, arrived)
+	if refusal == nil || !statusIs(refusal, contract.StatusInvalidInState) || !o.checksClock() {
+		return answer, refusal
 	}
-	return offerWithClockRetry(ctx, fields,
-		func(ctx context.Context) (any, error) {
-			return p.nodes.invokeEstablishing(ctx, t, command, fields, arrived)
-		},
-		func(ctx context.Context) error { return p.nodes.syncTime(ctx, t.nodeID) }, p.log)
-}
-
-// sessionIDOf is the id and echoed stream ids of an establishing
-// command's response.
-func sessionIDOf(resp any) (id uint16, video, audio *spec.Nullable[uint16], ok bool) {
-	switch r := resp.(type) {
-	case wpdef.ProvideOfferResponse:
-		return r.WebRtcSessionId, r.VideoStreamId, r.AudioStreamId, true
-	case wpdef.SolicitOfferResponse:
-		return r.WebRtcSessionId, r.VideoStreamId, r.AudioStreamId, true
+	if err := p.nodes.syncTime(ctx, t.nodeID); err != nil {
+		p.log.InfoContext(ctx, "camera.offer.clock_push_failed", slog.Any("err", err))
+		return nil, refusal
 	}
-	return 0, nil, nil, false
+	answer, err := p.nodes.sendOffer(ctx, t, o, arrived)
+	if err != nil {
+		if _, ok := deviceStatusOf(err); ok {
+			return nil, err
+		}
+		return nil, refusal
+	}
+	return answer, nil
 }
 
 // isTrackableWebRTCSession reports whether a session can be stored in the
@@ -492,26 +399,12 @@ func isTrackableWebRTCSession(usage *wpdef.StreamUsageEnum, video, audio []uint1
 // audio stream. Mirrors matterjs-server
 // packages/ws-controller/src/controller/webRtcSessionStreams.ts:339-364 at
 // 0bd06f2.
-func (p *providerSessions) trackableSession(t target, fields spec.Encodable, resp any) (wrdef.WebRTCSessionStruct, bool) {
-	id, rv, ra, _ := sessionIDOf(resp)
-	s := streamsOf(fields)
-	var usage *wpdef.StreamUsageEnum
-	metadata := false
-	switch f := fields.(type) {
-	case wpdef.ProvideOfferRequest:
-		usage = f.StreamUsage
-		metadata = f.MetadataEnabled != nil && *f.MetadataEnabled
-	case wpdef.SolicitOfferRequest:
-		u := f.StreamUsage
-		usage = &u
-		metadata = f.MetadataEnabled != nil && *f.MetadataEnabled
-	}
-	video := resolveWebRTCSessionStreams(s.videoStreams, s.videoID, rv)
-	audio := resolveWebRTCSessionStreams(s.audioStreams, s.audioID, ra)
-	if !isTrackableWebRTCSession(usage, video, audio) {
+func (p *providerSessions) trackableSession(t target, o offer, a offerAnswer) (wrdef.WebRTCSessionStruct, bool) {
+	video, audio := o.video.resolve(a.videoID), o.audio.resolve(a.audioID)
+	if !isTrackableWebRTCSession(o.usage, video, audio) {
 		return wrdef.WebRTCSessionStruct{}, false
 	}
-	out := wrdef.WebRTCSessionStruct{Id: id, PeerNodeId: t.nodeID, PeerEndpointId: t.endpointID, StreamUsage: wrdef.StreamUsageEnum(*usage), MetadataEnabled: metadata, FabricIndex: p.fabricIndex}
+	out := wrdef.WebRTCSessionStruct{Id: a.sessionID, PeerNodeId: t.nodeID, PeerEndpointId: t.endpointID, StreamUsage: wrdef.StreamUsageEnum(*o.usage), MetadataEnabled: o.metadata != nil && *o.metadata, FabricIndex: p.fabricIndex}
 	if video != nil {
 		out.VideoStreams = &video
 	}
@@ -525,15 +418,15 @@ func (p *providerSessions) trackableSession(t target, fields spec.Encodable, res
 // OutOfResources, within the cleanup budget. Mirrors matterjs-server
 // packages/ws-controller/src/controller/webRtcSessionStreams.ts:193-215 at
 // 0bd06f2.
-func (p *providerSessions) endWithinBudget(ctx context.Context, cleanup func(context.Context) (context.Context, context.CancelFunc), t target, id uint16) {
-	cctx, cancel := cleanup(ctx)
+func (p *providerSessions) endWithinBudget(ctx context.Context, t target, id uint16) {
+	cctx, cancel := cleanupContext(ctx, p.clk)
 	defer cancel()
-	if _, err := p.nodes.invokeProvider(cctx, t, callEndSession, wpdef.EndSessionRequest{WebRtcSessionId: id, Reason: endReasonOutOfResources}); err != nil {
+	if err := p.nodes.sendEndSession(cctx, t, id, endReasonOutOfResources); err != nil {
 		p.log.WarnContext(cctx, "camera.session.cleanup_failed", slog.Int("webrtc_session_id", int(id)), slog.Any("err", err))
 	}
 }
 
-// newSession establishes a session: the id goes to establishing, the
+// newSession establishes a session: the id goes to registered, the
 // offer is recorded before the requestor holds the session, and a session
 // that cannot be tracked or stored is ended. Mirrors matterjs-server
 // packages/ws-controller/src/controller/webRtcSessionStreams.ts:270-317 at
@@ -553,29 +446,29 @@ func (p *providerSessions) endWithinBudget(ctx context.Context, cleanup func(con
 // 0bd06f2); on Node the response's continuation runs to its end before the
 // Answer's datagram is decoded — a runtime property Go's scheduling does
 // not have, so the registration moves to the arrival (issue 464).
-func (p *providerSessions) newSession(ctx context.Context, t target, fields spec.Encodable, establishing func(uint16) *lifecycle) (any, error) {
-	a := &arrivedSession{p: p, t: t, fields: fields, establishing: establishing}
+func (p *providerSessions) newSession(ctx context.Context, t target, o offer, registered func(uint16) *lifecycle) (offerAnswer, error) {
+	a := &arrivedSession{p: p, t: t, offer: o, registered: registered}
 	// An arrival after newSession returned registers nothing: no one would
 	// own the session.
 	defer a.seal()
-	resp, err := p.send(ctx, t, fields, a.learn)
+	answer, err := p.offerWithClockRetry(ctx, t, o, a.learn)
 	if err != nil {
 		// The camera holds a session only this scope knows the id of.
 		if a.forget() { //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
-			p.endWithinBudget(ctx, p.cleanup, t, a.id)
+			p.endWithinBudget(ctx, t, a.id)
 		}
-		return nil, err
+		return offerAnswer{}, err
 	}
-	id, _, _, ok := sessionIDOf(resp)
-	if !ok {
-		return nil, stackError("the offer did not return a WebRTCSessionID for node 0x%016X", t.nodeID)
+	if answer == nil {
+		return offerAnswer{}, stackError("the offer did not return a WebRTCSessionID for node 0x%016X", t.nodeID)
 	}
+	id := answer.sessionID
 	// learn registers the session unless its arrival did.
-	a.learn(resp) //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
+	a.learn(*answer) //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
 	if a.isRefused() {
 		// Answered once the service's Close began: no one would end it.
-		p.endWithinBudget(ctx, p.cleanup, t, id)
-		return nil, ErrClosed
+		p.endWithinBudget(ctx, t, id)
+		return offerAnswer{}, ErrClosed
 	}
 	if a.learnedID() != id {
 		// An internal invariant, not a camera's behaviour: the arrival and
@@ -583,27 +476,27 @@ func (p *providerSessions) newSession(ctx context.Context, t target, fields spec
 		// only an INVALID_IN_STATE status, which carries no id. Should it
 		// break, neither session can be routed: both are ended.
 		if a.forget() { //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
-			p.endWithinBudget(ctx, p.cleanup, t, a.id)
+			p.endWithinBudget(ctx, t, a.id)
 		}
-		p.endWithinBudget(ctx, p.cleanup, t, id)
-		return nil, stackError("the offer's response for node 0x%016X named WebRTC session %d, its arrival session %d", t.nodeID, id, a.id)
+		p.endWithinBudget(ctx, t, id)
+		return offerAnswer{}, stackError("the offer's response for node 0x%016X named WebRTC session %d, its arrival session %d", t.nodeID, id, a.id)
 	}
 	if !a.trackable {
-		p.endWithinBudget(ctx, p.cleanup, t, id)
-		return nil, stackError("the offer for node 0x%016X produced a session with no stream usage or video/audio stream; deferred/auto-select streaming is not supported", t.nodeID)
+		p.endWithinBudget(ctx, t, id)
+		return offerAnswer{}, stackError("the offer for node 0x%016X produced a session with no stream usage or video/audio stream; deferred/auto-select streaming is not supported", t.nodeID)
 	}
 	if a.upsertErr != nil {
 		if a.withdraw != nil {
 			a.withdraw()
 		}
-		p.endWithinBudget(ctx, p.cleanup, t, id)
-		return nil, a.upsertErr
+		p.endWithinBudget(ctx, t, id)
+		return offerAnswer{}, a.upsertErr
 	}
-	return resp, nil
+	return *answer, nil
 }
 
 // arrivedSession registers the session a new offer's response names,
-// once: establishing, the recorded offer and the requestor's upsert, back
+// once: registered, the recorded offer and the requestor's upsert, back
 // to back, in matterjs-server's order
 // (packages/ws-controller/src/controller/webRtcSessionStreams.ts:284-308 at
 // 0bd06f2). learn runs at the response's arrival on the receive path and
@@ -612,10 +505,10 @@ func (p *providerSessions) newSession(ctx context.Context, t target, fields spec
 // the queue notifier runs outside the exchange's lock and can still be
 // delivering a response after the invoke failed.
 type arrivedSession struct {
-	p            *providerSessions
-	t            target
-	fields       spec.Encodable
-	establishing func(uint16) *lifecycle
+	p          *providerSessions
+	t          target
+	offer      offer
+	registered func(uint16) *lifecycle
 
 	mu        sync.Mutex
 	learned   bool
@@ -631,25 +524,21 @@ type arrivedSession struct {
 	refused bool
 }
 
-func (a *arrivedSession) learn(resp any) {
-	id, _, _, ok := sessionIDOf(resp)
-	if !ok {
-		return
-	}
+func (a *arrivedSession) learn(answer offerAnswer) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.learned || a.sealed {
 		return
 	}
-	a.learned, a.id = true, id
+	a.learned, a.id = true, answer.sessionID
 	if a.p.isClosed() {
 		a.refused = true
 		return
 	}
-	a.session, a.trackable = a.p.trackableSession(a.t, a.fields, resp)
+	a.session, a.trackable = a.p.trackableSession(a.t, a.offer, answer)
 	var life *lifecycle
-	if a.establishing != nil {
-		life = a.establishing(id)
+	if a.registered != nil {
+		life = a.registered(a.id)
 	}
 	if !a.trackable {
 		return
@@ -662,16 +551,16 @@ func (a *arrivedSession) learn(resp any) {
 		a.refused = true
 		return
 	}
-	k := a.p.key(a.t, id)
+	k := a.p.key(a.t, a.id)
 	a.p.own(k, life)
 	// A new session under the id starts unlisted: a mark an older session
 	// under it left would let a report built before this offer remove it
 	// (review II, R2-P6-store-2203). A re-offer keeps the mark.
 	a.p.unlist(k)
-	if po, ok := a.fields.(wpdef.ProvideOfferRequest); ok {
-		a.withdraw = a.p.offerSent(k, po.Sdp)
+	if a.offer.sdp != nil {
+		a.withdraw = a.p.offerSent(k, *a.offer.sdp)
 	}
-	a.upsertErr = a.p.requestor.upsert(a.p.valuesOr(), a.session)
+	a.upsertErr = a.p.requestor.upsert(a.p.values, a.session)
 	a.held = a.upsertErr == nil
 }
 
@@ -708,7 +597,7 @@ func (a *arrivedSession) forget() bool {
 		return false
 	}
 	if a.held {
-		a.p.requestor.remove(a.p.valuesOr(), wrdef.KeyOf(a.session))
+		a.p.requestor.remove(a.p.values, wrdef.KeyOf(a.session))
 		a.held = false
 	}
 	if a.withdraw != nil {
@@ -725,17 +614,16 @@ func (a *arrivedSession) forget() bool {
 // Mirrors matterjs-server
 // packages/ws-controller/src/controller/webRtcSessionStreams.ts:240-268 at
 // 0bd06f2.
-func (p *providerSessions) reOffer(ctx context.Context, t target, fields wpdef.ProvideOfferRequest) (any, error) {
-	k := p.key(t, fields.WebRtcSessionId.Value)
-	withdraw := p.offerSent(k, fields.Sdp)
-	resp, err := p.send(ctx, t, fields, nil)
+func (p *providerSessions) reOffer(ctx context.Context, t target, o offer) (offerAnswer, error) {
+	k := p.key(t, *o.live)
+	withdraw := p.offerSent(k, *o.sdp)
+	answer, err := p.offerWithClockRetry(ctx, t, o, nil)
+	if err == nil && answer == nil {
+		err = stackError("ProvideOffer did not return a WebRTCSessionID for node 0x%016X", t.nodeID)
+	}
 	if err != nil {
 		withdraw()
-		return nil, err
-	}
-	if _, _, _, ok := sessionIDOf(resp); !ok {
-		withdraw()
-		return nil, stackError("ProvideOffer did not return a WebRTCSessionID for node 0x%016X", t.nodeID)
+		return offerAnswer{}, err
 	}
 	// The closed check and the upsert are one step against Close
 	// (recordMu): an entry added before Close began is one Close ends
@@ -748,9 +636,9 @@ func (p *providerSessions) reOffer(ctx context.Context, t target, fields wpdef.P
 		// re-offer never ends a session (review II, rework of
 		// R2-P2-stop-03).
 		withdraw()
-		return nil, ErrClosed
+		return offerAnswer{}, ErrClosed
 	}
-	if session, ok := p.trackableSession(t, fields, resp); ok && !p.tracks(k) {
+	if session, ok := p.trackableSession(t, o, *answer); ok && !p.tracks(k) {
 		if err := p.requestor.upsert(ctx, session); err != nil {
 			p.log.WarnContext(ctx, "camera.reoffer.untracked", slog.Int("webrtc_session_id", int(k.id)), slog.Any("err", err))
 		}
@@ -758,7 +646,7 @@ func (p *providerSessions) reOffer(ctx context.Context, t target, fields wpdef.P
 	if !p.tracks(k) {
 		withdraw()
 	}
-	return resp, nil
+	return *answer, nil
 }
 
 // untracked are the requestor's entries of this fabric that tracked does
@@ -847,16 +735,12 @@ func (p *providerSessions) dropListed(t target, id uint16) bool {
 	return true
 }
 
-// sendEndSession ends a session with UserHangup through the provider
-// route and drops its records once the camera ended it or knew none
-// (invokeEndSession).
-func (p *providerSessions) sendEndSession(t target, id uint16) func(context.Context) error {
-	return func(ctx context.Context) error {
-		return invokeEndSession(ctx, func(ctx context.Context) error {
-			_, err := p.nodes.invokeProvider(ctx, t, callEndSession, wpdef.EndSessionRequest{WebRtcSessionId: id, Reason: endReasonUserHangup})
-			return err
-		}, func(bool) { p.removeTracked(t, id) }) //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
-	}
+// endSession ends a session and drops its records once the camera ended it
+// or knew none (invokeEndSession).
+func (p *providerSessions) endSession(ctx context.Context, t target, id uint16, reason uint8) error {
+	return invokeEndSession(ctx, func(ctx context.Context) error {
+		return p.nodes.sendEndSession(ctx, t, id, reason)
+	}, func(bool) { p.removeTracked(t, id) }) //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
 }
 
 // removeTracked drops a session this controller ended from the requestor
@@ -866,7 +750,7 @@ func (p *providerSessions) sendEndSession(t target, id uint16) func(context.Cont
 func (p *providerSessions) removeTracked(t target, id uint16) {
 	k := p.key(t, id)
 	if s, ok := trackedSessionOf(p.requestor.sessions(), k); ok {
-		p.requestor.remove(p.valuesOr(), wrdef.KeyOf(s))
+		p.requestor.remove(p.values, wrdef.KeyOf(s))
 	}
 	p.sessionEnded(k)
 }
@@ -903,7 +787,7 @@ func (p *providerSessions) nodeRemoved(nodeID datatype.NodeID) {
 	}
 	for _, s := range p.requestor.sessions() {
 		if s.PeerNodeId == nodeID && s.FabricIndex == p.fabricIndex {
-			p.requestor.remove(p.valuesOr(), wrdef.KeyOf(s))
+			p.requestor.remove(p.values, wrdef.KeyOf(s))
 			p.sessionEnded(providerKey{id: s.Id, fabricIndex: s.FabricIndex, peerNodeID: s.PeerNodeId, peerEP: s.PeerEndpointId})
 		}
 	}
@@ -919,13 +803,4 @@ func (p *providerSessions) requestorSessionIDs(nodeID datatype.NodeID, endpointI
 		}
 	}
 	return out
-}
-
-// valuesOr is p.values, context.Background() when none was set (a table
-// built without a service, in a test).
-func (p *providerSessions) valuesOr() context.Context {
-	if p.values == nil {
-		return context.Background()
-	}
-	return p.values
 }

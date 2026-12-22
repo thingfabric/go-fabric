@@ -26,7 +26,7 @@ import (
 func TestSettleBoundsItsGiveBacks(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m := newManager(&fakeIO{}, clock.System{}, slog.New(slog.DiscardHandler))
+		m := newManager(&fakeIO{}, &fakeIO{}, clock.System{}, slog.New(slog.DiscardHandler))
 		s := &allocationScope{}
 		var running atomic.Int32
 		var hadDeadline, laterSawEnded atomic.Bool

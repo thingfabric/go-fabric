@@ -11,7 +11,6 @@ import (
 	"slices"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 )
@@ -281,7 +280,7 @@ func (m *manager) establishSession( //nolint:gocyclo // one function, as the sou
 func (m *manager) giveUp(ctx context.Context, pending *pendingSession, t target, id uint16, refusal trackRefusal) error {
 	answer := newOutcome[bool]()
 	m.sessions.ending(pending, answer)
-	cctx, cancel := m.cleanupContext(ctx)
+	cctx, cancel := cleanupContext(ctx, m.clk)
 	ended, err := m.sessions.stop(cctx, t.nodeID, t.endpointID, id, sessionEnd{cause: endReleased}, m.sendEndSession(t, id))
 	timedOut := cctx.Err() != nil && err != nil
 	cancel()
@@ -293,11 +292,7 @@ func (m *manager) giveUp(ctx context.Context, pending *pendingSession, t target,
 		answer.resolve(ended, err)
 	}
 	if !end.answered || end.err != nil {
-		actx, acancel := m.cleanupContext(ctx)
-		if aerr := m.io.abandonSession(actx, t, id); aerr != nil {
-			m.log.WarnContext(actx, "camera.session.abandon_failed", slog.Int("webrtc_session_id", int(id)), slog.Any("err", aerr))
-		}
-		acancel()
+		m.provider.abandon(t, id)
 	}
 	return givenUpSessionError(refusal, id, end)
 }
@@ -307,44 +302,26 @@ func (m *manager) giveUp(ctx context.Context, pending *pendingSession, t target,
 // before the local requestor can route an End for it. Mirrors
 // matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1918-1953
 // at 0bd06f2.
-func (m *manager) invokeEstablishingOffer(ctx context.Context, pending *pendingSession, args startArgs, offer *string, video, audio *resolvedStream) (uint16, error) {
+func (m *manager) invokeEstablishingOffer(ctx context.Context, pending *pendingSession, args startArgs, sdp *string, video, audio *resolvedStream) (uint16, error) {
 	usage := wpdef.StreamUsageEnum(args.usage)
-	metadata := args.metadata
-	var videoStreams, audioStreams *[]uint16
+	o := offer{sdp: sdp, usage: &usage, iceServers: args.iceServers, icePolicy: args.icePolicy, metadata: &args.metadata}
 	if video != nil {
-		videoStreams = &[]uint16{video.streamID}
+		o.video.list = &[]uint16{video.streamID}
 	}
 	if audio != nil {
-		audioStreams = &[]uint16{audio.streamID}
+		o.audio.list = &[]uint16{audio.streamID}
 	}
-	call := deviceCall{target: args.t, cluster: clusterProvider, establishing: func(id uint16) *lifecycle {
+	answer, err := m.provider.establish(ctx, args.t, o, func(id uint16) *lifecycle {
 		life := m.sessions.establishing(pending, id)
 		if args.establishing != nil {
 			args.establishing(id, life)
 		}
 		return life
-	}}
-	if offer == nil {
-		call.command = callSolicitOffer
-		call.fields = wpdef.SolicitOfferRequest{StreamUsage: usage, VideoStreams: videoStreams, AudioStreams: audioStreams, IceServers: args.iceServers, IceTransportPolicy: args.icePolicy, MetadataEnabled: &metadata}
-	} else {
-		// §11.5.6.3.1: mandatory and nullable; null asks for a new session.
-		call.command = callProvideOffer
-		call.fields = wpdef.ProvideOfferRequest{WebRtcSessionId: spec.Nullable[uint16]{Null: true}, Sdp: *offer, StreamUsage: &usage, VideoStreams: videoStreams, AudioStreams: audioStreams, IceServers: args.iceServers, IceTransportPolicy: args.icePolicy, MetadataEnabled: &metadata}
-	}
-	resp, err := m.io.invoke(ctx, call)
+	})
 	if err != nil {
 		return 0, m.privacyFailure(ctx, args.t, err, func(p privacyState) []PrivacyMode { return sessionPrivacyModes(p, args.usage) })
 	}
-	switch r := resp.(type) {
-	case wpdef.ProvideOfferResponse:
-		return r.WebRtcSessionId, nil
-	case wpdef.SolicitOfferResponse:
-		return r.WebRtcSessionId, nil
-	default:
-		// Without an id the session can never be ended.
-		return 0, stackError("the provider returned no WebRTCSessionID")
-	}
+	return answer.sessionID, nil
 }
 
 // stopStreamByKey stops the session the owner named key; a session still
@@ -462,14 +439,14 @@ func (f *endFailures) err(cut error) error {
 
 // releaseUntracked ends, concurrently and within one cleanup budget, the
 // sessions the registry does not hold: each through the registry's stop,
-// so the end is announced as a release, with send's EndSession. The ends
+// so the end is announced as a release. The ends
 // that failed, and the budget's end when it cut the wait short, are
 // returned.
-func (m *manager) releaseUntracked(ctx context.Context, sessions []sessionKey, send func(t target, id uint16) func(context.Context) error) error {
+func (m *manager) releaseUntracked(ctx context.Context, sessions []sessionKey) error {
 	if len(sessions) == 0 {
 		return nil
 	}
-	cctx, cancel := m.cleanupContext(ctx)
+	cctx, cancel := cleanupContext(ctx, m.clk)
 	defer cancel()
 	var failed endFailures
 	done := make(chan struct{}, len(sessions))
@@ -477,7 +454,7 @@ func (m *manager) releaseUntracked(ctx context.Context, sessions []sessionKey, s
 		go func() {
 			defer func() { done <- struct{}{} }()
 			t := target{k.nodeID, k.endpointID}
-			if _, err := m.sessions.stop(cctx, k.nodeID, k.endpointID, k.sessionID, sessionEnd{cause: endReleased}, send(t, k.sessionID)); err != nil {
+			if _, err := m.sessions.stop(cctx, k.nodeID, k.endpointID, k.sessionID, sessionEnd{cause: endReleased}, m.sendEndSession(t, k.sessionID)); err != nil {
 				m.log.WarnContext(cctx, "camera.session.release_failed", slog.Int("webrtc_session_id", int(k.sessionID)), slog.Uint64("node_id", uint64(k.nodeID)), slog.Any("err", err))
 				failed.add(fmt.Errorf("camera: ending session %d of node %d: %w", k.sessionID, k.nodeID, err))
 			}
@@ -504,7 +481,7 @@ func (m *manager) releaseSessions(ctx context.Context, matches func(sessionScope
 	if len(claimed.tracked) == 0 && len(claimed.starting) == 0 {
 		return nil
 	}
-	cctx, cancel := m.cleanupContext(ctx)
+	cctx, cancel := cleanupContext(ctx, m.clk)
 	defer cancel()
 	var failed endFailures
 	done := make(chan struct{}, len(claimed.tracked))

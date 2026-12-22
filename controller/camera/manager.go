@@ -106,9 +106,12 @@ type StreamEvicted struct {
 // matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:618-2737
 // at 0bd06f2.
 type manager struct {
-	io  deviceIO
-	clk clock.Clock
-	log *slog.Logger
+	io deviceIO
+	// provider is the session layer: the manager's offers and EndSessions
+	// go through it.
+	provider sessionLayer
+	clk      clock.Clock
+	log      *slog.Logger
 
 	locks endpointLocks
 
@@ -125,12 +128,12 @@ type manager struct {
 	onVanished func(managedSession, sessionEndCause)
 }
 
-// newManager is a manager over io.
-func newManager(io deviceIO, clk clock.Clock, log *slog.Logger) *manager {
+// newManager is a manager over the cameras' streams and sessions.
+func newManager(io deviceIO, provider sessionLayer, clk clock.Clock, log *slog.Logger) *manager {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	m := &manager{io: io, clk: clock.Or(clk), log: log, leases: map[target][]*streamLease{}}
+	m := &manager{io: io, provider: provider, clk: clock.Or(clk), log: log, leases: map[target][]*streamLease{}}
 	m.locks.m = map[target]*endpointLock{}
 	m.sessions = newSessionRegistry(
 		func(e cameraSessionEnded) {
@@ -212,11 +215,11 @@ func withEndpointLock[T any](ctx context.Context, m *manager, t target, work fun
 }
 
 // cleanupContext is the context a give-back runs under: detached from the
-// request, bounded by deviceCleanupBudget on the manager's clock. Mirrors
+// request, bounded by deviceCleanupBudget on clk. Mirrors
 // matterjs-server packages/ws-controller/src/util/deviceCleanupBudget.ts:15-24
 // at 0bd06f2.
-func (m *manager) cleanupContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	return clock.WithTimeout(context.WithoutCancel(ctx), m.clk, deviceCleanupBudget)
+func cleanupContext(ctx context.Context, clk clock.Clock) (context.Context, context.CancelFunc) {
+	return clock.WithTimeout(context.WithoutCancel(ctx), clk, deviceCleanupBudget)
 }
 
 // scopedReturn is one device effect of a request and its way back.
@@ -294,7 +297,7 @@ func (m *manager) settle(ctx context.Context, s *allocationScope, succeeded bool
 	if len(due) == 0 {
 		return
 	}
-	cctx, cancel := m.cleanupContext(ctx)
+	cctx, cancel := cleanupContext(ctx, m.clk)
 	defer cancel()
 	for _, r := range due {
 		if err := r.give(cctx); err != nil {
@@ -627,12 +630,27 @@ func isTyped(err error) bool {
 // answer, a session given up: matterjs-server's error 7, SDKStackError
 // (packages/ws-controller/src/types/WebSocketMessageTypes.ts:94 at 0bd06f2), the "any other error" a host maps that code onto.
 // Exported so a host matches it with errors.As.
-type StackError struct{ msg string }
+type StackError struct {
+	msg string
+	// unanswered: the camera accepted a command and left its response out.
+	unanswered bool
+}
 
 func (e *StackError) Error() string { return "camera: " + e.msg }
 
 func stackError(format string, args ...any) error {
 	return &StackError{msg: fmt.Sprintf(format, args...)}
+}
+
+// unanswered is the failure of a command the camera accepted without the
+// response it requires.
+func unanswered(format string, args ...any) error {
+	return &StackError{msg: fmt.Sprintf(format, args...), unanswered: true}
+}
+
+func isUnanswered(err error) bool {
+	var e *StackError
+	return errors.As(err, &e) && e.unanswered
 }
 
 // privacyFailure is the typed privacy refusal behind a device
@@ -737,29 +755,13 @@ func exhausted(st *cameraState, allocated []OccupyingStream) *ExhaustedError {
 	return e
 }
 
-// deallocateCall is the AVSM command freeing one stream. Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:425-434
-// at 0bd06f2.
-func deallocateCall(t target, kind StreamKind, id uint16) deviceCall {
-	call := deviceCall{target: t, cluster: clusterAVSM}
-	switch kind {
-	case StreamVideo:
-		call.command, call.fields = cmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: id}
-	case StreamAudio:
-		call.command, call.fields = cmdAudioStreamDeallocate, csdef.AudioStreamDeallocateRequest{AudioStreamId: id}
-	default:
-		call.command, call.fields = cmdSnapshotStreamDeallocate, csdef.SnapshotStreamDeallocateRequest{SnapshotStreamId: id}
-	}
-	return call
-}
-
 // deallocate gives a stream back on a failure path: the lease goes on
 // success or NOT_FOUND; any other failure is logged and keeps it, so a
 // release can still reach the stream. Mirrors matterjs-server
 // packages/ws-controller/src/camera/CameraStreamManager.ts:2187-2200 at
 // 0bd06f2.
 func (m *manager) deallocate(ctx context.Context, t target, lease *streamLease) error {
-	if _, err := m.io.invoke(ctx, deallocateCall(t, lease.kind, lease.streamID)); err != nil && !statusIs(err, contract.StatusNotFound) {
+	if err := m.io.deallocate(ctx, t, lease.kind, lease.streamID); err != nil && !statusIs(err, contract.StatusNotFound) {
 		m.log.WarnContext(ctx, "camera.giveback.failed", slog.String("kind", string(lease.kind)), slog.Int("stream_id", int(lease.streamID)), slog.Any("err", err))
 		return nil
 	}
@@ -773,7 +775,6 @@ func (m *manager) deallocate(ctx context.Context, t target, lease *streamLease) 
 // at 0bd06f2.
 func (m *manager) sendEndSession(t target, id uint16) func(context.Context) error {
 	return func(ctx context.Context) error {
-		_, err := m.io.invoke(ctx, deviceCall{target: t, cluster: clusterProvider, command: callEndSession, fields: wpdef.EndSessionRequest{WebRtcSessionId: id, Reason: endReasonUserHangup}})
-		return err
+		return m.provider.endSession(ctx, t, id, endReasonUserHangup)
 	}
 }

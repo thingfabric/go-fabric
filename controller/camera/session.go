@@ -271,8 +271,7 @@ func (s *Session) ProvideAnswer(ctx context.Context, sdp string) error {
 	if err := CheckProviderRequest(req); err != nil {
 		return err
 	}
-	_, err := s.svc.io.invokeProvider(ctx, s.t, callProvideAnswer, req)
-	return err
+	return s.svc.io.command(ctx, s.t, req)
 }
 
 // ProvideICECandidates sends the host's candidates, in order, in as many
@@ -291,8 +290,7 @@ func (s *Session) ProvideICECandidates(ctx context.Context, candidates []wpdef.I
 		return err
 	}
 	return provideCandidates(ctx, candidates, func(ctx context.Context, send []wpdef.ICECandidateStruct) error {
-		_, err := s.svc.io.invokeProvider(ctx, s.t, callProvideIceCandidates, wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: s.ID, IceCandidates: send})
-		return err
+		return s.svc.io.command(ctx, s.t, wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: s.ID, IceCandidates: send})
 	})
 }
 

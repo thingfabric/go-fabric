@@ -35,10 +35,10 @@ func TestCallsAfterCloseAreRefused(t *testing.T) {
 	// The raw route's own commands reach the camera through the service's
 	// client I/O.
 	var raw []uint32
-	x.s.io = &clientIO{svc: x.s, send: func(_ context.Context, _ target, _ datatype.ClusterID, command datatype.CommandID, _ spec.Encodable) (any, error) {
+	x.s.io = &clientIO{link: &scriptedLink{send: func(_ context.Context, _ target, _ datatype.ClusterID, command datatype.CommandID, _ spec.Encodable) (any, error) {
 		raw = append(raw, uint32(command))
 		return nil, nil
-	}}
+	}}}
 	io := x.s.m.io.(routedIO).fakeIO
 	sentBefore, callsBefore, endsBefore, heldBefore := len(io.recorded()), len(x.f.callsNow()), len(ends), len(x.f.sessions())
 	node := cmdErrNode(t)

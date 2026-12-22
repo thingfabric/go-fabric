@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller"
 
+	"thingfabric.dev/go-fabric/clock"
 	clustercamera "thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
@@ -144,7 +145,7 @@ func TestCameraAnswerAtEstablishing(t *testing.T) {
 			answered = true
 			answerErr = cameraAnswers(r, s.Id)
 		}
-		if _, err := f.svc.ps.establish(context.Background(), target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, psOfferRequest(nil), startEstablishing(f, sess)); err != nil {
+		if _, err := f.svc.ps.establish(context.Background(), target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, provideOffer(psOfferRequest(nil)), unregistered(startEstablishing(f, sess))); err != nil {
 			t.Fatal(err)
 		}
 		if !answered || answerErr != nil {
@@ -172,7 +173,7 @@ func TestCameraAnswerAtEstablishing(t *testing.T) {
 			}
 			steps = append(steps, "establishing")
 		}
-		if _, err := f.svc.ps.establish(context.Background(), target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, psOfferRequest(nil), establishing); err != nil {
+		if _, err := f.svc.ps.establish(context.Background(), target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, provideOffer(psOfferRequest(nil)), unregistered(establishing)); err != nil {
 			t.Fatal(err)
 		}
 		if !slices.Equal(steps, []string{"establishing", "offer", "upsert"}) {
@@ -186,7 +187,7 @@ func TestCameraAnswerAtEstablishing(t *testing.T) {
 		f, port, r, _ := raceFixture(t)
 		var answerErr error
 		establishing := func(id uint16) { answerErr = cameraAnswers(r, id) }
-		if _, err := f.svc.ps.establish(context.Background(), target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, psOfferRequest(nil), establishing); err != nil {
+		if _, err := f.svc.ps.establish(context.Background(), target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, provideOffer(psOfferRequest(nil)), unregistered(establishing)); err != nil {
 			t.Fatal(err)
 		}
 		var status *spec.StatusError
@@ -215,7 +216,7 @@ func TestCameraAnswerAtArrival(t *testing.T) {
 			answerErr = cameraAnswers(r, 9)
 			return nil
 		}
-		if _, err := f.svc.ps.establish(context.Background(), at, psOfferRequest(nil), startEstablishing(f, sess)); err != nil {
+		if _, err := f.svc.ps.establish(context.Background(), at, provideOffer(psOfferRequest(nil)), unregistered(startEstablishing(f, sess))); err != nil {
 			t.Fatal(err)
 		}
 		if answerErr != nil {
@@ -234,7 +235,7 @@ func TestCameraAnswerAtArrival(t *testing.T) {
 		f.held = func(any) error { steps = append(steps, "result"); return nil }
 		rr.afterUpsert = func(wrdef.WebRTCSessionStruct) { steps = append(steps, "upsert") }
 		establishing := func(uint16) { steps = append(steps, "establishing") }
-		if _, err := f.svc.ps.establish(context.Background(), at, psOfferRequest(nil), establishing); err != nil {
+		if _, err := f.svc.ps.establish(context.Background(), at, provideOffer(psOfferRequest(nil)), unregistered(establishing)); err != nil {
 			t.Fatal(err)
 		}
 		if !slices.Equal(steps, []string{"establishing", "upsert", "result"}) {
@@ -245,7 +246,7 @@ func TestCameraAnswerAtArrival(t *testing.T) {
 		f, _, _, _ := raceFixture(t)
 		f.arrival = wpdef.ProvideOfferResponse{WebRtcSessionId: 7}
 		var local *StackError
-		if _, err := f.svc.ps.establish(context.Background(), at, psOfferRequest(nil), nil); !errors.As(err, &local) {
+		if _, err := f.svc.ps.establish(context.Background(), at, provideOffer(psOfferRequest(nil)), nil); !errors.As(err, &local) {
 			t.Fatalf("err %v, want a stack error", err)
 		}
 		if f.svc.ps.tracks(f.svc.ps.key(at, 7)) || f.svc.ps.tracks(f.svc.ps.key(at, 9)) {
@@ -262,7 +263,7 @@ func TestCameraAnswerAtArrival(t *testing.T) {
 		f, _, _, _ := raceFixture(t)
 		cut := errors.New("the exchange closed")
 		f.held = func(any) error { return cut }
-		if _, err := f.svc.ps.establish(context.Background(), at, psOfferRequest(nil), nil); !errors.Is(err, cut) {
+		if _, err := f.svc.ps.establish(context.Background(), at, provideOffer(psOfferRequest(nil)), nil); !errors.Is(err, cut) {
 			t.Fatalf("err %v", err)
 		}
 		if f.svc.ps.tracks(f.svc.ps.key(at, 9)) {
@@ -281,7 +282,7 @@ func TestCameraAnswerAtArrival(t *testing.T) {
 		f.lateErr = cut
 		established, upserted := false, false
 		rr.afterUpsert = func(wrdef.WebRTCSessionStruct) { upserted = true }
-		if _, err := f.svc.ps.establish(context.Background(), at, psOfferRequest(nil), func(uint16) { established = true }); !errors.Is(err, cut) {
+		if _, err := f.svc.ps.establish(context.Background(), at, provideOffer(psOfferRequest(nil)), unregistered(func(uint16) { established = true })); !errors.Is(err, cut) {
 			t.Fatalf("err %v", err)
 		}
 		f.late() // the receive path delivers the response now
@@ -329,7 +330,7 @@ func TestCameraRefusalReachesTheObserver(t *testing.T) {
 // whether the requestor held the session when the invoke handed its
 // result back.
 type arrivalProbe struct {
-	clientProviderNodes
+	*clientIO
 	ps *providerSessions
 
 	mu               sync.Mutex
@@ -337,20 +338,20 @@ type arrivalProbe struct {
 	heldBeforeResult bool
 }
 
-func (a *arrivalProbe) invokeEstablishing(ctx context.Context, t target, command string, fields spec.Encodable, arrived func(any)) (any, error) {
-	resp, err := a.clientProviderNodes.invokeEstablishing(ctx, t, command, fields, func(v any) {
+func (a *arrivalProbe) sendOffer(ctx context.Context, t target, o offer, arrived func(offerAnswer)) (*offerAnswer, error) {
+	answer, err := a.clientIO.sendOffer(ctx, t, o, func(v offerAnswer) {
 		arrived(v)
 		a.mu.Lock()
 		a.arrivals++
 		a.mu.Unlock()
 	})
-	if id, _, _, ok := sessionIDOf(resp); err == nil && ok {
-		held := a.ps.tracks(a.ps.key(t, id))
+	if err == nil && answer != nil {
+		held := a.ps.tracks(a.ps.key(t, answer.sessionID))
 		a.mu.Lock()
 		a.heldBeforeResult = held
 		a.mu.Unlock()
 	}
-	return resp, err
+	return answer, err
 }
 
 // TestCameraArrivalOnTheFabric: over the TCP CASE session to a camera,
@@ -367,18 +368,15 @@ func TestCameraArrivalOnTheFabric(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	probe := &arrivalProbe{clientProviderNodes: clientProviderNodes{d.svc.io}}
-	ps := &providerSessions{
-		nodes: probe, requestor: requestor{d.c.CameraRequestor()}, fabricIndex: d.c.Fabric().FabricIndex,
-		log: slog.New(slog.DiscardHandler), cleanup: d.svc.m.cleanupContext, offers: map[providerKey]*sentOffer{},
-	}
+	probe := &arrivalProbe{clientIO: d.svc.io}
+	ps := newProviderSessions(context.Background(), probe, requestor{d.c.CameraRequestor()}, d.c.Fabric().FabricIndex, nil, clock.System{}, slog.New(slog.DiscardHandler))
 	probe.ps = ps
 	usage := wpdef.StreamUsageLiveView
 	var id uint16
 	d.run(func(ctx context.Context) error {
-		resp, err := ps.establish(ctx, at, wpdef.ProvideOfferRequest{WebRtcSessionId: spec.Nullable[uint16]{Null: true}, Sdp: psOffer, StreamUsage: &usage, VideoStreams: &[]uint16{1}}, nil)
+		resp, err := ps.establish(ctx, at, provideOffer(wpdef.ProvideOfferRequest{WebRtcSessionId: spec.Nullable[uint16]{Null: true}, Sdp: psOffer, StreamUsage: &usage, VideoStreams: &[]uint16{1}}), nil)
 		if err == nil {
-			id = resp.(wpdef.ProvideOfferResponse).WebRtcSessionId
+			id = resp.sessionID
 		}
 		return err
 	})

@@ -41,7 +41,7 @@ func svcTracked(t *testing.T, endSession func(*recordedInvoke) (any, error)) (*p
 		}
 		return nil, nil
 	}}
-	f.svc.m = newManager(io, nil, nil)
+	f.svc.m = newManager(io, io, nil, nil)
 	f.svc.wire()
 	sdp := videoOffer
 	if _, err := f.svc.m.startStream(context.Background(), startArgs{t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, connectionID: "conn-1", usage: csdef.StreamUsageLiveView, sdp: &sdp, allowEviction: true}); err != nil {

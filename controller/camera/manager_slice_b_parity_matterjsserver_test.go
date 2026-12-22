@@ -427,20 +427,6 @@ func sliceBNewSignal() *sliceBSignal { return &sliceBSignal{ch: make(chan struct
 
 func (s *sliceBSignal) fire() { s.once.Do(func() { close(s.ch) }) }
 
-// sliceBCtxIO is the camera honouring the call's context, as the real
-// client does: a cleanup budget that runs out ends the wait.
-type sliceBCtxIO struct{ *fakeIO }
-
-func (w sliceBCtxIO) invoke(ctx context.Context, call deviceCall) (any, error) {
-	ch := sliceBGo(func() (any, error) { return w.fakeIO.invoke(ctx, call) })
-	select {
-	case r := <-ch:
-		return r.v, r.err
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
-}
-
 // sliceBCountingIO counts the reads of the camera's state, as the source's
 // holder getter does.
 type sliceBCountingIO struct {
@@ -2415,7 +2401,7 @@ func sliceBCancelAfterOffer(t *testing.T, end func() error) *sliceBCancelled {
 		return sliceBAnswers{video: 9}.respond(r)
 	})
 	// The real client gives up a call whose context ended.
-	m.io = sliceBCtxIO{io}
+	io.cutting = true
 	c.m, c.io, c.clk = m, io, clk
 	c.started = sliceBGo(func() (*startResult, error) { return sliceBStartKeyed(sliceBCtx, m, "conn-1", "key-a") })
 	sliceBAwait(t, atOffer.ch, "the offer")

@@ -336,7 +336,7 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 			continue
 		}
 		window := move.window
-		resp, err := m.io.invoke(ctx, deviceCall{target: t, cluster: clusterAVSM, command: cmdVideoStreamAllocate, fields: videoAllocateRequest(usage, window)})
+		id, err := m.io.allocateVideo(ctx, t, videoAllocateRequest(usage, window))
 		if err != nil {
 			if isTyped(err) {
 				return nil, err
@@ -357,12 +357,6 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 			}
 			continue
 		}
-		r, ok := resp.(csdef.VideoStreamAllocateResponse)
-		if !ok {
-			// Without the id the stream cannot be given back.
-			return nil, stackError("VideoStreamAllocate returned no VideoStreamID")
-		}
-		id := r.VideoStreamId
 		// §11.2.8.4: the camera answers a request matching one of its
 		// streams with that stream's id.
 		if slices.ContainsFunc(known(), func(s allocatedVideoStream) bool { return s.videoStreamID == id }) {
@@ -474,7 +468,7 @@ func (m *manager) freeAnUnreferencedVideoStream(ctx context.Context, t target, s
 	if !ours(&victim) {
 		m.log.InfoContext(ctx, "camera.video.evict_foreign", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("stream_id", int(victim.videoStreamID)))
 	}
-	if _, err := m.io.invoke(ctx, deallocateCall(t, StreamVideo, victim.videoStreamID)); err != nil {
+	if err := m.io.deallocate(ctx, t, StreamVideo, victim.videoStreamID); err != nil {
 		return m.deallocateFailed(t, StreamVideo, victim.videoStreamID, err)
 	}
 	m.dropLease(t, StreamVideo, victim.videoStreamID)
@@ -525,7 +519,7 @@ func (m *manager) freeSnapshotStream(ctx context.Context, t target, streams []al
 		return nil
 	}
 	victim := *v
-	if _, err := m.io.invoke(ctx, deallocateCall(t, StreamSnapshot, victim.snapshotStreamID)); err != nil {
+	if err := m.io.deallocate(ctx, t, StreamSnapshot, victim.snapshotStreamID); err != nil {
 		return m.deallocateFailed(t, StreamSnapshot, victim.snapshotStreamID, err)
 	}
 	m.dropLease(t, StreamSnapshot, victim.snapshotStreamID)
@@ -593,25 +587,21 @@ func (m *manager) restoreFreedSnapshotStream(ctx context.Context, t target, free
 	if err != nil {
 		return err
 	}
-	resp, err := m.io.invoke(ctx, deviceCall{target: t, cluster: clusterAVSM, command: cmdSnapshotStreamAllocate, fields: csdef.SnapshotStreamAllocateRequest{
+	id, err := m.io.allocateSnapshot(ctx, t, csdef.SnapshotStreamAllocateRequest{
 		ImageCodec: freed.imageCodec, MaxFrameRate: uint16(freed.frameRate), //nolint:gosec // G115: reported as uint16
 		MinResolution: wireResolution(freed.minResolution), MaxResolution: wireResolution(freed.maxResolution),
 		Quality:          uint8(freed.quality), //nolint:gosec // G115: reported as uint8
 		WatermarkEnabled: wireFlag(freed.overlays.watermark), OsdEnabled: wireFlag(freed.overlays.osd),
-	}})
+	})
 	if err != nil {
 		return err
 	}
-	r, ok := resp.(csdef.SnapshotStreamAllocateResponse)
-	if !ok {
-		return stackError("SnapshotStreamAllocate returned no SnapshotStreamID")
-	}
-	if known[r.SnapshotStreamId] {
+	if known[id] {
 		return nil
 	}
 	alloc := freed
-	alloc.snapshotStreamID, alloc.referenceCount = r.SnapshotStreamId, 0
-	m.recordAllocation(t, streamLease{kind: StreamSnapshot, streamID: r.SnapshotStreamId, allocatedByUs: true, snapshot: &alloc})
+	alloc.snapshotStreamID, alloc.referenceCount = id, 0
+	m.recordAllocation(t, streamLease{kind: StreamSnapshot, streamID: id, allocatedByUs: true, snapshot: &alloc})
 	return nil
 }
 
@@ -628,18 +618,14 @@ func (m *manager) restoreFreedVideoStream(ctx context.Context, t target, freed a
 	if err != nil {
 		return nil, err
 	}
-	resp, err := m.io.invoke(ctx, deviceCall{target: t, cluster: clusterAVSM, command: cmdVideoStreamAllocate, fields: videoAllocateRequest(freed.streamUsage, env)})
+	id, err := m.io.allocateVideo(ctx, t, videoAllocateRequest(freed.streamUsage, env))
 	if err != nil {
 		return nil, err
 	}
-	r, ok := resp.(csdef.VideoStreamAllocateResponse)
-	if !ok {
-		return nil, stackError("VideoStreamAllocate returned no VideoStreamID")
-	}
-	if known[r.VideoStreamId] {
+	if known[id] {
 		return nil, nil
 	}
-	alloc := allocatedVideoStreamOf(r.VideoStreamId, freed.streamUsage, env)
-	m.recordAllocation(t, streamLease{kind: StreamVideo, streamID: r.VideoStreamId, allocatedByUs: true, video: &alloc})
+	alloc := allocatedVideoStreamOf(id, freed.streamUsage, env)
+	m.recordAllocation(t, streamLease{kind: StreamVideo, streamID: id, allocatedByUs: true, video: &alloc})
 	return &alloc, nil
 }

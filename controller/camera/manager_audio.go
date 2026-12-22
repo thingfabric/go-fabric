@@ -144,12 +144,15 @@ func (m *manager) resolveAudioStreamLocked(ctx context.Context, req audioRequest
 		e := envelopeOfAudioStream(s)
 		return trackOutcome{stream: &resolvedStream{streamID: s.audioStreamID, audio: &e, provenance: existingStreamProvenance(m.leaseReusedAudioStream(t, s))}}, nil
 	}
-	resp, err := m.io.invoke(ctx, deviceCall{target: t, cluster: clusterAVSM, command: cmdAudioStreamAllocate, fields: csdef.AudioStreamAllocateRequest{
+	id, err := m.io.allocateAudio(ctx, t, csdef.AudioStreamAllocateRequest{
 		StreamUsage: usage, AudioCodec: env.codec,
 		ChannelCount: uint8(env.channelCount), SampleRate: uint32(env.sampleRate), //nolint:gosec // G115: from the camera's own lists
 		BitRate: uint32(env.bitRate), BitDepth: uint8(env.bitDepth), //nolint:gosec // G115: from the camera's own lists
-	}})
+	})
 	if err != nil {
+		if isUnanswered(err) {
+			return trackOutcome{unavailable: err}, nil
+		}
 		if isTyped(err) {
 			return trackOutcome{}, err
 		}
@@ -167,11 +170,6 @@ func (m *manager) resolveAudioStreamLocked(ctx context.Context, req audioRequest
 			return trackOutcome{unavailable: &IncompatibleError{Reason: ReasonBounds, Track: TrackAudio, Device: deviceCodecs, Requested: requested, DeviceStatus: &status}}, nil
 		}
 	}
-	r, ok := resp.(csdef.AudioStreamAllocateResponse)
-	if !ok {
-		return trackOutcome{unavailable: stackError("AudioStreamAllocate returned no AudioStreamID")}, nil
-	}
-	id := r.AudioStreamId
 	// §11.2.8.1: the camera answers a request matching one of its streams
 	// with that stream's id.
 	if slices.ContainsFunc(known, func(s allocatedAudioStream) bool { return s.audioStreamID == id }) {

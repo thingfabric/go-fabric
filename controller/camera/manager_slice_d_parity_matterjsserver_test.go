@@ -22,8 +22,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// sliceDIO is the managerWith camera with an invoke that honours its
-// context, as clientIO's does, so a camera that never answers is given up
+// sliceDIO is the managerWith camera honouring a call's
+// context, as clientIO does, so a camera that never answers is given up
 // when the cleanup budget ends; readHook, when set, replaces the state
 // read (the TS tests that build their own CameraDeviceIo).
 type sliceDIO struct {
@@ -38,33 +38,15 @@ func (s *sliceDIO) readCameraState(ctx context.Context, t target) (*cameraState,
 	return s.fakeIO.readCameraState(ctx, t)
 }
 
-func (s *sliceDIO) invoke(ctx context.Context, call deviceCall) (any, error) {
-	type answer struct {
-		resp any
-		err  error
-	}
-	done := make(chan answer, 1)
-	go func() {
-		resp, err := s.fakeIO.invoke(ctx, call)
-		done <- answer{resp, err}
-	}()
-	select {
-	case a := <-done:
-		return a.resp, a.err
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
-}
-
 // sliceDManager is managerWith over sliceDIO; respond also gets the holder,
 // as the TS respond closures reach holder.state.
 func sliceDManager(state *cameraState, respond func(*fakeIO, *recordedInvoke) (any, error)) (*manager, *sliceDIO, *clocktest.Fake) {
-	io := &sliceDIO{fakeIO: &fakeIO{state: state}}
+	io := &sliceDIO{fakeIO: &fakeIO{state: state, cutting: true}}
 	if respond != nil {
 		io.respond = func(r *recordedInvoke) (any, error) { return respond(io.fakeIO, r) }
 	}
 	clk := clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	return newManager(io, clk, nil), io, clk
+	return newManager(io, io, clk, nil), io, clk
 }
 
 // sliceDGate is a promise resolved once.

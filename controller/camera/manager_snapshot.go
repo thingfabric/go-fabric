@@ -144,18 +144,13 @@ func (m *manager) snapshot(ctx context.Context, args snapshotArgs) (*snapshotRes
 				hasLastStatus bool
 			)
 			for _, c := range candidates {
-				resp, err := m.io.invoke(ctx, deviceCall{target: t, cluster: clusterAVSM, command: cmdSnapshotStreamAllocate, fields: csdef.SnapshotStreamAllocateRequest{
+				allocatedID, err := m.io.allocateSnapshot(ctx, t, csdef.SnapshotStreamAllocateRequest{
 					ImageCodec: c.imageCodec, MaxFrameRate: uint16(c.maxFrameRate), //nolint:gosec // G115: reported as uint16
 					MinResolution: wireResolution(c.resolution), MaxResolution: wireResolution(c.resolution), Quality: snapshotQuality,
 					WatermarkEnabled: wireFlag(overlays.watermark), OsdEnabled: wireFlag(overlays.osd),
-				}})
+				})
 				if err == nil {
-					r, ok := resp.(csdef.SnapshotStreamAllocateResponse)
-					if !ok {
-						return nil, stackError("SnapshotStreamAllocate returned no SnapshotStreamID")
-					}
-					c := c
-					allocated, id = &c, r.SnapshotStreamId
+					allocated, id = &c, allocatedID
 					break
 				}
 				if isTyped(err) {
@@ -260,9 +255,9 @@ func (m *manager) captureAdoptedSnapshot(ctx context.Context, args captureArgs) 
 // packages/ws-controller/src/camera/CameraStreamManager.ts:2663-2701 at
 // 0bd06f2.
 func (m *manager) captureSnapshot(ctx context.Context, args captureArgs) (*snapshotResult, error) {
-	resp, err := m.io.invoke(ctx, deviceCall{target: args.t, cluster: clusterAVSM, command: cmdCaptureSnapshot, fields: csdef.CaptureSnapshotRequest{
+	r, err := m.io.captureSnapshot(ctx, args.t, csdef.CaptureSnapshotRequest{
 		SnapshotStreamId: spec.Nullable[uint16]{Value: args.streamID}, RequestedResolution: wireResolution(args.requested),
-	}})
+	})
 	if err != nil {
 		if isTyped(err) {
 			return nil, err
@@ -273,8 +268,7 @@ func (m *manager) captureSnapshot(ctx context.Context, args captureArgs) (*snaps
 		}
 		return nil, snapshotFailure(args.state, status, ok, args.deviceCodecs, args.requestedCodecs)
 	}
-	r, ok := resp.(csdef.CaptureSnapshotResponse)
-	if !ok || r.Data == nil {
+	if r.Data == nil {
 		return nil, stackError("CaptureSnapshot returned an incomplete response")
 	}
 	return &snapshotResult{data: r.Data, codec: r.ImageCodec, resolution: resolutionOf(r.Resolution)}, nil
@@ -292,7 +286,7 @@ func (m *manager) releaseStream(ctx context.Context, t target, kind StreamKind, 
 			return struct{}{}, err
 		}
 		refs := referenceCountOf(st, kind, id)
-		if _, err := m.io.invoke(ctx, deallocateCall(t, kind, id)); err != nil {
+		if err := m.io.deallocate(ctx, t, kind, id); err != nil {
 			switch {
 			case statusIs(err, contract.StatusInvalidInState):
 				return struct{}{}, &InUseError{StreamID: id, ReferenceCount: refs, cause: err}

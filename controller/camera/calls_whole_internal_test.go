@@ -64,6 +64,7 @@ func TestRawOfferReachesTheCameraWhole(t *testing.T) {
 	wantEveryField(t, offers["new session, stream ids"], "VideoStreams", "AudioStreams")
 	for name, req := range offers {
 		t.Run("ProvideOffer, "+name, func(t *testing.T) {
+			t.Parallel()
 			answer := wpdef.ProvideOfferResponse{WebRtcSessionId: 6, VideoStreamId: &spec.Nullable[uint16]{Value: 5}, AudioStreamId: &spec.Nullable[uint16]{Null: true}}
 			wantEveryField(t, answer)
 			f, p := open(t, answer)
@@ -82,6 +83,7 @@ func TestRawOfferReachesTheCameraWhole(t *testing.T) {
 		})
 	}
 	t.Run("SolicitOffer", func(t *testing.T) {
+		t.Parallel()
 		answer := wpdef.SolicitOfferResponse{WebRtcSessionId: 6, DeferredOffer: true, VideoStreamId: &spec.Nullable[uint16]{Value: 5}, AudioStreamId: &spec.Nullable[uint16]{Null: true}}
 		wantEveryField(t, answer)
 		f, p := open(t, answer)
@@ -115,6 +117,7 @@ func TestOfferAnsweredWithoutSession(t *testing.T) {
 		"re-offer":    psOfferRequest(func(r *wpdef.ProvideOfferRequest) { r.WebRtcSessionId = spec.Nullable[uint16]{Value: 9} }),
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			f := newPSFixture()
 			f.respond = func(string) (any, error) { return nil, nil }
 			_, err := f.establish(t, datatype.EndpointNumber(psEndpoint), req)
@@ -147,11 +150,13 @@ func TestCommandAnsweredWithoutResponse(t *testing.T) {
 		}
 	}
 	t.Run("video", func(t *testing.T) {
+		t.Parallel()
 		m, _, _ := managerWith(fixtureState(), silent)
 		_, err := m.resolveVideoStream(t.Context(), sliceARequest(nil))
 		wantFailure(t, err, "VideoStreamAllocate returned no VideoStreamID")
 	})
 	t.Run("audio", func(t *testing.T) {
+		t.Parallel()
 		m, _, _ := managerWith(fixtureState(), silent)
 		req := audioRequest{t: tTarget, usage: liveView}
 		_, err := m.resolveAudioStream(t.Context(), req, trackDemanded)
@@ -161,11 +166,13 @@ func TestCommandAnsweredWithoutResponse(t *testing.T) {
 		}
 	})
 	t.Run("snapshot", func(t *testing.T) {
+		t.Parallel()
 		m, _, _ := managerWith(fixtureState(), silent)
 		_, err := m.snapshot(t.Context(), snapshotArgs{t: tTarget})
 		wantFailure(t, err, "SnapshotStreamAllocate returned no SnapshotStreamID")
 	})
 	t.Run("capture", func(t *testing.T) {
+		t.Parallel()
 		m, _, _ := managerWith(fixtureState(), func(r *recordedInvoke) (any, error) {
 			if r.command == cmdSnapshotStreamAllocate {
 				return csdef.SnapshotStreamAllocateResponse{SnapshotStreamId: 3}, nil

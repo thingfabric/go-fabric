@@ -12,7 +12,6 @@ import (
 	"time"
 
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
-	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
@@ -278,8 +277,7 @@ func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, ob
 		cancel()
 		return nil, &argumentError{msg: "a camera Service over this controller is not closed; one Service runs per controller, close that Service first", also: ErrServiceInUse}
 	}
-	s.io = &clientIO{ctrl: ctrl, svc: s, syncTime: cfg.SyncTime, clk: ctrl.Clock(), log: log}
-	s.m = newManager(s.io, ctrl.Clock(), log)
+	s.io = newClientIO(ctrl, cfg.SyncTime, log)
 	s.image = s.io
 	s.localNodeID = func() datatype.NodeID { return ctrl.Fabric().RootNodeID }
 	s.reported = s.reconcile
@@ -290,7 +288,8 @@ func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, ob
 		}
 	}
 	s.w = newSessionWatch(life, serviceWatch{s}, ctrl.Clock(), log)
-	s.ps = &providerSessions{nodes: clientProviderNodes{s.io}, requestor: requestor{ctrl.CameraRequestor()}, fabricIndex: ctrl.Fabric().FabricIndex, watch: s.w, log: log, cleanup: s.m.cleanupContext, values: context.WithoutCancel(life), offers: map[providerKey]*sentOffer{}}
+	s.ps = newProviderSessions(context.WithoutCancel(life), s.io, requestor{ctrl.CameraRequestor()}, ctrl.Fabric().FabricIndex, s.w, ctrl.Clock(), log)
+	s.m = newManager(s.io, s.ps, ctrl.Clock(), log)
 	s.wire() //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
 	s.unsub = ctrl.OnCameraSignal(s.onSignal)
 	s.reports.attach(s, reg)
@@ -356,7 +355,7 @@ func (s *Service) Close(ctx context.Context) error {
 	s.reports.detach(s)
 	// The EndSessions need the camera connections, so the sessions end
 	// before the service lets go of the controller.
-	s.closeErr = s.m.shutdown(ctx, func(ctx context.Context) error { return s.m.releaseUntracked(ctx, raw, s.ps.sendEndSession) })
+	s.closeErr = s.m.shutdown(ctx, func(ctx context.Context) error { return s.m.releaseUntracked(ctx, raw) })
 	go func() {
 		defer close(done)
 		s.ending.Wait()
@@ -634,7 +633,7 @@ func (s *Service) signalsOverflowed(sess *Session, t target, id uint16) {
 	go func() {
 		defer s.ending.Done()
 		end := sessionEnd{cause: endSignalOverflow}
-		ctx, cancel := s.m.cleanupContext(s.life)
+		ctx, cancel := cleanupContext(s.life, s.m.clk)
 		defer cancel()
 		named, _, err := s.m.sessions.stopOf(ctx, life, t.nodeID, t.endpointID, id, end, s.m.sendEndSession(t, id))
 		if !named || err == nil {
@@ -648,9 +647,7 @@ func (s *Service) signalsOverflowed(sess *Session, t target, id uint16) {
 		if !still {
 			return
 		}
-		if aerr := s.m.io.abandonSession(ctx, t, id); aerr != nil {
-			s.log.WarnContext(ctx, "camera.session.abandon_failed", slog.Int("webrtc_session_id", int(id)), slog.Any("err", aerr))
-		}
+		s.m.provider.abandon(t, id)
 	}()
 }
 
@@ -703,8 +700,7 @@ func (w serviceWatch) requestorSessionIDs(nodeID datatype.NodeID, endpointID dat
 // packages/ws-controller/src/controller/WebRtcProviderSessions.ts:107-113
 // at 0bd06f2.
 func (w serviceWatch) endSession(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, id uint16) error {
-	_, err := w.s.ps.nodes.invokeProvider(ctx, target{nodeID, endpointID}, callEndSession, wpdef.EndSessionRequest{WebRtcSessionId: id, Reason: endReasonUnknown})
-	return err
+	return w.s.ps.nodes.sendEndSession(ctx, target{nodeID, endpointID}, id, endReasonUnknown)
 }
 
 func (w serviceWatch) reported(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, present map[uint16]bool, restarted bool) {
