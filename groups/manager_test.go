@@ -16,6 +16,8 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
+// The compressed fabric id of connectedhomeip's
+// src/crypto/tests/TestChipCryptoPAL.cpp:2644 at 043d5633.
 var testCompressed = [8]byte{0x87, 0xE1, 0xB0, 0x04, 0xE2, 0x35, 0xA1, 0x30}
 
 func epochKeyOf(seed byte) []byte { return bytes.Repeat([]byte{seed}, 16) }

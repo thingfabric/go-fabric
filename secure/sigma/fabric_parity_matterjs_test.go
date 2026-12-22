@@ -36,7 +36,9 @@ func TestFabricGetDestinationID(t *testing.T) {
 	t.Run("generates the correct destination ID", func(t *testing.T) {
 		t.Parallel()
 		// ProtocolMocks.Fabric.defaults (ProtocolMocks.ts:73-88) and
-		// FabricTest.ts:18-19.
+		// FabricTest.ts:18-19; connectedhomeip publishes the vector in
+		// src/protocols/secure_channel/tests/TestCASESession.cpp:1509-1530
+		// at 043d5633.
 		got := fabricTestDestinationID(t,
 			"9bc61cd9c62a2df6d64dfcaa9dc472d4",
 			"7e171231568dfa17206b3accf8faec2f4d21b580113196f47c7c4deb810a73dc",

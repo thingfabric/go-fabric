@@ -32,7 +32,9 @@ import (
 
 // secureSessionGroupFabric is groupFabric(), SecureSessionTest.ts:122-166:
 // fabric 1 with fabric id 0x456789ABCDEF1234 and node id 1, key set 1 with
-// epoch key 000102…0f from start time 1, and group 2 mapped to key set 1.
+// epoch key 000102…0f from start time 1, and group 2 mapped to key set 1. The
+// root public key is connectedhomeip's
+// (src/crypto/tests/TestChipCryptoPAL.cpp:2634 at 043d5633).
 func secureSessionGroupFabric(t *testing.T) (*Manager, *memStore, *fakeTransport) {
 	t.Helper()
 	rootPub := mustHex(t, "044a9f42b1ca4840d37292bbc7f6a7e11e22200c976fc900dbc98a7a383a641cb8254a2e56d4e295a847943b4e3897c4a773e930277b4d9fbede8a052686bfacfa")

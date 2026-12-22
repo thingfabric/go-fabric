@@ -360,7 +360,7 @@ belongs in a real deployment.
 
 The bridge advertises vendor `0xFFF1`, product `0x8001`, and presents the
 attestation chain from `attestation.BuildTestChain` — the CSA **test** PAA
-from the Matter specification's test vectors.
+from connectedhomeip's test vectors.
 
 That is what makes this example pairable at all: chip-tool, Apple Home and
 Google Home all ship the matching test PAA in their trust stores, so no

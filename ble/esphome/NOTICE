@@ -7,5 +7,6 @@ the License is in the file LICENSE.
 
 This module is the ESPHome Bluetooth proxy platform layer of go-fabric
 (thingfabric.dev/go-fabric), whose NOTICE applies to the main module it
-requires. The attribution of the Go modules this module adds is in
+requires. The attribution of the Go modules this module adds and of
+aioesphomeapi, whose wire protocol code it follows, is in
 THIRD-PARTY-NOTICES.md.

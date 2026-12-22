@@ -53,7 +53,12 @@ func certificatesDecodeDER(t *testing.T, der []byte) *Certificate {
 // ASN1 fixture, and the DER-parsed certificate verifies in its chain.
 func TestCertificatesParseFromASN1ParityMatterJS(t *testing.T) {
 	t.Parallel()
-	for _, set := range certificatesSets {
+	certificatesFromASN1Cases(t, certificatesSets)
+}
+
+func certificatesFromASN1Cases(t *testing.T, sets []certificatesSet) {
+	t.Helper()
+	for _, set := range sets {
 		t.Run(set.name, func(t *testing.T) {
 			t.Parallel()
 			roundTrip := func(name, tlvHex, asn1Hex string) *Certificate {

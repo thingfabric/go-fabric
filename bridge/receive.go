@@ -708,7 +708,7 @@ func (b *Bridge) decryptIfNeeded(hdr *message.Header, body []byte) (plaintext []
 // [SessionActivityMarker] capability. rx=true marks an authenticated
 // inbound decrypt (idle-reaper timestamp + peer-activity timestamp),
 // rx=false marks an outbound secure send (idle-reaper timestamp only).
-// A port of matter.js Session.ts:127 notifyActivity — a
+// Mirrors matter.js Session.ts:142-148 notifyActivity — a
 // lookup without the capability (test fakes) degrades to a no-op.
 func (b *Bridge) notifySessionActivity(sessionID datatype.SessionID, rx bool) {
 	b.mu.RLock()

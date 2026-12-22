@@ -83,8 +83,10 @@ func dclRevPoint(vid datatype.VendorID, pid uint16, label, delegator, cert, akid
 	}
 }
 
+// Issuer key identifiers: the first is this module's own, the second the
+// file's.
 const (
-	dclRevAKID1 = "A303136D54A84BE24C4887B341066DC270962F99"
+	dclRevAKID1 = "5C91E70B3FD2486AA8074EB6D91C25F3607EB84D"
 	dclRevAKID2 = "E43183AE7B375D84EAB325F45F9E6D037D43DD00"
 )
 

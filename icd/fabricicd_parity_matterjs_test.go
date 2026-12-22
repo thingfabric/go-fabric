@@ -15,6 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/icd"
 )
 
+// The keys of connectedhomeip's Check-In vectors,
+// src/protocols/secure_channel/tests/CheckIn_Message_test_vectors.h at
+// 043d5633.
 var (
 	fabricKeyA, _ = hex.DecodeString("d90e13180d00baadd20cf5ed4913d3ff")
 	fabricKeyB, _ = hex.DecodeString("18fdbceaef01955b0ec875eda3ae6ee8")

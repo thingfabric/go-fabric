@@ -6,8 +6,8 @@
 // commissioners.
 //
 // The default chain uses the official **CSA Test PAA** vectors from
-// the Matter 1.1+ specification (Appendix F + connectedhomeip
-// `credentials/test/attestation/`). Apple Home, Google Home, and the
+// connectedhomeip (`credentials/test/attestation/` and
+// `credentials/test/certification-declaration/`). Apple Home, Google Home, and the
 // chip-tool reference commissioner all whitelist this PAA's Subject
 // Key Identifier (SKID `6AFD22771F511FECBF1641976710DCDC31A1717E` for
 // VID 0xFFF1, `785CE705B86B8F4E6FC793AA60CB43EA696882D5` for the
@@ -29,11 +29,12 @@ import (
 
 // PAA: Matter Test PAA — VID 0xFFF1.
 //
-// Source: this file ports parts of matter.js
+// Source: the test certificates and keys of both PAAs are a port of matter.js
 // packages/protocol/src/certificate/ChipPAAuthorities.ts, the bytes
-// unchanged — the Matter 1.1 specification appendix exposes the same key in
-// PEM form. The constants below match the X.509 certificate already shipped in
-// connectedhomeip's test attestation directory.
+// unchanged. Their origin is connectedhomeip
+// src/credentials/tests/CHIPAttCert_test_vectors.h, which that file names; the
+// certificates are credentials/test/attestation/Chip-Test-PAA-FFF1-Cert.pem and
+// Chip-Test-PAA-NoVID-Cert.pem (at 043d5633).
 //
 // Subject:  CN="Matter Test PAA", VendorID=0xFFF1
 // Issuer:   self
@@ -110,28 +111,24 @@ var (
 	TestPAANoVIDSKID = mustHex("785ce705b86b8f4e6fc793aa60cb43ea696882d5")
 )
 
-// TestCMSSignerPrivateKey is the EC private scalar from Matter 1.1
-// Core Specification Appendix F. Commissioners verify the CMS-signed
+// TestCMSSignerPrivateKey is the EC private scalar of connectedhomeip's
+// test Certification Declaration signer,
+// credentials/test/certification-declaration/Chip-Test-CD-Signing-Key.pem
+// (at 043d5633). Commissioners verify the CMS-signed
 // CertificationDeclaration against the matching SubjectKeyIdentifier
 // in their CSA Test trust store.
 //
-// PEM form (per spec):
-//
-//	-----BEGIN EC PRIVATE KEY-----
-//	MHcCAQEEIK7zSEEW6UgexXvgRy30G/SZBk5QJK2GnspeiJgC1IB1oAoGCCqGSM49
-//	AwEHoUQDQgAEPDmJIkUrVcrzicJb0bykZWlSzLkOiGkkmthHRlMBTL+V1oeWXgNr
-//	UhxRA35rjO3vyh60QEZpT6CIgu7WUZ3sug==
-//	-----END EC PRIVATE KEY-----
-//
-// The Appendix-F PEM only documents D; the public key is derived
-// here. SKID is checked separately in [TestCMSSignerSKID] tests.
+// The public key is derived here. SKID is checked separately in
+// [TestCMSSignerSKID] tests.
 var TestCMSSignerPrivateKey = mustECDSAKey(
 	"aef3484116e9481ec57be0472df41bf499064e5024ad869eca5e889802d48075",
 	"",
 )
 
-// TestCMSSignerSKID is the 20-byte SubjectKeyIdentifier of the
-// CMS-signing certificate published in Matter 1.1 Appendix F. The
+// TestCMSSignerSKID is the 20-byte SubjectKeyIdentifier of that signer's
+// certificate, connectedhomeip
+// credentials/test/certification-declaration/Chip-Test-CD-Signing-Cert.pem
+// (at 043d5633). The
 // signed CD references this SKID; commissioners verify by looking it
 // up in their CSA Test trust store.
 var TestCMSSignerSKID = mustHex("62fa823359acfaa9963e1cfa140addf504f37160")

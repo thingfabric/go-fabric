@@ -22,7 +22,9 @@ import (
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 )
 
-// DclCertificateServiceSeedTest.ts:12-13.
+// DclCertificateServiceSeedTest.ts:12-13: the key identifiers of
+// connectedhomeip's credentials/test/attestation/Chip-Test-PAA-*-Cert.pem at
+// 043d5633.
 const (
 	dclCertSvcSeedNoVID = "785CE705B86B8F4E6FC793AA60CB43EA696882D5"
 	dclCertSvcSeedFFF1  = "6AFD22771F511FECBF1641976710DCDC31A1717E"

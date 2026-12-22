@@ -27,7 +27,7 @@ var (
 // BuildTestCertificationDeclaration returns a CMS-SignedData blob
 // that wraps a Matter Certification Declaration (Matter §6.3) for
 // the given (vendor, product) pair, signed by the CSA Test CMS key
-// from Matter 1.1 Spec Appendix F.
+// ([TestCMSSignerPrivateKey]).
 //
 // Apple Home, Google Home, and chip-tool whitelist the signing key's
 // SubjectKeyIdentifier ([TestCMSSignerSKID]) in their CSA Test trust

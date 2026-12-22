@@ -223,8 +223,8 @@ func TestClassifyReachabilityEcosystem(t *testing.T) {
 // ids, the remover's node id and the addresses never appear in it.
 func TestReachabilityPublicLeaksNothing(t *testing.T) {
 	const (
-		instance = "2906C908D115D362-8FC7772401CD0696"
-		nodeID   = "8FC7772401CD0696"
+		instance = "5B7D20E4A1936CF8-1E94C3705DA62B8F"
+		nodeID   = "1E94C3705DA62B8F"
 		remover  = "000000000001B669"
 		addr     = "fd12:3456:789a::42"
 		query    = "[fd12:3456:789a::43]:5353"

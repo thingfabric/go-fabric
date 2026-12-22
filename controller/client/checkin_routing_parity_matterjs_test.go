@@ -25,6 +25,9 @@ import (
 
 func TestSecureChannelCheckInRoutingParity(t *testing.T) {
 	t.Parallel()
+	// A key of connectedhomeip's Check-In vectors,
+	// src/protocols/secure_channel/tests/CheckIn_Message_test_vectors.h at
+	// 043d5633.
 	key := []byte{0xd9, 0x0e, 0x13, 0x18, 0x0d, 0x00, 0xba, 0xad, 0xd2, 0x0c, 0xf5, 0xed, 0x49, 0x13, 0xd3, 0xff}
 	registry := func(tables map[datatype.FabricIndex]*icd.PeerTable) *Registry {
 		return &Registry{log: slog.New(slog.DiscardHandler), icdTables: tables}

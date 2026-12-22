@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-// A port of connectedhomeip src/app/tests/TestWriteInteraction.cpp — selected
-// TEST_F cases from the Write-side interaction model.
+// A port of connectedhomeip src/app/tests/TestWriteInteraction.cpp at 043d5633 —
+// selected TEST_F cases from the Write-side interaction model.
 //
 // chip exercises a full in-process WriteHandler / WriteClient pair with
 // session establishment. We translate the semantic invariants:
@@ -22,7 +22,7 @@ import (
 )
 
 // TestWriteParity_Handler_TimedRequestMismatch mirrors
-// chip src/app/tests/TestWriteInteraction.cpp:422 (TestWriteHandler).
+// chip src/app/tests/TestWriteInteraction.cpp:1068 (TestWriteHandler).
 //
 // chip invariant: if the WriteRequestMessage's TimedRequest flag differs
 // from the handler's transactionIsTimed gate, the response MUST be
@@ -67,7 +67,7 @@ func TestWriteParity_Handler_TimedRequestMismatch(t *testing.T) {
 }
 
 // TestWriteParity_Handler_Success mirrors
-// chip src/app/tests/TestWriteInteraction.cpp:462
+// chip src/app/tests/TestWriteInteraction.cpp:1551
 // (TestWriteRoundtripWithClusterObjects) — the "success" path.
 //
 // Invariant: a well-formed WriteRequest with matching timed flags
@@ -98,14 +98,14 @@ func TestWriteParity_Handler_Success(t *testing.T) {
 }
 
 // TestWriteParity_Handler_VersionMatch mirrors
-// chip src/app/tests/TestWriteInteraction.cpp:556
+// chip src/app/tests/TestWriteInteraction.cpp:1644
 // (TestWriteRoundtripWithClusterObjectsVersionMatch).
 //
 // Invariant: when a DataVersion is present in the AttributeDataIB and the
 // cluster's current version MATCHES the supplied version, the write succeeds
 // (Status::Success). Complement to the VersionMismatch test below.
 func TestWriteParity_Handler_VersionMatch(t *testing.T) {
-	// Mirrors chip src/app/tests/TestWriteInteraction.cpp:556
+	// Mirrors chip src/app/tests/TestWriteInteraction.cpp:1644
 	// (TestWriteRoundtripWithClusterObjectsVersionMatch)
 	t.Parallel()
 	// Dispatcher that returns Success regardless of DataVersion — the test
@@ -135,7 +135,7 @@ func TestWriteParity_Handler_VersionMatch(t *testing.T) {
 }
 
 // TestWriteParity_Handler_VersionMismatch mirrors
-// chip src/app/tests/TestWriteInteraction.cpp:601
+// chip src/app/tests/TestWriteInteraction.cpp:1689
 // (TestWriteRoundtripWithClusterObjectsVersionMismatch).
 //
 // Invariant: if a DataVersion is present in the AttributeDataIB and
@@ -170,7 +170,7 @@ func TestWriteParity_Handler_VersionMismatch(t *testing.T) {
 }
 
 // TestWriteParity_SuppressResponse mirrors the SuppressResponse path of
-// chip src/app/tests/TestWriteInteraction.cpp:650 (TestWriteRoundtrip).
+// chip src/app/tests/TestWriteInteraction.cpp:1738 (TestWriteRoundtrip).
 //
 // Invariant: SuppressResponse=true on the WriteRequest is propagated
 // through the round-trip; controllers use it to suppress the
@@ -259,7 +259,7 @@ func TestWriteParity_MoreChunkedMessages_DefaultFalse(t *testing.T) {
 }
 
 // TestWriteParity_InvalidMessage_EmptyWriteRequest mirrors
-// chip src/app/tests/TestWriteInteraction.cpp:812
+// chip src/app/tests/TestWriteInteraction.cpp:2085
 // (TestWriteHandlerReceiveEmptyWriteRequest).
 //
 // Invariant: an empty WriteRequests array is accepted by the TLV
@@ -276,7 +276,7 @@ func TestWriteParity_InvalidMessage_EmptyWriteRequest(t *testing.T) {
 }
 
 // TestWriteParity_InvalidMessage_MalformedTLV mirrors
-// chip src/app/tests/TestWriteInteraction.cpp:856 (TestWriteInvalidMessage1).
+// chip src/app/tests/TestWriteInteraction.cpp:2129 (TestWriteInvalidMessage1).
 //
 // Invariant: a buffer that is not a valid IM WriteRequestMessage TLV
 // structure returns an error from the decoder; the caller MUST NOT
@@ -398,7 +398,7 @@ func TestWriteParity_ClusterStatus_NonSuccess_ClampedToFailure(t *testing.T) {
 
 // TestWriteParity_WriteResponseMarshal mirrors the WriteResponse wire
 // shape validation implicit in chip's
-// src/app/tests/TestWriteInteraction.cpp:462 round-trip assertion.
+// src/app/tests/TestWriteInteraction.cpp:1551 round-trip assertion.
 //
 // Invariant: a WriteResponse with one Success status entry marshals to
 // valid TLV and contains the IM-revision marker at 0xFF.

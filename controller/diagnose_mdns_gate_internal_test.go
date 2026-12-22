@@ -65,6 +65,8 @@ func TestDiagnoseMDNSHoldsNoGateAcrossTheCache(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	conn := &queueConn{out: make(chan mdns.QueryResponse, 4)}
+	// The compressed fabric id of connectedhomeip's
+	// src/crypto/tests/TestChipCryptoPAL.cpp:2644 at 043d5633.
 	cfid := [8]byte{0x87, 0xE1, 0xB0, 0x04, 0xE2, 0x35, 0xA1, 0x30}
 	c := &Controller{
 		diagRing: diagevent.NewRing(diag.DefaultDiagnosticsCapacity),

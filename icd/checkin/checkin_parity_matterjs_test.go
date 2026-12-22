@@ -3,8 +3,9 @@
 
 // A port of matter.js packages/protocol/test/icd/CheckInMessageTest.ts at
 // db91886c: the nonce, the encoding and the decoding of a Check-In payload
-// against the CHIP SDK's three test vectors (CheckIn_Message_test_vectors.h,
-// CheckInMessageTest.ts:12-38), the tampering and short-payload refusals,
+// against connectedhomeip's three test vectors
+// (src/protocols/secure_channel/tests/CheckIn_Message_test_vectors.h at
+// 043d5633, in CheckInMessageTest.ts:12-38), the tampering and short-payload refusals,
 // the ICD round trip, and the counter validation with its uint32 wrap and
 // the refresh boundary at 2^31. matter.js's rejectedWith(UnexpectedDataError)
 // is errors.Is(err, ErrMalformed).

@@ -160,7 +160,7 @@
           "reason": "the choice between matter.js's native Node.js ML-DSA backend and its portable one, and restricted-provider behaviour; the module has one implementation, crypto/mldsa"
         }
       ],
-      "reason": "ML-DSA (PQC Phase 1, a forward feature) by meaning on controller/attestation: the RFC 9881 OIDs, the Annex H certificates' algorithms and SubjectPublicKeyInfo round trip, malformed key info refused, verification and its refusals, generated keys, the seed length. Missing: a public key of the wrong length refused by the signature check itself.",
+      "reason": "ML-DSA (PQC Phase 1, a forward feature) by meaning on controller/attestation: the RFC 9881 OIDs, the example certificates' algorithms and SubjectPublicKeyInfo round trip (minted by pqc_examples_test.go, held to matter.js's by make pinned-examples-check), malformed key info refused, verification and its refusals, generated keys, the seed length. Missing: a public key of the wrong length refused by the signature check itself.",
       "snapshotSha": "485deba2013fee6ad20d28ee00eed37a2d53c2b6"
     },
     {
@@ -8955,7 +8955,7 @@
         "secure/attestation:TestPqcAttestationCertificatesDeviceCertificationProduct",
         "controller/attestation:TestPqcAttestationCertificatesParsingParityMatterJS"
       ],
-      "reason": "PQC Phase 1 in controller/attestation behind the module's forward-feature switch (internal/forward PQCPhase1, off as matter.js's pqc-phase-1, Specification.ts:78-105 at 862ad75f): the Annex H certificates (testdata/pqc-annex-h, PqcAnnexHCertificates.ts verbatim) parse with their key and signature algorithms and verify link by link (VerifyIssuedBy over crypto/mldsa), a tampered certificate, a foreign issuer key and an ML-DSA DAC key are refused, chains under ML-DSA PAAs and PAIs pass Validate and a PAI stronger than its PAA or not signed by it fails (mayIssue); with the feature off every ML-DSA certificate is ErrMLDSAAttestationDisabled; the traditional refusals and the device-side refusal stay as before. Phase 32: the DER surgery cases of 'parsing' and the product judged against the chain (controller/attestation:TestPqcAttestationCertificatesParsingParityMatterJS, secure/attestation:TestPqcAttestationCertificatesDeviceCertificationProduct). Left: the generation and OpenSSL cases, the ledger-store cases (BD-Matter-DCL-MirroredScope) and the re-encoding.",
+      "reason": "PQC Phase 1 in controller/attestation behind the module's forward-feature switch (internal/forward PQCPhase1, off as matter.js's pqc-phase-1, Specification.ts:78-105 at 862ad75f): the example certificates (minted by pqc_examples_test.go, held to PqcAnnexHCertificates.ts by make pinned-examples-check) parse with their key and signature algorithms and verify link by link (VerifyIssuedBy over crypto/mldsa), a tampered certificate, a foreign issuer key and an ML-DSA DAC key are refused, chains under ML-DSA PAAs and PAIs pass Validate and a PAI stronger than its PAA or not signed by it fails (mayIssue); with the feature off every ML-DSA certificate is ErrMLDSAAttestationDisabled; the traditional refusals and the device-side refusal stay as before. Phase 32: the DER surgery cases of 'parsing' and the product judged against the chain (controller/attestation:TestPqcAttestationCertificatesParsingParityMatterJS, secure/attestation:TestPqcAttestationCertificatesDeviceCertificationProduct). Left: the generation and OpenSSL cases, the ledger-store cases (BD-Matter-DCL-MirroredScope) and the re-encoding.",
       "snapshotSha": "64aa9992dc61650ae7f17ae3b486049d30a0a363",
       "left": [
         {
@@ -12344,7 +12344,7 @@
     },
     {
       "test": "im:TestReadParity_ChunkingSessionNotRequired",
-      "source": "chip src/app/tests/TestReadInteraction.cpp:1536 (TestReadChunking)",
+      "source": "chip src/app/tests/TestReadInteraction.cpp:2047 (TestReadChunking)",
       "reason": "End-to-end chunking needs the secure-session send layer; the MoreChunkedMessages encoding is covered by TestReadRequestRoundTrip."
     },
     {
@@ -12354,12 +12354,12 @@
     },
     {
       "test": "store:TestParityChip_AddFabric_ChipStagedCommit_NotApplicable",
-      "source": "chip src/credentials/tests/TestFabricTable.cpp:1800",
+      "source": "chip src/credentials/tests/TestFabricTable.cpp:1804",
       "reason": "chip's pending/commit/rollback fabric table has no store counterpart: a store write is durable per transaction."
     },
     {
       "test": "store:TestParityChip_FabricLabel_TooLongFails",
-      "source": "chip src/credentials/tests/TestFabricTable.cpp:2470",
+      "source": "chip src/credentials/tests/TestFabricTable.cpp:2474-2478",
       "reason": "The label-length limit is enforced by the OperationalCredentials server (UpdateFabricLabel), not by the store."
     }
   ]

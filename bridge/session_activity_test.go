@@ -6,7 +6,7 @@ package bridge
 // White-box tests for the session-activity chokepoints feeding the
 // operational idle reaper, mirroring matter.js HEAD:
 //
-//   - packages/protocol/src/session/Session.ts:127-133
+//   - packages/protocol/src/session/Session.ts:142-148
 //     notifyActivity(messageReceived) — `timestamp` refreshes in both
 //     directions, `activeTimestamp` only on receive.
 //   - packages/protocol/src/protocol/MessageExchange.ts:429 —
