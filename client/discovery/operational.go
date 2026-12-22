@@ -173,8 +173,8 @@ func (s *Service) startResolution() *resolution {
 		r.follow(host)
 	}
 	r.observer = s.onChanged(r.changed)
-	// TXT explicitly, because some responders leave it out of the
-	// additional records (:119-130).
+	// The TXT is asked for as well: not every responder adds it to the SRV
+	// (IpServiceResolution.ts:119-130).
 	r.cancel, _ = s.names.solicitor.discover(&solicitation{
 		name:       s.name,
 		types:      []mdns.DNSType{mdns.DNSTypeSRV, mdns.DNSTypeTXT},
@@ -236,7 +236,7 @@ func (r *resolution) stop() {
 }
 
 // changed ends the resolution on a new address; otherwise it follows the
-// service's SRV targets (:86-117).
+// service's SRV targets (IpServiceResolution.ts:86-117).
 func (r *resolution) changed() {
 	for _, a := range r.s.addresses.values() {
 		if !r.known[a.AddrPort()] {
@@ -256,7 +256,7 @@ func (r *resolution) changed() {
 }
 
 // follow takes up a target. One without an address gets a discovery of its
-// own (:39-64), at most maxHostDiscoveries at once.
+// own (IpServiceResolution.ts:39-64), at most maxHostDiscoveries at once.
 func (r *resolution) follow(host *Name) {
 	if r.hosts.has(host) {
 		return
@@ -268,7 +268,7 @@ func (r *resolution) follow(host *Name) {
 	}
 }
 
-// unfollow drops a host no longer targeted (:66-75).
+// unfollow drops a host no longer targeted (IpServiceResolution.ts:66-75).
 func (r *resolution) unfollow(host *Name) {
 	r.hosts.del(host)
 	r.waiting.del(host)

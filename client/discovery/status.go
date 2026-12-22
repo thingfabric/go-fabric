@@ -177,7 +177,7 @@ func (s *Service) maybeStartResolving() {
 	case 1:
 		why = "address is unreachable"
 	default:
-		why = "some of the " + strconv.Itoa(n) + " known addresses are unreachable"
+		why = "not every one of the " + strconv.Itoa(n) + " known addresses can be reached"
 	}
 	s.names.logger.Info("matter.discovery.status.resolving", slog.String("service", s.name.qname), slog.String("reason", why), slog.String("targets", s.targets()))
 	ctx, cancel := context.WithCancel(s.names.ctx)

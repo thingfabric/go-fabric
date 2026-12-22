@@ -26,7 +26,7 @@
 | Duration | 30.5s |
 | Kind | pairing |
 | Input | pair, qr code, discriminator 3840, VID/PID 0xFFF1/0x8000, transport search, network wifi ssid-7b880e74 |
-| Error | commissioner: Failed to connect on any discovered server |
+| Error | commissioner: none of the device's addresses completed PASE |
 
 ### Steps
 

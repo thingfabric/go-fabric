@@ -786,60 +786,6 @@
     "occurrences": 2
   },
   {
-    "file": "controller/attestation/certificates_parity_matterjs_test.go",
-    "line": 54,
-    "citation": "CertificatesTest.ts:295",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "ProductID",
-    "nearest": 315,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/attestation/certificates_parity_matterjs_test.go",
-    "line": 81,
-    "citation": "CertificatesTest.ts:357",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "parseMatterFallbackVidPid",
-    "nearest": 378,
-    "occurrences": 10
-  },
-  {
-    "file": "controller/attestation/csr_parity_matterjs_test.go",
-    "line": 56,
-    "citation": "CertificatesTest.ts:714-718",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "DerBitString",
-    "nearest": 769,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/attestation/csr_parity_matterjs_test.go",
-    "line": 79,
-    "citation": "CertificatesTest.ts:708-713",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "PublicKeyEcPrime256v1",
-    "nearest": 763,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/attestation/csr_parity_matterjs_test.go",
-    "line": 97,
-    "citation": "CertificatesTest.ts:695",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "getPublicKeyFromCsr",
-    "nearest": 746,
-    "occurrences": 4
-  },
-  {
-    "file": "controller/attestation/pqc.go",
-    "line": 85,
-    "citation": "AttestationCertificates.ts:33",
-    "resolved": "packages/protocol/src/certificate/kinds/AttestationCertificates.ts",
-    "identifier": "parseAttestationCertificate",
-    "nearest": 51,
-    "occurrences": 4
-  },
-  {
     "file": "controller/client/node.go",
     "line": 476,
     "citation": "NetworkClient.ts:64-112",

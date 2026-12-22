@@ -65,7 +65,7 @@ func TestDiscoveryCancelWithRealDeviceParity(t *testing.T) {
 	})
 }
 
-// midPASE is MidPaseInterruption (:603-607): the handles a test interrupts
+// midPASE is MidPaseInterruption (DiscoveryCancelTest.ts:674-678): the handles a test interrupts
 // a commissioning with.
 type midPASE struct {
 	session  *discovery.Session[*client.Node]
@@ -96,7 +96,7 @@ func (f *failingScanner) FindContinuously(ctx context.Context, id discovery.Iden
 	}
 }
 
-// interruptMidPASE is interruptMidPase (:613-674): it commissions a real
+// interruptMidPASE is interruptMidPase (DiscoveryCancelTest.ts:684-745): it commissions a real
 // device through a commissioning race, interrupts the race once the
 // device's first PASE answer is held, releases the held answers and
 // returns the race's error after checking the device was not commissioned.
@@ -108,7 +108,7 @@ func interruptMidPASE(t *testing.T, interrupt func(midPASE)) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
-	// Hold the device's answers once the controller opens PASE.
+	// From the first PASE message on, nothing the device sends arrives.
 	held := make(chan struct{})
 	var once sync.Once
 	devAddr, ctlAddr := dev.Addr(), c.Addr()
@@ -156,7 +156,7 @@ func interruptMidPASE(t *testing.T, interrupt func(midPASE)) error {
 	if outcome == nil {
 		t.Fatal("the interrupted commissioning succeeded")
 	}
-	// Let the attempt settle (:667).
+	// Let the attempt settle (DiscoveryCancelTest.ts:738).
 	if err := site.Step(ctx, time.Minute); err != nil {
 		t.Fatal(err)
 	}

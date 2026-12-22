@@ -1,15 +1,15 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 12642 across 333 test packages, and 421 package initializers.
+Entry points: 12615 across 333 test packages, and 421 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 29848 |
-| Reached by a test | 22818 |
-| Whitelisted | 7012 |
+| Total exported | 29833 |
+| Reached by a test | 22832 |
+| Whitelisted | 6983 |
 | **Unreached** | **18** |
 
 ## Top-20 packages by unreached exported identifiers
@@ -42,7 +42,7 @@ Entry points: 12642 across 333 test packages, and 421 package initializers.
 | controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 423 |
 | controller/client | ICDClient.OnRegistered | controller/client/icd.go | 401 |
 | icd | ModeState.IsActive | icd/mode.go | 94 |
-| icd | PeerTable.NotePeerActive | icd/peer_table.go | 229 |
+| icd | PeerTable.NotePeerActive | icd/peer_table.go | 232 |
 | icd | Registrations.Clear | icd/registrations.go | 84 |
 | node | ICD.OnModeChangeAsync | node/icd.go | 332 |
 | node | Node.OTAProviderEndpoint | node/ota_provider.go | 215 |

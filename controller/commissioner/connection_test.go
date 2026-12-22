@@ -169,8 +169,8 @@ func cancelled(t *testing.T, c *attemptCall) {
 }
 
 // TestConnectionStaggerAndWinner: the second address starts only once the
-// first attempt is DelayBeforeNextAddress old (:106-113); the winner
-// returns at once and cancels the other attempt (:158-161).
+// first attempt is DelayBeforeNextAddress old (CommissioningConnection.ts:107-114); the winner
+// returns at once and cancels the other attempt (:160-163).
 func TestConnectionStaggerAndWinner(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -197,13 +197,13 @@ func TestConnectionStaggerAndWinner(t *testing.T) {
 }
 
 // TestConnectionHoldingResponder: an attempt that received the
-// PBKDFParamResponse holds back the next launch (:97, :127-133) — for at
+// PBKDFParamResponse holds back the next launch (CommissioningConnection.ts:98, :128-134) — for at
 // most DelayBeforeNextAddress from its hold; after it the next address
 // starts while the holding attempt runs on, so a responder that answers
 // PBKDFParamResponse and never Pake2 does not hold the device's other
 // addresses for the whole budget (the module's bound, ahead of matter.js,
 // whose hold has none: review II, R2-P6-fsm-1806). A late success after
-// the winner is closed (:137-157).
+// the winner is closed (:138-159).
 func TestConnectionHoldingResponder(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -323,8 +323,8 @@ func TestConnectionLosingGiveUpHoldsTheRun(t *testing.T) {
 }
 
 // TestConnectionBudget: the budget's end without a retryable error is a
-// PairRetransmissionLimitReachedError (:226-233); with one, that error
-// around it (:234-238); an external cancellation is returned as is.
+// PairRetransmissionLimitReachedError (CommissioningConnection.ts:230-237); with one, that error
+// around it (:238-243); an external cancellation is returned as is.
 func TestConnectionBudget(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -364,9 +364,9 @@ func TestConnectionBudget(t *testing.T) {
 }
 
 // TestConnectionErrorClasses: other unexpected data is the non-retryable
-// error while the other addresses still run (:171-177); any other error
-// aborts the whole connection (:183-187); no candidates at all is a
-// PairRetransmissionLimitReachedError (:239).
+// error while the other addresses still run (CommissioningConnection.ts:173-179); any other error
+// aborts the whole connection (:187-191); no candidates at all is a
+// PairRetransmissionLimitReachedError (:244).
 func TestConnectionErrorClasses(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -402,7 +402,7 @@ func TestConnectionErrorClasses(t *testing.T) {
 }
 
 // TestAddressesToCandidates: the distinct addresses by desirability; one
-// candidate with a device identifier, else one per address (:547-566).
+// candidate with a device identifier, else one per address (ControllerCommissioner.ts:618-637).
 func TestAddressesToCandidates(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

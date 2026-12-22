@@ -210,7 +210,7 @@ func (t *jcmTrust) parseOperationalCredentials(r *interaction.Report) error {
 		found := false
 		for _, fd := range fabrics {
 			if vvs, has := field(fabricDef, fd, "VidVerificationStatement"); has && vvs != nil {
-				return fmt.Errorf("%w: a fabric with a VID Verification Statement is not commissioned", errJCMParse)
+				return fmt.Errorf("%w: this commissioner takes no fabric that has a VID Verification Statement", errJCMParse)
 			}
 			if idx, has := fieldUint[datatype.FabricIndex](fabricDef, fd, "FabricIndex"); has && idx == t.info.AdminFabricIndex {
 				rootKey, _ := fieldBytes(fabricDef, fd, "RootPublicKey")

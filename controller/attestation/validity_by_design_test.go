@@ -68,6 +68,6 @@ func TestAttestationValidityAtDacNotBefore(t *testing.T) {
 		t.Parallel()
 		s := defaultSpec()
 		s.paiNotAfter = day(2024, 6, 1) // before the DAC's notBefore, 2025-01-01
-		davReject(t, newFixture(t, s, defaultCD()), attestation.CertificateExpired, `DAC notBefore \(\d+\) is after PAI notAfter \(\d+\)`)
+		davReject(t, newFixture(t, s, defaultCD()), attestation.CertificateExpired, `The DAC begins \(\d+\) when its PAI has ended \(\d+\)`)
 	})
 }
