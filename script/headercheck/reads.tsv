@@ -304,7 +304,6 @@ client/discovery/identity.go	5add4bc85a0d	parallel structure	matter.js	packages/
 client/discovery/imports_test.go	bcd50eab5309	own	-	-	whole	-
 client/discovery/known_answers_parity_matterjs_test.go	5ce08edf7077	ported test	matter.js	packages/general/test/net/dns-sd/DnssdNamesTest.ts	passages	-
 client/discovery/link_local_zones_test.go	25a35c6a98c2	mirrors behaviour	matter.js	packages/general/src/net/dns-sd/IpService.ts	whole	-
-client/discovery/loop.go	8bd016a7e104	parallel structure	-	-	whole	-
 client/discovery/name.go	822847a30103	parallel structure	matter.js	packages/general/src/net/dns-sd/DnssdName.ts	whole	-
 client/discovery/names.go	c91bd481c329	parallel structure	matter.js	packages/general/src/net/dns-sd/DnssdNames.ts	whole	-
 client/discovery/omap.go	544d6e3d0016	parallel structure	-	-	whole	-

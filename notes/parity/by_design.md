@@ -3687,7 +3687,7 @@ matter.js `packages/general/src/net/dns-sd/MdnsSocket.ts:121-265` (at
 `MdnsRelevanceFilter.ts` drops packets that name no Matter service before
 decoding them. The first of the three no longer differs:
 `client/discovery.Solicitor` splits its query through `mdns.PackDNSQueries`
-(`client/discovery/solicitor.go:357-359`, `mdns/query_conn.go:226-235`,
+(`client/discovery/solicitor.go`, `Solicitor.query`, `mdns/query_conn.go:226-235`,
 written as the mirror of `send` and `#splitQueries`; the two were not
 compared line by line for this entry). `discovery.Names` decodes every packet and
 filters on the decoded names. A TXT value that is not valid UTF-8 decodes

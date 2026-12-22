@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package discovery is the controller's DNS-SD browser: it finds
 // commissionable nodes on the network and follows the operational
 // instance of a commissioned one (ADR 0020, stage 1).
 //
-// It ports parts of matter.js's discovery stack at effbe2151:
+// It has the behaviour of these parts of matter.js's discovery stack, read
+// at effbe2151:
 //
 //   - [Names] and [Name] are the shared record cache, matter.js
 //     DnssdNames and DnssdName (packages/general/src/net/dns-sd/).
 //   - [Service] is the live view of one DNS-SD service name, matter.js
 //     IpService; [Service.Resolve] runs IpServiceResolution.
-//   - [Solicitor] is the query loop with its retry schedule, matter.js
-//     DnssdSolicitor / QueryMulticaster.
+//   - [Solicitor] sends the queries, once or on a retry schedule,
+//     matter.js DnssdSolicitor / QueryMulticaster.
 //   - [TXTData] and [ParseTXTData] are the TXT parser, matter.js
 //     DiscoveryData of packages/protocol/src/common/Scanner.ts.
 //   - [Scanner] is matter.js's CommissionableMdnsScanner
