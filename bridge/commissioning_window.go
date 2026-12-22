@@ -9,6 +9,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -1391,27 +1392,33 @@ func RandomDiscriminator() (uint16, error) {
 	return binary.BigEndian.Uint16(b[:]) & 0x0FFF, nil
 }
 
-// RandomPasscode returns a uniformly-random 8-decimal-digit passcode
-// from the §5.1.1.1.1 valid-passcode set: a candidate that fails
-// [setup.IsValidPasscode] — 0, the all-same-digit values 11111111..99999999,
-// 12345678 and 87654321, matter.js packages/types/src/schema/
-// PairingCodeSchema.ts:160-162 INVALID_PASSCODES at db91886c — is
-// re-rolled, as matter.js PaseClient.generateRandomPasscode does
-// (packages/protocol/src/session/pase/PaseClient.ts:55-67). The rule is
-// that one function; this one only draws.
-func RandomPasscode() (uint32, error) {
-	for {
-		var b [4]byte
-		if _, err := rand.Read(b[:]); err != nil {
+// maxPasscodeDraws bounds the candidates of one [RandomPasscode]: about
+// three in four are valid, so running out means a broken random source.
+// matter.js packages/protocol/src/session/pase/PaseClient.ts:33 at effbe2151
+// (MAX_PASSCODE_GENERATION_ATTEMPTS).
+const maxPasscodeDraws = 100
+
+// RandomPasscode returns a passcode drawn uniformly from the valid ones
+// ([setup.IsValidPasscode]): 1..99999998 without the all-same-digit
+// values, 12345678 and 87654321. A candidate is 27 random bits, and one
+// that is not valid is drawn again, never reduced into the range: a
+// remainder would make the low values more likely. Mirrors matter.js
+// packages/protocol/src/session/pase/PaseClient.ts:55-67 at effbe2151
+// (generateRandomPasscode).
+func RandomPasscode() (uint32, error) { return drawPasscode(rand.Reader) }
+
+// drawPasscode is [RandomPasscode] on the random bytes of r.
+func drawPasscode(r io.Reader) (uint32, error) {
+	var b [4]byte
+	for range maxPasscodeDraws {
+		if _, err := io.ReadFull(r, b[:]); err != nil {
 			return 0, fmt.Errorf("rand passcode: %w", err)
 		}
-		// 0..99999998: 99999999 is out of range anyway.
-		v := binary.BigEndian.Uint32(b[:]) % 99999999
-		if !setup.IsValidPasscode(v) {
-			continue
+		if v := binary.BigEndian.Uint32(b[:]) & (1<<27 - 1); setup.IsValidPasscode(v) {
+			return v, nil
 		}
-		return v, nil
 	}
+	return 0, fmt.Errorf("rand passcode: no valid one in %d draws", maxPasscodeDraws)
 }
 
 // RandomSalt returns 32 random bytes for the Spake2+ Verifier — the
