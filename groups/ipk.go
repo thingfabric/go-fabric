@@ -16,7 +16,7 @@ import (
 // in the session index (KeySets.ts #updateSessions skips id 0), so it
 // authenticates no group message. Its keys are the CASE destination
 // identifier's: the responder matches a Sigma1 against every key of key
-// set 0 (Fabric.ts:399-403 destinationIdsFor), the initiator uses the
+// set 0 (Fabric.ts:403-408 destinationIdsFor), the initiator uses the
 // second-newest of three, else the only one (KeySets.ts:113-121
 // currentKeyForId, §4.14.2.6.1). The Go manager holds it apart from the
 // operational key sets, as fabricGroups.ipk.
@@ -44,7 +44,7 @@ func (f *fabricGroups) currentIPK() ([]byte, error) {
 	keys := f.ipkKeys()
 	switch {
 	case len(keys) == 0:
-		return nil, fmt.Errorf("%w: no operational keys found for groupKeySet 0", ErrNoKey)
+		return nil, fmt.Errorf("%w: the fabric has no IPK (key set 0)", ErrNoKey)
 	case len(keys) > 2:
 		return keys[1], nil
 	default:
@@ -54,7 +54,7 @@ func (f *fabricGroups) currentIPK() ([]byte, error) {
 
 // IPKKeys returns the operational keys of the fabric's key set 0, the
 // Identity Protection Key set, in slot order — matter.js
-// Fabric.destinationIdsFor's candidates (Fabric.ts:399-403,
+// Fabric.destinationIdsFor's candidates (Fabric.ts:403-408,
 // `keySets.allKeysForId(0)`), each a 16-byte key derived from its epoch
 // key with the compressed fabric id. Empty when the store holds no key
 // set 0 for the fabric. [ErrNoFabric] for an unknown fabric.

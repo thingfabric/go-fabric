@@ -50,10 +50,9 @@ type Store interface {
 // members of it — one GroupInfoMapStruct of GroupKeyManagement.GroupTable.
 type TableEntry struct {
 	GroupID datatype.GroupID
-	// GroupName is the name the Groups cluster last wrote for the group,
-	// "" included; nil for a group that has none, such as one Groupcast
-	// JoinGroup created (matter.js GroupKeyManagementServer.ts:610-615 at
-	// effbe2151, groupName?: string).
+	// GroupName is what the Groups cluster wrote, the empty name too. nil
+	// means no name at all, as after a Groupcast JoinGroup (matter.js
+	// GroupKeyManagementServer.ts:610-615 at effbe2151, groupName?: string).
 	GroupName *string
 	Endpoints []datatype.EndpointNumber
 }
@@ -194,11 +193,10 @@ type Manager struct {
 	messageListeners map[uint64]func(GroupMessageEvent)
 	nextListener     uint64
 
-	// counter is the node-global group data message counter (counter.go),
-	// created on the first send; counterRandom is its random start.
-	// counterMu serialises its creation, held across the store's counter
-	// read: a one-slot channel, so that a waiter is durably blocked for a
-	// testing/synctest bubble.
+	// counter is the group data counter (counter.go), created on the first
+	// send; counterRandom is its random start. counterMu serialises its
+	// creation, held across the store's counter read: a one-slot channel, so
+	// that a waiter is durably blocked for a testing/synctest bubble.
 	counterMu     chan struct{}
 	counter       *dataCounter
 	counterRandom func() (uint32, error)
@@ -1058,9 +1056,9 @@ func (m *Manager) HasKeyMapping(ctx context.Context, fabricIndex datatype.Fabric
 	return ok, nil
 }
 
-// HasUsableKey reports whether the fabric maps the group to a key set it
-// holds — matter.js BindingManager #holdsGroupKey (BindingManager.ts:466-474
-// at effbe2151): the GroupKeyMap entry alone is not a key.
+// HasUsableKey tells whether a message to the group could be sealed:
+// GroupKeyMap may name a key set that was never written or is gone (matter.js
+// BindingManager #holdsGroupKey, BindingManager.ts:466-474 at effbe2151).
 func (m *Manager) HasUsableKey(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (bool, error) {
 	f, err := m.rlockFabric(ctx, fabricIndex)
 	if err != nil {
@@ -1161,11 +1159,10 @@ func (m *Manager) RemoveEndpoint(ctx context.Context, fabricIndex datatype.Fabri
 // endpoint keeps its Groupcast properties and so stays a sender-only
 // member of the Groupcast Membership list — the Sender feature's
 // kKeepGroupIfEmpty. The Groupcast server uses it where matter.js
-// GroupcastServer marks a group retainedSenderOnly (JoinGroup emptying a
-// group's endpoints, GroupcastServer.ts:313-343; LeaveGroup removing the
-// last endpoint, :397-408), a mark the groupTable$Changed prune consumes
-// instead of deleting the group (:685-700 at effbe2151). Here the prune runs inside the
-// removal, so the mark is this call.
+// GroupcastServer marks a group retainedSenderOnly (GroupcastServer.ts:341 in
+// joinGroup, GroupcastServer.ts:366 in leaveGroup, at effbe2151), a mark the
+// groupTable$Changed prune consumes instead of deleting the group
+// (GroupcastServer.ts:685-700). Here the prune runs inside the
 func (m *Manager) RemoveEndpointRetainingSender(ctx context.Context, fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, groupID datatype.GroupID) (bool, error) {
 	return m.removeEndpoint(ctx, fabricIndex, endpoint, groupID, false, true)
 }

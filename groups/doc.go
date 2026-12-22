@@ -15,10 +15,10 @@
 // It ports parts of matter.js packages/protocol/src/groups
 // (FabricGroups, Groups, KeySets, MessagingState) together with
 // packages/protocol/src/session/GroupSession.ts. The
-// GroupKeyManagement and Groups cluster servers write the state, the
-// bridge's receive path reads it to authenticate a group message and
-// route it to the member endpoints, and the bridge joins the multicast
-// address of every group that has a member endpoint.
+// GroupKeyManagement and Groups cluster servers write the state, the bridge's
+// receive path reads it to authenticate a group message and route it to the
+// member endpoints, and the bridge listens on the multicast addresses of the
+// groups with members.
 //
 // Group membership is stack state, as in matter.js: a host neither
 // supplies nor observes it.

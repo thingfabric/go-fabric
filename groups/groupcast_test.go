@@ -385,12 +385,11 @@ func TestGroupMessageListeners(t *testing.T) {
 	}
 }
 
-// TestDecodeNeverTriesAnUnmappedKeySet pins matter.js
-// GroupSession.decodeWithCandidateKeys at db91886c (GroupSession.ts:372-375,
-// :455-462): a key set that GroupKeyMap maps no group to is never tried,
-// even when its key would open the message — the message has no
-// candidate, names no fabric, and behind privacy reveals no group; a plain
-// header's group id is named without a fabric.
+// TestDecodeNeverTriesAnUnmappedKeySet: a key set without a group in
+// GroupKeyMap is no candidate (GroupSession.decodeWithCandidateKeys,
+// GroupSession.ts:372-375, :455-462 at effbe2151), though its key would open
+// the message. So the error names no fabric, and a group only if the header is
+// plain.
 func TestDecodeNeverTriesAnUnmappedKeySet(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

@@ -232,7 +232,7 @@ func TestOnlyAnAuthenticatedGroupMessageCreatesReceptionState(t *testing.T) {
 
 	// A mapped key that opens a message for a group GroupKeyMap does not
 	// map to it fails as a candidate (matter.js GroupSession.ts:432-434 at
-	// db91886c) before the reception state is touched.
+	// effbe2151) before the reception state is touched.
 	t.Run("a mapped key for a group it is not mapped to", func(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager(t)
