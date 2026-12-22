@@ -138,9 +138,10 @@ func TestCharacterization_RetryTimes(t *testing.T) {
 }
 
 // TestCharacterization_SearchPackets pins a commissionable search's
-// packets: the two names share the first one; from then on each name's
-// retry timer is its own batch, so each sends its own packet at the same
-// instants, at most half a minute apart.
+// packets: the two names share the first one and, as their timers stay due
+// together, every retry, at most half a minute apart. It pinned a packet
+// for each name until matter.js was measured
+// (TestParityDiscovery_RetriesDueTogether).
 func TestCharacterization_SearchPackets(t *testing.T) {
 	t.Parallel()
 	characterize(t, func(l *lan) {
@@ -155,10 +156,10 @@ func TestCharacterization_SearchPackets(t *testing.T) {
 		sub := "_L3840._sub." + chType
 		wantPackets(t, "the first packet", l.take(), []string{chType + " PTR", sub + " PTR"})
 		l.advance(time.Second)
-		wantPackets(t, "the first retry", l.take(), []string{chType + " PTR"}, []string{sub + " PTR"})
+		wantPackets(t, "the first retry", l.take(), []string{chType + " PTR", sub + " PTR"})
 		l.advance(90 * time.Second)
 		got := times(l.take())
-		want := []time.Duration{3, 3, 7, 7, 15, 15, 31, 31, 61, 61, 91, 91}
+		want := []time.Duration{3, 7, 15, 31, 61, 91}
 		for i := range want {
 			want[i] *= time.Second
 		}

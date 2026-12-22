@@ -207,7 +207,11 @@ type Names struct {
 	// outbox is what the turns have to hand to the outside — query packets
 	// and watch callbacks — in the order they decided it.
 	outbox outbox.Queue
+	// timers are the armed ones, armed how many there have been, and now
+	// the clock's elapsed reading at the start of the turn in progress.
 	timers map[*timer]struct{}
+	armed  uint64
+	now    time.Duration
 
 	names     *omap[string, *Name]
 	stagedIPs *omap[string, []stagedIP]
@@ -288,6 +292,7 @@ func newNames(conn mdns.QueryConn, logger *slog.Logger, cfg namesConfig) *Names 
 	n.ctx, n.cancel = context.WithCancel(context.Background())
 	n.filters = append(n.filters, &ingressFilter{accept: isAdmittedServiceRecord})
 	n.solicitor = newSolicitor(n)
+	n.now = n.clock.Monotonic()
 	n.armPrune()
 	if conn != nil {
 		n.workers.Go(n.receive)

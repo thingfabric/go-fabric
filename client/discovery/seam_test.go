@@ -6,11 +6,13 @@ package discovery
 import (
 	"fmt"
 	"runtime"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/miekg/dns"
 
+	fabricclock "thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -181,4 +183,46 @@ func TestSeam_StreamThatFindsTheCacheClosed(t *testing.T) {
 		}
 		<-closed
 	}
+}
+
+// TestSeam_TimersDueTogether: the timers due at one instant run in one
+// turn, in the order they were armed, without one that another of them
+// stops; a timer due a millisecond later is a turn of its own.
+func TestSeam_TimersDueTogether(t *testing.T) {
+	t.Parallel()
+	n, conn, clk := testNames(t)
+	var ran []string
+	inTurn(t, n, func() {
+		ask := func(name string) {
+			ran = append(ran, name)
+			n.solicitor.solicit(&solicitation{name: n.get(name + ".local"), types: []mdns.DNSType{mdns.DNSTypeA}})
+		}
+		var stopped *timer
+		n.after(time.Second+time.Millisecond, func() { ask("later") })
+		n.after(time.Second, func() { ask("first"); stopped.stop() })
+		stopped = n.after(time.Second, func() { ask("stopped") })
+		n.after(time.Second, func() { ask("second") })
+	})
+	clk.advance(n, time.Second)
+	if want := []string{"first", "second"}; !slices.Equal(ran, want) || len(conn.queries(t)) != 1 {
+		t.Fatalf("ran %v in %d queries, want %v in one", ran, len(conn.queries(t)), want)
+	}
+	clk.advance(n, time.Millisecond)
+	if len(ran) != 3 || len(conn.queries(t)) != 2 {
+		t.Fatalf("ran %v in %d queries, want the later one in a second", ran, len(conn.queries(t)))
+	}
+}
+
+// TestSeam_TimersOfATurnShareItsInstant: also on the wall clock, which
+// moves on while a turn runs.
+func TestSeam_TimersOfATurnShareItsInstant(t *testing.T) {
+	t.Parallel()
+	n := newNames(newFakeConn(), nil, namesConfig{clock: fabricclock.System{}})
+	t.Cleanup(func() { _ = n.Close() })
+	inTurn(t, n, func() {
+		a, b := n.after(time.Hour, func() {}), n.after(time.Hour, func() {})
+		if a.due != b.due {
+			t.Errorf("due at %v and %v", a.due, b.due)
+		}
+	})
 }

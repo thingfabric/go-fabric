@@ -24,3 +24,14 @@ and the solicitor starts its own only after it has woken (`DnssdSolicitor.ts:216
 first, and what that asks for joins the pending query. The commissionable scanner was represented by an observer of
 `discovered`; it was not part of the run. `client/discovery` sends one packet since this correction
 (`TestParityDiscovery_OneQueryPerResponse`).
+
+## Addition, 2026-12-22: retries due together
+
+The same script, part "retries": two names discovered from one task, without jitter. Their first query and the retries
+after 1 s and 3 s are one packet each, in 120 runs of 120: Node runs the timers due at one time in one pass, and the
+solicitor's pause (`DnssdSolicitor.ts:219-221`) begins with the first of them. With the second discovery begun 1, 2 or
+5 ms later the answer varies from run to run, one packet or two: it depends on Node's timers, whose resolution is a
+millisecond and which `Time.sleep(…, 0)` waits for as well (`StandardTime.ts` `#arm`, a `setTimeout`).
+`client/discovery` sends one packet for timers due at one instant (`TestParityDiscovery_RetriesDueTogether`) and one for
+each instant otherwise. The scanner's search is such a case: it discovers its two names in one call
+(`packages/protocol/src/mdns/CommissionableMdnsScanner.ts:453-466`).

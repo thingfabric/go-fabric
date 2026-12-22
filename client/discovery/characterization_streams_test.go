@@ -213,9 +213,9 @@ func TestCharacterization_ResolutionPackets(t *testing.T) {
 		wantPackets(t, "after a further change", l.take())
 		l.advance(time.Second)
 		got := l.take()
-		// Two names, two retry timers at one instant: two packets, the
-		// service's with its SRV as a known answer.
-		wantPackets(t, "the retry", got, []string{q + " SRV", q + " TXT"}, []string{chHostA + " A", chHostA + " AAAA"})
+		// Two names, two retry timers at one instant: one packet, with the
+		// service's records as known answers.
+		wantPackets(t, "the retry", got, []string{q + " SRV", q + " TXT", chHostA + " A", chHostA + " AAAA"})
 		wantEqual(t, "known answers", got[0].answers, []string{q + " SRV", q + " TXT", q + " TXT"})
 		l.receive(aaaa(chHostA, "fd00::1"), a(chHostA, "192.0.2.1"))
 		for _, wait := range []func() resolved{first, third} {
