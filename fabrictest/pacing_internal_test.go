@@ -52,8 +52,9 @@ func TestStep(t *testing.T) {
 }
 
 // TestCountedWorkHoldsTheClock: work a host counts holds Settle until it
-// is finished; work that stands with nothing moving holds it for
-// holdBudget, is logged and no longer holds it, until more is counted.
+// is finished; work that stands with nothing moving holds it for idleBudget
+// in an idle process, for holdBudget at most, is logged and no longer holds
+// it, until more is counted.
 func TestCountedWorkHoldsTheClock(t *testing.T) {
 	t.Parallel()
 	rec := &recordingTB{TB: t}
@@ -83,7 +84,7 @@ func TestCountedWorkHoldsTheClock(t *testing.T) {
 	if err := site.Settle(pacingCtx(t)); err != nil {
 		t.Fatal(err)
 	}
-	if time.Since(start) < holdBudget || rec.logs.Load() != 1 {
+	if d := time.Since(start); d < idleBudget || rec.logs.Load() != 1 {
 		t.Fatalf("stuck work: Settle after %v, %d logs; want the hold budget and one log", time.Since(start), rec.logs.Load())
 	}
 	start = time.Now()
@@ -268,5 +269,29 @@ func TestStoreCallsAndUnreadTimersHoldTheClock(t *testing.T) {
 	}
 	if s := site.inflightString(); !strings.Contains(s, "not received") {
 		t.Errorf("in flight %q", s)
+	}
+}
+
+// TestAdvance: Advance reaches a deadline a timer within d arms and leaves the
+// clock at the end of d; without a fake clock it fails.
+func TestAdvance(t *testing.T) {
+	t.Parallel()
+	site := NewSite(t, Options{Logger: slog.New(slog.DiscardHandler)})
+	var chained atomic.Int64
+	site.Fake().AfterFunc(time.Second, func() {
+		site.Fake().AfterFunc(time.Second, func() { chained.Store(int64(site.Fake().Monotonic())) })
+	})
+	if err := site.Advance(pacingCtx(t), time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if at := time.Duration(chained.Load()); at != 2*time.Second {
+		t.Errorf("the timer the first one started fired at %v", at)
+	}
+	if now := site.Fake().Monotonic(); now != time.Minute {
+		t.Errorf("the clock stands at %v", now)
+	}
+	wall := NewSite(t, Options{Logger: slog.New(slog.DiscardHandler), Clock: clock.System{}})
+	if err := wall.Advance(pacingCtx(t), time.Second); err == nil {
+		t.Error("Advance on a wall-clock site did not fail")
 	}
 }
