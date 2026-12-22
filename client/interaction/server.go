@@ -79,7 +79,8 @@ type ServerConfig struct {
 // and [NewServer] refuses to build one without it, so a first ReportData
 // never stays with the server. A SubscribeRequest is the role's
 // ([ServerConfig].Subscribe): a node hands it to the subscription server of
-// its bridge, as matter.js's one server serves it on every session
+// its bridge, so it is served whichever side opened the session, as
+// matter.js's onNewExchange keeps it on every session
 // (InteractionServer.ts:240-268). A role without one — the controller's,
 // unlike matter.js's — has it go to the registry with every other first
 // message the server does not serve, answered InvalidAction there, the
@@ -103,8 +104,8 @@ type Server struct {
 // reports go to: from [Server.Register] on, a ReadRequest, WriteRequest,
 // InvokeRequest or TimedRequest that opens an exchange is served by cfg's
 // dispatcher, a SubscribeRequest by cfg's Subscribe, InvalidAction without
-// it. It logs and keeps time with reports' logger and clock. A nil reports, or a cfg with neither Dispatcher nor Dispatch,
-// is an error.
+// it. It logs and keeps time with reports' logger and clock. A nil reports,
+// or a cfg with neither Dispatcher nor Dispatch, is an error.
 func NewServer(reports *Subscriptions, cfg ServerConfig) (*Server, error) {
 	if reports == nil {
 		return nil, errors.New("interaction: NewServer needs the Subscriptions its reports go to")
