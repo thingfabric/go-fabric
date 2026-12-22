@@ -33,7 +33,7 @@ Entry points: 12320 across 328 test packages, and 416 package initializers.
 |---|---|---|---|
 | bdx | ServerSession.InitType | bdx/responder.go | 689 |
 | bdx | ServerSession.Scope | bdx/responder.go | 683 |
-| bridge | Bridge.ControllerRTT | bridge/bridge.go | 1298 |
+| bridge | Bridge.ControllerRTT | bridge/bridge.go | 1294 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 277 |
 | cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 735 |
 | cluster/jointfabric | Datastore.ForceAddNodeKeySetEntry | cluster/jointfabric/datastore_ops.go | 1058 |
