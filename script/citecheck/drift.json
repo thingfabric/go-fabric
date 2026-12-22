@@ -197,7 +197,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 674,
+    "line": 673,
     "citation": "InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -207,7 +207,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 756,
+    "line": 755,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "effbe2151",
@@ -359,7 +359,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 389,
+    "line": 374,
     "citation": "AttributeReadResponse.ts:160-162",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "effbe2151",
@@ -453,7 +453,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 980,
+    "line": 947,
     "citation": "GroupKeyManagementServer.ts:236",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "effbe2151",
@@ -463,7 +463,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1531,
+    "line": 1431,
     "citation": "GroupKeyManagementServer.ts:240",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "effbe2151",
@@ -482,7 +482,7 @@
   },
   {
     "file": "cluster/core/group_key_management_test.go",
-    "line": 954,
+    "line": 956,
     "citation": "group-key-management.element.ts:109",
     "resolved": "packages/model/src/standard/elements/group-key-management.element.ts",
     "at": "effbe2151",
@@ -509,6 +509,16 @@
     "identifier": "groupProperties",
     "nearest": 149,
     "occurrences": 16
+  },
+  {
+    "file": "cluster/core/icd_management.go",
+    "line": 910,
+    "citation": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-590",
+    "resolved": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
+    "at": "effbe2151",
+    "identifier": "RegisteredClients",
+    "nearest": 789,
+    "occurrences": 1
   },
   {
     "file": "cluster/core/identify_handler_parity_matterjs_test.go",
@@ -551,16 +561,6 @@
     "occurrences": 4
   },
   {
-    "file": "cluster/core/responses.go",
-    "line": 39,
-    "citation": "GroupKeyManagementServer.ts:540-550",
-    "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
-    "at": "effbe2151",
-    "identifier": "keySetRead",
-    "nearest": 524,
-    "occurrences": 1
-  },
-  {
     "file": "cluster/core/scenes_management.go",
     "line": 751,
     "citation": "ScenesManagementServer.ts:85-89",
@@ -572,7 +572,7 @@
   },
   {
     "file": "cluster/core/vid_verification.go",
-    "line": 149,
+    "line": 131,
     "citation": "OperationalCredentialsServer.ts:485-488",
     "resolved": "packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts",
     "at": "effbe2151",
@@ -927,7 +927,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 906,
+    "line": 905,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "at": "effbe2151",
@@ -1032,7 +1032,7 @@
   },
   {
     "file": "examples/reference-bridge/unit_testing.go",
-    "line": 42,
+    "line": 44,
     "citation": "unit-testing-cluster.ts:66-70",
     "resolved": "support/chip-testing/src/cert/unit-testing-cluster.ts",
     "at": "effbe2151",
@@ -1308,7 +1308,7 @@
   },
   {
     "file": "secure/mattercert/verify.go",
-    "line": 546,
+    "line": 535,
     "citation": "OperationalBase.ts:91-97",
     "resolved": "packages/protocol/src/certificate/kinds/OperationalBase.ts",
     "at": "effbe2151",
