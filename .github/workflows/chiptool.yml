@@ -829,6 +829,12 @@ jobs:
             echo "::error::the certification families skipped themselves; the harness was not usable"
             exit 1
           fi
+      # What `make chiptool-fixtures-apply` compares the artefact with.
+      - name: name the commit the fixtures were made at
+        if: always() && github.event.inputs.update_fixtures == 'true'
+        run: |
+          jq -n --arg commit "$(git rev-parse HEAD)" --arg run "$GITHUB_RUN_ID" \
+            '{commit: $commit, run: $run}' > internal/chiptool/testdata/fixture-run.json
       - name: upload rewritten fixtures
         if: always() && github.event.inputs.update_fixtures == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -841,6 +847,7 @@ jobs:
             internal/chiptool/testdata/pics
             internal/chiptool/testdata/pics-*
             internal/chiptool/testdata/chip-cases.golden.json
+            internal/chiptool/testdata/fixture-run.json
             docs/certifiability.md
           if-no-files-found: error
       - name: upload case logs

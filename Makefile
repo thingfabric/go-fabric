@@ -429,7 +429,8 @@ CHIPTOOL_BIN_DIR     ?= bin
 # certification cases and the CHIP reference apps at one CHIP commit) plus
 # chip's jf-admin-app, jf-control-app and Push AV server at that commit
 # (phase 34), and since wave 28c chip-tool-ble and all-clusters-app-ble
-# (BLE and Wi-Fi on) with bluezoo for the BLE-Wi-Fi leg. Both pinned by digest, never a floating tag; the CHIP commit
+# (BLE and Wi-Fi on) with bluezoo for the BLE-Wi-Fi leg; the Dockerfile lists
+# the rest. Both pinned by digest, never a floating tag; the CHIP commit
 # is in the images' org.opencontainers.image.revision label and
 # /etc/chip-version, recorded below; `make chiptool-setup` checks the CHIP
 # source out at that commit. Bump the three together, deliberately: a new
@@ -632,6 +633,15 @@ chiptool-families-update: chiptool-build ## the families run that rewrites its f
 	$(GO) test -tags=chiptool -count=1 -timeout=$(CHIP_FAMILIES_TIMEOUT) -v \
 		-run '^TestChipCertificationFamilies$$' ./internal/chiptool/... \
 		-args -update-chip-cases -update-certifiability-doc
+
+.PHONY: chiptool-fixtures-apply
+chiptool-fixtures-apply: ## take a fixture run's artefacts into the tree (DIR=<directory of gh run download>, COMMIT=<the run's commit> where the artefacts do not name it)
+	@# Entry by entry against the run's commit (script/fixtures): a conflict
+	@# writes nothing. The status page is rendered from the result, and the
+	@# slices are held to the daemon's compositions.
+	$(GO) run ./script/fixtures -dir "$(DIR)" -commit "$(COMMIT)"
+	$(GO) test -count=1 -run '^TestCertifiabilityDocument$$' ./internal/chiptool/ -args -update-certifiability-doc
+	$(GO) test -count=1 -run '^(TestCertifiabilityDocument|TestCommittedSlicesMatchComposition)$$' ./internal/chiptool/
 
 # What fmt and fmt-check hand gofumpt: every top-level directory and the
 # top-level .go files, but not .claude, whose worktrees hold other
