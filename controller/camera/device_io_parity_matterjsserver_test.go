@@ -265,7 +265,7 @@ func TestDeviceIORoutingParityMatterjsServer(t *testing.T) {
 		})
 		_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 7 }))
 		_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id, s.PeerNodeId = 7, datatype.NodeID(psOtherCamera) }))
-		err := f.svc.ps.endSession(ctx, at, 7, 2)
+		err := f.svc.ps.endSession(ctx, sessionKey{at, 7}, 2)
 		return f.sessions(), err
 	}
 	t.Run("untracks the session after a successful endSession invoke, naming the camera it was issued by", func(t *testing.T) {

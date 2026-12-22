@@ -219,12 +219,12 @@ type Service struct {
 	// report of an endpoint to the registry.
 	image       imageReader
 	localNodeID func() datatype.NodeID
-	reported    func(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, present map[uint16]bool, restarted bool)
+	reported    func(t target, present map[uint16]bool, restarted bool)
 
 	mu       sync.Mutex
 	closed   bool
 	sessions map[sessionKey]*Session
-	lastSeen map[watchKey][]sessionPeer
+	lastSeen map[target][]sessionPeer
 	// ending counts the ends of overflowed sessions and the raw provider
 	// commands in flight; Close waits for them. Added to under mu while
 	// not closed only. closeDone is closed when the Close that set closed
@@ -253,7 +253,7 @@ func New(ctx context.Context, ctrl *controller.Controller, cfg Config) (*Service
 // report before the service reconciles it: installed before the service
 // can receive a report, so a test that records the reports does not
 // write the hook while the session watch reads it.
-func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, observe func(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, present map[uint16]bool, restarted bool)) (*Service, error) {
+func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, observe func(t target, present map[uint16]bool, restarted bool)) (*Service, error) {
 	// The service observes the nodes of the controller's registry from
 	// here to its Close, whether the controller started its nodes already
 	// or a ManualStart host starts them later: a node it has not heard of
@@ -272,7 +272,7 @@ func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, ob
 		log = slog.New(slog.DiscardHandler)
 	}
 	life, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	s := &Service{ctrl: ctrl, cfg: cfg, log: log, life: life, cancel: cancel, sessions: map[sessionKey]*Session{}, lastSeen: map[watchKey][]sessionPeer{}, diag: newCamRecorder(life, ctrl)}
+	s := &Service{ctrl: ctrl, cfg: cfg, log: log, life: life, cancel: cancel, sessions: map[sessionKey]*Session{}, lastSeen: map[target][]sessionPeer{}, diag: newCamRecorder(life, ctrl)}
 	if !claimController(ctrl, s) {
 		cancel()
 		return nil, &argumentError{msg: "a camera Service over this controller is not closed; one Service runs per controller, close that Service first", also: ErrServiceInUse}
@@ -282,9 +282,9 @@ func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, ob
 	s.localNodeID = func() datatype.NodeID { return ctrl.Fabric().RootNodeID }
 	s.reported = s.reconcile
 	if observe != nil {
-		s.reported = func(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, present map[uint16]bool, restarted bool) { //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
-			observe(nodeID, endpointID, present, restarted)
-			s.reconcile(nodeID, endpointID, present, restarted)
+		s.reported = func(t target, present map[uint16]bool, restarted bool) { //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
+			observe(t, present, restarted)
+			s.reconcile(t, present, restarted)
 		}
 	}
 	s.w = newSessionWatch(life, serviceWatch{s}, ctrl.Clock(), log)
@@ -307,7 +307,7 @@ func (s *Service) streamEvicted(e StreamEvicted) {
 }
 
 func (s *Service) sessionVanished(life *lifecycle) {
-	s.ps.removeTrackedOf(life.scope.target, life.id, life)
+	s.ps.removeTrackedOf(life.key(), life)
 }
 
 // Close ends every session this service holds, stops its sweeps and
@@ -374,12 +374,7 @@ func (s *Service) Close(ctx context.Context) error {
 // untrackedSessions are the requestor's sessions of this fabric the
 // registry does not name.
 func (s *Service) untrackedSessions() []sessionKey {
-	entries := s.ps.untracked(func(t target, id uint16) bool { return s.m.sessions.knows(sessionKey{t, id}) })
-	out := make([]sessionKey, 0, len(entries))
-	for _, e := range entries {
-		out = append(out, sessionKey{target{e.PeerNodeId, e.PeerEndpointId}, e.Id})
-	}
-	return out
+	return s.ps.untracked(s.m.sessions.knows)
 }
 
 // finishClose is the teardown after the raw provider commands returned:
@@ -543,7 +538,7 @@ func (s *Service) Release(ctx context.Context, owner Owner) error {
 // R2-P1-cam-b-02).
 func (s *Service) sessionEnded(e cameraSessionEnded) {
 	k := e.sessionKey
-	s.ps.sessionEndedOf(s.ps.key(e.target, e.id), e.life)
+	s.ps.sessionEndedOf(k, e.life)
 	s.diag.ended(e)
 	s.mu.Lock()
 	sess := s.sessions[k]
@@ -582,7 +577,7 @@ func (s *Service) onSignal(ctx context.Context, sig controller.CameraSignal) {
 	t := target{sig.Session.PeerNodeId, sig.Session.PeerEndpointId}
 	k := sessionKey{t, sig.Session.Id}
 	if sig.Kind == controller.CameraSignalAnswer && answerDirectionsNarrowed {
-		if offer, ok := s.ps.offerOf(s.ps.key(t, sig.Session.Id)); ok {
+		if offer, ok := s.ps.offerOf(k); ok {
 			sig.SDP, _ = answerWithinOfferedDirections(sig.SDP, offer)
 		}
 	}
@@ -601,7 +596,7 @@ func (s *Service) onSignal(ctx context.Context, sig controller.CameraSignal) {
 		s.cfg.Observer.Signal(ctx, sig)
 	}
 	if sig.Kind == controller.CameraSignalEnd {
-		s.ps.sessionEnded(s.ps.key(t, sig.Session.Id))
+		s.ps.sessionEnded(k)
 		s.m.sessions.peerEnded(k, uint8(sig.Reason), true)
 	}
 }
@@ -644,7 +639,7 @@ func (s *Service) signalsOverflowed(sess *Session, t target, id uint16) {
 		if !still {
 			return
 		}
-		s.m.provider.abandon(t, id)
+		s.m.provider.abandon(sessionKey{t, id})
 	}()
 }
 
@@ -667,7 +662,7 @@ func (s *Service) nodeRemoved(nodeID datatype.NodeID) {
 // controller's image.
 type imageReader interface {
 	providerEndpoints(nodeID datatype.NodeID) []datatype.EndpointNumber
-	currentSessions(nodeID datatype.NodeID, endpointID datatype.EndpointNumber) ([]sessionPeer, bool)
+	currentSessions(t target) ([]sessionPeer, bool)
 }
 
 // serviceWatch is the watch's view of the service. Mirrors
@@ -681,27 +676,27 @@ func (w serviceWatch) providerEndpoints(nodeID datatype.NodeID) []datatype.Endpo
 	return w.s.image.providerEndpoints(nodeID)
 }
 
-func (w serviceWatch) currentSessions(nodeID datatype.NodeID, endpointID datatype.EndpointNumber) ([]sessionPeer, bool) {
-	return w.s.image.currentSessions(nodeID, endpointID)
+func (w serviceWatch) currentSessions(t target) ([]sessionPeer, bool) {
+	return w.s.image.currentSessions(t)
 }
 
 // requestorSessionIDs are the ids the requestor holds for the endpoint on
 // this fabric: a session it holds for another endpoint or fabric is a
 // leftover here.
-func (w serviceWatch) requestorSessionIDs(nodeID datatype.NodeID, endpointID datatype.EndpointNumber) map[uint16]bool {
-	return w.s.ps.requestorSessionIDs(nodeID, endpointID)
+func (w serviceWatch) requestorSessionIDs(t target) map[uint16]bool {
+	return w.s.ps.requestorSessionIDs(t)
 }
 
 // endSession ends a leftover with UnknownReason: no reason states "this
 // controller lost its record". Mirrors matterjs-server
 // packages/ws-controller/src/controller/WebRtcProviderSessions.ts:107-113
 // at 0bd06f2.
-func (w serviceWatch) endSession(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, id uint16) error {
-	return w.s.ps.nodes.sendEndSession(ctx, target{nodeID, endpointID}, id, endReasonUnknown)
+func (w serviceWatch) endSession(ctx context.Context, k sessionKey) error {
+	return w.s.ps.nodes.sendEndSession(ctx, k, endReasonUnknown)
 }
 
-func (w serviceWatch) reported(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, present map[uint16]bool, restarted bool) {
-	w.s.reported(nodeID, endpointID, present, restarted)
+func (w serviceWatch) reported(t target, present map[uint16]bool, restarted bool) {
+	w.s.reported(t, present, restarted)
 }
 
 // reconcile applies one CurrentSessions report to the registry: a session
@@ -711,13 +706,13 @@ func (w serviceWatch) reported(nodeID datatype.NodeID, endpointID datatype.Endpo
 // 0bd06f2. The same report then applies to the raw route's requestor
 // entries (providerSessions.reconcileUntracked; review II,
 // R2-P6-store-2203).
-func (s *Service) reconcile(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, present map[uint16]bool, restarted bool) {
+func (s *Service) reconcile(t target, present map[uint16]bool, restarted bool) {
 	cause := endCameraDropped
 	if restarted {
 		cause = endCameraRestarted
 	}
-	s.m.sessions.reconcile(target{nodeID, endpointID}, present, cause)
-	s.ps.reconcileUntracked(target{nodeID, endpointID}, present, func(t target, id uint16) bool { return s.m.sessions.knows(sessionKey{t, id}) })
+	s.m.sessions.reconcile(t, present, cause)
+	s.ps.reconcileUntracked(t, present, s.m.sessions.knows)
 }
 
 // reportCompleted is a report batch of the node applied: each provider
@@ -726,17 +721,17 @@ func (s *Service) reconcile(nodeID datatype.NodeID, endpointID datatype.Endpoint
 // no change event), then the watch reports and sweeps.
 func (s *Service) reportCompleted(nodeID datatype.NodeID) {
 	for _, ep := range s.image.providerEndpoints(nodeID) {
-		now, ok := s.image.currentSessions(nodeID, ep)
+		k := target{nodeID, ep}
+		now, ok := s.image.currentSessions(k)
 		if !ok {
 			continue
 		}
-		k := watchKey{nodeID, ep}
 		s.mu.Lock()
 		before, seen := s.lastSeen[k]
 		s.lastSeen[k] = now
 		s.mu.Unlock()
 		if seen && !slices.Equal(before, now) {
-			s.w.currentSessionsChanged(nodeID, ep)
+			s.w.currentSessionsChanged(k)
 		}
 	}
 	s.w.reportCompleted(nodeID)

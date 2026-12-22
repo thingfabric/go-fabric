@@ -130,6 +130,6 @@ func (p *Provider) EndSession(ctx context.Context, req wpdef.EndSessionRequest, 
 		return ErrClosed
 	}
 	return p.s.m.endSessionForClient(ctx, p.t, req.WebRtcSessionId, requestedBy.name, func(ctx context.Context) error {
-		return p.s.ps.endSession(ctx, p.t, req.WebRtcSessionId, req.Reason)
+		return p.s.ps.endSession(ctx, sessionKey{p.t, req.WebRtcSessionId}, req.Reason)
 	})
 }

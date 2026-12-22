@@ -230,8 +230,8 @@ func (f *ssFixture) sendOffer(ctx context.Context, _ target, o offer, arrived fu
 	return a, err
 }
 
-func (f *ssFixture) sendEndSession(ctx context.Context, _ target, id uint16, reason uint8) error {
-	_, err := f.invoke(ctx, callEndSession, wpdef.EndSessionRequest{WebRtcSessionId: id, Reason: reason})
+func (f *ssFixture) sendEndSession(ctx context.Context, k sessionKey, reason uint8) error {
+	_, err := f.invoke(ctx, callEndSession, wpdef.EndSessionRequest{WebRtcSessionId: k.id, Reason: reason})
 	return err
 }
 
@@ -608,14 +608,18 @@ func TestSessionStreamsTrackedSessionOfParityMatterjsServer(t *testing.T) {
 	session := func(id uint16, peer uint64, ep datatype.EndpointNumber, fabric datatype.FabricIndex) wrdef.WebRTCSessionStruct {
 		return wrdef.WebRTCSessionStruct{Id: id, PeerNodeId: datatype.NodeID(peer), PeerEndpointId: ep, StreamUsage: 3, VideoStreams: ssList(1), FabricIndex: fabric}
 	}
-	keyA := func(id uint16) providerKey { return providerKey{id: id, fabricIndex: 1, peerNodeID: 5, peerEP: 1} }
+	named := func(entries ...wrdef.WebRTCSessionStruct) (wrdef.WebRTCSessionStruct, bool) {
+		f := newSSFixture()
+		f.held = entries
+		return f.ps.entry(sessionKey{target{5, 1}, 1})
+	}
 	t.Run("names the session the given camera issued", func(t *testing.T) {
-		if got, ok := trackedSessionOf([]wrdef.WebRTCSessionStruct{session(1, 5, 1, 1)}, keyA(1)); !ok || got.PeerNodeId != 5 {
+		if got, ok := named(session(1, 5, 1, 1)); !ok || got.PeerNodeId != 5 {
 			t.Errorf("%+v %v", got, ok)
 		}
 	})
 	t.Run("names each camera's own session when two cameras issued the same id", func(t *testing.T) {
-		if got, ok := trackedSessionOf([]wrdef.WebRTCSessionStruct{session(1, 6, 1, 1), session(1, 5, 1, 1)}, keyA(1)); !ok || got.PeerNodeId != 5 {
+		if got, ok := named(session(1, 6, 1, 1), session(1, 5, 1, 1)); !ok || got.PeerNodeId != 5 {
 			t.Errorf("%+v %v", got, ok)
 		}
 	})
@@ -629,7 +633,7 @@ func TestSessionStreamsTrackedSessionOfParityMatterjsServer(t *testing.T) {
 		{"reports nothing for an id no entry carries", session(2, 5, 1, 1)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if _, ok := trackedSessionOf([]wrdef.WebRTCSessionStruct{c.session}, keyA(1)); ok {
+			if _, ok := named(c.session); ok {
 				t.Error("named it")
 			}
 		})

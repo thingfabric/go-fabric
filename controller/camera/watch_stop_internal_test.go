@@ -18,7 +18,7 @@ func TestSweepAfterTheWatchStopped(t *testing.T) {
 	t.Parallel()
 	f, w, _, _ := newWatchFixture()
 	w.stop()
-	w.sweep(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint), map[uint16]bool{5: true})
+	w.sweep(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)}, map[uint16]bool{5: true})
 	w.work.Wait() // whatever the sweep started has run
 	if _, _, attempts := f.snapshot(); attempts != 0 {
 		t.Fatalf("%d EndSession after the watch stopped, want none", attempts)

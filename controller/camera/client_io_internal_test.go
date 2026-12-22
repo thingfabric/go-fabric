@@ -42,7 +42,7 @@ func TestClientIOAbandon(t *testing.T) {
 	f := newPSFixture()
 	f.batch()
 	_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 9 }))
-	f.svc.m.provider.abandon(target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, 9)
+	f.svc.m.provider.abandon(sessionKey{target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, 9})
 	if len(f.sessions()) != 0 {
 		t.Errorf("requestor %+v", f.sessions())
 	}

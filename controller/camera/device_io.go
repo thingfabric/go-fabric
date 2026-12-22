@@ -71,9 +71,9 @@ type sessionLayer interface {
 	establish(ctx context.Context, t target, o offer, registered func(sessionID uint16) *lifecycle) (offerAnswer, error)
 	// endSession sends one EndSession and drops the local records once the
 	// camera ended the session or knew none.
-	endSession(ctx context.Context, t target, sessionID uint16, reason uint8) error
+	endSession(ctx context.Context, k sessionKey, reason uint8) error
 	// abandon gives up a session this controller failed to end: its
 	// signalling stops, and the leftover sweep ends it at the node's next
 	// report if the camera still lists it.
-	abandon(t target, sessionID uint16)
+	abandon(k sessionKey)
 }

@@ -139,15 +139,15 @@ func (f *fakeIO) establish(ctx context.Context, t target, o offer, registered fu
 	return *a, nil
 }
 
-func (f *fakeIO) endSession(ctx context.Context, t target, id uint16, reason uint8) error {
-	_, err := f.invoke(ctx, recordedInvoke{t: t, command: callEndSession, fields: wpdef.EndSessionRequest{WebRtcSessionId: id, Reason: reason}})
+func (f *fakeIO) endSession(ctx context.Context, k sessionKey, reason uint8) error {
+	_, err := f.invoke(ctx, recordedInvoke{t: k.target, command: callEndSession, fields: wpdef.EndSessionRequest{WebRtcSessionId: k.id, Reason: reason}})
 	return err
 }
 
-func (f *fakeIO) abandon(_ target, id uint16) {
+func (f *fakeIO) abandon(k sessionKey) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.abandoned = append(f.abandoned, id)
+	f.abandoned = append(f.abandoned, k.id)
 }
 
 // scriptedLink is a node reached by script: send answers a command with
@@ -310,3 +310,6 @@ func cancelled(r *sessionRegistry, s *lifecycle) func(context.Context) (bool, er
 	}
 	return s.givenUp
 }
+
+// key names a session of the endpoint.
+func (*providerSessions) key(t target, id uint16) sessionKey { return sessionKey{t, id} }

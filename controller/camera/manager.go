@@ -458,6 +458,6 @@ func (m *manager) deallocate(ctx context.Context, t target, lease *streamLease) 
 // at 0bd06f2.
 func (m *manager) sendEndSession(k sessionKey) func(context.Context) error {
 	return func(ctx context.Context) error {
-		return m.provider.endSession(ctx, k.target, k.id, endReasonUserHangup)
+		return m.provider.endSession(ctx, k, endReasonUserHangup)
 	}
 }

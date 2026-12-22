@@ -270,8 +270,8 @@ func (io *clientIO) sendOffer(ctx context.Context, t target, o offer, arrived fu
 	return offerAnswerOf(res)
 }
 
-func (io *clientIO) sendEndSession(ctx context.Context, t target, sessionID uint16, reason uint8) error {
-	return io.command(ctx, t, wpdef.EndSessionRequest{WebRtcSessionId: sessionID, Reason: reason})
+func (io *clientIO) sendEndSession(ctx context.Context, k sessionKey, reason uint8) error {
+	return io.command(ctx, k.target, wpdef.EndSessionRequest{WebRtcSessionId: k.id, Reason: reason})
 }
 
 // syncTime pushes this controller's time to the node: the host's push
@@ -353,8 +353,8 @@ func (io *clientIO) providerEndpoints(nodeID datatype.NodeID) []datatype.Endpoin
 	return out
 }
 
-func (io *clientIO) currentSessions(nodeID datatype.NodeID, endpointID datatype.EndpointNumber) ([]sessionPeer, bool) {
-	c := io.cluster(target{nodeID, endpointID}, wpdef.ClusterID)
+func (io *clientIO) currentSessions(t target) ([]sessionPeer, bool) {
+	c := io.cluster(t, wpdef.ClusterID)
 	if c == nil {
 		return nil, false
 	}

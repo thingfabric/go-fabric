@@ -44,7 +44,7 @@ func sigLabels(sends [][]wpdef.ICECandidateStruct) [][]string {
 // sigService is a service that routes signals to the sessions it holds.
 func sigService() *Service {
 	s := &Service{life: context.Background(), sessions: map[sessionKey]*Session{}, m: newManager(&fakeIO{}, &fakeIO{}, &heardEvents{}, nil, nil)}
-	s.ps = &providerSessions{offers: map[providerKey]*sentOffer{}}
+	s.ps = &providerSessions{records: map[sessionKey]sessionRecord{}}
 	return s
 }
 

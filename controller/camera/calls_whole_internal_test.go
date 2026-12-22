@@ -304,7 +304,7 @@ func TestRestartMarkIsUsedOncePerEndpoint(t *testing.T) {
 	change := func(eps ...datatype.EndpointNumber) []string {
 		before, _, _ := f.snapshot()
 		for _, ep := range eps {
-			w.currentSessionsChanged(node, ep)
+			w.currentSessionsChanged(target{node, ep})
 		}
 		w.reportCompleted(node)
 		w.wait()

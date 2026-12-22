@@ -291,7 +291,7 @@ func (m *manager) giveUp(ctx context.Context, pending *lifecycle, t target, id u
 		answer.resolve(ended, err)
 	}
 	if !end.answered || end.err != nil {
-		m.provider.abandon(t, id)
+		m.provider.abandon(sessionKey{t, id})
 	}
 	return givenUpSessionError(refusal, id, end)
 }
