@@ -3,7 +3,7 @@
 
 // Parity tests for fabric store operations against chip FabricTable HEAD.
 //
-// A port of connectedhomeip src/credentials/tests/TestFabricTable.cpp,
+// A port of connectedhomeip src/credentials/tests/TestFabricTable.cpp at 043d5633,
 // selected cases by meaning.
 //
 // go-fabric mapping:
@@ -34,7 +34,7 @@ import (
 // the correct record when addressed by its explicit fabric_index, and that
 // index 0 is never a valid lookup key (kUndefinedFabricIndex in chip).
 //
-// Mirrors chip src/credentials/tests/TestFabricTable.cpp:2533
+// Mirrors chip src/credentials/tests/TestFabricTable.cpp:2537
 // (TEST_F "TestFabricLookup").
 func TestParityChip_FabricLookup_ByExplicitIndex(t *testing.T) {
 	t.Parallel()
@@ -83,7 +83,7 @@ func TestParityChip_FabricLookup_ByExplicitIndex(t *testing.T) {
 // CHIP_ERROR_INVALID_FABRIC_INDEX; in go-fabric, FabricIndex==0 is the
 // caller's signal for "assign me the next free slot".
 //
-// Mirrors chip src/credentials/tests/TestFabricTable.cpp:2571
+// Mirrors chip src/credentials/tests/TestFabricTable.cpp:2575
 // (TEST_F "ShouldFailSetFabricIndexWithInvalidIndex").
 func TestParityChip_AddFabric_IndexZeroAutoAssigns(t *testing.T) {
 	t.Parallel()
@@ -104,7 +104,7 @@ func TestParityChip_AddFabric_IndexZeroAutoAssigns(t *testing.T) {
 // TestParityChip_AddFabric_AtRequestedIndex verifies that when an explicit
 // non-zero FabricIndex is supplied the record is stored at exactly that slot.
 //
-// Mirrors chip src/credentials/tests/TestFabricTable.cpp:2604
+// Mirrors chip src/credentials/tests/TestFabricTable.cpp:2608
 // (TEST_F "ShouldAddFabricAtRequestedIndex").
 func TestParityChip_AddFabric_AtRequestedIndex(t *testing.T) {
 	t.Parallel()
@@ -144,7 +144,7 @@ func TestParityChip_AddFabric_AtRequestedIndex(t *testing.T) {
 // TestParityChip_AddFabric_SameIndexTwiceFails verifies that inserting a
 // second fabric at the same explicit index fails (chip CHIP_ERROR_FABRIC_EXISTS).
 //
-// Mirrors chip src/credentials/tests/TestFabricTable.cpp:2593
+// Mirrors chip src/credentials/tests/TestFabricTable.cpp:2597
 // (TEST_F "ShouldFailSetFabricIndexWhenInUse").
 func TestParityChip_AddFabric_SameIndexTwiceFails(t *testing.T) {
 	t.Parallel()
@@ -164,7 +164,7 @@ func TestParityChip_AddFabric_SameIndexTwiceFails(t *testing.T) {
 // TestParityChip_FabricLabel_SetAndGet verifies that SetFabricLabel (mapped to
 // UpdateFabricLabel) persists the new label and GetFabric returns it.
 //
-// Mirrors chip src/credentials/tests/TestFabricTable.cpp:2399
+// Mirrors chip src/credentials/tests/TestFabricTable.cpp:2403
 // (TEST_F "TestFabricLabelChange") – first scope: initial label is empty
 // after AddFabric; second scope: label updated correctly.
 func TestParityChip_FabricLabel_SetAndGet(t *testing.T) {
@@ -197,7 +197,7 @@ func TestParityChip_FabricLabel_SetAndGet(t *testing.T) {
 // is rejected. In chip, SetFabricLabel returns CHIP_ERROR_INVALID_ARGUMENT
 // for labels longer than kFabricLabelMaxLengthInBytes (32).
 //
-// Mirrors chip src/credentials/tests/TestFabricTable.cpp:2470
+// Mirrors chip src/credentials/tests/TestFabricTable.cpp:2474-2478
 // (part of TEST_F "TestFabricLabelChange").
 //
 // go-fabric gap: label-length enforcement lives in the
@@ -213,7 +213,7 @@ func TestParityChip_FabricLabel_TooLongFails(t *testing.T) {
 // a store write/read cycle without corruption — analogous to chip's
 // TestPersistence which validates serialisation across FabricTable restarts.
 //
-// Mirrors chip src/credentials/tests/TestFabricTable.cpp:1490
+// Mirrors chip src/credentials/tests/TestFabricTable.cpp:1494
 // (TEST_F "TestPersistence") — key fields verified.
 func TestParityChip_Persistence_RoundTrip(t *testing.T) {
 	t.Parallel()
@@ -265,7 +265,7 @@ func TestParityChip_Persistence_RoundTrip(t *testing.T) {
 // is the callback; go-fabric's equivalent is verified in the cluster layer
 // tests — here we verify only the store-level deletion contract).
 //
-// Mirrors chip src/credentials/tests/TestFabricTable.cpp:3209
+// Mirrors chip src/credentials/tests/TestFabricTable.cpp:3213
 // (TEST_F "DeleteFabricCallsDelegate").
 func TestParityChip_DeleteFabricCallsDelegate(t *testing.T) {
 	t.Parallel()
@@ -291,7 +291,7 @@ func TestParityChip_DeleteFabricCallsDelegate(t *testing.T) {
 // non-existent fabric returns an appropriate error (chip returns
 // CHIP_ERROR_NOT_FOUND).
 //
-// Mirrors chip src/credentials/tests/TestFabricTable.cpp:3244-3246
+// Mirrors chip src/credentials/tests/TestFabricTable.cpp:3249
 // (TEST_F "DeleteFabricCallsDelegate" — Delete on uncommitted fabric).
 func TestParityChip_DeleteNonExistentFabric(t *testing.T) {
 	t.Parallel()
@@ -309,7 +309,7 @@ func TestParityChip_DeleteNonExistentFabric(t *testing.T) {
 // immediately (go-fabric has no staged-commit model like chip; every write
 // is immediately durable).
 //
-// Mirrors chip src/credentials/tests/TestFabricTable.cpp:1800
+// Mirrors chip src/credentials/tests/TestFabricTable.cpp:1804
 // (TEST_F "TestAddNocFailSafe") — by-design divergence: chip uses pending→
 // commit/rollback; go-fabric uses transactional immediate writes.
 // t.Skip documents the staged-commit gap; the immediate-write invariant is
@@ -332,7 +332,7 @@ func TestParityChip_AddFabric_ChipStagedCommit_NotApplicable(t *testing.T) {
 // the bare EC public key instead of the full TLV envelope triggers this path.
 //
 // Source-Origin: derived from chip src/credentials/tests/TestFabricTable.cpp
-// TestPersistence (line 1490) which verifies full serialisation of the root
+// TestPersistence (line 1494) which verifies full serialisation of the root
 // certificate field alongside other fabric fields. The RCAC-blob invariant
 // maps directly to matter.js Fabric.ts:70 `rootCert` field and
 // OperationalCredentialsServer.ts:471-473 verbatim-serve requirement at

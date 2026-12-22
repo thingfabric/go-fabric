@@ -414,7 +414,9 @@ const (
 	triggerMeterAttributesValueUpdateClear = energy.TriggerMeterIdentificationAttributesValueUpdateClear
 )
 
-// meterPresets are the energy-gateway app's TestsDataPresets
+// meterPresets and [demoMeter.testEventTrigger] are a port of
+// connectedhomeip's energy-gateway app at 6170af84, transcribed rule by
+// rule. meterPresets are its TestsDataPresets
 // (examples/energy-gateway-app/meter-identification/src/
 // MeterIdentificationEventTriggers.cpp:55-68), for the attributes this
 // meter serves: ProtocolVersion and PowerThreshold (the PTH feature) are

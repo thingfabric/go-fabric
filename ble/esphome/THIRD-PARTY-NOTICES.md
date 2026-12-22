@@ -9,9 +9,9 @@ module links. This file records only what this module adds to a build.
 No third-party source file is in this tree. In `internal/wire` the ESPHome
 native API is encoded by hand from its message definitions in aioesphomeapi
 (https://github.com/esphome/aioesphomeapi, `aioesphomeapi/api.proto`), and the
-client side of the Noise transport follows that project's
-`_frame_helper/noise.py` and `noise_encryption.py` step by step, both at
-`3b2a4a2d` and cited by file and line. aioesphomeapi is MIT, Copyright (c)
+client side of the plaintext and the Noise transport follows that project's
+`_frame_helper/plain_text.py`, `noise.py` and `noise_encryption.py` step by
+step, all at `3b2a4a2d` and cited by file and line. aioesphomeapi is MIT, Copyright (c)
 2018 Otto Winter; its licence is reproduced in
 [`licenses/LICENSE-aioesphomeapi.txt`](./licenses/LICENSE-aioesphomeapi.txt).
 ESPHome's firmware

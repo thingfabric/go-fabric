@@ -1612,7 +1612,7 @@ type SessionRetransmitIntervalResolver interface {
 // secure send. The operational manager's idle reaper reads the
 // timestamp to evict dead sessions; the Rx half additionally feeds the
 // MRP peer-active determination. Mirrors matter.js
-// packages/protocol/src/session/Session.ts:127-133
+// packages/protocol/src/session/Session.ts:142-148
 // notifyActivity(messageReceived) — `timestamp` refreshes in both
 // directions, `activeTimestamp` (peer activity) only on receive —
 // invoked from MessageExchange.ts:429 (receive, duplicates included)

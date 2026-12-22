@@ -4,10 +4,10 @@ go-fabric is licensed under the Apache License 2.0 (see [`LICENSE`](./LICENSE)
 and [`NOTICE`](./NOTICE); `v0.4.0` and earlier were MIT). On the Matter side it
 follows `matter.js` as its reference implementation, and it depends on a
 small set of Go modules. No matter.js source file is in this tree. The parts
-derived from matter.js, from connectedhomeip and from matterjs-server are
-listed under their headings below; the Go files that mirror or port one of
-them cite the upstream file and function in a file-top or inline comment, so
-the provenance stays auditable.
+derived from matter.js, from connectedhomeip, from matterjs-server and from
+zigbee-herdsman-converters are listed under their headings below; the Go files
+that mirror or port one of them cite the upstream file and function in a
+file-top or inline comment, so the provenance stays auditable.
 
 This file records the upstream projects, their licenses, and the verbatim
 copyright notices they carry, so that the people behind them are credited and
@@ -40,7 +40,12 @@ matter.js is the reference implementation this module follows
   files; and several packages that are ports of named matter.js files,
   function by function, with matter.js's comment sentences carried over where
   they explain the same step. Each such package names its matter.js source in
-its package doc or file comments.
+  its package doc or file comments.
+- **Test keys and certificates:** `secure/attestation/testpaa.go` holds the
+  two test PAAs of
+  `packages/protocol/src/certificate/ChipPAAuthorities.ts`, which takes them
+  from connectedhomeip (see its test vectors below). They reach every build
+  that imports `secure/attestation`.
 
 - Source: <https://github.com/matter-js/matter.js>
 - Copyright: Copyright 2022-2026 Matter.js Authors (`LICENSE:189`). Two of the
@@ -61,6 +66,12 @@ its package doc or file comments.
   `parity/schema.json` (3,893,995 bytes) by the `//go:embed` in
   `parity/parity.go`.
 
+`thread/otbr/otbrtest/fixtures.go` holds the eleven recorded border router
+responses of matter.js
+`packages/thread-br-client/test/fixtures/otbr-rest/` at commit `862ad75f`
+(Apache-2.0); the file names its source. They are test data in a public
+package and reach a build that imports `thread/otbr/otbrtest`.
+
 ### connectedhomeip — Apache-2.0
 
 connectedhomeip is the CSA's reference implementation. It decides where
@@ -77,11 +88,13 @@ matter.js leaves a behaviour open. Derived from it:
   | `cluster/energy/devicemanagement.go` | `src/app/clusters/device-energy-management-server/DeviceEnergyManagementCluster.cpp` | 2023-2025 |
   | | `examples/energy-management/device-energy-management/src/DeviceEnergyManagementDelegateImpl.cpp` | 2023-2024 |
   | `cluster/energy/evse.go` | `src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp` | 2023 |
+  | | `src/app/clusters/energy-evse-server/Constants.h` | 2026 |
   | | `examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp` | 2023-2024 |
   | | `examples/evse-app/evse-common/src/EnergyEvseTargetsStore.cpp` | 2024 |
   | `cluster/core/diagnostic_logs.go` | `src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp` | 2025 |
   | | `src/app/clusters/diagnostic-logs-server/BDXDiagnosticLogsProvider.cpp` | 2023 |
   | `examples/reference-bridge/fleet_energy.go` | `examples/water-heater-app/water-heater-common/src/WaterHeaterDelegateImpl.cpp`, `WaterHeaterManufacturer.cpp` | 2024 |
+  | | `examples/energy-gateway-app/meter-identification/src/MeterIdentificationEventTriggers.cpp` | 2025 |
   | `examples/reference-bridge/fleet_evse.go` | `examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp` | 2023-2024 |
   | | `examples/evse-app/evse-common/src/EnergyEvseEventTriggers.cpp`, `examples/energy-management/energy-management-triggers/DEMTestEventTriggers.cpp` | 2024 |
 
@@ -112,6 +125,15 @@ connectedhomeip's commissioner DUT attestation vectors
 `credentials/development/cd-certs` at commit `043d5633` (Apache-2.0), as
 hex; the file names its source. They are test data only and reach no
 build of a consumer.
+
+`secure/attestation/testpaa.go` holds connectedhomeip's test attestation
+material, unchanged: the keys and certificates of the two test PAAs
+(`src/credentials/tests/CHIPAttCert_test_vectors.h`, "Copyright (c) 2021-2023
+Project CHIP Authors", taken over through matter.js) and the key and subject
+key identifier of the test Certification Declaration signer
+(`credentials/test/certification-declaration/Chip-Test-CD-Signing-Key.pem` and
+`Chip-Test-CD-Signing-Cert.pem`, commit `043d5633`). The file is not test code:
+it reaches every build that imports `secure/attestation`.
 
 The CHIP data model cross-check (`internal/chipdm`,
 [ADR 0015](./docs/adr/0015-chip-data-model-read-at-run-time.md)) reads

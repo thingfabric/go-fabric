@@ -28,8 +28,10 @@ import (
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
-// This file is the requestor's query, download and apply flow:
-// OtaSoftwareUpdateRequestorServer.ts:485-1285.
+// This file is the requestor's query, download and apply flow, a port of
+// matter.js packages/node/src/behaviors/ota-software-update-requestor/
+// OtaSoftwareUpdateRequestorServer.ts:485-1285 at db91886c; a line read at
+// effbe2151 says so.
 
 // queryTimer is the update query timer (internal.updateQueryTimer, :1399).
 // A timer that fired stays set, no longer running, as matter.js's Timer

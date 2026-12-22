@@ -42,9 +42,10 @@ import (
 // it — has the host apply it and reports the outcome (ADR 0019).
 //
 // A port of matter.js packages/node/src/behaviors/
-// ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts, rule
-// for rule; each method names the lines it transcribes. Where the Go
-// surface differs:
+// ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts at
+// db91886c, rule for rule; each method names the lines it transcribes, and a
+// line read at effbe2151 says so. ota_requestor_query.go holds the query,
+// download and apply half. Where the Go surface differs:
 //
 //   - matter.js's behavior state and transactions become a mutex; a query
 //     runs on its own goroutine, as matter.js's reactor timer runs it.

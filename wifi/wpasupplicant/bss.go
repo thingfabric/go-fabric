@@ -29,9 +29,9 @@ const secEAP netcommdef.WiFiSecurityBitmap = 1 << 7
 
 // bandAndChannel is the band and channel of a frequency in MHz:
 // wpa_supplicant's scan results carry no channel, so connectedhomeip
-// resolves both from the frequency. Mirrors connectedhomeip
+// resolves both from the frequency. A port of connectedhomeip
 // src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1286-1380
-// at 6170af84 (GetBandAndChannelFromFrequency), ported whole — including
+// at 6170af84 (GetBandAndChannelFromFrequency), the whole function — including
 // the 60 GHz branch its 6 GHz branch (freq >= 5955) shadows, and its
 // unsigned arithmetic, which wraps for 916 MHz as it does there.
 func bandAndChannel(freq uint32) (band netcommdef.WiFiBandEnum, channel uint16) {

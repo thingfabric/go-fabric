@@ -27,7 +27,7 @@ import (
 //   - EvseCluster.cpp — src/app/clusters/energy-evse-server/
 //     EnergyEvseCluster.cpp: the attribute setters' constraints, the
 //     writes, the command field checks and ValidateTargets; Constants.h
-//     next to it holds the limits.
+//     next to it is the source of the limits below.
 //   - EvseDelegate.cpp — examples/evse-app/evse-common/src/
 //     EnergyEvseDelegateImpl.cpp: the EVSE state machine — what the
 //     commands and the hardware inputs (the delegate's Hw* calls) do to
