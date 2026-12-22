@@ -103,10 +103,10 @@ func (t *PeerTable) OnPeerFed(fn func(peerNodeID datatype.NodeID)) (unsubscribe 
 	return t.fed.Add(fn)
 }
 
-// AddPeer registers a peer, or changes the key and handler of a registered
-// one. What is known of the peer's wakefulness is kept in both cases, also
-// from a registration before a [PeerTable.DeletePeer]. Only a new registration
-// is announced ([PeerTable.OnPeerFed]; FabricIcd.ts:66-78).
+// AddPeer has the table use this key and handler for the peer from now on,
+// whether it had others or none; the peer's wakefulness goes on. Observers of
+// [PeerTable.OnPeerFed] hear of a peer that was not registered before
+// (FabricIcd.ts:66-78).
 func (t *PeerTable) AddPeer(p Peer, handler CheckInHandler) {
 	t.mu.Lock()
 	was := t.peers.Has(p.PeerNodeID)
@@ -137,8 +137,9 @@ func (t *PeerTable) SetPendingKey(peerNodeID datatype.NodeID, key []byte) error 
 	return nil
 }
 
-// RefreshNeeded is asked before a refresh starts; a key confirmed in the
-// meantime has a fresh count and answers false (FabricIcd.ts:96-99).
+// RefreshNeeded says whether the key's counter is far enough on for a new key.
+// Ask right before the refresh, since one may have been completed since
+// (FabricIcd.ts:96-99).
 func (t *PeerTable) RefreshNeeded(peerNodeID datatype.NodeID) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -146,11 +147,10 @@ func (t *PeerTable) RefreshNeeded(peerNodeID datatype.NodeID) bool {
 	return ok && checkin.RefreshNeededAt(e.peer.LastOffset)
 }
 
-// ConfirmKey takes the peer's answer to a key refresh: from counterStart on,
-// it uses key. The Check-In may have been faster and made the pending key the
-// current one; then only the base of the count moves, and not even that if it
-// would put the last counter in the future. false means that key is neither
-// (FabricIcd.ts:113-136).
+// ConfirmKey ends a key refresh with the peer's answer. The peer may have used
+// the new key for a Check-In already; then the key is in place and only its
+// CounterStart is corrected, unless the last counter lies before counterStart.
+// false is an answer about neither of the peer's keys (FabricIcd.ts:113-136).
 func (t *PeerTable) ConfirmKey(peerNodeID datatype.NodeID, key []byte, counterStart uint32) (bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -255,18 +255,16 @@ func (t *PeerTable) Close() {
 	}
 }
 
-// ProcessCheckIn finds the peer a Check-In is from by trying the keys, as
-// nothing in the message names it. A match under the pending key completes a
-// key refresh, for the peer must have the key: it becomes the current one. The
-// counter then has to be new, for a recorded Check-In would open the key as
-// well; after a key change it is compared with the last one under the old key.
-// A replay is dropped, and still reported true, as a key matched. Otherwise
-// the counter is used up, the wakefulness noted and the handler called, in
-// this order.
+// ProcessCheckIn is given every Check-In the node receives. No field names the
+// sender, so each peer's keys are tried, the pending one of a refresh too; if
+// that one fits, the refresh is over. true means that a peer was found, false
+// that the message is somebody else's. A counter that is not new is a replay:
+// nothing happens, but the result is true. For a new one the handler runs
+// last, when counter and wakefulness are up to date.
 //
 // Mirrors matter.js FabricIcd.ts:207-272 (processCheckIn, #decrypt; Core
-// §4.22.4.2). An error that is not a failed decryption — a key that is not
-// 16 bytes — is returned, as matter.js rethrows it (:266-268).
+// §4.22.4.2). An error that is not a failed decryption — a key that is not 16
+// bytes — is returned, as matter.js rethrows it (:266-268).
 func (t *PeerTable) ProcessCheckIn(payload []byte) (bool, error) {
 	t.mu.Lock()
 	ids := slices.Collect(t.peers.Keys())

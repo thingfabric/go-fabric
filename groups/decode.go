@@ -60,9 +60,9 @@ type DecodeError struct {
 	// no candidate authenticated it.
 	GroupID    datatype.GroupID
 	HasGroupID bool
-	// GroupFabricIndex is set with a GroupID a key confirmed: the group is
-	// that fabric's. Do not put it in a report, the fabric had no part in the
-	// message.
+	// GroupFabricIndex is the fabric of the key that confirmed GroupID, if one
+	// did. The message is not to be reported on it, since nothing was
+	// delivered there.
 	GroupFabricIndex datatype.FabricIndex
 }
 
@@ -148,26 +148,19 @@ type candidate struct {
 	epoch    epochKey
 }
 
-// Decode authenticates a group message and returns it with the subject it is
-// evaluated under.
-//
-// The message does not say whose it is, so keys are tried: those of all
-// fabrics with the message's session id, in key sets GroupKeyMap maps a group
-// to (candidates). A key has to pass three tests. It unmasks the header (P
-// flag) and opens the AEAD (Core §4.8.1.1, tryDecrypt); the group in the
-// header is mapped to it (mappingAllows); and the payload's protocol header
-// parses. The first to pass decides. If none does, the error is a
-// [*DecodeError].
-//
-// After that a message can still be dropped, for its R or A flag, and is
-// counted as a duplicate or new by the reception window of its key and sender
-// (receptionWindow).
+// Decode returns the message in the clear with the subject its access is
+// judged by, or an error for a datagram the caller drops. Which fabric it is
+// for shows only by the key that opens it, so all candidates are tried in turn
+// (tryDecrypt). That a key opens it is not enough: the group named inside must
+// be one that key serves (mappingAllows), and there must be a message inside.
+// If all fail, the [*DecodeError] has what a Groupcast test reports. The error
+// is another one for a message with the R or the A flag. A duplicate is found
+// last, by the reception window of the key and the sender.
 //
 // Mirrors matter.js GroupSession.decodeWithCandidateKeys and
 // SessionManager.groupSessionFromPacket
 // (packages/protocol/src/session/GroupSession.ts:345-463,
-// SessionManager.ts:898-943 at effbe2151).
-// The input is not modified.
+// SessionManager.ts:898-943 at effbe2151). The input is not modified.
 func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error) {
 	if len(datagram) < 4 {
 		return nil, fmt.Errorf("%w: %d bytes", ErrMalformed, len(datagram))
@@ -264,10 +257,9 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 	return nil, rejected
 }
 
-// mappingAllows compares the key, not c's key set id: with the same epoch key
-// two key sets have the same operational key and session id, and either may
-// have been the candidate. Mirrors matter.js Groups.mappingAllows and
-// KeySets.containsOperationalKey
+// mappingAllows looks for c's key in the key sets of the group, not for c's
+// key set: a twin set with the same key may have been the candidate. Mirrors
+// matter.js Groups.mappingAllows and KeySets.containsOperationalKey
 // (packages/protocol/src/groups/Groups.ts:78-81,
 // packages/protocol/src/groups/KeySets.ts:44-49 at effbe2151).
 func (m *Manager) mappingAllows(c candidate, groupID datatype.GroupID) bool {

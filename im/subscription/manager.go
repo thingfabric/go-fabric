@@ -977,8 +977,8 @@ func (m *Manager) OnAttributesChangedLinked(link context.Context, paths []im.Con
 }
 
 // DeferReports carries out an InvokeRequest's DelayReportData, before the
-// invoke is dispatched and whatever becomes of its commands: no report that
-// one of endpoints could be in leaves for the next delay, to whomever it goes.
+// invoke is dispatched and whatever becomes of its commands. It applies to the
+// subscriptions of all subscribers that could report on one of endpoints.
 // delay is DelayMinMs plus the jitter the caller picked. Mirrors matter.js
 // InteractionServer #deferReports.
 func (m *Manager) DeferReports(endpoints map[datatype.EndpointNumber]bool, delay time.Duration) {

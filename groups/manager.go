@@ -50,9 +50,10 @@ type Store interface {
 // members of it — one GroupInfoMapStruct of GroupKeyManagement.GroupTable.
 type TableEntry struct {
 	GroupID datatype.GroupID
-	// GroupName is what the Groups cluster wrote, the empty name too. nil
-	// means no name at all, as after a Groupcast JoinGroup (matter.js
-	// GroupKeyManagementServer.ts:610-615 at effbe2151, groupName?: string).
+	// GroupName distinguishes no name, nil, from the name "". It comes from
+	// the Groups cluster; a group made by Groupcast's JoinGroup has none
+	// (matter.js GroupKeyManagementServer.ts:610-615 at effbe2151, groupName?:
+	// string).
 	GroupName *string
 	Endpoints []datatype.EndpointNumber
 }

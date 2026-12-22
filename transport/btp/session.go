@@ -563,8 +563,8 @@ func (s *Session) handleIncomingLocked(data []byte) error {
 			return err
 		}
 	}
-	// The ack may have made room in the peer's window. What goes out now
-	// carries our ack too (BtpSessionHandler.ts:382-385).
+	// The peer's ack may let waiting packets go, which take our own ack along;
+	// so flush before sending one alone (BtpSessionHandler.ts:382-385).
 	if err := s.processSendQueueLocked(); err != nil {
 		return err
 	}
@@ -719,8 +719,8 @@ func (s *Session) Close() error {
 }
 
 // handleFailedWriteLocked closes the session, which cannot go on without the
-// packet. The error is returned, but for a disconnect, which is no fault. Of a
-// session already closed nothing is left to do (BtpSessionHandler.ts:557-577).
+// packet, and gives Send its result: the error, or nil for a peer that
+// disconnected or a session closed before (BtpSessionHandler.ts:557-577).
 func (s *Session) handleFailedWriteLocked(err error) error {
 	if !s.active {
 		s.log.Debug("matter.btp.write_failed_after_end", slog.Any("err", err))
@@ -743,8 +743,8 @@ func (s *Session) handleFailedWriteLocked(err error) error {
 	return err
 }
 
-// Suspend stops the session and nothing else: Closed stays open and Disconnect
-// is not called, because another session is to follow on the connection
+// Suspend makes room for another session on the same connection. So neither
+// Closed nor Disconnect tells anybody of an end
 // (BtpSessionHandler.ts:579-586).
 func (s *Session) Suspend() {
 	s.mu.Lock()
@@ -897,9 +897,9 @@ func (s *Session) nextSequenceNumber() uint8 {
 	return uint8(s.seq) //nolint:gosec // wrapped to 0..255 above
 }
 
-// modularDistance is how many steps lead from one sequence number to another,
-// going round at 256. A -1, for none yet, counts as 255
-// (BtpSessionHandler.ts:714-717 at effbe2151).
+// modularDistance counts from one sequence number up to another, round at 256;
+// -1, for none yet, stands in for 255 (BtpSessionHandler.ts:714-717 at
+// effbe2151).
 func modularDistance(from, to int) int {
 	return ((to-from)%256 + 256) % 256
 }

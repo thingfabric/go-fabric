@@ -209,9 +209,8 @@ func (d *Decoder) readValue(el *Element) error { //nolint:funlen // wire/dispatc
 		if err != nil {
 			return err
 		}
-		// A character string ends at its first IS1 (0x1F, Information
-		// Separator 1), if it has one; what follows is not text (Matter
-		// §7.19.2.40). A conformant peer sends none, so this is for others.
+		// Cut at IS1 (0x1F): Matter gives what follows it no meaning as text
+		// (§7.19.2.40), and only a peer that breaks the rule sends any.
 		// Mirrors matter.js packages/types/src/tlv/TlvString.ts
 		// decodeTlvInternalValue (#3977). Octet strings are left untouched.
 		if i := bytes.IndexByte(body, 0x1F); i >= 0 {

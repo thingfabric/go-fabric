@@ -112,7 +112,7 @@ func newDemoBridgeSim(ctx context.Context, f *fleet) (*demoBridgeSim, error) {
 		errs = append(errs, err)
 		return d
 	}
-	// Two sensors of one type under one parent are told apart by a number tag
+	// The tag is what a controller tells the two sensors apart by
 	// (#temperatureSensor, BridgeTestInstance.ts:306-317).
 	tagged := func(opts device.Options, tag device.SemanticTag) device.Options {
 		opts.Tags = []device.SemanticTag{tag}

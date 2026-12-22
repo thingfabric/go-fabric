@@ -84,11 +84,11 @@ func addressSetsOf(rrs []dns.RR) [][]dns.RR {
 	return slices.Collect(sets.Values())
 }
 
-// holdBackLocked takes out of rrs what has to wait and defers it, but for
-// records already answered since sinceOf's time. For the address records of
-// one name the latest of their times counts. The additional records of a
-// deferred answer are kept with it (#holdBack, InterfaceResponder.ts:398-443).
-// Caller holds r.mu.
+// holdBackLocked returns the part of rrs that may go out now and defers the
+// rest (#holdBack, InterfaceResponder.ts:398-443). A name's A and AAAA records
+// are judged together over the whole packet. A record is dropped, not
+// deferred, if the querier has got it by another answer since sinceOf. Caller
+// holds r.mu.
 func (r *Responder) holdBackLocked(ifIndex int, st *linkState, rrs []dns.RR, now time.Time, sinceOf func(dns.RR) time.Time,
 	answer bool, additionalOf func(dns.RR) []dns.RR, packet []dns.RR,
 ) []dns.RR {
@@ -195,11 +195,10 @@ func (st *linkState) stopDeferred() {
 	st.deferred.Clear()
 }
 
-// sendDeferredLocked is the deferral timer's function. It sends what is due,
-// after another look at each record: is it still published, was it answered in
-// between, does it have to wait once more? The additional records noted with
-// an answer go along (#sendDeferred, InterfaceResponder.ts:548-627). Caller
-// holds r.mu.
+// sendDeferredLocked is the deferral timer's function. Time has passed, so
+// everything is asked again: whether the record is published, answered or held
+// ([Responder.holdBackLocked]). What is left goes out in one message
+// (#sendDeferred, InterfaceResponder.ts:548-627). Caller holds r.mu.
 func (r *Responder) sendDeferredLocked(ifIndex int, st *linkState) {
 	now := r.clock.Load().Now()
 	lr := r.recordsForLocked(ifIndex, r.addrsOf(ifIndex))

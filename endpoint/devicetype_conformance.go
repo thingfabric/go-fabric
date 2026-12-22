@@ -577,10 +577,10 @@ func (s *dtScopeConditions) rootAssertedOf(ep datatype.EndpointNumber) map[strin
 	return s.rootAsserted
 }
 
-// assertedOn completes the derived conditions of ep by those other device
-// types set on it: Self, Descendant and Root are where a requirement says its
-// condition goes. It is one step, a condition set here sets no other. For
-// rootAssertedOf it notes what is true by a Root assertion alone (#assertedOn,
+// assertedOn completes the conditions derived for ep by those device types set
+// on it: its own at Self, those above it at Descendant, and at Root any in the
+// scope. A condition set here sets no other. For rootAssertedOf it notes what
+// is true by a Root assertion alone (#assertedOn,
 // ConditionAssertions.ts:449-471 at effbe2151).
 func (s *dtScopeConditions) assertedOn(ep datatype.EndpointNumber) map[string]bool {
 	conds := map[string]bool{}

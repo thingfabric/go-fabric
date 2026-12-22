@@ -303,11 +303,11 @@ func (f *inboundFlow) followingNext(ctx context.Context) (bool, error) {
 	return false, f.m.SendBlockAck(ctx, block.BlockCounter)
 }
 
-// write passes one block on to the sink and tells whether it was the last. It
-// looks at the size first, so the sink never gets a part of a bad block. The
-// three statuses: BadMessageContent for a block that is empty or too big in
-// itself, LengthMismatch when the sum misses the agreed length, LengthTooLarge
-// when there is none and the scope's limit is passed.
+// write takes the data of one Block or BlockEof and reports whether that was
+// the last. A block that breaks a rule leaves nothing in the sink. It fails
+// with BadMessageContent if its own size is wrong, with LengthMismatch if the
+// agreed length is not met, and with LengthTooLarge if the scope's limit is
+// passed without an agreed length.
 //
 // Mirrors matter.js packages/protocol/src/bdx/flow/InboundFlow.ts:80-131 at
 // effbe2151 (writeDataChunk).

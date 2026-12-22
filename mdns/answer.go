@@ -56,10 +56,10 @@ const (
 	maxMessageSize = 1232
 	// dnsHeaderSize is the fixed DNS header.
 	dnsHeaderSize = 12
-	// recordCacheLifetime is the age at which an interface's addresses are
-	// read anew, and the idle time after which its state is dropped, if no
-	// peer has a record of ours in its cache — matter.js INTERFACE_LIFETIME
-	// (InterfaceResponder.ts:37-40 at effbe2151, Minutes(15)).
+	// recordCacheLifetime ends two things kept per interface: the addresses,
+	// which are then read anew, and, on an interface without use, its whole
+	// state — matter.js INTERFACE_LIFETIME (InterfaceResponder.ts:37-40 at
+	// effbe2151, Minutes(15)).
 	recordCacheLifetime = 15 * time.Minute
 
 	// truncatedWait and truncatedWaitJitter are the wait for the next
@@ -709,12 +709,11 @@ func (r *Responder) sendLocked(msgs []*dns.Msg, l link, dst *net.UDPAddr, answer
 }
 
 // multicastMissedLocked keeps an interface that does not work from filling the
-// log. An outage is logged at Info once; it lasts until a multicast gets
-// through on every address family, for a reach that a peer could make
-// alternate would otherwise log again and again. At Debug are also those of a
-// Close, its goodbyes included, and those on an interface that is gone
-// (#multicastMissed, InterfaceResponder.ts:714-721 at effbe2151). Caller holds
-// r.mu.
+// log: one Info line per outage, the rest at Debug. st.outage is reset only by
+// a multicast on every address family; were a partial one enough, a peer could
+// start outage after outage. While closing, and for an interface that is gone,
+// a miss is expected and at Debug at once (#multicastMissed,
+// InterfaceResponder.ts:714-721 at effbe2151). Caller holds r.mu.
 func (r *Responder) multicastMissedLocked(st *linkState, l link, msg string, err error) {
 	attrs := []any{slog.String("iface", l.name), slog.Any("err", err)}
 	if st.outage || r.closing || r.closed || !l.listed {

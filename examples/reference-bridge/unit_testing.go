@@ -39,8 +39,8 @@ const (
 	unitTestingAttrListLongOctetString datatype.AttributeID = 0x2A
 )
 
-// unitTestingLongOctetStringEntry is what a chip TH has in every entry of
-// listLongOctetString: "0123456789abcdef" 32 times, 512 bytes
+// unitTestingLongOctetStringEntry is "0123456789abcdef" 32 times, 512 bytes: the
+// entry the daemon's list starts with, four times, as on a chip TH
 // (unit-testing-cluster.ts:66-70 at effbe2151).
 var unitTestingLongOctetStringEntry = bytes.Repeat([]byte("0123456789abcdef"), 32)
 
