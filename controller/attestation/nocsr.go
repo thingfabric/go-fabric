@@ -89,7 +89,7 @@ type NOCSRResponse struct {
 // the commissioning.
 // Mirrors matter.js packages/protocol/src/certificate/NocsrValidator.ts:78-127
 // at effbe2151 (NocsrValidator.validate), check for check and in its order
-// (Matter Core §6.4.6.1.1, §11.18.4.1, §11.18.4.9).
+// (Matter Core §6.4.6.1, §11.18.4.1, §11.18.4.9).
 func ValidateNOCSR(ctx NOCSRContext, resp NOCSRResponse) ([]byte, error) {
 	// NocsrValidator.ts:82-84.
 	if resp.ElementsAbsent || resp.SignatureAbsent {

@@ -80,7 +80,7 @@ func KeyAlgorithmOf(c *x509.Certificate) (KeyAlgorithm, error) {
 }
 
 // usesMLDSA reports whether c carries an ML-DSA key or signature — the
-// check of parseAttestationCertificate (AttestationCertificates.ts:33).
+// check of parseAttestationCertificate (AttestationCertificates.ts:56-61).
 func usesMLDSA(c *x509.Certificate) bool {
 	return c.PublicKeyAlgorithm == x509.MLDSA || c.SignatureAlgorithm == x509.MLDSA44 ||
 		c.SignatureAlgorithm == x509.MLDSA65 || c.SignatureAlgorithm == x509.MLDSA87
