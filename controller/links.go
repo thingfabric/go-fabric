@@ -18,7 +18,7 @@ func (c *Controller) Links() *Links {
 	if _, ok := c.open(); !ok {
 		return nil
 	}
-	c.linksOnce.Do(func() { c.links = link.New(link.Config{Nodes: c.linkNode}) })
+	c.linksOnce.Do(func() { c.links = link.New(link.Config{Nodes: c.linkNode, Clock: c.clock}) })
 	return c.links
 }
 

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -154,7 +155,7 @@ func (rec *otaRecorder) cut(k diagrecord.OTAKey) {
 	go func() {
 		defer rec.wg.Done()
 		for {
-			ctx, cancel := context.WithTimeout(rec.c.lifeValues(), otaCutLimit)
+			ctx, cancel := clock.WithTimeout(rec.c.lifeValues(), rec.c.clock, otaCutLimit)
 			_ = rec.report(ctx, k)
 			cancel()
 			rec.mu.Lock()

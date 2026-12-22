@@ -4,6 +4,8 @@
 package link
 
 import (
+	"context"
+
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -19,4 +21,9 @@ func SetBeforeRestore(o *Operator, fn func(datatype.NodeID)) { o.beforeRestore =
 // SetAwaits replaces the check of a node a write waits for.
 func SetAwaits(o *Operator, fn func(datatype.NodeID) bool) {
 	o.awaits = func(id datatype.NodeID, _ *client.Node) bool { return fn(id) }
+}
+
+// RollbackContext is the context of a failed apply's rollback.
+func RollbackContext(ctx context.Context, o *Operator) (context.Context, context.CancelFunc) {
+	return o.rollbackContext(ctx)
 }
