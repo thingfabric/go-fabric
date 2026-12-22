@@ -356,3 +356,28 @@ func TestLeaveObserversCanCallTheRegistry(t *testing.T) {
 		}
 	})
 }
+
+// keptRows is a store that refuses to erase a node.
+type keptRows struct{ client.Store }
+
+func (keptRows) EraseNode(context.Context, string) error { return errors.New("the store is down") }
+
+// TestLeaveIsNotedBeforeTheDelete: when the delete of a node whose device
+// left fails, its rows say so, and a restart does not find it commissioned.
+func TestLeaveIsNotedBeforeTheDelete(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		sr := newScriptedRegistry(t, seedCommissioned(3), func(c *client.RegistryConfig) { c.Store = keptRows{c.Store} })
+		n := sr.reg.Get("peer1")
+		sr.subscribe(t, n, sr.imageWithOpCreds("ours"), 33)
+		sr.pushEvents(t, 33, leaveEvent(12, 3))
+		synctest.Wait()
+		client.WaitRegistry(sr.reg)
+		if sr.reg.Size() != 1 {
+			t.Fatal("the refused erase did not keep the node")
+		}
+		if left, err := client.StoredAsLeft(sr.store, "peer1"); err != nil || !left {
+			t.Fatalf("stored as left %v, %v", left, err)
+		}
+	})
+}

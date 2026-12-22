@@ -264,7 +264,7 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 // untouched. From then until the device refuses, a host that restarts finds
 // the node gone, or not commissioned. A store that fails after the device
 // left does not stop the decommission; its error is returned joined with
-// the delete's.
+// the delete's (by_design BD-Matter-DecommissionNote).
 func (r *Registry) Decommission(ctx context.Context, n *Node) error {
 	var dropped bool
 	err := r.runFabricOperation(ctx, n, opDecommission, func(h *held) (err error) {

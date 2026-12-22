@@ -432,6 +432,13 @@ to the node and then deletes it. If the node refused the removal, or the
 removal was not confirmed, `Decommission` returns that error and keeps the
 node.
 
+The removal is noted in the store before the node is told. When the store
+refuses the note, `Decommission` returns `client.ErrNotPersisted` and the
+node is not told. A host that stops between the note and the end finds the
+node not commissioned at its next start, with the warning
+`matter.controller.client.registry.decommission_unfinished`; if the node
+never got the command it still carries the fabric and has to be reset.
+
 `Registry.UpdateOperationalCertificate` gives a commissioned node a new
 operational key pair and the certificate (NOC) for it, as matter.js's
 `ClientNode.updateOperationalCertificate`: under a fail-safe

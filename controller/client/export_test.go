@@ -375,3 +375,13 @@ func AddRecordAddress(n *Node, a netip.AddrPort) {
 		r.Addresses = append(r.Addresses, NetworkAddress{IP: a.Addr(), Port: a.Port()})
 	})
 }
+
+// StoredAsLeft reports node id's stored record noting that its device left.
+func StoredAsLeft(st Store, id string) (bool, error) {
+	values, err := st.LoadEntry(context.Background(), id, entryRecord)
+	if err != nil {
+		return false, err
+	}
+	rec, err := decodeRecord(values)
+	return rec.leaving, err
+}
