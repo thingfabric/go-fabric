@@ -585,7 +585,6 @@ cluster/core/network_commissioning_wifi_c5b_test.go	1d79d794f7b4	own	-	-	whole	-
 cluster/core/network_commissioning_wifi_link_test.go	548cbc29c488	own	-	-	whole	-
 cluster/core/network_commissioning_wifi_p6_test.go	009e26d6b4fe	own	-	-	whole	-
 cluster/core/network_commissioning_wifi_rejoin_test.go	ae3a3c46916b	own	-	-	whole	-
-cluster/core/opcreds_bridge_types.go	82da402583f4	own	-	-	whole	-
 cluster/core/opcreds_requests.go	c01aa0ab5b58	own	-	-	whole	-
 cluster/core/opcreds_responses.go	94227f32d7de	own	-	-	whole	-
 cluster/core/operational_credentials.go	a8f0f08b56ed	parallel structure	connectedhomeip	src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp	whole	-

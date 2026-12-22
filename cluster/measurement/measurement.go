@@ -170,46 +170,11 @@ const (
 	elEnFeatureCUME = uint32(eemdef.FeatureCumulativeEnergy)
 )
 
-// AccuracyRangeStruct is one range entry inside an [AccuracyStruct].
-// Fields follow matter.js
-// packages/model/src/standard/elements/measurement-accuracy-range-struct.element.ts:
-// RangeMin(0) int64, RangeMax(1) int64, FixedMax(5) uint64. PercentMax(2)
-// and FixedMax form an at-least-one-required choice group, so one of the
-// two has to be present for the struct to be conformant; we carry
-// FixedMax because the contract states no relative error of a meter.
-type AccuracyRangeStruct struct {
-	RangeMin int64
-	RangeMax int64
-	FixedMax uint64
-}
-
-// AccuracyStruct encodes one MeasurementAccuracyStruct entry — the
-// payload of ElectricalPowerMeasurement.Accuracy (0x0090:0x0002) and
-// ElectricalEnergyMeasurement.Accuracy (0x0091:0x0000). Field tag numbers
-// and types follow matter.js
-// packages/model/src/standard/elements/measurement-accuracy-struct.element.ts:
-// MeasurementType(0) enum16, Measured(1) bool, MinMeasuredValue(2) int64,
-// MaxMeasuredValue(3) int64, AccuracyRanges(4) list[AccuracyRangeStruct].
-//
-// Tags 2 and 3 are the measurement *range*, not an accuracy percentage —
-// encoding them as unsigned made a typed decoder (chip's
-// TLVReader::Get(int64_t&) rejects unsigned elements) fail on a
-// conformance-M attribute of both clusters.
-//
-// The spec requires at least one AccuracyStruct in the Accuracy list and
-// at least one range inside it. The contract carries no manufacturer
-// uncertainty specification, so the entry mirrors the placeholder shape
-// matter.js itself demonstrates in its measuring-socket template: the
-// full permitted measurement range with a one-unit fixed accuracy.
-type AccuracyStruct struct {
-	MeasurementType  uint16 // MeasurementTypeEnum (measurement-type-enum.element.ts): 0x05 ActivePower, 0x0E ElectricalEnergy
-	Measured         bool
-	MinMeasuredValue int64
-	MaxMeasuredValue int64
-	AccuracyRanges   []AccuracyRangeStruct
-}
-
-// Measurement-range bounds for the stub accuracy entry. matter.js
+// Measurement-range bounds of an Accuracy entry. The contract carries no
+// manufacturer uncertainty specification, so an entry has the placeholder
+// shape matter.js's measuring-socket template has: the whole permitted range
+// with a one-unit fixed accuracy, the FixedMax half of the choice group
+// PercentMax and FixedMax form. matter.js
 // constrains MinMeasuredValue / MaxMeasuredValue / RangeMin / RangeMax to
 // "-2^62 to 2^62"; math.MinInt64 / math.MaxInt64 sit outside that and are
 // rejected by a constraint-checking controller.
@@ -423,8 +388,8 @@ func (s *ElectricalPowerServer) MatterRead(ctx context.Context, attrID datatype.
 // Matter requires; see [AccuracyStruct] for the stub-entry rationale. Each
 // read builds its own list, so no reader shares another's. A
 // direct-current meter (dc) serves no Frequency and lists none.
-func elPwrAccuracy(dc bool) []AccuracyStruct {
-	list := []AccuracyStruct{
+func elPwrAccuracy(dc bool) []epmdef.MeasurementAccuracyStruct {
+	list := []epmdef.MeasurementAccuracyStruct{
 		elPwrAccuracyOf(epmdef.MeasurementTypeVoltage, accuracyRangeMin, accuracyRangeMax),
 		elPwrAccuracyOf(epmdef.MeasurementTypeActiveCurrent, accuracyRangeMin, accuracyRangeMax),
 		elPwrAccuracyOf(epmdef.MeasurementTypeActivePower, accuracyRangeMin, accuracyRangeMax),
@@ -435,13 +400,14 @@ func elPwrAccuracy(dc bool) []AccuracyStruct {
 	return list
 }
 
-func elPwrAccuracyOf(t epmdef.MeasurementTypeEnum, lo, hi int64) AccuracyStruct {
-	return AccuracyStruct{
-		MeasurementType:  uint16(t),
+func elPwrAccuracyOf(t epmdef.MeasurementTypeEnum, lo, hi int64) epmdef.MeasurementAccuracyStruct {
+	fixedMax := accuracyFixedMax
+	return epmdef.MeasurementAccuracyStruct{
+		MeasurementType:  t,
 		Measured:         true,
 		MinMeasuredValue: lo,
 		MaxMeasuredValue: hi,
-		AccuracyRanges:   []AccuracyRangeStruct{{RangeMin: lo, RangeMax: hi, FixedMax: accuracyFixedMax}},
+		AccuracyRanges:   []epmdef.MeasurementAccuracyRangeStruct{{RangeMin: lo, RangeMax: hi, FixedMax: &fixedMax}},
 	}
 }
 
@@ -516,18 +482,18 @@ func (s *ElectricalEnergyServer) MatterRead(ctx context.Context, attrID datatype
 		// Accuracy, type "MeasurementAccuracyStruct"; chip
 		// electrical-energy-measurement-cluster.xml agrees). A list here
 		// fails a typed controller's struct decode. Matter §2.12.5.1.2.5
-		// requires AccuracyRanges to have at least ONE AccuracyRangeStruct;
-		// an empty list is schema-invalid. See [AccuracyStruct] for the
-		// stub-entry rationale.
-		return AccuracyStruct{
-			MeasurementType:  uint16(eemdef.MeasurementTypeElectricalEnergy), // 0x0E; 0x09 is RmsCurrent
+		// requires AccuracyRanges to have at least one entry; an empty list
+		// is schema-invalid.
+		fixedMax := accuracyFixedMax
+		return eemdef.MeasurementAccuracyStruct{
+			MeasurementType:  eemdef.MeasurementTypeElectricalEnergy, // 0x0E; 0x09 is RmsCurrent
 			Measured:         true,
 			MinMeasuredValue: accuracyRangeMin,
 			MaxMeasuredValue: accuracyRangeMax,
-			AccuracyRanges: []AccuracyRangeStruct{{
+			AccuracyRanges: []eemdef.MeasurementAccuracyRangeStruct{{
 				RangeMin: accuracyRangeMin,
 				RangeMax: accuracyRangeMax,
-				FixedMax: accuracyFixedMax,
+				FixedMax: &fixedMax,
 			}},
 		}, true
 	case attrElEnCumulativeImported:

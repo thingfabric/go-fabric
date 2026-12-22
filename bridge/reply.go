@@ -832,57 +832,6 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		// "Nil supported link layer types" and tears the fabric down via
 		// RemoveFabric ~5 s after Subscribe-Initial.
 		mattercore.NetworkInterfaceList(x).EncodeTLV(enc, tag)
-	case []mattercore.FabricDescriptorStruct:
-		// OperationalCredentials.Fabrics (Matter §11.18.5.2).
-		// fabric-sensitive list of struct; each entry:
-		//   [1]   RootPublicKey octet_string<65>
-		//   [2]   VendorID      vendor_id (uint16)
-		//   [3]   FabricID      fabric_id (uint64)
-		//   [4]   NodeID        node_id   (uint64)
-		//   [5]   Label         char_string<32>
-		//   [254] FabricIndex   fabric_idx (uint8)
-		// Without this case the writer falls through to `default:` and
-		// emits TLV null — Apple Home then sees CommissionedFabrics=1
-		// but Fabrics=null, declares the bridge inconsistent, and
-		// tears the fabric down via RemoveFabric.
-		enc.StartArray(tag)
-		for _, f := range x {
-			enc.StartStruct(tlv.AnonymousTag())
-			enc.PutOctets(tlv.ContextTag(1), f.RootPublicKey)
-			enc.PutUint(tlv.ContextTag(2), uint64(f.VendorID))
-			enc.PutUint64(tlv.ContextTag(3), uint64(f.FabricID))
-			enc.PutUint64(tlv.ContextTag(4), uint64(f.NodeID))
-			enc.PutUTF8(tlv.ContextTag(5), f.Label)
-			if len(f.VidVerificationStatement) > 0 {
-				enc.PutOctets(tlv.ContextTag(6), f.VidVerificationStatement)
-			}
-			enc.PutUint(tlv.ContextTag(254), uint64(f.FabricIndex))
-			_ = enc.EndContainer()
-		}
-		_ = enc.EndContainer()
-	case []mattercore.NOCStruct:
-		// OperationalCredentials.NOCs (Matter §11.18.5.1).
-		// fabric-sensitive list of struct:
-		//   [1]   NOC          octet_string
-		//   [2]   ICAC         octet_string (nullable)
-		//   [3]   Vvsc         octet_string (optional; omitted when nil)
-		//   [254] FabricIndex  fabric_idx (uint8)
-		enc.StartArray(tag)
-		for _, n := range x {
-			enc.StartStruct(tlv.AnonymousTag())
-			enc.PutOctets(tlv.ContextTag(1), n.NOC)
-			if len(n.ICAC) == 0 {
-				enc.PutNull(tlv.ContextTag(2))
-			} else {
-				enc.PutOctets(tlv.ContextTag(2), n.ICAC)
-			}
-			if len(n.Vvsc) > 0 {
-				enc.PutOctets(tlv.ContextTag(3), n.Vvsc)
-			}
-			enc.PutUint(tlv.ContextTag(254), uint64(n.FabricIndex))
-			_ = enc.EndContainer()
-		}
-		_ = enc.EndContainer()
 	case []mattercore.NetworkInfoStruct:
 		// NetworkCommissioning.Networks (Matter §11.9.6.2). list of
 		// struct{ NetworkID octet_string<32>, Connected bool }.
