@@ -62,6 +62,7 @@
   {"file":"cluster/core/diagnostic_logs.go","noFile":32},
   {"file":"cluster/core/ecosystem_information.go","noFile":17},
   {"file":"cluster/core/fabric_manager_parity_matterjs_test.go","noFile":1},
+  {"file":"cluster/core/failsafe.go","beyondEnd":1},
   {"file":"cluster/core/general_commissioning_tc.go","noFile":20},
   {"file":"cluster/core/general_diagnostics_features_parity_matterjs_test.go","noFile":5},
   {"file":"cluster/core/general_diagnostics_operational_hours_parity_matterjs_test.go","beyondEnd":2},

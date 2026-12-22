@@ -168,8 +168,8 @@ func (c PeerGoneCause) String() string {
 
 // SetOnPeerGone sets the function called with each peer a close left without
 // a live session, and why. It is called where
-// [Manager.SetReannounceTrigger]'s function is, after it, but not for a PASE
-// session, which has no fabric or peer. A session a newer one supersedes
+// [Manager.SetReannounceTrigger]'s function is, after it; a closed PASE
+// session is not reported here. A session a newer one supersedes
 // leaves that one, so its peer is not gone. The node ends a camera's WebRTC
 // sessions of a lost peer on it (#590 item 2, owner decisions 611, 612). fn
 // may call back into the manager. nil clears it.
