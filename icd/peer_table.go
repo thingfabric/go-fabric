@@ -22,7 +22,7 @@ import (
 
 // ErrUnknownPeer reports a peer the table holds no registration of —
 // matter.js's ImplementationError of FabricIcd.ts:138-144.
-var ErrUnknownPeer = errors.New("icd: ICD peer is not registered with this fabric")
+var ErrUnknownPeer = errors.New("icd: no registration for this ICD peer on the fabric")
 
 // Peer is a registered ICD peer of the controller with its key and the
 // counter state Check-Ins are validated against. Mirrors matter.js
@@ -94,22 +94,19 @@ func NewPeerTable(c clock.Clock, logger *slog.Logger) *PeerTable {
 	}
 }
 
-// OnPeerFed registers fn for the start of a peer's registration
-// ([PeerTable.AddPeer] of an unregistered peer), the moment
-// WakefulnessFor starts returning the peer's wakefulness: a sustained
-// subscription running without one races this signal
+// OnPeerFed registers fn for a new registration. A sustained subscription that
+// began without a wakefulness learns by it that WakefulnessFor has one now
 // (FabricIcd.ts:35-42, peerFed). Observers run in the order they were
-// registered; one that panics is logged and the others still run. It
-// returns the unsubscribe function.
+// registered; one that panics is logged and the others still run. It returns
+// the unsubscribe function.
 func (t *PeerTable) OnPeerFed(fn func(peerNodeID datatype.NodeID)) (unsubscribe func()) {
 	return t.fed.Add(fn)
 }
 
-// AddPeer registers a peer's key and handler. A peer keeps one
-// wakefulness for its lifetime on the fabric, so a repeated registration
-// updates the key and handler and resumes the wakefulness with its
-// history; a new registration resumes it and announces the peer
-// (FabricIcd.ts:66-78).
+// AddPeer registers a peer, or changes the key and handler of a registered
+// one. What is known of the peer's wakefulness is kept in both cases, also
+// from a registration before a [PeerTable.DeletePeer]. Only a new registration
+// is announced ([PeerTable.OnPeerFed]; FabricIcd.ts:66-78).
 func (t *PeerTable) AddPeer(p Peer, handler CheckInHandler) {
 	t.mu.Lock()
 	was := t.peers.Has(p.PeerNodeID)
@@ -126,10 +123,9 @@ func (t *PeerTable) AddPeer(p Peer, handler CheckInHandler) {
 	}
 }
 
-// SetPendingKey sets the key a refresh offers the peer: until confirmed,
-// Check-Ins decrypt under the current key or this one, the peer may have
-// taken it without the confirmation reaching the controller
-// (FabricIcd.ts:86-88, Core §4.22.3.4, §9.16.7.1).
+// SetPendingKey lets the peer use either key while a refresh is under way:
+// whether it took the new one is not known before the confirmation, which can
+// get lost (FabricIcd.ts:86-88, Core §4.22.3.4, §9.16.7.1).
 func (t *PeerTable) SetPendingKey(peerNodeID datatype.NodeID, key []byte) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -141,8 +137,8 @@ func (t *PeerTable) SetPendingKey(peerNodeID datatype.NodeID, key []byte) error 
 	return nil
 }
 
-// RefreshNeeded reports whether the last Check-In accepted under the
-// peer's current key requires a key refresh (FabricIcd.ts:96-99).
+// RefreshNeeded is asked before a refresh starts; a key confirmed in the
+// meantime has a fresh count and answers false (FabricIcd.ts:96-99).
 func (t *PeerTable) RefreshNeeded(peerNodeID datatype.NodeID) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -150,11 +146,11 @@ func (t *PeerTable) RefreshNeeded(peerNodeID datatype.NodeID) bool {
 	return ok && checkin.RefreshNeededAt(e.peer.LastOffset)
 }
 
-// ConfirmKey applies the starting counter a refresh response reported for
-// key: a pending key replaces the current one starting at counterStart; a
-// key a Check-In promoted already keeps its last counter, measured from
-// counterStart, unless that counter lies before counterStart; any other
-// key changes nothing and reports false (FabricIcd.ts:113-136).
+// ConfirmKey takes the peer's answer to a key refresh: from counterStart on,
+// it uses key. The Check-In may have been faster and made the pending key the
+// current one; then only the base of the count moves, and not even that if it
+// would put the last counter in the future. false means that key is neither
+// (FabricIcd.ts:113-136).
 func (t *PeerTable) ConfirmKey(peerNodeID datatype.NodeID, key []byte, counterStart uint32) (bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -203,8 +199,8 @@ func (t *PeerTable) WakefulnessFor(peerNodeID datatype.NodeID) *PeerWakefulness 
 	return t.wakefulness[peerNodeID]
 }
 
-// DeletePeer removes a peer's registration; its wakefulness is suspended
-// until the peer registers again (FabricIcd.ts:159-163).
+// DeletePeer suspends the peer's wakefulness and keeps it, for a registration
+// that comes back (FabricIcd.ts:159-163).
 func (t *PeerTable) DeletePeer(peerNodeID datatype.NodeID) {
 	t.mu.Lock()
 	_, ok := t.peers.Delete(peerNodeID)
@@ -215,8 +211,8 @@ func (t *PeerTable) DeletePeer(peerNodeID datatype.NodeID) {
 	}
 }
 
-// RemovePeer removes a peer that left the fabric, with its wakefulness; a
-// later peer of the same node id starts afresh (FabricIcd.ts:166-170).
+// RemovePeer forgets the node altogether, for one that is off the fabric
+// (FabricIcd.ts:166-170).
 func (t *PeerTable) RemovePeer(peerNodeID datatype.NodeID) {
 	t.mu.Lock()
 	w := t.wakefulness[peerNodeID]
@@ -259,16 +255,14 @@ func (t *PeerTable) Close() {
 	}
 }
 
-// ProcessCheckIn trial-decrypts a Check-In against every registered
-// peer's key and pending key. Under the current key a counter that is not
-// fresh is a replay and dropped; the first Check-In under a pending key
-// proves the peer took it, so the pending key replaces the current one,
-// counting from the last counter accepted under the old key (modulo 2^32),
-// a counter at or past 2^31 from it being an old one. A fresh counter is
-// consumed before the handler runs: lastOffset advances, the peer's
-// wakefulness notes the Check-In with the threshold it carried, and the
-// handler is called. It reports whether a key matched, a dropped replay
-// included; a decryption failure under every key is false.
+// ProcessCheckIn finds the peer a Check-In is from by trying the keys, as
+// nothing in the message names it. A match under the pending key completes a
+// key refresh, for the peer must have the key: it becomes the current one. The
+// counter then has to be new, for a recorded Check-In would open the key as
+// well; after a key change it is compared with the last one under the old key.
+// A replay is dropped, and still reported true, as a key matched. Otherwise
+// the counter is used up, the wakefulness noted and the handler called, in
+// this order.
 //
 // Mirrors matter.js FabricIcd.ts:207-272 (processCheckIn, #decrypt; Core
 // §4.22.4.2). An error that is not a failed decryption — a key that is not
@@ -312,8 +306,8 @@ func (t *PeerTable) ProcessCheckIn(payload []byte) (bool, error) {
 				return true, nil
 			}
 		case cur.PendingKey != nil && bytes.Equal(key, cur.PendingKey):
-			// The ICD counter spans keys: the last counter accepted under
-			// the old key bounds the peer's counter when it took the new one.
+			// One counter serves all keys of a peer, so the old key's last
+			// value is the least the first one under the new key can be.
 			start := cur.CounterStart + cur.LastOffset
 			v = checkin.ValidateCounter(counter, start, 0)
 			if !v.Valid || v.RefreshNeeded {
@@ -324,7 +318,7 @@ func (t *PeerTable) ProcessCheckIn(payload []byte) (bool, error) {
 			t.logger.Info("icd.peer.refreshed_key_checkin", slog.Uint64("node_id", uint64(id)))
 			cur.Key, cur.PendingKey, cur.CounterStart = bytes.Clone(key), nil, start
 		default:
-			// The peer was re-keyed while this payload decrypted.
+			// Neither is the key by now: it was changed in between.
 			t.mu.Unlock()
 			continue
 		}

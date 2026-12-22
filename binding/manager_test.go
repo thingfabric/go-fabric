@@ -34,34 +34,34 @@ func TestDropReasons(t *testing.T) {
 		entry  bindingdef.TargetStruct
 		want   string
 	}{
-		{name: "node and group", entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Group: new(datatype.GroupID(3)), Endpoint: new(datatype.EndpointNumber(1))}, want: "Binding entry must have exactly one of node/group"},
-		{name: "neither node nor group", entry: bindingdef.TargetStruct{FabricIndex: 1, Endpoint: new(datatype.EndpointNumber(1))}, want: "Binding entry must have exactly one of node/group"},
+		{name: "node and group", entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Group: new(datatype.GroupID(3)), Endpoint: new(datatype.EndpointNumber(1))}, want: "Binding entry has both a node and a group, or neither"},
+		{name: "neither node nor group", entry: bindingdef.TargetStruct{FabricIndex: 1, Endpoint: new(datatype.EndpointNumber(1))}, want: "Binding entry has both a node and a group, or neither"},
 		{
 			name: "no client declared", setup: func(h *harness) { h.topo.setClients(1) },
-			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1))}, want: "Ignoring binding entry: endpoint 1 has no client cluster declared",
+			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1))}, want: "Binding entry ignored: endpoint 1 declares no client",
 		},
 		{
 			name:  "no client for the cluster",
-			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(0x0008))}, want: "Ignoring binding entry for cluster LevelControl: endpoint 1 has no client for this cluster declared",
+			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(0x0008))}, want: "Binding entry ignored: no LevelControl client on endpoint 1",
 		},
 		{
 			name:  "no client for an unknown cluster",
-			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(0xFC00))}, want: "Ignoring binding entry for cluster 0xfc00: endpoint 1 has no client for this cluster declared",
+			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(0xFC00))}, want: "Binding entry ignored: no 0xfc00 client on endpoint 1",
 		},
 		{
 			name: "one unbindable client", setup: func(h *harness) { h.topo.setClients(1, 0x0553) },
-			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1))}, want: "Ignoring binding entry for cluster WebRtcTransportProvider: we never use this client through a binding",
+			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1))}, want: "Binding entry ignored: a binding does not direct the WebRtcTransportProvider client",
 		},
 		{
 			name: "unbindable clients", setup: func(h *harness) { h.topo.setClients(1, 0x0553, 0x0554) },
-			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1))}, want: "Ignoring binding entry for clusters WebRtcTransportProvider, WebRtcTransportRequestor: we never use these clients through a binding",
+			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1))}, want: "Binding entry ignored: the clients WebRtcTransportProvider, WebRtcTransportRequestor choose their peers without one",
 		},
 		{name: "group on an unknown fabric", entry: bindingdef.TargetStruct{FabricIndex: 9, Group: new(datatype.GroupID(5))}, want: "Group binding fabric unknown"},
-		{name: "self-binding without endpoint", entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(100))}, want: "Self-binding to non-existent endpoint"},
-		{name: "self-binding to a missing endpoint", entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(100)), Endpoint: new(datatype.EndpointNumber(7))}, want: "Self-binding to non-existent endpoint"},
+		{name: "self-binding without endpoint", entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(100))}, want: "Binding entry names no endpoint of this node"},
+		{name: "self-binding to a missing endpoint", entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(100)), Endpoint: new(datatype.EndpointNumber(7))}, want: "Binding entry names no endpoint of this node"},
 		{
 			name:  "self-binding to a cluster not served",
-			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(100)), Endpoint: new(datatype.EndpointNumber(2)), Cluster: new(datatype.ClusterID(0x0003))}, want: "Self-binding references cluster not installed as server on target endpoint",
+			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(100)), Endpoint: new(datatype.EndpointNumber(2)), Cluster: new(datatype.ClusterID(0x0003))}, want: "Binding entry names a cluster its endpoint of this node does not serve",
 		},
 		{name: "client without endpoint", entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2))}, want: "Client binding entry missing endpoint"},
 		{
@@ -142,7 +142,7 @@ func TestDormantThenWoken(t *testing.T) {
 }
 
 // TestParkedAgainWithoutObserver: an entry that resolves after the last
-// observer left parks again (#emitEstablished, :343-346).
+// observer left parks again (#emitEstablished, BindingManager.ts:343-346).
 func TestParkedAgainWithoutObserver(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -167,7 +167,7 @@ func TestParkedAgainWithoutObserver(t *testing.T) {
 // TestClientEstablishedOnSession: a node entry registers the peer,
 // connects in the background (info "Initiating CASE session for bound
 // peer") and is established once the peer has a session — on its
-// SessionAdded, or at once when it already has one (:569-611).
+// SessionAdded, or at once when it already has one (BindingManager.ts:569-611).
 func TestClientEstablishedOnSession(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -210,7 +210,7 @@ func TestClientEstablishedOnSession(t *testing.T) {
 }
 
 // TestUnregister: an established entry's unregister emits removed
-// (:131-141, :149-189); a pending one's cancels it, so a later session
+// (BindingManager.ts:131-141, :149-189); a pending one's cancels it, so a later session
 // establishes nothing; a dormant one's forgets it.
 func TestUnregister(t *testing.T) {
 	t.Parallel()
@@ -241,10 +241,10 @@ func TestUnregister(t *testing.T) {
 	}
 }
 
-// TestGroupWaitsForKey: a group entry waits until the fabric holds a key
-// for the group (info, :293-300), resolves through the group sender on the
-// key change (:476-525, membership not needed :461-464), and stays when
-// the key goes (:506-509); its unregister emits removed.
+// TestGroupWaitsForKey: a group entry waits while the fabric has no key for it
+// (info, BindingManager.ts:293-300), resolves through the group sender on the
+// key change (:476-525, membership not needed :461-464), and stays when the
+// key goes (:506-509); its unregister emits removed.
 func TestGroupWaitsForKey(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -286,7 +286,7 @@ func TestGroupWaitsForKey(t *testing.T) {
 }
 
 // TestHandlerPanic: a handler's panic is logged with matter.js's reason
-// and not raised; the next handler still runs (:358-366, :180-188).
+// and not raised; the next handler still runs (BindingManager.ts:358-366, :180-188).
 func TestHandlerPanic(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)

@@ -43,17 +43,13 @@ type GroupMessageEvent struct {
 	// else the id of an unobfuscated wire header.
 	HeaderGroupID    datatype.GroupID
 	HasHeaderGroupID bool
-	// HeaderGroupFabricIndex is the fabric whose candidate key
-	// authenticated HeaderGroupID, so it owns the id; 0 for an id from a
-	// plain header. Mirrors matter.js GroupMessageRejection.Group
-	// .fabricIndex (packages/protocol/src/session/GroupSession.ts:58-65 at
-	// effbe2151).
+	// HeaderGroupFabricIndex is [DecodeError].GroupFabricIndex
+	// (GroupMessageRejection.Group.fabricIndex,
+	// packages/protocol/src/session/GroupSession.ts:58-66 at effbe2151).
 	HeaderGroupFabricIndex datatype.FabricIndex
-	// CandidateFabrics are, for a rejected message, the fabrics with at
-	// least one candidate key — a key with the message's session id whose
-	// key set GroupKeyMap maps to a group. Mirrors matter.js
-	// GroupMessageRejection.candidateFabrics (GroupSession.ts:43-47 at
-	// effbe2151).
+	// CandidateFabrics is [DecodeError].CandidateFabrics, for a rejected
+	// message (GroupMessageRejection.candidateFabrics, GroupSession.ts:43-47
+	// at effbe2151).
 	CandidateFabrics []datatype.FabricIndex
 	// SourceIP is the sender's address, when known.
 	SourceIP net.IP
@@ -70,11 +66,10 @@ type GroupMessageEvent struct {
 	AccessAllowed *bool
 }
 
-// ResultFor is the GroupcastTestResultEnum value the event is reported
-// with on fabricIndex. For a rejected message (FabricIndex 0) it is
-// FailedAuth when a key of fabricIndex was a candidate, NoAvailableKey
-// otherwise; for any other event it is Result. Mirrors matter.js
-// GroupMessageRejection.resultFor (packages/protocol/src/session/
+// ResultFor is what the Groupcast testing report on fabricIndex says of the
+// event. Only a rejected message differs by fabric: one of the fabric's own
+// keys was tried in vain, FailedAuth, or it had none, NoAvailableKey. Mirrors
+// matter.js GroupMessageRejection.resultFor (packages/protocol/src/session/
 // GroupSession.ts:74-81 at effbe2151).
 func (ev GroupMessageEvent) ResultFor(fabricIndex datatype.FabricIndex) uint8 {
 	if ev.FabricIndex != 0 {

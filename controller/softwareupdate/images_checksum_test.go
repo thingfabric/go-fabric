@@ -238,7 +238,7 @@ func TestImagesTakeTheLedgerPathUnlessHostSupplied(t *testing.T) {
 		if _, err := imgs.DownloadUpdate(ctx, info, true); !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), "states no checksum") {
 			t.Fatalf("Source %q, no checksum: %v; want the checksum required", source, err)
 		}
-		if _, err := imgs.DownloadUpdate(ctx, withChecksum(info, img), true); !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), `"http:"`) {
+		if _, err := imgs.DownloadUpdate(ctx, withChecksum(info, img), true); !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), `the scheme "http"`) {
 			t.Fatalf("Source %q, an http URL: %v; want the ledger's https rule", source, err)
 		}
 	}

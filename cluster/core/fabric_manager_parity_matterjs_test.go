@@ -107,14 +107,14 @@ func (r *fabricManagerReplaceable) operationalKey(t *testing.T) []byte {
 }
 
 // replace sends UpdateNOC with a NOC of the same root for nodeID.
-func (r *fabricManagerReplaceable) replace(t *testing.T, signer *ecdsa.PrivateKey, nodeID datatype.NodeID) core.NOCResponse {
+func (r *fabricManagerReplaceable) replace(t *testing.T, signer *ecdsa.PrivateKey, nodeID datatype.NodeID) nocResult {
 	t.Helper()
 	noc := mintUpdateNOC(r.fabCtx, t, r.oc, signer, testDefaultFabricID, nodeID)
 	resp, err := r.oc.MatterInvoke(r.fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: noc})
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
-	return resp.(core.NOCResponse)
+	return nocAnswer(resp)
 }
 
 // groupState is what the replaced listener reads (FabricManagerTest.ts:107-113).

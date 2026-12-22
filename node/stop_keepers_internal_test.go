@@ -99,9 +99,7 @@ func TestReopenPendingAtStopArmsNoWindow(t *testing.T) {
 	adv.onLateClose = func() {
 		// The fail-safe ends and the reopen's next poll comes due while
 		// the node is between br.Stop and the end of its lifetime.
-		if err := gc.ArmFailSafeFor(ctx, 0, 0); err != nil {
-			t.Error(err)
-		}
+		gc.ExpireFailSafe(ctx)
 		fake.Advance(reopenPollInterval)
 		for n.reopenPending.Load() {
 			if ctx.Err() != nil {

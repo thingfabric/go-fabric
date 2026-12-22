@@ -59,8 +59,8 @@ event's sender side beyond EnableSenderTesting's state (GC:405-431).
   `ff35:0040:fd<fabricId>:00<groupId>`, G:98-116 — Go has it), the UDP
   interface for it (none → error, :143-148), channel to port 5540
   (:150-153), privacy key = `MessagePrivacy.deriveKey(operationalGroupKey)`
-  (:160); `usePrivacy` always true (:171-179: "the Security Flags SHALL
-  have the P Flag set"); `supportsMRP = false`, long-lived (:74-75).
+  (:160); `usePrivacy` always true (:171-179, Matter's rule for a
+  group message); `supportsMRP = false`, long-lived (:74-75).
 - **Header** (ME:706-732): sessionType Group, `sessionId` = the group
   session id, `messageId` from the session's counter, `destGroupId`,
   `sourceNodeId` = **our** node id on the fabric, P flag set, no
@@ -75,7 +75,7 @@ event's sender side beyond EnableSenderTesting's state (GC:405-431).
 - **Counter** (SM:192, :199, :981-1000): one node-global persisted group
   data counter, key `groupDataCounter`, reserve 1000, seeded above any
   legacy per-key maximum on first run (MS:15, :47, :71), rolls over to 0
-  like CHIP with a Warn near rollover (spec §4.6.4), never throws.
+  like CHIP with a Warn near rollover (spec §4.6.1.3), never throws.
 - **Peer side** (PEP:75, :98-102; `Peer.ts:418-419`): a group address
   takes no CASE; the exchange is created on the group session. CGI:
   read, subscribe and timed requests are refused; `suppressResponse` is

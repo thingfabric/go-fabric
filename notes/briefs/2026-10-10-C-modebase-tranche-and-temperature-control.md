@@ -59,7 +59,7 @@ OTCCM and TCTL certification families run.
   step from MinTemperature is CONSTRAINT_ERROR; a TargetTemperatureLevel
   not below the list length is CONSTRAINT_ERROR; the field the feature does
   not have is INVALID_COMMAND. Cite "Matter Application Cluster
-  Specification 1.6.1 §8.8 TemperatureControl" in the comment, since
+  Specification 1.6.1 §8.2 TemperatureControl" in the comment, since
   matter.js has no server logic to mirror; the owner records the
   `BD-…-RulesInServer` entry.
 - Refrigerator (0x0070 rev 3, `parity/schema.json`): Identify O, Descriptor

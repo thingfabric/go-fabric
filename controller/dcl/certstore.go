@@ -34,10 +34,9 @@ const DefaultUpdateInterval = 24 * time.Hour
 // matter.js DclCertificateService.Options (DclCertificateService.ts:
 // 2016-2071) this port has.
 type CertificateOptions struct {
-	// Client asks the production ledger. nil is matter.js's offline
-	// (DclCertificateService.ts:2178-2187): the store asks nobody for updates,
-	// CRLs or missing certificates and holds what Store and AddCertificate
-	// gave it.
+	// Client asks the production ledger. With nil the store works from Store
+	// and AddCertificate alone, which is matter.js's offline
+	// (DclCertificateService.ts:2178-2187).
 	Client *dcl.Client
 	// TestClient asks the test-net ledger when FetchTestCertificates is
 	// set; nil is Client's settings against [dcl.TestNetURL] (DclConfig.test).
@@ -52,7 +51,7 @@ type CertificateOptions struct {
 	// FetchGitHubCertificates also fetches connectedhomeip's development PAAs
 	// and CD signers from GitHub, with FetchTestCertificates. Off by default —
 	// matter.js turns it on with fetchTestCertificates
-	// (DclCertificateService.ts:1110-1119); this module asks no third party
+	// (DclCertificateService.ts:1103-1119); this module asks no third party
 	// unless told to.
 	FetchGitHubCertificates bool
 	// GitHub is the development-certificate repository; the zero value is
@@ -306,9 +305,8 @@ func (s *CertificateStore) AcceptsTestCertificates() bool {
 	return s.opts.FetchTestCertificates
 }
 
-// isRelevant is #isRelevant (DclCertificateService.ts:395-402): a production
-// certificate or a CD signer always, a test PAA when test certificates are
-// considered.
+// isRelevant is #isRelevant (DclCertificateService.ts:395-402). The only
+// certificate it can leave out is a test PAA.
 func (s *CertificateStore) isRelevant(m CertificateMetadata, considerTest bool) bool {
 	return m.kind() != KindPAA || m.IsProduction || considerTest
 }
@@ -432,10 +430,10 @@ func (s *CertificateStore) CertificatePEM(skid string, o GetCertificateOptions) 
 }
 
 // CertificateDER is the certificate's DER, [ErrCertificateNotFound] as
-// [CertificateStore.CertificatePEM]. A stored certificate that no longer
-// parses is re-fetched once from the ledger; if that fails the stored
-// bytes are returned for the caller's validation to reject. Mirrors
-// matter.js packages/protocol/src/dcl/DclCertificateService.ts:449-480
+// [CertificateStore.CertificatePEM]. For a stored entry that is damaged the
+// ledger is asked once more; without a better answer the caller gets the
+// damaged bytes and its own validation fails.
+// Mirrors matter.js packages/protocol/src/dcl/DclCertificateService.ts:449-480
 // (getCertificateAsDer).
 func (s *CertificateStore) CertificateDER(ctx context.Context, skid string, o GetCertificateOptions) ([]byte, error) {
 	e, err := s.healed(ctx, normalizeKeyID(skid), o)
@@ -650,9 +648,8 @@ func (s *CertificateStore) CDSigner(ctx context.Context, skid []byte) (*ecdsa.Pu
 			s.log.DebugContext(lctx, "dcl.certificates.cd_signer_unverified", slog.String("skid", id), slog.String("source", "DCL"), slog.Any("err", err))
 			continue
 		}
-		// Only a CD signer makes room, one the store could not verify; a PAA
-		// with this key identifier is kept (DclCertificateService.ts:962-966
-		// at effbe2151).
+		// A PAA is not replaced (DclCertificateService.ts:962-966 at
+		// effbe2151).
 		if !stored || e.kind() == KindCDSigner {
 			// The store write outlives the lookup's cancel: it is bounded
 			// by the Store, and a verified signer is worth keeping.
@@ -683,12 +680,11 @@ func (s *CertificateStore) putCDSigner(ctx context.Context, id string, der []byt
 	s.log.InfoContext(ctx, "dcl.certificates.added", slog.String("kind", string(KindCDSigner)), slog.String("skid", id), slog.Bool("production", true))
 }
 
-// AddCertificate stores a trusted certificate the caller has, a PAA or a CD
-// signer — matter.js addCertificate (dcl/DclCertificateService.ts:822-859 at
-// effbe2151). It reports false when a certificate with the same key identifier
-// is stored already (the store is then unchanged). As a CD signer it takes the
-// Matter test CD signer's certificate and those
-// attestation.VerifyCDSignerCertificate accepts: no other key signs CDs.
+// AddCertificate is the way to trust a certificate no ledger serves
+// (addCertificate, dcl/DclCertificateService.ts:822-859 at effbe2151); false
+// means the key identifier was known. A CD signer must pass
+// attestation.VerifyCDSignerCertificate or be the Matter test one, as every
+// signature it makes is believed.
 func (s *CertificateStore) AddCertificate(ctx context.Context, der []byte, kind Kind, production bool) (bool, error) {
 	c, err := parseTrustStoreCertificate(der, kind)
 	if err != nil {
@@ -1022,8 +1018,8 @@ func (s *CertificateStore) fetchAndStoreCertificate(ctx context.Context, client 
 	return stored
 }
 
-// parseAndCheckSkid is #parseAndCheckSkid (DclCertificateService.ts:507-531):
-// the DER parses as kind and its own key identifier is the one stated for it.
+// parseAndCheckSkid is #parseAndCheckSkid (DclCertificateService.ts:507-531).
+// It keeps a certificate from being filed under a key identifier not its own.
 func (s *CertificateStore) parseAndCheckSkid(der []byte, kind Kind, statedSkid, source string) bool {
 	c, err := parseTrustStoreCertificate(der, kind)
 	if err != nil {
@@ -1053,9 +1049,9 @@ func (s *CertificateStore) hasTestCertificatesOfKind(kind Kind) bool {
 }
 
 // logGitHubFetchFailure is #logGithubFetchFailure
-// (DclCertificateService.ts:1275-1282): a rate limit flags the rest of the
-// update to skip GitHub and is debug-worthy only when test certificates of the
-// kind are held already.
+// (DclCertificateService.ts:1275-1282). It also sets githubRateLimited. An
+// operator need not know of a rate limit while the store has test certificates
+// of the kind.
 func (s *CertificateStore) logGitHubFetchFailure(ctx context.Context, message string, err error, kind Kind) {
 	var he *gitHubHTTPError
 	rateLimited := errors.As(err, &he) && he.isRateLimit()

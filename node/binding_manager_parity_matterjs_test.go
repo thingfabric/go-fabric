@@ -389,7 +389,7 @@ func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 		entry := b.selfBinding(b.eps[0])
 		entry.Cluster = new(datatype.ClusterID(0x0006))
 		b.writeBinding(t, 0, entry)
-		b.waitReason(t, slog.LevelWarn, "Self-binding references cluster not installed as server on target endpoint")
+		b.waitReason(t, slog.LevelWarn, "Binding entry names a cluster its endpoint of this node does not serve")
 		if got := h.takeEstablished(); len(got) != 0 {
 			t.Fatalf("established %+v", got)
 		}
@@ -418,7 +418,7 @@ func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 		b := newBQSwitch(t, bqOptions{})
 		h := observeBindings(b.dev.Node().Bindings())
 		b.writeBinding(t, 0, bindingdef.TargetStruct{Group: new(datatype.GroupID(46))})
-		b.waitReason(t, slog.LevelInfo, "Group binding waits for the fabric to hold a key for the group")
+		b.waitReason(t, slog.LevelInfo, "Binding entry waits for a key of its group")
 		if got := h.takeEstablished(); len(got) != 0 {
 			t.Fatalf("established %+v before the key", got)
 		}
@@ -441,7 +441,7 @@ func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 		b := newBQSwitch(t, bqOptions{})
 		h := observeBindings(b.dev.Node().Bindings())
 		b.writeBinding(t, 0, bindingdef.TargetStruct{Group: new(datatype.GroupID(45))})
-		b.waitReason(t, slog.LevelInfo, "Group binding waits for the fabric to hold a key for the group")
+		b.waitReason(t, slog.LevelInfo, "Binding entry waits for a key of its group")
 		replace(t, b)
 		res, err := fabrictest.Invoke(parityCtx(t), b.pair, 0, spec.CustomRequest{Cluster: 0x003F, Command: 0x00, Fields: keySetWrite{id: bqKeySet}})
 		if err != nil || res.Status != contract.StatusSuccess {

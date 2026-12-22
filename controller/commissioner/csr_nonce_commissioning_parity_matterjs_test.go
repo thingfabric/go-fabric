@@ -252,7 +252,7 @@ func TestClientAttestationBasicInformationVendorIDParity(t *testing.T) {
 		d := newAttestingDevice(t)
 		f := attestingFlow(t, d, policy)
 		f.data.vendorID = new(datatype.VendorID(0xFFF2))
-		f.c.ctx.Attestation = store
+		f.c.cfg.Attestation = store
 		_, err := f.deviceAttestation(context.Background())
 		return f, d, err
 	}

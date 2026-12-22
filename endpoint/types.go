@@ -181,8 +181,8 @@ type Endpoint struct {
 	// this endpoint (Core § 9.2.6), as declared ("PhysicalInputs",
 	// "LanguageLocale"): what describes the product rather than the
 	// topology, so [ValidateDeviceTypes] cannot derive it. Stating one
-	// makes it true, which can make a requirement mandatory; a name that
-	// names no condition in the endpoint's scope is reported. Carried from
+	// makes it true, which can make a requirement mandatory; a name unknown in
+	// the endpoint's scope is reported. Carried from
 	// [Spec.DeviceConditions], and on the root from
 	// [Config.RootDeviceConditions]. Mirrors matter.js
 	// Endpoint.Options.deviceConditions.
@@ -928,9 +928,8 @@ func (e *Endpoint) IsBare() bool {
 // bridged endpoint.
 func (e *Endpoint) IsAggregator() bool { return e.Aggregator }
 
-// Topology is the assembled output: an ordered list of endpoints
-// and the bridge metadata used to populate the BasicInformation
-// cluster on the root endpoint.
+// Topology is the assembled output: an ordered list of endpoints, and the
+// bridge metadata for the root endpoint's BasicInformation.
 type Topology struct {
 	// Endpoints is the assembled list. Index 0 is always the root
 	// bridge endpoint; the rest are bridged endpoints sorted by

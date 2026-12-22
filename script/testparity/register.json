@@ -3383,12 +3383,12 @@
         {
           "it": "announces the clear once when a decommission waits behind an unregister() commit",
           "class": "js-runtime-only",
-          "reason": "matter.js's transaction model: :1737-1769, the decommission's reaction waiting for the ICD state the unregister() commit holds"
+          "reason": "matter.js's transaction model: :1737-1769, the decommission's reaction waiting for ICD state locked by the unregister() commit"
         },
         {
           "it": "announces registered, then unregistered, when a decommission waits behind the register commit",
           "class": "js-runtime-only",
-          "reason": "matter.js's transaction model: :1771-1801, the decommission's reaction waiting for the ICD state the register commit holds"
+          "reason": "matter.js's transaction model: :1771-1801, the decommission's reaction waiting for ICD state locked by the register commit"
         },
         {
           "it": "logs an error when the stored registration cannot be refreshed",
@@ -3865,7 +3865,7 @@
         {
           "it": "sends nothing more for a property that waits while another one still moves",
           "class": "by-design",
-          "reason": "by_design BD-Matter-Transitions-NoFeedbackWait: a Transitions subclass whose applyUpdates leaves the state to hardware feedback; the Go engine has no feedback wait, a reached target ends after its step (cluster/transition/transition.go:53-59)."
+          "reason": "by_design BD-Matter-Transitions-NoFeedbackWait: a Transitions subclass that lets the hardware report the state; the Go engine has no feedback wait, a reached target ends after its step (cluster/transition/transition.go:53-59)."
         },
         {
           "it": "reports a remaining time of zero when the last moving transition ends while a short one waits",
@@ -4807,7 +4807,7 @@
       "go": [
         "cluster/thermo:TestParityMatterJS_PresetsConfigurationTest"
       ],
-      "reason": "The remote case runs over the wire on a commissioned fabrictest pair, the local ones on a fabrictest device with SetPresets inside Device.Act; a behavior type's defaults and an endpoint's options are one ThermostatConfig.Presets in Go. Pin lift b25ed960 (#4467): a start with more stored presets than NumberOfPresets raises the limit, ported (P1-E). Pin lift effbe2151: bodies changed, no case added or removed.",
+      "reason": "The remote case runs over the wire on a commissioned fabrictest pair, the local ones on a fabrictest device with SetPresets inside Device.Act; ThermostatConfig.Presets is both, the behavior's defaults and the endpoint's options, in Go. Pin lift b25ed960 (#4467): a start with more stored presets than NumberOfPresets raises the limit, ported (P1-E). Pin lift effbe2151: bodies changed, no case added or removed.",
       "snapshotSha": "fac0229f080b6b028028b698f1b9073e7eb60e7a",
       "left": [
         {
@@ -5617,7 +5617,7 @@
         {
           "it": "validates no node scope for an endpoint in none",
           "class": "by-design",
-          "reason": "BD-Matter-DeviceTypeValidationPerTopology: the Go validator judges the whole topology in one pass and has no per-scope entry point (validateNodeScope); an endpoint in no node scope is unjudged, held by does not judge an endpoint in no node scope"
+          "reason": "BD-Matter-DeviceTypeValidationPerTopology: the Go validator judges the whole topology in one pass and has no per-scope entry point (validateNodeScope); an endpoint outside every node scope is unjudged, held by does not judge an endpoint in no node scope"
         }
       ],
       "reason": "The service's logging, recording, refusal and Root-assertion flag (#4746) over the Go DeviceTypeValidator; the environment-variable mode, the per-call refuse option and the per-scope entry point are by design (BD-Matter-DeviceTypeValidationPerTopology).",
@@ -6061,7 +6061,7 @@
           "reason": "endpoint.require placeholders and hand-built peer structures"
         }
       ],
-      "reason": "How the client builds a bridge peer's tree: a composed device's parts below it on a real bridge (fabrictest), and on Descriptor reports applied to the image (Node.apply) — the claims kept across two interactions, the root omitting an endpoint, lists that change, an aggregator below an aggregator, bridged devices of several endpoints, the claimant ranking and the several-parents warning (controller/client:TestClientBridgeStructure*; fix: the claimant naming the fewest other claimants, then the shorter list, then the lower number owns a part whatever the arrival order, an endpoint the root no longer names is not waited for and not warned about, ClientStructure.ts:1436-1599 at db021da0). Missing: a sensor added to a composed device at run time and deleted again (device.Device has no part removal), and the real nested-aggregator device (the Go node serves one Aggregator at endpoint 1; the fed case covers the client's placement). Pin lift b25ed960 (097e5a8da, P2-C): placement from the current lists. An endpoint is on the node when the root's PartsList, or that of an endpoint on the node, names it once it reported; only endpoints that were on the node are erased; the root is ignored in other lists; one warning for an incomplete root list. Describe 'a peer whose root names only its aggregator' is ported on the pair device (root + OnOffLight on endpoint 1, pairPeer); devices reported before the root names their aggregator are admitted by decision 342.",
+      "reason": "How the client builds a bridge peer's tree: a composed device's parts below it on a real bridge (fabrictest), and on Descriptor reports applied to the image (Node.apply) — the claims kept across two interactions, the root omitting an endpoint, lists that change, an aggregator below an aggregator, bridged devices of several endpoints, the claimant ranking and the several-parents warning (controller/client:TestClientBridgeStructure*; fix: the claimant naming the fewest other claimants, then the shorter list, then the lower number owns a part whatever the arrival order, an endpoint the root no longer names is not waited for and not warned about, ClientStructure.ts:1436-1599 at db021da0). Missing: a sensor added to a composed device at run time and deleted again (device.Device has no part removal), and the real nested-aggregator device (the Go node serves one Aggregator at endpoint 1; the fed case covers the client's placement). Pin lift b25ed960 (097e5a8da, P2-C): placement from the current lists. An endpoint is on the node when the root's PartsList, or another endpoint's that is on the node, has it once it reported; only endpoints that were on the node are erased; the root is ignored in other lists; one warning for an incomplete root list. Describe 'a peer whose root names only its aggregator' is ported on the pair device (root + OnOffLight on endpoint 1, pairPeer); devices reported before the root names their aggregator are admitted by decision 342.",
       "snapshotSha": "aa02f0a0c940e11ad3d153b739b1b1c7146bfdf7"
     },
     {
@@ -7752,7 +7752,7 @@
         "controller/client:TestPeersLoadFailureParity",
         "controller/client:TestPeersLoadFailureByAddressParity"
       ],
-      "reason": "A stored node whose peer names a fabric the controller does not have is kept, unavailable with the cause (client.Node.LoadError, ErrLoadFailed wrapping peer.ErrNoFabric; Start refuses with it), the warning logged once; the fabric's other node loads and is the one commissioned node (fix: Peers.ts:144-161 at 862ad75f). The stored data stays until the node is erased. matter.js's EndpointBehaviorsError wrapper and the unhandled-rejection check have no Go shape: the cause is the error chain. A node that failed to load is found by the peer address stored in its record, the field read on its own as ClientNode.peerAddress reads storage, and the nodes after it by theirs (controller/client:TestPeersLoadFailureByAddressParity; #4833, P1-D); client.Node.PeerAddress() of such a node answers that stored address while IsCommissioned stays false (P2b-K, decision 314), and a fabric operation on it is refused with its load error, the node and its store kept (decision 357; controller/client:TestCompleteCommissioningOnNodeThatFailedToLoad, TestDecommissionOfNodeThatFailedToLoad).",
+      "reason": "A stored node with a peer of a fabric unknown to the controller is kept, unavailable with the cause (client.Node.LoadError, ErrLoadFailed wrapping peer.ErrNoFabric; Start refuses with it), the warning logged once; the fabric's other node loads and is the one commissioned node (fix: Peers.ts:144-161 at 862ad75f). The stored data stays until the node is erased. matter.js's EndpointBehaviorsError wrapper and the unhandled-rejection check have no Go shape: the cause is the error chain. A node that failed to load is found by the peer address stored in its record, the field read on its own as ClientNode.peerAddress reads storage, and the nodes after it by theirs (controller/client:TestPeersLoadFailureByAddressParity; #4833, P1-D); client.Node.PeerAddress() of such a node answers that stored address while IsCommissioned stays false (P2b-K, decision 314), and a fabric operation on it is refused with its load error, the node and its store kept (decision 357; controller/client:TestCompleteCommissioningOnNodeThatFailedToLoad, TestDecommissionOfNodeThatFailedToLoad).",
       "snapshotSha": "2fe273483c118756e6c91e220a2139780ff52553"
     },
     {
@@ -7944,7 +7944,7 @@
       "path": "packages/nodejs-ble/test/ScanControlTest.ts",
       "status": "excluded",
       "class": "js-runtime-only",
-      "reason": "ScanControl keeps noble's radio scan where BleScanner wants it, one radio call at a time (ScanControl.ts:24-30): the platform's scan arbitration behind the ble.Central seam (StartScanning, StopScanning), which ble/bluez and ble/esphome implement on their own stacks.",
+      "reason": "ScanControl keeps noble's radio scan in the state BleScanner asks for, its calls in sequence (ScanControl.ts:24-30): the platform's scan arbitration behind the ble.Central seam (StartScanning, StopScanning), which ble/bluez and ble/esphome implement on their own stacks.",
       "snapshotSha": "82e28dddce1c6e61a7c8f2d09316041efc0655e0"
     },
     {
@@ -9231,7 +9231,7 @@
         "leaves no update timer running when closed during the startup fetch",
         "fetches GitHub certs by default when test certs enabled"
       ],
-      "reason": "Every other it case is ported through CertificateStore over a MockFetch-like RoundTripper with the CHIP test PAAs and CD signer; missing: OpenCertificateStore returns no handle before its startup update ends, so nothing can close it during that fetch; GitHub stays opt-in (by_design BD-Matter-DCL-OptIn). Pin lift wave P2 (#431): lookupCdSigner, addCertificate as CD signer and getOrFetchCdSigner on CertificateStore.CDSigner and AddCertificate (TestDclCertificateServiceLookupCdSigner, TestCertificateStoreCDSigner), the seed cases on controller/dcl/snapshot (a seeded certificate counts only if it verifies; TestDclCertificateServiceSeed, TestLoad); the CSA-issued signer that is not built in is CSA key 001 under another key identifier with the store's verification seam standing in for the root, as matter.js's test stands in the crypto.",
+      "reason": "Every other it case is ported through CertificateStore over a MockFetch-like RoundTripper with the CHIP test PAAs and CD signer; missing: OpenCertificateStore returns no handle before its startup update ends, so nothing can close it during that fetch; GitHub stays opt-in (by_design BD-Matter-DCL-OptIn). Pin lift wave P2 (#431): lookupCdSigner, addCertificate as CD signer and getOrFetchCdSigner on CertificateStore.CDSigner and AddCertificate (TestDclCertificateServiceLookupCdSigner, TestCertificateStoreCDSigner), the seed cases on controller/dcl/snapshot (a seed is used after its verification alone; TestDclCertificateServiceSeed, TestLoad); the CSA-issued signer that is not built in is CSA key 001 under another key identifier with the store's verification seam standing in for the root, as matter.js's test stands in the crypto.",
       "snapshotSha": "cdf9d0f4d2c28e9853db94c980e0408120d0ad97",
       "left": [
         {
@@ -10278,7 +10278,7 @@
           "reason": "the case monkeypatches MessageCodec.decodePayload to throw an InternalError; groups/decode.go treats any UnmarshalProtocolHeader error, a data error only, as a failed candidate"
         }
       ],
-      "reason": "Peer loss sparing the failing exchange and its suppression, a duplicate as peer activity and the release of unadopted inbound unsecured sessions are ported against the controller Manager. Pin lift b25ed960: the standalone ack of a message no exchange takes carries the inverse of its I flag (#4933; the controller Manager and the bridge's ack pump); peer loss sparing a session registered after the failing exchange (#4882, P1-A). Certification wave U6: the clock stepped back (clocktest StepWall), the exchange limit and its least-recently-active eviction, exchange-id allocation over all 65536 ids, unsecured exchanges kept apart and closed (also when the ack send fails), the debug-level drops of the controller Manager, and on the device the group path — decode failures per key set and group, replay state per source, MIC and AES-CCM bounds, privacy with extensions (groups.Manager) and the source address and unsupported protocol per datagram (bridge). Missing: group exchange objects (none on either side), the shutdown cause of a close (ErrSessionClosed), ICD wakefulness on an unaccepted message (icd PeerTable.NotePeerActive has no caller), the UDP oversize log, the once-per-session authentication notice, non-peer group errors at error level. Certification wave U4 (U6 findings): a group data message with the R or A flag dropped unreported before its counter (groups Decode, bridge receive path), a malformed plain group header dropped unreported before any key (message.CheckFixedHeader), and a group Sender and the received LocalNodeID following the fabric's node id after an UpdateNOC (groups Sender, node fabricUpdated).",
+      "reason": "Peer loss sparing the failing exchange and its suppression, a duplicate as peer activity and the release of unadopted inbound unsecured sessions are ported against the controller Manager. Pin lift b25ed960: the standalone ack of a message no exchange takes carries the inverse of its I flag (#4933; the controller Manager and the bridge's ack pump); peer loss sparing a session registered after the failing exchange (#4882, P1-A). Certification wave U6: the clock stepped back (clocktest StepWall), the exchange limit and its least-recently-active eviction, exchange-id allocation over all 65536 ids, unsecured exchanges kept apart and closed (also when the ack send fails), the debug-level drops of the controller Manager, and on the device the group path — decode failures per key set and group, replay state per source, MIC and AES-CCM bounds, privacy with extensions (groups.Manager) and the source address and unsupported protocol per datagram (bridge). Missing: group exchange objects (none on either side), the shutdown cause of a close (ErrSessionClosed), ICD wakefulness on an unaccepted message (icd PeerTable.NotePeerActive has no caller), the UDP oversize log, the once-per-session authentication notice, non-peer group errors at error level. Certification wave U4 (U6 findings): an R or A flag on a group data message: dropped unreported before its counter (groups Decode, bridge receive path), a malformed plain group header dropped unreported before any key (message.CheckFixedHeader), and a group Sender and the received LocalNodeID following the fabric's node id after an UpdateNOC (groups Sender, node fabricUpdated).",
       "snapshotSha": "cdd62acd976ece63628644c7ce7b5445458b317f"
     },
     {
@@ -10523,7 +10523,7 @@
           "reason": "the session set a matter.js Fabric object holds (hasSessionForPeer, #4930); a Go fabric is a store row and holds no session set"
         }
       ],
-      "reason": "The paths-per-invoke fallback, decrypt and encrypt against the pinned vectors and the group-session cases (header-derived nonce, both round trips with the failure of an unmapped key set, the describe \"GroupKeyMap check\" in groups:TestSecureSessionGroupKeyMapCheck, the send address, the cached-session key, the privacy flag) are ported; of that describe the two cases on an authenticated payload that does not parse, the two on an error that escapes the candidate loop and the privacy message with message extensions are not — groups.Decode does not parse the payload (the bridge does, after it) and takes no injected crypto; Go sessions own no subscriptions and the peer-loss hook carries no exchange, and a cached groups.Sender keeps the node id it was created with across an UpdateNOC (register candidate).",
+      "reason": "The paths-per-invoke fallback, decrypt and encrypt against the pinned vectors and the group-session cases (header-derived nonce, both round trips with the failure of an unmapped key set, the describe \"GroupKeyMap check\" in groups:TestSecureSessionGroupKeyMapCheck, the send address, the cached-session key, the privacy flag) are ported; of that describe the two cases on a payload that authenticates and is malformed, the two on an error that escapes the candidate loop and the privacy message with message extensions are not — groups.Decode does not parse the payload (the bridge does, after it) and takes no injected crypto; Go sessions own no subscriptions and the peer-loss hook carries no exchange, and a cached groups.Sender keeps the node id it was created with across an UpdateNOC (register candidate).",
       "snapshotSha": "9532ed4c74542694066cb3bbe83cc1fb67de9e92"
     },
     {

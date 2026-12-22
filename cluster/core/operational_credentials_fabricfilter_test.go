@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -61,7 +63,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		if !ok {
 			t.Fatal("MatterReadFiltered(Fabrics): ok=false")
 		}
-		fabrics, ok := v.([]core.FabricDescriptorStruct)
+		fabrics, ok := v.([]opcredsdef.FabricDescriptorStruct)
 		if !ok {
 			t.Fatalf("expected []FabricDescriptorStruct, got %T", v)
 		}
@@ -83,7 +85,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		if !ok {
 			t.Fatal("MatterReadFiltered(Fabrics) unfiltered: ok=false")
 		}
-		fabrics, ok := v.([]core.FabricDescriptorStruct)
+		fabrics, ok := v.([]opcredsdef.FabricDescriptorStruct)
 		if !ok {
 			t.Fatalf("expected []FabricDescriptorStruct, got %T", v)
 		}
@@ -103,7 +105,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		if !ok {
 			t.Fatal("MatterReadFiltered(Fabrics) pase: ok=false")
 		}
-		fabrics, ok := v.([]core.FabricDescriptorStruct)
+		fabrics, ok := v.([]opcredsdef.FabricDescriptorStruct)
 		if !ok {
 			t.Fatalf("expected []FabricDescriptorStruct, got %T", v)
 		}
@@ -122,7 +124,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		if !ok {
 			t.Fatal("MatterReadFiltered(Fabrics) pase unfiltered: ok=false")
 		}
-		fabrics, ok := v.([]core.FabricDescriptorStruct)
+		fabrics, ok := v.([]opcredsdef.FabricDescriptorStruct)
 		if !ok {
 			t.Fatalf("expected []FabricDescriptorStruct, got %T", v)
 		}

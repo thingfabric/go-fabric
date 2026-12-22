@@ -36,9 +36,8 @@ const (
 	globalClusterRevision      datatype.AttributeID = 0xFFFD
 )
 
-// BasicInformation ConfigurationVersion (endpoint 0, cluster 0x28,
-// attribute 0x18), the version a WildcardFilterConfigurationVersion is
-// judged against.
+// The path of the version a WildcardFilterConfigurationVersion is judged
+// against: ConfigurationVersion on the root endpoint.
 const (
 	basicInformationCluster           datatype.ClusterID   = 0x0028
 	basicInfoConfigurationVersionAttr datatype.AttributeID = 0x0018

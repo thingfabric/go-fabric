@@ -31,8 +31,8 @@ import (
 // accepts TCP on the Matter port (examples/reference-bridge/main.go,
 // tcp.go), so no daemonArgs —, the Go controller the TH, built with
 // TCP.Outgoing and TCP preferred (controller.TCPConfig,
-// Config.TransportPreference), as matter.js's controller prefers TCP for
-// every session once asked (:56-62). matter.js reads the DUT's log for the
+// Config.TransportPreference), as matter.js's is for these cases
+// (tc-sc-8-support.ts:56-62). matter.js reads the DUT's log for the
 // session's TCP tag; here a step's evidence is the TH's own sessions
 // (peer.Peer.Sessions: the transport, the payload limit, the peer's
 // session id) and the daemon's log of the session — its CASE session
@@ -61,7 +61,7 @@ var (
 // payload above it could not have crossed an MRP session.
 const largePayloadFloor = 1280
 
-// tcpFacts are TcpSessionFacts (:501-505): the TH's session over TCP, the
+// tcpFacts are TcpSessionFacts (tc-sc-8-support.ts:496-500): the TH's session over TCP, the
 // daemon's id for it, and the connection the daemon served it on.
 type tcpFacts struct {
 	thSession     datatype.SessionID
@@ -83,7 +83,7 @@ var (
 	reOnTCP       = regexp.MustCompile(`src="(tcp://\S+) \(inbound\)"`)
 )
 
-// sessions is heldSessions (:542-544): the TH's live sessions with the
+// sessions is heldSessions (tc-sc-8-support.ts:537-539): the TH's live sessions with the
 // DUT.
 func (r *tcpRun) sessions() []*exchange.Session {
 	addr, ok := r.n.PeerAddress()
@@ -115,7 +115,7 @@ func describeSessions(ss []*exchange.Session) string {
 	return strings.Join(parts, ", ")
 }
 
-// tcpSessionOf is tcpSessionIdOf (:562-571): the case is about exactly one
+// tcpSessionOf is tcpSessionIdOf (tc-sc-8-support.ts:557-566): the case is about exactly one
 // TCP session.
 func tcpSessionOf(ss []*exchange.Session) (*exchange.Session, error) {
 	var tcp []*exchange.Session
@@ -130,7 +130,7 @@ func tcpSessionOf(ss []*exchange.Session) (*exchange.Session, error) {
 	return tcp[0], nil
 }
 
-// readVendorName is the read commissionOverTcp (:74-82) and
+// readVendorName is the read commissionOverTcp (tc-sc-8-support.ts:74-82) and
 // recordReestablishedSession (:765-773) send: matter.js marks it
 // largeMessage, making TCP a hard requirement; the Go TH prefers TCP for
 // the peer (Config.TransportPreference), and the session the read used is
@@ -149,7 +149,7 @@ func tcpDeclared(th *goTH) error {
 	return nil
 }
 
-// establish is tcpSessionStep (:528-539): the TH commissions the DUT and
+// establish is tcpSessionStep (tc-sc-8-support.ts:523-534): the TH commissions the DUT and
 // reads over the session, which runs over TCP (commissionOverTcp :63-84);
 // the DUT's log shows the CASE session established and served on a TCP
 // connection (recordTcpSession :94-150).
@@ -218,7 +218,7 @@ func (r *tcpRun) capture(th *goTH, from int) (*tcpFacts, error) {
 	return &tcpFacts{thSession: s.ID(), daemonSession: s.PeerSessionID(), channel: channel}, nil
 }
 
-// largePayload is largePayloadSessionCheck (:591-608): the session the TH
+// largePayload is largePayloadSessionCheck (tc-sc-8-support.ts:586-603): the session the TH
 // holds runs over TCP and allows payloads larger than MRP carries.
 func (r *tcpRun) largePayload(id datatype.SessionID) (string, error) {
 	ss := r.sessions()
@@ -235,7 +235,7 @@ func (r *tcpRun) largePayload(id datatype.SessionID) (string, error) {
 	return "", fmt.Errorf("the TH holds no session %d with the DUT, and holds %s", id, describeSessions(ss))
 }
 
-// sever is recordSeveredSession (:705-742): the TH closes the TCP
+// sever is recordSeveredSession (tc-sc-8-support.ts:700-737): the TH closes the TCP
 // connection under the session without telling the DUT anything
 // (severTransportConnection), no longer holds the session within
 // EVICTION_TIMEOUT (:694), and the DUT evicts the session bound to the
@@ -282,7 +282,7 @@ func (r *tcpRun) sever(th *goTH) error {
 }
 
 // timeSnapshot is the InvokeCommandRequest of TC-SC-8.5 and 8.7: the TH
-// receives the response (timeSnapshotResponseCheck :466-484), and the DUT
+// receives the response (timeSnapshotResponseCheck tc-sc-8-support.ts:461-479), and the DUT
 // served the invoke on the session step 1 established (tcpInvokeCheck
 // :173-182, tcpInvokeEvidence :195-259: the session's tag, here its id, on a tcp:// connection).
 func (r *tcpRun) timeSnapshot(th *goTH, from int) (string, error) {
@@ -339,7 +339,7 @@ func caseSC82() goCertCase {
 		if err := r.establish(th); err != nil {
 			return err
 		}
-		// establishLargePayloadSession (:28-37): recordLargePayloadSession.
+		// establishLargePayloadSession (TC-SC-8.2.test.ts:28-37): recordLargePayloadSession.
 		detail, err := r.largePayload(r.facts.thSession)
 		if err != nil {
 			return err
@@ -370,7 +370,7 @@ func caseSC84() goCertCase {
 			severed, beforeSever = r.facts, mark(th)
 			return r.sever(th)
 		}},
-		// recordReestablishedSession (:760-791): the read re-establishes a
+		// recordReestablishedSession (tc-sc-8-support.ts:755-786): the read re-establishes a
 		// session over TCP, not the severed one, allowing large payloads, and
 		// the DUT accepted it (furtherSessionCheck :800-828).
 		goStep{n: "3", line: 73, title: "TH re-initiates CASE session establishment over TCP with DUT", run: func(th *goTH) error {
@@ -432,7 +432,7 @@ func caseSC86() goCertCase {
 	r := &tcpRun{}
 	return tcpCase("TC-SC-8.6", 64, r,
 		goStep{n: "1", line: 72, title: tcpStep1, run: r.establish},
-		// readEverything (:38-62). The plan has the DUT send all the attribute
+		// readEverything (TC-SC-8.6.test.ts:38-62). The plan has the DUT send all the attribute
 		// data in one ReportData (wildcardReadInOneReportCheck,
 		// tc-sc-8-support.ts:299-361); the reference daemon's attributes are
 		// more than one TCP message carries — 64000 bytes, the maximum both
@@ -515,11 +515,11 @@ func caseSC87() goCertCase {
 	r := &tcpRun{}
 	return tcpCase("TC-SC-8.7", 70, r,
 		goStep{n: "1", line: 78, title: tcpStep1, run: r.establish},
-		// invokeOverExistingSession (:40-68): the response, the DUT's invoke
+		// invokeOverExistingSession (TC-SC-8.7.test.ts:40-68): the response, the DUT's invoke
 		// on step 1's session, a request MRP could have carried
-		// (regularSizedRequestCheck :387-416 — TimeSnapshot carries no
+		// (regularSizedRequestCheck, tc-sc-8-support.ts:382-411 — TimeSnapshot carries no
 		// fields, its InvokeRequest is a few dozen bytes), and no further
-		// session (noFurtherSessionCheck :430-449).
+		// session (noFurtherSessionCheck, tc-sc-8-support.ts:425-444).
 		goStep{n: "2", line: 86, title: "TH initiates a regularly-sized InvokeCommandRequest with DUT over the existing TCP-based session", run: func(th *goTH) error {
 			from := mark(th)
 			detail, err := r.timeSnapshot(th, from)

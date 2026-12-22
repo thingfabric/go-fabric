@@ -320,43 +320,43 @@ func positionOf(st *mpdef.State) uint64 {
 	return st.SampledPosition.Position.Value
 }
 
-// Play is HandlePlay (:143-153).
+// Play is HandlePlay (MediaPlaybackManager.cpp:143-153).
 func (playerTransport) Play(_ context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) {
 	st.CurrentState, st.PlaybackSpeed = mpdef.PlaybackStatePlaying, 1
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// Pause is HandlePause (:155-165).
+// Pause is HandlePause (MediaPlaybackManager.cpp:155-165).
 func (playerTransport) Pause(_ context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) {
 	st.CurrentState, st.PlaybackSpeed = mpdef.PlaybackStatePaused, 0
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// Stop is HandleStop (:167-178).
+// Stop is HandleStop (MediaPlaybackManager.cpp:167-178).
 func (playerTransport) Stop(_ context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) {
 	st.CurrentState, st.PlaybackSpeed, st.SampledPosition = mpdef.PlaybackStateNotPlaying, 0, position(0)
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// StartOver is HandleStartOver (:313-322).
+// StartOver is HandleStartOver (MediaPlaybackManager.cpp:313-322).
 func (playerTransport) StartOver(_ context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	st.SampledPosition = position(0)
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// Previous is HandlePrevious (:208-219).
+// Previous is HandlePrevious (MediaPlaybackManager.cpp:208-219).
 func (playerTransport) Previous(_ context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	st.CurrentState, st.PlaybackSpeed, st.SampledPosition = mpdef.PlaybackStatePlaying, 1, position(0)
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// Next is HandleNext (:300-311).
+// Next is HandleNext (MediaPlaybackManager.cpp:300-311).
 func (playerTransport) Next(_ context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	st.CurrentState, st.PlaybackSpeed, st.SampledPosition = mpdef.PlaybackStatePlaying, 1, position(0)
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// FastForward is HandleFastForward (:180-206).
+// FastForward is HandleFastForward (MediaPlaybackManager.cpp:180-206).
 func (playerTransport) FastForward(_ context.Context, st *mpdef.State, _ mpdef.FastForwardRequest) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	if st.PlaybackSpeed == tvMaxForwardSpeed {
 		return tvResponse(mpdef.StatusSpeedOutOfRange), nil
@@ -370,7 +370,7 @@ func (playerTransport) FastForward(_ context.Context, st *mpdef.State, _ mpdef.F
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// Rewind is HandleRewind (:221-247).
+// Rewind is HandleRewind (MediaPlaybackManager.cpp:221-247).
 func (playerTransport) Rewind(_ context.Context, st *mpdef.State, _ mpdef.RewindRequest) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	if st.PlaybackSpeed == tvMaxRewindSpeed {
 		return tvResponse(mpdef.StatusSpeedOutOfRange), nil
@@ -384,7 +384,7 @@ func (playerTransport) Rewind(_ context.Context, st *mpdef.State, _ mpdef.Rewind
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// SkipForward is HandleSkipForward (:264-276): up to the duration. Unlike
+// SkipForward is HandleSkipForward (MediaPlaybackManager.cpp:264-276): up to the duration. Unlike
 // that handler, whose uint64 add wraps (:268-269), the add saturates: a
 // delta that would overflow moves the position to the duration — or,
 // without one, to the largest position — never backward
@@ -406,7 +406,7 @@ func saturatingAdd(a, b uint64) uint64 {
 	return a + b
 }
 
-// SkipBackward is HandleSkipBackward (:249-262): down to 0.
+// SkipBackward is HandleSkipBackward (MediaPlaybackManager.cpp:249-262): down to 0.
 func (playerTransport) SkipBackward(_ context.Context, st *mpdef.State, req mpdef.SkipBackwardRequest) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	cur := positionOf(st)
 	next := uint64(0)
@@ -417,7 +417,7 @@ func (playerTransport) SkipBackward(_ context.Context, st *mpdef.State, req mpde
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// Seek is HandleSeek (:278-298): SeekOutOfRange past the duration.
+// Seek is HandleSeek (MediaPlaybackManager.cpp:278-298): SeekOutOfRange past the duration.
 func (playerTransport) Seek(_ context.Context, st *mpdef.State, req mpdef.SeekRequest) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	if st.Duration != nil && req.Position > *st.Duration {
 		return tvResponse(mpdef.StatusSeekOutOfRange), nil
@@ -443,7 +443,7 @@ func tvAudioTracks() []mpdef.TrackStruct {
 	}
 }
 
-// tvTextTracks are the tv-app's two text tracks (:103-118); none is active
+// tvTextTracks are the tv-app's two text tracks (MediaPlaybackManager.h:103-118); none is active
 // (:109).
 func tvTextTracks() []mpdef.TrackStruct {
 	return []mpdef.TrackStruct{
@@ -465,7 +465,7 @@ func tracks(p *[]mpdef.TrackStruct) []mpdef.TrackStruct {
 // (MediaPlaybackManager.cpp:324-352), which the server sends as FAILURE.
 var errNoTrack = errors.New("no such track")
 
-// ActivateAudioTrack is HandleActivateAudioTrack (:324-337); the audio
+// ActivateAudioTrack is HandleActivateAudioTrack (MediaPlaybackManager.cpp:324-337); the audio
 // output index is not used.
 func (playerTransport) ActivateAudioTrack(_ context.Context, st *mpdef.State, req mpdef.ActivateAudioTrackRequest) error {
 	for _, tr := range tracks(st.AvailableAudioTracks) {
@@ -477,7 +477,7 @@ func (playerTransport) ActivateAudioTrack(_ context.Context, st *mpdef.State, re
 	return errNoTrack
 }
 
-// ActivateTextTrack is HandleActivateTextTrack (:339-352).
+// ActivateTextTrack is HandleActivateTextTrack (MediaPlaybackManager.cpp:339-352).
 func (playerTransport) ActivateTextTrack(_ context.Context, st *mpdef.State, req mpdef.ActivateTextTrackRequest) error {
 	for _, tr := range tracks(st.AvailableTextTracks) {
 		if tr.Id == req.TrackId {
@@ -488,7 +488,7 @@ func (playerTransport) ActivateTextTrack(_ context.Context, st *mpdef.State, req
 	return errNoTrack
 }
 
-// DeactivateTextTrack is HandleDeactivateTextTrack (:354-362).
+// DeactivateTextTrack is HandleDeactivateTextTrack (MediaPlaybackManager.cpp:354-362).
 func (playerTransport) DeactivateTextTrack(_ context.Context, st *mpdef.State) error { //nolint:unparam // the mediaplayback port signature
 	st.ActiveTextTrack = nil
 	return nil

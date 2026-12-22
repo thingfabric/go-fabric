@@ -15,14 +15,13 @@ import (
 // (FRAMING_HEADER_SIZE = 4).
 const FramingHeaderSize = 4
 
-// DefaultMaxPayloadSize is the default MAX_TCP_MESSAGE_SIZE: the largest
-// Matter message carried over TCP, the 4-byte length prefix not counted.
+// DefaultMaxPayloadSize is the default MAX_TCP_MESSAGE_SIZE. It bounds the
+// message alone; the length prefix comes on top.
 // Mirrors matter.js packages/general/src/net/tcp/TcpConnection.ts:10-15 at
-// effbe2151 (DEFAULT_MAX_TCP_MESSAGE_SIZE = 64_000), which TcpChannel.ts:69
-// takes as its default maxPayloadSize — "the maximum message size
-// excluding the 4-byte length header, as MAX_TCP_MESSAGE_SIZE defines it"
-// (:37-41). Until the db021da0 lift (matter.js #4793) the prefix counted
-// against it, and a message of 63997 to 64000 bytes was refused.
+// effbe2151 (DEFAULT_MAX_TCP_MESSAGE_SIZE = 64_000), the default
+// maxPayloadSize of TcpChannel.ts:69. Until the db021da0 lift (matter.js
+// #4793) the prefix counted against it, and a message of 63997 to 64000 bytes
+// was refused.
 const DefaultMaxPayloadSize = 64_000
 
 // Errors.
@@ -34,9 +33,9 @@ var (
 	// ErrConnClosed is returned by [Conn.Send] after the connection
 	// closed (TcpChannel.ts:111-113 at effbe2151).
 	ErrConnClosed = errors.New("tcp: connection closed")
-	// ErrZeroLengthFrame closes a connection that announced an empty
-	// message: one can never hold the mandatory message header
-	// (TcpChannel.ts:245-249 at effbe2151).
+	// ErrZeroLengthFrame closes a connection that announced an empty message;
+	// no Matter message is without a header (TcpChannel.ts:245-249 at
+	// effbe2151).
 	ErrZeroLengthFrame = errors.New("tcp: zero-length frame")
 	// ErrFrameTooLarge closes a connection that announced a message
 	// above the limit (TcpChannel.ts:251-256 at effbe2151).

@@ -35,7 +35,7 @@ func TestNodeIDIsClaimedForTheCommissioning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &Commissioner{ctx: Context{Peers: set, Rand: rand.Reader}}
+	c := &Commissioner{cfg: Context{Peers: set, Rand: rand.Reader}}
 
 	const id = 0x42
 	var wg sync.WaitGroup

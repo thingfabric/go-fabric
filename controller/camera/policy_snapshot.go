@@ -11,16 +11,16 @@ import (
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 )
 
-// snapshotQuality is the Quality of every SnapshotStreamAllocate, which the
-// command makes mandatory (§11.2.8.8). The value is the one in the reference
-// SDK, in its camera app and its tests.
+// snapshotQuality is a fixed number, as no caller has a say in the Quality an
+// allocation has to state (§11.2.8.8). It is the reference SDK's.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:11-12
 // at 0bd06f2.
 const snapshotQuality = 90
 
-// snapshotCapability is one SnapshotCapabilities entry.
-// requiresHardwareEncoder may be missing on the wire and is false then; the
-// reference server does the same.
+// snapshotCapability is one SnapshotCapabilities entry; a missing
+// RequiresHardwareEncoder is read as false, like by the reference server.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:14-21
 // at 0bd06f2.
 type snapshotCapability struct {
@@ -38,12 +38,11 @@ func reachesTarget(r resolution, target resolutionTarget) bool {
 	return (target.width == 0 || r.width >= target.width) && (target.height == 0 || r.height >= target.height)
 }
 
-// orderForTarget orders items for a snapshot target, target nil for none.
-// Those at least as large as the target, in the sides it states, come first,
-// from small to large, and the smaller ones after them, from large to small;
-// without a target it is large to small throughout. Too large is no fault, as
-// the camera can scale the frame down (§11.2.8.13.3), but it is more work for
-// it.
+// orderForTarget sorts items by how well they serve the target. The least that
+// covers it is best, since scaling down costs the camera work (§11.2.8.13.3);
+// one that does not cover it is better the larger it is. nil wants the
+// largest.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:38-53
 // at 0bd06f2.
 func orderForTarget[T any](items []T, resolutionOf func(T) resolution, target *resolutionTarget) []T {
@@ -69,13 +68,12 @@ func orderForTarget[T any](items []T, resolutionOf func(T) resolution, target *r
 // jsRound is JavaScript's Math.round: halves round up.
 func jsRound(v float64) int { return floorInt(v + 0.5) }
 
-// requestedResolution is what CaptureSnapshot is asked for
-// (RequestedResolution, §11.2.8.13.2), given a source of size available. That
-// is available without a target. With one it is the largest size of the
-// source's aspect ratio that goes into the target, up to available; with a
-// target that states only a width, the height is the one that goes with it.
-// Each side is at least 1, so a source that states a side of 0 is asked for 1
-// there, which the camera refuses (review II, R2-P6-doc-2252).
+// requestedResolution computes CaptureSnapshot's field of that name
+// (§11.2.8.13.2): the target cut down to the shape and size of the source,
+// since a camera scales down but not up. A target with a width only leaves the
+// height to the shape. No side comes out as 0; for a source that states a side
+// of 0 it is 1, which the camera refuses (review II, R2-P6-doc-2252).
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:55-71
 // at 0bd06f2.
 func requestedResolution(available resolution, target *resolutionTarget) resolution {
@@ -95,19 +93,20 @@ func requestedResolution(available resolution, target *resolutionTarget) resolut
 	}
 }
 
-// usesHardwareEncoder: RequiresHardwareEncoder counts only beside
-// RequiresEncodedPixels (Application Cluster §11.2.6.9.5). Mirrors matterjs-server
-// packages/ws-controller/src/camera/snapshotPolicy.ts:73-76 at 0bd06f2.
+// usesHardwareEncoder needs both flags: a capability without
+// RequiresEncodedPixels takes no encoder, whatever its other flag says
+// (§11.2.6.9.5).
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:73-76
+// at 0bd06f2.
 func usesHardwareEncoder(c snapshotCapability) bool {
 	return c.requiresEncodedPixels && c.requiresHardwareEncoder
 }
 
-// encodersExhausted reports whether the camera's encoders are all taken,
-// maxConcurrentEncoders unset when the camera states none. A video stream
-// counts if it is referenced; the reference server's
-// IsResourceAvailableForStreamAllocation counts the others as well. The caller
-// adds streams the camera has not reported yet. A count that is too low costs
-// a refusal and no more, as the result decides only what is tried first.
+// encodersExhausted has the snapshot search begin with capabilities that need
+// no encoder. A wrong answer changes the order of the attempts, not their
+// result. The caller adds the streams that are not reported yet.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:78-94
 // at 0bd06f2.
 func encodersExhausted(maxConcurrentEncoders ceiling, videoStreams []allocatedVideoStream, snapshotStreams []allocatedSnapshotStream) bool {
@@ -128,10 +127,10 @@ func encodersExhausted(maxConcurrentEncoders ceiling, videoStreams []allocatedVi
 	return float64(taken) >= maxConcurrentEncoders.value
 }
 
-// snapshotSelection is selectSnapshotCapabilities's answer: the capabilities
-// to try in order and the best within the caller's bounds, taken before the
-// encoder reordering (nil only for a camera without a snapshot capability); or
-// unsatisfiable, ReasonCodec or ReasonBounds.
+// snapshotSelection is selectSnapshotCapabilities's answer.
+// bestWithinCallerBounds is what isDegradedFrom compares with; unsatisfiable
+// is set instead when no capability has the codec or fits the maximum.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:96-102
 // at 0bd06f2.
 type snapshotSelection struct {
@@ -140,11 +139,10 @@ type snapshotSelection struct {
 	unsatisfiable          IncompatibleReason
 }
 
-// isDegradedFrom reports whether a frame is worse than best could have given.
-// chosen is the size of the frame itself, since the stream's range says only
-// what the camera may pick from. With a target, all sides it states have to be
-// too small, by the target's measure and by best's. The other side does not
-// count: another stream than best can have another aspect ratio.
+// isDegradedFrom tells the host whether its picture, chosen, is a poor one,
+// given that best was on offer. A picture that meets the target on one side is
+// not poor, for the streams may differ in shape.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:104-123
 // at 0bd06f2.
 func isDegradedFrom(chosen resolution, best *snapshotCapability, target *resolutionTarget) bool {
@@ -159,12 +157,12 @@ func isDegradedFrom(chosen resolution, best *snapshotCapability, target *resolut
 		short(chosen.height, target.height, best.resolution.height)
 }
 
-// chooseSnapshotStreamToFree is the snapshot stream to deallocate for room,
-// maxEncodedPixelRate unset when the camera states no budget. Whose streams it
-// may choose from is up to the caller: a reference count of 0 does not mean
-// unused, since a CaptureSnapshot leaves the count as it is (§11.2.8.10.2) and
-// another controller may be sending some. What a stream takes of the pixel
-// rate is measured as the reference server does it, frameRate × maxResolution.
+// chooseSnapshotStreamToFree picks the one whose release brings most: pixel
+// rate, counted as frameRate × maxResolution like the reference server, if the
+// camera has a budget for it. Do not pass in streams of another controller
+// unless they may go: their ReferenceCount is 0 even while pictures are taken
+// from them (§11.2.8.10.2).
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:125-146
 // at 0bd06f2.
 func chooseSnapshotStreamToFree(candidates []allocatedSnapshotStream, maxEncodedPixelRate ceiling) *allocatedSnapshotStream {
@@ -203,10 +201,10 @@ func chooseSnapshotStreamToFree(candidates []allocatedSnapshotStream, maxEncoded
 	return eligible[0]
 }
 
-// guaranteedFrame is the least a capture for target can yield on stream. The
-// request is requestedResolution, and the camera should scale down to it, yet
-// any native size within the stream's range is a valid answer as well
-// (§11.2.8.13.3).
+// guaranteedFrame is the worst answer the camera may give to
+// requestedResolution: it need not scale, and every native size the stream
+// allows is a valid picture (§11.2.8.13.3).
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:148-158
 // at 0bd06f2.
 func guaranteedFrame(s *allocatedSnapshotStream, target *resolutionTarget) resolution {
@@ -214,9 +212,8 @@ func guaranteedFrame(s *allocatedSnapshotStream, target *resolutionTarget) resol
 	return resolution{width: min(requested.width, s.minResolution.width), height: min(requested.height, s.minResolution.height)}
 }
 
-// snapshotBounds are the caller's snapshot bounds: a zero maxResolution and a
-// nil codec or target state none; overlays are what resolveOverlays made of
-// the caller's.
+// snapshotBounds are the caller's bounds, zero or nil for none; overlays must
+// have been through resolveOverlays.
 type snapshotBounds struct {
 	maxResolution resolution
 	codec         *csdef.ImageCodecEnum
@@ -224,12 +221,11 @@ type snapshotBounds struct {
 	target        *resolutionTarget
 }
 
-// findAdoptableSnapshotStream is the stream a snapshot can use instead of
-// allocating one with the capability best. The stream must be as good: its
-// guaranteedFrame is at least as large as what best would yield, in the sides
-// the target states or, without a target, in both. isDegradedFrom is then
-// false for the frame, whatever it turns out to be. Among several, one that
-// exceeds the target by little is preferred.
+// findAdoptableSnapshotStream saves an allocation if a stream is there whose
+// picture is sure to be no worse than best's would be. Sure means by
+// guaranteedFrame, not by the stream's maximum; what counts is the target's
+// sides, or both when there is no target.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:160-184
 // at 0bd06f2.
 func findAdoptableSnapshotStream(streams []allocatedSnapshotStream, best snapshotCapability, bounds snapshotBounds) *allocatedSnapshotStream {
@@ -266,11 +262,12 @@ type snapshotOptions struct {
 	target            *resolutionTarget
 }
 
-// selectSnapshotCapabilities orders the capabilities a snapshot may allocate
-// from. If all encoders seem taken, the capabilities that need one go to the
-// end, and the target orders the entries on either side of that split only.
-// They are not dropped: encodersExhausted can be behind, and the camera knows
-// better.
+// selectSnapshotCapabilities makes the list a snapshot works through when it
+// has to allocate: filtered by the caller's codec and maximum, sorted for its
+// target. With the encoders taken, a capability that does without one is tried
+// first, whatever the target says. The others stay in the list for the case
+// that an encoder is free after all.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:186-224
 // at 0bd06f2.
 func selectSnapshotCapabilities(capabilities []snapshotCapability, opts snapshotOptions) snapshotSelection {

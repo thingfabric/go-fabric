@@ -182,10 +182,8 @@ func certificateIssuerOf(ext derNode) []byte {
 // (DclCertificateService.ts:191-196).
 var directoryStringTags = []byte{derUTF8String, derPrintableString, derT16String, derIA5String}
 
-// sameName is sameName (DclCertificateService.ts:202-226), the comparison of
-// names of RFC 5280 §7.1. A string is compared as text: which string type
-// encodes it, upper or lower case, and how much whitespace it has make no
-// difference.
+// sameName compares names as RFC 5280 §7.1 asks, since a CRL and its CA need
+// not encode one name alike (sameName, DclCertificateService.ts:202-226).
 func sameName(a, b []byte) bool {
 	if bytes.Equal(a, b) {
 		return true
@@ -267,8 +265,8 @@ type crlParseResult struct {
 	authorityKeyID string
 	// tbs is the re-encoded tbsCertList the signature is over.
 	tbs []byte
-	// signatureAlgorithm is the AlgorithmIdentifier DER, nil when the
-	// tbsCertList states another one.
+	// signatureAlgorithm is what the signature is verified with; without it
+	// the CRL is refused.
 	signatureAlgorithm []byte
 	// signatureValue is nil unless a BIT STRING without unused bits.
 	signatureValue []byte

@@ -70,8 +70,8 @@ func TestSetVidVerificationStatementParityMatterJS(t *testing.T) {
 		t.Fatalf("valid statement: %v", err)
 	}
 	v, _ := oc.MatterRead(fctx, 0x0001)
-	fab := v.([]core.FabricDescriptorStruct)
-	if len(fab) != 1 || !bytes.Equal(fab[0].VidVerificationStatement, statement) || fab[0].VendorID != 0xFFF2 {
+	fab := v.([]opcredsdef.FabricDescriptorStruct)
+	if len(fab) != 1 || !bytes.Equal(octetsOf(fab[0].VidVerificationStatement), statement) || fab[0].VendorId != 0xFFF2 {
 		t.Fatalf("Fabrics after the update: %+v", fab)
 	}
 	id, _ := fs.GetIdentity(ctx, fabricIndex)
@@ -85,7 +85,7 @@ func TestSetVidVerificationStatementParityMatterJS(t *testing.T) {
 			t.Fatalf("VVSC: %v", err)
 		}
 		v, _ := oc.MatterRead(fctx, 0x0000)
-		if nocs := v.([]core.NOCStruct); len(nocs) != 1 || !bytes.Equal(nocs[0].Vvsc, []byte{1, 2, 3}) {
+		if nocs := v.([]opcredsdef.NOCStruct); len(nocs) != 1 || !bytes.Equal(octetsOf(nocs[0].Vvsc), []byte{1, 2, 3}) {
 			t.Fatalf("NOCs after the VVSC: %+v", nocs)
 		}
 	}
@@ -93,7 +93,7 @@ func TestSetVidVerificationStatementParityMatterJS(t *testing.T) {
 		t.Fatalf("clear: %v", err)
 	}
 	v, _ = oc.MatterRead(fctx, 0x0001)
-	if fab := v.([]core.FabricDescriptorStruct); fab[0].VidVerificationStatement != nil {
+	if fab := v.([]opcredsdef.FabricDescriptorStruct); fab[0].VidVerificationStatement != nil {
 		t.Fatalf("statement not cleared: %x", fab[0].VidVerificationStatement)
 	}
 	oc.NotifyFabricRemoved(context.Background(), fabricIndex)
@@ -133,7 +133,7 @@ func TestSignVidVerificationRequestParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r := resp.(core.SignVidVerificationResponse)
+		r := resp.(opcredsdef.SignVidVerificationResponse)
 		if r.FabricIndex != fabricIndex || r.FabricBindingVersion != 1 || len(r.Signature) != 64 {
 			t.Fatalf("response %+v", r)
 		}

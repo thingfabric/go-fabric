@@ -206,7 +206,7 @@ clusters on the FloodlightCamera endpoint, both types in its
 DeviceTypeList) was considered on the owner's request (2026-10-28) and is
 not offered, because matter.js does not count it: `candidatesOf`
 (`DeviceTypeConformance.ts:587-599` at `862ad75f`) takes the composing
-endpoint itself only when the component is a utility device type it lists
+endpoint itself only for a utility device type in its own list
 (`listsUtility`, :601-613), and OnOffLight, Camera and Doorbell are
 simple; the rest of the candidates come from the composition scope, the
 endpoint's children (`ResolvedEndpoint.ts:216-243`), never the endpoint.

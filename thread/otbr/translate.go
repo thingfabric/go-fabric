@@ -139,21 +139,21 @@ func translateEntry(entry json.RawMessage, log *slog.Logger) (out thread.Diagnos
 	if !ok {
 		return out, false
 	}
-	if _, ok := asString(rec.get("extAddress")); ok { // :276-279
+	if _, ok := asString(rec.get("extAddress")); ok { // translation.ts:276-279
 		out.ExtMACAddress, _ = optional(log, rec, "extAddress", func(f *fields) []byte { return f.hex("extAddress", 8) })
 	}
-	if r, ok := parseRloc16(rec.get("rloc16")); ok { // :281-282
+	if r, ok := parseRloc16(rec.get("rloc16")); ok { // translation.ts:281-282
 		out.Rloc16 = &r
 	}
-	out.Mode = optionalRecord(log, rec, "mode", readMode)                      // :284-285
-	out.Route64 = optionalRecord(log, rec, "route", readRoute)                 // :295-296
-	out.LeaderData = optionalRecord(log, rec, "leaderData", readLeaderData)    // :298-300
-	out.MacCounters = optionalRecord(log, rec, "macCounters", readMacCounters) // :327-329
-	out.MleCounters = optionalRecord(log, rec, "mleCounters", readMleCounters) // :331-333
-	if _, ok := asList(rec.get("childTable")); ok {                            // :335-337
+	out.Mode = optionalRecord(log, rec, "mode", readMode)                      // translation.ts:284-285
+	out.Route64 = optionalRecord(log, rec, "route", readRoute)                 // translation.ts:295-296
+	out.LeaderData = optionalRecord(log, rec, "leaderData", readLeaderData)    // translation.ts:298-300
+	out.MacCounters = optionalRecord(log, rec, "macCounters", readMacCounters) // translation.ts:327-329
+	out.MleCounters = optionalRecord(log, rec, "mleCounters", readMleCounters) // translation.ts:331-333
+	if _, ok := asList(rec.get("childTable")); ok {                            // translation.ts:335-337
 		out.ChildTable, _ = optional(log, rec, "childTable", readChildTable)
 	}
-	if v, ok := asUint(rec.get("version"), math.MaxUint16); ok { // :352-353
+	if v, ok := asUint(rec.get("version"), math.MaxUint16); ok { // translation.ts:352-353
 		out.Version = new(uint16(v)) //nolint:gosec // G115: bounded by asUint
 	}
 	return out, true

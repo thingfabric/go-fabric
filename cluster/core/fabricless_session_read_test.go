@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 
@@ -115,8 +117,8 @@ func TestFabricFilteredReadOnFabriclessSessionIsEmpty(t *testing.T) {
 		"AccessControl.Acl":              len(read[acldef.AccessControlEntryStruct](ctx, t, f.acl, 0x0000)),
 		"AccessControl.Extension":        len(read[acldef.AccessControlExtensionStruct](ctx, t, f.acl, 0x0001)),
 		"AccessControl.AuxiliaryAcl":     len(read[acldef.AccessControlEntryStruct](ctx, t, f.acl, 0x0007)),
-		"OperationalCredentials.NOCs":    len(read[core.NOCStruct](ctx, t, f.oc, 0x0000)),
-		"OperationalCredentials.Fabrics": len(read[core.FabricDescriptorStruct](ctx, t, f.oc, 0x0001)),
+		"OperationalCredentials.NOCs":    len(read[opcredsdef.NOCStruct](ctx, t, f.oc, 0x0000)),
+		"OperationalCredentials.Fabrics": len(read[opcredsdef.FabricDescriptorStruct](ctx, t, f.oc, 0x0001)),
 		"GroupKeyManagement.GroupKeyMap": len(read[gkmdef.GroupKeyMapStruct](ctx, t, f.gkm, 0x0000)),
 		"GroupKeyManagement.GroupTable":  len(read[core.GroupInfoMapStruct](ctx, t, f.gkm, 0x0001)),
 		"Groupcast.Membership":           len(read[core.GroupcastMembershipStruct](ctx, t, f.gc, 0x0000)),
@@ -163,11 +165,11 @@ func TestUnfilteredReadOnFabriclessSessionWithholdsFabricSensitiveFields(t *test
 	}
 
 	// No fabric-sensitive field in these: every fabric's entries whole.
-	nocs := read[core.NOCStruct](ctx, t, f.oc, 0x0000)
-	if got := fabricsOf(nocs, func(n core.NOCStruct) datatype.FabricIndex { return n.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) || nocs[0].NOC == nil {
+	nocs := read[opcredsdef.NOCStruct](ctx, t, f.oc, 0x0000)
+	if got := fabricsOf(nocs, func(n opcredsdef.NOCStruct) datatype.FabricIndex { return n.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) || nocs[0].Noc == nil {
 		t.Errorf("NOCs %+v, want both fabrics whole", nocs)
 	}
-	if fabrics := read[core.FabricDescriptorStruct](ctx, t, f.oc, 0x0001); len(fabrics) != 2 {
+	if fabrics := read[opcredsdef.FabricDescriptorStruct](ctx, t, f.oc, 0x0001); len(fabrics) != 2 {
 		t.Errorf("Fabrics carries %d entries, want 2", len(fabrics))
 	}
 	gkm := read[gkmdef.GroupKeyMapStruct](ctx, t, f.gkm, 0x0000)

@@ -12,21 +12,25 @@ import (
 // The quirks of tested cameras that this package works around, each a named
 // constant so the workaround is found by its name.
 const (
-	// keyFrameIntervalMS is the key frame interval of the reference camera
-	// app, and the one value a camera took in tests with raw
-	// VideoStreamAllocate requests: 2000, 3000, 3999, 5000 and 8000 got a
-	// DynamicConstraintError.
+	// keyFrameIntervalMS is fixed because a tested camera took no other value;
+	// five others from 2000 to 8000 were a DynamicConstraintError. The
+	// reference camera app has it too.
+	//
 	// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:22-26
-	// at 0bd06f2. The limitation is docs/CAMERA_LIMITATIONS.md:91 of
-	// matterjs-server ("key frame intervals other than 4000 ms").
+	// at 0bd06f2.
+	//
+	// The limitation is docs/CAMERA_LIMITATIONS.md:91 of matterjs-server ("key
+	// frame intervals other than 4000 ms").
 	keyFrameIntervalMS = 4000
 
-	// defaultMaxFrameRate caps the frame rate of a request without
-	// max_frame_rate, since cameras also accept rates they cannot encode: in a
-	// test, 640x480 at 90 fps gave a black picture.
+	// defaultMaxFrameRate applies when a request has no max_frame_rate.
+	// Without it a camera could choose a rate it accepts and cannot encode:
+	// 640x480 at 90 fps was black in a test.
+	//
 	// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:28-32
-	// at 0bd06f2. The limitation is docs/CAMERA_LIMITATIONS.md:88 of
-	// matterjs-server.
+	// at 0bd06f2.
+	//
+	// The limitation is docs/CAMERA_LIMITATIONS.md:88 of matterjs-server.
 	defaultMaxFrameRate = 30
 
 	// currentSessionsStreamIDsTrusted is false: a tested camera reported
@@ -67,16 +71,17 @@ func (r resolution) fitsUnder(ceiling resolution) bool {
 	return r.width <= ceiling.width && r.height <= ceiling.height
 }
 
-// resolutionTarget is the size asked for, by width, height or both; 0 is a
-// side not stated (the command boundary admits no 0).
+// resolutionTarget is a wanted size with at least one side given; 0 leaves the
+// other to the aspect ratio (the command boundary admits no 0).
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:19-20
 // at 0bd06f2.
 type resolutionTarget struct {
 	width, height int
 }
 
-// overlayFlag is an overlay flag with three states: on, off, and unstated for
-// a field that is absent.
+// overlayFlag tells "off" from "not said", which a bool cannot.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/overlayPolicy.ts:9-13
 // at 0bd06f2.
 type overlayFlag uint8
@@ -111,9 +116,9 @@ type videoEnvelope struct {
 	keyFrameInterval int
 }
 
-// videoBudgetNarrowing says what the request lost to the encoder budget: the
-// ceilings its first window had before it was made smaller; a zero field gave
-// up nothing.
+// videoBudgetNarrowing tells a client why it got less than it could have had:
+// the ceilings the encoder budget cost it, 0 for those kept.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:35-39
 // at 0bd06f2.
 type videoBudgetNarrowing struct {
@@ -165,10 +170,10 @@ type allocatedAudioStream struct {
 	referenceCount int
 }
 
-// allocatedSnapshotStream is a snapshot stream the camera reports. Its frames
-// can have other overlays than overlays says: without a hardware encoder a
-// camera may give them those of the video stream they are taken from
-// (§11.2.8.8.6).
+// allocatedSnapshotStream is a snapshot stream the camera reports. Do not rely
+// on overlays for the picture: without an encoder of its own the stream may
+// show the video stream's (§11.2.8.8.6).
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:76-94
 // at 0bd06f2.
 type allocatedSnapshotStream struct {
@@ -179,14 +184,12 @@ type allocatedSnapshotStream struct {
 	maxResolution    resolution
 	quality          int
 	referenceCount   int
-	// frameRate is the frames per second the encoded-pixel budget is charged
-	// with for this stream (§11.2.6.13.3).
+	// frameRate goes into the pixel rate of the stream (§11.2.6.13.3).
 	frameRate int
-	// encodedPixels: the stream takes a share of the camera's encoded pixel
-	// rate (§11.2.6.13.8).
+	// encodedPixels: releasing it frees pixel rate (§11.2.6.13.8).
 	encodedPixels bool
-	// hardwareEncoder: the stream occupies an encoder, of which the camera has
-	// MaxConcurrentEncoders (§11.2.6.13.9).
+	// hardwareEncoder: releasing it frees one of MaxConcurrentEncoders
+	// (§11.2.6.13.9).
 	hardwareEncoder bool
 }
 
@@ -203,15 +206,16 @@ const (
 	endPeer sessionEndCause = "peer"
 	// endOtherConnection: another connection ended the session.
 	endOtherConnection sessionEndCause = "other_connection"
-	// endCameraRestarted: the camera restarted, or a newer session has the id.
+	// endCameraRestarted: lost in a reboot, seen by a StartUp or by a reused
+	// id.
 	endCameraRestarted sessionEndCause = "camera_restarted"
 	// endCameraDropped: the session is gone from CurrentSessions without
 	// an End.
 	endCameraDropped sessionEndCause = "camera_dropped"
-	// endNodeRemoved: the controller removed the camera's node.
+	// endNodeRemoved: there is no camera any more.
 	endNodeRemoved sessionEndCause = "node_removed"
-	// endReleased: the controller ended the session itself, when its owner
-	// closed or at shutdown.
+	// endReleased: the controller's own clean-up, for a closed owner or at
+	// shutdown.
 	endReleased sessionEndCause = "released"
 	// endSignalOverflow: this controller ended it because its host let the
 	// session's signals pile up past the mailbox's bounds (review II,

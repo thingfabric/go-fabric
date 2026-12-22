@@ -40,24 +40,24 @@ func (c ceiling) tighter(o ceiling) ceiling {
 	}
 }
 
-// videoCodecLimits are what an offer can decode of one codec. With several
-// records for the codec the lowest value of each limit counts; in a single
-// record a parameter for a limit counts in the level's place, as it may only
-// extend the level (RFC 6184 §8.1, RFC 7798 §7.1).
+// videoCodecLimits join what an offer says of one codec in several records: of
+// each value the least counts. In a record the level gives the values its
+// parameters leave out (RFC 6184 §8.1, RFC 7798 §7.1).
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:20-31
 // at 0bd06f2.
 type videoCodecLimits struct {
 	maxPixels          ceiling
 	maxPixelsPerSecond ceiling
-	// maxFrameRate is in frames per second: max-fr as it stands (RFC 7741
-	// §6.1), H.265's max-fps, a count per 100 s, divided by that (RFC 7798
-	// §7.1).
+	// maxFrameRate is per second. It comes from max-fr or, for H.265, from
+	// max-fps (RFC 7741 §6.1, RFC 7798 §7.1).
 	maxFrameRate ceiling
 	maxBitRate   ceiling
 }
 
-// selectedVideoCodecLimits are limits with their codec's name, by which a use
-// for a different codec shows.
+// selectedVideoCodecLimits keep the codec's name with its limits, so a mix-up
+// can be seen.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:33-36
 // at 0bd06f2.
 type selectedVideoCodecLimits struct {
@@ -68,9 +68,8 @@ type selectedVideoCodecLimits struct {
 // dispositionState is what an offer says about one kind of media.
 type dispositionState uint8
 
-// The four dispositions: no section; refused (port 0, RFC 3264 §6); not
-// receiving, a live section with a direction that excludes it; receiving,
-// which is also the default without a direction (RFC 4566 §6).
+// The dispositions. Port 0 is a refusal (RFC 3264 §6); no direction means
+// receiving (RFC 4566 §6).
 const (
 	mediaAbsent dispositionState = iota
 	mediaRefused
@@ -78,9 +77,10 @@ const (
 	mediaReceiving
 )
 
-// mediaDisposition is the offer's statement on one kind of media. codecs is
-// nil, never empty, when no receiving section has an a=rtpmap line, as with
-// static payload types alone; direction is set for mediaNotReceiving only.
+// mediaDisposition is what the offer says on audio or on video. Two fields
+// have a condition: codecs is nil if no receiving section names one, and
+// direction is set for mediaNotReceiving only.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:38-48
 // at 0bd06f2.
 type mediaDisposition struct {
@@ -89,16 +89,14 @@ type mediaDisposition struct {
 	codecs    []string
 }
 
-// sendingAudioSection is an audio section the offer sends on: a request for
-// talkback.
+// sendingAudioSection is where the client's voice would come in.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:50-56
 // at 0bd06f2.
 type sendingAudioSection struct {
-	// index is the section's number in the offer, over all kinds of media,
-	// from 0.
+	// index counts the offer's sections of any kind, from 0.
 	index int
-	// direction is what applies to the section: its own line, the session's,
-	// or without either sendrecv.
+	// direction is effectiveDirection's.
 	direction string
 }
 
@@ -108,26 +106,22 @@ type sendingAudioSection struct {
 type sdpVideoConstraints struct {
 	video mediaDisposition
 	audio mediaDisposition
-	// sendingAudioSections has the sections of an offer for talkback, and none
-	// for another offer.
+	// sendingAudioSections is what withoutTalkback works on.
 	sendingAudioSections []sendingAudioSection
-	// limitsByCodec are the fmtp limits of each codec, by its name in upper
-	// case; there is no entry for a codec without limits.
+	// limitsByCodec has the fmtp limits by codec name, in upper case.
 	limitsByCodec map[string]videoCodecLimits
-	// unreadableCeilingCodecs are not to be chosen. They stay in the codec
-	// list, since without them it could become empty, and that means any
-	// codec.
+	// unreadableCeilingCodecs are not to be chosen. Deleting them from the
+	// codec list instead could leave it empty, and empty is "any".
 	unreadableCeilingCodecs map[string]bool
 	// notices are what matterjs-server logs as notices while reading the
 	// offer, for the caller to log.
 	notices []string
 }
 
-// mediaRefusal is the statement of an offer that forbids kind ("video" or
-// "audio"), ok false when nothing forbids it. Without an offer, when the
-// controller asks the camera for one, nothing is refused. An offer without a
-// section for the kind does refuse it: the answer has no m-line to put it in
-// (RFC 3264 §6).
+// mediaRefusal tells whether the client's offer rules kind ("video" or
+// "audio") out, and how. A missing section does (RFC 3264 §6), a missing offer
+// does not.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:72-90
 // at 0bd06f2.
 func mediaRefusal(offer *sdpVideoConstraints, kind string) (mediaDisposition, bool) {
@@ -144,8 +138,9 @@ func mediaRefusal(offer *sdpVideoConstraints, kind string) (mediaDisposition, bo
 	return d, true
 }
 
-// receivableCodecs is the codecs a receiving disposition names. It is nil for
-// the other dispositions too, so check mediaRefusal first.
+// receivableCodecs has an answer for a receiving disposition only. Ask
+// mediaRefusal before it: nil alone does not say why.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:92-95
 // at 0bd06f2.
 func receivableCodecs(d mediaDisposition) []string {
@@ -155,8 +150,9 @@ func receivableCodecs(d mediaDisposition) []string {
 	return d.codecs
 }
 
-// fmtpValue reads one parameter of an fmtp config. The case of the name does
-// not matter (RFC 8866 §6.15, RFC 6838 §4.3).
+// fmtpValue reads one parameter of an fmtp config, in any case (RFC 8866
+// §6.15, RFC 6838 §4.3).
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:97-101
 // at 0bd06f2.
 func fmtpValue(params, key string) (string, bool) {
@@ -187,9 +183,12 @@ var fmtpPatterns = func() map[string]*regexp.Regexp {
 	return patterns
 }()
 
-// fmtpReading is one fmtp number: absent, read, or unreadable, which must
-// never be treated as absent. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sdpConstraints.ts:103-109 at 0bd06f2.
+// fmtpReading separates the three outcomes of reading an fmtp number. A caller
+// may fall back to a default for a missing one, but not for one it cannot
+// read.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:103-109
+// at 0bd06f2.
 type fmtpReading struct {
 	present    bool
 	unreadable bool
@@ -226,10 +225,10 @@ func (r fmtpReading) statedNumber() ceiling {
 // packages/ws-controller/src/camera/sdpConstraints.ts:131 at 0bd06f2.
 const maxBitRateParameter = "max-br"
 
-// codecFmtpParameters are the fmtp parameter names of one codec (RFC 6184
-// §8.1, RFC 7798 §7.1). Their values are multiplied to get common units: by
-// pixelsPerUnit to pixels, for the frame size and the sample rate, and by
-// frameRatePerUnit to frames per second.
+// codecFmtpParameters say under which names a codec's fmtp has its limits (RFC
+// 6184 §8.1, RFC 7798 §7.1), and by what each is multiplied to give pixels or
+// frames per second.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:133-144
 // at 0bd06f2.
 type codecFmtpParameters struct {
@@ -242,9 +241,11 @@ type codecFmtpParameters struct {
 	frameRatePerUnit float64
 }
 
-// defaultFmtpParameters are H.264's names and units, without a level, for
-// a codec with no entry of its own. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sdpConstraints.ts:146-153 at 0bd06f2.
+// defaultFmtpParameters serve a codec that is not in the table: read like
+// H.264, but nothing is concluded from a level.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:146-153
+// at 0bd06f2.
 var defaultFmtpParameters = codecFmtpParameters{
 	maxFrameSize:     "max-fs",
 	maxSampleRate:    "max-mbps",
@@ -253,8 +254,8 @@ var defaultFmtpParameters = codecFmtpParameters{
 	frameRatePerUnit: 1,
 }
 
-// frameRatePeriodSeconds is the time H.265's max-fps states a number of frames
-// for (RFC 7798 §7.1).
+// frameRatePeriodSeconds turns H.265's max-fps into a rate (RFC 7798 §7.1).
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:17-18
 // at 0bd06f2.
 const frameRatePeriodSeconds = 100
@@ -282,10 +283,10 @@ func fmtpParametersOf(codec string) codecFmtpParameters {
 	}
 }
 
-// levelStatement is the level a record states: none (also for codecs with no
-// level table here), read, or unreadable. For H.264 without a level the RFC
-// assumes 42000A, level 1; that is left out here, since such a limit would
-// allow less than one 1080p frame per second.
+// levelStatement reads the level out of a record, if it has one that can be
+// read. The RFC's default for H.264, 42000A, is not put in for a missing one:
+// at level 1 no 1080p stream would pass.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:176-192
 // at 0bd06f2.
 type levelStatement struct {
@@ -310,7 +311,8 @@ func statedLevel(p codecFmtpParameters, config string) levelStatement {
 	return levelStatement{read: true, limits: limits}
 }
 
-// tighten keeps the lower value, the one that suits both payload types.
+// tighten merges the limits of two payload types.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:200-213
 // at 0bd06f2.
 func tighten(into map[string]videoCodecLimits, codec string, limits videoCodecLimits) {
@@ -327,15 +329,15 @@ func tighten(into map[string]videoCodecLimits, codec string, limits videoCodecLi
 // packages/ws-controller/src/camera/sdpConstraints.ts:215-221 at 0bd06f2.
 type mediaSections struct {
 	receiving bool
-	// notReceiving is the direction of a live section that does not receive,
-	// the first in the offer; it is for the caller to read, and no decision
-	// uses it.
+	// notReceiving is for the refusal's text: the direction that kept the
+	// first live section from receiving.
 	notReceiving string
 	refused      bool
 	codecs       []string
 }
 
-// disposition: a kind of media is receiving as soon as one of its sections is.
+// disposition sums up the sections of one kind, by the most willing.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:223-232
 // at 0bd06f2.
 func (s *mediaSections) disposition() mediaDisposition {
@@ -374,8 +376,8 @@ func decodableVideoCodecs(sdp *sdpVideoConstraints) (decodable, unreadable []str
 	return decodable, unreadable, true
 }
 
-// videoCodecLimitsOf is what the offer's a=fmtp records state for codec, those
-// of other codecs left out; sdp nil states none.
+// videoCodecLimitsOf picks codec's limits out of the offer's.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:245-249
 // at 0bd06f2.
 func videoCodecLimitsOf(sdp *sdpVideoConstraints, codec csdef.VideoCodecEnum) selectedVideoCodecLimits {
@@ -386,12 +388,13 @@ func videoCodecLimitsOf(sdp *sdpVideoConstraints, codec csdef.VideoCodecEnum) se
 	return out
 }
 
-// parseSdpVideoConstraints reads what an SDP offer constrains. A limit says
-// what the caller's decoder can take at most, not what the caller would like.
+// parseSdpVideoConstraints reads an offer for what the client can receive and
+// decode; none of it is a wish. matterjs-server catches an unparseable offer;
+// parseSDP reads every input, and an offer with no media line reads as absent
+// for both kinds.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:251-359
-// at 0bd06f2; matterjs-server's catch of an unparseable offer has no Go
-// counterpart, since parseSDP reads every input and an offer with no media
-// line reads as absent for both kinds.
+// at 0bd06f2.
 func parseSdpVideoConstraints(sdp string) sdpVideoConstraints {
 	out := sdpVideoConstraints{
 		limitsByCodec:           map[string]videoCodecLimits{},
@@ -415,8 +418,7 @@ func parseSdpVideoConstraints(sdp string) sdpVideoConstraints {
 			sections.refused = true
 			continue
 		}
-		// A section without a direction has the session's (RFC 4566 §5), and
-		// sendrecv if that has none either (§6).
+		// See effectiveDirection.
 		direction := effectiveDirection(media.direction, parsed.direction)
 		if media.mediaType == "audio" && (direction == "sendonly" || direction == "sendrecv") {
 			out.sendingAudioSections = append(out.sendingAudioSections, sendingAudioSection{index: index, direction: direction})
@@ -471,8 +473,7 @@ func (out *sdpVideoConstraints) readVideoFmtp(records []sdpFmtp, codecsByPayload
 			readings[i] = fmtpNumber(entry.config, name)
 		}
 		if i := slices.IndexFunc(readings, func(r fmtpReading) bool { return r.unreadable }); i >= 0 {
-			// A parameter that is there but unreadable leaves the limit
-			// unknown: the level is not it.
+			// The level must not fill in for it.
 			out.unreadableCeilingCodecs[codec] = true
 			out.notices = append(out.notices, "The offer's "+codec+" parameter "+names[i]+"="+readings[i].raw+
 				" is not a readable limit, so "+codec+" cannot be used with this offer")
@@ -499,8 +500,7 @@ func (out *sdpVideoConstraints) readVideoFmtp(records []sdpFmtp, codecsByPayload
 	}
 }
 
-// effectiveDirection is what applies to a section: its own direction, the
-// session's, or sendrecv, in that order (RFC 4566 §5, §6).
+// effectiveDirection resolves a direction by RFC 4566 §5 and §6.
 func effectiveDirection(section, session string) string {
 	switch {
 	case section != "":
@@ -512,9 +512,10 @@ func effectiveDirection(section, session string) string {
 	}
 }
 
-// directionLine matches the lines sdp-transform reads as a direction, by the
-// prefix its grammar has for them. With another pattern a rewrite could change
-// other lines than the ones that were read.
+// directionLine has sdp-transform's grammar for a direction, prefix match
+// included, since parseSDP reads by it: what was read must be what is
+// rewritten.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:363-364
 // at 0bd06f2.
 var directionLine = regexp.MustCompile(`^a=(?:sendrecv|sendonly|recvonly|inactive)`)
@@ -524,11 +525,10 @@ var directionLine = regexp.MustCompile(`^a=(?:sendrecv|sendonly|recvonly|inactiv
 // at 0bd06f2.
 var talkbackRefused = map[string]string{"sendrecv": "recvonly", "sendonly": "inactive"}
 
-// withoutTalkback is the offer with the given sections kept from sending:
-// their sendrecv is changed to recvonly, their sendonly to inactive, and
-// nothing else in the offer is touched. The sections are those
-// parseSdpVideoConstraints found in this very sdp, as their numbers count its
-// m-lines.
+// withoutTalkback makes an offer that does not send audio out of one that
+// does, for a start without talkback. sections must be
+// parseSdpVideoConstraints's for this sdp.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:370-382
 // at 0bd06f2.
 func withoutTalkback(sdp string, sections []sendingAudioSection) string {
@@ -570,10 +570,10 @@ func splitSDPLines(sdp string) []sdpLine {
 	return append(lines, sdpLine{text: sdp[start:]})
 }
 
-// withSectionDirections is sdp with new directions for some sections;
-// directions has them by the section's number, from 0. Where a section has no
-// direction line, one is added, and the session's direction, if any, no longer
-// applies to it (RFC 4566 §5). The rest of sdp is as before.
+// withSectionDirections rewrites the direction lines of the sections in
+// directions, a map by section number from 0. A section that had only the
+// session's direction gets a line of its own (RFC 4566 §5).
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:384-422
 // at 0bd06f2.
 func withSectionDirections(sdp string, directions map[int]string) string {
@@ -588,8 +588,7 @@ func withSectionDirections(sdp string, directions map[int]string) string {
 	for index := range directions {
 		indexes = append(indexes, index)
 	}
-	// From the last to the first: an added line moves only what comes after
-	// it.
+	// Backwards, so the indexes ahead stay valid.
 	slices.Sort(indexes)
 	slices.Reverse(indexes)
 	for _, index := range indexes {
@@ -659,15 +658,12 @@ func directionOf(send, receive bool) string {
 	}
 }
 
-// answerWithinOfferedDirections is the answer without the directions the offer
-// does not allow (RFC 3264 §6.1): a section may send if its offered one
-// receives, and receive if that one sends. It is for cameras that answer
-// sendrecv where the offer is recvonly; the client's WebRTC stack would not
-// take such an answer ([answerDirectionsNarrowed]). The first section answers
-// the first offered one, and so on (RFC 3264 §6); a surplus one stays as it
-// is. What applies to a section is found as in effectiveDirection, on both
-// sides, and a changed direction is written into the section. corrected has
-// the numbers of the changed sections, from 0.
+// answerWithinOfferedDirections repairs the answer of a camera that says
+// sendrecv to a recvonly offer, which a WebRTC stack refuses to apply
+// ([answerDirectionsNarrowed]). Only the direction lines that go beyond the
+// offer change (RFC 3264 §6.1); corrected has the numbers of their sections,
+// from 0.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:437-467
 // at 0bd06f2.
 func answerWithinOfferedDirections(answer, offer string) (sdp string, corrected []int) {

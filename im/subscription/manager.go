@@ -158,15 +158,13 @@ type Manager struct {
 	wg        sync.WaitGroup
 }
 
-// SetICDIdleModeDuration makes the manager a LIT-capable ICD publisher:
-// every subscription from now on is granted the ICD's IdleModeDuration as
-// its MaxInterval — its full idle cycle — floored at the subscriber's
-// MinIntervalFloor, whatever ceiling the subscriber requested and without
-// the publisher limit (IdleModeDuration is always within the §2.11 ICD
-// publisher limit MAX(IdleModeDuration, 60 min)). Zero restores the
-// generic negotiation. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:305-315 at effbe2151
-// (#icdIdleMaxInterval) and chip's ReadHandler.
+// SetICDIdleModeDuration fixes the MaxInterval of a LIT-capable ICD: the
+// device's idle cycle, or the subscriber's floor if that is longer. What
+// ceiling the subscriber asked for does not matter. No publisher limit is
+// applied, since §2.11 never puts it below the IdleModeDuration. Zero restores
+// the generic negotiation.
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:305-315
+// at effbe2151 (#icdIdleMaxInterval) and chip's ReadHandler.
 func (m *Manager) SetICDIdleModeDuration(seconds uint16) { m.icdIdleMax.Store(uint32(seconds)) }
 
 // SetEventSource wires the log the engine reads a subscription's owed
@@ -403,10 +401,10 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 	// minimum exceeds the capped ceiling — equivalent to matter.js's lower-bound
 	// guarantee. The negotiated MaxIntervalCeiling stored on the Subscription is
 	// what the bridge advertises in SubscribeResponse, satisfying §8.5.3.2.
-	// The cap never takes the ceiling below the subscriber's own floor:
-	// MaxInterval stays >= MinIntervalFloor even when the floor exceeds
-	// the publisher limit (Matter §8.5.3.2). Mirrors matter.js
-	// packages/node/src/node/server/ServerSubscription.ts:327-346 at
+	// The cap yields to the subscriber's floor, or the granted interval would
+	// lie outside of what it asked for (Matter §8.5.3.2).
+	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:327-346
+	// at
 	// effbe2151 (Duration.max(minIntervalFloor, …) around the
 	// MAX_INTERVAL_PUBLISHER_LIMIT cap) and chip ReadHandler.cpp, which
 	// accepts the requested MaxInterval; such a request was refused as
@@ -978,11 +976,11 @@ func (m *Manager) OnAttributesChangedLinked(link context.Context, paths []im.Con
 	}
 }
 
-// DeferReports holds off the next report of every subscription, of any
-// session or fabric, that selects one of endpoints, by delay: matter.js
-// InteractionServer #deferReports for an InvokeRequest's DelayReportData
-// (DelayMinMs plus the jitter the caller picked), run before the invoke
-// dispatches, whether or not its commands succeed.
+// DeferReports carries out an InvokeRequest's DelayReportData, before the
+// invoke is dispatched and whatever becomes of its commands: no report that
+// one of endpoints could be in leaves for the next delay, to whomever it goes.
+// delay is DelayMinMs plus the jitter the caller picked. Mirrors matter.js
+// InteractionServer #deferReports.
 func (m *Manager) DeferReports(endpoints map[datatype.EndpointNumber]bool, delay time.Duration) {
 	if len(endpoints) == 0 {
 		return

@@ -91,8 +91,8 @@ func (m *Manager) closeTransfer(p exchange.PeerAddress) {
 	_ = m.deps.disablePeer(p)
 }
 
-// TransferOptionsFor is how BDX carries the node's update: each option as its
-// consent sets it, or else the manager's default.
+// TransferOptionsFor merges the manager's defaults under the options of the
+// node's consent, for the provider's BDX registration.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1526-1536
 // at effbe2151 (bdxTransferOptionsFor).
@@ -139,16 +139,16 @@ func (m *Manager) AddUpdateConsent(_ context.Context, p exchange.PeerAddress, t 
 	return e != nil, nil
 }
 
-// storeConsentLocked puts t in the place of the consent the peer has, unless
-// running, when known, already is t's version or above. The peer's queue entry
-// is brought in line with it (#retarget), and an applicable node without an
-// entry gets one. It returns the entry, nil when there is none. A stored
-// consent reports [UpdateConsentChanged] (Go-only). The new consent carries no
-// failedAt, so a consent to the version whose update failed begins a new
-// update: its failure is reported again (#failUpdate), and the entry starts a
-// new report cycle (newUpdateLocked) — with [UpdateQueued] when it waits,
-// without when the node already retries the update on its own (phaseProgress),
-// whose next Downloading reports [UpdateTransferStarted]. m.mu is held.
+// storeConsentLocked puts a consent into the store and the queue in step. The
+// result is the node's queue entry, nil if it has none and gets none
+// (applicable is false). A consent that would not raise the node's version is
+// refused; known tells whether that version, running, was read.
+//
+// The consent is a new one also when it names the version that failed. So
+// failedAt is empty again and the update is reported from the start
+// (newUpdateLocked): by [UpdateQueued] if it waits, by the next
+// [UpdateTransferStarted] if the node is at it already (phaseProgress).
+// [UpdateConsentChanged] is Go-only. m.mu is held.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1590-1625
 // at effbe2151 (#storeConsent).
@@ -250,18 +250,16 @@ func (m *Manager) RemoveConsent(p exchange.PeerAddress, version uint32) error {
 	return nil
 }
 
-// NodeDeleted forgets the node at p at once, when it left the registry
-// (client.Registry.OnNodeDeleted): its consent (reported as
-// [UpdateConsentChanged], Go-only), a startUp suppression, the update found
-// for it, what the manager observed of it, its reboot arming, its attempts and
-// its BDX scope (a transfer that runs is closed). Its queued update leaves the
-// queue without an event when the queue runs, as no node has the address any
-// more; the updates of the other nodes go on. A node the manager never saw is
-// no error. While updates are suppressed nothing happens but this: before
-// [Manager.Start] the peer is marked, so Start does not restore a stored
-// consent of it ([Config].Consents); after [Manager.Close] nothing at all. The
-// next full check drops the same for a node whose deletion was not reported
-// (review II, R2-P6-bound-1914).
+// NodeDeleted is the registry's OnNodeDeleted hook: nothing the manager keeps
+// by p outlives the node, or a node commissioned later under the address would
+// inherit it. Only the queue entry stays until the queue next runs, which
+// finds no node for it and drops it without an event. [UpdateConsentChanged]
+// is reported for the consent (Go-only).
+//
+// Before [Manager.Start] the peer is only marked, so that Start leaves its
+// stored consent out ([Config].Consents); after [Manager.Close] the call does
+// nothing. A deletion that was not reported here is caught by the next full
+// check (review II, R2-P6-bound-1914).
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:312-342
 // at effbe2151 (#forgetPeer).
@@ -344,13 +342,11 @@ func (m *Manager) postApplyingLocked(p exchange.PeerAddress, t softwareupdate.Ta
 	m.postEventLocked(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateApplying, Peer: p, Target: t})
 }
 
-// dropUndeliverableUpdate fails the queued update of a peer that asked for an
-// image and got none. It does so in two phases only, announcing and announced,
-// for in a later one the peer has reported a status; and only when reported,
-// the version in the QueryImage, is below the target and the same as in the
-// cached Basic Information. A peer at the target or above is left alone, and
-// its update ends as done. The provider's image lookup calls it when
-// [Manager.UpdateExistsFor] offers nothing (C-5).
+// dropUndeliverableUpdate fails the update of a node whose QueryImage was
+// answered with no image ([Manager.UpdateExistsFor] offered none, C-5), so
+// that the queue does not wait for it. An entry in another phase than
+// phaseAnnouncing or phaseAnnounced stays as it is, and so does one whose node
+// reported the target, a version above it, or one that is not the cached one.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2107-2141
 // at effbe2151 (dropUndeliverableUpdate).

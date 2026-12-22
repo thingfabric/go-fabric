@@ -49,9 +49,9 @@ import (
 // a free secured port, the leg's discriminator and passcode, and
 // --camera-test-videosrc, the GStreamer test pattern in place of a video
 // device (examples/platform/linux/Options.cpp:503-504 at 043d5633). The
-// app serves Matter over TCP: chip_inet_config_enable_tcp_endpoint
-// defaults to true (src/inet/inet.gni:28 at 043d5633), and the camera's
-// args.gni turns IPv4 off "to force IPv6 usage for TCP connections"
+// app serves Matter over TCP: chip_inet_config_enable_tcp_endpoint defaults to
+// true (src/inet/inet.gni:28 at 043d5633), and the camera's args.gni turns
+// IPv4 off for the sake of TCP over IPv6
 // (examples/camera-app/linux/args.gni:34-35 at 043d5633); step 1 holds the
 // app's "TCP server listening" line to that. --camera-deferred-offer is
 // not passed: it is the deferred-offer hint of a SolicitOffer
@@ -544,9 +544,9 @@ func (r *cameraRun) candidates(th *goTH) error {
 	if err != nil {
 		return err
 	}
-	// The camera-app sends its own candidates once it received the
-	// requestor's: "Schedule sending Ice Candidates when remote candidates
-	// are received" (examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:718-720
+	// The camera-app waits for the requestor's candidates before it sends its
+	// own
+	// (examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:718-720
 	// at 043d5633).
 	candidates, first := 0, ""
 	for candidates == 0 {

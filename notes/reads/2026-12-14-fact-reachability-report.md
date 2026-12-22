@@ -306,7 +306,7 @@ a border router.
 | Port binding, clock plausibility, DCL reachability | not found in the files read. | **ours alone**; `startup` kind rather than `reachability`. |
 | Inbound DNS-SD queries and Sigma1 correlated per fabric (§3.1 `controller-*`) | neither. | **ours alone**; the node role's only way to split "not looking" from "cannot connect". |
 
-Never probe a LIT ICD (`PAM:143-146`): a failed probe would close a healthy session.
+Never probe a LIT ICD (`PAM:143-146`): an unanswered probe would cost it a good session.
 
 ---
 

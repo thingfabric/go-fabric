@@ -31,6 +31,9 @@ type chunkLeg struct {
 	sessionID  datatype.SessionID
 	exchangeID datatype.ExchangeID
 	role       bool
+	// opcode is the chunks' message type on a session of another stack
+	// ([Bridge.sendForeignChunk]); send knows it on one of the bridge.
+	opcode uint8
 	// send puts chunk i's encoded body on the wire with the
 	// acknowledgement the bridge owes on the exchange piggybacked, and
 	// returns the MRP counter it was tracked under (0: untracked).

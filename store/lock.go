@@ -57,9 +57,9 @@ type LockError struct {
 
 func (e *LockError) Error() string {
 	if e.PID == 0 {
-		return fmt.Sprintf("store: %q is locked by another process", e.Path)
+		return fmt.Sprintf("store: %q is in use by another instance", e.Path)
 	}
-	return fmt.Sprintf("store: %q is locked by another process (pid %d)", e.Path, e.PID)
+	return fmt.Sprintf("store: %q is in use by another instance (pid %d)", e.Path, e.PID)
 }
 
 // Is reports target == [ErrLocked].

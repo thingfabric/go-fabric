@@ -49,9 +49,9 @@ const (
 	iceCandidateStruct = "WebRtcTransportDefinitions.ICECandidateStruct"
 )
 
-// originatingEndpointID is not the caller's to choose: whatever it states,
-// providerSessions.establish puts the local requestor's endpoint there, so the
-// contract does not judge it.
+// originatingEndpointID is exempt from the check, as
+// providerSessions.establish writes its own value.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:119-120
 // at 0bd06f2.
 const originatingEndpointID = "OriginatingEndpointId"
@@ -210,15 +210,15 @@ type fieldContract struct {
 	check     fieldCheck
 	mandatory bool
 	nullable  bool
-	// nullGates are model names of other fields: this one is in the request's
-	// conformance only when they are null.
+	// nullGates are the fields that must be null for this one to have a
+	// meaning.
 	nullGates []string
 }
 
-// nullComparedNames collects the names a conformance compares to null:
-// ProvideOffer.StreamUsage is "WebRTCSessionID == null, O" (§11.5.6.3). A
-// comparison below ! or | is left out, since it then means the opposite or
-// decides nothing alone.
+// nullComparedNames reads nullGates out of a conformance such as
+// ProvideOffer.StreamUsage's "WebRTCSessionID == null, O" (§11.5.6.3). Only
+// comparisons that stand alone or under & are gates.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:197-226
 // at 0bd06f2.
 func nullComparedNames(c spec.Conformance, into *[]string) {
@@ -369,8 +369,9 @@ func requestFields(name string) []spec.Field {
 	return commandFields(wpdef.Definition, name)
 }
 
-// providerContracts are built when the package loads: a model with something
-// the contract has no notion of is found at the program's start.
+// providerContracts are package variables on purpose, so an unusable model
+// shows at the start and not at the first offer.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:318-329
 // at 0bd06f2.
 var providerContracts = func() map[string]*fieldsContract {
@@ -468,9 +469,9 @@ func checkProviderRequest[R ProviderRequest](req R, target string) (name string,
 	return name, notices, err
 }
 
-// fieldsPastTheirGate words a notice for each field of a request that names an
-// existing session although the field belongs to a new one (§11.5.6.3). It is
-// sent all the same; what comes of it is up to the camera.
+// fieldsPastTheirGate tells the host of fields that make no sense in a
+// re-offer (§11.5.6.3). They are notices only; the request goes out as it is.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:346-373
 // at 0bd06f2.
 func fieldsPastTheirGate(name string, contract *fieldsContract, stated map[uint32]spec.Node, target string) []string {

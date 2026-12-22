@@ -10,11 +10,11 @@ import (
 	"fmt"
 )
 
-// RotatingIDUniqueIDLength is the least byte length of the Unique-ID input
-// of the rotating-device-id derivation: connectedhomeip's
-// CHIP_DEVICE_CONFIG_ROTATING_DEVICE_ID_UNIQUE_ID_LENGTH 16, "The value
-// should be 16-bytes or longer" (src/include/platform/CHIPDeviceConfig.h:380-384
-// at 043d5633), and its kMinRotatingDeviceIDUniqueIDLength
+// RotatingIDUniqueIDLength is the least byte length of the Unique-ID input of
+// the rotating-device-id derivation: connectedhomeip's
+// CHIP_DEVICE_CONFIG_ROTATING_DEVICE_ID_UNIQUE_ID_LENGTH 16
+// (src/include/platform/CHIPDeviceConfig.h:380-384 at 043d5633), and its
+// kMinRotatingDeviceIDUniqueIDLength
 // (src/include/platform/ConfigurationManager.h:80-81). The node draws it
 // at random once and keeps it in its store
 // (node.Commissioning.RotatingDeviceID).

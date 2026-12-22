@@ -92,7 +92,7 @@ func TestChipAirQualitySetAndGet(t *testing.T) {
 }
 
 // InvalidValueRejected: a value outside the enum is refused and the value
-// stays. chip answers InvalidValue (:86); the kit's definition answers
+// stays. chip answers InvalidValue (AirQualityCluster.cpp:86); the kit's definition answers
 // ConstraintError, as it does for any value outside an attribute's type.
 func TestChipAirQualityInvalidValueRejected(t *testing.T) {
 	t.Parallel()

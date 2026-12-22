@@ -566,9 +566,9 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 	})
 }
 
-// flakyBlobs fails one read of a stored image, the next (its record's reads do
-// not count) — the cases' failNextRead (DclOtaUpdateServiceTest.ts:1958-1965
-// at effbe2151), which fails the next openBlob of a PersistedFileDesignator.
+// flakyBlobs is a blob store with one failing image read; reads of the record
+// beside the image do not use it up (failNextRead,
+// DclOtaUpdateServiceTest.ts:1958-1965 at effbe2151).
 type flakyBlobs struct {
 	MemoryBlobs
 	mu   sync.Mutex

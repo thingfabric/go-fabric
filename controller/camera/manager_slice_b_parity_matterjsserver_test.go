@@ -1179,7 +1179,6 @@ func TestSliceBSessionsEndpointLockParityMatterjsServer(t *testing.T) {
 					io.setState(state)
 					return csdef.VideoStreamAllocateResponse{VideoStreamId: 20}, nil
 				}
-				// Stream 20 is too small for the second call.
 				if allocs < 4 {
 					return nil, statusErr(contract.StatusResourceExhausted)
 				}
@@ -1591,9 +1590,8 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 	})
 }
 
-// sliceBGatedEnd is the source's listedSessionWithGatedEnd: conn-1 has the
-// tracked session 42, which was in a report; the next EndSession for it does
-// not return before the test answers it.
+// sliceBGatedEnd is the source's listedSessionWithGatedEnd: conn-1's session
+// 42, listed, and an EndSession the test answers when it likes.
 type sliceBGatedEnd struct {
 	m       *manager
 	io      *fakeIO
@@ -2373,9 +2371,8 @@ func sliceBGatedOffer() *sliceBGated {
 	return g
 }
 
-// sliceBCancelled is the source's cancelledAfterOffer: a stop by key reaches
-// the start after the camera has opened session 42. How the EndSession that
-// follows is answered is up to the test.
+// sliceBCancelled is the source's cancelledAfterOffer: the stop comes too late
+// to spare the camera session 42. end is the EndSession's answer.
 type sliceBCancelled struct {
 	m        *manager
 	io       *fakeIO

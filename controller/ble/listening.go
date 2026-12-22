@@ -34,8 +34,8 @@ func NewListeningMeter(clk clock.Clock) *ListeningMeter {
 	return &ListeningMeter{clock: clk}
 }
 
-// Start records that the radio scans; while it does, another Start leaves the
-// first one's time (BleListeningClock.ts:16-19).
+// Start keeps the time of the first call until Stop
+// (BleListeningClock.ts:16-19).
 func (m *ListeningMeter) Start() {
 	m.mu.Lock()
 	defer m.mu.Unlock()

@@ -140,11 +140,11 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 	// it sends — runs under the node's handler base, the host's values
 	// of Config.HandlerContext (concept v15 §D).
 	cs.subs = interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: n.cfg.Clock, Logger: n.logger, BaseContext: n.handlers})
-	// The node's endpoint tree is served on the sessions this stack opens,
-	// as on the bridge's: a peer sends its next request on the session it
+	// The node's endpoint tree is served on the sessions this stack opens by
+	// the bridge's server, as on the bridge's: a peer sends its next request on the session it
 	// last received on, which may be one we opened (review II, Fable P-9).
 	// The server hands the reports on to the registry.
-	srv, err := interaction.NewServer(cs.subs, n.clientServerConfig())
+	srv, err := interaction.NewServer(cs.subs, interaction.ServerConfig{Serve: n.serveClientSession})
 	if err != nil {
 		return fail(fmt.Errorf("node: client server: %w", err))
 	}
@@ -181,61 +181,6 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 		_ = l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	return cs, nil
-}
-
-// clientServerConfig serves the node's endpoint tree on a client stack's
-// sessions with the bridge's gates: the bridge's dispatcher of the moment
-// (its ACL, privilege, existence and timed sources; nil before Start, a
-// request then answers Failure), the bridge's codec, element qualities and
-// MaxPathsPerInvoke, and a request context built from the session as the
-// bridge builds it for one of its own — fabric, subject with CATs and our
-// node id (the server's own stamps; a client-stack session is CASE, never
-// PASE), the timed interaction and the Large Message fact, the largest
-// payload of the session's messages and its attestation challenge.
-//
-// A SubscribeRequest goes to the bridge's subscription server whole
-// ([Node.serveSubscribe]), so a subscription on a session the node opened
-// is one like any other.
-//
-// The session is named by its identity (core.WithInvokeSession, the
-// *exchange.Session), not by its id: core.WithInvokeSessionID names a
-// session the bridge's registry keeps, and a flow that resolves it there (a
-// DiagnosticLogs transfer) would find an id held for the client stack and no
-// session. What the bridge's server adds beyond the gates is not on this
-// path for the other requests (F-effbe2151-6): events are not reported in a
-// read, a chunked write (MoreChunkedMessages) is refused whole with FAILURE
-// before any of it is applied until ADR 0032's single session layer
-// (client/interaction, decision 242), and a write or invoke reaches the
-// bridge's subscriptions through the servers' own change notifications
-// only.
-func (n *Node) clientServerConfig() interaction.ServerConfig {
-	maxPaths := int(n.cfg.Limits.MaxPathsPerInvoke)
-	if maxPaths == 0 {
-		maxPaths = im.DefaultMaxPathsPerInvoke
-	}
-	codec := n.br.Codec()
-	return interaction.ServerConfig{
-		Dispatch:          n.br.Dispatcher,
-		Qualities:         n.br.ElementQualities(),
-		MaxPathsPerInvoke: maxPaths,
-		// The bridge's codec: the hand-written servers take their own
-		// request types, which the generated codec does not produce
-		// (review II, wave B round 4).
-		FieldsReader: codec.FieldsReader,
-		FieldsWriter: codec.FieldsWriter,
-		ValueReader:  codec.ValueReader,
-		ValueWriter:  codec.ValueWriter,
-		RequestContext: func(ctx context.Context, s *exchange.Session) context.Context {
-			// The session's identity, which no bridge session shares: the
-			// CSR of a fail-safe binds to it (review II, Fable R2-1).
-			ctx = mattercore.WithInvokeSession(ctx, s)
-			if c := s.AttestationChallenge(); len(c) > 0 {
-				ctx = mattercore.WithInvokeAttestationChallenge(ctx, c)
-			}
-			return ctx
-		},
-		Subscribe: n.serveSubscribe,
-	}
 }
 
 // dialTCP is the client stack's TCP dialer: each connection hands its
@@ -641,7 +586,7 @@ func (n *Node) observeTopology(inner func(context.Context) (*endpoint.Topology, 
 		// What the servers restored for a fabric the table no longer
 		// holds goes before the topology is served (fabric_state.go).
 		n.reconcileFabricState(ctx, t)
-		n.attachFailSafe(ctx, t)
+		n.failSafe.attachTopology(ctx, n.root.GeneralCommissioning, t)
 		n.attachTLS(ctx, t)
 		n.attachNodeServices(t)
 		n.bindSync.mu.Lock()

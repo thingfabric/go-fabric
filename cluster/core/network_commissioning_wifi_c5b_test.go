@@ -42,16 +42,15 @@ func TestWiFiNetworkCommandAfterTheWindowExpired(t *testing.T) {
 			st := memstore.New()
 			var w *WiFiNetworkCommissioning
 			expireNext := false
-			w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
+			w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
 				Driver: &simDriver{}, Store: st, Clock: clocktest.New(time.Unix(0, 0)),
-				FailSafe: func() (datatype.FabricIndex, bool) {
-					if expireNext {
-						expireNext = false
-						w.OnFailSafeExpired(context.Background(), 0)
-					}
-					return 1, true
-				},
-			})
+			}, func() (datatype.FabricIndex, bool) {
+				if expireNext {
+					expireNext = false
+					w.OnFailSafeExpired(context.Background(), 0)
+				}
+				return 1, true
+			}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

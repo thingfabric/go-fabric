@@ -1086,14 +1086,15 @@ func matterServiceData(data []byte) ([]byte, bool) {
 
 // --- the GATT application ----------------------------------------------
 
-// RegisterService implements contract.GATTPeripheral: the GATT application
-// — the service 0xFFF6, C1 with the flag "write" taken through
-// AcquireWrite, C2 with "indicate" through AcquireNotify and Confirm, C3
-// with "read" (chip BluezEndpoint.cpp:490-562; C3 always, as matter.js
-// serves it, BlenoBleServer.ts:92-120) — is exported under its
-// ObjectManager root (:564-576) and registered with
-// GattManager1.RegisterApplication (:268-295). An unregister owed by the
-// previous registration is retried first. c3 is copied. ctx bounds the
+// RegisterService implements contract.GATTPeripheral: the GATT application —
+// the service 0xFFF6, C1 with the flag "write" taken through AcquireWrite, C2
+// with "indicate" through AcquireNotify and Confirm, C3 with "read" (chip
+// BluezEndpoint.cpp:490-562; C3 always, as matter.js serves it,
+// BlenoBleServer.ts:92-120) — is exported under its ObjectManager root
+// (BluezEndpoint.cpp:564-576) and registered with
+// GattManager1.RegisterApplication (BluezEndpoint.cpp:268-295). An unregister
+// owed by the previous registration is retried first. c3 is copied. ctx bounds
+// the
 // registration only: the service stays registered until its Serve
 // returned, or — never served — until Close. A registration while one is
 // registered is refused with [ErrServing]. When the adapter's GattManager1
@@ -1451,7 +1452,7 @@ func deviceOf(options map[string]dbus.Variant) (dbus.ObjectPath, uint16, *dbus.E
 // registration ended (refused then, as after Serve) or peripheralTimeout
 // passed (refused).
 func (p *peripheral) connFor(device dbus.ObjectPath) (*pconn, *dbus.Error) {
-	refused := dbus.NewError(errFailed, []any{"No CHIPoBLE connection for the device"})
+	refused := dbus.NewError(errFailed, []any{"no BTP session with this device"})
 	p.mu.Lock()
 	s := p.svc
 	p.mu.Unlock()

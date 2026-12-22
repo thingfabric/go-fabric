@@ -3,7 +3,7 @@
 
 // Package fabric is Matter in pure Go: the device and bridge side and a
 // full commissioner/controller, as an embeddable library. It follows
-// matter.js as its reference implementation; not certified by the
+// matter.js as its reference implementation. It has no certification of the
 // Connectivity Standards Alliance.
 // Subpackages:
 //

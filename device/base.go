@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -24,10 +24,10 @@ import (
 // Mirrors matter.js packages/model/src/standard/elements/base.element.ts:46-47
 // at effbe2151 (`Requirement({ name: "FixedLabel", id: 0x40, conformance:
 // "O", element: "serverCluster" })`, UserLabel likewise): the Base
-// requirements apply to every endpoint that lists a device type
+// requirements hold wherever a device type of any kind is listed
 // (ModelLookups.baseDeviceTypes; schema.BaseDeviceTypes). Read from the
-// snapshot, not hand-coded, so a regeneration that moves them moves the
-// rule. Descriptor (mandatory, the assembler's) and Binding (`Simple &
+// snapshot, not hand-coded, so a regeneration that moves them moves the rule.
+// Descriptor (mandatory, the assembler's) and Binding (`Simple &
 // Client`, :45 — a condition the kit does not evaluate here) are not
 // plain optional and stay out.
 var baseOptionalServers = sync.OnceValue(func() []ClusterRequirement {
@@ -83,10 +83,10 @@ const ConditionBridgedPowerSourceInfo = "BridgedPowerSourceInfo"
 // node's Aggregator serves lists BridgedNode beside its own device type
 // (endpoint listedDeviceTypes), so a bridged device of any type may carry
 // them; the type's own list does not name them. Under the condition both
-// are mandatory: a trailing "D" announces a future deprecation and the
-// terms before it decide (matter.js packages/model/src/aspects/Conformance.ts:937-940
-// at effbe2151), so the device-type validator demands
-// PowerSourceConfiguration wherever the condition holds.
+// are mandatory: the "D" at the end only announces a deprecation and does not
+// count (matter.js packages/model/src/aspects/Conformance.ts:937-940 at
+// effbe2151), so the device-type validator demands PowerSourceConfiguration
+// wherever the condition holds.
 //
 // Mirrors matter.js packages/model/src/standard/elements/bridged-node.element.ts:22-23
 // at effbe2151. Read from the generated BridgedNode type, not hand-coded.

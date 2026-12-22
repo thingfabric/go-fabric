@@ -92,6 +92,13 @@ const (
 	StepSubscribe = "Subscribe"
 )
 
+// Their numbers.
+const (
+	discoveryNumber, discoverySub = 2, 1
+	paseNumber, paseSub           = 2, 2
+	subscribeNumber, subscribeSub = 21, 1
+)
+
 // report calls the progress hook, if any, under the commissioning's ctx
 // without its cancellation.
 func (o *Options) report(ctx context.Context, number, sub uint8, name string, phase StepPhase, err error, ev *StepData) {
@@ -106,7 +113,7 @@ func (o *Options) report(ctx context.Context, number, sub uint8, name string, ph
 // context of its own operation; progress gets it without its cancellation.
 func ReportSubscribe(ctx context.Context, progress func(context.Context, Step), phase StepPhase, err error) {
 	if progress != nil {
-		progress(context.WithoutCancel(ctx), Step{Number: 21, Sub: 1, Name: StepSubscribe, Phase: phase, Err: err})
+		progress(context.WithoutCancel(ctx), Step{Number: subscribeNumber, Sub: subscribeSub, Name: StepSubscribe, Phase: phase, Err: err})
 	}
 }
 
@@ -116,7 +123,7 @@ func ReportSubscribe(ctx context.Context, progress func(context.Context, Step), 
 // its own operation; progress gets it without its cancellation.
 func ReportDiscovery(ctx context.Context, progress func(context.Context, Step), phase StepPhase, err error) {
 	if progress != nil {
-		progress(context.WithoutCancel(ctx), Step{Number: 2, Sub: 1, Name: StepDiscovery, Phase: phase, Err: err})
+		progress(context.WithoutCancel(ctx), Step{Number: discoveryNumber, Sub: discoverySub, Name: StepDiscovery, Phase: phase, Err: err})
 	}
 }
 

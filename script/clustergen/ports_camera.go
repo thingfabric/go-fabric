@@ -449,8 +449,9 @@ var cameraPorts = map[string]portSet{
 		types: []string{
 			"// TLSCredentials are what a transport uploads with: its TLS",
 			"// endpoint and the endpoint's root and client certificates, DER",
-			"// (connectedhomeip's SetTLSCerts, PushAVStreamTransportLogic.cpp",
-			"// :281-314, called at :1103, which runs just before AllocatePushTransport). The",
+			"// (connectedhomeip's SetTLSCerts,",
+			"// PushAVStreamTransportLogic.cpp:281-314, called at",
+			"// PushAVStreamTransportLogic.cpp:1103, which runs just before AllocatePushTransport). The",
 			"// certificates are empty without a TLSCertificates lookup.",
 			"type TLSCredentials struct {",
 			"\tEndpoint                 tlsclientmanagement.TLSEndpointStruct",

@@ -182,19 +182,3 @@ func TestClientSessionCommandGetsItsResponse(t *testing.T) {
 		}
 	})
 }
-
-// TestClientServerStampsTheSessionIdentity: a request on a client-stack
-// session carries the *exchange.Session as its identity and no bridge id
-// (review II, Fable R2-1).
-func TestClientServerStampsTheSessionIdentity(t *testing.T) {
-	t.Parallel()
-	n := clientNode(t)
-	s := clientSessionTo(t, n, 0x0304, exchange.PeerAddress{FabricIndex: 3, NodeID: 0x77})
-	ctx := n.clientServerConfig().RequestContext(context.Background(), s)
-	if got, _ := mattercore.InvokeSessionFromContext(ctx).(*exchange.Session); got != s {
-		t.Errorf("identity %v, want the session", mattercore.InvokeSessionFromContext(ctx))
-	}
-	if id := mattercore.InvokeSessionIDFromContext(ctx); id != 0 {
-		t.Errorf("bridge id %d stamped on a client-stack request", id)
-	}
-}

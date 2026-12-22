@@ -1952,7 +1952,7 @@ func checkBoundNode(raw json.RawMessage) error {
 		}
 		return nil
 	case node.Type == ".":
-		// The rhs names a member of the lhs; both sides are names.
+		// "A.B": a name on each side.
 		for _, side := range []json.RawMessage{node.LHS, node.RHS} {
 			if !dottedName(side) {
 				return fmt.Errorf("dotted reference with the operand %s", side)

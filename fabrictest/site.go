@@ -746,7 +746,7 @@ func (s *Site) pending() int {
 // This is MockTime.resolve (packages/testing/src/mocks/time.ts:537-622 at
 // effbe2151), under which the matter.js site commissions (mock-site.ts:156):
 // time moves only while nothing else can — no host operation pending
-// (:603, withholdVirtualTime) — read in Go as "no datagram in the
+// (mocks/time.ts:603, withholdVirtualTime) — read in Go as "no datagram in the
 // network, no counted work on a host, no goroutine working" ([Site.Settle]).
 func (s *Site) Run(ctx context.Context, fn func(ctx context.Context) error) error {
 	_, err := s.run(ctx, fn)

@@ -143,7 +143,7 @@ func newLossyTestFlow(t *testing.T, handle func(imRequest) (uint8, []byte, bool)
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &Commissioner{ctx: Context{Exchanges: mgr, Attestation: attestation.Unchecked(), Clock: clock, Rand: rand.Reader, Logger: discard()}, log: discard()}
+	c := &Commissioner{cfg: Context{Exchanges: mgr, Attestation: attestation.Unchecked(), Clock: clock, Rand: rand.Reader, Logger: discard()}, log: discard()}
 	loc := DefaultRegulatoryLocation
 	f = newFlow(c, interaction.Bind(interaction.SessionProvider(mgr, s), interaction.Config{Logger: discard()}), Options{Fabric: fabric, RegulatoryLocation: &loc, RegulatoryCountryCode: "XX"},
 		fabric.AddressOf(0x55), s.AttestationChallenge(),
@@ -153,7 +153,7 @@ func newLossyTestFlow(t *testing.T, handle func(imRequest) (uint8, []byte, bool)
 
 // advanceStep is a step that moves the fake clock.
 func advanceStep(clock *fakeClock, d time.Duration, n int) step {
-	return step{n, 1, "advance", func(context.Context) (stepResult, error) {
+	return step{number: n, sub: 1, name: "advance", run: func(context.Context) (stepResult, error) {
 		clock.Advance(d)
 		return stepSuccess, nil
 	}}
@@ -168,7 +168,7 @@ func TestFlowRearmsBelowHalf(t *testing.T) {
 	dev := &failsafeDevice{info: gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 900}}
 	f, clock := newTestFlow(t, dev.handle)
 	f.steps = []step{
-		{7, 1, "arm", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
+		{number: 7, sub: 1, name: "arm", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
 		advanceStep(clock, 29*time.Second, 8),  // 31 s left: no re-arm
 		advanceStep(clock, 2*time.Second, 9),   // 29 s left: re-arm
 		advanceStep(clock, 20*time.Second, 10), // 40 s left: no re-arm
@@ -200,9 +200,9 @@ func TestFlowCumulativeTimeout(t *testing.T) {
 	f, clock := newTestFlow(t, dev.handle)
 	ran := false
 	f.steps = []step{
-		{7, 1, "arm", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
+		{number: 7, sub: 1, name: "arm", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
 		advanceStep(clock, 101*time.Second, 8),
-		{9, 1, "never", func(context.Context) (stepResult, error) { ran = true; return stepSuccess, nil }},
+		{number: 9, sub: 1, name: "never", run: func(context.Context) (stepResult, error) { ran = true; return stepSuccess, nil }},
 	}
 	err := f.execute(context.Background())
 	if !errors.Is(err, ErrCommissioningTimeout) || !errors.Is(err, ErrCommissioning) || err.Error() != "commissioner: Commissioning time exceeds the maximum timeframe of 100s" {
@@ -239,8 +239,8 @@ func TestFlowErrorClasses(t *testing.T) {
 		dev := &failsafeDevice{info: gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 900}}
 		f, _ := newTestFlow(t, dev.handle)
 		f.steps = []step{
-			{7, 1, "arm", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
-			{8, 1, "fail", func(context.Context) (stepResult, error) { return 0, r.err }},
+			{number: 7, sub: 1, name: "arm", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
+			{number: 8, sub: 1, name: "fail", run: func(context.Context) (stepResult, error) { return 0, r.err }},
 		}
 		err := f.execute(context.Background())
 		want := []uint16{60}
@@ -256,21 +256,21 @@ func TestFlowErrorClasses(t *testing.T) {
 	f, _ := newTestFlow(t, dev.handle)
 	var order []int
 	f.steps = []step{
-		{98, 1, "label", func(context.Context) (stepResult, error) {
-			order = append(order, 98)
-			return 0, newError(errRecoverable, "label", nil)
-		}},
-		{18, 1, "reconnect", func(context.Context) (stepResult, error) { order = append(order, 18); return stepStop, nil }},
-		{20, 1, "complete", func(context.Context) (stepResult, error) { order = append(order, 20); return stepSuccess, nil }},
-		{10, 2, "recoverable", func(context.Context) (stepResult, error) {
+		{number: 10, sub: 2, name: "recoverable", run: func(context.Context) (stepResult, error) {
 			order = append(order, 10)
 			return 0, newError(errRecoverable, "continue", nil)
+		}},
+		{number: 18, sub: 1, name: "reconnect", run: func(context.Context) (stepResult, error) { order = append(order, 18); return stepStop, nil }},
+		{number: 20, sub: 1, name: "complete", run: func(context.Context) (stepResult, error) { order = append(order, 20); return stepSuccess, nil }},
+		{number: 98, sub: 1, name: "label", run: func(context.Context) (stepResult, error) {
+			order = append(order, 98)
+			return 0, newError(errRecoverable, "label", nil)
 		}},
 	}
 	if err := f.execute(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(order, []int{10, 18}) || len(dev.armed()) != 0 || f.results[[2]int{18, 1}] != stepStop {
+	if !slices.Equal(order, []int{10, 18}) || len(dev.armed()) != 0 {
 		t.Fatalf("order %v, arms %v", order, dev.armed())
 	}
 }
@@ -291,8 +291,8 @@ func TestFlowResetsFailsafeAfterContextEnded(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	f.steps = []step{
-		{7, 1, "arm", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
-		{18, 1, "reconnect", func(ctx context.Context) (stepResult, error) {
+		{number: 7, sub: 1, name: "arm", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
+		{number: 18, sub: 1, name: "reconnect", run: func(ctx context.Context) (stepResult, error) {
 			cancel()
 			return 0, newError(ErrOperativeConnectionFailed, "Operative reconnection with device failed", ctx.Err())
 		}},
@@ -307,7 +307,7 @@ func TestFlowResetsFailsafeAfterContextEnded(t *testing.T) {
 // it ends the caller's context and returns that context's error bare, as a
 // step's read or invoke does.
 func abortStep(n int, end context.CancelFunc) step {
-	return step{n, 1, "abort", func(ctx context.Context) (stepResult, error) {
+	return step{number: n, sub: 1, name: "abort", run: func(ctx context.Context) (stepResult, error) {
 		end()
 		<-ctx.Done()
 		return 0, ctx.Err()
@@ -324,7 +324,7 @@ func TestFlowDisarmsFailsafeWhenCallerAborts(t *testing.T) {
 	t.Parallel()
 	info := gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 900}
 	arm := func(f *flow) step {
-		return step{7, 1, "arm", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }}
+		return step{number: 7, sub: 1, name: "arm", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }}
 	}
 
 	t.Run("before the flow arms, the fail-safe armed with the PASE session is expired", func(t *testing.T) {
@@ -384,7 +384,7 @@ func TestFlowDisarmsFailsafeWhenCallerAborts(t *testing.T) {
 		// The commit cut-off (:2176, #requestAbort :557-559): the step after
 		// it runs on a context the cancel does not end.
 		var stepErr error
-		f.steps = []step{arm(f), {20, 1, "complete", f.completeCommissioning}, {98, 1, "after", func(ctx context.Context) (stepResult, error) {
+		f.steps = []step{arm(f), {number: 20, sub: 1, name: "complete", run: f.completeCommissioning}, {number: 98, sub: 1, name: "after", run: func(ctx context.Context) (stepResult, error) {
 			cancel()
 			stepErr = ctx.Err()
 			return stepSuccess, nil
@@ -401,7 +401,7 @@ func TestFlowDisarmsFailsafeWhenCallerAborts(t *testing.T) {
 		f, _ := newTestFlow(t, dev.handle)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		f.steps = []step{arm(f), {8, 1, "close and abort", func(ctx context.Context) (stepResult, error) {
+		f.steps = []step{arm(f), {number: 8, sub: 1, name: "close and abort", run: func(ctx context.Context) (stepResult, error) {
 			f.interaction().Session().Close()
 			cancel()
 			return 0, ctx.Err()
@@ -486,7 +486,7 @@ func TestFlowDisarmsFailsafeStartedNotAnswered(t *testing.T) {
 	t.Parallel()
 	info := gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 900}
 	arm := func(f *flow) step {
-		return step{7, 1, "arm", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }}
+		return step{number: 7, sub: 1, name: "arm", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }}
 	}
 	// unanswered is a device that takes the nth ArmFailSafe with an expiry
 	// — it arms — and never answers it; the caller gives up at that
@@ -643,8 +643,8 @@ func TestFlowReconnectAbort(t *testing.T) {
 			return nil, transition(ctx, f)
 		}
 		f.steps = []step{
-			{7, 1, "arm", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
-			{18, 1, "Reconnect", f.reconnectWithDevice},
+			{number: 7, sub: 1, name: "arm", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
+			{number: 18, sub: 1, name: "Reconnect", run: f.reconnectWithDevice},
 		}
 		return f, logged
 	}
@@ -719,7 +719,7 @@ func TestFlowReconnectAbort(t *testing.T) {
 				cancel()
 				return waitForContext(ctx, f)
 			})
-			clock = f.c.ctx.Clock.(*fakeClock)
+			clock = f.c.cfg.Clock.(*fakeClock)
 			end, err := runDriven(t, clock, func() error { return f.execute(ctx) })
 			if err != context.Canceled || disarms.Load() != 1 { //nolint:errorlint // the reason itself
 				t.Fatalf("error %v, ArmFailSafe(0) sent %d times, want context.Canceled and once", err, disarms.Load())

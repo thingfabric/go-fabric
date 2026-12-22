@@ -19,10 +19,10 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 )
 
-// DefaultInterval is how often a running [Watcher] compares the interfaces:
-// half the 120 s TTL of the mDNS address records, so peers hold an old
-// address for at most this interval plus one TTL — matter.js
-// INTERFACE_CHECK_INTERVAL (Network.ts:91-95 at effbe2151).
+// DefaultInterval is how often a running [Watcher] compares the interfaces. An
+// address that is gone stays in peers' caches for its mDNS TTL, 120 s; looking
+// twice in that time keeps the delay small beside it (matter.js
+// INTERFACE_CHECK_INTERVAL, Network.ts:91-95 at effbe2151).
 const DefaultInterval = 60 * time.Second
 
 // Watcher compares snapshots of the interfaces every interval while it
@@ -34,7 +34,7 @@ const DefaultInterval = 60 * time.Second
 //
 // Checks never overlap, so changed never runs concurrently with itself. A
 // [Watcher.Check] during a running check waits for it and compares once
-// more, where matter.js returns the running check (:181-186). Neither
+// more, where matter.js returns the running check (Network.ts:181-186). Neither
 // snapshot nor changed runs with the Watcher's own lock held: Start may be
 // called under the caller's lock as long as snapshot does not take it.
 type Watcher struct {
@@ -142,11 +142,10 @@ func (w *Watcher) Running() bool {
 	return w.running
 }
 
-// Check compares the interfaces now and, while the Watcher runs, reports
-// the changed names to changed and returns them — matter.js
-// Network.checkInterfaces, for a host that learns of a change before the
-// next periodic check (Network.ts:174-186 at effbe2151). A stopped Watcher
-// compares nothing.
+// Check compares the interfaces at once and, while the Watcher runs, reports
+// the changed names to changed and returns them. It is for hosts the operating
+// system notifies (matter.js Network.checkInterfaces, Network.ts:174-186 at
+// effbe2151). A stopped Watcher compares nothing.
 func (w *Watcher) Check() []string {
 	w.checkMu.Lock()
 	defer w.checkMu.Unlock()
@@ -159,7 +158,7 @@ func (w *Watcher) Check() []string {
 
 	snap := w.snapshot()
 	if snap == nil {
-		// A failed listing keeps the previous state (Network.ts:174-177).
+		// Not listed is not gone: keep what is known (Network.ts:174-177).
 		return nil
 	}
 
@@ -172,7 +171,7 @@ func (w *Watcher) Check() []string {
 	w.prev = snap
 	w.mu.Unlock()
 	if prev == nil {
-		// The first snapshot only records the state (:202-206).
+		// The first snapshot only records the state (Network.ts:202-206).
 		return nil
 	}
 

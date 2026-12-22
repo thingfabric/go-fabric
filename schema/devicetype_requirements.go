@@ -28,9 +28,9 @@ const (
 	RequirementCondition     RequirementElement = "condition"
 )
 
-// ConditionLocation is where a condition requirement asserts its condition:
-// matter.js's RequirementElement.Location (Core § 9.2.6). Empty for every
-// requirement that is not a condition requirement.
+// ConditionLocation says for which endpoint a requirement sets its condition
+// (RequirementElement.Location, Core § 9.2.6). Only condition requirements
+// have one.
 type ConditionLocation string
 
 // Condition locations.
@@ -39,8 +39,8 @@ const (
 	LocationRoot ConditionLocation = "Root"
 	// LocationSelf asserts it on the endpoint of the stating device type.
 	LocationSelf ConditionLocation = "Self"
-	// LocationDescendant asserts it on the endpoints of the condition's
-	// declaring device type in the stating endpoint's composition.
+	// LocationDescendant asserts it below the endpoint of the stating device
+	// type, on endpoints of the type the condition belongs to.
 	LocationDescendant ConditionLocation = "Descendant"
 )
 
@@ -165,10 +165,9 @@ type ConformanceChoice struct {
 	OrLess bool
 }
 
-// CountRange is the numeric range a requirement's constraint states —
-// matter.js's RequirementModel.componentCountRange: the number of endpoints
-// a component device type or a Descendant condition requirement must
-// reach. Set is false when the constraint bounds no number.
+// CountRange is how many endpoints a requirement wants, of a component device
+// type or with a Descendant condition (RequirementModel.componentCountRange).
+// Set is false when its constraint has no number.
 type CountRange struct {
 	Set    bool
 	Min    int
@@ -221,7 +220,7 @@ type DeviceTypeRequirement struct {
 	// Instance numbers a component requirement one of several of the same
 	// device type; zero when it states none.
 	Instance int
-	// Location is where a condition requirement asserts its condition.
+	// Location is for a condition requirement only.
 	Location    ConditionLocation
 	Conformance Conformance
 	// Constraint is the requirement's constraint as matter.js prints it;
@@ -312,10 +311,10 @@ func (c Conformance) clone() Conformance {
 	return c
 }
 
-// BaseDeviceTypes returns the device types classified "base" — the Base
-// device type, whose requirements apply to every endpoint that lists a
-// device type and whose conditions every device type may name. The slice
-// and the definitions are the caller's own deep copies.
+// BaseDeviceTypes returns the device types classified "base", in practice Base
+// itself. Its requirements hold on all endpoints with a device type, and its
+// conditions can be used in every device type's conformances. The slice and
+// the definitions are the caller's own deep copies.
 //
 // Mirrors matter.js ModelLookups.baseDeviceTypes.
 func BaseDeviceTypes() []*DeviceTypeDefinition {
@@ -376,7 +375,8 @@ func conditionScopeOf(dt *DeviceTypeDefinition) []Condition {
 		seen[cur.Name] = true
 		lineage = append(lineage, cur)
 	}
-	// Farthest base first, so a nearer declaration of the same name wins.
+	// From the base down, so the last declaration to be written is the
+	// nearest.
 	for i := len(lineage) - 1; i >= 0; i-- {
 		for _, c := range lineage[i].Conditions {
 			add(c)
@@ -489,10 +489,10 @@ func ClusterClassification(clusterID datatype.ClusterID) (ClusterClass, bool) {
 	return c, ok
 }
 
-// ClusterBindable reports whether a Binding entry may direct a client of
-// the cluster: false only for a cluster whose own mechanism chooses its
-// peer (OTA Software Update Provider, WebRTC Transport Provider …). Such a
-// client does not count for Base's Client condition.
+// ClusterBindable tells whether a client of the cluster takes its peers from
+// Bindings. An OTA requestor and a camera's viewer choose theirs in another
+// way: false, and Base's Client condition passes over
+// such a client.
 //
 // Mirrors matter.js ClusterModel.effectiveBindable.
 func ClusterBindable(clusterID datatype.ClusterID) bool {

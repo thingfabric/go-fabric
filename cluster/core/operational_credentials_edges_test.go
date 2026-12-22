@@ -173,7 +173,7 @@ func TestOpcredsAddNOCOnAStoreThatRefusesTheFabric(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := resp.(core.NOCResponse).StatusCode; got != opcredsdef.NodeOperationalCertStatusFabricConflict {
+	if got := nocAnswer(resp).StatusCode; got != opcredsdef.NodeOperationalCertStatusFabricConflict {
 		t.Fatalf("AddNOC on a refusing store: StatusCode %d, want FabricConflict", got)
 	}
 }
@@ -192,7 +192,7 @@ func TestOpcredsUpdateNOCEdges(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := resp.(core.NOCResponse).StatusCode; got != opcredsdef.NodeOperationalCertStatusMissingCsr {
+		if got := nocAnswer(resp).StatusCode; got != opcredsdef.NodeOperationalCertStatusMissingCsr {
 			t.Fatalf("StatusCode %d, want MissingCsr", got)
 		}
 	})
@@ -217,7 +217,7 @@ func TestOpcredsUpdateNOCEdges(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := resp.(core.NOCResponse).StatusCode; got != opcredsdef.NodeOperationalCertStatusInvalidFabricIndex {
+		if got := nocAnswer(resp).StatusCode; got != opcredsdef.NodeOperationalCertStatusInvalidFabricIndex {
 			t.Fatalf("StatusCode %d, want InvalidFabricIndex", got)
 		}
 	})
@@ -245,7 +245,7 @@ func TestOpcredsUpdateNOCEdges(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := resp.(core.NOCResponse).StatusCode; got != opcredsdef.NodeOperationalCertStatusInvalidNoc {
+		if got := nocAnswer(resp).StatusCode; got != opcredsdef.NodeOperationalCertStatusInvalidNoc {
 			t.Fatalf("StatusCode %d, want InvalidNOC", got)
 		}
 	})
@@ -285,7 +285,7 @@ func TestOpcredsUpdateNOCOnALegacyFabricRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if nr := resp.(core.NOCResponse); nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+	if nr := nocAnswer(resp); nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("UpdateNOC on a row without its root certificate: StatusCode %d (%s), want OK", nr.StatusCode, nr.DebugText)
 	}
 	// The fail-safe expires: the update is reverted, and the listeners —
@@ -327,7 +327,7 @@ func TestOpcredsUpdateFabricLabelEdges(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := resp.(core.NOCResponse).StatusCode; got != opcredsdef.NodeOperationalCertStatusOk {
+		if got := nocAnswer(resp).StatusCode; got != opcredsdef.NodeOperationalCertStatusOk {
 			t.Fatalf("UpdateFabricLabel(%q): StatusCode %d, want OK", tc.label, got)
 		}
 		if len(changed) != tc.changed {
@@ -364,7 +364,7 @@ func TestOpcredsUpdateNOCVerifiesAgainstTheStoredRootCertificate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if nr := resp.(core.NOCResponse); nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+	if nr := nocAnswer(resp); nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("UpdateNOC: StatusCode %d (%s), want OK", nr.StatusCode, nr.DebugText)
 	}
 }

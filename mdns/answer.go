@@ -32,7 +32,7 @@ import (
 //     when it is sent;
 //   - the rest of the set except its PTRs goes along as additionals,
 //     unless every question asks for A or AAAA (additionalRecordsFor,
-//     :910-916);
+//     InterfaceResponder.ts:910-916);
 //   - a record the querier lists as a known answer with more than half its
 //     TTL left is not sent;
 //   - a query whose every question carries the unicast-response bit is
@@ -56,11 +56,10 @@ const (
 	maxMessageSize = 1232
 	// dnsHeaderSize is the fixed DNS header.
 	dnsHeaderSize = 12
-	// recordCacheLifetime is how long the per-interface record sets are
-	// reused before the interface's addresses are read again, and how long
-	// an interface whose peers cache nothing stays unused before its state
-	// goes — matter.js INTERFACE_LIFETIME (InterfaceResponder.ts:37-40 at
-	// effbe2151, Minutes(15)).
+	// recordCacheLifetime is the age at which an interface's addresses are
+	// read anew, and the idle time after which its state is dropped, if no
+	// peer has a record of ours in its cache — matter.js INTERFACE_LIFETIME
+	// (InterfaceResponder.ts:37-40 at effbe2151, Minutes(15)).
 	recordCacheLifetime = 15 * time.Minute
 
 	// truncatedWait and truncatedWaitJitter are the wait for the next
@@ -68,9 +67,10 @@ const (
 	// armed again by each part that keeps the TC bit set.
 	truncatedWait       = 400 * time.Millisecond
 	truncatedWaitJitter = 100
-	// truncatedMaxWait is how long after its first part a truncated query
-	// is answered at the latest, however many parts follow. Mirrors
-	// matter.js packages/protocol/src/mdns/MdnsServer.ts:36-37
+	// truncatedMaxWait bounds the wait for the parts of a truncated query,
+	// from the first one, so that a peer that keeps sending parts gets its
+	// answer too.
+	// Mirrors matter.js packages/protocol/src/mdns/MdnsServer.ts:36-37
 	// (TRUNCATED_QUERY_MAX_WAIT = Seconds(2), at effbe2151).
 	truncatedMaxWait = 2 * time.Second
 	// maxTruncatedPackets is how many packets of one truncated query are
@@ -453,10 +453,10 @@ func (r *Responder) answerLocked(query *dns.Msg, ifIndex int, src *net.UDPAddr) 
 	r.answerNextLocked(query, ifIndex, src, map[string]bool{}, now)
 }
 
-// answerNextLocked is #sendAnswer (:323-396 at effbe2151): the packet for
-// the first service in registration order not visited yet that has
-// answers, decided now; when services remain, the next packet follows
-// 20–120 ms later. Caller holds r.mu.
+// answerNextLocked sends one packet, for the next service with something to
+// answer, and plans the one after it 20–120 ms later. Its content is decided
+// only now, so it is up to date (#sendAnswer, InterfaceResponder.ts:323-396 at
+// effbe2151). Caller holds r.mu.
 func (r *Responder) answerNextLocked(query *dns.Msg, ifIndex int, src *net.UDPAddr, visited map[string]bool, receivedAt time.Time) {
 	if r.closed || r.wire == nil {
 		return
@@ -703,19 +703,18 @@ func (r *Responder) sendLocked(msgs []*dns.Msg, l link, dst *net.UDPAddr, answer
 	case ReachFailed:
 		r.multicastMissedLocked(st, l, "mdns.responder.multicast_not_sent", err)
 	case ReachNone:
-		// No usable family: nothing was tried, no outage (#transmit, :752-754).
+		// No usable family: nothing was tried, no outage (#transmit, InterfaceResponder.ts:752-754).
 	}
 	return rc
 }
 
-// multicastMissedLocked logs a multicast that failed or reached only some
-// address families. Both are one outage of the interface, which only a
-// multicast that reached every family ends: the first miss logs at Info,
-// later ones — and every one while closing (from the start of Close, its
-// goodbyes included) or on an interface the listing no longer has — at
-// Debug (#multicastMissed, InterfaceResponder.ts:714-721 at effbe2151). A
-// peer that makes the reach change between some and none cannot repeat
-// the line. Caller holds r.mu.
+// multicastMissedLocked keeps an interface that does not work from filling the
+// log. An outage is logged at Info once; it lasts until a multicast gets
+// through on every address family, for a reach that a peer could make
+// alternate would otherwise log again and again. At Debug are also those of a
+// Close, its goodbyes included, and those on an interface that is gone
+// (#multicastMissed, InterfaceResponder.ts:714-721 at effbe2151). Caller holds
+// r.mu.
 func (r *Responder) multicastMissedLocked(st *linkState, l link, msg string, err error) {
 	attrs := []any{slog.String("iface", l.name), slog.Any("err", err)}
 	if st.outage || r.closing || r.closed || !l.listed {

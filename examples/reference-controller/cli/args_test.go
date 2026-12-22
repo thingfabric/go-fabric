@@ -79,7 +79,7 @@ func TestArguments(t *testing.T) {
 		{[]string{"invoke", "1", "*/OnOff/On"}, "a command path is concrete"},
 		{[]string{"invoke", "1", "1/OnOff/Bogus"}, `has no command "Bogus"`},
 		{[]string{"invoke", "1", "1/0xFFF1FC00/Bogus"}, "no definition"},
-		{[]string{"invoke", "1", "1/LevelControl/MoveToLevel", "{}"}, "is required"},
+		{[]string{"invoke", "1", "1/LevelControl/MoveToLevel", "{}"}, "no Level"},
 		{[]string{"subscribe", "1"}, "usage: subscribe"},
 		{[]string{"subscribe", "1", "1/OnOff/Bogus"}, "has no attribute"},
 		{[]string{"group"}, "usage: group"},

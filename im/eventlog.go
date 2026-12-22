@@ -481,11 +481,11 @@ func (l *EventLog) SetCeilingPersistence(persist func(ceiling datatype.EventNumb
 // The lower bound is INCLUSIVE: minNumber is the EventFilterIB.EventMin
 // the controller sent, and Matter §10.6.6 treats EventMin as the minimum
 // EventNumber of interest — the record whose Number == EventMin is
-// returned, not skipped. Mirrors matter.js
-// packages/protocol/src/events/OccurrenceManager.ts
-// #findMinEventNumberIndex ("first event number that is greater than or
-// equal to eventMin") and chip src/app/EventManagement.cpp
-// IncludeEventInReport (drops only mCurrentEventNumber < mStartingEventNumber).
+// returned, not skipped.
+// Mirrors matter.js packages/protocol/src/events/OccurrenceManager.ts
+// #findMinEventNumberIndex and chip src/app/EventManagement.cpp
+// IncludeEventInReport (drops only mCurrentEventNumber <
+// mStartingEventNumber).
 //
 // Wildcard semantics follow chip-tool / Apple MTRDevice conventions:
 //   - endpoint == 0xFFFF → match any endpoint

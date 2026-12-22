@@ -342,7 +342,7 @@ func TestGencomm_ArmFailSafe_OnExpired_Hook(t *testing.T) {
 		})
 
 		// Pass fabricIndex via context so handleArmFailSafe captures it as
-		// failSafeFabricIndex and the expiry hook fires with the right fabric.
+		// fail-safe's fabric and the expiry hook fires with the right fabric.
 		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex})
 		resp, err := gc.MatterInvoke(ctx, 0x00,
 			gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 1, Breadcrumb: 0})
@@ -1076,76 +1076,28 @@ func TestGenComm_ArmFailSafeForArmsThenExpires(t *testing.T) {
 	}
 }
 
-// TestGencomm_ArmFailSafeFor_ZeroSecondsDisarmsWithoutFiringHook pins the
-// contract that ArmFailSafeFor(seconds=0) is a PURE disarm: it flips the
-// fail-safe off and must NOT fire OnFailSafeExpired. The only caller with
-// seconds=0 is CommissioningWindow.RevokeWindow, which disarms so the next
-// OpenCommissioningWindow is not Busy-locked. A zero-second window elapses at
-// once, so the pre-fix code armed for now+0 and spawned watchFailSafeExpiry,
-// which fired the expiry hook immediately — the seed of the RevokeWindow →
-// ArmFailSafeFor(0) → hook → RevokeWindow loop.
-func TestGencomm_ArmFailSafeFor_ZeroSecondsDisarmsWithoutFiringHook(t *testing.T) {
+// TestFailSafeExpiryFromInsideItsRollback: a rollback that asks for the end
+// of the fail-safe it rolls back — a role that revokes its window there —
+// finds nothing to end and runs once. Entered again it would not stop.
+func TestFailSafeExpiryFromInsideItsRollback(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		var fired atomic.Int32
-		gc := newGencomm(t, core.GeneralCommissioningConfig{
-			LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
-			FailSafeExpiryLengthSeconds: 600,
-			FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, _ datatype.FabricIndex) {
-				fired.Add(1)
-			}),
-		})
-
-		if err := gc.Ctl().ArmFailSafeFor(context.Background(), 0, 0); err != nil {
-			t.Fatalf("ArmFailSafeFor(0): %v", err)
-		}
-		// Give any (erroneously-spawned) watcher goroutine time to fire: 50 ms
-		// of the bubble's virtual clock, then every goroutine settled.
-		time.Sleep(50 * time.Millisecond)
-		synctest.Wait()
-
-		if n := fired.Load(); n != 0 {
-			t.Fatalf("ArmFailSafeFor(0) fired OnFailSafeExpired %d time(s); a disarm must not fire it", n)
-		}
-		if gc.FailSafeArmed() {
-			t.Fatal("FailSafeArmed = true after ArmFailSafeFor(0), want false")
-		}
-	})
-}
-
-// TestGencomm_ArmFailSafeFor_ZeroSecondsDoesNotSelfLoop reproduces the live
-// Apple-pair failure: RevokeWindow's expiry hook itself calls ArmFailSafeFor(0)
-// (via bridge.RevokeWindow). Pre-fix, ArmFailSafeFor(0) spawned a watcher that
-// re-fired the hook, which re-entered ArmFailSafeFor(0) — an unbounded loop
-// that pegged a core and flooded the log (~10^8 lines) until the commissioner
-// aborted. The re-entry here is capped so the test fails fast instead of
-// hanging on the buggy code; with the fix the hook never fires, so the counter
-// stays at zero.
-func TestGencomm_ArmFailSafeFor_ZeroSecondsDoesNotSelfLoop(t *testing.T) {
-	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
-		var reentries atomic.Int32
-		gc := newGencomm(t, core.GeneralCommissioningConfig{
-			LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
-			FailSafeExpiryLengthSeconds: 600,
-		})
+		var runs atomic.Int32
+		gc := newGencomm(t, core.GeneralCommissioningConfig{FailSafeExpiryLengthSeconds: 600})
 		gc.SetOnFailSafeExpiredForTest(func(ctx context.Context, _ datatype.FabricIndex) {
-			// Mirror bridge.RevokeWindow, which disarms via ArmFailSafeFor(0)
-			// from inside this very hook. Cap the re-entry so a regression fails
-			// the assertion rather than spinning forever.
-			if reentries.Add(1) < 8 {
-				_ = gc.Ctl().ArmFailSafeFor(ctx, 0, 0)
+			// Bounded, so a loop fails the test instead of hanging it.
+			if runs.Add(1) < 8 {
+				gc.Ctl().ExpireFailSafe(ctx)
+				gc.Ctl().ExpireFailSafeArmedOverPASE(ctx)
 			}
 		})
-
-		if err := gc.Ctl().ArmFailSafeFor(context.Background(), 0, 0); err != nil {
-			t.Fatalf("ArmFailSafeFor(0): %v", err)
+		if err := gc.Ctl().ArmFailSafeFor(context.Background(), 1, 0); err != nil {
+			t.Fatal(err)
 		}
-		time.Sleep(80 * time.Millisecond) // the bubble's virtual clock
+		time.Sleep(time.Second)
 		synctest.Wait()
-
-		if n := reentries.Load(); n != 0 {
-			t.Fatalf("ArmFailSafeFor(0) disarm re-entered the expiry hook %d time(s); RevokeWindow→ArmFailSafeFor(0) must not loop", n)
+		if n := runs.Load(); n != 1 {
+			t.Fatalf("the rollback ran %d times, want once", n)
 		}
 	})
 }

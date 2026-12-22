@@ -189,11 +189,19 @@ func (c *clientSessions) flushAll(ctx context.Context) {
 	}
 }
 
-// serveSubscribe hands a SubscribeRequest that arrived on a session of a
-// client stack to the bridge's subscription server
-// ([interaction.ServerConfig].Subscribe).
-func (n *Node) serveSubscribe(ctx context.Context, x *exchange.Exchange, payload []byte) error {
-	return n.br.ServeSubscribe(ctx, x.Session().ID(), foreignExchange{x}, payload)
+// serveClientSession hands a request that arrived on a session of a client
+// stack to the bridge's server ([interaction.ServerConfig].Serve): every
+// request, with the messages that follow in its interaction, so it is served
+// as on a session of the bridge — by the endpoint tree of the moment, under
+// the same gates and bounds.
+//
+// A command finds the session by its identity (core.WithInvokeSession, the
+// *exchange.Session), not by its id: an id names a session the bridge's
+// registry keeps, and a flow that resolves it there finds none for a session
+// of the client stack. A DiagnosticLogs transfer over BDX is such a flow and
+// is denied on one (F-effbe2151-7).
+func (n *Node) serveClientSession(ctx context.Context, x *exchange.Exchange, opcode uint8, payload []byte) error {
+	return n.br.ServeRequest(ctx, x.Session().ID(), foreignExchange{x}, opcode, payload)
 }
 
 // descriptorOf is what s says about its peer, the identity its CASE
@@ -223,6 +231,14 @@ func (s foreignSession) ID() datatype.SessionID { return s.s.ID() }
 
 // Descriptor implements [bridge.ForeignSession].
 func (s foreignSession) Descriptor() bridge.SessionDescriptor { return descriptorOf(s.s) }
+
+// Identity implements [bridge.ForeignSession]: the *exchange.Session, by
+// which the node finds the session a command came on
+// ([invokingClientSession]).
+func (s foreignSession) Identity() any { return s.s }
+
+// AttestationChallenge implements [bridge.ForeignSession].
+func (s foreignSession) AttestationChallenge() []byte { return s.s.AttestationChallenge() }
 
 // PeerAddr implements [bridge.ForeignSession].
 func (s foreignSession) PeerAddr() net.Addr {

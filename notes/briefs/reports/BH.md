@@ -65,7 +65,7 @@ counters, a uint8 status 0x7777, a uint16 SAT above 65535, JS value shapes).
 | `im/eventlog.go` | `events/BaseEventStore.ts:62-67,141-147` | `DropBuffered` persists the current numbering as the ceiling first, so a restart continues at last+1. Same store key, a smaller value. |
 | `controller/exchange/exchange.go` | `protocol/MessageExchange.ts:63-77,1234-1251`; `:125-130,794-797,812-825,987-997`; `:485-495,564-617` | BDX retransmission cap 7.4 s; new `SendOptions.AckWaitAbort` (ends only the ack wait); a duplicate of the message a pending BDX reply answers retransmits the reply at once instead of a standalone ack. |
 | `controller/interaction/report.go` | `types/src/tlv/TlvArray.ts:146-150`, `interaction/AttributeDataDecoder.ts:310-344`; `interaction/InteractionMessenger.ts:985-1000` | A list chunk at the list's length index grows the list, a null chunk past the end is a no-op, repeated non-list values resolve to the highest data version; a StatusResponse Success in place of a report is a `*StatusError`. |
-| `controller/interaction/write.go` | `interaction/InteractionMessenger.ts:103-106,1335-1354,1388-1392` | A write that does not fit one message, or a timed write whose WriteResponse might not, is refused with `ErrRequestTooLarge` before anything is sent. |
+| `controller/interaction/write.go` | `interaction/InteractionMessenger.ts:103-106,1335-1354,1388-1392` | A write too long for one message, or a timed write whose WriteResponse might not, is refused with `ErrRequestTooLarge` before anything is sent. |
 
 All in `CHANGELOG.md` `[Unreleased]` (### Added for the three new exported
 names, ### Fixed). None lands in `node/`, `controller/client` or `fabrictest`.

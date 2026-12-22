@@ -338,14 +338,14 @@ func (g *demoGarage) testEventTrigger(ctx context.Context, trigger uint64) (hand
 // --- device: a closure panel ---------------------------------------------------
 
 // Panel motion, as connectedhomeip's closure-app simulates it at
-// 043d5633 (examples/closure-app/linux/ClosureManager.cpp:38-39): one
-// motion tick a second, 20 % per tick for SetTarget; a Step tick moves by
+// 043d5633 (examples/closure-app/linux/ClosureManager.cpp:37-39): one
+// motion tick a second, 20 % per tick; a Step tick moves by
 // StepValue (HandlePanelStepAction :836-848).
 const (
 	panelTick         = time.Second
 	panelPositionStep = uint16(2000)
 	// panelStepValue is the panel's StepValue, 10 %
-	// (ClosureDimensionEndpoint.cpp:63).
+	// (ClosureManager.cpp:41, :121).
 	panelStepValue = uint16(1000)
 	// percent100thsMax is 100.00 %.
 	percent100thsMax = uint16(10000)
@@ -357,9 +357,8 @@ const (
 // 10 %, 0 to 360 degrees about a centred vertical axis with a
 // top-inside overflow, as its second panel at 043d5633
 // (examples/closure-app/linux/ClosureManager.cpp:110-126, :235-241), latching and unlatching remotely; it starts fully
-// closed (100.00 %), latched, speed Auto, with a null target
-// (ClosureDimensionEndpoint.cpp Init :50-71, ClosureManager.cpp
-// SetClosurePanelInitialState :169-207). A command unlatches first when
+// closed (100.00 %), latched, speed Auto, with a target of null position and latch
+// (ClosureManager.cpp SetClosurePanelInitialState :209-256). A command unlatches first when
 // it must, moves a tick at a time, latches last when asked, and then
 // takes the target's fields as current (HandlePanelUnlatchAction,
 // HandlePanelSetTargetAction, UpdateCurrentStateFromTargetState).
@@ -506,7 +505,7 @@ func (p *demoPanel) tick(ctx context.Context, gen uint64) {
 func isTrue(b *spec.Nullable[bool]) bool  { return b != nil && !b.Null && b.Value }
 func isFalse(b *spec.Nullable[bool]) bool { return b != nil && !b.Null && !b.Value }
 
-// nextPosition is the closure-app's GetPanelNextPosition (:1027-1062) with
+// nextPosition is the closure-app's GetPanelNextPosition (linux/ClosureManager.cpp:1027-1062) with
 // the step size a parameter: one step toward the target, never past it.
 func nextPosition(cur, tgt *spec.Nullable[uint16], by uint16) (uint16, bool) {
 	if cur == nil || cur.Null || tgt == nil || tgt.Null || cur.Value == tgt.Value {

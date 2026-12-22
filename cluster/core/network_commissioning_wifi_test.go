@@ -53,16 +53,25 @@ func (d *simDriver) ConnectNetwork(_ context.Context, ssid, _ []byte) (status ui
 	return 0, "", 0
 }
 
+// newAttachedWiFi is a Wi-Fi server with the node's fail-safe attached
+// ([netcommCore.AttachFailSafe]).
+func newAttachedWiFi(cfg WiFiNetworkCommissioningConfig, failSafe func() (datatype.FabricIndex, bool), setBreadcrumb func(uint64)) (*WiFiNetworkCommissioning, error) {
+	w, err := NewWiFiNetworkCommissioning(cfg)
+	if err == nil {
+		w.AttachFailSafe(failSafe, setBreadcrumb)
+	}
+	return w, err
+}
+
 func newWiFiNC(t *testing.T, armed *bool, crumbs *[]uint64) (*WiFiNetworkCommissioning, *simDriver) {
 	t.Helper()
 	d := &simDriver{}
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, *armed },
-		SetBreadcrumb: func(v uint64) { *crumbs = append(*crumbs, v) },
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
+		Driver: d,
 		// A held clock: the rejoin a revert arms stays armed, so the
 		// commands below meet no join of their own.
 		Clock: clocktest.New(time.Unix(0, 0)),
-	})
+	}, func() (datatype.FabricIndex, bool) { return 0, *armed }, func(v uint64) { *crumbs = append(*crumbs, v) })
 	if err != nil {
 		t.Fatal(err)
 	}

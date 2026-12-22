@@ -144,9 +144,9 @@ func TestGroupsSubjectForGroup(t *testing.T) {
 	other := slices.Repeat([]byte{0xaa}, 16) // GroupsTest.ts:76
 	compressed := [8]byte{1, 2, 3, 4, 5, 6, 7, 8}
 
-	// mapped is GroupsTest.ts:78-91: 0x01a3 and 0x01a4 carry identical key
-	// material, group 0x0101 maps to 0x01a4 with endpoint 1, group 0x0300
-	// to 0x0055.
+	// mapped is GroupsTest.ts:78-91: key sets 0x01a3 and 0x01a4 have one key
+	// between them, and only 0x01a4 has a group, 0x0101 with endpoint 1; group
+	// 0x0300 has 0x0055.
 	mapped := func(t *testing.T) *Manager {
 		t.Helper()
 		st := newMemStore()
@@ -168,7 +168,7 @@ func TestGroupsSubjectForGroup(t *testing.T) {
 	// subjectFor decodes a message to group gid authenticated under the
 	// shared key: nil when GroupKeyMap does not allow the key for gid,
 	// which Decode refuses as matter.js does (GroupSession.ts:432-434 at
-	// db91886c; since db021da0).
+	// effbe2151; since db021da0).
 	subjectFor := func(t *testing.T, gid uint16) *Message {
 		t.Helper()
 		opKey, err := OperationalKey(shared, compressed)
@@ -238,13 +238,13 @@ func TestGroupsCurrentKeyForID(t *testing.T) {
 	t.Run("refuses a group the fabric maps no key set to", func(t *testing.T) {
 		t.Parallel()
 		_, _, err := withKeySets(t, nil).currentKey(5, nowMs)
-		wantMissing(t, err, "No group key set found for groupId 5") // GroupsTest.ts:125-128
+		wantMissing(t, err, "GroupKeyMap has no entry for group 5") // GroupsTest.ts:125-128
 	})
 
 	t.Run("refuses a group mapped to a key set the fabric does not hold", func(t *testing.T) {
 		t.Parallel()
 		_, _, err := withKeySets(t, map[uint16]uint16{5: 0x1a1}).currentKey(5, nowMs)
-		wantMissing(t, err, "GroupId 5 is mapped to group key set 417, which the fabric does not hold") // GroupsTest.ts:131-138
+		wantMissing(t, err, "GroupKeyMap maps group 5 to key set 417") // GroupsTest.ts:131-138
 	})
 
 	t.Run("returns the key of the key set the group is mapped to", func(t *testing.T) {

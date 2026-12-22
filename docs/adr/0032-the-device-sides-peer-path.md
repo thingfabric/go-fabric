@@ -111,7 +111,7 @@ that serves as `core.OtaProviderConnector` and `camera.PeerConnector`:
 keep their behaviour until their removal, permissible in `v0.25.0`. The ADR 0008 initiator
 stays in `bridge` for the re-establishment of former subscriptions, its one
 caller again; that re-establishment stays on UDP — matter.js prefers TCP
-there when the peer's last known address was TCP
+there for a peer last reached over TCP
 (`packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:298-309`),
 a gap recorded in the findings register, not a deliberate divergence.
 
@@ -212,10 +212,10 @@ servers — `camera.PeerConnector.ConnectPeer`
 implements over its peer path (`node/peer_path.go`). The Context paragraph keeps
 its wording as the history of the decision.
 
-## Amendment of 2026-12-22 — one session-id space, and a subscription on either stack
+## Amendment of 2026-12-22 — one session-id space and one Interaction Model server
 
-The two points this ADR left open for the subscription are closed; two
-exchange layers remain.
+What this ADR left open for the requests on a session the node opened is
+closed; two exchange layers remain.
 
 **One id space.** A node's client stacks take their local session ids from
 the bridge's session table: `operational.Manager.AllocateStake` reserves one
@@ -227,16 +227,20 @@ second name for the foreign session would give one session two ids, and an
 opaque key in `im/subscription` would be a public break taken back at the
 single session layer.
 
-**One subscription server.** A SubscribeRequest on a session the node opened
-goes to `bridge.Bridge.ServeSubscribe` as it arrived and runs through the
-bridge's own Interaction Model entry: the same refusals in the same order,
-the same subject rules on that session's CASE identity, the same quota,
-priming, reports, persistence. Only the sending differs — a port of two
-interfaces, `bridge.ForeignSession` and `ForeignExchange`, that the
-node implements over its client stack, so `bridge` still imports nothing of
-`client/`. matter.js's subscription is cut at the same place, a session and a
-way to open an exchange on it
-(`packages/node/src/node/server/ServerSubscription.ts:118-124` at effbe2151).
+**One server.** A request on a session the node opened goes to
+`bridge.Bridge.ServeRequest` as it arrived and runs through the bridge's own
+Interaction Model entry, with the messages that follow in its interaction:
+the same refusals in the same order, the same subject rules on that
+session's CASE identity, one set of write holds, bounds and timed windows,
+the same quota, priming, reports, persistence. Only the sending differs — a
+port of two interfaces, `bridge.ForeignSession` and `ForeignExchange`, that
+the node implements over its client stack, so `bridge` still imports nothing
+of `client/`. A command reads the session's identity and attestation
+challenge from the port; what closes the session after its response stays the
+node's. matter.js cuts a subscription at the same place, a session and a way
+to open an exchange on it
+(`packages/node/src/node/server/ServerSubscription.ts:118-124` at effbe2151),
+and has one server for every session (`InteractionServer.ts:240-268`).
 
 **Supersession across the stacks.** A held session takes part in the session
 table's supersession rule once established (`Manager.EstablishHeld`), in both
@@ -258,8 +262,12 @@ only live session is one the node opened gets its subscription; it was
 answered InvalidAction at every retry while that session lived. The cut
 between module and host is unchanged, a host wires nothing.
 
-**What stays.** Read, Write, Invoke and Timed on such a session are served by
-the client stack's server with the differences of F-effbe2151-6; the single
-session layer, or the same hand-over for each of them, closes those. The
-"Except" of *Compared* above holds for the read's events only, and a request
-still names its session to the clusters by identity, not by id.
+**What stays.** The controller has no bridge: its few endpoints are served by
+the handlers of `client/interaction.Server`, which a node no longer uses. One
+server for both roles is the single session layer's. The "Except" of
+*Compared* above no longer holds but for the last point: a command names its
+session to the clusters by identity, not by id, so a DiagnosticLogs transfer
+over BDX is denied on such a session (F-effbe2151-7).
+`interaction.ServerConfig.Dispatch` and `RequestContext` and
+`Bridge.ElementQualities` of the Consequences above are removed with the
+handlers they fed.

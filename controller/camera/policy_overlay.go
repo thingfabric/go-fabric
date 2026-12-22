@@ -15,9 +15,10 @@ type overlayBounds struct {
 	osd       overlayFlag
 }
 
-// overlaySupport is what the camera's feature map says of each overlay: with
-// flagOn an allocation must state the field, with flagOff it must not, and
-// with flagUnstated, before the map has arrived, either is let through.
+// overlaySupport is the WMARK and OSD bits of the camera's feature map, with a
+// third state for a map not read yet: the camera then has to judge the request
+// itself.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/overlayPolicy.ts:15-22
 // at 0bd06f2.
 type overlaySupport struct {
@@ -25,9 +26,9 @@ type overlaySupport struct {
 	osd       overlayFlag
 }
 
-// overlaySelection is resolveOverlays's answer: the overlays to send, or the
-// overlay a caller insists on although the camera has no such feature; no
-// other stream configuration helps against that.
+// overlaySelection is resolveOverlays's answer. If unsupported is set the
+// request cannot be met at all, so the ladder is not worth trying.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/overlayPolicy.ts:24-27
 // at 0bd06f2.
 type overlaySelection struct {
@@ -37,9 +38,10 @@ type overlaySelection struct {
 	unsupported csdef.Feature
 }
 
-// featureMapStated reports whether the camera's FeatureMap has arrived:
-// matter.js shows an empty map until the device reports it, and a camera has
-// at least one of Audio, Video and Snapshot (§11.2.5, O.a+).
+// featureMapStated tells an unread FeatureMap from a real one, which has at
+// least one of these three (§11.2.5, O.a+). matter.js reads as empty before
+// the first report.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/devicePolicy.ts:13-19
 // at 0bd06f2.
 func featureMapStated(features csdef.Feature) bool {
@@ -76,12 +78,11 @@ func overlayField(stated, supported overlayFlag) overlayFlag {
 	}
 }
 
-// resolveOverlays decides the overlay fields of an allocation. Each depends on
-// its feature: WatermarkEnabled is mandatory with WMARK and OSDEnabled with
-// OSD, and without the feature neither may be sent (§11.2.8.4, §11.2.8.8); the
-// reference server's answer to a wrong combination is INVALID_COMMAND. Where
-// the camera has the feature and the caller says nothing, off is sent, the
-// fallback of §11.2.6.11.
+// resolveOverlays keeps an allocation from failing over WatermarkEnabled and
+// OSDEnabled: the reference server refuses the command if one is missing that
+// the feature asks for, or there without the feature (§11.2.8.4, §11.2.8.8).
+// What the caller left open becomes false (overlayField).
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/overlayPolicy.ts:36-52
 // at 0bd06f2.
 func resolveOverlays(stated overlayBounds, support overlaySupport) overlaySelection {
@@ -97,9 +98,10 @@ func resolveOverlays(stated overlayBounds, support overlaySupport) overlaySelect
 	}}
 }
 
-// overlaysMatch reports whether a stream carrying carried serves a request
-// wanting wanted. A stream of a camera without the feature has no such flag
-// (§11.2.6.11, §11.2.6.13), which counts as off.
+// overlaysMatch tells whether an existing stream can serve the request. A
+// caller that stated nothing takes any; a stream that states nothing has the
+// overlay off (§11.2.6.11, §11.2.6.13).
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/overlayPolicy.ts:54-64
 // at 0bd06f2.
 func overlaysMatch(carried, wanted overlayBounds) bool {

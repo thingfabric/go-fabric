@@ -169,8 +169,8 @@ Port of CSrv:49-347 as `handshake.CASEServer` over `secure/sigma.Responder`:
   `peer.Set`, `Set.Adopt`), `Log`, `Clock`.
 - `Serve(x *exchange.Exchange, first *exchange.Message)` is
   `onNewExchange` (CSrv:61-100): the handshake on the exchange, then on
-  error the StatusReport rule of CSrv:82-94 — nothing when the exchange is
-  closing or a sent message is unacked; `NoSharedTrustRoots` for
+  error the StatusReport rule of CSrv:82-94 — nothing on a closing
+  exchange or while an ack is owed; `NoSharedTrustRoots` for
   FabricNotFound; `InvalidParam` otherwise unless the cause is a peer's
   StatusReport or peer unresponsiveness; `finally` the unsecured session
   is closed (CSrv:95-99). Register it with `SetProtocolHandler` for the
