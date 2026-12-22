@@ -25,8 +25,9 @@ type Central interface {
 	// of the Matter service: the peripheral and the service data of the
 	// Matter service UUID (btp.ServiceUUID).
 	SetDiscoveryCallback(func(p Peripheral, serviceData []byte))
-	// StartScanning starts the scan. It is asked again while a scan runs,
-	// so a radio that stopped on its own resumes (common/BleScanner.ts:186-189).
+	// StartScanning starts the scan. It is also called while a scan runs, for
+	// the radio that stopped unasked and starts again only on a call
+	// (common/BleScanner.ts:184-186).
 	StartScanning(ctx context.Context) error
 	// StopScanning stops the scan.
 	StopScanning(ctx context.Context) error
@@ -35,17 +36,18 @@ type Central interface {
 	Connect(ctx context.Context, p Peripheral) (Connection, error)
 }
 
-// Reachability is a [Central] that can lose access to a peripheral it
-// reported, such as one routing through proxies (common/BleScanner.ts:46-52).
-// A Central without it keeps every discovered peripheral available.
+// Reachability is a [Central] whose peripherals can go out of reach after it
+// reported them, as when the proxy that heard one is gone
+// (common/BleScanner.ts:46-52). With a Central that lacks it, every peripheral
+// found counts as reachable.
 type Reachability interface {
 	IsPeripheralReachable(address string) bool
 }
 
-// ListeningClock is a [Central] that reports how long it listened: its
-// radio scanned and it reported every advertisement it received
-// (common/BleScanner.ts:54-63). A record states that its device went silent
-// only when its age is measured in this time.
+// ListeningClock is a [Central] that reports how long it listened: its radio
+// was scanning and no advertisement it heard was withheld
+// (common/BleScanner.ts:54-63). Only against that clock does a record's age
+// show a silent device.
 type ListeningClock interface {
 	// ListeningTime is the total time listened so far.
 	ListeningTime() time.Duration
@@ -75,8 +77,8 @@ type Connection interface {
 	// SubscribeC2 subscribes to C2's indications; on receives each one,
 	// in order, on a goroutine of the implementation's.
 	SubscribeC2(ctx context.Context, on func(data []byte)) error
-	// UnsubscribeC2 ends the subscription, which is how a GATT client
-	// closes a BTP session (§4.19.4.10, NobleBleChannel.ts:571-574).
+	// UnsubscribeC2 ends the subscription and with it, from the GATT client's
+	// side, the BTP session (§4.19.4.10, NobleBleChannel.ts:571-574).
 	UnsubscribeC2(ctx context.Context) error
 	// ReadC3 reads the additional commissioning data; an error when the
 	// peripheral has none.
