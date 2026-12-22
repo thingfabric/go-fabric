@@ -674,3 +674,44 @@ func TestCommodityTariffRules(t *testing.T) { //nolint:funlen // a table
 		}
 	}
 }
+
+// TestCommodityMeteringEqualListPassesTheChecks: a list equal to the stored
+// one is accepted whatever became of MaximumMeteredQuantities since, and the
+// comparison is with the list as given: one that is longer than what is kept
+// of it is checked again (CommodityMeteringCluster.cpp:173-200 at 043d5633).
+func TestCommodityMeteringEqualListPassesTheChecks(t *testing.T) {
+	t.Parallel()
+	entry := func(ids int) []commtr.MeteredQuantityStruct {
+		return []commtr.MeteredQuantityStruct{{TariffComponentIds: make([]uint32, ids), Quantity: 1}, {Quantity: 2}}
+	}
+	for name, c := range map[string]struct {
+		ids     int
+		maximum *uint16
+		again   int
+		want    error
+	}{
+		"the maximum null":                 {3, nil, 3, nil},
+		"the maximum smaller":              {3, ptrTo(uint16(1)), 3, nil},
+		"cut, the kept part":               {130, nil, 128, nil},
+		"cut, the whole again":             {130, nil, 130, energy.ErrMeteringNoMaximum},
+		"cut, the whole again, too long":   {130, ptrTo(uint16(1)), 130, energy.ErrMeteringListLength},
+		"another list, the maximum null":   {3, nil, 4, energy.ErrMeteringNoMaximum},
+		"another list, the maximum passed": {3, ptrTo(uint16(1)), 4, energy.ErrMeteringListLength},
+	} {
+		srv, err := energy.NewCommodityMetering(energy.CommodityMeteringConfig{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := errors.Join(srv.SetMaximumMeteredQuantities(t.Context(), ptrTo(uint16(2))), srv.SetMeteredQuantity(t.Context(), entry(c.ids)),
+			srv.SetMaximumMeteredQuantities(t.Context(), c.maximum)); err != nil {
+			t.Fatal(err)
+		}
+		version := srv.MatterDataVersion()
+		if err := srv.SetMeteredQuantity(t.Context(), entry(c.again)); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+		if srv.MatterDataVersion() != version {
+			t.Errorf("%s: the data version moved", name)
+		}
+	}
+}

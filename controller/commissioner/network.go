@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -275,7 +274,6 @@ func (f *flow) configureNetworkWifi(ctx context.Context) (stepResult, error) {
 			return stepSkipped, nil
 		}
 	}
-	ssid, credentials := []byte(wifi.SSID), []byte(wifi.Credentials)
 	scanMax, connectMax, err := f.networkTimeouts(ctx)
 	if err != nil {
 		return 0, err
@@ -283,7 +281,7 @@ func (f *flow) configureNetworkWifi(ctx context.Context) (stepResult, error) {
 	hint := ""
 	if f.concurrentNotFalse() {
 		bc := f.nextBreadcrumb()
-		scan, why, err := f.scanNetworks(ctx, netcomm.ScanNetworksRequest{Ssid: &spec.Nullable[[]byte]{Value: ssid}, Breadcrumb: &bc}, scanMax)
+		scan, why, err := f.scanNetworks(ctx, netcomm.ScanNetworksRequest{Ssid: &spec.Nullable[[]byte]{Value: []byte(wifi.SSID)}, Breadcrumb: &bc}, scanMax)
 		switch {
 		case err != nil:
 			return 0, err
@@ -310,30 +308,12 @@ func (f *flow) configureNetworkWifi(ctx context.Context) (stepResult, error) {
 	if err := f.ensureFailsafeTimerFor(ctx, f.connectNetworkFailsafeTime(connectMax)); err != nil {
 		return 0, err
 	}
-	network, dropped, err := f.withChannelDropFallback(func() (netcomm.NetworkInfoStruct, error) {
-		bc := f.nextBreadcrumb()
-		res, err := f.invoke(ctx, netcomm.AddOrUpdateWiFiNetworkRequest{Ssid: ssid, Credentials: credentials, Breadcrumb: &bc}, true)
-		if err != nil {
-			return netcomm.NetworkInfoStruct{}, err
-		}
-		var resp netcomm.NetworkConfigResponse
-		if err := response(res, "NetworkConfigResponse", resp.DecodeTLV); err != nil {
-			return netcomm.NetworkInfoStruct{}, err
-		}
-		f.noteNetwork("addOrUpdateWiFiNetwork", resp.NetworkingStatus, nil, resp.DebugText)
-		if resp.NetworkingStatus != netcomm.NetworkCommissioningStatusSuccess {
-			return netcomm.NetworkInfoStruct{}, newError(ErrWifiNetworkSetupFailed, "Commissionee failed to add WiFi network \""+wifi.SSID+"\""+debugSuffix(": ", resp.DebugText)+scanHintSuffix(hint), nil)
-		}
-		if resp.NetworkIndex == nil {
-			return netcomm.NetworkInfoStruct{}, newError(ErrWifiNetworkSetupFailed, "Commissionee did not return network index", nil)
-		}
-		return f.networkAt(ctx, *resp.NetworkIndex, ErrWifiNetworkSetupFailed)
-	})
+	network, err := f.addWiFiNetwork(ctx, wifi, hint)
+	if f.absorbChannelDrop(err) {
+		return stepSuccess, nil
+	}
 	if err != nil {
 		return 0, err
-	}
-	if dropped {
-		return stepSuccess, nil
 	}
 	if network.Connected {
 		f.data.successfullyConnected = true
@@ -397,29 +377,14 @@ func (f *flow) configureNetworkThread(ctx context.Context) (stepResult, error) {
 	if err := f.ensureFailsafeTimerFor(ctx, f.connectNetworkFailsafeTime(connectMax)); err != nil {
 		return 0, err
 	}
-	network, dropped, err := f.withChannelDropFallback(func() (netcomm.NetworkInfoStruct, error) {
-		bc := f.nextBreadcrumb()
-		res, err := f.invoke(ctx, netcomm.AddOrUpdateThreadNetworkRequest{OperationalDataset: tn.OperationalDataset, Breadcrumb: &bc}, true)
-		if err != nil {
-			return netcomm.NetworkInfoStruct{}, err
-		}
-		var resp netcomm.NetworkConfigResponse
-		if err := response(res, "NetworkConfigResponse", resp.DecodeTLV); err != nil {
-			return netcomm.NetworkInfoStruct{}, err
-		}
-		f.noteNetwork("addOrUpdateThreadNetwork", resp.NetworkingStatus, nil, resp.DebugText)
-		if resp.NetworkingStatus != netcomm.NetworkCommissioningStatusSuccess {
-			return netcomm.NetworkInfoStruct{}, newError(ErrThreadNetworkSetupFailed, "Commissionee failed to add Thread network: status="+statusText(resp.NetworkingStatus)+debugSuffix(", ", resp.DebugText)+scanHintSuffix(hint), nil)
-		}
-		if resp.NetworkIndex == nil {
-			return netcomm.NetworkInfoStruct{}, newError(ErrThreadNetworkSetupFailed, "Commissionee did not return network index", nil)
-		}
-		return f.networkAt(ctx, *resp.NetworkIndex, ErrThreadNetworkSetupFailed)
-	})
+	network, err := f.addThreadNetwork(ctx, tn.OperationalDataset, hint)
+	if f.absorbChannelDrop(err) {
+		return stepSuccess, nil
+	}
 	if err != nil {
 		return 0, err
 	}
-	if dropped || network.Connected {
+	if network.Connected {
 		return stepSuccess, nil
 	}
 	conn, dropped, err := f.invokeConnectNetwork(ctx, network.NetworkId, connectMax)
@@ -573,6 +538,49 @@ func debugSuffix(sep string, text *string) string {
 	return sep + deviceText(*text)
 }
 
+// addWiFiNetwork adds the network to the device and reads it back by the index
+// the device gave it. hint, what the scan found, goes into a refusal's text.
+func (f *flow) addWiFiNetwork(ctx context.Context, wifi *WiFiNetwork, hint string) (netcomm.NetworkInfoStruct, error) {
+	bc := f.nextBreadcrumb()
+	res, err := f.invoke(ctx, netcomm.AddOrUpdateWiFiNetworkRequest{Ssid: []byte(wifi.SSID), Credentials: []byte(wifi.Credentials), Breadcrumb: &bc}, true)
+	if err != nil {
+		return netcomm.NetworkInfoStruct{}, err
+	}
+	var resp netcomm.NetworkConfigResponse
+	if err := response(res, "NetworkConfigResponse", resp.DecodeTLV); err != nil {
+		return netcomm.NetworkInfoStruct{}, err
+	}
+	f.noteNetwork("addOrUpdateWiFiNetwork", resp.NetworkingStatus, nil, resp.DebugText)
+	if resp.NetworkingStatus != netcomm.NetworkCommissioningStatusSuccess {
+		return netcomm.NetworkInfoStruct{}, newError(ErrWifiNetworkSetupFailed, "Commissionee failed to add WiFi network \""+wifi.SSID+"\""+debugSuffix(": ", resp.DebugText)+scanHintSuffix(hint), nil)
+	}
+	if resp.NetworkIndex == nil {
+		return netcomm.NetworkInfoStruct{}, newError(ErrWifiNetworkSetupFailed, "Commissionee did not return network index", nil)
+	}
+	return f.networkAt(ctx, *resp.NetworkIndex, ErrWifiNetworkSetupFailed)
+}
+
+// addThreadNetwork is [flow.addWiFiNetwork] for a Thread dataset.
+func (f *flow) addThreadNetwork(ctx context.Context, dataset []byte, hint string) (netcomm.NetworkInfoStruct, error) {
+	bc := f.nextBreadcrumb()
+	res, err := f.invoke(ctx, netcomm.AddOrUpdateThreadNetworkRequest{OperationalDataset: dataset, Breadcrumb: &bc}, true)
+	if err != nil {
+		return netcomm.NetworkInfoStruct{}, err
+	}
+	var resp netcomm.NetworkConfigResponse
+	if err := response(res, "NetworkConfigResponse", resp.DecodeTLV); err != nil {
+		return netcomm.NetworkInfoStruct{}, err
+	}
+	f.noteNetwork("addOrUpdateThreadNetwork", resp.NetworkingStatus, nil, resp.DebugText)
+	if resp.NetworkingStatus != netcomm.NetworkCommissioningStatusSuccess {
+		return netcomm.NetworkInfoStruct{}, newError(ErrThreadNetworkSetupFailed, "Commissionee failed to add Thread network: status="+statusText(resp.NetworkingStatus)+debugSuffix(", ", resp.DebugText)+scanHintSuffix(hint), nil)
+	}
+	if resp.NetworkIndex == nil {
+		return netcomm.NetworkInfoStruct{}, newError(ErrThreadNetworkSetupFailed, "Commissionee did not return network index", nil)
+	}
+	return f.networkAt(ctx, *resp.NetworkIndex, ErrThreadNetworkSetupFailed)
+}
+
 // networkAt reads the root's Networks and returns the entry at index
 // (:1699-1711, :1896-1911).
 func (f *flow) networkAt(ctx context.Context, index uint8, kind error) (netcomm.NetworkInfoStruct, error) {
@@ -626,24 +634,31 @@ func (f *flow) invokeConnectNetwork(ctx context.Context, networkID []byte, conne
 	if err := f.ensureFailsafeTimerFor(ctx, f.connectNetworkFailsafeTime(connectMax)); err != nil {
 		return netcomm.ConnectNetworkResponse{}, false, err
 	}
-	return f.withChannelDropFallbackConnect(func() (netcomm.ConnectNetworkResponse, error) {
-		bc := f.nextBreadcrumb()
-		res, err := f.invokeWith(ctx, netcomm.ConnectNetworkRequest{NetworkId: networkID, Breadcrumb: &bc}, interaction.InvokeOptions{ExpectedProcessingTime: connectMax})
-		if err != nil {
-			return netcomm.ConnectNetworkResponse{}, err
-		}
-		var resp netcomm.ConnectNetworkResponse
-		if err := response(res, "ConnectNetworkResponse", resp.DecodeTLV); err != nil {
-			return netcomm.ConnectNetworkResponse{}, err
-		}
-		var errorValue *int32
-		if !resp.ErrorValue.Null {
-			v := resp.ErrorValue.Value
-			errorValue = &v
-		}
-		f.noteNetwork("connectNetwork", resp.NetworkingStatus, errorValue, resp.DebugText)
-		return resp, nil
-	})
+	resp, err := f.connectNetwork(ctx, networkID, connectMax)
+	if f.absorbChannelDrop(err) {
+		return resp, true, nil
+	}
+	return resp, false, err
+}
+
+// connectNetwork sends ConnectNetwork and decodes its response.
+func (f *flow) connectNetwork(ctx context.Context, networkID []byte, connectMax time.Duration) (netcomm.ConnectNetworkResponse, error) {
+	bc := f.nextBreadcrumb()
+	res, err := f.invokeWith(ctx, netcomm.ConnectNetworkRequest{NetworkId: networkID, Breadcrumb: &bc}, interaction.InvokeOptions{ExpectedProcessingTime: connectMax})
+	if err != nil {
+		return netcomm.ConnectNetworkResponse{}, err
+	}
+	var resp netcomm.ConnectNetworkResponse
+	if err := response(res, "ConnectNetworkResponse", resp.DecodeTLV); err != nil {
+		return netcomm.ConnectNetworkResponse{}, err
+	}
+	var errorValue *int32
+	if !resp.ErrorValue.Null {
+		v := resp.ErrorValue.Value
+		errorValue = &v
+	}
+	f.noteNetwork("connectNetwork", resp.NetworkingStatus, errorValue, resp.DebugText)
+	return resp, nil
 }
 
 // connectNetworkFailsafeTime is #connectNetworkFailsafeTime (:953-975):
@@ -674,31 +689,18 @@ func (f *flow) handleChannelDrop(err error) {
 	f.stopArmInterval()
 }
 
-// withChannelDropFallback is #withCommissioningChannelDropFallback
-// (:1014-1036) for the add step: dropped reports a channel drop.
-func (f *flow) withChannelDropFallback(action func() (netcomm.NetworkInfoStruct, error)) (netcomm.NetworkInfoStruct, bool, error) {
-	v, err := action()
-	if err != nil {
-		if !isChannelDrop(err) {
-			return v, false, err
-		}
-		f.handleChannelDrop(err)
-		return v, true, nil
+// absorbChannelDrop reports whether err is the loss of the commissioning
+// channel in a step that brings the device onto its network. The device then
+// counts as one that left for that network: the step has succeeded, and the
+// flow goes on as with a non-concurrent device
+// (ControllerCommissioningFlow.ts:1085-1096 at effbe2151,
+// #withCommissioningChannelDropFallback).
+func (f *flow) absorbChannelDrop(err error) bool {
+	if err == nil || !isChannelDrop(err) {
+		return false
 	}
-	return v, false, nil
-}
-
-// withChannelDropFallbackConnect is the same for ConnectNetwork.
-func (f *flow) withChannelDropFallbackConnect(action func() (netcomm.ConnectNetworkResponse, error)) (netcomm.ConnectNetworkResponse, bool, error) {
-	v, err := action()
-	if err != nil {
-		if !isChannelDrop(err) {
-			return v, false, err
-		}
-		f.handleChannelDrop(err)
-		return v, true, nil
-	}
-	return v, false, nil
+	f.handleChannelDrop(err)
+	return true
 }
 
 // armInterval is the BLE re-arm timer (#armFailsafeInterval, :905-938):
@@ -726,8 +728,6 @@ type armInterval struct {
 	stopped  bool
 	cancel   context.CancelFunc
 	inflight sync.WaitGroup
-	// active counts the re-arms in flight (what inflight waits for).
-	active atomic.Int32
 	// lapsed receives the cause once when the timer ends on its own.
 	lapsed chan error
 }
@@ -853,7 +853,7 @@ func (f *flow) endArmInterval(ai *armInterval, cause error) {
 
 // scheduleArm arms the next period; f.mu is held.
 func (f *flow) scheduleArm(ctx context.Context, ai *armInterval) {
-	ai.timer = f.c.ctx.Clock.AfterFunc(f.armPeriod(), func() {
+	ai.timer = f.c.cfg.Clock.AfterFunc(f.armPeriod(), func() {
 		f.mu.Lock()
 		if ai.stopped || f.armTimer != ai {
 			f.mu.Unlock()
@@ -885,10 +885,8 @@ func (f *flow) scheduleArm(ctx context.Context, ai *armInterval) {
 		}
 		f.scheduleArm(ctx, ai)
 		ai.inflight.Add(1)
-		ai.active.Add(1)
 		f.mu.Unlock()
 		_, err := f.armFailsafe(ctx, max(f.defaultFailSafe, f.failSafeTimeLeft()))
-		ai.active.Add(-1)
 		ai.inflight.Done()
 		if err != nil && ctx.Err() == nil {
 			f.log.WarnContext(ctx, "matter.controller.commissioning.rearm_periodic_failed", slog.Any("err", err))

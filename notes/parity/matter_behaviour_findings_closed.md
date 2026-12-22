@@ -1153,7 +1153,7 @@ Closed by the units of review II phase 9.
     (2026-11-05), which assert only the agreeing cases. Route: align
     `motionTriggered` and the blind-period start with chip in the next
     camera-simulation change; the app-camera family does not reach either.
-  Closed: `motionTriggered` (`examples/reference-bridge/camera.go`) augments only when the recording was not augmented yet or ran for at least the previous detected duration, resetting both where a recording starts, the manual activation included (`pushav-transport.cpp:357-388`, `:375` at 6170af84); the blind period starts at the recording's end instant and is counted in whole seconds truncated toward zero, `0 <= elapsed < BlindDuration` (`InBlindPeriod`, `:330-342`), so a motion in a clip's last second is blind too. Pinned by `examples/reference-bridge:TestCameraSimMotionTransportAugmentation`. `docs/certifiability.md` states nothing about either (grep for pushav, blind, motion, augment: the PAVST/2.15 and 2.8 rows and the field judging at :875 only).
+  Closed: `motionTriggered` (`examples/reference-bridge/camera.go`) augments only when the recording was not augmented yet or ran for at least the previous detected duration, resetting both where a recording starts, the manual activation included (`pushav-transport.cpp:357-388`, `:375` at 6170af84); the blind period starts at the recording's end instant and is counted in whole seconds truncated toward zero, `0 <= elapsed < BlindDuration` (`InBlindPeriod`, `:330-342`), so a motion in a clip's last second is blind too (at 043d5633 `InBlindPeriod`, `:403-419`, is false before the period's start, and the daemon follows it). Pinned by `examples/reference-bridge:TestCameraSimMotionTransportAugmentation`. `docs/certifiability.md` states nothing about either (grep for pushav, blind, motion, augment: the PAVST/2.15 and 2.8 rows and the field judging at :875 only).
 - **F-db91886c-9: the Identify countdown outlived `Bridge.Stop` (#654).** Low: a running IdentifyTime countdown kept its goroutine and ticker — up to 65535 s — and the host's identify indication after the bridge stopped. `Bridge.Stop` is terminal (`bridge/bridge.go:17-19`, `:1104-1107`), so its matter.js counterpart is `Node.close` (`node/Node.ts:237-257`), not `Node.stop` (`:193-196`, which leaves the behaviors in place): `close` destructs the endpoint (`endpoint/Endpoint.ts:1009-1026`), which closes its behaviors (`endpoint/properties/Behaviors.ts:439`, `:465`; `behavior/internal/BehaviorBacking.ts:400-410`), and IdentifyServer's `[Symbol.asyncDispose]` stops the identify timer and emits stopIdentifying (`behaviors/identify/IdentifyServer.ts:117-120`, `#stopIdentifying` `:101-107`). Here the countdown ended only at zero or on `done` (`cluster/core/identify.go:432-463`), closed by `Identify.Close` (`:208-219`), whose one caller drops the states of a reassembly (`endpoint/assembler.go:372-376`, `endpoint/types.go:650-657`); `Bridge.Stop` (`bridge/bridge.go:2511-2635`) touched no cluster state of Identify's. connectedhomeip's Identify cluster cancels its timer only on an IdentifyTime change (`src/app/clusters/identify-server/IdentifyCluster.cpp:133-140`, no Shutdown override) and does not decide this. Found in stage 2 of #654: three group tests whose bubble did not exit. matter.js paths under `packages/node/src/` at db91886c, Go lines at 747b43f06.
   Closed 2026-11-29 (#654, decisions 8–10): `core.Identify` implements `contract.ClusterQuiescer`, which `Bridge.Stop` already calls through `reconcileQuiescers` (`bridge/bridge.go:2629`) — the cascade of matter.js's close onto each server's own hook, with no Assembler change. `MatterQuiesce` ends the countdown and tells the host to stop as `Close` does, and is not terminal: a later Identify counts down again. It sets IdentifyTime to 0, unreported, where matter.js leaves identifyTime on dispose: its state is destroyed, this server may be mounted again (decision 10, the exception stated in `contract.ClusterQuiescer`'s doc). Tests: `cluster/core/identify_quiesce_test.go`; `TestGroupMessagingEndToEnd`, `TestGroupWriteReachesASubscriber` and `TestGroupWriteNamingAnotherNodeParity` run in synctest bubbles, which fail on a countdown left behind (they did before the fix).
 - **F-db91886c-10: one host `SetAttributes` of LevelControl advances the DataVersion once per change report, not once per set.** matter.js advances the version once per commit that changed any value: `#computeStoredChanges` notes every changed property and then calls `this.#internals.advanceVersion()` once (`packages/node/src/behavior/state/managed/Datasource.ts:1672-1674`; `advanceVersion` increments by one, `:856-865`). Here a held LevelControl server's `SetAttributes` of CurrentLevel and OnLevel together (`cluster/levelcontrol/typed.go:44`) makes two change reports (pinned by `TestSetAttributesReportsWhatChanged`, `cluster/levelcontrol/typed_test.go:285-289`), and on a bridged endpoint the cluster's DataVersion advances by 2, the throttle's later report adding nothing — measured by `TestLevelControlSetAttributesAdvancesPerReport` (`bridge/levelcontrol_set_attributes_version_test.go`), which pins the 2 as current behaviour, with and without ManageTransitions; either attribute alone advances it by 1. Which bridge path makes each advance (`Bridge.quieterChanged`, `bridge/subscribe.go:2806`, or the plain change listener) is unverified. Go lines at 2d6961dca. Found in the review of #690 (M1).
@@ -1416,7 +1416,7 @@ Moved from the open register on 2026-12-22, text verbatim, the closing note appe
 
 **Closed 2026-12-22 for the subscription; the rest is F-effbe2151-6.** A
 SubscribeRequest on a session a node's client stack opened runs through the
-bridge's own Interaction Model entry (`bridge.Bridge.ServeSubscribe`,
+bridge's own Interaction Model entry (`bridge.Bridge.ServeRequest`, first `ServeSubscribe`,
 `bridge/foreign_session.go`): the same refusals in the same order, the
 subject of that session's CASE identity, the same quota, priming report,
 reports and record. The client stacks take their session ids from the session
@@ -1428,3 +1428,27 @@ stack (`operational.Manager.EstablishHeld`), as in matter.js
 `effbe2151`). Pinned by `controller:TestSubscribeOnASessionTheDeviceOpened`,
 `node:TestSubscribeOnAClientSession`, `node:TestSubscriptionFollowsAcrossStacks`
 and `bridge:TestSubscribeGatesOnEitherStack`.
+
+## Closed by the requests on a session the node opened (unit SL, part B, 2026-12-22)
+
+Moved from the open register on 2026-12-22, text verbatim, the closing note appended.
+
+- **F-effbe2151-6: the requests a peer sends on a session the node opened, other than a SubscribeRequest, are served by the client stack's server, not by the bridge's.** What stays of F-db021da0-51 (closed 2026-12-22 for the subscription). On such a session a write takes none of the bridge's write holds, so it is not answered BUSY for an attribute a chunked write on a bridge session holds; a chunked write is refused whole with FAILURE (owner decision 242, `Server.write`, `client/interaction/server.go`; pinned by `client/interaction:TestServeChunkedWriteRefusedWhole`); the bridge's bound on chunk waits per session applies to subscriptions only; a read reports no events (events in a subscription are reported, the bridge builds that report); the before-and-after snapshot of an invoke's clusters does not run, so a change reaches the subscriptions through the servers' own notifications only; and a CommissioningComplete there does not close the PASE sessions (`closePASESessionsOnCommissioningComplete`). Not deliberate: matter.js serves every request on every session with one server (`packages/node/src/node/server/InteractionServer.ts:240-268` at `effbe2151`). Fix: the single session layer of ADR 0032, or each request handed to the bridge's Interaction Model entry as the SubscribeRequest is (`bridge.Bridge.ServeSubscribe`).
+
+**Closed 2026-12-22:** every request a peer sends on a session the node opened
+runs through the bridge's Interaction Model entry
+(`bridge.Bridge.ServeRequest`, `bridge/foreign_session.go`;
+`interaction.ServerConfig.Serve`), the further messages of a chunked write or
+a timed interaction included: one set of write holds, chunk waits, open
+chunked writes and timed windows for both stacks, events in a read, the
+snapshot around an invoke. The clause on CommissioningComplete was out of
+date: the command's server closes the PASE sessions through a port of the
+bridge, whatever session carried it (`commissioningSessions`,
+`bridge/pase_close.go`). The client stack's own handlers serve the
+controller's endpoints only. Pinned by
+`bridge:TestReadOnEitherStack`, `TestWriteHoldAcrossStacks`,
+`TestInvokeOnEitherStack`, `TestInvokeSessionFacts`,
+`TestTimedInteractionOnEitherStack` and, on the wire,
+`node:TestReadOnAClientSessionReportsEvents`,
+`TestChunkedWriteOnAClientSession`, `TestInvokeOnAClientSessionReportsItsChange`,
+`TestAttestationOnAClientSession`, `TestTimedInteractionOnAClientSession`.

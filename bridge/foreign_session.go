@@ -9,22 +9,25 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"reflect"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // A node keeps its sessions in two stacks: the bridge's, whose sessions the
 // peers opened, and a client stack's, whose sessions the node opened itself.
 // A peer sends a request on the session it heard from last, whichever stack
-// keeps it, and a SubscribeRequest is served the same way on both: the
-// client stack hands it to [Bridge.ServeSubscribe], which runs it through
-// the bridge's own Interaction Model entry. There is no second admission,
+// keeps it, and a request is served the same way on both: the client stack
+// hands it to [Bridge.ServeRequest], which runs it through the bridge's own
+// Interaction Model entry. There is no second admission,
 // no second list of gates and no second report path; what differs is only
 // how a message goes out, and that is the [foreignRoute] standing where a
 // peer's address or connection stands for a session of the bridge.
@@ -42,6 +45,9 @@ var (
 	// ErrForeignSessionID refuses a session whose id another session
 	// has: the stacks do not share one id space.
 	ErrForeignSessionID = errors.New("bridge: foreign session: the session id is another session's")
+	// ErrForeignSessionIdentity refuses a session without an identity: a
+	// command on it could not be told from one on another.
+	ErrForeignSessionIdentity = errors.New("bridge: foreign session: no identity")
 	// ErrForeignSessionUnknown is a request on a session that was not
 	// added, or is closing.
 	ErrForeignSessionUnknown = errors.New("bridge: foreign session: not known")
@@ -59,6 +65,15 @@ type ForeignSession interface {
 	// identity CASE authenticated. The bridge builds the subject of the
 	// peer's subscriptions from it, as from a session of its own.
 	Descriptor() SessionDescriptor
+	// Identity is a pointer that is this session's alone for as long as it
+	// lives. A command names the session it came on by it
+	// (core.WithInvokeSession): the CSR of a fail-safe binds to it, and
+	// the node closes the session after the response of a command that ends
+	// its fabric or replaces its identity.
+	Identity() any
+	// AttestationChallenge is the challenge of the session's key schedule,
+	// over which the node signs its attestation and its CSR.
+	AttestationChallenge() []byte
 	// PeerAddr is the peer's address on the session, over a connection
 	// the address of its other end: where the bridge sends a
 	// subscription's first report after the subscription moved to a newer
@@ -158,12 +173,13 @@ func (r *foreignRoute) limits() chunkLimits {
 	return connChunkLimits(r.session.MaxPayload())
 }
 
-// reply sends the one message that ends a SubscribeRequest's exchange.
-func (r *foreignRoute) reply(opcode uint8, payload []byte) error {
+// reply sends an answer on the request's exchange; last says that the peer
+// sends nothing more on it but the acknowledgement.
+func (r *foreignRoute) reply(opcode uint8, payload []byte, last bool) error {
 	if r.exchange == nil {
 		return fmt.Errorf("%w: no exchange", ErrReplySend)
 	}
-	if err := r.exchange.send(opcode, payload, ForeignSendOptions{Last: true}); err != nil {
+	if err := r.exchange.send(opcode, payload, ForeignSendOptions{Last: last}); err != nil {
 		return fmt.Errorf("%w: %w", ErrReplySend, err)
 	}
 	return nil
@@ -180,7 +196,7 @@ func reportRoute(src net.Addr) net.Addr {
 }
 
 // AddForeignSession makes s, a session another stack of the node keeps,
-// one peers can subscribe on: [Bridge.ServeSubscribe] serves the requests
+// one peers can subscribe on: [Bridge.ServeRequest] serves the requests
 // that arrive on it, and the subscriptions of the sessions it supersedes may
 // move onto it ([Bridge.SessionSuperseded]). The node calls it once the
 // session is established, before it hands on a message of the peer.
@@ -193,11 +209,15 @@ func reportRoute(src net.Addr) net.Addr {
 // A session that names no CASE subject is refused
 // ([ErrForeignSessionSubject]): a PASE session of the client side, a
 // commissionee's, serves no subscription. So is one whose id is another
-// session's ([ErrForeignSessionID]).
+// session's ([ErrForeignSessionID]), and one without an identity
+// ([ErrForeignSessionIdentity]).
 func (b *Bridge) AddForeignSession(s ForeignSession) (remove func(), err error) {
 	d := s.Descriptor()
 	if s.ID() == 0 || d.AuthMode != datatype.AuthModeCASE || !d.Fabric.IsValid() || d.PeerNodeID == 0 {
 		return nil, ErrForeignSessionSubject
+	}
+	if id := reflect.ValueOf(s.Identity()); id.Kind() != reflect.Pointer || id.IsNil() {
+		return nil, ErrForeignSessionIdentity
 	}
 	b.mu.RLock()
 	sessions := b.sessions
@@ -236,18 +256,19 @@ func (b *Bridge) foreignGone(src net.Addr, sub *subscription.Subscription) bool 
 	return ok && sub.CurrentSessionID() == r.session.ID() && b.routes.foreignSession(r.session.ID()) != r.added
 }
 
-// ServeSubscribe serves a SubscribeRequest a peer sent on a session of
-// another stack ([Bridge.AddForeignSession]): payload is the request as
-// it arrived on x. It is the bridge's own path from the Interaction Model
-// entry on — the decode, the order of the refusals, the teardown of the
-// peer's subscriptions, the quota, the access checks and the priming report
-// — with the session's own subject; every answer goes out on x. It returns
-// once the subscription is established and recorded, or refused; the caller
-// closes x.
+// ServeRequest serves a request a peer sent on a session of another stack
+// ([Bridge.AddForeignSession]): opcode and payload are its message as it
+// arrived on x, and x brings the messages that follow in the interaction,
+// the chunks of a write, the write or invoke of a timed one. It is the
+// bridge's own path from the Interaction Model entry
+// on — the decode, the order of the refusals, the bounds, the access checks,
+// the reports — with the session's own subject; every answer goes out on x.
+// It returns once the interaction is over; the caller closes x, which sends
+// the acknowledgement of a request answered with nothing.
 //
 // A request on a session the bridge was not told of is answered
 // UNSUPPORTED_ACCESS: it has no subject.
-func (b *Bridge) ServeSubscribe(ctx context.Context, sessionID datatype.SessionID, x ForeignExchange, payload []byte) error {
+func (b *Bridge) ServeRequest(ctx context.Context, sessionID datatype.SessionID, x ForeignExchange, opcode uint8, payload []byte) error {
 	r := b.routes.foreignSession(sessionID)
 	if r == nil {
 		body, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusUnsupportedAccess})
@@ -259,11 +280,92 @@ func (b *Bridge) ServeSubscribe(ctx context.Context, sessionID datatype.SessionI
 	hdr := &message.Header{SessionID: sessionID}
 	proto := message.ProtocolHeader{
 		Initiator:  true,
-		Opcode:     im.OpcodeSubscribeRequest,
+		Opcode:     opcode,
 		ExchangeID: x.ID(),
 		ProtocolID: im.InteractionModelProtocolID,
 	}
-	return b.handleIMOpcode(ctx, r.over(ctx, x, false), hdr, proto, payload)
+	route := r.over(ctx, x, false)
+	key := mrp.ExchangeKey{SessionID: sessionID, ExchangeID: proto.ExchangeID, Initiator: !proto.Initiator}
+	// The exchange ends with the call, and so does what the interaction
+	// left open on it: on a session of the bridge the exchange's end is not
+	// told, and a sweep collects it.
+	defer b.endForeignExchange(key)
+	for {
+		if err := b.handleIMOpcode(ctx, route, hdr, proto, payload); err != nil || !b.expectsMore(key) {
+			return err
+		}
+		var err error
+		if proto.Opcode, payload, err = b.nextForeignMessage(ctx, x, key); err != nil {
+			return fmt.Errorf("bridge: foreign session: the interaction's next message: %w", err)
+		}
+	}
+}
+
+// expectsMore reports whether the interaction on key's exchange has a
+// message to come: a chunked write whose last chunk announced more, or a
+// timed interaction whose write or invoke has not come.
+func (b *Bridge) expectsMore(key mrp.ExchangeKey) bool {
+	_, timed := b.routing.timedDeadlines.Load(timedKey{sessionID: key.SessionID, exchangeID: key.ExchangeID})
+	return timed || b.writeContinues(key)
+}
+
+// nextForeignMessage waits for the next message of the interaction on key's
+// exchange: a write's next chunk as long as the bridge keeps the write open
+// ([writeTxTTL]); a timed interaction's write or invoke for its window and,
+// as one that comes late is answered TIMEOUT, the exchange's own wait after.
+func (b *Bridge) nextForeignMessage(ctx context.Context, x ForeignExchange, key mrp.ExchangeKey) (opcode uint8, payload []byte, err error) {
+	raw, timed := b.routing.timedDeadlines.Load(timedKey{sessionID: key.SessionID, exchangeID: key.ExchangeID})
+	if !timed {
+		return x.Receive(ctx, writeTxTTL, nil)
+	}
+	if deadline, ok := raw.(time.Time); ok {
+		if window := deadline.Sub(b.clk().Now()); window > 0 {
+			if opcode, payload, err = x.Receive(ctx, window, nil); err == nil {
+				return opcode, payload, nil
+			}
+		}
+	}
+	return x.Receive(ctx, 0, nil)
+}
+
+// endForeignExchange gives back what an interaction left open on key's
+// exchange: the holds of a chunked write that got no last chunk, a timed
+// window nothing came in.
+func (b *Bridge) endForeignExchange(key mrp.ExchangeKey) {
+	b.routing.timedDeadlines.Delete(timedKey{sessionID: key.SessionID, exchangeID: key.ExchangeID})
+	if _, open := b.routing.writeTxs.Load(key); open {
+		b.endWriteInteraction(key)
+	}
+}
+
+// withInvokeSession stamps what a command's server reads of the session the
+// command came on: for a session of the bridge its id, its identity and its
+// attestation challenge from the registry; for one of another stack its
+// identity and its challenge from the session itself. Its id is not
+// stamped: an id a command carries names a session of the bridge's
+// registry, which keeps none under it ([core.WithInvokeSessionID]).
+func (b *Bridge) withInvokeSession(ctx context.Context, src net.Addr, sessionID datatype.SessionID) context.Context {
+	if r, ok := src.(*foreignRoute); ok {
+		ctx = core.WithInvokeSession(ctx, r.session.Identity())
+		if challenge := r.session.AttestationChallenge(); len(challenge) > 0 {
+			ctx = core.WithInvokeAttestationChallenge(ctx, challenge)
+		}
+		return ctx
+	}
+	// The operational session id, so OperationalCredentials.handleAddNOC can
+	// verify it matches the session that issued the CSRRequest (matter.js
+	// OperationalCredentialsServer.ts session-ID binding guard).
+	ctx = core.WithInvokeSessionID(ctx, sessionID)
+	// And the session's identity, which no session of another stack shares:
+	// the CSR of a fail-safe binds to it whichever stack holds the session
+	// ([core.WithInvokeSession]; review II, Fable R2-1).
+	if sess := b.lookupSession(sessionID); sess != nil {
+		ctx = core.WithInvokeSession(ctx, sess)
+	}
+	if challenge, ok := b.sessionAttestationChallenge(sessionID); ok {
+		ctx = core.WithInvokeAttestationChallenge(ctx, challenge)
+	}
+	return ctx
 }
 
 // describeForeign is the descriptor of the session of another stack under
@@ -333,7 +435,8 @@ func (b *Bridge) sendForeignChunk(r *foreignRoute, leg chunkLeg, i int, body []b
 	}
 	b.load.imSent.Add(1)
 	b.countIMRun(contract.MetricIMSent, leg.sessionID, false)
-	if err := r.exchange.send(im.OpcodeReportData, body, ForeignSendOptions{Once: r.exchange.once, Abort: leg.abort}); err != nil {
+	// A chunk nobody waits for is answered with its acknowledgement only.
+	if err := r.exchange.send(leg.opcode, body, ForeignSendOptions{Last: wait == chunkNoWait, Once: r.exchange.once, Abort: leg.abort}); err != nil {
 		if leg.ended() {
 			err = fmt.Errorf("%w: %w", errChunkWaitAborted, err)
 		}

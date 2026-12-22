@@ -12,7 +12,7 @@ bdx/otaimage/otaimage.go	matter.js	packages/protocol/src/ota/OtaImageWriter.ts	1
 bdx/responder.go	matter.js	packages/protocol/src/bdx/BdxProtocol.ts	85-133, 122-131, 135-142, 149-164, 166-270, 185-219, 220-226, 255-261, 279-286, 315-321, 337-340, 345-372	portion	the statements of the lines
 bdx/serve.go	matter.js	packages/protocol/src/bdx/BdxSession.ts	65	portion	the statements of the lines
 bdx/serve.go	matter.js	packages/protocol/src/bdx/bdx-session-initiator.ts	62-68, 70-110, 112-116, 187-223, 257-298, 276-287	portion	the statements of the lines
-binding/manager.go	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	25-147, 191-237, 663-701	portion	its operations and the order of their steps
+binding/manager.go	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	23-73, 119-141, 230-237, 663-686	portion	its operations and the order of their steps
 binding/reason.go	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	707-720	portion	the statements of the lines
 binding/resolve.go	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	109-117, 143-228, 239-661	portion	its operations and the order of their steps
 ble/bluez/central_linux.go	matter.js	packages/nodejs-ble/src/NobleBleChannel.ts	261-271, 780-789	mirrors behaviour	the order and the outcomes of the steps
@@ -151,6 +151,7 @@ cluster/core/network_commissioning_core.go	connectedhomeip	src/app/clusters/netw
 cluster/core/network_commissioning_thread.go	connectedhomeip	src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp	112-154, 156-176, 178-191, 193-203, 205-250, 284-299, 301-315	portion	the statements of the lines
 cluster/core/network_commissioning_wifi.go	connectedhomeip	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp	82-89, 318-346, 380-446, 411-431, 949-964	portion	the statements of the lines
 cluster/core/network_commissioning_wifi.go	connectedhomeip	src/platform/Linux/NetworkCommissioningWiFiDriver.cpp	223-230	mirrors behaviour	the order and the outcomes of the steps
+cluster/core/operational_credentials_keystore.go	connectedhomeip	src/crypto/PersistentStorageOperationalKeystore.cpp	170-198, 200-238, 239-253, 254-269, 277-296, 297-304, 305-328	portion	the pending-key state machine: the methods in the source's order (HasPending, Has, New, Activate, Commit, Remove, RevertPending, Sign; Go :118-262), the three state members (pending key, its fabric, active flag; Go :39-56) and each method's guards in the source's order
 cluster/core/time_synchronization_client.go	connectedhomeip	src/app/clusters/time-synchronization-server/DefaultTimeSyncDelegate.cpp	42-58	mirrors behaviour	the order and the outcomes of the steps
 cluster/core/time_synchronization_client.go	connectedhomeip	src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp	401-428, 436-493, 527-541, 543-556	portion	the statements of the lines
 cluster/core/utf8.go	matter.js	packages/general/src/util/Bytes.ts	156-159	portion	the statements of the lines
@@ -303,6 +304,8 @@ controller/internal/updates/consents.go	matter.js	packages/node/src/behavior/sys
 controller/internal/updates/manager.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	66-76, 78-85, 87-118, 120-124, 126-132, 134-144, 264-294, 296-310, 355-372, 464-473	portion	the statements of the lines
 controller/internal/updates/manager_peers.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	600-607, 610-612, 946-992, 1574-1588	portion	the statements of the lines
 controller/internal/updates/script.go	matter.js	support/chip-testing/src/cert/InProcessControllerAdapter.ts	680-725, 751-803, 805-817	portion	the statements of the lines
+controller/ota_available.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	170-191	portion	the seven fields of SoftwareUpdateInfo by name and order as the JSON record's (Go :32-38); borderline, the kind found in controller/softwareupdate/types.go
+controller/ota_consents.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	78-81, 2208-2214	portion	the fields of UpdateConsent and UpdateTarget by name as the JSON record's (Go :29-34); borderline, as above
 controller/serve.go	matter.js	packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts	167-177	mirrors behaviour	the order and the outcomes of the steps
 controller/serve.go	matter.js	packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts	327-334, 430-455, 458	portion	the statements of the lines
 controller/software_updates.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	1455-1482, 1538-1567, 1627-1637, 1639-1670	portion	the statements of the lines
@@ -346,6 +349,7 @@ examples/reference-bridge/fleet_energy_market.go	connectedhomeip	examples/energy
 examples/reference-bridge/fleet_energy_market.go	connectedhomeip	examples/energy-gateway-app/commodity-tariff/include/CommodityTariffSamples.h	30-209, 47-123, 143-177, 212-352, 227-263, 278-329, 373-415, 376-379, 397-400	portion	the statements of the lines
 examples/reference-bridge/fleet_energy_market.go	connectedhomeip	examples/energy-gateway-app/commodity-tariff/src/CommodityTariffEventTriggers.cpp	64-104, 142-172, 174-195, 200-209, 274, 297-311, 318-349	portion	the statements of the lines
 examples/reference-bridge/fleet_energy_market.go	connectedhomeip	examples/energy-gateway-app/electrical-grid-conditions/src/ElectricalGridConditionsEventTriggers.cpp	31-60, 62-114, 116-136	portion	the statements of the lines
+examples/reference-bridge/fleet_kitchen.go	connectedhomeip	examples/all-clusters-app/all-clusters-common/include/dishwasher-mode.h	32-55	portion	the table of the three dishwasher modes: constants, labels, mode numbers and the tag sets in the source's order (Go :170-189); borderline by size
 examples/reference-bridge/fleet_sensors.go	matter.js	support/chip-testing/src/AllClustersTestInstance.ts	188-194	portion	the statements of the lines
 examples/reference-bridge/fleet_sensors.go	matter.js	support/chip-testing/src/simulators/SwitchSimulator.ts	17, 25-65, 81-92, 111-139	portion	the statements of the lines
 examples/reference-bridge/fleet_sensors.go	connectedhomeip	examples/all-clusters-app/all-clusters-common/src/soil-measurement-stub.cpp	30-41	portion	the statements of the lines
@@ -365,6 +369,7 @@ examples/reference-bridge/media.go	connectedhomeip	examples/tv-app/tv-common/clu
 examples/reference-bridge/media.go	connectedhomeip	src/app/clusters/application-launcher-server/CodegenIntegration.cpp	256-274, 350-370, 439-456	portion	the statements of the lines
 examples/reference-bridge/messages.go	connectedhomeip	examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp	207-249, 348-357, 401-415	mirrors behaviour	the order and the outcomes of the steps
 examples/reference-bridge/ota.go	matter.js	support/chip-testing/src/OtaRequestorTestInstance.ts	113-124	portion	the statements of the lines
+examples/reference-bridge/unit_testing.go	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts	23-33, 35-61, 70, 83-106	portion	the declaration of the UnitTesting cluster: SimpleEnum, SimpleStruct without field 8 and with f as uint8, the four attributes chosen, their initial state, the entry constant and the four entries (Go :43, :49-58, :97-139, :148-164)
 fabrictest/controller.go	matter.js	packages/node/src/testing/mock-site.ts	112-129, 144-150, 156-177, 244-254	portion	the statements of the lines
 fabrictest/device.go	matter.js	packages/node/src/testing/mock-site.ts	182-207	mirrors behaviour	the order and the outcomes of the steps
 fabrictest/device.go	matter.js	packages/node/src/testing/mock-site.ts	59-107, 134-139, 212-220	portion	the statements of the lines
@@ -423,6 +428,8 @@ internal/chipdm/compare.go	matter.js	support/codegen/src/chipdm/by-design.ts	22-
 internal/chipdm/compare.go	matter.js	support/codegen/src/chipdm/compare.ts	90-106, 108-143, 145-164, 166-240, 242-305, 307-340, 342-386, 388-431, 534-576, 584-616, 624-638, 646-695, 697-738, 740-747, 840-854, 881-900, 951-973, 998-1000, 1002-1004	portion	the statements of the lines
 internal/chipdm/compare.go	matter.js	support/codegen/src/chipdm/values.ts	10, 61-90	portion	the statements of the lines
 internal/chiptool/gocert_mdns_test.go	matter.js	support/chip-testing/src/cert/mdns-probe.ts	372-387	portion	the checks of an absence and their order
+internal/dclcert/dclcert.go	matter.js	packages/general/src/crypto/Pem.ts	44-72	portion	the decoding of a PEM block, statement by statement
+internal/der/der.go	matter.js	packages/general/src/codec/DerCodec.ts	167-172, 429-463	portion	the reading of tag and length and the node it yields
 internal/netwatch/netwatch.go	matter.js	packages/general/src/net/Network.ts	91-95, 142-156, 181-215, 251-254	portion	the statements of the lines
 internal/reportchunk/reportchunk.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	652-804, 668-736	mirrors behaviour	the order and the outcomes of the steps
 internal/reportchunk/reportchunk.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	513-533	portion	the statements of the lines
@@ -503,6 +510,7 @@ secure/sigma/sigma.go	matter.js	packages/protocol/src/session/case/CaseServer.ts
 secure/spake2/wire.go	matter.js	packages/protocol/src/session/pase/PaseMessages.ts	69-75	portion	the statements of the lines
 secure/spake2/wire.go	matter.js	packages/protocol/src/session/pase/PaseMessages.ts	82-97, 88-94	protocol layout	laid down in Core §4.14.1.2; laid down in Core §3.9
 secure/spake2/wire.go	matter.js	packages/protocol/src/session/pase/PaseServer.ts	158	portion	the statements of the lines
+store/lock.go	matter.js	packages/nodejs/src/fs/lock-utils.ts	22, 91, 172-184	portion	the content of the pid file and its reading
 store/memstore/memstore.go	matter.js	packages/protocol/src/fabric/FabricManager.ts	56, 91, 203-214, 227	portion	the statements of the lines
 store/metadata.go	matter.js	packages/protocol/src/fabric/FabricManager.ts	203-214	mirrors behaviour	the order and the outcomes of the steps
 store/metadata.go	matter.js	packages/protocol/src/fabric/FabricManager.ts	225-228	portion	the statements of the lines

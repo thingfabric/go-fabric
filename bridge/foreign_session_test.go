@@ -11,11 +11,13 @@ package bridge
 // (packages/node/src/node/server/InteractionServer.ts:240-268 at effbe2151).
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -28,11 +30,13 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 const (
@@ -48,6 +52,8 @@ type stackMessage struct {
 	opcode   uint8
 	payload  []byte
 	exchange datatype.ExchangeID
+	// meanwhile, on a message to send, runs before it goes out.
+	meanwhile func()
 }
 
 // fakeForeignSession is a session of another stack. Its peer answers
@@ -70,6 +76,8 @@ type fakeForeignSession struct {
 	closed bool
 	// onDescribe, when set, runs after the session was described.
 	onDescribe func()
+	// anonymous sessions have no identity.
+	anonymous bool
 	// onSend, when set, runs before a message is taken.
 	onSend func(opcode uint8)
 }
@@ -96,8 +104,16 @@ func (s *fakeForeignSession) Descriptor() SessionDescriptor {
 func (*fakeForeignSession) PeerAddr() net.Addr {
 	return &net.UDPAddr{IP: net.IPv6loopback, Port: 5541}
 }
-func (*fakeForeignSession) LargeMessages() bool { return false }
-func (*fakeForeignSession) MaxPayload() int     { return 0 }
+
+func (s *fakeForeignSession) Identity() any {
+	if s.anonymous {
+		return nil
+	}
+	return s
+}
+func (*fakeForeignSession) AttestationChallenge() []byte { return bytes.Repeat([]byte{0xC4}, 16) }
+func (*fakeForeignSession) LargeMessages() bool          { return false }
+func (*fakeForeignSession) MaxPayload() int              { return 0 }
 
 func (s *fakeForeignSession) Initiate() (ForeignExchange, error) {
 	s.mu.Lock()
@@ -127,6 +143,11 @@ type fakeForeignExchange struct {
 	s  *fakeForeignSession
 	id datatype.ExchangeID
 	n  int // the report sent last
+	// follow, when set, is the peer's next message once an answer of the
+	// node reached it; ok false sends none.
+	follow func() (opcode uint8, payload []byte, ok bool)
+	// chunked: the message sent last is one the peer answers with a status.
+	chunked bool
 }
 
 func (x *fakeForeignExchange) ID() datatype.ExchangeID { return x.id }
@@ -150,6 +171,7 @@ func (x *fakeForeignExchange) Send(ctx context.Context, opcode uint8, payload []
 		x.n = x.s.reports
 		x.s.reports++
 	}
+	x.chunked = opcode == im.OpcodeReportData || opcode == im.OpcodeInvokeResponse
 	x.s.got = append(x.s.got, stackMessage{opcode: opcode, payload: slices.Clone(payload), exchange: x.id})
 	return nil
 }
@@ -161,8 +183,13 @@ func (x *fakeForeignExchange) Receive(ctx context.Context, timeout time.Duration
 	if closed {
 		return 0, nil, errFakeSessionClosed
 	}
-	status, answered := contract.StatusSuccess, true
-	if answer != nil {
+	status, answered := contract.StatusSuccess, x.chunked
+	if !x.chunked && x.follow != nil {
+		if opcode, payload, ok := x.follow(); ok {
+			return opcode, payload, nil
+		}
+	}
+	if x.chunked && answer != nil {
 		status, answered = answer(x.n)
 	}
 	if answered {
@@ -198,6 +225,9 @@ type stackRig struct {
 	peer   *channel.Session
 	other  *fakeForeignSession
 	remove func()
+	seen   *invokeFacts
+	// exchanges counts the exchanges the peer opened.
+	exchanges int
 }
 
 // newStackRig serves an OnOff server and an AccessControl server on the
@@ -205,8 +235,8 @@ type stackRig struct {
 func newStackRig(t *testing.T, cfg subscription.Config) *stackRig {
 	t.Helper()
 	b, nw := newStartedBridgeNet(t)
-	r := &stackRig{b: b, acl: &switchableACL{}}
-	r.acl.set(stackView(0x0006))
+	r := &stackRig{b: b, acl: &switchableACL{}, seen: &invokeFacts{}}
+	r.acl.set(stackView(0x0006, wideCluster))
 	ac, err := core.NewAccessControl(t.Context(), core.AccessControlConfig{Store: &aclStoreFake{entries: []store.ACLEntry{
 		{FabricIndex: 1, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{uint64(stackPeer)}},
 		{FabricIndex: 2, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{0xBEEF}},
@@ -214,7 +244,7 @@ func newStackRig(t *testing.T, cfg subscription.Config) *stackRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustAttachRoot(t, b, []contract.ClusterServer{&countingOnOff{}, ac})
+	mustAttachRoot(t, b, []contract.ClusterServer{&countingOnOff{}, wideServer{r.seen}, ac})
 	b.AttachACLLister(r.acl)
 	if err := b.Reassemble(t.Context()); err != nil {
 		t.Fatal(err)
@@ -238,6 +268,43 @@ func newStackRig(t *testing.T, cfg subscription.Config) *stackRig {
 	return r
 }
 
+// wideServer serves six attributes of 400 bytes each: more than one message
+// carries.
+type wideServer struct{ seen *invokeFacts }
+
+// invokeFacts is what a command's server read of the session it came on.
+type invokeFacts struct {
+	id        datatype.SessionID
+	session   any
+	challenge []byte
+	subject   contract.Subject
+}
+
+const wideCluster datatype.ClusterID = 0xFFF1FC01
+
+func (wideServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(wideCluster, 0, 1, 2, 3, 4, 5)
+	d.AcceptedCommands = []datatype.CommandID{0, 1}
+	return d
+}
+
+func (wideServer) MatterRead(_ context.Context, id datatype.AttributeID) (any, bool) {
+	return strings.Repeat("x", 400), id < 6
+}
+
+func (wideServer) MatterWrite(_ context.Context, id datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{id}, nil
+}
+
+// MatterInvoke notes the session's facts; command 1 fails.
+func (w wideServer) MatterInvoke(ctx context.Context, id datatype.CommandID, _ any) (any, error) {
+	*w.seen = invokeFacts{core.InvokeSessionIDFromContext(ctx), core.InvokeSessionFromContext(ctx), core.InvokeAttestationChallengeFromContext(ctx), contract.SubjectOf(ctx)}
+	if id != 0 {
+		return nil, contract.StatusError{Status: contract.StatusFailure}
+	}
+	return nil, nil
+}
+
 // stackView grants the peer View on clusters of fabric 1.
 func stackView(clusters ...datatype.ClusterID) contract.ACLEntry {
 	e := contract.ACLEntry{FabricIndex: 1, Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{uint64(stackPeer)}}
@@ -256,22 +323,51 @@ func stackPath(cluster datatype.ClusterID, attribute datatype.AttributeID) im.Co
 // served, every report answered Success.
 func (r *stackRig) subscribe(t *testing.T, onOther bool, payload []byte) []stackMessage {
 	t.Helper()
+	return r.request(t, onOther, im.OpcodeSubscribeRequest, payload)
+}
+
+// request is [stackRig.subscribe] for a request with opcode.
+func (r *stackRig) request(t *testing.T, onOther bool, opcode uint8, payload []byte) []stackMessage {
+	t.Helper()
+	return r.converse(t, onOther, stackMessage{opcode: opcode, payload: payload})
+}
+
+// converse sends msgs one after the other on one exchange, each once the
+// one before was served; a message's meanwhile runs before it is sent.
+func (r *stackRig) converse(t *testing.T, onOther bool, msgs ...stackMessage) []stackMessage {
+	t.Helper()
+	r.exchanges++
 	if onOther {
 		before := len(r.other.messages())
-		x, err := r.other.Initiate()
-		if err != nil {
-			t.Fatal(err)
+		x := &fakeForeignExchange{s: r.other, id: datatype.ExchangeID(0x100 + r.exchanges)}
+		r.other.set(func(s *fakeForeignSession) { s.open++ })
+		next := 1
+		x.follow = func() (opcode uint8, payload []byte, ok bool) {
+			if next == len(msgs) {
+				return 0, nil, false
+			}
+			m := msgs[next]
+			next++
+			if m.meanwhile != nil {
+				m.meanwhile()
+			}
+			return m.opcode, m.payload, true
 		}
-		_ = r.b.ServeSubscribe(t.Context(), stackOtherID, x, payload)
+		_ = r.b.ServeRequest(t.Context(), stackOtherID, x, msgs[0].opcode, msgs[0].payload)
 		x.Close()
 		return r.other.messages()[before:]
 	}
 	hdr := &message.Header{SessionID: stackOwnID, MessageCounter: 201}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 77, Initiator: true}
 	done := make(chan struct{})
+	exchangeID := datatype.ExchangeID(0x100 + r.exchanges) //nolint:gosec // a test's few exchanges
 	go func() {
 		defer close(done)
-		_ = r.b.handleIMOpcode(t.Context(), r.addr, hdr, proto, payload)
+		for _, m := range msgs {
+			if m.meanwhile != nil {
+				m.meanwhile()
+			}
+			_ = r.b.handleIMOpcode(t.Context(), r.addr, hdr, message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: m.opcode, ExchangeID: exchangeID, Initiator: true}, m.payload)
+		}
 	}()
 	var got []stackMessage
 	for {
@@ -777,6 +873,11 @@ func TestForeignSessionRefused(t *testing.T) {
 				t.Errorf("%s: %d subscriptions", name, n)
 			}
 		}
+		nameless := newFakeForeignSession(23, 1, stackPeer)
+		nameless.anonymous = true
+		if _, err := r.b.AddForeignSession(nameless); !errors.Is(err, ErrForeignSessionIdentity) {
+			t.Errorf("a session without an identity: %v, want ErrForeignSessionIdentity", err)
+		}
 		if _, err := r.b.AddForeignSession(newFakeForeignSession(stackOwnID, 1, stackPeer)); !errors.Is(err, ErrForeignSessionID) {
 			t.Errorf("the id of a session of the bridge: %v, want ErrForeignSessionID", err)
 		}
@@ -792,7 +893,7 @@ func TestForeignSessionRefused(t *testing.T) {
 
 		stray := newFakeForeignSession(40, 1, stackPeer)
 		x, _ := stray.Initiate()
-		if err := r.b.ServeSubscribe(t.Context(), 40, x, subscribePayload(t, good)); !errors.Is(err, ErrForeignSessionUnknown) {
+		if err := r.b.ServeRequest(t.Context(), 40, x, im.OpcodeSubscribeRequest, subscribePayload(t, good)); !errors.Is(err, ErrForeignSessionUnknown) {
 			t.Errorf("a request on an unknown session: %v", err)
 		}
 		if got := refusal(t, stray.messages()); got != contract.StatusUnsupportedAccess {
@@ -1041,6 +1142,495 @@ func TestStopDuringAReportOnTheOtherStacksSession(t *testing.T) {
 		case <-reported:
 		case <-time.After(time.Second):
 			t.Fatal("the report outlived the bridge's Stop")
+		}
+	})
+}
+
+// readPayload is a ReadRequest's message.
+func readPayload(t *testing.T, req im.ReadRequest) []byte {
+	t.Helper()
+	enc := tlv.NewEncoder()
+	req.MarshalTLV(enc)
+	body, err := enc.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
+// sameAnswers fails unless the peer got the same messages, byte for byte.
+func sameAnswers(t *testing.T, own, other []stackMessage) {
+	t.Helper()
+	if len(own) != len(other) {
+		t.Fatalf("%d messages on the bridge's session, %d on the other stack's", len(own), len(other))
+	}
+	for i := range own {
+		if own[i].opcode != other[i].opcode || !bytes.Equal(own[i].payload, other[i].payload) {
+			t.Errorf("message %d: opcode %#x, % X on the bridge's session; opcode %#x, % X on the other stack's", i, own[i].opcode, own[i].payload, other[i].opcode, other[i].payload)
+		}
+	}
+}
+
+// TestReadOnEitherStack: a read is answered with the same messages on both
+// stacks — the values, a denied path's status, the refusals, a report of
+// several chunks — and is held to the same bound of chunk waits.
+func TestReadOnEitherStack(t *testing.T) {
+	t.Parallel()
+	good := stackPath(0x0006, 0)
+	for _, tc := range []struct {
+		name    string
+		payload func(t *testing.T) []byte
+		busy    bool
+		check   func(t *testing.T, got []stackMessage)
+	}{
+		{name: "a value and a denied path", payload: func(t *testing.T) []byte {
+			t.Helper()
+			return readPayload(t, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{good, accessControlACLPath()}})
+		}, check: func(t *testing.T, got []stackMessage) {
+			t.Helper()
+			rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(got[0].payload), attributeValueReader, nil)
+			if err != nil || len(rd.Reports) != 2 {
+				t.Fatalf("%+v, %v; want a value and a status", rd, err)
+			}
+		}},
+		{name: "several chunks", payload: func(t *testing.T) []byte {
+			t.Helper()
+			return readPayload(t, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{{HasCluster: true, Cluster: wideCluster}}})
+		}, check: func(t *testing.T, got []stackMessage) {
+			t.Helper()
+			if len(got) < 3 {
+				t.Fatalf("%d messages: the test shows no chunking", len(got))
+			}
+		}},
+		{name: "several chunks, every chunk wait taken", busy: true, payload: func(t *testing.T) []byte {
+			t.Helper()
+			return readPayload(t, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{{HasCluster: true, Cluster: wideCluster}}})
+		}, check: func(t *testing.T, got []stackMessage) {
+			t.Helper()
+			if s := refusal(t, got); s != contract.StatusBusy {
+				t.Fatalf("answered %s, want BUSY", s)
+			}
+		}},
+		{name: "an illegal path", payload: func(t *testing.T) []byte {
+			t.Helper()
+			return readPayload(t, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{{HasEndpoint: true, HasAttribute: true}}})
+		}, check: func(t *testing.T, got []stackMessage) {
+			t.Helper()
+			if s := refusal(t, got); s != contract.StatusInvalidAction {
+				t.Fatalf("answered %s, want INVALID_ACTION", s)
+			}
+		}},
+		{name: "a request that does not decode", payload: func(*testing.T) []byte { return []byte{0x15, 0x24} }, check: func(t *testing.T, got []stackMessage) {
+			t.Helper()
+			refusal(t, got)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				r := newStackRig(t, subscription.Config{})
+				if tc.busy {
+					for range maxChunkWaitsPerSession {
+						r.b.claimChunkWait(t.Context(), stackOwnID, true)
+						r.b.claimChunkWait(t.Context(), stackOtherID, true)
+					}
+				}
+				payload := tc.payload(t)
+				own := r.request(t, false, im.OpcodeReadRequest, payload)
+				other := r.request(t, true, im.OpcodeReadRequest, payload)
+				tc.check(t, other)
+				sameAnswers(t, own, other)
+			})
+		})
+	}
+}
+
+// writePayload is a WriteRequest of one value to attribute of the wide
+// server.
+func writePayload(t *testing.T, attribute datatype.AttributeID, edit func(*im.WriteRequest)) []byte {
+	t.Helper()
+	req := im.WriteRequest{Writes: []im.AttributeWrite{{Path: stackPath(wideCluster, attribute), Value: im.AttributeValue{Value: "v"}}}}
+	if edit != nil {
+		edit(&req)
+	}
+	enc := tlv.NewEncoder()
+	req.MarshalTLV(enc, defaultAttributeValueWriter)
+	body, err := enc.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
+// writeAnswer is the one status of the WriteResponse m, or of the
+// StatusResponse that refused the request whole.
+func writeAnswer(t *testing.T, m stackMessage) contract.Status {
+	t.Helper()
+	if m.opcode == im.OpcodeStatusResponse {
+		return refusal(t, []stackMessage{m})
+	}
+	resp, err := im.UnmarshalWriteResponseTLV(tlv.NewDecoder(m.payload))
+	if err != nil || len(resp.Responses) != 1 {
+		t.Fatalf("%+v, %v; want a WriteResponse of one status", resp, err)
+	}
+	return resp.Responses[0].Status.Status
+}
+
+// newWriteRig is newStackRig with the peer allowed to write.
+func newWriteRig(t *testing.T) *stackRig {
+	t.Helper()
+	r := newStackRig(t, subscription.Config{})
+	e := stackView()
+	e.Privilege = datatype.PrivilegeAdminister
+	r.acl.set(e)
+	return r
+}
+
+func more(req *im.WriteRequest) { req.MoreChunkedMessages = true }
+
+// TestWriteHoldAcrossStacks: an attribute a chunked write holds on one stack
+// is BUSY to a write on the other until the last chunk, and free after.
+func TestWriteHoldAcrossStacks(t *testing.T) {
+	t.Parallel()
+	for _, onOther := range []bool{false, true} {
+		t.Run(map[bool]string{false: "held on the bridge", true: "held on the other stack"}[onOther], func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				r := newWriteRig(t)
+				var during contract.Status
+				got := r.converse(t, onOther,
+					stackMessage{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, more)},
+					stackMessage{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, nil), meanwhile: func() {
+						during = r.oneWrite(t, !onOther, 0)
+					}})
+				if during != contract.StatusBusy {
+					t.Errorf("a write on the other stack was answered %s under the hold, want BUSY", during)
+				}
+				var own []contract.Status
+				for _, m := range got {
+					if m.opcode == im.OpcodeWriteResponse {
+						own = append(own, writeAnswer(t, m))
+					}
+				}
+				if after := r.oneWrite(t, !onOther, 0); after != contract.StatusSuccess {
+					t.Errorf("a write after the last chunk was answered %s", after)
+				}
+				if len(own) != 2 || own[0] != contract.StatusSuccess || own[1] != contract.StatusSuccess {
+					t.Errorf("the chunks were answered %v, want Success twice", own)
+				}
+			})
+		})
+	}
+}
+
+// oneWrite is the status of a write of attribute by the peer beside whatever
+// else runs: on a second session of the other stack, or on the bridge's
+// session with the answer recorded instead of read off the peer's socket,
+// which another conversation reads.
+func (r *stackRig) oneWrite(t *testing.T, onOther bool, attribute datatype.AttributeID) contract.Status {
+	t.Helper()
+	s := newFakeForeignSession(31, 1, stackPeer)
+	if !onOther {
+		hdr := &message.Header{SessionID: stackOwnID}
+		x := &fakeForeignExchange{s: s, id: 0x700}
+		route := (&foreignRoute{session: s}).over(t.Context(), x, false)
+		_ = r.b.handleIMOpcode(t.Context(), route, hdr, message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: 0x700, Initiator: true}, writePayload(t, attribute, nil))
+	} else {
+		remove, err := r.b.AddForeignSession(s)
+		if err != nil {
+			t.Error(err)
+			return contract.StatusFailure
+		}
+		defer remove()
+		_ = r.b.ServeRequest(t.Context(), 31, &fakeForeignExchange{s: s, id: 0x700}, im.OpcodeWriteRequest, writePayload(t, attribute, nil))
+	}
+	got := s.messages()
+	if len(got) != 1 {
+		t.Errorf("%d answers to one write", len(got))
+		return contract.StatusFailure
+	}
+	return writeAnswer(t, got[0])
+}
+
+// TestWriteRefusalsOnEitherStack: what the bridge refuses of a write, it
+// refuses on both stacks, and a suppressed request is answered with nothing.
+func TestWriteRefusalsOnEitherStack(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		msgs func(t *testing.T) []stackMessage
+		want []contract.Status
+	}{
+		{"a Timed flag without a window", func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, func(r *im.WriteRequest) { r.TimedRequest = true })}}
+		}, []contract.Status{contract.StatusTimedRequestMismatch}},
+		{"suppressed", func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, func(r *im.WriteRequest) { r.SuppressResponse = true })}}
+		}, nil},
+		{"chunked and suppressed", func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, func(r *im.WriteRequest) { r.SuppressResponse, r.MoreChunkedMessages = true, true })}}
+		}, nil},
+		{"a later chunk suppressed", func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{
+				{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, more)},
+				{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, func(r *im.WriteRequest) { r.SuppressResponse = true })},
+			}
+		}, []contract.Status{contract.StatusSuccess}},
+		{"a request that does not decode", func(*testing.T) []stackMessage {
+			return []stackMessage{{opcode: im.OpcodeWriteRequest, payload: []byte{0x15, 0x24}}}
+		}, []contract.Status{contract.StatusFailure}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			for _, onOther := range []bool{false, true} {
+				inBubble(t, func(t *testing.T) {
+					r := newWriteRig(t)
+					var got []contract.Status
+					for _, m := range r.converse(t, onOther, tc.msgs(t)...) {
+						got = append(got, writeAnswer(t, m))
+					}
+					if !slices.Equal(got, tc.want) {
+						t.Errorf("on the other stack %v: answered %v, want %v", onOther, got, tc.want)
+					}
+					if s := r.oneWrite(t, onOther, 0); s != contract.StatusSuccess {
+						t.Errorf("on the other stack %v: a hold was left: the next write is %s", onOther, s)
+					}
+				})
+			}
+		})
+	}
+}
+
+// TestAbandonedChunkedWriteOnTheOtherStack: a chunked write whose exchange
+// ends without its last chunk gives its hold back with the exchange.
+func TestAbandonedChunkedWriteOnTheOtherStack(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newWriteRig(t)
+		start := time.Now()
+		r.converse(t, true, stackMessage{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, more)})
+		if waited := time.Since(start); waited != writeTxTTL {
+			t.Errorf("the next chunk was waited for %s, want %s", waited, writeTxTTL)
+		}
+		if s := r.oneWrite(t, false, 0); s != contract.StatusSuccess {
+			t.Errorf("a write after the abandoned one: %s", s)
+		}
+	})
+}
+
+// TestChunkedWritesOpenOnTheOtherStack: a session of the other stack is held
+// to the same number of open chunked writes.
+func TestChunkedWritesOpenOnTheOtherStack(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newWriteRig(t)
+		for i := range maxChunkedWritesPerSession {
+			key := mrp.ExchangeKey{SessionID: stackOtherID, ExchangeID: datatype.ExchangeID(i)}
+			if r.b.chunkWriteTransaction(key, true) == nil {
+				t.Fatal("a chunked write within the bound was refused")
+			}
+		}
+		got := r.converse(t, true, stackMessage{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, more)})
+		if len(got) != 1 || writeAnswer(t, got[0]) != contract.StatusBusy {
+			t.Fatalf("answered %+v, want BUSY", got)
+		}
+	})
+}
+
+// invokePayload is an InvokeRequest of commands of the wide server.
+func invokePayload(t *testing.T, edit func(*im.InvokeRequest), commands ...datatype.CommandID) []byte {
+	t.Helper()
+	req := im.InvokeRequest{}
+	for i, c := range commands {
+		req.Invokes = append(req.Invokes, im.CommandInvocation{
+			Path:       im.ConcreteCommandPath{Cluster: wideCluster, Command: c},
+			CommandRef: uint16(i), HasCommandRef: len(commands) > 1, //nolint:gosec // a test's few commands
+		})
+	}
+	if edit != nil {
+		edit(&req)
+	}
+	enc := tlv.NewEncoder()
+	im.MarshalInvokeRequestTLV(enc, req, defaultCommandFieldsWriter)
+	body, err := enc.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
+// TestInvokeOnEitherStack: an invoke is answered with the same messages on
+// both stacks, a refusal included.
+func TestInvokeOnEitherStack(t *testing.T) {
+	t.Parallel()
+	for name, payload := range map[string]func(t *testing.T) []byte{
+		"a command":            func(t *testing.T) []byte { t.Helper(); return invokePayload(t, nil, 0) },
+		"a command that fails": func(t *testing.T) []byte { t.Helper(); return invokePayload(t, nil, 1) },
+		"an unknown command":   func(t *testing.T) []byte { t.Helper(); return invokePayload(t, nil, 9) },
+		"suppressed": func(t *testing.T) []byte {
+			t.Helper()
+			return invokePayload(t, func(r *im.InvokeRequest) { r.SuppressResponse = true }, 0)
+		},
+		"a Timed flag without a window": func(t *testing.T) []byte {
+			t.Helper()
+			return invokePayload(t, func(r *im.InvokeRequest) { r.TimedRequest = true }, 0)
+		},
+		"a batch beyond the bound": func(t *testing.T) []byte {
+			t.Helper()
+			return invokePayload(t, nil, slices.Repeat([]datatype.CommandID{0}, 300)...)
+		},
+		"a request that does not decode": func(*testing.T) []byte { return []byte{0x15, 0x24} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				r := newWriteRig(t)
+				body := payload(t)
+				own := r.request(t, false, im.OpcodeInvokeRequest, body)
+				other := r.request(t, true, im.OpcodeInvokeRequest, body)
+				sameAnswers(t, own, other)
+				if (name == "suppressed") != (len(other) == 0) {
+					t.Errorf("%d answers", len(other))
+				}
+			})
+		})
+	}
+}
+
+// TestInvokeSessionFacts: a command finds the session it came on, whichever
+// stack keeps it: the session's own identity and challenge and the peer's
+// subject. Only a session of the bridge gives it an id, which a server
+// resolves in the bridge's registry.
+func TestInvokeSessionFacts(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newWriteRig(t)
+		r.request(t, false, im.OpcodeInvokeRequest, invokePayload(t, nil, 0))
+		own := *r.seen
+		r.request(t, true, im.OpcodeInvokeRequest, invokePayload(t, nil, 0))
+		other := *r.seen
+		if own.id != stackOwnID || own.session == nil {
+			t.Errorf("on the bridge's session: id %d, session %v", own.id, own.session)
+		}
+		if other.id != 0 || other.session != any(r.other) || !bytes.Equal(other.challenge, r.other.AttestationChallenge()) {
+			t.Errorf("on the other stack's session: id %d, session %v, challenge % X; want no id, that session and its challenge", other.id, other.session, other.challenge)
+		}
+		if !reflect.DeepEqual(own.subject, other.subject) {
+			t.Errorf("subjects %+v and %+v", own.subject, other.subject)
+		}
+	})
+}
+
+// TestTimedInteractionOnEitherStack: the timed window's rules are the same on
+// both stacks, answer for answer.
+func TestTimedInteractionOnEitherStack(t *testing.T) {
+	t.Parallel()
+	window := func(t *testing.T) stackMessage {
+		t.Helper()
+		enc := tlv.NewEncoder()
+		im.TimedRequest{TimeoutMs: 500}.MarshalTLV(enc)
+		body, err := enc.Bytes()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return stackMessage{opcode: im.OpcodeTimedRequest, payload: body}
+	}
+	timedWrite := func(t *testing.T, edit func(*im.WriteRequest)) stackMessage {
+		t.Helper()
+		return stackMessage{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, func(r *im.WriteRequest) {
+			r.TimedRequest = true
+			if edit != nil {
+				edit(r)
+			}
+		})}
+	}
+	timedInvoke := func(t *testing.T) stackMessage {
+		t.Helper()
+		return stackMessage{opcode: im.OpcodeInvokeRequest, payload: invokePayload(t, func(r *im.InvokeRequest) { r.TimedRequest = true }, 0)}
+	}
+	for _, tc := range []struct {
+		name string
+		msgs func(t *testing.T) []stackMessage
+		// full leaves the session no timed interaction to open.
+		full bool
+		// last is the final answer: a message type, and the status of a
+		// StatusResponse.
+		opcode uint8
+		status contract.Status
+	}{
+		{name: "a write in time", msgs: func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{window(t), timedWrite(t, nil)}
+		}, opcode: im.OpcodeWriteResponse},
+		{name: "an invoke in time", msgs: func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{window(t), timedInvoke(t)}
+		}, opcode: im.OpcodeInvokeResponse},
+		{name: "an invoke too late", msgs: func(t *testing.T) []stackMessage {
+			t.Helper()
+			late := timedInvoke(t)
+			late.meanwhile = func() { time.Sleep(time.Second) }
+			return []stackMessage{window(t), late}
+		}, opcode: im.OpcodeStatusResponse, status: contract.StatusTimeout},
+		{name: "a write without the flag", msgs: func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{window(t), {opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, nil)}}
+		}, opcode: im.OpcodeStatusResponse, status: contract.StatusTimedRequestMismatch},
+		{name: "a chunked write", msgs: func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{window(t), timedWrite(t, more)}
+		}, opcode: im.OpcodeStatusResponse, status: contract.StatusInvalidAction},
+		{name: "a second TimedRequest", msgs: func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{window(t), window(t)}
+		}, opcode: im.OpcodeStatusResponse, status: contract.StatusInvalidAction},
+		{name: "every timed interaction of the session open", full: true, msgs: func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{window(t)}
+		}, opcode: im.OpcodeStatusResponse, status: contract.StatusBusy},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				r := newWriteRig(t)
+				if tc.full {
+					for _, id := range []datatype.SessionID{stackOwnID, stackOtherID} {
+						for i := range maxPendingTimedRequests {
+							r.b.routing.timedDeadlines.Store(timedKey{sessionID: id, exchangeID: datatype.ExchangeID(i)}, time.Now().Add(time.Hour))
+						}
+					}
+				}
+				own := r.converse(t, false, tc.msgs(t)...)
+				other := r.converse(t, true, tc.msgs(t)...)
+				sameAnswers(t, own, other)
+				last := other[len(other)-1]
+				if last.opcode != tc.opcode || last.opcode == im.OpcodeStatusResponse && refusal(t, other[len(other)-1:]) != tc.status {
+					t.Errorf("answered %+v at last, want opcode %#x, %s", last, tc.opcode, tc.status)
+				}
+			})
+		})
+	}
+}
+
+// TestAbandonedTimedWindowOnTheOtherStack: a timed interaction whose write or
+// invoke never comes leaves no window behind once its exchange ended.
+func TestAbandonedTimedWindowOnTheOtherStack(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newWriteRig(t)
+		enc := tlv.NewEncoder()
+		im.TimedRequest{TimeoutMs: 500}.MarshalTLV(enc)
+		body, err := enc.Bytes()
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.converse(t, true, stackMessage{opcode: im.OpcodeTimedRequest, payload: body})
+		if r.b.routing.hasTimedDeadlines() {
+			t.Fatal("the window outlived its exchange")
 		}
 	})
 }

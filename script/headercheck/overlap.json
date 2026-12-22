@@ -909,15 +909,6 @@
     "windows": "f64dd3e3"
    }
   ],
-  "cluster/jointfabric/commissionee.go": [
-   {
-    "hash": "c005b68b20d40453",
-    "words": 10,
-    "source": "connectedhomeip",
-    "file": "src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp",
-    "windows": "c005b68b"
-   }
-  ],
   "cluster/specserver/field_conformance.go": [
    {
     "hash": "4c8ef2e87ff07054",
@@ -1902,20 +1893,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/peer/OperationalCertificateUpdate.ts",
     "windows": "5e8d33fd"
-   },
-   {
-    "hash": "283bea19c9d671d3",
-    "words": 20,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/OperationalCertificateUpdate.ts",
-    "windows": "fffdb63e7f0c3e59932c385311bd9b34b37f055dbf36fa8b3359ae2ca7ceb432b2afe5e8422dae7b97e7651f"
-   },
-   {
-    "hash": "75e0dc70285088e1",
-    "words": 22,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/OperationalCertificateUpdate.ts",
-    "windows": "1caf45add38397e235fbe01dfca287a9819615d66b231013916fa17cc4682eac93f21a1a63cdd51d3ccb463a3a7610bdad76e989"
    },
    {
     "hash": "397e488e3779ccb5",
@@ -5897,13 +5874,6 @@
     "windows": "2386d373"
    },
    {
-    "hash": "ff0c845d1dc6b805",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/OperationalCertificateUpdate.ts",
-    "windows": "ff0c845d"
-   },
-   {
     "hash": "27db5e70d92691a3",
     "words": 8,
     "source": "matter.js",
@@ -5958,20 +5928,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/peer/OperationalCertificateUpdate.ts",
     "windows": "95253dc0"
-   },
-   {
-    "hash": "ff0c845d1dc6b805",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/OperationalCertificateUpdate.ts",
-    "windows": "ff0c845d"
-   },
-   {
-    "hash": "ff0c845d1dc6b805",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/OperationalCertificateUpdate.ts",
-    "windows": "ff0c845d"
    },
    {
     "hash": "ac79f520c49751cc",
@@ -8315,11 +8271,11 @@
   ],
   "controller/commissioner/jcm.go": [
    {
-    "hash": "0d95e4c7cd598b73",
-    "words": 12,
+    "hash": "d4d557a61a83df6a",
+    "words": 6,
     "source": "connectedhomeip",
     "file": "src/controller/jcm/DeviceCommissioner.cpp",
-    "windows": "d4d557a65973ec36e4ce7fa5695c1024104e792562283ad03c80f14e"
+    "windows": "d4d557a6"
    }
   ],
   "controller/commissioner/network.go": [
@@ -8352,39 +8308,11 @@
     "windows": "ee6cf118"
    },
    {
-    "hash": "c7044dbbad14fdc9",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
-    "windows": "c7044dbb"
-   },
-   {
-    "hash": "379c40a631271c8b",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
-    "windows": "379c40a6"
-   },
-   {
     "hash": "5e2f5d4aa6e47112",
     "words": 7,
     "source": "matter.js",
     "file": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
     "windows": "c2abe29a4d3f3cfa"
-   },
-   {
-    "hash": "ffb060ab3c0826c6",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
-    "windows": "ca92cbf49a676d43"
-   },
-   {
-    "hash": "379c40a631271c8b",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
-    "windows": "379c40a6"
    },
    {
     "hash": "b4035d642eb0c023",
@@ -8406,6 +8334,34 @@
     "source": "matter.js",
     "file": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
     "windows": "ee6cf118"
+   },
+   {
+    "hash": "c7044dbbad14fdc9",
+    "words": 6,
+    "source": "matter.js",
+    "file": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
+    "windows": "c7044dbb"
+   },
+   {
+    "hash": "379c40a631271c8b",
+    "words": 6,
+    "source": "matter.js",
+    "file": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
+    "windows": "379c40a6"
+   },
+   {
+    "hash": "ffb060ab3c0826c6",
+    "words": 7,
+    "source": "matter.js",
+    "file": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
+    "windows": "ca92cbf49a676d43"
+   },
+   {
+    "hash": "379c40a631271c8b",
+    "words": 6,
+    "source": "matter.js",
+    "file": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
+    "windows": "379c40a6"
    },
    {
     "hash": "ebf66d0737ade0b5",

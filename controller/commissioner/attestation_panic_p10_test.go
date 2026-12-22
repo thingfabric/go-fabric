@@ -36,7 +36,7 @@ func TestAttestationStorePanicIsAFinding(t *testing.T) {
 		seen = fs
 		return false, "", nil
 	}})
-	f.c.ctx.Attestation = panickingStore{attestation.TestStore()}
+	f.c.cfg.Attestation = panickingStore{attestation.TestStore()}
 	var logged bytes.Buffer
 	f.log = slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	if _, err := f.deviceAttestation(context.Background()); err == nil {

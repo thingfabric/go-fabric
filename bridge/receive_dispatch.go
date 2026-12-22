@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/contract"
@@ -451,7 +450,7 @@ func readWaitsForChunks(chunks []im.ReportData) bool {
 func (b *Bridge) replyChunkLeg(ctx context.Context, op string, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, opcode uint8) chunkLeg {
 	return chunkLeg{
 		op: op, src: src,
-		sessionID: requestHdr.SessionID, exchangeID: proto.ExchangeID, role: !proto.Initiator,
+		sessionID: requestHdr.SessionID, exchangeID: proto.ExchangeID, role: !proto.Initiator, opcode: opcode,
 		send: func(_ int, body []byte) (datatype.MessageCounter, error) {
 			chunkHdr := *requestHdr
 			b.refreshAckCounter(&chunkHdr, proto.ExchangeID, !proto.Initiator)
@@ -810,22 +809,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// OperationalCredentials AddNOC PASE-only guard.
 	invokeSubject := b.sessionSubject(requestHdr.SessionID, false)
 	b.imTraceOf(ctx).noteSubject(invokeSubject)
-	invokeCtx := ctx
-	// Stamp the operational session ID so
-	// OperationalCredentials.handleAddNOC can verify it matches
-	// the session that issued the CSRRequest (matter.js
-	// OperationalCredentialsServer.ts session-ID binding guard).
-	invokeCtx = core.WithInvokeSessionID(invokeCtx, requestHdr.SessionID)
-	// And the session's identity, which a session of another stack (a
-	// node's client stack) never shares: the CSR of a fail-safe binds to it
-	// whichever stack holds the session ([core.WithInvokeSession]; review
-	// II, Fable R2-1).
-	if sess := b.lookupSession(requestHdr.SessionID); sess != nil {
-		invokeCtx = core.WithInvokeSession(invokeCtx, sess)
-	}
-	if challenge, ok := b.sessionAttestationChallenge(requestHdr.SessionID); ok {
-		invokeCtx = core.WithInvokeAttestationChallenge(invokeCtx, challenge)
-	}
+	invokeCtx := b.withInvokeSession(ctx, src, requestHdr.SessionID)
 	// The session's owner, as the root's OperationalCredentials reaches it
 	// to move the PASE session onto the fabric an AddNOC installed
 	// (contract.CommissioningSession): stamped for that server's commands
@@ -1575,13 +1559,7 @@ func (b *Bridge) endWriteChunk(key mrp.ExchangeKey, tx *im.WriteTransaction, mor
 	if !more {
 		return
 	}
-	b.mu.RLock()
-	lookup := b.sessions
-	b.mu.RUnlock()
-	if lookup == nil {
-		return
-	}
-	if _, live := lookup.Lookup(key.SessionID); !live {
+	if !b.sessionLive(key.SessionID) {
 		b.routing.dropSessionWriteTxs(key.SessionID)
 	}
 }

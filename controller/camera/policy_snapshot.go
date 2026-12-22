@@ -11,8 +11,8 @@ import (
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 )
 
-// snapshotQuality is what SnapshotStreamAllocate gets for its mandatory
-// Quality (§11.2.8.8), the reference SDK's own choice.
+// snapshotQuality is a fixed number, as no caller has a say in the Quality an
+// allocation has to state (§11.2.8.8). It is the reference SDK's.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:11-12
 // at 0bd06f2.
@@ -93,18 +93,19 @@ func requestedResolution(available resolution, target *resolutionTarget) resolut
 	}
 }
 
-// usesHardwareEncoder: RequiresHardwareEncoder counts only beside
-// RequiresEncodedPixels (Application Cluster §11.2.6.9.5). Mirrors matterjs-server
-// packages/ws-controller/src/camera/snapshotPolicy.ts:73-76 at 0bd06f2.
+// usesHardwareEncoder needs both flags: a capability without
+// RequiresEncodedPixels takes no encoder, whatever its other flag says
+// (§11.2.6.9.5).
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:73-76
+// at 0bd06f2.
 func usesHardwareEncoder(c snapshotCapability) bool {
 	return c.requiresEncodedPixels && c.requiresHardwareEncoder
 }
 
-// encodersExhausted estimates whether an allocation that needs an encoder
-// would fail. It may be wrong, as it only decides what to try first. It counts
-// referenced video streams, where the reference server
-// (IsResourceAvailableForStreamAllocation) counts all; streams not reported
-// yet are the caller's to add.
+// encodersExhausted has the snapshot search begin with capabilities that need
+// no encoder. A wrong answer changes the order of the attempts, not their
+// result. The caller adds the streams that are not reported yet.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:78-94
 // at 0bd06f2.

@@ -1215,7 +1215,7 @@ func (b *Bridge) sendReportChunksNotify(target subTarget, report im.ReportData, 
 	}
 	leg := chunkLeg{
 		op: op, src: target.src,
-		sessionID: target.sessionID, exchangeID: target.exchangeID, role: ourRole,
+		sessionID: target.sessionID, exchangeID: target.exchangeID, role: ourRole, opcode: im.OpcodeReportData,
 		send: func(i int, body []byte) (datatype.MessageCounter, error) {
 			if i > 0 {
 				// Chunk N+1 piggybacks the ack of the peer's StatusResponse

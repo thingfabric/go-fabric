@@ -35,7 +35,7 @@ the REST GETs — `/dcl/pki/root-certificates` :124, `/dcl/pki/all-certificates?
 :95-101; the production and test-net base URLs — read `DclConfig.ts`),
 `DclCertificateService.ts` (2160 lines: PAA and CD-signer sets persisted
 and refreshed daily, the GitHub development-certificate fallback, CRL
-fetch with a 1-hour cache and Matter Core §6.2.6.1 validation),
+fetch with a 1-hour cache and Matter Core §6.2.4.1 validation),
 `DclOtaUpdateService.ts` (1319 lines: `/dcl/model/versions`, the
 http(s)-only download :615-712, `#verifyUpdate` :388-424 vid/pid/version
 and the whole-file checksum), `DclVendorInfoService.ts`,
@@ -89,7 +89,7 @@ compliance endpoint, chip's CCTRL Python cases (they need
   interface — a `store` setting key or a file the host names — and
   refreshed daily; the GitHub development-certificate fallback behind an
   option, off by default; CRLs lazily with the 1-hour cache and the
-  §6.2.6.1 checks); `dcl.OTAVersions` answering the provider's
+  §6.2.4.1 checks); `dcl.OTAVersions` answering the provider's
   `OTAImageSource` question "is this software version in the ledger for
   vid/pid, with which checksum" (the provider's host port stays the
   host's: a helper the host calls, not a change to `ota_provider.go`).
@@ -124,7 +124,7 @@ compliance endpoint, chip's CCTRL Python cases (they need
 D1, D2. Tests: every GET against a fake server with recorded shapes,
 pagination, the 5 s timeout, the PAA/CD-signer set round trip through
 the `Store`, the daily refresh on a fake clock, the dev-certificate
-fallback off/on, CRL cache and the §6.2.6.1 checks (a revoked DAC
+fallback off/on, CRL cache and the §6.2.4.1 checks (a revoked DAC
 serial found; an expired CRL ignored with a warning — cite the
 service's lines), `OTAVersions` answering present/absent with the
 checksum. A `commissioner` test commissioning the AK/AL harness node

@@ -212,7 +212,7 @@ or an established CASE session on a fabric.
 - **~~Fail-safe armed over PASE has no owner.~~ FIXED — this was the one
   finding of the four that survived verification, and it is closed.** AddNOC
   now re-stamps the window onto the fabric it installed
-  (`OpcredsConfig.RearmFailSafeForFabric`, Matter §11.18.6.16), which is what
+  (`OpcredsConfig.RearmFailSafeForFabric`, Matter §11.18.6.8), which is what
   both references do and what lets the ownership check below be plain
   equality. The description that follows is the state before that change,
   kept because it explains why the check reads the way it does now.
@@ -404,7 +404,7 @@ full-disk encryption, or a host-supplied encrypted `*sql.DB`. `store.New`
 To *write* group keys: `Administer` privilege on the fabric
 (`cluster/core/group_key_management.go:172-176`). To *read* them: filesystem
 access to the database, because the wire never returns them — `KeySetRead`
-deliberately omits the `EpochKey*` fields per §11.2.10.6.3
+deliberately omits the `EpochKey*` fields per §11.2.7.2
 (`cluster/core/group_key_management.go:651-653`).
 
 ### What is NOT defended against

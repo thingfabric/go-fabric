@@ -745,7 +745,7 @@ func TestCameraSimMotionTransport(t *testing.T) {
 // TestCameraSimMotionTransportAugmentation: chip's PushAVTransport augments
 // a recording once, then again only once the clip ran for the previous
 // detected duration, and its blind period starts at the instant the
-// recording ends, counted in whole seconds (decision 746).
+// recording ends, to the exact time (decision 746: chip's arithmetic).
 func TestCameraSimMotionTransportAugmentation(t *testing.T) {
 	t.Parallel()
 	tc := padef.TransportMotionTriggerTimeControlStruct{InitialDuration: 4, AugmentationDuration: 2, MaxDuration: 20, BlindDuration: 3}
@@ -797,17 +797,17 @@ func TestCameraSimMotionTransportAugmentation(t *testing.T) {
 	c.motionTriggered(t.Context())
 	endsAfter(4*time.Second, 2)
 
-	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:339-341 at 6170af84:
-	// the blind check truncates to whole seconds, so a motion 500 ms
-	// before the end of a new recording is blind too — it neither
-	// augments nor begins, and the recording ends at its 4 s.
+	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:412-418 at 043d5633:
+	// no motion is blind before the period starts, not even 500 ms: the
+	// recording gets its first augmentation and ends after
+	// InitialDuration + AugmentationDuration, 4 s + 2 s.
 	fake.Advance(3 * time.Second)
 	c.motionTriggered(t.Context())
 	wantPush(t, rec, padef.EventPushTransportBegin, 2, 3)
 	fake.Advance(4*time.Second - 500*time.Millisecond)
 	c.motionTriggered(t.Context())
 	rec.none(t)
-	endsAfter(500*time.Millisecond, 3)
+	endsAfter(time.Duration(tc.InitialDuration+tc.AugmentationDuration)*time.Second-3500*time.Millisecond, 3)
 }
 
 // TestCameraSimMechanicalPTZ: a mechanical move completes two seconds

@@ -158,11 +158,11 @@ type Manager struct {
 	wg        sync.WaitGroup
 }
 
-// SetICDIdleModeDuration makes the manager a LIT-capable ICD publisher: a
-// subscriber gets the device's idle cycle as its MaxInterval, or its own floor
-// if that is longer, whatever it asked for, since a shorter one would wake the
-// device in between. The publisher limit needs no check here, §2.11 has it at
-// the IdleModeDuration or above. Zero restores the generic negotiation.
+// SetICDIdleModeDuration fixes the MaxInterval of a LIT-capable ICD: the
+// device's idle cycle, or the subscriber's floor if that is longer. What
+// ceiling the subscriber asked for does not matter. No publisher limit is
+// applied, since §2.11 never puts it below the IdleModeDuration. Zero restores
+// the generic negotiation.
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:305-315
 // at effbe2151 (#icdIdleMaxInterval) and chip's ReadHandler.
 func (m *Manager) SetICDIdleModeDuration(seconds uint16) { m.icdIdleMax.Store(uint32(seconds)) }

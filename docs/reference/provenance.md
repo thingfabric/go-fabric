@@ -20,6 +20,10 @@ its package comments describe the measurements in detail.
 3. **A file with a portion of another project says so.** Its copyright line
    names the project, the holder and the licence; `THIRD-PARTY-NOTICES.md`
    lists the works.
+   A portion is about five statements, members or table rows in the source's
+   order that neither a protocol nor a required behaviour fixes. In doubt it is
+   a portion. A notice goes only when a read of the code against the source
+   found none; rewording comments or messages removes no notice.
 4. **A file with the structure of a source file declares it:**
    `// Structure: parallel to <path> (<project>) — <reason>.`, a comment of its
    own. The reason is one of these:

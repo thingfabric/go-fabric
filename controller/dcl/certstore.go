@@ -305,9 +305,8 @@ func (s *CertificateStore) AcceptsTestCertificates() bool {
 	return s.opts.FetchTestCertificates
 }
 
-// isRelevant is #isRelevant (DclCertificateService.ts:395-402): a production
-// certificate or a CD signer always, a test PAA when test certificates are
-// considered.
+// isRelevant is #isRelevant (DclCertificateService.ts:395-402). The only
+// certificate it can leave out is a test PAA.
 func (s *CertificateStore) isRelevant(m CertificateMetadata, considerTest bool) bool {
 	return m.kind() != KindPAA || m.IsProduction || considerTest
 }
@@ -431,10 +430,10 @@ func (s *CertificateStore) CertificatePEM(skid string, o GetCertificateOptions) 
 }
 
 // CertificateDER is the certificate's DER, [ErrCertificateNotFound] as
-// [CertificateStore.CertificatePEM]. A stored certificate that no longer
-// parses is re-fetched once from the ledger; if that fails the stored
-// bytes are returned for the caller's validation to reject. Mirrors
-// matter.js packages/protocol/src/dcl/DclCertificateService.ts:449-480
+// [CertificateStore.CertificatePEM]. For a stored entry that is damaged the
+// ledger is asked once more; without a better answer the caller gets the
+// damaged bytes and its own validation fails.
+// Mirrors matter.js packages/protocol/src/dcl/DclCertificateService.ts:449-480
 // (getCertificateAsDer).
 func (s *CertificateStore) CertificateDER(ctx context.Context, skid string, o GetCertificateOptions) ([]byte, error) {
 	e, err := s.healed(ctx, normalizeKeyID(skid), o)
@@ -1019,8 +1018,8 @@ func (s *CertificateStore) fetchAndStoreCertificate(ctx context.Context, client 
 	return stored
 }
 
-// parseAndCheckSkid is #parseAndCheckSkid (DclCertificateService.ts:507-531):
-// the DER parses as kind and its own key identifier is the one stated for it.
+// parseAndCheckSkid is #parseAndCheckSkid (DclCertificateService.ts:507-531).
+// It keeps a certificate from being filed under a key identifier not its own.
 func (s *CertificateStore) parseAndCheckSkid(der []byte, kind Kind, statedSkid, source string) bool {
 	c, err := parseTrustStoreCertificate(der, kind)
 	if err != nil {
@@ -1050,9 +1049,9 @@ func (s *CertificateStore) hasTestCertificatesOfKind(kind Kind) bool {
 }
 
 // logGitHubFetchFailure is #logGithubFetchFailure
-// (DclCertificateService.ts:1275-1282): a rate limit flags the rest of the
-// update to skip GitHub and is debug-worthy only when test certificates of the
-// kind are held already.
+// (DclCertificateService.ts:1275-1282). It also sets githubRateLimited. An
+// operator need not know of a rate limit while the store has test certificates
+// of the kind.
 func (s *CertificateStore) logGitHubFetchFailure(ctx context.Context, message string, err error, kind Kind) {
 	var he *gitHubHTTPError
 	rateLimited := errors.As(err, &he) && he.isRateLimit()

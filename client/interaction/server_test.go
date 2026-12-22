@@ -457,7 +457,7 @@ func TestServeWrite(t *testing.T) {
 // nothing of it reaches the dispatcher, so the list stays as it was rather
 // than at its first chunk. The server answers one WriteRequest per
 // exchange until ADR 0032's single session layer (review II,
-// decision 242; F-effbe2151-6).
+// decision 242).
 func TestServeChunkedWriteRefusedWhole(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -867,12 +867,12 @@ func testServeRefusesOn(t *testing.T, session string, fabric datatype.FabricInde
 	}
 }
 
-// TestServeSubscribe: a SubscribeRequest goes to the role's Subscribe, the
+// TestServeHandsOver: a request goes to the role's own server, the
 // request as it arrived and the exchange it arrived on; the exchange closes
 // once the hook returned, an error of the hook answered with nothing more.
 // matter.js's one server serves it on every session
 // (packages/node/src/node/server/InteractionServer.ts:240-268 at effbe2151).
-func TestServeSubscribe(t *testing.T) {
+func TestServeHandsOver(t *testing.T) {
 	t.Parallel()
 	request := func(t *testing.T) []byte {
 		t.Helper()
@@ -887,10 +887,11 @@ func TestServeSubscribe(t *testing.T) {
 		t.Helper()
 		var calls []call
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
-		serve(t, s, reg, interaction.ServerConfig{Dispatcher: &fakeDispatcher{}, Subscribe: func(ctx context.Context, x *exchange.Exchange, payload []byte) error {
+		serve(t, s, reg, interaction.ServerConfig{Dispatcher: &fakeDispatcher{}, Serve: func(ctx context.Context, x *exchange.Exchange, _ uint8, payload []byte) error {
 			calls = append(calls, call{x.Session(), slices.Clone(payload)})
-			if answer != nil {
-				return answer
+			if refused := answer; refused != nil {
+				answer = nil // the next request is served
+				return refused
 			}
 			return x.Send(ctx, im.OpcodeSubscribeResponse, []byte{0x15, 0x18}, exchange.SendOptions{ExpectAckOnly: true})
 		}})
@@ -917,10 +918,10 @@ func TestServeSubscribe(t *testing.T) {
 			_, calls := rig(t, s, errors.New("test: refused"))
 			s.push(t, 0x7602, im.OpcodeSubscribeRequest, request(t))
 			synctest.Wait()
-			s.push(t, 0x7603, im.OpcodeTimedRequest, timedRequest(t, 100))
-			expectStatus(t, s, contract.StatusSuccess) // the next answer, nothing before it
+			s.push(t, 0x7603, im.OpcodeSubscribeRequest, request(t))
+			s.ackPushed(t, expectOpcode(t, s, im.OpcodeSubscribeResponse)) // the next answer, nothing before it
 			synctest.Wait()
-			if len(*calls) != 1 {
+			if len(*calls) != 2 {
 				t.Fatalf("%d calls", len(*calls))
 			}
 		})

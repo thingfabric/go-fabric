@@ -937,6 +937,12 @@ func (e *initiatedSecureExchange) MaxPayloadSize() int {
 // MATTER_MESSAGE_OVERHEAD (packages/protocol/src/protocol/MessageExchange.ts:478-482
 // at effbe2151), and [exchangeMaxPayloadSize] over UDP; never below that.
 func (b *Bridge) invokeMaxPayloadSize(route net.Addr, sessionID datatype.SessionID) int {
+	if r, ok := route.(*foreignRoute); ok {
+		if !r.session.LargeMessages() {
+			return exchangeMaxPayloadSize
+		}
+		return max(r.session.MaxPayload(), exchangeMaxPayloadSize)
+	}
 	size, ok := b.connMessageLimit(route, sessionID)
 	if !ok {
 		return exchangeMaxPayloadSize
