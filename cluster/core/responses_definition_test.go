@@ -6,6 +6,8 @@ package core_test
 import (
 	"testing"
 
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
@@ -33,8 +35,8 @@ func TestCoreResponsesDecodeByTheirDefinitions(t *testing.T) {
 		opcredsdef.CsrResponse{NocsrElements: []byte{1}, AttestationSignature: make([]byte, 64)},
 		opcredsdef.NocResponse{StatusCode: opcredsdef.NodeOperationalCertStatusOk, FabricIndex: ptrTo(datatype.FabricIndex(1))},
 		opcredsdef.SignVidVerificationResponse{FabricIndex: 1, FabricBindingVersion: 1, Signature: make([]byte, 64)},
-		core.KeySetReadResponse{GroupKeySet: core.GroupKeySetStruct{GroupKeySetID: 1, EpochStartTime0: start, EpochKey0: make([]byte, 16)}},
-		core.KeySetReadAllIndicesResponse{GroupKeySetIDs: []uint16{0, 1}},
+		gkmdef.KeySetReadResponse{GroupKeySet: gkmdef.GroupKeySetStruct{GroupKeySetId: 1, EpochKey0: spec.NullOf[[]byte](), EpochStartTime0: spec.ValueOf(start), EpochKey1: spec.NullOf[[]byte](), EpochStartTime1: spec.NullOf[uint64](), EpochKey2: spec.NullOf[[]byte](), EpochStartTime2: spec.NullOf[uint64]()}},
+		gkmdef.KeySetReadAllIndicesResponse{GroupKeySetIds: []uint16{0, 1}},
 		core.AddGroupResponse{GroupID: 1},
 		core.ViewGroupResponse{GroupID: 1, GroupName: "Kitchen"},
 		core.GetGroupMembershipResponse{Capacity: 3, GroupList: []datatype.GroupID{1}},

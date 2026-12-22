@@ -130,7 +130,7 @@ func TestCertificateAuthority3Tier(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if decode(t, noc).Issuer.MatterICACID != 1 {
+		if decode(t, noc).Issuer.ICACID() != 1 {
 			t.Fatal("the NOC is not issued by the ICAC")
 		}
 	})
@@ -277,7 +277,7 @@ func TestCertificateAuthorityCATs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := decode(t, raw).Subject.CASEAuthTags; !slices.Equal(got, cats) {
+		if got := decode(t, raw).Subject.CASEAuthTags(); !slices.Equal(got, cats) {
 			t.Fatalf("CATs %v, want %v", got, cats)
 		}
 	})

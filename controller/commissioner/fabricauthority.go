@@ -189,7 +189,7 @@ func (a *FabricAuthority) reissueNonCanonicalNOC(ctx context.Context, f *Fabric,
 		return f, nil
 	}
 	subject := noc.Subject
-	newNOC, err := a.ca.GenerateNOC(ctx, noc.PublicKey, subject.MatterFabricID, subject.MatterNodeID, slices.Clone(subject.CASEAuthTags))
+	newNOC, err := a.ca.GenerateNOC(ctx, noc.PublicKey, subject.FabricID(), subject.NodeID(), subject.CASEAuthTags())
 	if err != nil {
 		return nil, fmt.Errorf("commissioner: reissue NOC: %w", err)
 	}
@@ -236,7 +236,7 @@ func (a *FabricAuthority) rotate(ctx context.Context, f *Fabric, cfg FabricConfi
 		return nil, fmt.Errorf("commissioner: rotate NOC: %w", err)
 	}
 	subject := noc.Subject
-	if subject.MatterNodeID != f.RootNodeID {
+	if subject.NodeID() != f.RootNodeID {
 		return nil, fmt.Errorf("%w: fabric %d", ErrNodeIDChanged, f.FabricIndex)
 	}
 	random := cfg.Rand
@@ -251,12 +251,12 @@ func (a *FabricAuthority) rotate(ctx context.Context, f *Fabric, cfg FabricConfi
 	if err != nil {
 		return nil, err
 	}
-	newNOC, err := a.ca.GenerateNOC(ctx, pub, subject.MatterFabricID, subject.MatterNodeID, slices.Clone(subject.CASEAuthTags))
+	newNOC, err := a.ca.GenerateNOC(ctx, pub, subject.FabricID(), subject.NodeID(), subject.CASEAuthTags())
 	if err != nil {
 		return nil, err
 	}
 	bcfg := FabricConfig{
-		FabricID: subject.MatterFabricID, RootNodeID: f.RootNodeID, VendorID: f.RootVendorID,
+		FabricID: subject.FabricID(), RootNodeID: f.RootNodeID, VendorID: f.RootVendorID,
 		Label: f.CurrentLabel(), FabricIndex: f.FabricIndex, Logger: a.log,
 	}
 	rotated, err := buildFabric(a.ca, bcfg, f.IPK, key, newNOC)

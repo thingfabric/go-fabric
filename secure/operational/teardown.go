@@ -82,6 +82,9 @@ var teardownRules = [...]teardownRule{
 // sends all. An entry without a session, an id a handshake never used, only
 // has its close told. Caller holds no lock of the manager but establishMu.
 func (m *Manager) teardown(victims []*Entry, cause teardownCause, deadline time.Time) {
+	if len(victims) == 0 {
+		return
+	}
 	rule := teardownRules[cause]
 	sessions := slices.DeleteFunc(slices.Clone(victims), func(e *Entry) bool { return e.session == nil })
 	if rule.notice {

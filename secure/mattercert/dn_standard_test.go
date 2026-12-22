@@ -16,11 +16,16 @@ import (
 // packages/general/src/crypto/X520.ts:28-79 at effbe2151.
 func TestBuildDNStandardAttributes(t *testing.T) {
 	dn := DistinguishedName{
-		MatterRCACID: 0xCACACACA00000001, HasRCACID: true,
-		Attributes: []DNAttribute{{Tag: 132, Value: "US"}, {Tag: 7, Value: "Google"}, {Tag: 16, Value: "example"}, {Tag: 1, Value: "Matter Root"}},
-		Order:      []uint8{132, 7, 16, dnTagMatterRCACID, 1},
+		{Tag: 132, Text: "US"}, {Tag: 7, Text: "Google"}, {Tag: 16, Text: "example"}, {Tag: DNRCACID, ID: 0xCACACACA00000001}, {Tag: 1, Text: "Matter Root"},
 	}
-	rdns := buildDN(dn)
+	name, err := dnToDER(dn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rdns []asn1.RawValue
+	if _, err := asn1.Unmarshal(name.FullBytes, &rdns); err != nil {
+		t.Fatal(err)
+	}
 	want := []struct {
 		oid asn1.ObjectIdentifier
 		tag int

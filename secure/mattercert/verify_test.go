@@ -397,7 +397,7 @@ func buildChainNoICA(t *testing.T) certChain {
 // buildChainWithICA creates root + ICAC + NOC.
 //
 // ICAC Subject: tag 20 (→ HasFabricID) + tag 21 (→ HasICACID) → IsICA()=true.
-// NOC Issuer: tag 21 (→ HasICACID) — must match ICAC.Subject.MatterICACID (0x9999).
+// NOC Issuer: tag 21 (→ HasICACID) — must match ICAC.Subject.ICACID() (0x9999).
 // NOC Subject: tag 17 (NodeID) + tag 20 (→ HasFabricID) → IsNOC()=true.
 func buildChainWithICA(t *testing.T) certChain {
 	t.Helper()
@@ -1383,69 +1383,6 @@ func TestDecode_AuthorityKeyIDEmpty(t *testing.T) {
 	}
 }
 
-// TestBuildDN_FallbackOrder verifies that buildDN emits DN attributes in
-// canonical order when Order is empty (no TLV order recorded), exercising
-// the HasICACID and HasFabricID fallback paths.
-func TestBuildDN_FallbackOrder(t *testing.T) {
-	t.Parallel()
-	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-
-	// Build a cert with ICACID in the issuer (sets HasICACID on the issuer DN).
-	// The issuer DN is populated through decodeDN which always sets Order;
-	// but buildDN's fallback runs when Order is empty (synthetic DN in tests).
-	// We exercise this via TBSToDER on a cert that has HasICACID set.
-	enc := tlv.NewEncoder()
-	enc.StartStruct(tlv.AnonymousTag())
-	enc.PutOctets(tlv.ContextTag(1), []byte{0x01})
-	enc.PutUint(tlv.ContextTag(2), mattercert.SigAlgoECDSAWithSHA256)
-	// Issuer with both RCAC and ICAC IDs.
-	enc.StartList(tlv.ContextTag(3))
-	enc.PutUint(tlv.ContextTag(20), uint64(0x1111)) // RCAC
-	enc.PutUint(tlv.ContextTag(19), uint64(0x2222)) // ICAC
-	if err := enc.EndContainer(); err != nil {
-		t.Fatalf("issuer end: %v", err)
-	}
-	enc.PutUint(tlv.ContextTag(4), uint64(0))
-	enc.PutUint(tlv.ContextTag(5), uint64(0))
-	// Subject with RCAC + ICAC.
-	enc.StartList(tlv.ContextTag(6))
-	enc.PutUint(tlv.ContextTag(20), uint64(0x3333)) // RCAC
-	enc.PutUint(tlv.ContextTag(19), uint64(0x4444)) // ICAC
-	enc.PutUint(tlv.ContextTag(21), uint64(0x5555)) // FabricID
-	if err := enc.EndContainer(); err != nil {
-		t.Fatalf("subject end: %v", err)
-	}
-	pub := marshalPub(priv)
-	enc.PutUint(tlv.ContextTag(7), mattercert.PubKeyAlgoEC)
-	enc.PutUint(tlv.ContextTag(8), mattercert.CurvePrime256v1)
-	enc.PutOctets(tlv.ContextTag(9), pub)
-	enc.StartList(tlv.ContextTag(10))
-	putMandatoryExtensions(enc)
-	if err := enc.EndContainer(); err != nil {
-		t.Fatalf("ext end: %v", err)
-	}
-	enc.PutOctets(tlv.ContextTag(11), make([]byte, 64))
-	if err := enc.EndContainer(); err != nil {
-		t.Fatalf("top end: %v", err)
-	}
-	raw, err := enc.Bytes()
-	if err != nil {
-		t.Fatalf("Bytes: %v", err)
-	}
-	cert, err := mattercert.Decode(raw)
-	if err != nil {
-		t.Fatalf("Decode: %v", err)
-	}
-	// TBSToDER exercises buildDN with Order populated (from decoded TLV).
-	tbs, err := mattercert.TBSToDER(cert)
-	if err != nil {
-		t.Fatalf("TBSToDER: %v", err)
-	}
-	if len(tbs) == 0 {
-		t.Error("TBSToDER returned empty bytes")
-	}
-}
-
 // TestCheckValidity_NotYetValid pins the gold standard's tolerance: a cert
 // whose NotBefore lies in the future is accepted, because matter.js
 // OperationalBase.ts:95-102 only warns on it (its CA backdates NOCs by a
@@ -1760,127 +1697,6 @@ func TestVerify_OffCurvePubKeyInNOC(t *testing.T) {
 	}
 }
 
-// TestTBSToDER_FallbackOrder_HasICACID verifies the buildDN fallback path
-// (Order == nil) when the issuer DN has HasICACID set. We achieve this by
-// decoding a cert that has ICAC ID in the issuer and then clearing Order
-// so the fallback loop runs.
-func TestTBSToDER_FallbackOrder_HasICACID(t *testing.T) {
-	t.Parallel()
-	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	pub := marshalPub(priv)
-
-	// Build a cert with ICAC ID in the issuer.
-	enc := tlv.NewEncoder()
-	enc.StartStruct(tlv.AnonymousTag())
-	enc.PutOctets(tlv.ContextTag(1), []byte{0x01})
-	enc.PutUint(tlv.ContextTag(2), mattercert.SigAlgoECDSAWithSHA256)
-	enc.StartList(tlv.ContextTag(3))
-	enc.PutUint(tlv.ContextTag(20), uint64(0x1111)) // RCAC
-	enc.PutUint(tlv.ContextTag(19), uint64(0x2222)) // ICAC
-	if err := enc.EndContainer(); err != nil {
-		t.Fatalf("issuer end: %v", err)
-	}
-	enc.PutUint(tlv.ContextTag(4), uint64(0))
-	enc.PutUint(tlv.ContextTag(5), uint64(0))
-	enc.StartList(tlv.ContextTag(6))
-	enc.PutUint(tlv.ContextTag(20), uint64(0x3333)) // RCAC in subject
-	if err := enc.EndContainer(); err != nil {
-		t.Fatalf("subject end: %v", err)
-	}
-	enc.PutUint(tlv.ContextTag(7), mattercert.PubKeyAlgoEC)
-	enc.PutUint(tlv.ContextTag(8), mattercert.CurvePrime256v1)
-	enc.PutOctets(tlv.ContextTag(9), pub)
-	enc.StartList(tlv.ContextTag(10))
-	putMandatoryExtensions(enc)
-	if err := enc.EndContainer(); err != nil {
-		t.Fatalf("ext end: %v", err)
-	}
-	enc.PutOctets(tlv.ContextTag(11), make([]byte, 64))
-	if err := enc.EndContainer(); err != nil {
-		t.Fatalf("top end: %v", err)
-	}
-	raw, err := enc.Bytes()
-	if err != nil {
-		t.Fatalf("Bytes: %v", err)
-	}
-	cert, err := mattercert.Decode(raw)
-	if err != nil {
-		t.Fatalf("Decode: %v", err)
-	}
-
-	// Clear Order on the issuer DN so the fallback path runs in buildDN.
-	cert.Issuer.Order = nil
-	cert.Subject.Order = nil
-
-	// TBSToDER must succeed and exercise the fallback path with HasICACID.
-	tbs, err := mattercert.TBSToDER(cert)
-	if err != nil {
-		t.Fatalf("TBSToDER with cleared Order (HasICACID): %v", err)
-	}
-	if len(tbs) == 0 {
-		t.Error("TBSToDER returned empty bytes")
-	}
-}
-
-// TestTBSToDER_FallbackOrder_HasFabricID verifies the buildDN fallback path
-// when both HasFabricID and CASEAuthTags are set on the subject but Order is cleared.
-func TestTBSToDER_FallbackOrder_HasFabricIDAndCAT(t *testing.T) {
-	t.Parallel()
-	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	pub := marshalPub(priv)
-
-	enc := tlv.NewEncoder()
-	enc.StartStruct(tlv.AnonymousTag())
-	enc.PutOctets(tlv.ContextTag(1), []byte{0x01})
-	enc.PutUint(tlv.ContextTag(2), mattercert.SigAlgoECDSAWithSHA256)
-	enc.StartList(tlv.ContextTag(3))
-	enc.PutUint(tlv.ContextTag(20), uint64(0x1111)) // RCAC
-	if err := enc.EndContainer(); err != nil {
-		t.Fatalf("issuer end: %v", err)
-	}
-	enc.PutUint(tlv.ContextTag(4), uint64(0))
-	enc.PutUint(tlv.ContextTag(5), uint64(0))
-	enc.StartList(tlv.ContextTag(6))
-	enc.PutUint(tlv.ContextTag(17), uint64(0xAAAA))      // NodeID
-	enc.PutUint(tlv.ContextTag(21), uint64(0xBBBB))      // FabricID
-	enc.PutUint(tlv.ContextTag(22), uint64(0xCAFE_1234)) // CASEAuthTag
-	if err := enc.EndContainer(); err != nil {
-		t.Fatalf("subject end: %v", err)
-	}
-	enc.PutUint(tlv.ContextTag(7), mattercert.PubKeyAlgoEC)
-	enc.PutUint(tlv.ContextTag(8), mattercert.CurvePrime256v1)
-	enc.PutOctets(tlv.ContextTag(9), pub)
-	enc.StartList(tlv.ContextTag(10))
-	putMandatoryExtensions(enc)
-	if err := enc.EndContainer(); err != nil {
-		t.Fatalf("ext end: %v", err)
-	}
-	enc.PutOctets(tlv.ContextTag(11), make([]byte, 64))
-	if err := enc.EndContainer(); err != nil {
-		t.Fatalf("top end: %v", err)
-	}
-	raw, err := enc.Bytes()
-	if err != nil {
-		t.Fatalf("Bytes: %v", err)
-	}
-	cert, err := mattercert.Decode(raw)
-	if err != nil {
-		t.Fatalf("Decode: %v", err)
-	}
-
-	// Clear Order so the fallback path exercises HasFabricID + CASEAuthTags.
-	cert.Subject.Order = nil
-	cert.Issuer.Order = nil
-
-	tbs, err := mattercert.TBSToDER(cert)
-	if err != nil {
-		t.Fatalf("TBSToDER with cleared Order (HasFabricID+CAT): %v", err)
-	}
-	if len(tbs) == 0 {
-		t.Error("TBSToDER returned empty bytes")
-	}
-}
-
 // TestDecodeDN_NonContextTagInIssuer verifies that a non-context-tagged
 // element inside the issuer DN list returns ErrMalformed.
 func TestDecodeDN_NonContextTagInIssuer(t *testing.T) {
@@ -1976,8 +1792,8 @@ func TestDecodeDN_UnknownContainerInIssuer(t *testing.T) {
 	if decErr != nil {
 		t.Fatalf("Decode: expected nil error for cert with unknown DN container, got %v", decErr)
 	}
-	if !cert.Issuer.HasRCACID {
-		t.Error("Issuer.HasRCACID should be true (RCAC was decoded before the unknown container)")
+	if !cert.Issuer.Has(mattercert.DNRCACID) {
+		t.Error("Issuer.Has(mattercert.DNRCACID) should be true (RCAC was decoded before the unknown container)")
 	}
 }
 
@@ -2582,7 +2398,7 @@ func buildCertBCTruncated(t *testing.T, priv *ecdsa.PrivateKey) []byte {
 	return buf
 }
 
-// TestTBSToDER_CASEAuthTag exercises the hex8 path by building a cert
+// TestTBSToDER_CASEAuthTag exercises the CAT attribute by building a cert
 // whose subject carries CASEAuthTags via the Order mechanism.
 func TestTBSToDER_CASEAuthTag(t *testing.T) {
 	t.Parallel()
@@ -2632,81 +2448,14 @@ func TestTBSToDER_CASEAuthTag(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode: %v", err)
 	}
-	// TBSToDER should succeed and not be empty; this exercises the hex8 path
-	// via buildDN(Subject{CASEAuthTags=[0xCAFE1234], Order=[17,21,22]}).
+	// TBSToDER should succeed and not be empty; the CAT is written in eight
+	// hexadecimal digits.
 	tbs, err := mattercert.TBSToDER(cert)
 	if err != nil {
 		t.Fatalf("TBSToDER: %v", err)
 	}
 	if len(tbs) == 0 {
 		t.Error("TBSToDER returned empty bytes")
-	}
-}
-
-// TestTBSToDER_FallbackOrder_HasVVSIDAndFirmwareSigningID: a DN built
-// without Order emits matter-vvs-id and matter-firmware-signing-id too —
-// the fallback's TBS equals the arrival-order TBS of a subject that
-// carries them in the canonical sequence.
-func TestTBSToDER_FallbackOrder_HasVVSIDAndFirmwareSigningID(t *testing.T) {
-	t.Parallel()
-	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	pub := marshalPub(priv)
-
-	enc := tlv.NewEncoder()
-	enc.StartStruct(tlv.AnonymousTag())
-	enc.PutOctets(tlv.ContextTag(1), []byte{0x01})
-	enc.PutUint(tlv.ContextTag(2), mattercert.SigAlgoECDSAWithSHA256)
-	enc.StartList(tlv.ContextTag(3))
-	enc.PutUint(tlv.ContextTag(20), uint64(0x1111)) // RCAC
-	if err := enc.EndContainer(); err != nil {
-		t.Fatalf("issuer end: %v", err)
-	}
-	enc.PutUint(tlv.ContextTag(4), uint64(0))
-	enc.PutUint(tlv.ContextTag(5), uint64(0))
-	enc.StartList(tlv.ContextTag(6))
-	enc.PutUint(tlv.ContextTag(17), uint64(0xAAAA))                // NodeID
-	enc.PutUint(tlv.ContextTag(23), uint64(0x0123_4567_89AB_CDEF)) // matter-vvs-id
-	enc.PutUint(tlv.ContextTag(18), uint64(0xFEDC_BA98_7654_3210)) // matter-firmware-signing-id
-	if err := enc.EndContainer(); err != nil {
-		t.Fatalf("subject end: %v", err)
-	}
-	enc.PutUint(tlv.ContextTag(7), mattercert.PubKeyAlgoEC)
-	enc.PutUint(tlv.ContextTag(8), mattercert.CurvePrime256v1)
-	enc.PutOctets(tlv.ContextTag(9), pub)
-	enc.StartList(tlv.ContextTag(10))
-	putMandatoryExtensions(enc)
-	if err := enc.EndContainer(); err != nil {
-		t.Fatalf("ext end: %v", err)
-	}
-	enc.PutOctets(tlv.ContextTag(11), make([]byte, 64))
-	if err := enc.EndContainer(); err != nil {
-		t.Fatalf("top end: %v", err)
-	}
-	raw, err := enc.Bytes()
-	if err != nil {
-		t.Fatalf("Bytes: %v", err)
-	}
-	cert, err := mattercert.Decode(raw)
-	if err != nil {
-		t.Fatalf("Decode: %v", err)
-	}
-	if !cert.Subject.HasVVSID || !cert.Subject.HasFirmwareSigningID {
-		t.Fatalf("subject = %+v, want vvs-id and firmware-signing-id", cert.Subject)
-	}
-	ordered, err := mattercert.TBSToDER(cert)
-	if err != nil {
-		t.Fatalf("TBSToDER (arrival order): %v", err)
-	}
-
-	cert.TBSDER = nil
-	cert.Subject.Order = nil
-	cert.Issuer.Order = nil
-	fallback, err := mattercert.TBSToDER(cert)
-	if err != nil {
-		t.Fatalf("TBSToDER with cleared Order: %v", err)
-	}
-	if !bytes.Equal(ordered, fallback) {
-		t.Fatalf("fallback TBS differs from the arrival-order TBS:\n%x\n%x", ordered, fallback)
 	}
 }
 

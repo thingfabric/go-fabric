@@ -150,6 +150,17 @@
     },
     {
       "case": "default",
+      "type": "[]thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement.GroupInfoMapStruct",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x003F/0x0001"
+      ]
+    },
+    {
+      "case": "default",
       "type": "[]thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement.GroupKeyMapStruct",
       "attributes": 1,
       "wire": {
@@ -1058,17 +1069,6 @@
       }
     },
     {
-      "case": "residualValue: []mattercore.GroupInfoMapStruct",
-      "type": "[]thingfabric.dev/go-fabric/cluster/core.GroupInfoMapStruct",
-      "attributes": 1,
-      "wire": {
-        "unencodable": 1
-      },
-      "paths": [
-        "0x003F/0x0001"
-      ]
-    },
-    {
       "case": "residualValue: []mattercore.GroupcastMembershipStruct",
       "type": "[]thingfabric.dev/go-fabric/cluster/core.GroupcastMembershipStruct",
       "attributes": 1,
@@ -1130,6 +1130,7 @@
     "defaultAttributeValueWriter: rawEncodedValue",
     "residualValue: []mattercore.FabricDescriptorStruct",
     "residualValue: []mattercore.NOCStruct",
+    "residualValue: []mattercore.GroupInfoMapStruct",
     "residualValue: matterlock.LockOperationEvent",
     "residualValue: mattercore.AccessControlEntryChangedEvent",
     "residualValue: mattercore.AuxiliaryAccessUpdatedEvent",

@@ -43,7 +43,7 @@ func verifyICACChain(rcacTLV, icacTLV []byte) error {
 	if rcac.Extensions.HasSubjectKeyID && icac.Extensions.HasAuthorityKeyID && !bytes.Equal(rcac.Extensions.SubjectKeyID, icac.Extensions.AuthorityKeyID) {
 		return fmt.Errorf("%w: authority key id", errICACChain)
 	}
-	if rcac.Subject.HasRCACID && (!icac.Issuer.HasRCACID || icac.Issuer.MatterRCACID != rcac.Subject.MatterRCACID) {
+	if rcac.Subject.Has(mattercert.DNRCACID) && (!icac.Issuer.Has(mattercert.DNRCACID) || icac.Issuer.RCACID() != rcac.Subject.RCACID()) {
 		return fmt.Errorf("%w: issuer", errICACChain)
 	}
 	key, err := rcac.PublicKeyECDSA()

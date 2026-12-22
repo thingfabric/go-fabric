@@ -3513,20 +3513,6 @@
     "source": "matter.js",
     "file": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
     "windows": "49b05700"
-   },
-   {
-    "hash": "71bc4a1fddb7ce0c",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
-    "windows": "71bc4a1f"
-   },
-   {
-    "hash": "174dc571d7e6a8b1",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
-    "windows": "174dc571"
    }
   ],
   "cluster/core/identify.go": [
@@ -4797,15 +4783,6 @@
     "windows": "92b7166a"
    }
   ],
-  "secure/mattercert/decode.go": [
-   {
-    "hash": "33497f81015228c9",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/certificate/kinds/OperationalBase.ts",
-    "windows": "33497f81"
-   }
-  ],
   "secure/mattercert/decode_test.go": [
    {
     "hash": "3576ba4b74def1c3",
@@ -5290,39 +5267,11 @@
     "windows": "1852a697"
    },
    {
-    "hash": "528f16c4d6670919",
-    "words": 8,
+    "hash": "aa9e7a465fa04bb0",
+    "words": 6,
     "source": "matter.js",
     "file": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
-    "windows": "ac9f0aa0aa9e7a4680cc9a59"
-   },
-   {
-    "hash": "3685d70a284d4342",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
-    "windows": "271b299b2cd9c0a77dd3bbc6"
-   },
-   {
-    "hash": "94ebbd3ba5ceca8f",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
-    "windows": "2f0bc240195a697819d7f82a"
-   },
-   {
-    "hash": "8eabbe1df8b4b15e",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
-    "windows": "fe4f0aecaa9e7a46e04c4735"
-   },
-   {
-    "hash": "523e276aab88c290",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
-    "windows": "94cd2908e84efd9b3fe49077"
+    "windows": "aa9e7a46"
    },
    {
     "hash": "1a2bb5816d0e77f4",
@@ -5488,25 +5437,11 @@
   ],
   "cluster/core/vid_verification.go": [
    {
-    "hash": "cedb61f1055879cd",
-    "words": 11,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts",
-    "windows": "d913768fe0a1bdc9848a9cbe897843857d1917e07b19a37a"
-   },
-   {
     "hash": "3dea464defa65443",
     "words": 8,
     "source": "matter.js",
     "file": "packages/protocol/src/fabric/Fabric.ts",
     "windows": "89c78c2601dcc485fe4057e5"
-   },
-   {
-    "hash": "7cf46fce29b7ab94",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/fabric/Fabric.ts",
-    "windows": "686fd5fb6e5f52f85c23968f"
    }
   ],
   "cluster/specserver/field_conformance.go": [

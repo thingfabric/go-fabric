@@ -232,11 +232,11 @@ func TestParityMatterJS_GroupKeyManagementSync(t *testing.T) {
 		if err != nil {
 			t.Fatalf("KeySetRead 1: %v", err)
 		}
-		resp, ok := got.(core.KeySetReadResponse)
+		resp, ok := got.(gkmdef.KeySetReadResponse)
 		if !ok {
 			t.Fatalf("KeySetRead response %T", got)
 		}
-		if resp.GroupKeySet.GroupKeySetID != 1 || resp.GroupKeySet.EpochKey0 != nil {
+		if resp.GroupKeySet.GroupKeySetId != 1 || !resp.GroupKeySet.EpochKey0.Null {
 			t.Errorf("KeySetRead 1 = %+v, want key set 1 with a null EpochKey0", resp.GroupKeySet)
 		}
 		if _, err := c.gkm.MatterInvoke(gkmFabricCtx(1), gkmdef.CmdKeySetRemove, gkmdef.KeySetRemoveRequest{GroupKeySetId: 1}); err != nil {

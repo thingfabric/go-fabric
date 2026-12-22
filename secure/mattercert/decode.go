@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -26,28 +25,6 @@ const (
 	tagEllipticCurvePub   uint8 = 9
 	tagExtensions         uint8 = 10
 	tagSignature          uint8 = 11
-)
-
-// DN attribute tags inside Issuer / Subject (Matter Core Spec §6.5.6.1
-// Table 60). Every tag identifies a single 64-bit Matter ID; matter-noc-cat
-// is uint32 and may appear multiple times.
-const (
-	dnTagMatterNodeID         uint8 = 17 // matter-node-id (uint64)
-	dnTagMatterFirmwareSignID uint8 = 18 // matter-firmware-signing-id (uint64)
-	dnTagMatterICACID         uint8 = 19 // matter-icac-id (uint64)
-	dnTagMatterRCACID         uint8 = 20 // matter-rcac-id (uint64)
-	dnTagMatterFabricID       uint8 = 21 // matter-fabric-id (uint64)
-	dnTagMatterVVSID          uint8 = 23 // matter-vvs-id (uint64), a VVSC's
-	dnTagMatterCASEAuth       uint8 = 22 // matter-noc-cat (uint32, multiple)
-	// The standard X.520 attributes (Core § 6.5.6.1): tags 1-16 carry them
-	// as UTF8String — domainComponent (16) as IA5String — and tags 129-143
-	// carry the attributes 1-15 as PrintableString. Mirrors matter.js
-	// packages/protocol/src/certificate/kinds/definitions/operational.ts:71-112
-	// at effbe2151 (TlvGenericMatterSubjectOrIssuerTaggedList).
-	dnTagStandardFirst  uint8 = 1
-	dnTagStandardLast   uint8 = 16
-	dnTagPrintableFirst uint8 = 129
-	dnTagPrintableLast  uint8 = 143
 )
 
 // SignatureAlgorithm values (Matter §6.5.5). Only ECDSA-with-SHA256
@@ -154,71 +131,6 @@ type CertificateExtensions struct {
 	Order []uint8
 }
 
-// DistinguishedName captures the Matter-specific DN attributes that
-// the bridge needs from Issuer + Subject. Other DN entries are
-// preserved on Other for diagnostic logging but otherwise unused.
-type DistinguishedName struct {
-	// MatterRCACID is the 64-bit Root CA ID. Set on Root + ICAC
-	// certificates' Subject and on every certificate's Issuer.
-	MatterRCACID uint64
-	// MatterICACID is the 64-bit Intermediate CA ID. Set on ICAC
-	// Subject; absent when the cert is signed directly by the root.
-	MatterICACID uint64
-	// MatterNodeID is the 64-bit operational Node ID. Set on NOC
-	// Subject only.
-	MatterNodeID datatype.NodeID
-	// MatterFabricID is the 64-bit Fabric ID. Set on NOC + ICAC
-	// Subject.
-	MatterFabricID datatype.FabricID
-	// CASEAuthTags collects the (multi-valued) CASE Authenticated
-	// Tags from a NOC subject.
-	CASEAuthTags []uint32
-	// Attributes are the standard X.520 attributes (commonName,
-	// organizationName, countryName, …) in their TLV arrival order; a
-	// real controller's root carries them (Google's: C, O, CN), and the
-	// TBS DER must carry them back or the signature does not verify.
-	Attributes []DNAttribute
-	// HasNodeID / HasFabricID / HasRCACID / HasICACID convey
-	// presence; the spec uses zero-as-sentinel which conflicts with
-	// real fabric IDs that may legitimately be 0.
-	HasNodeID   bool
-	HasFabricID bool
-	HasRCACID   bool
-	HasICACID   bool
-	// MatterVVSID is the 64-bit Vendor ID Verification Signer ID
-	// (matter-vvs-id, DN tag 23): the subject of a VVSC carries exactly
-	// one, a NOC, ICAC or RCAC none. Mirrors matter.js
-	// packages/protocol/src/certificate/kinds/definitions/operational.ts:64
-	// at effbe2151 (the TLV field) and definitions/asn.ts:113-114 (the object
-	// identifier 1.3.6.1.4.1.37244.1.7).
-	MatterVVSID uint64
-	HasVVSID    bool
-	// MatterFirmwareSigningID is the 64-bit matter-firmware-signing-id (DN
-	// tag 18, 1.3.6.1.4.1.37244.1.2 — matter.js definitions/asn.ts:98-99
-	// at effbe2151), an optional attribute of an operational certificate
-	// that counts as an RDN like the others.
-	MatterFirmwareSigningID uint64
-	HasFirmwareSigningID    bool
-	// Order records the DN attribute tags in their original TLV
-	// arrival sequence. The X.509 DER reconstruction (TBSToDER)
-	// MUST emit the RDNs in this order — matter.js's Object.entries
-	// iteration preserves insertion order, and signature verification
-	// relies on the byte-exact reproduction of the issuer's DN. A
-	// reordered DN produces a different SHA-256 over the TBS and
-	// fails ECDSA.Verify even though every value is correct.
-	Order []uint8
-}
-
-// DNAttribute is one standard X.520 attribute of a [DistinguishedName] as
-// the TLV carried it: Tag is the context tag (1-16 a UTF8String, 129-143 a
-// PrintableString), Value the string. Mirrors matter.js
-// packages/protocol/src/certificate/kinds/definitions/operational.ts:71-112
-// at effbe2151.
-type DNAttribute struct {
-	Tag   uint8
-	Value string
-}
-
 // IsRoot reports whether the cert's Subject identifies a Root CA.
 // Root CAs carry a matter-rcac-id and never a matter-node-id; per
 // Matter §6.5.6.1 the matter-fabric-id attribute is OPTIONAL on a
@@ -227,7 +139,7 @@ type DNAttribute struct {
 // real-world commissioner's trust root and aborted AddNOC with
 // "cert is not a root CA".
 func (c *Certificate) IsRoot() bool {
-	return c.Subject.HasRCACID && !c.Subject.HasNodeID
+	return c.Subject.Has(DNRCACID) && !c.Subject.Has(DNNodeID)
 }
 
 // IsICA reports whether the cert's Subject identifies an Intermediate
@@ -237,13 +149,13 @@ func (c *Certificate) IsRoot() bool {
 // ICACs without a fabric-id; the earlier `HasFabricID` requirement
 // rejected them with "cert is not an ICAC" mid-Sigma3.
 func (c *Certificate) IsICA() bool {
-	return c.Subject.HasICACID && !c.Subject.HasNodeID
+	return c.Subject.Has(DNICACID) && !c.Subject.Has(DNNodeID)
 }
 
 // IsNOC reports whether the cert's Subject identifies a Node
 // Operational Certificate (NOC).
 func (c *Certificate) IsNOC() bool {
-	return c.Subject.HasNodeID && c.Subject.HasFabricID
+	return c.Subject.Has(DNNodeID) && c.Subject.Has(DNFabricID)
 }
 
 // PublicKeyECDSA returns the parsed public key. Returns
@@ -288,6 +200,7 @@ func Decode(raw []byte) (*Certificate, error) {
 		return nil, fmt.Errorf("%w: top element must be Structure (got %d)", ErrMalformed, top.Type)
 	}
 
+	seen := map[uint32]bool{}
 	for {
 		el, err := d.Next()
 		if err != nil {
@@ -301,6 +214,21 @@ func Decode(raw []byte) (*Certificate, error) {
 		}
 		if err := assignField(cert, el, d); err != nil {
 			return nil, err
+		}
+		seen[el.Tag.Number] = true
+	}
+	// The members whose zero value is a value of its own: absent, each would
+	// pass for one the issuer wrote. validateMandatory sees the others, and
+	// serves DER, which has these by its form. matter.js refuses a missing
+	// member (packages/types/src/tlv/TlvObject.ts:253-262 at effbe2151),
+	// connectedhomeip too (src/credentials/CHIPCertToX509.cpp:63, :68, :522,
+	// :529 at 043d5633).
+	for _, m := range []struct {
+		tag  uint8
+		name string
+	}{{tagIssuer, "issuer"}, {tagNotBefore, "notBefore"}, {tagNotAfter, "notAfter"}, {tagSubject, "subject"}} {
+		if !seen[uint32(m.tag)] {
+			return nil, fmt.Errorf("%w: the %s is missing", ErrMalformed, m.name)
 		}
 	}
 
@@ -323,24 +251,8 @@ func assignField(cert *Certificate, el tlv.Element, d *tlv.Decoder) error {
 		cert.SerialNumber = append([]byte(nil), el.Octets...)
 	case tagSignatureAlgorithm, tagPublicKeyAlgorithm, tagEllipticCurveID:
 		return assignAlgorithm(cert, el, tag)
-	case tagIssuer:
-		if !el.IsContainer || el.Type != tlv.TypeList {
-			// A DN is a TLV list; a structure (TC-JFADMIN-1.2 step 16
-			// re-encodes the Subject so) is malformed. Mirrors chip
-			// CHIPCert.cpp:784 ChipDN::DecodeFromTLV (kTLVType_List,
-			// CHIP_ERROR_WRONG_TLV_TYPE) at 043d5633 and matter.js
-			// DistinguishedName.ts:636-638 at effbe2151 (the DN schema is
-			// TlvDistinguishedName, operational.ts:111, a
-			// DistinguishedNameSchema with its own codec,
-			// DistinguishedName.ts:613-666; another type is
-			// UnexpectedDataError).
-			return fmt.Errorf("%w: issuer is not a TLV list (type 0x%02X)", ErrMalformed, el.Type)
-		}
-		dn, err := decodeDN(d)
-		if err != nil {
-			return fmt.Errorf("issuer: %w", err)
-		}
-		cert.Issuer = dn
+	case tagIssuer, tagSubject:
+		return assignName(cert, el, tag, d)
 	case tagNotBefore, tagNotAfter:
 		// notBefore/notAfter are TlvUInt32 (operational.ts:138-139 at
 		// effbe2151), and matter.js's Schema.decode validates the bounds.
@@ -353,24 +265,6 @@ func assignField(cert *Certificate, el tlv.Element, d *tlv.Decoder) error {
 		} else {
 			cert.NotAfter = v
 		}
-	case tagSubject:
-		if !el.IsContainer || el.Type != tlv.TypeList {
-			// A DN is a TLV list; a structure (TC-JFADMIN-1.2 step 16
-			// re-encodes the Subject so) is malformed. Mirrors chip
-			// CHIPCert.cpp:784 ChipDN::DecodeFromTLV (kTLVType_List,
-			// CHIP_ERROR_WRONG_TLV_TYPE) at 043d5633 and matter.js
-			// DistinguishedName.ts:636-638 at effbe2151 (the DN schema is
-			// TlvDistinguishedName, operational.ts:111, a
-			// DistinguishedNameSchema with its own codec,
-			// DistinguishedName.ts:613-666; another type is
-			// UnexpectedDataError).
-			return fmt.Errorf("%w: subject is not a TLV list (type 0x%02X)", ErrMalformed, el.Type)
-		}
-		dn, err := decodeDN(d)
-		if err != nil {
-			return fmt.Errorf("subject: %w", err)
-		}
-		cert.Subject = dn
 	case tagEllipticCurvePub:
 		v, err := octetsField(el, "ec-pub-key")
 		if err != nil {
@@ -409,6 +303,27 @@ func assignField(cert *Certificate, el tlv.Element, d *tlv.Decoder) error {
 	return nil
 }
 
+// assignName reads the issuer or the subject. Each is a TLV list; a structure
+// (TC-JFADMIN-1.2 step 16 writes one) or anything else is refused, as by
+// matter.js (packages/protocol/src/certificate/kinds/DistinguishedName.ts:636-638
+// at effbe2151) and connectedhomeip (src/credentials/CHIPCert.cpp:784 at
+// 043d5633).
+func assignName(cert *Certificate, el tlv.Element, tag uint8, d *tlv.Decoder) error {
+	what, into := "issuer", &cert.Issuer
+	if tag == tagSubject {
+		what, into = "subject", &cert.Subject
+	}
+	if el.Type != tlv.TypeList {
+		return fmt.Errorf("%w: %s is not a TLV list (type 0x%02X)", ErrMalformed, what, el.Type)
+	}
+	dn, err := decodeDN(d)
+	if err != nil {
+		return fmt.Errorf("%s: %w", what, err)
+	}
+	*into = dn
+	return nil
+}
+
 // assignAlgorithm reads one of the three 8-bit algorithm members — the
 // signature algorithm, the public-key algorithm, the elliptic curve —
 // into cert.
@@ -427,110 +342,6 @@ func assignAlgorithm(cert *Certificate, el tlv.Element, tag uint8) error {
 		cert.EllipticCurveID = v
 	}
 	return nil
-}
-
-// decodeDN reads a Matter Distinguished Name list. The List container
-// header has already been consumed by [tlv.Decoder.Next] — but in our
-// caller's flow the *element* representing the List was just returned;
-// that element is itself only the container marker, so we read its
-// children until EndContainer.
-func decodeDN(d *tlv.Decoder) (DistinguishedName, error) {
-	var dn DistinguishedName
-	// A single-valued Matter attribute occurs at most once in a DN —
-	// matter.js's DN decoder refuses a Matter attribute that repeats
-	// ("Distinguished name contains … more than once",
-	// DistinguishedName.ts:261-283 at effbe2151; the rule :242-246), where
-	// the decoder used to keep the last value.
-	seen := make(map[uint8]bool, 6)
-	once := func(tag uint8) error {
-		if seen[tag] {
-			return fmt.Errorf("%w: dn attribute %d repeated", ErrMalformed, tag)
-		}
-		seen[tag] = true
-		return nil
-	}
-	for {
-		el, err := d.Next()
-		if err != nil {
-			return dn, fmt.Errorf("%w: dn child: %w", ErrTruncated, err)
-		}
-		if el.IsEndContainer {
-			break
-		}
-		if el.Tag.Kind != tlv.TagKindContext {
-			return dn, fmt.Errorf("%w: dn entry with non-context tag", ErrMalformed)
-		}
-		tag := uint8(el.Tag.Number & 0xFF)
-		switch tag {
-		case dnTagMatterNodeID, dnTagMatterICACID, dnTagMatterRCACID, dnTagMatterFabricID, dnTagMatterVVSID, dnTagMatterFirmwareSignID:
-			if err := once(tag); err != nil {
-				return dn, err
-			}
-		}
-		switch tag {
-		case dnTagMatterNodeID, dnTagMatterICACID, dnTagMatterRCACID, dnTagMatterFabricID, dnTagMatterVVSID, dnTagMatterFirmwareSignID:
-			v, err := uintField(el, 64, fmt.Sprintf("dn attribute %d", tag))
-			if err != nil {
-				return dn, err
-			}
-			dn.setMatterID(tag, v)
-			dn.Order = append(dn.Order, tag)
-		case dnTagMatterCASEAuth:
-			v, err := uintField(el, 32, "dn case-authenticated tag")
-			if err != nil {
-				return dn, err
-			}
-			dn.CASEAuthTags = append(dn.CASEAuthTags, uint32(v)) //nolint:gosec // G115: uintField bounded v to 32 bits
-			dn.Order = append(dn.Order, tag)
-		default:
-			if isStandardDNTag(tag) {
-				// A standard X.520 attribute, kept with its place in the
-				// order for the TBS DER. Mirrors matter.js
-				// packages/protocol/src/certificate/kinds/definitions/operational.ts:71-112
-				// at effbe2151 (TlvString fields, :74-109, of a
-				// TlvDistinguishedName, :111); they used to be skipped, so
-				// a chain whose DNs carry them failed to verify.
-				if el.Type < tlv.TypeUTF8Str1 || el.Type > tlv.TypeUTF8Str8 {
-					return dn, fmt.Errorf("%w: dn attribute %d is not a UTF-8 string", ErrMalformed, tag)
-				}
-				dn.Attributes = append(dn.Attributes, DNAttribute{Tag: tag, Value: el.String})
-				dn.Order = append(dn.Order, tag)
-				continue
-			}
-			// Skip — DN attributes the bridge does not consume.
-			if el.IsContainer {
-				if err := skipContainer(d); err != nil {
-					return dn, err
-				}
-			}
-		}
-	}
-	return dn, nil
-}
-
-// setMatterID stores the value of a single-valued Matter DN attribute
-// (node, ICAC, RCAC, fabric, VVS or firmware-signing id) under its tag.
-func (dn *DistinguishedName) setMatterID(tag uint8, v uint64) {
-	switch tag {
-	case dnTagMatterNodeID:
-		dn.MatterNodeID, dn.HasNodeID = datatype.NodeID(v), true
-	case dnTagMatterICACID:
-		dn.MatterICACID, dn.HasICACID = v, true
-	case dnTagMatterRCACID:
-		dn.MatterRCACID, dn.HasRCACID = v, true
-	case dnTagMatterFabricID:
-		dn.MatterFabricID, dn.HasFabricID = datatype.FabricID(v), true
-	case dnTagMatterVVSID:
-		dn.MatterVVSID, dn.HasVVSID = v, true
-	case dnTagMatterFirmwareSignID:
-		dn.MatterFirmwareSigningID, dn.HasFirmwareSigningID = v, true
-	}
-}
-
-// isStandardDNTag reports whether tag is a standard X.520 DN attribute
-// tag (1-16, or 129-143 for the PrintableString forms).
-func isStandardDNTag(tag uint8) bool {
-	return (tag >= dnTagStandardFirst && tag <= dnTagStandardLast) || (tag >= dnTagPrintableFirst && tag <= dnTagPrintableLast)
 }
 
 // uintField is an unsigned-integer member's value: an element of another
@@ -583,45 +394,42 @@ func skipContainer(d *tlv.Decoder) error {
 	return nil
 }
 
-// validateMandatory checks the spec-required fields are present and
-// well-formed (Matter §6.5.2).
+// maxSerialSize is the longest serial number taken: one byte more than a
+// certificate may have, for devices in the field that carry it (matter.js
+// packages/protocol/src/certificate/kinds/OperationalBase.ts:63-74 at
+// effbe2151).
+const maxSerialSize = 21
+
+// validateMandatory judges what every certificate has in common, read from
+// TLV or from DER: the serial's length, the one algorithm of each kind there
+// is, the shapes of key and signature, the four extensions no kind goes
+// without, and a validity that does not end before it starts. A NotAfter of 0
+// is no end.
 func validateMandatory(c *Certificate) error {
-	// The cap on the serial number is 20 octets (Matter §6.5); matter.js
-	// tolerates 21 (observed in the wild, e.g. some LG TVs) and only
-	// throws above that. Mirrors OperationalBase.ts:44-57 generalVerify:
-	// it warns (does not reject) at 21 octets and rejects only >21.
-	if len(c.SerialNumber) == 0 || len(c.SerialNumber) > 21 {
-		return fmt.Errorf("%w: serial number length=%d (want 1..21)", ErrMalformed, len(c.SerialNumber))
+	if n := len(c.SerialNumber); n == 0 || n > maxSerialSize {
+		return fmt.Errorf("%w: serial number length=%d (want 1..%d)", ErrMalformed, n, maxSerialSize)
 	}
-	if c.SignatureAlgorithm != SigAlgoECDSAWithSHA256 {
-		return fmt.Errorf("%w: signature algorithm %d", ErrUnsupportedAlgorithm, c.SignatureAlgorithm)
+	for _, a := range []struct {
+		what      string
+		got, want uint64
+	}{
+		{"signature algorithm", c.SignatureAlgorithm, SigAlgoECDSAWithSHA256},
+		{"public-key algorithm", c.PublicKeyAlgorithm, PubKeyAlgoEC},
+		{"elliptic curve", c.EllipticCurveID, CurvePrime256v1},
+	} {
+		if a.got != a.want {
+			return fmt.Errorf("%w: %s %d", ErrUnsupportedAlgorithm, a.what, a.got)
+		}
 	}
-	if c.PublicKeyAlgorithm != PubKeyAlgoEC {
-		return fmt.Errorf("%w: public-key algorithm %d", ErrUnsupportedAlgorithm, c.PublicKeyAlgorithm)
-	}
-	if c.EllipticCurveID != CurvePrime256v1 {
-		return fmt.Errorf("%w: elliptic curve %d", ErrUnsupportedAlgorithm, c.EllipticCurveID)
-	}
-	// The prefix is only reportable once the length check has passed —
-	// tag 9 may be absent or empty in a peer-supplied cert, and Go
-	// evaluates the whole argument list before the fmt call.
-	if len(c.PublicKey) != 65 {
-		return fmt.Errorf("%w: ec-pub-key length=%d (want 65)", ErrMalformed, len(c.PublicKey))
+	if n := len(c.PublicKey); n != 65 {
+		return fmt.Errorf("%w: ec-pub-key length=%d (want 65)", ErrMalformed, n)
 	}
 	if c.PublicKey[0] != 0x04 {
 		return fmt.Errorf("%w: ec-pub-key prefix=%#x (want 0x04)", ErrMalformed, c.PublicKey[0])
 	}
-	if len(c.Signature) != 64 {
-		return fmt.Errorf("%w: signature length=%d (want 64)", ErrMalformed, len(c.Signature))
+	if n := len(c.Signature); n != 64 {
+		return fmt.Errorf("%w: signature length=%d (want 64)", ErrMalformed, n)
 	}
-	// The extensions member and four of its extensions are mandatory in
-	// every certificate kind: a certificate without basic constraints,
-	// key usage or either key identifier is malformed, whatever the
-	// verifier of its kind would check later. Mirrors matter.js's schema
-	// (packages/protocol/src/certificate/kinds/definitions/operational.ts:150
-	// `extensions: TlvField(10, …)`, :38, :45, :47, :48 TlvField at
-	// effbe2151), which refuses a missing mandatory field at decode
-	// (packages/types/src/tlv/TlvObject.ts:257-261).
 	if ext := c.Extensions; !ext.HasBasicConstraints || !ext.HasKeyUsage || !ext.HasSubjectKeyID || !ext.HasAuthorityKeyID {
 		return fmt.Errorf("%w: a mandatory extension is missing (basicConstraints=%t, keyUsage=%t, subjectKeyId=%t, authorityKeyId=%t)",
 			ErrMalformed, ext.HasBasicConstraints, ext.HasKeyUsage, ext.HasSubjectKeyID, ext.HasAuthorityKeyID)
@@ -765,12 +573,16 @@ func decodeExtension(d *tlv.Decoder, el tlv.Element, tag uint8, ext *Certificate
 // the basic-constraints extension.
 func decodeBasicConstraints(d *tlv.Decoder, ext *CertificateExtensions) error {
 	ext.HasBasicConstraints = true
+	seenIsCA := false
 	for {
 		el, err := d.Next()
 		if err != nil {
 			return fmt.Errorf("%w: bc child: %w", ErrTruncated, err)
 		}
 		if el.IsEndContainer {
+			if !seenIsCA { // written even when false (operational.ts:41 at effbe2151)
+				return fmt.Errorf("%w: basic-constraints: isCA is missing", ErrMalformed)
+			}
 			return nil
 		}
 		if el.Tag.Kind != tlv.TagKindContext {
@@ -782,7 +594,7 @@ func decodeBasicConstraints(d *tlv.Decoder, ext *CertificateExtensions) error {
 			if el.Type != tlv.TypeBoolTrue && el.Type != tlv.TypeBoolFalse {
 				return fmt.Errorf("%w: basic-constraints: isCA: TLV type 0x%02X, want a boolean", ErrMalformed, uint8(el.Type))
 			}
-			ext.BasicConstraintsIsCA = el.Type == tlv.TypeBoolTrue
+			ext.BasicConstraintsIsCA, seenIsCA = el.Type == tlv.TypeBoolTrue, true
 		case extBCInnerTagPathLen:
 			// pathLen is TlvUInt8 (operational.ts:42 at effbe2151): a wider
 			// value is refused, not cut to its low byte.

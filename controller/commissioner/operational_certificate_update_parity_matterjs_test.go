@@ -1195,7 +1195,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			return c.Subject.CASEAuthTags
+			return c.Subject.CASEAuthTags()
 		}
 		if got := tags(); len(got) != 1 || got[0] != 0x1234_0001 {
 			t.Fatalf("CATs %#x", got)
