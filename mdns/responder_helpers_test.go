@@ -363,7 +363,7 @@ func expectSent(t *testing.T, got []sentPacket, n int) {
 	}
 }
 
-// goodbyeRecords returns copies of rrs with TTL 0, the cache-flush bits
+// goodbyeRecords is rrs, each anew, with TTL 0, the cache-flush bits
 // kept — the goodbye of a record set whose unique records carry the bit
 // (MdnsTest.ts:361 at effbe2151: "unique records keep the cache-flush
 // bit").
