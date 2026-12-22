@@ -16,16 +16,17 @@ import (
 // expression in a template literal.
 var placeholder = regexp.MustCompile(`%[-+# 0-9.*]*(?:\[\d+\])?[a-zA-Z]+|\$\{[^}]*\}`)
 
-// Literals are the texts of the string literals of the file called name, cut
-// at their placeholders; Text is one stretch of a literal, or of several
-// joined with "+". A file of no known form has none.
+// Literals are the texts of the string literals of the file called name,
+// read without their placeholders, as a comment is without its citations: a
+// value left open parts no text in two. Text is one literal, or several joined
+// into one. A file of no known form has none.
 func Literals(name string, src []byte) []Block {
 	var all []Block
 	switch {
 	case isGo(name):
 		all = goLiterals(src)
-	case leader(name) == "//":
-		r := lineReader{marker: "//", open: "/*", closing: "*/", regexps: scripts[path.Ext(name)]}
+	case leader(name) == "//", path.Ext(name) == ".py":
+		r := newLineReader(name)
 		for i, l := range strings.Split(string(src), "\n") {
 			r.line(i+1, strings.TrimSpace(l))
 		}
@@ -33,22 +34,25 @@ func Literals(name string, src []byte) []Block {
 	}
 	var out []Block
 	for _, b := range all {
-		for _, text := range placeholder.Split(b.Text, -1) {
-			if strings.Contains(strings.TrimSpace(text), " ") {
-				out = append(out, Block{Line: b.Line, End: b.End, Text: text})
-			}
+		text := strings.Join(strings.Fields(placeholder.ReplaceAllString(b.Text, " ")), " ")
+		if strings.Contains(text, " ") {
+			out = append(out, Block{Line: b.Line, End: b.End, Text: text})
 		}
 	}
 	return out
 }
 
+// goLiterals joins the literals of one statement that stand on one line, in one
+// pair of parentheses or beside a "+": a text can be put together from several.
 func goLiterals(src []byte) []Block {
 	fset := token.NewFileSet()
 	file := fset.AddFile("", fset.Base(), len(src))
 	var sc scanner.Scanner
 	sc.Init(file, src, func(token.Position, string) {}, 0)
 	var out []Block
-	joined := false // the last tokens are a literal and "+"
+	open := false // the last literal stands in this statement
+	depth := 0    // of parentheses
+	inner := 0    // the least depth since the last literal
 	after := token.ILLEGAL
 	for {
 		pos, tok, lit := sc.Scan()
@@ -61,15 +65,28 @@ func goLiterals(src []byte) []Block {
 				text = lit
 			}
 			at := file.Line(pos)
-			if n := len(out); joined && n > 0 {
+			end := at + strings.Count(lit, "\n")
+			switch n := len(out); {
+			case open && after == token.ADD:
 				out[n-1].Text += text
-				out[n-1].End = at
-			} else {
-				out = append(out, Block{Line: at, End: at + strings.Count(lit, "\n"), Text: text})
+				out[n-1].End = end
+			case open && (inner > 0 || at == out[n-1].End):
+				out[n-1].Text += " " + text
+				out[n-1].End = end
+			default:
+				out = append(out, Block{Line: at, End: end, Text: text})
 			}
-			joined = false
-		default:
-			joined = tok == token.ADD && after == token.STRING
+			open, inner = true, depth
+		case token.SEMICOLON:
+			open = false
+		case token.LPAREN:
+			depth++
+		case token.RPAREN:
+			depth--
+			inner = min(inner, depth)
+		case token.LBRACE:
+			// The body of a function literal is no argument: its statements
+			// end at their own semicolons.
 		}
 		after = tok
 	}

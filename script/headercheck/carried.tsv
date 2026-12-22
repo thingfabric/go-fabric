@@ -18,6 +18,7 @@ cluster/core/descriptor.go	matter.js	packages/node/src/behaviors/descriptor/Desc
 cluster/core/general_commissioning.go	matter.js	packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts
 cluster/core/general_diagnostics.go	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts
 cluster/core/group_key_management.go	matter.js	packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts
+cluster/core/groupcast.go	matter.js	packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts
 cluster/core/groupcast.go	matter.js	packages/node/src/behaviors/groupcast/GroupcastServer.ts
 cluster/core/icd_management.go	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts
 cluster/core/icd_management_test.go	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts
@@ -27,6 +28,7 @@ cluster/core/operational_credentials.go	connectedhomeip	src/controller/CHIPDevic
 cluster/core/ota_provider_test.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts
 cluster/core/ota_provider_test.go	matter.js	packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts
 cluster/core/ota_standalone.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts
+cluster/core/user_label.go	matter.js	packages/node/src/behaviors/user-label/UserLabelServer.ts
 cluster/levelcontrol/levelcontrol_server.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts
 cluster/levelcontrol/transitions.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts
 cluster/lock/doorlock_server_events_test.go	matter.js	packages/node/src/behaviors/door-lock/DoorLockServer.ts
@@ -34,6 +36,7 @@ cluster/modebase/modebase_server.go	matter.js	packages/node/src/behaviors/rvc-ru
 cluster/modebase/modebase_server.go	connectedhomeip	examples/all-clusters-app/all-clusters-common/src/rvc-modes.cpp
 cluster/opstate/opstate_server.go	matter.js	packages/node/src/behaviors/operational-state/OperationalStateServer.ts
 cluster/spec/json.go	connectedhomeip	examples/chip-tool/commands/clusters/ComplexArgument.h
+cluster/specserver/field_conformance.go	matter.js	packages/node/src/behavior/state/validation/ValueValidator.ts
 cluster/specserver/field_conformance.go	matter.js	packages/node/src/behavior/state/validation/conformance-compiler.ts
 cluster/specserver/markchanged.go	matter.js	packages/node/src/behavior/internal/ServerBehaviorBacking.ts
 cluster/specserver/quiet.go	matter.js	packages/node/src/behavior/internal/ServerBehaviorBacking.ts
@@ -64,6 +67,7 @@ examples/reference-bridge/fleet_servicearea.go	matter.js	support/chip-testing/sr
 examples/reference-bridge/icd.go	matter.js	support/chip-testing/src/cluster/IcdTestEventServer.ts
 examples/reference-bridge/light_switch.go	matter.js	support/chip-testing/src/LightSwitchTestInstance.ts
 examples/reference-bridge/ota.go	matter.js	packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts
+examples/reference-bridge/ota.go	matter.js	support/chip-testing/src/OtaRequestorTestInstance.ts
 examples/reference-bridge/unit_testing.go	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts
 fabrictest/controller.go	matter.js	packages/matter.js/test/util/LegacyControllerSite.ts
 im/client.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts
@@ -74,6 +78,7 @@ internal/chiptool/gocert_mdns_test.go	matter.js	support/chip-testing/src/cert/md
 internal/chiptool/gocert_mdns_test.go	matter.js	support/chip-testing/test/cert/AGENTS.md
 internal/controllerseam/controllerseam.go	matter.js	packages/testing/src/chip/cert/controller-adapter.ts
 internal/dclcert/dclcert.go	matter.js	packages/general/src/crypto/Pem.ts
+internal/dclcert/dclcert.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts
 internal/der/der.go	matter.js	packages/general/src/codec/DerCodec.ts
 internal/netwatch/netwatch.go	matter.js	packages/general/src/net/Network.ts
 node/client.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts
@@ -83,12 +88,16 @@ node/surface_stability.go	matter.js	packages/node/src/behaviors/basic-informatio
 schema/devicetype_requirements.go	matter.js	packages/model/src/logic/RequirementResolver.ts
 schema/devicetype_requirements.go	matter.js	packages/model/src/logic/device-types/ModelLookups.ts
 secure/attestation/files.go	matter.js	packages/protocol/src/certificate/DeviceCertification.ts
+secure/attestation/product.go	matter.js	packages/protocol/src/certificate/DeviceCertification.ts
+secure/channel/group.go	matter.js	packages/protocol/src/codec/MessagePrivacy.ts
 secure/channel/group.go	matter.js	packages/protocol/src/session/GroupSession.ts
+secure/mattercert/decode.go	matter.js	packages/protocol/src/certificate/kinds/OperationalBase.ts
 secure/mattercert/decode.go	connectedhomeip	src/controller/CHIPDeviceController.cpp
 secure/mattercert/der.go	matter.js	packages/general/src/codec/DerCodec.ts
 secure/mattercert/der.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts
 secure/mattercert/verify_validity_by_design_test.go	matter.js	packages/protocol/src/certificate/kinds/OperationalBase.ts
 secure/mattercert/vvsc.go	matter.js	packages/protocol/src/certificate/kinds/Vvsc.ts
+secure/setup/decode.go	matter.js	packages/types/src/schema/Base38Schema.ts
 secure/setup/decode.go	matter.js	packages/types/src/schema/PairingCodeSchema.ts
 secure/setup/setup.go	matter.js	packages/types/src/schema/PairingCodeSchema.ts
 store/lock.go	matter.js	packages/nodejs/src/fs/lock-utils.ts

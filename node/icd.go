@@ -204,7 +204,7 @@ func (n *Node) wireICD() {
 	}
 	br := n.br
 	n.logger.Info("icd.subscription_persistence_disabled",
-		slog.String("reason", "this node operates as an ICD; its controllers re-subscribe on a Check-In"))
+		slog.String("reason", "the root has an ICD Management server: a controller subscribes again after a Check-In"))
 	br.SetSubscriptionPersistence(false)
 	br.SetLocalFixedMRPBackoff(mattercore.ICDFastPollingInterval)
 	br.SetOnInboundActivity(srv.NoteActivity)

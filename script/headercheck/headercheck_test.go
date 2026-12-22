@@ -18,14 +18,17 @@ import (
 )
 
 // headercheckRunsRatchet and headercheckWordsRatchet are the carried runs
-// the committed overlap.json holds, and their words. Both are exact, checked
+// the committed overlap.json holds in comments, and their words, the two
+// others those in string literals. All are exact, checked
 // in both directions, as citecheckDriftRatchet is: a drop lowers them in the
 // same commit. A rise is a comment to write in own words; one that has to be
 // taken (a file renamed, a source that adopted the words at a pin lift) goes
 // through make header-accept with its reason.
 const (
-	headercheckRunsRatchet  = 1087
-	headercheckWordsRatchet = 16114
+	headercheckRunsRatchet      = 1092
+	headercheckWordsRatchet     = 16169
+	headercheckTextsRatchet     = 682
+	headercheckTextWordsRatchet = 6179
 )
 
 func TestHeadercheckRunsOnRatchet(t *testing.T) {
@@ -35,17 +38,21 @@ func TestHeadercheckRunsOnRatchet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if runs, words := totals(s.CarriedRuns); runs != headercheckRunsRatchet || words != headercheckWordsRatchet {
-		t.Errorf("overlap.json holds %d carried runs with %d words, the ratchets are %d and %d: a drop lowers them in the same commit, a rise is a comment to write in own words",
-			runs, words, headercheckRunsRatchet, headercheckWordsRatchet)
-	}
-	for name, list := range s.CarriedRuns {
-		if _, err := os.Stat(filepath.Join(root, name)); err != nil {
-			t.Errorf("overlap.json names %s: %v", name, err)
+	ratchets := [len(measures)][2]int{{headercheckRunsRatchet, headercheckWordsRatchet}, {headercheckTextsRatchet, headercheckTextWordsRatchet}}
+	for i, m := range measures {
+		held := *m.of(&s)
+		if runs, words := totals(held); runs != ratchets[i][0] || words != ratchets[i][1] {
+			t.Errorf("overlap.json holds %d carried runs in %s with %d words, the ratchets are %d: a drop lowers them in the same commit, a rise is a text to write in own words",
+				runs, m.name, words, ratchets[i])
 		}
-		for _, r := range list {
-			if want := (r.Words - runWords + 1) * windowDigits; r.Words < runWords || len(r.Windows) != want {
-				t.Errorf("overlap.json: %s: run %s has %d words and %d digits of windows, want %d", name, r.Hash, r.Words, len(r.Windows), want)
+		for name, list := range held {
+			if _, err := os.Stat(filepath.Join(root, name)); err != nil {
+				t.Errorf("overlap.json names %s: %v", name, err)
+			}
+			for _, r := range list {
+				if want := (r.Words - m.size + 1) * windowDigits; r.Words < m.size || len(r.Windows) != want {
+					t.Errorf("overlap.json: %s: run %s has %d words and %d digits of windows, want %d", name, r.Hash, r.Words, len(r.Windows), want)
+				}
 			}
 		}
 	}
@@ -249,7 +256,7 @@ func fixture(t *testing.T) (root string, dirs clones, put func(name, text string
 	const usual = "// Copyright 2022-2026 Matter.js Authors\n\n// "
 	write(filepath.Join(base, "matter.js"), "packages/x/src/H.ts", "// Copyright 2020 Somebody Else\n\n// "+held+"\n")
 	write(filepath.Join(base, "matter.js"), "packages/x/src/Y.ts", usual+"nothing\n")
-	write(filepath.Join(base, "matter.js"), "packages/x/src/T.ts", usual+"nothing\nthrow new Error(`The payload carries more bytes than ${n}`);\n")
+	write(filepath.Join(base, "matter.js"), "packages/x/src/T.ts", usual+"nothing\nthrow new Error(`The payload of ${n} carries more bytes than ${m}`);\n")
 	mjs, pin := commit("matter.js", "packages/x/src/X.ts", usual+sentence+" twelve thirteen\n\n// "+second+"\n")
 	chip, harness := commit("chip", "src/x.cpp", "// "+other+"\n")
 	server, at := commit("server", "packages/ws-client/src/x.ts", "// Copyright 2025-2026 Open Home Foundation\n")
@@ -277,7 +284,7 @@ func fixture(t *testing.T) (root string, dirs clones, put func(name, text string
 	put(fileheader.UncheckedFile, "*.json\theader,overlap\tdata\n*.tsv\theader,overlap\tdata\n*.txt\theader,overlap\tdata\nMakefile\theader\ttest\n")
 	commitModule = func() { git(root, "commit", "-q", "--allow-empty", "-m", "x") }
 	commitModule()
-	put(snapshotFile, `{"carriedRuns":{}}`)
+	put(snapshotFile, `{"carriedRuns":{},"carriedTexts":{}}`)
 	commitModule()
 	return root, dirs, put, commitModule
 }
@@ -377,16 +384,27 @@ func TestOverlapEndToEnd(t *testing.T) {
 	run("back again", overlapMode{update: true})
 
 	// A text in a string literal: production code of both sides only.
-	const text, xt = "%w: the payload carries more bytes than %d", "packages/x/src/T.ts"
+	const text, xt = "%w: the payload of %d carries more bytes than %d", "packages/x/src/T.ts"
 	literal := func(name string) { put(name, goHead+"package a\n\nvar x = \"pkg: \" + \""+text+"\"\n") }
 	literal("a/a_test.go")
 	check("a text in a test")
 	literal("a/a.go")
-	check("a text of the source", "the file does not name the source of a/a.go:6: 6 words of matter.js "+xt)
+	check("a text of the source", "the file does not name the source of a/a.go:6: 7 words of matter.js "+xt, fresh)
+	put(exemptFile, "a/a.go\tmatter.js\t"+xt+"\t"+fileheader.HashWords(strings.Fields("the payload of carries more bytes than"))+"\tcommon words\n")
+	check("a text, exempt and not on the record", fresh)
+	put(exemptFile, "")
 	put(fileheader.CarriedFile, "a/a.go\tmatter.js\t"+xt+"\n")
+	check("a text, listed and not on the record", fresh)
+	printed.Reset()
+	if err := runOverlap(&printed, root, dirs, overlapMode{accept: "the texts of T.ts"}); err != nil || !strings.Contains(printed.String(), "a/a.go:6 has 7 words of matter.js "+xt+":4") {
+		t.Errorf("accepting a text: %v\n%s", err, printed.String())
+	}
 	check("a text, listed")
 	put(fileheader.CarriedFile, "")
+	put("a/a.go", goHead+"package a\n\nvar x = \""+sentence+"\"\n")
+	check("a comment of the source in a literal", "the file does not name the source of a/a.go:6: 11 words of matter.js "+xts)
 	put("a/a.go", source("", "Own words."))
+	run("the texts are gone", overlapMode{update: true})
 
 	put("a/new.xyz", "?")
 	check("a file of an unknown type", "a/new.xyz: a file the measurement cannot read", "1 not measured")

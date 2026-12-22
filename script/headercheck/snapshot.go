@@ -27,6 +27,21 @@ type snapshot struct {
 	// CarriedRuns are the carried runs by file; a file without any is not
 	// in it.
 	CarriedRuns map[string][]recorded `json:"carriedRuns"`
+	// CarriedTexts are the runs in the string literals of production code,
+	// recorded the same way.
+	CarriedTexts map[string][]recorded `json:"carriedTexts"`
+}
+
+// key is one measure of the record: its runs, by the shortest one counted.
+type key struct {
+	name string
+	size int
+	of   func(*snapshot) *map[string][]recorded
+}
+
+var measures = [...]key{
+	{"comments", runWords, func(s *snapshot) *map[string][]recorded { return &s.CarriedRuns }},
+	{"string literals", literalWords, func(s *snapshot) *map[string][]recorded { return &s.CarriedTexts }},
 }
 
 // recorded is one carried run as the record states it, without its text.
@@ -35,8 +50,8 @@ type recorded struct {
 	Words  int    `json:"words"`
 	Source string `json:"source"`
 	File   string `json:"file"`
-	// Windows are the hashes of its [runWords] consecutive words,
-	// [windowDigits] each: they tell a run cut short from another one.
+	// Windows are the hashes of the consecutive words of the measure's
+	// size, [windowDigits] each: they tell a run cut short from another one.
 	Windows string `json:"windows"`
 	// Reason is why a run was taken into the record after its introduction,
 	// At and From are the lines of the comment blocks it stood in then, in
@@ -66,12 +81,16 @@ func (r *recorded) place(w *bytes.Buffer, all []run, file string, trees []source
 		if err != nil {
 			return err
 		}
-		blocks, err := fileheader.Comments(r.File, []byte(text))
-		if err != nil {
-			return err
+		blocks := fileheader.Literals(r.File, []byte(text))
+		if !all[i].literal {
+			comments, err := fileheader.Comments(r.File, []byte(text))
+			if err != nil {
+				return err
+			}
+			blocks = fileheader.Runs(comments)
 		}
-		want := " " + strings.Join(all[i].words[:runWords], " ") + " "
-		for _, b := range fileheader.Runs(blocks) {
+		want := " " + strings.Join(all[i].words[:all[i].size()], " ") + " "
+		for _, b := range blocks {
 			for _, words := range readings(b.Text) {
 				if r.From == "" && strings.Contains(" "+strings.Join(words, " ")+" ", want) {
 					r.From = lineRange(b.Line, b.End)
@@ -94,8 +113,8 @@ const windowDigits = 8
 
 func record(r *run) recorded {
 	var b strings.Builder
-	for i := 0; i+runWords <= len(r.words); i++ {
-		b.WriteString(fileheader.HashWords(r.words[i : i+runWords])[:windowDigits])
+	for i := 0; i+r.size() <= len(r.words); i++ {
+		b.WriteString(fileheader.HashWords(r.words[i : i+r.size()])[:windowDigits])
 	}
 	return recorded{Hash: r.hash(), Words: len(r.words), Source: r.from.source.String(), File: r.from.file, Windows: b.String()}
 }
@@ -207,30 +226,46 @@ func holdRecord(w *bytes.Buffer, root string, found []run, trees []sourceTree, m
 	if err != nil {
 		return nil, err
 	}
-	now := recordAll(found)
-	runs, words := totals(now)
-	wasRuns, wasWords := totals(committed.CarriedRuns)
-	fmt.Fprintf(w, "headercheck: %d carried runs with %d words in %d files; the record holds %d with %d in %d\n",
-		runs, words, len(now), wasRuns, wasWords, len(committed.CarriedRuns))
 	if base == nil {
 		fmt.Fprintf(w, "headercheck: %.8s has no record: this is its introduction\n", commit)
 	}
-	next, findings, changed, err := merge(committed, now, mode, func(file string, r *recorded) error {
-		if base == nil { // the introduction states no reasons
-			return nil
+	var findings []string
+	next, changed := snapshot{}, false
+	for _, m := range measures {
+		var runs []run
+		for i := range found {
+			if found[i].size() == m.size {
+				runs = append(runs, found[i])
+			}
 		}
-		r.Reason = mode.accept
-		return r.place(w, found, file, trees)
-	})
-	if err != nil {
-		return nil, err
+		now, was := recordAll(runs), *m.of(&committed)
+		n, words := totals(now)
+		wasRuns, wasWords := totals(was)
+		fmt.Fprintf(w, "headercheck: %d carried runs in %s with %d words in %d files; the record holds %d with %d in %d\n",
+			n, m.name, words, len(now), wasRuns, wasWords, len(was))
+		// A measure the base does not have is introduced: it states no reasons.
+		introduced := base == nil || *m.of(base) == nil
+		held, wrong, moved, err := merge(was, now, mode, func(file string, r *recorded) error {
+			if introduced {
+				return nil
+			}
+			r.Reason = mode.accept
+			return r.place(w, runs, file, trees)
+		})
+		if err != nil {
+			return nil, err
+		}
+		*m.of(&next) = held
+		findings, changed = append(findings, wrong...), changed || moved
 	}
 	if changed && mode.writes() {
 		if err := next.write(name); err != nil {
 			return nil, err
 		}
 		runs, words := totals(next.CarriedRuns)
-		fmt.Fprintf(w, "headercheck: %s written: headercheckRunsRatchet = %d, headercheckWordsRatchet = %d\n", snapshotFile, runs, words)
+		texts, textWords := totals(next.CarriedTexts)
+		fmt.Fprintf(w, "headercheck: %s written: headercheckRunsRatchet = %d, headercheckWordsRatchet = %d, headercheckTextsRatchet = %d, headercheckTextWordsRatchet = %d\n",
+			snapshotFile, runs, words, texts, textWords)
 		committed = next
 	}
 	return append(findings, checkBase(base, committed)...), nil
@@ -238,20 +273,20 @@ func holdRecord(w *bytes.Buffer, root string, found []run, trees []sourceTree, m
 
 // merge compares every file and returns the record that follows. With
 // accept a fresh run enters it as take leaves it.
-func merge(committed snapshot, now map[string][]recorded, mode overlapMode, take func(file string, r *recorded) error) (next snapshot, findings []string, changed bool, err error) {
-	next.CarriedRuns = map[string][]recorded{}
+func merge(committed, now map[string][]recorded, mode overlapMode, take func(file string, r *recorded) error) (next map[string][]recorded, findings []string, changed bool, err error) {
+	next = map[string][]recorded{}
 	files := sortedKeys(now)
-	for _, f := range sortedKeys(committed.CarriedRuns) {
+	for _, f := range sortedKeys(committed) {
 		if _, ok := now[f]; !ok {
 			files = append(files, f)
 		}
 	}
 	for _, f := range files {
-		kept, fresh, moved := compare(committed.CarriedRuns[f], now[f])
+		kept, fresh, moved := compare(committed[f], now[f])
 		if mode.accept != "" {
 			for i := range fresh {
 				if err := take(f, &fresh[i]); err != nil {
-					return next, nil, false, err
+					return nil, nil, false, err
 				}
 			}
 			kept, moved, fresh = append(kept, fresh...), moved || len(fresh) > 0, nil
@@ -261,7 +296,7 @@ func merge(committed snapshot, now map[string][]recorded, mode overlapMode, take
 				f, r.Words, r.Source, r.File, r.Hash))
 		}
 		if len(kept) > 0 {
-			next.CarriedRuns[f] = kept
+			next[f] = kept
 		}
 		if moved && !mode.writes() {
 			findings = append(findings, f+": the record holds text that is gone or stands elsewhere now: run `make header-report` and lower the two ratchets")
@@ -279,11 +314,17 @@ func checkBase(base *snapshot, committed snapshot) []string {
 		return nil
 	}
 	var out []string
-	for _, f := range sortedKeys(committed.CarriedRuns) {
-		_, fresh, _ := compare(base.CarriedRuns[f], committed.CarriedRuns[f])
-		for _, r := range fresh {
-			if strings.TrimSpace(r.Reason) == "" || r.At == "" || r.From == "" {
-				out = append(out, fmt.Sprintf("overlap.json: %s: the run %s is not in the record this branch starts from and states no reason, or not where it stands: `make header-accept` writes both", f, r.Hash))
+	for _, m := range measures {
+		was, now := *m.of(base), *m.of(&committed)
+		if was == nil {
+			continue
+		}
+		for _, f := range sortedKeys(now) {
+			_, fresh, _ := compare(was[f], now[f])
+			for _, r := range fresh {
+				if strings.TrimSpace(r.Reason) == "" || r.At == "" || r.From == "" {
+					out = append(out, fmt.Sprintf("overlap.json: %s: the run %s in %s is not in the record this branch starts from and states no reason, or not where it stands: `make header-accept` writes both", f, r.Hash, m.name))
+				}
 			}
 		}
 	}

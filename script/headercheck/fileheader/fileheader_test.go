@@ -710,21 +710,35 @@ func TestNoticesListPorts(t *testing.T) {
 	}
 }
 
-// TestLiterals: the texts of string literals, cut at what they leave open,
-// and no comment, regular expression or single word.
+// TestLiterals: the texts of string literals without what they leave open,
+// those of one statement joined, and no comment, regular expression or single
+// word.
 func TestLiterals(t *testing.T) {
 	t.Parallel()
-	for name, src := range map[string]string{
-		"a.go":  "package a\n// \"no text here\"\nvar x = \"one two\" +\n\t\" three %d four five\"\nvar y = `six seven`\nvar z = \"word\"\n",
-		"a.ts":  "// \"no text here\"\nx(\"one two three\" + 1, `${n} four five`, /\"no regexp/, 'six seven', \"word\"); /* 'no text' */\n",
-		"a.cpp": "/* \"no text here\" */ f(\"one two three %d four five\"); g(\"six seven\"); // \"no text\"\n",
+	for _, tc := range []struct {
+		name, src string
+		want      []string
+	}{
+		{
+			"a.go", "package a\n// \"no text here\"\nvar x = \"one two\" +\n\t\" three %d four five\"\nvar y = `six seven`\nvar z = \"word\"\n",
+			[]string{"one two three four five", "six seven"},
+		},
+		{"a.go", "package a\nvar x = f(\"one %s %w\", \"two\",\n\tstrings.Join([]string{\"three\", \"four\"}, \" \"))\nvar y = (\"five\") + (\" six\")\n", []string{"one two three four", "five six"}},
+		{"a.go", "package a\nvar x = []string{\n\t\"one two\",\n\t\"three four\",\n}\n", []string{"one two", "three four"}},
+		{
+			"a.ts", "// \"no text here\"\nx(\"one two\" +\n  \" three\" + 1, `${n} four five`, /\"no regexp/, 'six seven', \"word\"); /* 'no text' */\n",
+			[]string{"one two three", "four five", "six seven"},
+		},
+		{"a.cpp", "/* \"no text here\" */ f(\"one two three %d \"\n  \"four five\"); g(\"six seven\"); // \"no text\"\n", []string{"one two three four five", "six seven"}},
+		{"a.py", "# 'no text here'\nx = f('one two', b)\n", []string{"one two"}},
+		{"a.yaml", "x: 'one two'\n", nil},
 	} {
 		var got []string
-		for _, b := range Literals(name, []byte(src)) {
-			got = append(got, strings.TrimSpace(b.Text))
+		for _, b := range Literals(tc.name, []byte(tc.src)) {
+			got = append(got, b.Text)
 		}
-		if want := []string{"one two three", "four five", "six seven"}; !slices.Equal(got, want) {
-			t.Errorf("%s reads %q, want %q", name, got, want)
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s: %q reads %q, want %q", tc.name, tc.src, got, tc.want)
 		}
 	}
 }

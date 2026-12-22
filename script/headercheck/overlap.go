@@ -34,7 +34,8 @@ import (
 //   - the copyright line and the lists beside it fit the source file the
 //     text stands in: its holder, its row in carried.tsv or chip.tsv;
 //   - the record (snapshot.go) holds every carried run by the hash of its words,
-//     attributed, exempt or neither. A run that is not in it, or is longer
+//     attributed, exempt or neither, those in string literals under a key of
+//     their own. A run that is not in it, or is longer
 //     than there, fails, whatever became of the file's others.
 //
 // Every tracked file is measured or has a row in unchecked.tsv; one that is
@@ -44,8 +45,8 @@ import (
 // connectedhomeip and matterjs-server.
 //
 // The texts of string literals, error and log texts above all, are measured
-// beside that, from [literalWords] words on: the first two rules hold for
-// them too, the record does not. Only production code counts on both sides:
+// beside that, from [literalWords] words on and without what they leave open:
+// the three rules hold for them too. Only production code counts on both sides:
 // a test may expect a text of the source, and a text of the specification in
 // a source is not its own.
 //
@@ -211,6 +212,7 @@ type run struct {
 	from      place
 	words     []string
 	named     bool // the file names the source in its copyright line
+	literal   bool // it stands in a string literal
 	// quoted is set for a run of an exemption from another file of
 	// connectedhomeip than those the file's row names.
 	quoted bool
@@ -218,6 +220,14 @@ type run struct {
 
 func (r *run) exemption() exemption {
 	return exemption{r.file, r.from.source.String(), r.from.file, r.hash()}
+}
+
+// size is the shortest run of its measure.
+func (r *run) size() int {
+	if r.literal {
+		return literalWords
+	}
+	return runWords
 }
 
 func (r *run) hash() string { return fileheader.HashWords(r.words) }
@@ -275,7 +285,7 @@ func (b *block) runs(own origin, size int) []run {
 				held[p]++
 			}
 		}
-		r := run{file: b.file, line: b.line, end: b.end, words: b.words[start : at-1+size]}
+		r := run{file: b.file, line: b.line, end: b.end, words: b.words[start : at-1+size], literal: size == literalWords}
 		most := 0
 		for p, n := range held {
 			if most == 0 || betterPlace(p, r.from, own, n, most) {
@@ -339,7 +349,7 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 	if err != nil {
 		return err
 	}
-	if err := texts.fillLiterals(root, names, tree); err != nil {
+	if err := texts.fillLiterals(c, root, names, tree); err != nil {
 		return err
 	}
 	trees, err := sourceTrees(root, dirs)
@@ -367,9 +377,7 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 		return origin{tree.Verdict(name).Sources(), func(p place) bool { return tree.Covers(name, p.source, p.file) }}
 	}
 	found := c.runs(named)
-	comments := len(found)
 	found = append(found, texts.runs(named)...)
-	fmt.Fprintf(w, "headercheck: %d runs in string literals of production code\n", len(found)-comments)
 	for i := range found {
 		r := &found[i]
 		r.quoted = r.named && r.from.source == fileheader.CHIP && !tree.HasCHIPRow(r.file, r.from.file) && slices.Contains(exempt, r.exemption())
@@ -387,7 +395,7 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 		return err
 	}
 	findings = append(findings, stale...)
-	record, err := holdRecord(w, root, found[:comments], trees, mode)
+	record, err := holdRecord(w, root, found, trees, mode)
 	if err != nil {
 		return err
 	}
@@ -513,17 +521,20 @@ func isProduction(name string) bool {
 }
 
 // fillLiterals reads the string literals of the module's production code. A
-// generated file has those of its generator and of the model.
-func (c *corpus) fillLiterals(root string, names []string, tree *fileheader.Tree) error {
+// generated file has those of its generator and of the model. They go into
+// comments as well: a comment of a source can stand in a literal.
+func (c *corpus) fillLiterals(comments *corpus, root string, names []string, tree *fileheader.Tree) error {
 	for _, name := range names {
-		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || !tree.Has(name) || tree.Verdict(name).Generated {
+		if strings.HasSuffix(name, "_test.go") || strings.Contains(name, "/testdata/") || !tree.Has(name) || tree.Verdict(name).Generated {
 			continue
 		}
 		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name))) //nolint:gosec // G304: a tracked file
 		if err != nil {
 			return err
 		}
-		c.add(name, fileheader.Literals(name, raw))
+		literals := fileheader.Literals(name, raw)
+		c.add(name, literals)
+		comments.add(name, literals)
 	}
 	return nil
 }

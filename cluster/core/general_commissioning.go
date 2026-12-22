@@ -861,7 +861,7 @@ func (g *GeneralCommissioning) judgeArmLocked(subject contract.Subject, sessFabr
 	if !g.failSafeArmed && !subject.IsPASE() && g.sessions != nil && g.sessions.CommissioningWindowOpen() {
 		return gencommdef.ArmFailSafeResponse{
 			ErrorCode: gencommdef.CommissioningErrorBusyWithOtherAdmin,
-			DebugText: "cannot arm fail-safe over CASE while a commissioning window is open",
+			DebugText: "the open commissioning window reserves the fail-safe for PASE",
 		}, true
 	}
 
