@@ -11,7 +11,9 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -490,4 +492,71 @@ func TestEstablishmentUnresponsive(t *testing.T) {
 			t.Fatal("retransmitting left the service reachable")
 		}
 	})
+}
+
+// TestConnectEndsWithTheCache: a connection process whose address stream
+// ends because the cache closed ends for good — Connect returns the
+// peer's ErrClosed, which names the cache's, and starts no other process
+// that would end the same way at once. The peer itself stays open, and a
+// session it gets elsewhere is still returned.
+func TestConnectEndsWithTheCache(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name         string
+		closedBefore bool
+	}{
+		{"while connecting", false},
+		{"before Connect", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				// A Connect that starts process after process never lets the
+				// bubble go idle; every process reads the clock, so the
+				// clock ends such a Connect.
+				h := newHarness(t, func(c *Context) { c.Clock = &endingClock{Clock: c.Clock, left: 1000, end: cancel} })
+				p, _ := h.set.For(testAddr)
+				if tc.closedBefore {
+					_ = h.names.Close()
+				}
+				res := make(chan error, 1)
+				go func() {
+					_, err := p.Connect(ctx, ConnectOptions{ConnectionTimeout: -1})
+					res <- err
+				}()
+				if !tc.closedBefore {
+					synctest.Wait()
+					_ = h.names.Close()
+				}
+				if err := <-res; !errors.Is(err, ErrClosed) || !errors.Is(err, discovery.ErrClosed) {
+					t.Fatalf("Connect on a closed cache = %v, want the closed errors of the peer and the cache", err)
+				}
+				synctest.Wait()
+				if process(p) != nil {
+					t.Fatal("a connection process is left")
+				}
+				s := h.secureSession(t, 0x0201, udpAddr(addr1))
+				h.set.Adopt(s)
+				if got, err := p.Connect(ctx, ConnectOptions{}); err != nil || got != s {
+					t.Fatalf("Connect with a session = %v, %v", got, err)
+				}
+			})
+		})
+	}
+}
+
+// endingClock calls end on its left-th Now.
+type endingClock struct {
+	clock.Clock
+	left int64
+	end  func()
+}
+
+func (c *endingClock) Now() time.Time {
+	if atomic.AddInt64(&c.left, -1) == 0 {
+		c.end()
+	}
+	return c.Clock.Now()
 }
