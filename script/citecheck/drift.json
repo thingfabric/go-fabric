@@ -552,7 +552,7 @@
   },
   {
     "file": "cluster/core/responses.go",
-    "line": 86,
+    "line": 39,
     "citation": "GroupKeyManagementServer.ts:540-550",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "effbe2151",
@@ -572,7 +572,7 @@
   },
   {
     "file": "cluster/core/vid_verification.go",
-    "line": 148,
+    "line": 149,
     "citation": "OperationalCredentialsServer.ts:485-488",
     "resolved": "packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts",
     "at": "effbe2151",
@@ -1349,7 +1349,7 @@
   },
   {
     "file": "node/root.go",
-    "line": 796,
+    "line": 776,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "effbe2151",

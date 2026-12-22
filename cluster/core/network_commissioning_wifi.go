@@ -1118,8 +1118,9 @@ func (w *WiFiNetworkCommissioning) OnCommissioningComplete(ctx context.Context, 
 // join under the fail-safe failed, or joined a network the revert removed —
 // the first of them is rejoined at once and, while that fails, with the
 // backoff of [WiFiNetworkCommissioning.Start]; connectedhomeip's Linux
-// driver connects to its saved network again after a ConnectNetwork
-// (src/platform/Linux/NetworkCommissioningWiFiDriver.cpp:170-184 at
+// driver connects to its saved network again too, once a join was tried
+// (RevertConfiguration,
+// src/platform/Linux/NetworkCommissioningWiFiDriver.cpp:170-184 at
 // 043d5633). A [contract.WiFiDisconnector] driver leaves a network the
 // revert removed when no committed one is left, and when the rejoin failed.
 //

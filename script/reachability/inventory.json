@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12529,
+  "entry_points": 12542,
   "initializers": 421,
   "entry_packages": [
     ".",
@@ -338,9 +338,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29751,
-    "reachable": 22801,
-    "whitelisted": 6932,
+    "total_exported": 29762,
+    "reachable": 22804,
+    "whitelisted": 6940,
     "unreachable": 18
   },
   "by_package": [
@@ -14893,10 +14893,38 @@
     },
     {
       "package": "cluster/core",
+      "identifier": "TestNetcommCommandStatusOrder",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/network_commissioning_matrix_test.go",
+      "line": 230
+    },
+    {
+      "package": "cluster/core",
+      "identifier": "TestNetcommConnectAbandonedAnswersNothing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/network_commissioning_matrix_test.go",
+      "line": 410
+    },
+    {
+      "package": "cluster/core",
+      "identifier": "TestNetcommConnectBounded",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/network_commissioning_matrix_test.go",
+      "line": 459
+    },
+    {
+      "package": "cluster/core",
+      "identifier": "TestNetcommExpiryReportedAttributes",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/network_commissioning_matrix_test.go",
+      "line": 338
+    },
+    {
+      "package": "cluster/core",
       "identifier": "TestNetworkCommissioningArmedForNeedsAPeer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/accessing_fabric_internal_test.go",
-      "line": 19
+      "line": 18
     },
     {
       "package": "cluster/core",
@@ -16072,21 +16100,21 @@
       "identifier": "TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 150
+      "line": 159
     },
     {
       "package": "cluster/core",
       "identifier": "TestWiFiInterfaceEnabledSwitchesTheInterface",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 254
+      "line": 263
     },
     {
       "package": "cluster/core",
       "identifier": "TestWiFiInterfaceEnabledWithoutASwitch",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 221
+      "line": 230
     },
     {
       "package": "cluster/core",
@@ -16107,7 +16135,7 @@
       "identifier": "TestWiFiNetworkCommissioningAttributes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 83
+      "line": 92
     },
     {
       "package": "cluster/core",
@@ -16121,7 +16149,7 @@
       "identifier": "TestWiFiNetworkCommissioningCommands",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 305
+      "line": 314
     },
     {
       "package": "cluster/core",
@@ -16135,7 +16163,7 @@
       "identifier": "TestWiFiNetworkCommissioningFailSafeOfAnotherFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 484
+      "line": 493
     },
     {
       "package": "cluster/core",
@@ -16156,7 +16184,7 @@
       "identifier": "TestWiFiNetworkCommissioningScan",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 428
+      "line": 437
     },
     {
       "package": "cluster/core",
@@ -16174,7 +16202,7 @@
     },
     {
       "package": "cluster/core",
-      "identifier": "TestWiFiStoreNetworksAheadOfTheCommit",
+      "identifier": "TestWiFiPrepareCommitAheadOfTheCommit",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_persist_test.go",
       "line": 188
@@ -32536,14 +32564,14 @@
       "identifier": "TestFabricScopedReadFailureAnswersFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/fabric_scoped_read_failure_test.go",
-      "line": 234
+      "line": 236
     },
     {
       "package": "endpoint",
       "identifier": "TestFabricScopedReadNotOkOnARequest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/fabric_scoped_read_failure_test.go",
-      "line": 324
+      "line": 326
     },
     {
       "package": "endpoint",
@@ -41920,6 +41948,20 @@
     },
     {
       "package": "node",
+      "identifier": "TestFailSafeCommitOrder",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/failsafe_order_internal_test.go",
+      "line": 174
+    },
+    {
+      "package": "node",
+      "identifier": "TestFailSafeExpiryOrder",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/failsafe_order_internal_test.go",
+      "line": 153
+    },
+    {
+      "package": "node",
       "identifier": "TestHeapReadOncePerSample",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/heap_sample_internal_test.go",
@@ -41958,7 +42000,7 @@
       "identifier": "TestLateHandlerKeeperDoesNotRaceStop",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/stop_keepers_internal_test.go",
-      "line": 137
+      "line": 135
     },
     {
       "package": "node",
@@ -42350,7 +42392,7 @@
       "identifier": "TestStopEndsAReopenWaitingOnTheLifetime",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/stop_keepers_internal_test.go",
-      "line": 187
+      "line": 185
     },
     {
       "package": "node",
@@ -42428,6 +42470,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/wifi_driver_internal_test.go",
       "line": 42
+    },
+    {
+      "package": "node",
+      "identifier": "TestWiFiRevertsOnceAfterAReassembly",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/failsafe_order_internal_test.go",
+      "line": 200
     },
     {
       "package": "node",
@@ -43793,6 +43842,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/seam_test.go",
       "line": 39
+    },
+    {
+      "package": "secure/operational",
+      "identifier": "TestManagerTeardownMatrix",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "secure/operational/manager_teardown_matrix_test.go",
+      "line": 59
     },
     {
       "package": "secure/operational",

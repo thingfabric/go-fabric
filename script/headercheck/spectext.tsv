@@ -1385,7 +1385,7 @@ cluster/core/network_commissioning_thread_hostcall_test.go	9ea2b579d36b	0
 cluster/core/network_commissioning_thread_p6_test.go	8aad1bd29103	0
 cluster/core/network_commissioning_thread_r4_test.go	1dbb5c063cdd	0
 cluster/core/network_commissioning_thread_test.go	160cdaefb6d2	0
-cluster/core/network_commissioning_wifi.go	2bd74bf1cf0a	0
+cluster/core/network_commissioning_wifi.go	8328558fc450	0
 cluster/core/network_commissioning_wifi_attempt_test.go	dff7aab9ad24	0
 cluster/core/network_commissioning_wifi_c5b_test.go	ac107e35e87d	0
 cluster/core/network_commissioning_wifi_capabilities_test.go	61597955ea4f	0
@@ -5756,7 +5756,7 @@ script/ble-virtual/package-lock.json	722e8c0b0989	0
 script/ble-virtual/package.json	4bfdc8fb8b55	0
 script/ble-virtual/peripheral.mjs	fcc29363ebdf	0
 script/chiptool-setup.sh	e0d200bb6065	0
-script/citecheck/bare.json	6381d7cf81b9	0
+script/citecheck/bare.json	60b6480c66eb	0
 script/citecheck/barecheck.go	f0ef90a6c073	0
 script/citecheck/check.go	066266486b0f	0
 script/citecheck/chipcheck.go	f6e09f18579d	0
@@ -5936,7 +5936,7 @@ script/nested-release-check.sh	5100df145736	0
 script/otbr-virtual-test.sh	e00903edde40	0
 script/profilegen/main.go	4dec46e07044	0
 script/profilegen/main_test.go	b87604505842	0
-script/quiescecheck/quiescecheck_test.go	81c759befb20	0
+script/quiescecheck/quiescecheck_test.go	989bd566ff5d	0
 script/quiescecheck/testdata/gaps/embedded/embedded.go	382786e9f67b	0
 script/quiescecheck/testdata/gaps/helper/helper.go	ba784b8e08cb	0
 script/quiescecheck/testdata/gaps/holder/holder.go	92e3821cdca3	0
