@@ -173,6 +173,7 @@ type connection struct {
 	mu             sync.Mutex
 	session        *exchange.Session
 	fatal          error
+	candidates     candidates
 	attempts       map[attemptKey]*attempt
 	pending        []target
 	fallback       *discovery.Address
@@ -192,9 +193,6 @@ type connection struct {
 	// spent are the operational addresses whose retention expired: not
 	// anchored again until discovery advertises them (anchorLocked).
 	spent map[netip.AddrPort]bool
-	// hosts are the SRV targets of the discovered addresses: a deletion
-	// the service reports carries none (discovery.AddressChanges).
-	hosts map[netip.AddrPort]string
 	// refall wakes retireStaleFallback when the fallback was marked or a
 	// retention ended — a change the service's own notification does not
 	// carry (rewakeLocked).
@@ -282,7 +280,6 @@ func (p *Peer) initiateConnection(opts ConnectOptions) *connection {
 		attempts:    make(map[attemptKey]*attempt),
 		retained:    make(map[netip.AddrPort]*retention),
 		spent:       make(map[netip.AddrPort]bool),
-		hosts:       make(map[netip.AddrPort]string),
 		refall:      make(chan struct{}, 1),
 		hinted:      make(map[netip.AddrPort]hintState),
 	}
@@ -928,7 +925,7 @@ func (c *connection) addAddressLocked(a discovery.Address) {
 	}
 	ap := a.AddrPort()
 	if a.Host != "" {
-		c.hosts[ap] = a.Host
+		c.candidates.note(ap, func(k *candidate) { k.host = a.Host })
 	}
 	if _, ok := c.hinted[ap]; ok {
 		c.hinted[ap] = hintDiscovered
@@ -1011,8 +1008,8 @@ func (c *connection) queuedLocked(a discovery.Address) bool {
 // otherwise (PeerConnection.ts:422-450).
 func (c *connection) withdrawnLocked(a discovery.Address) {
 	ap := a.AddrPort()
-	a.Host = c.hosts[ap]
-	delete(c.hosts, ap)
+	a.Host = c.candidates.at(ap).host
+	c.candidates.note(ap, func(k *candidate) { k.host = "" })
 	if c.retentionOn() && advertised(c.p.service.Addresses(), ap) {
 		// Advertised again before this deletion was handled: the addition
 		// follows, and finds the attempt running (addAddressLocked).

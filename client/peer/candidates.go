@@ -9,7 +9,78 @@ import (
 	"strconv"
 
 	"thingfabric.dev/go-fabric/client/discovery"
+	"thingfabric.dev/go-fabric/internal/ordered"
 )
+
+// candidates are the addresses a connection process knows something of,
+// each under its identity (addressOf). The process's lock guards them. The
+// table keeps and orders; when an address is attempted, kept or let go is
+// the process's decision, and nothing here calls out.
+type candidates struct {
+	known ordered.Map[netip.AddrPort, *candidate]
+}
+
+// candidate is what the process knows of one address.
+type candidate struct {
+	// host is the SRV target of a discovered address, "" once discovery
+	// withdrew it: the deletion the service reports carries none
+	// (discovery.AddressChanges).
+	host string
+	// hint is what the process knows of a hinted address (HintAddresses).
+	// It stays for the process: an address is hinted once.
+	hint hintState
+	// spent: the operational address, whose retention ran out. It is not
+	// anchored again until discovery advertises it (anchorLocked).
+	spent bool
+	// retention is set while the process keeps the address although
+	// discovery stopped advertising it (retainLocked).
+	retention *retention
+}
+
+// at is what is known of the address ap, the zero value for nothing.
+func (t *candidates) at(ap netip.AddrPort) candidate {
+	if k, ok := t.known.Get(ap); ok {
+		return *k
+	}
+	return candidate{}
+}
+
+// hinted counts the addresses that were hinted.
+func (t *candidates) hinted() int {
+	n := 0
+	for k := range t.known.Values() {
+		if k.hint != hintNone {
+			n++
+		}
+	}
+	return n
+}
+
+// retained are the retained addresses, in the order the process learned of
+// them.
+func (t *candidates) retained() []netip.AddrPort {
+	var out []netip.AddrPort
+	for ap, k := range t.known.All() {
+		if k.retention != nil {
+			out = append(out, ap)
+		}
+	}
+	return out
+}
+
+// note changes what is known of the address ap. An address of which nothing
+// is left to know leaves the table.
+func (t *candidates) note(ap netip.AddrPort, change func(*candidate)) {
+	k, ok := t.known.Get(ap)
+	if !ok {
+		k = &candidate{}
+		t.known.Set(ap, k)
+	}
+	change(k)
+	if *k == (candidate{}) {
+		t.known.Delete(ap)
+	}
+}
 
 // What an address is. A connection process, the peer's proven host and its
 // Busy hold compare addresses by IP, zone and port, and nothing leaves one

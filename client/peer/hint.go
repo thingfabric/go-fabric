@@ -152,8 +152,10 @@ func unicastDestination(ip netip.Addr) bool {
 type hintState uint8
 
 const (
+	// hintNone: not hinted.
+	hintNone hintState = iota
 	// hintActive: hinted, and not advertised by discovery.
-	hintActive hintState = iota + 1
+	hintActive
 	// hintDiscovered: hinted, then advertised: a discovered address now;
 	// kept so a later hint passes it over.
 	hintDiscovered
