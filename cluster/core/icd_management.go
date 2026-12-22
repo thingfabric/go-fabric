@@ -4,6 +4,7 @@
 package core
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/subtle"
@@ -501,6 +502,9 @@ func (s *ICDManagement) loadCounter(ctx context.Context) (*icd.Counter, error) {
 		if err := s.saveCounter(context.WithoutCancel(ctx), v); err != nil {
 			s.logger.WarnContext(ctx, "icd.management.persist_counter", slog.Any("err", err))
 		}
+		// ICDCounter moved; its quality C keeps it out of the reports. A read
+		// filtered by the old DataVersion must not pass it over.
+		s.dataVersion.Bump()
 	})
 	return counter, nil
 }
@@ -1100,9 +1104,9 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 			idx = i
 		}
 	}
-	var stored []byte
+	var held icdClient
 	if idx >= 0 {
-		stored = s.clients[idx].key
+		held = s.clients[idx]
 	}
 	s.mu.Unlock()
 
@@ -1110,7 +1114,7 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 		if n >= int(s.cfg.ClientsSupportedPerFabric) {
 			return icddef.RegisterClientResponse{}, spec.Errorf(contract.StatusResourceExhausted, "core: ICD client slots exhausted for fabric")
 		}
-	} else if err := assertMayModify(ctx, stored, req.VerificationKey); err != nil {
+	} else if err := assertMayModify(ctx, held.key, req.VerificationKey); err != nil {
 		return icddef.RegisterClientResponse{}, err
 	}
 	// The entry enters RegisteredClients only with a ClientType its enum
@@ -1167,7 +1171,16 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 	counter := s.counter
 	s.mu.Unlock()
 
-	s.notify(ctx, icddef.AttrRegisteredClients)
+	// The key is state of the server, not of RegisteredClients: alone it
+	// advances the DataVersion and reports nothing (matter.js
+	// packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-590,
+	// :770-772 at effbe2151).
+	switch {
+	case idx < 0 || held.wire() != entry.wire():
+		s.notify(ctx, icddef.AttrRegisteredClients)
+	case !bytes.Equal(held.key, entry.key):
+		s.dataVersion.Bump()
+	}
 	s.operatingModeChanged(ctx, changed)
 	var value uint32
 	if counter != nil {

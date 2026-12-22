@@ -47,18 +47,18 @@ func TestGroupKeyManagementVersionSteps(t *testing.T) {
 	}{
 		"KeySetWrite, a new set":       {write(0x43, key, 5), 1},
 		"KeySetWrite, another key":     {write(0x42, make([]byte, 16), 5), 1},
-		"KeySetWrite, the set as held": {write(0x42, key, 5), 1},
+		"KeySetWrite, the set as held": {write(0x42, key, 5), 0},
 		"KeySetRemove": {func(g *GroupKeyManagement) error {
 			_, err := g.MatterInvoke(ctx, gkmdef.CmdKeySetRemove, gkmdef.KeySetRemoveRequest{GroupKeySetId: 0x42})
 			return err
 		}, 1},
 		"GroupKeyMap, another set":           {mapped(0x43), 1},
 		"GroupKeyMap, as held":               {mapped(0x42), 0},
-		"Groupcast, the key set as held":     {func(g *GroupKeyManagement) error { return g.createKeySetForGroupcast(ctx, f, 0x44, key) }, 1},
-		"Groupcast, a mapping as held":       {func(g *GroupKeyManagement) error { return g.setGroupKeyMapping(ctx, f, 0x101, 0x42) }, 1},
+		"Groupcast, the key set as held":     {func(g *GroupKeyManagement) error { return g.createKeySetForGroupcast(ctx, f, 0x44, key) }, 0},
+		"Groupcast, a mapping as held":       {func(g *GroupKeyManagement) error { return g.setGroupKeyMapping(ctx, f, 0x101, 0x42) }, 0},
 		"Groupcast, another mapping":         {func(g *GroupKeyManagement) error { return g.setGroupKeyMapping(ctx, f, 0x102, 0x42) }, 1},
 		"Groupcast, unmap":                   {func(g *GroupKeyManagement) error { return g.removeGroupKeyMapping(ctx, f, 0x101) }, 1},
-		"Groupcast, unmap an unmapped group": {func(g *GroupKeyManagement) error { return g.removeGroupKeyMapping(ctx, f, 0x1FF) }, 1},
+		"Groupcast, unmap an unmapped group": {func(g *GroupKeyManagement) error { return g.removeGroupKeyMapping(ctx, f, 0x1FF) }, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

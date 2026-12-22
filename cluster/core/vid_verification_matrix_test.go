@@ -15,8 +15,8 @@ import (
 )
 
 // TestSetVidVerificationStatementOutcomes holds which refusal comes first,
-// what a refused command leaves, and that every accepted one advances the
-// DataVersion and reports the fabric, the stored values sent again too.
+// what a refused command leaves, and that an accepted one advances the
+// DataVersion when a value moved.
 func TestSetVidVerificationStatementOutcomes(t *testing.T) {
 	t.Parallel()
 	statement, short, vvsc := bytes.Repeat([]byte{0x21}, 85), []byte{1}, []byte{1, 2, 3}
@@ -33,8 +33,8 @@ func TestSetVidVerificationStatementOutcomes(t *testing.T) {
 		"a VVSC with an ICAC before a short statement": {opcredsdef.SetVidVerificationStatementRequest{VidVerificationStatement: &short, Vvsc: &vvsc}, true, contract.StatusInvalidCommand, 0},
 		"a short statement keeps the vendor":           {opcredsdef.SetVidVerificationStatementRequest{VendorId: vendor, VidVerificationStatement: &short}, false, contract.StatusConstraintError, 0},
 		"the vendor alone":                             {opcredsdef.SetVidVerificationStatementRequest{VendorId: new(datatype.VendorID(0xFFF3))}, false, 0, 1},
-		"the vendor as held":                           {opcredsdef.SetVidVerificationStatementRequest{VendorId: vendor}, false, 0, 1},
-		"everything as held":                           {held, false, 0, 1},
+		"the vendor as held":                           {opcredsdef.SetVidVerificationStatementRequest{VendorId: vendor}, false, 0, 0},
+		"everything as held":                           {held, false, 0, 0},
 		"cleared":                                      {opcredsdef.SetVidVerificationStatementRequest{VidVerificationStatement: new([]byte{}), Vvsc: new([]byte{})}, false, 0, 1},
 	} {
 		t.Run(name, func(t *testing.T) {

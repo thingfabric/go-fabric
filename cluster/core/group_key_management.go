@@ -4,6 +4,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -1266,12 +1267,7 @@ func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datat
 	// never stored, as in matter.js (GroupKeyManagementServer.ts:500 at
 	// effbe2151, keySetWrite → withoutMulticastPolicy).
 
-	g.keySetMu.Lock()
-	if err := g.enforceKeySetBudget(ctx, fabric, gks.GroupKeySetID); err != nil {
-		g.keySetMu.Unlock()
-		return nil, err
-	}
-	rec := store.GroupKeySet{
+	changed, err := g.storeKeySet(ctx, store.GroupKeySet{
 		FabricIndex:    fabric,
 		GroupKeySetID:  gks.GroupKeySetID,
 		SecurityPolicy: store.SecurityPolicy(gks.GroupKeySecurityPolicy),
@@ -1281,23 +1277,42 @@ func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datat
 		EpochStart1:    gks.EpochStartTime1,
 		EpochKey2:      gks.EpochKey2,
 		EpochStart2:    gks.EpochStartTime2,
-	}
-	err := g.store.UpsertGroupKeySet(ctx, rec)
-	g.keySetMu.Unlock()
+	})
 	if err != nil {
-		// chip answers ResourceExhausted for CHIP_ERROR_INVALID_LIST_LENGTH
-		// and otherwise the status of the provider's error, FAILURE for one
-		// that is no IM status (GroupKeyManagementCluster.cpp:466-483 at
-		// 043d5633; src/protocols/interaction_model/StatusCode.cpp:41-63);
-		// a host status in the store's error does not reach the wire
-		// (R2-P6-err-1027).
-		return nil, spec.Errorf(contract.StatusFailure, "core: KeySetWrite: %w", storeFailure(err))
+		return nil, err
 	}
-	// Bump DataVersion after a successful KeySetWrite so DataVersionFilter
-	// evaluation correctly detects the cluster changed.
-	g.dataVersion.Bump()
+	if changed {
+		g.dataVersion.Bump()
+	}
 	g.syncGroups(ctx, fabric)
 	return nil, nil
+}
+
+// storeKeySet writes rec, within the budget, unless the fabric holds the key
+// set as it is, and reports whether it wrote. A store that refuses is
+// FAILURE, whatever status its error carries (R2-P6-err-1027).
+func (g *GroupKeyManagement) storeKeySet(ctx context.Context, rec store.GroupKeySet) (changed bool, err error) {
+	g.keySetMu.Lock()
+	defer g.keySetMu.Unlock()
+	held, err := g.enforceKeySetBudget(ctx, rec.FabricIndex, rec.GroupKeySetID)
+	if err != nil {
+		return false, err
+	}
+	if held != nil && sameKeySet(held, &rec) {
+		return false, nil
+	}
+	if err := g.store.UpsertGroupKeySet(ctx, rec); err != nil {
+		return false, spec.Errorf(contract.StatusFailure, "core: GroupKeyManagement: store key set %d: %w", rec.GroupKeySetID, storeFailure(err))
+	}
+	return true, nil
+}
+
+// sameKeySet reports two key sets of one id with the same policy, keys and
+// start times.
+func sameKeySet(a, b *store.GroupKeySet) bool {
+	return a.SecurityPolicy == b.SecurityPolicy &&
+		a.EpochStart0 == b.EpochStart0 && a.EpochStart1 == b.EpochStart1 && a.EpochStart2 == b.EpochStart2 &&
+		bytes.Equal(a.EpochKey0, b.EpochKey0) && bytes.Equal(a.EpochKey1, b.EpochKey1) && bytes.Equal(a.EpochKey2, b.EpochKey2)
 }
 
 // enforceKeySetBudget rejects ADDING a new key-set id once the
@@ -1308,15 +1323,16 @@ func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datat
 // with ResourceExhausted when that count reaches the cap. Key set 0 is
 // counted once whether or not the store holds a row for it (AddNOC
 // installs one; a store that predates that does not).
-func (g *GroupKeyManagement) enforceKeySetBudget(ctx context.Context, fabric datatype.FabricIndex, id uint16) error {
+func (g *GroupKeyManagement) enforceKeySetBudget(ctx context.Context, fabric datatype.FabricIndex, id uint16) (held *store.GroupKeySet, err error) {
 	existing, err := g.store.ListGroupKeySets(ctx, fabric)
 	if err != nil {
-		return spec.Errorf(contract.StatusFailure, "core: KeySetWrite: %w", storeFailure(err))
+		return nil, spec.Errorf(contract.StatusFailure, "core: KeySetWrite: %w", storeFailure(err))
 	}
 	written := 0
-	for _, ks := range existing {
+	for i := range existing {
+		ks := &existing[i]
 		if ks.GroupKeySetID == id {
-			return nil
+			return ks, nil
 		}
 		if ks.GroupKeySetID != 0 {
 			written++
@@ -1329,9 +1345,9 @@ func (g *GroupKeyManagement) enforceKeySetBudget(ctx context.Context, fabric dat
 		// A KeySetWrite that would exceed the fabric's
 		// MaxGroupKeysPerFabric budget answers IM ResourceExhausted
 		// (0x89), matching matter.js GroupKeyManagementServer.ts:386-394.
-		return spec.Errorf(contract.StatusResourceExhausted, "core: GroupKeyManagement key sets exhausted: max=%d per fabric", limit)
+		return nil, spec.Errorf(contract.StatusResourceExhausted, "core: GroupKeyManagement key sets exhausted: max=%d per fabric", limit)
 	}
-	return nil
+	return nil, nil
 }
 
 func (g *GroupKeyManagement) handleKeySetRead(ctx context.Context, fabric datatype.FabricIndex, fields any) (any, error) {
@@ -1475,20 +1491,16 @@ func (g *GroupKeyManagement) validateKeySetID(ctx context.Context, fabric dataty
 // MaxGroupKeysPerFabric budget. Mirrors matter.js
 // GroupKeyManagementServer.createKeySetForGroupcast.
 func (g *GroupKeyManagement) createKeySetForGroupcast(ctx context.Context, fabric datatype.FabricIndex, id uint16, key []byte) error {
-	g.keySetMu.Lock()
-	if err := g.enforceKeySetBudget(ctx, fabric, id); err != nil {
-		g.keySetMu.Unlock()
-		return err
-	}
-	err := g.store.UpsertGroupKeySet(ctx, store.GroupKeySet{
+	changed, err := g.storeKeySet(ctx, store.GroupKeySet{
 		FabricIndex: fabric, GroupKeySetID: id, SecurityPolicy: store.SecurityPolicyTrustFirst,
 		EpochKey0: slices.Clone(key), EpochStart0: groupcastKeyEpochStartTime,
 	})
-	g.keySetMu.Unlock()
 	if err != nil {
-		return fmt.Errorf("core: GroupKeyManagement: create Groupcast key set: %w", err)
+		return err
 	}
-	g.dataVersion.Bump()
+	if changed {
+		g.dataVersion.Bump()
+	}
 	g.syncGroups(ctx, fabric)
 	return nil
 }
@@ -1547,11 +1559,14 @@ func (g *GroupKeyManagement) setGroupKeyMapping(ctx context.Context, fabric data
 	if err := g.checkGroupKeyMapping(ctx, fabric, groupID, keySetID); err != nil {
 		return err
 	}
+	held, listErr := g.store.ListGroupKeyMappings(ctx, fabric)
 	if err := g.store.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: fabric, GroupID: groupID, GroupKeySetID: keySetID}); err != nil {
 		return fmt.Errorf("core: GroupKeyManagement: %w", err)
 	}
 	g.markHeld(false, fabric, true)
-	g.dataVersion.Bump()
+	if listErr != nil || !slices.ContainsFunc(held, func(m store.GroupKeyMapping) bool { return m.GroupID == groupID && m.GroupKeySetID == keySetID }) {
+		g.dataVersion.Bump()
+	}
 	g.syncGroups(ctx, fabric)
 	return nil
 }
@@ -1562,6 +1577,7 @@ func (g *GroupKeyManagement) setGroupKeyMapping(ctx context.Context, fabric data
 func (g *GroupKeyManagement) removeGroupKeyMapping(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) error {
 	g.writeMu.Lock()
 	defer g.writeMu.Unlock()
+	held, listErr := g.store.ListGroupKeyMappings(ctx, fabric)
 	if err := g.store.RemoveGroupKeyMapping(ctx, fabric, groupID); err != nil {
 		return fmt.Errorf("core: GroupKeyManagement: %w", err)
 	}
@@ -1572,7 +1588,9 @@ func (g *GroupKeyManagement) removeGroupKeyMapping(ctx context.Context, fabric d
 	if rows, err := g.store.ListGroupKeyMappings(ctx, fabric); err == nil {
 		g.markHeld(false, fabric, len(rows) > 0)
 	}
-	g.dataVersion.Bump()
+	if listErr != nil || slices.ContainsFunc(held, func(m store.GroupKeyMapping) bool { return m.GroupID == groupID }) {
+		g.dataVersion.Bump()
+	}
 	g.syncGroups(ctx, fabric)
 	return nil
 }

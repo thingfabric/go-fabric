@@ -41,8 +41,8 @@ func TestICDCommandOutcomes(t *testing.T) {
 		"undefined ClientType over the last slot": {admin, icddef.CmdRegisterClient, reg(0x12, icdKey(2), nil, undefined), true, contract.StatusResourceExhausted, nil, 0},
 		"undefined ClientType, a free slot":       {admin, icddef.CmdRegisterClient, reg(0x11, icdKey(2), nil, undefined), false, contract.StatusConstraintError, nil, 0},
 		"undefined ClientType, a wrong key":       {manage, icddef.CmdRegisterClient, reg(0x10, icdKey(2), &wrong, undefined), false, contract.StatusFailure, nil, 0},
-		"update, the registration as held":        {admin, icddef.CmdRegisterClient, reg(0x10, held, nil, 0), false, 0, clients, 1},
-		"update, only the key moves":              {admin, icddef.CmdRegisterClient, reg(0x10, icdKey(2), nil, 0), false, 0, clients, 1},
+		"update, the registration as held":        {admin, icddef.CmdRegisterClient, reg(0x10, held, nil, 0), false, 0, nil, 0},
+		"update, only the key moves":              {admin, icddef.CmdRegisterClient, reg(0x10, icdKey(2), nil, 0), false, 0, nil, 1},
 		"update by Manage without a key":          {manage, icddef.CmdRegisterClient, reg(0x10, held, nil, 0), false, contract.StatusFailure, nil, 0},
 		"update by Manage with the held key":      {manage, icddef.CmdRegisterClient, reg(0x10, held, &held, 1), false, 0, clients, 1},
 		"without an accessing fabric":             {contract.WithSubject(context.Background(), contract.InternalSubject()), icddef.CmdRegisterClient, reg(0x11, held, nil, 0), false, contract.StatusUnsupportedAccess, nil, 0},
@@ -82,20 +82,22 @@ func TestICDCommandOutcomes(t *testing.T) {
 	}
 }
 
-// TestICDCounterLeavesTheDataVersion: the ICDCounter reads its new value
-// after a step, under the DataVersion it had.
-func TestICDCounterLeavesTheDataVersion(t *testing.T) {
+// TestICDCounterAdvancesTheDataVersion: a step of the ICDCounter advances the
+// DataVersion, so a read filtered by the old one gets the new value; nothing
+// is reported, the attribute has quality C.
+func TestICDCounterAdvancesTheDataVersion(t *testing.T) {
 	t.Parallel()
 	s := newICDServer(t, core.ICDManagementConfig{Store: icdStore(t), Clock: clocktest.New(icdEpoch)})
 	if err := s.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+	s.OnAttributeChange(func(_ context.Context, c contract.Change) { t.Errorf("reported %v", c.Attributes) })
 	version := s.MatterDataVersion()
 	want := s.Counter().Increment()
 	if got, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), icddef.AttrIcdCounter); got != want {
 		t.Errorf("ICDCounter %v, want %d", got, want)
 	}
-	if got := s.MatterDataVersion(); got != version {
-		t.Errorf("DataVersion moved by %d", got-version)
+	if got := s.MatterDataVersion(); got != version+1 {
+		t.Errorf("DataVersion moved by %d, want 1", got-version)
 	}
 }

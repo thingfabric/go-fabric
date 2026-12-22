@@ -1560,28 +1560,6 @@ type addTrustedRootCertificateRequest struct {
 	RootCACertificate []byte
 }
 
-// setVidVerificationStatementRequest is the server's reading of SetVIDVerificationStatement (Matter §11.18.6.14, command 0x0C).
-// The controller may supply a VendorId, a VidVerificationStatement (max 85
-// bytes), or a Vvsc (VID Verification Signed Credential, max 400 bytes).
-// All three fields are optional per the "O.a+" conformance rule.
-type setVidVerificationStatementRequest struct {
-	VendorID                 datatype.VendorID
-	VidVerificationStatement []byte // max 85 bytes
-	Vvsc                     []byte // max 400 bytes
-	// HasVendorID, HasVidVerificationStatement and HasVvsc report which
-	// optional fields the request carried — an empty statement or VVSC
-	// that is present clears the stored one.
-	HasVendorID                 bool
-	HasVidVerificationStatement bool
-	HasVvsc                     bool
-}
-
-// signVidVerificationRequest is the server's reading of SignVIDVerificationRequest (Matter §11.18.6.15, command 0x0D).
-type signVidVerificationRequest struct {
-	FabricIndex     datatype.FabricIndex
-	ClientChallenge []byte // 32 bytes
-}
-
 // MatterInvoke implements [contract.ClusterServer].
 func (o *OperationalCredentials) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	cmdName := opcredsCmdName(cmdID)
