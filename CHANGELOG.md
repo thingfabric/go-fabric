@@ -190,6 +190,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `controller`, `controller/commissioner`: a commissioning whose PASE over BLE lost the link, got no answer or ran out of its timeout fails with `commissioner.PeerCommunicationError` around a `PairRetransmissionLimitReachedError`, as over IP; the error had neither class, and a pairing report did not count the device as not reached. A wrong passcode and the caller's cancel are reported as before.
 - `controller/dcl`: an entry of an installed revocation set whose `issuer_name` is only whitespace names nobody, as in matter.js; its serials were revoked under every issuer of the authority. An entry without an `issuer_name` still counts for every issuer.
 - `client/interaction`: subscriptions that time out together, or that `Subscriptions.CloseForPeer`, `Subscriptions.Close` or `Interaction.Close` closes, close in the order they were made, and `Subscriptions.Active` lists them in it; it was random.
 - `client/peer`: a stored link-local address whose zone is an interface's index is the same address as the one discovery names by the interface's name; its attempt was ended and begun again, and the address monitor probed it as an alternate of itself. `Peer.Descriptor` names the interface. The same link-local address on two interfaces is two addresses wherever the peer compares them.
