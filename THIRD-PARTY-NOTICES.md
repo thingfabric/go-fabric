@@ -94,6 +94,7 @@ matter.js leaves a behaviour open. Derived from it:
 
 | File | Source | Copyright |
 | --- | --- | --- |
+| `ble/bluez/central_linux.go` | `src/platform/Linux/bluez/ChipDeviceScanner.cpp` | 2021-2022 Project CHIP Authors |
 | `ble/bluez/peripheral_linux.go` | `src/platform/Linux/BLEManagerImpl.cpp` | 2020-2026 Project CHIP Authors; 2018 Nest Labs, Inc |
 |  | `src/platform/Linux/bluez/BluezAdvertisement.cpp` | 2020-2023 Project CHIP Authors |
 |  | `src/platform/Linux/bluez/BluezConnection.cpp` | 2020 Project CHIP Authors |
@@ -110,6 +111,8 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `src/credentials/jcm/VendorIdVerificationClient.h` | 2025 Project CHIP Authors |
 | `cluster/alarmbase/alarmbase.go` | `src/app/clusters/alarm-base-server/AlarmBaseCluster.cpp` | 2026 Project CHIP Authors |
 |  | `src/app/clusters/alarm-base-server/Delegate.h` | 2026 Project CHIP Authors |
+| `cluster/boolcfg/boolcfg.go` | `src/app/clusters/boolean-state-configuration-server/BooleanStateConfigurationCluster.cpp` | 2023-2025 Project CHIP Authors |
+|  | `src/app/clusters/boolean-state-configuration-server/BooleanStateConfigurationCluster.h` | 2025 Project CHIP Authors |
 | `cluster/camera/avsettings.go` | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementConstants.h` | 2025 Project CHIP Authors |
 |  | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementLogic.cpp` | 2025 Project CHIP Authors |
 |  | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementLogic.h` | 2025 Project CHIP Authors |
@@ -169,6 +172,8 @@ matter.js leaves a behaviour open. Derived from it:
 | `cluster/netinfra/wifimgmt.go` | `src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.cpp` | 2024-2026 Project CHIP Authors |
 |  | `src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.h` | 2024-2026 Project CHIP Authors |
 | `cluster/sensing/ambient.go` | `src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp` | 2026 Project CHIP Authors |
+|  | `src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.h` | 2026 Project CHIP Authors |
+|  | `src/app/clusters/ambient-context-sensing-server/AmbientContextSensingDelegate.h` | 2026 Project CHIP Authors |
 | `cluster/sensing/occupancy.go` | `src/app/clusters/occupancy-sensor-server/OccupancySensingCluster.cpp` | 2025 Project CHIP Authors |
 | `cluster/spec/cameraavsettingsuserlevelmanagement/server_gen.go` | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementCluster.h` | 2025 Project CHIP Authors |
 | `cluster/spec/cameraavstreammanagement/server_gen.go` | `src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.h` | 2025 Project CHIP Authors |
@@ -177,6 +182,7 @@ matter.js leaves a behaviour open. Derived from it:
 | `cluster/spec/webrtctransportprovider/server_gen.go` | `src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h` | 2025 Project CHIP Authors |
 | `cluster/thermo/setpoints.go` | `src/app/clusters/thermostat-server/Setpoints.cpp` | 2026 Project CHIP Authors |
 |  | `src/app/clusters/thermostat-server/Setpoints.h` | 2026 Project CHIP Authors |
+| `cluster/thermo/temperaturecontrol.go` | `src/app/clusters/temperature-control-server/TemperatureControlCluster.cpp` | 2023-2026 Project CHIP Authors |
 | `cluster/threadbr/management.go` | `src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp` | 2026 Project CHIP Authors |
 | `cluster/tls/certificates.go` | `examples/all-clusters-app/all-clusters-common/src/tls-certificate-management-instance.cpp` | 2025 Matter Authors |
 |  | `src/app/clusters/tls-certificate-management-server/CertificateTableImpl.cpp` | 2025 Project CHIP Authors |
@@ -220,18 +226,29 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `examples/tv-app/tv-common/clusters/wake-on-lan/WakeOnLanManager.cpp` | 2021 Project CHIP Authors |
 |  | `examples/tv-app/tv-common/src/AppTv.cpp` | 2021-2026 Project CHIP Authors |
 |  | `src/app/clusters/application-launcher-server/CodegenIntegration.cpp` | 2021 Project CHIP Authors |
+| `im/subscription/manager.go` | `src/app/InteractionModelEngine.cpp` | 2020-2021 Project CHIP Authors |
 | `internal/aclrule/aclrule.go` | `src/lib/core/CASEAuthTag.h` | 2021-2022 Project CHIP Authors |
 |  | `src/lib/core/NodeId.h` | 2021 Project CHIP Authors |
+| `mdns/rotating_id.go` | `src/include/platform/CHIPDeviceConfig.h` | 2020 Project CHIP Authors; 2019-2020 Google LLC; 2018 Nest Labs, Inc |
+|  | `src/setup_payload/AdditionalDataPayloadGenerator.cpp` | 2021 Project CHIP Authors |
+|  | `src/setup_payload/AdditionalDataPayloadGenerator.h` | 2021 Project CHIP Authors |
 | `script/clustergen/ports_camera.go` | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementCluster.h` | 2025 Project CHIP Authors |
 |  | `src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.h` | 2025 Project CHIP Authors |
 |  | `src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-delegate.h` | 2025 Project CHIP Authors |
 |  | `src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h` | 2025 Project CHIP Authors |
+| `script/clustergen/ports_jointfabric.go` | `src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp` | 2025 Project CHIP Authors |
+|  | `src/app/server/JointFabricAdministrator.h` | 2025 Project CHIP Authors |
+|  | `src/app/server/JointFabricDatastore.h` | 2025 Project CHIP Authors |
+|  | `src/credentials/jcm/VendorIdVerificationClient.h` | 2025 Project CHIP Authors |
 | `secure/mattercert/decode.go` | `src/controller/CHIPDeviceController.cpp` | 2020-2024 Project CHIP Authors; 2013-2017 Nest Labs, Inc |
 | `secure/mattercert/verify.go` | `src/credentials/CHIPCert.cpp` | 2020-2022 Project CHIP Authors; 2019 Google LLC; 2013-2017 Nest Labs, Inc |
+| `thread/otbr/borderrouter.go` | `src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp` | 2024 Project CHIP Authors |
 | `thread/view.go` | `src/lib/support/ThreadOperationalDataset.cpp` | 2021 Project CHIP Authors |
 |  | `src/lib/support/ThreadOperationalDataset.h` | 2021 Project CHIP Authors |
+| `transport/tcp/listener.go` | `src/transport/raw/TCPConfig.h` | 2023 Project CHIP Authors |
 | `wifi/wpasupplicant/bss.go` | `src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp` | 2020-2026 Project CHIP Authors; 2019 Nest Labs, Inc; 2025 NXP |
 | `wifi/wpasupplicant/driver.go` | `src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp` | 2020-2026 Project CHIP Authors; 2019 Nest Labs, Inc; 2025 NXP |
+|  | `src/platform/Linux/WirelessDefs.h` | 2021 Project CHIP Authors |
 |  | `src/platform/Linux/WpaSupplicantClient.cpp` | 2026 Project CHIP Authors |
 
 <!-- end of the files with portions of connectedhomeip -->

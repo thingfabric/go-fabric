@@ -33,7 +33,7 @@ CONTRIBUTING.md	1afd889c48a4	0
 Makefile	f87686acb87b	0
 NOTICE	074a380a718f	0
 README.md	b0aaff9563bf	0
-THIRD-PARTY-NOTICES.md	31f364f78782	0
+THIRD-PARTY-NOTICES.md	0d4c33f7b577	0
 bdx/bdx_parity_matterjs_test.go	bdaa862e63a2	0
 bdx/body_sealed_internal_test.go	88f0785c1824	0
 bdx/designator.go	34a71e5a3f31	0
@@ -78,7 +78,7 @@ binding/must_new_internal_test.go	29ad2f578850	0
 binding/reason.go	ae98d0749299	0
 binding/release_test.go	d4b6a3c61e68	0
 binding/resolve.go	a3230b8cf572	0
-ble/bluez/NOTICE	7ec3ba92c5d1	0
+ble/bluez/NOTICE	2bc3011995d7	0
 ble/bluez/README.md	cd9e977823fd	0
 ble/bluez/THIRD-PARTY-NOTICES.md	497bf51a8890	0
 ble/bluez/bus_linux.go	345643db0fbb	0
@@ -103,7 +103,7 @@ ble/bluez/peripheral_other.go	eb82b2033563	0
 ble/bluez/peripheral_release_linux_test.go	5c011cd6a1e3	0
 ble/bluez/platform_test.go	e1aa1afbf961	0
 ble/bluez/radios.go	553ba9de32c5	0
-ble/esphome/NOTICE	31b5ed74ea40	0
+ble/esphome/NOTICE	813b751bbf5e	0
 ble/esphome/THIRD-PARTY-NOTICES.md	bf1ca2235aec	0
 ble/esphome/adv.go	6fc263f88935	0
 ble/esphome/api.go	1345cfbd42f6	0
@@ -5737,7 +5737,7 @@ script/clustergen/testdata/pumpconfigurationandcontrol_test.go.golden	601aba139f
 script/clustergen/testdata/rvcrunmode.go.golden	aaea0d8ec3b0	0
 script/clustergen/testdata/rvcrunmode_server.go.golden	f20efcc72bdc	0
 script/clustergen/testdata/rvcrunmode_test.go.golden	5203ca71b73a	0
-script/coverfloor/floors.go	c6d684ae55f2	0
+script/coverfloor/floors.go	3ab491a1863f	0
 script/coverfloor/main.go	1f11d999977e	0
 script/coverfloor/main_test.go	68707224624a	0
 script/dclsnapshot/main.go	5a2cb133b32a	0
@@ -5783,8 +5783,8 @@ script/headercheck/carried.tsv	66dc005daf87	0
 script/headercheck/chip.tsv	9d76d8e59b3c	0
 script/headercheck/compared.go	0cb8811d6193	0
 script/headercheck/compared_test.go	0a25c6f50a2f	0
-script/headercheck/decided.tsv	0e7efee1aad9	0
-script/headercheck/exempt.tsv	479eebacca68	0
+script/headercheck/decided.tsv	bcafee3d6704	0
+script/headercheck/exempt.tsv	4c27e9088b34	0
 script/headercheck/fileheader/annotated.go	8fc32f2939d1	0
 script/headercheck/fileheader/class.go	b2defae59ced	0
 script/headercheck/fileheader/comments.go	f2b00d673e6b	0
@@ -5800,13 +5800,13 @@ script/headercheck/fileheader/select.go	74235123a3c9	0
 script/headercheck/fileheader/statements.go	fd3ccf74eb8c	0
 script/headercheck/fileheader/wording.go	851ad8f9b55a	0
 script/headercheck/fileheader/works.go	302a8a057097	0
-script/headercheck/headercheck_test.go	4687380c3bab	0
+script/headercheck/headercheck_test.go	13b7366e01c3	0
 script/headercheck/judging.tsv	13d769ea84c2	0
 script/headercheck/ledger.go	d385f0e86e27	0
 script/headercheck/ledger_test.go	b5c63fa33a96	0
 script/headercheck/licences.tsv	a6c9d9bc130e	0
 script/headercheck/main.go	7c03c4319e76	0
-script/headercheck/overlap.go	50757bd763b9	0
+script/headercheck/overlap.go	c9ad9a2676ad	0
 script/headercheck/pairs.go	4fc87936d740	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	ca6518a09e9d	0
@@ -5820,7 +5820,7 @@ script/headercheck/structure/render.go	f280aef689ec	0
 script/headercheck/structure/structure.go	996949a05762	0
 script/headercheck/structure/structure_test.go	7113dc09b423	0
 script/headercheck/structure/token.go	b9f6bb63982e	0
-script/headercheck/unchecked.tsv	c7b49decfbf0	0
+script/headercheck/unchecked.tsv	3f004eaf92c9	0
 script/headercheck/worded.tsv	49fae2a3ebd4	0
 script/headercheck/works.tsv	7591a6a95af1	0
 script/levelgen/leveltable/doc.go	c10027c7b0a2	0

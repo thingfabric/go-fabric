@@ -74,8 +74,12 @@ connectedhomeip	src/app/clusters/air-quality-server/tests/TestAirQualityCluster.
 connectedhomeip	src/app/clusters/alarm-base-server/AlarmBaseCluster.cpp	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/alarm-base-server/Delegate.h	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp	2026 Project CHIP Authors
+connectedhomeip	src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.h	2026 Project CHIP Authors
+connectedhomeip	src/app/clusters/ambient-context-sensing-server/AmbientContextSensingDelegate.h	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/ambient-context-sensing-server/tests/TestAmbientContextSensingCluster.cpp	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/application-launcher-server/CodegenIntegration.cpp	2021 Project CHIP Authors
+connectedhomeip	src/app/clusters/boolean-state-configuration-server/BooleanStateConfigurationCluster.cpp	2023-2025 Project CHIP Authors
+connectedhomeip	src/app/clusters/boolean-state-configuration-server/BooleanStateConfigurationCluster.h	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementCluster.h	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementConstants.h	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementLogic.cpp	2025 Project CHIP Authors
@@ -120,6 +124,7 @@ connectedhomeip	src/app/clusters/push-av-stream-transport-server/push-av-stream-
 connectedhomeip	src/app/clusters/push-av-stream-transport-server/tests/TestPushAVStreamTransportCluster.cpp	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/push-av-stream-transport-server/tests/TestURLParsing.cpp	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/resource-monitoring-server/ResourceMonitoringCluster.cpp	2023-2025 Project CHIP Authors
+connectedhomeip	src/app/clusters/temperature-control-server/TemperatureControlCluster.cpp	2023-2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/temperature-measurement-server/TemperatureMeasurementCluster.cpp	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/thermostat-server/Setpoints.cpp	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/thermostat-server/Setpoints.h	2026 Project CHIP Authors
@@ -151,6 +156,7 @@ connectedhomeip	src/app/clusters/zone-management-server/tests/TestZonePolygon.cp
 connectedhomeip	src/app/server/DefaultTermsAndConditionsProvider.cpp	2024 Project CHIP Authors
 connectedhomeip	src/app/server/JointFabricAdministrator.h	2025 Project CHIP Authors
 connectedhomeip	src/app/server/JointFabricDatastore.cpp	2025 Project CHIP Authors
+connectedhomeip	src/app/server/JointFabricDatastore.h	2025 Project CHIP Authors
 connectedhomeip	src/app/server/tests/TestJointFabricDatastore.cpp	none
 connectedhomeip	src/app/tests/TestCommandInteraction.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/tests/TestReadInteraction.cpp	2021 Project CHIP Authors
@@ -173,21 +179,28 @@ connectedhomeip	src/credentials/tests/jcm/TestVendorIdVerificationClient.cpp	202
 connectedhomeip	src/crypto/OperationalKeystore.h	2022 Project CHIP Authors
 connectedhomeip	src/crypto/tests/TestChipCryptoPAL.cpp	2020-2023 Project CHIP Authors
 connectedhomeip	src/crypto/tests/TestPersistentStorageOpKeyStore.cpp	2022 Project CHIP Authors
+connectedhomeip	src/include/platform/CHIPDeviceConfig.h	2020 Project CHIP Authors; 2019-2020 Google LLC; 2018 Nest Labs, Inc
 connectedhomeip	src/lib/core/CASEAuthTag.h	2021-2022 Project CHIP Authors
 connectedhomeip	src/lib/core/NodeId.h	2021 Project CHIP Authors
 connectedhomeip	src/lib/support/ThreadOperationalDataset.cpp	2021 Project CHIP Authors
 connectedhomeip	src/lib/support/ThreadOperationalDataset.h	2021 Project CHIP Authors
 connectedhomeip	src/platform/Linux/BLEManagerImpl.cpp	2020-2026 Project CHIP Authors; 2018 Nest Labs, Inc
 connectedhomeip	src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp	2020-2026 Project CHIP Authors; 2019 Nest Labs, Inc; 2025 NXP
+connectedhomeip	src/platform/Linux/WirelessDefs.h	2021 Project CHIP Authors
 connectedhomeip	src/platform/Linux/WpaSupplicantClient.cpp	2026 Project CHIP Authors
 connectedhomeip	src/platform/Linux/bluez/BluezAdvertisement.cpp	2020-2023 Project CHIP Authors
 connectedhomeip	src/platform/Linux/bluez/BluezConnection.cpp	2020 Project CHIP Authors
 connectedhomeip	src/platform/Linux/bluez/BluezEndpoint.cpp	2020-2022 Project CHIP Authors; 2016-2019 The OpenThread Authors (BSD-3-Clause)
+connectedhomeip	src/platform/Linux/bluez/ChipDeviceScanner.cpp	2021-2022 Project CHIP Authors
 connectedhomeip	src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp	2021 Project CHIP Authors
 connectedhomeip	src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.h	2021 Project CHIP Authors
+connectedhomeip	src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp	2024 Project CHIP Authors
 connectedhomeip	src/protocols/secure_channel/tests/TestCASESession.cpp	2021 Project CHIP Authors
+connectedhomeip	src/setup_payload/AdditionalDataPayloadGenerator.cpp	2021 Project CHIP Authors
+connectedhomeip	src/setup_payload/AdditionalDataPayloadGenerator.h	2021 Project CHIP Authors
 connectedhomeip	src/setup_payload/tests/TestAdditionalDataPayload.cpp	2021-2022 Project CHIP Authors
 connectedhomeip	src/transport/SessionManager.cpp	2020-2021 Project CHIP Authors; 2013-2017 Nest Labs, Inc
+connectedhomeip	src/transport/raw/TCPConfig.h	2023 Project CHIP Authors
 connectedhomeip	src/transport/tests/TestCryptoContext.cpp	2022 Project CHIP Authors
 connectedhomeip	src/transport/tests/TestSessionManagerDispatch.cpp	2020-2021 Project CHIP Authors
 matterjs-server	*	2025-2026 Open Home Foundation

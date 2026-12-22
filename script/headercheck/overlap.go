@@ -454,6 +454,11 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 	if err != nil {
 		return err
 	}
+	if mode.writes() {
+		if m.exempt, err = dropExempt(w, root, m); err != nil {
+			return err
+		}
+	}
 	noted := func(r *run) bool { return isNote(r.file) && m.tree.Mentions(r.file, r.from.source) }
 	findings := slices.Concat(m.findings, judge(m.found, m.exempt, m.settled, noted), checkList(list, m.found),
 		checkPlaces(list, m.found, m.tree, m.heads), stale, checkCompared(m.tree, m.heads), held, rates, record)
@@ -464,6 +469,42 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 		return fmt.Errorf("%d findings: write the comment in own words and cite the source; %s and overlap.go state the rules", len(findings), snapshotFile)
 	}
 	return nil
+}
+
+// needed reports whether a run needs an exemption: its file does not name the
+// source, or only another file of it.
+func needed(r *run) bool { return (!r.named || r.quoted) && r.size != shortWords }
+
+// dropExempt takes the rows out of [exemptFile] that no run needs any more,
+// and returns the others: a file that got an attribution needs none.
+func dropExempt(w *bytes.Buffer, root string, m *measurement) ([]exemption, error) {
+	used := map[exemption]bool{}
+	for _, e := range m.settled {
+		used[e] = true
+	}
+	for i := range m.found {
+		if r := &m.found[i]; needed(r) {
+			used[r.exemption()] = true
+		}
+	}
+	gone := func(e exemption) bool { return e.source != specSource && !used[e] }
+	if !slices.ContainsFunc(m.exempt, gone) {
+		return m.exempt, nil
+	}
+	name := filepath.Join(root, filepath.FromSlash(exemptFile))
+	raw, err := os.ReadFile(name) //nolint:gosec // G304: a file of the checkout
+	if err != nil {
+		return nil, err
+	}
+	lines := slices.DeleteFunc(strings.Split(string(raw), "\n"), func(l string) bool {
+		cols := strings.Split(l, "\t")
+		if len(cols) != 5 || strings.HasPrefix(l, "#") || !gone(exemption{cols[0], cols[1], cols[2], cols[3]}) {
+			return false
+		}
+		fmt.Fprintf(w, "exempt.tsv: the row of %s for %s %s is not needed any more and dropped\n", cols[0], cols[1], cols[2])
+		return true
+	})
+	return slices.DeleteFunc(m.exempt, gone), writeFile(name, strings.Join(lines, "\n"))
 }
 
 // runUpstream measures the module against the commit rev of every clone, the
@@ -730,7 +771,7 @@ func judge(found []run, exempt, settled []exemption, noted func(*run) bool) []st
 	}
 	for i := range found {
 		r := &found[i]
-		if r.named && !r.quoted || r.size == shortWords || noted(r) {
+		if !needed(r) || noted(r) {
 			continue
 		}
 		if e := r.exemption(); slices.Contains(exempt, e) {
