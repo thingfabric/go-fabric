@@ -23,7 +23,7 @@ import (
 // a comment to write in own words; one that has to be taken (a file
 // renamed, a source that adopted the words at a pin lift) is an edit here
 // and in overlap.json with its reason in the commit.
-const headercheckRunsRatchet = 0
+const headercheckRunsRatchet = 1067
 
 func TestHeadercheckRunsOnRatchet(t *testing.T) {
 	t.Parallel()
@@ -305,8 +305,9 @@ func TestSourceComments(t *testing.T) {
 		{"x.ts", "/** One\n * two */\nf(); // three\n// four\n// five\ng();\n/* six */\n", []string{"one two", "three", "four five", "six"}},
 		{"x.py", "# one\n# two\nf()  # three\n", []string{"one two", "three"}},
 	} {
-		var got []string
-		for _, c := range sourceComments(tc.name, tc.src) {
+		comments := sourceComments(tc.name, tc.src)
+		got := make([]string, 0, len(comments))
+		for _, c := range comments {
 			got = append(got, strings.Join(words(c), " "))
 		}
 		if !slices.Equal(got, tc.want) {

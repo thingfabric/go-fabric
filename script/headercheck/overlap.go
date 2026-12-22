@@ -4,10 +4,10 @@
 package main
 
 import (
+	"bytes"
 	"cmp"
 	"fmt"
 	"hash/maphash"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -246,7 +246,7 @@ type clones [fileheader.SourceCount]string
 // runOverlap measures the module below root. With update it lowers the
 // committed snapshot to the measurement; without, a snapshot that is not
 // the measurement is a finding.
-func runOverlap(w io.Writer, root string, dirs clones, update bool) error {
+func runOverlap(w *bytes.Buffer, root string, dirs clones, update bool) error {
 	exempt, err := readExempt(filepath.Join(root, filepath.FromSlash(exemptFile)))
 	if err != nil {
 		return err

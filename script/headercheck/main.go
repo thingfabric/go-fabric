@@ -39,10 +39,10 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -62,13 +62,15 @@ func main() {
 		server  = flag.String("server", "../matterjs-server", "matterjs-server clone")
 	)
 	flag.Parse()
+	var out bytes.Buffer
 	var err error
 	if *overlap {
 		dirs := clones{fileheader.MatterJS: *matter, fileheader.CHIP: *chip, fileheader.MatterJSServer: *server}
-		err = runOverlap(os.Stdout, *root, dirs, *update)
+		err = runOverlap(&out, *root, dirs, *update)
 	} else {
-		err = runHeaders(os.Stdout, *root, *dry)
+		err = runHeaders(&out, *root, *dry)
 	}
+	_, _ = out.WriteTo(os.Stdout)
 	switch {
 	case errors.Is(err, errEnv):
 		fmt.Fprintln(os.Stderr, "headercheck:", err)
@@ -95,7 +97,7 @@ func trackedFiles(root string) ([]string, error) {
 }
 
 // runHeaders rewrites the copyright lines of the tracked files below root.
-func runHeaders(w io.Writer, root string, dry bool) error {
+func runHeaders(w *bytes.Buffer, root string, dry bool) error {
 	tracked, err := trackedFiles(root)
 	if err != nil {
 		return err
