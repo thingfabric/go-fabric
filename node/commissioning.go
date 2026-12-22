@@ -176,7 +176,7 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 			// own window with the configured credentials comes back, as at
 			// start. After the observer saw the close, so the host sees
 			// close, then open.
-			h.reopenIfDecommissioned(ctx, st) //nolint:contextcheck // as above
+			h.reopenIfDecommissioned(ctx, st, window.Snapshot().CloseReason == bridge.WindowClosedFailedAttempts) //nolint:contextcheck // as above
 		}
 	})
 	return nil
@@ -612,8 +612,9 @@ func (h *commissioningHost) setAcceptor(p *bridge.PerExchangePaseProvider) {
 // gone and no window is open (a rolled-back first commissioning leaves the
 // node's own window open, which keeps its timer). With
 // [Commissioning].WindowOnDemand it opens nothing: the window is the
-// host's to open.
-func (h *commissioningHost) reopenIfDecommissioned(ctx context.Context, st store.Fabrics) {
+// host's to open. afterAttemptCap: the window it follows closed at the
+// failed-attempt limit, whose lockout the reopened one does not lift.
+func (h *commissioningHost) reopenIfDecommissioned(ctx context.Context, st store.Fabrics, afterAttemptCap bool) {
 	if h.onDemand {
 		return
 	}
@@ -624,7 +625,11 @@ func (h *commissioningHost) reopenIfDecommissioned(ctx context.Context, st store
 	if recs, err := st.ListFabrics(ctx); err != nil || len(recs) > 0 {
 		return
 	}
-	if err := win.OpenOwnWindow(ctx, 0); err != nil {
+	open := func() error { return win.OpenOwnWindow(ctx, 0) }
+	if afterAttemptCap {
+		open = func() error { return bridgeseam.Of(h.br).ReopenOwnWindow(ctx) }
+	}
+	if err := open(); err != nil {
 		h.logger.WarnContext(ctx, "commissioning.own_window", slog.Any("err", err))
 	}
 }

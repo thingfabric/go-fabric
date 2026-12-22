@@ -181,6 +181,9 @@ type CommissioningWindow struct {
 	// ([core.OpenWindowParams].JointFabric), advertised CM=3.
 	jointFabric bool
 
+	// openedLast is generation as the last deliberate open left it
+	// ([CommissioningWindow.lastOpened]).
+	openedLast uint64
 	// closeTimer fires when the window expires so the bridge auto-
 	// reverts to "no PASE acceptor". Cancelled when RevokeWindow
 	// closes the window early.
@@ -679,7 +682,15 @@ func (w *CommissioningWindow) blockedLocked() error {
 // packages/node/src/behavior/system/commissioning/CommissioningServer.ts
 // enterCommissionableMode.
 func (w *CommissioningWindow) OpenOwnWindow(ctx context.Context, timeout time.Duration) error {
-	return w.openOwnWindow(ctx, timeout, nil)
+	return w.openOwnWindow(ctx, timeout, false, nil)
+}
+
+// lastOpened is the generation of the window opened last, the ones the
+// node brought back by itself after the attempt cap left out; 0 for none.
+func (w *CommissioningWindow) lastOpened() uint64 {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	return w.openedLast
 }
 
 // openOwnWindow is [CommissioningWindow.OpenOwnWindow] that hands opened,
@@ -687,8 +698,10 @@ func (w *CommissioningWindow) OpenOwnWindow(ctx context.Context, timeout time.Du
 // window opens: whoever reads that generation from the window afterwards
 // finds what opened recorded for it. The node binds a basic window's
 // credentials to its window with it (internal/bridgeseam). opened takes no
-// lock and calls nothing of the window.
-func (w *CommissioningWindow) openOwnWindow(ctx context.Context, timeout time.Duration, opened func(generation uint64)) error {
+// lock and calls nothing of the window. keepLockout: the node brings its
+// window back after the attempt cap closed another one, which leaves the
+// lockout of those attempts in force.
+func (w *CommissioningWindow) openOwnWindow(ctx context.Context, timeout time.Duration, keepLockout bool, opened func(generation uint64)) error {
 	if err := w.openRefusedEarly(); err != nil {
 		return err
 	}
@@ -727,6 +740,9 @@ func (w *CommissioningWindow) openOwnWindow(ctx context.Context, timeout time.Du
 	w.open = true
 	w.own = true
 	w.generation++
+	if !keepLockout {
+		w.openedLast = w.generation
+	}
 	if opened != nil {
 		opened(w.generation)
 	}
@@ -956,6 +972,7 @@ func (w *CommissioningWindow) openWindow(ctx context.Context, params core.OpenWi
 	}
 	w.open = true
 	w.generation++
+	w.openedLast = w.generation
 	w.discriminator = params.Discriminator
 	w.durationSec = params.CommissioningTimeoutSeconds
 	w.openedAt = w.clock.Load().Now()

@@ -132,3 +132,86 @@ func TestAttemptCapLeavesTheWindowOpenedSince(t *testing.T) {
 		t.Errorf("window %+v, want the one opened since, %d, open", st, second)
 	}
 }
+
+// reachCap records the failed attempts that engage the lockout.
+func reachCap(t *testing.T, b *Bridge) {
+	t.Helper()
+	for range paseMaxErrors {
+		b.recordFailedAttempt(t.Context(), attemptPASEPairing)
+	}
+}
+
+// TestLockoutKeptByTheCapsCloseOnly: the acceptors attached because the cap
+// closed the window — by its restore, or for the node's own window coming
+// back — leave the lockout in force. A window opened by somebody, while
+// that close is still handled or after a close that panicked, lifts it.
+func TestLockoutKeptByTheCapsCloseOnly(t *testing.T) {
+	t.Parallel()
+	acceptor := func(HandshakeKey) PaseHandler { return noopPaseHandler{} }
+	t.Run("restore and reopen", func(t *testing.T) {
+		t.Parallel()
+		b := newUnstartedBridge(t)
+		w := openedWindow(t, b)
+		w.setRestoreOf(w.Snapshot().Generation, func() { b.AttachPaseHandlerProvider(acceptor) })
+		stop := w.OnTransition(func() {
+			if !w.isOpen() {
+				if err := w.openOwnWindow(t.Context(), 0, true, nil); err != nil {
+					t.Error(err)
+				}
+				b.AttachPaseHandlerProvider(acceptor)
+			}
+		})
+		reachCap(t, b)
+		stop()
+		if !w.IsOwnWindow() || !b.paseLockedOut() || b.gate.lockoutStreak() != 1 {
+			t.Fatalf("own window %v, locked out %v, streak %d; want the window back and the lockout kept", w.IsOwnWindow(), b.paseLockedOut(), b.gate.lockoutStreak())
+		}
+		if err := w.OpenOwnWindow(t.Context(), 0); err != nil {
+			t.Fatal(err)
+		}
+		if b.paseLockedOut() || b.gate.lockoutStreak() != 0 {
+			t.Error("a window opened after the lockout left it in force")
+		}
+	})
+	t.Run("another open during the close", func(t *testing.T) {
+		t.Parallel()
+		b := newUnstartedBridge(t)
+		w := openedWindow(t, b)
+		closing, opened := make(chan struct{}), make(chan struct{})
+		w.setRestoreOf(w.Snapshot().Generation, func() {
+			close(closing)
+			<-opened
+			b.AttachPaseHandlerProvider(acceptor)
+		})
+		go func() {
+			defer close(opened)
+			<-closing
+			if err := w.OpenWindow(t.Context(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180}); err != nil {
+				t.Error(err)
+			}
+			b.AttachPaseHandlerProvider(acceptor)
+		}()
+		reachCap(t, b)
+		if !w.isOpen() || b.paseLockedOut() {
+			t.Errorf("window open %v, locked out %v; want the operator's window open and PASE free", w.isOpen(), b.paseLockedOut())
+		}
+	})
+	t.Run("close that panics", func(t *testing.T) {
+		t.Parallel()
+		b := newUnstartedBridge(t)
+		w := openedWindow(t, b)
+		w.setRestoreOf(w.Snapshot().Generation, func() { panic("restore") })
+		func() {
+			defer func() { _ = recover() }()
+			reachCap(t, b)
+		}()
+		if !b.paseLockedOut() {
+			t.Error("the panicking close lifted the lockout")
+		}
+		openAdmin(t, w)
+		b.AttachPaseHandlerProvider(acceptor)
+		if b.paseLockedOut() {
+			t.Error("the window opened after a panicking close is locked out")
+		}
+	})
+}

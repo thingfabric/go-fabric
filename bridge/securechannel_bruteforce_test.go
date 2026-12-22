@@ -255,9 +255,7 @@ func TestBridge_PaseLockedOutAtCap(t *testing.T) {
 // never exercise the self-unlock. This one registers the production-shape
 // restore closure via setRestoreOf.
 //
-// Bite check: dropping the preserveLockoutOnReset guard in
-// resetPaseFailures (or the Store(true) around RevokeWindow in
-// recordFailedAttempt) makes the restore closure clear the lockout, so
+// Bite check: dropping the paseLockoutCloses guard in clearLockout makes the restore closure clear the lockout, so
 // paseLockedOut() is false right after the cap and this test fails.
 func TestBridge_PaseLockout_SurvivesInternalRestore(t *testing.T) {
 	t.Parallel()

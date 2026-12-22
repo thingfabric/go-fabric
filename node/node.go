@@ -1121,7 +1121,7 @@ func (n *Node) reopenUnlessStopping() {
 	if n.stopping {
 		return
 	}
-	n.window.reopenIfDecommissioned(n.windowLife, n.st)
+	n.window.reopenIfDecommissioned(n.windowLife, n.st, false)
 }
 
 // stopBegan reports whether a Stop began: the keepers' gate (stopping),
@@ -2138,7 +2138,7 @@ func (n *Node) SetCommissioningBlocked(ctx context.Context, err error) {
 	// Lock-free: a host may call this from a callback that runs inside
 	// Start or Stop, which hold the lifecycle slot (a Snapshotter, say).
 	if n.started.Load() && n.window != nil && n.st != nil {
-		n.window.reopenIfDecommissioned(ctx, n.st)
+		n.window.reopenIfDecommissioned(ctx, n.st, false)
 	}
 }
 
