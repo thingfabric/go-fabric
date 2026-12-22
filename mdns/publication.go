@@ -13,6 +13,7 @@ import (
 	"github.com/miekg/dns"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/ordered"
 )
 
 // The publication path: what peers on an interface may cache, and the one
@@ -48,36 +49,38 @@ const (
 	goodbyeRetryMax = time.Minute
 )
 
-// reach is how far a send reached — the combined result of matter.js's
+// Reach is how far a send reached — the combined result of matter.js's
 // MdnsSocket.send (packages/general/src/net/dns-sd/MdnsSocket.ts:121-147 at
 // effbe2151).
-type reach int
+type Reach string
+
+// The reaches.
 
 const (
-	// reachNone: no address family was usable — the interface has no
+	// ReachNone: no address family was usable — the interface has no
 	// address of a family a socket is bound for; nothing was tried.
-	reachNone reach = iota
-	// reachFailed: every family it was tried on refused it, or it could
+	ReachNone Reach = "none"
+	// ReachFailed: every family it was tried on refused it, or it could
 	// not be encoded (matter.js's rejected send).
-	reachFailed
-	// reachSome: it left on some of the interface's address families.
-	reachSome
-	// reachAll: it left on every address family it was sent on.
-	reachAll
+	ReachFailed Reach = "failed"
+	// ReachSome: it left on some of the interface's address families.
+	ReachSome Reach = "some"
+	// ReachAll: it left on every address family it was sent on.
+	ReachAll Reach = "all"
 )
 
 // reachOf is the reach of a send tried on tried families, ok of which
 // took it.
-func reachOf(tried, ok int) reach {
+func reachOf(tried, ok int) Reach {
 	switch {
 	case tried == 0:
-		return reachNone
+		return ReachNone
 	case ok == 0:
-		return reachFailed
+		return ReachFailed
 	case ok < tried:
-		return reachSome
+		return ReachSome
 	default:
-		return reachAll
+		return ReachAll
 	}
 }
 
@@ -86,25 +89,25 @@ func reachOf(tried, ok int) reach {
 // not makes some — a message that reached some families counts as
 // reaching each of its records (InterfaceResponder.ts:734-737 at
 // effbe2151); and failed beside none is failed, a message no peer got.
-func (a reach) combine(b reach) reach {
+func (a Reach) combine(b Reach) Reach {
 	switch {
 	case a == b:
 		return a
-	case a >= reachSome || b >= reachSome:
-		return reachSome
+	case a.left() || b.left():
+		return ReachSome
 	default:
-		return reachFailed
+		return ReachFailed
 	}
 }
+
+// left reports whether the message left on an address family.
+func (a Reach) left() bool { return a == ReachSome || a == ReachAll }
 
 // peerEntry is one record peers on an interface may cache.
 type peerEntry struct {
 	rr dns.RR
 	// until is when the record's TTL ends in the peers' caches.
 	until time.Time
-	// seq orders the entries as first noted: matter.js's peer cache is a
-	// Map, which keeps a key's position when its value is replaced.
-	seq uint64
 	// lastMulticast is when a multicast last carried the record as an
 	// answer to a query or as its goodbye, zero when none did;
 	// lastIsGoodbye says it was the goodbye (InterfaceResponder.ts
@@ -117,18 +120,17 @@ type peerEntry struct {
 // InterfaceResponder state that outlives a record rebuild: what peers may
 // cache there, and the goodbye retry.
 type linkState struct {
-	peers map[string]peerEntry
-	seq   uint64
+	// peers is by recordIdentity, in the order the records were first noted.
+	peers ordered.Map[string, peerEntry]
 	// retry is the pending goodbye retry, nil while none is needed.
 	retry *goodbyeRetry
 	// deferred are the records the one-second rule held back, by
-	// recordIdentity (hold.go); deferredTimer sends them when the
-	// earliest is due, deferredGen tells a fired timer from the current
-	// one, deferSeq orders them as first deferred (matter.js's Map).
-	deferred      map[string]*deferral
+	// recordIdentity, in the order they were first deferred (hold.go);
+	// deferredTimer sends them when the earliest is due, deferredGen tells
+	// a fired timer from the current one.
+	deferred      ordered.Map[string, *deferral]
 	deferredTimer clock.Timer
 	deferredGen   uint64
-	deferSeq      uint64
 	// usedAt is when the interface last answered or published: its state
 	// goes only after recordCacheLifetime unused (InterfaceResponder.ts
 	// #usedAt, :100, :142-160 at effbe2151).
@@ -156,7 +158,7 @@ type goodbyeRetry struct {
 func (r *Responder) linkStateLocked(ifIndex int) *linkState {
 	st, ok := r.linkStates[ifIndex]
 	if !ok {
-		st = &linkState{peers: map[string]peerEntry{}, usedAt: r.clock.Load().Now()}
+		st = &linkState{usedAt: r.clock.Load().Now()}
 		r.linkStates[ifIndex] = st
 	}
 	return st
@@ -171,8 +173,8 @@ func (r *Responder) linkStateLocked(ifIndex int) *linkState {
 // records in answered — the answers to a query — count as the record's
 // last multicast; announcements and additional records do not. Caller
 // holds r.mu.
-func (r *Responder) noteSentLocked(ifIndex int, msgs []*dns.Msg, rc reach, now time.Time, multicast bool, answered []dns.RR) {
-	if rc == reachNone || rc == reachFailed {
+func (r *Responder) noteSentLocked(ifIndex int, msgs []*dns.Msg, rc Reach, now time.Time, multicast bool, answered []dns.RR) {
+	if !rc.left() {
 		return
 	}
 	answeredKeys := make(map[string]bool, len(answered))
@@ -185,23 +187,19 @@ func (r *Responder) noteSentLocked(ifIndex int, msgs []*dns.Msg, rc reach, now t
 			for _, rr := range section {
 				key := recordIdentity(rr)
 				ttl := rr.Header().Ttl
-				p, ok := st.peers[key]
-				if ttl == 0 && rc == reachSome {
+				p, ok := st.peers.Get(key)
+				if ttl == 0 && rc == ReachSome {
 					if ok {
 						p.lastMulticast, p.lastIsGoodbye = now, true
-						st.peers[key] = p
+						st.peers.Set(key, p)
 					}
 					continue
-				}
-				if !ok {
-					st.seq++
-					p.seq = st.seq
 				}
 				p.rr, p.until = rr, now.Add(time.Duration(ttl)*time.Second)
 				if multicast && (ttl == 0 || answeredKeys[key]) {
 					p.lastMulticast, p.lastIsGoodbye = now, ttl == 0
 				}
-				st.peers[key] = p
+				st.peers.Set(key, p)
 			}
 		}
 	}
@@ -212,16 +210,11 @@ func (r *Responder) noteSentLocked(ifIndex int, msgs []*dns.Msg, rc reach, now t
 // on a unique type whose set lr leaves empty (InterfaceResponder.ts
 // #goodbyesFor, :497-510 at effbe2151). Caller holds r.mu.
 func (r *Responder) goodbyesLocked(st *linkState, lr *linkRecords, now time.Time) []dns.RR {
-	keys := make([]string, 0, len(st.peers))
-	for key, p := range st.peers {
-		if p.until.After(now) && lr.byKey[key] == nil {
-			keys = append(keys, key)
+	var out []dns.RR
+	for key, p := range st.peers.All() {
+		if !p.until.After(now) || lr.byKey[key] != nil {
+			continue
 		}
-	}
-	slices.SortFunc(keys, func(a, b string) int { return cmp.Compare(st.peers[a].seq, st.peers[b].seq) })
-	out := make([]dns.RR, 0, len(keys))
-	for _, key := range keys {
-		p := st.peers[key]
 		g := dns.Copy(p.rr)
 		g.Header().Ttl = 0
 		g.Header().Class &^= classCacheFlush
@@ -392,12 +385,12 @@ func (r *Responder) knownLinksLocked(ls []link) []link {
 func (r *Responder) pruneLinkStatesLocked() {
 	now := r.clock.Load().Now()
 	for i, st := range r.linkStates {
-		for key, p := range st.peers {
+		for key, p := range st.peers.All() {
 			if !p.until.After(now) && (p.lastMulticast.IsZero() || now.Sub(p.lastMulticast) >= multicastInterval) {
-				delete(st.peers, key)
+				st.peers.Delete(key)
 			}
 		}
-		if len(st.peers) == 0 && len(st.deferred) == 0 && (st.retry == nil || !st.retry.waiting) &&
+		if st.peers.Len() == 0 && st.deferred.Len() == 0 && (st.retry == nil || !st.retry.waiting) &&
 			now.Sub(st.usedAt) > recordCacheLifetime {
 			r.stopGoodbyeRetryLocked(st)
 			delete(r.linkStates, i)

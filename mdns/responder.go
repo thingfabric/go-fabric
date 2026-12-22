@@ -180,10 +180,10 @@ type wire interface {
 	// multicast sends pkt to the mDNS groups on the interface, on the
 	// families it has an address of, and reports how far it reached with
 	// the failure of a family that refused it.
-	multicast(pkt []byte, l link) (reach, error)
+	multicast(pkt []byte, l link) (Reach, error)
 	// unicast sends pkt to dst through the interface and reports whether
 	// it left.
-	unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (reach, error)
+	unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (Reach, error)
 }
 
 // link is one interface of a listing: its index and name, the addresses

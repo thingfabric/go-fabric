@@ -345,11 +345,11 @@ func (s *sockets) linkOf(ifi net.Interface) link {
 // reach (packages/general/src/net/dns-sd/MdnsSocket.ts:121-147 at
 // effbe2151): none when no family was usable, failed when every family it
 // tried refused it, with the refusals joined.
-func (s *sockets) multicast(pkt []byte, l link) (reach, error) {
+func (s *sockets) multicast(pkt []byte, l link) (Reach, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if s.closed {
-		return reachNone, nil
+		return ReachNone, nil
 	}
 	tried, ok := 0, 0
 	var errs []error
@@ -379,14 +379,14 @@ func (s *sockets) multicast(pkt []byte, l link) (reach, error) {
 // than 5353) is not recognised and gets no answer in that section's
 // legacy shape — a query of its without the QU bit is answered by
 // multicast like any other.
-func (s *sockets) unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (reach, error) {
+func (s *sockets) unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (Reach, error) {
 	if dst == nil {
-		return reachNone, nil
+		return ReachNone, nil
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if s.closed {
-		return reachNone, nil
+		return ReachNone, nil
 	}
 	var err error
 	switch {
@@ -395,12 +395,12 @@ func (s *sockets) unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (reach, err
 	case dst.IP.To4() == nil && s.pc6 != nil:
 		err = s.iface.unicast6(s.pc6, pkt, ifIndex, dst)
 	default:
-		return reachNone, nil
+		return ReachNone, nil
 	}
 	if err != nil {
-		return reachFailed, fmt.Errorf("to %s: %w", dst, err)
+		return ReachFailed, fmt.Errorf("to %s: %w", dst, err)
 	}
-	return reachAll, nil
+	return ReachAll, nil
 }
 
 func isTimeout(err error) bool {

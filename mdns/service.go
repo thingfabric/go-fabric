@@ -527,37 +527,15 @@ func BuildOperationalService(cfg OperationalServiceConfig) Service {
 	if cfg.TCPServer {
 		tcpFlag |= 1 << 2
 	}
-	sat := cfg.SessionActiveThreshold
-	if sat == 0 {
-		sat = defaultSessionActiveThreshold
-	}
 	// Matter §4.3.1.6: SII (SessionIdleInterval) and SAI
 	// (SessionActiveInterval) are the MRP retransmission tuning hints.
 	// Apple Home reads them post-CommissioningComplete to size its CASE
 	// retry budget; SII=0 / SAI=0 on the wire collapses to a default
 	// the controller cannot interpret and the bridge appears
-	// "Reachable: NO / Nodeid: (null)" in the iPhone Home app. Mirrors
-	// matter.js's per-session SII/SAI emission (NodeSession.ts:172
-	// `Duration.format(this.idleInterval)`).
-	//
-	// The operational defaults are SII=500ms / SAI=300ms
-	// (defaultOperationalSII / defaultOperationalSAI), the same values the
-	// commissionable record uses (defaultCommissionableSII /
-	// defaultCommissionableSAI); there is no separate 5000ms default.
-	sii := cfg.SessionIdleInterval
-	if sii == 0 {
-		sii = defaultOperationalSII
-	}
-	sai := cfg.SessionActiveInterval
-	if sai == 0 {
-		sai = defaultOperationalSAI
-	}
-	sii, sai, sat = capAdvertisedIntervals(cmp.Or(cfg.Logger, slog.Default()), sii, sai, sat)
-	txt := []TXTRecord{
-		{Key: "SII", Value: strconv.FormatUint(uint64(sii), 10)},
-		{Key: "SAI", Value: strconv.FormatUint(uint64(sai), 10)},
-		{Key: "SAT", Value: strconv.FormatUint(uint64(sat), 10)},
-	}
+	// "Reachable: NO / Nodeid: (null)" in the iPhone Home app. The keys are
+	// written at their defaults too, where matter.js leaves them out
+	// (notes/parity/by_design.md BD-mDNS-SAT-AlwaysEmitted).
+	txt := intervalTXT(cfg.Logger, cfg.SessionIdleInterval, cfg.SessionActiveInterval, cfg.SessionActiveThreshold)
 	if cfg.OmitSessionIdleInterval {
 		txt = txt[1:]
 	}
@@ -654,8 +632,7 @@ type CommissionableServiceConfig struct {
 	// hints added to the commissioning TXT record in Matter 1.4
 	// (`SII` / `SAI` keys per §4.3.1.6 and matter.js
 	// packages/protocol/src/session/SessionIntervals.ts). Zero
-	// triggers the defaults, SII=500 ms (defaultCommissionableSII) and
-	// SAI=300 ms (defaultCommissionableSAI).
+	// triggers the defaults, SII=500 ms and SAI=300 ms.
 	SessionIdleInterval   uint32
 	SessionActiveInterval uint32
 	// SessionActiveThreshold is the SAT TXT key (Matter 1.4) — see
@@ -714,20 +691,10 @@ const (
 )
 
 // PairingHintsDefault is the hint sent when none is given:
-// powerCycle | deviceManual (0x21), as [PairingHintDefault].
+// powerCycle | deviceManual (0x21). Mirrors matter.js
+// packages/protocol/src/mdns/MdnsConsts.ts:15-18 (DEFAULT_PAIRING_HINT).
+// customInstruction is not part of it: that hint needs an instruction.
 const PairingHintsDefault = PairingHintPowerCycle | PairingHintDeviceManual
-
-// PairingHintDefault is the bitmask go-fabric emits for PH when the
-// caller leaves Hints zero. Mirrors matter.js
-// packages/protocol/src/mdns/MdnsConsts.ts:15-18 DEFAULT_PAIRING_HINT:
-// { powerCycle: true, deviceManual: true }. Per
-// packages/protocol/src/advertisement/PairingHintBitmap.ts, powerCycle
-// is bit 0 (0x01) and deviceManual is bit 5 (0x20) of the Matter
-// §4.3.1.6 PairingHintBitmap — combined value 0x21. Bit 4
-// (customInstruction) is NOT part of the default: it requires a PI
-// (custom instruction) value the bridge never supplies, so setting it
-// without one is non-conformant.
-const PairingHintDefault uint16 = 0x21
 
 // pairingHintsRequiringInstruction is the pairing hints whose meaning
 // needs the `PI` key: matter.js PAIRING_HINTS_REQUIRING_INSTRUCTION
@@ -764,7 +731,7 @@ func (c CommissionableServiceConfig) Validate() error {
 	if extra := c.Hints &^ pairingHintsAll; extra != 0 {
 		return fmt.Errorf("%w: pairing hint bits 0x%X are outside the bitmap (bits 0 to 22)", ErrInvalidService, uint32(extra))
 	}
-	hints := c.pairingHints()
+	hints := c.Hints
 	if hints == 0 {
 		if c.PairingInstruction != "" {
 			return fmt.Errorf("%w: pairing instructions provided but no pairing hint set", ErrInvalidService)
@@ -783,46 +750,15 @@ func (c CommissionableServiceConfig) Validate() error {
 	return nil
 }
 
-// pairingHints is the hint the config states, zero when none is set.
-func (c CommissionableServiceConfig) pairingHints() PairingHints {
-	return c.Hints
-}
-
-// defaultCommissionableSII is the Session Idle Interval in milliseconds
-// advertised on the commissionable record (Matter §4.3.1.6). matter.js
-// uses the same idle interval for every advertisement — 500 ms per
-// packages/protocol/src/session/SessionIntervals.ts
-// (SessionIntervals.defaults.idleInterval = Millis(500)); there is no
-// separate 5000 ms commissioning default. A too-large SII makes
-// commissioners space their PASE retransmits ~10× too slowly on a lossy
-// link, slowing pairing.
-const defaultCommissionableSII uint32 = 500
-
-// defaultCommissionableSAI is the recommended Session Active Interval
-// in milliseconds per Matter §4.3.1.6 and matter.js
-// packages/protocol/src/session/SessionIntervals.ts MATTER_COMMISSION_SAI_DEFAULT.
-const defaultCommissionableSAI uint32 = 300
-
-// defaultOperationalSII is the recommended Session Idle Interval for
-// the operational `_matter._tcp` record (Matter §4.3.1.6). chip emits
-// 500 ms (src/lib/dnssd/Advertiser_ImplMinimalMdns.cpp) and matter.js
-// emits 500 ms (packages/protocol/src/session/SessionIntervals.ts
-// MATTER_OPERATION_SII_DEFAULT). It equals defaultCommissionableSII;
-// the two constants are kept apart because the two records are
-// configured apart.
-const defaultOperationalSII uint32 = 500
-
-// defaultOperationalSAI is the recommended Session Active Interval for
-// the operational record (matter.js packages/protocol/src/session/SessionIntervals.ts
-// MATTER_OPERATION_SAI_DEFAULT, chip Advertiser_ImplMinimalMdns.cpp).
-const defaultOperationalSAI uint32 = 300
-
-// defaultSessionActiveThreshold is the recommended Session Active
-// Threshold (matter.js packages/protocol/src/session/
-// SessionIntervals.ts:29 default 4000 ms). The value is the minimum
-// time a node SHOULD stay active after network activity; controllers
-// read SAT to size their MRP retry budget.
-const defaultSessionActiveThreshold uint32 = 4000
+// The intervals of a record whose configuration leaves them zero, in
+// milliseconds: SII, SAI and SAT (Matter §4.3.1.6). Both records have the
+// same. Mirrors matter.js packages/protocol/src/session/SessionIntervals.ts:45-49
+// at effbe2151 (SessionIntervals.defaults).
+const (
+	defaultIdleInterval    uint32 = 500
+	defaultActiveInterval  uint32 = 300
+	defaultActiveThreshold uint32 = 4000
+)
 
 // Advertised interval bounds: SII and SAI at most one hour, SAT at most
 // 65535 ms. Mirrors matter.js effbe2151 packages/protocol/src/session/
@@ -859,6 +795,18 @@ func capAdvertisedIntervals(log *slog.Logger, sii, sai, sat uint32) (cappedSII, 
 		capped("SAT", sat, maxActiveThreshold)
 }
 
+// intervalTXT is the SII, SAI and SAT keys of a record, an interval left
+// zero at its default, each within its bound.
+func intervalTXT(log *slog.Logger, sii, sai, sat uint32) []TXTRecord {
+	sii, sai, sat = capAdvertisedIntervals(cmp.Or(log, slog.Default()),
+		cmp.Or(sii, defaultIdleInterval), cmp.Or(sai, defaultActiveInterval), cmp.Or(sat, defaultActiveThreshold))
+	return []TXTRecord{
+		{Key: "SII", Value: strconv.FormatUint(uint64(sii), 10)},
+		{Key: "SAI", Value: strconv.FormatUint(uint64(sai), 10)},
+		{Key: "SAT", Value: strconv.FormatUint(uint64(sat), 10)},
+	}
+}
+
 // BuildCommissionableService constructs the `_matterc._udp` record.
 // Subtypes:
 //   - `_L<long>`         long discriminator  (always)
@@ -867,38 +815,21 @@ func capAdvertisedIntervals(log *slog.Logger, sii, sai, sat uint32) (cappedSII, 
 //   - `_CM`              commissioning-mode  (per Matter §4.3.1.5.3)
 //   - `_T<deviceTypeID>` device-type filter  (per Matter §4.3.1.5.4)
 //
-// TXT keys include `SII` and `SAI` per §4.3.1.6 and matter.js
-// packages/protocol/src/session/SessionIntervals.ts defaults.
+// The TXT keys include `SII`, `SAI` and `SAT` (§4.3.1.6), at their defaults
+// too (notes/parity/by_design.md BD-mDNS-SAT-AlwaysEmitted).
 func BuildCommissionableService(cfg CommissionableServiceConfig) Service {
 	instance := strings.ToUpper(hex.EncodeToString(cfg.InstanceID[:]))
 	long := cfg.Discriminator
 	short := (cfg.Discriminator >> 8) & 0x0F
 
-	sii := cfg.SessionIdleInterval
-	if sii == 0 {
-		sii = defaultCommissionableSII
-	}
-	sai := cfg.SessionActiveInterval
-	if sai == 0 {
-		sai = defaultCommissionableSAI
-	}
-	sat := cfg.SessionActiveThreshold
-	if sat == 0 {
-		sat = defaultSessionActiveThreshold
-	}
-	sii, sai, sat = capAdvertisedIntervals(cmp.Or(cfg.Logger, slog.Default()), sii, sai, sat)
-
 	txt := []TXTRecord{
 		{Key: "D", Value: strconv.FormatUint(uint64(long), 10)},
 		{Key: "CM", Value: strconv.FormatUint(uint64(cfg.CommissioningMode), 10)},
 		{Key: "DT", Value: strconv.FormatUint(uint64(cfg.DeviceTypeID), 10)},
-		// SII / SAI / SAT on the commissionable record so commissioners
-		// can tune MRP timers before the operational session is up.
-		// Mirrors matter.js packages/protocol/src/session/SessionIntervals.ts defaults.
-		{Key: "SII", Value: strconv.FormatUint(uint64(sii), 10)},
-		{Key: "SAI", Value: strconv.FormatUint(uint64(sai), 10)},
-		{Key: "SAT", Value: strconv.FormatUint(uint64(sat), 10)},
 	}
+	// SII / SAI / SAT on the commissionable record so commissioners can tune
+	// MRP timers before the operational session is up.
+	txt = append(txt, intervalTXT(cfg.Logger, cfg.SessionIdleInterval, cfg.SessionActiveInterval, cfg.SessionActiveThreshold)...)
 	// VP (Vendor+Product) only when a vendor id is set: VendorID 0 is
 	// reserved/invalid, so "VP=0+0" is non-conformant. chip emits the
 	// vendor-only form when ProductID is absent and omits VP entirely when
@@ -918,10 +849,7 @@ func BuildCommissionableService(cfg CommissionableServiceConfig) Service {
 	// DEFAULT_PAIRING_HINT (:81)
 	// (powerCycle=true, deviceManual=true → 0x21) used when the
 	// caller leaves the hint zero.
-	ph := cfg.pairingHints()
-	if ph == 0 {
-		ph = PairingHintsDefault
-	}
+	ph := cmp.Or(cfg.Hints, PairingHintsDefault)
 	txt = append(txt, TXTRecord{Key: "PH", Value: strconv.FormatUint(uint64(ph), 10)})
 	if cfg.PairingInstruction != "" {
 		txt = append(txt, TXTRecord{Key: "PI", Value: cfg.PairingInstruction})
@@ -942,11 +870,12 @@ func BuildCommissionableService(cfg CommissionableServiceConfig) Service {
 		fmt.Sprintf("_S%d", short),
 		// _CM._sub._matterc._udp.local — commissioners filtering by
 		// commissioning-mode browse for this subtype per Matter §4.3.1.5.3.
-		// Mirrors matter.js packages/protocol/src/mdns/MdnsServer.ts subtype logic.
+		// Mirrors matter.js packages/protocol/src/advertisement/mdns/
+		// CommissionableMdnsAdvertisement.ts:43-71 at effbe2151 (ptrRecords).
 		"_CM",
 		// _T<deviceTypeID>._sub._matterc._udp.local — device-type subtype
 		// per Matter §4.3.1.5.4; lets commissioners pre-filter bridge vs.
-		// sensor vs. plug. Mirrors matter.js packages/protocol/src/mdns/MdnsServer.ts.
+		// sensor vs. plug (ptrRecords too).
 		fmt.Sprintf("_T%d", cfg.DeviceTypeID),
 	}
 	// _V<vendor> vendor-filter subtype only when a vendor id is set

@@ -38,13 +38,13 @@ type fakeWire struct {
 	mu          sync.Mutex
 	addrsByLink map[int][]net.IP
 	sent        []sentPacket
-	// fail, when set, decides how far a multicast reaches: reachAll sends
-	// it, reachFailed and reachNone drop it, reachSome records it as sent
+	// fail, when set, decides how far a multicast reaches: ReachAll sends
+	// it, ReachFailed and ReachNone drop it, ReachSome records it as sent
 	// on some families only (matter.js MdnsServerTransportTest's failing
 	// socket).
-	fail func(m *dns.Msg) reach
+	fail func(m *dns.Msg) Reach
 	// failUnicast, when set, decides how far a unicast datagram reaches.
-	failUnicast func(m *dns.Msg) reach
+	failUnicast func(m *dns.Msg) Reach
 	// turn lets the clock's due timers run — the announcement of this
 	// turn — before take reads the wire (newWiredResponder sets it).
 	turn func()
@@ -122,7 +122,7 @@ func (w *fakeWire) setNets(ifIndex int, cidrs ...string) {
 	w.nets[ifIndex] = nets
 }
 
-func (w *fakeWire) record(pkt []byte, ifIndex int, dst *net.UDPAddr, fail func(*dns.Msg) reach) (reach, error) {
+func (w *fakeWire) record(pkt []byte, ifIndex int, dst *net.UDPAddr, fail func(*dns.Msg) Reach) (Reach, error) {
 	m := new(dns.Msg)
 	if err := m.Unpack(pkt); err != nil {
 		panic(err)
@@ -132,16 +132,16 @@ func (w *fakeWire) record(pkt []byte, ifIndex int, dst *net.UDPAddr, fail func(*
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	rc := reachAll
+	rc := ReachAll
 	if fail != nil {
 		rc = fail(m)
 	}
 	var err error
 	switch rc {
-	case reachNone:
-	case reachFailed:
+	case ReachNone:
+	case ReachFailed:
 		err = errSendFailed
-	case reachSome:
+	case ReachSome:
 		err = errSendFailed
 		w.sent = append(w.sent, sentPacket{msg: m, ifIndex: ifIndex, dst: dst})
 	default:
@@ -153,14 +153,14 @@ func (w *fakeWire) record(pkt []byte, ifIndex int, dst *net.UDPAddr, fail func(*
 // errSendFailed is the fake wire's refused send.
 var errSendFailed = errors.New("send ENETUNREACH")
 
-func (w *fakeWire) multicast(pkt []byte, l link) (reach, error) {
+func (w *fakeWire) multicast(pkt []byte, l link) (Reach, error) {
 	w.mu.Lock()
 	fail := w.fail
 	w.mu.Unlock()
 	return w.record(pkt, l.index, nil, fail)
 }
 
-func (w *fakeWire) unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (reach, error) {
+func (w *fakeWire) unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (Reach, error) {
 	w.mu.Lock()
 	fail := w.failUnicast
 	w.mu.Unlock()
@@ -168,7 +168,7 @@ func (w *fakeWire) unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (reach, er
 }
 
 // setFail installs the multicast failure rule (nil: every send leaves).
-func (w *fakeWire) setFail(f func(m *dns.Msg) reach) {
+func (w *fakeWire) setFail(f func(m *dns.Msg) Reach) {
 	w.mu.Lock()
 	w.fail = f
 	w.mu.Unlock()

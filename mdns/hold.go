@@ -4,7 +4,6 @@
 package mdns
 
 import (
-	"cmp"
 	"slices"
 	"strings"
 	"time"
@@ -39,14 +38,12 @@ type deferral struct {
 	dueAt      time.Time
 	since      time.Time
 	additional []string
-	// seq orders the deferrals as first deferred (matter.js's Map).
-	seq uint64
 }
 
 // heldUntil is #heldUntil (:629-632): when the rule stops holding rr
 // back; a goodbye counts as a multicast. Caller holds r.mu.
 func (st *linkState) heldUntil(rr dns.RR) time.Time {
-	p, ok := st.peers[recordIdentity(rr)]
+	p, ok := st.peers.Get(recordIdentity(rr))
 	if !ok || p.lastMulticast.IsZero() {
 		return time.Time{}
 	}
@@ -56,7 +53,7 @@ func (st *linkState) heldUntil(rr dns.RR) time.Time {
 // deliveredSince is #isDeliveredSince (:634-638): a multicast answer that
 // carried rr, not its goodbye, left at or after since.
 func (st *linkState) deliveredSince(rr dns.RR, since time.Time) bool {
-	p, ok := st.peers[recordIdentity(rr)]
+	p, ok := st.peers.Get(recordIdentity(rr))
 	return ok && !p.lastIsGoodbye && !p.lastMulticast.IsZero() && !p.lastMulticast.Before(since)
 }
 
@@ -64,7 +61,7 @@ func (st *linkState) deliveredSince(rr dns.RR, since time.Time) bool {
 // the last multicast answer that carried rr, or the longest duration when
 // peers may not cache it.
 func (st *linkState) sinceCachedMulticast(rr dns.RR, now time.Time) time.Duration {
-	p, ok := st.peers[recordIdentity(rr)]
+	p, ok := st.peers.Get(recordIdentity(rr))
 	if !ok || p.lastMulticast.IsZero() || p.lastIsGoodbye || !p.until.After(now) {
 		return time.Duration(1<<63 - 1)
 	}
@@ -135,15 +132,11 @@ func (r *Responder) holdBackLocked(ifIndex int, st *linkState, rrs []dns.RR, now
 
 // deferLocked is #defer (:654-681). Caller holds r.mu.
 func (r *Responder) deferLocked(ifIndex int, st *linkState, rr dns.RR, answer bool, since time.Time, additional []dns.RR, dueAt time.Time) {
-	if st.deferred == nil {
-		st.deferred = map[string]*deferral{}
-	}
 	key := recordIdentity(rr)
-	d, ok := st.deferred[key]
+	d, ok := st.deferred.Get(key)
 	if !ok {
-		st.deferSeq++
-		d = &deferral{answer: answer, dueAt: dueAt, since: since, seq: st.deferSeq}
-		st.deferred[key] = d
+		d = &deferral{answer: answer, dueAt: dueAt, since: since}
+		st.deferred.Set(key, d)
 	} else {
 		d.answer = d.answer || answer
 		if dueAt.After(d.dueAt) {
@@ -169,11 +162,11 @@ func (r *Responder) scheduleDeferredLocked(ifIndex int, st *linkState) {
 		st.deferredTimer = nil
 	}
 	st.deferredGen++
-	if len(st.deferred) == 0 {
+	if st.deferred.Len() == 0 {
 		return
 	}
 	var due time.Time
-	for _, d := range st.deferred {
+	for d := range st.deferred.Values() {
 		if due.IsZero() || d.dueAt.Before(due) {
 			due = d.dueAt
 		}
@@ -198,7 +191,7 @@ func (st *linkState) stopDeferred() {
 		st.deferredTimer = nil
 	}
 	st.deferredGen++
-	clear(st.deferred)
+	st.deferred.Clear()
 }
 
 // sendDeferredLocked is #sendDeferred (:548-627): the deferred records
@@ -211,19 +204,13 @@ func (r *Responder) sendDeferredLocked(ifIndex int, st *linkState) {
 	now := r.clock.Load().Now()
 	lr := r.recordsForLocked(ifIndex, r.addrsOf(ifIndex))
 	l := r.linkLocked(ifIndex)
-	deferrals := st.deferred
-	st.deferred = map[string]*deferral{}
+	deferrals := st.deferred.Clone()
+	st.deferred.Clear()
 
 	var answers, additional []dns.RR
 	sinceOf := map[dns.RR]time.Time{}
 	additionalOf := map[dns.RR][]dns.RR{}
-	keys := make([]string, 0, len(deferrals))
-	for k := range deferrals {
-		keys = append(keys, k)
-	}
-	slices.SortFunc(keys, func(a, b string) int { return cmp.Compare(deferrals[a].seq, deferrals[b].seq) })
-	for _, key := range keys {
-		d := deferrals[key]
+	for key, d := range deferrals.All() {
 		rr, ok := lr.byKey[key]
 		if !ok {
 			continue

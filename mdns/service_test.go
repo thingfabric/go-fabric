@@ -467,7 +467,7 @@ func TestBuildCommissionableService_PairingHint_NonZero_SetsPH(t *testing.T) {
 }
 
 // TestBuildCommissionableService_PairingHint_Zero_EmitsDefault verifies
-// that Hints=0 emits PH=PairingHintDefault (0x21) matching
+// that Hints=0 emits PH=PairingHintsDefault (0x21) matching
 // matter.js CommissionableMdnsAdvertisement.ts DEFAULT_PAIRING_HINT.
 // The old behaviour suppressed PH=0; the new behaviour always emits PH
 // (defaulting to 0x21 = 33 when unset).
@@ -479,11 +479,11 @@ func TestBuildCommissionableService_PairingHint_Zero_EmitsDefault(t *testing.T) 
 	if !hasTXTKey(svc, "PH") {
 		t.Fatal("expected PH key to be emitted with default when Hints is 0")
 	}
-	assertTXTValue(t, svc, "PH", strconv.FormatUint(uint64(mdns.PairingHintDefault), 10))
+	assertTXTValue(t, svc, "PH", strconv.FormatUint(uint64(mdns.PairingHintsDefault), 10))
 }
 
 // TestPairingHintDefault_MatchesMatterJS pins the numeric value of
-// [mdns.PairingHintDefault] to matter.js's DEFAULT_PAIRING_HINT
+// [mdns.PairingHintsDefault] to matter.js's DEFAULT_PAIRING_HINT
 // (packages/protocol/src/mdns/MdnsConsts.ts:15-18 —
 // { powerCycle: true, deviceManual: true }). Per
 // packages/protocol/src/advertisement/PairingHintBitmap.ts, powerCycle
@@ -496,9 +496,9 @@ func TestPairingHintDefault_MatchesMatterJS(t *testing.T) {
 	t.Parallel()
 	const wantPowerCycle = 1 << 0
 	const wantDeviceManual = 1 << 5
-	want := uint16(wantPowerCycle | wantDeviceManual)
-	if mdns.PairingHintDefault != want {
-		t.Fatalf("PairingHintDefault = 0x%02X, want 0x%02X (powerCycle|deviceManual)", mdns.PairingHintDefault, want)
+	want := mdns.PairingHints(wantPowerCycle | wantDeviceManual)
+	if mdns.PairingHintsDefault != want {
+		t.Fatalf("PairingHintsDefault = 0x%02X, want 0x%02X (powerCycle|deviceManual)", mdns.PairingHintsDefault, want)
 	}
 }
 

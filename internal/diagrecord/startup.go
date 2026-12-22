@@ -155,12 +155,12 @@ func (r *StartRecorder) Observe(e mdns.ResponderEvent) {
 	m := r.body.MDNS
 	for i := range m.Sends {
 		if m.Sends[i].Interface == e.Interface {
-			m.Sends[i].Reach = e.Reach
+			m.Sends[i].Reach = string(e.Reach)
 			return
 		}
 	}
 	if len(m.Sends) < maxStartSends {
-		m.Sends = append(m.Sends, diagreport.StartSend{Interface: e.Interface, Reach: e.Reach})
+		m.Sends = append(m.Sends, diagreport.StartSend{Interface: e.Interface, Reach: string(e.Reach)})
 	}
 }
 

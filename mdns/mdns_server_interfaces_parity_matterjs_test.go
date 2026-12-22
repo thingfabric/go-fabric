@@ -112,14 +112,14 @@ func TestMdnsServerHostNameInterfaces(t *testing.T) {
 		broadcastKey(r, key)
 		// The send fails on eth0 only: its goodbye is the one naming
 		// eth0's address.
-		w.setFail(func(m *dns.Msg) reach {
+		w.setFail(func(m *dns.Msg) Reach {
 			if slices.ContainsFunc(m.Answer, func(rr dns.RR) bool {
 				a, ok := rr.(*dns.A)
 				return ok && a.A.String() == "10.0.0.2"
 			}) {
-				return reachFailed
+				return ReachFailed
 			}
-			return reachAll
+			return ReachAll
 		})
 		w.take()
 		logs := withLogs(r)

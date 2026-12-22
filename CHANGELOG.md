@@ -40,6 +40,8 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- **Break:** `mdns`: `ResponderEvent.Reach` is a `Reach` (`ReachAll`, `ReachSome`, `ReachFailed`, `ReachNone`) and `ResponderEvent.Change` an `InterfaceChange`; both were strings, and the values are the same. Migration: compare with the constants, or convert with `string(…)`.
+- **Break:** `mdns`: `PairingHintDefault` is removed; it was `PairingHintsDefault` as a `uint16`. Migration: use `PairingHintsDefault`.
 - **Break:** `tlv`: `Encoder.PutUTF8WithMax` is removed; `Encoder.PutUTF8Bounded` does the same and is what the servers use. Migration: rename the call. The warning of a trimmed string is `tlv.utf8_truncated`.
 - **Break:** `icd`: `Counter.Advance` takes and returns a `uint32` and has no error; `ErrCounterAdvance` is removed. Migration: convert the argument and drop the error check.
 - **Break:** `client/exchange`: `RetransmissionInterval` and `MaxPeerResponseTime` take the sender's `Pad` as their last argument, as `RetransmissionIntervalPadded` and `MaxPeerResponseTimePadded` did, which are removed. Migration: drop `Padded` from the name, or pass `exchange.Pad{}`.
