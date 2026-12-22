@@ -38,7 +38,8 @@ import (
 //     number (ComplexArgument.h:269-291); a boolean a JSON boolean (ComplexArgument.h:293-303);
 //   - a character string is a JSON string (ComplexArgument.h:251-267);
 //   - an octet string is a string: "hex:" followed by hex digits, "str:"
-//     followed by the bytes as text, or bare hex digits (:196-249); beyond
+//     followed by the bytes as text, or bare hex digits
+//     (ComplexArgument.h:196-249); beyond
 //     chip-tool's typed parser, "base64:" followed by standard base64
 //     (the prefix of examples/chip-tool/commands/common/CustomStringPrefix.h:28);
 //   - a struct is an object by field name (chip-tool's generated Setup
