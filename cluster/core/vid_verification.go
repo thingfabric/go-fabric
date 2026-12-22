@@ -5,7 +5,6 @@ package core
 
 import (
 	"context"
-	"encoding/binary"
 	"errors"
 	"fmt"
 
@@ -26,12 +25,6 @@ import (
 const (
 	// vidVerificationStatementSize is matter.js VERIFICATION_STATEMENT_SIZE.
 	vidVerificationStatementSize = 85
-	// fabricBindingVersion is matter.js FABRIC_BINDING_VERSION
-	// (MATTER_CRYPTO_PRIMITIVES_VERSION).
-	fabricBindingVersion uint8 = 1
-	// vidClientChallengeSize is the ClientChallenge length the schema
-	// fixes (octstr, 32).
-	vidClientChallengeSize = 32
 )
 
 // handleSetVidVerificationStatement is matter.js setVidVerificationStatement
@@ -141,7 +134,7 @@ func (o *OperationalCredentials) handleSignVidVerificationRequest(ctx context.Co
 	if !ok {
 		return nil, fmt.Errorf("%w: SignVidVerificationRequest expected, got %T", errOpcredsInvalidArg, fields)
 	}
-	if len(req.ClientChallenge) != vidClientChallengeSize {
+	if len(req.ClientChallenge) != attestation.VendorChallengeSize {
 		return nil, spec.Errorf(contract.StatusConstraintError, "core: SignVIDVerificationRequest: ClientChallenge must be 32 bytes")
 	}
 	challenge, err := invokeSessionChallenge(ctx, "SignVIDVerificationRequest")
@@ -166,8 +159,11 @@ func (o *OperationalCredentials) handleSignVidVerificationRequest(ctx context.Co
 		// R2-P6-err-1027).
 		return nil, spec.Errorf(contract.StatusFailure, "core: SignVIDVerificationRequest on fabric %d: %w", req.FabricIndex, storeFailure(err))
 	}
-	tbs := vidVerificationTBS(req.ClientChallenge, challenge, req.FabricIndex, fabric.RootPublicKey, fabric.FabricID, fabric.VendorID,
-		fabric.VIDVerificationStatement)
+	binding := attestation.VendorBinding{RootPublicKey: fabric.RootPublicKey, FabricID: fabric.FabricID, VendorID: fabric.VendorID}
+	tbs, err := binding.ToBeSigned(req.ClientChallenge, challenge, req.FabricIndex, fabric.VIDVerificationStatement)
+	if err != nil {
+		return nil, fmt.Errorf("core: SignVIDVerificationRequest: %w", err)
+	}
 	// The fabric's operational key signs in the keystore and never leaves
 	// it; attestation.Sign hashes with SHA-256 and checks the signature's
 	// shape before it is put on the wire.
@@ -175,23 +171,7 @@ func (o *OperationalCredentials) handleSignVidVerificationRequest(ctx context.Co
 	if err != nil {
 		return nil, fmt.Errorf("core: SignVIDVerificationRequest: sign: %w", err)
 	}
-	return SignVidVerificationResponse{FabricIndex: req.FabricIndex, FabricBindingVersion: fabricBindingVersion, Signature: sig}, nil
-}
-
-// vidVerificationTBS is matter.js VendorIdVerification.dataToSign (big
-// endian): version || clientChallenge || attestationChallenge ||
-// fabricIndex || the fabric binding message (version || root public key
-// || fabric id || vendor id) || the statement, when set.
-func vidVerificationTBS(clientChallenge, attChallenge []byte, fabricIndex datatype.FabricIndex, rootPublicKey []byte, fabricID datatype.FabricID, vendorID datatype.VendorID, statement []byte) []byte {
-	out := make([]byte, 0, 1+len(clientChallenge)+len(attChallenge)+1+1+len(rootPublicKey)+8+2+len(statement))
-	out = append(out, fabricBindingVersion)
-	out = append(out, clientChallenge...)
-	out = append(out, attChallenge...)
-	out = append(out, byte(fabricIndex), fabricBindingVersion)
-	out = append(out, rootPublicKey...)
-	out = binary.BigEndian.AppendUint64(out, uint64(fabricID))
-	out = binary.BigEndian.AppendUint16(out, uint16(vendorID))
-	return append(out, statement...)
+	return SignVidVerificationResponse{FabricIndex: req.FabricIndex, FabricBindingVersion: attestation.FabricBindingVersion, Signature: sig}, nil
 }
 
 // invokeAttestationChallengeKey carries the invoking session's

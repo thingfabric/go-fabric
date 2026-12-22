@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/client/jcm"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
@@ -170,7 +171,7 @@ func newStatementCase(t *testing.T, keyUsage uint16) *statementCase {
 	// The statement signs statement_version || vendor_fabric_binding_message
 	// || signer_skid; the binding message is the tail of the to-be-signed
 	// message without a statement.
-	tbs, err := jcm.ToBeSigned(sc.f.fabricIndex, make([]byte, 32), make([]byte, 16), rcac.PublicKey, sc.f.fabricID, sc.f.vendorID)
+	tbs, err := attestation.VendorBinding{RootPublicKey: rcac.PublicKey, FabricID: sc.f.fabricID, VendorID: sc.f.vendorID}.ToBeSigned(make([]byte, 32), make([]byte, 16), sc.f.fabricIndex, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,14 +189,14 @@ func (sc *statementCase) verifyWith(t *testing.T, info jcm.Info, lookup jcm.Trus
 	if err != nil {
 		t.Fatal(err)
 	}
-	challenge, attestation := make([]byte, 32), make([]byte, 16)
-	tbs, err := jcm.ToBeSigned(info.AdminFabricIndex, challenge, attestation, rcac.PublicKey, sc.f.fabricID, sc.f.vendorID)
+	challenge, session := make([]byte, 32), make([]byte, 16)
+	tbs, err := attestation.VendorBinding{RootPublicKey: rcac.PublicKey, FabricID: sc.f.fabricID, VendorID: sc.f.vendorID}.ToBeSigned(challenge, session, info.AdminFabricIndex, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	tbs = append(tbs, info.AdminVIDVerificationStatement...)
-	resp := opcreds.SignVidVerificationResponse{FabricIndex: info.AdminFabricIndex, FabricBindingVersion: jcm.FabricBindingVersion1, Signature: rawSign(t, sc.f.key, tbs)}
-	return jcm.Verify(t.Context(), &info, challenge, attestation, resp, lookup)
+	resp := opcreds.SignVidVerificationResponse{FabricIndex: info.AdminFabricIndex, FabricBindingVersion: attestation.FabricBindingVersion, Signature: rawSign(t, sc.f.key, tbs)}
+	return jcm.Verify(t.Context(), &info, challenge, session, resp, lookup)
 }
 
 func TestVendorIdVerificationParity(t *testing.T) {

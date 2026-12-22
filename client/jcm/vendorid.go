@@ -9,28 +9,17 @@ import (
 	"crypto/ecdsa"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
 	"math/big"
+	"slices"
 
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
-
-// FabricBindingVersion1 is the only fabric binding version
-// (CHIPCryptoPAL.cpp:946-953, kVersion1).
-const FabricBindingVersion1 uint8 = 1
-
-// ClientChallengeSize is the SignVIDVerificationRequest client challenge
-// (VendorIdVerificationClient.cpp:135, kVendorIdVerificationClientChallengeSize).
-const ClientChallengeSize = 32
-
-// attestationChallengeSize is a session's AttestationChallenge
-// (CHIPCryptoPAL.cpp:974, CHIP_CRYPTO_SYMMETRIC_KEY_LENGTH_BYTES).
-const attestationChallengeSize = 16
 
 // Errors of the Vendor ID Verification procedure.
 var (
@@ -44,10 +33,6 @@ var (
 	// ErrSignature is a signature that does not verify — chip's
 	// CHIP_ERROR_INVALID_SIGNATURE (:95-96).
 	ErrSignature = errors.New("jcm: VID verification signature does not verify")
-	// ErrBindingInput is a fabric binding input outside its form: a root
-	// public key, challenge or binding version chip refuses
-	// (CHIP_ERROR_INVALID_ARGUMENT, CHIPCryptoPAL.cpp:946-953, :964-971).
-	ErrBindingInput = errors.New("jcm: VID verification input out of form")
 	// ErrStatement is a VID Verification Statement that does not hold: not
 	// version 1 of its 85-byte form, no VVSC to check it with, a signer
 	// key identifier other than the VVSC's, or a VVSC that fails its
@@ -61,10 +46,8 @@ var (
 // == 85; matter.js VERIFICATION_STATEMENT_VERSION 0x21,
 // VendorIdVerification.ts:36, VERIFICATION_STATEMENT_SIZE :44).
 const (
-	statementVersion1    = 0x21
-	statementSize        = 1 + 20 + 64
-	fabricBindingSize    = 1 + 65 + 8 + 2
-	tbsBindingMessageOff = 1 + ClientChallengeSize + attestationChallengeSize + 1
+	statementVersion1 = 0x21
+	statementSize     = 1 + 20 + 64
 )
 
 // Signer sends SignVIDVerificationRequest to the peer and returns its
@@ -116,15 +99,15 @@ func VerifyVendorID(ctx context.Context, signer Signer, info *Info, lookup Trust
 	if random == nil {
 		random = rand.Reader
 	}
-	challenge := make([]byte, ClientChallengeSize) // :135-137
+	challenge := make([]byte, attestation.VendorChallengeSize) // :135-137
 	if _, err := io.ReadFull(random, challenge); err != nil {
 		return fmt.Errorf("jcm: client challenge: %w", err)
 	}
-	resp, attestation, err := signer.SignVIDVerification(ctx, info.AdminFabricIndex, challenge) // :142-143, :178-179
+	resp, sessionChallenge, err := signer.SignVIDVerification(ctx, info.AdminFabricIndex, challenge) // :142-143, :178-179
 	if err != nil {
 		return err // :164-167
 	}
-	return Verify(ctx, info, challenge, attestation, resp, lookup) // :158-161
+	return Verify(ctx, info, challenge, sessionChallenge, resp, lookup) // :158-161
 }
 
 // Verify checks a SignVIDVerificationResponse against info: the fabric
@@ -146,15 +129,11 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 	if err != nil {
 		return fmt.Errorf("jcm: RCAC: %w", err)
 	}
-	tbs, err := toBeSigned(info.AdminFabricIndex, clientChallenge, attestationChallenge, rcac.PublicKey, info.AdminFabricID, info.AdminVendorID) // :68-82
-	if err != nil {
-		return err
-	}
 	statement := info.AdminVIDVerificationStatement
-	if len(statement) > 0 {
-		// vendor_id_verification_tbs ends with the statement
-		// (CHIPCryptoPAL.h:150-155; VendorIdVerification.ts:89-91).
-		tbs = append(tbs, statement...)
+	binding := attestation.VendorBinding{RootPublicKey: rcac.PublicKey, FabricID: info.AdminFabricID, VendorID: info.AdminVendorID}
+	tbs, err := binding.ToBeSigned(clientChallenge, attestationChallenge, info.AdminFabricIndex, statement) // :68-82
+	if err != nil {
+		return fmt.Errorf("jcm: %w", err)
 	}
 	noc, err := mattercert.Decode(info.AdminNOC) // :84-87
 	if err != nil {
@@ -171,7 +150,7 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 		return err
 	}
 	if len(statement) > 0 {
-		return verifyStatement(ctx, info, tbs[tbsBindingMessageOff:tbsBindingMessageOff+fabricBindingSize], lookup)
+		return verifyStatement(ctx, info, binding, lookup)
 	}
 	if lookup == nil {
 		return ErrNoTrustAnchor
@@ -206,7 +185,7 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 // per fabric (SetVIDVerificationStatement, FabricDescriptorStruct field
 // 6) cannot have been signed over. A VVSC under an intermediate
 // certificate is refused: lookup's answer must have signed it.
-func verifyStatement(ctx context.Context, info *Info, binding []byte, lookup TrustAnchorLookup) error {
+func verifyStatement(ctx context.Context, info *Info, binding attestation.VendorBinding, lookup TrustAnchorLookup) error {
 	s := info.AdminVIDVerificationStatement
 	if len(s) != statementSize {
 		return fmt.Errorf("%w: %d bytes, want %d", ErrStatement, len(s), statementSize)
@@ -229,10 +208,11 @@ func verifyStatement(ctx context.Context, info *Info, binding []byte, lookup Tru
 	if err != nil {
 		return fmt.Errorf("%w: VVSC: %w", ErrStatement, err)
 	}
-	msg := make([]byte, 0, 1+fabricBindingSize+len(skid))
-	msg = append(msg, statementVersion1)
-	msg = append(msg, binding...)
-	msg = append(msg, skid...)
+	bound, err := binding.Message()
+	if err != nil {
+		return fmt.Errorf("jcm: %w", err)
+	}
+	msg := slices.Concat([]byte{statementVersion1}, bound, skid)
 	if !verifyRaw(key, msg, sig) {
 		return ErrSignature
 	}
@@ -251,32 +231,6 @@ func verifyStatement(ctx context.Context, info *Info, binding []byte, lookup Tru
 		return fmt.Errorf("%w: VVSC issuer: %w", ErrStatement, err)
 	}
 	return nil
-}
-
-// toBeSigned is the message a vendor id verification signs: the version
-// byte, both challenges (the client's first), the fabric index and the
-// binding message — itself version, root public key, fabric id and vendor
-// id —, big endian, without a statement (CHIPCryptoPAL.cpp:956-960,
-// :983-991).
-func toBeSigned(fabricIndex datatype.FabricIndex, clientChallenge, attestationChallenge, rootPublicKey []byte, fabricID datatype.FabricID, vendorID datatype.VendorID) ([]byte, error) {
-	if len(clientChallenge) != ClientChallengeSize || len(attestationChallenge) != attestationChallengeSize || len(rootPublicKey) != 65 { // :974-977
-		return nil, ErrBindingInput
-	}
-	out := make([]byte, 0, 1+ClientChallengeSize+attestationChallengeSize+1+1+65+8+2)
-	out = append(out, FabricBindingVersion1)
-	out = append(out, clientChallenge...)
-	out = append(out, attestationChallenge...)
-	out = append(out, byte(fabricIndex), FabricBindingVersion1)
-	out = append(out, rootPublicKey...)
-	out = binary.BigEndian.AppendUint64(out, uint64(fabricID))
-	return binary.BigEndian.AppendUint16(out, uint16(vendorID)), nil
-}
-
-// ToBeSigned is the message a fabric's operational key signs for a
-// SignVIDVerificationRequest without a statement — what a peer under test
-// signs; see [Verify].
-func ToBeSigned(fabricIndex datatype.FabricIndex, clientChallenge, attestationChallenge, rootPublicKey []byte, fabricID datatype.FabricID, vendorID datatype.VendorID) ([]byte, error) {
-	return toBeSigned(fabricIndex, clientChallenge, attestationChallenge, rootPublicKey, fabricID, vendorID)
 }
 
 // verifyRaw verifies a 64-byte r||s P-256 signature over SHA-256(msg)

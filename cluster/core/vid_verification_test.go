@@ -117,30 +117,39 @@ func TestSignVidVerificationRequestParityMatterJS(t *testing.T) {
 	if _, err := oc.MatterInvoke(sctx, 0x0D, opcredsdef.SignVidVerificationRequestRequest{FabricIndex: 99, ClientChallenge: clientChallenge}); vidStatusOf(t, err) != contract.StatusConstraintError {
 		t.Fatalf("unknown fabric: %v, want ConstraintError", err)
 	}
-	resp, err := oc.MatterInvoke(sctx, 0x0D, opcredsdef.SignVidVerificationRequestRequest{FabricIndex: fabricIndex, ClientChallenge: clientChallenge})
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := resp.(core.SignVidVerificationResponse)
-	if r.FabricIndex != fabricIndex || r.FabricBindingVersion != 1 || len(r.Signature) != 64 {
-		t.Fatalf("response %+v", r)
-	}
-	fabric, _ := fs.GetFabric(ctx, fabricIndex)
 	id, _ := fs.GetIdentity(ctx, fabricIndex)
 	priv, err := ecdsa.ParseRawPrivateKey(elliptic.P256(), id.PrivateKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tbs := []byte{1}
-	tbs = append(tbs, clientChallenge...)
-	tbs = append(tbs, attChallenge...)
-	tbs = append(tbs, byte(fabricIndex), 1)
-	tbs = append(tbs, fabric.RootPublicKey...)
-	tbs = binary.BigEndian.AppendUint64(tbs, uint64(fabric.FabricID))
-	tbs = binary.BigEndian.AppendUint16(tbs, uint16(fabric.VendorID))
-	digest := sha256.Sum256(tbs)
-	rr, ss := new(big.Int).SetBytes(r.Signature[:32]), new(big.Int).SetBytes(r.Signature[32:])
-	if !ecdsa.Verify(&priv.PublicKey, digest[:], rr, ss) {
-		t.Fatal("the signature does not verify over dataToSign with the operational key")
+	// A fabric's VID Verification Statement ends the signed message.
+	for _, statement := range [][]byte{nil, bytes.Repeat([]byte{0x21}, 85)} {
+		if statement != nil {
+			if _, err := oc.MatterInvoke(sctx, 0x0C, opcredsdef.SetVidVerificationStatementRequest{VidVerificationStatement: new(statement)}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		resp, err := oc.MatterInvoke(sctx, 0x0D, opcredsdef.SignVidVerificationRequestRequest{FabricIndex: fabricIndex, ClientChallenge: clientChallenge})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := resp.(core.SignVidVerificationResponse)
+		if r.FabricIndex != fabricIndex || r.FabricBindingVersion != 1 || len(r.Signature) != 64 {
+			t.Fatalf("response %+v", r)
+		}
+		fabric, _ := fs.GetFabric(ctx, fabricIndex)
+		tbs := []byte{1}
+		tbs = append(tbs, clientChallenge...)
+		tbs = append(tbs, attChallenge...)
+		tbs = append(tbs, byte(fabricIndex), 1)
+		tbs = append(tbs, fabric.RootPublicKey...)
+		tbs = binary.BigEndian.AppendUint64(tbs, uint64(fabric.FabricID))
+		tbs = binary.BigEndian.AppendUint16(tbs, uint16(fabric.VendorID))
+		tbs = append(tbs, statement...)
+		digest := sha256.Sum256(tbs)
+		rr, ss := new(big.Int).SetBytes(r.Signature[:32]), new(big.Int).SetBytes(r.Signature[32:])
+		if !ecdsa.Verify(&priv.PublicKey, digest[:], rr, ss) {
+			t.Fatalf("the signature does not verify over dataToSign with the operational key (statement of %d bytes)", len(statement))
+		}
 	}
 }

@@ -27,6 +27,7 @@ import (
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
@@ -99,7 +100,7 @@ func (s *signer) SignVIDVerification(ctx context.Context, fabricIndex datatype.F
 	if err != nil {
 		return opcreds.SignVidVerificationResponse{}, nil, err
 	}
-	tbs, err := jcm.ToBeSigned(fabricIndex, clientChallenge, s.attestation, rcac.PublicKey, s.f.fabricID, s.f.vendorID)
+	tbs, err := attestation.VendorBinding{RootPublicKey: rcac.PublicKey, FabricID: s.f.fabricID, VendorID: s.f.vendorID}.ToBeSigned(clientChallenge, s.attestation, fabricIndex, nil)
 	if err != nil {
 		return opcreds.SignVidVerificationResponse{}, nil, err
 	}
@@ -111,7 +112,7 @@ func (s *signer) SignVIDVerification(ctx context.Context, fabricIndex datatype.F
 	sig := make([]byte, 64)
 	r.FillBytes(sig[:32])
 	ss.FillBytes(sig[32:])
-	return opcreds.SignVidVerificationResponse{FabricIndex: fabricIndex, FabricBindingVersion: jcm.FabricBindingVersion1, Signature: sig}, s.attestation, nil
+	return opcreds.SignVidVerificationResponse{FabricIndex: fabricIndex, FabricBindingVersion: attestation.FabricBindingVersion, Signature: sig}, s.attestation, nil
 }
 
 // anchor is the test's OnLookupOperationalTrustAnchor (:165-182): the
