@@ -400,8 +400,12 @@ func TestFailSafeArmsMatrix(t *testing.T) {
 				if got := r.breadcrumb(t); got != a.breadcrumb {
 					t.Errorf("Breadcrumb %d, want %d", got, a.breadcrumb)
 				}
-				if got := r.gc.MatterDataVersion(); got != version+1 {
-					t.Errorf("DataVersion moved by %d, want 1", got-version)
+				moved := version // the armed fail-safe is no attribute
+				if a.breadcrumb != 5 {
+					moved++
+				}
+				if got := r.gc.MatterDataVersion(); got != moved {
+					t.Errorf("DataVersion moved by %d, want %d", got-version, moved-version)
 				}
 				// An extension keeps the context's start: the cumulative
 				// 900 s run from the first arm and end the fail-safe.

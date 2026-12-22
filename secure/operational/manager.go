@@ -20,7 +20,6 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/clockvar"
-	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -59,12 +58,10 @@ type Manager struct {
 	// (:764-768). Lock order: establishMu, then mu; never the reverse.
 	establishMu sync.Mutex
 
-	// closeObservers are the [Manager.OnSessionClose] observers, run in
-	// registration order once per closed session. Guarded by its own
-	// mutex, not by mu: they run outside every manager lock.
-	closeObservers observe.Listeners[datatype.SessionID]
+	// on is who is told of what happens to the sessions (listeners.go).
+	on listeners
 
-	// mu guards the session table (sessions, nextID) and the hooks below.
+	// mu guards the session table: sessions, nextID and what follows.
 	mu       sync.RWMutex
 	sessions map[datatype.SessionID]*Entry
 	nextID   datatype.SessionID
@@ -75,12 +72,6 @@ type Manager struct {
 	// table, or holds another entry now, is skipped there and dropped by
 	// [Manager.compactPlaceholdersLocked].
 	placeholders []placeholderRef
-	// onPaseSessionClose fires after the close observers for a session
-	// established via PASE (SetOnPaseSessionClose).
-	onPaseSessionClose func(sessionID datatype.SessionID)
-	// onSessionSuperseded fires once per older session a newly
-	// established one supersedes (SetOnSessionSuperseded).
-	onSessionSuperseded func(olderID, newerID datatype.SessionID)
 	// testBeforeSupersede, set by tests only, runs at every establishment
 	// between the table's unlock and the supersession hooks.
 	testBeforeSupersede func(newer *Entry)
@@ -99,248 +90,6 @@ type Manager struct {
 	// packages/protocol/src/session/SessionManager.ts:1266-1284 at effbe2151
 	// (RegisteredSessions.add: #positions.set(session, this.#count++)).
 	registrations atomic.Uint64
-
-	// onGracefulClose, when non-nil, fires once per session BEFORE its
-	// key material is zeroised on every locally-initiated ("graceful")
-	// teardown: idle reap, same-peer stale-CASE eviction, the eviction
-	// of [Manager.AllocateStake], and shutdown via [Manager.CloseAllGraceful]. The wire
-	// layer wires a best-effort Secure-Channel CloseSession
-	// StatusReport sender here so the peer learns the session is gone
-	// instead of retransmitting into a void. Mirrors matter.js
-	// packages/protocol/src/protocol/ExchangeManager.ts:767
-	// (`observers.on(session.gracefulClose, () =>
-	// this.#sendCloseSession(session))`) — the session emits
-	// gracefulClose while its keys are still live
-	// (packages/protocol/src/session/NodeSession.ts:490-496, close(), both
-	// at effbe2151) and the exchange layer ships the CloseSession report.
-	// Deliberately NOT fired for peer-initiated closes ([Manager.Close] — the
-	// peer already knows; NodeSession.ts:406 handlePeerClose marks the peer
-	// lost so close() skips the gracefulClose emit) nor for the fabric
-	// teardown paths (CloseFabric / CloseFabricExcept /
-	// ClosePASESessions), where the close is the protocol-visible
-	// consequence of a command the peer itself issued.
-	onGracefulClose func(sessionID datatype.SessionID, sess *channel.Session)
-
-	// onReannounce, when non-nil, fires once per distinct (fabric, peer)
-	// pair of a teardown sweep that has no remaining live session, with
-	// that pair's fabric index — the peer is fully disconnected and the
-	// fabric's operational mDNS broadcast should resume so the controller
-	// can rediscover + re-CASE the bridge instead of showing it
-	// unresponsive. A PASE victim has no fabric and fires index 0: the
-	// receiver advertises no operational service for it (matter.js
-	// resumes the commissionable advertisement there instead,
-	// DeviceAdvertiser.ts:152-161). Mirrors matter.js
-	// packages/protocol/src/protocol/DeviceAdvertiser.ts:131-150 at
-	// effbe2151 (sessions.deleted, per deleted session: skip when
-	// `fabric.hasSessionForPeer(...)`, Fabric.ts:422-429, otherwise
-	// `advertisementForFabric(fabric).serviceDisconnected()` for that
-	// fabric only, Advertiser.ts:69-75). Not
-	// fired by [Manager.CloseAllGraceful]: matter.js kicks off the
-	// advertiser shutdown before removing sessions precisely to prevent
-	// re-announces during teardown (packages/node/src/behavior/system/
-	// network/ServerNetworkRuntime.ts:450-453 at effbe2151).
-	onReannounce func(fabricIndex datatype.FabricIndex)
-
-	// onPeerGone, when non-nil, fires once per distinct (fabric, peer)
-	// pair of the same sweeps that has no remaining live session, with the
-	// pair and the close's cause ([Manager.SetOnPeerGone]).
-	onPeerGone func(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, cause PeerGoneCause)
-
-	// evictObservers are the [Manager.OnSessionEvicted] observers, run
-	// once per session this manager closes on its own initiative — the
-	// per-peer cap, the full table, the idle reaper — before that
-	// session's close observers.
-	evictObservers observe.Listeners[eviction]
-
-	// reapExempt, when non-nil, is asked by the idle reaper for every
-	// session it found idle; true spares the session
-	// ([Manager.SetReapExemption]).
-	reapExempt func(sessionID datatype.SessionID) bool
-}
-
-// SetGracefulCloseNotifier registers the wire-layer callback invoked
-// once per session before a graceful local teardown zeroises its keys
-// — see the [Manager.onGracefulClose] field docs for the exact firing
-// matrix and the matter.js provenance. Passing nil clears the hook.
-// The callback runs outside the manager's lock and must be fast
-// (single best-effort datagram); it MUST NOT call back into APIs that
-// mutate the session table.
-func (m *Manager) SetGracefulCloseNotifier(fn func(sessionID datatype.SessionID, sess *channel.Session)) {
-	m.mu.Lock()
-	m.onGracefulClose = fn
-	m.mu.Unlock()
-}
-
-// SetReannounceTrigger registers the callback fired, with the fabric
-// index, after a teardown sweep leaves a (fabric, peer) pair with zero
-// live sessions — see the [Manager.onReannounce] field docs. Passing
-// nil clears the hook. The callback runs outside the manager's lock;
-// implementations should be non-blocking (fire-and-forget into the
-// mDNS layer).
-func (m *Manager) SetReannounceTrigger(fn func(fabricIndex datatype.FabricIndex)) {
-	m.mu.Lock()
-	m.onReannounce = fn
-	m.mu.Unlock()
-}
-
-// PeerGoneCause is why a close sweep left a (fabric, peer) pair without a
-// live session ([Manager.SetOnPeerGone]).
-type PeerGoneCause uint8
-
-const (
-	// PeerGoneClosed is every close that is not proven peer loss: the
-	// peer's CloseSession and a closed TCP connection ([Manager.Close]),
-	// the idle reaper and the eviction of [Manager.AllocateStake]. The
-	// peer may well be reachable.
-	PeerGoneClosed PeerGoneCause = iota
-	// PeerGoneLost is the peer-loss sweep ([Manager.ClosePeerLostBefore]
-	// and its time forms): an exchange this node opened went unanswered.
-	PeerGoneLost
-)
-
-// String names the cause for logs.
-func (c PeerGoneCause) String() string {
-	switch c {
-	case PeerGoneClosed:
-		return "closed"
-	case PeerGoneLost:
-		return "lost"
-	default:
-		return fmt.Sprintf("PeerGoneCause(%d)", uint8(c))
-	}
-}
-
-// SetOnPeerGone registers the callback fired once per distinct (fabric,
-// peer) pair a close sweep leaves without a live session — the pairs the
-// re-announce trigger computes ([Manager.SetReannounceTrigger]), with the
-// peer's node id and the sweep's cause. Only the peer-loss sweep reports
-// [PeerGoneLost]; every other sweep that computes the pairs reports
-// [PeerGoneClosed]. A fabric's removal, [Manager.CloseAllGraceful] and the
-// per-peer cap's eviction of a peer's oldest session fire nothing; a
-// session superseded by a newer one leaves the newer, so its pair is not
-// gone; a session without a fabric or a peer node id (PASE) is never
-// reported. The node
-// ends a camera's WebRTC sessions of a lost peer on it (#590 item 2,
-// owner decisions 611, 612). The callback runs outside the manager's
-// lock and may call back into the manager; passing nil clears it.
-func (m *Manager) SetOnPeerGone(fn func(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, cause PeerGoneCause)) {
-	m.mu.Lock()
-	m.onPeerGone = fn
-	m.mu.Unlock()
-}
-
-// EvictionCause is why the manager closed a session on its own initiative
-// ([Manager.OnSessionEvicted]).
-type EvictionCause uint8
-
-const (
-	// EvictedPerPeer is the per-peer cap: a peer established more than
-	// [MaxSessionsPerPeer] sessions and its least recently active one is
-	// force-closed without CloseSession (matter.js
-	// packages/protocol/src/session/SessionManager.ts:779-808 at
-	// effbe2151, "Closing least recently used session").
-	EvictedPerPeer EvictionCause = iota
-	// EvictedTableFull is the full session table: [Manager.AllocateStake]
-	// took the id of the least recently used session.
-	EvictedTableFull
-	// EvictedIdle is the idle reaper ([Manager.StartReaper]).
-	EvictedIdle
-)
-
-// String names the cause for logs and reports.
-func (c EvictionCause) String() string {
-	switch c {
-	case EvictedPerPeer:
-		return "evicted-per-peer"
-	case EvictedTableFull:
-		return "evicted-table-full"
-	case EvictedIdle:
-		return "idle"
-	default:
-		return fmt.Sprintf("EvictionCause(%d)", uint8(c))
-	}
-}
-
-// eviction is one [Manager.OnSessionEvicted] emission.
-type eviction struct {
-	id    datatype.SessionID
-	cause EvictionCause
-}
-
-// OnSessionEvicted registers fn, called once per session the manager
-// closes on its own initiative, with the cause: the per-peer cap
-// ([EvictedPerPeer]), the full table ([EvictedTableFull]) and the idle
-// reaper ([EvictedIdle]); it returns the function that removes it.
-// Observers run in registration order, after the session left the table
-// and before its [Manager.OnSessionClose] observers, so an observer that
-// records why a session closed has the cause before the close. Every
-// other close — the peer's CloseSession, a fabric's removal, a NOC
-// rotation, the peer-loss sweep, the shutdown — calls nothing here. They
-// run outside the manager's lock and must not block; one that panics is
-// logged and contained, and the observers after it still run. A nil fn
-// registers nothing; calling stop more than once is safe. The node's
-// reachability recorder is one user
-// (notes/reads/2026-12-14-fact-reachability-report.md §1.3, "Eviction").
-func (m *Manager) OnSessionEvicted(fn func(sessionID datatype.SessionID, cause EvictionCause)) (stop func()) {
-	if fn == nil {
-		return func() {}
-	}
-	return m.evictObservers.Add(func(e eviction) { fn(e.id, e.cause) })
-}
-
-// fireEvicted hands the eviction observers each established entry with
-// cause. Caller holds no manager lock.
-func (m *Manager) fireEvicted(entries []*Entry, cause EvictionCause) {
-	for _, e := range entries {
-		if e == nil || e.session == nil {
-			continue
-		}
-		m.evictObservers.Emit(nil, "operational.session_evicted.observer_panic", "session_evicted", eviction{id: e.sessionID, cause: cause})
-	}
-}
-
-// SetReapExemption registers the callback the idle reaper
-// ([Manager.StartReaper]) asks before it closes a session it found idle:
-// true spares the session for this sweep. The bridge wires it to its
-// subscription manager, so a session that carries a live subscription is
-// never reaped for idleness — the subscriber's MinIntervalFloor can hold
-// its reports, and with them the session's only traffic, beyond
-// [SessionIdleTimeout] (review II, R2-P2-sess-02, owner decision 43).
-// matter.js has no idle reaper (BD-Matter-IdleSessionReaper). The
-// callback runs outside the manager's lock; passing nil clears it.
-func (m *Manager) SetReapExemption(fn func(sessionID datatype.SessionID) bool) {
-	m.mu.Lock()
-	m.reapExempt = fn
-	m.mu.Unlock()
-}
-
-// notifyGracefulClose dispatches the graceful-close hook for every
-// live entry in entries. Caller MUST hold no manager locks and MUST
-// invoke this BEFORE closeStaleEntries — the hook encrypts the
-// CloseSession StatusReport under the session's still-live keys, the
-// same ordering matter.js guarantees by emitting gracefulClose from
-// NodeSession.ts:490-496 (close(), at effbe2151) before the key state is
-// dropped.
-//
-// A non-zero deadline bounds the sweep: once passed, the remaining
-// notifications are skipped so a shutdown never blocks on a slow or
-// wedged wire path.
-func (m *Manager) notifyGracefulClose(entries []*Entry, deadline time.Time) {
-	m.mu.RLock()
-	hook := m.onGracefulClose
-	m.mu.RUnlock()
-	if hook == nil {
-		return
-	}
-	for _, e := range entries {
-		if e == nil || e.session == nil {
-			continue
-		}
-		if !deadline.IsZero() && m.clk().Now().After(deadline) {
-			return
-		}
-		hook(e.sessionID, e.session)
-	}
 }
 
 // hasSessionForPeer reports whether any live established session matches
@@ -361,144 +110,6 @@ func (m *Manager) hasSessionForPeer(fabricIndex datatype.FabricIndex, peerNodeID
 		}
 	}
 	return false
-}
-
-// fireReannounceIfPeerGone fires the reannounce trigger once per
-// distinct (fabric, peer) pair among the victims that has no remaining
-// live session, passing the pair's fabric index (0 for a PASE victim,
-// which has no fabric). Called after the victims are removed from the
-// table, so a same-peer replacement session installed by a CASE
-// re-establishment naturally suppresses the trigger. Mirrors
-// matter.js packages/protocol/src/protocol/DeviceAdvertiser.ts:131-150
-// at effbe2151, which runs the check per session deleted from the
-// established set (`sessions.sessions.deleted`, :132): a victim that was
-// still establishing never joined it and triggers nothing.
-//
-// The same pairs, without a PASE one, go to the peer-gone hook
-// ([Manager.SetOnPeerGone]) with cause, after the re-announce.
-func (m *Manager) fireReannounceIfPeerGone(victims []*Entry, cause PeerGoneCause) {
-	m.mu.RLock()
-	hook := m.onReannounce
-	gone := m.onPeerGone
-	established := make([]*Entry, 0, len(victims))
-	for _, e := range victims {
-		if e != nil && e.session != nil && !e.establishing {
-			established = append(established, e)
-		}
-	}
-	m.mu.RUnlock()
-	if hook == nil && gone == nil {
-		return
-	}
-	type fabricPeer struct {
-		fabricIndex datatype.FabricIndex
-		peerNodeID  datatype.NodeID
-	}
-	var left []fabricPeer
-	for _, e := range established {
-		p := fabricPeer{e.FabricIndex(), e.session.PeerNodeID()}
-		if slices.Contains(left, p) {
-			continue
-		}
-		if !m.hasSessionForPeer(p.fabricIndex, p.peerNodeID) {
-			left = append(left, p)
-		}
-	}
-	for _, p := range left {
-		if hook != nil {
-			hook(p.fabricIndex)
-		}
-	}
-	if gone == nil {
-		return
-	}
-	for _, p := range left {
-		if p.fabricIndex != 0 && p.peerNodeID != 0 {
-			gone(p.fabricIndex, p.peerNodeID, cause)
-		}
-	}
-}
-
-// OnSessionClose registers fn as an observer of every closed session and
-// returns the function that removes it. fn runs once per session after its
-// slot is removed from the manager, whatever closed it: an inbound
-// CloseSession ([Manager.Close]), a fabric's removal, a NOC rotation, the
-// idle reaper, a per-peer or table-full eviction, the shutdown
-// ([Manager.CloseAllGraceful]). The subscription manager observes it to
-// end a session's subscriptions with the session, and the bridge to drop
-// its route and per-session state (the bridge's AttachSessionRegistry
-// registers it).
-//
-// Every observer sees every close, in the order the observers were
-// registered; for a session established via PASE they all run before the
-// [Manager.SetOnPaseSessionClose] hook. They run outside the manager's
-// session-table lock, so an observer may call back into the manager —
-// with one exception: when an established install replaces a live
-// session that still holds its id (an install without a stake, which only
-// internal/sessionseam.OpenAt makes), the occupant's observers run inside
-// the establishment order (establishMu), before the new session's
-// supersession, so an observer of that close must not establish a CASE
-// session on this manager (OpenFromSigmaAsInitiator, CompleteEstablishment). An
-// observer that panics is logged and contained: the session is already
-// closed, and the observers after it, and the closes after it, still run.
-// A nil fn
-// registers nothing; calling stop more than once is safe.
-func (m *Manager) OnSessionClose(fn func(sessionID datatype.SessionID)) (stop func()) {
-	return m.closeObservers.Add(fn)
-}
-
-// SetOnPaseSessionClose installs a hook that fires once per closed
-// session that was established via PASE — after the [Manager.OnSessionClose]
-// observers, with the same session id — whatever closed it: the peer's
-// CloseSession, the fail-safe expiry and CommissioningComplete
-// ([Manager.ClosePASESessions]), a revoked window, an eviction. A session
-// adopted onto a fabric by [Manager.AdoptFabricIndex] stays a PASE
-// session here. The node resumes its commissionable advertisement on it,
-// as matter.js's DeviceAdvertiser does on `sessions.deleted` for a
-// session with `isPase` (packages/protocol/src/protocol/DeviceAdvertiser.ts:131-162
-// at effbe2151). Passing nil clears any prior hook; the callback fires
-// outside the manager's lock.
-func (m *Manager) SetOnPaseSessionClose(fn func(sessionID datatype.SessionID)) {
-	m.mu.Lock()
-	m.onPaseSessionClose = fn
-	m.mu.Unlock()
-}
-
-// SetOnSessionSuperseded registers a callback invoked once per older
-// session a newly established CASE session supersedes, with the older and
-// the newer session's ids, outside the manager's lock. It fires when the
-// newer session is established — at its install for one installed
-// established, at the end of its handshake for a responder session
-// installed establishing — and before the sessions that establishment
-// evicts from the per-peer cap are closed, so a subscription moved by the
-// callback has left a session before the eviction closes it. Supersession
-// closes nothing: the older session stays open until it is evicted, its
-// peer is lost or it is closed.
-//
-// A newer session supersedes an older one when both are CASE sessions on
-// the same fabric with the same peer node id and the same set of CASE
-// Authenticated Tags (order and repetition free), whoever initiated
-// either; an older session still establishing, or no longer in the table
-// (closed), is not superseded. Older sessions are reported in the order
-// they were created.
-//
-// The hooks of one establishment all run before those of the next
-// ([Manager.establishMu]), as matter.js emits them synchronously on one
-// thread: a subscription moved off a session another establishment just
-// evicted is not left behind on a superseded one (F-b25ed960-40). The hook
-// therefore must not open or complete a session on this Manager, and a
-// caller must not establish one while holding a lock the hook takes; a
-// hook that blocks holds up every establishment of the Manager.
-//
-// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:750-769
-// at effbe2151 (#sessionEstablished: supersession first and synchronous,
-// then the per-peer eviction) and :1233-1250 (supersedes, hasEqualCats),
-// chip src/transport/SecureSessionTable.h:100-120 at 043d5633
-// (NewerSessionAvailable). Passing nil clears any prior hook.
-func (m *Manager) SetOnSessionSuperseded(fn func(olderID, newerID datatype.SessionID)) {
-	m.mu.Lock()
-	m.onSessionSuperseded = fn
-	m.mu.Unlock()
 }
 
 // supersededByLocked returns the established sessions newer supersedes,
@@ -624,46 +235,6 @@ func equalCATSets(a, b []uint32) bool {
 		}
 	}
 	return true
-}
-
-// fireOnSessionSuperseded dispatches the supersession hook for every
-// entry of older, superseded by newer. Caller MUST hold no manager locks.
-func (m *Manager) fireOnSessionSuperseded(older []*Entry, newer *Entry) {
-	if len(older) == 0 {
-		return
-	}
-	m.mu.RLock()
-	hook := m.onSessionSuperseded
-	m.mu.RUnlock()
-	if hook == nil {
-		return
-	}
-	for _, e := range older {
-		hook(e.sessionID, newer.sessionID)
-	}
-}
-
-// fireOnSessionClose dispatches the close observers for every entry in
-// entries, in order: for each entry every [Manager.OnSessionClose]
-// observer in registration order, then the PASE close hook for a PASE
-// session. Caller MUST hold no manager locks. A panic in one observer or
-// in the PASE hook is contained ([observe.Contain]), so it neither stops
-// the observers after it nor the entries after it. nil entries are
-// skipped.
-func (m *Manager) fireOnSessionClose(entries []*Entry) {
-	m.mu.RLock()
-	paseHook := m.onPaseSessionClose
-	m.mu.RUnlock()
-	for _, e := range entries {
-		if e == nil {
-			continue
-		}
-		m.closeObservers.Emit(nil, "operational.session_close.observer_panic", "session_closed", e.sessionID)
-		if paseHook != nil && e.IsPASE() {
-			id := e.sessionID
-			observe.Contain(nil, "operational.session_close.observer_panic", "pase_session_closed", func() { paseHook(id) })
-		}
-	}
 }
 
 // ResumptionStore is the subset of [store.Store] the manager
@@ -1183,18 +754,18 @@ func (m *Manager) AllocateStake() (Stake, error) {
 	// at effbe2151). Which session is [Manager.leastRecentlyActiveLocked]'s
 	// choice: inside the fabric holding the most (R2-P6-bound-0107). Its
 	// close runs below, outside the lock (review II, R2-P3-admin-05).
-	var evicted *Entry
+	var evicted []*Entry
 	if errors.Is(err, ErrSessionExhausted) {
-		if evicted = m.leastRecentlyActiveLocked(); evicted != nil {
-			m.removeLocked(evicted.sessionID, evicted)
-			id, err = evicted.sessionID, nil
+		if e := m.leastRecentlyActiveLocked(); e != nil {
+			m.removeLocked(e.sessionID, e)
+			id, err, evicted = e.sessionID, nil, []*Entry{e}
 		}
 	}
 	if err != nil {
 		m.mu.Unlock()
 		return Stake{}, err
 	}
-	defer m.closeEvicted(evicted)
+	defer m.teardown(evicted, teardownTableFull, time.Time{})
 	defer m.mu.Unlock()
 	// Stake a placeholder so concurrent allocators do not hand the
 	// same id out twice; the stake's install replaces it. The stamp
@@ -1262,24 +833,6 @@ func (m *Manager) leastRecentlyActiveLocked() *Entry {
 		}
 	}
 	return oldest
-}
-
-// closeEvicted closes the session [Manager.AllocateStake] took the id of,
-// outside the manager's lock, as every local close does: the peer is told
-// with a CloseSession (matter.js initiateClose on the evicted session,
-// SessionManager.ts:640-642; "A final exchange will be opened to notify the
-// peer of closure unless the peer is marked as lost", NodeSession.ts:436 at
-// effbe2151), then the keys go and the hooks fire. Nil is nothing to close.
-func (m *Manager) closeEvicted(e *Entry) {
-	if e == nil {
-		return
-	}
-	victims := []*Entry{e}
-	m.notifyGracefulClose(victims, time.Time{})
-	closeStaleEntries(victims)
-	m.fireEvicted(victims, EvictedTableFull)
-	m.fireOnSessionClose(victims)
-	m.fireReannounceIfPeerGone(victims, PeerGoneClosed)
 }
 
 // placeholderRef is one id [Manager.AllocateStake] staked and the entry it
@@ -1516,9 +1069,7 @@ func (m *Manager) openFromSigma(id datatype.SessionID, stake *Stake, fabricIndex
 		excess = m.evictExcessPeerSessionsLocked(entry)
 	}
 	m.mu.Unlock()
-	m.notifyGracefulClose(occupied, time.Time{})
-	closeStaleEntries(occupied)
-	m.fireOnSessionClose(occupied)
+	m.teardown(occupied, teardownDisplaced, time.Time{})
 	// Supersession after the occupant's close — which closes what is
 	// keyed to this id — and before the eviction closes the sessions the
 	// moved subscriptions leave (matter.js SessionManager.ts:750-769 at
@@ -1526,13 +1077,9 @@ func (m *Manager) openFromSigma(id datatype.SessionID, stake *Stake, fabricIndex
 	if m.testBeforeSupersede != nil && ordered {
 		m.testBeforeSupersede(entry)
 	}
-	m.fireOnSessionSuperseded(superseded, entry)
+	m.on.tellSuperseded(superseded, entry)
 	unorder()
-	// The per-peer cap force-closes without CloseSession — see
-	// openFromSigma for the matter.js provenance.
-	closeStaleEntries(excess)
-	m.fireEvicted(excess, EvictedPerPeer)
-	m.fireOnSessionClose(excess)
+	m.teardown(excess, teardownPeerCap, time.Time{})
 	return entry, nil
 }
 
@@ -1545,7 +1092,7 @@ func (m *Manager) openFromSigma(id datatype.SessionID, stake *Stake, fabricIndex
 // secure/channel) and the challenge is copied out: they are overwritten on
 // every way out, as the initiator overwrites its own
 // (client/handshake/pase.go) and connectedhomeip the secret they come from
-// (src/crypto/CHIPCryptoPALOpenSSL.cpp:1150-1151 at 6170af84,
+// (src/crypto/CHIPCryptoPALOpenSSL.cpp:1152 at 043d5633,
 // `ClearSecretData(Kae)`). Best effort, within Go's limits
 // (secure/sigma/zero.go): crypto/hkdf and crypto/aes keep working state of
 // their own. sharedSecret is the caller's and is not touched; what lives
@@ -1644,9 +1191,7 @@ func (m *Manager) openFromPase(id datatype.SessionID, stake *Stake, localNodeID,
 	displaced := m.installEntryLocked(id, entry)
 	m.mu.Unlock()
 	if displaced != nil {
-		m.notifyGracefulClose([]*Entry{displaced}, time.Time{})
-		closeStaleEntries([]*Entry{displaced})
-		m.fireOnSessionClose([]*Entry{displaced})
+		m.teardown([]*Entry{displaced}, teardownDisplaced, time.Time{})
 	}
 	return entry, nil
 }
@@ -1804,7 +1349,7 @@ func (m *Manager) Close(sessionID datatype.SessionID) error {
 	}
 	m.removeLocked(sessionID, entry)
 	m.mu.Unlock()
-	m.finishClose(entry)
+	m.teardown([]*Entry{entry}, teardownClosed, time.Time{})
 	return nil
 }
 
@@ -1826,7 +1371,7 @@ func (m *Manager) CloseEntry(e *Entry) bool {
 	}
 	m.removeLocked(e.sessionID, e)
 	m.mu.Unlock()
-	m.finishClose(e)
+	m.teardown([]*Entry{e}, teardownClosed, time.Time{})
 	return true
 }
 
@@ -1877,24 +1422,10 @@ func (m *Manager) CompleteEstablishment(e *Entry) bool {
 	}
 	// Supersession before the eviction closes anything (matter.js
 	// SessionManager.ts:750-769 at effbe2151, #sessionEstablished).
-	m.fireOnSessionSuperseded(superseded, e)
+	m.on.tellSuperseded(superseded, e)
 	m.establishMu.Unlock()
-	closeStaleEntries(excess)
-	m.fireEvicted(excess, EvictedPerPeer)
-	m.fireOnSessionClose(excess)
+	m.teardown(excess, teardownPeerCap, time.Time{})
 	return true
-}
-
-// finishClose is the teardown of an entry [Manager.Close] took out of the
-// table, outside the lock.
-func (m *Manager) finishClose(entry *Entry) {
-	// A pre-allocated id whose handshake never reached key derivation has
-	// no Session under it; dropping the reservation is the whole teardown.
-	if entry.session != nil {
-		entry.session.Close()
-	}
-	m.fireOnSessionClose([]*Entry{entry})
-	m.fireReannounceIfPeerGone([]*Entry{entry}, PeerGoneClosed)
 }
 
 // CloseAllGraceful tears down every live session, notifying each peer
@@ -1933,9 +1464,7 @@ func (m *Manager) CloseAllGraceful(deadline time.Time) int {
 		victims = append(victims, e)
 	}
 	m.mu.Unlock()
-	m.notifyGracefulClose(victims, deadline)
-	closeStaleEntries(victims)
-	m.fireOnSessionClose(victims)
+	m.teardown(victims, teardownShutdown, deadline)
 	return len(victims)
 }
 
@@ -1951,8 +1480,7 @@ func (m *Manager) CloseFabric(fabricIndex datatype.FabricIndex) {
 		}
 	}
 	m.mu.Unlock()
-	closeStaleEntries(victims)
-	m.fireOnSessionClose(victims)
+	m.teardown(victims, teardownCommand, time.Time{})
 }
 
 // CloseFabricExcept tears down every session on fabricIndex except the one
@@ -1975,8 +1503,7 @@ func (m *Manager) CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSess
 		}
 	}
 	m.mu.Unlock()
-	closeStaleEntries(victims)
-	m.fireOnSessionClose(victims)
+	m.teardown(victims, teardownCommand, time.Time{})
 }
 
 // ClosePASESessions tears down every session established via PASE —
@@ -1998,8 +1525,7 @@ func (m *Manager) ClosePASESessions() int {
 		}
 	}
 	m.mu.Unlock()
-	closeStaleEntries(victims)
-	m.fireOnSessionClose(victims)
+	m.teardown(victims, teardownCommand, time.Time{})
 	return len(victims)
 }
 
@@ -2062,9 +1588,7 @@ func (m *Manager) closePeerLost(fabricIndex datatype.FabricIndex, peerNodeID dat
 		m.removeLocked(id, entry)
 	}
 	m.mu.Unlock()
-	closeStaleEntries(victims)
-	m.fireOnSessionClose(victims)
-	m.fireReannounceIfPeerGone(victims, PeerGoneLost)
+	m.teardown(victims, teardownPeerLost, time.Time{})
 	return len(victims)
 }
 
@@ -2147,18 +1671,6 @@ func lessRecentlyActive(a, b *Entry) bool {
 		return ta < tb
 	}
 	return a.sessionID < b.sessionID
-}
-
-// closeStaleEntries shuts down each session outside any lock. Safe
-// against the empty / nil slice — turning the eviction call sites
-// into one-liners.
-func closeStaleEntries(entries []*Entry) {
-	for _, e := range entries {
-		if e == nil || e.session == nil {
-			continue
-		}
-		e.session.Close()
-	}
 }
 
 // Active returns the count of live sessions. An id held for another
@@ -2327,12 +1839,11 @@ func (m *Manager) reapIdle(idleTimeout time.Duration) {
 			idle = append(idle, idleEntry{id: id, e: e})
 		}
 	}
-	exempt := m.reapExempt
 	m.mu.Unlock()
 	if len(idle) == 0 {
 		return
 	}
-	if exempt != nil {
+	if exempt, ok := m.on.reapExempt.get(); ok {
 		idle = slices.DeleteFunc(idle, func(c idleEntry) bool { return exempt(c.id) })
 	}
 	m.mu.Lock()
@@ -2345,17 +1856,7 @@ func (m *Manager) reapIdle(idleTimeout time.Duration) {
 		m.removeLocked(c.id, c.e)
 	}
 	m.mu.Unlock()
-	// Tell each reaped peer its session is gone while the keys can
-	// still seal the CloseSession StatusReport, then resume mDNS
-	// broadcast for peers left with zero sessions so they rediscover
-	// the bridge instead of retransmitting into a dead session.
-	// Mirrors matter.js ExchangeManager.ts:767/716-726 (gracefulClose →
-	// #sendCloseSession) + DeviceAdvertiser.ts:132-149.
-	m.notifyGracefulClose(victims, time.Time{})
-	closeStaleEntries(victims)
-	m.fireEvicted(victims, EvictedIdle)
-	m.fireOnSessionClose(victims)
-	m.fireReannounceIfPeerGone(victims, PeerGoneClosed)
+	m.teardown(victims, teardownIdle, time.Time{})
 }
 
 // idleSince reports whether e's last activity — its creation when it

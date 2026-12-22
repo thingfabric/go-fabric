@@ -103,12 +103,12 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 
 ```mermaid
 flowchart TD
-  L8["support (65)"]
+  L8["support (66)"]
   L7["facade (3)"]
   L6["roles (24)"]
   L5["endpoints (6)"]
   L4["servers (34)"]
-  L3["model-and-protocol (168)"]
+  L3["model-and-protocol (169)"]
   L2["security-and-storage (22)"]
   L1["transport (9)"]
   L0["foundation (30)"]
@@ -116,10 +116,10 @@ flowchart TD
   L8 -->|33| L6
   L8 -->|10| L5
   L8 -->|10| L4
-  L8 -->|178| L3
+  L8 -->|179| L3
   L8 -->|13| L2
   L8 -->|17| L1
-  L8 -->|37| L0
+  L8 -->|38| L0
   L7 -->|3| L6
   L7 -->|4| L5
   L7 -->|8| L4
@@ -137,12 +137,12 @@ flowchart TD
   L5 -->|155| L3
   L5 -->|1| L1
   L5 -->|17| L0
-  L4 -->|285| L3
+  L4 -->|289| L3
   L4 -->|14| L2
   L4 -->|126| L0
   L3 -->|23| L2
   L3 -->|13| L1
-  L3 -->|467| L0
+  L3 -->|468| L0
   L2 -->|7| L1
   L2 -->|40| L0
   L1 -->|13| L0
@@ -150,7 +150,7 @@ flowchart TD
 
 ### support
 
-65 packages.
+66 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -175,6 +175,7 @@ flowchart TD
 | `examples/reference-controller` | Command reference-controller is the module's controller role as a command-line tool (package cli beside this file), built without BLE: pair --ble answers that this build has none. |
 | `examples/reference-controller/cli` | Package cli is the reference controller's command line: the module's controller role as a tool that pairs Matter nodes over IP or BLE, reads, writes, invokes and subscribes, creates groups and bindings and serves an OTA image. |
 | `fabrictest` | Package fabrictest runs Matter devices and controllers of this module in one test process, on an in-memory network and one test clock, so a test commissions a device and talks to it over the wire with no chip-tool, no radio and no socket. |
+| `internal/changetest` | Package changetest is test support for one rule of the cluster servers: a value set to what it is is no change. |
 | `internal/chipdm` | Package chipdm cross-checks the matter.js schema snapshot (parity/schema.json) against connectedhomeip's spec-derived data model (data\_model/&lt;version&gt;/clusters/\*.xml, device\_types/\*.xml) — the model the CSA's Python certification cases judge a device against. |
 | `internal/chiptool` | Package chiptool is this module's real-controller guard: it drives the CSA reference commissioner (chip-tool) and the CSA certification test harness (the YAML runner and the Python TC\_\* cases) against the reference daemon in examples/reference-bridge. |
 | `internal/failsafetest` | Package failsafetest is test support for the fail-safe role of the root's GeneralCommissioning server (\[core.FailSafeContext\]): a role whose hooks a test sets, and the servers built with it. |
@@ -317,7 +318,7 @@ flowchart TD
 
 ### model-and-protocol
 
-168 packages.
+169 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -480,6 +481,7 @@ flowchart TD
 | `internal/dclseam` | Package dclseam carries the one-way seam through which the commissioner's ledger machinery in controller/dcl reaches the internals of the ledger client in package dcl: the guarded client of a ledger-named download, the client of a host-configured request and, for the tests of the CRL and GitHub downloads, the test seam of the destination guard. |
 | `internal/exchangeseam` | Package exchangeseam carries the one-way seams into client/exchange that are not public API. |
 | `internal/metriclabel` | Package metriclabel holds the module's side of the metric attributes (contract.MetricAttributeKeys, concept v17): the precomputed attribute sets the record sites pass to a contract.Metrics, the bookkeeping of a gauge kept per attribute set, the canonical key of a set and the check that a call carries exactly its name's keys. |
+| `internal/moved` | Package moved tells which attributes of a cluster server a change moved: the server takes its \[State\] before and after, and reports and counts in its DataVersion what \[State.Since\] answers — nothing for a value that was set to what it was. |
 | `internal/reportchunk` | Package reportchunk splits a ReportData interaction into messages, generated one report at a time: the chunker the device side (bridge) and the client stack's served reads (client/interaction) share (review II, decision 44: "generated chunk by chunk, as matter.js"; R2-P5-write-08). |
 | `internal/subscriptionseam` | Package subscriptionseam carries the one-way seam through which the module's tests reach a subscription manager's engine tick, which is not public API: a test drives one tick at a time and waits for the reports it started, where production runs the manager's own ticker (review #69). |
 | `internal/surfaceseam` | Package surfaceseam carries the one-way seam through which the surface/surfacetest support package gives a surface.Policies value a controller profile the register (notes/parity/controller\_profiles.md) does not list. |

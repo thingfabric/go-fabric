@@ -66,6 +66,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/moved"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
@@ -443,6 +444,9 @@ func (s *Server) tracker() *contract.DataVersionTracker {
 // listeners are told once, when the set closes tx; nil outside one. The
 // listeners see ctx.
 func (s *Server) changed(ctx context.Context, tx *changetx.Tx, attrIDs ...datatype.AttributeID) {
+	if len(attrIDs) == 0 {
+		return
+	}
 	tx = changetx.Or(tx, &s.AttributeChanges)
 	tx.Before(s, s.bump)
 	tx.NotifyFrom(ctx, s.origin(), attrIDs...)
@@ -618,7 +622,6 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 	if status != sa.SelectAreasStatusSuccess {
 		return sa.SelectAreasResponse{Status: status, StatusText: text}, nil
 	}
-	changed := []datatype.AttributeID{sa.AttrSelectedAreas}
 	s.mu.Lock()
 	// The host's setters take no command lock: re-check the selection on
 	// the areas as they are after the port, so a selection never names an
@@ -632,6 +635,7 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 			}, nil
 		}
 	}
+	before := s.observedLocked()
 	s.selected = validated
 	if s.Serves(sa.AttrProgress) && len(validated) > 0 {
 		progress := make([]sa.ProgressStruct, 0, len(validated))
@@ -639,8 +643,8 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 			progress = append(progress, sa.ProgressStruct{AreaId: id, Status: sa.OperationalStatusPending})
 		}
 		s.progress = progress
-		changed = append(changed, sa.AttrProgress)
 	}
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
 	s.changed(ctx, nil, changed...)
 	return sa.SelectAreasResponse{Status: sa.SelectAreasStatusSuccess, StatusText: text}, nil
@@ -682,9 +686,11 @@ func (s *Server) SetSupportedAreas(ctx context.Context, areas []sa.AreaStruct) e
 		s.mu.Unlock()
 		return err
 	}
+	before := s.observedLocked()
 	s.areas = slices.Clone(areas)
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.changed(ctx, nil, sa.AttrSupportedAreas)
+	s.changed(ctx, nil, changed...)
 	return nil
 }
 
@@ -721,11 +727,12 @@ func (s *Server) SetSupportedMaps(ctx context.Context, maps []sa.MapStruct) erro
 			gone = append(gone, a.AreaId)
 		}
 	}
-	changed := []datatype.AttributeID{sa.AttrSupportedMaps}
+	before := s.observedLocked()
 	for _, id := range gone {
-		changed = append(changed, s.removeAreaLocked(id)...)
+		s.removeAreaLocked(id)
 	}
 	s.maps = slices.Clone(maps)
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
 	s.report(ctx, changed)
 	return nil
@@ -745,9 +752,11 @@ func (s *Server) SetSelectedAreas(ctx context.Context, ids []uint32) error {
 		s.mu.Unlock()
 		return err
 	}
+	before := s.observedLocked()
 	s.selected = slices.Clone(ids)
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.changed(ctx, nil, sa.AttrSelectedAreas)
+	s.changed(ctx, nil, changed...)
 	return nil
 }
 
@@ -768,9 +777,11 @@ func (s *Server) SetCurrentArea(ctx context.Context, id *uint32) error {
 		s.mu.Unlock()
 		return err
 	}
+	before := s.observedLocked()
 	s.current = clonePtr(id)
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.changed(ctx, nil, sa.AttrCurrentArea)
+	s.changed(ctx, nil, changed...)
 	if id == nil && s.Serves(sa.AttrEstimatedEndTime) {
 		return s.SetEstimatedEndTime(ctx, nil)
 	}
@@ -834,9 +845,11 @@ func (s *Server) SetProgress(ctx context.Context, progress []sa.ProgressStruct) 
 		s.mu.Unlock()
 		return err
 	}
+	before := s.observedLocked()
 	s.progress = deepcopy.Each(progress)
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.changed(ctx, nil, sa.AttrProgress)
+	s.changed(ctx, nil, changed...)
 	return nil
 }
 
@@ -856,31 +869,40 @@ func (s *Server) RemoveSupportedAreasEntry(ctx context.Context, areaID uint32) {
 		s.mu.Unlock()
 		return
 	}
-	changed := s.removeAreaLocked(areaID)
+	before := s.observedLocked()
+	s.removeAreaLocked(areaID)
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
 	s.report(ctx, changed)
 }
 
-func (s *Server) removeAreaLocked(areaID uint32) []datatype.AttributeID {
-	changed := []datatype.AttributeID{sa.AttrSupportedAreas, sa.AttrSelectedAreas}
+// observedLocked is what the server reports a change of at once. Caller
+// holds s.mu; every setter replaces a list, none writes into one.
+func (s *Server) observedLocked() moved.State {
+	return moved.State{
+		{ID: sa.AttrSupportedAreas, V: s.areas},
+		{ID: sa.AttrSupportedMaps, V: s.maps},
+		{ID: sa.AttrSelectedAreas, V: s.selected},
+		{ID: sa.AttrCurrentArea, V: s.current},
+		{ID: sa.AttrProgress, V: s.progress},
+	}
+}
+
+func (s *Server) removeAreaLocked(areaID uint32) {
 	s.selected = slices.DeleteFunc(slices.Clone(s.selected), func(id uint32) bool { return id == areaID })
 	if s.current != nil && *s.current == areaID {
 		s.current = nil
-		changed = append(changed, sa.AttrCurrentArea)
 	}
 	if s.Serves(sa.AttrProgress) {
 		s.progress = slices.DeleteFunc(slices.Clone(s.progress), func(p sa.ProgressStruct) bool { return p.AreaId == areaID })
-		changed = append(changed, sa.AttrProgress)
 	}
 	s.areas = slices.DeleteFunc(slices.Clone(s.areas), func(a sa.AreaStruct) bool { return a.AreaId == areaID })
-	return changed
 }
 
 // report sends one report for the attributes a removal touched, and the
 // EstimatedEndTime reset a null CurrentArea brings, under ctx.
 func (s *Server) report(ctx context.Context, changed []datatype.AttributeID) {
-	slices.Sort(changed)
-	s.changed(ctx, nil, slices.Compact(changed)...)
+	s.changed(ctx, nil, changed...)
 	if slices.Contains(changed, sa.AttrCurrentArea) && s.Serves(sa.AttrEstimatedEndTime) {
 		_ = s.SetEstimatedEndTime(ctx, nil) // served: checked above
 	}
@@ -905,18 +927,18 @@ func (s *Server) RemoveSupportedMapsEntry(ctx context.Context, mapID uint32) {
 		s.mu.Unlock()
 		return
 	}
-	var changed []datatype.AttributeID
 	var onMap []uint32
 	for _, a := range s.areas {
 		if !a.MapId.Null && a.MapId.Value == mapID {
 			onMap = append(onMap, a.AreaId)
 		}
 	}
+	before := s.observedLocked()
 	for _, id := range onMap {
-		changed = append(changed, s.removeAreaLocked(id)...)
+		s.removeAreaLocked(id)
 	}
 	s.maps = slices.Delete(slices.Clone(s.maps), idx, idx+1)
-	changed = append(changed, sa.AttrSupportedMaps)
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
 	s.report(ctx, changed)
 }
