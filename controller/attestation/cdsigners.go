@@ -86,8 +86,9 @@ type CDSigner struct {
 	IsTestSigner bool
 }
 
-// The Matter test CD signer of Appendix F as this package's own trust
-// anchor: copies taken at initialisation, so a later change to the exported
+// The Matter test CD signer (connectedhomeip
+// credentials/test/certification-declaration/Chip-Test-CD-Signing-Cert.pem at
+// 043d5633) as this package's own trust anchor: copies taken at initialisation, so a later change to the exported
 // secure/attestation test variables cannot move what this package trusts.
 var (
 	testCDSignerSKID  = mustHex("62fa823359acfaa9963e1cfa140addf504f37160")

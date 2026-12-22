@@ -78,8 +78,11 @@ func TestCertificatesFallbackVendorIDProductID(t *testing.T) {
 }
 
 // TestCertificatesParseMatterFallbackVidPid is the describe
-// "parseMatterFallbackVidPid" (CertificatesTest.ts:357); the vectors are
-// spec 6.2.2.2.1's as matter.js lists them.
+// "parseMatterFallbackVidPid" (CertificatesTest.ts:357); the vectors
+// matter.js lists are those of connectedhomeip's
+// src/crypto/tests/TestChipCryptoPAL.cpp:3465-3485 and, for the one with the
+// product id first, credentials/development/commissioner_dut/
+// struct_dac_vidpid_fallback_encoding_02 at 043d5633.
 func TestCertificatesParseMatterFallbackVidPid(t *testing.T) {
 	t.Run("returns undefined when the prefix is absent", func(t *testing.T) {
 		if id, err := fallbackID("Matter Test Cert", "Mvid:"); id != nil || err != nil {
@@ -162,7 +165,8 @@ func TestCertificatesPaaFromAsn1(t *testing.T) {
 // The fixtures below are matter.js at effbe2151, verbatim:
 // ChipPAAuthorities.ts:20-39 (TestCert_PAA_NoVID_Cert, TestCert_PAA_FFF1_Cert,
 // TestCert_WithoutAuthKeyId, base64) and CertificatesTest.ts:317-322
-// (NUKI_DAC_ASN1, NUKI_PAI_ASN1).
+// (NUKI_DAC_ASN1, NUKI_PAI_ASN1). The two test PAAs are connectedhomeip's
+// credentials/test/attestation/Chip-Test-PAA-*-Cert.pem at 043d5633.
 
 const (
 	certificatesPAANoVID            = "3082019130820137a00302010202070b8fbaa8dd86ee300a06082a8648ce3d040302301a3118301606035504030c0f4d61747465722054657374205041413020170d3231303632383134323334335a180f39393939313233313233353935395a301a3118301606035504030c0f4d61747465722054657374205041413059301306072a8648ce3d020106082a8648ce3d0301070342000410ef02a81a87b68121fba8d31978f807a317e50aa8a828446828914b933de8edd4a5c39c9ff71a4ce3647fd7f62653b7d2495fcba4c0f47f876880039e07204aa366306430120603551d130101ff040830060101ff020101300e0603551d0f0101ff040403020106301d0603551d0e04160414785ce705b86b8f4e6fc793aa60cb43ea696882d5301f0603551d23041830168014785ce705b86b8f4e6fc793aa60cb43ea696882d5300a06082a8648ce3d0403020348003045022100b9efdb3ea06a52ec0bf01e61daed2c2d156ddb6cf014101dab798fac05fa47e5022060061d3e35d60d9d4b0d448dad7612f7e85c582e3fc312dc18794dd373715e5d"

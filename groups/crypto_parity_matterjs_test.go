@@ -12,7 +12,8 @@ import (
 // packages/nodejs/test/crypto/NodeJsCryptoTest.ts:174-183 at effbe2151
 // ("validate group session id derivation"): HKDF-SHA256 "GroupKeyHash"
 // over the operational group key a6f5…d960 with an empty salt, two bytes
-// read big-endian, is 0xB9F7 (SessionID).
+// read big-endian, is 0xB9F7 (SessionID). connectedhomeip publishes the key
+// in src/crypto/tests/TestChipCryptoPAL.cpp:3759 at 043d5633.
 func TestGroupSessionIDDerivationParityMatterJS(t *testing.T) {
 	t.Parallel()
 	key, _ := hex.DecodeString("a6f5306baf6d050af23ba4bd6b9dd960")

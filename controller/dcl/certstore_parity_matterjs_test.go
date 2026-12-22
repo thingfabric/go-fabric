@@ -33,7 +33,9 @@ import (
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 )
 
-// The CHIP test PAAs and their ledger records (DclCertificateServiceTest.ts:28-89).
+// The test PAAs of connectedhomeip
+// (credentials/test/attestation/Chip-Test-PAA-*-Cert.pem at 043d5633) and their
+// ledger records (DclCertificateServiceTest.ts:28-89).
 const (
 	dclCertSvcNoVIDSKID      = "785CE705B86B8F4E6FC793AA60CB43EA696882D5"
 	dclCertSvcFFF1SKID       = "6AFD22771F511FECBF1641976710DCDC31A1717E"
@@ -51,7 +53,9 @@ const (
 	dclCertSvcGitHubRawFFF1  = "raw.githubusercontent.com/project-chip/connectedhomeip/master/credentials/development/paa-root-certs/Chip-Test-PAA-FFF1-Cert.der"
 )
 
-// dclCertSvcCDSigner is TestCMS_SignerCertificate (CertificationDeclaration.ts:50-52).
+// dclCertSvcCDSigner is TestCMS_SignerCertificate (CertificationDeclaration.ts:50-52),
+// connectedhomeip's credentials/development/cd-certs/Chip-Test-CD-Cert.der at
+// 043d5633.
 var dclCertSvcCDSigner, _ = hex.DecodeString("308201b33082015aa003020102020845daf39de47aa08f300a06082a8648ce3d040302302b3129302706035504030c204d61747465722054657374204344205369676e696e6720417574686f726974793020170d3231303632383134323334335a180f39393939313233313233353935395a302b3129302706035504030c204d61747465722054657374204344205369676e696e6720417574686f726974793059301306072a8648ce3d020106082a8648ce3d030107034200043c398922452b55caf389c25bd1bca4656952ccb90e8869249ad8474653014cbf95d687965e036b521c51037e6b8cedefca1eb44046694fa08882eed6519decbaa366306430120603551d130101ff040830060101ff020101300e0603551d0f0101ff040403020106301d0603551d0e0416041462fa823359acfaa9963e1cfa140addf504f37160301f0603551d2304183016801462fa823359acfaa9963e1cfa140addf504f37160300a06082a8648ce3d040302034700304402202c545ce4e457d8a6f0d9d9bbebd6ece1ddfe7f8c6d9a6cf375321fc6fac713840220540778e8743972527eedebaf58686220b54078f2cd4e62a76ae7cbb92ff54c8b")
 
 func dclCertSvcPEM(der []byte) string {

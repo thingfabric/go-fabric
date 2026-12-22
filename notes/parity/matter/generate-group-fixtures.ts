@@ -290,6 +290,8 @@ async function cryptoFixtures() {
     const nodejs = mod("nodejs");
     const crypto = new nodejs.NodeJsCrypto();
 
+    // The compressed fabric id is that of connectedhomeip's
+    // src/crypto/tests/TestChipCryptoPAL.cpp:2644 at 043d5633.
     const inputs = [
         {
             label: "kitchen_privacy",

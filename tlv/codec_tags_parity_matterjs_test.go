@@ -14,7 +14,9 @@ import (
 // encodings of Core Appendix A.12 (vendor 0xFFF1, profile 0xDEED) read and
 // written, a structure member under a 4-octet fully qualified tag, and an
 // implicit-profile tag — 2 or 4 octets, alone or inside a structure —
-// refused as unexpected data (TlvCodec.ts:169-171 readTag).
+// refused as unexpected data (TlvCodec.ts:169-171 readTag). connectedhomeip
+// publishes the encodings in
+// src/controller/java/tests/matter/tlv/TlvReadWriteTest.kt:953-1000 at 043d5633.
 func TestTlvCodecTagsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

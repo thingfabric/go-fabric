@@ -48,7 +48,9 @@ func sessionManagerReload(t *testing.T, m *Manager) {
 	}
 }
 
-// sessionManagerOperationalKey is keySets.get(…).operationalEpochKey0.
+// sessionManagerOperationalKey is keySets.get(…).operationalEpochKey0, for
+// the compressed fabric id of connectedhomeip's
+// src/crypto/tests/TestChipCryptoPAL.cpp:2644 at 043d5633.
 func sessionManagerOperationalKey(t *testing.T, epochKey []byte) []byte {
 	t.Helper()
 	compressed := [8]byte{}

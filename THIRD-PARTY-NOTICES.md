@@ -126,6 +126,18 @@ connectedhomeip's commissioner DUT attestation vectors
 hex; the file names its source. They are test data only and reach no
 build of a consumer.
 
+Test vectors of connectedhomeip at commit `043d5633` also stand in these
+tests, each of which names the file; they reach no build of a consumer:
+
+| Source | Its copyright years | Used in |
+| --- | --- | --- |
+| `src/protocols/secure_channel/tests/CheckIn_Message_test_vectors.h` | 2023 | `icd`, `icd/checkin`, `controller/client` |
+| `src/protocols/secure_channel/tests/TestCASESession.cpp` | 2021 | `secure/sigma` |
+| `src/crypto/tests/TestChipCryptoPAL.cpp` | 2020-2023 | `secure/sigma`, `groups`, `bridge`, `controller`, `controller/attestation`, `mdns`, `notes/parity/matter` |
+| `src/transport/tests/TestCryptoContext.cpp` | 2022 | `secure/channel` |
+| `src/controller/java/tests/matter/tlv/TlvReadWriteTest.kt` | 2023 | `tlv`, `conformance` |
+| `credentials/test/attestation`, `credentials/test/certification-declaration`, `credentials/development/cd-certs` | none stated | `controller/attestation`, `controller/dcl`, `controller/dcl/snapshot` |
+
 `secure/attestation/testpaa.go` holds connectedhomeip's test attestation
 material, unchanged: the keys and certificates of the two test PAAs
 (`src/credentials/tests/CHIPAttCert_test_vectors.h`, "Copyright (c) 2021-2023

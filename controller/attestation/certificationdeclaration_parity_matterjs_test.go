@@ -24,7 +24,9 @@ import (
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 )
 
-// The Appendix F test values of CertificationDeclarationTest.ts:16-17.
+// The test values of CertificationDeclarationTest.ts:16-17: connectedhomeip's
+// credentials/test/certification-declaration/Chip-Test-CD-Signing-Key.pem and
+// Chip-Test-CD-Signing-Cert.pem at 043d5633.
 const (
 	certificationDeclarationSignerPrivateKey = "AEF3484116E9481EC57BE0472DF41BF499064E5024AD869ECA5E889802D48075"
 	certificationDeclarationSignerSKID       = "62FA823359ACFAA9963E1CFA140ADDF504F37160"

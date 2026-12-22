@@ -290,7 +290,9 @@ func TestDclCertificateServiceRevocationOffline(t *testing.T) {
 		}
 	})
 
-	// The key identifier is the Matter test CD signer's, which the
+	// The key identifier is the Matter test CD signer's (connectedhomeip
+	// credentials/test/certification-declaration/Chip-Test-CD-Signing-Cert.pem at
+	// 043d5633), which the
 	// validator knows built in; the store leaves it to the validator.
 	t.Run("answers a CD signer it does not hold without asking the DCL", func(t *testing.T) {
 		s := dclRevOpen(t, CertificateOptions{UpdateInterval: -1})

@@ -12,7 +12,7 @@ One pull request, after the certification wave (#838) and before the next one: i
   Foundation"), per file; `NOTICE`, `THIRD-PARTY-NOTICES.md` and `licenses/` are corrected to match.
 - **P4 (2026-12-22):** test data that originates in the specification is not committed. The tests mint their own
   certificates of the same shape; the comparison with the original values reads them from the matter.js checkout at
-  the pin (`make pqc-examples-check`, in `make ci-net`).
+  the pin (`make pinned-examples-check`, in `make ci-net`).
 
 ## Units
 
@@ -30,3 +30,4 @@ One pull request, after the certification wave (#838) and before the next one: i
 | D5 | Files with three or more carried comment blocks | list / port statement | a port statement in the file, which selects it | the file says itself where it comes from | low |
 | D6 | The ID `BD-Matter-OTA-MirroredQuirks` | keep / rename | `BD-Matter-OTA-MirroredBehaviour`, everywhere it is cited | the entry holds one mirrored behaviour; the ID says so | a script run |
 | D7 | Four files transcribed rule by rule from connectedhomeip (`cluster/energy/devicemanagement.go`, `evse.go`, `cluster/core/diagnostic_logs.go`, `examples/reference-bridge/fleet_energy.go`) | "mirrored" / "ported" | ported: a port statement in each file, listed in `NOTICE` and `THIRD-PARTY-NOTICES.md` | the files describe themselves as transcriptions; the statement selects them (D2) | low |
+| D8 | Test data that the specification and connectedhomeip both carry | replace / keep | keep: test data published by connectedhomeip under Apache-2.0 counts as its data; the test and `THIRD-PARTY-NOTICES.md` name the connectedhomeip file. What only matter.js carries falls under P4 | the source and its licence are stated where the value stands | low |

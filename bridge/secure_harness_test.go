@@ -136,7 +136,9 @@ type secureHarness struct {
 	exchangeID datatype.ExchangeID
 }
 
-// harnessFabricID / harnessCompressedID identify the harness fabric.
+// harnessFabricID / harnessCompressedID identify the harness fabric; the
+// second is the compressed fabric id of connectedhomeip's
+// src/crypto/tests/TestChipCryptoPAL.cpp:2644 at 043d5633.
 const harnessFabricID datatype.FabricID = 0x0000_0000_0000_0FAB
 
 var harnessCompressedID = [8]byte{0x87, 0xE1, 0xB0, 0x04, 0xE2, 0x35, 0xA1, 0x30}
