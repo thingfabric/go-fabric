@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"math"
+	"reflect"
 	"slices"
 	"sync"
 	"time"
@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
+	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
@@ -62,6 +63,10 @@ const (
 // its port.
 var ErrNoPushTransportPort = errors.New("camera: PushAvStreamTransport needs a PushTransportPort")
 
+// ErrNoTLSHolder reports [PushTransportConfig.TLSEndpoints] without the name
+// the server counts under ([PushTransportConfig.TLSHolder]).
+var ErrNoTLSHolder = errors.New("camera: PushTransportConfig.TLSEndpoints needs a TLSHolder")
+
 // ZoneSource is the camera's zones a motion trigger names: [*Zones] is
 // one. chip's delegate answers ValidateZoneId and
 // ValidateMotionZoneListSize from the ZoneManagement server
@@ -89,6 +94,10 @@ type PushTransportConfig struct {
 	// :133).
 	TLSEndpoints    padef.TLSEndpoints
 	TLSCertificates padef.TLSCertificates
+	// TLSHolder names the server where it counts its transports on their TLS
+	// endpoints ([padef.TLSEndpoints]): the device's stable key, which no
+	// other server counts under. Required with TLSEndpoints.
+	TLSHolder string
 	// Connections are the transports the host persisted (chip's
 	// LoadCurrentConnections, :2067-2131).
 	Connections []padef.TransportConfigurationStruct
@@ -133,7 +142,8 @@ type PushTransport struct {
 	quiesced bool
 	lastID   uint16
 	tlsEP    padef.TLSEndpoints
-	counted  bool // the transports are counted on tlsEP's endpoints
+	holder   string // whom tlsEP counts the transports for
+	ownTLS   bool   // tlsEP is the configuration's, which AttachTLS leaves
 	tlsCerts padef.TLSCertificates
 }
 
@@ -155,6 +165,9 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 	if cfg.Port == nil {
 		return nil, ErrNoPushTransportPort
 	}
+	if cfg.TLSEndpoints != nil && cfg.TLSHolder == "" {
+		return nil, ErrNoTLSHolder
+	}
 	if cfg.MaxPerFabric <= 0 {
 		cfg.MaxPerFabric = DefaultMaxPushPerFabric
 	}
@@ -164,7 +177,7 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 	}
 	p := &PushTransport{
 		port: cfg.Port, cfg: cfg, view: streamView{cfg.Streams}, clock: clk, timers: map[uint16]*expiry{},
-		tlsEP: cfg.TLSEndpoints, tlsCerts: cfg.TLSCertificates,
+		tlsEP: cfg.TLSEndpoints, tlsCerts: cfg.TLSCertificates, holder: cfg.TLSHolder, ownTLS: cfg.TLSEndpoints != nil,
 	}
 	p.conns = deepcopy.Each(cfg.Connections)
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
@@ -180,7 +193,7 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	p.srv, p.Elements, p.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	p.holdReferences(context.Background()) // no request: the constructor
+	p.holdEndpoints(context.Background()) // no request: the constructor
 	// no request: the constructor's initial store, before any observer.
 	if err := srv.SetAttributes(context.Background(), specbase.Values{
 		padef.AttrSupportedFormats: spec.List[padef.SupportedFormatStruct]{{
@@ -224,83 +237,44 @@ func (p *PushTransport) RestoreAttributes(ctx context.Context, patch specserver.
 		return err
 	}
 	p.mu.Lock()
-	before, counted := p.conns, p.counted
 	p.conns = conns
 	p.mu.Unlock()
-	if counted {
-		// The new ones first: an endpoint both use stays in use.
-		p.countAll(ctx, conns, 1)
-		p.countAll(ctx, before, -1)
-	}
+	p.holdEndpoints(ctx)
 	return nil
 }
 
-// holdReferences counts the transports the server was built or restored
-// with on their TLS endpoints. Each server adds its own, so an endpoint's
-// ReferenceCount is the sum over the servers that use it (Core §14.5.4.2). chip
-// raises a stored count to each server's own number instead
+// holdEndpoints states the server's share of the TLS endpoints: the
+// transports it was built or restored with, in place of what it held before.
+// An endpoint's ReferenceCount is the sum over the servers that use it (Core
+// §14.5.4.2). chip raises the stored count to each server's own number instead
 // (RaiseTLSEndpointReferenceCounts, PushAVStreamTransportLogic.cpp:327-384 at
-// 043d5633).
-func (p *PushTransport) holdReferences(ctx context.Context) {
+// 043d5633). A share that cannot be stated stays the stored one.
+func (p *PushTransport) holdEndpoints(ctx context.Context) {
 	p.mu.Lock()
-	first := p.tlsEP != nil && !p.counted
-	p.counted = p.counted || first
+	endpoints, holder := p.tlsEP, p.holder
 	p.mu.Unlock()
-	if first {
-		p.countAll(ctx, p.Connections(), 1)
+	if endpoints == nil {
+		return
 	}
-}
-
-// ReleaseTLS counts the server's transports off their TLS endpoints: the
-// node calls it once a topology no longer has the server, whose next
-// [PushTransport.AttachTLS] counts them again.
-func (p *PushTransport) ReleaseTLS() {
-	p.mu.Lock()
-	held := p.counted
-	p.counted = false
-	p.mu.Unlock()
-	if held {
-		p.countAll(context.Background(), p.Connections(), -1) // no request: the node assembles its topology
-	}
-}
-
-// countAll moves the reference count of each transport's TLS endpoint by
-// sign. An endpoint that is gone or cannot be counted is left.
-func (p *PushTransport) countAll(ctx context.Context, conns []padef.TransportConfigurationStruct, sign int) {
-	p.mu.Lock()
-	endpoints := p.tlsEP
-	p.mu.Unlock()
-	type use struct {
-		fabric   datatype.FabricIndex
-		endpoint uint16
-	}
-	uses := map[use]int{}
-	for _, c := range conns {
+	var uses []tcldef.EndpointUse
+	for _, c := range p.Connections() {
 		if c.TransportOptions != nil {
-			uses[use{c.FabricIndex, c.TransportOptions.TlsEndpointId}]++
+			uses = append(uses, tcldef.EndpointUse{FabricIndex: c.FabricIndex, EndpointID: c.TransportOptions.TlsEndpointId, Count: 1})
 		}
 	}
-	for u, n := range uses {
-		for n > 0 {
-			step := min(n, math.MaxInt8)
-			if endpoints.MutateEndpointReferenceCount(ctx, u.fabric, u.endpoint, int8(sign*step)) != nil { //nolint:gosec // G115: at most 127 either way
-				break
-			}
-			n -= step
-		}
-	}
+	_ = endpoints.HoldEndpoints(ctx, holder, uses)
 }
 
 // reference counts a transport on its TLS endpoint, up or down; the caller
 // holds op, and the TLS server's observers hear of it after.
 func (p *PushTransport) reference(ctx context.Context, fabric datatype.FabricIndex, endpointID uint16, delta int8) error {
 	p.mu.Lock()
-	endpoints := p.tlsEP
+	endpoints, holder := p.tlsEP, p.holder
 	p.mu.Unlock()
 	if endpoints == nil {
 		return errors.New("camera: no TLS client management")
 	}
-	if err := endpoints.MutateEndpointReferenceCount(tellAfterOp(ctx), fabric, endpointID, delta); err != nil {
+	if err := endpoints.MutateEndpointReferenceCount(tellAfterOp(ctx), holder, fabric, endpointID, delta); err != nil {
 		return fmt.Errorf("camera: ReferenceCount of TLS endpoint %d: %w", endpointID, err)
 	}
 	return nil
@@ -314,24 +288,34 @@ func (p *PushTransport) Connections() []padef.TransportConfigurationStruct {
 	return deepcopy.Each(p.conns)
 }
 
-// AttachTLS hands the server the node's TLS servers: each lookup the
-// configuration left nil is set, one the host set stays. The node calls
-// it for every PushAvStreamTransport of its topology when it mounts the
-// TLS servers on endpoint 0 (node.Config.TLS); chip wires the same
-// delegates (CodegenIntegration.cpp:124, :133).
+// AttachTLS hands the server the node's TLS servers and the name it counts
+// its transports under, the endpoint's stable key: each lookup the
+// configuration left nil is set, one the host set stays. The node calls it for
+// every PushAvStreamTransport of its topology when it mounts the TLS servers
+// on endpoint 0 (node.Config.TLS); chip wires the same delegates
+// (CodegenIntegration.cpp:124, :133).
 //
-// The server's connections are counted on their endpoints then, once until
-// [PushTransport.ReleaseTLS].
-func (p *PushTransport) AttachTLS(endpoints padef.TLSEndpoints, certificates padef.TLSCertificates) {
+// The server states its share of the endpoints when they are not the ones it
+// has: at the first call, and under another node.
+func (p *PushTransport) AttachTLS(holder string, endpoints padef.TLSEndpoints, certificates padef.TLSCertificates) {
 	p.mu.Lock()
-	if p.tlsEP == nil && endpoints != nil {
-		p.tlsEP = endpoints
+	attach := !p.ownTLS && endpoints != nil && (holder != p.holder || !sameLookup(p.tlsEP, endpoints))
+	if attach {
+		p.tlsEP, p.holder = endpoints, holder
 	}
-	if p.tlsCerts == nil {
+	if p.cfg.TLSCertificates == nil && certificates != nil {
 		p.tlsCerts = certificates
 	}
 	p.mu.Unlock()
-	p.holdReferences(context.Background()) // no request: the node assembles its topology
+	if attach {
+		p.holdEndpoints(context.Background()) // no request: the node assembles its topology
+	}
+}
+
+// sameLookup reports whether a and b are the same lookup; ones that cannot be
+// compared are not.
+func sameLookup(a, b padef.TLSEndpoints) bool {
+	return a != nil && b != nil && reflect.ValueOf(a).Comparable() && reflect.ValueOf(b).Comparable() && a == b
 }
 
 // expiry is a connection's armed deallocation: its timer and its

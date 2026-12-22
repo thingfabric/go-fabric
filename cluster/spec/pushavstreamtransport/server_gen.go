@@ -342,9 +342,13 @@ type PushTransportPort interface {
 // InvalidTLSEndpoint, as chip answers without a TLS client delegate.
 // MutateEndpointReferenceCount counts a transport on its endpoint up
 // and down, so that the server does not remove an endpoint in use;
-// an error of the count up refuses the command. The counts start at 0
-// in each process: a server counts its restored transports when it is
-// given the endpoints.
+// an error of the count up refuses the command. HoldEndpoints states
+// the whole of a holder's share, which replaces the one before: a
+// server calls it with its restored transports when it is given the
+// endpoints. A holder is one PushAvStreamTransport server, named by
+// its device's stable key. An implementation that persists the
+// endpoints persists the shares with them, so an endpoint is in use
+// from the start and not first when its camera is back.
 //
 // Every method takes the context of the server's work that calls it,
 // first: a read's or a command's with its cancellation, which ends
@@ -352,7 +356,8 @@ type PushTransportPort interface {
 // the request that armed it, else the server's run values.
 type TLSEndpoints interface {
 	ProvisionedEndpoint(fabricIndex datatype.FabricIndex, endpointID uint16) (tlsclientmanagement.TLSEndpointStruct, bool)
-	MutateEndpointReferenceCount(ctx context.Context, fabricIndex datatype.FabricIndex, endpointID uint16, delta int8) error
+	MutateEndpointReferenceCount(ctx context.Context, holder string, fabricIndex datatype.FabricIndex, endpointID uint16, delta int8) error
+	HoldEndpoints(ctx context.Context, holder string, uses []tlsclientmanagement.EndpointUse) error
 }
 
 // TLSCertificates is the node's TlsCertificateManagement server, which

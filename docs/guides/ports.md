@@ -301,7 +301,7 @@ the kit server implements for host inputs: the switch's.
 | ThreadBorderRouterManagement, ThreadNetworkDiagnostics | `Refresh` (the host schedules it) |
 | ThreadNetworkDirectory | `ReloadNetworks` |
 | TlsCertificateManagement | `RootCertificate`, `ClientCertificate`, `SetDependencyChecker` |
-| TlsClientManagement | `ProvisionedEndpoint`, `MutateEndpointReferenceCount` (an endpoint in use is not removed: `INVALID_IN_STATE`; the counts start at 0 in each process), `RootCertificateInUse`, `ClientCertificateInUse` |
+| TlsClientManagement | `ProvisionedEndpoint`, `MutateEndpointReferenceCount` (an endpoint in use is not removed: `INVALID_IN_STATE`), `HoldEndpoints` (the whole share of one holder, stored with the endpoints), `RootCertificateInUse`, `ClientCertificateInUse` |
 | WebRtcTransportProvider | `UpsertSession`, `RemoveSession` (by the session id) |
 | WebRtcTransportRequestor | `UpsertSession`, `RemoveSession` (by `webrtctransportrequestordef.SessionKey`) |
 | WiFiNetworkManagement | `SetNetworkCredentials`, `ClearNetworkCredentials`, `Passphrase` |

@@ -116,9 +116,10 @@ func (m *mockPush) CMAFSessionNumber(_ context.Context, id uint16) (uint64, bool
 // TestTLSClientManagementDelegateNullClientCertId (:411-423).
 type fakeTLS struct{ nullCCDID bool }
 
-func (fakeTLS) MutateEndpointReferenceCount(context.Context, datatype.FabricIndex, uint16, int8) error {
+func (fakeTLS) MutateEndpointReferenceCount(context.Context, string, datatype.FabricIndex, uint16, int8) error {
 	return nil
 }
+func (fakeTLS) HoldEndpoints(context.Context, string, []tcldef.EndpointUse) error { return nil }
 
 func (f fakeTLS) ProvisionedEndpoint(fabric datatype.FabricIndex, id uint16) (tcldef.TLSEndpointStruct, bool) {
 	ccdid := spec.ValueOf[uint16](4)
@@ -172,7 +173,7 @@ func newPush(t *testing.T, edit ...func(*camera.PushTransportConfig)) (*camera.P
 	m := newMockPush()
 	cfg := camera.PushTransportConfig{
 		Features: padef.FeaturePerZoneSensitivity, Port: m, Streams: pushStreams(), Zones: pushZones(),
-		TLSEndpoints: fakeTLS{}, TLSCertificates: fakeCerts{},
+		TLSEndpoints: fakeTLS{}, TLSCertificates: fakeCerts{}, TLSHolder: "cam",
 	}
 	for _, e := range edit {
 		e(&cfg)

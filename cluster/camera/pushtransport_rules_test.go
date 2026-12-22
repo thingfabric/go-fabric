@@ -384,11 +384,16 @@ func TestPushAttachTLS(t *testing.T) {
 	p, _ := newPush(t, func(c *camera.PushTransportConfig) { c.TLSEndpoints, c.TLSCertificates = nil, nil })
 	_, err := pushInvoke(p, padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: motionOptions()})
 	wantPushCluster(t, "before AttachTLS", err, padef.StatusCodeInvalidTlsEndpoint)
-	p.AttachTLS(fakeTLS{}, fakeCerts{})
+	p.AttachTLS("cam", fakeTLS{}, fakeCerts{})
 	allocatePush(t, p, motionOptions())
-	// A lookup already set stays.
-	p.AttachTLS(fakeTLS{nullCCDID: true}, nil)
-	allocatePush(t, p, motionOptions())
+	// Another node's lookup takes the place of the one before, the
+	// configuration's stays.
+	p.AttachTLS("cam", fakeTLS{nullCCDID: true}, nil)
+	_, err = pushInvoke(p, padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: motionOptions()})
+	wantPushCluster(t, "under the other lookup", err, padef.StatusCodeInvalidTlsEndpoint)
+	own, _ := newPush(t)
+	own.AttachTLS("cam", fakeTLS{nullCCDID: true}, nil)
+	allocatePush(t, own, motionOptions())
 }
 
 // TestPushEmptyStreamListIsStoredAbsent: an empty VideoStreams or

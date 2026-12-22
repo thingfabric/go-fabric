@@ -30,11 +30,15 @@ type countingTLS struct {
 	fakeTLS
 	mu    sync.Mutex
 	count map[uint16]int
+	// held is each holder's share of count.
+	held map[string]map[uint16]int
 	// told, when set, is an observer of ProvisionedEndpoints.
 	told func()
 }
 
-func newCountingTLS(count map[uint16]int) *countingTLS { return &countingTLS{count: count} }
+func newCountingTLS(count map[uint16]int) *countingTLS {
+	return &countingTLS{count: count, held: map[string]map[uint16]int{}}
+}
 
 func (c *countingTLS) ProvisionedEndpoint(fabric datatype.FabricIndex, id uint16) (tcldef.TLSEndpointStruct, bool) {
 	c.mu.Lock()
@@ -48,16 +52,39 @@ func (c *countingTLS) ProvisionedEndpoint(fabric datatype.FabricIndex, id uint16
 	return ep, true
 }
 
-func (c *countingTLS) MutateEndpointReferenceCount(ctx context.Context, fabric datatype.FabricIndex, id uint16, delta int8) error {
+func (c *countingTLS) MutateEndpointReferenceCount(ctx context.Context, holder string, fabric datatype.FabricIndex, id uint16, delta int8) error {
 	c.mu.Lock()
 	if _, ok := c.count[id]; !ok || fabric != 1 {
 		c.mu.Unlock()
 		return errors.New("no endpoint")
 	}
-	c.count[id] += int(delta)
+	c.moveLocked(holder, id, int(delta))
 	c.mu.Unlock()
 	if c.told != nil {
 		hostcall.Tell(ctx, c.told)
+	}
+	return nil
+}
+
+func (c *countingTLS) moveLocked(holder string, id uint16, delta int) {
+	if c.held[holder] == nil {
+		c.held[holder] = map[uint16]int{}
+	}
+	c.held[holder][id] += delta
+	c.count[id] += delta
+}
+
+func (c *countingTLS) HoldEndpoints(_ context.Context, holder string, uses []tcldef.EndpointUse) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for id := range c.count {
+		n := 0
+		for _, u := range uses {
+			if u.EndpointID == id && u.FabricIndex == 1 {
+				n += int(u.Count)
+			}
+		}
+		c.moveLocked(holder, id, n-c.held[holder][id])
 	}
 	return nil
 }
@@ -150,12 +177,12 @@ func TestModificationTheServerCannotKeepIsUndone(t *testing.T) {
 	}
 }
 
-// TestRestoredTransportsAreCounted: each server adds the transports it was
-// built or restored with, so an endpoint two cameras use counts both; TLS
-// servers attached later are told then, once. chip's three
-// UpgradeFromUncountedFirmware cases raise a stored count instead, which with
-// two servers is the larger number (PushAVStreamTransportLogic.cpp:327-384 at
-// 043d5633).
+// TestRestoredTransportsAreCounted: a server states the transports it was
+// built or restored with as its whole share, so an endpoint two cameras use
+// counts both, and a camera built anew after a restart replaces what it held.
+// chip's three UpgradeFromUncountedFirmware cases raise one stored number
+// instead, which with two servers is the larger (PushAVStreamTransportLogic.cpp
+// :327-384 at 043d5633).
 func TestRestoredTransportsAreCounted(t *testing.T) {
 	stored := make([]padef.TransportConfigurationStruct, 130)
 	for i := range stored {
@@ -163,28 +190,45 @@ func TestRestoredTransportsAreCounted(t *testing.T) {
 		stored[i] = padef.TransportConfigurationStruct{ConnectionId: uint16(i) + 1, TransportStatus: padef.TransportStatusInactive, TransportOptions: &o, FabricIndex: 1}
 	}
 	stored[0].TransportOptions.TlsEndpointId = 2
-	two := newCountingTLS(map[uint16]int{1: 0, 2: 0})
-	newPush(t, func(c *camera.PushTransportConfig) { c.TLSEndpoints, c.Connections = two, stored })
-	second, _ := newPush(t, func(c *camera.PushTransportConfig) { c.TLSEndpoints, c.Connections = two, stored[:3] })
-	two.want(t, "two cameras", map[uint16]int{1: 131, 2: 2})
+	tls := newCountingTLS(map[uint16]int{1: 0, 2: 0})
+	camera1 := func(c *camera.PushTransportConfig) { c.TLSEndpoints, c.TLSHolder, c.Connections = tls, "one", stored }
+	newPush(t, camera1)
+	second, _ := newPush(t, func(c *camera.PushTransportConfig) {
+		c.TLSEndpoints, c.TLSHolder, c.Connections = tls, "two", stored[:3]
+	})
+	tls.want(t, "two cameras", map[uint16]int{1: 131, 2: 2})
+	newPush(t, camera1)
+	tls.want(t, "the first built anew", map[uint16]int{1: 131, 2: 2})
 	restored := specbase.Values{padef.AttrCurrentConnections: spec.List[padef.TransportConfigurationStruct](stored[1:2])}
 	if err := second.RestoreAttributes(context.Background(), restored); err != nil {
 		t.Fatal(err)
 	}
-	two.want(t, "the second restored to one", map[uint16]int{1: 130, 2: 1})
-	second.ReleaseTLS()
-	second.ReleaseTLS()
-	two.want(t, "the second left", map[uint16]int{1: 129, 2: 1})
-	second.AttachTLS(two, fakeCerts{})
-	two.want(t, "the second is back", map[uint16]int{1: 130, 2: 1})
+	tls.want(t, "the second restored to one", map[uint16]int{1: 130, 2: 1})
+}
 
-	tls := newCountingTLS(map[uint16]int{1: 0, 2: 0})
+// TestAttachTLSStatesTheShareOnce: a server without TLS lookups of its own
+// states its share when it gets them, once for the same ones, again under
+// another node's; lookups the host set stay, and need a holder's name.
+func TestAttachTLSStatesTheShareOnce(t *testing.T) {
+	o := motionOptions()
+	conns := []padef.TransportConfigurationStruct{{ConnectionId: 1, TransportStatus: padef.TransportStatusInactive, TransportOptions: &o, FabricIndex: 1}}
+	first, other := newCountingTLS(map[uint16]int{1: 0}), newCountingTLS(map[uint16]int{1: 0})
 	p, _ := newPush(t, func(c *camera.PushTransportConfig) {
-		c.TLSEndpoints, c.TLSCertificates, c.Connections = nil, nil, stored
+		c.TLSEndpoints, c.TLSCertificates, c.Connections = nil, nil, conns
 	})
-	p.AttachTLS(tls, fakeCerts{})
-	p.AttachTLS(tls, fakeCerts{})
-	tls.want(t, "attached twice", map[uint16]int{1: 129, 2: 1})
+	p.AttachTLS("cam", first, fakeCerts{})
+	first.moveLocked("cam", 1, 1) // an allocation in flight, not in the table yet
+	p.AttachTLS("cam", first, fakeCerts{})
+	first.want(t, "attached twice", map[uint16]int{1: 2})
+	p.AttachTLS("cam", other, fakeCerts{})
+	other.want(t, "under another node", map[uint16]int{1: 1})
+
+	own, _ := newPush(t, func(c *camera.PushTransportConfig) { c.TLSEndpoints, c.Connections = first, conns })
+	own.AttachTLS("node", other, fakeCerts{})
+	other.want(t, "a host's own lookup stays", map[uint16]int{1: 1})
+	if _, err := camera.NewPushTransport(camera.PushTransportConfig{Port: newMockPush(), TLSEndpoints: first}); !errors.Is(err, camera.ErrNoTLSHolder) {
+		t.Errorf("TLSEndpoints without a holder: %v", err)
+	}
 }
 
 // TestTheTLSServersObserverMayCallTheCameraBack: what counting an endpoint
