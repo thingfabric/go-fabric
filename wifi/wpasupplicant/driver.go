@@ -1182,8 +1182,7 @@ const rawPSKHexLength = 64
 //     valid UTF-8 or holds a NUL cannot be a D-Bus string and is refused;
 //   - a network with a credential offers protected management frames
 //     without demanding them, ieee80211w 1, as connectedhomeip (:1016-1017
-//     at 043d5633): an access point that requires them, as every WPA3-only
-//     one does, refuses a station that does not offer them.
+//     at 043d5633), for an access point that requires them.
 //
 // Empty credentials join an open network: key_mgmt "NONE" without a psk
 // (connectedhomeip sends psk "" with "SAE WPA-PSK").
