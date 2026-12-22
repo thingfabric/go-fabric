@@ -925,7 +925,8 @@ func (u *nocUpdate) completeUpdate(ctx context.Context, cert installed, timeout 
 // this update armed with, and nothing speaks against the NOC. done is the outcome where this session tells
 // it: the peer committed, or it holds its previous NOC and no fail-safe is
 // left. In every other case the fail-safe is disarmed, done is nil and ended
-// says how that went.
+// says how that went. matter.js asks for the new NOC first; a peer holds one or
+// the other, so the order decides nothing.
 func (u *nocUpdate) commitOrDisarm(ctx context.Context, cert installed, timeout time.Duration) (done *completion, ended disarmed, err error) {
 	s, err := u.connectCase(ctx, timeout)
 	if err != nil {

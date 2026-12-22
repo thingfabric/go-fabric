@@ -166,7 +166,8 @@ type Step struct {
 // Run runs steps in their order and stops at the first whose result is not
 // Success: its error is then a [Failure] with that stage and result, joined
 // with the error the step gave. nil is a verification every step of which
-// succeeded.
+// succeeded; one without steps verified nothing and is an InternalError at
+// StageError.
 //
 // progress, when set, hears each stage as it ends, the failed one included,
 // and around them StageIdle at the start and StageComplete at the end of a
@@ -179,6 +180,10 @@ func Run(ctx context.Context, steps []Step, progress func(Stage, Result)) error 
 		}
 	}
 	report(StageIdle, Success)
+	if len(steps) == 0 {
+		report(StageError, InternalError)
+		return Failure{Stage: StageError, Result: InternalError}
+	}
 	for _, s := range steps {
 		result, cause := s.Do(ctx)
 		if result == Success && cause != nil {

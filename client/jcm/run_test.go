@@ -95,6 +95,18 @@ func TestRun(t *testing.T) {
 	}
 }
 
+// TestRunWithoutSteps: no steps are no verification.
+func TestRunWithoutSteps(t *testing.T) {
+	for _, steps := range [][]jcm.Step{nil, {}} {
+		var heard []report
+		err := jcm.Run(t.Context(), steps, func(s jcm.Stage, r jcm.Result) { heard = append(heard, report{s, r}) })
+		want := jcm.Failure{Stage: jcm.StageError, Result: jcm.InternalError}
+		if !errors.Is(err, want) || !slices.Equal(heard, []report{{jcm.StageIdle, jcm.Success}, {jcm.StageError, jcm.InternalError}}) {
+			t.Errorf("error %v, heard %v; want %v", err, heard, want)
+		}
+	}
+}
+
 // TestFailureText is a failure's text.
 func TestFailureText(t *testing.T) {
 	f := jcm.Failure{Stage: jcm.StageAskingUserForConsent, Result: jcm.UserDeniedConsent}

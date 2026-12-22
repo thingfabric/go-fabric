@@ -20,5 +20,7 @@
 // A stage that waits on the network blocks under a context its owner ends.
 // connectedhomeip returns from such a stage and finishes it in a callback,
 // which a liveness token guards (VendorIdVerificationClient.h:79-90 at
-// 043d5633); here no answer can arrive after the stage.
+// 043d5633); here nothing of a stage of this package runs on after it. The one
+// answer that may come later is the host's consent, a stage of
+// controller/commissioner, which drops it.
 package jcm
