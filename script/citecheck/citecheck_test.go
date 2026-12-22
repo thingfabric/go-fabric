@@ -1254,8 +1254,10 @@ func TestCitecheckChipTree(t *testing.T) {
 // (cluster/tls, examples/reference-bridge, internal/chiptool) were correct
 // citations the drift heuristic could not anchor, now named by an
 // identifier inside their cited lines.
+// 302 with ThreadBorderRouterManagement re-read at 043d5633: one
+// ambiguous citation gone (303 → 302).
 const (
-	citecheckChipHardRatchet  = 303
+	citecheckChipHardRatchet  = 302
 	citecheckChipDriftRatchet = 112
 )
 

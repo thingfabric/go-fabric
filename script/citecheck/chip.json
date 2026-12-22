@@ -1288,13 +1288,6 @@
       "candidates": 3
     },
     {
-      "file": "cluster/threadbr/management.go",
-      "line": 259,
-      "citation": "Delegate.h:48-55",
-      "kind": "ambiguous",
-      "candidates": 7
-    },
-    {
       "file": "cluster/tls/certificates.go",
       "line": 52,
       "citation": "CodegenIntegration.cpp",
@@ -1860,7 +1853,7 @@
     },
     {
       "file": "node/diagreport.go",
-      "line": 856,
+      "line": 855,
       "citation": "Server.cpp:666-679",
       "kind": "ambiguous",
       "candidates": 2
@@ -1910,13 +1903,13 @@
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1272,
+      "line": 1274,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1275,
+      "line": 1277,
       "citation": "chip.json",
       "kind": "file not found"
     },
@@ -2996,7 +2989,7 @@
     {
       "file": "node/commissioning.go",
       "tree": "connectedhomeip",
-      "line": 229,
+      "line": 331,
       "citation": "CommissioningWindowManager.cpp:491",
       "resolved": "src/app/server/CommissioningWindowManager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
