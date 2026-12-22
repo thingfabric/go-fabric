@@ -115,11 +115,11 @@ func Receive(ctx context.Context, m *Messenger, opts ReceiveOptions) (Result, er
 		modes = []DriverMode{SenderDrive, ReceiverDrive}
 	}
 
-	f := &inboundFlow{m: m, sink: opts.Sink, hooks: newFlowHooks(ctx, opts.Progress, nil, nil), counter: -1, maxTransferSize: maxTransferSize(opts.MaxTransferSize)}
+	f := &inboundFlow{flow: flow{m: m, hooks: newFlowHooks(ctx, opts.Progress, nil, nil)}, sink: opts.Sink, maxTransferSize: maxTransferSize(opts.MaxTransferSize)}
 	if err := m.cancelled(); err != nil {
 		return Result{}, f.fail(ctx, err)
 	}
-	res, err := f.run(ctx, modes, opts)
+	res, err := f.receive(ctx, modes, opts)
 	if err != nil {
 		res.Transferred = f.transferred
 		return res, f.fail(ctx, err)
@@ -165,34 +165,17 @@ func checkTransferSize(length *uint64, limit uint64) error {
 // inboundFlow is the state of one inbound transfer (flow/Flow.ts,
 // flow/InboundFlow.ts).
 type inboundFlow struct {
-	m     *Messenger
-	sink  Sink
-	hooks flowHooks
-
-	counter     int64 // last block counter used; -1 before the first (Flow.ts:18)
-	transferred uint64
-	dataLength  *uint64
-	bytesLeft   *int64
-	// blockSize is the negotiated max block size, which bounds every
-	// received Block and BlockEof; maxTransferSize bounds a transfer
-	// without a definite length (Flow.ts TransferOptions, at effbe2151).
-	blockSize       int
+	flow // its blockSize bounds every received Block and BlockEof
+	sink Sink
+	// maxTransferSize bounds a transfer without a definite length
+	// (Flow.ts TransferOptions, at effbe2151).
 	maxTransferSize uint64
 }
 
-// fail is BdxSession.processTransfer's catch for an inbound flow
-// (BdxSession.ts:190-205 at effbe2151): a BDX [Error] is reported to the
-// peer, best effort, unless the session is closed (ctx ended: "A closed
-// session has no peer left to tell"), and records how far the transfer
-// came; the sink is closed with the error either way.
+// fail reports err ([flow.report]), tells the observer that the transfer is
+// cancelled and closes the sink with the error.
 func (f *inboundFlow) fail(ctx context.Context, err error) error {
-	var be *Error
-	if errors.As(err, &be) {
-		if ctx.Err() == nil {
-			_ = f.m.SendError(ctx, be.Code)
-		}
-	}
-	err = annotate(err, be, f.transferred, f.dataLength)
+	err = f.report(ctx, err)
 	if f.hooks.cancelled != nil {
 		f.hooks.cancelled(f.hooks.ctx) //nolint:contextcheck // the transfer operation's ctx without its cancellation, not the step's
 	}
@@ -200,7 +183,7 @@ func (f *inboundFlow) fail(ctx context.Context, err error) error {
 	return err
 }
 
-func (f *inboundFlow) run(ctx context.Context, modes []DriverMode, opts ReceiveOptions) (Result, error) {
+func (f *inboundFlow) receive(ctx context.Context, modes []DriverMode, opts ReceiveOptions) (Result, error) {
 	// buildInitMessage, receiver branch (bdx-session-initiator.ts:155-178).
 	// At most a 16-bit block size: a TCP exchange may carry more than the
 	// field holds (bdx-session-initiator.ts:160 at effbe2151, matter.js
@@ -241,7 +224,7 @@ func (f *inboundFlow) run(ctx context.Context, modes []DriverMode, opts ReceiveO
 		if err := checkTransferSize(accept.Length, f.maxTransferSize); err != nil {
 			return Result{}, err
 		}
-		f.setDataLength(*accept.Length)
+		f.setLength(*accept.Length)
 	}
 	f.blockSize = blockSize
 	mode := ReceiverDrive
@@ -250,19 +233,12 @@ func (f *inboundFlow) run(ctx context.Context, modes []DriverMode, opts ReceiveO
 	}
 	// As the receiver this node drives exactly when the sender does not.
 	isDriver := !accept.TransferControl.SenderDrive
-	res := Result{Length: f.dataLength, Mode: mode, BlockSize: uint16(blockSize)} //nolint:gosec // bounded by the accept's uint16
+	res := Result{Length: f.total, Mode: mode, BlockSize: uint16(blockSize)} //nolint:gosec // bounded by the accept's uint16
 	if err := f.process(ctx, isDriver); err != nil {
 		return res, err
 	}
 	res.Transferred = f.transferred
 	return res, nil
-}
-
-// setDataLength records a definite length the transfer must meet.
-func (f *inboundFlow) setDataLength(l uint64) {
-	f.dataLength = &l
-	left := int64(l) //nolint:gosec // bounded by maxSafeInteger by the callers
-	f.bytesLeft = &left
 }
 
 // process is Flow.processTransfer (flow/Flow.ts:121-147) for an inbound
@@ -271,46 +247,24 @@ func (f *inboundFlow) setDataLength(l uint64) {
 // InboundFlow.finalizeTransfer (InboundFlow.ts:65-70): the write
 // completes, then BlockAckEof.
 func (f *inboundFlow) process(ctx context.Context, isDriver bool) error {
-	f.emit()
-	for {
-		var done bool
-		var err error
-		if isDriver {
-			done, err = f.drivingNext(ctx)
-		} else {
-			done, err = f.followingNext(ctx)
-		}
-		if err != nil {
-			return err
-		}
-		if done {
-			break
-		}
-		f.emit()
+	step := f.followingNext
+	if isDriver {
+		step = f.drivingNext
+	}
+	if err := f.run(ctx, step); err != nil {
+		return err
 	}
 	f.emit()
 	if err := f.sink.Close(nil); err != nil {
 		return err
 	}
-	if err := f.m.SendBlockAckEOF(ctx, uint32(f.counter)); err != nil { //nolint:gosec // a block counter is 32-bit
+	if err := f.m.SendBlockAckEOF(ctx, f.lastCounter()); err != nil {
 		return err
 	}
 	if f.hooks.finished != nil {
 		f.hooks.finished(f.hooks.ctx, f.transferred) //nolint:contextcheck // the transfer operation's ctx without its cancellation, not the step's
 	}
 	return nil
-}
-
-func (f *inboundFlow) emit() {
-	if f.hooks.progress != nil {
-		f.hooks.progress(f.hooks.ctx, f.transferred, f.dataLength)
-	}
-}
-
-// nextCounter advances the block counter, wrapping at 2^32 (Flow.ts:97-100).
-func (f *inboundFlow) nextCounter() uint32 {
-	f.counter = (f.counter + 1) % 0x1_0000_0000
-	return uint32(f.counter) //nolint:gosec // reduced modulo 2^32
 }
 
 // drivingNext is one step of DrivingReceivingFlow.transferNextChunk
@@ -325,8 +279,8 @@ func (f *inboundFlow) drivingNext(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if block.BlockCounter != counter {
-		return false, newError(StatusBadBlockCounter, "Received Block with unexpected block counter: %d, expected: %d", block.BlockCounter, counter)
+	if err := validateCounter(block.BlockCounter, counter); err != nil {
+		return false, err
 	}
 	return f.write(block.Data, t)
 }
@@ -339,8 +293,8 @@ func (f *inboundFlow) followingNext(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if want := f.nextCounter(); block.BlockCounter != want {
-		return false, newError(StatusBadBlockCounter, "Received Block with unexpected block counter: %d, expected: %d", block.BlockCounter, want)
+	if err := validateCounter(block.BlockCounter, f.nextCounter()); err != nil {
+		return false, err
 	}
 	done, err := f.write(block.Data, t)
 	if err != nil || done {
@@ -367,13 +321,12 @@ func (f *inboundFlow) write(data []byte, t MessageType) (bool, error) {
 	if len(data) > f.blockSize {
 		return false, newError(StatusBadMessageContent, "Received %s with %dbytes, more than the negotiated max block size of %dbytes", t, n, f.blockSize)
 	}
-	if f.bytesLeft != nil {
-		left := *f.bytesLeft
-		if int64(n) > left { //nolint:gosec // n is at most a block size
-			return false, newError(StatusLengthMismatch, "Received %s with %dbytes, but only %dbytes of the definite length are left", t, n, left)
+	if f.definite {
+		if int64(len(data)) > f.left {
+			return false, newError(StatusLengthMismatch, "Received %s with %dbytes, but only %dbytes of the definite length are left", t, n, f.left)
 		}
-		if t == MessageBlockEOF && int64(n) != left { //nolint:gosec // n is at most a block size
-			return false, newError(StatusLengthMismatch, "Received BlockEof with %dbytes, but %dbytes of the definite length are left", n, left)
+		if t == MessageBlockEOF && int64(len(data)) != f.left {
+			return false, newError(StatusLengthMismatch, "Received BlockEof with %dbytes, but %dbytes of the definite length are left", n, f.left)
 		}
 	} else if f.maxTransferSize != 0 && f.transferred+n > f.maxTransferSize {
 		return false, newError(StatusLengthTooLarge, "Received data exceeds the maximum transfer size of %dbytes", f.maxTransferSize)
@@ -381,9 +334,7 @@ func (f *inboundFlow) write(data []byte, t MessageType) (bool, error) {
 	if _, err := f.sink.Write(data); err != nil {
 		return false, err
 	}
-	if f.bytesLeft != nil {
-		*f.bytesLeft -= int64(n) //nolint:gosec // n is at most a block size
-	}
+	f.left -= int64(len(data)) // read with a definite length only
 	f.transferred += n
 	return t == MessageBlockEOF, nil
 }

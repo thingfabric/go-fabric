@@ -10,30 +10,6 @@ import (
 	"sync"
 )
 
-// flowHooks are a flow's observables (flow/Flow.ts:21-23): progressInfo,
-// progressFinished and progressCancelled.
-//
-// ctx is the transfer's context without its cancellation, the one every
-// hook gets: an observer is told what happened, while the transfer's own
-// ctx keeps governing the transfer.
-type flowHooks struct {
-	ctx context.Context //nolint:containedctx // the transfer's values for its observers
-	// progress is told the bytes transferred and the transfer's size (nil
-	// while unknown) once the transfer is negotiated, after every chunk but
-	// the last, and once more after the last (Flow.ts:125, :133, :135).
-	progress func(ctx context.Context, transferred uint64, total *uint64)
-	// finished is told the bytes transferred once the transfer is
-	// finalized (Flow.ts:140-141).
-	finished func(ctx context.Context, total uint64)
-	// cancelled runs when the transfer fails (Flow.ts:143-145).
-	cancelled func(ctx context.Context)
-}
-
-// newFlowHooks are the hooks of a transfer run under ctx.
-func newFlowHooks(ctx context.Context, progress func(context.Context, uint64, *uint64), finished func(context.Context, uint64), cancelled func(context.Context)) flowHooks {
-	return flowHooks{ctx: context.WithoutCancel(ctx), progress: progress, finished: finished, cancelled: cancelled}
-}
-
 // capBlockSizeToTransport caps a negotiated block size to what one message
 // of the exchange carries, the payload less the 4-byte block counter.
 // Mirrors matter.js bdx-session-initiator.ts:20-27 (capBlockSizeToTransport).
@@ -50,29 +26,14 @@ func capBlockSizeToTransport(m *Messenger, maxBlockSize int) int {
 // [outboundFlow.drivenNext]) and FollowingReceivingFlow (the receiver
 // drives: [outboundFlow.followingNext]).
 type outboundFlow struct {
-	m     *Messenger
-	hooks flowHooks
+	flow
 	// data is the stream the blocks are read from, already positioned at
 	// the start offset and cut to the data length when one is known
 	// (OutboundFlow.initTransfer, OutboundFlow.ts:30-65).
-	data      io.Reader
-	blockSize int
+	data io.Reader
 	// blobCloser closes the blob a served transfer reads, nil when the
 	// blob has no Close or the flow sends a caller's reader ([Serve]).
 	blobCloser io.Closer
-
-	counter      int64 // last block counter used; -1 before the first (Flow.ts:18)
-	finalCounter uint32
-	transferred  uint64
-	// dataLength is the transfer's size for progress (Flow.ts:24, :31,
-	// OutboundFlow.ts:37-38: the blob size when none was negotiated).
-	dataLength *uint64
-	// bytesLeft is set only when a length was negotiated (Flow.ts:30,
-	// transferParameters.dataLength); readDataChunk then holds the data
-	// to it (OutboundFlow.ts:93-110).
-	bytesLeft *int64
-	// negotiatedLength is that negotiated length (transferParameters.dataLength).
-	negotiatedLength *uint64
 
 	// endMu serialises the flow's end, which two goroutines may reach: the
 	// flow's own (the final progress, the read of the final ack, a
@@ -95,26 +56,6 @@ const (
 	endFinished
 	endCancelled
 )
-
-// nextCounter advances the block counter, wrapping at 2^32 (Flow.ts:97-100).
-func (f *outboundFlow) nextCounter() uint32 {
-	f.counter = (f.counter + 1) % 0x1_0000_0000
-	return uint32(f.counter) //nolint:gosec // reduced modulo 2^32
-}
-
-// validateCounter is Flow.validateCounter (Flow.ts:103-111).
-func validateCounter(got, want uint32) error {
-	if got != want {
-		return newError(StatusBadBlockCounter, "Received Block with unexpected block counter: %d, expected: %d", got, want)
-	}
-	return nil
-}
-
-func (f *outboundFlow) emit() {
-	if f.hooks.progress != nil {
-		f.hooks.progress(f.hooks.ctx, f.transferred, f.dataLength)
-	}
-}
 
 // readDataChunk reads the next block of the stream and does the basic
 // checks. Mirrors OutboundFlow.readDataChunk (OutboundFlow.ts:70-113): the
@@ -139,17 +80,15 @@ func (f *outboundFlow) readDataChunk() (data []byte, done bool, err error) {
 		return nil, false, err
 	}
 	data = buf[:n]
-	if f.bytesLeft != nil && f.negotiatedLength != nil {
-		*f.bytesLeft -= int64(n)
-		if *f.bytesLeft < 0 {
-			return nil, false, newError(StatusLengthTooLarge, "Data length exceeded, expected %dbytes, but got %dbytes more", *f.negotiatedLength, -*f.bytesLeft)
+	if f.definite {
+		f.left -= int64(n)
+		if f.left < 0 {
+			return nil, false, newError(StatusLengthTooLarge, "Data length exceeded, expected %dbytes, but got %dbytes more", *f.total, -f.left)
 		}
-		if done && *f.bytesLeft > 0 {
-			return nil, false, newError(StatusLengthTooShort, "Data length too short, expected %dbytes, but got %dbytes less", *f.negotiatedLength, *f.bytesLeft)
+		if done && f.left > 0 {
+			return nil, false, newError(StatusLengthTooShort, "Data length too short, expected %dbytes, but got %dbytes less", *f.total, f.left)
 		}
-		if *f.bytesLeft == 0 {
-			done = true
-		}
+		done = done || f.left == 0
 	}
 	return data, done, nil
 }
@@ -159,22 +98,9 @@ func (f *outboundFlow) readDataChunk() (data []byte, done bool, err error) {
 // — and, the transfer being synchronous, the peer's BlockAck for it.
 func (f *outboundFlow) drivenNext(ctx context.Context) (bool, error) {
 	counter := f.nextCounter()
-	data, done, err := f.readDataChunk()
-	if err != nil {
-		return false, err
+	if done, err := f.sendChunk(ctx, counter); done || err != nil {
+		return done, err
 	}
-	if done {
-		if err := f.sendBlockEOF(ctx, Block{BlockCounter: counter, Data: data}); err != nil {
-			return false, err
-		}
-		f.transferred += uint64(len(data))
-		f.finalCounter = counter
-		return true, nil
-	}
-	if err := f.m.SendBlock(ctx, Block{BlockCounter: counter, Data: data}); err != nil {
-		return false, err
-	}
-	f.transferred += uint64(len(data))
 	ack, err := f.m.ReadBlockAck(ctx)
 	if err != nil {
 		return false, err
@@ -212,23 +138,25 @@ func (f *outboundFlow) followingNext(ctx context.Context) (bool, error) {
 		}
 		f.transferred += skip
 	}
+	return f.sendChunk(ctx, counter)
+}
+
+// sendChunk sends the next block of the stream under counter, the last as
+// BlockEof.
+func (f *outboundFlow) sendChunk(ctx context.Context, counter uint32) (done bool, err error) {
 	data, done, err := f.readDataChunk()
 	if err != nil {
 		return false, err
 	}
+	send := f.m.SendBlock
 	if done {
-		if err := f.sendBlockEOF(ctx, Block{BlockCounter: counter, Data: data}); err != nil {
-			return false, err
-		}
-		f.transferred += uint64(len(data))
-		f.finalCounter = counter
-		return true, nil
+		send = f.sendBlockEOF
 	}
-	if err := f.m.SendBlock(ctx, Block{BlockCounter: counter, Data: data}); err != nil {
+	if err := send(ctx, Block{BlockCounter: counter, Data: data}); err != nil {
 		return false, err
 	}
 	f.transferred += uint64(len(data))
-	return false, nil
+	return done, nil
 }
 
 // sendBlockEOF sends the last block, watching for its BlockAckEof first:
@@ -301,7 +229,7 @@ func (f *outboundFlow) finish(total uint64) {
 	if !f.finalEmitted {
 		f.finalEmitted = true
 		if f.hooks.progress != nil {
-			f.hooks.progress(f.hooks.ctx, total, f.dataLength)
+			f.hooks.progress(f.hooks.ctx, total, f.total)
 		}
 	}
 	if f.hooks.finished != nil {
@@ -340,22 +268,12 @@ func (f *outboundFlow) cancel() {
 // disabled under it included — fails the flow, which reports cancelled
 // (Flow.ts:137-138), never finished.
 func (f *outboundFlow) process(ctx context.Context, isDriver bool) error {
-	f.emit()
-	for {
-		var done bool
-		var err error
-		if isDriver {
-			done, err = f.drivenNext(ctx)
-		} else {
-			done, err = f.followingNext(ctx)
-		}
-		if err != nil {
-			return err
-		}
-		if done {
-			break
-		}
-		f.emit()
+	step := f.followingNext
+	if isDriver {
+		step = f.drivenNext
+	}
+	if err := f.run(ctx, step); err != nil {
+		return err
 	}
 	f.emitFinal()
 	if f.finished() {
@@ -374,25 +292,16 @@ func (f *outboundFlow) process(ctx context.Context, isDriver bool) error {
 		}
 		return err
 	}
-	if err := validateCounter(ack.BlockCounter, f.finalCounter); err != nil {
+	if err := validateCounter(ack.BlockCounter, f.lastCounter()); err != nil {
 		return err
 	}
 	f.finish(f.transferred)
 	return nil
 }
 
-// fail is BdxSession.processTransfer's catch (BdxSession.ts:190-205 at effbe2151) for
-// an outbound flow.
+// fail reports err ([flow.report]) and ends the flow as cancelled.
 func (f *outboundFlow) fail(ctx context.Context, err error) error {
-	var be *Error
-	if errors.As(err, &be) {
-		// A closed session (ctx ended) has no peer left to tell
-		// (BdxSession.ts:192-197 at effbe2151).
-		if ctx.Err() == nil {
-			_ = f.m.SendError(ctx, be.Code)
-		}
-	}
-	err = annotate(err, be, f.transferred, f.dataLength)
+	err = f.report(ctx, err)
 	f.cancel()
 	return err
 }
