@@ -48,7 +48,7 @@ func (o otaConsents) Load(ctx context.Context) ([]softwareupdate.StoredConsent, 
 	}
 	var recs []otaConsentRecord
 	if err := json.Unmarshal([]byte(v), &recs); err != nil {
-		return nil, fmt.Errorf("controller: OTA consents %q: %w", otaConsentsKey, err)
+		return nil, fmt.Errorf("controller: OTA consents %q: %w: %w", otaConsentsKey, softwareupdate.ErrConsentsUnreadable, err)
 	}
 	out := make([]softwareupdate.StoredConsent, 0, len(recs))
 	for _, r := range recs {

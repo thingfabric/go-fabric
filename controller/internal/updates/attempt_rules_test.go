@@ -249,3 +249,49 @@ func TestManagerSavesConsentsBeforeKnownUpdates(t *testing.T) {
 		t.Errorf("saved %v, want %v", st.saved, want)
 	}
 }
+
+// TestManagerDropFabricForgetsItsPeers: with a removed fabric go the consents, the
+// updates found and the queued updates of its nodes, silently but for the consent,
+// though the registry still lists them: a later fabric on the index inherits none.
+// Another fabric's stay.
+func TestManagerDropFabricForgetsItsPeers(t *testing.T) {
+	t.Parallel()
+	other := exchange.PeerAddress{FabricIndex: 2, NodeID: 0x11}
+	r := newManagerRig(t, nil)
+	r.extra = map[exchange.PeerAddress]bool{other: true}
+	r.interceptAnnouncements(hanging)
+	for _, p := range []exchange.PeerAddress{testPeer, other} {
+		if _, err := r.m.AddUpdateConsent(t.Context(), p, testTarget(2)); err != nil {
+			t.Fatal(err)
+		}
+		r.m.mu.Lock()
+		r.m.known[p] = softwareupdate.AvailableUpdate{Peer: p}
+		r.m.startUpSuppress[p] = 7
+		r.m.mu.Unlock()
+	}
+	var events []softwareupdate.UpdateEvent
+	r.mu.Lock()
+	r.on = func(ev softwareupdate.UpdateEvent) { events = append(events, ev) }
+	r.mu.Unlock()
+	if err := (providerPorts{r.m}).MatterDropFabric(t.Context(), testPeer.FabricIndex); err != nil {
+		t.Fatal(err)
+	}
+	if r.m.HasConsent(testPeer, 0) || !r.m.HasConsent(other, 2) {
+		t.Errorf("consent of the removed fabric's node: %t, of the other's: %t", r.m.HasConsent(testPeer, 0), r.m.HasConsent(other, 2))
+	}
+	if got := r.m.AvailableUpdates(); len(got) != 1 || got[0].Peer != other {
+		t.Errorf("available %+v, want the other fabric's", got)
+	}
+	if got := r.m.QueuedUpdates(); len(got) != 1 || got[0].Peer != other {
+		t.Errorf("queued %+v, want the other fabric's", got)
+	}
+	r.m.mu.Lock()
+	suppressed := len(r.m.startUpSuppress)
+	r.m.mu.Unlock()
+	if suppressed != 1 {
+		t.Errorf("%d startUps suppressed, want the other fabric's", suppressed)
+	}
+	if len(events) != 1 || events[0].Kind != softwareupdate.UpdateConsentChanged || events[0].Consented || events[0].Peer != testPeer {
+		t.Errorf("events %+v, want the consent gone", events)
+	}
+}

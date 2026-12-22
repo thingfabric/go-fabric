@@ -373,13 +373,16 @@ type Manager struct {
 	// the host's stores ([Config].Consents, [Config].AvailableUpdates).
 	consentsKept kept[softwareupdate.StoredConsent]
 	knownKept    kept[softwareupdate.AvailableUpdate]
-	// removedBeforeStart are the consents RemoveConsent and NodeDeleted
-	// removed before Start restored the stored ones, by peer: the versions
-	// removed, 0 for all. Start does not restore them and drops the set.
-	removedBeforeStart map[exchange.PeerAddress][]uint32
-	// saveMu serialises the saves; saves are those under way, which Close
-	// waits for.
+	// removedUnread are the consents removed or replaced before the stored ones
+	// were read, by peer: the versions, 0 for all. They are not restored.
+	removedUnread map[exchange.PeerAddress][]uint32
+	// knownGone are the peers whose stored update no longer applies, found out
+	// before the stored ones were read.
+	knownGone map[exchange.PeerAddress]bool
+	// saveMu serialises the saves, saved tells that one was begun; saves are
+	// those under way, which Close waits for.
 	saveMu sync.Mutex
+	saved  *sync.Cond
 	saves  sync.WaitGroup
 	// saveCtx is the saves' context: life's values, not cancelled by
 	// Close, which waits for the saves instead, so a change that took
@@ -488,11 +491,14 @@ func New(cfg Config) (*Manager, error) {
 		attempts: mattercore.NewOTAUpdateAttempts(mattercore.OTAUpdateAttemptsConfig{Clock: cfg.Clock}),
 	}
 	m.deps = liveDeps{m}
-	m.consentsKept = kept[softwareupdate.StoredConsent]{m: m, name: "consents", set: m.storedConsentsLocked}
+	m.consentsKept = kept[softwareupdate.StoredConsent]{m: m, name: "consents", set: m.storedConsentsLocked, read: m.readConsents, report: func(err error) {
+		m.postEventLocked(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateConsentStoreFailed, Err: err})
+	}}
+	m.saved = sync.NewCond(&m.saveMu)
 	if cfg.Consents != nil {
 		m.consentsKept.save = cfg.Consents.Save
 	}
-	m.knownKept = kept[softwareupdate.AvailableUpdate]{m: m, name: "available", set: func() []softwareupdate.AvailableUpdate { return sortedAvailableLocked(m.known) }}
+	m.knownKept = kept[softwareupdate.AvailableUpdate]{m: m, name: "available", set: func() []softwareupdate.AvailableUpdate { return sortedAvailableLocked(m.known) }, read: m.readAvailable}
 	if cfg.AvailableUpdates != nil {
 		m.knownKept.save = cfg.AvailableUpdates.Save
 	}
@@ -525,8 +531,8 @@ func New(cfg Config) (*Manager, error) {
 // first ([ConsentStore]), with [Config].AvailableUpdates the stored
 // updates found ([AvailableUpdateStore]).
 func (m *Manager) Start() {
-	restored, loaded := m.loadConsents()
-	available, availableLoaded := m.loadAvailable()
+	restored, consentsErr := m.loadConsents()
+	available, availableErr := m.loadAvailable()
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()
@@ -548,13 +554,8 @@ func (m *Manager) Start() {
 		m.log.Info("ota.manager.first_check", slog.Duration("in", delay))
 		m.checkTimer = m.clock.AfterFunc(delay, func() { m.goWork(m.initializeUpdateCheck) })
 	}
-	if loaded {
-		m.restoreConsentsLocked(restored)
-	}
-	if availableLoaded {
-		m.restoreAvailableLocked(available)
-	}
-	m.removedBeforeStart = nil
+	m.takeConsentsLocked(restored, consentsErr)
+	m.takeAvailableLocked(available, availableErr)
 	m.unlock()
 }
 
@@ -603,8 +604,15 @@ func (m *Manager) scheduleCheck() {
 // running update check a timer started is
 // cancelled — its download included — and waited for, so nothing is
 // stored after Close returns (review II, R2-P6-conc-1907).
+//
+// A store that failed is tried once more, before anything stops: a removed
+// consent it still holds would come back with the next start.
 func (m *Manager) Close() {
+	m.consentsKept.tryAgain()
+	m.knownKept.tryAgain()
 	m.mu.Lock()
+	m.consentsKept.stopLocked()
+	m.knownKept.stopLocked()
 	m.suppress = true
 	m.closed = true
 	for _, t := range []clock.Timer{m.checkTimer, m.queueTimer, m.expiryTimer} {

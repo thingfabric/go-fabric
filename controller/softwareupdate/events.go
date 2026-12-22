@@ -109,11 +109,18 @@ const (
 	// drops while it restores them. Go-only
 	// (BD-Matter-OTAManager-KnownUpdatesKept).
 	UpdateWithdrawn
+	// UpdateConsentStoreFailed: the [ConsentStore] could not be read at Start or
+	// written after a change of the consents; Err tells why. A consent that
+	// could not be read counts as not given, and one removed since may still be
+	// in the store, from which a restart would take it again. The manager goes
+	// on trying; it reports the first failure and none after it until the store
+	// has worked again. Go-only.
+	UpdateConsentStoreFailed
 )
 
 // String is the kind's name: available, consent_changed, check_finished,
 // applying, done, failed, queued, transfer_started, status,
-// transfer_progress, withdrawn.
+// transfer_progress, withdrawn, consent_store_failed.
 func (k UpdateEventKind) String() string {
 	switch k {
 	case UpdateAvailable:
@@ -138,6 +145,8 @@ func (k UpdateEventKind) String() string {
 		return "transfer_progress"
 	case UpdateWithdrawn:
 		return "withdrawn"
+	case UpdateConsentStoreFailed:
+		return "consent_store_failed"
 	}
 	return "unknown"
 }
@@ -148,6 +157,11 @@ func (k UpdateEventKind) String() string {
 // the update (#failUpdate, SoftwareUpdateManager.ts:1142-1174 at
 // effbe2151).
 var ErrNotApplied = errors.New("softwareupdate: the node did not apply the update")
+
+// ErrConsentNotStored is RemoveConsent's error for a consent that is removed, as
+// long as the manager runs, but may still be in the [ConsentStore]: the store
+// could not be read or written. It wraps the store's error.
+var ErrConsentNotStored = errors.New("softwareupdate: the consent is removed, but the consent store may still hold it")
 
 // ErrUpdateCancelled is the Err of an [UpdateFailed] whose update was
 // cancelled before it applied — its consent removed (removeConsent,
@@ -173,7 +187,8 @@ type UpdateEvent struct {
 	Consented bool
 	// Updates are the nodes an UpdateCheckFinished found an update for.
 	Updates []PeerUpdate
-	// Err is the error of UpdateCheckFinished and UpdateFailed.
+	// Err is the error of UpdateCheckFinished, UpdateFailed and
+	// UpdateConsentStoreFailed.
 	Err error
 	// Status and Version are the status an UpdateStatus reports and the
 	// version of the attempt it belongs to.

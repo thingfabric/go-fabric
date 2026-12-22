@@ -9,6 +9,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strconv"
 
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -158,6 +160,7 @@ func (m *Manager) storeConsentLocked(p exchange.PeerAddress, t softwareupdate.Ta
 			slog.Uint64("running", uint64(running)), slog.Uint64("target", uint64(t.TargetSoftwareVersion)))
 		return nil
 	}
+	m.rememberRemovedLocked(p, 0) // a stored one not read yet is replaced too
 	old := m.consents[p]
 	m.consents[p] = &consent{Target: t, peer: p}
 	m.consentsKept.dirty = true
@@ -237,15 +240,21 @@ func (m *Manager) RemoveConsent(p exchange.PeerAddress, version uint32) error {
 			cancelled = e
 		}
 	}
+	started := !m.suppress
 	m.unlock()
-	if !cancelTransfer {
-		return nil
+	if cancelTransfer {
+		m.closeTransfer(p)
 	}
-	m.closeTransfer(p)
 	if cancelled != nil {
 		m.mu.Lock()
 		m.queueUpdateLocked(cancelled.peer, cancelled.endpoint, cancelled.VendorID, cancelled.ProductID)
 		m.unlock()
+	}
+	if !started {
+		return nil // Start reads the store and leaves the removed ones out
+	}
+	if err := m.consentsKept.notStored(); err != nil {
+		return fmt.Errorf("%w: %w", softwareupdate.ErrConsentNotStored, err)
 	}
 	return nil
 }
@@ -271,6 +280,20 @@ func (m *Manager) NodeDeleted(p exchange.PeerAddress) {
 		return
 	}
 	m.log.Info("ota.manager.node_deleted", slog.String("node", peerString(p)))
+	m.forgetPeerLocked(p)
+	m.requestQueueRunLocked()
+	armer := m.cfg.Armer
+	m.unlock()
+	if armer != nil {
+		armer.Disarm(p)
+	}
+	m.closeTransfer(p)
+}
+
+// forgetPeerLocked drops what the manager keeps by p, but for its queue entry.
+// m.mu is held.
+func (m *Manager) forgetPeerLocked(p exchange.PeerAddress) {
+	m.rememberRemovedLocked(p, 0)
 	if c := m.consents[p]; c != nil {
 		delete(m.consents, p)
 		m.consentsKept.dirty = true
@@ -282,13 +305,45 @@ func (m *Manager) NodeDeleted(p exchange.PeerAddress) {
 	delete(m.touched, p)
 	m.attempts.ForgetPeer(mattercore.OTAPeer{FabricIndex: p.FabricIndex, NodeID: p.NodeID})
 	m.scheduleExpiryLocked()
-	m.requestQueueRunLocked()
-	armer := m.cfg.Armer
-	m.unlock()
-	if armer != nil {
-		armer.Disarm(p)
+}
+
+// forgetFabricLocked is [Manager.forgetPeerLocked] for every node of a removed
+// fabric, its queued update included, whether the registry still lists the node
+// or not. It returns the nodes. m.mu is held.
+func (m *Manager) forgetFabricLocked(fabricIndex datatype.FabricIndex) []exchange.PeerAddress {
+	peers := map[exchange.PeerAddress]bool{}
+	note := func(p exchange.PeerAddress) {
+		if p.FabricIndex == fabricIndex {
+			peers[p] = true
+		}
 	}
-	m.closeTransfer(p)
+	for p := range m.consents {
+		note(p)
+	}
+	for p := range m.known {
+		note(p)
+	}
+	for p := range m.startUpSuppress {
+		note(p)
+	}
+	for p := range m.observed {
+		note(p)
+	}
+	for _, a := range m.attempts.All() {
+		note(peerOf(a.Peer()))
+	}
+	for _, e := range m.queue {
+		note(e.peer)
+	}
+	m.rememberRemovedLocked(exchange.PeerAddress{FabricIndex: fabricIndex}, 0)
+	sorted := slices.SortedFunc(maps.Keys(peers), comparePeers)
+	for _, p := range sorted {
+		if e := m.entryOfLocked(p); e != nil {
+			m.dequeueLocked(e, 0, nil)
+		}
+		m.forgetPeerLocked(p)
+	}
+	return sorted
 }
 
 // updateAppliedLocked records the node's NotifyUpdateApplied under token:

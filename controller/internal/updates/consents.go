@@ -4,6 +4,7 @@
 package updates
 
 import (
+	"errors"
 	"log/slog"
 	"maps"
 	"slices"
@@ -21,21 +22,51 @@ type restoredConsent struct {
 	applicable bool
 }
 
+// readConsents reads the stored consents and makes them the manager's: at Start,
+// and again after a while when the store could not be read. Until they are read
+// they count as not given. Called without m.mu.
+func (m *Manager) readConsents() {
+	restored, err := m.loadConsents()
+	m.mu.Lock()
+	m.takeConsentsLocked(restored, err)
+	m.unlock()
+}
+
+// takeConsentsLocked takes what loadConsents returned. m.mu is held.
+func (m *Manager) takeConsentsLocked(restored []restoredConsent, err error) {
+	switch {
+	case m.consentsKept.save == nil || m.consentsKept.loaded || m.closed:
+	case err != nil:
+		m.consentsKept.failedLocked(err)
+	default:
+		m.restoreConsentsLocked(restored)
+	}
+}
+
 // loadConsents loads the stored consents and drops those that would not have
 // survived at run time: of a peer without a node, or with a node of another
 // vendor or product (forgetGone, AddUpdateConsent); for a version the node
 // already has or has passed (completeUpdateLocked); of an update that failed,
-// once its 24 hours are over (expireFailedUpdates). ok is false without a
-// store or when Load failed. Called without m.mu: it reads the registry.
-func (m *Manager) loadConsents() (out []restoredConsent, ok bool) {
+// once its 24 hours are over (expireFailedUpdates). Without a store
+// there is none. Called without m.mu: it reads the registry.
+func (m *Manager) loadConsents() (out []restoredConsent, err error) {
 	store := m.cfg.Consents
 	if store == nil {
-		return nil, false
+		return nil, nil
 	}
 	stored, err := store.Load(m.life)
+	if errors.Is(err, softwareupdate.ErrConsentsUnreadable) {
+		// Tried again, it would fail the same way for good.
+		m.log.Warn("ota.manager.consents_unreadable_dropped", slog.Any("err", err))
+		m.mu.Lock()
+		m.consentsKept.dirty = true
+		m.consentsKept.report(err)
+		m.mu.Unlock()
+		return nil, nil
+	}
 	if err != nil {
 		m.log.Warn("ota.manager.consents_load_failed", slog.Any("err", err))
-		return nil, false
+		return nil, err
 	}
 	now := m.clock.Now()
 	for _, sc := range stored {
@@ -69,32 +100,29 @@ func (m *Manager) loadConsents() (out []restoredConsent, ok bool) {
 		m.consentsKept.dirty = true
 		m.mu.Unlock()
 	}
-	return out, true
+	return out, nil
 }
 
-// rememberRemovedLocked marks the consent of p to version (0: every
-// version) as removed while the stored consents are not restored yet —
-// before Start, with a store — so Start does not bring it back. m.mu is
-// held.
+// rememberRemovedLocked marks the consent of p to version (0: every version) as
+// removed while the stored consents are not read yet — before Start, or while the
+// store fails — so they do not bring it back. A p without a node id stands for its
+// whole fabric. m.mu is held.
 func (m *Manager) rememberRemovedLocked(p exchange.PeerAddress, version uint32) {
-	if m.cfg.Consents == nil || m.consentsKept.loaded || m.closed || !m.suppress {
+	if m.cfg.Consents == nil || m.consentsKept.loaded || m.closed {
 		return
 	}
-	if m.removedBeforeStart == nil {
-		m.removedBeforeStart = map[exchange.PeerAddress][]uint32{}
+	if m.removedUnread == nil {
+		m.removedUnread = map[exchange.PeerAddress][]uint32{}
 	}
-	m.removedBeforeStart[p] = append(m.removedBeforeStart[p], version)
+	m.removedUnread[p] = append(m.removedUnread[p], version)
 }
 
-// removedBeforeStartLocked reports whether the consent of p to version was
-// removed before Start. m.mu is held.
-func (m *Manager) removedBeforeStartLocked(p exchange.PeerAddress, version uint32) bool {
-	for _, v := range m.removedBeforeStart[p] {
-		if v == 0 || v == version {
-			return true
-		}
-	}
-	return false
+// removedUnreadLocked reports whether the consent of p to version was
+// removed before the stored ones were read. m.mu is held.
+func (m *Manager) removedUnreadLocked(p exchange.PeerAddress, version uint32) bool {
+	fabric := exchange.PeerAddress{FabricIndex: p.FabricIndex} // no node has the id 0
+	return len(m.removedUnread[fabric]) > 0 ||
+		slices.ContainsFunc(m.removedUnread[p], func(v uint32) bool { return v == 0 || v == version })
 }
 
 // restoreConsentsLocked takes the restored consents as storeConsentLocked
@@ -103,13 +131,13 @@ func (m *Manager) removedBeforeStartLocked(p exchange.PeerAddress, version uint3
 // runs on and its entry waits as failed. A consent given before Start
 // stays and the stored one of that peer is dropped, as is one that
 // RemoveConsent or NodeDeleted removed before Start. From now on the
-// consents are saved. m.mu is held.
+// consents are saved. The removals are known until then. m.mu is held.
 func (m *Manager) restoreConsentsLocked(restored []restoredConsent) {
 	for _, rc := range restored {
 		p, t := rc.Peer, rc.Target
-		if m.removedBeforeStartLocked(p, t.TargetSoftwareVersion) {
+		if m.removedUnreadLocked(p, t.TargetSoftwareVersion) {
 			m.log.Info("ota.manager.stored_consent_dropped", slog.String("node", peerString(p)),
-				slog.Uint64("target", uint64(t.TargetSoftwareVersion)), slog.String("reason", "removed before Start"))
+				slog.Uint64("target", uint64(t.TargetSoftwareVersion)), slog.String("reason", "removed before it was read"))
 			m.consentsKept.dirty = true
 			continue
 		}
@@ -127,7 +155,8 @@ func (m *Manager) restoreConsentsLocked(restored []restoredConsent) {
 		}
 	}
 	m.scheduleExpiryLocked()
-	m.consentsKept.loaded = true
+	m.removedUnread = nil
+	m.consentsKept.readLocked()
 }
 
 // storedConsentsLocked is the consents as their store keeps them, by peer. m.mu is

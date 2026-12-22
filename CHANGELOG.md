@@ -208,6 +208,8 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `controller`: with a removed fabric go the consents, the updates found and the queued updates of its nodes, not their update attempts alone.
+- `controller`: a withdrawn update consent no longer returns after a restart because the consent store failed once. A store that could not be read or written is tried again by a timer and as the controller closes, not with the next change alone; a consent removed while the stored ones could not be read is left out when they are. Until then a consent that could not be read counts as not given, observers get `softwareupdate.UpdateConsentStoreFailed`, and `SoftwareUpdates.RemoveConsent` returns `softwareupdate.ErrConsentNotStored` when the store may still hold the consent. A stored record that is no consents (`softwareupdate.ErrConsentsUnreadable`) is replaced; it kept every later change from being stored. The updates found are retried the same way.
 - `cluster/core`: a QueryImage that reaches the OTA provider without a session id is answered Busy while the requestor's transfer runs; it was taken for the requestor's restart and cancelled the transfer.
 - `cluster/core`: with a store that refuses every write of the ICDCounter, the counter stays within the 1000 values a restart skips; the Check-Ins due go out once a write succeeds. It ran on, so a client that registered then held a start value the restarted device was behind.
 - `secure/mattercert`: `Verifier.Verify` refuses, with `ErrMalformed`, a NOC whose issuer names neither an ICAC nor a root, as matter.js and connectedhomeip do; signed by the fabric's CA it was accepted straight under the root and under an ICAC of id 0.

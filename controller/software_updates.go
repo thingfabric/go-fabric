@@ -115,6 +115,11 @@ func (s *SoftwareUpdates) ForceUpdate(ctx context.Context, p client.PeerAddress,
 // cancelled transfer. Once the controller's Close began the call fails with
 // the closed error and changes nothing.
 //
+// The removal is also stored before the call returns. An error that wraps
+// [softwareupdate.ErrConsentNotStored] says that it was not: the consent is
+// removed as long as the controller runs, and the manager goes on trying to store
+// that, but a controller started again before it succeeds has the consent back.
+//
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1639-1723
 // at effbe2151 (removeConsent).
 func (s *SoftwareUpdates) RemoveConsent(p client.PeerAddress, version uint32) error {

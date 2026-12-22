@@ -309,16 +309,20 @@ func (s providerPorts) BDXTransferOptionsFor(_ context.Context, p mattercore.OTA
 	return out
 }
 
-// MatterDropFabric implements contract.FabricScopedState: the removed
-// fabric's attempts end — the queued updates that followed them are reset
-// — and its nodes lose their transfer scope (owner decision 167).
+// MatterDropFabric implements contract.FabricScopedState: what the manager keeps
+// by a node of the removed fabric goes — its consent, the update found for it, its
+// queued update and its attempts — and the node loses its transfer scope, so a
+// later fabric on the index inherits none of it (owner decision 167).
 func (s providerPorts) MatterDropFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	m := s.m
 	m.mu.Lock()
-	peers := m.attempts.DropFabric(fabricIndex)
+	peers := m.forgetFabricLocked(fabricIndex)
 	m.unlock()
 	for _, p := range peers {
-		m.closeTransfer(peerOf(p))
+		if m.cfg.Armer != nil {
+			m.cfg.Armer.Disarm(p)
+		}
+		m.closeTransfer(p)
 	}
 	return nil
 }
