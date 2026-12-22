@@ -79,10 +79,9 @@ func overlayField(stated, supported overlayFlag) overlayFlag {
 }
 
 // resolveOverlays keeps an allocation from failing over WatermarkEnabled and
-// OSDEnabled, whose conformance is WMARK and OSD (§11.2.8.4, §11.2.8.8): the
-// reference server refuses a missing one as it does a superfluous one, with
-// INVALID_COMMAND. overlayField fills in what the caller left open, false by
-// §11.2.6.11.
+// OSDEnabled: the reference server refuses the command if one is missing that
+// the feature asks for, or there without the feature (§11.2.8.4, §11.2.8.8).
+// What the caller left open becomes false (overlayField).
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/overlayPolicy.ts:36-52
 // at 0bd06f2.

@@ -14,9 +14,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// restartMarkTimeout bounds how long a StartUp event explains a session that
-// went away: the emptied list may follow some report batches later, but not
-// much later.
+// restartMarkTimeout is how long a StartUp event is remembered, for a
+// CurrentSessions that comes back empty in a later report batch.
 //
 // Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:13-18
 // at 0bd06f2.
@@ -184,10 +183,11 @@ func establishingDo[T any](w *sessionWatch, t target, work func() (T, error)) (T
 	return work()
 }
 
-// reportCompleted is a report batch of the node applied: its state is
-// current. The endpoints that changed are reported first, then, while the
-// node is not swept, the other provider endpoints. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:123-155
+// reportCompleted runs when a report batch is in the cache. It tells of the
+// endpoints that changed and, until the node is swept, of its other provider
+// endpoints too.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:123-155
 // at 0bd06f2.
 func (w *sessionWatch) reportCompleted(nodeID datatype.NodeID) {
 	w.mu.Lock()
@@ -267,9 +267,9 @@ func (w *sessionWatch) useRestartMark(t target) bool {
 	return true
 }
 
-// endpointAdded makes a later batch end look for provider endpoints
-// again. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:169-172
+// endpointAdded has the sweep include an endpoint that was not there before.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:169-172
 // at 0bd06f2.
 func (w *sessionWatch) endpointAdded(nodeID datatype.NodeID) {
 	w.mu.Lock()
@@ -277,9 +277,10 @@ func (w *sessionWatch) endpointAdded(nodeID datatype.NodeID) {
 	w.node(nodeID).swept = false
 }
 
-// sweepAgain makes the next batch end sweep the endpoint again, for a
-// session this controller gave up and could not end. Mirrors
-// matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:174-180
+// sweepAgain resets the endpoint's sweep, failures included, after the end of
+// a given-up session failed.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:174-180
 // at 0bd06f2.
 func (w *sessionWatch) sweepAgain(t target) {
 	w.mu.Lock()

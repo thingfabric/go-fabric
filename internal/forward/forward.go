@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// Package forward keeps code for a specification revision that is not out yet
-// from acting: each feature has a switch, and in a release all of them are
-// off. Nobody can turn one on but this module's own tests, by [Enable]; the
-// package is internal for that reason. When the revision is out, the feature's
-// switch and name are deleted here. Mirrors matter.js
-// Specification.ForwardFeature and isForwardFeatureEnabled
+// Package forward has the switches of behaviour that is written before the
+// specification revision it belongs to is out. Only this module's tests turn
+// one on, by [Enable]. A release acts as if the code were not there, and with
+// the revision the switch goes. Mirrors matter.js Specification.ForwardFeature
+// and isForwardFeatureEnabled
 // (packages/model/src/common/Specification.ts:77-106), where the MatterHooks
 // harness hook enables a feature.
 package forward

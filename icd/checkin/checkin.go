@@ -64,9 +64,8 @@ func Nonce(key []byte, counter uint32) []byte {
 	return mac.Sum(nil)[:NonceLength]
 }
 
-// Encode builds a Check-In payload: the nonce of counter followed by
-// AES-128-CCM(counter LE32 ‖ applicationData) under key, the tag last. The
-// key must be 16 bytes (aesccm.ErrKeySize otherwise).
+// Encode builds the payload [Decode] opens. The key must be 16 bytes
+// (aesccm.ErrKeySize otherwise).
 //
 // Mirrors matter.js CheckInMessage.ts:45-50 (encode).
 func Encode(key []byte, counter uint32, applicationData []byte) ([]byte, error) {
@@ -113,18 +112,16 @@ func Decode(key, payload []byte) (counter uint32, applicationData []byte, err er
 	return counter, plaintext[CounterLength:], nil
 }
 
-// EncodeICD builds the ICD Check-In payload, whose application data is the
-// device's ActiveModeThreshold in milliseconds as uint16 LE (Core
-// §9.15.1.3.3).
+// EncodeICD is [Encode] with the one value a device's Check-In reports, its
+// ActiveModeThreshold in milliseconds (Core §9.15.1.3.3).
 //
 // Mirrors matter.js CheckInMessage.ts:92-96 (encodeIcd).
 func EncodeICD(key []byte, counter uint32, activeModeThreshold uint16) ([]byte, error) {
 	return Encode(key, counter, binary.LittleEndian.AppendUint16(nil, activeModeThreshold))
 }
 
-// DecodeICD decodes an ICD Check-In payload into its counter and the
-// ActiveModeThreshold it carries; application data shorter than two bytes
-// returns ErrMalformed.
+// DecodeICD is [Decode] for a device's Check-In. It is ErrMalformed too if
+// there is no room for an ActiveModeThreshold.
 //
 // Mirrors matter.js CheckInMessage.ts:105-115 (decodeIcd).
 func DecodeICD(key, payload []byte) (counter uint32, activeModeThreshold uint16, err error) {
