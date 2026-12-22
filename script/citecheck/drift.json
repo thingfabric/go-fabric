@@ -1041,7 +1041,7 @@
   },
   {
     "file": "examples/reference-bridge/unit_testing.go",
-    "line": 42,
+    "line": 44,
     "citation": "unit-testing-cluster.ts:66-70",
     "resolved": "support/chip-testing/src/cert/unit-testing-cluster.ts",
     "at": "effbe2151",
