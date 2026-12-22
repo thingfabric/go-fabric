@@ -58,14 +58,14 @@ func (p *Peer) HintAddresses(addrs ...netip.AddrPort) int {
 			continue
 		}
 		a := discovery.Address{IP: named(ip), Port: ap.Port()}
-		if _, seen := c.hinted[a.AddrPort()]; seen || c.queuedLocked(a) {
+		if c.candidates.at(a.AddrPort()).hint != hintNone || c.queuedLocked(a) {
 			continue
 		}
-		if len(c.hinted) >= MaxHintedAddresses {
+		if c.candidates.hinted() >= MaxHintedAddresses {
 			over++
 			continue
 		}
-		c.hinted[a.AddrPort()] = hintActive
+		c.candidates.note(a.AddrPort(), func(k *candidate) { k.hint = hintActive })
 		for _, v := range c.expand(a) {
 			c.pendingAddLocked(v)
 		}
@@ -164,7 +164,7 @@ const (
 // hintedLocked reports whether a is a hinted address discovery has not
 // advertised (HintAddresses).
 func (c *connection) hintedLocked(a discovery.Address) bool {
-	return c.hinted[a.AddrPort()] == hintActive
+	return c.candidates.at(a.AddrPort()).hint == hintActive
 }
 
 // hintBesideLocked reports whether the next pending address starts

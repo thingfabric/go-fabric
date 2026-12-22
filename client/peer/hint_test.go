@@ -69,7 +69,7 @@ func attemptsAt(c *connection, addr string) int {
 func hintedCount(c *connection) int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return len(c.hinted)
+	return c.candidates.hinted()
 }
 
 // TestHintAddressesBounded (review II, R2-P0-bound-E01): one connection

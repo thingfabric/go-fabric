@@ -200,11 +200,6 @@ type connection struct {
 	// besideUsed records that the one discovered address the anchor lets
 	// start beside it without the stagger has started (anchorBesideLocked).
 	besideUsed bool
-	// hinted are the addresses queued by HintAddresses that discovery has
-	// not advertised: ranked after the discovered ones, and no stagger for
-	// a discovered address while only they are in flight (hintBesideLocked).
-	// An entry stays for the process: a hint is queued once.
-	hinted map[netip.AddrPort]hintState
 	// hintLimitLogged records that the process said it passed hinted
 	// addresses over at MaxHintedAddresses.
 	hintLimitLogged bool
@@ -281,7 +276,6 @@ func (p *Peer) initiateConnection(opts ConnectOptions) *connection {
 		retained:    make(map[netip.AddrPort]*retention),
 		spent:       make(map[netip.AddrPort]bool),
 		refall:      make(chan struct{}, 1),
-		hinted:      make(map[netip.AddrPort]hintState),
 	}
 	p.connecting = c
 	p.workers.Add(1)
@@ -927,8 +921,8 @@ func (c *connection) addAddressLocked(a discovery.Address) {
 	if a.Host != "" {
 		c.candidates.note(ap, func(k *candidate) { k.host = a.Host })
 	}
-	if _, ok := c.hinted[ap]; ok {
-		c.hinted[ap] = hintDiscovered
+	if c.candidates.at(ap).hint != hintNone {
+		c.candidates.note(ap, func(k *candidate) { k.hint = hintDiscovered })
 	}
 	delete(c.spent, ap)
 	c.unretainLocked(ap)
