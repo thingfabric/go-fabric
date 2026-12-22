@@ -11,9 +11,7 @@ import (
 	"crypto/sha1" //nolint:gosec // the SHA-1 key identifier of a test CD signer
 	"crypto/sha256"
 	"encoding/asn1"
-	"encoding/hex"
 	"errors"
-	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -175,11 +173,12 @@ func cdStoreSKID() []byte {
 // storeSignerStore trusts the device's test PAA — held as production when
 // production is set — and knows cdStoreKey as a CD signer.
 func storeSignerStore(production bool) *attestation.StaticStore {
-	return &attestation.StaticStore{
-		PAAs:       []attestation.PAA{{DER: secattestation.TestPAANoVIDCert, Production: production}},
-		CDSigners:  map[string]*ecdsa.PublicKey{strings.ToUpper(hex.EncodeToString(cdStoreSKID())): &cdStoreKey.PublicKey},
-		AcceptTest: true,
+	s, err := attestation.NewStaticStore([]attestation.PAA{{DER: secattestation.TestPAANoVIDCert, Production: production}},
+		map[attestation.KeyID]*ecdsa.PublicKey{attestation.KeyIDOf(cdStoreSKID()): &cdStoreKey.PublicKey}, true)
+	if err != nil {
+		panic(err)
 	}
+	return s
 }
 
 // productionStore is storeSignerStore with the root held as production.

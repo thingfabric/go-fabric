@@ -25,7 +25,6 @@ package client_test
 import (
 	"context"
 	"crypto/ecdsa"
-	"encoding/hex"
 	"errors"
 	"regexp"
 	"strings"
@@ -44,14 +43,15 @@ import (
 // attestationStore is a trust store of the given roots with the CSA test
 // CD signer (matter.js's DCL with CertificationDeclaration.testSignerCertificate).
 func attestationStore(acceptTest bool, roots ...[]byte) *attestation.StaticStore {
-	s := &attestation.StaticStore{
-		CDSigners: map[string]*ecdsa.PublicKey{
-			strings.ToUpper(hex.EncodeToString(secattestation.TestCMSSignerSKID)): &secattestation.TestCMSSignerPrivateKey.PublicKey,
-		},
-		AcceptTest: acceptTest,
+	paas := make([]attestation.PAA, len(roots))
+	for i, r := range roots {
+		paas[i].DER = r
 	}
-	for _, r := range roots {
-		s.PAAs = append(s.PAAs, attestation.PAA{DER: r})
+	s, err := attestation.NewStaticStore(paas, map[attestation.KeyID]*ecdsa.PublicKey{
+		attestation.KeyIDOf(secattestation.TestCMSSignerSKID): &secattestation.TestCMSSignerPrivateKey.PublicKey,
+	}, acceptTest)
+	if err != nil {
+		panic(err)
 	}
 	return s
 }

@@ -28,15 +28,11 @@ func TestResultCarriesTheTrustFacts(t *testing.T) {
 	}{
 		{"test root, test CD signer", attestation.TestStore, nil, true, true, []string{"info:CertificationTypeTest"}},
 		{"production root, test CD signer", func() *attestation.StaticStore {
-			s := attestation.TestStore()
-			s.PAAs = []attestation.PAA{{DER: secattestation.TestPAAFFF1Cert, Production: true}}
-			return s
+			return roots(true, attestation.PAA{DER: secattestation.TestPAAFFF1Cert, Production: true})
 		}, nil, false, true, []string{"info:CertificationTypeTest"}},
 		{"test root, store CD signer", storeWithSigner, storeSigned, true, false, []string{"info:CertificationTypeTest"}},
 		{"production root, store CD signer", func() *attestation.StaticStore {
-			s := storeWithSigner()
-			s.PAAs = []attestation.PAA{{DER: secattestation.TestPAAFFF1Cert, Production: true}}
-			return s
+			return vouched(true, attestation.PAA{DER: secattestation.TestPAAFFF1Cert, Production: true})
 		}, storeSigned, false, false, []string{"info:CertificationTypeTest"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

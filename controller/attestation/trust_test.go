@@ -26,7 +26,7 @@ func (o *onlineStore) IsRevoked(_ context.Context, akid, _, _ []byte) (bool, err
 }
 
 func TestTrustModes(t *testing.T) {
-	snap := &attestation.StaticStore{PAAs: []attestation.PAA{{DER: secattestation.TestPAAFFF1Cert, Production: true}}}
+	snap := roots(false, attestation.PAA{DER: secattestation.TestPAAFFF1Cert, Production: true})
 	online := &onlineStore{revoked: true}
 
 	// None is the Unchecked store, whatever the snapshot and the online
@@ -88,7 +88,7 @@ func TestTrustModes(t *testing.T) {
 // names no zero mode.
 func TestTrustRefusesAnUnsetOrUnknownMode(t *testing.T) {
 	t.Parallel()
-	snap := &attestation.StaticStore{PAAs: []attestation.PAA{{DER: secattestation.TestPAAFFF1Cert, Production: true}}}
+	snap := roots(false, attestation.PAA{DER: secattestation.TestPAAFFF1Cert, Production: true})
 	var unset attestation.TrustMode
 	for _, mode := range []attestation.TrustMode{unset, attestation.TrustMode(99), attestation.TrustMode(-1)} {
 		if store, err := attestation.Trust(mode, snap, nil); err == nil || store != nil {

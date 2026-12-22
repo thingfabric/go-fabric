@@ -293,8 +293,12 @@ func TestClientAttestationBasicInformationVendorIDParity(t *testing.T) {
 	})
 	t.Run("names every error finding when the policy rejects", func(t *testing.T) {
 		t.Parallel()
-		testOnly := &attestation.StaticStore{PAAs: attestation.TestStore().PAAs} // paaAsTestOnly: the PAAs are test roots, test certificates refused
-		_, _, err := run(t, testOnly, attestation.Policy{On: attestation.Reject})
+		// paaAsTestOnly: the PAA is a test root, test certificates are refused.
+		testOnly, err := attestation.NewStaticStore([]attestation.PAA{{DER: secattestation.TestPAANoVIDCert}}, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _, err = run(t, testOnly, attestation.Policy{On: attestation.Reject})
 		var ce *CommissioningError
 		if !errors.As(err, &ce) || !errors.Is(err, ErrAttestationRejected) {
 			t.Fatalf("deviceAttestation = %v, want a CommissioningError", err)

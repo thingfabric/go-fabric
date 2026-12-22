@@ -63,13 +63,17 @@ func TestControllerCommissionNode(t *testing.T) {
 // not trust the device's chain.
 func TestControllerAttestationStore(t *testing.T) {
 	t.Parallel()
+	anotherRoot, err := attestation.NewStaticStore([]attestation.PAA{{DER: secattestation.TestPAAFFF1Cert}}, nil, true)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct {
 		name  string
 		opts  fabrictest.ControllerOptions
 		check attestation.Check
 	}{
 		{"no store", fabrictest.ControllerOptions{NoAttestationStore: true}, attestation.DclServiceUnavailable},
-		{"another root", fabrictest.ControllerOptions{Attestation: &attestation.StaticStore{PAAs: []attestation.PAA{{DER: secattestation.TestPAAFFF1Cert}}, AcceptTest: true}}, attestation.PaaNotTrusted},
+		{"another root", fabrictest.ControllerOptions{Attestation: anotherRoot}, attestation.PaaNotTrusted},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

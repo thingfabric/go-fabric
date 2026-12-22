@@ -401,7 +401,7 @@ func TestAcceptedFailedAttestation(t *testing.T) {
 	t.Parallel()
 	_, addr := startNode(t, nil, "127.0.0.1:0")
 	c := newController(t, discovery.NewNames(newFakeMDNS(), discard()), "127.0.0.1:0")
-	c.com.cfg.Attestation = &attestation.StaticStore{AcceptTest: true} // no PAA: PaaNotTrusted
+	c.com.cfg.Attestation = &attestation.StaticStore{} // no PAA: PaaNotTrusted
 	var seen []attestation.Finding
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()

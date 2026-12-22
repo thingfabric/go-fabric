@@ -4,12 +4,11 @@
 package attestation
 
 import (
-	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/x509"
-	"encoding/hex"
-	"strings"
+	"fmt"
+	"maps"
 	"time"
 
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
@@ -75,39 +74,59 @@ func (NoRevocationCheck) IsRevoked(ctx context.Context, _, _, _ []byte) (bool, e
 	return false, ctx.Err()
 }
 
-// StaticStore is a [PAAStore] over a fixed set of roots and CD signers. Its
-// CD signers are the caller's: unlike a DCL answer they are not checked
-// against the CSA CD root, so the caller vouches that each is a CD signer.
-// It holds no revocation information ([NoRevocationCheck]).
+// StaticStore is a [PAAStore] over a fixed set of roots and CD signers
+// ([NewStaticStore]); the zero value holds none. It holds no revocation
+// information ([NoRevocationCheck]). It does not change and is safe for
+// concurrent use.
 type StaticStore struct {
 	NoRevocationCheck
-	// PAAs are the trusted roots.
-	PAAs []PAA
-	// CDSigners maps a CD signer's subject key identifier, as uppercase
-	// hex, to its public key.
-	CDSigners map[string]*ecdsa.PublicKey
-	// AcceptTest trusts test roots as such.
-	AcceptTest bool
+	roots      map[KeyID]PAA
+	signers    map[KeyID]*ecdsa.PublicKey
+	acceptTest bool
 }
 
-// PAA implements [PAAStore]: the first root whose certificate parses and
-// carries skid as its subject key identifier.
-func (s *StaticStore) PAA(_ context.Context, skid []byte) (PAA, bool) {
-	for _, p := range s.PAAs {
-		c, err := x509.ParseCertificate(p.DER)
-		if err == nil && bytes.Equal(c.SubjectKeyId, skid) {
-			return p, true
+// NewStaticStore is the store of roots and signers. A root that does not
+// parse, or has no subject key identifier to find it by, is an error; of two
+// roots with one key identifier the first counts. signers are the public keys
+// of the Certification Declaration signers by key identifier: unlike a ledger's
+// answer they are not checked against the CSA CD root, so the caller vouches
+// that each is one. acceptTest trusts the roots that are not production roots
+// as well.
+func NewStaticStore(roots []PAA, signers map[KeyID]*ecdsa.PublicKey, acceptTest bool) (*StaticStore, error) {
+	s := &StaticStore{roots: make(map[KeyID]PAA, len(roots)), signers: maps.Clone(signers), acceptTest: acceptTest}
+	for i, root := range roots {
+		c, err := x509.ParseCertificate(root.DER)
+		if err != nil {
+			return nil, fmt.Errorf("attestation: root %d: %w", i, err)
+		}
+		if len(c.SubjectKeyId) == 0 {
+			return nil, fmt.Errorf("attestation: root %d has no subject key identifier", i)
+		}
+		id := KeyIDOf(c.SubjectKeyId)
+		if _, has := s.roots[id]; !has {
+			s.roots[id] = root
 		}
 	}
-	return PAA{}, false
+	for id, key := range signers {
+		if key == nil {
+			return nil, fmt.Errorf("attestation: CD signer %s has no key", id)
+		}
+	}
+	return s, nil
+}
+
+// PAA implements [PAAStore].
+func (s *StaticStore) PAA(_ context.Context, skid []byte) (PAA, bool) {
+	p, ok := s.roots[KeyIDOf(skid)]
+	return p, ok
 }
 
 // AcceptsTestCertificates implements [PAAStore].
-func (s *StaticStore) AcceptsTestCertificates() bool { return s.AcceptTest }
+func (s *StaticStore) AcceptsTestCertificates() bool { return s.acceptTest }
 
 // CDSigner implements [PAAStore].
 func (s *StaticStore) CDSigner(_ context.Context, skid []byte) (*ecdsa.PublicKey, bool) {
-	k, ok := s.CDSigners[strings.ToUpper(hex.EncodeToString(skid))]
+	k, ok := s.signers[KeyIDOf(skid)]
 	return k, ok
 }
 
@@ -119,10 +138,10 @@ func (s *StaticStore) CDSigner(_ context.Context, skid []byte) (*ecdsa.PublicKey
 // signer.
 func TestStore() *StaticStore {
 	return &StaticStore{
-		PAAs: []PAA{
-			{DER: secattestation.TestPAAFFF1Cert},
-			{DER: secattestation.TestPAANoVIDCert},
+		roots: map[KeyID]PAA{
+			KeyIDOf(secattestation.TestPAAFFF1SKID):  {DER: secattestation.TestPAAFFF1Cert},
+			KeyIDOf(secattestation.TestPAANoVIDSKID): {DER: secattestation.TestPAANoVIDCert},
 		},
-		AcceptTest: true,
+		acceptTest: true,
 	}
 }
