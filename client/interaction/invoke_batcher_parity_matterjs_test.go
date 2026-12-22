@@ -3,9 +3,9 @@
 
 package interaction_test
 
-// Ports of matter.js at db91886c, by meaning, of the cases about the
+// Ports of matter.js at effbe2151, by meaning, of the cases about the
 // batcher of single commands (ClientInteraction.#invokeWithBatching,
-// packages/protocol/src/action/client/ClientInteraction.ts:753-1014):
+// packages/protocol/src/action/client/ClientInteraction.ts:754-1015):
 // packages/node/test/node/ClientInvokeTest.ts (the batcher, its bypasses,
 // per-request options, lanes per network, close and abort) and
 // packages/protocol/test/action/client/ClientInteractionInvokeTest.ts (the
@@ -332,12 +332,12 @@ func TestInvokeBatcherParity(t *testing.T) {
 			{"batchDuration false", interaction.InvokeOptions{NoBatch: true, ExpectedProcessingTime: 90 * time.Second}},
 			{"interactionModelRevision", interaction.InvokeOptions{InteractionModelRevision: im.MatterInteractionModelRevision - 1}},
 			{"delayReportData", interaction.InvokeOptions{DelayReportData: &im.DelayReportData{}}},
-			// ClientInvokeTest.ts:559 at db91886c (#4928); the rig's provider is
+			// ClientInvokeTest.ts:559 at effbe2151 (#4928); the rig's provider is
 			// bound to its session, which the option does not change.
 			{"requireExistingSession", interaction.InvokeOptions{ClientRequest: interaction.ClientRequest{RequireExistingSession: true}}},
 			// Go only: ResponseArrived has no matter.js counterpart (issue 464).
 			{"responseArrived", interaction.InvokeOptions{ResponseArrived: func(context.Context, interaction.Result) {}}},
-			// ClientInvokeTest.ts:553 at db91886c (#5069): omitFalseFlags is a
+			// ClientInvokeTest.ts:553 at effbe2151 (#5069): omitFalseFlags is a
 			// blocking key of isBatchable (ClientInteraction.ts:204-235, the
 			// key :223).
 			{"omitFalseFlags", interaction.InvokeOptions{OmitFalseFlags: true}},
@@ -592,7 +592,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 			// batch, the one naming default − 1 goes on its own — isBatchable
 			// blocks a revision only when it is set and not the default
 			// (ClientInteraction.ts:196-198). matter.js's default is
-			// SessionParameters.fallbacks (Invoke.ts:102); this module's is
+			// SessionParameters.fallbacks (Invoke.ts:103); this module's is
 			// im.MatterInteractionModelRevision, the revision its batch
 			// request carries.
 			s, c := batchingPair(t, 10)
@@ -656,7 +656,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			// :811-830: an interaction constructed with network "unlimited"
 			// puts a command without one in the lane of that network
-			// (`request.network ?? this.#network`, ClientInteraction.ts:765),
+			// (`request.network ?? this.#network`, ClientInteraction.ts:775),
 			// and its exchange takes the network (:1250).
 			s := newScriptedWith(t, &sessionparams.Parameters{MaxPathsPerInvoke: 10})
 			p, networks := interaction.RecordNetworks(interaction.SessionProvider(s.mgr, s.session))
@@ -741,7 +741,7 @@ func TestInvokeBatcherCloseParity(t *testing.T) {
 }
 
 // TestInvokeNetworkParity covers ClientInvokeTest.ts's network propagation
-// cases (:417-541 at db91886c): the network of an invoke reaches the
+// cases (:417-541 at effbe2151): the network of an invoke reaches the
 // exchange on the direct, the batched and the split path. matter.js spies
 // NetworkProfiles.select (:421-436); the provider here records the network
 // of every exchange it initiates (interaction.RecordNetworks), the

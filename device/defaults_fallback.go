@@ -40,12 +40,12 @@ import (
 // generated server the kit falls back to.
 var initializeDefaults = map[datatype.ClusterID]func(features uint32, initial map[datatype.AttributeID]any){
 	// FanControlServer.initialize (packages/node/src/behaviors/fan-control/FanControlServer.ts:14-18
-	// at db91886c): FanMode Off.
+	// at effbe2151): FanMode Off.
 	fandef.ClusterID: func(_ uint32, initial map[datatype.AttributeID]any) {
 		setUnset(initial, fandef.AttrFanMode, fandef.FanModeOff)
 	},
 	// SmokeCoAlarmBaseServer.initialize (packages/node/src/behaviors/smoke-co-alarm/SmokeCoAlarmServer.ts:19-41
-	// at db91886c): ExpressedState Normal, SmokeState and COState Normal
+	// at effbe2151): ExpressedState Normal, SmokeState and COState Normal
 	// with their features, BatteryAlert Normal, TestInProgress and
 	// HardwareFaultAlert false, EndOfServiceAlert Normal.
 	smokedef.ClusterID: func(features uint32, initial map[datatype.AttributeID]any) {
@@ -62,7 +62,7 @@ var initializeDefaults = map[datatype.ClusterID]func(features uint32, initial ma
 		setUnset(initial, smokedef.AttrEndOfServiceAlert, smokedef.EndOfServiceNormal)
 	},
 	// OccupancySensingServer.initialize (packages/node/src/behaviors/occupancy-sensing/OccupancySensingServer.ts:22-66
-	// at db91886c): with a detector feature and the sensor type or its
+	// at effbe2151): with a detector feature and the sensor type or its
 	// bitmap unset, the bitmap from the features (PIR, Ultrasonic,
 	// PhysicalContact) and the type from the bitmap — PirAndUltrasonic,
 	// Pir, else PhysicalContact; Ultrasonic alone leaves the type unset,

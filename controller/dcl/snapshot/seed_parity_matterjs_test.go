@@ -4,7 +4,7 @@
 package snapshot
 
 // A port of matter.js packages/protocol/test/dcl/DclCertificateServiceSeedTest.ts at
-// 862ad75f: the trust set seeded from a snapshot. The Go seed is a
+// effbe2151: the trust set seeded from a snapshot. The Go seed is a
 // [Snapshot], a PAA store of its own that holds the production set alone
 // (fetchTestCertificates off) and is offline by construction.
 

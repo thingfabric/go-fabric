@@ -31,7 +31,7 @@ import (
 //
 // matter.js's controller is a ServerNode with the ControllerBehavior: the
 // behavior and the peers on one node (ControllerBehavior.ts:43-50,
-// Peers.ts:115,:554-557,:579-584 at db91886c). matterjs-server composes its
+// Peers.ts:115,:554-557,:579-584 at effbe2151). matterjs-server composes its
 // controller so, and adds the OTA provider and the camera controller with
 // its WebRtcTransportRequestor as endpoints
 // (packages/ws-controller/src/controller/ControllerNode.ts:33,:140-147 at
@@ -288,8 +288,8 @@ func (p cameraPort) End(ctx context.Context, session wrdef.WebRTCSessionStruct, 
 
 // Refused is the requestor's refusal observer: a command for a session it
 // does not hold is logged and fans out as [CameraSignalRefused] — matter.js's
-// refused event (packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:328-335
-// and :455 at db91886c). A refused Answer is otherwise invisible on
+// refused event (packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:327-334
+// and :454 at effbe2151). A refused Answer is otherwise invisible on
 // this side, and the camera only logs it (issue 464); the ws-controller
 // of the reference server leaves the event unobserved. A refused Offer or
 // Answer is a failed establishment and logs a warning; a refused
@@ -369,7 +369,7 @@ func (c *Controller) OnCameraSignal(fn func(ctx context.Context, sig CameraSigna
 // (`_matter._tcp`, Matter §4.3.1), so that a node of the fabric can open
 // CASE to the controller when no session of ours is alive — chip's
 // camera-app falls back to it (OperationalSessionSetup.cpp:119,:138-142
-// at 6170af84). matter.js's ServerNode advertises it for every fabric it
+// at 043d5633). matter.js's ServerNode advertises it for every fabric it
 // holds (OperationalMdnsAdvertisement); the controller holds one. The
 // record is the bridge's (bridge.AnnounceFabric) with the controller's
 // port, TCP roles and session intervals.

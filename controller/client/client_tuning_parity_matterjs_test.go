@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The network-profile cases of matter.js
-// packages/node/test/node/ClientTuningTest.ts at 862ad75f: a commissioned
+// packages/node/test/node/ClientTuningTest.ts at effbe2151: a commissioned
 // peer's profile follows its medium, its sessions carry the medium's MRP
 // margin, configured profiles reach the controller's NetworkProfiles and
 // the own profile sets the sender-side margin. The site's devices are

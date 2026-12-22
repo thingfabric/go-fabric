@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12351,
-  "initializers": 417,
+  "entry_points": 12337,
+  "initializers": 416,
   "entry_packages": [
     ".",
     "bdx",
@@ -288,7 +288,6 @@
     "script/fabricscopecheck",
     "script/headercheck",
     "script/headercheck/fileheader",
-    "script/headercheck/structure",
     "script/levelgen",
     "script/levelgen/leveltable",
     "script/loggercheck",
@@ -334,9 +333,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29597,
+    "total_exported": 29596,
     "reachable": 22748,
-    "whitelisted": 6830,
+    "whitelisted": 6829,
     "unreachable": 19
   },
   "by_package": [
@@ -1508,35 +1507,28 @@
       "identifier": "TestBLEAdvertisementScheduleParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ble_test.go",
-      "line": 329
-    },
-    {
-      "package": "bridge",
-      "identifier": "TestBLECentralAfterOneThatLeft",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "bridge/ble_test.go",
-      "line": 225
+      "line": 304
     },
     {
       "package": "bridge",
       "identifier": "TestBLECentralKeepsItsPlaceWhilePASERuns",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ble_test.go",
-      "line": 709
+      "line": 684
     },
     {
       "package": "bridge",
       "identifier": "TestBLECentralWithAnAbandonedPASEGivesUpItsPlace",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ble_test.go",
-      "line": 750
+      "line": 725
     },
     {
       "package": "bridge",
       "identifier": "TestBLECentralWithoutPASEIsDroppedAfterTheHandshakeBound",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ble_test.go",
-      "line": 642
+      "line": 617
     },
     {
       "package": "bridge",
@@ -9026,21 +9018,21 @@
       "identifier": "TestStartBLENewWindowRestartsSchedule",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ble_test.go",
-      "line": 377
+      "line": 352
     },
     {
       "package": "bridge",
       "identifier": "TestStartBLERefusals",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ble_test.go",
-      "line": 278
+      "line": 253
     },
     {
       "package": "bridge",
       "identifier": "TestStartBLERefusedOnceStopping",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ble_test.go",
-      "line": 473
+      "line": 448
     },
     {
       "package": "bridge",
@@ -9068,7 +9060,7 @@
       "identifier": "TestStartBLEWaitsForALateServe",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ble_test.go",
-      "line": 505
+      "line": 480
     },
     {
       "package": "bridge",
@@ -9124,21 +9116,21 @@
       "identifier": "TestStopBLE",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ble_test.go",
-      "line": 247
+      "line": 222
     },
     {
       "package": "bridge",
       "identifier": "TestStopBLEBeforeSubscription",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ble_test.go",
-      "line": 539
+      "line": 514
     },
     {
       "package": "bridge",
       "identifier": "TestStopBLEWithIndicationPending",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ble_test.go",
-      "line": 565
+      "line": 540
     },
     {
       "package": "bridge",
@@ -10174,14 +10166,14 @@
       "identifier": "TestWithdrawBLE",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ble_test.go",
-      "line": 400
+      "line": 375
     },
     {
       "package": "bridge",
       "identifier": "TestWithdrawBLEDisconnectsCentralWithoutSecureSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ble_test.go",
-      "line": 601
+      "line": 576
     },
     {
       "package": "bridge",

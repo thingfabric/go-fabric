@@ -7,7 +7,7 @@ package attestation
 // 043d5633 (credentials/development/commissioner_dut/<name>/
 // test_case_vector.json, attestation/TestCredentials-FFF1-8001.json,
 // cd-certs/*.der), as testdata/chip-commissioner-dut/vectors.json holds
-// them, with the vector sets matter.js db91886c names in
+// them, with the vector sets matter.js effbe2151 names in
 // packages/protocol/test/certificate/ChipAttestationProfileVectors.ts and
 // ChipCdTestVectors.ts.
 
@@ -119,7 +119,7 @@ func derTLV(tag byte, content ...byte) []byte {
 }
 
 // editTBS lets edit change the TBSCertificate elements of a certificate;
-// the signature no longer matches (:91-96 at db021da0).
+// the signature no longer matches (:91-96 at effbe2151).
 func editTBS(t *testing.T, der []byte, edit func(tbs *[]derNode)) []byte {
 	t.Helper()
 	cert, err := decodeDER(der)
@@ -131,7 +131,7 @@ func editTBS(t *testing.T, der []byte, edit func(tbs *[]derNode)) []byte {
 }
 
 // editExtensions lets edit change the extension list (:98-106 at
-// db021da0).
+// effbe2151).
 func editExtensions(t *testing.T, der []byte, edit func(exts *[]derNode)) []byte {
 	t.Helper()
 	return editTBS(t, der, func(tbs *[]derNode) {
@@ -146,7 +146,7 @@ func editExtensions(t *testing.T, der []byte, edit func(exts *[]derNode)) []byte
 }
 
 // extensionNamed is the index of the extension whose OID content is oidHex
-// (:108-113 at db021da0).
+// (:108-113 at effbe2151).
 func extensionNamed(t *testing.T, exts []derNode, oidHex string) int {
 	t.Helper()
 	for i, e := range exts {
@@ -159,7 +159,7 @@ func extensionNamed(t *testing.T, exts []derNode, oidHex string) int {
 }
 
 // withExtensionValue replaces the value of an extension with DER given as
-// hex (:119-124 at db021da0).
+// hex (:119-124 at effbe2151).
 func withExtensionValue(t *testing.T, der []byte, oidHex, valueHex string) []byte {
 	t.Helper()
 	return editExtensions(t, der, func(exts *[]derNode) {

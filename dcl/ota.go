@@ -63,7 +63,7 @@ var ErrNotFound = errors.New("dcl: not found")
 // alone is nothing published. It matches ErrNotFound with errors.Is.
 var ErrNoApplicableVersion = fmt.Errorf("dcl: versions published, none applicable: %w", ErrNotFound)
 
-// Update sources — OtaUpdateSource (DclOtaUpdateService.ts:39 at db91886c), the whole
+// Update sources — OtaUpdateSource (DclOtaUpdateService.ts:39 at effbe2151), the whole
 // set in one place as matter.js declares it: an update this package finds
 // is of SourceProduction or SourceTest; SourceLocal is an image a host
 // stored itself (controller/softwareupdate), which no ledger lookup
@@ -234,7 +234,7 @@ func (o *OTAVersions) queryDCLForUpdate(ctx context.Context, c *Client, source s
 	return SoftwareVersion{}, ErrNotFound
 }
 
-// lookupFailure is :279-286 at db91886c: NOT_FOUND is no update ([ErrNotFound]),
+// lookupFailure is :279-286 at effbe2151: NOT_FOUND is no update ([ErrNotFound]),
 // anything else a failed check, logged and returned.
 func (o *OTAVersions) lookupFailure(err error, vid datatype.VendorID, pid uint16, attrs []any) error {
 	if IsNotFound(err) {
@@ -332,7 +332,7 @@ func (o *OTAVersions) IsApplicable(v SoftwareVersion, current uint32) bool {
 // at the bound, and one longer than its announced size at that size. All
 // three are an OTAError that names the bound and wraps
 // [ErrOTAImageTooLarge]. The bound is this module's, as the CRL
-// download's is (maxCRLSize): matter.js at db91886c has none —
+// download's is (maxCRLSize): matter.js at effbe2151 has none —
 // packages/protocol/src/dcl/DclOtaUpdateService.ts:711-714 fetches with a
 // timeout only, :724 hands the body to store, :592 writes the stream to
 // storage — where this module's callers hold the image in memory

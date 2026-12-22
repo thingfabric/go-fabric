@@ -504,7 +504,7 @@ func TestParityMatterJS_BasicInfoServer_AsyncObserverMechanism_Unsupported(t *te
 // TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated: the root
 // serves SerialNumber only when the host stated it — matter.js's
 // BasicInformationServer defaults no serialNumber
-// (BasicInformationServer.ts:54-75, :89-91 at db91886c), and an unset
+// (BasicInformationServer.ts:54-75, :89-91 at effbe2151), and an unset
 // optional attribute is not listed (ValidatedElements.ts:252, :270-278).
 // No value is derived from UniqueID (owner decision 166).
 func TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated(t *testing.T) {
@@ -538,7 +538,7 @@ func TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated(t *testing.T)
 // pins the UniqueID stability contract: two BasicInformation instances
 // built from the same Config must return the same UniqueID. The spec
 // requires UniqueID to be stable "across reboots or re-configurations"
-// (Matter §11.1.5.22); a changing UniqueID on restart forces Apple Home
+// (Matter §11.1.5.19); a changing UniqueID on restart forces Apple Home
 // to re-provision the device.
 //
 // Source-Origin: derived from matter.js packages/model/src/standard/
@@ -583,7 +583,7 @@ func TestParityMatterJS_BasicInfoServer_UniqueIDStabilityAcrossReconstruction(t 
 // BasicInformationServer.ts:67 setDefault("productLabel",
 // state.productName), :68 setDefault("nodeLabel", state.productName) and
 // :70 setDefault("hardwareVersionString", state.hardwareVersion.toString())
-// at db91886c.
+// at effbe2151.
 func TestParityMatterJS_BasicInfoServer_InitializeDefaults(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

@@ -130,7 +130,7 @@ func (m *Manager) tick(ctx context.Context, now time.Time) *sync.WaitGroup {
 // process (review II, phase 8 decision 694).
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts
-// :530-532 at db91886c: #triggerSendUpdate ends #sendUpdate's promise in
+// :530-532 at effbe2151: #triggerSendUpdate ends #sendUpdate's promise in
 // `.catch(error => logger.warn("Sending subscription update failed:",
 // error))` — whatever an update throws ends there and the subscription is
 // not closed. Its #flush sends through the same call (:777) and awaits
@@ -162,7 +162,7 @@ func (m *Manager) recoverReport(sub *Subscription) {
 //
 // One pass, one report: the attribute changes and the events that are due
 // together leave in one ReportData, as matter.js ServerSubscription.ts
-// :543-560 at db91886c (#sendUpdate takes both and calls
+// :543-560 at effbe2151 (#sendUpdate takes both and calls
 // #sendUpdateMessage once). When to send is [Subscription.drainDue]'s.
 // The keep-alive, when the send interval has elapsed, rides in the same
 // [Report]. The send interval is the matter.js-style cadence of
@@ -187,7 +187,7 @@ func (m *Manager) dueReport(ctx context.Context, sub *Subscription, now time.Tim
 			sendDue(ctx, sub, work, send)
 			// A report that failed on a session the subscription left
 			// meanwhile is resent at once on the new one (matter.js
-			// ServerSubscription.ts:569-577, :612-624 at db91886c).
+			// ServerSubscription.ts:569-577, :612-624 at effbe2151).
 			if work, due = sub.takeLeftSessionResend(work, m.cfg.Clock.Now(), m.eventSourceOf()); !due {
 				return
 			}

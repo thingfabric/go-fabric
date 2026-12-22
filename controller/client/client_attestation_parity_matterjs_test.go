@@ -206,7 +206,7 @@ func TestClientAttestationTrustStoreParity(t *testing.T) {
 	t.Run("emits TrustedAsTestCertificate for the test PAA and the test CD signer, callback rejects", func(t *testing.T) {
 		t.Parallel()
 		r := runAttestation(t, testOnly(), attestation.Policy{Decide: reject})
-		// ClientAttestationTest.ts:558-569 at db91886c: the message names the
+		// ClientAttestationTest.ts:558-569 at effbe2151: the message names the
 		// error finding (P2-D, #4939, :563); two TrustedAsTestCertificate
 		// findings, both errors (:565-566), one naming the test CD signer
 		// (:567).
@@ -266,7 +266,7 @@ func reasonError(t *testing.T, r *attestationRun, reason string) *commissioner.C
 	return ce
 }
 
-// customRejection is ClientAttestationTest.ts:621-634 CustomRejection.
+// customRejection is ClientAttestationTest.ts:775-788 CustomRejection.
 type customRejection struct{}
 
 func (customRejection) Error() string { return "custom rejection" }

@@ -26,14 +26,14 @@ var (
 // pingMaxRetransmissions caps a ping's MRP transmissions — matter.js
 // PROBE_MAX_RETRANSMISSIONS, "A liveness probe does not need the full MRP
 // retransmission budget" (packages/protocol/src/peer/PeerAddressMonitor.ts:26-27
-// at db91886c), the cap of the probe's only caller there.
+// at effbe2151), the cap of the probe's only caller there.
 const pingMaxRetransmissions = 2
 
 // PingAddress probes one operational address of the node over the session
 // it holds and returns the round trip, measured on the node's clock. It is
 // matter.js ClientInteraction.probe with addressOverride
 // (packages/protocol/src/action/client/ClientInteraction.ts:370-430 at
-// db91886c), called as PeerAddressMonitor probes an alternate address
+// effbe2151), called as PeerAddressMonitor probes an alternate address
 // (packages/protocol/src/peer/PeerAddressMonitor.ts:202-211, :229-237): an
 // empty read on the existing session sent to addr, on the peer network's
 // probe profile, with suppressed peer loss and at most

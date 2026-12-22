@@ -111,7 +111,7 @@ func attributeValueReader(path im.ConcreteAttributePath, el tlv.Element, dec *tl
 // definition types. matter.js decodes a written value strictly — the
 // integer relaxation is the client's alone — and throws for another type,
 // which ends the write interaction (owner decision 161; TlvNumber.ts:124-131,
-// TlvString.ts:67, TlvBoolean.ts:23 at db91886c, fable-read-6a-gate re-read §2).
+// TlvString.ts:67, TlvBoolean.ts:23 at effbe2151, fable-read-6a-gate re-read §2).
 func scalarOfAnotherType(path im.ConcreteAttributePath, el tlv.Element) error {
 	if el.IsContainer {
 		return nil
@@ -155,7 +155,7 @@ func scalarOfAnotherType(path im.ConcreteAttributePath, el tlv.Element) error {
 // attribute that is not nullable (owner decision 170, R4-1): matter.js
 // decodes the write with the attribute's TLV schema, which is nullable
 // only when the attribute is (packages/types/src/tlv/TlvOfModel.ts:234-236,
-// :242-244 at db91886c), and its number, boolean and string codecs throw
+// :242-244 at effbe2151), and its number, boolean and string codecs throw
 // on another TLV type (TlvNumber.ts:124-131, TlvBoolean.ts:22-23,
 // TlvString.ts:66-67) before any validation — a throw that is no status
 // ends the write interaction with FAILURE
@@ -183,7 +183,7 @@ func nullToNonNullableScalar(def *spec.Cluster, a *spec.Attribute) error {
 // checks the string's UTF-8 byte length (`byteLengthOf(value) >
 // this.maxLength`) before it slices at the IS1
 // (packages/types/src/tlv/TlvString.ts:66-79, the check :72-73, at
-// db91886c) and answers the
+// effbe2151) and answers the
 // ValidationOutOfBoundsError CONSTRAINT_ERROR. The value is an
 // [undecodedValue], which the server's write check answers
 // CONSTRAINT_ERROR. Attributes of a cluster no registered definition
@@ -247,7 +247,7 @@ func generatedAttributeValue(def *spec.Cluster, attrID datatype.AttributeID, el 
 		// undecodable, the write interaction ends with FAILURE (owner
 		// decision 161), as matter.js's TlvArray throws for an array
 		// element with a tag (packages/types/src/tlv/TlvArray.ts:78 at
-		// db91886c, the class of G3).
+		// effbe2151, the class of G3).
 		return im.AttributeValue{Value: im.UndecodableValue{Err: fmt.Errorf("%s: %w", def.Name, err)}}, nil
 	}
 	if err != nil {

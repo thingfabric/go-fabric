@@ -173,8 +173,8 @@ func awaitDone(t *testing.T, done <-chan error) error {
 // finished hook has run when the arrival returns, before the ack reached
 // the delivery queue Receive reads (chip TransferFacilitator.cpp:61 at
 // 043d5633, the state step on receive) — after the final progress, as
-// matter.js's processTransfer orders them (flow/Flow.ts:135, :139-141 at
-// db91886c). The flow then takes the queued ack and returns; finished
+// matter.js's processTransfer orders them (flow/Flow.ts:136, :140-142 at
+// effbe2151). The flow then takes the queued ack and returns; finished
 // fires once.
 func TestBlockAckEOFFinishesAtArrival(t *testing.T) {
 	t.Parallel()
@@ -211,7 +211,7 @@ func TestBlockAckEOFFinishesAtArrival(t *testing.T) {
 // flow waits for the final acknowledgement — still in the BlockEof's send,
 // or reading the BlockAckEof — ends the transfer cancelled, never
 // finished: matter.js's processTransfer reports a closed flow with
-// progressCancelled (flow/Flow.ts:137-138 at db91886c).
+// progressCancelled (flow/Flow.ts:138-139 at effbe2151).
 func TestScopeDisabledDuringTheEOFWaitIsCancelled(t *testing.T) {
 	t.Parallel()
 	t.Run("in the send", func(t *testing.T) {
@@ -309,7 +309,7 @@ func TestWrongBlockAckEOFCounterIsRefused(t *testing.T) {
 // provider's ApplyUpdateRequest for a transfer it knows as completed —
 // succeeds. matter.js closes the session in processTransfer's finally and
 // removes it from the active sessions before anything else is dispatched
-// (BdxSession.ts:197-198, BdxProtocol.ts:187-189 at db91886c). The session
+// (BdxSession.ts:204-205, BdxProtocol.ts:288-290 at effbe2151). The session
 // is ended before the finished observers run, so one served meanwhile —
 // an ApplyUpdateRequest on another goroutine — finds it ended too.
 func TestTransferFinishedAtArrivalIsNoLongerActive(t *testing.T) {

@@ -30,7 +30,7 @@ import "net"
 // MaxMessageSize is the largest Matter message — headers and MIC
 // included — one Send ships: matter.js's Channel.maxPayloadSize, a member
 // of every channel (packages/general/src/net/Channel.ts:25-26 at
-// db91886c), not a capability some carriers lack. The bridge bounds a
+// effbe2151), not a capability some carriers lack. The bridge bounds a
 // reply over a reliable connection by it, so a wrapper that dropped it
 // would silently fall back to the UDP chunk limits; as a method of the
 // interface a wrapper cannot (review decision E21). Zero or less names

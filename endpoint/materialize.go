@@ -157,7 +157,7 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	// identifier reaches the wire (review E17, finding 128, W2-D5a; review
 	// II, R2-P5-apidev-02, decision 143). Mirrors matter.js, whose
 	// bridged server backfills uniqueId alone
-	// (BridgedDeviceBasicInformationServer.ts:39-45 at db91886c), ProductName
+	// (BridgedDeviceBasicInformationServer.ts:39-45 at effbe2151), ProductName
 	// and ProductLabel are optional ("O", bridged-device-basic-information.element.ts:28,
 	// :39), and validateBasicInfoAttributes sets nothing
 	// (basic-information-validators.ts:29-57).
@@ -176,7 +176,7 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	// topology and holds its state: Reachable, the NodeLabel, the
 	// ConfigurationVersion (review E17, finding 133). Mirrors matter.js,
 	// where reachable is the bridged server's state, default true
-	// (BridgedDeviceBasicInformationServer.ts:129-132 at db91886c). Reachable follows the
+	// (BridgedDeviceBasicInformationServer.ts:129-132 at effbe2151). Reachable follows the
 	// source's availability probe, read on every materialisation: a
 	// change is set on the server, which emits ReachableChanged itself
 	// (:37, :100-102), so a source that dies stops advertising

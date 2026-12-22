@@ -81,7 +81,7 @@ type ConcreteEventPath struct {
 	// urgent path covers waits for the subscription's next report. The
 	// event's priority plays no part (matter.js
 	// packages/node/src/node/server/ServerSubscription.ts:404-412 at
-	// db91886c).
+	// effbe2151).
 	IsUrgent bool
 }
 
@@ -268,7 +268,7 @@ func (rep EventReport) marshal(enc *tlv.Encoder, valueWriter EventDataWriter) {
 		// IsUrgent is a SubscribeRequest path qualifier; it MUST NOT appear in
 		// an EventDataIB path. Mirrors matter.js
 		// packages/protocol/src/interaction/AttributeDataEncoder.ts:137 at
-		// db91886c (#3988, Matter §8.9.3.4), which deletes isUrgent before
+		// effbe2151 (#3988, Matter §8.9.3.4), which deletes isUrgent before
 		// encoding the data path.
 		dataPath := rep.Path
 		dataPath.IsUrgent = false
@@ -279,7 +279,7 @@ func (rep EventReport) marshal(enc *tlv.Encoder, valueWriter EventDataWriter) {
 		// length follows the value — TlvNumber.ts:295-299); chip reads the
 		// two through TLVReader::Get(uint64_t&), which takes any unsigned
 		// width (src/app/MessageDef/EventDataIB.cpp:169-177,
-		// src/lib/core/TLVReader.cpp:240-255 at 6170af84).
+		// src/lib/core/TLVReader.cpp:243-258 at 043d5633).
 		enc.PutUint64(tlv.ContextTag(tagEventDataNumber), uint64(rep.Number))
 		enc.PutUint(tlv.ContextTag(tagEventDataPriority), uint64(rep.Priority))
 		enc.PutUint64(tlv.ContextTag(tagEventDataEpochTimestamp), rep.Timestamp)

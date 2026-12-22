@@ -5,7 +5,7 @@ package groups
 
 // The reception state of group messages is one replay window per
 // operational key and source node id, as matter.js keeps it
-// (packages/protocol/src/groups/MessagingState.ts:19, :80-90 at db91886c:
+// (packages/protocol/src/groups/MessagingState.ts:19, :80-90 at effbe2151:
 // a Map per operational key, one entry set per source node id, removed by
 // forgetReceptionState :97-99 alone), bounded per key without eviction
 // (decision 133, maxGroupSendersPerKey). These cases pin what that buys,

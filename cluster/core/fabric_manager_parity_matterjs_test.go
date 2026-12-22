@@ -41,7 +41,7 @@ const (
 )
 
 // fabricManagerReplaceable is replaceable() (FabricManagerTest.ts:96-101)
-// with provisionGroup (:31-46): a commissioned fabric with key set 0x1a1,
+// with provisionGroup (:55-70): a commissioned fabric with key set 0x1a1,
 // group 0x0101 mapped to it with endpoint 1 and the IanaAddr policy.
 type fabricManagerReplaceable struct {
 	fs       *fakeStore

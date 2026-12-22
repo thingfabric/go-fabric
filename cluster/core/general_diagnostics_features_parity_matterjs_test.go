@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/general-diagnostics/GeneralDiagnosticsFeaturesTest.ts
-// at db91886c: a GeneralDiagnostics server with a feature selection of its
+// at effbe2151: a GeneralDiagnostics server with a feature selection of its
 // own, and the DataModelTest feature held against the node's
 // maxPathsPerInvoke (GeneralDiagnosticsServer.ts:52-53 the default
 // selection, #assertDataModelTest :186-204, run from #online :415). The

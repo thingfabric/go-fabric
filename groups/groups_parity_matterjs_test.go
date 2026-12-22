@@ -4,7 +4,7 @@
 package groups
 
 // A port of matter.js packages/protocol/test/groups/GroupsTest.ts at
-// 862ad75f: a fabric's group state — the per-group multicast address, the
+// effbe2151: a fabric's group state — the per-group multicast address, the
 // replacement of the GroupKeyMap, the subject a group message is evaluated
 // under and the current key of a group.
 //

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/endpoints/LargeBridgeTest.ts at
-// 862ad75f: a bridge with many bridged lights instantiates and closes, and
+// effbe2151: a bridge with many bridged lights instantiates and closes, and
 // a commissioned controller reads it whole in bounded time.
 //
 // matter.js builds an AggregatorEndpoint with NODE_COUNT BridgedLightDevice

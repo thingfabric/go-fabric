@@ -32,8 +32,8 @@ const (
 	// ResponderInterfacesChanged: the addresses of an interface the
 	// responder sends on changed (Interface, Change); announcements
 	// follow (matter.js
-	// packages/protocol/src/mdns/MdnsServer.ts:40-43, :298-300 at
-	// db91886c announces again, with goodbyes for lost addresses).
+	// packages/protocol/src/mdns/MdnsServer.ts:44-47, :305-307 at
+	// effbe2151 announces again, with goodbyes for lost addresses).
 	ResponderInterfacesChanged ResponderEventKind = "interfaces-changed"
 )
 
@@ -48,7 +48,7 @@ type ResponderEvent struct {
 	// it, or it did not encode) or "none" (the interface has no family the
 	// responder uses) — matter.js's per-interface send result
 	// (packages/general/src/net/dns-sd/MdnsSocket.ts:122-137, :372-441 at
-	// db91886c).
+	// effbe2151).
 	Reach string
 	// Instances are the instance names of the services announced.
 	Instances []string

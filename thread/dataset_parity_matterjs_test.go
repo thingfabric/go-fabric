@@ -4,7 +4,7 @@
 package thread
 
 // A port of matter.js packages/protocol/test/thread/OperationalDatasetTest.ts
-// at 862ad75f: decoding a Thread operational dataset, re-encoding it
+// at effbe2151: decoding a Thread operational dataset, re-encoding it
 // byte-identically (non-canonical forms and unknown TLVs included), hex
 // input and redaction.
 

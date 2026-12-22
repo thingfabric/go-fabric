@@ -4,7 +4,7 @@
 package btp
 
 // A port of matter.js packages/protocol/test/codec/BtpCodecTest.ts at
-// 0ceb202d: every vector and every refusal, with matter.js's messages.
+// effbe2151: every vector and every refusal, with matter.js's messages.
 
 import (
 	"bytes"
@@ -203,7 +203,7 @@ func TestBtpCodecTruncated(t *testing.T) {
 }
 
 // The service data vectors of matter.js
-// packages/protocol/test/common/BleScannerTest.ts:13-14 at db91886c, and
+// packages/protocol/test/common/BleScannerTest.ts:13-14 at effbe2151, and
 // the advertisement encoder of BtpCodec.ts:296-316 round-tripped.
 func TestBtpCodecAdvertisement(t *testing.T) {
 	cases := []struct {

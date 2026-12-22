@@ -119,7 +119,7 @@ func (l *Listener) membership(group net.IP, join bool) error {
 // ([ErrNoMulticastInterface]) — matter.js GroupSession.create fails the
 // same way when its transports hold no UDP interface for the multicast
 // address (packages/protocol/src/session/GroupSession.ts:187-191 at
-// db91886c; it throws PairRetransmissionLimitReachedError, "IPv6 interface
+// effbe2151; it throws PairRetransmissionLimitReachedError, "IPv6 interface
 // not initialized").
 // matter.js sends on one interface — the configured, the observed or the
 // default one (packages/nodejs/src/net/NodeJsUdpSocket.ts:298-325); a

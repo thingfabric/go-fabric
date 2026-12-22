@@ -304,7 +304,7 @@ func TestCSRRequest_AttestationProviderRunsOutsideTheNOCLock(t *testing.T) {
 // material is asked for before the fail-safe is checked, but a disarmed
 // fail-safe still answers FAILSAFE_REQUIRED, as matter.js checks the
 // fail-safe context (OperationalCredentialsServer.ts:133) before it asks
-// for the certification (:141 at db91886c).
+// for the certification (:141 at effbe2151).
 func TestCSRRequest_FailsafeRequiredBeforeAttestationError(t *testing.T) {
 	t.Parallel()
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{

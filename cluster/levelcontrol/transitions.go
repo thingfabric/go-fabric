@@ -132,11 +132,11 @@ func (s *Server) initEngine(cfg Transitions, manage, follows bool) {
 		// Each change of RemainingTime is reported once; the bridge
 		// advances the cluster's DataVersion for the report (bridge
 		// quieterChanged), as matter.js
-		// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:263-266
-		// at db91886c (the quiet observer runs advanceVersionFor before it
+		// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:261-264
+		// at effbe2151 (the quiet observer runs advanceVersionFor before it
 		// broadcasts), Datasource.ts:845-854 (advanceVersionFor advances
 		// for a dynamic property) and
-		// packages/node/src/behaviors/level-control/LevelControlServer.ts:806-822
+		// packages/node/src/behaviors/level-control/LevelControlServer.ts:932-948
 		// (remainingTime is served from Val.properties, a dynamic property,
 		// when the attribute is supported).
 		RemainingTimeChanged: func() {
@@ -198,7 +198,7 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 // The change listeners see it at once, from origin, as every observer of
 // matter.js's currentLevel$Changed does (#noteIfChanged queues it for a
 // state write that changed the value, Datasource.ts:1702-1708, and
-// postCommit emits it, :1510-1525, at db91886c; Events.ts:269-296
+// postCommit emits it, :1510-1525, at effbe2151; Events.ts:269-296
 // QuietEvent is an
 // OnlineEvent whose own observers are not throttled). Under the engine
 // the wire report follows the quieter rules of the "Q" quality (matter.js

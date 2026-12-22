@@ -127,7 +127,7 @@ type Config struct {
 	// Primary6Intensity serve them, and NumberOfPrimaries reads their
 	// count, null without any — the count connectedhomeip derives from
 	// the table the application supplies (ColorControlCluster.cpp:178-191
-	// at 6170af84).
+	// at 043d5633).
 	Primaries []Chromaticity
 	// WhitePoint is the light's white point (WhitePointX, WhitePointY);
 	// nil serves neither.
@@ -396,7 +396,7 @@ func New(cfg Config) (*ColorControlServer, error) {
 		// live (matter.js extended-color-light.ts alters remainingTime to
 		// not optional). The supplied colour points are served, as
 		// connectedhomeip lists a descriptor only when the application
-		// supplies it (ColorControlCluster.cpp:1780-1806 at 6170af84).
+		// supplies it (ColorControlCluster.cpp:1780-1806 at 043d5633).
 		Attributes: append([]datatype.AttributeID{ccdef.AttrRemainingTime}, slices.Sorted(maps.Keys(points))...),
 	})
 	if err != nil {
@@ -411,7 +411,7 @@ func New(cfg Config) (*ColorControlServer, error) {
 	s.st = colorState{
 		// Cropped to the range the server works in, an unset physical
 		// bound read as matter.js reads it (#cropColorTemperature,
-		// ColorControlServer.ts:1790-1796 at db91886c).
+		// ColorControlServer.ts:1930-1936 at effbe2151).
 		mireds:      min(max(cfg.InitialMireds, s.minimumMireds()), s.maximumMireds()),
 		x:           cfg.InitialX,
 		y:           cfg.InitialY,
@@ -745,7 +745,7 @@ func (s *ColorControlServer) writeChanged(ctx context.Context, attrID datatype.A
 	// A change is reported to the server's listeners, as matter.js emits
 	// <attribute>$Changed when the write commits (#noteIfChanged queues it,
 	// Datasource.ts:1702-1708, and postCommit emits it, :1510-1525, at
-	// db91886c).
+	// effbe2151).
 	if changed {
 		s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), attrID)
 	}

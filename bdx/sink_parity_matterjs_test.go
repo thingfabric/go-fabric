@@ -4,7 +4,7 @@
 package bdx_test
 
 // A port of matter.js packages/protocol/test/bdx/PersistedFileDesignatorTest.ts
-// at 862ad75f: a stored file named once and written again and again answers
+// at effbe2151: a stored file named once and written again and again answers
 // its latest content, and refuses to open once deleted. The Go form of
 // PersistedFileDesignator (doc.go) is a path written through a [bdx.FileSink]
 // per transfer, as the OTA requestor's download does, and read back as a

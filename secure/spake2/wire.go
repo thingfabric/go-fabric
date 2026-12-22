@@ -88,7 +88,7 @@ func EncodePake1(pA []byte) []byte {
 // is not looked at (5a-3 S-5, pinned by
 // TestPASEDecodersTakeBytesAfterTheMessageEnd).
 // Mirrors matter.js packages/types/src/tlv/TlvSchema.ts:48-50
-// (decodeInternal) and TlvObject.ts:205-211 at db91886c: one top-level
+// (decodeInternal) and TlvObject.ts:205-211 at effbe2151: one top-level
 // element is decoded and the reader is dropped; bytes after the
 // structure's end-of-container are not inspected.
 
@@ -236,7 +236,7 @@ func decodeSingleOctet(payload []byte, wantTag uint8, msgName string) ([]byte, e
 
 // uint16Member returns el's value when el is an unsigned integer of at
 // most 0xFFFF, [ErrWireMalformed] otherwise: matter.js's TlvUInt16
-// (packages/types/src/tlv/TlvNumber.ts:277 at db91886c) refuses an element
+// (packages/types/src/tlv/TlvNumber.ts:277 at effbe2151) refuses an element
 // of another type (:124-131) and a value above its maximum (:155) instead
 // of masking it.
 func uint16Member(el tlv.Element, name string) (uint16, error) {
@@ -263,7 +263,7 @@ func isUnsignedInt(t tlv.ElementType) bool {
 // never gets here, the tlv decoder refuses it — is [ErrWireMalformed]:
 // matter.js's TlvObject decode throws for it at the member's position,
 // before it looks the field up
-// (packages/types/src/tlv/TlvObject.ts:212-214 at db91886c). A context tag
+// (packages/types/src/tlv/TlvObject.ts:212-214 at effbe2151). A context tag
 // the structure does not declare, 0 included, is the caller's to skip
 // ([skipMember]).
 func memberTag(el tlv.Element, name string) (uint8, error) {
@@ -279,7 +279,7 @@ func memberTag(el tlv.Element, name string) (uint8, error) {
 // the members of an unknown container never count as the message's
 // fields and its end never ends the message — as matter.js's TlvObject
 // decode skips a context-tagged field it does not declare
-// (packages/types/src/tlv/TlvObject.ts:216-219 at db91886c) and refuses a
+// (packages/types/src/tlv/TlvObject.ts:216-219 at effbe2151) and refuses a
 // member whose tag is not context-specific (:212-214, [memberTag]).
 // Inside the skipped member the tag forms are not looked at, as
 // matter.js's TlvAny reads them (packages/types/src/tlv/TlvAny.ts:87-90);
@@ -462,7 +462,7 @@ type PBKDFParamResponse struct {
 	// HasPBKDFParameters=false; nil otherwise.
 	Parameters *PBKDFParameters
 	// ResponderSessionParams is the bridge's SessionParameters for the
-	// commissioner (tag 5): the full structure matter.js's PaseServer.ts:151
+	// commissioner (tag 5): the full structure matter.js's PaseServer.ts:158
 	// sends (`responderSessionParams = this.sessions.sessionParameters`,
 	// the same parameters CASE advertises). Nil omits the field.
 	ResponderSessionParams *sessionparams.Parameters

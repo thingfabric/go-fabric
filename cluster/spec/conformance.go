@@ -128,7 +128,7 @@ func (c Conformance) Applicability(ctx FeatureContext) Applicability {
 // ApplicabilityDeprecatedOptional is [Conformance.Applicability] with the
 // terms that deprecate or retire an element optional — applicabilityFor's
 // deprecatedIsOptional (packages/model/src/aspects/Conformance.ts:182,
-// :985-987 at db91886c), which a client judges an element the peer
+// :985-987 at effbe2151), which a client judges an element the peer
 // implements by.
 func (c Conformance) ApplicabilityDeprecatedOptional(ctx FeatureContext) Applicability {
 	return c.applicability(ctx, true)

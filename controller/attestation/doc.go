@@ -28,6 +28,6 @@
 // the DAC's, and — when [Context].Clock is set, as the commissioner sets
 // it — a DAC past its notAfter. connectedhomeip refuses all three
 // (src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp
-// :553-558, :638-641 at 6170af84); here they are findings (review II,
+// :558-563, :650-653 at 043d5633); here they are findings (review II,
 // R2-P6-par-1804, R2-P6-par-1805, owner decision 193).
 package attestation

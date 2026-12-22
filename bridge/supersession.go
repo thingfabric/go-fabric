@@ -24,7 +24,7 @@ import (
 // is not counted and is resent at once on newerID.
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts
-// :819-834 at db91886c (#follow: the session changes, the subscription
+// :819-834 at effbe2151 (#follow: the session changes, the subscription
 // joins the newer session, #sendUpdateErrorCounter = 0 — "Failures on the
 // former session say nothing about the new one") and :569-577 (a failure on
 // the session it left is no error count, the update is resent at once).
@@ -104,12 +104,12 @@ func (b *Bridge) sessionLive(sessionID datatype.SessionID) bool {
 // PASE session, is not a CASE session either, has no fabric in 1..254, or
 // names subject node 0 — matter.js supersedes only with a CASE session of
 // the same peer (packages/protocol/src/session/SessionManager.ts:1242-1250
-// at db91886c: !newer.isPase && newer.peerIs(older.peerAddress)), and a
+// at effbe2151: !newer.isPase && newer.peerIs(older.peerAddress)), and a
 // PASE session the node facade adopted onto a fabric keeps peer node 0.
 // Only a newerID the lookup no longer holds passes (what moves onto it is
 // closed by [Bridge.SessionSuperseded]); one it holds but does not
 // describe has no subject and takes nothing — matter.js supersedes only on
-// a positive match (SessionManager.ts:1242-1244 at db91886c).
+// a positive match (SessionManager.ts:1242-1244 at effbe2151).
 func (b *Bridge) supersedingSubjectMatches(m *subscription.Manager, olderID, newerID datatype.SessionID) bool {
 	if !b.sessionLive(newerID) {
 		return true
@@ -201,7 +201,7 @@ func (b *Bridge) followMovedSessionLocked(m *subscription.Manager, subID uint32)
 	}
 	b.reports.storeTarget(subID, b.supersededTarget(target, current))
 	// Failures on the former session say nothing about the new one
-	// (matter.js ServerSubscription.ts:830-831 at db91886c).
+	// (matter.js ServerSubscription.ts:830-831 at effbe2151).
 	b.reports.clearSendErrorsLocked(subID)
 	return true
 }
@@ -211,7 +211,7 @@ func (b *Bridge) followMovedSessionLocked(m *subscription.Manager, subID uint32)
 // neither the bridge's count nor the subscription's — and the subscription
 // engine resends it at once on the session sub reports on now
 // ([subscription.Subscription.RequeueAbortedAttributes]). Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:569-577 at db91886c
+// packages/node/src/node/server/ServerSubscription.ts:569-577 at effbe2151
 // (#requeueUpdate, #sendNextUpdateImmediately, no #sendUpdateErrorCounter).
 func (b *Bridge) requeueLeftSession(sub *subscription.Subscription, owed *owedReport, op string, err error) {
 	if b.logger != nil {
@@ -226,7 +226,7 @@ func (b *Bridge) requeueLeftSession(sub *subscription.Subscription, owed *owedRe
 // session one of its reports went out on, since that report was sent: a
 // failure there says nothing about the session the subscription reports
 // on now. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:569-577 at db91886c
+// packages/node/src/node/server/ServerSubscription.ts:569-577 at effbe2151
 // (sentOn !== this.session).
 func (b *Bridge) leftSession(subID uint32, sessionID datatype.SessionID) bool {
 	raw, ok := b.reports.loadTarget(subID)

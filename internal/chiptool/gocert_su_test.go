@@ -82,7 +82,7 @@ func otaTestPayload(size int) []byte {
 // serving the provider, the answers a case scripts per requestor, and the
 // record of what the provider answered and what its BDX transfers carried
 // — matter.js's RecordingOtaProviderServer and OtaExchangeRecording
-// (InProcessControllerAdapter.ts:632-942 at db91886c).
+// (InProcessControllerAdapter.ts:632-942 at effbe2151).
 type otaTH struct {
 	th       *goTH
 	ctrl     *gocontroller.Controller
@@ -182,7 +182,7 @@ func (o *otaTH) commission(code string) (*client.Node, exchange.PeerAddress, err
 
 // script installs a requestor's scripted answers, replacing earlier ones:
 // one entry per command, in order; a spent list lets the provider answer
-// for itself (scriptOtaProvider, InProcessControllerAdapter.ts:1906-1917).
+// for itself (scriptOtaProvider, InProcessControllerAdapter.ts:1903-1914).
 func (o *otaTH) script(p exchange.PeerAddress, queries []controllerseam.QueryImageScript, applies []controllerseam.ApplyUpdateScript) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -399,8 +399,8 @@ func (o *otaTH) identity(n *client.Node) (otaIdentity, error) {
 // update manager push it (forceUpdate: the consent and the announcement)
 // and waits for the transfer, the apply decision and the notification —
 // serveOtaUpdate and #serveStagedImage (InProcessControllerAdapter.ts:
-// 2038-2146), stageOtaImage (:1044-1082) and #runOtaTransfer (:2204-2289
-// at db91886c).
+// 2038-2146), stageOtaImage (:1044-1082) and #runOtaTransfer (:2205-2290
+// at effbe2151).
 func (o *otaTH) serve(n *client.Node, p exchange.PeerAddress, opts serveOpts) (*otaServed, error) {
 	id, err := o.identity(n)
 	if err != nil {
@@ -524,7 +524,7 @@ type announced struct {
 // announce sends AnnounceOTAProvider to the requestor — this TH's provider
 // unless opts names another — and waits for its QueryImage
 // (announceOtaProvider, InProcessControllerAdapter.ts:1919-1981; the
-// default reason UpdateAvailable, :1988-1990).
+// default reason UpdateAvailable, :1985-1987).
 func (o *otaTH) announce(n *client.Node, p exchange.PeerAddress, opts announceOpts) (*announced, error) {
 	reason := opts.reason
 	req := otar.AnnounceOtaProviderRequest{
@@ -612,7 +612,7 @@ func (th *goTH) stateChanges(n *client.Node, after uint64) ([]stateChange, error
 	return out, nil
 }
 
-// latestStateChange is latestRequestorStateChange (tc-su-support.ts:553-559).
+// latestStateChange is latestRequestorStateChange (tc-su-support.ts:548-554).
 func (th *goTH) latestStateChange(n *client.Node) (uint64, error) {
 	c, err := th.stateChanges(n, 0)
 	if err != nil || len(c) == 0 {
@@ -653,7 +653,7 @@ type suRun struct {
 }
 
 // precondition is the SU cases' step 0: the TH commissions the DUT and the
-// requestor is Idle (recordRequestorIdle, tc-su-support.ts:584-586).
+// requestor is Idle (recordRequestorIdle, tc-su-support.ts:579-581).
 func (r *suRun) precondition(th *goTH) error {
 	var err error
 	if r.o, err = th.otaProvider("th"); err != nil {
@@ -757,7 +757,7 @@ func caseSU11() goCertCase {
 					return fmt.Errorf("the announced endpoint %d's ServerList %s lacks the OTA provider", ep, describeNode(servers))
 				}
 				// What the requestor received, from its log, as the TS reads
-				// the OTA-R/TH's (announcementLines, tc-su-support.ts:302-326).
+				// the OTA-R/TH's (announcementLines, tc-su-support.ts:297-321).
 				want := fmt.Sprintf("msg=matter.ota.provider_announced reason=0 fabric_index=%d provider=%d endpoint=%d vendor_id=%d",
 					requestorPeer.FabricIndex, pp.NodeID, ep, a.req.VendorId)
 				if !waitFor(th.ctx, 15*time.Second, func() bool { return strings.Contains(th.dut.snapshotStderr()[offset:], want) }) {
@@ -1979,7 +1979,7 @@ func caseSU33() goCertCase {
 	}
 }
 
-// blockSizeConforms is tc-su-support.ts:361-373.
+// blockSizeConforms is tc-su-support.ts:356-368.
 func blockSizeConforms(proposed, granted uint16) bool {
 	if granted < 1 || granted > proposed {
 		return false

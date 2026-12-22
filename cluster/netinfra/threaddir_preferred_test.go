@@ -21,7 +21,7 @@ import (
 // TestThreadDirectoryPreferredRoundTrip: the preferred network is saved
 // through the store on a controller's write and the host's Set and loaded
 // at start, as chip keeps it in attribute storage
-// (ThreadNetworkDirectoryCluster.cpp:113, :150 at 6170af84); a saved one
+// (ThreadNetworkDirectoryCluster.cpp:113, :150 at 043d5633); a saved one
 // wins over the configuration's, which serves only when the store saved
 // none, and a veto's refusal puts the store back.
 func TestThreadDirectoryPreferredRoundTrip(t *testing.T) {

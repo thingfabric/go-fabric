@@ -55,7 +55,7 @@ type EventData struct {
 	// carried no timestamp, or carried a delta and the event before it has
 	// no absolute time on the same clock. Mirrors matter.js
 	// ReadResult.EventValue.resolvedTimestamp (ReadResult.ts:78-88 at
-	// db91886c).
+	// effbe2151).
 	ResolvedTimestamp *uint64
 	// The four timestamps as the event carried them, nil when absent.
 	EpochTimestamp       *uint64
@@ -79,9 +79,9 @@ type EventStatus struct {
 type Report struct {
 	// SubscriptionID is the report's subscription id, 0 for a read's
 	// report: the first chunk's — matter.js hands each chunk's DataReport,
-	// subscriptionId included, to InputChunk (action/client/InputChunk.ts:166-169)
+	// subscriptionId included, to InputChunk (action/client/InputChunk.ts:169-172)
 	// and the handler reads the id off the initial report
-	// (ClientSubscriptionHandler.ts:77) at db91886c.
+	// (ClientSubscriptionHandler.ts:77) at effbe2151.
 	SubscriptionID uint32
 	// Session is the session the report arrived over — the exchange's
 	// session matter.js takes the peer from and hands to reportStarted
@@ -132,7 +132,7 @@ func (r *Report) Empty() bool {
 }
 
 // errMalformedEntry is an entry InputChunk skips (UnexpectedDataError,
-// InputChunk.ts:227-230, :312-320, :349-352).
+// InputChunk.ts:236-239, :312-320, :349-352).
 var errMalformedEntry = errors.New("interaction: malformed report entry")
 
 // resolvedPath is InputChunk's ResolvedAttributePath (InputChunk.ts:144-150).
@@ -300,12 +300,12 @@ func resolvePath(entry *im.AttributeReport, last *resolvedPath) (resolvedPath, e
 	return resolvedPath{path: out}, nil
 }
 
-// samePath is InputChunk.ts:275-282.
+// samePath is InputChunk.ts:284-291.
 func samePath(a, b im.ConcreteAttributePath) bool {
 	return a.HasNode == b.HasNode && a.Node == b.Node && a.Endpoint == b.Endpoint && a.Cluster == b.Cluster && a.Attribute == b.Attribute
 }
 
-// mayContinueInNextReport is InputChunk.ts:284-289: a list action (a list
+// mayContinueInNextReport is InputChunk.ts:293-298: a list action (a list
 // index) or a value that is an array.
 func mayContinueInNextReport(entry *im.AttributeReport) bool {
 	if entry.Path.HasListIndex {
@@ -315,7 +315,7 @@ func mayContinueInNextReport(entry *im.AttributeReport) bool {
 	return ok && n.El.Type == tlv.TypeArray
 }
 
-// flush is flushDataGroup / decodeAttributeGroup (InputChunk.ts:247-250,
+// flush is flushDataGroup / decodeAttributeGroup (InputChunk.ts:256-259,
 // :291-321) without a schema — decodeUnknownAttributeValue
 // (interaction/AttributeDataDecoder.ts:347-365): one entry without a list
 // index is the value; otherwise the chunks build an array
@@ -404,8 +404,8 @@ func bestDuplicate(entries []*im.AttributeReport) (*im.AttributeReport, bool) {
 	return best, true
 }
 
-// emitEvents is InputChunk.ts:337-356 with decodeEventValue (:408-469)
-// and buildEventStatus (:471) at db91886c: an entry without a complete path is
+// emitEvents is InputChunk.ts:346-365 with decodeEventValue (:417-478)
+// and buildEventStatus (:480) at effbe2151: an entry without a complete path is
 // skipped. The timestamps of one ReportData message form one chain
 // (:341, :345): an event's timestamps are resolved before its path is
 // checked, so an entry with an invalid path keeps the chain as matter.js's
@@ -416,7 +416,7 @@ func (a *assembler) emitEvents(rd *im.ReportData) {
 		ev := &rd.EventReports[i]
 		// An entry with neither data nor a status (Received nil) is
 		// skipped without touching the chain, as matter.js yields nothing
-		// for it (InputChunk.ts:341-351 at db91886c); its missing path
+		// for it (InputChunk.ts:350-360 at effbe2151); its missing path
 		// drops it below.
 		var resolved *uint64
 		if !ev.IsStatus && ev.Received != nil {
@@ -482,8 +482,8 @@ const (
 // prior event. The CHIP SDK encodes each delta against the event directly
 // before it in the same message and starts each message with an absolute
 // timestamp, so a chain never spans messages." Mirrors matter.js
-// EventTimestampChain (packages/protocol/src/action/client/InputChunk.ts:360-405
-// at db91886c, matter.js #4832); the sum wraps where matter.js's Number
+// EventTimestampChain (packages/protocol/src/action/client/InputChunk.ts:369-414
+// at effbe2151, matter.js #4832); the sum wraps where matter.js's Number
 // arithmetic loses precision, both far beyond any real clock.
 type eventTimestampChain struct {
 	clock eventClock // 0: no prior absolute time
@@ -590,13 +590,13 @@ var ErrReportTooLarge = errors.New("interaction: report too large")
 // spec.Node. This module's own rule (review II, R2-P2-alloc-05;
 // owner decision 45). matter.js's messenger does not collect a read's
 // chunks — it hands each report on as it arrives
-// (packages/protocol/src/interaction/InteractionMessenger.ts:1025-1062 at
-// db91886c) — and accumulates only the chunks of an invoke response,
-// without a bound (:1281-1304). connectedhomeip's ReadClient does not
+// (packages/protocol/src/interaction/InteractionMessenger.ts:1038-1075 at
+// effbe2151) — and accumulates only the chunks of an invoke response,
+// without a bound (:1294-1317). connectedhomeip's ReadClient does not
 // collect a read's chunks either: each ReportData is processed as it
 // arrives and each AttributeReportIB handed to the callback
-// (src/app/ReadClient.cpp:632, :840, :896 at 6170af84), the end reported
-// when no chunk is pending (:714-717); only BufferedReadCallback collects,
+// (src/app/ReadClient.cpp:665, :890, :946 at 043d5633), the end reported
+// when no chunk is pending (:753-756); only BufferedReadCallback collects,
 // the items of one chunked list, one packet buffer each
 // (src/app/BufferedReadCallback.cpp:120-134), with no count or byte limit
 // in that file (review II, R2-P6-doc-2908). The bound
@@ -725,19 +725,19 @@ func (m *messenger) holdChunk(ctx context.Context, held *int, charge int) error 
 
 // readDataReports reads the DataReport chunks of an exchange as matter.js
 // IncomingInteractionClientMessenger.readDataReports does
-// (interaction/InteractionMessenger.ts:1025-1062 at db91886c): the next
+// (interaction/InteractionMessenger.ts:1038-1075 at effbe2151): the next
 // message must be a ReportData (a StatusResponse error in its place is a
-// *StatusError, waitFor :998-1018); the consumer takes the chunk first; then a
+// *StatusError, waitFor :1011-1031); the consumer takes the chunk first; then a
 // chunk with more to come is answered with a StatusResponse Success and
 // the next one awaited, the last one with a Success unless it suppresses
 // the response — sent before the exchange closes, a failure only logged
-// (the tracked end message, :1043-1056). A status the peer never
-// acknowledged is recorded on m (#sendReportStatus, :1075-1087 at
-// db91886c), and so is a continuation chunk that never came: when the wait
+// (the tracked end message, :1056-1069). A status the peer never
+// acknowledged is recorded on m (#sendReportStatus, :1088-1100 at
+// effbe2151), and so is a continuation chunk that never came: when the wait
 // for a chunk after one was taken ends in a
 // [*exchange.PeerMessageMissingError], the interruption is chunk-missing
-// and the error is returned unchanged (#nextDataReport, :1064-1073; the
-// continuation flag, :1026-1029). first, when set, is the chunk
+// and the error is returned unchanged (#nextDataReport, :1077-1086; the
+// continuation flag, :1039-1042). first, when set, is the chunk
 // already received, firstPayload its bytes, held to the report bound as
 // every later chunk is — the wait after it is a continuation. A consumer
 // returning errStopReports ends the reading with nil and no answer.
@@ -769,7 +769,7 @@ func readDataReports(ctx context.Context, log *slog.Logger, m *messenger, first 
 			}
 		}
 		// A report read owes its status until it is consumed, unless it
-		// suppresses the response (InteractionMessenger.ts:1030-1036 at db91886c).
+		// suppresses the response (InteractionMessenger.ts:1043-1049 at effbe2151).
 		m.reportAwaitsStatus = !rd.SuppressResponse || rd.MoreChunkedMessages
 		m.reportSubscriptionID = rd.SubscriptionID
 		if err := consume(rd); err != nil {
@@ -806,8 +806,8 @@ func readDataReports(ctx context.Context, log *slog.Logger, m *messenger, first 
 // the wait ended in a [*exchange.PeerMessageMissingError], none otherwise —
 // no report at all, or another failure (a [*exchange.PeerUnresponsiveError]
 // included). Mirrors matter.js #nextDataReport
-// (packages/protocol/src/interaction/InteractionMessenger.ts:1064-1073 at
-// db91886c).
+// (packages/protocol/src/interaction/InteractionMessenger.ts:1077-1086 at
+// effbe2151).
 func waitInterruption(continuation bool, err error) reportInterruption {
 	if continuation && isMessageMissing(err) {
 		return reportChunkMissing
@@ -818,8 +818,8 @@ func waitInterruption(continuation bool, err error) reportInterruption {
 // nextReport is IncomingInteractionClientMessenger.waitFor("DataReport"):
 // a StatusResponse in place of the report is a *StatusError, Success
 // included, any other message an ErrUnexpectedMessage. Mirrors matter.js
-// packages/protocol/src/interaction/InteractionMessenger.ts:998-1018 at
-// db91886c.
+// packages/protocol/src/interaction/InteractionMessenger.ts:1011-1031 at
+// effbe2151.
 func (m *messenger) nextReport(ctx context.Context) (*exchange.Message, error) {
 	msg, err := m.x.Next(ctx, exchange.ReceiveOptions{})
 	if err != nil {

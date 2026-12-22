@@ -6,7 +6,7 @@ package ca
 // The Matter TLV certificate encoder: the layout of matter.js
 // packages/protocol/src/certificate/kinds/definitions/operational.ts
 // (BaseMatterCertificate :124-154, TlvCertificateExtension :37-50) at
-// db91886c, which secure/mattercert decodes (decode.go, the tags of
+// effbe2151, which secure/mattercert decodes (decode.go, the tags of
 // Matter §6.5.1.1 and §6.5.6.1). Ported from the test CA
 // bridge/bridgetest carried until brief AJ, which now mints through this
 // package.
@@ -81,7 +81,7 @@ const yearSeconds int64 = 365 * 24 * 60 * 60
 
 // matterDate is the certificate time of t moved by years. Mirrors matter.js
 // packages/protocol/src/certificate/kinds/definitions/asn.ts:18-22
-// (jsToMatterDate) at db91886c: Unix seconds, floored, minus the Matter
+// (jsToMatterDate) at effbe2151: Unix seconds, floored, minus the Matter
 // epoch offset, plus the years; the X.520 non-well-defined date (a zero
 // time here) encodes as 0. A result outside the 32-bit field is an error.
 func matterDate(t time.Time, years int64) (uint32, error) {
@@ -133,7 +133,7 @@ func serialBytes(id uint64) []byte {
 // the DN lists are a TlvDistinguishedName (operational.ts:111) and the
 // extension list a TlvTaggedListPreservingOrder (operational.ts:37); the
 // DN list's DistinguishedNameSchema keeps the order
-// (kinds/DistinguishedName.ts:613-630, :460-482 at db91886c).
+// (kinds/DistinguishedName.ts:613-630, :460-482 at effbe2151).
 func encodeCert(f *certFields, sig []byte) ([]byte, error) {
 	e := tlv.NewEncoder()
 	e.StartStruct(tlv.AnonymousTag())

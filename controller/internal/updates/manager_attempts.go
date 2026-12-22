@@ -31,7 +31,7 @@ func (m *Manager) linkAttemptLocked(a *mattercore.OTAUpdateAttempt) *queueEntry 
 	// The attempts the answer replaced ended first and reset the entry they
 	// held, so it may take a new target before it is linked (#answerAttempt
 	// runs before #linkAttempt, SoftwareUpdateManager.ts:1774-1778 at
-	// db91886c).
+	// effbe2151).
 	m.resetEndedLocked()
 	e := m.entryForLocked(a.Peer())
 	if e == nil || !a.Answered() {
@@ -57,7 +57,7 @@ func (m *Manager) linkAttemptLocked(a *mattercore.OTAUpdateAttempt) *queueEntry 
 // Every status is also reported as [softwareupdate.UpdateStatus]. m.mu is
 // held.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2021-2050 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2037-2066 at effbe2151
 // (#reportAttemptStatus).
 func (m *Manager) reportAttemptStatusLocked(a *mattercore.OTAUpdateAttempt, status mattercore.OTAUpdateStatus, applyDelay time.Duration) {
 	wasApplying := a.Status() == mattercore.OTAUpdateApplying
@@ -81,7 +81,7 @@ func (m *Manager) reportAttemptStatusLocked(a *mattercore.OTAUpdateAttempt, stat
 	switch status {
 	case mattercore.OTAUpdateCancelled:
 		m.log.Info("ota.manager.bdx_cancelled_retry", slog.String("node", peerString(p)))
-		m.resetEntryProgressLocked(e) // #retryUpdate (SoftwareUpdateManager.ts:585-588 at db91886c)
+		m.resetEntryProgressLocked(e) // #retryUpdate (SoftwareUpdateManager.ts:585-588 at effbe2151)
 		m.requestQueueRunLocked()
 		armer := m.cfg.Armer
 		m.post = append(m.post, func() {
@@ -111,7 +111,7 @@ func (m *Manager) reportAttemptStatusLocked(a *mattercore.OTAUpdateAttempt, stat
 }
 
 // bdxSessionFor is #bdxSessionFor (SoftwareUpdateManager.ts:432-438 at
-// db91886c); nil when no transfer runs.
+// effbe2151); nil when no transfer runs.
 func (m *Manager) bdxSessionFor(p exchange.PeerAddress) bdxTransfer {
 	return m.bdxSessionWith(p, m.bdxResponder())
 }
@@ -139,7 +139,7 @@ func responderSession(p exchange.PeerAddress, r *bdx.Responder) bdxTransfer {
 }
 
 // isTransferring is #isTransferring (SoftwareUpdateManager.ts:440-447 at
-// db91886c): a retried download restarts its counter below the one
+// effbe2151): a retried download restarts its counter below the one
 // recorded, so any change of the counter is liveness.
 func isTransferring(ph *updatePhase, transferred *uint64) bool {
 	if transferred == nil {
@@ -155,7 +155,7 @@ func isTransferring(ph *updatePhase, transferred *uint64) bool {
 // refreshBdxProgressLocked records a moving transfer of an entry in
 // progress as the attempt's activity. m.mu is held.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:449-462 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:449-462 at effbe2151
 // (#refreshBdxProgress).
 func (m *Manager) refreshBdxProgressLocked(e *queueEntry) bool {
 	ph := e.phase

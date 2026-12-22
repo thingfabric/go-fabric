@@ -41,7 +41,7 @@ import (
 //
 // matter.js's server is a generated stub
 // (packages/node/src/behaviors/network-commissioning/NetworkCommissioningServer.ts
-// at 0ceb202d), so the command semantics, the statuses and the list
+// at effbe2151), so the command semantics, the statuses and the list
 // rules are connectedhomeip's at 6170af84:
 // src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
 // (the brief's network-commissioning.cpp is that file at the pin) for
@@ -104,7 +104,7 @@ type WiFiNetworkCommissioning struct {
 	// nil without one (the cluster cannot tell where the radio is then). A
 	// network's connected flag is derived from it, as chip's Linux driver
 	// reports the network the link is on (WiFiNetworkIterator::Next,
-	// NetworkCommissioningWiFiDriver.cpp:275-310).
+	// NetworkCommissioningWiFiDriver.cpp:288-323).
 	link []byte
 	// life is Start's context, the server's lifetime: the rejoin of the
 	// committed network runs under it ([WiFiNetworkCommissioning.rejoin]).
@@ -146,7 +146,7 @@ type WiFiNetworkCommissioningConfig struct {
 	// the window of their accessing fabric (EnsureFailsafeIsArmed over
 	// IsFailSafeArmed(GetAccessingFabricIndex()),
 	// NetworkCommissioningCluster.cpp:155-172, :380, :568, :609, :644 at
-	// 6170af84; by_design BD-chip-FailSafeOfTheAccessingFabric).
+	// 043d5633; by_design BD-chip-FailSafeOfTheAccessingFabric).
 	FailSafe func() (datatype.FabricIndex, bool)
 	// SetBreadcrumb writes GeneralCommissioning's Breadcrumb
 	// (UpdateBreadcrumb, :589-593); nil writes none.
@@ -216,7 +216,7 @@ const (
 // server: the committed networks the Store holds (none without one), not
 // connected, the interface enabled, the last networking status, network
 // id and connect error null (NetworkCommissioningCluster.cpp:200-214 at
-// 6170af84). [WiFiNetworkCommissioning.Start] reconnects.
+// 043d5633). [WiFiNetworkCommissioning.Start] reconnects.
 func NewWiFiNetworkCommissioning(cfg WiFiNetworkCommissioningConfig) (*WiFiNetworkCommissioning, error) {
 	if cfg.Driver == nil {
 		return nil, errors.New("core: Wi-Fi NetworkCommissioning needs a driver")
@@ -325,7 +325,7 @@ func (w *WiFiNetworkCommissioning) saveLocked(ctx context.Context, list []wifiNe
 // node on its network whose fabric the next start rolls back, not a
 // fabric on a node without a stored network (review II, R2-P2-store-01;
 // connectedhomeip commits the network after the fabric and ignores the
-// result, NetworkCommissioningCluster.cpp:984-990 at 6170af84 — the order
+// result, NetworkCommissioningCluster.cpp:989-995 at 043d5633 — the order
 // is this module's own). The list in force is not changed:
 // OnCommissioningComplete commits it. restore writes the committed list
 // back, for a commit that fails after this write; its own failure is
@@ -358,7 +358,7 @@ func (w *WiFiNetworkCommissioning) log() *slog.Logger {
 // CHIP_DEVICE_CONFIG_WIFI_STATION_RECONNECT_INTERVAL, 5000 ms, "the
 // interval at which the chip platform will attempt to reconnect to the
 // configured WiFi network" (src/include/platform/CHIPDeviceConfig.h:406-414
-// at 6170af84); each further one doubles the wait, up to
+// at 043d5633); each further one doubles the wait, up to
 // wifiRejoinMaxDelay (this module's number).
 const (
 	wifiRejoinFirstDelay = 5 * time.Second
@@ -387,7 +387,7 @@ const (
 // cancels it and runs once it ended ([WiFiNetworkCommissioning.MatterInvoke]),
 // and a fail-safe expiry does not release it. chip
 // leaves the reconnect to wpa_supplicant, which holds the network it
-// saved (CommitConfig, :1118-1135 of
+// saved (CommitConfig, :1265-1282 of
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp); this
 // module saves none there (BD-chip-WpaSupplicantDriver), so the retry is
 // the cluster's (review II, R2-P3-net-01).
@@ -667,7 +667,7 @@ func (w *WiFiNetworkCommissioning) disarmRejoinLocked() {
 // when the link is on no committed network (review II, R2-P3-dr-net-07).
 // Only a change advances the DataVersion, as the Ethernet server's write.
 // Mirrors matter.js packages/node/src/behavior/state/managed/Datasource.ts:1672-1673
-// and :1692-1696 at db91886c (#noteIfChanged returns for an equal value;
+// and :1692-1696 at effbe2151 (#noteIfChanged returns for an equal value;
 // advanceVersion runs only when the commit changed something). w.mu is held.
 func (w *WiFiNetworkCommissioning) setInterfaceEnabledLocked(v bool) (changed bool) {
 	was := w.interfaceEnabled
@@ -740,7 +740,7 @@ var (
 // this cluster (the bridge reports a command's effect on the cluster it
 // invoked); chip marks them dirty where they change
 // (NetworkCommissioningCluster.cpp ReportNetworksListChanged in
-// OnFailSafeTimerExpired :992-1014, the Set… of OnNetworkingStatusChange
+// OnFailSafeTimerExpired :997-1019, the Set… of OnNetworkingStatusChange
 // :283-307). Found by TC-CNET-4.9, whose subscription cache missed the
 // Networks an ArmFailSafe(0) restored.
 //
@@ -776,7 +776,7 @@ func (b wifiBands) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 }
 
 // MatterRead implements [contract.ClusterServer]
-// (ReadAttribute, NetworkCommissioningCluster.cpp:1067-1113).
+// (ReadAttribute, NetworkCommissioningCluster.cpp:1072-1118).
 func (w *WiFiNetworkCommissioning) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -818,7 +818,7 @@ func (w *WiFiNetworkCommissioning) MatterRead(ctx context.Context, attrID dataty
 	return nil, false
 }
 
-// MatterWrite handles InterfaceEnabled (WriteAttribute, :1115-1136):
+// MatterWrite handles InterfaceEnabled (WriteAttribute, :1120-1141):
 // [WiFiNetworkCommissioning.switchInterface], changed when it moved
 // InterfaceEnabled — the comparison that advances the server's own
 // version.
@@ -868,8 +868,8 @@ func (w *WiFiNetworkCommissioning) SetAttributes(ctx context.Context, patch spec
 // error wraps errors.ErrUnsupported, answers INVALID_ACTION and leaves
 // the value; any other error of the driver answers with that error.
 // Mirrors connectedhomeip
-// src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:1120-1132
-// at 6170af84 (WriteAttribute: SetInterfaceEnabled is the driver's
+// src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:1125-1137
+// at 043d5633 (WriteAttribute: SetInterfaceEnabled is the driver's
 // SetEnabled, NetworkCommissioningCluster.h:134;
 // CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE answers InvalidAction per spec
 // 11.9.6.5, any other error the write's status) and
@@ -916,8 +916,8 @@ func (w *WiFiNetworkCommissioning) driverSwitch(ctx context.Context, v bool) err
 // driver resets InterfaceEnabled to its default true at the start of its
 // ConnectNetwork, the one chip driver that models the switch
 // (src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp:205-213
-// at 6170af84; N4-d4wifi-1); matter.js has no server logic here
-// (NetworkCommissioningServer.ts:18 at db91886c). The DataVersion advances
+// at 043d5633; N4-d4wifi-1); matter.js has no server logic here
+// (NetworkCommissioningServer.ts:18 at effbe2151). The DataVersion advances
 // with the attribute and the change is reported through OnAttributeChange,
 // so a persister stores it (R2-C2-store-1001); the rejoin of the committed network is not started,
 // the command's own join being the join. A driver that does not switch on
@@ -965,17 +965,17 @@ func netcommStatus(code contract.Status, format string, args ...any) error {
 }
 
 // MatterInvoke implements [contract.ClusterServer] (InvokeCommand,
-// :1138-1194): Busy while a command's scan or connect runs — the command
+// :1143-1199): Busy while a command's scan or connect runs — the command
 // claims the driver in the hold of this check (review II, N3-net-1). A rejoin
 // attempt of the committed network that runs is cancelled instead and
 // the command waits for it to end, then takes its turn: neither
 // reference's commissioner retries a failed command at the network step —
 // matter.js's flow terminates commissioning on a StatusResponseError
 // (packages/protocol/src/peer/ControllerCommissioningFlow.ts:468-492 at
-// db91886c), connectedhomeip completes the AddOrUpdateWiFiNetwork stage
-// with the failure (OnBasicFailure, src/controller/CHIPDeviceController.cpp:2157-2162,
-// :4287 at 6170af84) and AutoCommissioner goes to kCleanup on any error
-// (src/controller/AutoCommissioner.cpp:465-468) — so a Busy from the
+// effbe2151), connectedhomeip completes the AddOrUpdateWiFiNetwork stage
+// with the failure (OnBasicFailure, src/controller/CHIPDeviceController.cpp:2240-2245,
+// :4348 at 043d5633) and AutoCommissioner goes to kCleanup on any error
+// (src/controller/AutoCommissioner.cpp:477-480) — so a Busy from the
 // node's own retry would fail a commissioning (review II, R2-P3-dr-net-06).
 // A command whose ctx ends while it waits is answered Busy.
 func (w *WiFiNetworkCommissioning) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
@@ -1098,14 +1098,14 @@ func configResponse(status netcommdef.NetworkCommissioningStatusEnum, index int)
 
 // maxNetworksInScanResponse bounds the results of a ScanNetworksResponse:
 // connectedhomeip's kMaxNetworksInScanResponse
-// (src/app/clusters/network-commissioning/constants.h:26-28 at 6170af84,
+// (src/app/clusters/network-commissioning/constants.h:26-28 at 043d5633,
 // "each item will cost ~60 bytes in TLV, thus 15 is a safe upper bound of
 // scan results"), at which WifiScanResponseToTLV::EncodeTo stops
 // (WifiScanResponse.cpp:65-69), so the response fits its message whatever
 // the number of access points in range (review II, R2-P3-net-04).
 const maxNetworksInScanResponse = 15
 
-// scanNetworks is HandleScanNetworks (:309-371) and OnFinished (:930-961):
+// scanNetworks is HandleScanNetworks (:309-371) and OnFinished (:935-966):
 // an SSID longer than 32 bytes is a ConstraintError (and UnknownError the
 // last status); an empty one is a scan of every network; a directed scan
 // without results is NetworkNotFound; the status is the last networking
@@ -1196,8 +1196,8 @@ func validCredentials(c []byte) bool {
 
 // armedFor is connectedhomeip's EnsureFailsafeIsArmed(failSafeContext,
 // handler.GetAccessingFabricIndex()) (NetworkCommissioningCluster.cpp:155-172,
-// :380, :568, :609, :644 at 6170af84): the window must be armed, and armed
-// for the accessing fabric (FailSafeContext.h:76-79). Without the
+// :380, :568, :609, :644 at 043d5633): the window must be armed, and armed
+// for the accessing fabric (FailSafeContext.h:79-82). Without the
 // FailSafe port it reads as disarmed.
 func (w *WiFiNetworkCommissioning) armedFor(ctx context.Context) bool {
 	return FailSafeArmedFor(w.failSafe, contract.SubjectOf(ctx))
@@ -1216,7 +1216,7 @@ func (w *WiFiNetworkCommissioning) expiryWindow() uint64 {
 }
 
 // addOrUpdate is HandleAddOrUpdateWiFiNetwork (:373-451) over the Linux
-// driver's AddOrUpdateNetwork (NetworkCommissioningWiFiDriver.cpp:175-199):
+// driver's AddOrUpdateNetwork (NetworkCommissioningWiFiDriver.cpp:186-210):
 // a failsafe is required; an empty or overlong SSID and an invalid
 // credential length are ConstraintError; an SSID in the list is updated,
 // a new one appended unless the list is full (BoundsExceeded); success
@@ -1293,7 +1293,7 @@ func (w *WiFiNetworkCommissioning) remove(ctx context.Context, req netcommdef.Re
 }
 
 // reorder is HandleReorderNetwork (:712-730) over the driver's
-// ReorderNetwork (:212-219): an unknown network is NetworkIDNotFound, an
+// ReorderNetwork (:223-230): an unknown network is NetworkIDNotFound, an
 // index past the list OutOfRange. chip asks for no failsafe here.
 func (w *WiFiNetworkCommissioning) reorder(req netcommdef.ReorderNetworkRequest) (any, error) {
 	w.mu.Lock()
@@ -1315,7 +1315,7 @@ func (w *WiFiNetworkCommissioning) reorder(req netcommdef.ReorderNetworkRequest)
 }
 
 // connect is HandleConnectNetwork (:634-683, the concurrent path) and
-// OnResult (:843-902) over the driver's ConnectNetwork (:221-259): a
+// OnResult (:848-907) over the driver's ConnectNetwork (:221-259): a
 // network id over 32 bytes is a ConstraintError; a failsafe is required;
 // an unknown network is NetworkIDNotFound; the result is the
 // ConnectNetworkResponse, the last networking status and network id,
@@ -1380,11 +1380,11 @@ func (w *WiFiNetworkCommissioning) connect(ctx context.Context, req netcommdef.C
 		// R2-P1-core-06, R2-P6-fsm-1001, F-db021da0-10).
 		// Follows connectedhomeip
 		// src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
-		// at 6170af84: the fail-safe expiry reverts the driver and releases
-		// the pending command handle (:1001-1002), and a driver result that
+		// at 043d5633: the fail-safe expiry reverts the driver and releases
+		// the pending command handle (:1006-1007), and a driver result that
 		// arrives afterwards returns before it writes LastNetworkID,
 		// LastNetworkingStatus, LastConnectErrorValue or the Breadcrumb and
-		// before it adds a ConnectNetworkResponse (:845-857).
+		// before it adds a ConnectNetworkResponse (:850-862).
 		w.mu.Unlock()
 		return im.NoResponse{}, nil
 	}
@@ -1414,7 +1414,7 @@ func (w *WiFiNetworkCommissioning) connect(ctx context.Context, req netcommdef.C
 }
 
 // OnCommissioningComplete keeps the staged networks and stores them
-// (CommitConfiguration, NetworkCommissioningCluster.cpp:984-990; the Linux
+// (CommitConfiguration, NetworkCommissioningCluster.cpp:989-995; the Linux
 // driver's KVS put, NetworkCommissioningWiFiDriver.cpp:135-167). ctx is the
 // CommissioningComplete request's context; the store write runs under it.
 //
@@ -1436,7 +1436,7 @@ func (w *WiFiNetworkCommissioning) OnCommissioningComplete(ctx context.Context) 
 }
 
 // OnFailSafeExpired restores the committed networks (RevertConfiguration,
-// :992-1014), each connected when the link is on it; with none left the
+// :997-1019), each connected when the link is on it; with none left the
 // last status, network id and connect error are cleared. The change is
 // reported ([WiFiNetworkCommissioning.OnAttributeChange]).
 //

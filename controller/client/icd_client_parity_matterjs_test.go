@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/system/icd/IcdClientTest.ts
-// at 862ad75f: the controller's ICD client against a fabrictest device with
+// at effbe2151: the controller's ICD client against a fabrictest device with
 // node.Config.ICD — registration, the LIT auto-registration, Check-In
 // receipt, the key refresh, unregister, forget, stay-active, the feature
 // getters, the restore after a controller restart, availability, the awake
@@ -767,7 +767,7 @@ func TestIcdClientParity(t *testing.T) {
 			}
 		})
 		t.Run("exposes nextExpectedCheckin on the wall clock once no subscription is held", func(t *testing.T) {
-			// IcdClientTest.ts:2281-2293 at db91886c: a step of the wall clock
+			// IcdClientTest.ts:2281-2293 at effbe2151: a step of the wall clock
 			// alone leaves the deadline at least the idle mode duration ahead
 			// of the stepped now — the wakefulness runs on the monotonic
 			// reading, nextExpectedCheckin converts (IcdClient.ts:83-87).

@@ -448,8 +448,8 @@ func TestEstimatedEndTime(t *testing.T) {
 // EstimatedEndTime is ordinary state in matter.js: the commit that
 // changed it advances the version
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// db91886c), and the quiet emit adds an advance only for a dynamic
-// property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:263-266
+// effbe2151), and the quiet emit adds an advance only for a dynamic
+// property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:261-264
 // calls advanceVersionFor, Datasource.ts:845-854), which
 // ServiceAreaServer declares none of.
 func TestEstimatedEndTimeAdvancesTheDataVersionAtTheChange(t *testing.T) {
@@ -544,7 +544,7 @@ func TestRemoveEntries(t *testing.T) {
 // take every area on a map that goes along, as chip's ClearSupportedMaps
 // and RemoveSupportedMap (:944-947, :964-998). matter.js judges
 // null or not null only and removes the first area (ServiceAreaServer.ts:137-143,
-// :276-289 at db91886c).
+// :276-289 at effbe2151).
 func TestAreasNameASupportedMap(t *testing.T) {
 	t.Parallel()
 	cfg := vacuum(&device{})

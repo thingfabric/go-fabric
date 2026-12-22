@@ -268,7 +268,7 @@ func ReadCompared(root string) (*Compared, error) {
 var (
 	lineRanges = regexp.MustCompile(`^\d+(?:-\d+)?(?:, \d+(?:-\d+)?)*$`)
 	// layoutOf is a number of a section, a table or a standard, or a schema.
-	layoutOf = regexp.MustCompile(`\d+(?:\.\d+)+|\b[Tt]able \d|\b[Ss]chema\b`)
+	layoutOf = regexp.MustCompile(`(?:\d+|\b[A-Z])(?:\.\d+)+|\b[Tt]able \d|\b[Ss]chema\b`)
 )
 
 // NewCompared is the list of rows, each checked, in order.

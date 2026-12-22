@@ -117,12 +117,12 @@ func (noopCaseHandler) ProcessSigma2Resume([]byte) (mrp.HandshakeReply, error) {
 // exchange id belongs to another handshake. Mirrors matter.js, which finds
 // the unsecured session by the initiator's node id and the exchange inside
 // that session (packages/protocol/src/protocol/ExchangeManager.ts:307-311 and
-// :400 at db91886c).
+// :400 at effbe2151).
 type HandshakeKey struct {
 	// InitiatorNodeID is the initiator's (ephemeral) node id: the message's
 	// destination node id when it carries one — a responder's message names
 	// the initiator there — else its source node id
-	// (ExchangeManager.ts:308, `packet.header.destNodeId ??
+	// (ExchangeManager.ts:307, `packet.header.destNodeId ??
 	// packet.header.sourceNodeId`). Zero for a message that carries neither.
 	InitiatorNodeID datatype.NodeID
 	// ExchangeID is the exchange the initiator opened the handshake on.
@@ -298,7 +298,7 @@ var errSigma1OverCompleted = fmt.Errorf("bridge: a Sigma1 on the key of a handsh
 // start (review II, R2-P4-nw-01). matter.js routes only
 // a Sigma1 that opens an exchange to its CASE server
 // (packages/protocol/src/securechannel/SecureChannelProtocol.ts:132-133
-// at db91886c).
+// at effbe2151).
 func (b *Bridge) resolveCaseContinuation(key HandshakeKey) (h CaseHandler, begun bool) {
 	begun = b.sc.sigma1Held(key)
 	if !begun {
@@ -312,7 +312,7 @@ func (b *Bridge) resolveCaseContinuation(key HandshakeKey) (h CaseHandler, begun
 // PBKDFParamRequest began it — has no handler — begun is false — whatever the
 // wiring: the provider is not asked (review II, N5-rw2-1). matter.js routes
 // only a PbkdfParamRequest that opens an exchange to its PASE server
-// (SecureChannelProtocol.ts:122-130 at db91886c).
+// (SecureChannelProtocol.ts:122-130 at effbe2151).
 func (b *Bridge) resolvePaseContinuation(key HandshakeKey) (h PaseHandler, begun bool) {
 	begun = b.sc.paseClaimLive(key, b.clk().Now())
 	if !begun {
@@ -331,7 +331,7 @@ func (b *Bridge) resolvePaseContinuation(key HandshakeKey) (h PaseHandler, begun
 // handshake's key that begins nothing ([Bridge.handleSigma1]).
 // Mirrors matter.js
 // packages/protocol/src/securechannel/SecureChannelProtocol.ts:138-139 and
-// :36-51 at db91886c (any other opening message goes to the base handler,
+// :36-51 at effbe2151 (any other opening message goes to the base handler,
 // which throws StatusResponseError) with
 // packages/protocol/src/protocol/ExchangeManager.ts:485-489 and :547-558
 // (the error is logged; no report): the exchange took the message before
@@ -395,8 +395,8 @@ func (b *Bridge) dispatchSecureChannel(src net.Addr, requestHdr *message.Header,
 		// a resumption fails it: matter.js's read of the initiator's
 		// Success throws on another message type and force-closes the
 		// session (SecureChannelMessenger.ts:94-98,
-		// packages/protocol/src/session/case/CaseServer.ts:204-210 at
-		// db91886c).
+		// packages/protocol/src/session/case/CaseServer.ts:213-219 at
+		// effbe2151).
 		b.endAwaitedResume(handshakeKeyOf(requestHdr, proto.ExchangeID))
 	}
 
@@ -422,7 +422,7 @@ func (b *Bridge) dispatchSecureChannel(src net.Addr, requestHdr *message.Header,
 			// MAX_FAILED_COMMISSIONING_ATTEMPTS and removes its PASE
 			// commissioner with it
 			// (packages/protocol/src/protocol/DeviceCommissioner.ts:191-198,
-			// :318-334 at db91886c); ours can outlive every window, so the
+			// :318-334 at effbe2151); ours can outlive every window, so the
 			// refusal has to live on the receive path — and has to expire,
 			// or the refusal itself becomes the denial of service
 			// (BD-Matter-PASE-TimedLockout).
@@ -526,7 +526,7 @@ func (b *Bridge) dispatchSecureChannel(src net.Addr, requestHdr *message.Header,
 // serves the initiator whose report was lost (decision 277). In matter.js
 // a Sigma3 again on the handshake's exchange is a duplicate, acknowledged
 // and not handed to CASE again
-// (packages/protocol/src/protocol/MessageExchange.ts:514-524 at db91886c),
+// (packages/protocol/src/protocol/MessageExchange.ts:514-524 at effbe2151),
 // an error of that exchange that is only logged (:535-547,
 // ExchangeManager.ts:429-431 and :547-558), a new exchange of a closing
 // session that is declined (ExchangeManager.ts:435-438), or an opening
@@ -538,7 +538,7 @@ func (b *Bridge) dispatchSecureChannel(src net.Addr, requestHdr *message.Header,
 // get that pending report again (MessageExchange.ts:525-532), the span in
 // which this node refuses it on receive and retransmits the report on its
 // own timer (decision 277); connectedhomeip takes only Sigma1 unsolicited
-// (src/protocols/secure_channel/CASEServer.cpp:54-55 at 6170af84) and
+// (src/protocols/secure_channel/CASEServer.cpp:54-55 at 043d5633) and
 // acknowledges the rest (src/messaging/ExchangeMgr.cpp:437).
 func (b *Bridge) dispatchSigma3(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte) error {
 	// The initiator has moved past Sigma2: a Sigma2 still waiting for
@@ -552,12 +552,12 @@ func (b *Bridge) dispatchSigma3(src net.Addr, requestHdr *message.Header, proto 
 	// StatusReport that ends the handshake — stays tracked and is
 	// retransmitted until the initiator acknowledges it:
 	// matter.js sends it as an ordinary reliable message and waits for
-	// its acknowledgement (packages/protocol/src/session/case/CaseServer.ts:331,
-	// packages/protocol/src/securechannel/SecureChannelMessenger.ts:218-245,
+	// its acknowledgement (packages/protocol/src/session/case/CaseServer.ts:341,
+	// packages/protocol/src/securechannel/SecureChannelMessenger.ts:222-249,
 	// packages/protocol/src/protocol/MessageExchange.ts:706, :799-811
-	// and :843-850 at db91886c), connectedhomeip likewise
+	// and :843-850 at effbe2151), connectedhomeip likewise
 	// (src/protocols/secure_channel/PairingSession.h:157-190,
-	// src/messaging/ExchangeMessageDispatch.cpp:54-75 at 6170af84).
+	// src/messaging/ExchangeMessageDispatch.cpp:54-75 at 043d5633).
 	// Dropped after the handler, the report went out once: lost, it
 	// left the initiator waiting out its timeout for a session this
 	// node had already installed. A Sigma3 the handler did not take — one
@@ -654,7 +654,7 @@ func (b *Bridge) dispatchSigma3(src net.Addr, requestHdr *message.Header, proto 
 // R2-P4-rr-sec-03, R2-P4-fr-sec-03). In matter.js a message on the
 // handshake's live exchange that does not acknowledge the pending reply
 // fails before the retransmission timer is touched
-// (packages/protocol/src/protocol/MessageExchange.ts:534-547 at db91886c),
+// (packages/protocol/src/protocol/MessageExchange.ts:534-547 at effbe2151),
 // and a Sigma2_Resume opening an exchange is not taken
 // (packages/protocol/src/securechannel/SecureChannelProtocol.ts:132-139).
 func (b *Bridge) dispatchSigma2Resume(src net.Addr, _ *message.Header, proto message.ProtocolHeader, _ []byte) error {
@@ -680,8 +680,8 @@ func (b *Bridge) dispatchPase(
 		// A pairing is in progress and this Pake1 / Pake3 is not of it:
 		// ignored before a handler is resolved and before anything is
 		// counted, as matter.js ignores every new exchange while a pairing
-		// is in progress (PaseServer.ts:84-90 at db91886c) and counts only
-		// the failures of the pairing it accepted (:100-101, :116-118
+		// is in progress (PaseServer.ts:86-92 at effbe2151) and counts only
+		// the failures of the pairing it accepted (:102-103, :118-120
 		// `pairingFailed`, counted by DeviceCommissioner.ts:251). The MRP
 		// layer has already acknowledged the datagram.
 		b.logger.Debug("matter.rx.sc.pase_other_handshake",
@@ -864,7 +864,7 @@ func (b *Bridge) handshakeReplyUnacknowledged(key HandshakeKey) bool {
 // (bridge/reply.go:262-263). It is kept as the stated second line (owner
 // decision 282): matter.js keeps the same guard although its receive rules
 // shield it the same way (packages/protocol/src/session/case/CaseServer.ts:84-88,
-// packages/protocol/src/session/pase/PaseServer.ts:208-211 at db91886c),
+// packages/protocol/src/session/pase/PaseServer.ts:215-218 at effbe2151),
 // where it is reached by a give-up: the send threw and #sentMessageToAck is
 // still set.
 func (b *Bridge) endHandshakeUnreported(key HandshakeKey, stage string) {
@@ -1136,8 +1136,8 @@ func (b *Bridge) handleCase(
 	// deadline — never by an id another session may hold by then
 	// (F-b25ed960-38). installed itself stays set: the send-failure close
 	// reads it. matter.js closes the session object, never an id
-	// (packages/protocol/src/session/case/CaseServer.ts:177-190, :192-211 at
-	// db91886c).
+	// (packages/protocol/src/session/case/CaseServer.ts:186-199, :201-220 at
+	// effbe2151).
 	if failureReport(reply) {
 		if r, ok := mrp.DecodeStatusReport(reply.Payload); ok {
 			b.pairSignal(pairsignal.Event{Kind: pairsignal.CASEFailed, Stage: stage, General: uint16(r.General), Code: r.Protocol, Peer: srcString(src), Transport: transportOf(src)})
@@ -1165,7 +1165,7 @@ func (b *Bridge) handleCase(
 		debugReplyError(b.logger, "send_"+stage, src, err)
 		if installed != 0 {
 			// matter.js closes the session when the Sigma2_Resume cannot
-			// be sent (CaseServer.ts:207-210 at db91886c).
+			// be sent (CaseServer.ts:216-219 at effbe2151).
 			if id, ok := resumer.takeAwaitedResume(key); ok && !b.failResume(resumer, id) {
 				b.closeUnacknowledgedResume(id)
 			}
@@ -1173,7 +1173,7 @@ func (b *Bridge) handleCase(
 		if establisher != nil {
 			// The Success did not go out: the session, still
 			// establishing, is closed and the handshake fails (matter.js
-			// CaseServer.ts:332-336 at db91886c).
+			// CaseServer.ts:342-346 at effbe2151).
 			establisher.completeEstablishment(establishing, false)
 		}
 		return err
@@ -1181,8 +1181,8 @@ func (b *Bridge) handleCase(
 	if establisher != nil {
 		// The Success went out for the first time: the session is
 		// established, before its acknowledgement is awaited — the
-		// initiator may use it from now on (matter.js CaseServer.ts:329-331
-		// at db91886c, the send's onTransmitted hook). A session closed
+		// initiator may use it from now on (matter.js CaseServer.ts:339-341
+		// at effbe2151, the send's onTransmitted hook). A session closed
 		// meanwhile stays closed (:344, :367-376).
 		if !establisher.completeEstablishment(establishing, true) {
 			b.logger.Debug("matter.rx.sc.case_closed_before_established",
@@ -1203,18 +1203,18 @@ func (b *Bridge) handleCase(
 // is acknowledged or its retransmissions are spent (owner decision 173) —
 // in both references the message that fails here does not reach the
 // handshake, which goes on and keeps its reply in retransmission (matter.js
-// packages/protocol/src/protocol/MessageExchange.ts:534-538 at db91886c;
-// connectedhomeip src/messaging/ExchangeContext.cpp:585-595 at 6170af84),
+// packages/protocol/src/protocol/MessageExchange.ts:534-538 at effbe2151;
+// connectedhomeip src/messaging/ExchangeContext.cpp:585-595 at 043d5633),
 // and since review II, phase 7 (decision 277) it does not here either: it
 // is refused on receive, so over UDP the guard is reached only in a residue
 // and over TCP never, nothing being tracked there (bridge/reply.go:262-263); it
 // stays as matter.js's own guard stays (CaseServer.ts:84-88,
-// PaseServer.ts:208-211; owner decision 282, [Bridge.endHandshakeUnreported]),
+// PaseServer.ts:215-218; owner decision 282, [Bridge.endHandshakeUnreported]),
 // and matter.js goes on retransmitting a message whose send still waits for
 // its acknowledgement when its exchange is closed without a cause
 // (MessageExchange.ts:1187-1215, :959-965), and connectedhomeip leaves it in the retransmit table
 // unless the exchange is aborted (src/messaging/ExchangeContext.cpp:219-252,
-// :261-270, src/messaging/ExchangeHolder.h:122-139 at 6170af84). The ACK
+// :261-270, src/messaging/ExchangeHolder.h:122-139 at 043d5633). The ACK
 // pump's ticks are what retransmit, so it ends with [Bridge.Stop] too. A
 // caller reads the state before its handler runs and calls
 // endHandshakeUnreported itself ([Bridge.handlePase],
@@ -1223,12 +1223,12 @@ func (b *Bridge) handleCase(
 // `suppressAck`, which sets the R flag, starts the retransmission timer and
 // waits for the acknowledgement
 // (packages/protocol/src/securechannel/SecureChannelMessenger.ts:170-172
-// and :218-245, packages/protocol/src/protocol/MessageExchange.ts:706,
-// :799-811 and :843-850 at db91886c; an exchange that is then closed keeps
+// and :222-249, packages/protocol/src/protocol/MessageExchange.ts:706,
+// :799-811 and :843-850 at effbe2151; an exchange that is then closed keeps
 // retransmitting, :1187-1212); connectedhomeip's `SendStatusReport` is a
 // plain `SendMessage`, reliable on a session that uses MRP
 // (src/protocols/secure_channel/PairingSession.h:157-190,
-// src/messaging/ExchangeContext.cpp:111-114 at 6170af84), and releasing
+// src/messaging/ExchangeContext.cpp:111-114 at 043d5633), and releasing
 // the pairing session afterwards aborts the exchange only while it still
 // waits on a response (src/protocols/secure_channel/PairingSession.cpp:285-290,
 // src/messaging/ExchangeHolder.h:122-139). Before review II the report was
@@ -1300,7 +1300,7 @@ func handshakePeerTimingOf(handler any, rxAt time.Time) *handshakePeerTiming {
 // handler's failure report is not sent, and the reply waiting for the
 // initiator's acknowledgement — the Sigma2, or the success report — stays
 // the exchange's one reply. Mirrors matter.js
-// packages/protocol/src/protocol/MessageExchange.ts:534-547 at db91886c: on
+// packages/protocol/src/protocol/MessageExchange.ts:534-547 at effbe2151: on
 // the handshake's live exchange a message that does not acknowledge the
 // pending reply throws a flow error before it reaches the CASE server,
 // and nothing answers it — the exchange manager catches the error and

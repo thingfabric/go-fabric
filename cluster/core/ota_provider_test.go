@@ -367,11 +367,11 @@ func TestOTAProvider_DownloadToApply(t *testing.T) {
 		t.Fatalf("states %v, want %v", got, want)
 	}
 	if f.p.mgr.AttemptFor(context.Background(), otaTestPeer, *r.UpdateToken) != nil {
-		t.Fatal("Done left the attempt running (SoftwareUpdateManager.ts:1978-1979 at db91886c)")
+		t.Fatal("Done left the attempt running (SoftwareUpdateManager.ts:1994-1995 at effbe2151)")
 	}
 	// The token's attempt ended, so a second apply under it is an apply
 	// under an unknown token, allowed for a version above 0
-	// (SoftwareUpdateManager.ts:1912-1915 at db91886c).
+	// (SoftwareUpdateManager.ts:1928-1931 at effbe2151).
 	if a := f.apply(t, *r.UpdateToken, 2); a.Action != provdef.ApplyUpdateActionProceed {
 		t.Fatalf("a second apply after Done: %+v", a)
 	}
@@ -424,7 +424,7 @@ func TestOTAProvider_Consent(t *testing.T) {
 		{"requestor can consent", nil, true, provdef.StatusUpdateAvailable, 0},
 	} {
 		// The requestor that can consent obtains it with the delegation on
-		// (SoftwareUpdateManager.ts:638-647 at db91886c).
+		// (SoftwareUpdateManager.ts:638-647 at effbe2151).
 		f := newOTAFixture(t, func(c *OTAProviderConfig) { c.DelegateConsentToRequestor = tc.can })
 		f.p.cfg.Consent = tc.consent
 		f.src.img.ConsentRequired = true
@@ -446,7 +446,7 @@ func TestOTAProvider_Consent(t *testing.T) {
 		}
 		if tc.can {
 			// The requestor obtains the consent itself: the offer allows
-			// the apply (OtaUpdateAttempts.ts:81 at db91886c).
+			// the apply (OtaUpdateAttempts.ts:81 at effbe2151).
 			if a := f.apply(t, *r.UpdateToken, 2); a.Action != provdef.ApplyUpdateActionProceed {
 				t.Errorf("%s: apply %+v, want Proceed", tc.name, a)
 			}

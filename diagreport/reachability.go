@@ -134,7 +134,7 @@ const (
 const (
 	// EndPeerCancel: the subscriber replaced it (a new Subscribe with
 	// KeepSubscriptions false, on any of its sessions or on the same
-	// one; matter.js InteractionServer.ts:652-664 at db91886c).
+	// one; matter.js InteractionServer.ts:657-669 at effbe2151).
 	EndPeerCancel = "peer-cancel"
 	// EndPeerRefused: the subscriber answered a report with an error
 	// status (InvalidSubscription, Failure).

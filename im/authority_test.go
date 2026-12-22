@@ -118,7 +118,7 @@ func TestAuthorityAtParityMatterJS(t *testing.T) {
 	// Fabric 0 without PASE is no grant: the implicit Administer is keyed
 	// on the auth mode alone (matter.js
 	// packages/protocol/src/interaction/FabricAccessControl.ts:189-191 at
-	// db91886c), as on the read, subscribe and dispatcher gates.
+	// effbe2151), as on the read, subscribe and dispatcher gates.
 	noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE})
 	if got := probeInvoke(noFabric, &authorityProbe{}); got != contract.StatusUnsupportedAccess {
 		t.Errorf("fabric 0 without PASE and without an ACL source: %v, want a denial", got)

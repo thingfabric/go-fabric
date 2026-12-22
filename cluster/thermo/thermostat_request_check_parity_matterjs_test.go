@@ -2,10 +2,10 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts
-// at db91886c: describe("SetpointRaiseLower through the interaction
+// at effbe2151: describe("SetpointRaiseLower through the interaction
 // layer") (:511-551) — the request gate before the handler
-// (packages/node/src/node/integration/ProtocolService.ts:671-704 at
-// db91886c): a member its conformance disallows only gets a warning and
+// (packages/node/src/node/integration/ProtocolService.ts:664-697 at
+// effbe2151): a member its conformance disallows only gets a warning and
 // the handler refuses it, a value the enum does not define is refused
 // before the handler. matter.js invokes over the wire of a MockServerNode;
 // the port invokes the server, whose request gate is the same.

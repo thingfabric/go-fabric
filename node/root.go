@@ -114,7 +114,7 @@ type RootClusters struct {
 // which the requestor reports as VersionApplied (mattercore.OTAUpdateApplied)
 // — else the configured one ([Config].BootReason). matter.js leaves the
 // value to the application after an update
-// (OtaSoftwareUpdateRequestorServer.ts:153-155 at db91886c); the node has
+// (OtaSoftwareUpdateRequestorServer.ts:155-157 at effbe2151); the node has
 // the record and states it. A record that cannot be read is logged and
 // leaves the configured value.
 func startBootReason(ctx context.Context, d rootDeps, basicInfo *BasicInformationServer) gendiagdef.BootReasonEnum {
@@ -238,7 +238,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		OnFabricInstalled: d.onFabricInstalled,
 		// The fail-safe's control: the commands' check of the window, and
 		// a successful AddNOC re-arms the fail-safe onto its fabric, Matter
-		// §11.18.6.16 (wiring.go:172-178 at b4ea1f96^).
+		// §11.18.6.8 (wiring.go:172-178 at b4ea1f96^).
 		FailSafe: role.ctl,
 	}
 	if err := withAttestation(cfg, &opcredsCfg); err != nil {
@@ -461,7 +461,7 @@ func withAttestation(cfg *Config, opcredsCfg *mattercore.OpcredsConfig) error {
 // the product description, as resolveAttestation holds the one
 // AttestationFromFiles loads: matter.js validates every certification against the product,
 // whether configured or supplied by a function (DeviceCertification.ts:45,
-// :76-77 at db91886c). A nil chain is the test chain built for the
+// :76-77 at effbe2151). A nil chain is the test chain built for the
 // product, and a product description without ids checks nothing.
 func checkProduct(cfg *Config, chain *attestation.Chain) error {
 	pd := cfg.ProductDescription
@@ -761,7 +761,7 @@ func (d rootDeps) networkCommissioning(ctx context.Context, cfg *Config, r *Root
 		r.WiFiNetworkCommissioning, err = mattercore.NewWiFiNetworkCommissioning(mattercore.WiFiNetworkCommissioningConfig{ //nolint:contextcheck // the constructor takes no context; it reads the store once
 			Driver: drv, OnConnected: d.onWiFiConnected, FailSafe: generalCom.FailSafeFabric,
 			// The committed network survives a restart, as chip's driver
-			// keeps it (NetworkCommissioningWiFiDriver.cpp:135-167);
+			// keeps it (Linux/NetworkCommissioningWiFiDriver.cpp:135-167);
 			// Node.Start reconnects to it.
 			Store: d.st, Logger: d.logger, Clock: cfg.Clock,
 			SetBreadcrumb: func(v uint64) {
@@ -773,7 +773,7 @@ func (d rootDeps) networkCommissioning(ctx context.Context, cfg *Config, r *Root
 		}
 		wifiNC := r.WiFiNetworkCommissioning
 		// The network list is committed with the commissioning and reverted
-		// with the failsafe (NetworkCommissioningCluster.cpp:984-1014): the
+		// with the failsafe (NetworkCommissioningCluster.cpp:989-1019): the
 		// role commits and reverts it (failSafeRole).
 		role.wifi = wifiNC
 		complete = func(ctx context.Context, fi datatype.FabricIndex) {

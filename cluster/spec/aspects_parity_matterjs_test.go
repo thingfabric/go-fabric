@@ -18,7 +18,7 @@ import (
 // cluster/spec.
 
 // TestConformanceApplicabilityParityMatterJS mirrors
-// packages/model/test/aspects/ConformanceTest.ts:701-805 at db91886c
+// packages/model/test/aspects/ConformanceTest.ts:701-805 at effbe2151
 // (describe "applicability", features AA and BB defined) and :807-827
 // (describe "provisionality", isMandatory).
 func TestConformanceApplicabilityParityMatterJS(t *testing.T) {
@@ -112,7 +112,7 @@ func TestConformanceApplicabilityParityMatterJS(t *testing.T) {
 }
 
 // TestAccessParityMatterJS mirrors
-// packages/model/test/aspects/AccessTest.ts:63-84 at db91886c (describe
+// packages/model/test/aspects/AccessTest.ts:63-84 at effbe2151 (describe
 // "readable" and "writable"): R makes an element readable and W
 // writable, whatever fabric and privilege flags stand beside them.
 func TestAccessParityMatterJS(t *testing.T) {
@@ -139,7 +139,7 @@ func TestAccessParityMatterJS(t *testing.T) {
 
 // TestRequirementApplicabilityParityMatterJS mirrors
 // packages/model/test/logic/RequirementApplicabilityTest.ts:10-46 at
-// db91886c: a requirement's conformance judged by the names that hold
+// effbe2151: a requirement's conformance judged by the names that hold
 // (Sit) among the names known (Sit, Lit, Cooler); a name not known is
 // left conditional.
 func TestRequirementApplicabilityParityMatterJS(t *testing.T) {
@@ -173,7 +173,7 @@ func TestRequirementApplicabilityParityMatterJS(t *testing.T) {
 }
 
 // TestEffectiveAccessParityMatterJS mirrors
-// packages/model/test/logic/EffectiveAccessTest.ts:33-53 at db91886c on
+// packages/model/test/logic/EffectiveAccessTest.ts:33-53 at effbe2151 on
 // the access matter.js computes: the extractor writes each element's
 // effective access into parity/schema.json and script/clustergen into the
 // definition, and cluster/spec reads it. An attribute stating only "A" is

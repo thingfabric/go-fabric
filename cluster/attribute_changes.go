@@ -186,19 +186,19 @@ const QuietMinimumInterval = time.Second
 // A change the throttle holds back is still the attribute's value — a
 // read sees it — and is not reported until the deferred report goes out:
 // matter.js broadcasts a quieter property only on its quiet emit
-// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:168-173,
-// :247, :258-266 at db91886c). The throttle holds back the report, not the
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:167-172,
+// :245, :256-264 at effbe2151). The throttle holds back the report, not the
 // change: matter.js
 // advances the cluster's DataVersion at the commit that changed the value,
 // a quieter property's as any other's
 // (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457,
-// #noteIfChanged :1476-1493), and the quiet emit adds an advance for a
-// dynamic property alone (advanceVersionFor, Datasource.ts:679-688) — so
+// #noteIfChanged :1692-1709), and the quiet emit adds an advance for a
+// dynamic property alone (advanceVersionFor, Datasource.ts:845-854) — so
 // the version is advanced at the change, by the throttle's user, and not
 // by Report. The throttle stands in front of the wire only: the host's
 // listeners see every change at once ([AttributeChanges.ChangedFrom]), as
 // every observer of a QuietEvent itself does (Events.ts:269-296 at
-// db91886c, the QuietObservable is only its `online` view); Report is the
+// effbe2151, the QuietObservable is only its `online` view); Report is the
 // wire's ([AttributeChanges.ReportFrom]).
 //
 // A last report later than the clock's now — the clock changed beneath
@@ -227,7 +227,7 @@ type Quieter struct {
 	// QuietObservable's minimumEmitInterval — ten seconds for PowerSource's
 	// BatPercentRemaining, BatTimeRemaining and BatTimeToFullCharge
 	// (packages/node/src/behaviors/power-source/PowerSourceServer.ts:25-34
-	// at db91886c). Set before the first change.
+	// at effbe2151). Set before the first change.
 	Interval time.Duration
 
 	// mu guards ctx, gen, lastEmit, pending and timer.

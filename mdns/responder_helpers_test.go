@@ -21,7 +21,7 @@ import (
 // The responder's tests run it over a fake transport and the fake clock —
 // matter.js's MdnsServerTest drives MdnsServer through a simulated
 // UdpMulticastServer under MockTime (packages/protocol/test/mdns/
-// MdnsServerTest.ts:50-102 at db91886c). No socket, no sleep.
+// MdnsServerTest.ts:50-102 at effbe2151). No socket, no sleep.
 
 // sentPacket is one packet the responder sent.
 type sentPacket struct {
@@ -315,7 +315,7 @@ func rrStrings(rrs []dns.RR) []string {
 }
 
 // sortedRRStrings is rrStrings in a canonical order — matter.js MdnsTest
-// compares announcements as sets (MdnsTest.ts:1001-1024 expectMessage).
+// compares announcements as sets (MdnsTest.ts:1047-1070 expectMessage).
 func sortedRRStrings(rrs []dns.RR) []string {
 	out := rrStrings(rrs)
 	slices.Sort(out)
@@ -365,7 +365,7 @@ func expectSent(t *testing.T, got []sentPacket, n int) {
 
 // goodbyeRecords returns copies of rrs with TTL 0, the cache-flush bits
 // kept — the goodbye of a record set whose unique records carry the bit
-// (MdnsTest.ts:361 at db91886c: "unique records keep the cache-flush
+// (MdnsTest.ts:361 at effbe2151: "unique records keep the cache-flush
 // bit").
 func goodbyeRecords(rrs []dns.RR) []dns.RR {
 	out := make([]dns.RR, len(rrs))
@@ -379,7 +379,7 @@ func goodbyeRecords(rrs []dns.RR) []dns.RR {
 
 // goodbyeOf is the goodbye the responder sends for rrs once no published
 // record is left of their sets: TTL 0, the cache-flush bit on the unique
-// types only (InterfaceResponder.ts:503-507 at db91886c).
+// types only (InterfaceResponder.ts:503-507 at effbe2151).
 func goodbyeOf(rrs []dns.RR) []dns.RR {
 	out := goodbyeRecords(rrs)
 	for _, rr := range out {

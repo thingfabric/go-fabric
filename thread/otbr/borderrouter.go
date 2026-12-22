@@ -25,7 +25,7 @@ const DefaultPollInterval = 500 * time.Millisecond
 // BorderRouterConfig carries a [BorderRouter]'s settings.
 type BorderRouterConfig struct {
 	// Name is BorderRouterName, the border router's MeshCoP service name
-	// (ThreadBorderRouterManagementDelegate.h:68); the REST surface does
+	// (ThreadBorderRouterManagementDelegate.h:81); the REST surface does
 	// not serve it, so the host names it. 1 to 63 bytes.
 	Name string
 	// ThreadVersion is the Thread version the border router reports when
@@ -70,7 +70,7 @@ type BorderRouter struct {
 	// active dataset is uncommitted. A CommissioningComplete sets it true
 	// when the border router is attached and otherwise leaves it as it
 	// is; a clear returns it to true. chip saves IsThreadAttached() at
-	// every CommissioningComplete (:186-189;
+	// every CommissioningComplete (:196-199;
 	// ThreadBorderRouterManagementCluster.cpp:319-322); over REST the border router
 	// has other writers, so a commit while it is not attached must not arm
 	// the fail-safe's revert against a dataset no activation of this node
@@ -113,7 +113,7 @@ func (b *BorderRouter) Client() *Client { return b.c }
 func (b *BorderRouter) BorderRouterName(context.Context) string { return b.cfg.Name }
 
 // BorderAgentID implements [threadborderroutermanagement.BorderRouter]: /node/ba-id
-// (GetBorderAgentId, :66-86).
+// (GetBorderAgentId, :79-99).
 func (b *BorderRouter) BorderAgentID(ctx context.Context) ([]byte, error) {
 	return b.c.BorderAgentID(ctx)
 }
@@ -122,7 +122,7 @@ func (b *BorderRouter) BorderAgentID(ctx context.Context) ([]byte, error) {
 // border router's own diagnostics record, the configured one when the
 // border router serves no /diagnostics ([CodeUnsupported], matching
 // [errors.ErrUnsupported]) or no Version
-// in its record (GetThreadVersion, :88-91, reads otThreadGetVersion).
+// in its record (GetThreadVersion, :94-97, reads otThreadGetVersion).
 // Every other failure of the read — a cancelled ctx, a transport or
 // protocol error — is the error, never the configured value.
 func (b *BorderRouter) ThreadVersion(ctx context.Context) (uint16, error) {
@@ -140,7 +140,7 @@ func (b *BorderRouter) ThreadVersion(ctx context.Context) (uint16, error) {
 }
 
 // InterfaceEnabled implements [threadborderroutermanagement.BorderRouter]: the role is not
-// disabled (GetInterfaceEnabled, :93-99, reads otIp6IsEnabled).
+// disabled (GetInterfaceEnabled, :99-105, reads otIp6IsEnabled).
 func (b *BorderRouter) InterfaceEnabled(ctx context.Context) (bool, error) {
 	role, err := b.c.State(ctx)
 	if err != nil {
@@ -150,7 +150,7 @@ func (b *BorderRouter) InterfaceEnabled(ctx context.Context) (bool, error) {
 }
 
 // Dataset implements [threadborderroutermanagement.BorderRouter]: /node/dataset/active or
-// /pending, nil for none (GetDataset, :101-125).
+// /pending, nil for none (GetDataset, :107-131).
 func (b *BorderRouter) Dataset(ctx context.Context, pending bool) ([]byte, error) {
 	if pending {
 		return b.c.PendingDataset(ctx)
@@ -159,10 +159,10 @@ func (b *BorderRouter) Dataset(ctx context.Context, pending bool) ([]byte, error
 }
 
 // SetActiveDataset implements [threadborderroutermanagement.BorderRouter]: chip's
-// SetActiveDataset (:127-143) attaches the border router to the dataset
-// and completes on kConnectivity_Established (:145-157). Over REST: an
+// SetActiveDataset (:133-149) attaches the border router to the dataset
+// and completes on kConnectivity_Established (:151-163). Over REST: an
 // activation onto a border router without an active dataset marks the
-// dataset not configured (SaveActiveDatasetConfigured(false), :131); the
+// dataset not configured (SaveActiveDatasetConfigured(false), :137); the
 // Thread interface is disabled first when a dataset is active, since the
 // OTBR refuses to replace it in place (409, OtbrRestClient.ts:421-422);
 // then PUT /node/dataset/active, PUT /node/state "enable", and /node/state
@@ -297,7 +297,7 @@ func (b *BorderRouter) clear(ctx context.Context) error {
 		// of OT_REST_RESOURCE_PATH_NODE_DATASET_ACTIVE) and answers DELETE
 		// with 405; matter.js's deleteActiveDataset (OtbrRestClient.ts:428-433)
 		// targets a firmware that had the route. chip's revert attaches an
-		// empty dataset (GenericThreadBorderRouterDelegate.cpp:191-208), which
+		// empty dataset (GenericThreadBorderRouterDelegate.cpp:201-218), which
 		// REST cannot express, so the revert ends with the interface disabled
 		// and the dataset left in place.
 		var oe *Error
@@ -313,7 +313,7 @@ func (b *BorderRouter) clear(ctx context.Context) error {
 
 // CommitActiveDataset implements [threadborderroutermanagement.BorderRouter]: an uncommitted
 // activation is committed when the border router is attached
-// (CommitActiveDataset, :186-189). A border router found not attached
+// (CommitActiveDataset, :196-199). A border router found not attached
 // leaves the flag as it is: only an activation of this delegate leaves
 // the dataset to the fail-safe's revert (review II, R3-fsm-3350). An
 // activation that started after the commit began stays uncommitted
@@ -336,7 +336,7 @@ func (b *BorderRouter) CommitActiveDataset(ctx context.Context) error {
 // RevertActiveDataset implements [threadborderroutermanagement.BorderRouter]: a dataset an
 // activation of this delegate set onto a border router that had none, and
 // that no CommissioningComplete committed, is cleared (RevertActiveDataset,
-// :191-212); otherwise nothing changes. A clear that succeeded leaves
+// :201-222); otherwise nothing changes. A clear that succeeded leaves
 // nothing armed, unless an activation started while it ran.
 func (b *BorderRouter) RevertActiveDataset(ctx context.Context) error {
 	b.mu.Lock()
@@ -349,7 +349,7 @@ func (b *BorderRouter) RevertActiveDataset(ctx context.Context) error {
 }
 
 // SetPendingDataset implements [threadborderroutermanagement.BorderRouter]: PUT
-// /node/dataset/pending (SetPendingDataset, :214-230).
+// /node/dataset/pending (SetPendingDataset, :224-240).
 func (b *BorderRouter) SetPendingDataset(ctx context.Context, dataset []byte) error {
 	return b.c.setDataset(ctx, true, dataset)
 }

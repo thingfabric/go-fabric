@@ -45,7 +45,7 @@ type ResumptionRecord struct {
 
 // ResumptionStore keeps resumption records by peer. A peer set uses it
 // too: its DeleteResumptionRecord serves the NoSharedTrustRoots retry
-// (PeerConnection.ts:681-685) and peer.Peer.Delete (Peer.ts:529-541).
+// (PeerConnection.ts:750-754) and peer.Peer.Delete (Peer.ts:529-541).
 //
 // Every method takes the caller's context first; a store that does I/O
 // bounds it by ctx. A lookup tells a missing record (found false, nil
@@ -60,9 +60,9 @@ type ResumptionStore interface {
 	// FindByResumptionID returns the record whose resumption id is id;
 	// found is false when the store holds none — matter.js
 	// SessionManager.findResumptionRecordById
-	// (session/SessionManager.ts:972-978 at db91886c), a lookup in
+	// (session/SessionManager.ts:972-978 at effbe2151), a lookup in
 	// #resumptionRecordsById (:974); the CASE responder looks a resuming
-	// Sigma1 up with it (CaseServer.ts:115-118 at db91886c).
+	// Sigma1 up with it (CaseServer.ts:115-118 at effbe2151).
 	FindByResumptionID(ctx context.Context, id []byte) (rec ResumptionRecord, found bool, err error)
 	// SaveResumptionRecord stores rec, replacing the peer's earlier one.
 	SaveResumptionRecord(ctx context.Context, rec ResumptionRecord) error

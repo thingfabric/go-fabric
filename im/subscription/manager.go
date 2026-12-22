@@ -75,7 +75,7 @@ const (
 	// DefaultMaxIntervalCeilingSeconds is the publisher's ceiling: one
 	// hour. matter.js: MAX_INTERVAL_PUBLISHER_LIMIT = Hours.one
 	// (packages/node/src/node/server/ServerSubscription.ts:70 at
-	// db91886c); chip: kSubscriptionMaxIntervalPublisherLimit.
+	// effbe2151); chip: kSubscriptionMaxIntervalPublisherLimit.
 	DefaultMaxIntervalCeilingSeconds = 3600
 	// DefaultTickInterval is the report sweeper's period.
 	DefaultTickInterval = 250 * time.Millisecond
@@ -217,7 +217,7 @@ func (m *Manager) SetOnSubscriptionClosed(fn func(subID uint32)) {
 // "reconnect" broadcast with it, as matter.js's subscriptionsChanged
 // observer does when the subscription isTerminated
 // (packages/protocol/src/protocol/DeviceAdvertiser.ts:174-179 at
-// db91886c). Pass nil to detach.
+// effbe2151). Pass nil to detach.
 func (m *Manager) SetOnSubscriptionTerminated(fn func(subID uint32, fabricIndex datatype.FabricIndex)) {
 	m.mu.Lock()
 	m.onTerminated = fn
@@ -229,7 +229,7 @@ func (m *Manager) SetOnSubscriptionTerminated(fn func(subID uint32, fabricIndex 
 // one closed on it by any close path — with the session's id, outside the
 // manager's lock. matter.js's SessionManager raises subscriptionsChanged
 // for both (packages/protocol/src/session/SessionManager.ts:315-325 at
-// db91886c), which SessionsBehavior observes
+// effbe2151), which SessionsBehavior observes
 // (packages/node/src/behavior/system/sessions/SessionsBehavior.ts:55,
 // :76-95). Pass nil to detach.
 func (m *Manager) SetOnSessionSubscriptionsChanged(fn func(sessionID datatype.SessionID)) {
@@ -297,7 +297,7 @@ func NewManager(cfg Config, logger *slog.Logger) *Manager {
 		// SubscriptionId is a uint32 carried on every ReportData chunk
 		// and on the SubscribeResponse. matter.js Sample uses a random
 		// uint32 (observed: 1561508961 / 5f7d1e3c hex) — Apple's
-		// ReadClient (`src/app/ReadClient.cpp:643`) reads the id from
+		// ReadClient (`src/app/ReadClient.cpp:676`) reads the id from
 		// the first priming report, stores it, and matches every
 		// follow-up. A uniform low value `1` across every Subscribe
 		// looks like a placeholder / uninitialised state; randomising
@@ -382,13 +382,13 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 	// Matter §10.6.3.2 requires the publisher's MaxInterval in SubscribeResponse
 	// to be ≤ the subscriber's requested MaxInterval. chip takes the
 	// subscriber's MaxInterval as it is and refuses only min > max
-	// (`src/app/ReadHandler.cpp:761-765` at 6170af84);
+	// (`src/app/ReadHandler.cpp:761-765` at 043d5633);
 	// `kSubscriptionMaxIntervalPublisherLimit` enters only through
 	// `GetPublisherSelectedIntervalLimit` (:42-52), inside the
 	// `CHIP_CONFIG_ENABLE_ICD_SERVER` block (:767-803, :780), and as the
 	// bound of an application's `SetMaxReportingInterval`
 	// (`src/app/ReadHandler.h:325`) — the non-ICD path has no cap on the
-	// request (review II, R2-P6-par-0705). matter.js (`packages/node/src/node/server/ServerSubscription.ts:317-347` at db91886c)
+	// request (review II, R2-P6-par-0705). matter.js (`packages/node/src/node/server/ServerSubscription.ts:317-347` at effbe2151)
 	// further clamps to min(subscriptionMaxInterval, maxIntervalCeiling) and
 	// also lifts by minIntervalFloor. go-fabric clamps maxCeil down to
 	// cfg.MaxIntervalCeilingSeconds (default 3600 s, the value of chip's
@@ -403,14 +403,14 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 	// MaxInterval stays >= MinIntervalFloor even when the floor exceeds
 	// the publisher limit (Matter §8.5.3.2). Mirrors matter.js
 	// packages/node/src/node/server/ServerSubscription.ts:327-346 at
-	// db91886c (Duration.max(minIntervalFloor, …) around the
+	// effbe2151 (Duration.max(minIntervalFloor, …) around the
 	// MAX_INTERVAL_PUBLISHER_LIMIT cap) and chip ReadHandler.cpp, which
 	// accepts the requested MaxInterval; such a request was refused as
 	// inverted after the clamp.
 	maxCeil := max(min(req.MaxIntervalCeiling, m.cfg.MaxIntervalCeilingSeconds), req.MinIntervalFloor)
 	// Never below matter.js's minimum interval of 2 s, whatever the
 	// subscriber's ceiling (review II, R2-P4-imread-11): matter.js
-	// packages/node/src/node/server/ServerSubscription.ts at db91886c,
+	// packages/node/src/node/server/ServerSubscription.ts at effbe2151,
 	// #genericMaxInterval (:329-346) raises the granted MaxInterval to
 	// subscriptionMinInterval, which is MIN_INTERVAL = Seconds(2) (:72) or a
 	// configured value never below it (:110). The ICD branch below keeps
@@ -489,13 +489,13 @@ func (m *Manager) admitLocked(sub *Subscription) {
 // evictOldestLocked removes the oldest subscription of fabricIndex from
 // the tables and returns it for [Manager.finishClose] — connectedhomeip's
 // eviction of the requesting fabric's subscription when its own share is
-// what the new one needs (src/app/InteractionModelEngine.cpp:1341-1350 at
-// 6170af84, TrimFabricForSubscriptions with aForceEvict, :1173-1247): the
-// candidate is the fabric's oldest (:1223-1230), one using more than the
-// fabric's share of the path pool first (:1215-1222) — a pool this module
+// what the new one needs (src/app/InteractionModelEngine.cpp:1358-1367 at
+// 043d5633, TrimFabricForSubscriptions with aForceEvict, :1190-1264): the
+// candidate is the fabric's oldest (:1240-1247), one using more than the
+// fabric's share of the path pool first (:1232-1239) — a pool this module
 // does not keep, so no subscription here is over it. A subscription still
 // priming is a candidate as there: connectedhomeip walks every
-// subscribe-type handler of the fabric (:1198-1202). Callers hold m.mu.
+// subscribe-type handler of the fabric (:1215-1219). Callers hold m.mu.
 func (m *Manager) evictOldestLocked(fabricIndex datatype.FabricIndex) []*Subscription {
 	var oldest *Subscription
 	for _, sub := range m.byID {
@@ -542,7 +542,7 @@ func (m *Manager) Close(id uint32) error {
 // SubscribeResponse did not go out, a re-establishment attempt unwound —
 // whose end has nothing persisted to forget and nothing to re-announce.
 // The terminated hook stays silent. A subscription the peer refused or
-// the transport gave up on is terminated ([Manager.Close]): at db91886c
+// the transport gave up on is terminated ([Manager.Close]): at effbe2151
 // matter.js marks every refused report terminated
 // (packages/node/src/node/server/ServerSubscription.ts:976-988) and so
 // the third failed update (#closeFromUpdate, :603, :811-813) — review
@@ -590,7 +590,7 @@ func (m *Manager) CloseSession(sessionID datatype.SessionID) {
 // moved, outside the manager's lock.
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts
-// :819-834 at db91886c (#follow: the subscription leaves the former
+// :819-834 at effbe2151 (#follow: the subscription leaves the former
 // session's set and joins the newer one's, no new SubscribeRequest) and
 // packages/protocol/src/session/NodeSession.ts:258-268 (each subscription
 // continues on the newer session, which stays open). The failure count
@@ -677,9 +677,9 @@ func (m *Manager) closeSession(sessionID datatype.SessionID, terminated bool) {
 //
 // A subscription still priming is left alone: it is not the peer's yet.
 // matter.js adds a subscription to its session only when it activates,
-// after its SubscribeResponse (ServerSubscription.ts:414-425 at db91886c),
+// after its SubscribeResponse (ServerSubscription.ts:414-425 at effbe2151),
 // and the teardown walks the sessions' subscriptions
-// (InteractionServer.ts:652-667), so a controller that subscribes twice
+// (InteractionServer.ts:657-672), so a controller that subscribes twice
 // at once keeps the first; closing it here ended its priming report
 // under it (review II, R2-P1-req2-01 follow-on).
 func (m *Manager) ClosePeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) int {
@@ -724,12 +724,12 @@ func (m *Manager) CloseFabric(fabricIndex datatype.FabricIndex) {
 // none — what the bridge passes, the session carrying RemoveFabric
 // included, R2-P1-req2-04). It is
 // the flush of matter.js's Fabric.leave before the fabric goes
-// (packages/protocol/src/fabric/Fabric.ts:456-466 at db91886c): every
+// (packages/protocol/src/fabric/Fabric.ts:456-466 at effbe2151): every
 // session of the fabric runs `closeSubscriptions(true)`
-// (packages/protocol/src/session/NodeSession.ts:383-395 at db91886c),
+// (packages/protocol/src/session/NodeSession.ts:383-395 at effbe2151),
 // each subscription closing with a flush through its own session
 // (packages/node/src/node/server/ServerSubscription.ts:773-783 at
-// db91886c, #flush: one #triggerSendUpdate), so the Leave event the node emitted a moment
+// effbe2151, #flush: one #triggerSendUpdate), so the Leave event the node emitted a moment
 // before reaches the subscribers while the fabric still admits them. A
 // subscription whose report is in flight is waited for, not skipped
 // ([Manager.claimReport]): the flush takes it once that report ended —
@@ -742,7 +742,7 @@ func (m *Manager) CloseFabric(fabricIndex datatype.FabricIndex) {
 // through the deprecated hooks, without a [FlushReporter]).
 //
 // Unlike matter.js, whose subscription is marked closed before its flush
-// (ServerSubscription.ts:796-808 at db91886c, #close;
+// (ServerSubscription.ts:796-808 at effbe2151, #close;
 // :837-846, #markClosed),
 // FlushFabric leaves the subscriptions open; they close with their
 // sessions right after, when the fabric is removed. In that window only
@@ -757,7 +757,7 @@ func (m *Manager) FlushFabric(ctx context.Context, fabricIndex datatype.FabricIn
 // session: it reports what they owe and returns once the reports are
 // answered or given up, leaving the subscriptions open to close with
 // their session. It is the flush of matter.js's rollover close
-// (packages/protocol/src/session/NodeSession.ts:476-481 at db91886c,
+// (packages/protocol/src/session/NodeSession.ts:476-481 at effbe2151,
 // `closeSubscriptions(true)` before the session closes;
 // NodeSession.ts:383-395, closeSubscriptions, which hands every
 // subscription of the session that very session, :386) (review II,
@@ -765,7 +765,7 @@ func (m *Manager) FlushFabric(ctx context.Context, fabricIndex datatype.FabricIn
 // session ([Subscription.CurrentSessionID]): a subscription moved to a
 // newer session is flushed with that one, as matter.js's #follow moves
 // it into the newer session's set (ServerSubscription.ts:820-834 at
-// db91886c).
+// effbe2151).
 func (m *Manager) FlushSession(ctx context.Context, sessionID datatype.SessionID) {
 	m.flush(ctx, func(sub *Subscription) bool { return sub.CurrentSessionID() == sessionID })
 }
@@ -794,7 +794,7 @@ func (m *Manager) flush(ctx context.Context, match func(*Subscription) bool) {
 			// sent, as matter.js returns from a closed subscription's
 			// failed update without a further report
 			// (packages/node/src/node/server/ServerSubscription.ts:564-567
-			// at db91886c; its #flush, :773-783, from #cancel only, :863,
+			// at effbe2151; its #flush, :773-783, from #cancel only, :863,
 			// only notes the next update while one is in flight,
 			// :525-528). Review II, R2-P6-par-0702.
 			sub.endReport()
@@ -1060,14 +1060,14 @@ type SubscribeArgs struct {
 	// the fabric's oldest — terminated, as [Manager.Close] ends one —
 	// instead of refusing it with [ErrFabricQuotaExceeded]. It is
 	// connectedhomeip's rule for a SubscribeRequest at the limit
-	// (src/app/InteractionModelEngine.cpp:1249-1360 at 6170af84,
+	// (src/app/InteractionModelEngine.cpp:1266-1377 at 043d5633,
 	// EnsureResourceForSubscription): a request is not refused for want of
 	// room, the requesting fabric's own subscriptions make it
-	// (:1341-1350) — except one that asks for more paths than
+	// (:1358-1367) — except one that asks for more paths than
 	// kMinSupportedPathsPerSubscription when the path pool lacks them
-	// (:1302-1308), a pool this module does not keep. connectedhomeip
+	// (:1319-1325), a pool this module does not keep. connectedhomeip
 	// applies it only to a subject that may read one of the paths it asks
-	// for — the access check precedes the resource check (:861-875) — so
+	// for — the access check precedes the resource check (:890-904) — so
 	// the caller sets it only for such a request.
 	EvictAtQuota bool
 }
@@ -1101,7 +1101,7 @@ type EventFiring struct {
 // that report honours MinIntervalFloor; for any other subscription it
 // waits for the next report — an attribute change's, an urgent event's or
 // the send interval's. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:388-412 at db91886c.
+// packages/node/src/node/server/ServerSubscription.ts:388-412 at effbe2151.
 func (m *Manager) OnEventFired(ev EventFiring) {
 	if !ev.Path.HasEndpoint || !ev.Path.HasCluster || !ev.Path.HasEvent {
 		return
@@ -1192,7 +1192,7 @@ func (m *Manager) snapshot() []*Subscription {
 // host reads without reaching the subscription itself (it cannot close
 // it). matter.js builds the same record per subscription in
 // SubscriptionsServer (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:148-158
-// at db91886c: subscriptionId, peerAddress, minIntervalFloor,
+// at effbe2151: subscriptionId, peerAddress, minIntervalFloor,
 // maxIntervalCeiling, attributeRequests, eventRequests, sendInterval),
 // keeps it in internal.subscriptions (:161) and persists it through
 // SubscriptionStore.save (:212).
@@ -1217,7 +1217,7 @@ type Info struct {
 // Snapshot lists every subscription the manager holds and has not seen
 // closed, by ID: a read-only view for a host's diagnostics. matter.js
 // keeps the list in SubscriptionsServer's internal.subscriptions
-// (SubscriptionsServer.ts:161 at db91886c; State.subscriptions,
+// (SubscriptionsServer.ts:161 at effbe2151; State.subscriptions,
 // :384-390, is deprecated and no longer written) and exposes no live
 // list of these records — its live subscriptions are per session
 // (NodeSession.ts:201-203).

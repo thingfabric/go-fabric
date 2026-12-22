@@ -67,7 +67,7 @@ func TestClientNodeChangesOmittedVersionFiltersParity(t *testing.T) {
 			descriptor.AttrPartsList:      listNode(),
 		})
 		// Time Synchronization with an empty AttributeList and without
-		// UTCTime, its changes-omitted attribute (ClientNodeTest.ts:3234-3246).
+		// UTCTime, its changes-omitted attribute (ClientNodeTest.ts:3415-3427).
 		b.attr(0, timeSync, spec.AttrClusterRevision, uintNode(2), 7)
 		b.attr(0, timeSync, spec.AttrFeatureMap, uintNode(0), 7)
 		b.attr(0, timeSync, spec.AttrAttributeList, listNode(), 7)
@@ -84,7 +84,7 @@ func TestClientNodeChangesOmittedVersionFiltersParity(t *testing.T) {
 	})
 }
 
-// levelControlList is the AttributeList of ClientNodeTest.ts:3612-3621
+// levelControlList is the AttributeList of ClientNodeTest.ts:3793-3802
 // WithOnOffTransition's LevelControl: the globals, CurrentLevel, OnLevel and
 // the three transition times.
 func levelControlList(without ...uint32) []uint64 {
@@ -160,7 +160,7 @@ func reportLevelControl(n *Node, list []uint64, values map[datatype.AttributeID]
 	n.apply(wildcard, &b.r, true)
 }
 
-// expectNoOnOffTransition is ClientNodeTest.ts:3675-3680.
+// expectNoOnOffTransition is ClientNodeTest.ts:3856-3861.
 func expectNoOnOffTransition(t *testing.T, n *Node) {
 	t.Helper()
 	c := n.Endpoint(1).Cluster(levelcontrol.ClusterID)
@@ -242,7 +242,7 @@ func TestClientNodeDropsOptionalAttributeParity(t *testing.T) {
 // data for while its descriptor's server list omits it.
 const neo uint32 = 0x125dfc11
 
-// neoReports is ClientNodeTest.ts:4253-4274 neoReports, with the
+// neoReports is ClientNodeTest.ts:4434-4455 neoReports, with the
 // revision, extra attributes and accepted commands of its variants
 // (:4285-4341).
 func neoReports(b *report, version uint32, revision uint64, extraAttr bool, accepted ...uint64) *report {
@@ -263,7 +263,7 @@ func neoReports(b *report, version uint32, revision uint64, extraAttr bool, acce
 }
 
 // serverList is the descriptor server list report of endpoint 1, with NEO
-// when withNeo (ClientNodeTest.ts:4276-4282).
+// when withNeo (ClientNodeTest.ts:4457-4463).
 func serverList(b *report, version uint32, withNeo bool) *report {
 	ids := make([]uint64, 0, len(ep1ServerList)+1)
 	for _, c := range ep1ServerList {

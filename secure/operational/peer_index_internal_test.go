@@ -7,7 +7,7 @@ package operational
 // removal from the table takes the entry out of byPeer at once, with no
 // establishment and no reaper run in between. matter.js keeps no peer
 // index; a closed session leaves its sets at the end of its close
-// (packages/protocol/src/session/NodeSession.ts:485-504 at db91886c,
+// (packages/protocol/src/session/NodeSession.ts:485-504 at effbe2151,
 // registeredSessions.delete :503; SessionManager.ts:333-335 drops it from
 // the established set).
 

@@ -112,7 +112,7 @@ func (s StatusIB) MarshalTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // integer of at most 8 bits. A wider value is refused, never masked — a
 // masked 0x100 would read as Success. chip refuses it the same way
 // (src/app/MessageDef/StatusIB.cpp:55-60 with
-// src/lib/core/TLVReader.cpp:204-214 at 6170af84,
+// src/lib/core/TLVReader.cpp:207-217 at 043d5633,
 // CHIP_ERROR_INVALID_INTEGER_VALUE); matter.js reads both as a 32-bit enum
 // (packages/types/src/protocol/types/TlvStatus.ts:15-16,
 // packages/types/src/tlv/TlvNumber.ts:303 at effbe2151) and keeps the

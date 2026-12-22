@@ -222,14 +222,14 @@ func (e *PeerCommunicationError) Unwrap() error { return e.Cause }
 
 // CommissioningTransitionError is the cause a PASE session closes with
 // once commissioning moved on — matter.js CommissioningTransitionError
-// (peer/PeerCommunicationError.ts:117).
+// (peer/PeerCommunicationError.ts:127).
 type CommissioningTransitionError struct{ Message string }
 
 func (e *CommissioningTransitionError) Error() string { return "commissioner: " + e.Message }
 
 // isCommissioningError is causedBy(error, CommissioningError): a
 // CommissioningError anywhere in the chain, the attestation's
-// DeviceAttestationError (DeviceAttestationValidator.ts:67, a
+// DeviceAttestationError (DeviceAttestationValidator.ts:122, a
 // CommissioningError there) included.
 func isCommissioningError(err error) bool {
 	var ce *CommissioningError

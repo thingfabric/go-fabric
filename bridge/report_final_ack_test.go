@@ -24,7 +24,7 @@ import (
 // closes the exchange after it and MessageExchange.close sends the
 // standalone ack of the last received message immediately
 // (packages/protocol/src/protocol/MessageExchange.ts:1172-1179 at
-// db91886c). The tracker here is attached after Start, so no pump runs:
+// effbe2151). The tracker here is attached after Start, so no pump runs:
 // before the fix the ack never left, and a controller's StatusResponse
 // waited on it until the controller's MRP gave up or its teardown bound
 // ran out.

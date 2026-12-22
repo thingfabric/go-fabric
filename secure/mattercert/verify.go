@@ -37,7 +37,7 @@ import (
 // a notBefore in the future is only logged, the throw commented out, and
 // notAfter is not compared with anything
 // (packages/protocol/src/certificate/kinds/OperationalBase.ts:99-106 at
-// db91886c). Its notBefore and notAfter need only name a representable time.
+// effbe2151). Its notBefore and notAfter need only name a representable time.
 //
 // This file ports parts of matter.js
 // packages/protocol/src/certificate/kinds/OperationalBase.ts, Noc.ts,
@@ -54,7 +54,7 @@ type Verifier struct {
 	// rootFabricID is the root certificate's matter-fabric-id when the
 	// certificate is known and carries one (optional on a root, §6.5.6.1):
 	// a NOC's fabric id must then equal it, as it must equal the ICAC's
-	// (matter.js Noc.ts:119-135 at db91886c).
+	// (matter.js Noc.ts:119-135 at effbe2151).
 	rootFabricID    datatype.FabricID
 	hasRootFabricID bool
 	// rootRCACID is the root certificate's matter-rcac-id when the
@@ -82,7 +82,7 @@ const (
 	// Mirrors chip src/credentials/CHIPCert.cpp ValidateChipRCAC keyCertSign check.
 	KeyUsageKeyCertSign uint16 = 1 << 5
 	// KeyUsageCRLSign is defined for completeness; chip does NOT require it
-	// on an RCAC — only keyCertSign is mandatory per CHIPCert.cpp:1141.
+	// on an RCAC — only keyCertSign is mandatory per CHIPCert.cpp:1143.
 	// Kept as a named constant so callers can inspect the bit without
 	// hard-coding the mask, but ValidateRCAC intentionally omits it.
 	KeyUsageCRLSign uint16 = 1 << 6
@@ -100,17 +100,17 @@ const (
 //   - KeyUsage extension present with keyCertSign set (cRLSign is NOT required).
 //   - No extendedKeyUsage extension.
 //   - BasicConstraints PathLenConstraint, when PRESENT, must be ≤ 1 (Matter
-//     restricts depth to one ICAC). chip CHIPCert.cpp:1136-1139 wraps the
+//     restricts depth to one ICAC). chip CHIPCert.cpp:1138-1141 wraps the
 //     bound in `if (mCertFlags.Has(kPathLenConstraintPresent))` — an RCAC
 //     without an explicit PathLenConstraint passes (a missing constraint
 //     means "no caller-imposed depth limit"), and PathLen=0 is also
 //     accepted because chip imposes no lower bound.
 //   - ECDSA self-signature verification: the RCAC must be signed by its own key.
 //
-// Follows connectedhomeip/src/credentials/CHIPCert.cpp:1116-1144
+// Follows connectedhomeip/src/credentials/CHIPCert.cpp:1118-1146
 // ValidateChipRCAC. The certificate-type test is IsRoot (an rcac-id and no
 // node-id) and refuses a root subject with an icac-id, a fabric id of 0 or
-// CATs — the refusals chip (:1129, ChipDN::GetCertType :606-687) and
+// CATs — the refusals chip (:1131, ChipDN::GetCertType :606-687) and
 // matter.js (Rcac.ts:69-71, :74-76, :84-86) share. Differences: the
 // self-signed test compares the subject's and issuer's RCAC-IDs, where
 // chip compares the whole subject and issuer DN (:1131); a root subject
@@ -133,7 +133,7 @@ func ValidateRCAC(c *Certificate) error {
 		return fmt.Errorf("%w: %w", ErrInvalidRCAC, err)
 	}
 	// A root subject carries no icac-id, no fabric id of 0 and no CATs:
-	// the refusals chip's certificate-type test (CHIPCert.cpp:1129,
+	// the refusals chip's certificate-type test (CHIPCert.cpp:1131,
 	// ChipDN::GetCertType :606-687) and matter.js's Rcac.ts (:69-71,
 	// :74-76, :84-86) share (R2-C2-par-0150, decision 516). A
 	// firmware-signing-id stays admitted, as matter.js admits it.
@@ -147,14 +147,14 @@ func ValidateRCAC(c *Certificate) error {
 		return fmt.Errorf("%w: root subject carries CASE Authenticated Tags", ErrInvalidRCAC)
 	}
 	// Self-signed: Subject RCAC-ID must equal Issuer RCAC-ID. chip
-	// CHIPCert.cpp:1131 compares the whole DN, mSubjectDN.IsEqual(mIssuerDN);
+	// CHIPCert.cpp:1133 compares the whole DN, mSubjectDN.IsEqual(mIssuerDN);
 	// this compares the RCAC-IDs only.
 	if c.Subject.MatterRCACID != c.Issuer.MatterRCACID {
 		return fmt.Errorf("%w: Subject RCAC-ID (0x%016X) != Issuer RCAC-ID (0x%016X); root must be self-signed",
 			ErrInvalidRCAC, c.Subject.MatterRCACID, c.Issuer.MatterRCACID)
 	}
 	// SubjectKeyId and AuthorityKeyId present and 20 bytes each: matter.js
-	// Rcac.ts:112-126 and chip (LoadCert CHIPCert.cpp:143-144, the
+	// Rcac.ts:112-126 and chip (LoadCert CHIPCert.cpp:144-145, the
 	// FixedByteSpan<kKeyIdentifierLength> read TLVReader.h:481,
 	// CHIPCert.h:50) share the refusal; [DecodeDER] admits another length,
 	// so it is checked here (R2-C2-par-0150, decision 523).
@@ -171,11 +171,11 @@ func ValidateRCAC(c *Certificate) error {
 		return fmt.Errorf("%w: authorityKeyIdentifier of %d bytes, want %d", ErrInvalidRCAC, n, keyIDSize)
 	}
 	// SubjectKeyId must equal AuthorityKeyId on a self-signed certificate.
-	// Mirrors chip CHIPCert.cpp:1133 mSubjectKeyId.data_equal(mAuthKeyId).
+	// Mirrors chip CHIPCert.cpp:1135 mSubjectKeyId.data_equal(mAuthKeyId).
 	if !bytesEqual(c.Extensions.SubjectKeyID, c.Extensions.AuthorityKeyID) {
 		return fmt.Errorf("%w: SubjectKeyId != AuthorityKeyId on self-signed RCAC", ErrInvalidRCAC)
 	}
-	// BasicConstraints must say is-ca: chip CHIPCert.cpp:1135
+	// BasicConstraints must say is-ca: chip CHIPCert.cpp:1137
 	// `VerifyOrReturnError(certData.mCertFlags.Has(CertFlags::kIsCA),
 	// CHIP_ERROR_CERT_USAGE_NOT_ALLOWED);` (R2-C2-par-0150).
 	if !c.Extensions.HasBasicConstraints || !c.Extensions.BasicConstraintsIsCA {
@@ -183,7 +183,7 @@ func ValidateRCAC(c *Certificate) error {
 	}
 	// KeyUsage must include keyCertSign. chip checks ONLY kKeyCertSign;
 	// cRLSign is NOT required by the Matter spec or chip.
-	// Mirrors chip CHIPCert.cpp:1141 KeyUsageFlags::kKeyCertSign.
+	// Mirrors chip CHIPCert.cpp:1143 KeyUsageFlags::kKeyCertSign.
 	if !c.Extensions.HasKeyUsage {
 		return fmt.Errorf("%w: KeyUsage extension absent", ErrInvalidRCAC)
 	}
@@ -192,15 +192,15 @@ func ValidateRCAC(c *Certificate) error {
 			ErrInvalidRCAC, c.Extensions.KeyUsage)
 	}
 	// No extendedKeyUsage on a root: matter.js
-	// packages/protocol/src/certificate/kinds/Rcac.ts:107-110 at db91886c
-	// refuses it (a SHALL NOT, Core §6.5.12); chip's ValidateChipRCAC (CHIPCert.cpp:1116-1144) reads none, and
+	// packages/protocol/src/certificate/kinds/Rcac.ts:107-110 at effbe2151
+	// refuses it (a SHALL NOT, Core §6.5.12); chip's ValidateChipRCAC (CHIPCert.cpp:1118-1146) reads none, and
 	// matter.js decides (decision 539).
 	if c.Extensions.HasExtendedKeyUsage {
 		return fmt.Errorf("%w: extendedKeyUsage present on a root", ErrInvalidRCAC)
 	}
 	// BasicConstraints PathLenConstraint, when present, must be ≤ 1
 	// (Matter restricts depth to at most one ICAC per §6.5.2.3).
-	// chip CHIPCert.cpp:1136-1139 ONLY checks the upper bound and ONLY
+	// chip CHIPCert.cpp:1138-1141 ONLY checks the upper bound and ONLY
 	// when the constraint is present — an RCAC without an explicit
 	// PathLenConstraint (chip-tool / openssl default) is accepted.
 	if c.Extensions.BasicConstraintsHasPathLen && c.Extensions.BasicConstraintsPathLen > 1 {
@@ -210,7 +210,7 @@ func ValidateRCAC(c *Certificate) error {
 	// ECDSA self-signature: the RCAC must be signed by its own public key.
 	// A commissioner that submits a foreign or unsigned root could later
 	// break the CASE chain if the bridge accepts it silently.
-	// Mirrors chip CHIPCert.cpp:1143 VerifyCertSignature(certData, certData).
+	// Mirrors chip CHIPCert.cpp:1145 VerifyCertSignature(certData, certData).
 	selfKey, err := c.PublicKeyECDSA()
 	if err != nil {
 		return fmt.Errorf("%w: cannot decode RCAC public key: %w", ErrInvalidRCAC, err)
@@ -262,7 +262,7 @@ func NewVerifier(rootPubKey []byte) (*Verifier, error) {
 // subjectKeyIdentifier, which the chain's authorityKeyIdentifiers must
 // name — the NOC's when the root signs it directly, the ICAC's otherwise.
 // Mirrors matter.js packages/protocol/src/certificate/kinds/Noc.ts:174-188
-// and Icac.ts:154-159 at db91886c, which compare against
+// and Icac.ts:154-159 at effbe2151, which compare against
 // `root.cert.extensions.subjectKeyIdentifier`.
 func NewVerifierFromRCAC(rcac []byte) (*Verifier, error) {
 	if len(rcac) > MaxOperationalCertTLVBytes {
@@ -344,7 +344,7 @@ func (v *Verifier) Verify(noc, icac []byte) (sigma.PeerIdentity, error) {
 		return sigma.PeerIdentity{}, fmt.Errorf("noc: %w", err)
 	}
 	// A root that names a fabric binds the NOC to it, with or without an
-	// ICAC in between — matter.js Noc.ts:119-128 at db91886c (the ICAC's
+	// ICAC in between — matter.js Noc.ts:119-128 at effbe2151 (the ICAC's
 	// fabric id is compared in checkICACShape).
 	if v.hasRootFabricID && v.rootFabricID != nocCert.Subject.MatterFabricID {
 		return sigma.PeerIdentity{}, fmt.Errorf("%w: FabricId in NoC certificate does not match the fabricId in the parent certificate: root 0x%016X != NOC 0x%016X",
@@ -383,7 +383,7 @@ func (v *Verifier) Verify(noc, icac []byte) (sigma.PeerIdentity, error) {
 		// root-signed NOC is presented together with an ICAC; an AKID that
 		// names neither is refused. Mirrors matter.js
 		// packages/protocol/src/certificate/kinds/Noc.ts:174-188 at
-		// db91886c. The verifier holds the root's public key, not its
+		// effbe2151. The verifier holds the root's public key, not its
 		// certificate unless it was built by [NewVerifierFromRCAC]: without
 		// it, the root's subjectKeyIdentifier is the one the root-signed
 		// ICAC names as its authorityKeyIdentifier, which matter.js
@@ -409,7 +409,7 @@ func (v *Verifier) Verify(noc, icac []byte) (sigma.PeerIdentity, error) {
 		// NOC is signed directly by the root: its authorityKeyIdentifier
 		// names the root's subjectKeyIdentifier, checked when the root
 		// certificate is known. Mirrors matter.js Noc.ts:174-188 at
-		// db91886c (no ICA: the issuer is the root or the NOC is refused).
+		// effbe2151 (no ICA: the issuer is the root or the NOC is refused).
 		if v.hasRootSKID && !bytesEqual(nocCert.Extensions.AuthorityKeyID, v.rootSKID[:]) {
 			return sigma.PeerIdentity{}, fmt.Errorf("%w: NOC authorityKeyIdentifier does not name the root", ErrChainBroken)
 		}
@@ -456,12 +456,12 @@ const (
 
 // maxDNRDNs is the RDN count a Matter certificate's subject or issuer may
 // carry; one with more is refused (matter.js OperationalBase.ts:92-97 at
-// db91886c; chip CHIP_CONFIG_CERT_MAX_RDN_ATTRIBUTES).
+// effbe2151; chip CHIP_CONFIG_CERT_MAX_RDN_ATTRIBUTES).
 const maxDNRDNs = 5
 
 // checkDNLimits applies the DN rules every operational certificate shares:
 // at most [maxDNRDNs] RDNs in the subject and the issuer, and no
-// matter-vvs-id in the subject: for a NOC (Noc.ts:109-111 at db91886c), an
+// matter-vvs-id in the subject: for a NOC (Noc.ts:109-111 at effbe2151), an
 // ICAC (Icac.ts:93-95) and an RCAC (Rcac.ts:89-90).
 func checkDNLimits(c *Certificate, kind string) error {
 	if n := len(c.Subject.Order); n > maxDNRDNs {
@@ -482,7 +482,7 @@ func checkDNLimits(c *Certificate, kind string) error {
 // verification of a NOC runs it too; a caller that judges a NOC before
 // its chain — AddNOC and UpdateNOC, before the public key — runs it
 // right after [Decode]. Mirrors matter.js
-// packages/protocol/src/fabric/Fabric.ts:619-621 at db91886c
+// packages/protocol/src/fabric/Fabric.ts:619-621 at effbe2151
 // (#verifyOperationalCert: CaseAuthenticatedTag.validateNocTagList,
 // packages/types/src/datatype/CaseAuthenticatedTag.ts:96-105, after
 // Noc.fromTlv, whose decode already refuses a fourth tag and a tag of
@@ -512,7 +512,7 @@ func (c *Certificate) CheckCASEAuthTags() error {
 // not a CA, only the four operational identifiers in the subject, an
 // operational node id, a non-zero fabric id, at most three CATs each with
 // a non-zero version, keyUsage digitalSignature, extendedKeyUsage carrying
-// serverAuth (Noc.ts:148-154 at db91886c: "CHIP requires only serverAuth
+// serverAuth (Noc.ts:148-154 at effbe2151: "CHIP requires only serverAuth
 // and accepts other purposes", so clientAuth alone is refused — until the
 // db021da0 lift either purpose passed here), and a 20-byte
 // subjectKeyIdentifier. Every one of them is what keeps a
@@ -632,7 +632,7 @@ func hasEKU(list []uint8, wanted ...uint8) bool {
 
 // checkValidity confirms the certificate's NotBefore/NotAfter fields name
 // representable times. It does NOT reject on the wall clock: matter.js
-// OperationalBase.ts:99-106 at db91886c only warns when notBefore lies in the future
+// OperationalBase.ts:99-106 at effbe2151 only warns when notBefore lies in the future
 // and never checks notAfter (a TODO there), and its own CA backdates every certificate
 // it issues by a year (CertificateAuthority.ts:233, :263, :304) — a
 // bridge whose clock is behind the

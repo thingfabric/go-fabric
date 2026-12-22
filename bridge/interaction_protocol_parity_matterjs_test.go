@@ -212,7 +212,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// InteractionProtocolTest.ts:2386-2403 at db91886c: under
+	// InteractionProtocolTest.ts:2433-2450 at effbe2151: under
 	// SuppressResponse a command that fails sends nothing and changes
 	// nothing.
 	t.Run("sends no response under SuppressResponse when a command throws", func(t *testing.T) {
@@ -228,7 +228,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// InteractionProtocolTest.ts:2405-2418 at db91886c: a command that
+	// InteractionProtocolTest.ts:2452-2465 at effbe2151: a command that
 	// answers with a status only runs and sends nothing.
 	t.Run("sends no response under SuppressResponse when only a status is generated", func(t *testing.T) {
 		t.Parallel()
@@ -301,8 +301,8 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 }
 
 // TestChunkedWriteAcrossMessagesParityMatterJS ports matter.js
-// packages/node/test/endpoint/server/InteractionProtocolTest.ts:1491-1613
-// at db91886c ("write chunked array values across multiple messages"): the
+// packages/node/test/endpoint/server/InteractionProtocolTest.ts:1495-1617
+// at effbe2151 ("write chunked array values across multiple messages"): the
 // REPLACE-ALL of an empty ACL in the first WriteRequest (MoreChunkedMessages)
 // and two appends (ListIndex null) in the second, on one exchange, are
 // answered by one WriteResponse each — one status, then two — and leave

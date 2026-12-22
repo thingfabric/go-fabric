@@ -119,7 +119,7 @@ type Config struct {
 	Initial onoffdef.Patch
 	// BootReason optionally returns the node's GeneralDiagnostics
 	// BootReason; StartUpOnOff is not applied after a software update
-	// (OnOffServer.ts:36, #getBootReason :324-329, at db91886c). nil
+	// (OnOffServer.ts:36, #getBootReason :325-330, at effbe2151). nil
 	// applies it.
 	BootReason func() gddef.BootReasonEnum
 	// TimeSource paces the OnTime / OffWaitTime countdown and the scene
@@ -127,7 +127,7 @@ type Config struct {
 	TimeSource clock.Clock
 	// Bridged marks a server on an endpoint under the Aggregator: matter.js
 	// does not apply StartUpOnOff there
-	// (OnOffServer.ts:37, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
+	// (OnOffServer.ts:38, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
 	// The device layer sets it for a device added under the Aggregator.
 	Bridged bool
 	// Scenes is the optional ScenesManagement port; nil serves OnOff
@@ -436,11 +436,11 @@ func (s *Server) setOnOff(ctx context.Context, st *state, on bool) error {
 // on is OnOffServer.ts:97-112: a change to on invalidates the current
 // scene (:98-100); OnOff true; with LT GlobalSceneControl true, and with
 // OnTime 0 the delayed-off timer stops and OffWaitTime is cleared
-// (OffWaitTime is kept during a timed-on phase, :104). The invalidation
+// (OffWaitTime is kept during a timed-on phase, :105). The invalidation
 // follows the sink's consent: matter.js would roll it back with the
 // refused command's transaction. "A change to on" is OnOff at command
 // start not on — matter.js tests this.state.onOff before the command
-// changes it (OnOffServer.ts:98-100 at db91886c), so the host's synchronous echo of
+// changes it (OnOffServer.ts:99-101 at effbe2151), so the host's synchronous echo of
 // this very change through [Server.Set] does not hide it — or OnOff as
 // stored after the sink returned not on, a host value the command
 // overwrites (notes/parity/by_design.md
@@ -468,7 +468,7 @@ func (s *Server) on(ctx context.Context, st *state) error {
 // scene (:120-122); OnOff false; with LT the timed-on timer stops, OnTime
 // is 0, and OffWaitTime in 1..0xFFFE starts the delayed-off timer
 // (:129-137). As in on, the change is judged on OnOff at command start
-// (this.state.onOff, OnOffServer.ts:120-122 at db91886c) or as stored
+// (this.state.onOff, OnOffServer.ts:121-123 at effbe2151) or as stored
 // after the sink returned.
 func (s *Server) off(ctx context.Context, st *state) error {
 	before := st.onOff
@@ -586,8 +586,8 @@ func timerContext(ctx context.Context) context.Context {
 }
 
 // MatterApplySceneValues implements cluster/core's SceneValuesApplier:
-// matter.js #applySceneValues (OnOffServer.ts:267-289 at db91886c), registered with
-// ScenesManagementServer.implementScenes (:60-63). A pending delayed apply
+// matter.js #applySceneValues (OnOffServer.ts:268-290 at effbe2151), registered with
+// ScenesManagementServer.implementScenes (:61-64). A pending delayed apply
 // is dropped; a value that is not a boolean (0 / 1) or equals OnOff is
 // ignored; with transition time 0 the server turns on or off at once,
 // otherwise after transitionMs on the server's clock
@@ -644,7 +644,7 @@ func (s *Server) applySceneValues(ctx context.Context, st *state, values map[dat
 	return false, nil
 }
 
-// clearSceneApply is #clearDelayedSceneApplyData (:291-295 at db91886c). The caller
+// clearSceneApply is #clearDelayedSceneApplyData (:292-296 at effbe2151). The caller
 // holds s.mu.
 func (s *Server) clearSceneApply() {
 	if !s.sceneApply.pending {
@@ -658,7 +658,7 @@ func (s *Server) clearSceneApply() {
 	}
 }
 
-// applyDelayedSceneOnOffValue is #applyDelayedSceneOnOffValue (:297-308 at db91886c):
+// applyDelayedSceneOnOffValue is #applyDelayedSceneOnOffValue (:298-309 at effbe2151):
 // the pending value, if still pending, turns the server on or off, under
 // the values of the call that armed it (ctx, [timerContext]).
 func (s *Server) applyDelayedSceneOnOffValue(ctx context.Context, gen uint64) {

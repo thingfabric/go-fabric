@@ -41,7 +41,7 @@ func commissionedFabric(t *testing.T) (*net.UDPAddr, handshake.Fabric) {
 
 // commissionedFabricWithDeviceCATs commissions a node whose NOC carries
 // deviceCATs — matter.js CaseSessionCatsTest.ts commissionedPair's
-// deviceCats at db91886c.
+// deviceCats at effbe2151.
 func commissionedFabricWithDeviceCATs(t *testing.T, deviceCATs []uint32) (*net.UDPAddr, handshake.Fabric) {
 	t.Helper()
 	_, addr, fabric := commissionedNode(t, deviceCATs)
@@ -77,7 +77,7 @@ func commissionedNode(t *testing.T, deviceCATs []uint32) (onSite, *net.UDPAddr, 
 // awaitNodeRecord waits until n holds the resumption record with id. The
 // initiator saves its record before CASE returns, the responder after the
 // establishment — in matter.js only after the Success's acknowledgement
-// wait (CaseServer.ts:331, :356-357 at db91886c), while the initiator waits
+// wait (CaseServer.ts:341, :366-367 at effbe2151), while the initiator waits
 // for nothing after the Success (CaseClient.ts:336-384) — so a test that
 // resumes right away waits for the node's record first (#578).
 func awaitNodeRecord(t *testing.T, n onSite, id []byte) {
@@ -166,7 +166,7 @@ func TestCASEAndResumption(t *testing.T) {
 // CaseSessionCatsTest.ts "replaces the CATs of a rejected resumption with
 // the peer's CATs in full CASE", "uses the peer's CATs on a session we
 // initiate with full CASE" and "… with resumption", with and without CATs
-// in the device NOC (:24-148 at db91886c; CaseClient.ts:355-366).
+// in the device NOC (:24-148 at effbe2151; CaseClient.ts:355-366).
 func TestCASEStaleRecordFallsBackToFullHandshake(t *testing.T) {
 	t.Parallel()
 	for _, deviceCATs := range [][]uint32{{0x0002_0001}, nil} {
@@ -243,7 +243,7 @@ func TestCASEUnknownDestination(t *testing.T) {
 
 // TestCASEPeerChainDoesNotVerify: a responder NOC that does not chain to
 // the root we verify against fails the handshake after Sigma2
-// (CaseClient.ts:309, fabric.verifyCredentials); that is data the peer
+// (CaseClient.ts:314, fabric.verifyCredentials); that is data the peer
 // sent, so InvalidParam goes back (CaseClient.ts:83-99).
 func TestCASEPeerChainDoesNotVerify(t *testing.T) {
 	t.Parallel()

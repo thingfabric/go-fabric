@@ -25,7 +25,7 @@ import (
 // record its service no longer publishes is dropped.
 
 // multicastInterval is MULTICAST_INTERVAL (InterfaceResponder.ts:34-35 at
-// db91886c): one multicast of a record per second and interface.
+// effbe2151): one multicast of a record per second and interface.
 const multicastInterval = time.Second
 
 // deferral is one record the rule held back (InterfaceResponder.ts

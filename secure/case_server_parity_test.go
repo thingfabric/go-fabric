@@ -410,7 +410,7 @@ func TestParityMatterJS_CasePairing_HexPinned_IPK(t *testing.T) {
 // field 5 causes the commissioner to fall back to spec defaults (500/300 ms)
 // which is wrong for a bridge that wants longer idle intervals.
 //
-// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:258-264
+// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:268-274
 // (`sendSigma2({ ..., responderSessionParams: this.#sessions.sessionParameters })`
 // — context-tag 5 kResponderSessionParams) and chip CASESession.cpp:1282,1326.
 func TestParityMatterJS_CasePairing_Sigma2_SessionParamsField5(t *testing.T) {

@@ -26,7 +26,7 @@ import (
 // ThreadNetworkDiagnostics (0x0035) read from a border router. What each
 // attribute reads follows connectedhomeip's
 // src/app/clusters/thread-network-diagnostics-server/
-// DirectThreadNetworkDiagnosticsProvider.cpp at 6170af84 (DTNDP below),
+// DirectThreadNetworkDiagnosticsProvider.cpp at 043d5633 (DTNDP below),
 // which reads an in-process OpenThread instance; here the instance is the
 // border router behind the [tbrm.BorderRouter] port, its active dataset and its
 // own diagnostics record (ADR 0027 decision 3).
@@ -485,7 +485,7 @@ func (s *DiagnosticsServer) MatterWrite(ctx context.Context, attrID datatype.Att
 
 // MatterInvoke implements [contract.ClusterServer]: with the ErrorCounts
 // feature the server registers ResetCounts
-// (ThreadNetworkDiagnosticsCluster.cpp:237-250 hands it to the provider),
+// (ThreadNetworkDiagnosticsCluster.cpp:241-254 hands it to the provider),
 // without it the definition answers; a host's handler runs in its place
 // ([specserver.SelfHeld.Handle]).
 func (s *DiagnosticsServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {

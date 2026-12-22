@@ -22,7 +22,7 @@ import (
 // image's heap and its store's rows, not only the values' bytes. Module's
 // own (review II, R2-P3-ctl-dev-02, owner decision 54; R2-P3-dr-ctl-02):
 // matter.js bounds neither what a peer's reports store nor their sum
-// (ClientStructure.ts:582-624, :1122-1168 at db91886c). The value is
+// (ClientStructure.ts:582-624, :1122-1168 at effbe2151). The value is
 // chosen (decision 59), sixteen times the 2 MiB report bound of then;
 // since decision 220 interaction.DefaultMaxReportBytesPerSession is
 // 16 MiB of charged memory, half of this quota.
@@ -162,7 +162,7 @@ func structureNames(list descriptorList) func(ep datatype.EndpointNumber, cluste
 
 // admit is the attribute data of r the image takes (review II,
 // R2-P3-ctl-dev-02, owner decision 54; module's own, matter.js stores
-// every path a report names, ClientStructure.ts:582-624 at db91886c):
+// every path a report names, ClientStructure.ts:582-624 at effbe2151):
 //
 //   - a path the peer's structure names ([structureNames], judged on the
 //     report's own Descriptor lists where it carries them, else the

@@ -56,7 +56,7 @@ func (n *Node) fabricStateServers(ts ...*endpoint.Topology) []contract.FabricSco
 // root, the Aggregator and every endpoint of the served topology drops
 // what it holds for fabricIndex (matter.js limitNodeDataToAllowedFabrics
 // on fabrics.events.deleting, node/server/ServerEnvironment.ts:188-196 at
-// db91886c). An endpoint absent now is reconciled when it joins
+// effbe2151). An endpoint absent now is reconciled when it joins
 // ([Node.reconcileFabricState]), and every server present when a fabric
 // is added drops what it holds for the new fabric's index before the
 // fabric is announced (observedFabricInstalled), so an index handed out

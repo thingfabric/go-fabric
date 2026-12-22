@@ -282,7 +282,7 @@ func TestSessionMoveCarriesOperationalAddress(t *testing.T) {
 // the address-change run's result, which may come without any probe
 // (nothing discovered, or within the cooldown). matter.js hands every
 // caller the run in flight whatever its reason
-// (PeerAddressMonitor.ts:111-112, :122 at db91886c); the rule is this
+// (PeerAddressMonitor.ts:111-112, :122 at effbe2151); the rule is this
 // module's (review II, R2-P6-conc-2111).
 func TestMonitorSuspectCheckDoesNotTakeAnAddressChangeResult(t *testing.T) {
 	t.Parallel()

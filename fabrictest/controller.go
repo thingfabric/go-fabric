@@ -90,7 +90,7 @@ type ControllerOptions struct {
 	Networks *peer.ProfilesConfig
 	// OwnNetworkProfile is the profile of our own network, whose margin
 	// pads every exchange's sends (ownNetworkProfileId,
-	// NetworkServer.ts:242); "" is "fast".
+	// NetworkServer.ts:248); "" is "fast".
 	OwnNetworkProfile string
 	// TCP is the controller's TCP roles (controller.TCPConfig). TCP runs
 	// over kernel sockets: it needs a site with Options.Loopback, as a

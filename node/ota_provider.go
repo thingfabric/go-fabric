@@ -220,7 +220,7 @@ func (n *Node) OTAProviderEndpoint() (datatype.EndpointNumber, bool) {
 // BDX is the BDX responder the provider serves its images through — the
 // transfers a controller's update manager reads the liveness of and
 // closes (matter.js SoftwareUpdateManager.#bdxSessionFor,
-// SoftwareUpdateManager.ts:432-438 at db91886c); nil without a provider.
+// SoftwareUpdateManager.ts:432-438 at effbe2151); nil without a provider.
 func (n *Node) BDX() *BDXResponder { return n.bdx }
 
 // placeOTAProvider turns the provider's assembled endpoint from a bridged
@@ -260,7 +260,7 @@ func (n *Node) otaProviderEndpointID() (datatype.EndpointNumber, bool) {
 // and cluster — added once to each fabric [OTAProviderConfig].GrantFabric
 // grants whose ACL has none, and to no fabric without GrantFabric.
 // matter.js adds it to the first fabric its own controller administers
-// (OtaSoftwareUpdateProviderServer.ts:99-141 at db91886c,
+// (OtaSoftwareUpdateProviderServer.ts:100-142 at effbe2151,
 // fabricAuthority.fabrics[0]; FabricAuthority.ts:112-114, :126-128: the
 // fabrics whose root certificate is its CA's), which a [Node] does not
 // have. The facade calls it at Start and after each CommissioningComplete.

@@ -560,7 +560,7 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// Session farewell FIRST, while the listener can still ship the
 	// CloseSession StatusReports — without it controllers keep stale
 	// CASE sessions and show the bridge unresponsive for minutes after
-	// a restart. The order is matter.js's at db91886c: the runtime's
+	// a restart. The order is matter.js's at effbe2151: the runtime's
 	// stop() (ServerNetworkRuntime.ts:427-498) ends the sessions
 	// (:456-459 prepareRuntimeShutdown → SessionManager.ts:1189-1205
 	// closeAllSessions) before the exchanges and the transports close
@@ -756,7 +756,7 @@ func (b *Bridge) closeAdvertiser() {
 // on a bridge that is not started, nothing is sent (review II,
 // R2-P2-sess-03).
 //
-// Mirrors the flush of matter.js's shutdown at db91886c:
+// Mirrors the flush of matter.js's shutdown at effbe2151:
 // ServerNode.ts:152-155 prepareRuntimeShutdown → SessionManager.ts:1189-1205
 // closeAllSessions, which runs each session's closeSubscriptionsForShutdown
 // (NodeSession.ts:397-400, a flush through the session; the subscription

@@ -34,7 +34,7 @@ func decodeStatusResponsePayload(t *testing.T, payload []byte) contract.Status {
 // TestReadRequestAbovePathCeilingIsRejectedWithPathsExhausted pins the
 // hard acceptance ceiling on read paths: matter.js
 // InteractionServer.ts:93 MAX_READ_PATHS = 10 000, rejected at
-// :375-381 at db91886c with a top-level StatusResponse(PathsExhausted) before any
+// :375-381 at effbe2151 with a top-level StatusResponse(PathsExhausted) before any
 // path is expanded.
 func TestReadRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 	t.Parallel()
@@ -70,7 +70,7 @@ func TestReadRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 
 // TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted is
 // the Subscribe twin (InteractionServer.ts:94 MAX_SUBSCRIBE_PATHS,
-// :640-646 at db91886c).
+// :645-651 at effbe2151).
 func TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -151,7 +151,7 @@ func TestSubscribeCountsItsPathsBeforeValidatingThem(t *testing.T) {
 // peer never answers ends the interaction instead of releasing the
 // next chunk: matter.js's per-chunk waitForSuccess runs under the
 // exchange timeout and a missing answer throws PeerMessageMissingError
-// (MessageExchange.ts:894-920 at db91886c), abandoning the read. Falling through
+// (MessageExchange.ts:894-920 at effbe2151), abandoning the read. Falling through
 // instead lets a silent peer hold one dispatch slot for every chunk of
 // the whole report.
 func TestReadChunkLoopAbortsWhenThePeerNeverAnswers(t *testing.T) {

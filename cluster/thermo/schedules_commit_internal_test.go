@@ -29,8 +29,8 @@ func withPreset2Schedule(cfg *ThermostatConfig) {
 
 // TestScheduleCommitCheckRunsAfterStaging: the Schedules commit check —
 // a built-in or the active schedule dropped — runs where matter.js runs
-// it, in schedules$AtomicChanged (ThermostatServer.ts:3001-3006 at
-// db91886c, AtomicWriteHandler.ts:314-320), after the Schedules staged.
+// it, in schedules$AtomicChanged (ThermostatServer.ts:2982-2987 at
+// effbe2151, AtomicWriteHandler.ts:314-320), after the Schedules staged.
 // So a Presets write that drops a preset only the dropped schedules named
 // reads the unit's staged Schedules and passes, while Schedules answers
 // INVALID_IN_STATE for the active schedule it drops.

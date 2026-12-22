@@ -51,7 +51,7 @@ func TestPairSearchTimeoutEndsASilentSearch(t *testing.T) {
 // within PairOptions.SearchTimeout is commissioned though the commissioning
 // lasts longer than the bound — matter.js's discovery timeout no longer
 // stops the device that won PASE (ParallelPaseDiscovery.ts:167-171,
-// :208-209 at db91886c). SearchTimeout and CommissionTimeout compose: the
+// :208-209 at effbe2151). SearchTimeout and CommissionTimeout compose: the
 // commissioning's own bound, longer than the search's, is not reached.
 func TestPairSearchTimeoutBoundsTheSearchOnly(t *testing.T) {
 	t.Parallel()

@@ -285,7 +285,7 @@ func (p newestTCP) Session() *exchange.Session { return p.tcp }
 // sized for the session its exchange goes on, not for the provider's
 // newest session: with a TCP session newest and the exchange on UDP, a
 // write larger than one UDP message is split. Mirrors matter.js
-// InteractionMessenger.ts:1333 (`const { maxPayloadSize } = this.exchange`).
+// InteractionMessenger.ts:1444 (`const { maxPayloadSize } = this.exchange`).
 func TestWriteChunksForTheExchangeSession(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)

@@ -18,13 +18,13 @@ import (
 
 // maxCommandRef is the highest command reference the batcher hands out
 // before it wraps to 1 — matter.js MAX_COMMAND_REF
-// (packages/protocol/src/action/client/ClientInteraction.ts:117 at db91886c).
+// (packages/protocol/src/action/client/ClientInteraction.ts:117 at effbe2151).
 const maxCommandRef = 0xffff
 
 // maxPathsPerInvoke is the provider's MaxPathsPerInvoke, at least 1 —
 // `this.#exchangeProvider.maxPathsPerInvoke ?? 1`
-// (packages/protocol/src/action/client/ClientInteraction.ts:730 at
-// db91886c).
+// (packages/protocol/src/action/client/ClientInteraction.ts:731 at
+// effbe2151).
 func (c *Interaction) maxPathsPerInvoke() int {
 	return max(c.provider.MaxPathsPerInvoke(), 1)
 }
@@ -38,13 +38,13 @@ func (c *Interaction) maxPathsPerInvoke() int {
 // Large Message quality, an interaction model revision other than the
 // default (:196-198), a DelayReportData (:203), an address override
 // (:209), an existing session required (ClientInteraction.ts:230 at
-// db91886c), OmitFalseFlags (omitFalseFlags, ClientInteraction.ts:223 at
-// db91886c) — goes on its own. Network does not block (:191): it picks the
+// effbe2151), OmitFalseFlags (omitFalseFlags, ClientInteraction.ts:223 at
+// effbe2151) — goes on its own. Network does not block (:191): it picks the
 // batch's lane (:765). beforeDispatch, the remaining field isBatchable
 // classifies (:211), is "Server only" (Invoke.ts:52-55) and has no Go
 // client option. A command timed-required in the snapshot is a
 // timed invoke even with zero options: matter.js's isBatchable reads the
-// timedRequest Invoke() inferred from the model (ClientInteraction.ts:200,
+// timedRequest Invoke() inferred from the model (ClientInteraction.ts:219,
 // Invoke.ts:136-139) (W4-ctlim-02). TimedOff goes on its own as well: the
 // batch request infers timed from the model again, so the caller's opt-out
 // survives only outside a batch.
@@ -58,7 +58,7 @@ func batchable(path im.ConcreteCommandPath, opts InvokeOptions) bool {
 }
 
 // batchLane is the commands queued for one network — matter.js BatchLane
-// (ClientInteraction.ts:142-150): each network flushes and sends its
+// (ClientInteraction.ts:161-169): each network flushes and sends its
 // batches on its own, so a command for a prioritized network never waits
 // behind another network's batch.
 type batchLane struct {
@@ -77,7 +77,7 @@ type batchLane struct {
 }
 
 // pendingCommand is one queued command — matter.js PendingCommand
-// (ClientInteraction.ts:129-140).
+// (ClientInteraction.ts:148-159).
 type pendingCommand struct {
 	ref      uint16
 	cmd      CommandRequest
@@ -106,7 +106,7 @@ func (p *pendingCommand) finish(res Result, answered bool, err error) {
 
 // invokeBatched queues one command for the batch of its lane and waits for
 // its answer — matter.js ClientInteraction.#invokeWithBatching
-// (ClientInteraction.ts:753-827 at db91886c):
+// (ClientInteraction.ts:754-828 at effbe2151):
 //
 //   - a closed interaction refuses, and an already-aborted ctx fails
 //     before anything is queued (:754-760);
@@ -182,7 +182,7 @@ func (c *Interaction) closeReasonOr(err error) error {
 	return err
 }
 
-// laneFor is #batchLaneFor (ClientInteraction.ts:820-827); the caller
+// laneFor is #batchLaneFor (ClientInteraction.ts:830-837); the caller
 // holds c.batchMu.
 func (c *Interaction) laneFor(network string) *batchLane {
 	if c.lanes == nil {

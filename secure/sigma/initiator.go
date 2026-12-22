@@ -304,7 +304,7 @@ func (i *Initiator) processSigma2(sigma2Bytes []byte) ([]byte, error) { //nolint
 	// the subject CATs of requests it sends over this session
 	// (Matter §6.6.2.1.2; chip CASESession::HandleSigma2 extracts them
 	// the same way, and matter.js does since #4884:
-	// packages/protocol/src/session/case/CaseClient.ts:285, :355 at db91886c).
+	// packages/protocol/src/session/case/CaseClient.ts:285, :355 at effbe2151).
 	var peerCATs []uint32
 	if len(peer.CATs) > 0 {
 		peerCATs = append([]uint32(nil), peer.CATs...)

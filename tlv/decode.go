@@ -105,9 +105,9 @@ func (d *Decoder) readTag(kind TagKind) (Tag, error) {
 		// tag bytes are read. Mirrors matter.js
 		// packages/types/src/tlv/TlvCodec.ts:169-171 readTag (throws
 		// UnexpectedDataError "Implicit profile tag … cannot be resolved");
-		// chip's TLVReader.cpp:916-923 (at 6170af84) ReadTag yields UnknownImplicitTag
+		// chip's TLVReader.cpp:908-915 (at 043d5633) ReadTag yields UnknownImplicitTag
 		// without an ImplicitProfileId, which VerifyElement refuses at
-		// :861-862 (CHIP_ERROR_UNKNOWN_IMPLICIT_TLV_TAG). The module sets no
+		// :853-854 (CHIP_ERROR_UNKNOWN_IMPLICIT_TLV_TAG). The module sets no
 		// implicit profile, so there is nothing to resolve the tag against.
 		return tag, fmt.Errorf("%w (tag control %d) at pos %d", ErrImplicitProfileTag, kind, d.pos-1)
 	case TagKindCommonProfile2:
@@ -302,11 +302,11 @@ func (d *Decoder) need(n int) error {
 // TLVReader.cpp:850-878 VerifyElement at 6170af84 + TLVWriter.cpp:WriteElementHead):
 //
 //   - Context tag at top level (no enclosing container) →
-//     CHIP_ERROR_INVALID_TLV_TAG (chip TLVReader.cpp:865-867).
+//     CHIP_ERROR_INVALID_TLV_TAG (chip TLVReader.cpp:857-859).
 //   - Anonymous tag inside Structure (except EndOfContainer) →
-//     CHIP_ERROR_INVALID_TLV_TAG (chip TLVReader.cpp:869-871).
+//     CHIP_ERROR_INVALID_TLV_TAG (chip TLVReader.cpp:861-863).
 //   - Non-anonymous tag inside Array →
-//     CHIP_ERROR_INVALID_TLV_TAG (chip TLVReader.cpp:873-875).
+//     CHIP_ERROR_INVALID_TLV_TAG (chip TLVReader.cpp:865-867).
 //
 // Returns nil when buf parses cleanly under the strict rules. Used
 // by [im.WireRoundTripGuard]-style tests + by north-bound code that

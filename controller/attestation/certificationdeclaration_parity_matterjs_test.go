@@ -4,7 +4,7 @@
 package attestation
 
 // A port of matter.js packages/protocol/test/certificate/CertificationDeclarationTest.ts at
-// db91886c: CertificationDeclaration.generate (secure/attestation's
+// effbe2151: CertificationDeclaration.generate (secure/attestation's
 // BuildTestCertificationDeclaration) parsed back by CertificationDeclaration.parse
 // (parseDeclaration here).
 
@@ -113,7 +113,7 @@ func TestCertificationDeclarationParse(t *testing.T) {
 }
 
 // cdEnvelope is signedData (CertificationDeclarationTest.ts:158-196 at
-// db91886c): a CMS SignedData for a valid CD content with the stated parts
+// effbe2151): a CMS SignedData for a valid CD content with the stated parts
 // replaced; nil keeps the valid part.
 type cdEnvelope struct {
 	digestAlgorithms      [][]byte

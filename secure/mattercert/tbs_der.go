@@ -69,7 +69,7 @@ var (
 	oidMatterCASEAuthTag = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 37244, 1, 6}
 	oidMatterVVSID       = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 37244, 1, 7}
 	// oidMatterFirmwareSigningID is matter-firmware-signing-id (matter.js
-	// definitions/asn.ts:98-99 at db91886c).
+	// definitions/asn.ts:98-99 at effbe2151).
 	oidMatterFirmwareSigningID = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 37244, 1, 2}
 	// oidDomainComponent is domainComponent (0.9.2342.19200300.100.1.25),
 	// an IA5String — matter.js X520.DomainComponent.
@@ -137,7 +137,7 @@ type rdnAttribute struct {
 // localityName, stateOrProvinceName, organizationName,
 // organizationalUnitName, title, name, givenName, initials,
 // generationQualifier, dnQualifier, pseudonym. Mirrors matter.js
-// packages/general/src/crypto/X520.ts:46-75 at db91886c.
+// packages/general/src/crypto/X520.ts:46-75 at effbe2151.
 var x520AttributeTypes = [...]int{3, 4, 5, 6, 7, 8, 10, 11, 12, 41, 42, 43, 44, 46, 65}
 
 // standardDNAttribute maps a standard X.520 DN TLV tag to its OID and its
@@ -145,7 +145,7 @@ var x520AttributeTypes = [...]int{3, 4, 5, 6, 7, 8, 10, 11, 12, 41, 42, 43, 44, 
 // as IA5String, 129-143 are the attributes 1-15 as PrintableString; ok is
 // false for any other tag. Mirrors matter.js
 // packages/protocol/src/certificate/kinds/DistinguishedName.ts:489-583 at
-// db91886c (distinguishedNameToAsn1 and rdnToAsn1 with the X520 encoders,
+// effbe2151 (distinguishedNameToAsn1 and rdnToAsn1 with the X520 encoders,
 // packages/general/src/crypto/X520.ts:28-79).
 func standardDNAttribute(tag uint8) (oid asn1.ObjectIdentifier, asn1Tag int, ok bool) {
 	switch {
@@ -169,7 +169,7 @@ func standardDNAttribute(tag uint8) (oid asn1.ObjectIdentifier, asn1Tag int, ok 
 // X.520 attributes go out in their arrival position with their own string
 // type ([standardDNAttribute]) — matter.js
 // packages/protocol/src/certificate/kinds/DistinguishedName.ts:489-583 at
-// db91886c (distinguishedNameToAsn1, the arrival order by encodedRdnsOf,
+// effbe2151 (distinguishedNameToAsn1, the arrival order by encodedRdnsOf,
 // :494); they used to be left out, which
 // failed every chain whose DNs carry them (Google's roots).
 func buildDN(dn DistinguishedName) []asn1.RawValue {
@@ -399,7 +399,7 @@ type extension struct {
 // buildExtensions encodes the Matter cert extensions as the X.509
 // extension list (Matter §6.5.1.4 → RFC 5280 §4.2) in the order they
 // arrived in the TLV (ext.Order). This mirrors matter.js's
-// `extensionsToAsn1` (packages/protocol/src/certificate/kinds/Certificate.ts:208),
+// `extensionsToAsn1` (packages/protocol/src/certificate/kinds/Certificate.ts:199),
 // which walks Object.entries(extensions) in insertion order — the wire
 // order TlvObject.decodeTlvInternalValue assigned the fields in. The
 // order is part of the signed bytes: Amazon's and SmartThings' roots

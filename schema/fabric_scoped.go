@@ -15,7 +15,7 @@ import (
 // A fabric-scoped command invoked on a session with no accessing fabric — a
 // PASE session before AddNOC — answers UNSUPPORTED_ACCESS (matter.js
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:287-290 at
-// db91886c, `limits.fabricScoped && !this.session.fabric`).
+// effbe2151, `limits.fabricScoped && !this.session.fabric`).
 // fabricScopedInvokePaths (invoke_access_gen.go) is generated from each
 // request command's effective access in parity/schema.json, every cluster
 // of the snapshot.
@@ -36,7 +36,7 @@ func IsFabricScopedInvoke(clusterID datatype.ClusterID, commandID datatype.Comma
 // Access.Fabric.Sensitive`) on an attribute with limits.writable. A write to
 // one on a session with no accessing fabric answers UNSUPPORTED_ACCESS
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:255-258 at
-// db91886c, `limits.fabricScoped && !this.session.fabric`).
+// effbe2151, `limits.fabricScoped && !this.session.fabric`).
 // fabricScopedWritePaths (attribute_access_gen.go) is generated from each
 // attribute's effective access in parity/schema.json.
 func IsFabricScopedWrite(clusterID datatype.ClusterID, attributeID datatype.AttributeID) bool {

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts
-// at db91886c, its "published behaviors" cases (:194-308) on the device
+// at effbe2151, its "published behaviors" cases (:194-308) on the device
 // kit: which features a cluster's default server serves, which elements a
 // selection leaves out, and that a selection breaking the FeatureMap
 // conformance is refused when the device is built. The with()/for()/

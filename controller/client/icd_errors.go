@@ -102,13 +102,13 @@ type icdAwait struct {
 // WithICDAwaitTimeout bounds the hold of the Read, Write or Invoke ctx
 // carries for a sleeping LIT ICD peer to d, in place of the time to the
 // peer's next Check-In — matter.js's per-request icdAwaitTimeout
-// (ClientRequest.ts:50).
+// (ClientRequest.ts:65).
 func WithICDAwaitTimeout(ctx context.Context, d time.Duration) context.Context {
 	return context.WithValue(ctx, icdAwaitKey{}, icdAwait{timeout: d})
 }
 
 // withoutICDHold sends the interaction ctx carries without a hold —
-// matter.js's icdAwaitTimeout false (ClientInteraction.ts:194), for the
+// matter.js's icdAwaitTimeout false (ClientInteraction.ts:213), for the
 // ICD client's own interactions.
 func withoutICDHold(ctx context.Context) context.Context {
 	return context.WithValue(ctx, icdAwaitKey{}, icdAwait{skip: true})

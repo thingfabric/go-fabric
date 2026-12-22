@@ -219,7 +219,7 @@ func sessionViews(t *testing.T) (m *Manager, clk *clocktest.Fake, establishing, 
 }
 
 // TestSessionViews ports the device-side rows of SessionViewsTest.ts at
-// db91886c that this table answers: which consumer sees the establishing
+// effbe2151 that this table answers: which consumer sees the establishing
 // session, the established one or both.
 func TestSessionViews(t *testing.T) {
 	t.Parallel()

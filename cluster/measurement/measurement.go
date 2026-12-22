@@ -577,7 +577,7 @@ func (s *PressureServer) MatterRead(ctx context.Context, attrID datatype.Attribu
 		return int16(0), true
 	case attrMaxMeasuredValue:
 		// 32766, within MaxMeasuredValue's "minMeasuredValue + 1 to
-		// 32767" (pressure-measurement.element.ts:31-33 at db91886c).
+		// 32767" (pressure-measurement.element.ts:31-33 at effbe2151).
 		// The null of a nullable int16 is -32768, not 32767.
 		return int16(32766), true
 	case attrTolerance:
@@ -613,7 +613,7 @@ func (s *PressureServer) MatterDescribe() contract.ClusterDescription {
 // hPaToMatter converts hPa to the wire unit, held to the
 // [MinMeasuredValue, MaxMeasuredValue] the server advertises (0, 32766):
 // MeasuredValue is "minMeasuredValue to maxMeasuredValue"
-// (pressure-measurement.element.ts:24-25 at db91886c), and a value below
+// (pressure-measurement.element.ts:24-25 at effbe2151), and a value below
 // it used to reach the wire — -32768 is a nullable int16's null
 // (W3-club1-08).
 func hPaToMatter(hpa float64) int16 {
@@ -642,9 +642,9 @@ const (
 // materialiser of [contract.MeasurementOccupancy] builds its
 // cluster/sensing Occupancy with it: from revision 5 on one sensor-type
 // feature is required (matter.js OccupancySensingServer.ts:23-26 at
-// db91886c logs an error for a server without one), and matter.js's
+// effbe2151 logs an error for a server without one), and matter.js's
 // server derives OccupancySensorTypeBitmap and OccupancySensorType from
-// these bits (OccupancySensingServer.ts:27-65 at db91886c).
+// these bits (OccupancySensingServer.ts:27-65 at effbe2151).
 func OccupancyFeatures(sel contract.OccupancySelection) uint32 {
 	f := uint32(sel.Detectors)
 	if f == 0 {
@@ -827,7 +827,7 @@ func (s *ElectricalPowerServer) MatterInvoke(_ context.Context, cmdID datatype.C
 // Power Measurement cluster reports on change: every reading it serves —
 // Voltage, ActiveCurrent, ActivePower and Frequency, each of the quieter
 // quality (packages/model/src/standard/elements/electrical-power-measurement.element.ts:54-55,
-// :58-59, :70-71, :94-95 at db91886c), which the bridge reports through
+// :58-59, :70-71, :94-95 at effbe2151), which the bridge reports through
 // its throttle. A reading the source does not carry reads null and never
 // changes.
 func (s *ElectricalPowerServer) MatterDescribe() contract.ClusterDescription {
@@ -872,7 +872,7 @@ func elPwrAccuracyOf(t epmdef.MeasurementTypeEnum, lo, hi int64) AccuracyStruct 
 // "-2^62 to 2^62" for Voltage, ActiveCurrent and ActivePower, "0 to
 // 1000000" for Frequency (matter.js packages/model/src/standard/elements/
 // electrical-power-measurement.element.ts:54-55, :58-59, :70-71, :94-95 at
-// db91886c).
+// effbe2151).
 const (
 	elPwrReadingBound int64 = 1 << 62
 	elPwrFrequencyMax int64 = 1_000_000
@@ -1199,7 +1199,7 @@ func (s *concentrationServer) MatterRead(ctx context.Context, attrID datatype.At
 		}
 		// Held to the advertised [MinMeasuredValue, MaxMeasuredValue]:
 		// MeasuredValue is "minMeasuredValue to maxMeasuredValue"
-		// (concentration-measurement.element.ts at 862ad75f; W3-club1-08).
+		// (concentration-measurement.element.ts at effbe2151; W3-club1-08).
 		return float32(min(max(v, concMinMeasured), concMaxMeasured)), true
 	case attrConcMinMeasuredValue:
 		return float32(concMinMeasured), true
@@ -1355,11 +1355,11 @@ func NewPM10Concentration(cfg ConcentrationConfig) (*PM10ConcentrationServer, er
 // A mains-powered device's source states [contract.PowerSourceSelection]
 // Wired ([WiredSupply]): the Wired feature in place of
 // Battery, as the model's "O.a" admits one of the two per cluster
-// (power-source-cluster.element.ts:24-25 at db91886c). It serves no
+// (power-source-cluster.element.ts:24-25 at effbe2151). It serves no
 // battery reading; its current type and its Description "Mains power" are
 // matter.js PowerSourceServer.initialize's defaults for WIRED
 // (packages/node/src/behaviors/power-source/PowerSourceServer.ts:40-46,
-// :57-61 at db91886c).
+// :57-61 at effbe2151).
 type PowerSourceServer struct {
 	src      contract.BoolMeasurementSource
 	floatSrc contract.FloatMeasurementSource
@@ -1373,7 +1373,7 @@ type PowerSourceServer struct {
 	// endpoint is the Matter endpoint this power source feeds, stamped
 	// post-construction by the endpoint assembler via [SetEndpoint] so
 	// EndpointList (0x001F) can name it. Zero means "unspecified", which
-	// Matter §11.7.6.20 permits (an empty list is reported in that case).
+	// Matter §11.7.7.32 permits (an empty list is reported in that case).
 	endpoint datatype.EndpointNumber
 }
 
@@ -1454,7 +1454,7 @@ func NewPowerSource(cfg PowerSourceConfig) (*PowerSourceServer, error) {
 // BatReplacementNeeded only on a read. matter.js reports every change of a
 // behavior's state through its own Datasource
 // (packages/node/src/behavior/state/managed/Datasource.ts:369-371 at
-// db91886c, the onChange callback). Returns a no-op unsubscribe when the
+// effbe2151, the onChange callback). Returns a no-op unsubscribe when the
 // source cannot notify.
 // cb gets the context the source notifies under.
 func (s *PowerSourceServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
@@ -1495,7 +1495,7 @@ func (s *PowerSourceServer) MatterRead(ctx context.Context, attrID datatype.Attr
 	case attrPwrDescription:
 		// matter.js PowerSourceServer.initialize's defaults for WIRED and
 		// BAT (packages/node/src/behaviors/power-source/
-		// PowerSourceServer.ts:40-46 at db91886c).
+		// PowerSourceServer.ts:40-46 at effbe2151).
 		if s.wired {
 			return "Mains power", true
 		}
@@ -1563,7 +1563,7 @@ func (s *PowerSourceServer) MatterRead(ctx context.Context, attrID datatype.Attr
 		// EndpointList names the endpoints this power source feeds. We mount
 		// one power source per bridged device endpoint, so the list is the
 		// single stamped endpoint. An unset (zero) endpoint reports the empty
-		// list, which Matter §11.7.6.20 permits as "unspecified".
+		// list, which Matter §11.7.7.32 permits as "unspecified".
 		// matter.js: power-source.element.ts EndpointList (0x001F).
 		if s.endpoint == 0 {
 			return []datatype.EndpointNumber{}, true
@@ -1612,7 +1612,7 @@ func (s *PowerSourceServer) MatterDescribe() contract.ClusterDescription {
 
 // percentToHalfPercent converts a 0-100 battery percentage to Matter's
 // BatPercentRemaining wire encoding — half-percent units, uint8
-// 0..200 — per Matter §11.7.6.5.2 / matter.js
+// 0..200 — per Matter §11.7.7.13 / matter.js
 // power-source-cluster.element.ts:68-71 (constraint "max 200"). Rounds
 // first, then clamps — a value like 100.4 % rounds to 200.8 half-
 // percent before the ceiling clamps it to 200, rather than clamping

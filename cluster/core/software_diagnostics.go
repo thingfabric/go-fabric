@@ -18,7 +18,7 @@ import (
 // CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE
 // (src/app/clusters/software-diagnostics-server/SoftwareDiagnosticsCluster.cpp
 // EncodeValue :98-109, at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20).
+// 043d5633caf595cf69465d9fe9ae69d58b729ab9).
 //
 // ctx is the read's, with its cancellation: the host may answer with I/O
 // and give up when the request is gone.
@@ -40,7 +40,7 @@ type WatermarkReporter interface {
 	// is the read's, with its cancellation.
 	CurrentHeapHighWatermark(ctx context.Context) (bytes uint64, ok bool)
 	// ResetWatermarks restarts the high watermark at the current use
-	// (SoftwareDiagnosticsCluster.h ResetWatermarks :90). An error
+	// (SoftwareDiagnosticsCluster.h ResetWatermarks :95). An error
 	// answers FAILURE, or the status it carries.
 	ResetWatermarks(ctx context.Context) error
 }

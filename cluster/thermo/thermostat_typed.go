@@ -67,8 +67,8 @@ var setpointKeys = map[datatype.AttributeID]struct {
 // are applied before the setpoints, so a lower limit and a setpoint inside
 // it may come together (R2-P6-err-1561). A combination the reconcile
 // cannot fit is refused and nothing is stored. A changed occupied (unoccupied) setpoint ends the active
-// preset in effect, as a local direct change does (ThermostatServer.ts:761-781
-// at db91886c).
+// preset in effect, as a local direct change does (ThermostatServer.ts:753-773
+// at effbe2151).
 //
 // Presets and ActivePresetHandle, which the host owns too, go through
 // [ThermostatServer.SetPresets] and [ThermostatServer.SetActivePresetHandle]
@@ -251,8 +251,8 @@ func directSetpointWrites(st setpointState, checked map[datatype.AttributeID]any
 // currentOccupancyWrittenLocked reports whether direct holds a setpoint of
 // the occupancy in effect: the occupied pair when occupied, the unoccupied
 // pair otherwise. Mirrors matter.js
-// packages/node/src/behaviors/thermostat/ThermostatServer.ts:795-800 at
-// db91886c (#setpointChangedInTransaction looks only at the two setpoints
+// packages/node/src/behaviors/thermostat/ThermostatServer.ts:787-792 at
+// effbe2151 (#setpointChangedInTransaction looks only at the two setpoints
 // of the current occupancy). The caller holds s.mu.
 func (s *ThermostatServer) currentOccupancyWrittenLocked(direct []datatype.AttributeID) bool {
 	heat, cool := thermoAttrOccupiedHeatingSetpoint, thermoAttrOccupiedCoolingSetpoint
@@ -266,9 +266,9 @@ func (s *ThermostatServer) currentOccupancyWrittenLocked(direct []datatype.Attri
 // occupied or unoccupied setpoint a SetAttributes wrote directly, as a
 // local direct change does; a setpoint that only moved to keep the limits
 // or the deadband keeps it. Mirrors matter.js
-// packages/node/src/behaviors/thermostat/ThermostatServer.ts:756-781 at
-// db91886c (#leavePresetOnSetpointWrite skips a value
-// #noteReconciledSetpoints recorded, :1439-1474).
+// packages/node/src/behaviors/thermostat/ThermostatServer.ts:748-773 at
+// effbe2151 (#leavePresetOnSetpointWrite skips a value
+// #noteReconciledSetpoints recorded, :1431-1466).
 func (s *ThermostatServer) clearActivePresetAfterSet(ctx context.Context, tx *changetx.Tx, direct []datatype.AttributeID) {
 	reevaluate := false
 	for _, id := range direct {

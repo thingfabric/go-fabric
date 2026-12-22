@@ -377,7 +377,7 @@ func (s *sceneApplier) MatterApplySceneValues(_ context.Context, values map[data
 
 // TestScenesRecallGoesOnPastARefusedApply holds review finding #146 at the
 // scenes server, as matter.js ScenesManagementServer.ts:918-922 and
-// :461-462 at db91886cb do it, not chip's fail-fast SceneApplyEFS: a
+// :461-462 at effbe2151 do it, not chip's fail-fast SceneApplyEFS: a
 // cluster whose apply fails is logged at Warn, the other clusters are
 // still applied, and the recall answers Success with the scene current.
 func TestScenesRecallGoesOnPastARefusedApply(t *testing.T) {
@@ -442,7 +442,7 @@ func TestScenesRecallThroughTheServersApplier(t *testing.T) {
 
 // TestScenesGroupZeroIsRefusedInAGroupSession holds every scene command to
 // matter.js packages/node/src/behaviors/scenes-management/
-// ScenesManagementServer.ts:234-243 at db91886c
+// ScenesManagementServer.ts:234-243 at effbe2151
 // (#assertSceneCommandParameter, which all eight commands call): a group
 // message whose GroupID is 0 fails with INVALID_COMMAND and changes
 // nothing — CopyScene for either of its groups (:497-505); a unicast

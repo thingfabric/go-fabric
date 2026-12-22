@@ -144,9 +144,9 @@ func otaPayload() []byte {
 }
 
 // otaProviderKVS is the provider's persistent store every SU case names
-// (TC_SU_2_2.py:41 KVS_PATH, TC_SU_2_4.py:107 provider_kvs_path default:
+// (TC_SU_2_2.py:43 KVS_PATH, TC_SU_2_4.py:109 provider_kvs_path default:
 // /tmp/chip_kvs_provider); the cases remove it by prefix in their
-// teardown (TC_SUTestBase.py:405-423 at 6170af84, clear_kvs).
+// teardown (su_support.py:561-579 at 043d5633, clear_kvs).
 const otaProviderKVS = "/tmp/chip_kvs_provider"
 
 // otaDownloadLink is where TC-SU-2.5 finds the image the daemon downloads.
@@ -182,10 +182,10 @@ func otaDownloadLinkCommand(work string) []string {
 //
 // The store goes after the process is gone, not before: TC-SU-2.2's own
 // teardown removes the store first and terminates the provider second
-// (TC_SU_2_2.py:186-190), and chip's Linux store writes its whole content
+// (TC_SU_2_2.py:203-207), and chip's Linux store writes its whole content
 // back on every commit — a temp file renamed over the path
 // (src/platform/Linux/CHIPLinuxStorageIni.cpp:92-105 CommitConfig at
-// 6170af84) — so the provider's shutdown recreated the store with the
+// 043d5633) — so the provider's shutdown recreated the store with the
 // fabric TC-SU-2.2 had commissioned it into. TC-SU-2.4's provider then
 // came up operational on that fabric and advertised no commissionable
 // service (its log in run 38142202247: "Advertise operational node

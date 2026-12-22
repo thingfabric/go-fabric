@@ -4,7 +4,7 @@
 package peer
 
 // A port of matter.js packages/protocol/test/peer/InitialContactScheduleTest.ts
-// at db91886c (matter.js #4794): the Sigma1 transmission schedule of one
+// at effbe2151 (matter.js #4794): the Sigma1 transmission schedule of one
 // address. matter.js sends a never-acknowledged Sigma1 on a MessageExchange
 // over a mock channel with MockTime; here an unsecured session of an
 // exchange.Manager on the harness's fake clock and silent socket carries
@@ -452,7 +452,7 @@ func TestInitialContactScheduleParity(t *testing.T) {
 // attempts), so the saving decides: the try's exchange is cleared at the
 // start of a try, and a fresh exchange reports no saving; matter.js
 // registers the kick only after createExchange (PeerConnection.ts:588,
-// :623 at db91886c).
+// :623 at effbe2151).
 func TestInitialContactRefreshKickBeforeSend(t *testing.T) {
 	t.Parallel()
 	t.Run("a fresh exchange reports no saving", func(t *testing.T) {

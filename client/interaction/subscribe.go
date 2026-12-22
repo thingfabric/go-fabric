@@ -23,7 +23,7 @@ import (
 // packages/protocol/src/action/client/ClientInteraction.ts:120
 // (SUBSCRIPTION_PROCESSING_TIME = 10 s), :184 (DEFAULT_MIN_INTERVAL_FLOOR =
 // 1 s) and :192 (SUBSCRIPTION_MAX_INTERVAL_PUBLISHER_LIMIT = 60 min) at
-// db91886c.
+// effbe2151.
 const (
 	SubscriptionProcessingTime            = 10 * time.Second
 	DefaultMinIntervalFloor               = time.Second
@@ -62,7 +62,7 @@ type SubscribeRequest struct {
 	// value. Only a subscription through a node honours it — matter.js
 	// ClientNodeInteraction's includeKnownVersions
 	// (packages/node/src/node/client/ClientNodeInteraction.ts:111-124 at
-	// db91886c, :123-124), here controller/client's Node.Subscribe;
+	// effbe2151, :123-124), here controller/client's Node.Subscribe;
 	// [Interaction.Subscribe] keeps no versions and sends
 	// DataVersionFilters as given, as for a read ([ReadRequest]).
 	IncludeKnownVersions bool
@@ -89,7 +89,7 @@ type SubscribeRequest struct {
 	// the error logged; a sustained subscription logs it, warning once,
 	// and keeps running. Mirrors matter.js's subscribe, whose updated
 	// rejection fails the establishment (ClientSubscribeTest.ts:1276-1332
-	// at db91886c), and
+	// at effbe2151), and
 	// SustainedSubscription.#deliver
 	// (packages/protocol/src/action/client/subscription/SustainedSubscription.ts:339-352).
 	//
@@ -164,8 +164,8 @@ func Interval(d time.Duration) *time.Duration { return &d }
 
 // Subscribe subscribes on a fresh exchange. Mirrors matter.js
 // ClientInteraction.subscribe
-// (packages/protocol/src/action/client/ClientInteraction.ts:1020-1194 at
-// db91886c; review II, R2-P6-doc-2906):
+// (packages/protocol/src/action/client/ClientInteraction.ts:1021-1195 at
+// effbe2151; review II, R2-P6-doc-2906):
 //
 //   - a request without paths is refused, more paths than the provider's
 //     subscribePathsSupported only logged (:1023-1036);
@@ -202,8 +202,8 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (sub 
 	if paths == 0 {
 		return nil, fmt.Errorf("%w: when subscribing to attributes and events, at least one must be specified", ErrMalformedRequest)
 	}
-	// Mirrors matter.js packages/protocol/src/action/client/ClientInteraction.ts:1027-1031
-	// at db91886c (subscribe): a sustained subscription re-establishes its
+	// Mirrors matter.js packages/protocol/src/action/client/ClientInteraction.ts:1028-1032
+	// at effbe2151 (subscribe): a sustained subscription re-establishes its
 	// session, so it cannot require an existing one.
 	if req.Sustain && req.RequireExistingSession {
 		return nil, fmt.Errorf("%w: a sustained subscription re-establishes its session, so it cannot require an existing session", ErrMalformedRequest)
@@ -220,7 +220,7 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (sub 
 	}
 	// A closed interaction establishes nothing: a sustained subscription
 	// would otherwise retry for ever against it (ClientInteraction.ts:294-299
-	// at db91886c closes only what it established before).
+	// at effbe2151 closes only what it established before).
 	c.closeMu.Lock()
 	closed := c.closed
 	c.closeMu.Unlock()
@@ -325,8 +325,8 @@ func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer e
 	}
 	// A failed establishment is abandoned, not dropped: the request may
 	// have reached the peer, which may hold the subscription and send its
-	// report — unless the peer or the session ended it (ClientInteraction.ts:1099-1112
-	// at db91886c).
+	// report — unless the peer or the session ended it (ClientInteraction.ts:1100-1113
+	// at effbe2151).
 	fail := func(err error) (*Subscription, error) {
 		awaitReport := !errors.Is(err, exchange.ErrTransient) && !errors.Is(err, exchange.ErrNetwork) &&
 			!errors.Is(err, exchange.ErrRetransmissionLimit) && !errors.Is(err, exchange.ErrSessionClosed) && !isStatusError(err)
@@ -368,7 +368,7 @@ func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer e
 	sub := c.subs.newSubscription(peer, req, c.log)
 	sub.id, sub.maxInterval = resp.SubscriptionID, resp.MaxInterval
 	sub.maxPeerResponseTime = c.provider.MaximumPeerResponseTime(SubscriptionProcessingTime, false)
-	// Mirrors matter.js ClientInteraction.ts:1087-1096, :1127 at db91886c.
+	// Mirrors matter.js ClientInteraction.ts:1088-1097, :1128 at effbe2151.
 	sub.compactPriming = primesCompactly(req, allFiltersSent)
 	if err := c.register(sub, add); err != nil {
 		return nil, err
@@ -379,8 +379,8 @@ func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer e
 }
 
 // abandonSubscription ends an abandoned establishment on the peer —
-// InteractionMessenger.abandonSubscription (InteractionMessenger.ts:1158-1179
-// at db91886c) under the interaction's closing: a report whose status is
+// InteractionMessenger.abandonSubscription (InteractionMessenger.ts:1171-1192
+// at effbe2151) under the interaction's closing: a report whose status is
 // owed is answered INVALID_SUBSCRIPTION; otherwise, with awaitReport, the
 // next report is awaited and answered so. A failure is logged only.
 func (c *Interaction) abandonSubscription(m *messenger, awaitReport bool) {
@@ -405,7 +405,7 @@ func (c *Interaction) abandonSubscription(m *messenger, awaitReport bool) {
 	m.reportAwaitsStatus = false
 	// Sent once even while closing; the closing ends only the wait for
 	// its acknowledgement and the retransmissions (ackWaitAbort,
-	// InteractionMessenger.ts:1129, MessageExchange.ts:125-130).
+	// InteractionMessenger.ts:1184, MessageExchange.ts:125-130).
 	if err := m.sendInvalidSubscription(ctx.Done()); err != nil {
 		c.log.DebugContext(ctx, "matter.controller.interaction.abandoned_not_terminated", slog.Uint64("subscription_id", uint64(id)), slog.Any("err", err))
 		return
@@ -427,7 +427,7 @@ func isStatusError(err error) bool {
 // The estimate ignores attribute sizes and which clusters the filters
 // cover. Mirrors matter.js primesCompactly
 // (packages/protocol/src/action/client/ClientInteraction.ts:82-99 at
-// db91886c).
+// effbe2151).
 func primesCompactly(req SubscribeRequest, allFiltersSent bool) bool {
 	attributesCompact := true
 	for _, p := range req.Attributes {

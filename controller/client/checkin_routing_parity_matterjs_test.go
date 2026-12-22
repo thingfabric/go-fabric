@@ -4,7 +4,7 @@
 package client
 
 // A port of matter.js packages/protocol/test/securechannel/SecureChannelProtocolTest.ts
-// at 862ad75f. matter.js hands a Check-In to SecureChannelProtocol.onNewExchange,
+// at effbe2151. matter.js hands a Check-In to SecureChannelProtocol.onNewExchange,
 // which sends nothing, closes the exchange and offers the payload to every
 // fabric's FabricIcd. Go splits the path: the exchange manager's half —
 // nothing sent, the exchange and the inbound session closed — is held by

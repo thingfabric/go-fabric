@@ -14,12 +14,12 @@ import (
 // AvailableUpdate is an update a check found for a node, as
 // [Manager.AvailableUpdates] lists it and an [AvailableUpdateStore] keeps
 // it. matter.js keeps the same per peer (Internal.knownUpdates,
-// SoftwareUpdateManager.ts:2256 at db91886c) but in memory only and
+// SoftwareUpdateManager.ts:2272 at effbe2151) but in memory only and
 // without a getter (BD-Matter-OTAManager-KnownUpdatesKept).
 //
 // The manager keeps it until the node's queued update completes (also to a
 // lower version than the one found, as matter.js's #completeUpdate drops
-// knownUpdates, SoftwareUpdateManager.ts:1126-1127 at db91886c), the node's
+// knownUpdates, SoftwareUpdateManager.ts:1126-1127 at effbe2151), the node's
 // Basic Information reports the found version or a higher one or another
 // vendor or product than the update's, a check of
 // the node's product succeeds without an update within the scope it was

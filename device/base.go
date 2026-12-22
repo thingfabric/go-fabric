@@ -71,7 +71,7 @@ func withBaseOptional(t *Type, s *settings) *Type {
 // ConditionBridgedPowerSourceInfo is the Base device type's condition a
 // bridged device states when it carries power-source information
 // (matter.js packages/model/src/standard/elements/base.element.ts:40 at
-// db91886c, `Condition({ name: "BridgedPowerSourceInfo" })`). The kit
+// effbe2151, `Condition({ name: "BridgedPowerSourceInfo" })`). The kit
 // states it for a device whose declarations mount PowerSource through the
 // BridgedNode rule ([withBridgedPowerSource]).
 const ConditionBridgedPowerSourceInfo = "BridgedPowerSourceInfo"

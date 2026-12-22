@@ -24,7 +24,7 @@ func (m *Manager) indexOfLocked(p exchange.PeerAddress) int {
 }
 
 // entryOfLocked is the node's queue entry, nil for none (#entryFor,
-// SoftwareUpdateManager.ts:595-597 at db91886c).
+// SoftwareUpdateManager.ts:595-597 at effbe2151).
 func (m *Manager) entryOfLocked(p exchange.PeerAddress) *queueEntry {
 	if i := m.indexOfLocked(p); i >= 0 {
 		return m.queue[i]
@@ -38,7 +38,7 @@ func (m *Manager) entryOfLocked(p exchange.PeerAddress) *queueEntry {
 // above the target completes it; a version below resets an update that is
 // underway, and the queue runs.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1035-1089 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1035-1089 at effbe2151
 // (#onSoftwareVersionChanged).
 func (m *Manager) onSoftwareVersionChanged(p exchange.PeerAddress, newVersion uint32, isStartUp bool) {
 	m.mu.Lock()
@@ -81,7 +81,7 @@ func (m *Manager) onSoftwareVersionChanged(p exchange.PeerAddress, newVersion ui
 	m.log.Info("ota.manager.below_target", slog.String("node", peerString(p)),
 		slog.Uint64("version", uint64(newVersion)), slog.Uint64("target", uint64(target)))
 	// An announcing entry was already restarted, as by the other event of
-	// the same reboot (SoftwareUpdateManager.ts:1081 at db91886c).
+	// the same reboot (SoftwareUpdateManager.ts:1081 at effbe2151).
 	if e.phase.underway() {
 		m.log.Info("ota.manager.version_change_clears_progress", slog.String("node", peerString(p)))
 		m.resetEntryProgressLocked(e)
@@ -91,7 +91,7 @@ func (m *Manager) onSoftwareVersionChanged(p exchange.PeerAddress, newVersion ui
 }
 
 // onSubscribedAfterApply is #onSubscribedAfterApply
-// (SoftwareUpdateManager.ts:1091-1118 at db91886c): an
+// (SoftwareUpdateManager.ts:1091-1118 at effbe2151): an
 // Applying update whose node reports a version below the target over a
 // subscription established after its restart deadline did not apply.
 func (m *Manager) onSubscribedAfterApply(p exchange.PeerAddress, n *client.Node) {
@@ -104,7 +104,7 @@ func (m *Manager) onSubscribedAfterApply(p exchange.PeerAddress, n *client.Node)
 // node reports: an update in progress whose attempt applies, resubscribed
 // after its restart deadline below the target, failed.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1091-1118 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1091-1118 at effbe2151
 // (#onSubscribedAfterApply).
 func (m *Manager) subscribedAfterApply(p exchange.PeerAddress, version uint32) {
 	m.mu.Lock()
@@ -139,7 +139,7 @@ func (m *Manager) subscribedAfterApply(p exchange.PeerAddress, version uint32) {
 // a failure of another version is, and the entry takes the consent's
 // version. m.mu is held.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1142-1174 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1142-1174 at effbe2151
 // (#failUpdate).
 func (m *Manager) failUpdateLocked(e *queueEntry) {
 	p, failed, ph := e.peer, e.Target, e.phase
@@ -172,7 +172,7 @@ func (m *Manager) failUpdateLocked(e *queueEntry) {
 // scheduleExpiryLocked starts the timer for the next failed consent to
 // expire, or stops it when no consent failed. m.mu is held.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1176-1190 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1176-1190 at effbe2151
 // (#scheduleExpiry).
 func (m *Manager) scheduleExpiryLocked() {
 	if m.expiryTimer != nil {
@@ -203,7 +203,7 @@ func (m *Manager) scheduleExpiryLocked() {
 // right its offer gave. Each removed consent is reported as
 // [UpdateConsentChanged] (Go-only).
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1192-1214 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1192-1214 at effbe2151
 // (#expireFailedUpdates).
 func (m *Manager) expireFailedUpdates(gen uint64) {
 	m.mu.Lock()
@@ -235,7 +235,7 @@ func (m *Manager) expireFailedUpdates(gen uint64) {
 // version, and queues the consent's version when it is higher. m.mu is
 // held.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1120-1140 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1120-1140 at effbe2151
 // (#completeUpdate).
 func (m *Manager) completeUpdateLocked(e *queueEntry, completed uint32) {
 	p := e.peer
@@ -258,7 +258,7 @@ func (m *Manager) completeUpdateLocked(e *queueEntry, completed uint32) {
 // wait for the next one as queued, reset now, and take the consent's
 // version (#retarget). m.mu is held.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:475-480 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:475-480 at effbe2151
 // (#resetEntryProgress).
 func (m *Manager) resetEntryProgressLocked(e *queueEntry) {
 	m.abortAnnouncementLocked(e)
@@ -272,7 +272,7 @@ func (m *Manager) resetEntryProgressLocked(e *queueEntry) {
 // updateFailed. A changed target reports [UpdateQueued] (Go-only). m.mu is
 // held.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:482-507 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:482-507 at effbe2151
 // (#retarget).
 func (m *Manager) retargetLocked(e *queueEntry) {
 	if e.phase.state == phaseProgress {
@@ -318,7 +318,7 @@ func (m *Manager) newUpdateLocked(e *queueEntry, queued bool) {
 // version of the peer's consent failed since the consent was given. It is
 // not announced and not listed; an entry in progress is never failed.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:509-515 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:509-515 at effbe2151
 // (#isFailed).
 func (m *Manager) isFailedLocked(e *queueEntry) bool {
 	c := m.consents[e.peer]
@@ -328,7 +328,7 @@ func (m *Manager) isFailedLocked(e *queueEntry) bool {
 // targetOfLocked is the version of the peer's consent for the product, also
 // while the update to it counts as failed.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:517-523 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:517-523 at effbe2151
 // (#targetOf).
 func (m *Manager) targetOfLocked(p exchange.PeerAddress, vid datatype.VendorID, pid uint16) (uint32, bool) {
 	if c := m.consents[p]; c != nil && c.VendorID == vid && c.ProductID == pid {
@@ -342,7 +342,7 @@ func (m *Manager) targetOfLocked(p exchange.PeerAddress, vid datatype.VendorID, 
 // [UpdateFailed] with err, or nothing for 0. It is the only way an entry
 // leaves the queue. m.mu is held.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:525-537 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:525-537 at effbe2151
 // (#dequeue).
 func (m *Manager) dequeueLocked(e *queueEntry, kind softwareupdate.UpdateEventKind, err error) {
 	m.abortAnnouncementLocked(e)
@@ -355,7 +355,7 @@ func (m *Manager) dequeueLocked(e *queueEntry, kind softwareupdate.UpdateEventKi
 
 // abortAnnouncementLocked ends a running announcement of the entry early;
 // its result is ignored anyway (#abortAnnouncement,
-// SoftwareUpdateManager.ts:590-593 at db91886c).
+// SoftwareUpdateManager.ts:590-593 at effbe2151).
 func (m *Manager) abortAnnouncementLocked(e *queueEntry) {
 	if e.announcement != nil {
 		e.announcement.abort(errAnnouncementAborted)
@@ -364,14 +364,14 @@ func (m *Manager) abortAnnouncementLocked(e *queueEntry) {
 
 // postOutcomeLocked queues [UpdateDone] or [UpdateFailed] of the peer,
 // emitted once the change ends (#queueEvent,
-// SoftwareUpdateManager.ts:563-569 at db91886c).
+// SoftwareUpdateManager.ts:563-569 at effbe2151).
 func (m *Manager) postOutcomeLocked(kind softwareupdate.UpdateEventKind, p exchange.PeerAddress, t softwareupdate.Target, err error) {
 	m.postEventLocked(softwareupdate.UpdateEvent{Kind: kind, Peer: p, Target: t, Err: err})
 }
 
 // postUpdateAvailableLocked queues updateAvailable of the peer
 // (requestConsentForUpdate, SoftwareUpdateManager.ts:1252-1259 at
-// db91886c).
+// effbe2151).
 func (m *Manager) postUpdateAvailableLocked(p exchange.PeerAddress, details softwareupdate.SoftwareUpdateInfo, t softwareupdate.Target) {
 	m.postEventLocked(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateAvailable, Peer: p, Target: t, Info: details})
 }
@@ -405,9 +405,9 @@ func (m *Manager) readPresenceLocked() (gone func(exchange.PeerAddress) bool) {
 }
 
 // unlock ends a change of the manager's state (#mutate,
-// SoftwareUpdateManager.ts:539-561 at db91886c): the attempts the rules
+// SoftwareUpdateManager.ts:539-561 at effbe2151): the attempts the rules
 // ended reset the entries that followed them (#endAttempt,
-// SoftwareUpdateManager.ts:1216-1227 at db91886c), a queue run the change
+// SoftwareUpdateManager.ts:1216-1227 at effbe2151), a queue run the change
 // asked for runs — it reads the registry outside m.mu, so m.mu is released
 // for that read (readPresenceLocked). The change's events are emitted —
 // appended to the observers' queue, which takes their own lock and never
@@ -464,7 +464,7 @@ func (m *Manager) emitEventsLocked() {
 
 // resetEndedLocked resets the entries linked to the attempts the rules
 // ended since the last call (#endAttempt, SoftwareUpdateManager.ts:1216-1227
-// at db91886c), except while updates are suppressed. m.mu is held.
+// at effbe2151), except while updates are suppressed. m.mu is held.
 func (m *Manager) resetEndedLocked() {
 	for _, a := range m.attempts.TakeEnded() {
 		if m.suppress {

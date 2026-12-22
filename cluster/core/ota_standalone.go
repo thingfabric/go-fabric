@@ -114,7 +114,7 @@ var (
 // rules: one answered offer per requestor, the admission of a new query,
 // the apply table and the end of an attempt at NotifyUpdateApplied.
 // matter.js has no provider without its SoftwareUpdateManager
-// (OtaSoftwareUpdateProviderServer.ts:81-82 at db91886c).
+// (OtaSoftwareUpdateProviderServer.ts:82-83 at effbe2151).
 //
 // It also implements [contract.FabricScopedState]: a removed fabric's
 // attempts end and its requestors lose their transfer scope.
@@ -142,13 +142,13 @@ type OTAStandaloneManagerConfig struct {
 	BDX *bdx.Responder
 	// BDXMaxBlockSize, when set, caps the block size of the image
 	// transfers the manager offers (bdxTransferOptionsFor maxBlockSize,
-	// SoftwareUpdateManager.ts:1530-1536 at db91886c).
+	// SoftwareUpdateManager.ts:1530-1536 at effbe2151).
 	BDXMaxBlockSize uint16
 	// DelegateConsentToRequestor lets the manager delegate the consent of
 	// an image that needs one to a requestor whose QueryImage says it can
 	// consent ([OTAProviderConfig].DelegateConsentToRequestor).
 	//
-	// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2158-2171 at db91886c
+	// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2174-2187 at effbe2151
 	// (State.delegateConsentToRequestor, default false).
 	DelegateConsentToRequestor bool
 	// SessionActivity, when set, reports when the peer last sent on the
@@ -271,7 +271,7 @@ func transferOf(r *bdx.Responder, peer OTAPeer) interface {
 // delegates on the switch and RequestorCanConsent alone
 // (BD-Matter-OTAProvider-StandaloneManager, F-b25ed960-21).
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:638-647 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:638-647 at effbe2151
 // (mayDelegateConsentTo).
 func (m *otaStandaloneManager) MayDelegateConsentTo(_ context.Context, _ OTAPeer, req provdef.QueryImageRequest) bool {
 	return m.delegate && req.RequestorCanConsent != nil && *req.RequestorCanConsent

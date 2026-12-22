@@ -117,7 +117,7 @@ CREATE TABLE IF NOT EXISTS matter_group_keys (
 );
 
 -- matter_group_key_map binds GroupID -> GroupKeySetID per fabric
--- (Matter §11.2.10.4 GroupKeyMap attribute).
+-- (Matter §11.2.6.1 GroupKeyMap attribute).
 --
 -- group_key_set_id deliberately carries no foreign key to
 -- matter_group_keys: a GroupKeyMap entry may name a key set that is not

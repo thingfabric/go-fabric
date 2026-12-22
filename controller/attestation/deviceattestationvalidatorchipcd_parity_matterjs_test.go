@@ -4,7 +4,7 @@
 package attestation
 
 // A port of matter.js packages/protocol/test/certificate/
-// DeviceAttestationValidatorChipCdTest.ts at db91886c. The validator is
+// DeviceAttestationValidatorChipCdTest.ts at effbe2151. The validator is
 // driven with connectedhomeip's commissioner DUT vectors, each an
 // attestation whose CD breaks or keeps one rule. matter.js's offline
 // DclCertificateService seeded with the CHIP test PAAs is TestStore (the
@@ -25,7 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// chipCDValidate is validate (:81-103 at db021da0): the vector's CD in
+// chipCDValidate is validate (:81-103 at effbe2151): the vector's CD in
 // attestation elements with a fresh nonce, signed with the vector's DAC
 // key over elements ‖ challenge.
 func chipCDValidate(t *testing.T, v chipVector, store PAAStore) (Result, error) {
@@ -61,7 +61,7 @@ func chipCDValidate(t *testing.T, v chipVector, store PAAStore) (Result, error) 
 	})
 }
 
-// chipCDRefusal is expectRefusal (:105-116 at db021da0).
+// chipCDRefusal is expectRefusal (:105-116 at effbe2151).
 func chipCDRefusal(t *testing.T, name string, check Check, pattern string) {
 	t.Helper()
 	_, err := chipCDValidate(t, chipVectorNamed(t, name), TestStore())
@@ -87,7 +87,7 @@ func noFindingsAt(t *testing.T, res Result, levels ...Level) {
 }
 
 // TestChipCDAcceptsValidCD: describe "accepts every valid CD" (:118-126 at
-// db021da0).
+// effbe2151).
 func TestChipCDAcceptsValidCD(t *testing.T) {
 	t.Parallel()
 	for _, name := range chipVectors(t).Groups["acceptedCD"] {
@@ -104,7 +104,7 @@ func TestChipCDAcceptsValidCD(t *testing.T) {
 
 // TestChipCDEnvelopeRules: describe "refuses a CD that breaks a CMS
 // envelope rule" (:128-146) and "refuses a CD whose content breaks a
-// format rule" (:148-164 at db021da0).
+// format rule" (:148-164 at effbe2151).
 func TestChipCDEnvelopeRules(t *testing.T) {
 	t.Parallel()
 	for name, pattern := range map[string]string{
@@ -124,7 +124,7 @@ func TestChipCDEnvelopeRules(t *testing.T) {
 	}
 }
 
-// TestChipCDSigner: describe "CD signer" (:166-192 at db021da0).
+// TestChipCDSigner: describe "CD signer" (:166-192 at effbe2151).
 func TestChipCDSigner(t *testing.T) {
 	t.Parallel()
 	t.Run("refuses struct_cd_signer_info_skid_invalid", func(t *testing.T) {
@@ -147,7 +147,7 @@ func TestChipCDSigner(t *testing.T) {
 }
 
 // TestChipCDSignerTrust: describe "CD signer trust" (:194-233 at
-// db021da0).
+// effbe2151).
 func TestChipCDSignerTrust(t *testing.T) {
 	t.Parallel()
 	csaSigned := chipVectorNamed(t, "TestCredentials-FFF1-8001")

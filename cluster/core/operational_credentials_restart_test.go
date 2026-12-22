@@ -170,7 +170,7 @@ func addNOCWrites(t *testing.T, open func(*testing.T) restartStore) int {
 // fail-safe would have rolled back. Both references keep the new fabric
 // pending until CommissioningComplete (matter.js FailsafeContext.ts:145-147
 // at effbe2151, completeCommission → persistFabrics; chip
-// OperationalCredentialsCluster.cpp:507 at 6170af84,
+// OperationalCredentialsCluster.cpp:507 at 043d5633,
 // AddNewPendingFabricWithOperationalKeystore).
 func TestOpcreds_RestartBeforeCommissioningComplete_RevertsAddNOC(t *testing.T) {
 	t.Parallel()

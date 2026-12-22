@@ -56,9 +56,9 @@ func caseAdapterOf(handler any) *CaseAdapter {
 // session waits on changes nothing. The handler is resolved without
 // building one: a provider is asked only for a key whose Sigma1 record it
 // still holds. Mirrors matter.js
-// packages/protocol/src/session/case/CaseServer.ts:204-210 at db91886c
+// packages/protocol/src/session/case/CaseServer.ts:213-219 at effbe2151
 // (waitForSuccess, then completeEstablishmentOf; a failure force-closes the
-// session) and SecureChannelMessenger.ts:247-272 (what counts as Success).
+// session) and SecureChannelMessenger.ts:251-276 (what counts as Success).
 func (b *Bridge) settleAwaitedResume(key HandshakeKey, payload []byte) {
 	a := b.awaitingResumeAdapter(key)
 	if a == nil {
@@ -118,8 +118,8 @@ func (b *Bridge) awaitingResumeAdapter(key HandshakeKey) *CaseAdapter {
 // exchange's response timeout, which starts once its Sigma2_Resume's send
 // returned — acknowledged over MRP, written over a connection — and on its
 // expiry force-closes the session
-// (packages/protocol/src/session/case/CaseServer.ts:204-210,
-// MessageExchange.ts:894-917 at db91886c), the timeout the responder's
+// (packages/protocol/src/session/case/CaseServer.ts:213-219,
+// MessageExchange.ts:894-917 at effbe2151), the timeout the responder's
 // wait for Sigma3 has too ([Bridge.caseSigma3Wait]). Over a connection
 // (overConn) it runs from the send. Over UDP it runs from the
 // acknowledgement ([Bridge.unsecuredReplyAcknowledged]); armed at the send
@@ -168,8 +168,8 @@ func (b *Bridge) endAwaitedResume(key HandshakeKey) (sessionID datatype.SessionI
 // failResume closes the resumed session id, a's, whose handshake failed
 // before it was established: through a's host hook, which closes the
 // installed session itself and not whatever holds its id by then (decision
-// 159) — a force close, no CloseSession (matter.js CaseServer.ts:207-210 at
-// db91886c); for a host without the hook nothing here: it installed the
+// 159) — a force close, no CloseSession (matter.js CaseServer.ts:216-219 at
+// effbe2151); for a host without the hook nothing here: it installed the
 // session established, and the callers close it by id where they did
 // before ([Bridge.closeUnacknowledgedResume]). It
 // reports whether the session was closed by entry.
@@ -188,11 +188,11 @@ func (b *Bridge) failResume(a *CaseAdapter, id datatype.SessionID) bool {
 // its handshake was ended ([Bridge.abandonHandshakeReplies]). That is
 // matter.js's outcome: its send returns only once the message is
 // acknowledged (packages/protocol/src/protocol/MessageExchange.ts:844-852
-// at db91886c), and a send that fails — its acknowledgement missing
+// at effbe2151), and a send that fails — its acknowledgement missing
 // included — force-closes the session, which was registered before the
 // send and is not yet established
-// (packages/protocol/src/session/case/CaseServer.ts:177-190, :197-210 at
-// db91886c). A session a host installed establishing was closed by entry
+// (packages/protocol/src/session/case/CaseServer.ts:186-199, :206-219 at
+// effbe2151). A session a host installed establishing was closed by entry
 // by entry, where the handshake key is known ([Bridge.endAwaitedResume]),
 // and never reaches here: its retransmit entry names no session
 // ([Bridge.handleCase], F-b25ed960-38). The controller's CASE

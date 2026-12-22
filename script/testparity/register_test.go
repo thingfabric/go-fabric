@@ -366,7 +366,7 @@ const (
 // GeneralDiagnosticsServerTest.ts and the lone-ADD skip (findings T3-P3-1),
 // merged with waves P1 and P2: 619.
 // Issue 438 (wave W7) closes the lone-ADD skip: im/write.go answers it
-// BUSY as matter.js does (InteractionServer.ts:516-536 at db91886c): 618.
+// BUSY as matter.js does (InteractionServer.ts:516-536 at effbe2151): 618.
 // Wave W8 (#461) leaves twelve BorderRouterRegistryTest.ts cases — the
 // addresses, ports and MeshCoP version fields thread/brdiscovery does not
 // keep (device-ble-thread, ADR 0027 decision 5) and the JS start/stop,

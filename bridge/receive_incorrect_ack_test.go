@@ -27,7 +27,7 @@ import (
 // of it is acknowledged as a duplicate and not processed either; a
 // standalone acknowledgement that names another counter is ignored and
 // clears nothing. Mirrors matter.js
-// packages/protocol/src/protocol/MessageExchange.ts:539-546 at db91886c
+// packages/protocol/src/protocol/MessageExchange.ts:539-546 at effbe2151
 // ("Incorrect ack received", the standalone ack excepted at :541-542), the
 // duplicate branch at :514-524; matter.js has no test of it (Fable's note,
 // Q4), so the case is this module's own.
@@ -112,7 +112,7 @@ func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 // nothing outstanding that names the counter of another exchange's
 // outstanding message leaves that message in retransmission. Mirrors
 // matter.js packages/protocol/src/protocol/MessageExchange.ts:534-555 at
-// db91886c: the acknowledgement is evaluated inside its exchange.
+// effbe2151: the acknowledgement is evaluated inside its exchange.
 func TestAckClearsOnlyItsExchangesMessage(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -192,7 +192,7 @@ func TestAckOnExchangeIsExchangeScoped(t *testing.T) {
 // answered, the response kept; a standalone acknowledgement of another
 // counter is ignored. matter.js runs PASE and CASE exchanges through the
 // same MessageExchange.onMessageReceived
-// (packages/protocol/src/protocol/MessageExchange.ts:488-576 at db91886c,
+// (packages/protocol/src/protocol/MessageExchange.ts:488-576 at effbe2151,
 // the rules at :534-547; Fable's note, Q1).
 func TestHandshakeMessageWithAnIncorrectAckIsRefused(t *testing.T) {
 	t.Parallel()

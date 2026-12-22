@@ -17,6 +17,6 @@ package nodeseam
 // instead of the release the module implements. TESTING ONLY: a test
 // stands in for a node of an older release, as matter.js's IcdClientTest
 // sets basicInformation.specificationVersion (IcdClientTest.ts:567-582 at
-// db91886c). The config must not be nil. Set by node's init; nil until
+// effbe2151). The config must not be nil. Set by node's init; nil until
 // that package is linked.
 var UseSpecificationVersion any

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/thermostat/PresetsLocalWriteTest.ts
-// at db91886c (#4979 added the check-order cases): local writes of the
+// at effbe2151 (#4979 added the check-order cases): local writes of the
 // presets — handles, the announcement, persistence across a restart, the
 // write rules, the active preset and the built-in presets.
 //
@@ -63,7 +63,7 @@ func newLocalThermostat(t *testing.T, numberOfPresets uint8, presets []tdef.Pres
 	return &localThermostat{site: site, dev: dev, srv: srv}
 }
 
-// writePresets is PresetsLocalWriteTest.ts:28-30.
+// writePresets is PresetsLocalWriteTest.ts:38-40.
 func (l *localThermostat) writePresets(t *testing.T, presets []tdef.PresetStruct) error {
 	t.Helper()
 	return act(t, l.dev, func(ctx context.Context) error { return l.srv.SetPresets(ctx, presets) })

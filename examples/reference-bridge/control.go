@@ -304,7 +304,7 @@ func (f *fleet) applyPipeCommand(ctx context.Context, cmd pipeCommand) error {
 		return f.setSimulatedSoilMoisture(ctx, cmd.EndpointID, cmd.SoilMoistureValue)
 	case "OperationalStateChange":
 		// CHIP's all-clusters app routes by Device
-		// (AllClustersCommandDelegate.cpp:939-945 at 6170af84):
+		// (AllClustersCommandDelegate.cpp:939-945 at 043d5633):
 		// "Generic" is its OperationalState instance, "Oven" its
 		// OvenCavityOperationalState one.
 		if cmd.Device == "Oven" {
@@ -465,7 +465,7 @@ func (f *fleet) washerOperation(ctx context.Context, cmd pipeCommand) error {
 
 // ovenOperation is CHIP's OperationalStateChange for the "Oven" device —
 // the oven's cavity here (TC-OVENOPSTATE-2.x drive it through the pipe,
-// TC_OpstateCommon.py:102 at 6170af84). It mirrors
+// opstate_common.py:102 at 043d5633). It mirrors
 // AllClustersAppCommandHandler::OnOvenOperationalStateChange
 // (AllClustersCommandDelegate.cpp:995-1028 at 043d5633): Start and
 // Resume set Running, Pause sets Paused, Stop sets Stopped, each directly

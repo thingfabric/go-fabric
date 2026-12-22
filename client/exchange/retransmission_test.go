@@ -102,7 +102,7 @@ func TestCancelledSendEndsRetransmission(t *testing.T) {
 // TestClosingResponderKeepsRetransmitting (W4-ctlnet-06): a closing
 // responder exchange (one the peer opened) still retransmits its pending
 // message; a closing initiator exchange stops. Mirrors matter.js
-// MessageExchange.ts:907-910 with considerClosed (:390-392).
+// MessageExchange.ts:907-910 with considerClosed (:419-421).
 func TestClosingResponderKeepsRetransmitting(t *testing.T) {
 	t.Parallel()
 	for _, initiator := range []bool{false, true} {

@@ -16,7 +16,7 @@ import (
 // Discover finds the commissionable devices id selects on the site's
 // DNS-SD answers until the first one is found or timeout passes on the
 // site's clock — matter.js Peers.discover({ timeout })
-// (node/client/Peers.ts:204-206, a ContinuousDiscovery) as far as one
+// (node/client/Peers.ts:210-212, a ContinuousDiscovery) as far as one
 // result goes. With a fake site clock it runs under [Site.Run]; a search
 // that finds nothing returns an empty slice.
 func (c *Controller) Discover(ctx context.Context, id discovery.Identifier, timeout time.Duration) ([]client.Device, error) {

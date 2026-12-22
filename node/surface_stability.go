@@ -180,7 +180,7 @@ type surfaceDrift struct {
 //
 // matter.js provides the raise and leaves the "when" to the application
 // (packages/node/src/behaviors/basic-information/BasicInformationServer.ts:35-37
-// at db91886c, "When the node's configuration changes in a way clients
+// at effbe2151, "When the node's configuration changes in a way clients
 // should detect, bump it with increaseConfigurationVersion"; the method at
 // :132-138). Its only production caller at the pin is the bridged node's
 // coupled raise
@@ -312,7 +312,7 @@ func (n *Node) announceSurface(ctx context.Context) {
 // reassembleMu released.
 //
 // Mirrors matter.js packages/node/src/endpoint/properties/
-// EndpointLifecycle.ts:271-296 at db91886c: a change raised while one is
+// EndpointLifecycle.ts:271-296 at effbe2151: a change raised while one is
 // being emitted is enqueued (#queuedUpdates, "if we're currently
 // emitting, enqueue") and emitted by the running loop after the current
 // emit returns.

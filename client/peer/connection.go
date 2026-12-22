@@ -87,7 +87,7 @@ type ConnectOptions struct {
 	// Network names the network profile whose throttle the connection
 	// process takes a slot of — its connect sub-profile when it has one —
 	// for a process this call starts; "" is the peer's medium profile
-	// (matter.js PeerConnection.ts:117-125 at db91886c, options.network).
+	// (matter.js PeerConnection.ts:117-125 at effbe2151, options.network).
 	// "icdLit" is the unthrottled profile a sustained subscription to a
 	// LIT ICD peer connects on, so its subscribe lands inside the peer's
 	// brief active window (SustainedSubscription.ts:133-149). A name no
@@ -99,7 +99,7 @@ type ConnectOptions struct {
 	AdditionalMrpDelay *time.Duration
 	// RequiredTransport is a hard transport constraint for a process this
 	// call starts: TCP or UDP only — "Large Message Quality requires TCP"
-	// (Peer.ts:750 at db91886c); nil for none.
+	// (Peer.ts:750 at effbe2151); nil for none.
 	RequiredTransport *route.Transport
 	// PreferredTransport overrides the peer's transport preference for a
 	// process this call starts; nil keeps it (Peer.ts:752-757).
@@ -148,7 +148,7 @@ type attempt struct {
 
 // connection is one run of the connection process of a peer — matter.js
 // PeerConnection (packages/protocol/src/peer/PeerConnection.ts:100-822 at
-// db91886c): an attempt per address and transport variant, over UDP or
+// effbe2151): an attempt per address and transport variant, over UDP or
 // TCP. Its state (:136-187) is guarded by mu.
 type connection struct {
 	p           *Peer
@@ -642,7 +642,7 @@ func (c *connection) shiftLocked(discovered []discovery.Address) target {
 //
 // Ahead of matter.js and chip: compareDesirability ranks an address by
 // class, health and DNS priority and knows no host
-// (ServerAddressSet.ts:165-184 at db91886c); chip's lookup scores an
+// (ServerAddressSet.ts:165-184 at effbe2151); chip's lookup scores an
 // address by class alone, every IPv6 link-local first, and keeps the
 // DNS-SD interface only for link-local (src/lib/dnssd/IPAddressSorter.cpp:44-50,
 // src/lib/address_resolve/AddressResolve_DefaultImpl.cpp:130-141 at
@@ -883,7 +883,7 @@ func (c *connection) fallbackSuperseded() bool {
 //
 // Nor is a retained fallback (retainLocked) before its bound. matter.js
 // retires a superseded fallback after addressChangeStabilizationDelay
-// (PeerConnection.ts:285-330 at db91886c); this module keeps it: another
+// (PeerConnection.ts:285-330 at effbe2151); this module keeps it: another
 // target's SRV answering for the node's instance is not evidence that the
 // node's address is stale (issue 507: a border router's SRV to its own
 // host), and the stagger still starts the discovered targets beside it,
@@ -919,7 +919,7 @@ func (c *connection) fallbackSupersededLocked() bool {
 // (unicastDestination, HintAddresses),
 // since any host on the link can send the record that names it (review
 // II, R2-P3-ctl-lan-09). matter.js takes a discovered address as it
-// stands (IpService.ts:392-407 at db91886c, unicastDestination's doc).
+// stands (IpService.ts:392-407 at effbe2151, unicastDestination's doc).
 func (c *connection) addAddressLocked(a discovery.Address) {
 	if !unicastDestination(a.IP) {
 		return
@@ -958,7 +958,7 @@ func (c *connection) addAddressLocked(a discovery.Address) {
 
 // maybeAttemptFallbackLocked queues the descriptor's operational address
 // when nothing else is attempted, pending or discovered
-// (PeerConnection.ts:370-390 at db91886c).
+// (PeerConnection.ts:370-390 at effbe2151).
 //
 // Ahead of matter.js (BD-Matter-ProvenOperationalHost), it is queued too
 // when the peer's proven host is known but no discovered address carries
@@ -1050,7 +1050,7 @@ func (c *connection) withdrawnLocked(a discovery.Address) {
 //
 // Ahead of matter.js, whose deleteAddress keeps the operational address
 // only while no other attempt remains (PeerConnection.ts:427-449 at
-// db91886c), and of BD-Matter-ProvenOperationalHost, which ranks the
+// effbe2151), and of BD-Matter-ProvenOperationalHost, which ranks the
 // proven host first only while discovery carries it: another responder's
 // cache-flush SRV for the node's instance removes the node's own records
 // for as long as it answers (issue 507: a border router answering a Thread
@@ -1175,7 +1175,7 @@ func (c *connection) anchorLocked() bool {
 // beside the anchor this way yet. The anchor is a guess from the last
 // session, as matter.js treats its fallback — it resets the stagger when
 // it retires the fallback (lastAttemptAt = undefined,
-// PeerConnection.ts:308-311 at db91886c) — so a genuinely new address the
+// PeerConnection.ts:308-311 at effbe2151) — so a genuinely new address the
 // discovery offers does not wait DelayBeforeNextAddress behind it; the
 // addresses after it do. With a proven host the stagger stays: the other
 // targets are foreign ones.
@@ -1345,7 +1345,7 @@ func (c *connection) kickLocked(origin kickOrigin) {
 
 // connect attempts the address until the attempt is aborted, the Sigma1
 // messages of every try on the address's one [initialContactSchedule]
-// (PeerConnection.ts:479-505 at db91886c).
+// (PeerConnection.ts:479-505 at effbe2151).
 func (c *connection) connect(att *attempt) {
 	p := c.p
 	schedule := newInitialContactSchedule(c.timing, func() {
@@ -1361,7 +1361,7 @@ func (c *connection) connect(att *attempt) {
 }
 
 // attemptOnce makes one CASE attempt at the address
-// (PeerConnection.ts:550-719 at db91886c): a fresh unsecured session with
+// (PeerConnection.ts:550-719 at effbe2151): a fresh unsecured session with
 // the peer's session parameters, CASE with the Sigma1 send options of the
 // schedule's next attempt, and the exchange's notifiers of createExchange
 // (:897-928) with the attempt observing them. A kick that restarts the
@@ -1372,7 +1372,7 @@ func (c *connection) attemptOnce(att *attempt, schedule *initialContactSchedule,
 	p := c.p
 	// The previous try's exchange is not this try's: until the handshake
 	// creates the new one the kick sees none. matter.js registers the kick
-	// only after createExchange (PeerConnection.ts:588, :623 at db91886c),
+	// only after createExchange (PeerConnection.ts:588, :623 at effbe2151),
 	// where a fresh exchange reports no restart saving; measured on the
 	// closed exchange of the try before, a refresh attempt would pass the
 	// blocker and be restarted before it sent anything.
@@ -1454,7 +1454,7 @@ func (c *connection) attemptOnce(att *attempt, schedule *initialContactSchedule,
 		return err
 	}
 	// A Busy at another address may have arrived while the socket opened
-	// (matter.js PeerConnection.ts:579-580 at db91886c); in Go only a TCP
+	// (matter.js PeerConnection.ts:579-580 at effbe2151); in Go only a TCP
 	// dial blocks here.
 	if !c.waitOutBusy(att) {
 		if ch != nil {
@@ -1492,7 +1492,7 @@ func (c *connection) attemptOnce(att *attempt, schedule *initialContactSchedule,
 // (handleConnectionError): the raw delay the peer asked for, without the
 // jitter and whatever the handler returns, so no handler delay shortens
 // it. Mirrors matter.js holdNewSigma1WhilePeerBusy
-// (packages/protocol/src/peer/PeerConnection.ts:536-545 at db91886c),
+// (packages/protocol/src/peer/PeerConnection.ts:536-545 at effbe2151),
 // called in attemptOnce's catch before attempt.fail (:683, :686).
 //
 // The attempt that received it is held at every address (att.busyUntil,
@@ -1520,7 +1520,7 @@ func (c *connection) holdBusyAt(att *attempt, err error) {
 // the same moment; false when the attempt ended first. A deadline may move
 // while it waits — the peer answered Busy again — so it looks again after
 // each wait and adds the same jitter. Mirrors matter.js waitWhilePeerBusy
-// (packages/protocol/src/peer/PeerConnection.ts:523-534 at db91886c),
+// (packages/protocol/src/peer/PeerConnection.ts:523-534 at effbe2151),
 // called before the attempt begins (:558) and again once its socket is
 // open (:580).
 func (c *connection) waitOutBusy(att *attempt) bool {
@@ -1544,7 +1544,7 @@ func (c *connection) waitOutBusy(att *attempt) bool {
 }
 
 // jitterOf is Math.round(Math.random() * delayAfterNetworkError) in
-// milliseconds (PeerConnection.ts:530, :748 at db91886c).
+// milliseconds (PeerConnection.ts:530, :748 at effbe2151).
 func jitterOf(timing Timing, rand func() float64) time.Duration {
 	return time.Duration(math.Round(rand()*float64(timing.DelayAfterNetworkError.Milliseconds()))) * time.Millisecond
 }
@@ -1564,7 +1564,7 @@ func (c *connection) adopt(s *exchange.Session) {
 // afterFailure ends the attempt a with its handshake's err: an
 // unacknowledged Sigma1 is the schedule moving on, not a failure, and
 // retries at once without the error handling (nil); anything else is
-// returned for it (PeerConnection.ts:685-699 at db91886c).
+// returned for it (PeerConnection.ts:685-699 at effbe2151).
 func (c *connection) afterFailure(att *attempt, a *contactAttempt, err error) error {
 	log := c.p.log.With(slog.String("address", att.addr.String()))
 	switch a.fail(err) {
@@ -1585,7 +1585,7 @@ func (c *connection) afterFailure(att *attempt, a *contactAttempt, err error) er
 
 // isDelayedFallback reports whether an attempt at att starts at the
 // maximum retry delay: the fallback address once it is not the first
-// address tried (PeerConnection.ts:507-517 at db91886c).
+// address tried (PeerConnection.ts:507-517 at effbe2151).
 func (c *connection) isDelayedFallback(att *attempt) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -1621,7 +1621,7 @@ func (c *connection) attemptRoute(ctx context.Context, att *attempt) (route.Rout
 }
 
 // onKickLocked is the kick handler of one attempt (PeerConnection.ts:623-649
-// at db91886c): it restarts the attempt's exchange when the schedule's
+// at effbe2151): it restarts the attempt's exchange when the schedule's
 // attempt has no blocker — Sigma1 retransmitted enough across the
 // schedule's attempts, the peer not answered yet, a restart saving
 // enough — and the last restart of the process is older than the origin's
@@ -1652,7 +1652,7 @@ func (c *connection) onKickLocked(origin kickOrigin, att *attempt, a *contactAtt
 // handler, shared by every attempt of the process: true, and the restart
 // recorded, when no restart happened yet or the last one is at least the
 // origin's cooldown old, on the connection's timing. Mirrors matter.js
-// packages/protocol/src/peer/PeerConnection.ts:632-641 at db91886c.
+// packages/protocol/src/peer/PeerConnection.ts:632-641 at effbe2151.
 func (c *connection) restartAllowedLocked(origin kickOrigin) bool {
 	threshold := c.timing.KickRestartCooldown.Connect
 	if origin == kickDiscover {
@@ -1667,7 +1667,7 @@ func (c *connection) restartAllowedLocked(origin kickOrigin) bool {
 }
 
 // handleConnectionError picks the pause after a failed attempt and sleeps
-// it (PeerConnection.ts:724-821 at db91886c): a Busy status
+// it (PeerConnection.ts:724-821 at effbe2151): a Busy status
 // waits the peer's delay plus up to DelayAfterNetworkError of jitter (the
 // minimum wait it holds was recorded before, holdBusyAt); a
 // NoSharedTrustRoots status whose resumption record could be deleted
@@ -1746,17 +1746,17 @@ func advancesOnFailure(err error, category string) bool {
 // (afterFailure, contactSwitched) advances: in connectedhomeip that is
 // the CHIP_ERROR_TIMEOUT the exchange's response timer reports once the
 // retransmissions are exhausted (src/messaging/ReliableMessageMgr.cpp:186-205,
-// src/protocols/secure_channel/CASESession.cpp:575-584 at connectedhomeip
+// src/protocols/secure_channel/CASESession.cpp:610-619 at connectedhomeip
 // 6170af84).
 //
 // A deviation from matter.js, which starts the next address
 // delayBeforeNextAddress after the previous attempt started, whatever
 // became of it: its scheduler waits out the rest of the delay
-// (PeerConnection.ts:244-264 at db91886c), and lastAttemptAt is reset only
+// (PeerConnection.ts:244-264 at effbe2151), and lastAttemptAt is reset only
 // when the fallback is retired (:308-311). connectedhomeip moves to the
 // next resolved address at once when CASE fails with a timeout or busy
 // (OperationalSessionSetup::OnSessionEstablishmentError → TryNextResult,
-// src/app/OperationalSessionSetup.cpp:457-480 at connectedhomeip
+// src/app/OperationalSessionSetup.cpp:454-477 at connectedhomeip
 // 6170af84). Reason: a dead first candidate — issue 478, a border
 // router's address published for a Thread node — otherwise costs every
 // reconnect the full stagger.
@@ -1786,7 +1786,7 @@ func classifyError(err error, timing Timing, rand func() float64, deleteRecord f
 		switch {
 		case isBusy(r):
 			// busyDelay plus Math.round(Math.random() *
-			// delayAfterNetworkError) (PeerConnection.ts:748 at db91886c).
+			// delayAfterNetworkError) (PeerConnection.ts:748 at effbe2151).
 			busy, _ := busyDelayOf(err)
 			return busy + jitterOf(timing, rand), true, "busy"
 		case mrp.SecureChannelStatusCode(r.Protocol) == mrp.SecureChannelStatusNoSharedTrustRoots && deleteRecord():
@@ -1810,7 +1810,7 @@ func isBusy(r mrp.StatusReport) bool {
 // busyDelayOf is the minimum wait a Busy status report asks for — matter.js
 // busyDelay, the report's 2-byte little-endian protocol data in
 // milliseconds (packages/protocol/src/securechannel/SecureChannelMessenger.ts:44-50
-// at db91886c); false for any other error.
+// at effbe2151); false for any other error.
 func busyDelayOf(err error) (time.Duration, bool) {
 	var sre *exchange.StatusReportError
 	if !errors.As(err, &sre) || !isBusy(sre.Report) {

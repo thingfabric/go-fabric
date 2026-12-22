@@ -17,7 +17,7 @@ import (
 
 // FindInstance finds one device and returns it — matter.js InstanceDiscovery
 // (packages/node/src/behavior/system/controller/discovery/InstanceDiscovery.ts:18-46
-// at db91886c): the first device found is the result and stops the
+// at effbe2151): the first device found is the result and stops the
 // search (:25-32); once found, a later interruption is ignored (:37-39);
 // none found is [ErrDeviceNotDiscovered] (:41-45).
 func FindInstance(ctx context.Context, transports []Transport, opts SessionOptions) *Session[Candidate] {
@@ -99,10 +99,10 @@ func (k *continuousKind) onStop(*Session[[]Candidate]) {}
 
 // CrossDeviceStagger is the delay between the race's attempts on
 // different devices — matter.js CROSS_DEVICE_STAGGER_DELAY
-// (ParallelPaseDiscovery.ts:30 at db91886c): the first starts at once,
+// (ParallelPaseDiscovery.ts:30 at effbe2151): the first starts at once,
 // each next one a slot after the one before while that one still runs.
 // matter.js counts the slot from every attempt found before, ended or not
-// (ParallelPaseDiscovery.ts:111-112 at db91886c); here an attempt that has
+// (ParallelPaseDiscovery.ts:111-112 at effbe2151); here an attempt that has
 // ended holds no slot, and with none running the next starts at once
 // (review II, R2-P3-ble-01, R2-P3-ctl-lan-06). A start waits at most
 // raceStaggerCeiling, and at most maxRaceAttempts hold a place at once.
@@ -122,7 +122,7 @@ const CrossDeviceStagger = time.Second
 // and the controller's inboundUnsecuredAckWaitLimit
 // (client/exchange/manager.go:1120). matter.js starts every candidate's
 // attempt after its stagger and bounds neither the attempts running nor
-// the stagger (ParallelPaseDiscovery.ts:111-112, :119-125 at db91886c;
+// the stagger (ParallelPaseDiscovery.ts:111-112, :119-125 at effbe2151;
 // review II, owner decision 55, R2-P3-ctl-lan-06, R2-P3-ble-01).
 const maxRaceAttempts = 16
 
@@ -210,7 +210,7 @@ func AttemptAnswered(ctx context.Context) {
 // ends — beside the 16, at most 16 such ended attempts still run until
 // they return. matter.js has neither bound (docs/guides/limits.md). Otherwise it is
 // matter.js ParallelPaseDiscovery (ParallelPaseDiscovery.ts:46-240 at
-// db91886c):
+// effbe2151):
 //
 //   - the race is decided on a win, an interruption before one, or the
 //     end of the search without one; from then no attempt starts and win
@@ -550,7 +550,7 @@ func (k *raceKind[W]) ended(s *Session[W], a *raceAttempt) {
 }
 
 // run is one registered attempt (registerAttempt,
-// ParallelPaseDiscovery.ts:81-161 at db91886c).
+// ParallelPaseDiscovery.ts:81-161 at effbe2151).
 func (k *raceKind[W]) run(s *Session[W], c Candidate, a *raceAttempt) {
 	select {
 	case <-a.release:
@@ -617,7 +617,7 @@ func (k *raceKind[W]) onStop(*Session[W]) {
 // succeed when its operation can no longer be canceled. Before the win it
 // reports false, and the cancel interrupts the discovery. Mirrors matter.js
 // packages/node/src/behavior/system/controller/discovery/ParallelPaseDiscovery.ts:178-185
-// at db91886c (onCancel; the winner's AbortController kept at :102).
+// at effbe2151 (onCancel; the winner's AbortController kept at :102).
 //
 // Once the winner's attempt has returned, a cancel is taken without effect
 // and logged at DEBUG only (P10-api-6702).

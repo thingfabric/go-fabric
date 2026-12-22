@@ -18,7 +18,7 @@ import (
 // existed; [Config.Validate] refuses a value outside the field's bound.
 type Limits struct {
 	// SupportedFabrics is OperationalCredentials' SupportedFabrics, the
-	// number of fabrics the node admits (Matter §11.18.4.4: 1 to 254); 0
+	// number of fabrics the node admits (Matter §11.18.5.3: 1 to 254); 0
 	// is 5, the facade's value before it was configurable. matter.js
 	// defaults it to 254 when unset (OperationalCredentialsServer.ts:
 	// 84-88 initialize), which cluster/core does too; the facade keeps 5.
@@ -35,7 +35,7 @@ type Limits struct {
 	// subscription: a subscriber asking for more is negotiated down to it,
 	// never below its own MinIntervalFloor. Mirrors matter.js
 	// network.subscriptionOptions.maxInterval (NetworkServer.ts:210,
-	// applied in ServerSubscription.ts:317-347 at db91886c). 0 is one
+	// applied in ServerSubscription.ts:317-347 at effbe2151). 0 is one
 	// hour (subscription.DefaultMaxIntervalCeilingSeconds, matter.js's
 	// MAX_INTERVAL_PUBLISHER_LIMIT and chip's publisher limit); matter.js
 	// defaults to three minutes instead. Bound: whole seconds, 1 s to 1 h
@@ -81,7 +81,7 @@ type Limits struct {
 }
 
 // Access-control capacity bounds (Matter, access-control.element.ts:38-49
-// at db91886c).
+// at effbe2151).
 const (
 	minAccessControlEntriesPerFabric = 4
 	minSubjectsPerAccessControlEntry = 4

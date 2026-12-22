@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// The address book's lifespans — node/client/Peers.ts:77-78 at db91886c.
+// The address book's lifespans — node/client/Peers.ts:77-78 at effbe2151.
 const (
 	// DefaultTTL is the lifespan of a discovered address or node whose
 	// TTL is unknown (DEFAULT_TTL, Peers.ts:73).
@@ -35,7 +35,7 @@ func expirationOf(discoveredAt time.Time, ttl time.Duration) (time.Time, bool) {
 }
 
 // manageExpiration arms the expiry timer while the registry has nodes and
-// cancels it when it has none — Peers.#manageExpiration (Peers.ts:615-634).
+// cancels it when it has none — Peers.#manageExpiration (Peers.ts:661-680).
 func (r *Registry) manageExpiration() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -159,7 +159,7 @@ func (r *Registry) cull(ctx context.Context) error {
 // (controller.DeviceAt) — is a supported input: it matches no node and a
 // new one is created, as matter.js's MatterController.commission hands
 // Peers.forDescriptor a descriptor of the known address only
-// (packages/matter.js/src/MatterController.ts:545-549 at db91886c) and
+// (packages/matter.js/src/MatterController.ts:545-549 at effbe2151) and
 // RemoteDescriptor.is matches nothing on an absent identifier
 // (RemoteDescriptor.ts:37-50). A record that could not be saved returns
 // the node with [ErrNotPersisted]; it is in the registry all the same.
@@ -180,7 +180,7 @@ func (r *Registry) ForDevice(ctx context.Context, d Device, id string) (*Node, e
 // findOrCreate is one search of ForDevice under the registry's operation
 // mutex, so two sightings of one device find or create one node: matter.js
 // runs factory.find and factory.create in one turn of its event loop
-// (Peers.ts:377-395 at db91886c), a second forDescriptor finding the node
+// (Peers.ts:377-395 at effbe2151), a second forDescriptor finding the node
 // the first created. A match under decommission is returned as the
 // operation to wait for.
 func (r *Registry) findOrCreate(ctx context.Context, d Device, id string) (*Node, *fabricOp, error) {
@@ -209,7 +209,7 @@ func (r *Registry) findOrCreate(ctx context.Context, d Device, id string) (*Node
 		// counter never hands it to a second node (review II,
 		// R2-P1-ctl-01; ahead of matter.js, whose Peers.ts:976 takes
 		// options.id and whose ClientNodeStores.ts:77-81 allocateId
-		// reserves no preassigned id, at db91886c; by_design
+		// reserves no preassigned id, at effbe2151; by_design
 		// BD-Matter-ReservedLocalIDs).
 		r.reserveID(id)
 	}

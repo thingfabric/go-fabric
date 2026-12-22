@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/SetRegulatoryConfigSideEffectTest.ts
-// at 862ad75f: a SetRegulatoryConfig that fails validation — Outdoor on an
+// at effbe2151: a SetRegulatoryConfig that fails validation — Outdoor on an
 // Indoor-only node — answers ValueOutsideRange and leaves
 // BasicInformation.Location as it was.
 //

@@ -4,7 +4,7 @@
 package commissioner
 
 // A port of matter.js packages/node/test/node/CommissioningFailsafeExpiryTest.ts
-// at db91886c (#4928, #5049): which commissioning step failures end the device's
+// at effbe2151 (#4928, #5049): which commissioning step failures end the device's
 // fail-safe — ArmFailSafe with ExpiryLengthSeconds 0 — and which leave it
 // to expire. matter.js runs a whole commissioning against a mock device
 // and replaces the steps from the failing one on (:62-79); here the flow
@@ -184,7 +184,7 @@ func TestCommissioningFailsafeExpiry(t *testing.T) {
 
 	// The device armed its fail-safe when the PASE session was established
 	// (#failSafeMayBeArmed, ControllerCommissioningFlow.ts:354-355 at
-	// db91886c), and the flow ends it.
+	// effbe2151), and the flow ends it.
 	t.Run("ends the failsafe the device armed at PASE before the commissioner armed it", func(t *testing.T) {
 		t.Parallel()
 		dev := &failsafeDevice{info: expiryInfo}
@@ -278,7 +278,7 @@ func TestCommissioningFailsafeExpiry(t *testing.T) {
 // keeps counting it; the refusal is only logged and the step's error is
 // what returns. Mirrors matter.js
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:1174-1199 at
-// db91886c (#expireFailsafe: #ensureGeneralCommissioningSuccess, then the
+// effbe2151 (#expireFailsafe: #ensureGeneralCommissioningSuccess, then the
 // end time cleared; a failure logged).
 func TestFailsafeExpiryChecksTheResponse(t *testing.T) {
 	t.Parallel()
@@ -309,7 +309,7 @@ func TestFailsafeExpiryChecksTheResponse(t *testing.T) {
 // when a step fails is awaited — answered — before the expiry goes out, so
 // it cannot arm the fail-safe again behind it. Mirrors matter.js
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:1163 at
-// db91886c (#expireFailsafe: `await this.#periodicArm`, the promise kept
+// effbe2151 (#expireFailsafe: `await this.#periodicArm`, the promise kept
 // at :971-981).
 func TestFailsafeExpiryAwaitsTheRearmInFlight(t *testing.T) {
 	t.Parallel()
@@ -368,7 +368,7 @@ func TestFailsafeExpiryAwaitsTheRearmInFlight(t *testing.T) {
 // sent — the device stopped responding — a re-arm in flight is cancelled,
 // not awaited, and the failure returns at once. Mirrors matter.js
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:1154-1163 at
-// db91886c (#expireFailsafe: the timer stopped, the returns of :1157 and
+// effbe2151 (#expireFailsafe: the timer stopped, the returns of :1157 and
 // :1158-1161 before `await this.#periodicArm`).
 func TestFailsafeExpirySkipCancelsTheRearmInFlight(t *testing.T) {
 	t.Parallel()

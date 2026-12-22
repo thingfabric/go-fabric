@@ -4,7 +4,7 @@
 package groups
 
 // A port of matter.js packages/protocol/test/groups/FabricGroupsManagerTest.ts
-// at 862ad75f: the group IPv6 multicast address of a fabric and group.
+// at effbe2151: the group IPv6 multicast address of a fabric and group.
 //
 // matter.js reads fabric.groups.multicastAddressFor; the Go fabric's group
 // state is the Manager's, so the case reads Manager.MulticastAddressFor of a

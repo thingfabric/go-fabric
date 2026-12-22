@@ -22,9 +22,9 @@ import (
 )
 
 // What each ThreadNetworkDiagnostics attribute reads follows connectedhomeip's
-// DirectThreadNetworkDiagnosticsProvider.cpp at 6170af84 (DTNDP); the
+// DirectThreadNetworkDiagnosticsProvider.cpp at 043d5633 (DTNDP); the
 // border router's records are the shapes of matter.js thread-br-client's
-// OTBR fixtures (test/fixtures/otbr-rest/diagnostics.json.ts at 862ad75f):
+// OTBR fixtures (test/fixtures/otbr-rest/diagnostics.json.ts at effbe2151):
 // a router 0x4800 whose Route64 lists routers 5, 18 (itself), 29, 55 and
 // 61, and a child.
 

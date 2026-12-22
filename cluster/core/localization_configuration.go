@@ -64,7 +64,7 @@ type LocalizationConfigurationConfig struct {
 // CONSTRAINT_ERROR: the attribute's model constraint is
 // "in supportedLocales", which matter.js's validator enforces
 // (packages/node/src/behavior/state/validation/constraint.ts:157-168 at
-// db91886c, packages/model/src/aspects/Constraint.ts test :164-170) and the
+// effbe2151, packages/model/src/aspects/Constraint.ts test :164-170) and the
 // generated runtime evaluates before the sink sees the value
 // (specserver.Elements.ValidateWrite); connectedhomeip answers the same
 // (src/app/clusters/localization-configuration-server/

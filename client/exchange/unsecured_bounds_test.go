@@ -229,7 +229,7 @@ func expectBusy(t *testing.T, d decoded, waitMS uint16) {
 // Sigma2 and waits for Sigma3, a refused Sigma1 is told that wait; before
 // its Sigma2, 5000 ms; a wait at or beyond 65535 ms is sent as 65535
 // (connectedhomeip src/protocols/secure_channel/CASEServer.cpp:99-121 at
-// 6170af84; review II, R2-P6-par-2902).
+// 043d5633; review II, R2-P6-par-2902).
 func TestBusyWaitIsTheSigma3Wait(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -316,7 +316,7 @@ func TestRefusedSigma1OnSentSigma2IsToldTheWait(t *testing.T) {
 // with its exchange — closing, its last message still waiting for its
 // acknowledgement — no longer holds the session's place: the next Sigma1
 // is handled, not answered Busy (the case connectedhomeip's watchdog
-// clears, src/protocols/secure_channel/CASEServer.cpp:92-93 at 6170af84;
+// clears, src/protocols/secure_channel/CASEServer.cpp:92-93 at 043d5633;
 // review II, R2-P6-par-2902).
 func TestSigma1AfterTheHandlerEndedIsServed(t *testing.T) {
 	t.Parallel()

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The port of matter.js packages/node/test/behaviors/thermostat/preset-helpers.ts
-// at 862ad75f and the fabrictest scaffolding the thermostat ports share.
+// at effbe2151 and the fabrictest scaffolding the thermostat ports share.
 // The ports on fabrictest run one after the other (no t.Parallel): a fake
 // site clock moves only while the whole test process is quiet.
 package thermo_test
@@ -78,7 +78,7 @@ func filled(n int, b byte) []byte {
 // MinSetpointDeadBand 2.5 °C, numberOfPresets presets of one type,
 // Occupied, without SupportsNames, no active preset and presets. The
 // absolute limits are the defaults matter.js falls back on without them
-// (ThermostatServer.ts:810-822 #heatDefaults / #coolDefaults).
+// (ThermostatServer.ts:1246-1258 #heatDefaults / #coolDefaults).
 func thermostatConfig(numberOfPresets uint8, presets []tdef.PresetStruct) thermo.ThermostatConfig {
 	deadband := int8(25)
 	cfg := thermo.ThermostatConfig{
@@ -283,7 +283,7 @@ func (p *thermostatPair) readPresets(ctx context.Context, t *testing.T, q *fabri
 }
 
 // presetReports is a subscription's Presets reports — the cache of
-// matter.js's subscribedPeer (PresetsAtomicWriteTest.ts:22, :48-50,
+// matter.js's subscribedPeer (PresetsAtomicWriteTest.ts:29, :48-50,
 // :84): every Presets value the controller received, in order.
 type presetReports struct {
 	mu      sync.Mutex

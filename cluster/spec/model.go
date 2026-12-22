@@ -166,7 +166,7 @@ type Constraint struct {
 	In string
 	// CpMax bounds a string's codepoints beside its length ("max
 	// 128{32}"); 0 states none. matter.js Constraint.cpMax
-	// (packages/model/src/aspects/Constraint.ts:60 at db91886c).
+	// (packages/model/src/aspects/Constraint.ts:60 at effbe2151).
 	CpMax int
 	// Entry constrains each entry of a list.
 	Entry *Constraint
@@ -239,7 +239,7 @@ type Field struct {
 	// its constraint, nor an enum to its values. matter.js relaxes a field
 	// by extending its server's schema (constraint "none",
 	// packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-75
-	// at db91886c); empty for a field held to the model. On a list's
+	// at effbe2151); empty for a field held to the model. On a list's
 	// [Type.Entry] it relaxes each entry, the list's own constraint
 	// staying the model's. Written by script/clustergen from its
 	// relaxation table (relaxed.go).
@@ -266,7 +266,7 @@ func held(t Type, c Constraint, relaxed string) (Type, Constraint) {
 // LocationCapability, the Thermostat user limits' Abs* limits), an octet
 // string ("bytes") or a non-empty list ("list"). matter.js's model leaves
 // a reference to be resolved by the consumer
-// (packages/model/src/logic/SelectDefaultValue.ts:103-106 at db91886c);
+// (packages/model/src/logic/SelectDefaultValue.ts:103-106 at effbe2151);
 // the runtime starts such an element without a value, as it starts one
 // with no stated default, and a hand-written server resolves it. The
 // marker tells the two apart (W3-clugen-07).
@@ -419,16 +419,16 @@ type Command struct {
 // applies before the server runs (requestTlv.validate,
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:474-488,
 // and the model's validation, packages/node/src/node/integration/
-// ProtocolService.ts:671-705, at db91886c). Written by script/clustergen
+// ProtocolService.ts:664-698, at effbe2151). Written by script/clustergen
 // from its relaxation table.
 type RequestCheck struct {
 	// Refusal is the status a request the definition refuses answers in
 	// place of the schema's own — every error of its request, the
 	// decoder's and the gate's; zero keeps the schema's. matter.js's
 	// Supervision onValidationError, which answers errors[0]
-	// (ProtocolService.ts:693-694 at db91886c), and whose command skips the
+	// (ProtocolService.ts:686-687 at effbe2151), and whose command skips the
 	// request schema's own check (modelValidatedCommands,
-	// CommandInvokeResponse.ts:317, :359 at db91886c).
+	// CommandInvokeResponse.ts:317, :359 at effbe2151).
 	Refusal contract.Status
 	// Ref is the reference line of the departure.
 	Ref string

@@ -317,7 +317,7 @@ func (onlySignature) EncodeTLV(e *tlv.Encoder, tag tlv.Tag) {
 // TestCertificatesMissingNOCSRElements: a CSRResponse that leaves out
 // NOCSRElements decodes, and is the NOCSR check FieldMissing as a
 // commissioning error — not unexpected data (NocsrValidator.ts:82-84 at
-// db91886c; matter.js decodes a command response without a check against
+// effbe2151; matter.js decodes a command response without a check against
 // its schema).
 func TestCertificatesMissingNOCSRElements(t *testing.T) {
 	t.Parallel()

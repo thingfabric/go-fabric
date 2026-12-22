@@ -106,7 +106,7 @@ func (r *managerRig) setNode(gone bool, edit func(*basicinfo.State)) {
 }
 
 // queue adds the consent and the queued entry #storeConsent leaves for
-// an applicable node (SoftwareUpdateManager.ts:1590-1625 at db91886c),
+// an applicable node (SoftwareUpdateManager.ts:1590-1625 at effbe2151),
 // without the queue run; with status, the entry is in progress following
 // an answered attempt that offers target and reports status at the current
 // time, as matter.js's cases set su.internal.updateQueue directly.
@@ -295,7 +295,7 @@ func TestManagerAppliedUpdateAfterResubscriptionParity(t *testing.T) {
 
 // TestManagerCleanupPurgesTestImagesParity: with test images not allowed
 // the update check purges the stored test-mode image and keeps the prod
-// and local ones — OtaTest.ts:2772-2817, #cleanupObsoleteUpdates
+// and local ones — OtaTest.ts:3457-3502, #cleanupObsoleteUpdates
 // (:483-556).
 func TestManagerCleanupPurgesTestImagesParity(t *testing.T) {
 	t.Parallel()

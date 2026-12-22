@@ -98,7 +98,7 @@ func (d *Device) refusedInitial(ctx context.Context) []InitialRequirement {
 // constraint c and stated default def (decision 17, "refuses, as matter.js
 // does"). matter.js validates the whole cluster state once a server
 // behaviour initialised (packages/node/src/behavior/internal/
-// ServerBehaviorBacking.ts:51-68 at db91886c). Before that a served member
+// ServerBehaviorBacking.ts:50-67 at effbe2151). Before that a served member
 // without a value gets the model default, else the datatype fallback —
 // null when nullable, 0 for an integer or float, false, {} for a bitmap or
 // struct, [] for a list; none for an enum, a string or an octet string
@@ -139,7 +139,7 @@ func refusedAtInit(t spec.Type, q spec.Quality, c spec.Constraint, def any) bool
 
 // structRefused reports whether matter.js leaves a mandatory field of a
 // struct built from its children's defaults undefined (DefaultValue.ts
-// buildObject, :153-179 at db91886c): a mandatory, non-nullable child
+// buildObject, :153-179 at effbe2151): a mandatory, non-nullable child
 // without a default of its own is undefined unless it is a list whose
 // constraint admits the empty list — matter.js gives such a child []
 // (DefaultValue.ts:130-143) — or a struct that is itself built from its

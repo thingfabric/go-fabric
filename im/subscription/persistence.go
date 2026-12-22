@@ -83,8 +83,8 @@ func (s *Subscription) PeerSubscription(isFabricFiltered bool) PeerSubscription 
 // priming report and calls [Subscription.EndPriming] — after
 // [Subscription.PrimedEvents] with the report's last event number, when
 // it carried events. matter.js activates the re-established subscription
-// only after its initial report (InteractionServer.ts:906
-// sendInitialReport, then :911 subscription.activate(), at db91886c);
+// only after its initial report (InteractionServer.ts:911
+// sendInitialReport, then :916 subscription.activate(), at effbe2151);
 // review II, R2-P1-dr-req-06.
 //
 // Restore enforces the per-fabric quota and refuses an id that already
@@ -193,7 +193,7 @@ type peerAddressWire struct {
 // attributePathWire is one persisted attribute path. WildcardPathFlags is
 // kept with its path, as matter.js persists `wildcardPathFlags` with each
 // attribute path (packages/node/src/behavior/system/subscriptions/
-// SubscriptionsServer.ts:87-106 at db91886c), so a re-established
+// SubscriptionsServer.ts:87-106 at effbe2151), so a re-established
 // wildcard subscription skips what the controller asked it to skip
 // (review II, R2-P6-store-0501). The WildcardFilterConfigurationVersion
 // is not kept: the same entry there carries none (:95-106).

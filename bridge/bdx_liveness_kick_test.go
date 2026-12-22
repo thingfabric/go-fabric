@@ -99,7 +99,7 @@ func (r *kickRig) duplicate(t *testing.T, gap time.Duration, dup uint32) bool {
 
 // TestBDXLivenessKickOnDuplicate ports matter.js
 // packages/protocol/test/protocol/MessageExchangeTest.ts:207-355 at
-// db91886c (describe "liveness kick on duplicate") onto the bridge's
+// effbe2151 (describe "liveness kick on duplicate") onto the bridge's
 // reliable tracker: the duplicate's verdict, the retransmission of the
 // outstanding message through the listener, its schedule restarted. As in
 // matter.js, the 7 s base puts the backoff above the BDX cap, so the armed

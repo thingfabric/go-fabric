@@ -34,14 +34,14 @@ type ClusterDescription struct {
 	// dispatcher synthesises (AttributeList, AcceptedCommandList,
 	// GeneratedCommandList, EventList; FeatureMap and ClusterRevision the
 	// server reads itself). They expand a wildcard read (Matter §8.4.3.1)
-	// and are AttributeList (§7.13.2.4): a read, write or subscription of
+	// and are AttributeList (§7.13.3): a read, write or subscription of
 	// an attribute not listed answers UNSUPPORTED_ATTRIBUTE.
 	Attributes []datatype.AttributeID
 
 	// AcceptedCommands are the request commands [ClusterServer.MatterInvoke]
-	// handles (AcceptedCommandList, §7.13.2.2); an invoke of another answers
+	// handles (AcceptedCommandList, §7.13.4); an invoke of another answers
 	// UNSUPPORTED_COMMAND before the server is called. GeneratedCommands
-	// are the responses it may send (GeneratedCommandList, §7.13.2.3).
+	// are the responses it may send (GeneratedCommandList, §7.13.5).
 	AcceptedCommands  []datatype.CommandID
 	GeneratedCommands []datatype.CommandID
 
@@ -55,8 +55,8 @@ type ClusterDescription struct {
 	// matter.js gives a behavior an event that records and reports only for
 	// the cluster's conformant events it supports, so nothing else reaches
 	// a subscriber there
-	// (packages/node/src/behavior/internal/ClusterDerivation.ts:215-241 at
-	// db91886c, createDerivedEvents).
+	// (packages/node/src/behavior/internal/ClusterDerivation.ts:214-240 at
+	// effbe2151, createDerivedEvents).
 	Events []datatype.EventID
 
 	// Reportable lists the attributes whose change the server reports to
@@ -99,7 +99,7 @@ type ClusterDescription struct {
 	// table (schema.IsTimedInvoke), which applies to every server: a list
 	// can add a command, never drop one the model marks. Mirrors matter.js
 	// packages/protocol/src/action/server/CommandInvokeResponse.ts:292-295
-	// at db91886c (`limits.timed && !this.session.timed`), which reads the
+	// at effbe2151 (`limits.timed && !this.session.timed`), which reads the
 	// flag from the command's model for every cluster.
 	TimedCommands []datatype.CommandID
 

@@ -10,9 +10,9 @@ package operational
 //     graceful close begins while the session keys are still live.
 //   - packages/protocol/src/session/NodeSession.ts:368 close() emits
 //     gracefulClose (unless the peer is lost) BEFORE state is dropped.
-//   - packages/protocol/src/protocol/ExchangeManager.ts:693/:716-726 —
+//   - packages/protocol/src/protocol/ExchangeManager.ts:767/:716-726 —
 //     gracefulClose observer ships the CloseSession StatusReport.
-//   - packages/protocol/src/session/NodeSession.ts:305 handlePeerClose
+//   - packages/protocol/src/session/NodeSession.ts:406 handlePeerClose
 //     marks the peer lost, so a peer-initiated close never echoes a
 //     CloseSession back.
 //   - packages/protocol/src/protocol/DeviceAdvertiser.ts:132-149 —
@@ -96,7 +96,7 @@ func closeParityKeys(seed byte) sigma.SessionKeys {
 
 // TestReapIdle_NotifiesPeerBeforeKeyZeroise verifies the reaper fires
 // the graceful-close notifier while the session can still encrypt
-// (matter.js NodeSession.ts:403 emits gracefulClose before state is
+// (matter.js NodeSession.ts:492 emits gracefulClose before state is
 // dropped; ExchangeManager.ts:716-726 seals the CloseSession report under
 // the live keys) and only then zeroises + cascades the close hook.
 func TestReapIdle_NotifiesPeerBeforeKeyZeroise(t *testing.T) {
@@ -182,7 +182,7 @@ func TestReapIdle_ReannounceSkippedWhilePeerKeepsAnotherSession(t *testing.T) {
 // verifies the per-peer cap in openStaked: the evicted
 // session is force-closed — no CloseSession to its peer, because
 // matter.js skips the graceful path for the cap
-// (SessionManager.ts:676-678: the target is typically the peer it can
+// (SessionManager.ts:805-807: the target is typically the peer it can
 // no longer reach, and a graceful close would hold the mutex for a
 // full retransmission window) — the onSessionClose hook still fires,
 // and the reannounce trigger stays silent because the peer still has
@@ -249,7 +249,7 @@ func TestPeerCapEviction_ForceClosesWithoutCloseSessionOrReannounce(t *testing.T
 // that pair's fabric: matter.js runs the sessions.deleted check per
 // deleted session and resumes only the session's fabric's advertisement
 // (packages/protocol/src/protocol/DeviceAdvertiser.ts:131-150 at
-// db91886c). Two fabrics losing their peer in one sweep fire twice, one
+// effbe2151). Two fabrics losing their peer in one sweep fire twice, one
 // each; two sessions of one pair fire once.
 func TestReapIdle_ReannouncePerFabricPeerPair(t *testing.T) {
 	t.Parallel()
@@ -287,7 +287,7 @@ func TestReapIdle_ReannouncePerFabricPeerPair(t *testing.T) {
 // TestClose_PeerInitiated_DoesNotEchoGracefulClose verifies that
 // [Manager.Close] — the inbound-CloseSession teardown path — never
 // fires the graceful-close notifier: matter.js marks the peer lost in
-// handlePeerClose (NodeSession.ts:305-309) so close() skips the
+// handlePeerClose (NodeSession.ts:406-410) so close() skips the
 // gracefulClose emit, and no CloseSession is echoed back. The
 // subscription cascade and the conditional broadcast resume still run.
 func TestClose_PeerInitiated_DoesNotEchoGracefulClose(t *testing.T) {
@@ -320,12 +320,12 @@ func TestClose_PeerInitiated_DoesNotEchoGracefulClose(t *testing.T) {
 // shutdown drain: every live session is notified before its keys are
 // zeroised (matter.js's graceful-close hook: NodeSession.ts:490-496 emits
 // gracefulClose, ExchangeManager.ts:767 answers it with
-// #sendCloseSession, :790-800, at db91886c; its own shutdown force-closes
+// #sendCloseSession, :790-800, at effbe2151; its own shutdown force-closes
 // without it — BD-Matter-Shutdown-CloseSessionKept), placeholders are
 // dropped silently, and the reannounce trigger stays silent — matter.js
 // shuts the advertiser down before removing sessions to prevent
 // re-announces during teardown (ServerNetworkRuntime.ts:450-453 at
-// db91886c).
+// effbe2151).
 func TestCloseAllGraceful_NotifiesEveryPeerWithoutReannounce(t *testing.T) {
 	t.Parallel()
 	m := NewManager(newMinimalFakeStore())
@@ -410,7 +410,7 @@ func TestCloseAllGraceful_DeadlinePastSkipsNotifications(t *testing.T) {
 
 // TestClosePeerLost_ForceClosesWithoutCloseSession verifies the peer-loss
 // sweep: every session of the lost peer registered before the cutoff is closed
-// without a CloseSession on the wire (matter.js NodeSession.ts:325-328
+// without a CloseSession on the wire (matter.js NodeSession.ts:414-417
 // handlePeerLoss → initiateForceClose), the onSessionClose hook still
 // fires per session, a session established after the loss was observed
 // survives (SessionManager.ts:688-690), and the reannounce trigger stays

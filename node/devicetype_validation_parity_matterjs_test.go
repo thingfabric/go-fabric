@@ -3,7 +3,7 @@
 
 // The whole-node cases of matter.js
 // packages/node/test/endpoint/validation/ConstructionValidationTest.ts and
-// RuntimeValidationTest.ts at 862ad75f — the ones endpoint's ports
+// RuntimeValidationTest.ts at effbe2151 — the ones endpoint's ports
 // (TestConstructionValidationParityMatterJS,
 // TestRuntimeValidationParityMatterJS) skip with "needs a whole node": a
 // strict node in its default configuration, an unknown mode, and a node in

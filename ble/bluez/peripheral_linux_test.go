@@ -89,8 +89,8 @@ func TestNewPeripheralNeedsTheAdapter(t *testing.T) {
 }
 
 // TestPeripheralRegistersApplication: the GATT application connectedhomeip
-// registers (src/platform/Linux/bluez/BluezEndpoint.cpp:448-534 at
-// 6170af84) — service 0xFFF6, primary; C1 "write" through AcquireWrite, C2
+// registers (src/platform/Linux/bluez/BluezEndpoint.cpp:490-576 at
+// 043d5633) — service 0xFFF6, primary; C1 "write" through AcquireWrite, C2
 // "indicate" through AcquireNotify, C3 "read" with the additional data —
 // registered with GattManager1.RegisterApplication under its
 // ObjectManager root by RegisterService, unregistered and withdrawn when
@@ -756,7 +756,7 @@ func acquiredSignals(b *fakeBus) []string {
 // TestPeripheralAcquiredFlags: a granted AcquireWrite and AcquireNotify
 // set WriteAcquired and NotifyAcquired true, announced as
 // PropertiesChanged, as connectedhomeip's peripheral sets them
-// (BluezEndpoint.cpp:129, :186 at 6170af84); the end of a socket sets its
+// (BluezEndpoint.cpp:130, :187 at 043d5633); the end of a socket sets its
 // flag back, so the next central acquires its own; a second AcquireWrite
 // that replaces the socket keeps C1 acquired.
 func TestPeripheralAcquiredFlags(t *testing.T) {

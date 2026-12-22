@@ -388,9 +388,9 @@ func (a *AccessControl) auxiliaryACLRead(ctx context.Context, filtered bool, fab
 		return nil, false
 	}
 	// Split by the configured limits, the ones the capacity attributes
-	// advertise. Mirrors matter.js db91886c packages/node/src/behaviors/
+	// advertise. Mirrors matter.js effbe2151 packages/node/src/behaviors/
 	// access-control/AccessControlServer.ts:67-70 (auxiliaryEntryLimits from
-	// the state) and :671, :681-682 (#auxiliaryAclFor).
+	// the state) and :669, :679-680 (#auxiliaryAclFor).
 	maxSubjects, maxTargets := int(a.subjectsPerEntry()), int(a.targetsPerEntry())
 	out := []acldef.AccessControlEntryStruct{}
 	for _, e := range entries {

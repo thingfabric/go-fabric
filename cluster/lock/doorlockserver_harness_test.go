@@ -177,7 +177,7 @@ func newLockFixture(t *testing.T, cfg lock.Config) *lockFixture {
 }
 
 // lockState is createLock's state (DoorLockServerTest.ts:64-90) on
-// DoorLockServer.with("User", "PinCredential") (:62). The seeded user is
+// DoorLockServer.with("User", "PinCredential") (:66). The seeded user is
 // created by FabricIndex.NO_FABRIC there, the fabric of MockServerNode's
 // online actor (mock-server-node.ts:173-180); the port's requests come
 // from the pair's fabric, so the user is created by that.
@@ -219,7 +219,7 @@ func createLock(t *testing.T, edit func(*lock.Config)) *lockFixture {
 
 // scheduledUser is DoorLockServerTest.ts:166-179. A record of matter.js's
 // state is one a fabric made — its fabric indexes are not nullable
-// (LockAuth.ts:67-71, :97-101 at db91886c) — so the fixture's records are
+// (LockAuth.ts:67-71, :97-101 at effbe2151) — so the fixture's records are
 // made through Matter.
 func scheduledUser(userType lockdef.UserTypeEnum, expiresAt *int64) store.DoorLockUser {
 	return store.DoorLockUser{
@@ -338,7 +338,7 @@ func (f *lockFixture) getUser(userIndex uint16) lockdef.GetUserResponse {
 	return response[lockdef.GetUserResponse](f.t, f.must(lockdef.CmdGetUser, lockdef.GetUserRequest{UserIndex: userIndex}))
 }
 
-// unlockScheduled is DoorLockServerTest.ts:275-277.
+// unlockScheduled is DoorLockServerTest.ts:279-281.
 func (f *lockFixture) unlockScheduled() error {
 	f.t.Helper()
 	_, err := f.invoke(lockdef.CmdUnlockDoor, lockdef.UnlockDoorRequest{PinCode: pinPtr("1234")})
@@ -356,7 +356,7 @@ func (f *lockFixture) unlock(code string) error {
 	return err
 }
 
-// userStatus is userStatusOf (DoorLockServerTest.ts:266-268).
+// userStatus is userStatusOf (DoorLockServerTest.ts:270-272).
 func (f *lockFixture) userStatus() lockdef.UserStatusEnum {
 	u, ok := f.srv.User(1)
 	if !ok {
@@ -454,7 +454,7 @@ func decodeEvent[T any, P interface {
 	return v
 }
 
-// operationErrors is operationErrorsOf (DoorLockServerTest.ts:280-282).
+// operationErrors is operationErrorsOf (DoorLockServerTest.ts:284-286).
 func (ev lockEvents) operationErrors() []lockdef.OperationErrorEnum {
 	out := make([]lockdef.OperationErrorEnum, 0, len(ev.errors))
 	for _, e := range ev.errors {

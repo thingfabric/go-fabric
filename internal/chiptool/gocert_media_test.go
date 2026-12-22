@@ -471,7 +471,7 @@ func caseKEYPADINPUT31() goCertCase {
 
 // caseLOWPOWER22 mirrors TC-LOWPOWER-2.2: Sleep. chip's all-clusters app
 // puts LowPower on endpoint 1 (:14-15); the daemon serves it on the video
-// player, as chip's tv-app does (tv-app.matter:4506 at 6170af84, inside
+// player, as chip's tv-app does (tv-app.matter:4539 at 043d5633, inside
 // endpoint 1), so the case runs there.
 func caseLOWPOWER22() goCertCase {
 	c := mediaCase("TC-LOWPOWER-2.2", 19, "LOWPOWER.C", "LOWPOWER.S", dtCastingVideoPlayer,

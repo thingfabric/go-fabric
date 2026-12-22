@@ -6,7 +6,7 @@ package bridge
 // An event path's node id is evaluated as an attribute path's is, on the
 // Read, the priming report and the subscription's later reports. Mirrors
 // matter.js packages/protocol/src/action/server/EventReadResponse.ts at
-// db91886c: a concrete path naming another node answers UnsupportedNode
+// effbe2151: a concrete path naming another node answers UnsupportedNode
 // before any access check (#addConcrete :159-162) and registers nothing, a
 // wildcard path naming another node selects nothing (#addWildcard
 // :138-140); only a registered path counts as existent (:104-110) for

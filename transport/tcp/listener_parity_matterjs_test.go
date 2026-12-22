@@ -4,7 +4,7 @@
 package tcp
 
 // A port of matter.js packages/protocol/test/transport/tcp/TcpTransportTest.ts
-// at 862ad75f: the disconnect notification and closing the transport.
+// at effbe2151: the disconnect notification and closing the transport.
 //
 // The Go surface differs: TcpTransport's server role is Listener (its
 // onDisconnect is Serve's onClose), its client role is Dialer, and the

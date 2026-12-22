@@ -43,8 +43,8 @@ func (c *completions) snapshot() []completion {
 // session's establishment at the moments matter.js completes it — a new
 // session once its Success went out for the first time, before the
 // initiator acknowledged it; a resumed one once the initiator's Success
-// arrived, a failure report instead ending it (CaseServer.ts:204-210,
-// :329-344 at db91886c; findings F-b25ed960-23).
+// arrived, a failure report instead ending it (CaseServer.ts:213-219,
+// :339-354 at effbe2151; findings F-b25ed960-23).
 func TestCASEResponderEstablishment(t *testing.T) {
 	t.Parallel()
 	t.Run("full handshake, provider", func(t *testing.T) {
@@ -160,8 +160,8 @@ func setResumeCompletion(t *testing.T, rr *resumeRig, rec *completions) {
 // idle reaper (a host without the hook installs established: no deadline).
 // Another message than a StatusReport on the exchange fails it at once; so
 // does the Sigma2_Resume's give-up.
-// matter.js packages/protocol/src/session/case/CaseServer.ts:204-210,
-// MessageExchange.ts:894-917, SecureChannelMessenger.ts:94-98 at db91886c
+// matter.js packages/protocol/src/session/case/CaseServer.ts:213-219,
+// MessageExchange.ts:894-917, SecureChannelMessenger.ts:94-98 at effbe2151
 // (Fable post-read M1, L1, L4).
 func TestCASEResumeWaitsForSuccessUntilItsDeadline(t *testing.T) {
 	t.Parallel()
@@ -268,8 +268,8 @@ const sessionIdleTimeoutForTest = 5 * time.Minute
 // which by then may belong to another session, so it closes nothing by id:
 // neither when the give-up itself ends the wait nor when the wait was ended
 // by entry earlier, its Sigma2_Resume still unacknowledged. matter.js closes the session object, never an id
-// (packages/protocol/src/session/case/CaseServer.ts:177-190, :192-211 at
-// db91886c).
+// (packages/protocol/src/session/case/CaseServer.ts:186-199, :201-220 at
+// effbe2151).
 func TestCASEResumeGiveUpClosesByEntryOnly(t *testing.T) {
 	t.Parallel()
 	t.Run("the give-up ends the wait", func(t *testing.T) {

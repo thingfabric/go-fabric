@@ -30,7 +30,7 @@ const deviceTypeWaterHeater uint16 = 0x050F
 // Water-heater modes (WaterHeaterMode SupportedModes): connectedhomeip's
 // water-heater app's three, values and tags (examples/water-heater-app/
 // water-heater-common/include/water-heater-mode.h:29-48 at
-// 6170af84), so the certification cases' trigger semantics hold.
+// 043d5633), so the certification cases' trigger semantics hold.
 const (
 	waterHeaterOff    uint8 = 0
 	waterHeaterManual uint8 = 1
@@ -67,7 +67,7 @@ const (
 // tank model is a port of connectedhomeip's water-heater app
 // (examples/water-heater-app/water-heater-common/src/
 // WaterHeaterDelegateImpl.cpp and WaterHeaterManufacturer.cpp at
-// 6170af84) transcribed rule by rule, the device the EWATERHTR certification
+// 043d5633) transcribed rule by rule, the device the EWATERHTR certification
 // cases are written against: the tank's average temperature against a target decides the
 // heat demand, the hot-water share is the tank percentage, and a boost
 // heats regardless of the mode until its duration ends or — one-shot —
@@ -407,7 +407,7 @@ func identification(st mtrid.State) mtrid.Patch {
 // The MeterIdentification test event triggers (connectedhomeip
 // src/app/clusters/meter-identification-server/
 // MeterIdentificationTestEventTriggerHandler.h:44-51). The handler clears
-// the endpoint bits first (:64, clearEndpointInEventTrigger), the same
+// the endpoint bits first (:63, clearEndpointInEventTrigger), the same
 // mask the SmokeCoAlarm triggers use here (control.go smokeTriggerMask).
 const (
 	triggerMeterAttributesValueUpdate      = energy.TriggerMeterIdentificationAttributesValueUpdate

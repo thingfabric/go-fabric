@@ -21,7 +21,7 @@ var (
 // reportedValue decodes an attribute value the device reported by its
 // shape alone: spec.DecodeValue checks no length or range constraint
 // beyond the type's width (matter.js checks not even that,
-// packages/types/src/tlv/TlvNumber.ts:142 at db91886c — a difference),
+// packages/types/src/tlv/TlvNumber.ts:142 at effbe2151 — a difference),
 // takes an integer of the other signedness and bounds-checks it, and
 // leaves out a struct field the value does not carry. A value whose shape
 // does not decode is logged and reported absent (false), and the read goes
@@ -33,8 +33,8 @@ var (
 // and :312-320 (an UnexpectedDataError is a warning and the entry is
 // skipped). An absent value the flow cannot do without is then its "no …"
 // refusal, where both references fail too (matter.js
-// ControllerCommissioningFlow.ts:894-905 at db91886c; connectedhomeip
-// src/controller/CHIPDeviceController.cpp:2781-2790 at 6170af84). Review
+// ControllerCommissioningFlow.ts:894-905 at effbe2151; connectedhomeip
+// src/controller/CHIPDeviceController.cpp:2858-2867 at 043d5633). Review
 // II, F-db021da0-15.
 func reportedValue(log *slog.Logger, what string, t spec.Type, n spec.Node) (any, bool) {
 	v, err := spec.DecodeValue(t, n)

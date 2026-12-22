@@ -115,7 +115,7 @@ const groupJoinRetryInterval = 30 * time.Second
 // A failed join logs at info the first time and at debug while the same
 // address keeps failing; the streak ends when the join succeeds or the
 // address is no longer wanted, so the next failure logs at info again.
-// Mirrors matter.js ServerGroupNetworking.ts:39-40 (#failedJoins),
+// Mirrors matter.js ServerGroupNetworking.ts:40-41 (#failedJoins),
 // :137-141 (an address no longer wanted leaves the set) and :160-177
 // (#join: info on the first failure, debug on its repeats, the set
 // cleared on success).

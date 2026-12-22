@@ -419,8 +419,8 @@ func TestRead_WildcardAttributeReturnsGlobals(t *testing.T) {
 // a priming report and a change report use for the same cluster. matter.js
 // builds every cluster's attribute list in Scope.membersOf order, a
 // globals-only cluster's included
-// (packages/node/src/node/integration/ProtocolService.ts:457-531 at
-// db91886c); DiagnosticLogs (0x0032) is one, OnOff served without a lister
+// (packages/node/src/node/integration/ProtocolService.ts:450-524 at
+// effbe2151); DiagnosticLogs (0x0032) is one, OnOff served without a lister
 // another.
 func TestRead_WildcardAttribute_GlobalsOnlyInModelOrder(t *testing.T) {
 	t.Parallel()
@@ -1306,7 +1306,7 @@ func TestCurrentDataVersion_ClusterNotFound(t *testing.T) {
 // bridged endpoint's DataVersion comes from the endpoint-hosted
 // tracker: non-zero, ok=true, and IDENTICAL across calls — regardless
 // of what the (per-dispatch throwaway) server instance reports.
-// Mirrors matter.js Datasource.ts:763 at db91886c (version set once per
+// Mirrors matter.js Datasource.ts:763 at effbe2151 (version set once per
 // lifetime).
 func TestCurrentDataVersion_BridgedStableAcrossCalls(t *testing.T) {
 	t.Parallel()
@@ -1602,8 +1602,8 @@ func (u unsortedCommands) MatterDescribe() contract.ClusterDescription {
 // GeneratedCommandList read in ascending id order whatever order the
 // server lists them in, and the server's own slice is left as it is.
 // Mirrors matter.js
-// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:140-141 at
-// db91886c (acceptedIds.sort, [...generatedIds].sort, ascending).
+// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:139-140 at
+// effbe2151 (acceptedIds.sort, [...generatedIds].sort, ascending).
 func TestCommandListsReadAscending(t *testing.T) {
 	t.Parallel()
 	own := []datatype.CommandID{0x40, 0x00, 0x02}

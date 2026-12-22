@@ -7,7 +7,7 @@ package core
 // harness pin (6170af8461b10b1766044122ac83332c6d00ab20):
 // src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
 // and src/platform/Linux/NetworkCommissioningWiFiDriver.cpp. matter.js's
-// server is a generated stub (NetworkCommissioningServer.ts at 0ceb202d).
+// server is a generated stub (NetworkCommissioningServer.ts at effbe2151).
 
 import (
 	"bytes"
@@ -144,7 +144,7 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 // restore of InterfaceEnabled that leaves the value as it is leaves the
 // DataVersion; one that changes it advances it once. Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 and
-// :1692-1696 at db91886c (#noteIfChanged returns for an equal value; the
+// :1692-1696 at effbe2151 (#noteIfChanged returns for an equal value; the
 // version advances only when the commit changed something), as the
 // Ethernet server does.
 func TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange(t *testing.T) {
@@ -211,8 +211,8 @@ func newSwitchingWiFiNC(t *testing.T) (*WiFiNetworkCommissioning, *switchDriver)
 // interface leaves InterfaceEnabled true — a write of false answers
 // INVALID_ACTION, a write of true succeeds and changes nothing, and a
 // stored false restored after a restart is not served. Mirrors
-// connectedhomeip src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:1120-1132
-// at 6170af84 (WriteAttribute: CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE from
+// connectedhomeip src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:1125-1137
+// at 043d5633 (WriteAttribute: CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE from
 // the driver's SetEnabled answers InvalidAction, citing spec 11.9.6.5) and
 // src/include/platform/NetworkCommissioning.h:225-234 (the base driver's
 // SetEnabled returns that error, its GetEnabled true). matter.js's server
@@ -247,7 +247,7 @@ func TestWiFiInterfaceEnabledWithoutASwitch(t *testing.T) {
 // interface and the attribute as they were, one the driver cannot carry
 // out answering INVALID_ACTION and any other FAILURE; a write or restore
 // of the value already held reaches the driver no more. Mirrors
-// connectedhomeip NetworkCommissioningCluster.cpp:1120-1132 at 6170af84
+// connectedhomeip NetworkCommissioningCluster.cpp:1125-1137 at 043d5633
 // (SetInterfaceEnabled is the driver's SetEnabled; its error answers the
 // write) and NetworkCommissioningCluster.h:134,144 (the attribute is the
 // driver's GetEnabled).
@@ -478,7 +478,7 @@ func TestWiFiNetworkCommissioningScan(t *testing.T) {
 // TestWiFiNetworkCommissioningFailSafeOfAnotherFabric: the network commands
 // need the fail-safe window of their accessing fabric, as connectedhomeip's
 // EnsureFailsafeIsArmed asks IsFailSafeArmed(GetAccessingFabricIndex())
-// (NetworkCommissioningCluster.cpp:155-172, :380, :568, :609 at 6170af84;
+// (NetworkCommissioningCluster.cpp:155-172, :380, :568, :609 at 043d5633;
 // by_design BD-chip-FailSafeOfTheAccessingFabric). A window another fabric
 // armed is FAILSAFE_REQUIRED.
 func TestWiFiNetworkCommissioningFailSafeOfAnotherFabric(t *testing.T) {

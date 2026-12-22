@@ -126,7 +126,7 @@ func cdSignerCert(t *testing.T) testCert {
 // reference node against a CertificateStore fed by a ledger that holds
 // the CSA test PAA and serves the test CD signer by key identifier —
 // matter.js's DclCertificateService in DeviceAttestationValidator's place
-// (ControllerCommissioner.ts:665). The PAA is found, the CD signature is
+// (ControllerCommissioner.ts:720). The PAA is found, the CD signature is
 // verified with the fetched signer; the findings are the test CD's info
 // alone. A ledger without the PAA is PaaNotTrusted.
 func TestCommissionWithDCLStore(t *testing.T) {
@@ -182,7 +182,7 @@ func TestCommissionWithDCLStore(t *testing.T) {
 
 // TestCommissionRevokedDAC: the node's DAC is on its PAI's CRL, which the
 // ledger names: the commissioning ends in CertificateRevoked
-// (DeviceAttestationValidator.ts:343-355).
+// (DeviceAttestationValidator.ts:478-490).
 func TestCommissionRevokedDAC(t *testing.T) {
 	paaCert, err := x509.ParseCertificate(secattestation.TestPAANoVIDCert)
 	if err != nil {

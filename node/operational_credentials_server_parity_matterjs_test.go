@@ -282,7 +282,7 @@ func TestOperationalCredentialsAddNOCCertificateChecks(t *testing.T) {
 
 // TestOperationalCredentialsSetVIDVerificationStatementVendor ports
 // "refuses the Matter Standard vendor ID" of setVidVerificationStatement
-// (OperationalCredentialsServerTest.ts:156-164): VendorID 0 answers ConstraintError
+// (OperationalCredentialsServerTest.ts:169-177): VendorID 0 answers ConstraintError
 // (OperationalCredentialsServer.ts:516-518, VendorId.isOperational).
 func TestOperationalCredentialsSetVIDVerificationStatementVendor(t *testing.T) {
 	holdSite(t)
@@ -476,7 +476,7 @@ func TestOperationalCredentialsUpdateNOC(t *testing.T) {
 		}
 		previous := identity(t, dev, g.fabric)
 		// recordMembershipChanges and network.isMemberOf
-		// (OperationalCredentialsServerTest.ts:260-261, :272-273): the
+		// (OperationalCredentialsServerTest.ts:273-274, :272-273): the
 		// socket's memberships on fabrictest's multicast model.
 		changes := watchMemberships(t, g.site)
 		if !holdsGroup(dev, groups.IANAGroupcastAddress) {

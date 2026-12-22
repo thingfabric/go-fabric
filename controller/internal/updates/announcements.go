@@ -21,7 +21,7 @@ import (
 
 // The announcements: matter.js OtaAnnouncements
 // (packages/node/src/behavior/system/software-update/OtaAnnouncements.ts at
-// db91886c) — the daily write of our provider as each node's default
+// effbe2151) — the daily write of our provider as each node's default
 // provider, one node at a time, and the AnnounceOTAProvider command of an
 // update.
 
@@ -86,7 +86,7 @@ func (a *announcements) setInterval(interval time.Duration) {
 }
 
 // initialize is #initializeAnnouncements (OtaAnnouncements.ts:77-86 at
-// db91886c).
+// effbe2151).
 func (a *announcements) initialize() {
 	a.mu.Lock()
 	if a.interval == 0 || a.closed {
@@ -138,7 +138,7 @@ func (a *announcements) queuePeerLocked(p exchange.PeerAddress) {
 }
 
 // processQueueEntry is #processQueueEntry (OtaAnnouncements.ts:118-144 at
-// db91886c).
+// effbe2151).
 func (a *announcements) processQueueEntry() {
 	a.mu.Lock()
 	a.delay = nil
@@ -174,7 +174,7 @@ func (a *announcements) processQueueEntry() {
 // applicable node gets our DefaultOTAProviders record unless it holds the
 // same one; a failed write waits for the next day. matter.js deliberately
 // sends no Simple Announcement after it (OtaAnnouncements.ts:192-194 at
-// db91886c).
+// effbe2151).
 func (a *announcements) announceDefaultProvider(ctx context.Context, p exchange.PeerAddress) error { //nolint:unparam // the callers keep matter.js's catch (OtaAnnouncements.ts:130-137 at effbe2151)
 	n := a.m.nodeAt(p)
 	if n == nil || !n.IsCommissioned() {

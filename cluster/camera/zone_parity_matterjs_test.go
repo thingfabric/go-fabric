@@ -668,7 +668,7 @@ func (k keepingZones) LastZoneID() (uint16, bool) { return k.last, k.known }
 // LastZoneID takes the port's (owner decision O-7) and continues after
 // it, as matter.js after a restart ("does not reuse the ID of a removed
 // zone after a restart", ZoneManagementServerTest.ts:272-292 at
-// db91886c); an explicit LastZoneID wins over the port's; a port that
+// effbe2151); an explicit LastZoneID wins over the port's; a port that
 // knows none continues after the highest ID in use.
 func TestZonesLastZoneIDFromThePort(t *testing.T) {
 	zones := []zmdef.ZoneInformationStruct{userZone(0, shiftedZone(0)), userZone(1, shiftedZone(1))}

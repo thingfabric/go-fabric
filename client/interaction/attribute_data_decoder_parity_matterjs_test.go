@@ -4,7 +4,7 @@
 package interaction
 
 // A port of matter.js packages/protocol/test/protocol/interaction/AttributeDataDecoderTest.ts
-// at 862ad75f. The cases decode attribute reports into values: chunked lists
+// at effbe2151. The cases decode attribute reports into values: chunked lists
 // with indexed changes, chip-tool captures, duplicates, tag compression,
 // unknown clusters.
 //

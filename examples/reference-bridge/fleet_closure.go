@@ -33,7 +33,7 @@ const garageTravel = 2 * time.Second
 // run (MotionLatching, Speed, Calibration — three of the closure-app's
 // ClosureControl features, connectedhomeip
 // examples/closure-app/closure-common/src/ClosureControlEndpoint.cpp:135-147
-// at 6170af84, latching and unlatching remotely as there): a latch or
+// at 043d5633, latching and unlatching remotely as there): a latch or
 // speed change settles after garageSettle, a calibration after
 // garageCalibration, each reporting Stopped.
 type demoGarage struct {
@@ -338,9 +338,9 @@ func (g *demoGarage) testEventTrigger(ctx context.Context, trigger uint64) (hand
 // --- device: a closure panel ---------------------------------------------------
 
 // Panel motion, as connectedhomeip's closure-app simulates it at
-// 6170af84 (examples/closure-app/linux/ClosureManager.cpp:38-39): one
+// 043d5633 (examples/closure-app/linux/ClosureManager.cpp:38-39): one
 // motion tick a second, 20 % per tick for SetTarget; a Step tick moves by
-// StepValue (HandlePanelStepAction :787-799).
+// StepValue (HandlePanelStepAction :836-848).
 const (
 	panelTick         = time.Second
 	panelPositionStep = uint16(2000)
@@ -505,7 +505,7 @@ func (p *demoPanel) tick(ctx context.Context, gen uint64) {
 func isTrue(b *spec.Nullable[bool]) bool  { return b != nil && !b.Null && b.Value }
 func isFalse(b *spec.Nullable[bool]) bool { return b != nil && !b.Null && !b.Value }
 
-// nextPosition is the closure-app's GetPanelNextPosition (:978-1013) with
+// nextPosition is the closure-app's GetPanelNextPosition (:1027-1062) with
 // the step size a parameter: one step toward the target, never past it.
 func nextPosition(cur, tgt *spec.Nullable[uint16], by uint16) (uint16, bool) {
 	if cur == nil || cur.Null || tgt == nil || tgt.Null || cur.Value == tgt.Value {

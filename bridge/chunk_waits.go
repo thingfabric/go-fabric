@@ -61,7 +61,7 @@ import (
 // this module's: matter.js bounds a session's outgoing exchanges only
 // (packages/protocol/src/protocol/ExchangeManager.ts:62 at effbe2151);
 // connectedhomeip reserves read and subscription resources per fabric
-// (src/app/InteractionModelEngine.h:113-116, :674-687 at 6170af84).
+// (src/app/InteractionModelEngine.h:113-116, :676-689 at 043d5633).
 
 // maxChunkWaitsPerSession bounds the interactions of one session that
 // may wait for the peer's StatusResponse to a chunk at once — a
@@ -70,7 +70,7 @@ import (
 // own choice: a controller runs one such interaction per exchange and
 // rarely more than one or two at once on a session; connectedhomeip's
 // node-wide pools of command and write handlers are 4 each
-// (src/lib/core/CHIPConfig.h:922, :992 at 6170af84).
+// (src/lib/core/CHIPConfig.h:922, :992 at 043d5633).
 const maxChunkWaitsPerSession = 4
 
 // chunkWaitFabricThreshold is the number of chunk wait claims bridge-wide

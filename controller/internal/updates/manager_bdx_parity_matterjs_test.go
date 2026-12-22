@@ -264,13 +264,13 @@ func applying(t *testing.T, r *managerRig) {
 	}
 }
 
-// TestManagerFailedApplyKeepsArmedParity ports OtaTest.ts:1126-1219: the
+// TestManagerFailedApplyKeepsArmedParity ports OtaTest.ts:1137-1230: the
 // failed-apply detection (a startUp with the previous version while
 // Applying, #onSoftwareVersionChanged) fails the update and leaves the
 // reboot armer armed, so its return-timeout backstop still recovers the
 // peer — matter.js's case spies on disarm; here the backstop firing after
 // the detection is the proof no disarm ran (RebootResubscribeArmer.ts:
-// 102-104, 174-204 at db91886c).
+// 102-104, 174-204 at effbe2151).
 func TestManagerFailedApplyKeepsArmedParity(t *testing.T) {
 	t.Parallel()
 	calls := &armerCalls{}
@@ -292,12 +292,12 @@ func TestManagerFailedApplyKeepsArmedParity(t *testing.T) {
 	}
 }
 
-// TestManagerAppliedUpdateNodeGoneParity ports OtaTest.ts:2350-2361: an
+// TestManagerAppliedUpdateNodeGoneParity ports OtaTest.ts:2361-2372: an
 // applied update whose node goes away as its restart deadline passes —
 // the armer's forced resubscription finds no node, so no subscription
 // after the apply ever reports a version — is kept: neither failed nor
 // dropped (#onSubscribedAfterApply runs only on a resubscription,
-// SoftwareUpdateManager.ts:1098-1118 at db91886c).
+// SoftwareUpdateManager.ts:1098-1118 at effbe2151).
 func TestManagerAppliedUpdateNodeGoneParity(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)

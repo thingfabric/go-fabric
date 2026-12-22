@@ -50,7 +50,7 @@ import (
 // a ventilation stop advertises: Positioning plus Ventilation.
 //
 // Ventilation carries conformance "[PS]" (matter.js
-// closure-control.element.ts:29 at db91886c), so it is never advertised
+// closure-control.element.ts:29 at effbe2151), so it is never advertised
 // alone.
 const PositioningVentilationFeatures = closuredef.FeaturePositioning |
 	closuredef.FeatureVentilation
@@ -235,7 +235,7 @@ func NewControl(cfg ControlConfig) (*ControlServer, error) {
 		mover: cfg.Mover,
 		// SetupRequired, not Stopped: the drive has reported nothing yet,
 		// and Stopped is a claim about a device we have not heard from.
-		// Mirrors matter.js closure-control.element.ts:114 at db91886c
+		// Mirrors matter.js closure-control.element.ts:114 at effbe2151
 		// MainStateEnum.
 		mainState: closuredef.MainStateSetupRequired,
 		errorList: []closuredef.ClosureErrorEnum{},
@@ -342,8 +342,8 @@ func (s *ControlServer) MatterWrite(ctx context.Context, attrID datatype.Attribu
 //
 // Stop with Instantaneous and Calibrate without Calibration report
 // UnsupportedCommand rather than succeeding silently, as connectedhomeip's
-// HandleStop and HandleCalibrate do (ClosureControlCluster.cpp:535, :644
-// at 6170af84).
+// HandleStop and HandleCalibrate do (ClosureControlCluster.cpp:540, :649
+// at 043d5633).
 func (s *ControlServer) MatterInvoke(
 	ctx context.Context, cmdID datatype.CommandID, fields any,
 ) (response any, err error) {
@@ -384,13 +384,13 @@ func (s *ControlServer) invoke(ctx context.Context, cmdID datatype.CommandID, fi
 // connectedhomeip's HandleMoveTo is the authority for the state rules — a
 // closure whose MainState is not Moving, WaitingForMotion or Stopped
 // answers INVALID_IN_STATE. chip's other gate, a null
-// OverallCurrentState (ClosureControlCluster.cpp:560-562 at 6170af84),
+// OverallCurrentState (ClosureControlCluster.cpp:565-567 at 043d5633),
 // cannot fire here: this server reads OverallCurrentState as a struct
 // whose fields are null until observed, never as null.
 //
 // With MotionLatching and Speed the request's Latch and Speed follow
-// HandleMoveTo too (ClosureControlCluster.cpp:579-597, :607-620 at
-// 6170af84): a Latch the LatchControlModes do not allow remotely is
+// HandleMoveTo too (ClosureControlCluster.cpp:584-602, :612-625 at
+// 043d5633): a Latch the LatchControlModes do not allow remotely is
 // INVALID_IN_STATE, an unknown Speed CONSTRAINT_ERROR, and a Position
 // change of a latched closure without Latch false INVALID_IN_STATE. The
 // mover hears the request in the order a drive carries it out — unlatch,
@@ -429,8 +429,8 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 		}
 	}
 	// Mirrors connectedhomeip
-	// src/app/clusters/closure-control-server/ClosureControlCluster.cpp:579-590
-	// at 6170af84: a Latch true needs RemoteLatching, a Latch false
+	// src/app/clusters/closure-control-server/ClosureControlCluster.cpp:584-595
+	// at 043d5633: a Latch true needs RemoteLatching, a Latch false
 	// RemoteUnlatching, or the request is INVALID_IN_STATE.
 	if latch != nil {
 		need := closuredef.LatchControlModesRemoteUnlatching
@@ -446,8 +446,8 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 		return spec.Errorf(contract.StatusConstraintError, "closure: MoveTo speed %d is not a ThreeLevelAutoEnum value", *speed)
 	}
 	// Mirrors connectedhomeip
-	// src/app/clusters/closure-control-server/ClosureControlCluster.cpp:599-605
-	// at 6170af84: in any MainState other than Moving, WaitingForMotion or
+	// src/app/clusters/closure-control-server/ClosureControlCluster.cpp:604-610
+	// at 043d5633: in any MainState other than Moving, WaitingForMotion or
 	// Stopped MoveTo is INVALID_IN_STATE, after the field checks and
 	// before the delegate — so an Error, SetupRequired, Protected,
 	// Disengaged or Calibrating state the host set is not overwritten
@@ -458,8 +458,8 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 	default:
 		return spec.Errorf(contract.StatusInvalidInState, "closure: MoveTo in MainState %d", state)
 	}
-	// Mirrors connectedhomeip ClosureControlCluster.cpp:607-620 at
-	// 6170af84: a Position change of a latched closure needs Latch false
+	// Mirrors connectedhomeip ClosureControlCluster.cpp:612-625 at
+	// 043d5633: a Position change of a latched closure needs Latch false
 	// in the same request.
 	if latched && req.Position != nil && s.has(closuredef.FeatureMotionLatching) && (latch == nil || *latch) {
 		return spec.Errorf(contract.StatusInvalidInState, "closure: MoveTo Position while latched needs Latch false")
@@ -482,7 +482,7 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 
 // recordMove writes the outcome of a MoveTo the mover accepted. It is
 // written after the mover returned, as chip writes it after the delegate
-// (ClosureControlCluster.cpp:623-637 at 6170af84). chip's handler holds
+// (ClosureControlCluster.cpp:628-642 at 043d5633). chip's handler holds
 // the stack lock, so no report interleaves with it; here the drive may
 // report while the mover has the command, and that report is newer than
 // this write: a MainState it reported stays (stateReports moved), and a
@@ -542,7 +542,7 @@ func (s *ControlServer) drive(ctx context.Context, target *closuredef.TargetPosi
 }
 
 // invokeCalibrate starts a calibration, as connectedhomeip's
-// HandleCalibrate does (ClosureControlCluster.cpp:642-665 at 6170af84):
+// HandleCalibrate does (ClosureControlCluster.cpp:647-670 at 043d5633):
 // without Calibration UnsupportedCommand; already Calibrating SUCCESS
 // without another call; in any MainState other than Stopped and
 // SetupRequired INVALID_IN_STATE; otherwise the mover's
@@ -607,7 +607,7 @@ func copyOf[T any](p *T) *T {
 // Stop (StopIgnored), and its error answers FAILURE; the state stays as
 // it is. matter.js has no Stop logic to mirror here: a case-insensitive
 // grep for "stop" in packages/node/src/behaviors/closure-control/
-// ClosureControlServer.ts at the pin (862ad75f) finds nothing.
+// ClosureControlServer.ts at the pin (effbe2151) finds nothing.
 func (s *ControlServer) invokeStop(ctx context.Context) error {
 	s.mu.RLock()
 	state, stateReports := s.mainState, s.stateReports
@@ -631,7 +631,7 @@ func (s *ControlServer) invokeStop(ctx context.Context) error {
 	s.mu.Lock()
 	// MainState only: OverallTargetState keeps the target, as
 	// connectedhomeip's HandleStop touches MainState alone
-	// (ClosureControlCluster.cpp:531-551 at 6170af84; W3-club1-05). A
+	// (ClosureControlCluster.cpp:536-556 at 043d5633; W3-club1-05). A
 	// MainState the drive reported while the mover had the Stop (Error,
 	// Disengaged) is newer and stays, as for MoveTo and Calibrate
 	// (stateReports; R2-C2-fsm-1550).
@@ -742,7 +742,7 @@ func (s *ControlServer) SetCurrentLatch(ctx context.Context, latch *bool) error 
 // SetCurrentSpeed records the speed the device reported (Speed). Without
 // Speed ([specserver.ErrNotServed]), or with a value outside the enum
 // ([specserver.ErrInvalidValue]), it changes nothing (chip refuses an
-// unknown speed, ClosureControlCluster.cpp:357-359 at 6170af84).
+// unknown speed, ClosureControlCluster.cpp:362-364 at 043d5633).
 //
 // ctx is the host's, entered as [ControlServer.SetCurrentPosition] enters it.
 func (s *ControlServer) SetCurrentSpeed(ctx context.Context, speed closuredef.ThreeLevelAutoEnum) error {
@@ -874,13 +874,13 @@ func nullablePtr[T any](v *T) *spec.Nullable[T] {
 var errorListMax = int(closuredef.Definition.Attribute(closuredef.AttrCurrentErrorList).Constraint.Max.Int)
 
 // secureLocked derives SecureState (matter.js closure-control.element.ts:135-138
-// at db91886c) by the rules of closure-control.resource.ts:483-501 (Position
+// at effbe2151) by the rules of closure-control.resource.ts:483-501 (Position
 // FullyClosed with Positioning, :488-489; Latch true with MotionLatching,
 // :491; true, false and null, :495-501):
 // unknown while the position is, false away from FullyClosed, and at
 // FullyClosed true — where the closure advertises MotionLatching, only
 // latched, unknown with an unknown latch. connectedhomeip refuses a true
-// SecureState otherwise (ClosureControlCluster.cpp:364-386 at 6170af84).
+// SecureState otherwise (ClosureControlCluster.cpp:369-391 at 043d5633).
 func (s *ControlServer) secureLocked() *bool {
 	if s.currentPosition == nil {
 		return nil
@@ -897,7 +897,7 @@ func (s *ControlServer) secureLocked() *bool {
 
 // reachedTarget reports whether a CurrentPositionEnum is the position a
 // TargetPositionEnum moves to (closure-control.element.ts CurrentPositionEnum
-// and TargetPositionEnum at 862ad75f).
+// and TargetPositionEnum at effbe2151).
 func reachedTarget(pos closuredef.CurrentPositionEnum, target closuredef.TargetPositionEnum) bool {
 	switch target {
 	case closuredef.TargetPositionMoveToFullyClosed:

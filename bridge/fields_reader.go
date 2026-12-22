@@ -48,7 +48,7 @@ func commandFieldsReader(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) 
 // alone, as matter.js answers a payload its schema refuses
 // (packages/types/src/tlv/TlvArray.ts:77-78 throws,
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:549-563 at
-// db91886c turns it into InvalidCommandError); the container has been read
+// effbe2151 turns it into InvalidCommandError); the container has been read
 // through, which the [spec.FieldError] says. Any other failure is a
 // malformed request and passes without a status.
 func fieldsReadError(what string, err error) error {

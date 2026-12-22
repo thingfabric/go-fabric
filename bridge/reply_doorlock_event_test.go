@@ -49,7 +49,7 @@ func decodeStructFields(t *testing.T, b []byte) map[uint32]tlv.Element {
 }
 
 // TestDefaultAttributeValueWriter_LockOperationEvent_AllFieldsSet
-// verifies the DoorLock §5.2.10.3 LockOperation TLV shape when
+// verifies the DoorLock §5.2.11.3 LockOperation TLV shape when
 // FabricIndex and SourceNode are populated (UserIndex stays nil — no
 // USR/PIN-credential support in this projection). Field tags mirror
 // matter.js door-lock-cluster.element.ts:181-195:
@@ -93,7 +93,7 @@ func TestDefaultAttributeValueWriter_LockOperationEvent_AllFieldsSet(t *testing.
 // TestDefaultAttributeValueWriter_LockOperationEvent_NullableFieldsNil
 // verifies that UserIndex, FabricIndex and SourceNode all encode as
 // TLV null when unset. The server always sets FabricIndex (a request
-// without a fabric is refused, matter.js db91886c DoorLockServer.ts:1017-1022);
+// without a fabric is refused, matter.js effbe2151 DoorLockServer.ts:1017-1022);
 // the writer still encodes the nullable shape.
 func TestDefaultAttributeValueWriter_LockOperationEvent_NullableFieldsNil(t *testing.T) {
 	t.Parallel()
@@ -124,7 +124,7 @@ func TestDefaultAttributeValueWriter_LockOperationEvent_NullableFieldsNil(t *tes
 }
 
 // TestDefaultAttributeValueWriter_LockOperationErrorEvent verifies the
-// DoorLock §5.2.10.4 LockOperationError TLV shape the server emits (the
+// DoorLock §5.2.11.4 LockOperationError TLV shape the server emits (the
 // generated payload, encoded through spec.Encodable): matter.js
 // door-lock-cluster.element.ts LockOperationError —
 //

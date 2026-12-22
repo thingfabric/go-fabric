@@ -4,7 +4,7 @@
 package dcl
 
 // A port of matter.js packages/protocol/test/dcl/DclClientTest.ts at
-// 862ad75f: the ledger URL configuration, the record checks and the
+// effbe2151: the ledger URL configuration, the record checks and the
 // unset-field mapping of every DclClient fetch, and vendor pagination.
 //
 // matter.js maps a field the ledger sends as "" or 0 to undefined; the Go

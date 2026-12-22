@@ -182,9 +182,9 @@ func (r *attemptRig) entryStatus() (*mattercore.OTAUpdateStatus, bool) {
 
 // TestManagerConsentRemovalEndsTheApplyRightParity is F-b25ed960-57 (C-24):
 // removeConsent takes the apply right of the offers of the peer
-// (SoftwareUpdateManager.ts:1670-1692 at db91886c), so the apply under the
-// token is refused (:1951-1955 → :1936-1938) — unless the attempt already
-// applies (:1951).
+// (SoftwareUpdateManager.ts:1670-1692 at effbe2151), so the apply under the
+// token is refused (:1967-1971 → :1952-1954) — unless the attempt already
+// applies (:1967).
 func TestManagerConsentRemovalEndsTheApplyRightParity(t *testing.T) {
 	t.Parallel()
 	t.Run("refuses the version of its update token once the consent is removed without a queued update", func(t *testing.T) {
@@ -309,8 +309,8 @@ func TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity(t *testing.T) {
 }
 
 // TestManagerUpdateAppliedBranchesParity ports the three branches of
-// #updateApplied (SoftwareUpdateManager.ts:1984-2003 at db91886c; OtaTest.ts
-// :1682, :4357, :4542): at or above the target the update is done; below
+// #updateApplied (SoftwareUpdateManager.ts:2000-2019 at effbe2151; OtaTest.ts
+// :1693, :4609, :4794): at or above the target the update is done; below
 // it, the update linked to the notifying attempt is retried and any other
 // is left as it is.
 func TestManagerUpdateAppliedBranchesParity(t *testing.T) {
@@ -454,11 +454,11 @@ func otaPeerOfTest() mattercore.OTAPeer {
 }
 
 // TestManagerStartUpBelowTargetFailsTheAppliedAttemptParity ports "Apply
-// failure detected when startUp fires after Applying state" (OtaTest.ts:2147
-// at db91886c) on the attempt: the startUp below the target fails the
+// failure detected when startUp fires after Applying state" (OtaTest.ts:2158
+// at effbe2151) on the attempt: the startUp below the target fails the
 // update before anything resets it, so #failUpdate reaches the attempt it
 // follows — Cancelled, as it applied, and ended (SoftwareUpdateManager.ts:1063-1069,
-// :1152-1157 at db91886c).
+// :1152-1157 at effbe2151).
 func TestManagerStartUpBelowTargetFailsTheAppliedAttemptParity(t *testing.T) {
 	t.Parallel()
 	t.Run("Apply failure detected when startUp fires after Applying state", func(t *testing.T) {
@@ -482,7 +482,7 @@ func TestManagerStartUpBelowTargetFailsTheAppliedAttemptParity(t *testing.T) {
 		}
 	})
 	// C-31: only an attempt that applies fails at a startUp below the
-	// target (SoftwareUpdateManager.ts:1063 at db91886c); one that waits for
+	// target (SoftwareUpdateManager.ts:1063 at effbe2151); one that waits for
 	// its apply takes the reset path — the entry unlinked and kept queued,
 	// the attempt left running, no updateFailed (:1082-1087).
 	t.Run("keeps an update whose attempt waits for its apply at a startUp below the target", func(t *testing.T) {
@@ -515,7 +515,7 @@ func TestManagerStartUpBelowTargetFailsTheAppliedAttemptParity(t *testing.T) {
 
 // TestManagerConsentRemovalKeepsAnApplyingUpdate (C-23, review M2): an
 // update whose attempt applies is not cancelled by the removal of its
-// consent (SoftwareUpdateManager.ts:1700 at db91886c reads the status the
+// consent (SoftwareUpdateManager.ts:1700 at effbe2151 reads the status the
 // entry shows).
 func TestManagerConsentRemovalKeepsAnApplyingUpdate(t *testing.T) {
 	t.Parallel()

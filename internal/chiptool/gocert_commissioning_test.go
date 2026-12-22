@@ -297,7 +297,7 @@ func checkCommissioned(th *goTH, n *client.Node, who string, from int) error {
 }
 
 // commissionThrough is a role's controller.commission(target) and
-// checkCommissioned (tc-cadmin-support.ts:752-759, :1129-1136). A
+// checkCommissioned (tc-cadmin-support.ts:804-811, :1129-1136). A
 // controller commissions with its subscription, as matter.js's adapters
 // do unless a step passes withoutSubscription (:1128); subscribe false is
 // that option.

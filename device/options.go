@@ -481,7 +481,7 @@ func WithChangeNotifier(n contract.ChangeNotifier) Declaration {
 // `MutableEndpoint.withClientClusters` (packages/node/src/endpoint/type/
 // MutableEndpoint.ts:123-129), which extends the type's clientClusters.
 // They join the Descriptor's ClientList and are what the binding manager
-// selects for a Binding entry (BindingManager.ts:563-577,
+// selects for a Binding entry (BindingManager.ts:547-561,
 // #selectClientClusters reads the type's clientClusters). A declared
 // bindable application client makes Base mandate Binding, which the
 // assembler then mounts where the type does not ([endpoint.Spec.ClientClusters]).

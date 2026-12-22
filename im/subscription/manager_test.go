@@ -286,8 +286,8 @@ func TestSubscribe_FabricQuotaExceeded(t *testing.T) {
 // with EvictAtQuota at its fabric's quota ends the fabric's oldest
 // subscription, terminated, whichever peer holds it, and leaves every other
 // fabric's alone — connectedhomeip's eviction from the requesting fabric
-// (src/app/InteractionModelEngine.cpp:1341-1350, the oldest :1223-1230 at
-// 6170af84); review II, R2-P3-admin-03, owner decision 53.
+// (src/app/InteractionModelEngine.cpp:1358-1367, the oldest :1240-1247 at
+// 043d5633); review II, R2-P3-admin-03, owner decision 53.
 func TestSubscribe_EvictAtQuotaEndsTheFabricsOldest(t *testing.T) {
 	t.Parallel()
 	m := newManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil)

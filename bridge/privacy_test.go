@@ -66,7 +66,7 @@ func TestPrivacy_UnicastWithPBitIsDroppedThroughDispatch(t *testing.T) {
 // TestSendReply_NeverSetsThePrivacyFlag: the unicast reply carries no P
 // bit, whatever the request header says, and the peer decrypts it as it
 // is. matter.js sends unicast with hasPrivacyEnhancements false
-// (MessageExchange.ts:734) and refuses a unicast message that carries
+// (MessageExchange.ts:748) and refuses a unicast message that carries
 // the flag (hasPrivacyEnhancements, MessageCodec.ts:250-253), as the bridge's inbound
 // gate does, so a P-flagged request never reaches the reply path; the
 // test calls sendReply directly to pin that the echo is gone

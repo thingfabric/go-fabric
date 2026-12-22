@@ -63,7 +63,7 @@ func TestMessengerParity_ReadRequestFitsPayload(t *testing.T) {
 // TestMessengerParity_ReadRequestWithManyDataVersionFilters
 //
 // Source-Origin: derived invariant. The matter.js source
-// InteractionClientMessengerTest.ts:104 (case "reads attributes with too many
+// InteractionClientMessengerTest.ts:170 (case "reads attributes with too many
 // dataVersionFilters") tests the CLIENT-side truncation behaviour: the
 // InteractionClientMessenger truncates the DataVersionFilters list to 68
 // entries before sending, because encoding 70 would exceed maxPayloadSize.
@@ -169,7 +169,7 @@ func TestMessengerParity_SubscribeRequestRoundTrip(t *testing.T) {
 // TestMessengerParity_SubscribeRequestWithManyDataVersionFilters
 //
 // Source-Origin: derived invariant. The matter.js source
-// InteractionClientMessengerTest.ts:179 (case "subscribes attributes with too
+// InteractionClientMessengerTest.ts:247 (case "subscribes attributes with too
 // many dataVersionFilters") tests CLIENT-side truncation: the messenger reduces
 // the filter list to 67 entries to fit maxPayloadSize. The bridge is the server
 // and only decodes SubscribeRequests from controllers, so the client truncation

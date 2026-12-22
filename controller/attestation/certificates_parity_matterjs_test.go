@@ -132,7 +132,7 @@ func TestCertificatesParseMatterFallbackVidPid(t *testing.T) {
 }
 
 // TestCertificatesPaaFromAsn1 is the describe "Paa.fromAsn1"
-// (CertificatesTest.ts:648): parseAttCert without the
+// (CertificatesTest.ts:688): parseAttCert without the
 // authorityKeyIdentifier requirement (REQUIRED_PAA_EXTENSIONS).
 func TestCertificatesPaaFromAsn1(t *testing.T) {
 	withoutAKID, err := base64.StdEncoding.DecodeString(certificatesPAAWithoutAuthKeyID)

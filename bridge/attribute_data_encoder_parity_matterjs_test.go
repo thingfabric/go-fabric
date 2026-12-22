@@ -4,7 +4,7 @@
 package bridge
 
 // A port of matter.js packages/protocol/test/protocol/interaction/AttributeDataEncoderTest.ts
-// at 862ad75f: chunking a list attribute report (the "chunk arrays for
+// at effbe2151: chunking a list attribute report (the "chunk arrays for
 // DataReports" group); the §8.9 field guarantees are in im.
 
 import (

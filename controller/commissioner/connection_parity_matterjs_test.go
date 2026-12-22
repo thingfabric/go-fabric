@@ -304,10 +304,10 @@ func TestCommissioningConnection(t *testing.T) {
 	// Ahead of matter.js (review II, R2-P6-fsm-1806, owner decision 207):
 	// matter.js drops the device on invalid credentials and closes the
 	// late session (CommissioningConnection.ts:169-172, the late session
-	// :141-159 at db91886c); here
+	// :141-159 at effbe2151); here
 	// the confirmation failure ends that address only, as connectedhomeip
 	// tries the next address after any PASE failure
-	// (SetUpCodePairer.cpp:959-967 at 6170af84), so the device's other
+	// (SetUpCodePairer.cpp:981-989 at 043d5633), so the device's other
 	// address still wins.
 	t.Run("accepts a success on another address after invalid credentials on one (ahead of matter.js)", func(t *testing.T) {
 		t.Parallel()
@@ -636,7 +636,7 @@ func TestCommissioningConnectionStagger(t *testing.T) {
 
 	// Ahead of matter.js (R2-P6-fsm-1806): matter.js holds the next
 	// address while an attempt holds its responder, without a bound
-	// (CommissioningConnection.ts:98 at db91886c); here the hold lasts at
+	// (CommissioningConnection.ts:98 at effbe2151); here the hold lasts at
 	// most the delay from its start (the module's rule), and the next
 	// address then starts while the holding attempt runs on.
 	t.Run("holds the next address for at most the delay while an attempt has reached its responder (ahead of matter.js)", func(t *testing.T) {

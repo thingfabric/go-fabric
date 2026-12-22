@@ -139,7 +139,7 @@ func (c *tariffTestClock) advance(ctx context.Context, d time.Duration) {
 
 // demoEnergyTariff is the ElectricalEnergyTariff device: CommodityPrice with
 // Forecasting and both detailed requests (CommodityPriceMain.cpp:60-62;
-// CodegenIntegration.cpp:35-45 opts into both), ElectricalGridConditions
+// commodity-price-server/CodegenIntegration.cpp:35-45 opts into both), ElectricalGridConditions
 // with Forecasting (ElectricalGridConditionsMain.cpp:62), and
 // CommodityTariff with all six features (CommodityTariffMain.cpp:73-76).
 type demoEnergyTariff struct {
@@ -158,7 +158,7 @@ func newDemoEnergyTariff(name string) *demoEnergyTariff { return &demoEnergyTari
 // device builds the ElectricalEnergyTariff: CommodityPrice in GBP with 5
 // decimal points (AppInit, commodity-price/src/CommodityPriceDelegate.cpp:
 // 38, :56-60; kCurrencyGBP = 826, src/app/clusters/commodity-price-server/
-// CodegenIntegration.h:43), ElectricalGridConditions with local generation
+// commodity-price-server/CodegenIntegration.h:43), ElectricalGridConditions with local generation
 // available (AppInit, electrical-grid-conditions/src/
 // ElectricalGridConditionsDelegate.cpp:41-46), and CommodityTariff on the
 // test clock — the kit's server syncs itself every 30 s, the app's
@@ -535,7 +535,7 @@ func newDemoElectricalMeter(name string) *demoElectricalMeter {
 // meteredQuantitySamples are MeteredQuantitySamples (CommodityMeteringEventTriggers.cpp:
 // 29-58): each entry's Quantity is its number of component ids. Sample2's
 // third entry takes TariffComponents3 with the length of TariffComponents2
-// (:54), so its ids are 2031 and 2032.
+// (:57), so its ids are 2031 and 2032.
 var meteredQuantitySamples = [2][]commtr.MeteredQuantityStruct{
 	{
 		{TariffComponentIds: []uint32{1011, 1012}, Quantity: 2},
@@ -555,7 +555,7 @@ var meteringCleared = commtr.Patch{
 }
 
 // update is TestDataManager::Update (:241-249): save the attributes on
-// the first update (SaveAttributes, :163-171), then UpdAttrs (:192-235) —
+// the first update (SaveAttributes, :166-174), then UpdAttrs (:195-238) —
 // the timestamp is now, the tariff unit toggles kWh/kVAh (starting kVAh
 // from null), the sample is the first for kVAh and the second for kWh, and
 // MaximumMeteredQuantities is its length. The app ignores the setters'
@@ -587,7 +587,7 @@ func (m *demoElectricalMeter) update(ctx context.Context) {
 	m.log(m.metering.Set(ctx, commtr.Patch{MeteredQuantity: new(spec.ValueOf(sample)), MeteredQuantityTimestamp: new(spec.ValueOf(ts)), TariffUnit: new(spec.ValueOf(unit))}))
 }
 
-// clear is TestDataManager::Clear (:251-255): ClearAttributes nulls the
+// clear is TestDataManager::Clear (:254-258): ClearAttributes nulls the
 // saved values before RestoreAttributes writes them, so every attribute
 // becomes null; the saved state stays (mInstance is not reset).
 func (m *demoElectricalMeter) clear(ctx context.Context) {
@@ -607,7 +607,7 @@ func (m *demoElectricalMeter) log(err error) {
 }
 
 // testEventTrigger handles the CommodityMetering triggers as
-// HandleCommodityMeteringTestEventTrigger does (:261-280), the endpoint
+// HandleCommodityMeteringTestEventTrigger does (:264-283), the endpoint
 // bits cleared, and offers the EnergyReporting triggers to the fake
 // readings of the meter's two measurement endpoints (fakeReadingsTrigger).
 func (m *demoElectricalMeter) testEventTrigger(ctx context.Context, trigger uint64) bool {
@@ -636,12 +636,12 @@ func (m *demoElectricalMeter) testEventTrigger(ctx context.Context, trigger uint
 // fakeReadingsEndpointMask is the bits of a test event trigger that carry
 // the endpoint; endpoint bits of 0 address every endpoint.
 // Mirrors matter.js support/chip-testing/src/cluster/
-// FakeElectricalReadingsHandler.ts:13-14 at db91886c (TRIGGER_ENDPOINT_MASK).
+// FakeElectricalReadingsHandler.ts:13-14 at effbe2151 (TRIGGER_ENDPOINT_MASK).
 const fakeReadingsEndpointMask = contract.TestEventTriggerEndpointMask
 
 // The two fake loads of the start triggers: a 1 kW load read every 2 s and
 // a 3 kW generator read every 5 s. Mirrors matter.js
-// FakeElectricalReadingsHandler.ts:35-53 at db91886c (LOAD_1KW,
+// FakeElectricalReadingsHandler.ts:35-53 at effbe2151 (LOAD_1KW,
 // GENERATOR_3KW).
 var (
 	fakeLoad1kW = fakeLoad{
@@ -658,7 +658,7 @@ var (
 // handleTestEventTrigger: a trigger whose endpoint bits name another
 // endpoint is not this endpoint's; the three EnergyReporting codes stop,
 // start the load or start the generator; any other code is not handled.
-// Mirrors matter.js FakeElectricalReadingsHandler.ts:67-87 at db91886c
+// Mirrors matter.js FakeElectricalReadingsHandler.ts:67-87 at effbe2151
 // (handleTestEventTrigger), the codes :16-19. Endpoint bits of 0 reach
 // both of the meter's measurement endpoints — a divergence, see the branch.
 func (m *demoElectricalMeter) fakeReadingsTrigger(ctx context.Context, trigger uint64) bool {
@@ -677,8 +677,8 @@ func (m *demoElectricalMeter) fakeReadingsTrigger(ctx context.Context, trigger u
 		// part's) takes the trigger. matter.js's dispatcher stops at the
 		// first endpoint whose handler accepts
 		// (support/chip-testing/src/cluster/TestGeneralDiagnosticsServer.ts:28
-		// at db91886c, !handled), chip's delegate at the first handler
-		// (src/app/TestEventTriggerDelegate.h:78-85 at 6170af84), whose
+		// at effbe2151, !handled), chip's delegate at the first handler
+		// (src/app/TestEventTriggerDelegate.h:78-85 at 043d5633), whose
 		// energy-management app reads on the fixed endpoint 1
 		// (EnergyReportingEventTriggers.cpp:38, :52). The two endpoints are
 		// one meter's, and the CSA cases trigger with endpoint bits 0
@@ -735,14 +735,14 @@ func (m *demoElectricalMeter) device(ctx context.Context, opts device.Options) (
 
 // fakeLoadSteps is how many values a reading steps through, from the base
 // minus the randomness to the base plus it. Mirrors matter.js
-// FakeElectricalReadingsHandler.ts:21-22 at db91886c (STEP_COUNT).
+// FakeElectricalReadingsHandler.ts:21-22 at effbe2151 (STEP_COUNT).
 const fakeLoadSteps = 9
 
 // fakeLoad is one start trigger's load: the base power, voltage and
 // current with their randomness, and the reading interval. A positive
 // power is a load (imported energy), a negative one a generator (exported
 // energy). Mirrors matter.js FakeElectricalReadingsHandler.ts:24-33 at
-// db91886c (FakeLoad).
+// effbe2151 (FakeLoad).
 type fakeLoad struct {
 	power, voltage, current                               int64 // mW, mV, mA
 	powerRandomness, voltageRandomness, currentRandomness int64 // mW, mV, mA
@@ -760,7 +760,7 @@ type measurementTarget struct {
 
 // fakeReadings is matter.js's FakeElectricalReadingsHandler on one
 // endpoint (support/chip-testing/src/cluster/
-// FakeElectricalReadingsHandler.ts:55-165 at db91886c): start stops a
+// FakeElectricalReadingsHandler.ts:55-165 at effbe2151): start stops a
 // running load, resets the energy totals and reads at once, then every
 // interval; stop ends the readings and the last ones stay. Instead of
 // random values each reading takes the next of nine steps around the
@@ -797,7 +797,7 @@ func (r *fakeReadings) at(n datatype.EndpointNumber) bool {
 	return ok && got == n
 }
 
-// start is #start (FakeElectricalReadingsHandler.ts:89-100 at db91886c):
+// start is #start (FakeElectricalReadingsHandler.ts:89-100 at effbe2151):
 // stop, take the load, reset the totals, read at once and then every
 // interval.
 func (r *fakeReadings) start(ctx context.Context, load fakeLoad) {
@@ -885,7 +885,7 @@ func (r *fakeReadings) readLocked(ctx context.Context) {
 // attribute. As matter.js's setMeasurement, every reading sets it with its
 // end timestamp and emits a CumulativeEnergyMeasured event with it
 // (packages/node/src/behaviors/electrical-energy-measurement/
-// ElectricalEnergyMeasurementServer.ts:44-63 at db91886c), a generator's
+// ElectricalEnergyMeasurementServer.ts:44-63 at effbe2151), a generator's
 // reading included, whose imported total stays 0. The end timestamp is
 // Matter epoch seconds, the attribute's epoch-s type.
 func (r *fakeReadings) snapshot(ctx context.Context, now uint32) {

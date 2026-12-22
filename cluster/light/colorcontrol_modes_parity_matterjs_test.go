@@ -219,7 +219,7 @@ func TestRemainingTimeOnStops(t *testing.T) {
 		}, []uint64{100, 0}},
 		// R2-P6-fsm-1402: an immediate move ends the running transition as
 		// a cancel does, as connectedhomeip's level cluster
-		// (LevelControlCluster.cpp:351, :731-735, :701-706 at 6170af84: 0,
+		// (LevelControlCluster.cpp:351, :731-735, :701-706 at 043d5633: 0,
 		// reportable for a transition of 1 s or longer — 10 s here);
 		// matter.js's replace reports nothing.
 		{"an immediate move replaces a running one", allColorFeatures, func(t *testing.T, srv *light.ColorControlServer) {
@@ -496,10 +496,10 @@ func TestColorLoopSet(t *testing.T) {
 // TestColorLoopTimeZeroTurnsOnceASecond (R2-P6-fsm-1412): a loop started
 // with ColorLoopTime 0 moves the hue, one turn a second, as
 // connectedhomeip guards the zero ("loopTimeSec = (timeSec == 0) ? 1u :
-// timeSec", ColorControlCluster.cpp:913 at 6170af84); the attribute keeps
+// timeSec", ColorControlCluster.cpp:913 at 043d5633); the attribute keeps
 // reading 0. matter.js divides by `colorLoopTime`
-// (ColorControlServer.ts:1208 at db91886c), with ColorLoopActive set
-// Active before it (:1156), over a hue that does not move — the
+// (ColorControlServer.ts:1301 at effbe2151), with ColorLoopActive set
+// Active before it (:1186), over a hue that does not move — the
 // divergence this test pins.
 func TestColorLoopTimeZeroTurnsOnceASecond(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

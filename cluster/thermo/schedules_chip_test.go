@@ -3,7 +3,7 @@
 
 // MatterScheduleConfiguration, a port of connectedhomeip's cases of
 // src/app/clusters/thermostat-server/tests/TestThermostatClusterSchedules.cpp
-// at 645b267a. matter.js's three Schedules suites at db91886c have no
+// at 043d5633. matter.js's three Schedules suites at db91886c have no
 // counterpart for them (schedules_*_parity_matterjs_test.go hold the rules
 // since matter.js implements the feature, released since #5044). They are the attributes
 // and commands served, the counts and ScheduleTypes read, the SchedulePort's

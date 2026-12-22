@@ -171,7 +171,7 @@ const (
 // as an empty string, and refused for any other id at construction with
 // [specserver.ErrInvalidValue] — the OperationalStateLabel conformance
 // "OperationalStateID >= 128 & OperationalStateID <= 191" (matter.js
-// operational-state.element.ts:94-97 at db91886c), where it was dropped
+// operational-state.element.ts:94-97 at effbe2151), where it was dropped
 // silently (R2-P6-par-1567).
 type StateEntry struct {
 	ID    State
@@ -493,7 +493,7 @@ func assertRvcGoHome(st State) ErrorID {
 // validState reports whether s is a state of the derivation: a value of
 // its OperationalStateEnum, or one in the enum's ManufacturerStates range
 // (128..191), which the generated definition carries as a range member
-// (operational-state.element.ts, matter.js 9892fa39). No enum value
+// (operational-state.element.ts, matter.js effbe2151). No enum value
 // carries a feature conformance, so an empty context decides them.
 func (v variant) validState(s State) bool {
 	return spec.EnumSupported(v.states, uint64(s), spec.Context(v.def, 0))
@@ -798,8 +798,8 @@ func (s *Server) changed(ctx context.Context, tx *changetx.Tx, attrs ...datatype
 // ([Server.SetCountdownTime]): CountdownTime is ordinary state in
 // matter.js, whose commit advances the version
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// db91886c), and the quiet emit adds an advance only for a dynamic
-// property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:263-266
+// effbe2151), and the quiet emit adds an advance only for a dynamic
+// property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:261-264
 // calls advanceVersionFor, Datasource.ts:845-854), which
 // OperationalStateServer declares none of. ctx is the reported change's
 // ([cluster.Quieter.Report]).
@@ -1117,7 +1117,7 @@ func equalPhase(a, b *uint8) bool {
 // reported as matter.js reports its "Q"
 // quality: at once from or to null, otherwise at most once a second, with
 // the latest value (see [cluster.Quieter]; the throttle is the
-// QuietEvent's `online` view only, Events.ts:269-296 at db91886c). The server applies matter.js's
+// QuietEvent's `online` view only, Events.ts:269-296 at effbe2151). The server applies matter.js's
 // throttle, not the specification's fuller list of when a countdown change
 // is reportable — matter.js's RvcOperationalStateServer notes the same
 // gap.

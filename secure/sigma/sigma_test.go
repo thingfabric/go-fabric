@@ -587,7 +587,7 @@ func TestResponder_MultiFabric_PicksByDestinationID(t *testing.T) {
 // [ErrNoSharedTrustRoots] before any key material is generated — the
 // initiator addressed a fabric this node does not hold, so no Sigma2 it
 // could open exists. Mirrors matter.js CaseServer.ts:239 (throws before
-// createKeyPair) and :88-90 (StatusReport NoSharedTrustRoots). The
+// createKeyPair) and :90-92 (StatusReport NoSharedTrustRoots). The
 // fallback to the constructor-time identity that stood here answered a
 // full ECDH/ECDSA/AES round to every stray Sigma1 on the LAN.
 func TestResponder_MultiFabric_NoMatchIsRefused(t *testing.T) {

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/protocol/test/icd/CheckInMessageTest.ts at
-// db91886c. It holds the nonce, the encoding and the decoding of a Check-In payload
+// effbe2151. It holds the nonce, the encoding and the decoding of a Check-In payload
 // against connectedhomeip's three test vectors
 // (src/protocols/secure_channel/tests/CheckIn_Message_test_vectors.h at
 // 043d5633, in CheckInMessageTest.ts:12-38), the tampering and short-payload refusals,

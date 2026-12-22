@@ -63,12 +63,12 @@ func scheduleWithHandle(list []tdef.ScheduleStruct, h []byte) (tdef.ScheduleStru
 }
 
 // seedSchedules takes the MSCH configuration as matter.js's initialize
-// does (ThermostatServer.ts:313-358 at db91886c): the schedule types
+// does (ThermostatServer.ts:311-356 at effbe2151): the schedule types
 // (#assertScheduleTypes) and counts (each checked against its attribute),
-// the configured schedules held to the content rules (:314-326, the
+// the configured schedules held to the content rules (:312-324, the
 // host's list as in [ThermostatServer.SetSchedules]) and normalised — a
 // handle issued where null, a null BuiltIn false — the active handle
-// (one that names no schedule is cleared with a warning, :345-358), and
+// (one that names no schedule is cleared with a warning, :343-356), and
 // the port.
 func (s *ThermostatServer) seedSchedules(cfg ThermostatConfig) error {
 	if _, err := s.inst.CheckValue(tdef.AttrScheduleTypes, spec.List[tdef.ScheduleTypeStruct](cfg.ScheduleTypes), nil); err != nil {
@@ -109,7 +109,7 @@ func (s *ThermostatServer) seedSchedules(cfg ThermostatConfig) error {
 			slog.String("schedule_handle", handleKey(active)), slog.String("reason", "matches no schedule"))
 		// The clear is a change of the handle at the start: its event goes
 		// out with the start's, as the preset twin's
-		// (ThermostatEventsTest.ts:485-505 at db91886c). The schedule clear
+		// (ThermostatEventsTest.ts:485-505 at effbe2151). The schedule clear
 		// has no test of its own; it takes the same path of the start.
 		s.queueStartupEventLocked(tdef.EventActiveScheduleChange, activeScheduleChange(active, nil))
 		active = nil
@@ -119,7 +119,7 @@ func (s *ThermostatServer) seedSchedules(cfg ThermostatConfig) error {
 }
 
 // assertScheduleTypes is matter.js #assertScheduleTypes
-// (ThermostatServer.ts:2658-2679 at db91886c): every schedule type names
+// (ThermostatServer.ts:2639-2660 at effbe2151): every schedule type names
 // Auto, Heat or Cool, no mode twice, and supports presets or setpoints.
 func assertScheduleTypes(types []tdef.ScheduleTypeStruct) error {
 	seen := map[tdef.SystemModeEnum]bool{}
@@ -160,9 +160,9 @@ func (s *ThermostatServer) validateHostSchedules(stored, list []tdef.ScheduleStr
 // decision O-8, by_design BD-Thermostat-HostSchedules). The list is held
 // to the content rules matter.js's write holds a controller to
 // (#validateScheduleWriteRequest, #validateScheduleTransitions,
-// ThermostatServer.ts:2685-2995 at db91886c: the schedule types and
+// ThermostatServer.ts:2666-2976 at effbe2151: the schedule types and
 // counts, names, presets, transitions, limits and deadband, each handle
-// once) and normalised (:3020-3041: a null handle gets one, a null BuiltIn
+// once) and normalised (:3001-3022: a null handle gets one, a null BuiltIn
 // takes the stored schedule's or false). matter.js's lifecycle rules of a
 // Matter write do not apply: a handle the device never issued is a new
 // schedule, a schedule may arrive built in or change its BuiltIn, and a
@@ -281,7 +281,7 @@ func scheduleRequest(fields any) (tdef.SetActiveScheduleRequestRequest, error) {
 }
 
 // handleSetActiveScheduleRequest is matter.js handleSetActiveScheduleRequest
-// (ThermostatServer.ts:574-583 at db91886c): a handle that names no stored
+// (ThermostatServer.ts:571-580 at effbe2151): a handle that names no stored
 // schedule is INVALID_COMMAND, else the handle is stored. Before it is
 // stored the [tdef.SchedulePort] switches the device (its refusal answers the
 // command and stores nothing; chip's delegate, matter.js has no port); the

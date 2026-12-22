@@ -18,7 +18,7 @@ import (
 // endpoint 0 (the root endpoint) or cluster 0 (Identify) keeps the field
 // present — matter.js's TargetStruct fields are optional, not sentinel
 // coded (packages/model/src/standard/elements/binding.element.ts at
-// 0ceb202d) — so the entry is not read as a node binding without a
+// effbe2151) — so the entry is not read as a node binding without a
 // target endpoint.
 func TestBinding_EndpointAndClusterZeroArePresent(t *testing.T) {
 	t.Parallel()

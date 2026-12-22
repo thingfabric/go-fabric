@@ -41,7 +41,7 @@ const (
 // Configuration errors.
 var (
 	// ErrCertificateConfig reports a configuration chip's constructor
-	// refuses (TLSCertificateManagementCluster.cpp:70-71).
+	// refuses (TLSCertificateManagementCluster.cpp:76-77).
 	ErrCertificateConfig = errors.New("tls: TlsCertificateManagement configuration outside the cluster's model")
 	// ErrNoCertificatePort reports a server built without its port.
 	ErrNoCertificatePort = errors.New("tls: TlsCertificateManagement needs a CertificatePort")
@@ -54,8 +54,8 @@ var (
 // [CertificateManagement].
 type CertificateManagementConfig struct {
 	// MaxRootCertificates and MaxClientCertificates are the per-fabric
-	// capacities, at least 5 each (chip :70-71; CodegenIntegration.cpp
-	// :117-118 passes the per-fabric maxima).
+	// capacities, at least 5 each (chip :76-77; tls-certificate-management-server/CodegenIntegration.cpp
+	// :123-124 passes the per-fabric maxima).
 	MaxRootCertificates   uint8
 	MaxClientCertificates uint8
 	// Port is the key store; required.
@@ -159,12 +159,12 @@ var (
 
 // NewCertificateManagement builds a TlsCertificateManagement server on
 // cfg.Port with the tables the store saved for cfg.Key. Mirrors chip's
-// constructor and Startup (TLSCertificateManagementCluster.cpp:61-90).
+// constructor and Startup (TLSCertificateManagementCluster.cpp:67-96).
 func NewCertificateManagement(ctx context.Context, cfg CertificateManagementConfig) (*CertificateManagement, error) {
 	if cfg.Port == nil {
 		return nil, ErrNoCertificatePort
 	}
-	if cfg.MaxRootCertificates < 5 || cfg.MaxClientCertificates < 5 { // :70-71
+	if cfg.MaxRootCertificates < 5 || cfg.MaxClientCertificates < 5 { // :76-77
 		return nil, fmt.Errorf("%w: MaxRootCertificates %d, MaxClientCertificates %d", ErrCertificateConfig, cfg.MaxRootCertificates, cfg.MaxClientCertificates)
 	}
 	c := &CertificateManagement{
@@ -354,7 +354,7 @@ func fingerprint(cert []byte) []byte {
 
 // provisionRoot carries out ProvisionRootCertificate. Mirrors chip
 // HandleProvisionRootCertificate (TLSCertificateManagementCluster.cpp
-// :230-283) and the example delegate's ProvisionRootCert
+// :236-289) and the example delegate's ProvisionRootCert
 // (tls-certificate-management-instance.cpp:148-161): a certificate of at
 // most 3000 bytes the fabric does not hold yet; a null CAID adds one
 // within MaxRootCertificates, a CAID replaces the fabric's entry of it;
@@ -409,7 +409,7 @@ func (c *CertificateManagement) provisionRoot(ctx context.Context, fields any) (
 // checkRootLocked is ProvisionRootCertificate's checks before the port
 // (:240-257); the caller holds mu.
 func (c *CertificateManagement) checkRootLocked(fabric datatype.FabricIndex, req tcmdef.ProvisionRootCertificateRequest) error {
-	exists := slices.ContainsFunc(c.rec.Roots, func(e rootEntry) bool { // :240-245, LookupRootCert by fingerprint
+	exists := slices.ContainsFunc(c.rec.Roots, func(e rootEntry) bool { // :246-251, LookupRootCert by fingerprint
 		return e.Fabric == fabric && bytes.Equal(fingerprint(e.Certificate), fingerprint(req.Certificate))
 	})
 	count := 0
@@ -433,7 +433,7 @@ func (c *CertificateManagement) checkRootLocked(fabric datatype.FabricIndex, req
 }
 
 // findRoot carries out FindRootCertificate. Mirrors chip
-// HandleFindRootCertificate (:284-330): a null CAID answers the fabric's
+// HandleFindRootCertificate (:290-336): a null CAID answers the fabric's
 // certificates, NOT_FOUND for none; a CAID the fabric's entry of it.
 func (c *CertificateManagement) findRoot(ctx context.Context, fields any) (any, error) {
 	req, err := requestOf[tcmdef.FindRootCertificateRequest](fields, "TlsCertificateManagement", "FindRootCertificate")
@@ -459,7 +459,7 @@ func (c *CertificateManagement) findRoot(ctx context.Context, fields any) (any, 
 }
 
 // lookupRoot carries out LookupRootCertificate. Mirrors chip
-// HandleLookupRootCertificate (:331-356) and the example delegate's
+// HandleLookupRootCertificate (:337-362) and the example delegate's
 // fingerprint, the SHA-256 of the certificate
 // (tls-certificate-management-instance.cpp:139-146, :223-247).
 func (c *CertificateManagement) lookupRoot(ctx context.Context, fields any) (any, error) {
@@ -482,7 +482,7 @@ func (c *CertificateManagement) lookupRoot(ctx context.Context, fields any) (any
 }
 
 // removeRoot carries out RemoveRootCertificate. Mirrors chip
-// HandleRemoveRootCertificate (:357-377) and the example delegate's
+// HandleRemoveRootCertificate (:363-383) and the example delegate's
 // RemoveRootCert (tls-certificate-management-instance.cpp:259-272): a
 // certificate a TLS endpoint names is INVALID_IN_STATE, an unknown one
 // NOT_FOUND.
@@ -541,7 +541,7 @@ func unmark(marks map[certRef]int, ref certRef) {
 }
 
 // clientCSR carries out ClientCSR. Mirrors chip HandleGenerateClientCsr
-// (:378-412) and CertificateTableImpl::PrepareClientCertificate
+// (:384-418) and CertificateTableImpl::PrepareClientCertificate
 // (CertificateTableImpl.cpp:461-513): a 32-byte nonce; a null CCDID makes
 // a new key within MaxClientCertificates and a new entry without a
 // certificate, a CCDID signs with the fabric's existing key of it (an
@@ -656,7 +656,7 @@ func (c *CertificateManagement) release(ccdid, prevNext uint16) {
 }
 
 // provisionClient carries out ProvisionClientCertificate. Mirrors chip
-// HandleProvisionClientCertificate (:413-462) and the example delegate's
+// HandleProvisionClientCertificate (:419-468) and the example delegate's
 // ProvisionClientCert with CertificateTableImpl::UpdateClientCertificateEntry
 // (tls-certificate-management-instance.cpp:303-322,
 // CertificateTableImpl.cpp:515-534): the bounds, the validity of the
@@ -718,9 +718,9 @@ func (c *CertificateManagement) provisionClient(ctx context.Context, fields any)
 }
 
 // checkClientLocked is ProvisionClientCertificate's table checks
-// (:444-451); the caller holds mu.
+// (:450-457); the caller holds mu.
 func (c *CertificateManagement) checkClientLocked(fabric datatype.FabricIndex, req tcmdef.ProvisionClientCertificateRequest) error {
-	exists := slices.ContainsFunc(c.rec.Clients, func(e clientEntry) bool { // :444-450, LookupClientCert
+	exists := slices.ContainsFunc(c.rec.Clients, func(e clientEntry) bool { // :450-456, LookupClientCert
 		return e.Fabric == fabric && e.Certificate != nil && bytes.Equal(fingerprint(e.Certificate), fingerprint(req.ClientCertificate))
 	})
 	switch {
@@ -733,7 +733,7 @@ func (c *CertificateManagement) checkClientLocked(fabric datatype.FabricIndex, r
 }
 
 // findClient carries out FindClientCertificate. Mirrors chip
-// HandleFindClientCertificate (:463-506).
+// HandleFindClientCertificate (:469-512).
 func (c *CertificateManagement) findClient(ctx context.Context, fields any) (any, error) {
 	req, err := requestOf[tcmdef.FindClientCertificateRequest](fields, "TlsCertificateManagement", "FindClientCertificate")
 	if err != nil {
@@ -751,14 +751,14 @@ func (c *CertificateManagement) findClient(ctx context.Context, fields any) (any
 			}
 		}
 	})
-	if len(out) == 0 { // :472, :500
+	if len(out) == 0 { // :478, :500
 		return nil, spec.Errorf(contract.StatusNotFound, "TlsCertificateManagement: no client certificate")
 	}
 	return tcmdef.FindClientCertificateResponse{CertificateDetails: out}, nil
 }
 
 // lookupClient carries out LookupClientCertificate. Mirrors chip
-// HandleLookupClientCertificate (:507-533); an entry without a certificate
+// HandleLookupClientCertificate (:513-539); an entry without a certificate
 // has no fingerprint (tls-certificate-management-instance.cpp:386-414).
 func (c *CertificateManagement) lookupClient(ctx context.Context, fields any) (any, error) {
 	req, err := requestOf[tcmdef.LookupClientCertificateRequest](fields, "TlsCertificateManagement", "LookupClientCertificate")
@@ -780,7 +780,7 @@ func (c *CertificateManagement) lookupClient(ctx context.Context, fields any) (a
 }
 
 // removeClient carries out RemoveClientCertificate. Mirrors chip
-// HandleRemoveClientCertificate (:534-553) and the example delegate's
+// HandleRemoveClientCertificate (:540-559) and the example delegate's
 // RemoveClientCert (tls-certificate-management-instance.cpp:426-439); the
 // port drops the key.
 func (c *CertificateManagement) removeClient(ctx context.Context, fields any) (any, error) {
@@ -855,7 +855,7 @@ func appendFabric(fabrics []datatype.FabricIndex, f datatype.FabricIndex) []data
 // MatterDropFabric implements [contract.FabricScopedState], the one way
 // a removed fabric leaves the server: the fabric's certificates and their
 // keys leave; the error is the store's. Mirrors chip OnFabricRemoved
-// (:571-575) and CertificateTableImpl::RemoveFabric
+// (:583-587) and CertificateTableImpl::RemoveFabric
 // (CertificateTableImpl.cpp:572-599).
 func (c *CertificateManagement) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	var dropped []uint16
@@ -917,7 +917,7 @@ func (c *CertificateManagement) readPlain(attrID datatype.AttributeID) (any, boo
 // readScoped is MatterRead's read by its reader: a peer's
 // read of either list sees its own fabric's entries only, as chip's
 // ReadAttribute encodes the accessing fabric's certificates
-// (TLSCertificateManagementCluster.cpp:102-171).
+// (TLSCertificateManagementCluster.cpp:108-177).
 func (c *CertificateManagement) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	subject := contract.SubjectOf(ctx)
 	fabric, _, remote := subject.FabricView()

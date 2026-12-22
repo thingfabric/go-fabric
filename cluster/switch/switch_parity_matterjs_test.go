@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/switch/SwitchServerTest.ts
-// at 862ad75f: the Switch server's validators, debounce, the latching and
+// at effbe2151: the Switch server's validators, debounce, the latching and
 // momentary press state machines with and without long and multi press, the
 // action switch, and resetState.
 //

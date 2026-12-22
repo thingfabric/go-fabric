@@ -53,7 +53,7 @@ type bdxRouting struct {
 // bridge keeps a table of ([Bridge.boundSessionExchanges]); past it the
 // least recently active one ends. matter.js keeps at most 30 non-closed
 // exchanges per secure session (packages/protocol/src/protocol/ExchangeManager.ts:62,
-// :587-604 at db91886c); the retransmit table keeps the same bound per
+// :587-604 at effbe2151); the retransmit table keeps the same bound per
 // session ([secureExchangeLimit]). Review II, R2-P6-bound-0307.
 const maxExchangesPerSession = 30
 
@@ -175,7 +175,7 @@ func (b *Bridge) waitBDXResponders(ctx context.Context) bool {
 // Without one the bridge refuses them as it refuses any protocol it has no
 // handler for: the message is acknowledged when it asks for it and dropped
 // with [ErrUnknownProtocol], matter.js ExchangeManager.ts:490-510 at
-// db91886c for a protocol without a handler (a message that requires an
+// effbe2151 for a protocol without a handler (a message that requires an
 // acknowledgement is acknowledged and its exchange closed, :490-500; any
 // other is logged as "message for an unsupported protocol" and dropped,
 // :502-509). nil
@@ -353,7 +353,7 @@ func (t *responderTurn) await(k int64, done <-chan struct{}) {
 
 // bdxPeer resolves the peer of a secure session: its node id and the
 // fabric the session runs on (matter.js exchange.session.peerAddress,
-// BdxProtocol.ts:131).
+// BdxProtocol.ts:187).
 func (b *Bridge) bdxPeer(sessionID datatype.SessionID) (bdx.Peer, bool) {
 	b.mu.RLock()
 	sessions := b.sessions

@@ -4,7 +4,7 @@
 package interaction_test
 
 // A port of matter.js packages/protocol/test/action/client/subscription/SustainedSubscriptionTest.ts
-// at db91886c: the maxEventNumberChanged cases of its "event numbers" group
+// at effbe2151: the maxEventNumberChanged cases of its "event numbers" group
 // and the first case of "in maxEventNumberChanged" under its "when a report
 // fails" (SustainedSubscriptionTest.ts:1296-1477, :1613-1640), on the rig of
 // sustained_parity_matterjs_test.go.

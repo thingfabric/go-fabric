@@ -185,7 +185,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 		})
 	})
 
-	// :119 — PaseServer.ts:39-44, :116-118: a pairing that established its
+	// :119 — PaseServer.ts:39-44, :118-120: a pairing that established its
 	// session does not emit pairingFailed; its fail-safe decides the
 	// attempt. Ported as its outcome only: no pairing runs here, the
 	// session's own 60 s arm (GeneralCommissioningServer.ts:57-67) is made

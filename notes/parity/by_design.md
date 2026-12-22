@@ -1570,7 +1570,7 @@ with stubs present (verified 2026-05-12). No code change needed.
 
 **L6-D03 — Aggregator Descriptor.ServerList composition (resolved).**
 matter.js `packages/node/src/endpoints/aggregator.ts:56-62` lists Identify, Actions, and
-CommissionerControl as optional. Matter Device Library §13.2 mandates no cluster other
+CommissionerControl as optional. Matter Device Library §11.2 mandates no cluster other
 than Descriptor on an Aggregator. go-fabric now mounts Identify + Descriptor on EP1:
 chip's reference bridge-app composes the Aggregator with Identify + Descriptor + Actions,
 and the Apple-pair empirics confirmed that an Identify-less Aggregator triggers Apple's

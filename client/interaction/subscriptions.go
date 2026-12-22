@@ -52,7 +52,7 @@ type SubscriptionsConfig struct {
 // subscription id) the inbound reports are routed by, and the liveness
 // timer. One serves a controller (one exchange manager). It is matter.js
 // ClientSubscriptions (packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:34-281
-// at db91886c). It is safe for concurrent use.
+// at effbe2151). It is safe for concurrent use.
 type Subscriptions struct {
 	clock         clock.Clock
 	log           *slog.Logger
@@ -184,11 +184,11 @@ func (r *Subscriptions) addActive(s *Subscription) {
 // A subscription the peer granted an id another one of ours still holds
 // displaces it, and the displaced one is closed — a sustained one then
 // re-establishes. Ahead of matter.js, which replaces the entry silently
-// (ClientSubscriptions.ts:140 at db91886c) and so leaves the displaced
+// (ClientSubscriptions.ts:140 at effbe2151) and so leaves the displaced
 // one outside the liveness timer, where neither a report nor a timeout
 // reaches it; connectedhomeip arms a liveness timer per subscription, so
 // one that loses its id to a newer one still ends
-// (src/app/ReadClient.cpp:976-993 at 6170af84). It is closed at once
+// (src/app/ReadClient.cpp:1026-1043 at 043d5633). It is closed at once
 // rather than at its own timeout (review II, R2-P6-fsm-2105).
 func (r *Subscriptions) AddPeer(s *Subscription) {
 	r.mu.Lock()
@@ -218,7 +218,7 @@ func (r *Subscriptions) GetPeer(addr exchange.PeerAddress, id uint32) *Subscript
 
 // CloseForPeer closes the peer subscriptions of addr, so they are
 // re-established — after a session migrated to a new address
-// (PeerAddressMonitor.ts:243-246 at db91886c), as
+// (PeerAddressMonitor.ts:243-246 at effbe2151), as
 // ClientSubscriptions.closeForPeer does (ClientSubscriptions.ts:163-171).
 func (r *Subscriptions) CloseForPeer(addr exchange.PeerAddress) {
 	r.mu.Lock()
@@ -238,7 +238,7 @@ func (r *Subscriptions) CloseForPeer(addr exchange.PeerAddress) {
 
 // Delete unregisters a subscription; the liveness timer stops once no
 // peer subscription remains. Mirrors matter.js ClientSubscriptions.delete
-// (ClientSubscriptions.ts:173-187 at db91886c, the stop :184-186).
+// (ClientSubscriptions.ts:173-187 at effbe2151, the stop :184-186).
 func (r *Subscriptions) Delete(s *Subscription) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -374,7 +374,7 @@ type Subscription struct {
 	timeoutAt           time.Time
 	isClosed            bool
 	// compactPriming is PeerSubscription's #compactPriming
-	// (PeerSubscription.ts:20, :30, :40 at db91886c): the subscribe
+	// (PeerSubscription.ts:20, :30, :40 at effbe2151): the subscribe
 	// request is estimated to prime with little data ([primesCompactly]),
 	// standing in for the request that would replace the subscription.
 	compactPriming bool
@@ -439,7 +439,7 @@ func (s *Subscription) timedOut() {
 // subscription and returns the number to pass to
 // [Subscription.reportInterrupted] for it. Mirrors matter.js
 // PeerSubscription.nextReportNumber (PeerSubscription.ts:60-66 at
-// db91886c).
+// effbe2151).
 func (s *Subscription) nextReportNumber() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -458,7 +458,7 @@ func (s *Subscription) nextReportNumber() int {
 // started, is kept as it is. The loss of a missing chunk logs its own line
 // (subscription_lost_report_chunk_missing). Mirrors matter.js
 // PeerSubscription.reportInterrupted (PeerSubscription.ts:68-126 at
-// db91886c, the table :80-87, the log :115-123).
+// effbe2151, the table :80-87, the log :115-123).
 func (s *Subscription) reportInterrupted(n int, interruption reportInterruption) {
 	s.mu.Lock()
 	ignore := s.isClosed || n != s.reportsStarted

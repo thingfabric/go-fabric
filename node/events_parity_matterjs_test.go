@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/system/events/EventsBehaviorTest.ts
-// at 862ad75f. matter.js adds a device to a MockSite, reads the root's
+// at effbe2151. matter.js adds a device to a MockSite, reads the root's
 // BasicInformation StartUp and ShutDown occurrences from its
 // OccurrenceManager, and stops and starts the node; the port runs a
 // fabrictest device, reads the same events from the node's event log

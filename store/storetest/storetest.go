@@ -319,7 +319,7 @@ func fabricsNotFound(ctx context.Context, t *testing.T, p store.Port) {
 }
 
 // fabricsCounterDoesNotReuse is matter.js FabricManager #nextFabricIndex
-// (FabricManager.ts:178-179): a removed index is not handed out again until
+// (FabricManager.ts:207-208): a removed index is not handed out again until
 // the counter wraps.
 func fabricsCounterDoesNotReuse(ctx context.Context, t *testing.T, p store.Port) {
 	addFabric(ctx, t, p, 1)
@@ -1116,7 +1116,7 @@ func fabricRows(ctx context.Context, p store.Port, f datatype.FabricIndex) map[s
 
 // fabricCascade is the removal of a fabric: everything it owns goes, the
 // other fabric's rows and the rows no fabric owns stay. matter.js runs the
-// fabric storage's clearAll (FabricManager.ts:262-271).
+// fabric storage's clearAll (FabricManager.ts:291-300).
 func fabricCascade(ctx context.Context, t *testing.T, p store.Port) {
 	one := addFabric(ctx, t, p, 1)
 	two := addFabric(ctx, t, p, 2)

@@ -57,11 +57,11 @@ func (c *colourServer) MatterDescribe() contract.ClusterDescription {
 // accessor, advances at its report, which is its change. matter.js
 // advances the version at the commit that changed a value, a quieter one's
 // included (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673
-// at db91886c), and at a quiet emit only for a dynamic property
-// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:263-264,
-// Datasource.ts:845-854 at db91886c) — of the two clusters here, ColorControl's
+// at effbe2151), and at a quiet emit only for a dynamic property
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:261-262,
+// Datasource.ts:845-854 at effbe2151) — of the two clusters here, ColorControl's
 // remainingTime
-// (packages/node/src/behaviors/color-control/ColorControlServer.ts:1967-1984).
+// (packages/node/src/behaviors/color-control/ColorControlServer.ts:2128-2145).
 // A change a controller's write made keeps the dispatcher's advance, and
 // a change while a command runs against the cluster advances at the
 // command's end, whether or not its report went out inside the command,
@@ -176,7 +176,7 @@ func (p *engineLevelPort) MoveToLevel(_ context.Context, req lvldef.MoveToLevelR
 // re-wiring before the throttle's report loses no advance. matter.js
 // advances the version at the commit that changed a value
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
-// db91886c), a quieter property's included, whenever its report goes out.
+// effbe2151), a quieter property's included, whenever its report goes out.
 func TestQuieterChangeDuringACommandAdvancesAtTheCommand(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

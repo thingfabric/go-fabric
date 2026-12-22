@@ -96,7 +96,7 @@ func TestChunkLimitsForRoute(t *testing.T) {
 // one within it is sent; over UDP the check does not apply. matter.js
 // MessageChannel.send throws MessageTooLargeError on a TCP channel before
 // the write (packages/protocol/src/protocol/MessageChannel.ts:104-112 at
-// db91886c).
+// effbe2151).
 func TestTCPSendAboveThePeerLimitIsRefused(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)

@@ -12,7 +12,7 @@ import (
 )
 
 // TestIntervalsDefaultsParityMatterJS holds the defaults to matter.js
-// SessionIntervals.ts:45-49 at db91886c (500 ms, 300 ms, 4 s) and the
+// SessionIntervals.ts:45-49 at effbe2151 (500 ms, 300 ms, 4 s) and the
 // resolution of an unstated field to them (:36-42).
 func TestIntervalsDefaultsParityMatterJS(t *testing.T) {
 	t.Parallel()

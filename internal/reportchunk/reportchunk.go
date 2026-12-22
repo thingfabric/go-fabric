@@ -14,11 +14,11 @@
 // split into a REPLACE-ALL followed by ListIndex=null appends; any other
 // entry that does not fit one message is answered ResourceExhausted for
 // its path. Mirrors matter.js
-// packages/protocol/src/interaction/InteractionMessenger.ts:471-798 at
-// db91886c (sendDataReport fills a message from its payload iterator,
-// pulled at :556 — the read response's generator,
+// packages/protocol/src/interaction/InteractionMessenger.ts:484-811 at
+// effbe2151 (sendDataReport fills a message from its payload iterator,
+// pulled at :569 — the read response's generator,
 // AttributeReadResponse.ts:64 — and sendAndResetReport awaits
-// sendDataReportMessage, :511, before it pulls further).
+// sendDataReportMessage, :524, before it pulls further).
 //
 // The chunker resolves every value once, when it admits the report: the
 // attribute value or event payload is encoded alone, on an encoder of its
@@ -30,7 +30,7 @@
 // path FAILURE (an AttributeStatusIB, an EventStatusIB) and the rest of the
 // report goes out, as connectedhomeip's report engine rolls the partial
 // AttributeReportIB back and writes a status for the path
-// (src/app/reporting/Engine.cpp:449-450, :487, :498 at 6170af84). The
+// (src/app/reporting/Engine.cpp:449-450, :487, :498 at 043d5633). The
 // EventStatusIB is this module's own floor — chip fails the report on a
 // stored event it cannot copy (src/app/reporting/Engine.cpp:697-703), see
 // the by_design row. matter.js
@@ -557,7 +557,7 @@ func (c *Chunker) capOversizedAttributeReport(rep im.AttributeReport) (out im.At
 // attribute's path, never a status on a list-item path, which a reader's
 // list buffering does not take (connectedhomeip's BufferedReadCallback
 // passes a failed list item through, and its Python controller aborts on
-// it, matter/clusters/attribute.cpp:110-116 at 6170af84 — TC-TLSCERT-2.9).
+// it, matter/clusters/attribute.cpp:110-116 at 043d5633 — TC-TLSCERT-2.9).
 func (c *Chunker) anyPartOversized(parts []im.AttributeReport) (bool, error) {
 	for _, part := range parts {
 		capped, _, err := c.capOversizedAttributeReport(part)

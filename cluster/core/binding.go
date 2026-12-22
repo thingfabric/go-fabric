@@ -77,7 +77,7 @@ type bindingObserver struct {
 // BindingKey is the entry's stable identity: fabric index, node, group,
 // endpoint and cluster joined by "/", an absent field empty. Mirrors matter.js
 // BindingManager.entryKey (packages/node/src/behaviors/binding/
-// BindingManager.ts:697-701 at db91886c), the key BindingServer diffs the list by and
+// BindingManager.ts:697-701 at effbe2151), the key BindingServer diffs the list by and
 // the manager tracks entries under.
 func BindingKey(t bindingdef.TargetStruct) string {
 	return strings.Join([]string{
@@ -130,18 +130,18 @@ const (
 // entries together: connectedhomeip's table size
 // Binding::Table::kMaxBindingEntries, CHIP_CONFIG_MAX_BINDING_ENTRIES_PER_FABRIC
 // (4) times CHIP_CONFIG_MAX_FABRICS (16)
-// (src/app/clusters/bindings/binding-table.h:134-135,
-// src/lib/core/CHIPConfig.h:1149 and :799 at 6170af84). connectedhomeip's
+// (src/app/clusters/bindings/binding-table.h:135-136,
+// src/lib/core/CHIPConfig.h:1149 and :799 at 043d5633). connectedhomeip's
 // table is the node's; this bound is each endpoint's server's. The
 // definition gives the list no maximum (constraint "desc", matter.js
-// packages/model/src/standard/elements/binding.element.ts:23 at db91886c).
+// packages/model/src/standard/elements/binding.element.ts:23 at effbe2151).
 const bindingMaxEntries = 4 * 16
 
 // bindingMaxEntriesPerFabric bounds one fabric's share of the list, beside
 // the total: a fabric's Manage subject that filled the whole table would
 // leave every other fabric's write ResourceExhausted. Neither reference
 // bounds a fabric's share — connectedhomeip checks the table's total
-// alone (BindingCluster.cpp:79-80), matter.js has no bound — so this is
+// alone (BindingCluster.cpp:101-102), matter.js has no bound — so this is
 // ahead of both (owner decision 134; review II, R2-P6-bound-1008). A
 // quarter of the table: four fabrics at their full share fill it.
 const bindingMaxEntriesPerFabric = bindingMaxEntries / 4
@@ -348,7 +348,7 @@ func (b *Binding) entries() []bindingdef.TargetStruct {
 // a local writer) — then nothing is committed or told, as matter.js
 // commits and stores nothing for an equal value
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673,
-// :1695 at db91886c); only a save a fabric's drop still owes is made
+// :1695 at effbe2151); only a save a fabric's drop still owes is made
 // (R4-store-4001).
 func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != bindingAttrBinding {
@@ -409,7 +409,7 @@ func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID,
 		}
 		// The table's bound, checked as connectedhomeip checks a write: the
 		// list less the accessing fabric's entries plus the written ones
-		// (src/app/clusters/bindings/BindingCluster.cpp:79-80 at 6170af84;
+		// (src/app/clusters/bindings/BindingCluster.cpp:101-102 at 043d5633;
 		// a list ADD arrives here as the whole list). A write that does not
 		// grow the list is taken, so a list the host set past the bound
 		// still shrinks. Before, the list took any number of entries

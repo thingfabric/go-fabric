@@ -162,7 +162,7 @@ func TestPeerLossCapabilityOrder(t *testing.T) {
 
 // TestInitiatedExchangeReceivePeerLoss ports matter.js
 // packages/protocol/test/protocol/MessageExchangeTest.ts:126-149 at
-// db91886c (describe "peer loss declaration" / "nextMessage()") onto
+// effbe2151 (describe "peer loss declaration" / "nextMessage()") onto
 // initiatedSecureExchange.Receive: a receive whose deadline passed reports
 // the peer lost only while the peer sent nothing on the exchange. The
 // suppressing-session cases (:151-170) are not ported: no session of the

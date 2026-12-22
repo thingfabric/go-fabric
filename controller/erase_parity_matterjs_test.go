@@ -17,7 +17,7 @@ import (
 )
 
 // TestControllerEraseParityMatterJS ports the controller factory-reset
-// cases of matter.js packages/node/test/node/ServerNodeTest.ts at 862ad75f.
+// cases of matter.js packages/node/test/node/ServerNodeTest.ts at effbe2151.
 // A Go controller is single-use: Erase closes it and erases its database,
 // and the host builds the controller that comes back on the same database
 // (BD-Matter-FactoryResetEndsTheNode); "commissions again on the same

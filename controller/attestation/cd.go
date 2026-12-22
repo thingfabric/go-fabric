@@ -94,7 +94,7 @@ type cdFormatError struct{ msg string }
 func (e *cdFormatError) Error() string { return e.msg }
 
 // The CMS constants of a CD (CertificationDeclaration.ts:61-64 at
-// db91886c) and the algorithm OIDs it requires: sha256
+// effbe2151) and the algorithm OIDs it requires: sha256
 // (2.16.840.1.101.3.4.2.1) and ecdsa-with-SHA256 (1.2.840.10045.4.3.2).
 const (
 	cmsVersion        = 3
@@ -130,7 +130,7 @@ func requireOID(n *derNode, want []byte, rule string) error {
 	return nil
 }
 
-// requireAlgorithm is requireAlgorithm (:73-76 at db021da0): an
+// requireAlgorithm is requireAlgorithm (:73-76 at effbe2151): an
 // AlgorithmIdentifier SEQUENCE by its OID; the parameters are not
 // inspected.
 func requireAlgorithm(n *derNode, want []byte, rule string) error {
@@ -141,7 +141,7 @@ func requireAlgorithm(n *derNode, want []byte, rule string) error {
 	return requireOID(oid, want, rule)
 }
 
-// requireVersion is requireVersion (:78-83 at db021da0): an INTEGER whose
+// requireVersion is requireVersion (:78-83 at effbe2151): an INTEGER whose
 // content is the one byte want.
 func requireVersion(n *derNode, want byte, rule string) error {
 	if n.Tag != derIntegerTag || !bytes.Equal(n.Bytes, []byte{want}) {

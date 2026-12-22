@@ -9,7 +9,7 @@
 // matter.js's DclCertificateService (options.seed.paaRoots and
 // options.seed.cdSigners, consumed by #consumeCertSeed,
 // packages/protocol/src/dcl/DclCertificateService.ts:344-348, :1466-1536
-// at db91886c; the manifest's fields are SeedTypes.ts SeedSource and
+// at effbe2151; the manifest's fields are SeedTypes.ts SeedSource and
 // CertSeedEntry), as a [attestation.PAAStore] of its own that
 // attestation.Trust layers with the online controller/dcl.CertificateStore.
 //
@@ -236,7 +236,7 @@ func (s *Snapshot) AcceptsTestCertificates() bool { return false }
 // CDSigner implements [attestation.PAAStore]: a seeded CD signer counts
 // only if the CSA CD root issued it for skid — the seed is a cache whose
 // certificates are checked on use, as lookupCdSigner checks a stored one
-// (dcl/DclCertificateService.ts:918-970 at db91886c).
+// (dcl/DclCertificateService.ts:918-970 at effbe2151).
 func (s *Snapshot) CDSigner(_ context.Context, skid []byte) (*ecdsa.PublicKey, bool) {
 	der, ok := s.cdSigners[strings.ToUpper(hex.EncodeToString(skid))]
 	if !ok {

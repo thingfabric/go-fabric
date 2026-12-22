@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/system/commissioning/CommissioningRestartTest.ts
-// at 862ad75f: a node taken offline and started again on its store stays
+// at effbe2151: a node taken offline and started again on its store stays
 // commissionable when it was not commissioned, and opens an administrator's
 // window when it was.
 //

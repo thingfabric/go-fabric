@@ -140,7 +140,7 @@ func (b *Bridge) reportSubscription(ctx context.Context, sub *subscription.Subsc
 	// answer ends the subscription and a keep-alive left unanswered is a
 	// failed update. Mirrors matter.js
 	// packages/node/src/node/server/ServerSubscription.ts:951-952 at
-	// db91886c (the keep-alive's `suppressResponse: false`, "Requested so
+	// effbe2151 (the keep-alive's `suppressResponse: false`, "Requested so
 	// the peer's INVALID_SUBSCRIPTION answer (Core § 8.5) is read on every
 	// transport") and :976-988 (an error status ends it).
 	freshExch, sent := b.deliverOngoingReport(ctx, sub, target, report, &owedReport{paths: paths, generated: generated}, "report")
@@ -450,7 +450,7 @@ func pinnableACL(l endpointpkg.ACLLister) endpointpkg.ACLLister {
 // succeeds — its endpoint removed, an attribute no longer served — is left
 // out (review II, R2-P4-imread-09). Mirrors matter.js
 // packages/protocol/src/action/server/AttributeSubscriptionResponse.ts:91-93
-// at db91886c (addStatus suppressed "For Filtered responses"), through which
+// at effbe2151 (addStatus suppressed "For Filtered responses"), through which
 // packages/node/src/node/server/ServerSubscription.ts:898-906 builds every
 // update.
 func (b *Bridge) subscriptionAttributeReports(ctx context.Context, dispatcher im.Dispatcher, target subTarget, sub *subscription.Subscription, paths []im.ConcreteAttributePath) []im.AttributeReport {
@@ -477,7 +477,7 @@ func (b *Bridge) subscriptionAttributeReports(ctx context.Context, dispatcher im
 // are — in one ReportData on a fresh exchange, and waits for the peer's
 // answer ([Bridge.awaitFlushedReport]) so the CloseSession that follows
 // cannot overtake it. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:773-783 at db91886c
+// packages/node/src/node/server/ServerSubscription.ts:773-783 at effbe2151
 // (#flush: one #triggerSendUpdate), :538-556 (#sendUpdate takes the
 // attribute filter and the events' minimum number together) and :931-975
 // (#sendUpdateMessage: one DataReport carrying both, suppressed when
@@ -489,9 +489,9 @@ func (b *Bridge) subscriptionAttributeReports(ctx context.Context, dispatcher im
 // An error status the peer answers to any chunk of the flush report
 // terminates the subscription — its persisted record forgotten — also
 // during the shutdown flush ([Bridge.closeRefusedFlush]): matter.js
-// ServerSubscription.ts:976-989 at db91886c ("The peer refused the report,
+// ServerSubscription.ts:976-989 at effbe2151 ("The peer refused the report,
 // which ends the subscription even during a shutdown close"), every
-// chunk's answer awaited (InteractionMessenger.ts:510-511, :795-797). A
+// chunk's answer awaited (InteractionMessenger.ts:523-524, :808-810). A
 // flush report left unanswered for [flushStatusResponseTimeout] ends
 // nothing (ServerSubscription.ts:980, :564-567).
 func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.Subscription, events []im.EventReport, paths []im.ConcreteAttributePath) {
@@ -593,7 +593,7 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 // persisted record is forgotten — but starts no re-announce: a flush runs
 // while its session closes, and matter.js drops the subscriptionsChanged
 // emit of a closing session (packages/protocol/src/session/SessionManager.ts
-// :316-319 at db91886c); at shutdown the advertiser's close is started
+// :316-319 at effbe2151); at shutdown the advertiser's close is started
 // before the sessions are flushed
 // (packages/node/src/behavior/system/network/ServerNetworkRuntime.ts
 // :449-459), and a closing advertiser advertises nothing
@@ -607,7 +607,7 @@ func (b *Bridge) closeRefusedFlush(subID uint32, exchangeID datatype.ExchangeID,
 // sendErrorRetryLimit is how many consecutive failed updates an ongoing
 // report path tolerates before the subscription is reaped: the third
 // ends it. matter.js requeues while `#sendUpdateErrorCounter <= 2`
-// (packages/node/src/node/server/ServerSubscription.ts:584 at db91886c);
+// (packages/node/src/node/server/ServerSubscription.ts:584 at effbe2151);
 // at the third it closes for a communication failure only (:586-607) —
 // here every kind closes ([Bridge.noteSubscriptionSendError]).
 const sendErrorRetryLimit = 2
@@ -630,7 +630,7 @@ const sendErrorRetryLimit = 2
 // failed update on the session the subscription reports on and owes its
 // data again while the count is at most 2
 // (packages/node/src/node/server/ServerSubscription.ts:579, :584-585 with
-// #requeueUpdate :629-644 at db91886c; a failure on a session it has left
+// #requeueUpdate :629-644 at effbe2151; a failure on a session it has left
 // is requeued without counting, :569-577); at the third it closes the
 // subscription, leaving the session alone, only when the failure is one of
 // its four communication classes (:586-604) — no answer, retransmissions
@@ -709,7 +709,7 @@ func (b *Bridge) resetFailedUpdates(subID uint32) {
 
 // noteUpdateDelivered takes an update of subID as delivered: the count of
 // failed updates starts again — matter.js ServerSubscription.ts:560-562 at
-// db91886c resets #sendUpdateErrorCounter once #sendUpdateMessage
+// effbe2151 resets #sendUpdateErrorCounter once #sendUpdateMessage
 // returned, which is after the peer's Success StatusResponse.
 //
 // parts are the endpoints whose Descriptor PartsList the update carried,
@@ -748,7 +748,7 @@ type owedReport struct {
 // requeue owes what the report carried again: the next report of sub
 // carries it. Mirrors matter.js
 // packages/node/src/node/server/ServerSubscription.ts:584-585 and
-// #requeueUpdate :629-644 at db91886c (the attribute filter and
+// #requeueUpdate :629-644 at effbe2151 (the attribute filter and
 // #outstandingEventsMinNumber put back while #sendUpdateErrorCounter <= 2).
 func (o *owedReport) requeue(sub *subscription.Subscription) {
 	if o.hasEvents {
@@ -1065,7 +1065,7 @@ func (b *Bridge) closeSubscriptionByExchange(sessionID datatype.SessionID, excha
 
 // closeRefusedSubscription ends subID because the peer answered one of
 // its reports with an error status (cause): at once, without a retry.
-// Mirrors matter.js ServerSubscription.ts:976-988 at db91886c: every error
+// Mirrors matter.js ServerSubscription.ts:976-988 at effbe2151: every error
 // status the peer answers a report with marks the subscription terminated
 // (:985; InvalidSubscription and Failure differ from the others only in
 // the log line, :977-982), and #closeFromUpdate cancels it (:988).
@@ -1156,7 +1156,7 @@ func (b *Bridge) reportSubject(target subTarget) contract.Subject {
 //
 // An id is re-used only after the whole 16-bit space has been consumed.
 // matter.js also skips an id an open exchange it started on the same
-// session still holds (ExchangeManager.ts:188-196 at db91886c,
+// session still holds (ExchangeManager.ts:188-196 at effbe2151,
 // #freeExchangeIdFor); the bridge does so for the exchanges it keeps a
 // table of — the ones it opens on a secure session for BDX and Invoke
 // ([Bridge.openInitiatedExchange]; review II, R2-P2-ctr-03).
@@ -1177,8 +1177,8 @@ func (b *Bridge) nextOutboundExchangeID() datatype.ExchangeID {
 // every change it carried, with no re-queue behind it. matter.js runs
 // ongoing updates through the same chunking messenger as the initial
 // report
-// (packages/protocol/src/interaction/InteractionMessenger.ts:471
-// sendDataReport at db91886c).
+// (packages/protocol/src/interaction/InteractionMessenger.ts:484
+// sendDataReport at effbe2151).
 //
 // Like [Bridge.streamInitialReportChunks] it waits for the peer's IM
 // StatusResponse to each chunk but the last before sending the next — the
@@ -1224,7 +1224,7 @@ func (b *Bridge) sendReportChunksNotify(target subTarget, report im.ReportData, 
 				// honour ([Bridge.replyChunkLeg]). matter.js gets it for
 				// free: its MessageExchange piggybacks the pending ack on
 				// the next send (packages/protocol/src/protocol/MessageExchange.ts:725-730
-				// at db91886c, the pending ack taken for the message).
+				// at effbe2151, the pending ack taken for the message).
 				target = b.piggybackOwedAck(target, ourRole)
 			}
 			return b.sendUnsolicitedIM(target, im.OpcodeReportData, body)
@@ -1249,8 +1249,8 @@ func (b *Bridge) sendReportChunksNotify(target subTarget, report im.ReportData, 
 			// matter.js's sendDataReportMessage waits for the Success to
 			// every chunk it sends, the last included — Millis(500) for a
 			// closed subscription's report (packages/protocol/src/
-			// interaction/InteractionMessenger.ts:800-845, :845 at
-			// db91886c). Armed before the send, so the answer cannot land
+			// interaction/InteractionMessenger.ts:813-858, :858 at
+			// effbe2151). Armed before the send, so the answer cannot land
 			// before the waiter exists.
 			wait = chunkWaitCaller
 		}
@@ -1274,7 +1274,7 @@ func (b *Bridge) sendReportChunksNotify(target subTarget, report im.ReportData, 
 // Use this for ongoing subscribe reports (matter.js's
 // ServerSubscription.#sendUpdateMessage pattern,
 // packages/node/src/node/server/ServerSubscription.ts:931-938 at
-// db91886c). Every
+// effbe2151). Every
 // chunk of one report rides the same exchange — a chunk sequence is a
 // single IM transaction. Returns the allocated exchange ID so the
 // caller can correlate the signalStatusResponseRX call back into the
@@ -1337,9 +1337,9 @@ const flushStatusResponseTimeout = 500 * time.Millisecond
 // CloseSession follows it: a CloseSession overtaking the report leaves
 // the report on a session the peer no longer knows, and the Leave in it
 // never arrives. matter.js's flush awaits the update it triggered
-// (ServerSubscription.ts:773-783 at db91886c, #flush awaits
+// (ServerSubscription.ts:773-783 at effbe2151, #flush awaits
 // #currentUpdatePromise) and the update awaits the answer to each
-// DataReport (InteractionMessenger.ts:800-847, sendDataReportMessage
+// DataReport (InteractionMessenger.ts:813-860, sendDataReportMessage
 // ends in waitForSuccess). The wait ends with the answer, with ctx, or
 // after [flushStatusResponseTimeout]; the answer's standalone ack goes
 // out at once, as for a StatusResponse no chunk loop waited for
@@ -1396,7 +1396,7 @@ func (b *Bridge) sendUnsolicitedIM(target subTarget, opcode uint8, payload []byt
 	// mid-session keeps authenticating from the new one. matter.js adopts
 	// the address of a non-duplicate initiator message that opens a new
 	// exchange ("the new message wins", ExchangeManager.ts:474-480 at
-	// db91886c) and opens each report's exchange on the subscription's
+	// effbe2151) and opens each report's exchange on the subscription's
 	// session (ServerSubscription.ts:557, :938); this module moves the
 	// route on every new counter, connectedhomeip's rule (the route
 	// comment in receive.go; by_design BD-chip-SessionRouteByNewCounter).
@@ -1482,9 +1482,9 @@ func (b *Bridge) sendUnsolicitedIM(target subTarget, opcode uint8, payload []byt
 	// ([subTarget.flush]) still asks for the ack but is sent once: no
 	// retransmission, no ack wait — matter.js's `disableMrpLogic`
 	// (packages/protocol/src/protocol/MessageExchange.ts:799-819 at
-	// db91886c: no retransmission timer and no ack promise for it), which
+	// effbe2151: no retransmission timer and no ack promise for it), which
 	// sendDataReportMessage sets for a closed subscription's report
-	// (InteractionMessenger.ts:800-845, `disableMrpLogic: !waitForAck`).
+	// (InteractionMessenger.ts:813-858, `disableMrpLogic: !waitForAck`).
 	// The peer's ack then finds no
 	// entry, a no-op ([outboundReliableTracker.Ack]).
 	track := tracker != nil && respProto.NeedsAck && !target.flush

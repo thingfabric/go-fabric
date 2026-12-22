@@ -15,7 +15,7 @@ import (
 )
 
 // The ten cases of matter.js packages/thread-br-client/test/
-// OtbrRestProbeTest.ts at 862ad75f and the eleven of CaseNormalizerTest.ts,
+// OtbrRestProbeTest.ts at effbe2151 and the eleven of CaseNormalizerTest.ts,
 // ported by meaning.
 
 func probe(t *testing.T, s *stub, timeout time.Duration) *Capability {

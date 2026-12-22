@@ -44,7 +44,7 @@ type matterTimeParticipant interface {
 	// RequiresMatterTime reports whether the server cannot be served
 	// without the node's time: the Valve with TS, which connectedhomeip's
 	// Startup refuses without a time tracker
-	// (ValveConfigurationAndControlCluster.cpp:46-50 at 6170af84). The node
+	// (ValveConfigurationAndControlCluster.cpp:46-50 at 043d5633). The node
 	// refuses such a server when TimeSynchronization is off.
 	RequiresMatterTime() bool
 }
@@ -95,7 +95,7 @@ func (n *Node) checkMatterTime(ep Endpoint) error {
 // [Node.checkMatterTime], which refuses it at the Aggregator's Add and
 // Replace; the node's fail-closed form of
 // connectedhomeip's Startup refusal (ValveConfigurationAndControlCluster.cpp:
-// 46-50 at 6170af84).
+// 46-50 at 043d5633).
 func (n *Node) attachMatterTime(t *endpoint.Topology) error {
 	ts := n.root.TimeSynchronization
 	var ps []matterTimeParticipant

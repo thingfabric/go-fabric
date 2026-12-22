@@ -80,7 +80,7 @@ func pythonDriven(script string) gap {
 // serves the WebRtcTransportRequestor (phase 37, controller.Config.Camera):
 // matter.js runs these with chip's camera-app as TH_SERVER and the DUT as
 // the requestor (support/chip-testing/test/cert/tc-webrtcr-support.ts:139-145
-// at db91886c) through the prompt-driven Python runner; that runner is the
+// at effbe2151) through the prompt-driven Python runner; that runner is the
 // harness's follow-up, so the gap is the harness's (class (c)).
 func requestorServed(script string) gap {
 	return gap{class: classHarness, reason: "controller role, served since phase 37 (controller.Config.Camera): matter.js drives chip's python script with chip-camera-app as TH_SERVER and the DUT as requestor (tc-webrtcr-support.ts:139-145, prompt-driven-python-test.ts:47) — the prompt-driven runner is a follow-up (" + script + ")"}
@@ -406,7 +406,7 @@ const (
 	// daemon's standalone DeviceEnergyManagement endpoint
 	// (examples/reference-bridge/fleet_esa.go, FeatureMap 0x7C: SFR, STA,
 	// PAU, FA, CON), which TC-DEM-2.6 and 2.8 need (TC_DEM_2_6.py:30,
-	// TC_DEM_2_8.py:30 at 6170af84 run chip's app with
+	// TC_DEM_2_8.py:30 at 043d5633 run chip's app with
 	// --featureSet 0x7c). The charger's part is the first 0x050D endpoint;
 	// the ESA is the first one numbered above the grid meter's
 	// (bridgeProcess.endpointAfter), so the key is the meter's in the high
@@ -527,7 +527,7 @@ var chipFamilies = []family{
 		// TC-CADMIN-1.6 and 1.16 open Basic windows of
 		// PIXIT.CADMIN.CwDuration seconds. The runner passes 3, as matter.js's
 		// YAML runner does (packages/testing/src/chip/config.ts:102, :130 at
-		// db91886c) for a test node whose minimum window timeout it lowers to
+		// effbe2151) for a test node whose minimum window timeout it lowers to
 		// one second (support/chip-testing/src/NodeTestInstance.ts:106); the
 		// daemon keeps the specification's 180 s minimum
 		// (bridge/commissioning_window.go), so these two run with the cases'
@@ -822,7 +822,7 @@ var chipFamilies = []family{
 	// and the runner hands them a factory-fresh daemon and its setup code.
 	{name: "ICDB", variant: variantICD},
 	// SU and BDX: the software-update requestor cases take chip's OTA
-	// provider app and a staged image (TC_SU_2_2.py:39-41 at 6170af84:
+	// provider app and a staged image (TC_SU_2_2.py:41-43 at 043d5633:
 	// provider_app_path, ota_image, ota_provider_port), which the
 	// runner prepares in the container for every case whose descriptor
 	// arguments name them (otaPlumbing), with the case's own --timeout as
@@ -862,11 +862,11 @@ var chipFamilies = []family{
 			// subscription and then waits for Downloading on the same
 			// queue. The guard consumes every report until its full
 			// duration has elapsed, the last 5 s unchecked (tolerance zone,
-			// event_attribute_reporting.py:704-739 at 6170af84), and
+			// event_attribute_reporting.py:754-789 at 043d5633), and
 			// the test anchors the window on *its* receipt of
 			// DelayedOnQuery, after the DUT started its timer. A DUT that
 			// re-queries at exactly DelayedActionTime, as matter.js
-			// schedules it (OtaSoftwareUpdateRequestorServer.ts:676-680,
+			// schedules it (OtaSoftwareUpdateRequestorServer.ts:685-689,
 			// max(delayedActionTime, minimumQueryInterval)), reports
 			// Downloading inside that zone, where the guard swallows it,
 			// and Phase C waits for a report that already went by (run
@@ -1038,7 +1038,7 @@ var chipFamilies = []family{
 	},
 	// EGC: ElectricalGridConditions on the energy tariff
 	// (fleet_energy_market.go, FORE); TC_EGC_2_2/2_3 drive it through the
-	// 0x00A0... triggers (TC_EGCTestBase.py:36-37 at 6170af84),
+	// 0x00A0... triggers (egc_testbase.py:36-37 at 043d5633),
 	// which the daemon answers as the energy-gateway app does.
 	{
 		name: "EGC", deviceType: dtElectricalEnergyTariff,
@@ -1372,7 +1372,7 @@ var chipFamilies = []family{
 	{
 		name: "MESS", deviceType: dtCastingVideoPlayer,
 		exclude: map[string]gap{
-			"1.1": {classNotSupported, "TC-MESS-1.1 runs only on an endpoint with SpokenMessages or AudioMessages (TC_MESS_1_1.py:76, TC_MESSTestBase.py:42-50 at 6170af84); the player's Messages, like the tv-app's (featureMap 0, tv-app.matter:4419), has neither, and the case skips itself", true},
+			"1.1": {classNotSupported, "TC-MESS-1.1 runs only on an endpoint with SpokenMessages or AudioMessages (TC_MESS_1_1.py:77, mess_testbase.py:46-54 at 043d5633); the player's Messages, like the tv-app's (featureMap 0, tv-app.matter:4452), has neither, and the case skips itself", true},
 		},
 	},
 
@@ -1423,8 +1423,8 @@ var chipFamilies = []family{
 		// the sim cannot produce — inferred from the case lines, not run.
 		exclude: map[string]gap{
 			"2.22": {classHarness, "TC-WEBRTCP-2.22 step 2 waits for the DUT's Answer to its ProvideOffer, then its ICE candidates and a connected peer (TC_WEBRTCP_2_22.py:143, :161, :167 at 6170af84); the --camera-sim camera answers ProvideOfferResponse and has no media stack to make an answer from (examples/reference-bridge/camera.go ProvideOffer), where chip's camera-app takes it from libdatachannel (webrtc-provider-manager.cpp:531-532, :1124-1150). The case's PICS (:76-84) omit the Answer code its sibling 2.17 gates on (WEBRTCR.C.C01.Tx, TC_WEBRTCP_2_17.py:82), which this DUT declares false; the body times out after 90 s", false},
-			"2.23": {classHarness, "TC-WEBRTCP-2.23 step 3 waits for the DUT's Answer, its ICE candidates and a connected peer (TC_WEBRTCP_2_23.py:190, :208, :214 at 6170af84); the --camera-sim camera has no media stack to answer from (see 2.22), and the case's PICS (:78-86) omit the Answer code 2.17 gates on", false},
-			"2.33": {classHarness, "TC-WEBRTCP-2.33 step 2 waits for the DUT's Answer, its ICE candidates, a connected peer and RTP video frames and audio packets from the DUT (TC_WEBRTCP_2_33.py:110, :127, :132, :160, :165 at 6170af84); the --camera-sim camera captures, encodes and sends nothing (see 2.22), and the case's PICS (:172-180) omit the Answer code 2.17 gates on", false},
+			"2.23": {classHarness, "TC-WEBRTCP-2.23 step 3 waits for the DUT's Answer, its ICE candidates and a connected peer (TC_WEBRTCP_2_23.py:190, :208, :214 at 043d5633); the --camera-sim camera has no media stack to answer from (see 2.22), and the case's PICS (:78-86) omit the Answer code 2.17 gates on", false},
+			"2.33": {classHarness, "TC-WEBRTCP-2.33 step 2 waits for the DUT's Answer, its ICE candidates, a connected peer and RTP video frames and audio packets from the DUT (TC_WEBRTCP_2_33.py:110, :127, :132, :160, :165 at 043d5633); the --camera-sim camera captures, encodes and sends nothing (see 2.22), and the case's PICS (:172-180) omit the Answer code 2.17 gates on", false},
 		},
 	},
 	{name: "WebRTCP", deviceType: dtCamera, variant: variantCamera},
@@ -1453,7 +1453,7 @@ var chipFamilies = []family{
 	{
 		name: "PAVST", deviceType: dtCamera, variant: variantCamera,
 		exclude: map[string]gap{
-			"2.15": {classNotSupported, "TC-PAVST-2.15 drives UpdateMotionZoneOptions (command 0x08), which the matter.js snapshot does not carry (push-av-stream-transport.element.ts at db91886c lists commands 0x00-0x07); the module's server answers UNSUPPORTED_COMMAND", false},
+			"2.15": {classNotSupported, "TC-PAVST-2.15 drives UpdateMotionZoneOptions (command 0x08), which the matter.js snapshot does not carry (push-av-stream-transport.element.ts at effbe2151 lists commands 0x00-0x07); the module's server answers UNSUPPORTED_COMMAND", false},
 			"2.8":  {classHarness, "TC-PAVST-2.8 step 4 has TH2, a second controller on a fresh fabric commissioned on-network, send FindTransport — a Large Message (\"L\") command, push-av-stream-transport.element.ts:130 at effbe2151 — with MRP_PAYLOAD and expects NOT_FOUND (TC_PAVST_2_8.py:179-189, pavst_testbase.py:352-367, matter_testing.py:3185 at 043d5633); the module answers INVALID_TRANSPORT_TYPE (0xD1) on a UDP session, as matter.js does (CommandInvokeResponse.ts:282-284). chip's engine carries the same gate (InteractionModelEngine.cpp:1886-1895), inert for its code-driven clusters because its generator drops kLargeMessage (sdk_generator.py:67; zzz_generated/app-common/clusters/PushAvStreamTransport/Metadata.h:80-84): chip's camera-app answers NOT_FOUND there (PushAVStreamTransportLogic.cpp:1768, :1802-1810) only because that gate is inert. Kept by owner decision 183, notes/parity/by_design.md BD-chip-LargeMessageGateEnforced", false},
 		},
 		// Measured in run 44018148063 (certification families,
@@ -1490,20 +1490,20 @@ var chipFamilies = []family{
 			},
 		},
 		exclude: map[string]gap{
-			"1.1": {classHarness, "TC-JFADMIN-1.1 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_1_1.py:131-162; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"1.4": {classHarness, "TC-JFADMIN-1.4 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_1_4.py:194-212; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"2.1": {classHarness, "TC-JFADMIN-2.1 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_2_1.py:155-170; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"2.2": {classHarness, "TC-JFADMIN-2.2 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_2_2.py:259-270; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"1.1": {classHarness, "TC-JFADMIN-1.1 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_1_1.py:131-162; examples/common/pigweed/protos/joint_fabric_service.proto at 043d5633): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"1.4": {classHarness, "TC-JFADMIN-1.4 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_1_4.py:196-214; examples/common/pigweed/protos/joint_fabric_service.proto at 043d5633): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.1": {classHarness, "TC-JFADMIN-2.1 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_2_1.py:157-172; examples/common/pigweed/protos/joint_fabric_service.proto at 043d5633): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.2": {classHarness, "TC-JFADMIN-2.2 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_2_2.py:261-272; examples/common/pigweed/protos/joint_fabric_service.proto at 043d5633): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
 		},
 	},
 	{
 		name: "JFDS", deviceType: dtJointFabricAdministrator, variant: variantJointFabric,
 		exclude: map[string]gap{
-			"2.1": {classHarness, "TC-JFDS-2.1 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_1.py:95-130; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"2.2": {classHarness, "TC-JFDS-2.2 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_2.py:99-120; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.1": {classHarness, "TC-JFDS-2.1 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_1.py:95-130; examples/common/pigweed/protos/joint_fabric_service.proto at 043d5633): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.2": {classHarness, "TC-JFDS-2.2 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_2.py:99-120; examples/common/pigweed/protos/joint_fabric_service.proto at 043d5633): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
 			"2.3": {classHarness, "TC-JFDS-2.3 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_3.py:99-120; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"2.4": {classHarness, "TC-JFDS-2.4 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_4.py:108-130; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"2.5": {classHarness, "TC-JFDS-2.5 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_5.py:124-162; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.4": {classHarness, "TC-JFDS-2.4 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_4.py:108-130; examples/common/pigweed/protos/joint_fabric_service.proto at 043d5633): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.5": {classHarness, "TC-JFDS-2.5 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_5.py:124-162; examples/common/pigweed/protos/joint_fabric_service.proto at 043d5633): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
 		},
 	},
 	// TBRM, DGTHREAD and THNETDIR: the --otbr border router against the

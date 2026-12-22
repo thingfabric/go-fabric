@@ -4,7 +4,7 @@
 package im
 
 // A port of matter.js packages/protocol/test/events/VolatileEventStoreTest.ts
-// at 862ad75f: an in-memory event store whose numbering survives a
+// at effbe2151: an in-memory event store whose numbering survives a
 // restart through a stored reservation. The Go counterpart is EventLog
 // with its counter persistence: the reservation is the persisted ceiling,
 // a restart a new log seeded from it as node/node.go wires it, clear with

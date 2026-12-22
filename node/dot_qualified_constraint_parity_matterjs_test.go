@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/DotQualifiedConstraintTest.ts at
-// 862ad75f: constraints that name a field of a sibling attribute
+// effbe2151: constraints that name a field of a sibling attribute
 // ("holdTimeLimits.holdTimeMin to holdTimeLimits.holdTimeMax",
 // "soilMoistureMeasurementLimits.minMeasuredValue to …maxMeasuredValue") —
 // written over the wire, set locally, and checked when the server is built.

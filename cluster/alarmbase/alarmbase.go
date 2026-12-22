@@ -14,7 +14,7 @@
 // DishwasherAlarmServer, RefrigeratorAlarmServer and TemperatureAlarmServer
 // (packages/node/src/behaviors/<name>/<Name>Server.ts) are empty
 // subclasses — so the rules this server adds are connectedhomeip's
-// AlarmBase server at the harness pin 6170af8461b10b1766044122ac83332c6d00ab20
+// AlarmBase server at the harness pin 043d5633caf595cf69465d9fe9ae69d58b729ab9
 // (src/app/clusters/alarm-base-server/AlarmBaseCluster.cpp):
 //
 //   - Supported and Latch are fixed: they are configured once and never

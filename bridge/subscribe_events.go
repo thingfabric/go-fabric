@@ -61,7 +61,7 @@ func (b *Bridge) authorizedEventReports(ctx context.Context, dispatcher im.Dispa
 // that carries events: the events, and in the same message the attribute
 // changes that are due with them, which takePaths hands over once the
 // report is going out. Called through the manager's engine tick. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:543-560 at db91886c
+// packages/node/src/node/server/ServerSubscription.ts:543-560 at effbe2151
 // (#sendUpdate takes the attribute filter and the events' minimum number
 // together) and :898-925, :964-974 (#iterateDataUpdate yields the
 // attributes, then the events, into one DataReport).
@@ -109,13 +109,13 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	// which replaced decision 145; review II, F-db021da0-8). matter.js
 	// sends the DataReport empty here
 	// (packages/node/src/node/server/ServerSubscription.ts:959-974 at
-	// db91886c, `suppressEmptyReport: onlyWithData`, false for the pass a
+	// effbe2151, `suppressEmptyReport: onlyWithData`, false for the pass a
 	// change or the send interval starts, :197-199; the messenger omits it
-	// only with that flag set, InteractionMessenger.ts:795-797), and so
+	// only with that flag set, InteractionMessenger.ts:808-810), and so
 	// does connectedhomeip for a dirtied subscription whose pass encodes
 	// nothing, restarting both the min and the max interval
 	// (src/app/reporting/Engine.cpp:818-853, src/app/ReadHandler.cpp:352-362,
-	// src/app/reporting/ReportScheduler.h:141-147 at 6170af84).
+	// src/app/reporting/ReportScheduler.h:141-147 at 043d5633).
 
 	// The engine's stop ends the wait for a chunk's answer (W2-conc-06),
 	// and so does the subscription's close (R2-P6-fsm-0513).
@@ -128,7 +128,7 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	// SubscribeResponse landed, and a report sent there with
 	// Initiator=false is an unsolicited message on an unknown exchange —
 	// matter.js answers it with a standalone ack and drops it
-	// (ExchangeManager.ts:490-500 at db91886c), which the MRP layer here
+	// (ExchangeManager.ts:490-500 at effbe2151), which the MRP layer here
 	// would then mistake for delivery. Ongoing server reports are always
 	// fresh server-initiated exchanges (ServerSubscription.ts:900).
 	freshExch, sent := b.deliverOngoingReport(ctx, sub, target, report, &owedReport{paths: paths, generated: generated, eventsFrom: events[0].Number, hasEvents: true}, "event_report")
@@ -174,7 +174,7 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 // is consumed, no subscriber is told — and is logged at ERROR. As chip,
 // which encodes the payload when the event is logged and vends the number
 // only on success (src/app/EventManagement.cpp:468-469, :473-478, :479-483
-// at 6170af84); matter.js encodes at report time instead (#625,
+// at 043d5633); matter.js encodes at report time instead (#625,
 // notes/parity/by_design.md).
 //
 // ctx is the context of the work that emits the event
@@ -296,7 +296,7 @@ func readResultAuthorizer(ctx context.Context, dispatcher im.Dispatcher) func(im
 	}
 	if !subject.IsPeer() || !im.HasAccessingFabric(subject.Fabric) {
 		// No subject, or no accessing fabric and not PASE: no subject the ACL could grant
-		// anything to (matter.js FabricAccessControl.ts:190 at db91886c
+		// anything to (matter.js FabricAccessControl.ts:190 at effbe2151
 		// keys the implicit grant on the PASE auth mode only —
 		// isCommissioning is set only in its PASE branch, :320-323; review 2026-11
 		// W2-sec-03). An index the bridge could not resolve
@@ -346,10 +346,10 @@ func withReadAuthority(ctx context.Context, dispatcher im.Dispatcher) context.Co
 // endpoint's measurement-projected server changes to a value: matter.js
 // emits the event with each measurement its server's setMeasurement sets
 // (packages/node/src/behaviors/electrical-energy-measurement/
-// ElectricalEnergyMeasurementServer.ts:44-62 at db91886c), connectedhomeip
+// ElectricalEnergyMeasurementServer.ts:44-62 at effbe2151), connectedhomeip
 // when a snapshot changes the attribute to a value that is not null
 // (src/app/clusters/electrical-energy-measurement-server/
-// ElectricalEnergyMeasurementCluster.cpp:442-469 at 6170af84). The
+// ElectricalEnergyMeasurementCluster.cpp:442-469 at 043d5633). The
 // projected server does not outlive a request and keeps no reading, so
 // the change is observed here, where the host's notification arrives
 // (review II, R2-P4-nv-05a).

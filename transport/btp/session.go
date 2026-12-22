@@ -100,7 +100,7 @@ const (
 // CloseReason is why a BTP connection ended, typed as connectedhomeip
 // types it (src/ble/BleError.h:58-300 at 043d5633, the BLE_ERROR_* names);
 // matter.js closes with one untyped close()
-// (packages/protocol/src/ble/BtpSessionHandler.ts:519-532 at db91886c).
+// (packages/protocol/src/ble/BtpSessionHandler.ts:542-555 at effbe2151).
 type CloseReason string
 
 // The close reasons.
@@ -160,7 +160,7 @@ type Event struct {
 // a session may negotiate ([MaximumWindowSize]): as many messages as that
 // window has segments. Neither reference bounds the queue — matter.js
 // queues every message (packages/protocol/src/ble/BtpSessionHandler.ts:42
-// and :390 at db91886c), connectedhomeip chains each onto its send queue
+// and :413 at effbe2151), connectedhomeip chains each onto its send queue
 // (src/ble/BLEEndPoint.cpp:591-602 at 043d5633); the bound is this
 // module's own.
 const maxQueuedMessages = MaximumWindowSize
@@ -424,7 +424,7 @@ func (s *Session) OnStall(f func(replay [][]byte)) {
 
 // Stalled reports whether the session was suspended by its stall report.
 // matter.js suspends and emits in one synchronous step
-// (BtpSessionHandler.ts:657-658 at db91886c); here the observer runs
+// (BtpSessionHandler.ts:680-681 at effbe2151); here the observer runs
 // after the lock is released, so a transport whose Send met the inactive
 // session in between asks this and waits for the renegotiation the
 // report starts.
@@ -471,8 +471,8 @@ func (s *Session) HandleIncoming(data []byte) error {
 // that overflows it, CHIP_ERROR_INBOUND_MESSAGE_TOO_BIG
 // (src/ble/BtpEngine.cpp:305, :312-314, :326-331 at 043d5633); matter.js
 // bounds it by the declared 16-bit length only
-// (packages/protocol/src/ble/BtpSessionHandler.ts:314, :322-330 at
-// db91886c). The controller's channel holds the same bound
+// (packages/protocol/src/ble/BtpSessionHandler.ts:337, :345-353 at
+// effbe2151). The controller's channel holds the same bound
 // (controller/ble Channel.deliver).
 const maxInboundMessage = udp.MaxDatagramSize
 
@@ -512,7 +512,7 @@ func (s *Session) handleIncomingLocked(data []byte) error {
 		// while nothing is outstanding — connectedhomeip
 		// src/ble/BtpEngine.cpp:142-162 (IsValidAck) and :169
 		// (BLE_ERROR_INVALID_ACK) at 043d5633, where matter.js accepts
-		// the repeated one (BtpSessionHandler.ts:287-304 at db91886c;
+		// the repeated one (BtpSessionHandler.ts:310-327 at effbe2151;
 		// review II, R2-P3-ble-03).
 		ack := int(*p.AckNumber)
 		outstanding := modularDistance(s.prevIncomingAck, s.seq)
@@ -572,7 +572,7 @@ func (s *Session) handleIncomingLocked(data []byte) error {
 
 // Send fragments one Matter message into BTP segments and sends what the
 // peer's window allows now — matter.js sendMatterMessage
-// (BtpSessionHandler.ts:372-392). The rest goes out as acknowledgements
+// (BtpSessionHandler.ts:395-415). The rest goes out as acknowledgements
 // reopen the window.
 func (s *Session) Send(msg []byte) error {
 	s.mu.Lock()

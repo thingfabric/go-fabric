@@ -14,7 +14,7 @@ import (
 // traffic class: bulk transfer sustains many round trips over one path,
 // so it may need a margin different from normal messaging. Mirrors
 // matter.js MRP.Margins (packages/protocol/src/protocol/MRP.ts:12-19 at
-// db91886c); a network profile precomputes them (client/peer
+// effbe2151); a network profile precomputes them (client/peer
 // NetworkProfile.Margins).
 type Margins struct {
 	Messaging time.Duration

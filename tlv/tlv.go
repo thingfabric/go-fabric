@@ -106,7 +106,7 @@ func FullyQualifiedTag(vendor, profile uint16, number uint32) Tag {
 // used instead of the generic [Encoder.PutUTF8].
 //
 // Example: BasicInformation returns BoundedString{Value: nodeLabel, MaxBytes: 32}
-// for attribute 0x0005 (NodeLabel) per Matter §11.1.5.7.
+// for attribute 0x0005 (NodeLabel) per Matter §11.1.5.6.
 type BoundedString struct {
 	// Value is the UTF-8 string payload.
 	Value string
@@ -163,7 +163,7 @@ var (
 	ErrInvalidTagKind = errors.New("tlv: invalid tag kind")
 
 	// ErrStrictTagViolation is returned by [Validate] when a TLV
-	// stream violates one of the chip TLVReader.cpp:850-878 (VerifyElement, at 6170af84) strictness
+	// stream violates one of the chip TLVReader.cpp:842-870 (VerifyElement, at 043d5633) strictness
 	// rules — context tag at top level, anonymous tag inside Structure
 	// (except EndOfContainer), or non-anonymous tag inside Array.
 	// Apple's verifier drops the whole IM message on these patterns,
@@ -207,7 +207,7 @@ var (
 	// nullable-uint8 sentinel. Encode null via [Encoder.PutNull] instead.
 	//
 	// Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:37-44 at
-	// db91886c — NullableSchema shrinks the max of UInt8 from 0xFF to
+	// effbe2151 — NullableSchema shrinks the max of UInt8 from 0xFF to
 	// 0xFE so that 0xFF is reserved as the null-sentinel wire value.
 	ErrUint8NullableSentinel = errors.New("tlv: uint8 nullable sentinel value")
 

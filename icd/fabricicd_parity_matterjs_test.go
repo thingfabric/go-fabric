@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/protocol/test/icd/FabricIcdTest.ts at
-// 862ad75f. matter.js's FabricIcd carries both roles of a fabric's ICD
+// effbe2151. matter.js's FabricIcd carries both roles of a fabric's ICD
 // state; Go splits them by role: the device's registrations are
 // icd.Registrations (TestFabricIcdDeviceRole), the controller's peers are
 // icd.PeerTable (TestFabricIcdControllerRole).

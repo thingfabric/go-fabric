@@ -161,10 +161,10 @@ func decodeRangeControl(b byte) rangeControl {
 // value (`typeof startOffset === "bigint"`); the Go form carries that choice
 // as WideRange, and a value above 2³²−1 takes the 64-bit form whatever
 // WideRange says — chosen by value, as connectedhomeip chooses it
-// (src/protocols/bdx/BdxMessages.cpp:47-48, :53 at 6170af84), so nothing is
+// (src/protocols/bdx/BdxMessages.cpp:47-48, :53 at 043d5633), so nothing is
 // truncated (review II, R2-P6-wire-1909; an Ahead-of-matter.js row: matter.js
-// takes the wide form by type — BdxInitMessagesSchema.ts:115 for the Init,
-// BdxAcceptMessagesSchema.ts:110 for the ReceiveAccept, at db91886c — and
+// takes the wide form by type — BdxInitMessagesSchema.ts:116 for the Init,
+// BdxAcceptMessagesSchema.ts:112 for the ReceiveAccept, at effbe2151 — and
 // writes a number above 2³²−1 through DataView.setUint32,
 // DataWriter.ts:33-35, which wraps it modulo 2³²). A
 // MaxLength of 0 means an indefinite length, as in matter.js, and is not

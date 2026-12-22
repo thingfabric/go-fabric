@@ -143,7 +143,7 @@ var errDescriptorReadOnly = spec.Errorf(contract.StatusUnsupportedWrite, "core: 
 // DescriptorConfig is a Descriptor server's static lists.
 type DescriptorConfig struct {
 	// DeviceTypes is the DeviceTypeList; at least one entry (Matter
-	// §9.5.5.1). A device type listed twice is kept once, at the revision
+	// §9.5.6.1). A device type listed twice is kept once, at the revision
 	// of its first entry (see [dedupeDeviceTypes]).
 	DeviceTypes []descdef.DeviceTypeStruct
 	// ServerList is the ServerList; nil serves an empty one until a
@@ -171,7 +171,7 @@ func NewDescriptor(cfg DescriptorConfig) (*Descriptor, error) {
 
 // dedupeDeviceTypes returns a copy of deviceTypes in which every device
 // type ID appears once, in the order of its first entry and at that
-// entry's revision. Mirrors matter.js db91886c packages/node/src/behaviors/
+// entry's revision. Mirrors matter.js effbe2151 packages/node/src/behaviors/
 // descriptor/DescriptorServer.ts:91-111 (addDeviceTypes: `if
 // (existingDeviceType.deviceType === newDeviceType.deviceType) continue
 // nextInput` at :104-108 — "A device type that is already listed keeps its
@@ -207,7 +207,7 @@ func (d *Descriptor) MatterRead(ctx context.Context, attrID datatype.AttributeID
 		// arrives for a cluster that is NOT in ServerList — or when a
 		// cluster IS in ServerList but never produces an AttributeReport.
 		// Mirrors matter.js DescriptorServer.#serverList
-		// (DescriptorServer.ts:275-284 at db91886c): always derived from the set of
+		// (DescriptorServer.ts:275-284 at effbe2151): always derived from the set of
 		// mounted behaviors, never hardcoded. The provider closure is
 		// the go-fabric equivalent — set after endpoint composition
 		// is complete so the list cannot drift from the actual mounted
@@ -376,7 +376,7 @@ func (d *Descriptor) describeReportable() []datatype.AttributeID {
 // Subscribe wildcard on a Descriptor cluster sees these attributes even if
 // the dispatcher's global prepend behaviour changes, and closes the Apple
 // cache-drop for EP14/EP28 Descriptor.FeatureMap / ClusterRevision.
-// Mirrors chip src/app/clusters/descriptor/DescriptorCluster.cpp:191-205 (DescriptorCluster::ReadAttribute):
+// Mirrors chip src/app/clusters/descriptor/DescriptorCluster.cpp:207-221 (DescriptorCluster::ReadAttribute):
 // FeatureMap carries the TagList bit only when the endpoint has semantic tags, 0 otherwise, and
 // ClusterRevision is Descriptor::kRevision.
 //
@@ -429,7 +429,7 @@ func (d *Descriptor) setPartsListProvider(p func() []datatype.EndpointNumber) {
 // the advertised ServerList cannot drift from it.
 //
 // Mirrors matter.js DescriptorServer.#serverList
-// (packages/node/src/behaviors/descriptor/DescriptorServer.ts:275-284 at db91886c):
+// (packages/node/src/behaviors/descriptor/DescriptorServer.ts:275-284 at effbe2151):
 // always derived from `endpoint.behaviors.supported`, never hardcoded.
 //
 // Pass nil to revert to the static list (only used by unit tests that

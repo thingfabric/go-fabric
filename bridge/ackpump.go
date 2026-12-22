@@ -52,7 +52,7 @@ const pumpStopGrace = 500 * time.Millisecond
 // acknowledgement this node sends. matter.js keeps the two apart: an
 // acknowledgement the message carries stops the exchange's
 // retransmission (packages/protocol/src/protocol/MessageExchange.ts:549-555
-// at db91886c), and a message that requires one is acknowledged in any
+// at effbe2151), and a message that requires one is acknowledged in any
 // case (:566-573). Wired as the AckHandler port before (removed, review
 // #58), a failure StatusReport that ended a handshake and acknowledged the
 // node's last reply was never acknowledged (review II, phase 3).
@@ -147,7 +147,7 @@ type exchangeReplyTarget struct {
 	// messages of a CASE the bridge initiated carry only a destination
 	// (bridge/case_initiator.go). An ack to such a message names that
 	// id as our source: an unsecured message carries exactly one of
-	// the two node ids (matter.js MessageCodec.ts:236-241 at db91886c,
+	// the two node ids (matter.js MessageCodec.ts:236-241 at effbe2151,
 	// "The CHIP SDK drops these too").
 	hasPeerDestNodeID bool
 	peerDestNodeID    datatype.NodeID
@@ -209,7 +209,7 @@ func (b *Bridge) owedInboundAck(src net.Addr, hdr *message.Header, proto message
 	// unique per session AND per side, so two controllers sharing an
 	// exchange ID — or a peer-opened exchange colliding with a
 	// bridge-opened one — must not overwrite each other's reply
-	// route. Mirrors matter.js ExchangeManager.ts:400 at db91886c
+	// route. Mirrors matter.js ExchangeManager.ts:400 at effbe2151
 	// (session-scoped resolution, `this.#exchanges.get(session)?.get(exchangeIndex)`)
 	// and :397-399, :171 (role folded into the exchange key, `exchangeId | 0x10000`).
 	key := mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: proto.ExchangeID, Initiator: !proto.Initiator}
@@ -237,7 +237,7 @@ func (b *Bridge) owedInboundAck(src net.Addr, hdr *message.Header, proto message
 				// that obligation. Its own acknowledgement goes to it at
 				// once. matter.js keeps each initiator's exchanges in its
 				// own unsecured session (ExchangeManager.ts:307-311 and
-				// :400 at db91886c); review II, R2-P3-lan-dev-07.
+				// :400 at effbe2151); review II, R2-P3-lan-dev-07.
 				b.routing.ackRouteMu.Unlock()
 				b.emitStandaloneAck(mrp.AckObligation{
 					AckCounter: hdr.MessageCounter,
@@ -306,7 +306,7 @@ func (b *Bridge) releaseReplyRouteLocked(tracker *mrp.AckTracker, key mrp.Exchan
 // StatusResponse counter, otherwise python-matter-server drops the
 // chunk with "Dropping message without piggyback ack when we are
 // waiting for an ack" (connectedhomeip src/messaging/ExchangeContext.cpp:593
-// at 6170af84) and the commissioning interview times out after 5
+// at 043d5633) and the commissioning interview times out after 5
 // retries.
 //
 // Mirrors the SubscribeResponse fix in subscribe.go's send-response
@@ -422,7 +422,7 @@ func (b *Bridge) expediteDuplicateAck(sessionID datatype.SessionID, exchangeID d
 // peer's active interval and threshold are the session's
 // ([Bridge.peerSchedule]), the defaults where it states none — as
 // matter.js reads session.parameters
-// (packages/protocol/src/protocol/MessageExchange.ts:615 at db91886c).
+// (packages/protocol/src/protocol/MessageExchange.ts:615 at effbe2151).
 // MRP runs over UDP only, so the retransmission goes out through the
 // listener as the tracker's own do ([Bridge.tickOutboundReliable]).
 func (b *Bridge) kickForLiveness(hdr *message.Header, proto message.ProtocolHeader) bool {
@@ -592,7 +592,7 @@ func (b *Bridge) runAckPump(ctx context.Context) {
 			// 50 ms at a time). matter.js arms a timer per exchange instead
 			// of polling — the ack receipt timer and the retransmission
 			// timer (packages/protocol/src/protocol/MessageExchange.ts:274,
-			// :810 at db91886c) — so its idle exchange layer holds no timer.
+			// :810 at effbe2151) — so its idle exchange layer holds no timer.
 			p.idle = true
 			p.ticker.Stop()
 		}
@@ -726,7 +726,7 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 		if givenUp {
 			// The message's exchange closes with it: a revoked PASE
 			// session waiting for it may be idle now (matter.js
-			// MessageExchange.ts:995-1006 at db91886c, the budget spent
+			// MessageExchange.ts:995-1006 at effbe2151, the budget spent
 			// while closing).
 			gaveUpOn = append(gaveUpOn, r.SessionID)
 			b.noteReportUndelivered(r.SessionID, r.Counter)
@@ -759,7 +759,7 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 // retransmission on a secure session with a fabric triggers one broadcast
 // of that fabric's operational advertisement, unless it is broadcasting
 // already (packages/protocol/src/protocol/DeviceAdvertiser.ts:164-172,
-// MdnsAdvertiser.ts:234-242 at db91886c). fabrics are the
+// MdnsAdvertiser.ts:234-242 at effbe2151). fabrics are the
 // distinct fabrics of one tick's re-sent sessions; each fabric's announced
 // service takes the event once, a fabric without one is skipped.
 // mdns.Noop's ServiceRetransmission is empty.

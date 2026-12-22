@@ -63,7 +63,7 @@ func TestGKM_NewGroupKeyManagement_NilStore(t *testing.T) {
 func TestGKM_MaxGroupsPerFabric_Default(t *testing.T) {
 	t.Parallel()
 	// cfg value 0 → matter.js default 22
-	// (GroupKeyManagementServer.ts:614 at db91886c, override maxGroupsPerFabric = 22).
+	// (GroupKeyManagementServer.ts:789 at effbe2151, override maxGroupsPerFabric = 22).
 	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupsPerFabric: 0})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
@@ -906,7 +906,7 @@ func TestGroupKeyMgmt_MatterGeneratedCommands(t *testing.T) {
 }
 
 // TestGKM_WriteGroupKeyMapRemovesDroppedBindings pins the replace
-// semantics of Matter §11.2.10.4.1: writing the fabric-scoped
+// semantics of Matter §11.2.6.1: writing the fabric-scoped
 // GroupKeyMap list replaces it, so a binding the controller left out is
 // unbound. Applying only the entries present leaves the dropped binding
 // readable, and the next read then contradicts the write the bridge
@@ -955,7 +955,7 @@ func TestGKM_WriteGroupKeyMapRemovesDroppedBindings(t *testing.T) {
 // the store holds when the server is constructed is removed and logged:
 // it is not served, and an appended entry is judged with the fabric's
 // valid entries only. matter.js validates a behavior's state as it
-// initialises (ServerBehaviorBacking.ts:65-68 at db91886c), so it serves
+// initialises (ServerBehaviorBacking.ts:64-67 at effbe2151), so it serves
 // no such entry either.
 func TestGKM_StoredMappingToKeySet0_DroppedAtConstruction(t *testing.T) {
 	t.Parallel()

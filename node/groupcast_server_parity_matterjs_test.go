@@ -652,7 +652,7 @@ func TestGroupcastPersistenceParityMatterJS(t *testing.T) {
 
 // TestGroupcastAuxiliaryAccessUpdatedAdminParityMatterJS ports the describe
 // "AuxiliaryAccessUpdated admin (CASE session)"
-// (GroupcastServerTest.ts:2204-2242): JoinGroup and the legacy
+// (GroupcastServerTest.ts:2538-2576): JoinGroup and the legacy
 // RemoveAllGroups go over CASE from the commissioning controller, and the
 // AuxiliaryAccessUpdated events the removal raises name the controller's
 // node id (the fabric's root node id).

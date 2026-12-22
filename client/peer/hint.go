@@ -90,7 +90,7 @@ func (p *Peer) HintAddresses(addrs ...netip.AddrPort) int {
 // source of hints this module has, the commissioner's reconnect probe —
 // can hold: at most 8 interfaces, each with at most 8 IPv6 and 4 IPv4
 // addresses (matter.js packages/model/src/standard/elements/
-// general-diagnostics.element.ts:27, :195 and :191 at db91886c, the
+// general-diagnostics.element.ts:27, :195 and :191 at effbe2151, the
 // constraints "max 8", "max 8" and "max 4"; this module's copy is the
 // generated cluster/spec/generaldiagnostics definition, and the
 // commissioner's TestReconnectProbeBoundsReportedAddresses holds the
@@ -138,7 +138,7 @@ var (
 //
 // matter.js has no such filter to mirror: it takes no hinted address, and
 // a discovered A or AAAA record's value becomes an address as it stands
-// (packages/general/src/net/dns-sd/IpService.ts:392-407 at db91886c, ipOf:
+// (packages/general/src/net/dns-sd/IpService.ts:392-407 at effbe2151, ipOf:
 // only a zone is added to fe80::/10).
 func unicastDestination(ip netip.Addr) bool {
 	ip = ip.Unmap().WithZone("")

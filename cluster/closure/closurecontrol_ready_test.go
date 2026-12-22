@@ -12,7 +12,7 @@ import (
 
 // ready puts a fresh ControlServer, which starts in SetupRequired, into
 // Stopped as the host's first report does, so MoveTo is accepted
-// (connectedhomeip ClosureControlCluster.cpp:599-605 at 6170af84 refuses
+// (connectedhomeip ClosureControlCluster.cpp:604-610 at 043d5633 refuses
 // it in SetupRequired).
 func ready(s *closure.ControlServer) *closure.ControlServer {
 	s.SetMainState(context.Background(), closuredef.MainStateStopped)

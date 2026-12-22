@@ -11,12 +11,12 @@ package subscription_test
 // the keep-alive that was due in the same pass, and does not count a pass
 // without one as the subscription's last report.
 //
-// matter.js at db91886c has no such case to hold these against: its pass
+// matter.js at effbe2151 has no such case to hold these against: its pass
 // sends the DataReport empty and counts it
 // (packages/node/src/node/server/ServerSubscription.ts:553-555 stamps
 // #lastUpdateTime before the send, :959-974 sends with
 // `suppressEmptyReport: onlyWithData`, and
-// packages/protocol/src/interaction/InteractionMessenger.ts:795-797 sends
+// packages/protocol/src/interaction/InteractionMessenger.ts:808-810 sends
 // an empty report unless that flag is set), under a TODO of its own
 // (ServerSubscription.ts:961-963). What the two share is the clause these
 // tests are about: the send interval's report leaves at the send interval

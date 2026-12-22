@@ -27,10 +27,10 @@ import (
 // would wait 0xFFFFFFFF ms — 49.7 days, before the backoff — for its first
 // retransmission; the bridge adopts them clamped to an hour
 // (handshakePeerTimingOf, owner decision 45). Neither reference clamps what a peer states (matter.js
-// packages/protocol/src/session/SessionIntervals.ts:52-53 at db91886c, "SII/SAI
+// packages/protocol/src/session/SessionIntervals.ts:52-53 at effbe2151, "SII/SAI
 // in the CASE/PASE session-parameter struct are uint32 and accepted
 // unbounded"; chip src/protocols/secure_channel/PairingSession.cpp:175-189 at
-// 6170af84).
+// 043d5633).
 var parkedPeer = paramsCaseHandler{params: &sessionparams.Parameters{
 	SessionIdleInterval: 0xFFFFFFFF, SessionActiveInterval: 0xFFFFFFFF,
 }}
@@ -143,16 +143,16 @@ func (r *unsecuredRig) wantOnlyTheStatusReport(t *testing.T, exchangeID datatype
 // fails on a message drops nothing: an unacknowledged reply goes on being
 // retransmitted and no report is sent (F-db021da0-7, owner decision 173). connectedhomeip drops an exchange's
 // retransmission entry when the exchange is aborted
-// (src/messaging/ExchangeContext.cpp:241-246 and :277-287 at 6170af84,
+// (src/messaging/ExchangeContext.cpp:241-246 and :277-287 at 043d5633,
 // `DoClose(true)` → `ClearRetransTable(this)`), and releasing a pairing
 // session aborts its exchange only while that still waits on a response —
 // "otherwise the exchange layer finishes closing it"
 // (src/protocols/secure_channel/PairingSession.cpp:285-290), which is the
 // StatusReport's case. matter.js sends the report as a reliable message and
 // waits for its acknowledgement
-// (packages/protocol/src/securechannel/SecureChannelMessenger.ts:218-245,
+// (packages/protocol/src/securechannel/SecureChannelMessenger.ts:222-249,
 // packages/protocol/src/protocol/MessageExchange.ts:706, :799-811 and
-// :843-850 at db91886c). Before review II an entry stayed until its retries
+// :843-850 at effbe2151). Before review II an entry stayed until its retries
 // were spent — with the intervals of parkedPeer, for months
 // (R2-P0-bound-A06); then the failure report went out without the R flag
 // and the success report after Sigma3 was dropped right after it was
@@ -503,7 +503,7 @@ func TestInitiatedHandshakeIsTrackedAtAFullTable(t *testing.T) {
 // acknowledged: what the handshake sent before is dropped first, the report
 // stays. matter.js CaseClient sends it through the same `sendError` as the
 // responder (packages/protocol/src/securechannel/SecureChannelMessenger.ts:170-172
-// and :218-245 at db91886c). Before review II the handshake's end dropped
+// and :222-249 at effbe2151). Before review II the handshake's end dropped
 // every entry of the exchange, the report it had just tracked included.
 func TestInitiatedHandshakeKeepsItsFailureReportTracked(t *testing.T) {
 	t.Parallel()

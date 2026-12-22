@@ -12,7 +12,7 @@ import (
 
 // TestCommissioningIdentityParity ports matter.js's CommissioningIdentityTest
 // (packages/node/test/behavior/system/controller/discovery/CommissioningIdentityTest.ts
-// at db91886c): CommissioningDiscovery.identityMismatch, here
+// at effbe2151): CommissioningDiscovery.identityMismatch, here
 // discovery.MismatchOf. matter.js's undefined is 0, the unspecified value
 // both codecs report as absent.
 func TestCommissioningIdentityParity(t *testing.T) {

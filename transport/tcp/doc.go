@@ -10,9 +10,9 @@
 //
 // Framing: every Matter message is preceded by its length as a 4-byte
 // little-endian uint32 (TcpChannel.ts:31-36, FRAMING_HEADER_SIZE = 4 at
-// :29 at db91886c). The configured maximum payload size is MAX_TCP_MESSAGE_SIZE,
+// :29 at effbe2151). The configured maximum payload size is MAX_TCP_MESSAGE_SIZE,
 // the length prefix not counted, so a message may carry MaxPayloadSize
-// bytes (TcpChannel.ts:37-41 at db91886c); a larger send is refused
+// bytes (TcpChannel.ts:37-41 at effbe2151); a larger send is refused
 // (:116-120) and a larger announced length, or a zero one, closes the
 // connection (:241-256). The received bytes have no cap of their own: the
 // header check bounds an incomplete message (:204).

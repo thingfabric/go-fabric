@@ -34,7 +34,7 @@ import (
 //   - examples/camera-app/linux/src/clusters/push-av-stream-transport/push-av-stream-manager.cpp: the check of the pre-roll length.
 
 // The spec's bounds (connectedhomeip push-av-stream-transport-server/
-// constants.h:37-45, PushAVStreamTransportLogic.cpp:40-41) and chip's
+// constants.h:37-45, PushAVStreamTransportLogic.cpp:39-40) and chip's
 // CHIP_CONFIG_MAX_NUM_PUSH_TRANSPORTS (src/lib/core/CHIPConfig.h:2099).
 const (
 	minURLLength                   = 13
@@ -64,7 +64,7 @@ var ErrNoPushTransportPort = errors.New("camera: PushAvStreamTransport needs a P
 // ZoneSource is the camera's zones a motion trigger names: [*Zones] is
 // one. chip's delegate answers ValidateZoneId and
 // ValidateMotionZoneListSize from the ZoneManagement server
-// (push-av-stream-manager.cpp:530-562).
+// (push-av-stream-manager.cpp:725-757).
 type ZoneSource interface {
 	ZoneList() []zmdef.ZoneInformationStruct
 	MaxZones() uint8
@@ -84,7 +84,7 @@ type PushTransportConfig struct {
 	Streams StreamSource
 	Zones   ZoneSource
 	// TLSEndpoints and TLSCertificates are the node's TlsClientManagement
-	// and TlsCertificateManagement servers (CodegenIntegration.cpp:124,
+	// and TlsCertificateManagement servers (push-av-stream-transport-server/CodegenIntegration.cpp:124,
 	// :133).
 	TLSEndpoints    padef.TLSEndpoints
 	TLSCertificates padef.TLSCertificates
@@ -148,7 +148,7 @@ var (
 
 // NewPushTransport builds a PushAvStreamTransport server on cfg.Port with
 // the connections the host persisted; SupportedFormats is chip's CMAF over
-// CMAF ingest (Logic.cpp:89-96).
+// CMAF ingest (Logic.cpp:88-95).
 func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 	if cfg.Port == nil {
 		return nil, ErrNoPushTransportPort
@@ -181,7 +181,7 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 	// no request: the constructor's initial store, before any observer.
 	if err := srv.SetAttributes(context.Background(), specbase.Values{
 		padef.AttrSupportedFormats: spec.List[padef.SupportedFormatStruct]{{
-			ContainerFormat: padef.ContainerFormatCmaf, IngestMethod: padef.IngestMethodsCmafIngest, // :91-92
+			ContainerFormat: padef.ContainerFormatCmaf, IngestMethod: padef.IngestMethodsCmafIngest, // :90-91
 		}},
 		padef.AttrCurrentConnections: spec.List[padef.TransportConfigurationStruct](nonNil(p.conns)),
 	}); err != nil {
@@ -238,7 +238,7 @@ func (p *PushTransport) Connections() []padef.TransportConfigurationStruct {
 // configuration left nil is set, one the host set stays. The node calls
 // it for every PushAvStreamTransport of its topology when it mounts the
 // TLS servers on endpoint 0 (node.Config.TLS); chip wires the same
-// delegates (CodegenIntegration.cpp:124, :133).
+// delegates (CodegenIntegration.cpp:140, :149).
 func (p *PushTransport) AttachTLS(endpoints padef.TLSEndpoints, certificates padef.TLSCertificates) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -317,7 +317,7 @@ func commitError(err error) error {
 }
 
 // indexLocked returns the index of the fabric's connection of the id (chip's
-// FindStreamTransportConnectionWithinFabric, :232-246); the caller holds
+// FindStreamTransportConnectionWithinFabric, :416-430); the caller holds
 // mu.
 func (p *PushTransport) indexLocked(id uint16, fabric datatype.FabricIndex, anyFabric bool) int {
 	return slices.IndexFunc(p.conns, func(c padef.TransportConfigurationStruct) bool {
@@ -339,11 +339,11 @@ func pushf(status contract.Status, format string, args ...any) error {
 // validateOptions is chip's ValidateIncomingTransportOptions
 // (:387-664).
 func (p *PushTransport) validateOptions(o padef.TransportOptionsStruct) error {
-	if uint8(o.StreamUsage) > usageLiveView { // :391-392
+	if uint8(o.StreamUsage) > usageLiveView { // :575-576
 		return pushf(contract.StatusConstraintError, "StreamUsage %d", o.StreamUsage)
 	}
 	if o.VideoStreams != nil {
-		if len(*o.VideoStreams) > maxPushStreams { // :405
+		if len(*o.VideoStreams) > maxPushStreams { // :589
 			return pushf(contract.StatusConstraintError, "%d video streams", len(*o.VideoStreams))
 		}
 		for _, s := range *o.VideoStreams {
@@ -353,7 +353,7 @@ func (p *PushTransport) validateOptions(o padef.TransportOptionsStruct) error {
 		}
 	}
 	if o.AudioStreams != nil {
-		if len(*o.AudioStreams) > maxPushStreams { // :433
+		if len(*o.AudioStreams) > maxPushStreams { // :617
 			return pushf(contract.StatusConstraintError, "%d audio streams", len(*o.AudioStreams))
 		}
 		for _, s := range *o.AudioStreams {
@@ -403,9 +403,9 @@ func (p *PushTransport) validateTrigger(t padef.TransportTriggerOptionsStruct) e
 		switch {
 		case t.MotionTimeControl == nil: // :516
 			return pushf(contract.StatusInvalidCommand, "a motion trigger without MotionTimeControl")
-		case t.MotionTimeControl.InitialDuration < 1: // :521-522
+		case t.MotionTimeControl.InitialDuration < 1: // :705-706
 			return pushf(contract.StatusConstraintError, "InitialDuration 0")
-		case t.MotionTimeControl.MaxDuration < 1: // :528-529
+		case t.MotionTimeControl.MaxDuration < 1: // :712-713
 			return pushf(contract.StatusConstraintError, "MaxDuration 0")
 		}
 	} else {
@@ -437,9 +437,9 @@ func (p *PushTransport) validateTrigger(t padef.TransportTriggerOptionsStruct) e
 }
 
 // validateContainer is the container part of
-// ValidateIncomingTransportOptions (:604-660).
+// ValidateIncomingTransportOptions (:788-844).
 func (p *PushTransport) validateContainer(c padef.ContainerOptionsStruct) error {
-	if c.ContainerType != padef.ContainerFormatCmaf { // :606-607
+	if c.ContainerType != padef.ContainerFormatCmaf { // :790-791
 		return pushf(contract.StatusConstraintError, "ContainerType %d", c.ContainerType)
 	}
 	o := c.CmafContainerOptions
@@ -452,13 +452,13 @@ func (p *PushTransport) validateContainer(c padef.ContainerOptionsStruct) error 
 		return pushf(contract.StatusConstraintError, "SegmentDuration %d", o.SegmentDuration)
 	case o.ChunkDuration > o.SegmentDuration/2: // :638
 		return pushf(contract.StatusConstraintError, "ChunkDuration %d", o.ChunkDuration)
-	case !p.HasFeature(padef.FeatureMetadata) && o.MetadataEnabled != nil: // :644-646
+	case !p.HasFeature(padef.FeatureMetadata) && o.MetadataEnabled != nil: // :828-830
 		return pushf(contract.StatusInvalidCommand, "MetadataEnabled without METADATA")
 	}
 	return nil
 }
 
-// validateStreams is chip's ValidateStreamParameters (:665-879): the
+// validateStreams is chip's ValidateStreamParameters (:849-1063): the
 // stream lists or the deprecated ids, never both and one at least; the
 // lists free of duplicate names and ids and naming allocated streams; a
 // null deprecated id selects the usage's stream (INVALID_IN_STATE without
@@ -494,7 +494,7 @@ func (p *PushTransport) validateStreams(o padef.TransportOptionsStruct) (padef.T
 		}
 		v := spec.ValueOf(id)
 		out.VideoStreamId = &v
-		out.VideoStreams = &[]padef.VideoStreamStruct{{VideoStreamName: "video", VideoStreamId: id}} // :823-829
+		out.VideoStreams = &[]padef.VideoStreamStruct{{VideoStreamName: "video", VideoStreamId: id}} // :1007-1013
 	}
 	if o.AudioStreamId != nil {
 		id, err := p.oldStream(o.StreamUsage, *o.AudioStreamId, false)
@@ -503,7 +503,7 @@ func (p *PushTransport) validateStreams(o padef.TransportOptionsStruct) (padef.T
 		}
 		v := spec.ValueOf(id)
 		out.AudioStreamId = &v
-		out.AudioStreams = &[]padef.AudioStreamStruct{{AudioStreamName: "audio", AudioStreamId: id}} // :866-872
+		out.AudioStreams = &[]padef.AudioStreamStruct{{AudioStreamName: "audio", AudioStreamId: id}} // :1050-1056
 	}
 	return out, nil
 }
@@ -523,7 +523,7 @@ func (p *PushTransport) validateStreamLists(o padef.TransportOptionsStruct) erro
 			return pushErr(padef.StatusCodeDuplicateStreamValues, "a duplicate video stream name or id")
 		}
 		for _, s := range *o.VideoStreams {
-			if !p.view.allocated(s.VideoStreamId, true) { // :718-723, SetVideoStream
+			if !p.view.allocated(s.VideoStreamId, true) { // :902-907, SetVideoStream
 				return pushf(contract.StatusInvalidCommand, "video stream %d is not allocated", s.VideoStreamId)
 			}
 		}
@@ -538,16 +538,16 @@ func (p *PushTransport) validateStreamLists(o padef.TransportOptionsStruct) erro
 			return pushErr(padef.StatusCodeDuplicateStreamValues, "a duplicate audio stream name or id")
 		}
 		for _, s := range *o.AudioStreams {
-			if videoNames[s.AudioStreamName] { // :756-764
+			if videoNames[s.AudioStreamName] { // :940-948
 				return pushErr(padef.StatusCodeInvalidStream, "audio stream name %q is a video stream's", s.AudioStreamName)
 			}
-			if !p.view.allocated(s.AudioStreamId, false) { // :766-771, SetAudioStream
+			if !p.view.allocated(s.AudioStreamId, false) { // :950-955, SetAudioStream
 				return pushf(contract.StatusInvalidCommand, "audio stream %d is not allocated", s.AudioStreamId)
 			}
 		}
 		count += len(*o.AudioStreams)
 	}
-	if count == 0 { // :776-781
+	if count == 0 { // :960-965
 		return pushErr(padef.StatusCodeInvalidStream, "no stream")
 	}
 	return nil
@@ -555,10 +555,10 @@ func (p *PushTransport) validateStreamLists(o padef.TransportOptionsStruct) erro
 
 // oldStream resolves a deprecated stream id: null is the camera app's
 // SelectVideoStream/SelectAudioStream, the first allocated stream of the
-// usage (push-av-stream-manager.cpp:474-528), any refusal INVALID_IN_STATE
-// (:794-802, :837-845); an id is SetVideoStream/SetAudioStream, an
-// allocated stream (:564-605), InvalidStream otherwise (:807-818,
-// :850-861).
+// usage (push-av-stream-manager.cpp:669-723), any refusal INVALID_IN_STATE
+// (:1056-1064, :1099-1107); an id is SetVideoStream/SetAudioStream, an
+// allocated stream (:759-800), InvalidStream otherwise (:1069-1080,
+// :1112-1123).
 func (p *PushTransport) oldStream(usage padef.StreamUsageEnum, id spec.Nullable[uint16], video bool) (uint16, error) {
 	if id.Null {
 		if video {
@@ -655,11 +655,11 @@ func (p *PushTransport) checkZones(t padef.TransportTriggerOptionsStruct) error 
 	if p.cfg.Zones != nil {
 		known, maxZones = p.cfg.Zones.ZoneList(), int(p.cfg.Zones.MaxZones())
 	}
-	if len(zones) > maxZones { // :1074-1078, push-av-stream-manager.cpp:549-562
+	if len(zones) > maxZones { // :1074-1078, push-av-stream-manager.cpp:744-757
 		return pushf(contract.StatusDynamicConstraintError, "%d motion zones", len(zones))
 	}
 	for _, z := range zones {
-		if !z.Zone.Null && !slices.ContainsFunc(known, func(k zmdef.ZoneInformationStruct) bool { return k.ZoneId == z.Zone.Value }) { // :1082-1095
+		if !z.Zone.Null && !slices.ContainsFunc(known, func(k zmdef.ZoneInformationStruct) bool { return k.ZoneId == z.Zone.Value }) { // :1219-1232
 			return pushErr(padef.StatusCodeInvalidZone, "zone %d is not the camera's", z.Zone.Value)
 		}
 	}
@@ -667,9 +667,9 @@ func (p *PushTransport) checkZones(t padef.TransportTriggerOptionsStruct) error 
 }
 
 // segmentDuration is the camera app's ValidateSegmentDuration
-// (push-av-stream-manager.cpp:397-434): the segment duration a multiple
+// (push-av-stream-manager.cpp:592-629): the segment duration a multiple
 // of the deprecated video stream's key-frame interval (InvalidOptions,
-// Logic.cpp:1119-1132).
+// Logic.cpp:1256-1269).
 func (p *PushTransport) segmentDuration(o padef.TransportOptionsStruct) error {
 	if o.VideoStreamId == nil || o.VideoStreamId.Null {
 		return nil
@@ -703,20 +703,20 @@ func (p *PushTransport) allocate(ctx context.Context, fields any) (any, error) {
 		return nil, pushf(contract.StatusResourceExhausted, "%d transports", n)
 	}
 	o := req.TransportOptions
-	if err := p.validateOptions(o); err != nil { // :910-917
+	if err := p.validateOptions(o); err != nil { // :1094-1101
 		return nil, err
 	}
 	cred, err := p.credentials(fabric, o.TlsEndpointId) // :920-972
 	if err != nil {
 		return nil, err
 	}
-	if o.IngestMethod != padef.IngestMethodsCmafIngest || o.ContainerOptions.ContainerType != padef.ContainerFormatCmaf { // :974-995
+	if o.IngestMethod != padef.IngestMethodsCmafIngest || o.ContainerOptions.ContainerType != padef.ContainerFormatCmaf { // :1111-1132
 		return nil, pushErr(padef.StatusCodeInvalidCombination, "the ingest method and container format")
 	}
 	if o.ContainerOptions.CmafContainerOptions != nil && !ValidPushURL(o.Url) { // :998-1012
 		return nil, pushErr(padef.StatusCodeInvalidUrl, "URL %q", o.Url)
 	}
-	if !p.view.usageSupported(uint8(o.StreamUsage)) { // :1015-1022
+	if !p.view.usageSupported(uint8(o.StreamUsage)) { // :1152-1159
 		return nil, pushErr(padef.StatusCodeInvalidStreamUsage, "StreamUsage %d", o.StreamUsage)
 	}
 	if err := p.checkZones(o.TriggerOptions); err != nil {
@@ -726,7 +726,7 @@ func (p *PushTransport) allocate(ctx context.Context, fields any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if o.ContainerOptions.CmafContainerOptions != nil { // :1117-1133
+	if o.ContainerOptions.CmafContainerOptions != nil { // :1254-1270
 		if err := p.segmentDuration(stored); err != nil {
 			return nil, err
 		}
@@ -740,12 +740,12 @@ func (p *PushTransport) allocate(ctx context.Context, fields any) (any, error) {
 		id := (*o.AudioStreams)[0].AudioStreamId
 		firstAudio, stored.AudioStreamId = &id, nvalue(id)
 	}
-	if err := p.port.ValidateBandwidthLimit(ctx, o.StreamUsage, firstVideo, firstAudio); err != nil { // :1157-1165
+	if err := p.port.ValidateBandwidthLimit(ctx, o.StreamUsage, firstVideo, firstAudio); err != nil { // :1294-1302
 		return nil, portError("ValidateBandwidthLimit", err)
 	}
-	// ValidateMaxPreRollLength (push-av-stream-manager.cpp:436-472): a
+	// ValidateMaxPreRollLength (push-av-stream-manager.cpp:631-667): a
 	// non-zero pre-roll at least the key-frame interval.
-	if stored.VideoStreamId != nil && !stored.VideoStreamId.Null && o.TriggerOptions.MaxPreRollLen != nil && *o.TriggerOptions.MaxPreRollLen != 0 { // :1167-1181
+	if stored.VideoStreamId != nil && !stored.VideoStreamId.Null && o.TriggerOptions.MaxPreRollLen != nil && *o.TriggerOptions.MaxPreRollLen != 0 { // :1304-1318
 		s, ok := p.view.video(stored.VideoStreamId.Value)
 		if !ok || *o.TriggerOptions.MaxPreRollLen < s.KeyFrameInterval {
 			return nil, pushErr(padef.StatusCodeInvalidPreRollLength, "MaxPreRollLen %d", *o.TriggerOptions.MaxPreRollLen)
@@ -793,7 +793,7 @@ func nvalue(id uint16) *spec.Nullable[uint16] {
 	return &v
 }
 
-// generateID is chip's GenerateConnectionID (:247-262): the next id after
+// generateID is chip's GenerateConnectionID (:431-446): the next id after
 // the last one handed out that no connection holds, from 1, wrapping
 // within 0..65534.
 func (p *PushTransport) generateID() (uint16, bool) {
@@ -810,8 +810,8 @@ func (p *PushTransport) generateID() (uint16, bool) {
 }
 
 // scheduleLocked arms the expiry of a connection. chip's
-// ScheduleTransportDeallocate (:357-385) takes ExpiryTime as the seconds
-// until the deallocation (:1216); the timer runs on the server's clock,
+// ScheduleTransportDeallocate (:541-569) takes ExpiryTime as the seconds
+// until the deallocation (:1369); the timer runs on the server's clock,
 // under ctx as a host call enters it (concept v15 A15): the arming call's
 // host values, none of its request's — the expiry decides nothing by the
 // subject, and the command's afterOp is no longer its to join.
@@ -830,7 +830,7 @@ func (p *PushTransport) scheduleLocked(ctx context.Context, id uint16, after tim
 	e.timer = p.clock.AfterFunc(after, func() { p.expire(e.ctx, id, e) })
 }
 
-// expire is chip's PushAVStreamTransportDeallocateCallback (:262-292):
+// expire is chip's PushAVStreamTransportDeallocateCallback (:446-476):
 // the port deallocates, and on success the connection leaves. An expiry
 // a quiesce, a removal or a later schedule replaced does nothing. ctx is
 // the one the expiry was armed under (expiry.ctx).
@@ -871,7 +871,7 @@ func (p *PushTransport) remove(ctx context.Context, id uint16) error {
 }
 
 // deallocate carries out DeallocatePushTransport. Mirrors chip
-// HandleDeallocatePushTransport (:1229-1276).
+// HandleDeallocatePushTransport (:1383-1430).
 func (p *PushTransport) deallocate(ctx context.Context, fields any) (any, error) {
 	req, err := pushRequest[padef.DeallocatePushTransportRequest](fields, "DeallocatePushTransport")
 	if err != nil {
@@ -886,7 +886,7 @@ func (p *PushTransport) deallocate(ctx context.Context, fields any) (any, error)
 	case p.port.TransportBusy(ctx, req.ConnectionId): // :1250-1252
 		return nil, pushf(contract.StatusBusy, "connection %d is busy", req.ConnectionId)
 	}
-	if err := p.port.DeallocatePushTransport(ctx, req.ConnectionId); err != nil { // :1256-1273
+	if err := p.port.DeallocatePushTransport(ctx, req.ConnectionId); err != nil { // :1410-1427
 		return nil, portError("DeallocatePushTransport", err)
 	}
 	if err := p.remove(ctx, req.ConnectionId); err != nil {
@@ -904,7 +904,7 @@ func (p *PushTransport) modify(ctx context.Context, fields any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := p.validateOptions(req.TransportOptions); err != nil { // :1290-1297
+	if err := p.validateOptions(req.TransportOptions); err != nil { // :1444-1451
 		return nil, err
 	}
 	fabric := accessingFabricOf(ctx)
@@ -967,11 +967,11 @@ func (p *PushTransport) setStatus(ctx context.Context, fields any) (any, error) 
 	if !req.ConnectionId.Null && len(ids) == 0 { // :1398-1402
 		return nil, pushf(contract.StatusNotFound, "connection %d not found", req.ConnectionId.Value)
 	}
-	if err := p.port.SetTransportStatus(ctx, slices.Clone(ids), req.TransportStatus); err != nil { // :1406
+	if err := p.port.SetTransportStatus(ctx, slices.Clone(ids), req.TransportStatus); err != nil { // :1611
 		return nil, portError("SetTransportStatus", err)
 	}
 	if err := p.change(ctx, func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
-		for i := range next { // :1410-1419
+		for i := range next { // :1615-1624
 			if slices.Contains(ids, next[i].ConnectionId) {
 				next[i].TransportStatus = req.TransportStatus
 			}
@@ -984,7 +984,7 @@ func (p *PushTransport) setStatus(ctx context.Context, fields any) (any, error) 
 }
 
 // trigger carries out ManuallyTriggerTransport. Mirrors chip
-// HandleManuallyTriggerTransport (:1440-1542): the reason and the time
+// HandleManuallyTriggerTransport (:1665-1767): the reason and the time
 // control, the fabric's connection, the privacy modes of its usage, not
 // busy, an active transport (InvalidTransportStatus), not continuous
 // (InvalidTriggerType), a Command trigger needs a time control
@@ -999,10 +999,10 @@ func (p *PushTransport) trigger(ctx context.Context, fields any) (any, error) {
 		return nil, pushf(contract.StatusConstraintError, "ActivationReason %d", req.ActivationReason)
 	}
 	if tc := req.TimeControl; tc != nil {
-		if tc.InitialDuration < 1 { // :1463-1469
+		if tc.InitialDuration < 1 { // :1688-1694
 			return nil, pushf(contract.StatusConstraintError, "InitialDuration 0")
 		}
-		if tc.MaxDuration < 1 { // :1470-1476
+		if tc.MaxDuration < 1 { // :1695-1701
 			return nil, pushf(contract.StatusConstraintError, "MaxDuration 0")
 		}
 	}
@@ -1034,15 +1034,15 @@ func (p *PushTransport) trigger(ctx context.Context, fields any) (any, error) {
 	if tc == nil { // :1528-1531
 		tc = opts.TriggerOptions.MotionTimeControl
 	}
-	if err := p.port.ManuallyTriggerTransport(ctx, req.ConnectionId, req.ActivationReason, tc); err != nil { // :1533
+	if err := p.port.ManuallyTriggerTransport(ctx, req.ConnectionId, req.ActivationReason, tc); err != nil { // :1758
 		return nil, portError("ManuallyTriggerTransport", err)
 	}
 	return nil, nil
 }
 
 // find carries out FindTransport. Mirrors chip HandleFindTransport
-// (:1543-1603): a null id answers the fabric's connections, NOT_FOUND
-// without any (:1558-1565, :1590-1594).
+// (:1768-1828): a null id answers the fabric's connections, NOT_FOUND
+// without any (:1783-1790, :1590-1594).
 func (p *PushTransport) find(ctx context.Context, fields any) (any, error) {
 	req, err := pushRequest[padef.FindTransportRequest](fields, "FindTransport")
 	if err != nil {

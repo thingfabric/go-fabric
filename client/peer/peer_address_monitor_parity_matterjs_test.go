@@ -4,7 +4,7 @@
 package peer
 
 // A port of matter.js packages/protocol/test/peer/PeerAddressMonitorTest.ts at
-// db91886c: verifyReachability's address-change and session-suspect runs,
+// effbe2151: verifyReachability's address-change and session-suspect runs,
 // their coalescing, close, a joiner's abort, and the probe backoff.
 //
 // matter.js drives the monitor against a scripted fake peer; Go drives it

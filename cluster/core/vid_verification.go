@@ -52,7 +52,7 @@ func (o *OperationalCredentials) handleSetVidVerificationStatement(ctx context.C
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: SetVIDVerificationStatement: at least one of VendorID, VIDVerificationStatement or VVSC must be provided")
 	}
 	// The VendorID must be operational — valid and not the Matter Standard
-	// vendor ID 0x0000 — not merely valid. Mirrors matter.js db91886c
+	// vendor ID 0x0000 — not merely valid. Mirrors matter.js effbe2151
 	// packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:518-520
 	// (`if (vendorId !== undefined && !VendorId.isOperational(vendorId))
 	// throw new StatusResponse.ConstraintErrorError(…)`) with
@@ -68,8 +68,8 @@ func (o *OperationalCredentials) handleSetVidVerificationStatement(ctx context.C
 	o.dataVersion.Bump()
 	// The fabric changed: matter.js Fabric.updateVendorVerificationData
 	// persists it and the node reports an "updated" fabric (Fabric.ts:210-246
-	// and OperationalCredentialsServer.ts:523 at db91886c;
-	// FabricManager.ts:265-275 at db91886c). The hook runs after nocMu is
+	// and OperationalCredentialsServer.ts:523 at effbe2151;
+	// FabricManager.ts:265-275 at effbe2151). The hook runs after nocMu is
 	// released.
 	o.notifyFabricChanged(ctx, fabricIndex)
 	return nil, nil
@@ -82,7 +82,7 @@ func (o *OperationalCredentials) handleSetVidVerificationStatement(ctx context.C
 // with the value the other read before it (review II, R3-conc-3056), and
 // an UpdateNOC that replaces the ICAC does not land between the check and
 // the write. matter.js runs the handler on one thread
-// (OperationalCredentialsServer.ts:505-524 at db91886c).
+// (OperationalCredentialsServer.ts:505-524 at effbe2151).
 func (o *OperationalCredentials) storeVIDData(ctx context.Context, fabricIndex datatype.FabricIndex, req *setVidVerificationStatementRequest) error {
 	o.nocMu.Lock()
 	defer o.nocMu.Unlock()
@@ -159,7 +159,7 @@ func (o *OperationalCredentials) handleSignVidVerificationRequest(ctx context.Co
 	case err != nil:
 		// Any other store error — the read failed, the fabric may exist —
 		// is the command's FAILURE, as chip reports every other failure
-		// (OperationalCredentialsCluster.cpp:927-931 at 6170af84) and as
+		// (OperationalCredentialsCluster.cpp:927-931 at 043d5633) and as
 		// UpdateNOC and UpdateFabricLabel answer it (opcredsFabricReadFailure;
 		// R3-err-3053). FAILURE whatever the store's error carries:
 		// storeFailure keeps a host status in it from the wire (review II,
@@ -225,7 +225,7 @@ func InvokeAttestationChallengeFromContext(ctx context.Context) []byte {
 // and nothing else: packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:114
 // and :149 (`certification.sign(session, …)`), :492
 // (`this.context.session.attestationChallengeKey`),
-// packages/protocol/src/certificate/DeviceCertification.ts:149 at db91886c;
+// packages/protocol/src/certificate/DeviceCertification.ts:149 at effbe2151;
 // each of the three refuses a context without a secure session first
 // (`NodeSession.assert`, OperationalCredentialsServer.ts:106, :127, :483).
 // A request whose context names no challenge answers FAILURE: a challenge

@@ -26,7 +26,7 @@ import (
 // packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:114
 // and :149 (`certification.sign(session, …)`), :492
 // (`this.context.session.attestationChallengeKey`) and
-// packages/protocol/src/certificate/DeviceCertification.ts:149 at db91886c;
+// packages/protocol/src/certificate/DeviceCertification.ts:149 at effbe2151;
 // a context without a secure session throws (`NodeSession.assert`, :106,
 // :127, :483). Without a stamped challenge AttestationRequest, CSRRequest
 // and SignVIDVerificationRequest fail; with one they verify against it.

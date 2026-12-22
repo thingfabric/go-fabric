@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// A port of matter.js packages/node/test/node/ServerNodeTest.ts at 862ad75f:
+// A port of matter.js packages/node/test/node/ServerNodeTest.ts at effbe2151:
 // the server node end to end — commissioning, its timeout, decommissioning
 // and recommissioning, a second fabric and the removal of the first with its
 // fabric-scoped data, persisted values across a restart, and the Aggregator's

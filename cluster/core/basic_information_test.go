@@ -532,7 +532,7 @@ func TestBasicInfo_MatterEventsContainsAllThree(t *testing.T) {
 }
 
 // TestBasicInfo_EmitStartUp_FiresEvent asserts that EmitStartUp fires
-// the Matter §11.1.8.1 StartUp event (cluster=0x0028, event=0x0000,
+// the Matter §11.1.6.1 StartUp event (cluster=0x0028, event=0x0000,
 // priority=Critical) with SoftwareVersion matching the cluster config.
 // Mirrors matter.js basic-information.element.ts:84-90.
 func TestBasicInfo_EmitStartUp_FiresEvent(t *testing.T) {
@@ -579,7 +579,7 @@ func TestBasicInfo_EmitStartUp_FiresEvent(t *testing.T) {
 }
 
 // TestBasicInfo_EmitShutDown_FiresEvent asserts that EmitShutDown fires
-// the Matter §11.1.8.2 ShutDown event (cluster=0x0028, event=0x0001,
+// the Matter §11.1.6.2 ShutDown event (cluster=0x0028, event=0x0001,
 // priority=Critical) with an empty payload. Mirrors matter.js
 // basic-information.element.ts:91-95.
 func TestBasicInfo_EmitShutDown_FiresEvent(t *testing.T) {
@@ -614,7 +614,7 @@ func TestBasicInfo_EmitShutDown_FiresEvent(t *testing.T) {
 }
 
 // TestBasicInfo_EmitLeave_FiresEvent asserts that EmitLeave fires the
-// Matter §11.1.8.3 Leave event (cluster=0x0028, event=0x0002, priority=Info)
+// Matter §11.1.6.3 Leave event (cluster=0x0028, event=0x0002, priority=Info)
 // with the supplied FabricIndex. Mirrors matter.js
 // basic-information.element.ts:96-105.
 func TestBasicInfo_EmitLeave_FiresEvent(t *testing.T) {
@@ -1249,7 +1249,7 @@ func TestBasicInfo_SoftwareVersionDerivedFromVersionString(t *testing.T) {
 	})
 }
 
-// TestBasicInfo_UniqueIDSurvivesNodeLabelWrite pins Matter §11.1.5.13
+// TestBasicInfo_UniqueIDSurvivesNodeLabelWrite pins Matter §11.1.5.19
 // quality F on UniqueID (0x0012): a controller renaming the bridge writes
 // NodeLabel with Manage privilege, and the node's identity must not move
 // under the controller's cache when it does. SerialNumber (0x000F), not
@@ -1286,7 +1286,7 @@ func TestBasicInfo_UniqueIDSurvivesNodeLabelWrite(t *testing.T) {
 // MatterWrite test cannot reach: the daemon constructs the cluster from
 // the configured label and only afterwards restores the commissioner-
 // written NodeLabel it persisted on an earlier run. UniqueID must not move
-// when it does — it carries quality F (Matter §11.1.5.13); SerialNumber,
+// when it does — it carries quality F (Matter §11.1.5.19); SerialNumber,
 // not configured here, is not served (decision 166).
 func TestBasicInfo_UniqueIDSurvivesRestoredNodeLabel(t *testing.T) {
 	t.Parallel()
@@ -1345,7 +1345,7 @@ func TestBasicInfo_PinnedUniqueIDIsAuthoritative(t *testing.T) {
 
 // TestBasicInfo_PinnedUniqueIDValidation pins the constraint a verbatim
 // wire value has to satisfy: UniqueID is capped at 32 UTF-8 bytes
-// (Matter §11.1.5.13), so a longer pinned value must be refused at
+// (Matter §11.1.5.19), so a longer pinned value must be refused at
 // construction rather than put on the wire.
 func TestBasicInfo_PinnedUniqueIDValidation(t *testing.T) {
 	t.Parallel()
@@ -1402,7 +1402,7 @@ func TestCapabilityMinimaRev6Defaults(t *testing.T) {
 // TestBasicInfo_LocalConfigDisabledWriteIsUnsupportedAttribute: the root
 // BasicInformation does not serve the optional LocalConfigDisabled (matter.js's
 // bridge sample leaves it off the root, basic-information.element.ts:79 at
-// db91886c, "O"), so a write answers UNSUPPORTED_ATTRIBUTE, as the
+// effbe2151, "O"), so a write answers UNSUPPORTED_ATTRIBUTE, as the
 // dispatcher answers it for an unlisted attribute. The arm that accepted
 // and discarded the value was unreachable (W3-clucore-10).
 func TestBasicInfo_LocalConfigDisabledWriteIsUnsupportedAttribute(t *testing.T) {

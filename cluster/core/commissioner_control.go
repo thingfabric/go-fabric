@@ -35,7 +35,7 @@ import (
 // parameters connectedhomeip's fabric-sync bridge hands out
 // (examples/fabric-sync/bridge/CommissionerControlDelegate.cpp:33-35 and
 // GetCommissioningWindowParams :154-175 at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20): 1000 PBKDF iterations, a
+// 043d5633caf595cf69465d9fe9ae69d58b729ab9): 1000 PBKDF iterations, a
 // 300-second window, a random salt of kSpake2p_Max_PBKDF_Salt_Length
 // (32) bytes.
 const (
@@ -67,7 +67,7 @@ type CommissioningApprovalRequest struct {
 // (examples/fabric-sync/admin/FabricAdmin.cpp:88-113): an id absent on
 // either side does not filter.
 func (r CommissioningApprovalRequest) Matches(vendorID datatype.VendorID, productID uint16) bool {
-	const notAvailable = 0 // SetUpCodePairer.h:278-279 kNotAvailable
+	const notAvailable = 0 // SetUpCodePairer.h:280-281 kNotAvailable
 	if r.VendorID != notAvailable && vendorID != notAvailable && r.VendorID != vendorID {
 		return false
 	}
@@ -165,7 +165,7 @@ const (
 // CommissionerControlServer.ts:14, an empty class at effbe2151).
 //
 // Mirrors connectedhomeip CommissionerControlCluster.cpp at the harness
-// pin 6170af8461b10b1766044122ac83332c6d00ab20 (CCC below) and the
+// pin 043d5633caf595cf69465d9fe9ae69d58b729ab9 (CCC below) and the
 // fabric-sync bridge's delegate, CommissionerControlDelegate.cpp (CCD):
 //
 //   - RequestCommissioningApproval over anything but CASE is
@@ -341,7 +341,7 @@ func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, 
 // The work calls the returned cancel when it ends. It is entered
 // (hostcall.Enter, concept v15 A15): nothing it calls reads the request's
 // subject — the requesting controller travels in the request struct, as
-// chip's delegate receives only that (Delegate.h:62, :98 at 6170af84).
+// chip's delegate receives only that (Delegate.h:62, :98 at 043d5633).
 func (c *CommissionerControl) detach(req context.Context) (context.Context, context.CancelFunc) {
 	ctx, cancel := context.WithCancel(hostcall.Enter(req))
 	stop := context.AfterFunc(c.ctx, cancel)

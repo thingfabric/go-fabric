@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/system/commissioning/CommissioningWindowLifetimeTest.ts
-// at 862ad75f: the node's own window restarted and kept across its old
+// at effbe2151: the node's own window restarted and kept across its old
 // timer, concurrent administrator windows, a close callback opening the next
 // window, and an administrator's window the node's own does not replace.
 //

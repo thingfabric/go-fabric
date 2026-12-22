@@ -278,8 +278,8 @@ func (b *Bridge) serveGroupRequest(ctx context.Context, msg *groups.Message, pro
 		// commits name are reported to subscribers as a unicast write's
 		// are — matter.js writes a group path through the same commit
 		// (AttributeWriteResponse.ts:285-303, :333-368 → :443-445 at
-		// db91886c; Datasource.ts:1672-1673, :1527 →
-		// BehaviorBacking.ts:439-442 → ProtocolService.ts:129-139).
+		// effbe2151; Datasource.ts:1672-1673, :1527 →
+		// BehaviorBacking.ts:454-457 → ProtocolService.ts:134-144).
 		var outcome im.GroupWriteOutcome
 		b.holdWrite(gctx, writeScopeOf(req), func() []im.WriteResult {
 			outcome = im.HandleGroupWrite(gctx, dispatcher, subject, req)
@@ -304,7 +304,7 @@ func (b *Bridge) serveGroupRequest(ctx context.Context, msg *groups.Message, pro
 // on its own fabric ([groups.DecodeError.Event]). Any other failure (a
 // malformed message, an unattached port) is not reported. Mirrors matter.js
 // SessionManager.groupSessionFromPacket's catch block
-// (packages/protocol/src/session/SessionManager.ts:903-912 at db91886c),
+// (packages/protocol/src/session/SessionManager.ts:903-912 at effbe2151),
 // which reports a GroupSessionDecodeError only.
 func decodeFailureEvent(srcIP net.IP, err error) (groups.GroupMessageEvent, bool) {
 	var rejected *groups.DecodeError
@@ -322,10 +322,10 @@ func decodeFailureEvent(srcIP net.IP, err error) (groups.GroupMessageEvent, bool
 // InteractionServer.handleInvokeRequest for a group session. A message
 // whose key its group is not mapped to never gets here: it fails in
 // [groups.Manager.Decode] and is reported by decodeFailureEvent (matter.js
-// GroupSession.ts:432-434 at db91886c). matter.js's FailedAuth branch
+// GroupSession.ts:432-434 at effbe2151). matter.js's FailedAuth branch
 // after dispatch covers a GroupKeyMap that changed between decode and
-// dispatch (packages/node/src/node/server/InteractionServer.ts:1071-1081
-// at db91886c); here the mapping Decode checked is the one the dispatcher
+// dispatch (packages/node/src/node/server/InteractionServer.ts:1076-1086
+// at effbe2151); here the mapping Decode checked is the one the dispatcher
 // evaluates (groups.Message.HasValidMapping), so the branch has no case.
 func invokeOutcomeEvents(msg *groups.Message, srcIP net.IP, report im.GroupInvokeReport) []groups.GroupMessageEvent {
 	if !report.Processed {
@@ -373,7 +373,7 @@ func invokeOutcomeEvents(msg *groups.Message, srcIP net.IP, report im.GroupInvok
 // notification of their own advances the cluster's DataVersion and reaches
 // the subscribers (R2-P6-par-0401) — matter.js runs a group invoke per
 // endpoint through the same command and commit as a concrete one
-// (CommandInvokeResponse.ts:330-358, :493 at db91886c).
+// (CommandInvokeResponse.ts:330-358, :493 at effbe2151).
 func (b *Bridge) handleGroupInvoke(ctx context.Context, d im.GroupDispatcher, subject contract.Subject, req im.InvokeRequest) im.GroupInvokeReport {
 	before := b.snapshotInvokedClusters(ctx, d, req)
 	defer b.reportInvokeChanges(ctx, d, before)

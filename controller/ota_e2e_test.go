@@ -249,9 +249,9 @@ func (r *otaRig) updateDone() bool {
 // TestOTAPushFromTheController: the controller serves an image
 // the controller pushes to a device — consent, announcement, the image query,
 // a BDX download, the apply request and the applied notification — and the
-// device runs the new version (OtaTest.ts:262 at db91886c, "Successfully
+// device runs the new version (OtaTest.ts:273 at effbe2151, "Successfully
 // processes a software update", the download followed by the
-// applyUpdateRequest at :273 and :342). It is the end-to-end proof of brief
+// applyUpdateRequest at :284 and :353). It is the end-to-end proof of brief
 // CM §1.4. The provider reports the states in their order: the final
 // BlockAckEof marks the download finished — WaitForApply — before the
 // ApplyUpdateRequest that follows it is served (issue 462).
@@ -297,7 +297,7 @@ var wantPushStatuses = []mattercore.OTAUpdateStatus{mattercore.OTAUpdateQuerying
 // arrival, so the order still holds, the provider closes the transfer
 // without force — no ota.provider.bdx_close_failed, no failed transfer —
 // as matter.js's provider does once the transfer is known as completed
-// (OtaSoftwareUpdateProviderServer.ts:334-340 at db91886c).
+// (OtaSoftwareUpdateProviderServer.ts:341-347 at effbe2151).
 func TestOTAPushApplyServedBeforeTheQueuedEOFAck(t *testing.T) {
 	t.Parallel()
 	applying := make(chan struct{})
@@ -347,7 +347,7 @@ func TestOTAPushApplyServedBeforeTheQueuedEOFAck(t *testing.T) {
 // gets, and the QueryImage, the ApplyUpdateRequest and the
 // NotifyUpdateApplied are each reported with the answer — the record
 // matter.js's cert harness keeps (InProcessControllerAdapter.ts:632-818 at
-// db91886c).
+// effbe2151).
 func TestOTAPushScriptedProvider(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex

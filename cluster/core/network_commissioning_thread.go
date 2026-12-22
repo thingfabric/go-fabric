@@ -40,7 +40,7 @@ import (
 //
 // matter.js's server is a generated stub with no Thread branch
 // (packages/node/src/behaviors/network-commissioning/
-// NetworkCommissioningServer.ts at 862ad75f), so the commands, statuses
+// NetworkCommissioningServer.ts at effbe2151), so the commands, statuses
 // and list rules are connectedhomeip's at 6170af84:
 // src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp for
 // the commands and src/platform/OpenThread/
@@ -174,7 +174,7 @@ var (
 // R3-par-3051). connectedhomeip reports at the same point:
 // ReportNetworksListChanged() after the revert and the three setters, each
 // NotifyAttributeChanged (NetworkCommissioningCluster.cpp:250-281,
-// :992-1014 at 6170af84).
+// :997-1019 at 043d5633).
 //
 // cb gets the context of the change, without its cancellation.
 func (n *ThreadNetworkCommissioning) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
@@ -188,7 +188,7 @@ func (n *ThreadNetworkCommissioning) OnAttributeChange(cb func(ctx context.Conte
 // until it the fail-safe reads as disarmed and no Breadcrumb is written.
 // The network commands need the window of their accessing fabric
 // (EnsureFailsafeIsArmed over IsFailSafeArmed(GetAccessingFabricIndex()),
-// :155-172, :380, :568, :609, :644 at 6170af84; by_design
+// :155-172, :380, :568, :609, :644 at 043d5633; by_design
 // BD-chip-FailSafeOfTheAccessingFabric).
 func (n *ThreadNetworkCommissioning) AttachFailSafe(failSafe func() (datatype.FabricIndex, bool), setBreadcrumb func(uint64)) {
 	n.mu.Lock()
@@ -286,10 +286,10 @@ func (n *ThreadNetworkCommissioning) MatterDescribe() contract.ClusterDescriptio
 }
 
 // MatterRead implements [contract.ClusterServer] (ReadAttribute,
-// NetworkCommissioningCluster.cpp:1067-1113): MaxNetworks 1 (GTD
+// NetworkCommissioningCluster.cpp:1072-1118): MaxNetworks 1 (GTD
 // GetMaxNetworks, GenericNetworkCommissioningThreadDriver.h:103), the
 // staged network with its Extended PAN ID as the network id (GTD
-// :354-385), SupportedThreadFeatures and ThreadVersion (:1102-1108).
+// :354-385), SupportedThreadFeatures and ThreadVersion (:1107-1113).
 func (n *ThreadNetworkCommissioning) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -341,7 +341,7 @@ func (n *ThreadNetworkCommissioning) MatterRead(ctx context.Context, attrID data
 // path (ADR 0027 decision 4).
 var errThreadInterfaceEnabled = errors.New("core: the border router's Thread interface is not switched through NetworkCommissioning")
 
-// MatterWrite handles InterfaceEnabled (WriteAttribute, :1115-1136): the
+// MatterWrite handles InterfaceEnabled (WriteAttribute, :1120-1141): the
 // value the border router already has is accepted, another refused with
 // FAILURE ([errThreadInterfaceEnabled]).
 func (n *ThreadNetworkCommissioning) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
@@ -365,7 +365,7 @@ func (n *ThreadNetworkCommissioning) MatterWrite(_ context.Context, attrID datat
 }
 
 // MatterInvoke implements [contract.ClusterServer] (InvokeCommand,
-// :1138-1194): Busy while a scan or a connect runs.
+// :1143-1199): Busy while a scan or a connect runs.
 func (n *ThreadNetworkCommissioning) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	n.mu.Lock()
 	if n.busy {
@@ -416,8 +416,8 @@ func (n *ThreadNetworkCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 
 // armedFor is connectedhomeip's EnsureFailsafeIsArmed(failSafeContext,
 // handler.GetAccessingFabricIndex()) (NetworkCommissioningCluster.cpp:155-172,
-// :380, :568, :609, :644 at 6170af84): the window must be armed, and armed
-// for the accessing fabric (FailSafeContext.h:76-79). Without the
+// :380, :568, :609, :644 at 043d5633): the window must be armed, and armed
+// for the accessing fabric (FailSafeContext.h:79-82). Without the
 // FailSafe port it reads as disarmed.
 func (n *ThreadNetworkCommissioning) armedFor(ctx context.Context) bool {
 	n.mu.Lock()
@@ -490,7 +490,7 @@ func (n *ThreadNetworkCommissioning) matchLocked(id []byte) netcommdef.NetworkCo
 }
 
 // scanNetworks is HandleScanNetworks (:309-371) and OnFinished
-// (:904-928) for a border router, which has no radio scan to offer (ADR
+// (:909-933) for a border router, which has no radio scan to offer (ADR
 // 0027 owner decision 3): one ThreadInterfaceScanResult of its active
 // dataset — PAN ID, Extended PAN ID, Network Name, Channel — with its
 // Thread version and extended address, status Success; the list is empty
@@ -618,7 +618,7 @@ func (n *ThreadNetworkCommissioning) reorder(req netcommdef.ReorderNetworkReques
 	return configResponse(netcommdef.NetworkCommissioningStatusSuccess, 0), nil
 }
 
-// connect is HandleConnectNetwork (:634-683) and OnResult (:843-902)
+// connect is HandleConnectNetwork (:634-683) and OnResult (:848-907)
 // over the driver's ConnectNetwork (GTD :205-250): a network id over 32
 // bytes is a ConstraintError; a failsafe is required; an unknown network
 // is NetworkIDNotFound; otherwise the configuration is backed up and the
@@ -679,11 +679,11 @@ func (n *ThreadNetworkCommissioning) connect(ctx context.Context, req netcommdef
 		// with nothing ([im.NoResponse]; review II, R2-P6-fsm-1001,
 		// F-db021da0-10). Follows connectedhomeip
 		// src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
-		// at 6170af84, whose one class serves Wi-Fi and Thread: the
+		// at 043d5633, whose one class serves Wi-Fi and Thread: the
 		// fail-safe expiry reverts the driver and releases the pending
-		// command handle (:1001-1002), and a driver result that arrives
+		// command handle (:1006-1007), and a driver result that arrives
 		// afterwards returns before it adds a ConnectNetworkResponse
-		// (:845-857).
+		// (:850-862).
 		n.mu.Unlock()
 		n.reattachReverted(context.WithoutCancel(ctx), window)
 		return im.NoResponse{}, nil
@@ -732,7 +732,7 @@ func (n *ThreadNetworkCommissioning) reattachReverted(ctx context.Context, windo
 }
 
 // OnCommissioningComplete drops the fail-safe's backup
-// (CommitConfiguration, NetworkCommissioningCluster.cpp:984-990; GTD
+// (CommitConfiguration, NetworkCommissioningCluster.cpp:989-995; GTD
 // :101-110).
 func (n *ThreadNetworkCommissioning) OnCommissioningComplete(context.Context) {
 	n.mu.Lock()
@@ -741,7 +741,7 @@ func (n *ThreadNetworkCommissioning) OnCommissioningComplete(context.Context) {
 }
 
 // OnFailSafeExpired restores the backed-up network (RevertConfiguration,
-// :992-1014; GTD :112-154): without a backup nothing changed since the
+// :997-1019; GTD :112-154): without a backup nothing changed since the
 // fail-safe was armed; with one the staged network is the backup and the
 // border router attaches it — the empty dataset of a border router that
 // had none clears its active dataset, as chip attaches an empty one. The
@@ -752,9 +752,9 @@ func (n *ThreadNetworkCommissioning) OnCommissioningComplete(context.Context) {
 // border router stays on the dataset of the commissioning the fail-safe
 // rolled back, the server holds the backup as its staged network, and
 // Networks reports it not connected (review II, R2-P6-err-1002; chip
-// ignores RevertConfiguration's result, NetworkCommissioningCluster.cpp:1001,
+// ignores RevertConfiguration's result, NetworkCommissioningCluster.cpp:1006,
 // and its driver drops the backup whether or not it was restored,
-// GenericNetworkCommissioningThreadDriver.cpp:150-153 at 6170af84).
+// GenericNetworkCommissioningThreadDriver.cpp:150-153 at 043d5633).
 //
 // A ConnectNetwork the window admitted that still runs is abandoned: its
 // attach is cancelled, its result writes no attribute and no Breadcrumb,
@@ -762,14 +762,14 @@ func (n *ThreadNetworkCommissioning) OnCommissioningComplete(context.Context) {
 // (reattachReverted) (review II, R2-P6-fsm-1001). For the state this
 // follows connectedhomeip
 // src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
-// at 6170af84: the fail-safe expiry reverts the driver and releases the
-// pending command handle (:1001-1002), and a driver result that arrives
+// at 043d5633: the fail-safe expiry reverts the driver and releases the
+// pending command handle (:1006-1007), and a driver result that arrives
 // afterwards returns before it writes LastNetworkID, LastNetworkingStatus,
 // LastConnectErrorValue or the Breadcrumb and before it adds a
-// ConnectNetworkResponse (:845-857), and the command is answered with
+// ConnectNetworkResponse (:850-862), and the command is answered with
 // nothing ([im.NoResponse]), as chip sends nothing for it
-// (src/app/CommandHandlerImpl.cpp:481-488, :1000;
-// src/app/CommandResponseSender.cpp:82-102 at 6170af84).
+// (src/app/CommandHandlerImpl.cpp:484-491, :1000;
+// src/app/CommandResponseSender.cpp:82-102 at 043d5633).
 func (n *ThreadNetworkCommissioning) OnFailSafeExpired(ctx context.Context) {
 	n.mu.Lock()
 	n.expiries++

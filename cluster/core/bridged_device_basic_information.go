@@ -37,7 +37,7 @@ import (
 // topology, and it holds the device's state itself: Reachable, the
 // NodeLabel and the ConfigurationVersion. Mirrors matter.js, where
 // reachable is the state of the bridged server, default true
-// (BridgedDeviceBasicInformationServer.ts:129-132 at db91886c). A change of
+// (BridgedDeviceBasicInformationServer.ts:129-132 at effbe2151). A change of
 // that state emits what matter.js emits —
 // ReachableChanged from the server itself (:37, :100-102) — and is
 // reported to the [contract.AttributeChangeNotifier] listeners, which the
@@ -172,7 +172,7 @@ var errBridgedBasicInfoUnknown = spec.Errorf(contract.StatusUnsupportedWrite, "c
 // BridgedConfig carries the bridged device's description. Reachable +
 // UniqueID are mandatory; the rest, NodeLabel included, are optional —
 // matter.js: "All attributes are optional except for the "reachable"
-// attribute" (BridgedDeviceBasicInformationServer.ts:20 at db91886c, a
+// attribute" (BridgedDeviceBasicInformationServer.ts:20 at effbe2151, a
 // comment). The unique id is "Rev >= v4, O", mandatory at the cluster's
 // revision 6 (bridged-device-basic-information.element.ts:20, :43), the
 // node label's conformance "O" (:30). An empty NodeLabel is served as the empty string;
@@ -213,7 +213,7 @@ type BridgedConfig struct {
 	// with [ErrConfigurationVersionNotEnabled]. Mirrors matter.js, where a
 	// bridged device's ConfigurationVersion is enabled "by providing an
 	// initial value" (BridgedDeviceBasicInformationServer.ts:22-23 at
-	// db91886c) and the increase throws when it is not
+	// effbe2151) and the increase throws when it is not
 	// (:65-70).
 	ConfigurationVersion uint32
 	// SaveNodeLabel, when set, stores a NodeLabel before the server holds
@@ -410,7 +410,7 @@ var ErrBridgedIdentity = errors.New("core: BridgedDeviceBasicInformation identit
 
 // CheckBridgedVendorID refuses a stated VendorID of 0 or above 0xFFF4 —
 // stated, because 0 is also the unset value of [BridgedConfig.VendorID].
-// Mirrors matter.js basic-information-validators.ts:32-36 at db91886c
+// Mirrors matter.js basic-information-validators.ts:32-36 at effbe2151
 // (validateBasicInfoAttributes throws ImplementationError when vendorId is
 // set and 0 or above 0xfff4, for the bridged server as for the root, W2-D5c).
 func CheckBridgedVendorID(id datatype.VendorID, stated bool) error {
@@ -421,7 +421,7 @@ func CheckBridgedVendorID(id datatype.VendorID, stated bool) error {
 }
 
 // CheckBridgedProductID refuses a stated ProductID of 0. Mirrors matter.js
-// basic-information-validators.ts:38-40 at db91886c (W2-D5c).
+// basic-information-validators.ts:38-40 at effbe2151 (W2-D5c).
 func CheckBridgedProductID(id uint16, stated bool) error {
 	if stated && id == 0 {
 		return fmt.Errorf("%w: ProductID 0", ErrBridgedIdentity)
@@ -572,7 +572,7 @@ func (b *BridgedDeviceBasicInformation) MatterRead(ctx context.Context, attrID d
 // It names the written attribute when the NodeLabel differs from the one
 // served — the comparison, made under the lock that stores it, that
 // advances the server's own version (matter.js Datasource.ts:1672-1673,
-// :1695 at db91886c) — and reports it to the change listeners with the
+// :1695 at effbe2151) — and reports it to the change listeners with the
 // request's origin. A label equal to the one served is not stored and
 // reaches no listener (matter.js observes no equal field,
 // Datasource.ts:1406-1407 and :1695).
@@ -592,12 +592,12 @@ func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID 
 		return nil, fmt.Errorf("core: NodeLabel write expected string, got %T", value)
 	}
 	// NodeLabel is BasicInformation's by reference
-	// (bridged-device-basic-information.element.ts:30 at db91886c), "max
+	// (bridged-device-basic-information.element.ts:30 at effbe2151), "max
 	// 32" (basic-information.element.ts:36); a longer label is refused
 	// with CONSTRAINT_ERROR as the root cluster's checkLabelWrite refuses
 	// it. Mirrors matter.js
 	// packages/node/src/behavior/state/validation/constraint.ts:204-215 at
-	// db91886c (ConstraintError, "String length of … is not within
+	// effbe2151 (ConstraintError, "String length of … is not within
 	// bounds"); the refusal used to surface as FAILURE.
 	if _, err := b.inst().CheckValue(attrID, s, nil); err != nil {
 		return nil, refusedWrite(fmt.Errorf("core: BridgedDeviceBasicInformation NodeLabel write of %d bytes", len(s)), err)
@@ -741,7 +741,7 @@ func (b *BridgedDeviceBasicInformation) RestoreConfigurationVersion(v uint32) {
 // version is not enabled refuses with [ErrConfigurationVersionNotEnabled]
 // and raises nothing. The change is reported to the listeners. Mirrors
 // matter.js BridgedDeviceBasicInformationServer.increaseConfigurationVersion
-// (BridgedDeviceBasicInformationServer.ts:65-70 at db91886c: not enabled is
+// (BridgedDeviceBasicInformationServer.ts:65-70 at effbe2151: not enabled is
 // an error, checked before the change) and
 // BasicInformationServer.nextConfigurationVersion (BasicInformationServer.ts:144-146:
 // overflow from 0xffffffff to 1). Raising the bridge's version with it is
@@ -852,7 +852,7 @@ func (b *BridgedDeviceBasicInformation) MatterDescribe() contract.ClusterDescrip
 // [contract.EventEmitter] when it has been wired via
 // [SetMatterEventEmitter], and reports Reachable to the change listeners.
 // Mirrors matter.js BridgedDeviceBasicInformationServer.ts:37, :100-102 at
-// db91886c: the server emits reachableChanged with { reachableNewValue }
+// effbe2151: the server emits reachableChanged with { reachableNewValue }
 // from the change of its own reachable state; the priority is the
 // definition's (bridged-device-basic-information.element.ts:55, info). Without
 // the event, Apple Home's HAP-service mapper never learns about

@@ -166,7 +166,7 @@ func (e *countingFailSafeExpirer) ExpireFailSafeOnPASEClosed(context.Context) {}
 // so failed handshakes of another party cannot roll its fabric back.
 // Mirrors matter.js DeviceCommissioner.ts:181-198 (#countFailedAttempt
 // closes the window at MAX_FAILED_COMMISSIONING_ATTEMPTS) and :318-334
-// (#closeWindow: no fail-safe, no session close) at db91886c.
+// (#closeWindow: no fail-safe, no session close) at effbe2151.
 func TestBridge_PaseLockoutClosesOnlyTheWindow(t *testing.T) {
 	t.Parallel()
 	b := newUnstartedBridge(t)

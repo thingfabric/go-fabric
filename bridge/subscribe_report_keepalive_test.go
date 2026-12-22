@@ -68,7 +68,7 @@ func decodeReportDataSuppressResponse(body []byte) (value, present bool, err err
 // — nothing dirty, or every dirty path was dropped by the ACL gate),
 // ships a ReportData with SuppressResponse present and false. Mirrors
 // matter.js packages/node/src/node/server/ServerSubscription.ts:947-958 at
-// db91886c (`suppressResponse: false` at :952); what the bridge does with
+// effbe2151 (`suppressResponse: false` at :952); what the bridge does with
 // the answer is TestKeepAliveStatusParity.
 func TestReportSubscription_EmptyPathsRequestsAStatus(t *testing.T) {
 	t.Parallel()

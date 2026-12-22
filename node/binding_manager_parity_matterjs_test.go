@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/binding/BindingManagerTest.ts
-// at 862ad75f: the cases that need a commissioned node — the register
+// at effbe2151: the cases that need a commissioned node — the register
 // queue before the node is online, two Binding servers sharing one group,
 // the server check against an endpoint with the cluster as a client only,
 // and the fabric replacement. The cases on the manager alone are in

@@ -23,7 +23,7 @@ import (
 // reads at most kMaxActionListLength / kMaxEndpointListLength entries
 // from its delegate (src/app/clusters/actions-server/ActionsCluster.cpp
 // :34-35, :86, :103 at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20), the definition's "max 256".
+// 043d5633caf595cf69465d9fe9ae69d58b729ab9), the definition's "max 256".
 const actionsMaxListLength = 256
 
 // actionsCommands is every Actions request command. connectedhomeip
@@ -85,8 +85,8 @@ type ActionsConfig struct {
 	Host ActionsHost
 	// SetupURL, when set, serves the optional SetupURL attribute
 	// (connectedhomeip serves it only when the endpoint carries it and
-	// it is not empty: CodegenIntegration.cpp BuildOptionalAttributes
-	// :33-41, SetupURLSpan :53-57).
+	// it is not empty: actions-server/CodegenIntegration.cpp BuildOptionalAttributes
+	// :32-40, SetupURLSpan :53-57).
 	SetupURL *string
 }
 

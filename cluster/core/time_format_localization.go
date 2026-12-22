@@ -77,7 +77,7 @@ type TimeFormatLocalizationConfig struct {
 // is CONSTRAINT_ERROR: the model constraint is "in
 // supportedCalendarTypes", enforced by matter.js's validator
 // (packages/node/src/behavior/state/validation/constraint.ts:157-168 at
-// db91886c) — and
+// effbe2151) — and
 // by the generated runtime before the sink sees the value
 // (specserver.Elements.ValidateWrite) — and
 // by connectedhomeip (src/app/clusters/time-format-localization-server/

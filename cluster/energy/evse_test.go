@@ -337,7 +337,7 @@ func target(minutes uint16, soc *uint8, added *int64) evse.ChargingTargetStruct 
 	return evse.ChargingTargetStruct{TargetTimeMinutesPastMidnight: minutes, TargetSoC: soc, AddedEnergy: added}
 }
 
-// TestEvseTargets follows ValidateTargets (EnergyEvseCluster.cpp:509-572)
+// TestEvseTargets follows ValidateTargets (EnergyEvseCluster.cpp:578-641)
 // and the store's merge (EnergyEvseTargetsStore.cpp:245-389), with
 // TC_EEVSE_2_3.py's steps 13, 14 and 18.
 func TestEvseTargets(t *testing.T) {

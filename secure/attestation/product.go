@@ -23,11 +23,11 @@ var ErrProductMismatch = errors.New("attestation: the chain's vendor or product 
 // must be the product's; an id a certificate does not carry is not
 // judged. Mirrors matter.js DeviceCertification.#validateCertification
 // (packages/protocol/src/certificate/DeviceCertification.ts:107-145 at
-// db91886c), which runs after the servable-size check of the chain
+// effbe2151), which runs after the servable-size check of the chain
 // (#assertServable — [LoadChainFiles] here). The ids are read as that
 // method's Dac.fromAsn1 and Pai.fromAsn1 read them, with
 // acceptMalformedVidPid (:116-120): see [productIDsOf]; the issuer of
-// each is read too (Certificate.ts:729 at db91886c), so a malformed
+// each is read too (Certificate.ts:729 at effbe2151), so a malformed
 // `Mvid:`/`Mpid:` prefix there refuses the chain.
 func ValidateProduct(chain *Chain, vendorID datatype.VendorID, productID uint16) error {
 	if chain == nil {
@@ -62,7 +62,7 @@ func ValidateProduct(chain *Chain, vendorID datatype.VendorID, productID uint16)
 }
 
 // certificateIDs reads the issuer's ids, then the subject's, as the DER
-// parse does (Certificate.ts:729, :740 at db91886c), and returns the
+// parse does (Certificate.ts:729, :740 at effbe2151), and returns the
 // subject's.
 func certificateIDs(c *x509.Certificate) (vid *datatype.VendorID, pid *uint16, err error) {
 	if _, _, err := attestids.FromRawName(c.RawIssuer, true); err != nil {

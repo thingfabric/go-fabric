@@ -14,7 +14,7 @@ import (
 // TestSessionSubscriptionsChangedHook: the hook fires with the session id
 // when a subscription is added on it and again when it is closed on it,
 // whichever close path; nil detaches it (matter.js SessionManager
-// subscriptionsChanged, SessionManager.ts:315-325 at db91886c; observed in
+// subscriptionsChanged, SessionManager.ts:315-325 at effbe2151; observed in
 // SessionsBehavior.ts:55, :76-95).
 func TestSessionSubscriptionsChangedHook(t *testing.T) {
 	t.Parallel()

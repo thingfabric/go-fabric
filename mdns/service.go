@@ -51,7 +51,7 @@ import (
 // conflict rename moves off the kernel host name (issue 465); the kernel
 // name then goes unanswered, and this MAC-derived name applies with the
 // module's own A/AAAA records — matter.js's behaviour on every platform
-// (MdnsServer.ts:80 `hostnameFor`, :608-610 `hostnameForMac` at db91886c).
+// (MdnsServer.ts:87 `hostnameFor`, :620-622 `hostnameForMac` at effbe2151).
 func defaultHostName() string {
 	h, _ := macHostName(listHostNameIfaces, &defaultHostNames)
 	return h
@@ -98,8 +98,8 @@ const (
 // [Responder]'s for a Service whose host name the Build* helpers
 // defaulted. The verdict is kept until the next [hostNamePolicy.retake] —
 // the Responder re-takes it on every interface change, as matter.js
-// chooses its host name again on every one (MdnsServer.ts:40-43, :321-339
-// at db91886c) — so a name does not flip between two publications and
+// chooses its host name again on every one (MdnsServer.ts:44-47, :328-346
+// at effbe2151) — so a name does not flip between two publications and
 // re-announce every service. A verdict that drops the OS host name is
 // kept only while an interface with addresses and a hardware address
 // exists; before that, the next request asks again.
@@ -268,8 +268,8 @@ func listHostNameIfaces() ([]hostNameIface, error) {
 // an up, multicast, non-loopback interface with addresses and a non-zero
 // 6-byte MAC. "" when there is none; when the interfaces cannot be listed
 // the current name stays. Mirrors matter.js
-// packages/protocol/src/mdns/MdnsServer.ts:454-482 (#chooseHostname) at
-// db91886c: a querier that hears the node on several interfaces must see
+// packages/protocol/src/mdns/MdnsServer.ts:461-489 (#chooseHostname) at
+// effbe2151: a querier that hears the node on several interfaces must see
 // one host, so the name may not follow interface order.
 type hostNameChooser struct {
 	// mu guards current.
@@ -495,7 +495,7 @@ type OperationalServiceConfig struct {
 	TCPServer bool
 	// ICD, when non-nil, emits the `ICD` TXT key in the operational
 	// record: the node's ICD operating mode, 0 SIT or 1 LIT (matter.js
-	// MdnsAdvertisement.ts:209-211). nil for a node that is no ICD.
+	// MdnsAdvertisement.ts:217-219). nil for a node that is no ICD.
 	ICD *uint8
 	// OmitSessionIdleInterval leaves the SII key out: a LIT ICD SHOULD
 	// NOT advertise it (Core §9.15.1.6.2; matter.js
@@ -537,7 +537,7 @@ func BuildOperationalService(cfg OperationalServiceConfig) Service {
 	// retry budget; SII=0 / SAI=0 on the wire collapses to a default
 	// the controller cannot interpret and the bridge appears
 	// "Reachable: NO / Nodeid: (null)" in the iPhone Home app. Mirrors
-	// matter.js's per-session SII/SAI emission (NodeSession.ts:153
+	// matter.js's per-session SII/SAI emission (NodeSession.ts:172
 	// `Duration.format(this.idleInterval)`).
 	//
 	// The operational defaults are SII=500ms / SAI=300ms
@@ -615,7 +615,7 @@ type CommissionableServiceConfig struct {
 	CommissioningMode uint8
 	// DeviceTypeID is the device type the node advertises as a hint for
 	// a commissioner's UI: the `DT` TXT key and the `_T<id>` subtype
-	// (matter.js CommissionableMdnsAdvertisement.ts:48, :87 at db91886c).
+	// (matter.js CommissionableMdnsAdvertisement.ts:48, :87 at effbe2151).
 	// The node facade states it, or infers it from its endpoints
 	// (node.ProductDescription.DeviceType).
 	DeviceTypeID datatype.DeviceTypeID
@@ -625,7 +625,7 @@ type CommissionableServiceConfig struct {
 	// Hints and PairingInstruction follow Matter §4.3.1.6 (`PH` / `PI`).
 	// Hints is the full pairing hint bitmap ([PairingHints]); zero sends
 	// [PairingHintsDefault] (powerCycle | deviceManual = 0x21), matching
-	// matter.js CommissionableMdnsAdvertisement.ts:81 at db91886c
+	// matter.js CommissionableMdnsAdvertisement.ts:81 at effbe2151
 	// (DEFAULT_PAIRING_HINT, MdnsConsts.ts:15). A hint and an instruction
 	// that do not belong together fail
 	// [CommissionableServiceConfig.Validate].
@@ -637,13 +637,13 @@ type CommissionableServiceConfig struct {
 	// checks can correlate devices.
 	// matter.js CommissionableMdnsAdvertisement.ts (Scanner.ts:47
 	// `RI?: string`) and chip
-	// Advertiser_ImplMinimalMdns.cpp:878-881 both emit RI only when
+	// Advertiser_ImplMinimalMdns.cpp:889-892 both emit RI only when
 	// the platform supplies it; go-fabric does the same.
 	RotatingID string
 	// ICD, when non-nil, emits the `ICD` TXT key with the given
 	// operating-mode value per Matter §4.3.1.6.
-	// matter.js MdnsAdvertisement.ts:217-219 at db91886c; chip
-	// TxtFields.cpp:311-312 at 6170af84.
+	// matter.js MdnsAdvertisement.ts:217-219 at effbe2151; chip
+	// TxtFields.cpp:311-312 at 043d5633.
 	ICD *uint8
 	// Port is the commissioning listener UDP port (typically 5540).
 	Port uint16
@@ -669,8 +669,8 @@ type CommissionableServiceConfig struct {
 // `PH` key (Matter §4.3.1.6): bits 0 to 22, each one a way to put the
 // device into commissioning mode. matter.js models all 23 bits
 // (packages/protocol/src/advertisement/PairingHintBitmap.ts, the last
-// at :145 at db91886c). connectedhomeip keeps the hint in 16 bits
-// (src/lib/dnssd/Types.h:240 at 6170af84) and reads a PH value above
+// at :145 at effbe2151). connectedhomeip keeps the hint in 16 bits
+// (src/lib/dnssd/Types.h:240 at 043d5633) and reads a PH value above
 // 65535 as 0 (MakeU16FromAsciiDecimal, src/lib/dnssd/TxtFields.cpp:104-108,
 // called at :195-198, stored at :274-275): a hint with any of bits 16 to
 // 22 set is no hint at all to a commissioner built on chip — not its low
@@ -680,7 +680,7 @@ type PairingHints uint32
 
 // The pairing hints, one bit each, in the order of the bitmap. The hints
 // of matter.js's instruction set (PAIRING_HINTS_REQUIRING_INSTRUCTION,
-// packages/protocol/src/mdns/MdnsConsts.ts:20-32 at db91886c: bits 4, 8
+// packages/protocol/src/mdns/MdnsConsts.ts:20-32 at effbe2151: bits 4, 8
 // to 12 and 15 to 19) need [CommissionableServiceConfig].PairingInstruction,
 // and at most one of them may be set ([CommissionableServiceConfig.Validate]).
 // Bits 20 to 22 are not in that set, although matter.js's bitmap comments
@@ -731,9 +731,9 @@ const PairingHintDefault uint16 = 0x21
 
 // pairingHintsRequiringInstruction is the pairing hints whose meaning
 // needs the `PI` key: matter.js PAIRING_HINTS_REQUIRING_INSTRUCTION
-// (packages/protocol/src/mdns/MdnsConsts.ts:20-32 at db91886c), each at
+// (packages/protocol/src/mdns/MdnsConsts.ts:20-32 at effbe2151), each at
 // its bit of PairingHintBitmap
-// (packages/protocol/src/advertisement/PairingHintBitmap.ts at db91886c):
+// (packages/protocol/src/advertisement/PairingHintBitmap.ts at effbe2151):
 // customInstruction 4, pressResetButtonForNumberOfSeconds 8,
 // pressResetButtonUntilLightBlinks 9,
 // pressResetButtonForNumberOfSecondsWithApplicationOfPower 10,
@@ -753,7 +753,7 @@ const pairingHintsAll PairingHints = 1<<23 - 1
 // belong together; a config that fails is not advertised
 // ([ErrInvalidService]). Mirrors matter.js
 // packages/protocol/src/advertisement/mdns/CommissionableMdnsAdvertisement.ts
-// :106-135 at db91886c (#validatePairingInstructions, called from the
+// :106-135 at effbe2151 (#validatePairingInstructions, called from the
 // constructor at :40): at most one hint that requires an instruction;
 // such a hint needs the instruction; an instruction needs such a hint,
 // and a hint at all. A zero hint is "no hint given" (the default
@@ -825,7 +825,7 @@ const defaultOperationalSAI uint32 = 300
 const defaultSessionActiveThreshold uint32 = 4000
 
 // Advertised interval bounds: SII and SAI at most one hour, SAT at most
-// 65535 ms. Mirrors matter.js db91886c packages/protocol/src/session/
+// 65535 ms. Mirrors matter.js effbe2151 packages/protocol/src/session/
 // SessionIntervals.ts:57 (maxAdvertisedInterval = Hours.one) and :63
 // (maxActiveThreshold = Millis(65535)).
 const (
@@ -835,7 +835,7 @@ const (
 
 // capAdvertisedIntervals reduces SII, SAI and SAT above their bound to the
 // bound, logging matter.mdns.interval_capped once per capped value; a
-// value within its bound is kept. Mirrors matter.js db91886c
+// value within its bound is kept. Mirrors matter.js effbe2151
 // packages/protocol/src/session/SessionIntervals.ts:69-91
 // (forAdvertisement: "Out-of-range values are reduced to the maximum
 // rather than rejected", each cap logged at :72-83), applied to every
@@ -914,7 +914,7 @@ func BuildCommissionableService(cfg CommissionableServiceConfig) Service {
 		txt = append(txt, TXTRecord{Key: "DN", Value: cfg.DeviceName})
 	}
 	// PH (PairingHint): always emitted per matter.js
-	// CommissionableMdnsAdvertisement.ts:90 at db91886c —
+	// CommissionableMdnsAdvertisement.ts:90 at effbe2151 —
 	// DEFAULT_PAIRING_HINT (:81)
 	// (powerCycle=true, deviceManual=true → 0x21) used when the
 	// caller leaves the hint zero.

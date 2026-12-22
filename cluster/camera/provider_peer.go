@@ -106,14 +106,14 @@ func (p *Provider) Offer(ctx context.Context, sessionID uint16, sdp string) erro
 }
 
 // Answer sends the camera's SDP answer to a ProvideOffer as the
-// requestor's Answer command (chip SendAnswerCommand :1189-1218).
+// requestor's Answer command (chip SendAnswerCommand :1322-1351).
 func (p *Provider) Answer(ctx context.Context, sessionID uint16, sdp string) error {
 	return p.signal(ctx, sessionID, wrdef.CmdAnswer, wrdef.AnswerRequest{WebRtcSessionId: sessionID, Sdp: sdp})
 }
 
 // IceCandidates sends the ICE candidates the camera gathered as the
 // requestor's IceCandidates command (chip SendICECandidatesCommand
-// :1221-1298); an empty list is [ErrNoICECandidates] and is not sent. An
+// :1354-1431); an empty list is [ErrNoICECandidates] and is not sent. An
 // empty SDPMid goes as null (chip :1261-1268: SetNonNull for a mid, SetNull
 // without one) — the requestor's schema admits no empty one.
 func (p *Provider) IceCandidates(ctx context.Context, sessionID uint16, candidates []wpdef.ICECandidateStruct) error {

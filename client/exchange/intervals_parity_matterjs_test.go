@@ -4,7 +4,7 @@
 package exchange_test
 
 // A port of matter.js packages/protocol/test/session/SessionIntervalsTest.ts
-// at 862ad75f: the interval defaults and overrides (exchange.IntervalsOf, the
+// at effbe2151: the interval defaults and overrides (exchange.IntervalsOf, the
 // SessionIntervals factory) and their clamping for advertisement (the
 // mdns record builders, which apply SessionIntervals.forAdvertisement).
 

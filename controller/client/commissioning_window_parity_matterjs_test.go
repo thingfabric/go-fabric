@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/system/commissioning/CommissioningWindowTest.ts
-// at 862ad75f.
+// at effbe2151.
 //
 // matter.js's helpers are CommissioningClient's openEnhancedCommissioningWindow
 // and openBasicCommissioningWindow on the controller's peer; the module's

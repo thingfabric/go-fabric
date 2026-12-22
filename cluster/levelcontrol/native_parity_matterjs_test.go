@@ -51,7 +51,7 @@ func TestStepLevel(t *testing.T) {
 	}
 }
 
-// TestCropLevel holds CropLevel to matter.js LevelControlServer.ts:274 /
+// TestCropLevel holds CropLevel to matter.js LevelControlServer.ts:304 /
 // :291 cropValueRange(level, minLevel, maxLevel).
 func TestCropLevel(t *testing.T) {
 	t.Parallel()
@@ -85,7 +85,7 @@ func TestTransitionDuration(t *testing.T) {
 	}
 }
 
-// TestMoveTransition holds MoveTransition to matter.js Transitions.ts:429
+// TestMoveTransition holds MoveTransition to matter.js Transitions.ts:628
 // (distance / changePerMs) in tenths, Math.round (:645-647), a zero rate at
 // once (:133).
 func TestMoveTransition(t *testing.T) {
@@ -236,7 +236,7 @@ func wantLog(t *testing.T, d *rampDevice, want ...string) {
 
 // TestNativeSourceCommands drives every command through the server and
 // checks the one ramp each becomes. Mirrors matter.js
-// LevelControlServer.ts moveToLevelLogic :326-342, moveLogic :388-405,
+// LevelControlServer.ts moveToLevelLogic :326-342, moveLogic :456-473,
 // stepLogic :464-479 and stopLogic :505-506.
 func TestNativeSourceCommands(t *testing.T) {
 	t.Parallel()
@@ -700,7 +700,7 @@ func (m *moverDevice) MoveLevel(_ context.Context, req lvldef.MoveRequest, _ boo
 
 // TestNativeSourceMover (#129): a device implementing NativeMover takes
 // Move and MoveWithOnOff itself (matter.js moveLogic override,
-// LevelControlServer.ts:378-403) — no ramp, no stop, no coupling; one
+// LevelControlServer.ts:446-471) — no ramp, no stop, no coupling; one
 // without it ramps to the bound.
 func TestNativeSourceMover(t *testing.T) {
 	t.Parallel()

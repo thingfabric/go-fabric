@@ -268,7 +268,7 @@ func (c *central) SetDiscoveryCallback(f func(ble.Peripheral, []byte)) {
 // only advertisements carrying the UUID in a UUID16/32/128 field, and a
 // Matter advertisement carries Flags and Service Data only —
 // connectedhomeip's Linux scanner sets Transport alone for that reason
-// (src/platform/Linux/bluez/ChipDeviceScanner.cpp:227-236 at 6170af84);
+// (src/platform/Linux/bluez/ChipDeviceScanner.cpp:228-237 at 043d5633);
 // the ble-virtual job's run 39100460695 showed BlueZ issuing MGMT Start
 // Service Discovery and reporting no device for the ADV_IND it received.
 // Asked again while the discovery runs, it asks BlueZ again, so a
@@ -740,7 +740,7 @@ func (k *connection) mtuSettled() bool {
 // ATTMTU implements ble.Connection: C1's MTU property once settled, 0
 // before and where BlueZ has none — 0 with the exchange pending makes
 // controller/ble wait for ATTMTUExchanged, 0 settled selects the BTP
-// minimum (NobleBleChannel.ts:681-683 at db91886c).
+// minimum (NobleBleChannel.ts:681-683 at effbe2151).
 func (k *connection) ATTMTU() int { return int(k.mtu.Load()) }
 
 // ATTMTUExchanged implements ble.MTUExchange: closed once the ATT_MTU is

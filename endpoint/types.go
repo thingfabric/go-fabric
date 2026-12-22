@@ -42,7 +42,7 @@ type Snapshot struct {
 	// (packages/node/src/storage/server/ServerEndpointStores.ts:33-45
 	// load, :109-130 assignNumber;
 	// packages/node/src/node/server/ServerEndpointInitializer.ts:59-65
-	// eraseDescendant, :67-69 deactivateDescendant at db91886c). The
+	// eraseDescendant, :67-69 deactivateDescendant at effbe2151). The
 	// owner erases a number with [Store.RemoveEndpoint].
 	Endpoints []Spec
 }
@@ -157,7 +157,7 @@ type Endpoint struct {
 	// Per Matter §9.5.3, ParentEndpoint is optional for flat bridges
 	// (all bridged directly under Aggregator) but chip populates it
 	// for every bridged endpoint. We mirror chip's behaviour.
-	// Mirrors chip examples/bridge-app/linux/main.cpp:261-276
+	// Mirrors chip examples/bridge-app/linux/main.cpp:265-280
 	// AddDeviceEndpoint(..., parentEndpointId=1).
 	ParentEndpointID datatype.EndpointNumber
 	// HasParentEndpointID is true when ParentEndpointID carries a
@@ -260,7 +260,7 @@ type Endpoint struct {
 	// DataVersion trackers and keeps the key's controller-written state
 	// ([keyState]). Mirrors matter.js
 	// packages/node/src/behavior/state/managed/Datasource.ts:763 at
-	// db91886c (version sampled once per Datasource, bound to the
+	// effbe2151 (version sampled once per Datasource, bound to the
 	// behavior's lifetime) / :1672-1673 (increment per committed change,
 	// advanceVersion :856-865). The root and
 	// the Aggregator an [Assembler] builds carry its own root and
@@ -551,7 +551,7 @@ func newEndpointState(clk clock.Clock) *endpointState {
 
 // renewed returns a state for a new instance behind s's key: new
 // DataVersion trackers, first read at a new random value (as matter.js
-// samples a new version per Datasource, Datasource.ts:763 at db91886c),
+// samples a new version per Datasource, Datasource.ts:763 at effbe2151),
 // no kept servers, and s's key state.
 func (s *endpointState) renewed(instance any) *endpointState {
 	return &endpointState{keyState: s.keyState, instance: instance, assembled: true, trackers: make(map[datatype.ClusterID]*contract.DataVersionTracker)}
@@ -758,7 +758,7 @@ func (e *Endpoint) ClusterDataVersion(clusterID datatype.ClusterID) datatype.Dat
 // BumpClusterDataVersion advances the per-(endpoint, cluster)
 // DataVersion after a state change so DataVersionFilters miss and
 // subscribers receive the fresh value. Mirrors matter.js
-// Datasource.ts:856-865 at db91886c (advanceVersion), which a commit that
+// Datasource.ts:856-865 at effbe2151 (advanceVersion), which a commit that
 // changed a property calls once (:1672-1673); past 0xFFFF_FFFF it wraps to
 // 0 there (:862-864), and so does the tracker
 // ([contract.DataVersionTracker.Bump]).
@@ -835,7 +835,7 @@ func (e *Endpoint) SetHostName(ctx context.Context, name string) (served bool) {
 // the attribute ([mattercore.BridgedDeviceBasicInformation.SetReachable]).
 // changed reports whether the value changed. Mirrors matter.js, where the
 // host sets the bridged server's reachable state and the server emits the
-// event (BridgedDeviceBasicInformationServer.ts:37, :100-102 at db91886c).
+// event (BridgedDeviceBasicInformationServer.ts:37, :100-102 at effbe2151).
 // ctx is the host's: entered as every host setter enters it, it is the
 // context the listeners and the event emitter see.
 func (e *Endpoint) SetReachable(ctx context.Context, reachable bool) (changed bool) {
@@ -861,7 +861,7 @@ func (e *Endpoint) ConfigurationVersion() uint32 {
 // [Spec.ConfigurationVersion]); the cluster's server reports the change.
 // It does not raise the bridge's version: bridge.Bridge.IncreaseConfigurationVersion
 // is the entry that does (matter.js BridgedDeviceBasicInformationServer.ts:79-88
-// at db91886c). A version not enabled refuses with
+// at effbe2151). A version not enabled refuses with
 // [mattercore.ErrConfigurationVersionNotEnabled]. ctx is the host's:
 // entered as every host setter enters it, it is the context the
 // listeners see.
@@ -937,10 +937,10 @@ type Topology struct {
 	// endpoint_id ascending.
 	Endpoints []*Endpoint
 	// VendorID is the bridge's IANA-assigned vendor identifier
-	// (BasicInformation.VendorID, Matter §11.1.5.2).
+	// (BasicInformation.VendorID, Matter §11.1.5.3).
 	VendorID datatype.VendorID
 	// ProductID is the bridge's vendor-assigned product identifier
-	// (BasicInformation.ProductID, Matter §11.1.5.4).
+	// (BasicInformation.ProductID, Matter §11.1.5.5).
 	ProductID uint16
 	// CommissionsOverBLE states that the node commissions over Bluetooth
 	// LE (a node with a BLE radio, node.Network.GATT): the node condition

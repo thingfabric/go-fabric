@@ -11,14 +11,14 @@ import (
 
 // FramingHeaderSize is the size of the length prefix in front of every
 // message. Mirrors matter.js
-// packages/protocol/src/transport/tcp/TcpChannel.ts:29 at db91886c
+// packages/protocol/src/transport/tcp/TcpChannel.ts:29 at effbe2151
 // (FRAMING_HEADER_SIZE = 4).
 const FramingHeaderSize = 4
 
 // DefaultMaxPayloadSize is the default MAX_TCP_MESSAGE_SIZE: the largest
 // Matter message carried over TCP, the 4-byte length prefix not counted.
 // Mirrors matter.js packages/general/src/net/tcp/TcpConnection.ts:10-15 at
-// db91886c (DEFAULT_MAX_TCP_MESSAGE_SIZE = 64_000), which TcpChannel.ts:69
+// effbe2151 (DEFAULT_MAX_TCP_MESSAGE_SIZE = 64_000), which TcpChannel.ts:69
 // takes as its default maxPayloadSize — "the maximum message size
 // excluding the 4-byte length header, as MAX_TCP_MESSAGE_SIZE defines it"
 // (:37-41). Until the db021da0 lift (matter.js #4793) the prefix counted
@@ -29,23 +29,23 @@ const DefaultMaxPayloadSize = 64_000
 var (
 	// ErrMessageTooLarge is returned by [Conn.Send] for a message above
 	// the connection's [Conn.MaxMessageSize] — matter.js
-	// MessageTooLargeError (TcpChannel.ts:116-120 at db91886c).
+	// MessageTooLargeError (TcpChannel.ts:116-120 at effbe2151).
 	ErrMessageTooLarge = errors.New("tcp: message exceeds the TCP limit")
 	// ErrConnClosed is returned by [Conn.Send] after the connection
-	// closed (TcpChannel.ts:111-113 at db91886c).
+	// closed (TcpChannel.ts:111-113 at effbe2151).
 	ErrConnClosed = errors.New("tcp: connection closed")
 	// ErrZeroLengthFrame closes a connection that announced an empty
 	// message: one can never hold the mandatory message header
-	// (TcpChannel.ts:245-249 at db91886c).
+	// (TcpChannel.ts:245-249 at effbe2151).
 	ErrZeroLengthFrame = errors.New("tcp: zero-length frame")
 	// ErrFrameTooLarge closes a connection that announced a message
-	// above the limit (TcpChannel.ts:251-256 at db91886c).
+	// above the limit (TcpChannel.ts:251-256 at effbe2151).
 	ErrFrameTooLarge = errors.New("tcp: announced message exceeds the TCP limit")
 )
 
 // encodeFrame prefixes msg with its 4-byte little-endian length; msg may
 // carry maxPayloadSize bytes. Mirrors TcpChannel.ts:110-127 send at
-// db91886c.
+// effbe2151.
 func encodeFrame(msg []byte, maxPayloadSize int) ([]byte, error) {
 	if len(msg) > maxPayloadSize {
 		return nil, fmt.Errorf("%w: %d > %d", ErrMessageTooLarge, len(msg), maxPayloadSize)
@@ -59,7 +59,7 @@ func encodeFrame(msg []byte, maxPayloadSize int) ([]byte, error) {
 // assembler reassembles the messages of one connection from the byte
 // chunks the socket delivers. The Go translation of TcpChannel.ts's
 // #handleData (:195-206) and #extractMessages (:233-283) at
-// db91886c.
+// effbe2151.
 type assembler struct {
 	maxPayloadSize int
 	buf            []byte
@@ -77,7 +77,7 @@ func (a *assembler) push(chunk []byte) ([][]byte, error) {
 	// No cap on the buffered bytes: a header announcing more than the
 	// limit closes the connection, which bounds an incomplete message, and
 	// several complete frames in one read are all taken (TcpChannel.ts:204
-	// at db91886c; the cap of twice the limit closed such a connection
+	// at effbe2151; the cap of twice the limit closed such a connection
 	// until the db021da0 lift).
 	a.buf = append(a.buf, chunk...)
 	var out [][]byte

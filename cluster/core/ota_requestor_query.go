@@ -147,7 +147,7 @@ func (r *OTASoftwareUpdateRequestor) performUpdateQuery(ctx context.Context) {
 // ends — a panic included, which would otherwise leave the flag set and
 // every later timer skipping. Mirrors `try { await this.#queryForUpdate() }
 // finally { this.internal.queryRunning = false }`
-// (OtaSoftwareUpdateRequestorServer.ts:576-581 at db91886c). It returns
+// (OtaSoftwareUpdateRequestorServer.ts:585-590 at effbe2151). It returns
 // the update the query prepared, if any.
 func (r *OTASoftwareUpdateRequestor) runUpdateQuery(ctx context.Context) (pending *pendingApply) {
 	defer func() {
@@ -574,11 +574,11 @@ func (e *otaDownloadError) Unwrap() error { return e.cause }
 func otaCode(v int64) *int64 { return &v }
 
 // handleDownload mirrors matter.js #handleDownload
-// (OtaSoftwareUpdateRequestorServer.ts:1072-1115 at db91886c): a bdx:// or
+// (OtaSoftwareUpdateRequestorServer.ts:1116-1159 at effbe2151): a bdx:// or
 // https:// URI whose protocol the requestor announces moves to
 // Downloading and is fetched, any other URI — http:// among them — is
-// refused (:1106); the file is then validated against the offered version
-// (:1109) and progress set to 100.
+// refused (:1150); the file is then validated against the offered version
+// (:1153) and progress set to 100.
 func (r *OTASoftwareUpdateRequestor) handleDownload(ctx context.Context, sess OtaProviderSession, uri string, version uint32) (string, error) {
 	v := version
 	switch {

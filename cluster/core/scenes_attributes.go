@@ -279,7 +279,7 @@ func asUint64(v any) (uint64, bool) {
 //
 // The error is the apply's failure — matter.js's applyFunc returns a
 // promise that can reject (Mirrors matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:908-911
-// at db91886cb). The recall logs it and goes on ([ScenesManagement]'s
+// at effbe2151). The recall logs it and goes on ([ScenesManagement]'s
 // applyValues).
 type SceneValuesApplier interface {
 	MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error
@@ -321,7 +321,7 @@ func presentValues(cv SceneClusterValues) map[datatype.AttributeID]uint64 {
 //
 // A cluster whose apply fails is logged at Warn and the others are still
 // applied; the recall stays a success and its scene becomes current.
-// Mirrors matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:918-922 at db91886cb
+// Mirrors matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:918-922 at effbe2151
 // (Promise.all(...).then(..., error => logger.warn(...))) and :461-462
 // (recallScene marks the scene active after the apply), not chip's
 // fail-fast SceneApplyEFS.

@@ -265,7 +265,7 @@ func (emptyEcosystem) EcosystemLocations(context.Context) []ecodef.EcosystemLoca
 
 // newOnOffServer is the module's OnOff server ([onoff.New]). A device of
 // this layer sits under the Aggregator, so StartUpOnOff is not applied
-// (OnOffServer.ts:37, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
+// (OnOffServer.ts:38, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
 // Its countdown runs on the device's clock, the node's once it is added.
 // A declared Sink (onoffdef.Declare) switches the device; the
 // declaration's Initial reaches the server through applyInitial.
@@ -462,7 +462,7 @@ func newWindowCoveringServer(b defaultBuild) (contract.ClusterServer, error) {
 	// Type and EndProductType are the configuration's; the position the
 	// covering starts at is the current and the target position. Without
 	// one the position is unknown and reads null, matter.js's default
-	// (window-covering-cluster.element.ts:71-72, :75-76 at db91886c).
+	// (window-covering-cluster.element.ts:71-72, :75-76 at effbe2151).
 	fillCoverConfig(&cfg, b.initial)
 	if v, ok := consumeMax(b.initial, wcdef.AttrCurrentPositionLiftPercent100ths, math.MaxUint16); ok {
 		cfg.InitialPositionPercent100ths = uint16(v) //nolint:gosec // consumeMax held it to 0xFFFF

@@ -15,7 +15,7 @@ import (
 
 // The OTBR /diagnostics record translated into a
 // [thread.DiagnosticResponse], after matter.js
-// packages/thread-br-client/src/otbr-rest/translation.ts at 862ad75f — the
+// packages/thread-br-client/src/otbr-rest/translation.ts at effbe2151 — the
 // records the ThreadNetworkDiagnostics server reads: the extended address,
 // RLOC16, mode, Route64, leader data, MAC and MLE counters, child table and
 // Thread version. Connectivity, network data, the IPv6 addresses, the

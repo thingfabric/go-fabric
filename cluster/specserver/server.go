@@ -76,7 +76,7 @@ type Source interface {
 // was, and answers the write with the IM status it carries, FAILURE when
 // it carries none. A write of the held value reaches no Sink and
 // answers unchanged (matter.js observes no field whose value is equal,
-// Datasource.ts:1615-1616 and :1695 at db91886c).
+// Datasource.ts:1615-1616 and :1695 at effbe2151).
 //
 // value is the stored form described on [Server] — the Go type of the
 // attribute's width (a uint32 for an epoch-s, a uint8 for an enum8), nil
@@ -132,7 +132,7 @@ type Config struct {
 	// one, and the command stays out of AcceptedCommandList (and its
 	// response out of GeneratedCommandList) until [Server.Handle]
 	// registers it — matter.js's non-strict validation
-	// (ValidatedElements.ts:106-108, :341-343, :361-368 at db91886c). The
+	// (ValidatedElements.ts:106-108, :341-343, :361-368 at effbe2151). The
 	// device layer's generated default server is such a stub.
 	Unimplemented bool
 	// AroundStore, optional, is the server's own reaction to its stores:
@@ -345,7 +345,7 @@ func New(def *spec.Cluster, opts Selection, cfg Config) (*Server, error) {
 	// A command the conformance requires is fatal at construction when it
 	// has no implementation. Mirrors matter.js
 	// packages/node/src/behavior/cluster/ValidatedElements.ts:331-333,357-370
-	// at db91886c (requireCommand, #validateRequiredCommands: "Implementation
+	// at effbe2151 (requireCommand, #validateRequiredCommands: "Implementation
 	// missing", fatal) — rather than advertising it in AcceptedCommandList
 	// and answering UNSUPPORTED_COMMAND at invoke.
 	for id, fn := range cfg.Handlers {
@@ -357,7 +357,7 @@ func New(def *spec.Cluster, opts Selection, cfg Config) (*Server, error) {
 	// Every mandatory command without a handler is named, not the first
 	// alone: matter.js records a fatal error per command and reports them
 	// together (ValidatedElements.ts:357-372 #validateRequiredCommands,
-	// report :154-180 at db91886c). An optional command the selection
+	// report :154-180 at effbe2151). An optional command the selection
 	// names without a handler is refused too, unless the server is the
 	// generated behavior (Unimplemented): it would be left out of
 	// AcceptedCommandList, so the selection would have no effect and
@@ -398,7 +398,7 @@ func New(def *spec.Cluster, opts Selection, cfg Config) (*Server, error) {
 	// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:60-63
 	// (invokeInitializer: finalizeState → datasource.validate). So is a
 	// bound that names a sibling ("holdTimeLimits.holdTimeMin to …",
-	// DotQualifiedConstraintTest.ts at 862ad75f): an initial value is held
+	// DotQualifiedConstraintTest.ts at effbe2151): an initial value is held
 	// to it with every sibling in place ([Server.checkInState]).
 	for _, id := range inst.attrs {
 		if _, initial := cfg.Initial[id]; initial {
@@ -551,7 +551,7 @@ func (s *Server) peersIn(ctx context.Context) Siblings {
 // stored value moved, and every attribute a [Server.Set] changed while the
 // write's veto and Sink ran (a sibling the Sink moves); none for a write
 // of the value the server holds (matter.js Datasource.ts:1692-1700 at
-// db91886c: a name is noted only when its value differs). The version
+// effbe2151: a name is noted only when its value differs). The version
 // advances once for the whole list ([writeCommit]).
 //
 // The write runs through the server's [Config.AroundStore], when set
@@ -633,7 +633,7 @@ func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, v
 // carries: the definition's checks, the author's rule and the comparison
 // with the held value — asked here, after the window was entered, so the
 // second of two writes of one value finds it held (matter.js notes no
-// field whose value is equal, Datasource.ts:1692-1697 at db91886c) — then
+// field whose value is equal, Datasource.ts:1692-1697 at effbe2151) — then
 // the host's veto and the Sink, and the store. wrote is false when the
 // write stored nothing of its own (refused, or the held value). own is the
 // commit of the window this write entered, nil for a write that joined an
@@ -648,7 +648,7 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 	// The author's rule judges every write, the held value included:
 	// matter.js runs a property's schema validator on the assigned value
 	// with no comparison to the previous one (StructManager.ts:272 assign,
-	// :278-298 validate, :294-297 undo on failure, at db91886c).
+	// :278-298 validate, :294-297 undo on failure, at effbe2151).
 	if s.rule != nil {
 		if err := s.rule(ctx, attrID, v); err != nil {
 			// As given: its IM status when it carries one, FAILURE
@@ -659,7 +659,7 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 	// The value the server holds reaches no veto and no Sink and stores
 	// nothing: matter.js emits `$Changing` only for a returned change, and
 	// a deep-equal value is none (Datasource.ts:1405-1408, :1615-1617 at
-	// db91886c), and notes no field, advances no version and emits no
+	// effbe2151), and notes no field, advances no version and emits no
 	// `$Changed` for it (:1692-1697, :1672-1673, :1702-1708). The store's
 	// comparison below, under the lock that stores, stays the deciding
 	// one: this check skips only when every answer the server gives equals
@@ -852,7 +852,7 @@ func (s *Server) SetAttributesFrom(ctx context.Context, origin contract.Origin, 
 // Server; its own mutex, taken after the Server's, is the lock order. It
 // reads the values it keeps from its own closure, not from the Server.
 //
-// The order mirrors matter.js Datasource.ts at db91886c: commit2 makes
+// The order mirrors matter.js Datasource.ts at effbe2151: commit2 makes
 // the committed values canonical (:1475-1489, the assignment :1488)
 // before postCommit emits the change events (:1520), and a refused
 // commit's values never become canonical (rollback, :1539-1540). The
@@ -1135,11 +1135,11 @@ func (s *Server) told(notify func()) {
 // once. Inside an open commit ([writeCommit]) it advances nothing and adds
 // its changes to that commit. A changes-omitted attribute ("C") is told to
 // the change listeners and not to the report listeners: matter.js leaves
-// the suppressed names out of the broadcast (ServerBehaviorBacking.ts:168-173
-// at db91886c). Any change advances the data version once,
+// the suppressed names out of the broadcast (ServerBehaviorBacking.ts:167-172
+// at effbe2151). Any change advances the data version once,
 // now — a quieter attribute's too, as matter.js advances the version at
 // the commit for every noted property (Datasource.ts:1662-1673 at
-// db91886c). A change of a quieter attribute goes to the change listeners
+// effbe2151). A change of a quieter attribute goes to the change listeners
 // at once and to the report listeners when its throttle emits
 // ([Server.quietReport]); every other change is reported at once.
 //
@@ -1309,7 +1309,7 @@ func (s *Server) Handles(cmdID datatype.CommandID) bool {
 // lists until [Server.Handle] registers it, as matter.js lists the
 // commands a behavior implements
 // (packages/node/src/behavior/cluster/ValidatedElements.ts:341-343,
-// behavior/internal/ServerBehaviorBacking.ts:127-141 at db91886c).
+// behavior/internal/ServerBehaviorBacking.ts:126-140 at effbe2151).
 func (s *Server) unimplementedLocked(cmdID datatype.CommandID) bool {
 	return s.handlers[cmdID] == nil
 }
@@ -1321,7 +1321,7 @@ func (s *Server) unimplementedLocked(cmdID datatype.CommandID) bool {
 // command left out of AcceptedCommandList, or under strict validation a
 // fatal ClusterImplementationError
 // (packages/node/src/behavior/cluster/ValidatedElements.ts:357-372 at
-// db91886c, #validateRequiredCommands). The device-type validator reports
+// effbe2151, #validateRequiredCommands). The device-type validator reports
 // each as a violation of the endpoint (endpoint.ViolationUnimplemented).
 func (s *Server) UnimplementedMandatoryCommands() []datatype.CommandID {
 	s.mu.Lock()

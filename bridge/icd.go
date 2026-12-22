@@ -141,7 +141,7 @@ func (b *Bridge) SendUnsecured(addr *net.UDPAddr, opcode mrp.SCOpcode, payload [
 // session of nodeID on fabricIndex the peer was active on last, nil when
 // the bridge holds none. matter.js's Check-In sender prefers the peer
 // descriptor's cached operationalAddress (IcdManagementServer.ts:362-365
-// at db91886c), which it sets when a session is added and when that
+// at effbe2151), which it sets when a session is added and when that
 // session's network address changes (packages/protocol/src/peer/Peer.ts:141-164,
 // PeerSet.ts:116-124, :317-318), not at each receive; this module takes
 // the session the peer sent on last, as [Bridge.livePeerLink] does — the

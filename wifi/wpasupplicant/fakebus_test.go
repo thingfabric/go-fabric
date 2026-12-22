@@ -49,7 +49,7 @@ type fakeBus struct {
 	// immediateScanDone: Scan's ScanDone is queued with its reply, without
 	// waiting for the driver's arming — as chip's wpa_supplicant mock emits
 	// it from a task scheduled right behind the reply
-	// (matter/testing/linux/wifi.py:403-412 at 6170af84), and a fast real
+	// (matter/testing/linux/wifi.py:437-446 at 043d5633), and a fast real
 	// scan can.
 	immediateScanDone bool
 	// scanArmed reports whether the driver waits for ScanDone; the

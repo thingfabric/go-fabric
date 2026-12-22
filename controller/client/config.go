@@ -89,7 +89,7 @@ type SubscribeOptions struct {
 	// keeps the values of one fabric view: those of interactions with its
 	// recorded filter, which adopts the default subscription's at Start and
 	// at [Node.SetDefaultSubscription] (ClientStructure.ts:357-404,
-	// :587-590 at db91886c).
+	// :587-590 at effbe2151).
 	NoFabricFilter bool
 	// KeepSubscriptions keeps our other subscriptions with the peer
 	// (keepSubscriptions true); the default subscription replaces them.
@@ -143,7 +143,7 @@ var (
 	ErrConfig = errors.New("client: invalid config")
 	// ErrLoadFailed: a stored node that failed to load — [Node.LoadError]
 	// and its Start; the registry keeps it so its id stays visible
-	// (Peers.ts:150-167 at db91886c).
+	// (Peers.ts:150-167 at effbe2151).
 	ErrLoadFailed = errors.New("client: node is unavailable because it failed to load")
 	// ErrNotPersisted: a change of the node's record or settings took
 	// effect, but saving it failed; the error wraps the store's. The node

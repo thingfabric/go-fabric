@@ -546,7 +546,7 @@ func dropCreated(created map[exchange.PeerAddress]*createdPeer, addr exchange.Pe
 // after every task, so an entry that went — unregistered, its server
 // detached, parked again — stops the connecting it started. Ahead of
 // matter.js, whose BindingManager keeps the peer it made for an entry
-// (BindingManager.ts:584-585, #clearPending :613-627 at db91886c) with
+// (BindingManager.ts:584-585, #clearPending :613-627 at effbe2151) with
 // the connection process and the resolution that have no end of their
 // own; the rule is this module's (review II, R2-P6-bound-2104, TM R3.4).
 func (m *Manager) releaseUnbound() {

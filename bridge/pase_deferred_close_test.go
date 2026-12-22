@@ -136,10 +136,10 @@ func (r *deferredRevokeRig) assertOpenAndQuiet(t *testing.T, when string) {
 // RevokeCommissioning's response is acknowledged or its retransmissions
 // are spent; revoked over CASE while the PASE session waits for an
 // acknowledgement, after that acknowledgement. Mirrors matter.js
-// packages/protocol/src/session/Session.ts:304-320 at db91886c
-// (initiateClose), packages/protocol/src/session/NodeSession.ts:438-462 at db91886c
+// packages/protocol/src/session/Session.ts:304-320 at effbe2151
+// (initiateClose), packages/protocol/src/session/NodeSession.ts:438-462 at effbe2151
 // (deferredClose, the close when the last exchange closes) and
-// packages/protocol/src/protocol/MessageExchange.ts:1187-1216 at db91886c
+// packages/protocol/src/protocol/MessageExchange.ts:1187-1216 at effbe2151
 // (an exchange whose message is unacknowledged closes on the ack, :549-558,
 // or on the spent budget, :995-1006). No matter.js it( covers the
 // deferral (AdministratorCommissioningServerTest.ts has none).
@@ -174,7 +174,7 @@ func TestRevokeClosesThePASESessionWhenItIsIdle(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			// A connection carries no MRP (matter.js
-			// MessageExchange.ts:1182-1190 at db91886c): the exchange closes
+			// MessageExchange.ts:1182-1190 at effbe2151): the exchange closes
 			// with the response, and the session with it.
 			r := newDeferredRevokeRig(t)
 			r.revokeOverPASE(t, false)
@@ -216,7 +216,7 @@ func TestRevokeClosesThePASESessionWhenItIsIdle(t *testing.T) {
 			// its close was deferred; that rollback closes the PASE session it
 			// finds, and a closing one it does not find (matter.js
 			// packages/protocol/src/session/SessionManager.ts:660-664 at
-			// db91886c, getPaseSession skips a closing session).
+			// effbe2151, getPaseSession skips a closing session).
 			r := newDeferredRevokeRig(t)
 			r.revokeOverPASE(t, true)
 			r.dev.br.failSafeSessionsClosed(context.Background())
@@ -281,7 +281,7 @@ func TestRevokeClosesThePASESessionWhenItIsIdle(t *testing.T) {
 // is dropped: no ack, no reply, the commissioning channel's implicit
 // Administer serves nothing more; a duplicate of a message handled before
 // is still acknowledged. Mirrors matter.js
-// packages/protocol/src/protocol/ExchangeManager.ts:433-438 at db91886c.
+// packages/protocol/src/protocol/ExchangeManager.ts:433-438 at effbe2151.
 func TestClosingPASESessionTakesNoNewExchange(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -326,7 +326,7 @@ func TestClosingPASESessionTakesNoNewExchange(t *testing.T) {
 // survives it, and the host's PaseSessionCloser runs at the revoke, not
 // at the deferred close. matter.js closes the one session getPaseSession()
 // returned (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:143-147
-// at db91886c; packages/protocol/src/session/SessionManager.ts:660-664).
+// at effbe2151; packages/protocol/src/session/SessionManager.ts:660-664).
 func TestRevokeDeferredCloseClosesOnlyTheNamedSession(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -415,7 +415,7 @@ func TestStopEndsDeferredPASECloses(t *testing.T) {
 // CommissioningComplete named it) is closing; a revoke in between does not
 // mark it for a graceful close of its own, as matter.js's initiateClose
 // returns on a closing session
-// (packages/protocol/src/session/Session.ts:305-307 at db91886c).
+// (packages/protocol/src/session/Session.ts:305-307 at effbe2151).
 func TestRevokeLeavesAForceClosingPASESessionAlone(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

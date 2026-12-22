@@ -19,7 +19,7 @@ import (
 
 // MaxOperationalCertDERBytes caps a Matter operational certificate in its
 // X.509 DER form — §6.1.3; matter.js MAX_DER_CERTIFICATE_SIZE
-// (packages/protocol/src/certificate/kinds/common.ts:13 at db91886c),
+// (packages/protocol/src/certificate/kinds/common.ts:13 at effbe2151),
 // checked before a DER certificate is parsed
 // (Certificate.ts:672-677 parseAsn1Certificate).
 const MaxOperationalCertDERBytes = 600
@@ -27,7 +27,7 @@ const MaxOperationalCertDERBytes = 600
 // DecodeDER parses an X.509 DER operational certificate (RCAC, ICAC or
 // NOC, as a PKI outside Matter issues them) into the [Certificate] its
 // Matter TLV form carries — Rcac/Icac/Noc.fromAsn1 (Certificate.ts:667-837
-// parseAsn1Certificate at db91886c): the DER is refused over 600 bytes
+// parseAsn1Certificate at effbe2151): the DER is refused over 600 bytes
 // before parsing (:672-677), the signature algorithm must be the same
 // inside and outside the TBSCertificate (RFC 5280 §4.1.1.2, :717-720), the
 // DN attributes come back in their arrival order with the Matter ids
@@ -127,7 +127,7 @@ func DecodeDER(der []byte) (*Certificate, error) {
 // derVersion checks the TBSCertificate's version [0]: its first element an
 // INTEGER with content; the value itself is not refused. Mirrors matter.js
 // packages/protocol/src/certificate/kinds/Certificate.ts:698-706 and
-// derUnsignedInteger (:399-406) at db91886c (review II, R2-P6-par-3208).
+// derUnsignedInteger (:399-406) at effbe2151 (review II, R2-P6-par-3208).
 func derVersion(field asn1.RawValue) error {
 	version, err := derChildren(field.Bytes)
 	if err != nil || len(version) == 0 || version[0].Class != asn1.ClassUniversal || version[0].Tag != asn1.TagInteger || version[0].IsCompound {
@@ -140,7 +140,7 @@ func derVersion(field asn1.RawValue) error {
 }
 
 // EncodeDER is c as a signed X.509 DER certificate — asSignedDer
-// (Certificate.ts:174-182 at db91886c): the TBSCertificate rebuilt from
+// (Certificate.ts:174-182 at effbe2151): the TBSCertificate rebuilt from
 // the fields ([TBSToDER] without a kept TBSDER, the TLV serial verbatim,
 // BD-Matter-CertSerialIsDERIntegerContent), the ecdsa-with-SHA256
 // algorithm and the signature as a DER ECDSA-Sig-Value; refused over 600
@@ -269,7 +269,7 @@ func derDN(name asn1.RawValue) (DistinguishedName, error) {
 // a Matter attribute.
 //
 // The hex is read as parseMatterRdnHex reads it (Certificate.ts:242-249 at
-// db91886c): exactly 16 uppercase hex digits for a 64-bit id (:331-339,
+// effbe2151): exactly 16 uppercase hex digits for a 64-bit id (:331-339,
 // octets 8), exactly 8 for a CAT (:354-358, octets 4), which must also be
 // a valid CASE Authenticated Tag (CaseAuthenticatedTag.isValid: a version
 // other than 0).
@@ -350,7 +350,7 @@ func standardDNTag(oid asn1.ObjectIdentifier, asn1Tag int) (uint8, bool) {
 }
 
 // derDate reads a UTCTime or GeneralizedTime as Matter epoch seconds —
-// parseDate (Certificate.ts:559-596): the non-well-defined date
+// parseDate (Certificate.ts:601-638): the non-well-defined date
 // 99991231235959Z is 0.
 func derDate(v asn1.RawValue) (uint64, error) {
 	var t time.Time
@@ -366,7 +366,7 @@ func derDate(v asn1.RawValue) (uint64, error) {
 		return 0, fmt.Errorf("%w: date %v before the Matter epoch", ErrMalformed, t)
 	}
 	// The TLV form carries notBefore/notAfter as TlvUInt32
-	// (operational.ts:138-139 at db91886c).
+	// (operational.ts:138-139 at effbe2151).
 	if secs > math.MaxUint32 {
 		return 0, fmt.Errorf("%w: date %v exceeds 32 bits of Matter epoch seconds", ErrMalformed, t)
 	}
@@ -457,7 +457,7 @@ func derExtensions(ctx asn1.RawValue) (CertificateExtensions, error) {
 		}
 		ext.Order = append(ext.Order, tag)
 	}
-	// REQUIRED_EXTENSIONS (Certificate.ts:397-401): basicConstraints,
+	// REQUIRED_EXTENSIONS (Certificate.ts:384-388): basicConstraints,
 	// keyUsage, subjectKeyIdentifier and authorityKeyIdentifier, for every
 	// operational kind (Rcac/Icac/Noc.fromAsn1 pass the default).
 	if !ext.HasBasicConstraints || !ext.HasKeyUsage || !ext.HasSubjectKeyID || !ext.HasAuthorityKeyID {
@@ -479,10 +479,10 @@ func derExtension(ext *CertificateExtensions, tag uint8, value []byte) error {
 		ext.HasBasicConstraints, ext.BasicConstraintsIsCA = true, bc.IsCA
 		// The pathLenConstraint is an element only when it is an INTEGER,
 		// read as its content bytes taken unsigned (derUnsignedInteger,
-		// Certificate.ts:400-406, called at :505-509 at db91886c): a
+		// Certificate.ts:400-406, called at :505-509 at effbe2151): a
 		// negative INTEGER is its two's-complement bytes, never absent.
 		// The TLV form carries pathLen as TlvUInt8 (operational.ts:42 at
-		// db91886c); a wider one is refused, not cut to its low byte.
+		// effbe2151); a wider one is refused, not cut to its low byte.
 		if len(bc.PathLen.FullBytes) > 0 && bc.PathLen.Class == asn1.ClassUniversal && bc.PathLen.Tag == asn1.TagInteger {
 			if len(bc.PathLen.Bytes) == 0 {
 				return fmt.Errorf("%w: basic-constraints: pathLenConstraint is an INTEGER without content", ErrMalformed)
@@ -553,7 +553,7 @@ func derExtension(ext *CertificateExtensions, tag uint8, value []byte) error {
 // derECDSASignature reads the certificate's signature BIT STRING, a DER
 // ECDSA-Sig-Value, as the 64-byte r‖s the TLV carries.
 //
-// Mirrors matter.js EcdsaSignature (EcdsaSignature.ts:28-29 at db91886c):
+// Mirrors matter.js EcdsaSignature (EcdsaSignature.ts:28-29 at effbe2151):
 // r and s each through DerCodec.decodeBigUint(…, 32) (DerCodec.ts:288-318),
 // which takes the INTEGER's content bytes as they are — 32 of them, 33 with
 // a leading zero, fewer padded to 32 — and refuses anything wider ("Encoded
@@ -580,7 +580,7 @@ func derECDSASignature(v asn1.RawValue) ([]byte, error) {
 }
 
 // derSignatureInteger is DerCodec.decodeBigUint(value, 32) (DerCodec.ts:
-// 288-318 at db91886c) for one ECDSA-Sig-Value component.
+// 288-318 at effbe2151) for one ECDSA-Sig-Value component.
 func derSignatureInteger(v asn1.RawValue, name string) ([]byte, error) {
 	if v.Class != asn1.ClassUniversal || v.Tag != asn1.TagInteger || v.IsCompound {
 		return nil, fmt.Errorf("%w: signature is not an ECDSA-Sig-Value: %s is not an INTEGER", ErrMalformed, name)

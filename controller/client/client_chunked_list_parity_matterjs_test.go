@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientChunkedListTest.ts at
-// 862ad75f: the controller reassembles a list attribute the device chunks
+// effbe2151: the controller reassembles a list attribute the device chunks
 // across report messages — 50 channels of a Channel server's ChannelList
 // on the light — through the default subscription and through a read.
 package client_test

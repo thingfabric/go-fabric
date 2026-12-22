@@ -389,7 +389,7 @@ func unsecuredEntryInterval(b *Bridge, key HandshakeKey) (time.Duration, bool) {
 // the Sigma3 wait less the interval the last retransmission waited — and a
 // Sigma3 inside it still completes the handshake; at its end the
 // handshake ends, no report sent (matter.js MessageExchange.ts:965-992 at
-// db91886c, the #692 fact note's event A). Acceptance check 6.
+// effbe2151, the #692 fact note's event A). Acceptance check 6.
 func TestCASESigma2GiveUpWaitsTheFinalWait(t *testing.T) {
 	t.Parallel()
 	givenUp := func(t *testing.T) (*completedCase, *clocktest.Fake, time.Time) {

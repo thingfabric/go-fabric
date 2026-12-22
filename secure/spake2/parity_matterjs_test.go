@@ -8,11 +8,11 @@
 // output to the matter.js HEAD reference values.
 //
 // Test-vector provenance:
-//   - ietf_draft01_*   — Spake2pTest.ts:14-62 at db91886c (IETF draft-bar-cfrg-spake2plus-01)
-//   - pase_*           — PasePairingTest.ts:205-315 at db91886c ("test fix
+//   - ietf_draft01_*   — Spake2pTest.ts:14-62 at effbe2151 (IETF draft-bar-cfrg-spake2plus-01)
+//   - pase_*           — PasePairingTest.ts:205-315 at effbe2151 ("test fix
 //     for elliptic library failure" :206-261, "do special successful pase
 //     process" :263-314)
-//   - TestPasePairingSpake2Process — PasePairingTest.ts:263-315 at db91886c
+//   - TestPasePairingSpake2Process — PasePairingTest.ts:263-315 at effbe2151
 //     ("do special successful pase process"), inline
 //
 // If any assertion fails that is a REAL drift against matter.js — stop,

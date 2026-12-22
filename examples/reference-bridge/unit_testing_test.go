@@ -167,7 +167,7 @@ func TestUnitTestingServesWhatTheGoTHWrites(t *testing.T) {
 // TestUnitTestingServesEveryAttributeFromTheStart: a wildcard read of the
 // cluster on endpoint 1 returns all four attributes before any write, each
 // at matter.js's initial value (unit-testing-cluster.ts:91-106 at
-// db91886c), and a subscription to floatSingle is established — chip's
+// effbe2151), and a subscription to floatSingle is established — chip's
 // TC-IDM-10.1 reads every attribute AttributeList names, and TC-IDM-4.1
 // step 7 subscribes to floatSingle (PR #562's chiptool.yml: both absent,
 // the subscribe refused InvalidAction).
@@ -210,7 +210,7 @@ func TestUnitTestingServesEveryAttributeFromTheStart(t *testing.T) {
 // with the definition's entry type, as matter.js decodes it with the
 // list's elementSchema
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:446-460 at
-// db91886c); before, the daemon answered every ADD CONSTRAINT_ERROR.
+// effbe2151); before, the daemon answered every ADD CONSTRAINT_ERROR.
 func TestUnitTestingListAppend(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})

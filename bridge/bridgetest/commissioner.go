@@ -46,7 +46,7 @@ const (
 	DefaultAdminVendorID datatype.VendorID = 0xFFF1
 
 	// DefaultFailSafeSeconds is chip's kDefaultFailsafeTimeout
-	// (connectedhomeip src/controller/CommissioningDelegate.h:208).
+	// (connectedhomeip src/controller/CommissioningDelegate.h:214).
 	DefaultFailSafeSeconds uint16 = 60
 
 	// defaultTimeout bounds an Accept or a NextReport whose context
@@ -89,7 +89,7 @@ type Options struct {
 	CAT []uint32
 	// DeviceCAT are the CASE Authenticated Tags the commissioner puts into
 	// the device's NOC (matter.js CaseSessionCatsTest.ts "with CATs in the
-	// device NOC" at db91886c); nil for none, the usual device.
+	// device NOC" at effbe2151); nil for none, the usual device.
 	DeviceCAT []uint32
 	// AdminSubject has no effect: AddNOC's CaseAdminSubject is
 	// ControllerNodeID, the fabric's root node id, as matter.js's

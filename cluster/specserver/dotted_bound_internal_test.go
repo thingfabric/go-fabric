@@ -11,7 +11,7 @@ import (
 )
 
 // TestDottedReference: the qualified name a "." tree of references spells
-// (DotQualifiedConstraintTest.ts at 862ad75f), nothing for any other tree.
+// (DotQualifiedConstraintTest.ts at effbe2151), nothing for any other tree.
 func TestDottedReference(t *testing.T) {
 	t.Parallel()
 	for expr, want := range map[string]string{

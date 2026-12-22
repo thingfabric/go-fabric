@@ -15,7 +15,7 @@ import (
 )
 
 // The node's settings — matter.js NetworkClient.State's persisted fields
-// (behavior/system/network/NetworkClient.ts:497-538 at db91886c, all
+// (behavior/system/network/NetworkClient.ts:497-538 at effbe2151, all
 // quality N) — are the node's entry [entrySettings], one field each: the
 // place of matter.js's "network" behaviour context in ClientNodeStores.
 const (
@@ -26,7 +26,7 @@ const (
 	// settingCacheFabricFiltered is the cache's recorded fabric filter —
 	// ClientNodeStore's "fabricFiltered" key of its cache context
 	// (packages/node/src/storage/client/ClientNodeStore.ts:17, :88-97 at
-	// db91886c). It is written on its own ([Node.adoptFabricFilter]),
+	// effbe2151). It is written on its own ([Node.adoptFabricFilter]),
 	// never with the other settings.
 	settingCacheFabricFiltered uint32 = 4
 )

@@ -20,8 +20,8 @@ type scenesRef struct{ sc onoff.Scenes }
 // endpoint layer calls it with the endpoint's ScenesManagement where it
 // mounts one, as it does for the OnOff and ColorControl servers. matter.js
 // LevelControlServer reaches ScenesManagementServer through its agent
-// (packages/node/src/behaviors/level-control/LevelControlServer.ts:145,
-// :760-763 at db91886c).
+// (packages/node/src/behaviors/level-control/LevelControlServer.ts:148,
+// :883-886 at effbe2151).
 func (s *Server) SetScenes(sc onoff.Scenes) {
 	if sc == nil {
 		s.scenes.Store(nil)
@@ -44,7 +44,7 @@ func (s *Server) SetScenes(sc onoff.Scenes) {
 func (s *Server) MatterInvalidatesScenes() bool { return s.scenes.Load() != nil }
 
 // invalidateScenes is matter.js #invalidateScenes
-// (LevelControlServer.ts:760-763 at db91886c):
+// (LevelControlServer.ts:883-886 at effbe2151):
 // ScenesManagementServer.makeAllFabricSceneInfoEntriesInvalid, when the
 // endpoint has a ScenesManagement.
 func (s *Server) invalidateScenes() {

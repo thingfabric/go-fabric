@@ -108,7 +108,7 @@ func TestUnsolicitedMessageWithoutAckIsDropped(t *testing.T) {
 
 // TestSendWaitsForAckAndPiggybacksOwedAck: Send returns once the peer
 // acknowledged; the acknowledgement owed for a received message rides on
-// the next send (MessageExchange.ts:725-730 at db91886c) and no standalone
+// the next send (MessageExchange.ts:725-730 at effbe2151) and no standalone
 // ack goes out.
 func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 	t.Parallel()
@@ -242,7 +242,7 @@ func TestSecondReliableMessageAcksTheFirstAtOnce(t *testing.T) {
 }
 
 // TestStatusReportTravelsOnSecureChannel: a StatusReport sent on an IM
-// exchange carries protocol 0 (MessageExchange.ts:662-665).
+// exchange carries protocol 0 (MessageExchange.ts:708-711).
 func TestStatusReportTravelsOnSecureChannel(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -404,7 +404,7 @@ func TestSendContextCancelled(t *testing.T) {
 }
 
 // TestNextTimeoutIsMaxPeerResponseTime: Next waits MaxPeerResponseTime of
-// our own intervals plus the processing time (MessageExchange.ts:834-860)
+// our own intervals plus the processing time (MessageExchange.ts:894-920)
 // and then fails with PeerMessageMissingError.
 // armedSince waits until a timer of want was started on clock after the
 // first before timers, failing with every duration started since.
@@ -704,7 +704,7 @@ func TestPeerLostHook(t *testing.T) {
 // TestCloseSessionSendsCloseSession: a secure session is closed with an
 // unacknowledged StatusReport (Success, CloseSession) on a fresh exchange
 // (ExchangeManager.ts:790-800, SecureChannelMessenger.ts:199-204 at
-// db91886c), its
+// effbe2151), its
 // exchanges end with ErrSessionClosed and it leaves the table.
 func TestCloseSessionSendsCloseSession(t *testing.T) {
 	t.Parallel()

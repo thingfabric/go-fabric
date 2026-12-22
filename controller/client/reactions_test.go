@@ -146,7 +146,7 @@ func TestReactionsOfReportBeforeSubscriptionHeldLate(t *testing.T) {
 
 // TestLeaveLatchNeedsLiveReport: a decommission's leave latch counts a
 // Leave only when the subscription was active when its report arrived
-// (CommissioningClient.ts:430-436 at db91886c, whose listener runs inside
+// (CommissioningClient.ts:430-436 at effbe2151, whose listener runs inside
 // the report's awaited emit) — a Leave of a report from before the
 // subscription does not confirm the removal, although the subscription is
 // active when the listener runs.

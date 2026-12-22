@@ -14,7 +14,7 @@ import (
 )
 
 // Parity with matter.js packages/node/test/endpoint/validation/
-// DeviceTypeConformanceTest.ts at 862ad75f, the node-level twin of the
+// DeviceTypeConformanceTest.ts at effbe2151, the node-level twin of the
 // model-level port in devicetype_parity_matterjs_test.go: the same
 // endpoints matter.js adds to a MockServerNode, as fake endpoints judged in
 // the snapshot's model (standardTree, light, nodeTree) or in the stand-in

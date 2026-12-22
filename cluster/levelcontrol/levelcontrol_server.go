@@ -238,8 +238,8 @@ type PortConfig struct {
 	// optional, so every subset conforms; zero selects none, as for a
 	// [HeldConfig] — matter.js's LevelControlServer drops the features
 	// its base enables and leaves the selection to its consumer
-	// (packages/node/src/behaviors/level-control/LevelControlServer.ts:864-865
-	// at db91886c, `LevelControlBaseServer.with()`).
+	// (packages/node/src/behaviors/level-control/LevelControlServer.ts:990-991
+	// at effbe2151, `LevelControlBaseServer.with()`).
 	// [lvldef.FeatureFrequency] is not served ([ErrFeatures]). LT is the lighting surface: MinLevel 1,
 	// RemainingTime, StartUpCurrentLevel and the CoupleColorTempToLevel
 	// option (level-control.element.ts:25, :33, :68-71, :127-130). A light
@@ -635,7 +635,7 @@ func (s *Server) writeChanged(ctx context.Context, attrID datatype.AttributeID, 
 		held := equalLevel(s.startUp, next)
 		s.mu.Unlock()
 		// A write of the value in effect changes nothing and leaves the
-		// DataVersion (Datasource.ts:1672-1673, :1692-1696 at db91886c
+		// DataVersion (Datasource.ts:1672-1673, :1692-1696 at effbe2151
 		// #noteIfChanged).
 		if held {
 			return false, nil

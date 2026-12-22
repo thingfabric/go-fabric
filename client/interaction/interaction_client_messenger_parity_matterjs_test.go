@@ -119,7 +119,7 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg})
 		// One DataVersionFilter, which fits (InteractionClientMessengerTest.ts:236
-		// at db91886c).
+		// at effbe2151).
 		filter := im.DataVersionFilter{Endpoint: 1, Cluster: 0, DataVersion: 1}
 		done := subscribeAsync(c, interaction.SubscribeRequest{
 			Attributes:         []im.ConcreteAttributePath{{}},
@@ -173,7 +173,7 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 		// The shortening itself is im's
 		// TestMessengerParity_SubscribeRequestWithManyDataVersionFilters;
 		// this case holds allDataVersionFiltersSent false (:282-283 at
-		// db91886c) through the compact-priming estimate.
+		// effbe2151) through the compact-priming estimate.
 		s := newScripted(t)
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg})
@@ -258,7 +258,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 
 	t.Run("leaves false flags out of the encoded write when forced", func(t *testing.T) {
 		t.Parallel()
-		// InteractionClientMessengerTest.ts:602-610 at db91886c (#5069):
+		// InteractionClientMessengerTest.ts:602-610 at effbe2151 (#5069):
 		// with omitFalseFlags the WriteRequest carries neither flag.
 		s := newScripted(t)
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})

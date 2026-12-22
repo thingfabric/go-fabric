@@ -13,7 +13,7 @@ import (
 )
 
 // EventRecord is one persisted event entry.
-// Mirrors matter.js packages/protocol/src/events/Occurrence.ts at db91886c
+// Mirrors matter.js packages/protocol/src/events/Occurrence.ts at effbe2151
 // (Occurrence, NumberedOccurrence; review II, R2-P6-doc-0703).
 //
 // EpochMS is milliseconds since the Unix epoch (Matter §10.6.6.1
@@ -127,7 +127,7 @@ func (c bufferConfig) normalized() bufferConfig {
 // numbering continues after a reboot instead of restarting.
 //
 // Mirrors matter.js packages/protocol/src/events/OccurrenceManager.ts at
-// db91886c (OccurrenceManager, over BaseEventStore.ts for the numbering;
+// effbe2151 (OccurrenceManager, over BaseEventStore.ts for the numbering;
 // review II, R2-P6-doc-0703).
 type EventLog struct {
 	// ceilingMu serialises the persistence of a new counter ceiling

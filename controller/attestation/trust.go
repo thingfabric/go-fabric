@@ -64,7 +64,7 @@ func ParseTrustMode(s string) (TrustMode, error) {
 // out unless asked for mirrors matter.js, whose acceptsTestCertificates is
 // false unless an option sets it
 // (packages/protocol/src/dcl/DclCertificateService.ts:433-435 at
-// db91886c); that an unknown mode is an error is this module's, as
+// effbe2151); that an unknown mode is an error is this module's, as
 // matter.js has booleans there.
 func Trust(mode TrustMode, snapshot, online PAAStore) (PAAStore, error) {
 	var l Layered

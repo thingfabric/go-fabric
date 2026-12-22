@@ -27,7 +27,7 @@ import (
 
 // The network steps of the flow (steps 16 and 17). Mirrors matter.js
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:1638-2071 at
-// db91886c with its helpers (:941-1134, #scanNetworks :2072-2104) and
+// effbe2151 with its helpers (:941-1134, #scanNetworks :2072-2104) and
 // constants (:308, :326-327).
 
 // WiFiNetwork are the credentials of the Wi-Fi network the device is to
@@ -84,7 +84,7 @@ const meshCopNetworkName = 3
 // threadNetworkNameOf is the Network Name of a Thread operational
 // dataset, the whole dataset decoded as OperationalDataset.decode does
 // (thread.DecodeDataset; OperationalDataset.ts:53-69 at
-// db91886c): a stream that does not walk and a known TLV of the wrong
+// effbe2151): a stream that does not walk and a known TLV of the wrong
 // size both fail, and resolveThreadNetworkName then keeps the supplied
 // name (ControllerCommissioningFlow.ts:284-291). ok is false without a
 // Network Name TLV.
@@ -120,7 +120,7 @@ func resolveThreadNetworkName(t *ThreadNetwork, log *slog.Logger) (string, error
 // decodeNetworks decodes a reported Networks attribute value by its shape;
 // its constraints are not checked. matter.js decodes an attribute of a
 // data report with decodeAttributeValueWithSchema
-// (packages/protocol/src/action/client/InputChunk.ts:299-303 at db91886c),
+// (packages/protocol/src/action/client/InputChunk.ts:308-312 at effbe2151),
 // which hands the value to the schema's decodeTlv
 // (packages/protocol/src/interaction/AttributeDataDecoder.ts:333-335), and
 // decodeTlv does not validate (packages/types/src/tlv/TlvSchema.ts:64-66):
@@ -130,7 +130,7 @@ func resolveThreadNetworkName(t *ThreadNetwork, log *slog.Logger) (string, error
 // A chip Linux app that finds no Ethernet interface reports one connected
 // entry with an empty NetworkID (connectedhomeip
 // src/platform/Linux/NetworkCommissioningEthernetDriver.cpp:39-46,
-// NetworkCommissioningDriver.h:210-232 at 6170af84), which the generated
+// Linux/NetworkCommissioningDriver.h:218-240 at 043d5633), which the generated
 // NetworkInfoStruct decoder, holding NetworkID to 1..32 bytes, refused.
 func decodeNetworks(n spec.Node) ([]netcomm.NetworkInfoStruct, error) {
 	networksType := spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: netcomm.NetworkInfoStructDef}}}
@@ -717,7 +717,7 @@ func (f *flow) withChannelDropFallbackConnect(action func() (netcomm.ConnectNetw
 // wait; and the timer that ends on its own — the cumulative limit, a closed session, a failed re-arm —
 // says why on lapsed, once. matter.js sends each periodic re-arm with the
 // caller's abort signal (#requestAbort, ControllerCommissioningFlow.ts:971
-// → :892 → :544 at db91886c); a re-arm here runs on the interval's own
+// → :892 → :544 at effbe2151); a re-arm here runs on the interval's own
 // context, so one can still leave between the caller's cancel and the
 // step's return, but never behind the expiry, which cancels and awaits it
 // first (awaitArmInterval).
@@ -752,7 +752,7 @@ func (f *flow) currentArmInterval() *armInterval {
 // it with a re-arm that may be in flight, nil for none: matter.js
 // #expireFailsafe stopping #armFailsafeInterval
 // (packages/protocol/src/peer/ControllerCommissioningFlow.ts:1154-1155 at
-// db91886c). The caller awaits the re-arm (awaitArmInterval) or cancels
+// effbe2151). The caller awaits the re-arm (awaitArmInterval) or cancels
 // it (cancelArmInterval).
 func (f *flow) detachArmInterval() *armInterval {
 	f.mu.Lock()
@@ -767,7 +767,7 @@ func (f *flow) detachArmInterval() *armInterval {
 }
 
 // awaitArmInterval awaits a re-arm of ai in flight without cancelling it,
-// bounded by ctx — `await this.#periodicArm` (:1163 at db91886c), so the
+// bounded by ctx — `await this.#periodicArm` (:1163 at effbe2151), so the
 // re-arm cannot arm the fail-safe again behind the expiry. ctx ending
 // cancels it.
 func awaitArmInterval(ctx context.Context, ai *armInterval) {

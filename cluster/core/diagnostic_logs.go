@@ -33,7 +33,7 @@ import (
 // what matter.js does not model (ADR 0021). The server is a port of
 // connectedhomeip src/app/clusters/diagnostic-logs-server/
 // DiagnosticLogsCluster.cpp and BDXDiagnosticLogsProvider.cpp at the
-// harness pin 6170af84 (DLC and BDLP below), its statuses and limits line
+// harness pin 043d5633 (DLC and BDLP below), its statuses and limits line
 // by line. The log content comes from a [LogCollector] — chip's
 // DiagnosticLogsProviderDelegate — or from a [LogProvider], which hands
 // the whole log over as one byte slice.
@@ -139,7 +139,7 @@ const (
 
 	// MatterDiagnosticLogsInlineCap is the largest LogContent a response
 	// carries: chip's kMaxLogContentSize (src/protocols/bdx/
-	// DiagnosticLogs.h:29-30, 1024), the field's `octstr<= 1024` (Matter
+	// bdx/DiagnosticLogs.h:29-30, 1024), the field's `octstr<= 1024` (Matter
 	// §11.11.7.2).
 	MatterDiagnosticLogsInlineCap = 1024
 
@@ -157,14 +157,14 @@ const (
 	logTransferTimeout = 5 * time.Minute
 )
 
-// IntentEnum values (Matter §11.11.5.1).
+// IntentEnum values (Matter §11.11.4.1).
 const (
 	IntentEndUserSupport = uint8(diaglogsdef.IntentEndUserSupport)
 	IntentNetworkDiag    = uint8(diaglogsdef.IntentNetworkDiag)
 	IntentCrashLogs      = uint8(diaglogsdef.IntentCrashLogs)
 )
 
-// StatusEnum values (Matter §11.11.5.2).
+// StatusEnum values (Matter §11.11.4.2).
 const (
 	LogStatusSuccess   = uint8(diaglogsdef.StatusSuccess)
 	LogStatusExhausted = uint8(diaglogsdef.StatusExhausted)
@@ -173,7 +173,7 @@ const (
 	LogStatusDenied    = uint8(diaglogsdef.StatusDenied)
 )
 
-// RetrieveLogsResponse mirrors the response shape (Matter §11.11.7.2).
+// RetrieveLogsResponse mirrors the response shape (Matter §11.11.5.2).
 type RetrieveLogsResponse struct {
 	Status     uint8
 	LogContent []byte

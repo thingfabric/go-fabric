@@ -448,7 +448,7 @@ func TestCommissioningWindow_PaseSessionCloser_ErrorDoesNotAbortRevoke(t *testin
 
 // TestCommissioningWindow_IsBasicWindow_StatusBasic verifies that a
 // window opened with IsBasicWindow=true returns CommissioningWindowStatusBasicWindowOpen (2).
-// Mirrors matter.js AdministratorCommissioningServer.ts:126, :202 at db91886c.
+// Mirrors matter.js AdministratorCommissioningServer.ts:126, :202 at effbe2151.
 func TestCommissioningWindow_IsBasicWindow_StatusBasic(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
@@ -466,7 +466,7 @@ func TestCommissioningWindow_IsBasicWindow_StatusBasic(t *testing.T) {
 
 // TestCommissioningWindow_IsBasicWindowFalse_StatusEnhanced verifies that
 // a window opened with IsBasicWindow=false returns CommissioningWindowStatusEnhancedWindowOpen (1).
-// Mirrors matter.js AdministratorCommissioningServer.ts:108-112, :202 at db91886c.
+// Mirrors matter.js AdministratorCommissioningServer.ts:108-112, :202 at effbe2151.
 func TestCommissioningWindow_IsBasicWindowFalse_StatusEnhanced(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()

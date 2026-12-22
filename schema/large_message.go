@@ -11,7 +11,7 @@ import "thingfabric.dev/go-fabric/datatype"
 // :259) may carry a payload larger than one UDP datagram, so its invoke needs
 // a transport that carries large messages. matter.js's client reads it from
 // the request command's schema
-// (../matter.js/packages/protocol/src/action/client/ClientInteraction.ts:111-127
+// (../matter.js/packages/protocol/src/action/client/ClientInteraction.ts:130-146
 // inferLargeMessage) and sends the invoke as a large-message request when
 // the caller did not decide (:716-719).
 //

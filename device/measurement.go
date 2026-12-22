@@ -44,7 +44,7 @@ import (
 // typed server; this is the form for a host whose sensors are classified
 // data. It is the Go form of a matter.js host setting a measurement
 // behavior's state from its own reading, which the behavior's Datasource
-// then reports (packages/node/src/behavior/state/managed/Datasource.ts:268-270,
+// then reports (packages/node/src/behavior/state/managed/Datasource.ts:369-371,
 // the Options.onChange callback invoked when properties change).
 func Measurement(src contract.MeasurementSource) Declaration {
 	return deviceOption(func(s *settings) {

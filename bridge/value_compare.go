@@ -22,7 +22,7 @@ import (
 // when the committed value is neither identical to the old one nor
 // isDeepEqual to it
 // (packages/node/src/behavior/state/managed/Datasource.ts:1692-1697 at
-// db91886c). isDeepEqual compares content, not identity, so a fresh object
+// effbe2151). isDeepEqual compares content, not identity, so a fresh object
 // of equal content is no change
 // (packages/general/src/util/DeepEqual.ts:23-89 at db91886c). The Go value
 // is compared in its wire form, the TLV element the bridge writes for it:

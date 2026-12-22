@@ -603,7 +603,7 @@ func TestChunkReportData_MixedReports_Splits(t *testing.T) {
 }
 
 // bigPartsList returns a Descriptor.PartsList-shaped AttributeReport
-// (Matter §9.5.6.3) whose encoded []uint16 list alone exceeds
+// (Matter §9.5.6.4) whose encoded []uint16 list alone exceeds
 // reportChunkHardCap — the shape the finding names: a bridge with
 // enough endpoints that a single AttributeReport can never fit any
 // datagram, oversized or not.
@@ -979,7 +979,7 @@ func TestDefaultAttrWriter_AccessControlExtensionStruct_PopulatedList(t *testing
 // entry cannot fit any message is answered with one status on the
 // attribute's path — no REPLACE-ALL head, no status on a list-item path,
 // which connectedhomeip's Python controller aborts on
-// (matter/clusters/attribute.cpp:110-116 at 6170af84, TC-TLSCERT-2.9).
+// (matter/clusters/attribute.cpp:110-116 at 043d5633, TC-TLSCERT-2.9).
 func TestChunkReportData_OversizedListEntryFailsTheAttribute(t *testing.T) {
 	t.Parallel()
 	small := []byte("small")

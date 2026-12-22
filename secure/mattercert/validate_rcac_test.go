@@ -226,7 +226,7 @@ func TestValidateRCAC_Valid(t *testing.T) {
 // TestValidateRCAC_CRLSignAbsent verifies that an RCAC with keyCertSign
 // but without cRLSign is accepted. chip does NOT require cRLSign;
 // go-fabric must not reject it.
-// Mirrors chip CHIPCert.cpp:1141 — only kKeyCertSign is mandatory.
+// Mirrors chip CHIPCert.cpp:1143 — only kKeyCertSign is mandatory.
 func TestValidateRCAC_CRLSignAbsent(t *testing.T) {
 	t.Parallel()
 	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -244,7 +244,7 @@ func TestValidateRCAC_CRLSignAbsent(t *testing.T) {
 
 // TestValidateRCAC_SKIMismatch verifies that an RCAC where
 // SubjectKeyId != AuthorityKeyId is rejected.
-// Mirrors chip CHIPCert.cpp:1133 mSubjectKeyId.data_equal(mAuthKeyId).
+// Mirrors chip CHIPCert.cpp:1135 mSubjectKeyId.data_equal(mAuthKeyId).
 func TestValidateRCAC_SKIMismatch(t *testing.T) {
 	t.Parallel()
 	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

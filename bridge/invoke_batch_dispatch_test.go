@@ -7,10 +7,10 @@
 //   - a malformed batch invoke (concrete paths in a batch that omit their
 //     CommandRef) is rejected up front with StatusResponse(InvalidAction)
 //     instead of dispatching any command — mirrors matter.js
-//     CommandInvokeResponse.ts:68-99, :196-212 at db91886c
+//     CommandInvokeResponse.ts:68-99, :196-212 at effbe2151
 //     (process/#processConcrete);
 //   - a SuppressResponse invoke sends nothing — mirrors matter.js
-//     InteractionServer.ts:1109-1114 at db91886c (the suppressResponse branch runs
+//     InteractionServer.ts:1114-1119 at effbe2151 (the suppressResponse branch runs
 //     the commands and returns); the case with a CommandDataIB is
 //     TestInteractionProtocolBridgeParityMatterJS.
 //
@@ -147,7 +147,7 @@ func TestDispatchInvokeRequest_BatchMissingCommandRef_RejectsInvalidAction(t *te
 // CommandRef — and asserts the wire reply is a top-level
 // StatusResponse(InvalidAction), proving dispatchInvokeRequest's batch
 // guard rejects an over-sized batch before dispatching any command in
-// it. Mirrors matter.js InteractionServer.ts:1017-1022 at db91886c
+// it. Mirrors matter.js InteractionServer.ts:1022-1027 at effbe2151
 // (`if (invokeRequests.length > this.#maxPathsPerInvoke) throw new
 // StatusResponseError(..., Status.InvalidAction)`).
 func TestDispatchInvokeRequest_BatchExceedsMaxPaths_RejectsInvalidAction(t *testing.T) {

@@ -93,7 +93,7 @@ func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID dat
 // cascade). Before the CloseSession, what the session's subscriptions owe
 // is reported ([subscription.Manager.FlushSession]), bounded by the run's
 // handler context, which Stop cancels. Mirrors matter.js
-// packages/protocol/src/session/NodeSession.ts:398-412
+// packages/protocol/src/session/NodeSession.ts:469-483
 // #scheduleRolloverClose — initiateClose with `closeSubscriptions(true)`,
 // a flush through the session (:406-410, :312-323) — which runs on a
 // timer rather than on the stack of the send that consumed the counter;
@@ -376,7 +376,7 @@ func unicastReplyHeader(requestHdr *message.Header) message.Header {
 		// requestHdr.SessionID carries — peer sent that to address
 		// us) results in chip-tool dropping the reply silently.
 		// No P bit: a unicast message never carries privacy
-		// enhancements. Mirrors matter.js MessageExchange.ts:734
+		// enhancements. Mirrors matter.js MessageExchange.ts:748
 		// (`hasPrivacyEnhancements: false, // Not supported on unicast, as
 		// in the CHIP SDK`); a request that carried the bit was dropped
 		// before it reached here (bridge/privacy.go maybeUnmaskPrivacy, as
@@ -818,7 +818,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		// RemoveFabric ~5 s after Subscribe-Initial.
 		mattercore.NetworkInterfaceList(x).EncodeTLV(enc, tag)
 	case []mattercore.FabricDescriptorStruct:
-		// OperationalCredentials.Fabrics (Matter §11.18.5.6).
+		// OperationalCredentials.Fabrics (Matter §11.18.5.2).
 		// fabric-sensitive list of struct; each entry:
 		//   [1]   RootPublicKey octet_string<65>
 		//   [2]   VendorID      vendor_id (uint16)
@@ -846,7 +846,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		}
 		_ = enc.EndContainer()
 	case []mattercore.NOCStruct:
-		// OperationalCredentials.NOCs (Matter §11.18.5.7).
+		// OperationalCredentials.NOCs (Matter §11.18.5.1).
 		// fabric-sensitive list of struct:
 		//   [1]   NOC          octet_string
 		//   [2]   ICAC         octet_string (nullable)
@@ -886,7 +886,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		}
 		_ = enc.EndContainer()
 	case []mattercore.GroupInfoMapStruct:
-		// GroupKeyManagement.GroupTable (Matter §11.2.10.5.2).
+		// GroupKeyManagement.GroupTable (Matter §11.2.6.2).
 		// fabric-sensitive list of struct{ GroupId u16, Endpoints
 		// list<u16>, GroupName string (optional: left out when nil, as
 		// matter.js leaves it out for a group without a name), FabricIndex
@@ -910,7 +910,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		}
 		_ = enc.EndContainer()
 	case matterlock.LockOperationEvent:
-		// DoorLock §5.2.10.3 LockOperation. Field tags per matter.js
+		// DoorLock §5.2.11.3 LockOperation. Field tags per matter.js
 		// door-lock-cluster.element.ts:181-195:
 		//   [0] LockOperationType enum8
 		//   [1] OperationSource   enum8
@@ -982,7 +982,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 	case mattercore.GroupcastTestingEvent:
 		encodeGroupcastTestingEvent(enc, tag, x)
 	case mattercore.AccessControlExtensionChangedEvent:
-		// AccessControl §9.10.7.2. Same field tags as
+		// AccessControl §9.10.9.2. Same field tags as
 		// AccessControlEntryChanged above, per matter.js
 		// access-control.element.ts:84-98, but LatestValue is an
 		// AccessControlExtensionStruct ([1] Data octstr, [254]

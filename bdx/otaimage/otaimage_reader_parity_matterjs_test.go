@@ -4,7 +4,7 @@
 package otaimage_test
 
 // A port of matter.js packages/protocol/test/ota/OtaImageReaderTest.ts at
-// 862ad75f: header, file validation (whole-file checksum or payload
+// effbe2151: header, file validation (whole-file checksum or payload
 // digest), payload extraction and refusals. OtaImageReader.header / file /
 // extractPayload are ReadHeader / ValidateFile / ExtractPayload here; a
 // ReadableStream is an io.Reader, calculateFullChecksum: false is

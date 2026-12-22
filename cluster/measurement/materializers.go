@@ -201,7 +201,7 @@ func airQualityServers(class contract.MeasurementClass, build func(f contract.Fl
 // powerSourceServers materialises PowerSource (0x002F). A battery has no
 // endpoint of its own — it rides on the endpoint of the device it
 // powers, and mc.EndpointID names that endpoint. EndpointList (Matter
-// §11.7.6.20) must report it, so the id is stamped here, immediately
+// §11.7.7.32) must report it, so the id is stamped here, immediately
 // after construction: the assembler rebuilds these servers on every
 // dispatch, so a stamp applied further out would not survive.
 //

@@ -215,7 +215,7 @@ func (c *completedCase) expectNoReply(t *testing.T, pendingBefore int, what stri
 // the ones that waited before it. matter.js throws for such a message
 // before it registers its acknowledgement or delivers it
 // (packages/protocol/src/protocol/MessageExchange.ts:534-547, :566-575 at
-// db91886c); review II, phase 7, decisions 276, 277.
+// effbe2151); review II, phase 7, decisions 276, 277.
 func (c *completedCase) expectRefused(t *testing.T, err, want error, pendingBefore int, what string) {
 	t.Helper()
 	if !errors.Is(err, want) {
@@ -419,7 +419,7 @@ func pendingDestsOnUnsecuredExchange(b *Bridge, exchangeID datatype.ExchangeID) 
 // message on the exchange while the report is unacknowledged throws before
 // the retransmission timer is touched; only the matching acknowledgement
 // stops it (packages/protocol/src/protocol/MessageExchange.ts:534-551 at
-// db91886c); a Sigma2_Resume opening an exchange is not taken
+// effbe2151); a Sigma2_Resume opening an exchange is not taken
 // (packages/protocol/src/securechannel/SecureChannelProtocol.ts:132-139).
 func TestSigma3AfterCompletionKeepsTheSuccessReportPending(t *testing.T) {
 	t.Parallel()
@@ -473,7 +473,7 @@ func TestSigma3AfterCompletionKeepsTheSuccessReportPending(t *testing.T) {
 // (review II, R2-P4-rr-sec-04; l1 item 3). In matter.js a message on the
 // handshake's live exchange that does not acknowledge the pending report
 // fails before the retransmission timer is touched
-// (packages/protocol/src/protocol/MessageExchange.ts:534-547 at db91886c),
+// (packages/protocol/src/protocol/MessageExchange.ts:534-547 at effbe2151),
 // and nothing is sent for it: the exchange manager catches the error and
 // logs it (ExchangeManager.ts:429-432, :547-558).
 func TestSigma1ThatBeginsNothingKeepsACompletedHandshake(t *testing.T) {

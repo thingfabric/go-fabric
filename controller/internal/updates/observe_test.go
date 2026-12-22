@@ -92,7 +92,7 @@ func consentTo(t *testing.T, m *Manager, tg softwareupdate.Target) {
 
 // TestObserveAppliedUpdate: an update whose attempt applies and is then
 // applied is reported applying once — a retransmitted apply request
-// reports Applying again (SoftwareUpdateManager.ts:2041-2048 at db91886c)
+// reports Applying again (SoftwareUpdateManager.ts:2057-2064 at effbe2151)
 // — and then done, both with the queued target.
 func TestObserveAppliedUpdate(t *testing.T) {
 	t.Parallel()

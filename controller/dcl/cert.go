@@ -16,7 +16,7 @@ import (
 )
 
 // Kind is the kind of a trust-store entry — DclCertificateService.
-// CertificateKind (DclCertificateService.ts:2089).
+// CertificateKind (DclCertificateService.ts:2206).
 type Kind string
 
 // The kinds.

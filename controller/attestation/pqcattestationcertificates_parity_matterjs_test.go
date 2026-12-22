@@ -26,7 +26,7 @@ import (
 )
 
 // pqcTraditionalPAI is buildChain({ paa: "ECDSA-P256", pai: "ECDSA-P256" })
-// (PqcAttestationCertificatesTest.ts:899-961): a P-256 PAI and the key of
+// (PqcAttestationCertificatesTest.ts:898-960): a P-256 PAI and the key of
 // the PAA that signed it.
 func pqcTraditionalPAI(t *testing.T) ([]byte, *ecdsa.PrivateKey) {
 	t.Helper()
@@ -52,7 +52,7 @@ func pqcRewrite(t *testing.T, der []byte, from, to string, count int) []byte {
 	return out
 }
 
-// pqcResign is ecSignedPai (PqcAttestationCertificatesTest.ts:262-270): the
+// pqcResign is ecSignedPai (PqcAttestationCertificatesTest.ts:265-273): the
 // PAI's TBSCertificate with alter applied to its elements, re-signed with
 // ECDSA SHA-256 by the PAA key as X509.sign does. elements are the TBS
 // children: version, serial, signature, issuer, validity, subject,

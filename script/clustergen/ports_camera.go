@@ -282,7 +282,7 @@ var cameraPorts = map[string]portSet{
 					"CurrentSessions entry counted, the host's included",
 					"(cluster/camera ProviderConfig.MaxSessions; connectedhomeip's",
 					"camera app holds kMaxConcurrentWebRTCSessions, 5,",
-					"webrtc-provider-manager.cpp:39 at 6170af84). A new session over it",
+					"webrtc-provider-manager.cpp:39 at 043d5633). A new session over it",
 					"is refused before a session id is taken and the port is asked:",
 					"ProvideOffer answers RESOURCE_EXHAUSTED; SolicitOffer is answered",
 					"with a session id and DeferredOffer false, the session is not",
@@ -348,7 +348,7 @@ var cameraPorts = map[string]portSet{
 		types: []string{
 			"// OfferArgs is a SolicitOffer or ProvideOffer the server validated",
 			"// (connectedhomeip Delegate::OfferRequestArgs and",
-			"// ProvideOfferRequestArgs, WebRTCTransportProviderCluster.h:50-68):",
+			"// ProvideOfferRequestArgs, WebRTCTransportProviderCluster.h:80-98):",
 			"// the session id the server allocated (or the re-offered session's),",
 			"// the stream usage, the streams after the server's checks and",
 			"// selection (nil: the kind was not requested), the ICE settings, the",

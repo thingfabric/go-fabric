@@ -29,7 +29,7 @@ var (
 
 	// ErrRetransmissionLimit is matter.js RetransmissionLimitReachedError
 	// (packages/protocol/src/protocol/errors.ts:17, deprecated there and thrown by no exchange at
-	// db91886c). It is kept so the handshakes' "do not report an error to
+	// effbe2151). It is kept so the handshakes' "do not report an error to
 	// a peer we cannot reach" rule names the same three classes matter.js
 	// names (PaseClient.ts:101, CaseClient.ts:89).
 	ErrRetransmissionLimit = errors.New("exchange: retransmission limit reached")
@@ -41,11 +41,11 @@ var (
 	ErrFlow = errors.New("exchange: flow error")
 
 	// ErrExchangeClosed is returned by a call on a closed exchange
-	// (MessageExchange.ts:606-608, ClosedError).
+	// (MessageExchange.ts:649-651, ClosedError).
 	ErrExchangeClosed = errors.New("exchange: exchange closed")
 
 	// ErrSessionClosed is returned by a call on a closed session
-	// (matter.js SessionClosedError, protocol/errors.ts:35).
+	// (matter.js SessionClosedError, protocol/errors.ts:49).
 	ErrSessionClosed = errors.New("exchange: session closed")
 
 	// ErrUnexpectedMessage is a reply the exchange did not expect — an
@@ -101,7 +101,7 @@ func (e *PeerUnresponsiveError) Is(target error) bool { return target == ErrTran
 
 // PeerMessageMissingError is an expected message that did not arrive on
 // the exchange before the timeout — matter.js PeerMessageMissingError
-// (PeerCommunicationError.ts:57), raised by MessageExchange.ts:854-856.
+// (PeerCommunicationError.ts:55), raised by MessageExchange.ts:854-856.
 type PeerMessageMissingError struct {
 	// Timeout is the wait that expired.
 	Timeout time.Duration
@@ -123,8 +123,8 @@ func (e *PeerMessageMissingError) Is(target error) bool {
 
 // PeerInitiatedCloseError is the cause a session ends with when the peer
 // closed it with a CloseSession StatusReport — matter.js
-// PeerInitiatedCloseError (PeerCommunicationError.ts:71-75), raised by
-// NodeSession.handlePeerClose (NodeSession.ts:305-309). It is transient.
+// PeerInitiatedCloseError (PeerCommunicationError.ts:81-85), raised by
+// NodeSession.handlePeerClose (NodeSession.ts:406-410). It is transient.
 type PeerInitiatedCloseError struct{}
 
 func (*PeerInitiatedCloseError) Error() string { return "exchange: session ended by peer" }

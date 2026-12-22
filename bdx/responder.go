@@ -106,7 +106,7 @@ type ScopeConfig struct {
 // MrpDelayExchange is an [Exchange] whose MRP retransmissions take an
 // additional delay: the margin joins the peer's base interval before the
 // backoff amplifies it. Mirrors matter.js MessageExchange's
-// peerAdditionalMrpDelay setter (MessageExchange.ts:390-392 at db91886c).
+// peerAdditionalMrpDelay setter (MessageExchange.ts:390-392 at effbe2151).
 // A [Responder] sets it on the exchange of every session it accepts when
 // the session has a delay; an exchange without the method keeps its own.
 type MrpDelayExchange interface {
@@ -200,9 +200,9 @@ func (r *Responder) SetClock(c clock.Clock) {
 // ([ScopeConfig.AdditionalMrpDelay]); a negative d clears it. Mirrors
 // matter.js's BDX margin of the node's network profile,
 // LimitsConfig.bdxAdditionalMrpDelay (NetworkServer.ts:152-153 at
-// db91886c; NetworkProfile.ts:156-159, `bdx: limits.bdxAdditionalMrpDelay
+// effbe2151; NetworkProfile.ts:156-159, `bdx: limits.bdxAdditionalMrpDelay
 // ?? additionalMrpDelay`), which MessageExchange #sendAdditionalDelay reads
-// for a BDX exchange (MessageExchange.ts:1259-1262).
+// for a BDX exchange (MessageExchange.ts:1281-1284).
 func (r *Responder) SetAdditionalMrpDelay(d time.Duration) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -317,7 +317,7 @@ func (r *Responder) DisablePeerForScope(peer Peer, scope string, force bool) err
 // disabled while it runs ([Responder.DisablePeerForScope] with force) —
 // an OTA provider's ApplyUpdateRequest closing a transfer it does not know
 // as completed. The transfer reports cancelled, as matter.js reports a
-// closed flow (flow/Flow.ts:137-138 at db91886c).
+// closed flow (flow/Flow.ts:138-139 at effbe2151).
 var ErrScopeDisabled = errors.New("bdx: BDX protocol scope disabled")
 
 // SessionFor returns the running transfer of peer in scope, nil when none
@@ -808,8 +808,8 @@ func (s *ServerSession) progress(ctx context.Context, transferred uint64, total 
 
 // finished marks the session ended, then tells its observers. matter.js
 // emits progressFinished while its session is still active and drops the
-// session only in processTransfer's finally (BdxSession.ts:185, :197-198
-// at db91886c); here the session ends first, so an ApplyUpdateRequest
+// session only in processTransfer's finally (BdxSession.ts:189, :204-205
+// at effbe2151); here the session ends first, so an ApplyUpdateRequest
 // served on another goroutine as the observers run already finds it
 // ended. No observer in this module reads SessionFor inside the finished
 // hook, so the order is ours to choose.
@@ -824,8 +824,8 @@ func (s *ServerSession) finished(ctx context.Context, total uint64) {
 }
 
 // cancelled tells the observers of a cancelled transfer, then marks the
-// session ended — matter.js's order (BdxSession.ts:183, :197-198 at
-// db91886c), kept here because an observer reads SessionFor inside this
+// session ended — matter.js's order (BdxSession.ts:187, :204-205 at
+// effbe2151), kept here because an observer reads SessionFor inside this
 // hook: the controller's update manager, on the Cancelled status, looks
 // for the peer's running transfer before it triggers the next update
 // (controller/softwareupdate triggerQueuedUpdate). No ApplyUpdateRequest

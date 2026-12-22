@@ -60,9 +60,9 @@ import (
 //     says); PushAvStreamTransport over the node's TLS clusters
 //     (--tls-sim); CameraAvSettingsUserLevelManagement with DPTZ, MPAN,
 //     MTILT, MZOOM and MPRESETS, five presets, pan and tilt -90..90 and
-//     zoom 75 (camera-app.cpp:43-64, camera-device.h:84-88); ZoneManagement
+//     zoom 75 (camera-app.cpp:43-64, camera-device.h:87-91); ZoneManagement
 //     with TWODCART, PERZONESENS, USERDEFINED and FOCUSZONES, ten zones and
-//     sensitivity 1..10 (camera-app.cpp:65-77, camera-device.h:69-71).
+//     sensitivity 1..10 (camera-app.cpp:62-74, camera-device.h:72-74).
 //   - "chime" is a Chime with the camera-app's three sounds
 //     (chime-manager.h:41-45 at 6170af84). The camera-app serves Chime on its camera
 //     endpoint; the Camera device type lists no Chime, so here it is a
@@ -435,14 +435,14 @@ func (c *demoCamera) build(ctx context.Context) error {
 	avset.PanMin, avset.PanMax, avset.TiltMin, avset.TiltMax, avset.ZoomMax, avset.MaxPresets = &panMin, &panMax, &tiltMin, &tiltMax, &zoomMax, &maxPresets
 	avsetFeatures := avdef.FeatureDigitalPtz | avdef.FeatureMechanicalPan | avdef.FeatureMechanicalTilt | avdef.FeatureMechanicalZoom | avdef.FeatureMechanicalPresets
 
-	// The zones (camera-app.cpp:65-77).
+	// The zones (camera-app.cpp:62-74).
 	var zm zmdef.Patch
 	maxZones, maxUser, sensMax := camMaxZones, camMaxUserDefinedZones, camSensitivityMax
 	twoDMax := zmdef.TwoDCartesianVertexStruct{X: camMaxWidth - 1, Y: camMaxHeight - 1}
 	zm.MaxZones, zm.MaxUserDefinedZones, zm.SensitivityMax, zm.TwoDCartesianMax = &maxZones, &maxUser, &sensMax, &twoDMax
 	// With PERZONESENS the sensitivity is each trigger's: the cluster
 	// serves no Sensitivity ("!PERZONESENS"), and the camera-app's
-	// SetSensitivity (camera-app.cpp:77) sets nothing a controller reads.
+	// SetSensitivity (camera-app.cpp:74) sets nothing a controller reads.
 	zm.Sensitivity = nil
 	zmFeatures := zmdef.FeatureTwoDimensionalCartesianZone | zmdef.FeaturePerZoneSensitivity | zmdef.FeatureUserDefined | zmdef.FeatureFocusZones
 
@@ -457,7 +457,7 @@ func (c *demoCamera) build(ctx context.Context) error {
 		},
 		// The camera app's session bound, kMaxConcurrentWebRTCSessions
 		// (connectedhomeip examples/camera-app/linux/src/clusters/
-		// webrtc-provider/webrtc-provider-manager.cpp:39 at 6170af84),
+		// webrtc-provider/webrtc-provider-manager.cpp:39 at 043d5633),
 		// counted and refused by the kit's server (issue #590, decision
 		// 619).
 		wpdef.Declare{ProviderPort: camProviderPort{c}, MaxSessions: camMaxWebRTCSessions},
@@ -563,7 +563,7 @@ func (p camVideoPort) VideoStreamAllocate(ctx context.Context, args csdef.VideoS
 }
 
 // VideoStreamAllocated hands a new stream to the DPTZ streams with the
-// camera's viewport (camera-av-stream-manager.cpp:395-398, the AVSUM
+// camera's viewport (camera-av-stream-manager.cpp:404-407, the AVSUM
 // manager's VideoStreamAllocated).
 func (p camVideoPort) VideoStreamAllocated(ctx context.Context, stream csdef.VideoStreamStruct, action csdef.StreamAllocationAction) {
 	if action != csdef.StreamNewAllocation {
@@ -584,7 +584,7 @@ func camVideoCompatible(s, in csdef.VideoStreamStruct) bool {
 		s.MinBitRate <= in.MinBitRate && s.MaxBitRate >= in.MaxBitRate && in.KeyFrameInterval != 0
 }
 
-// VideoStreamModify is the manager's VideoStreamModify (:447-472).
+// VideoStreamModify is the manager's VideoStreamModify (:473-498).
 func (p camVideoPort) VideoStreamModify(_ context.Context, id uint16, _, _ *bool) error {
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
@@ -632,7 +632,7 @@ func (p camAudioPort) AudioStreamAllocate(_ context.Context, args csdef.AudioStr
 	return 0, statusErr(contract.StatusDynamicConstraintError, "no available audio stream is compatible")
 }
 
-// AudioStreamDeallocate is the manager's AudioStreamDeallocate (:526-544).
+// AudioStreamDeallocate is the manager's AudioStreamDeallocate (:553-571).
 func (p camAudioPort) AudioStreamDeallocate(_ context.Context, id uint16) error {
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
@@ -683,7 +683,7 @@ func (p camSnapshotPort) SnapshotStreamAllocate(_ context.Context, args csdef.Sn
 	return next, nil
 }
 
-// SnapshotStreamModify is the manager's SnapshotStreamModify (:627-652).
+// SnapshotStreamModify is the manager's SnapshotStreamModify (:675-700).
 func (p camSnapshotPort) SnapshotStreamModify(_ context.Context, id uint16, _, _ *bool) error {
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
@@ -771,8 +771,8 @@ const camMaxWebRTCSessions = 5
 
 // SolicitOffer counts the session's streams and answers DeferredOffer as
 // --camera-deferred-offer says (HandleSolicitOffer,
-// webrtc-provider-manager.cpp:176 at 6170af84: LinuxDeviceOptions
-// cameraDeferredOffer at :220; AcquireAudioVideoStreams at :301), so a stream a
+// webrtc-provider-manager.cpp:194 at 043d5633: LinuxDeviceOptions
+// cameraDeferredOffer at :238; AcquireAudioVideoStreams at :330), so a stream a
 // solicited session names cannot be deallocated while the session lives.
 // EndSession releases them, as for a ProvideOffer's session (issue #596 C).
 // The camera's offer follows the response as the Offer command
@@ -786,9 +786,9 @@ func (p camProviderPort) SolicitOffer(ctx context.Context, args wpdef.OfferArgs)
 
 // ProvideOffer returns the session and answers the offer (camera_webrtc.go:
 // the camera-app's HandleProvideOffer, webrtc-provider-manager.cpp:
-// 397-534, SetRemoteDescription and CreateAnswer at :531-532 for a new
+// 397-534, SetRemoteDescription and CreateAnswer at :607-608 for a new
 // session and a re-offer alike): a new session counts its streams first
-// (AcquireAudioVideoStreams, :522), and the Answer command follows the
+// (AcquireAudioVideoStreams, :598), and the Answer command follows the
 // response. A re-offer — its id already in CurrentSessions — starts
 // from that session (chip WebRTCTransportProviderCluster.cpp:926 at
 // 6170af84, outSession = *existingSession) and sets what
@@ -800,7 +800,7 @@ func (p camProviderPort) SolicitOffer(ctx context.Context, args wpdef.OfferArgs)
 //
 // A re-offer counts no streams again: the camera-app's acquires the
 // re-offer's streams a second time and releases them once
-// (AcquireAudioVideoStreams at :522 on every offer, CleanupSession once),
+// (AcquireAudioVideoStreams at :598 on every offer, CleanupSession once),
 // which would leave a count no session holds.
 func (p camProviderPort) ProvideOffer(ctx context.Context, args wpdef.OfferArgs) (wpdef.WebRTCSessionStruct, error) {
 	s, reoffer := p.c.currentSession(args.SessionID)
@@ -839,7 +839,7 @@ func (camProviderPort) ProvideIceCandidates(context.Context, uint16, []wpdef.ICE
 
 // EndSession releases the session's streams: the camera-app's
 // HandleEndSession → CleanupSession → ReleaseAudioVideoStreams
-// (webrtc-provider-manager.cpp:618-629, :1032). The server calls it for
+// (webrtc-provider-manager.cpp:725-736, :1142). The server calls it for
 // the EndSession command, a session CurrentSessions refused, a removed
 // fabric and a gone peer.
 func (p camProviderPort) EndSession(ctx context.Context, id uint16, _ wpdef.WebRTCEndReasonEnum) error {
@@ -1033,7 +1033,7 @@ func (c *demoCamera) pushTransport() padef.Host {
 	return c.camera.PushAvStreamTransport().Host()
 }
 
-// motionTriggered is the manager's HandleZoneTrigger (:673-694): every
+// motionTriggered is the manager's HandleZoneTrigger (:903-924): every
 // Active motion transport begins with the reason Automation and ends after
 // its InitialDuration.
 func (c *demoCamera) motionTriggered(ctx context.Context) {
@@ -1287,7 +1287,7 @@ func (p camZonePort) RemoveTrigger(_ context.Context, id uint16) error {
 }
 
 // zoneTriggered is the app pipe's ZoneTriggered: the zone manager's
-// OnZoneTriggeredEvent for each zone (zone-manager.cpp:230-289) and the
+// OnZoneTriggeredEvent for each zone (zone-manager.cpp:307-366) and the
 // push transports' motion trigger (HandleZoneTrigger).
 func (c *demoCamera) zoneTriggered(ctx context.Context, ids []uint16) error {
 	zones := c.camera.ZoneManagement().Host()
@@ -1338,7 +1338,7 @@ func (c *demoCamera) triggerFor(ctx context.Context, zoneID uint16) (zmdef.ZoneT
 	return zmdef.ZoneTriggerControlStruct{}, false
 }
 
-// zoneTick is OnZoneTriggerTimeout (zone-manager.cpp:169-228). ctx is the
+// zoneTick is OnZoneTriggerTimeout (zone-manager.cpp:246-305). ctx is the
 // triggering command's, without its cancellation.
 func (c *demoCamera) zoneTick(ctx context.Context) {
 	type stopped struct {
@@ -1364,7 +1364,7 @@ func (c *demoCamera) zoneTick(ctx context.Context) {
 		t.sinceInitial += period
 		switch {
 		case t.sinceInitial >= t.detectedDuration:
-			// The camera-app stops a second later (zone-manager.cpp:197,
+			// The camera-app stops a second later (zone-manager.cpp:274,
 			// `>`), at the very end of what TC-ZONEMGMT-2.4 step 3b
 			// allows (InitialDuration + 1 s from the ZoneTriggered
 			// report, TC_ZONEMGMT_2_4.py:279-285); the zone stays

@@ -14,7 +14,7 @@ import (
 //   - src/lib/support/ThreadOperationalDataset.h: its method set.
 
 // The sizes of connectedhomeip's dataset view
-// (src/lib/support/ThreadOperationalDataset.h:36-42 at 6170af84).
+// (src/lib/support/ThreadOperationalDataset.h:36-42 at 043d5633).
 const (
 	// MaxDatasetLen is kSizeOperationalDataset, the largest operational
 	// dataset (:36).
@@ -34,7 +34,7 @@ const (
 var (
 	// ErrInvalidDataset is a blob [NewDatasetView] refuses: chip's
 	// CHIP_ERROR_INVALID_ARGUMENT from OperationalDatasetView::Init
-	// (src/lib/support/ThreadOperationalDataset.cpp:166-171 at 6170af84).
+	// (src/lib/support/ThreadOperationalDataset.cpp:167-172 at 043d5633).
 	ErrInvalidDataset = errors.New("thread: not a framed operational dataset")
 	// ErrTLVNotFound is a sub-TLV the dataset does not carry: chip's
 	// CHIP_ERROR_TLV_TAG_NOT_FOUND of the getters (:196, :205, …).
@@ -45,7 +45,7 @@ var (
 )
 
 // ValidDataset is connectedhomeip's OperationalDatasetView::IsValid
-// (src/lib/support/ThreadOperationalDataset.cpp:151-164 at 6170af84): at
+// (src/lib/support/ThreadOperationalDataset.cpp:152-165 at 043d5633): at
 // most [MaxDatasetLen] bytes, every TLV inside the blob, none in the
 // extended-length form (a length byte of 0xFF, ThreadTLV::kLengthEscape,
 // :47, "not allowed in a dataset TLV"). The empty blob is valid.
@@ -102,13 +102,13 @@ func (v DatasetView) Locate(t TLVType) ([]byte, bool) {
 }
 
 // Has reports whether the dataset carries a sub-TLV of type t
-// (OperationalDatasetView::Has, ThreadOperationalDataset.h:239).
+// (OperationalDatasetView::Has, ThreadOperationalDataset.h:260).
 func (v DatasetView) Has(t TLVType) bool {
 	_, ok := v.Locate(t)
 	return ok
 }
 
-// IsCommissioned is OperationalDatasetView::IsCommissioned (:188-191):
+// IsCommissioned is OperationalDatasetView::IsCommissioned (:189-192):
 // the dataset carries the PAN ID, the Network Key, the Extended PAN ID
 // and the Channel.
 func (v DatasetView) IsCommissioned() bool {
@@ -151,7 +151,7 @@ func tlvName(t TLVType) string {
 	return name
 }
 
-// ActiveTimestamp is GetActiveTimestamp (:193-200): eight bytes,
+// ActiveTimestamp is GetActiveTimestamp (:209-216): eight bytes,
 // big-endian.
 func (v DatasetView) ActiveTimestamp() (uint64, error) {
 	b, err := v.sized(TLVActiveTimestamp, exactly(8))
@@ -170,7 +170,7 @@ func (v DatasetView) PendingTimestamp() (uint64, error) {
 	return binary.BigEndian.Uint64(b), nil
 }
 
-// Channel is GetChannel (:202-211): the three-byte form on channel page 0
+// Channel is GetChannel (:218-227): the three-byte form on channel page 0
 // only.
 func (v DatasetView) Channel() (uint16, error) {
 	b, err := v.sized(TLVChannel, exactly(3))
@@ -183,24 +183,24 @@ func (v DatasetView) Channel() (uint16, error) {
 	return binary.BigEndian.Uint16(b[1:]), nil
 }
 
-// ExtPANID is GetExtendedPanIdAsByteSpan (:230-237): [ExtPANIDLen]
+// ExtPANID is GetExtendedPanIdAsByteSpan (:246-253): [ExtPANIDLen]
 // bytes, sharing the view's memory.
 func (v DatasetView) ExtPANID() ([]byte, error) {
 	return v.sized(TLVExtPANID, exactly(ExtPANIDLen))
 }
 
-// MeshLocalPrefix is GetMeshLocalPrefix (:239-246): [MeshLocalPrefixLen]
+// MeshLocalPrefix is GetMeshLocalPrefix (:255-262): [MeshLocalPrefixLen]
 // bytes.
 func (v DatasetView) MeshLocalPrefix() ([]byte, error) {
 	return v.sized(TLVMeshLocalPrefix, exactly(MeshLocalPrefixLen))
 }
 
-// NetworkKey is GetMasterKey (:248-255): [NetworkKeyLen] bytes.
+// NetworkKey is GetMasterKey (:264-271): [NetworkKeyLen] bytes.
 func (v DatasetView) NetworkKey() ([]byte, error) {
 	return v.sized(TLVNetworkKey, exactly(NetworkKeyLen))
 }
 
-// NetworkName is GetNetworkName (:257-265): at most [MaxNetworkNameLen]
+// NetworkName is GetNetworkName (:273-281): at most [MaxNetworkNameLen]
 // bytes; chip checks no minimum.
 func (v DatasetView) NetworkName() (string, error) {
 	b, err := v.sized(TLVNetworkName, func(n int) bool { return n <= MaxNetworkNameLen })
@@ -210,7 +210,7 @@ func (v DatasetView) NetworkName() (string, error) {
 	return string(b), nil
 }
 
-// PANID is GetPanId (:267-274): two bytes, big-endian.
+// PANID is GetPanId (:283-290): two bytes, big-endian.
 func (v DatasetView) PANID() (uint16, error) {
 	b, err := v.sized(TLVPANID, exactly(2))
 	if err != nil {
@@ -219,12 +219,12 @@ func (v DatasetView) PANID() (uint16, error) {
 	return binary.BigEndian.Uint16(b), nil
 }
 
-// PSKc is GetPSKc (:276-283): [PSKcLen] bytes.
+// PSKc is GetPSKc (:292-299): [PSKcLen] bytes.
 func (v DatasetView) PSKc() ([]byte, error) {
 	return v.sized(TLVPSKc, exactly(PSKcLen))
 }
 
-// ChannelMask is GetChannelMask (:285-292): a non-empty value.
+// ChannelMask is GetChannelMask (:301-308): a non-empty value.
 func (v DatasetView) ChannelMask() ([]byte, error) {
 	return v.sized(TLVChannelMask, func(n int) bool { return n > 0 })
 }
@@ -239,7 +239,7 @@ func (v DatasetView) SecurityPolicy() (SecurityPolicy, error) {
 	return DecodeSecurityPolicy(b)
 }
 
-// DelayTimer is GetDelayTimer (:303-310): four bytes, big-endian
+// DelayTimer is GetDelayTimer (:328-335): four bytes, big-endian
 // milliseconds.
 func (v DatasetView) DelayTimer() (uint32, error) {
 	b, err := v.sized(TLVDelayTimer, exactly(4))

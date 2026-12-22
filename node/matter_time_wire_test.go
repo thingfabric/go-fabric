@@ -224,7 +224,7 @@ func TestThermostatSuggestionsOnTheHostClock(t *testing.T) {
 // before Start as after it, naming its endpoint and cluster — and never
 // joins the set, so the next change goes through: the node's fail-closed
 // form of connectedhomeip's Startup, which refuses TS without a time
-// tracker (ValveConfigurationAndControlCluster.cpp:46-50 at 6170af84). A
+// tracker (ValveConfigurationAndControlCluster.cpp:46-50 at 043d5633). A
 // valve without TS and a Thermostat with TSUGGEST (on the host clock, not
 // the node's time) are served without the time.
 func TestTimeSyncValveNeedsTheNodesTime(t *testing.T) {

@@ -16,7 +16,7 @@ import (
 // anything else is checked, leaving the marker where it was (matter.js
 // packages/node/src/node/server/InteractionServer.ts:516-536, the marker
 // previousProcessedAttributePath :461-463 kept across chunks, unchanged by
-// a BUSY path :534, at db91886c; issue 438).
+// a BUSY path :534, at effbe2151; issue 438).
 func TestListAddMarkerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	nodeLabel, location := holdAttr(datatype.AttributeID(holdNodeLabel)), holdAttr(datatype.AttributeID(holdLocation))

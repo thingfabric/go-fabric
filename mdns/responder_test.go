@@ -210,8 +210,8 @@ func TestResponder_RepublishChangedSaysGoodbyeFirst(t *testing.T) {
 }
 
 // TestResponder_TriggerReannounce announces every service now, in one
-// message per interface (MdnsServer.broadcast, MdnsServer.ts:210-223 at
-// db91886c).
+// message per interface (MdnsServer.broadcast, MdnsServer.ts:217-230 at
+// effbe2151).
 func TestResponder_TriggerReannounce(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -262,7 +262,7 @@ func TestResponder_HostQuestions(t *testing.T) {
 	// A mixed query carries the rest of the set (except the PTRs) as
 	// additionals — a second later, once the one-second rule no longer
 	// holds the address records back (InterfaceResponder.ts:59-75 at
-	// db91886c).
+	// effbe2151).
 	clk.Advance(multicastInterval)
 	w.take() // the schedule's second announcement
 	deliver(t, r, queryMsg([]dns.Question{question(host, dns.TypeA, false), question("other.local", dns.TypeSRV, false)}), 1, dummySource)

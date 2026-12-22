@@ -27,7 +27,7 @@ import (
 // AdministratorFabricIndex and endpoint, that fabric's root, NOC and
 // ICAC, the administrator CAT, its vendor id — and asks the host for
 // consent. A port of connectedhomeip src/controller/jcm
-// (DeviceCommissioner.cpp, AutoCommissioner.{h,cpp}) at 6170af84;
+// (DeviceCommissioner.cpp, AutoCommissioner.{h,cpp}) at 043d5633;
 // matter.js's commissioning flow has no such step
 // (ControllerCommissioningFlow.ts:565-685 at effbe2151). The trust
 // verification's stage machine and the Vendor ID Verification are
@@ -60,8 +60,8 @@ type JointFabricOptions struct {
 	// must not turn the verification into the device vouching for itself.
 	// [jcm.SelfAnchored] is that vouching as an explicit opt-in — the
 	// administrator's own RCAC, connectedhomeip's example placeholder
-	// (examples/jf-control-app/commands/pairing/PairingCommand.cpp:935-946
-	// at 6170af84) — for tests and the example controller (review II,
+	// (examples/jf-control-app/commands/pairing/PairingCommand.cpp:1346-1357
+	// at 043d5633) — for tests and the example controller (review II,
 	// R2-P6-sec-1850, owner decision 190).
 	TrustAnchors jcm.TrustAnchorLookup
 	// Progress hears each trust verification stage's result
@@ -79,7 +79,7 @@ var ErrJointFabric = errors.New("commissioner: joint commissioning failed")
 // "OperationalCredentials.DeviceAttestation" 10.1 and before
 // "OperationalCredentials.Certificates" 11.1, where connectedhomeip runs
 // kJCMTrustVerification after kAttestationRevocationCheck and before
-// kSendOpCertSigningRequest (AutoCommissioner.cpp:522-531).
+// kSendOpCertSigningRequest (controller/AutoCommissioner.cpp:534-543).
 const StepJointFabric = "JointFabric.TrustVerification"
 
 // kAdminCATIdentifier (CASEAuthTag.h:35).

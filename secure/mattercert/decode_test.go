@@ -495,7 +495,7 @@ func TestDecode_PublicKeyAbsentOrEmptyRejected(t *testing.T) {
 
 // A validity time beyond 32 bits is refused: the TLV schema carries
 // notBefore and notAfter as TlvUInt32 (operational.ts:138-139 at
-// db91886c), which matter.js's Schema.decode validates (review II,
+// effbe2151), which matter.js's Schema.decode validates (review II,
 // R2-P1-sec-04).
 func TestDecode_ValidityBeyond32BitsRejected(t *testing.T) {
 	t.Parallel()

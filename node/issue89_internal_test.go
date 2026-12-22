@@ -58,7 +58,7 @@ func TestResponderSessionParamsCarryTCP(t *testing.T) {
 			}
 
 			sessions := operational.NewManager(testStore(t))
-			// CASE: Sigma2's responderSessionParams (CaseServer.ts:272).
+			// CASE: Sigma2's responderSessionParams (CaseServer.ts:280).
 			ca, err := buildCaseAdapter(context.Background(), sessions, newCaseIdentities(slog.Default(), nil), p, slog.New(slog.DiscardHandler), nil)
 			if err != nil {
 				t.Fatal(err)

@@ -42,7 +42,7 @@ func heldFabrics[T any](entries []T, fabric func(T) datatype.FabricIndex) []data
 // as a requestor's EndSession command ends it — and leaves
 // CurrentSessions whatever the port answers; the error is the port's.
 // matter.js strips the fabric's CurrentSessions entries on its deletion
-// (FabricScopedDataHandler.ts:41-73 at db91886c); the camera's stack is
+// (FabricScopedDataHandler.ts:41-73 at effbe2151); the camera's stack is
 // told, so it stops streaming to the removed fabric's peer. The fabric's
 // Ends still queued for its refused SolicitOffers and evicted sessions
 // are dropped and their share of the End queue given back; an End in
@@ -87,7 +87,7 @@ func (p *Provider) MatterHeldFabrics() []datatype.FabricIndex {
 // MatterDropFabric implements [contract.FabricScopedState]: the removed
 // fabric's sessions leave CurrentSessions, as matter.js strips them
 // (FabricScopedDataHandler.ts:41-73, on fabrics.events.deleting at
-// node/server/ServerEnvironment.ts:188-196, db91886c), and the port's End
+// node/server/ServerEnvironment.ts:188-196, effbe2151), and the port's End
 // is told of each with UnknownReason, after it left, as of a peer's End,
 // so the host tears the stream down. A fabric that holds neither a
 // session nor a [Requestor.HoldUnknownSignals] hold has nothing to strip
@@ -152,7 +152,7 @@ func (r *Requestor) MatterHeldFabrics() []datatype.FabricIndex {
 // leaves CurrentConnections whatever the port answers, its expiry timer
 // with it; the error is the port's. matter.js strips the fabric's
 // CurrentConnections entries on its deletion
-// (FabricScopedDataHandler.ts:41-73 at db91886c); the port is told, so
+// (FabricScopedDataHandler.ts:41-73 at effbe2151); the port is told, so
 // the camera stops uploading for the removed fabric.
 func (p *PushTransport) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	ctx, tell := holdOp(ctx)

@@ -153,7 +153,7 @@ func TestParityChip_EnergyPreferenceIndexWrites(t *testing.T) {
 }
 
 // TestParityChip_BoostFieldRules: chip's HandleBoost
-// (WaterHeaterManagementCluster.cpp:152-189 at 6170af84) answers
+// (WaterHeaterManagementCluster.cpp:154-191 at 043d5633) answers
 // INVALID_COMMAND to a target percentage or reheat above 100, a reheat
 // without a percentage or with OneShot, and either field without TP; the
 // host is not called.

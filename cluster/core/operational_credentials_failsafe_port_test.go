@@ -27,7 +27,7 @@ import (
 // until #64 it answered FailsafeRequired, and AddNOC's re-stamp was a
 // second port a host could leave out. chip's guard is unconditional —
 // OperationalCredentialsCluster.cpp:341 (CSRRequest), :472 (AddNOC), :640
-// (UpdateNOC), :760 (AddTrustedRootCertificate) at 6170af84,
+// (UpdateNOC), :760 (AddTrustedRootCertificate) at 043d5633,
 // `VerifyOrExit(failSafeContext.IsFailSafeArmed(…), … Status::FailsafeRequired)`.
 func TestOpCredsWithoutFailSafeControlIsRefused(t *testing.T) {
 	t.Parallel()

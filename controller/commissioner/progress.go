@@ -16,7 +16,7 @@ type StepPhase uint8
 // The phases of a step. A step is reported Started, then exactly one of
 // Succeeded, Failed or Skipped — matter.js's CommissioningStepResultCode
 // Success / Failure / Skipped (packages/protocol/src/peer/
-// ControllerCommissioningFlow.ts:179-184 at db91886c); its Stop, which
+// ControllerCommissioningFlow.ts:179-184 at effbe2151); its Stop, which
 // ends the flow early (:425-427), is reported Succeeded.
 const (
 	StepStarted StepPhase = iota + 1
@@ -44,7 +44,7 @@ func (p StepPhase) String() string {
 //
 // Number, Sub and Name are matter.js's CommissioningStep stepNumber,
 // subStepNumber and name verbatim (ControllerCommissioningFlow.ts:200-215,
-// the list :565-685 at db91886c) — "GetInitialData" 0.1,
+// the list :565-685 at effbe2151) — "GetInitialData" 0.1,
 // "GeneralCommissioning.ArmFailsafe" 7.1, …, "Reconnect" 18.1 (which
 // includes the operational CASE connection, step 19, :657),
 // "GeneralCommissioning.Complete" 20.1,
@@ -61,7 +61,7 @@ func (p StepPhase) String() string {
 // module reports the node's start as [StepSubscribe] 21.1, its own
 // number after the flow's 20.1 (the initial read and the default
 // subscription, packages/node/src/behavior/system/commissioning/
-// CommissioningClient.ts:357-375 at db91886c), reported after the
+// CommissioningClient.ts:357-375 at effbe2151), reported after the
 // flow's last step — 98.1 here, as this port does not run matter.js's
 // 99.1 AdditionalLogic.AddDefaultOtaProvider. It has no Skipped case:
 // every successful commissioning starts the node, and a failed step is
@@ -124,8 +124,8 @@ func ReportDiscovery(ctx context.Context, progress func(context.Context, Step), 
 // codes a device answered that the step's error keeps only as text, as
 // matter.js's errors do (WifiNetworkSetupFailedError carries the debug
 // text, not the networkingStatus; ControllerCommissioningFlow.ts:1803-1806
-// at db91886c). It is the typed sub-status chip's CompletionStatus
-// carries (src/controller/CommissioningDelegate.h:179-200 at 6170af84).
+// at effbe2151). It is the typed sub-status chip's CompletionStatus
+// carries (src/controller/CommissioningDelegate.h:185-206 at 043d5633).
 // A [Step] report that ends a step carries the data the step
 // gathered, nil when it gathered none; the controller's diagnostic report
 // reads it (diagreport.StepData).

@@ -71,7 +71,7 @@ func resumingSigma1(t *testing.T, secret, rid []byte) []byte {
 // by entry at once, never orphaned without its deadline; a copy of the
 // resuming Sigma1 leaves the wait. matter.js reads the second Sigma1 as
 // another message type in waitForSuccess (SecureChannelMessenger.ts:146-152,
-// rejected at :94-98) and force-closes (CaseServer.ts:204-210 at db91886c); a
+// rejected at :94-98) and force-closes (CaseServer.ts:213-219 at effbe2151); a
 // copy is a duplicate there and never read (ExchangeManager.ts:353-359,
 // MessageExchange.ts:514-524). Fable re-read N1.
 func TestCASEResumeSecondSigma1FailsTheFirstWait(t *testing.T) {

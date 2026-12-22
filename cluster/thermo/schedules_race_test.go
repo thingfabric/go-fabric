@@ -38,7 +38,7 @@ func TestSetActiveScheduleRequestDoesNotStoreAHandleDroppedMeanwhile(t *testing.
 	t.Parallel()
 	port := &droppingSchedulePort{keep: []tdef.ScheduleStruct{builtInSchedule(2)}}
 	// Schedule 1 is not built in: the host may drop it (a built-in
-	// schedule cannot be removed, ThermostatServer.ts:3056-3062 at db91886c).
+	// schedule cannot be removed, ThermostatServer.ts:3037-3043 at effbe2151).
 	dropped := builtInSchedule(1)
 	dropped.BuiltIn = spec.ValueOf(false)
 	cfg := mschConfig(withSchedules(dropped, builtInSchedule(2)))

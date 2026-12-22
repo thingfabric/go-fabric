@@ -28,7 +28,7 @@
 //
 // [NodeDiagnostics] and the types it carries are the diagnostics of a
 // Thread node after matter.js packages/thread-br-client/src/diagnostic/
-// DiagnosticResponse.ts and tlv/diag/ at 862ad75f: what a border-router
+// DiagnosticResponse.ts and tlv/diag/ at effbe2151: what a border-router
 // adapter (thread/otbr) reads and the ThreadNetworkDiagnostics server
 // serves.
 //

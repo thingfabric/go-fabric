@@ -13,7 +13,7 @@ import (
 
 // The vectors below are copied from matter.js
 // packages/types/test/schema/PairingCodeSchemaTest.ts, but for the TLV tail
-// of TestQRCode_RoundTripWithTLVTail; each cites its line at 862ad75f.
+// of TestQRCode_RoundTripWithTLVTail; each cites its line at effbe2151.
 
 // qrVector is PairingCodeSchemaTest.ts:27-40 (QR_CODE, QR_CODE_DATA).
 var qrVector = Payload{

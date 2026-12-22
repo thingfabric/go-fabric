@@ -471,7 +471,7 @@ type NativeRamp interface {
 // NativeMover is an optional interface of a [NativeRamp]: a device that
 // implements it replaces the source's Move logic, as an implementation
 // overrides matter.js's "default implementation of the Move commands",
-// moveLogic (LevelControlServer.ts:378-403). Move and MoveWithOnOff call
+// moveLogic (LevelControlServer.ts:446-471). Move and MoveWithOnOff call
 // MoveLevel after the ExecuteIfOff gate (which matter.js applies in move
 // before moveLogic, :351-361) instead of ramping to the bound; the On/Off
 // coupling of MoveWithOnOff is then the host's, as an override of

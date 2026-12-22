@@ -139,7 +139,7 @@ func inCommon(class fileheader.Class, text string) string {
 	return "laid down in " + strings.Join(out, ", ")
 }
 
-var between = regexp.MustCompile(`\s*(?:;|,|\band\b)\s*`)
+var between = regexp.MustCompile(`\s*(?:;|,|\sand\s)\s*`)
 
 // filesOf are the source files a cell names; a bare name stands in the
 // directory of the one before it.

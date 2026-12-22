@@ -142,7 +142,7 @@ func New(cfg Config) (*Session, error) {
 		// session re-establishes before the counter rolls over. The
 		// window starts anchored at counter 0, so the counters below the
 		// peer's first one stay acceptable within the 32-window. Mirrors
-		// matter.js packages/protocol/src/session/NodeSession.ts:124
+		// matter.js packages/protocol/src/session/NodeSession.ts:133
 		// `messageReceptionState: new MessageReceptionStateEncryptedWithoutRollover(0)`
 		// and connectedhomeip src/protocols/secure_channel/PairingSession.cpp:50.
 		in: mrp.NewWindowNoRolloverAt(0),
@@ -214,7 +214,7 @@ func (s *Session) Encrypt(header *message.Header, secFlags uint8, plaintext []by
 	// Secure unicast omits the Source Node ID on the wire (S flag = 0):
 	// the peer derives the nonce node id from the resolved session
 	// context, not from the header. Mirrors matter.js NodeSession.ts
-	// encode (packages/protocol/src/session/NodeSession.ts:308-321 at db91886c),
+	// encode (packages/protocol/src/session/NodeSession.ts:308-321 at effbe2151),
 	// which stamps only the peer session id and builds the nonce from
 	// the local fabric node id. The nonce below still binds to
 	// s.localNodeID so the peer's session-derived node id matches.
@@ -262,7 +262,7 @@ func (s *Session) Decrypt(header *message.Header, secFlags uint8, ciphertext []b
 	// the Source Node ID on the wire, and a frame that does carry one
 	// still has to authenticate under the session's own identity, or
 	// the nonce becomes partly sender-chosen. Mirrors matter.js
-	// NodeSession.ts:203 (generateNonce with this.#peerNodeId) and chip
+	// NodeSession.ts:293 (generateNonce with this.#peerNodeId) and chip
 	// CryptoContext::BuildNonce fed from session->GetPeerNodeId().
 	nonce := buildNonce(secFlags, header.MessageCounter, s.peerNodeID)
 	// Authenticate the exact raw received header bytes, not a re-encoded
@@ -328,7 +328,7 @@ func (s *Session) PeerCATs() []uint32 {
 // once the ciphers are dropped the report can no longer be sealed.
 // The operational manager owns that ordering via its graceful-close
 // notifier; the split mirrors matter.js, where initiateClose
-// (session/Session.ts:304 at db91886c) leads to gracefulClose, emitted
+// (session/Session.ts:304 at effbe2151) leads to gracefulClose, emitted
 // in session/NodeSession.ts:490-492 (skipped for a peer-lost session)
 // while the keys are live, and the exchange layer, subscribed at
 // protocol/ExchangeManager.ts:767, ships the report (#sendCloseSession,

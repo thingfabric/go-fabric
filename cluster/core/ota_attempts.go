@@ -22,7 +22,7 @@ import (
 //
 // This file is a port of matter.js
 // packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts;
-// this type is its :11-137 at db91886c (OtaUpdateAttempt).
+// this type is its :11-137 at effbe2151 (OtaUpdateAttempt).
 //
 // The attempt itself is read-only to whoever holds it: its transitions —
 // the offer, the apply right, a status, the end — are methods of the
@@ -72,7 +72,7 @@ func (a *OTAUpdateAttempt) Version() (uint32, bool) {
 }
 
 // ApplyAllowed reports whether the requestor may apply the offered version
-// under the token (OtaUpdateAttempts.ts:46-49 at db91886c).
+// under the token (OtaUpdateAttempts.ts:46-49 at effbe2151).
 func (a *OTAUpdateAttempt) ApplyAllowed() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -147,7 +147,7 @@ func (a *OTAUpdateAttempt) disallowApply() {
 }
 
 // answer records that the provider answered the query with the offer
-// (OtaUpdateAttempts.ts:90-93 at db91886c); [OTAUpdateAttempts.Answer] calls it.
+// (OtaUpdateAttempts.ts:90-93 at effbe2151); [OTAUpdateAttempts.Answer] calls it.
 func (a *OTAUpdateAttempt) answer() {
 	a.mu.Lock()
 	a.answered = true
@@ -167,7 +167,7 @@ func (a *OTAUpdateAttempt) setStatus(status OTAUpdateStatus, applyDelay time.Dur
 }
 
 // Touch records activity that is no status change, such as BDX transfer
-// progress (OtaUpdateAttempts.ts:102-105 at db91886c). The provider calls
+// progress (OtaUpdateAttempts.ts:102-105 at effbe2151). The provider calls
 // it from a transfer's progress observer.
 func (a *OTAUpdateAttempt) Touch() {
 	a.mu.Lock()
@@ -178,7 +178,7 @@ func (a *OTAUpdateAttempt) Touch() {
 // IsStale reports whether the requestor showed no activity for the OTA
 // progress timeout, plus the delay of an apply.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:107-110 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:107-110 at effbe2151
 // (isStale).
 func (a *OTAUpdateAttempt) IsStale(now time.Time) bool {
 	a.mu.Lock()
@@ -187,7 +187,7 @@ func (a *OTAUpdateAttempt) IsStale(now time.Time) bool {
 }
 
 // OnEnd runs fn when the attempt ends, at once when it already ended
-// (OtaUpdateAttempts.ts:112-119 at db91886c). fn runs where the end runs —
+// (OtaUpdateAttempts.ts:112-119 at effbe2151). fn runs where the end runs —
 // under the owner's lock — so it must not call back into the owner.
 func (a *OTAUpdateAttempt) OnEnd(fn func()) {
 	a.mu.Lock()
@@ -219,7 +219,7 @@ func (a *OTAUpdateAttempt) end() {
 // String names the attempt: version, node and fabric, and the update
 // token's length. The token itself is a capability — it authorises
 // ApplyUpdateRequest for the offered version — so, unlike matter.js's
-// OtaUpdateAttempt.toString (OtaUpdateAttempts.ts:132-135 at db91886c),
+// OtaUpdateAttempt.toString (OtaUpdateAttempts.ts:132-135 at effbe2151),
 // which prints it in hex, it is never printed: the string is logged.
 func (a *OTAUpdateAttempt) String() string {
 	a.mu.Lock()
@@ -250,11 +250,11 @@ func (a *OTAUpdateAttempt) stringLocked() string {
 //
 // It has no lock: every method is called with its owner's lock held, so a
 // rule and the owner's queue change in one step, as matter.js changes both
-// in one #mutate (SoftwareUpdateManager.ts:539-561 at db91886c). A
+// in one #mutate (SoftwareUpdateManager.ts:539-561 at effbe2151). A
 // requestor has at most one answered
-// attempt (OtaUpdateAttempts.ts:139-143 at db91886c).
+// attempt (OtaUpdateAttempts.ts:139-143 at effbe2151).
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:139-181 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:139-181 at effbe2151
 // (OtaUpdateAttempts).
 type OTAUpdateAttempts struct {
 	clock    clock.Clock
@@ -287,7 +287,7 @@ const otaAttemptsPerFabric = 16
 // Begin starts an attempt, for a QueryImage that just arrived or an apply
 // under an unknown update token.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:146-152 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:146-152 at effbe2151
 // (begin); the per-fabric share is the module's.
 func (s *OTAUpdateAttempts) Begin(peer OTAPeer) *OTAUpdateAttempt {
 	var held []*OTAUpdateAttempt
@@ -316,7 +316,7 @@ func (s *OTAUpdateAttempts) Begin(peer OTAPeer) *OTAUpdateAttempt {
 // attempts with an offer, which it replaces; it does not end them
 // (AnswerAttempt does).
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:154-158 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:154-158 at effbe2151
 // (answer).
 func (s *OTAUpdateAttempts) Answer(a *OTAUpdateAttempt) []*OTAUpdateAttempt {
 	a.answer()
@@ -324,7 +324,7 @@ func (s *OTAUpdateAttempts) Answer(a *OTAUpdateAttempt) []*OTAUpdateAttempt {
 }
 
 // Find is the requestor's running attempt with an offer under token, nil
-// when none (OtaUpdateAttempts.ts:160-165 at db91886c).
+// when none (OtaUpdateAttempts.ts:160-165 at effbe2151).
 func (s *OTAUpdateAttempts) Find(peer OTAPeer, token []byte) *OTAUpdateAttempt {
 	for _, a := range s.Of(peer) {
 		a.mu.Lock()
@@ -338,7 +338,7 @@ func (s *OTAUpdateAttempts) Find(peer OTAPeer, token []byte) *OTAUpdateAttempt {
 }
 
 // Offered are the requestor's running attempts with an offer, oldest first
-// (OtaUpdateAttempts.ts:167-170 at db91886c).
+// (OtaUpdateAttempts.ts:167-170 at effbe2151).
 func (s *OTAUpdateAttempts) Offered(peer OTAPeer) []*OTAUpdateAttempt {
 	return slices.DeleteFunc(s.Of(peer), func(a *OTAUpdateAttempt) bool {
 		_, offered := a.Version()
@@ -347,7 +347,7 @@ func (s *OTAUpdateAttempts) Offered(peer OTAPeer) []*OTAUpdateAttempt {
 }
 
 // Of are the requestor's running attempts, also those whose query made no
-// offer yet, oldest first (OtaUpdateAttempts.ts:172-175 at db91886c).
+// offer yet, oldest first (OtaUpdateAttempts.ts:172-175 at effbe2151).
 func (s *OTAUpdateAttempts) Of(peer OTAPeer) []*OTAUpdateAttempt {
 	var out []*OTAUpdateAttempt
 	for _, a := range s.attempts {
@@ -358,13 +358,13 @@ func (s *OTAUpdateAttempts) Of(peer OTAPeer) []*OTAUpdateAttempt {
 	return out
 }
 
-// All are the running attempts, oldest first (OtaUpdateAttempts.ts:177-180 at db91886c).
+// All are the running attempts, oldest first (OtaUpdateAttempts.ts:177-180 at effbe2151).
 func (s *OTAUpdateAttempts) All() []*OTAUpdateAttempt { return slices.Clone(s.attempts) }
 
 // MakeOffer records the offer of a, once; it allows the apply. An error
 // reports a second offer, where matter.js throws an InternalError.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:74-83 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:74-83 at effbe2151
 // (makeOffer).
 func (s *OTAUpdateAttempts) MakeOffer(a *OTAUpdateAttempt, token []byte, version uint32) error {
 	return a.makeOffer(token, version)
@@ -373,13 +373,13 @@ func (s *OTAUpdateAttempts) MakeOffer(a *OTAUpdateAttempt, token []byte, version
 // DisallowApply takes the apply right of the offer of a, as its consent
 // was removed.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:85-88 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:85-88 at effbe2151
 // (disallowApply).
 func (s *OTAUpdateAttempts) DisallowApply(a *OTAUpdateAttempt) { a.disallowApply() }
 
 // SetStatus records a status of a; applyDelay counts only with Applying.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:95-100 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:95-100 at effbe2151
 // (setStatus).
 func (s *OTAUpdateAttempts) SetStatus(a *OTAUpdateAttempt, status OTAUpdateStatus, applyDelay time.Duration) {
 	a.setStatus(status, applyDelay)
@@ -390,7 +390,7 @@ func (s *OTAUpdateAttempts) SetStatus(a *OTAUpdateAttempt, status OTAUpdateStatu
 // which leaves a queued update linked to it as it is — EndAttempt is the
 // end the owner's queue learns of.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:121-130 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:121-130 at effbe2151
 // (end).
 func (s *OTAUpdateAttempts) End(a *OTAUpdateAttempt) { a.end() }
 
@@ -398,7 +398,7 @@ func (s *OTAUpdateAttempts) End(a *OTAUpdateAttempt) { a.end() }
 // TakeEnded: matter.js's #endAttempt ends it and resets the queued update
 // linked to it, which is the owner's half.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1216-1227 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1216-1227 at effbe2151
 // (#endAttempt), without the queue.
 func (s *OTAUpdateAttempts) EndAttempt(a *OTAUpdateAttempt) {
 	if a.Ended() {
@@ -420,7 +420,7 @@ func (s *OTAUpdateAttempts) TakeEnded() []*OTAUpdateAttempt {
 // AnswerAttempt marks the attempt answered and ends the requestor's
 // attempts it replaces.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2052-2057 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2068-2073 at effbe2151
 // (#answerAttempt).
 func (s *OTAUpdateAttempts) AnswerAttempt(a *OTAUpdateAttempt) {
 	for _, replaced := range s.Answer(a) {
@@ -431,7 +431,7 @@ func (s *OTAUpdateAttempts) AnswerAttempt(a *OTAUpdateAttempt) {
 // EndQuery ends the query's attempt unless the provider answered the query
 // with its offer.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1782-1791 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1782-1791 at effbe2151
 // (endQuery).
 func (s *OTAUpdateAttempts) EndQuery(a *OTAUpdateAttempt) {
 	if !a.Answered() {
@@ -442,7 +442,7 @@ func (s *OTAUpdateAttempts) EndQuery(a *OTAUpdateAttempt) {
 // OfferUpdate records the offer of the query, false when the attempt
 // ended meanwhile — the provider then answers NotAvailable.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1743-1761 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1743-1761 at effbe2151
 // (offerUpdate).
 func (s *OTAUpdateAttempts) OfferUpdate(a *OTAUpdateAttempt, token []byte, version uint32) bool {
 	if a.Ended() {
@@ -455,7 +455,7 @@ func (s *OTAUpdateAttempts) OfferUpdate(a *OTAUpdateAttempt, token []byte, versi
 // to apply: newVersion, or for 0 the version offered under the token —
 // false when the token has no running offer, as version 0 then names none.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1883-1895 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1899-1911 at effbe2151
 // (appliedVersionOf).
 func (s *OTAUpdateAttempts) AppliedVersionOf(peer OTAPeer, token []byte, newVersion uint32) (uint32, bool) {
 	if newVersion != 0 {
@@ -472,7 +472,7 @@ func (s *OTAUpdateAttempts) AppliedVersionOf(peer OTAPeer, token []byte, newVers
 // the request was resent; else the offer's apply right decides, which a
 // removed consent takes (rows 3 to 6 of the apply table).
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1945-1956 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1961-1972 at effbe2151
 // (#applyAllowed).
 func (s *OTAUpdateAttempts) ApplyAllowed(a *OTAUpdateAttempt, version uint32) bool {
 	if v, _ := a.Version(); v != version {
@@ -488,7 +488,7 @@ func (s *OTAUpdateAttempts) ApplyAllowed(a *OTAUpdateAttempt, version uint32) bo
 // ApplyAllowed. The owner then reports Applying for an allowed apply, and
 // Cancelled for a refused one with an attempt.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1897-1943 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1913-1959 at effbe2151
 // (applyUpdate), without the status report.
 func (s *OTAUpdateAttempts) ApplyUpdate(peer OTAPeer, token []byte, newVersion uint32) (*OTAUpdateAttempt, bool) {
 	version, ok := s.AppliedVersionOf(peer, token, newVersion)
@@ -609,7 +609,7 @@ func transferOlder(transfer interface {
 // nil when the token is unknown; an owner with a queue links it before it
 // judges its queued update.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1970-1980 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1986-1996 at effbe2151
 // (#updateApplied, the attempt).
 func (s *OTAUpdateAttempts) UpdateApplied(peer OTAPeer, token []byte) *OTAUpdateAttempt {
 	a := s.Find(peer, token)
@@ -626,7 +626,7 @@ func (s *OTAUpdateAttempts) UpdateApplied(peer OTAPeer, token []byte) *OTAUpdate
 // NotAvailable), and an offer of version — of any version when all is
 // set — loses its apply right.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1670-1692 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1670-1692 at effbe2151
 // (removeConsent, the attempts).
 func (s *OTAUpdateAttempts) RemoveConsent(peer OTAPeer, version uint32, all bool) {
 	for _, a := range s.Of(peer) {

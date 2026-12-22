@@ -32,7 +32,7 @@ var ErrSourceNodeMismatch = errors.New("channel: group encode sender node id dif
 
 // privacyHeaderOffset is where the obfuscated header region starts: the
 // Message Flags byte, the Session ID and the Security Flags stay in the
-// clear (GroupSession.ts:321, :323 — `headerBytes.slice(4)` /
+// clear (GroupSession.ts:321, :324 — `headerBytes.slice(4)` /
 // `headerBytes.slice(0, 4)`).
 const privacyHeaderOffset = 4
 
@@ -54,7 +54,7 @@ const privacyHeaderOffset = 4
 //     nonce, headerBytes) — AES-CCM, the unobfuscated header bytes as AAD.
 //
 // The header is the one the caller built (sessionId already the group
-// session id, GroupSession.ts:298); EncryptGroup does not change it.
+// session id, GroupSession.ts:299); EncryptGroup does not change it.
 //
 // The nonce is built from header.SourceNodeID, the id receivers read back
 // and rebuild the nonce from. sourceNodeID names the sender's node id and

@@ -311,7 +311,7 @@ func TestCommandFieldsReader_CommissioningComplete(t *testing.T) {
 // requestFallbacks) — a deliberate divergence recorded as
 // BD-Matter-LevelControl-LenientDecoders: matter.js refuses the absent
 // mandatory field (requestTlv.validate, CommandInvokeResponse.ts:486,
-// answered INVALID_COMMAND at :529-535 at db91886c), connectedhomeip reads
+// answered INVALID_COMMAND at :529-535 at effbe2151), connectedhomeip reads
 // it as null (LevelControlCluster.cpp:371 at 043d5633). Whether the
 // dispatch path stays lenient is the owner's (review II, R2-P6-wire-1209).
 func TestCommandFieldsReader_MoveToLevelVariants_AbsentTransitionTime(t *testing.T) {
@@ -645,7 +645,7 @@ func TestDecodeMoveToLevelRequest_NullTransitionTime(t *testing.T) {
 // TLV Null) decodes successfully on the dispatch path and leaves
 // TransitionTime nil — BD-Matter-LevelControl-LenientDecoders, a
 // divergence from matter.js, which refuses the absent mandatory field
-// (CommandInvokeResponse.ts:486, :529-535 at db91886c); connectedhomeip
+// (CommandInvokeResponse.ts:486, :529-535 at effbe2151); connectedhomeip
 // reads it as null (LevelControlCluster.cpp:371 at 043d5633). Review II,
 // R2-P6-wire-1209: the owner decides the dispatch path.
 func TestDecodeMoveToLevelRequest_AbsentTransitionTime(t *testing.T) {
@@ -889,7 +889,7 @@ func TestCommandFieldsReader_OpenCommissioningWindow(t *testing.T) {
 
 	// A 13-bit discriminator decodes: it is the handler's INVALID_COMMAND
 	// after the Busy checks, not a constraint error here (matter.js
-	// AdministratorCommissioningServer.ts:42, :92-97 at db91886c).
+	// AdministratorCommissioningServer.ts:42, :92-97 at effbe2151).
 	enc = tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutUint(tlv.ContextTag(0), 600)

@@ -4,7 +4,7 @@
 package commissioner
 
 // A port of matter.js packages/protocol/test/fabric/FabricAuthorityTest.ts at
-// 862ad75f: the controller's own fabric — admin vendor checks, persistence.
+// effbe2151: the controller's own fabric — admin vendor checks, persistence.
 //
 // matter.js's FabricAuthority.createFabric / defaultFabric over a
 // FabricManager is FabricAuthority over a ca.FabricStore here, NewFabric

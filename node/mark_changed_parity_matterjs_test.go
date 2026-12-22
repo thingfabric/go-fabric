@@ -2,8 +2,8 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/internal/MarkChangedTest.ts
-// at db91886c: a server reporting an attribute it computes on read, which
-// change detection never sees change (ServerBehaviorBacking.ts:179-211
+// at effbe2151: a server reporting an attribute it computes on read, which
+// change detection never sees change (ServerBehaviorBacking.ts:178-210
 // markChanged).
 //
 // matter.js serves onOff from an accessor of the behavior's State

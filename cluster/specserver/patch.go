@@ -34,7 +34,7 @@ import (
 //
 // Mirrors matter.js
 // packages/node/src/behavior/state/managed/values/ValuePatcher.ts at
-// db91886c: StructPatcher (:79-179; a key the schema does not declare is
+// effbe2151: StructPatcher (:79-179; a key the schema does not declare is
 // refused, :135-139) and ListPatcher (:184-251; a new entry patched over
 // its defaults, :230-234) over getDefaults (:51-74), which takes each
 // member's StoredDefaultValue under the supervisor's features
@@ -43,7 +43,7 @@ import (
 // Scope.ts:202-217; the stated default, else null for a mandatory
 // nullable member). The defaults are computed per call against the
 // instance's features, so two feature selections of one definition never
-// share them (ValuePatcher.ts:33-35, defaultsCache per supervisor).
+// share them (ValuePatcher.ts:42-44, defaultsCache per supervisor).
 func (i *Elements) PatchDefaults(attrID datatype.AttributeID, value any) (any, error) {
 	a := i.def.Attribute(attrID)
 	if a == nil || value == nil {

@@ -24,7 +24,7 @@ import (
 // OpenBasicCommissioningWindow (:115-127) opens the controller's window as
 // a basic one with the command's timeout and the admin fabric, and without
 // a PAKE verifier (DeviceCommissioner.allowBasicCommissioning builds the
-// PASE server from the node's own passcode, DeviceCommissioner.ts:130-137).
+// PASE server from the node's own passcode, DeviceCommissioner.ts:129-136).
 
 func newBasicAdmComm() *core.AdministratorCommissioning {
 	return core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{BasicCommissioning: true, FailSafeArmed: neverArmed})

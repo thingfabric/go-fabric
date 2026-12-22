@@ -34,7 +34,7 @@ import (
 // on every cluster of every endpoint.
 //
 // AddNOC installs a fabric's first entry, the default Administer entry of
-// §11.18.6.8.1, as soon as the fabric is persisted; an administrator
+// §11.18.6.8, as soon as the fabric is persisted; an administrator
 // writes the Acl and Extension lists of its own fabric afterwards
 // ([AccessControl.MatterWrite]), and both are persisted. Apple Home reads
 // Acl right after CASE; an empty / missing cluster surfaces as
@@ -51,7 +51,7 @@ type AccessControl struct {
 	// concurrent write's change is never undone under it (matter.js holds
 	// the datasource across a write's change and the commit's comparison,
 	// packages/node/src/behavior/state/managed/Datasource.ts:1554-1559 and
-	// :1662-1673 at db91886c). It is taken before mu, never under it, and
+	// :1662-1673 at effbe2151). It is taken before mu, never under it, and
 	// the store is called under it. A write emits its events while it
 	// holds writeMu, and an emitter's hook may run synchronously on the
 	// writer's goroutine, so no read path takes it: a read of Acl orders
@@ -112,7 +112,7 @@ type AccessControl struct {
 
 	// Event surface — wired by the bridge during topology assembly via
 	// [SetMatterEventEmitter] + [SetEndpoint] so [MatterWrite] can fire
-	// the spec-mandated AccessControlEntryChanged event (Matter §9.10.7.1,
+	// the spec-mandated AccessControlEntryChanged event (Matter §9.10.9.1,
 	// event id 0x0, priority Info) on every ACL mutation. Mirrors matter.js
 	// packages/node/src/behaviors/access-control/AccessControlServer.ts where
 	// acl attribute writes trigger the entryChanged event.
@@ -235,7 +235,7 @@ const (
 
 // AccessControlEntryChangedEvent is the payload for event 0x0000 on
 // cluster 0x001F. Mirrors Matter §9.10.7.1 and matter.js
-// packages/model/src/standard/elements/access-control.element.ts:72-85 at db91886c.
+// packages/model/src/standard/elements/access-control.element.ts:72-85 at effbe2151.
 // Priority: Info (MatterEventPriorityInfo).
 //
 // AdminNodeID and AdminPasscodeID are both nullable (quality X): the
@@ -253,7 +253,7 @@ type AccessControlEntryChangedEvent struct {
 
 // AccessControlExtensionChangedEvent is the payload for event 0x0001
 // on cluster 0x001F. Mirrors Matter §9.10.7.2 and matter.js
-// packages/model/src/standard/elements/access-control.element.ts:87-103 at db91886c
+// packages/model/src/standard/elements/access-control.element.ts:87-103 at effbe2151
 // (same field set as AccessControlEntryChanged, but LatestValue is an
 // AccessControlExtensionStruct). Priority: Info
 // (MatterEventPriorityInfo).
@@ -463,9 +463,9 @@ func (a *AccessControl) MatterDataVersion() datatype.DataVersion { return a.data
 // was actually present. Every fabric-scoped attribute must be purged
 // when its fabric is removed (Matter §9.10.5; matter.js strips every
 // fabric-scoped attribute entry of a deleted fabric generically,
-// packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:114
+// packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:111
 // limitNodeDataToAllowedFabrics, hooked to fabrics.events.deleting at
-// packages/node/src/node/server/ServerEnvironment.ts:188-195, at db91886c)
+// packages/node/src/node/server/ServerEnvironment.ts:188-195, at effbe2151)
 // — the ACL list is store-backed and
 // already cleared by the store's FK CASCADE, but Extension is an
 // in-memory map keyed by fabric index this cluster owns exclusively, so
@@ -740,7 +740,7 @@ func (a *AccessControl) MatterRead(ctx context.Context, attrID datatype.Attribut
 // ReadAttribute, a host's MatterRead): every fabric's entries, each
 // whole. Mirrors matter.js
 // packages/protocol/src/action/server/AccessControl.ts:250-253 and
-// :342-345 at db91886c (mayRead grants a local actor every attribute and
+// :342-345 at effbe2151 (mayRead grants a local actor every attribute and
 // every fabric-sensitive field before any fabric check) and
 // packages/node/src/behavior/state/managed/values/ListManager.ts:608-618
 // (createProxy filters a fabric-scoped list only for a remote actor).
@@ -887,7 +887,7 @@ func (a *AccessControl) fabricGone(ctx context.Context, fabric datatype.FabricIn
 // with UnsupportedAccess, and the entries' own FabricIndex is never
 // consulted for it. A local write — MatterWrite without a request
 // context, matter.js setStateOf — uses the fabric its entries carry
-// (entryFabric), and is refused without one. Mirrors chip src/app/WriteHandler.cpp:805-811 at 6170af84
+// (entryFabric), and is refused without one. Mirrors chip src/app/WriteHandler.cpp:804-810 at 043d5633
 // (UNSUPPORTED_ACCESS for a fabric-scoped list without an accessing fabric,
 // Core §8.7.3.2) and matter.js
 // packages/protocol/src/action/server/AccessControl.ts:358-365
@@ -915,14 +915,14 @@ func (a *AccessControl) writeFabric(ctx context.Context, attr string, entryFabri
 // Without a working write path Apple times out after 10 s and tears the
 // fabric down via RemoveFabric. An Extension write is held to matter.js's
 // checks — at most one entry for the fabric, its Data a well-formed TLV
-// list (AccessControlServer.ts:344-362, :416-434 at db91886c) — and to
+// list (AccessControlServer.ts:343-361, :414-432 at effbe2151) — and to
 // the model's 128 bytes of Data (access-control.element.ts:206).
 //
 // It names the written attribute when it stored a list —
 // the accessing fabric's ACL or Extension list differed from the one it
 // held. A list equal to the held one is not stored, fires no change event
 // and leaves the server's own version (matter.js Datasource.ts:1672-1673,
-// :1692-1708 at db91886c); the read, the comparison and the store hold
+// :1692-1708 at effbe2151); the read, the comparison and the store hold
 // writeMu, so a concurrent write is never undone under an unchanged verdict.
 func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	switch attrID {
@@ -987,7 +987,7 @@ func (a *AccessControl) writeACL(ctx context.Context, value any) ([]datatype.Att
 
 // validateACLEntries is the ACL write's validation of the written entries.
 func (a *AccessControl) validateACLEntries(entries []store.ACLEntry) error {
-	// Validation — Mirrors chip src/access/AccessControl.cpp:681-763 at 6170af84
+	// Validation — Mirrors chip src/access/AccessControl.cpp:681-763 at 043d5633
 	// Entry::IsValid() and matter.js packages/node/src/behaviors/
 	// access-control/AccessControlServer.ts:165-265. Rules:
 	//   1. AccessControlEntriesPerFabric (≤ 4 entries on this fabric).
@@ -998,16 +998,16 @@ func (a *AccessControl) validateACLEntries(entries []store.ACLEntry) error {
 	//   5. Group-AuthMode entries must NOT carry Administer privilege.
 	//   6. CASE-AuthMode: each non-zero subject must be a valid CASE
 	//      NodeID (operational range) or CASE Auth Tag.
-	//      Mirrors chip AccessControl.cpp:736 at 6170af84 IsValidCaseNodeId check.
+	//      Mirrors chip AccessControl.cpp:736 at 043d5633 IsValidCaseNodeId check.
 	//   7. Group-AuthMode: each subject must be a valid Group NodeID
 	//      (0xFFFF_FFFF_FFFF_FF00 .. 0xFFFF_FFFF_FFFF_FFFF range).
-	//      Mirrors chip AccessControl.cpp:736 at 6170af84 IsValidGroupNodeId check.
+	//      Mirrors chip AccessControl.cpp:736 at 043d5633 IsValidGroupNodeId check.
 	//   8. Target ClusterId must be ≤ 0xFFFF_FFFF (Matter §7.18.2.4).
-	//      Mirrors chip AccessControl.cpp:747 at 6170af84 IsValidClusterId.
+	//      Mirrors chip AccessControl.cpp:747 at 043d5633 IsValidClusterId.
 	//   9. Target EndpointId must be ≤ 0xFFFE (0xFFFF is wildcard/invalid).
-	//      Mirrors chip AccessControl.cpp:748 at 6170af84 IsValidEndpointId.
+	//      Mirrors chip AccessControl.cpp:748 at 043d5633 IsValidEndpointId.
 	//  10. Target DeviceTypeId must be ≤ 0xFFFF_FFFF.
-	//      Mirrors chip AccessControl.cpp:749 at 6170af84 IsValidDeviceTypeId.
+	//      Mirrors chip AccessControl.cpp:749 at 043d5633 IsValidDeviceTypeId.
 	//  11. DeviceType and Endpoint on the same Target are mutually exclusive.
 	//  12. At least one of (Cluster, Endpoint, DeviceType) must be set on each Target.
 	// Limit failures → ResourceExhausted; semantic failures →
@@ -1067,7 +1067,7 @@ func (a *AccessControl) validateACLEntry(i int, e store.ACLEntry) error {
 // validateACLSubjects validates the subjects of the written entry i.
 func validateACLSubjects(i int, e store.ACLEntry) error {
 	// Subject range validation per AuthMode.
-	// Mirrors chip src/access/AccessControl.cpp:736 at 6170af84 IsValidCaseNodeId /
+	// Mirrors chip src/access/AccessControl.cpp:736 at 043d5633 IsValidCaseNodeId /
 	// IsValidGroupNodeId per-subject checks inside Entry::IsValid().
 	for j, subj := range e.Subjects {
 		if subj == 0 {
@@ -1104,10 +1104,10 @@ func validateACLTargets(i int, e store.ACLEntry) error {
 		}
 		// Cluster / Endpoint / DeviceType ID validity, in the same
 		// order matter.js checks them. Mirrors matter.js
-		// packages/node/src/behaviors/access-control/AccessControlServer.ts:254-265 at db91886c
+		// packages/node/src/behaviors/access-control/AccessControlServer.ts:254-265 at effbe2151
 		// (ClusterId.isValid / EndpointNumber.isValid / DeviceTypeId.isValid,
 		// each throwing ConstraintError). Cross-check chip
-		// AccessControl.cpp:747-749 at 6170af84 IsValidClusterId / IsValidEndpointId /
+		// AccessControl.cpp:747-749 at 043d5633 IsValidClusterId / IsValidEndpointId /
 		// IsValidDeviceTypeId guards in Entry::IsValid().
 		if t.Cluster != nil && !aclIsValidClusterID(*t.Cluster) {
 			return spec.Errorf(contract.StatusConstraintError, "core: AccessControl.ACL[%d].Targets[%d] write: constraint error: Cluster 0x%08X is not a valid ClusterId", i, j, *t.Cluster)
@@ -1149,14 +1149,14 @@ func (a *AccessControl) commitACL(ctx context.Context, fabric datatype.FabricInd
 	}
 	// Snapshot old ACL before the replace so we can classify the
 	// change type for the spec-mandated AccessControlEntryChanged event
-	// (§9.10.7.1). We read before write; a store error here is
+	// (§9.10.9.1). We read before write; a store error here is
 	// non-fatal for the write itself — we fall back to ChangeType=Changed
 	// if the snapshot fails.
 	oldEntries, listErr := a.store.ListACL(ctx, fabric)
 	// A write of the list the fabric holds changes nothing: it is not
 	// stored, advances no version and fires no event, as matter.js
 	// notes no change and queues no $Changed for an equal value
-	// (Datasource.ts:1692-1708 at db91886c, #noteIfChanged). Without
+	// (Datasource.ts:1692-1708 at effbe2151, #noteIfChanged). Without
 	// the old list the write is stored and counts as a change.
 	if listErr == nil && aclEntriesEqual(oldEntries, out) {
 		return nil, false, nil
@@ -1168,7 +1168,7 @@ func (a *AccessControl) commitACL(ctx context.Context, fabric datatype.FabricInd
 		// and NO_MEMORY (ResourceExhausted) on this write and returns
 		// every other error unchanged
 		// (src/app/clusters/access-control-server/access-control-cluster.cpp:376-401
-		// at 6170af84, applied in WriteAttribute :529-535), and an error that is no IM status is FAILURE
+		// at 043d5633, applied in WriteAttribute :529-535), and an error that is no IM status is FAILURE
 		// (src/protocols/interaction_model/StatusCode.cpp:41-63).
 		return nil, false, spec.Errorf(contract.StatusFailure, "core: AccessControl.ACL write: %w", storeFailure(err))
 	}
@@ -1183,7 +1183,7 @@ func (a *AccessControl) commitACL(ctx context.Context, fabric datatype.FabricInd
 // notifyACLChanged emits the AccessControlEntryChanged events of a stored
 // ACL write. The caller holds writeMu.
 func (a *AccessControl) notifyACLChanged(ctx context.Context, fabric datatype.FabricIndex, oldEntries, out []store.ACLEntry) {
-	// Emit AccessControlEntryChanged per Matter §9.10.7.1, one event per
+	// Emit AccessControlEntryChanged per Matter §9.10.9.1, one event per
 	// entry of the writing fabric, the way matter.js
 	// AccessControlServer.ts #handleAccessControlListChange does: each
 	// position of the new list is Added (no old entry there) or Changed,
@@ -1263,7 +1263,7 @@ func (a *AccessControl) writeExtension(ctx context.Context, value any) ([]dataty
 	// The read of the held entries, the comparison and the store are
 	// one step under writeMu, as for the ACL in commitACL: entries equal to the
 	// held ones are neither persisted nor stored, advance no version
-	// and fire no event (Datasource.ts:1692-1708 at db91886c).
+	// and fire no event (Datasource.ts:1692-1708 at effbe2151).
 	a.writeMu.Lock()
 	defer a.writeMu.Unlock()
 	c, changed, err := a.commitExtension(ctx, fabric, stamped)
@@ -1281,7 +1281,7 @@ func validateExtensionEntries(entries []acldef.AccessControlExtensionStruct) err
 	// fabric below (a write reaches no other fabric's list), so more
 	// than one entry in a single write always means
 	// more than one entry for that fabric. Mirrors matter.js
-	// AccessControlServer.ts:344-362 at db91886c
+	// AccessControlServer.ts:343-361 at effbe2151
 	// (#validateAccessControlExtensionChanges): a fabric may hold at
 	// most one AccessControlExtensionStruct.
 	if len(entries) > 1 {
@@ -1292,7 +1292,7 @@ func validateExtensionEntries(entries []acldef.AccessControlExtensionStruct) err
 			return spec.Errorf(contract.StatusConstraintError, "core: AccessControl.Extension[%d] write: constraint error: Data length %d exceeds max 128", i, len(e.Data))
 		}
 		// Data must itself decode as a well-formed TLV List — mirrors
-		// matter.js AccessControlServer.ts:416-434 at db91886c
+		// matter.js AccessControlServer.ts:414-432 at effbe2151
 		// (extensionEntryValidator's default implementation). A blob
 		// that fails this is rejected rather than stored, so a
 		// garbage write cannot wedge a later fabric-scoped read.
@@ -1382,7 +1382,7 @@ func (a *AccessControl) commitExtension(ctx context.Context, fabric datatype.Fab
 // a stored Extension write. The caller holds writeMu.
 func (a *AccessControl) notifyExtensionChanged(ctx context.Context, fabric datatype.FabricIndex, c extensionCommit, stamped []acldef.AccessControlExtensionStruct) {
 	emitter, endpoint, oldExtensions := c.emitter, c.endpoint, c.oldExtensions
-	// Emit AccessControlExtensionChanged per Matter §9.10.7.2, the
+	// Emit AccessControlExtensionChanged per Matter §9.10.9.2, the
 	// same way notifyACLChanged emits AccessControlEntryChanged:
 	// one event per write, ChangeType derived from the per-fabric
 	// list-length delta, LatestValue=nil for a bulk-replace (spec
@@ -1428,7 +1428,7 @@ func (a *AccessControl) notifyExtensionChanged(ctx context.Context, fabric datat
 // (review II, R2-P7-acl-04): INVALID_DATA_TYPE for the path, the status
 // matter.js's write validation answers a value of the wrong datatype with
 // (ValidateError, packages/protocol/src/action/errors.ts:55-57
-// at db91886c; owner decision 234, review II, W6-test-17, R2-P6-err-3112).
+// at effbe2151; owner decision 234, review II, W6-test-17, R2-P6-err-3112).
 // A command's payload of the wrong Go type stays INVALID_COMMAND.
 var errAccessControlInvalidValue error = spec.Errorf(contract.StatusInvalidDataType, "core: AccessControl invalid value")
 
@@ -1534,7 +1534,7 @@ func describeAccessControl(auxiliary bool) contract.ClusterDescription {
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 // Called by the bridge during topology assembly so [MatterWrite] can
-// fire the §9.10.7.1 AccessControlEntryChanged event without the
+// fire the §9.10.9.1 AccessControlEntryChanged event without the
 // cluster holding a direct reference to the bridge. Idempotent.
 func (a *AccessControl) SetMatterEventEmitter(emitter contract.EventEmitter) {
 	a.mu.Lock()
@@ -1573,7 +1573,7 @@ func aclIsValidCASESubject(id uint64) bool {
 	// CASE Auth Tag: upper 32 bits == 0xFFFF_FFFD. The low 16 bits carry
 	// the CAT version, which MUST NOT be 0 — a version-0 CAT is rejected
 	// with ConstraintError. Mirrors matter.js
-	// packages/node/src/behaviors/access-control/AccessControlServer.ts:205-212 at db91886c
+	// packages/node/src/behaviors/access-control/AccessControlServer.ts:205-212 at effbe2151
 	// (CaseAuthenticatedTag.getVersion(cat) === 0 → ConstraintError) and
 	// packages/types/src/datatype/CaseAuthenticatedTag.ts:76
 	// (getVersion = tag & 0xffff). Matter §6.6.2.1.2.
@@ -1630,7 +1630,7 @@ func aclIsValidGroupSubject(id uint64) bool {
 // type byte is TlvType.List (0x17) and whose final byte is the
 // EndOfContainer marker (0x18), with everything in between parsing as
 // balanced TLV. Mirrors matter.js
-// packages/node/src/behaviors/access-control/AccessControlServer.ts:416-434 at db91886c
+// packages/node/src/behaviors/access-control/AccessControlServer.ts:414-432 at effbe2151
 // (extensionEntryValidator, the default implementation): a controller
 // may attach arbitrary vendor metadata to a fabric's Extension entry,
 // but the octet-string must itself be decodable TLV, or a later
@@ -1743,8 +1743,8 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry contract.ACLEntry) {
 // as matter.js WebRtcTransportRequestorServer.ts #nodeOnline reads the
 // fabric's acl, checks it with .some(…) and appends through
 // node.setStateOf(AccessControlServer, { acl })
-// (packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:157-166,
-// :178 at db91886c).
+// (packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:156-165,
+// :177 at effbe2151).
 //
 // The read of the fabric record, the read of the list, the comparison and
 // the store are one step under the server's write lock (writeMu), the lock
