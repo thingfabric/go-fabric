@@ -310,10 +310,10 @@ func (c *Commissioner) nocSeam() nocUpdateSeam {
 // CASE Authenticated Tags differ from those the peer authenticated with
 // ([ErrCertificateUpdateRefused]). It arms with a random non-zero
 // Breadcrumb and sends CommissioningComplete only over a session on which
-// it has just read its own Breadcrumb and the new NOC; otherwise, and
-// when CommissioningComplete fails, it disarms and decides from a read on
-// another new session; an UpdateNOC or a later step that goes unanswered
-// gets one recovery pass. The step table is matter.js's
+// it has just read its own Breadcrumb and the new NOC. In every other case,
+// a refused CommissioningComplete among them, it disarms, and a further
+// session shows what the peer holds; an UpdateNOC or a later step that goes
+// unanswered gets one recovery pass. The step table is matter.js's
 // (OperationalCertificateUpdate.ts:185-214). After UpdateNOC, after a
 // rollback and on an unknown outcome it gives up the peer's sessions,
 // drops the resumption record and restarts the peer's subscriptions.
@@ -883,22 +883,21 @@ type disarmed struct {
 	cause     error
 }
 
-// completeUpdate commits the new NOC over a new CASE session or disarms
-// (commitOrDisarm); after a disarm it decides from what the peer reports on
-// another new session. It fails when the peer cannot be reached, a read fails
-// or CommissioningComplete is not answered; when the read after a refused
-// CommissioningComplete fails it fails with an aggregate of the refusal and
-// the read's error. timeout is the connection timeout, 0 the default. Mirrors
-// matter.js OperationalCertificateUpdate.ts:556-628 at effbe2151
-// (completeUpdate).
+// completeUpdate commits the new NOC or disarms (commitOrDisarm). A disarm
+// leaves the outcome open; the certificate the peer then reports over a further
+// session settles it. An error is a peer out of reach, a failed read or an
+// unanswered CommissioningComplete; where the peer had refused to commit and
+// the later read failed too, it holds both. timeout is the connection timeout,
+// 0 the default. Mirrors matter.js OperationalCertificateUpdate.ts:556-628 at
+// effbe2151 (completeUpdate).
 func (u *nocUpdate) completeUpdate(ctx context.Context, cert installed, timeout time.Duration) (*completion, error) {
 	u.forgetSessions(ctx, "Operational certificate of the peer was updated")
 	done, ended, err := u.commitOrDisarm(ctx, cert, timeout)
 	if err != nil || done != nil {
 		return done, err
 	}
-	// As in matter.js, this pass only reads: an unconfirmed disarm is not sent
-	// again here.
+	// Nothing is sent but the read, also after a disarm the peer did not
+	// confirm, as in matter.js.
 	u.forgetSessions(ctx, "Peer may have reverted to its previous operational certificate")
 	state, err := u.readState(ctx, timeout)
 	if err != nil {
@@ -921,10 +920,10 @@ func (u *nocUpdate) completeUpdate(ctx context.Context, cert installed, timeout 
 	return &completion{kind: completionUnknown, cause: ended.cause}, nil
 }
 
-// commitOrDisarm sends CommissioningComplete over a new CASE session, but only
-// after it read this update's Breadcrumb and the new NOC on that session and
-// when nothing speaks against the NOC. done is the outcome when the session
-// tells it: the peer committed, or it holds its previous NOC with no fail-safe
+// commitOrDisarm opens a CASE session and reads on it what the peer holds. It
+// sends CommissioningComplete when that is the new NOC, under the Breadcrumb
+// this update armed with, and nothing speaks against the NOC. done is the outcome where this session tells
+// it: the peer committed, or it holds its previous NOC and no fail-safe is
 // left. In every other case the fail-safe is disarmed, done is nil and ended
 // says how that went.
 func (u *nocUpdate) commitOrDisarm(ctx context.Context, cert installed, timeout time.Duration) (done *completion, ended disarmed, err error) {

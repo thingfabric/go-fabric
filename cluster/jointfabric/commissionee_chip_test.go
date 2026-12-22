@@ -3,7 +3,8 @@
 
 // JCMCommissionee: a port of connectedhomeip
 // src/app/clusters/joint-fabric-administrator-server/tests/TestJCMCommissionee.cpp
-// at 6170af84 (13 TEST_F), by meaning. Its fixture that records the stages is
+// at 043d5633, by meaning (its case of the root key's length is in
+// jcm_attempt_chip_test.go). Its fixture that records the stages is
 // the whole run over a recordingReach, the one that runs a single stage a call
 // of the step; its cases of a commissionee freed under a read in flight are
 // the end of the verification's context, which the fail-safe brings.
@@ -27,10 +28,10 @@ func resultOf(t *testing.T, do func(context.Context) (jcm.Result, error)) jcm.Re
 }
 
 // TestNextStageFollowsExpectedOrder and TestSuccessfulProgressionAdvancesAllStages
-// (TestJCMCommissionee.cpp:382-452) are TestCommissioneeStageOrder, and
+// (TestJCMCommissionee.cpp:387-457) are TestCommissioneeStageOrder, and
 // TestRun of client/jcm for the order of any steps.
 
-// TestErrorDuringStagePropagatesToCompletion is TestJCMCommissionee.cpp:454-479.
+// TestErrorDuringStagePropagatesToCompletion is TestJCMCommissionee.cpp:459-484.
 func TestErrorDuringStagePropagatesToCompletion(t *testing.T) {
 	fx := newExitFixture(t)
 	fx.endpoint = jcm.InvalidEndpointID
@@ -40,7 +41,7 @@ func TestErrorDuringStagePropagatesToCompletion(t *testing.T) {
 	}
 }
 
-// TestStoreEndpointIdSuccess is TestJCMCommissionee.cpp:481-504.
+// TestStoreEndpointIdSuccess is TestJCMCommissionee.cpp:486-509.
 func TestStoreEndpointIdSuccess(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	if r := resultOf(t, fx.a.newCommissionee(3, 55).storeEndpointID); r != jcm.Success {
@@ -51,7 +52,7 @@ func TestStoreEndpointIdSuccess(t *testing.T) {
 	}
 }
 
-// TestStoreEndpointIdError is TestJCMCommissionee.cpp:506-529.
+// TestStoreEndpointIdError is TestJCMCommissionee.cpp:511-534.
 func TestStoreEndpointIdError(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	_ = resultOf(t, fx.a.newCommissionee(3, 55).storeEndpointID)
@@ -63,7 +64,7 @@ func TestStoreEndpointIdError(t *testing.T) {
 	}
 }
 
-// TestReadCommissionerAdminFabricIndexSuccess is TestJCMCommissionee.cpp:531-545.
+// TestReadCommissionerAdminFabricIndexSuccess is TestJCMCommissionee.cpp:536-550.
 func TestReadCommissionerAdminFabricIndexSuccess(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	fx.a.reach = &fakeReach{f: fx.f, adminIndex: 1}
@@ -72,7 +73,7 @@ func TestReadCommissionerAdminFabricIndexSuccess(t *testing.T) {
 		t.Fatalf("result %s, index %d", r, c.info.AdminFabricIndex)
 	}
 	// A failed read and a null index are ReadAdminAttributeFailed, index 0
-	// InvalidAdministratorFabricIndex (:185-211).
+	// InvalidAdministratorFabricIndex.
 	for _, r := range []*fakeReach{{f: fx.f, readErr: errors.New("read")}, {f: fx.f, null: true}} {
 		fx.a.reach = r
 		if got := resultOf(t, fx.a.newCommissionee(3, 77).readCommissionerAdminFabricIndex); got != jcm.ReadAdminAttributeFailed {
@@ -85,7 +86,7 @@ func TestReadCommissionerAdminFabricIndexSuccess(t *testing.T) {
 	}
 }
 
-// TestReadAdminFabricsPopulatesCommissionerInfo is TestJCMCommissionee.cpp:547-578.
+// TestReadAdminFabricsPopulatesCommissionerInfo is TestJCMCommissionee.cpp:552-583.
 func TestReadAdminFabricsPopulatesCommissionerInfo(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	c := fx.a.newCommissionee(3, 78)
@@ -102,7 +103,7 @@ func TestReadAdminFabricsPopulatesCommissionerInfo(t *testing.T) {
 	}
 }
 
-// TestReadAdminCertsPopulatesCommissionerRcac is TestJCMCommissionee.cpp:580-607.
+// TestReadAdminCertsPopulatesCommissionerRcac is TestJCMCommissionee.cpp:615-642.
 func TestReadAdminCertsPopulatesCommissionerRcac(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	c := fx.a.newCommissionee(3, 79)
@@ -119,7 +120,7 @@ func TestReadAdminCertsPopulatesCommissionerRcac(t *testing.T) {
 	}
 }
 
-// TestReadAdminNOCsPopulatesCommissionerCerts is TestJCMCommissionee.cpp:609-641.
+// TestReadAdminNOCsPopulatesCommissionerCerts is TestJCMCommissionee.cpp:644-676.
 func TestReadAdminNOCsPopulatesCommissionerCerts(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	c := fx.a.newCommissionee(3, 80)
@@ -132,7 +133,7 @@ func TestReadAdminNOCsPopulatesCommissionerCerts(t *testing.T) {
 	}
 }
 
-// TestValidateAdministratorIdsMatch is TestJCMCommissionee.cpp:643-682.
+// TestValidateAdministratorIdsMatch is TestJCMCommissionee.cpp:678-717.
 func TestValidateAdministratorIdsMatch(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	c := fx.a.newCommissionee(3, 92)
@@ -161,7 +162,7 @@ func TestValidateAdministratorIdsMatch(t *testing.T) {
 }
 
 // TestPerformVendorIdVerificationCompletesOnceOnReadFailure is
-// TestJCMCommissionee.cpp:684-743: a failed read of the commissioner ends the
+// TestJCMCommissionee.cpp:761-778: a failed read of the commissioner ends the
 // verification with VendorIDVerificationFailed, and nothing after it runs.
 func TestPerformVendorIdVerificationCompletesOnceOnReadFailure(t *testing.T) {
 	fx := newExitFixture(t)
@@ -174,7 +175,7 @@ func TestPerformVendorIdVerificationCompletesOnceOnReadFailure(t *testing.T) {
 }
 
 // TestPerformVendorIdVerificationDoesNotUseFreedCommissioneeOnReadFailure
-// is TestJCMCommissionee.cpp:745-765: after the failure nothing of the
+// is TestJCMCommissionee.cpp:784-801: after the failure nothing of the
 // verification runs on; the commissioner is not asked to sign.
 func TestPerformVendorIdVerificationDoesNotUseFreedCommissioneeOnReadFailure(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
@@ -185,7 +186,7 @@ func TestPerformVendorIdVerificationDoesNotUseFreedCommissioneeOnReadFailure(t *
 	}
 }
 
-// TestFailSafeAsyncReadUseAfterFree is TestJCMCommissionee.cpp:767-838: the
+// TestFailSafeAsyncReadUseAfterFree is TestJCMCommissionee.cpp:845-873: the
 // fail-safe ends an announcement whose read is in flight; the late answer
 // completes nothing and the fabric's VID stays unverified.
 func TestFailSafeAsyncReadUseAfterFree(t *testing.T) {
