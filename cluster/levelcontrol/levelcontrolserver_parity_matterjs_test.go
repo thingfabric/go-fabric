@@ -61,7 +61,7 @@ func testStopsTimersWhenDestroyed(t *testing.T) {
 		clk.Advance(99 * time.Millisecond)
 	}
 	// The transition timer and the deferred emit timer (expectTimers(1),
-	// :180-183, for each name).
+	// LevelControlServerTest.ts:352-357, for each name).
 	if armed := clk.Armed(); len(armed) != 2 {
 		t.Fatalf("armed timers %v, want the transition's and the deferred report's", armed)
 	}

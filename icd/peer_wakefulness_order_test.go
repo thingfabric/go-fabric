@@ -112,3 +112,40 @@ func TestPeerWakefulnessSetOperatingModeIsOneStep(t *testing.T) {
 		}
 	})
 }
+
+// TestPeerWakefulnessTellsTheObserversOfTheChange: a change is told to the
+// observers registered when it happened, also when it waits behind another
+// one, and an observer that panics keeps only the rest of that change from
+// being told.
+func TestPeerWakefulnessTellsTheObserversOfTheChange(t *testing.T) {
+	t.Parallel()
+	w, _, _ := litPeer()
+	var seen []string
+	note := func(who string) func(bool) {
+		return func(v bool) { seen = append(seen, fmt.Sprintf("%s %v", who, v)) }
+	}
+	first := true
+	w.OnOperatingModeChanged(func(v bool) {
+		note("first")(v)
+		if first {
+			first = false
+			w.SetOperatingMode(true, false) // queued behind the change being told
+			w.OnOperatingModeChanged(note("late"))
+			panic("observer")
+		}
+	})
+	w.OnOperatingModeChanged(note("second"))
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("the panic did not reach the caller")
+			}
+		}()
+		w.SetOperatingMode(false, false)
+	}()
+	w.SetOperatingMode(false, false)
+	want := []string{"first false", "first true", "second true", "first false", "second false", "late false"}
+	if !slices.Equal(seen, want) {
+		t.Fatalf("told %q, want %q", seen, want)
+	}
+}

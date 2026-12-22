@@ -13,36 +13,13 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	clientpeer "thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/route"
 )
-
-// RetrySchedule configures the retries of a sustained subscription —
-// matter.js RetrySchedule.Configuration
-// (packages/general/src/net/RetrySchedule.ts:67-109). A zero field takes
-// the schedule's default (an initial interval of 1 s, a backoff of 2); a
-// zero MaximumInterval and JitterFactor mean none. A field out of range is
-// taken as the nearest value that keeps the base interval from shrinking
-// below the initial one: an initial interval below 0 as 1 s, a backoff
-// below 1 (or NaN) as 1, a maximum interval below 0 as none and a jitter
-// factor outside [0, 1] (or NaN) as the bound it passed (0 for NaN) — this
-// module's hardening (review II, R3-api-3580).
-//
-// As a [SubscribeRequest].Retries it is merged field by field over the
-// default sustained schedule (15 s, doubling, at most an hour, a quarter
-// of jitter, no timeout): a zero field takes
-// the default's field. "None" therefore has its own values there:
-// [NoMaximumInterval] and [NoJitter] (review II, R3-api-3580, owner
-// decision 566).
-type RetrySchedule struct {
-	InitialInterval time.Duration
-	BackoffFactor   float64
-	MaximumInterval time.Duration
-	JitterFactor    float64
-}
 
 // defaultSustainRetries is the schedule a sustained subscription whose
 // [SubscribeRequest].Retries is the zero value retries on, and the one a
@@ -52,7 +29,7 @@ type RetrySchedule struct {
 // Mirrors matter.js
 // packages/protocol/src/action/client/subscription/SustainedSubscription.ts:614-630
 // (SustainedSubscription.DefaultRetrySchedule) at effbe2151.
-var defaultSustainRetries = RetrySchedule{
+var defaultSustainRetries = clock.RetrySchedule{
 	InitialInterval: 15 * time.Second,
 	BackoffFactor:   2,
 	MaximumInterval: time.Hour,
@@ -71,88 +48,26 @@ const NoJitter float64 = -1
 
 // sustainRetries is the schedule req's sustained subscription retries on:
 // its Retries merged field by field over defaultSustainRetries, a zero
-// field taking the default's — matter.js
+// field taking the default's, without a timeout or count: a sustained
+// subscription is retried until it is closed — matter.js
 // "RetrySchedule.Configuration(SustainedSubscription.DefaultRetrySchedule,
 // sustainRetries)" (packages/protocol/src/action/client/ClientInteraction.ts:267-270),
 // "{ ...defaults, ...config }" (packages/general/src/net/RetrySchedule.ts:114-119)
 // at effbe2151. matter.js sets that configuration per ClientInteraction
 // (ClientInteraction.ts:178, :1176), this module per request (review II,
 // R3-api-3580, owner decision 566).
-func sustainRetries(req SubscribeRequest) RetrySchedule {
-	cfg, o := defaultSustainRetries, req.Retries
-	if o.InitialInterval != 0 {
-		cfg.InitialInterval = o.InitialInterval
-	}
-	if o.BackoffFactor != 0 {
-		cfg.BackoffFactor = o.BackoffFactor
-	}
-	if o.MaximumInterval != 0 {
-		cfg.MaximumInterval = o.MaximumInterval
-	}
-	if o.JitterFactor != 0 {
-		cfg.JitterFactor = o.JitterFactor
-	}
-	return cfg
+func sustainRetries(req SubscribeRequest) clock.RetrySchedule {
+	s := req.Retries.WithDefaults(defaultSustainRetries)
+	s.Timeout, s.MaximumCount = 0, 0
+	return s
 }
 
-// retries yields the intervals of a schedule without timeout or count
-// limit — RetrySchedule's iterator (RetrySchedule.ts:28-60): the jitter
-// (the floor, in milliseconds, of jitterFactor × interval × a draw in
-// [0, 1)) is added, the sum clamped to the maximum, and the base
-// multiplied by the backoff.
-type retries struct {
-	cfg  RetrySchedule
-	rand func() float64
-	base time.Duration
-	// establishedAt is, for the schedule of short-lived subscriptions,
-	// when the sustained subscription was last established (R2-P6-fsm-2110).
+// lossRetries paces the replacement of short-lived subscriptions.
+type lossRetries struct {
+	*clock.RetryIntervals
+	// establishedAt is when the sustained subscription was last
+	// established (R2-P6-fsm-2110).
 	establishedAt time.Time
-}
-
-// reset starts the schedule over at its initial interval.
-func (r *retries) reset() { r.base = r.cfg.InitialInterval }
-
-func newRetries(cfg RetrySchedule, rand func() float64) *retries {
-	if cfg.InitialInterval <= 0 {
-		cfg.InitialInterval = time.Second
-	}
-	switch {
-	case cfg.BackoffFactor == 0:
-		cfg.BackoffFactor = 2
-	case !(cfg.BackoffFactor >= 1):
-		cfg.BackoffFactor = 1
-	}
-	if cfg.MaximumInterval < 0 {
-		cfg.MaximumInterval = 0
-	}
-	switch {
-	case !(cfg.JitterFactor >= 0):
-		cfg.JitterFactor = 0
-	case cfg.JitterFactor > 1:
-		cfg.JitterFactor = 1
-	}
-	return &retries{cfg: cfg, rand: rand, base: cfg.InitialInterval}
-}
-
-// current is the interval the next step waits, its jitter not counted.
-func (r *retries) current() time.Duration {
-	if r.cfg.MaximumInterval != 0 && r.base > r.cfg.MaximumInterval {
-		return r.cfg.MaximumInterval
-	}
-	return r.base
-}
-
-func (r *retries) next() time.Duration {
-	maxJitterMs := r.cfg.JitterFactor * float64(r.base) / float64(time.Millisecond)
-	jitter := time.Duration(math.Floor(maxJitterMs*r.rand())) * time.Millisecond
-	interval := r.base + jitter
-	if r.cfg.MaximumInterval != 0 && interval > r.cfg.MaximumInterval {
-		interval = r.cfg.MaximumInterval
-	}
-	if next := float64(r.base) * r.cfg.BackoffFactor; next < math.MaxInt64 {
-		r.base = time.Duration(next)
-	}
-	return interval
 }
 
 // sustainedState is what a sustained subscription keeps beside its
@@ -418,7 +333,7 @@ func (c *Interaction) runSustained(outer *Subscription, floor, ceiling time.Dura
 	// failed attempts of an outage do not count against the subscription
 	// that ends it. Ahead of matter.js; the rule is this module's (review
 	// II, R2-P6-fsm-2110).
-	losses := newRetries(sustainRetries(outer.request), c.rand)
+	losses := &lossRetries{RetryIntervals: sustainRetries(outer.request).Intervals(c.rand)}
 	for {
 		req, closed, deliberate := innerRequest(outer, updated)
 		// The attempt's network: a mode-flip recreate's goes out on the
@@ -435,7 +350,7 @@ func (c *Interaction) runSustained(outer *Subscription, floor, ceiling time.Dura
 			return
 		}
 
-		schedule := newRetries(sustainRetries(outer.request), c.rand)
+		schedule := sustainRetries(outer.request).Intervals(c.rand)
 		var held *icd.PeerWakefulness
 		for {
 			inner, err := c.sustainAttempt(ctx, st, outer.peer, &req, floor, ceiling, &bootstrap, &needRefresh)
@@ -469,7 +384,7 @@ func (c *Interaction) runSustained(outer *Subscription, floor, ceiling time.Dura
 				awaitFreshSignal = true
 				break
 			}
-			retry := schedule.next()
+			retry, _ := schedule.Next()
 			c.log.InfoContext(ctx, "matter.controller.interaction.sustain_retry",
 				slog.Uint64("node_id", uint64(outer.peer.NodeID)), slog.Duration("retry", retry), slog.Any("err", err))
 			if !c.sleep(ctx, retry) {
@@ -506,10 +421,10 @@ func (c *Interaction) runSustained(outer *Subscription, floor, ceiling time.Dura
 // awaiting, which has no timed retry and which the gate parks for its
 // next wake. It reports whether the loop replaces the subscription (a
 // loss), and false for ok when ctx ended.
-func (c *Interaction) afterEstablishment(ctx context.Context, outer *Subscription, losses *retries, lost bool) (replace, ok bool) {
-	lasted := c.clock.Now().Sub(losses.establishedAt) >= losses.current()
+func (c *Interaction) afterEstablishment(ctx context.Context, outer *Subscription, losses *lossRetries, lost bool) (replace, ok bool) {
+	lasted := c.clock.Now().Sub(losses.establishedAt) >= losses.Current()
 	if lasted {
-		losses.reset()
+		losses.Reset()
 	}
 	if !lost {
 		return false, true
@@ -519,7 +434,7 @@ func (c *Interaction) afterEstablishment(ctx context.Context, outer *Subscriptio
 	if lasted || requiresAwait(outer.wakefulness()) {
 		return true, true
 	}
-	retry := losses.next()
+	retry, _ := losses.Next()
 	c.log.InfoContext(ctx, "matter.controller.interaction.sustain_retry",
 		slog.Uint64("node_id", uint64(outer.peer.NodeID)), slog.Duration("retry", retry), slog.String("reason", "subscription lost early"))
 	return true, c.sleep(ctx, retry)

@@ -105,7 +105,7 @@ func (s *HeldBooleanState) aroundStore(ctx context.Context, _ specserver.StoreCa
 		return store(nil)
 	}
 	err := store(func(stored specserver.Siblings) { s.keep(ctx, stored) })
-	s.events.Deliver(ctx)
+	s.events.Deliver(contract.SubjectOf(ctx).IsPeer())
 	return err
 }
 

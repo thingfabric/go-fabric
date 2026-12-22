@@ -165,8 +165,7 @@ func TestColorControlRateMoves(t *testing.T) {
 }
 
 // TestColorControlCroppedTargets ports describe "ColorControl cropped
-// targets": a target beyond the range is cropped before the rate, so the
-// movement to the bound takes the whole transition time.
+// targets".
 func TestColorControlCroppedTargets(t *testing.T) {
 	type tc struct {
 		name           string

@@ -137,10 +137,6 @@ Device side:. (Triage 2026-10-29: owner's hand test (manual test list C5), no wa
 
 Controller side:. (Triage 2026-10-29: wave H3, node options and the embedding layer.)
 
-- **Known answers are sent with their original TTL.**
-  `client/discovery/solicitor.go:368-375`; matter.js #4756 sends the
-  remaining TTL rounded up and omits a record past half its TTL
-  (`DnssdSolicitor.ts:280-291`, RFC 6762 § 7.1). (Triage 2026-10-29: wave C1, the controller remainder two.)
 - **A status the peer sent is not told from a local one.**
   `client/interaction/interaction.go:56` `StatusError`; matter.js #4750
   `ResultStatus.received` (`ResultStatus.ts:1-35`). Low. (Milestone 5.)

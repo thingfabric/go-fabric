@@ -535,7 +535,7 @@ func TestParityMatterJS_LevelControlNullCurrentLevel(t *testing.T) {
 			if st, ok := statusOf(err); !ok || st != contract.StatusFailure {
 				t.Errorf("%s: %v, want FAILURE", cmd.name, err)
 			}
-			if err == nil || !strings.Contains(err.Error(), "cannot execute "+cmd.name+":") || !strings.Contains(err.Error(), "CurrentLevel is null") {
+			if err == nil || !strings.Contains(err.Error(), "levelcontrol: "+cmd.name+" starts from CurrentLevel") || !strings.Contains(err.Error(), "which is null") {
 				t.Errorf("%s: the error %v does not name the command and the null CurrentLevel", cmd.name, err)
 			}
 			if !isNull(t, srv) {

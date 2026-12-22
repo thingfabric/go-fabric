@@ -114,9 +114,9 @@ type Config struct {
 	// application to set (ColorControlOverrides.ts); its default
 	// EnhancedColorMode is XY.
 	InitialColorMode *ccdef.EnhancedColorModeEnum
-	// InitialX and InitialY are the starting CurrentX / CurrentY; both
-	// zero is matter.js's default, 24939 / 24701 (ColorControlServer.ts
-	// State, "the default values specified prior to Matter 1.4.2").
+	// InitialX and InitialY are the starting CurrentX / CurrentY; both zero
+	// is matter.js's default, 24939 / 24701 (ColorControlServer.ts State),
+	// which is that of the revisions before Matter 1.4.2.
 	InitialX, InitialY uint16
 	// InitialHue, InitialSaturation and InitialEnhancedHue are the starting
 	// CurrentHue, CurrentSaturation and EnhancedCurrentHue (matter.js

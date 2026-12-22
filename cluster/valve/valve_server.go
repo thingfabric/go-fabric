@@ -163,7 +163,7 @@ func New(cfg Config) (*Server, error) {
 	if slices.Contains(cfg.Attributes, valvedef.AttrLevelStep) {
 		s.levelStep = cfg.LevelStep
 		if s.levelStep == 0 {
-			s.levelStep = 1 // the definition's default (element :46-49)
+			s.levelStep = 1 // the definition's default (valve-configuration-and-control.element.ts:46-49)
 		}
 		if s.levelStep > 50 {
 			return nil, fmt.Errorf("%w: LevelStep %d is outside 1 to 50", ErrSelection, s.levelStep)
@@ -363,11 +363,12 @@ func (s *Server) writeChanged(ctx context.Context, attrID datatype.AttributeID, 
 // where served, DefaultOpenLevel.
 //
 // Both carry access "RW VO"; the others are "R V" and are rejected as
-// UNSUPPORTED_WRITE rather than silently dropped, an id the cluster does
-// not serve as UNSUPPORTED_ATTRIBUTE. The definition checks the value: a
-// null DefaultOpenDuration clears the default (resource :50-52), any other
-// value must satisfy constraint "min 1", so zero is a CONSTRAINT_ERROR
-// rather than a duration of no seconds; DefaultOpenLevel is 1 to 100.
+// UNSUPPORTED_WRITE rather than silently dropped, an id the cluster does not
+// serve as UNSUPPORTED_ATTRIBUTE. The definition checks the value: a null
+// DefaultOpenDuration clears the default
+// (valve-configuration-and-control.resource.ts:50-52), any other value must
+// satisfy constraint "min 1", so zero is a CONSTRAINT_ERROR rather than a
+// duration of no seconds; DefaultOpenLevel is 1 to 100.
 //
 // It names the written attribute when [Server.writeChanged] reports a change.
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
@@ -414,9 +415,10 @@ func (s *Server) compliesWithLevelStep(level uint8) bool {
 // the host port; neither reports Success on its own.
 //
 // A host error surfaces as the generic Failure status. The cluster's own
-// StatusCodeEnum carries FailureDueToFault (0x2, element :83-85), but
-// nothing in the port says a refusal came from a valve fault, and
-// claiming one would put a diagnosis on the wire that was never measured.
+// StatusCodeEnum carries FailureDueToFault (0x2,
+// valve-configuration-and-control.element.ts:83-86), but nothing in the port
+// says a refusal came from a valve fault, and claiming one would put a
+// diagnosis on the wire that was never measured.
 func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
 }
@@ -611,10 +613,10 @@ func openRequestFrom(fields any) (valvedef.OpenRequest, error) {
 // [Server.resolveLevel]'s.
 func openRequestFromGenerated(r valvedef.OpenRequest) (valvedef.OpenRequest, error) { return r, nil }
 
-// errTargetLevel refuses an Open that carries TargetLevel on a valve
-// without the Level feature: the field is conformance "[LVL]" (element
-// :62). Ignoring it would open the valve to a level the controller never
-// got told was impossible.
+// errTargetLevel refuses an Open that carries TargetLevel on a valve without
+// the Level feature: the field is conformance "[LVL]"
+// (valve-configuration-and-control.element.ts:62). Ignoring it would open the
+// valve to a level the controller never got told was impossible.
 var errTargetLevel = spec.Errorf(contract.StatusConstraintError, "valve: Open carries TargetLevel, which needs the Level feature this server does not advertise")
 
 // The description's Reportable lists the attributes that move while the valve runs:

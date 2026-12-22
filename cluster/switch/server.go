@@ -17,7 +17,7 @@
 //
 //   - [Server.SetRawPosition] is matter.js `rawPosition`: debounced by the
 //     debounce delay when one is set, decided at once otherwise
-//     (#handleRawPosition :128-151, #handleDebouncedPosition :153-157).
+//     (#handleRawPosition SwitchServer.ts:128-151, #handleDebouncedPosition :153-157).
 //   - [Server.SetCurrentPosition] is a position the host debounced itself,
 //     matter.js's write of `currentPosition` (#handleWrittenPosition
 //     :177-190).
@@ -31,10 +31,10 @@
 //
 // A source that knows only gestures keeps its path: the server implements
 // [contract.SwitchEventEmitter], so a host that narrates InitialPress,
-// ShortRelease, LongPress and LongRelease reaches the same events and
-// moves CurrentPosition with them. Report a switch through positions or
-// through gestures, not both — matter.js says the same of rawPosition and
-// currentPosition (the class doc, :63-64).
+// ShortRelease, LongPress and LongRelease reaches the same events and moves
+// CurrentPosition with them. Report a switch through positions or through
+// gestures, not both — as in matter.js through one of rawPosition and
+// currentPosition (SwitchServer.ts:63-64).
 package switchserver
 
 import (
@@ -54,18 +54,21 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/outbox"
 )
 
 // The defaults of matter.js's added state (SwitchServer.ts:14-15,
 // :465-475).
 const (
-	// DefaultLongPressDelay is DEFAULT_LONG_PRESS_DELAY, Seconds(2) (:15).
+	// DefaultLongPressDelay is DEFAULT_LONG_PRESS_DELAY, Seconds(2)
+	// (SwitchServer.ts:15).
 	DefaultLongPressDelay = 2 * time.Second
-	// DefaultMultiPressDelay is DEFAULT_MULTIPRESS_DELAY, Millis(300) (:14).
+	// DefaultMultiPressDelay is DEFAULT_MULTIPRESS_DELAY, Millis(300)
+	// (SwitchServer.ts:14).
 	DefaultMultiPressDelay = 300 * time.Millisecond
-	// DefaultNumberOfPositions is the State default (:474).
+	// DefaultNumberOfPositions is the State default (SwitchServer.ts:474).
 	DefaultNumberOfPositions uint8 = 2
-	// DefaultMultiPressMax is the State default (:475).
+	// DefaultMultiPressMax is the State default (SwitchServer.ts:475).
 	DefaultMultiPressMax uint8 = 2
 )
 
@@ -75,7 +78,7 @@ var ErrConfig = errors.New("switch: configuration outside the cluster's model")
 // ErrPositionOutOfRange reports a position outside 0..NumberOfPositions-1.
 // The error [Server.SetRawPosition] and [Server.SetCurrentPosition] return
 // wraps it and answers CONSTRAINT_ERROR (matter.js #assertPositionInRange
-// :122-126).
+// SwitchServer.ts:122-126).
 var ErrPositionOutOfRange = errors.New("switch: position outside 0..NumberOfPositions-1")
 
 // ErrEventNotServed is the error a gesture input ([Server.FireInitialPress]
@@ -94,24 +97,25 @@ type Config struct {
 	// Endpoint is the endpoint the events are addressed to; 0 leaves it to
 	// the bridge, which sets it at assembly ([Server.SetEndpoint]).
 	Endpoint datatype.EndpointNumber
-	// NumberOfPositions is the attribute; 0 is 2 (:474).
+	// NumberOfPositions is the attribute; 0 is 2 (SwitchServer.ts:474).
 	NumberOfPositions uint8
-	// MultiPressMax is the attribute (MSM only); 0 is 2 (:475).
+	// MultiPressMax is the attribute (MSM only); 0 is 2
+	// (SwitchServer.ts:475).
 	MultiPressMax uint8
 	// CurrentPosition is the position the switch starts in; rawPosition
-	// starts there too (initialize :81-82).
+	// starts there too (initialize SwitchServer.ts:81-82).
 	CurrentPosition uint8
-	// MomentaryNeutralPosition is the position a momentary switch rests
-	// in (:471, default 0).
+	// MomentaryNeutralPosition is the position a momentary switch rests in
+	// (SwitchServer.ts:471, default 0).
 	MomentaryNeutralPosition uint8
 	// DebounceDelay debounces [Server.SetRawPosition]; 0 decides a raw
-	// position at once (debounceDelay, optional, :462).
+	// position at once (debounceDelay, optional, SwitchServer.ts:462).
 	DebounceDelay time.Duration
 	// LongPressDelay is the hold that makes a press long (MSL); 0 is
-	// [DefaultLongPressDelay] (:465).
+	// [DefaultLongPressDelay] (SwitchServer.ts:465).
 	LongPressDelay time.Duration
-	// MultiPressDelay is the release that ends a multi-press sequence
-	// (MSM); 0 is [DefaultMultiPressDelay] (:468).
+	// MultiPressDelay is the release that ends a multi-press sequence (MSM);
+	// 0 is [DefaultMultiPressDelay] (SwitchServer.ts:468).
 	MultiPressDelay time.Duration
 	// Clock runs the debounce, long-press and multi-press timers; nil is
 	// [clock.System].
@@ -166,8 +170,7 @@ type Server struct {
 	previousMultiPressPosition int // -1: null
 	currentLongPressPosition   int // -1: null
 	currentIsLongPress         bool
-	outbox                     []delivery
-	draining                   bool
+	outbox                     outbox.Queue
 	// observe is the parity tests' seam: told about every change of
 	// currentPosition and rawPosition, in delivery order.
 	observe func(kind changeKind, oldValue, newValue uint8)
@@ -387,7 +390,8 @@ func (s *Server) RawPosition() uint8 {
 }
 
 // SetDebounceDelay sets the debounce delay of [Server.SetRawPosition]; 0
-// decides a raw position at once (matter.js state.debounceDelay, :462).
+// decides a raw position at once (matter.js state.debounceDelay,
+// SwitchServer.ts:462).
 func (s *Server) SetDebounceDelay(d time.Duration) {
 	s.mu.Lock()
 	s.debounceDelay = d
@@ -395,16 +399,16 @@ func (s *Server) SetDebounceDelay(d time.Duration) {
 }
 
 // SetLongPressDelay sets the hold that makes a press long; 0 is
-// [DefaultLongPressDelay] (state.longPressDelay, :465). A timer already
-// running keeps its delay.
+// [DefaultLongPressDelay] (state.longPressDelay, SwitchServer.ts:465). A
+// timer already running keeps its delay.
 func (s *Server) SetLongPressDelay(d time.Duration) {
 	s.mu.Lock()
 	s.longPressDelay = cmpOr(d, DefaultLongPressDelay)
 	s.mu.Unlock()
 }
 
-// SetMultiPressDelay sets the release that ends a multi-press sequence; 0
-// is [DefaultMultiPressDelay] (state.multiPressDelay, :468).
+// SetMultiPressDelay sets the release that ends a multi-press sequence; 0 is
+// [DefaultMultiPressDelay] (state.multiPressDelay, SwitchServer.ts:468).
 func (s *Server) SetMultiPressDelay(d time.Duration) {
 	s.mu.Lock()
 	s.multiPressDelay = cmpOr(d, DefaultMultiPressDelay)
@@ -445,7 +449,7 @@ func (s *Server) SetRawPosition(ctx context.Context, position uint8) error {
 	}
 	s.setRawPositionLocked(ctx, position)
 	s.mu.Unlock()
-	s.drain()
+	s.outbox.Deliver(false)
 	return nil
 }
 
@@ -476,7 +480,7 @@ func (s *Server) SetCurrentPosition(ctx context.Context, position uint8) error {
 	}
 	s.moveTo(ctx, position)
 	s.mu.Unlock()
-	s.drain()
+	s.outbox.Deliver(false)
 	return nil
 }
 
@@ -514,13 +518,13 @@ func (s *Server) event(ctx context.Context, id datatype.EventID, payload any) {
 	s.push(delivery{ctx: ctx, kind: changeEvent, event: id, payload: payload})
 }
 
-// decidePosition decides the events of a change from previousPosition to
-// position and starts or stops the timers it affects. Mirrors matter.js
-// SwitchServer.ts:230-326.
+// decidePosition is matter.js's #decidePosition (SwitchServer.ts:230-326). It
+// reads previousPosition and position with the server's press state, queues
+// the events and starts or stops the two timers.
 func (s *Server) decidePosition(ctx context.Context, previousPosition, position uint8) {
 	if s.ls {
-		// A latching switch reports each change of position (:234-238;
-		// Application Cluster §1.13.6.1).
+		// A latching switch reports each change of position
+		// (SwitchServer.ts:234-238; Application Cluster §1.13.6.1).
 		s.event(ctx, swdef.EventSwitchLatched, swdef.SwitchLatchedEvent{NewPosition: position})
 		return
 	}
@@ -528,12 +532,10 @@ func (s *Server) decidePosition(ctx context.Context, previousPosition, position 
 	neutral := s.neutralPosition
 	isPressed := position != neutral
 
-	// A move between two pressed positions, as with a joystick, continues
-	// the press instead of starting a new one (:243-244).
+	// Pressed before and pressed now (SwitchServer.ts:243-244).
 	isMove := isPressed && previousPosition != neutral
 
-	// A press reported as long stays one press until its release; an
-	// action switch reports one press per cycle (:248-251).
+	// SwitchServer.ts:248-251.
 	var isNewPress bool
 	if s.as {
 		isNewPress = !isMove && !s.multiPressSequenceActive
@@ -541,7 +543,7 @@ func (s *Server) decidePosition(ctx context.Context, previousPosition, position 
 		isNewPress = !isMove || !s.currentIsLongPress
 	}
 
-	// Momentary switch (:253-262).
+	// Momentary switch (SwitchServer.ts:253-262).
 	if isPressed && isNewPress {
 		if !s.multiPressReportingAborted {
 			s.event(ctx, swdef.EventInitialPress, swdef.InitialPressEvent{NewPosition: position})
@@ -556,23 +558,22 @@ func (s *Server) decidePosition(ctx context.Context, previousPosition, position 
 		switch {
 		case !isPressed:
 			if s.currentIsLongPress {
-				// Released after a LongPress since the previous
-				// InitialPress (:266-270).
+				// Released after a LongPress since the previous InitialPress
+				// (SwitchServer.ts:266-270).
 				s.event(ctx, swdef.EventLongRelease, swdef.LongReleaseEvent{PreviousPosition: previousPosition})
 			} else if s.currentLongPressPosition >= 0 && !s.as && s.currentPressReported {
-				// Released with no LongPress since the previous
-				// InitialPress (:271-280).
+				// Released with no LongPress since the previous InitialPress
+				// (SwitchServer.ts:271-280).
 				s.event(ctx, swdef.EventShortRelease, swdef.ShortReleaseEvent{PreviousPosition: previousPosition})
 			}
 			s.longPressTimer.stop()
 			s.currentIsLongPress = false
 			s.currentLongPressPosition = -1
 		case isMove && (s.as || s.currentIsLongPress):
-			// Long press detection restarts with each InitialPress, which
-			// this move does not report (:285-287).
+			// The timer is left alone (SwitchServer.ts:285-287).
 			s.currentLongPressPosition = int(position)
 		default:
-			// :288-296.
+			// SwitchServer.ts:288-296.
 			s.longPressTimer.stop()
 			s.currentIsLongPress = false
 			s.currentLongPressPosition = int(position)
@@ -580,7 +581,7 @@ func (s *Server) decidePosition(ctx context.Context, previousPosition, position 
 		}
 	case s.msr && !isPressed && s.currentPressReported:
 		// Without MSL a release is short, even after a long hold
-		// (:297-301).
+		// (SwitchServer.ts:297-301).
 		s.event(ctx, swdef.EventShortRelease, swdef.ShortReleaseEvent{PreviousPosition: previousPosition})
 	}
 
@@ -589,7 +590,7 @@ func (s *Server) decidePosition(ctx context.Context, previousPosition, position 
 	}
 
 	if s.msm {
-		// :307-325.
+		// The multi-press sequence (SwitchServer.ts:307-325).
 		if !isPressed {
 			if s.multiPressSequenceActive {
 				s.previousMultiPressPosition = int(previousPosition)
@@ -623,10 +624,9 @@ func (s *Server) countFurtherPress(ctx context.Context, position uint8) {
 	}
 }
 
-// handleLongPress runs when the switch was held in one press for the
-// long-press delay. Mirrors matter.js SwitchServer.ts:343-354: a long press
-// only starts a cycle of its own; inside a multi-press sequence it counts
-// as a press.
+// handleLongPress is the long-press timer's end. After a first press it
+// reports LongPress and closes the multi-press sequence; in a later press of
+// a sequence it does nothing. Mirrors matter.js SwitchServer.ts:343-354.
 func (s *Server) handleLongPress(ctx context.Context) {
 	position := s.currentLongPressPosition
 	if position < 0 || s.currentNumberOfPresses > 1 {
@@ -680,7 +680,7 @@ func (s *Server) ResetState(ctx context.Context) {
 	s.endMultiPressSequence()
 	s.setRawPositionLocked(ctx, s.currentPosition)
 	s.mu.Unlock()
-	s.drain()
+	s.outbox.Deliver(false)
 }
 
 // MatterClose implements [contract.Lifecycle]: the bridge calls it
@@ -719,36 +719,15 @@ func (s *Server) startTimer(ctx context.Context, slot *timerSlot, d time.Duratio
 		slot.t = nil
 		fn(armed)
 		s.mu.Unlock()
-		s.drain()
+		s.outbox.Deliver(false)
 	})
 }
 
 // push appends one delivery to the outbox; the caller holds s.mu.
-func (s *Server) push(d delivery) { s.outbox = append(s.outbox, d) }
+func (s *Server) push(d delivery) { s.outbox.Add(func() { s.deliver(d) }) }
 
-// drain delivers the outbox in order with no lock held. One goroutine
-// drains at a time; an input on another goroutine meanwhile appends and
-// leaves its deliveries to the running drain, so the order holds.
-func (s *Server) drain() {
-	s.mu.Lock()
-	if s.draining {
-		s.mu.Unlock()
-		return
-	}
-	s.draining = true
-	for len(s.outbox) > 0 {
-		d := s.outbox[0]
-		s.outbox = s.outbox[1:]
-		observe := s.observe
-		s.mu.Unlock()
-		s.deliver(observe, d)
-		s.mu.Lock()
-	}
-	s.draining = false
-	s.mu.Unlock()
-}
-
-func (s *Server) deliver(observe func(changeKind, uint8, uint8), d delivery) {
+// deliver tells one entry of the outbox, with no lock held.
+func (s *Server) deliver(d delivery) {
 	switch d.kind {
 	case changeEvent:
 		// An event outside EventList is dropped (SwitchServer.ts:225).
@@ -761,6 +740,9 @@ func (s *Server) deliver(observe func(changeKind, uint8, uint8), d delivery) {
 		_ = s.MarkChanged(d.ctx, swdef.AttrCurrentPosition)
 	case changeRawPosition:
 	}
+	s.mu.Lock()
+	observe := s.observe
+	s.mu.Unlock()
 	if observe != nil {
 		observe(d.kind, d.oldValue, d.newValue)
 	}
@@ -828,7 +810,7 @@ func (s *Server) gesture(ctx context.Context, event datatype.EventID, payload an
 		s.push(delivery{ctx: ctx, kind: changeCurrentPosition, oldValue: old, newValue: position})
 	}
 	s.mu.Unlock()
-	s.drain()
+	s.outbox.Deliver(false)
 	return err
 }
 

@@ -406,8 +406,8 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 	latched := s.currentLatch != nil && *s.currentLatch
 	stateReports, currentReports := s.stateReports, s.currentReports
 	s.mu.RUnlock()
-	// Latch and Speed of a feature the server does not advertise are
-	// ignored (cluster§5.4.8.2; chip :579, :592).
+	// Latch and Speed of a feature the server does not advertise are ignored
+	// (cluster§5.4.8.2; chip ClosureControlCluster.cpp:584, :597).
 	latch, speed := req.Latch, req.Speed
 	if !s.has(closuredef.FeatureMotionLatching) {
 		latch = nil
@@ -417,10 +417,10 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 	}
 	target := req.Position
 	if target == nil && latch == nil && speed == nil && !latched {
-		// The fallback to the outstanding target moves the closure, which
-		// a latched closure may do only with Latch false in the request
-		// (chip :607-620); a request that carries none falls back to
-		// nothing while latched (review II, R2-P1-clu-06).
+		// The fallback to the outstanding target moves the closure, which a
+		// latched closure may do only with Latch false in the request (chip
+		// ClosureControlCluster.cpp:612-625); a request that carries none
+		// falls back to nothing while latched (review II, R2-P1-clu-06).
 		target = fallback
 	}
 	if target != nil {
@@ -441,7 +441,8 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 			return spec.Errorf(contract.StatusInvalidInState, "closure: MoveTo Latch %t is not allowed remotely (LatchControlModes 0x%X)", *latch, s.latchModes)
 		}
 	}
-	// chip :597-602: a Speed outside ThreeLevelAutoEnum is CONSTRAINT_ERROR.
+	// chip ClosureControlCluster.cpp:597-602: a Speed outside
+	// ThreeLevelAutoEnum is CONSTRAINT_ERROR.
 	if speed != nil && !slices.ContainsFunc(closuredef.ThreeLevelAutoEnumDef.Values, func(v spec.EnumValue) bool { return v.Value == uint64(*speed) }) {
 		return spec.Errorf(contract.StatusConstraintError, "closure: MoveTo speed %d is not a ThreeLevelAutoEnum value", *speed)
 	}
@@ -573,10 +574,10 @@ func (s *ControlServer) invokeCalibrate(ctx context.Context) error {
 	if err := calibrator.Calibrate(ctx); err != nil {
 		return fmt.Errorf("closure: Calibrate: %w", err)
 	}
-	// chip sets Calibrating after the delegate (:658-661) under its stack
-	// lock; a MainState the drive reported while the calibrator had the
-	// command (Stopped from a calibration already done, Error) is newer
-	// and stays.
+	// chip sets Calibrating after the delegate (HandleCalibrate,
+	// ClosureControlCluster.cpp:662-667) under its stack lock; a MainState
+	// the drive reported while the calibrator had the command (Stopped from a
+	// calibration already done, Error) is newer and stays.
 	s.mu.Lock()
 	written := s.stateReports == stateReports
 	if written {
@@ -695,9 +696,9 @@ func (s *ControlServer) FeatureMap() uint32 { return s.inst.FeatureMap() }
 
 // SetCurrentPosition records a position the device reported.
 //
-// pos nil means the drive is somewhere between its named stops — mid
-// travel, most often — which the spec expresses as a null Position rather
-// than a nearest-stop guess.
+// pos nil means the drive is somewhere between its named stops, mid travel
+// most often: Position has a null for that, so the server guesses no nearest
+// stop.
 //
 // A change of SecureState — true exactly at FullyClosed, and latched
 // where the closure advertises MotionLatching — emits SecureStateChanged.

@@ -16,12 +16,6 @@
       "candidates": 2
     },
     {
-      "file": "cluster/sensing/ambient.go",
-      "line": 52,
-      "citation": "namespace.h:29-45",
-      "kind": "file not found"
-    },
-    {
       "file": "cluster/threadbr/diagnostics_test.go",
       "line": 27,
       "citation": "test/fixtures/otbr-rest/diagnostics.json",
@@ -264,7 +258,7 @@
     {
       "file": "cluster/camera/avstream.go",
       "tree": "connectedhomeip",
-      "line": 645,
+      "line": 647,
       "citation": "CameraAVStreamManagementCluster.cpp:1946-1950",
       "resolved": "src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -293,6 +287,105 @@
       "identifier": "WebRTC",
       "nearest": 279,
       "occurrences": 2
+    },
+    {
+      "file": "cluster/camera/provider_peer.go",
+      "tree": "connectedhomeip",
+      "line": 87,
+      "citation": "webrtc-provider-manager.cpp:1377-1381",
+      "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "SendICECandidatesCommand",
+      "nearest": 1354,
+      "occurrences": 2
+    },
+    {
+      "file": "cluster/camera/pushtransport.go",
+      "tree": "connectedhomeip",
+      "line": 331,
+      "citation": "PushAVStreamTransportLogic.cpp:112-120",
+      "resolved": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "PushTransport",
+      "nearest": 227,
+      "occurrences": 0
+    },
+    {
+      "file": "cluster/camera/pushtransport.go",
+      "tree": "connectedhomeip",
+      "line": 451,
+      "citation": "PushAVStreamTransportLogic.cpp:647-780",
+      "resolved": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "ValidateIncomingTransportOptions",
+      "nearest": 571,
+      "occurrences": 3
+    },
+    {
+      "file": "cluster/camera/pushtransport.go",
+      "tree": "connectedhomeip",
+      "line": 511,
+      "citation": "PushAVStreamTransportLogic.cpp:788-844",
+      "resolved": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "ValidateIncomingTransportOptions",
+      "nearest": 571,
+      "occurrences": 3
+    },
+    {
+      "file": "cluster/camera/pushtransport.go",
+      "tree": "connectedhomeip",
+      "line": 583,
+      "citation": "PushAVStreamTransportLogic.cpp:870-966",
+      "resolved": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "ValidateStreamParameters",
+      "nearest": 849,
+      "occurrences": 3
+    },
+    {
+      "file": "cluster/camera/pushtransport_chip_test.go",
+      "tree": "connectedhomeip",
+      "line": 115,
+      "citation": "TestPushAVStreamTransportCluster.cpp:472-476",
+      "resolved": "src/app/clusters/push-av-stream-transport-server/tests/TestPushAVStreamTransportCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "TestTLSClientManagementDelegate",
+      "nearest": 453,
+      "occurrences": 20
+    },
+    {
+      "file": "cluster/camera/pushtransport_chip_test.go",
+      "tree": "connectedhomeip",
+      "line": 339,
+      "citation": "TestPushAVStreamTransportCluster.cpp:2055-2272",
+      "resolved": "src/app/clusters/push-av-stream-transport-server/tests/TestPushAVStreamTransportCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "SafeAttributePersistenceProvider",
+      "nearest": 3275,
+      "occurrences": 0
+    },
+    {
+      "file": "cluster/camera/pushtransport_chip_test.go",
+      "tree": "connectedhomeip",
+      "line": 402,
+      "citation": "TestURLParsing.cpp:475-651",
+      "resolved": "src/app/clusters/push-av-stream-transport-server/tests/TestURLParsing.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "AllocatePushTransport",
+      "nearest": 201,
+      "occurrences": 3
+    },
+    {
+      "file": "cluster/closure/closurecontrol_features_chip_test.go",
+      "tree": "connectedhomeip",
+      "line": 367,
+      "citation": "ClosureControlCluster.cpp:347-365",
+      "resolved": "src/app/clusters/closure-control-server/ClosureControlCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "OverallTargetState",
+      "nearest": 419,
+      "occurrences": 6
     },
     {
       "file": "cluster/core/administrator_commissioning.go",
@@ -528,8 +621,8 @@
     {
       "file": "cluster/energy/commodity_test.go",
       "tree": "connectedhomeip",
-      "line": 523,
-      "citation": "Server.cpp:704-709",
+      "line": 525,
+      "citation": "commodity-tariff-server.cpp:704-709",
       "resolved": "src/app/clusters/commodity-tariff-server/commodity-tariff-server.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "FindDay",
@@ -540,7 +633,7 @@
       "file": "cluster/energy/commoditytariff.go",
       "tree": "connectedhomeip",
       "line": 87,
-      "citation": "DataMgmt.h:563-566",
+      "citation": "CommodityTariffAttrsDataMgmt.h:563-566",
       "resolved": "src/app/clusters/commodity-tariff-server/CommodityTariffAttrsDataMgmt.h",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "StartDate",
@@ -561,200 +654,24 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 85,
-      "citation": "EvseDelegate.cpp:1339-1354",
+      "line": 78,
+      "citation": "EnergyEvseDelegateImpl.cpp:1614-1626",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "EnergyMeterReadingRequested",
-      "nearest": 1632,
-      "occurrences": 1
+      "identifier": "ClearTargets",
+      "nearest": 591,
+      "occurrences": 4
     },
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 93,
-      "citation": "examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp:485-525",
+      "line": 91,
+      "citation": "EVSEManufacturerImpl.cpp:495-535",
       "resolved": "examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "NextChargeStartTime",
       "nearest": 427,
       "occurrences": 0
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "tree": "connectedhomeip",
-      "line": 124,
-      "citation": "EvseDelegate.cpp:1747-1846",
-      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "EvseSession",
-      "nearest": 2012,
-      "occurrences": 6
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "tree": "connectedhomeip",
-      "line": 478,
-      "citation": "EvseDelegate.cpp:1733-1738",
-      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "IsEvsePluggedIn",
-      "nearest": 1998,
-      "occurrences": 1
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "tree": "connectedhomeip",
-      "line": 528,
-      "citation": "EvseDelegate.cpp:489-500",
-      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "HwSetMaxHardwareChargeCurrentLimit",
-      "nearest": 639,
-      "occurrences": 1
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "tree": "connectedhomeip",
-      "line": 546,
-      "citation": "EvseDelegate.cpp:510-521",
-      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "HwSetMaxHardwareDischargeCurrentLimit",
-      "nearest": 660,
-      "occurrences": 1
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "tree": "connectedhomeip",
-      "line": 709,
-      "citation": "EvseDelegate.cpp:605-685",
-      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "HwSetState",
-      "nearest": 794,
-      "occurrences": 5
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "tree": "connectedhomeip",
-      "line": 790,
-      "citation": "EvseDelegate.cpp:731-743",
-      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "HwSetRFID",
-      "nearest": 927,
-      "occurrences": 1
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "tree": "connectedhomeip",
-      "line": 802,
-      "citation": "EvseDelegate.cpp:753-787",
-      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "HwSetVehicleID",
-      "nearest": 944,
-      "occurrences": 2
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "tree": "connectedhomeip",
-      "line": 827,
-      "citation": "EvseDelegate.cpp:818-833",
-      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "HwDiagnosticsComplete",
-      "nearest": 1009,
-      "occurrences": 2
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "tree": "connectedhomeip",
-      "line": 1140,
-      "citation": "EnergyEvseDelegateImpl.cpp:1795-1796",
-      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "StopSession",
-      "nearest": 2055,
-      "occurrences": 2
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "tree": "connectedhomeip",
-      "line": 1388,
-      "citation": "EvseDelegate.cpp:356-373",
-      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "StartDiagnostics",
-      "nearest": 501,
-      "occurrences": 3
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "tree": "connectedhomeip",
-      "line": 1440,
-      "citation": "EvseCluster.cpp:574-586",
-      "resolved": "src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "HandleSetTargets",
-      "nearest": 643,
-      "occurrences": 2
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "tree": "connectedhomeip",
-      "line": 1441,
-      "citation": "EvseDelegate.cpp:378-399",
-      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "SetTargets",
-      "nearest": 526,
-      "occurrences": 4
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "tree": "connectedhomeip",
-      "line": 1500,
-      "citation": "EvseCluster.cpp:588-598",
-      "resolved": "src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "HandleGetTargets",
-      "nearest": 657,
-      "occurrences": 2
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "tree": "connectedhomeip",
-      "line": 1507,
-      "citation": "EvseCluster.cpp:600-604",
-      "resolved": "src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "HandleClearTargets",
-      "nearest": 669,
-      "occurrences": 2
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "tree": "connectedhomeip",
-      "line": 1508,
-      "citation": "EvseDelegate.cpp:429-454",
-      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "ClearTargets",
-      "nearest": 577,
-      "occurrences": 4
-    },
-    {
-      "file": "cluster/energy/evse_test.go",
-      "tree": "connectedhomeip",
-      "line": 214,
-      "citation": "EnergyEvseDelegateImpl.cpp:356-373",
-      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "HwDiagnosticsComplete",
-      "nearest": 503,
-      "occurrences": 2
     },
     {
       "file": "cluster/energy/mattertime.go",
@@ -770,7 +687,7 @@
     {
       "file": "cluster/fan/fancontrol_server.go",
       "tree": "connectedhomeip",
-      "line": 412,
+      "line": 411,
       "citation": "src/app/clusters/fan-control-server/FanControlCluster.cpp:401-411",
       "resolved": "src/app/clusters/fan-control-server/FanControlCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -825,7 +742,18 @@
     {
       "file": "cluster/netinfra/threaddir.go",
       "tree": "connectedhomeip",
-      "line": 423,
+      "line": 169,
+      "citation": "ThreadNetworkDirectoryCluster.cpp:139-151",
+      "resolved": "src/app/clusters/thread-network-directory-server/ThreadNetworkDirectoryCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "PreferredExtendedPanID",
+      "nearest": 102,
+      "occurrences": 4
+    },
+    {
+      "file": "cluster/netinfra/threaddir.go",
+      "tree": "connectedhomeip",
+      "line": 424,
       "citation": "ThreadNetworkDirectoryCluster.cpp:231-245",
       "resolved": "src/app/clusters/thread-network-directory-server/ThreadNetworkDirectoryCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -834,9 +762,20 @@
       "occurrences": 5
     },
     {
+      "file": "cluster/netinfra/threaddir.go",
+      "tree": "connectedhomeip",
+      "line": 696,
+      "citation": "ThreadNetworkDirectoryCluster.cpp:139-151",
+      "resolved": "src/app/clusters/thread-network-directory-server/ThreadNetworkDirectoryCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "PreferredExtendedPanID",
+      "nearest": 102,
+      "occurrences": 4
+    },
+    {
       "file": "cluster/servicearea/servicearea.go",
       "tree": "connectedhomeip",
-      "line": 888,
+      "line": 891,
       "citation": "ServiceAreaCluster.cpp:970-995",
       "resolved": "src/app/clusters/service-area-server/ServiceAreaCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -869,7 +808,7 @@
     {
       "file": "cluster/thermo/temperaturecontrol.go",
       "tree": "connectedhomeip",
-      "line": 89,
+      "line": 90,
       "citation": "TemperatureControlCluster.cpp:191",
       "resolved": "src/app/clusters/temperature-control-server/TemperatureControlCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -878,9 +817,53 @@
       "occurrences": 2
     },
     {
+      "file": "cluster/threadbr/diagnostics.go",
+      "tree": "connectedhomeip",
+      "line": 156,
+      "citation": "DirectThreadNetworkDiagnosticsProvider.cpp:735-738",
+      "resolved": "src/app/clusters/thread-network-diagnostics-server/DirectThreadNetworkDiagnosticsProvider.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "OverrunCount",
+      "nearest": 179,
+      "occurrences": 1
+    },
+    {
+      "file": "cluster/threadbr/management.go",
+      "tree": "connectedhomeip",
+      "line": 197,
+      "citation": "ThreadBorderRouterManagementCluster.cpp:242",
+      "resolved": "src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "SetActiveDatasetRequest",
+      "nearest": 200,
+      "occurrences": 7
+    },
+    {
+      "file": "cluster/threadbr/management.go",
+      "tree": "connectedhomeip",
+      "line": 345,
+      "citation": "ThreadBorderRouterManagementCluster.cpp:215-236",
+      "resolved": "src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "GetPendingDatasetRequest",
+      "nearest": 195,
+      "occurrences": 3
+    },
+    {
+      "file": "cluster/tls/certificates.go",
+      "tree": "connectedhomeip",
+      "line": 726,
+      "citation": "TLSCertificateManagementCluster.cpp:450-457",
+      "resolved": "src/app/clusters/tls-certificate-management-server/TLSCertificateManagementCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "ProvisionClientCertificate",
+      "nearest": 423,
+      "occurrences": 5
+    },
+    {
       "file": "cluster/valve/valve_server.go",
       "tree": "connectedhomeip",
-      "line": 538,
+      "line": 540,
       "citation": "ValveConfigurationAndControlCluster.cpp:46-50",
       "resolved": "src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

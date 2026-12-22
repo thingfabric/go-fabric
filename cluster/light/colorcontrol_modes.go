@@ -55,9 +55,9 @@ func (s *ColorControlServer) convert(ctx context.Context, origin contract.Origin
 	s.report(ctx, nil, origin, prev, next)
 }
 
-// setHueColorMode is matter.js #setHueColorMode (ColorControlServer.ts
-// :1223-1230 at effbe2151), the mode switch of a command that moves the
-// hue: a colour loop stops moving the enhanced hue, then the light takes
+// setHueColorMode is matter.js #setHueColorMode
+// (ColorControlServer.ts:1223-1229 at effbe2151), the mode switch of the hue
+// commands: a colour loop stops moving the enhanced hue, then the light takes
 // the enhanced hue mode or the plain hue and saturation one.
 func (s *ColorControlServer) setHueColorMode(ctx context.Context, enhanced bool) error {
 	s.endColorLoopMovement()
@@ -70,10 +70,10 @@ func (s *ColorControlServer) setHueColorMode(ctx context.Context, enhanced bool)
 // setEnhancedColorMode is matter.js setEnhancedColorMode
 // (ColorControlServer.ts:1519-1547 at effbe2151): the enhanced hue mode
 // switches ColorMode to hue and saturation, then EnhancedColorMode to the
-// enhanced one. Both hue modes share ColorMode 0, so no colour mode
-// switch converts between the two hues: the plain to the enhanced one
-// derives the enhanced hue from the hue (#deriveEnhancedHue), the
-// enhanced to the plain one sets the hue to the enhanced hue's upper 8
+// enhanced one. [ColorControlServer.switchColorMode] sees no change between
+// the two hue modes, so their hues are converted here: the plain to the
+// enhanced one derives the enhanced hue from the hue (#deriveEnhancedHue),
+// the enhanced to the plain one sets the hue to the enhanced hue's upper 8
 // bits, at most 254.
 func (s *ColorControlServer) setEnhancedColorMode(ctx context.Context, mode ccdef.EnhancedColorModeEnum) error {
 	prev := s.state().enhancedMode
@@ -99,9 +99,8 @@ func (s *ColorControlServer) setEnhancedColorMode(ctx context.Context, mode ccde
 // colour temperature outside 1000 K to 20009 K has no x/y and converts to
 // nothing; so does a value the arithmetic cannot carry.
 //
-// The conversions to hue and saturation also derive the enhanced hue from
-// the hue (#deriveEnhancedHue, ColorControlServer.ts:1602, :1630 at
-// effbe2151), so enhanced hue commands start from the current colour.
+// The conversions to hue and saturation set EnhancedCurrentHue as well
+// (#deriveEnhancedHue, ColorControlServer.ts:1602, :1630 at effbe2151).
 func (s *ColorControlServer) switchColorMode(st *colorState, oldMode, newMode ccdef.EnhancedColorModeEnum) {
 	if oldMode == newMode {
 		return

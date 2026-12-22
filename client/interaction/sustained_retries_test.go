@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -29,7 +30,7 @@ func TestSustainedRetriesPerSubscription(t *testing.T) {
 		sub, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{
 			Attributes:    []im.ConcreteAttributePath{onOff},
 			Sustain:       true,
-			Retries:       interaction.RetrySchedule{InitialInterval: 2 * time.Second, BackoffFactor: 3},
+			Retries:       clock.RetrySchedule{InitialInterval: 2 * time.Second, BackoffFactor: 3},
 			ActiveChanged: func(_ context.Context, a bool) { active <- a },
 		})
 		if err != nil {
@@ -74,7 +75,7 @@ func TestSustainedRetriesMergeOverTheDefault(t *testing.T) {
 		sub, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{onOff},
 			Sustain:    true,
-			Retries:    interaction.RetrySchedule{InitialInterval: 2 * time.Second},
+			Retries:    clock.RetrySchedule{InitialInterval: 2 * time.Second},
 		})
 		if err != nil {
 			t.Fatal(err)

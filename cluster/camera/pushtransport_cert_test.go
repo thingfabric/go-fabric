@@ -64,8 +64,9 @@ func TestPushTransportCertificationSteps(t *testing.T) {
 		_, err := pushWire(t, p, padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: o})
 		wantCode(t, "AllocatePushTransport with MotionSensitivity 11", statusOf(err), contract.StatusInvalidCommand)
 	})
-	// Without PERZONESENS the value is judged by the server against 1 to
-	// 10, CONSTRAINT_ERROR as the model would (:556-569).
+	// Without PERZONESENS the value is judged by the server against 1 to 10,
+	// CONSTRAINT_ERROR as the model would
+	// (PushAVStreamTransportLogic.cpp:740-753).
 	t.Run("MotionSensitivity 11 without PERZONESENS", func(t *testing.T) {
 		p, _ := newPush(t, func(c *camera.PushTransportConfig) { c.Features = 0 })
 		o := motionOptions()

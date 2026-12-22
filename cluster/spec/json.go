@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2022 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package spec
 
@@ -341,7 +341,7 @@ func encodeStruct(tag tlv.Tag, st *Struct, m map[string]any, path string) (Node,
 			// set on a write; chip-tool's encoder leaves it out then
 			// (CustomArgument.h:292-294 — kIsFabricScoped).
 			if f.Mandatory() && f.ID != specbase.FabricIndexFieldID {
-				return Node{}, jsonErr(path, "%s is required. Should be provided as {%q: value}", f.Name, camel(f.Name))
+				return Node{}, jsonErr(path, "no %s; its key is %q", f.Name, camel(f.Name))
 			}
 			continue
 		}

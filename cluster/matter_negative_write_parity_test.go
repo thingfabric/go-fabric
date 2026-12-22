@@ -499,9 +499,9 @@ func TestNegativeWriteParity(t *testing.T) {
 		},
 		{
 			// matter.js pump-configuration-and-control.element.ts:146 —
-			// OperationModeEnum Minimum is conformance "SPD"; the
-			// resource (:252-254) answers an unsupported mode with
-			// CONSTRAINT_ERROR.
+			// OperationModeEnum Minimum is conformance "SPD"; the resource
+			// (pump-configuration-and-control.resource.ts:250-274) answers an
+			// unsupported mode with CONSTRAINT_ERROR.
 			name: "PumpConfigurationAndControl/OperationMode=Minimum without SPD → ConstraintError",
 			build: func() interface {
 				MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)
@@ -514,7 +514,8 @@ func TestNegativeWriteParity(t *testing.T) {
 		},
 		{
 			// pump-configuration-and-control.element.ts:156 — ControlMode
-			// ConstantFlow is conformance "FLW" (resource :264-266).
+			// ConstantFlow is conformance "FLW"
+			// (pump-configuration-and-control.resource.ts:278-289).
 			name: "PumpConfigurationAndControl/ControlMode=ConstantFlow without FLW → ConstraintError",
 			build: func() interface {
 				MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)
@@ -526,9 +527,10 @@ func TestNegativeWriteParity(t *testing.T) {
 			wantStatus: contract.StatusConstraintError,
 		},
 		{
-			// pump-configuration-and-control.element.ts:95 —
-			// LifetimeRunningHours is a nullable uint24: 0xFFFFFF is the
-			// null sentinel, outside the value range (resource :217).
+			// pump-configuration-and-control.element.ts:94-97 —
+			// LifetimeRunningHours is a nullable uint24: 0xFFFFFF is the null
+			// sentinel, outside the value range
+			// (pump-configuration-and-control.resource.ts:221).
 			name: "PumpConfigurationAndControl/LifetimeRunningHours=0xFFFFFF → ConstraintError",
 			build: func() interface {
 				MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)

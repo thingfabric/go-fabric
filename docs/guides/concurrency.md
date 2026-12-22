@@ -157,10 +157,22 @@ the report, inside the report's exchange. The priming report is delivered
 inside `Subscribe`, before it returns. The reference controller hands each
 report to a channel.
 
-**`client/discovery`** runs one goroutine per `Names` that holds all
-cache, service and scanner state. User callbacks never run on that loop.
+**`client/discovery`** keeps the cache, its services, searches and
+queries under one lock per `Names`; every method may be called from any
+goroutine. A call, a received packet and the timers due at one time are one step each.
+What a step sends or tells — query packets, `Names.Watch`'s callback, a
+solicitation's `AssociatedNames` — leaves after the lock is released, one
+at a time and in the order it was decided, on the goroutine whose step
+caused it or on the one that is delivering already. So a slow callback or
+send holds up the packets and callbacks behind it, and the next received
+packet, but no read of the cache. A callback may call every method, the
+function that stops its watch included, except `Names.Close`, which waits
+for the callback in progress. A call that waits for an answer from the
+network belongs in a goroutine of its own: its query leaves only after the
+callback returned. A `log/slog` handler is no callback: it may run with
+the lock held and must not call the cache.
 
-*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `internal/sessionturn/sessionturn.go` (`Leave`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/doc.go` (the package doc).*
+*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `internal/sessionturn/sessionturn.go` (`Leave`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/names.go` (`Names`, `receive`, `Close`), `client/discovery/turn.go` (`turn`), `internal/outbox/outbox.go` (`Queue`).*
 
 ## Changing the topology
 

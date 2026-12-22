@@ -57,9 +57,9 @@ var chipDataset = []byte{
 	0xb3, 0x5c, 0xd1, 0x42, 0xda, 0x5e, 0x6d, 0xf1, 0x8b, 0x88, 0x0c, 0x04, 0x02, 0xa0, 0xf7, 0xf8,
 }
 
-// timestamped is a dataset that carries only an Active Timestamp of ts:
-// what chip's MockDelegate::GetDataset builds with SetActiveTimestamp
-// (:61-72).
+// timestamped is a dataset that carries only an Active Timestamp of ts: what
+// chip's MockDelegate::GetDataset builds with SetActiveTimestamp
+// (TestThreadBorderRouterManagementCluster.cpp:71-82).
 func timestamped(ts uint64) []byte {
 	return binary.BigEndian.AppendUint64([]byte{0x0e, 0x08}, ts)
 }
@@ -82,14 +82,14 @@ func withoutTLV(ds []byte, typ byte) []byte {
 	return out
 }
 
-// fakeBorderRouter is chip's MockDelegate (:42-115) as a BorderRouter:
-// the name "MockBR", a 16-byte agent id, Thread version 1, the interface
-// enabled, an active dataset with Active Timestamp 12345 and an empty
-// pending one; a dataset it activated is its active one from then on.
-// deferActivation keeps an activation waiting until release or the server
-// ends it, deferPending a pending dataset's set alike, holdRevert the
-// revert until it is closed; notFound answers no active dataset
-// (CHIP_ERROR_NOT_FOUND).
+// fakeBorderRouter is chip's MockDelegate
+// (TestThreadBorderRouterManagementCluster.cpp:51-125) as a BorderRouter: the
+// name "MockBR", a 16-byte agent id, Thread version 1, the interface enabled,
+// an active dataset with Active Timestamp 12345 and an empty pending one; a
+// dataset it activated is its active one from then on. deferActivation keeps
+// an activation waiting until release or the server ends it, deferPending a
+// pending dataset's set alike, holdRevert the revert until it is closed;
+// notFound answers no active dataset (CHIP_ERROR_NOT_FOUND).
 type fakeBorderRouter struct {
 	mu              sync.Mutex
 	name            string
@@ -241,7 +241,8 @@ func (f *fakeBorderRouter) set(fn func(f *fakeBorderRouter)) {
 	fn(f)
 }
 
-// breadcrumbs is chip's MockBreadcrumbTracker (:117-127).
+// breadcrumbs is chip's MockBreadcrumbTracker
+// (TestThreadBorderRouterManagementCluster.cpp:127-137).
 type breadcrumbs struct {
 	mu     sync.Mutex
 	value  uint64

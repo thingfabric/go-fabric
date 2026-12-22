@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -68,11 +69,12 @@ func TestCharacterization_OneResponseCausesOneQuery(t *testing.T) {
 	})
 }
 
-// TestCharacterization_ViewChangeAsksInItsOwnPacket pins the one case in
-// which a response causes two packets: what the records themselves leave
-// open is asked for first, what the change of a view leads to — here the
-// host a resolution now needs — in a packet after it.
-func TestCharacterization_ViewChangeAsksInItsOwnPacket(t *testing.T) {
+// TestCharacterization_ViewChangeAsksInTheSamePacket pins that a response
+// causes one packet also where a view's change leads to a further question:
+// what the records themselves leave open is asked for first, the host a
+// resolution now needs behind it. It pinned two packets until matter.js was
+// measured (TestParityDiscovery_OneQueryPerResponse).
+func TestCharacterization_ViewChangeAsksInTheSamePacket(t *testing.T) {
 	t.Parallel()
 	characterize(t, func(l *lan) {
 		t := l.t
@@ -86,7 +88,7 @@ func TestCharacterization_ViewChangeAsksInItsOwnPacket(t *testing.T) {
 		l.take()
 		l.receive(srv(q, chHostA), txt(q, `"SII=500"`), ptr(chType, chInstB))
 		wantPackets(t, "a pointer and a new target", l.take(),
-			[]string{chInstB + " SRV", chInstB + " TXT"}, []string{chHostA + " A", chHostA + " AAAA"})
+			[]string{chInstB + " SRV", chInstB + " TXT", chHostA + " A", chHostA + " AAAA"})
 		cancel()
 		if err := wait(); !errors.Is(err, context.Canceled) {
 			t.Fatal(err)
@@ -136,9 +138,10 @@ func TestCharacterization_RetryTimes(t *testing.T) {
 }
 
 // TestCharacterization_SearchPackets pins a commissionable search's
-// packets: the two names share the first one; from then on each name's
-// retry timer is its own batch, so each sends its own packet at the same
-// instants, at most half a minute apart.
+// packets: the two names share the first one and, as their timers stay due
+// together, every retry, at most half a minute apart. It pinned a packet
+// for each name until matter.js was measured
+// (TestParityDiscovery_RetriesDueTogether).
 func TestCharacterization_SearchPackets(t *testing.T) {
 	t.Parallel()
 	characterize(t, func(l *lan) {
@@ -153,10 +156,10 @@ func TestCharacterization_SearchPackets(t *testing.T) {
 		sub := "_L3840._sub." + chType
 		wantPackets(t, "the first packet", l.take(), []string{chType + " PTR", sub + " PTR"})
 		l.advance(time.Second)
-		wantPackets(t, "the first retry", l.take(), []string{chType + " PTR"}, []string{sub + " PTR"})
+		wantPackets(t, "the first retry", l.take(), []string{chType + " PTR", sub + " PTR"})
 		l.advance(90 * time.Second)
 		got := times(l.take())
-		want := []time.Duration{3, 3, 7, 7, 15, 15, 31, 31, 61, 61, 91, 91}
+		want := []time.Duration{3, 7, 15, 31, 61, 91}
 		for i := range want {
 			want[i] *= time.Second
 		}
@@ -178,7 +181,7 @@ func TestCharacterization_SharedDiscovery(t *testing.T) {
 	t.Parallel()
 	characterize(t, func(l *lan) {
 		t := l.t
-		discover := func(ctx context.Context, r *discovery.Retries, types ...mdns.DNSType) func() error {
+		discover := func(ctx context.Context, r clock.RetrySchedule, types ...mdns.DNSType) func() error {
 			wait := background(func() error {
 				return l.names.Solicitor().Discover(ctx, discovery.Discovery{Solicitation: ask(l.names, chInstA, types...), Retries: r})
 			})
@@ -187,10 +190,10 @@ func TestCharacterization_SharedDiscovery(t *testing.T) {
 		}
 		ctx1, cancel1 := context.WithCancel(t.Context())
 		ctx2, cancel2 := context.WithCancel(t.Context())
-		wait1 := discover(ctx1, nil, mdns.DNSTypeSRV)
+		wait1 := discover(ctx1, clock.RetrySchedule{}, mdns.DNSTypeSRV)
 		wantPackets(t, "first caller", l.take(), []string{chInstA + " SRV"})
 		l.advance(500 * time.Millisecond)
-		wait2 := discover(ctx2, &discovery.Retries{InitialInterval: time.Millisecond}, mdns.DNSTypeTXT)
+		wait2 := discover(ctx2, clock.RetrySchedule{InitialInterval: time.Millisecond}, mdns.DNSTypeTXT)
 		wantPackets(t, "second caller", l.take())
 		cancel1()
 		if err := wait1(); err != nil {
@@ -208,7 +211,7 @@ func TestCharacterization_SharedDiscovery(t *testing.T) {
 		wantPackets(t, "after both left", l.take())
 
 		ctx3, cancel3 := context.WithCancel(t.Context())
-		wait3 := discover(ctx3, nil, mdns.DNSTypeTXT)
+		wait3 := discover(ctx3, clock.RetrySchedule{}, mdns.DNSTypeTXT)
 		l.advance(time.Second)
 		wantPackets(t, "a new caller", l.take(), []string{chInstA + " TXT"}, []string{chInstA + " TXT"})
 		cancel3()
@@ -244,7 +247,7 @@ func TestCharacterization_ScheduleRunsOut(t *testing.T) {
 		returned := time.Duration(-1)
 		wait := background(func() error {
 			err := l.names.Solicitor().Discover(t.Context(), discovery.Discovery{
-				Solicitation: ask(l.names, chInstA, mdns.DNSTypeSRV), Retries: &discovery.Retries{Timeout: 5 * time.Second},
+				Solicitation: ask(l.names, chInstA, mdns.DNSTypeSRV), Retries: clock.RetrySchedule{Timeout: 5 * time.Second},
 			})
 			returned = l.clk.Now().Sub(l.begin)
 			return err

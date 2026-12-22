@@ -118,8 +118,7 @@ func TestParityMatterJS_EnergySnapshot(t *testing.T) {
 
 // TestParityChip_EnergyPreferenceIndexWrites: a Current… write at or
 // beyond its list's length is CONSTRAINT_ERROR and leaves the value; the
-// last index is accepted (connectedhomeip EnergyPreferenceCluster.cpp:
-// 113-116 at 6170af84; TC_EPREF_2_1.py steps 4a/4b, 7a/7b).
+// last index is accepted (connectedhomeip EnergyPreferenceCluster.cpp:113-116; TC_EPREF_2_1.py steps 4a/4b, 7a/7b).
 func TestParityChip_EnergyPreferenceIndexWrites(t *testing.T) {
 	t.Parallel()
 	cfg := preferenceConfig(ep.FeatureEnergyBalance | ep.FeatureLowPowerModeSensitivity)

@@ -195,9 +195,9 @@ func (s *Server) HandleEnd(fn func(ctx context.Context, req EndRequest) (struct{
 	return specserver.Handle(s.Underlying(), CmdEnd, fn)
 }
 
-// SessionKey identifies a tracked session. The camera chooses the
-// id, without regard to other cameras or fabrics, so peer and fabric
-// belong to the key.
+// SessionKey is what a session is looked up by in CurrentSessions:
+// the id is the provider's, so its node and the fabric belong to the
+// key.
 // Mirrors matter.js WebRtcTransportRequestorServer.ts:407
 // (SessionKey) and WebRtcTransportRequestorServer.ts:396-398 (isSameSession).
 type SessionKey struct {
@@ -220,9 +220,9 @@ func KeyOf(s WebRTCSessionStruct) SessionKey {
 // events see the entered context; it is not abortable. An accessor, a
 // configuration setter and Close take none.
 type Host interface {
-	// UpsertSession registers or updates a session the host initiated
-	// with a peer. Until then the peer's signals for it are refused; from
-	// then on it is in CurrentSessions.
+	// UpsertSession stores a session in CurrentSessions, in place of the
+	// one with its SessionKey if there is one, and delivers the signals
+	// held for it.
 	UpsertSession(ctx context.Context, session WebRTCSessionStruct) error
 	// RemoveSession stops tracking a session, after the host tore its
 	// stream down; a key no session has changes nothing.

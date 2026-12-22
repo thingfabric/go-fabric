@@ -192,14 +192,12 @@ type Transition struct {
 	// (matter.js onStep). For a cyclic property the value lies in
 	// [Min, Max+1). Optional.
 	OnStep func(value float64)
-	// OnEnd runs once the transition ends (matter.js onEnd): after its
-	// value is settled when it reaches the target, when the command that
-	// cancels or replaces it concludes, and before [Engine.Stop] returns.
-	// A gradual replacement with an OnEnd of its own continues the
-	// movement, so only the replacement's runs. [Engine.Close] and a
-	// failing step end a transition without it. Use it to report state
-	// that moves with the transition, such as a coupled attribute of
-	// another cluster. Optional.
+	// OnEnd is called once when the transition has ended, with its last value
+	// applied, for a server that has something else to report then. A
+	// transition that a gradual one with an OnEnd of its own replaces does
+	// not end in this sense, and [Engine.Close] and a failing step call
+	// nothing. After a command it is called at the command's conclusion;
+	// [Engine.Stop] returns after it (matter.js onEnd). Optional.
 	OnEnd func()
 }
 
@@ -412,8 +410,7 @@ func (e *Engine) run(m *movement) {
 	e.mu.Lock()
 	m.seq = e.mark
 	e.running.Set(m.attr, m)
-	// Restarting a timer that is due sooner would delay the steps of the
-	// transitions already running.
+	// Only when this movement's step is due before the timer.
 	delay := e.nextStepDelay(m.steppedAt)
 	if e.timer == nil || e.nextStepAt.After(m.steppedAt.Add(delay)) {
 		e.armLocked(m.steppedAt, delay)
@@ -435,8 +432,8 @@ func (e *Engine) property(attr datatype.AttributeID) Property {
 	return Property{Attribute: attr}
 }
 
-// Stop ends the transition of attr without a report and runs its OnEnd
-// before it returns (matter.js Transitions.stop(name), :435-442 at
+// Stop ends the transition of attr without a report and runs its OnEnd before
+// it returns (matter.js Transitions.stop(name), Transitions.ts:435-442 at
 // effbe2151).
 func (e *Engine) Stop(attr datatype.AttributeID) {
 	e.op.Lock()
@@ -460,9 +457,9 @@ func (e *Engine) Close() {
 }
 
 // ReportNow settles attr now unless it has a transition of its own, which
-// settles at its own end (matter.js Transitions.reportNow, :232-236 at
-// effbe2151): for a property that moves with a transition of another
-// cluster, whose end is that movement's end.
+// settles at its own end (matter.js Transitions.reportNow,
+// Transitions.ts:232-236 at effbe2151): for a property that moves with a
+// transition of another cluster, whose end is that movement's end.
 func (e *Engine) ReportNow(attr datatype.AttributeID) {
 	e.op.Lock()
 	defer e.op.Unlock()
@@ -506,9 +503,10 @@ func (e *Engine) FinishAll() {
 	e.finish(slices.Collect(e.running.Keys()))
 }
 
-// finish ends each running transition of attrs with its report and its
-// hook, one after the other, then reports RemainingTime 0 once nothing
-// steps (matter.js finish, :497-519 at effbe2151). The caller holds op.
+// finish ends each running transition of attrs with its report and its hook,
+// one after the other, then reports RemainingTime 0 once nothing steps
+// (matter.js finish, Transitions.ts:497-519 at effbe2151). The caller holds
+// op.
 func (e *Engine) finish(attrs []datatype.AttributeID) {
 	for _, attr := range attrs {
 		m := e.remove(attr)
@@ -618,10 +616,10 @@ func (e *Engine) cancelAllAtLocked(m Mark, prepare func()) {
 }
 
 // cancel ends the transitions of attrs within a command end (matter.js
-// cancel, :543-575 at effbe2151). matter.js also sets a static remaining
-// time to 0 and, where transitions are not managed, takes the readable
-// remaining time as the baseline; this engine has no static remaining time
-// (RemainingTime is 0 without Manage). The caller holds op.
+// cancel, Transitions.ts:543-575 at effbe2151). matter.js also sets a static
+// remaining time to 0 and, where transitions are not managed, takes the
+// readable remaining time as the baseline; this engine has no static
+// remaining time (RemainingTime is 0 without Manage). The caller holds op.
 func (e *Engine) cancel(end *commandEnd, attrs []datatype.AttributeID) {
 	end.reportsEnd = true
 	for _, attr := range attrs {
@@ -653,17 +651,17 @@ func (e *Engine) conclude(end *commandEnd) {
 	}
 }
 
-// reportEndIfNoStepsLeft is matter.js #reportEndIfNoStepsLeft (:487-492 at
-// effbe2151): once nothing steps, RemainingTime 0, which
-// updateRemainingTime skips where 0 was the last reported value.
+// reportEndIfNoStepsLeft is matter.js #reportEndIfNoStepsLeft
+// (Transitions.ts:487-492 at effbe2151): once nothing steps, RemainingTime 0,
+// which updateRemainingTime skips where 0 was the last reported value.
 func (e *Engine) reportEndIfNoStepsLeft() {
 	if e.running.Len() == 0 {
 		e.updateRemainingTime(0, false)
 	}
 }
 
-// updateRemainingTime is matter.js #updateRemainingTime (:348-370 at
-// effbe2151).
+// updateRemainingTime is matter.js #updateRemainingTime
+// (Transitions.ts:348-370 at effbe2151).
 func (e *Engine) updateRemainingTime(next int, fromCommand bool) {
 	prev := e.prevPublished
 	switch {
@@ -698,7 +696,7 @@ func (e *Engine) RemainingTime() int {
 
 // nextStepDelay is one step interval after now, or less where a transition
 // reaches its end before then, in whole milliseconds rounded up (matter.js
-// #nextStepDelay, :412-427 at effbe2151). The caller holds op.
+// #nextStepDelay, Transitions.ts:412-426 at effbe2151). The caller holds op.
 func (e *Engine) nextStepDelay(now time.Time) time.Duration {
 	delay := e.cfg.StepInterval
 	for m := range e.running.Values() {
@@ -758,10 +756,10 @@ func (e *Engine) tick(gen uint64) {
 	}
 }
 
-// step advances every transition to now, applies what changed and ends
-// the transitions that reached their targets (matter.js step,
-// determineUpdates and settleReachedTargets, :656-853 at effbe2151). The
-// caller holds op.
+// step advances every transition to now, applies what changed and ends the
+// transitions that reached their targets (matter.js step, determineUpdates
+// and settleReachedTargets, Transitions.ts:653-853 at effbe2151). The caller
+// holds op.
 func (e *Engine) step(now time.Time) {
 	var reached []datatype.AttributeID
 	for attr, m := range e.running.All() {

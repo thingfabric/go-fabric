@@ -49,9 +49,9 @@ func TestAvStreamRestoresTheAllocatedStreams(t *testing.T) {
 	}
 }
 
-// TestPushTransportRestoresItsConnections: CurrentConnections a store
-// kept becomes the server's table, as PushTransportConfig.Connections
-// does (LoadCurrentConnections, :2067-2131).
+// TestPushTransportRestoresItsConnections: CurrentConnections a store kept
+// becomes the server's table, as PushTransportConfig.Connections does
+// (LoadCurrentConnections, PushAVStreamTransportLogic.cpp:2302-2364).
 func TestPushTransportRestoresItsConnections(t *testing.T) {
 	t.Parallel()
 	p, _ := newPush(t)

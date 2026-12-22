@@ -143,8 +143,9 @@ type ThreadDirectoryConfig struct {
 	// with when the store has none saved (LoadPreferred ok false), nil for
 	// none; it must name a stored network.
 	PreferredExtendedPanID []byte
-	// Logger receives the refusals chip logs (ChipLogError, :274, :295,
-	// :305, :333); slog.Default when nil. A dataset is never logged.
+	// Logger receives the refusals chip logs (ChipLogError,
+	// ThreadNetworkDirectoryCluster.cpp:274-333); slog.Default when nil. A
+	// dataset is never logged.
 	Logger *slog.Logger
 }
 
@@ -162,13 +163,13 @@ type directoryEntry struct {
 type threadNetworks = ordered.Map[string, directoryEntry]
 
 // ThreadDirectoryServer implements [contract.ClusterServer] for
-// ThreadNetworkDirectory: AddNetwork, RemoveNetwork and
-// GetOperationalDataset with chip's checks and status codes, and the
-// writable PreferredExtendedPanID, which must name a stored network
-// (:139-151). ThreadNetworks and ThreadNetworkTableSize are the store's.
-// The preferred network is persisted through the store
-// (LoadPreferred, SavePreferred), as chip keeps it in attribute storage
-// (:113, :150).
+// ThreadNetworkDirectory: AddNetwork, RemoveNetwork and GetOperationalDataset
+// with chip's checks and status codes, and the writable
+// PreferredExtendedPanID, which must name a stored network
+// (ThreadNetworkDirectoryCluster.cpp:139-151). ThreadNetworks and
+// ThreadNetworkTableSize are the store's. The preferred network is persisted
+// through the store (LoadPreferred, SavePreferred), as chip keeps it in
+// attribute storage (:113, :150).
 type ThreadDirectoryServer struct {
 	*specserver.Elements
 	// SelfHeld is the typed server's command handlers, write veto and
@@ -203,15 +204,15 @@ var (
 	_ contract.AttributeChangeNotifier = (*ThreadDirectoryServer)(nil)
 )
 
-// NewThreadDirectory builds a ThreadNetworkDirectory server over the
-// store's networks: ThreadNetworkTableSize is its capacity (:83-84),
-// ThreadNetworks its datasets (:153-183), FeatureMap 0 (:89-90). A store
-// that fails to load or holds a dataset the server would not accept is
-// [ErrInvalidThreadNetworks]. The preferred network is the store's saved
-// one — cleared with a warning when it names no stored network, as the
-// thermostat clears an unknown active handle — or, when the store saved
-// none, the configuration's, which is refused when it names no stored
-// network.
+// NewThreadDirectory builds a ThreadNetworkDirectory server over the store's
+// networks: ThreadNetworkTableSize is its capacity
+// (ThreadNetworkDirectoryCluster.cpp:83-84), ThreadNetworks its datasets
+// (:153-183), FeatureMap 0 (:89-90). A store that fails to load or holds a
+// dataset the server would not accept is [ErrInvalidThreadNetworks]. The
+// preferred network is the store's saved one — cleared with a warning when it
+// names no stored network, as the thermostat clears an unknown active handle
+// — or, when the store saved none, the configuration's, which is refused when
+// it names no stored network.
 func NewThreadDirectory(ctx context.Context, cfg ThreadDirectoryConfig) (*ThreadDirectoryServer, error) {
 	s := &ThreadDirectoryServer{store: cfg.Store, logger: cfg.Logger}
 	if s.store == nil {
@@ -333,13 +334,13 @@ func (s *ThreadDirectoryServer) checkedList(next *threadNetworks) (spec.List[tdi
 	return list, nil
 }
 
-// ReloadNetworks re-reads the store after the host changed it outside
-// the cluster and reports ThreadNetworks when it moved. chip reads the
-// storage on every read (:153-183); this server serves its table, so a
-// host that writes the store directly calls this. A preferred network
-// the store no longer holds is cleared, and the store saves the clearing;
-// a save that fails refuses the reload and keeps the table the attribute
-// lists (R2-P6-store-1119).
+// ReloadNetworks re-reads the store after the host changed it outside the
+// cluster and reports ThreadNetworks when it moved. chip reads the storage on
+// every read (ThreadNetworkDirectoryCluster.cpp:153-183); this server serves
+// its table, so a host that writes the store directly calls this. A preferred
+// network the store no longer holds is cleared, and the store saves the
+// clearing; a save that fails refuses the reload and keeps the table the
+// attribute lists (R2-P6-store-1119).
 //
 // ctx is the host's: entered (internal/hostcall.Enter) — the store is
 // read and saved, and the change's observers told, under it — and the
@@ -394,8 +395,8 @@ func sameNetworks(cur any, next spec.List[tdir.ThreadNetworkStruct]) bool {
 }
 
 // listed is ThreadNetworks of a table, in the store's order
-// (:155-178: the Extended PAN ID, the network name, the channel and the
-// active timestamp of each dataset).
+// (ThreadNetworkDirectoryCluster.cpp:155-178: the Extended PAN ID, the
+// network name, the channel and the active timestamp of each dataset).
 func listed(networks *threadNetworks) spec.List[tdir.ThreadNetworkStruct] {
 	out := make(spec.List[tdir.ThreadNetworkStruct], 0, networks.Len())
 	for e := range networks.Values() {
@@ -434,19 +435,19 @@ func parseDataset(blob []byte) (directoryEntry, error) {
 	if err != nil {
 		return directoryEntry{}, datasetError("not a framed dataset of at most %d bytes", maxDatasetLen)
 	}
-	extPANID, err := view.ExtPANID() // :246-253
+	extPANID, err := view.ExtPANID()
 	if err != nil {
 		return directoryEntry{}, datasetError("%w", err)
 	}
-	timestamp, err := view.ActiveTimestamp() // :209-216
+	timestamp, err := view.ActiveTimestamp()
 	if err != nil {
 		return directoryEntry{}, datasetError("%w", err)
 	}
-	channel, err := view.Channel() // :218-227
+	channel, err := view.Channel()
 	if err != nil {
 		return directoryEntry{}, datasetError("%w", err)
 	}
-	name, err := view.NetworkName() // :273-281
+	name, err := view.NetworkName()
 	if err != nil {
 		return directoryEntry{}, datasetError("%w", err)
 	}
@@ -454,12 +455,12 @@ func parseDataset(blob []byte) (directoryEntry, error) {
 		return directoryEntry{}, datasetError("an empty Network Name")
 	}
 	for _, check := range []func() error{
-		func() error { _, err := view.ChannelMask(); return err },     // :301-308
-		func() error { _, err := view.NetworkKey(); return err },      // :264-271
-		func() error { _, err := view.MeshLocalPrefix(); return err }, // :255-262
-		func() error { _, err := view.PANID(); return err },           // :283-290
-		func() error { _, err := view.PSKc(); return err },            // :292-299
-		func() error { _, err := view.SecurityPolicy(); return err },  // :310-317
+		func() error { _, err := view.ChannelMask(); return err },
+		func() error { _, err := view.NetworkKey(); return err },
+		func() error { _, err := view.MeshLocalPrefix(); return err },
+		func() error { _, err := view.PANID(); return err },
+		func() error { _, err := view.PSKc(); return err },
+		func() error { _, err := view.SecurityPolicy(); return err },
 	} {
 		if err := check(); err != nil {
 			return directoryEntry{}, datasetError("%w", err)
@@ -477,11 +478,12 @@ func parseDataset(blob []byte) (directoryEntry, error) {
 	}, nil
 }
 
-// addNetwork is HandleAddNetworkRequest (:213-276): a dataset chip's
-// checks refuse is CONSTRAINT_ERROR (:234-245), one whose Active Timestamp
-// is not newer than the stored entry's INVALID_IN_STATE (:249-266), a new
-// network beyond the capacity RESOURCE_EXHAUSTED (:275), a store's error
-// FAILURE; a stored one reports ThreadNetworks (:270).
+// addNetwork is HandleAddNetworkRequest
+// (ThreadNetworkDirectoryCluster.cpp:214-276): a dataset chip's checks refuse
+// is CONSTRAINT_ERROR, one whose Active Timestamp is not newer than the
+// stored entry's INVALID_IN_STATE, a new network beyond the capacity
+// RESOURCE_EXHAUSTED, a store's error FAILURE; a stored one reports
+// ThreadNetworks.
 func (s *ThreadDirectoryServer) addNetwork(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[tdir.AddNetworkRequest](fields)
 	if !ok {
@@ -522,10 +524,11 @@ func (s *ThreadDirectoryServer) addNetwork(ctx context.Context, fields any) (any
 	return nil, tx.SetAttributes(contract.OriginCommand, specbase.Values{tdir.AttrThreadNetworks: list})
 }
 
-// removeNetwork is HandleRemoveNetworkRequest (:278-307): an Extended PAN
-// ID of the wrong size is CONSTRAINT_ERROR (:283-286), the preferred
-// network CONSTRAINT_ERROR (:293-297), one not stored NOT_FOUND (:306), a
-// store's error FAILURE; a removal reports ThreadNetworks (:301).
+// removeNetwork is HandleRemoveNetworkRequest
+// (ThreadNetworkDirectoryCluster.cpp:278-307): an Extended PAN ID of the
+// wrong size is CONSTRAINT_ERROR, the preferred network CONSTRAINT_ERROR, one
+// not stored NOT_FOUND, a store's error FAILURE; a removal reports
+// ThreadNetworks.
 func (s *ThreadDirectoryServer) removeNetwork(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[tdir.RemoveNetworkRequest](fields)
 	if !ok {
@@ -558,11 +561,11 @@ func (s *ThreadDirectoryServer) removeNetwork(ctx context.Context, fields any) (
 	return nil, tx.SetAttributes(contract.OriginCommand, specbase.Values{tdir.AttrThreadNetworks: list})
 }
 
-// getOperationalDataset is HandleOperationalDatasetRequest (:309-335): a
-// session that is not CASE is UNSUPPORTED_ACCESS (:315-318), an Extended
-// PAN ID of the wrong size CONSTRAINT_ERROR (:320-323), one not stored
-// NOT_FOUND (:334); the response carries the stored dataset as it was
-// added (:328-330).
+// getOperationalDataset is HandleOperationalDatasetRequest
+// (ThreadNetworkDirectoryCluster.cpp:309-335): a session that is not CASE is
+// UNSUPPORTED_ACCESS, an Extended PAN ID of the wrong size CONSTRAINT_ERROR,
+// one not stored NOT_FOUND; the response carries the stored dataset as it was
+// added.
 func (s *ThreadDirectoryServer) getOperationalDataset(ctx context.Context, fields any) (any, error) {
 	if !isCASE(ctx) {
 		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "netinfra: GetOperationalDataset needs a CASE session")
@@ -583,10 +586,10 @@ func (s *ThreadDirectoryServer) getOperationalDataset(ctx context.Context, field
 	return tdir.OperationalDatasetResponse{OperationalDataset: slices.Clone(e.dataset)}, nil
 }
 
-// checkPreferredLocked is WritePreferredExtendedPanId's rule (:139-151): a
-// zero-length value is null (:145-146), any other must be an Extended PAN
-// ID of a stored network, CONSTRAINT_ERROR otherwise (:148-149). It
-// returns the value to store.
+// checkPreferredLocked is WritePreferredExtendedPanId's rule
+// (ThreadNetworkDirectoryCluster.cpp:139-151): a zero-length value is null,
+// any other must be an Extended PAN ID of a stored network, CONSTRAINT_ERROR
+// otherwise. It returns the value to store.
 func (s *ThreadDirectoryServer) checkPreferredLocked(value any) (any, error) {
 	if value == nil {
 		return nil, nil
@@ -690,12 +693,12 @@ func (s *ThreadDirectoryServer) MatterRead(ctx context.Context, attrID datatype.
 }
 
 // MatterWrite implements [contract.ClusterServer]: PreferredExtendedPanID
-// under chip's rule (:139-151), saved through the store as chip writes
-// attribute storage (:150) — a store's error answers FAILURE — then the
-// definition's checks and the host's veto, whose refusal puts the store
-// back; every other attribute is read-only (:97-106). The rule and the
-// save run in [ThreadDirectoryServer.aroundStore]; a zero-length value is
-// null (:145-146) before it reaches it.
+// under chip's rule (ThreadNetworkDirectoryCluster.cpp:139-151), saved
+// through the store as chip writes attribute storage — a store's error
+// answers FAILURE — then the definition's checks and the host's veto, whose
+// refusal puts the store back; every other attribute is read-only (:97-106).
+// The rule and the save run in [ThreadDirectoryServer.aroundStore]; a
+// zero-length value is null before it reaches it.
 //
 // It names the attributes the generated server's write changed on the value it stores.
 func (s *ThreadDirectoryServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
