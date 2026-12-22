@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12446,
+  "entry_points": 12448,
   "initializers": 418,
   "entry_packages": [
     ".",
@@ -335,9 +335,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29669,
+    "total_exported": 29670,
     "reachable": 22770,
-    "whitelisted": 6881,
+    "whitelisted": 6882,
     "unreachable": 18
   },
   "by_package": [
@@ -34914,6 +34914,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-controller/cli/window_test.go",
       "line": 101
+    },
+    {
+      "package": "fabrictest",
+      "identifier": "TestAFarStepWaitsForAWorkingGoroutine",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "fabrictest/pacing_internal_test.go",
+      "line": 201
     },
     {
       "package": "fabrictest",

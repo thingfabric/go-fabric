@@ -26,7 +26,7 @@
 AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	e5f349df89b2	0
+CHANGELOG.md	fee23f133ddc	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
@@ -1866,7 +1866,7 @@ cluster/netinfra/reentry_test.go	6b7e717816ec	0
 cluster/netinfra/set_one_commit_test.go	e5674390648e	0
 cluster/netinfra/threaddir.go	d928021b4969	0
 cluster/netinfra/threaddir_chip_test.go	925895a5d814	0
-cluster/netinfra/threaddir_preferred_test.go	6cd50eb0f2b8	0
+cluster/netinfra/threaddir_preferred_test.go	5bafe460b28e	0
 cluster/netinfra/wifimgmt.go	5522d08f024f	0
 cluster/netinfra/wifimgmt_chip_test.go	a86b653975d4	0
 cluster/netinfra/wifimgmt_internal_test.go	50e4fa4c1e79	0
@@ -4121,7 +4121,7 @@ fabrictest/controller_config_test.go	0fb157c3299f	0
 fabrictest/controller_internal_test.go	a6bd79b6cf80	0
 fabrictest/controller_race_test.go	07e7c4312f7f	0
 fabrictest/device.go	6c127dd93f6d	0
-fabrictest/doc.go	332ba49a7336	0
+fabrictest/doc.go	cba470834c40	0
 fabrictest/endpoint.go	ede939a8b0de	0
 fabrictest/endpoint_test.go	8bcb7ba3b10b	0
 fabrictest/example_test.go	7a2bfbfc3dde	0
@@ -4143,7 +4143,7 @@ fabrictest/multicast_test.go	ab361a543938	0
 fabrictest/net.go	10c0fe3260c3	0
 fabrictest/node.go	8ce4b8fe2042	0
 fabrictest/node_test.go	eea2ac0c0b71	0
-fabrictest/pacing_internal_test.go	54f0f01c5220	0
+fabrictest/pacing_internal_test.go	97c86b3b80bc	0
 fabrictest/pase.go	4261701cdacb	0
 fabrictest/power_source_test.go	275b8e13e120	0
 fabrictest/raw.go	12a57fd76b33	0
@@ -4160,7 +4160,7 @@ fabrictest/seam.go	dfa62ec86046	0
 fabrictest/second_pase_session_test.go	75f498cbe755	0
 fabrictest/sessions_test.go	cae062f3c065	0
 fabrictest/silent_restart_test.go	37cb74a48b9a	0
-fabrictest/site.go	aaf4719f28d5	0
+fabrictest/site.go	43993e4215d4	0
 fabrictest/site_test.go	b2f4e6242fb3	0
 fabrictest/start_failure_test.go	64685654bb6f	0
 fabrictest/subscription_quota_test.go	2aacd24ea2c7	0
@@ -5719,7 +5719,7 @@ script/ble-virtual/package-lock.json	722e8c0b0989	0
 script/ble-virtual/package.json	4bfdc8fb8b55	0
 script/ble-virtual/peripheral.mjs	fcc29363ebdf	0
 script/chiptool-setup.sh	e0d200bb6065	0
-script/citecheck/bare.json	fd7769806f94	0
+script/citecheck/bare.json	002a721cf2aa	0
 script/citecheck/barecheck.go	f0ef90a6c073	0
 script/citecheck/check.go	066266486b0f	0
 script/citecheck/chipcheck.go	f6e09f18579d	0

@@ -752,7 +752,7 @@ func (d *Datastore) addKeySetToNodeLocked(nodeID datatype.NodeID, ks uint16, p *
 // takes the group's key set from the node after it, unless another of the
 // node's memberships uses it: both entries go DeletePending and are erased
 // once the node lost them. connectedhomeip takes the key set in every case
-// (:2466-2481). An endpoint not
+// (src/app/server/JointFabricDatastore.cpp:2466-2481 at 043d5633). An endpoint not
 // held is a ConstraintError, a membership not held NotFound, a full sync
 // queue BUSY (:2454-2501).
 func (d *Datastore) RemoveGroupIDFromEndpointForNode(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, groupID datatype.GroupID) error {
@@ -1026,7 +1026,8 @@ func (d *Datastore) addNodeKeySetEntryLocked(groupID datatype.GroupID, ks uint16
 
 // removeNodeKeySetEntryLocked takes the key set from every member of the
 // group that has it (:3272-3289) and has no membership of another group with
-// it, which connectedhomeip leaves to the caller (:3274).
+// it, which connectedhomeip leaves to the caller
+// (src/app/server/JointFabricDatastore.cpp:3274 at 043d5633).
 func (d *Datastore) removeNodeKeySetEntryLocked(groupID datatype.GroupID, ks uint16, p *syncPlan) {
 	for _, nodeID := range d.groupMembersLocked(groupID) {
 		held := find(d.t.NodeKeySets, keySetAt(nodeID, ks))
