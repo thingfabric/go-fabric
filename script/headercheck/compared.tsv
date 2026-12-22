@@ -13,10 +13,33 @@ bdx/responder.go	matter.js	packages/protocol/src/bdx/BdxProtocol.ts	85-133, 122-
 bdx/serve.go	matter.js	packages/protocol/src/bdx/BdxSession.ts	65	portion	the statements of the lines
 bdx/serve.go	matter.js	packages/protocol/src/bdx/bdx-session-initiator.ts	62-68, 70-110, 112-116, 187-223, 257-298, 276-287	portion	the statements of the lines
 binding/reason.go	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	707-720	portion	the statements of the lines
+ble/bluez/peripheral_linux.go	matter.js	packages/nodejs-ble/src/BlenoBleServer.ts	364-370	mirrors behaviour	the order and the outcomes of the steps
+ble/bluez/peripheral_linux.go	matter.js	packages/nodejs-ble/src/BlenoBleServer.ts	45-136	protocol layout	laid down in Core §4.19.4
+ble/bluez/peripheral_linux.go	connectedhomeip	src/platform/Linux/BLEManagerImpl.cpp	377-379	portion	the statements of the lines
+ble/bluez/peripheral_linux.go	connectedhomeip	src/platform/Linux/bluez/BluezAdvertisement.cpp	320-326	mirrors behaviour	the order and the outcomes of the steps
+ble/bluez/peripheral_linux.go	connectedhomeip	src/platform/Linux/bluez/BluezAdvertisement.cpp	60-74, 122	portion	the statements of the lines
+ble/bluez/peripheral_linux.go	connectedhomeip	src/platform/Linux/bluez/BluezConnection.cpp	175-195, 213-241	portion	the statements of the lines
+ble/bluez/peripheral_linux.go	connectedhomeip	src/platform/Linux/bluez/BluezEndpoint.cpp	98-137, 107-114, 117-120, 124-132, 148-197, 384-539, 502-531	portion	the statements of the lines
+bridge/bridge.go	matter.js	packages/protocol/src/fabric/Fabric.ts	441-448, 456-463, 456-466, 473-497	mirrors behaviour	the order and the outcomes of the steps
 bridge/commissioning_attempts.go	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	181-199	portion	the statements of the lines
 bridge/ota_provider_link.go	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	622-652	portion	the statements of the lines
 bridge/ota_provider_link.go	matter.js	packages/protocol/src/protocol/MessageExchange.ts	189, 390-392, 478-482, 490, 648-667, 674-681, 882-892, 914-916	portion	the statements of the lines
 bridge/ota_provider_link.go	matter.js	packages/protocol/src/session/SessionManager.ts	812-838	mirrors behaviour	the order and the outcomes of the steps
+bridge/receive.go	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts	121-138, 132-145	portion	the statements of the lines
+bridge/receive.go	matter.js	packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts	48-91, 61-79	portion	the statements of the lines
+bridge/receive.go	matter.js	packages/node/src/node/server/InteractionServer.ts	431-441, 999-1009	portion	the statements of the lines
+bridge/receive.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	445-449, 472-474	mirrors behaviour	the order and the outcomes of the steps
+bridge/receive.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	167-176, 320-336, 347-356	portion	the statements of the lines
+bridge/receive.go	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	241-257, 301-363, 456-461, 490-500	portion	the statements of the lines
+bridge/receive.go	matter.js	packages/protocol/src/protocol/MessageExchange.ts	514-524, 534-547, 1123-1125	portion	the statements of the lines
+bridge/receive.go	matter.js	packages/protocol/src/session/Session.ts	142-148	portion	the statements of the lines
+bridge/receive.go	connectedhomeip	src/transport/SessionManager.cpp	1072-1085	portion	the statements of the lines
+bridge/receive_dispatch.go	matter.js	packages/node/src/node/server/InteractionServer.ts	592-609	mirrors behaviour	the order and the outcomes of the steps
+bridge/receive_dispatch.go	matter.js	packages/node/src/node/server/InteractionServer.ts	137-141, 373-381, 415-441, 953-973, 975-1205, 1121-1166, 1189-1204	portion	the statements of the lines
+bridge/receive_dispatch.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	429-433, 472-474	mirrors behaviour	the order and the outcomes of the steps
+bridge/receive_dispatch.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	813-860	portion	the statements of the lines
+bridge/receive_dispatch.go	matter.js	packages/protocol/src/protocol/MessageExchange.ts	1088-1106	portion	the statements of the lines
+bridge/receive_dispatch.go	connectedhomeip	src/app/InteractionModelEngine.cpp	1121-1125, 1141-1144	portion	the statements of the lines
 bridge/securechannel_router.go	matter.js	packages/protocol/src/protocol/MRP.ts	79-120	portion	the statements of the lines
 client/discovery/identity.go	matter.js	packages/node/src/behavior/system/controller/discovery/CommissioningDiscovery.ts	123-141	portion	the statements of the lines
 client/discovery/session_kinds.go	matter.js	packages/node/src/behavior/system/controller/discovery/CommissioningDiscovery.ts	44-46, 62-67, 80-91	portion	the statements of the lines
@@ -105,6 +128,9 @@ cluster/fan/fancontrol_server.go	connectedhomeip	src/app/clusters/fan-control-se
 cluster/fan/fancontrol_server.go	connectedhomeip	src/app/clusters/fan-control-server/FanControlCluster.cpp	179-202, 204-228, 384-425	portion	the statements of the lines
 cluster/filter/filter.go	matter.js	packages/model/src/standard/resources/resource-monitoring.resource.ts	73-74, 86	portion	the statements of the lines
 cluster/filter/filter.go	connectedhomeip	src/app/clusters/resource-monitoring-server/ResourceMonitoringCluster.cpp	347-386	portion	the statements of the lines
+cluster/jointfabric/administrator.go	connectedhomeip	examples/jf-admin-app/jfa-common/src/JFAManagerBase.cpp	89-125, 380-403	mirrors behaviour	the order and the outcomes of the steps
+cluster/jointfabric/administrator.go	connectedhomeip	examples/jf-admin-app/jfa-common/src/JFAManagerBase.cpp	72-87	portion	the statements of the lines
+cluster/jointfabric/administrator.go	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp	190-254, 256-381, 389-421, 436-485, 487-534, 643-748	portion	the statements of the lines
 cluster/jointfabric/datastore_ops.go	connectedhomeip	src/app/server/JointFabricDatastore.cpp	99-121, 1738-1754, 1756-1767, 1769-1783, 1785-1820, 1821-1837, 1852-1877, 1879-1892, 1894-1919, 1941-1966, 1968-1989, 1990-2294, 2295-2317, 2319-2331, 2333-2339, 2341-2353, 2355-2368, 2370-2452, 2454-2501, 2504-2527, 2611-2616, 2618-2670, 2672-2692, 3106-3187, 3189-3206, 3223-3234, 3236-3270, 3272-3289, 3307-3317, 3319-3328	portion	the statements of the lines
 cluster/levelcontrol/levelcontrol_server.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	90-92, 335-338, 350-354, 363-370, 417-418, 491-492	portion	the statements of the lines
 cluster/levelcontrol/native.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	104-112, 293-308, 315-330, 561-569, 617-625, 662-679, 703-716, 744-757, 861-863, 994-996	portion	the statements of the lines

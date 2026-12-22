@@ -94,7 +94,12 @@ matter.js leaves a behaviour open. Derived from it:
 
 | File | Source | Copyright |
 | --- | --- | --- |
-| `ble/bluez/peripheral_linux.go` | `src/platform/Linux/bluez/BluezEndpoint.cpp` | 2020-2022 Project CHIP Authors; 2016-2019 The OpenThread Authors (BSD-3-Clause) |
+| `ble/bluez/peripheral_linux.go` | `src/platform/Linux/BLEManagerImpl.cpp` | 2020-2026 Project CHIP Authors; 2018 Nest Labs, Inc |
+|  | `src/platform/Linux/bluez/BluezAdvertisement.cpp` | 2020-2023 Project CHIP Authors |
+|  | `src/platform/Linux/bluez/BluezConnection.cpp` | 2020 Project CHIP Authors |
+|  | `src/platform/Linux/bluez/BluezEndpoint.cpp` | 2020-2022 Project CHIP Authors; 2016-2019 The OpenThread Authors (BSD-3-Clause) |
+| `bridge/receive.go` | `src/transport/SessionManager.cpp` | 2020-2021 Project CHIP Authors; 2013-2017 Nest Labs, Inc |
+| `bridge/receive_dispatch.go` | `src/app/InteractionModelEngine.cpp` | 2020-2021 Project CHIP Authors |
 | `client/jcm/doc.go` | `src/credentials/jcm/TrustVerification.cpp` | 2025 Project CHIP Authors |
 |  | `src/credentials/jcm/TrustVerification.h` | 2025 Project CHIP Authors |
 |  | `src/credentials/jcm/VendorIdVerificationClient.cpp` | 2025 Project CHIP Authors |
@@ -153,7 +158,8 @@ matter.js leaves a behaviour open. Derived from it:
 | `cluster/energy/gridconditions.go` | `src/app/clusters/electrical-grid-conditions-server/electrical-grid-conditions-server.cpp` | 2025 Project CHIP Authors |
 | `cluster/fan/fancontrol_server.go` | `src/app/clusters/fan-control-server/FanControlCluster.cpp` | 2022-2026 Project CHIP Authors |
 | `cluster/filter/filter.go` | `src/app/clusters/resource-monitoring-server/ResourceMonitoringCluster.cpp` | 2023-2025 Project CHIP Authors |
-| `cluster/jointfabric/administrator.go` | `src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp` | 2025 Project CHIP Authors |
+| `cluster/jointfabric/administrator.go` | `examples/jf-admin-app/jfa-common/src/JFAManagerBase.cpp` | 2025 Project CHIP Authors |
+|  | `src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp` | 2025 Project CHIP Authors |
 |  | `src/app/server/JointFabricAdministrator.h` | 2025 Project CHIP Authors |
 | `cluster/jointfabric/commissionee.go` | `src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp` | 2025 Project CHIP Authors |
 |  | `src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.h` | 2025 Project CHIP Authors |

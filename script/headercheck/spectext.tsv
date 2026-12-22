@@ -33,7 +33,7 @@ CONTRIBUTING.md	1afd889c48a4	0
 Makefile	f87686acb87b	0
 NOTICE	074a380a718f	0
 README.md	b0aaff9563bf	0
-THIRD-PARTY-NOTICES.md	f5ba6510261d	0
+THIRD-PARTY-NOTICES.md	31f364f78782	0
 bdx/bdx_parity_matterjs_test.go	bdaa862e63a2	0
 bdx/body_sealed_internal_test.go	88f0785c1824	0
 bdx/designator.go	34a71e5a3f31	0
@@ -5855,7 +5855,7 @@ script/generate_matter_schema.go	79c69b7740bd	0
 script/headercheck/carried.tsv	66dc005daf87	0
 script/headercheck/chip.tsv	9d76d8e59b3c	0
 script/headercheck/compared.go	0cb8811d6193	0
-script/headercheck/compared.tsv	1c2dd3144f67	0
+script/headercheck/compared.tsv	6e0f4c82dc1f	0
 script/headercheck/compared_test.go	0a25c6f50a2f	0
 script/headercheck/decided.tsv	0e7efee1aad9	0
 script/headercheck/exempt.tsv	479eebacca68	0
@@ -5880,7 +5880,7 @@ script/headercheck/ledger.go	d385f0e86e27	0
 script/headercheck/ledger_test.go	b5c63fa33a96	0
 script/headercheck/licences.tsv	a6c9d9bc130e	0
 script/headercheck/main.go	7c03c4319e76	0
-script/headercheck/notices.tsv	100b04cff860	0
+script/headercheck/notices.tsv	6f5b450c934f	0
 script/headercheck/overlap.go	50757bd763b9	0
 script/headercheck/overlap.json	35cec46f6957	0
 script/headercheck/pairs.go	4fc87936d740	0
