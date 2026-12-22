@@ -48,16 +48,9 @@ node/client.go	matter.js	packages/node/src/behaviors/operational-credentials/Ope
 node/ota_provider.go	matter.js	packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts
 node/reserve.go	matter.js	packages/node/src/storage/server/ServerEndpointStores.ts
 node/surface_stability.go	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts
-secure/attestation/files.go	matter.js	packages/protocol/src/certificate/DeviceCertification.ts
-secure/attestation/product.go	matter.js	packages/protocol/src/certificate/DeviceCertification.ts
-secure/channel/group.go	matter.js	packages/protocol/src/codec/MessagePrivacy.ts
-secure/channel/group.go	matter.js	packages/protocol/src/session/GroupSession.ts
 secure/mattercert/decode.go	matter.js	packages/protocol/src/certificate/kinds/OperationalBase.ts
 secure/mattercert/decode.go	connectedhomeip	src/controller/CHIPDeviceController.cpp
 secure/mattercert/der.go	matter.js	packages/general/src/codec/DerCodec.ts
 secure/mattercert/der.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts
 secure/mattercert/verify_validity_by_design_test.go	matter.js	packages/protocol/src/certificate/kinds/OperationalBase.ts
 secure/mattercert/vvsc.go	matter.js	packages/protocol/src/certificate/kinds/Vvsc.ts
-secure/setup/decode.go	matter.js	packages/types/src/schema/Base38Schema.ts
-secure/setup/decode.go	matter.js	packages/types/src/schema/PairingCodeSchema.ts
-secure/setup/setup.go	matter.js	packages/types/src/schema/PairingCodeSchema.ts

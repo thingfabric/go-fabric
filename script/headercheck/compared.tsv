@@ -486,8 +486,11 @@ script/generate_matter_schema.go	matter.js	packages/model/src/models/CommandMode
 script/generate_matter_schema.go	matter.js	packages/model/src/models/RequirementModel.ts	92-104	portion	the statements of the lines
 script/generate_matter_schema.go	matter.js	packages/protocol/src/action/server/AccessControl.ts	509-527	mirrors behaviour	the order and the outcomes of the steps
 secure/attestation/cd.go	matter.js	packages/protocol/src/certificate/kinds/CertificationDeclaration.ts	214-224	portion	the statements of the lines
+secure/attestation/files.go	matter.js	packages/protocol/src/certificate/DeviceCertification.ts	87-105	portion	the statements of the lines
 secure/attestation/product.go	matter.js	packages/protocol/src/certificate/DeviceCertification.ts	107-145	portion	the statements of the lines
 secure/attestation/testpaa.go	matter.js	packages/protocol/src/certificate/ChipPAAuthorities.ts	13-24, 26-36	portion	the statements of the lines
+secure/channel/group.go	matter.js	packages/protocol/src/codec/MessagePrivacy.ts	38-47, 53-56	portion	the statements of the lines
+secure/channel/group.go	matter.js	packages/protocol/src/session/GroupSession.ts	301-311, 320-324	portion	the statements of the lines
 secure/mattercert/decode.go	matter.js	packages/protocol/src/certificate/kinds/OperationalBase.ts	61-89	portion	the statements of the lines
 secure/mattercert/decode.go	matter.js	packages/protocol/src/certificate/kinds/definitions/operational.ts	37-50, 129-151	protocol layout	laid down in Core §6.5.2; laid down in Core §6.5.11
 secure/mattercert/der.go	matter.js	packages/general/src/codec/DerCodec.ts	288-318	portion	the statements of the lines
