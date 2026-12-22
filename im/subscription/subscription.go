@@ -168,7 +168,7 @@ func (s *Subscription) revokeReport(work dueWork) {
 }
 
 // markDirty records that an attribute path has a pending change. The
-// engine's tick finds it; nothing needs waking.
+// caller wakes the engine ([Manager.wake]).
 func (s *Subscription) markDirty(path im.ConcreteAttributePath) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -493,6 +493,25 @@ func (s *Subscription) drainDue(now time.Time, src EventSource, flush bool) (wor
 		return dueWork{}, false
 	}
 	return s.drainLocked(now, src, flush, false)
+}
+
+// dueIn is how long from now drainDue has nothing to send, by its rules. A
+// subscription the engine passes over for the moment — its priming or a report
+// of it is under way — is due now: what it owes after that is asked again at
+// the next tick.
+func (s *Subscription) dueIn(now time.Time) time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.priming || s.reporting.Load() || s.keepAliveOwed || s.lastReport.IsZero() {
+		return 0
+	}
+	since := now.Sub(s.lastReport)
+	due := s.sendIntervalLocked() - since
+	if len(s.pendingDirty) > 0 || (s.eventsPending && s.eventsUrgent) {
+		floor := time.Duration(s.MinIntervalFloor)*time.Second - since
+		due = min(due, max(floor, s.deferredUntil.Sub(now)))
+	}
+	return due
 }
 
 // drainLocked is [Subscription.drainDue] under s.mu. resend is the pass

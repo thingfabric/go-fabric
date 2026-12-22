@@ -1003,13 +1003,26 @@ func (t *outboundReliableTracker) dropUnsecuredTrackedBy(hk HandshakeKey, end ti
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for _, key := range slices.Clone(t.unsecured) {
-		e := t.pending[key]
-		if e.exchangeID == hk.ExchangeID && e.initiator == hk.InitiatorNodeID && !e.trackedAt.After(end) {
+		if t.pending[key].sentBy(hk, end) {
 			t.dropLocked(key)
 			dropped++
 		}
 	}
 	return dropped
+}
+
+// tracksUnsecuredBy reports whether dropUnsecuredTrackedBy has an entry to
+// drop.
+func (t *outboundReliableTracker) tracksUnsecuredBy(hk HandshakeKey, end time.Time) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return slices.ContainsFunc(t.unsecured, func(key outboundKey) bool { return t.pending[key].sentBy(hk, end) })
+}
+
+// sentBy reports whether the unsecured entry was tracked for the handshake hk
+// no later than end.
+func (p *outboundEntry) sentBy(hk HandshakeKey, end time.Time) bool {
+	return p.exchangeID == hk.ExchangeID && p.initiator == hk.InitiatorNodeID && !p.trackedAt.After(end)
 }
 
 // DropSession drops every entry of the secure session sessionID — the
@@ -1168,6 +1181,24 @@ type outboundTickResult struct {
 	// retransmission waited; zero otherwise. A CASE responder deducts it
 	// from its final wait ([Bridge.unsecuredReplyGivenUp]).
 	LastInterval time.Duration
+}
+
+// nextDue is when [outboundReliableTracker.Tick] has an entry to send again
+// or to drop; false without one. What it only forgets (abandoned) waits for
+// the next entry.
+func (t *outboundReliableTracker) nextDue() (at time.Time, ok bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for key, p := range t.pending {
+		due := p.nextSendAt
+		if end := p.trackedAt.Add(unsecuredEntryLifetime); key.sessionID == 0 && end.Before(due) {
+			due = end
+		}
+		if !ok || due.Before(at) {
+			at, ok = due, true
+		}
+	}
+	return at, ok
 }
 
 // Tick walks every entry whose nextSendAt has elapsed: re-sends via

@@ -13,8 +13,11 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/controller"
+	"thingfabric.dev/go-fabric/controller/client/sqlstore"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/storeimage"
 	"thingfabric.dev/go-fabric/internal/storeseam"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // ControllerConfig is a controller.Config wired to the site, for a
@@ -73,11 +76,18 @@ func (s *Site) ControllerConfig(opts ControllerOptions) controller.Config {
 	return cfg
 }
 
+// controllerDB is a controller's database with its schemas (controller.New).
+var controllerDB = storeimage.NewTemplate(store.Apply, sqlstore.Apply)
+
 // openControllerDB opens the SQLite database of controller index in the
-// site's directory as controller.OpenDB does, its calls counted in g; it is
-// closed with the site.
+// site's directory as controller.OpenDB does, its calls counted in g and its
+// tables there already; it is closed with the site.
 func (s *Site) openControllerDB(index int, g *inflight.Group) (*sql.DB, error) {
-	db, err := openStore(g, filepath.Join(s.dir, "controller"+strconv.Itoa(index)+".db"), "journal_mode(WAL)")
+	path := filepath.Join(s.dir, "controller"+strconv.Itoa(index)+".db")
+	if err := controllerDB.Create(path); err != nil {
+		return nil, err
+	}
+	db, err := openStore(g, path, "journal_mode(WAL)")
 	if err != nil {
 		return nil, err
 	}
@@ -86,9 +96,10 @@ func (s *Site) openControllerDB(index int, g *inflight.Group) (*sql.DB, error) {
 }
 
 // openStore is store.OpenSQLite with the calls counted as g's work
-// (inflight.StoreCalls).
+// (inflight.StoreCalls), and without waiting for the disk: the file ends with
+// the site.
 func openStore(g *inflight.Group, path string, pragmas ...string) (*sql.DB, error) {
-	return storeseam.Open(path, func(delta int64) { g.Add(inflight.StoreCalls, delta) }, pragmas...)
+	return storeseam.Open(path, func(delta int64) { g.Add(inflight.StoreCalls, delta) }, append(pragmas, "synchronous(OFF)")...)
 }
 
 // controllerAddr is the address of controller index's socket on the

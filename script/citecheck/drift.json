@@ -68,7 +68,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 971,
+    "line": 972,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "effbe2151",
@@ -78,7 +78,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1017,
+    "line": 1018,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "effbe2151",
@@ -88,7 +88,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1236,
+    "line": 1237,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "effbe2151",
@@ -137,7 +137,7 @@
   },
   {
     "file": "bridge/exchange_routing.go",
-    "line": 372,
+    "line": 382,
     "citation": "InteractionServer.ts:465-474",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "at": "effbe2151",
@@ -1239,7 +1239,7 @@
   },
   {
     "file": "node/node_test.go",
-    "line": 826,
+    "line": 836,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "effbe2151",

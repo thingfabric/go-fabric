@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -591,7 +592,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 			defer done.Add(1)
 			_ = fp.node.SetDefaultSubscription(parityCtx(t), &client.SubscribeOptions{NoFabricFilter: true})
 		}()
-		fp.advance(t, advanceStep)
+		fp.advance(t, 2*time.Second)
 		if got := sentNow(); !slices.Equal(got, []bool{true}) {
 			t.Fatalf("sent %v while the start is held, want [true]", got)
 		}
@@ -645,7 +646,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 			defer done.Add(1)
 			_ = fp.node.SetDefaultSubscription(parityCtx(t), &client.SubscribeOptions{NoFabricFilter: true})
 		}()
-		fp.advance(t, advanceStep)
+		fp.advance(t, 2*time.Second)
 		if got := sentNow(); !slices.Equal(got, []bool{true}) {
 			t.Fatalf("sent %v while the first reaction is held, want [true]", got)
 		}
@@ -688,7 +689,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 			defer fp.mu.Unlock()
 			return len(fp.statuses) > 0
 		})
-		fp.advance(t, advanceStep)
+		fp.advance(t, 2*time.Second)
 		if statuses, _ := fp.hooksSeen(); !slices.Equal(statuses, []bool{false}) {
 			t.Fatalf("statuses %v, want [false]", statuses)
 		}
@@ -726,7 +727,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 			v, _ := fp.node.Endpoint(0).Cluster(basicinfo.ClusterID).Decoded(basicinfo.AttrNodeLabel)
 			return v == "relabeled"
 		})
-		fp.advance(t, advanceStep)
+		fp.advance(t, 2*time.Second)
 		s.Close()
 		if f := basicInformationFilters(fp.node); len(f) != 0 {
 			t.Fatalf("filters %v, want none", f)
@@ -758,11 +759,11 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		// Lasted the retry schedule's first interval before the loss, so it
 		// is replaced at once, as matter.js replaces it (review II,
 		// R2-P6-fsm-2110: an earlier loss waits that interval).
-		fp.advance(t, 8*advanceStep) // 16 s
+		fp.advance(t, 16*time.Second)
 		subs := fabrictestseam.ControllerOf(fp.pair.Controller).Subscriptions()
 		subs.CloseForPeer(subs.Active()[0].Peer())
 		fp.eventually(t, "the subscription replaced", func() bool { return s.Active() && s.ID() != old })
-		fp.advance(t, advanceStep)
+		fp.advance(t, 2*time.Second)
 		s.Close()
 		if f := basicInformationFilters(fp.node); len(f) == 0 {
 			t.Fatal("no version recorded after the replacement")

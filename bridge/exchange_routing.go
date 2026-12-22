@@ -170,6 +170,16 @@ func (r *exchangeRouting) hasTimedDeadlines() bool {
 	return found
 }
 
+// nextTimedSweep is how long from at, the clock's monotonic reading, the
+// next expiry sweep may run; false without a timed deadline to sweep.
+func (r *exchangeRouting) nextTimedSweep(at time.Duration) (time.Duration, bool) {
+	last := r.lastTimedSweep.Load()
+	if last == 0 {
+		return 0, r.hasTimedDeadlines()
+	}
+	return time.Duration(last) + timedSweepInterval - at, r.hasTimedDeadlines()
+}
+
 // maybeSweepExpiredTimedDeadlines runs the expiry sweep at most once
 // per [timedSweepInterval] and reports how many entries it reclaimed.
 // Callers pass the time they already hold and the clock's monotonic

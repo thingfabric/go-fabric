@@ -98,8 +98,8 @@
 // things reach the test's log only: an error of what the site closes, at
 // the end or at a restart (a node's stop, a store's or a socket's close),
 // and a controller socket's serve that ended before its stack stopped it;
-// counted work that held a fake clock past a second with nothing moving,
-// and a process that stayed busy as long, after which the site moves on —
+// counted work that held a fake clock past a second with nothing moving
+// (on an in-memory site 100 ms, in a process idle all that time), and a process that stayed busy as long, after which the site moves on —
 // as matter.js's MockTime abandons a host operation pending past
 // MAX_HOST_ASYNC_MS (packages/testing/src/mocks/time.ts:70, :170-177 at
 // effbe2151). A stuck host operation does not fail a test by itself.

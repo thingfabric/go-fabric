@@ -322,3 +322,32 @@ func TestAckTrackerRoleScopedExchangeCollision(t *testing.T) {
 		t.Fatalf("Discharge(role=responder) = (%d, %v), want (444, true)", counter, ok)
 	}
 }
+
+// TestAckTrackerNextDue: the earliest obligation's time, at once for a
+// displaced or an expedited one, none without one.
+func TestAckTrackerNextDue(t *testing.T) {
+	t.Parallel()
+	tr := mrp.NewAckTracker(200 * time.Millisecond)
+	start := time.Unix(1000, 0)
+	want := func(step string, at time.Time, ok bool) {
+		t.Helper()
+		if gotAt, gotOK := tr.NextDue(); gotOK != ok || !gotAt.Equal(at) {
+			t.Errorf("%s: %v, %v; want %v, %v", step, gotAt, gotOK, at, ok)
+		}
+	}
+	want("nothing owed", time.Time{}, false)
+	first, second := mrp.ExchangeKey{SessionID: 1, ExchangeID: 1}, mrp.ExchangeKey{SessionID: 1, ExchangeID: 2}
+	tr.Owe(second, 7, start.Add(time.Second))
+	tr.Owe(first, 5, start)
+	want("two owed", start.Add(200*time.Millisecond), true)
+	tr.Discharge(first)
+	want("the first discharged", start.Add(1200*time.Millisecond), true)
+	tr.ExpediteDue(second)
+	want("expedited", time.Time{}, true)
+	tr.Discharge(second)
+	tr.Owe(first, 5, start)
+	tr.Owe(first, 6, start)
+	want("one displaced", time.Time{}, true)
+	tr.Due(start)
+	want("the displaced one handed out", start.Add(200*time.Millisecond), true)
+}

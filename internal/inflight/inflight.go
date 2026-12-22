@@ -77,6 +77,9 @@ const (
 	// mutex uncounted would see the subscription it checks timed out by
 	// a clock that moved meanwhile.
 	RegistryReactions = "registry.reactions"
+	// AckPump: a pass of the bridge's acknowledgement pump, from the tick it
+	// received until its datagrams are sent.
+	AckPump = "ack.pump"
 	// StoreCalls: a call to the host's SQLite store, a transaction from its
 	// begin to its end (internal/storeseam). It waits for the disk, and for
 	// other handles' writes in the same process, where no goroutine of the
