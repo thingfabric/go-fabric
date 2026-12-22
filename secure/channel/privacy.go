@@ -20,13 +20,6 @@ const (
 	// privacy-protected header portion. Equal to AES-128 key size.
 	PrivacyKeySize = 16
 
-	// PrivacyMICSuffixSize is the minimum trailing-MIC byte count the
-	// framing layer requires before attempting a privacy operation. The
-	// privacy nonce itself consumes the last [privacyNonceMICBytes] of
-	// the full [privacyMICLength]-byte MIC; this looser gate is kept for
-	// the framing-layer length check.
-	PrivacyMICSuffixSize = 14
-
 	// PrivacyNonceSize is the length of the AES-CTR privacy nonce:
 	// SessionID (2 bytes) followed by the last privacyNonceMICBytes of
 	// the MIC. Mirrors matter.js CRYPTO_PRIVACY_NONCE_LENGTH_BYTES (13).
