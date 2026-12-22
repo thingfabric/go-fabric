@@ -290,8 +290,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// validation/DeviceTypeConformanceTest.ts:624-633: the endpoint is not
-	// judged and gets no Binding.
+	// validation/DeviceTypeConformanceTest.ts:624-633, an unknown device type.
 	t.Run("is not added to an endpoint of a device type the model does not define, which is not judged", func(t *testing.T) {
 		t.Parallel()
 		topo, ep := assembleOne(t, Spec{

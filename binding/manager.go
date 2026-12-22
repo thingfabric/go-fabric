@@ -186,7 +186,7 @@ type record struct {
 	// established iterates in the order the entries were established, as
 	// matter.js's Map does.
 	established ordered.Map[string, Resolution]
-	// dormant are the entries waiting for an observer of established.
+	// dormant is what the next observer wakes up.
 	dormant map[string]*item
 }
 

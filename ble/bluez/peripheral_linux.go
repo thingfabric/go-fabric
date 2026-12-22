@@ -1452,7 +1452,7 @@ func deviceOf(options map[string]dbus.Variant) (dbus.ObjectPath, uint16, *dbus.E
 // registration ended (refused then, as after Serve) or peripheralTimeout
 // passed (refused).
 func (p *peripheral) connFor(device dbus.ObjectPath) (*pconn, *dbus.Error) {
-	refused := dbus.NewError(errFailed, []any{"No CHIPoBLE connection for the device"})
+	refused := dbus.NewError(errFailed, []any{"no BTP session with this device"})
 	p.mu.Lock()
 	s := p.svc
 	p.mu.Unlock()

@@ -62,7 +62,7 @@ const (
 
 var brokenFridge = []string{"instanceCount device:TemperatureControlledCabinet", "instanceCount condition:Cooler"}
 
-// singleComponentModel: Composer may have one OnOffLight at the most
+// singleComponentModel is a Composer with room for one light
 // (RuntimeValidationTest.ts:68-87).
 func singleComponentModel() *dtLookups {
 	return syntheticModel(
@@ -75,10 +75,10 @@ func singleComponentModel() *dtLookups {
 	)
 }
 
-// guardedRootModel: RootNode needs a Widget with ColorControl if its condition
-// Guarded holds. Asserter sets Guarded on the node endpoint, and
-// DuplicateAsserter does while it is a duplicate; ColorControl is a singleton
-// of Declarer (RuntimeValidationTest.ts:99-141).
+// guardedRootModel gives RootNode a requirement that comes and goes with a
+// condition set from elsewhere: Asserter always sets Guarded,
+// DuplicateAsserter as long as it has a double
+// (RuntimeValidationTest.ts:99-141). Declarer is there for the singleton.
 func guardedRootModel() *dtLookups {
 	return syntheticModel(
 		&schema.DeviceTypeDefinition{Name: "Base", Classification: "base", Conditions: []schema.Condition{"Duplicate"}},
@@ -323,7 +323,6 @@ func testDeviceTypeListChanges(t *testing.T) {
 		s, f, root := standardNode(t, DeviceTypeValidationWarn)
 		fridge, cabinets := fridgeOf(f, root, "fridge", 1)
 		s.mustPass()
-		// As a node endpoint it is no component of what is above it.
 		cabinets[0].deviceTypes = append(cabinets[0].deviceTypes, dtRootNode)
 		s.mustPass()
 		wantRequirements(t, s.requirementsOf(fridge), brokenFridge...)

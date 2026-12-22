@@ -81,9 +81,8 @@ type ClusterShape struct {
 type DeviceTypeTree struct {
 	// Endpoints are the tree's endpoints; a nil entry is skipped.
 	Endpoints []DeviceTypeSubject
-	// NodeConditions answers which conditions the node of nodeEndpoint meets
-	// by its configuration, beyond those derived from the tree
-	// (DeviceTypeFacts.ts:59-63); nil answers none.
+	// NodeConditions adds what the tree does not show, the node's
+	// configuration (DeviceTypeFacts.ts:59-63). It may be nil.
 	NodeConditions func(nodeEndpoint datatype.EndpointNumber) []string
 }
 

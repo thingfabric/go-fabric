@@ -94,9 +94,9 @@ func (f *Fake) Set(t time.Time) {
 	f.mu.Unlock()
 }
 
-// StepWall sets the wall clock d ahead, or back, the way NTP or a user does
-// it: [Fake.Now] changes, [Fake.Monotonic] and the armed timers do not —
-// MockTime.stepWallClock (packages/testing/src/mocks/time.ts:472-478 at
+// StepWall is NTP's or the user's hand on the clock: only [Fake.Now] jumps, by
+// d; [Fake.Monotonic] and with it every timer goes on as before
+// (MockTime.stepWallClock, packages/testing/src/mocks/time.ts:472-478 at
 // effbe2151).
 func (f *Fake) StepWall(d time.Duration) {
 	f.mu.Lock()

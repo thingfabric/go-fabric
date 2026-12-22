@@ -68,15 +68,14 @@ type SinkStorage interface {
 // session configuration, the messenger's message timeout, and which Init
 // messages and files the peer may use.
 type ScopeConfig struct {
-	// AllowedInitMessages are the ways the peer may open a transfer: with
-	// [MessageReceiveInit] it reads a file, with [MessageSendInit] it writes
-	// one; any other is answered with [StatusUnexpectedMessage]. nil allows
-	// [MessageReceiveInit] only (BdxProtocol.ts:355-362, default :204).
+	// AllowedInitMessages is the peer's right to read ([MessageReceiveInit]),
+	// to write ([MessageSendInit]) or both; nil is to read
+	// (BdxProtocol.ts:355-362, default :204).
 	AllowedInitMessages []MessageType
-	// FileDesignators, when set, limits the peer to these files, by their
-	// complete designators (`<scope>/<name>`, [FileDesignator.Text]); any
-	// other is answered with [StatusFileDesignatorUnknown]. nil allows every
-	// file of the scope (BdxProtocol.ts:364-371, :214-219).
+	// FileDesignators narrows the scope to some files, each written
+	// `<scope>/<name>` as by [FileDesignator.Text]; nil does not
+	// (BdxProtocol.ts:364-371, :214-219). For the peer the others do not
+	// exist: [StatusFileDesignatorUnknown].
 	FileDesignators []string
 	// PreferredDriverModes are the modes accepted, in order of preference;
 	// empty is matter.js's default [SenderDrive, ReceiverDrive].
@@ -148,14 +147,12 @@ type Registration struct {
 	cfg     ScopeConfig
 }
 
-// Release ends this registration and, with [ServerSession.Cancel] and
-// [StatusTransferFailedUnknownError], the transfer its peer has running in the
-// scope; it reports whether it removed the registration. A registration that
-// is not in force any more is left as it is, with false: after an earlier
-// Release, after a later registration has taken over with the transfer, and
-// after [Responder.DisablePeerForScope].
-// Mirrors matter.js packages/protocol/src/bdx/BdxProtocol.ts:121-131 (at
-// effbe2151).
+// Release closes the scope to the peer again. A transfer it interrupts ends
+// with [StatusTransferFailedUnknownError]. The result is false for a
+// registration something else has ended or replaced, and then nothing happens,
+// so releasing late does no harm to a newer one.
+// Mirrors matter.js packages/protocol/src/bdx/BdxProtocol.ts:121-131 at
+// effbe2151.
 func (g *Registration) Release() bool {
 	r := g.r
 	r.mu.Lock()
@@ -230,19 +227,16 @@ func (r *Responder) sessionClock() clock.Clock {
 // it runs (BdxProtocol.ts:156-158 at effbe2151).
 var ErrActiveSession = errors.New("bdx: active BDX sessions use this scope")
 
-// EnablePeerForScope lets peer start transfers of scope's files, served from
-// storage with cfg, until [Registration.Release] or
-// [Responder.DisablePeerForScope] ends it. Without more the peer reads, and
-// every file of the scope: [ScopeConfig].AllowedInitMessages adds writing,
-// [ScopeConfig].FileDesignators names single files, the image offered to an
-// OTA requestor for one.
+// EnablePeerForScope opens scope's files to peer until the [Registration] is
+// released. The zero cfg is a peer that may read all of them; an OTA provider
+// narrows it to the image on offer. A host may call it again at any time, the
+// newest call counts.
 //
-// It returns nil — and changes nothing — when the peer is already enabled for
-// the scope with another storage or configuration while one of its transfers
-// runs: only a transfer under way is entitled to the configuration it started
-// with. In every other case an earlier registration makes way for this one.
-// Mirrors matter.js packages/protocol/src/bdx/BdxProtocol.ts:85-133 (at
-// effbe2151) (enablePeerForScope).
+// The exception is a running transfer: it keeps the storage and the
+// configuration it began with, so a call with different ones changes nothing
+// and returns nil.
+// Mirrors matter.js packages/protocol/src/bdx/BdxProtocol.ts:85-133 at
+// effbe2151 (enablePeerForScope).
 func (r *Responder) EnablePeerForScope(peer Peer, scope string, storage Storage, cfg ScopeConfig) *Registration {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -447,8 +441,7 @@ func (r *Responder) HandleExchange(ctx context.Context, peer Peer, first Message
 	case m.CancelReason() != nil && errors.Is(err, m.CancelReason()):
 		r.logger.Info("bdx.transfer_cancelled", slog.String("scope", scope), slog.Uint64("node_id", uint64(peer.NodeID)), slog.Any("err", err))
 	case isBdxFailure(err):
-		// Debug only, as the peer can cause this as often as it likes
-		// (BdxProtocol.ts:248-250).
+		// Debug: a peer could fill the log otherwise (BdxProtocol.ts:248-250).
 		r.logger.Debug("bdx.transfer_failed", slog.String("scope", scope), slog.Uint64("node_id", uint64(peer.NodeID)), slog.Any("err", err))
 	default:
 		r.logger.Warn("bdx.transfer_failed", slog.String("scope", scope), slog.Uint64("node_id", uint64(peer.NodeID)), slog.Any("err", err))
@@ -461,10 +454,8 @@ func (r *Responder) HandleExchange(ctx context.Context, peer Peer, first Message
 // writes into.
 func (r *Responder) admit(peer Peer, t MessageType, init Init) (entry *Registration, scope, file string, creator SinkStorage, err error) {
 	fd := FileDesignator(init.FileDesignator)
-	// The designator is exactly the scope and the file
-	// (BdxProtocol.ts:185-199). The file's name is a path of storage contexts
-	// with "." between them, so with an empty part it would name a context of
-	// its own.
+	// A name with an empty part is refused: storage reads "." as a step into
+	// another context (BdxProtocol.ts:185-199).
 	parts := strings.Split(fd.Text(), "/")
 	scope = parts[0]
 	r.mu.Lock()

@@ -108,15 +108,13 @@ type Messenger struct {
 	waiting       context.CancelCauseFunc
 }
 
-// Cancel ends the transfer on this exchange with reason: a [Messenger.Next] in
-// progress returns it, and so do all reads and sends of transfer messages from
-// then on. What is being sent already goes out. [Messenger.SendError] is not
-// affected, since the peer has to be told. Only the first call counts, and
-// none after a BlockEof was sent, when the peer lacks no data and just has to
-// acknowledge. It is safe to call from any goroutine.
+// Cancel makes every call on this Messenger fail with reason, a waiting
+// [Messenger.Next] at once — all but [Messenger.SendError], by which the peer
+// is told. It is safe to call from any goroutine. The first reason stays, and
+// after our BlockEof there is nothing left to cancel.
 //
-// Mirrors matter.js packages/protocol/src/bdx/BdxMessenger.ts:90-108 (at
-// effbe2151) (cancel, cancelReason, #throwIfCancelled).
+// Mirrors matter.js packages/protocol/src/bdx/BdxMessenger.ts:90-108 at
+// effbe2151 (cancel, cancelReason, #throwIfCancelled).
 func (m *Messenger) Cancel(reason *Error) {
 	if reason == nil {
 		return
@@ -206,8 +204,8 @@ func (m *Messenger) Next(ctx context.Context, expected ...MessageType) (MessageT
 				return 0, nil, err
 			}
 		}
-		// A message that is there already is read before the cancel, and the
-		// peer's error status in it is what counts (BdxMessenger.ts:138-139).
+		// Read what is there first: it may be the peer's own error status,
+		// which says more than our cancel (BdxMessenger.ts:138-139).
 		if r := m.cancelled(); r != nil {
 			return 0, nil, r
 		}

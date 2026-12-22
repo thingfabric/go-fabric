@@ -24,8 +24,8 @@ import (
 // at effbe2151), which closes them without telling the device.
 var errDroppedOnController = errors.New("test: dropped on the controller")
 
-// dropSessionsOnController closes the sessions on the controller's side and
-// sends no CloseSession: the device keeps them.
+// dropSessionsOnController leaves the device with sessions the controller has
+// forgotten.
 func dropSessionsOnController(p *fabrictest.Pair) {
 	for _, s := range fabrictestseam.PairOf(p).Peer().Sessions() {
 		s.HandlePeerLoss(errDroppedOnController)

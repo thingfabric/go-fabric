@@ -303,16 +303,14 @@ func (f *inboundFlow) followingNext(ctx context.Context) (bool, error) {
 	return false, f.m.SendBlockAck(ctx, block.BlockCounter)
 }
 
-// write is InboundFlow.writeDataChunk: it validates a received Block or
-// BlockEof, then writes its data to the sink, and reports true for the
-// BlockEof. An invalid block leaves nothing in the sink: a Block without data
-// or a block longer than the negotiated max block size is BadMessageContent;
-// with a definite length, a block longer than the bytes left, or a BlockEof
-// that does not end exactly at the length, is LengthMismatch; without one,
-// data past the maximum transfer size is LengthTooLarge.
+// write passes one block on to the sink and tells whether it was the last. It
+// looks at the size first, so the sink never gets a part of a bad block. The
+// three statuses: BadMessageContent for a block that is empty or too big in
+// itself, LengthMismatch when the sum misses the agreed length, LengthTooLarge
+// when there is none and the scope's limit is passed.
 //
-// Mirrors matter.js packages/protocol/src/bdx/flow/InboundFlow.ts:80-131 (at
-// effbe2151).
+// Mirrors matter.js packages/protocol/src/bdx/flow/InboundFlow.ts:80-131 at
+// effbe2151 (writeDataChunk).
 func (f *inboundFlow) write(data []byte, t MessageType) (bool, error) {
 	n := uint64(len(data))
 	if n == 0 && t == MessageBlock {

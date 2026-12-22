@@ -257,7 +257,7 @@ func serveReceiver(ctx context.Context, m *Messenger, modes []DriverMode, opts S
 		opts.Negotiated(context.WithoutCancel(ctx), res)
 	}
 	f.hooks = newFlowHooks(ctx, opts.Progress, opts.Finished, opts.Cancelled)
-	// :258: the receiver drives exactly when the sender does not.
+	// The receiver drives in the mode the sender does not (bdx-session-initiator.ts:295 at effbe2151).
 	if err := f.process(ctx, res.Mode == ReceiverDrive); err != nil {
 		res.Transferred = f.transferred
 		return res, f.fail(ctx, err)

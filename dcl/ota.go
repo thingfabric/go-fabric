@@ -309,9 +309,9 @@ func (o *OTAVersions) checkVersion(ctx context.Context, c *Client, vid datatype.
 	return v, true, nil
 }
 
-// specificationVersionOf reads the specification version from the "matter"
-// compliance record of a software version; 0 when the record states none or
-// the lookup fails, which does not fail the check.
+// specificationVersionOf asks for the "matter" compliance record, the ledger's
+// place for the specification version. 0 is unknown, also after an error: an
+// update can be offered without it.
 //
 // Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:771-781
 // (#specificationVersionOf) with DclClient.fetchComplianceInfo

@@ -32,9 +32,10 @@ const (
 	gate        = "Gated"
 )
 
-// fixtureModel: Light requires OnOff with the LT feature under lighting and
-// the Pending attribute (M), which OnOff itself defines under pending;
-// Composer needs two Lights or more; RootNode has the singleton Singleton.
+// fixtureModel has one of each: a feature and an attribute requirement (Light,
+// on OnOff; lighting is the feature's conformance, pending the attribute's in
+// the cluster), a component requirement (Composer: 2 or more Lights) and a
+// singleton (RootNode's Singleton).
 func fixtureModel(lighting schema.Conformance, pendingProvisional bool) *dtLookups {
 	singleton := clusterReq("Singleton", singletonID, confO())
 	singleton.Singleton = true
@@ -136,7 +137,6 @@ func TestParityMatterJSSingletonMisplaced(t *testing.T) {
 	wantKinds(t, f.check(l, root))
 }
 
-// The conditions the facts give the node apply to all endpoints in its scope.
 func TestParityMatterJSNodeConditions(t *testing.T) {
 	t.Parallel()
 	l := fixtureModel(confO(), true)

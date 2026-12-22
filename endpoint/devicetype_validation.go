@@ -28,20 +28,17 @@ type ViolationKind string
 
 // Violation kinds.
 const (
-	// ViolationMissing: the endpoint lacks a mandatory cluster or element.
+	// ViolationMissing: something mandatory is not there.
 	ViolationMissing ViolationKind = "missing"
-	// ViolationDisallowed: the endpoint has a cluster or an element, or the
-	// composition a component device type, that is never allowed there, by an
-	// X, a D or a missing feature. A condition that is merely false does not
-	// disallow anything.
+	// ViolationDisallowed: something is there that must not be. The reason is
+	// in the conformance itself, an X, a D or a feature that is off, never in
+	// a condition.
 	ViolationDisallowed ViolationKind = "disallowed"
-	// ViolationInstanceCount: the number of endpoints does not fit a component
-	// requirement, a choice of them or a Descendant condition, or a component
-	// requirement has an instance without an endpoint.
+	// ViolationInstanceCount: there are too few or too many endpoints of a
+	// kind, for a component, a choice or a Descendant condition.
 	ViolationInstanceCount ViolationKind = "instanceCount"
-	// ViolationSingletonMisplaced: the endpoint has a server cluster that is a
-	// singleton of another endpoint's device type, and no device type of its
-	// own lists it.
+	// ViolationSingletonMisplaced: there may be one such cluster in the node,
+	// and it is on the wrong endpoint.
 	ViolationSingletonMisplaced ViolationKind = "singletonMisplaced"
 	// ViolationUnknownCondition: a condition the host states for the
 	// endpoint names no condition in its scope.
@@ -56,10 +53,9 @@ const (
 	ViolationUnimplemented ViolationKind = "unimplemented"
 )
 
-// DeviceTypeViolation is one requirement an endpoint does not meet, of a
-// device type it lists or of Base. The first five fields are matter.js's
-// DeviceTypeViolation; the rest locate the requirement for a host that acts on
-// it.
+// DeviceTypeViolation says what is wrong with an endpoint and by whose
+// requirement. matter.js's DeviceTypeViolation has the first five fields; the
+// rest tell a host where to put it right.
 type DeviceTypeViolation struct {
 	// Endpoint is the endpoint that departs.
 	Endpoint datatype.EndpointNumber
@@ -108,9 +104,8 @@ type DeviceTypeViolation struct {
 	AssertedAtRoot bool
 }
 
-// Key is the violation's identity on its endpoint, made of the kind and the
-// requirement's path (matter.js DeviceTypeViolation.keyOf). Two violations
-// with one key report one departure.
+// Key lets a caller recognise a violation it has seen on this endpoint,
+// whatever its Detail says now (matter.js DeviceTypeViolation.keyOf).
 func (v DeviceTypeViolation) Key() string { return string(v.Kind) + " " + v.Requirement }
 
 // String renders the violation as matter.js logs it, prefixed with the
@@ -356,9 +351,9 @@ func (m DeviceTypeValidationMode) String() string {
 	}
 }
 
-// DeviceTypeConformanceError refuses a topology: matter.js's
-// DeviceTypeConformanceError, with what is newly wrong on each refused
-// endpoint, the first refused first.
+// DeviceTypeConformanceError is why a topology was not accepted: per refused
+// endpoint, in tree order, the violations it did not have before (matter.js
+// DeviceTypeConformanceError).
 type DeviceTypeConformanceError struct {
 	Violations []DeviceTypeViolation
 }
@@ -535,8 +530,8 @@ func (v *DeviceTypeValidator) judge(all []DeviceTypeViolation, shape treeShape) 
 			byEndpoint[viol.Endpoint] = map[string]bool{}
 		}
 		byEndpoint[viol.Endpoint][viol.Key()] = viol.AssertedAtRoot
-		// Without the flag the violation counts, so it is reported once more
-		// (#judge, DeviceTypeConformanceService.ts:479-494 at effbe2151).
+		// It was only noted before and is binding now, so it is news (#judge,
+		// DeviceTypeConformanceService.ts:479-494 at effbe2151).
 		if flagged, ok := v.reported[viol.Endpoint][viol.Key()]; ok && (!flagged || viol.AssertedAtRoot) {
 			continue
 		}

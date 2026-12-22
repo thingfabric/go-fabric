@@ -186,10 +186,10 @@ func (m *Manager) observed() bool {
 	return len(m.established) > 0
 }
 
-// parkUnlessListened makes an entry dormant if established has no observer;
-// then no peer is registered and no CASE session opened. It reports whether it
-// parked the entry — matter.js #parkUnlessListened
-// (BindingManager.ts:369-408), the info logged once per entry.
+// parkUnlessListened spares a node peers and CASE sessions nobody asked for:
+// with no observer of established the entry becomes dormant, and the result is
+// true (#parkUnlessListened, BindingManager.ts:369-408). The info is logged
+// once per entry.
 func (m *Manager) parkUnlessListened(it *item) bool {
 	if m.observed() {
 		return false
@@ -397,9 +397,9 @@ func (m *Manager) clearPending(source datatype.EndpointNumber, key string, only 
 	return true
 }
 
-// emitEstablished keeps the resolution and tells the observers of established,
-// or, if the last of them has gone, makes the entry dormant once more —
-// matter.js #emitEstablished (BindingManager.ts:339-367).
+// emitEstablished hands the resolution to the observers. The last one may have
+// gone since parkUnlessListened looked; then the entry goes dormant after all
+// (#emitEstablished, BindingManager.ts:339-367).
 func (m *Manager) emitEstablished(it *item, res Resolution) {
 	if m.parkUnlessListened(it) {
 		return
@@ -417,8 +417,8 @@ func (m *Manager) emitEstablished(it *item, res Resolution) {
 	}
 }
 
-// dropEstablished ends an established entry, with removed as its event
-// (#dropEstablished, BindingManager.ts:149-189).
+// dropEstablished takes back what emitEstablished told (#dropEstablished,
+// BindingManager.ts:149-189).
 func (m *Manager) dropEstablished(source datatype.EndpointNumber, key string) {
 	m.stateMu.Lock()
 	rec := m.records[source]

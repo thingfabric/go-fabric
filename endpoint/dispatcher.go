@@ -868,10 +868,10 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 	}
 	// Every entry of a written fabric-scoped value carries the
 	// accessing fabric, whatever the request wrote
-	// (R2-P6-acl-0402). matter.js, too, puts the accessing fabric into every
-	// decoded write value
+	// (R2-P6-acl-0402). So does matter.js, when it decodes the value for the
+	// behaviour
 	// (packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484
-	// at effbe2151) before the behaviour sees it.
+	// at effbe2151).
 	if scope != nil {
 		v.Value = stampAccessingFabric(v.Value, scope.Fabric)
 	}
