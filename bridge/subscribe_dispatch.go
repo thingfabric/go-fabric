@@ -227,7 +227,7 @@ func (p *primingSource) next() (im.AttributeReport, bool) {
 		}
 		// DataVersionFilter evaluation: skip attributes whose cluster
 		// DataVersion matches the controller's cached version.
-		// Matter §10.6.5 — the controller infers "no change since
+		// Matter §10.7.2.4 — the controller infers "no change since
 		// cached" from the absence of reports for that cluster.
 		// Mirrors matter.js AttributeReadResponse.ts:69-85 at effbe2151
 		// (the filters indexed) and :276-281, :367-386 (a cluster at its
@@ -333,7 +333,7 @@ func eventPathsForThisNode(ctx context.Context, paths []im.ConcreteEventPath) []
 // ([Bridge.primingEventPaths]) — the priming events are authorized and
 // fabric-projected so a wildcard event subscribe from fabric B does not
 // receive fabric A's AccessControl-change events, and a non-Administer
-// subject sees no AccessControl events (Matter §8.4.3.2 / §9.10.7.1).
+// subject sees no AccessControl events (Matter §8.4.3.2 / §9.10.9.1).
 // Mirrors matter.js EventReadResponse.ts #readAllowedEvents; subCtx
 // carries the requesting fabric + subject.
 //
@@ -532,7 +532,7 @@ func (b *Bridge) teardownForSubscribe(src net.Addr, requestHdr *message.Header, 
 	d := b.sessionDescriptorOrUnresolvable(requestHdr.SessionID)
 	fabricIndex := d.Fabric
 	peerNodeID := subscriptionPeerNodeID(requestHdr, d.PeerNodeID)
-	// KeepSubscriptions=false teardown — Matter §10.6.5: when the
+	// KeepSubscriptions=false teardown — Matter §8.5.2.3: when the
 	// commissioner clears `KeepSubscriptions`, the bridge cancels
 	// every existing subscription owned by the same peer before
 	// admitting the new one.
@@ -638,7 +638,7 @@ func subscribeRejectStatus(err error) contract.Status {
 
 // streamInitialReportChunks encodes initialReport into per-datagram chunks
 // and sends them one at a time, blocking for a peer IM:StatusResponse
-// between each chunk (Matter §10.6.6).
+// between each chunk (Matter §10.2.3).
 //
 // Subscribe-Initial chunk-streaming pattern mirrors matter.js
 // `InteractionMessenger.ts:sendDataReportMessage(_, waitForAck=true)`:
@@ -681,13 +681,13 @@ func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchro
 	// totalling 60+ KB — well past the AES-CCM 64KB plaintext cap
 	// AND the per-datagram budget. The chunker splits on
 	// per-attribute boundaries; each chunk except the last carries
-	// MoreChunkedMessages=true (Matter §10.6.6).
+	// MoreChunkedMessages=true (Matter §10.7.3.2).
 	chunk, have, err := chunker.Next()
 	if err != nil {
 		debugReplyError(b.logger, "chunk_initial_report", src, err)
 		return err
 	}
-	// Subscribe-Initial chunk-streaming pattern (Matter §10.6.6, mirror
+	// Subscribe-Initial chunk-streaming pattern (Matter §10.2.3, mirror
 	// of matter.js `InteractionMessenger.ts:sendDataReportMessage(_,
 	// waitForAck=true)`): send one ReportData chunk, block on the
 	// peer's IM:StatusResponse for this exchange, then send the next.
@@ -778,7 +778,7 @@ func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchro
 // the response drops Apple times the exchange out and tears the
 // fabric down, so MRP retransmit is mandatory here.
 //
-// The piggyback ack counter refresh mirrors Matter §4.12.4.2
+// The piggyback ack counter refresh mirrors Matter §4.12.2.2
 // (cumulative ack): the chip-tool commissioner sends an IM:StatusResponse
 // acking the initial-report chunk before the bridge fires the
 // SubscribeResponse, so acking only the original SubscribeRequest counter
@@ -830,7 +830,7 @@ func (b *Bridge) sendSubscribeResponse(
 	// fetch+clear the latest pending ack-counter and rewrite
 	// requestHdr.MessageCounter to that value so sendReplyReliable's
 	// `AckCounter: requestHdr.MessageCounter` piggybacks the freshest
-	// observed counter (cumulative ack per Matter §4.12.4.2).
+	// observed counter (cumulative ack per Matter §4.12.2.2).
 	subRespHdr := *requestHdr
 	if counter, ok := b.takeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator); ok {
 		subRespHdr.MessageCounter = counter
@@ -858,7 +858,7 @@ func (b *Bridge) sendSubscribeResponse(
 	// obligation in the tracker lets the 50 ms pump fire the
 	// StandaloneAck on its own cadence; the piggyback we already
 	// shipped is benign-redundant for the SubscribeRequest counter,
-	// and chip-tool's cumulative-ack semantics (Matter §4.12.4.2)
+	// and chip-tool's cumulative-ack semantics (Matter §4.12.2.2)
 	// absorb a StandaloneAck that lands after the piggyback.
 
 	// IMPORTANT: NO primer ReportData after SubscribeResponse.

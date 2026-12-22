@@ -36,7 +36,7 @@ import (
 // TestParityMatterJS_TempServer_ClusterID locks the cluster ID 0x0402.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// temperature-measurement.element.ts:5 (id: 0x0402, classification
+// temperature-measurement.element.ts:13 at effbe2151 (id: 0x0402, classification
 // "application").
 func TestParityMatterJS_TempServer_ClusterID(t *testing.T) {
 	t.Parallel()
@@ -67,10 +67,12 @@ func TestParityMatterJS_TempServer_Revision6(t *testing.T) {
 // Celsius → int16 (×0.01 °C) wire encoding. 21.5 °C → 2150.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// temperature-measurement.element.ts:30 (MeasuredValue type int16s,
-// constraint "-27315 to 32767") and chip
+// temperature-measurement.element.ts:15-26 at effbe2151 (MeasuredValue type
+// temperature, between MinMeasuredValue, at least -27315, and
+// MaxMeasuredValue) and chip
 // src/app/clusters/temperature-measurement-server/
-// TemperatureMeasurementCluster.cpp:27 (kMaxMeasuredValueRange=32766).
+// TemperatureMeasurementCluster.cpp:28 at 043d5633
+// (kMaxMeasuredValueRange, 32766).
 func TestParityMatterJS_TempServer_MeasuredValueEncoding(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -250,8 +252,8 @@ func TestParityMatterJS_TempServer_Tolerance(t *testing.T) {
 // regression guard for nullable int16 wire shape.
 //
 // Source-Origin: derived from matter.js packages/model/src/standard/
-// elements/temperature-measurement.element.ts:30 (MeasuredValue type int16s,
-// quality "X N" — nullable) and
+// elements/temperature-measurement.element.ts:15-18 at effbe2151 (MeasuredValue
+// type temperature, quality "X" — nullable) and
 // packages/node/src/behaviors/temperature-measurement/
 // TemperatureMeasurementServer.ts — absent sensor value maps to null.
 func TestParityMatterJS_TempServer_NullableInt16_WireContract(t *testing.T) {

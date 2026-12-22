@@ -35,7 +35,7 @@ import (
 // one-node controller receives it (matterjs-server ControllerNode.ts:147,
 // ControllerCommandHandler.ts:768-771 at 0bd06f2) and as chip's camera-app
 // sends it on the newest live session with the peer
-// (OperationalSessionSetup.cpp:75-96 at 6170af84).
+// (OperationalSessionSetup.cpp:75-94 at 043d5633).
 func TestControllerServesTheCameraRequestor(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{Loopback: true, Logger: testLogger(t)})

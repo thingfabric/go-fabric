@@ -48,7 +48,7 @@ type subTarget struct {
 
 	// Authorization context captured at Subscribe time, so ongoing
 	// reports enforce the SAME ACL + fabric projection as the initial
-	// read (Matter §8.5 / §9.10; matter.js ServerSubscription re-applies
+	// read (Matter §8.5 / §6.6; matter.js ServerSubscription re-applies
 	// the read-response authority on every update). Without these the
 	// engine tick would ship attribute/event data the subject is no
 	// longer (or never was) permitted to see. A subscription established
@@ -786,7 +786,7 @@ func (o *owedReport) requeueAborted(sub *subscription.Subscription) {
 // keep-alive waits as a report with data does. It returns the report's
 // exchange and whether the report was delivered.
 //
-// Mirrors matter.js at db91886c: #triggerSendUpdate sends no update while
+// Mirrors matter.js at effbe2151: #triggerSendUpdate sends no update while
 // one is in flight and only notes the next as due
 // (packages/node/src/node/server/ServerSubscription.ts:524-533); changes
 // meanwhile join one outstanding attribute set and one minimum event
@@ -794,8 +794,8 @@ func (o *owedReport) requeueAborted(sub *subscription.Subscription) {
 // (:541-547, :612-624); #sendUpdateMessage sends with
 // `suppressResponse: false`, the keep-alive included (:951-952, :966),
 // and sendDataReport then awaits waitForSuccess
-// (packages/protocol/src/interaction/InteractionMessenger.ts:839-846,
-// :222-228); an error status ends the subscription
+// (packages/protocol/src/interaction/InteractionMessenger.ts:852-859,
+// :235-241); an error status ends the subscription
 // (ServerSubscription.ts:976-988), a missing answer is a failed update
 // (:563-610).
 //
@@ -965,10 +965,9 @@ func (b *Bridge) awaitReportAnswer(target subTarget, exchangeID datatype.Exchang
 // ending the subscription ([Bridge.noteSubscriptionSendError]), what it
 // carried is owed again, and its reporter's wait ends. It is no peer
 // loss — the peer's sessions stay. Mirrors matter.js
-// packages/node/src/node/server/InteractionServer.ts:96-97 at db91886c
-// ("a report we cannot push does not prove they are" gone:
-// SUBSCRIPTION_EXCHANGE_OPTIONS = { suppressPeerLoss: true }, the options
-// of every report exchange, :794-799); this file ports parts of matter.js
+// packages/node/src/node/server/InteractionServer.ts:96-97 at effbe2151
+// (SUBSCRIPTION_EXCHANGE_OPTIONS = { suppressPeerLoss: true }, the options
+// of every report exchange, :799-804); this file ports parts of matter.js
 // packages/node/src/node/server/ServerSubscription.ts, here :584-585
 // with #requeueUpdate :629-644, :586-604 (the failed update requeued while
 // #sendUpdateErrorCounter <= 2;
@@ -1102,7 +1101,7 @@ func (b *Bridge) releaseReportCounter(sessionID datatype.SessionID, counter data
 // reportCounterKey composes (sessionID, counter) into the
 // [reporter.counterOwner] map key. Two concurrent sessions can
 // legitimately reuse the same 32-bit MRP counter (each is seeded from
-// an independent random per Matter §4.5.4), so the subscription-owner
+// an independent random per Matter §4.6.1.1), so the subscription-owner
 // lookup must be session-scoped — otherwise session A's ACK could
 // release / reap the subscription session B owns.
 func reportCounterKey(sessionID datatype.SessionID, counter datatype.MessageCounter) uint64 {
@@ -1168,7 +1167,7 @@ func (b *Bridge) nextOutboundExchangeID() datatype.ExchangeID {
 // them in order on target's exchange, returning the MRP counter of
 // every chunk that was tracked (empty when the bridge sends
 // best-effort). All chunks but the last carry MoreChunkedMessages
-// (Matter §10.6.6), which [chunkReportData] stamps.
+// (Matter §10.7.3.2), which [chunkReportData] stamps.
 //
 // Chunking is not optional on any ReportData path: the UDP listener
 // rejects a datagram above its size cap outright, and the subscription
@@ -1182,7 +1181,7 @@ func (b *Bridge) nextOutboundExchangeID() datatype.ExchangeID {
 //
 // Like [Bridge.streamInitialReportChunks] it waits for the peer's IM
 // StatusResponse to each chunk but the last before sending the next — the
-// Matter chunking handshake (§10.6.6), and what matter.js does for an
+// Matter chunking handshake (§10.2.3), and what matter.js does for an
 // ongoing report too (InteractionMessenger.ts sendDataReport →
 // waitForSuccess). It used to send every chunk back to back to keep the
 // engine's tick goroutine free; a controller that is still waiting for
@@ -1283,7 +1282,7 @@ func (b *Bridge) sendReportChunksNotify(target subTarget, report im.ReportData, 
 // Background: ongoing reports on the original Subscribe exchange are
 // MRP-ACKed by Apple at the SecureChannel layer but never elicit the
 // IM StatusResponse the spec mandates for non-empty ReportData
-// (§10.7.5). Empirically Apple's HMOutlet projection trusts ongoing
+// (§8.6.1). Empirically Apple's HMOutlet projection trusts ongoing
 // state-change reports only after the StatusResponse handshake
 // completes, so reusing the Subscribe exchange leaves external state
 // changes invisible in the UI. Opening a fresh exchange triggers the
@@ -1324,10 +1323,10 @@ func (b *Bridge) sendInitiatedReportArmed(target subTarget, report im.ReportData
 // whole. matter.js's flushing subscription is already closed
 // (ServerSubscription.ts:796-808 #close: :837-846 #markClosed sets
 // #isClosed, then :853-873 #cancel flushes), so its DataReport goes out
-// with `waitForAck: !this.#isClosed` = false (:957, :972 at db91886c),
-// and sendDataReportMessage then waits `Millis(500)` for the Success
-// instead of the MRP-derived bound (InteractionMessenger.ts:800-847, the
-// timeout at :845 at db91886c). The bound does not depend on the transport, as
+// with `waitForAck: !this.#isClosed` = false (:957, :972), and
+// sendDataReportMessage then waits `Millis(500)` for the Success instead
+// of the MRP-derived bound (InteractionMessenger.ts:813-860, the timeout
+// at :858; all at effbe2151). The bound does not depend on the transport, as
 // matter.js's does not.
 const flushStatusResponseTimeout = 500 * time.Millisecond
 

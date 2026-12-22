@@ -154,11 +154,11 @@ func TestHandleSubscribeRequest_MatchingPath_EstablishesAndReplies(t *testing.T)
 // notes/parity/pin-lifts.md records for matter.js #4777 — and the
 // Subscribe ends there: the handler returns the rejection, no
 // SubscribeResponse follows the chunk, and the subscription admitted for
-// the priming is gone. Mirrors matter.js InteractionMessenger.ts:844,
+// the priming is gone. Mirrors matter.js InteractionMessenger.ts:858,
 // where the chunk's status is awaited with `waitForSuccess` (it throws on
-// any status but Success), and InteractionServer.ts:828-834, where a
-// failed sendInitialReport closes the subscription and rethrows, so the
-// SubscribeResponse is never sent.
+// any status but Success), and InteractionServer.ts:834-840, both at
+// effbe2151, where a failed sendInitialReport closes the subscription and
+// rethrows, so the SubscribeResponse is never sent.
 func TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

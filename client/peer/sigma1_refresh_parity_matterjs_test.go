@@ -5,7 +5,7 @@ package peer
 
 // "refreshes a Sigma1 that is never acknowledged", the case matter.js
 // #4794 added to packages/node/test/node/ClientConnectivityTest.ts at
-// db91886c (:333-409), ported by meaning onto the connection process: a
+// effbe2151 (:333-409), ported by meaning onto the connection process: a
 // peer whose Sigma1 messages are all lost is first sent one Sigma1 for at
 // least the MRP budget, then fresh ones — a new exchange and ephemeral key
 // each — three transmissions apiece with the backoff continued instead of

@@ -25,7 +25,7 @@ import (
 // The MotionLatching, Instantaneous, Speed and Calibration rules, by
 // meaning a port of connectedhomeip
 // src/app/clusters/closure-control-server/tests/TestClosureControlCluster.cpp
-// at 6170af84. The server is ahead of matter.js, whose
+// at 043d5633. The server is ahead of matter.js, whose
 // ClosureControlServer.ts:17 is the empty subclass
 // (notes/parity/by_design.md BD-chip-ClosureControl-RulesInServer).
 

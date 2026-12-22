@@ -6,11 +6,11 @@
 // packages below it.
 //
 //   - secure/spake2 — SPAKE2+ and the PASE messages (Matter Core §3.10);
-//   - secure/sigma — CASE, the Sigma handshake and its resumption (§4.13);
+//   - secure/sigma — CASE, the Sigma handshake and its resumption (§4.14.2);
 //   - secure/operational — the operational session table the CASE handshake
 //     feeds;
 //   - secure/channel — the session wrapper that encrypts and authenticates
-//     the frames of an established session (§4.4.3), on secure/aesccm;
+//     the frames of an established session (§4.8), on secure/aesccm;
 //   - secure/sessionparams — the SessionParameters both handshakes exchange;
 //   - secure/mattercert — the Matter operational certificates (NOC, ICAC,
 //     RCAC, §6.5);

@@ -675,9 +675,9 @@ func TestStructureHookPanics(t *testing.T) {
 }
 
 // TestStructureVersionFilters: one filter per covered cluster with a known
-// version (ClientStructure.ts:252-290); with refreshChangesOmitted none for
-// a cluster in which the peer has a changes-omitted attribute (:269-271,
-// :1674-1692).
+// version (ClientStructure.ts:300-338); with refreshChangesOmitted none for
+// a cluster in which the peer has a changes-omitted attribute (:324-330,
+// :1970-1988).
 func TestStructureVersionFilters(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNode(t, &MemoryStore{})

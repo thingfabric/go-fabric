@@ -655,7 +655,7 @@ func loadContainedDeviceType(n *xmlNode) (*Requirement, error) {
 				return nil, fmt.Errorf("contained device type %s: %w", name, err)
 			}
 			// A cluster requirement of a contained device type states no
-			// side (all 14 at 6170af84, data_model/1.6.1). Its side is
+			// side (all 14 at 043d5633, data_model/1.6.1). Its side is
 			// left empty, not supplied: the comparison keys these rows on
 			// the cluster id and does not compare a side.
 			if _, stated := cl.attr("side"); !stated {

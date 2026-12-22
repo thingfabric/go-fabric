@@ -297,8 +297,8 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		expectLabels(t, "stored", lp.stored(), e)
 	})
 
-	// "list length limit" (:172-223): a LabelList longer than maxLabels is
-	// RESOURCE_EXHAUSTED (UserLabelServer.ts:24-31 at db91886c), maxLabels
+	// "list length limit" (UserLabelServerTest.ts:175-223): a LabelList longer than maxLabels is
+	// RESOURCE_EXHAUSTED (UserLabelServer.ts:24-31 at effbe2151), maxLabels
 	// 255 by default (:39).
 	t.Run("accepts exactly 4 entries when maxLabels is the spec minimum", func(t *testing.T) {
 		lp := userLabelPair(t, 4)

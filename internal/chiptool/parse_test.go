@@ -208,8 +208,9 @@ func TestChipToolOutputParsers(t *testing.T) {
 
 // TestHandshakeStage pins the distinction the guard rests on: chip-tool's
 // PASE line is a substring of its CASE line, and neither means the
-// commissioning finished. The literals are the ones at the pinned
-// connectedhomeip commit (PairingCommand.cpp:489-539).
+// commissioning finished. The literals are chip-tool's
+// (examples/chip-tool/commands/pairing/PairingCommand.cpp:590-644 at
+// 043d5633).
 func TestHandshakeStage(t *testing.T) {
 	t.Parallel()
 

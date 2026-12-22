@@ -2,13 +2,15 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package secure_test exercises the public surface of the sigma sub-package
-// against the matter.js HEAD reference vectors.
+// against the CASE rules of matter.js.
 //
 // Canonical source: matter.js packages/protocol/test/session/secure/CasePairingTest.ts
-// (3 test cases: "generates the right bytes for sigma 2", "generates the right
-// signature", "generates the right bytes for sigma 3"). All other tests below are
-// derived invariants ported from the CaseServer / CaseMessages / Fabric.ts
-// production code rather than from the test file itself.
+// at effbe2151 (3 test cases: "generates the right bytes for sigma 2",
+// "generates the right signature", "generates the right bytes for sigma 3").
+// The tests here run whole handshakes and check invariants of those cases;
+// of the hex vectors only the IPK is used. All other tests below are derived
+// invariants ported from the CaseServer / CaseMessages / Fabric.ts production
+// code rather than from the test file itself.
 package secure_test
 
 import (
@@ -410,9 +412,11 @@ func TestParityMatterJS_CasePairing_HexPinned_IPK(t *testing.T) {
 // field 5 causes the commissioner to fall back to spec defaults (500/300 ms)
 // which is wrong for a bridge that wants longer idle intervals.
 //
-// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:268-274
-// (`sendSigma2({ ..., responderSessionParams: this.#sessions.sessionParameters })`
-// — context-tag 5 kResponderSessionParams) and chip CASESession.cpp:1282,1326.
+// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:275-281
+// at effbe2151
+// (`sendSigma2({ ..., responderSessionParams: this.#sessions.sessionParameters })`)
+// and chip CASESession.cpp:91, :1383-1384 at 043d5633 (context tag 5,
+// kResponderSessionParams).
 func TestParityMatterJS_CasePairing_Sigma2_SessionParamsField5(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)

@@ -18,12 +18,12 @@ type flowHooks struct {
 	ctx context.Context //nolint:containedctx // the transfer's values for its observers
 	// progress is told the bytes transferred and the transfer's size (nil
 	// while unknown) once the transfer is negotiated, after every chunk but
-	// the last, and once more after the last (Flow.ts:125, :133, :135).
+	// the last, and once more after the last (Flow.ts:126, :134, :136).
 	progress func(ctx context.Context, transferred uint64, total *uint64)
 	// finished is told the bytes transferred once the transfer is
-	// finalized (Flow.ts:140-141).
+	// finalized (Flow.ts:141-142).
 	finished func(ctx context.Context, total uint64)
-	// cancelled runs when the transfer fails (Flow.ts:143-145).
+	// cancelled runs when the transfer fails (Flow.ts:144-147).
 	cancelled func(ctx context.Context)
 }
 
@@ -39,7 +39,7 @@ type flow struct {
 	m     *Messenger
 	hooks flowHooks
 	// next is the counter of the next block; it wraps at 2^32
-	// (Flow.ts:97-100).
+	// (Flow.ts:98-101).
 	next uint32
 	// blockSize is the negotiated max block size.
 	blockSize   int
@@ -67,7 +67,7 @@ func (f *flow) nextCounter() uint32 {
 // lastCounter is the counter of the last block, once there was one.
 func (f *flow) lastCounter() uint32 { return f.next - 1 }
 
-// validateCounter is Flow.validateCounter (Flow.ts:103-111).
+// validateCounter is Flow.validateCounter (Flow.ts:104-112).
 func validateCounter(got, want uint32) error {
 	if got != want {
 		return newError(StatusBadBlockCounter, "Received Block with unexpected block counter: %d, expected: %d", got, want)
@@ -82,7 +82,7 @@ func (f *flow) emit() {
 }
 
 // run moves the blocks, one a step, until a step reports the last
-// (Flow.ts:121-135); the progress before the first and between two is
+// (Flow.ts:122-136); the progress before the first and between two is
 // emitted, the one after the last is the caller's.
 func (f *flow) run(ctx context.Context, step func(context.Context) (done bool, err error)) error {
 	f.emit()

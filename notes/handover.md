@@ -1488,7 +1488,7 @@ owner's commit (`e96dbac`), fast-forward on `main`. Guards all green at
   pagination, 5 s timeout, prod and test-net URLs), `CertificateStore`
   (PAAs and CD signers through a `Store` — memory, file, settings key —
   refreshed daily; GitHub fallback off by default; CRLs on demand, hour
-  cache, §6.2.6.1 checks; no `Client` = offline), `OTAVersions`,
+  cache, §6.2.4.1 checks; no `Client` = offline), `OTAVersions`,
   `VerifyImage`. Proof: the harness node commissioned against a store
   fed by a fake ledger, PaaNotTrusted and CertificateRevoked shown.
 - **core.CommissionerControl:** generated definition (one clustergen

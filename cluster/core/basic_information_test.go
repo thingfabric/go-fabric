@@ -677,15 +677,14 @@ func TestBasicInfo_EmitLeave_NoOpWhenEmitterNil(t *testing.T) {
 }
 
 // TestBasicInfo_CapabilityMinima_FloorsAtSpecMinimum pins the
-// Matter §11.1.5.18 constraint "3 to 10000" with default 3 on both
+// Matter §11.1.5.20 constraint "3 to 10000" with default 3 on both
 // fields. The zero value {0, 0} on the wire makes strict controllers
 // (Apple Home) read SubscriptionsPerFabric=0 and refuse the
 // subscription pipeline against the bridge.
 //
 // Mirrors matter.js HEAD packages/model/src/standard/elements/
-// basic-information.element.ts:165-169 (`CapabilityMinima.
-// CaseSessionsPerFabric default 3`, `... SubscriptionsPerFabric
-// default 3`) and the `setDefault` floor in BasicInformationServer.ts.
+// basic-information.element.ts:164-171 (CaseSessionsPerFabric and
+// SubscriptionsPerFabric: constraint "3 to 10000", default 3).
 func TestBasicInfo_CapabilityMinima_FloorsAtSpecMinimum(t *testing.T) {
 	t.Parallel()
 

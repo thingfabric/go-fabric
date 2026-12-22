@@ -8,7 +8,7 @@
 // PASE, and the endpoints an invoke dispatches to.
 //
 // matter.js runs CommandInvokeResponse on a MockServerNode at the mock's
-// default access level, Operate (invokeCmdRaw, :827-829); the port invokes
+// default access level, Operate (invokeCmdRaw, :836-838); the port invokes
 // over the wire from a commissioned fabrictest pair granted Operate
 // (Pair.Grant), or over a PASE session (Controller.PASE) where matter.js
 // builds a session without fabric. A batch, a wildcard path, a

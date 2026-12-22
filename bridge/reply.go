@@ -52,7 +52,7 @@ var (
 // nextUnsecuredCounter returns a fresh per-bridge monotonic counter
 // for SessionID==0 (unsecured) replies. New seeds it at a random 28-bit
 // value plus one (see [Bridge.seedCounters]); it wraps freely past 2^32 per
-// Matter §4.5.4.4 (the unsecured peer is a transient PASE-only
+// Matter §4.6.5.3 (the unsecured peer is a transient PASE-only
 // commissioner that never reaches counter exhaustion in practice).
 func (b *Bridge) nextUnsecuredCounter() datatype.MessageCounter {
 	return datatype.MessageCounter(b.unsecuredCounter.Add(1))
@@ -62,8 +62,9 @@ func (b *Bridge) nextUnsecuredCounter() datatype.MessageCounter {
 // Tx activity timestamp on success — the single outbound-activity
 // chokepoint shared by every secure send path (IM replies, unsolicited
 // subscription reports, standalone acks). Mirrors matter.js
-// packages/protocol/src/protocol/MessageExchange.ts:562/:814, where
-// #notifyActivity(false) accompanies every channel send.
+// packages/protocol/src/protocol/MessageExchange.ts:428-431 at effbe2151,
+// #notifySent, which a new message calls (:723). There a retransmission calls
+// it too (:1011); here one resends the sealed datagram and refreshes nothing.
 //
 // localSessionID is the bridge-local session id (the operational
 // manager's map key): at encrypt time hdr.SessionID already carries the
@@ -95,8 +96,8 @@ func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID dat
 // handler context, which Stop cancels. Mirrors matter.js
 // packages/protocol/src/session/NodeSession.ts:469-483
 // #scheduleRolloverClose — initiateClose with `closeSubscriptions(true)`,
-// a flush through the session (:406-410, :312-323) — which runs on a
-// timer rather than on the stack of the send that consumed the counter;
+// a flush through the session (:476-482, :383-395, at effbe2151) — which runs
+// on a timer rather than on the stack of the send that consumed the counter;
 // here it runs on its own goroutine for the same reason (the sender may
 // hold locks the close hooks take). Without a registry the session is
 // closed locally.
@@ -266,8 +267,8 @@ func (b *Bridge) sendReplyTimed(
 	// has a tracker wired — degrading to best-effort on a missing
 	// tracker keeps test fixtures (which never wire one) functional.
 	// Over a reliable connection MRP is off altogether: no R flag, no
-	// piggybacked acknowledgement (matter.js MessageExchange.ts:665,
-	// :685-691; transport/mrp UsesMRP).
+	// piggybacked acknowledgement (matter.js MessageExchange.ts:706, :725-732
+	// at effbe2151; transport/mrp UsesMRP).
 	usesMRP := routeUsesMRP(src)
 	needsAck := reliable && tracker != nil && usesMRP
 
@@ -392,10 +393,10 @@ func unicastReplyHeader(requestHdr *message.Header) message.Header {
 	// non-zero ephemeral NodeID; the bridge's reply MUST echo it as
 	// DestNodeID with DestSize=DestNodeID, otherwise chip-tool drops
 	// the datagram with "malformed unsecure packet with source
-	// 0x...0 destination 0x...0". Per Matter §4.4.1.2.
+	// 0x...0 destination 0x...0". Per Matter §4.13.2.1.
 	//
-	// For SECURE unicast (SessionID > 0) Matter §4.4.1.4 says peers
-	// resolve identity via the SessionID alone — the Source / Dest
+	// For SECURE unicast (SessionID > 0) the Session ID alone names
+	// the session and its peers (Matter §4.4.1.2) — the Source / Dest
 	// NodeID fields are typically NOT set on encrypted traffic, and
 	// echoing them confuses chip-tool's secure-receive validator.
 	// Restrict the echo to the unsecured pre-PASE path.
@@ -563,7 +564,7 @@ func (b *Bridge) sendRouted(listener *udp.Listener, dst net.Addr, sessionID data
 
 // chunkReportData splits rd into per-datagram chunks whose encoded
 // size stays within budget. All chunks except the last carry
-// MoreChunkedMessages=true (Matter §10.6.6); a SuppressResponse=true
+// MoreChunkedMessages=true (Matter §10.7.3.2); a SuppressResponse=true
 // only rides on the final chunk because Matter requires the receiver
 // to ACK every intermediate chunk with a StatusResponse before the
 // next one can be safely processed.
@@ -779,7 +780,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocognit,gocyclo,funlen // one case per hand-written wire shape
 	switch x := idvalue.Plain(v).(type) {
 	case mattercore.BasicCommissioningInfoStruct:
-		// GeneralCommissioning attribute 0x0001 (Matter §11.10.5.3).
+		// GeneralCommissioning attribute 0x0001 (Matter §11.10.5.4).
 		// Two uint16 fields under context tags 0 / 1, each at the
 		// smallest width that holds it, as every integer of the writer.
 		enc.StartStruct(tag)
@@ -938,7 +939,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		}
 		_ = enc.EndContainer()
 	case mattercore.AccessControlEntryChangedEvent:
-		// AccessControl §9.10.7.1. Field tags per matter.js
+		// AccessControl §9.10.9.1. Field tags per matter.js
 		// access-control.element.ts:62-74:
 		//   [1] AdminNodeID        node-id (uint64) nullable
 		//   [2] AdminPasscodeID    uint16          nullable

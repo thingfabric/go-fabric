@@ -42,7 +42,7 @@ type outboundFlow struct {
 	// fields below and is held while the end's hooks run, so finished and
 	// cancelled are exclusive and each runs at most once.
 	endMu sync.Mutex
-	// finalEmitted is set once the final progress went out (Flow.ts:135).
+	// finalEmitted is set once the final progress went out (Flow.ts:136).
 	finalEmitted bool
 	// end is how the flow ended: endRunning until finished or cancelled.
 	end flowEnd
@@ -121,7 +121,8 @@ func (f *outboundFlow) followingNext(ctx context.Context) (bool, error) {
 	if t == MessageBlockQueryWithSkip {
 		q, _ := v.(BlockQueryWithSkip)
 		if q.BytesToSkip > maxSafeInteger {
-			// BdxMessenger.asSafeNumber with TransferFailedUnknownError (:27-31).
+			// BdxMessenger.asSafeNumber with TransferFailedUnknownError
+			// (FollowingReceivingFlow.ts:27-31).
 			return false, newError(StatusTransferFailedUnknownError, "BytesToSkip %d exceeds maximum safe integer value", q.BytesToSkip)
 		}
 		skip = q.BytesToSkip
@@ -131,8 +132,8 @@ func (f *outboundFlow) followingNext(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	if skip > 0 {
-		// :37-41: the stream skips what it can; the requested amount
-		// counts as transferred.
+		// FollowingReceivingFlow.ts:37-41: the stream skips what it can;
+		// the requested amount counts as transferred.
 		if _, err := io.CopyN(io.Discard, f.data, int64(skip)); err != nil && !errors.Is(err, io.EOF) { //nolint:gosec // bounded by maxSafeInteger
 			return false, err
 		}
@@ -204,7 +205,7 @@ func (f *outboundFlow) watchBlockAckEOF(counter uint32, total uint64) {
 	})
 }
 
-// emitFinal is the final progress (Flow.ts:135), once: finish emits it
+// emitFinal is the final progress (Flow.ts:136), once: finish emits it
 // when the BlockAckEof arrives first.
 func (f *outboundFlow) emitFinal() {
 	f.endMu.Lock()
@@ -216,7 +217,7 @@ func (f *outboundFlow) emitFinal() {
 	f.emit()
 }
 
-// finish ends the flow as finished with total bytes (Flow.ts:140-142):
+// finish ends the flow as finished with total bytes (Flow.ts:141-142):
 // the final progress if it has not gone out, then progressFinished. It
 // does nothing once the flow ended.
 func (f *outboundFlow) finish(total uint64) {
@@ -244,7 +245,7 @@ func (f *outboundFlow) finished() bool {
 	return f.end == endFinished
 }
 
-// cancel ends the flow as cancelled (Flow.ts:137-138, :143-145). It does
+// cancel ends the flow as cancelled (Flow.ts:138-139, :144-147). It does
 // nothing once the flow ended: a transfer finished at its BlockAckEof's
 // arrival is never reported cancelled after.
 func (f *outboundFlow) cancel() {
@@ -259,14 +260,14 @@ func (f *outboundFlow) cancel() {
 	}
 }
 
-// process is Flow.processTransfer (flow/Flow.ts:121-147) for an outbound
+// process is Flow.processTransfer (flow/Flow.ts:122-148) for an outbound
 // flow, finalized as OutboundFlow.finalizeTransfer (OutboundFlow.ts:115-119):
 // the peer's BlockAckEof, for the last block's counter. On an exchange
 // with a [ReceiveNotifier] the ack finishes the transfer at its arrival
 // (watchBlockAckEOF), and process only takes the queued ack off the
 // exchange. A context that ends while the flow still waits — a scope
 // disabled under it included — fails the flow, which reports cancelled
-// (Flow.ts:137-138), never finished.
+// (Flow.ts:138-139), never finished.
 func (f *outboundFlow) process(ctx context.Context, isDriver bool) error {
 	step := f.followingNext
 	if isDriver {

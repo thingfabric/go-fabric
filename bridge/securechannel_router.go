@@ -60,9 +60,9 @@ const (
 // counts one PASE failure when the slot is taken again — by anybody, the
 // same initiator included — so twenty abandoned claims engage the lockout
 // twenty failed passcode attempts engage ([Bridge.recordFailedAttempt]).
-// matter.js runs the timer once per pairing (PaseServer.ts:127-131 at
-// db91886c), ignores every new exchange while it runs (:84-90), and counts
-// every failed pairing it accepted against the open window (:100-118,
+// matter.js runs the timer once per pairing (PaseServer.ts:129-138 at
+// effbe2151), ignores every new exchange while it runs (:86-92), and counts
+// every failed pairing it accepted against the open window (:98-120,
 // DeviceCommissioner.ts:181-198, :251); review II,
 // R2-P6-sec-0304.
 //
@@ -122,11 +122,11 @@ func (b *Bridge) firstBusyOfClaim() bool {
 // matter.js's cancelPairing sends its error unless the exchange's last
 // message is unacknowledged (PaseServer.ts:107-108, :218 at effbe2151).
 // matter.js's PASE server ignores a NEW exchange while a
-// pairing runs (PaseServer.ts:84-90 at db91886c), but a further
+// pairing runs (PaseServer.ts:86-92 at effbe2151), but a further
 // PBKDFParamRequest on the accepted exchange reaches its typed read of the
 // next message, is an unexpected message (SecureChannelMessenger.ts:95-98),
-// the pairing's catch cancels the pairing (PaseServer.ts:100-106) and the
-// failure is counted against the window (:116-118,
+// the pairing's catch cancels the pairing (PaseServer.ts:102-108) and the
+// failure is counted against the window (:118-120,
 // DeviceCommissioner.ts:251); review II, R2-P6-sec-0304 (decision 65).
 func (b *Bridge) endRepeatedPairing(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader) {
 	key := handshakeKeyOf(requestHdr, proto.ExchangeID)

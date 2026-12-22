@@ -189,8 +189,8 @@ func (id Identifier) MatchesBLE(d *Device) bool {
 	return id.SupportedOverBLE() && id.matches(d)
 }
 
-// matches reports whether d is selected by id. Mirrors matter.js db91886c
-// CommissionableMdnsScanner.ts:533-561.
+// matches reports whether d is selected by id. Mirrors matter.js effbe2151
+// CommissionableMdnsScanner.ts:532-560.
 func (id Identifier) matches(d *Device) bool {
 	vp := func() (vendor, product string, ok bool) {
 		if d.VP == nil {

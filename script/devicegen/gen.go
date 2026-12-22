@@ -377,7 +377,7 @@ func (g *generator) ingestElement(dt *deviceType, cr *clusterReq, n *requirement
 	if c := n.Constraint; c != nil {
 		// Mirrors matter.js ClusterRequirements.ingestElement
 		// (support/codegen/src/endpoints/ClusterRequirements.ts:169-187 at
-		// db91886c; Fable, verify-6b-B R2-P6-par-2708): only a numeric
+		// effbe2151; Fable, verify-6b-B R2-P6-par-2708): only a numeric
 		// value is taken, and min / max are tried when the value gives
 		// none — MeterReferencePoint's TariffUnit "kWh | kVAh" is such a
 		// non-numeric value at the pin. Other forms are refused here

@@ -669,11 +669,11 @@ func (t *otaIdleTimer) halt() {
 }
 
 // handleHTTPSDownload mirrors matter.js #handleHttpsDownload
-// (OtaSoftwareUpdateRequestorServer.ts:1008-1062 at db91886c): a GET of the
+// (OtaSoftwareUpdateRequestorServer.ts:1032-1106 at effbe2151): a GET of the
 // URI; a status outside 2xx is an OtaDownloadError carrying it
-// (:1010-1012); the body streams into the download location with progress
-// from Content-Length (:1013-1049); a failure while streaming is an
-// OtaDownloadError with the status and the bytes received (:1052-1060).
+// (:1034-1036); the body streams into the download location with progress
+// from Content-Length (:1037-1092); a failure while streaming is an
+// OtaDownloadError with the status and the bytes received (:1093-1105).
 // The GET runs on the [OtaHTTPClient]. As matter.js (:1043-1050,
 // :1069-1076 at effbe2151), a Content-Length above MaxDownloadSize ends the
 // download before the body is read, and a body that passes it ends the

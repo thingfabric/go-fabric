@@ -179,7 +179,7 @@ func structureNames(list descriptorList) func(ep datatype.EndpointNumber, cluste
 // The self-described endpoint is owner decision 342, which narrows decision
 // 54 as decision 57 did: it is the evidence matter.js takes to treat an
 // endpoint a PartsList names as existing (ClientStructure.ts:1507,
-// :1517-1519 at db91886c, #findEndpointsOnTheNode and
+// :1517-1519 at effbe2151, #findEndpointsOnTheNode and
 // #hasReportedDescriptorList), so an aggregator and its devices reported
 // before the root's PartsList names the aggregator are kept and placed once
 // it does (097e5a8da). The quota stays the memory bound.

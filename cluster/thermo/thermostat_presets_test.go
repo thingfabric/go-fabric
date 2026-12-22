@@ -21,12 +21,12 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// The behaviour of the Presets and Occupancy features no matter.js test
-// file covers: SetActivePresetRequest (ThermostatServer.ts:281-316), the
-// active preset a direct setpoint write ends (:682-706, :744-768), the
-// setpoints in effect while unoccupied (:327-361), the atomic writes'
-// fabric removal (AtomicWriteHandler.ts:378-388) and the refusals of the
-// request itself, the pending value the holding peer reads (:425-450), and
+// This module's own cases for the Presets and Occupancy features:
+// SetActivePresetRequest (ThermostatServer.ts:512-556 at effbe2151), the
+// active preset a direct setpoint write ends (:748-773), the setpoints in
+// effect while unoccupied (:813-847), the atomic writes' fabric removal
+// (AtomicWriteHandler.ts:386-396 at effbe2151) and the refusals of the
+// request itself, the pending value the holding peer reads (:433-458), and
 // the PresetStore. The server is called directly, a controller's request
 // being a context with its fabric, subject, access check and command path.
 

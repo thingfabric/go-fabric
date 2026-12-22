@@ -361,7 +361,7 @@ func TestProtocolHeaderTruncatedAckCounter(t *testing.T) {
 	}
 }
 
-// --- Extensions (Core Spec §4.4.1.8 message / §4.4.2.1 secured) ---
+// --- Extensions (Core Spec §4.4.1.7 message / §4.4.3.7 secured) ---
 
 // TestHeaderMessageExtensionRoundTrip locks the message-extension block
 // through encode/decode. The block is reserved in Matter 1.x but is part

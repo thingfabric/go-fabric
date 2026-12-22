@@ -102,16 +102,15 @@ func (d *Device) refusedInitial(ctx context.Context) []InitialRequirement {
 // without a value gets the model default, else the datatype fallback —
 // null when nullable, 0 for an integer or float, false, {} for a bitmap or
 // struct, [] for a list; none for an enum, a string or an octet string
-// (packages/model/src/logic/SelectDefaultValue.ts:144-176); a struct is
+// (packages/model/src/logic/SelectDefaultValue.ts:143-185); a struct is
 // built from the defaults its children state (DefaultValue.ts:153-179).
-// conformance-compiler.ts:717-721 then refuses a conformant, non-nullable
+// conformance-compiler.ts:716-720 then refuses a conformant, non-nullable
 // member that is still undefined — an enum, string or octet string, or a
 // struct one of whose mandatory children stays undefined ([structRefused])
 // — and the same
 // validation refuses a list whose minimum length is above 0 and an integer
-// whose constraint excludes 0 (inferred from the dispatch at
-// constraint.ts:112-113). A stated default that the runtime does not
-// resolve (spec.UnresolvedDefault) counts as none.
+// whose constraint excludes 0 (constraint.ts:285-295, :170-184).
+// A stated default that the runtime does not resolve (spec.UnresolvedDefault) counts as none.
 func refusedAtInit(t spec.Type, q spec.Quality, c spec.Constraint, def any) bool {
 	if q.Nullable {
 		return false

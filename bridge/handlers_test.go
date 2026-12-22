@@ -151,7 +151,7 @@ func TestCaseAdapter_Sigma2ResumeNotImplemented(t *testing.T) {
 // given PaseAdapter, returning the error from ProcessPake3. Both
 // sides use passcode 20202021 + the canonical salt and bind their
 // SPAKE2+ context to the negotiated PBKDFParam wire bytes per
-// Matter §4.13.4.
+// Matter §4.14.1.2.
 func paseRoundTrip(t *testing.T, a *PaseAdapter) (opcode mrp.SCOpcode, body []byte, err error) {
 	t.Helper()
 	pake3 := paseHandshakeToPake3(t, a)
@@ -502,7 +502,7 @@ func TestOperationalSessionLookup_DelegatesToFn(t *testing.T) {
 
 // buildBridgeRequestPayload constructs a raw TLV PBKDFParamRequest for
 // bridge handler tests. The tlv package is not imported here so we
-// encode the bytes manually using the Matter §4.13.5.2 control-byte
+// encode the bytes manually using the Matter §A.7 control-byte
 // formulas (TagKindContext=1, so control = 1<<5 | ElementType).
 func buildBridgeRequestPayload(rand32 []byte, sessionID datatype.SessionID, hasPBKDF bool) []byte {
 	const (
@@ -862,7 +862,7 @@ func TestPaseAdapter_Pake3FailureClearsVerifier(t *testing.T) {
 	// Drive Pake1 so the verifier is set (use a one-shot helper that
 	// only calls ProcessPake1 and skips Pake2 consumer steps).
 	// Run the PBKDF round first so the adapter's context is primed —
-	// ProcessPake1 errors otherwise per Matter §4.13 (Pake1 must
+	// ProcessPake1 errors otherwise per Matter §4.14.1.2 (Pake1 must
 	// follow PBKDFParamRequest/Response).
 	a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
 	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x33} }

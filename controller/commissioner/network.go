@@ -521,7 +521,7 @@ func (c datasetScanComparison) moved() bool {
 // Extended PAN ID and channel. A scan result carries the Extended PAN ID
 // as a uint64 the device reads big-endian from the eight bytes
 // (connectedhomeip src/platform/OpenThread/GenericThreadStackManagerImpl_OpenThread.hpp:668
-// at 6170af84, Encoding::BigEndian::Get64 of mExtendedPanId; this module's
+// at 043d5633, Encoding::BigEndian::Get64 of mExtendedPanId; this module's
 // Thread server encodes it the same, cluster/core/network_commissioning_thread.go
 // scanResult); a dataset without an eight-byte Extended PAN ID is not
 // compared.

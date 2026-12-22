@@ -43,7 +43,7 @@ func Probe(ctx context.Context, cfg Config) (found Capability, ok bool, err erro
 		return Capability{}, false, err
 	}
 	found, err = c.capability(ctx, clock.Or(cfg.Clock))
-	if _, miss := errors.AsType[*Error](err); miss { // OtbrRestProbe.ts:42-46
+	if _, miss := errors.AsType[*Error](err); miss { // OtbrRestProbe.ts:44-48
 		return Capability{}, false, nil
 	}
 	return found, err == nil, err

@@ -348,9 +348,8 @@ func (d *Datastore) AddGroup(ctx context.Context, req dsdef.AddGroupRequest) err
 	return d.update(ctx, func() error { return d.addGroupLocked(req, true) })
 }
 
-// ForceAddGroup adds a group of any CAT — the administrator's own groups
-// of the administrator and anchor CATs, which AddGroup refuses
-// (:1969-1988; the administrator application calls it as it sets the
+// ForceAddGroup adds a group of any CAT: the administrator application's
+// own groups have the CATs AddGroup reserves (:1969-1988; the administrator application calls it as it sets the
 // datastore up, examples/jf-admin-app/jfa-common/src/JFAManagerBase.cpp:405-468).
 func (d *Datastore) ForceAddGroup(ctx context.Context, req dsdef.AddGroupRequest) error {
 	return d.update(ctx, func() error { return d.addGroupLocked(req, false) })
@@ -444,8 +443,8 @@ func (d *Datastore) updateGroupLocked(req dsdef.UpdateGroupRequest, p *syncPlan)
 }
 
 // groupUpdateRoomLocked is BUSY when the update's syncs do not fit their
-// nodes' queues. A replaced key set counts as an add and a removal on every
-// member, at least what it queues (:2104-2131).
+// nodes' queues. A replaced key set counts two syncs for each member, the new
+// set's and the old one's, at least what it queues (:2104-2131).
 func (d *Datastore) groupUpdateRoomLocked(groupID datatype.GroupID, renamed, keySetChanged bool, acls groupACLs) error {
 	counts := map[datatype.NodeID]int{}
 	if renamed {
@@ -542,8 +541,8 @@ func groupAfter(g dsdef.DatastoreGroupInformationEntryStruct, req dsdef.UpdateGr
 }
 
 // changeOf is what the update makes of an ACL entry, false for nothing. An
-// entry names the group by its group id in a Group entry, by its CAT at any
-// version in a CASE entry. An entry on its way out is left alone: its value
+// entry names the group by its group id in a Group entry, in a CASE
+// entry by its CAT, whichever the version. An entry on its way out is left alone: its value
 // is what finds it on the node (:2037-2090).
 func (p groupACLs) changeOf(a *aclEntry, group datatype.GroupID, before dsdef.DatastoreGroupInformationEntryStruct, catChanged bool) (groupACLChange, bool) {
 	if removing(a) {
@@ -594,7 +593,8 @@ func withoutRepeats(subjects []uint64) []uint64 {
 }
 
 // applyGroupACLLocked gives an ACL entry its new value and queues its sync;
-// a split-off entry follows it, so the node never grants more than before.
+// a split-off entry follows it: between the two writes the node grants less,
+// not more.
 func (d *Datastore) applyGroupACLLocked(c groupACLChange, p *syncPlan) {
 	a := find(d.t.ACLs, aclAt(c.node, c.listID))
 	if a.Superseded == nil {

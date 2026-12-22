@@ -8,7 +8,7 @@ package mdns
 // it with an address of this host; otherwise the MAC-derived name applies,
 // as matter.js names its host on every platform (MdnsServer.ts:87,
 // :620-622 at effbe2151). The verdict is kept until the next retake, the
-// Responder's on every interface change (MdnsServer.ts:40-43, :321-339).
+// Responder's on every interface change (MdnsServer.ts:44-47, :328-346).
 
 import (
 	"bytes"

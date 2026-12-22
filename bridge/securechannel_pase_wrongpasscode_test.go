@@ -6,12 +6,12 @@ package bridge
 // White-box reproducers for the wrong-passcode PASE brute-force gap: a
 // Pake3 key-confirmation mismatch (the on-wire symptom of a wrong
 // setup passcode) MUST count toward the PASE brute-force cap, exactly
-// as matter.js counts every PASE pairing failure toward
-// PASE_COMMISSIONING_MAX_ERRORS (packages/protocol/src/session/pase/
-// PaseServer.ts:94-95,178-181). Previously the PaseAdapter swallowed
-// the confirmation error into its own StatusReport and returned a nil
-// Go error, so handlePase's recordFailedAttempt path never ran — leaving
-// an open commissioning window open to unlimited passcode guessing.
+// as matter.js counts every PASE pairing failure that established no session
+// toward the cap of the window (packages/protocol/src/session/pase/
+// PaseServer.ts:102-103, :118-120, :185-188 at effbe2151). Previously the
+// PaseAdapter swallowed the confirmation error into its own StatusReport and
+// returned a nil Go error, so handlePase's recordFailedAttempt path never ran
+// — leaving an open commissioning window open to unlimited passcode guessing.
 //
 // Lives in package bridge (not bridge_test) so it can reach the
 // unexported PaseAdapter internals, dispatchSecureChannel, and the
@@ -173,9 +173,9 @@ func TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap(t 
 
 // TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParameter
 // captures the StatusReport the bridge ships on a wrong-passcode Pake3
-// and asserts it carries FAILURE + InvalidParameter. matter.js answers
-// every PASE pairing failure with SecureChannelStatusCode.InvalidParam
-// (PaseServer.ts:207-212 cancelPairing → sendError); NoSharedTrustRoots
+// and asserts it carries FAILURE + InvalidParameter. matter.js answers such a
+// failure with SecureChannelStatusCode.InvalidParam (PaseServer.ts:215-220 at
+// effbe2151, cancelPairing → sendError); NoSharedTrustRoots
 // is a CASE-only code and must not ride a PASE failure.
 func TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParameter(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
@@ -213,7 +213,7 @@ func TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParamet
 // regression of the success path: a correct Pake3 still fires the
 // session-established callback exactly once and closes the handshake
 // with StatusReport(SUCCESS, SESSION_ESTABLISHMENT_SUCCESS) — Matter
-// §4.13.4 step 11.
+// §4.14.1.2, PakeFinished.
 func TestPaseAdapter_HappyPathPake3_StillEstablishes(t *testing.T) {
 	t.Parallel()
 	a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
@@ -277,7 +277,7 @@ func TestPaseAdapter_TheCallbackOwnsKe(t *testing.T) {
 // decodeStatusReportCodes strips the message + protocol headers off a
 // captured Secure-Channel datagram and returns the StatusReport general
 // + protocol codes (little-endian uint16s at body offsets 0 and 6 per
-// Matter §4.10.1.1).
+// Matter §4.11.1.2).
 func decodeStatusReportCodes(t *testing.T, datagram []byte) (general mrp.GeneralStatusCode, protocol mrp.SecureChannelStatusCode) {
 	t.Helper()
 	_, n1, err := message.UnmarshalHeader(datagram)

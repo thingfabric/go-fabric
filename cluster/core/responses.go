@@ -83,8 +83,9 @@ func (KeySetReadResponse) ResponseCommand() (datatype.ClusterID, datatype.Comman
 // carries it: the epoch keys are always null — they never leave the node
 // — an unused slot's start time is null, and GroupKeyMulticastPolicy
 // (field 8) is reported while the model defines it. Mirrors matter.js
-// GroupKeyManagementServer.ts:keySetRead and the field order of
-// group-key-management.element.ts GroupKeySetStruct.
+// GroupKeyManagementServer.ts:540-550 (keySetRead) and the field order of
+// group-key-management.element.ts:113-136 (GroupKeySetStruct), both at
+// effbe2151.
 func encodeReadKeySet(enc *tlv.Encoder, tag tlv.Tag, gks GroupKeySetStruct) {
 	enc.StartStruct(tag)
 	enc.PutUint(tlv.ContextTag(0), uint64(gks.GroupKeySetID))

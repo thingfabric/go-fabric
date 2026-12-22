@@ -65,9 +65,9 @@ var onOff = im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0006, Attribute: 0,
 // TestSubscribe: the SubscribeRequest's shape (TlvSubscribeRequest:
 // keepSubscriptions, the intervals in seconds, the paths, fabric-filtered),
 // the priming report in two chunks, each acknowledged, handed to Updated
-// once merged (CI:1039-1048, InteractionMessenger.ts:938-972), the
+// once merged (ClientInteraction.ts:1099, InteractionMessenger.ts:1038-1075), the
 // SubscribeResponse, and the subscription registered by (peer, id)
-// (CI:1051-1063).
+// (ClientInteraction.ts:1117-1131).
 func TestSubscribe(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -130,10 +130,11 @@ func TestSubscribe(t *testing.T) {
 
 // TestSubscriptionLiveness: the registry's one timer runs for the earliest
 // deadline, the maximum interval plus twice the maximum peer response time
-// of a 10 s processing time (PeerSubscription.ts:38-40, CI:1061); a
-// subscription past it closes (ClientSubscriptions.ts:224-277,
-// PeerSubscription.ts:42-53); CloseForPeer closes the peer's
-// subscriptions (:160-171); Close closes everything (:197-219).
+// of a 10 s processing time (PeerSubscription.ts:43-45,
+// ClientInteraction.ts:1127); a subscription past it closes
+// (ClientSubscriptions.ts:224-277, PeerSubscription.ts:47-58); CloseForPeer
+// closes the peer's subscriptions (:160-171); Close closes everything
+// (:197-219).
 func TestSubscriptionLiveness(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -178,7 +179,7 @@ func TestSubscriptionLiveness(t *testing.T) {
 
 // TestSubscribeReplaces: ReplaceSubscriptions sends keepSubscriptions
 // false and closes our earlier subscription with the peer first
-// (CI:996-1008, Subscribe.ts:44).
+// (ClientInteraction.ts:1044-1056, Subscribe.ts:44).
 func TestSubscribeReplaces(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -205,8 +206,9 @@ func TestSubscribeReplaces(t *testing.T) {
 	})
 }
 
-// TestSubscribeRefused: the requests matter.js refuses (CI:981-994,
-// :1015-1021, Subscribe.ts:46-60) and a registry-less interaction.
+// TestSubscribeRefused: the requests matter.js refuses
+// (ClientInteraction.ts:1024-1032, :1063-1069, Subscribe.ts:46-60) and a
+// registry-less interaction.
 func TestSubscribeRefused(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

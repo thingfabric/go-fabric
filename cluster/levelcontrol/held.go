@@ -53,8 +53,7 @@ type HeldConfig struct {
 	// ManageTransitions runs the commands as gradual transitions, stepping
 	// the level every StepInterval and reporting RemainingTime (matter.js
 	// managedTransitionTimeHandling). Without it every command applies
-	// its target level at once, matter.js's default (:782-790: "The
-	// default implementation always set the target level immediately").
+	// its target level at once, matter.js's default (:910-917).
 	ManageTransitions bool
 	// StepInterval is the time between two steps; zero is
 	// [transition.DefaultStepInterval].
@@ -93,8 +92,8 @@ func newHeldServer(cfg HeldConfig) (*Server, error) {
 	if s.lighting {
 		s.startUp = clonePtr(cfg.StartUpCurrentLevel)
 		// Mirrors matter.js
-		// packages/node/src/behaviors/level-control/LevelControlServer.ts:205-245
-		// at db91886c (initializeLighting): not after a software update,
+		// packages/node/src/behaviors/level-control/LevelControlServer.ts:209-246
+		// at effbe2151 (initializeLighting): not after a software update,
 		// not under an Aggregator (W3-clua2-02).
 		if !cfg.Bridged && cfg.BootReason != bootReasonSoftwareUpdateCompleted {
 			s.startUpRule = true

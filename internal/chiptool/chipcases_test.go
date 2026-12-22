@@ -350,9 +350,9 @@ func descriptorArgs(v any) []string {
 }
 
 // harnessAppPaths are the TH apps a case starts itself, named as CHIP's CI
-// names them (.github/workflows/tests.yaml:1192-1199 at 6170af84, the
+// names them (.github/workflows/tests.yaml:1298-1328 at 043d5633, the
 // test_env.yaml entries; the Joint Fabric and Push AV entries are at
-// :1314-1315 and :1321 at 043d5633), and where the harness image carries
+// :1314-1315 and :1321), and where the harness image carries
 // them. The Joint Fabric apps and the Push AV server are in go-fabric's own
 // image (internal/chiptool/image), not in matter.js's.
 var harnessAppPaths = map[string]string{
@@ -750,7 +750,7 @@ func commissionedSnapshot(ctx context.Context, t *testing.T, h *harness, bin str
 // configures and connects it during commissioning (the cases' usage,
 // TC_CNET_4_1.py:37-40), the snapshot's controller commissioned over IP,
 // where chip configures no network (src/controller/AutoCommissioner.cpp:
-// 780-797 at 6170af84: network setup only over BLE, NFC, Wi-Fi PAF or a
+// 791-807 at 043d5633: network setup only over BLE, NFC, Wi-Fi PAF or a
 // proxy). So the same steps follow on CASE: ArmFailSafe,
 // AddOrUpdateWiFiNetwork, ConnectNetwork, CommissioningComplete.
 func provisionWiFiNetwork(ctx context.Context, t *testing.T, h *harness, br *bridgeProcess, dir, kind string) {

@@ -12,7 +12,7 @@
 // takes is copied, so a caller never aliases the store.
 //
 // Its role is that of matter.js's MemoryStorageDriver
-// (packages/general/src/storage/MemoryStorageDriver.ts:13), the backend its
+// (packages/general/src/storage/MemoryStorageDriver.ts:13 at effbe2151), the backend its
 // tests and MockStorageService use; that one is a key-value driver, this one
 // follows the schema's rules as SQLite does: removing a fabric removes the rows
 // the SQLite schema cascades (store/schema.sql, ON DELETE CASCADE), a row
@@ -182,7 +182,7 @@ func (s *Store) hasFabric(fabricIndex datatype.FabricIndex) bool {
 // AddFabric implements [store.Fabrics]. A record without an index takes
 // the next free index from the counter, which then moves past it, wrapping
 // after 254 and skipping occupied indexes (store/fabric.go AddFabric,
-// matter.js FabricManager.ts:178-179).
+// matter.js FabricManager.ts:203-214 at effbe2151).
 func (s *Store) AddFabric(_ context.Context, rec store.FabricRecord) (datatype.FabricIndex, error) {
 	switch rec.Pending {
 	case store.FabricCommitted, store.FabricPendingAdd:

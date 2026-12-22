@@ -29,8 +29,8 @@ var liveDataset = []byte{
 
 // TestLiveOTBR runs the adapter against a real otbr-agent — the virtual
 // one of .github/workflows/otbr-virtual.yml (an otbr-agent on the
-// simulation RCP, as connectedhomeip's CI builds it, tests.yaml:327-359 at
-// 6170af84), or a lab border router — named by GOFABRIC_OTBR_URL
+// simulation RCP, as connectedhomeip's CI builds it, tests.yaml:329-360 at
+// 043d5633), or a lab border router — named by GOFABRIC_OTBR_URL
 // ("http://127.0.0.1:8081"). Skipped without it. The border router must
 // have no active dataset: the test forms chip's test network, reads it
 // back, and reverts it.

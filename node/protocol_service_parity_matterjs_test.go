@@ -369,9 +369,9 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 			}
 		})
 
-		// describe("invoke") (:317-540 at b25ed960): the request is held to
+		// describe("invoke") (ProtocolServiceTest.ts:317-540 at effbe2151): the request is held to
 		// the model before the handler, every error collected
-		// (ProtocolService.ts:671-705 at db91886c).
+		// (ProtocolService.ts:667-698).
 		t.Run("invoke", func(t *testing.T) {
 			// invokeOffWithEffect is :318-350: OnOff with Lighting, its
 			// OffWithEffect handler recording the request.
@@ -572,7 +572,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 			// in a standard-range cluster (0x1234) is skipped by
 			// skipCustomElements and not by skipGlobalAttributes — the
 			// per-attribute branch of im.ApplyWildcardPathFlags (matter.js
-			// ProtocolService.ts:484-486).
+			// ProtocolService.ts:492-494).
 			mei := im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x1234, Attribute: 0xFFF1_0001, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 			standard := mei
 			standard.Attribute = 0

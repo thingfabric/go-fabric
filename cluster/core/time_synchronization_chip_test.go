@@ -3,13 +3,13 @@
 
 package core_test
 
-// TimeSynchronization's features, a port of connectedhomeip at 6170af84:
+// TimeSynchronization's features, a port of connectedhomeip at 043d5633:
 // src/app/clusters/time-synchronization-server/tests/
-// TestTimeSynchronizationCluster.cpp (AttributeTest :71-181,
-// ReadAttributeTest :183-363, SetTrustedTimeSourceTest :365-418), ported
+// TestTimeSynchronizationCluster.cpp (AttributeTest :142-252,
+// ReadAttributeTest :254-434, SetTrustedTimeSourceTest :436-489), ported
 // by meaning. The server serves the optional TimeSource always, so the
 // blocks with it are the ones ported. chip's fixture stubs the platform
-// source (:41-51) so that no attempt reaches the trusted node; here the
+// source (:67-92) so that no attempt reaches the trusted node; here the
 // default platform source — the test clock, past the Matter epoch — gives
 // the time, and no attempt starts either. The client itself is
 // time_synchronization_client_test.go's.

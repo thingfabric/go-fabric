@@ -422,9 +422,9 @@ func (e *initiatedSecureExchange) enqueue(msg bdx.Message) bool {
 // SetPeerAdditionalMrpDelay sets the margin every later message of the
 // exchange adds to the peer's MRP base interval before the backoff
 // amplifies it. Mirrors matter.js MessageExchange.peerAdditionalMrpDelay
-// (MessageExchange.ts:390-392 at db91886c), the setter for an exchange the
+// (MessageExchange.ts:390-392 at effbe2151), the setter for an exchange the
 // peer initiated, which the BDX responder calls on an inbound init
-// (BdxProtocol.ts:139-142). It implements [bdx.MrpDelayExchange].
+// (BdxProtocol.ts:227-229). It implements [bdx.MrpDelayExchange].
 func (e *initiatedSecureExchange) SetPeerAdditionalMrpDelay(d time.Duration) {
 	e.peerMargin.Store(int64(max(d, 0)))
 }

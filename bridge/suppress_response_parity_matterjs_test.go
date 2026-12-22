@@ -21,7 +21,7 @@ import (
 
 // SuppressResponse also suppresses error statuses — matter.js
 // packages/protocol/src/interaction/InteractionMessenger.ts
-// InteractionServerMessenger (4bf21e80, #4570): #decodeRequest records a
+// InteractionServerMessenger (:320-356 at effbe2151): #decodeRequest records a
 // Write or Invoke request's SuppressResponse, falling back to
 // suppressResponseOf(payload) when the full decode fails, and the sendStatus
 // override sends nothing while it is set. Each case below fails the request

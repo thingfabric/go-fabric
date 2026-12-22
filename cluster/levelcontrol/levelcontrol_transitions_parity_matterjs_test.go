@@ -378,8 +378,8 @@ func TestRemainingTimeIsReportedOnItsOwn(t *testing.T) {
 // stops the running transition before any new one and sets RemainingTime
 // to 0, reportable when the stopped transition was 1 s or longer
 // (LevelControlCluster.cpp:351, :731-735, :701-706 at 043d5633; 60 s here);
-// matter.js's replace reports nothing (Transitions.ts:124, :263-284 at
-// db91886c).
+// matter.js reports it too, where no gradual transition follows the one
+// replaced (Transitions.ts:159-173, :190-221 at effbe2151).
 func TestImmediateMoveEndsTheRunningTransition(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(10, true)

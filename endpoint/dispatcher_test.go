@@ -302,7 +302,7 @@ func TestRead_WildcardEndpointFansOut(t *testing.T) {
 	}
 	results := d.Read(context.Background(), contract.InternalSubject(), path)
 
-	// Wildcard endpoint expansion (Matter §4.5.4): the generator
+	// Wildcard endpoint expansion (Matter §8.2.1.6): the generator
 	// emits paths ONLY for endpoints where the requested cluster
 	// actually exists. Endpoints without the cluster — root (no
 	// 0x0006), aggregator (no 0x0006 on the bare fake) — are
@@ -486,7 +486,7 @@ func (f listingSource) MatterClusterServers() []contract.ClusterServer {
 }
 
 // TestRead_WildcardAttribute_ListerWithoutGlobalsStillGetsThem locks the
-// dispatcher's responsibility for synthesising the Matter §7.13.2 global
+// dispatcher's responsibility for synthesising the Matter §7.13 global
 // attributes on every cluster, even when the per-cluster the description's Attributes
 // lister enumerates only its cluster-specific surface. Per-cluster servers
 // do NOT need to list FeatureMap (0xFFFC) and ClusterRevision (0xFFFD)
@@ -577,7 +577,7 @@ func TestRead_WildcardAttribute_ListerExpands(t *testing.T) {
 }
 
 // TestRead_WildcardEndpointSkipsEndpointsWithoutCluster verifies the
-// Matter §4.5.4 wildcard semantics: endpoints that don't host the
+// Matter §8.2.1.6 wildcard semantics: endpoints that don't host the
 // requested cluster are silently skipped, not surfaced as
 // UnsupportedCluster. The root (ID=0) and aggregator (ID=1) in the
 // fixture topology carry no cluster servers — wildcard-endpoint reads

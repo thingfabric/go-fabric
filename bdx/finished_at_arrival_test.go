@@ -276,7 +276,7 @@ func TestScopeDisabledDuringTheEOFWaitIsCancelled(t *testing.T) {
 // TestWrongBlockAckEOFCounterIsRefused: a BlockAckEof for another counter
 // does not finish the transfer at its arrival; the read refuses it with
 // BadBlockCounter as it always has (flow/OutboundFlow.ts:115-118,
-// Flow.ts:103-111 at db91886c), and the transfer is cancelled.
+// flow/Flow.ts:104-112 at effbe2151), and the transfer is cancelled.
 func TestWrongBlockAckEOFCounterIsRefused(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

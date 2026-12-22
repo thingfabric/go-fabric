@@ -115,7 +115,7 @@ The request path:
 
 ```
 transport/udp → transport/message → transport/mrp → secure/channel
-  → bridge/receive.go → bridge/im_gate.go (the §8.5.7-style gates)
+  → bridge/receive.go → bridge/im_gate.go (the §8.2.4-style gates)
   → im/ (Read | Write | Invoke | Subscribe | Timed)
   → endpoint/dispatcher.go (path → endpoint → cluster, ACL + privilege checks)
   → cluster/… (a contract.ClusterServer)

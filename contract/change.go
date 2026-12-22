@@ -14,8 +14,8 @@ import (
 // server does on its own after it — a transition's steps, a countdown).
 // It is the Go form of the session matter.js hands every `$Changed`
 // observer with the new and the old value
-// (packages/node/src/behavior/state/managed/Datasource.ts:393-395
-// ValueObserver, :1488-1491 the notification's params): a host tells its
+// (packages/node/src/behavior/state/managed/Datasource.ts:539-541
+// ValueObserver, :1704-1707 the notification's params, at effbe2151): a host tells its
 // own changes from a controller's by it, without keeping a copy of what
 // it set.
 type Origin uint8

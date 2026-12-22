@@ -104,7 +104,7 @@ func TestInvokeResponseFieldsThatDoNotDecodeFailTheResponse(t *testing.T) {
 // ClientInteraction.ts:580 at effbe2151, no catch in #invokeSingle) — never
 // an entry that reads as a Success without fields, never a per-command
 // status. It fails every command of the response, the ones that decoded
-// included (#executeBatch rejects them all, :1006-1011).
+// included (#executeBatch rejects them all, :1007-1012).
 func TestInvokeResponseFieldsATypedReaderRejectFailTheResponse(t *testing.T) {
 	t.Parallel()
 	reject := func(_ CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {

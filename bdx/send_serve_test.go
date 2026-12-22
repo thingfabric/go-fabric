@@ -77,7 +77,7 @@ func equalTypes(a, b []bdx.MessageType) bool {
 // SendAccept, Block / BlockAck per block, BlockEof, BlockAckEof
 // (flow/DrivenSendingFlow.ts:15-42 against flow/FollowingSendingFlow.ts).
 // The SendInit carries the offered definite length
-// (bdx-session-initiator.ts:126-153).
+// (bdx-session-initiator.ts:131-158).
 func TestSend_SenderDrive_DrivenSendingFlow(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -251,7 +251,7 @@ func TestServe_SendInit_DrivingReceivingFlow(t *testing.T) {
 // TestServe_BlockQueryWithSkip: a driving receiver acknowledges a block
 // and then skips (BlockAck, BlockQueryWithSkip): the sender skips the
 // bytes and counts them as transferred (FollowingReceivingFlow.ts:25-41,
-// BdxMessenger.readBlockQuery :212-236).
+// BdxMessenger.ts:258-282, readBlockQuery).
 func TestServe_BlockQueryWithSkip(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -298,7 +298,7 @@ func TestServe_BlockQueryWithSkip(t *testing.T) {
 
 // TestServe_BlockSizeNegotiation: the accepted block size is the Init's,
 // capped to the transport (bdx-session-initiator.ts:20-27) and to the
-// configured maximum (:200-203).
+// configured maximum (:205-208).
 func TestServe_BlockSizeNegotiation(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -349,7 +349,7 @@ func expectStatus(t *testing.T, end *pipeEnd, code bdx.StatusCode) {
 }
 
 // TestServe_Refusals: what the responder refuses before it accepts, each
-// with a StatusReport (bdx-session-initiator.ts:59-98, :186-196).
+// with a StatusReport (bdx-session-initiator.ts:62-105, :191-201).
 func TestServe_Refusals(t *testing.T) {
 	t.Parallel()
 	notThere := func(context.Context) (bdx.Blob, error) { return nil, fs.ErrNotExist }
@@ -400,9 +400,9 @@ func TestServe_Refusals(t *testing.T) {
 
 // TestServe_AbortedTransfers: a BlockQuery after the BlockEof — where the
 // sender waits for BlockAckEof — is an unexpected message and ends the
-// transfer without a StatusReport (BdxMessenger.ts:95-98); a StatusReport
-// from the receiver mid-transfer ends it with the receiver's error
-// (:274-296), and both cancel the flow (Flow.ts:143-145).
+// transfer (BdxMessenger.ts:140-145); a StatusReport from the receiver
+// mid-transfer ends it with the receiver's error (:320-342), and both
+// cancel the flow (Flow.ts:144-147).
 func TestServe_AbortedTransfers(t *testing.T) {
 	t.Parallel()
 	run := func(t *testing.T, afterFirst func(ctx context.Context, m *bdx.Messenger)) (error, bool) {
@@ -447,7 +447,7 @@ func TestServe_AbortedTransfers(t *testing.T) {
 
 // TestServe_IdleTimeout: the responder's messenger gives up after its
 // message timeout — the parameter the OTA provider sets to five minutes
-// (OtaSoftwareUpdateProviderServer.ts:296, BdxProtocol.ts:139-144).
+// (OtaSoftwareUpdateProviderServer.ts:262, BdxProtocol.ts:231).
 func TestServe_IdleTimeout(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

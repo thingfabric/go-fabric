@@ -33,15 +33,15 @@ import (
 //
 // This file ports parts of matter.js
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts
-// at db91886c (#4993; class doc :193-210): the commands
-// (:605-652), the re-evaluation (#reevaluateSuggestions and
-// #determineCurrentSuggestion, :2360-2469), the timer (#restartSuggestionTimer,
-// :2489-2521), the unique ids (#nextSuggestionUniqueId, :2524-2532), the
-// manual override (#trackOverrideOnPresetChange, :2316-2340) and the
-// suggestions of a removed preset (#reevaluateOnPresetsChange, :2548-2557).
+// at effbe2151 (#4993; class doc :192-208): the commands
+// (:602-649), the re-evaluation (#reevaluateSuggestions and
+// #determineCurrentSuggestion, :2341-2450), the timer (#restartSuggestionTimer,
+// :2470-2502), the unique ids (#nextSuggestionUniqueId, :2505-2513), the
+// manual override (#trackOverrideOnPresetChange, :2308-2332) and the
+// suggestions of a removed preset (#reevaluateOnPresetsChange, :2529-2538).
 // Ours, with matter.js's protected defaults as the model: the host's own
 // not-following reasons arrive through SetAttributes (matter.js's
-// overridable suggestionNotFollowingReason, :750-757), the time from the
+// overridable suggestionNotFollowingReason, :734-741), the time from the
 // host clock, synchronised from 2025 on, or from
 // [ThermostatConfig.SuggestionTime] with
 // [ThermostatServer.ReevaluateSuggestions] (matter.js's overridable
@@ -58,9 +58,8 @@ import (
 // (thermostat-cluster.element.ts:271-272 at effbe2151), as the TLV
 // encoding of the list — and the entry a manual override holds
 // (overridden, nil for none): matter.js's OverriddenSuggestionId, a
-// stored field of the server's own state ("Stored, so the override stays
-// in effect after a restart while its entry is still current",
-// ThermostatServer.ts:162, :3151-3156 at effbe2151). LoadSuggestions
+// stored field of the server's own state, so an override outlasts a
+// restart (ThermostatServer.ts:162, :3151-3156 at effbe2151). LoadSuggestions
 // reports ok=false when nothing was saved; the server then starts with no
 // suggestions. store.ThermostatSuggestionStore implements it on the
 // module's store.
@@ -134,17 +133,18 @@ type suggestions struct {
 	// internal.lastSuggestionUniqueId, ThermostatServer.ts:2271 at
 	// effbe2151, seeded with the largest stored id; 0 for none).
 	lastID uint8
-	// overridden is matter.js's overriddenSuggestionId (:3183 at
-	// db91886c): the UniqueID of the entry a client or the application
+	// overridden is matter.js's overriddenSuggestionId (:3156 at
+	// effbe2151): the UniqueID of the entry a client or the application
 	// overrode by changing ActivePresetHandle away from its preset;
 	// overriddenSet is false for none.
 	overridden    uint8
 	overriddenSet bool
 	// setpointWritten marks a SetAttributes that wrote a setpoint of the
 	// current occupancy directly and scheduled the re-evaluation:
-	// matter.js's #setpointChangedInTransaction (:796-808 at db91886c, the
-	// current occupancy's pair :803-808) for the one local change that, in
-	// Go, is a transaction. The next re-evaluation reads and clears it.
+	// matter.js's #setpointChangedInTransaction (ThermostatServer.ts:780-793
+	// at effbe2151, the current occupancy's pair :787-792) for the one local
+	// change that, in Go, is a transaction. The next re-evaluation reads and
+	// clears it.
 	setpointWritten bool
 	// store persists the list and the override; nil keeps them in memory.
 	// saved and savedOverride are what it holds — the last save, or the
@@ -172,8 +172,8 @@ type suggestions struct {
 // notice (:2257-2264) and the rest saved; MaxThermostatSuggestions is
 // raised to cover the stored entries (:2265-2270, #limitCoveringStored);
 // the unique ids continue after the largest stored one (:2271). The
-// stored override (OverriddenSuggestionId, :3175) is taken as stored: the
-// first re-evaluation ends it unless its entry is current (:2466-2467). A
+// stored override (OverriddenSuggestionId, :3156) is taken as stored: the
+// first re-evaluation ends it unless its entry is current (:2447-2449). A
 // store that fails to load or to save the pruned list refuses the start
 // with [ErrPresets], as the presets' does. The caller ran seedPresets.
 func (s *ThermostatServer) seedSuggestions(cfg ThermostatConfig) error {
@@ -600,8 +600,8 @@ func (s *ThermostatServer) nextSuggestionIDLocked() uint8 {
 // an overridden entry (:2422-2423), which also starts with a setpoint the
 // same SetAttributes wrote while the preset is not active (:2424-2427). A
 // reason keeps the active preset. Another entry or none becoming current
-// ends the override (:2459-2469). The timer is armed for the earliest
-// EffectiveTime or ExpirationTime of all entries still ahead (:2497-2502).
+// ends the override (:2440-2450). The timer is armed for the earliest
+// EffectiveTime or ExpirationTime of all entries still ahead (:2478-2484).
 // The caller holds s.op.
 func (s *ThermostatServer) reevaluateSuggestions(ctx context.Context, tx *changetx.Tx) {
 	if s.features&tdef.FeatureThermostatSuggestions == 0 {

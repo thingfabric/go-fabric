@@ -157,8 +157,9 @@ func TestUpdateNOC_SignedByDifferentRootRejectedAsInvalidNOC(t *testing.T) {
 // TestUpdateNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey verifies
 // that UpdateNOC rejects a NOC minted over a key other than the pending
 // IsForUpdateNOC CSR key, even when correctly signed by the fabric's
-// real root. Mirrors matter.js Fabric.ts:623-625 at db91886c
-// (#verifyOperationalCert, PublicKeyError) and chip FabricTable.cpp:890.
+// real root. Mirrors matter.js Fabric.ts:623-625 at effbe2151
+// (#verifyOperationalCert, PublicKeyError) and chip FabricTable.cpp:890, :900
+// at 043d5633.
 func TestUpdateNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

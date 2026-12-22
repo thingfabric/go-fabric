@@ -37,7 +37,7 @@ func TestDefaultValueParityMatterJS(t *testing.T) {
 // (operational-state.element.ts:110-111 at effbe2151) — and only a
 // mandatory, non-nullable field with a scalar default enters it — this
 // generator's narrowing of matter.js's rule (DefaultValue.ts:153-179 at
-// db91886c takes every conformant child with a default).
+// effbe2151 takes every conformant child with a default).
 func TestStructDefaultFromItsFields(t *testing.T) {
 	t.Parallel()
 	mk := func(name string, k kind, mandatory, nullable bool, def string) *fieldInfo {

@@ -13,7 +13,7 @@ import (
 
 // SoftwareUpdates is the controller's update manager as a host drives it
 // — matter.js's SoftwareUpdateManager (docs/OTA.md "Triggering an
-// Update", "Monitoring Update Progress" at 862ad75f): the consents, the
+// Update", "Monitoring Update Progress" at effbe2151): the consents, the
 // checks, the queue and the events. The manager itself is the
 // controller's: it observes the nodes, serves the provider and runs its
 // queue, and nothing of that is the host's to call. [Controller.SoftwareUpdates]

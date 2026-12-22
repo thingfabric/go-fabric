@@ -103,7 +103,7 @@ func TestStoreKeystore_BasicLifeCycle(t *testing.T) {
 	if keystoreSigns(t, k, fabric, pub) {
 		t.Fatal("the pending key signed before Activate")
 	}
-	// OperationalKeystore.h:114-115 — Commit before Activate.
+	// src/crypto/OperationalKeystore.h:114-115 at 043d5633 — Commit before Activate.
 	if err := k.Commit(ctx, fabric); !errors.Is(err, contract.ErrKeystoreState) {
 		t.Fatalf("Commit before Activate = %v, want ErrKeystoreState", err)
 	}
@@ -143,7 +143,7 @@ func TestStoreKeystore_BasicLifeCycle(t *testing.T) {
 		t.Fatal("the committed key does not sign")
 	}
 
-	// OperationalKeystore.h:179-180 — a pending key activated after the
+	// src/crypto/OperationalKeystore.h:179-180 — a pending key activated after the
 	// commit signs until RevertPending, then the committed key again.
 	csr, err = k.New(ctx, fabric)
 	if err != nil {

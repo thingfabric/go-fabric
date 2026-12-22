@@ -16,8 +16,8 @@ import (
 
 // The chunking of a write into WriteRequest messages — matter.js
 // InteractionClientMessenger.#chunkWriteRequest and sendWriteCommand
-// (packages/protocol/src/interaction/InteractionMessenger.ts:1326-1498 at
-// db91886c, Matter 1.6.1 § 10.6.4.3.1, § 10.7.6.2).
+// (packages/protocol/src/interaction/InteractionMessenger.ts:1344-1551 at
+// effbe2151, Matter 1.6.1 § 10.6.4.3.1, § 10.7.6.2).
 
 // writeValue encodes an AttributeDataIB's Data: a [spec.Encodable]
 // value that writes exactly one element ([spec.EncodeElement]), and
@@ -69,7 +69,7 @@ func responseSize(statuses ...im.AttributeStatus) int {
 }
 
 // maxStatusSizeOf is the largest AttributeStatusIB a peer answers path
-// with (InteractionMessenger.ts:102-106). The budget it makes holds for a
+// with (InteractionMessenger.ts:116-120). The budget it makes holds for a
 // concrete path only: a write to a wildcard endpoint is answered with one
 // status per matched endpoint, a number the client does not know (review
 // II, R2-P6-par-2156).
@@ -79,7 +79,7 @@ func maxStatusSizeOf(path im.ConcreteAttributePath) int {
 }
 
 // isVersionedListAdd is an ADD (null ListIndex) with a DataVersion
-// (:108-110).
+// (InteractionMessenger.ts:122-124).
 func isVersionedListAdd(w im.AttributeWrite) bool { return w.Path.ListAppend && w.HasDataVersion }
 
 func sameAttribute(a, b im.ConcreteAttributePath) bool {
@@ -88,12 +88,12 @@ func sameAttribute(a, b im.ConcreteAttributePath) bool {
 
 // chunkWrite splits req into WriteRequest messages that each fit
 // maxPayload, and whose WriteResponse — every status at its largest —
-// fits it too (#chunkWriteRequest, :1320-1435): the AttributeDataIBs keep
-// their order, so a chunked list's ADDs follow its REPLACE; a whole-list IB
-// too large for one message goes as a REPLACE and an ADD per remaining
-// entry, the REPLACE of the ACL or its Extension carrying as many leading
-// entries as fit (the ACL is never emptied in between) and any other
-// empty; a versioned REPLACE ends its chunk. A write that fits one
+// fits it too (#chunkWriteRequest, InteractionMessenger.ts:1443-1551): the
+// AttributeDataIBs keep their order, so a chunked list's ADDs follow its
+// REPLACE; a whole-list IB too large for one message goes as a REPLACE and an
+// ADD per remaining entry, the REPLACE of the ACL or its Extension carrying as
+// many leading entries as fit (the ACL is never emptied in between) and any
+// other empty; a versioned REPLACE ends its chunk. A write that fits one
 // message goes as one unless it holds a versioned ADD; a timed or
 // suppressed one that does not fit is [ErrRequestTooLarge], as is one
 // value that fits no message.
@@ -115,10 +115,10 @@ func chunkWrite(req im.WriteRequest, maxPayload int, how im.RequestEncoding) ([]
 	return c.done(), nil
 }
 
-// fitsOneWrite reports whether req goes as one message (:1336-1350): it
-// fits, its statuses fit one WriteResponse, and it holds no versioned ADD
-// — a timed or suppressed write that fits goes as one either way, one that
-// does not is [ErrRequestTooLarge].
+// fitsOneWrite reports whether req goes as one message
+// (InteractionMessenger.ts:1454-1466): it fits, its statuses fit one
+// WriteResponse, and it holds no versioned ADD — a timed or suppressed write
+// that fits goes as one either way, one that does not is [ErrRequestTooLarge].
 func fitsOneWrite(req im.WriteRequest, maxPayload int, how im.RequestEncoding) (bool, error) {
 	encodedSize := writeSize(req, how)
 	statusesSize := 0
@@ -150,7 +150,7 @@ func fitsOneWrite(req im.WriteRequest, maxPayload int, how im.RequestEncoding) (
 }
 
 // writeChunker gathers AttributeDataIBs into chunks (the flush and add of
-// #chunkWriteRequest, :1357-1395).
+// #chunkWriteRequest, InteractionMessenger.ts:1471-1507).
 type writeChunker struct {
 	header                im.WriteRequest
 	maxPayload, available int
@@ -198,7 +198,7 @@ func (c *writeChunker) add(w im.AttributeWrite) error {
 }
 
 // write adds w — a whole-list IB too large for one message as a REPLACE
-// and an ADD per remaining entry (:1397-1430).
+// and an ADD per remaining entry (InteractionMessenger.ts:1509-1544).
 func (c *writeChunker) write(w im.AttributeWrite) error {
 	entries := c.oversizedListEntries(w)
 	if entries == nil {
@@ -233,7 +233,8 @@ func (c *writeChunker) write(w im.AttributeWrite) error {
 }
 
 // oversizedListEntries are the entries of w, a whole-list IB too large for
-// one message; nil for anything else (listEntriesOf, :113-140).
+// one message; nil for anything else (listEntriesOf,
+// InteractionMessenger.ts:137-161).
 func (c *writeChunker) oversizedListEntries(w im.AttributeWrite) []spec.Node {
 	if w.Path.HasListIndex || w.Path.ListAppend || attributeDataSize(w) <= c.available {
 		return nil

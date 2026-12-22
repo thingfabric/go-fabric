@@ -482,7 +482,7 @@ func (r *Registry) unbindPeer(n *Node) {
 }
 
 // add makes n one of the registry's nodes and manages the expiry timer
-// (Peers.ts:433-437, #handlePeerAdded :536-541).
+// (Peers.ts:451-455, #handlePeerAdded :554-560).
 func (r *Registry) add(n *Node) {
 	r.mu.Lock()
 	r.nodes = append(r.nodes, n)
@@ -533,12 +533,12 @@ func (r *Registry) deleteNode(ctx context.Context, n *Node, addr *PeerAddress) e
 		n.icd.onDeleted()
 	}
 	err := n.Close(ctx)
-	// The node's interaction closes with it (ClientNode.ts:291-300,
+	// The node's interaction closes with it (ClientNode.ts:326-340,
 	// cancelWithMutex: interaction.close()): every subscription of the peer
 	// goes — the default one closed with Stop, the host's own here, a
-	// sustained one included. ClientInteraction.close closes the active,
-	// user-facing set (ClientInteraction.ts:264-282, "a sustained
-	// subscription would otherwise retry forever"); CloseForPeer would only
+	// sustained one included. ClientInteraction.close closes those
+	// established through it, a sustained one included, which would go on
+	// retrying (ClientInteraction.ts:286-299); CloseForPeer would only
 	// close the inner subscriptions so they are re-established
 	// (ClientSubscriptions.ts:160-171) (W4-ctlim-03).
 	if ia, ierr := n.interaction(); ierr == nil {

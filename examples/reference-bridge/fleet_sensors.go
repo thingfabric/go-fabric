@@ -391,7 +391,7 @@ func (b *demoButton) simulateMultiPress(ctx context.Context, position uint8, n i
 
 // simulateIdle returns the button to its idle position, then resets the
 // server's press state. Mirrors matter.js support/chip-testing/src/
-// AllClustersTestInstance.ts:179-185 (simulateSwitchIdle).
+// AllClustersTestInstance.ts:188-194 at effbe2151 (simulateSwitchIdle).
 func (b *demoButton) simulateIdle(ctx context.Context) error {
 	if err := b.execute(ctx, nil, []switchAction{{position: 0}}); err != nil {
 		return err
@@ -515,7 +515,7 @@ func (a *demoAirQualitySensor) device(ctx context.Context, opts device.Options) 
 // demoSoilLimits are the limits connectedhomeip's all-clusters app gives
 // its soil sensor: 0 to 100 %, one accuracy range over the whole span
 // with PercentMax 10 (examples/all-clusters-app/all-clusters-common/src/
-// soil-measurement-stub.cpp:30-41 at the harness pin 6170af84), the shape
+// soil-measurement-stub.cpp:30-41 at the harness pin 043d5633), the shape
 // TC_SOIL_2_1.py checks (steps 3-10).
 func demoSoilLimits() soildef.MeasurementAccuracyStruct {
 	percentMax := uint16(10)

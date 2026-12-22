@@ -69,7 +69,7 @@ func (SecretSetting) settingKey() {}
 var ErrSettingKind = errors.New("store: the setting's row is sealed and its key is not a SecretSetting")
 
 // Setting keys for persisted writable cluster attributes. Matter
-// §11.1.6 marks NodeLabel (0x0005) and Location (0x0006) with the "N"
+// §11.1.5 marks NodeLabel (0x0005) and Location (0x0006) with the "N"
 // (non-volatile) quality — a commissioner write must survive a daemon
 // restart. matter.js persists them through the behavior state storage
 // (BasicInformationServer state with persistent qualities).
@@ -99,7 +99,7 @@ const (
 // MetadataKeyEventNumber is the matter_metadata key holding the
 // persisted EventNumber ceiling. The event log seeds its counter from
 // this value at boot and re-persists a new ceiling ahead of use, so
-// event numbers stay monotonic across restarts (Matter §7.14.2.1;
+// event numbers stay monotonic across restarts (Matter §7.14.1.1;
 // chip EventManagement's counter-epoch pattern).
 const MetadataKeyEventNumber = "event_number_ceiling"
 

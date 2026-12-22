@@ -30,7 +30,7 @@ var (
 	// requested fabric.
 	ErrFabricQuotaExceeded = errors.New("subscription: per-fabric quota exceeded")
 	// ErrCadenceOutOfRange is returned for MinInterval > MaxInterval
-	// or values outside Matter §10.6.9 caps.
+	// or values outside Matter §8.5.2.1 caps.
 	ErrCadenceOutOfRange = errors.New("subscription: cadence out of range")
 	// ErrCadenceInvertedAfterClamp is returned when the post-clamp
 	// cadence is inverted: MinIntervalFloor (floored up to the
@@ -47,7 +47,7 @@ var (
 	ErrIDInUse = errors.New("subscription: id already in use")
 	// ErrNoReportSender is returned by [Manager.Subscribe] and
 	// [Manager.Restore] while the manager has no way to send a report: no
-	// [ReportSender] ([Manager.SetReportSender]) and no deprecated hook. A
+	// [ReportSender] ([Manager.SetReportSender]). A
 	// subscription admitted then would never be reported to; the refusal
 	// makes the missing wiring visible — the bridge answers the
 	// SubscribeRequest with FAILURE — instead of a successful subscribe to a
@@ -69,7 +69,7 @@ const (
 	// DefaultMaxSubscriptionsPerFabric is the per-fabric subscription
 	// cap. The module's own: matter.js keeps no per-fabric quota (see
 	// notes/parity/by_design.md, "Subscribe per-fabric quota eviction");
-	// 16 is above the Matter floor of 3 (§8.5.4) with room for a home's
+	// 16 is above the Matter floor of 3 (§2.11.2.2) with room for a home's
 	// controllers.
 	DefaultMaxSubscriptionsPerFabric = 16
 	// DefaultMaxIntervalCeilingSeconds is the publisher's ceiling: one
@@ -84,7 +84,7 @@ const (
 // Config tunes the manager.
 type Config struct {
 	// MaxSubscriptionsPerFabric caps the number of active
-	// subscriptions per fabric. Matter floor is 3 (§8.5.4); 0 is
+	// subscriptions per fabric. Matter floor is 3 (§2.11.2.2); 0 is
 	// [DefaultMaxSubscriptionsPerFabric].
 	MaxSubscriptionsPerFabric int
 	// MinIntervalFloorSeconds lifts the MinIntervalFloor a subscriber
@@ -132,11 +132,15 @@ type Manager struct {
 	icdIdleMax atomic.Uint32
 
 	// mu guards byID, sender, eventSource,
-	// nextID, onClosed, onTerminated and perFabric.
+	// nextID, onClosed, onTerminated, perFabric, ticker and idle.
 	mu        sync.RWMutex
 	byID      map[uint32]*Subscription
 	perFabric map[datatype.FabricIndex]int
 	nextID    uint32
+	// ticker is the running engine's, nil before and after it; idle says it
+	// is stopped because no subscription is held.
+	ticker clock.Ticker
+	idle   bool
 	// admissions counts the subscriptions admitted, the source of
 	// [Subscription.admitted].
 	admissions uint64
@@ -161,7 +165,7 @@ type Manager struct {
 // the publisher limit (IdleModeDuration is always within the §2.11 ICD
 // publisher limit MAX(IdleModeDuration, 60 min)). Zero restores the
 // generic negotiation. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:302-312
+// packages/node/src/node/server/ServerSubscription.ts:305-315 at effbe2151
 // (#icdIdleMaxInterval) and chip's ReadHandler.
 func (m *Manager) SetICDIdleModeDuration(seconds uint16) { m.icdIdleMax.Store(uint32(seconds)) }
 
@@ -379,7 +383,7 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 	}
 	id := m.allocateIDLocked()
 	// MaxInterval publisher selection semantics (chip alignment):
-	// Matter §10.6.3.2 requires the publisher's MaxInterval in SubscribeResponse
+	// Matter §8.5.3.2 requires the publisher's MaxInterval in SubscribeResponse
 	// to be ≤ the subscriber's requested MaxInterval. chip takes the
 	// subscriber's MaxInterval as it is and refuses only min > max
 	// (`src/app/ReadHandler.cpp:761-765` at 043d5633);
@@ -398,7 +402,7 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 	// check (ErrCadenceInvertedAfterClamp) rejects requests where the floored
 	// minimum exceeds the capped ceiling — equivalent to matter.js's lower-bound
 	// guarantee. The negotiated MaxIntervalCeiling stored on the Subscription is
-	// what the bridge advertises in SubscribeResponse, satisfying §10.6.3.2.
+	// what the bridge advertises in SubscribeResponse, satisfying §8.5.3.2.
 	// The cap never takes the ceiling below the subscriber's own floor:
 	// MaxInterval stays >= MinIntervalFloor even when the floor exceeds
 	// the publisher limit (Matter §8.5.3.2). Mirrors matter.js
@@ -477,13 +481,18 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 	return sub, nil
 }
 
-// admitLocked enters sub in the tables as the latest admitted. Callers
-// hold m.mu.
+// admitLocked enters sub in the tables as the latest admitted and starts
+// an idle engine's ticker, whose first tick is one TickInterval later.
+// Callers hold m.mu.
 func (m *Manager) admitLocked(sub *Subscription) {
 	m.admissions++
 	sub.admitted = m.admissions
 	m.byID[sub.ID] = sub
 	m.perFabric[sub.FabricIndex]++
+	if m.idle {
+		m.idle = false
+		m.ticker.Reset(m.cfg.TickInterval)
+	}
 }
 
 // evictOldestLocked removes the oldest subscription of fabricIndex from
@@ -670,7 +679,7 @@ func (m *Manager) closeSession(sessionID datatype.SessionID, terminated bool) {
 // log a meaningful diagnostic.
 //
 // Mirrors matter.js packages/node/src/node/server/InteractionServer.ts:
-// 647-665 at db91886c — when a SubscribeRequest on a session with a
+// 657-675 at effbe2151 — when a SubscribeRequest on a session with a
 // fabric carries `KeepSubscriptions=false`, every existing subscription
 // from the same peer (matched on PeerAddress = (fabric, peerNodeId)) is
 // cancelled before the new subscription is admitted.
@@ -738,8 +747,7 @@ func (m *Manager) CloseFabric(fabricIndex datatype.FabricIndex) {
 // subscription closed or ctx ended, and then reports what arrived after
 // that report drained the queues. The flush so lasts as long as that
 // wait, within ctx. A priming subscription owes nothing yet. Without a
-// [ReportSender] nothing is drained or sent (nor, on a manager wired
-// through the deprecated hooks, without a [FlushReporter]).
+// [ReportSender] nothing is drained or sent.
 //
 // Unlike matter.js, whose subscription is marked closed before its flush
 // (ServerSubscription.ts:796-808 at effbe2151, #close;
@@ -856,8 +864,9 @@ func (m *Manager) claimReport(ctx context.Context, sub *Subscription) (claimed, 
 // terminated (see [Manager.SetOnSubscriptionTerminated]). UpdateNOC tears down the rotated fabric's other
 // CASE sessions but must preserve the invoking session (and the subscriptions
 // it carries) so its NOCResponse reaches the wire and it can re-CASE. Mirrors
-// chip FabricTable::AbortAllOtherCommunicationOnFabric pinning the invoking
-// session. exceptSessionID==0 terminates every subscription on the fabric.
+// chip ExchangeContext::AbortAllOtherCommunicationOnFabric
+// (src/messaging/ExchangeContext.cpp:654-672 at 043d5633), which keeps the
+// invoking session. exceptSessionID==0 closes every subscription on the fabric.
 func (m *Manager) CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
 	m.mu.Lock()
 	victims := make([]*Subscription, 0)
@@ -906,10 +915,10 @@ func (m *Manager) CountByFabric() map[datatype.FabricIndex]int {
 // concept used by the AccessControl cluster's SubjectID field.
 //
 // This is a diagnostic helper that mirrors chip's
-// src/app/ReadHandler.cpp SubjectHasActiveSubscription semantics, used
-// by the IM engine to decide whether to emit a Busy status when a
-// subscription request arrives from a peer that is already subscribed
-// at quota.
+// InteractionModelEngine::SubjectHasActiveSubscription
+// (src/app/InteractionModelEngine.cpp:494 at 043d5633), which chip's ICD
+// manager asks before it sends a Check-In message
+// (src/app/icd/server/ICDManager.cpp:341).
 func (m *Manager) SubjectHasActiveSubscription(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -923,10 +932,8 @@ func (m *Manager) SubjectHasActiveSubscription(fabricIndex datatype.FabricIndex,
 
 // FabricHasAtLeastOneActiveSubscription reports whether fabricIndex
 // holds any active subscription. Mirrors chip's
-// src/app/ReadHandler.cpp FabricHasAtLeastOneActiveSubscription, used
-// by the IM engine to determine whether a fabric is still "in use"
-// before accepting a KeepSubscriptions=false request that would evict
-// all subscriptions for that fabric.
+// InteractionModelEngine::FabricHasAtLeastOneActiveSubscription
+// (src/app/InteractionModelEngine.cpp:549 at 043d5633).
 func (m *Manager) FabricHasAtLeastOneActiveSubscription(fabricIndex datatype.FabricIndex) bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()

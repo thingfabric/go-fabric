@@ -32,10 +32,11 @@ const DefaultInterval = 60 * time.Second
 // at effbe2151); a name that appeared, disappeared or whose description
 // changed is reported, sorted (:208-213).
 //
-// Checks never overlap, so changed never runs concurrently with itself
-// (:174-186). Neither snapshot nor changed runs with the Watcher's own lock
-// held: Start may be called under the caller's lock as long as snapshot
-// does not take it.
+// Checks never overlap, so changed never runs concurrently with itself. A
+// [Watcher.Check] during a running check waits for it and compares once
+// more, where matter.js returns the running check (:181-186). Neither
+// snapshot nor changed runs with the Watcher's own lock held: Start may be
+// called under the caller's lock as long as snapshot does not take it.
 type Watcher struct {
 	clock    func() clock.Clock
 	snapshot func() map[string]string

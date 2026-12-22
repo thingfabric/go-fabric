@@ -33,8 +33,8 @@ func (s *Server) SetScenes(sc onoff.Scenes) {
 // MatterInvalidatesScenes implements cluster/core's SceneInvalidator:
 // with a scenes port the server invalidates the current scene itself.
 // Under the engine it does so from the eight commands after the
-// ExecuteIfOff gate, as matter.js does (LevelControlServer.ts:269-276,
-// :293, :354-359, :373, :421-426, :442, :482-487, :498 at db91886c): a
+// ExecuteIfOff gate, as matter.js does (LevelControlServer.ts:299-306,
+// :323, :420-425, :441, :494-499, :520, :562-567, :578 at effbe2151): a
 // plain command the gate turns into a no-op leaves the scene valid, a
 // "with On/Off" one always ends it. On the hand-off path the gate of a
 // [NativeSource] is the module's and is honoured the same way; a host's

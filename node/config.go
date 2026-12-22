@@ -46,14 +46,15 @@ type Advertiser = mdns.Advertiser
 type Groups = groups.Manager
 
 // Config is the node's configuration, code-first (ADR 0018 decision 5).
-// Its groups are the behaviour ids matter.js's ServerNode.Configuration
-// keys its options by — `network`, `commissioning`, `productDescription`,
-// `basicInformation` (packages/node/src/node/ServerNode.ts:107-127) — for
+// Its groups are the behaviour ids matter.js's ServerNode.create takes its
+// options by (Node.Configuration, packages/node/src/node/ServerNode.ts:118-121
+// at effbe2151; the root's behaviours, :284-291) — `network`,
+// `commissioning`, `productDescription`, `basicInformation` — for
 // the subset the reference daemon uses; the rest is what the daemon's
 // bring-up needs beyond them (examples/reference-bridge/main.go:84-497 at b4ea1f96^).
 type Config struct {
 	// Network mirrors matter.js `network` (NetworkServer.ts:202-223 at
-	// db91886c).
+	// effbe2151).
 	Network Network
 	// Commissioning mirrors matter.js `commissioning`
 	// (CommissioningServer.ts:409-419 at effbe2151). An uncommissioned
@@ -114,8 +115,8 @@ type Config struct {
 	// the node's own OTA requestor installed is SoftwareUpdateCompleted
 	// whatever this states: the requestor's record of the update in
 	// progress names the version that now runs, the record the requestor
-	// reports VersionApplied on (OtaSoftwareUpdateRequestorServer.ts:255-280
-	// at db91886c).
+	// reports VersionApplied on (OtaSoftwareUpdateRequestorServer.ts:264-289
+	// at effbe2151).
 	BootReason gendiagdef.BootReasonEnum
 	// ICD makes the node an intermittently connected device: ICD
 	// Management on the root, Check-Ins to its registered clients, the
@@ -357,8 +358,8 @@ type Config struct {
 }
 
 // Network is matter.js `network` for the keys the daemon uses
-// (NetworkServer.ts:202-223 at db91886c: port and listening address,
-// ipv4, tcp).
+// (NetworkServer.ts:202-223 at effbe2151: listening address, ipv4, tcp;
+// NetworkBehavior.ts:44: port).
 type Network struct {
 	// Listen is the UDP listen address; empty is ":5540".
 	Listen string
@@ -375,7 +376,7 @@ type Network struct {
 	// in their session parameters (SupportedTransports: tcpServer for
 	// Incoming, tcpClient for Outgoing), so a peer learns it during the
 	// handshake and may open TCP to us — matter.js
-	// ServerNetworkRuntime.ts:355-363.
+	// ServerNetworkRuntime.ts:204-210 at effbe2151.
 	TCP TCPConfig
 	// GATT is the host's Bluetooth LE radio in the peripheral role
 	// ([contract.GATTPeripheral]): with
@@ -495,8 +496,8 @@ type WiFi struct {
 	// Driver scans and joins the Wi-Fi networks a commissioner configures:
 	// non-nil mounts NetworkCommissioning with the Wi-Fi feature in place
 	// of the Ethernet one — the network list of one, the 10 s scan and
-	// 20 s connect maxima of connectedhomeip's Linux driver
-	// (Linux/NetworkCommissioningDriver.h:85-87 at 6170af84). The cluster keeps
+	// 30 s connect maxima of connectedhomeip's Linux driver
+	// (Linux/NetworkCommissioningDriver.h:61, :88-90 at 043d5633). The cluster keeps
 	// the committed network in the node's store and rejoins it inside
 	// [Node.Start], before the fabrics' operational records are published:
 	// a network out of range holds Start for up to the connect timeout.

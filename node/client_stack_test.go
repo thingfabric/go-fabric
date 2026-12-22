@@ -82,8 +82,8 @@ func (cp *clientPair) connect(t *testing.T, opts peer.ConnectOptions) (*exchange
 // in matter.js too, which saves the responder's record only after the
 // Success's acknowledgement wait (CaseServer.ts:341, :366-367 at effbe2151)
 // while the initiator waits for nothing after the Success
-// (CaseClient.ts:336-384). A resumption inside that window falls back to a
-// full CASE (CaseServer.ts:223-230), so a test that resumes or reads b's
+// (CaseClient.ts:338-384). A resumption inside that window falls back to a
+// full CASE (CaseServer.ts:231-239), so a test that resumes or reads b's
 // record waits for it first (#578).
 func (cp *clientPair) awaitResponderRecord(t *testing.T) {
 	t.Helper()

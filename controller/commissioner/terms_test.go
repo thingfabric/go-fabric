@@ -219,7 +219,7 @@ func TestTermsRequiredBeforeArmFailSafe(t *testing.T) {
 // TestGeneralCommissioningErrorTyped: every refused GeneralCommissioning
 // command is a *GeneralCommissioningError carrying the command and the
 // code, its message matter.js's (#ensureGeneralCommissioningSuccess,
-// ControllerCommissioningFlow.ts:712-719), matching ErrCommissioning and a
+// ControllerCommissioningFlow.ts:741-748), matching ErrCommissioning and a
 // *CommissioningError of that message.
 func TestGeneralCommissioningErrorTyped(t *testing.T) {
 	t.Parallel()

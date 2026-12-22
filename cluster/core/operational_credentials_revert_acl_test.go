@@ -46,8 +46,8 @@ func (s *aclRevertStore) UpsertIdentity(_ context.Context, _ mstore.IdentityReco
 // hole: FabricIndex values are reused, so the next commissioner to be
 // allocated that index inherits Administer privileges granted to the
 // CaseAdminSubject of a fabric that never finished commissioning. Mirrors
-// chip operational-credentials-server.cpp HandleAddNOC needRevert step 3
-// (accessControl.DeleteAllEntriesForFabric).
+// chip OperationalCredentialsCluster.cpp:573-586 at 043d5633 (HandleAddNOC,
+// the revert; accessControl.DeleteAllEntriesForFabric, :583).
 //
 // The store is seeded with ACL rows on several fabric indices before the
 // failing AddNOC runs. The rows on the untouched indices are the negative

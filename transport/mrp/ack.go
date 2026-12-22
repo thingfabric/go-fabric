@@ -10,8 +10,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// Secure Channel protocol constants per Matter Core Spec §4.10
-// Table 16 (Secure Channel Protocol Opcodes) + §4.12.7 (Standalone
+// Secure Channel protocol constants per Matter Core Spec §4.11.1
+// Table 16 (Secure Channel Protocol Opcodes) + §4.12.7.1 (Standalone
 // ACK timing). These opcodes and the protocol id ride under
 // ProtocolHeader.ProtocolID == [SecureChannelProtocolID]; the bridge's
 // receive pipeline uses them to fan out to PASE / CASE / MRP-ack
@@ -19,7 +19,7 @@ import (
 const (
 	// SecureChannelProtocolID is the Matter "Secure Channel" protocol
 	// identifier under which standalone ACKs, PASE, CASE and status
-	// reports travel (Spec §4.4.1.4 Table 4 — Protocol IDs).
+	// reports travel (Spec §4.4.3.4 — Protocol IDs).
 	SecureChannelProtocolID uint16 = 0x0000
 
 	// SCOpcodeMsgCounterSyncReq / Rsp — counter-sync (group-only;
@@ -31,31 +31,31 @@ const (
 	// nothing but an acknowledgement.
 	StandaloneAckOpcode SCOpcode = 0x10
 
-	// PBKDF param + PASE Spake2+ exchange opcodes (Spec §4.13).
+	// PBKDF param + PASE Spake2+ exchange opcodes (Spec §4.14.1).
 	SCOpcodePBKDFParamRequest  SCOpcode = 0x20
 	SCOpcodePBKDFParamResponse SCOpcode = 0x21
 	SCOpcodePake1              SCOpcode = 0x22
 	SCOpcodePake2              SCOpcode = 0x23
 	SCOpcodePake3              SCOpcode = 0x24
 
-	// CASE Sigma exchange opcodes (Spec §4.14).
+	// CASE Sigma exchange opcodes (Spec §4.14.2.3).
 	SCOpcodeSigma1       SCOpcode = 0x30
 	SCOpcodeSigma2       SCOpcode = 0x31
 	SCOpcodeSigma3       SCOpcode = 0x32
 	SCOpcodeSigma2Resume SCOpcode = 0x33
 
 	// StatusReport carries protocol-level errors / warnings outside
-	// the IM status surface (Spec §4.10.4).
+	// the IM status surface (Spec §4.11.1.2).
 	SCOpcodeStatusReport SCOpcode = 0x40
 
 	// SCOpcodeIcdCheckIn is the ICD Check-In message an intermittently
 	// connected device sends unsecured and unreliably to a registered
-	// client (Spec §4.22.3; matter.js SecureMessageType.IcdCheckInMessage,
+	// client (Spec §4.22; matter.js SecureMessageType.IcdCheckInMessage,
 	// IcdCheckInSender.ts:64).
 	SCOpcodeIcdCheckIn SCOpcode = 0x50
 
 	// DefaultStandaloneAckDelay is the typical piggyback grace window
-	// before a sender must emit a standalone ACK. Matter §4.12.7 leaves
+	// before a sender must emit a standalone ACK. Matter §4.12.8 leaves
 	// the exact delay implementation-defined but recommends ~200 ms so
 	// short interactive command bursts can ride a single packet. Drop
 	// to 0 in tests for deterministic timing. It is matter.js's
@@ -106,13 +106,13 @@ type AckObligation struct {
 // local side's role on it. Exchange IDs are picked independently by
 // every peer, so two concurrent controllers (or an old and a new CASE
 // session of the same controller) can carry the same 16-bit exchange ID
-// — matter.js treats an exchange whose session no longer matches as a
-// different exchange (ExchangeManager.ts:340 invalidates the lookup when
-// `exchange.session.id !== session.id`).
+// — matter.js keeps one exchange map per session and looks an exchange up
+// inside the map of its message's session (ExchangeManager.ts:397-400 at
+// effbe2151).
 //
 // Initiator is the same distinction matter.js encodes by ORing 0x10000
-// into its exchange-index key (ExchangeManager.ts:138: "the exchangeID
-// can be the same" for an exchange we initiated and one we received).
+// into its exchange-index key (ExchangeManager.ts:171, :397-399 at
+// effbe2151): an exchange we initiated and one we received can share an id.
 // Both kinds are live at once here: an ongoing subscription report runs
 // on a bridge-opened exchange while the controller drives its own
 // requests on peer-opened ones, and without the role in the key the two

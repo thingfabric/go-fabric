@@ -27,9 +27,10 @@ import (
 // attribute the conformance does not allow is not served and answers
 // UNSUPPORTED_ATTRIBUTE.
 
-// bitConformanceCluster is state/validation/ValueValidatorTest.ts:228-254 bitmapCluster: a
-// map16 Modes whose bits are gated on the feature LT (Latching, bit 0)
-// by every conformance form the bitmap validator meets.
+// bitConformanceCluster is state/validation/ValueValidatorTest.ts:228-254
+// at effbe2151, bitmapCluster: a map16 Modes whose bits are gated on the
+// feature LT (Latching, bit 0) by every conformance form the bitmap
+// validator meets.
 func bitConformanceCluster(t *testing.T) *spec.Cluster {
 	t.Helper()
 	member := func(name string, bit, width uint, conformance string) spec.BitmapMember {
@@ -55,9 +56,9 @@ func bitConformanceCluster(t *testing.T) *spec.Cluster {
 	}
 }
 
-// reservedBitmapCluster is state/validation/ValueValidatorTest.ts:47-52: a map8 whose
-// multiA occupies bits 0–2 and multiB bits 4–6; bits 3 and 7 are
-// reserved.
+// reservedBitmapCluster is state/validation/ValueValidatorTest.ts:101-107
+// at effbe2151: a map8 whose multiA occupies bits 0–2 and multiB bits 4–6;
+// bits 3 and 7 are reserved.
 var reservedBitmapCluster = &spec.Cluster{
 	ID: 0xFFF1_FC04, Name: "Reserved", Revision: 1,
 	Attributes: []spec.Attribute{

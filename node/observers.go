@@ -152,7 +152,7 @@ type Observers struct {
 	// OnSubscriptionsChanged runs after a subscription was added to or
 	// closed on a session OnSessionOpened reported, with the session and
 	// its new Subscriptions count. Mirrors SessionsBehavior's
-	// `subscriptionsChanged` event (SessionsBehavior.ts:75-93, :126).
+	// `subscriptionsChanged` event (SessionsBehavior.ts:76-95, :132 at effbe2151).
 	//
 	// Given in [Config] or through [Node.Observe], the hook runs on the
 	// goroutine of the event; for a subscription moved by a supersession (a newer session of the

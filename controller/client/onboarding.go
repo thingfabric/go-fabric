@@ -21,9 +21,9 @@ import (
 // the device — is stored beside the record and the settings, on endpoint 0
 // under a cluster id no cluster has. It is this module's: matter.js keeps
 // no pairing code (CommissioningClient.State,
-// behavior/system/commissioning/CommissioningClient.ts:959 ff. at db021da0,
+// behavior/system/commissioning/CommissioningClient.ts:1067-1236 at effbe2151,
 // has no such field; the passcode is only handed to the commissioner,
-// :290). It is not a field of [Record] because a record is rendered by
+// :304). It is not a field of [Record] because a record is rendered by
 // diagnostics, and the code is a secret: with it and physical access to
 // the device (a factory reset) the device can be commissioned by anyone.
 const (

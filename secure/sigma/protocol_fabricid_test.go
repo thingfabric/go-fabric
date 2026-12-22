@@ -71,7 +71,7 @@ func TestProcessSigma3_FabricIDMatch_Succeeds(t *testing.T) {
 // responder rejects a peer whose NOC subject fabric-id differs from the
 // responder-selected fabric, even though the NOC chain verifies. This
 // is the defense-in-depth check matter.js applies at
-// CaseServer.ts:304-306 (`fabric.fabricId !== peerFabricId`).
+// CaseServer.ts:313-315 at effbe2151 (`fabric.fabricId !== peerFabricId`).
 func TestProcessSigma3_FabricIDMismatch_Rejected(t *testing.T) {
 	err := runSigma3WithResponderVerifier(t, 0x2A, fabricIDVerifier{fabricID: 0x2B})
 	if !errors.Is(err, ErrFabricIDMismatch) {

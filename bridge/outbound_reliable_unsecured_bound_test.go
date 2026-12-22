@@ -145,8 +145,8 @@ func (r *unsecuredRig) wantOnlyTheStatusReport(t *testing.T, exchangeID datatype
 // retransmission entry when the exchange is aborted
 // (src/messaging/ExchangeContext.cpp:241-246 and :277-287 at 043d5633,
 // `DoClose(true)` → `ClearRetransTable(this)`), and releasing a pairing
-// session aborts its exchange only while that still waits on a response —
-// "otherwise the exchange layer finishes closing it"
+// session aborts its exchange only while that still waits on a response,
+// leaving the close to the exchange layer in every other case
 // (src/protocols/secure_channel/PairingSession.cpp:285-290), which is the
 // StatusReport's case. matter.js sends the report as a reliable message and
 // waits for its acknowledgement

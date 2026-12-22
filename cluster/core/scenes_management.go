@@ -769,7 +769,7 @@ var (
 )
 
 // The global scene: matter.js GLOBAL_SCENE_ID in UNDEFINED_GROUP
-// (ScenesManagementServer.ts:77-80), the scene OnOff's OffWithEffect
+// (ScenesManagementServer.ts:85-89 at effbe2151), the scene OnOff's OffWithEffect
 // stores and OnWithRecallGlobalScene recalls.
 const (
 	scenesGlobalSceneID   uint8            = 0

@@ -173,7 +173,8 @@ func TestFabricSessionClosesRunThroughTheRegistry(t *testing.T) {
 // UpdateNOC the invoking session closes as well — after its response
 // where the IM layer defers it, at once otherwise — without a
 // CloseSession, while the fabric's other sessions are told (matter.js
-// Fabric.ts:432-439 replaced → initiateForceClose, NodeSession.ts:450-453).
+// Fabric.ts:441-448 replaced → initiateForceClose, NodeSession.ts:450-453, at
+// effbe2151).
 func TestCloseFabricSessionsAfterUpdate_ClosesTheInvokingSessionToo(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -215,7 +216,7 @@ func (e establishedReporter) establishedSession() (datatype.SessionID, bool) {
 // handshake established has its peer address from the handshake on, so a
 // CloseSession can reach it before it carried an authenticated message
 // (matter.js creates the session on the handshake's channel,
-// CaseServer.ts:175-176, :316-317).
+// CaseServer.ts:186-187, :324-325 at effbe2151).
 func TestSettleHandshake_BindsUDPSessionAtEstablishment(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

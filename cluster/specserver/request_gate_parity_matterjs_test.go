@@ -144,7 +144,7 @@ func gateCluster() *spec.Cluster {
 // CONSTRAINT_ERROR and the handler does not run; else the errors are
 // logged and the handler runs. An enum without members accepts every
 // value (packages/node/src/behavior/state/validation/ValueValidator.ts:171-172),
-// and a request without fields is judged as {} (ProtocolService.ts:624-625).
+// and a request without fields is judged as {} (ProtocolService.ts:617-618).
 func TestRequestGateParityMatterJS(t *testing.T) {
 	t.Parallel()
 	valid := gateRequest{Flags: 1, Mode: 1, Gated: 0, Free: 0}

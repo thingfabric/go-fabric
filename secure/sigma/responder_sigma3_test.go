@@ -91,7 +91,7 @@ func forgeSigma3(t *testing.T, r *Responder, ipk [16]byte, sigma1Bytes []byte, s
 // NOC subject before it authenticates lets one fabric member install
 // another member's CASE Authenticated Tags on the session — the ACL
 // gate then matches CAT-scoped ACEs the peer's own certificate never
-// granted (Matter §9.10.5.6). matter.js keeps the decoded subject in
+// granted (Matter §9.10.5.7). matter.js keeps the decoded subject in
 // locals until after verifyEcdsa
 // (packages/protocol/src/session/case/CaseServer.ts:302-327).
 func TestResponderSigma3SignatureFailureCommitsNoPeerIdentity(t *testing.T) {

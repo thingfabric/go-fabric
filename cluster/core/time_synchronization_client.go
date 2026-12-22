@@ -132,7 +132,7 @@ func (t *TimeSynchronization) quality() timeSyncUTC {
 }
 
 // setUTCLocked is connectedhomeip's SetUTCTime
-// (TimeSynchronizationCluster.cpp:856-872 at 6170af84) over the offset:
+// (TimeSynchronizationCluster.cpp:858-875 at 043d5633) over the offset:
 // the node's UTC becomes utcTime (Matter epoch microseconds) with gran
 // and src, and UTCTime, Granularity and TimeSource are reported. A time
 // whose seconds exceed 32 bits is refused, as UpdateUTCTime refuses it
@@ -223,7 +223,7 @@ func (t *TimeSynchronization) Stop() {
 }
 
 // requestTime starts an attempt while the node has no time
-// (:561-564, :584-587); one in flight runs once more instead.
+// (:562-567, :586-589); one in flight runs once more instead.
 func (t *TimeSynchronization) requestTime() {
 	if t.quality().granularity != timesyncdef.GranularityNoTimeGranularity {
 		return
@@ -274,16 +274,16 @@ func (t *TimeSynchronization) attemptToGetTime(ctx context.Context) {
 }
 
 // timeFromTrustedNode is connectedhomeip's
-// AttemptToGetTimeFromTrustedNode and its read (:527-541, :401-492): the
+// AttemptToGetTimeFromTrustedNode and its read (:527-541, :401-493): the
 // root endpoint's UTCTime and Granularity read from the trusted time
 // source's node and fabric — the root, not the source's endpoint, as chip
 // reads kRootEndpointId (:405-406); a value that does not decode is null
-// or NoTimeGranularity (:445-456). With both, the node's UTC is set with
+// or NoTimeGranularity (:447-458). With both, the node's UTC is set with
 // a conservative granularity — minutes for a minutes or seconds source,
-// seconds for a finer one, for the network delay (:466-477) — and
-// TimeSource NodeTimeCluster (:479). False sends the attempt to the NTP
-// fallback: no TSC feature (:536-537), no source (:535), no reader or a
-// failed read (:430-434), or no usable time (:486-489).
+// seconds for a finer one, for the network delay (:470-479) — and
+// TimeSource NodeTimeCluster (:481). False sends the attempt to the NTP
+// fallback: no TSC feature (:538-539), no source (:537), no reader or a
+// failed read (:430-434), or no usable time (:488-491).
 func (t *TimeSynchronization) timeFromTrustedNode(ctx context.Context) bool {
 	if !t.has(timesyncdef.FeatureTimeSyncClient) {
 		return false
@@ -347,7 +347,7 @@ func timeSyncRootPath(attrID datatype.AttributeID) im.ConcreteAttributePath {
 }
 
 // fallbackNTP is connectedhomeip's AttemptToGetFallbackNTPTimeFromDelegate
-// and its completion (:379-398, :510-523): no DefaultNTP, no NTPClient
+// and its completion (:379-398, :512-525): no DefaultNTP, no NTPClient
 // (the delegate's default answers not implemented,
 // time-synchronization-delegate.h:95-99) or a failed query emits
 // TimeFailure; a time sets the node's UTC with milliseconds and

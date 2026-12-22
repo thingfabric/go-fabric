@@ -259,7 +259,7 @@ func TestAdmComm_Invoke_OpenWindow_WithController_ForwardsParams(t *testing.T) {
 	params := core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
 		Discriminator:               0xABC,
-		// PAKE params per Matter §11.19.8.1.2.
+		// PAKE params per Matter §11.19.8.1.
 		Iterations:           1000,
 		Salt:                 make([]byte, 16),
 		PAKEPasscodeVerifier: make([]byte, 97),
@@ -350,7 +350,7 @@ func TestAdmComm_Invoke_UnknownCommand_ReturnsUnsupported(t *testing.T) {
 }
 
 // TestAdmComm_Invoke_OpenWindow_StampsAdminFabricIndexFromContext locks the
-// matter.js parity: AdministratorCommissioningServer.ts:176-180 sets
+// matter.js parity: AdministratorCommissioningServer.ts:203 at effbe2151 sets
 // `this.state.adminFabricIndex = adminFabric.fabricIndex` on every
 // OpenCommissioningWindow invoke. go-fabric mirrors that by reading the
 // IM dispatcher's FabricFilterFromContext.
@@ -380,7 +380,7 @@ func TestAdmComm_Invoke_OpenWindow_StampsAdminFabricIndexFromContext(t *testing.
 // CASE (fabricIndex != 0) and the daemon wired a VendorIDResolver, the
 // cluster server populates AdminVendorID from the resolver before forwarding
 // to the controller. Mirrors matter.js
-// AdministratorCommissioningServer.ts:176-180 (`adminFabric.rootVendorId`).
+// AdministratorCommissioningServer.ts:204 at effbe2151 (`adminFabric.rootVendorId`).
 func TestAdmComm_Invoke_OpenWindow_ResolvesAdminVendorIDFromFabricStore(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()

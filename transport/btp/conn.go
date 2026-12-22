@@ -22,7 +22,7 @@ func (a Addr) String() string { return a.Peripheral }
 
 // Conn is a BTP session as a [transport.Conn]: one Matter message per
 // [Conn.Send], reliable, so the layers above run no MRP over it — matter.js
-// BleChannel (packages/protocol/src/ble/Ble.ts:36-41: isReliable true,
+// BleChannel (packages/protocol/src/ble/Ble.ts:36-38 at effbe2151: isReliable true,
 // maxPayloadSize MAX_MATTER_PAYLOAD_SIZE). Received messages arrive on the
 // session's [Callbacks].Message.
 type Conn struct {

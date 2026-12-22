@@ -18,7 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// matterEpoch is the Matter epoch, 2000-01-01T00:00:00Z (Matter §7.19.2).
+// matterEpoch is the Matter epoch, 2000-01-01T00:00:00Z (Matter §7.19.2.3).
 var matterEpoch = time.Date(2000, time.January, 1, 0, 0, 0, 0, time.UTC)
 
 // The refusals of [New].

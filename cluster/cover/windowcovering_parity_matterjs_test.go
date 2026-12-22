@@ -343,8 +343,9 @@ func TestWindowCoveringServer_WriteModeConstraint(t *testing.T) {
 }
 
 // TestWindowCoveringServer_GoToLiftPercent_ConstraintMax10000 verifies that
-// GoToLiftPercentage with pct > 10000 returns ConstraintError per
-// matter.js window-covering-cluster.element.ts:72 constraint "max 10000".
+// GoToLiftPercentage with pct > 10000 returns ConstraintError: matter.js's
+// field is a percent100ths (window-covering-cluster.element.ts:95), a type
+// whose constraint is "max 10000" (percent100ths.element.ts:12), at effbe2151.
 func TestWindowCoveringServer_GoToLiftPercent_ConstraintMax10000(t *testing.T) {
 	t.Parallel()
 
@@ -424,7 +425,7 @@ func TestParityMatterJS_WindowCoveringServesGlobalAttributes(t *testing.T) {
 		t.Fatalf("matter.js schema has no cluster 0x%04X (WindowCovering)", wcdef.ClusterID)
 	}
 
-	const featureMap = wcdef.FeatureLift | wcdef.FeaturePositionAwareLift // LF (bit 0) + PA_LF (bit 2), window-covering-cluster.element.ts:15,17
+	const featureMap = wcdef.FeatureLift | wcdef.FeaturePositionAwareLift // LF (bit 0) + PA_LF (bit 2), window-covering-cluster.element.ts:24,26
 	srv := mustServer(cover.New(cover.Config{Features: featureMap}))
 
 	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)

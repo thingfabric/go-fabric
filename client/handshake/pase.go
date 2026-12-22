@@ -219,9 +219,9 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 // Ke has served once they are derived: the copy taken here is overwritten
 // on every way out, the prover's own by its Close in [pairPASE] — best
 // effort, within Go's limits (secure/sigma/zero.go); connectedhomeip
-// clears the same (src/crypto/CHIPCryptoPALOpenSSL.cpp:1150-1151 at
-// 6170af84, `ClearSecretData(Kae)`; review II, W1-sec-05, owner decision
-// 6, R2-P0-rv-B03).
+// clears the same (src/crypto/CHIPCryptoPALOpenSSL.cpp:1152 at 043d5633,
+// `ClearSecretData(Kae)`; review II, W1-sec-05, owner decision 6,
+// R2-P0-rv-B03).
 func paseKeyBlock(prover *spake2.Prover) ([]byte, error) {
 	ke := prover.SharedSecret()
 	defer clear(ke)

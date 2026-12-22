@@ -337,9 +337,9 @@ func (c ctlBDX) Close() error        { c.x.Close(); return nil }
 // root DiagnosticLogs serves — is answered Success once the controller's
 // BDX receiver accepted the node's SendInit, which arrived on a new
 // exchange of the same CASE session (connectedhomeip
-// BDXDiagnosticLogsProvider.cpp:67-79, :167-174 at 6170af84); the
+// BDXDiagnosticLogsProvider.cpp:67-79, :167-174 at 043d5633); the
 // receiver gets the whole log. The response path of a log that fits
-// (DiagnosticLogsCluster.cpp:137-140) is cluster/core's
+// (DiagnosticLogsCluster.cpp:137-140 at 043d5633) is cluster/core's
 // TestDiagLogsBDX_WithoutTransfer.
 func TestLiveDiagnosticLogsBDX(t *testing.T) {
 	// Not parallel: the nodes and commissioner here starve the package's other live tests of their handshake budget.

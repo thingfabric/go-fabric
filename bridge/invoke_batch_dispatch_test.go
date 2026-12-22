@@ -182,10 +182,11 @@ func TestDispatchInvokeRequest_BatchExceedsMaxPaths_RejectsInvalidAction(t *test
 // TestDispatchInvokeRequest_SuppressResponseStatusOnly_SendsNothing drives a
 // SuppressResponse invoke of a single command that resolves to a status-only
 // result (UnsupportedEndpoint on an endpoint absent from the topology) and
-// asserts NO datagram is emitted. Mirrors matter.js InteractionServer.ts:
-// 1104-1109 at db91886c — a suppress-response invoke sends nothing.
-// The paired positive control (suppressResponse=false → InvokeResponse) is
-// TestDispatchInvokeRequest_ReplyIsMRPReliable in reply_reliability_test.go.
+// asserts NO datagram is emitted. Mirrors matter.js
+// InteractionServer.ts:1114-1119 at effbe2151 — a suppress-response invoke
+// sends nothing. The paired positive control (suppressResponse=false →
+// InvokeResponse) is TestDispatchInvokeRequest_ReplyIsMRPReliable in
+// reply_reliability_test.go.
 func TestDispatchInvokeRequest_SuppressResponseStatusOnly_SendsNothing(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

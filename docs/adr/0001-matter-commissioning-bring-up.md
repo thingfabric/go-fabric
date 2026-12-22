@@ -63,8 +63,8 @@ not affect every other in-flight exchange.
 
 ### 3. `AttributeDataIB.DataVersion` is always emitted
 
-Matter §10.6.1.4 lists `DataVersion` as a required field of every
-`AttributeDataIB`. chip-tool's `ClusterStateCache` parses every
+Matter §8.9.2.8 requires `DataVersion` in every `AttributeDataIB`
+of a report. chip-tool's `ClusterStateCache` parses every
 Read response (not just subscriptions) and rejects entries missing
 the tag-0 element. `AttributeReport.DataVersion` defaults to 1 on
 the wire when the bridge has no per-cluster version tracking.
@@ -83,7 +83,7 @@ unconditionally.
 
 ### 4. InvokeResponse `Path.Command` is the **response** command ID
 
-Matter §10.6.7 marks command request/response IDs as asymmetric
+Matter §7.11 marks command request/response IDs as asymmetric
 (e.g. ArmFailSafe = 0x00, ArmFailSafeResponse = 0x01).
 `bridge.rewriteInvokeResponseCommand` walks the response entries
 before encoding and patches `Path.Command` from the Go response
@@ -148,7 +148,7 @@ derivation described above is unchanged.
 is a method, `Entry.AttestationChallenge()`, which returns a copy of the
 challenge; the entry's fields are no longer exported.
 
-**Why this is non-obvious:** the spec defines the challenge in §4.13
+**Why this is non-obvious:** the spec defines the challenge in §4.14
 (secure channel key schedule) but consumes it in §11.18.4.7
 (operational credentials). The cross-section binding is easy to miss.
 

@@ -5,7 +5,7 @@ package interaction_test
 
 // Ports of matter.js at effbe2151, by meaning, of the cases about the
 // batcher of single commands (ClientInteraction.#invokeWithBatching,
-// packages/protocol/src/action/client/ClientInteraction.ts:754-1015):
+// packages/protocol/src/action/client/ClientInteraction.ts:754-1016):
 // packages/node/test/node/ClientInvokeTest.ts (the batcher, its bypasses,
 // per-request options, lanes per network, close and abort) and
 // packages/protocol/test/action/client/ClientInteractionInvokeTest.ts (the
@@ -312,11 +312,11 @@ func TestInvokeBatcherParity(t *testing.T) {
 		// (:867-882) and "does not batch L commands" of
 		// InvokeLargeMessageTest.ts: a command that sets an option the
 		// batch request does not rebuild goes at once and on its own
-		// (isBatchable, ClientInteraction.ts:185-214), and the option
+		// (isBatchable, ClientInteraction.ts:204-235), and the option
 		// reaches its InvokeRequest. The interactionModelRevision row is
 		// matter.js's fallback − 1 (:549-552): one below this module's
 		// default; the delayReportData row is :557. The beforeDispatch row
-		// (:554) is a register left: a server-only field (Invoke.ts:52-55).
+		// (:554) is a register left: a server-only field (Invoke.ts:53-57).
 		delay := 3 * time.Second
 		large := true
 		rows := []struct {
@@ -395,7 +395,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			// :632-650 by meaning: a Go invoke names a concrete path, and the
 			// one isBatchable keeps out with it is endpoint 0, the root
-			// endpoint (ClientInteraction.ts:186, :188).
+			// endpoint (ClientInteraction.ts:205, :208).
 			s, c := batchingPair(t, 10)
 			done := ciInvoke(context.Background(), c, ciPath(0, ciToggle), batched())
 			ciRefLess(t, s, s.next(t))
@@ -475,7 +475,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("a command that needs a faster flush restarts the timer", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// ClientInteraction.ts:798-806: the running timer restarts with the
+			// ClientInteraction.ts:808-815: the running timer restarts with the
 			// shorter duration and the batch takes both commands.
 			s, c := batchingPair(t, 10)
 			a := ciInvoke(context.Background(), c, ciPath(1, ciOn), interaction.InvokeOptions{BatchDuration: 10 * time.Second})
@@ -516,7 +516,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("an abandoned command leaves the batch to the others", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// ClientInteraction.ts:780-792, :917-922: a command aborted before
+			// ClientInteraction.ts:791-804, :922-926: a command aborted before
 			// the flush is dropped from it; the other goes alone.
 			s, c := batchingPair(t, 10)
 			ctx, cancel := context.WithCancel(context.Background())
@@ -539,7 +539,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("a command left without an answer is NoResponse", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// ClientInteraction.ts:990-995 with Invoke's contract: the peer
+			// ClientInteraction.ts:1001-1006 with Invoke's contract: the peer
 			// answers one command of two.
 			s, c := batchingPair(t, 10)
 			a := ciInvoke(context.Background(), c, ciPath(1, ciOn), batched())
@@ -591,7 +591,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 			// :612-630: two commands naming the default revision share a
 			// batch, the one naming default − 1 goes on its own — isBatchable
 			// blocks a revision only when it is set and not the default
-			// (ClientInteraction.ts:196-198). matter.js's default is
+			// (ClientInteraction.ts:215-217). matter.js's default is
 			// SessionParameters.fallbacks (Invoke.ts:103); this module's is
 			// im.MatterInteractionModelRevision, the revision its batch
 			// request carries.
@@ -625,8 +625,8 @@ func TestInvokeBatcherParity(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			// :715-732: a command with an address override goes on its own
-			// (ClientInteraction.ts:209) and its exchange carries the
-			// override (:1254, ClientRequest.ts:34-40); the batched command
+			// (ClientInteraction.ts:229) and its exchange carries the
+			// override (:1279, ClientRequest.ts:34-40); the batched command
 			// goes to the session's address. matter.js overrides with the
 			// peer's own address; another port here makes the override
 			// observable on the datagram.
@@ -725,7 +725,7 @@ func TestInvokeBatcherCloseParity(t *testing.T) {
 	t.Run("throws when invoked with an already-aborted signal, before sending anything", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :557-582 on the batched path (ClientInteraction.ts:749-751).
+			// :557-582 on the batched path (ClientInteraction.ts:759-761).
 			s, c := batchingPair(t, 10)
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
@@ -797,7 +797,7 @@ func TestInvokeNetworkParity(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			// :468-492: on and toggle share one batch exchange, on the
-			// network of their lane (ClientInteraction.ts:765, :934-958).
+			// network of their lane (ClientInteraction.ts:775, :968-972).
 			s, c, networks := pair(t, 10)
 			on := ciInvoke(context.Background(), c, ciPath(1, ciOn), unlimited(batched()))
 			queued(t, c, 1)
@@ -815,7 +815,7 @@ func TestInvokeNetworkParity(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			// :494-540: two commands of one request against MaxPathsPerInvoke
-			// 1 go on two exchanges (ClientInteraction.ts:654-700), each on
+			// 1 go on two exchanges (ClientInteraction.ts:678-710), each on
 			// the request's network.
 			s, c, networks := pair(t, 1)
 			done := make(chan batchResult, 1)

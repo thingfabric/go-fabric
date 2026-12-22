@@ -233,11 +233,11 @@ func TestJSONRoundTripEveryDefinition(t *testing.T) {
 }
 
 // TestJSONChipToolFixtures: literal arguments of the CHIP YAML suites at
-// 6170af84 encode as their types say.
+// 043d5633 encode as their types say.
 func TestJSONChipToolFixtures(t *testing.T) {
 	t.Parallel()
 	binding := spec.AttributeField(bindingdef.Definition.Attribute(bindingdef.AttrBinding))
-	// src/app/tests/suites/TestBinding.yaml:65-70 (keys as the YAML spells them).
+	// src/app/tests/suites/TestBinding.yaml:65-70 at 043d5633 (keys as the YAML spells them).
 	n, err := spec.EncodeJSON(binding, json.RawMessage(`[
 		{"FabricIndex": 0, "Group": 1},
 		{"FabricIndex": 0, "Node": 1, "Endpoint": 1, "Cluster": 6},

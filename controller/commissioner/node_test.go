@@ -299,7 +299,8 @@ func TestCommissionTheNode(t *testing.T) {
 }
 
 // TestFinalizeCommissioning: FinalizeCommissioning replaces the CASE
-// connection and the flow stops there (CC:687-690, CF:2035-2041): no
+// connection and the flow stops there (ControllerCommissioner.ts:742-746,
+// ControllerCommissioningFlow.ts:2149-2155 at effbe2151): no
 // CommissioningComplete, so the failsafe stays armed; the parameters the
 // PASE session reported are handed over.
 func TestFinalizeCommissioning(t *testing.T) {
@@ -347,7 +348,8 @@ func TestRejectedAttestation(t *testing.T) {
 	if n.Root().GeneralCommissioning.FailSafeArmed() {
 		t.Fatal("the failsafe was not disarmed")
 	}
-	// matter.js closes the PASE session without CloseSession (CC:313-319),
+	// matter.js closes the PASE session without CloseSession
+	// (ControllerCommissioner.ts:322-325, :331-337 at effbe2151),
 	// so the next case runs against a node of its own.
 	_, other := startNode(t, nil, "127.0.0.1:0")
 	_, err = c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, Addresses: []*net.UDPAddr{other}, OnAttestationFailure: attestation.Policy{
@@ -381,7 +383,8 @@ func TestEstablishPASE(t *testing.T) {
 	if !errors.Is(err, ErrCommissioning) {
 		t.Fatalf("ContinueAfterPASE false: %v (%v)", err, errors.Unwrap(err))
 	}
-	// Nothing answers here: PeerCommunicationError (CC:402-407).
+	// Nothing answers here: PeerCommunicationError
+	// (ControllerCommissioner.ts:419-427 at effbe2151).
 	dead := &net.UDPAddr{IP: net.ParseIP("127.0.0.1"), Port: 9}
 	_, _, err = c.com.EstablishPASE(ctx, PASEOptions{Addresses: []*net.UDPAddr{dead}, Passcode: nodePasscode, Timeout: 2 * time.Second})
 	var pce *PeerCommunicationError
@@ -391,7 +394,8 @@ func TestEstablishPASE(t *testing.T) {
 }
 
 // TestAcceptedFailedAttestation: a hard attestation failure the policy
-// accepts goes on with the DAC key read from the DAC itself (CF:1321-1331);
+// accepts goes on with the DAC key read from the DAC itself
+// (ControllerCommissioningFlow.ts:1438-1451 at effbe2151);
 // the CSR signature is still checked against it.
 func TestAcceptedFailedAttestation(t *testing.T) {
 	t.Parallel()

@@ -851,8 +851,9 @@ func (rec *pairRecorder) markRunningLocked(end string) {
 }
 
 // restarted turns the marker of an attempt a restart interrupted into its
-// report: cancelled, end "restart" (fact note §1.4: chip cleans such a
-// fail-safe up at boot, server/Server.cpp:666-679).
+// report: cancelled, end "restart" (fact note §1.4: chip cleans up at
+// boot when a restart hit the fabric commit under the fail-safe,
+// src/app/server/Server.cpp:672-690 at 043d5633).
 func (rec *pairRecorder) restarted(ctx context.Context) {
 	if rec.n.st == nil {
 		return

@@ -21,15 +21,15 @@ import (
 // publication says goodbye to the addresses an interface lost and
 // announces the current records, and one second later they are announced
 // once more (RFC 6762 §8.3/§8.4; #publishChange and #repeatChange,
-// :321-349; CHANGE_REPEAT_INTERVAL, :32-33).
+// MdnsServer.ts:328-356; CHANGE_REPEAT_INTERVAL, :33-34).
 //
 // The MAC-derived host name is the Service's (the default the Build*
 // helpers fill in, or [Responder.HostName]) and not chosen again here. On
 // macOS the verdict on the OS host name of a defaulted Service is taken
 // again on every change ([hostNamePolicy]); when it moves the host name,
 // every service is published on every interface and repeated on every
-// interface, as matter.js does when its host name changed (:331-338;
-// #updateHost, :352-355). The publication carries the goodbyes of the old
+// interface, as matter.js does when its host name changed (:338-345;
+// #updateHost, :358-362). The publication carries the goodbyes of the old
 // host name's records, which no service holds any more (publication.go).
 
 // changeRepeatInterval is RFC 6762 §8.3's second announcement of a change,

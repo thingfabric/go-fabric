@@ -40,7 +40,7 @@ func nocStatusName(status uint8) string {
 }
 
 // addNOCRequest is the AddNoc payload; IcacValue is always sent, empty
-// without an ICAC (ControllerCommissioningFlow.ts:1466).
+// without an ICAC (ControllerCommissioningFlow.ts:1562).
 func addNOCRequest(noc, icac, ipk []byte, caseAdminSubject datatype.NodeID, adminVendorID datatype.VendorID) opcredsdef.AddNocRequest {
 	if icac == nil {
 		icac = []byte{}

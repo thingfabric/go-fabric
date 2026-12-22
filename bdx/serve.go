@@ -30,11 +30,11 @@ type ServeOptions struct {
 	// Init is that message, decoded.
 	Init Init
 	// TransferFileDesignator is the designator this node serves under; the
-	// Init must name it (bdx-session-initiator.ts:59-65).
+	// Init must name it (bdx-session-initiator.ts:62-68).
 	TransferFileDesignator FileDesignator
 	// Open returns the file a ReceiveInit asks for; an error wrapping
 	// fs.ErrNotExist is FileDesignatorUnknown (bdx-session-initiator.ts:
-	// 67-74). Needed for a ReceiveInit. A returned blob that implements
+	// 72-77). Needed for a ReceiveInit. A returned blob that implements
 	// io.Closer is closed once when the transfer ends — completed,
 	// refused after the open, aborted by the peer or failed.
 	Open func(ctx context.Context) (Blob, error)
@@ -53,10 +53,10 @@ type ServeOptions struct {
 	createSink func(ctx context.Context) (Sink, error)
 	// PreferredDriverModes are the modes accepted, in order of preference;
 	// empty means matter.js's default [SenderDrive, ReceiverDrive]
-	// (BdxSessionConfiguration.ts:104-111).
+	// (BdxSessionConfiguration.ts:113-120).
 	PreferredDriverModes []DriverMode
 	// MaxBlockSize, when set, lowers the accepted block size
-	// (bdx-session-initiator.ts:200-203).
+	// (bdx-session-initiator.ts:205-208).
 	MaxBlockSize uint16
 	// Progress, Finished and Cancelled observe the transfer once it is
 	// negotiated (flow/Flow.ts:21-23: progressInfo, progressFinished,
@@ -103,7 +103,7 @@ func Serve(ctx context.Context, m *Messenger, opts ServeOptions) (Result, error)
 	return Result{}, err
 }
 
-// checkDesignator is bdx-session-initiator.ts:59-65.
+// checkDesignator is bdx-session-initiator.ts:62-68.
 func checkDesignator(opts ServeOptions) error {
 	incoming, want := FileDesignator(opts.Init.FileDesignator).Text(), opts.TransferFileDesignator.Text()
 	if incoming != want {
@@ -113,7 +113,7 @@ func checkDesignator(opts ServeOptions) error {
 }
 
 // determineAccept is determineAcceptParameters (bdx-session-initiator.ts:
-// 182-218): the first preferred mode the Init offers, its block size
+// 187-223): the first preferred mode the Init offers, its block size
 // capped to the transport and the configured maximum, its length when
 // definite.
 func determineAccept(m *Messenger, modes []DriverMode, opts ServeOptions) (tc TransferControl, blockSize uint16, length *uint64, err error) {
@@ -149,7 +149,7 @@ func determineAccept(m *Messenger, modes []DriverMode, opts ServeOptions) (tc Tr
 }
 
 // serveSender is the sender-and-responder branch (bdx-session-initiator.ts:
-// 67-102).
+// 70-110).
 func serveSender(ctx context.Context, m *Messenger, modes []DriverMode, opts ServeOptions) (Result, error) {
 	f := &outboundFlow{flow: flow{m: m}}
 	defer f.closeBlob()
@@ -282,8 +282,9 @@ func negotiateReceiver(ctx context.Context, f *inboundFlow, modes []DriverMode, 
 		return Result{}, err
 	}
 	// collectAcceptParameters(acceptMessage, 0, length) before the
-	// SendAccept (:113-115): the Init's definite length is the length the
-	// transfer must meet, and it may not exceed the maximum transfer size.
+	// SendAccept (bdx-session-initiator.ts:113-115): the Init's definite length
+	// is the length the transfer must meet, and it may not exceed the maximum
+	// transfer size.
 	if err := checkTransferSize(length, f.maxTransferSize); err != nil {
 		return Result{}, err
 	}

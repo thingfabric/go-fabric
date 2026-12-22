@@ -330,7 +330,7 @@ func TestDiagLogs_UTCTimeStampIsMatterEpochMicros(t *testing.T) {
 	r := resp.(core.RetrieveLogsResponse)
 
 	// Matter epoch offset from Unix: 30 years + 7 leap days = 946684800 s
-	// (Matter §A.2, as in time_synchronization.go).
+	// (Matter §7.19.2.4, as in time_synchronization.go).
 	const matterEpochOffsetSec int64 = 946684800
 	lo := uint64(before.UnixMicro() - matterEpochOffsetSec*1_000_000)
 	hi := uint64(after.UnixMicro() - matterEpochOffsetSec*1_000_000)

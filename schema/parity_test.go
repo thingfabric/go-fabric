@@ -65,8 +65,8 @@ func TestSchemaCompleteness(t *testing.T) {
 	t.Parallel()
 
 	const (
-		minClusters    = 100 // matter.js HEAD has 115; allow some slack for future removals
-		minDeviceTypes = 60  // matter.js HEAD has 72
+		minClusters    = 100 // matter.js at effbe2151 has 135; allow some slack for future removals
+		minDeviceTypes = 60  // matter.js at effbe2151 has 91
 	)
 
 	clusters := 0

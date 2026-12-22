@@ -35,7 +35,7 @@ import (
 // §4.12.3 says the ACK carries the acknowledged message's counter in
 // the protocol-header AckCounter field, but that counter is only
 // unique WITHIN a session — two concurrent sessions each seed their
-// MRP counter from an independent random (Matter §4.5.4), so a bare
+// MRP counter from an independent random (Matter §4.6.1.1), so a bare
 // counter key lets session A's ACK clear session B's pending entry
 // when their counters happen to coincide. Keying on the session too
 // mirrors matter.js's per-session ExchangeManager bookkeeping
@@ -153,8 +153,9 @@ type outboundEntry struct {
 	role exchangeRole
 	// margin joins the base interval of every (re)transmission, so the
 	// backoff amplifies it: the exchange's additional MRP delay (matter.js
-	// MRP.ts retransmissionIntervalOf, `additionalDelay`). Zero for every
-	// exchange but a BDX responder's that set one ([TrackWithMargin]).
+	// MRP.ts:162-190 retransmissionIntervalOf at effbe2151,
+	// `additionalDelay`). Zero for every exchange but a BDX responder's that
+	// set one ([outboundReliableTracker.trackKickable]).
 	margin time.Duration
 	// peer, when set, resolves the base interval of a session-0
 	// (handshake) reply from the initiator's own SessionParameters and its
@@ -253,13 +254,12 @@ func (t *outboundReliableTracker) baseInterval(sessionID datatype.SessionID, now
 // `setActiveTimestamp: !isInitiator` (packages/protocol/src/session/
 // UnsecuredSession.ts:36, "When we are the initiator we assume the node
 // is in idle mode" — the responder counts its peer active), its timing
-// parameters are replaced by the initiator's (PaseServer.ts:153-156,
-// CaseServer.ts:122-125 `session.timingParameters =
-// initiatorSessionParams`; Session.ts:261-266 stores them), every
-// received message refreshes the active timestamp (Session.ts:142-148
-// notifyActivity) and retransmissionIntervalOf picks activeInterval while
-// the peer is active (MRP.ts:181, isPeerActive: Session.ts:150-152 at
-// db91886c).
+// parameters are replaced by the initiator's (PaseServer.ts:160-163,
+// CaseServer.ts:151-155 `session.timingParameters`; Session.ts:261-266 stores
+// them), every received message refreshes the active timestamp
+// (Session.ts:142-148 notifyActivity) and retransmissionIntervalOf picks
+// activeInterval while the peer is active (MRP.ts:181, isPeerActive:
+// Session.ts:150-152 at effbe2151).
 type handshakePeerTiming struct {
 	idle, active, threshold time.Duration
 	// activeAt is when the request this reply answers was received.

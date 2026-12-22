@@ -55,8 +55,9 @@ type caseFabric struct {
 	addNOCIPK [16]byte
 	// ipks are the destination identifier's candidate keys: every
 	// operational key of key set 0 (matter.js Fabric.destinationIdsFor,
-	// Fabric.ts:399-403, `keySets.allKeysForId(0)`; chip
-	// CASESession.cpp:962-990 tries every IPK epoch key) and addNOCIPK.
+	// Fabric.ts:403-408 at effbe2151, `keySets.allKeysForId(0)`; chip
+	// CASESession.cpp:1009-1038 at 043d5633 tries every IPK epoch key)
+	// and addNOCIPK.
 	// identity.IPK is the current one among them (ipkCandidates).
 	ipks [][16]byte
 	// gen is the load that installed the identity, one more for every
@@ -144,10 +145,11 @@ func newCaseIdentities(logger *slog.Logger, g *groups.Manager) *caseIdentities {
 // each installed fabric's destinationID under every key of its key set 0
 // and returns the one the initiator addressed, keyed on the key that
 // matched. Mirrors matter.js FabricManager.findFabricFromDestinationId
-// (FabricManager.ts:325-331) over Fabric.destinationIdsFor (Fabric.ts:399-403,
+// (FabricManager.ts:354-366) over Fabric.destinationIdsFor (Fabric.ts:403-408,
 // every key of key set 0); the matched key then salts Sigma2 and Sigma3 as
-// chip CASESession.cpp:973-990 caches it (matter.js keys the salts on the
-// AddNOC IPK alone, CaseServer.ts:240-284 — `BD-Matter-CASE-SaltOnMatchedIPK`).
+// chip CASESession.cpp:1028-1037 at 043d5633 caches it (matter.js keys the
+// salts on the AddNOC IPK alone, CaseServer.ts:248-291 at effbe2151 —
+// `BD-Matter-CASE-SaltOnMatchedIPK`).
 func (c *caseIdentities) ResolveSigma1Destination(destinationID [32]byte, initiatorRandom [sigma.RandomSize]byte) (*sigma.Identity, sigma.PeerVerifier, bool) {
 	id, ver, _, ok := c.resolveSigma1Destination(destinationID, initiatorRandom)
 	return id, ver, ok
@@ -626,7 +628,7 @@ type security struct {
 // sessionParameters carry basicInformation.maxPathsPerInvoke).
 //
 // intervals are the node's MRP intervals ([Config.Sessions]); nil is the
-// defaults (ServerNetworkRuntime.ts:359 spreads sessions.intervals).
+// defaults (ServerNetworkRuntime.ts:366 spreads sessions.intervals).
 func responderSessionParams(tcp bridge.TCPConfig, maxPathsPerInvoke uint16, intervals *SessionIntervals) *sessionparams.Parameters {
 	var transports uint16
 	if tcp.Incoming {
@@ -1171,7 +1173,7 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 			sessions.ReleaseStake(stake)
 			return err
 		}
-		// Matter §11.10.5.2 floor: arm a fail-safe if the commissioner has
+		// Matter §5.5 floor: arm a fail-safe if the commissioner has
 		// not, so an abandoned attempt still rolls back. A session whose
 		// arm is refused — a fail-safe rollback ended it, its PASE close
 		// possibly naming the sessions before this one existed — is
@@ -1352,8 +1354,8 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 	// the record up in SessionManager and saves a fresh one for every
 	// session that became established: after the initiator's success
 	// report on a resume, after the Success's send on a full handshake
-	// (packages/protocol/src/session/case/CaseServer.ts:204-217, :329-357
-	// at db91886c). Here the record is built at the install and saved at
+	// (packages/protocol/src/session/case/CaseServer.ts:213-226, :339-367
+	// at effbe2151). Here the record is built at the install and saved at
 	// the handshake's completion ([caseEstablishment.complete];
 	// F-b25ed960-37); TC-SC-3.2 checks the resume.
 	storeCtx := context.WithoutCancel(life)

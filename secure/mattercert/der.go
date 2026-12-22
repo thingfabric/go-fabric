@@ -211,7 +211,7 @@ func derFirstOID(alg asn1.RawValue) (asn1.ObjectIdentifier, error) {
 }
 
 // derDN reads an X.509 Name into the Matter DN — parseSubjectOrIssuer
-// (Certificate.ts:296-394): each AttributeTypeAndValue of each RDN SET in
+// (Certificate.ts:302-382 at effbe2151): each AttributeTypeAndValue of each RDN SET in
 // order; the Matter ids as hex strings (16 digits for the 64-bit ids, 8
 // for a CAT), the standard X.520 attributes under their TLV tags
 // (PrintableString as the tag + 128), an OID this module does not know
@@ -374,7 +374,8 @@ func derDate(v asn1.RawValue) (uint64, error) {
 }
 
 // derP256Key reads a SubjectPublicKeyInfo of an id-ecPublicKey on
-// prime256v1 into the 65-byte uncompressed point (Certificate.ts:685-726).
+// prime256v1 into the 65-byte uncompressed point (Certificate.ts:742-784
+// at effbe2151).
 func derP256Key(spki asn1.RawValue) ([]byte, error) {
 	parts, err := derChildren(spki.Bytes)
 	if err != nil || len(parts) != 2 {
@@ -402,8 +403,8 @@ func derP256Key(spki asn1.RawValue) ([]byte, error) {
 }
 
 // derExtensions reads the [3] Extensions into the Matter extension set —
-// parseExtensions (Certificate.ts:406-547): the five Matter extensions by
-// OID, in arrival order; one of them without its value OCTET STRING is
+// parseExtensions (Certificate.ts:431-596 at effbe2151): the five Matter
+// extensions by OID, in arrival order; one of them without its value OCTET STRING is
 // refused; any other OID is not read.
 func derExtensions(ctx asn1.RawValue) (CertificateExtensions, error) {
 	var ext CertificateExtensions

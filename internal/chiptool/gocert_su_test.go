@@ -449,7 +449,8 @@ func (o *otaTH) serve(n *client.Node, p exchange.PeerAddress, opts serveOpts) (*
 	})
 	if !done || t == nil {
 		// Anything but a completed transfer leaves the update queued
-		// (:2221-2243 at db91886c): the consent goes.
+		// (InProcessControllerAdapter.ts:2261-2288 at effbe2151): the
+		// consent goes.
 		mgr.RemoveConsent(p, version)
 		if t == nil {
 			return nil, fmt.Errorf("node %d did not take the offered OTA image within %s — it opened no BDX transfer at all", p.NodeID, budget)

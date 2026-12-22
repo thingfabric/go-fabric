@@ -456,9 +456,10 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 	}
 	// A repeated single-valued Matter attribute is refused in DER as in
 	// TLV (matter.js Certificate.ts parseSubjectOrIssuer, "more than once"
-	// — OperationalCertificateVerifyTest.ts:1014-1019 at db91886c); a
+	// — OperationalCertificateVerifyTest.ts:1014-1019 at effbe2151); a
 	// repeated standard attribute is kept, every value in order
-	// (DistinguishedNameTest.ts:203-237, :1021-1030).
+	// (DistinguishedNameTest.ts:203-237,
+	// OperationalCertificateVerifyTest.ts:1021-1030).
 	for _, oid := range []asn1.ObjectIdentifier{oidMatterNodeID, oidMatterICACID, oidMatterRCACID, oidMatterFabricID, oidMatterVVSID, oidMatterFirmwareSigningID} {
 		_, err := derDN(name(attr(oid, asn1.TagUTF8String, "0000000000000001"), attr(oidMatterFabricID, asn1.TagUTF8String, "00000000000000AB"), attr(oid, asn1.TagUTF8String, "0000000000000002")))
 		if err == nil || !errors.Is(err, ErrMalformed) || !strings.Contains(err.Error(), "repeated") {

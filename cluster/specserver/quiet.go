@@ -76,8 +76,9 @@ func (s *Server) quietReport(ctx context.Context, attrID datatype.AttributeID, q
 // it at once, the report listeners and the data version when the
 // attribute's throttle emits ([spec.Attribute.QuietInterval]), as the host's
 // ([contract.OriginHostSet]) — matter.js advances a dynamic (computed)
-// property's version on the quiet emit (Datasource.ts:679-688). An attribute the server does not serve is
-// refused ([ErrNotServed]), one without the Q quality too
+// property's version on the quiet emit (ServerBehaviorBacking.ts:261-264,
+// Datasource.ts:845-854 at effbe2151). An attribute the server does not
+// serve is refused ([ErrNotServed]), one without the Q quality too
 // ([ErrNotReportable]: [Server.MarkChanged] reports it).
 //
 // ctx is the host's, entered as [Server.Set] enters it: the Source is read

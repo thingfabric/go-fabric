@@ -26,33 +26,33 @@ import (
 // nonvolatile fields (behavior/system/commissioning/CommissioningClient.ts:1067-1236
 // at effbe2151) — is the node's entry [entryRecord], one field each.
 const (
-	recPeerAddress uint32 = 0 // :931-932
-	// recRetiredCATs held the configured CATs (:939-940) until the
+	recPeerAddress uint32 = 0 // :1071-1072
+	// recRetiredCATs held the configured CATs (:1082-1083) until the
 	// db021da0 lift: a CASE session's CATs are the peer's NOC's since
-	// (CaseClient.ts:396-404 at db91886c), so a stored value is read and
+	// (CaseClient.ts:399-404 at effbe2151), so a stored value is read and
 	// ignored, and the next save clears it.
 	recRetiredCATs               uint32 = 1
-	recAddresses                 uint32 = 2  // :946-947
-	recHostname                  uint32 = 3  // :958-959
-	recDiscoveredAt              uint32 = 4  // :964-965
-	recCommissionedAt            uint32 = 5  // :982-983
-	recFabricIndexOnPeer         uint32 = 6  // :992-993
-	recTTL                       uint32 = 7  // :998-999
-	recDeviceIdentifier          uint32 = 8  // :1004-1005
-	recDiscriminator             uint32 = 9  // :1010-1011
-	recCommissioningMode         uint32 = 10 // :1016-1017
-	recVendorID                  uint32 = 11 // :1022-1023
-	recProductID                 uint32 = 12 // :1028-1029
-	recDeviceType                uint32 = 13 // :1034-1035
-	recDeviceName                uint32 = 14 // :1040-1041
-	recReportedSessionParameters uint32 = 15 // :1064-1065
-	recTCPUnsupported            uint32 = 16 // :1077-1078
-	recRotatingIdentifier        uint32 = 17 // :1046-1047
-	recPairingHint               uint32 = 18 // :1052-1053
-	recPairingInstructions       uint32 = 19 // :1058-1059
-	recAdvertisedIntervals       uint32 = 20 // :1070-1071
-	recTCPSupport                uint32 = 21 // :1083-1084
-	recLongIdleTimeOperatingMode uint32 = 22 // :1089-1090
+	recAddresses                 uint32 = 2  // :1089-1090
+	recHostname                  uint32 = 3  // :1101-1102
+	recDiscoveredAt              uint32 = 4  // :1107-1108
+	recCommissionedAt            uint32 = 5  // :1125-1126
+	recFabricIndexOnPeer         uint32 = 6  // :1137-1138
+	recTTL                       uint32 = 7  // :1143-1144
+	recDeviceIdentifier          uint32 = 8  // :1149-1150
+	recDiscriminator             uint32 = 9  // :1155-1156
+	recCommissioningMode         uint32 = 10 // :1161-1162
+	recVendorID                  uint32 = 11 // :1167-1168
+	recProductID                 uint32 = 12 // :1173-1174
+	recDeviceType                uint32 = 13 // :1179-1180
+	recDeviceName                uint32 = 14 // :1185-1186
+	recReportedSessionParameters uint32 = 15 // :1209-1210
+	recTCPUnsupported            uint32 = 16 // :1222-1223
+	recRotatingIdentifier        uint32 = 17 // :1191-1192
+	recPairingHint               uint32 = 18 // :1197-1198
+	recPairingInstructions       uint32 = 19 // :1203-1204
+	recAdvertisedIntervals       uint32 = 20 // :1215-1216
+	recTCPSupport                uint32 = 21 // :1228-1229
+	recLongIdleTimeOperatingMode uint32 = 22 // :1234-1235
 	recOperationalHost           uint32 = 23 // this module's (issue 478): peer.Descriptor.OperationalHost; matter.js has no such field
 	recAttestedProduct           uint32 = 24 // review II decision 105: Record.AttestedVendorID/AttestedProductID
 	recordFields                        = 25
@@ -60,18 +60,18 @@ const (
 
 // Record is a node's commissioning record: who the node is on our fabric,
 // where it was found and what it announced. It is matter.js
-// CommissioningClient.State's nonvolatile part (CommissioningClient.ts:927-1091);
+// CommissioningClient.State's nonvolatile part (CommissioningClient.ts:1067-1236);
 // onlineAt and offlineAt (:1110-1120) are not persisted there and not kept
 // here. A zero value is unknown.
 type Record struct {
 	// PeerAddress is our fabric index and the node's node id; nil while
-	// the node is not commissioned (:928-932).
+	// the node is not commissioned (:1068-1072).
 	PeerAddress *PeerAddress
 	// Addresses are the node's known network addresses; nil when the node
-	// has not been located (:942-947).
+	// has not been located (:1085-1090).
 	Addresses []NetworkAddress
 	// Hostname is the host the commissionable advertisement's SRV record
-	// named (:949-959).
+	// named (:1092-1102).
 	Hostname string
 	// OperationalHost is the operational SRV target that owned the
 	// node's address (Addresses' first) when it was last reached —
@@ -80,28 +80,28 @@ type Record struct {
 	// Hostname, the commissionable advertisement's host. This module's:
 	// matter.js keeps the operational address only.
 	OperationalHost string
-	// DiscoveredAt is when the node was discovered (:961-965); stored in
+	// DiscoveredAt is when the node was discovered (:1104-1108); stored in
 	// milliseconds.
 	DiscoveredAt time.Time
 	// CommissionedAt is when the node was commissioned, zero when it is
-	// not (:979-983); stored in milliseconds.
+	// not (:1122-1126); stored in milliseconds.
 	CommissionedAt time.Time
 	// FabricIndexOnPeer is the fabric index the node assigned us, 0 when
-	// unknown (:985-993) — not PeerAddress.FabricIndex, which is ours.
+	// unknown (:1128-1138) — not PeerAddress.FabricIndex, which is ours.
 	FabricIndexOnPeer datatype.FabricIndex
 	// TTL is the discovery record's time to live, 0 when unknown
-	// (:995-999); stored in seconds. An unknown TTL expires after
-	// [DefaultTTL] (Peers.ts:959-966).
+	// (:1140-1144); stored in seconds. An unknown TTL expires after
+	// [DefaultTTL] (Peers.ts:1014-1021).
 	TTL time.Duration
-	// DeviceIdentifier is the commissionable instance id (:1001-1005).
+	// DeviceIdentifier is the commissionable instance id (:1146-1150).
 	DeviceIdentifier string
 	// Discriminator is the long discriminator, nil when unknown
-	// (:1007-1011).
+	// (:1152-1156).
 	Discriminator *uint16
-	// CommissioningMode is the last known commissioning mode (:1013-1017).
+	// CommissioningMode is the last known commissioning mode (:1158-1162).
 	CommissioningMode uint8
 	// VendorID and ProductID are the announced ids, nil when unknown or
-	// announced as 0 (:1019-1029, RemoteDescriptor.ts:214-221).
+	// announced as 0 (:1164-1174, RemoteDescriptor.ts:230-237).
 	VendorID  *datatype.VendorID
 	ProductID *uint16
 	// AttestedVendorID and AttestedProductID are the attested ids: the
@@ -122,33 +122,33 @@ type Record struct {
 	AttestedVendorID  *datatype.VendorID
 	AttestedProductID *uint16
 	// DeviceType is the announced device type, nil when unknown
-	// (:1031-1035).
+	// (:1176-1180).
 	DeviceType *datatype.DeviceTypeID
-	// DeviceName is the announced device name (:1037-1041).
+	// DeviceName is the announced device name (:1182-1186).
 	DeviceName string
-	// RotatingIdentifier is the announced rotating id (:1043-1047).
+	// RotatingIdentifier is the announced rotating id (:1188-1192).
 	RotatingIdentifier string
 	// PairingHint is the announced pairing hint, nil when unknown
-	// (:1049-1053).
+	// (:1194-1198).
 	PairingHint *uint32
 	// PairingInstructions are the announced pairing instructions
-	// (:1055-1059).
+	// (:1200-1204).
 	PairingInstructions string
 	// ReportedSessionParameters are the session parameters the node
-	// reported in its most recent session, nil when none (:1061-1065).
+	// reported in its most recent session, nil when none (:1206-1210).
 	ReportedSessionParameters *SessionParameters
 	// AdvertisedIntervals are the SII, SAI and SAT the node announced, nil
-	// when it announced none (:1067-1071).
+	// when it announced none (:1212-1216).
 	AdvertisedIntervals *AdvertisedIntervals
 	// TCPUnsupported is set when a TCP session reported no TCP server
 	// support (CommissioningClient.ts:1218-1223): the peer's descriptor flag,
 	// saved with it (:830, :854 at effbe2151).
 	TCPUnsupported bool
 	// TCPSupport is the announced transports bitmap (T), nil when unknown
-	// (:1080-1084).
+	// (:1225-1229).
 	TCPSupport *SupportedTransports
 	// LongIdleTimeOperatingMode is the announced ICD mode, nil when
-	// unknown (:1086-1090).
+	// unknown (:1231-1235).
 	LongIdleTimeOperatingMode *bool
 }
 
@@ -160,16 +160,16 @@ type AdvertisedIntervals struct {
 }
 
 // NetworkAddress is one network address of a node with its lifespan —
-// CommissioningClient.NetworkAddress (CommissioningClient.ts:883-920) for
+// CommissioningClient.NetworkAddress (CommissioningClient.ts:1023-1060) for
 // UDP, the only transport here.
 type NetworkAddress struct {
 	IP   netip.Addr
 	Port uint16
 	// TTL is the address record's time to live, 0 when unknown: it then
-	// expires after [DefaultTTL] (Peers.ts:959-966).
+	// expires after [DefaultTTL] (Peers.ts:1014-1021).
 	TTL time.Duration
 	// DiscoveredAt is when the address was discovered; zero never expires
-	// (Peers.ts:960-965).
+	// (Peers.ts:1017-1020).
 	DiscoveredAt time.Time
 }
 
@@ -495,10 +495,10 @@ func decodeSessionParameters(b []byte) (SessionParameters, error) {
 
 // applyTXT copies the discovery data into the record as matter.js
 // RemoteDescriptor.toLongForm does with its short-form keys
-// (behavior/system/commissioning/RemoteDescriptor.ts:214-234): the vendor
-// and product only when VP is announced, 0 meaning unspecified (:214-221);
+// (behavior/system/commissioning/RemoteDescriptor.ts:230-250): the vendor
+// and product only when VP is announced, 0 meaning unspecified (:230-237);
 // every other key replaced, an absent one clearing what the record held
-// (:223-234).
+// (:239-250).
 func (r *Record) applyTXT(t discovery.TXTData) {
 	if t.VP != nil {
 		vendor, product, _ := strings.Cut(*t.VP, "+")
@@ -610,10 +610,10 @@ func (r Record) device() *Device {
 // over the device: discovered now (:207-209); the TTL unknown, so it is
 // [DefaultTTL] at expiry (Peers.ts:1014-1021) — as in matter.js, whose
 // scanner states no TTL on a commissionable device or its addresses
-// (CommissionableMdnsScanner.ts:470-496, IpService.ts:316 at db91886c); the
-// addresses only when there are any (:215-217), each discovered now; the
-// instance id (:219-221), the host (:226-228), the TXT keys (applyTXT),
-// the discriminator and commissioning mode (:252-258).
+// (CommissionableMdnsScanner.ts:469-495, IpService.ts:316 at effbe2151); the
+// addresses only when there are any (RemoteDescriptor.ts:215-217), each
+// discovered now; the instance id (:219-221), the host (:226-228), the TXT keys
+// (applyTXT), the discriminator and commissioning mode (:252-258).
 func (r *Record) applyDevice(d *Device, now time.Time) {
 	r.DiscoveredAt = now
 	r.TTL = 0
@@ -635,10 +635,10 @@ func (r *Record) applyDevice(d *Device, now time.Time) {
 
 // applyPeer takes the peer's descriptor — CommissioningClient.#update
 // (CommissioningClient.ts:846-866): the reported session parameters when
-// the peer has any (:726-728); the TCP flag (:729, the Go descriptor has
-// none: false); the discovery data as toLongForm takes it (:860, nothing
-// without); the operational address as the one address, as matter.js
-// does pending the TODO at :737 (:736-739); the CATs (:740).
+// the peer has any (:851-853); the TCP flag (:854); the discovery data as
+// toLongForm takes it (:860, nothing without); the operational address as
+// the one address, as matter.js does pending the TODO at :862 (:861-864).
+// The CATs (:865) are not kept.
 func (r *Record) applyPeer(d peer.Descriptor) {
 	if d.ReportedSessionParameters != nil {
 		p := *d.ReportedSessionParameters
@@ -661,7 +661,7 @@ func (r *Record) applyPeer(d peer.Descriptor) {
 // CommissioningClient.#bindPeer's addKnownPeer (CommissioningClient.ts:824-831):
 // the first address as the operational one, the discovery data, the
 // reported session parameters. The CATs it hands matter.js's legacy option
-// are not kept: a session's CATs are the peer's NOC's (CaseClient.ts:396-404
+// are not kept: a session's CATs are the peer's NOC's (CaseClient.ts:399-404
 // at effbe2151).
 func (r Record) knownDescriptor() peer.Descriptor {
 	d := peer.Descriptor{ReportedSessionParameters: clonePtr(r.ReportedSessionParameters), TCPUnsupported: r.TCPUnsupported, OperationalHost: r.OperationalHost}
@@ -770,7 +770,7 @@ func (n *Node) commissionedAddress() (PeerAddress, bool) {
 
 // updateRecord changes the record under the lock and saves it; the
 // address-change lines of CommissioningClient.#operationalAddressesChanged
-// (CommissioningClient.ts:600-635) are logged at Info. A failed save is
+// (CommissioningClient.ts:725-760) are logged at Info. A failed save is
 // returned as [ErrNotPersisted]; the change stays in effect.
 func (n *Node) updateRecord(f func(r *Record)) error {
 	n.mu.Lock()
