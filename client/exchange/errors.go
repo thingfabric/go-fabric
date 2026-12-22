@@ -61,6 +61,10 @@ var (
 	// at effbe2151), thrown by MessageChannel.ts:106-112.
 	ErrMessageTooLarge = errors.New("exchange: message exceeds the TCP limit")
 
+	// ErrReceiveAborted ends an [Exchange.Next] whose
+	// [ReceiveOptions].Abort closed: no verdict on the peer.
+	ErrReceiveAborted = errors.New("exchange: receive aborted")
+
 	// ErrNoSessionID is returned when every session id is taken and no
 	// session can be closed to free one (SessionManager.ts:613-616).
 	ErrNoSessionID = errors.New("exchange: no session id available")

@@ -74,6 +74,9 @@ type clientStack struct {
 	subs   *interaction.Subscriptions
 	stop   context.CancelFunc
 	served chan struct{}
+	// sessions joins the stack's sessions to the node's session table and
+	// the bridge's subscription server.
+	sessions *clientSessions
 }
 
 // newClientStack opens the client socket, its exchange manager and the
@@ -107,7 +110,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 		return nil, fmt.Errorf("node: client socket: %w", err)
 	}
 	l.OnPanicRecovered(n.panicRecovered)
-	cs := &clientStack{listener: l, names: cfg.Names}
+	cs := &clientStack{listener: l, names: cfg.Names, sessions: newClientSessions(n.sec, n.br, n.cfg.Clock, n.logger)}
 	fail := func(err error) (*clientStack, error) {
 		cs.close(n.life)
 		return nil, err
@@ -122,10 +125,13 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 		// The stack's spans: its requests, handshakes and reliable sends
 		// (Config.Tracer).
 		Tracer: n.cfg.Tracer,
+		// One id space, supersession and end with the bridge's sessions.
+		Table: cs.sessions,
 	})
 	if err != nil {
 		return fail(fmt.Errorf("node: client exchanges: %w", err))
 	}
+	cs.sessions.exchanges = cs.exchanges
 	// The subscriptions a bound peer's interaction opens: matter.js's
 	// client node of a server node's peers subscribes through its
 	// interaction (NetworkClient.ts:168-210, the sustained default
@@ -187,17 +193,21 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 // PASE), the timed interaction and the Large Message fact, the largest
 // payload of the session's messages and its attestation challenge.
 //
+// A SubscribeRequest goes to the bridge's subscription server whole
+// ([Node.serveSubscribe]), so a subscription on a session the node opened
+// is one like any other.
+//
 // The session is named by its identity (core.WithInvokeSession, the
-// *exchange.Session), not by a bridge session id: core.WithInvokeSessionID
-// names a session of the bridge's registry, whose id space the client stack
-// does not share, so a flow that means one (a DiagnosticLogs transfer)
-// finds none. What the bridge's server adds beyond the gates is not on this
-// path: events are not reported in a read, a SubscribeRequest answers
-// InvalidAction, a chunked write (MoreChunkedMessages) is refused whole
-// with FAILURE before any of it is applied until ADR 0032's single session
-// layer (client/interaction, F-db021da0-51, decision 242), and a write or
-// invoke reaches the bridge's subscriptions through the servers' own change
-// notifications only.
+// *exchange.Session), not by its id: core.WithInvokeSessionID names a
+// session the bridge's registry keeps, and a flow that resolves it there (a
+// DiagnosticLogs transfer) would find an id held for the client stack and no
+// session. What the bridge's server adds beyond the gates is not on this
+// path for the other requests (F-effbe2151-6): events are not reported in a
+// read, a chunked write (MoreChunkedMessages) is refused whole with FAILURE
+// before any of it is applied until ADR 0032's single session layer
+// (client/interaction, decision 242), and a write or invoke reaches the
+// bridge's subscriptions through the servers' own change notifications
+// only.
 func (n *Node) clientServerConfig() interaction.ServerConfig {
 	maxPaths := int(n.cfg.Limits.MaxPathsPerInvoke)
 	if maxPaths == 0 {
@@ -224,6 +234,7 @@ func (n *Node) clientServerConfig() interaction.ServerConfig {
 			}
 			return ctx
 		},
+		Subscribe: n.serveSubscribe,
 	}
 }
 
@@ -326,9 +337,11 @@ func (n *Node) closeClientStacks(ctx context.Context, work *countedWork) {
 	work.resume()
 }
 
-// close releases the client stack: the peers, the exchanges, the socket
-// and a DNS-SD cache the node opened.
+// close releases the client stack: what its sessions' subscriptions owe
+// goes out, then the peers, the exchanges, the socket and a DNS-SD cache the
+// node opened.
 func (cs *clientStack) close(ctx context.Context) {
+	cs.sessions.flushAll(ctx)
 	if cs.subs != nil {
 		_ = cs.subs.Close(ctx)
 	}

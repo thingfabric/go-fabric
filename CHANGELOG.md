@@ -14,6 +14,10 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Added
 
+- `bridge`: `Bridge.AddForeignSession` and `Bridge.ServeSubscribe` with the ports `ForeignSession`, `ForeignExchange` and `ForeignSendOptions`: a session another stack of the node keeps carries subscriptions of the bridge's server. `node` uses them; a host that composes `bridge` and `client/exchange` itself can.
+- `client/interaction`: `ServerConfig.Subscribe` serves a SubscribeRequest; nil answers InvalidAction as before.
+- `client/exchange`: `Config.Table` (`SessionTable`): a manager takes its session ids from the node's session table and reports the life of its sessions to it; `Manager.ReleaseSessionID`; `ReceiveOptions.Abort` with `ErrReceiveAborted`. A handshake outside `client/handshake` that reserves an id with `AllocateSessionID` on a manager with a table and ends without a session gives it back with `ReleaseSessionID`; without a table nothing changes.
+- `secure/operational`: `Manager.HoldStake`, `Manager.EstablishHeld` and `HeldSession` keep an id for a session another table owns and put it under the supersession rule; `SessionTableOccupancy.Held`, and `diag.Occupancy.Held` in the node's session diagnostics, count such ids, and `Free` leaves them out.
 - `cluster/jointfabric`: `MaxQueuedNodeSyncs` (64), `DatastoreConfig.Clock` and `Datastore.AttachMatterTime`: a node entry's UpdateTimestamp is the time its state last changed; it stayed 0.
 - `secure/operational`: `ErrNotPASE`, returned by `Manager.AdoptFabricIndex` for a session that is not a PASE session.
 - `secure/setup`: `RandomPasscode(r)`, the one draw of a setup passcode; `bridge.RandomPasscode` and the controller's windows use it.
@@ -159,6 +163,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `node`: a controller's SubscribeRequest on a session the node opened itself (to its OTA provider, a camera's requestor, a bound peer) is served by the node's subscription server, as on any other session; it was answered InvalidAction, so a controller that is the node's OTA provider got no subscription after an update's restart while that session was the only one left. The subscription moves to a newer session of the same peer, whichever side opened either, and what it owes, the ShutDown event included, goes out before the node closes its own sessions (F-db021da0-51).
 - `bdx`, `diagevent`, `controller`, `controller/topology`, `thread/brdiscovery`: a panic in an observer's callback is logged (`….observer_panic`) and the other observers still run, as everywhere else in the module; it unwound the goroutine that delivered the event. The callbacks of `Controller.OnCameraSignal` run in the order they were registered; the order was random. `Registry.OnChange` with a nil callback registers nothing.
 - `im`: an InvokeRequest whose DelayReportData is no structure, or has a field that is no unsigned integer, is answered FAILURE, as matter.js answers it; it was INVALID_ACTION.
 - **Security:** `controller/attestation`: the CSA root of the Certification Declaration signers is refused as a PAA (`PaaNotTrusted`), as connectedhomeip does. The production ledger lists it among the PAAs, so the embedded snapshot and a DCL-backed store hold it (`BD-chip-Attestation-CDRootIsNoPAA`).

@@ -491,11 +491,17 @@ func (b *Bridge) registerSubscriptionAt(
 		subID = sub.ID
 		initialReport.HasSubscription = true
 		initialReport.SubscriptionID = subID
-		b.captureSubTarget(subID, src, requestHdr, proto, req.FabricFiltered)
+		b.captureSubTarget(subID, reportRoute(src), requestHdr, proto, req.FabricFiltered)
 		// A newer session that superseded the request's while the route
 		// was captured has the subscription already ([Bridge.SessionSuperseded]).
 		b.followMovedSession(m, subID)
 		b.releaseTargetOfClosed(m, subID)
+		if b.foreignGone(src, sub) {
+			// Its session ended while the request was admitted: the end
+			// closed what it found, which this was not yet part of.
+			_ = m.Release(subID)
+			return 0, fmt.Errorf("%w: %d", ErrForeignSessionUnknown, requestHdr.SessionID)
+		}
 	}
 	return subID, nil
 }

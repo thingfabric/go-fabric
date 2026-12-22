@@ -3964,7 +3964,9 @@ InvalidAction (`client/interaction/handler.go:62-65`). Report AI (as
 C, C-G3.
 
 By design. The controller role's endpoints have no subscription machinery
-— that is the node's, in `bridge/` — and InvalidAction is matter.js's own
+— that is the node's, in `bridge/`, which serves a SubscribeRequest on the
+sessions the node opened itself too (`interaction.ServerConfig.Subscribe`,
+unset by the controller) — and InvalidAction is matter.js's own
 answer to a type it does not serve. It is a restriction against matter.js,
 not a step ahead of it; whether an ecosystem peer subscribes to a
 controller's endpoints (a camera to its WebRtcTransportRequestor) is

@@ -55,6 +55,11 @@ type sessionRoutes struct {
 	// ([sessionRoutes.bind]).
 	owners sessionMap
 
+	// foreign are the sessions another stack of the node keeps that
+	// peers subscribe on ([Bridge.AddForeignSession]), by session id:
+	// the *foreignRoute of each. None of them has a peerAddrs entry.
+	foreign sessionMap
+
 	// mu serialises the session-route bindings with the
 	// per-connection session counts and handshake holds they keep
 	// ([sessionRoutes.bind], [sessionRoutes.unbind]). It is a leaf lock:
@@ -69,6 +74,25 @@ func (s *sessionRoutes) peerAddr(sid datatype.SessionID) (net.Addr, bool) {
 	raw, ok := s.peerAddrs.Load(sid)
 	addr, isAddr := raw.(net.Addr)
 	return addr, ok && isAddr
+}
+
+// foreignSession returns the route of the session of another stack under sid,
+// nil for none.
+func (s *sessionRoutes) foreignSession(sid datatype.SessionID) *foreignRoute {
+	raw, _ := s.foreign.Load(sid)
+	r, _ := raw.(*foreignRoute)
+	return r
+}
+
+// addForeign records r under sid; false when sid has one already.
+func (s *sessionRoutes) addForeign(sid datatype.SessionID, r *foreignRoute) bool {
+	_, taken := s.foreign.LoadOrStore(sid, r)
+	return !taken
+}
+
+// removeForeign drops r from under sid and reports whether it was there.
+func (s *sessionRoutes) removeForeign(sid datatype.SessionID, r *foreignRoute) bool {
+	return s.foreign.CompareAndDelete(sid, r)
 }
 
 // rangePeers calls f for every bound session and its route, until f

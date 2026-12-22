@@ -178,6 +178,9 @@ type ReceiveOptions struct {
 	ExpectedProcessingTime time.Duration
 	// SuppressPeerLoss waives the peer-loss report for this wait.
 	SuppressPeerLoss bool
+	// Abort, once closed, ends the wait with [ErrReceiveAborted]: the
+	// receiving half of [SendOptions].AckWaitAbort. Nil never aborts.
+	Abort <-chan struct{}
 }
 
 // pending is the reliable message an exchange waits to have acknowledged.
@@ -1207,6 +1210,8 @@ func (x *Exchange) Next(ctx context.Context, opts ReceiveOptions) (*Message, err
 		case <-x.done:
 		case <-ctx.Done():
 			return nil, ctx.Err()
+		case <-opts.Abort:
+			return nil, ErrReceiveAborted
 		case <-expired:
 			err := &PeerMessageMissingError{Timeout: timeout}
 			if x.reportsPeerLoss(opts.SuppressPeerLoss) {

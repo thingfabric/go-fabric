@@ -494,6 +494,7 @@ func (s *Session) handlePeerLoss(cause error, current *Exchange) {
 	s.deferredClose = spared && current != nil
 	s.mu.Unlock()
 	s.markClosing()
+	s.m.sessionClosing(s.m.lifetime, s, false)
 	s.m.reportPeerLost(s, cause)
 	for _, x := range s.liveExchanges() {
 		if x != current {
@@ -663,6 +664,7 @@ func (s *Session) closeWith(cause error) {
 	s.held = nil // what an establishing session held is never delivered
 	s.mu.Unlock()
 	s.markClosing()
+	s.m.sessionClosing(s.m.lifetime, s, false)
 	for _, x := range s.liveExchanges() {
 		x.abort(cause)
 	}
@@ -764,7 +766,11 @@ func (s *Session) completeEstablishmentWith(onEstablished func()) bool {
 // the messages it held are delivered, in the order received, before any
 // that follows. A no-op on a session that was not establishing.
 func (s *Session) activate() {
-	s.establishing.Store(false)
+	if s.establishing.Swap(false) {
+		// Before the first held message is delivered: a request among them
+		// finds the session known to the node ([SessionTable]).
+		s.m.sessionEstablished(s)
+	}
 	for {
 		s.mu.Lock()
 		held := s.held
