@@ -874,7 +874,7 @@
     {
       "file": "controller/commissioner/commissioner.go",
       "tree": "connectedhomeip",
-      "line": 224,
+      "line": 219,
       "citation": "examples/jf-control-app/commands/pairing/PairingCommand.cpp:120-121",
       "resolved": "examples/jf-control-app/commands/pairing/PairingCommand.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

@@ -116,7 +116,6 @@
   {"file":"controller/attestation/cert.go","noFile":1},
   {"file":"controller/attestation/certificates_parity_matterjs_test.go","beyondEnd":1},
   {"file":"controller/attestation/chipvectors_test.go","noFile":4},
-  {"file":"controller/attestation/policy.go","noFile":3},
   {"file":"controller/attestation/pqc.go","noFile":1},
   {"file":"controller/attestation/pqc_parity_matterjs_test.go","noFile":21},
   {"file":"controller/attestation/pqcattestationcertificates_parity_matterjs_test.go","noFile":2},
