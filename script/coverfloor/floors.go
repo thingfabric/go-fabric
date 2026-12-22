@@ -268,6 +268,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/serialqueue", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/internal/observe", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/ordered", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/outbox", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/changetx", min: 100},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/deviceseam",

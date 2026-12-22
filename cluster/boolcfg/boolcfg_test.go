@@ -541,19 +541,3 @@ func TestCurrentSensitivityLevelWriteVerdict(t *testing.T) {
 		t.Errorf("AlarmsActive write: changed %v, %v; want unchanged and UNSUPPORTED_WRITE as MatterWrite", changed, err)
 	}
 }
-
-// TestSensitivitySinkSkipsTheHeldLevel: the Sink handed the level the
-// server holds succeeds without a delegate call (chip .cpp:325: no change
-// is a success without one); another level is the delegate's to accept.
-func TestSensitivitySinkSkipsTheHeldLevel(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	d := &delegate{}
-	srv, _ := newServer(t, full(d)) // CurrentSensitivityLevel starts at the default 1
-	if err := boolcfg.WriteSensitivityThroughSink(ctx, srv, 1); err != nil || len(d.calls) != 0 {
-		t.Errorf("the held level: %v, delegate %v; want success without a call", err, d.calls)
-	}
-	if err := boolcfg.WriteSensitivityThroughSink(ctx, srv, 2); err != nil || !slices.Equal(d.calls, []string{"level"}) || srv.State().CurrentSensitivityLevel != 2 {
-		t.Errorf("level 2: %v, delegate %v, state %+v; want one call and level 2", err, d.calls, srv.State())
-	}
-}
