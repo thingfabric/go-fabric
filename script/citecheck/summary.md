@@ -6,8 +6,8 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 12506 |
-| Go files citing | 2039 |
+| Citations | 12496 |
+| Go files citing | 2038 |
 | Resolved: exact path from a tree root (packages/, support/, examples/) | 3620 |
 | Resolved: unique suffix | 278 |
 | Resolved: unique basename | 8598 |
@@ -16,7 +16,7 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 668 |
 | Drift-checked (the sentence names a name the file contains) | 5650 |
 | Hard-checked only | 6846 |
-| **Hard errors** | 10 |
+| **Hard errors** | 0 |
 | **Drift** | 246 |
 
 ## Off the pin, by commit
@@ -86,20 +86,3 @@ Resolved in `CHIP_ROOT` at `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT); hard er
 | … line beyond end of file | 1 |
 | **Chip hard errors** | 66 |
 | **Chip drift** | 124 |
-
-## Hard errors
-
-| Kind | Count |
-|---|---|
-| file not found | 10 |
-
-- `script/citecheck/order_test.go:18: X.ts:1: file not found`
-- `script/citecheck/order_test.go:19: Y.ts:1: file not found`
-- `script/citecheck/order_test.go:20: X.ts:1: file not found`
-- `script/citecheck/order_test.go:21: X.ts:1: file not found`
-- `script/citecheck/order_test.go:61: X.ts:1: file not found`
-- `script/citecheck/order_test.go:61: X.ts:20: file not found`
-- `script/citecheck/order_test.go:69: X.ts:100: file not found`
-- `script/citecheck/order_test.go:69: X.ts:2: file not found`
-- `script/citecheck/order_test.go:87: X.ts:12: file not found`
-- `script/citecheck/order_test.go:91: X.ts:12: file not found`

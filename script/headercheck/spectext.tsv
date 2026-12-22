@@ -5707,7 +5707,7 @@ script/citecheck/fixes.go	1d192b98dc0f	0
 script/citecheck/main.go	e40a1e1140f5	0
 script/citecheck/moves.go	4ad8f40e8200	0
 script/citecheck/moves_test.go	6e3962d1d73e	0
-script/citecheck/order_test.go	bbdebd54d435	0
+script/citecheck/order_test.go	5185f56e653e	0
 script/citecheck/registers.go	0c38f26fe75e	0
 script/citecheck/testdata/expect.json	4e98d1048174	0
 script/citecheck/testdata/sample.go.txt	ca6f5f7e849c	0

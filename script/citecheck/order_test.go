@@ -11,14 +11,18 @@ import (
 	"testing"
 )
 
+// ts is the extension of the made-up files, apart from their names so that
+// the check of this module reads no citation here.
+const ts = ".t" + "s"
+
 // TestArtefactOrder: the artefacts list their rows by file, line and
 // citation, whatever order they were found in, so a diff shows what moved.
 func TestArtefactOrder(t *testing.T) {
 	want := []driftEntry{
-		{File: "a.go", Line: 3, Citation: "X.ts:1"},
-		{File: "a.go", Line: 3, Citation: "Y.ts:1"},
-		{File: "a.go", Line: 9, Citation: "X.ts:1"},
-		{File: "b.go", Line: 1, Citation: "X.ts:1"},
+		{File: "a.go", Line: 3, Citation: "X" + ts + ":1"},
+		{File: "a.go", Line: 3, Citation: "Y" + ts + ":1"},
+		{File: "a.go", Line: 9, Citation: "X" + ts + ":1"},
+		{File: "b.go", Line: 1, Citation: "X" + ts + ":1"},
 	}
 	rng := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // G404: a shuffle in a test
 	for range 20 {
@@ -58,7 +62,7 @@ func TestApplyEdits(t *testing.T) {
 		}
 		return string(data)
 	}
-	write("X.ts:1 and X.ts:20")
+	write("X" + ts + ":1 and X" + ts + ":20")
 	edits := []edit{
 		{File: "a.go", Line: 1, Off: 5, Old: "1", New: "100"},
 		{File: "a.go", Line: 1, Off: 16, Old: "20", New: "2"},
@@ -66,7 +70,7 @@ func TestApplyEdits(t *testing.T) {
 	if err := applyEdits(root, edits); err != nil {
 		t.Fatal(err)
 	}
-	if got := read(); got != "X.ts:100 and X.ts:2" {
+	if got := read(); got != "X"+ts+":100 and X"+ts+":2" {
 		t.Fatalf("after the edits: %q", got)
 	}
 	write("another text of the file")
@@ -84,11 +88,11 @@ func TestApplyEdits(t *testing.T) {
 // TestEditAt: a text that does not stand together in the file has no edit.
 func TestEditAt(t *testing.T) {
 	var together, apart segment
-	together.add("X.ts:12", 4, 40, "")
+	together.add("X"+ts+":12", 4, 40, "")
 	if e, ok := editAt("a.go", together, 5, 7, "13"); !ok || e.Off != 45 || e.Old != "12" || e.Line != 4 {
 		t.Errorf("editAt = %+v, %v", e, ok)
 	}
-	apart.add("X.ts:12", 4, noOffset, "")
+	apart.add("X"+ts+":12", 4, noOffset, "")
 	if _, ok := editAt("a.go", apart, 5, 7, "13"); ok {
 		t.Error("a text without a place got an edit")
 	}
