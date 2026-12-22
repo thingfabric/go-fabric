@@ -22,7 +22,7 @@ const headercheckSpecRatchet = 25
 // it fails for a text that was not compared since it changed.
 func TestHeadercheckSpecText(t *testing.T) {
 	t.Parallel()
-	s, err := readStanding(filepath.Join("..", ".."))
+	s, err := moduleStanding()
 	if err != nil {
 		t.Fatal(err)
 	}

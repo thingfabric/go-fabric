@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 )
@@ -44,14 +45,20 @@ import (
 // with [Manager.Stop] — so a report that waits on its peer can end its
 // wait instead of holding Stop for the length of it (review II,
 // W2-conc-06).
+//
+// Without a subscription the engine stops ticking until one is admitted
+// ([Manager.admitLocked]): an idle node does not wake four times a second,
+// and a fake clock moves to its next deadline instead of tick by tick.
 func (m *Manager) run(ctx context.Context) {
 	defer m.wg.Done()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	ticker := m.cfg.Clock.NewTicker(m.cfg.TickInterval)
-	defer ticker.Stop()
+	m.setTicker(ticker)
+	defer m.setTicker(nil)
 
 	for {
+		m.idleWithoutSubscriptions()
 		select {
 		case <-ctx.Done():
 			return
@@ -62,6 +69,28 @@ func (m *Manager) run(ctx context.Context) {
 			m.tick(ctx, now)
 			m.inflight.Leave(inflight.SubscriptionPending)
 		}
+	}
+}
+
+// setTicker makes t the engine's running ticker, nil for none, and stops
+// the one before.
+func (m *Manager) setTicker(t clock.Ticker) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.ticker != nil {
+		m.ticker.Stop()
+	}
+	m.ticker, m.idle = t, false
+}
+
+// idleWithoutSubscriptions stops the ticker when no subscription is held.
+// It decides under m.mu, as the admission that starts it again.
+func (m *Manager) idleWithoutSubscriptions() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.byID) == 0 && !m.idle {
+		m.idle = true
+		m.ticker.Stop()
 	}
 }
 

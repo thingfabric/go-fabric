@@ -132,11 +132,15 @@ type Manager struct {
 	icdIdleMax atomic.Uint32
 
 	// mu guards byID, sender, eventSource,
-	// nextID, onClosed, onTerminated and perFabric.
+	// nextID, onClosed, onTerminated, perFabric, ticker and idle.
 	mu        sync.RWMutex
 	byID      map[uint32]*Subscription
 	perFabric map[datatype.FabricIndex]int
 	nextID    uint32
+	// ticker is the running engine's, nil before and after it; idle says it
+	// is stopped because no subscription is held.
+	ticker clock.Ticker
+	idle   bool
 	// admissions counts the subscriptions admitted, the source of
 	// [Subscription.admitted].
 	admissions uint64
@@ -477,13 +481,18 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 	return sub, nil
 }
 
-// admitLocked enters sub in the tables as the latest admitted. Callers
-// hold m.mu.
+// admitLocked enters sub in the tables as the latest admitted and starts
+// an idle engine's ticker, whose first tick is one TickInterval later.
+// Callers hold m.mu.
 func (m *Manager) admitLocked(sub *Subscription) {
 	m.admissions++
 	sub.admitted = m.admissions
 	m.byID[sub.ID] = sub
 	m.perFabric[sub.FabricIndex]++
+	if m.idle {
+		m.idle = false
+		m.ticker.Reset(m.cfg.TickInterval)
+	}
 }
 
 // evictOldestLocked removes the oldest subscription of fabricIndex from

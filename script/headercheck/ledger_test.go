@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
@@ -21,9 +22,13 @@ import (
 // no change raises one. `go run ./script/headercheck -ledger` lists them.
 var headercheckOpen = [checks]int{classCheck: 237, textCheck: 789, structureCheck: 198, noticeCheck: 0, wordingCheck: 0, specCheck: 17}
 
+// moduleStanding is this repository's standing, read once for the tests that
+// hold it: reading the tree takes most of their time under the race detector.
+var moduleStanding = sync.OnceValues(func() (*standing, error) { return readStanding(filepath.Join("..", "..")) })
+
 func TestHeadercheckLedger(t *testing.T) {
 	t.Parallel()
-	s, err := readStanding(filepath.Join("..", ".."))
+	s, err := moduleStanding()
 	if err != nil {
 		t.Fatal(err)
 	}
