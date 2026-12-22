@@ -31,8 +31,13 @@ func TestProbeClockAndTranslateLogger(t *testing.T) {
 
 	var logs bytes.Buffer
 	log := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	if _, err := translateEntry(map[string]any{"mode": map[string]any{"RxOnWhenIdle": "not a number"}}, log); err != nil {
+	s.on("GET", "/diagnostics", 200, `[{"Mode":{"RxOnWhenIdle":"not a number"}}]`)
+	br, err := NewBorderRouter(s.client(t), BorderRouterConfig{Name: "br", Logger: log})
+	if err != nil {
 		t.Fatal(err)
+	}
+	if d, err := br.Diagnostics(t.Context()); err != nil || len(d.Mesh) != 1 || d.Mesh[0].Mode != nil {
+		t.Fatalf("diagnostics %+v, %v", d, err)
 	}
 	if !strings.Contains(logs.String(), "otbr.diagnostics.field_skipped") {
 		t.Errorf("the skipped field was not logged on the given logger: %q", logs.String())
