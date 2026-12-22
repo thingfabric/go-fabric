@@ -283,7 +283,7 @@ func (b *Bridge) readAuthorizedResults(ctx context.Context, dispatcher im.Dispat
 	// A wildcard path's WildcardPathFlags skip their paths in the
 	// subscription's reports as in a read (AttributeReadResponse.ts:149-197).
 	subject := contract.SubjectOf(ctx)
-	results := im.ApplyWildcardPathFlags(im.WithElementQualities(ctx, specElementQualities{}), dispatcher, subject, path, dispatcher.Read(ctx, subject, path))
+	results := im.ApplyWildcardPathFlags(ctx, dispatcher, subject, path, dispatcher.Read(ctx, subject, path))
 	allow := readResultAuthorizer(ctx, dispatcher)
 	if allow == nil {
 		return results

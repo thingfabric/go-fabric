@@ -43,7 +43,7 @@ func TestUnmarshalTimedRequestTLV_WithIMRevision(t *testing.T) {
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutUint(tlv.ContextTag(tagTimedReqTimeout), 1000)
-	enc.PutUint(tlv.ContextTag(tagTimedReqInteractionModelRevision), 13)
+	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), 13)
 	_ = enc.EndContainer()
 	wire, _ := enc.Bytes()
 
@@ -94,7 +94,7 @@ func TestStatusResponse_MarshalTLV_Success(t *testing.T) {
 			if contract.Status(el.Uint) != contract.StatusSuccess { //nolint:gosec // contract.Status is a uint8; Matter status codes fit within the range
 				t.Errorf("status = 0x%02X, want Success", el.Uint)
 			}
-		case tagStatusResponseInteractionModelRevision:
+		case tagInteractionModelRevision:
 			revisionTag = true
 		}
 	}

@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-package bridge
+package endpoint
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // diagnosticsClusters are the clusters matter.js gives the Diagnostics (K)
@@ -14,7 +13,7 @@ import (
 // (packages/node/src/node/integration/ProtocolService.ts:429 at effbe2151).
 // The schema snapshot carries no cluster-level quality, so the set is stated
 // here, one line per matter.js element at the pin:
-var diagnosticsClusters = map[uint32]struct{}{
+var diagnosticsClusters = map[datatype.ClusterID]struct{}{
 	0x0032: {}, // DiagnosticLogs, packages/model/src/standard/elements/diagnostic-logs.element.ts:19
 	0x0033: {}, // GeneralDiagnostics, general-diagnostics.element.ts:20
 	0x0034: {}, // SoftwareDiagnostics, software-diagnostics.element.ts:20
@@ -23,21 +22,16 @@ var diagnosticsClusters = map[uint32]struct{}{
 	0x0037: {}, // EthernetNetworkDiagnostics, ethernet-network-diagnostics.element.ts:19
 }
 
-// specElementQualities answers [im.ElementQualities] from the generated
-// cluster definitions: an attribute is Fixed when its definition says so
-// (spec.Quality.Fixed, matter.js effectiveQuality.fixed); a cluster no
-// definition is registered for has no Fixed attribute beyond the global
-// ones im knows.
-type specElementQualities struct{}
-
-var _ im.ElementQualities = specElementQualities{}
-
-func (specElementQualities) DiagnosticsCluster(cluster datatype.ClusterID) bool {
-	_, ok := diagnosticsClusters[uint32(cluster)]
+// DiagnosticsCluster implements [im.ElementQualities].
+func (*TopologyDispatcher) DiagnosticsCluster(cluster datatype.ClusterID) bool {
+	_, ok := diagnosticsClusters[cluster]
 	return ok
 }
 
-func (specElementQualities) AttributeFixed(cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
+// AttributeFixed implements [im.ElementQualities] from the cluster's registered
+// definition (spec.Quality.Fixed, matter.js effectiveQuality.fixed). A cluster
+// without one has no Fixed attribute beyond the global ones im knows.
+func (*TopologyDispatcher) AttributeFixed(cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
 	def := spec.Lookup(cluster)
 	if def == nil {
 		return false

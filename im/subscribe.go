@@ -38,9 +38,9 @@ const (
 	tagInteractionModelRevision uint8 = 0xFF
 
 	// MatterInteractionModelRevision is the IM revision the bridge
-	// advertises. Mirrors matter.js HEAD packages/model/src/common/
-	// Specification.ts INTERACTION_MODEL_REVISION (12 at the Matter
-	// 1.6.1 pin; capped below 13 because revision 13's only delta,
+	// advertises (Matter §10.2.2.2). Mirrors matter.js
+	// packages/model/src/common/Specification.ts:127 at effbe2151
+	// (INTERACTION_MODEL_REVISION; capped below 13 because revision 13's only delta,
 	// WildcardFilterConfigurationVersion, is provisional). The wire
 	// fixtures in im/testdata read the same constant from matter.js.
 	MatterInteractionModelRevision uint8 = 12

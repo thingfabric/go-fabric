@@ -279,7 +279,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// effbe2151 (*process, a generator) and its consumer,
 	// InteractionMessenger.ts:484-811 (sendDataReport, which pulls the next
 	// report at :569).
-	reports := im.NewReadReports(im.WithElementQualities(readCtx, specElementQualities{}), dispatcher, readSubject, req)
+	reports := im.NewReadReports(readCtx, dispatcher, readSubject, req)
 	attributeReports := 0
 	attributes := func() (im.AttributeReport, bool) {
 		rep, ok := reports.Next()

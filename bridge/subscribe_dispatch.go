@@ -112,7 +112,7 @@ func (b *Bridge) primingSourceInPathOrder(subCtx context.Context, dispatcher im.
 		b: b,
 		// A wildcard path's WildcardPathFlags skip their paths as in a
 		// read (AttributeReadResponse.ts:149-197).
-		exp:     im.NewAttributeExpansion(im.WithElementQualities(subCtx, specElementQualities{}), dispatcher, contract.SubjectOf(subCtx), req.AttributeRequests).Ascending(),
+		exp:     im.NewAttributeExpansion(subCtx, dispatcher, contract.SubjectOf(subCtx), req.AttributeRequests).Ascending(),
 		allow:   allow,
 		denial:  func(rr im.ReadResult) contract.Status { return readDenialStatus(subCtx, dispatcher, rr) },
 		filters: primingDataVersionFilters(subCtx, req.DataVersionFilters),
