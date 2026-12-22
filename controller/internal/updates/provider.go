@@ -96,14 +96,14 @@ var (
 	_ contract.FabricScopedState  = providerPorts{}
 )
 
-// QueryImage implements mattercore.OTAImageSource: checkUpdateAvailable
-// over [Manager.UpdateExistsFor]; when that offers nothing, the update
-// queued for the node fails if it cannot be delivered
-// (dropUndeliverableUpdate, C-5). A host's own image source decides itself
-// whether to call the latter.
+// QueryImage implements mattercore.OTAImageSource: checkUpdateAvailable over
+// [Manager.UpdateExistsFor]; when that offers nothing, the update queued for
+// the node fails if it cannot be delivered (dropUndeliverableUpdate, C-5).
+// With a host's own image source the host calls dropUndeliverableUpdate, or
+// does not.
 //
-// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:402-421 at effbe2151
-// (checkUpdateAvailable).
+// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:402-421
+// at effbe2151 (checkUpdateAvailable).
 func (s providerPorts) QueryImage(ctx context.Context, p mattercore.OTAPeer, req provdef.QueryImageRequest) (mattercore.OTAImage, bool, error) {
 	d, ok := s.m.UpdateExistsFor(ctx, peerOf(p), req)
 	if !ok {
@@ -195,8 +195,8 @@ func (s providerPorts) AdmitQuery(_ context.Context, op mattercore.OTAPeer, sess
 	if running != nil {
 		m.attempts.EndAttempt(running)
 	}
-	// The node may have lost its queued update while the transfer was
-	// cancelled (SoftwareUpdateManager.ts:1887-1895 at effbe2151).
+	// Cancelling takes time, in which the node's entry can have been dropped
+	// (SoftwareUpdateManager.ts:1887-1895 at effbe2151).
 	if ad.NodeRestarted && m.indexOfLocked(p) >= 0 {
 		m.startUpSuppress[p] = sessionID
 		m.touchLocked(p)
@@ -254,11 +254,11 @@ func (s providerPorts) OfferUpdate(_ context.Context, a *mattercore.OTAUpdateAtt
 }
 
 // OfferAnswered implements mattercore.OTAUpdateManager: the attempt is
-// answered, ends the node's attempts it replaces, and is linked to the
-// node's queued update when it offers the update's target.
+// answered, ends the node's attempts it replaces, and is linked to the node's
+// queued update if the version offered is that update's.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1763-1780 at effbe2151
-// (offerAnswered).
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1763-1780
+// at effbe2151 (offerAnswered).
 func (s providerPorts) OfferAnswered(_ context.Context, a *mattercore.OTAUpdateAttempt) {
 	m := s.m
 	m.mu.Lock()

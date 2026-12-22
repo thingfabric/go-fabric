@@ -118,10 +118,11 @@ func TestScriptedProviderWithoutHooksIsUnwrapped(t *testing.T) {
 	}
 }
 
-// A scripted status is answered without asking the provider
-// (InProcessControllerAdapter.ts:508-519). A scripted consent alone is laid
-// over the provider's answer (withUserConsent, :768-773); a spent list
-// leaves the answer to the provider.
+// A script with a status is the whole answer, and the provider is not asked
+// (InProcessControllerAdapter.ts:680-698). A scripted consent alone is laid
+// over the provider's answer (withUserConsent,
+// InProcessControllerAdapter.ts:948-953); a spent list leaves the answer to
+// the provider.
 func TestScriptedQueryImage(t *testing.T) {
 	t.Parallel()
 	s := newScriptRig(t)

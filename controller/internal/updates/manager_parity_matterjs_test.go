@@ -155,9 +155,9 @@ func TestManagerCancelledResetsForRetryParity(t *testing.T) {
 	}
 }
 
-// TestManagerStalledAfterApplyDelayParity: an Applying update counts as
-// in progress while the device waits out its apply delay and is given up
-// only past the delay and the progress timeout — OtaTest.ts:2039-2074,
+// TestManagerStalledAfterApplyDelayParity: an Applying update counts as in
+// progress while the device waits out its apply delay and is given up only
+// after that delay plus the progress timeout — OtaTest.ts:2039-2074,
 // queuedUpdates (SoftwareUpdateManager.ts:392-430).
 func TestManagerStalledAfterApplyDelayParity(t *testing.T) {
 	t.Parallel()

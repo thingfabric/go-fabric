@@ -42,10 +42,10 @@ const maxApplyDelay = 24 * time.Hour
 // assertTarget is assertTransferOptions of t's transfer options.
 func assertTarget(t softwareupdate.Target) error {
 	if t.MaxBDXBlockSize != nil && *t.MaxBDXBlockSize == 0 {
-		return fmt.Errorf("%w: maxBdxBlockSize must be a positive integer, got 0", softwareupdate.ErrTransferOptions)
+		return fmt.Errorf("%w: a MaxBDXBlockSize of 0 leaves no room for data", softwareupdate.ErrTransferOptions)
 	}
 	if t.BDXAdditionalMrpDelay != nil && *t.BDXAdditionalMrpDelay < 0 {
-		return fmt.Errorf("%w: bdxAdditionalMrpDelay must be a finite, non-negative duration, got %v", softwareupdate.ErrTransferOptions, *t.BDXAdditionalMrpDelay)
+		return fmt.Errorf("%w: BDXAdditionalMrpDelay is negative (%v)", softwareupdate.ErrTransferOptions, *t.BDXAdditionalMrpDelay)
 	}
 	return nil
 }
@@ -118,10 +118,10 @@ type Config struct {
 	// NodeDeleted left behind until the host calls
 	// [Manager.CheckForUpdates].
 	UpdateCheck softwareupdate.CheckPolicy
-	// DelegateConsentToRequestor offers a node whose QueryImage says it can
-	// obtain the user's consent itself (RequestorCanConsent) the newest
-	// applicable stored image without a consent given to the manager, with
-	// UserConsentNeeded, and accepts its apply (State.delegateConsentToRequestor,
+	// DelegateConsentToRequestor lets a node that can ask its user itself
+	// (RequestorCanConsent in its QueryImage) update without a consent stored
+	// here: it is offered the highest stored version that fits it, with
+	// UserConsentNeeded, and may apply it (State.delegateConsentToRequestor,
 	// SoftwareUpdateManager.ts:2174-2187 at effbe2151, default false). Off,
 	// such a node is offered only a version the manager holds a consent for.
 	DelegateConsentToRequestor bool
@@ -172,8 +172,8 @@ type Config struct {
 	Logger *slog.Logger
 }
 
-// consent is the consent the application gave for a peer, one per peer —
-// UpdateConsent (SoftwareUpdateManager.ts:78-85 at effbe2151).
+// consent is what the application allowed for one peer; a peer has at most one
+// — UpdateConsent (SoftwareUpdateManager.ts:78-85 at effbe2151).
 type consent struct {
 	softwareupdate.Target
 	peer exchange.PeerAddress
@@ -182,9 +182,9 @@ type consent struct {
 	failedAt time.Time
 }
 
-// failedUpdateRetention is how long a failed update keeps its consent and
-// queue entry: meanwhile the node may query and apply the update on its
-// own, but it is not announced again — FAILED_UPDATE_RETENTION
+// failedUpdateRetention is the time a consent and its queue entry outlive the
+// failure of the update: a node that tries again unasked within it is served,
+// but the manager announces nothing to it — FAILED_UPDATE_RETENTION
 // (SoftwareUpdateManager.ts:120-124 at effbe2151).
 const failedUpdateRetention = 24 * time.Hour
 
@@ -193,13 +193,13 @@ const failedUpdateRetention = 24 * time.Hour
 type phaseState uint8
 
 const (
-	// phaseQueued waits for an announcement; resetAt when it was reset.
-	// Not announced while its consent failed.
+	// phaseQueued is an entry to be announced, unless its consent has failed;
+	// resetAt is the time of the reset that put it here, if one did.
 	phaseQueued phaseState = iota
 	// phaseAnnouncing: the announcement runs.
 	phaseAnnouncing
-	// phaseAnnounced: the node was announced and made no answered attempt
-	// since since.
+	// phaseAnnounced: the announcement reached the node at since, and no
+	// attempt of the node was answered yet.
 	phaseAnnounced
 	// phaseProgress: the node follows attempt.
 	phaseProgress
@@ -236,9 +236,9 @@ type updatePhase struct {
 	bdxTransferred *uint64
 }
 
-// underway reports an entry the node was announced for or follows an
-// attempt for; an announcing entry is not underway yet, so its target may
-// still be replaced (isUnderway, SoftwareUpdateManager.ts:126-132 at
+// underway reports an entry whose node has the announcement or an attempt;
+// while the announcement is still being sent it is false, as another version
+// can take the entry then (isUnderway, SoftwareUpdateManager.ts:126-132 at
 // effbe2151).
 func (p *updatePhase) underway() bool {
 	return p.state == phaseAnnounced || p.state == phaseProgress
@@ -341,8 +341,8 @@ type queueEntry struct {
 	peer     exchange.PeerAddress
 	endpoint datatype.EndpointNumber
 	phase    *updatePhase
-	// announcement aborts the announcement still running for the entry,
-	// also after an attempt moved it past announcing.
+	// announcement aborts the entry's announcement; it is kept while that
+	// runs, whatever phase an attempt has given the entry.
 	announcement *announcement
 	// transferStarted is whether [UpdateTransferStarted] was emitted for
 	// the entry's update; a reset leaves it, so a retry of the same update

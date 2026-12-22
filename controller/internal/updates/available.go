@@ -194,7 +194,7 @@ func (m *Manager) loadAvailable() (out []softwareupdate.AvailableUpdate, ok bool
 				slog.Uint64("version", uint64(u.Info.SoftwareVersion)), slog.String("reason", why))
 		}
 		if !m.peerPresent(u.Peer) {
-			drop("no node has the peer address")
+			drop("its node is gone")
 			continue
 		}
 		if st, known := m.basicInformationOf(u.Peer); known {

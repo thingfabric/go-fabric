@@ -22,14 +22,12 @@ type restoredConsent struct {
 	applicable bool
 }
 
-// loadConsents loads the stored consents and judges them by the rules that
-// hold at run time: the consent of a peer no node has, or whose node's
-// vendor or product differ, is dropped (as forgetGone and
-// AddUpdateConsent drop and refuse it); one for a version at or below the
-// one the node runs is dropped (as completeUpdateLocked drops it); a
-// failed one whose 24-hour retention ended is dropped (as
-// expireFailedUpdates drops it). ok is false without a store or when Load
-// failed. Called without m.mu: it reads the registry.
+// loadConsents loads the stored consents and drops those that would not have
+// survived at run time: of a peer without a node, or with a node of another
+// vendor or product (forgetGone, AddUpdateConsent); for a version the node
+// already has or has passed (completeUpdateLocked); of an update that failed,
+// once its 24 hours are over (expireFailedUpdates). ok is false without a
+// store or when Load failed. Called without m.mu: it reads the registry.
 func (m *Manager) loadConsents() (out []restoredConsent, ok bool) {
 	store := m.cfg.Consents
 	if store == nil {

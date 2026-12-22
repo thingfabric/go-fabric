@@ -219,15 +219,16 @@ func TestManagerConsentRemovalEndsTheApplyRightParity(t *testing.T) {
 	})
 }
 
-// TestManagerAdmissionFailsAnAppliedUpdateParity is admission row 2 (C-25):
-// a query without a transfer from a requestor whose answered attempt,
-// linked to its queued update, is Applying, reporting a version below the
-// update's target, fails the update (SoftwareUpdateManager.ts:1848-1862
-// at effbe2151); a stale Applying attempt — past its apply delay and the
-// progress timeout — only ends and resets it (row 0, :1831-1838). Either
+// TestManagerAdmissionFailsAnAppliedUpdateParity is admission row 2 (C-25): a
+// query without a transfer from a requestor whose answered attempt, linked to
+// its queued update, is Applying, reporting a version below the update's
+// target, fails the update (SoftwareUpdateManager.ts:1848-1862 at effbe2151);
+// a stale Applying attempt — past its apply delay and the progress timeout —
+// only ends and resets it (row 0, SoftwareUpdateManager.ts:1831-1838). Either
 // way the admitted query's offer of the target is answered and links the
-// update again: a failed update keeps its consent and entry, and is listed
-// again while the node retries it on its own (:388-391, :2099-2103).
+// update again: the failure took neither the consent nor the entry, and the
+// list shows the update as long as the node goes on by itself
+// (SoftwareUpdateManager.ts:388-391, SoftwareUpdateManager.ts:2099-2103).
 func TestManagerAdmissionFailsAnAppliedUpdateParity(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
