@@ -174,6 +174,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `secure/mattercert`: `Decode` refuses, with `ErrMalformed`, a certificate without its issuer, notBefore, notAfter or subject, or whose basic constraints have no isCA, as matter.js and connectedhomeip do; a missing member was read as its zero value.
 - `cluster/core`: a command that leaves a value as it was no longer counts as a change, as in matter.js: SetRegulatoryConfig, ArmFailSafe and the end of a fail-safe advance GeneralCommissioning's DataVersion only when the Breadcrumb, the regulatory configuration or the terms moved; UpdateFabricLabel with the fabric's own label leaves OperationalCredentials' DataVersion; a scan, a ConnectNetwork, a link report or a rejoin that ends as the one before leaves NetworkCommissioning's DataVersion and reports nothing, and otherwise reports the attributes that moved, not always all four; TimeSynchronization reports TrustedTimeSource, DefaultNTP, TimeZone and DSTOffset only when they differ from what was served or last reported.
 - `closure`, `servicearea`: a command or a host's report reports the attributes it moved and none that kept its value; a repeated MoveTo, Calibrate, Stop, SelectAreas, SetEngaged, ReportError or a set position, area list or progress was reported again, and the closure named OverallTargetState with every OverallCurrentState. ServiceArea's DataVersion follows.
 - `valve`: `Server.MatterTimeChanged` advances the DataVersion only when AutoCloseTime moved.

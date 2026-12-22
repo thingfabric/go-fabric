@@ -59,12 +59,14 @@ func TestDecodePresenceAndBounds(t *testing.T) {
 		"signature absent":            {map[string]writer{"signature": nil}, ErrMalformed},
 		"signature of 63 bytes":       {map[string]writer{"signature": octets(tagSignature, 63)}, ErrMalformed},
 		"issuer empty":                {map[string]writer{"issuer20": nil}, nil},
+		"issuer absent":               {map[string]writer{"issuer": nil}, ErrMalformed},
+		"subject absent":              {map[string]writer{"subject": nil}, ErrMalformed},
 		"subject empty":               {map[string]writer{"subject17": nil, "subject21": nil}, nil},
-		"notBefore absent":            {map[string]writer{"notBefore": nil}, nil},
-		"notAfter absent":             {map[string]writer{"notAfter": nil}, nil},
+		"notBefore absent":            {map[string]writer{"notBefore": nil}, ErrMalformed},
+		"notAfter absent":             {map[string]writer{"notAfter": nil}, ErrMalformed},
 		"notAfter 0":                  {map[string]writer{"notAfter": uints(tagNotAfter, 0)}, nil},
 		"notAfter at notBefore":       {map[string]writer{"notAfter": uints(tagNotAfter, 1)}, ErrMalformed},
-		"isCA absent":                 {map[string]writer{"bc": basic(func(*tlv.Encoder) {})}, nil},
+		"isCA absent":                 {map[string]writer{"bc": basic(func(*tlv.Encoder) {})}, ErrMalformed},
 		"isCA twice": {map[string]writer{"bc": basic(func(e *tlv.Encoder) {
 			e.PutBool(tlv.ContextTag(extBCInnerTagIsCa), true)
 			e.PutBool(tlv.ContextTag(extBCInnerTagIsCa), false)

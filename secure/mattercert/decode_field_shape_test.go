@@ -14,7 +14,7 @@ import (
 // shapeCert encodes a minimal NOC-shaped certificate. Each member is
 // written by a named writer; over replaces a writer (a nil one leaves the
 // member out); the four mandatory extensions are "bc", "ku", "skid" and
-// "akid", and the writers named "subject+" and "ext+" are appended
+// "akid", "issuer" and "subject" the two DN lists whole, and the writers named "subject+" and "ext+" are appended
 // at the end of the subject DN and of the extensions list.
 func shapeCert(t *testing.T, over map[string]func(e *tlv.Encoder)) []byte {
 	t.Helper()
@@ -59,16 +59,24 @@ func shapeCert(t *testing.T, over map[string]func(e *tlv.Encoder)) []byte {
 	e.StartStruct(tlv.AnonymousTag())
 	w("serial", e)
 	w("sigAlgo", e)
-	e.StartList(tlv.ContextTag(tagIssuer))
-	w("issuer20", e)
-	_ = e.EndContainer()
+	if f, ok := over["issuer"]; !ok {
+		e.StartList(tlv.ContextTag(tagIssuer))
+		w("issuer20", e)
+		_ = e.EndContainer()
+	} else if f != nil {
+		f(e)
+	}
 	w("notBefore", e)
 	w("notAfter", e)
-	e.StartList(tlv.ContextTag(tagSubject))
-	w("subject17", e)
-	w("subject21", e)
-	w("subject+", e)
-	_ = e.EndContainer()
+	if f, ok := over["subject"]; !ok {
+		e.StartList(tlv.ContextTag(tagSubject))
+		w("subject17", e)
+		w("subject21", e)
+		w("subject+", e)
+		_ = e.EndContainer()
+	} else if f != nil {
+		f(e)
+	}
 	w("pubAlgo", e)
 	w("curve", e)
 	w("pub", e)

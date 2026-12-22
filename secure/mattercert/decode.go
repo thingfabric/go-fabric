@@ -288,6 +288,7 @@ func Decode(raw []byte) (*Certificate, error) {
 		return nil, fmt.Errorf("%w: top element must be Structure (got %d)", ErrMalformed, top.Type)
 	}
 
+	seen := map[uint32]bool{}
 	for {
 		el, err := d.Next()
 		if err != nil {
@@ -301,6 +302,21 @@ func Decode(raw []byte) (*Certificate, error) {
 		}
 		if err := assignField(cert, el, d); err != nil {
 			return nil, err
+		}
+		seen[el.Tag.Number] = true
+	}
+	// The members whose zero value is a value of its own: absent, each would
+	// pass for one the issuer wrote. validateMandatory sees the others, and
+	// serves DER, which has these by its form. matter.js refuses a missing
+	// member (packages/types/src/tlv/TlvObject.ts:253-262 at effbe2151),
+	// connectedhomeip too (src/credentials/CHIPCertToX509.cpp:63, :68, :522,
+	// :529 at 043d5633).
+	for _, m := range []struct {
+		tag  uint8
+		name string
+	}{{tagIssuer, "issuer"}, {tagNotBefore, "notBefore"}, {tagNotAfter, "notAfter"}, {tagSubject, "subject"}} {
+		if !seen[uint32(m.tag)] {
+			return nil, fmt.Errorf("%w: the %s is missing", ErrMalformed, m.name)
 		}
 	}
 
@@ -765,12 +781,16 @@ func decodeExtension(d *tlv.Decoder, el tlv.Element, tag uint8, ext *Certificate
 // the basic-constraints extension.
 func decodeBasicConstraints(d *tlv.Decoder, ext *CertificateExtensions) error {
 	ext.HasBasicConstraints = true
+	seenIsCA := false
 	for {
 		el, err := d.Next()
 		if err != nil {
 			return fmt.Errorf("%w: bc child: %w", ErrTruncated, err)
 		}
 		if el.IsEndContainer {
+			if !seenIsCA { // written even when false (operational.ts:41 at effbe2151)
+				return fmt.Errorf("%w: basic-constraints: isCA is missing", ErrMalformed)
+			}
 			return nil
 		}
 		if el.Tag.Kind != tlv.TagKindContext {
@@ -782,7 +802,7 @@ func decodeBasicConstraints(d *tlv.Decoder, ext *CertificateExtensions) error {
 			if el.Type != tlv.TypeBoolTrue && el.Type != tlv.TypeBoolFalse {
 				return fmt.Errorf("%w: basic-constraints: isCA: TLV type 0x%02X, want a boolean", ErrMalformed, uint8(el.Type))
 			}
-			ext.BasicConstraintsIsCA = el.Type == tlv.TypeBoolTrue
+			ext.BasicConstraintsIsCA, seenIsCA = el.Type == tlv.TypeBoolTrue, true
 		case extBCInnerTagPathLen:
 			// pathLen is TlvUInt8 (operational.ts:42 at effbe2151): a wider
 			// value is refused, not cut to its low byte.
