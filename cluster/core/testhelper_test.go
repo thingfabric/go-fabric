@@ -12,6 +12,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
@@ -873,7 +874,7 @@ func commissionTestFabric(ctx context.Context, t *testing.T, oc *core.Operationa
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
 	}
-	nr, ok := resp.(core.NOCResponse)
+	nr, ok := nocAnswerOf(resp)
 	if !ok {
 		t.Fatalf("AddNOC response type = %T, want core.NOCResponse", resp)
 	}
@@ -920,4 +921,45 @@ func commitForTest(t *testing.T, oc *core.OperationalCredentials) {
 			t.Fatalf("commit: %v", err)
 		}
 	})
+}
+
+// nocResult is a NOCResponse as the tests compare it: an absent fabric is 0,
+// an absent text "".
+type nocResult struct {
+	StatusCode  opcredsdef.NodeOperationalCertStatusEnum
+	FabricIndex datatype.FabricIndex
+	DebugText   string
+}
+
+// nocAnswerOf reads a command's response as a NOCResponse.
+func nocAnswerOf(resp any) (nocResult, bool) {
+	r, ok := resp.(opcredsdef.NocResponse)
+	if !ok {
+		return nocResult{}, false
+	}
+	out := nocResult{StatusCode: r.StatusCode}
+	if r.FabricIndex != nil {
+		out.FabricIndex = *r.FabricIndex
+	}
+	if r.DebugText != nil {
+		out.DebugText = *r.DebugText
+	}
+	return out, true
+}
+
+// nocAnswer is nocAnswerOf for a response that is one.
+func nocAnswer(resp any) nocResult {
+	r, ok := nocAnswerOf(resp)
+	if !ok {
+		panic(fmt.Sprintf("the command answered %T, no NOCResponse", resp))
+	}
+	return r
+}
+
+// octetsOf is an optional octet string, nil when absent.
+func octetsOf(p *[]byte) []byte {
+	if p == nil {
+		return nil
+	}
+	return *p
 }

@@ -134,8 +134,9 @@ cluster/core/commissioner_control.go	connectedhomeip	src/app/clusters/commission
 cluster/core/commissioner_control.go	connectedhomeip	src/app/clusters/commissioner-control-server/Delegate.h	30-38	portion	the statements of the lines
 cluster/core/commissioner_control.go	connectedhomeip	src/controller/SetUpCodePairer.cpp	700-717	mirrors behaviour	the order and the outcomes of the steps
 cluster/core/descriptor.go	matter.js	packages/node/src/behaviors/descriptor/DescriptorServer.ts	91-111, 113-146	portion	the statements of the lines
-cluster/core/general_commissioning.go	matter.js	packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts	82-88, 219-246	portion	the statements of the lines
-cluster/core/general_commissioning.go	matter.js	packages/protocol/src/common/FailsafeTimer.ts	53-57	mirrors behaviour	the order and the outcomes of the steps
+cluster/core/failsafe.go	matter.js	packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts	82-88	portion	the statements of the lines
+cluster/core/failsafe.go	matter.js	packages/protocol/src/common/FailsafeTimer.ts	53-57	mirrors behaviour	the order and the outcomes of the steps
+cluster/core/general_commissioning.go	matter.js	packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts	219-246	portion	the statements of the lines
 cluster/core/general_commissioning_tc.go	connectedhomeip	src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp	198-232, 476-510	mirrors behaviour	the order and the outcomes of the steps
 cluster/core/general_commissioning_tc.go	connectedhomeip	src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp	617-675	portion	the statements of the lines
 cluster/core/general_commissioning_tc.go	connectedhomeip	src/app/server/DefaultTermsAndConditionsProvider.cpp	153-165	portion	the statements of the lines
@@ -144,9 +145,9 @@ cluster/core/group_key_management.go	matter.js	packages/node/src/behaviors/group
 cluster/core/groupcast.go	matter.js	packages/node/src/behaviors/groupcast/GroupcastServer.ts	226-241, 243-343, 345-373, 378-419, 421-440, 442-453, 455-476, 508-571, 809-824, 847-853	portion	the statements of the lines
 cluster/core/groups.go	matter.js	packages/node/src/behaviors/groups/GroupsServer.ts	94-126, 128-149, 151-176, 178-202, 204-217, 219-231	portion	the statements of the lines
 cluster/core/identify.go	matter.js	packages/node/src/behaviors/identify/IdentifyServer.ts	118-123, 134-138, 149-180, 187-191	portion	the statements of the lines
-cluster/core/network_commissioning_thread.go	connectedhomeip	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp	603-632, 997-1019	portion	the statements of the lines
+cluster/core/network_commissioning_core.go	connectedhomeip	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp	143-153, 603-632, 848-906, 997-1019	portion	the statements of the lines
 cluster/core/network_commissioning_thread.go	connectedhomeip	src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp	112-154, 156-176, 178-191, 193-203, 205-250, 284-299, 301-315	portion	the statements of the lines
-cluster/core/network_commissioning_wifi.go	connectedhomeip	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp	82-89, 143-153, 318-346, 380-446, 411-431, 609-630, 848-906, 949-964	portion	the statements of the lines
+cluster/core/network_commissioning_wifi.go	connectedhomeip	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp	82-89, 318-346, 380-446, 411-431, 949-964	portion	the statements of the lines
 cluster/core/network_commissioning_wifi.go	connectedhomeip	src/platform/Linux/NetworkCommissioningWiFiDriver.cpp	223-230	mirrors behaviour	the order and the outcomes of the steps
 cluster/core/time_synchronization_client.go	connectedhomeip	src/app/clusters/time-synchronization-server/DefaultTimeSyncDelegate.cpp	42-58	mirrors behaviour	the order and the outcomes of the steps
 cluster/core/time_synchronization_client.go	connectedhomeip	src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp	401-428, 436-493, 527-541, 543-556	portion	the statements of the lines

@@ -39,9 +39,9 @@ func TestWiFiNetworkCommissioningBreadcrumbOutsideTheLock(t *testing.T) {
 		w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrNetworks)
 	}
 	var err error
-	w, err = NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: &simDriver{}, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, SetBreadcrumb: readsBack,
-	})
+	w, err = newAttachedWiFi(WiFiNetworkCommissioningConfig{
+		Driver: &simDriver{},
+	}, func() (datatype.FabricIndex, bool) { return 0, true }, readsBack)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,12 +94,11 @@ func TestWiFiNetworkCommissioningConnectAfterExpiryIsDropped(t *testing.T) {
 	armed := true
 	var crumbs []uint64
 	d := &stallingWiFiDriver{entered: make(chan struct{}), release: make(chan struct{})}
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed },
-		SetBreadcrumb: func(v uint64) { crumbs = append(crumbs, v) },
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
+		Driver: d,
 		// A held clock: the rejoin the expiry arms stays armed.
 		Clock: clocktest.New(time.Unix(0, 0)),
-	})
+	}, func() (datatype.FabricIndex, bool) { return 0, armed }, func(v uint64) { crumbs = append(crumbs, v) })
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -84,7 +84,7 @@ type FailSafeControl struct {
 // failSafeOperator is what the control operates on: the fail-safe of a
 // [GeneralCommissioning] server.
 type failSafeOperator interface {
-	armFailSafeFor(ctx context.Context, seconds uint32, fabricIndex datatype.FabricIndex, forSession bool, paseSession datatype.SessionID) error
+	armFailSafeFor(ctx context.Context, seconds uint32, fabricIndex datatype.FabricIndex) error
 	armOnPaseSession(ctx context.Context, sessionID datatype.SessionID) error
 	expireFailSafe(ctx context.Context)
 	expireFailSafeArmedOverPASE(ctx context.Context)
@@ -145,15 +145,16 @@ func (c *FailSafeControl) SetCurrentFabric(idx datatype.FabricIndex) {
 }
 
 // ArmFailSafeFor arms the fail-safe for seconds on behalf of fabricIndex
-// (0: a PASE session), outside any ArmFailSafe command; seconds 0 disarms
-// it without its rollback. A fail-safe armed for another fabric is
-// refused with an error and left as it is; the Breadcrumb is kept. Opening
-// a commissioning window no longer calls it (owner decision 47).
+// (0: a PASE session), outside any ArmFailSafe command, or extends the one
+// that fabric holds; the Breadcrumb is kept. An error leaves the fail-safe
+// as it was: for seconds 0, which is no length — [FailSafeControl.ExpireFailSafe]
+// ends a fail-safe —, for one armed for another fabric, and once the server
+// is closed.
 func (c *FailSafeControl) ArmFailSafeFor(ctx context.Context, seconds uint32, fabricIndex datatype.FabricIndex) error {
 	if c.g == nil {
 		return errNoServer
 	}
-	return c.g.armFailSafeFor(ctx, seconds, fabricIndex, false, 0)
+	return c.g.armFailSafeFor(ctx, seconds, fabricIndex)
 }
 
 // ArmOnPaseSession arms the fail-safe for 60 s when the bridge receives

@@ -20,6 +20,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 
@@ -211,11 +213,11 @@ func fabricsOfList(t *testing.T, v any) []uint8 {
 		for _, e := range x {
 			out = append(out, uint8(e.FabricIndex))
 		}
-	case []mattercore.FabricDescriptorStruct:
+	case []opcredsdef.FabricDescriptorStruct:
 		for _, e := range x {
 			out = append(out, uint8(e.FabricIndex))
 		}
-	case []mattercore.NOCStruct:
+	case []opcredsdef.NOCStruct:
 		for _, e := range x {
 			out = append(out, uint8(e.FabricIndex))
 		}

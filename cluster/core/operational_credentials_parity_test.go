@@ -313,7 +313,7 @@ func TestParityFabricManager_OpcredsRemoveFabricHookFires(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MatterInvoke RemoveFabric: %v", err)
 	}
-	nocResp := resp.(core.NOCResponse)
+	nocResp := nocAnswer(resp)
 	if nocResp.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("RemoveFabric status=%d, want OK", nocResp.StatusCode)
 	}
@@ -336,7 +336,7 @@ func TestParityFabricManager_OpcredsRemoveFabricMissReturnsInvalidFabricIndex(t 
 	if err != nil {
 		t.Fatalf("MatterInvoke RemoveFabric: %v", err)
 	}
-	nocResp := resp.(core.NOCResponse)
+	nocResp := nocAnswer(resp)
 	if nocResp.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidFabricIndex {
 		t.Errorf("StatusCode=%d, want NodeOperationalCertStatusInvalidFabricIndex (%d)", nocResp.StatusCode, opcredsdef.NodeOperationalCertStatusInvalidFabricIndex)
 	}
@@ -555,7 +555,7 @@ func TestParityOpcreds_AddNOCReservedAdminVendorIDIsInvalidCommand(t *testing.T)
 			t.Fatalf("VID 0x%04X: AddNOC error %v, want the guard passed", vid, invokeErr)
 		}
 		// No trusted root: the next guard, addNoc's first in-band check.
-		if nr := resp.(core.NOCResponse); nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
+		if nr := nocAnswer(resp); nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
 			t.Errorf("VID 0x%04X: StatusCode = %d, want InvalidNOC (the next guard)", vid, nr.StatusCode)
 		}
 	}
@@ -597,7 +597,7 @@ func TestParityOpcreds_NonOperationalNOCNodeIDIsInvalidNodeOpID(t *testing.T) {
 		if err != nil {
 			t.Fatalf("node 0x%016X: AddNOC: %v", nodeID, err)
 		}
-		if nr := resp.(core.NOCResponse); nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNodeOpId {
+		if nr := nocAnswer(resp); nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNodeOpId {
 			t.Errorf("node 0x%016X: AddNOC StatusCode = %d (%s), want InvalidNodeOpId (%d)",
 				nodeID, nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusInvalidNodeOpId)
 		}
@@ -615,7 +615,7 @@ func TestParityOpcreds_NonOperationalNOCNodeIDIsInvalidNodeOpID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
-	if nr := resp.(core.NOCResponse); nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNodeOpId {
+	if nr := nocAnswer(resp); nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNodeOpId {
 		t.Errorf("UpdateNOC StatusCode = %d (%s), want InvalidNodeOpId (%d)",
 			nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusInvalidNodeOpId)
 	}
@@ -713,7 +713,7 @@ func TestParityOpcreds_UpdateNOCFailSafeFabricAndRoot(t *testing.T) {
 		if err != nil {
 			t.Fatalf("UpdateNOC: %v", err)
 		}
-		if nr, ok := resp.(core.NOCResponse); !ok || nr.StatusCode != opcredsdef.NodeOperationalCertStatusMissingCsr {
+		if nr, ok := nocAnswerOf(resp); !ok || nr.StatusCode != opcredsdef.NodeOperationalCertStatusMissingCsr {
 			t.Errorf("UpdateNOC after AddTrustedRootCertificate = %+v, want MissingCsr", resp)
 		}
 	})
@@ -797,7 +797,7 @@ func TestParityOpcreds_UpdateFabricLabelConflictsOnTheEmptyLabel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateFabricLabel(\"\"): %v", err)
 	}
-	if got := resp.(core.NOCResponse).StatusCode; got != opcredsdef.NodeOperationalCertStatusLabelConflict {
+	if got := nocAnswer(resp).StatusCode; got != opcredsdef.NodeOperationalCertStatusLabelConflict {
 		t.Fatalf("UpdateFabricLabel(\"\") while fabric 1 holds \"\": StatusCode %d, want LabelConflict (%d)", got, opcredsdef.NodeOperationalCertStatusLabelConflict)
 	}
 	if rec, _ := s.GetFabric(ctx, idx2); rec.Label != "two" {
@@ -851,7 +851,7 @@ func TestParityOpcreds_CSRRequestKeepsTheFailSafeKeyPair(t *testing.T) {
 func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
-	addNOC := func(t *testing.T, oc *core.OperationalCredentials, noc []byte, subject uint64) core.NOCResponse {
+	addNOC := func(t *testing.T, oc *core.OperationalCredentials, noc []byte, subject uint64) nocResult {
 		t.Helper()
 		resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{
 			NocValue: noc, IpkValue: make([]byte, 16), CaseAdminSubject: subject, AdminVendorId: 0xFFF1,
@@ -859,7 +859,7 @@ func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 		if err != nil {
 			t.Fatalf("AddNOC: IM error %v, want an in-band NOCResponse", err)
 		}
-		return resp.(core.NOCResponse)
+		return nocAnswer(resp)
 	}
 	addRoot := func(t *testing.T, oc *core.OperationalCredentials) *ecdsa.PrivateKey {
 		t.Helper()
@@ -897,7 +897,7 @@ func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 		if err != nil {
 			t.Fatalf("AddNOC after a CSR for UpdateNOC, no root: IM error %v, want NOCResponse InvalidNOC", err)
 		}
-		if got := resp.(core.NOCResponse); got.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
+		if got := nocAnswer(resp); got.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
 			t.Fatalf("AddNOC after a CSR for UpdateNOC, no root: StatusCode %d (%s), want InvalidNOC", got.StatusCode, got.DebugText)
 		}
 	})
@@ -1058,7 +1058,7 @@ func TestParityOpcreds_UpdateNOCChecksInMatterJSOrder(t *testing.T) {
 			if err != nil {
 				t.Fatalf("UpdateNOC: IM error %v, want an in-band NOCResponse", err)
 			}
-			if got := resp.(core.NOCResponse); got.StatusCode != c.want {
+			if got := nocAnswer(resp); got.StatusCode != c.want {
 				t.Fatalf("UpdateNOC: StatusCode %d (%s), want %d", got.StatusCode, got.DebugText, c.want)
 			}
 		})

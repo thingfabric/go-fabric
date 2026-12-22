@@ -280,7 +280,7 @@ func (r *rowRig) armOver(ctx context.Context, t *testing.T, idx datatype.FabricI
 
 // updateNOC runs CSRRequest(IsForUpdateNOC) and UpdateNOC over CASE of
 // fabric idx in the armed fail-safe, with a NOC for nodeID.
-func (r *rowRig) updateNOC(ctx context.Context, t *testing.T, idx datatype.FabricIndex, rootPriv *ecdsa.PrivateKey, nodeID datatype.NodeID) core.NOCResponse {
+func (r *rowRig) updateNOC(ctx context.Context, t *testing.T, idx datatype.FabricIndex, rootPriv *ecdsa.PrivateKey, nodeID datatype.NodeID) nocResult {
 	t.Helper()
 	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 	pub := issueCSRPendingPubKey(fabCtx, t, r.oc, true)
@@ -289,7 +289,7 @@ func (r *rowRig) updateNOC(ctx context.Context, t *testing.T, idx datatype.Fabri
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
-	return resp.(core.NOCResponse)
+	return nocAnswer(resp)
 }
 
 // restartRow is the node coming back up on what the store holds.
@@ -376,7 +376,7 @@ func TestRow_RemovingAnotherFabricKeepsThePendingCSR(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
 	}
-	if nr := resp.(core.NOCResponse); nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+	if nr := nocAnswer(resp); nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC after an unrelated fabric's removal: %+v, want OK", nr)
 	}
 }
@@ -444,7 +444,7 @@ func TestRow_FailedAddNOCIsRolledBackByTheFailSafe(t *testing.T) {
 				IpkValue: make([]byte, 16), CaseAdminSubject: 0xABCD, AdminVendorId: 0x1234,
 			}
 			st.setFault(failOn("ReplaceACL", "RemoveFabric", "RollbackFabric"))
-			if resp, err := r.oc.MatterInvoke(ctx, 0x06, first); err != nil || resp.(core.NOCResponse).StatusCode == opcredsdef.NodeOperationalCertStatusOk {
+			if resp, err := r.oc.MatterInvoke(ctx, 0x06, first); err != nil || nocAnswer(resp).StatusCode == opcredsdef.NodeOperationalCertStatusOk {
 				t.Fatalf("the first AddNOC over a failing ACL write: %+v, %v; want a failure", resp, err)
 			}
 			st.setFault(nil)
@@ -453,11 +453,11 @@ func TestRow_FailedAddNOCIsRolledBackByTheFailSafe(t *testing.T) {
 			second := first
 			second.NocValue = buildCoreSignedCertForPubKey(t, pub, false, rootPriv, testDefaultFabricID+1, testDefaultNodeID)
 			resp, err := r.oc.MatterInvoke(ctx, 0x06, second)
-			if err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+			if err != nil || nocAnswer(resp).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 				t.Fatalf("the second AddNOC: %+v, %v; want OK", resp, err)
 			}
 			// The fail-safe now belongs to the second fabric (§11.18.6.8).
-			r.armOver(ctx, t, resp.(core.NOCResponse).FabricIndex, 0)
+			r.armOver(ctx, t, nocAnswer(resp).FabricIndex, 0)
 			if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 0 {
 				t.Fatalf("%d fabric(s) survived the fail-safe's end: %+v", len(fabrics), fabrics)
 			}
@@ -491,8 +491,8 @@ func TestRow_UpdateNOCKeepsTheVIDDataOnAReadError(t *testing.T) {
 	st.setFault(nil)
 	r.armOver(ctx, t, idx, 0)
 	v, _ := r.oc.MatterRead(fabCtx, 0x0001)
-	fabrics, _ := v.([]core.FabricDescriptorStruct)
-	if len(fabrics) != 1 || !bytes.Equal(fabrics[0].VidVerificationStatement, statement) {
+	fabrics, _ := v.([]opcredsdef.FabricDescriptorStruct)
+	if len(fabrics) != 1 || !bytes.Equal(octetsOf(fabrics[0].VidVerificationStatement), statement) {
 		t.Fatalf("Fabrics after the rolled-back UpdateNOC = %+v; want the VID statement kept", fabrics)
 	}
 }
@@ -555,7 +555,7 @@ func TestRow_AddNOCFailsWhenTheFabricListCannotBeRead(t *testing.T) {
 	st.setFault(failOn("ListFabrics"))
 	resp, err := oc.MatterInvoke(ctx, 0x06, req)
 	st.setFault(nil)
-	if err == nil && resp.(core.NOCResponse).StatusCode == opcredsdef.NodeOperationalCertStatusOk {
+	if err == nil && nocAnswer(resp).StatusCode == opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC with an unreadable fabric list answered OK: %+v", resp)
 	}
 	if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 1 {
