@@ -5,6 +5,7 @@ package fileheader
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -38,14 +39,18 @@ type uncheckedRow struct {
 }
 
 // matches reports whether name is the pattern itself, stands below it when
-// it ends in "/", or matches it with its base name. A pattern of the last
-// kind with a directory ("notes/*.md") holds at any depth below it.
+// it ends in "/", or, for a pattern with a "*", matches it with its base
+// name, at any depth below its directory. A name without a "/" is the file
+// at the root. A .go file is matched by none: it is always checked.
 func (r *uncheckedRow) matches(name string) bool {
+	if strings.HasSuffix(name, ".go") {
+		return false
+	}
 	if strings.HasSuffix(r.pattern, "/") {
 		return strings.HasPrefix(name, r.pattern)
 	}
 	dir, base := path.Split(r.pattern)
-	if dir != "" && !strings.Contains(base, "*") {
+	if !strings.Contains(base, "*") {
 		return name == r.pattern
 	}
 	ok, err := path.Match(base, path.Base(name))
@@ -67,8 +72,8 @@ func ParseUnchecked(text string, check Check) (*Unchecked, error) {
 		if len(cols) != 3 || cols[0] == "" || strings.TrimSpace(cols[2]) == "" {
 			return nil, fmt.Errorf("%s:%d: want pattern, checks and reason, separated by tabs", UncheckedFile, i+1)
 		}
-		if _, err := path.Match(cols[0], ""); err != nil {
-			return nil, fmt.Errorf("%s:%d: %w", UncheckedFile, i+1, err)
+		if ok, err := path.Match(path.Base(cols[0]), "x.go"); err != nil || ok || strings.HasSuffix(cols[0], ".go") {
+			return nil, fmt.Errorf("%s:%d: %q is no pattern, or matches .go files, which are always checked", UncheckedFile, i+1, cols[0])
 		}
 		for _, c := range strings.Split(cols[1], ",") {
 			switch Check(c) {
@@ -114,58 +119,77 @@ func (u *Unchecked) Unused() []string {
 	return out
 }
 
-// Coverage counts the tracked files by what became of them.
+// Coverage records what became of each tracked file.
 type Coverage struct {
-	Total    int
-	outcomes []string
-	counts   map[string]int
+	tracked  []string
+	outcomes map[string]string
+	twice    []string
 }
 
-// Count records the outcome of one file.
-func (c *Coverage) Count(outcome string) {
-	if c.counts == nil {
-		c.counts = map[string]int{}
-	}
-	c.counts[outcome]++
-	if !slices.Contains(c.outcomes, outcome) {
-		c.outcomes = append(c.outcomes, outcome)
-	}
+// NewCoverage is the coverage of the tracked files, all without an outcome.
+func NewCoverage(tracked []string) *Coverage {
+	return &Coverage{tracked: tracked, outcomes: map[string]string{}}
 }
 
-// Problem says that the outcomes do not add up to the total, "" when they
-// do.
+// Set records the outcome of the file called name.
+func (c *Coverage) Set(name, outcome string) {
+	if _, ok := c.outcomes[name]; ok {
+		c.twice = append(c.twice, name)
+	}
+	c.outcomes[name] = outcome
+}
+
+// Problem names the tracked files without an outcome, and those that got
+// one twice or are not tracked; "" for none.
 func (c *Coverage) Problem() string {
-	n := 0
-	for _, k := range c.counts {
-		n += k
+	var without []string
+	for _, name := range c.tracked {
+		if _, ok := c.outcomes[name]; !ok {
+			without = append(without, name)
+		}
 	}
-	if n != c.Total || c.Total == 0 {
-		return fmt.Sprintf("%d files have an outcome, %d are tracked", n, c.Total)
+	if len(without) == 0 && len(c.twice) == 0 && len(c.outcomes) == len(c.tracked) && len(c.tracked) > 0 {
+		return ""
 	}
-	return ""
+	return fmt.Sprintf("%d files are tracked, %d have an outcome; without: %q, twice: %q", len(c.tracked), len(c.outcomes), without, c.twice)
 }
 
 // String lists the counts.
 func (c *Coverage) String() string {
-	slices.Sort(c.outcomes)
-	parts := make([]string, len(c.outcomes))
-	for i, o := range c.outcomes {
-		parts[i] = fmt.Sprintf("%d %s", c.counts[o], o)
+	counts := map[string]int{}
+	for _, o := range c.outcomes {
+		counts[o]++
 	}
-	return fmt.Sprintf("%d tracked files: %s", c.Total, strings.Join(parts, ", "))
+	parts := make([]string, 0, len(counts))
+	for _, o := range slices.Sorted(maps.Keys(counts)) {
+		parts = append(parts, fmt.Sprintf("%d %s", counts[o], o))
+	}
+	return fmt.Sprintf("%d tracked files: %s", len(c.tracked), strings.Join(parts, ", "))
 }
 
 // Tracked are the files git tracks below root, whatever their type.
 func Tracked(root string) ([]string, error) {
-	out, err := exec.Command("git", "-C", root, "ls-files", "-z").Output() //nolint:gosec,noctx // G204: a fixed command on the caller's checkout
+	names, err := listFiles(root)
+	if err == nil && len(names) == 0 {
+		return nil, fmt.Errorf("git tracks no file below %s", root)
+	}
+	return names, err
+}
+
+// untrackedGo are the .go files below root git neither tracks nor ignores.
+func untrackedGo(root string) ([]string, error) {
+	return listFiles(root, "--others", "--exclude-standard", "--", "*.go")
+}
+
+func listFiles(root string, args ...string) ([]string, error) {
+	out, err := exec.Command("git", append([]string{"-C", root, "ls-files", "-z"}, args...)...).Output() //nolint:gosec,noctx // G204: fixed arguments on the caller's checkout
 	if err != nil {
 		return nil, fmt.Errorf("git ls-files: %w", err)
 	}
-	names := strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
-	if len(names) == 1 && names[0] == "" {
-		return nil, fmt.Errorf("git tracks no file below %s", root)
+	if len(out) == 0 {
+		return nil, nil
 	}
-	return names, nil
+	return strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00"), nil
 }
 
 // readable reports whether name is a regular file of the working tree: a
@@ -206,14 +230,22 @@ func CheckHeaders(root string) (*Coverage, []string, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	cov := &Coverage{Total: len(names)}
+	cov := NewCoverage(names)
 	var wrong []string
 	for _, name := range names {
 		outcome, problem := tree.checkHeader(name, unchecked)
 		if problem != "" {
 			wrong = append(wrong, name+": "+problem)
 		}
-		cov.Count(outcome)
+		cov.Set(name, outcome)
+	}
+	wrong = append(wrong, tree.decided.unused()...)
+	untracked, err := untrackedGo(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, name := range untracked {
+		wrong = append(wrong, name+": an untracked .go file, which no check reads: add or remove it")
 	}
 	for _, p := range unchecked.Unused() {
 		wrong = append(wrong, fmt.Sprintf("%s: the header row %s leaves out no file", UncheckedFile, p))

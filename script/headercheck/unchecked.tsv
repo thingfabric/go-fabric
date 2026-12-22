@@ -11,10 +11,20 @@ AUTHORS	header,overlap	the list the header names
 LICENSE	header,overlap	the licence text, verbatim
 LICENSE-*.txt	header,overlap	a third party's licence text, verbatim
 NOTICE	header,overlap	the notice itself
+ble/bluez/LICENSE	header,overlap	the licence text, verbatim
+ble/bluez/NOTICE	header,overlap	the notice itself
+ble/bluez/go.mod	header,overlap	written by the go command
+ble/bluez/go.sum	header,overlap	written by the go command
+ble/esphome/LICENSE	header,overlap	the licence text, verbatim
+ble/esphome/NOTICE	header,overlap	the notice itself
+ble/esphome/go.mod	header,overlap	written by the go command
+ble/esphome/go.sum	header,overlap	written by the go command
 controller/dcl/snapshot/data/SOURCE	header,overlap	the record of a download
 docs/requirements.in	header,overlap	a list of packages
 docs/requirements.txt	header,overlap	a list of packages, written by pip-compile
 endpoint/testdata/stored_acl_decisions_713.golden	header,overlap	test data: the decisions a test compares with
+examples/ble-wifi-light/go.mod	header,overlap	written by the go command
+examples/ble-wifi-light/go.sum	header,overlap	written by the go command
 go.mod	header,overlap	written by the go command
 go.sum	header,overlap	written by the go command
 internal/chiptool/long-exercised-paths.txt	header,overlap	a list of paths a test reads
@@ -38,14 +48,20 @@ notes/parity/matter/	header	fixture generators without a header line, which run 
 notes/reads/2026-12-21-gkm-max64-probe.js	header	a probe kept with a dated read; its comments are measured
 script/aheadcheck/caught-up.txt	header,overlap	a list a check reads
 script/citecheck/testdata/sample.go.txt	header	a test fixture whose line numbers a test states; its comments are measured
-script/extract-from-matter-js.ts	header	a script without a header line, which copies three rules of matter.js by hand and cites each; its comments are measured
 script/extract-levels-from-matter-js.ts	header	a script without a header line; its comments are measured
 script/headercheck/carried.tsv	header,overlap	a list of paths
 script/headercheck/chip.tsv	header,overlap	a list of paths
+script/headercheck/decided.tsv	header,overlap	a list of paths and hashes
 script/headercheck/exempt.tsv	header,overlap	a list of paths
 script/headercheck/notices.tsv	header,overlap	a list of paths and notices
 script/headercheck/unchecked.tsv	header,overlap	this list
+script/reachability/testdata/edges/go.mod	header,overlap	the module file of a test fixture
+script/reachability/testdata/fixture/go.mod	header,overlap	the module file of a test fixture
 script/requiredchecks/required.txt	header,overlap	a list of job names
 secure/mattercert/testdata/fuzz/	header,overlap	fuzz corpus: input bytes
 secure/setup/testdata/fuzz/	header,overlap	fuzz corpus: input bytes
 tlv/testdata/fuzz/	header,overlap	fuzz corpus: input bytes
+wifi/wpasupplicant/LICENSE	header,overlap	the licence text, verbatim
+wifi/wpasupplicant/NOTICE	header,overlap	the notice itself
+wifi/wpasupplicant/go.mod	header,overlap	written by the go command
+wifi/wpasupplicant/go.sum	header,overlap	written by the go command

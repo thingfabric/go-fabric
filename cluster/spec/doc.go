@@ -25,8 +25,8 @@
 //   - [Cluster] and its parts: ids, typed enum / bitmap / struct metadata,
 //     the conformance of every element as matter.js's AST, access, quality
 //     and constraint.
-//   - [Conformance.Applicability]: matter.js's computeApplicability
-//     (packages/model/src/aspects/Conformance.ts), ported; [CheckFeatures]
+//   - [Conformance.Applicability]: a port of matter.js
+//     packages/model/src/aspects/Conformance.ts (computeApplicability); [CheckFeatures]
 //     and [Context] judge a feature selection against it.
 //   - The TLV codecs generated structs are built from ([Node], the Put* and
 //     Decode* helpers, [Nullable]), the JSON form ([EncodeJSON]) and the

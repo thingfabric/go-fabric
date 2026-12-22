@@ -1033,7 +1033,7 @@ var chipFamilies = []family{
 	{
 		name: "PWRTL", deviceType: dtElectricalSensor,
 		exclude: map[string]gap{
-			"2.2": {classNotSupported, "TC-PWRTL-2.2 needs PowerTopology's ElectricalCircuit feature (has_feature(kElectricalCircuit), TC_PWRTL_2_2.py:76 at 6170af84), which the model at the matter.js pin does not define (parity/schema.json PowerTopology: NODE, TREE, SET, DYPF); the case skips itself (matter.js test/core/PWRTL.test.ts:13-14 leaves out only PWRTL/2.2/run2, for another reason: it targets an all-devices-app device type that matter.js does not implement)", true},
+			"2.2": {classNotSupported, "TC-PWRTL-2.2 needs PowerTopology's ElectricalCircuit feature (has_feature(kElectricalCircuit), TC_PWRTL_2_2.py:76 at 6170af84), which the model at the matter.js pin does not define (parity/schema.json PowerTopology: NODE, TREE, SET, DYPF); the case skips itself (matter.js test/core/PWRTL.test.ts:13-14 leaves out only PWRTL/2.2/run2, for another reason: matter.js lacks the device type that run commissions)", true},
 		},
 	},
 	// EGC: ElectricalGridConditions on the energy tariff

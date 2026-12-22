@@ -17,12 +17,12 @@ type Block struct {
 	// Line is the block's first line, from 1.
 	Line int
 	// Text is the block as one line: the comment markers dropped, the line
-	// wraps joined, a path broken after a '/' rejoined. The two header
-	// lines are left out, so no reading of a file depends on the line that
-	// is decided from it.
+	// wraps joined, a path broken after a '/' rejoined.
 	Text string
 	// PackageDoc is set for the comment of a Go file's package clause.
 	PackageDoc bool
+	// trailing is set for a comment after code.
+	trailing bool
 }
 
 // Comments reads the comment blocks of the file called name. An error says
@@ -76,11 +76,11 @@ func goComments(src []byte) ([]Block, error) {
 
 	var blocks []Block
 	var lines []string
-	first, last := 0, 0
+	first, last, code := 0, 0, 0
 	flush := func(packageLine int) {
 		if len(lines) > 0 {
 			if text := joinLines(lines); text != "" {
-				blocks = append(blocks, Block{Line: first, Text: text, PackageDoc: packageLine == last+1})
+				blocks = append(blocks, Block{Line: first, Text: text, PackageDoc: packageLine == last+1, trailing: code == first})
 			}
 		}
 		lines = nil
@@ -108,6 +108,46 @@ func goComments(src []byte) ([]Block, error) {
 			flush(at)
 		default:
 			flush(-1)
+			if tok != token.SEMICOLON || lit == ";" {
+				code = at
+			}
+		}
+	}
+}
+
+// Runs joins the comments after code on successive lines to one text each,
+// beside the other blocks: a text can stand there line by line.
+func Runs(blocks []Block) []Block {
+	out := make([]Block, 0, len(blocks))
+	last := 0
+	for _, b := range blocks {
+		if n := len(out); b.trailing && n > 0 && out[n-1].trailing && b.Line == last+1 {
+			out[n-1].Text += " " + b.Text
+		} else {
+			out = append(out, b)
+		}
+		last = b.Line
+	}
+	return out
+}
+
+// inHead reports whether line, from 1, of the file called name is a comment
+// of its head: in Go a line comment above the package clause.
+func inHead(name string, src []byte, line int) bool {
+	if !isGo(name) {
+		return true
+	}
+	fset := token.NewFileSet()
+	file := fset.AddFile("", fset.Base(), len(src))
+	var sc scanner.Scanner
+	sc.Init(file, src, func(token.Position, string) {}, scanner.ScanComments)
+	for {
+		pos, tok, lit := sc.Scan()
+		if tok != token.COMMENT {
+			return false
+		}
+		if file.Line(pos) == line {
+			return strings.HasPrefix(lit, "//")
 		}
 	}
 }
@@ -133,45 +173,51 @@ func leader(name string) string {
 	return leaders[path.Base(name)]
 }
 
-// lineReader reads the comments of a file that is not Go line by line: a
-// block comment that opens its line, consecutive line comments, and a line
-// comment after code.
+// lineReader reads the comments of a file that is not Go: line comments,
+// consecutive ones as one block, and block comments, each wherever it
+// stands on its line outside of a string. A string ends with its line, a
+// template literal and a Python string of three quotes do not.
 type lineReader struct {
 	marker string
-	// closing ends the block comment being read; "" outside of one.
-	closing string
-	first   int
-	lines   []string
-	blocks  []Block
+	// open and closing are the block comment's marks, "" for none.
+	open, closing string
+	python        bool
+	// until ends the block comment or the literal being read.
+	until   string
+	literal bool
+
+	first  int
+	lines  []string
+	blocks []Block
+	// trailing is set while the lines are comments after code.
+	trailing bool
 }
 
 func lineComments(name, src string) ([]Block, error) {
 	r := lineReader{marker: leader(name)}
-	if r.marker == "" {
-		return nil, fmt.Errorf("the comments of %s are of no known form", path.Base(name))
-	}
-	openings := map[string]string{}
 	switch {
-	case r.marker == "//":
-		openings["/*"] = "*/"
+	case r.marker == "":
+		return nil, fmt.Errorf("the comments of %s are of no known form", path.Base(name))
+	case r.marker == "//", r.marker == "--":
+		r.open, r.closing = "/*", "*/"
 	case path.Ext(name) == ".py":
-		openings[`"""`], openings["'''"] = `"""`, "'''"
+		r.python = true
 	}
 	for i, l := range strings.Split(src, "\n") {
-		r.line(i+1, strings.TrimSpace(l), openings)
+		r.line(i+1, strings.TrimSpace(l))
 	}
 	r.flush()
-	if r.closing != "" {
-		return r.blocks, fmt.Errorf("line %d: a comment without its end", r.first)
+	if r.until != "" {
+		return r.blocks, fmt.Errorf("line %d: a comment or a literal without its end", r.first)
 	}
 	return r.blocks, nil
 }
 
 func (r *lineReader) flush() {
 	if text := joinLines(r.lines); text != "" {
-		r.blocks = append(r.blocks, Block{Line: r.first, Text: text})
+		r.blocks = append(r.blocks, Block{Line: r.first, Text: text, trailing: r.trailing})
 	}
-	r.lines = nil
+	r.lines, r.trailing = nil, false
 }
 
 func (r *lineReader) add(at int, text string) {
@@ -181,39 +227,91 @@ func (r *lineReader) add(at int, text string) {
 	r.lines = append(r.lines, text)
 }
 
-func (r *lineReader) line(at int, t string, openings map[string]string) {
-	if r.closing != "" {
-		body, _, closed := strings.Cut(t, r.closing)
-		r.add(at, body)
-		if closed {
-			r.closing = ""
-			r.flush()
-		}
-		return
-	}
-	for opening, closing := range openings {
-		before, rest, ok := strings.Cut(t, opening)
-		if ok && (before == "" || opening != "/*" && !strings.HasPrefix(t, r.marker)) { // a Python string may open after code
-			r.flush()
-			body, _, closed := strings.Cut(rest, closing)
+// line reads one line, its white space trimmed.
+func (r *lineReader) line(at int, t string) {
+	if r.until != "" {
+		body, rest, closed := strings.Cut(t, r.until)
+		if !r.literal {
 			r.add(at, body)
-			if closed {
-				r.flush()
-			} else {
-				r.closing = closing
-			}
+		}
+		if !closed {
 			return
 		}
-	}
-	if rest, ok := strings.CutPrefix(t, r.marker); ok {
+		if !r.literal {
+			r.flush()
+		}
+		r.until, r.literal, t = "", false, strings.TrimSpace(rest)
+		if t == "" {
+			return
+		}
+	} else if rest, ok := strings.CutPrefix(t, r.marker); ok {
+		if r.trailing {
+			r.flush()
+		}
 		r.add(at, rest)
 		return
 	}
 	r.flush()
-	if _, after, ok := strings.Cut(t, " "+r.marker+" "); ok {
-		r.add(at, after)
-		r.flush()
+	r.code(at, t)
+}
+
+// code reads a line that does not begin with a comment.
+func (r *lineReader) code(at int, t string) {
+	for i := 0; i < len(t); {
+		rest := t[i:]
+		switch {
+		case r.python && (strings.HasPrefix(rest, `"""`) || strings.HasPrefix(rest, "'''")):
+			// A string of three quotes is a docstring, or data that reads
+			// like one.
+			body, after, closed := strings.Cut(rest[3:], rest[:3])
+			r.add(at, body)
+			if !closed {
+				r.until = rest[:3]
+				return
+			}
+			r.flush()
+			i = len(t) - len(after)
+		case r.open != "" && strings.HasPrefix(rest, r.open):
+			body, after, closed := strings.Cut(rest[2:], r.closing)
+			r.add(at, body)
+			if !closed {
+				r.until = r.closing
+				return
+			}
+			r.flush()
+			i = len(t) - len(after)
+		case strings.HasPrefix(rest, r.marker) && (r.marker == "//" || i == 0 || t[i-1] == ' '):
+			r.add(at, rest[len(r.marker):])
+			r.trailing = true
+			r.flush()
+			return
+		case rest[0] == '`' && r.marker == "//":
+			end := strings.IndexByte(rest[1:], '`')
+			if end < 0 {
+				r.until, r.literal, r.first = "`", true, at
+				return
+			}
+			i += end + 2
+		case rest[0] == '"' || rest[0] == '\'':
+			i += stringEnd(rest)
+		default:
+			i++
+		}
 	}
+}
+
+// stringEnd is the length of the string literal rest begins with; one that
+// does not end on the line is read as a single character, an apostrophe.
+func stringEnd(rest string) int {
+	for i := 1; i < len(rest); i++ {
+		switch rest[i] {
+		case '\\':
+			i++
+		case rest[0]:
+			return i + 1
+		}
+	}
+	return 1
 }
 
 // joinLines is the text of a block's lines.
@@ -225,7 +323,7 @@ func joinLines(lines []string) string {
 		l = strings.TrimPrefix(l, "/*")
 		l = strings.TrimSuffix(l, "*/")
 		l = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), "* "))
-		if l == "" || l == "*" || l == SPDX || strings.HasPrefix(l, "Copyright (C) 2026 ") {
+		if l == "" || l == "*" {
 			continue
 		}
 		if s := b.String(); s != "" && !strings.HasSuffix(s, "/") {

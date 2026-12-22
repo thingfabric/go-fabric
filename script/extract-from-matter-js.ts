@@ -1,10 +1,10 @@
-// Walks @matter/model's MatterDefinition tree and emits a parity-friendly
-// snapshot for this module's matter-side code: device types with revisions
-// and their cluster requirements (server/client + conformance),
-// clusters with revisions + featureMap + per-attribute IDs/types/conformance/
-// constraints + commands + events. Output is JSON on stdout — pipe to
-// parity/schema.json, the embed every parity test and the schema generator
-// read.
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+//
+// Emits @matter/model's MatterDefinition tree as JSON on stdout for
+// parity/schema.json: device types with their cluster requirements, clusters
+// with attributes, commands and events. It ports parts of matter.js: the
+// member identity of packages/model/src/models/Model.ts and its siblings below.
 //
 // Two layers, kept apart on purpose. The raw layer (every key the extract
 // carried before the "effective" additions) is the element files' own text,

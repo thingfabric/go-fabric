@@ -277,9 +277,11 @@ enforces.
    file says so and names it ("a port of matter.js `packages/…`", "ports
    parts of …"). `make header-check` (`script/headercheck`, in
    `make ci-net`) fails on comment text shared with a source the file does
-   not name, and on any file with more of it than
-   `script/headercheck/overlap.json` records; `make header-report` lowers
-   that record. Both header checks go through every tracked file: one they
+   not name, and on any such text `script/headercheck/overlap.json` does not
+   record, by its words; `make header-report` takes out what is gone. A
+   sentence that names a source beside a verb of taking over (ported,
+   derived, copied, …) without stating the port fails until it does, or has
+   its row in `script/headercheck/decided.tsv`. Both header checks go through every tracked file: one they
    do not check needs a row with its reason in
    `script/headercheck/unchecked.tsv`.
 

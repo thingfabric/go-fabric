@@ -36,8 +36,9 @@
 // -overlap (`make header-check`) measures the comment text the files share
 // with their sources instead and holds it to the list and to the ratchet
 // overlap.json, and notices.tsv to the headers of the sources; -overlap
-// -update (`make header-report`) lowers the ratchet and writes the notices
-// (overlap.go, snapshot.go).
+// -update (`make header-report`) lowers the ratchet and writes the notices;
+// -accept (`make header-accept REASON=…`) takes a new run into the record
+// with its reason (overlap.go, snapshot.go).
 //
 // Exit status: 0; 1 for a finding of -overlap or a failed run; 2 when a
 // source's clone or commit is missing.
@@ -60,7 +61,8 @@ func main() {
 		root    = flag.String("root", ".", "module root")
 		dry     = flag.Bool("n", false, "print what would change, change nothing")
 		overlap = flag.Bool("overlap", false, "measure the comment text shared with the sources")
-		update  = flag.Bool("update", false, "with -overlap: lower the committed snapshot to the measurement")
+		update  = flag.Bool("update", false, "with -overlap: write the notices and take what is gone out of the record")
+		accept  = flag.String("accept", "", "with -overlap: also take new runs into the record, with this reason")
 		matter  = flag.String("matterjs", "../matter.js", "matter.js clone holding the schema pin")
 		chip    = flag.String("chip", "../connectedhomeip", "connectedhomeip clone holding the Makefile's CHIP_TEST_IMAGE_COMMIT")
 		server  = flag.String("server", "../matterjs-server", "matterjs-server clone")
@@ -70,7 +72,7 @@ func main() {
 	var err error
 	if *overlap {
 		dirs := clones{fileheader.MatterJS: *matter, fileheader.CHIP: *chip, fileheader.MatterJSServer: *server}
-		err = runOverlap(&out, *root, dirs, *update)
+		err = runOverlap(&out, *root, dirs, overlapMode{update: *update, accept: *accept})
 	} else {
 		err = runHeaders(&out, *root, *dry)
 	}

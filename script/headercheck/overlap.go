@@ -20,17 +20,20 @@ import (
 // This file measures the comment text the module's files share with their
 // sources: a carried run is a stretch of a comment block whose words
 // stand in one comment block of a source as well, [runWords] or more in a
-// row, compared in lower case and without punctuation. A run that stands in several sources is counted once, for the
-// source the file names if it names one of them.
+// row, compared in lower case and without punctuation. A run that stands in
+// several sources is counted once, for the source the file names if it
+// names one of them; its source file is the one that holds the most of it.
 //
-// Two rules hold the result (`make header-check`):
+// Three rules hold the result (`make header-check`):
 //
 //   - a file with a carried run names the source in its copyright line, or
-//     stands in exempt.tsv with the reason (a quotation, marked as one and
-//     cited);
-//   - overlap.json records the carried runs of every file, attributed,
-//     exempt or neither. No file gets more, and no file without any gets
-//     one.
+//     the run has a row in exempt.tsv (a quotation, marked as one and
+//     cited), which holds for these words of this source file only;
+//   - the copyright line and the lists beside it fit the source file the
+//     text stands in: its holder, its row in carried.tsv or chip.tsv;
+//   - overlap.json records every carried run by the hash of its words,
+//     attributed, exempt or neither. A run that is not in it, or is longer
+//     than there, fails, whatever became of the file's others (snapshot.go).
 //
 // Every tracked file is measured or has a row in unchecked.tsv; one that is
 // neither, or whose comments cannot be read to their end, fails.
@@ -40,47 +43,26 @@ import (
 //
 // The measurement is sufficient, not necessary: it sees no code, no string
 // literal, no text of a file left out, no shorter or reworded run, and
-// nothing of another commit or part of a source. overlap.json names its measure, so another one
-// (names a file has in common with its source file, say) stands beside it
-// as a second key.
+// nothing of another commit or part of a source. overlap.json names its
+// measure, so another one (names a file has in common with its source file,
+// say) stands beside it as a second key.
 
 // runWords is the shortest carried run.
 const runWords = 10
 
-// exemptFile lists the files that do not name the source of their carried
-// runs: path, source and reason, separated by tabs.
-const exemptFile = "script/headercheck/exempt.tsv"
-
-// exemption is one row of [exemptFile] without its reason.
-type exemption struct {
-	file   string
-	source string
-}
-
-var seed = maphash.MakeSeed()
-
-// words are the words of a comment, in lower case. White space, a slash, a
-// hyphen and a dash end a word; other punctuation is dropped from it, so a
-// name or a version stays one word.
-func words(text string) []string {
-	out := make([]string, 0, len(text)/6)
-	for _, f := range strings.FieldsFunc(text, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune("/-–—", r) }) {
-		w := strings.Map(func(r rune) rune {
-			if unicode.IsLetter(r) || unicode.IsDigit(r) {
-				return unicode.ToLower(r)
-			}
-			return -1
-		}, f)
-		if w != "" {
-			out = append(out, w)
-		}
-	}
-	return out
-}
-
 // maxNumbers is how many words of a run may be numbers: a list of versions,
 // sections or object identifiers is no text.
 const maxNumbers = 2
+
+// exemptFile lists the carried runs whose source the file does not name:
+// path, source, source file, the run's hash and the reason, separated by
+// tabs.
+const exemptFile = "script/headercheck/exempt.tsv"
+
+// exemption is one row of [exemptFile] without its reason.
+type exemption struct{ file, source, from, hash string }
+
+var seed = maphash.MakeSeed()
 
 // windows calls f with the hash of every [runWords] consecutive words and
 // the index of the first.
@@ -102,14 +84,20 @@ func windows(ws []string, f func(hash uint64, at int)) {
 	}
 }
 
+// place is a file of a source.
+type place struct {
+	source fileheader.Source
+	file   string
+}
+
 // block is one comment block of the module.
 type block struct {
 	file  string
 	line  int
 	words []string
-	// found holds, for the window starting at each word, the source file
-	// it stands in, per source; "" for none.
-	found map[int]*[fileheader.SourceCount]string
+	// found holds, for the window starting at each word, the source files
+	// it stands in.
+	found map[int][]place
 }
 
 type position struct {
@@ -127,8 +115,8 @@ func newCorpus() *corpus { return &corpus{windows: map[uint64][]position{}} }
 
 // add adds the comment blocks of the file called name.
 func (c *corpus) add(name string, blocks []fileheader.Block) {
-	for _, b := range blocks {
-		bl := &block{file: name, line: b.Line, words: words(b.Text), found: map[int]*[fileheader.SourceCount]string{}}
+	for _, b := range fileheader.Runs(blocks) {
+		bl := &block{file: name, line: b.Line, words: fileheader.Words(b.Text), found: map[int][]place{}}
 		c.blocks = append(c.blocks, bl)
 		windows(bl.words, func(h uint64, at int) { c.windows[h] = append(c.windows[h], position{bl, at}) })
 	}
@@ -138,29 +126,33 @@ func (c *corpus) add(name string, blocks []fileheader.Block) {
 // file, a file of src with the given text.
 func (c *corpus) match(src fileheader.Source, file, text string) {
 	comments, _ := fileheader.Comments(file, []byte(text)) // a comment without its end is read to the file's
-	for _, comment := range comments {
-		windows(words(comment.Text), func(h uint64, _ int) {
+	at := place{src, file}
+	for _, comment := range fileheader.Runs(comments) {
+		windows(fileheader.Words(comment.Text), func(h uint64, _ int) {
 			for _, p := range c.windows[h] {
-				found := p.block.found[p.at]
-				if found == nil {
-					found = new([fileheader.SourceCount]string)
-					p.block.found[p.at] = found
-				}
-				if found[src] == "" || preferred(file, found[src]) {
-					found[src] = file
+				if have := p.block.found[p.at]; len(have) == 0 || have[len(have)-1] != at {
+					p.block.found[p.at] = append(have, at)
 				}
 			}
 		})
 	}
 }
 
-// preferred orders the files of a source one window stands in: a written
-// file before one generated from the data model, then by path.
+// preferred orders two files that hold as much of a run: a written file
+// before one generated from the data model, a source before a test, then by
+// path.
 func preferred(a, b string) bool {
 	if ga, gb := isModelOutput(a), isModelOutput(b); ga != gb {
 		return gb
 	}
+	if ta, tb := isSourceTest(a), isSourceTest(b); ta != tb {
+		return tb
+	}
 	return a < b
+}
+
+func isSourceTest(name string) bool {
+	return strings.Contains(name, "/test/") || strings.Contains(name, "/tests/")
 }
 
 func isModelOutput(name string) bool {
@@ -169,12 +161,18 @@ func isModelOutput(name string) bool {
 
 // run is one carried run.
 type run struct {
-	file   string
-	line   int // of its comment block
-	source fileheader.Source
-	from   string // the source file
-	text   string // its first words
-	named  bool   // the file names the source in its copyright line
+	file  string
+	line  int // of its comment block
+	from  place
+	words []string
+	named bool // the file names the source in its copyright line
+}
+
+func (r *run) hash() string { return fileheader.HashWords(r.words) }
+
+func (r *run) String() string {
+	return fmt.Sprintf("%s:%d: %d words of %s %s (%s): %q", r.file, r.line, len(r.words), r.from.source, r.from.file, r.hash(),
+		strings.Join(r.words[:runWords], " "))
 }
 
 // runs are the carried runs of the corpus, by file and line; named are the
@@ -183,26 +181,25 @@ func (c *corpus) runs(named func(file string) fileheader.Sources) []run {
 	var out []run
 	for _, b := range c.blocks {
 		for at := 0; at < len(b.words); at++ {
-			if b.found[at] == nil {
+			if len(b.found[at]) == 0 {
 				continue
 			}
-			var in [fileheader.SourceCount]string
 			start := at
-			for ; b.found[at] != nil; at++ {
-				for s, f := range b.found[at] {
-					if in[s] == "" {
-						in[s] = f
-					}
+			held := map[place]int{}
+			for ; len(b.found[at]) > 0; at++ {
+				for _, p := range b.found[at] {
+					held[p]++
 				}
 			}
-			r := run{file: b.file, line: b.line, text: strings.Join(b.words[start:start+runWords], " ")}
-			first := true
-			for s, f := range in {
-				src := fileheader.Source(s) //nolint:gosec // G115: an index of the array of sources
-				if own := named(b.file)[s]; f != "" && (first || own && !r.named) {
-					r.source, r.from, r.named, first = src, f, own, false
+			r := run{file: b.file, line: b.line, words: b.words[start : at-1+runWords]}
+			own := named(b.file)
+			most := 0
+			for p, n := range held {
+				if most == 0 || betterPlace(p, r.from, own, n, most) {
+					r.from, most = p, n
 				}
 			}
+			r.named = own[r.from.source]
 			out = append(out, r)
 		}
 	}
@@ -212,13 +209,37 @@ func (c *corpus) runs(named func(file string) fileheader.Sources) []run {
 	return out
 }
 
+// betterPlace reports whether a run is a's rather than b's: of a source the
+// file names, of the first source, of the file that holds the most of it.
+func betterPlace(a, b place, named fileheader.Sources, na, nb int) bool {
+	switch {
+	case a.source != b.source:
+		if named[a.source] != named[b.source] {
+			return named[a.source]
+		}
+		return a.source < b.source
+	case na != nb:
+		return na > nb
+	}
+	return preferred(a.file, b.file)
+}
+
 // clones are the directories of the sources' clones.
 type clones [fileheader.SourceCount]string
 
-// runOverlap measures the module below root. With update it lowers the
-// committed snapshot to the measurement; without, a snapshot that is not
-// the measurement is a finding.
-func runOverlap(w *bytes.Buffer, root string, dirs clones, update bool) error {
+// overlapMode is what a run does with the committed record.
+type overlapMode struct {
+	// update writes the notices and takes out of the record what is gone.
+	update bool
+	// accept also takes new runs into the record, with this reason.
+	accept string
+}
+
+func (m overlapMode) writes() bool { return m.update || m.accept != "" }
+
+// runOverlap measures the module below root and holds it to the committed
+// lists and the record.
+func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) error {
 	exempt, err := readExempt(filepath.Join(root, filepath.FromSlash(exemptFile)))
 	if err != nil {
 		return err
@@ -240,54 +261,38 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, update bool) error {
 	if err != nil {
 		return err
 	}
-	present := map[fileheader.Source]map[string]bool{}
 	var heads [fileheader.SourceCount]map[string]string
 	for _, st := range trees {
-		files := map[string]bool{}
 		heads[st.source] = map[string]string{}
 		unread, err := st.read(func(name, text string) {
-			files[name] = true
 			c.match(st.source, name, text)
 			heads[st.source][name] = strings.Clone(text[:min(len(text), 1000)])
 		})
 		if err != nil {
 			return err
 		}
-		present[st.source] = files
 		fmt.Fprintf(w, "headercheck: read %d files of %s at %.8s, below %v; %d have no comments of a known form\n",
-			len(files), st.source, st.commit, st.roots, unread)
+			len(heads[st.source]), st.source, st.commit, st.roots, unread)
 	}
 	found := c.runs(func(name string) fileheader.Sources { return tree.Verdict(name).Sources() })
-	judged, counts := judge(found, exempt)
-	findings = append(findings, judged...)
+	findings = append(findings, judge(found, exempt)...)
 
 	list, err := fileheader.ReadList(filepath.Join(root, filepath.FromSlash(fileheader.CarriedFile)))
 	if err != nil {
 		return err
 	}
-	findings = append(findings, checkList(list, found, present)...)
-	stale, err := checkNotices(w, root, heads, update)
+	findings = append(findings, checkList(list, found)...)
+	findings = append(findings, checkPlaces(list, found, tree, heads)...)
+	stale, err := checkNotices(w, root, heads, mode.writes())
 	if err != nil {
 		return err
 	}
 	findings = append(findings, stale...)
-	name := filepath.Join(root, filepath.FromSlash(snapshotFile))
-	committed, err := readSnapshot(name)
+	record, err := holdRecord(w, root, found, mode)
 	if err != nil {
 		return err
 	}
-	rises, drops := committed.compare(counts)
-	findings = append(findings, rises...)
-	fmt.Fprintf(w, "headercheck: %d carried runs in %d files; the snapshot holds %d in %d\n",
-		total(counts), len(counts), total(committed.CarriedRuns), len(committed.CarriedRuns))
-	if update && len(drops) > 0 {
-		if err := committed.lowered(counts).write(name); err != nil {
-			return err
-		}
-		fmt.Fprintf(w, "headercheck: %s lowered for %d files; set headercheckRunsRatchet to its total\n", snapshotFile, len(drops))
-	} else if !update {
-		findings = append(findings, drops...)
-	}
+	findings = append(findings, record...)
 	for _, f := range findings {
 		fmt.Fprintln(w, f)
 	}
@@ -297,16 +302,55 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, update bool) error {
 	return nil
 }
 
-// checkList finds the rows of the list whose source file is not there, and
-// those whose file carries no run of the source any more.
-func checkList(list *fileheader.List, found []run, present map[fileheader.Source]map[string]bool) []string {
+// checkList holds each row of carried.tsv to where the text of its file
+// stands: it names the source file of one of its runs.
+func checkList(list *fileheader.List, found []run) []string {
 	var out []string
-	for _, r := range list.Rows {
-		if !present[r.Source][r.File] {
-			out = append(out, fmt.Sprintf("carried.tsv: %s: %s has no %s at its commit", r.Path, r.Source, r.File))
+	for _, row := range list.Rows {
+		var in []string
+		for _, r := range found {
+			if r.file == row.Path && r.from.source == row.Source {
+				in = append(in, r.from.file)
+			}
 		}
-		if !slices.ContainsFunc(found, func(f run) bool { return f.file == r.Path && f.source == r.Source }) {
-			out = append(out, fmt.Sprintf("carried.tsv: %s carries no text of %s; remove the row and run `make headers`", r.Path, r.Source))
+		slices.Sort(in)
+		in = slices.Compact(in)
+		switch {
+		case len(in) == 0:
+			out = append(out, fmt.Sprintf("carried.tsv: %s carries no text of %s; remove the row and run `make headers`", row.Path, row.Source))
+		case !slices.Contains(in, row.File):
+			out = append(out, fmt.Sprintf("carried.tsv: %s has no text of %s; it stands in %s", row.Path, row.File, strings.Join(in, ", ")))
+		}
+	}
+	return out
+}
+
+// checkPlaces holds the attribution of each run to the file it stands in:
+// every run of a file only the list attributes has its row, a run of
+// connectedhomeip stands in a file of the row in chip.tsv, and the copyright
+// line names the holder the source file states.
+func checkPlaces(list *fileheader.List, found []run, tree *fileheader.Tree, heads [fileheader.SourceCount]map[string]string) []string {
+	var out []string
+	for i := range found {
+		r := &found[i]
+		if !r.named || strings.HasSuffix(r.file, ".md") { // a page has no copyright line
+			continue
+		}
+		src, file := r.from.source, r.from.file
+		if tree.OnlyListed(r.file, src) && !slices.Contains(list.Rows, fileheader.Row{Path: r.file, Source: src, File: file}) {
+			out = append(out, fmt.Sprintf("carried.tsv has no row for %s", r))
+		}
+		if src == fileheader.CHIP && !tree.HasCHIPRow(r.file, file) {
+			out = append(out, fmt.Sprintf("chip.tsv: the row leaves out the source file of %s", r))
+		}
+		want, err := tree.Want(r.file)
+		if err != nil {
+			continue // the header test says so
+		}
+		for _, n := range fileheader.HeadNotices(heads[src][file]) {
+			if !strings.Contains(want, n.Holder) {
+				out = append(out, fmt.Sprintf("the copyright line does not name %s, the holder of the source file: %s", n.Holder, r))
+			}
 		}
 	}
 	return out
@@ -370,24 +414,24 @@ func (c *corpus) fill(w *bytes.Buffer, root string, names []string, tree *filehe
 		return nil, err
 	}
 	var findings []string
-	cov := &fileheader.Coverage{Total: len(names)}
+	cov := fileheader.NewCoverage(names)
 	for _, name := range names {
 		if unchecked.Excludes(name) {
-			cov.Count("left out by a row")
+			cov.Set(name, "left out by a row")
 			continue
 		}
 		if !tree.Has(name) {
-			cov.Count("not measured")
+			cov.Set(name, "not measured")
 			findings = append(findings, name+": a file the measurement cannot read: it needs a row in "+fileheader.UncheckedFile+" with the reason")
 			continue
 		}
 		blocks, err := tree.Blocks(name)
 		if err != nil {
-			cov.Count("not measured")
+			cov.Set(name, "not measured")
 			findings = append(findings, fmt.Sprintf("%s: its comments cannot be read: %v", name, err))
 			continue
 		}
-		cov.Count("measured")
+		cov.Set(name, "measured")
 		c.add(name, blocks)
 	}
 	for _, p := range unchecked.Unused() {
@@ -400,30 +444,28 @@ func (c *corpus) fill(w *bytes.Buffer, root string, names []string, tree *filehe
 	return findings, nil
 }
 
-// judge turns the carried runs into findings — a file that does not name
-// the source of its run and has no exemption, and an exemption no run
-// needs — and counts the runs of every file.
-func judge(found []run, exempt []exemption) (findings []string, counts map[string]int) {
-	counts = map[string]int{}
+// judge finds the runs whose source the file does not name and that have no
+// exemption of their own, and the exemptions no run needs.
+func judge(found []run, exempt []exemption) []string {
+	var findings []string
 	used := map[exemption]bool{}
-	for _, r := range found {
-		counts[r.file]++
+	for i := range found {
+		r := &found[i]
 		if r.named {
 			continue
 		}
-		if e := (exemption{r.file, r.source.String()}); slices.Contains(exempt, e) {
+		if e := (exemption{r.file, r.from.source.String(), r.from.file, r.hash()}); slices.Contains(exempt, e) {
 			used[e] = true
 			continue
 		}
-		findings = append(findings, fmt.Sprintf("%s:%d: the comment has text of %s %s, which the file does not name: %q",
-			r.file, r.line, r.source, r.from, r.text))
+		findings = append(findings, fmt.Sprintf("the file does not name the source of %s", r))
 	}
 	for _, e := range exempt {
 		if !used[e] {
-			findings = append(findings, fmt.Sprintf("exempt.tsv: %s needs no exemption for %s", e.file, e.source))
+			findings = append(findings, fmt.Sprintf("exempt.tsv: %s has no unnamed run %s of %s %s", e.file, e.hash, e.source, e.from))
 		}
 	}
-	return findings, counts
+	return findings
 }
 
 func readExempt(name string) ([]exemption, error) {
@@ -437,10 +479,10 @@ func readExempt(name string) ([]exemption, error) {
 			continue
 		}
 		cols := strings.Split(line, "\t")
-		if len(cols) != 3 || strings.TrimSpace(cols[2]) == "" {
-			return nil, fmt.Errorf("%s:%d: want path, source and reason, separated by tabs", name, i+1)
+		if len(cols) != 5 || strings.TrimSpace(cols[4]) == "" {
+			return nil, fmt.Errorf("%s:%d: want path, source, source file, hash and reason, separated by tabs", name, i+1)
 		}
-		out = append(out, exemption{cols[0], cols[1]})
+		out = append(out, exemption{cols[0], cols[1], cols[2], cols[3]})
 	}
 	return out, nil
 }

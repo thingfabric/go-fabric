@@ -24,6 +24,7 @@ matter.js	support/chip-testing/.mocharc.cjs	2022-2023 Project CHIP Authors
 matter.js	support/chip-testing/patched-test-files/TestAccessControlCluster.yaml	2022 Project CHIP Authors
 matter.js	support/chip-testing/patched-test-files/TestOperationalCredentialsCluster.yaml	2021 Project CHIP Authors
 matter.js	support/codegen/src/mom/spec/header-detection-heuristics.ts	2022-2024 Matter.js Authors
+connectedhomeip	examples/all-clusters-app/linux/ValveControlDelegate.cpp	2023 Project CHIP Authors
 connectedhomeip	examples/energy-management/device-energy-management/src/DeviceEnergyManagementDelegateImpl.cpp	2023-2024 Project CHIP Authors
 connectedhomeip	examples/energy-management/energy-management-triggers/DEMTestEventTriggers.cpp	2024 Project CHIP Authors
 connectedhomeip	examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp	2023-2024 Project CHIP Authors
@@ -48,6 +49,7 @@ connectedhomeip	src/app/clusters/occupancy-sensor-server/tests/TestOccupancySens
 connectedhomeip	src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/push-av-stream-transport-server/tests/TestPushAVStreamTransportCluster.cpp	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/push-av-stream-transport-server/tests/TestURLParsing.cpp	2025 Project CHIP Authors
+connectedhomeip	src/app/clusters/temperature-measurement-server/TemperatureMeasurementCluster.cpp	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/thermostat-server/Setpoints.cpp	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/thermostat-server/Setpoints.h	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/thermostat-server/tests/TestThermostatClusterSchedules.cpp	2026 Project CHIP Authors
@@ -80,8 +82,12 @@ connectedhomeip	src/credentials/jcm/VendorIdVerificationClient.h	2025 Project CH
 connectedhomeip	src/credentials/tests/TestFabricTable.cpp	2021 Project CHIP Authors
 connectedhomeip	src/credentials/tests/jcm/TestTrustVerification.cpp	2025 Project CHIP Authors
 connectedhomeip	src/credentials/tests/jcm/TestVendorIdVerificationClient.cpp	2025 Project CHIP Authors
+connectedhomeip	src/crypto/tests/TestChipCryptoPAL.cpp	2020-2023 Project CHIP Authors
 connectedhomeip	src/crypto/tests/TestPersistentStorageOpKeyStore.cpp	2022 Project CHIP Authors
+connectedhomeip	src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp	2020-2026 Project CHIP Authors; 2019 Nest Labs, Inc; 2025 NXP
+connectedhomeip	src/protocols/secure_channel/tests/TestCASESession.cpp	2021 Project CHIP Authors
 connectedhomeip	src/setup_payload/tests/TestAdditionalDataPayload.cpp	2021-2022 Project CHIP Authors
+connectedhomeip	src/transport/tests/TestCryptoContext.cpp	2022 Project CHIP Authors
 matterjs-server	*	2025-2026 Open Home Foundation
 matterjs-server	packages/ws-controller/.mocharc.cjs	2022-2023 Project CHIP Authors
 zigbee-herdsman-converters	*	2018 Koen Kanters

@@ -9,9 +9,9 @@
 // and packages/node/src/behaviors/temperature-measurement/ (no dedicated
 // unit test file exists for TemperatureMeasurementServer in matter.js node
 // test/behaviors as of HEAD — verified via find ../matter.js).
-// The cases below are derived from the cluster element definition and
-// the chip reference implementation
-// src/app/clusters/temperature-measurement-server/.
+// The cases below are adapted from connectedhomeip
+// src/app/clusters/temperature-measurement-server/ and from the element
+// definition above.
 //
 // Conversion pattern:
 //   - Header cites the matter.js or chip source + line where the

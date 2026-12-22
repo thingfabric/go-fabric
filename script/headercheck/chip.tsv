@@ -1,4 +1,5 @@
 # path	source files in connectedhomeip
+bridge/secure_harness_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
 client/jcm/doc.go	src/credentials/jcm/TrustVerification.cpp,src/credentials/jcm/TrustVerification.h,src/credentials/jcm/VendorIdVerificationClient.cpp,src/credentials/jcm/VendorIdVerificationClient.h
 client/jcm/trust.go	src/credentials/jcm/TrustVerification.cpp,src/credentials/jcm/TrustVerification.h
 client/jcm/trust_chip_test.go	src/credentials/tests/jcm/TestTrustVerification.cpp
@@ -22,6 +23,7 @@ cluster/energy/devicemanagement.go	examples/energy-management/device-energy-mana
 cluster/energy/evse.go	examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp,examples/evse-app/evse-common/src/EnergyEvseTargetsStore.cpp,src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp
 cluster/jointfabric/commissionee_chip_test.go	src/app/clusters/joint-fabric-administrator-server/tests/TestJCMCommissionee.cpp
 cluster/jointfabric/datastore_chip_test.go	src/app/server/tests/TestJointFabricDatastore.cpp
+cluster/measurement/temperature_parity_test.go	src/app/clusters/temperature-measurement-server/TemperatureMeasurementCluster.cpp
 cluster/netinfra/threaddir_chip_test.go	src/app/clusters/thread-network-directory-server/tests/TestThreadNetworkDirectoryCluster.cpp
 cluster/netinfra/wifimgmt_chip_test.go	src/app/clusters/wifi-network-management-server/tests/TestWiFiNetworkManagementCluster.cpp
 cluster/sensing/ambient_chip_test.go	src/app/clusters/ambient-context-sensing-server/tests/TestAmbientContextSensingCluster.cpp
@@ -34,18 +36,30 @@ cluster/threadbr/helpers_test.go	src/app/clusters/thread-border-router-managemen
 cluster/threadbr/management_chip_test.go	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementCluster.cpp
 cluster/tls/certificates_chip_test.go	src/app/clusters/tls-certificate-management-server/tests/TestTLSCertificateManagementCluster.cpp
 cluster/tls/client_chip_test.go	src/app/clusters/tls-client-management-server/tests/TestTLSClientManagementCluster.cpp
-cluster/valve/valve_level_chip_test.go	src/app/clusters/valve-configuration-and-control-server/tests/TestValveConfigurationAndControlCluster.cpp
+cluster/valve/valve_level_chip_test.go	examples/all-clusters-app/linux/ValveControlDelegate.cpp,src/app/clusters/valve-configuration-and-control-server/tests/TestValveConfigurationAndControlCluster.cpp
+controller/attestation/certificates_parity_matterjs_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
 controller/commissioner/jcm.go	src/controller/jcm/AutoCommissioner.cpp,src/controller/jcm/AutoCommissioner.h,src/controller/jcm/DeviceCommissioner.cpp,src/controller/jcm/DeviceCommissioner.h
 controller/commissioner/jcm_chip_test.go	src/controller/tests/jcm/TestJCMCommissioner.cpp
+controller/diagnose_mdns_gate_internal_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
 device/airquality_chip_test.go	src/app/clusters/air-quality-server/tests/TestAirQualityCluster.cpp
 device/netinfra_declaration_test.go	src/app/clusters/thread-network-directory-server/tests/TestThreadNetworkDirectoryCluster.cpp
 examples/reference-bridge/fleet_energy.go	examples/water-heater-app/water-heater-common/src/WaterHeaterDelegateImpl.cpp,examples/water-heater-app/water-heater-common/src/WaterHeaterManufacturer.cpp
 examples/reference-bridge/fleet_evse.go	examples/energy-management/energy-management-triggers/DEMTestEventTriggers.cpp,examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp,examples/evse-app/evse-common/src/EnergyEvseEventTriggers.cpp
+groups/crypto_parity_matterjs_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
+groups/manager_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
+groups/sender_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
+groups/session_parity_matterjs_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
+groups/sessionmanager_parity_matterjs_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
 im/invoke_parity_test.go	src/app/tests/TestCommandInteraction.cpp
 im/read_parity_test.go	src/app/tests/TestReadInteraction.cpp
 im/timed_status_test.go	src/app/tests/TestTimedHandler.cpp
 im/write_parity_test.go	src/app/tests/TestWriteInteraction.cpp
+mdns/parity_matterjs_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
 mdns/rotating_id_test.go	src/setup_payload/tests/TestAdditionalDataPayload.cpp
+secure/channel/privacy_parity_matterjs_test.go	src/transport/tests/TestCryptoContext.cpp
+secure/sigma/fabric_parity_matterjs_test.go	src/protocols/secure_channel/tests/TestCASESession.cpp
+secure/sigma/ipk_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
 store/fabric_parity_test.go	src/credentials/tests/TestFabricTable.cpp
 thread/otbr/live_test.go	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementCluster.cpp
 thread/view_test.go	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementCluster.cpp
+wifi/wpasupplicant/bss.go	src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp

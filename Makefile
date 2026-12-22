@@ -358,7 +358,7 @@ headers: ## set the copyright line of every file from what it says (generated fi
 	$(GO) run ./script/headercheck
 
 .PHONY: header-check
-header-check: ## fail when a file has comment text of a source it does not name, or more of it than script/headercheck/overlap.json records
+header-check: no-untracked-go ## fail when a file has comment text of a source it does not name, or text script/headercheck/overlap.json does not record
 	@# Built, not `go run`, for the same reason as cite-check: exit 2 (no
 	@# clone, a commit missing) must not read as a finding.
 	@bin=$$(mktemp -d)/headercheck; $(GO) build -o $$bin ./script/headercheck || exit 1; \
@@ -366,8 +366,13 @@ header-check: ## fail when a file has comment text of a source it does not name,
 	$(GO) test -count=1 -run 'Headercheck' ./script/headercheck/
 
 .PHONY: header-report
-header-report: ## write script/headercheck/notices.tsv from the sources and lower overlap.json to the measured comment runs (a rise is refused); headercheckRunsRatchet follows in the same commit
+header-report: no-untracked-go ## write script/headercheck/notices.tsv from the sources and take the comment text that is gone out of overlap.json (new text is refused); the two ratchets follow in the same commit
 	$(GO) run ./script/headercheck -overlap -update -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
+
+.PHONY: header-accept
+header-accept: no-untracked-go ## as header-report, and take new comment text into overlap.json with REASON (a renamed file, a source that adopted the words)
+	@test -n "$(REASON)" || { echo "header-accept: set REASON"; exit 2; }
+	$(GO) run ./script/headercheck -overlap -accept "$(REASON)" -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
 
 # --- the real-commissioner guard ----------------------------------------
 #
