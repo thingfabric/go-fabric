@@ -277,8 +277,8 @@ func NewOTAUpdateAttempts(cfg OTAUpdateAttemptsConfig) *OTAUpdateAttempts {
 }
 
 // otaAttemptsPerFabric is the share of running attempts one fabric's
-// requestors hold; Begin ends the attempt of the fabric active longest ago
-// to make room. The number is the module's (decision 134, by_design
+// requestors hold; Begin ends the attempt active longest ago to make room, one of
+// the asking requestor's if it has any, else one of the fabric's. The number is the module's (decision 134, by_design
 // BD-Matter-OTAProvider-InProgressPerFabric): matter.js keeps an attempt
 // until the requestor's next query, the manager's queue or the requestor's
 // removal ends it, without a bound.
@@ -297,13 +297,10 @@ func (s *OTAUpdateAttempts) Begin(peer OTAPeer) *OTAUpdateAttempt {
 		}
 	}
 	if len(held) >= otaAttemptsPerFabric {
-		victim := held[0]
-		for _, a := range held[1:] {
-			if a.LastActivity().Before(victim.LastActivity()) {
-				victim = a
-			}
+		if own := s.Of(peer); len(own) > 0 {
+			held = own
 		}
-		s.EndAttempt(victim)
+		s.EndAttempt(slices.MinFunc(held, func(a, b *OTAUpdateAttempt) int { return a.LastActivity().Compare(b.LastActivity()) }))
 	}
 	a := &OTAUpdateAttempt{peer: peer, clock: s.clock, status: OTAUpdateQuerying}
 	a.lastActivity = a.now()

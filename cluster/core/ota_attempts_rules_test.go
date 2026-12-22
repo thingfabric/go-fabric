@@ -275,3 +275,25 @@ func TestOTAUpdateAttemptsAdmitQueryUnknownSessionIsBusy(t *testing.T) {
 		})
 	}
 }
+
+// TestOTAUpdateAttemptsBeginEndsTheAskersOwnFirst: a requestor whose attempts fill
+// its fabric's share loses its own oldest one to the next, not another
+// requestor's older one.
+func TestOTAUpdateAttemptsBeginEndsTheAskersOwnFirst(t *testing.T) {
+	t.Parallel()
+	s, clk := newRuleAttempts()
+	other := s.Begin(otaOtherPeer) // the oldest of the fabric
+	own := make([]*OTAUpdateAttempt, 0, otaAttemptsPerFabric)
+	for range otaAttemptsPerFabric + 3 {
+		clk.Advance(time.Second)
+		own = append(own, s.Begin(otaRulePeer))
+	}
+	if other.Ended() {
+		t.Error("the other requestor's attempt ended")
+	}
+	for i, a := range own {
+		if a.Ended() != (i < 4) {
+			t.Errorf("own attempt %d ended: %t", i, a.Ended())
+		}
+	}
+}
