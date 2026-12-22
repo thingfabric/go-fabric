@@ -171,6 +171,7 @@ func (m *Manager) SetGroupProperties(ctx context.Context, fabricIndex datatype.F
 	if existed {
 		next = prev
 	}
+	oldPolicy := next.McastAddrPolicy // a group without properties is on the default policy's address
 	if policy != nil {
 		next.McastAddrPolicy = *policy
 	}
@@ -189,7 +190,7 @@ func (m *Manager) SetGroupProperties(ctx context.Context, fabricIndex datatype.F
 	}
 	m.mu.Lock()
 	f.props[groupID] = next
-	rebind := (prev.McastAddrPolicy != next.McastAddrPolicy || !existed) && f.hasEndpoints(groupID)
+	rebind := oldPolicy != next.McastAddrPolicy && f.hasEndpoints(groupID)
 	m.mu.Unlock()
 	m.storeMu.Unlock()
 	m.logger.Info("groups.groupcast_properties",

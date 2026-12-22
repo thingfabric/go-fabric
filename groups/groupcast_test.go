@@ -105,6 +105,24 @@ func TestGroupcastPolicyMovesTheMulticastMembership(t *testing.T) {
 		t.Fatal(err)
 	}
 	rebinds = 0
+	// The first properties of a group on the default policy leave its
+	// address as it is.
+	if err := m.AddEndpointForGroup(ctx, 1, 0x0103, 3, new("")); err != nil {
+		t.Fatal(err)
+	}
+	rebinds = 0
+	if err := m.SetGroupProperties(ctx, 1, 0x0103, nil, ptr(true)); err != nil || rebinds != 0 {
+		t.Errorf("properties without a policy change re-triggered the join %d times (%v), want none", rebinds, err)
+	}
+	if _, err := m.RemoveEndpoint(ctx, 1, 3, 0, true); err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range []datatype.GroupID{0x0101, 0x0102} {
+		if err := m.AddEndpointForGroup(ctx, 1, g, 3, new("")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rebinds = 0
 	for _, gid := range []uint16{0x0101, 0x0102} {
 		if err := m.SetGroupProperties(ctx, 1, datatype.GroupID(gid), ptr(PolicyIanaAddr), nil); err != nil {
 			t.Fatal(err)

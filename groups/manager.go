@@ -1167,9 +1167,14 @@ func (m *Manager) removeEndpoint(ctx context.Context, fabricIndex datatype.Fabri
 		m.storeMu.Unlock()
 		return false, err
 	}
+	// A store error ends the walk; what was removed before it is announced
+	// all the same, or the multicast memberships and the GroupTable
+	// subscribers would stay on the state before until the next change.
 	var (
-		existing bool
-		removed  bool
+		existing bool // the endpoint was in one of the groups
+		applied  bool // the table changed
+		removed  bool // a group lost its last endpoint
+		failed   error
 	)
 	m.mu.RLock()
 	ids := make([]datatype.GroupID, 0, len(f.table))
@@ -1193,13 +1198,13 @@ func (m *Manager) removeEndpoint(ctx context.Context, fabricIndex datatype.Fabri
 		rest := slices.DeleteFunc(slices.Clone(e.Endpoints), func(ep datatype.EndpointNumber) bool { return ep == endpoint })
 		if len(rest) == 0 {
 			if err := m.st.RemoveGroupTableEntry(ctx, fabricIndex, id); err != nil {
-				m.storeMu.Unlock()
-				return existing, fmt.Errorf("groups: remove group %d: %w", id, err)
+				failed = fmt.Errorf("groups: remove group %d: %w", id, err)
+				break
 			}
 			m.mu.Lock()
 			delete(f.table, id)
 			m.mu.Unlock()
-			removed = true
+			applied, removed = true, true
 			// A group that lost its last endpoint is deleted, not kept as
 			// a Groupcast member without endpoints: matter.js
 			// GroupcastServer #handleGroupTableChanged /
@@ -1209,8 +1214,8 @@ func (m *Manager) removeEndpoint(ctx context.Context, fabricIndex datatype.Fabri
 			// retainedSenderOnly mark).
 			if hasProps && !retainSender {
 				if err := m.st.RemoveGroupcastGroup(ctx, fabricIndex, id); err != nil {
-					m.storeMu.Unlock()
-					return existing, fmt.Errorf("groups: remove groupcast group %d: %w", id, err)
+					failed = fmt.Errorf("groups: remove groupcast group %d: %w", id, err)
+					break
 				}
 				m.mu.Lock()
 				delete(f.props, id)
@@ -1221,22 +1226,23 @@ func (m *Manager) removeEndpoint(ctx context.Context, fabricIndex datatype.Fabri
 		if err := m.st.UpsertGroupTableEntry(ctx, store.GroupTableEntry{
 			FabricIndex: fabricIndex, GroupID: id, GroupName: e.GroupName, Endpoints: rest,
 		}); err != nil {
-			m.storeMu.Unlock()
-			return existing, fmt.Errorf("groups: persist group %d: %w", id, err)
+			failed = fmt.Errorf("groups: persist group %d: %w", id, err)
+			break
 		}
 		m.mu.Lock()
 		f.table[id] = &TableEntry{GroupID: id, GroupName: e.GroupName, Endpoints: rest}
 		m.mu.Unlock()
+		applied = true
 	}
 	m.storeMu.Unlock()
-	if existing {
+	if applied {
 		m.notifyTable(fabricIndex)
 		m.notifyGroupcast(ctx, fabricIndex)
 	}
 	if removed {
 		m.notify()
 	}
-	return existing, nil
+	return existing, failed
 }
 
 // Membership is one joined group of a fabric: the multicast address the
