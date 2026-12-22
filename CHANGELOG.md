@@ -152,6 +152,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - `cluster/netinfra`: ThreadNetworkDirectory checks a changed network list before it changes the store, and reads the store's capacity once. With a store whose `Capacity` grew while the server ran, AddNetwork stored a network and then answered CONSTRAINT_ERROR, and `ReloadNetworks` served networks ThreadNetworks did not list; both now refuse and change nothing (AddNetwork with RESOURCE_EXHAUSTED).
 - `cluster/media`: a command commits the attributes its port changed. It committed the whole state the port was handed, so a `SetAttributes` of another attribute made while the port ran was lost.
 - `cluster/opstate`: `SetAttributes` applies all of a set or nothing also when another change lands meanwhile; it checked and applied in separate steps. `SetPhaseList` on an OvenCavityOperationalState refuses a phase the cluster does not define (`ErrPhaseNotAllowed`), as `SetAttributes` and the constructor do. The OperationalError event of a `SetAttributes` follows its change notification, as `SetOperationalError`'s does.
+- `device`: an OperationalStateList in a declaration's Initial whose value is no list of OperationalStateStruct is refused with its type; it was read as a list of zero states, and the error named another reason.
 
 ## [0.45.0] — 2026-12-19
 
