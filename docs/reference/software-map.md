@@ -109,7 +109,7 @@ flowchart TD
   L5["endpoints (6)"]
   L4["servers (34)"]
   L3["model-and-protocol (169)"]
-  L2["security-and-storage (21)"]
+  L2["security-and-storage (22)"]
   L1["transport (9)"]
   L0["foundation (29)"]
   L8 -->|7| L7
@@ -137,7 +137,7 @@ flowchart TD
   L5 -->|155| L3
   L5 -->|1| L1
   L5 -->|17| L0
-  L4 -->|286| L3
+  L4 -->|287| L3
   L4 -->|14| L2
   L4 -->|123| L0
   L3 -->|23| L2

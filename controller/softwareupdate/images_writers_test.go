@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -50,84 +51,62 @@ func TestImagesOneWriterPerName(t *testing.T) {
 		for wname, second := range writers {
 			t.Run(bname+"/"+wname, func(t *testing.T) {
 				t.Parallel()
-				imgs := NewImages(ImagesConfig{Blobs: backend(), Ledger: hostLedger(0), Logger: quietLog()})
-				var calls atomic.Int32
-				entered, release := make(chan struct{}), make(chan struct{})
-				imgs.fetch = func(_ context.Context, _ UpdateInfo, w io.Writer) error {
-					if calls.Add(1) == 1 { // the first writer: other bytes, late
-						close(entered)
-						<-release
-						_, err := w.Write(make([]byte, len(img)))
+				synctest.Test(t, func(t *testing.T) {
+					imgs := NewImages(ImagesConfig{Blobs: backend(), Ledger: hostLedger(0), Logger: quietLog()})
+					var calls atomic.Int32
+					entered, release := make(chan struct{}), make(chan struct{})
+					imgs.fetch = func(_ context.Context, _ UpdateInfo, w io.Writer) error {
+						if calls.Add(1) == 1 { // the first writer: other bytes, late
+							close(entered)
+							<-release
+							_, err := w.Write(make([]byte, len(img)))
+							return err
+						}
+						_, err := w.Write(img)
 						return err
 					}
-					_, err := w.Write(img)
-					return err
-				}
-				firstErr := make(chan error, 1)
-				go func() {
-					_, err := imgs.DownloadUpdate(ctx, info, false)
-					firstErr <- err
-				}()
-				<-entered
-				type result struct {
-					name string
-					err  error
-				}
-				secondDone := make(chan result, 1)
-				waiting := contended(t.Context(), &imgs.names, "fff1.8000.prod.3")
-				go func() {
-					name, err := second(imgs)
-					secondDone <- result{name, err}
-				}()
-				var got *result
-				select {
-				case <-waiting: // the second writer waits for the first
-				case r := <-secondDone: // it did not wait
-					got = &r
-				}
-				close(release)
-				if err := <-firstErr; err == nil {
-					t.Fatal("the first writer's bad bytes passed their check")
-				}
-				if got == nil {
-					r := <-secondDone
-					got = &r
-				}
-				if got.err != nil {
-					t.Fatalf("second writer: %v", got.err)
-				}
-				b, err := imgs.Open(ctx, got.name)
-				if err != nil {
-					t.Fatalf("the second writer's image %q does not open after both returned: %v", got.name, err)
-				}
-				closeBlob(b)
+					firstErr := make(chan error, 1)
+					go func() {
+						_, err := imgs.DownloadUpdate(ctx, info, false)
+						firstErr <- err
+					}()
+					<-entered
+					type result struct {
+						name string
+						err  error
+					}
+					secondDone := make(chan result, 1)
+					go func() {
+						name, err := second(imgs)
+						secondDone <- result{name, err}
+					}()
+					synctest.Wait() // the second writer waits for the first, or is through
+					var got *result
+					select {
+					case r := <-secondDone:
+						got = &r
+					default:
+					}
+					close(release)
+					if err := <-firstErr; err == nil {
+						t.Fatal("the first writer's bad bytes passed their check")
+					}
+					if got == nil {
+						r := <-secondDone
+						got = &r
+					}
+					if got.err != nil {
+						t.Fatalf("second writer: %v", got.err)
+					}
+					b, err := imgs.Open(ctx, got.name)
+					if err != nil {
+						t.Fatalf("the second writer's image %q does not open after both returned: %v", got.name, err)
+					}
+					closeBlob(b)
+				})
 			})
 		}
 	}
-}
-
-// contended closes the returned channel once a second writer of the name
-// has come for its lock.
-func contended(ctx context.Context, n *nameLocks, name string) <-chan struct{} {
-	out := make(chan struct{})
-	users := func() int {
-		n.mu.Lock()
-		defer n.mu.Unlock()
-		if l := n.locks[name]; l != nil {
-			return l.users
-		}
-		return 0
-	}
-	go func() {
-		for users() < 2 {
-			if ctx.Err() != nil {
-				return
-			}
-			time.Sleep(time.Millisecond)
-		}
-		close(out)
-	}()
-	return out
 }
 
 // streamAndPutBlobs is a BlobStreamer that also takes and returns whole
