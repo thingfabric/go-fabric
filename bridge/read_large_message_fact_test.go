@@ -148,7 +148,10 @@ func TestSubscriptionReportsStateWhetherTheirRouteCarriesLargeMessages(t *testin
 				if tc.tcp {
 					src = tcpTestRoute()
 				}
-				target := subTarget{src: src, subject: contract.Subject{AuthMode: datatype.AuthModePASE}}
+				target, ok := b.reportTarget(b.newReportState(nil, subTarget{src: src, subject: contract.Subject{AuthMode: datatype.AuthModePASE}}))
+				if !ok {
+					t.Fatal("no target")
+				}
 				sub := &subscription.Subscription{AttributePaths: []im.ConcreteAttributePath{largeMessageReadPath}}
 				if reports := b.subscriptionAttributeReports(context.Background(), d, target, sub, []im.ConcreteAttributePath{largeMessageReadPath}); len(reports) != 1 {
 					t.Fatalf("reports %+v, want one", reports)

@@ -195,7 +195,7 @@ func (r *foreignRoute) reply(opcode uint8, payload []byte, last bool) error {
 // otherwise.
 func reportRoute(src net.Addr) net.Addr {
 	if r, ok := src.(*foreignRoute); ok {
-		return &foreignRoute{session: r.session}
+		return &foreignRoute{session: r.session, added: r.added}
 	}
 	return src
 }
@@ -261,10 +261,11 @@ func (b *Bridge) foreignGone(src net.Addr, sub *subscription.Subscription) bool 
 	return ok && sub.CurrentSessionID() == r.session.ID() && !b.keeps(r)
 }
 
-// keeps reports whether the bridge still knows the session of r, a request's
-// route: the very one, not another that has its id since.
+// keeps reports whether the bridge still knows the session of r, a request's or
+// a subscription's route: the very one, not another that has its id since.
 func (b *Bridge) keeps(r *foreignRoute) bool {
-	return r.added != nil && b.routes.foreignSession(r.session.ID()) == r.added
+	kept := b.routes.foreignSession(r.session.ID())
+	return kept != nil && (kept == r || kept == r.added)
 }
 
 // ServeRequest serves a request a peer sent on a session of another stack

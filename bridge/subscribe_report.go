@@ -45,15 +45,11 @@ type subTarget struct {
 	peerSourceNodeID    datatype.NodeID
 	sessionID           datatype.SessionID
 
-	// Authorization context captured at Subscribe time, so ongoing
-	// reports enforce the SAME ACL + fabric projection as the initial
-	// read (Matter §8.5 / §6.6; matter.js ServerSubscription re-applies
-	// the read-response authority on every update). Without these the
-	// engine tick would ship attribute/event data the subject is no
-	// longer (or never was) permitted to see. A subscription established
-	// over a PASE session keeps the PASE auth mode, so ongoing reports keep
-	// the commissioning channel's implicit Administer grant even after
-	// AddNOC adopted the session onto a fabric. The zero subject is refused
+	// subject is the subscriber the subscription was made for: what a session
+	// has to be to report on ([Bridge.reportSubject]) or to take the
+	// subscription over ([Bridge.supersedingSubjectMatches]), and what the
+	// persisted record names. In the target of one report ([Bridge.reportTarget])
+	// it is the subject the report is read as. The zero subject is refused
 	// every report.
 	subject contract.Subject
 }
@@ -102,7 +98,7 @@ func (b *Bridge) reportSubscription(ctx context.Context, sub *subscription.Subsc
 		return
 	}
 	st := reportStateOf(sub)
-	target, ok := st.current()
+	target, ok := b.reportTarget(st)
 	if !ok {
 		return
 	}
@@ -435,7 +431,7 @@ func (b *Bridge) subscriptionAttributeReports(ctx context.Context, dispatcher im
 	// keep receiving attributes it is not permitted to read (or another
 	// fabric's fabric-scoped rows). Mirrors the subCtx stamping the
 	// initial read applies in handleSubscribeRequest.
-	readCtx := withReadAuthority(contract.WithSubject(ctx, b.reportSubject(target)), dispatcher)
+	readCtx := withReadAuthority(contract.WithSubject(ctx, target.subject), dispatcher)
 	var reports []im.AttributeReport
 	for _, path := range b.unskippedChangedPaths(readCtx, dispatcher, sub, paths) {
 		for _, rr := range b.readAuthorizedResults(readCtx, dispatcher, path) {
@@ -475,7 +471,7 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 		return
 	}
 	st := reportStateOf(sub)
-	target, ok := st.current()
+	target, ok := b.reportTarget(st)
 	if !ok {
 		return
 	}
@@ -981,16 +977,44 @@ func (b *Bridge) releaseReportCounter(sessionID datatype.SessionID, counter data
 	}
 }
 
-// reportSubject is target's subject as one report of its subscription reads
-// it: the identity captured at Subscribe time, with LargeMessage for the
-// route this report goes out on ([Bridge.currentPeerAddr], the route
-// [Bridge.reportSubscription] sends to). The transport is judged per
-// report, not once at Subscribe: a session's route can move, and a server
+// reportTarget is where one report of a subscription goes and the subject it is
+// judged by ([Bridge.reportSubject]); ok is false once the subscription ended, or
+// when it has no route.
+func (b *Bridge) reportTarget(st *reportState) (target subTarget, ok bool) {
+	if target, ok = st.current(); ok {
+		target.subject = b.reportSubject(target)
+	}
+	return target, ok
+}
+
+// reportSubject is the subject one report to target is read as: the one the
+// session it goes out on has at that moment, CASE Authenticated Tags included.
+// target.subject is the subscriber the subscription was made for, and the
+// session has to be its CASE session still: a session that is gone, or an id
+// that names another peer's session by now, has no subject here, and every
+// attribute and event is refused.
+//
+// A subscription made over PASE keeps its subject: AddNOC puts the session onto
+// a fabric, and the commissioner's implicit Administer grant stays.
+//
+// LargeMessage is the route's this report goes out on ([Bridge.currentPeerAddr],
+// the route [Bridge.reportSubscription] sends to): a session's route can move,
+// and a server
 // whose answer depends on the transport (TlsCertificateManagement's
 // certificate fields, Core §14.4.5.2) must answer for the transport that
 // carries it, as a Read is answered for its own.
+//
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:890-895
+// at effbe2151: an update is read as the remote actor of the exchange it opens on
+// the subscription's session.
 func (b *Bridge) reportSubject(target subTarget) contract.Subject {
 	s := target.subject
+	if !s.IsPASE() {
+		s = b.describedSubject(target.sessionID, s.FabricFiltered, target.src)
+		if s.AuthMode != datatype.AuthModeCASE || s.Fabric != target.subject.Fabric || s.NodeID != target.subject.NodeID {
+			return contract.Subject{}
+		}
+	}
 	s.LargeMessage = routeCarriesLargeMessages(b.currentPeerAddr(target.sessionID, target.src))
 	return s
 }

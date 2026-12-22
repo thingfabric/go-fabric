@@ -1054,6 +1054,9 @@ func TestSupersessionAcrossStacks(t *testing.T) {
 			if len(got) != 1 || got[0].opcode != im.OpcodeReportData {
 				t.Fatalf("the newer session got %+v, want the report", got)
 			}
+			if rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(got[0].payload), attributeValueReader, nil); err != nil || len(rd.Reports) != 1 {
+				t.Fatalf("the report is %+v, %v; want the change, read as the newer session's subject", rd, err)
+			}
 			if sub, err := r.mgr.Get(resp.SubscriptionID); err != nil || sub.CurrentSessionID() != stackOtherID {
 				t.Fatalf("subscription %d: %v", resp.SubscriptionID, err)
 			}

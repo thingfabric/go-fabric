@@ -35,6 +35,17 @@ func Covers(subject uint64, node datatype.NodeID, cats []uint32) bool {
 	return node != 0 && subject == uint64(node)
 }
 
+// SameCATs reports whether a and b hold the same tags, as sets: order and
+// repetition say nothing. Mirrors matter.js
+// packages/protocol/src/session/SessionManager.ts:1246-1250 at effbe2151
+// (hasEqualCats).
+func SameCATs(a, b []uint32) bool {
+	in := func(tags []uint32) func(uint32) bool {
+		return func(tag uint32) bool { return !slices.Contains(tags, tag) }
+	}
+	return !slices.ContainsFunc(a, in(b)) && !slices.ContainsFunc(b, in(a))
+}
+
 // CoversCAT reports whether the tag of a subject covers the tag held: the
 // same identifier, held in at least the subject's version. A subject's tag of
 // version 0 is invalid and covers none, as in connectedhomeip

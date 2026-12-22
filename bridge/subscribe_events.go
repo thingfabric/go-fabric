@@ -71,7 +71,7 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 		return
 	}
 	st := reportStateOf(sub)
-	target, ok := st.current()
+	target, ok := b.reportTarget(st)
 	if !ok {
 		return
 	}

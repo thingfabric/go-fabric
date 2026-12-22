@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"context"
+	"reflect"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -25,91 +26,145 @@ func (r taggedSessions) DescriptorFor(id datatype.SessionID) (SessionDescriptor,
 	return d, ok
 }
 
-// movedSubscription subscribes over session former, whose peer reads the
-// attribute by its CAT alone, and lets session newer supersede it. The newer
-// session's peer is the same node with newerCATs.
-func movedSubscription(t *testing.T, newerCATs []uint32) (b *Bridge, sub *subscription.Subscription, newer datatype.SessionID) {
+// The sessions and the tag of the tests below: the attribute is readable by the
+// tag alone.
+const (
+	taggedFormer = datatype.SessionID(50)
+	taggedNewer  = datatype.SessionID(51)
+	readingTag   = uint32(0xABCD_0002)
+)
+
+// taggedSubscription is a subscription on session former, whose peer has
+// readingTag, beside a newer session of the same node; sessions' entries may be
+// changed.
+func taggedSubscription(t *testing.T) (*Bridge, *subscription.Subscription, taggedSessions) {
 	t.Helper()
-	const former, tag = datatype.SessionID(50), uint32(0xABCD_0002)
-	newer = former + 1
 	peer := datatype.NodeID(readsNothingSubject)
 	acl := &switchableACL{}
 	acl.set(contract.ACLEntry{
 		FabricIndex: 1, Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE,
-		Subjects: []uint64{0xFFFF_FFFD_0000_0000 | uint64(tag)},
+		Subjects: []uint64{0xFFFF_FFFD_0000_0000 | uint64(readingTag)},
 	})
-	b = readsNothingBridge(t, acl, &countingOnOff{})
-	b.AttachSessionLookup(taggedSessions{
+	b := readsNothingBridge(t, acl, &countingOnOff{})
+	sessions := taggedSessions{
 		&supersessionRegistry{
-			live:     map[uint16]bool{uint16(former): true, uint16(newer): true},
-			subjects: map[uint16]datatype.NodeID{uint16(former): peer, uint16(newer): peer},
+			live:     map[uint16]bool{uint16(taggedFormer): true, uint16(taggedNewer): true},
+			subjects: map[uint16]datatype.NodeID{uint16(taggedFormer): peer, uint16(taggedNewer): peer},
+			pase:     map[uint16]bool{},
 		},
-		map[datatype.SessionID][]uint32{former: {tag}, newer: newerCATs},
-	})
+		map[datatype.SessionID][]uint32{taggedFormer: {readingTag}, taggedNewer: {readingTag}},
+	}
+	b.AttachSessionLookup(sessions)
 	m := subscription.NewManager(subscription.Config{}, nil)
 	b.AttachSubscriptionManager(m)
 	sub, err := m.Subscribe(subscription.SubscribeArgs{
-		FabricIndex: 1, PeerNodeID: peer, SessionID: former, MaxIntervalCeiling: 60,
+		FabricIndex: 1, PeerNodeID: peer, SessionID: taggedFormer, MaxIntervalCeiling: 60,
 		AttributePaths: []im.ConcreteAttributePath{rootOnOffPath()},
+		State:          b.newReportState(m, subTarget{src: loopbackSrc(), sessionID: taggedFormer, subject: b.sessionSubject(taggedFormer, true)}),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.plantTarget(sub.ID, subTarget{src: loopbackSrc(), sessionID: former, subject: b.sessionSubject(former, true)})
-	if n := len(reportedAttributes(b, sub)); n != 1 {
+	if n := reportedAttributes(b, sub); n != 1 {
 		t.Fatalf("%d attributes reported on the former session, want 1: its peer has the tag", n)
 	}
-	b.SessionSuperseded(former, newer)
-	return b, sub, newer
+	return b, sub, sessions
 }
 
-// reportedAttributes is what a report of sub's attribute carries now.
-func reportedAttributes(b *Bridge, sub *subscription.Subscription) []im.AttributeReport {
-	target, ok := b.subscriptionTargetOf(sub)
+// reportedAttributes counts what a report of sub's attribute carries now.
+func reportedAttributes(b *Bridge, sub *subscription.Subscription) int {
+	target, ok := b.reportTarget(reportStateOf(sub))
 	if !ok {
-		return nil
+		return -1
 	}
-	return b.subscriptionAttributeReports(context.Background(), b.Dispatcher(), target, sub, sub.AttributePaths)
+	return len(b.subscriptionAttributeReports(context.Background(), b.Dispatcher(), target, sub, sub.AttributePaths))
 }
 
-// TestAReportOfAMovedSubscriptionReadsAsTheNewSessionsSubject pins how a report
-// reads after its subscription moved to a session of the same node without the
-// tag the access rests on: as the subject captured at the Subscribe, whose tag
-// still grants it. The subject derived from the session for each report turns
-// this expectation round.
-func TestAReportOfAMovedSubscriptionReadsAsTheNewSessionsSubject(t *testing.T) {
+// TestAReportReadsAsItsSessionsSubject: a report is judged by the subject of the
+// session it goes out on at that moment, tags included, not by a copy taken at
+// the Subscribe. matter.js reads an update as the actor of the exchange it opens
+// on the subscription's session
+// (packages/node/src/node/server/ServerSubscription.ts:890-895 at effbe2151).
+// What the session's id names has to be the subscriber still.
+func TestAReportReadsAsItsSessionsSubject(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name   string
+		change func(s taggedSessions)
+		want   int
+	}{
+		{"nothing changed", func(taggedSessions) {}, 1},
+		{"the session lost the tag", func(s taggedSessions) { s.cats[taggedFormer] = nil }, 0},
+		{"the session has another version of the tag", func(s taggedSessions) { s.cats[taggedFormer] = []uint32{readingTag - 1} }, 0},
+		{"the id names another node", func(s taggedSessions) { s.subjects[uint16(taggedFormer)] = 0xCCCC }, 0},
+		{"the id names another fabric's session", func(s taggedSessions) { s.fabrics = map[datatype.SessionID]uint8{taggedFormer: 2} }, 0},
+		{"the id names a PASE session", func(s taggedSessions) { s.pase[uint16(taggedFormer)] = true }, 0},
+		{"the session is gone", func(s taggedSessions) { s.live[uint16(taggedFormer)] = false }, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				b, sub, sessions := taggedSubscription(t)
+				c.change(sessions)
+				if n := reportedAttributes(b, sub); n != c.want {
+					t.Errorf("%d attributes reported, want %d", n, c.want)
+				}
+			})
+		})
+	}
+}
+
+// TestAPASESubscriptionKeepsItsSubject: a subscription made over PASE reads as
+// the commissioner after AddNOC put its session onto a fabric.
+func TestAPASESubscriptionKeepsItsSubject(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		b, sub, newer := movedSubscription(t, nil)
-		if sub.CurrentSessionID() != newer {
-			t.Fatalf("the subscription is on session %d", sub.CurrentSessionID())
-		}
-		if subject := b.sessionSubject(newer, true); len(subject.CATs) != 0 {
-			t.Fatalf("the newer session has the tags %v", subject.CATs)
-		}
-		target, _ := b.subscriptionTargetOf(sub)
-		target.subject = b.sessionSubject(newer, true)
-		if n := len(b.subscriptionAttributeReports(t.Context(), b.Dispatcher(), target, sub, sub.AttributePaths)); n != 0 {
-			t.Fatalf("the newer session's own subject reads %d attributes, want none", n)
-		}
-		if n := len(reportedAttributes(b, sub)); n != 1 {
-			t.Errorf("%d attributes reported, want 1: today's report keeps the captured subject", n)
+		b, _, sessions := taggedSubscription(t)
+		sessions.pase[uint16(taggedFormer)] = true
+		captured := contract.Subject{AuthMode: datatype.AuthModePASE}
+		sub := b.plantTarget(77, subTarget{src: loopbackSrc(), sessionID: taggedFormer, subject: captured})
+		if target, ok := b.reportTarget(reportStateOf(sub)); !ok || !reflect.DeepEqual(target.subject, captured) {
+			t.Errorf("routed %v, reads as %+v; want %+v", ok, target.subject, captured)
 		}
 	})
 }
 
-// TestSupersessionOntoOtherCATs pins the bridge's check of a superseding
-// session: it compares the fabric and the node and leaves the tags to the
-// session registry, so a session with other tags takes the subscription too.
-func TestSupersessionOntoOtherCATs(t *testing.T) {
+// TestSupersessionOntoOtherCATsMovesNothing: a superseding session takes the
+// former one's subscriptions only with the same CASE Authenticated Tags, as a
+// set. Ports the rule of matter.js supersedes and hasEqualCats
+// (packages/protocol/src/session/SessionManager.ts:1242-1250 at effbe2151) for
+// the bridge's own check.
+func TestSupersessionOntoOtherCATsMovesNothing(t *testing.T) {
 	t.Parallel()
-	for name, cats := range map[string][]uint32{"the same": {0xABCD_0002}, "a newer version": {0xABCD_0003}, "another": {0x1234_0001}, "none": nil} {
-		t.Run(name, func(t *testing.T) {
+	for _, c := range []struct {
+		name          string
+		former, newer []uint32
+		moves         bool
+	}{
+		{"the same", []uint32{readingTag}, []uint32{readingTag}, true},
+		{"the same in another order, one twice", []uint32{readingTag, 0x1234_0001}, []uint32{0x1234_0001, readingTag, readingTag}, true},
+		{"a newer version", []uint32{readingTag}, []uint32{readingTag + 1}, false},
+		{"another", []uint32{readingTag}, []uint32{0x1234_0001}, false},
+		{"one more", []uint32{readingTag}, []uint32{readingTag, 0x1234_0001}, false},
+		{"one less", []uint32{readingTag, 0x1234_0001}, []uint32{readingTag}, false},
+		{"none", []uint32{readingTag}, nil, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
-				_, sub, newer := movedSubscription(t, cats)
-				if sub.IsClosed() || sub.CurrentSessionID() != newer {
-					t.Errorf("closed %v, on %d; want open on %d", sub.IsClosed(), sub.CurrentSessionID(), newer)
+				b, sub, sessions := taggedSubscription(t)
+				sessions.cats[taggedFormer], sessions.cats[taggedNewer] = c.former, c.newer
+				target, _ := b.plantedTarget(sub.ID)
+				target.subject = b.sessionSubject(taggedFormer, true)
+				b.plantTarget(sub.ID, target)
+				b.SessionSuperseded(taggedFormer, taggedNewer)
+				want := taggedFormer
+				if c.moves {
+					want = taggedNewer
+				}
+				target, _ = b.plantedTarget(sub.ID)
+				if sub.IsClosed() || sub.CurrentSessionID() != want || target.sessionID != want {
+					t.Errorf("closed %v, on %d, reports on %d; want open on %d", sub.IsClosed(), sub.CurrentSessionID(), target.sessionID, want)
 				}
 			})
 		})

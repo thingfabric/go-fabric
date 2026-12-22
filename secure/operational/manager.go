@@ -19,6 +19,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/aclsubject"
 	"thingfabric.dev/go-fabric/internal/clockvar"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -132,7 +133,7 @@ func (m *Manager) supersededByLocked(newer *Entry) []*Entry {
 			continue
 		}
 		former, ok := e.caseSubject()
-		if !ok || former.FabricIndex != subject.FabricIndex || former.PeerNodeID != subject.PeerNodeID || !equalCATSets(subject.PeerCATs, former.PeerCATs) {
+		if !ok || former.FabricIndex != subject.FabricIndex || former.PeerNodeID != subject.PeerNodeID || !aclsubject.SameCATs(subject.PeerCATs, former.PeerCATs) {
 			continue
 		}
 		older = append(older, e)
@@ -218,23 +219,6 @@ func (m *Manager) unindexPeerLocked(e *Entry) {
 func (m *Manager) removeLocked(id datatype.SessionID, e *Entry) {
 	delete(m.sessions, id)
 	m.unindexPeerLocked(e)
-}
-
-// equalCATSets reports whether a and b hold the same tags as sets.
-// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:1246-1250
-// at effbe2151 (hasEqualCats).
-func equalCATSets(a, b []uint32) bool {
-	for _, x := range a {
-		if !slices.Contains(b, x) {
-			return false
-		}
-	}
-	for _, x := range b {
-		if !slices.Contains(a, x) {
-			return false
-		}
-	}
-	return true
 }
 
 // ResumptionStore is the subset of [store.Store] the manager
