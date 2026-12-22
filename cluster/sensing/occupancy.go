@@ -88,10 +88,10 @@ type OccupancyConfig struct {
 //     :206-275). The deprecated *OccupiedToUnoccupiedDelay attributes,
 //     when served, read and write HoldTime (:151-155, :170-181).
 //
-// Persistence: chip persists HoldTime (.cpp:111-123, :265-272). As for
-// [AmbientContext], the host persists it here: a change is reported
-// through the server's change notification (the typed OnChanged), and
-// [OccupancyConfig].HoldTime restores it.
+// Persistence: chip persists HoldTime (OccupancySensingCluster.cpp:111-123,
+// :265-272). As for [AmbientContext], the host persists it here: a change is
+// reported through the server's change notification (the typed OnChanged),
+// and [OccupancyConfig].HoldTime restores it.
 //
 // With an [OccupancyConfig].Source the server is the one the measurement
 // class Occupancy materialises: Occupancy starts at the source's reading
@@ -359,7 +359,7 @@ func (o *Occupancy) setHoldTime(ctx context.Context, tx *specserver.Tx, h uint16
 		o.mu.Unlock()
 		return false, spec.Errorf(contract.StatusConstraintError, "OccupancySensing: HoldTime %d outside %d..%d", h, o.limits[0], o.limits[1])
 	}
-	if h == o.holdTime { // :212-215: the same value is a successful no-op
+	if h == o.holdTime { // the same value is a successful no-op
 		o.mu.Unlock()
 		return false, nil
 	}
@@ -475,13 +475,12 @@ func (o *Occupancy) queueOccupancyLocked(ctx context.Context, tx *specserver.Tx,
 	o.pending = append(o.pending, occStore{ctx: ctx, tx: tx, origin: contract.OriginHostSet, values: map[datatype.AttributeID]any{occdef.AttrOccupancy: bitmap}})
 }
 
-// publish makes the queued stores in the order they were decided, outside
-// mu, so their change notification may set this server again. One
-// goroutine makes them at a time: a caller that finds another making them
-// leaves its own to that one and returns — a listener's set made from
-// within a store's notification among them, which is stored when that
-// notification has returned. A caller nobody races stores before it
-// returns.
+// publish makes the queued stores in the order they were decided, outside mu,
+// so their change notification may set this server again. One goroutine at a
+// time has the queue: another that comes meanwhile leaves its store there and
+// returns, and so does a listener that sets the server from within a store's
+// notification; the first one makes those stores too, after that notification
+// has returned. A caller nobody races stores before it returns.
 func (o *Occupancy) publish() {
 	o.mu.Lock()
 	if o.publishing {
