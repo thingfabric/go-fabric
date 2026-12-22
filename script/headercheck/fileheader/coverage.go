@@ -277,6 +277,13 @@ func CheckHeaders(root string) (*Coverage, []string, error) {
 	for _, name := range untracked {
 		wrong = append(wrong, name+": an untracked .go file, which no check reads: add or remove it")
 	}
+	if page, err := os.ReadFile(filepath.Join(root, NoticesPage)); err != nil { //nolint:gosec // G304: a file of the checkout
+		return nil, nil, err
+	} else if _, stale, err := tree.SetTable(string(page)); err != nil {
+		wrong = append(wrong, err.Error())
+	} else if stale {
+		wrong = append(wrong, NoticesPage+": its table of the files with portions of connectedhomeip is not what chip.tsv, compared.tsv and notices.tsv say: run `make headers`")
+	}
 	for _, p := range unchecked.Unused() {
 		wrong = append(wrong, fmt.Sprintf("%s: the header row %s leaves out no file", UncheckedFile, p))
 	}

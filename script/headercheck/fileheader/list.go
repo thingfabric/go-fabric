@@ -44,7 +44,7 @@ func ParseList(text string) (*List, error) {
 		if len(cols) != 3 || cols[0] == "" || cols[2] == "" {
 			return nil, fmt.Errorf("line %d: want path, source and source file, separated by tabs", i+1)
 		}
-		src, ok := parseSource(cols[1])
+		src, ok := ParseSource(cols[1])
 		if !ok {
 			return nil, fmt.Errorf("line %d: %q is no source", i+1, cols[1])
 		}

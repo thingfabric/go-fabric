@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -797,10 +796,11 @@ func TestParseLists(t *testing.T) {
 		}
 	}
 	for row, ok := range map[string]bool{
-		"a.go\tmatter.js\tX.ts\t1-9, 12": true, "a.go\tmatter.js\tX.ts\t": false, "a.go\tlibfoo\tX.ts\t1": false,
-		"b.go\tmatter.js\tX.ts\t1\na.go\tmatter.js\tX.ts\t1": false,
+		"a.go\tmatter.js\tX.ts\t1-9, 12\tportion\tthe loop": true, "a.go\tmatter.js\tX.ts\t\tportion\tthe loop": false, "a.go\tlibfoo\tX.ts\t1\tportion\tthe loop": false,
+		"a.go\tmatter.js\tX.ts\t1\tother\tthe loop": false, "a.go\tmatter.js\tX.ts\t1\tportion\t": false, "a.go\tmatter.js\tX.ts\t1\tprotocol layout\tthe fields": false,
+		"a.go\tmatter.js\tX.ts\t1\tprotocol layout\tthe fields, §4.13.2": true, "a.go\tmatter.js\tX.ts\t1\tportion\ta\na.go\tmatter.js\tX.ts\t2\tportion\tb": false,
 	} {
-		if _, err := ParseFollowed(row + "\n"); (err == nil) != ok {
+		if _, err := ParseCompared(row + "\n"); (err == nil) != ok {
 			t.Errorf("followed: %q: %v", row, err)
 		}
 	}
@@ -865,27 +865,6 @@ func TestTextWords(t *testing.T) {
 	for _, text := range []string{"one two (X." + "ts:12) three", "one two (see :12-14) three", "one 1 two 2 three", "one X." + "ts:12-14 two three"} {
 		if got := strings.Join(TextWords(text), " "); got != "one two three" {
 			t.Errorf("%q reads %q", text, got)
-		}
-	}
-}
-
-// TestNoticesListPorts: THIRD-PARTY-NOTICES.md names every file of the
-// module, or its package, that chip.tsv gives a connectedhomeip source and
-// that is no test.
-func TestNoticesListPorts(t *testing.T) {
-	t.Parallel()
-	const root = "../../.."
-	chip, err := ReadCHIPSources(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	page, err := os.ReadFile(filepath.Join(root, "THIRD-PARTY-NOTICES.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range chip.paths() {
-		if !isTest(name) && !strings.Contains(string(page), "`"+name+"`") && !strings.Contains(string(page), "`"+path.Dir(name)+"`") {
-			t.Errorf("THIRD-PARTY-NOTICES.md does not name %s", name)
 		}
 	}
 }

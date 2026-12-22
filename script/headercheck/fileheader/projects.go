@@ -76,7 +76,7 @@ func ParseProjects(text string) (*Projects, error) {
 		if cols[1] != "-" {
 			names = append(names, strings.Split(cols[1], ",")...)
 		}
-		_, isSource := parseSource(cols[0])
+		_, isSource := ParseSource(cols[0])
 		for _, name := range names {
 			lower := strings.ToLower(name)
 			if _, ok := p.licences[lower]; ok {

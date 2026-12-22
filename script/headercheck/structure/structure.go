@@ -251,25 +251,25 @@ type Source struct {
 }
 
 // NewIndex reads the functions of the source files, whose names tell the
-// sources apart. The functions of each are returned by its name as well.
+// sources apart, and drops their texts. The functions of each are returned by
+// its name as well.
 func NewIndex(sources []Source) (x *Index, byName map[string][]Function) {
 	each(len(sources), func(i int) {
 		s := &sources[i]
 		s.funcs = Functions(s.Name, s.Text)
-		for _, f := range s.funcs {
-			if feats, shape := read(f.body, false); len(feats) >= minFeatures || len(shape) >= minShape {
+		for j := range s.funcs {
+			if feats, shape := read(s.funcs[j].body, false); len(feats) >= minFeatures || len(shape) >= minShape {
 				s.read = append(s.read, unread{feats: feats, shape: shape})
 			}
+			s.funcs[j].body = nil // the sources are large: neither tokens nor text are kept
 		}
+		s.Text = ""
 	})
 	x = &Index{ids: map[string]int32{}, lists: map[int32][]int32{}}
 	byName = map[string][]Function{}
 	for i := range sources {
 		s := &sources[i]
 		x.files = append(x.files, s.Name)
-		for j := range s.funcs {
-			s.funcs[j].body = nil
-		}
 		byName[s.Name] = s.funcs
 		for _, p := range s.read {
 			f := features{shape: p.shape}

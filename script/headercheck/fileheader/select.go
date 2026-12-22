@@ -41,7 +41,7 @@ const (
 	Registered
 	// Declared: the file declares the structure of a source file.
 	Declared
-	// Follows: a row of followed.tsv.
+	// Follows: a row of compared.tsv.
 	Follows
 	reasonCount
 )
@@ -122,7 +122,7 @@ type Tree struct {
 	notices     Notices
 	registered  *Registers
 	projects    *Projects
-	followed    *Followed
+	compared    *Compared
 	// judging are the words of [WordsFile], named the projects as words.
 	judging []string
 	named   map[string]bool
@@ -184,7 +184,7 @@ func Read(root string, names []string) (*Tree, error) {
 	if t.projects, err = ReadProjects(root); err != nil {
 		return nil, err
 	}
-	if t.followed, err = ReadFollowed(root); err != nil {
+	if t.compared, err = ReadCompared(root); err != nil {
 		return nil, err
 	}
 	words, err := ReadWords(root)
@@ -223,7 +223,7 @@ func Each(n int, f func(i int)) {
 
 func newTree(root string, serverTests map[string]bool, carried *List) *Tree {
 	return &Tree{
-		root: root, serverTests: serverTests, carried: carried, decided: &Decisions{}, registered: &Registers{}, followed: &Followed{},
+		root: root, serverTests: serverTests, carried: carried, decided: &Decisions{}, registered: &Registers{}, compared: &Compared{},
 		files: map[string]*file{}, verdicts: map[string]Verdict{}, packages: map[string]origins{},
 	}
 }
@@ -356,7 +356,7 @@ func (t *Tree) verdict(name string) Verdict {
 	}
 	v.add(Listed, t.carried.origins(name))
 	v.add(Registered, f.registered)
-	v.add(Follows, t.followed.byPath[name])
+	v.add(Follows, t.compared.byPath[name])
 	for _, d := range f.declared {
 		var o origins
 		o[d.Source] = []string{d.File}

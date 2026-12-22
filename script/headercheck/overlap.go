@@ -132,29 +132,40 @@ func readings(text string) [][]string {
 	return all
 }
 
-type position struct {
-	block *block
-	at    int
-}
+// position is a window of the corpus: where it begins, and the next position
+// of a window with the same hash, 0 for none.
+type position struct{ block, at, next int32 }
 
 // corpus is the module's comment blocks, found by their windows.
 type corpus struct {
-	size    int // the shortest run
-	blocks  []*block
-	windows map[uint64][]position
+	size   int // the shortest run
+	blocks []*block
+	// texts are the blocks and their other readings, windows the first
+	// position of each window by its hash, positions all of them from 1 on:
+	// there are millions.
+	texts     []*block
+	windows   map[uint64]int32
+	positions []position
 	// unread are the source files whose comments were not read to their end.
 	unread []string
 }
 
-func newCorpus(size int) *corpus { return &corpus{size: size, windows: map[uint64][]position{}} }
+func newCorpus(size int) *corpus {
+	return &corpus{size: size, windows: map[uint64]int32{}, positions: make([]position, 1)}
+}
 
 // add adds texts of the file called name.
 func (c *corpus) add(name string, blocks []fileheader.Block) {
 	for _, b := range blocks {
 		var first *block
 		for _, words := range readings(b.Text) {
-			bl := &block{file: name, line: b.Line, end: b.End, words: words, found: map[int][]place{}}
-			windows(bl.words, c.size, func(h uint64, at int) { c.windows[h] = append(c.windows[h], position{bl, at}) })
+			bl := &block{file: name, line: b.Line, end: b.End, words: words}
+			n := int32(len(c.texts)) //nolint:gosec // G115: a count of comments
+			c.texts = append(c.texts, bl)
+			windows(bl.words, c.size, func(h uint64, at int) {
+				c.positions = append(c.positions, position{n, int32(at), c.windows[h]}) //nolint:gosec // G115: a count of words
+				c.windows[h] = int32(len(c.positions) - 1)                              //nolint:gosec // G115: a count of windows
+			})
 			if first == nil {
 				first = bl
 				c.blocks = append(c.blocks, bl)
@@ -181,9 +192,14 @@ func (c *corpus) matchTexts(at place, texts []fileheader.Block) {
 	for _, comment := range texts {
 		for _, words := range readings(comment.Text) {
 			windows(words, c.size, func(h uint64, _ int) {
-				for _, p := range c.windows[h] {
-					if have := p.block.found[p.at]; len(have) == 0 || have[len(have)-1] != at {
-						p.block.found[p.at] = append(have, at)
+				for i := c.windows[h]; i > 0; i = c.positions[i].next {
+					p := c.positions[i]
+					b := c.texts[p.block]
+					if b.found == nil {
+						b.found = map[int][]place{}
+					}
+					if have := b.found[int(p.at)]; len(have) == 0 || have[len(have)-1] != at {
+						b.found[int(p.at)] = append(have, at)
 					}
 				}
 			})
@@ -410,7 +426,7 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 		return err
 	}
 	findings = append(findings, stale...)
-	findings = append(findings, checkFollowed(tree, heads)...)
+	findings = append(findings, checkCompared(tree, heads)...)
 	held, err := holdParallels(w, root, pairs, tree, mode.writes())
 	if err != nil {
 		return err
@@ -448,15 +464,15 @@ func readSources(w *bytes.Buffer, trees []sourceTree, f func(at place, text stri
 	return heads, nil
 }
 
-// checkFollowed holds each row of followed.tsv to a file of its source, and
+// checkCompared holds each row of compared.tsv to a file of its source, and
 // each declaration to one.
-func checkFollowed(tree *fileheader.Tree, heads [fileheader.SourceCount]map[string]string) []string {
+func checkCompared(tree *fileheader.Tree, heads [fileheader.SourceCount]map[string]string) []string {
 	var out []string
-	for _, r := range tree.Followed().Rows() {
+	for _, r := range tree.Compared().Rows {
 		if !tree.Has(r.Path) {
-			out = append(out, fmt.Sprintf("followed.tsv: %s is gone", r.Path))
+			out = append(out, fmt.Sprintf("compared.tsv: %s is gone", r.Path))
 		} else if _, ok := heads[r.Source][r.File]; !ok {
-			out = append(out, fmt.Sprintf("followed.tsv: %s: %s has no %s at its commit", r.Path, r.Source, r.File))
+			out = append(out, fmt.Sprintf("compared.tsv: %s: %s has no %s at its commit", r.Path, r.Source, r.File))
 		}
 	}
 	return out
@@ -652,7 +668,7 @@ func judge(found []run, exempt, settled []exemption, noted func(*run) bool) []st
 		findings = append(findings, fmt.Sprintf("the file does not name the source of %s", r))
 	}
 	for _, e := range exempt {
-		if !used[e] {
+		if !used[e] && e.source != specSource { // those are of -spectext
 			findings = append(findings, fmt.Sprintf("exempt.tsv: %s has no unnamed run %s of %s %s", e.file, e.hash, e.source, e.from))
 		}
 	}

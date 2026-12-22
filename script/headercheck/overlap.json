@@ -10173,32 +10173,11 @@
     "windows": "6f9bbaf3"
    },
    {
-    "hash": "889c68138ccc3829",
-    "words": 7,
-    "source": "connectedhomeip",
-    "file": "src/app/clusters/mode-base-server/README.md",
-    "windows": "889c6813"
-   },
-   {
     "hash": "e0aef873ade0317a",
     "words": 7,
     "source": "connectedhomeip",
     "file": "src/app/clusters/thread-border-router-management-server/thread-border-router-management-server.h",
     "windows": "e0aef873"
-   },
-   {
-    "hash": "889c68138ccc3829",
-    "words": 7,
-    "source": "connectedhomeip",
-    "file": "src/app/clusters/mode-base-server/README.md",
-    "windows": "889c6813"
-   },
-   {
-    "hash": "889c68138ccc3829",
-    "words": 7,
-    "source": "connectedhomeip",
-    "file": "src/app/clusters/mode-base-server/README.md",
-    "windows": "889c6813"
    },
    {
     "hash": "1cbe2d9cdedef856",

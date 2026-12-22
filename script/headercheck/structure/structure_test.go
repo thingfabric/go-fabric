@@ -5,7 +5,6 @@ package structure
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -134,8 +133,10 @@ func (c *counter) empty() { c.queue = c.queue[:0]; c.wake.Broadcast(); c.epoch =
 // not, and own bodies are like none.
 func TestByBodies(t *testing.T) {
 	t.Parallel()
-	sources := []Source{{Name: "s/Counter.ts", Text: reference}, {Name: "s/Other.ts", Text: "export function other(a) { if (a) { b(1234); c(\"a text\"); d(Mode.Slow); } }\n"}}
-	index, functions := NewIndex(sources)
+	sourcesOf := func() []Source {
+		return []Source{{Name: "s/Counter.ts", Text: reference}, {Name: "s/Other.ts", Text: "export function other(a) { if (a) { b(1234); c(\"a text\"); d(Mode.Slow); } }\n"}}
+	}
+	index, functions := NewIndex(sourcesOf())
 	if n := len(functions["s/Counter.ts"]); n != 3 {
 		t.Fatalf("%d functions of the reference, want 3", n)
 	}
@@ -153,7 +154,7 @@ func TestByBodies(t *testing.T) {
 		}
 	}
 	// The result of one file does not depend on another one.
-	again, _ := NewIndex(slices.Clone(sources))
+	again, _ := NewIndex(sourcesOf())
 	if a, b := index.ByBodies(Functions("a.go", translated)), again.ByBodies(Functions("a.go", translated)); a["s/Counter.ts"] != b["s/Counter.ts"] {
 		t.Errorf("two runs differ: %v, %v", a, b)
 	}

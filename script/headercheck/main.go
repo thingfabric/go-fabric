@@ -52,8 +52,16 @@
 // with its reason and prints it with the lines it stands in on both sides
 // (overlap.go, snapshot.go).
 //
+// -compared (`make compared FROM=…`) takes the final rows of a table of reads
+// into compared.tsv and brings the notices, the lines and the lists into step
+// (compared.go).
+//
 // -ledger prints what is open: the state of every check of every tracked
 // file, computed offline from the tree and the records (ledger.go).
+//
+// -spectext (`make spectext-check`, `make spectext-report`) compares the
+// tracked text with that of the Matter specification, which is not in the
+// repository (spectext.go).
 //
 // Exit status: 0; 1 for a finding of -overlap or a failed run; 2 when a
 // source's clone or commit is missing.
@@ -77,7 +85,9 @@ func main() {
 		dry     = flag.Bool("n", false, "print what would change, change nothing")
 		overlap = flag.Bool("overlap", false, "measure the comment text shared with the sources")
 		ledger  = flag.Bool("ledger", false, "print the open cells of the ledger and the totals; with -n every cell")
-		update  = flag.Bool("update", false, "with -overlap: write the notices and take what is gone out of the record")
+		spec    = flag.Bool("spectext", false, "compare the tracked text with the specification's, whose text files $"+specEnv+" names")
+		from    = flag.String("compared", "", "write compared.tsv from the final rows of this table of reads")
+		update  = flag.Bool("update", false, "with -overlap: write the notices and take what is gone out of the record; with -spectext: write the record")
 		accept  = flag.String("accept", "", "with -overlap: also take new runs into the record, with this reason")
 		matter  = flag.String("matterjs", "../matter.js", "matter.js clone holding the schema pin")
 		chip    = flag.String("chip", "../connectedhomeip", "connectedhomeip clone holding the Makefile's CHIP_TEST_IMAGE_COMMIT")
@@ -86,12 +96,17 @@ func main() {
 	flag.Parse()
 	var out bytes.Buffer
 	var err error
-	if *ledger {
+	dirs := clones{fileheader.MatterJS: *matter, fileheader.CHIP: *chip, fileheader.MatterJSServer: *server}
+	switch {
+	case *from != "":
+		err = importCompared(&out, *root, dirs, *from)
+	case *ledger:
 		err = runLedger(&out, *root, *dry)
-	} else if *overlap {
-		dirs := clones{fileheader.MatterJS: *matter, fileheader.CHIP: *chip, fileheader.MatterJSServer: *server}
+	case *spec:
+		err = runSpecText(&out, *root, os.Getenv(specEnv), *update)
+	case *overlap:
 		err = runOverlap(&out, *root, dirs, overlapMode{update: *update, accept: *accept})
-	} else {
+	default:
 		err = runHeaders(&out, *root, *dry)
 	}
 	_, _ = out.WriteTo(os.Stdout)
@@ -167,6 +182,15 @@ func runHeaders(w *bytes.Buffer, root string, dry bool) error {
 			if err := write(name, lines); err != nil {
 				return err
 			}
+		}
+	}
+	if raw, err := os.ReadFile(filepath.Join(root, fileheader.NoticesPage)); err != nil { //nolint:gosec // G304: a file of the checkout
+		return err
+	} else if page, stale, err := tree.SetTable(string(raw)); err != nil {
+		return err
+	} else if stale {
+		if err := write(fileheader.NoticesPage, strings.Split(page, "\n")); err != nil {
+			return err
 		}
 	}
 	if err := dropRedundant(w, root, tree, dry); err != nil {

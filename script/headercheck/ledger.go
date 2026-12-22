@@ -56,11 +56,12 @@ const (
 	structureCheck
 	noticeCheck
 	wordingCheck
+	specCheck
 	checks
 )
 
 func (c check) String() string {
-	return [checks]string{"class", "carried text", "structure", "notices", "wording"}[c]
+	return [checks]string{"class", "carried text", "structure", "notices", "wording", "specification"}[c]
 }
 
 // standing is what the ledger is computed from.
@@ -74,6 +75,7 @@ type standing struct {
 	reads     map[string]fileheader.ReadRow
 	header    *fileheader.Unchecked
 	overlap   *fileheader.Unchecked
+	spec      map[string]specRow
 	// pages are the notices of each module of the tree, by its directory.
 	pages map[string]string
 }
@@ -103,6 +105,9 @@ func readStanding(root string) (*standing, error) {
 		return nil, err
 	}
 	if s.overlap, err = fileheader.ReadUnchecked(root, fileheader.OverlapCheck); err != nil {
+		return nil, err
+	}
+	if s.spec, err = readSpecRecord(root); err != nil {
 		return nil, err
 	}
 	s.pages = map[string]string{}
@@ -169,7 +174,7 @@ func (s *standing) classCell(name string) (cell, error) {
 		return cell{measured, string(class)}, err
 	}
 	taken := row.Class == fileheader.ClassParallel || row.Class == fileheader.ClassPortedTest
-	rows := slices.ContainsFunc(s.tree.Followed().Rows(), func(r fileheader.Row) bool { return r.Path == name })
+	rows := s.tree.Compared().HasPortion(name)
 	switch {
 	case s.tree.StatesPort(name) && !taken && !rows && len(s.parallels[name]) == 0:
 		return cell{open, "it says that it is a port, and the read found it to be " + string(row.Class)}, nil
@@ -208,6 +213,23 @@ func (s *standing) text(name string) cell {
 	return cell{measured, "no carried run"}
 }
 
+// undeclared are the source files a measure finds name closely parallel to, by
+// place, without those whose functions in common somebody compared and found to
+// be no portion; compared is set when there are some.
+func (s *standing) undeclared(name string) (left map[string]string, compared bool) {
+	left = map[string]string{}
+	for _, p := range s.parallels[name] {
+		if src, ok := fileheader.ParseSource(p.Source); ok {
+			if rows := s.tree.Compared().Of(name, src, p.File); len(rows) > 0 && !slices.ContainsFunc(rows, isPortion) {
+				compared = true
+				continue
+			}
+		}
+		left[p.place()] = "measured by " + p.By
+	}
+	return left, compared
+}
+
 // structure is the state of the structure of name: closely parallel files say
 // so, or a read says why they are not.
 func (s *standing) structure(name string) (cell, error) {
@@ -224,10 +246,7 @@ func (s *standing) structure(name string) (cell, error) {
 	if err != nil {
 		return cell{}, err
 	}
-	left := map[string]string{}
-	for _, p := range s.parallels[name] {
-		left[p.place()] = "measured by " + p.By
-	}
+	left, compared := s.undeclared(name)
 	if row.Class == fileheader.ClassParallel && (ok || stale) {
 		why := "by a read"
 		if stale {
@@ -238,7 +257,7 @@ func (s *standing) structure(name string) (cell, error) {
 	declared := s.tree.Declarations(name)
 	for _, d := range declared {
 		at := d.Source.String() + " " + d.File
-		if _, found := left[at]; !found && !slices.Contains(s.tree.Followed().Rows(), fileheader.Row{Path: name, Source: d.Source, File: d.File}) {
+		if _, found := left[at]; !found && !slices.ContainsFunc(s.tree.Compared().Of(name, d.Source, d.File), isPortion) {
 			return cell{open, fmt.Sprintf("line %d declares the structure of %s, and neither a measure nor a read finds it", d.Line, d.File)}, nil
 		}
 		if test := d.HeldBy(); test != "" && !s.tree.HasTest(test) {
@@ -256,6 +275,8 @@ func (s *standing) structure(name string) (cell, error) {
 	switch {
 	case len(left) == 0 && len(declared) > 0:
 		return cell{measured, "declared"}, nil
+	case len(left) == 0 && compared:
+		return cell{read, "its functions in common with a source were compared, compared.tsv"}, nil
 	case len(left) == 0 && ok:
 		return cell{read, "read as " + string(row.Class)}, nil
 	case len(left) == 0:
@@ -266,6 +287,8 @@ func (s *standing) structure(name string) (cell, error) {
 	at := sortedKeys(left)[0]
 	return cell{open, fmt.Sprintf("parallel to %s, %s: declare it, or read it and give reads.tsv the reason why not", at, left[at])}, nil
 }
+
+func isPortion(r fileheader.ComparedRow) bool { return r.Class == fileheader.ClassPortion }
 
 // notices is the state of the notices of name.
 func (s *standing) notices(name string) cell {
@@ -296,6 +319,31 @@ func (s *standing) wording(name string) cell {
 	return cell{measured, "no word of judging.tsv beside a project"}
 }
 
+// specification is the state of the comparison with the specification's text,
+// which the record holds for the words the file has.
+func (s *standing) specification(name string) (cell, error) {
+	raw, err := s.source(name)
+	if err != nil {
+		return cell{}, err
+	}
+	texts, ok, err := textOf(s.tree, s.header, name, raw)
+	if err != nil {
+		return cell{open, err.Error()}, nil //nolint:nilerr // a file that cannot be read is an open cell
+	}
+	held, compared := s.spec[name]
+	switch {
+	case !ok:
+		return cell{notApplicable, "no text of the module"}, nil
+	case !compared || held.hash != specHash(texts):
+		return cell{open, "its words were not compared: run `make spectext-report`"}, nil
+	case held.runs > 0:
+		return cell{open, fmt.Sprintf("%d runs of the specification's words", held.runs)}, nil
+	case slices.ContainsFunc(s.exempt, func(e exemption) bool { return e.file == name && e.source == specSource }):
+		return cell{read, "by exempt.tsv"}, nil
+	}
+	return cell{measured, "no run of the specification's words"}, nil
+}
+
 // row is a line of the ledger.
 type row struct {
 	name  string
@@ -306,12 +354,13 @@ func (s *standing) ledger() ([]row, error) {
 	out, errs := make([]row, len(s.names)), make([]error, len(s.names))
 	fileheader.Each(len(s.names), func(i int) {
 		r := row{name: s.names[i]}
-		var err [2]error
+		var err [3]error
 		r.cells[classCheck], err[0] = s.classCell(r.name)
 		r.cells[textCheck] = s.text(r.name)
 		r.cells[structureCheck], err[1] = s.structure(r.name)
 		r.cells[noticeCheck] = s.notices(r.name)
 		r.cells[wordingCheck] = s.wording(r.name)
+		r.cells[specCheck], err[2] = s.specification(r.name)
 		out[i], errs[i] = r, cmpErr(err[:])
 	})
 	return out, cmpErr(errs)
@@ -328,8 +377,8 @@ func cmpErr(errs []error) error {
 
 // count is the number of files in each state, by check.
 func count(rows []row) (out [checks][states]int) {
-	for _, r := range rows {
-		for c, cell := range r.cells {
+	for i := range rows {
+		for c, cell := range rows[i].cells {
 			out[c][cell.state]++
 		}
 	}
@@ -347,10 +396,10 @@ func runLedger(w *bytes.Buffer, root string, all bool) error {
 	if err != nil {
 		return err
 	}
-	for _, r := range rows {
-		for c, cell := range r.cells {
+	for i := range rows {
+		for c, cell := range rows[i].cells {
 			if all || cell.state == open {
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", r.name, check(c), cell.state, cell.why) //nolint:gosec // G115: an index of the checks
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", rows[i].name, check(c), cell.state, cell.why) //nolint:gosec // G115: an index of the checks
 			}
 		}
 	}

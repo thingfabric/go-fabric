@@ -374,6 +374,28 @@ header-accept: no-untracked-go ## as header-report, and take new comment text in
 	@test -n "$(REASON)" || { echo "header-accept: set REASON"; exit 2; }
 	$(GO) run ./script/headercheck -overlap -accept "$(REASON)" -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
 
+# The specification is not in the repository: MATTER_SPEC_TEXT names a
+# directory with its documents as text (pdftotext -layout). Without it the
+# check does not run and says so. script/headercheck/spectext.tsv holds what it
+# found by file, and TestHeadercheckSpecText fails for a file whose words are
+# others.
+.PHONY: spectext-check
+spectext-check: no-untracked-go ## fail when a tracked text has a run of the Matter specification's words (needs MATTER_SPEC_TEXT, a directory with its text)
+	$(GO) run ./script/headercheck -spectext
+
+.PHONY: spectext-report
+spectext-report: no-untracked-go ## as spectext-check, and write script/headercheck/spectext.tsv; commit it with the text that moved
+	$(GO) run ./script/headercheck -spectext -update
+
+.PHONY: compared
+compared: no-untracked-go ## take the final rows of a table of reads (FROM) into script/headercheck/compared.tsv, and write the notices, the copyright lines and the lists that follow; `make header-report` afterwards
+	@test -n "$(FROM)" || { echo "compared: set FROM"; exit 2; }
+	$(GO) run ./script/headercheck -compared "$(FROM)" -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
+
+.PHONY: ledger
+ledger: ## print the open cells of the provenance ledger and its totals (script/headercheck)
+	$(GO) run ./script/headercheck -ledger
+
 # --- the real-commissioner guard ----------------------------------------
 #
 # CHIP_TEST_IMAGE (below) is the SINGLE SOURCE for the commissioner, the CSA

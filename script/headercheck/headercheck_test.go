@@ -27,8 +27,8 @@ import (
 const (
 	headercheckRunsRatchet      = 1280
 	headercheckWordsRatchet     = 18791
-	headercheckShortRatchet     = 1657
-	headercheckShortWordRatchet = 12741
+	headercheckShortRatchet     = 1654
+	headercheckShortWordRatchet = 12720
 	headercheckTextsRatchet     = 682
 	headercheckTextWordsRatchet = 6179
 )
@@ -277,10 +277,11 @@ func fixture(t *testing.T) (root string, dirs clones, put func(name, text string
 	put(fileheader.DecidedFile, "")
 	put(exemptFile, "")
 	put(parallelFile, "")
-	put(fileheader.FollowedFile, "")
+	put(fileheader.ComparedFile, "")
 	put(fileheader.ReadsFile, "")
 	put(fileheader.WordsFile, "")
-	put("THIRD-PARTY-NOTICES.md", "matter.js, connectedhomeip and others\n")
+	put(specFile, "")
+	put(fileheader.NoticesPage, noticesPage)
 	put(fileheader.CHIPFile, "")
 	put(fileheader.NoticesFile, notices)
 	put(fileheader.ProjectsFile, "matter.js\t-\tApache-2.0\nconnectedhomeip\t-\tApache-2.0\nmatterjs-server\t-\tApache-2.0\nzigbee-herdsman-converters\t-\tMIT\naioesphomeapi\t-\tMIT\n")
@@ -312,6 +313,9 @@ func amend(t *testing.T, dir, name, text string) string {
 	}
 	return strings.TrimSpace(string(out))
 }
+
+const noticesPage = "matter.js, connectedhomeip and others\n" +
+	"<!-- files with portions of connectedhomeip: written by `make headers` -->\n<!-- end of the files with portions of connectedhomeip -->\n"
 
 const goHead = "// SPDX-License-Identifier: Apache-2.0\n// Copyright (C) 2026 SukramJ.\n\n"
 

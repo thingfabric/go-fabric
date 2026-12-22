@@ -19,7 +19,7 @@ import (
 // found something in, or did not look at. Exact in both directions; a file
 // that is reworded, declared or read lowers its number in the same commit, and
 // no change raises one. `go run ./script/headercheck -ledger` lists them.
-var headercheckOpen = [checks]int{classCheck: 346, textCheck: 788, structureCheck: 198, noticeCheck: 0, wordingCheck: 0}
+var headercheckOpen = [checks]int{classCheck: 276, textCheck: 788, structureCheck: 198, noticeCheck: 0, wordingCheck: 0, specCheck: 17}
 
 func TestHeadercheckLedger(t *testing.T) {
 	t.Parallel()
@@ -103,28 +103,28 @@ func TestLedgerStates(t *testing.T) {
 	put(snapshotFile, run)
 
 	want := map[string][checks]state{
-		"a/plain.go":         {measured, measured, measured, notApplicable, measured},
-		"a/text.go":          {measured, open, measured, open, measured},
-		"a/measured.go":      {measured, measured, open, notApplicable, measured},
-		"a/declared.go":      {measured, measured, measured, open, measured},
-		"a/nothing.go":       {measured, measured, open, open, measured},
-		"a/notest.go":        {measured, measured, open, open, measured},
-		"a/read.go":          {read, measured, read, notApplicable, measured},
-		"a/noreason.go":      {read, measured, open, notApplicable, measured},
-		"a/stale.go":         {measured, measured, open, notApplicable, measured},
-		"a/staleown.go":      {measured, measured, measured, notApplicable, measured},
-		"a/layout.go":        {read, measured, read, notApplicable, measured},
-		"a/untrue.go":        {open, measured, read, open, measured},
-		"a/true.go":          {read, measured, open, open, measured},
-		"a/case_test.go":     {open, measured, read, open, measured},
-		"a/said_test.go":     {open, measured, read, notApplicable, measured},
-		"a/run.sh":           {measured, measured, open, notApplicable, measured},
-		"a/page.md":          {measured, measured, notApplicable, notApplicable, measured},
-		"a/judges.md":        {measured, measured, notApplicable, notApplicable, open},
-		"parity/schema.json": {measured, notApplicable, notApplicable, notApplicable, notApplicable},
+		"a/plain.go":         {measured, measured, measured, notApplicable, measured, open},
+		"a/text.go":          {measured, open, measured, open, measured, open},
+		"a/measured.go":      {measured, measured, open, notApplicable, measured, open},
+		"a/declared.go":      {measured, measured, measured, open, measured, open},
+		"a/nothing.go":       {measured, measured, open, open, measured, open},
+		"a/notest.go":        {measured, measured, open, open, measured, open},
+		"a/read.go":          {read, measured, read, notApplicable, measured, open},
+		"a/noreason.go":      {read, measured, open, notApplicable, measured, open},
+		"a/stale.go":         {measured, measured, open, notApplicable, measured, open},
+		"a/staleown.go":      {measured, measured, measured, notApplicable, measured, open},
+		"a/layout.go":        {read, measured, read, notApplicable, measured, open},
+		"a/untrue.go":        {open, measured, read, open, measured, open},
+		"a/true.go":          {read, measured, open, open, measured, open},
+		"a/case_test.go":     {open, measured, read, open, measured, open},
+		"a/said_test.go":     {open, measured, read, notApplicable, measured, open},
+		"a/run.sh":           {measured, measured, open, notApplicable, measured, open},
+		"a/page.md":          {measured, measured, notApplicable, notApplicable, measured, open},
+		"a/judges.md":        {measured, measured, notApplicable, notApplicable, open, open},
+		"parity/schema.json": {measured, notApplicable, notApplicable, notApplicable, notApplicable, open},
 	}
 	put(fileheader.WordsFile, "clumsy\tstate the behaviour\n")
-	put("THIRD-PARTY-NOTICES.md", "none\n")
+	put(fileheader.NoticesPage, "none\n")
 	check := func() {
 		t.Helper()
 		s, err := readStanding(root)
@@ -154,7 +154,7 @@ func TestLedgerStates(t *testing.T) {
 	}
 	check()
 	// The notices name the source: every such cell closes.
-	put("THIRD-PARTY-NOTICES.md", "matter.js\n")
+	put(fileheader.NoticesPage, "matter.js\n")
 	for name, cells := range want {
 		if cells[noticeCheck] == open {
 			cells[noticeCheck] = measured
@@ -162,13 +162,27 @@ func TestLedgerStates(t *testing.T) {
 		}
 	}
 	check()
+	// The comparison with a stand-in for the specification closes the cells of
+	// the text it finds nothing in.
+	if err := runSpecText(&bytes.Buffer{}, root, standIn(t), true); err != nil {
+		t.Fatal(err)
+	}
+	for name, cells := range want {
+		cells[specCheck] = measured
+		want[name] = cells
+	}
+	check()
 	// An exemption for the words makes the run a read one, a file of an unknown
 	// type has no class and no text.
 	put(exemptFile, "a/text.go\tmatter.js\t"+x+"\th\ta quotation\n")
 	put("a/new.xyz", "?")
+	put("a/page.md", "Another text.\n")
+	changed := want["a/page.md"]
+	changed[specCheck] = open
+	want["a/page.md"] = changed
 	cells := want["a/text.go"]
 	cells[textCheck] = read
-	want["a/text.go"], want["a/new.xyz"] = cells, [checks]state{open, open, notApplicable, notApplicable, notApplicable}
+	want["a/text.go"], want["a/new.xyz"] = cells, [checks]state{open, open, notApplicable, notApplicable, notApplicable, open}
 	check()
 }
 
@@ -222,6 +236,6 @@ func TestParallelsEndToEnd(t *testing.T) {
 	run("gone", overlapMode{}, "a/p.go has no measured pair any more")
 	run("the update takes it out", overlapMode{update: true})
 	run("clean", overlapMode{})
-	put(fileheader.FollowedFile, "a/p.go\tmatter.js\tpackages/x/src/Gone.ts\t1-2\n")
+	put(fileheader.ComparedFile, "a/p.go\tmatter.js\tpackages/x/src/Gone.ts\t1-2\tportion\tthe loop\n")
 	run("a file the source does not have", overlapMode{}, "matter.js has no packages/x/src/Gone.ts at its commit")
 }

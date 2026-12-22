@@ -339,6 +339,41 @@ func ParseDecisions(text string) (*Decisions, error) {
 	return d, nil
 }
 
+// DropUnusedDecisions takes the rows out of [DecidedFile] that decide nothing:
+// a file that got an attribution needs none.
+func DropUnusedDecisions(root string) (dropped int, err error) {
+	names, err := Tracked(root)
+	if err != nil {
+		return 0, err
+	}
+	t, err := ReadTracked(root, names)
+	if err != nil {
+		return 0, err
+	}
+	Each(len(names), func(i int) {
+		if name := names[i]; t.Has(name) {
+			t.Judging(name)
+			if !isPage(name) {
+				t.Problem(name)
+			}
+		}
+	})
+	file := filepath.Join(root, filepath.FromSlash(DecidedFile))
+	raw, err := os.ReadFile(file) //nolint:gosec // G304: a file of the checkout
+	if err != nil {
+		return 0, err
+	}
+	lines := strings.Split(string(raw), "\n")
+	kept := slices.DeleteFunc(slices.Clone(lines), func(l string) bool {
+		cols := strings.Split(l, "\t")
+		return len(cols) == 4 && !strings.HasPrefix(l, "#") && !t.decided.used[decision{cols[0], cols[1], cols[2]}]
+	})
+	if len(kept) == len(lines) {
+		return 0, nil
+	}
+	return len(lines) - len(kept), os.WriteFile(file, []byte(strings.Join(kept, "\n")), 0o644) //nolint:gosec // G306: a committed file
+}
+
 func opening(sentence string) string {
 	words := Words(sentence)
 	return strings.Join(words[:min(len(words), openingWords)], " ")

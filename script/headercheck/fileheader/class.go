@@ -81,7 +81,7 @@ func declarations(blocks []Block) (out []Declaration, wrong string) {
 		if m == nil {
 			return nil, fmt.Sprintf("line %d: a declaration reads \"Structure: parallel to <path> (<project>) — <reason>.\", in a comment of its own", b.Line)
 		}
-		src, ok := parseSource(m[2])
+		src, ok := ParseSource(m[2])
 		if !ok {
 			return nil, fmt.Sprintf("line %d: %q is no source", b.Line, m[2])
 		}
@@ -117,7 +117,7 @@ func (t *Tree) HasTest(test string) bool {
 // NamesFile reports whether a rule gives the file called name a portion of
 // file, a path of the project called source.
 func (t *Tree) NamesFile(name, source, file string) bool {
-	src, ok := parseSource(source)
+	src, ok := ParseSource(source)
 	return ok && slices.ContainsFunc(t.Verdict(name).named[src], func(f string) bool {
 		return f == file || f != "" && path.Base(f) == path.Base(file)
 	})
@@ -175,11 +175,18 @@ func CodeHash(name string, src []byte) string {
 	return hex.EncodeToString(h.Sum(nil)[:6])
 }
 
-// FollowedFile lists the functions a read found to follow one of a source
-// that their file does not name: path, source, source file and its lines, at
-// the commit the module follows the source at. The file names the source for
-// them.
-const FollowedFile = "script/headercheck/followed.tsv"
+// ComparedFile lists the functions somebody compared with those of a source:
+// path, source, source file and its lines, at the commit the module follows
+// the source at; the class of what they have in common, and what that is. The
+// file names the source for a [ClassPortion]. `make compared FROM=…` writes the
+// list from a table of such reads.
+const ComparedFile = "script/headercheck/compared.tsv"
+
+// ClassPortion is the class of functions that follow the statements of a
+// source: the file has a portion of it. The other classes of a row are
+// [ClassMirrors], the order and the outcomes of the behaviour, and
+// [ClassLayout].
+const ClassPortion Class = "portion"
 
 // ReadsFile lists the files somebody read against the sources: path; the
 // [CodeHash] of what was read; the class it was found to have; the source and
@@ -235,52 +242,99 @@ func ParseReads(text string) (map[string]ReadRow, error) {
 // section is a section number of the specification.
 var section = regexp.MustCompile(`§\d+(?:\.\d+)+`)
 
-// Followed is the read [FollowedFile].
-type Followed struct {
-	byPath map[string]origins
-	rows   []Row
+// ComparedRow is one row of [ComparedFile].
+type ComparedRow struct {
+	Row
+	Lines string
+	Class Class
+	What  string
 }
 
-// ReadFollowed reads the list of the module at root.
-func ReadFollowed(root string) (*Followed, error) {
-	raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(FollowedFile))) //nolint:gosec // G304: a file of the checkout
+// Compared is the read [ComparedFile].
+type Compared struct {
+	Rows   []ComparedRow
+	byPath map[string]origins
+}
+
+// ReadCompared reads the list of the module at root.
+func ReadCompared(root string) (*Compared, error) {
+	raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(ComparedFile))) //nolint:gosec // G304: a file of the checkout
 	if err != nil {
 		return nil, err
 	}
-	return ParseFollowed(string(raw))
+	return ParseCompared(string(raw))
 }
 
-var lineRanges = regexp.MustCompile(`^\d+(?:-\d+)?(?:, \d+(?:-\d+)?)*$`)
+var (
+	lineRanges = regexp.MustCompile(`^\d+(?:-\d+)?(?:, \d+(?:-\d+)?)*$`)
+	// layoutOf is a number of a section, a table or a standard, or a schema.
+	layoutOf = regexp.MustCompile(`\d+(?:\.\d+)+|\b[Tt]able \d|\b[Ss]chema\b`)
+)
 
-// ParseFollowed reads the list from its text.
-func ParseFollowed(text string) (*Followed, error) {
-	f := &Followed{byPath: map[string]origins{}}
+// NewCompared is the list of rows, each checked, in order.
+func NewCompared(rows []ComparedRow) (*Compared, error) {
+	c := &Compared{Rows: slices.SortedFunc(slices.Values(rows), compareCompared), byPath: map[string]origins{}}
+	for i, r := range c.Rows {
+		switch {
+		case r.Path == "" || r.File == "" || !lineRanges.MatchString(r.Lines) || r.What == "":
+			return nil, fmt.Errorf("%s: %s, %s: a row has path, source, source file, its lines, class and what is in common", ComparedFile, r.Path, r.File)
+		case r.Class != ClassPortion && r.Class != ClassMirrors && r.Class != ClassLayout:
+			return nil, fmt.Errorf("%s: %s, %s: %q is no class of functions compared", ComparedFile, r.Path, r.File, r.Class)
+		case r.Class == ClassLayout && !layoutOf.MatchString(r.What):
+			return nil, fmt.Errorf("%s: %s, %s: a protocol layout names its section, table or schema", ComparedFile, r.Path, r.File)
+		case i > 0 && compareCompared(c.Rows[i-1], r) == 0:
+			return nil, fmt.Errorf("%s: %s, %s, %s is there twice", ComparedFile, r.Path, r.File, r.Class)
+		}
+		if r.Class == ClassPortion {
+			o := c.byPath[r.Path]
+			o[r.Source] = append(o[r.Source], r.File)
+			c.byPath[r.Path] = o
+		}
+	}
+	return c, nil
+}
+
+func compareCompared(a, b ComparedRow) int {
+	return cmp.Or(compareRows(a.Row, b.Row), cmp.Compare(a.Class, b.Class))
+}
+
+// ParseCompared reads the list from its text.
+func ParseCompared(text string) (*Compared, error) {
+	var rows []ComparedRow
 	for i, line := range strings.Split(text, "\n") {
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
 		cols := strings.Split(line, "\t")
-		if len(cols) != 4 || cols[0] == "" || cols[2] == "" || !lineRanges.MatchString(cols[3]) {
-			return nil, fmt.Errorf("%s:%d: want path, source, source file and its lines, separated by tabs", FollowedFile, i+1)
+		if len(cols) != 6 {
+			return nil, fmt.Errorf("%s:%d: want path, source, source file, its lines, class and what is in common, separated by tabs", ComparedFile, i+1)
 		}
-		src, ok := parseSource(cols[1])
+		src, ok := ParseSource(cols[1])
 		if !ok {
-			return nil, fmt.Errorf("%s:%d: %q is no source", FollowedFile, i+1, cols[1])
+			return nil, fmt.Errorf("%s:%d: %q is no source", ComparedFile, i+1, cols[1])
 		}
-		r := Row{Path: cols[0], Source: src, File: cols[2]}
-		if n := len(f.rows); n > 0 && compareRows(f.rows[n-1], r) >= 0 {
-			return nil, fmt.Errorf("%s:%d: %s is not in order, or is there twice", FollowedFile, i+1, r.Path)
-		}
-		f.rows = append(f.rows, r)
-		o := f.byPath[r.Path]
-		o[src] = append(o[src], r.File)
-		f.byPath[r.Path] = o
+		rows = append(rows, ComparedRow{Row{cols[0], src, cols[2]}, cols[3], Class(cols[4]), cols[5]})
 	}
-	return f, nil
+	return NewCompared(rows)
 }
 
-// Rows are the rows of the list, sorted.
-func (f *Followed) Rows() []Row { return f.rows }
+// Text is the list as it is committed.
+func (c *Compared) Text() string {
+	var b strings.Builder
+	b.WriteString("# path\tsource\tsource file\tits lines\tclass\twhat is in common\n")
+	for _, r := range c.Rows {
+		fmt.Fprintf(&b, "%s\t%s\t%s\t%s\t%s\t%s\n", r.Path, r.Source, r.File, r.Lines, r.Class, r.What)
+	}
+	return b.String()
+}
 
-// Followed is the list of the functions that follow one of a source.
-func (t *Tree) Followed() *Followed { return t.followed }
+// Of are the rows of name for a file of a source.
+func (c *Compared) Of(name string, s Source, file string) []ComparedRow {
+	return slices.DeleteFunc(slices.Clone(c.Rows), func(r ComparedRow) bool { return r.Row != Row{name, s, file} })
+}
+
+// HasPortion reports whether a row says that name has a portion of a source.
+func (c *Compared) HasPortion(name string) bool { _, ok := c.byPath[name]; return ok }
+
+// Compared is the list of the functions compared with a source's.
+func (t *Tree) Compared() *Compared { return t.compared }
