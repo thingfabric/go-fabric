@@ -167,6 +167,7 @@ internal/metriclabel/
 internal/nodeseam/
 internal/observe/
 internal/ordered/
+internal/outbox/
 internal/pairsignal/
 internal/portbind/
 internal/reportchunk/
