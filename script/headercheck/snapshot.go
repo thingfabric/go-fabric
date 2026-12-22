@@ -31,7 +31,7 @@ type snapshot struct {
 	// seven to nine words. An exemption takes one out of the record.
 	CarriedShort map[string][]recorded `json:"carriedShort"`
 	// CarriedTexts are the runs in the string literals of production code,
-	// recorded the same way.
+	// recorded the same way; an exemption takes one out as well.
 	CarriedTexts map[string][]recorded `json:"carriedTexts"`
 }
 

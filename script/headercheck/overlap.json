@@ -17331,24 +17331,6 @@
     "windows": "7b178206c2ab3866c1eb87d116c6edda9c7efe3a3059738b"
    }
   ],
-  "cluster/camera/provider.go": [
-   {
-    "hash": "e4893f8304b74846",
-    "words": 7,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/controller/webRtcSessionStreams.ts",
-    "windows": "f49aaca08fb43e90"
-   }
-  ],
-  "cluster/camera/pushtransport.go": [
-   {
-    "hash": "e4893f8304b74846",
-    "words": 7,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/controller/webRtcSessionStreams.ts",
-    "windows": "f49aaca08fb43e90"
-   }
-  ],
   "cluster/camera/requestor.go": [
    {
     "hash": "7eb34b746f4a9fe8",
@@ -18540,13 +18522,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/certificate/kinds/AttestationCertificates.ts",
     "windows": "481ca07fec2b28f93c531a37"
-   },
-   {
-    "hash": "33acc027a9fa07f9",
-    "words": 7,
-    "source": "connectedhomeip",
-    "file": "src/python_testing/support_modules/pqc_support.py",
-    "windows": "a58518cde6f36d90"
    }
   ],
   "controller/attestation/nocsr.go": [
@@ -18979,71 +18954,6 @@
     "windows": "eca8ec1986cef26fc4f2d8f87634239d9555d23194872535"
    }
   ],
-  "controller/camera/errors.go": [
-   {
-    "hash": "06d9da8ac2887bd8",
-    "words": 10,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/types/WebSocketMessageTypes.ts",
-    "windows": "873fcc2b956f7f8f5982891fae5a6ceeb781032c"
-   },
-   {
-    "hash": "c462f5b22d0be75f",
-    "words": 7,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/types/WebSocketMessageTypes.ts",
-    "windows": "dd7cd61cb7d3f000"
-   },
-   {
-    "hash": "5a7523f65bbd6d4d",
-    "words": 9,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/types/WebSocketMessageTypes.ts",
-    "windows": "89923736004b7991999c6987664f3052"
-   },
-   {
-    "hash": "8682bf67d4238414",
-    "words": 8,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/types/WebSocketMessageTypes.ts",
-    "windows": "70e95b153d9e55dd441f7fd5"
-   },
-   {
-    "hash": "a5051c9584e9ece5",
-    "words": 11,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/types/WebSocketMessageTypes.ts",
-    "windows": "561dbec04fd0baede74b40ad304a2eaaf5c77696ed1da5a3"
-   },
-   {
-    "hash": "886152c42bb67ac0",
-    "words": 10,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/types/WebSocketMessageTypes.ts",
-    "windows": "0ec734c5819b9132234d7e7b064f1a7e87a2d10a"
-   },
-   {
-    "hash": "9e86fbc8fe6f02e1",
-    "words": 12,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/types/WebSocketMessageTypes.ts",
-    "windows": "d1a702048bbb10d52d409de710c31658da2ca8d1afd784d659302947"
-   },
-   {
-    "hash": "56f840773eb4633d",
-    "words": 7,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/types/WebSocketMessageTypes.ts",
-    "windows": "b7a65345cee18cea"
-   },
-   {
-    "hash": "f7233890ebaaee24",
-    "words": 6,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/types/WebSocketMessageTypes.ts",
-    "windows": "f7233890"
-   }
-  ],
   "controller/client/config.go": [
    {
     "hash": "707ce7aa6b783422",
@@ -19354,13 +19264,6 @@
    }
   ],
   "controller/commissioner/fabric.go": [
-   {
-    "hash": "d89426dac209b421",
-    "words": 8,
-    "source": "connectedhomeip",
-    "file": "src/controller/CHIPDeviceController.cpp",
-    "windows": "1a15dae275f9a19afd92cfb0"
-   },
    {
     "hash": "ca67d88cff74492b",
     "words": 12,
@@ -19885,15 +19788,6 @@
     "windows": "e9cdcdb24a96b21b"
    }
   ],
-  "diagreport/code.go": [
-   {
-    "hash": "bc325c6931476b22",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/protocol/src/session/pase/PaseClient.ts",
-    "windows": "bc325c69"
-   }
-  ],
   "diagreport/code_camera.go": [
    {
     "hash": "f7233890ebaaee24",
@@ -20054,15 +19948,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/groups/KeySets.ts",
     "windows": "c3bc0855"
-   }
-  ],
-  "groups/keys.go": [
-   {
-    "hash": "499831abede2ca95",
-    "words": 6,
-    "source": "connectedhomeip",
-    "file": "src/python_testing/support_modules/gc_common.py",
-    "windows": "499831ab"
    }
   ],
   "groups/request.go": [
@@ -20404,45 +20289,6 @@
     "windows": "45ac48c6"
    }
   ],
-  "notes/briefs/reports/BX3-scripts/bx3-logs.py": [
-   {
-    "hash": "be90c74c835654dd",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
-    "windows": "9d9ac6b4c78ab51cab8105ac"
-   }
-  ],
-  "notes/parity/matter/extract-conformance-cases.js": [
-   {
-    "hash": "29e13ab0aed7664a",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
-    "windows": "0a5ce8f40fb15db0"
-   },
-   {
-    "hash": "88b712bf995d5f3a",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
-    "windows": "9c76ce83752f5ad82b391bfbceb483a8"
-   },
-   {
-    "hash": "876dd47c10181b5a",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
-    "windows": "876dd47c"
-   },
-   {
-    "hash": "c7b4d8c4b78e4754",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/state/validation/ValueValidator.ts",
-    "windows": "3c3cd2611dd7513959427856"
-   }
-  ],
   "script/ble-virtual/peripheral.mjs": [
    {
     "hash": "89151913c0df586c",
@@ -20514,15 +20360,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/codec/MessagePrivacy.ts",
     "windows": "c5cf59b9"
-   }
-  ],
-  "secure/channel/privacy.go": [
-   {
-    "hash": "e759570b2d93e8a0",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/thread-br-client/src/tlv/meshcop/UdpEncapsulationTlv.ts",
-    "windows": "e759570b"
    }
   ],
   "secure/mattercert/decode.go": [
@@ -21026,22 +20863,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/transport/tcp/TcpTransport.ts",
     "windows": "aaabd2f5"
-   }
-  ],
-  "wifi/wpasupplicant/driver.go": [
-   {
-    "hash": "69915593d70924ba",
-    "words": 6,
-    "source": "connectedhomeip",
-    "file": "src/platform/NuttX/ConnectivityManagerImpl.cpp",
-    "windows": "69915593"
-   },
-   {
-    "hash": "65a13ca4ecac903b",
-    "words": 6,
-    "source": "connectedhomeip",
-    "file": "src/platform/NuttX/ConnectivityManagerImpl.cpp",
-    "windows": "65a13ca4"
    }
   ]
  }
