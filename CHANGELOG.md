@@ -179,6 +179,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 ### Fixed
 
 - `cluster/energy`: `CommodityMeteringServer.SetMeteredQuantity` accepts a list equal to the stored one also when MaximumMeteredQuantities has become null or smaller since, as connectedhomeip does; it answered `ErrMeteringNoMaximum` or `ErrMeteringListLength`.
+- `node`: the address a node gets after its commissioning attempt ended is not written into that attempt's diagnostic report any more, which was being stored at that moment (a data race).
 - `node`: BDX runs on a session the node opened itself. RetrieveLogsRequest with the BDX protocol was answered Denied there, and a requestor that queried the node's OTA provider there was offered an image it could not download (F-effbe2151-7).
 - `controller`: a QueryImage a node repeats while it downloads is answered Busy, as matter.js answers it. The controller's OTA provider did not know the session of a command, took the repeated query for the node's restart, cancelled the running transfer and offered the image again.
 - **Security:** `client/exchange`: a message of a vendor's protocol whose number is that of a common one is acknowledged and dropped, as matter.js and this module's bridge treat it. A controller, or a node on a session it opened, handled it as the common protocol: a vendor's message could close the session as a CloseSession does, or be read as an Interaction Model request. Only the session's own peer could send one.
