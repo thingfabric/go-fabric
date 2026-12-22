@@ -50,20 +50,20 @@ import (
 //   - matter.js's behavior state and transactions become a mutex; a query
 //     runs on its own goroutine, as matter.js's reactor timer runs it.
 //   - The host's extension interface (:1431-1435, requestUserConsent and
-//     applyUpdate) is the [OtaApplier] port; validateUpdateFile is not
+//     applyUpdate) is the [OTAApplier] port; validateUpdateFile is not
 //     overridable — the host validates further in ApplyUpdate.
 //   - The download location (:201-217, a blob "ota-<vendor>-<product>" in
 //     the node's BDX store) is the file of that name in a host-provided
 //     directory, written through a temporary file ([bdx.FileSink]).
 //   - An HTTPS download (#handleHttpsDownload, :1008-1062) goes through
-//     the host's [OtaHTTPClient] and is bounded in size and time, which
+//     the host's [OTAHTTPClient] and is bounded in size and time, which
 //     matter.js's fetch is not (BD-Matter-OTARequestor-HTTPS).
 //   - DefaultOTAProviders is fabric-scoped, which specserver.Server refuses
 //     (specserver.ErrFabricScoped), so the server is built on [specserver.Elements] as
 //     EcosystemInformation is.
 //   - The OtaRequestor device type that initialize adds to the endpoint
 //     (:181) is the host's to list in the root Descriptor:
-//     [OtaRequestorDeviceType].
+//     [OTARequestorDeviceType].
 type OTASoftwareUpdateRequestor struct {
 	*specserver.Elements
 	cluster.AttributeChanges
@@ -150,22 +150,23 @@ func (r *OTASoftwareUpdateRequestor) signal(e pairsignal.Event) {
 type OTARequestorConfig struct {
 	// NodeInformation reads the root's BasicInformation, as matter.js's
 	// #basicInformationState does (:1214-1220). Required;
-	// [BasicInformation.OtaNodeInformation] is the usual source.
-	NodeInformation func() OtaNodeInformation
+	// [BasicInformation.OTANodeInformation] is the usual source.
+	NodeInformation func() OTANodeInformation
 	// Connector reaches a provider; nil fails every query as a provider
 	// that cannot be reached (*bridge.Bridge implements it).
-	Connector OtaProviderConnector
+	Connector OTAProviderConnector
 	// Applier is the host's extension interface; nil makes consent and
 	// apply fail as matter.js's unimplemented defaults do (:1293-1304).
-	Applier OtaApplier
+	Applier OTAApplier
 	// Store persists DefaultOTAProviders and the requestor state; nil keeps
 	// both in memory. Every store.Port implements it.
-	Store OtaRequestorStore
+	Store OTARequestorStore
 	// DownloadDir is the directory the image is downloaded to. Required.
 	DownloadDir string
-	// UpdatePossible is the attribute's initial value; nil is the model's
-	// default, true.
-	UpdatePossible *bool
+	// UpdatesDisabled starts the requestor with the UpdatePossible attribute
+	// false, whose default is true; [OTASoftwareUpdateRequestor.SetUpdatePossible]
+	// changes it.
+	UpdatesDisabled bool
 	// CanConsent says the host can ask the user for consent (:1381,
 	// default false).
 	CanConsent bool
@@ -181,7 +182,7 @@ type OTARequestorConfig struct {
 	// and a redirect followed only to an https:// target, ten at most. A
 	// host's client — proxy, TLS roots — keeps its own redirect policy,
 	// so the https-only rule is the host's to set there.
-	HTTPClient OtaHTTPClient
+	HTTPClient OTAHTTPClient
 	// MaxDownloadSize is the largest OTA image in bytes that a BDX or an
 	// HTTPS download accepts; set it to what the device can store. A
 	// larger image ends the download without a retry, and a BDX provider
@@ -209,9 +210,10 @@ type OTARequestorConfig struct {
 	// MinimumApplyDelay floors the delay an AwaitNextAction answer names
 	// (:1346, default 2 min; lowering it does not conform).
 	MinimumApplyDelay time.Duration
-	// AnnouncedUpdateQueryDelay, when set, replaces the random 1-600 s wait
-	// after an announcement other than a simple one (:1323).
-	AnnouncedUpdateQueryDelay *time.Duration
+	// AnnouncedUpdateQueryDelay is the wait after an announcement other than a
+	// simple one; 0 is a random 1-600 s, so that the nodes of a fabric that are
+	// announced to together do not query at once.
+	AnnouncedUpdateQueryDelay time.Duration
 	// TimeSource is the requestor's clock; nil is [clock.System].
 	TimeSource clock.Clock
 	// Rand replaces the random source (tests).
@@ -220,8 +222,8 @@ type OTARequestorConfig struct {
 	Logger *slog.Logger
 }
 
-// OtaNodeInformation is what the requestor reads from BasicInformation.
-type OtaNodeInformation struct {
+// OTANodeInformation is what the requestor reads from BasicInformation.
+type OTANodeInformation struct {
 	VendorID              datatype.VendorID
 	ProductID             uint16
 	SoftwareVersion       uint32
@@ -231,24 +233,24 @@ type OtaNodeInformation struct {
 	LocalConfigDisabled   bool
 }
 
-// OtaProviderConnector reaches an OTA provider over a secure session this
+// OTAProviderConnector reaches an OTA provider over a secure session this
 // node initiates (matter.js #connectOtaProviderFor, :553-565).
-type OtaProviderConnector interface {
-	ConnectOtaProvider(ctx context.Context, fabricIndex datatype.FabricIndex, providerNodeID datatype.NodeID) (OtaProviderSession, error)
+type OTAProviderConnector interface {
+	ConnectOTAProvider(ctx context.Context, fabricIndex datatype.FabricIndex, providerNodeID datatype.NodeID) (OTAProviderSession, error)
 }
 
-// OtaHTTPClient sends the GET of an HTTPS download (matter.js's fetch,
+// OTAHTTPClient sends the GET of an HTTPS download (matter.js's fetch,
 // :1009); *http.Client implements it. The request carries the download's
 // context, which ends when the download stalls for
 // [OTARequestorConfig].HTTPSIdleTimeout. Its redirect policy is its own:
 // only the module's client, used when [OTARequestorConfig].HTTPClient is
 // nil, refuses a redirect to a target other than https://.
-type OtaHTTPClient interface {
+type OTAHTTPClient interface {
 	Do(req *http.Request) (*http.Response, error)
 }
 
-// OtaProviderSession is a secure session with a provider.
-type OtaProviderSession interface {
+// OTAProviderSession is a secure session with a provider.
+type OTAProviderSession interface {
 	// Invoke sends one command and returns the fields of the response
 	// command, nil for a status-only Success; another status is an error.
 	Invoke(ctx context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID, fields spec.Encodable) (*spec.Node, error)
@@ -260,15 +262,15 @@ type OtaProviderSession interface {
 	OpenExchange(ctx context.Context) (bdx.Exchange, error)
 }
 
-// reliableExchange is the optional capability of an [OtaProviderSession]
+// reliableExchange is the optional capability of an [OTAProviderSession]
 // exchange that runs over a reliable (TCP) channel.
 type reliableExchange interface {
 	Reliable() bool
 }
 
-// OtaApplier is the host's part of an update: matter.js's extension
+// OTAApplier is the host's part of an update: matter.js's extension
 // interface (:1431-1435).
-type OtaApplier interface {
+type OTAApplier interface {
 	// RequestUserConsent asks the user whether to update to the version;
 	// asked only when CanConsent is set and the provider wants consent
 	// (requestUserConsent, :1297-1304).
@@ -282,9 +284,9 @@ type OtaApplier interface {
 	ApplyUpdate(ctx context.Context, newSoftwareVersion uint32, file string) error
 }
 
-// OtaRequestorStore persists the requestor: the store.OTA area, which every
+// OTARequestorStore persists the requestor: the store.OTA area, which every
 // store.Port implements.
-type OtaRequestorStore interface {
+type OTARequestorStore interface {
 	ListDefaultOTAProviders(ctx context.Context) ([]store.OTAProviderLocation, error)
 	ReplaceDefaultOTAProviders(ctx context.Context, fabricIndex datatype.FabricIndex, entries []store.OTAProviderLocation) error
 	LoadOTARequestorState(ctx context.Context) ([]byte, bool, error)
@@ -382,11 +384,11 @@ var (
 	_ contract.FabricScopedState       = (*OTASoftwareUpdateRequestor)(nil)
 )
 
-// OtaRequestorDeviceType is the OtaRequestor device type the requestor's
+// OTARequestorDeviceType is the OtaRequestor device type the requestor's
 // endpoint lists (matter.js initialize, :181:
 // `addDeviceTypes("OtaRequestor")`), with the revision of the schema
 // snapshot.
-func OtaRequestorDeviceType() descdef.DeviceTypeStruct {
+func OTARequestorDeviceType() descdef.DeviceTypeStruct {
 	const id = 0x0012 // OtaRequestor (ota-requestor.element.ts)
 	rev, _ := schema.DeviceTypeRevision(id)
 	return descdef.DeviceTypeStruct{DeviceType: id, Revision: rev}
@@ -442,12 +444,9 @@ func NewOTASoftwareUpdateRequestor(cfg OTARequestorConfig) (*OTASoftwareUpdateRe
 		cfg:            cfg,
 		rnd:            cfg.Rand,
 		logger:         cfg.Logger,
-		updatePossible: true,
+		updatePossible: !cfg.UpdatesDisabled,
 		// initialize (:175-178): an Unknown state becomes Idle.
 		state: otadef.UpdateStateIdle,
-	}
-	if cfg.UpdatePossible != nil {
-		r.updatePossible = *cfg.UpdatePossible
 	}
 	r.clock = clock.Or(cfg.TimeSource)
 	if r.rnd == nil {
@@ -777,10 +776,8 @@ func (r *OTASoftwareUpdateRequestor) announceOtaProvider(ctx context.Context, fa
 	// :408-416: Urgent or UpdateAvailable query soon, a simple announcement
 	// only makes sure a query is scheduled.
 	if req.AnnouncementReason != otadef.AnnouncementReasonSimpleAnnouncement {
-		var d time.Duration
-		if r.cfg.AnnouncedUpdateQueryDelay != nil {
-			d = *r.cfg.AnnouncedUpdateQueryDelay
-		} else {
+		d := r.cfg.AnnouncedUpdateQueryDelay
+		if d <= 0 {
 			d = time.Duration(r.rnd(600)+1) * time.Second
 		}
 		r.scheduleUpdateQuery(&d, reasonAnnounced, &provider)
@@ -1144,7 +1141,7 @@ func (r *OTASoftwareUpdateRequestor) goRun(fn func(ctx context.Context)) {
 // softwareVersion). A node reads it before the requestor starts, to state
 // GeneralDiagnostics BootReason SoftwareUpdateCompleted for the start the
 // update brought about. No record is false.
-func OTAUpdateApplied(ctx context.Context, st OtaRequestorStore, running uint32) (bool, error) {
+func OTAUpdateApplied(ctx context.Context, st OTARequestorStore, running uint32) (bool, error) {
 	raw, ok, err := st.LoadOTARequestorState(ctx)
 	if err != nil {
 		return false, fmt.Errorf("core: OTA requestor: %w", err)

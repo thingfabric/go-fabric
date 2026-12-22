@@ -234,11 +234,11 @@ func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 }
 
 // connect mirrors #connectOtaProviderFor (:553-565).
-func (r *OTASoftwareUpdateRequestor) connect(ctx context.Context, p otadef.ProviderLocation) (OtaProviderSession, error) {
+func (r *OTASoftwareUpdateRequestor) connect(ctx context.Context, p otadef.ProviderLocation) (OTAProviderSession, error) {
 	if r.cfg.Connector == nil {
 		return nil, errors.New("core: OTA requestor has no provider connector")
 	}
-	return r.cfg.Connector.ConnectOtaProvider(ctx, p.FabricIndex, p.ProviderNodeId)
+	return r.cfg.Connector.ConnectOTAProvider(ctx, p.FabricIndex, p.ProviderNodeId)
 }
 
 // updateDetails is what a provider offers (:754-761).
@@ -254,7 +254,7 @@ type updateDetails struct {
 // updateAvailableFromProvider mirrors #updateAvailableFromProvider
 // (:650-762): QueryImage, and every answer but UpdateAvailable handled
 // here. It returns the offered update, or nil with the outcome.
-func (r *OTASoftwareUpdateRequestor) updateAvailableFromProvider(ctx context.Context, query provdef.QueryImageRequest, sess OtaProviderSession, loc otadef.ProviderLocation) (*updateDetails, queryOutcome, error) {
+func (r *OTASoftwareUpdateRequestor) updateAvailableFromProvider(ctx context.Context, query provdef.QueryImageRequest, sess OTAProviderSession, loc otadef.ProviderLocation) (*updateDetails, queryOutcome, error) {
 	node, err := sess.Invoke(ctx, loc.Endpoint, provdef.ClusterID, provdef.CmdQueryImage, query)
 	if err != nil {
 		return nil, outcomeFinished, err
@@ -385,7 +385,7 @@ func (r *OTASoftwareUpdateRequestor) sleep(ctx context.Context, d time.Duration)
 // ApplyUpdateRequest, then Proceed (after the delay the provider names,
 // capped at 24 h), AwaitNextAction (ask again after the delay floored to
 // the minimum apply delay, capped at 24 h) or Discontinue.
-func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, req provdef.ApplyUpdateRequestRequest, sess OtaProviderSession, loc otadef.ProviderLocation) bool {
+func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, req provdef.ApplyUpdateRequestRequest, sess OTAProviderSession, loc otadef.ProviderLocation) bool {
 	r.setProgress(ctx, nil)
 	v := req.NewVersion
 	r.updateState(ctx, otadef.UpdateStateApplying, otadef.ChangeReasonSuccess, &v)
@@ -447,7 +447,7 @@ func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, re
 }
 
 // queryOtaProvider mirrors #queryOtaProvider (:842-957).
-func (r *OTASoftwareUpdateRequestor) queryOtaProvider(ctx context.Context, sess OtaProviderSession, loc otadef.ProviderLocation) (queryOutcome, error) {
+func (r *OTASoftwareUpdateRequestor) queryOtaProvider(ctx context.Context, sess OTAProviderSession, loc otadef.ProviderLocation) (queryOutcome, error) {
 	info := r.cfg.NodeInformation()
 	hw, location := info.HardwareVersion, info.Location
 	query := provdef.QueryImageRequest{
@@ -577,7 +577,7 @@ func otaCode(v int64) *int64 { return &v }
 // Downloading and is fetched, any other URI — http:// among them — is
 // refused (:1150); the file is then validated against the offered version
 // (:1153) and progress set to 100.
-func (r *OTASoftwareUpdateRequestor) handleDownload(ctx context.Context, sess OtaProviderSession, uri string, version uint32) (string, error) {
+func (r *OTASoftwareUpdateRequestor) handleDownload(ctx context.Context, sess OTAProviderSession, uri string, version uint32) (string, error) {
 	v := version
 	switch {
 	case strings.HasPrefix(uri, "bdx://"):
@@ -672,7 +672,7 @@ func (t *otaIdleTimer) halt() {
 // (:1034-1036); the body streams into the download location with progress
 // from Content-Length (:1037-1092); a failure while streaming is an
 // OtaDownloadError with the status and the bytes received (:1093-1105).
-// The GET runs on the [OtaHTTPClient]. As matter.js (:1043-1050,
+// The GET runs on the [OTAHTTPClient]. As matter.js (:1043-1050,
 // :1069-1076 at effbe2151), a Content-Length above MaxDownloadSize ends the
 // download before the body is read, and a body that passes it ends the
 // download at the read that would pass it, which is not written; both are
@@ -800,7 +800,7 @@ func (w *otaHTTPSWriter) Write(p []byte) (int, error) {
 // as TimeOut; its DownloadError counts the bytes of the attempt that last
 // received a block. The window is measured on the clock's monotonic
 // reading, and no wait is longer than the window.
-func (r *OTASoftwareUpdateRequestor) handleBdxDownload(ctx context.Context, sess OtaProviderSession, fd bdx.FileDesignator) error {
+func (r *OTASoftwareUpdateRequestor) handleBdxDownload(ctx context.Context, sess OTAProviderSession, fd bdx.FileDesignator) error {
 	// heard is the monotonic reading of the last block received; silentSince
 	// that of the silent failure that opened the window, -1 while it is closed.
 	var heard atomic.Int64
@@ -889,7 +889,7 @@ func otaProviderSilent(err error) bool {
 // bdxAttempt is one attempt of handleBdxDownload; it returns the bytes the
 // transfer moved, also when it failed (BdxSession.transferredBytes).
 // heard runs on every block the provider sends.
-func (r *OTASoftwareUpdateRequestor) bdxAttempt(ctx context.Context, sess OtaProviderSession, fd bdx.FileDesignator, heard func()) (uint64, error) {
+func (r *OTASoftwareUpdateRequestor) bdxAttempt(ctx context.Context, sess OTAProviderSession, fd bdx.FileDesignator, heard func()) (uint64, error) {
 	ex, err := sess.OpenExchange(ctx)
 	if err != nil {
 		return 0, err

@@ -27,8 +27,8 @@ func TestBasicInfo_OtaNodeInformation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := bi.OtaNodeInformation()
-	want := core.OtaNodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, SoftwareVersionString: "1", HardwareVersion: 3, Location: "DE"}
+	got := bi.OTANodeInformation()
+	want := core.OTANodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, SoftwareVersionString: "1", HardwareVersion: 3, Location: "DE"}
 	if got != want {
 		t.Fatalf("%+v, want %+v", got, want)
 	}

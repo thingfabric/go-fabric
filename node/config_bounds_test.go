@@ -41,10 +41,10 @@ func TestValidateBoundsTheUncheckedFields(t *testing.T) {
 			c.OTA = &node.OTAConfig{Dir: "x", Applier: newInPlaceOTAApplier(), HTTPSIdleTimeout: -1}
 		}, true},
 		{"OTA.AnnouncedUpdateQueryDelay negative", func(c *node.Config) {
-			c.OTA = &node.OTAConfig{Dir: "x", Applier: newInPlaceOTAApplier(), AnnouncedUpdateQueryDelay: &neg}
+			c.OTA = &node.OTAConfig{Dir: "x", Applier: newInPlaceOTAApplier(), AnnouncedUpdateQueryDelay: neg}
 		}, true},
 		{"OTA.AnnouncedUpdateQueryDelay 0", func(c *node.Config) {
-			c.OTA = &node.OTAConfig{Dir: "x", Applier: newInPlaceOTAApplier(), AnnouncedUpdateQueryDelay: &zero}
+			c.OTA = &node.OTAConfig{Dir: "x", Applier: newInPlaceOTAApplier(), AnnouncedUpdateQueryDelay: zero}
 		}, false},
 		{"ProductDescription.DeviceType unknown", func(c *node.Config) { c.ProductDescription.DeviceType = 0xFFFE }, true},
 		{"ProductDescription.DeviceType OnOffLight", func(c *node.Config) { c.ProductDescription.DeviceType = 0x0100 }, false},

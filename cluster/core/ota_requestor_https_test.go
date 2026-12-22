@@ -546,7 +546,7 @@ func TestOTARequestorHTTPS_BDXOfferStillWorks(t *testing.T) {
 // requestor's own copy.
 func TestOTARequestorHTTPS_Config(t *testing.T) {
 	t.Parallel()
-	base := OTARequestorConfig{NodeInformation: func() OtaNodeInformation { return OtaNodeInformation{} }, DownloadDir: t.TempDir()}
+	base := OTARequestorConfig{NodeInformation: func() OTANodeInformation { return OTANodeInformation{} }, DownloadDir: t.TempDir()}
 	for _, p := range []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxAsynchronous, provdef.DownloadProtocolVendorSpecific} {
 		cfg := base
 		cfg.TransferProtocols = []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxSynchronous, p}

@@ -280,7 +280,7 @@ func newGatedOtaRequestor(t *testing.T) (*core.OTASoftwareUpdateRequestor, *gate
 	t.Helper()
 	st := &gatedOtaStore{rows: map[uint8][]mstore.OTAProviderLocation{}, gate: newStoreGate()}
 	r, err := core.NewOTASoftwareUpdateRequestor(core.OTARequestorConfig{
-		NodeInformation: func() core.OtaNodeInformation { return core.OtaNodeInformation{VendorID: 0xFFF1, ProductID: 0x8001} },
+		NodeInformation: func() core.OTANodeInformation { return core.OTANodeInformation{VendorID: 0xFFF1, ProductID: 0x8001} },
 		Store:           st,
 		DownloadDir:     t.TempDir(),
 		Logger:          slog.New(slog.DiscardHandler),

@@ -2864,13 +2864,13 @@ differences:
   reference daemon's applier (`examples/reference-bridge/ota.go`) verifies
   the payload digest, the total size and vendor/product (0 meaning "applies
   to all") before it keeps the image. A host that wants matter.js's
-  leniency validates less in its `OtaApplier`.
+  leniency validates less in its `OTAApplier`.
 - **Error strings** of matter.js's ImplementationErrors are lower-cased
   (lint).
 
 Recorded so they are not re-derived, not divergences: the host-facing
-surface — `OtaApplier` for matter.js's `requestUserConsent` / `applyUpdate`
-extension points, `OtaProviderConnector` for its node's peer connection, a
+surface — `OTAApplier` for matter.js's `requestUserConsent` / `applyUpdate`
+extension points, `OTAProviderConnector` for its node's peer connection, a
 host directory for its blob store. The HTTPS download is
 `BD-Matter-OTARequestor-HTTPS`. Retire the `spec.Instance` half when
 `spec.Server` learns fabric-scoped attributes.
@@ -2911,7 +2911,7 @@ Content-Length, a failure while streaming being an `OtaDownloadError` with
 the status and the bytes received (`:1052-1060`). `cluster/core`'s
 requestor does the same, opt-in through `OTARequestorConfig.TransferProtocols`
 (`node.OTAConfig.TransferProtocols`; empty is BDX alone), the GET through
-an `OtaHTTPClient` (nil is the module's client over
+an `OTAHTTPClient` (nil is the module's client over
 `http.DefaultTransport`), the body through the BDX path's `bdx.FileSink`
 temporary file, then `validateUpdateFile`. The size bound is matter.js's
 since `effbe2151`: one `maxDownloadSize` for BDX and HTTPS, default
@@ -2928,7 +2928,7 @@ speed); and the module's client refusing a redirect whose target is not
 default, `net/http/client.go` "stopped after 10 redirects"), which `fetch`
 would follow (owner decision 2026-11-06: the requestor refuses an `http://`
 image URI, and `validateUpdateFile` checks no signature, so a downgrade
-must not reach the image either). A host's `OtaHTTPClient` keeps its own
+must not reach the image either). A host's `OTAHTTPClient` keeps its own
 redirect policy. Each deviation fails the download as an `otaDownloadError`
 — DownloadError, Idle with Failure — whose code is the status of the last
 response (for a refused redirect the redirect's, which `net/http` returns

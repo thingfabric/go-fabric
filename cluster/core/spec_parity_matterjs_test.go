@@ -228,7 +228,7 @@ func TestSmallSystemServersMatchTheGeneratedDefinitions(t *testing.T) {
 func TestOTARequestorMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	r, err := NewOTASoftwareUpdateRequestor(OTARequestorConfig{
-		NodeInformation: func() OtaNodeInformation { return OtaNodeInformation{} },
+		NodeInformation: func() OTANodeInformation { return OTANodeInformation{} },
 		DownloadDir:     t.TempDir(),
 	})
 	if err != nil {

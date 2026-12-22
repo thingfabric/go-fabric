@@ -90,9 +90,9 @@ func newOTARigHarness(t *testing.T, edit func(*controller.OTAConfig), devOTA *no
 		}
 		if harness {
 			o.CanConsent = true
-			if o.AnnouncedUpdateQueryDelay == nil {
+			if o.AnnouncedUpdateQueryDelay == 0 {
 				quick := 250 * time.Millisecond
-				o.AnnouncedUpdateQueryDelay = &quick
+				o.AnnouncedUpdateQueryDelay = quick
 			}
 		}
 		devOTA = &o

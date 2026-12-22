@@ -611,7 +611,7 @@ func otaConfig(applier *otaApplier) *node.OTAConfig {
 	if applier.harness {
 		quick := 250 * time.Millisecond
 		ota.CanConsent = true
-		ota.AnnouncedUpdateQueryDelay = &quick
+		ota.AnnouncedUpdateQueryDelay = quick
 	}
 	return ota
 }

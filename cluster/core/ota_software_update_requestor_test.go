@@ -187,7 +187,7 @@ type fakeProvider struct {
 	connections int
 }
 
-func (p *fakeProvider) ConnectOtaProvider(_ context.Context, _ datatype.FabricIndex, node datatype.NodeID) (OtaProviderSession, error) {
+func (p *fakeProvider) ConnectOTAProvider(_ context.Context, _ datatype.FabricIndex, node datatype.NodeID) (OTAProviderSession, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.connections++
@@ -359,7 +359,7 @@ type otaHarness struct {
 	store    *memOtaStore
 	applier  *fakeApplier
 	provider *fakeProvider
-	info     OtaNodeInformation
+	info     OTANodeInformation
 	infoMu   sync.Mutex
 	dir      string
 }
@@ -368,7 +368,7 @@ func newOtaHarness(t *testing.T, mutate func(*OTARequestorConfig)) *otaHarness {
 	t.Helper()
 	h := &otaHarness{
 		t: t, clock: newFakeClock(), events: &eventRecorder{}, store: newMemOtaStore(), applier: &fakeApplier{consent: true},
-		info: OtaNodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, SoftwareVersionString: "1.0", HardwareVersion: 1, Location: "XX"},
+		info: OTANodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, SoftwareVersionString: "1.0", HardwareVersion: 1, Location: "XX"},
 		dir:  t.TempDir(),
 	}
 	h.provider = &fakeProvider{t: t, nodeID: datatype.NodeID(testProvider), image: h.image(2), apply: func(int) provdef.ApplyUpdateResponse {
@@ -376,7 +376,7 @@ func newOtaHarness(t *testing.T, mutate func(*OTARequestorConfig)) *otaHarness {
 	}}
 	h.provider.answer = func(int) (provdef.QueryImageResponse, error) { return h.available(2), nil }
 	cfg := OTARequestorConfig{
-		NodeInformation: func() OtaNodeInformation {
+		NodeInformation: func() OTANodeInformation {
 			h.infoMu.Lock()
 			defer h.infoMu.Unlock()
 			return h.info
@@ -460,7 +460,7 @@ func TestOTARequestor_Initialize(t *testing.T) {
 	if v, _ := h.r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateStateProgress); v != nil {
 		t.Fatalf("progress %v", v)
 	}
-	if dt := OtaRequestorDeviceType(); dt.DeviceType != 0x0012 || dt.Revision != 1 {
+	if dt := OTARequestorDeviceType(); dt.DeviceType != 0x0012 || dt.Revision != 1 {
 		t.Fatalf("device type %+v", dt)
 	}
 	if !slices.Contains(h.r.MatterDescribe().AcceptedCommands, otadef.CmdAnnounceOtaProvider) || len(h.r.MatterDescribe().Events) != 3 {
@@ -671,7 +671,7 @@ func TestOTARequestor_DecodeDefaultProvidersWrite(t *testing.T) {
 func TestOTARequestor_Announce(t *testing.T) {
 	t.Parallel()
 	quick := 250 * time.Millisecond
-	h := newOtaHarness(t, func(c *OTARequestorConfig) { c.AnnouncedUpdateQueryDelay = &quick })
+	h := newOtaHarness(t, func(c *OTARequestorConfig) { c.AnnouncedUpdateQueryDelay = quick })
 	req := otadef.AnnounceOtaProviderRequest{ProviderNodeId: datatype.NodeID(testProvider), VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonSimpleAnnouncement}
 	var se interface{ MatterStatusCode() contract.Status }
 	if _, err := h.r.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.CmdAnnounceOtaProvider, req); !errors.As(err, &se) || se.MatterStatusCode() != contract.StatusUnsupportedAccess {
@@ -1324,7 +1324,7 @@ func TestOtaRequestorBdxBlockSizeByChannel(t *testing.T) {
 func TestOTARequestor_AnnouncementDuringQuery(t *testing.T) {
 	t.Parallel()
 	quick := 250 * time.Millisecond
-	h := newOtaHarness(t, func(c *OTARequestorConfig) { c.AnnouncedUpdateQueryDelay = &quick })
+	h := newOtaHarness(t, func(c *OTARequestorConfig) { c.AnnouncedUpdateQueryDelay = quick })
 	h.provider.answer = func(int) (provdef.QueryImageResponse, error) {
 		return provdef.QueryImageResponse{Status: provdef.StatusNotAvailable}, nil
 	}
