@@ -268,7 +268,7 @@ func caseIDM21() goCertCase {
 				nEP = len(th.pics.sorted)
 				return paths(attrPath(0, basicinfo.ClusterID, basicinfo.AttrVendorId), 1, 1)(th)
 			}},
-			{n: "2", line: 201, title: "read all attributes on a given cluster and endpoint", run: func(th *goTH) error {
+			{n: "2", line: 201, title: "read every attribute of one cluster", run: func(th *goTH) error {
 				return paths(wildcard(new(datatype.EndpointNumber(0)), ptr(basicinfo.ClusterID), nil), 10, 1)(th)
 			}},
 			{n: "3", line: 231, title: "read all attributes in all clusters and all endpoints", run: func(th *goTH) error {

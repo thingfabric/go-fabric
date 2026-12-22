@@ -927,50 +927,6 @@
       "occurrences": 6
     },
     {
-      "file": "examples/reference-bridge/camera.go",
-      "tree": "connectedhomeip",
-      "line": 127,
-      "citation": "zone-manager.cpp:27",
-      "resolved": "examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "kTimerPeriod",
-      "nearest": 272,
-      "occurrences": 3
-    },
-    {
-      "file": "examples/reference-bridge/camera.go",
-      "tree": "connectedhomeip",
-      "line": 457,
-      "citation": "camera-app.cpp:74",
-      "resolved": "examples/camera-app/camera-common/src/camera-app.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "SetSensitivity",
-      "nearest": 96,
-      "occurrences": 1
-    },
-    {
-      "file": "examples/reference-bridge/camera_webrtc.go",
-      "tree": "connectedhomeip",
-      "line": 139,
-      "citation": "webrtc-provider-manager.cpp:1331-1344",
-      "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "AcquireAudioVideoStreams",
-      "nearest": 1464,
-      "occurrences": 3
-    },
-    {
-      "file": "examples/reference-bridge/camera_webrtc.go",
-      "tree": "connectedhomeip",
-      "line": 140,
-      "citation": "camera-av-stream-manager.cpp:966-1025",
-      "resolved": "examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "OnTransportAcquireAudioVideoStreams",
-      "nearest": 1064,
-      "occurrences": 1
-    },
-    {
       "file": "examples/reference-bridge/control.go",
       "tree": "connectedhomeip",
       "line": 468,
@@ -980,17 +936,6 @@
       "identifier": "OperationalStateChange",
       "nearest": 401,
       "occurrences": 21
-    },
-    {
-      "file": "examples/reference-bridge/fleet_closure.go",
-      "tree": "connectedhomeip",
-      "line": 341,
-      "citation": "examples/closure-app/linux/ClosureManager.cpp:38-39",
-      "resolved": "examples/closure-app/linux/ClosureManager.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "SetTarget",
-      "nearest": 429,
-      "occurrences": 18
     },
     {
       "file": "examples/reference-bridge/fleet_energy.go",
