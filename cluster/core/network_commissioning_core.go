@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
@@ -52,6 +53,8 @@ type netcommCore struct {
 	inst    *specserver.Elements
 	backend netcommBackend
 	hooks   netcommHooks
+	// clk measures how long the driver may take.
+	clk clock.Clock
 	// maxNetworks, scanMax and connectMax are the attributes of these names.
 	maxNetworks, scanMax, connectMax uint8
 
@@ -443,7 +446,7 @@ func (c *netcommCore) connect(ctx context.Context, req netcommdef.ConnectNetwork
 			return nil, err
 		}
 	}
-	bounded, cancel := context.WithTimeout(ctx, time.Duration(c.connectMax)*time.Second)
+	bounded, cancel := clock.WithTimeout(ctx, c.clk, time.Duration(c.connectMax)*time.Second)
 	defer cancel()
 	c.mu.Lock()
 	if c.expiries != window {

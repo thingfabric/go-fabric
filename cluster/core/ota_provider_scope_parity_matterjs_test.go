@@ -40,7 +40,7 @@ func otaRequestorTransfer(t *testing.T, f *otaFixture, peer bdx.Peer, upload boo
 		}
 	}()
 	defer func() { <-done }()
-	m := bdx.NewMessenger(req, 5*time.Second)
+	m := bdx.NewMessenger(req, nil, 5*time.Second)
 	if upload {
 		local := bytes.Repeat([]byte{0x55}, 1024)
 		n := uint64(len(local))

@@ -514,7 +514,7 @@ func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, end func(
 		d.logger.InfoContext(ctx, "diaglogs.bdx.exchange_failed", slog.Any("err", err))
 		return resp, false
 	}
-	m := bdx.NewMessenger(ex, logTransferTimeout)
+	m := bdx.NewMessenger(ex, d.clock, logTransferTimeout)
 	transfer, err := bdx.StartSend(tctx, m, bdx.SendOptions{ // :72-79
 		TransferFileDesignator: bdx.FileDesignator(designator),
 		Data:                   &logReader{ctx: tctx, session: session},

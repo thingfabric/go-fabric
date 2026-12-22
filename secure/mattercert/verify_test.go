@@ -29,6 +29,7 @@ type verifyTestCertOpts struct {
 	issuerHasICACID bool
 	issuerICACID    uint64
 	issuerRCACID    uint64
+	issuerNoRCACID  bool // the issuer has no matter-rcac-id
 	// subject fields
 	subjectHasRCACID   bool
 	subjectRCACID      uint64
@@ -136,7 +137,9 @@ func buildTBSCert(t *testing.T, opts verifyTestCertOpts) []byte {
 	e.PutUint(tlv.ContextTag(2), mattercert.SigAlgoECDSAWithSHA256)
 
 	e.StartList(tlv.ContextTag(3)) // Issuer
-	e.PutUint(tlv.ContextTag(20), opts.issuerRCACID)
+	if !opts.issuerNoRCACID {
+		e.PutUint(tlv.ContextTag(20), opts.issuerRCACID)
+	}
 	if opts.issuerHasICACID {
 		e.PutUint(tlv.ContextTag(19), opts.issuerICACID)
 	}
@@ -256,7 +259,9 @@ func buildSignedCert(t *testing.T, opts verifyTestCertOpts, priv *ecdsa.PrivateK
 	e.PutUint(tlv.ContextTag(2), mattercert.SigAlgoECDSAWithSHA256)
 
 	e.StartList(tlv.ContextTag(3))
-	e.PutUint(tlv.ContextTag(20), opts.issuerRCACID)
+	if !opts.issuerNoRCACID {
+		e.PutUint(tlv.ContextTag(20), opts.issuerRCACID)
+	}
 	if opts.issuerHasICACID {
 		e.PutUint(tlv.ContextTag(19), opts.issuerICACID)
 	}

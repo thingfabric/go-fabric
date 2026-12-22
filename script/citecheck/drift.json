@@ -503,7 +503,7 @@
   },
   {
     "file": "cluster/core/icd_management.go",
-    "line": 949,
+    "line": 973,
     "citation": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-590",
     "resolved": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
     "at": "effbe2151",
@@ -1235,7 +1235,7 @@
   },
   {
     "file": "secure/mattercert/verify.go",
-    "line": 535,
+    "line": 542,
     "citation": "OperationalBase.ts:91-97",
     "resolved": "packages/protocol/src/certificate/kinds/OperationalBase.ts",
     "at": "effbe2151",
