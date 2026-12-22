@@ -187,7 +187,7 @@ func TestParityStatusReport(t *testing.T) {
 // exchange's first message reaches — ExchangeManager.ts:440-531 with the
 // requiresSecureSession of the handlers matter.js installs: the Secure
 // Channel handler takes any session (SecureChannelProtocol.ts:34, undefined)
-// and dispatches Sigma1 to the CaseServer (SecureChannelProtocol.ts:132-134) and a
+// and dispatches Sigma1 to the CASE server (SecureChannelProtocol.ts:132-134) and a
 // PBKDFParamRequest without a PASE server to an InvalidParam answer
 // (SecureChannelProtocol.ts:121-129); the IM handlers require a secure session
 // (ClientSubscriptionHandler.ts:25, true). The matter.js cases run on an

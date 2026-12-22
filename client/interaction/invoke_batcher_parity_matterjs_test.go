@@ -107,8 +107,8 @@ func TestInvokeBatcherParity(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			// ClientInvokeTest.ts:736-753, and "executes commands via the
-			// batcher" (ClientInvokeTest.ts:168-195): two commands of one tick go as one
-			// InvokeRequest, each numbered by its CommandRef, and each caller
+			// batcher" (ClientInvokeTest.ts:168-195): two commands of one tick go in one
+			// message, each numbered by its CommandRef, and each caller
 			// gets its own answer.
 			s, c := batchingPair(t, 10)
 			on := ciInvoke(context.Background(), c, ciPath(1, ciOn), batched())

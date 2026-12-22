@@ -436,7 +436,7 @@
       "package": "client/exchange",
       "identifier": "Manager.LocalFixedMrpBackoff",
       "file": "client/exchange/manager.go",
-      "line": 320,
+      "line": 319,
       "kind": "method"
     },
     {

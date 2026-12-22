@@ -275,7 +275,7 @@ type versionedReplace struct {
 // the REPLACE's status, without Received: its DataVersion may still be the
 // peer's, and the entry would join the list the REPLACE was to remove.
 // Mirrors matter.js sendWriteCommand
-// (packages/protocol/src/interaction/InteractionMessenger.ts:1360-1374 at
+// (packages/protocol/src/interaction/InteractionMessenger.ts:1344-1407 at
 // effbe2151).
 func splitReplacedAdds(writes []im.AttributeWrite, replaces []versionedReplace) (send []im.AttributeWrite, notSent WriteStatuses) {
 	send = make([]im.AttributeWrite, 0, len(writes))
@@ -308,7 +308,7 @@ func splitReplacedAdds(writes []im.AttributeWrite, replaces []versionedReplace) 
 }
 
 // noteReplaces records the status of each versioned REPLACE a chunk sent
-// (sendWriteCommand, InteractionMessenger.ts:1394-1404 at effbe2151). No
+// (sendWriteCommand, InteractionMessenger.ts:1344-1407 at effbe2151). No
 // other write of the same attribute stands behind such a REPLACE in a chunk,
 // so the last status with its path is the REPLACE's; without one it counts
 // as FAILURE.

@@ -246,7 +246,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 343,
+    "line": 342,
     "citation": "ExchangeManager.ts:440-489",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "at": "effbe2151",
@@ -256,7 +256,16 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 351,
+    "line": 350,
+    "citation": "SecureChannelProtocol.ts:132-134",
+    "resolved": "packages/protocol/src/securechannel/SecureChannelProtocol.ts",
+    "identifier": "CaseServer",
+    "nearest": 98,
+    "occurrences": 3
+  },
+  {
+    "file": "client/exchange/parity_matterjs_test.go",
+    "line": 190,
     "citation": "SecureChannelProtocol.ts:132-134",
     "resolved": "packages/protocol/src/securechannel/SecureChannelProtocol.ts",
     "identifier": "CaseServer",
@@ -304,13 +313,31 @@
     "occurrences": 1
   },
   {
+    "file": "client/interaction/client_subscription_handler_parity_matterjs_test.go",
+    "line": 224,
+    "citation": "ClientSubscriptionHandlerTest.ts:177-184",
+    "resolved": "packages/protocol/test/action/client/subscription/ClientSubscriptionHandlerTest.ts",
+    "identifier": "StatusResponse",
+    "nearest": 74,
+    "occurrences": 2
+  },
+  {
     "file": "client/interaction/invoke.go",
-    "line": 158,
+    "line": 160,
     "citation": "InteractionMessenger.ts:1293-1320",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
     "nearest": 1412,
     "occurrences": 7
+  },
+  {
+    "file": "client/interaction/invoke_batcher_parity_matterjs_test.go",
+    "line": 110,
+    "citation": "ClientInvokeTest.ts:168-195",
+    "resolved": "packages/node/test/node/ClientInvokeTest.ts",
+    "identifier": "InvokeRequest",
+    "nearest": 98,
+    "occurrences": 5
   },
   {
     "file": "client/interaction/parity_matterjs_test.go",
@@ -323,7 +350,7 @@
   },
   {
     "file": "client/interaction/report.go",
-    "line": 88,
+    "line": 87,
     "citation": "ClientSubscriptionHandler.ts:89",
     "resolved": "packages/protocol/src/action/client/subscription/ClientSubscriptionHandler.ts",
     "identifier": "reportStarted",
@@ -403,6 +430,26 @@
     "identifier": "#chunkWriteRequest",
     "nearest": 1443,
     "occurrences": 2
+  },
+  {
+    "file": "client/interaction/write_chunk.go",
+    "line": 278,
+    "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:1360-1374",
+    "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
+    "at": "effbe2151",
+    "identifier": "sendWriteCommand",
+    "nearest": 1344,
+    "occurrences": 3
+  },
+  {
+    "file": "client/interaction/write_chunk.go",
+    "line": 311,
+    "citation": "InteractionMessenger.ts:1394-1404",
+    "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
+    "at": "effbe2151",
+    "identifier": "sendWriteCommand",
+    "nearest": 1344,
+    "occurrences": 3
   },
   {
     "file": "client/interaction/write_test.go",

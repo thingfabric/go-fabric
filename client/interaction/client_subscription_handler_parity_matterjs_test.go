@@ -222,7 +222,7 @@ func TestClientSubscriptionHandlerParity(t *testing.T) {
 		})
 	})
 	// ClientSubscriptionHandlerTest.ts:177-184: the wait for the next chunk fails for another reason — here
-	// the peer answers with a StatusResponse Failure in place of the chunk —
+	// the peer answers with the status Failure in place of the chunk —
 	// so no interruption is recorded, the subscription is kept and the error
 	// surfaces.
 	t.Run("keeps a subscription when waiting for the next chunk fails for another reason", func(t *testing.T) {
