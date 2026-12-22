@@ -459,6 +459,9 @@ func (r *Registry) eraseNode(ctx context.Context, h *held) {
 		if err := n.Close(ctx); err != nil {
 			r.log.WarnContext(ctx, "matter.controller.client.registry.close_failed", slog.String("node", n.ID()), slog.Any("err", err))
 		}
+		if n.icd != nil {
+			n.icd.onDeleted() // the failed delete opened it again
+		}
 		dropped = r.drop(n)
 	}
 	if release != nil {

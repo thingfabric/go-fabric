@@ -241,18 +241,27 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 // error and keeps the node. A node that failed to load is refused with its
 // load error and nothing is erased (:175-178, assertNotGone); [Registry.Forget]
 // drops it.
+//
+// The store learns of the removal before the device does: when it cannot
+// take that note the decommission ends with [ErrNotPersisted], the device
+// untouched. From then until the device refuses, a host that restarts finds
+// the node gone, or not commissioned. A store that fails after the device
+// left does not stop the decommission; its error is returned joined with
+// the delete's.
 func (r *Registry) Decommission(ctx context.Context, n *Node) error {
 	var dropped bool
 	err := r.runFabricOperation(ctx, n, opDecommission, func(h *held) (err error) {
 		var former *PeerAddress
+		var unsaved error
 		if n.IsCommissioned() {
-			addr, err := r.decommission(ctx, h)
+			former, unsaved, err = r.decommission(ctx, h)
 			if err != nil {
 				return err
 			}
-			former = &addr
 		}
-		dropped, err = r.deleteNode(ctx, n, former)
+		if dropped, err = r.deleteNode(ctx, n, former); unsaved != nil {
+			err = errors.Join(unsaved, err)
+		}
 		return err
 	})
 	if dropped {
@@ -348,14 +357,15 @@ func (r *Registry) storeReportedFabricIndex(n *Node, fabricIndex datatype.Fabric
 // (:442-450, :464-466); an error is a confirmed removal when the leave was
 // seen or the session was lost to the removal (:451-463); then the peer's
 // sessions are given up (:468-473) and the record's commissioning fields
-// cleared — not the addresses (:475-479). It returns the former address.
-func (r *Registry) decommission(ctx context.Context, h *held) (PeerAddress, error) {
+// cleared — not the addresses (:475-479). It returns the former address,
+// and what the store refused after the device had left (unsaved).
+func (r *Registry) decommission(ctx context.Context, h *held) (former *PeerAddress, unsaved, err error) {
 	n := h.node
 	addr, ok := n.commissionedAddress()
 	if !ok {
-		return addr, ErrNotCommissioned
+		return nil, nil, ErrNotCommissioned
 	}
-	former := peerAddressString(addr)
+	peerName := peerAddressString(addr)
 	rec := n.Record()
 	oc := n.opCreds()
 	current := currentFabricIndex(oc)
@@ -370,7 +380,7 @@ func (r *Registry) decommission(ctx context.Context, h *held) (PeerAddress, erro
 			NoFabricFilter: noFilter,
 		})
 		if err != nil {
-			return addr, err
+			return nil, nil, err
 		}
 		if v, ok := rep.Value(0, opCredsCluster, opCredsAttrCurrentFabricIndex); ok {
 			current, _ = decodeFabricIndex(v)
@@ -381,11 +391,23 @@ func (r *Registry) decommission(ctx context.Context, h *held) (PeerAddress, erro
 		fabricIndex = current
 	}
 	if fabricIndex == 0 {
-		return addr, fmt.Errorf("client: removing node %s: the peer's fabric index is unknown", former)
+		return nil, nil, fmt.Errorf("client: removing node %s: the peer's fabric index is unknown", peerName)
 	}
 	latch, stop := r.watchLeave(h, fabricIndex)
 	defer stop()
-	r.log.DebugContext(ctx, "matter.controller.client.registry.removing_fabric", slog.String("node", n.ID()), slog.String("peer", former), slog.Int("fabric_index", int(fabricIndex)))
+	r.log.DebugContext(ctx, "matter.controller.client.registry.removing_fabric", slog.String("node", n.ID()), slog.String("peer", peerName), slog.Int("fabric_index", int(fabricIndex)))
+	// kept takes the note back from a removal the device refused, or did
+	// not confirm, and returns err.
+	kept := func(err error) error { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+		if perr := n.updateRecord(func(rec *Record) { rec.leaving = false }); perr != nil {
+			return errors.Join(err, perr)
+		}
+		return err
+	}
+	if err := n.updateRecord(func(rec *Record) { rec.leaving = true }); err != nil { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+		n.warnUnsaved(kept(nil)) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+		return nil, nil, err
+	}
 	invoke := func(fabricIndex datatype.FabricIndex) (Result, error) {
 		return n.Invoke(ctx, 0, removeFabricRequest(fabricIndex), InvokeOptions{})
 	}
@@ -393,7 +415,6 @@ func (r *Registry) decommission(ctx context.Context, h *held) (PeerAddress, erro
 	patch := r.removeFabric
 	r.mu.Unlock()
 	var res Result
-	var err error
 	if patch != nil {
 		res, err = patch(fabricIndex, invoke)
 	} else {
@@ -402,25 +423,25 @@ func (r *Registry) decommission(ctx context.Context, h *held) (PeerAddress, erro
 	if err == nil {
 		nr, derr := nocResponseOf(res)
 		if derr != nil {
-			return addr, derr
+			return nil, nil, kept(derr)
 		}
 		if nr.status != nocStatusOk {
 			var text string
 			if nr.debugText != nil {
 				text = *nr.debugText
 			}
-			return addr, fmt.Errorf("client: removing node %s failed with status %d %q", former, nr.status, text)
+			return nil, nil, kept(fmt.Errorf("client: removing node %s failed with status %d %q", peerName, nr.status, text))
 		}
 	} else {
 		seen := latch.seen.Load()
 		if !seen && !removalConfirmedBy(err) {
-			return addr, err
+			return nil, nil, kept(err)
 		}
 		reason := "session closed"
 		if seen {
 			reason = "leave event"
 		}
-		r.log.InfoContext(ctx, "matter.controller.client.registry.removal_confirmed_without_response", slog.String("node", n.ID()), slog.String("peer", former), slog.String("by", reason))
+		r.log.InfoContext(ctx, "matter.controller.client.registry.removal_confirmed_without_response", slog.String("node", n.ID()), slog.String("peer", peerName), slog.String("by", reason))
 	}
 	r.mu.Lock()
 	h.op.left = true
@@ -428,24 +449,15 @@ func (r *Registry) decommission(ctx context.Context, h *held) (PeerAddress, erro
 	if p := n.peer(); p != nil {
 		p.Disconnect(ctx, ErrPeerLeft)
 	}
-	// The record is erased by the delete that follows; a failed save of
-	// the cleared address is only logged.
-	n.warnUnsaved(n.updateRecord(func(rec *Record) { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-		rec.PeerAddress = nil
-		rec.CommissionedAt = time.Time{}
-		rec.FabricIndexOnPeer = 0
-		rec.AttestedVendorID, rec.AttestedProductID = nil, nil
-		rec.ReportedSessionParameters = nil
-		rec.TCPUnsupported = false
-	}))
-	r.log.InfoContext(ctx, "matter.controller.client.registry.decommissioned", slog.String("node", n.ID()), slog.String("formerly", former))
+	unsaved = n.updateRecord((*Record).decommissioned) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	r.log.InfoContext(ctx, "matter.controller.client.registry.decommissioned", slog.String("node", n.ID()), slog.String("formerly", peerName))
 	// The cleared peer address is lifecycle.decommissioned
 	// (CommissioningClient.ts:637-646).
 	if n.icd != nil {
-		n.icd.onDecommissioned() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+		unsaved = errors.Join(unsaved, n.icd.onDecommissioned()) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	}
 	fire(ctx, n, "decommissioned", &n.on.decommissioned, &n.all.decommissioned, struct{}{})
-	return addr, nil
+	return &addr, unsaved, nil
 }
 
 // removalConfirmedBy reports whether an error of RemoveFabric means the

@@ -236,7 +236,8 @@ type ICDClient struct {
 	// closed is set by close before it cancels and waits: an operation or
 	// an automatic registration starts only while it is unset, and adds to
 	// work under mu, so close's Wait never races an Add and no work
-	// outlives close (review II, R2-P6-conc-2308).
+	// outlives close (review II, R2-P6-conc-2308). reopen clears it, with a
+	// new ctx.
 	closed bool
 	// registerChecked is a test seam (export_test.go): Register calls it
 	// once its checks outside mu passed, before it starts the operation.
@@ -1233,7 +1234,7 @@ func (c *ICDClient) onOperatingModeChanged() {
 // subscription when nothing is stored or running; a trigger during an
 // attempt re-runs it once (IcdClient.ts:195-215).
 func (c *ICDClient) ensureLITRegistration() {
-	if c.ctx.Err() != nil || !c.n.LITSupported() || !c.n.SubscriptionActive() {
+	if c.lifetime().Err() != nil || !c.n.LITSupported() || !c.n.SubscriptionActive() {
 		return
 	}
 	c.mu.Lock()
@@ -1272,7 +1273,7 @@ func (c *ICDClient) autoRegister() {
 			c.ensureLITRegistration()
 		}
 	}()
-	ctx := c.ctx
+	ctx := c.lifetime()
 	idle := func() bool {
 		c.mu.Lock()
 		defer c.mu.Unlock()
@@ -1305,7 +1306,7 @@ func (c *ICDClient) autoRegister() {
 }
 
 func (c *ICDClient) logAutoFailure(err error) {
-	if c.ctx.Err() != nil || errors.Is(err, ErrICDAbandoned) || errors.Is(err, context.Canceled) {
+	if c.lifetime().Err() != nil || errors.Is(err, ErrICDAbandoned) || errors.Is(err, context.Canceled) {
 		c.log.Debug("matter.controller.client.icd_auto_register_abandoned", slog.Any("err", err))
 		return
 	}
@@ -1349,8 +1350,9 @@ func (c *ICDClient) dslsPeerHasRegistrations(ctx context.Context) (bool, error) 
 
 // onDecommissioned clears the registration locally — the peer removed our
 // fabric, so no UnregisterClient is possible — and removes the peer with
-// its wakefulness. Mirrors IcdClient.ts:426-438.
-func (c *ICDClient) onDecommissioned() {
+// its wakefulness. Mirrors IcdClient.ts:426-438. The error is the store's,
+// which keeps the registration then.
+func (c *ICDClient) onDecommissioned() (err error) {
 	c.mu.Lock()
 	if c.op != nil {
 		c.op.cancel()
@@ -1367,7 +1369,7 @@ func (c *ICDClient) onDecommissioned() {
 	c.fed = nil
 	c.mu.Unlock()
 	if reg != nil {
-		_ = c.persist(nil)
+		err = c.persist(nil)
 	}
 	c.unwatchAll()
 	c.commitMu.Unlock()
@@ -1380,23 +1382,26 @@ func (c *ICDClient) onDecommissioned() {
 	if p := c.n.peer(); p != nil {
 		p.SetICDAwait(nil)
 	}
+	return err
 }
 
 // onDeleted is onDecommissioned for a node the registry deletes without
 // a decommission (Forget, Erase, the cull): the operation is abandoned,
 // the receive path dropped, the peer removed from the fabric's ICD table
 // and the registration cleared in memory — the store is the registry's to
-// erase, so nothing is written and nothing announced. Close at shutdown
+// erase, so nothing is written and nothing announced. It returns what
+// [ICDClient.reopen] puts back when the delete fails. Close at shutdown
 // keeps the stored registration (close). A module rule (review II,
 // R2-P6-store-2354; Fable fact note fable-6b-w2 G1): matter.js removes
 // the peer on decommission only
 // (packages/node/src/behavior/system/icd/IcdClient.ts:104, :426-437 at
 // effbe2151), and its dispose removes nothing (:930-934).
-func (c *ICDClient) onDeleted() {
+func (c *ICDClient) onDeleted() (was icdReception) {
 	c.mu.Lock()
 	// Closed at once: until close runs inside the node's Close — after its
 	// stop, which can wait — no operation may start and feed the table
 	// again (an automatic registration, a host's Register).
+	was.open = !c.closed
 	c.closed = true
 	if c.op != nil {
 		c.op.cancel()
@@ -1405,6 +1410,7 @@ func (c *ICDClient) onDeleted() {
 	c.commitMu.Lock()
 	c.mu.Lock()
 	fed := c.fed
+	was.reg, was.fed, was.lastCheckInAt = c.reg, c.fed, c.lastCheckInAt
 	c.fed = nil
 	c.reg = nil
 	c.lastCheckInAt = time.Time{}
@@ -1420,6 +1426,46 @@ func (c *ICDClient) onDeleted() {
 	if p := c.n.peer(); p != nil {
 		p.SetICDAwait(nil)
 	}
+	return was
+}
+
+// icdReception is what an ICD client took Check-Ins with.
+type icdReception struct {
+	open          bool
+	reg           *ICDRegistration
+	fed           *PeerAddress
+	lastCheckInAt time.Time
+}
+
+// reopen undoes onDeleted for a node whose delete failed: the registry
+// still holds the node, so the client takes its peer's Check-Ins again
+// under the registration it had. A client that was closed before stays so.
+func (c *ICDClient) reopen(was icdReception) {
+	if !was.open {
+		return
+	}
+	c.commitMu.Lock()
+	defer c.commitMu.Unlock()
+	c.mu.Lock()
+	c.closed = false
+	if c.ctx.Err() != nil { // the node's Close ran
+		c.ctx, c.cancel = context.WithCancel(context.Background())
+	}
+	c.reg, c.lastCheckInAt = was.reg, was.lastCheckInAt
+	c.mu.Unlock()
+	if was.reg == nil || was.fed == nil {
+		return
+	}
+	if t := c.env.table(was.fed.FabricIndex); t != nil {
+		c.feed(t, *was.fed, was.reg, false)
+	}
+}
+
+// lifetime ends with the client.
+func (c *ICDClient) lifetime() context.Context {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.ctx
 }
 
 // close abandons the operations and waits for them; the stored
@@ -1427,8 +1473,9 @@ func (c *ICDClient) onDeleted() {
 func (c *ICDClient) close() {
 	c.mu.Lock()
 	c.closed = true
+	cancel := c.cancel
 	c.mu.Unlock()
-	c.cancel()
+	cancel()
 	c.work.Wait()
 	c.unwatchAll()
 }

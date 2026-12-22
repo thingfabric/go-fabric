@@ -55,7 +55,8 @@ const (
 	recLongIdleTimeOperatingMode uint32 = 22 // :1234-1235
 	recOperationalHost           uint32 = 23 // this module's (issue 478): peer.Descriptor.OperationalHost; matter.js has no such field
 	recAttestedProduct           uint32 = 24 // review II decision 105: Record.AttestedVendorID/AttestedProductID
-	recordFields                        = 25
+	recLeaving                   uint32 = 25 // this module's: Record.leaving
+	recordFields                        = 26
 )
 
 // Record is a node's commissioning record: who the node is on our fabric,
@@ -150,6 +151,22 @@ type Record struct {
 	// LongIdleTimeOperatingMode is the announced ICD mode, nil when
 	// unknown (:1231-1235).
 	LongIdleTimeOperatingMode *bool
+	// leaving is stored before a decommission tells the device to remove
+	// our fabric, and when the device reports that it left: a node stored
+	// with it is not restored as commissioned ([Registry.restoreLeft]).
+	leaving bool
+}
+
+// decommissioned clears what the record holds of the commissioning — not
+// the addresses (CommissioningClient.ts:475-479 at effbe2151).
+func (r *Record) decommissioned() {
+	r.PeerAddress = nil
+	r.CommissionedAt = time.Time{}
+	r.FabricIndexOnPeer = 0
+	r.AttestedVendorID, r.AttestedProductID = nil, nil
+	r.ReportedSessionParameters = nil
+	r.TCPUnsupported = false
+	r.leaving = false
 }
 
 // AdvertisedIntervals are the session intervals a node announces in DNS-SD
@@ -289,6 +306,7 @@ func (r Record) encode() (entryFields, error) {
 	str(recDeviceName, r.DeviceName)
 	add(r.ReportedSessionParameters != nil, recReportedSessionParameters, func(e *tlv.Encoder) { r.ReportedSessionParameters.Encode(e, anon) })
 	add(r.TCPUnsupported, recTCPUnsupported, func(e *tlv.Encoder) { e.PutBool(anon, true) })
+	add(r.leaving, recLeaving, func(e *tlv.Encoder) { e.PutBool(anon, true) })
 	str(recRotatingIdentifier, r.RotatingIdentifier)
 	add(r.PairingHint != nil, recPairingHint, func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.PairingHint)) })
 	str(recPairingInstructions, r.PairingInstructions)
@@ -430,6 +448,8 @@ func (r *Record) decodeField(id uint32, n spec.Node) error {
 		}
 	case recTCPUnsupported:
 		r.TCPUnsupported, err = spec.DecodeBool(n)
+	case recLeaving:
+		r.leaving, err = spec.DecodeBool(n)
 	case recPairingHint:
 		r.PairingHint, err = decodePtr(n, spec.DecodeUint[uint32](32))
 	case recAdvertisedIntervals:

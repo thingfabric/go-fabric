@@ -290,13 +290,37 @@ func (r *Registry) restore(ctx context.Context, id string) (h *held, addr *PeerA
 		return nil, addr, err
 	}
 	var p *peer.Peer
-	if rec.PeerAddress != nil {
+	switch {
+	case rec.leaving && rec.PeerAddress != nil:
+		return r.restoreLeft(ctx, id, *rec.PeerAddress)
+	case rec.PeerAddress != nil:
 		if p, err = r.cfg.Peers.AddKnownPeer(rec.knownDescriptor()); err != nil { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 			return nil, addr, err
 		}
 	}
 	h, err = r.build(ctx, id, p)
 	return h, addr, err
+}
+
+// restoreLeft builds the stored node of a decommission the last run did
+// not finish: its record says that RemoveFabric was about to go out to
+// addr, and not how that ended. The node is restored as the decommission
+// would have left it — not commissioned, its protocol peer and its ICD
+// registration gone — because one restored as commissioned would be driven
+// on a fabric its device has left. A device that never got the command
+// still carries the fabric: the warning names it, and it is reset, or
+// removed from the fabric, by other means before it is commissioned again.
+func (r *Registry) restoreLeft(ctx context.Context, id string, addr PeerAddress) (*held, *PeerAddress, error) {
+	r.log.WarnContext(ctx, "matter.controller.client.registry.decommission_unfinished", slog.String("node", id), slog.String("peer", peerAddressString(addr)))
+	if p, err := r.cfg.Peers.For(addr); err == nil { //nolint:contextcheck // the peer's service resolves under the DNS-SD cache's context
+		p.Delete(ctx)
+	}
+	h, err := r.build(ctx, id, nil)
+	if err != nil {
+		return nil, &addr, err
+	}
+	h.node.warnUnsaved(h.node.updateRecord((*Record).decommissioned)) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	return h, nil, nil
 }
 
 // storedPeerAddress is the peer address field of a stored record decoded
@@ -389,6 +413,9 @@ func (r *Registry) build(ctx context.Context, id string, p *peer.Peer) (*held, e
 		// The Check-In receive path of a stored registration is re-armed
 		// with the registry (IcdClient.ts:107-115, :413-420).
 		n.icd.restoreReceivePath()
+	} else if n.icd.Registered() {
+		// A decommission ended between the record and the registration.
+		_ = n.icd.onDecommissioned() //nolint:contextcheck // logged; the node's own store write runs under its storeIO
 	}
 	return h, nil
 }
@@ -552,9 +579,12 @@ func (r *Registry) deleteNode(ctx context.Context, n *Node, addr *PeerAddress) (
 	}
 	// The node leaves without a decommission here as well: its ICD client
 	// takes the peer out of the fabric's ICD table (review II,
-	// R2-P6-store-2354).
+	// R2-P6-store-2354), before the steps that can fail, so no Check-In
+	// starts anything on a node being deleted; it opens again when one of
+	// them does.
+	var was icdReception
 	if n.icd != nil {
-		n.icd.onDeleted()
+		was = n.icd.onDeleted()
 	}
 	err = n.Close(ctx)
 	// The node's interaction closes with it (ClientNode.ts:326-340,
@@ -577,9 +607,19 @@ func (r *Registry) deleteNode(ctx context.Context, n *Node, addr *PeerAddress) (
 		}
 	}
 	if err != nil {
+		if n.icd != nil && r.holds(n) {
+			n.icd.reopen(was) //nolint:contextcheck // the client's own lifetime, not this caller's
+		}
 		return false, err
 	}
 	return r.drop(n), nil
+}
+
+// holds reports n in the registry and the registry open.
+func (r *Registry) holds(n *Node) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return !r.closed && r.heldLocked(n) != nil
 }
 
 // Start brings the registry online — Peers.#nodeOnline (Peers.ts:170-185

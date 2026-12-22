@@ -22,7 +22,8 @@ import (
 var errStoreDown = errors.New("the store is down")
 
 // faultStore is a store whose writes a test sees, and refuses, by name:
-// "erase" for EraseNode, "save <entry>" for each entry of a SaveEntries.
+// "erase" for EraseNode, "save <entry>" for a SaveEntries, named by the
+// first of its entries.
 type faultStore struct {
 	Store
 	mu     sync.Mutex
@@ -53,10 +54,12 @@ func (s *faultStore) EraseNode(ctx context.Context, nodeID string) error {
 }
 
 func (s *faultStore) SaveEntries(ctx context.Context, nodeID string, entries map[store.SettingKey]map[uint32][]byte) error {
+	names := make([]string, 0, len(entries))
 	for k := range entries {
-		if err := s.ask("save " + k.Name()); err != nil {
-			return err
-		}
+		names = append(names, k.Name())
+	}
+	if err := s.ask("save " + slices.Min(names)); err != nil {
+		return err
 	}
 	return s.Store.SaveEntries(ctx, nodeID, entries)
 }
@@ -277,8 +280,10 @@ func TestDecommissionRetryAfterFailedDelete(t *testing.T) {
 	}
 }
 
-// TestDecommissionSaveFailureThenRestart: the store refuses the cleared
-// record and the erase, and the host restarts.
+// TestDecommissionSaveFailureThenRestart: the store refuses every write
+// after the device left, and the host restarts: the refused saves are
+// returned with the refused erase, and the node is not back as commissioned
+// on a fabric its device has left.
 func TestDecommissionSaveFailureThenRestart(t *testing.T) {
 	t.Parallel()
 	h := newRegHarness(t)
@@ -287,13 +292,197 @@ func TestDecommissionSaveFailureThenRestart(t *testing.T) {
 		st.on(failing("save record", "save icd", "erase"))
 		return removalConfirmed(idx, invoke)
 	})()
-	if err := r.Decommission(t.Context(), n); !errors.Is(err, errStoreDown) {
+	if err := r.Decommission(t.Context(), n); !errors.Is(err, errStoreDown) || !errors.Is(err, ErrNotPersisted) {
 		t.Fatalf("Decommission = %v", err)
 	}
-	// Today the rows still say commissioned: the node is back on a fabric
-	// the device has left.
-	if again := h.restarted(t, r).Get("peer1"); again == nil || !again.IsCommissioned() {
+	h.expectLeft(t, h.restarted(t, r))
+	if !h.logs.has("matter.controller.client.registry.decommission_unfinished") {
+		t.Fatal("the unfinished decommission was not logged")
+	}
+}
+
+// TestDecommissionReturnsARefusedSave: also when the erase that follows
+// succeeds.
+func TestDecommissionReturnsARefusedSave(t *testing.T) {
+	t.Parallel()
+	h := newRegHarness(t)
+	r, n, st := h.leaving(t)
+	defer PatchRemoveFabric(r, func(idx datatype.FabricIndex, invoke func(datatype.FabricIndex) (Result, error)) (Result, error) {
+		st.on(failing("save record"))
+		return removalConfirmed(idx, invoke)
+	})()
+	if err := r.Decommission(t.Context(), n); !errors.Is(err, ErrNotPersisted) || r.Size() != 0 {
+		t.Fatalf("Decommission = %v, size %d", err, r.Size())
+	}
+}
+
+// TestDecommissionNeedsItsNoteStored: a store that cannot note the removal
+// stops the decommission before the device is told; the node stays as it
+// was, and the next attempt succeeds.
+func TestDecommissionNeedsItsNoteStored(t *testing.T) {
+	t.Parallel()
+	h := newRegHarness(t)
+	r, n, st := h.leaving(t)
+	told := 0
+	defer PatchRemoveFabric(r, func(idx datatype.FabricIndex, invoke func(datatype.FabricIndex) (Result, error)) (Result, error) {
+		told++
+		return removalConfirmed(idx, invoke)
+	})()
+	st.on(failing("save record"))
+	if err := r.Decommission(t.Context(), n); !errors.Is(err, ErrNotPersisted) || told != 0 {
+		t.Fatalf("Decommission = %v, the device told %d times", err, told)
+	}
+	if !n.IsCommissioned() || !n.icd.Registered() || r.Get("peer1") != n {
+		t.Fatal("the refused decommission changed the node")
+	}
+	st.on(nil)
+	if err := r.Decommission(t.Context(), n); err != nil || told != 1 || r.Size() != 0 {
+		t.Fatalf("the next attempt = %v, told %d, size %d", err, told, r.Size())
+	}
+}
+
+// TestRefusedDecommissionKeepsTheNode: a removal the device did not confirm
+// leaves the node commissioned, after a restart as well.
+func TestRefusedDecommissionKeepsTheNode(t *testing.T) {
+	t.Parallel()
+	h := newRegHarness(t)
+	r, n, _ := h.leaving(t)
+	refused := errors.New("not reached")
+	defer PatchRemoveFabric(r, func(datatype.FabricIndex, func(datatype.FabricIndex) (Result, error)) (Result, error) {
+		return Result{}, refused
+	})()
+	if err := r.Decommission(t.Context(), n); !errors.Is(err, refused) || !n.IsCommissioned() {
+		t.Fatalf("Decommission = %v, commissioned %v", err, n.IsCommissioned())
+	}
+	if again := h.restarted(t, r).Get("peer1"); again == nil || !again.IsCommissioned() || !again.icd.Registered() {
 		t.Fatalf("restored %v", again)
+	}
+}
+
+// TestDecommissionRestartBetweenAnyTwoSteps: the rows as they are before
+// and after each write of a decommission, and while the device is told,
+// each started from: until the note of the removal is stored the node is
+// back as it was, and from then on it is not commissioned.
+func TestDecommissionRestartBetweenAnyTwoSteps(t *testing.T) {
+	t.Parallel()
+	h := newRegHarness(t)
+	r, n, st := h.leaving(t)
+	type instant struct {
+		after string
+		rows  *MemoryStore
+	}
+	var instants []instant
+	keep := func(after string) { instants = append(instants, instant{after, copyRows(t, h.store)}) }
+	st.on(func(op string) error { keep("before " + op); return nil })
+	defer PatchRemoveFabric(r, func(idx datatype.FabricIndex, invoke func(datatype.FabricIndex) (Result, error)) (Result, error) {
+		keep("the device told")
+		return removalConfirmed(idx, invoke)
+	})()
+	if err := r.Decommission(t.Context(), n); err != nil {
+		t.Fatal(err)
+	}
+	keep("the end")
+	told := false
+	var steps []string
+	for i, at := range instants {
+		steps = append(steps, at.after)
+		told = told || at.after == "the device told"
+		h.store = at.rows
+		restarted := h.registry(t, nil)
+		switch {
+		case i == 0:
+			if again := restarted.Get("peer1"); again == nil || !again.IsCommissioned() || !again.icd.Registered() {
+				t.Errorf("%s: restored %v", at.after, again)
+			}
+		case told:
+			h.expectLeft(t, restarted)
+		default:
+			t.Errorf("a second write before the device was told: %v", steps)
+		}
+		_ = restarted.Close(t.Context())
+		if p := h.set.Get(leaver); p != nil {
+			p.Close(t.Context())
+		}
+		if t.Failed() {
+			t.Fatalf("restarted at: %s", at.after)
+		}
+	}
+	if want := []string{"before save record", "the device told", "before save record", "before save icd", "before erase", "the end"}; !slices.Equal(steps, want) {
+		t.Fatalf("steps %v, want %v", steps, want)
+	}
+}
+
+// expectLeft fails unless r holds peer1 uncommissioned, or not at all, with
+// nothing left of its peer.
+func (h *regHarness) expectLeft(t *testing.T, r *Registry) {
+	t.Helper()
+	if again := r.Get("peer1"); again != nil && (again.IsCommissioned() || again.icd.Registered() || again.LoadError() != nil) {
+		t.Errorf("the node is back: commissioned %v, ICD registered %v, load error %v", again.IsCommissioned(), again.icd.Registered(), again.LoadError())
+	}
+	if h.icdPeer(r) || h.set.Get(leaver) != nil || r.GetByAddress(leaver) != nil {
+		t.Error("the peer of the former address is back")
+	}
+}
+
+// copyRows is a store with peer1's rows of st.
+func copyRows(t *testing.T, st *MemoryStore) *MemoryStore {
+	t.Helper()
+	out := &MemoryStore{}
+	eps, err := st.Load(t.Context(), "peer1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ep := range eps {
+		for _, c := range ep.Clusters {
+			if err := out.Save(t.Context(), "peer1", ep.Number, c.ID, c.Values, c.Version); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, k := range []store.SettingKey{entrySettings, entryRecord, entryICD, entryICDKeys} {
+		fields, err := st.LoadEntry(t.Context(), "peer1", k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(fields) == 0 {
+			continue
+		}
+		if err := out.SaveEntries(t.Context(), "peer1", map[store.SettingKey]entryFields{k: fields}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return out
+}
+
+// TestICDReopensWhenTheDeleteFails: a node the registry keeps because a
+// step of its delete failed takes its peer's Check-Ins as before; the
+// delete that succeeds takes the peer out for good.
+func TestICDReopensWhenTheDeleteFails(t *testing.T) {
+	t.Parallel()
+	for _, step := range []string{"close", "erase"} {
+		t.Run(step, func(t *testing.T) {
+			t.Parallel()
+			h := newRegHarness(t)
+			r, n, st := h.leaving(t)
+			ctx, release := t.Context(), func() {}
+			if step == "close" {
+				ctx, release = shortly(t), holdStop(n)
+			} else {
+				st.on(failing("erase"))
+			}
+			defer release()
+			if err := r.Forget(ctx, n); err == nil {
+				t.Fatal("the delete did not fail")
+			}
+			if !h.icdPeer(r) || !n.icd.Registered() || n.icd.lifetime().Err() != nil {
+				t.Fatalf("peer in the table %v, registered %v", h.icdPeer(r), n.icd.Registered())
+			}
+			release()
+			st.on(nil)
+			if err := r.Forget(t.Context(), n); err != nil || h.icdPeer(r) || n.icd.Registered() {
+				t.Fatalf("the retry: %v, peer in the table %v", err, h.icdPeer(r))
+			}
+		})
 	}
 }
 

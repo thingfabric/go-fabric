@@ -156,8 +156,11 @@ func (r *Registry) onLeave(n *Node, fabricIndex datatype.FabricIndex, live bool)
 		release()
 		return
 	}
+	// The device is off the fabric whatever becomes of the delete: a restart
+	// must not find the node commissioned.
+	n.warnUnsaved(n.updateRecord(func(rec *Record) { rec.leaving = true }))
 	if n.icd != nil {
-		n.icd.onDecommissioned()
+		_ = n.icd.onDecommissioned() // logged
 	}
 	fire(r.values(), n, "decommissioned", &n.on.decommissioned, &n.all.decommissioned, struct{}{})
 	if p := n.peer(); p != nil {
