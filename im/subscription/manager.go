@@ -509,11 +509,7 @@ func (m *Manager) evictOldestLocked(fabricIndex datatype.FabricIndex) []*Subscri
 	if oldest == nil {
 		return nil
 	}
-	delete(m.byID, oldest.ID)
-	m.perFabric[fabricIndex]--
-	if m.perFabric[fabricIndex] <= 0 {
-		delete(m.perFabric, fabricIndex)
-	}
+	m.removeLocked(oldest)
 	m.logger.Debug("im.subscription.evicted",
 		slog.Uint64("subscription_id", uint64(oldest.ID)),
 		slog.Int("fabric_index", int(fabricIndex)))
@@ -551,6 +547,31 @@ func (m *Manager) Release(id uint32) error {
 	return m.closeOne(id, false)
 }
 
+// removeLocked takes sub out of the tables: the one place an entry leaves
+// byID, so perFabric always counts the entries of each fabric. Caller holds
+// m.mu.
+func (m *Manager) removeLocked(sub *Subscription) {
+	delete(m.byID, sub.ID)
+	if m.perFabric[sub.FabricIndex]--; m.perFabric[sub.FabricIndex] <= 0 {
+		delete(m.perFabric, sub.FabricIndex)
+	}
+}
+
+// take removes the subscriptions of which match holds and returns them, for
+// the caller to finish.
+func (m *Manager) take(match func(*Subscription) bool) []*Subscription {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	victims := make([]*Subscription, 0)
+	for _, sub := range m.byID {
+		if match(sub) {
+			victims = append(victims, sub)
+			m.removeLocked(sub)
+		}
+	}
+	return victims
+}
+
 func (m *Manager) closeOne(id uint32, terminated bool) error {
 	m.mu.Lock()
 	sub, ok := m.byID[id]
@@ -558,11 +579,7 @@ func (m *Manager) closeOne(id uint32, terminated bool) error {
 		m.mu.Unlock()
 		return ErrNotFound
 	}
-	delete(m.byID, id)
-	m.perFabric[sub.FabricIndex]--
-	if m.perFabric[sub.FabricIndex] <= 0 {
-		delete(m.perFabric, sub.FabricIndex)
-	}
+	m.removeLocked(sub)
 	m.mu.Unlock()
 	m.finishClose([]*Subscription{sub}, terminated)
 	return nil
@@ -632,36 +649,12 @@ func (m *Manager) MoveSession(olderID, newerID datatype.SessionID) []uint32 {
 // are no longer priming — the replacement [SubscribeArgs.ReplaceSessionDuplicate]
 // asks for, which leaves one still priming as [Manager.ClosePeer] does.
 func (m *Manager) closeSessionEstablished(sessionID datatype.SessionID) {
-	m.mu.Lock()
-	victims := make([]*Subscription, 0)
-	for id, sub := range m.byID {
-		if sub.sessionID == sessionID && !sub.isPriming() {
-			victims = append(victims, sub)
-			delete(m.byID, id)
-			m.perFabric[sub.FabricIndex]--
-			if m.perFabric[sub.FabricIndex] <= 0 {
-				delete(m.perFabric, sub.FabricIndex)
-			}
-		}
-	}
-	m.mu.Unlock()
+	victims := m.take(func(sub *Subscription) bool { return sub.sessionID == sessionID && !sub.isPriming() })
 	m.finishClose(victims, true)
 }
 
 func (m *Manager) closeSession(sessionID datatype.SessionID, terminated bool) {
-	m.mu.Lock()
-	victims := make([]*Subscription, 0)
-	for id, sub := range m.byID {
-		if sub.sessionID == sessionID {
-			victims = append(victims, sub)
-			delete(m.byID, id)
-			m.perFabric[sub.FabricIndex]--
-			if m.perFabric[sub.FabricIndex] <= 0 {
-				delete(m.perFabric, sub.FabricIndex)
-			}
-		}
-	}
-	m.mu.Unlock()
+	victims := m.take(func(sub *Subscription) bool { return sub.sessionID == sessionID })
 	m.finishClose(victims, terminated)
 }
 
@@ -683,19 +676,9 @@ func (m *Manager) closeSession(sessionID datatype.SessionID, terminated bool) {
 // at once keeps the first; closing it here ended its priming report
 // under it (review II, R2-P1-req2-01 follow-on).
 func (m *Manager) ClosePeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) int {
-	m.mu.Lock()
-	victims := make([]*Subscription, 0)
-	for id, sub := range m.byID {
-		if sub.FabricIndex == fabricIndex && sub.PeerNodeID == peerNodeID && !sub.isPriming() {
-			victims = append(victims, sub)
-			delete(m.byID, id)
-			m.perFabric[fabricIndex]--
-			if m.perFabric[fabricIndex] <= 0 {
-				delete(m.perFabric, fabricIndex)
-			}
-		}
-	}
-	m.mu.Unlock()
+	victims := m.take(func(sub *Subscription) bool {
+		return sub.FabricIndex == fabricIndex && sub.PeerNodeID == peerNodeID && !sub.isPriming()
+	})
 	m.finishClose(victims, true)
 	return len(victims)
 }
@@ -703,16 +686,7 @@ func (m *Manager) ClosePeer(fabricIndex datatype.FabricIndex, peerNodeID datatyp
 // CloseFabric terminates every subscription on fabricIndex. Used
 // when OperationalCredentials.RemoveFabric fires.
 func (m *Manager) CloseFabric(fabricIndex datatype.FabricIndex) {
-	m.mu.Lock()
-	victims := make([]*Subscription, 0)
-	for id, sub := range m.byID {
-		if sub.FabricIndex == fabricIndex {
-			victims = append(victims, sub)
-			delete(m.byID, id)
-		}
-	}
-	delete(m.perFabric, fabricIndex)
-	m.mu.Unlock()
+	victims := m.take(func(sub *Subscription) bool { return sub.FabricIndex == fabricIndex })
 	m.finishClose(victims, true)
 }
 
@@ -859,19 +833,9 @@ func (m *Manager) claimReport(ctx context.Context, sub *Subscription) (claimed, 
 // chip FabricTable::AbortAllOtherCommunicationOnFabric pinning the invoking
 // session. exceptSessionID==0 terminates every subscription on the fabric.
 func (m *Manager) CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
-	m.mu.Lock()
-	victims := make([]*Subscription, 0)
-	for id, sub := range m.byID {
-		if sub.FabricIndex == fabricIndex && sub.sessionID != exceptSessionID {
-			victims = append(victims, sub)
-			delete(m.byID, id)
-			m.perFabric[fabricIndex]--
-		}
-	}
-	if m.perFabric[fabricIndex] <= 0 {
-		delete(m.perFabric, fabricIndex)
-	}
-	m.mu.Unlock()
+	victims := m.take(func(sub *Subscription) bool {
+		return sub.FabricIndex == fabricIndex && sub.sessionID != exceptSessionID
+	})
 	m.finishClose(victims, false)
 }
 
@@ -905,11 +869,10 @@ func (m *Manager) CountByFabric() map[datatype.FabricIndex]int {
 // in the Matter sense is the (fabric, subject/peer) identity — the same
 // concept used by the AccessControl cluster's SubjectID field.
 //
-// This is a diagnostic helper that mirrors chip's
-// src/app/ReadHandler.cpp SubjectHasActiveSubscription semantics, used
-// by the IM engine to decide whether to emit a Busy status when a
-// subscription request arrives from a peer that is already subscribed
-// at quota.
+// Mirrors connectedhomeip's predicate of the same name
+// (src/app/InteractionModelEngine.cpp:494 at 043d5633), which its ICD manager
+// asks before it sends a Check-In (src/app/icd/server/ICDManager.cpp:341,
+// :366, :391).
 func (m *Manager) SubjectHasActiveSubscription(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -922,11 +885,8 @@ func (m *Manager) SubjectHasActiveSubscription(fabricIndex datatype.FabricIndex,
 }
 
 // FabricHasAtLeastOneActiveSubscription reports whether fabricIndex
-// holds any active subscription. Mirrors chip's
-// src/app/ReadHandler.cpp FabricHasAtLeastOneActiveSubscription, used
-// by the IM engine to determine whether a fabric is still "in use"
-// before accepting a KeepSubscriptions=false request that would evict
-// all subscriptions for that fabric.
+// holds any active subscription. Mirrors connectedhomeip's predicate of the
+// same name (src/app/InteractionModelEngine.cpp:549 at 043d5633).
 func (m *Manager) FabricHasAtLeastOneActiveSubscription(fabricIndex datatype.FabricIndex) bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
