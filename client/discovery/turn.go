@@ -4,7 +4,9 @@
 package discovery
 
 import (
+	"cmp"
 	"errors"
+	"slices"
 	"time"
 
 	fabricclock "thingfabric.dev/go-fabric/clock"
@@ -73,6 +75,7 @@ func (n *Names) decide(fn func()) bool {
 		return false
 	}
 	defer n.mu.Unlock()
+	n.now = n.clock.Monotonic()
 	fn()
 	n.settle()
 	return true
@@ -124,29 +127,54 @@ func (n *Names) react() {
 	}
 }
 
-// timer is one armed timer of the cache. Firing is a turn of its own,
-// which does nothing once the timer was stopped, also when it had fired by
-// then and waited for the lock.
+// timer is one armed timer of the cache. Firing is a turn, which does
+// nothing once the timer was stopped, also when it had fired by then and
+// waited for the lock.
 type timer struct {
 	names *Names
 	clock fabricclock.Timer
+	fn    func()
+	// due is the clock's elapsed reading at which it fires, seq its place
+	// in the order of arming.
+	due time.Duration
+	seq uint64
 }
 
-// after arms a timer that runs fn as a turn once d has passed. Called from
-// a turn, or before the cache is shared.
+// after arms a timer that runs fn in a turn once d has passed since the
+// start of this one, so timers that a turn arms for the same time are due
+// together. Called from a turn, or before the cache is shared.
 func (n *Names) after(d time.Duration, fn func()) *timer {
-	t := &timer{names: n}
+	n.armed++
+	t := &timer{names: n, fn: fn, due: n.now + d, seq: n.armed}
 	n.timers[t] = struct{}{}
-	t.clock = n.clock.AfterFunc(d, func() {
-		n.turn(func() {
-			if _, armed := n.timers[t]; !armed {
-				return
-			}
-			delete(n.timers, t)
-			fn()
-		})
-	})
+	t.clock = n.clock.AfterFunc(d, func() { n.turn(t.fire) })
 	return t
+}
+
+// fire runs in one turn every timer that is due with t, in the order they
+// are due and were armed: what they ask for goes out in one query. In
+// matter.js, too, the timers due at one time run before the solicitor
+// gathers (notes/parity/matter/dnssd-query-packets.ts).
+func (t *timer) fire() {
+	n := t.names
+	if _, armed := n.timers[t]; !armed {
+		return
+	}
+	var due []*timer
+	for o := range n.timers {
+		if o.due <= max(n.now, t.due) {
+			due = append(due, o)
+		}
+	}
+	slices.SortFunc(due, func(a, b *timer) int {
+		return cmp.Or(cmp.Compare(a.due, b.due), cmp.Compare(a.seq, b.seq))
+	})
+	for _, o := range due {
+		if _, armed := n.timers[o]; armed { // not stopped by one before it
+			o.stop()
+			o.fn()
+		}
+	}
 }
 
 // stop disarms the timer. Called from a turn; stopping one that has fired

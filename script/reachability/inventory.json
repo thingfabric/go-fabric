@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12549,
+  "entry_points": 12552,
   "initializers": 421,
   "entry_packages": [
     ".",
@@ -338,9 +338,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29762,
+    "total_exported": 29764,
     "reachable": 22807,
-    "whitelisted": 6937,
+    "whitelisted": 6939,
     "unreachable": 18
   },
   "by_package": [
@@ -11158,28 +11158,42 @@
       "identifier": "TestSeam_ClosedCacheRunsNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/seam_test.go",
-      "line": 88
+      "line": 90
     },
     {
       "package": "client/discovery",
       "identifier": "TestSeam_EachServiceSpeaksOnceInATurn",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/seam_test.go",
-      "line": 103
+      "line": 105
     },
     {
       "package": "client/discovery",
       "identifier": "TestSeam_StreamThatFindsTheCacheClosed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/seam_test.go",
-      "line": 163
+      "line": 165
     },
     {
       "package": "client/discovery",
       "identifier": "TestSeam_TimerStoppedWhileItWaits",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/seam_test.go",
-      "line": 138
+      "line": 140
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestSeam_TimersDueTogether",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/seam_test.go",
+      "line": 191
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestSeam_TimersOfATurnShareItsInstant",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/seam_test.go",
+      "line": 218
     },
     {
       "package": "client/discovery",

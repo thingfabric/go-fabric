@@ -1,11 +1,17 @@
-// Prints, as JSON, the query packets matter.js sends after one received
-// packet that both makes a resolving service change and names an instance
+// Prints, as JSON, the query packets matter.js sends in two cases.
+//
+// "responses": after one received packet that both makes a resolving service change and names an instance
 // somebody asks for: DnssdNames, QueryMulticaster, IpService and
 // IpServiceResolution (packages/general/src/net/dns-sd/) on Node's own
 // timers, with a socket that records what is sent. An observer of
 // `discovered` stands for the commissionable scanner, which asks for the
 // SRV and TXT of a PTR's target. Each record order runs REPEAT times (40);
 // the output holds each distinct outcome once with its count.
+//
+// "retries": two names discovered from one task, or the second START
+// milliseconds after the first, with no jitter, so that their retry timers
+// of the same length are due together or that far apart. The outcome is the
+// packets of the first query and of the retries after 1 s and 3 s.
 //
 // client/discovery:TestParityDiscovery_OneQueryPerResponse holds the module
 // to the outcome.
@@ -53,10 +59,9 @@ const orders = [
     ["TXT", "SRV", "PTR"],
 ] as const;
 
-async function packets(order: readonly (keyof typeof records)[]) {
-    const sent: string[][] = [];
-    const receipt = new Observable();
-    const socket = new Proxy(
+/** A socket that records the questions of each query. */
+function recorder(sent: string[][], receipt = new Observable()) {
+    return new Proxy(
         {
             receipt,
             send: async (message: any) => {
@@ -65,6 +70,12 @@ async function packets(order: readonly (keyof typeof records)[]) {
         } as any,
         { get: (target, key) => (key in target ? target[key] : () => {}) },
     );
+}
+
+async function packets(order: readonly (keyof typeof records)[]) {
+    const sent: string[][] = [];
+    const receipt = new Observable();
+    const socket = recorder(sent, receipt);
     const names = new DnssdNames({ socket, entropy: { randomUint32: 0 }, filter: () => true });
     names.discovered.on((name: any) => {
         if (name.qname === type) {
@@ -93,15 +104,48 @@ async function packets(order: readonly (keyof typeof records)[]) {
     return result;
 }
 
-(async () => {
-    const out = [];
-    for (const order of orders) {
-        const outcomes = new Map<string, number>();
+/** The packets of two discoveries, the second begun `apart` ms after the first. */
+async function retries(apart: number) {
+    const sent: string[][] = [];
+    const names = new DnssdNames({ socket: recorder(sent), entropy: { randomUint32: 0 }, filter: () => true });
+    const abort = new Abort();
+    const discover = (name: string) =>
+        void names.solicitor.discover({ name: names.get(name), recordTypes: [DnsRecordType.SRV], abort }).catch(() => {});
+    discover("one.local");
+    if (apart) {
+        await wait(apart);
+    }
+    discover("two.local");
+    await wait(3_500);
+    abort();
+    return sent;
+}
+
+/** Runs fn `repeat` times, all at once when `together`, and counts the outcomes. */
+async function count(fn: () => Promise<string[][]>, together: boolean) {
+    const results: string[][][] = [];
+    if (together) {
+        results.push(...(await Promise.all(Array.from({ length: repeat }, fn))));
+    } else {
         for (let i = 0; i < repeat; i++) {
-            const key = JSON.stringify(await packets(order));
-            outcomes.set(key, (outcomes.get(key) ?? 0) + 1);
+            results.push(await fn());
         }
-        out.push({ records: order, outcomes: [...outcomes].map(([p, count]) => ({ count, packets: JSON.parse(p) })) });
+    }
+    const outcomes = new Map<string, number>();
+    for (const result of results) {
+        const key = JSON.stringify(result);
+        outcomes.set(key, (outcomes.get(key) ?? 0) + 1);
+    }
+    return [...outcomes].map(([p, n]) => ({ count: n, packets: JSON.parse(p) }));
+}
+
+(async () => {
+    const out: any = { responses: [], retries: [] };
+    for (const order of orders) {
+        out.responses.push({ records: order, outcomes: await count(() => packets(order), false) });
+    }
+    for (const apart of [0, 1, 2, 5]) {
+        out.retries.push({ apartMs: apart, outcomes: await count(() => retries(apart), true) });
     }
     console.log(JSON.stringify(out, null, 1));
     process.exit(0);

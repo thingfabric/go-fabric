@@ -160,7 +160,7 @@ report to a channel.
 
 **`client/discovery`** keeps the cache, its services, searches and
 queries under one lock per `Names`; every method may be called from any
-goroutine. A call, a received packet and a due timer are one step each.
+goroutine. A call, a received packet and the timers due at one time are one step each.
 What a step sends or tells — query packets, `Names.Watch`'s callback, a
 solicitation's `AssociatedNames` — leaves after the lock is released, one
 at a time and in the order it was decided, on the goroutine whose step
