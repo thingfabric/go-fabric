@@ -158,7 +158,6 @@ func TestJointFabricSimSyncReachesNoNode(t *testing.T) {
 		"SyncNodeKeySet":       s.SyncNodeKeySet(ctx, 7, jfdsdef.DatastoreNodeKeySetEntryStruct{}),
 		"SyncBindings":         s.SyncBindings(ctx, 7, nil),
 		"SyncEndpointBindings": s.SyncEndpointBindings(ctx, 7, 1, nil),
-		"SyncACL":              s.SyncACL(ctx, 7, jfdsdef.DatastoreACLEntryStruct{}),
 		"SyncACLs":             s.SyncACLs(ctx, 7, nil),
 		"SyncGroupKeySet":      s.SyncGroupKeySet(ctx, 7, jfdsdef.DatastoreGroupKeySetStruct{}),
 	} {

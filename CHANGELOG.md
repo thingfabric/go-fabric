@@ -14,6 +14,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Added
 
+- `cluster/jointfabric`: `MaxQueuedNodeSyncs` (64), `DatastoreConfig.Clock` and `Datastore.AttachMatterTime`: a node entry's UpdateTimestamp is the time its state last changed; it stayed 0.
 - `secure/operational`: `ErrNotPASE`, returned by `Manager.AdoptFabricIndex` for a session that is not a PASE session.
 - `thread`: `DatasetView.IsComplete` and `DatasetView.PendingTimestamp`.
 - `bridge`: `WindowState` carries `SuppliedVerifier`, `JointFabric` and `Discriminator`, so what an administrator opened a window with is read together with the rest of its state (`CommissioningWindow.Snapshot`).
@@ -37,6 +38,8 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- **Break:** `cluster/spec/jointfabricdatastore`: `DatastoreSync.SyncACL` is removed, and `SyncBindings` no longer reads a state back from the entries. The datastore now merges one ACL entry into the node's list, as it does for a binding, and writes the list with `SyncACLs`: delete the method; make `FetchACLList` answer the node's current entries. Return the node's status as `contract.StatusError` from every method: it is recorded on the entry. None of openccu-loom, go-ha2fabric, go-fabric-ui and go-fabric-server implements the port.
+- `cluster/jointfabric`: the Joint Fabric Datastore follows connectedhomeip `043d5633` (was `6170af84`). For an administrator: a node takes one sync at a time and a command answers BUSY when 64 wait for it, RefreshNode also while the node has a sync under way; a sync that fails is recorded as CommitFailed with the node's status, was left Pending; a removal that failed is repeated as a removal, and adding the entry again cancels it; UpdateGroup rewrites the group's CAT subjects in the ACL entries and splits an entry whose other subjects keep their privilege; AddKeySet refuses an unknown security policy and an epoch key that is not 16 bytes, AddPendingNode node id 0, AddGroup a GroupCATVersion of 0 or 65535; RefreshNode goes on after a list the node refused and leaves the node Pending. For a host: the operations wait while their node takes another sync, `RefreshNode` returns an error when the node stays Pending, and syncs to different nodes run concurrently. A stored record of an earlier build loads unchanged (`BD-chip-JointFabricDatastore-RulesInServer`).
 - **Break:** `secure/mattercert.ErrSubjectIncomplete` and `secure/channel.PrivacyMICSuffixSize` are removed. Nothing returned the error; the constant named 14 MIC bytes where `channel.PrivacyKeystream` requires 16.
 - `cluster/core`: `AccessControl.EnsureEntry` refuses an entry a controller's write of Acl would refuse by itself: auth mode PASE, Group with Administer, an invalid subject or target, more than four of either. It stored them, and an administrator that read the list could not write it back. The number of entries per fabric is not checked. Affects a host that calls it; the node's own entries are unchanged. Stricter than matter.js (`BD-Matter-ACL-EnsureEntryValidates`).
 - `secure/operational`: `Manager.AdoptFabricIndex` refuses a CASE session (`ErrNotPASE`) and an id that is only staked (`ErrSessionNotFound`). The bridge calls it for PASE sessions only.

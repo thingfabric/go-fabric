@@ -2,18 +2,20 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright Project CHIP Authors, Apache-2.0.
 
 // JointFabricDatastore: a port of connectedhomeip
-// src/app/server/tests/TestJointFabricDatastore.cpp at 6170af84 (26
-// TEST), by meaning. chip's JointFabricDatastore is the Datastore's host
-// methods; its TrackingDelegate (:45-198) is trackingSync, which answers
-// each push at once and records the last one of each kind; its
-// DummyListener (:36-43) is a NodeList change subscription. The span
+// src/app/server/tests/TestJointFabricDatastore.cpp, by meaning; the line
+// numbers here are 6170af84's, the cases added since are in
+// datastore_sync_chip_test.go. chip's JointFabricDatastore is the
+// Datastore's host methods; its TrackingDelegate (:45-198) is trackingSync,
+// which answers each sync at once and records the last one of each kind;
+// its DummyListener (:36-43) is a NodeList change subscription. The span
 // ownership cases (:256, :283, :325) hold here as "the datastore keeps
 // its own copy of what it was given". The deferred-completion cases
-// (:676-876) run the push in a goroutine whose port call blocks until the
-// test releases it, while other operations run.
+// (:676-876) run the operation in a goroutine whose port call blocks until
+// the test releases it, while other operations run.
 package jointfabric
 
 import (
+	"bytes"
 	"context"
 	"slices"
 	"sync"
@@ -37,9 +39,13 @@ type trackingSync struct {
 
 	lastEndpointGroup *dsdef.DatastoreEndpointGroupIDEntryStruct
 	lastNodeKeySet    *dsdef.DatastoreNodeKeySetEntryStruct
-	lastACL           *dsdef.DatastoreACLEntryStruct
 	// lastBindingWrite is the last SyncEndpointBindings call.
 	lastBindingWrite *bindingWrite
+	// lastACLWrite is the last SyncACLs call; acls and bindings are what the
+	// nodes hold after the writes.
+	lastACLWrite *aclWrite
+	acls         map[datatype.NodeID][]dsdef.DatastoreACLEntryStruct
+	bindings     map[datatype.NodeID]map[datatype.EndpointNumber][]dsdef.DatastoreEndpointBindingEntryStruct
 
 	// defer* make the next push of the kind wait until released.
 	deferBinding, deferACL bool
@@ -48,7 +54,7 @@ type trackingSync struct {
 }
 
 func newTrackingSync() *trackingSync {
-	return &trackingSync{epochKey0: []byte{0x10, 0x11, 0x12}, epochKey1: []byte{0x20, 0x21}}
+	return &trackingSync{acls: map[datatype.NodeID][]dsdef.DatastoreACLEntryStruct{}, bindings: map[datatype.NodeID]map[datatype.EndpointNumber][]dsdef.DatastoreEndpointBindingEntryStruct{}, epochKey0: []byte{0x10, 0x11, 0x12}, epochKey1: []byte{0x20, 0x21}}
 }
 
 // deferNext arms the deferral of the next binding or ACL push.
@@ -75,7 +81,7 @@ func (s *trackingSync) wait(kind *bool) {
 func (s *trackingSync) reset() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.lastEndpointGroup, s.lastNodeKeySet, s.lastBindingWrite, s.lastACL = nil, nil, nil, nil
+	s.lastEndpointGroup, s.lastNodeKeySet, s.lastBindingWrite, s.lastACLWrite = nil, nil, nil, nil
 }
 
 func (s *trackingSync) SyncEndpointGroupID(_ context.Context, _ datatype.NodeID, e dsdef.DatastoreEndpointGroupIDEntryStruct) error {
@@ -104,6 +110,10 @@ func (s *trackingSync) SyncEndpointBindings(_ context.Context, nodeID datatype.N
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.lastBindingWrite = &bindingWrite{nodeID: nodeID, endpoint: ep, entries: slices.Clone(entries)}
+	if s.bindings[nodeID] == nil {
+		s.bindings[nodeID] = map[datatype.EndpointNumber][]dsdef.DatastoreEndpointBindingEntryStruct{}
+	}
+	s.bindings[nodeID][ep] = slices.Clone(entries)
 	return nil
 }
 
@@ -111,15 +121,18 @@ func (*trackingSync) SyncBindings(context.Context, datatype.NodeID, []dsdef.Data
 	return nil
 }
 
-func (s *trackingSync) SyncACL(_ context.Context, _ datatype.NodeID, e dsdef.DatastoreACLEntryStruct) error {
+// aclWrite is one SyncACLs call.
+type aclWrite struct {
+	nodeID  datatype.NodeID
+	entries []dsdef.DatastoreACLEntryStruct
+}
+
+func (s *trackingSync) SyncACLs(_ context.Context, nodeID datatype.NodeID, entries []dsdef.DatastoreACLEntryStruct) error {
 	s.wait(&s.deferACL)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.lastACL = &e
-	return nil
-}
-
-func (*trackingSync) SyncACLs(context.Context, datatype.NodeID, []dsdef.DatastoreACLEntryStruct) error {
+	s.lastACLWrite = &aclWrite{nodeID, slices.Clone(entries)}
+	s.acls[nodeID] = slices.Clone(entries)
 	return nil
 }
 
@@ -127,8 +140,10 @@ func (*trackingSync) SyncGroupKeySet(context.Context, datatype.NodeID, dsdef.Dat
 	return nil
 }
 
-func (*trackingSync) FetchEndpointBindingList(context.Context, datatype.NodeID, datatype.EndpointNumber) ([]dsdef.DatastoreEndpointBindingEntryStruct, error) {
-	return nil, nil
+func (s *trackingSync) FetchEndpointBindingList(_ context.Context, nodeID datatype.NodeID, ep datatype.EndpointNumber) ([]dsdef.DatastoreEndpointBindingEntryStruct, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.bindings[nodeID][ep]), nil
 }
 
 func (s *trackingSync) FetchEndpointList(context.Context, datatype.NodeID) ([]dsdef.DatastoreEndpointEntryStruct, error) {
@@ -161,11 +176,11 @@ func (s *trackingSync) FetchGroupKeySet(_ context.Context, _ datatype.NodeID, id
 	}, nil
 }
 
-func (s *trackingSync) FetchACLList(context.Context, datatype.NodeID) ([]dsdef.DatastoreACLEntryStruct, error) {
+func (s *trackingSync) FetchACLList(_ context.Context, nodeID datatype.NodeID) ([]dsdef.DatastoreACLEntryStruct, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.fetchACLListCalls++
-	return nil, nil
+	return slices.Clone(s.acls[nodeID]), nil
 }
 
 func newStore(t *testing.T, port dsdef.DatastoreSync) *Datastore {
@@ -247,14 +262,14 @@ func TestUpdateNodeChangesFriendlyNameAndNotifiesListener(t *testing.T) {
 // the datastore's copy.
 func TestAddGroupKeySetEntryOwnsSpanData(t *testing.T) {
 	d := newStore(t, nil)
-	k0, k1 := []byte{0x01, 0x02, 0x03}, []byte{0x11, 0x12}
+	k0, k1 := bytes.Repeat([]byte{0x01}, 16), bytes.Repeat([]byte{0x11}, 16)
 	mustOK(t, d.AddGroupKeySetEntry(t.Context(), dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 11, EpochKey0: spec.Nullable[[]byte]{Value: k0}, EpochKey1: spec.Nullable[[]byte]{Value: k1}, EpochKey2: spec.Nullable[[]byte]{Null: true}}))
 	k0[0], k1[1] = 0xEE, 0xFF
 	list := d.GroupKeySetList()
 	if len(list) != 1 {
 		t.Fatalf("GroupKeySetList = %+v", list)
 	}
-	if s := list[0]; string(s.EpochKey0.Value) != "\x01\x02\x03" || string(s.EpochKey1.Value) != "\x11\x12" || !s.EpochKey2.Null {
+	if s := list[0]; !bytes.Equal(s.EpochKey0.Value, bytes.Repeat([]byte{0x01}, 16)) || !bytes.Equal(s.EpochKey1.Value, bytes.Repeat([]byte{0x11}, 16)) || !s.EpochKey2.Null {
 		t.Fatalf("stored key set %+v", s)
 	}
 }
@@ -379,7 +394,7 @@ func TestAddGroupIDToEndpointForNodeAddsMissingNodeKeySet(t *testing.T) {
 		t.Fatalf("EndpointGroupIDList = %+v", d.EndpointGroupIDList())
 	}
 	nks := d.NodeKeySetList()
-	if len(nks) != 1 || nks[0].NodeId != 123 || nks[0].GroupKeySetId != 55 || nks[0].StatusEntry.State != statePending {
+	if len(nks) != 1 || nks[0].NodeId != 123 || nks[0].GroupKeySetId != 55 || nks[0].StatusEntry.State != stateCommitted {
 		t.Fatalf("NodeKeySetList = %+v", nks)
 	}
 	if e := s.lastNodeKeySet; e == nil || e.NodeId != 123 || e.GroupKeySetId != 55 || e.StatusEntry.State != statePending {
@@ -449,9 +464,8 @@ func TestRemoveBindingSyncsDeletePendingPayload(t *testing.T) {
 	listID := d.EndpointBindingList()[0].ListId
 	s.reset()
 	mustOK(t, d.RemoveBindingFromEndpointForNode(t.Context(), listID, 123, 1))
-	// chip's test reads the DeletePending payload of the single-entry push;
-	// here the push is the endpoint's list without the removed target, the
-	// port's fetch holding nothing: the empty list.
+	// chip's test reads the DeletePending payload of the single-entry sync;
+	// here the sync writes the endpoint's list without the removed target.
 	if w := s.lastBindingWrite; w == nil || w.nodeID != 123 || w.endpoint != 1 || len(w.entries) != 0 {
 		t.Fatalf("last binding push %+v", w)
 	}
@@ -475,12 +489,12 @@ func TestAddAclDeduplicatesAndRemoveAclSyncsDeletePayload(t *testing.T) {
 	listID := acls[0].ListId
 	s.reset()
 	mustOK(t, d.AddACLToNode(t.Context(), 123, viewCASE))
-	if len(d.NodeACLList()) != 1 || s.lastACL != nil {
+	if len(d.NodeACLList()) != 1 || s.lastACLWrite != nil {
 		t.Fatal("a duplicate ACL entry was added or pushed")
 	}
 	mustOK(t, d.RemoveACLFromNode(t.Context(), listID, 123))
-	if e := s.lastACL; e == nil || e.NodeId != 123 || e.ListId != listID || e.StatusEntry.State != stateDeletePending {
-		t.Fatalf("last ACL push %+v", e)
+	if w := s.lastACLWrite; w == nil || w.nodeID != 123 || len(w.entries) != 0 {
+		t.Fatalf("last ACL write %+v", w)
 	}
 	if len(d.NodeACLList()) != 0 {
 		t.Fatalf("NodeACLList = %+v", d.NodeACLList())
@@ -505,8 +519,7 @@ func deferred(t *testing.T, s *trackingSync, binding bool, op func() error) (rel
 
 // addBindingsBeside adds the bindings to node 123's endpoint 1 while a
 // push to that endpoint is held: each add changes the tables at once and
-// its push waits for the held one, as the pushes to one endpoint run one
-// after the other (Datastore.pushBinding). It returns once every add
+// its sync waits for the held one (syncPlan). It returns once every add
 // changed the tables; wait reports each add's result after the release.
 func addBindingsBeside(t *testing.T, d *Datastore, targets []dsdef.DatastoreBindingTargetStruct) (wait func()) {
 	t.Helper()
@@ -609,7 +622,7 @@ func TestOnFabricRemovedWipesDatastoreOnlyForAnchorFabric(t *testing.T) {
 	d := newStore(t, newTrackingSync())
 	mustOK(t, d.SetAnchorFabricIndex(ctx, 1))
 	mustOK(t, d.SetAnchorNodeID(ctx, 0xABCD))
-	mustOK(t, d.AddGroupKeySetEntry(ctx, dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 11, EpochKey0: spec.Nullable[[]byte]{Value: []byte{1, 2, 3}}, EpochKey1: spec.Nullable[[]byte]{Null: true}, EpochKey2: spec.Nullable[[]byte]{Null: true}}))
+	mustOK(t, d.AddGroupKeySetEntry(ctx, dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 11, EpochKey0: spec.Nullable[[]byte]{Value: make([]byte, 16)}, EpochKey1: spec.Nullable[[]byte]{Null: true}, EpochKey2: spec.Nullable[[]byte]{Null: true}}))
 	mustOK(t, d.AddAdmin(ctx, dsdef.DatastoreAdministratorInformationEntryStruct{NodeId: 100, VendorId: 7, FriendlyName: "admin", Icac: []byte{0x0A, 0x0B}}))
 	mustOK(t, d.AddPendingNode(ctx, 123, "controller"))
 	d.addEndpointEntry(ctx, 1, 123, "endpoint")
@@ -630,77 +643,4 @@ func TestOnFabricRemovedWipesDatastoreOnlyForAnchorFabric(t *testing.T) {
 	if c := counts(); c != [6]int{} || d.AnchorFabricIndex() != 0 || d.AnchorNodeID() != 0 {
 		t.Fatalf("the anchor fabric's removal left %v, anchor %d/%d", c, d.AnchorFabricIndex(), d.AnchorNodeID())
 	}
-}
-
-// fakeEntry is the minimal entry of :947-968.
-type fakeEntry struct {
-	key    int
-	status dsdef.DatastoreStatusEntryStruct
-}
-
-func fakeStatus(e *fakeEntry) *dsdef.DatastoreStatusEntryStruct { return &e.status }
-
-func pending(keys ...int) []fakeEntry {
-	out := make([]fakeEntry, len(keys))
-	for i, k := range keys {
-		out[i] = fakeEntry{key: k, status: dsdef.DatastoreStatusEntryStruct{State: statePending}}
-	}
-	return out
-}
-
-func matchKey(k int) func(fakeEntry) bool { return func(e fakeEntry) bool { return e.key == k } }
-
-// TestMarkEntryCommittedIfFound is the five MarkEntryCommittedIfFoundTest
-// cases (:970-1020).
-func TestMarkEntryCommittedIfFound(t *testing.T) {
-	states := func(es []fakeEntry) []dsdef.DatastoreStateEnum {
-		out := make([]dsdef.DatastoreStateEnum, len(es))
-		for i, e := range es {
-			out[i] = e.status.State
-		}
-		return out
-	}
-	eq := func(a, b []dsdef.DatastoreStateEnum) bool {
-		if len(a) != len(b) {
-			return false
-		}
-		for i := range a {
-			if a[i] != b[i] {
-				return false
-			}
-		}
-		return true
-	}
-	t.Run("MarksMatchingEntryCommitted", func(t *testing.T) { // :970-977
-		es := pending(1)
-		markCommitted(es, fakeStatus, matchKey(1))
-		if !eq(states(es), []dsdef.DatastoreStateEnum{stateCommitted}) {
-			t.Fatal(states(es))
-		}
-	})
-	t.Run("LeavesNonMatchingEntriesUntouched", func(t *testing.T) { // :979-988
-		es := pending(1, 2, 3)
-		markCommitted(es, fakeStatus, matchKey(2))
-		if !eq(states(es), []dsdef.DatastoreStateEnum{statePending, stateCommitted, statePending}) {
-			t.Fatal(states(es))
-		}
-	})
-	t.Run("NoMatchIsNoOp", func(t *testing.T) { // :990-998
-		es := pending(1, 2)
-		if markCommitted(es, fakeStatus, matchKey(99)) || !eq(states(es), []dsdef.DatastoreStateEnum{statePending, statePending}) {
-			t.Fatal(states(es))
-		}
-	})
-	t.Run("EmptyVectorIsNoOp", func(t *testing.T) { // :1000-1008
-		if markCommitted([]fakeEntry(nil), fakeStatus, matchKey(1)) {
-			t.Fatal("an empty list matched")
-		}
-	})
-	t.Run("MarksOnlyFirstMatch", func(t *testing.T) { // :1010-1020
-		es := pending(7, 7)
-		markCommitted(es, fakeStatus, matchKey(7))
-		if !eq(states(es), []dsdef.DatastoreStateEnum{stateCommitted, statePending}) {
-			t.Fatal(states(es))
-		}
-	})
 }

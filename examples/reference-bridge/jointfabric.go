@@ -180,10 +180,6 @@ func (s jfSync) SyncEndpointBindings(_ context.Context, n datatype.NodeID, _ dat
 	return s.log("SyncEndpointBindings", n)
 }
 
-func (s jfSync) SyncACL(_ context.Context, n datatype.NodeID, _ jfdsdef.DatastoreACLEntryStruct) error {
-	return s.log("SyncACL", n)
-}
-
 func (s jfSync) SyncACLs(_ context.Context, n datatype.NodeID, _ []jfdsdef.DatastoreACLEntryStruct) error {
 	return s.log("SyncACLs", n)
 }
