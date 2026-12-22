@@ -123,6 +123,13 @@ type CASEServer struct {
 	seenOrder [][sigma.RandomSize]byte
 	pending   map[[sigma.RandomSize]byte]bool
 	clock     clock.Clock
+
+	// resuming are the resumption ids a resume holds ([recordLookup]);
+	// guarded by seenMu. An id leaves with the end of its resume; one whose
+	// record could not be replaced stays for the server's life. The set is
+	// bounded by those resumes, each with a valid resume MIC over a record
+	// the store held.
+	resuming map[string]bool
 }
 
 // Bounds of the initiator randoms the responder remembers (review II,
@@ -155,6 +162,7 @@ func NewCASEServer(mgr *exchange.Manager, cfg CASEServerConfig) (*CASEServer, er
 	return &CASEServer{
 		mgr: mgr, cfg: cfg, log: log, ctx: ctx, cancel: cancel,
 		seen: map[[sigma.RandomSize]byte]time.Duration{}, pending: map[[sigma.RandomSize]byte]bool{}, clock: clock.System{},
+		resuming: map[string]bool{},
 	}, nil
 }
 
@@ -354,13 +362,48 @@ func (r *responderFabrics) ResolveFabricIndex(fabricIndex datatype.FabricIndex) 
 }
 
 // recordLookup serves sigma's resume probe the one record the Sigma1's
-// resumption id named (CaseServer.ts:115-118 at db91886c).
+// resumption id named (CaseServer.ts:115-118 at db91886c), to one resume at
+// a time.
 type recordLookup struct {
 	rec *ResumptionRecord
+	// find reads the record from the store again, nil when it is gone.
+	find    func() (*ResumptionRecord, error)
+	claimed bool
+	server  *CASEServer
+}
+
+// ClaimResumptionID implements the sigma responder's optional claim, as the
+// device's responder does (owner decision 231): the id is held until its
+// record was replaced or the resume ended without a session, so a second
+// Sigma1 that presents it meanwhile takes the full handshake. The record is
+// read again under the claim: a resume that ended since may have replaced
+// it. matter.js claims nothing
+// (BD-Matter-CASEServer-ResumptionRecordSingleUse).
+func (l *recordLookup) ClaimResumptionID(id []byte) (release func(), ok bool) {
+	c, key := l.server, string(id)
+	c.seenMu.Lock()
+	defer c.seenMu.Unlock()
+	if c.resuming[key] {
+		return nil, false
+	}
+	c.resuming[key] = true
+	l.claimed = true
+	return func() {
+		c.seenMu.Lock()
+		defer c.seenMu.Unlock()
+		delete(c.resuming, key)
+	}, true
 }
 
 // GetByID implements sigma.ResumptionStore.
-func (l recordLookup) GetByID(id []byte) (*sigma.ResumptionRecord, error) {
+func (l *recordLookup) GetByID(id []byte) (*sigma.ResumptionRecord, error) {
+	if l.claimed {
+		rec, err := l.find()
+		if err != nil {
+			return nil, err
+		}
+		l.rec = rec
+	}
 	if l.rec == nil {
 		return nil, errors.New("handshake: no resumption record")
 	}
@@ -398,12 +441,15 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 		}
 	}()
 	// The record the resumption id names, if any (:113-116).
-	record, err := lookupResumption(ctx, c.log, "matter.controller.case_server.resumption_lookup_failed", func() (ResumptionRecord, bool, error) {
-		if len(sigma1.ResumptionID) == 0 || c.cfg.Resumption == nil {
-			return ResumptionRecord{}, false, nil
-		}
-		return c.cfg.Resumption.FindByResumptionID(ctx, sigma1.ResumptionID)
-	})
+	find := func() (*ResumptionRecord, error) {
+		return lookupResumption(ctx, c.log, "matter.controller.case_server.resumption_lookup_failed", func() (ResumptionRecord, bool, error) {
+			if len(sigma1.ResumptionID) == 0 || c.cfg.Resumption == nil {
+				return ResumptionRecord{}, false, nil
+			}
+			return c.cfg.Resumption.FindByResumptionID(ctx, sigma1.ResumptionID)
+		})
+	}
+	record, err := find()
 	if err != nil {
 		return err
 	}
@@ -425,8 +471,9 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 	// The responder's session parameters ride in Sigma2 and Sigma2_Resume
 	// (:195-200, :272).
 	responder.SetSessionParameters(&local)
+	lookup := &recordLookup{rec: record, find: find, server: c}
 	if record != nil {
-		responder.SetResumptionStore(recordLookup{rec: record})
+		responder.SetResumptionStore(lookup)
 	}
 	// Resume first; a MIC that does not decrypt falls back to the full
 	// handshake (:127-135, :163-172) — secure/sigma's
@@ -442,7 +489,7 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 	started = true
 	c.remember(sigma1.InitiatorRandom)
 	if result.IsResume() {
-		return c.resume(ctx, x, fabrics, record, sigma1, result)
+		return c.resume(ctx, x, fabrics, lookup.rec, sigma1, result)
 	}
 	return c.full(ctx, x, responder, fabrics, sigma1, result)
 }
@@ -464,7 +511,17 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 // then its first request, which this manager reads on another goroutine
 // while this one still returns from the send
 // (BD-Matter-CASEServer-ResumedSessionBeforeSigma2Resume).
+//
+// The claim of the presented id ([recordLookup.ClaimResumptionID]) ends here:
+// with the record replaced, or with no session made of it. It stays when
+// the record could not be replaced, as the id would resume again.
 func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, fabrics *responderFabrics, record *ResumptionRecord, sigma1 sigma.Sigma1, result sigma.Sigma1ProcessResult) error {
+	held := false // the record could not be replaced
+	defer func() {
+		if !held {
+			result.Claim.Release()
+		}
+	}()
 	if !fabrics.found {
 		return fmt.Errorf("%w: resumption record of an unknown fabric", ErrUnexpectedData)
 	}
@@ -508,7 +565,7 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, fabrics *
 	}
 	rec := *record
 	rec.ResumptionID = append([]byte(nil), result.Sigma2Resume.ResumptionID...)
-	c.established(ctx, s, fabric, rec)
+	held = !c.established(ctx, s, fabric, rec)
 	return nil
 }
 
@@ -639,18 +696,21 @@ func (c *CASEServer) handOver(s *exchange.Session, fabric Fabric) {
 // established logs the session and saves its record — the save of
 // CaseServer.ts:217 and :357 at db91886c, a failure only logged as the CASE
 // client logs it (CaseClient.ts:369-381). The session was handed over
-// already ([CASEServer.handOver]).
-func (c *CASEServer) established(ctx context.Context, s *exchange.Session, fabric Fabric, rec ResumptionRecord) {
+// already ([CASEServer.handOver]). It reports whether the record was saved.
+func (c *CASEServer) established(ctx context.Context, s *exchange.Session, fabric Fabric, rec ResumptionRecord) (saved bool) {
 	c.log.InfoContext(ctx, "matter.controller.case_server.session",
 		slog.Int("session_id", int(s.ID())), slog.Bool("resumed", s.Resumed()),
 		slog.Int("fabric_index", int(fabric.Identity.FabricIndex)), slog.Uint64("node_id", uint64(s.PeerNodeID())))
-	if c.cfg.Resumption != nil {
-		// Saved in the responder's role, also when resumed from a record
-		// the client saved (R2-P7-sec-01).
-		rec.Initiator = false
-		// Without ctx's cancellation, as the CASE client saves (WB-7b).
-		if err := c.cfg.Resumption.SaveResumptionRecord(context.WithoutCancel(ctx), rec); err != nil {
-			c.log.WarnContext(ctx, "matter.controller.case_server.resumption_save_failed", slog.Any("err", err))
-		}
+	if c.cfg.Resumption == nil {
+		return false
 	}
+	// Saved in the responder's role, also when resumed from a record
+	// the client saved (R2-P7-sec-01).
+	rec.Initiator = false
+	// Without ctx's cancellation, as the CASE client saves (WB-7b).
+	if err := c.cfg.Resumption.SaveResumptionRecord(context.WithoutCancel(ctx), rec); err != nil {
+		c.log.WarnContext(ctx, "matter.controller.case_server.resumption_save_failed", slog.Any("err", err))
+		return false
+	}
+	return true
 }

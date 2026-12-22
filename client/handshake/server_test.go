@@ -56,6 +56,9 @@ type responderRig struct {
 	// findErr, when set, is what the responder's store answers a lookup
 	// by resumption id with; logs holds the responder's log.
 	findErr atomic.Pointer[error]
+	// saveErr, when set, is what the responder's store answers a save
+	// with, saving nothing.
+	saveErr atomic.Pointer[error]
 	logs    lockedBuffer
 }
 
@@ -86,7 +89,7 @@ func newResponderRig(t *testing.T) *responderRig {
 	r.serverAddr = r.serverRec.l.LocalAddr()
 	server, err := handshake.NewCASEServer(r.serverMgr, handshake.CASEServerConfig{
 		Fabrics:    handshake.FabricList{fabricOf(t, c, controllerNodeID, 1)},
-		Resumption: savingStore{r.store, r.saved, &r.findErr},
+		Resumption: savingStore{r.store, r.saved, &r.findErr, &r.saveErr},
 		Logger:     slog.New(slog.NewTextHandler(&r.logs, nil)),
 		OnSession: func(s *exchange.Session, fabricIndex datatype.FabricIndex) {
 			if fabricIndex != 1 || s.FabricIndex() != 1 {
@@ -143,6 +146,7 @@ type savingStore struct {
 	*handshake.MemoryResumptionStore
 	saved   chan<- struct{}
 	findErr *atomic.Pointer[error]
+	saveErr *atomic.Pointer[error]
 }
 
 // FindByResumptionID implements handshake.ResumptionStore: the rig's
@@ -156,7 +160,12 @@ func (s savingStore) FindByResumptionID(ctx context.Context, id []byte) (handsha
 
 // SaveResumptionRecord implements handshake.ResumptionStore.
 func (s savingStore) SaveResumptionRecord(ctx context.Context, rec handshake.ResumptionRecord) error {
-	err := s.MemoryResumptionStore.SaveResumptionRecord(ctx, rec)
+	var err error
+	if failure := s.saveErr.Load(); failure != nil {
+		err = *failure
+	} else {
+		err = s.MemoryResumptionStore.SaveResumptionRecord(ctx, rec)
+	}
 	select {
 	case s.saved <- struct{}{}:
 	default:
