@@ -97,6 +97,55 @@ func TestErrorStateOfEveryDerivation(t *testing.T) {
 	}
 }
 
+// TestEveryAcceptedSelectionBinds: each command set checkCommands accepts,
+// with and without CountdownTime and OperationCompletion, is one the
+// derivation's definition binds.
+func TestEveryAcceptedSelectionBinds(t *testing.T) {
+	t.Parallel()
+	for _, v := range []variant{baseVariant, rvcVariant, ovenVariant} {
+		var states []StateEntry
+		for _, e := range v.states.Values {
+			states = append(states, StateEntry{ID: State(e.Value)}) //nolint:gosec // an enum8
+		}
+		built := 0
+		for set := range 1 << len(commandIDs) {
+			for optional := range 2 {
+				cfg := Config{Handler: noHandler{}, States: states, State: StateStopped}
+				var cmds Command
+				for i, c := range commandIDs {
+					if set&(1<<i) != 0 {
+						cfg.Commands = append(cfg.Commands, c.id)
+						cmds |= c.cmd
+					}
+				}
+				if optional == 1 {
+					cfg.Attributes = []datatype.AttributeID{opdef.AttrCountdownTime}
+					cfg.Events = []datatype.EventID{opdef.EventOperationCompletion}
+				}
+				srv, err := newServer(v, cfg)
+				if accepted := checkCommands(v, cmds, cfg.Handler) == nil; accepted != (err == nil) {
+					t.Errorf("%s, commands %v: %v, accepted %v", v.def.Name, cfg.Commands, err, accepted)
+				}
+				if err == nil {
+					built++
+					if got := len(srv.MatterDescribe().AcceptedCommands); got != len(cfg.Commands) {
+						t.Errorf("%s: %d accepted commands, want %d", v.def.Name, got, len(cfg.Commands))
+					}
+				}
+			}
+		}
+		if built == 0 {
+			t.Errorf("%s: no selection was built", v.def.Name)
+		}
+	}
+}
+
+type noHandler struct{}
+
+func (noHandler) HandleOperationalCommand(context.Context, Command) (ErrorState, error) {
+	return ErrorState{}, nil
+}
+
 func ptrTo[T any](v T) *T { return &v }
 
 // TestLabelOfFollowsTheConformance pins the manufacturer-specific range
