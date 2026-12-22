@@ -228,9 +228,9 @@ func TestEventLog_HarvestDropsCriticalOnlyWhenNothingElseRemains(t *testing.T) {
 // TestEventLog_QueryEventMinIsInclusive pins the EventFilterIB.EventMin
 // semantics: minNumber is an INCLUSIVE lower bound, so Query(minNumber=10)
 // returns the record whose Number == 10 as well as every later one. Mirrors
-// matter.js OccurrenceManager.ts #findMinEventNumberIndex ("first event number
-// that is greater than or equal to eventMin") and chip EventManagement.cpp
-// IncludeEventInReport (drops only Number < mStartingEventNumber). A controller
+// matter.js OccurrenceManager.ts #findMinEventNumberIndex and chip
+// EventManagement.cpp IncludeEventInReport (drops only Number <
+// mStartingEventNumber). A controller
 // following the chip convention sends EventMin = lastSeen+1, so an exclusive
 // (>) bound would silently drop the event whose Number == EventMin.
 func TestEventLog_QueryEventMinIsInclusive(t *testing.T) {

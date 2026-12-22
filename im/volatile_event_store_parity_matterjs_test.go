@@ -113,7 +113,7 @@ func TestVolatileEventStoreNumbering(t *testing.T) {
 
 	t.Run("stores queued reservations in order", func(t *testing.T) {
 		t.Parallel()
-		// Block size 1, two adds at once (:162-185).
+		// Block size 1, two adds at once (VolatileEventStoreTest.ts:162-185).
 		s := &esStorage{}
 		l := esStart(s, 1)
 		var wg sync.WaitGroup

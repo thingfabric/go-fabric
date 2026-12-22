@@ -226,11 +226,10 @@ func HandleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.S
 // handleGroupWrite runs the group write, handing every dispatcher result
 // to record.
 func handleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.Subject, req WriteRequest, record func([]WriteResult)) contract.Status { //nolint:gocyclo // the group write's per-path gates in matter.js order
-	// A group write is never answered, so an absent SuppressResponse
-	// counts as true — first, before the MoreChunkedMessages check.
-	// Mirrors matter.js
-	// packages/node/src/node/server/InteractionServer.ts:410-413 at
-	// effbe2151 (session type Group and suppressResponse undefined → true).
+	// Nobody answers a group write, whether it says so or not. This has to
+	// come before the MoreChunkedMessages check.
+	// Mirrors matter.js packages/node/src/node/server/InteractionServer.ts:410-413
+	// at effbe2151 (session type Group and suppressResponse undefined → true).
 	if !req.HasSuppressResponse {
 		req.SuppressResponse, req.HasSuppressResponse = true, true
 	}

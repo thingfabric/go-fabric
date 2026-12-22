@@ -71,11 +71,10 @@ var (
 	_ DataVersionReader = (*fabricScopedRecorder)(nil)
 )
 
-// fabricScopedWritableOfSnapshot is every attribute of parity/schema.json
-// whose effective access is writable and fabric-scoped ("F") or
-// fabric-sensitive ("S") — matter.js's limits.fabricScoped on a writable
-// attribute, read from the snapshot itself rather than from the generated
-// table the gate uses.
+// fabricScopedWritableOfSnapshot is every attribute of parity/schema.json with
+// a writable access that has an "F" or an "S" — matter.js's
+// limits.fabricScoped on a writable attribute, read from the snapshot itself
+// rather than from the generated table the gate uses.
 func fabricScopedWritableOfSnapshot(t *testing.T) []ConcreteAttributePath {
 	t.Helper()
 	var snap struct {

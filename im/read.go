@@ -880,9 +880,8 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 //
 //	fabric that owns it, independent of the read's FabricFiltered flag and of
 //	the auth mode: the accessing fabric is auth.Subject.Fabric — 0 for a PASE
-//	session before AddNOC, the adopted fabric after it. Fails closed — a
-//	record whose fabric cannot be positively matched to the accessing fabric
-//	is never disclosed. The fabric is the record's own
+//	session before AddNOC, the adopted fabric after it. In doubt it
+//	is withheld: a record without a fabric, or of another one. The fabric is the record's own
 //	([EventRecord].Fabric), never read out of the payload. Mirrors matter.js
 //	packages/protocol/src/action/server/EventReadResponse.ts:79, :331 and
 //	:344-352 at effbe2151 — #accessingFabricIndex = session.fabric ??
@@ -923,13 +922,13 @@ func eventScope(cluster datatype.ClusterID, event datatype.EventID) schema.Event
 	return schema.ClusterEventScope(cluster)
 }
 
-// MaxReadPaths is the hard acceptance ceiling for paths (attribute and
-// event paths counted together) in a single Read or Subscribe
-// interaction. Mirrors matter.js
-// packages/node/src/node/server/InteractionServer.ts:90-94 at effbe2151
-// (MAX_READ_PATHS / MAX_SUBSCRIBE_PATHS = 10 000, the upper bound of the
-// CapabilityMinimaStruct field constraints); a request beyond it is
-// answered with PathsExhausted (:375-381, :645-651).
+// MaxReadPaths bounds the work one Read or Subscribe can ask for, attribute
+// and event paths together. It lies far above what CapabilityMinima promises,
+// at the highest value CapabilityMinimaStruct could state.
+// Mirrors matter.js packages/node/src/node/server/InteractionServer.ts:90-94
+// at effbe2151 (MAX_READ_PATHS / MAX_SUBSCRIBE_PATHS = 10 000); a request
+// beyond it is answered with PathsExhausted (InteractionServer.ts:375-381,
+// :645-651).
 const MaxReadPaths = 10_000
 
 // isGlobalAttributeID reports whether attrID is a universal global attribute

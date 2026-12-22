@@ -137,23 +137,20 @@ type RequestEncoding struct {
 	OmitFalseFlags bool
 }
 
-// FalseRequestFlagsOmittedFromRevision is the Interaction Model revision
-// from which a sender leaves out a SuppressResponse or TimedRequest that is
-// false — matter.js
-// InteractionClientMessenger.FALSE_REQUEST_FLAGS_OMITTED_FROM_REVISION
-// (packages/protocol/src/interaction/InteractionMessenger.ts:1622 at
+// FalseRequestFlagsOmittedFromRevision: peers of this Interaction Model
+// revision and above read an absent SuppressResponse or TimedRequest as false,
+// so false need not be sent
+// (InteractionClientMessenger.FALSE_REQUEST_FLAGS_OMITTED_FROM_REVISION,
+// packages/protocol/src/interaction/InteractionMessenger.ts:1622 at
 // effbe2151).
 const FalseRequestFlagsOmittedFromRevision = 14
 
-// RequestFlagsForSending is the sender's rule for the flags of an Invoke
-// or Write request: a false flag is left out when omitFalseFlags is set
-// (the caller forces it), or when this module's revision
-// [MatterInteractionModelRevision] and the peer's revision peerRevision
-// are both at least [FalseRequestFlagsOmittedFromRevision] and the request
-// is not a group request (a group's members' revisions are unknown, so a
-// group request keeps both flags unless forced). Otherwise the flags go as
-// given. Every client sender of an Invoke or Write takes its
-// [RequestEncoding] from here — client/interaction for unicast, groups for
+// RequestFlagsForSending decides whether a request states its flags when they
+// are false. It omits them for a peer that is known to understand that — this
+// module's [MatterInteractionModelRevision] and peerRevision both at least
+// [FalseRequestFlagsOmittedFromRevision] — and when the caller insists
+// (omitFalseFlags). A group has many members and no known revision, so group
+// requests keep them. Every client sender of an Invoke or Write takes its
 // group requests — the Write before it is chunked, so chunk sizes and sent
 // bytes agree. One sender does not yet: the OTA requestor's invokes
 // (bridge.PeerSession.Invoke, bridge/ota_provider_link.go) write the zero

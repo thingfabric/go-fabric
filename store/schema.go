@@ -47,10 +47,10 @@ func Schema() string { return schemaDDL }
 // Every statement is idempotent (`IF NOT EXISTS`, `INSERT OR IGNORE`), so
 // calling this on every boot is the intended use rather than a first-run
 // special case. It does not open a database and does not set pragmas: the
-// schema's foreign keys — the refusal of a row that names a fabric the
-// store does not hold, and the cascades — need `PRAGMA foreign_keys(1)` on
-// every pooled connection, which is a property of the DSN the host opened
-// ([OpenSQLite] sets it) and cannot be fixed up from here. Apply reads the
+// schema's foreign keys — the refusal of a row that names a fabric the store
+// does not hold, and the cascades — need `PRAGMA foreign_keys(1)` on every
+// pooled connection. The host sets it in the DSN it opens ([OpenSQLite] does);
+// it cannot be fixed up from here. Apply reads the
 // pragma first and refuses a handle that has it off with
 // [ErrForeignKeysOff], before it writes anything. It reads one pooled
 // connection: a DSN sets the pragma for every connection or for none.

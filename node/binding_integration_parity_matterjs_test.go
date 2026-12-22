@@ -319,7 +319,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		b, _ := groupSwitch(t)
 		sent := recordGroupDatagrams(t, b.site)
 		_, err := b.dev.Node().Groups().Sender(parityCtx(t), b.fabric, bqGroup)
-		if !errors.Is(err, groups.ErrNoKey) || !strings.Contains(err.Error(), "no group key set found for groupId 5") {
+		if !errors.Is(err, groups.ErrNoKey) || !strings.Contains(err.Error(), "GroupKeyMap has no entry for group 5") {
 			t.Fatalf("group send without a key: %v, want ErrNoKey for groupId 5", err)
 		}
 		if got := sent.all(); len(got) != 0 {

@@ -29,8 +29,8 @@ type Counter struct {
 	changed func(uint32)
 }
 
-// RandomInitialValue is the counter of a factory-reset device: a 28-bit
-// random value plus one, 1 to 2^28 (Core §4.6.1.1, §4.6.3). Mirrors
+// RandomInitialValue is where the counter starts after a factory reset: 1 to
+// 2^28, so most of the range lies ahead (Core §4.6.1.1, §4.6.3). Mirrors
 // matter.js IcdCounter.ts:46-48 (randomInitialValue).
 func RandomInitialValue() uint32 {
 	var b [4]byte
@@ -70,13 +70,13 @@ func (c *Counter) Increment() uint32 {
 	return c.Advance(1)
 }
 
-// Advance advances the counter by `by`, wrapping at 2^32, reports the new
-// value to the change callback and returns it. It is for the test event
-// triggers that invalidate counter values, as CHIP's
-// InvalidateHalfCheckInCounterValues does.
+// Advance moves the counter on by `by`, wrapping at 2^32, reports the new
+// value to the change callback and returns it. Test event triggers use it to
+// put a client's stored counter out of date, like CHIP's
+// InvalidateHalfCheckInCounterValues.
 //
-// Mirrors matter.js IcdCounter.ts:77-84 (advance), whose check of the range
-// is by's type here.
+// Mirrors matter.js IcdCounter.ts:77-84 (advance), whose check of the range is
+// by's type here.
 func (c *Counter) Advance(by uint32) uint32 {
 	c.mu.Lock()
 	c.value += by
