@@ -490,10 +490,10 @@ func (b *Bridge) handleTCPMessage(c *tcp.Conn, msg []byte, release func()) {
 	_ = b.receive(ctx, msg, c)
 }
 
-// handleTCPClose evicts every session bound to a dropped connection, as
-// matter.js does in #onConnectionDisconnect
-// (packages/protocol/src/protocol/ExchangeManager.ts:724-740 at effbe2151),
-// subscribed to the transport's disconnect event at :674-683.
+// handleTCPClose evicts every session bound to a dropped connection —
+// a port of matter.js ExchangeManager.ts:724-740 at effbe2151
+// #onConnectionDisconnect, subscribed to the transport's disconnect event
+// at :674-683.
 //
 // It runs when the close begins (the close callback of transport/tcp
 // Listener.Serve), while a handler that passed the reader's closed check
