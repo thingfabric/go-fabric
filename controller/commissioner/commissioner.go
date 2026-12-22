@@ -426,30 +426,10 @@ func (c *Commissioner) commission(ctx context.Context, opts *Options) (Result, e
 	if opts.Timeout == 0 {
 		opts.Timeout = DefaultPASETimeout
 	}
-	var session *exchange.Session
-	pctx, psp := startStep(ctx, c.trace, 2, 2, StepPASE)
-	defer tracing.EndOnPanic(&psp)
-	opts.report(pctx, 2, 2, StepPASE, StepStarted, nil, nil)
-	if opts.Channel != nil {
-		s, err := c.establishOverChannel(pctx, opts.Channel, opts.Timeout, opts.Passcode, c.logFor(*opts))
-		if err != nil {
-			_ = opts.Channel.Close(pctx)
-			opts.report(pctx, 2, 2, StepPASE, StepFailed, err, nil)
-			endStep(&psp, StepFailed, err)
-			return Result{}, err
-		}
-		session = s
-	} else {
-		res, err := c.establishFromCandidates(pctx, addressesToCandidates(opts.Addresses, opts.DiscoveryData), opts.Timeout, opts.Passcode, true, c.logFor(*opts))
-		if err != nil {
-			opts.report(pctx, 2, 2, StepPASE, StepFailed, err, nil)
-			endStep(&psp, StepFailed, err)
-			return Result{}, err
-		}
-		session = res.session
+	session, err := c.runPASE(ctx, opts)
+	if err != nil {
+		return Result{}, err
 	}
-	opts.report(pctx, 2, 2, StepPASE, StepSucceeded, nil, nil)
-	endStep(&psp, StepSucceeded, nil)
 	nodeID := opts.NodeID
 	if opts.ClaimNodeIDAfterPASE != nil {
 		id, ok := opts.ClaimNodeIDAfterPASE(ctx)
@@ -469,6 +449,33 @@ func (c *Commissioner) commission(ctx context.Context, opts *Options) (Result, e
 	}
 	c.closePASE(ctx, session, opts.Channel, &CommissioningTransitionError{Message: "Commissioning over PASE completed"})
 	return result, nil
+}
+
+// runPASE is the step [StepPASE], reported and traced as the flow's steps
+// are: the PASE session over opts.Channel, or to one of the device's
+// addresses.
+func (c *Commissioner) runPASE(ctx context.Context, opts *Options) (*exchange.Session, error) {
+	ctx, sp := startStep(ctx, c.trace, paseNumber, paseSub, StepPASE)
+	defer tracing.EndOnPanic(&sp)
+	opts.report(ctx, paseNumber, paseSub, StepPASE, StepStarted, nil, nil)
+	var session *exchange.Session
+	var err error
+	if opts.Channel != nil {
+		if session, err = c.establishOverChannel(ctx, opts.Channel, opts.Timeout, opts.Passcode, c.logFor(*opts)); err != nil {
+			_ = opts.Channel.Close(ctx)
+		}
+	} else {
+		var res connectionResult
+		res, err = c.establishFromCandidates(ctx, addressesToCandidates(opts.Addresses, opts.DiscoveryData), opts.Timeout, opts.Passcode, true, c.logFor(*opts))
+		session = res.session
+	}
+	phase := StepSucceeded
+	if err != nil {
+		phase = StepFailed
+	}
+	opts.report(ctx, paseNumber, paseSub, StepPASE, phase, err, nil)
+	endStep(&sp, phase, err)
+	return session, err
 }
 
 // disarmPASE expires the fail-safe the device armed when the PASE session
