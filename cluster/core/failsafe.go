@@ -424,7 +424,7 @@ func (g *GeneralCommissioning) expireFailSafeIf(ctx context.Context, cause strin
 		g.mu.Unlock()
 		return
 	}
-	after := g.endFailSafeLocked(failSafeEnd{kind: failSafeRolledBack, cause: cause, silentBreadcrumb: true})
+	after := g.endFailSafeLocked(failSafeEnd{kind: failSafeRolledBack, cause: cause})
 	g.mu.Unlock()
 	after(ctx)
 }

@@ -157,6 +157,7 @@ func TestFailSafeExpiryOrder(t *testing.T) {
 	n.root.failSafe.ExpireFailSafe(context.Background())
 	want := []string{
 		"signal shutdown row-pending network pase-open",
+		"breadcrumb row-pending network pase-open",
 		"first reverted network pase-open",
 		"second reverted network pase-open",
 		"wifi pase-open",

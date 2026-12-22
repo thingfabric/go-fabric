@@ -179,27 +179,27 @@ func failSafeEnds() []failSafeEnd {
 		{
 			name:  "shutdown",
 			end:   control(func(ctx context.Context, c *core.FailSafeControl) { c.ExpireFailSafe(ctx) }),
-			armed: []string{"signal shutdown fabric=1", "report terms", byCASE, "sessions closed"},
+			armed: []string{"signal shutdown fabric=1", "report terms", "report [0]", byCASE, "sessions closed"},
 		},
 		{
 			name:  "fabric removed",
 			end:   control(func(ctx context.Context, c *core.FailSafeControl) { c.FabricRemoved(ctx, rigFabric) }),
-			armed: []string{"signal fabric-removed fabric=1", "report terms", byCASE, "sessions closed"},
+			armed: []string{"signal fabric-removed fabric=1", "report terms", "report [0]", byCASE, "sessions closed"},
 		},
 		{
 			name: "revoked", pase: true,
 			end:   control(func(ctx context.Context, c *core.FailSafeControl) { c.ExpireFailSafeArmedOverPASE(ctx) }),
-			armed: []string{"signal revoked fabric=0", "report terms", byPASE, "sessions closed"},
+			armed: []string{"signal revoked fabric=0", "report terms", "report [0]", byPASE, "sessions closed"},
 		},
 		{
 			name: "revoked with its PASE session", pase: true,
 			end:   control(func(ctx context.Context, c *core.FailSafeControl) { c.ExpireFailSafeOfPASESession(ctx, rigPASE) }),
-			armed: []string{"signal revoked fabric=0", "report terms", byPASE, "sessions closed"},
+			armed: []string{"signal revoked fabric=0", "report terms", "report [0]", byPASE, "sessions closed"},
 		},
 		{
 			name: "PASE session closed by the peer", pase: true,
 			end:   control(func(ctx context.Context, c *core.FailSafeControl) { c.ExpireFailSafeOnPASEClosed(ctx) }),
-			armed: []string{"signal session-closed fabric=0", "report terms", byPASE, "sessions closed"},
+			armed: []string{"signal session-closed fabric=0", "report terms", "report [0]", byPASE, "sessions closed"},
 		},
 	}
 }
@@ -283,9 +283,10 @@ func TestFailSafeEndsMatrix(t *testing.T) {
 	}
 }
 
-// TestFailSafeForcedExpiryBreadcrumbReport holds, for each cause that ends
-// a fail-safe before its time without a command of this cluster, whether
-// the reset of the Breadcrumb is reported to the subscribers.
+// TestFailSafeForcedExpiryBreadcrumbReport: whatever ends a fail-safe
+// before its time without a command of this cluster reports the reset of
+// the Breadcrumb, as the timer does, and only when there was one to reset.
+// No invoke comparison sees that reset, so the server has to name it.
 func TestFailSafeForcedExpiryBreadcrumbReport(t *testing.T) {
 	t.Parallel()
 	for _, e := range failSafeEnds() {
@@ -306,8 +307,8 @@ func TestFailSafeForcedExpiryBreadcrumbReport(t *testing.T) {
 				}
 				r.take()
 				e.end(t, r)
-				if got := r.take(); slices.Contains(got, "report [0]") {
-					t.Errorf("the end did %q: the reset of a Breadcrumb of %d is reported", got, breadcrumb)
+				if got := r.take(); slices.Contains(got, "report [0]") != (breadcrumb != 0) {
+					t.Errorf("the end of a fail-safe with a Breadcrumb of %d did %q", breadcrumb, got)
 				}
 			})
 		}

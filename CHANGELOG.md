@@ -151,6 +151,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `cluster/core`: GeneralCommissioning reports the reset of the Breadcrumb however the fail-safe ends. A fail-safe ended before its time by a RevokeCommissioning, the close of its PASE session, the removal of its fabric or the node's stop set the Breadcrumb to 0 without telling the subscribers, who kept the old value until their next read; the expiry of its timer already reported it, as connectedhomeip reports every one.
 - `bdx`, `diagevent`, `controller`, `controller/topology`, `thread/brdiscovery`: a panic in an observer's callback is logged (`….observer_panic`) and the other observers still run, as everywhere else in the module; it unwound the goroutine that delivered the event. The callbacks of `Controller.OnCameraSignal` run in the order they were registered; the order was random. `Registry.OnChange` with a nil callback registers nothing.
 - `im`: an InvokeRequest whose DelayReportData is no structure, or has a field that is no unsigned integer, is answered FAILURE, as matter.js answers it; it was INVALID_ACTION.
 - **Security:** `controller/attestation`: the CSA root of the Certification Declaration signers is refused as a PAA (`PaaNotTrusted`), as connectedhomeip does. The production ledger lists it among the PAAs, so the embedded snapshot and a DCL-backed store hold it (`BD-chip-Attestation-CDRootIsNoPAA`).
