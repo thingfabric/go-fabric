@@ -14,19 +14,15 @@ import "testing"
 // matter.js test to port.
 
 // TestBtpSessionRefusesZeroWindowRequest: the peripheral answers no
-// request whose client window is 0 and drops the connection.
+// request whose client window is 0; the caller drops the connection.
 func TestBtpSessionRefusesZeroWindowRequest(t *testing.T) {
-	disconnected := false
 	req := EncodeHandshakeRequest(HandshakeRequest{Versions: []int{4}, ATTMTU: 244, ClientWindowSize: 0})
 	_, err := NewPeripheral(100, req, Callbacks{
 		Write:      func([]byte) error { t.Error("a handshake response was written"); return nil },
-		Disconnect: func() error { disconnected = true; return nil },
+		Disconnect: noDisconnect(t),
 		Message:    noMessage(t),
 	}, Options{TimeSource: newFakeClock()})
 	wantProtocolError(t, err, "BTP handshake request states a window size of 0")
-	if !disconnected {
-		t.Fatal("not disconnected")
-	}
 }
 
 // TestBtpSessionRefusesZeroWindowResponse: the central takes no session

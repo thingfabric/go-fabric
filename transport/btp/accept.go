@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"sync"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -294,17 +293,17 @@ func (s *gattServer) subscribe(attMTU int) (ok bool, opened *Event) {
 	}
 	if err != nil {
 		// No session: the connection goes, and the accept timer with it
-		// (review II, R2-P1-dr-req-03). matter.js stops its timer before
+		// (review II, R2-P1-dr-req-03), closed by the caller once the
+		// reason stands. matter.js stops its timer before
 		// the session is created (BlenoBleServer.ts:297, :299 at
-		// db91886c). A request that names no supported version is
-		// disconnected there too (BtpSessionHandler.ts:106-108); one
-		// whose version nibbles are all zero fails in the decode before
-		// that (BtpCodec.ts:219-222, called at BtpSessionHandler.ts:95),
-		// is only logged (BlenoBleServer.ts:76-78) and keeps the
-		// connection with no timer left.
+		// db91886c). A request that names no supported version is thrown
+		// out of its handshake there too (BtpSessionHandler.ts:113-116 at
+		// effbe2151); one whose version nibbles are all zero fails in the
+		// decode before that (BtpCodec.ts:219-222 at db91886c), is only
+		// logged (BlenoBleServer.ts:76-78) and keeps the connection with
+		// no timer left.
 		s.log.Warn("matter.btp.session_failed", slog.String("peer", s.c.Remote()), slog.Any("err", err))
-		var pe *ProtocolError
-		if errors.As(err, &pe) && strings.HasPrefix(pe.Message, "No supported BTP version") {
+		if errors.Is(err, ErrVersion) {
 			s.setReasonLocked(CloseIncompatibleVersions)
 		} else {
 			s.setReasonLocked(CloseProtocolError)
@@ -365,9 +364,8 @@ func (s *gattServer) deliver(msg []byte) error {
 
 // disconnect is the session's disconnect callback: the server closes
 // (:313). matter.js does not await the close inside the session's own
-// call; here the close runs on its own goroutine, because the session may
-// call this while the subscription that creates it holds the server's
-// lock (an unsupported version, :105-109 of BtpSessionHandler.ts).
+// call; here the close runs on its own goroutine, because it closes the
+// session that is calling.
 func (s *gattServer) disconnect() error {
 	go s.close()
 	return nil

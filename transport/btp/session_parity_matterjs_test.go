@@ -58,15 +58,14 @@ func TestBtpSessionHandshake(t *testing.T) {
 }
 
 func TestBtpSessionNoSharedVersion(t *testing.T) {
-	disconnected := false
 	_, err := NewPeripheral(100, unhex(t, "656c05000000000006"), Callbacks{
 		Write:      func([]byte) error { t.Error("Should not be called"); return nil },
-		Disconnect: func() error { disconnected = true; return nil },
+		Disconnect: noDisconnect(t), // the caller's
 		Message:    noMessage(t),
 	}, Options{TimeSource: newFakeClock()})
 	wantProtocolError(t, err, "No supported BTP version found in 5")
-	if !disconnected {
-		t.Fatal("not disconnected")
+	if !errors.Is(err, ErrVersion) {
+		t.Errorf("%v is no ErrVersion", err)
 	}
 }
 
