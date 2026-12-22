@@ -296,9 +296,9 @@ func (s *DoorLockServer) clearUserLocked(ctx context.Context, userIndex uint16) 
 
 // ── ExpiringUser timeout (§ 5.2.6.18.8) ─────────────────────────────────
 //
-// ExpiringUserExpiresAt is stored with the user record.
-// [DoorLockServer.hasExpired] compares it with the clock, for the expiry
-// timer as for an operation of the user (DoorLockServer.ts:1203-1206).
+// ExpiringUserExpiresAt is stored with the user record; the expiry timer and
+// every operation of the user compare it with the clock
+// (DoorLockServer.ts:1203-1206).
 
 // hasExpired mirrors matter.js DoorLockServer.ts:1600-1603.
 func (s *DoorLockServer) hasExpired(user *store.DoorLockUser) bool {
