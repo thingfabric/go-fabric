@@ -17,8 +17,8 @@ type Code string
 const (
 	// CodeUnreachable is a network failure or a timeout.
 	CodeUnreachable Code = "rest_unreachable"
-	// CodeProtocol is a response that violates the expected shape, or a
-	// non-2xx status without a code of its own.
+	// CodeProtocol is an answer this client cannot make sense of: another
+	// shape, or an error status without a code of its own.
 	CodeProtocol Code = "rest_protocol"
 	// CodeDisabled is the REST surface switched off.
 	CodeDisabled Code = "rest_disabled"

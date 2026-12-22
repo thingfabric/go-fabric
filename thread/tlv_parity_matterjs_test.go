@@ -27,7 +27,7 @@ func mustHex(t *testing.T, s string) []byte {
 
 func wantTruncated(t *testing.T, err error) {
 	t.Helper()
-	if !errors.Is(err, ErrThreadTLV) || !strings.Contains(strings.ToLower(err.Error()), "truncated") {
+	if !errors.Is(err, ErrThreadTLV) || !strings.Contains(strings.ToLower(err.Error()), "cut off") {
 		t.Fatalf("err = %v, want a truncated ErrThreadTLV", err)
 	}
 }
@@ -129,7 +129,7 @@ func TestBasicTlvCodecEncode(t *testing.T) {
 
 	t.Run("rejects a value larger than 0xFFFF bytes", func(t *testing.T) {
 		_, err := EncodeTLVs([]TLV{{Type: 0x05, Value: make([]byte, 0x10000)}})
-		if !errors.Is(err, ErrInvalidTLV) || !strings.Contains(strings.ToLower(err.Error()), "length") {
+		if !errors.Is(err, ErrInvalidTLV) || !strings.Contains(strings.ToLower(err.Error()), "0xffff") {
 			t.Fatalf("err = %v, want an ErrInvalidTLV naming the length", err)
 		}
 	})

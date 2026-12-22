@@ -53,13 +53,12 @@ const maxCounter32 = int64(0xFFFFFFFF)
 type Window struct {
 	// mu guards bitmap, max and primed.
 	mu sync.Mutex
-	// initialBitmap seeds bitmap when the window anchors on its first
-	// counter. Mirrors matter.js MessageReceptionState.ts
-	// initialBitmap: all-1s for encrypted messages, so every sub-anchor
-	// counter counts as already-received (Core Spec §4.6.5.4 replay
-	// protection); 0 for unencrypted messages, where duplicate
-	// detection is not a security control and a message reordered just
-	// below the first one seen must stay acceptable.
+	// initialBitmap is what the window takes for received below its first
+	// counter: everything (all ones) on encrypted messages, or a recorded one
+	// could be replayed (Core Spec §4.6.5.4); nothing (0) on unencrypted ones,
+	// which anybody can make up anyway, so that a message overtaken by the
+	// first is accepted. Mirrors matter.js MessageReceptionState.ts
+	// initialBitmap.
 	initialBitmap uint32
 	max           uint32 // highest counter seen (tracked separately from the bitmap)
 	bitmap        uint32 // bit i set ⇒ counter (max-(i+1)) was received

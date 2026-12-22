@@ -146,15 +146,13 @@ var (
 	// leaves an MCSP message unprocessed (src/transport/SessionManager.cpp:1289-1297
 	// at 043d5633). Until the db021da0 pin lift a destination node id was
 	// accepted here.
-	ErrGroupSessionHeader = errors.New("message: group session must have a destination group id and a source node id")
+	ErrGroupSessionHeader = errors.New("message: a group header names a group and its sender")
 	// ErrUnsecuredNodeIDs is returned for an unsecured unicast message
-	// (session type unicast, session id 0) with both or neither of the
-	// source and the destination node id: only the initiator has a source
-	// node id, only the responder a destination. Mirrors matter.js
-	// MessageCodec.ts:236-241 at effbe2151 ("Unsecured message must have
-	// either a source or a destination node id."; "The CHIP SDK drops these
-	// too").
-	ErrUnsecuredNodeIDs = errors.New("message: unsecured message must have either a source or a destination node id")
+	// (session type unicast, session id 0) with both node ids or with none. A
+	// source node id says it is from the initiator, a destination node id that
+	// it is from the responder. Mirrors matter.js MessageCodec.ts:236-241 at
+	// effbe2151; chip discards such a message as well.
+	ErrUnsecuredNodeIDs = errors.New("message: an unsecured header carries exactly one node id")
 
 	// ErrExtensionLength is returned when an extension block's uint16
 	// length prefix claims more bytes than remain in the buffer. Mirrors
@@ -258,12 +256,11 @@ func (h Header) SecurityFlags() uint8 {
 // received). For a header decoded off the wire that is the exact byte
 // the peer sent, reserved bits included — the peer built its nonce from
 // that byte, and re-deriving it from the typed fields would zero bits
-// 4-2 and fail the tag for any frame that set one. matter.js keeps the
-// raw byte for the same reason (packages/protocol/src/codec/
-// MessageCodec.ts:54 "The SecurityFlags as pure data field to be used
-// as nonce"; NodeSession.ts:203). A header built in memory has no wire
-// byte and encodes to [Header.SecurityFlags], which is what
-// MarshalPacket writes, so the two stay consistent for outbound frames.
+// 4-2 and fail the tag for any frame that set one. matter.js keeps the raw
+// byte for the same reason (packages/protocol/src/codec/MessageCodec.ts:54;
+// NodeSession.ts:203). A header built in memory has no wire byte and encodes
+// to [Header.SecurityFlags], which is what MarshalPacket writes, so the two
+// stay consistent for outbound frames.
 func (h Header) NonceSecurityFlags() uint8 {
 	if len(h.Raw) > 3 {
 		return h.Raw[3]
@@ -355,14 +352,12 @@ func unsecuredInitiatorID(datagram []byte) (id []byte, ok bool) {
 	return src, hasSrc
 }
 
-// CheckFixedHeader applies the rules of a message header that its first
-// four bytes — Message Flags, Session ID, Security Flags — decide: version
-// 0, a Unicast or Group session type, no control message, and the
-// cross-field rules (a unicast message names no destination group; an
-// unsecured one carries exactly one of source and destination node id; a
-// group message carries a destination group id and a source node id).
-// These bytes are never under the privacy mask, so a receiver can apply
-// the rules before any key; [UnmarshalHeader] applies them first.
+// CheckFixedHeader refuses a header by its first four bytes — Message Flags,
+// Session ID, Security Flags. They are in the clear even behind privacy, so a
+// receiver can do this before it looks for a key; [UnmarshalHeader] does it
+// first of all. Version 0, a session of type Unicast or Group and a data
+// message are required, and node and group ids as [ErrGroupSessionHeader],
+// [ErrUnsecuredNodeIDs] and [ErrUnicastGroupDestination] have it.
 // Mirrors matter.js MessageCodec.decodeFixedHeader
 // (packages/protocol/src/codec/MessageCodec.ts:197-259 at effbe2151), all
 // but one of its rules: a unicast message with the privacy flag, which

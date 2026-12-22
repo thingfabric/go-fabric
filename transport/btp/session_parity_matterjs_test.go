@@ -63,7 +63,7 @@ func TestBtpSessionNoSharedVersion(t *testing.T) {
 		Disconnect: noDisconnect(t), // the caller's
 		Message:    noMessage(t),
 	}, Options{TimeSource: newFakeClock()})
-	wantProtocolError(t, err, "No supported BTP version found in 5")
+	wantProtocolError(t, err, "no BTP version in common, the central has 5")
 	if !errors.Is(err, ErrVersion) {
 		t.Errorf("%v is no ErrVersion", err)
 	}
@@ -86,7 +86,7 @@ func TestBtpSessionCentralHandshakeRefusals(t *testing.T) {
 	t.Run("rejects a handshake response with selected window size 0 and leaves closing to the caller", func(t *testing.T) {
 		calls := 0
 		s, err := central(t, "656c04f40000", &calls)
-		wantProtocolError(t, err, "BTP handshake response has a selected window size of 0")
+		wantProtocolError(t, err, "the handshake response leaves no window")
 		if s != nil || calls != 0 {
 			t.Fatalf("session %v, %d disconnects; want none of either", s, calls)
 		}
@@ -94,7 +94,7 @@ func TestBtpSessionCentralHandshakeRefusals(t *testing.T) {
 	t.Run("rejects a handshake response with a segment size below the minimum and leaves closing to the caller", func(t *testing.T) {
 		calls := 0
 		s, err := central(t, "656c04050004", &calls)
-		wantProtocolError(t, err, "BTP handshake response selects segment size 5, below the minimum of 6")
+		wantProtocolError(t, err, "the handshake response has segment size 5, the least is 6")
 		if s != nil || calls != 0 {
 			t.Fatalf("session %v, %d disconnects; want none of either", s, calls)
 		}
@@ -205,7 +205,7 @@ func TestBtpSessionReceivedMoreThanFragmentSize(t *testing.T) {
 func TestBtpSessionEmptyMessage(t *testing.T) {
 	f := newMMH(t)
 	var fe *FlowError
-	if err := f.s.Send(nil); !errors.As(err, &fe) || fe.Message != "BTP packet must not be empty" {
+	if err := f.s.Send(nil); !errors.As(err, &fe) || fe.Message != "an empty message cannot be sent" {
 		t.Fatalf("got %v", err)
 	}
 }
@@ -595,7 +595,7 @@ func TestBtpSessionWriteErrorWhenCloseFailsToo(t *testing.T) {
 func TestBtpSessionRejectsSmallSegmentSize(t *testing.T) {
 	// matter.js also refuses NaN; Go's int has none.
 	_, err := NewCentral(unhex(t, "656c04f40005"), Callbacks{}, MinimumATTMTU-1, Options{})
-	if err == nil || !strings.Contains(err.Error(), "at least 20") {
+	if err == nil || !strings.Contains(err.Error(), "the least segment size is 20") {
 		t.Fatalf("got %v", err)
 	}
 }
@@ -713,7 +713,7 @@ func TestBtpSessionNoStandaloneAckWhileDataWriteInFlight(t *testing.T) {
 
 // pair wires a peripheral and a central back to back, each write the
 // other's HandleIncoming — the in-memory GATT pair of the matter.js
-// cases at :1051-1110 and :1112-1155.
+// cases at BtpSessionHandlerTest.ts:1102-1161 and :1163-1206.
 type pair struct {
 	peripheral, central *Session
 	received            [][]byte
@@ -902,7 +902,7 @@ func TestBtpSessionNoAckForMessageWhoseHandlerClosed(t *testing.T) {
 	rec := &recorder{}
 	var c *Session
 	var err error
-	// A window of 3 runs low with the first received packet.
+	// With 3 slots the first packet already calls for an ack.
 	c, err = NewCentral(EncodeHandshakeResponse(HandshakeResponse{Version: 4, ATTMTU: 244, WindowSize: 3}), Callbacks{
 		Write:      func(b []byte) error { rec.add(b); return nil },
 		Disconnect: func() error { return nil },

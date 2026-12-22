@@ -26,11 +26,11 @@ const MatterPort = 5540
 // (MAX_CONNECTIONS_PER_PEER_IP = 3).
 const MaxConnectionsPerPeerIP = 3
 
-// MaxInboundConnections is the default of [Config].MaxInboundConnections,
-// the inbound connections a listener holds in all — connectedhomeip's CHIP_CONFIG_MAX_ACTIVE_TCP_CONNECTIONS
-// (src/transport/raw/TCPConfig.h:39-46 at 043d5633, "Maximum Number of TCP
-// connections a device can simultaneously have", the pool of the server's
-// and the controller's transport, src/app/server/Server.h:100,
+// MaxInboundConnections is the default of [Config].MaxInboundConnections, the
+// inbound connections a listener holds in all — connectedhomeip's
+// CHIP_CONFIG_MAX_ACTIVE_TCP_CONNECTIONS (src/transport/raw/TCPConfig.h:39-46
+// at 043d5633, the pool of the server's and the controller's transport,
+// src/app/server/Server.h:100,
 // src/controller/CHIPDeviceControllerSystemState.h:74). matter.js caps per
 // peer address only (TcpTransport.ts:27-28, :81 at effbe2151). At the cap
 // a new connection takes the place of the one that has been idle longest
@@ -345,7 +345,7 @@ func (l *Listener) accept(nc net.Conn, handler Handler, onClose func(*Conn)) {
 		l.mu.Unlock()
 		l.logger.Warn("matter.tcp.reject",
 			slog.String("conn", c.String()),
-			slog.String("reason", "too many connections from this IP"))
+			slog.String("reason", "the peer's address has its share of connections"))
 		c.close(nil)
 		return
 	}

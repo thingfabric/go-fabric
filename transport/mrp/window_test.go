@@ -78,12 +78,11 @@ func TestNoRolloverWindowSeedsFullBitmap(t *testing.T) {
 	}
 }
 
-// TestRolloverWindowSeedsEmptyBitmap — the unsecured / PASE window
-// starts with an empty bitmap, so a legitimately reordered message just
-// below the first counter observed is still accepted. Mirrors matter.js
-// MessageReceptionStateUnencryptedWithRollover.initialBitmap (0):
-// unencrypted duplicate detection is not a security control, and CHIP
-// has never seeded a full window there.
+// TestRolloverWindowSeedsEmptyBitmap — on the unsecured / PASE window a
+// message just below the first counter observed is a reordered one, and
+// accepted. Mirrors matter.js
+// MessageReceptionStateUnencryptedWithRollover.initialBitmap (0), which is
+// chip's behaviour as well.
 func TestRolloverWindowSeedsEmptyBitmap(t *testing.T) {
 	w := NewWindow()
 	if !w.Accept(100) {
