@@ -94,10 +94,17 @@ func characterize(t *testing.T, fn func(l *lan)) {
 
 func characterizeJitter(t *testing.T, random uint32, fn func(l *lan)) {
 	t.Helper()
+	characterizeWith(t, random, slog.LevelInfo, fn)
+}
+
+// characterizeWith is characterize with the source of the retry jitter and
+// the least level l.log records.
+func characterizeWith(t *testing.T, random uint32, level slog.Level, fn func(l *lan)) {
+	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		begin := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 		l := &lan{t: t, clk: clocktest.New(begin), begin: begin, out: make(chan mdns.QueryResponse)}
-		l.names = discovery.NewNamesOn(l, slog.New(slog.NewTextHandler(&l.log, nil)), l.clk, func() uint32 { return random })
+		l.names = discovery.NewNamesOn(l, slog.New(slog.NewTextHandler(&l.log, &slog.HandlerOptions{Level: level})), l.clk, func() uint32 { return random })
 		t.Cleanup(func() {
 			if err := l.names.Close(); err != nil {
 				t.Errorf("Close: %v", err)

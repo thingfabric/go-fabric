@@ -153,6 +153,22 @@ func TestNames_StagedGoodbyeAndFlushAndPrune(t *testing.T) {
 	}
 }
 
+// TestNames_PruneKeepsStagedHostsUpToTheMark: at the high-water mark
+// itself the timer drops no host.
+func TestNames_PruneKeepsStagedHostsUpToTheMark(t *testing.T) {
+	t.Parallel()
+	n, _, clk := testNames(t)
+	hosts := make([]dns.RR, 0, stagedIPMaxHosts)
+	for i := range stagedIPMaxHosts {
+		hosts = append(hosts, aRR(fmt.Sprintf("h%d.local", i), "192.0.2.1", 120, false))
+	}
+	deliver(t, n, 0, []dns.RR{txtRR(instQ, 120, true, "D=1")}, hosts...)
+	clk.advance(n, stagedIPPruneInterval)
+	if got := stagedAddresses(t, n); got != stagedIPMaxHosts {
+		t.Fatalf("staged hosts = %d, want all %d", got, stagedIPMaxHosts)
+	}
+}
+
 // TestNames_PruneCapsStagedHosts: past the high-water mark the timer drops
 // the hosts touched longest ago, down to the low one.
 func TestNames_PruneCapsStagedHosts(t *testing.T) {

@@ -51,8 +51,8 @@ func TestNames_CachedRecordsAreBounded(t *testing.T) {
 	}
 	var cached int
 	inTurn(t, n, func() { cached = len(n.expiring) })
-	if cached > maxCachedRecords {
-		t.Fatalf("%d records cached, want at most %d", cached, maxCachedRecords)
+	if cached != maxCachedRecords {
+		t.Fatalf("%d records cached after a flood, want the bound %d", cached, maxCachedRecords)
 	}
 	if names := nameCount(t, n); names > 2*maxCachedRecords {
 		t.Fatalf("%d names cached", names)
@@ -108,6 +108,9 @@ func TestNames_StagedAddressesAreWithinTheCacheBound(t *testing.T) {
 			if staged+cached > maxCachedRecords {
 				t.Fatalf("%d staged addresses beside %d cached records — %d in all, past the bound of %d",
 					staged, cached, staged+cached, maxCachedRecords)
+			}
+			if tc.hosts > 1 && staged+cached != maxCachedRecords {
+				t.Fatalf("%d staged addresses and %d cached records, want the bound of %d used up", staged, cached, maxCachedRecords)
 			}
 			if tc.hosts == 1 && staged > maxStagedAddressesPerHost {
 				t.Fatalf("one host stages %d addresses, want at most %d", staged, maxStagedAddressesPerHost)

@@ -218,3 +218,24 @@ func TestOperational_ResolveBoundsItsHostDiscoveries(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// TestService_ResolveLeavesNoObserver: a resolution takes its observer of
+// the service's changes with it, so a service resolved again and again —
+// a peer's, over a node's life — does not collect them. Nothing outside
+// tells of an observer left behind but the memory it holds.
+func TestService_ResolveLeavesNoObserver(t *testing.T) {
+	t.Parallel()
+	n, _, _ := testNames(t)
+	s := n.Service(opCFID, datatype.NodeID(opNode))
+	defer s.Close()
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	for range 3 {
+		if _, err := s.Resolve(ended); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Resolve on an ended context = %v", err)
+		}
+	}
+	if got := changeObservers(t, s); got != 0 {
+		t.Fatalf("%d observers left by three resolutions", got)
+	}
+}

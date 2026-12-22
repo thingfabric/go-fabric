@@ -61,6 +61,13 @@ func instanceCount(t *testing.T, b *browse) (count int) {
 	return count
 }
 
+// changeObservers is how many observers follow the changes of svc.
+func changeObservers(t *testing.T, svc *Service) (count int) {
+	t.Helper()
+	inTurn(t, svc.names, func() { count = len(svc.changed) })
+	return count
+}
+
 // TestSeam_ClosedCacheRunsNothing: a closed cache takes no more turns, and
 // says so to its own code.
 func TestSeam_ClosedCacheRunsNothing(t *testing.T) {
