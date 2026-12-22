@@ -26,6 +26,7 @@
 package bridgeseam
 
 import (
+	"context"
 	"time"
 
 	"thingfabric.dev/go-fabric/internal/pairsignal"
@@ -65,6 +66,11 @@ type Bridge interface {
 	// left, taken where it changed; a no-op stop when no window is
 	// attached.
 	OnWindowTransition(fn func(state any)) (stop func())
+	// OpenOwnWindow is the attached commissioning window's OpenOwnWindow
+	// that hands opened the generation of the window it opens, under the
+	// window's lock where it opens: opened stores it and returns. A window
+	// is attached (the node facade attaches one at construction).
+	OpenOwnWindow(ctx context.Context, timeout time.Duration, opened func(generation uint64)) error
 	// CommissionableInstance is the instance name of the commissionable
 	// record the bridge published, "" for none.
 	CommissionableInstance() string

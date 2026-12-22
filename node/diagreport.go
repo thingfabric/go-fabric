@@ -255,10 +255,9 @@ func (rec *pairRecorder) window(win *bridge.CommissioningWindow, st bridge.Windo
 			if !st.Administrator.AdminVendorIsNull {
 				w.OpenerVendorID = uint16(st.Administrator.AdminVendorID)
 			}
-			if win.HasSuppliedVerifier() {
+			if st.SuppliedVerifier {
 				w.Kind = "enhanced"
-				d := win.Discriminator()
-				w.Discriminator = &d
+				w.Discriminator = new(st.Discriminator)
 			}
 		}
 		rec.adv = diagreport.Advertisement{

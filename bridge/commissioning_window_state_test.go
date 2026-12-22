@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 )
@@ -142,5 +143,24 @@ func TestStoppedWindowReadsClosed(t *testing.T) {
 	}
 	if hooks != 0 {
 		t.Fatalf("the stop ran %d transition hooks, want none", hooks)
+	}
+}
+
+// TestWindowTimingIsTheSnapshots: Timing names the open window's timing as
+// Snapshot does, and nothing while none is open.
+func TestWindowTimingIsTheSnapshots(t *testing.T) {
+	t.Parallel()
+	w := NewDisarmedWindowForTest()
+	if err := w.OpenOwnWindow(t.Context(), time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	st := w.Snapshot()
+	openedAt, deadline, timeout := w.Timing()
+	if openedAt.IsZero() || openedAt != st.OpenedAt || deadline != st.Deadline || timeout != time.Minute || timeout != st.Timeout {
+		t.Errorf("Timing = %v, %v, %v; Snapshot %+v", openedAt, deadline, timeout, st)
+	}
+	w.CloseFor(WindowClosedByHost)
+	if openedAt, deadline, timeout := w.Timing(); !openedAt.IsZero() || !deadline.IsZero() || timeout != 0 {
+		t.Errorf("Timing of a closed window = %v, %v, %v", openedAt, deadline, timeout)
 	}
 }
