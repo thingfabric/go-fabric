@@ -284,7 +284,7 @@
   },
   {
     "file": "client/handshake/server_establishing_test.go",
-    "line": 187,
+    "line": 189,
     "citation": "CaseServer.ts:213-220",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "effbe2151",
@@ -1292,7 +1292,7 @@
   },
   {
     "file": "secure/sessionparams/sessionparams.go",
-    "line": 84,
+    "line": 83,
     "citation": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts:239-243",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "toLongForm",

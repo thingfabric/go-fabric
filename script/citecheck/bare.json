@@ -33,6 +33,7 @@
   {"file":"cluster/core/general_commissioning_tc.go","noFile":20},
   {"file":"cluster/core/general_diagnostics_features_parity_matterjs_test.go","noFile":5},
   {"file":"cluster/core/general_diagnostics_operational_hours_parity_matterjs_test.go","beyondEnd":2},
+  {"file":"cluster/core/group_key_management.go","noFile":6},
   {"file":"cluster/core/group_key_management_server_parity_matterjs_test.go","noFile":1},
   {"file":"cluster/core/groups_server_schema_parity_matterjs_test.go","noFile":4},
   {"file":"cluster/core/icd_management.go","noFile":1},
@@ -72,7 +73,7 @@
   {"file":"cluster/specserver/request_check.go","beyondEnd":1},
   {"file":"cluster/specserver/request_gate_parity_matterjs_test.go","noFile":2},
   {"file":"cluster/specserver/value_validator_parity_matterjs_test.go","noFile":30},
-  {"file":"controller/ca/ca.go","noFile":7},
+  {"file":"controller/ca/ca.go","noFile":11},
   {"file":"controller/ca/certificateauthority_parity_matterjs_test.go","noFile":14},
   {"file":"controller/ca/parity_matterjs_test.go","noFile":7},
   {"file":"controller/client/addresses.go","noFile":1},
@@ -126,12 +127,8 @@
   {"file":"node/sessions_parity_matterjs_test.go","noFile":1},
   {"file":"node/tls.go","noFile":1},
   {"file":"node/webrtc_requestor_acl.go","noFile":3},
-  {"file":"secure/attestation/product_test.go","noFile":6},
-  {"file":"secure/channel/group.go","noFile":12},
   {"file":"secure/mattercert/decode.go","beyondEnd":1},
   {"file":"secure/mattercert/verify.go","beyondEnd":2},
   {"file":"secure/mattercert/vvsc_parity_matterjs_test.go","noFile":2},
-  {"file":"secure/operational/peer_loss_registration_parity_matterjs_test.go","noFile":1},
-  {"file":"secure/setup/decode.go","noFile":5,"beyondEnd":4},
-  {"file":"secure/setup/decode_test.go","noFile":31}
+  {"file":"secure/operational/peer_loss_registration_parity_matterjs_test.go","noFile":1}
 ]

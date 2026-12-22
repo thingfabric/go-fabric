@@ -206,8 +206,8 @@ func TestAddICAC(t *testing.T) {
 		t.Errorf("unarmed: %v", err)
 	}
 	fx.arm(true)
-	// chip answers a status alone (joint-fabric-administrator-server.cpp:390 at 6170af84); the module answers the
-	// command's response with OK (decision 340).
+	// An ICACResponse with OK, as from chip
+	// (joint-fabric-administrator-server.cpp:631-639 at 043d5633).
 	if resp, err := call(fx.f.icac); err != nil || resp != (jfadef.IcacResponse{StatusCode: jfadef.ICACResponseStatusOk}) {
 		t.Fatalf("AddICAC = %v, %v; want ICACResponse OK", resp, err)
 	}

@@ -36,15 +36,14 @@ import (
 // unchanged. Their origin is connectedhomeip
 // src/credentials/tests/CHIPAttCert_test_vectors.cpp (matter.js names the
 // header beside it, which only declares them); the certificates are
-// credentials/test/attestation/Chip-Test-PAA-FFF1-Cert.pem and
-// Chip-Test-PAA-NoVID-Cert.pem (at 043d5633).
+// Chip-Test-PAA-FFF1-Cert.pem and
+// Chip-Test-PAA-NoVID-Cert.pem in credentials/test/attestation (at 043d5633).
 //
 // Subject:  CN="Matter Test PAA", VendorID=0xFFF1
 // Issuer:   self
 // Validity: 2021-06-28 → 9999-12-31
 // SKID:     6AFD22771F511FECBF1641976710DCDC31A1717E
-// SHA256 fingerprint: matches the trust-anchor in chip-tool's
-// `credentials/test/attestation/Chip-Test-PAA-FFF1-Cert.der`.
+// SHA256 fingerprint: that of the certificate chip-tool trusts for FFF1.
 var (
 	// TestPAAFFF1Cert is the PAA certificate in X.509 DER encoding,
 	// ready to feed into [crypto/x509.ParseCertificate].
@@ -113,26 +112,20 @@ var (
 	TestPAANoVIDSKID = mustHex("785ce705b86b8f4e6fc793aa60cb43ea696882d5")
 )
 
-// TestCMSSignerPrivateKey is the EC private scalar of connectedhomeip's
-// test Certification Declaration signer,
-// credentials/test/certification-declaration/Chip-Test-CD-Signing-Key.pem
-// (at 043d5633). Commissioners verify the CMS-signed
-// CertificationDeclaration against the matching SubjectKeyIdentifier
-// in their CSA Test trust store.
-//
-// The public key is derived here. SKID is checked separately in
-// [TestCMSSignerSKID] tests.
+// TestCMSSignerPrivateKey is the key connectedhomeip signs its test
+// Certification Declarations with, as the scalar (Chip-Test-CD-Signing-Key.pem
+// in credentials/test/certification-declaration at 043d5633). It is public, so
+// a commissioner takes a declaration signed with it only for a test. The
+// public key is derived here.
 var TestCMSSignerPrivateKey = mustECDSAKey(
 	"aef3484116e9481ec57be0472df41bf499064e5024ad869eca5e889802d48075",
 	"",
 )
 
-// TestCMSSignerSKID is the 20-byte SubjectKeyIdentifier of that signer's
-// certificate, connectedhomeip
-// credentials/test/certification-declaration/Chip-Test-CD-Signing-Cert.pem
-// (at 043d5633). The
-// signed CD references this SKID; commissioners verify by looking it
-// up in their CSA Test trust store.
+// TestCMSSignerSKID is how a declaration names that signer: the
+// SubjectKeyIdentifier of its certificate (Chip-Test-CD-Signing-Cert.pem in
+// credentials/test/certification-declaration at 043d5633), by which a
+// commissioner finds the key.
 var TestCMSSignerSKID = mustHex("62fa823359acfaa9963e1cfa140addf504f37160")
 
 // mustHex panics at init time on a malformed hex literal — every

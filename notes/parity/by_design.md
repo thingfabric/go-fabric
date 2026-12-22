@@ -10702,7 +10702,7 @@ An InvokeRequest whose CommandDataIB carries no CommandFields is decoded as one 
 
 ### BD-chip-JointFabricAdministrator-AddICACResponds — AddICAC with a passing ICAC answers an ICACResponse with StatusCode OK (closed)
 
-Closed with connectedhomeip `043d5633`, which answers the passing ICAC with an ICACResponse of StatusCode OK (`src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp:629-639`), as `cluster/jointfabric` does; at `6170af84` it answered a SUCCESS status alone. What stays is the rule behind the answer, matter.js's: a response with a mandatory field missing is FAILURE (`packages/node/src/node/integration/ProtocolService.ts:624-625`, `:717-733` at `db91886c`; owner decisions 340 and 343), held by the endpoint dispatcher for every server with a registered definition (`spec.CheckResponseAsWritten`). Pinned by `cluster/jointfabric:TestAddICAC`.
+Closed with connectedhomeip `043d5633`, which answers the passing ICAC with an ICACResponse of StatusCode OK (`src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp:629-639`), as `cluster/jointfabric` does; at `6170af84` it answered a SUCCESS status alone (`:390`). What stays is the rule behind the answer, matter.js's: a response with a mandatory field missing is FAILURE (`packages/node/src/node/integration/ProtocolService.ts:624-625`, `:717-733` at `db91886c`; owner decisions 340 and 343), held by the endpoint dispatcher for every server with a registered definition (`spec.CheckResponseAsWritten`). Pinned by `cluster/jointfabric:TestAddICAC`.
 
 ### BD-Matter-Controller-PartsListSelfClaim — an endpoint whose PartsList names itself is placed below its other claimant
 
