@@ -337,7 +337,7 @@ func (m *Manager) forgetGone() {
 	for p, c := range m.consents {
 		if gone(p) {
 			delete(m.consents, p)
-			m.consentsDirty = true
+			m.consentsKept.dirty = true
 			m.postConsentChangedLocked(p, c.Target, false)
 		}
 	}
@@ -426,9 +426,9 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 		m.touchLocked(t.peer)
 		if m.suppress {
 			// The check began unsuppressed (suppressed above), so this is
-			// Close: the withdrawal's pending event and knownDirty may stay
+			// Close: the withdrawal's pending event and knownKept.dirty may stay
 			// behind, harmless, since the closed observers drop every later
-			// event and takeAvailableSaveLocked saves nothing once closed.
+			// event and knownKept.takeSaveLocked saves nothing once closed.
 			m.mu.Unlock()
 			break
 		}

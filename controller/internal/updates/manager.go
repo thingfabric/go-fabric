@@ -369,29 +369,18 @@ type Manager struct {
 	suppress bool
 	// consents are internal.consents, one per peer.
 	consents map[exchange.PeerAddress]*consent
-	// consentsDirty marks a change of the consents that is not saved yet;
-	// consentsLoaded is set once Start loaded the stored ones — nothing is
-	// saved before, so a consent given before Start does not overwrite
-	// them. consentSeq numbers the snapshots unlock takes for a save.
-	consentsDirty, consentsLoaded bool
-	consentSeq                    uint64
+	// consentsKept and knownKept keep the consents and the updates found in
+	// the host's stores ([Config].Consents, [Config].AvailableUpdates).
+	consentsKept kept[softwareupdate.StoredConsent]
+	knownKept    kept[softwareupdate.AvailableUpdate]
 	// removedBeforeStart are the consents RemoveConsent and NodeDeleted
 	// removed before Start restored the stored ones, by peer: the versions
 	// removed, 0 for all. Start does not restore them and drops the set.
 	removedBeforeStart map[exchange.PeerAddress][]uint32
-	// knownDirty, knownLoaded and knownSeq are consentsDirty,
-	// consentsLoaded and consentSeq for known ([Config].AvailableUpdates).
-	knownDirty, knownLoaded bool
-	knownSeq                uint64
-	// saveMu serialises the saves; savedSeq and savedKnownSeq are the
-	// newest snapshots of the consents and of known a save was attempted
-	// for, so an older one never overwrites it. saves are
-	// the saves under way, which Close waits for. saveMu is taken before
-	// m.mu, never with m.mu held.
-	saveMu        sync.Mutex
-	savedSeq      uint64
-	savedKnownSeq uint64
-	saves         sync.WaitGroup
+	// saveMu serialises the saves; saves are those under way, which Close
+	// waits for.
+	saveMu sync.Mutex
+	saves  sync.WaitGroup
 	// saveCtx is the saves' context: life's values, not cancelled by
 	// Close, which waits for the saves instead, so a change that took
 	// effect before Close is saved.
@@ -499,6 +488,14 @@ func New(cfg Config) (*Manager, error) {
 		attempts: mattercore.NewOTAUpdateAttempts(mattercore.OTAUpdateAttemptsConfig{Clock: cfg.Clock}),
 	}
 	m.deps = liveDeps{m}
+	m.consentsKept = kept[softwareupdate.StoredConsent]{m: m, name: "consents", set: m.storedConsentsLocked}
+	if cfg.Consents != nil {
+		m.consentsKept.save = cfg.Consents.Save
+	}
+	m.knownKept = kept[softwareupdate.AvailableUpdate]{m: m, name: "available", set: func() []softwareupdate.AvailableUpdate { return sortedAvailableLocked(m.known) }}
+	if cfg.AvailableUpdates != nil {
+		m.knownKept.save = cfg.AvailableUpdates.Save
+	}
 	parent := cfg.Values
 	if parent == nil {
 		parent = context.Background()

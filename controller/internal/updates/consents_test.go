@@ -529,11 +529,11 @@ func TestConsentsOlderSnapshotNeverOverwritesANewer(t *testing.T) {
 	_, base := r.store.snapshot()
 	m.mu.Lock()
 	m.consents[testPeer] = &consent{Target: storedTarget(2), peer: testPeer}
-	m.consentsDirty = true
-	older := m.takeConsentSaveLocked()
+	m.consentsKept.dirty = true
+	older := m.consentsKept.takeSaveLocked()
 	m.consents[testPeer] = &consent{Target: storedTarget(3), peer: testPeer}
-	m.consentsDirty = true
-	newer := m.takeConsentSaveLocked()
+	m.consentsKept.dirty = true
+	newer := m.consentsKept.takeSaveLocked()
 	m.mu.Unlock()
 	newer()
 	older()

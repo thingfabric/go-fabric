@@ -56,7 +56,7 @@ func (m *Manager) foundLocked(p exchange.PeerAddress, details softwareupdate.Sof
 	m.known[p] = softwareupdate.AvailableUpdate{
 		Peer: p, Info: details, NodeSoftwareVersion: version, CheckedAt: m.clock.Now(), LedgerOnly: !includeStored,
 	}
-	m.knownDirty = true
+	m.knownKept.dirty = true
 }
 
 // forgetKnownLocked drops p's kept update without an event — completion
@@ -65,7 +65,7 @@ func (m *Manager) foundLocked(p exchange.PeerAddress, details softwareupdate.Sof
 func (m *Manager) forgetKnownLocked(p exchange.PeerAddress) {
 	if _, ok := m.known[p]; ok {
 		delete(m.known, p)
-		m.knownDirty = true
+		m.knownKept.dirty = true
 	}
 }
 
@@ -77,7 +77,7 @@ func (m *Manager) withdrawLocked(p exchange.PeerAddress, why string) {
 		return
 	}
 	delete(m.known, p)
-	m.knownDirty = true
+	m.knownKept.dirty = true
 	m.log.Info("ota.manager.update_withdrawn", slog.String("node", peerString(p)),
 		slog.Uint64("version", uint64(u.Info.SoftwareVersion)), slog.String("reason", why))
 	t := softwareupdate.Target{VendorID: u.Info.VendorID, ProductID: u.Info.ProductID, TargetSoftwareVersion: u.Info.SoftwareVersion}
@@ -152,7 +152,7 @@ func (m *Manager) productCheckFailedFor(vid datatype.VendorID, pid uint16, targe
 		if u, ok := m.known[t.peer]; ok && u.Info.VendorID == vid && u.Info.ProductID == pid {
 			u.CheckFailedAt, u.CheckError = now, err.Error()
 			m.known[t.peer] = u
-			m.knownDirty = true
+			m.knownKept.dirty = true
 		}
 	}
 	m.unlock()
@@ -179,7 +179,7 @@ func (m *Manager) loadAvailable() (out []softwareupdate.AvailableUpdate, ok bool
 		// later Start fails on the same content.
 		m.log.Warn("ota.manager.available_unreadable_dropped", slog.Any("err", err))
 		m.mu.Lock()
-		m.knownDirty = true
+		m.knownKept.dirty = true
 		m.mu.Unlock()
 		return nil, true
 	}
@@ -208,7 +208,7 @@ func (m *Manager) loadAvailable() (out []softwareupdate.AvailableUpdate, ok bool
 	if len(out) != len(stored) {
 		// The dropped ones leave the store with the first save.
 		m.mu.Lock()
-		m.knownDirty = true
+		m.knownKept.dirty = true
 		m.mu.Unlock()
 	}
 	return out, true
@@ -227,7 +227,7 @@ func (m *Manager) restoreAvailableLocked(restored []softwareupdate.AvailableUpda
 	for i := range restored {
 		u := &restored[i]
 		if _, ok := m.known[u.Peer]; ok {
-			m.knownDirty = true
+			m.knownKept.dirty = true
 			continue
 		}
 		m.known[u.Peer] = *u
@@ -236,38 +236,5 @@ func (m *Manager) restoreAvailableLocked(restored []softwareupdate.AvailableUpda
 	if len(restored) > 0 {
 		m.log.Info("ota.manager.available_restored", slog.Int("count", len(restored)))
 	}
-	m.knownLoaded = true
-}
-
-// takeAvailableSaveLocked is takeConsentSaveLocked for the kept updates.
-// m.mu is held.
-func (m *Manager) takeAvailableSaveLocked() func() {
-	if !m.knownDirty || !m.knownLoaded || m.cfg.AvailableUpdates == nil || m.closed {
-		return nil
-	}
-	m.knownDirty = false
-	m.knownSeq++
-	seq := m.knownSeq
-	snap := sortedAvailableLocked(m.known)
-	m.saves.Add(1)
-	return func() { m.saveAvailable(seq, snap) }
-}
-
-// saveAvailable is saveConsents for the kept updates. Called without m.mu.
-func (m *Manager) saveAvailable(seq uint64, snap []softwareupdate.AvailableUpdate) {
-	defer m.saves.Done()
-	m.saveMu.Lock()
-	defer m.saveMu.Unlock()
-	if seq <= m.savedKnownSeq {
-		return
-	}
-	m.savedKnownSeq = seq
-	if err := m.cfg.AvailableUpdates.Save(m.saveCtx, snap); err != nil {
-		m.log.Warn("ota.manager.available_save_failed", slog.Int("count", len(snap)), slog.Any("err", err))
-		m.mu.Lock()
-		if seq == m.knownSeq {
-			m.knownDirty = true
-		}
-		m.mu.Unlock()
-	}
+	m.knownKept.loaded = true
 }

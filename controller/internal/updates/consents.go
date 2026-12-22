@@ -4,7 +4,6 @@
 package updates
 
 import (
-	"cmp"
 	"log/slog"
 	"maps"
 	"slices"
@@ -67,7 +66,7 @@ func (m *Manager) loadConsents() (out []restoredConsent, ok bool) {
 	if len(out) != len(stored) {
 		// The dropped ones leave the store with the first save.
 		m.mu.Lock()
-		m.consentsDirty = true
+		m.consentsKept.dirty = true
 		m.mu.Unlock()
 	}
 	return out, true
@@ -78,7 +77,7 @@ func (m *Manager) loadConsents() (out []restoredConsent, ok bool) {
 // before Start, with a store — so Start does not bring it back. m.mu is
 // held.
 func (m *Manager) rememberRemovedLocked(p exchange.PeerAddress, version uint32) {
-	if m.cfg.Consents == nil || m.consentsLoaded || m.closed || !m.suppress {
+	if m.cfg.Consents == nil || m.consentsKept.loaded || m.closed || !m.suppress {
 		return
 	}
 	if m.removedBeforeStart == nil {
@@ -111,11 +110,11 @@ func (m *Manager) restoreConsentsLocked(restored []restoredConsent) {
 		if m.removedBeforeStartLocked(p, t.TargetSoftwareVersion) {
 			m.log.Info("ota.manager.stored_consent_dropped", slog.String("node", peerString(p)),
 				slog.Uint64("target", uint64(t.TargetSoftwareVersion)), slog.String("reason", "removed before Start"))
-			m.consentsDirty = true
+			m.consentsKept.dirty = true
 			continue
 		}
 		if m.consents[p] != nil {
-			m.consentsDirty = true
+			m.consentsKept.dirty = true
 			continue
 		}
 		m.consents[p] = &consent{Target: t, peer: p, failedAt: rc.FailedAt}
@@ -128,50 +127,16 @@ func (m *Manager) restoreConsentsLocked(restored []restoredConsent) {
 		}
 	}
 	m.scheduleExpiryLocked()
-	m.consentsLoaded = true
+	m.consentsKept.loaded = true
 }
 
-// takeConsentSaveLocked takes a snapshot of the consents when they changed
-// since the last one and returns the save of it, which the caller runs
-// once m.mu is released; nil when there is nothing to save, no store, the
-// stored consents are not loaded yet, or the manager is closed. m.mu is
+// storedConsentsLocked is the consents as their store keeps them, by peer. m.mu is
 // held.
-func (m *Manager) takeConsentSaveLocked() func() {
-	if !m.consentsDirty || !m.consentsLoaded || m.cfg.Consents == nil || m.closed {
-		return nil
-	}
-	m.consentsDirty = false
-	m.consentSeq++
-	seq := m.consentSeq
-	snap := make([]softwareupdate.StoredConsent, 0, len(m.consents))
-	for _, p := range slices.SortedFunc(maps.Keys(m.consents), func(a, b exchange.PeerAddress) int {
-		return cmp.Or(cmp.Compare(a.FabricIndex, b.FabricIndex), cmp.Compare(a.NodeID, b.NodeID))
-	}) {
+func (m *Manager) storedConsentsLocked() []softwareupdate.StoredConsent {
+	out := make([]softwareupdate.StoredConsent, 0, len(m.consents))
+	for _, p := range slices.SortedFunc(maps.Keys(m.consents), comparePeers) {
 		c := m.consents[p]
-		snap = append(snap, softwareupdate.StoredConsent{Peer: p, Target: c.Target, FailedAt: c.failedAt})
+		out = append(out, softwareupdate.StoredConsent{Peer: p, Target: c.Target, FailedAt: c.failedAt})
 	}
-	m.saves.Add(1)
-	return func() { m.saveConsents(seq, snap) }
-}
-
-// saveConsents saves the snapshot seq, unless a newer one was saved
-// already. A failed save marks the consents unsaved again while seq is the
-// newest snapshot taken — a newer one carries the change and is saved on
-// its own — so the next unlock takes another. Called without m.mu.
-func (m *Manager) saveConsents(seq uint64, snap []softwareupdate.StoredConsent) {
-	defer m.saves.Done()
-	m.saveMu.Lock()
-	defer m.saveMu.Unlock()
-	if seq <= m.savedSeq {
-		return
-	}
-	m.savedSeq = seq
-	if err := m.cfg.Consents.Save(m.saveCtx, snap); err != nil {
-		m.log.Warn("ota.manager.consents_save_failed", slog.Int("count", len(snap)), slog.Any("err", err))
-		m.mu.Lock()
-		if seq == m.consentSeq {
-			m.consentsDirty = true
-		}
-		m.mu.Unlock()
-	}
+	return out
 }

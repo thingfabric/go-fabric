@@ -158,7 +158,7 @@ func (m *Manager) failUpdateLocked(e *queueEntry) {
 		e.progressEnded = true
 		if c.TargetSoftwareVersion == failed.TargetSoftwareVersion && c.failedAt.IsZero() {
 			c.failedAt = m.clock.Now()
-			m.consentsDirty = true
+			m.consentsKept.dirty = true
 			m.scheduleExpiryLocked()
 		}
 		m.retargetLocked(e)
@@ -215,7 +215,7 @@ func (m *Manager) expireFailedUpdates(gen uint64) {
 		}
 		m.log.Info("ota.manager.failed_update_expired", slog.String("node", peerString(p)))
 		delete(m.consents, p)
-		m.consentsDirty = true
+		m.consentsKept.dirty = true
 		m.postConsentChangedLocked(p, c.Target, false)
 		if e := m.entryOfLocked(p); e != nil {
 			m.dequeueLocked(e, 0, nil)
@@ -239,7 +239,7 @@ func (m *Manager) completeUpdateLocked(e *queueEntry, completed uint32) {
 	m.dequeueLocked(e, softwareupdate.UpdateDone, nil)
 	if c := m.consents[p]; c != nil && c.TargetSoftwareVersion <= completed {
 		delete(m.consents, p)
-		m.consentsDirty = true
+		m.consentsKept.dirty = true
 		m.scheduleExpiryLocked()
 	}
 	for _, a := range m.attempts.Of(mattercore.OTAPeer{FabricIndex: p.FabricIndex, NodeID: p.NodeID}) {
@@ -424,7 +424,7 @@ func (m *Manager) unlock() {
 	m.emitEventsLocked()
 	post = append(post, m.post...)
 	m.post = nil
-	save, saveKnown := m.takeConsentSaveLocked(), m.takeAvailableSaveLocked()
+	save, saveKnown := m.consentsKept.takeSaveLocked(), m.knownKept.takeSaveLocked()
 	m.mu.Unlock()
 	if save != nil {
 		save()

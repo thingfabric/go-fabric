@@ -160,7 +160,7 @@ func (m *Manager) storeConsentLocked(p exchange.PeerAddress, t softwareupdate.Ta
 	}
 	old := m.consents[p]
 	m.consents[p] = &consent{Target: t, peer: p}
-	m.consentsDirty = true
+	m.consentsKept.dirty = true
 	m.touchLocked(p)
 	m.postConsentChangedLocked(p, t, true)
 	m.scheduleExpiryLocked()
@@ -203,7 +203,7 @@ func (m *Manager) RemoveConsent(p exchange.PeerAddress, version uint32) error {
 	c := m.consents[p]
 	if c != nil && (removesAll || c.TargetSoftwareVersion == version) {
 		delete(m.consents, p)
-		m.consentsDirty = true
+		m.consentsKept.dirty = true
 		m.scheduleExpiryLocked()
 		m.postConsentChangedLocked(p, c.Target, false)
 	} else {
@@ -273,7 +273,7 @@ func (m *Manager) NodeDeleted(p exchange.PeerAddress) {
 	m.log.Info("ota.manager.node_deleted", slog.String("node", peerString(p)))
 	if c := m.consents[p]; c != nil {
 		delete(m.consents, p)
-		m.consentsDirty = true
+		m.consentsKept.dirty = true
 		m.postConsentChangedLocked(p, c.Target, false)
 	}
 	delete(m.startUpSuppress, p)
