@@ -4,6 +4,7 @@
 package groups
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/binary"
@@ -13,7 +14,7 @@ import (
 	"log/slog"
 	"net"
 	"slices"
-	"sync/atomic"
+	"sync"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -41,6 +42,11 @@ var (
 	// fabric lacks — it is a NoUsableGroupKeyError: provisioning that is
 	// incomplete or not yet in effect.
 	ErrKeyNotStarted = errors.New("groups: no epoch key of the group's key set has started")
+	// ErrSenderEnded is returned by a [Sender] whose key is no longer the
+	// group's: the key set was removed or written without that key, or
+	// GroupKeyMap maps the group to no key set or to one without it. A new
+	// [Manager.Sender] has the group's key of now.
+	ErrSenderEnded = errors.New("groups: the sender has ended, its key is no longer the group's")
 	// ErrNoInterface is returned when no transport can reach the group's
 	// multicast address. Mirrors GroupSession.create's "IPv6 interface not
 	// initialized" (GroupSession.ts:144-148).
@@ -66,6 +72,9 @@ const groupPort = 5540
 // *udp.Listener (SendMulticast). It is the "UDP interface for the
 // multicast address" of matter.js GroupSession.create
 // (GroupSession.ts:144-153).
+//
+// The end of a [Sender] waits for the SendMulticast it has running: the
+// call must not wait for a change of the manager's group state.
 type MulticastTransport interface {
 	SendMulticast(group net.IP, port int, payload []byte) error
 }
@@ -96,9 +105,22 @@ type senderKey struct {
 // MRP: nothing is acknowledged, retransmitted or answered
 // (GroupSession.ts:74-75, MessageExchange.ts:660). Safe for concurrent
 // use.
+//
+// A sender ends with its key: once the group's key set or GroupKeyMap entry
+// changed so that the group no longer has the key, it sends nothing more and
+// answers [ErrSenderEnded]; once its fabric is gone, [ErrNoFabric]. It stays
+// ended, also when the key comes back. The next epoch of the key set
+// starting, or a KeySetWrite that keeps the key in one of its slots, does
+// not end it. In matter.js a session a caller holds would send on, while
+// connectedhomeip looks the key up for every message
+// (notes/parity/by_design.md BD-Matter-GroupSenderEndsWithItsKey).
 type Sender struct {
-	m      *Manager
-	closed atomic.Bool
+	m *Manager
+
+	// sendMu is held for reading across the check of ended and the send
+	// after it, so that once end returned nothing leaves any more.
+	sendMu sync.RWMutex
+	ended  error
 
 	fabricIndex datatype.FabricIndex
 	groupID     datatype.GroupID
@@ -214,6 +236,18 @@ func (m *Manager) Sender(ctx context.Context, fabricIndex datatype.FabricIndex, 
 	if groupID == 0 {
 		return nil, ErrInvalidGroupID
 	}
+	for {
+		s, err := m.sender(ctx, fabricIndex, groupID)
+		if s != nil || err != nil {
+			return s, err
+		}
+		// The group's keys changed since its key was read: read it again.
+	}
+}
+
+// sender is one try of [Manager.Sender]: nil, nil when the key it read was
+// no longer the group's by the time the session was to be kept.
+func (m *Manager) sender(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (*Sender, error) {
 	// The clock is read before the fabric's read lock, and the counter
 	// is created with no lock of the manager held but its own: a store
 	// call under senderMu would hold up a second Sender, which held mu
@@ -246,6 +280,16 @@ func (m *Manager) Sender(ctx context.Context, fabricIndex datatype.FabricIndex, 
 	if m.transport == nil {
 		return nil, ErrNoInterface
 	}
+	// A change of the keys publishes them first and ends the kept sessions
+	// after, under senderMu (takeSenders): it either is seen here or finds
+	// this session.
+	m.mu.RLock()
+	now, ok := m.fabrics[fabricIndex]
+	current := ok && now.hasKey(groupID, ek.key)
+	m.mu.RUnlock()
+	if !current {
+		return nil, nil //nolint:nilnil // nil, nil is "try again" ([Manager.Sender])
+	}
 	s := &Sender{
 		m: m, fabricIndex: fabricIndex, groupID: groupID, sessionID: ek.sessionID, keySetID: keySetID,
 		key: slices.Clone(ek.key), privacyKey: slices.Clone(ek.privacy), address: address,
@@ -277,14 +321,46 @@ func (m *Manager) cachedSender(key senderKey) (*Sender, error) {
 // GroupSession.ts:104-105) closing with it, and GroupSession.close
 // leaving the manager (:432-435).
 func (m *Manager) closeSenders(fabricIndex datatype.FabricIndex) {
+	ended := m.takeSenders(fabricIndex, func(*Sender) bool { return true })
+	endSenders(ended, fmt.Errorf("%w: %d (its group session is closed)", ErrNoFabric, fabricIndex))
+}
+
+// takeSenders takes the fabric's cached sessions that end says out of the
+// cache, for [endSenders].
+func (m *Manager) takeSenders(fabricIndex datatype.FabricIndex, end func(*Sender) bool) []*Sender {
 	m.senderMu.Lock()
 	defer m.senderMu.Unlock()
+	var out []*Sender
 	for k, s := range m.senders {
-		if k.fabricIndex == fabricIndex {
-			s.closed.Store(true)
+		if k.fabricIndex == fabricIndex && end(s) {
 			delete(m.senders, k)
+			out = append(out, s)
 		}
 	}
+	return out
+}
+
+// endSenders ends the senders with the error their sends answer from now
+// on. It waits for the datagram one of them is sending, so the caller holds
+// no lock.
+func endSenders(senders []*Sender, err error) {
+	for _, s := range senders {
+		s.sendMu.Lock()
+		s.ended = err
+		s.sendMu.Unlock()
+	}
+}
+
+// hasKey reports whether key is one of the epoch keys of the key set
+// GroupKeyMap maps groupID to, started or not. Called with m.mu held, or on
+// a fabric just installed: its key sets and map never change.
+func (f *fabricGroups) hasKey(groupID datatype.GroupID, key []byte) bool {
+	ksID, ok := f.idMap[groupID]
+	if !ok {
+		return false
+	}
+	ks, ok := f.keySets[ksID]
+	return ok && slices.ContainsFunc(ks.epochs, func(e epochKey) bool { return bytes.Equal(e.key, key) })
 }
 
 // nextExchangeID hands out the exchange id of a new initiated exchange: a
@@ -327,8 +403,8 @@ func (m *Manager) nextExchangeID() (datatype.ExchangeID, error) {
 //     [channel.ObfuscateGroupHeader]);
 //   - GroupSession.ts:150-153 sent to the multicast address on port 5540.
 func (s *Sender) Send(ctx context.Context, payload []byte, protocol uint16, opcode uint8) error {
-	if s.closed.Load() {
-		return fmt.Errorf("%w: %d (its group session is closed)", ErrNoFabric, s.fabricIndex)
+	if err := s.end(); err != nil { // before a counter value is spent
+		return err
 	}
 	datagram, err := s.seal(ctx, payload, protocol, opcode)
 	if err != nil {
@@ -340,10 +416,22 @@ func (s *Sender) Send(ctx context.Context, payload []byte, protocol uint16, opco
 	if t == nil {
 		return ErrNoInterface
 	}
+	s.sendMu.RLock()
+	defer s.sendMu.RUnlock()
+	if s.ended != nil {
+		return s.ended
+	}
 	if err := t.SendMulticast(s.address, groupPort, datagram); err != nil {
 		return fmt.Errorf("groups: send to [%s]:%d: %w", s.address, groupPort, err)
 	}
 	return nil
+}
+
+// end is the error of a sender that ended, nil before.
+func (s *Sender) end() error {
+	s.sendMu.RLock()
+	defer s.sendMu.RUnlock()
+	return s.ended
 }
 
 // seal builds the datagram of one group message.

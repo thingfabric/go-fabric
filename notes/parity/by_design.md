@@ -4731,6 +4731,35 @@ client timeout too. Reports AS, AX §10.
 
 By design until a host needs one of them.
 
+### BD-Matter-GroupSenderEndsWithItsKey — a group sender a caller keeps ends when its key is no longer the group's
+
+matter.js reads the group's current key on every call for a session and
+reuses a session only for the same key
+(`packages/protocol/src/session/SessionManager.ts:854-886` at `effbe2151`,
+the key at `:860`, the match at `:869-871`); its own callers ask per exchange
+(`packages/protocol/src/peer/Peer.ts:425`,
+`packages/protocol/src/peer/PeerExchangeProvider.ts:97`). Removing a key set
+drops the set and its reception state and no session
+(`packages/protocol/src/groups/FabricGroups.ts:190-200`); a session leaves
+only through `removeGroupSession` (`SessionManager.ts:957-966`). So a session
+a caller keeps across the change would send on under the removed key, a case
+matter.js does not model. connectedhomeip looks the key up for every message
+and sends nothing without one (`src/transport/SessionManager.cpp:248-250` at
+`043d5633`). Here a `groups.Sender` is a value a host may keep, so it ends:
+once `groups.Manager.Reload` returned after a KeySetRemove, a KeySetWrite or
+a GroupKeyMap write that leaves the group without the sender's key, the
+sender sends nothing more and answers `ErrSenderEnded`, also when the key
+comes back; a new `Manager.Sender` has the group's key of now. It is not
+moved to the new key by itself: a caller that holds a sender learns that an
+administrator changed the group's keys. The next epoch of the same key set,
+or a KeySetWrite that keeps the key in one of its slots, does not end it, as
+the key is still the group's. Who sees it: a host that keeps a sender; one
+that asks per send sees what it saw. Reason: a key an administrator removed
+must not be used again (owner decision, 2026-12-22). Pinned by
+`groups:TestSenderEndsWithItsKey`, `groups:TestSenderEndsBesideSends` and
+`groups:TestSenderOfAKeyRemovedMeanwhile`. Retire when matter.js closes the
+sessions of a removed group key.
+
 ### BD-Matter-GroupKeyEpochStartTimeUnits — the group sender compares the key's epoch start as matter.js does
 
 `KeySets.ts:83`, `:126-133` read `epochStartTime` (Matter epoch, µs since
