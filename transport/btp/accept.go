@@ -126,8 +126,8 @@ type gattServer struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
-	// mu guards handshake, timer, timerGen, session, handle, closing and
-	// subscribing. It is not held while the session is created — its
+	// mu guards handshake, timer, timerGen, session, handle, closing,
+	// subscribing and dropped. It is not held while the session is created — its
 	// handshake response waits for the central's confirmation, and the
 	// accept timer must be able to drop a central that never gives it —
 	// so subscribing marks that span: a C1 write waits on settled until
@@ -142,6 +142,9 @@ type gattServer struct {
 	handle      func(msg []byte)
 	closing     bool
 	subscribing bool
+	// dropped is a session that asked to disconnect while it was created;
+	// the subscription that creates it closes then ([gattServer.disconnect]).
+	dropped bool
 	// reason is why the connection is ending, the first one set
 	// ([gattServer.setReasonLocked]); closedOnce reports it once.
 	reason     CloseReason
@@ -292,6 +295,12 @@ func (s *gattServer) subscribe(attMTU int) (ok bool, opened *Event) {
 		go func() { _ = session.Close() }()
 		return true, nil
 	}
+	if err == nil && s.dropped {
+		// The session ended before it could be used: close reports its
+		// reason.
+		s.session = session
+		return false, nil
+	}
 	if err != nil {
 		// No session: the connection goes, and the accept timer with it
 		// (review II, R2-P1-dr-req-03). matter.js stops its timer before
@@ -365,10 +374,18 @@ func (s *gattServer) deliver(msg []byte) error {
 
 // disconnect is the session's disconnect callback: the server closes
 // (:313). matter.js does not await the close inside the session's own
-// call; here the close runs on its own goroutine, because the session may
-// call this while the subscription that creates it holds the server's
-// lock (an unsupported version, :105-109 of BtpSessionHandler.ts).
+// call; here the close runs on its own goroutine. A session that asks for
+// it while it is created (an unsupported version, :105-109 of
+// BtpSessionHandler.ts) leaves the close to the subscription that creates
+// it, which knows the reason: a close beside it could report the end first,
+// without one.
 func (s *gattServer) disconnect() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.subscribing {
+		s.dropped = true
+		return nil
+	}
 	go s.close()
 	return nil
 }

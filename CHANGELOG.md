@@ -158,6 +158,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - `controller/ble`: the scanner asks its `Central` for a peripheral's reachability and the listening time without holding its own lock. A Central that answers from a lock it also holds while it reports an advertisement could deadlock with it.
 - `icd`: `PeerTable.OnPeerFed` observers run in the order they were registered, and one that panics is logged and no longer keeps the others from hearing of the peer.
 - `wifi/wpasupplicant`: a network with a credential is added with `ieee80211w` 1 (protected management frames offered), as connectedhomeip does. Without it wpa_supplicant offers none by default, so a WPA3-only access point was not joined.
+- `transport/btp`: a central refused for its BTP versions is always reported closed with `CloseIncompatibleVersions`. The session's own disconnect ran beside the refusal and could report the end first, with another reason.
 
 ## [0.45.0] — 2026-12-19
 
