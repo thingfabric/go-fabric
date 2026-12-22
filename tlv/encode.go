@@ -346,9 +346,9 @@ func (e *Encoder) PutUTF8Bounded(tag Tag, s string, maxBytes int) {
 		trimmed = trimmed[:len(trimmed)-1]
 	}
 	logger().Warn("tlv.utf8_truncated",
-		"original_bytes", len(b),
-		"max_bytes", maxBytes,
-		"trimmed_bytes", len(trimmed))
+		slog.Int("original_bytes", len(b)),
+		slog.Int("max_bytes", maxBytes),
+		slog.Int("trimmed_bytes", len(trimmed)))
 	e.writeStringLike(tag, trimmed,
 		TypeUTF8Str1, TypeUTF8Str2, TypeUTF8Str4, TypeUTF8Str8)
 }

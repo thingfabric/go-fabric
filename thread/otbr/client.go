@@ -52,6 +52,9 @@ type Config struct {
 	// Clock measures Timeout and stamps a [Probe]'s Capability.ProbedAt;
 	// the system clock when nil.
 	Clock clock.Clock
+	// Logger takes the debug lines of [Client.Diagnostics] (an entry or a
+	// field skipped for its shape); slog.Default when nil.
+	Logger *slog.Logger
 }
 
 // Client is a thin HTTP client for the OTBR REST API, matter.js's
@@ -65,6 +68,7 @@ type Client struct {
 	timeout time.Duration
 	http    *http.Client
 	clock   clock.Clock
+	logger  *slog.Logger
 }
 
 // NewClient returns a client of the border router cfg names.
@@ -80,9 +84,12 @@ func NewClient(cfg Config) (*Client, error) {
 	if strings.Contains(host, ":") && !strings.HasPrefix(host, "[") {
 		host = "[" + host + "]"
 	}
-	c := &Client{baseURL: "http://" + host + ":" + strconv.Itoa(port), timeout: cfg.Timeout, http: cfg.HTTPClient, clock: cfg.Clock}
+	c := &Client{baseURL: "http://" + host + ":" + strconv.Itoa(port), timeout: cfg.Timeout, http: cfg.HTTPClient, clock: cfg.Clock, logger: cfg.Logger}
 	if c.timeout == 0 {
 		c.timeout = DefaultTimeout
+	}
+	if c.logger == nil {
+		c.logger = slog.Default()
 	}
 	if c.http == nil {
 		c.http = &http.Client{Transport: ownTransport(), CheckRedirect: refuseRedirect}
@@ -303,10 +310,10 @@ func (c *Client) ProbeNode(ctx context.Context) (format KeyFormat, networkName s
 // Diagnostics fetches the records of /diagnostics (getDiagnostics,
 // OtbrRestClient.ts:234-251, with translation.ts:264-377). A field a record
 // does not carry, or carries in an unexpected shape, stays nil, the latter
-// logged at debug level on slog.Default (a [BorderRouter] logs on its
-// [BorderRouterConfig].Logger); an entry that is not an object is left out.
+// logged at debug level on the [Config]'s Logger (a [BorderRouter] logs on
+// its [BorderRouterConfig].Logger); an entry that is not an object is left out.
 func (c *Client) Diagnostics(ctx context.Context) ([]thread.DiagnosticResponse, error) {
-	return c.diagnostics(ctx, slog.Default())
+	return c.diagnostics(ctx, c.logger)
 }
 
 func (c *Client) diagnostics(ctx context.Context, log *slog.Logger) ([]thread.DiagnosticResponse, error) {
