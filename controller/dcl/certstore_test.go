@@ -27,9 +27,9 @@ func openStore(t *testing.T, opts CertificateOptions) *CertificateStore {
 	return s
 }
 
-// TestCertificateStoreRoundTrip: the production roots are fetched and
-// stored, persisted through the Store and found by an offline store over
-// the same Store; FetchedAt survives (:1340-1343).
+// TestCertificateStoreRoundTrip: the production roots are fetched and stored,
+// persisted through the Store and found by an offline store over the same
+// Store; FetchedAt survives (DclCertificateService.ts:1454-1457 at effbe2151).
 func TestCertificateStoreRoundTrip(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
@@ -70,8 +70,8 @@ func TestCertificateStoreRoundTrip(t *testing.T) {
 }
 
 // TestCertificateStoreDailyRefresh: the periodic update runs a day later
-// (Days.one, :345-351) and stores a root added meanwhile; a negative
-// interval schedules none; Close stops it.
+// (Days.one, DclCertificateService.ts:353-359 at effbe2151) and stores a root
+// added meanwhile; a negative interval schedules none; Close stops it.
 func TestCertificateStoreDailyRefresh(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
@@ -109,8 +109,10 @@ func TestCertificateStoreDailyRefresh(t *testing.T) {
 
 // TestCertificateStoreTestNet: test-net roots are fetched with
 // FetchTestCertificates, stored as test, accepted by default then
-// (acceptsTestCertificates :433-435), upgraded when the production ledger
-// lists them too (:1075-1082) and never downgraded (:1334-1338).
+// (acceptsTestCertificates, DclCertificateService.ts:433-435 at effbe2151),
+// upgraded when the production ledger lists them too
+// (DclCertificateService.ts:1183-1200) and never downgraded
+// (DclCertificateService.ts:1448-1452).
 func TestCertificateStoreTestNet(t *testing.T) {
 	t.Parallel()
 	prod := newFakeDCL(t)
@@ -169,9 +171,9 @@ func storeOf(t *testing.T, s *CertificateStore) (copied dcl.Store) {
 	return m
 }
 
-// TestCertificateStoreRejectsBadRoots: a root whose DER carries another
-// key identifier than the ledger states (:505-512), one that is not PEM
-// and one that does not parse are skipped.
+// TestCertificateStoreRejectsBadRoots: a root whose DER carries another key
+// identifier than the ledger states (DclCertificateService.ts:521-528 at
+// effbe2151), one that is not PEM and one that does not parse are skipped.
 func TestCertificateStoreRejectsBadRoots(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
@@ -254,7 +256,8 @@ func TestCertificateStoreCDSigner(t *testing.T) {
 }
 
 // TestCertificateStoreSelfHeal: a stored root that no longer parses is
-// re-fetched once (getCertificateAsDer :442-473).
+// re-fetched once (getCertificateAsDer, DclCertificateService.ts:457-488 at
+// effbe2151).
 func TestCertificateStoreSelfHeal(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
@@ -291,11 +294,12 @@ func TestCertificateStoreSelfHeal(t *testing.T) {
 	s3.Close()
 }
 
-// TestCertificateStoreGitHub: the development-certificate fallback is off
-// by default — GitHub is never asked — and, turned on with
-// FetchTestCertificates, stores the PAAs (but the dcld_mirror_ files)
-// and CD signers of the repository as test certificates (:1177-1323); a
-// rate-limited GitHub skips the rest of the update (:1165-1172).
+// TestCertificateStoreGitHub: the development-certificate fallback is off by
+// default — GitHub is never asked — and, turned on with FetchTestCertificates,
+// stores the PAAs (but the dcld_mirror_ files) and CD signers of the
+// repository as test certificates (DclCertificateService.ts:1287-1437 at
+// effbe2151); a rate-limited GitHub skips the rest of the update
+// (DclCertificateService.ts:1275-1282).
 func TestCertificateStoreGitHub(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)

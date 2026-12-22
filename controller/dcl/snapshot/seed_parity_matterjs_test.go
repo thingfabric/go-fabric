@@ -30,16 +30,16 @@ const (
 	dclCertSvcSeedFFF1  = "6AFD22771F511FECBF1641976710DCDC31A1717E"
 )
 
-// dclCertSvcSeedEntry is makePaaEntry (:17-24) for dir: the key identifier
-// lowercase, kind production.
+// dclCertSvcSeedEntry is makePaaEntry (DclCertificateServiceSeedTest.ts:17-24
+// at effbe2151) for dir: the key identifier lowercase, kind production.
 func dclCertSvcSeedEntry(dir string, der []byte, skid string) (e Entry, file string) {
 	sum := sha256.Sum256(der)
 	file = dir + "/" + skid + ".der"
 	return Entry{File: file, SHA256: hex.EncodeToString(sum[:]), SubjectKeyID: strings.ToLower(skid), Kind: KindProduction}, file
 }
 
-// dclCertSvcSeed is makeSeedSource (:41-43) of PAA and CD signer entries
-// with their files.
+// dclCertSvcSeed is makeSeedSource (DclCertificateServiceSeedTest.ts:41-43 at
+// effbe2151) of PAA and CD signer entries with their files.
 type dclCertSvcSeed struct {
 	builtAt   time.Time
 	paa, cd   []Entry
@@ -159,7 +159,8 @@ func TestDclCertificateServiceSeed(t *testing.T) {
 			t.Fatalf("%d skipped", snap.Skipped())
 		}
 	})
-	// The CD signer entry is the NoVID PAA's DER, as matter.js's (:214-219).
+	// The CD signer entry is the NoVID PAA's DER, as matter.js's
+	// (DclCertificateServiceSeedTest.ts:214-219 at effbe2151).
 	t.Run("aborts paaRoots stream on malformed entry; cdSigners stream unaffected", func(t *testing.T) {
 		t.Parallel()
 		seed := newDclCertSvcSeed()
