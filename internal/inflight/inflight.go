@@ -72,6 +72,11 @@ const (
 	// mutex uncounted would see the subscription it checks timed out by
 	// a clock that moved meanwhile.
 	RegistryReactions = "registry.reactions"
+	// AttributeWrite: one attribute write of a request being applied. The
+	// request's datagram is counted already (UDPDatagrams); this one moves
+	// with every write, so a message of hundreds is seen to go on and holds
+	// the clock past the budget of work that stands still.
+	AttributeWrite = "attribute.write"
 )
 
 // Group is one host's counters. Its methods are safe for concurrent use;

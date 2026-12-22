@@ -420,7 +420,9 @@ var cameraPorts = map[string]portSet{
 				"InvalidTLSEndpoint, as chip answers without a TLS client delegate.",
 				"MutateEndpointReferenceCount counts a transport on its endpoint up",
 				"and down, so that the server does not remove an endpoint in use;",
-				"an error of the count up refuses the command.",
+				"an error of the count up refuses the command. The counts start at 0",
+				"in each process: a server counts its restored transports when it is",
+				"given the endpoints.",
 			},
 			methods: []string{
 				"ProvisionedEndpoint(fabricIndex datatype.FabricIndex, endpointID uint16) (tlsclientmanagement.TLSEndpointStruct, bool)",

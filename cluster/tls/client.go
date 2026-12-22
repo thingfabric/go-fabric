@@ -159,6 +159,11 @@ func NewClientManagement(ctx context.Context, cfg ClientManagementConfig) (*Clie
 	if err := m.rec.validate(m.key); err != nil {
 		return nil, err
 	}
+	// The counts are of this process: whoever uses an endpoint counts itself
+	// again when it starts (Core §14.5.4.2).
+	for i := range m.rec.Endpoints {
+		m.rec.Endpoints[i].ReferenceCount = 0
+	}
 	m.ids.next = m.rec.Next
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		tcldef.CmdProvisionEndpoint: m.provision,
@@ -257,7 +262,9 @@ func (m *ClientManagement) ProvisionedEndpoint(fabricIndex datatype.FabricIndex,
 
 // MutateEndpointReferenceCount implements [tcldef.Host]: delta moves the
 // count, never below 0; past 255 is [ErrReferenceCount]. The node's
-// PushAvStreamTransport servers count their transports with it. Mirrors chip's
+// PushAvStreamTransport servers count their transports with it. The counts
+// start at 0 with the server, so a host's own user of an endpoint counts itself
+// at every start. Mirrors chip's
 // example delegate (tls-client-management-instance.cpp:410-432).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the save and the
@@ -434,9 +441,8 @@ func (m *ClientManagement) find(ctx context.Context, fields any) (any, error) {
 // remove carries out RemoveEndpoint. Mirrors chip HandleRemoveEndpoint
 // (:249-271) and the example delegate's RemoveProvisionedEndpointByID
 // (tls-client-management-instance.cpp:341-362): an unknown endpoint is
-// NOT_FOUND; one in use (a reference count above 0) answers the model's
-// cluster status EndpointInUse, where chip's example delegate answers
-// INVALID_IN_STATE (:352) — owner decision 2026-10-28.
+// NOT_FOUND, one in use (a reference count above 0) INVALID_IN_STATE (:352;
+// Core §14.5.7.5).
 func (m *ClientManagement) remove(ctx context.Context, fields any) (any, error) {
 	req, err := requestOf[tcldef.RemoveEndpointRequest](fields, "TlsClientManagement", "RemoveEndpoint")
 	if err != nil {
@@ -453,7 +459,7 @@ func (m *ClientManagement) remove(ctx context.Context, fields any) (any, error) 
 			err = spec.Errorf(contract.StatusNotFound, "TlsClientManagement: endpoint %d not found", req.EndpointId)
 			return
 		case m.rec.Endpoints[i].ReferenceCount != 0: // :352
-			err = spec.ClusterErrorf(contract.StatusFailure, uint8(tcldef.StatusCodeEndpointInUse), "TlsClientManagement: endpoint %d is in use", req.EndpointId)
+			err = spec.Errorf(contract.StatusInvalidInState, "TlsClientManagement: endpoint %d is in use", req.EndpointId)
 			return
 		}
 		prev := cloneEndpoints(m.rec)

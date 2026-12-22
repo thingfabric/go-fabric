@@ -14,11 +14,13 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/camera"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // countingTLS provisions the endpoints of fabric 1 that count names and
@@ -148,10 +150,12 @@ func TestModificationTheServerCannotKeepIsUndone(t *testing.T) {
 	}
 }
 
-// TestRestoredTransportsAreCounted is the three
-// UpgradeFromUncountedFirmware cases: a count below the restored transports
-// is raised to them, one at or above stays, also at a later start; TLS
-// servers attached later raise it then.
+// TestRestoredTransportsAreCounted: each server adds the transports it was
+// built or restored with, so an endpoint two cameras use counts both; TLS
+// servers attached later are told then, once. chip's three
+// UpgradeFromUncountedFirmware cases raise a stored count instead, which with
+// two servers is the larger number (PushAVStreamTransportLogic.cpp:327-384 at
+// 043d5633).
 func TestRestoredTransportsAreCounted(t *testing.T) {
 	stored := make([]padef.TransportConfigurationStruct, 130)
 	for i := range stored {
@@ -159,11 +163,21 @@ func TestRestoredTransportsAreCounted(t *testing.T) {
 		stored[i] = padef.TransportConfigurationStruct{ConnectionId: uint16(i) + 1, TransportStatus: padef.TransportStatusInactive, TransportOptions: &o, FabricIndex: 1}
 	}
 	stored[0].TransportOptions.TlsEndpointId = 2
-	for name, count := range map[string]int{"uncounted": 0, "partly": 128, "counted": 129} {
-		tls := newCountingTLS(map[uint16]int{1: count, 2: 7})
-		newPush(t, func(c *camera.PushTransportConfig) { c.TLSEndpoints, c.Connections = tls, stored })
-		tls.want(t, name, map[uint16]int{1: 129, 2: 7})
+	two := newCountingTLS(map[uint16]int{1: 0, 2: 0})
+	newPush(t, func(c *camera.PushTransportConfig) { c.TLSEndpoints, c.Connections = two, stored })
+	second, _ := newPush(t, func(c *camera.PushTransportConfig) { c.TLSEndpoints, c.Connections = two, stored[:3] })
+	two.want(t, "two cameras", map[uint16]int{1: 131, 2: 2})
+	restored := specbase.Values{padef.AttrCurrentConnections: spec.List[padef.TransportConfigurationStruct](stored[1:2])}
+	if err := second.RestoreAttributes(context.Background(), restored); err != nil {
+		t.Fatal(err)
 	}
+	two.want(t, "the second restored to one", map[uint16]int{1: 130, 2: 1})
+	second.ReleaseTLS()
+	second.ReleaseTLS()
+	two.want(t, "the second left", map[uint16]int{1: 129, 2: 1})
+	second.AttachTLS(two, fakeCerts{})
+	two.want(t, "the second is back", map[uint16]int{1: 130, 2: 1})
+
 	tls := newCountingTLS(map[uint16]int{1: 0, 2: 0})
 	p, _ := newPush(t, func(c *camera.PushTransportConfig) {
 		c.TLSEndpoints, c.TLSCertificates, c.Connections = nil, nil, stored

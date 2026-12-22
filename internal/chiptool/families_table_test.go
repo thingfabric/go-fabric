@@ -1253,9 +1253,19 @@ var chipFamilies = []family{
 			},
 		},
 	},
-	// SEAR sets no PIXIT: TC_SEAR_*.py at 6170af84 name none; the
-	// vacuum's ServiceArea serves MAPS and PROG (fleet_servicearea.go).
-	{name: "SEAR", deviceType: dtRVC},
+	// The vacuum's ServiceArea serves MAPS and PROG
+	// (fleet_servicearea.go).
+	{
+		name: "SEAR", deviceType: dtRVC,
+		args: map[string][]string{
+			// The daemon's two areas, the case's own CI value too
+			// (TC_SEAR_1_3.py:35 at 043d5633); without it the case returns
+			// after step 7 (:124-126). Its steps 8 to 15 run by
+			// SEAR.S.M codes (:130, :140, :156), which no slice of the
+			// daemon sets yet.
+			"1.3": {"--json-arg", "PIXIT.SEAR.VALID_AREAS:[7, 1234567]"},
+		},
+	},
 	{name: "SMOKECO", deviceType: dtSmokeCOAlarm},
 	{
 		name: "SWTCH", deviceType: dtGenericSwitch,
