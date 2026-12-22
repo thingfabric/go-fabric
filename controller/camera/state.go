@@ -40,6 +40,10 @@ type sensorParams struct {
 // packages/ws-controller/src/camera/CameraStreamManager.ts:436-466 at
 // 0bd06f2.
 type cameraState struct {
+	// reported is the state as the camera reported it, which capabilities
+	// hands on; the fields below are the policies' reading of it.
+	reported avsmState
+
 	features              csdef.Feature
 	privacy               privacyState
 	maxConcurrentEncoders ceiling
@@ -57,6 +61,15 @@ type cameraState struct {
 	microphone            *audioCapabilities
 	twoWayTalkSupport     *csdef.TwoWayTalkSupportTypeEnum
 }
+
+// avsmState is the AVSM state the controller's image holds, and the
+// attributes the camera left out of it.
+type avsmState struct {
+	csdef.State
+	absent []datatype.AttributeID
+}
+
+func (s avsmState) states(id datatype.AttributeID) bool { return !slices.Contains(s.absent, id) }
 
 // codecs is the camera's video codecs in RateDistortionTradeOffPoints
 // order, each once. Mirrors matterjs-server
@@ -104,13 +117,8 @@ func (s *cameraState) stream(ref streamRef) allocatedStream {
 // matterjs-server packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:61-150
 // at 0bd06f2.
 func toCameraState(st csdef.State, absent []datatype.AttributeID, features csdef.Feature) *cameraState {
-	has := func(id datatype.AttributeID) bool { return !slices.Contains(absent, id) }
-	boolOf := func(id datatype.AttributeID, v bool) *bool {
-		if !has(id) {
-			return nil
-		}
-		return &v
-	}
+	reported := avsmState{State: st, absent: absent}
+	has := reported.states
 	ceilingOf := func(id datatype.AttributeID, v float64) ceiling {
 		if !has(id) {
 			return ceiling{}
@@ -118,11 +126,12 @@ func toCameraState(st csdef.State, absent []datatype.AttributeID, features csdef
 		return stated(v)
 	}
 	out := &cameraState{
+		reported: reported,
 		features: features,
 		privacy: privacyState{
-			softRecording:  boolOf(csdef.AttrSoftRecordingPrivacyModeEnabled, st.SoftRecordingPrivacyModeEnabled),
-			softLivestream: boolOf(csdef.AttrSoftLivestreamPrivacyModeEnabled, st.SoftLivestreamPrivacyModeEnabled),
-			hard:           boolOf(csdef.AttrHardPrivacyModeOn, st.HardPrivacyModeOn),
+			softRecording:  statedValue(reported, csdef.AttrSoftRecordingPrivacyModeEnabled, st.SoftRecordingPrivacyModeEnabled),
+			softLivestream: statedValue(reported, csdef.AttrSoftLivestreamPrivacyModeEnabled, st.SoftLivestreamPrivacyModeEnabled),
+			hard:           statedValue(reported, csdef.AttrHardPrivacyModeOn, st.HardPrivacyModeOn),
 		},
 		maxConcurrentEncoders: ceilingOf(csdef.AttrMaxConcurrentEncoders, float64(st.MaxConcurrentEncoders)),
 		maxEncodedPixelRate:   ceilingOf(csdef.AttrMaxEncodedPixelRate, float64(st.MaxEncodedPixelRate)),
@@ -181,10 +190,7 @@ func toCameraState(st csdef.State, absent []datatype.AttributeID, features csdef
 		}
 		out.microphone = caps
 	}
-	if has(csdef.AttrTwoWayTalkSupport) {
-		v := st.TwoWayTalkSupport
-		out.twoWayTalkSupport = &v
-	}
+	out.twoWayTalkSupport = statedValue(reported, csdef.AttrTwoWayTalkSupport, st.TwoWayTalkSupport)
 	return out
 }
 

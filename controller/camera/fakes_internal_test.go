@@ -6,6 +6,7 @@ package camera
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -313,3 +314,77 @@ func cancelled(r *sessionRegistry, s *lifecycle) func(context.Context) (bool, er
 
 // key names a session of the endpoint.
 func (*providerSessions) key(t target, id uint16) sessionKey { return sessionKey{t, id} }
+
+// withReported completes a state a case wrote as the policies read it with
+// the report a camera would have sent for it; a state read from a report
+// has its own.
+func withReported(st *cameraState) *cameraState {
+	if st == nil || !reflect.DeepEqual(st.reported, avsmState{}) {
+		return st
+	}
+	var r avsmState
+	state := func(stated bool, id datatype.AttributeID, set func()) {
+		if !stated {
+			r.absent = append(r.absent, id)
+			return
+		}
+		set()
+	}
+	flag := func(id datatype.AttributeID, v, to *bool) { state(v != nil, id, func() { *to = *v }) }
+	flag(csdef.AttrSoftRecordingPrivacyModeEnabled, st.privacy.softRecording, &r.SoftRecordingPrivacyModeEnabled)
+	flag(csdef.AttrSoftLivestreamPrivacyModeEnabled, st.privacy.softLivestream, &r.SoftLivestreamPrivacyModeEnabled)
+	flag(csdef.AttrHardPrivacyModeOn, st.privacy.hard, &r.HardPrivacyModeOn)
+	state(st.maxConcurrentEncoders.set, csdef.AttrMaxConcurrentEncoders, func() { r.MaxConcurrentEncoders = uint8(st.maxConcurrentEncoders.value) })
+	state(st.maxEncodedPixelRate.set, csdef.AttrMaxEncodedPixelRate, func() { r.MaxEncodedPixelRate = uint32(st.maxEncodedPixelRate.value) })
+	state(st.maxNetworkBandwidth.set, csdef.AttrMaxNetworkBandwidth, func() { r.MaxNetworkBandwidth = uint32(st.maxNetworkBandwidth.value) })
+	state(st.twoWayTalkSupport != nil, csdef.AttrTwoWayTalkSupport, func() { r.TwoWayTalkSupport = *st.twoWayTalkSupport })
+	state(st.minViewport != nil, csdef.AttrMinViewportResolution, func() { r.MinViewportResolution = wireResolution(*st.minViewport) })
+	state(st.sensor != nil, csdef.AttrVideoSensorParams, func() {
+		r.VideoSensorParams = csdef.VideoSensorParamsStruct{SensorWidth: uint16(st.sensor.width), SensorHeight: uint16(st.sensor.height), MaxFps: uint16(st.sensor.maxFPS)}
+		if st.sensor.maxHDRFPS != nil {
+			r.VideoSensorParams.MaxHdrfps = ptr(uint16(*st.sensor.maxHDRFPS))
+		}
+	})
+	state(st.microphone != nil, csdef.AttrMicrophoneCapabilities, func() {
+		r.MicrophoneCapabilities = csdef.AudioCapabilitiesStruct{MaxNumberOfChannels: uint8(st.microphone.maxNumberOfChannels), SupportedCodecs: st.microphone.supportedCodecs}
+		for _, v := range st.microphone.supportedSampleRates {
+			r.MicrophoneCapabilities.SupportedSampleRates = append(r.MicrophoneCapabilities.SupportedSampleRates, uint32(v))
+		}
+		for _, v := range st.microphone.supportedBitDepths {
+			r.MicrophoneCapabilities.SupportedBitDepths = append(r.MicrophoneCapabilities.SupportedBitDepths, uint8(v))
+		}
+	})
+	r.SupportedStreamUsages, r.StreamUsagePriorities = st.supportedStreamUsages, st.streamUsagePriorities
+	for _, p := range st.rateDistortionPoints {
+		r.RateDistortionTradeOffPoints = append(r.RateDistortionTradeOffPoints, csdef.RateDistortionTradeOffPointsStruct{Codec: p.codec, Resolution: wireResolution(p.resolution), MinBitRate: uint32(p.minBitRate)})
+	}
+	for _, s := range st.snapshotCapabilities {
+		r.SnapshotCapabilities = append(r.SnapshotCapabilities, csdef.SnapshotCapabilitiesStruct{
+			Resolution: wireResolution(s.resolution), MaxFrameRate: uint16(s.maxFrameRate), ImageCodec: s.imageCodec,
+			RequiresEncodedPixels: s.requiresEncodedPixels, RequiresHardwareEncoder: ptr(s.requiresHardwareEncoder),
+		})
+	}
+	for _, s := range st.video {
+		r.AllocatedVideoStreams = append(r.AllocatedVideoStreams, csdef.VideoStreamStruct{
+			VideoStreamId: s.videoStreamID, StreamUsage: s.streamUsage, VideoCodec: s.videoCodec, MinFrameRate: uint16(s.minFrameRate), MaxFrameRate: uint16(s.maxFrameRate),
+			MinResolution: wireResolution(s.minResolution), MaxResolution: wireResolution(s.maxResolution), MinBitRate: uint32(s.minBitRate), MaxBitRate: uint32(s.maxBitRate),
+			KeyFrameInterval: uint16(s.keyFrameInterval), ReferenceCount: uint8(s.referenceCount), WatermarkEnabled: wireFlag(s.overlays.watermark), OsdEnabled: wireFlag(s.overlays.osd),
+		})
+	}
+	for _, s := range st.audio {
+		r.AllocatedAudioStreams = append(r.AllocatedAudioStreams, csdef.AudioStreamStruct{
+			AudioStreamId: s.audioStreamID, StreamUsage: s.streamUsage, AudioCodec: s.audioCodec, ChannelCount: uint8(s.channelCount),
+			SampleRate: uint32(s.sampleRate), BitRate: uint32(s.bitRate), BitDepth: uint8(s.bitDepth), ReferenceCount: uint8(s.referenceCount),
+		})
+	}
+	for _, s := range st.snapshot {
+		r.AllocatedSnapshotStreams = append(r.AllocatedSnapshotStreams, csdef.SnapshotStreamStruct{
+			SnapshotStreamId: s.snapshotStreamID, ImageCodec: s.imageCodec, FrameRate: uint16(s.frameRate), MinResolution: wireResolution(s.minResolution), MaxResolution: wireResolution(s.maxResolution),
+			Quality: uint8(s.quality), ReferenceCount: uint8(s.referenceCount), EncodedPixels: s.encodedPixels, HardwareEncoder: s.hardwareEncoder,
+			WatermarkEnabled: wireFlag(s.overlays.watermark), OsdEnabled: wireFlag(s.overlays.osd),
+		})
+	}
+	out := *st
+	out.reported = r
+	return &out
+}

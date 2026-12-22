@@ -132,7 +132,7 @@ func (f *fakeIO) commands() []string {
 func (f *fakeIO) readCameraState(context.Context, target) (*cameraState, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.state, nil
+	return withReported(f.state), nil
 }
 
 func (f *fakeIO) missingCameraClusters(context.Context, target) []datatype.ClusterID {
