@@ -39,7 +39,8 @@ func (s State) Since(before State) []datatype.AttributeID {
 }
 
 // Equal reports two values that read the same: equal in depth, a nil list as
-// an empty one.
+// an empty one. A nullable list, whose null and empty read differently, is
+// therefore given as its spec.Nullable or behind a pointer, never bare.
 func Equal(a, b any) bool {
 	if reflect.DeepEqual(a, b) {
 		return true

@@ -755,11 +755,8 @@ func TestManager_OpenFromPase_MultipleSessionsActive(t *testing.T) {
 	}
 }
 
-// TestCloseStaleEntries_WithNilFabric verifies that a teardown
-// does not panic when the slice contains a nil element.
-// This exercises the nil-guard in Manager.teardown.
-// We use CloseFabric with an empty manager to exercise the code path
-// indirectly — the internal slice may be nil or empty.
+// TestCloseStaleEntries_WithNilFabric verifies that closing a fabric without
+// sessions tears down nothing and does not panic.
 func TestCloseStaleEntries_WithNilFabric(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()
