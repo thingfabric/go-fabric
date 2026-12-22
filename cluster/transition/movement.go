@@ -77,9 +77,9 @@ func newMovement(t Transition, prop Property, current float64, now time.Time) *m
 	return m
 }
 
-// advance moves the value to now and reports whether it reached the end.
-// Less than half a millisecond of change left counts as the end (matter.js
-// step, reachTolerance).
+// advance moves the value to now and reports whether it reached the end. A
+// remainder the rate covers in under half a millisecond is taken for the
+// rounding of the steps (matter.js step, reachTolerance).
 func (m *movement) advance(now time.Time) (done bool) {
 	change := m.perMs * m.millisSince(now)
 	m.steppedAt = now

@@ -299,7 +299,7 @@ func FromMeasurementClass(class contract.MeasurementClass, src any, mc contract.
 // [generic.ElectricalGroup] supplies; without it those three attributes read
 // as null, which is what a single-parameter source can honestly report.
 type ElectricalPowerServer struct {
-	readOnly
+	*readOnly
 	src contract.FloatMeasurementSource
 	// readings is nil for a single-parameter source; when set it answers
 	// Voltage / ActiveCurrent / Frequency as well.
@@ -476,7 +476,7 @@ func (s *ElectricalPowerServer) optional(ctx context.Context, read func(contract
 // onto Matter ElectricalEnergyMeasurement. Model unit: Wh; wire unit:
 // int64 in milliwatt-hours per Matter §2.12.5.2.
 type ElectricalEnergyServer struct {
-	readOnly
+	*readOnly
 	src contract.FloatMeasurementSource
 }
 
@@ -589,7 +589,7 @@ func whToMilliWattHours(wh float64) int64 {
 // path dirty twice. The Electrical* servers differ because they ride on
 // a host endpoint whose notifier is a different source entirely.
 type AirQualityServer struct {
-	readOnly
+	*readOnly
 	src contract.FloatMeasurementSource
 	// class names the pollutant, whose grading scale ([airQualityBands])
 	// is in the source's own unit; a class with no guideline reports
@@ -675,7 +675,7 @@ func (s *AirQualityServer) level(ctx context.Context) uint8 {
 // the peak and average readings with their windows, each from the
 // source's [contract.ConcentrationReadings].
 type concentrationServer struct {
-	readOnly
+	*readOnly
 	src  contract.FloatMeasurementSource
 	unit uint8 // MeasurementUnit enum (PPM = 0, µg/m³ = 4)
 	sel  contract.ConcentrationSelection
@@ -858,7 +858,7 @@ func NewPM10Concentration(cfg ConcentrationConfig) (*PM10ConcentrationServer, er
 // (packages/node/src/behaviors/power-source/PowerSourceServer.ts:40-46,
 // :57-61 at effbe2151).
 type PowerSourceServer struct {
-	readOnly
+	*readOnly
 	supply PowerSupply
 	// replaceability is the battery's ([PowerSourceConfig.Replaceability]);
 	// the zero value is user-replaceable.
@@ -892,7 +892,7 @@ type PowerSourceConfig struct {
 type PowerSupply interface {
 	// surface is what the cluster serves for the supply; [ErrNoSource]
 	// where it lacks the source it reads.
-	surface() (readOnly, error)
+	surface() (*readOnly, error)
 	// description is the Description matter.js gives a power source that
 	// states none (packages/node/src/behaviors/power-source/
 	// PowerSourceServer.ts:40-46 at effbe2151).
@@ -927,9 +927,9 @@ type WiredSupply struct {
 	Current contract.WiredCurrent
 }
 
-func (b BatteryChargeLevel) surface() (readOnly, error) {
+func (b BatteryChargeLevel) surface() (*readOnly, error) {
 	if b.Source == nil {
-		return readOnly{}, ErrNoSource
+		return nil, ErrNoSource
 	}
 	return readOnlyServer(powerSourceInst, attrPwrBatChargeLevel, attrPwrBatReplacementNeeded), nil
 }
@@ -942,9 +942,9 @@ func (b BatteryChargeLevel) read(ctx context.Context, attrID datatype.AttributeI
 	return batteryLow(attrID, low && observed)
 }
 
-func (b BatteryPercentRemaining) surface() (readOnly, error) {
+func (b BatteryPercentRemaining) surface() (*readOnly, error) {
 	if b.Source == nil {
-		return readOnly{}, ErrNoSource
+		return nil, ErrNoSource
 	}
 	return readOnlyServer(powerSourceFloatInst, attrPwrBatChargeLevel, attrPwrBatReplacementNeeded, attrPwrBatPercentRemaining), nil
 }
@@ -963,9 +963,9 @@ func (b BatteryPercentRemaining) read(ctx context.Context, attrID datatype.Attri
 }
 
 // surface of a mains-powered device is constant: nothing moves.
-func (WiredSupply) surface() (readOnly, error) { return readOnlyServer(powerSourceWiredInst), nil }
-func (WiredSupply) description() string        { return "Mains power" }
-func (WiredSupply) notifier() any              { return nil }
+func (WiredSupply) surface() (*readOnly, error) { return readOnlyServer(powerSourceWiredInst), nil }
+func (WiredSupply) description() string         { return "Mains power" }
+func (WiredSupply) notifier() any               { return nil }
 
 func (w WiredSupply) read(_ context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != attrPwrWiredCurrentType {
@@ -1093,7 +1093,7 @@ const powerTopologyFeatureNode = uint32(ptdef.FeatureNodeTopology)
 // reads the mandatory set during pairing.
 //
 // The cluster is stateless under NODE: nothing in it changes.
-type PowerTopologyServer struct{ readOnly }
+type PowerTopologyServer struct{ *readOnly }
 
 // PowerTopologyConfig carries the construction parameters of
 // [NewPowerTopology]; the server serves the NODE topology and takes

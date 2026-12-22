@@ -1889,13 +1889,6 @@
   ],
   "cluster/transition/transition.go": [
    {
-    "hash": "41c5d1bae20d0ff3",
-    "words": 12,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/Transitions.ts",
-    "windows": "7fd4ea132146b9b6b32f1797"
-   },
-   {
     "hash": "0b17351284c58884",
     "words": 13,
     "source": "matter.js",
@@ -12687,13 +12680,6 @@
     "source": "matter.js",
     "file": "packages/node/src/behavior/Transitions.ts",
     "windows": "7fa327248a04c6a7"
-   },
-   {
-    "hash": "2af7fdb4c2b76f1d",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/Transitions.ts",
-    "windows": "2af7fdb4"
    }
   ],
   "contract/matter.go": [

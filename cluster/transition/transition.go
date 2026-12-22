@@ -26,9 +26,9 @@
 //     and accounts for that interval (prevStepAt is the start); the timer
 //     is re-armed per step and comes earlier where a transition reaches its
 //     end before the next interval, so the last step lands at the end of
-//     the transition time (#scheduleStep, #nextStepDelay); less than half a
-//     millisecond of change left counts as the target (step,
-//     reachTolerance);
+//     the transition time (#scheduleStep, #nextStepDelay); a remainder
+//     the rate covers in under half a millisecond is taken for rounding
+//     (step, reachTolerance);
 //   - a cyclic property (hue) wraps round a range that includes both
 //     bounds — one above Max is Min — and ends once the distance its
 //     direction implies has been covered; without a target it moves until

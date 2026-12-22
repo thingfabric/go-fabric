@@ -31,8 +31,8 @@ type readOnly struct {
 // readOnlyServer is the common part over elements; of moving, the
 // attributes a change of the source changes, those elements serves are
 // reported.
-func readOnlyServer(elements *specserver.Elements, moving ...datatype.AttributeID) readOnly {
-	r := readOnly{elements: elements}
+func readOnlyServer(elements *specserver.Elements, moving ...datatype.AttributeID) *readOnly {
+	r := &readOnly{elements: elements}
 	for _, id := range moving {
 		if elements.Serves(id) {
 			r.moving = append(r.moving, id)
@@ -73,7 +73,7 @@ func (r *readOnly) MatterDescribe() contract.ClusterDescription {
 // bridged endpoint, and the bridge advances it when the source notifies
 // (OnMatterValueChanged).
 type scalarServer struct {
-	readOnly
+	*readOnly
 	src contract.FloatMeasurementSource
 	scale
 }
