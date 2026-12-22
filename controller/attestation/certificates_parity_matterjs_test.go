@@ -78,11 +78,12 @@ func TestCertificatesFallbackVendorIDProductID(t *testing.T) {
 }
 
 // TestCertificatesParseMatterFallbackVidPid is the describe
-// "parseMatterFallbackVidPid" (CertificatesTest.ts:357); the vectors
+// "parseMatterFallbackVidPid" (CertificatesTest.ts:357). The vectors
 // matter.js lists are those of connectedhomeip's
-// src/crypto/tests/TestChipCryptoPAL.cpp:3465-3485 and, for the one with the
+// src/crypto/tests/TestChipCryptoPAL.cpp:3466-3486 and, for the one with the
 // product id first, credentials/development/commissioner_dut/
-// struct_dac_vidpid_fallback_encoding_02 at 043d5633.
+// struct_dac_vidpid_fallback_encoding_02 at 043d5633; the four malformed ones
+// are matter.js's shortened forms (CertificatesTest.ts:406-409) of :3476-3479.
 func TestCertificatesParseMatterFallbackVidPid(t *testing.T) {
 	t.Run("returns undefined when the prefix is absent", func(t *testing.T) {
 		if id, err := fallbackID("Matter Test Cert", "Mvid:"); id != nil || err != nil {

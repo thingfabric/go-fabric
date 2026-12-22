@@ -32,8 +32,9 @@ import (
 // Source: the test certificates and keys of both PAAs are a port of matter.js
 // packages/protocol/src/certificate/ChipPAAuthorities.ts, the bytes
 // unchanged. Their origin is connectedhomeip
-// src/credentials/tests/CHIPAttCert_test_vectors.h, which that file names; the
-// certificates are credentials/test/attestation/Chip-Test-PAA-FFF1-Cert.pem and
+// src/credentials/tests/CHIPAttCert_test_vectors.cpp (matter.js names the
+// header beside it, which only declares them); the certificates are
+// credentials/test/attestation/Chip-Test-PAA-FFF1-Cert.pem and
 // Chip-Test-PAA-NoVID-Cert.pem (at 043d5633).
 //
 // Subject:  CN="Matter Test PAA", VendorID=0xFFF1

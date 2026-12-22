@@ -25,7 +25,7 @@ func mustHex(t *testing.T, s string) []byte {
 // packages/nodejs/test/crypto/NodeJsCryptoTest.ts:164-172 at effbe2151
 // ("validate group key derivation"): createHkdfKey(ikm, salt, "GroupKey v1.0") with the
 // default 16-byte length. connectedhomeip publishes the vector in
-// src/crypto/tests/TestChipCryptoPAL.cpp:3756-3760 at 043d5633.
+// src/crypto/tests/TestChipCryptoPAL.cpp:3756-3761 at 043d5633.
 //
 // It is the gold standard's own fixture, so it pins all four inputs at once
 // — hash, ikm, salt and info — rather than restating what this package's

@@ -3,7 +3,8 @@
 go-fabric is licensed under the Apache License 2.0 (see [`LICENSE`](./LICENSE)
 and [`NOTICE`](./NOTICE); `v0.4.0` and earlier were MIT). On the Matter side it
 follows `matter.js` as its reference implementation, and it depends on a
-small set of Go modules. No matter.js source file is in this tree. The parts
+small set of Go modules. Of matter.js's files the tree holds eleven test
+fixtures, in `thread/otbr/otbrtest/fixtures.go`, and no other. The parts
 derived from matter.js, from connectedhomeip, from matterjs-server and from
 zigbee-herdsman-converters are listed under their headings below; the Go files
 that mirror or port one of them cite the upstream file and function in a
@@ -60,7 +61,8 @@ matter.js is the reference implementation this module follows
 - License: Apache License 2.0 — see [`licenses/Apache-2.0.txt`](./licenses/Apache-2.0.txt).
 - Upstream `NOTICE`, reproduced verbatim as required by its own final line:
   [`licenses/NOTICE-matter.js.txt`](./licenses/NOTICE-matter.js.txt).
-- No matter.js source file is reproduced. What does ship inside every binary
+- No other file of matter.js is reproduced than the eleven test fixtures
+  named below this list. What does ship inside every binary
   built from this module is the parity schema snapshot — the matter.js
   element model extracted at the pinned commit — embedded from
   `parity/schema.json` (3,893,995 bytes) by the `//go:embed` in
@@ -89,6 +91,7 @@ matter.js leaves a behaviour open. Derived from it:
   | | `examples/energy-management/device-energy-management/src/DeviceEnergyManagementDelegateImpl.cpp` | 2023-2024 |
   | `cluster/energy/evse.go` | `src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp` | 2023 |
   | | `src/app/clusters/energy-evse-server/Constants.h` | 2026 |
+  | | `examples/evse-app/evse-common/include/EvseTargetsConfig.h` | 2025 |
   | | `examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp` | 2023-2024 |
   | | `examples/evse-app/evse-common/src/EnergyEvseTargetsStore.cpp` | 2024 |
   | `cluster/core/diagnostic_logs.go` | `src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp` | 2025 |
@@ -135,12 +138,13 @@ tests, each of which names the file; they reach no build of a consumer:
 | `src/protocols/secure_channel/tests/TestCASESession.cpp` | 2021 | `secure/sigma` |
 | `src/crypto/tests/TestChipCryptoPAL.cpp` | 2020-2023 | `secure/sigma`, `groups`, `bridge`, `controller`, `controller/attestation`, `mdns`, `notes/parity/matter` |
 | `src/transport/tests/TestCryptoContext.cpp` | 2022 | `secure/channel` |
-| `src/controller/java/tests/matter/tlv/TlvReadWriteTest.kt` | 2023 | `tlv`, `conformance` |
+| `src/transport/tests/TestSessionManagerDispatch.cpp` | 2020-2021 | `secure/channel`, `transport/message`, `groups` |
+| `src/controller/java/tests/matter/tlv/TlvReadWriteTest.kt` | 2023; also "Copyright (c) 2019-2023 Google LLC." | `tlv`, `conformance` |
 | `credentials/test/attestation`, `credentials/test/certification-declaration`, `credentials/development/cd-certs` | none stated | `controller/attestation`, `controller/dcl`, `controller/dcl/snapshot` |
 
 `secure/attestation/testpaa.go` holds connectedhomeip's test attestation
 material, unchanged: the keys and certificates of the two test PAAs
-(`src/credentials/tests/CHIPAttCert_test_vectors.h`, "Copyright (c) 2021-2023
+(`src/credentials/tests/CHIPAttCert_test_vectors.cpp`, "Copyright (c) 2021-2023
 Project CHIP Authors", taken over through matter.js) and the key and subject
 key identifier of the test Certification Declaration signer
 (`credentials/test/certification-declaration/Chip-Test-CD-Signing-Key.pem` and

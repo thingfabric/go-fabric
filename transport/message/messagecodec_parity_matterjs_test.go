@@ -5,7 +5,9 @@ package message
 
 // A port of matter.js packages/protocol/test/codec/MessageCodecTest.ts at
 // 862ad75f: the fixed decode/encode vectors, the privacy-enhanced header and
-// the refusal to encode extensions.
+// the refusal to encode extensions. The privacy-enhanced packet is
+// connectedhomeip's, src/transport/tests/TestSessionManagerDispatch.cpp:314-318
+// at 043d5633.
 //
 // matter.js decodes in two steps (decodePacket → decodePayload); the Go
 // surface is UnmarshalHeader + UnmarshalProtocolHeader, and encodes through
