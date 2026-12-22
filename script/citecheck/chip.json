@@ -10,7 +10,7 @@
     },
     {
       "file": "cluster/jointfabric/datastore_ops.go",
-      "line": 1066,
+      "line": 1067,
       "citation": "StatusCode.cpp:41-62",
       "kind": "ambiguous",
       "candidates": 2

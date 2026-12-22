@@ -40,8 +40,8 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 | … checked at another matter.js commit | 1 |
 | … with a hard error at the commit it was checked at | 2 |
 | A bare line part after a .ts citation or after no file (read by paragraph, below) | 3463 |
-| A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 2911 |
-| … naming a commit that is no matter.js commit | 1485 |
+| A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 2913 |
+| … naming a commit that is no matter.js commit | 1487 |
 | … at a commit other than the harness commit `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT) | 104 |
 
 | chip commit | chip citations |
@@ -57,12 +57,12 @@ Read by paragraph: each means the file named last before it, at its sentence's c
 
 | Metric | Count |
 |---|---|
-| Bare line parts in Go files that cite a source | 9972 |
+| Bare line parts in Go files that cite a source | 9970 |
 | … after a file of another language or tree (not checked) | 94 |
-| … no file named before it in the paragraph | 4678 |
+| … no file named before it in the paragraph | 4675 |
 | … file not found or ambiguous | 22 |
 | … beyond the end of the file | 77 |
-| **Bare line parts that cite nothing a reader can open** | 4777 |
+| **Bare line parts that cite nothing a reader can open** | 4774 |
 
 ## connectedhomeip citations at the harness commit
 
@@ -73,8 +73,8 @@ Resolved in `CHIP_ROOT` at `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT); hard er
 | Bound by the file, dropped: no file of the tree, nor named in a chip sentence of the Go file, at no chip commit of the Go file | 48 |
 | Named in a chip sentence, dropped: a file of this repository, none of the tree | 18 |
 | Not checked: naming another chip commit | 104 |
-| Checked at the harness commit | 2807 |
-| … resolved: exact path | 960 |
+| Checked at the harness commit | 2809 |
+| … resolved: exact path | 962 |
 | … resolved: unique suffix | 89 |
 | … resolved: unique basename | 1512 |
 | … resolved: a name the Go file or its package defines | 135 |

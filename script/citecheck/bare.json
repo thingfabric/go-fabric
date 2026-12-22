@@ -170,7 +170,7 @@
   {"file":"cluster/jointfabric/commissionee.go","noFile":29},
   {"file":"cluster/jointfabric/datastore.go","noFile":6},
   {"file":"cluster/jointfabric/datastore_commands.go","noFile":22},
-  {"file":"cluster/jointfabric/datastore_ops.go","noFile":37},
+  {"file":"cluster/jointfabric/datastore_ops.go","noFile":34},
   {"file":"cluster/jointfabric/datastore_rules_test.go","noFile":4},
   {"file":"cluster/jointfabric/icac.go","noFile":4},
   {"file":"cluster/levelcontrol/held.go","noFile":2},

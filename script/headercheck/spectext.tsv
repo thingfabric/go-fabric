@@ -1629,7 +1629,7 @@ cluster/jointfabric/datastore_commands.go	6e4e3dd55242	0
 cluster/jointfabric/datastore_endpoint_sync_test.go	744141cae5cb	0
 cluster/jointfabric/datastore_entries.go	6df4d34d23a5	0
 cluster/jointfabric/datastore_hostcall_test.go	c0440b7ce1da	0
-cluster/jointfabric/datastore_ops.go	0f91dda9609b	0
+cluster/jointfabric/datastore_ops.go	0ac9c45bea34	0
 cluster/jointfabric/datastore_queue.go	5a0b9617ea61	0
 cluster/jointfabric/datastore_refresh.go	b7683a14acf0	0
 cluster/jointfabric/datastore_refresh_push_test.go	a63773809904	0
@@ -3531,7 +3531,7 @@ device/held.go	c706f8cbdf51	0
 device/held_test.go	62a5b59b09a4	0
 device/held_write_veto_kit_test.go	3caae66aee02	0
 device/helpers_test.go	2d2e633f79c4	0
-device/host_methods_test.go	3d695f5c52ee	0
+device/host_methods_test.go	5a637fcfa76c	0
 device/host_options_test.go	2bb99f9eaee4	0
 device/hostserver_gen.go	8f869401bcdb	0
 device/hostserver_test.go	3a4449910397	0
@@ -3786,7 +3786,7 @@ docs/matterjs-comparison.md	1366a3be31d1	0
 docs/reference/device-types.md	2184c5041a35	0
 docs/reference/glossary.md	a30462c79e6b	1
 docs/reference/provenance.md	0375a911d259	0
-docs/reference/software-map.md	a36495d9337b	0
+docs/reference/software-map.md	d44275f46571	0
 docs/reference/spec-levels.md	b83a68ec2331	0
 docs/requirements.in	d1edf0e42661	0
 docs/roadmap.md	55b479eee0ec	0
