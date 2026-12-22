@@ -103,7 +103,7 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 
 ```mermaid
 flowchart TD
-  L8["support (63)"]
+  L8["support (64)"]
   L7["facade (3)"]
   L6["roles (24)"]
   L5["endpoints (6)"]
@@ -150,7 +150,7 @@ flowchart TD
 
 ### support
 
-63 packages.
+64 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -195,6 +195,7 @@ flowchart TD
 | `script/fabricscopecheck` | Package fabricscopecheck guards two rules of fabric-scoped data: the removal of a fabric's state, and its scoping on a read. |
 | `script/headercheck` | Package main keeps the copyright line of the module's files: the module's own, followed by the projects the file has portions of (matter.js, connectedhomeip, matterjs-server). |
 | `script/headercheck/fileheader` | Package fileheader states the two lines every source file of the module opens with, and decides from what a file says which copyright line it carries: the module's own, or the module's own followed by the projects the file has portions of. |
+| `script/headercheck/structure` | Package structure measures how much of the structure of a source file a Go file has: which of its functions it holds. |
 | `script/levelgen` | Command levelgen generates the specification-level table (concept v11 §C.5, brief S3 part 2) from parity/levels/\*.json: schema/levels\_gen.go, then the generated block of docs/reference/spec-levels.md. |
 | `script/levelgen/leveltable` | Package leveltable reads the specification level files (parity/levels/&lt;level&gt;.json, extracted from matter.js's release tags by script/extract-levels-from-matter-js.ts) and renders what is generated from them: schema/levels\_gen.go and the generated block of docs/reference/spec-levels.md (concept v11 §C.5, brief S3 part 2). |
 | `script/loggercheck` | Package loggercheck guards the passing half of ADR 0026 principle 9: a component that holds a logger hands it to what it builds. |

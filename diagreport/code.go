@@ -196,7 +196,7 @@ var catalogue = map[Code]entry{
 		[]StepHint{hintWindowOpen},
 	},
 	CodePasscodeMismatch: {
-		ResponsibilityUser, "", "The setup code does not match the device.",
+		ResponsibilityUser, "", "The device refused the setup code: it is another device's, or was mistyped.",
 		[]StepHint{hintRescanCode, hintRightDevice},
 	},
 	CodeDeviceBusy: {

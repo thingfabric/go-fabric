@@ -10,3 +10,9 @@ This module is the ESPHome Bluetooth proxy platform layer of go-fabric
 requires. The attribution of the Go modules this module adds and of
 aioesphomeapi, whose wire protocol code it follows, is in
 THIRD-PARTY-NOTICES.md.
+
+Portions of gatt.go are derived from matter.js
+(https://github.com/matter-js/matter.js),
+packages/nodejs-ble/src/NobleBleChannel.ts: Copyright 2022-2026 Matter.js
+Authors, licensed under the Apache License 2.0, whose NOTICE is reproduced in
+licenses/NOTICE-matter.js.txt.

@@ -33,7 +33,13 @@ the snapshot carries each cluster's `attributeOrder` and the
 report follows (`im.CompareAttributeIDs`): a lift reads that part of the
 snapshot's diff as it reads the model's, a moved order being a change on
 the wire, and the extractor stops when a cluster's order would depend on a
-feature selection the snapshot does not carry. Owner's work (Fable
+feature selection the snapshot does not carry. A third step holds for every
+pin, connectedhomeip's harness commit and matterjs-server's included: `make
+header-check` at the new pin, `make header-report`, the diff of
+`overlap.json`, `parallel.tsv`, `notices.tsv` and `plants.tsv` read, every
+declared file and every row of `compared.tsv` and `reads.tsv` whose source
+file moved read again, and the result recorded in the lift's section
+(`docs/reference/provenance.md` §At a pin lift). Owner's work (Fable
 row); the reading map behind each section is a Sonnet `read-*.md` under
 `notes/reference/`, verified line by line before anything landed here.
 

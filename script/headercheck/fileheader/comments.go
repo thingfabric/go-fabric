@@ -196,20 +196,28 @@ type lineReader struct {
 	blocks []Block
 	// strings are the texts of the string literals ([Literals]).
 	strings []Block
+	// between is the code since the last of them.
+	between []byte
 	// trailing is set while the lines are comments after code.
 	trailing bool
 }
 
-func lineComments(name, src string) ([]Block, error) {
+func newLineReader(name string) lineReader {
 	r := lineReader{marker: leader(name)}
-	switch {
-	case r.marker == "":
-		return nil, fmt.Errorf("the comments of %s are of no known form", path.Base(name))
-	case r.marker == "//", r.marker == "--":
+	switch r.marker {
+	case "//", "--":
 		r.open, r.closing = "/*", "*/"
 		r.regexps = scripts[path.Ext(name)]
-	case path.Ext(name) == ".py":
-		r.python = true
+	default:
+		r.python = path.Ext(name) == ".py"
+	}
+	return r
+}
+
+func lineComments(name, src string) ([]Block, error) {
+	r := newLineReader(name)
+	if r.marker == "" {
+		return nil, fmt.Errorf("the comments of %s are of no known form", path.Base(name))
 	}
 	for i, l := range strings.Split(src, "\n") {
 		r.line(i+1, strings.TrimSpace(l))
@@ -303,21 +311,36 @@ func (r *lineReader) code(at int, t string) {
 			end := strings.IndexByte(rest[1:], '`')
 			if end < 0 {
 				r.until, r.literal, r.first = "`", true, at
-				r.strings = append(r.strings, Block{Line: at, End: at, Text: rest[1:]})
+				r.text(at, rest[1:])
 				return
 			}
-			r.strings = append(r.strings, Block{Line: at, End: at, Text: rest[1 : end+1]})
+			r.text(at, rest[1:end+1])
 			i += end + 2
 		case rest[0] == '"' || rest[0] == '\'':
 			end := stringEnd(rest)
-			if end > 2 {
-				r.strings = append(r.strings, Block{Line: at, End: at, Text: rest[1 : end-1]})
+			if end > 1 {
+				r.text(at, rest[1:end-1])
 			}
 			i += end
 		default:
+			if t[i] != ' ' && t[i] != '\t' {
+				r.between = append(r.between, t[i])
+			}
 			i++
 		}
 	}
+}
+
+// text adds a string literal; one joined to the last with "+", or that C and
+// Python join as it follows it, goes on with that.
+func (r *lineReader) text(at int, s string) {
+	if n := len(r.strings); n > 0 && (len(r.between) == 0 || string(r.between) == "+") {
+		r.strings[n-1].Text += s
+		r.strings[n-1].End = at
+	} else {
+		r.strings = append(r.strings, Block{Line: at, End: at, Text: s})
+	}
+	r.between = r.between[:0]
 }
 
 // stringEnd is the length of the string literal rest begins with; one that

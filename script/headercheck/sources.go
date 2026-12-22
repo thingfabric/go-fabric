@@ -117,6 +117,15 @@ func (t *sourceTree) read(f func(name, text string)) (unread int, err error) {
 	return unread, cmd.Wait()
 }
 
+// resolve is the commit rev names in the clone.
+func (t *sourceTree) resolve(rev string) (string, error) {
+	out, err := exec.Command("git", "-C", t.dir, "rev-parse", "--verify", "-q", rev+"^{commit}").Output() //nolint:gosec,noctx // G204: plumbing on the clone the caller names
+	if err != nil {
+		return "", fmt.Errorf("%w: %s has no commit %s: %w", errEnv, t.dir, rev, err)
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
 // blob is one file of the tree.
 func (t *sourceTree) blob(name string) (string, error) {
 	out, err := exec.Command("git", "-C", t.dir, "cat-file", "blob", t.commit+":"+name).Output() //nolint:gosec,noctx // G204: plumbing on the clone the caller names

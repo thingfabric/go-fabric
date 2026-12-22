@@ -24,7 +24,7 @@ import (
 
 // The Level and TimeSync rules, by meaning a port of connectedhomeip
 // src/app/clusters/valve-configuration-and-control-server/tests/TestValveConfigurationAndControlCluster.cpp
-// at 6170af84 — the server is ahead of matter.js, whose
+// at 6170af84. The server is ahead of matter.js, whose
 // ValveConfigurationAndControlServer.ts:14 is the empty subclass
 // (notes/parity/by_design.md BD-chip-Valve-RulesInServer).
 

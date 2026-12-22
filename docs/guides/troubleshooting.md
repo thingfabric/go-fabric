@@ -167,7 +167,7 @@ The device is not in pairing mode.
 
 ### `passcode-mismatch` {#passcode-mismatch}
 
-The setup code does not match the device.
+The device refused the setup code: it is another device's, or was mistyped.
 
 - Constant: `CodePasscodeMismatch` ([`diagreport/code.go`](../../diagreport/code.go))
 - Reported in: [`pairing`](#kind-pairing) (diagnosis)

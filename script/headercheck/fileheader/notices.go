@@ -140,7 +140,7 @@ func ParseNotices(text string) (Notices, error) {
 		if len(cols) != 3 || cols[1] == "" || cols[2] == "" {
 			return out, fmt.Errorf("%s:%d: want source, file and notices, separated by tabs", NoticesFile, i+1)
 		}
-		src, ok := parseSource(cols[0])
+		src, ok := ParseSource(cols[0])
 		if !ok {
 			return out, fmt.Errorf("%s:%d: %q is no source", NoticesFile, i+1, cols[0])
 		}
@@ -259,13 +259,75 @@ func (c CHIPSources) Files() []string {
 	return slices.Compact(out)
 }
 
+// NoticesPage is the page that lists the production files with portions of
+// connectedhomeip, between these two lines.
+const (
+	NoticesPage = "THIRD-PARTY-NOTICES.md"
+	tableBegin  = "<!-- files with portions of connectedhomeip: written by `make headers` -->"
+	tableEnd    = "<!-- end of the files with portions of connectedhomeip -->"
+)
+
+// chipTable are the rows of the page: each production file, the source files
+// it has portions of and their copyright notices.
+func (t *Tree) chipTable() (string, error) {
+	var b strings.Builder
+	b.WriteString("| File | Source | Copyright |\n| --- | --- | --- |\n")
+	for _, name := range t.chip.paths() {
+		if isTest(name) {
+			continue
+		}
+		shown := "`" + name + "`"
+		for _, file := range slices.Sorted(slices.Values(t.chip[name])) {
+			notices, err := t.notices.ofCHIP([]string{file})
+			if err != nil {
+				return "", err
+			}
+			texts := make([]string, len(notices))
+			for i, n := range notices {
+				texts[i] = n.String()
+			}
+			fmt.Fprintf(&b, "| %s | `%s` | %s |\n", shown, file, cmp.Or(strings.Join(texts, "; "), "none in its header"))
+			shown = ""
+		}
+	}
+	return b.String(), nil
+}
+
+// SetTable sets the table of page and reports a change.
+func (t *Tree) SetTable(page string) (set string, changed bool, err error) {
+	before, rest, ok := strings.Cut(page, tableBegin+"\n")
+	_, after, closed := strings.Cut(rest, tableEnd)
+	if !ok || !closed {
+		return page, false, fmt.Errorf("%s has no lines %q and %q", NoticesPage, tableBegin, tableEnd)
+	}
+	table, err := t.chipTable()
+	if err != nil {
+		return page, false, err
+	}
+	set = before + tableBegin + "\n\n" + table + "\n" + tableEnd + after
+	return set, set != page, nil
+}
+
 // ReadCHIPSources reads the list of the module at root.
 func ReadCHIPSources(root string) (CHIPSources, error) {
 	raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(CHIPFile))) //nolint:gosec // G304: a file of the checkout
 	if err != nil {
 		return nil, err
 	}
-	return ParseCHIPSources(string(raw))
+	out, err := ParseCHIPSources(string(raw))
+	if err != nil {
+		return nil, err
+	}
+	compared, err := ReadCompared(root)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range compared.Rows {
+		if r.Source == CHIP && r.Class == ClassPortion && !slices.Contains(out[r.Path], r.File) {
+			out[r.Path] = append(out[r.Path], r.File)
+		}
+	}
+	return out, nil
 }
 
 // ParseCHIPSources reads rows of path and source files; the two are

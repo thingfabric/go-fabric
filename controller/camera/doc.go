@@ -7,7 +7,7 @@
 // matterjs-server's stream management at 0bd06f2
 // (github.com/matter-js/matterjs-server,
 // packages/ws-controller/src/camera/), whose behaviour this package
-// mirrors; matter.js itself models only the WebRTC requestor of a camera
+// mirrors. matter.js itself models only the WebRTC requestor of a camera
 // controller, so this package is ahead of matter.js.
 //
 // The policies are pure functions over small types:

@@ -365,6 +365,11 @@ header-check: no-untracked-go ## fail when a file has comment text of a source i
 	$$bin -overlap -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT); rc=$$?; rm -rf $$(dirname $$bin); exit $$rc
 	$(GO) test -count=1 -run 'Headercheck' ./script/headercheck/
 
+.PHONY: header-upstream
+header-upstream: ## as header-check, against UPSTREAM_REF of the three clones instead of the pins: what the next lift would bring; writes nothing
+	$(GO) run ./script/headercheck -upstream "$(UPSTREAM_REF)" -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
+UPSTREAM_REF ?= origin/HEAD
+
 .PHONY: header-report
 header-report: no-untracked-go ## write script/headercheck/notices.tsv from the sources and take the comment text that is gone out of overlap.json (new text is refused); the two ratchets follow in the same commit
 	$(GO) run ./script/headercheck -overlap -update -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
@@ -373,6 +378,28 @@ header-report: no-untracked-go ## write script/headercheck/notices.tsv from the 
 header-accept: no-untracked-go ## as header-report, and take new comment text into overlap.json with REASON (a renamed file, a source that adopted the words)
 	@test -n "$(REASON)" || { echo "header-accept: set REASON"; exit 2; }
 	$(GO) run ./script/headercheck -overlap -accept "$(REASON)" -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
+
+# The specification is not in the repository: MATTER_SPEC_TEXT names a
+# directory with its documents as text (pdftotext -layout). Without it the
+# check does not run and says so. script/headercheck/spectext.tsv holds what it
+# found by file, and TestHeadercheckSpecText fails for a file whose words are
+# others.
+.PHONY: spectext-check
+spectext-check: no-untracked-go ## fail when a tracked text has a run of the Matter specification's words (needs MATTER_SPEC_TEXT, a directory with its text)
+	$(GO) run ./script/headercheck -spectext
+
+.PHONY: spectext-report
+spectext-report: no-untracked-go ## as spectext-check, and write script/headercheck/spectext.tsv; commit it with the text that moved
+	$(GO) run ./script/headercheck -spectext -update
+
+.PHONY: compared
+compared: no-untracked-go ## take the final rows of a table of reads (FROM) into script/headercheck/compared.tsv, and write the notices, the copyright lines and the lists that follow; `make header-report` afterwards
+	@test -n "$(FROM)" || { echo "compared: set FROM"; exit 2; }
+	$(GO) run ./script/headercheck -compared "$(FROM)" -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
+
+.PHONY: ledger
+ledger: ## print the open cells of the provenance ledger and its totals (script/headercheck)
+	$(GO) run ./script/headercheck -ledger
 
 # --- the real-commissioner guard ----------------------------------------
 #

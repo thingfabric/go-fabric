@@ -34,31 +34,38 @@ import (
 //   - the copyright line and the lists beside it fit the source file the
 //     text stands in: its holder, its row in carried.tsv or chip.tsv;
 //   - the record (snapshot.go) holds every carried run by the hash of its words,
-//     attributed, exempt or neither. A run that is not in it, or is longer
+//     attributed, exempt or neither, those in string literals under a key of
+//     their own. A run that is not in it, or is longer
 //     than there, fails, whatever became of the file's others.
 //
 // Every tracked file is measured or has a row in unchecked.tsv; one that is
 // neither, or whose comments cannot be read to their end, fails.
 //
+// Runs of seven to nine words are recorded beside those: they need no
+// attribution, as some are coincidence, and exempt.tsv takes one that was read
+// out of the record.
+//
 // Measured are the sources with a clone (sources.go): matter.js,
 // connectedhomeip and matterjs-server.
 //
 // The texts of string literals, error and log texts above all, are measured
-// beside that, from [literalWords] words on: the first two rules hold for
-// them too, the record does not. Only production code counts on both sides:
+// beside that, from [literalWords] words on and without what they leave open:
+// the three rules hold for them too. Only production code counts on both sides:
 // a test may expect a text of the source, and a text of the specification in
 // a source is not its own.
 //
-// The measurement is sufficient, not necessary: it sees no code, no text of a
-// file left out, no shorter or reworded run, and nothing of another commit or
+// The measurement is sufficient, not necessary: it sees no text of a file
+// left out, no shorter or reworded run, and nothing of another commit or
 // part of a source. The record names its
 // measure, so another one (names a file has in common with its source file,
 // say) stands beside it as a second key.
 
-// runWords is the shortest carried run of a comment, literalWords that of a
-// string literal.
+// runWords is the shortest carried run of a comment, shortWords the shortest
+// one counted apart, literalWords that of a string literal. A size tells the
+// measure of a run.
 const (
 	runWords     = 10
+	shortWords   = 7
 	literalWords = 6
 )
 
@@ -125,29 +132,40 @@ func readings(text string) [][]string {
 	return all
 }
 
-type position struct {
-	block *block
-	at    int
-}
+// position is a window of the corpus: where it begins, and the next position
+// of a window with the same hash, 0 for none.
+type position struct{ block, at, next int32 }
 
 // corpus is the module's comment blocks, found by their windows.
 type corpus struct {
-	size    int // the shortest run
-	blocks  []*block
-	windows map[uint64][]position
+	size   int // the shortest run
+	blocks []*block
+	// texts are the blocks and their other readings, windows the first
+	// position of each window by its hash, positions all of them from 1 on:
+	// there are millions.
+	texts     []*block
+	windows   map[uint64]int32
+	positions []position
 	// unread are the source files whose comments were not read to their end.
 	unread []string
 }
 
-func newCorpus(size int) *corpus { return &corpus{size: size, windows: map[uint64][]position{}} }
+func newCorpus(size int) *corpus {
+	return &corpus{size: size, windows: map[uint64]int32{}, positions: make([]position, 1)}
+}
 
 // add adds texts of the file called name.
 func (c *corpus) add(name string, blocks []fileheader.Block) {
 	for _, b := range blocks {
 		var first *block
 		for _, words := range readings(b.Text) {
-			bl := &block{file: name, line: b.Line, end: b.End, words: words, found: map[int][]place{}}
-			windows(bl.words, c.size, func(h uint64, at int) { c.windows[h] = append(c.windows[h], position{bl, at}) })
+			bl := &block{file: name, line: b.Line, end: b.End, words: words}
+			n := int32(len(c.texts)) //nolint:gosec // G115: a count of comments
+			c.texts = append(c.texts, bl)
+			windows(bl.words, c.size, func(h uint64, at int) {
+				c.positions = append(c.positions, position{n, int32(at), c.windows[h]}) //nolint:gosec // G115: a count of words
+				c.windows[h] = int32(len(c.positions) - 1)                              //nolint:gosec // G115: a count of windows
+			})
 			if first == nil {
 				first = bl
 				c.blocks = append(c.blocks, bl)
@@ -158,23 +176,30 @@ func (c *corpus) add(name string, blocks []fileheader.Block) {
 	}
 }
 
-// match marks every window of the corpus that stands in a comment of
-// file, a file of src with the given text.
-func (c *corpus) match(src fileheader.Source, file, text string) {
+// match marks every window of the corpus that stands in a comment of file, a
+// file of src with the given text, and returns the comments.
+func (c *corpus) match(src fileheader.Source, file, text string) []fileheader.Block {
 	comments, err := fileheader.Comments(file, []byte(text))
 	if err != nil {
 		c.unread = append(c.unread, fmt.Sprintf("%s: %s is not read to its end: %v", src, file, err))
 	}
-	c.matchTexts(place{src, file}, fileheader.Runs(comments))
+	texts := fileheader.Runs(comments)
+	c.matchTexts(place{src, file}, texts)
+	return texts
 }
 
 func (c *corpus) matchTexts(at place, texts []fileheader.Block) {
 	for _, comment := range texts {
 		for _, words := range readings(comment.Text) {
 			windows(words, c.size, func(h uint64, _ int) {
-				for _, p := range c.windows[h] {
-					if have := p.block.found[p.at]; len(have) == 0 || have[len(have)-1] != at {
-						p.block.found[p.at] = append(have, at)
+				for i := c.windows[h]; i > 0; i = c.positions[i].next {
+					p := c.positions[i]
+					b := c.texts[p.block]
+					if b.found == nil {
+						b.found = map[int][]place{}
+					}
+					if have := b.found[int(p.at)]; len(have) == 0 || have[len(have)-1] != at {
+						b.found[int(p.at)] = append(have, at)
 					}
 				}
 			})
@@ -211,6 +236,7 @@ type run struct {
 	from      place
 	words     []string
 	named     bool // the file names the source in its copyright line
+	size      int  // the shortest run of its measure
 	// quoted is set for a run of an exemption from another file of
 	// connectedhomeip than those the file's row names.
 	quoted bool
@@ -253,6 +279,22 @@ func (c *corpus) runs(named func(file string) origin) []run {
 	return out
 }
 
+// shortRuns are the runs of the corpus too short for the other measure,
+// without those exempt settles.
+func (c *corpus) shortRuns(named func(file string) origin, exempt []exemption) (out []run, settled []exemption) {
+	for _, r := range c.runs(named) {
+		if len(r.words) >= runWords {
+			continue
+		}
+		if e := r.exemption(); slices.Contains(exempt, e) {
+			settled = append(settled, e)
+		} else {
+			out = append(out, r)
+		}
+	}
+	return out, settled
+}
+
 func countWords(runs []run) int {
 	n := 0
 	for i := range runs {
@@ -275,7 +317,7 @@ func (b *block) runs(own origin, size int) []run {
 				held[p]++
 			}
 		}
-		r := run{file: b.file, line: b.line, end: b.end, words: b.words[start : at-1+size]}
+		r := run{file: b.file, line: b.line, end: b.end, words: b.words[start : at-1+size], size: size}
 		most := 0
 		for p, n := range held {
 			if most == 0 || betterPlace(p, r.from, own, n, most) {
@@ -319,79 +361,107 @@ type overlapMode struct {
 
 func (m overlapMode) writes() bool { return m.update || m.accept != "" }
 
+// measurement is what the module below a root has in common with the sources.
+type measurement struct {
+	root  string
+	names []string
+	tree  *fileheader.Tree
+	trees []sourceTree
+	heads [fileheader.SourceCount]map[string]string
+	// exempt are the rows of [exemptFile], settled those a short run needed.
+	exempt, settled []exemption
+	found           []run
+	pairs           map[string][]parallel
+	ref             *reference
+	planted         *plants
+	// findings are the files that could not be read.
+	findings []string
+}
+
+// measureAll measures the module below root against trees.
+func measureAll(w *bytes.Buffer, root string, trees []sourceTree) (*measurement, error) {
+	m := &measurement{root: root, trees: trees, ref: newReference(), planted: newPlants()}
+	var err error
+	if m.exempt, err = readExempt(filepath.Join(root, filepath.FromSlash(exemptFile))); err != nil {
+		return nil, err
+	}
+	if m.names, err = fileheader.Tracked(root); err != nil {
+		return nil, err
+	}
+	if m.tree, err = fileheader.ReadTracked(root, m.names); err != nil {
+		return nil, err
+	}
+	c, short, texts := newCorpus(runWords), newCorpus(shortWords), newCorpus(literalWords)
+	if m.findings, err = c.fill(w, short, root, m.names, m.tree); err != nil {
+		return nil, err
+	}
+	if err := texts.fillLiterals(c, root, m.names, m.tree); err != nil {
+		return nil, err
+	}
+	m.heads, err = readSources(w, trees, func(at place, text string) {
+		short.matchTexts(at, c.match(at.source, at.file, text))
+		m.ref.add(at.source, at.file, text)
+		m.planted.add(at, text)
+		if isProduction(at.file) {
+			texts.matchTexts(at, fileheader.Literals(at.file, []byte(text)))
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	m.findings = append(m.findings, c.unread...)
+	named := func(name string) origin {
+		return origin{m.tree.Verdict(name).Sources(), func(p place) bool { return m.tree.Covers(name, p.source, p.file) }}
+	}
+	brief, settled := short.shortRuns(named, m.exempt)
+	m.found, m.settled = slices.Concat(c.runs(named), texts.runs(named), brief), settled
+	m.pairs, err = m.ref.parallels(root, m.names, m.tree, m.found)
+	return m, err
+}
+
 // runOverlap measures the module below root and holds it to the committed
 // lists and the record.
 func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) error {
-	exempt, err := readExempt(filepath.Join(root, filepath.FromSlash(exemptFile)))
-	if err != nil {
-		return err
-	}
-	names, err := fileheader.Tracked(root)
-	if err != nil {
-		return err
-	}
-	tree, err := fileheader.ReadTracked(root, names)
-	if err != nil {
-		return err
-	}
-	c, texts := newCorpus(runWords), newCorpus(literalWords)
-	findings, err := c.fill(w, root, names, tree)
-	if err != nil {
-		return err
-	}
-	if err := texts.fillLiterals(root, names, tree); err != nil {
-		return err
-	}
 	trees, err := sourceTrees(root, dirs)
 	if err != nil {
 		return err
 	}
-	var heads [fileheader.SourceCount]map[string]string
-	for _, st := range trees {
-		heads[st.source] = map[string]string{}
-		unread, err := st.read(func(name, text string) {
-			c.match(st.source, name, text)
-			if isProduction(name) {
-				texts.matchTexts(place{st.source, name}, fileheader.Literals(name, []byte(text)))
-			}
-			heads[st.source][name] = strings.Clone(text[:min(len(text), fileheader.HeadBytes)])
-		})
-		if err != nil {
-			return err
-		}
-		fmt.Fprintf(w, "headercheck: read %d files of %s at %.8s, below %v; %d have no comments of a known form\n",
-			len(heads[st.source]), st.source, st.commit, st.roots, unread)
+	m, err := measureAll(w, root, trees)
+	if err != nil {
+		return err
 	}
-	findings = append(findings, c.unread...)
-	named := func(name string) origin {
-		return origin{tree.Verdict(name).Sources(), func(p place) bool { return tree.Covers(name, p.source, p.file) }}
+	for i := range m.found {
+		r := &m.found[i]
+		r.quoted = r.named && r.from.source == fileheader.CHIP && !m.tree.HasCHIPRow(r.file, r.from.file) && slices.Contains(m.exempt, r.exemption())
 	}
-	found := c.runs(named)
-	comments := len(found)
-	found = append(found, texts.runs(named)...)
-	fmt.Fprintf(w, "headercheck: %d runs in string literals of production code\n", len(found)-comments)
-	for i := range found {
-		r := &found[i]
-		r.quoted = r.named && r.from.source == fileheader.CHIP && !tree.HasCHIPRow(r.file, r.from.file) && slices.Contains(exempt, r.exemption())
-	}
-	findings = append(findings, judge(found, exempt)...)
-
 	list, err := fileheader.ReadList(filepath.Join(root, filepath.FromSlash(fileheader.CarriedFile)))
 	if err != nil {
 		return err
 	}
-	findings = append(findings, checkList(list, found)...)
-	findings = append(findings, checkPlaces(list, found, tree, heads)...)
-	stale, err := checkNotices(w, root, heads, mode.writes())
+	stale, err := checkNotices(w, root, m.heads, mode.writes())
 	if err != nil {
 		return err
 	}
-	findings = append(findings, stale...)
-	record, err := holdRecord(w, root, found[:comments], trees, mode)
+	held, err := holdParallels(w, root, m.pairs, m.tree, mode.writes())
 	if err != nil {
 		return err
 	}
-	findings = append(findings, record...)
+	rates, err := m.planted.hold(w, root, trees, m.ref, mode)
+	if err != nil {
+		return err
+	}
+	record, err := holdRecord(w, root, m.found, trees, mode)
+	if err != nil {
+		return err
+	}
+	if mode.writes() {
+		if m.exempt, err = dropExempt(w, root, m); err != nil {
+			return err
+		}
+	}
+	noted := func(r *run) bool { return isNote(r.file) && m.tree.Mentions(r.file, r.from.source) }
+	findings := slices.Concat(m.findings, judge(m.found, m.exempt, m.settled, noted), checkList(list, m.found),
+		checkPlaces(list, m.found, m.tree, m.heads), stale, checkCompared(m.tree, m.heads), held, rates, record)
 	for _, f := range findings {
 		fmt.Fprintln(w, f)
 	}
@@ -399,6 +469,126 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 		return fmt.Errorf("%d findings: write the comment in own words and cite the source; %s and overlap.go state the rules", len(findings), snapshotFile)
 	}
 	return nil
+}
+
+// needed reports whether a run needs an exemption: its file does not name the
+// source, or only another file of it.
+func needed(r *run) bool { return (!r.named || r.quoted) && r.size != shortWords }
+
+// dropExempt takes the rows out of [exemptFile] that no run needs any more,
+// and returns the others: a file that got an attribution needs none.
+func dropExempt(w *bytes.Buffer, root string, m *measurement) ([]exemption, error) {
+	used := map[exemption]bool{}
+	for _, e := range m.settled {
+		used[e] = true
+	}
+	for i := range m.found {
+		if r := &m.found[i]; needed(r) {
+			used[r.exemption()] = true
+		}
+	}
+	gone := func(e exemption) bool { return e.source != specSource && !used[e] }
+	if !slices.ContainsFunc(m.exempt, gone) {
+		return m.exempt, nil
+	}
+	name := filepath.Join(root, filepath.FromSlash(exemptFile))
+	raw, err := os.ReadFile(name) //nolint:gosec // G304: a file of the checkout
+	if err != nil {
+		return nil, err
+	}
+	lines := slices.DeleteFunc(strings.Split(string(raw), "\n"), func(l string) bool {
+		cols := strings.Split(l, "\t")
+		if len(cols) != 5 || strings.HasPrefix(l, "#") || !gone(exemption{cols[0], cols[1], cols[2], cols[3]}) {
+			return false
+		}
+		fmt.Fprintf(w, "exempt.tsv: the row of %s for %s %s is not needed any more and dropped\n", cols[0], cols[1], cols[2])
+		return true
+	})
+	return slices.DeleteFunc(m.exempt, gone), writeFile(name, strings.Join(lines, "\n"))
+}
+
+// runUpstream measures the module against the commit rev of every clone, the
+// heads of the sources, and reports what a lift of the pins would bring: a run
+// the record does not hold, a file closely parallel to a source file it is not
+// to at the pin. Nothing is written.
+func runUpstream(w *bytes.Buffer, root string, dirs clones, rev string) error {
+	trees, err := sourceTrees(root, dirs)
+	if err != nil {
+		return err
+	}
+	for i := range trees {
+		if trees[i].commit, err = trees[i].resolve(rev); err != nil {
+			return err
+		}
+	}
+	m, err := measureAll(w, root, trees)
+	if err != nil {
+		return err
+	}
+	committed, err := readSnapshot(filepath.Join(root, filepath.FromSlash(snapshotFile)))
+	if err != nil {
+		return err
+	}
+	pairs, err := readParallels(root)
+	if err != nil {
+		return err
+	}
+	var findings []string
+	for _, k := range measures {
+		now, was := recordAll(slices.DeleteFunc(slices.Clone(m.found), func(r run) bool { return r.size != k.size })), *k.of(&committed)
+		for _, f := range sortedKeys(now) {
+			_, fresh, _ := compare(was[f], now[f])
+			for _, r := range fresh {
+				findings = append(findings, fmt.Sprintf("%s would have %d more words of %s %s in %s (%s)", f, r.Words, r.Source, r.File, k.name, r.Hash))
+			}
+		}
+	}
+	for _, f := range sortedKeys(m.pairs) {
+		for _, p := range m.pairs[f] {
+			if !slices.ContainsFunc(pairs[f], func(o parallel) bool { return o.place() == p.place() }) {
+				findings = append(findings, fmt.Sprintf("%s would be closely parallel to %s %s, by %s", f, p.Source, p.File, p.By))
+			}
+		}
+	}
+	for _, f := range findings {
+		fmt.Fprintln(w, "headercheck: upstream:", f)
+	}
+	if len(findings) > 0 {
+		return fmt.Errorf("%d findings at the heads of the sources: the next lift rewords the text or records it", len(findings))
+	}
+	return nil
+}
+
+// readSources calls f with every file of the sources and returns the head of
+// each by its path.
+func readSources(w *bytes.Buffer, trees []sourceTree, f func(at place, text string)) (heads [fileheader.SourceCount]map[string]string, err error) {
+	for _, st := range trees {
+		heads[st.source] = map[string]string{}
+		unread, err := st.read(func(name, text string) {
+			f(place{st.source, name}, text)
+			heads[st.source][name] = strings.Clone(text[:min(len(text), fileheader.HeadBytes)])
+		})
+		if err != nil {
+			return heads, err
+		}
+		fmt.Fprintf(w, "headercheck: read %d files of %s at %.8s, below %v; %d have no comments of a known form\n",
+			len(heads[st.source]), st.source, st.commit, st.roots, unread)
+	}
+	return heads, nil
+}
+
+// checkCompared holds each row of compared.tsv to a file of its source, and
+// each declaration to one.
+func checkCompared(tree *fileheader.Tree, heads [fileheader.SourceCount]map[string]string) []string {
+	var out []string
+	for _, r := range tree.Compared().Rows {
+		if !tree.Has(r.Path) {
+			out = append(out, fmt.Sprintf("compared.tsv: %s is gone", r.Path))
+		} else if _, ok := heads[r.Source][r.File]; !ok {
+			out = append(out, fmt.Sprintf("compared.tsv: %s: %s has no %s at its commit", r.Path, r.Source, r.File))
+		}
+	}
+	return out
 }
 
 // checkList holds each row of carried.tsv to where the text of its file
@@ -432,7 +622,7 @@ func checkPlaces(list *fileheader.List, found []run, tree *fileheader.Tree, head
 	var out []string
 	for i := range found {
 		r := &found[i]
-		if !r.named || r.quoted || strings.HasSuffix(r.file, ".md") { // a page has no copyright line
+		if !r.named || r.quoted || r.size == shortWords || strings.HasSuffix(r.file, ".md") { // a page has no copyright line
 			continue
 		}
 		src, file := r.from.source, r.from.file
@@ -513,24 +703,27 @@ func isProduction(name string) bool {
 }
 
 // fillLiterals reads the string literals of the module's production code. A
-// generated file has those of its generator and of the model.
-func (c *corpus) fillLiterals(root string, names []string, tree *fileheader.Tree) error {
+// generated file has those of its generator and of the model. They go into
+// comments as well: a comment of a source can stand in a literal.
+func (c *corpus) fillLiterals(comments *corpus, root string, names []string, tree *fileheader.Tree) error {
 	for _, name := range names {
-		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || !tree.Has(name) || tree.Verdict(name).Generated {
+		if strings.HasSuffix(name, "_test.go") || strings.Contains(name, "/testdata/") || !tree.Has(name) || tree.Verdict(name).Generated {
 			continue
 		}
 		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name))) //nolint:gosec // G304: a tracked file
 		if err != nil {
 			return err
 		}
-		c.add(name, fileheader.Literals(name, raw))
+		literals := fileheader.Literals(name, raw)
+		c.add(name, literals)
+		comments.add(name, literals)
 	}
 	return nil
 }
 
 // fill reads the comments of the tracked files into the corpus and reports
 // each it could not.
-func (c *corpus) fill(w *bytes.Buffer, root string, names []string, tree *fileheader.Tree) ([]string, error) {
+func (c *corpus) fill(w *bytes.Buffer, short *corpus, root string, names []string, tree *fileheader.Tree) ([]string, error) {
 	unchecked, err := fileheader.ReadUnchecked(root, fileheader.OverlapCheck)
 	if err != nil {
 		return nil, err
@@ -554,7 +747,9 @@ func (c *corpus) fill(w *bytes.Buffer, root string, names []string, tree *filehe
 			continue
 		}
 		cov.Set(name, "measured")
-		c.add(name, fileheader.Runs(blocks))
+		texts := fileheader.Runs(blocks)
+		c.add(name, texts)
+		short.add(name, texts)
 	}
 	for _, p := range unchecked.Unused() {
 		findings = append(findings, fmt.Sprintf("unchecked.tsv: the overlap row %s leaves out no file", p))
@@ -566,14 +761,17 @@ func (c *corpus) fill(w *bytes.Buffer, root string, names []string, tree *filehe
 	return findings, nil
 }
 
-// judge finds the runs whose source the file does not name and that have no
+// judge, with the exemptions of short runs settled, finds the runs whose source the file does not name and that have no
 // exemption of their own, and the exemptions no run needs.
-func judge(found []run, exempt []exemption) []string {
+func judge(found []run, exempt, settled []exemption, noted func(*run) bool) []string {
 	var findings []string
 	used := map[exemption]bool{}
+	for _, e := range settled {
+		used[e] = true
+	}
 	for i := range found {
 		r := &found[i]
-		if r.named && !r.quoted {
+		if !needed(r) || noted(r) {
 			continue
 		}
 		if e := r.exemption(); slices.Contains(exempt, e) {
@@ -583,11 +781,17 @@ func judge(found []run, exempt []exemption) []string {
 		findings = append(findings, fmt.Sprintf("the file does not name the source of %s", r))
 	}
 	for _, e := range exempt {
-		if !used[e] {
+		if !used[e] && e.source != specSource { // those are of -spectext
 			findings = append(findings, fmt.Sprintf("exempt.tsv: %s has no unnamed run %s of %s %s", e.file, e.hash, e.source, e.from))
 		}
 	}
 	return findings
+}
+
+// isNote reports whether name is a working note, which quotes its sources
+// beside their citations: it names the source, and has no copyright line.
+func isNote(name string) bool {
+	return strings.HasPrefix(name, "notes/") && strings.HasSuffix(name, ".md")
 }
 
 func readExempt(name string) ([]exemption, error) {

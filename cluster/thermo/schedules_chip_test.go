@@ -3,10 +3,10 @@
 
 // MatterScheduleConfiguration, a port of connectedhomeip's cases of
 // src/app/clusters/thermostat-server/tests/TestThermostatClusterSchedules.cpp
-// at 645b267a that matter.js's three Schedules suites at db91886c have no
-// counterpart for (schedules_*_parity_matterjs_test.go hold the rules
-// since matter.js implements the feature, released since #5044): the attributes and
-// commands served, the counts and ScheduleTypes read, the SchedulePort's
+// at 645b267a. matter.js's three Schedules suites at db91886c have no
+// counterpart for them (schedules_*_parity_matterjs_test.go hold the rules
+// since matter.js implements the feature, released since #5044). They are the attributes
+// and commands served, the counts and ScheduleTypes read, the SchedulePort's
 // answers, the pending list a peer reads during its write, the field
 // sizes, and a second peer's write. The chip line numbers are this port's
 // earlier reading at 645b267a, not re-read at the pin. chip's fixture

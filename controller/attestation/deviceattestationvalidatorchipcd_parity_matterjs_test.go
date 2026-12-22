@@ -4,7 +4,7 @@
 package attestation
 
 // A port of matter.js packages/protocol/test/certificate/
-// DeviceAttestationValidatorChipCdTest.ts at db91886c: the validator
+// DeviceAttestationValidatorChipCdTest.ts at db91886c. The validator is
 // driven with connectedhomeip's commissioner DUT vectors, each an
 // attestation whose CD breaks or keeps one rule. matter.js's offline
 // DclCertificateService seeded with the CHIP test PAAs is TestStore (the

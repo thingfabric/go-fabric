@@ -142,7 +142,7 @@ guide.
 
 ## 6. Architecture check
 
-As #410's section, unchanged: better than matter.js (which has the requestor and one
+As #410's section, unchanged: beyond matter.js (which has the requestor and one
 node, no stream management) and than matterjs-server (whose behaviour is tied to its
 connections) — typed, host-neutral, testable on `fabrictest`; better than before (no
 camera, OTA on a second identity); the cut module/server/UI as decided. The one cost,

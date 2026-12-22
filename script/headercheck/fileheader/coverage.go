@@ -36,6 +36,7 @@ const (
 type uncheckedRow struct {
 	pattern string
 	check   Check
+	class   Class
 	used    atomic.Bool
 }
 
@@ -62,7 +63,7 @@ func (r *uncheckedRow) matches(name string) bool {
 type Unchecked struct{ rows []*uncheckedRow }
 
 // ParseUnchecked reads the rows of check: pattern, checks (separated by
-// commas) and reason, separated by tabs.
+// commas), the class of the files and reason, separated by tabs.
 func ParseUnchecked(text string, check Check) (*Unchecked, error) {
 	u := &Unchecked{}
 	for i, line := range strings.Split(text, "\n") {
@@ -70,16 +71,20 @@ func ParseUnchecked(text string, check Check) (*Unchecked, error) {
 			continue
 		}
 		cols := strings.Split(line, "\t")
-		if len(cols) != 3 || cols[0] == "" || strings.TrimSpace(cols[2]) == "" {
-			return nil, fmt.Errorf("%s:%d: want pattern, checks and reason, separated by tabs", UncheckedFile, i+1)
+		if len(cols) != 4 || cols[0] == "" || strings.TrimSpace(cols[3]) == "" {
+			return nil, fmt.Errorf("%s:%d: want pattern, checks, class and reason, separated by tabs", UncheckedFile, i+1)
 		}
 		if ok, err := path.Match(path.Base(cols[0]), "x.go"); err != nil || ok || strings.HasSuffix(cols[0], ".go") {
 			return nil, fmt.Errorf("%s:%d: %q is no pattern, or matches .go files, which are always checked", UncheckedFile, i+1, cols[0])
 		}
+		class := Class(cols[2])
+		if !slices.Contains([]Class{ClassOwn, ClassWritten, ClassData, ClassThirdParty}, class) {
+			return nil, fmt.Errorf("%s:%d: %q is no class of a file without a head", UncheckedFile, i+1, cols[2])
+		}
 		for _, c := range strings.Split(cols[1], ",") {
 			switch Check(c) {
 			case check:
-				u.rows = append(u.rows, &uncheckedRow{pattern: cols[0], check: check})
+				u.rows = append(u.rows, &uncheckedRow{pattern: cols[0], check: check, class: class})
 			case HeaderCheck, OverlapCheck:
 			default:
 				return nil, fmt.Errorf("%s:%d: %q is no check", UncheckedFile, i+1, c)
@@ -108,6 +113,21 @@ func (u *Unchecked) Excludes(name string) bool {
 		}
 	}
 	return found
+}
+
+// Class is the class the row with the longest pattern for name gives it, ""
+// for none.
+func (u *Unchecked) Class(name string) Class {
+	var best *uncheckedRow
+	for _, r := range u.rows {
+		if r.matches(name) && (best == nil || len(r.pattern) > len(best.pattern)) {
+			best = r
+		}
+	}
+	if best == nil {
+		return ""
+	}
+	return best.class
 }
 
 // Unused are the patterns that left no file out.
@@ -235,12 +255,23 @@ func CheckHeaders(root string) (*Coverage, []string, error) {
 	cov := NewCoverage(names)
 	var wrong []string
 	outcomes, problems := make([]string, len(names)), make([]string, len(names))
-	each(len(names), func(i int) { outcomes[i], problems[i] = tree.checkHeader(names[i], unchecked) })
+	Each(len(names), func(i int) { outcomes[i], problems[i] = tree.checkHeader(names[i], unchecked) })
 	for i, name := range names {
 		if problems[i] != "" {
 			wrong = append(wrong, name+": "+problems[i])
 		}
 		cov.Set(name, outcomes[i])
+	}
+	judging := make([][]string, len(names))
+	Each(len(names), func(i int) {
+		if tree.Has(names[i]) {
+			judging[i] = tree.Judging(names[i])
+		}
+	})
+	for i, name := range names {
+		for _, j := range judging[i] {
+			wrong = append(wrong, name+": "+j)
+		}
 	}
 	wrong = append(wrong, tree.decided.unused()...)
 	wrong = append(wrong, tree.registered.unfound()...)
@@ -250,6 +281,13 @@ func CheckHeaders(root string) (*Coverage, []string, error) {
 	}
 	for _, name := range untracked {
 		wrong = append(wrong, name+": an untracked .go file, which no check reads: add or remove it")
+	}
+	if page, err := os.ReadFile(filepath.Join(root, NoticesPage)); err != nil { //nolint:gosec // G304: a file of the checkout
+		return nil, nil, err
+	} else if _, stale, err := tree.SetTable(string(page)); err != nil {
+		wrong = append(wrong, err.Error())
+	} else if stale {
+		wrong = append(wrong, NoticesPage+": its table of the files with portions of connectedhomeip is not what chip.tsv, compared.tsv and notices.tsv say: run `make headers`")
 	}
 	for _, p := range unchecked.Unused() {
 		wrong = append(wrong, fmt.Sprintf("%s: the header row %s leaves out no file", UncheckedFile, p))

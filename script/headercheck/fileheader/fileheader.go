@@ -82,8 +82,8 @@ func (s Source) String() string { return projects[s].name }
 // project's notice, "" for a project whose files state it.
 func (s Source) LicenceFile() string { return projects[s].licenceFile }
 
-// parseSource is the source called name.
-func parseSource(name string) (Source, bool) {
+// ParseSource is the source called name.
+func ParseSource(name string) (Source, bool) {
 	for s, p := range projects {
 		if p.name == name {
 			return Source(s), true //nolint:gosec // G115: an index of the array of sources

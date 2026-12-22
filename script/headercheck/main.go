@@ -27,6 +27,9 @@
 // holds the licence of every project the comments name: a port of one whose
 // licence is not accepted always fails.
 //
+// works.tsv lists every work the tree refers to, documents included, and how
+// it is compared with the module's text and code.
+//
 // The notice is the one in the header of the source file named: notices.tsv
 // records them, chip.tsv the connectedhomeip files of each file with
 // portions of it.
@@ -44,12 +47,30 @@
 //
 // -overlap (`make header-check`) measures the comment text the files share
 // with their sources instead and holds it to the list and to the ratchet
-// overlap.json, the texts of string literals to the list, and notices.tsv to
-// the headers of the sources; -overlap
+// overlap.json, the texts of string literals the same way, the structure of
+// the files to parallel.tsv (pairs.go, script/headercheck/structure), and
+// notices.tsv to the headers of the sources. It measures itself as well: plants
+// made from the sources give the rate at which each kind of takeover is found,
+// and plants.tsv holds it (plants.go). -overlap
 // -update (`make header-report`) lowers the ratchet and writes the notices;
 // -accept (`make header-accept REASON=…`) takes a new run into the record
 // with its reason and prints it with the lines it stands in on both sides
 // (overlap.go, snapshot.go).
+//
+// -upstream REV measures against REV of every clone, the heads of the sources,
+// and reports what the next lift of the pins would bring (the weekly job of
+// matterjs-pin.yml).
+//
+// -compared (`make compared FROM=…`) takes the final rows of a table of reads
+// into compared.tsv and brings the notices, the lines and the lists into step
+// (compared.go).
+//
+// -ledger prints what is open: the state of every check of every tracked
+// file, computed offline from the tree and the records (ledger.go).
+//
+// -spectext (`make spectext-check`, `make spectext-report`) compares the
+// tracked text with that of the Matter specification, which is not in the
+// repository (spectext.go).
 //
 // Exit status: 0; 1 for a finding of -overlap or a failed run; 2 when a
 // source's clone or commit is missing.
@@ -72,7 +93,11 @@ func main() {
 		root    = flag.String("root", ".", "module root")
 		dry     = flag.Bool("n", false, "print what would change, change nothing")
 		overlap = flag.Bool("overlap", false, "measure the comment text shared with the sources")
-		update  = flag.Bool("update", false, "with -overlap: write the notices and take what is gone out of the record")
+		ledger  = flag.Bool("ledger", false, "print the open cells of the ledger and the totals; with -n every cell")
+		spec    = flag.Bool("spectext", false, "compare the tracked text with the specification's, whose text files $"+specEnv+" names")
+		from    = flag.String("compared", "", "write compared.tsv from the final rows of this table of reads")
+		at      = flag.String("upstream", "", "measure against this revision of every clone and report what the next lift brings; writes nothing")
+		update  = flag.Bool("update", false, "with -overlap: write the notices and take what is gone out of the record; with -spectext: write the record")
 		accept  = flag.String("accept", "", "with -overlap: also take new runs into the record, with this reason")
 		matter  = flag.String("matterjs", "../matter.js", "matter.js clone holding the schema pin")
 		chip    = flag.String("chip", "../connectedhomeip", "connectedhomeip clone holding the Makefile's CHIP_TEST_IMAGE_COMMIT")
@@ -81,10 +106,19 @@ func main() {
 	flag.Parse()
 	var out bytes.Buffer
 	var err error
-	if *overlap {
-		dirs := clones{fileheader.MatterJS: *matter, fileheader.CHIP: *chip, fileheader.MatterJSServer: *server}
+	dirs := clones{fileheader.MatterJS: *matter, fileheader.CHIP: *chip, fileheader.MatterJSServer: *server}
+	switch {
+	case *from != "":
+		err = importCompared(&out, *root, dirs, *from)
+	case *at != "":
+		err = runUpstream(&out, *root, dirs, *at)
+	case *ledger:
+		err = runLedger(&out, *root, *dry)
+	case *spec:
+		err = runSpecText(&out, *root, os.Getenv(specEnv), *update)
+	case *overlap:
 		err = runOverlap(&out, *root, dirs, overlapMode{update: *update, accept: *accept})
-	} else {
+	default:
 		err = runHeaders(&out, *root, *dry)
 	}
 	_, _ = out.WriteTo(os.Stdout)
@@ -160,6 +194,15 @@ func runHeaders(w *bytes.Buffer, root string, dry bool) error {
 			if err := write(name, lines); err != nil {
 				return err
 			}
+		}
+	}
+	if raw, err := os.ReadFile(filepath.Join(root, fileheader.NoticesPage)); err != nil { //nolint:gosec // G304: a file of the checkout
+		return err
+	} else if page, stale, err := tree.SetTable(string(raw)); err != nil {
+		return err
+	} else if stale {
+		if err := write(fileheader.NoticesPage, strings.Split(page, "\n")); err != nil {
+			return err
 		}
 	}
 	if err := dropRedundant(w, root, tree, dry); err != nil {

@@ -1,4 +1,5 @@
 # path	source	source file	hash of the words	reason
+THIRD-PARTY-NOTICES.md	connectedhomeip	src/app/clusters/mode-base-server/README.md	889c68138ccc3829	the path of a source file
 bridge/outbound_reliable_unsecured_bound_test.go	connectedhomeip	src/protocols/secure_channel/PairingSession.cpp	ab9fe247d25804c1	quotes PairingSession.cpp:285-290, in quotation marks
 cluster/camera/provider.go	matterjs-server	packages/ws-controller/src/controller/webRtcSessionStreams.ts	e4893f8304b74846	names the command's fields, stream lists and stream ids; the sentence around it is the module's
 cluster/camera/pushtransport.go	matterjs-server	packages/ws-controller/src/controller/webRtcSessionStreams.ts	e4893f8304b74846	names the command's fields, stream lists and stream ids; the sentence around it is the module's
@@ -10,15 +11,19 @@ cluster/core/network_commissioning_wifi.go	connectedhomeip	src/include/platform/
 cluster/core/network_commissioning_wifi_scan_test.go	connectedhomeip	src/app/clusters/network-commissioning/constants.h	6801c2badfcf6185	quotes network-commissioning/constants.h:26-28, in quotation marks
 cluster/core/operational_credentials.go	connectedhomeip	src/crypto/OperationalKeystore.h	b6f53a59c439ab6d	quotes OperationalKeystore.h:65, in quotation marks
 cluster/core/operational_credentials.go	connectedhomeip	src/crypto/OperationalKeystore.h	b9305127091c2327	quotes OperationalKeystore.h:87-88, in quotation marks
-controller/commissioner/fabric.go	connectedhomeip	src/controller/CHIPDeviceController.cpp	fd92cfb037f37d97	operational node id is the specification's term; the sentence around it is the module's
+controller/attestation/cert.go	connectedhomeip	src/python_testing/support_modules/pqc_support.py	33acc027a9fa07f9	names the algorithm a certificate has to be signed with, in the error of the check
+controller/commissioner/fabric.go	connectedhomeip	src/controller/CHIPDeviceController.cpp	d89426dac209b421	operational node id is the specification's term; the sentence around it is the module's
 controller/controller.go	connectedhomeip	src/controller/CHIPDeviceController.cpp	fd92cfb037f37d97	operational node id is the specification's term; the sentence around it is the module's
-controller/controller.go	matter.js	packages/protocol/src/session/SessionParameters.ts	fea3eb30845fae41	common words between the two values of a bounds error
 diagreport/code.go	matter.js	packages/protocol/src/session/pase/PaseClient.ts	bc325c6931476b22	part of a longer sentence about two Thread datasets
-diagreport/code.go	matterjs-server	packages/ws-controller/src/controller/ControllerCommandHandler.ts	5428031a32c238b8	common words for a wrong setup code
-node/icd.go	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	8613304e6fd78f15	common words of a bounds error, and the ICD role by its name
-node/icd.go	matter.js	packages/protocol/src/session/SessionManager.ts	45ac48c6d08b5745	common words of a bounds error, and the ICD role by its name
+groups/keys.go	connectedhomeip	src/python_testing/support_modules/gc_common.py	499831abede2ca95	common words of a length error: the key by its name in the specification, and its length
+notes/briefs/reports/BX3-scripts/bx3-logs.py	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	be90c74c835654dd	the pattern of the replacement that takes this sentence out of a test
+notes/parity/matter/extract-conformance-cases.js	matter.js	packages/node/src/behavior/state/validation/ValueValidator.ts	c7b4d8c4b78e4754	the message the extracted cases expect, compared with what matter.js throws
+notes/parity/matter/extract-conformance-cases.js	matter.js	packages/node/src/behavior/state/validation/conformance-compiler.ts	29e13ab0aed7664a	the message the extracted cases expect, compared with what matter.js throws
+notes/parity/matter/extract-conformance-cases.js	matter.js	packages/node/src/behavior/state/validation/conformance-compiler.ts	876dd47c10181b5a	the message the extracted cases expect, compared with what matter.js throws
+notes/parity/matter/extract-conformance-cases.js	matter.js	packages/node/src/behavior/state/validation/conformance-compiler.ts	88b712bf995d5f3a	the message the extracted cases expect, compared with what matter.js throws
 schema/clusters.go	connectedhomeip	examples/tv-casting-app/tv-casting-common/Accessors-override.cpp	6940b074a4ff0baf	cluster names in the order of their ids, which are data of the model
 schema/devicetype_requirements_gen.go	connectedhomeip	examples/tv-casting-app/tv-casting-common/Accessors-override.cpp	6940b074a4ff0baf	cluster names in the order of their ids, which are data of the model
-transport/tcp/listener.go	connectedhomeip	src/transport/raw/TCPConfig.h	b2a03ccdf38ee397	quotes TCPConfig.h:39-46, in quotation marks
+secure/aesccm/aesccm_test.go	specification	§14.5.7.5	f50f73aa6a6de985	the bytes of the vectors of RFC 3610 §8, which count up
+secure/channel/privacy.go	matter.js	packages/thread-br-client/src/tlv/meshcop/UdpEncapsulationTlv.ts	e759570b2d93e8a0	common words of a bounds error: a minimum of bytes and what was there
 wifi/wpasupplicant/driver.go	connectedhomeip	src/platform/NuttX/ConnectivityManagerImpl.cpp	65a13ca4ecac903b	the text of src/platform/Linux/WpaSupplicantClient.cpp:488 and :662 at 043d5633, which the row in chip.tsv names; there it stands behind a macro and starts later
 wifi/wpasupplicant/driver.go	connectedhomeip	src/platform/NuttX/ConnectivityManagerImpl.cpp	69915593d70924ba	the text of src/platform/Linux/WpaSupplicantClient.cpp:488 and :662 at 043d5633, which the row in chip.tsv names; there it stands behind a macro and starts later

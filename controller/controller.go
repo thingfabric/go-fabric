@@ -540,7 +540,7 @@ func checkRequired(cfg *Config) error {
 	case cfg.TCP.MaxInboundConnections < 0:
 		return fmt.Errorf("%w: TCP.MaxInboundConnections %d is negative", ErrConfiguration, cfg.TCP.MaxInboundConnections)
 	case !cfg.TCP.validMessageSize():
-		return fmt.Errorf("%w: TCP.MaxMessageSize of %d is not a whole number from %d to %d", ErrConfiguration, cfg.TCP.MaxMessageSize, exchange.MaxUDPMessageSize, uint64(math.MaxUint32))
+		return fmt.Errorf("%w: TCP.MaxMessageSize %d is outside of [%d, %d]", ErrConfiguration, cfg.TCP.MaxMessageSize, exchange.MaxUDPMessageSize, uint64(math.MaxUint32))
 	}
 	return nil
 }

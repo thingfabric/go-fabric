@@ -149,6 +149,7 @@ nav:
       - Device types: reference/device-types.md
       - Specification levels: reference/spec-levels.md
       - Software map: reference/software-map.md
+      - Provenance: reference/provenance.md
       - Why go-fabric: why-go-fabric.md
       - matter.js comparison: matterjs-comparison.md
       - Parity contract: matter-parity-contract.md
