@@ -85,14 +85,15 @@ bridge/bridgetest/report.go	cc548931063d	own	-	-	whole	-
 bridge/bridgetest/seed.go	7db50fab5293	own	-	-	whole	-
 bridge/bridgetest/session.go	06343f187a3f	own	-	-	whole	-
 bridge/case_adapter_gate_test.go	17b66505c9ca	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	whole	-
+bridge/case_establish_step.go	9f4a41d0858d	own	-	-	passages	-
 bridge/case_handshake_bound_test.go	1a26a67a8464	own	-	-	whole	-
 bridge/case_initiation_fabric_updated_test.go	fb9d6a519f53	mirrors behaviour	connectedhomeip	src/protocols/secure_channel/CASESession.cpp	whole	-
 bridge/case_initiator.go	3843611c27a0	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseClient.ts	whole	-
 bridge/case_initiator_peer_timing_test.go	cf2f32fb2e85	mirrors behaviour	matter.js	packages/protocol/src/peer/PeerConnection.ts	passages	-
-bridge/case_provider.go	0450ec07716f	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	whole	-
+bridge/case_provider.go	ac809280589f	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	passages	-
 bridge/case_provider_test.go	4cdef9ba8841	own	-	-	whole	-
 bridge/case_record_events_test.go	fc5272ff67da	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	passages	-
-bridge/case_resume.go	08833e3792b1	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	whole	-
+bridge/case_resume.go	93d99c611142	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	passages	-
 bridge/case_resume_pickup_test.go	29897e20bd34	own	-	-	whole	-
 bridge/case_server_parity_matterjs_test.go	8e23a6e22320	ported test	matter.js	packages/protocol/test/session/secure/CaseServerTest.ts	passages	-
 bridge/case_sigma1_replay_test.go	8a9f89e8e6a1	own	-	-	whole	-
@@ -103,15 +104,15 @@ bridge/chunk_send.go	6439478ce588	mirrors behaviour	matter.js	packages/protocol/
 bridge/chunk_timeout_test.go	54d8b03cb6e4	mirrors behaviour	matter.js	packages/protocol/src/protocol/MRP.ts	passages	-
 bridge/chunk_waits.go	5ea6ce88d041	own	-	-	whole	-
 bridge/cmdsignal.go	b7ec91d653d8	own	-	-	whole	-
-bridge/commissioning_attempts.go	b2ebd5325abf	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	whole	-
+bridge/commissioning_attempts.go	d991d0c00a47	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	passages	-
 bridge/commissioning_gate.go	826abe4c9809	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	whole	-
 bridge/commissioning_gate_access_test.go	0d236e65029f	own	-	-	whole	-
 bridge/commissioning_pairing_hint_test.go	4a9e0e24bbae	mirrors behaviour	matter.js	packages/protocol/src/advertisement/mdns/CommissionableMdnsAdvertisement.ts	passages	-
-bridge/commissioning_window.go	8d9d33a92419	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	whole	-
+bridge/commissioning_window.go	039b8e7b0a15	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	passages	-
 bridge/commissioning_window_blocked_test.go	3ade16b7ba21	own	-	-	whole	-
 bridge/commissioning_window_ephemeral_test.go	7ae485a86e09	own	-	-	whole	-
 bridge/configuration_version_test.go	1855918ce75e	mirrors behaviour	matter.js	packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts	whole	-
-bridge/conn.go	df56947a5e03	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	whole	-
+bridge/conn.go	4fd49228e2ce	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	passages	-
 bridge/conn_tcp_close_inflight_test.go	1649a933a0e1	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	whole	-
 bridge/core_seam.go	f5060dc2f4f2	own	-	-	whole	-
 bridge/decode_error_reply_test.go	c20e72c31845	mirrors behaviour	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	passages	-
@@ -146,10 +147,11 @@ bridge/group_membership.go	4aff351e8f41	parallel structure	matter.js	packages/no
 bridge/group_messaging.go	bec876d49301	mirrors behaviour	matter.js	packages/protocol/src/session/SessionManager.ts	whole	-
 bridge/group_write_node_parity_matterjs_test.go	382450a30d81	mirrors behaviour	matter.js	packages/protocol/src/action/server/AttributeWriteResponse.ts	passages	-
 bridge/groups_parity_matterjs_test.go	8cff901c91a7	mirrors behaviour	matter.js	packages/node/src/node/integration/ProtocolService.ts	passages	-
-bridge/handlers.go	d900afcd3c1b	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	whole	-
+bridge/handlers.go	e288e0f81b13	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	passages	-
 bridge/handlers_extra_test.go	726a24a99d3a	own	-	-	whole	-
 bridge/handshake_initiator_key_test.go	286fd281c7cc	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	passages	-
 bridge/handshake_session_id_test.go	8c01602ce752	mirrors behaviour	matter.js	packages/protocol/src/securechannel/SecureChannelProtocol.ts	passages	-
+bridge/handshake_step.go	24ccaa830643	own	-	-	passages	-
 bridge/health_probe.go	34b497d242a3	own	-	-	whole	-
 bridge/host_without_facade_test.go	c6d74720ca42	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	whole	-
 bridge/icd.go	3bba26a3f2be	mirrors behaviour	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	whole	-
@@ -180,7 +182,7 @@ bridge/outbound_reliable_test.go	78b58be6e27f	mirrors behaviour	matter.js	packag
 bridge/outbound_track_exchange_test.go	f8f76ef0e6e0	own	-	-	whole	-
 bridge/pairsignal.go	ae6ab7556318	own	-	-	whole	-
 bridge/partslist_dirty_test.go	6dde202a164b	own	-	-	whole	-
-bridge/pase_close.go	fd303f4a6f42	mirrors behaviour	matter.js	packages/protocol/src/common/FailsafeContext.ts	whole	-
+bridge/pase_close.go	09a481e2f26c	mirrors behaviour	matter.js	packages/protocol/src/common/FailsafeContext.ts	passages	-
 bridge/pase_close_failsafe_parity_matterjs_test.go	af9d969d92f1	mirrors behaviour	matter.js	packages/protocol/src/common/FailsafeContext.ts	passages	-
 bridge/pase_close_revoke_test.go	b70dacd5e106	mirrors behaviour	matter.js	packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts	passages	-
 bridge/pase_close_rollback_test.go	fd21daffa277	mirrors behaviour	matter.js	packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts	passages	-
@@ -190,7 +192,8 @@ bridge/pase_deferred_close_test.go	47837f56b576	mirrors behaviour	matter.js	pack
 bridge/pase_failure_replaced_window_test.go	58041533bb9a	own	-	-	whole	-
 bridge/pase_pairing_in_progress_test.go	5e4dc22107ee	mirrors behaviour	matter.js	packages/protocol/src/session/pase/PaseServer.ts	passages	-
 bridge/pase_pbkdf_request_fields_test.go	3b6fbb519a2f	mirrors behaviour	matter.js	packages/protocol/src/session/pase/PaseMessages.ts	passages	-
-bridge/pase_provider.go	4e2d651c5684	mirrors behaviour	matter.js	packages/protocol/src/session/pase/PaseServer.ts	whole	-
+bridge/pase_provider.go	faee5a1a2603	mirrors behaviour	matter.js	packages/protocol/src/session/pase/PaseServer.ts	passages	-
+bridge/pase_step.go	57641c7e4165	mirrors behaviour	matter.js	packages/protocol/src/session/pase/PaseServer.ts	passages	-
 bridge/pase_window_settle_test.go	4b27399f5b5e	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	passages	-
 bridge/peer_loss_heard_test.go	788d26191537	ported test	matter.js	packages/protocol/test/protocol/MessageExchangeTest.ts	passages	-
 bridge/peer_loss_registration_test.go	2680e27b86bc	ported test	matter.js	packages/protocol/test/protocol/MessageExchangeTest.ts	passages	-
@@ -222,19 +225,19 @@ bridge/rewire_serial_test.go	0a3c82dd0e4f	own	-	-	whole	-
 bridge/root_dataversion_invoke_test.go	945875ec1bf4	own	-	-	whole	-
 bridge/root_failsafe_capability_test.go	5db4fc75a75e	own	-	-	whole	-
 bridge/rx_warn_limit.go	503f0320875e	own	-	-	whole	-
-bridge/sc_router.go	7f72a799f21d	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	whole	-
+bridge/sc_router.go	2e7991383b42	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	passages	-
 bridge/sc_router_access_test.go	22ae490ea44a	own	-	-	whole	-
 bridge/sc_router_test.go	eee9347a922a	own	-	-	whole	-
 bridge/scenes_add_duplicate_tag_parity_matterjs_test.go	a16c47a40213	mirrors behaviour	matter.js	packages/types/src/tlv/TlvObject.ts	passages	-
 bridge/seam.go	9c3396bc3889	own	-	-	whole	-
-bridge/securechannel.go	92a60f293e1f	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	whole	-
+bridge/securechannel.go	d99c2caac85a	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	passages	-
 bridge/securechannel_bruteforce_test.go	1ed4d166dbfc	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	passages	-
 bridge/securechannel_noop_test.go	e042b660d97b	own	-	-	whole	-
 bridge/securechannel_pase_failure_counting_test.go	15b98071315d	mirrors behaviour	matter.js	packages/protocol/src/session/pase/PaseServer.ts	passages	-
-bridge/securechannel_router.go	352859f3873f	mirrors behaviour	matter.js	packages/protocol/src/session/pase/PaseServer.ts	whole	-
+bridge/securechannel_router.go	f8ef43500542	mirrors behaviour	matter.js	packages/protocol/src/session/pase/PaseServer.ts	passages	-
 bridge/server_notifier_test.go	da1d6391726b	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	whole	-
 bridge/session_activity_test.go	1537e1043097	mirrors behaviour	matter.js	packages/protocol/src/session/Session.ts	passages	-
-bridge/session_close.go	93f6f59cce00	mirrors behaviour	matter.js	packages/protocol/src/securechannel/SecureChannelProtocol.ts	whole	-
+bridge/session_close.go	5f8fb64bf5a5	mirrors behaviour	matter.js	packages/protocol/src/securechannel/SecureChannelProtocol.ts	passages	-
 bridge/session_descriptor.go	030ded04266a	mirrors behaviour	connectedhomeip	src/access/SubjectDescriptor.h	whole	-
 bridge/session_map.go	ac33734df821	own	-	-	whole	-
 bridge/session_miss_burst.go	95c76024ffde	own	-	-	whole	-
@@ -355,7 +358,7 @@ client/handshake/parity_matterjs_test.go	205975433723	mirrors behaviour	matter.j
 client/handshake/pase.go	bba1fe674ef9	mirrors behaviour	matter.js	packages/protocol/src/session/pase/PaseClient.ts	whole	-
 client/handshake/resumption.go	b134c30362a6	mirrors behaviour	matter.js	packages/protocol/src/session/SessionManager.ts	whole	-
 client/handshake/seam.go	a739ba24cdba	own	-	-	whole	-
-client/handshake/server.go	0402cebb6fd1	parallel structure	matter.js	packages/protocol/src/session/case/CaseServer.ts	whole	-
+client/handshake/server.go	2c8cfd517dfd	parallel structure	matter.js	packages/protocol/src/session/case/CaseServer.ts	passages	-
 client/handshake/server_sigma1_memory_test.go	75fc5bc66ee3	own	-	-	whole	-
 client/handshake/store_resumption.go	ff4ea79563cd	own	-	-	whole	-
 client/interaction/client_interaction_subscribe_parity_matterjs_test.go	663291fb1eaf	ported test	matter.js	packages/protocol/test/action/client/ClientInteractionSubscribeTest.ts	passages	-
@@ -1920,7 +1923,7 @@ node/commissionable_device_type.go	e40f391f49f0	mirrors behaviour	matter.js	pack
 node/commissioner_control.go	ed5ae43e9344	mirrors behaviour	connectedhomeip	examples/fabric-sync/bridge/CommissionerControlDelegate.h	whole	-
 node/commissioner_reach.go	fe3e2c10fe4a	mirrors behaviour	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp	whole	-
 node/commissioner_reach_sign_test.go	40a7285abd70	own	-	-	whole	-
-node/commissioning.go	3cfcb2509f9f	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	whole	-
+node/commissioning.go	092588439fde	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	passages	-
 node/commissioning_attempt_fabric_removed_internal_test.go	fdbabb215e69	own	-	-	whole	-
 node/commissioning_blocked_lock_test.go	ea45d36ff559	own	-	-	whole	-
 node/commissioning_window_basic_parity_matterjs_test.go	4212e72397d8	ported test	-	-	passages	-
@@ -2017,7 +2020,7 @@ node/root.go	3d6d5222ce20	mirrors behaviour	matter.js	packages/node/src/node/Ser
 node/rotating_id_test.go	c3510b43484d	own	-	-	whole	-
 node/routes.go	ba0b678d56b4	own	-	-	whole	-
 node/seam.go	d4c300c05021	own	-	-	whole	-
-node/security.go	624d43afb005	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	whole	-
+node/security.go	e806f61792ae	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	passages	-
 node/security_established_r5_internal_test.go	ebb35287bdd0	own	-	-	whole	-
 node/served.go	62dc92eb4640	mirrors behaviour	matter.js	packages/protocol/src/action/server/AccessControl.ts	whole	-
 node/server_node_attestation_parity_matterjs_test.go	5c63e6798dca	ported test	matter.js	packages/node/test/node/ServerNodeTest.ts	passages	-
@@ -2205,7 +2208,7 @@ secure/mattercert/verify_fabric_binding_test.go	bec01526721c	mirrors behaviour	m
 secure/mattercert/verify_test.go	fe4fa01cf6c0	ported test	matter.js	packages/protocol/test/certificate/DeviceAttestationValidatorTest.ts	passages	-
 secure/mattercert/vvsc.go	5ad91ec7bc96	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Vvsc.ts	whole	-
 secure/operational/doc.go	4044ec06eae7	own	-	-	whole	-
-secure/operational/manager.go	7bb12ac680c1	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceAdvertiser.ts	whole	-
+secure/operational/manager.go	1d4f0d95e100	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceAdvertiser.ts	passages	-
 secure/operational/manager_exhaustion_test.go	fe6d75423511	mirrors behaviour	matter.js	packages/protocol/src/session/SessionManager.ts	passages	-
 secure/operational/manager_initiator_test.go	ba6de9153822	mirrors behaviour	matter.js	packages/protocol/src/session/NodeSession.ts	whole	-
 secure/operational/manager_pase_close_hook_test.go	b9e7db9f6633	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceAdvertiser.ts	passages	-
@@ -2234,7 +2237,7 @@ secure/sigma/ipk.go	79fce167f220	mirrors behaviour	matter.js	packages/protocol/s
 secure/sigma/ipk_test.go	19cf825a7237	ported test	matter.js	packages/nodejs/test/crypto/NodeJsCryptoTest.ts	passages	-
 secure/sigma/peer_identity_key_test.go	8b257f34db7c	own	-	-	whole	-
 secure/sigma/peer_session_params_test.go	7aca9011269d	own	-	-	whole	-
-secure/sigma/protocol.go	c33052d58b06	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	whole	-
+secure/sigma/protocol.go	60e167c90cd0	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	passages	-
 secure/sigma/responder_multi_fabric_test.go	a5cafdef62c2	own	-	-	whole	-
 secure/sigma/responder_refused_sigma1_test.go	b72bd3154079	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	passages	-
 secure/sigma/responder_reset_test.go	f9d67e7602ea	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	passages	-

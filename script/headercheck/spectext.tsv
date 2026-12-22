@@ -26,7 +26,7 @@
 AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	8645de999d4a	0
+CHANGELOG.md	0a33860fd8a7	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
@@ -259,7 +259,7 @@ bridge/colorcontrol_fields_e2e_test.go	ad1e06477441	0
 bridge/colorcontrol_parity_matterjs_test.go	0c30c84fdf00	0
 bridge/commissioned_window_test.go	d2abedeab7f6	0
 bridge/commissioning_attempt_limit_parity_matterjs_test.go	72ed4853f2f4	0
-bridge/commissioning_attempts.go	7f0701177342	0
+bridge/commissioning_attempts.go	0d3d563ac584	0
 bridge/commissioning_gate.go	d903771df43c	0
 bridge/commissioning_gate_access_test.go	290a8dfa4a50	0
 bridge/commissioning_gate_test.go	a39c9d72a5da	0
@@ -277,7 +277,7 @@ bridge/commissioning_window_test.go	0f871025e565	0
 bridge/commissioning_window_verifier_test.go	879ebd13ce98	0
 bridge/component_host_test.go	f94d97b1d6eb	0
 bridge/configuration_version_test.go	65aac5e21769	0
-bridge/conn.go	22bfade47553	0
+bridge/conn.go	3bac35a2f55c	0
 bridge/conn_addrless_test.go	a9cb997a3626	0
 bridge/conn_handshake_initiator_test.go	b86f989f4fb4	0
 bridge/conn_handshake_test.go	82f18e9bc050	0
@@ -376,8 +376,8 @@ bridge/handshake_failure_unreported_test.go	367451130987	0
 bridge/handshake_initiator_key_test.go	fec8728baa1c	0
 bridge/handshake_retransmit_parity_matterjs_test.go	2be8365cc21b	0
 bridge/handshake_session_id_test.go	5fbaa092b108	0
-bridge/handshake_step.go	886ddd6ae6c8	0
-bridge/handshake_step_helper_test.go	f59d0c54b130	0
+bridge/handshake_step.go	e3c16e5b9844	0
+bridge/handshake_step_helper_test.go	5f3cb22e2f5e	0
 bridge/header_bytes_test.go	4e8b40e3aa12	0
 bridge/health_probe.go	9a99d6ae408a	0
 bridge/health_probe_test.go	256b91eb42d8	0
@@ -479,7 +479,7 @@ bridge/pase_provider.go	914b679172f0	0
 bridge/pase_provider_test.go	94bb9f021747	0
 bridge/pase_session_params_test.go	816f3b7f1e81	0
 bridge/pase_step.go	9300a373a355	0
-bridge/pase_step_test.go	712db65c2b15	0
+bridge/pase_step_test.go	31c8ed9febf7	0
 bridge/pase_steps_test.go	cf3640443d81	0
 bridge/pase_transcript_after_refusal_test.go	eafff438388b	0
 bridge/pase_window_closed_test.go	061db3f27604	0
@@ -546,7 +546,7 @@ bridge/sc_router_test.go	0578c119a359	0
 bridge/scenes_add_duplicate_tag_parity_matterjs_test.go	459c1ac25641	0
 bridge/seam.go	f9071bbe100a	0
 bridge/secure_harness_test.go	b4157c91715c	0
-bridge/securechannel.go	364164bf406e	0
+bridge/securechannel.go	f13e9b51c27a	0
 bridge/securechannel_bruteforce_test.go	25962ffb951b	0
 bridge/securechannel_close_parity_test.go	73bb4c9b842f	0
 bridge/securechannel_noop_test.go	443a4f1b0538	0
@@ -3810,7 +3810,7 @@ docs/guides/icd.md	4415ceadef40	0
 docs/guides/joint-fabric.md	8576d49268ab	0
 docs/guides/limits.md	c5a88ba1b15f	0
 docs/guides/linking.md	eb746bb1726a	0
-docs/guides/migrating-to-the-facade.md	d79a1be11098	0
+docs/guides/migrating-to-the-facade.md	bd10826fbf04	0
 docs/guides/network-infrastructure.md	fd6571c96f27	0
 docs/guides/observability.md	819013b3831f	0
 docs/guides/operations.md	1f5c4f32a1a5	0
@@ -5527,7 +5527,7 @@ notes/handover.md	fc04136411c6	0
 notes/manual-test-plan-0.4.0.md	bb4960bca0ee	0
 notes/manual-test-plan-m7-ble-wifi.md	1fe755b45f08	0
 notes/manual-test-plan-mdns-responder.md	bde5ce3e18e7	0
-notes/parity/by_design.md	9af29cbc26e8	0
+notes/parity/by_design.md	175dd9d0337a	0
 notes/parity/controller_profiles.md	d1ff0fe3cab6	0
 notes/parity/matter/README.md	084dda365d40	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
@@ -5929,7 +5929,7 @@ script/headercheck/overlap.go	4b3fe92c696b	0
 script/headercheck/pairs.go	4fc87936d740	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	ca6518a09e9d	0
-script/headercheck/reads.tsv	1c1c4628be7e	0
+script/headercheck/reads.tsv	ef91b32e11de	0
 script/headercheck/snapshot.go	27df694a0ff9	0
 script/headercheck/sources.go	c8991de92916	0
 script/headercheck/spectext.go	321842d16653	0

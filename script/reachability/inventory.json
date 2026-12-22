@@ -891,7 +891,7 @@
       "identifier": "TestAbortedStepLeavesTheNextWindowsFailSafe",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_step_test.go",
-      "line": 349
+      "line": 356
     },
     {
       "package": "bridge",
@@ -4622,7 +4622,7 @@
       "identifier": "TestFabricEventsRecordedBeforeTheDeferredCloseLeaveTheRing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/review2_r3_test.go",
-      "line": 216
+      "line": 220
     },
     {
       "package": "bridge",
@@ -4720,28 +4720,28 @@
       "identifier": "TestFailedOpenBesideTheNextWindow",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_step_test.go",
-      "line": 325
+      "line": 332
     },
     {
       "package": "bridge",
       "identifier": "TestFailedOpenEndsItsOwnPairing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_step_test.go",
-      "line": 307
+      "line": 314
     },
     {
       "package": "bridge",
       "identifier": "TestFailedOpenEndsItsPairingBesideTheNextWindows",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_step_test.go",
-      "line": 374
+      "line": 381
     },
     {
       "package": "bridge",
       "identifier": "TestFailedOpenLeavesTheNextWindowsSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_step_test.go",
-      "line": 274
+      "line": 281
     },
     {
       "package": "bridge",
@@ -4888,14 +4888,14 @@
       "identifier": "TestForeignSigma1ResumeNamesItsSessionW2B2a",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mutant_c4_case_w2b2a_test.go",
-      "line": 132
+      "line": 136
     },
     {
       "package": "bridge",
       "identifier": "TestForeignSigma3AnsweringResumeIsToleratedW2B2a",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mutant_c4_case_w2b2a_test.go",
-      "line": 150
+      "line": 154
     },
     {
       "package": "bridge",
@@ -5308,7 +5308,7 @@
       "identifier": "TestHandshakeHoldLifecycle",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_handshake_test.go",
-      "line": 146
+      "line": 150
     },
     {
       "package": "bridge",
@@ -5448,21 +5448,21 @@
       "identifier": "TestHostsPaseSessionsFailSafe",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_step_test.go",
-      "line": 517
+      "line": 524
     },
     {
       "package": "bridge",
       "identifier": "TestHostsPaseSessionsOfAFailedOpen",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_step_test.go",
-      "line": 433
+      "line": 440
     },
     {
       "package": "bridge",
       "identifier": "TestHostsPaseSessionsOfARevoke",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_step_test.go",
-      "line": 483
+      "line": 490
     },
     {
       "package": "bridge",
@@ -5861,7 +5861,7 @@
       "identifier": "TestLateSessionGoesWithItsWindow",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_step_test.go",
-      "line": 81
+      "line": 88
     },
     {
       "package": "bridge",
@@ -6477,7 +6477,7 @@
       "identifier": "TestPASEHoldCountsUntilItsTimeoutPasses",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_handshake_test.go",
-      "line": 286
+      "line": 290
     },
     {
       "package": "bridge",
@@ -6554,7 +6554,7 @@
       "identifier": "TestPASEStepNamesTheSessionItEstablished",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_handshake_test.go",
-      "line": 230
+      "line": 234
     },
     {
       "package": "bridge",
@@ -7863,7 +7863,7 @@
       "identifier": "TestRemovedFabricsEventsAreNotServedToItsIndexsNextHolder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/review2_r3_test.go",
-      "line": 172
+      "line": 176
     },
     {
       "package": "bridge",
@@ -8738,7 +8738,7 @@
       "identifier": "TestSessionEventsNameTheirFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/diag_session_fabric_test.go",
-      "line": 44
+      "line": 48
     },
     {
       "package": "bridge",
@@ -8997,7 +8997,7 @@
       "identifier": "TestSigma3EventNamesTheSessionItsStepEstablished",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/review2_r3_test.go",
-      "line": 135
+      "line": 139
     },
     {
       "package": "bridge",
@@ -9788,7 +9788,7 @@
       "identifier": "TestSuccessStatusReportKeepsTheHandshakeHold",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_handshake_test.go",
-      "line": 256
+      "line": 260
     },
     {
       "package": "bridge",
@@ -9858,7 +9858,7 @@
       "identifier": "TestTCPHandshakeHoldsConnection",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_handshake_test.go",
-      "line": 62
+      "line": 66
     },
     {
       "package": "bridge",
@@ -10166,7 +10166,7 @@
       "identifier": "TestUnnamedSessionGoesWithItsWindow",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_step_test.go",
-      "line": 178
+      "line": 185
     },
     {
       "package": "bridge",
