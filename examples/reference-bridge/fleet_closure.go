@@ -506,7 +506,7 @@ func (p *demoPanel) tick(ctx context.Context, gen uint64) {
 func isTrue(b *spec.Nullable[bool]) bool  { return b != nil && !b.Null && b.Value }
 func isFalse(b *spec.Nullable[bool]) bool { return b != nil && !b.Null && !b.Value }
 
-// nextPosition is the closure-app's GetPanelNextPosition (:1027-1062) with
+// nextPosition is the closure-app's GetPanelNextPosition (linux/ClosureManager.cpp:1027-1062) with
 // the step size a parameter: one step toward the target, never past it.
 func nextPosition(cur, tgt *spec.Nullable[uint16], by uint16) (uint16, bool) {
 	if cur == nil || cur.Null || tgt == nil || tgt.Null || cur.Value == tgt.Value {

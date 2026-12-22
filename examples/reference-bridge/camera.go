@@ -545,7 +545,7 @@ func statusErr(status contract.Status, format string, args ...any) error {
 
 type camVideoPort struct{ c *demoCamera }
 
-// VideoStreamAllocate is the manager's VideoStreamAllocate (:347-411):
+// VideoStreamAllocate is the manager's VideoStreamAllocate (camera-av-stream-manager.cpp:356-419):
 // DYNAMIC_CONSTRAINT_ERROR when no available stream is compatible, an
 // allocated compatible stream reused, else an unused compatible one if
 // the encoders allow it, RESOURCE_EXHAUSTED otherwise.
@@ -598,7 +598,7 @@ func camVideoCompatible(s, in csdef.VideoStreamStruct) bool {
 		s.MinBitRate <= in.MinBitRate && s.MaxBitRate >= in.MaxBitRate && in.KeyFrameInterval != 0
 }
 
-// VideoStreamModify is the manager's VideoStreamModify (:473-498).
+// VideoStreamModify is the manager's VideoStreamModify (camera-av-stream-manager.cpp:473-498).
 func (p camVideoPort) VideoStreamModify(_ context.Context, id uint16, _, _ *bool) error {
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
@@ -610,7 +610,7 @@ func (p camVideoPort) VideoStreamModify(_ context.Context, id uint16, _, _ *bool
 	return statusErr(contract.StatusNotFound, "video stream %d", id)
 }
 
-// VideoStreamDeallocate is the manager's VideoStreamDeallocate (:474-494).
+// VideoStreamDeallocate is the manager's VideoStreamDeallocate (camera-av-stream-manager.cpp:500-521).
 func (p camVideoPort) VideoStreamDeallocate(ctx context.Context, id uint16) error {
 	p.c.mu.Lock()
 	found := false
@@ -631,7 +631,7 @@ func (p camVideoPort) VideoStreamDeallocate(ctx context.Context, id uint16) erro
 
 type camAudioPort struct{ c *demoCamera }
 
-// AudioStreamAllocate is the manager's AudioStreamAllocate (:496-524):
+// AudioStreamAllocate is the manager's AudioStreamAllocate (camera-av-stream-manager.cpp:523-551):
 // the first compatible available stream, allocated or not.
 func (p camAudioPort) AudioStreamAllocate(_ context.Context, args csdef.AudioStreamStruct) (uint16, error) {
 	p.c.mu.Lock()
@@ -646,7 +646,7 @@ func (p camAudioPort) AudioStreamAllocate(_ context.Context, args csdef.AudioStr
 	return 0, statusErr(contract.StatusDynamicConstraintError, "no available audio stream is compatible")
 }
 
-// AudioStreamDeallocate is the manager's AudioStreamDeallocate (:553-571).
+// AudioStreamDeallocate is the manager's AudioStreamDeallocate (camera-av-stream-manager.cpp:553-571).
 func (p camAudioPort) AudioStreamDeallocate(_ context.Context, id uint16) error {
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
@@ -662,7 +662,7 @@ func (p camAudioPort) AudioStreamDeallocate(_ context.Context, id uint16) error 
 type camSnapshotPort struct{ c *demoCamera }
 
 // SnapshotStreamAllocate is the manager's SnapshotStreamAllocate
-// (:546-625): DYNAMIC_CONSTRAINT_ERROR unless the camera's stream is
+// (camera-av-stream-manager.cpp:573-673): DYNAMIC_CONSTRAINT_ERROR unless the camera's stream is
 // compatible, an allocated compatible stream reused, the encoders
 // checked, then a new stream with the next id (AddSnapshotStream).
 func (p camSnapshotPort) SnapshotStreamAllocate(_ context.Context, args csdef.SnapshotStreamStruct) (uint16, error) {
@@ -697,7 +697,7 @@ func (p camSnapshotPort) SnapshotStreamAllocate(_ context.Context, args csdef.Sn
 	return next, nil
 }
 
-// SnapshotStreamModify is the manager's SnapshotStreamModify (:675-700).
+// SnapshotStreamModify is the manager's SnapshotStreamModify (camera-av-stream-manager.cpp:675-700).
 func (p camSnapshotPort) SnapshotStreamModify(_ context.Context, id uint16, _, _ *bool) error {
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
@@ -708,7 +708,7 @@ func (p camSnapshotPort) SnapshotStreamModify(_ context.Context, id uint16, _, _
 }
 
 // SnapshotStreamDeallocate is the manager's SnapshotStreamDeallocate
-// (:654-677); the reference count is the server's check.
+// (camera-av-stream-manager.cpp:702-733); the reference count is the server's check.
 func (p camSnapshotPort) SnapshotStreamDeallocate(_ context.Context, id uint16) error {
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
@@ -922,7 +922,7 @@ func (p camPushPort) ModifyPushTransport(ctx context.Context, id uint16, options
 	return nil
 }
 
-// SetTransportStatus is the manager's SetTransportStatus (:239-285): no
+// SetTransportStatus is the manager's SetTransportStatus (push-av-stream-manager.cpp:417-480): no
 // Active while a privacy mode is on (INVALID_IN_STATE).
 func (p camPushPort) SetTransportStatus(ctx context.Context, ids []uint16, status padef.TransportStatusEnum) error {
 	if status == padef.TransportStatusActive {
@@ -1069,7 +1069,7 @@ func (c *demoCamera) pushTransport() padef.Host {
 	return c.camera.PushAvStreamTransport().Host()
 }
 
-// motionTriggered is the manager's HandleZoneTrigger (:903-924): every
+// motionTriggered is the manager's HandleZoneTrigger (push-av-stream-manager.cpp:903-924): every
 // Active motion transport begins with the reason Automation and ends after
 // its InitialDuration.
 func (c *demoCamera) motionTriggered(ctx context.Context) {
@@ -1101,7 +1101,7 @@ func (c *demoCamera) motionTriggered(ctx context.Context) {
 				continue
 			}
 		}
-		// A new activation once the detected duration is over (:357-369,
+		// A new activation once the detected duration is over (pushav-transport.cpp:357-369 at 6170af84,
 		// augmented and the previous duration reset, :362, :367); else
 		// the recording is augmented up to the maximum, but only if it
 		// was not augmented yet or ran for at least the previous

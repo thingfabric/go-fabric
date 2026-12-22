@@ -227,14 +227,13 @@ the same two mechanisms CHIP's own example apps take (`control.go`):
   NTPServer is not declared. Without the flag the root serves UTCTime and
   Granularity alone.
 
-- `--unit-testing` (TESTING ONLY) serves CHIP's UnitTesting cluster
-  (`0xFFF1FC05`, `unit_testing.go`) on the Aggregator, endpoint 1, as
-  matter.js's all-clusters test app serves it: the four attributes
-  TC-IDM-3.1 and TC-IDM-4.1 write for their data types (`floatSingle`,
-  `octetString`, `structAttr`, `listLongOctetString`), stored as written,
-  and the manufacturer-specific cluster TC-IDM-2.1 step 21 looks for. The
-  cluster is stated by hand through `cluster/spec`; it is in no Matter
-  specification. Without the flag the composition is unchanged.
+- `--unit-testing` (TESTING ONLY) serves chip's cluster for tests, UnitTesting
+  (`0xFFF1FC05`, `unit_testing.go`), on the Aggregator, endpoint 1, as
+  matter.js's all-clusters test app does. It has the attributes of
+  TC-IDM-3.1 and TC-IDM-4.1 (`floatSingle`, `octetString`, `structAttr`,
+  `listLongOctetString`), stored as written, and is the
+  manufacturer-specific cluster of TC-IDM-2.1 step 21. No schema has it, so
+  it is stated by hand through `cluster/spec`. Without the flag the composition is unchanged.
 
 - `--ota-provider` (TESTING ONLY) serves one embedded test OTA image
   (`ota_provider.go`) through the node's OTA Software Update Provider

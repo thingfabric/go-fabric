@@ -95,14 +95,13 @@ func write(t *testing.T, s *bridgetest.Session, path im.ConcreteAttributePath, v
 	}
 }
 
-// TestUnitTestingServesWhatTheGoTHWrites settles, over the wire against
-// the daemon, what the data-type steps of TC-IDM-3.1 (7, 8, 9, 13) and
-// TC-IDM-4.1 (7) need of --unit-testing's cluster, a definition stated by
-// hand through cluster/spec: the initial state of matter.js's
-// UnitTestingServer, a written float, octet string and struct read back as
-// written — the struct through the definition's own Decode, as no
-// generated decoder knows the cluster — and the long octet-string list
-// replaced whole.
+// TestUnitTestingServesWhatTheGoTHWrites settles, over the wire against the
+// daemon, what steps 7, 8, 9 and 13 of TC-IDM-3.1 and step 7 of TC-IDM-4.1
+// need of --unit-testing's cluster, a definition stated by hand through
+// cluster/spec: the initial state of matter.js's UnitTestingServer, a written
+// float, octet string and struct read back as written — the struct through the
+// definition's own Decode, as no generated decoder knows the cluster — and the
+// long octet-string list replaced whole.
 //
 // Mirrors matter.js support/chip-testing/src/cert/unit-testing-cluster.ts:91-106
 // and test/cert/TC-IDM-3.1.test.ts:80-85 (the written values) at effbe2151.
@@ -152,7 +151,7 @@ func TestUnitTestingServesWhatTheGoTHWrites(t *testing.T) {
 	}
 
 	// The list replaced whole with one entry: three, as TC-IDM-3.1 step 13
-	// writes them (:85), fit no message and go as a chunked write
+	// writes them (TC-IDM-3.1.test.ts:85), fit no message and go as a chunked write
 	// (TestUnitTestingListAppend).
 	write(t, s, unitTestingPath(unitTestingAttrListLongOctetString), func(e *tlv.Encoder, tag tlv.Tag) {
 		e.StartArray(tag)

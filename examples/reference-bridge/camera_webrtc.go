@@ -102,7 +102,7 @@ func (c *demoCamera) sessionSignal(id uint16) *camSessionSignal {
 	return sig
 }
 
-// sessionEnded is the camera-app's CleanupSession (:1021-1050) for the
+// sessionEnded is the camera-app's CleanupSession (webrtc-provider-manager.cpp:1131-1163) for the
 // simulation: the session's streams are released and its pending Answer
 // stopped.
 func (c *demoCamera) sessionEnded(ctx context.Context, id uint16) {
@@ -169,9 +169,9 @@ func (c *demoCamera) acquireStreams(ctx context.Context, id uint16, videos, audi
 	c.mu.Unlock()
 }
 
-// releaseStreams is ReleaseAudioVideoStreams (:1346-1359 →
+// releaseStreams is ReleaseAudioVideoStreams (webrtc-provider-manager.cpp:1484-1500 →
 // OnTransportReleaseAudioVideoStreams, camera-av-stream-manager.cpp:
-// 1027-1086): the streams the session counted are counted down, once.
+// 1143-1201): the streams the session counted are counted down, once.
 func (c *demoCamera) releaseStreams(ctx context.Context, id uint16) {
 	c.countDown(ctx, id, c.takeStreams(id))
 }

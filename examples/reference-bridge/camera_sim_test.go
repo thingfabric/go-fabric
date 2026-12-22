@@ -976,9 +976,9 @@ func TestCameraSimAVSUM28(t *testing.T) {
 				}
 			}
 
-			// Step 2 (:99-103): an unknown stream.
+			// Step 2 (TC_AVSUM_2_8.py:99-103): an unknown stream.
 			move("2", avdef.DptzRelativeMoveRequest{VideoStreamId: 5, ZoomDelta: i8(50)}, contract.StatusNotFound)
-			// Step 3 (:107): allocate.
+			// Step 3 (TC_AVSUM_2_8.py:107): allocate.
 			req := simVideoRequest()
 			req.MaxResolution = tc.maxRes
 			resp, status := simInvoke(c.camera.CameraAvStreamManagement().Underlying(), csdef.CmdVideoStreamAllocate, req)
@@ -988,10 +988,10 @@ func TestCameraSimAVSUM28(t *testing.T) {
 			if id := resp.(csdef.VideoStreamAllocateResponse).VideoStreamId; id != tc.id {
 				t.Fatalf("allocated stream %d, want %d", id, tc.id)
 			}
-			// Step 4 (:111): a zoom delta out of range.
+			// Step 4 (TC_AVSUM_2_8.py:111): a zoom delta out of range.
 			move("4", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, ZoomDelta: i8(101)}, contract.StatusConstraintError)
 
-			// Step 5 (:117-137): the viewport at the top right, half the
+			// Step 5 (TC_AVSUM_2_8.py:117-137): the viewport at the top right, half the
 			// stream's width, no smaller than the minimum viewport.
 			st, mw, mh := tc.maxRes, int(camMinWidth), int(camMinHeight)
 			w := max(int(st.Width)/2, mw)
@@ -1007,7 +1007,7 @@ func TestCameraSimAVSUM28(t *testing.T) {
 			}
 			at("5", tc.step5)
 
-			// Steps 6-10 (:141-170): a move past an edge pins the
+			// Steps 6-10 (TC_AVSUM_2_8.py:141-170): a move past an edge pins the
 			// viewport there with its size kept.
 			move("6", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaX: i16(-2 * (sw - w)), DeltaY: i16(-2 * h)}, contract.StatusSuccess)
 			at("7", vp(0, 0, uint16(w), uint16(h))) //nolint:gosec // inside the sensor
@@ -1018,7 +1018,7 @@ func TestCameraSimAVSUM28(t *testing.T) {
 			move("10", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaX: i16(-sw), DeltaY: i16(-sh)}, contract.StatusSuccess)
 			at("10", vp(0, 0, uint16(w), uint16(h))) //nolint:gosec // inside the sensor
 
-			// Steps 11-15 (:173-195): a move inside the sensor shifts it.
+			// Steps 11-15 (TC_AVSUM_2_8.py:173-195): a move inside the sensor shifts it.
 			prev := viewport()
 			dx := min(100, sw-int(prev.X2))
 			move("11", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaX: i16(dx)}, contract.StatusSuccess)
@@ -1029,7 +1029,7 @@ func TestCameraSimAVSUM28(t *testing.T) {
 			at("15", vp(prev.X1, prev.Y1+uint16(dy), prev.X2, prev.Y2+uint16(dy))) //nolint:gosec // dy ≤ 100
 			at("15 (fact note)", tc.step15)
 
-			// Steps 16-17 (:201-222): to the bottom right, then a full
+			// Steps 16-17 (TC_AVSUM_2_8.py:201-222): to the bottom right, then a full
 			// zoom in, inside the sensor and no smaller than the minimum
 			// viewport; a second one changes nothing.
 			prev = viewport()
@@ -1043,7 +1043,7 @@ func TestCameraSimAVSUM28(t *testing.T) {
 			move("17", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, ZoomDelta: i8(100)}, contract.StatusSuccess)
 			at("17", in)
 
-			// Step 18 (:227-242): full zooms out, at most 20, until the
+			// Step 18 (TC_AVSUM_2_8.py:227-242): full zooms out, at most 20, until the
 			// viewport stops changing, then the sensor's width or height.
 			out, stable := viewport(), false
 			for range 20 {
@@ -1060,7 +1060,7 @@ func TestCameraSimAVSUM28(t *testing.T) {
 			}
 			at("18 (fact note)", tc.step18)
 
-			// Steps 19-21 (:249-264): a tenth of the sensor, the origin
+			// Steps 19-21 (TC_AVSUM_2_8.py:249-264): a tenth of the sensor, the origin
 			// clamped to the sensor, the size kept.
 			dx, dy = sw/10, sh/10
 			move("19", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaX: i16(dx), DeltaY: i16(dy)}, contract.StatusSuccess)

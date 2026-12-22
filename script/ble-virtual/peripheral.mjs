@@ -90,7 +90,7 @@ class WifiNetworkCommissioningServer extends NetworkCommissioningBehavior.with(
 
     addOrUpdateWiFiNetwork({ ssid, breadcrumb: crumb }) {
         console.log(`ble-virtual-peripheral: AddOrUpdateWiFiNetwork ssid=${Bytes.toString(ssid)}`);
-        this.env.get(DeviceCommissioner).assertFailsafeArmed("Failsafe timer needs to be armed to add or update networks.");
+        this.env.get(DeviceCommissioner).assertFailsafeArmed("no fail-safe is armed, so no network is added");
         breadcrumb(this, crumb);
         const networkingStatus = NetworkCommissioning.NetworkCommissioningStatus.Success;
         this.state.lastNetworkingStatus = networkingStatus;
@@ -99,7 +99,7 @@ class WifiNetworkCommissioningServer extends NetworkCommissioningBehavior.with(
     }
 
     removeNetwork({ breadcrumb: crumb }) {
-        this.env.get(DeviceCommissioner).assertFailsafeArmed("Failsafe timer needs to be armed to add or update networks.");
+        this.env.get(DeviceCommissioner).assertFailsafeArmed("no fail-safe is armed, so no network is added");
         breadcrumb(this, crumb);
         const networkingStatus = NetworkCommissioning.NetworkCommissioningStatus.Success;
         this.state.lastNetworkingStatus = networkingStatus;
@@ -109,7 +109,7 @@ class WifiNetworkCommissioningServer extends NetworkCommissioningBehavior.with(
 
     async connectNetwork({ breadcrumb: crumb }) {
         console.log("ble-virtual-peripheral: ConnectNetwork");
-        this.env.get(DeviceCommissioner).assertFailsafeArmed("Failsafe timer needs to be armed to add or update networks.");
+        this.env.get(DeviceCommissioner).assertFailsafeArmed("no fail-safe is armed, so no network is added");
         breadcrumb(this, crumb);
         this.state.networks[0].connected = true;
         const networkingStatus = NetworkCommissioning.NetworkCommissioningStatus.Success;
