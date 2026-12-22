@@ -12242,15 +12242,6 @@
     "windows": "d83c4fbf"
    }
   ],
-  "cluster/jointfabric/datastore_ops.go": [
-   {
-    "hash": "fa29fc61fab40c8d",
-    "words": 7,
-    "source": "connectedhomeip",
-    "file": "src/app/server/JointFabricDatastore.cpp",
-    "windows": "fa29fc61"
-   }
-  ],
   "cluster/levelcontrol/held.go": [
    {
     "hash": "c9053b08b40e42a5",

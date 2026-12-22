@@ -20,7 +20,7 @@ import (
 // A node takes one sync at a time, in the order the changes were made. An
 // ACL or binding entry reaches the node as a read of its whole list and a
 // write back, so two of them at once would lose one; a group and its key
-// set, or an add and a removal of the same entry, must arrive in order. A
+// set, or one entry's add and its removal, must arrive in order. A
 // refresh holds the node until it ends. Different nodes do not wait for
 // each other.
 //
@@ -373,7 +373,7 @@ func (d *Datastore) bindingSync(node datatype.NodeID, endpoint datatype.Endpoint
 }
 
 // aclSync brings an ACL entry to its node, merged into the node's list as
-// bindingSync merges a binding: the value the entry had before an update
+// bindingSync merges a binding: a value an update superseded
 // is replaced, and leaves with the entry when it is removed. Once the node
 // has the value sent, that is what a later update supersedes
 // (StartAclEntrySync, JointFabricDatastore.cpp:2908-2974 at 043d5633).

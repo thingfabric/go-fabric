@@ -183,7 +183,7 @@ func bury[E any, P synced[E]](tombstones *[]E, e P, bound int) {
 	*tombstones = append(*tombstones, *e)
 }
 
-// dropRefused drops the node's entries whose sync failed for good.
+// dropRefused drops what the node refused with a failure no retry cures.
 func dropRefused[E any, P synced[E]](list, tombstones *[]E, bound int, node datatype.NodeID) {
 	drop(list, func(e *E) bool {
 		if P(e).node() != node || !permanent(*P(e).status()) {
@@ -394,9 +394,9 @@ func (d *Datastore) mergeBindingsLocked(nodeID datatype.NodeID, ep datatype.Endp
 
 // markWriteFailed records on the node's entries that it refused its whole
 // list, and returns the entries to send on their own. The node answers one
-// status for the list, and only an entry it did not have can have caused
-// it: a status that would drop the entry is recorded when the write held a
-// single such entry; with several, each records FAILURE and is sent alone
+// status for the list, and the cause is an entry new to it: a status that
+// would drop the entry is recorded when the write held one new entry; with
+// several, each records FAILURE and is sent alone
 // to get its own. A removal, which the write left out, never records a
 // status that would drop it (:487-544).
 func markWriteFailed[E any, P synced[E]](entries []E, node datatype.NodeID, inWrite func(*E) bool, code contract.Status) (alone []E) {

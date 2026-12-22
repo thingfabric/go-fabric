@@ -962,7 +962,7 @@ func (c *AmbientContext) Close() { _ = c.MatterClose(context.Background()) }
 // a server that comes back must not show what it saw before it left. The
 // settings and the supported types stay. Mirrors connectedhomeip
 // src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp:91-118
-// at 043d5633 (Shutdown), which forgets the supported types as well: its
+// at 043d5633 (Shutdown), which clears the supported types as well: its
 // application sets them again at the start.
 func (c *AmbientContext) MatterClose(ctx context.Context) error {
 	return c.mutate(ctx, func(st *acState, _ *[]event) error {

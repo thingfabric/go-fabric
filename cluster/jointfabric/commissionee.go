@@ -22,7 +22,7 @@ import (
 //   - src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp: the stages;
 //   - src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.h: the method set.
 
-// rootPublicKeyLength is an uncompressed P-256 public key.
+// rootPublicKeyLength is the length of a root's P-256 key, uncompressed.
 const rootPublicKeyLength = 65
 
 // errCommissionerInfo is a commissioner whose administrator data does not

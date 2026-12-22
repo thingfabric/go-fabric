@@ -113,8 +113,8 @@ func TestAnnounceLeavesAnotherFabricsAttempt(t *testing.T) {
 	}
 }
 
-// TestAnnounceTakesOverAStaleAttempt: fabric 3 never armed a fail-safe after
-// its announcement; fabric 4's ends its attempt first — also one that is
+// TestAnnounceTakesOverAStaleAttempt: fabric 3 announced and armed no
+// fail-safe; fabric 4's announcement ends its attempt first — also one that is
 // refused afterwards.
 func TestAnnounceTakesOverAStaleAttempt(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})

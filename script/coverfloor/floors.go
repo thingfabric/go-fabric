@@ -89,7 +89,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/cluster/camera", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/cluster/tls", min: 88},
 	{pkg: "thingfabric.dev/go-fabric/cluster/sensing", min: 93},
-	{pkg: "thingfabric.dev/go-fabric/cluster/jointfabric", min: 93}, // chip 043d5633: 93.4 measured with the sync queue and the ported datastore and joint commissioning cases; 88 before
+	{pkg: "thingfabric.dev/go-fabric/cluster/jointfabric", min: 93}, // 93.4 measured with the node sync queue and the cases of the datastore and the joint commissioning; 88 before
 	{
 		pkg: "thingfabric.dev/go-fabric/cluster/transition",
 		min: 93,
