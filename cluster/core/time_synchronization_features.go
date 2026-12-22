@@ -337,75 +337,51 @@ func (t *TimeSynchronization) chipEpochMicros() (uint64, bool) {
 	return uint64(now.UnixMicro() - matterEpochOffsetSec*1_000_000), true //nolint:gosec // non-negative, UTC checked it
 }
 
-// updateTimeZoneStateLocked is chip's UpdateTimeZoneState (:916-952): an
-// entry whose validAt has passed becomes the active one (its validAt 0)
-// and the entries before it leave the list, which is stored.
-func (t *TimeSynchronization) updateTimeZoneStateLocked(ctx context.Context) timeState {
+// settleTimeZoneLocked makes the TimeZone list what it is now
+// ([timeZoneAt]) and stores a shortened one: chip's UpdateTimeZoneState
+// (:916-952). It answers Changed when another zone became the active one,
+// Invalid without a UTC and, with the error, when the store refused the
+// list, which is then shortened in memory alone.
+func (t *TimeSynchronization) settleTimeZoneLocked(ctx context.Context) (timeState, error) {
 	now, ok := t.chipEpochMicros()
-	tz := t.state.timeZone
-	if !ok || len(tz) == 0 {
-		return timeStateInvalid
+	if !ok || len(t.state.timeZone) == 0 {
+		return timeStateInvalid, nil
 	}
-	active := 0
-	for i := range tz {
-		if tz[i].ValidAt != 0 && tz[i].ValidAt <= now {
-			tz[i].ValidAt = 0
-			active = i
-		}
+	list := timeZoneAt(t.state.timeZone, now)
+	if len(list) == len(t.state.timeZone) {
+		return timeStateActive, nil
 	}
-	if active == 0 {
-		return timeStateActive
+	t.state.timeZone = list
+	if err := t.save(ctx, timeSyncKeyTimeZone, list); err != nil {
+		return timeStateInvalid, err
 	}
-	t.state.timeZone = deepcopy.Each(tz[active:])
-	if err := t.save(ctx, timeSyncKeyTimeZone, t.state.timeZone); err != nil {
-		return timeStateInvalid
-	}
-	return timeStateChanged
+	return timeStateChanged, nil
 }
 
-// updateDSTOffsetStateLocked is chip's UpdateDSTOffsetState (:954-1010):
-// the DST offset in effect now, the expired ones dropped; the last one
-// expiring clears the list (DSTTableEmpty), one expiring before the next
-// starts takes offset 0 in memory.
-func (t *TimeSynchronization) updateDSTOffsetStateLocked(ctx context.Context, p *pending) timeState {
+// settleDSTOffsetLocked makes the DSTOffset list what it is now
+// ([dstOffsetAt]): chip's UpdateDSTOffsetState (:954-1010). A shortened list
+// is stored, one whose last entry expired is cleared (DSTTableEmpty), and
+// an entry that expired before the next starts takes offset 0 in memory, as
+// chip keeps it (:995). The state is Invalid without a UTC and, with the
+// error, when the store refused the shortened list.
+func (t *TimeSynchronization) settleDSTOffsetLocked(ctx context.Context, p *pending) (timeState, error) {
 	now, ok := t.chipEpochMicros()
-	dst := t.state.dstOffset
-	if !ok || len(dst) == 0 {
-		return timeStateInvalid
+	if !ok {
+		return timeStateInvalid, nil
 	}
-	active, stopped := 0, true
-	for i := range dst {
-		if dst[i].ValidStarting <= now {
-			active, stopped = i, false
+	held := len(t.state.dstOffset)
+	state, list := dstOffsetAt(t.state.dstOffset, now)
+	if len(list) == 0 && held > 0 {
+		_ = t.clearDSTOffsetLocked(ctx, p) // logged; a state read has no caller to answer
+		return state, nil
+	}
+	t.state.dstOffset = list
+	if len(list) < held {
+		if err := t.save(ctx, timeSyncKeyDSTOffset, list); err != nil {
+			return timeStateInvalid, err
 		}
 	}
-	if stopped {
-		return timeStateStopped
-	}
-	cur := &dst[active]
-	if cur.Offset == 0 && cur.ValidUntil.Null {
-		return timeStateStopped
-	}
-	if !cur.ValidUntil.Null && cur.ValidUntil.Value <= now {
-		if active+1 >= len(dst) {
-			_ = t.clearDSTOffsetLocked(ctx, p) // logged; a state read has no caller to answer
-			return timeStateInvalid
-		}
-		previous := cur.Offset
-		cur.Offset = 0 // not stored, as chip keeps it in memory (:995)
-		if previous == 0 {
-			return timeStateStopped
-		}
-		return timeStateChanged
-	}
-	if active > 0 {
-		t.state.dstOffset = slices.Clone(dst[active:])
-		if err := t.save(ctx, timeSyncKeyDSTOffset, t.state.dstOffset); err != nil {
-			return timeStateInvalid
-		}
-		return timeStateChanged
-	}
-	return timeStateActive
+	return state, nil
 }
 
 // clearDSTOffsetLocked is chip's ClearDSTOffset (:826-832): the list
@@ -461,8 +437,8 @@ func (t *TimeSynchronization) localTime() (uint64, bool) {
 }
 
 // localTimeAtLocked is [TimeSynchronization.settleLocked]'s value without
-// its effects: the DST and time-zone states it would settle, computed on
-// copies (dstOffsetAt, timeZoneOffsetAt). t.mu is held.
+// its effects: the lists it would leave ([dstOffsetAt], [timeZoneAt]).
+// t.mu is held.
 func (t *TimeSynchronization) localTimeAtLocked() (uint64, bool) {
 	now, ok := t.chipEpochMicros()
 	if !ok {
@@ -472,7 +448,7 @@ func (t *TimeSynchronization) localTimeAtLocked() (uint64, bool) {
 	if state == timeStateInvalid || len(t.state.timeZone) == 0 || len(dst) == 0 {
 		return 0, false
 	}
-	tzOffset := timeZoneOffsetAt(t.state.timeZone, now)
+	tzOffset := int64(timeZoneAt(t.state.timeZone, now)[0].Offset)
 	var dstOffset int64
 	if first := dst[0]; first.ValidStarting <= now {
 		dstOffset = int64(first.Offset)
@@ -482,9 +458,8 @@ func (t *TimeSynchronization) localTimeAtLocked() (uint64, bool) {
 	return uint64(sec)*1_000_000 + rem, true           //nolint:gosec // a local time after the epoch
 }
 
-// dstOffsetAt is [TimeSynchronization.updateDSTOffsetStateLocked]'s
-// outcome at now without its effects: the state it answers and the list
-// it leaves — the expired entries dropped, an entry expired before the
+// dstOffsetAt is the DST state of dst at now and the list it leaves: the
+// entries before the one in effect dropped, an entry expired before the
 // next starts at offset 0, none after the last one expired. dst is not
 // changed.
 func dstOffsetAt(dst []timesyncdef.DSTOffsetStruct, now uint64) (timeState, []timesyncdef.DSTOffsetStruct) {
@@ -517,22 +492,27 @@ func dstOffsetAt(dst []timesyncdef.DSTOffsetStruct, now uint64) (timeState, []ti
 		return timeStateChanged, out
 	}
 	if active > 0 {
-		return timeStateChanged, dst[active:]
+		return timeStateChanged, slices.Clone(dst[active:])
 	}
 	return timeStateActive, dst
 }
 
-// timeZoneOffsetAt is the offset of the time zone
-// [TimeSynchronization.updateTimeZoneStateLocked] leaves active at now:
-// the last entry whose validAt has passed, else the first.
-func timeZoneOffsetAt(tz []timesyncdef.TimeZoneStruct, now uint64) int64 {
+// timeZoneAt is the list tz leaves at now: the last entry whose validAt has
+// passed is the active one, its validAt 0, and the entries before it are
+// gone. tz is not changed.
+func timeZoneAt(tz []timesyncdef.TimeZoneStruct, now uint64) []timesyncdef.TimeZoneStruct {
 	active := 0
 	for i := range tz {
 		if tz[i].ValidAt != 0 && tz[i].ValidAt <= now {
 			active = i
 		}
 	}
-	return int64(tz[active].Offset)
+	if active == 0 {
+		return tz
+	}
+	list := deepcopy.Each(tz[active:])
+	list[0].ValidAt = 0
+	return list
 }
 
 // settleLocked is what chip's GetLocalTime does besides answering
@@ -546,8 +526,8 @@ func (t *TimeSynchronization) settleLocked(ctx context.Context, p *pending) {
 	if !ok {
 		return
 	}
-	state := t.updateDSTOffsetStateLocked(ctx, p)
-	if state == timeStateInvalid && len(t.state.dstOffset) > 0 {
+	state, err := t.settleDSTOffsetLocked(ctx, p)
+	if err != nil {
 		// The cut of the DST list was not stored (the list is cut in
 		// memory, R2-P6-store-1266): the time zones are left unsettled,
 		// so settledAt stays and the timer runs again at once, where
@@ -563,7 +543,7 @@ func (t *TimeSynchronization) settleLocked(ctx context.Context, p *pending) {
 	if state == timeStateInvalid {
 		return
 	}
-	if t.updateTimeZoneStateLocked(ctx) == timeStateChanged {
+	if tz, _ := t.settleTimeZoneLocked(ctx); tz == timeStateChanged {
 		t.timeZoneStatusEventLocked(p)
 	}
 	if len(t.state.timeZone) == 0 || len(t.state.dstOffset) == 0 || state != timeStateChanged {
@@ -915,36 +895,32 @@ func (t *TimeSynchronization) setTimeZoneLocked(ctx context.Context, list []time
 	if len(list) > timeZoneListMaxSize {
 		return false, errTimeSyncTooMany
 	}
-	if len(list) == 0 {
-		t.state.timeZone = defaultTimeZone()
-		p.changed(timesyncdef.AttrTimeZone)
-		return false, t.save(ctx, timeSyncKeyTimeZone, t.state.timeZone)
-	}
-	lastState := t.updateTimeZoneStateLocked(ctx)
-	var last timesyncdef.TimeZoneStruct
-	if lastState != timeStateInvalid {
-		last = t.state.timeZone[0]
-	}
-	next := make([]timesyncdef.TimeZoneStruct, 0, len(list))
 	for i, tz := range list {
 		if err := checkTimeZoneEntry(i, tz); err != nil {
 			return false, err
 		}
-		entry := timesyncdef.TimeZoneStruct{Offset: tz.Offset, ValidAt: tz.ValidAt}
-		if tz.Name != nil && *tz.Name != "" { // an empty name is no name (:681-698)
-			name := *tz.Name
-			entry.Name = &name
+	}
+	next := defaultTimeZone()
+	if len(list) > 0 {
+		next = deepcopy.Each(list)
+		for i := range next {
+			if name := next[i].Name; name != nil && *name == "" { // an empty name is no name (:681-698)
+				next[i].Name = nil
+			}
 		}
-		next = append(next, entry)
+		if now, ok := t.chipEpochMicros(); ok && len(t.state.timeZone) > 0 {
+			was := timeZoneAt(t.state.timeZone, now)[0]
+			next = timeZoneAt(next, now)
+			statusChanged = next[0].Offset != was.Offset ||
+				(next[0].Name != nil && was.Name != nil && *next[0].Name != *was.Name)
+		}
+	}
+	if err := t.save(ctx, timeSyncKeyTimeZone, next); err != nil {
+		return false, err
 	}
 	t.state.timeZone = next
-	if lastState != timeStateInvalid && t.updateTimeZoneStateLocked(ctx) != timeStateInvalid {
-		tz := t.state.timeZone[0]
-		statusChanged = tz.Offset != last.Offset ||
-			(tz.Name != nil && last.Name != nil && *tz.Name != *last.Name)
-	}
 	p.changed(timesyncdef.AttrTimeZone)
-	return statusChanged, t.save(ctx, timeSyncKeyTimeZone, t.state.timeZone)
+	return statusChanged, nil
 }
 
 // checkTimeZoneEntry is SetTimeZone's rule for the entry at i: the offset
@@ -979,18 +955,14 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 		t.mu.Unlock()
 		t.flush(ctx, contract.OriginFrom(ctx), &p)
 	}()
-	saved := deepcopy.Each(t.state.timeZone)
 	statusChanged, err := t.setTimeZoneLocked(ctx, req.TimeZone, &p)
 	if err != nil {
-		t.state.timeZone = saved
-		p.attrs = nil
 		return nil, timeSyncStatusOf("SetTimeZone", err)
 	}
 	if statusChanged {
 		t.timeZoneStatusEventLocked(&p)
 	}
 	resp := timesyncdef.SetTimeZoneResponse{DstOffsetRequired: true}
-	t.updateTimeZoneStateLocked(ctx)
 	if t.timeZoneDatabase() != timesyncdef.TimeZoneDatabaseNone && len(t.state.timeZone) > 0 && t.cfg.DSTOffsetsFor != nil {
 		if name := t.state.timeZone[0].Name; name != nil {
 			if offsets, ok := t.cfg.DSTOffsetsFor(ctx, *name); ok && validDSTOffsets(offsets) == nil && len(offsets) <= dstOffsetListMaxSize {
@@ -1005,8 +977,8 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 		}
 	}
 	if resp.DstOffsetRequired {
-		state := t.updateDSTOffsetStateLocked(ctx, &p)
-		_ = t.clearDSTOffsetLocked(ctx, &p) // logged; SetTimeZone does not answer it
+		state, _ := t.settleDSTOffsetLocked(ctx, &p) // a list the store refuses is cleared next
+		_ = t.clearDSTOffsetLocked(ctx, &p)          // logged; SetTimeZone does not answer it
 		if state == timeStateActive || state == timeStateChanged {
 			t.dstStatusEvent(&p, false)
 		}
@@ -1082,11 +1054,11 @@ func (t *TimeSynchronization) handleSetDSTOffset(ctx context.Context, fields any
 		t.mu.Unlock()
 		t.flush(ctx, contract.OriginFrom(ctx), &p)
 	}()
-	before := t.updateDSTOffsetStateLocked(ctx, &p)
+	before, _ := t.settleDSTOffsetLocked(ctx, &p) // the list is replaced next
 	if err := t.setDSTOffsetLocked(ctx, req.DstOffset, &p); err != nil {
 		return timeSyncStatusOf("SetDSTOffset", err)
 	}
-	if after := t.updateDSTOffsetStateLocked(ctx, &p); after != before {
+	if after, _ := t.settleDSTOffsetLocked(ctx, &p); after != before {
 		t.dstStatusEvent(&p, after == timeStateActive)
 	}
 	return nil
