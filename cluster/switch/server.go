@@ -665,8 +665,9 @@ func (s *Server) endMultiPressSequence() {
 // the timers stop, a raw position still being debounced is forgotten, and
 // the current position is where the next input starts. What was decided
 // before the call is still delivered. Mirrors matter.js
-// SwitchServer.ts:98-119. ctx is the host's, entered as
-// [Server.SetRawPosition] enters it.
+// SwitchServer.ts:98-119, but for the lock it waits for and the results
+// it clears (BD-Matter-Switch-LockAsMutexAndOutbox). ctx is the host's, entered
+// as [Server.SetRawPosition] enters it.
 func (s *Server) ResetState(ctx context.Context) {
 	ctx = hostcall.Enter(ctx)
 	s.mu.Lock()

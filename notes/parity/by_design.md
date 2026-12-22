@@ -5416,20 +5416,25 @@ By design. Test roots enter through `attestation.Trust`'s own option
 
 ### BD-Matter-Switch-LockAsMutexAndOutbox — a switch input is applied when it is decided
 
-matter.js's `SwitchBaseServer` decides an input at once and applies the
-result later: `#applyQueuedResults` and `resetState` take the switch state
-lock, which another transaction may hold
-(`packages/node/src/behaviors/switch/SwitchServer.ts:88-95`, `:104-105`,
-`:192-217` at `effbe2151`). `cluster/switch` decides and applies an input
-under one mutex; its events and position changes leave through one outbox,
-in the order of the inputs, with no lock held.
+matter.js's `SwitchBaseServer` applies most inputs where it decides them. A
+debounced position, a LongPress and a MultiPressComplete it decides at once and
+applies later, under the switch state lock, which another transaction may hold
+(`packages/node/src/behaviors/switch/SwitchServer.ts:88-95`, `:153-157`,
+`:353`, `:366` at `effbe2151`); `resetState` takes the lock too (`:104-105`).
+`cluster/switch` decides and applies every input under one mutex; its events
+and position changes leave through one outbox, in the order of the inputs, with
+no lock held.
 
-Two of the 69 cases of `SwitchServerTest.ts` therefore expect something
-else (`TestSwitchServerResetState`): a reset waits for nothing, and it takes
-back no debounced position decided before it, which matter.js drops while
-its write still waits for the lock (`:98-119`, the results cleared). Where
-the test holds the lock to put an input between a decision and its reaction,
-the port puts it into the delivery of the decision's events.
+Five of the 69 cases of `SwitchServerTest.ts` see the difference. Three are
+ported with another order (`TestSwitchServerDebounce`): in the ones at `:573`
+and `:677` only the raw position's place in the sequence moves, which is no
+Matter attribute; in the one at `:618` CurrentPosition goes 0, 1, 2 where
+matter.js goes from 0 to 2, because a direct write there supersedes the
+debounced one still waiting for the lock (`SwitchServer.ts:184`). The events
+are the same. Two `resetState` cases are not ported: at `:3419` the reset waits
+for the lock, here for nothing; at `:3477` it drops a debounced position decided
+before it (the results cleared, `:109`), which here is applied by then.
+`TestSwitchServerResetState` holds what the module does in their place.
 
 By design: in the Go server no other transaction can hold a switch's state,
 so there is nothing to wait for.

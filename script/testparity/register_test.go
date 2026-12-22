@@ -462,7 +462,9 @@ const (
 // Unit U3 leaves OtaTest.ts's update that keeps following its ended attempt
 // over a controller restart (by-design, BD-Matter-OTAManager-ConsentsPersist):
 // 881.
-const testparityLeftRatchet = 881
+// SwitchServerTest.ts's two resetState cases on the switch state lock
+// (by-design, BD-Matter-Switch-LockAsMutexAndOutbox): 883.
+const testparityLeftRatchet = 883
 
 // The matterjs-server register's four ratchets, exact in both directions as
 // the matter.js register's are (the comments above give the rules). Set by
