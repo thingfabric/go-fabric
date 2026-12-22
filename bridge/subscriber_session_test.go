@@ -1000,7 +1000,8 @@ func TestSubscriberSessionEndsWhileARequestIsAdmitted(t *testing.T) {
 			calls := 0
 			r.other.set(func(s *fakeSubscriberSession) {
 				s.onDescribe = func() {
-					if calls++; calls == at {
+					calls++
+					if calls == at {
 						r.remove()
 					}
 				}
