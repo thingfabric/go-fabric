@@ -7,8 +7,8 @@ Entry points: 12446 across 330 test packages, and 418 package initializers.
 
 | Metric | Count |
 |---|---|
-| Total exported | 29668 |
-| Reached by a test | 22769 |
+| Total exported | 29669 |
+| Reached by a test | 22770 |
 | Whitelisted | 6881 |
 | **Unreached** | **18** |
 
@@ -35,7 +35,7 @@ Entry points: 12446 across 330 test packages, and 418 package initializers.
 | bdx | ServerSession.Scope | bdx/responder.go | 683 |
 | bridge | Bridge.ControllerRTT | bridge/bridge.go | 1294 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 277 |
-| cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 735 |
+| cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 736 |
 | cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 615 |
 | cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 716 |
 | cluster/jointfabric | Datastore.Status | cluster/jointfabric/datastore.go | 622 |
@@ -45,8 +45,8 @@ Entry points: 12446 across 330 test packages, and 418 package initializers.
 | icd | PeerTable.NotePeerActive | icd/peer_table.go | 233 |
 | icd | Registrations.Clear | icd/registrations.go | 84 |
 | node | ICD.OnModeChangeAsync | node/icd.go | 332 |
-| node | Node.OTAProviderEndpoint | node/ota_provider.go | 213 |
-| node | Node.OnOTAProviderStatusAsync | node/ota_provider.go | 182 |
+| node | Node.OTAProviderEndpoint | node/ota_provider.go | 215 |
+| node | Node.OnOTAProviderStatusAsync | node/ota_provider.go | 184 |
 | secure/sigma | Initiator.PeerNodeID | secure/sigma/initiator.go | 150 |
 | transport/tcp | Dialer.OnPanicRecovered | transport/tcp/dialer.go | 36 |
 
