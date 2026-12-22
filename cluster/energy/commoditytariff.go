@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package energy
 
@@ -23,6 +23,12 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/commodity-tariff-server/commodity-tariff-server.cpp: the update, the activation, the derived attributes and the commands;
+//   - src/app/clusters/commodity-tariff-server/CommodityTariffAttrsDataMgmt.cpp: the validation;
+//   - src/app/clusters/commodity-tariff-server/CommodityTariffAttrsDataMgmt.h: the update states;
+//   - src/app/clusters/commodity-tariff-server/CommodityTariffConsts.h: the limits.
+
 // CommodityTariff (0x0700). Four chip sources carry its rules, cited below
 // by file name and line, all under src/app/clusters/commodity-tariff-server/:
 //
@@ -37,7 +43,7 @@ import (
 //   - Consts.h — CommodityTariffConsts.h: the limits.
 //
 // The C++ storage scaffolding (double-buffered values, the deep copies,
-// the containers) is not ported: a [Tariff] is a Go value, copied on the
+// the containers) has no counterpart: a [Tariff] is a Go value, copied on the
 // way in.
 
 // The limits (Consts.h:24-46).

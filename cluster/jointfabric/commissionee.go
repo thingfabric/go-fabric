@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package jointfabric
 
@@ -16,6 +16,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp: the stages;
+//   - src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.h: the method set.
 
 // errCommissionerInfo is a commissioner whose administrator data does not
 // name its administrator fabric, root or chain — connectedhomeip's

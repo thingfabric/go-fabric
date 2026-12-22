@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2022 Project CHIP Authors, Apache-2.0.
 
 package contract
 
@@ -10,6 +10,9 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/crypto/OperationalKeystore.h: the method set of [OperationalKeystore].
 
 // OperationalKeystore holds the node's operational key of each fabric — the
 // key its NOC certifies, which signs the CASE handshake and the VID
@@ -29,7 +32,7 @@ import (
 // committed key signs again (:179-180); a signature uses the activated
 // pending key first, else the last committed one (:207-209). matter.js
 // has no such seam — its fabric signs with the key pair it holds in its
-// configuration — so the port is ahead of it.
+// configuration — so this one is ahead of it.
 //
 // The node calls the lifecycle methods (New, Activate, Commit, Remove,
 // RevertPending) and HasPending from one goroutine at a time. Has and

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package jointfabric
 
@@ -13,6 +13,9 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/server/JointFabricDatastore.cpp: the refresh of a node.
 
 // rootEndpoint is the node's root endpoint (kRootEndpointId).
 const rootEndpoint datatype.EndpointNumber = 0

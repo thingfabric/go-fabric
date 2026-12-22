@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core
 
@@ -23,6 +23,9 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 )
+
+// Parts of this file are ported from matter.js:
+//   - packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts: an error text.
 
 // BridgedDeviceBasicInformation implements the Matter cluster
 // (0x0039) per Matter Core Specification 1.5.1 §9.13. Mandatory on

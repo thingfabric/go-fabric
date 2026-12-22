@@ -54,6 +54,9 @@ type portDecl struct {
 	name    string   // the interface and the Declare field
 	doc     []string // the interface's doc (the field's names it)
 	methods []string // the interface's method lines
+	// chip is the copyright notice of the connectedhomeip file whose method
+	// set this is, "" for one of the module's own; the doc names the file.
+	chip string
 	// field is the Declare field when it is not named as the interface;
 	// fieldDoc, when set, replaces the field's standard doc line.
 	field    string

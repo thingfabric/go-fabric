@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package main
 
@@ -27,6 +27,13 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - examples/energy-gateway-app/commodity-tariff/include/CommodityTariffSamples.h: the sample tariffs;
+//   - examples/energy-gateway-app/commodity-price/src/CommodityPriceEventTriggers.cpp: the price and forecast updates;
+//   - examples/energy-gateway-app/electrical-grid-conditions/src/ElectricalGridConditionsEventTriggers.cpp: the triggers cited below;
+//   - examples/energy-gateway-app/commodity-tariff/src/CommodityTariffEventTriggers.cpp: the triggers cited below;
+//   - examples/energy-gateway-app/commodity-metering/src/CommodityMeteringEventTriggers.cpp: the triggers cited below.
 
 // The energy-market devices: an ElectricalEnergyTariff with CommodityPrice,
 // ElectricalGridConditions and CommodityTariff, and an ElectricalMeter with

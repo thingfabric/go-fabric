@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package camera
 
@@ -25,6 +25,10 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.cpp: the commands and the checks of the ICE servers;
+//   - examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp: the rules cited below.
 
 // MaxSessionID is the highest WebRTC session id (chip
 // WebRTCTransportProviderCluster.cpp:42).

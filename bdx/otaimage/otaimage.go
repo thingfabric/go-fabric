@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package otaimage reads and writes Matter OTA software image files
 // (Matter Core §11.21.2): a fixed little-endian prefix — file identifier
@@ -28,6 +28,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
+
+// Parts of this file are ported from matter.js:
+//   - packages/protocol/src/ota/OtaImageReader.ts: the reader's checks and error texts.
 
 // FileIdentifier opens every OTA image (OtaImageReader.ts:178).
 const FileIdentifier uint32 = 0x1BEEF11E

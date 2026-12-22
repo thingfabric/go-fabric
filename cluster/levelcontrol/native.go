@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package levelcontrol
 
@@ -18,6 +18,9 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 )
+
+// Parts of this file are ported from matter.js:
+//   - packages/node/src/behaviors/level-control/LevelControlServer.ts: the error text of a level that is null.
 
 // NativeConfig carries the construction parameters of [NewNativeSource].
 type NativeConfig struct {

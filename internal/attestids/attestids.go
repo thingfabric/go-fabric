@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package attestids reads the Matter vendor and product id of an
 // attestation certificate's distinguished name — the one implementation of
@@ -26,6 +26,10 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 )
+
+// Parts of this file are ported from matter.js:
+//   - packages/protocol/src/certificate/kinds/DistinguishedName.ts: the fallback encoding of the ids, with its expression and error texts;
+//   - packages/protocol/src/certificate/kinds/Certificate.ts: an error text.
 
 // The Matter attestation DN attributes: matter-oid-vid and matter-oid-pid
 // (matter.js names them VendorID and ProductID, DistinguishedName.ts:244

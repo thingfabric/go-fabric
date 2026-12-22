@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package thermo
 
@@ -21,6 +21,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
+
+// Parts of this file are ported from matter.js:
+//   - packages/node/src/behaviors/thermostat/ThermostatServer.ts: the checks of the schedule types, with their error texts.
 
 // The MatterScheduleConfiguration feature (MSCH): the device's stored week
 // programs, the active one, SetActiveScheduleRequest and the atomic write

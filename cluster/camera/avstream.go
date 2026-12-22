@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package camera
 
@@ -23,6 +23,11 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp: the checks of the configuration and the commands;
+//   - src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.h: the bounds and the check of a stream before a change;
+//   - examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp: the rules cited below.
 
 // DefaultMaxSnapshotSize bounds a captured image when the configuration
 // names no bound: chip answers RESOURCE_EXHAUSTED for an image larger than

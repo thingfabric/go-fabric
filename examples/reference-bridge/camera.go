@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package main
 
@@ -31,6 +31,11 @@ import (
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - examples/camera-app/linux/src/clusters/camera-avsettingsuserlevel-mgmt/camera-avsettingsuserlevel-manager.cpp: the moves of the digital zoom;
+//   - examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp: the timers of a zone's trigger;
+//   - examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp: the rules cited below.
 
 // --camera-sim (TESTING ONLY): a Camera and a Chime for the certification
 // harness's camera families (WEBRTCP, AVSM, PAVST, AVSUM, ZONEMGMT, CHIME),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0.
 
 package core
 
@@ -23,6 +23,11 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/thread"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp: the staged network, its backup and its commands;
+//   - src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.h: the rules cited below;
+//   - src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp: the commands' checks.
 
 // ThreadNetworkCommissioning is the NetworkCommissioning cluster (0x0031)
 // with the Thread feature over a Thread Border Router's

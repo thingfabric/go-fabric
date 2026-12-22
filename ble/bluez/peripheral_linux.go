@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2022 Project CHIP Authors, Copyright 2016-2019 The OpenThread Authors (BSD-3-Clause), Apache-2.0.
 
 //go:build linux
 
@@ -25,6 +25,9 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/transport/btp"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/platform/Linux/bluez/BluezEndpoint.cpp: AcquireWrite, AcquireNotify and their error texts.
 
 // The peripheral's BlueZ plumbing follows connectedhomeip's Linux
 // platform at 6170af84 (src/platform/Linux/bluez/), the authority where
@@ -466,7 +469,7 @@ func (p *peripheral) dropAll(disconnect bool) {
 // advertisement (:144-152; BLEManagerImpl.cpp:770-790). matter.js hands
 // bleno the payload's AD structures as they are and sets no name
 // (BlenoBleServer.ts:352-387 at db91886c); BlueZ composes the
-// advertisement from properties, so the service data is taken from them.
+// advertisement from properties, so it gets the service data as one of them.
 func (p *peripheral) Advertise(ctx context.Context, adv contract.BLEAdvertisement) error {
 	sd, ok := matterServiceData(adv.Data)
 	if !ok || len(sd) < 3 {

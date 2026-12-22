@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2024-2026 Project CHIP Authors, Apache-2.0.
 
 package core
 
@@ -25,6 +25,11 @@ import (
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/commissioner-control-server/CommissionerControlCluster.cpp: the checks of a request and its log texts;
+//   - examples/fabric-sync/bridge/CommissionerControlDelegate.cpp: the steps of a commissioning;
+//   - examples/fabric-sync/bridge/CommissionerControlDelegate.h: the names of the steps.
 
 // The window a CommissionNode answer asks the client to open — the
 // parameters connectedhomeip's fabric-sync bridge hands out

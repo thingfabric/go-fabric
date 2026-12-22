@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2024-2025 Project CHIP Authors, Apache-2.0.
 
 package camera
 
@@ -19,6 +19,9 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/chime-server/ChimeCluster.cpp: the steps of PlayChimeSound.
 
 // ErrNoChimePort reports a Chime built without its port.
 var ErrNoChimePort = errors.New("camera: Chime needs a ChimePort")

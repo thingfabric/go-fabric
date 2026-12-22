@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Copyright 2019 Nest Labs, Inc, Copyright 2025 NXP, Apache-2.0.
 
 package wpasupplicant
 
@@ -20,6 +20,10 @@ import (
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp: log texts and the order of the calls;
+//   - src/platform/Linux/WpaSupplicantClient.cpp: the calls cited below.
 
 // The D-Bus names this package speaks: wpa_supplicant's service at its
 // root object (connectedhomeip

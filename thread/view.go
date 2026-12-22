@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 package thread
 
@@ -8,6 +8,10 @@ import (
 	"errors"
 	"fmt"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/lib/support/ThreadOperationalDataset.cpp: the checks of [DatasetView];
+//   - src/lib/support/ThreadOperationalDataset.h: its method set.
 
 // The sizes of connectedhomeip's dataset view
 // (src/lib/support/ThreadOperationalDataset.h:36-42 at 6170af84).

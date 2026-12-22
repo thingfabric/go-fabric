@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package main
 
@@ -7,7 +7,10 @@ package main
 // is the port its server in cluster/camera runs on, in the generated
 // types, and cluster/camera names it by alias — one form. The module holds
 // the state and the rules; the host's media stack moves the camera, plays
-// the chime and carries the WebRTC session.
+// the chime and carries the WebRTC session. The method sets of
+// the ports of CameraAvSettingsUserLevelManagement, CameraAvStreamManagement,
+// PushAvStreamTransport and WebRtcTransportProvider are ported from
+// connectedhomeip; each port's doc names the file.
 var cameraPorts = map[string]portSet{
 	"WebRtcTransportRequestor": {
 		ports: []portDecl{{
@@ -74,9 +77,13 @@ var cameraPorts = map[string]portSet{
 			"and the host reports the end through the server's",
 			"PhysicalMovementComplete; an error answers its status, FAILURE",
 			"without one, and BUSY is how a device that cannot move now",
-			"refuses (cluster/camera AvSettings, after connectedhomeip's",
-			"CameraAvSettingsUserLevelManagementDelegate).",
+			"refuses (cluster/camera AvSettings). The method set is ported from",
+			"connectedhomeip src/app/clusters/",
+			"camera-av-settings-user-level-management-server/",
+			"CameraAvSettingsUserLevelManagementCluster.h:84-163, shared by",
+			"[MechanicalPresets] and [DigitalPTZ].",
 		},
+		chip: "2025 Project CHIP Authors",
 		methods: []string{
 			"MptzSetPosition(ctx context.Context, target MPTZStruct) error",
 			"MptzRelativeMove(ctx context.Context, target MPTZStruct) error",
@@ -123,9 +130,13 @@ var cameraPorts = map[string]portSet{
 				"calls VideoStreamAllocated with the stream as allocated, which",
 				"is where the host starts it. VideoStreamModify and",
 				"VideoStreamDeallocate act on a stream the server knows. An error",
-				"answers its status, FAILURE without one (after connectedhomeip's",
-				"CameraAVStreamManagementDelegate).",
+				"answers its status, FAILURE without one. The method set is ported",
+				"from connectedhomeip src/app/clusters/",
+				"camera-av-stream-management-server/",
+				"CameraAVStreamManagementCluster.h:179-322, that of the audio and",
+				"snapshot ports and [StreamAllocationAction] too.",
 			},
+			chip: "2025 Project CHIP Authors",
 			methods: []string{
 				"VideoStreamAllocate(ctx context.Context, args VideoStreamStruct) (videoStreamID uint16, err error)",
 				"VideoStreamAllocated(ctx context.Context, stream VideoStreamStruct, action StreamAllocationAction)",
@@ -224,9 +235,11 @@ var cameraPorts = map[string]portSet{
 		ports: []portDecl{{
 			name: "ProviderPort",
 			doc: []string{
-				"ProviderPort is the camera's WebRTC stack (cluster/camera Provider,",
-				"after connectedhomeip's WebRTCTransportProvider Delegate): the",
-				"kit's server validates each command — its constraints, the privacy",
+				"ProviderPort is the camera's WebRTC stack (cluster/camera",
+				"Provider). Its method set and [OfferArgs] are ported from",
+				"connectedhomeip src/app/clusters/webrtc-transport-provider-server/",
+				"WebRTCTransportProviderCluster.h:80-97, :138-228. The kit's server",
+				"validates each command — its constraints, the privacy",
 				"modes, the stream usage and the streams against the camera's",
 				"CameraAvStreamManagement, the requestor's session — before it",
 				"calls the port, and keeps CurrentSessions. SolicitOffer and",
@@ -251,6 +264,7 @@ var cameraPorts = map[string]portSet{
 				"AvStream's reference counts). An error answers its status, FAILURE",
 				"without one; EndSession's ends the session too.",
 			},
+			chip: "2025 Project CHIP Authors",
 			methods: []string{
 				"SolicitOffer(ctx context.Context, args OfferArgs) (session WebRTCSessionStruct, deferredOffer bool, err error)",
 				"ProvideOffer(ctx context.Context, args OfferArgs) (session WebRTCSessionStruct, err error)",
@@ -361,8 +375,10 @@ var cameraPorts = map[string]portSet{
 			name: "PushTransportPort",
 			doc: []string{
 				"PushTransportPort is the camera's push uploader (cluster/camera",
-				"PushTransport, after connectedhomeip's PushAvStreamTransportDelegate,",
-				"push-av-stream-transport-delegate.h:42-348): the kit's server",
+				"PushTransport). Its method set is ported from connectedhomeip's",
+				"PushAvStreamTransportDelegate (src/app/clusters/",
+				"push-av-stream-transport-server/",
+				"push-av-stream-transport-delegate.h:42-348). The kit's server",
 				"validates each command before it calls the port, and keeps",
 				"CurrentConnections. AllocatePushTransport is checked whole — the",
 				"transport options, the accessing fabric's TLS endpoint, the URL, the",
@@ -394,6 +410,7 @@ var cameraPorts = map[string]portSet{
 				"ValidateBandwidthLimit(ctx context.Context, usage StreamUsageEnum, videoStreamID, audioStreamID *uint16) error",
 				"CMAFSessionNumber(ctx context.Context, connectionID uint16) (sessionNumber uint64, ok bool)",
 			},
+			chip: "2025 Project CHIP Authors",
 		}, {
 			name: "TLSEndpoints",
 			doc: []string{

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 //go:build ignore
 
@@ -230,9 +230,9 @@ type snapshotAccess struct {
 	Timed     bool   `json:"timed"`
 }
 
-// String displays the access in the standard Matter syntax, as matter.js
-// Access.toString does (packages/model/src/aspects/Access.ts:193-223 at
-// db91886c): rw, the fabric flag, the privileges — once when read and write
+// String displays the access in the standard Matter syntax, a port of
+// matter.js packages/model/src/aspects/Access.ts:193-223 at db91886c
+// (Access.toString): rw, the fabric flag, the privileges — once when read and write
 // agree — and "T".
 func (a snapshotAccess) String() string {
 	var parts []string

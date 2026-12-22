@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Matter Authors, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package tls
 
@@ -21,6 +21,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/tls-certificate-management-server/TLSCertificateManagementCluster.cpp: the commands' checks;
+//   - src/app/clusters/tls-certificate-management-server/CertificateTableImpl.cpp: the rules cited below;
+//   - examples/all-clusters-app/all-clusters-common/src/tls-certificate-management-instance.cpp: the rules cited below.
 
 // The spec's bounds (connectedhomeip TLSCertificateManagementCluster.cpp
 // :43-47, CertificateTable.h:35-36).

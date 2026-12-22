@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -19,6 +19,9 @@ import (
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
+
+// Parts of this file are ported from matter.js:
+//   - packages/protocol/src/protocol/MessageExchange.ts: two error texts.
 
 // outboundReliableTracker bookkeeps reliable outbound messages the
 // bridge has shipped (ongoing subscription reports today;

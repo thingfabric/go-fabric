@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Tests for Matter §5.1 Manual Pairing Code and §5.7 QR Onboarding Payload
 // per the Matter Core Specification 1.5.1.

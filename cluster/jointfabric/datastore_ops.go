@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package jointfabric
 
@@ -14,6 +14,9 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/server/JointFabricDatastore.cpp: the operations.
 
 // The datastore's operations, connectedhomeip's JointFabricDatastore.cpp
 // at 6170af84. Each is a change under the lock that collects its pushes;

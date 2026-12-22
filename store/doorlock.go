@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package store
 
@@ -11,6 +11,10 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 )
+
+// Parts of this file are ported from matter.js:
+//   - packages/node/src/behaviors/door-lock/LockAuth.ts: the credential and user records;
+//   - packages/node/src/behaviors/door-lock/LockSchedule.ts: the schedule records.
 
 // SettingDoorLockCredentialKey holds the node's DoorLock credential key:
 // the random 16-byte key, hex-encoded, the DoorLock server encrypts every

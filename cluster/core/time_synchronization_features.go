@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0.
 
 package core
 
@@ -25,6 +25,10 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/store"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp: the setters and the states of the time zone and the DST offset;
+//   - src/app/clusters/time-synchronization-server/DefaultTimeSyncDelegate.cpp: the rules cited below.
 
 // The TimeSynchronization features TZ, NTPC, NTPS and TSC, served after
 // connectedhomeip: matter.js's TimeSynchronizationServer is the generated

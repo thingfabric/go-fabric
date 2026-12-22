@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package jointfabric
 
@@ -25,6 +25,10 @@ import (
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/store"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp: the commands;
+//   - src/app/server/JointFabricAdministrator.h: the rules cited below.
 
 // FabricTable is the node's fabrics and its operational identity on each:
 // what the administrator reads of the accessing fabric (connectedhomeip's

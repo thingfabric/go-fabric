@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package thermo
 
@@ -18,6 +18,9 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/tlv"
 )
+
+// Parts of this file are ported from matter.js:
+//   - packages/node/src/behaviors/thermostat/ThermostatServer.ts: the checks of a schedule write and of its commit, with their error texts.
 
 // The write rules of Schedules (MSCH) — the atomic write of a controller,
 // the host's SetSchedules and the configured schedules alike — as

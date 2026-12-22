@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package threadbr
 
@@ -24,6 +24,9 @@ import (
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/thread"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp: the dataset commands and their fail-safe.
 
 // ThreadBorderRouterManagement (0x0452) after connectedhomeip
 // src/app/clusters/thread-border-router-management-server/

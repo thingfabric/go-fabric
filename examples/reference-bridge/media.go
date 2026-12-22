@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021-2026 Project CHIP Authors, Apache-2.0.
 
 package main
 
@@ -29,6 +29,23 @@ import (
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - examples/tv-app/tv-common/clusters/account-login/AccountLoginManager.h: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/application-launcher/ApplicationLauncherManager.cpp: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/audio-output/AudioOutputManager.cpp: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/channel/ChannelManager.cpp: the channels, the lineup and the channel commands;
+//   - examples/tv-app/tv-common/clusters/content-launcher/ContentLauncherManager.cpp: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/content-launcher/ContentLauncherManager.h: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/keypad-input/KeypadInputManager.cpp: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/low-power/LowPowerManager.cpp: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/media-input/MediaInputManager.cpp: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/media-playback/MediaPlaybackManager.cpp: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/media-playback/MediaPlaybackManager.h: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/target-navigator/TargetNavigatorManager.cpp: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/target-navigator/TargetNavigatorManager.h: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/wake-on-lan/WakeOnLanManager.cpp: the data and answers cited below;
+//   - examples/tv-app/tv-common/src/AppTv.cpp: the content app, as cited below.
 
 // --media (TESTING ONLY): two endpoints for the certification harness's
 // media families (ADR 0022) — a video player and a content app — whose

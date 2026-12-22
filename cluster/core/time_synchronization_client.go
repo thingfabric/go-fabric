@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0.
 
 package core
 
@@ -18,6 +18,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp: the steps of the trusted time source's read.
 
 // The node's UTC as a served time source, and the time client after
 // connectedhomeip. matter.js's TimeSynchronizationServer is the generated

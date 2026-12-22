@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0.
 
 package camera
 
@@ -26,6 +26,12 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp: the validation of the options and the commands;
+//   - src/app/clusters/push-av-stream-transport-server/constants.h: the bounds;
+//   - src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-storage.h: the rules cited below;
+//   - examples/camera-app/linux/src/clusters/push-av-stream-transport/push-av-stream-manager.cpp: the check of the pre-roll length.
 
 // The spec's bounds (connectedhomeip push-av-stream-transport-server/
 // constants.h:37-45, PushAVStreamTransportLogic.cpp:40-41) and chip's

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2024 Project CHIP Authors, Apache-2.0.
 
 package core
 
@@ -20,6 +20,9 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/ecosystem-information-server/ecosystem-information-server.cpp: the checks of a device entry.
 
 // The bounds connectedhomeip holds an EcosystemInformation entry to
 // before it accepts it
