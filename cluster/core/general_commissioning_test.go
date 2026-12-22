@@ -636,6 +636,28 @@ func TestGencomm_CommissioningComplete_AcceptsAfterSetCurrentFabricReArm(t *test
 	}
 }
 
+// TestGencomm_CommissioningComplete_RoleThatRunsNoCompletion: a fail-safe
+// role whose commit returns without running the completion fails the
+// command; it answered success with no response and the fail-safe armed.
+func TestGencomm_CommissioningComplete_RoleThatRunsNoCompletion(t *testing.T) {
+	t.Parallel()
+	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
+		FailSafeExpiryLengthSeconds: 600,
+	})
+	gc.SetFailSafeCommitForTest(func(context.Context, func(func(context.Context) error)) {})
+	admin := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
+	if _, err := gc.MatterInvoke(admin, gencommdef.CmdArmFailSafe, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil {
+		t.Fatal(err)
+	}
+	if resp, err := gc.MatterInvoke(admin, gencommdef.CmdCommissioningComplete, nil); statusOf(err) != contract.StatusFailure || resp != nil {
+		t.Fatalf("CommissioningComplete = %v, %v; want no response and FAILURE", resp, err)
+	}
+	if fabric, armed := gc.FailSafeFabric(); !armed || fabric != 1 {
+		t.Errorf("fail-safe after the refusal: armed %t for fabric %d, want armed for 1", armed, fabric)
+	}
+}
+
 // TestGencomm_CommissioningComplete_RejectsWithoutReArm proves the
 // negative: without the SetCurrentFabric re-arm, a CommissioningComplete
 // from a different fabric must still be rejected with
