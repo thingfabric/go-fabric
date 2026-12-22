@@ -289,28 +289,25 @@ func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, ob
 	}
 	s.w = newSessionWatch(life, serviceWatch{s}, ctrl.Clock(), log)
 	s.ps = newProviderSessions(context.WithoutCancel(life), s.io, requestor{ctrl.CameraRequestor()}, ctrl.Fabric().FabricIndex, s.w, ctrl.Clock(), log)
-	s.m = newManager(s.io, s.ps, ctrl.Clock(), log)
-	s.wire() //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
+	s.m = newManager(s.io, s.ps, s, ctrl.Clock(), log)
 	s.unsub = ctrl.OnCameraSignal(s.onSignal)
 	s.reports.attach(s, reg)
 	return s, nil
 }
 
-// wire hangs the service on its manager's events: an end goes to the
-// session and the observer, an eviction to the observer, and a session a
-// report dropped leaves the requestor's table. Mirrors matterjs-server
+// streamEvicted tells the observer of an eviction, and sessionVanished
+// takes a session a report dropped out of the requestor's table. Mirrors
+// matterjs-server
 // packages/ws-controller/src/controller/MatterController.ts:557-593 at
 // 0bd06f2.
-func (s *Service) wire() {
-	s.m.onEnded = s.sessionEnded
-	s.m.onEvicted = func(e StreamEvicted) {
-		if s.cfg.Observer.StreamEvicted != nil {
-			s.cfg.Observer.StreamEvicted(context.WithoutCancel(s.life), e)
-		}
+func (s *Service) streamEvicted(e StreamEvicted) {
+	if s.cfg.Observer.StreamEvicted != nil {
+		s.cfg.Observer.StreamEvicted(context.WithoutCancel(s.life), e)
 	}
-	s.m.onVanished = func(ms managedSession, _ sessionEndCause) {
-		s.ps.removeTrackedOf(target{ms.nodeID, ms.endpointID}, ms.webRTCSessionID, ms.life)
-	}
+}
+
+func (s *Service) sessionVanished(ms managedSession) {
+	s.ps.removeTrackedOf(target{ms.nodeID, ms.endpointID}, ms.webRTCSessionID, ms.life)
 }
 
 // Close ends every session this service holds, stops its sweeps and
@@ -656,7 +653,7 @@ func (s *Service) signalsOverflowed(sess *Session, t target, id uint16) {
 func (s *Service) nodeRemoved(nodeID datatype.NodeID) {
 	s.ps.nodeRemoved(nodeID)
 	s.m.sessions.forgetNode(nodeID)
-	s.m.forgetNode(nodeID)
+	s.m.leases.forgetNode(nodeID)
 	s.mu.Lock()
 	for k := range s.lastSeen {
 		if k.nodeID == nodeID {

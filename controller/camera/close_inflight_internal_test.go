@@ -291,7 +291,6 @@ func TestCloseEndsRawSessions(t *testing.T) {
 	f := newPSFixture()
 	var ends []SessionEnd
 	f.svc.cfg.Observer.SessionEnded = func(_ context.Context, e SessionEnd) { ends = append(ends, e) }
-	f.svc.wire()
 	p := &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 	offer := rawOffer(spec.NullOf[uint16](), psOffer, 1)
 	if _, _, err := p.ProvideOffer(t.Context(), offer); err != nil {

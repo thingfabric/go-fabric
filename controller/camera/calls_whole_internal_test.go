@@ -404,7 +404,7 @@ func TestUnreportedStreamsKeepTheOrderOfTheirLeases(t *testing.T) {
 		t.Fatalf("reused %d, want 5", id)
 	}
 	ids := make([]uint16, 0, 3)
-	for _, s := range m.unreportedVideoStreams(tTarget, []allocatedVideoStream{liveStream(4, 0)}) {
+	for _, s := range unreported(&m.leases, tTarget, []allocatedVideoStream{liveStream(4, 0)}) {
 		ids = append(ids, s.videoStreamID)
 	}
 	if !slices.Equal(ids, []uint16{3, 5}) {

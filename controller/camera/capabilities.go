@@ -191,14 +191,14 @@ func (m *manager) capabilities(ctx context.Context, t target) (*Capabilities, er
 	}
 	c.Allocated = Allocated{Video: []AllocatedVideo{}, Audio: []AllocatedAudio{}, Snapshot: []AllocatedSnapshot{}}
 	for _, v := range st.video {
-		c.Allocated.Video = append(c.Allocated.Video, AllocatedVideo{videoStreamStruct(v), m.ownsStream(t, StreamVideo, v.videoStreamID)})
+		c.Allocated.Video = append(c.Allocated.Video, AllocatedVideo{videoStreamStruct(v), m.leases.owns(t, v.ref())})
 	}
 	for _, a := range st.audio {
 		c.Allocated.Audio = append(c.Allocated.Audio, AllocatedAudio{csdef.AudioStreamStruct{
 			AudioStreamId: a.audioStreamID, StreamUsage: a.streamUsage, AudioCodec: a.audioCodec,
 			ChannelCount: uint8(a.channelCount), SampleRate: uint32(a.sampleRate), BitRate: uint32(a.bitRate), //nolint:gosec // G115: reported widths
 			BitDepth: uint8(a.bitDepth), ReferenceCount: uint8(a.referenceCount), //nolint:gosec // G115: reported widths
-		}, m.ownsStream(t, StreamAudio, a.audioStreamID)})
+		}, m.leases.owns(t, a.ref())})
 	}
 	for _, s := range st.snapshot {
 		c.Allocated.Snapshot = append(c.Allocated.Snapshot, AllocatedSnapshot{csdef.SnapshotStreamStruct{
@@ -207,7 +207,7 @@ func (m *manager) capabilities(ctx context.Context, t target) (*Capabilities, er
 			Quality: uint8(s.quality), ReferenceCount: uint8(s.referenceCount), //nolint:gosec // G115: reported as uint8
 			EncodedPixels: s.encodedPixels, HardwareEncoder: s.hardwareEncoder,
 			WatermarkEnabled: wireFlag(s.overlays.watermark), OsdEnabled: wireFlag(s.overlays.osd),
-		}, m.ownsStream(t, StreamSnapshot, s.snapshotStreamID)})
+		}, m.leases.owns(t, s.ref())})
 	}
 	return c, nil
 }

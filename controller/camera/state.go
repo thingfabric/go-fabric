@@ -5,6 +5,7 @@ package camera
 
 import (
 	"errors"
+	"iter"
 	"math"
 	"slices"
 
@@ -69,6 +70,32 @@ func (s *cameraState) codecs() []csdef.VideoCodecEnum {
 		}
 	}
 	return out
+}
+
+// allocated are the streams the camera lists, of every kind.
+func (s *cameraState) allocated() iter.Seq[allocatedStream] {
+	return func(yield func(allocatedStream) bool) {
+		_ = yieldAll(s.video, yield) && yieldAll(s.audio, yield) && yieldAll(s.snapshot, yield)
+	}
+}
+
+func yieldAll[S allocatedStream](streams []S, yield func(allocatedStream) bool) bool {
+	for _, s := range streams {
+		if !yield(s) {
+			return false
+		}
+	}
+	return true
+}
+
+// stream is a stream the camera lists, nil when it does not.
+func (s *cameraState) stream(ref streamRef) allocatedStream {
+	for a := range s.allocated() {
+		if a.ref() == ref {
+			return a
+		}
+	}
+	return nil
 }
 
 // toCameraState converts the AVSM state the controller's image holds. An

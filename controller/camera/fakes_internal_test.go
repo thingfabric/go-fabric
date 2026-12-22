@@ -195,3 +195,53 @@ func (l *scriptedLink) readAVSM(ctx context.Context, t target, attr datatype.Att
 	}
 	return l.reread(ctx, t, attr)
 }
+
+// heardEvents are a manager's events, each heard by a function a case
+// sets; nil hears nothing.
+type heardEvents struct {
+	onEnded    func(cameraSessionEnded)
+	onEvicted  func(StreamEvicted)
+	onVanished func(managedSession)
+}
+
+func (h *heardEvents) sessionEnded(e cameraSessionEnded) {
+	if h.onEnded != nil {
+		h.onEnded(e)
+	}
+}
+
+func (h *heardEvents) streamEvicted(e StreamEvicted) {
+	if h.onEvicted != nil {
+		h.onEvicted(e)
+	}
+}
+
+func (h *heardEvents) sessionVanished(s managedSession) {
+	if h.onVanished != nil {
+		h.onVanished(s)
+	}
+}
+
+// heard are the events of a manager built over heardEvents.
+func heard(m *manager) *heardEvents { return m.events.(*heardEvents) }
+
+// pending is the number of endpoints with work held or waiting: the
+// pendingLockCount hook of the ported cases.
+func (l *endpointLocks) pending() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.m)
+}
+
+// leasedEndpoints is the number of endpoints with leases: the
+// leasedEndpointCount hook of the ported cases.
+func (m *manager) leasedEndpoints() int {
+	m.leases.mu.Lock()
+	defer m.leases.mu.Unlock()
+	return len(m.leases.held)
+}
+
+// ownsStream reports whether the manager allocated the stream.
+func (m *manager) ownsStream(t target, kind StreamKind, id uint16) bool {
+	return m.leases.owns(t, streamRef{kind, id})
+}

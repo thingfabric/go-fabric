@@ -41,8 +41,7 @@ func svcTracked(t *testing.T, endSession func(*recordedInvoke) (any, error)) (*p
 		}
 		return nil, nil
 	}}
-	f.svc.m = newManager(io, io, nil, nil)
-	f.svc.wire()
+	f.svc.m = newManager(io, io, f.svc, nil, nil)
 	sdp := videoOffer
 	if _, err := f.svc.m.startStream(context.Background(), startArgs{t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, connectionID: "conn-1", usage: csdef.StreamUsageLiveView, sdp: &sdp, allowEviction: true}); err != nil {
 		t.Fatal(err)
@@ -90,8 +89,7 @@ func TestServiceWiringParityMatterjsServer(t *testing.T) {
 	t.Run("drops the camera sessions of a node removed from the fabric", func(t *testing.T) {
 		f, _ := svcTracked(t, nil)
 		var causes []sessionEndCause
-		onEnded := f.svc.m.onEnded
-		f.svc.m.onEnded = func(e cameraSessionEnded) { causes = append(causes, e.cause); onEnded(e) }
+		f.svc.cfg.Observer.SessionEnded = func(_ context.Context, e SessionEnd) { causes = append(causes, sessionEndCause(e.Cause)) }
 		f.svc.nodeRemoved(datatype.NodeID(psCamera))
 		if !slices.Equal(causes, []sessionEndCause{endNodeRemoved}) {
 			t.Errorf("ends %v", causes)

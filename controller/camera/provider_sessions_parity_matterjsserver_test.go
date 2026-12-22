@@ -245,7 +245,7 @@ func newPSFixture() *psFixture {
 	}
 	s.w = newSessionWatch(context.Background(), serviceWatch{s}, clk, log)
 	s.ps = newProviderSessions(context.Background(), f, f, datatype.FabricIndex(psFabric), s.w, clk, log)
-	s.m = newManager(&fakeIO{}, s.ps, clk, log)
+	s.m = newManager(&fakeIO{}, s.ps, s, clk, log)
 	s.cfg.Observer.Signal = func(_ context.Context, sig controller.CameraSignal) {
 		f.mu.Lock()
 		f.signals = append(f.signals, sig)

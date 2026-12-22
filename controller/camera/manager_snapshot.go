@@ -99,8 +99,7 @@ func (m *manager) snapshot(ctx context.Context, args snapshotArgs) (*snapshotRes
 			// is not missed.
 			selection := selectSnapshotCapabilities(st.snapshotCapabilities, snapshotOptions{
 				encodersExhausted: encodersExhausted(st.maxConcurrentEncoders,
-					append(slices.Clone(st.video), m.unreportedVideoStreams(t, st.video)...),
-					append(slices.Clone(st.snapshot), m.unreportedSnapshotStreams(t, st.snapshot)...)),
+					known(&m.leases, t, st.video), known(&m.leases, t, st.snapshot)),
 				maxResolution: args.maxResolution, codec: args.codec, target: args.target,
 			})
 			deviceCodecs := []string{}
@@ -119,7 +118,7 @@ func (m *manager) snapshot(ctx context.Context, args snapshotArgs) (*snapshotRes
 				return nil, &IncompatibleError{Reason: ReasonCapability, Device: deviceCodecs, Requested: requestedCodecs}
 			}
 			best := candidates[0]
-			known := append(slices.Clone(st.snapshot), m.unreportedSnapshotStreams(t, st.snapshot)...)
+			listed := known(&m.leases, t, st.snapshot)
 			if adopted := findAdoptableSnapshotStream(st.snapshot, best, snapshotBounds{maxResolution: args.maxResolution, codec: args.codec, target: args.target, overlays: overlays}); adopted != nil {
 				a := *adopted
 				captured, err := m.captureAdoptedSnapshot(ctx, captureArgs{t: t, state: st, streamID: a.snapshotStreamID, requested: requestedResolution(a.maxResolution, args.target), deviceCodecs: deviceCodecs, requestedCodecs: requestedCodecs})
@@ -129,10 +128,10 @@ func (m *manager) snapshot(ctx context.Context, args snapshotArgs) (*snapshotRes
 				if captured != nil {
 					captured.degraded = isDegradedFrom(captured.resolution, bestWithin, args.target)
 					captured.streamID = a.snapshotStreamID
-					captured.provenance = existingStreamProvenance(m.ownsStream(t, StreamSnapshot, a.snapshotStreamID))
+					captured.provenance = existingStreamProvenance(m.leases.owns(t, a.ref()))
 					return captured, nil
 				}
-				known = slices.DeleteFunc(known, func(s allocatedSnapshotStream) bool { return s.snapshotStreamID == a.snapshotStreamID })
+				listed = slices.DeleteFunc(listed, func(s allocatedSnapshotStream) bool { return s.snapshotStreamID == a.snapshotStreamID })
 			}
 			// The camera answers DynamicConstraintError when no
 			// SnapshotCapabilities entry matches, so the next capability is
@@ -172,8 +171,8 @@ func (m *manager) snapshot(ctx context.Context, args snapshotArgs) (*snapshotRes
 			}
 			// §11.2.8.8: the camera answers a request matching one of its
 			// streams with that stream's id.
-			if slices.ContainsFunc(known, func(s allocatedSnapshotStream) bool { return s.snapshotStreamID == id }) {
-				cur, err := m.snapshotStreamAfterAllocate(ctx, t, id)
+			if slices.ContainsFunc(listed, func(s allocatedSnapshotStream) bool { return s.snapshotStreamID == id }) {
+				cur, err := streamAfterAllocate(ctx, m, t, id, func(st *cameraState) []allocatedSnapshotStream { return st.snapshot })
 				if err != nil {
 					return nil, err
 				}
@@ -197,7 +196,7 @@ func (m *manager) snapshot(ctx context.Context, args snapshotArgs) (*snapshotRes
 				}
 				captured.degraded = isDegradedFrom(captured.resolution, bestWithin, args.target)
 				captured.streamID = id
-				captured.provenance = existingStreamProvenance(m.ownsStream(t, StreamSnapshot, id))
+				captured.provenance = existingStreamProvenance(m.leases.owns(t, streamRef{StreamSnapshot, id}))
 				return captured, nil
 			}
 			alloc := allocatedSnapshotStream{
@@ -205,7 +204,7 @@ func (m *manager) snapshot(ctx context.Context, args snapshotArgs) (*snapshotRes
 				minResolution: allocated.resolution, maxResolution: allocated.resolution, quality: snapshotQuality,
 				frameRate: allocated.maxFrameRate, encodedPixels: allocated.requiresEncodedPixels, hardwareEncoder: usesHardwareEncoder(*allocated),
 			}
-			lease := m.recordAllocation(t, streamLease{kind: StreamSnapshot, streamID: id, allocatedByUs: true, snapshot: &alloc})
+			lease := m.leases.allocated(t, alloc)
 			// A failed call names no stream id, so this is the stream's only
 			// way back.
 			scope.returnOnFailure(func(ctx context.Context) error { return m.deallocate(ctx, t, lease) })
@@ -219,23 +218,6 @@ func (m *manager) snapshot(ctx context.Context, args snapshotArgs) (*snapshotRes
 			return captured, nil
 		})
 	})
-}
-
-// snapshotStreamAfterAllocate is videoStreamAfterAllocate for snapshot
-// streams. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:847-859 at
-// 0bd06f2.
-func (m *manager) snapshotStreamAfterAllocate(ctx context.Context, t target, id uint16) (*allocatedSnapshotStream, error) {
-	st, err := m.io.readCameraState(ctx, t)
-	if err != nil || st == nil {
-		return nil, err
-	}
-	for _, s := range append(slices.Clone(st.snapshot), m.unreportedSnapshotStreams(t, st.snapshot)...) {
-		if s.snapshotStreamID == id {
-			return &s, nil
-		}
-	}
-	return nil, nil
 }
 
 // captureAdoptedSnapshot is captureSnapshot on an adopted stream, nil on
@@ -285,17 +267,20 @@ func (m *manager) releaseStream(ctx context.Context, t target, kind StreamKind, 
 		if err != nil {
 			return struct{}{}, err
 		}
-		refs := referenceCountOf(st, kind, id)
+		refs := 0
+		if s := st.stream(streamRef{kind, id}); s != nil {
+			refs = s.references()
+		}
 		if err := m.io.deallocate(ctx, t, kind, id); err != nil {
 			switch {
 			case statusIs(err, contract.StatusInvalidInState):
 				return struct{}{}, &InUseError{StreamID: id, ReferenceCount: refs, cause: err}
 			case statusIs(err, contract.StatusNotFound):
-				m.dropLease(t, kind, id)
+				m.leases.drop(t, streamRef{kind, id})
 			}
 			return struct{}{}, err
 		}
-		m.dropLease(t, kind, id)
+		m.leases.drop(t, streamRef{kind, id})
 		return struct{}{}, nil
 	})
 	return err

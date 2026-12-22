@@ -54,8 +54,7 @@ func newReuseFixture(t *testing.T, ids ...uint16) *reuseFixture {
 	}
 	clk := x.s.m.clk
 	routed := routedIO{fakeIO: &fakeIO{state: fixtureState(), respond: numbering}, s: x.s}
-	x.s.m = newManager(routed, routed, clk, x.s.log)
-	x.s.wire()
+	x.s.m = newManager(routed, routed, x.s, clk, x.s.log)
 	return x
 }
 

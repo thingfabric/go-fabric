@@ -193,7 +193,7 @@ func (f *fakeIO) answer(call recordedInvoke) (any, error) {
 func managerWith(state *cameraState, respond func(*recordedInvoke) (any, error)) (*manager, *fakeIO, *clocktest.Fake) {
 	io := &fakeIO{state: state, respond: respond}
 	clk := clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	return newManager(io, io, clk, nil), io, clk
+	return newManager(io, io, &heardEvents{}, clk, nil), io, clk
 }
 
 // endingsOf records every session end the manager announces
@@ -201,7 +201,7 @@ func managerWith(state *cameraState, respond func(*recordedInvoke) (any, error))
 func endingsOf(m *manager) func() []cameraSessionEnded {
 	var mu sync.Mutex
 	var seen []cameraSessionEnded
-	m.onEnded = func(e cameraSessionEnded) {
+	heard(m).onEnded = func(e cameraSessionEnded) {
 		e.life = nil // the identity is compared by the cases that name it
 		mu.Lock()
 		seen = append(seen, e)
@@ -219,7 +219,7 @@ func endingsOf(m *manager) func() []cameraSessionEnded {
 func vanishedOf(m *manager) func() []uint16 {
 	var mu sync.Mutex
 	var seen []uint16
-	m.onVanished = func(s managedSession, _ sessionEndCause) {
+	heard(m).onVanished = func(s managedSession) {
 		mu.Lock()
 		seen = append(seen, s.webRTCSessionID)
 		mu.Unlock()

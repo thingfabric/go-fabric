@@ -46,7 +46,7 @@ func sliceDManager(state *cameraState, respond func(*fakeIO, *recordedInvoke) (a
 		io.respond = func(r *recordedInvoke) (any, error) { return respond(io.fakeIO, r) }
 	}
 	clk := clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	return newManager(io, io, clk, nil), io, clk
+	return newManager(io, io, &heardEvents{}, clk, nil), io, clk
 }
 
 // sliceDGate is a promise resolved once.
@@ -350,7 +350,7 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 			t.Fatal(err)
 		}
 		otherEnded := sliceDNewGate()
-		m.onEnded = func(e cameraSessionEnded) {
+		heard(m).onEnded = func(e cameraSessionEnded) {
 			if e.nodeID == datatype.NodeID(other) {
 				otherEnded.open()
 			}
@@ -2107,7 +2107,7 @@ func TestSliceDDeallocateNotFoundWhileMakingRoomParityMatterjsServer(t *testing.
 			return nil, nil
 		})
 		var evictions []StreamEvicted
-		m.onEvicted = func(e StreamEvicted) { evictions = append(evictions, e) }
+		heard(m).onEvicted = func(e StreamEvicted) { evictions = append(evictions, e) }
 		retriedAsked := func() bool {
 			invokes := io.recorded()
 			freeing := slices.IndexFunc(invokes, func(r recordedInvoke) bool { return strings.HasSuffix(r.command, "StreamDeallocate") })
