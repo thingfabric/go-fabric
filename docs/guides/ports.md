@@ -226,7 +226,7 @@ handler, a cluster server and an endpoint's measurement source for
 optional methods. It finds them by type assertion against exported
 interfaces — `bridge.PeerSessionLister`, `bridge.NewestPeerSessionFinder`,
 `bridge.PeerActivityReader`, `bridge.PeerLossOrder`,
-`bridge.PASESessionIDLister`, `bridge.SessionCounter`,
+`bridge.SessionCounter`,
 `bridge.GracefulCloseNotifierSetter`, `bridge.ReannounceTriggerSetter`,
 `bridge.PASECloseNotifierSetter`, `bridge.ReapExemptionSetter`,
 `bridge.PeerSessionParamsSource` and the contract's switch-source ports —
@@ -241,11 +241,10 @@ says. `secure/operational.Manager` has every registry method.
 | the registry | `SetOnPaseSessionClose(fn func(sessionID datatype.SessionID))` | the commissionable record is not announced again when a PASE session closes |
 | the registry | `Active() int` | the `sessions.open` gauge of `AttachMetrics` is not recorded |
 | the registry | `SessionIDsForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) []datatype.SessionID` | the bridge finds no live session to a peer it wants to reach and establishes a new one each time |
-| the registry | `PASESessionIDs() []datatype.SessionID` | the bridge sees no established PASE session, so a new PASE is accepted while one is established (fails open) |
 | the registry | `SetReapExemption(fn func(sessionID datatype.SessionID) bool)` | a session that carries a live subscription can be reaped as idle (silent) |
 | the registry | `RegistrationCount() uint64` and `ClosePeerLostBefore(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, registeredBefore uint64) int` | when the bridge gives up on a message of an exchange it opened, only that session is closed, not the lost peer's other sessions (silent) |
 | a host's own PASE or CASE handler | `PeerSessionParams() *sessionparams.Parameters` | the handshake's replies retransmit at the default MRP intervals, not at the ones the initiator stated |
-| a host's own PASE or CASE handler | — | only the module's `PaseAdapter` and `CaseAdapter` name the session a handshake established; a host's handler cannot, so its session is bound to the connection or address it came over only with its first message, and the `sessions.open` gauge is not updated when the handshake ends |
+| a host's own PASE or CASE handler | — | only the module's `PaseAdapter` and `CaseAdapter` name the session a handshake established; a host's handler cannot, so its session is bound to the connection or address it came over only with its first message, and the `sessions.open` gauge is not updated when the handshake ends. A PASE session that opened while its window closed is closed all the same |
 | a cluster server that is a `contract.EventReceiver` | `SetEndpoint(datatype.EndpointNumber)` | the server is not told the endpoint it is mounted on, which its events carry |
 | an endpoint's `Measurement` | `contract.SwitchGestureSource` (`WireMatterSwitchHandler(contract.SwitchEventEmitter) func()`) | the source's press gestures do not reach the Switch server |
 | an endpoint's `Measurement` | `contract.SwitchPositionSource` (`WireMatterSwitchPositions(contract.SwitchPositionSink) func()`) | the source's positions do not reach the Switch server |
@@ -261,7 +260,7 @@ absent at the removal, and the drop before a reused fabric index is
 announced again are the node's (`node/fabric_state.go`); without the node
 they are the host's.
 
-*Source: `bridge/securechannel.go` (`PeerSessionParamsSource`), `bridge/session_close.go` (`SessionRegistry`, `GracefulCloseNotifierSetter`, `ReannounceTriggerSetter`, `PASECloseNotifierSetter`, `AttachSessionRegistry`), `bridge/commissioning_attempts.go` (`PASESessionIDLister`), `bridge/conn.go` (`ReapExemptionSetter`), `bridge/handshake_step.go`, `bridge/metrics.go` (`SessionCounter`), `bridge/case_initiator.go` (`PeerSessionLister`, `NewestPeerSessionFinder`), `bridge/ota_provider_link.go` (`PeerActivityReader`, `PeerLossOrder`), `bridge/bridge_attach.go` (`matterEndpointReceiver`, `matterSwitchSubscribable`, `matterSwitchPositionReporter`).*
+*Source: `bridge/securechannel.go` (`PeerSessionParamsSource`), `bridge/session_close.go` (`SessionRegistry`, `GracefulCloseNotifierSetter`, `ReannounceTriggerSetter`, `PASECloseNotifierSetter`, `AttachSessionRegistry`), `bridge/conn.go` (`ReapExemptionSetter`), `bridge/handshake_step.go`, `bridge/metrics.go` (`SessionCounter`), `bridge/case_initiator.go` (`PeerSessionLister`, `NewestPeerSessionFinder`), `bridge/ota_provider_link.go` (`PeerActivityReader`, `PeerLossOrder`), `bridge/bridge_attach.go` (`matterEndpointReceiver`, `matterSwitchSubscribable`, `matterSwitchPositionReporter`).*
 
 ## `<cluster>def.Host`: the kit server's host methods
 

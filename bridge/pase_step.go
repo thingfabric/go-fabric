@@ -45,6 +45,7 @@ type paseSessionOf struct {
 // (BD-Matter-PaseSessionOfAClosedWindow).
 func (b *Bridge) inPaseStep(key HandshakeKey, stage paseStage, h PaseHandler) func(payload []byte) (stepResult, error) {
 	return func(payload []byte) (stepResult, error) {
+		before := b.listPASESessions()
 		running := b.sc.beginPaseStep(key)
 		if running == nil {
 			return stepResult{}, errPairingAborted
@@ -53,8 +54,17 @@ func (b *Bridge) inPaseStep(key HandshakeKey, stage paseStage, h PaseHandler) fu
 		if !b.sc.endPaseStep(running, res.session, b.listPASESessions()) {
 			return res, err
 		}
-		if res.session != 0 {
+		switch {
+		case res.session != 0:
 			b.closePASESessionAndFailSafe(b.runValues(), res.session)
+		case res.outcome == stepEstablished:
+			// A host's own handler does not name its session: every one that
+			// opened during the step goes, but those another step recorded.
+			for _, id := range b.listPASESessions() {
+				if !slices.Contains(before, id) && !b.sc.paseSessionRecorded(id) {
+					b.closePASESessionAndFailSafe(b.runValues(), id)
+				}
+			}
 		}
 		return stepResult{}, errPairingAborted
 	}

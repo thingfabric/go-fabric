@@ -11,7 +11,7 @@ import (
 // TestCaseAdapterTTLIsABackstop: the CASE provider's reaper TTL lies above
 // the longest the node's bridge holds a CASE handshake by its own events,
 // so the reaper never ends a handshake those events still hold (#692,
-// owner decision D2), and it is never below the PASE adapters' TTL. The
+// owner decision D2), and it is never below handshakeAdapterTTL. The
 // TTL is read when the reaper starts, so an ICD's MRP pad set after New —
 // which lengthens the handshake lifetime — is above it too.
 func TestCaseAdapterTTLIsABackstop(t *testing.T) {
@@ -27,7 +27,7 @@ func TestCaseAdapterTTLIsABackstop(t *testing.T) {
 			t.Fatalf("%s: CASE adapter TTL %v, want above the bridge's handshake lifetime %v", label, ttl, life)
 		}
 		if ttl < handshakeAdapterTTL {
-			t.Fatalf("%s: CASE adapter TTL %v below the PASE adapters' %v", label, ttl, handshakeAdapterTTL)
+			t.Fatalf("%s: CASE adapter TTL %v below the floor %v", label, ttl, handshakeAdapterTTL)
 		}
 		return life
 	}

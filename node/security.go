@@ -785,14 +785,13 @@ func wireSecurity(
 	return &security{sessions: sessions, lookup: lookup, subs: subs, pase: paseProvider, salts: pase.salts, casep: caseProvider, br: br, responderParams: responderParams}, nil
 }
 
-// start runs the subscription engine and the session, PASE and CASE
-// reapers until ctx — the node's lifetime — ends or [Node.Stop] stops
+// start runs the subscription engine and the session and CASE reapers
+// until ctx — the node's lifetime — ends or [Node.Stop] stops
 // them. [Node.Start] calls it, so [New] starts none of them (ADR 0026
 // principle 5).
 func (s *security) start(ctx context.Context) {
 	s.subs.Start(ctx)
 	s.sessions.StartReaper(ctx, operational.SessionIdleTimeout, time.Minute)
-	s.pase.StartReaper(ctx, handshakeReapInterval, handshakeAdapterTTL)
 	s.casep.StartReaper(ctx, handshakeReapInterval, s.caseReaperTTL())
 }
 
@@ -1731,12 +1730,10 @@ func (rejectingVerifier) Verify(_, _ []byte) (sigma.PeerIdentity, error) {
 	return sigma.PeerIdentity{}, errors.New("node: no fabric installed yet: commission the bridge before opening a CASE session")
 }
 
-// handshakeAdapterTTL is how long an idle PASE or CASE handshake adapter
-// lives before the reaper drops it; handshakeReapInterval is how often the
-// reaper looks, a quarter of the TTL as the providers' StartReaper
-// recommends (bridge.PerExchangePaseProvider.StartReaper). Named so the
-// three reaper calls cannot swap the two durations (review II,
-// R2-P5-apinode-16).
+// handshakeAdapterTTL is the least time a CASE handshake adapter lives before
+// the reaper drops it ([caseAdapterTTL]); handshakeReapInterval is how often
+// the reaper looks. Named so the calls cannot swap the two durations (review
+// II, R2-P5-apinode-16).
 const (
 	handshakeAdapterTTL   = time.Minute
 	handshakeReapInterval = handshakeAdapterTTL / 4
@@ -1748,7 +1745,7 @@ const (
 // the Sigma1 that began it ([bridge.Bridge.CaseHandshakeLifetime]); the
 // TTL lies one reap interval above that bound, so the reaper takes only
 // adapters no event ends — one whose Sigma1 is still judged, one a host
-// keeps without its bridge — and it is never below the PASE adapters' TTL.
+// keeps without its bridge — and it is never below [handshakeAdapterTTL].
 func caseAdapterTTL(br *Bridge) time.Duration {
 	if br == nil {
 		return handshakeAdapterTTL

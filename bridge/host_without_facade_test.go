@@ -196,11 +196,21 @@ func (r signallingRegistry) Close(sessionID datatype.SessionID) error {
 	return err
 }
 
+// paseSessions counts the registry's PASE sessions.
+func (r *hostRig) paseSessions() (n int) {
+	for _, s := range r.sessions.Sessions() {
+		if s.IsPASE {
+			n++
+		}
+	}
+	return n
+}
+
 // awaitPASEClosed waits until the registry holds no PASE session, woken
 // by each session the bridge closes; ctx bounds the wait.
 func (r *hostRig) awaitPASEClosed(ctx context.Context, t *testing.T, what string) {
 	t.Helper()
-	for len(r.sessions.PASESessionIDs()) != 0 {
+	for r.paseSessions() != 0 {
 		select {
 		case <-r.closed:
 		case <-ctx.Done():
@@ -213,7 +223,7 @@ func (r *hostRig) awaitPASEClosed(ctx context.Context, t *testing.T, what string
 // itself, with the ports bridge/bridge.go's package doc lists and no node
 // facade, gets the PASE session's bounds from the bridge: while a PASE
 // session is established no second PASE is accepted (the registry lists
-// it, Manager.PASESessionIDs), and when the session's fail-safe expires
+// it, Manager.Sessions), and when the session's fail-safe expires
 // the bridge closes it (AttachRootClusters wires the expiry, the registry
 // names the session) and accepts a new PASE again (TM R2.1 rest).
 func TestHostWithoutTheFacadeBoundsAPASESession(t *testing.T) {
@@ -226,8 +236,8 @@ func TestHostWithoutTheFacadeBoundsAPASESession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PASE: %v", err)
 	}
-	if ids := r.sessions.PASESessionIDs(); len(ids) != 1 {
-		t.Fatalf("PASE sessions after the handshake: %v, want one", ids)
+	if n := r.paseSessions(); n != 1 {
+		t.Fatalf("%d PASE sessions after the handshake, want one", n)
 	}
 	if !r.gc.FailSafeArmed() {
 		t.Fatal("no fail-safe armed for the PASE session")

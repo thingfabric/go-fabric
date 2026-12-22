@@ -1528,24 +1528,6 @@ func (m *Manager) ClosePASESessions() int {
 	return len(victims)
 }
 
-// PASESessionIDs returns the ids of the established PASE sessions in the
-// table, the ones AddNOC adopted onto a fabric included. The bridge accepts
-// no new PASE exchange while one of them is not closing, as matter.js
-// ignores a new PASE exchange while `getPaseSession()` finds a PASE session
-// that is not closing (packages/protocol/src/session/SessionManager.ts:660-664,
-// packages/protocol/src/session/pase/PaseServer.ts:86-88 at effbe2151).
-func (m *Manager) PASESessionIDs() []datatype.SessionID {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	var ids []datatype.SessionID
-	for id, entry := range m.sessions {
-		if entry.isPase && entry.session != nil {
-			ids = append(ids, id)
-		}
-	}
-	return ids
-}
-
 // ClosePeerLostBefore force-closes every live session with the
 // (fabricIndex, peerNodeID) pair that registered before registeredBefore —
 // a value of [Manager.RegistrationCount] read when the exchange that

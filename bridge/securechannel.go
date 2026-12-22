@@ -664,7 +664,7 @@ func (b *Bridge) dispatchPase(
 	payload []byte,
 ) error {
 	op := mrp.SCOpcode(proto.Opcode)
-	if b.paseWindowAndSessionGates(src, requestHdr, proto) {
+	if b.paseWindowAndSessionGates(src, requestHdr, proto, false) {
 		return nil
 	}
 	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
@@ -685,16 +685,14 @@ func (b *Bridge) dispatchPase(
 	switch op {
 	case mrp.SCOpcodePBKDFParamRequest:
 		// After the window, session and other-handshake gates and before
-		// the claim: a request that would otherwise reach the fail-closed
-		// noop because the window's open is visible before its hooks
-		// attached the PASE acceptor waits for them (#721, #720). After a
-		// wait the window and the PASE sessions are read again: the
-		// window may have closed meanwhile, or a pairing completed on the
-		// acceptor attached meanwhile.
-		if b.awaitPaseAcceptorOfOpening() {
-			if b.paseWindowAndSessionGates(src, requestHdr, proto) {
-				return nil
-			}
+		// the claim: a request that meets a window whose open is visible
+		// before its hooks attached the PASE acceptor waits for them (#721,
+		// #720). The gates are read again: the window may have closed
+		// meanwhile, or a pairing completed on the acceptor attached
+		// meanwhile, or none was attached.
+		b.awaitPaseAcceptorOfOpening()
+		if b.paseWindowAndSessionGates(src, requestHdr, proto, true) {
+			return nil
 		}
 		claim := b.claimPase(key)
 		if claim == paseClaimRepeated {

@@ -842,12 +842,13 @@ func TestHandlePase_ErrorPath_InvokesStatusReport(t *testing.T) {
 }
 
 // TestHandlePase_MissingHandler_NoStatusReport verifies that
-// ErrPaseHandlerMissing (no handler wired) does NOT trigger a StatusReport
-// attempt.
+// ErrPaseHandlerMissing (the acceptor made no handler) does NOT trigger a
+// StatusReport attempt.
 func TestHandlePase_MissingHandler_NoStatusReport(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		b := newStartedBridge(t) // no handler wired
+		b := newStartedBridge(t)
+		b.AttachPaseHandlerProvider(func(HandshakeKey) PaseHandler { return nil })
 		proto := scProto(mrp.SCOpcodePBKDFParamRequest, 100, false, 0)
 		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
 		if !errors.Is(err, ErrPaseHandlerMissing) {

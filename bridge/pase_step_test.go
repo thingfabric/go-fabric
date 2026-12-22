@@ -167,6 +167,33 @@ func TestLateSessionGoesWithItsWindow(t *testing.T) {
 	}
 }
 
+// unnamedStep is [lastStep] of a host's own handler, which cannot name its
+// session.
+type unnamedStep struct{ PaseHandler }
+
+// TestUnnamedSessionGoesWithItsWindow: a window closes while the Pake3 of a
+// host's own handler is handled. The session that opened during the step is
+// closed though the handler does not name it; one that was open before
+// stays.
+func TestUnnamedSessionGoesWithItsWindow(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newLaterWindow(t)
+		openAdmin(t, r.w)
+		r.reg.open(0x11)
+		r.b.gate.markClosing([]datatype.SessionID{0x11}) // leaves the gate open
+		h := &lastStep{id: 0x22, establish: func() error { r.reg.open(0x22); return nil }}
+		h.after = func() { r.b.AttachPaseHandlerProvider(nil) }
+		r.b.attachSharedPaseHandler(unnamedStep{h})
+		beginPase(t, r.b, scKey(1))
+		r.pake3(t, 1)
+		open := r.reg.Sessions()
+		if !h.established || len(open) != 1 || open[0].SessionID != 0x11 {
+			t.Fatalf("established %v, sessions open %v; want the one of before alone", h.established, open)
+		}
+	})
+}
+
 // laterWindow is a bridge whose windows are paired one after the other: the
 // pairing of the window opened last completes with session id, its fail-safe
 // armed.
@@ -354,7 +381,11 @@ func TestFailedOpenEndsItsPairingBesideTheNextWindows(t *testing.T) {
 				return
 			}
 			paired = false
+			// The failed window's session is on its way out, so that the
+			// next window takes a pairing.
+			r.b.gate.markClosing([]datatype.SessionID{0x11})
 			r.pair(t, 0x22, 2)
+			r.b.gate.unmarkClosing(0x11)
 		})
 		r.w.SetPaseVerifierInstaller(failingInstaller{then: func() {
 			// No fail-safe armed yet: the next open is not Busy.

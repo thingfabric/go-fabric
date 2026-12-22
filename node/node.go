@@ -1958,7 +1958,6 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	if n.resolverNames != nil {
 		_ = n.resolverNames.Close()
 	}
-	n.sec.pase.Stop()
 	n.window.stop()
 	// After the fail-safe's expiry above: an attempt still running ends as
 	// shut down, and its report is kept while the store is open.

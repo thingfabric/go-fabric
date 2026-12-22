@@ -324,6 +324,14 @@ func (r *scRouter) endPaseStep(step *paseStep, id datatype.SessionID, open []dat
 	return step.aborted
 }
 
+// paseSessionRecorded reports whether id is a session a step established
+// that was not aborted ([scRouter.endPaseStep]).
+func (r *scRouter) paseSessionRecorded(id datatype.SessionID) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.ContainsFunc(r.paseEstablished, func(s paseSessionOf) bool { return s.id == id })
+}
+
 // takePaseSessions removes the PASE sessions established in the scope's
 // windows from the record and returns them, for the caller to close.
 func (r *scRouter) takePaseSessions(scope PaseSessionScope) (taken []paseSessionOf) {

@@ -161,8 +161,8 @@ func NewPaseAdapter(cfg PaseConfig) *PaseAdapter {
 }
 
 // dropped ends the adapter's handshake when its provider lets the adapter
-// go ([PerExchangePaseProvider]: the 60 s exchange timeout, the reaper,
-// Forget, Reset): a verifier still held is closed, as at every other end
+// go ([PerExchangePaseProvider]: the pairing's minute ran out, Forget,
+// Reset): a verifier still held is closed, as at every other end
 // of a handshake ([PaseAdapter.endHandshakeLocked]), and the staked
 // session id is returned ([PaseAdapter.releaseStakedID]).
 func (a *PaseAdapter) dropped() {
