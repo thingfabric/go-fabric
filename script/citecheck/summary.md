@@ -17,7 +17,7 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 | Drift-checked (the sentence names a name the file contains) | 6231 |
 | Hard-checked only | 7584 |
 | **Hard errors** | 0 |
-| **Drift** | 141 |
+| **Drift** | 139 |
 
 ## Off the pin, by commit
 

@@ -338,10 +338,10 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29816,
+    "total_exported": 29815,
     "reachable": 22803,
     "whitelisted": 6994,
-    "unreachable": 19
+    "unreachable": 18
   },
   "by_package": [
     {
@@ -389,7 +389,7 @@
     {
       "package": "cluster/core",
       "unreachable_funcs": 1,
-      "unreachable_types": 1,
+      "unreachable_types": 0,
       "unreachable_other": 0
     },
     {
@@ -433,13 +433,6 @@
       "file": "client/exchange/manager.go",
       "line": 320,
       "kind": "method"
-    },
-    {
-      "package": "cluster/core",
-      "identifier": "ACLExtensionPersistence",
-      "file": "cluster/core/access_control.go",
-      "line": 360,
-      "kind": "type"
     },
     {
       "package": "cluster/core",

@@ -26,7 +26,7 @@
 AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	454854ccfc30	0
+CHANGELOG.md	e760f493f053	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
@@ -580,7 +580,7 @@ bridge/stop_start_claim_test.go	978e3012651d	0
 bridge/stray_datagram_test.go	0ffb498b76f7	0
 bridge/subject.go	566f7c979482	0
 bridge/subscribe.go	d85ec9589d5a	0
-bridge/subscribe_acl_test.go	a32a6dc8bfab	0
+bridge/subscribe_acl_test.go	18ed42230f26	0
 bridge/subscribe_change_report_parity_matterjs_test.go	bd84c6c61a07	0
 bridge/subscribe_closed_report_test.go	56443454da97	0
 bridge/subscribe_dispatch.go	d5bc2fa79ede	0
@@ -1152,7 +1152,7 @@ cluster/closure/typed_test.go	ba41b6b9ef65	0
 cluster/coerce.go	530d5a6b22d4	0
 cluster/coerce_test.go	d71124274713	0
 cluster/command_origin_guard_test.go	694c36003b5c	0
-cluster/core/access_control.go	736f9fc3ed16	0
+cluster/core/access_control.go	c2827541a0b6	0
 cluster/core/access_control_auxiliary.go	4ed30beab805	0
 cluster/core/access_control_auxiliary_edges_test.go	953612aed94a	0
 cluster/core/access_control_auxiliary_p10_test.go	c36e9eb10f5a	0
@@ -1161,15 +1161,15 @@ cluster/core/access_control_cap_test.go	ae8980398ee9	0
 cluster/core/access_control_drop_fabric_internal_test.go	728e83633f7a	0
 cluster/core/access_control_ensure_test.go	6ef4ffcc2bb4	0
 cluster/core/access_control_event_parity_matterjs_test.go	63207297c9b8	0
-cluster/core/access_control_extension_test.go	a14f3aeab2e2	0
+cluster/core/access_control_extension_test.go	c22bf8046522	0
 cluster/core/access_control_generated_form_test.go	02d93317a861	0
 cluster/core/access_control_group_subject_parity_matterjs_test.go	a78088f61215	0
 cluster/core/access_control_held_r5_test.go	38ada91974ec	0
 cluster/core/access_control_load_warn_internal_test.go	3c82ee60e2e6	0
 cluster/core/access_control_parity_test.go	f221ecb9e6ab	0
 cluster/core/access_control_partial_write_test.go	dfe2f8a7cff7	0
-cluster/core/access_control_r4_test.go	de35093d7668	0
-cluster/core/access_control_test.go	248d1c9d0b14	0
+cluster/core/access_control_r4_test.go	7380c04656a3	0
+cluster/core/access_control_test.go	50956dd7e97e	0
 cluster/core/access_control_write_bounds_test.go	c32164d9abed	0
 cluster/core/access_restriction.go	864b88400eec	0
 cluster/core/accessing_fabric_internal_test.go	791c2ac354df	0
@@ -3327,7 +3327,7 @@ controller/ota_close_order_test.go	3fc0d9090bd2	0
 controller/ota_consents.go	9d06e6403b0a	0
 controller/ota_consents_test.go	193ba05f2c00	0
 controller/ota_diagreport_test.go	e58e557e4e2f	0
-controller/ota_e2e_test.go	c2cda3d7fbf7	0
+controller/ota_e2e_test.go	ece8f6435bab	0
 controller/ota_handoff.go	82a7d7618b61	0
 controller/ota_handoff_close_test.go	ac9e06ade67c	0
 controller/ota_handoff_internal_test.go	0f93906acefb	0
@@ -3826,7 +3826,7 @@ docs/matterjs-comparison.md	6653de24aee2	0
 docs/reference/device-types.md	2184c5041a35	0
 docs/reference/glossary.md	44058bcccc2e	0
 docs/reference/provenance.md	adf1ae4893d3	0
-docs/reference/software-map.md	d266c3a94a47	0
+docs/reference/software-map.md	a0b7552afbf4	0
 docs/reference/spec-levels.md	b83a68ec2331	0
 docs/requirements.in	d1edf0e42661	0
 docs/roadmap.md	55b479eee0ec	0
@@ -3892,7 +3892,7 @@ endpoint/dispatcher_request_surface_test.go	0e9591d54c0d	0
 endpoint/dispatcher_test.go	9e4f4071deab	0
 endpoint/dispatcher_wildcard_once_test.go	7b4863c8bb83	0
 endpoint/dispatcher_write_gate_test.go	1075b0b208d9	0
-endpoint/dispatcher_write_invoke_privilege_test.go	d1bb6b9969c7	0
+endpoint/dispatcher_write_invoke_privilege_test.go	63668ecb2f73	0
 endpoint/dispatcher_written_held_test.go	110836765495	0
 endpoint/doc.go	04badd312022	0
 endpoint/endpointtest/cluster_server_contract.go	aafbd4705edc	0
@@ -4834,7 +4834,7 @@ node/case_staked_id_test.go	da98e2b1b473	0
 node/client.go	7a1d54650522	0
 node/client_fabric_internal_test.go	2773b78baf85	0
 node/client_fabric_teardown_internal_test.go	03a53ccb2263	0
-node/client_session_bdx_test.go	bacf4b079e7b	0
+node/client_session_bdx_test.go	d0cb0bddbcee	0
 node/client_session_command_test.go	5ed87185d954	0
 node/client_session_requests_test.go	7cefb288a516	0
 node/client_session_subscribe_test.go	5335a853fe17	0
@@ -5522,7 +5522,7 @@ notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	1ff8853e1604	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	b621821c1452	0
 notes/parity/matter_behaviour_findings.md	7dfb44a752a8	0
-notes/parity/matter_behaviour_findings_closed.md	06c0eb988673	0
+notes/parity/matter_behaviour_findings_closed.md	866807709e7b	0
 notes/parity/matterjs_tests.md	ccc0fb58e2cc	0
 notes/parity/matterjsserver_tests.md	b1a27d451e6e	0
 notes/parity/pin-lifts.md	91b6c8bc29cf	0

@@ -7,10 +7,10 @@ Entry points: 12631 across 333 test packages, and 421 package initializers.
 
 | Metric | Count |
 |---|---|
-| Total exported | 29816 |
+| Total exported | 29815 |
 | Reached by a test | 22803 |
 | Whitelisted | 6994 |
-| **Unreached** | **19** |
+| **Unreached** | **18** |
 
 ## Top-20 packages by unreached exported identifiers
 
@@ -23,7 +23,7 @@ Entry points: 12631 across 333 test packages, and 421 package initializers.
 | controller/client | 2 | 0 | 0 |
 | bridge | 1 | 0 | 0 |
 | client/exchange | 1 | 0 | 0 |
-| cluster/core | 1 | 1 | 0 |
+| cluster/core | 1 | 0 | 0 |
 | secure/sigma | 1 | 0 | 0 |
 | transport/tcp | 1 | 0 | 0 |
 
@@ -61,6 +61,6 @@ Entry points: 12631 across 333 test packages, and 421 package initializers.
 | controller/client | 2 | 0 | 0 |
 | bridge | 1 | 0 | 0 |
 | client/exchange | 1 | 0 | 0 |
-| cluster/core | 1 | 1 | 0 |
+| cluster/core | 1 | 0 | 0 |
 | secure/sigma | 1 | 0 | 0 |
 | transport/tcp | 1 | 0 | 0 |
