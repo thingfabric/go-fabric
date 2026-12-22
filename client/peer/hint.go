@@ -57,7 +57,7 @@ func (p *Peer) HintAddresses(addrs ...netip.AddrPort) int {
 		if !unicastDestination(ip) || ap.Port() == 0 || (ip.Is6() && ip.IsLinkLocalUnicast() && ip.Zone() == "") {
 			continue
 		}
-		a := discovery.Address{IP: ip, Port: ap.Port()}
+		a := discovery.Address{IP: named(ip), Port: ap.Port()}
 		if _, seen := c.hinted[a.AddrPort()]; seen || c.queuedLocked(a) {
 			continue
 		}

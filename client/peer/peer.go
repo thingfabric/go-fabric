@@ -7,7 +7,6 @@ import (
 	"context"
 	"log/slog"
 	"net"
-	"net/netip"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -111,7 +110,7 @@ func (p *Peer) holdBusy(d time.Duration) {
 }
 
 // provenAddress reports whether a is the address a session proved to be
-// the node's: its operational address, zone aside. A Busy status report
+// the node's: its operational address. A Busy status report
 // arrives before CASE, unauthenticated, so only one received there is the
 // node's and holds the peer (holdBusy); one from another address — a
 // foreign SRV target's (issue 507, review II, R2-P1-net-05), or another
@@ -124,8 +123,7 @@ func (p *Peer) provenAddress(a discovery.Address) bool {
 	if op == nil {
 		return false
 	}
-	ap := addressOf(op).AddrPort()
-	return netip.AddrPortFrom(ap.Addr().WithZone(""), ap.Port()) == netip.AddrPortFrom(a.IP.WithZone(""), a.Port)
+	return addressOf(op).AddrPort() == a.AddrPort()
 }
 
 // busyRemaining is how long the peer's Busy deadline still holds, zero or

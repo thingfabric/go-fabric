@@ -163,6 +163,8 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `client/peer`: two connection attempts that establish a session at the same moment no longer leave the peer with both; the first is kept, the second closed with a CloseSession.
+- `client/peer`: a stored link-local address whose zone is an interface's index is the same address as the one discovery names by the interface's name; its attempt was ended and begun again. The same link-local address on two interfaces is two addresses wherever the peer compares them.
 - `client/peer`: of several connection attempts a kick could restart, it restarts the one that began first, as in matter.js; which one was random.
 - `binding`: group entries a key arrives for are established in the order they were registered, by source endpoint, and dormant entries in the order they went dormant, as in matter.js; the first came sorted by endpoint number and entry key, the second by registration.
 - `node`: a controller's SubscribeRequest on a session the node opened itself (to its OTA provider, a camera's requestor, a bound peer) is served by the node's subscription server, as on any other session; it was answered InvalidAction, so a controller that is the node's OTA provider got no subscription after an update's restart while that session was the only one left. The subscription moves to a newer session of the same peer, whichever side opened either, and what it owes, the ShutDown event included, goes out before the node closes its own sessions (F-db021da0-51).

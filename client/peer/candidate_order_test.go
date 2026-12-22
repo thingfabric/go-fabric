@@ -5,11 +5,14 @@ package peer
 
 import (
 	"context"
+	"net"
 	"slices"
 	"strconv"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"thingfabric.dev/go-fabric/client/discovery"
 )
 
 // Which address a connection process attempts, in which order, and what
@@ -246,4 +249,95 @@ func TestKickAsksTheTriesInTheOrderTheyBegan(t *testing.T) {
 	if want := []int{0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 3}; !slices.Equal(asked, want) {
 		t.Fatalf("asked %v, want %v", asked, want)
 	}
+}
+
+// TestConnectionOneAddressWhateverItsZoneIsSpelled: the stored operational
+// address spells its zone as the interface's index, discovery as its name.
+// They are one address: discovery promotes the fallback's attempt and does
+// not start a second one at the same place.
+func TestConnectionOneAddressWhateverItsZoneIsSpelled(t *testing.T) {
+	t.Parallel()
+	ifi, err := net.InterfaceByIndex(1)
+	if err != nil {
+		t.Skip("no interface with index 1")
+	}
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness(t, nil)
+		p, _ := h.set.AddKnownPeer(Descriptor{Address: testAddr, OperationalAddress: udpAddr("[fe80::1%1]:5540")})
+		connectAsync(p, ConnectOptions{ConnectionTimeout: -1})
+		synctest.Wait()
+		c := process(p)
+		if marked(c) == "" {
+			t.Fatal("precondition: no fallback")
+		}
+		h.mdns.announceOn(t, 1, srvRR(h.qname, h.hostQ, 5540, 120), aaaaRR(h.hostQ, "fe80::1", 120))
+		eventually(t, "the discovered address", func() bool { return len(p.Service().Addresses()) == 1 })
+		synctest.Wait()
+		if got := marked(c); got != "" {
+			t.Errorf("the discovered address %s is still marked as fallback", got)
+		}
+		h.clock.Advance(DefaultTiming().DelayBeforeNextAddress)
+		synctest.Wait()
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if n := len(c.attempts) + len(c.pending); n != 1 {
+			t.Errorf("%d attempts and pending addresses at one address of %s", n, ifi.Name)
+		}
+	})
+}
+
+// TestConnectionTwoInterfacesTwoAddresses: one link-local address on two
+// interfaces is two addresses, of two nodes perhaps: withdrawing the one
+// leaves the other alone, and the operational address on one interface is
+// not kept for the other's sake.
+func TestConnectionTwoInterfacesTwoAddresses(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness(t, withoutRetention)
+		p, _ := h.set.AddKnownPeer(Descriptor{Address: testAddr, OperationalAddress: udpAddr("[fe80::1%one]:5540")})
+		connectAsync(p, ConnectOptions{ConnectionTimeout: -1})
+		started(t, p, "[fe80::1%one]:5540")
+		c := process(p)
+		other := addressOf(udpAddr("[fe80::1%two]:5540"))
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.keptAsFallbackLocked(other, false) {
+			t.Error("the address on another interface counts as the operational one")
+		}
+		if advertised([]discovery.Address{other}, c.fallback.AddrPort()) {
+			t.Error("the address on another interface advertises the operational one")
+		}
+	})
+}
+
+// TestConnectionSecondSessionIsNotAdopted: two attempts establish a session
+// before either learns of the other's. The first one's is the process's and
+// the peer's; the second is closed.
+func TestConnectionSecondSessionIsNotAdopted(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness(t, nil)
+		p, _ := h.set.AddKnownPeer(Descriptor{Address: testAddr, OperationalAddress: udpAddr(addr1)})
+		res := connectAsync(p, ConnectOptions{ConnectionTimeout: -1})
+		started(t, p, addr1)
+		c := process(p)
+		first, second := h.secureSession(t, 0x0401, udpAddr(addr1)), h.secureSession(t, 0x0402, udpAddr(addr2))
+		c.adopt(first)
+		c.adopt(second)
+		if r := waitResult(t, res); r.err != nil || r.s != first {
+			t.Fatalf("Connect = %v, %v, want the first session", r.s, r.err)
+		}
+		if first.IsClosed() || !second.IsClosed() {
+			t.Errorf("first closed %v, second closed %v", first.IsClosed(), second.IsClosed())
+		}
+		if got := p.Sessions(); len(got) != 1 || got[0] != first {
+			t.Errorf("the peer holds %d sessions, want the first alone", len(got))
+		}
+		if got := p.Descriptor().OperationalAddress.String(); got != addr1 {
+			t.Errorf("the operational address is %s, want the first session's %s", got, addr1)
+		}
+		if h.set.Initiated(second) {
+			t.Error("the second session counts as one of the set's")
+		}
+	})
 }

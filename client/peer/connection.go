@@ -724,14 +724,12 @@ func (c *connection) fallbackFirstLocked(known string, discovered []discovery.Ad
 	return c.fallback
 }
 
-// hostOwning is the SRV target of the discovered address a is — compared
-// without the zone, which the session and discovery may spell
-// differently — empty when none is.
+// hostOwning is the SRV target of the discovered address a is, empty when
+// it is none.
 func hostOwning(discovered []discovery.Address, a *net.UDPAddr) string {
 	ap := addressOf(a).AddrPort()
-	ap = netip.AddrPortFrom(ap.Addr().WithZone(""), ap.Port())
 	for _, d := range discovered {
-		if d.Host != "" && netip.AddrPortFrom(d.IP.WithZone(""), d.Port) == ap {
+		if d.Host != "" && d.AddrPort() == ap {
 			return d.Host
 		}
 	}
@@ -935,16 +933,8 @@ func (c *connection) addAddressLocked(a discovery.Address) {
 	if _, ok := c.hinted[ap]; ok {
 		c.hinted[ap] = hintDiscovered
 	}
-	for k := range c.spent {
-		if sameEndpoint(k, ap) {
-			delete(c.spent, k)
-		}
-	}
-	for k := range c.retained {
-		if sameEndpoint(k, ap) {
-			c.unretainLocked(k)
-		}
-	}
+	delete(c.spent, ap)
+	c.unretainLocked(ap)
 	c.provenHostReturnedLocked(a)
 	for _, v := range c.expand(a) {
 		if _, ok := c.attempts[v.key()]; ok {
@@ -1086,7 +1076,7 @@ func (c *connection) retainLocked(a discovery.Address, reason string) bool {
 		return false
 	default:
 		op := c.p.Descriptor().OperationalAddress
-		if op == nil || !sameEndpoint(addressOf(op).AddrPort(), ap) {
+		if op == nil || addressOf(op).AddrPort() != ap {
 			return false
 		}
 	}
@@ -1197,7 +1187,7 @@ func (c *connection) anchorBesideLocked() bool {
 	}
 	inFlight := false
 	for k := range c.attempts {
-		if sameEndpoint(k.ap, ap) {
+		if k.ap == ap {
 			inFlight = true
 		}
 	}
@@ -1205,24 +1195,17 @@ func (c *connection) anchorBesideLocked() bool {
 		return false
 	}
 	for _, x := range c.pending {
-		if !sameEndpoint(x.addr.AddrPort(), ap) {
+		if x.addr.AddrPort() != ap {
 			return true
 		}
 	}
 	return false
 }
 
-// sameEndpoint compares two addresses without their zones, which the
-// session and discovery may spell differently (fe80::x%2 against
-// fe80::x%eth0), as hostOwning does.
-func sameEndpoint(a, b netip.AddrPort) bool {
-	return a.Port() == b.Port() && a.Addr().WithZone("") == b.Addr().WithZone("")
-}
-
-// advertised reports whether discovered carries ap, without the zone.
+// advertised reports whether discovered carries ap.
 func advertised(discovered []discovery.Address, ap netip.AddrPort) bool {
 	for _, d := range discovered {
-		if sameEndpoint(d.AddrPort(), ap) {
+		if d.AddrPort() == ap {
 			return true
 		}
 	}
@@ -1245,13 +1228,6 @@ func (c *connection) expire(ap netip.AddrPort, r *retention) {
 		slog.String("reason", r.reason), slog.Duration("after", c.p.set.clock.Now().Sub(r.since)))
 	c.deleteAddressLocked(r.addr, "aborting attempt because the retention of its address expired", false)
 	c.maybeAttemptFallbackLocked()
-}
-
-// addressOf is an operational address as a discovered one.
-func addressOf(u *net.UDPAddr) discovery.Address {
-	ip, _ := netip.AddrFromSlice(u.IP)
-	ip = ip.Unmap().WithZone(u.Zone)
-	return discovery.Address{IP: ip, Port: uint16(u.Port)} //nolint:gosec // a UDP port
 }
 
 // initiateAttemptLocked starts the attempt at a unless one runs
@@ -1317,7 +1293,7 @@ func (c *connection) deleteAddressLocked(a discovery.Address, why string, force 
 func (c *connection) keptAsFallbackLocked(a discovery.Address, force bool) bool {
 	ap := a.AddrPort()
 	op := c.p.Descriptor().OperationalAddress
-	if force || op == nil || !sameEndpoint(addressOf(op).AddrPort(), ap) {
+	if force || op == nil || addressOf(op).AddrPort() != ap {
 		return false
 	}
 	for k := range c.attempts {
@@ -1553,12 +1529,23 @@ func jitterOf(timing Timing, rand func() float64) time.Duration {
 	return time.Duration(math.Round(rand()*float64(timing.DelayAfterNetworkError.Milliseconds()))) * time.Millisecond
 }
 
-// adopt takes the session the attempt established and ends the process.
+// adopt takes the session an attempt established and ends the process. Two
+// attempts can establish one each before either is cancelled; the first is
+// the process's and the peer is told that the other is closed, so it does
+// not go on using it.
 func (c *connection) adopt(s *exchange.Session) {
 	p := c.p
 	c.mu.Lock()
-	c.session = s
+	first := c.session == nil
+	if first {
+		c.session = s
+	}
 	c.mu.Unlock()
+	if !first {
+		p.log.Debug("matter.controller.peer.second_session_closed", slog.Int("session_id", int(s.ID())))
+		p.set.ctx.Exchanges.CloseSession(context.WithoutCancel(c.ctx), s)
+		return
+	}
 	p.set.initiated.Store(s, struct{}{})
 	go func() { <-s.Closing(); p.set.initiated.Delete(s) }()
 	p.set.Adopt(s)
