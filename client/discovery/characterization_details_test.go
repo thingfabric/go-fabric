@@ -90,6 +90,38 @@ func TestCharacterization_ChangedDeviceIsNotAskedFor(t *testing.T) {
 	})
 }
 
+// TestCharacterization_WindowThatOpens pins that a device announced with a
+// closed commissioning window reaches a running search once only its
+// commissioning mode changes.
+func TestCharacterization_WindowThatOpens(t *testing.T) {
+	t.Parallel()
+	characterize(t, func(l *lan) {
+		t := l.t
+		s := discovery.NewScanner(l.names)
+		defer s.Close()
+		ctx, cancel := context.WithCancel(t.Context())
+		wait := background(func() int {
+			got, _ := s.FindCommissionable(ctx, discovery.AnyCommissionable(), func(_ context.Context, d discovery.Device) { l.event(label(d)) })
+			return len(got)
+		})
+		synctest.Wait()
+		l.takeEvents()
+		l.receive(srv(chInstA, chHostA), txt(chInstA, `"D=1" "CM=0"`), aaaa(chHostA, "fd00::a"))
+		for _, e := range l.takeEvents() {
+			if e != "send" {
+				t.Fatalf("told with a closed window: %s", e)
+			}
+		}
+		l.clk.Advance(10 * time.Millisecond)
+		l.receive(txt(chInstA, `"D=1" "CM=1"`))
+		wantEqual(t, "the window opens", l.takeEvents(), []string{"A:1"})
+		cancel()
+		if n := wait(); n != 1 {
+			t.Fatalf("the search returned %d devices, want 1", n)
+		}
+	})
+}
+
 // TestCharacterization_ParametersOfAView pins when a view tells a TXT
 // change: a key that only a superseded record still carried goes with it
 // and is told; the end of the newest record is not told.

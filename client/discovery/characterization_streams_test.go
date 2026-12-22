@@ -208,12 +208,15 @@ func TestCharacterization_ResolutionPackets(t *testing.T) {
 		wantPackets(t, "after the SRV alone", l.take())
 		l.receive(txt(q, `"SII=500"`))
 		wantPackets(t, "after the TXT", l.take(), []string{chHostA + " A", chHostA + " AAAA"})
+		l.clk.Advance(time.Millisecond)
+		l.receive(txt(q, `"SAI=300"`))
+		wantPackets(t, "after a further change", l.take())
 		l.advance(time.Second)
 		got := l.take()
 		// Two names, two retry timers at one instant: two packets, the
 		// service's with its SRV as a known answer.
 		wantPackets(t, "the retry", got, []string{q + " SRV", q + " TXT"}, []string{chHostA + " A", chHostA + " AAAA"})
-		wantEqual(t, "known answers", got[0].answers, []string{q + " SRV", q + " TXT"})
+		wantEqual(t, "known answers", got[0].answers, []string{q + " SRV", q + " TXT", q + " TXT"})
 		l.receive(aaaa(chHostA, "fd00::1"), a(chHostA, "192.0.2.1"))
 		for _, wait := range []func() resolved{first, third} {
 			if got := wait(); got.err != nil || got.addrs != 2 {
