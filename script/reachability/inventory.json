@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12660,
+  "entry_points": 12666,
   "initializers": 426,
   "entry_packages": [
     ".",
@@ -343,9 +343,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29873,
+    "total_exported": 29878,
     "reachable": 22850,
-    "whitelisted": 7005,
+    "whitelisted": 7010,
     "unreachable": 18
   },
   "by_package": [
@@ -23690,6 +23690,13 @@
     },
     {
       "package": "controller",
+      "identifier": "TestLinksRunOnTheConfiguredClock",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/diagreport_reach_internal_test.go",
+      "line": 79
+    },
+    {
+      "package": "controller",
       "identifier": "TestNewOpensWithAnOwedRegistryScrub",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/reseal_internal_test.go",
@@ -23704,17 +23711,24 @@
     },
     {
       "package": "controller",
+      "identifier": "TestOTACutBoundOnTheConfiguredClock",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/diagreport_ota_internal_test.go",
+      "line": 94
+    },
+    {
+      "package": "controller",
       "identifier": "TestOTACutOncePerKey",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagreport_ota_internal_test.go",
-      "line": 17
+      "line": 21
     },
     {
       "package": "controller",
       "identifier": "TestOTACutUnderControllerLifetime",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagreport_ota_internal_test.go",
-      "line": 66
+      "line": 70
     },
     {
       "package": "controller",
@@ -23760,10 +23774,17 @@
     },
     {
       "package": "controller",
+      "identifier": "TestReachCutBoundOnTheConfiguredClock",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/diagreport_reach_internal_test.go",
+      "line": 60
+    },
+    {
+      "package": "controller",
       "identifier": "TestReachRecorderAddressesPerNode",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagreport_reach_internal_test.go",
-      "line": 20
+      "line": 24
     },
     {
       "package": "controller",
@@ -24516,10 +24537,17 @@
     },
     {
       "package": "controller/camera",
+      "identifier": "TestCameraCutBoundOnTheControllersClock",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/camera/diagreport_internal_test.go",
+      "line": 240
+    },
+    {
+      "package": "controller/camera",
       "identifier": "TestCameraCutUnderServiceLifetime",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/diagreport_internal_test.go",
-      "line": 212
+      "line": 213
     },
     {
       "package": "controller/camera",
@@ -24533,7 +24561,7 @@
       "identifier": "TestCameraFailureByType",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/diagreport_internal_test.go",
-      "line": 28
+      "line": 29
     },
     {
       "package": "controller/camera",
@@ -24561,7 +24589,7 @@
       "identifier": "TestCameraRecorderSignalTimeout",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/diagreport_internal_test.go",
-      "line": 100
+      "line": 101
     },
     {
       "package": "controller/camera",
@@ -24575,7 +24603,7 @@
       "identifier": "TestCameraSummariesKeepNoSecret",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/diagreport_internal_test.go",
-      "line": 65
+      "line": 66
     },
     {
       "package": "controller/camera",
@@ -30095,24 +30123,31 @@
     },
     {
       "package": "controller/link",
+      "identifier": "RollbackContext",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/link/export_test.go",
+      "line": 27
+    },
+    {
+      "package": "controller/link",
       "identifier": "SetAwaits",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/link/export_test.go",
-      "line": 20
+      "line": 22
     },
     {
       "package": "controller/link",
       "identifier": "SetBeforeRestore",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/link/export_test.go",
-      "line": 17
+      "line": 19
     },
     {
       "package": "controller/link",
       "identifier": "SetBeforeWrite",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/link/export_test.go",
-      "line": 13
+      "line": 15
     },
     {
       "package": "controller/softwareupdate",

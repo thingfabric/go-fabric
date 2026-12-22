@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
@@ -231,5 +232,27 @@ func TestCameraCutUnderServiceLifetime(t *testing.T) {
 	r.wg.Wait()
 	if k := <-got; k.value != "daemon" || k.err != nil {
 		t.Fatalf("kept under value %q, err %v; want the lifetime's %q and no end", k.value, k.err, "daemon")
+	}
+}
+
+// TestCameraCutBoundOnTheControllersClock: the bound of a cut report's keep runs
+// on the controller's clock.
+func TestCameraCutBoundOnTheControllersClock(t *testing.T) {
+	t.Parallel()
+	clk := clocktest.New(time.Date(2026, time.December, 22, 12, 0, 0, 0, time.UTC))
+	under := make(chan context.Context)
+	r := &camRecorder{
+		clk: clk, now: clk.Now, live: map[sessionKey]*camRecord{},
+		keep: func(ctx context.Context, _ *diagreport.Report) { under <- ctx; <-ctx.Done() },
+	}
+	r.cut(r.begin(StartRequest{}), diagreport.OutcomeFailed)
+	ctx := <-under
+	if armed := clk.Armed(); !slices.Contains(armed, camCutLimit) {
+		t.Fatalf("the clock holds %v, want the bound of %v", armed, camCutLimit)
+	}
+	clk.Advance(camCutLimit)
+	r.wg.Wait()
+	if err := ctx.Err(); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("at the bound: %v", err)
 	}
 }

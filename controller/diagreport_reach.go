@@ -4,7 +4,6 @@
 package controller
 
 import (
-	"context"
 	"log/slog"
 	"net/netip"
 	"sync"
@@ -12,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/diagreport"
@@ -450,7 +450,7 @@ func (rec *reachRecorder) cutOnce(node string) {
 	rec.mu.Unlock()
 	go func() {
 		defer rec.wg.Done()
-		ctx, cancel := context.WithTimeout(rec.c.lifeValues(), 4*reachProbeLimit)
+		ctx, cancel := clock.WithTimeout(rec.c.lifeValues(), rec.clk, 4*reachProbeLimit)
 		defer cancel()
 		if _, err := rec.c.reachabilityReport(ctx, "", node, diagreport.TriggerOffline, false); err != nil {
 			rec.log.DebugContext(ctx, diagReportLogs+".reachability", slog.String("node_id", node), slog.Any("err", err))
