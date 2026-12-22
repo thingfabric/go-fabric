@@ -113,14 +113,14 @@ const (
 // 043d5633, ValidateChipRCAC; matter.js lines are at effbe2151. The
 // certificate-type test is IsRoot (an rcac-id and no node-id) and refuses
 // a root subject with an icac-id, a fabric id of 0 or CATs — the refusals
-// chip (:1131, ChipDN::GetCertType :607-689) and matter.js (Rcac.ts:69-71,
-// :74-76, :84-86) share. Differences: the self-signed test compares the
+// chip (CHIPCert.cpp:1131, ChipDN::GetCertType CHIPCert.cpp:607-689) and matter.js (Rcac.ts:69-71,
+// Rcac.ts:74-76, Rcac.ts:84-86) share. Differences: the self-signed test compares the
 // subject's and issuer's RCAC-IDs, where chip compares the whole subject and
-// issuer DN (:1133); a root subject with a firmware-signing-id is admitted,
+// issuer DN (CHIPCert.cpp:1133); a root subject with a firmware-signing-id is admitted,
 // as matter.js admits it, where chip's certificate-type test refuses it; and
-// the key usage needs keyCertSign only, as chip (:1143), where matter.js's
-// Rcac.ts (:100-105) refuses a key usage other than 0x0060 or 0x0061. An
-// extendedKeyUsage extension is refused, as matter.js's Rcac.ts (:107-110)
+// the key usage needs keyCertSign only, as chip (CHIPCert.cpp:1143), where matter.js's
+// Rcac.ts:100-105 refuses a key usage other than 0x0060 or 0x0061. An
+// extendedKeyUsage extension is refused, as matter.js's Rcac.ts:107-110
 // refuses it, where chip's ValidateChipRCAC (CHIPCert.cpp:1118-1146) reads
 // none (decision 539). The previous "PathLen must be present AND > 0" guards
 // were stricter than chip and rejected the chip-tool / openssl commissioner
@@ -351,7 +351,7 @@ func (v *Verifier) Verify(noc, icac []byte) (sigma.PeerIdentity, error) {
 	// ICAC in between — matter.js Noc.ts:119-128 at effbe2151 (the ICAC's
 	// fabric id is compared in checkICACShape).
 	if v.hasRootFabricID && v.rootFabricID != nocCert.Subject.FabricID() {
-		return sigma.PeerIdentity{}, fmt.Errorf("%w: FabricId in NoC certificate does not match the fabricId in the parent certificate: root 0x%016X != NOC 0x%016X",
+		return sigma.PeerIdentity{}, fmt.Errorf("%w: the root is for fabric 0x%016X alone, the NOC for 0x%016X",
 			ErrChainBroken, v.rootFabricID, nocCert.Subject.FabricID())
 	}
 
@@ -505,22 +505,21 @@ func (c *Certificate) CheckCASEAuthTags() error {
 	return nil
 }
 
-// checkNOCShape applies the structural predicates a NOC must satisfy
-// beyond carrying a node id and a fabric id. Mirrors matter.js
-// packages/protocol/src/certificate/kinds/Noc.ts (validateFields + verify):
-// not a CA, only the four operational identifiers in the subject, an
-// operational node id, a non-zero fabric id, at most three CATs each with
-// a non-zero version, keyUsage digitalSignature, extendedKeyUsage carrying
-// serverAuth (Noc.ts:148-154 at effbe2151: "CHIP requires only serverAuth
-// and accepts other purposes", so clientAuth alone is refused — until the
-// db021da0 lift either purpose passed here), and a 20-byte
-// subjectKeyIdentifier. Every one of them is what keeps a
-// cryptographically valid certificate from standing in for an identity it
-// does not name.
+// checkNOCShape decides whether a certificate the CA signed may stand for a
+// node. The node id and the fabric id are looked at elsewhere; what is refused
+// here is a CA, an identifier in the subject that a node has none of, a node
+// id no node can have, a fabric id of 0, more than three CATs or one of
+// version 0, a keyUsage other than digitalSignature, an extendedKeyUsage
+// without serverAuth, and a subjectKeyIdentifier that is not 20 bytes long.
+// clientAuth beside serverAuth is as good as serverAuth alone; clientAuth
+// alone is not.
+// Mirrors matter.js packages/protocol/src/certificate/kinds/Noc.ts at
+// effbe2151 (validateFields and verify; Noc.ts:148-154 for the purposes, where
+// it follows chip).
 func checkNOCShape(c *Certificate) error {
 	// The issuer names an ICAC or a root (matter.js Noc.ts:46-48 at effbe2151).
 	// connectedhomeip looks the issuer up by its whole name, and takes only a CA
-	// that has an id in it (src/credentials/CHIPCert.cpp:276, :407, :439 at
+	// that has an id in it (CHIPCert.cpp:276, CHIPCert.cpp:407, CHIPCert.cpp:439 at
 	// 043d5633).
 	if !c.Issuer.Has(DNICACID) && !c.Issuer.Has(DNRCACID) {
 		return fmt.Errorf("%w: NOC issuer names neither an ICAC nor a root", ErrMalformed)
@@ -556,8 +555,8 @@ func checkNOCShape(c *Certificate) error {
 	if !ext.HasSubjectKeyID || len(ext.SubjectKeyID) != 20 {
 		return fmt.Errorf("%w: NOC subjectKeyIdentifier must be 160 bit", ErrMalformed)
 	}
-	// Mirrors matter.js Noc.ts:163-168: the authority key identifier
-	// SHALL be present and 160 bit long.
+	// Without it the certificate names no issuer key (matter.js
+	// Noc.ts:163-168).
 	if !ext.HasAuthorityKeyID || len(ext.AuthorityKeyID) != 20 {
 		return fmt.Errorf("%w: NOC authorityKeyIdentifier must be present and 160 bit", ErrMalformed)
 	}
@@ -619,8 +618,7 @@ func checkICACShape(icac, noc *Certificate) error {
 	if !ext.HasSubjectKeyID || len(ext.SubjectKeyID) != 20 {
 		return fmt.Errorf("%w: ICAC subjectKeyIdentifier must be 160 bit", ErrMalformed)
 	}
-	// Mirrors matter.js Icac.ts:151-157: the authority key identifier
-	// SHALL be present and 160 bit long.
+	// The key of the root above it (matter.js Icac.ts:151-157).
 	if !ext.HasAuthorityKeyID || len(ext.AuthorityKeyID) != 20 {
 		return fmt.Errorf("%w: ICAC authorityKeyIdentifier must be present and 160 bit", ErrMalformed)
 	}

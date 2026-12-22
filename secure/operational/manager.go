@@ -368,10 +368,9 @@ type Entry struct {
 	// Mirrors matter.js SessionManager.ts:660-664 (at effbe2151) getPaseSession, which
 	// identifies the PASE session by type, not by fabric.
 	isPase bool
-	// isInitiator marks a session this node opened as the CASE
-	// initiator. Such sessions never claim a slot of the peer's
-	// per-peer budget (matter.js SessionManager.ts:650-652: "ones we
-	// initiated are ours to manage").
+	// isInitiator marks a session this node opened as the CASE initiator. The
+	// peer did not ask for it, so it takes none of the peer's
+	// [MaxSessionsPerPeer] places (matter.js SessionManager.ts:785-786).
 	isInitiator bool
 	// establishing marks a CASE responder session whose handshake has not
 	// completed: a new session until its Success StatusReport went out for
@@ -795,7 +794,7 @@ func (m *Manager) AllocateStake() (Stake, error) {
 // matter.js (R2-P6-bound-0107): connectedhomeip evicts from the fabric
 // that holds the most sessions first and uses last activity only as the
 // final tie-break (src/transport/SecureSessionTable.cpp:228-337,
-// DefaultEvictionPolicy, Key1 :239-244, Key6 :333-335 at 043d5633), in a
+// DefaultEvictionPolicy, Key1 SecureSessionTable.cpp:239-244, Key6 SecureSessionTable.cpp:333-335 at 043d5633), in a
 // pool sized for three CASE sessions per fabric (src/lib/core/CHIPConfig.h:808-821);
 // it counts by GetFabricIndex() equality, sessions without a fabric
 // included (SecureSessionTable.cpp:149-151). matter.js bounds sessions per
@@ -915,8 +914,7 @@ func (m *Manager) ReleaseStake(s Stake) {
 // :185-189 at effbe2151), as client/handshake/case.go does for the
 // client's session.
 //
-// A new CASE does not close the peer's previous sessions: see
-// [Manager.openFromSigma] for the per-peer cap.
+// The peer's earlier sessions stay open: see [MaxSessionsPerPeer].
 //
 // A CASE responder installs its session with [Manager.OpenEstablishing]
 // and [Manager.CompleteEstablishment]; there is no install of an
@@ -938,8 +936,8 @@ func (m *Manager) OpenFromSigmaAsInitiator(s Stake, fabricIndex datatype.FabricI
 //
 // A host that answers CASE as the responder installs each session this
 // way from the handshake's established step and completes it once the
-// handshake completed: a new session once its SigmaFinished went out for
-// the first time, a resumed one once the initiator's SigmaFinished
+// handshake completed: a new session as soon as its SigmaFinished was sent
+// once, a resumed one once the initiator's SigmaFinished
 // arrived. A handshake that fails before then closes the session with
 // [Manager.CloseEntry]; the resumption record is saved only after the
 // completion. bridge.CaseAdapter reports both outcomes
@@ -969,17 +967,14 @@ func (m *Manager) OpenEstablishing(s Stake, fabricIndex datatype.FabricIndex, lo
 // completed (see [Entry] establishing; [Manager.OpenEstablishing], the one
 // caller that sets it, carries the matter.js lines).
 //
-// A new CASE does not close the peer's previous sessions: the peer
-// keeps every session it established until it holds more than
-// [MaxSessionsPerPeer], at which point the least recently active ones
-// are force-closed (no CloseSession on the wire). Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:204-206
-// (MAX_SESSIONS_PER_PEER) and :779-810 (#evictExcessSessionsFor) at
-// effbe2151. A session installed established runs #sessionEstablished at
-// once (SessionManager.ts:757-769, on the established set's `added`,
-// :336; RegisteredSessions.add :1281-1283, at effbe2151) — supersession
-// always, the per-peer cap only for a session the peer established
-// (:764-768); an initiator's session evicts nothing.
+// The peer's other sessions stay. What an established session does to them
+// happens at once: it supersedes older ones, and, if the peer opened it, the
+// peer's excess over [MaxSessionsPerPeer] is force-closed, without a
+// CloseSession on the wire. A session this node opened evicts nothing.
+// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:757-769 at
+// effbe2151 (#sessionEstablished, on the established set's `added`,
+// SessionManager.ts:336; RegisteredSessions.add, SessionManager.ts:1281-1283)
+// and SessionManager.ts:779-810 (#evictExcessSessionsFor).
 func (m *Manager) openFromSigma(id datatype.SessionID, stake *Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys, initiator, establishing bool, peer, known *sessionparams.Parameters) (*Entry, error) {
 	encryptKey, decryptKey := keys.R2IKey[:], keys.I2RKey[:]
 	if initiator {
@@ -1012,9 +1007,9 @@ func (m *Manager) openFromSigma(id datatype.SessionID, stake *Stake, fabricIndex
 		isInitiator:          initiator,
 		establishing:         establishing && !initiator,
 		createdAt:            m.clk().Now(),
-		// The peer counts active from the session's creation: matter.js
-		// NodeSession.ts:130 at effbe2151 ("We always set the active timestamp for Secure
-		// sessions"), chip SecureSession.h:349 (mLastPeerActivityTime = now).
+		// A new session's peer counts as active, as if it had just sent
+		// something: matter.js NodeSession.ts:130 at effbe2151, chip
+		// SecureSession.h:349 (mLastPeerActivityTime = now).
 		lastPeerActivity:     m.clk().Now(),
 		lastPeerActivityMono: clock.MonotonicOf(m.clk()),
 		createdAtMono:        clock.MonotonicOf(m.clk()),
@@ -1173,9 +1168,9 @@ func (m *Manager) openFromPase(id datatype.SessionID, stake *Stake, localNodeID,
 		attestationChallenge: challenge,
 		isPase:               true,
 		createdAt:            m.clk().Now(),
-		// The peer counts active from the session's creation: matter.js
-		// NodeSession.ts:130 at effbe2151 ("We always set the active timestamp for Secure
-		// sessions"), chip SecureSession.h:349 (mLastPeerActivityTime = now).
+		// A new session's peer counts as active, as if it had just sent
+		// something: matter.js NodeSession.ts:130 at effbe2151, chip
+		// SecureSession.h:349 (mLastPeerActivityTime = now).
 		lastPeerActivity:     m.clk().Now(),
 		lastPeerActivityMono: clock.MonotonicOf(m.clk()),
 		createdAtMono:        clock.MonotonicOf(m.clk()),
@@ -1376,14 +1371,15 @@ func (m *Manager) CloseEntry(e *Entry) bool {
 }
 
 // CompleteEstablishment ends the establishment of e, a responder session
-// [Manager.OpenEstablishing] installed: from now on the pickers return it
-// and it counts for the per-peer cap, whose check runs now — the sessions
-// it evicts are force-closed (no CloseSession) outside the lock, as at an
-// install — and the supersession it causes runs before that eviction. It
-// reports true when e is established — also when it already was, and
-// when it has been closed since — and false when e was closed while it
-// was establishing, which therefore never becomes established: the
-// caller treats that as a closed session and saves nothing for it.
+// [Manager.OpenEstablishing] installed. From now on the pickers return e, and
+// it takes a place of its peer's. First it supersedes the sessions it
+// replaces, then the peer's excess is force-closed (no CloseSession), outside
+// the lock.
+//
+// false means that e was closed during its handshake and never becomes
+// established: the caller treats that as a closed session and saves nothing
+// for it. For a session that was no longer establishing nothing happens, and
+// the result is true, even if it is closed by now.
 //
 // Mirrors matter.js packages/protocol/src/session/NodeSession.ts:241-251
 // (completeEstablishment: true if not establishing, false if closing and
@@ -1436,9 +1432,9 @@ func (m *Manager) CompleteEstablishment(e *Entry) bool {
 // deadline bounds the per-peer notification sweep: once passed, the
 // remaining peers are closed locally without a wire notification so a
 // daemon shutdown never blocks on the network. The reannounce trigger
-// deliberately does not fire — the caller is shutting the bridge down
-// and matter.js likewise kicks off the advertiser shutdown before removing
-// sessions "to prevent re-announces when removing sessions" (at effbe2151,
+// deliberately does not fire — the caller is shutting the bridge down, and a
+// session that ends would only announce the node once more. matter.js shuts
+// its advertiser down before it removes the sessions (at effbe2151,
 // packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:450-453).
 //
 // The CloseSession per session departs from matter.js at effbe2151, whose
@@ -1592,39 +1588,33 @@ func (m *Manager) closePeerLost(fabricIndex datatype.FabricIndex, peerNodeID dat
 	return len(victims)
 }
 
-// MaxSessionsPerPeer is the number of sessions one peer may hold at a
-// time. A new CASE does not close the peer's previous sessions, so a
-// peer that reconnects repeatedly accumulates them; the cap is per
-// peer rather than global so one noisy peer cannot evict another's.
-// This file ports parts of matter.js
-// packages/protocol/src/session/SessionManager.ts, here :204-206,
-// MAX_SESSIONS_PER_PEER.
+// MaxSessionsPerPeer is how many sessions a peer has open that it established
+// itself. Nothing closes the old ones when it comes back with a new CASE, so
+// this number does. It is counted per peer: a global bound would let one that
+// keeps coming back push the sessions of all others out. This file ports parts
+// of matter.js packages/protocol/src/session/SessionManager.ts; this one is
+// SessionManager.ts:202-206 (MAX_SESSIONS_PER_PEER).
 const MaxSessionsPerPeer = 5
 
-// evictExcessPeerSessionsLocked removes the least recently active
-// sessions of added's peer from the live map once the peer holds more
-// than [MaxSessionsPerPeer], and returns them for the caller to close
-// OUTSIDE the lock (Session.Close acquires its own privacy mutex).
-// Caller MUST hold m.mu in write mode and MUST have installed added.
+// evictExcessPeerSessionsLocked takes the sessions of added's peer that are
+// over [MaxSessionsPerPeer] out of the live map, the least recently active
+// first, and returns them for the caller to close OUTSIDE the lock
+// (Session.Close acquires its own privacy mutex). Caller MUST hold m.mu in
+// write mode and MUST have installed added.
 //
-// Only sessions the peer established claim a slot: initiator sessions
-// are this node's to manage, PASE sessions never trigger the check,
-// placeholders (Session==nil) are mid-handshake and left alone, and
-// added itself is excluded so a burst of new sessions cannot evict the
-// one that prompted the check. Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:779-808,
-// #evictExcessSessionsFor, and #leastRecentlyUsedSession (:600-608).
+// added stays, whatever its activity: it was opened just now, and a peer that
+// opens many at once would otherwise lose the one it is about to use. It has
+// to be an established CASE session the peer opened; for any other, a PASE
+// session included, nothing is evicted. Counted, and evicted, are the peer's
+// sessions but for three kinds: the placeholders of a handshake
+// (Session==nil), sessions whose handshake has not completed, which end or
+// count by themselves soon, and the sessions this node opened, which end when
+// a loss of the peer is reported on them.
 //
-// Only a session the peer established runs the check: one we initiated
-// evicts nothing, since the peer loss our own traffic reports sweeps
-// those. Mirrors matter.js packages/protocol/src/session/SessionManager.ts:764-768
-// (#sessionEstablished runs the check only for a responder session).
-//
-// The check runs once added is established and only established sessions
-// count and are evicted: a session still establishing becomes established
-// or closes within its handshake. Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:771-810 at effbe2151
-// (#evictExcessSessionsFor over #establishedSessions, :790, :793-796).
+// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:779-810 at
+// effbe2151 (#evictExcessSessionsFor), SessionManager.ts:764-768 (the call,
+// for a responder session only) and SessionManager.ts:599-608
+// (#leastRecentlyUsedSession).
 func (m *Manager) evictExcessPeerSessionsLocked(added *Entry) []*Entry {
 	if added.isPase || added.isInitiator || added.establishing {
 		return nil
