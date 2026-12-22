@@ -230,7 +230,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 674,
+    "line": 673,
     "citation": "InteractionMessenger.ts:432-461",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "db91886c",
@@ -240,7 +240,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 756,
+    "line": 755,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "db91886c",
@@ -2944,7 +2944,7 @@
   },
   {
     "file": "secure/mattercert/verify.go",
-    "line": 532,
+    "line": 531,
     "citation": "OperationalBase.ts:92-97",
     "resolved": "packages/protocol/src/certificate/kinds/OperationalBase.ts",
     "at": "db91886c",

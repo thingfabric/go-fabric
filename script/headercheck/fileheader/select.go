@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -373,7 +374,9 @@ func statedFiles(sentence string) []string {
 	return files
 }
 
-// namedTests are the test files of the sources text names.
+// namedTests are the test files of the sources text names. A text that
+// names another file beside a test file of matter.js stands for the usual
+// notice as well.
 func (t *Tree) namedTests(text string) origins {
 	var out origins
 	for _, m := range tsTest.FindAllStringIndex(text, -1) {
@@ -386,6 +389,9 @@ func (t *Tree) namedTests(text string) origins {
 			s = MatterJSServer
 		}
 		out[s] = append(out[s], name)
+	}
+	if len(out[MatterJS]) > 0 && slices.ContainsFunc(sourcePath.FindAllString(text, -1), func(f string) bool { return !tsTest.MatchString(f) }) {
+		out[MatterJS] = append(out[MatterJS], "")
 	}
 	for _, m := range chipTest.FindAllStringIndex(text, -1) {
 		if !deniedInSentence(text[:m[0]]) {

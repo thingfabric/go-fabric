@@ -64,6 +64,7 @@ func TestWant(t *testing.T) {
 		{"one holder, one span", "a/x.go", "A port of matter.js packages/protocol/src/dcl/.", derivedFrom(usualClaim)},
 		{"another file of the name's end", "a/x.go", "A port of matter.js MyGroupSession.ts.", derivedFrom(usualClaim)},
 		{"a test file", "a/x_test.go", "The cases of FabricGroupsManagerTest.ts.", derivedFrom("matter.js, " + chipped)},
+		{"a test file beside another file", "a/x_test.go", "After FabricGroupsManagerTest.ts and XServer.ts.", derivedFrom("matter.js, Copyright 2022-2026 Matter.js Authors, " + chipped)},
 		{"a listed file", "a/l.go", "Own.", derivedFrom("matter.js, " + chipped)},
 		{"connectedhomeip", "a/a.go", "A port of connectedhomeip src/a.cpp.", derivedFrom("connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0")},
 		{"two of its files", "a/ab.go", "A port of connectedhomeip src/a.cpp.", derivedFrom("connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0")},

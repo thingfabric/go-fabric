@@ -216,70 +216,70 @@
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 761,
+      "line": 760,
       "citation": "operational-credentials-server.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 1423,
+      "line": 1422,
       "citation": "endpoint_config.h",
       "kind": "ambiguous",
       "candidates": 5
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 1907,
+      "line": 1906,
       "citation": "DataModel/Attestation.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 2100,
+      "line": 2099,
       "citation": "OperationalKeystore.h:65",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 2114,
+      "line": 2113,
       "citation": "operational-credentials-server.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 2330,
+      "line": 2329,
       "citation": "operational-credentials-server.cpp:399",
       "kind": "file not found"
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 2383,
+      "line": 2382,
       "citation": "operational-credentials-server.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 2870,
+      "line": 2869,
       "citation": "operational-credentials-server.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 2978,
+      "line": 2977,
       "citation": "OperationalKeystore.h:87-88",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 3010,
+      "line": 3009,
       "citation": "operational-credentials-server.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/core/operational_credentials.go",
-      "line": 3249,
+      "line": 3248,
       "citation": "operational-credentials-server.cpp",
       "kind": "file not found"
     },
@@ -595,265 +595,265 @@
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 39,
+      "line": 41,
       "citation": "Cluster.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 43,
+      "line": 45,
       "citation": "DelegateImpl.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 109,
+      "line": 111,
       "citation": "DelegateImpl.cpp:39",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 191,
+      "line": 193,
       "citation": "DelegateImpl.cpp:38-43",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 295,
+      "line": 297,
       "citation": "DelegateImpl.cpp:1190-1207",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 314,
+      "line": 316,
       "citation": "DelegateImpl.cpp:1209-1221",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 323,
+      "line": 325,
       "citation": "DelegateImpl.cpp:1223-1235",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 333,
+      "line": 335,
       "citation": "DelegateImpl.cpp:1237-1248",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 345,
+      "line": 347,
       "citation": "DelegateImpl.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 360,
+      "line": 362,
       "citation": "DelegateImpl.cpp:1274-1377",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 464,
+      "line": 466,
       "citation": "DelegateImpl.cpp:1250-1260",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 484,
+      "line": 486,
       "citation": "Cluster.cpp:275-322",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 546,
+      "line": 548,
       "citation": "Cluster.cpp:66-82",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 559,
+      "line": 561,
       "citation": "Cluster.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 569,
+      "line": 571,
       "citation": "DelegateImpl.cpp:359-371",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 580,
+      "line": 582,
       "citation": "Cluster.cpp:324-379",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 581,
+      "line": 583,
       "citation": "DelegateImpl.cpp:100-181",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 636,
+      "line": 638,
       "citation": "Cluster.cpp:280-284",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 721,
+      "line": 723,
       "citation": "DelegateImpl.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 746,
+      "line": 748,
       "citation": "DelegateImpl.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 763,
+      "line": 765,
       "citation": "DelegateImpl.cpp:278-298",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 773,
+      "line": 775,
       "citation": "Cluster.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 774,
+      "line": 776,
       "citation": "DelegateImpl.cpp:255-266",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 794,
+      "line": 796,
       "citation": "Cluster.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 795,
+      "line": 797,
       "citation": "DelegateImpl.cpp:352-406",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 840,
+      "line": 842,
       "citation": "DelegateImpl.cpp:352-406",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 868,
+      "line": 870,
       "citation": "Cluster.cpp:522-594",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 869,
+      "line": 871,
       "citation": "DelegateImpl.cpp:425-492",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 911,
+      "line": 913,
       "citation": "DelegateImpl.cpp:425-492",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 939,
+      "line": 941,
       "citation": "DelegateImpl.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 953,
+      "line": 955,
       "citation": "DelegateImpl.cpp:531-546",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 975,
+      "line": 977,
       "citation": "DelegateImpl.cpp:558-588",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 988,
+      "line": 990,
       "citation": "Cluster.cpp:596-616",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 989,
+      "line": 991,
       "citation": "DelegateImpl.cpp:622-646",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1026,
+      "line": 1028,
       "citation": "Cluster.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1027,
+      "line": 1029,
       "citation": "DelegateImpl.cpp:662-707",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1065,
+      "line": 1067,
       "citation": "DelegateImpl.cpp:662-707",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1077,
+      "line": 1079,
       "citation": "DelegateImpl.cpp:686-704",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1087,
+      "line": 1089,
       "citation": "Cluster.cpp:686-796",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1088,
+      "line": 1090,
       "citation": "DelegateImpl.cpp:721-763",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1143,
+      "line": 1145,
       "citation": "DelegateImpl.cpp:721-763",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1154,
+      "line": 1156,
       "citation": "Cluster.cpp:798-826",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1155,
+      "line": 1157,
       "citation": "DelegateImpl.cpp:776-798",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/devicemanagement.go",
-      "line": 1208,
+      "line": 1210,
       "citation": "DelegateImpl.cpp:45-53",
       "kind": "file not found"
     },
@@ -1337,7 +1337,7 @@
     },
     {
       "file": "endpoint/dispatcher.go",
-      "line": 2067,
+      "line": 2066,
       "citation": "AccessControl.h:53",
       "kind": "ambiguous",
       "candidates": 4
@@ -1898,25 +1898,25 @@
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1178,
+      "line": 1180,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1248,
+      "line": 1250,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1272,
+      "line": 1274,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1275,
+      "line": 1277,
       "citation": "chip.json",
       "kind": "file not found"
     },
@@ -1930,6 +1930,138 @@
       "file": "script/docscheck/registers_test.go",
       "line": 44,
       "citation": "registers.json",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 30,
+      "citation": "tsrc/a.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 31,
+      "citation": "tsrc/b.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 32,
+      "citation": "tsrc/c.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 68,
+      "citation": "src/a.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 69,
+      "citation": "src/a.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 70,
+      "citation": "src/c.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 71,
+      "citation": "src/a.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 72,
+      "citation": "src/gone.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 80,
+      "citation": "src/a.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 80,
+      "citation": "src/a.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 80,
+      "citation": "src/b.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 80,
+      "citation": "src/c.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 80,
+      "citation": "src/gone.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 123,
+      "citation": "a.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 123,
+      "citation": "b.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 123,
+      "citation": "c.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 126,
+      "citation": "a.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 126,
+      "citation": "b.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 126,
+      "citation": "gone.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 127,
+      "citation": "gone.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/headercheck_test.go",
+      "line": 253,
+      "citation": "tsrc/gone.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/headercheck_test.go",
+      "line": 254,
+      "citation": "src/gone.cpp",
       "kind": "file not found"
     },
     {
@@ -2226,7 +2358,7 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 3089,
+      "line": 3088,
       "citation": "OperationalCredentialsCluster.cpp:719-725",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -3128,7 +3260,7 @@
     {
       "file": "store/fabric_parity_test.go",
       "tree": "connectedhomeip",
-      "line": 199,
+      "line": 200,
       "citation": "src/credentials/tests/TestFabricTable.cpp:2470",
       "resolved": "src/credentials/tests/TestFabricTable.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -3139,7 +3271,7 @@
     {
       "file": "store/fabric_parity_test.go",
       "tree": "connectedhomeip",
-      "line": 293,
+      "line": 294,
       "citation": "src/credentials/tests/TestFabricTable.cpp:3244-3246",
       "resolved": "src/credentials/tests/TestFabricTable.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
