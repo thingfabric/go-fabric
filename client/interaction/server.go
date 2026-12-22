@@ -510,7 +510,8 @@ func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRe
 // (TimedRequestMismatch, :999-1003), the batch is bounded by
 // maxPathsPerInvoke (InvalidAction, :1017-1021), the invokes run, each
 // response names its own command, and the response goes back in chunks of
-// the session's payload size unless suppressed.
+// the session's payload size unless suppressed; a response alone in its
+// message may exceed it ([reportchunk.SplitInvoke]).
 func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.InvokeRequest, timed bool, tr *served) contract.Status {
 	if req.TimedRequest != timed {
 		return contract.StatusTimedRequestMismatch
@@ -537,10 +538,18 @@ func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 	// encoded answers FAILURE for its command (#625).
 	resp = reportchunk.ResolveInvoke(req, resp, s.cfg.FieldsWriter, s.invokeEncodeFailed)
 	write := reportchunk.CommandWriter(s.cfg.FieldsWriter)
-	chunks := s.chunkInvokeResponse(resp, x.Session().MaxPayloadSize(), write)
+	budget := x.Session().MaxPayloadSize()
+	hardCap := budget
+	if x.Session().Channel() == nil {
+		hardCap = reportchunk.UDPHardCap
+	}
+	chunks, err := reportchunk.SplitInvoke(resp, budget, hardCap, write)
+	if err != nil {
+		s.log.DebugContext(ictx, "matter.controller.interaction.server.invoke_encode", slog.Any("err", err))
+		return contract.StatusFailure
+	}
 	for i, chunk := range chunks {
 		last := i == len(chunks)-1
-		chunk.MoreChunkedMessages = !last
 		enc := tlv.NewEncoder()
 		chunk.MarshalTLV(enc, write)
 		body, err := enc.Bytes()
@@ -558,42 +567,6 @@ func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 		}
 	}
 	return contract.StatusSuccess
-}
-
-// chunkInvokeResponse splits a response whose encoding exceeds budget one
-// entry at a time; an entry above the budget on its own becomes a
-// ResourceExhausted status for its path (bridge/receive_dispatch.go
-// chunkInvokeResponse).
-func (s *Server) chunkInvokeResponse(resp im.InvokeResponse, budget int, write im.CommandFieldsWriter) []im.InvokeResponse {
-	size := func(r im.InvokeResponse) int {
-		enc := tlv.NewEncoder()
-		r.MarshalTLV(enc, write)
-		b, _ := enc.Bytes()
-		return len(b)
-	}
-	if size(resp) <= budget {
-		return []im.InvokeResponse{resp}
-	}
-	var chunks []im.InvokeResponse
-	cur := im.InvokeResponse{SuppressResponse: resp.SuppressResponse}
-	for _, ent := range resp.Responses {
-		one := im.InvokeResponse{SuppressResponse: resp.SuppressResponse, Responses: []im.InvokeResponseEntry{ent}, MoreChunkedMessages: true}
-		if size(one) > budget {
-			ent = im.InvokeResponseEntry{
-				Path: ent.Path, CommandRef: ent.CommandRef, HasCommandRef: ent.HasCommandRef,
-				IsStatus: true, Status: im.StatusIB{Status: contract.StatusResourceExhausted},
-			}
-		}
-		trial := cur
-		trial.Responses = append(append([]im.InvokeResponseEntry(nil), cur.Responses...), ent)
-		trial.MoreChunkedMessages = true
-		if size(trial) > budget && len(cur.Responses) > 0 {
-			chunks = append(chunks, cur)
-			cur = im.InvokeResponse{SuppressResponse: resp.SuppressResponse}
-		}
-		cur.Responses = append(cur.Responses, ent)
-	}
-	return append(chunks, cur)
 }
 
 // timedInteraction is handleTimedRequest as the messenger runs it

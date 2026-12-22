@@ -1373,24 +1373,10 @@ func readCluster(_ context.Context, d im.Dispatcher, key invokedCluster) map[dat
 	return out
 }
 
-// chunkInvokeResponse encodes an InvokeResponse into one message, or — when
-// its responses do not fit one — into as many as needed, every one but the
-// last carrying MoreChunkedMessages. Responses are never split. Mirrors
-// matter.js InteractionServer invoke chunking (the InvokeResponse split by
-// maxPayloadSize between responses,
-// packages/node/src/node/server/InteractionServer.ts:1130-1158 at db91886c).
-//
-// A single response too large for a message on its own (hardCap, from
-// udp.MaxDatagramSize over UDP) is replaced by a ResourceExhausted status
-// for its path — after the command ran. That is this module's own answer:
-// matter.js has none, it pushes a lone response whatever its size and sends
-// the oversized message over UDP with a warning ("This only works if both
-// nodes support it"), throwing MessageTooLargeError over TCP
-// (packages/protocol/src/protocol/MessageChannel.ts:106-116); here the UDP
-// listener refuses a datagram above its cap, so the controller would get
-// nothing at all. Found by the CHIP Python harness
-// (TC-IDM-1.4 step 11 batches two commands whose responses exceed one
-// message).
+// chunkInvokeResponse encodes an InvokeResponse into the messages it goes
+// out in ([reportchunk.SplitInvoke]), a batch whose responses exceed one
+// message among them. Found by the CHIP Python harness (TC-IDM-1.4 step 11
+// batches two commands whose responses exceed one message).
 //
 // Every response is resolved once first, in isolation
 // ([reportchunk.ResolveInvoke]): one whose encoder panics, leaves a
@@ -1400,67 +1386,17 @@ func readCluster(_ context.Context, d im.Dispatcher, key invokedCluster) map[dat
 // (nil: not logged); the command has run and its effect stays (#625).
 func chunkInvokeResponse(logger *slog.Logger, req im.InvokeRequest, resp im.InvokeResponse, budget, hardCap int) ([][]byte, error) { //nolint:unparam // the budget is the caller's; the tests pin the split at the production one
 	resp = reportchunk.ResolveInvoke(req, resp, defaultCommandFieldsWriter, invokeEncodeFailureLogger(logger))
-	whole, err := EncodeInvokeResponse(resp)
+	split, err := reportchunk.SplitInvoke(resp, budget, hardCap, defaultCommandFieldsWriter)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: invoke response: %w", ErrReplyEncode, err)
 	}
-	if len(whole) <= budget || len(resp.Responses) <= 1 {
-		if len(whole) > hardCap && len(resp.Responses) == 1 {
-			resp.Responses[0] = oversizedInvokeEntry(resp.Responses[0])
-			whole, err = EncodeInvokeResponse(resp)
-			if err != nil {
-				return nil, err
-			}
-		}
-		return [][]byte{whole}, nil
-	}
-	var chunks [][]byte
-	cur := im.InvokeResponse{SuppressResponse: resp.SuppressResponse}
-	flush := func(more bool) error {
-		cur.MoreChunkedMessages = more
-		body, err := EncodeInvokeResponse(cur)
-		if err != nil {
-			return err
-		}
-		chunks = append(chunks, body)
-		cur = im.InvokeResponse{SuppressResponse: resp.SuppressResponse}
-		return nil
-	}
-	for _, ent := range resp.Responses {
-		trial := cur
-		trial.Responses = append(append([]im.InvokeResponseEntry(nil), cur.Responses...), ent)
-		trial.MoreChunkedMessages = true
-		body, err := EncodeInvokeResponse(trial)
-		if err != nil {
+	chunks := make([][]byte, len(split))
+	for i, r := range split {
+		if chunks[i], err = EncodeInvokeResponse(r); err != nil {
 			return nil, err
 		}
-		if len(body) > budget && len(cur.Responses) > 0 {
-			if err := flush(true); err != nil {
-				return nil, err
-			}
-			trial = im.InvokeResponse{SuppressResponse: resp.SuppressResponse, Responses: []im.InvokeResponseEntry{ent}, MoreChunkedMessages: true}
-			if body, err = EncodeInvokeResponse(trial); err != nil {
-				return nil, err
-			}
-		}
-		if len(body) > hardCap {
-			ent = oversizedInvokeEntry(ent)
-		}
-		cur.Responses = append(cur.Responses, ent)
-	}
-	if err := flush(false); err != nil {
-		return nil, err
 	}
 	return chunks, nil
-}
-
-// oversizedInvokeEntry answers a response that cannot fit a message with
-// ResourceExhausted for its path.
-func oversizedInvokeEntry(ent im.InvokeResponseEntry) im.InvokeResponseEntry {
-	return im.InvokeResponseEntry{
-		Path: ent.Path, CommandRef: ent.CommandRef, HasCommandRef: ent.HasCommandRef,
-		IsStatus: true, Status: im.StatusIB{Status: contract.StatusResourceExhausted},
-	}
 }
 
 // rootCommissioningDispatcher is the endpoint dispatcher of one invoke
