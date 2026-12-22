@@ -451,7 +451,7 @@ func readWaitsForChunks(chunks []im.ReportData) bool {
 func (b *Bridge) replyChunkLeg(ctx context.Context, op string, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, opcode uint8) chunkLeg {
 	return chunkLeg{
 		op: op, src: src,
-		sessionID: requestHdr.SessionID, exchangeID: proto.ExchangeID, role: !proto.Initiator,
+		sessionID: requestHdr.SessionID, exchangeID: proto.ExchangeID, role: !proto.Initiator, opcode: opcode,
 		send: func(_ int, body []byte) (datatype.MessageCounter, error) {
 			chunkHdr := *requestHdr
 			b.refreshAckCounter(&chunkHdr, proto.ExchangeID, !proto.Initiator)

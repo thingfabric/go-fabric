@@ -189,11 +189,10 @@ func (c *clientSessions) flushAll(ctx context.Context) {
 	}
 }
 
-// serveSubscribe hands a SubscribeRequest that arrived on a session of a
-// client stack to the bridge's subscription server
-// ([interaction.ServerConfig].Subscribe).
-func (n *Node) serveSubscribe(ctx context.Context, x *exchange.Exchange, payload []byte) error {
-	return n.br.ServeSubscribe(ctx, x.Session().ID(), foreignExchange{x}, payload)
+// serveClientSession hands a request that arrived on a session of a client
+// stack to the bridge's server ([interaction.ServerConfig].Serve).
+func (n *Node) serveClientSession(ctx context.Context, x *exchange.Exchange, opcode uint8, payload []byte) error {
+	return n.br.ServeRequest(ctx, x.Session().ID(), foreignExchange{x}, opcode, payload)
 }
 
 // descriptorOf is what s says about its peer, the identity its CASE

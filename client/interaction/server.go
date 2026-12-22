@@ -57,15 +57,17 @@ type ServerConfig struct {
 	// session of its own — on top of the server's fabric, subject, node id
 	// and qualities; the timed and Large Message stamps follow it.
 	RequestContext func(ctx context.Context, s *exchange.Session) context.Context
-	// Subscribe, when set, serves a SubscribeRequest a peer sends on one of
-	// the sessions: payload is the request as it arrived on x. It decodes
-	// it, answers on x — a refusal included — and returns once the
-	// subscription is established or refused; the server closes x then. Its
-	// error is logged and answered with nothing more. The server has
-	// refused a session without a CASE subject before the call, as for
-	// every request. Nil answers a SubscribeRequest InvalidAction: the
-	// role's endpoints publish no subscription.
-	Subscribe func(ctx context.Context, x *exchange.Exchange, payload []byte) error
+	// Serve, when set, serves a request a peer opens an exchange with on one
+	// of the sessions: opcode and payload are its first message, as it
+	// arrived on x. It decodes it, answers on x — a refusal included — reads
+	// what else the interaction has on x, and returns once it is over; the
+	// server closes x then. Its error is logged and answered with nothing
+	// more. The server has refused a session without a CASE subject before
+	// the call, as for every request. A node hands its bridge's server in;
+	// nil leaves the requests to the handlers below, over Dispatcher, and
+	// answers a SubscribeRequest InvalidAction: the role's endpoints publish
+	// no subscription.
+	Serve func(ctx context.Context, x *exchange.Exchange, opcode uint8, payload []byte) error
 }
 
 // Server is the Interaction Model server the client stack serves on
@@ -77,15 +79,20 @@ type ServerConfig struct {
 // keeps every other first message (InteractionServer.ts:246-250). Here
 // the client handler is the [Subscriptions] the server is built over,
 // and [NewServer] refuses to build one without it, so a first ReportData
-// never stays with the server. A SubscribeRequest is the role's
-// ([ServerConfig].Subscribe): a node hands it to the subscription server of
-// its bridge, so it is served whichever side opened the session, as
-// matter.js's onNewExchange keeps it on every session
-// (InteractionServer.ts:240-268). A role without one — the controller's,
-// unlike matter.js's — has it go to the registry with every other first
-// message the server does not serve, answered InvalidAction there, the
-// status matter.js gives a message type it does not know
-// (InteractionMessenger.ts:429-433). The controller role composes the
+// never stays with the server.
+//
+// Who serves a request is the role's. A node has a bridge, whose server
+// serves the requests of the sessions the bridge keeps; it hands in the same
+// server for the sessions the node opened ([ServerConfig].Serve), so a
+// request is served alike whichever side opened the session, as matter.js's
+// onNewExchange keeps it on every session (InteractionServer.ts:240-268). A
+// controller has no bridge: its few endpoints are served by the handlers of
+// this type, which know Read, Write, Invoke and Timed. A SubscribeRequest
+// goes to the registry there with every other first message the server does
+// not serve, answered InvalidAction, the status matter.js gives a message
+// type it does not know (InteractionMessenger.ts:429-433).
+//
+// The controller role composes the
 // endpoints (a camera controller's WebRtcTransportRequestor, an OTA
 // provider), builds the server over its registry with [NewServer] and
 // installs it in place of the registry's report-only handler with
@@ -103,8 +110,7 @@ type Server struct {
 // NewServer returns the server of cfg over reports, the registry its
 // reports go to: from [Server.Register] on, a ReadRequest, WriteRequest,
 // InvokeRequest or TimedRequest that opens an exchange is served by cfg's
-// dispatcher, a SubscribeRequest by cfg's Subscribe, InvalidAction without
-// it. It logs and keeps time with reports' logger and clock. A nil reports,
+// dispatcher, a SubscribeRequest InvalidAction, unless cfg has a Serve. It logs and keeps time with reports' logger and clock. A nil reports,
 // or a cfg with neither Dispatcher nor Dispatch, is an error.
 func NewServer(reports *Subscriptions, cfg ServerConfig) (*Server, error) {
 	if reports == nil {
@@ -146,9 +152,15 @@ func (s *Server) serves(opcode uint8) bool {
 	case im.OpcodeReadRequest, im.OpcodeWriteRequest, im.OpcodeInvokeRequest, im.OpcodeTimedRequest:
 		return true
 	case im.OpcodeSubscribeRequest:
-		return s.cfg.Subscribe != nil
+		return s.cfg.Serve != nil
 	}
 	return false
+}
+
+// handsOver reports whether the role's own server ([ServerConfig].Serve)
+// serves a request with opcode.
+func (s *Server) handsOver(opcode uint8) bool {
+	return s.cfg.Serve != nil && (opcode == im.OpcodeSubscribeRequest || opcode == im.OpcodeReadRequest)
 }
 
 // HandleExchange handles an IM exchange a peer opened with first. A first
@@ -209,6 +221,14 @@ func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 // announces.
 func (s *Server) handle(ctx context.Context, x *exchange.Exchange, first *exchange.Message) {
 	defer x.Close()
+	if s.handsOver(first.Opcode) {
+		// The role's server answers it, a request that does not decode
+		// included, under a span of its own.
+		if err := s.cfg.Serve(ctx, x, first.Opcode, first.Payload); err != nil {
+			s.log.DebugContext(ctx, "matter.controller.interaction.server.serve", slog.Int("opcode", int(first.Opcode)), slog.Any("err", err))
+		}
+		return
+	}
 	tr := served{ctx: ctx}
 	defer tr.abandon()
 	status := s.serve(ctx, x, first, false, &tr)
@@ -334,16 +354,6 @@ func (s *Server) serve(ctx context.Context, x *exchange.Exchange, msg *exchange.
 			return decodeFailure(err)
 		}
 		return s.timedInteraction(ctx, x, req, tr)
-	case im.OpcodeSubscribeRequest:
-		if s.cfg.Subscribe == nil {
-			break
-		}
-		// The role's server answers it, a request that does not decode
-		// included, under a span of its own.
-		if err := s.cfg.Subscribe(ctx, x, msg.Payload); err != nil {
-			s.log.DebugContext(ctx, "matter.controller.interaction.server.subscribe", slog.Any("err", err))
-		}
-		return contract.StatusSuccess
 	}
 	return contract.StatusInvalidAction
 }

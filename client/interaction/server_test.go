@@ -867,12 +867,12 @@ func testServeRefusesOn(t *testing.T, session string, fabric datatype.FabricInde
 	}
 }
 
-// TestServeSubscribe: a SubscribeRequest goes to the role's Subscribe, the
+// TestServeHandsOver: a request goes to the role's own server, the
 // request as it arrived and the exchange it arrived on; the exchange closes
 // once the hook returned, an error of the hook answered with nothing more.
 // matter.js's one server serves it on every session
 // (packages/node/src/node/server/InteractionServer.ts:240-268 at effbe2151).
-func TestServeSubscribe(t *testing.T) {
+func TestServeHandsOver(t *testing.T) {
 	t.Parallel()
 	request := func(t *testing.T) []byte {
 		t.Helper()
@@ -887,7 +887,7 @@ func TestServeSubscribe(t *testing.T) {
 		t.Helper()
 		var calls []call
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
-		serve(t, s, reg, interaction.ServerConfig{Dispatcher: &fakeDispatcher{}, Subscribe: func(ctx context.Context, x *exchange.Exchange, payload []byte) error {
+		serve(t, s, reg, interaction.ServerConfig{Dispatcher: &fakeDispatcher{}, Serve: func(ctx context.Context, x *exchange.Exchange, _ uint8, payload []byte) error {
 			calls = append(calls, call{x.Session(), slices.Clone(payload)})
 			if answer != nil {
 				return answer

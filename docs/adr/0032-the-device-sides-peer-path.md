@@ -228,7 +228,7 @@ opaque key in `im/subscription` would be a public break taken back at the
 single session layer.
 
 **One subscription server.** A SubscribeRequest on a session the node opened
-goes to `bridge.Bridge.ServeSubscribe` as it arrived and runs through the
+goes to `bridge.Bridge.ServeRequest` as it arrived and runs through the
 bridge's own Interaction Model entry: the same refusals in the same order,
 the same subject rules on that session's CASE identity, the same quota,
 priming, reports, persistence. Only the sending differs — a port of two

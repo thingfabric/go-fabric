@@ -22,9 +22,9 @@ import (
 // A node keeps its sessions in two stacks: the bridge's, whose sessions the
 // peers opened, and a client stack's, whose sessions the node opened itself.
 // A peer sends a request on the session it heard from last, whichever stack
-// keeps it, and a SubscribeRequest is served the same way on both: the
-// client stack hands it to [Bridge.ServeSubscribe], which runs it through
-// the bridge's own Interaction Model entry. There is no second admission,
+// keeps it, and a request is served the same way on both: the client stack
+// hands it to [Bridge.ServeRequest], which runs it through the bridge's own
+// Interaction Model entry. There is no second admission,
 // no second list of gates and no second report path; what differs is only
 // how a message goes out, and that is the [foreignRoute] standing where a
 // peer's address or connection stands for a session of the bridge.
@@ -180,7 +180,7 @@ func reportRoute(src net.Addr) net.Addr {
 }
 
 // AddForeignSession makes s, a session another stack of the node keeps,
-// one peers can subscribe on: [Bridge.ServeSubscribe] serves the requests
+// one peers can subscribe on: [Bridge.ServeRequest] serves the requests
 // that arrive on it, and the subscriptions of the sessions it supersedes may
 // move onto it ([Bridge.SessionSuperseded]). The node calls it once the
 // session is established, before it hands on a message of the peer.
@@ -236,18 +236,17 @@ func (b *Bridge) foreignGone(src net.Addr, sub *subscription.Subscription) bool 
 	return ok && sub.CurrentSessionID() == r.session.ID() && b.routes.foreignSession(r.session.ID()) != r.added
 }
 
-// ServeSubscribe serves a SubscribeRequest a peer sent on a session of
-// another stack ([Bridge.AddForeignSession]): payload is the request as
-// it arrived on x. It is the bridge's own path from the Interaction Model
-// entry on — the decode, the order of the refusals, the teardown of the
-// peer's subscriptions, the quota, the access checks and the priming report
-// — with the session's own subject; every answer goes out on x. It returns
-// once the subscription is established and recorded, or refused; the caller
-// closes x.
+// ServeRequest serves a request a peer sent on a session of another stack
+// ([Bridge.AddForeignSession]): opcode and payload are its message as it
+// arrived on x. It is the bridge's own path from the Interaction Model entry
+// on — the decode, the order of the refusals, the bounds, the access checks,
+// the reports — with the session's own subject; every answer goes out on x.
+// It returns once the interaction is over; the caller closes x, which sends
+// the acknowledgement of a request answered with nothing.
 //
 // A request on a session the bridge was not told of is answered
 // UNSUPPORTED_ACCESS: it has no subject.
-func (b *Bridge) ServeSubscribe(ctx context.Context, sessionID datatype.SessionID, x ForeignExchange, payload []byte) error {
+func (b *Bridge) ServeRequest(ctx context.Context, sessionID datatype.SessionID, x ForeignExchange, opcode uint8, payload []byte) error {
 	r := b.routes.foreignSession(sessionID)
 	if r == nil {
 		body, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusUnsupportedAccess})
@@ -259,7 +258,7 @@ func (b *Bridge) ServeSubscribe(ctx context.Context, sessionID datatype.SessionI
 	hdr := &message.Header{SessionID: sessionID}
 	proto := message.ProtocolHeader{
 		Initiator:  true,
-		Opcode:     im.OpcodeSubscribeRequest,
+		Opcode:     opcode,
 		ExchangeID: x.ID(),
 		ProtocolID: im.InteractionModelProtocolID,
 	}
@@ -333,7 +332,8 @@ func (b *Bridge) sendForeignChunk(r *foreignRoute, leg chunkLeg, i int, body []b
 	}
 	b.load.imSent.Add(1)
 	b.countIMRun(contract.MetricIMSent, leg.sessionID, false)
-	if err := r.exchange.send(im.OpcodeReportData, body, ForeignSendOptions{Once: r.exchange.once, Abort: leg.abort}); err != nil {
+	// A chunk nobody waits for is answered with its acknowledgement only.
+	if err := r.exchange.send(leg.opcode, body, ForeignSendOptions{Last: wait == chunkNoWait, Once: r.exchange.once, Abort: leg.abort}); err != nil {
 		if leg.ended() {
 			err = fmt.Errorf("%w: %w", errChunkWaitAborted, err)
 		}

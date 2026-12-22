@@ -14,8 +14,8 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Added
 
-- `bridge`: `Bridge.AddForeignSession` and `Bridge.ServeSubscribe` with the ports `ForeignSession`, `ForeignExchange` and `ForeignSendOptions`: a session another stack of the node keeps carries subscriptions of the bridge's server. `node` uses them; a host that composes `bridge` and `client/exchange` itself can.
-- `client/interaction`: `ServerConfig.Subscribe` serves a SubscribeRequest; nil answers InvalidAction as before.
+- `bridge`: `Bridge.AddForeignSession` and `Bridge.ServeRequest` with the ports `ForeignSession`, `ForeignExchange` and `ForeignSendOptions`: the requests on a session another stack of the node keeps are served by the bridge's server. `node` uses them; a host that composes `bridge` and `client/exchange` itself can.
+- `client/interaction`: `ServerConfig.Serve` hands the requests to a server of the role's own; nil keeps the package's handlers, which answer a SubscribeRequest InvalidAction as before.
 - `client/exchange`: `Config.Table` (`SessionTable`): a manager takes its session ids from the node's session table and reports the life of its sessions to it; `Manager.ReleaseSessionID`; `ReceiveOptions.Abort` with `ErrReceiveAborted`. A handshake outside `client/handshake` that reserves an id with `AllocateSessionID` on a manager with a table and ends without a session gives it back with `ReleaseSessionID`; without a table nothing changes.
 - `secure/operational`: `Manager.HoldStake`, `Manager.EstablishHeld` and `HeldSession` keep an id for a session another table owns and put it under the supersession rule; `SessionTableOccupancy.Held`, and `diag.Occupancy.Held` in the node's session diagnostics, count such ids, and `Free` leaves them out.
 - `cluster/jointfabric`: `MaxQueuedNodeSyncs` (64), `DatastoreConfig.Clock` and `Datastore.AttachMatterTime`: a node entry's UpdateTimestamp is the time its state last changed; it stayed 0.
