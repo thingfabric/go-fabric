@@ -437,7 +437,7 @@ func (r *Responder) addrsOf(ifIndex int) func() []net.IP {
 }
 
 // answerLocked answers a complete query — InterfaceResponder.answer
-// (:247-268 at db91886c): one packet per service with answers, in
+// (InterfaceResponder.ts:247-269 at effbe2151): one packet per service with answers, in
 // registration order, 20–120 ms apart. Caller holds r.mu.
 func (r *Responder) answerLocked(query *dns.Msg, ifIndex int, src *net.UDPAddr) {
 	now := r.clock.Load().Now()

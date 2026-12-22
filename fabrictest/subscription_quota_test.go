@@ -71,8 +71,9 @@ func letPass(ctx context.Context, t *testing.T, site *fabrictest.Site, d time.Du
 // TestFabricAtItsSubscriptionQuotaMakesRoom: a SubscribeRequest of a
 // subject that may read what it asks for is admitted when its fabric holds
 // its quota of subscriptions already — the fabric's oldest subscription
-// ends instead, connectedhomeip's rule
-// (src/app/InteractionModelEngine.cpp:1358-1367 at 043d5633) — so a subject
+// ends instead, as connectedhomeip then evicts from the requesting fabric,
+// the large subscriptions first and the oldest after them
+// (src/app/InteractionModelEngine.cpp:1358-1368 at 043d5633) — so a subject
 // that took the fabric's every place does not keep the fabric's other
 // controllers from subscribing (review II, R2-P3-admin-03, owner decision
 // 53). The site builds one controller per fabric, so the fabric's

@@ -10,7 +10,7 @@
 // Two readings of a dataset live here, each after its reference:
 //
 //   - [DecodeDataset] and [OperationalDataset] are a port of
-//     matter.js packages/protocol/src/thread/ at 862ad75f — [WalkTLVs] and
+//     matter.js packages/protocol/src/thread/ at effbe2151 — [WalkTLVs] and
 //     [EncodeTLVs] are BasicTlvCodec.ts, [TLVType] is meshcopTlvTypes.ts,
 //     [SecurityPolicy] is SecurityPolicy.ts, [OperationalDataset] is
 //     OperationalDataset.ts, and the sentinel errors are errors.ts and the
@@ -21,7 +21,7 @@
 //     a dataset built in memory canonically throughout. The commissioner
 //     reads datasets this way.
 //   - [DatasetView] is connectedhomeip's OperationalDatasetView
-//     (src/lib/support/ThreadOperationalDataset.cpp at 6170af84): the first
+//     (src/lib/support/ThreadOperationalDataset.cpp at 043d5633): the first
 //     sub-TLV of each type, held to chip's sizes. The cluster servers that
 //     judge a dataset by chip's rules read it this way (cluster/netinfra,
 //     cluster/threadbr).

@@ -11,9 +11,9 @@ import (
 // TLV is one frame of a MeshCoP TLV stream: [type:1][length:1][value],
 // length 0xFF escaping to a two-byte big-endian length after it.
 //
-// Mirrors matter.js packages/protocol/src/thread/BasicTlvCodec.ts:12-19
+// Mirrors matter.js packages/protocol/src/thread/BasicTlvCodec.ts:16-19
 // (BasicTlvEntry). The type is a byte, so the 0..255 range check of
-// BasicTlv.encode (:57-59) is the Go type.
+// BasicTlv.encode (:57-59 at effbe2151) is the Go type.
 type TLV struct {
 	Type  TLVType
 	Value []byte

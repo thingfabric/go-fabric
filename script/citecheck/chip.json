@@ -2,6 +2,13 @@
   "harness": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
   "hard": [
     {
+      "file": "ble/bluez/peripheral_linux_test.go",
+      "line": 171,
+      "citation": "BLEManagerImpl.cpp:379",
+      "kind": "ambiguous",
+      "candidates": 26
+    },
+    {
       "file": "cluster/jointfabric/datastore.go",
       "line": 61,
       "citation": "StatusCode.cpp:41-62",
@@ -184,6 +191,12 @@
     },
     {
       "file": "node/ota_live_test.go",
+      "line": 335,
+      "citation": "logs.txt",
+      "kind": "file not found"
+    },
+    {
+      "file": "node/ota_live_test.go",
       "line": 369,
       "citation": "logs.txt",
       "kind": "file not found"
@@ -201,17 +214,18 @@
       "kind": "file not found"
     },
     {
-      "file": "node/tls.go",
-      "line": 30,
-      "citation": "push-av-stream-transport-server/push-av-stream-transport-server/CodegenIntegration.cpp:124",
-      "kind": "file not found"
+      "file": "wifi/wpasupplicant/driver.go",
+      "line": 32,
+      "citation": "DBusWpaBss.xml",
+      "kind": "ambiguous",
+      "candidates": 2
     },
     {
-      "file": "thread/otbr/borderrouter.go",
-      "line": 33,
-      "citation": "Delegate.h:78",
+      "file": "wifi/wpasupplicant/driver.go",
+      "line": 32,
+      "citation": "DBusWpaInterface.xml",
       "kind": "ambiguous",
-      "candidates": 7
+      "candidates": 2
     },
     {
       "file": "wifi/wpasupplicant/driver.go",
@@ -231,6 +245,17 @@
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "SendAccept",
       "nearest": 171,
+      "occurrences": 1
+    },
+    {
+      "file": "ble/bluez/peripheral_linux.go",
+      "tree": "connectedhomeip",
+      "line": 468,
+      "citation": "BluezAdvertisement.cpp:259-265",
+      "resolved": "src/platform/Linux/bluez/BluezAdvertisement.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "RegisterAdvertisement",
+      "nearest": 228,
       "occurrences": 1
     },
     {
@@ -1237,8 +1262,8 @@
     {
       "file": "fabrictest/subscription_quota_test.go",
       "tree": "connectedhomeip",
-      "line": 75,
-      "citation": "src/app/InteractionModelEngine.cpp:1358-1367",
+      "line": 76,
+      "citation": "src/app/InteractionModelEngine.cpp:1358-1368",
       "resolved": "src/app/InteractionModelEngine.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "SubscribeRequest",
@@ -1477,15 +1502,15 @@
       "occurrences": 3
     },
     {
-      "file": "node/commissioning.go",
+      "file": "node/config.go",
       "tree": "connectedhomeip",
-      "line": 336,
-      "citation": "CommissioningWindowManager.cpp:491",
-      "resolved": "src/app/server/CommissioningWindowManager.cpp",
+      "line": 500,
+      "citation": "Linux/NetworkCommissioningDriver.h:61",
+      "resolved": "src/platform/Linux/NetworkCommissioningDriver.h",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "kEnabledJointFabric",
-      "nearest": 534,
-      "occurrences": 1
+      "identifier": "NetworkCommissioning",
+      "nearest": 30,
+      "occurrences": 3
     },
     {
       "file": "node/fabric_update_reload_failed_test.go",
@@ -1497,6 +1522,17 @@
       "identifier": "UpdateNOC",
       "nearest": 2283,
       "occurrences": 4
+    },
+    {
+      "file": "node/matter_time_readers_wire_test.go",
+      "tree": "connectedhomeip",
+      "line": 57,
+      "citation": "EventManagement.cpp:433-439",
+      "resolved": "src/app/EventManagement.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "EpochTimestamp",
+      "nearest": 392,
+      "occurrences": 1
     },
     {
       "file": "node/tls.go",

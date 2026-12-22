@@ -36,15 +36,6 @@
     "occurrences": 3
   },
   {
-    "file": "ble/bluez/central_linux.go",
-    "line": 498,
-    "citation": "NobleBleChannel.ts:299-440",
-    "resolved": "packages/nodejs-ble/src/NobleBleChannel.ts",
-    "identifier": "openChannel",
-    "nearest": 178,
-    "occurrences": 2
-  },
-  {
     "file": "bridge/attribute_value_reader.go",
     "line": 43,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:436",
@@ -1402,68 +1393,51 @@
     "occurrences": 2
   },
   {
-    "file": "mdns/parity_mdns_server_test.go",
-    "line": 32,
-    "citation": "packages/protocol/test/mdns/MdnsServerTest.ts:75",
-    "resolved": "packages/protocol/test/mdns/MdnsServerTest.ts",
-    "identifier": "messageTypes",
-    "nearest": 109,
-    "occurrences": 2
-  },
-  {
-    "file": "node/commissioning.go",
-    "line": 798,
-    "citation": "packages/protocol/src/protocol/DeviceCommissioner.ts:236-256",
-    "resolved": "packages/protocol/src/protocol/DeviceCommissioner.ts",
-    "identifier": "commissioningConfig",
-    "nearest": 277,
-    "occurrences": 7
-  },
-  {
     "file": "node/config.go",
-    "line": 51,
-    "citation": "packages/node/src/node/ServerNode.ts:107-127",
-    "resolved": "packages/node/src/node/ServerNode.ts",
-    "identifier": "commissioning",
-    "nearest": 8,
-    "occurrences": 1
-  },
-  {
-    "file": "node/config.go",
-    "line": 55,
+    "line": 56,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "network",
     "nearest": 245,
     "occurrences": 3
   },
   {
     "file": "node/config.go",
-    "line": 117,
-    "citation": "OtaSoftwareUpdateRequestorServer.ts:255-280",
+    "line": 118,
+    "citation": "OtaSoftwareUpdateRequestorServer.ts:264-289",
     "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "VersionApplied",
-    "nearest": 1358,
+    "nearest": 1402,
     "occurrences": 1
   },
   {
     "file": "node/config.go",
-    "line": 360,
+    "line": 361,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "network",
     "nearest": 245,
     "occurrences": 3
+  },
+  {
+    "file": "node/label_parity_matterjs_test.go",
+    "line": 300,
+    "citation": "UserLabelServerTest.ts:175-223",
+    "resolved": "packages/node/test/behaviors/user-label/UserLabelServerTest.ts",
+    "at": "effbe2151",
+    "identifier": "LabelList",
+    "nearest": 91,
+    "occurrences": 6
   },
   {
     "file": "node/localization_stored_parity_matterjs_test.go",
     "line": 157,
     "citation": "packages/node/test/behaviors/localization-configuration/LocalizationConfigurationServerTest.ts:152-169",
     "resolved": "packages/node/test/behaviors/localization-configuration/LocalizationConfigurationServerTest.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "LocalizationConfigurationServer",
     "nearest": 189,
     "occurrences": 4
@@ -1473,7 +1447,7 @@
     "line": 826,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "WiFi",
     "nearest": 487,
     "occurrences": 1
@@ -1489,29 +1463,20 @@
   },
   {
     "file": "node/root.go",
-    "line": 795,
+    "line": 796,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "NetworkInterfaces",
     "nearest": 506,
     "occurrences": 0
   },
   {
     "file": "node/security.go",
-    "line": 147,
-    "citation": "FabricManager.ts:325-331",
-    "resolved": "packages/protocol/src/fabric/FabricManager.ts",
-    "identifier": "findFabricFromDestinationId",
-    "nearest": 354,
-    "occurrences": 1
-  },
-  {
-    "file": "node/security.go",
-    "line": 1355,
-    "citation": "packages/protocol/src/session/case/CaseServer.ts:204-217",
+    "line": 1357,
+    "citation": "packages/protocol/src/session/case/CaseServer.ts:213-226",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "SessionManager",
     "nearest": 57,
     "occurrences": 3
@@ -1577,55 +1542,11 @@
   {
     "file": "transport/message/fuzz_message_test.go",
     "line": 136,
-    "citation": "MessageCodec.ts:481-504",
+    "citation": "MessageCodec.ts:483-516",
     "resolved": "packages/protocol/src/codec/MessageCodec.ts",
+    "at": "effbe2151",
     "identifier": "encodePacket",
     "nearest": 451,
     "occurrences": 1
-  },
-  {
-    "file": "transport/message/message.go",
-    "line": 101,
-    "citation": "packages/protocol/src/protocol/ExchangeManager.ts:196-197",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "applicationPayload",
-    "nearest": 296,
-    "occurrences": 1
-  },
-  {
-    "file": "transport/mrp/ack.go",
-    "line": 114,
-    "citation": "ExchangeManager.ts:138",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "exchangeID",
-    "nearest": 171,
-    "occurrences": 1
-  },
-  {
-    "file": "transport/mrp/ack_test.go",
-    "line": 243,
-    "citation": "MessageExchange.ts:428-433",
-    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "identifier": "requiresAck",
-    "nearest": 493,
-    "occurrences": 10
-  },
-  {
-    "file": "transport/mrp/ack_test.go",
-    "line": 284,
-    "citation": "ExchangeManager.ts:138",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "exchangeID",
-    "nearest": 171,
-    "occurrences": 1
-  },
-  {
-    "file": "transport/mrp/counter.go",
-    "line": 19,
-    "citation": "NodeSession.ts:115",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "initiateClose",
-    "nearest": 438,
-    "occurrences": 3
   }
 ]

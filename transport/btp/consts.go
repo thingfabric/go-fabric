@@ -32,7 +32,7 @@ func IsServiceUUID(uuid string) bool {
 }
 
 // Segment sizes, window sizes and timers. Mirrors matter.js
-// BleConsts.ts:32-79 at db91886c, verbatim.
+// BleConsts.ts:32-82 at effbe2151, value for value.
 const (
 	// MinimumATTMTU is the 23-byte minimum ATT_MTU less the 3-byte ATT
 	// operation header (:32), the smallest BTP segment.
@@ -44,44 +44,44 @@ const (
 	// MinimumBTPSegmentSize is the largest BTP header (flags, ack,
 	// sequence number, message length) plus one payload byte: the smallest
 	// segment a central accepts from a handshake response. Mirrors matter.js
-	// BleConsts.ts:36-37 (MINIMUM_BTP_SEGMENT_SIZE, at effbe2151).
+	// BleConsts.ts:36-37 (MINIMUM_BTP_SEGMENT_SIZE).
 	MinimumBTPSegmentSize = 6
 
-	// MaximumWindowSize is the server's maximum window size (:44).
+	// MaximumWindowSize is the server's maximum window size (:47).
 	MaximumWindowSize = 255
 	// WindowNoAckSendThreshold reserves the remote window's last slot for
-	// an acknowledgement (§4.19.4.7, :47).
+	// an acknowledgement (§4.19.4.7, :50).
 	WindowNoAckSendThreshold = 1
 	// ImmediateAckWindowThreshold is the number of free local-window slots
 	// at or below which a pending acknowledgement goes out at once
-	// (§4.19.4.8, :50).
+	// (§4.19.4.8, :53).
 	ImmediateAckWindowThreshold = 2
 
 	// ConnRspTimeout is how long a central waits for the handshake
-	// response (:56).
+	// response (:59).
 	ConnRspTimeout = 15 * time.Second
-	// AckTimeout is the acknowledgement-received timer (§4.19.4.8, :62).
+	// AckTimeout is the acknowledgement-received timer (§4.19.4.8, :65).
 	AckTimeout = 15 * time.Second
 	// SendAckTimeout is the longest a received segment waits for its
-	// acknowledgement, a third of AckTimeout (:64).
+	// acknowledgement, a third of AckTimeout (:67).
 	SendAckTimeout = AckTimeout / 3
 	// ConnIdleTimeout is how long a central's session may send no unique
-	// data before it closes (:70).
+	// data before it closes (:73).
 	ConnIdleTimeout = 60 * time.Second
 
 	// MaxMatterPayloadSize is the largest Matter message BTP carries, one
-	// UDP message (:79; MAX_UDP_MESSAGE_SIZE = 1280 - 48,
+	// UDP message (:82; MAX_UDP_MESSAGE_SIZE = 1280 - 48,
 	// packages/general/src/net/udp/UdpSocket.ts:12).
 	MaxMatterPayloadSize = 1280 - 48
 )
 
 // SupportedVersions are the BTP versions this implementation speaks,
-// highest first (BleConsts.ts:73).
+// highest first (BleConsts.ts:76).
 var SupportedVersions = []int{4}
 
 // SegmentSizeFromATTMTU is the BTP segment size of an ATT_MTU: the
 // ATT_MTU less the 3-byte GATT header, clamped to
-// [MinimumATTMTU, MaximumBTPMTU] (§4.19.3.1.4, BleConsts.ts:37-42).
+// [MinimumATTMTU, MaximumBTPMTU] (§4.19.3.1, BleConsts.ts:40-45).
 func SegmentSizeFromATTMTU(attMTU int) int {
 	s := attMTU - 3
 	if s < MinimumATTMTU {

@@ -530,8 +530,8 @@ flowchart TD
 | `transport/message` | Package message implements the Matter Message Header and Protocol Header framing per Matter Core Specification §4.4. |
 | `transport/mrp` | Package mrp implements the Matter Message Reliability Protocol per Matter Core Specification §4.12. |
 | `transport/route` | Package route names the carrier a Matter session runs on: its transport, the peer's address on it and, for a connection, which connection. |
-| `transport/tcp` | Package tcp implements the Matter TCP transport: the length-framed stream Matter uses for large payloads (Matter Core Specification §4.3). |
-| `transport/udp` | Package udp implements the Matter UDP transport per Matter Core Specification §4.3. |
+| `transport/tcp` | Package tcp implements the Matter TCP transport: the length-framed stream Matter uses for large payloads (Matter Core Specification §4.15). |
+| `transport/udp` | Package udp implements the Matter UDP transport per Matter Core Specification §4.1.1.2. |
 
 ### foundation
 

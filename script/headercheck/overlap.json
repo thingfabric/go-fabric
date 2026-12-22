@@ -9551,13 +9551,6 @@
   ],
   "transport/message/message.go": [
    {
-    "hash": "1e02ca66093d8ac7",
-    "words": 18,
-    "source": "matter.js",
-    "file": "packages/protocol/src/codec/MessageCodec.ts",
-    "windows": "c28b53ed8869da7fe45b68e8d7293d275fef1eb818705bbe538de7e92cad3ca824fdd29d"
-   },
-   {
     "hash": "9446fca82e4c78f9",
     "words": 13,
     "source": "matter.js",
@@ -22319,13 +22312,6 @@
   ],
   "transport/message/message.go": [
    {
-    "hash": "db3aa6d071877ab5",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/codec/MessageCodec.ts",
-    "windows": "db3aa6d0"
-   },
-   {
     "hash": "3ead09ae60ffe21c",
     "words": 7,
     "source": "matter.js",
@@ -22338,15 +22324,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/session/GroupSession.ts",
     "windows": "196290e10839a2ce6ec1c1bf"
-   }
-  ],
-  "transport/message/messagecodec_parity_matterjs_test.go": [
-   {
-    "hash": "62f1605230b70233",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/codec/MessageCodec.ts",
-    "windows": "2bb9cc9c18ee3a75"
    }
   ],
   "transport/message/packet_test.go": [
@@ -22417,15 +22394,6 @@
     "source": "connectedhomeip",
     "file": "src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp",
     "windows": "929a83f4"
-   }
-  ],
-  "wifi/wpasupplicant/driver.go": [
-   {
-    "hash": "2c7b9ed66080ab41",
-    "words": 7,
-    "source": "connectedhomeip",
-    "file": "src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp",
-    "windows": "2c7b9ed6"
    }
   ]
  },

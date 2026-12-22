@@ -10,7 +10,7 @@ import (
 )
 
 // windowSize is the Matter-mandated count of recently-received
-// counters tracked for duplicate detection. Per Core Spec §4.5.4.1 a
+// counters tracked for duplicate detection. Per Core Spec §4.6.5.1 a
 // 32-entry sliding window is tracked, plus the highest-seen counter
 // itself (kept separately). Mirrors matter.js
 // packages/protocol/src/protocol/MessageReceptionState.ts
@@ -56,7 +56,7 @@ type Window struct {
 	// initialBitmap seeds bitmap when the window anchors on its first
 	// counter. Mirrors matter.js MessageReceptionState.ts
 	// initialBitmap: all-1s for encrypted messages, so every sub-anchor
-	// counter counts as already-received (Core Spec §4.5.4.1 replay
+	// counter counts as already-received (Core Spec §4.6.5.4 replay
 	// protection); 0 for unencrypted messages, where duplicate
 	// detection is not a security control and a message reordered just
 	// below the first one seen must stay acceptable.

@@ -428,7 +428,7 @@ func (a *Aggregator) Add(ctx context.Context, ep Endpoint) error {
 // attribute but the changes-omitted ones is reported to the running
 // subscriptions, as matter.js
 // announces a re-added endpoint (Datasource.ts:763, ProtocolService.ts:
-// 290-296 at db91886c; issue #589, decision 592). What a controller wrote
+// 290-296 at effbe2151; issue #589, decision 592). What a controller wrote
 // under the key — the NodeLabel, the scene table, the Binding, a running
 // Identify — and the ConfigurationVersion stay with the key, and ep
 // serves them (decision 594); raising the ConfigurationVersion stays the

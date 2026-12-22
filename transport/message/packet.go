@@ -36,8 +36,8 @@ var (
 //   - a unicast header naming a destination group id is refused
 //     ([ErrUnicastGroupDestination]): matter.js cannot build one, and its
 //     decoder (MessageCodec.ts:233-235 at effbe2151) and chip's
-//     (MessageHeader.cpp:209-212 at 6170af84) discard it;
-//   - :500-515 — the fields go out in the fixed order of the Message
+//     (MessageHeader.cpp:212-217 at 043d5633) discard it;
+//   - MessageCodec.ts:500-515 — the fields go out in the fixed order of the Message
 //     Header (Core §4.4.1), the destination last.
 //
 // The unchecked encoder behind it is unexported: [Header.AAD] re-encodes
