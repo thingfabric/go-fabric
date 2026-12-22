@@ -251,7 +251,7 @@ func TestBridge_PaseLockedOutAtCap(t *testing.T) {
 // acceptor comes back as the window closes leaves the lockout the cap engaged
 // in force, although an attached acceptor has a fresh budget otherwise.
 //
-// Bite check: without the paseLockoutCloses guard in clearLockout the acceptor
+// Bite check: without the closes guard in attemptCounter.reset the acceptor
 // clears the lockout, and paseLockedOut() is false right after the cap.
 func TestBridge_PaseLockout_SurvivesInternalRestore(t *testing.T) {
 	t.Parallel()
@@ -288,7 +288,7 @@ func TestBridge_PaseLockout_SurvivesInternalRestore(t *testing.T) {
 		streak := b.gate.lockoutStreak()
 		b.mu.RUnlock()
 		if streak != 1 {
-			t.Errorf("paseLockoutStreak = %d after the cap, want 1 (the restore reset the backoff)", streak)
+			t.Errorf("streak = %d after the cap, want 1 (the restore reset the backoff)", streak)
 		}
 	})
 }

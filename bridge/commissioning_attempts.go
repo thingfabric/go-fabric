@@ -176,21 +176,17 @@ func (b *Bridge) recordFailedAttempt(ctx context.Context, reason failedAttempt) 
 	if reason == attemptPASEPairing {
 		b.count(ctx, contract.MetricPASEFailures)
 	}
-	n, generation := b.gate.countAttempt()
+	counted := b.gate.countAttempt(b.clk().Now())
 	if b.logger != nil {
 		b.logger.Info("matter.commissioning.attempt_failed",
-			slog.Int("attempt", int(n)),
+			slog.Int("attempt", counted.n),
 			slog.Int("max", paseMaxErrors),
 			slog.String("reason", reason.String()))
 	}
-	if n != paseMaxErrors {
-		// Below the cap, or a straggler arriving between the cap and the
-		// lockout taking effect. Only the transition to exactly
-		// paseMaxErrors engages the lockout, so the close + diagnostic
-		// fire once per batch.
+	cooldown := counted.cooldown
+	if cooldown == 0 {
 		return
 	}
-	cooldown := b.engagePaseLockout(generation)
 	b.count(ctx, contract.MetricPASELockouts)
 	win := b.CommissioningWindow()
 	b.logger.Warn("matter.rx.sc.pase_bruteforce",
@@ -211,26 +207,12 @@ func (b *Bridge) recordFailedAttempt(ctx context.Context, reason failedAttempt) 
 	})
 	if win != nil {
 		// The window the attempts were counted for, not one opened since
-		// (DeviceCommissioner.ts:198 at effbe2151). The close runs the
-		// window's restore and hooks, which attach the configured PASE
-		// acceptor again or bring the node's own window back: the lockout
-		// stays through both ([commissioningGate.clearLockout]).
-		win.closeOnly(WindowClosedFailedAttempts, generation)
+		// (DeviceCommissioner.ts:198 at effbe2151). A host's
+		// callback of the close may attach a standing acceptor or bring the
+		// node's own window back: the lockout stays through both
+		// ([attemptCounter.reset]).
+		win.closeOnly(WindowClosedFailedAttempts, counted.window)
 	}
-}
-
-// engagePaseLockout refuses PASE for a bounded cooldown and returns the
-// cooldown that was applied. Consecutive lockouts without an operator
-// intervention double it, up to [paseLockoutMaxCooldown], so a host that
-// keeps guessing pays an ever-growing price while a genuine operator
-// waits the base cooldown at worst.
-//
-// The failure counter starts over: from here on the cooldown — not the
-// counter — is what keeps PASE closed, and the next budget must be a
-// full [paseMaxErrors] once it expires. window is the generation of the
-// window whose attempts reached the cap.
-func (b *Bridge) engagePaseLockout(window uint64) time.Duration {
-	return b.gate.engageLockout(b.clk().Now(), window)
 }
 
 // paseLockedOut reports whether PASE is currently refused because the
@@ -240,7 +222,7 @@ func (b *Bridge) engagePaseLockout(window uint64) time.Duration {
 // refusal the guessing continues after the cap.
 //
 // The refusal expires by itself after the cooldown
-// ([Bridge.engagePaseLockout]) — a permanent latch would hand any LAN
+// ([attemptCounter.fail]) — a permanent latch would hand any LAN
 // host a pairing kill switch for the daemon's lifetime. Opening a pairing
 // window clears it immediately, which is the operator-visible way back.
 func (b *Bridge) paseLockedOut() bool {
@@ -248,18 +230,10 @@ func (b *Bridge) paseLockedOut() bool {
 	return !until.IsZero() && b.clk().Now().Before(until)
 }
 
-// resetPaseFailures clears the per-window PASE state — the failure counter,
-// any active lockout and its backoff streak. Called when a fresh PASE
-// acceptor is installed ([Bridge.AttachPaseHandlerProvider]) — a
-// commissioning-window boundary — so each window gets its own
-// [paseMaxErrors] budget and an unlocked PASE path. The unsecured duplicate-detection windows are not window state:
-// each lives with its handshake ([unsecuredWindowTable]).
-//
-// Exception: an in-force lockout and its streak outlive the acceptors
-// attached because the cap closed the window ([commissioningGate.clearLockout]).
-// Otherwise the lockout would be cleared the instant it was engaged — see
-// [Bridge.recordFailedAttempt].
+// resetPaseFailures gives a fresh PASE acceptor
+// ([Bridge.AttachPaseHandlerProvider]) its own [paseMaxErrors] budget and an
+// unlocked PASE path, but for one attached because the lockout closed the
+// window ([attemptCounter.reset]).
 func (b *Bridge) resetPaseFailures() {
-	b.gate.clearCount()
-	b.gate.clearLockout()
+	b.gate.resetAttempts()
 }
