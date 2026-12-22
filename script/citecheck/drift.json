@@ -9,15 +9,6 @@
     "occurrences": 1
   },
   {
-    "file": "bdx/outbound.go",
-    "line": 72,
-    "citation": "OutboundFlow.ts:93-110",
-    "resolved": "packages/protocol/src/bdx/flow/OutboundFlow.ts",
-    "identifier": "readDataChunk",
-    "nearest": 70,
-    "occurrences": 1
-  },
-  {
     "file": "bdx/send_serve_test.go",
     "line": 80,
     "citation": "bdx-session-initiator.ts:131-158",
@@ -28,7 +19,7 @@
   },
   {
     "file": "bdx/session.go",
-    "line": 204,
+    "line": 187,
     "citation": "bdx-session-initiator.ts:160-183",
     "resolved": "packages/protocol/src/bdx/bdx-session-initiator.ts",
     "identifier": "buildInitMessage",
@@ -127,7 +118,7 @@
   },
   {
     "file": "bridge/commissioning_window.go",
-    "line": 1450,
+    "line": 1456,
     "citation": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts:524",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "randomBytes",
@@ -294,7 +285,7 @@
   },
   {
     "file": "client/handshake/server_test.go",
-    "line": 319,
+    "line": 328,
     "citation": "CaseServer.ts:317",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "effbe2151",
@@ -304,7 +295,7 @@
   },
   {
     "file": "client/handshake/server_test.go",
-    "line": 491,
+    "line": 500,
     "citation": "SessionManager.ts:206",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "at": "effbe2151",
@@ -501,7 +492,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 581,
+    "line": 580,
     "citation": "GroupcastServer.ts:313-328",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "at": "effbe2151",
@@ -568,16 +559,6 @@
     "identifier": "keySetRead",
     "nearest": 524,
     "occurrences": 1
-  },
-  {
-    "file": "cluster/core/scenes_attributes.go",
-    "line": 317,
-    "citation": "ScenesManagementServer.ts:912-916",
-    "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
-    "at": "effbe2151",
-    "identifier": "OnOff",
-    "nearest": 569,
-    "occurrences": 2
   },
   {
     "file": "cluster/core/scenes_management.go",
@@ -925,7 +906,7 @@
   },
   {
     "file": "controller/client/structure.go",
-    "line": 819,
+    "line": 810,
     "citation": "ClientStructure.ts:1241-1266",
     "resolved": "packages/node/src/node/client/ClientStructure.ts",
     "at": "effbe2151",
@@ -1149,7 +1130,7 @@
   },
   {
     "file": "groups/sender.go",
-    "line": 196,
+    "line": 218,
     "citation": "SessionManager.ts:712-744",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "groupSessionForAddress",
@@ -1158,7 +1139,7 @@
   },
   {
     "file": "groups/sender.go",
-    "line": 320,
+    "line": 396,
     "citation": "GroupSession.ts:173-179",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "identifier": "usePrivacy",
@@ -1167,7 +1148,7 @@
   },
   {
     "file": "groups/sender_test.go",
-    "line": 350,
+    "line": 352,
     "citation": "ExchangeManager.ts:736-741",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "ExchangeCounter",

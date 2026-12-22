@@ -55,7 +55,6 @@ const (
 type Reach string
 
 // The reaches.
-
 const (
 	// ReachNone — no address family was usable — the interface has no
 	// address of a family a socket is bound for; nothing was tried.

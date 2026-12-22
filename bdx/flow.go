@@ -38,7 +38,7 @@ func newFlowHooks(ctx context.Context, progress func(context.Context, uint64, *u
 type flow struct {
 	m     *Messenger
 	hooks flowHooks
-	// next is the counter of the next block; it wraps at 2^32
+	// next numbers the blocks: 0 is the first, and 0 follows 2^32-1
 	// (Flow.ts:98-101).
 	next uint32
 	// blockSize is the negotiated max block size.

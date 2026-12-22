@@ -409,7 +409,7 @@ func (s *Service) Snapshot() Topology { return s.emitBuilt() }
 // goroutine of a [Service.Snapshot] call; it must not call
 // [Service.Refresh], which waits for that goroutine, nor
 // [Service.Snapshot], nor [Service.Close], which waits for the observers.
-// A panic in fn is logged and the other observers still run. ctx is
+// A panic in fn is logged and keeps the graph from no one else. ctx is
 // [Config].Context without its cancellation, whatever caused the rebuild.
 func (s *Service) OnChanged(fn func(ctx context.Context, t Topology)) (unsubscribe func()) {
 	return s.observers.Add(fn)

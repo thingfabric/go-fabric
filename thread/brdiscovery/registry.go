@@ -249,12 +249,11 @@ func (r *Registry) Get(extAddress string) (Entry, bool) {
 // OnChange calls fn with every event until the returned function is
 // called. fn runs one call at a time, on the goroutine that caused the
 // event — the DNS-SD cache's loop for an instance, a caller of List or Get
-// for a prune; it may call List and Get, and must not block. A panic in it is
-// logged and the other observers still run. The cache's
-// loop is not re-entrant (client/discovery/loop.go:75), so fn must not
-// call [Registry.Close], controller.Controller.Close or anything else
-// that reaches the DNS-SD cache ([discovery.Names]): that deadlocks the
-// cache. On a nil *Registry (the controller's when its registry is
+// for a prune; it may call List and Get, and must not block. A panic in it
+// is logged and keeps the event from no one else. The cache's loop is not
+// re-entrant (client/discovery/loop.go:75), so fn must not call [Registry.Close],
+// controller.Controller.Close or anything else that reaches the DNS-SD cache
+// ([discovery.Names]): that deadlocks the cache. On a nil *Registry (the controller's when its registry is
 // disabled) fn is never called and unsubscribe is a no-op.
 func (r *Registry) OnChange(fn func(Event)) (unsubscribe func()) {
 	if r == nil || fn == nil {

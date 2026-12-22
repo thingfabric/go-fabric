@@ -494,8 +494,8 @@ func (s *Server) moveTo(ctx context.Context, position uint8) {
 }
 
 // handleRawPosition debounces a raw position when a debounce delay is set
-// and moves to it at once otherwise. Nothing is left to debounce for the
-// current position, such as after [Server.ResetState] made it the raw one.
+// and moves to it at once otherwise. The current position needs neither: a
+// switch that bounced back to it, or a reset, only stops the timer.
 // Mirrors matter.js SwitchServer.ts:128-151.
 func (s *Server) handleRawPosition(ctx context.Context, position uint8) {
 	s.debounceTimer.stop()
@@ -661,10 +661,10 @@ func (s *Server) endMultiPressSequence() {
 	s.previousMultiPressPosition = -1
 }
 
-// ResetState starts a clean cycle, mainly for automated tests: it drops
-// pending debounced positions and timers, so nothing from before the reset
-// is decided after it, and continues from the current position. What was
-// decided before it is still delivered. Mirrors matter.js
+// ResetState ends the cycle under way, for a test that wants a fresh one:
+// the timers stop, a raw position still being debounced is forgotten, and
+// the current position is where the next input starts. What was decided
+// before the call is still delivered. Mirrors matter.js
 // SwitchServer.ts:98-119. ctx is the host's, entered as
 // [Server.SetRawPosition] enters it.
 func (s *Server) ResetState(ctx context.Context) {

@@ -125,7 +125,7 @@ type Ring struct {
 // now on, stamped and defaulted as the ring stores it. fn runs inline on
 // the recording goroutine — the receive path — after the ring's lock is
 // released, so it may call [Ring.Snapshot] but must not block; a panic in
-// it is logged and the other observers still run. ctx is the
+// it is logged and keeps the event from no one else. ctx is the
 // context [Ring.Record] was given, without its cancellation. It returns
 // the function that removes fn. Safe on a nil receiver, which never calls
 // fn.
