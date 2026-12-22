@@ -105,7 +105,7 @@ func (n *Node) SessionDiagnostics() SessionDiagnostics {
 		out.Sessions = append(out.Sessions, sessionInfoOf(s, subs[s.SessionID], now))
 	}
 	occ := n.sec.sessions.Occupancy()
-	out.Occupancy = Occupancy{Live: occ.Live, Reserved: occ.Reserved, Capacity: occ.Capacity, Free: occ.Free()}
+	out.Occupancy = Occupancy{Live: occ.Live, Reserved: occ.Reserved, Held: occ.Held, Capacity: occ.Capacity, Free: occ.Free()}
 	return out
 }
 

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	otareq "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller"
@@ -231,12 +232,66 @@ func TestOTARebootParity(t *testing.T) {
 			t.Fatalf("subscriptions %v before the grace ended, want %v kept", got, subscriptions)
 		}
 		r.step(t, 6*time.Second)
-		// Whether a new one follows is the device's to answer (findings
-		// F-db021da0-51), as in matter.js's case nothing this one asserts.
+		// matter.js's case ends here: the old one is closed. That a new one
+		// follows is TestSubscribeOnASessionTheDeviceOpened's.
 		if got := r.subscriptionIDs(); slices.Contains(got, subscriptions[0]) {
 			t.Fatalf("subscriptions %v after the grace, want %v closed", got, subscriptions)
 		}
 	})
+}
+
+// TestSubscribeOnASessionTheDeviceOpened: after an OTA restart the only
+// session left between the controller and the device is the one the device
+// opened to its provider, and with subscription persistence off nothing of
+// the device's own feeds the subscription. The controller's next
+// SubscribeRequest goes out on that session and is served there: the
+// priming report and the SubscribeResponse, a later change and the
+// keep-alives all arrive on it. Mirrors matter.js
+// packages/node/src/node/server/InteractionServer.ts:240-268 at effbe2151
+// (one server takes the request of every session, whoever opened it) and
+// packages/node/src/node/server/ServerSubscription.ts:931-938 (each report
+// opens its exchange on the subscription's session).
+func TestSubscribeOnASessionTheDeviceOpened(t *testing.T) {
+	t.Parallel()
+	r, _, before := applyThenRestart(t, false)
+	r.step(t, peer.RebootResubscribeGrace+time.Second)
+	r.eventually(t, "a new subscription", func() bool {
+		got := r.subscriptionIDs()
+		return len(got) == 1 && got[0] != before[0] && r.n.SubscriptionActive()
+	})
+	onDeviceSession := func(when string) {
+		t.Helper()
+		// The device's own session table holds none: what the
+		// controller sends on is the session the device opened.
+		if held := r.dev.Node().Sessions().Sessions(); len(held) != 0 {
+			t.Fatalf("%s: the device's server holds sessions %+v; the test shows nothing", when, held)
+		}
+		if live := controller.PeerSessions(r.c, r.peer(t)); len(live) != 1 {
+			t.Fatalf("%s: %d sessions with the device, want the one it opened", when, len(live))
+		}
+		if subs := r.dev.Node().Subscriptions().Snapshot(); len(subs) != 1 || subs[0].ID != r.subscriptionIDs()[0] {
+			t.Fatalf("%s: the device holds subscriptions %+v, want the controller's %v", when, subs, r.subscriptionIDs())
+		}
+	}
+	onDeviceSession("established")
+	id := r.subscriptionIDs()
+
+	const label = "after the restart"
+	r.run(t, func(ctx context.Context) error { return r.dev.Node().SetNodeLabel(ctx, label) })
+	r.eventually(t, "the change reported", func() bool {
+		got, err := r.n.Endpoint(0).Cluster(basicinfo.ClusterID).Decoded(basicinfo.AttrNodeLabel)
+		return err == nil && got == label
+	})
+	onDeviceSession("after a change")
+
+	// Past two of the longest silences a subscription of this controller
+	// admits, only the device's keep-alives hold it.
+	sub := controller.PeerSubscriptions(r.c)[0]
+	r.step(t, 2*sub.MaxInterval()+10*time.Second)
+	if got := r.subscriptionIDs(); !slices.Equal(got, id) || !r.n.SubscriptionActive() {
+		t.Fatalf("subscriptions %v after the keep-alives' time, want %v kept", got, id)
+	}
+	onDeviceSession("after the keep-alives")
 }
 
 // requestorIdle reports the device's OTA requestor in Idle.
