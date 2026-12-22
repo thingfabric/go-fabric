@@ -256,10 +256,7 @@ func (c *Commissioner) defaultNOCUpdateSeam() nocUpdateSeam {
 			if err != nil {
 				return nil, nil, err
 			}
-			values, ok := make([]spec.Node, len(paths)), make([]bool, len(paths))
-			for i, p := range paths {
-				values[i], ok[i] = report.Value(p.Endpoint, p.Cluster, p.Attribute)
-			}
+			values, ok := valuesAt(report, paths)
 			return values, ok, nil
 		},
 		connect: func(ctx context.Context, p *peer.Peer, opts peer.ConnectOptions) (*exchange.Session, error) {
@@ -645,10 +642,7 @@ func responseOf(res interaction.Result, command string, decode func(spec.Node) e
 	if !res.HasFields {
 		return fmt.Errorf("%w: %s was answered with a status instead of a response", errUnexpectedResponse, command)
 	}
-	if err := decode(res.Fields); err != nil {
-		return fmt.Errorf("%w: %s: %w", errUnexpectedResponse, command, err)
-	}
-	return nil
+	return response(res, command, decode)
 }
 
 // receivedStatus reports whether err is a status the peer sent in place

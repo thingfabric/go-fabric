@@ -635,11 +635,18 @@ func (f *flow) readValues(ctx context.Context, paths ...im.ConcreteAttributePath
 	if err != nil {
 		return nil, nil, f.channelLoss(ia, err)
 	}
-	values, ok := make([]spec.Node, len(paths)), make([]bool, len(paths))
+	values, ok := valuesAt(report, paths)
+	return values, ok, nil
+}
+
+// valuesAt are the values of paths in report, in the order of paths; one the
+// report lacks is not ok.
+func valuesAt(report *interaction.Report, paths []im.ConcreteAttributePath) (values []spec.Node, ok []bool) {
+	values, ok = make([]spec.Node, len(paths)), make([]bool, len(paths))
 	for i, p := range paths {
 		values[i], ok[i] = report.Value(p.Endpoint, p.Cluster, p.Attribute)
 	}
-	return values, ok, nil
+	return values, ok
 }
 
 func rootAttr(cluster datatype.ClusterID, attribute datatype.AttributeID) im.ConcreteAttributePath {
