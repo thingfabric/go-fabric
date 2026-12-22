@@ -163,6 +163,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `binding`: group entries a key arrives for are established in the order they were registered, by source endpoint, and dormant entries in the order they went dormant, as in matter.js; the first came sorted by endpoint number and entry key, the second by registration.
 - `node`: a controller's SubscribeRequest on a session the node opened itself (to its OTA provider, a camera's requestor, a bound peer) is served by the node's subscription server, as on any other session; it was answered InvalidAction, so a controller that is the node's OTA provider got no subscription after an update's restart while that session was the only one left. The subscription moves to a newer session of the same peer, whichever side opened either, and what it owes, the ShutDown event included, goes out before the node closes its own sessions (F-db021da0-51).
 - `bdx`, `diagevent`, `controller`, `controller/topology`, `thread/brdiscovery`: a panic in an observer's callback is logged (`….observer_panic`) and the other observers still run, as everywhere else in the module; it unwound the goroutine that delivered the event. The callbacks of `Controller.OnCameraSignal` run in the order they were registered; the order was random. `Registry.OnChange` with a nil callback registers nothing.
 - `im`: an InvokeRequest whose DelayReportData is no structure, or has a field that is no unsigned integer, is answered FAILURE, as matter.js answers it; it was INVALID_ACTION.
