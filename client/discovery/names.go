@@ -500,8 +500,9 @@ func (n *Names) handleMessage(in mdns.QueryResponse) {
 
 // processMessage. Mirrors matter.js effbe2151 DnssdNames.ts:167-314.
 func (n *Names) processMessage(msg mdns.DNSMessage, sourceIntf string) []*Name {
-	// A query's known answers are the querier's cache, maybe from another
-	// link; they are never cached here (DnssdNames.ts:168-172).
+	// What a query names as known is not ours to keep: it is second-hand, and
+	// a link-local address in it need not be of this link
+	// (DnssdNames.ts:168-172).
 	if !msg.Response {
 		return nil
 	}
@@ -617,9 +618,8 @@ func (n *Names) evictOverflow() {
 	}
 }
 
-// unstageGoodbyes honours a goodbye for a staged host regardless of the
-// packet's relevance: it only touches entries admitted under the gate.
-// Mirrors matter.js effbe2151 DnssdNames.ts:246-271.
+// unstageGoodbyes takes staged addresses away on their goodbye, whatever else
+// the packet has in it. Mirrors matter.js effbe2151 DnssdNames.ts:246-271.
 func (n *Names) unstageGoodbyes(records []*Record, consumed []bool) {
 	for i, r := range records {
 		if consumed[i] || (r.Type != mdns.DNSTypeA && r.Type != mdns.DNSTypeAAAA) || r.TTL != 0 {

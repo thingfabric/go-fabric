@@ -66,10 +66,10 @@ type TXTData struct {
 	ICD *uint8
 }
 
-// ParseTxtDecimal parses a numeric TXT value: a decimal integer without
-// leading zeros (/^(0|[1-9]\d*)$/) no greater than limit; anything else is
-// absent. Mirrors matter.js effbe2151
-// packages/protocol/src/common/Scanner.ts:162-168 (parseTxtDecimal).
+// ParseTxtDecimal reads a number of a TXT record. What is not of the form
+// /^(0|[1-9]\d*)$/, or is above limit, is as if the key were absent. Mirrors
+// matter.js effbe2151 packages/protocol/src/common/Scanner.ts:162-168
+// (parseTxtDecimal).
 func ParseTxtDecimal(value string, limit uint64) (uint64, bool) {
 	if value == "" || (value[0] == '0' && len(value) > 1) {
 		return 0, false

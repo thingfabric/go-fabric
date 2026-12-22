@@ -42,9 +42,9 @@ var wcDeviceAddresses = []string{wcDeviceIPv4, wcDeviceIPv6}
 
 func wcQname(instance string) string { return instance + "._matterc._udp.local" }
 
-// wcWindowRecords is windowRecords (CommissionableMdnsScannerWindowChangeTest.ts:56-66): the record set of one window,
-// every unique record with the cache-flush bit, the host addresses in every
-// window's set.
+// wcWindowRecords is windowRecords
+// (CommissionableMdnsScannerWindowChangeTest.ts:56-66). Two windows have the
+// same host records in their sets, which is what the cases are about.
 func wcWindowRecords(instance string, ttl uint32) []dns.RR {
 	q := wcQname(instance)
 	return []dns.RR{
@@ -160,8 +160,8 @@ type wcFound struct {
 	addresses []string
 }
 
-// discover is CommissionableMdnsScannerWindowChangeTest.ts:177-189: a discovery for the shared discriminator that runs
-// for d and reports what it delivered.
+// discover is CommissionableMdnsScannerWindowChangeTest.ts:177-189, by the
+// discriminator both windows have.
 func (h *wcHarness) discover(t *testing.T, d time.Duration) []wcFound {
 	t.Helper()
 	id := ByLongDiscriminator(wcDiscriminator)

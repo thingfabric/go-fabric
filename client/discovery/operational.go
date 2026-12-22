@@ -173,8 +173,8 @@ func (s *Service) startResolution() *resolution {
 		r.follow(host)
 	}
 	r.observer = s.onChanged(r.changed)
-	// TXT explicitly, because some responders leave it out of the
-	// additional records (IpServiceResolution.ts:119-130).
+	// The TXT is asked for as well: not every responder adds it to the SRV
+	// (IpServiceResolution.ts:119-130).
 	r.cancel, _ = s.names.solicitor.discover(&solicitation{
 		name:       s.name,
 		types:      []mdns.DNSType{mdns.DNSTypeSRV, mdns.DNSTypeTXT},

@@ -750,7 +750,7 @@ func (d *Datastore) recordAnchor(ctx context.Context, f store.FabricRecord) erro
 	})
 }
 
-// SetAnchorFabricIndex records the Joint Fabric's index on this node, so
+// SetAnchorFabricIndex names the fabric this datastore is for, so
 // that its removal wipes the datastore (JointFabricDatastore.h:481-482), and opens the
 // datastore to that fabric's peers. The fabric's identity (root public
 // key, fabric id) is taken from the fabric table — now, when one is
