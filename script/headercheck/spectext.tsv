@@ -26,7 +26,7 @@
 AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	f0607bc68d27	0
+CHANGELOG.md	34c049effd82	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
@@ -269,7 +269,7 @@ bridge/commissioning_gate_access_test.go	c5297e71816c	0
 bridge/commissioning_gate_test.go	a39c9d72a5da	0
 bridge/commissioning_pairing_hint_test.go	05ea9f128947	0
 bridge/commissioning_session_scope_test.go	6dbd8a98041c	0
-bridge/commissioning_window.go	83e8663402aa	0
+bridge/commissioning_window.go	255664c7e32a	0
 bridge/commissioning_window_armfailsafe_test.go	728203d25aba	0
 bridge/commissioning_window_blocked_test.go	aaa0d0a533d9	0
 bridge/commissioning_window_ephemeral_test.go	e16da1c45598	0
@@ -5827,7 +5827,7 @@ script/ble-virtual/package-lock.json	722e8c0b0989	0
 script/ble-virtual/package.json	4bfdc8fb8b55	0
 script/ble-virtual/peripheral.mjs	4b055d446b38	0
 script/chiptool-setup.sh	e0d200bb6065	0
-script/citecheck/bare.json	77fc94981a4e	0
+script/citecheck/bare.json	209ccc7a8739	0
 script/citecheck/barecheck.go	f0ef90a6c073	0
 script/citecheck/check.go	066266486b0f	0
 script/citecheck/chipcheck.go	f6e09f18579d	0
