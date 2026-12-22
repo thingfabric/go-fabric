@@ -453,6 +453,21 @@ func (m *Manager) fabricStore(ctx context.Context, idx datatype.FabricIndex) (*f
 	return f, nil
 }
 
+// change runs fn, a mutation of the fabric idx, as one step of the store
+// queue. fn computes the change from the loaded state under mu, writes it to
+// the store without mu, and applies it under mu again; what it returns, change
+// returns. The queue is free once change returned: the caller tells the
+// observers then.
+func (m *Manager) change(ctx context.Context, idx datatype.FabricIndex, fn func(f *fabricGroups) error) error {
+	m.storeMu.Lock()
+	defer m.storeMu.Unlock()
+	f, err := m.fabricStore(ctx, idx)
+	if err != nil {
+		return err
+	}
+	return fn(f)
+}
+
 // installLocked publishes the fabric f just loaded: its parked replay
 // windows are restored first (restoreParked), so no decode can pick the
 // fabric's keys before their windows are back. m.storeMu is held.
@@ -1088,42 +1103,35 @@ func (m *Manager) GroupTable(ctx context.Context, fabricIndex datatype.FabricInd
 // gains the endpoint (once) and always takes the new name, nil included.
 func (m *Manager) AddEndpointForGroup(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID, endpoint datatype.EndpointNumber, name *string) error {
 	name = cloneName(name)
-	// The entry is computed under mu, written to the store under storeMu
-	// alone, and installed under mu again.
-	m.storeMu.Lock()
-	f, err := m.fabricStore(ctx, fabricIndex)
-	if err != nil {
-		m.storeMu.Unlock()
-		return err
-	}
-	m.mu.RLock()
-	e, exists := f.table[groupID]
-	var next TableEntry
-	switch {
-	case exists:
-		next = TableEntry{GroupID: groupID, GroupName: name, Endpoints: slices.Clone(e.Endpoints)}
+	var exists bool
+	if err := m.change(ctx, fabricIndex, func(f *fabricGroups) error {
+		m.mu.RLock()
+		e, held := f.table[groupID]
+		full, maxGroups := len(f.table) >= m.maxGroups, m.maxGroups
+		next := TableEntry{GroupID: groupID, GroupName: name}
+		if held {
+			next.Endpoints = slices.Clone(e.Endpoints)
+		}
+		m.mu.RUnlock()
+		if !held && full {
+			return fmt.Errorf("%w: maximum is %d", ErrResourceExhausted, maxGroups)
+		}
 		if !slices.Contains(next.Endpoints, endpoint) {
 			next.Endpoints = append(next.Endpoints, endpoint)
 		}
-	case len(f.table) >= m.maxGroups:
-		maxGroups := m.maxGroups
-		m.mu.RUnlock()
-		m.storeMu.Unlock()
-		return fmt.Errorf("%w: maximum is %d", ErrResourceExhausted, maxGroups)
-	default:
-		next = TableEntry{GroupID: groupID, GroupName: name, Endpoints: []datatype.EndpointNumber{endpoint}}
-	}
-	m.mu.RUnlock()
-	if err := m.st.UpsertGroupTableEntry(ctx, store.GroupTableEntry{
-		FabricIndex: fabricIndex, GroupID: groupID, GroupName: name, Endpoints: next.Endpoints,
+		if err := m.st.UpsertGroupTableEntry(ctx, store.GroupTableEntry{
+			FabricIndex: fabricIndex, GroupID: groupID, GroupName: name, Endpoints: next.Endpoints,
+		}); err != nil {
+			return fmt.Errorf("groups: persist group %d: %w", groupID, err)
+		}
+		m.mu.Lock()
+		f.table[groupID] = &next
+		m.mu.Unlock()
+		exists = held
+		return nil
 	}); err != nil {
-		m.storeMu.Unlock()
-		return fmt.Errorf("groups: persist group %d: %w", groupID, err)
+		return err
 	}
-	m.mu.Lock()
-	f.table[groupID] = &next
-	m.mu.Unlock()
-	m.storeMu.Unlock()
 	attrs := []any{
 		slog.Int("fabric_index", int(fabricIndex)), slog.Int("group_id", int(groupID)),
 		slog.Int("endpoint", int(endpoint)),
@@ -1163,14 +1171,6 @@ func (m *Manager) RemoveEndpointRetainingSender(ctx context.Context, fabricIndex
 }
 
 func (m *Manager) removeEndpoint(ctx context.Context, fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, groupID datatype.GroupID, all, retainSender bool) (bool, error) {
-	// Each group's change is computed under mu, written to the store
-	// under storeMu alone, and applied under mu again.
-	m.storeMu.Lock()
-	f, err := m.fabricStore(ctx, fabricIndex)
-	if err != nil {
-		m.storeMu.Unlock()
-		return false, err
-	}
 	// A store error ends the walk; what was removed before it is announced
 	// all the same, or the multicast memberships and the GroupTable
 	// subscribers would stay on the state before until the next change.
@@ -1178,67 +1178,65 @@ func (m *Manager) removeEndpoint(ctx context.Context, fabricIndex datatype.Fabri
 		existing bool // the endpoint was in one of the groups
 		applied  bool // the table changed
 		removed  bool // a group lost its last endpoint
-		failed   error
 	)
-	m.mu.RLock()
-	ids := make([]datatype.GroupID, 0, len(f.table))
-	for id := range f.table {
-		ids = append(ids, id)
-	}
-	m.mu.RUnlock()
-	slices.Sort(ids)
-	for _, id := range ids {
-		if !all && id != groupID {
-			continue
-		}
+	err := m.change(ctx, fabricIndex, func(f *fabricGroups) error {
 		m.mu.RLock()
-		e := *f.table[id]
-		_, hasProps := f.props[id]
-		m.mu.RUnlock()
-		if !slices.Contains(e.Endpoints, endpoint) {
-			continue
+		ids := make([]datatype.GroupID, 0, len(f.table))
+		for id := range f.table {
+			ids = append(ids, id)
 		}
-		existing = true
-		rest := slices.DeleteFunc(slices.Clone(e.Endpoints), func(ep datatype.EndpointNumber) bool { return ep == endpoint })
-		if len(rest) == 0 {
-			if err := m.st.RemoveGroupTableEntry(ctx, fabricIndex, id); err != nil {
-				failed = fmt.Errorf("groups: remove group %d: %w", id, err)
-				break
+		m.mu.RUnlock()
+		slices.Sort(ids)
+		for _, id := range ids {
+			if !all && id != groupID {
+				continue
 			}
-			m.mu.Lock()
-			delete(f.table, id)
-			m.mu.Unlock()
-			applied, removed = true, true
-			// A group that lost its last endpoint is deleted, not kept as
-			// a Groupcast member without endpoints: matter.js
-			// GroupcastServer #handleGroupTableChanged /
-			// #applyPendingAndDerive prune the groupProperties of a group
-			// that left the group table (CHIP kDeleteGroupIfEmpty) unless
-			// a Groupcast command kept it sender-only (retainSender, the
-			// retainedSenderOnly mark).
-			if hasProps && !retainSender {
-				if err := m.st.RemoveGroupcastGroup(ctx, fabricIndex, id); err != nil {
-					failed = fmt.Errorf("groups: remove groupcast group %d: %w", id, err)
-					break
+			m.mu.RLock()
+			e := *f.table[id]
+			_, hasProps := f.props[id]
+			m.mu.RUnlock()
+			if !slices.Contains(e.Endpoints, endpoint) {
+				continue
+			}
+			existing = true
+			rest := slices.DeleteFunc(slices.Clone(e.Endpoints), func(ep datatype.EndpointNumber) bool { return ep == endpoint })
+			if len(rest) == 0 {
+				if err := m.st.RemoveGroupTableEntry(ctx, fabricIndex, id); err != nil {
+					return fmt.Errorf("groups: remove group %d: %w", id, err)
 				}
 				m.mu.Lock()
-				delete(f.props, id)
+				delete(f.table, id)
 				m.mu.Unlock()
+				applied, removed = true, true
+				// A group that lost its last endpoint is deleted, not kept as
+				// a Groupcast member without endpoints: matter.js
+				// GroupcastServer #handleGroupTableChanged /
+				// #applyPendingAndDerive prune the groupProperties of a group
+				// that left the group table (CHIP kDeleteGroupIfEmpty) unless
+				// a Groupcast command kept it sender-only (retainSender, the
+				// retainedSenderOnly mark).
+				if hasProps && !retainSender {
+					if err := m.st.RemoveGroupcastGroup(ctx, fabricIndex, id); err != nil {
+						return fmt.Errorf("groups: remove groupcast group %d: %w", id, err)
+					}
+					m.mu.Lock()
+					delete(f.props, id)
+					m.mu.Unlock()
+				}
+				continue
 			}
-			continue
+			if err := m.st.UpsertGroupTableEntry(ctx, store.GroupTableEntry{
+				FabricIndex: fabricIndex, GroupID: id, GroupName: e.GroupName, Endpoints: rest,
+			}); err != nil {
+				return fmt.Errorf("groups: persist group %d: %w", id, err)
+			}
+			m.mu.Lock()
+			f.table[id] = &TableEntry{GroupID: id, GroupName: e.GroupName, Endpoints: rest}
+			m.mu.Unlock()
+			applied = true
 		}
-		if err := m.st.UpsertGroupTableEntry(ctx, store.GroupTableEntry{
-			FabricIndex: fabricIndex, GroupID: id, GroupName: e.GroupName, Endpoints: rest,
-		}); err != nil {
-			failed = fmt.Errorf("groups: persist group %d: %w", id, err)
-			break
-		}
-		m.mu.Lock()
-		f.table[id] = &TableEntry{GroupID: id, GroupName: e.GroupName, Endpoints: rest}
-		m.mu.Unlock()
-		applied = true
-	}
-	m.storeMu.Unlock()
+		return nil
+	})
 	if applied {
 		m.notifyTable(fabricIndex)
 		m.notifyGroupcast(ctx, fabricIndex)
@@ -1246,7 +1244,7 @@ func (m *Manager) removeEndpoint(ctx context.Context, fabricIndex datatype.Fabri
 	if removed {
 		m.notify()
 	}
-	return existing, failed
+	return existing, err
 }
 
 // Membership is one joined group of a fabric: the multicast address the
