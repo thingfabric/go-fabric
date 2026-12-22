@@ -36,7 +36,7 @@ func withLockState(state lockdef.LockStateEnum) func(*lock.Config) {
 }
 
 func TestDoorLockServerAuthorizationParity(t *testing.T) {
-	// privacySupported is DoorLockServerTest.ts:1210.
+	// privacySupported is DoorLockServerTest.ts:1301.
 	privacySupported := lockdef.OperatingModesAlwaysSet | lockdef.OperatingModesVacation | lockdef.OperatingModesPassage
 
 	actuations := []struct {

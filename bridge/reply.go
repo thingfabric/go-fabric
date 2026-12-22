@@ -93,7 +93,7 @@ func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID dat
 // cascade). Before the CloseSession, what the session's subscriptions owe
 // is reported ([subscription.Manager.FlushSession]), bounded by the run's
 // handler context, which Stop cancels. Mirrors matter.js
-// packages/protocol/src/session/NodeSession.ts:398-412
+// packages/protocol/src/session/NodeSession.ts:469-483
 // #scheduleRolloverClose — initiateClose with `closeSubscriptions(true)`,
 // a flush through the session (:406-410, :312-323) — which runs on a
 // timer rather than on the stack of the send that consumed the counter;
@@ -376,7 +376,7 @@ func unicastReplyHeader(requestHdr *message.Header) message.Header {
 		// requestHdr.SessionID carries — peer sent that to address
 		// us) results in chip-tool dropping the reply silently.
 		// No P bit: a unicast message never carries privacy
-		// enhancements. Mirrors matter.js MessageExchange.ts:734
+		// enhancements. Mirrors matter.js MessageExchange.ts:748
 		// (`hasPrivacyEnhancements: false, // Not supported on unicast, as
 		// in the CHIP SDK`); a request that carried the bit was dropped
 		// before it reached here (bridge/privacy.go maybeUnmaskPrivacy, as

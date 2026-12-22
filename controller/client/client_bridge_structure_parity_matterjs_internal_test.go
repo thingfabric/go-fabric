@@ -88,7 +88,7 @@ func bsDescriptor(ep datatype.EndpointNumber, dts []dtRev, parts []uint16, versi
 // one is a DeviceTypeList of one entry.
 func one(dt, rev uint64) []dtRev { return []dtRev{{dt, rev}} }
 
-// rev1 is ClientBridgeStructureTest.ts:1078-1080 deviceTypes: each at revision 1.
+// rev1 is ClientBridgeStructureTest.ts:1363-1365 deviceTypes: each at revision 1.
 func rev1(dts ...uint64) []dtRev {
 	out := make([]dtRev, 0, len(dts))
 	for _, d := range dts {
@@ -156,7 +156,7 @@ func treeOf(n *Node) []string {
 	return out
 }
 
-// parentsOf is ClientBridgeStructureTest.ts:1097-1105.
+// parentsOf is ClientBridgeStructureTest.ts:1382-1390.
 func parentsOf(n *Node) map[uint16]uint16 {
 	out := map[uint16]uint16{}
 	var walk func(ep *Endpoint)
@@ -422,7 +422,7 @@ var (
 	rootParts = []uint16{11, 12, 13, 14, 21, 22, 23, 31, 32, 33}
 )
 
-// nestedBridgeReports is ClientBridgeStructureTest.ts:726-776, one report
+// nestedBridgeReports is ClientBridgeStructureTest.ts:994-1044, one report
 // per endpoint, the endpoint first.
 func nestedBridgeReports(version uint32) []struct {
 	ep datatype.EndpointNumber

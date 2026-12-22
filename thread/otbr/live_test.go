@@ -16,7 +16,7 @@ import (
 )
 
 // liveDataset is the dataset of connectedhomeip's
-// TestThreadBorderRouterManagementCluster.cpp:303-308 at 6170af84
+// TestThreadBorderRouterManagementCluster.cpp:313-318 at 043d5633
 // (Channel 11, "OpenThread", PAN ID 0xc115).
 var liveDataset = []byte{
 	0x0e, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x0b, 0x35, 0x06,

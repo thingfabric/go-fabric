@@ -81,7 +81,7 @@ var ErrFabricMismatch = errors.New("commissioner: stored fabric does not match")
 // Fabric is our side of a fabric the commissioner commissions into:
 // [handshake.Fabric] (our operational identity, the root public key, the
 // verifier) and what the flow needs of matter.js Fabric
-// (packages/protocol/src/fabric/Fabric.ts:61-74 at db91886c): the fabric
+// (packages/protocol/src/fabric/Fabric.ts:61-74 at effbe2151): the fabric
 // id, the root node id (caseAdminSubject, ControllerCommissioningFlow.ts:1565),
 // the root vendor id (adminVendorId, :1564, Fabric.ts:259), the identity
 // protection key (:1563), the label (:1608, Fabric.ts:189) and the fabric
@@ -124,7 +124,7 @@ type Fabric struct {
 // 043d5633) and this module's device side. matter.js's Fabric.setLabel
 // counts the label's UTF-8 bytes against the same 32 since #4995
 // (packages/protocol/src/fabric/Fabric.ts:194, Fabric.MAX_LABEL_BYTES
-// :727 at db91886c): both count bytes. The module's choice (review II,
+// :727 at effbe2151): both count bytes. The module's choice (review II,
 // R2-P6-par-1854, decision 155).
 const MaxLabelLength = 32
 
@@ -203,7 +203,7 @@ func (f *Fabric) CurrentLabel() string {
 
 // SetLabel sets the fabric's label and saves the fabric record when it
 // changed — after matter.js Fabric.setLabel
-// (packages/protocol/src/fabric/Fabric.ts:193-204 at db91886c), which sets
+// (packages/protocol/src/fabric/Fabric.ts:193-204 at effbe2151), which sets
 // it (:202) before it persists (:203), and bounds the label at 32 UTF-8
 // bytes (:194-198, Fabric.MAX_LABEL_BYTES :727); here the bound is
 // [MaxLabelLength] bytes, the same, and a
@@ -337,7 +337,7 @@ func newFabric(ctx context.Context, c *ca.CA, cfg FabricConfig) (*Fabric, error)
 }
 
 // loadFabric rebuilds a fabric from its stored record — the load half of
-// matter.js FabricManager's construction (FabricManager.ts:85-89 at db91886c,
+// matter.js FabricManager's construction (FabricManager.ts:85-89 at effbe2151,
 // Fabric.create over each stored Fabric.Config), for the one fabric a
 // controller owns. A stored label over [MaxLabelLength] bytes is cut
 // (storedLabel), warned through cfg.Logger, and the record saved once
@@ -561,7 +561,7 @@ func buildFabric(c *ca.CA, cfg FabricConfig, ipk []byte, key *ecdsa.PrivateKey, 
 }
 
 // AddressOf is the peer address of nodeID on the fabric — matter.js
-// Fabric.addressOf (Fabric.ts:505-507).
+// Fabric.addressOf (Fabric.ts:514-516).
 func (f *Fabric) AddressOf(nodeID datatype.NodeID) exchange.PeerAddress {
 	return exchange.PeerAddress{FabricIndex: f.FabricIndex, NodeID: nodeID}
 }
@@ -587,7 +587,7 @@ const (
 )
 
 // Operational node id range — matter.js packages/types/src/datatype/
-// NodeId.ts:27-28 (OPERATIONAL_NODE_MIN, OPERATIONAL_NODE_MAX) at db91886c.
+// NodeId.ts:27-28 (OPERATIONAL_NODE_MIN, OPERATIONAL_NODE_MAX) at effbe2151.
 const (
 	operationalNodeMin datatype.NodeID = 0x0000_0000_0000_0001
 	operationalNodeMax datatype.NodeID = 0xFFFF_FFEF_FFFF_FFFF

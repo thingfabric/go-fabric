@@ -13,7 +13,7 @@ import (
 
 // TestParityMatterJS_ClusterBehaviorNullableStructDefault ports
 // matter.js packages/node/test/behavior/cluster/ClusterBehaviorTest.ts:323
-// at db91886c, "assigns null to a nullable struct attribute without a
+// at effbe2151, "assigns null to a nullable struct attribute without a
 // stated default" (#5058): a nullable struct attribute without a stated
 // default starts null, not as a struct of its members' defaults
 // (packages/model/src/logic/SelectDefaultValue.ts:145-152) —

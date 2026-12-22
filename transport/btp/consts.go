@@ -10,7 +10,7 @@ import (
 
 // The Matter BLE service and its characteristics. Mirrors matter.js
 // packages/protocol/src/ble/BleConsts.ts:12-30 (MatterBle.SERVICE_UUID_SHORT,
-// SERVICE_UUID, isServiceUuid, C1/C2/C3_CHARACTERISTIC_UUID) at db91886c.
+// SERVICE_UUID, isServiceUuid, C1/C2/C3_CHARACTERISTIC_UUID) at effbe2151.
 const (
 	// ServiceUUIDShort is the 16-bit form of the Matter BLE service UUID.
 	ServiceUUIDShort = "fff6"

@@ -41,7 +41,7 @@ func decodeByDefinition(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (
 		// A command without fields hands no payload on, whether its
 		// CommandFields arrived empty or absent (read as an empty
 		// structure, im.UnmarshalInvokeRequestTLV). Mirrors matter.js
-		// packages/types/src/tlv/TlvVoid.ts:20-22, :28-29 at db91886c (the
+		// packages/types/src/tlv/TlvVoid.ts:20-22, :28-29 at effbe2151 (the
 		// request schema of a command without fields, TlvNoArguments,
 		// decodes to nothing and validates only undefined).
 		return nil, true, nil
@@ -58,7 +58,7 @@ type fallback struct {
 
 // requestFallbacks are the mandatory request fields a controller in the
 // field omits, with the value each decodes as. Mirrors matter.js
-// packages/types/src/tlv/TlvObject.ts:236-249 at db91886c (a mandatory field's
+// packages/types/src/tlv/TlvObject.ts:236-249 at effbe2151 (a mandatory field's
 // fallback populates it when the payload omits it) and :398-404 (TlvField
 // takes the fallback "when devices omit" the field); matter.js declares
 // none for LevelControl, so the entries are the module's interop list

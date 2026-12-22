@@ -132,8 +132,8 @@ type StatusResponse struct {
 
 // UnmarshalStatusResponseTLV parses a StatusResponseMessage TLV
 // payload. Mirrors matter.js TlvStatusResponse decoding in
-// packages/protocol/src/interaction/InteractionMessenger.ts:260-273 at
-// db91886c (throwIfErrorStatusMessage), which reads the status of
+// packages/protocol/src/interaction/InteractionMessenger.ts:273-286 at
+// effbe2151 (throwIfErrorStatusMessage), which reads the status of
 // every inbound StatusResponse before deciding whether the exchange
 // goes on.
 func UnmarshalStatusResponseTLV(dec *tlv.Decoder) (StatusResponse, error) {
@@ -166,7 +166,7 @@ func UnmarshalStatusResponseTLV(dec *tlv.Decoder) (StatusResponse, error) {
 			// An unsigned integer, as the StatusIB's status
 			// ([statusIBField]): matter.js decodes the field as a
 			// TlvEnum, a TlvUInt32, which throws on another TLV type
-			// (packages/types/src/tlv/TlvNumber.ts:289, :124-131 at db91886c);
+			// (packages/types/src/tlv/TlvNumber.ts:289, :124-131 at effbe2151);
 			// a signed integer or a boolean used to read as Success
 			// (review II, R2-P6-wire-0503).
 			if el.IsContainer {

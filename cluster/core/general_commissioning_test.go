@@ -109,7 +109,7 @@ func TestGencomm_CumulativeBelowExpiryRefused(t *testing.T) {
 	t.Parallel()
 	// MaxCumulativeFailsafeSeconds < FailSafeExpiryLengthSeconds is a construction
 	// error, as chip static_asserts the pair
-	// (GeneralCommissioningCluster.cpp:186 at 6170af84); it used to be
+	// (GeneralCommissioningCluster.cpp:186 at 043d5633); it used to be
 	// raised silently. The defaults count: 1200 against the default
 	// cumulative 900 is refused too.
 	for _, cfg := range []core.GeneralCommissioningConfig{
@@ -280,8 +280,8 @@ func TestGencomm_ArmFailSafe_Arms(t *testing.T) {
 // TestGencomm_ArmFailSafe_AboveMax_ArmsToTheCumulativeLimit: an
 // ExpiryLengthSeconds above FailSafeExpiryLengthSeconds arms, as matter.js arms or
 // extends with the value as sent (GeneralCommissioningServer.ts:90-107 at
-// db91886c) and chip arms it as given (GeneralCommissioningCluster.cpp:439-441
-// at 6170af84); the cumulative limit's own timer ends the window
+// effbe2151) and chip arms it as given (GeneralCommissioningCluster.cpp:439-441
+// at 043d5633); the cumulative limit's own timer ends the window
 // (FailsafeTimer.ts:33-35, FailSafeContext.cpp:112-119). The server used to
 // answer ValueOutsideRange (W3-clusec-05).
 func TestGencomm_ArmFailSafe_AboveMax_ArmsToTheCumulativeLimit(t *testing.T) {
@@ -1006,7 +1006,7 @@ func TestArmOnPaseSession_DoesNotOverwriteExistingArm(t *testing.T) {
 // TestArmOnPaseSession_KeepsTheBreadcrumb is R2-P2-rr-dev-07: a new
 // PASE session arms the fail-safe with the current Breadcrumb, fresh or
 // not, as matter.js does (GeneralCommissioningServer.ts:66 `breadcrumb:
-// this.state.breadcrumb`, written back at :118-120, at db91886c) — a value
+// this.state.breadcrumb`, written back at :118-120, at effbe2151) — a value
 // written while the fail-safe was disarmed stays, and nothing moved that
 // a subscriber would miss.
 func TestArmOnPaseSession_KeepsTheBreadcrumb(t *testing.T) {
@@ -1349,7 +1349,7 @@ func TestGeneralCommissioningReportsAWrittenBreadcrumb(t *testing.T) {
 // TestGeneralCommissioningReportsTheBreadcrumbResetOnExpiry: the fail-safe
 // timer's expiry resets Breadcrumb to 0 and reports it — chip's
 // kFailSafeTimerExpired branch calls SetBreadCrumb(0)
-// (GeneralCommissioningCluster.cpp:145-146 at 6170af84), which notifies
+// (GeneralCommissioningCluster.cpp:145-146 at 043d5633), which notifies
 // when the value moved (:377-381). A Breadcrumb already 0 at expiry
 // reports nothing. No command of this cluster runs at expiry, so the
 // bridge's invoke comparison cannot report it; the notifier must.
@@ -1398,9 +1398,9 @@ func TestGeneralCommissioningReportsTheBreadcrumbResetOnExpiry(t *testing.T) {
 // R2-P1-core-02: a Breadcrumb that changes — written, or reset by the
 // fail-safe timer's expiry — advances the cluster's DataVersion, so a
 // DataVersionFilter of the version a controller holds does not hide it.
-// Mirrors matter.js Datasource.ts:1672-1673 at db91886c (`if (changes) {
+// Mirrors matter.js Datasource.ts:1672-1673 at effbe2151 (`if (changes) {
 // this.#internals.advanceVersion();`) and chip
-// DefaultServerCluster.cpp:100-102 at 6170af84 (NotifyAttributeChanged →
+// DefaultServerCluster.cpp:100-102 at 043d5633 (NotifyAttributeChanged →
 // IncreaseDataVersion). An unchanged write
 // keeps the version.
 func TestGeneralCommissioningBumpsDataVersionWithTheBreadcrumb(t *testing.T) {

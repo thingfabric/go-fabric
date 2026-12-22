@@ -4,7 +4,7 @@
 package im
 
 // A port of matter.js packages/protocol/test/protocol/interaction/AttributeDataEncoderTest.ts
-// at 862ad75f: the §8.9 field guarantees of the report encoder. The
+// at effbe2151: the §8.9 field guarantees of the report encoder. The
 // isUrgent case is TestEventReport_Marshal_DataIB_IsUrgentNotInDataPath;
 // the array chunking lives with the splitter in bridge.
 

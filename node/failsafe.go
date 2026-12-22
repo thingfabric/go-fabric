@@ -25,7 +25,7 @@ type failSafeParticipant interface {
 	// armed, and for which fabric ([core.GeneralCommissioning.FailSafeFabric])
 	// — so a command can require the window of its accessing fabric
 	// (connectedhomeip FailSafeContext::IsFailSafeArmed(accessingFabricIndex),
-	// src/app/FailSafeContext.h:76-79 at 6170af84).
+	// src/app/FailSafeContext.h:79-82 at 043d5633).
 	AttachFailSafe(failSafe func() (datatype.FabricIndex, bool), setBreadcrumb func(uint64))
 	OnFailSafeExpired(ctx context.Context)
 	OnCommissioningComplete(ctx context.Context)

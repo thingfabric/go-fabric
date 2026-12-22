@@ -27,7 +27,7 @@ import (
 // command-line controller, and chip-tool's argument conventions are its
 // reference (connectedhomeip at 043d5633,
 // examples/chip-tool/commands/clusters/ComplexArgument.h — typed values —
-// and CustomArgument.h — untyped values):
+// and chip-tool/commands/clusters/CustomArgument.h — untyped values):
 //
 //   - an unsigned integer, enum or bitmap is a JSON number, or a string in
 //     decimal or "0x" hex (ComplexArgument.h:60-90; an enum or bitmap is its

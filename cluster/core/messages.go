@@ -103,7 +103,7 @@ const messagesMax = 8
 // presented — is refused ALREADY_EXISTS (the module's status; neither
 // reference answers one here) and that message stays as it is:
 // chip's example looks the id up across fabrics and replaces it
-// (MessagesManager.cpp:73-87, FindCachedMessage(messageId)), so one
+// (MessagesManager.cpp:74-88, FindCachedMessage(messageId)), so one
 // fabric could take down another's presented message (review II,
 // R2-P6-sec-1201, decision 129).
 type Messages struct {
@@ -354,7 +354,7 @@ func messagesRequest[T any](fields any) (T, bool) {
 // present queues a message for the accessing fabric.
 func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req messagesdef.PresentMessagesRequestRequest) error {
 	if req.Responses != nil && !m.HasFeature(messagesdef.FeatureConfirmationResponse) {
-		// messages-server.cpp:359-363 at 6170af84.
+		// MessagesCluster.cpp:359-363 at 043d5633.
 		return spec.Errorf(contract.StatusInvalidCommand, "core: Messages: Responses without ConfirmationResponse")
 	}
 	req = req.Clone() // the queue keeps its own copy (decision 142)

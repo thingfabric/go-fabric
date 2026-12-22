@@ -7,7 +7,7 @@ package core
 // harness pin 6170af84: src/app/clusters/network-commissioning/
 // NetworkCommissioningCluster.cpp and src/platform/OpenThread/
 // GenericNetworkCommissioningThreadDriver.cpp (GTD). matter.js's server is
-// a generated stub (NetworkCommissioningServer.ts at 862ad75f).
+// a generated stub (NetworkCommissioningServer.ts at effbe2151).
 
 import (
 	"bytes"
@@ -321,7 +321,7 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	// ErrorValue and LastConnectErrorValue are 0, non-null, as chip's
 	// driver reports the failed attach with interface status 0 (owner
 	// decision 673; GTD :246-249 → NetworkCommissioningCluster.cpp
-	// :871-875 at 6170af84).
+	// :876-880 at 043d5633).
 	if r := resp.(netcommdef.ConnectNetworkResponse); r.NetworkingStatus != netcommdef.NetworkCommissioningStatusUnknownError || r.ErrorValue.Null || r.ErrorValue.Value != 0 {
 		t.Errorf("a failed attach = %+v, want UnknownError with ErrorValue 0", r)
 	}
@@ -378,7 +378,7 @@ func TestThreadNetworkCommissioningInterfaceEnabled(t *testing.T) {
 // commands need the fail-safe window of their accessing fabric, as
 // connectedhomeip's EnsureFailsafeIsArmed asks
 // IsFailSafeArmed(GetAccessingFabricIndex())
-// (NetworkCommissioningCluster.cpp:155-172, :380, :568, :609 at 6170af84;
+// (NetworkCommissioningCluster.cpp:155-172, :380, :568, :609 at 043d5633;
 // by_design BD-chip-FailSafeOfTheAccessingFabric). A window another fabric
 // armed is FAILSAFE_REQUIRED; the fabric-blind port answers for any.
 func TestThreadNetworkCommissioningFailSafeOfAnotherFabric(t *testing.T) {

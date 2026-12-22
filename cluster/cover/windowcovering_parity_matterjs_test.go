@@ -511,7 +511,7 @@ func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 	}
 	// Lift without position awareness accepts GoToLiftPercentage too: it is
 	// "LF & PA_LF, [LF]", optional there, and matter.js's server implements
-	// it for every axis (WindowCoveringServer.ts:576-596 at db91886c;
+	// it for every axis (WindowCoveringServer.ts:576-596 at effbe2151;
 	// W3-club1-04).
 	plain := mustServer(cover.New(cover.Config{Features: 1}))
 	if got, want := plain.MatterDescribe().AcceptedCommands, []datatype.CommandID{0x00, 0x01, 0x02, 0x05}; !slices.Equal(got, want) {
@@ -537,7 +537,7 @@ func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 // MotorDirectionReversed on a lift sets LiftMovementReversed; each
 // ConfigStatus move is reported. Mirrors matter.js
 // packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:162-200
-// and :289-292 (db91886c), the behaviour TC-WNCV-2.3 steps 1 and 3 check.
+// and :289-292 (effbe2151), the behaviour TC-WNCV-2.3 steps 1 and 3 check.
 func TestWindowCoveringMaintenanceMode(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

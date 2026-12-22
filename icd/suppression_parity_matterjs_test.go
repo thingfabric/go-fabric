@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/protocol/test/icd/IcdCheckInSuppressionTest.ts
-// at 862ad75f: a monitored subject covered by a subscription's node id or by
+// at effbe2151: a monitored subject covered by a subscription's node id or by
 // a CAT of a later version, and not covered otherwise. matter.js's
 // catSubjects are subject ids (NodeId.fromCaseAuthenticatedTag); Go carries
 // the session's CATs as the 32-bit tags themselves.

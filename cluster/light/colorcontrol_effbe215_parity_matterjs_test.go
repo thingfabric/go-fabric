@@ -359,7 +359,7 @@ func TestColorControlColorLoopOwnership(t *testing.T) {
 }
 
 // TestColorControlSceneRecallOrder ports cases of ColorControlScenesTest.ts
-// describe "ColorControl scene recall" (b5524e573).
+// describe "ColorControl scene recall" (effbe2151).
 func TestColorControlSceneRecallOrder(t *testing.T) {
 	ctx := context.Background()
 	t.Run("moves the saturation of a hue and saturation scene and switches to that mode", func(t *testing.T) {

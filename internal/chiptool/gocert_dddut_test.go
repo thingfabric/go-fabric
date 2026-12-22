@@ -88,7 +88,7 @@ func (d *dutRun) setup(th *goTH) error {
 
 // pair is the DUT's commission(target): with the registry's default
 // subscription, as matter.js's adapter commissions with autoSubscribe
-// (InProcessControllerAdapter.ts:3132-3143), and test devices' attestation
+// (InProcessControllerAdapter.ts:3117-3128), and test devices' attestation
 // accepted, as its judgeAttestation does without an attestation option
 // (:3186-3188).
 func (d *dutRun) pair(ctx context.Context, code string) (*client.Node, error) {
@@ -800,7 +800,7 @@ func caseDD314() goCertCase {
 			// Pair takes the code as one string and reads one without the MT:
 			// prefix as a manual code, its other characters dropped
 			// (controller.ParsePairingCode) — as matter.js's own commission
-			// does with a pairingCode string (CommissioningClient.ts:1468-1469,
+			// does with a pairingCode string (CommissioningClient.ts:1474-1475,
 			// ManualPairingCodeCodec.decode); its cert adapter hands the
 			// payload to the QR decoder instead, as the target names it a QR
 			// code (InProcessControllerAdapter.ts:1232-1241). Refused before

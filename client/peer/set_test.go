@@ -155,7 +155,7 @@ func TestServiceChangeUpdatesDiscoveryData(t *testing.T) {
 		}
 		// The replacement arrives later on the bubble's clock, as matter.js's
 		// test advances MockTime before it (DnssdNamesTest.ts:1203-1215 at
-		// db91886c): the old record's eviction changes the parameters only
+		// effbe2151): the old record's eviction changes the parameters only
 		// when a TXT record installed strictly after it remains
 		// (IpService.ts:240-247, Service.isSuperseded). Without the advance
 		// the step raced the first wait — when that wait found the record
@@ -339,7 +339,7 @@ func TestCloseSweepsSessionsAfterWorkers(t *testing.T) {
 }
 
 // TestNewestSessionActivityParityMatterJS ports two SessionManagerTest.ts
-// cases of matter.js's maybeSessionFor (db91886c), whose Go twin is
+// cases of matter.js's maybeSessionFor (effbe2151), whose Go twin is
 // Peer.NewestSession: "returns session with most recent activeTimestamp,
 // not timestamp" (:267-305 — a session's own sends move its timestamp,
 // only a message from the peer moves the active stamp the order sorts by)

@@ -4,7 +4,7 @@
 package attestation
 
 // A port of matter.js packages/protocol/test/certificate/CdSignersTest.ts
-// at db91886c on the CSA CD certificates connectedhomeip ships in
+// at effbe2151 on the CSA CD certificates connectedhomeip ships in
 // credentials/development/cd-certs at 6170af84 (matter.js copies them into
 // CsaCdCertificates.ts).
 
@@ -25,7 +25,7 @@ var csaSigningKeyCerts = []string{
 }
 
 // TestCdSignersCSAKeys: describe "CSA signing keys 001 to 005" (:16-28 at
-// db021da0).
+// effbe2151).
 func TestCdSignersCSAKeys(t *testing.T) {
 	t.Parallel()
 	for _, name := range csaSigningKeyCerts {
@@ -53,7 +53,7 @@ func TestCdSignersCSAKeys(t *testing.T) {
 }
 
 // TestCdSignersVerifyCertificate: describe "verifyCertificate" (:30-90 at
-// db021da0).
+// effbe2151).
 func TestCdSignersVerifyCertificate(t *testing.T) {
 	t.Parallel()
 	key001 := chipCDCert(t, "CSA_Matter_CD_Signing_Key_001")
@@ -111,7 +111,7 @@ func TestCdSignersVerifyCertificate(t *testing.T) {
 }
 
 // TestCdSignersKnown: "hands out a copy of a built-in key" and "recognizes
-// the Matter test CD signer" (:92-108 at db021da0).
+// the Matter test CD signer" (:92-108 at effbe2151).
 func TestCdSignersKnown(t *testing.T) {
 	t.Parallel()
 	skid001 := unhex(t, "FE343F959947763B61EE4539131338494FE67D8E")

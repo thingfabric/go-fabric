@@ -1761,9 +1761,9 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// The cases of GroupcastServerTest.ts:1914-2150 at db91886c on two
+	// The cases of GroupcastServerTest.ts:1955-2191 at effbe2151 on two
 	// fabrics, testing enabled for the first (twoFabricTestingNode,
-	// :1869-1895). A message no candidate key passed names no fabric and
+	// :1910-1936). A message no candidate key passed names no fabric and
 	// is reported on the fabric under test, with the result
 	// GroupMessageRejection.resultFor gives it, without its group id, from
 	// the address of the fabric that owns the group id
@@ -1936,7 +1936,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 	// The group's own address only when the group table holds endpoints
 	// for it — the address the node joined; a sender-only PerGroup group
 	// was never joined, so its message most likely arrived on the IANA
-	// address. Mirrors matter.js GroupcastServer.ts:514-519 at db91886c
+	// address. Mirrors matter.js GroupcastServer.ts:565-570 at effbe2151
 	// (#arrivalAddress, `!groups.endpoints.has(groupId)`).
 	t.Run("a sender-only group's message arrives on the IANA address", func(t *testing.T) {
 		t.Parallel()
@@ -1959,10 +1959,10 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 }
 
 // gcSealGroup is groupDatagram of matter.js packages/protocol/test/session/
-// group-datagrams.ts:37-89 at db91886c for fabric's key epochKey: a
+// group-datagrams.ts:37-89 at effbe2151 for fabric's key epochKey: a
 // privacy group message to groupID from source with counter, an initiator
 // payload header (exchange 0x1234, protocol 1, opcode 8) and no payload,
-// as GroupcastServerTest.ts:2073-2108 encodes it.
+// as GroupcastServerTest.ts:2114-2149 encodes it.
 func gcSealGroup(t *testing.T, f *gcFixture, fabric datatype.FabricIndex, epochKey []byte, groupID datatype.GroupID, counter datatype.MessageCounter, source uint64) []byte {
 	t.Helper()
 	rec, err := f.fs.GetFabric(context.Background(), fabric)

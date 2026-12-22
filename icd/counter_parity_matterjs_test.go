@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/protocol/test/icd/IcdCounterTest.ts at
-// 862ad75f: the boot bump, the change callback, the wrap at 2^32 and the
+// effbe2151: the boot bump, the change callback, the wrap at 2^32 and the
 // refused advance. matter.js's ImplementationError is ErrCounterAdvance; the
 // fractional and NaN advances of the refusal case are not representable in
 // the Go signature (an int64), so the case holds the two ends of the range.

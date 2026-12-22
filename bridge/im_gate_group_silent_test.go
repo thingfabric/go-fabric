@@ -23,9 +23,9 @@ import (
 // but it answered StatusResponse(InvalidAction), which neither reference
 // does: matter.js throws InvalidAction and sends a status only
 // `if (!isGroupSession)` (packages/protocol/src/interaction/
-// InteractionMessenger.ts:355-359, :459-461 at db91886c), chip returns
-// without one (src/app/InteractionModelEngine.cpp:1059-1066 at
-// 6170af84). The header here carries a session id the bridge holds keys
+// InteractionMessenger.ts:368-372, :472-474 at effbe2151), chip returns
+// without one (src/app/InteractionModelEngine.cpp:1085-1092 at
+// 043d5633). The header here carries a session id the bridge holds keys
 // for, so a reply — were one built — would reach the peer.
 func TestGroupSessionArmOfTheIMGateSendsNothing(t *testing.T) {
 	t.Parallel()

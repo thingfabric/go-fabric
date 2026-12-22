@@ -517,7 +517,7 @@ const switchClusterID = 0x003B
 
 // TestStructureEvents: an event is delivered before the structure events
 // unless matter.js's #emitEvent delays it to after them
-// (ClientStructure.ts:626-651, :637-646, :505-512 at db91886c): an
+// (ClientStructure.ts:626-651, :637-646, :505-512 at effbe2151): an
 // endpoint with data in the report or an unknown one delays it, and once
 // one event of the report is delayed every later one is too, so the
 // device's order is kept (:638-639) — event 3, of an installed endpoint
@@ -547,7 +547,7 @@ func TestStructureEvents(t *testing.T) {
 }
 
 // TestParityMatterJS_ClientEventNotificationDelayed ports
-// ClientEventNotificationTest.ts at db91886c (#5030): the two delay
+// ClientEventNotificationTest.ts at effbe2151 (#5030): the two delay
 // conditions #emitEvent gained (ClientStructure.ts:638-643).
 func TestParityMatterJS_ClientEventNotificationDelayed(t *testing.T) {
 	t.Parallel()

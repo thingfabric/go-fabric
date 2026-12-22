@@ -4,7 +4,7 @@
 package interaction_test
 
 // A port of matter.js packages/protocol/test/action/request/SubscribeTest.ts at
-// 862ad75f: the SubscribeRequest a client formulates — paths with
+// effbe2151: the SubscribeRequest a client formulates — paths with
 // wildcards, keepSubscriptions, the interval bounds and their range,
 // fabric filtering, data version and event filters.
 //

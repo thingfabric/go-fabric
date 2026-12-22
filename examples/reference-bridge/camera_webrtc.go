@@ -493,7 +493,7 @@ func camOfferSDP(local camLocal) string {
 //
 // The harness's peer connection drops an answer without ICE credentials
 // and a fingerprint (ValidateSdpFields, src/controller/webrtc/
-// WebRTCClient.cpp:72-82 at 6170af84), refuses one without an active media
+// WebRTCClient.cpp:72-82 at 043d5633), refuses one without an active media
 // section, and finds its tracks by mid.
 //
 // An offer without a media section is an error.
@@ -600,7 +600,7 @@ func (s camOffered) isData() bool { return strings.HasSuffix(s.proto, "/SCTP") }
 
 // chooseFormat is the answered format: H264 for video and opus for audio,
 // the codecs the camera-app answers with (GetPayloadType,
-// webrtc-provider-manager.cpp:502-517), else the first offered.
+// webrtc-provider-manager.cpp:578-593), else the first offered.
 func (s camOffered) chooseFormat() string {
 	codec := map[string]string{"video": "H264", "audio": "opus"}[s.kind]
 	for _, value := range s.values("rtpmap") {

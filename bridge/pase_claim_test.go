@@ -112,7 +112,7 @@ func TestPaseClaimRunsFromItsFirstRequest(t *testing.T) {
 // acknowledged, not processed — and the pairing goes on: matter.js throws
 // "Previous message ack is missing" before the message reaches the PASE
 // server (packages/protocol/src/protocol/MessageExchange.ts:534-538 at
-// db91886c; review II, phase 7, decision 277).
+// effbe2151; review II, phase 7, decision 277).
 func TestRepeatedPBKDFParamRequestEndsThePairing(t *testing.T) {
 	for _, acked := range []bool{true, false} {
 		t.Run(map[bool]string{true: "the response acknowledged", false: "the response unacknowledged"}[acked], func(t *testing.T) {

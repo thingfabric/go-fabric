@@ -261,9 +261,9 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// A removed endpoint ends no subscription: the paths that name it
 	// select nothing from then on, and the subscription's other paths go
 	// on being reported. Mirrors matter.js
-	// packages/node/src/node/integration/ProtocolService.ts:225-229 at
-	// db91886c (deleteEndpoint drops the endpoint from the protocol
-	// collections and nothing else; called at :323).
+	// packages/node/src/node/integration/ProtocolService.ts:230-234 at
+	// effbe2151 (deleteEndpoint drops the endpoint from the protocol
+	// collections and nothing else; called at :316).
 
 	// Notify active subscribers that Descriptor.PartsList has changed
 	// on the endpoints that list the parts that moved. Mirrors

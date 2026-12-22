@@ -64,7 +64,7 @@ func isPut(r *http.Request, path string) bool {
 // or the border router answered 5xx — may have written the dataset, so
 // the revert stays owed, as in chip, which saves the flag false before the
 // attach and leaves it on an error (GenericThreadBorderRouterDelegate.cpp
-// :131, :136-140 at 6170af84): only a 4xx proves nothing was written
+// :137, :142-146 at 043d5633): only a 4xx proves nothing was written
 // (review II, R4-fsm-4302).
 func TestActivationOfUnknownOutcomeKeepsTheRevertOwed(t *testing.T) {
 	t.Parallel()

@@ -89,8 +89,8 @@ var (
 	// ErrNoSharedTrustRoots is returned when a Sigma1's DestinationID
 	// addresses no fabric this node holds. The transport answers it with
 	// StatusReport(SecureChannel, NoSharedTrustRoots) before any key
-	// material is generated — mirrors matter.js CaseServer.ts:88-90 and
-	// :239 (FabricNotFoundError thrown ahead of createKeyPair).
+	// material is generated — mirrors matter.js CaseServer.ts:90-92 and
+	// :249 (FabricNotFoundError thrown ahead of createKeyPair).
 	ErrNoSharedTrustRoots = errors.New("sigma: no shared trust roots for the addressed fabric")
 	// ErrSigma3Retransmitted is [Responder.ProcessSigma3]'s answer to the
 	// bytes of the Sigma3 that finished the handshake, received again: the
@@ -186,7 +186,7 @@ type PeerIdentity struct {
 // error of Verify, never a partial identity. matter.js reads the public
 // key, fabric id, node id and CATs from one Noc.fromTlv decode, so it has
 // no path that proceeds without the CATs when that decode fails
-// (packages/protocol/src/session/case/CaseServer.ts:298-301).
+// (packages/protocol/src/session/case/CaseServer.ts:308-311).
 // A wrapper around a PeerVerifier — logging, metrics, a cache — keeps the
 // whole identity by delegating the one method.
 //
@@ -228,7 +228,7 @@ type IdentityResolver interface {
 // used on the Sigma2_Resume path. A resuming Sigma1 carries no
 // DestinationID worth trusting for identity selection — the fabric is
 // authoritative from the stored [ResumptionRecord] instead (matter.js
-// CaseServer.ts:155 destructures `fabric` from the record). Resolvers
+// CaseServer.ts:162 destructures `fabric` from the record). Resolvers
 // that manage multiple fabric identities should implement this so the
 // resumed session is registered under the record's fabric; without it
 // (no resolver, or one that only implements [IdentityResolver]) the
@@ -553,12 +553,12 @@ func marshalTBE2(p TBE2Plaintext) []byte {
 // optional one: a TBE2 that lacks one or carries one of another type or
 // length is refused here, before the initiator keeps a resumption id the
 // store would refuse later (R2-P6-wire-0102). Mirrors matter.js
-// packages/protocol/src/session/case/CaseMessages.ts:78-83 at db91886c,
+// packages/protocol/src/session/case/CaseMessages.ts:78-83 at effbe2151,
 // decoded with validation (CaseClient.ts:273): another
 // TLV type is refused (packages/types/src/tlv/TlvString.ts:67), a missing
 // mandatory member (TlvObject.ts:257-261), a wrong length
 // (TlvString.ts:92-100). connectedhomeip makes the same refusals
-// (src/protocols/secure_channel/CASESession.cpp:1648-1689 at 6170af84).
+// (src/protocols/secure_channel/CASESession.cpp:1751-1792 at 043d5633).
 func unmarshalTBE2(b []byte) (TBE2Plaintext, error) {
 	var p TBE2Plaintext
 	var hasNOC, hasSignature, hasResumptionID bool
@@ -694,8 +694,8 @@ func marshalTBE3(p TBE3Plaintext) []byte {
 // (tag 1) and its transcript signature (tag 3, 64 bytes) are mandatory
 // octet strings, the ICAC (tag 2) an optional one; a TBE3 that lacks one
 // or carries one of another type or length is refused (R2-P6-wire-0102).
-// Mirrors matter.js CaseMessages.ts:87-91 at db91886c, decoded with
-// validation (CaseServer.ts:288) and refused as for TBE2; connectedhomeip the same (CASESession.cpp:2066-2096 at 6170af84).
+// Mirrors matter.js CaseMessages.ts:87-91 at effbe2151, decoded with
+// validation (CaseServer.ts:298) and refused as for TBE2; connectedhomeip the same (CASESession.cpp:2173-2203 at 043d5633).
 func unmarshalTBE3(b []byte) (TBE3Plaintext, error) {
 	var p TBE3Plaintext
 	var hasNOC, hasSignature bool

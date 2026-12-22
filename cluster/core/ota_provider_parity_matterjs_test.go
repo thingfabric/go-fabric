@@ -128,8 +128,8 @@ func (f *otaFixture) removeConsent(version uint32, all bool) {
 }
 
 // TestParityMatterJS_OTAProviderApplyTable ports the apply rows of
-// OtaTest.ts :1853-1945 (applyRewritten), :1647 and :4975 at db91886c:
-// the table of SoftwareUpdateManager.applyUpdate (:1897-1956).
+// OtaTest.ts :1864-1956 (applyRewritten), :1658 and :5227 at effbe2151:
+// the table of SoftwareUpdateManager.applyUpdate (:1908-1967).
 func TestParityMatterJS_OTAProviderApplyTable(t *testing.T) {
 	t.Parallel()
 	unknownToken := []byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08}
@@ -221,7 +221,7 @@ func TestParityMatterJS_OTAProviderApplyTable(t *testing.T) {
 }
 
 // TestParityMatterJS_OTAProviderApplyDelay ports the wire half of OtaTest.ts
-// :2007-2027 at db91886c: what a Proceed sends under the provider's apply
+// :2018-2038 at effbe2151: what a Proceed sends under the provider's apply
 // delay, set by OTAProviderConfig's ApplyDelay field. The
 // RebootResubscribeArmer half is SoftwareUpdateManager's (the register
 // names it).
@@ -380,7 +380,7 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 }
 
 // TestParityMatterJS_OTAProviderConsentWhileQuerying ports OtaTest.ts
-// :4733, :5547 and :6290 at db91886c: a query whose attempt ends while the
+// :4985, :5826 and :6699 at effbe2151: a query whose attempt ends while the
 // consent is asked for answers NotAvailable without a status of its own
 // (offerUpdate false, SoftwareUpdateManager.ts:1754-1761), and one whose
 // consent is granted reports Querying for its offer.
@@ -431,8 +431,8 @@ func TestParityMatterJS_OTAProviderConsentWhileQuerying(t *testing.T) {
 		}
 	})
 
-	// Delegation is off by default (SoftwareUpdateManager.ts:2171 at
-	// db91886c, mayDelegateConsentTo :638-647). Off, an image that needs a
+	// Delegation is off by default (SoftwareUpdateManager.ts:2187 at
+	// effbe2151, mayDelegateConsentTo :638-647). Off, an image that needs a
 	// consent is not delegated to a requestor that can consent: the
 	// provider asks its consent port, which without one declines —
 	// NotAvailable (OtaSoftwareUpdateProviderServer.ts:201-231, the default
@@ -456,8 +456,8 @@ func TestParityMatterJS_OTAProviderConsentWhileQuerying(t *testing.T) {
 }
 
 // TestParityMatterJS_OTAProviderUpdateApplied ports the attempt's half of
-// OtaTest.ts :1682 and :4357 at db91886c: NotifyUpdateApplied ends the
-// attempt of its token Done (#updateApplied :1970-1980), and one under an
+// OtaTest.ts :1693 and :4609 at effbe2151: NotifyUpdateApplied ends the
+// attempt of its token Done (#updateApplied :1981-1991), and one under an
 // unknown token ends none.
 func TestParityMatterJS_OTAProviderUpdateApplied(t *testing.T) {
 	t.Parallel()

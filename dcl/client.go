@@ -30,7 +30,7 @@ import (
 
 // The ledger's REST endpoints — matter.js DclConfig.production and
 // DclConfig.test (packages/protocol/src/dcl/DclConfig.ts:17-25 at
-// db91886c).
+// effbe2151).
 const (
 	ProductionURL = "https://on.dcl.csa-iot.org"
 	TestNetURL    = "https://on.test-net.dcl.csa-iot.org"

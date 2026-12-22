@@ -60,7 +60,7 @@ func (s *heldStub) MatterInvoke(context.Context, datatype.CommandID, any) (any, 
 // writable lists with a count constraint, Thermostat Presets and
 // Schedules, are the server's to judge: script/clustergen/relaxed.go) — as matter.js validates the value entering the behavior's state
 // (packages/node/src/behavior/state/managed/Datasource.ts:833-842 at
-// db91886c; the enum validator
+// effbe2151; the enum validator
 // packages/node/src/behavior/state/validation/ValueValidator.ts:162-185,
 // createEnumValidator). A hand-written server takes
 // the generated write form, read by the generated names (review finding #39).

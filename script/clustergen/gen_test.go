@@ -239,7 +239,7 @@ func TestLiterals(t *testing.T) {
 		}()
 	}
 	// A unit stated with the default is restated in the type's encoding
-	// units (EncodedValue.ts at 862ad75f).
+	// units (EncodedValue.ts at effbe2151).
 	for _, c := range []struct{ in, typ, want string }{
 		{`{"type":"celsius","value":26}`, "temperature", "float64(2600)"},
 		{`{"type":"celsius","value":25.5}`, "UnsignedTemperature", "float64(255)"},

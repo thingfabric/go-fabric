@@ -391,7 +391,7 @@ func TestGKMGroupKeyMapWriteRejectsTheWrongValueType(t *testing.T) {
 // ValidationError.ts:16-20); GroupKeyManagementServer.ts:291-357 has no
 // length check. chip answers the same
 // (src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:300-305,
-// :332-337, :371-376 at 6170af84). Storing a short key would leave the
+// :332-337, :371-376 at 043d5633). Storing a short key would leave the
 // bridge deriving group session keys from material the controller never
 // sent. Each subtest sets the accessing fabric, so the length check, not a
 // missing fabric (UNSUPPORTED_ACCESS), is what refuses.

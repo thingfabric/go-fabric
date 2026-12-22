@@ -182,8 +182,8 @@ func TestSinkEchoInTheTimedOffTick(t *testing.T) {
 // TestSinkEchoInvalidatesScenes: a Sink that confirms the very change
 // through Set before it returns does not hide the change from the scene
 // invalidation — matter.js judges On and Off on this.state.onOff at
-// command start (packages/node/src/behaviors/on-off/OnOffServer.ts:98-100, :120-122 at
-// db91886c; W3-club2-01). A command that changes nothing still
+// command start (packages/node/src/behaviors/on-off/OnOffServer.ts:99-101, :121-123 at
+// effbe2151; W3-club2-01). A command that changes nothing still
 // invalidates nothing.
 func TestSinkEchoInvalidatesScenes(t *testing.T) {
 	t.Parallel()

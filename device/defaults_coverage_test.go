@@ -200,7 +200,7 @@ func TestWindowCoveringDefaultTakesTheDeclaration(t *testing.T) {
 		t.Fatalf("with transitions: %v", err)
 	}
 	// Lift alone is served, as matter.js serves it (WindowCoveringServer.ts:123-141
-	// at db91886c); AbsolutePosition is not.
+	// at effbe2151); AbsolutePosition is not.
 	b.opts.Features = 0x1
 	if _, err := selfHeldDefaults[wcdef.ClusterID](b); err != nil {
 		t.Errorf("Lift alone: %v", err)
@@ -411,7 +411,7 @@ func TestThermostatUIDefaultTakesItsSettingStore(t *testing.T) {
 // carries no position reads null on the position attributes of each
 // position-aware axis and on its target — matter.js's defaults for them
 // (window-covering-cluster.element.ts:47-48, :51-52, :59-64, :71-72,
-// :75-76 at db91886c) — until the host reports one.
+// :75-76 at effbe2151) — until the host reports one.
 func TestWindowCoveringDefaultUnknownPosition(t *testing.T) {
 	t.Parallel()
 	b := defaultBuild{

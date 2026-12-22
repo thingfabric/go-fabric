@@ -48,7 +48,7 @@ type GroupKeyManagement struct {
 	// never leave a mixture of both lists (matter.js holds the datasource
 	// across a write's change and the commit's comparison,
 	// packages/node/src/behavior/state/managed/Datasource.ts:1554-1559 and
-	// :1662-1673 at db91886c). Groupcast's binding changes take it too
+	// :1662-1673 at effbe2151). Groupcast's binding changes take it too
 	// (setGroupKeyMapping, removeGroupKeyMapping; review II,
 	// F-db021da0-42). It is taken before mu, never under it, and the store
 	// is called under it.
@@ -166,7 +166,7 @@ var errGroupKeyMgmtInvalidArg error = spec.Errorf(contract.StatusInvalidCommand,
 var errGroupKeyMgmtInvalidValue error = spec.Errorf(contract.StatusInvalidDataType, "core: GroupKeyManagement invalid value")
 
 // GroupKeyMgmtConfig drives [NewGroupKeyManagement]. Defaults mirror
-// matter.js GroupKeyManagementServer.ts:613-614 at db91886c
+// matter.js GroupKeyManagementServer.ts:788-789 at effbe2151
 // (maxGroupKeysPerFabric = 20, maxGroupsPerFabric = 22). Spec floors
 // per Matter §11.2.4 are maxGroupKeysPerFabric ≥ 3 and
 // maxGroupsPerFabric ≥ 4.
@@ -198,7 +198,7 @@ const (
 	staleRetryMax   = time.Minute
 )
 
-// matter.js defaults — see GroupKeyManagementServer.ts:613-614 at db91886c (the
+// matter.js defaults — see GroupKeyManagementServer.ts:788-789 at effbe2151 (the
 // server overrides the schema minimums: maxGroupKeysPerFabric = 20,
 // maxGroupsPerFabric = 22, "aligned with Groupcast quota=floor(44/2)").
 const (
@@ -401,7 +401,7 @@ func (g *GroupKeyManagement) MatterHeldFabrics() []datatype.FabricIndex {
 // be served, and every list append of its fabric, judged with the
 // fabric's whole list, would fail on it. matter.js holds a behavior's
 // stored state to the model as it initialises (packages/node/src/behavior/
-// internal/ServerBehaviorBacking.ts:65-68 at db91886c) and so never serves
+// internal/ServerBehaviorBacking.ts:64-67 at effbe2151) and so never serves
 // such an entry. The node removes a removed fabric's state at start the
 // same way (node/fabric_state.go, reconcileFabricState). Best-effort: a
 // store error is logged, and the entry stays for the next start.
@@ -844,7 +844,7 @@ type fabricLister interface {
 // the node facade's read through MatterRead — is a local actor's
 // and covers every fabric. Mirrors matter.js
 // packages/node/src/behavior/state/managed/values/ListManager.ts:608-618
-// at db91886c (createProxy filters a fabric-scoped list only for a remote
+// at effbe2151 (createProxy filters a fabric-scoped list only for a remote
 // actor). A fabric-filtered request from a session that has no fabric yet
 // (PASE before AddNOC, FabricIndex 0) covers no fabric at all: matter.js
 // ListManager's FabricFilteredListProxyHandler shows a fabric-filtered
@@ -890,10 +890,10 @@ func (g *GroupKeyManagement) readFabrics(ctx context.Context) ([]datatype.Fabric
 // session before AddNOC — is refused with UnsupportedAccess, as
 // [AccessControl] refuses its lists. A local write — MatterWrite without a
 // request context — has no accessing fabric and is refused the same way;
-// the entries' own FabricIndex is raw input and never a scope. Mirrors chip src/app/WriteHandler.cpp:805-811 at
-// 6170af84 (UNSUPPORTED_ACCESS for a fabric-scoped list without an accessing
+// the entries' own FabricIndex is raw input and never a scope. Mirrors chip src/app/WriteHandler.cpp:804-810 at
+// 043d5633 (UNSUPPORTED_ACCESS for a fabric-scoped list without an accessing
 // fabric, Core §8.7.3.2) and matter.js
-// packages/protocol/src/action/server/AccessControl.ts:358-365 at db91886c
+// packages/protocol/src/action/server/AccessControl.ts:358-365 at effbe2151
 // (authorizeWrite: "Permission denied: No accessing fabric",
 // Status.UnsupportedAccess).
 func (g *GroupKeyManagement) writeFabric(ctx context.Context) (datatype.FabricIndex, error) {
@@ -912,7 +912,7 @@ func (g *GroupKeyManagement) writeFabric(ctx context.Context) (datatype.FabricIn
 // It names the written attribute when it stored the
 // list — the fabric's bindings differed from the written ones. Bindings
 // equal to the held ones are not stored and leave the server's own
-// version (matter.js Datasource.ts:1672-1673, :1692-1708 at db91886c: an
+// version (matter.js Datasource.ts:1672-1673, :1692-1708 at effbe2151: an
 // equal value is no change); the read, the comparison and the store hold
 // writeMu. The written order counts: the same bindings in another order
 // are a change (sameGroupKeyMap).
@@ -942,7 +942,7 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 	// behaviour sees it (packages/protocol/src/action/server/
 	// AttributeWriteResponse.ts:477-483, overwriting via
 	// packages/types/src/tlv/TlvObject.ts:309-313), and
-	// GroupKeyManagementServer.ts:170-226 at db91886c #validateGroupKeyMap never
+	// GroupKeyManagementServer.ts:344-400 at effbe2151 #validateGroupKeyMap never
 	// compares an entry's fabricIndex with the session — so a controller
 	// that omits the field (decoded as 0) or echoes a stale value gets
 	// its write applied, not refused.
@@ -970,7 +970,7 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 		// FAILURE whatever the store's error carries (R2-P6-err-1027): chip
 		// returns a failed SetGroupKeyAt's error
 		// (src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:202-203, :223
-		// at 6170af84), and an error that is no IM status is FAILURE
+		// at 043d5633), and an error that is no IM status is FAILURE
 		// (src/protocols/interaction_model/StatusCode.cpp:41-63).
 		return nil, spec.Errorf(contract.StatusFailure, "core: GroupKeyMap write: %w", storeFailure(err))
 	}
@@ -1203,7 +1203,7 @@ func (g *GroupKeyManagement) MatterInvoke(ctx context.Context, cmdID datatype.Co
 		// A fabric-scoped operation without an accessing fabric is
 		// UNSUPPORTED_ACCESS, matter.js's AccessDeniedError
 		// (packages/protocol/src/interaction/FabricAccessControl.ts:59-63 at
-		// db91886c); the dispatcher's ACL gate refuses such a request
+		// effbe2151); the dispatcher's ACL gate refuses such a request
 		// before the server sees it (endpoint/dispatcher.go CheckACL), so
 		// this is the server's own answer on a direct call.
 		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "core: GroupKeyManagement command without active fabric")
@@ -1379,7 +1379,7 @@ func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datat
 		// chip answers ResourceExhausted for CHIP_ERROR_INVALID_LIST_LENGTH
 		// and otherwise the status of the provider's error, FAILURE for one
 		// that is no IM status (GroupKeyManagementCluster.cpp:466-483 at
-		// 6170af84; src/protocols/interaction_model/StatusCode.cpp:41-63);
+		// 043d5633; src/protocols/interaction_model/StatusCode.cpp:41-63);
 		// a host status in the store's error does not reach the wire
 		// (R2-P6-err-1027).
 		return nil, spec.Errorf(contract.StatusFailure, "core: KeySetWrite: %w", storeFailure(err))
@@ -1449,7 +1449,7 @@ func (g *GroupKeyManagement) handleKeySetRead(ctx context.Context, fabric dataty
 	if err != nil {
 		// A store failure answers FAILURE, not NotFound (R2-P6-err-1027).
 		// chip answers NotFound for every error of GetKeySet
-		// (GroupKeyManagementCluster.cpp:492-496 at 6170af84); matter.js
+		// (GroupKeyManagementCluster.cpp:492-496 at 043d5633); matter.js
 		// reads the key set from memory and answers NotFound only for one
 		// it does not hold
 		// (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:388-398
@@ -1480,7 +1480,7 @@ func (g *GroupKeyManagement) handleKeySetRemove(ctx context.Context, fabric data
 		return nil, fmt.Errorf("%w: KeySetRemoveRequest expected, got %T", errGroupKeyMgmtInvalidArg, fields)
 	}
 	// Mirrors matter.js packages/node/src/behaviors/group-key-management/
-	// GroupKeyManagementServer.ts:414-417 at db91886c — GroupKeySet 0 is the IPK
+	// GroupKeyManagementServer.ts:565-568 at effbe2151 — GroupKeySet 0 is the IPK
 	// (Identity Protection Key) that the bridge needs for CASE; the
 	// spec forbids deleting it via KeySetRemove. matter.js throws a
 	// StatusResponseError with InvalidCommand; we surface the same
@@ -1501,7 +1501,7 @@ func (g *GroupKeyManagement) handleKeySetRemove(ctx context.Context, fabric data
 	if err := g.store.RemoveGroupKeySet(ctx, fabric, req.GroupKeySetId); err != nil {
 		// chip answers NotFound for CHIP_ERROR_NOT_FOUND /
 		// CHIP_ERROR_KEY_NOT_FOUND and FAILURE for every other error of
-		// RemoveKeySet (GroupKeyManagementCluster.cpp:558-568 at 6170af84);
+		// RemoveKeySet (GroupKeyManagementCluster.cpp:558-568 at 043d5633);
 		// a host status in the store's error does not reach the wire
 		// (R2-P6-err-1027).
 		return nil, spec.Errorf(contract.StatusFailure, "core: KeySetRemove: %w", storeFailure(err))
@@ -1519,7 +1519,7 @@ func (g *GroupKeyManagement) handleKeySetReadAllIndices(ctx context.Context, fab
 	sets, err := g.store.ListGroupKeySets(ctx, fabric)
 	if err != nil {
 		// chip answers FAILURE when the key set iterator cannot be had
-		// (GroupKeyManagementCluster.cpp:578-582 at 6170af84).
+		// (GroupKeyManagementCluster.cpp:578-582 at 043d5633).
 		return nil, spec.Errorf(contract.StatusFailure, "core: KeySetReadAllIndices: %w", storeFailure(err))
 	}
 	// Key set 0 (the IPK) is always listed, first, whether or not the

@@ -15,7 +15,7 @@ import (
 // the schedule refreshes: "Leaves a late Sigma2 time to arrive and
 // tolerates a single lost transmission before the next refresh." Mirrors
 // matter.js packages/protocol/src/peer/InitialContactSchedule.ts:14-18 at
-// db91886c (TRANSMISSIONS_PER_REFRESH = 3).
+// effbe2151 (TRANSMISSIONS_PER_REFRESH = 3).
 const transmissionsPerRefresh = 3
 
 // contactOutcome is how the schedule continues after [contactAttempt.fail]

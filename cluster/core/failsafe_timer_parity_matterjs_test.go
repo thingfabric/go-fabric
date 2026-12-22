@@ -4,7 +4,7 @@
 package core_test
 
 // A port of matter.js packages/protocol/test/common/FailsafeTimerTest.ts at
-// 862ad75f: the fail-safe's expiry on a re-arm with 0, on the cumulative
+// effbe2151: the fail-safe's expiry on a re-arm with 0, on the cumulative
 // limit and its absence after completion.
 //
 // matter.js tests the FailsafeTimer class; the Go fail-safe lives in the

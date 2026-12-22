@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/AttributeWriteResponseTest.ts at
-// 862ad75f: attribute writes against a server node — concrete and wildcard,
+// effbe2151: attribute writes against a server node — concrete and wildcard,
 // the access check, read-only attributes, data versions, constraints and an
 // invalid wildcard.
 //

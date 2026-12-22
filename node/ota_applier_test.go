@@ -119,7 +119,7 @@ func (a *inPlaceOTAApplier) restartedWhenIdle(n *node.Node) {
 // fails node.New with ErrOTAApplierRequired, inside ErrInvalidConfig — the
 // module has no installing default, and matter.js has none either: its
 // applyUpdate throws until a product overrides it
-// (OtaSoftwareUpdateRequestorServer.ts:1293-1295).
+// (OtaSoftwareUpdateRequestorServer.ts:1337-1339).
 func TestOTAWithoutApplierFailsNew(t *testing.T) {
 	t.Parallel()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))

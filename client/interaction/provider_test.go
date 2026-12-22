@@ -191,8 +191,8 @@ func TestMaximumPeerResponseTimeCarriesLocalPad(t *testing.T) {
 // TestConfigNetworkIsTheExchangeDefault: [interaction.Config].Network is
 // the network of an exchange whose request names none, on the direct path
 // as on the batched one, and a request's own network wins — matter.js
-// `request.network ?? this.#network` (ClientInteraction.ts:1274 at
-// db91886c).
+// `request.network ?? this.#network` (ClientInteraction.ts:1275 at
+// effbe2151).
 func TestConfigNetworkIsTheExchangeDefault(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

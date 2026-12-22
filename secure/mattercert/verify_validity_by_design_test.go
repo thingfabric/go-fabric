@@ -22,7 +22,7 @@ import (
 // notBefore in the future is a warning whose throw is commented out, and
 // notAfter is compared with nothing
 // (packages/protocol/src/certificate/kinds/OperationalBase.ts:99-106 at
-// db91886c). TestVerify_Expired, …_ICAC_Expired and
+// effbe2151). TestVerify_Expired, …_ICAC_Expired and
 // TestCheckValidity_NotYetValid hold three of the four cases one by one;
 // this test holds all four against one reference instant.
 func TestCertValidityNotEnforced(t *testing.T) {

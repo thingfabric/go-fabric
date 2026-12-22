@@ -19,7 +19,7 @@ import (
 // a wildcard-endpoint invoke's expansion (invokeGate.wildcardTarget, the
 // gate of matter.js #wildcardTargetOf,
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:367-398 at
-// db91886c, the fabric check :388). Each case runs or skips a command on
+// effbe2151, the fabric check :388). Each case runs or skips a command on
 // endpoints 2 and 3 of a dispatcher that grants every ACL check it is
 // asked, so only the gate decides:
 //

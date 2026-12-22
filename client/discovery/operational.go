@@ -15,7 +15,7 @@ import (
 
 // OperationalQName is the DNS-SD name of a node's operational instance,
 // `<CFID>-<NODEID>._matter._tcp.local`, both ids as 16 upper-case hex
-// digits, without the trailing dot. Mirrors matter.js db91886c
+// digits, without the trailing dot. Mirrors matter.js effbe2151
 // packages/protocol/src/mdns/MdnsConsts.ts:36-37
 // (getOperationalDeviceQname); it is [mdns.OperationalInstanceQName]
 // without the root dot.
@@ -38,7 +38,7 @@ func (n *Names) Service(compressedFabricID [8]byte, nodeID datatype.NodeID) *Ser
 // following the SRV targets as they change. It returns ctx's error when
 // ctx ends first and [ErrClosed] when the cache closes. Mirrors matter.js
 // packages/general/src/net/dns-sd/IpServiceResolution.ts:26-134 at
-// db91886c.
+// effbe2151.
 func (s *Service) Resolve(ctx context.Context) ([]Address, error) {
 	addrs, _, err := s.resolve(ctx, false)
 	return addrs, err
@@ -137,7 +137,7 @@ func (n *Names) ResolveOperational(ctx context.Context, compressedFabricID [8]by
 // address that arrives ends the resolution as before. Ahead of matter.js,
 // which starts a discovery for every SRV target without addresses
 // (packages/general/src/net/dns-sd/IpServiceResolution.ts:54-62 at
-// db91886c); the rule is this module's (review II, U3-ctl-lan-1).
+// effbe2151); the rule is this module's (review II, U3-ctl-lan-1).
 const maxHostDiscoveries = 4
 
 // hasAddress reports whether nm holds an A or AAAA record.

@@ -78,7 +78,7 @@ func cmdOTAServe(e *env, args []string) error {
 		return fmt.Errorf("%s: %w", imagePath, err)
 	}
 	// The update manager offers an image by its header (matter.js's OTA
-	// store keys it so, DclOtaUpdateService.ts:555-557 at db91886c).
+	// store keys it so, DclOtaUpdateService.ts:555-557 at effbe2151).
 	if (version != 0 && version != uint(h.SoftwareVersion)) || (vendor != 0 && vendor != uint(h.VendorID)) || (product != 0 && product != uint(h.ProductID)) {
 		return fmt.Errorf("--version, --vendor and --product must match the image header (%d, %04X, %04X)", h.SoftwareVersion, h.VendorID, h.ProductID)
 	}

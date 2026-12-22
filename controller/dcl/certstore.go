@@ -27,7 +27,7 @@ import (
 
 // DefaultUpdateInterval is how often the trust store refreshes — matter.js
 // DclCertificateService's updateInterval default, Days.one
-// (DclCertificateService.ts:345-351).
+// (DclCertificateService.ts:353-359).
 const DefaultUpdateInterval = 24 * time.Hour
 
 // CertificateOptions configures a [CertificateStore] — the subset of
@@ -150,7 +150,7 @@ type CertificateStore struct {
 
 	// verifyCDSigner is attestation.VerifyCDSignerCertificate; a test
 	// stands in a CSA-issued signer the CSA CD root cannot sign here, as
-	// matter.js's DclCertificateServiceTest.ts:1758-1777 at db91886c stands
+	// matter.js's DclCertificateServiceTest.ts:1758-1777 at effbe2151 stands
 	// in the crypto.
 	verifyCDSigner func(der, skid []byte) (*ecdsa.PublicKey, error)
 
@@ -331,7 +331,7 @@ func (s *CertificateStore) lookup(skid string) (storedCertificate, bool) {
 // PAA implements attestation.PAAStore: the certificate whose key
 // identifier is skid, test certificates considered — the validator's
 // getCertificate and getCertificateAsDer with considerTestCertificates
-// (DeviceAttestationValidator.ts:235, :269), the self-heal of
+// (DeviceAttestationValidator.ts:370, :269), the self-heal of
 // [CertificateStore.CertificateDER] included.
 func (s *CertificateStore) PAA(ctx context.Context, skid []byte) (attestation.PAA, bool) {
 	id := hexUpper(skid)
@@ -368,12 +368,12 @@ func (s *CertificateStore) attestationContext(ctx context.Context) (context.Cont
 var considerAll = true
 
 // ErrCertificateNotFound is matter.js's MatterDclError "Certificate not
-// found" (DclCertificateService.ts:612-618 at db91886c): no certificate
+// found" (DclCertificateService.ts:612-618 at effbe2151): no certificate
 // with that key identifier, or one the trust policy filters out.
 var ErrCertificateNotFound = errors.New("dcl: certificate not found")
 
 // GetCertificateOptions is DclCertificateService.GetCertificateOptions
-// (DclCertificateService.ts:2123-2129 at db91886c).
+// (DclCertificateService.ts:2123-2129 at effbe2151).
 type GetCertificateOptions struct {
 	// ConsiderTestCertificates also returns test PAAs; nil is
 	// [CertificateStore.AcceptsTestCertificates].
@@ -381,7 +381,7 @@ type GetCertificateOptions struct {
 }
 
 // considers is #isRelevant's considerTestCertificates — mirrors matter.js
-// packages/protocol/src/dcl/DclCertificateService.ts:387-394.
+// packages/protocol/src/dcl/DclCertificateService.ts:395-402.
 func (s *CertificateStore) considers(o GetCertificateOptions) bool {
 	if o.ConsiderTestCertificates != nil {
 		return *o.ConsiderTestCertificates
@@ -392,7 +392,7 @@ func (s *CertificateStore) considers(o GetCertificateOptions) bool {
 // Certificate is a stored certificate's metadata by subject key
 // identifier — hex, colons allowed, any case — unless the trust policy
 // filters it out. Mirrors matter.js packages/protocol/src/dcl/
-// DclCertificateService.ts:400-407 (getCertificate) with :375-380
+// DclCertificateService.ts:408-415 (getCertificate) with :383-388
 // (#normalizeSubjectKeyId).
 func (s *CertificateStore) Certificate(skid string, o GetCertificateOptions) (CertificateMetadata, bool) {
 	e, ok := s.lookup(normalizeKeyID(skid))
@@ -417,7 +417,7 @@ func (s *CertificateStore) storedDER(id string, o GetCertificateOptions) (stored
 
 // CertificatePEM is the certificate as PEM text, [ErrCertificateNotFound]
 // when the store holds none the trust policy lets through. Mirrors
-// matter.js packages/protocol/src/dcl/DclCertificateService.ts:433-436
+// matter.js packages/protocol/src/dcl/DclCertificateService.ts:441-444
 // (getCertificateAsPem).
 func (s *CertificateStore) CertificatePEM(skid string, o GetCertificateOptions) (string, error) {
 	e, err := s.storedDER(normalizeKeyID(skid), o)
@@ -457,7 +457,7 @@ func (s *CertificateStore) CertificateDER(ctx context.Context, skid string, o Ge
 }
 
 // GetOrFetchCertificateOptions is getOrFetchCertificate's options
-// (DclCertificateService.ts:757 at db91886c).
+// (DclCertificateService.ts:757 at effbe2151).
 type GetOrFetchCertificateOptions struct {
 	GetCertificateOptions
 	// IsProduction asks the production ledger, false the test ledger; nil
@@ -536,9 +536,9 @@ func pemEncode(der []byte) string {
 	return "-----BEGIN CERTIFICATE-----\n" + strings.Join(lines, "\n") + "\n-----END CERTIFICATE-----"
 }
 
-// tryRefetchRootCertificate is #tryRefetchRootCertificate (:523-555):
+// tryRefetchRootCertificate is #tryRefetchRootCertificate (:531-563):
 // best effort, never an error; the re-fetched entry is filtered as the
-// lookup was (:556-559 at 862ad75f).
+// lookup was (:564-567 at effbe2151).
 func (s *CertificateStore) tryRefetchRootCertificate(ctx context.Context, id string, isProduction, considerTest bool) ([]byte, bool) {
 	if s.offline() {
 		return nil, false
@@ -593,7 +593,7 @@ func (s *CertificateStore) clientFor(isProduction bool) *dcl.Client {
 }
 
 // CDSigner implements attestation.PAAStore — lookupCdSigner
-// (dcl/DclCertificateService.ts:901-970 at db91886c): a key identifier of
+// (dcl/DclCertificateService.ts:901-970 at effbe2151): a key identifier of
 // 20 bytes, then a built-in CSA signing key (the Matter test CD signer is
 // left to the validator, which applies its test policy), then a stored
 // CD signer certificate that attestation.VerifyCDSignerCertificate
@@ -644,7 +644,7 @@ func (s *CertificateStore) CDSigner(ctx context.Context, skid []byte) (*ecdsa.Pu
 			continue
 		}
 		// A stored CD signer that failed verification is replaced; a PAA
-		// under the same key identifier stays (:962-966 at db91886c).
+		// under the same key identifier stays (:962-966 at effbe2151).
 		if !stored || e.kind() == KindCDSigner {
 			// The store write outlives the lookup's cancel: it is bounded
 			// by the Store, and a verified signer is worth keeping.
@@ -656,11 +656,11 @@ func (s *CertificateStore) CDSigner(ctx context.Context, skid []byte) (*ecdsa.Pu
 }
 
 // cdSignerKeyIDLength is CertificationDeclaration.SIGNER_SUBJECT_KEY_ID_LENGTH
-// (kinds/CertificationDeclaration.ts:261-266 at db91886c).
+// (kinds/CertificationDeclaration.ts:261-266 at effbe2151).
 const cdSignerKeyIDLength = 20
 
 // putCDSigner is #putCertificate for a verified CD signer
-// (dcl/DclCertificateService.ts:862-884 at db91886c): stored as a
+// (dcl/DclCertificateService.ts:862-884 at effbe2151): stored as a
 // production CD signer, replacing what is stored under its key identifier.
 func (s *CertificateStore) putCDSigner(ctx context.Context, id string, der []byte) {
 	c, err := parseTrustStoreCertificate(der, KindCDSigner)
@@ -676,7 +676,7 @@ func (s *CertificateStore) putCDSigner(ctx context.Context, id string, der []byt
 }
 
 // AddCertificate puts a PAA or CD signer into the trust store — matter.js
-// addCertificate (dcl/DclCertificateService.ts:822-859 at db91886c). It
+// addCertificate (dcl/DclCertificateService.ts:822-859 at effbe2151). It
 // reports false when a certificate with the same key identifier is stored
 // already (the store is then unchanged). A CD signer is the Matter test CD
 // signer's certificate or one attestation.VerifyCDSignerCertificate
@@ -710,7 +710,7 @@ func (s *CertificateStore) AddCertificate(ctx context.Context, der []byte, kind 
 	return true, nil
 }
 
-// checkCDSigner is addCertificate's CD signer rule (:843-851 at db91886c).
+// checkCDSigner is addCertificate's CD signer rule (:843-851 at effbe2151).
 func (s *CertificateStore) checkCDSigner(c *trustCert, der []byte) error {
 	skid := c.X509.SubjectKeyId
 	if !attestation.IsTestCDSigner(skid) {
@@ -797,7 +797,7 @@ func (s *CertificateStore) saveIndex(ctx context.Context) {
 // ledger's — for a store written before this rule, once an update has
 // fetched the entry again (storedCertificate.ProductionLedger). matter.js
 // keeps the production flag and stores the new bytes under it
-// (DclCertificateService.ts:1449-1452, :1460 at db91886c); review II,
+// (DclCertificateService.ts:1449-1452, :1460 at effbe2151); review II,
 // R2-P6-sec-1902, the Ahead-of-matter.js row of the promotion and of this
 // rule. fromLedger says the bytes are the production ledger's answer
 // (storedCertificate.ProductionLedger).
@@ -911,7 +911,7 @@ const (
 // measured figure.
 const maxCertificatesPerRootAnswer = 16
 
-// fetchDclCertificates is #fetchDclCertificates (:1136-1153 at b25ed960).
+// fetchDclCertificates is #fetchDclCertificates (:1136-1153 at effbe2151).
 func (s *CertificateStore) fetchDclCertificates(ctx context.Context, isProduction, force bool) error {
 	client := s.clientFor(isProduction)
 	refs, err := client.RootCertificates(ctx)
@@ -933,7 +933,7 @@ func (s *CertificateStore) fetchDclCertificates(ctx context.Context, isProductio
 	return nil
 }
 
-// fetchAndStoreCertificate is #fetchAndStoreCertificate (:1171-1258 at b25ed960): one
+// fetchAndStoreCertificate is #fetchAndStoreCertificate (:1171-1258 at effbe2151): one
 // root's certificates, each stored under its own key identifier once its
 // DER parses as a PAA and carries the key identifier the ledger states —
 // at most maxCertificatesPerRootAnswer of them, ref's own first. It
@@ -945,13 +945,13 @@ func (s *CertificateStore) fetchAndStoreCertificate(ctx context.Context, client 
 		existing, ok := s.index[refID]
 		s.mu.Unlock()
 		// A stored test certificate the production ledger lists is upgraded
-		// (DclCertificateService.ts:1186-1192 at db91886c) by the production
+		// (DclCertificateService.ts:1186-1192 at effbe2151) by the production
 		// ledger's own record: it is fetched
 		// and stored below, its DER replacing the test source's, and the
 		// entry stays a test certificate when that fetch fails. matter.js
 		// sets the flag on the stored entry by key identifier alone and
 		// returns before the fetch (DclCertificateService.ts:1184-1188,
-		// :1199 at db91886c); this is ahead of it (review II,
+		// :1199 at effbe2151); this is ahead of it (review II,
 		// R2-P6-sec-1902).
 		// A production entry the production ledger did not answer the bytes
 		// of (one a store wrote before that rule) is fetched again too.

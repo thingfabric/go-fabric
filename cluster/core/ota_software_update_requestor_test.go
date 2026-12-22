@@ -1379,8 +1379,8 @@ func TestOTARequestor_DefaultProvidersWriteReportsAChange(t *testing.T) {
 
 // TestOTAUpdateApplied: the persisted record of an update in progress names
 // the version that now runs — #handlePreviousUpdateOnStart's condition for
-// VersionApplied (OtaSoftwareUpdateRequestorServer.ts:258, :280 at
-// db91886c); no record, another version or an unreadable record is not.
+// VersionApplied (OtaSoftwareUpdateRequestorServer.ts:267, :289 at
+// effbe2151); no record, another version or an unreadable record is not.
 func TestOTAUpdateApplied(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {

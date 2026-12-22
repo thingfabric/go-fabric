@@ -87,7 +87,7 @@ func TestScenesManagementServerParityMatterJS(t *testing.T) {
 // 16 bytes it may hold, between two runes, as matter.js's datasource cuts
 // a stored string over its byte limit
 // (packages/node/src/behavior/state/managed/Datasource.ts:124-163 at
-// db91886c, #4995).
+// effbe2151, #4995).
 func TestScenesRestoreCutsANameOverSixteenBytes(t *testing.T) {
 	t.Parallel()
 	data, err := json.Marshal([]core.SceneEntry{

@@ -440,7 +440,7 @@ func (r *forgetRecorder) ForgetCommissioned(addresses []string, identity *discov
 // the device by its identity — D and VP of its discovery data — and no
 // BLE address, the device having been reached over UDP; a failed
 // commissioning forgets nothing (ControllerCommissioner.ts:339-359,
-// :778-780 at db91886c).
+// :778-780 at effbe2151).
 func TestCommissionForgetsTheDevice(t *testing.T) {
 	t.Parallel()
 	_, addr := startNode(t, nil, "127.0.0.1:0")

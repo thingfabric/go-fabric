@@ -4,7 +4,7 @@
 package groups
 
 // A port of matter.js packages/protocol/test/groups/KeySetsTest.ts at
-// 862ad75f: a fabric's operational group key sets — lookup and replacement,
+// effbe2151: a fabric's operational group key sets — lookup and replacement,
 // their keys, the current key and the operational-key match.
 //
 // The Go KeySets is the keySets map of the Manager's fabricGroups, loaded

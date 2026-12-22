@@ -43,7 +43,7 @@ type commissioningGate struct {
 	// the window they were armed in — so the bridge closes the window at
 	// [paseMaxErrors], as matter.js counts a window's failedAttempts
 	// (packages/protocol/src/protocol/DeviceCommissioner.ts:181-199 at
-	// db91886c). Reset when a window opens (failedAttemptsWindow), when a
+	// effbe2151). Reset when a window opens (failedAttemptsWindow), when a
 	// new PASE acceptor is installed and when the cap fires. See
 	// [Bridge.recordFailedAttempt].
 	failedAttempts atomic.Int32

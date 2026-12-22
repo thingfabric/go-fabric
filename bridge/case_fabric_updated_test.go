@@ -19,8 +19,8 @@ import (
 // acknowledged and not answered, and no session is installed — while a
 // handshake on another fabric goes on. connectedhomeip aborts a pending
 // establishment on the updated fabric
-// (src/protocols/secure_channel/CASESession.h:149-153, CASESession.cpp:423-433
-// at 6170af84). Review II, R2-P6-sec-2412.
+// (src/protocols/secure_channel/CASESession.h:149-153, CASESession.cpp:454-464
+// at 043d5633). Review II, R2-P6-sec-2412.
 func TestFabricUpdateAbortsPendingHandshake(t *testing.T) {
 	t.Parallel()
 	t.Run("the updated fabric", func(t *testing.T) {

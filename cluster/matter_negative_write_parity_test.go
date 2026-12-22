@@ -296,7 +296,7 @@ func TestNegativeWriteParity(t *testing.T) {
 	cases := []negativeWriteCase{
 		{
 			// Mirrors matter.js packages/model/src/aspects/Constraint.ts:969-1096
-			// (evaluate) at db91886c: "max supportedSensitivityLevels - 1"
+			// (evaluate) at effbe2151: "max supportedSensitivityLevels - 1"
 			// is computed against the served SupportedSensitivityLevels (3)
 			// by the generated checks (W3-clugen-01), as chip's
 			// BooleanStateConfiguration .cpp:324 refuses it.
@@ -311,7 +311,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			wantStatus: contract.StatusConstraintError,
 		},
 		{
-			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:890
+			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1326
 			// #assertSetpointWithinLimits — rejects values above MaxHeatSetpointLimit.
 			name: "Thermostat/OccupiedHeatingSetpoint above maxHeat → ConstraintError",
 			build: func() interface {
@@ -324,7 +324,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			wantStatus: contract.StatusConstraintError,
 		},
 		{
-			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:890
+			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1326
 			// #assertSetpointWithinLimits — rejects values below MinHeatSetpointLimit.
 			name: "Thermostat/OccupiedHeatingSetpoint below minHeat → ConstraintError",
 			build: func() interface {
@@ -408,7 +408,7 @@ func TestNegativeWriteParity(t *testing.T) {
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:172-175
-			// (db91886c): #handleModeChanging refuses CalibrationMode without
+			// (effbe2151): #handleModeChanging refuses CalibrationMode without
 			// supportsCalibration (default false, :620).
 			name: "WindowCovering/Mode CalibrationMode without calibration → ConstraintError",
 			build: func() interface {
@@ -694,9 +694,9 @@ func TestNegativeInvokeParity(t *testing.T) {
 			wantStatus: contract.StatusInvalidCommand,
 		},
 		{
-			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:409-441
-			// (db91886c): setpointRaiseLower assigns the setpoints, which pass
-			// occupied*Setpoint$Changing (:1076-1083) where a host refuses.
+			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:406-438
+			// (effbe2151): setpointRaiseLower assigns the setpoints, which pass
+			// occupied*Setpoint$Changing (:1068-1075) where a host refuses.
 			name: "Thermostat/SetpointRaiseLower refused by the host Sink → Failure",
 			build: func() interface {
 				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
@@ -722,7 +722,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:289-292
-			// (db91886c): #assertMotionLockStatus answers Busy in MaintenanceMode.
+			// (effbe2151): #assertMotionLockStatus answers Busy in MaintenanceMode.
 			name: "WindowCovering/DownOrClose in MaintenanceMode → Busy",
 			build: func() interface {
 				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
@@ -739,7 +739,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:338
-			// (db91886c): a host's handleMovement that throws fails the command;
+			// (effbe2151): a host's handleMovement that throws fails the command;
 			// cover.Mover is its Go form, an error → Failure.
 			name: "WindowCovering/UpOrOpen refused by the host Mover → Failure",
 			build: func() interface {
@@ -957,7 +957,7 @@ func TestPositiveInvokeControl(t *testing.T) {
 }
 
 // TestEnumManufacturerRangeParity holds the manufacturer ranges the
-// snapshot carries as enum range members (matter.js db91886c:
+// snapshot carries as enum range members (matter.js effbe2151:
 // mode-base.element.ts ModeChangeStatus MfgCodes 128..191 and ModeTag
 // MfgTags 32768..49151, operational-state.element.ts OperationalStateEnum
 // ManufacturerStates and ErrorStateEnum ManufacturerError 128..191,

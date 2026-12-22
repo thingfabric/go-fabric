@@ -4,7 +4,7 @@
 package groups
 
 // A port of matter.js packages/protocol/test/groups/MessagingStateTest.ts at
-// 862ad75f: the reception state of group messages per source node and key.
+// effbe2151: the reception state of group messages per source node and key.
 //
 // matter.js MessagingState.receptionStateFor is the Manager's
 // receptionWindow in Go.

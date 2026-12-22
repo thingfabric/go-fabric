@@ -20,7 +20,7 @@ import (
 // R2-P6-conc-0306, the TCP half). matter.js delivers nothing on a closed
 // channel and evicts every session whose transport channel is the closed
 // one (TcpChannel.ts:196-198; ExchangeManager.ts:707-722, :724-740 at
-// db91886c).
+// effbe2151).
 //
 // The listener is the test's own, so the handler can be parked across the
 // close; behind the park run the bridge's own receive steps (routeFor,

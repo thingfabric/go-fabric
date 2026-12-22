@@ -198,7 +198,7 @@ type Node struct {
 	// goroutine, `On…Async` queues it on the node's callback goroutine, and
 	// both return the unsubscribe function — as matter.js's node events are
 	// Observables a handler attaches to with `on` and detaches from with
-	// `off` (packages/general/src/util/Observable.ts:55, :70 at db91886c).
+	// `off` (packages/general/src/util/Observable.ts:55, :70 at effbe2151).
 	// A callback's panic is contained and logged as observerPanic.
 	healthListeners    obs.Listeners[healthEvent]
 	otaStatusListeners obs.Listeners[otaProviderStatus]
@@ -267,7 +267,7 @@ type Node struct {
 	// were active.
 	reopenChecked func(armed bool, sessions int)
 	// commissioned is matter.js's CommissioningServer state.commissioned
-	// (CommissioningServer.ts:148-165 at db91886c): true from a start
+	// (CommissioningServer.ts:148-165 at effbe2151): true from a start
 	// with stored fabrics and from a committed CommissioningComplete, false
 	// once the last fabric of a commissioned node is removed. A fabric
 	// that only a fail-safe added leaves it false, so the fail-safe's
@@ -847,20 +847,20 @@ const (
 
 // rotatingDeviceID is the source of the commissionable record's RI. Follows
 // connectedhomeip: the unique id is 16 bytes or longer
-// (src/include/platform/CHIPDeviceConfig.h:380-384 at 6170af84); the
+// (src/include/platform/CHIPDeviceConfig.h:380-384 at 043d5633); the
 // lifetime counter advances once per start of a commissioning
-// advertisement (GenericConfigurationManagerImpl.ipp:462-468, called from
-// CommissioningWindowManager.cpp:502-507 StartAdvertisement), is persisted
+// advertisement (GenericConfigurationManagerImpl.ipp:470-476, called from
+// CommissioningWindowManager.cpp:545-550 StartAdvertisement), is persisted
 // on every advance (src/lib/support/LifetimePersistedCounter.h:92-99) and
 // enters the identifier as its low 16 bits
-// (GenericConfigurationManagerImpl.ipp:581). Unlike connectedhomeip's
+// (GenericConfigurationManagerImpl.ipp:589). Unlike connectedhomeip's
 // generic platform, which keeps a compile-time unique id in RAM
 // (GenericConfigurationManagerImpl.h:128-130), the unique id here is
 // random and persisted, so no two nodes share it and it survives a
 // restart. connectedhomeip starts its advertisement again after each
 // failed PASE attempt inside a window (CommissioningWindowManager.cpp:160-173,
 // :313) and advances the counter then too, where
-// CHIP_ENABLE_ADDITIONAL_DATA_ADVERTISING is set (:504); here the counter
+// CHIP_ENABLE_ADDITIONAL_DATA_ADVERTISING is set (:547); here the counter
 // advances once per advertised window (own, enhanced, basic) — this
 // module's rule, the counter advanced and persisted before the window's
 // record is published, as connectedhomeip advances before it advertises.
@@ -988,7 +988,7 @@ func (n *Node) withdrawFabric(ctx context.Context, fabricIndex datatype.FabricIn
 // fabricLeaving is the cluster's OnFabricLeaving hook: the Leave event,
 // then the flush of the fabric's subscriptions, both while the store
 // still holds the fabric. Mirrors matter.js Fabric.leave
-// (packages/protocol/src/fabric/Fabric.ts:456-466 at db91886c, leave):
+// (packages/protocol/src/fabric/Fabric.ts:456-466 at effbe2151, leave):
 // the leaving event BasicInformationServer answers with Leave
 // (BasicInformationServer.ts:175, :186-188), then every session's
 // closeSubscriptions(true), then the delete. A fail-safe's revert
@@ -1032,7 +1032,7 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 		log.DropFabric(fabricIndex)
 	}
 	// The last fabric's removal resets the terms-and-conditions acceptance
-	// (GeneralCommissioningCluster.cpp:357-374 at 6170af84).
+	// (GeneralCommissioningCluster.cpp:357-374 at 043d5633).
 	if srv := n.root.GeneralCommissioning; srv != nil {
 		// A fail-safe armed for the removed fabric expires with its
 		// rollback (review II, R2-P3-admin-06); one the rollback itself
@@ -1055,7 +1055,7 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 // only the fail-safe added — a first commissioning rolled back — does not
 // decommission the node: matter.js's #syncCommissioned sees no change
 // for it (commissioned was never set, CommissioningServer.ts:148-152 at
-// db91886c; a deletion is synced at once, :118-134) and starts no reset
+// effbe2151; a deletion is synced at once, :118-134) and starts no reset
 // (:136-140), so the window stays as the commissioning left it.
 func (n *Node) reopenIfDecommissionedWhenIdle(ctx context.Context) {
 	if !n.commissioned.Load() {
@@ -1162,7 +1162,7 @@ func (n *Node) goKeeper(fn func()) bool {
 // the sessions close by the command itself,
 // `await timedOp.associatedFabric.replaced(this.context.exchange)`
 // (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:373-374
-// at db91886c; review II, R2-P6-doc-2910).
+// at effbe2151; review II, R2-P6-doc-2910).
 func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	oldCompressed, oldNode, hadOld := n.caseIDs.announceIdentity(fabricIndex)
 	loadErr := n.caseIDs.load(ctx, n.st, fabricIndex)
@@ -1174,7 +1174,7 @@ func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricInd
 		// — the next update, a rollback or the next start.
 		// connectedhomeip deletes the fabric when the commit of its
 		// pending data fails in storage, on an update as well
-		// (FabricTable.cpp:2064-2070 at 6170af84); the stored fabric is
+		// (FabricTable.cpp:2064-2070 at 043d5633); the stored fabric is
 		// kept here, a failed read being one a later read may serve
 		// (judgement; fix-fxo-node Q3, Fable D3).
 		if c, nd, ok := n.caseIDs.forget(fabricIndex); ok {
@@ -1327,7 +1327,7 @@ func (n *Node) setAnnounced(fabricIndex datatype.FabricIndex, known bool) bool {
 // rollback: FabricTable::Init remembers the deleted index
 // (src/credentials/FabricTable.cpp:1129-1140) and Server::Init schedules
 // the fail-safe cleanup for it once everything is initialised
-// (src/app/server/Server.cpp:662-685 at 6170af84). Review II,
+// (src/app/server/Server.cpp:672-695 at 043d5633). Review II,
 // R2-P2-comm-03. A removed fabric whose index the table holds again — its
 // event outlived a refused acknowledgement and the index was handed out
 // anew — is acknowledged without running anything: the new fabric's add
@@ -1479,8 +1479,8 @@ func (n *Node) observedFabricUpdated(ctx context.Context, fabricIndex datatype.F
 // no operational record, no session), the host sees the fabric as the
 // store now holds it. matter.js reports these as an "updated" fabric, the
 // fabric's persist emitting its replaced event (FabricManager.ts:265-278 at
-// db91886c), which the node hands on as fabricsChanged
-// (CommissioningServer.ts:118-141 at db91886c).
+// effbe2151), which the node hands on as fabricsChanged
+// (CommissioningServer.ts:118-141 at effbe2151).
 func (n *Node) observedFabricChanged(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	n.notifyFabricUpdated(ctx, fabricIndex)
 }
@@ -1509,7 +1509,7 @@ func (n *Node) commissioningCompleted(ctx context.Context, fabricIndex datatype.
 // leaveRadioWhenCommissioned takes a node with a BLE radio off it once its
 // commissioning is committed — matter.js endUncommissionedMode on the
 // commissioned event (ServerNetworkRuntime.ts:294-308, wired at :386, at
-// db91886c), which a fabric added under a fail-safe raises only once the
+// effbe2151), which a fabric added under a fail-safe raises only once the
 // fail-safe ended in its commit (CommissioningServer.ts:118-127, :148-158).
 // matter.js hands the deletion of the advertiser and the transport to the
 // runtime (:300-307); here it runs on a goroutine of its own, so the
@@ -1556,7 +1556,7 @@ func (n *Node) notifyFabricUpdated(ctx context.Context, fabricIndex datatype.Fab
 // The node counts as started once Start completed. A Start that fails
 // leaves the node startable, as matter.js's Node.start does — it sets the
 // target state back to "offline" and rethrows (Node.ts:124-126 at
-// db91886c): the node is not started, a later Start runs the whole start
+// effbe2151): the node is not started, a later Start runs the whole start
 // path again, and what New opened (the store file of StorePath.Path) stays
 // open until Stop.
 // Every step that can fail — the DataModelTest check, the PartsList
@@ -1630,7 +1630,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	// The DataModelTest feature against the node's MaxPathsPerInvoke, before
 	// anything goes online. Mirrors matter.js
 	// packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts
-	// #online (:414-415) → #assertDataModelTest (:186-204 at db91886c):
+	// #online (:414-415) → #assertDataModelTest (:186-204 at effbe2151):
 	// without the feature a MaxPathsPerInvoke above one fails the node's
 	// start, with it a limit of one is logged.
 	if err := n.checkDataModelTest(); err != nil {
@@ -1744,8 +1744,8 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	}
 	// The server is ready: without a time the root's TimeSynchronization
 	// asks the trusted time source, then the default NTP server
-	// (OnPlatformEventFn, TimeSynchronizationCluster.cpp:556-569 at
-	// 6170af84), for the node's lifetime.
+	// (OnPlatformEventFn, TimeSynchronizationCluster.cpp:558-571 at
+	// 043d5633), for the node's lifetime.
 	if ts := n.root.TimeSynchronization; ts != nil {
 		ts.Start(n.life) //nolint:contextcheck // the time client runs for the node's lifetime, not the call's
 	}
@@ -1766,7 +1766,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	// would invite a stranger onto a bridge its owners still administer.
 	// A store that cannot list its fabrics fails closed the same way.
 	// With Commissioning.WindowOnDemand the host opens it
-	// (CommissioningServer.ts:266-273 at db91886c, `enabled: false`).
+	// (CommissioningServer.ts:266-273 at effbe2151, `enabled: false`).
 	switch {
 	case err != nil:
 	case stored == 0 && n.window.onDemand:
@@ -1924,7 +1924,7 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	// OnFabricRemoved before Stop returns, instead of at the next start
 	// on this store — or never, when none follows. Mirrors matter.js
 	// packages/protocol/src/protocol/DeviceCommissioner.ts:361-374 at
-	// db91886c (close closes the fail-safe context), which the node's stop
+	// effbe2151 (close closes the fail-safe context), which the node's stop
 	// reaches (packages/node/src/behavior/system/network/
 	// ServerNetworkRuntime.ts:446, `await env.close(DeviceCommissioner)`),
 	// and packages/protocol/src/common/FailsafeContext.ts:198-207 (a close

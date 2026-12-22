@@ -18,7 +18,7 @@ import (
 // least recently active session is closed and its id reused, as matter.js
 // does (packages/protocol/src/session/SessionManager.ts:636-644,
 // findOldestInactiveSession :610-618, #leastRecentlyUsedSession :599-608
-// at db91886c); review II, R2-P3-admin-05.
+// at effbe2151); review II, R2-P3-admin-05.
 func TestAllocateIDAtAFullTableOfLiveSessionsClosesTheLeastRecentlyActive(t *testing.T) {
 	t.Parallel()
 	m := NewManager(newMinimalFakeStore())

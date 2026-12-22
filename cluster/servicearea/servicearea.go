@@ -327,7 +327,7 @@ func (s *Server) checkAreas(areas []sa.AreaStruct) error {
 		// requires (Application Cluster §1.17.5.4.2,
 		// ServiceAreaCluster.cpp:506-512 at
 		// 043d5633); matter.js judges null or not null only
-		// (ServiceAreaServer.ts:137-143 at db91886c; R2-P6-fsm-1593).
+		// (ServiceAreaServer.ts:137-143 at effbe2151; R2-P6-fsm-1593).
 		for _, a := range areas {
 			if !s.mapHeld(a.MapId.Value) {
 				return invalid("Area %d's MapID %d is not in the supported maps list", a.AreaId, a.MapId.Value)
@@ -454,8 +454,8 @@ func (s *Server) bump() { s.tracker().Bump() }
 // ([Server.SetEstimatedEndTime]): EstimatedEndTime is ordinary state in
 // matter.js, whose commit advances the version
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// db91886c), and the quiet emit adds an advance only for a dynamic
-// property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:263-266
+// effbe2151), and the quiet emit adds an advance only for a dynamic
+// property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:261-264
 // calls advanceVersionFor, Datasource.ts:845-854), which ServiceAreaServer
 // declares none of. ctx is the reported change's ([cluster.Quieter.Report]).
 func (s *Server) reported(ctx context.Context, attrIDs ...datatype.AttributeID) {
@@ -887,7 +887,7 @@ func (s *Server) report(ctx context.Context, changed []datatype.AttributeID) {
 // removed map (ServiceAreaCluster.cpp:970-995 at 043d5633), so no area
 // names a map that is gone (R2-P6-fsm-1593). matter.js removes the first
 // one only (removeSupportedMapsEntry, ServiceAreaServer.ts:276-289 at
-// db91886c).
+// effbe2151).
 //
 // ctx is the host's: the call enters it (internal/hostcall.Enter) — its
 // cancellation and deadline stripped, every module request value masked —
@@ -925,7 +925,7 @@ var _ sa.Host = (*Server)(nil)
 // EstimatedEndTime throttle's deferred report ([cluster.Quieter.Stop]), the
 // one timer the server runs, so it does not report after the bridge let
 // the server go. matter.js stops a behaviour's timers on dispose
-// (SwitchServer.ts:379-384 at db91886c is the pattern; W3-club2-02).
+// (SwitchServer.ts:379-384 at effbe2151 is the pattern; W3-club2-02).
 func (s *Server) MatterClose(ctx context.Context) error {
 	s.quiet.Stop()
 	return nil

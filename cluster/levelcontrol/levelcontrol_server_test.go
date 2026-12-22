@@ -1008,7 +1008,7 @@ func TestSurfaceLists(t *testing.T) {
 
 // TestReportsOnlyAChange holds the server to matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1692-1696 at
-// db91886c (#noteIfChanged notes no change for an equal value) and the
+// effbe2151 (#noteIfChanged notes no change for an equal value) and the
 // endpoint's DataVersion to :1672-1673 (a commit advances the version only
 // `if (changes)`): a command that changes no attribute leaves CurrentLevel
 // and reports nothing, one that changes it moves it and reports it once;

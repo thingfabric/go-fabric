@@ -27,7 +27,7 @@ import (
 // attribute the conformance does not allow is not served and answers
 // UNSUPPORTED_ATTRIBUTE.
 
-// bitConformanceCluster is state/validation/ValueValidatorTest.ts:136-162 bitmapCluster: a
+// bitConformanceCluster is state/validation/ValueValidatorTest.ts:228-254 bitmapCluster: a
 // map16 Modes whose bits are gated on the feature LT (Latching, bit 0)
 // by every conformance form the bitmap validator meets.
 func bitConformanceCluster(t *testing.T) *spec.Cluster {
@@ -278,12 +278,12 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 		_, err := ints.ValidateWrite(0, "nope", nil)
 		wantConstraint(t, err)
 	})
-	t.Run("still rejects an integer outside its wire type on a client peer write", func(t *testing.T) { // :622-624 at b25ed960
+	t.Run("still rejects an integer outside its wire type on a client peer write", func(t *testing.T) { // :622-624 at effbe2151
 		t.Parallel()
 		_, err := ints.ValidateWrite(0, uint64(0x1ff), nil)
 		wantConstraint(t, err)
 	})
-	t.Run("rejects a schema-constraint violation on a server write", func(t *testing.T) { // :627-629 at b25ed960
+	t.Run("rejects a schema-constraint violation on a server write", func(t *testing.T) { // :627-629 at effbe2151
 		t.Parallel()
 		_, err := ints.ValidateWrite(1, uint64(20), nil)
 		wantConstraint(t, err, `"0 to 10"`)

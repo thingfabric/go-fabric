@@ -4,10 +4,10 @@
 package core_test
 
 // The rules of the TimeSynchronization features beyond chip's unit tests,
-// read from TimeSynchronizationCluster.cpp at 6170af84: the four command
-// handlers' statuses and events (:1138-1275), the list rules
-// (:619-816), LocalTime (:874-1007), the fabric removal (:1020-1028), the
-// command lists (:1066-1107) and the stored state (:333-353).
+// read from TimeSynchronizationCluster.cpp at 043d5633: the four command
+// handlers' statuses and events (:1141-1278), the list rules
+// (:621-818), LocalTime (:877-1010), the fabric removal (:1023-1031), the
+// command lists (:1069-1110) and the stored state (:333-353).
 
 import (
 	"context"

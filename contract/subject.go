@@ -28,7 +28,7 @@ type GroupSubject struct {
 //
 // Its members are matter.js's RemoteActorSession
 // (packages/protocol/src/action/server/AccessControl.ts:162-201 at
-// db91886c: the fabric :173, the subject :179, fabricFiltered :184, timed
+// effbe2151: the fabric :173, the subject :179, fabricFiltered :184, timed
 // :189, largeMessage :200) and connectedhomeip's SubjectDescriptor
 // (src/access/SubjectDescriptor.h:30-49 at 043d5633: fabricIndex :33,
 // authMode :36, subject :41, cats :44); a group's subject is matter.js's

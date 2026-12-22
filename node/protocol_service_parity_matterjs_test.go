@@ -62,7 +62,7 @@ const (
 	tagFabricIndex         = 0xFE
 )
 
-// adminEntry is AcesWithoutFabric (ProtocolServiceTest.ts:105-110 at db91886c) for an
+// adminEntry is AcesWithoutFabric (ProtocolServiceTest.ts:105-110 at effbe2151) for an
 // Administer CASE entry with no subjects and no targets: the ACL a fabric
 // writes, its fabric index the device's.
 type adminEntry struct{}
@@ -120,7 +120,7 @@ func readWith(t *testing.T, p *fabrictest.Pair, noFabricFilter bool, path im.Con
 }
 
 // The synthetic TestCluster of the command-validation cases
-// (ProtocolServiceTest.ts:693-727 at db91886c): TestRequest (Enable, Value max 10)
+// (ProtocolServiceTest.ts:693-727 at effbe2151): TestRequest (Enable, Value max 10)
 // answered by TestResponse, whose Result is mandatory when
 // TestRequest.Enable.
 const testClusterID = 0xFFF1FC01
@@ -204,7 +204,7 @@ func testDevice(t *testing.T, handler func(req testRequest) testResponse) (p *fa
 	return p, ep
 }
 
-// testRequestFields is TlvTestRequest (ProtocolServiceTest.ts:693 at db91886c).
+// testRequestFields is TlvTestRequest (ProtocolServiceTest.ts:693 at effbe2151).
 type testRequestFields testRequest
 
 func (r testRequestFields) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
@@ -568,11 +568,11 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 		})
 
 		t.Run("tags manufacturer-specific attributes in a standard cluster with skipCustomElements", func(t *testing.T) {
-			// ProtocolServiceTest.ts:572-607 at db91886c: an attribute with an MEI prefix
+			// ProtocolServiceTest.ts:572-607 at effbe2151: an attribute with an MEI prefix
 			// in a standard-range cluster (0x1234) is skipped by
 			// skipCustomElements and not by skipGlobalAttributes — the
 			// per-attribute branch of im.ApplyWildcardPathFlags (matter.js
-			// ProtocolService.ts:491-493).
+			// ProtocolService.ts:484-486).
 			mei := im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x1234, Attribute: 0xFFF1_0001, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 			standard := mei
 			standard.Attribute = 0
@@ -591,10 +591,10 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 			}
 		})
 		t.Run("shares one state reference between local reads without a transaction", func(t *testing.T) {
-			t.Skip("ProtocolServiceTest.ts:609 at db91886c: the protocol state read with or without a transaction has no Go subject: a Go server answers each read from its own state, there is no transaction model")
+			t.Skip("ProtocolServiceTest.ts:609 at effbe2151: the protocol state read with or without a transaction has no Go subject: a Go server answers each read from its own state, there is no transaction model")
 		})
 		t.Run("requires a transaction to read cluster state for a remote subject", func(t *testing.T) {
-			t.Skip("ProtocolServiceTest.ts:630 at db91886c: the protocol state read with or without a transaction has no Go subject: a Go server answers each read from its own state, there is no transaction model")
+			t.Skip("ProtocolServiceTest.ts:630 at effbe2151: the protocol state read with or without a transaction has no Go subject: a Go server answers each read from its own state, there is no transaction model")
 		})
 
 		t.Run("all attribute TLV schemas can encode their values", func(t *testing.T) {
@@ -631,7 +631,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 		})
 
 		t.Run("rejects request with constraint violation", func(t *testing.T) {
-			// ProtocolServiceTest.ts:767-800 at db91886c: value 99 against "max 10" is
+			// ProtocolServiceTest.ts:767-800 at effbe2151: value 99 against "max 10" is
 			// answered CONSTRAINT_ERROR, not with a command response; the
 			// handler never runs.
 			var ran atomic.Bool

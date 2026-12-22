@@ -242,7 +242,7 @@ func TestClosureControlMoveToWithoutAPositionIsRefused(t *testing.T) {
 
 // TestClosureControlStopKeepsTheTarget pins that a stop changes MainState
 // only and keeps OverallTargetState, as connectedhomeip's HandleStop does
-// (ClosureControlCluster.cpp:531-551 at 6170af84; W3-club1-05); a
+// (ClosureControlCluster.cpp:536-556 at 043d5633; W3-club1-05); a
 // position on the way keeps it too, the target's own position clears it.
 func TestClosureControlStopKeepsTheTarget(t *testing.T) {
 	t.Parallel()

@@ -15,7 +15,7 @@ import (
 
 // A margin joins the base interval of every (re)transmission and is
 // amplified with it (matter.js MRP.ts retransmissionIntervalOf,
-// `baseInterval = … + additionalDelay`, at 862ad75f): the first
+// `baseInterval = … + additionalDelay`, at effbe2151): the first
 // retransmission waits (base + margin) × MARGIN × (1 + jitter), the later
 // ones grow from the same sum.
 func TestOutboundTrackerMarginJoinsTheBaseInterval(t *testing.T) {
@@ -54,7 +54,7 @@ func TestOutboundTrackerMarginJoinsTheBaseInterval(t *testing.T) {
 // budget on the MRP schedule, not on consecutive pump ticks. matter.js
 // counts the retransmission before it sends and, on a send error that is
 // not a closed session, still arms the next one with the computed
-// backoff (MessageExchange.ts:963-964, :1030-1036 at db91886c).
+// backoff (MessageExchange.ts:963-964, :1030-1036 at effbe2151).
 func TestOutboundTrackerFailedSendFollowsTheBackoffSchedule(t *testing.T) {
 	t.Parallel()
 	const base = 300 * time.Millisecond

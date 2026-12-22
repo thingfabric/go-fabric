@@ -4,7 +4,7 @@
 package im
 
 // A port of matter.js packages/protocol/test/events/NonvolatileEventStoreTest.ts
-// at 862ad75f: an event store that persists its events. The Go EventLog
+// at effbe2151: an event store that persists its events. The Go EventLog
 // persists only its numbering (the ceiling), so the cases about persisted
 // events stay missing; a case whose assertion is the numbering runs on
 // the log as VolatileEventStoreTest's port does (esStart).

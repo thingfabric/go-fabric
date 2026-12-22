@@ -274,7 +274,7 @@ func (m *Manager) cachedSender(key senderKey) (*Sender, error) {
 // closeSenders closes and drops the cached sessions of a removed fabric:
 // a closed [Sender] answers [ErrNoFabric]. Mirrors the sessions a fabric
 // holds (GroupSession registers with fabric.addSession,
-// GroupSession.ts:104-105) closing with it, and GroupSession.close
+// GroupSession.ts:147-148) closing with it, and GroupSession.close
 // leaving the manager (:432-435).
 func (m *Manager) closeSenders(fabricIndex datatype.FabricIndex) {
 	m.senderMu.Lock()
@@ -290,7 +290,7 @@ func (m *Manager) closeSenders(fabricIndex datatype.FabricIndex) {
 // nextExchangeID hands out the exchange id of a new initiated exchange: a
 // random start, then incremented, wrapping past 0xFFFF to 0. Mirrors
 // matter.js ExchangeCounter (packages/protocol/src/protocol/
-// ExchangeManager.ts:729-743) as initiateExchangeForSession uses it
+// ExchangeManager.ts:803-817) as initiateExchangeForSession uses it
 // (:145-146).
 func (m *Manager) nextExchangeID() (datatype.ExchangeID, error) {
 	m.senderMu.Lock()
@@ -310,7 +310,7 @@ func (m *Manager) nextExchangeID() (datatype.ExchangeID, error) {
 // group as the initiator of a new exchange. Mirrors matter.js
 // MessageExchange.#send on a group session (MessageExchange.ts:640-776)
 // with GroupSession.encode (GroupSession.ts:251-287) and
-// MessageCodec.encodePacket (MessageCodec.ts:440-445):
+// MessageCodec.encodePacket (MessageCodec.ts:451-456):
 //
 //   - MessageExchange.ts:719 the message counter is the next value of the
 //     node-global group data counter;

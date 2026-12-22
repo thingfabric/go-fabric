@@ -409,13 +409,13 @@ func datasetError(format string, args ...any) error {
 // parseDataset holds an AddNetwork dataset to chip's checks
 // (ThreadNetworkDirectoryCluster.cpp:231-245) through chip's dataset view
 // ([thread.DatasetView], src/lib/support/ThreadOperationalDataset.cpp:
-// 149-310): it frames as a dataset (IsValid, :151-164) and carries the
+// 149-310): it frames as a dataset (IsValid, :152-165) and carries the
 // sub-TLVs of an active dataset — its timestamp, Channel and Channel Mask,
 // PAN ID and Extended PAN ID, Network Name and Network Key, Mesh-Local
 // Prefix, PKSc and Security Policy — in the sizes chip's getters demand (:193-301), the first of
 // each type (Locate, :173-186). On top it refuses an empty Network Name,
 // which the ThreadNetworkStruct's constraint "1 to 16" could not serve
-// (chip's GetNetworkName checks the maximum only, :257-265).
+// (chip's GetNetworkName checks the maximum only, :273-281).
 func parseDataset(blob []byte) (directoryEntry, error) {
 	view, err := thread.NewDatasetView(blob)
 	if err != nil {

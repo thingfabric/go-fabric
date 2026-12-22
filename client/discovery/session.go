@@ -6,7 +6,7 @@ package discovery
 // The controller's discovery of commissionable devices as matter.js shapes
 // it: a cancelable search over every transport a request allows, in the
 // kinds of packages/node/src/behavior/system/controller/discovery/ at
-// db91886c — Discovery.ts (the engine, :38-486), InstanceDiscovery.ts
+// effbe2151 — Discovery.ts (the engine, :38-486), InstanceDiscovery.ts
 // (:18-46), ContinuousDiscovery.ts (:18-44), ParallelPaseDiscovery.ts
 // (:46-240, the race) with its two subclasses PaseDiscovery.ts (:28-71)
 // and CommissioningDiscovery.ts (:24-92), and DiscoveryError.ts (:13-30).

@@ -74,7 +74,7 @@ func (m *Manager) IPKKeys(ctx context.Context, fabricIndex datatype.FabricIndex)
 
 // CurrentIPK returns the operational key of key set 0 an initiator uses
 // for the CASE destination identifier: the second-newest of three, else
-// the only one (matter.js Fabric.currentDestinationIdFor, Fabric.ts:391-393,
+// the only one (matter.js Fabric.currentDestinationIdFor, Fabric.ts:395-397,
 // KeySets.ts:113-121). [ErrNoKey] when the fabric has no key set 0,
 // [ErrNoFabric] for an unknown fabric.
 func (m *Manager) CurrentIPK(ctx context.Context, fabricIndex datatype.FabricIndex) ([]byte, error) {

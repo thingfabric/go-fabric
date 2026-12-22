@@ -4,7 +4,7 @@
 package commissioner
 
 // A port of matter.js packages/protocol/test/peer/PeerConnectionErrorHandlerTest.ts
-// at 862ad75f: its "commissioning NoSharedTrustRoots handler" group, against
+// at effbe2151: its "commissioning NoSharedTrustRoots handler" group, against
 // the commissioner's CASE error handler (the other groups of the file are in
 // client/peer). A handler's (delay, true, nil) replaces the peer's default
 // delay — the full-flow half of two cases — as TestPeerConnectionErrorHandlerDelayContract

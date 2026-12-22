@@ -27,8 +27,8 @@ import (
 // call, so the subject is one state the session had — not a fabric read
 // before AddNOC adopted the session and a mode read after, nor a peer
 // read after it closed. connectedhomeip returns the whole descriptor from
-// one call on the session (src/transport/Session.h:242,
-// src/transport/SecureSession.cpp:158-186 at 6170af84); matter.js reads
+// one call on the session (src/transport/Session.h:260,
+// src/transport/SecureSession.cpp:158-186 at 043d5633); matter.js reads
 // the session's fabric and subject once, when it builds the interaction's
 // context (packages/node/src/behavior/context/server/RemoteActorContext.ts:84-85
 // at effbe2151).
@@ -83,7 +83,7 @@ func (b *Bridge) describedSubject(sessionID datatype.SessionID, fabricFiltered b
 		// or no peer node: nothing says it is CASE. matter.js refuses a
 		// node subject without a fabric (FabricAccessControl.ts:337-341
 		// at effbe2151), connectedhomeip leaves the descriptor at kNone
-		// (src/access/SubjectDescriptor.h:35-36 at 6170af84). A peer node
+		// (src/access/SubjectDescriptor.h:35-36 at 043d5633). A peer node
 		// id of 0 is matter.js's PASE branch (FabricAccessControl.ts:320-327),
 		// which the descriptor's auth mode answers here; refusing it on a
 		// session that is not PASE is this module's rule, stricter than

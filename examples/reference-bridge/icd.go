@@ -18,7 +18,7 @@ import (
 
 // --icd-lit (TESTING ONLY) makes the daemon a Long Idle Time ICD after
 // matter.js's lit-icd test app (support/chip-testing/src/IcdTestInstance.ts
-// at db91886c), for the ICD client certification cases the Go controller
+// at effbe2151), for the ICD client certification cases the Go controller
 // runs as the DUT (TC-ICDM-6.1, TC-ICDB-1.3): the root serves ICD
 // Management with CheckInProtocolSupport, UserActiveModeTrigger,
 // LongIdleTimeSupport and DynamicSitLitSupport (:52-57), the app's
@@ -39,7 +39,7 @@ const (
 	triggerICDDSLSWithdrawSIT           = mattercore.TriggerICDDSLSWithdrawSitMode
 )
 
-// The app's defaults (IcdTestInstance.ts:107-108): idle 3600 s, active
+// The app's defaults (IcdTestInstance.ts:92-93): idle 3600 s, active
 // 10000 ms; --icd-idle-mode-duration and --icd-active-mode-duration-ms
 // override them as the app's --icdIdleModeDuration and
 // --icdActiveModeDurationMs do (TC-ICDB-1.3 runs 5 s and 1000 ms).

@@ -226,7 +226,7 @@ func TestDeviceAttestationValidatorMalformedElements(t *testing.T) {
 	t.Run("refuses elements of 901 bytes before decoding them, but decodes 900 bytes", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
-		f.data.Elements = make([]byte, 901) // :321-336 at b25ed960
+		f.data.Elements = make([]byte, 901) // :321-336 at effbe2151
 		davReject(t, f, attestation.AttestationElementsTooLong, `901 bytes, more than RESP_MAX of 900`)
 		f.data.Elements = make([]byte, 900)
 		davReject(t, f, attestation.AttestationElementsUnparseable, `attestation elements that cannot be decoded`)
@@ -405,13 +405,13 @@ func TestDeviceAttestationValidatorCDFields(t *testing.T) {
 	t.Run("reports CertificationDeclarationFieldMismatch when CD vendorId does not match BasicInformation", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
-		f.data.VendorID = new(datatype.VendorID(0xFFF2)) // :597 at b25ed960
+		f.data.VendorID = new(datatype.VendorID(0xFFF2)) // :597 at effbe2151
 		davOnlyFieldMismatch(t, davPass(t, f).Findings, `(?i)CD vendor_id.*does not match BasicInformation VendorID 0xfff2`)
 	})
 	t.Run("reports CertificationDeclarationFieldMismatch when productId not in CD product_id_array", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
-		f.data.ProductID = new(uint16(0x9999)) // :612 at b25ed960
+		f.data.ProductID = new(uint16(0x9999)) // :612 at effbe2151
 		davOnlyFieldMismatch(t, davPass(t, f).Findings, `(?i)CD product_id_array.*does not contain BasicInformation ProductID 0x9999`)
 	})
 	t.Run("throws CertificationDeclarationFieldMismatch when CD vendorId does not match DAC vendorId", func(t *testing.T) {
@@ -439,7 +439,7 @@ func TestDeviceAttestationValidatorCDFields(t *testing.T) {
 		t.Parallel()
 		f, key := davFixtureWithKey(t)
 		cd := defaultCD()
-		cd.vid = 0xFFF2 // :677 at b25ed960
+		cd.vid = 0xFFF2 // :677 at effbe2151
 		f = davWithCD(t, f, key, buildCD(t, cd))
 		f.data.VendorID = nil
 		_, err := attestation.Validate(context.Background(), f.ctx, f.data)

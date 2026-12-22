@@ -54,7 +54,7 @@ type Cluster struct {
 }
 
 // shapeInput are a cluster's shape inputs: the fields matter.js keeps on a
-// ClusterStructure (ClientStructure.ts:1613-1629).
+// ClusterStructure (ClientStructure.ts:1909-1925).
 type shapeInput struct {
 	revision    uint64
 	hasRevision bool
@@ -231,7 +231,7 @@ func (c *Cluster) Ready() bool { return c.exposed() != nil }
 // Revision is the peer's ClusterRevision; when it reported none or one
 // below 1 the model's — the snapshot's revision of the cluster, 1 for a
 // cluster the snapshot does not know (PeerBehavior.ts:426-434 at
-// db91886c: the revision override only for a valid, differing one;
+// effbe2151: the revision override only for a valid, differing one;
 // PeerBehaviorTest "tolerates a peer that does not report a revision").
 // 0 while the cluster has no shape.
 func (c *Cluster) Revision() uint16 {

@@ -15,7 +15,7 @@ import (
 )
 
 // The TCP initiator: matter.js Peer's resolveTransports
-// (packages/protocol/src/peer/Peer.ts:370-418 at db91886c, with
+// (packages/protocol/src/peer/Peer.ts:370-418 at effbe2151, with
 // #transportDecision) and its transport preference (:76-83), the
 // tcpUnsupported flag (:298-300, :358-360), PeerSet's
 // socket opening by address type (PeerSet.ts:274-304) and the

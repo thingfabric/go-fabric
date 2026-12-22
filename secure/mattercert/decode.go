@@ -43,7 +43,7 @@ const (
 	// as UTF8String — domainComponent (16) as IA5String — and tags 129-143
 	// carry the attributes 1-15 as PrintableString. Mirrors matter.js
 	// packages/protocol/src/certificate/kinds/definitions/operational.ts:71-112
-	// at db91886c (TlvGenericMatterSubjectOrIssuerTaggedList).
+	// at effbe2151 (TlvGenericMatterSubjectOrIssuerTaggedList).
 	dnTagStandardFirst  uint8 = 1
 	dnTagStandardLast   uint8 = 16
 	dnTagPrintableFirst uint8 = 129
@@ -80,7 +80,7 @@ var (
 	// answer it with NOCResponse InvalidNodeOpId instead of InvalidNOC.
 	// Mirrors matter.js
 	// packages/protocol/src/certificate/kinds/Noc.ts:20 (OperationalNodeIdError
-	// extends CertificateError) thrown at :86-88, at db91886c.
+	// extends CertificateError) thrown at :86-88, at effbe2151.
 	ErrNonOperationalNodeID = errors.New("mattercert: NOC node id is not an operational node id")
 	// ErrUnsupportedAlgorithm is returned for non-ECDSA signatures or
 	// non-P-256 keys.
@@ -106,7 +106,7 @@ type Certificate struct {
 	// TBSDER is the X.509 TBSCertificate as [DecodeDER] read it, nil for a
 	// certificate from [Decode]; [TBSToDER] returns it unchanged, so the
 	// signature of a DER certificate verifies over the bytes its issuer
-	// signed (matter.js Certificate.ts:196-199 asUnsignedDer).
+	// signed (matter.js Certificate.ts:187-190 asUnsignedDer).
 	TBSDER []byte
 }
 
@@ -145,7 +145,7 @@ type CertificateExtensions struct {
 	// Order records the extension tags in their original TLV arrival
 	// sequence, one entry per extension (tag 6 repeats once per future
 	// extension). TBSToDER emits the X.509 extension list in this
-	// order: matter.js's extensionsToAsn1 (Certificate.ts:208) iterates
+	// order: matter.js's extensionsToAsn1 (Certificate.ts:199) iterates
 	// Object.entries(extensions), whose insertion order is the wire
 	// order TlvObject.decodeTlvInternalValue assigned the fields in.
 	// Amazon's and SmartThings' commissioner certificates carry
@@ -189,13 +189,13 @@ type DistinguishedName struct {
 	// (matter-vvs-id, DN tag 23): the subject of a VVSC carries exactly
 	// one, a NOC, ICAC or RCAC none. Mirrors matter.js
 	// packages/protocol/src/certificate/kinds/definitions/operational.ts:64
-	// at db91886c (the TLV field) and definitions/asn.ts:113-114 (the object
+	// at effbe2151 (the TLV field) and definitions/asn.ts:113-114 (the object
 	// identifier 1.3.6.1.4.1.37244.1.7).
 	MatterVVSID uint64
 	HasVVSID    bool
 	// MatterFirmwareSigningID is the 64-bit matter-firmware-signing-id (DN
 	// tag 18, 1.3.6.1.4.1.37244.1.2 — matter.js definitions/asn.ts:98-99
-	// at db91886c), an optional attribute of an operational certificate
+	// at effbe2151), an optional attribute of an operational certificate
 	// that counts as an RDN like the others.
 	MatterFirmwareSigningID uint64
 	HasFirmwareSigningID    bool
@@ -213,7 +213,7 @@ type DistinguishedName struct {
 // the TLV carried it: Tag is the context tag (1-16 a UTF8String, 129-143 a
 // PrintableString), Value the string. Mirrors matter.js
 // packages/protocol/src/certificate/kinds/definitions/operational.ts:71-112
-// at db91886c.
+// at effbe2151.
 type DNAttribute struct {
 	Tag   uint8
 	Value string
@@ -327,9 +327,9 @@ func assignField(cert *Certificate, el tlv.Element, d *tlv.Decoder) error {
 		if !el.IsContainer || el.Type != tlv.TypeList {
 			// A DN is a TLV list; a structure (TC-JFADMIN-1.2 step 16
 			// re-encodes the Subject so) is malformed. Mirrors chip
-			// CHIPCert.cpp:782 ChipDN::DecodeFromTLV (kTLVType_List,
-			// CHIP_ERROR_WRONG_TLV_TYPE) at 6170af84 and matter.js
-			// DistinguishedName.ts:636-638 at db91886c (the DN schema is
+			// CHIPCert.cpp:784 ChipDN::DecodeFromTLV (kTLVType_List,
+			// CHIP_ERROR_WRONG_TLV_TYPE) at 043d5633 and matter.js
+			// DistinguishedName.ts:636-638 at effbe2151 (the DN schema is
 			// TlvDistinguishedName, operational.ts:111, a
 			// DistinguishedNameSchema with its own codec,
 			// DistinguishedName.ts:613-666; another type is
@@ -343,7 +343,7 @@ func assignField(cert *Certificate, el tlv.Element, d *tlv.Decoder) error {
 		cert.Issuer = dn
 	case tagNotBefore, tagNotAfter:
 		// notBefore/notAfter are TlvUInt32 (operational.ts:138-139 at
-		// db91886c), and matter.js's Schema.decode validates the bounds.
+		// effbe2151), and matter.js's Schema.decode validates the bounds.
 		v, err := uintField(el, 32, "validity time")
 		if err != nil {
 			return err
@@ -357,9 +357,9 @@ func assignField(cert *Certificate, el tlv.Element, d *tlv.Decoder) error {
 		if !el.IsContainer || el.Type != tlv.TypeList {
 			// A DN is a TLV list; a structure (TC-JFADMIN-1.2 step 16
 			// re-encodes the Subject so) is malformed. Mirrors chip
-			// CHIPCert.cpp:782 ChipDN::DecodeFromTLV (kTLVType_List,
-			// CHIP_ERROR_WRONG_TLV_TYPE) at 6170af84 and matter.js
-			// DistinguishedName.ts:636-638 at db91886c (the DN schema is
+			// CHIPCert.cpp:784 ChipDN::DecodeFromTLV (kTLVType_List,
+			// CHIP_ERROR_WRONG_TLV_TYPE) at 043d5633 and matter.js
+			// DistinguishedName.ts:636-638 at effbe2151 (the DN schema is
 			// TlvDistinguishedName, operational.ts:111, a
 			// DistinguishedNameSchema with its own codec,
 			// DistinguishedName.ts:613-666; another type is
@@ -382,7 +382,7 @@ func assignField(cert *Certificate, el tlv.Element, d *tlv.Decoder) error {
 		// (encode.go); a structure, an array or a scalar is malformed,
 		// not descended into as if it were one (R2-P6-wire-0103). Mirrors
 		// matter.js: a TlvTaggedListPreservingOrder (operational.ts:37,
-		// :150 at db91886c) is of type List (TlvObject.ts:392-393) and
+		// :150 at effbe2151) is of type List (TlvObject.ts:392-393) and
 		// refuses another type (:205-207).
 		if el.Type != tlv.TypeList {
 			return fmt.Errorf("%w: extensions are not a TLV list (type 0x%02X)", ErrMalformed, el.Type)
@@ -439,7 +439,7 @@ func decodeDN(d *tlv.Decoder) (DistinguishedName, error) {
 	// A single-valued Matter attribute occurs at most once in a DN —
 	// matter.js's DN decoder refuses a Matter attribute that repeats
 	// ("Distinguished name contains … more than once",
-	// DistinguishedName.ts:261-283 at db91886c; the rule :242-246), where
+	// DistinguishedName.ts:261-283 at effbe2151; the rule :242-246), where
 	// the decoder used to keep the last value.
 	seen := make(map[uint8]bool, 6)
 	once := func(tag uint8) error {
@@ -487,7 +487,7 @@ func decodeDN(d *tlv.Decoder) (DistinguishedName, error) {
 				// A standard X.520 attribute, kept with its place in the
 				// order for the TBS DER. Mirrors matter.js
 				// packages/protocol/src/certificate/kinds/definitions/operational.ts:71-112
-				// at db91886c (TlvString fields, :74-109, of a
+				// at effbe2151 (TlvString fields, :74-109, of a
 				// TlvDistinguishedName, :111); they used to be skipped, so
 				// a chain whose DNs carry them failed to verify.
 				if el.Type < tlv.TypeUTF8Str1 || el.Type > tlv.TypeUTF8Str8 {
@@ -538,7 +538,7 @@ func isStandardDNTag(tag uint8) bool {
 // masked to the width or read as 0 (R2-P6-wire-0103). The encoding's own
 // width is free; only the value is bounded. Mirrors matter.js's number
 // schemas, which refuse another type (packages/types/src/tlv/TlvNumber.ts:124-131
-// at db91886c) and validate the bounds (:151-155) of the certificate's
+// at effbe2151) and validate the bounds (:151-155) of the certificate's
 // integer members (packages/protocol/src/certificate/kinds/definitions/operational.ts:129-151;
 // the DN's Matter ids :58-64).
 func uintField(el tlv.Element, bits uint, name string) (uint64, error) {
@@ -556,7 +556,7 @@ func uintField(el tlv.Element, bits uint, name string) (uint64, error) {
 // octetsField is an octet-string member's value; an element of another
 // TLV type is refused rather than read as empty (R2-P6-wire-0103), as
 // matter.js refuses it (packages/types/src/tlv/TlvString.ts:67 at
-// db91886c).
+// effbe2151).
 func octetsField(el tlv.Element, name string) ([]byte, error) {
 	if el.Type < tlv.TypeOctetStr1 || el.Type > tlv.TypeOctetStr8 {
 		return nil, fmt.Errorf("%w: %s: TLV type 0x%02X, want an octet string", ErrMalformed, name, uint8(el.Type))
@@ -620,7 +620,7 @@ func validateMandatory(c *Certificate) error {
 	// verifier of its kind would check later. Mirrors matter.js's schema
 	// (packages/protocol/src/certificate/kinds/definitions/operational.ts:150
 	// `extensions: TlvField(10, …)`, :38, :45, :47, :48 TlvField at
-	// db91886c), which refuses a missing mandatory field at decode
+	// effbe2151), which refuses a missing mandatory field at decode
 	// (packages/types/src/tlv/TlvObject.ts:257-261).
 	if ext := c.Extensions; !ext.HasBasicConstraints || !ext.HasKeyUsage || !ext.HasSubjectKeyID || !ext.HasAuthorityKeyID {
 		return fmt.Errorf("%w: a mandatory extension is missing (basicConstraints=%t, keyUsage=%t, subjectKeyId=%t, authorityKeyId=%t)",
@@ -635,7 +635,7 @@ func validateMandatory(c *Certificate) error {
 // keyIDSize is the length of the subject and authority key identifiers:
 // 160 bits, as matter.js's certificate schema bounds them
 // (packages/protocol/src/certificate/kinds/definitions/operational.ts:47-48
-// at db91886c).
+// at effbe2151).
 const keyIDSize = 20
 
 // Extension TLV tags inside the [tagExtensions] List per Matter
@@ -660,7 +660,7 @@ const (
 // strings — and every extension but a future one occurs at most once
 // (R2-P6-wire-0103). Mirrors matter.js's extensions schema
 // (packages/protocol/src/certificate/kinds/definitions/operational.ts:37-50
-// at db91886c): basic constraints a TlvObject (:38-44), isCA a TlvBoolean
+// at effbe2151): basic constraints a TlvObject (:38-44), isCA a TlvBoolean
 // (:41; packages/types/src/tlv/TlvBoolean.ts:22-23), the extended key
 // usage a TlvArray(TlvUInt8) (:46; TlvArray.ts:73-74), a member given
 // twice refused in an order-preserving list (TlvObject.ts:230-232), the
@@ -784,7 +784,7 @@ func decodeBasicConstraints(d *tlv.Decoder, ext *CertificateExtensions) error {
 			}
 			ext.BasicConstraintsIsCA = el.Type == tlv.TypeBoolTrue
 		case extBCInnerTagPathLen:
-			// pathLen is TlvUInt8 (operational.ts:42 at db91886c): a wider
+			// pathLen is TlvUInt8 (operational.ts:42 at effbe2151): a wider
 			// value is refused, not cut to its low byte.
 			v, err := uintField(el, 8, "basic-constraints: pathLen")
 			if err != nil {
@@ -817,7 +817,7 @@ func decodeUint8Array(d *tlv.Decoder) ([]uint8, error) {
 		}
 		// An array's entries are anonymous; one with a tag is refused, as
 		// matter.js refuses it ("Array element tags should be anonymous",
-		// packages/types/src/tlv/TlvArray.ts:78 at db91886c).
+		// packages/types/src/tlv/TlvArray.ts:78 at effbe2151).
 		if el.Tag.Kind != tlv.TagKindAnonymous {
 			return nil, fmt.Errorf("%w: extended-key-usage entry with a tag", ErrMalformed)
 		}

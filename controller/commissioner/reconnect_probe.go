@@ -429,7 +429,7 @@ func maxProbedInterfaces() int {
 // list itself is decoded whatever its length: connectedhomeip encodes
 // every interface its platform lists
 // (src/app/clusters/general-diagnostics-server/GeneralDiagnosticsCluster.cpp:437-446
-// at 6170af84), so a device with more than the bound is not left out for
+// at 043d5633), so a device with more than the bound is not left out for
 // it. An entry is decoded by the generated NetworkInterface, which holds
 // its address lists to their bounds (8 IPv6, 4 IPv4, each of its exact
 // length; connectedhomeip sizes them the same,
@@ -452,7 +452,7 @@ func (r *deviceNetworkReport) addInterfaceList(n spec.Node, proven netip.Addr) {
 // every interface of its platform, in the platform's order —
 // connectedhomeip's Linux provider takes each link-layer entry of
 // getifaddrs, none left out for its kind, operational when IFF_RUNNING
-// (src/platform/Linux/DiagnosticDataProviderImpl.cpp:466-476 at 6170af84)
+// (src/platform/Linux/DiagnosticDataProviderImpl.cpp:469-479 at 043d5633)
 // — and the bound must not cost it the one it is reached on. The
 // interfaces the connection can use — with an address that is routable
 // and not mesh-local (usableAddr) — are taken first, in the device's

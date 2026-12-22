@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/energy-evse-mode/EnergyEvsModeServerTest.ts
-// at 862ad75f. matter.js adds OnOffPlugInUnitDevice.with(EnergyEvseModeServer)
+// at effbe2151. matter.js adds OnOffPlugInUnitDevice.with(EnergyEvseModeServer)
 // to a MockServerNode with the modes Manual (tag Manual) and Quick (tag
 // TimeOfUse), current mode 0 (createNode :16-50); the Go form is the
 // server built with those modes. "supports extension of inherited

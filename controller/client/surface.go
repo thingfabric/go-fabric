@@ -114,7 +114,7 @@ type (
 	// offline): no session came up, so the request was never sent. It
 	// matches [exchange.ErrTransient]. matter.js PeerUnreachableError
 	// (packages/protocol/src/peer/PeerCommunicationError.ts:28-35 at
-	// db91886c), thrown by Peer.connect (Peer.ts:464-489); the client
+	// effbe2151), thrown by Peer.connect (Peer.ts:464-489); the client
 	// machinery's [peer.UnreachableError].
 	PeerUnreachableError = peer.UnreachableError
 

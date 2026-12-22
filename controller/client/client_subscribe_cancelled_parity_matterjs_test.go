@@ -19,9 +19,9 @@ const abandonedTerminated = "matter.controller.interaction.abandoned_terminated"
 
 // TestClientSubscribeCancelledParity ports ClientSubscribeTest's describe
 // "cancelled while being established" (packages/node/test/node/ClientSubscribeTest.ts:1116-1333
-// at db91886c): a subscription the caller gives up on while the peer
-// primes it is abandoned (ClientInteraction.ts:1099-1112) and its priming
-// report answered INVALID_SUBSCRIPTION (InteractionMessenger.ts:1158-1179),
+// at effbe2151): a subscription the caller gives up on while the peer
+// primes it is abandoned (ClientInteraction.ts:1100-1113) and its priming
+// report answered INVALID_SUBSCRIPTION (InteractionMessenger.ts:1171-1192),
 // so the device keeps no subscription for it. matter.js reads the device's
 // log for the refusal; here the controller logs the termination and the
 // device's count of subscriptions stays. The two cases whose updated

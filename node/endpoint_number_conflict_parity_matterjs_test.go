@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/endpoint/EndpointNumberConflictTest.ts
-// at 862ad75f: endpoint numbers kept, refused and retracted.
+// at effbe2151: endpoint numbers kept, refused and retracted.
 //
 // A matter.js endpoint may claim a number; in Go a host claims none — the
 // assembler allocates each number for a StableKey from the persisted

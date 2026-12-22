@@ -264,7 +264,7 @@ func (s *WaterHeaterManagementServer) tell(ctx context.Context, tx *specserver.T
 }
 
 // boost carries out Boost. The field rules are chip's
-// (WaterHeaterManagementCluster.cpp:152-189, HandleBoost): with TP, a
+// (WaterHeaterManagementCluster.cpp:156-193, HandleBoost): with TP, a
 // TargetPercentage or TargetReheat above 100 is INVALID_COMMAND, as is a
 // TargetReheat without a TargetPercentage or together with OneShot;
 // without TP, either field is INVALID_COMMAND. Then the host boosts; on
@@ -300,12 +300,12 @@ func (s *WaterHeaterManagementServer) boost(ctx context.Context, fields any) (_ 
 }
 
 // checkBoost applies chip's HandleBoost field rules
-// (WaterHeaterManagementCluster.cpp:153-189).
+// (WaterHeaterManagementCluster.cpp:157-193).
 func (s *WaterHeaterManagementServer) checkBoost(info whm.WaterHeaterBoostInfoStruct) error {
 	invalid := func(msg string) error { return spec.Errorf(contract.StatusInvalidCommand, "%s", "energy: Boost: "+msg) }
 	if !s.HasFeature(whm.FeatureTankPercent) {
 		if info.TargetPercentage != nil || info.TargetReheat != nil {
-			return invalid("TargetPercentage or TargetReheat without the TankPercent feature") // :185-189
+			return invalid("TargetPercentage or TargetReheat without the TankPercent feature") // :187-191
 		}
 		return nil
 	}

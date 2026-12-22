@@ -85,7 +85,7 @@ func decodeStatus(t *testing.T, b []byte) contract.Status {
 // TestInvokeChunkedResponse: a response with fields over two chunks, the
 // first acknowledged with a StatusResponse Success
 // (InteractionMessenger.ts:1082-1105); the single command carries no
-// commandRef (ClientInteraction.ts:457-464).
+// commandRef (ClientInteraction.ts:529-536).
 func TestInvokeChunkedResponse(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -516,8 +516,8 @@ func TestInvokeResponseArrived(t *testing.T) {
 // response command, also when it names another path than the request's —
 // so the caller can tell; the entry is neither compared nor discarded.
 // connectedhomeip hands the response's path to the caller
-// (src/app/CommandSender.cpp:509-513 at 6170af84), and matter.js copies it
-// into its result (ClientInteraction.ts:595-599 at db91886c) (review II,
+// (src/app/CommandSender.cpp:526-530 at 043d5633), and matter.js copies it
+// into its result (ClientInteraction.ts:596-600 at effbe2151) (review II,
 // R2-P6-wire-2153).
 func TestInvokeResultCarriesTheResponsePath(t *testing.T) {
 	t.Parallel()

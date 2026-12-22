@@ -18,7 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// weekDayAccess is DoorLockServerTest.ts:938-956.
+// weekDayAccess is DoorLockServerTest.ts:1029-1047.
 func weekDayAccess(start, end, at [2]int) bool {
 	return lock.IsAccessGranted(lockdef.UserTypeWeekDayScheduleUser, 1,
 		[]store.DoorLockWeekDaySchedule{{

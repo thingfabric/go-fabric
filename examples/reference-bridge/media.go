@@ -78,20 +78,20 @@ import (
 // The player's ApplicationLauncher is the content app platform: LaunchApp,
 // StopApp and HideApp of the app move its ApplicationBasic.Status, as
 // chip's application-launcher-server does through the platform
-// (application-launcher-server.cpp:256-275, :350-371 at 6170af84).
+// (application-launcher-server/CodegenIntegration.cpp:256-275, :350-371 at 043d5633).
 //
 // The app pipe moves the transport: {"Name":"MediaPlaybackState",
 // "Operation":"Playing"|"Paused"|"NotPlaying"|"Buffering"} (a command of
 // this daemon; the tv-app has no app pipe).
 
-// The test suite's content app (AppTv.cpp:548-551, :667-669). Its setup
+// The test suite's content app (AppTv.cpp:568-571, :667-669). Its setup
 // PIN is the one matter.js's test device returns and accepts,
 // CHIP_TV_SETUP_PIN (support/chip-testing/src/cluster/
 // TestAccountLoginServer.ts:12 at effbe2151), the default of chip's
 // AccountLoginManager (examples/tv-app/tv-common/clusters/account-login/
-// AccountLoginManager.h:35 at 6170af84): TC-ALOGIN-12.2 logs in with it
+// AccountLoginManager.h:35 at 043d5633): TC-ALOGIN-12.2 logs in with it
 // (TC-ALOGIN-12.2.test.ts:51). chip's own dynamically installed content
-// app carries another, "34567890" (AppTv.cpp:667), which chip's cases
+// app carries another, "34567890" (AppTv.cpp:687), which chip's cases
 // never state — they send back what GetSetupPIN returned.
 const (
 	mediaCatalogVendorID uint16            = 123
@@ -128,12 +128,12 @@ func newDemoMedia(ctx context.Context, policies surface.Policies, logger *slog.L
 
 //nolint:funlen // one declaration per cluster of the player
 func (m *demoMedia) newPlayer(ctx context.Context) (*device.CastingVideoPlayer, error) {
-	// MediaPlaybackManager.h:74-123: Playing at speed 0 (the CI cases'
+	// MediaPlaybackManager.h:81-130: Playing at speed 0 (the CI cases'
 	// expectation, the header says), position 0, duration 80000.
 	duration, start, speed := uint64(80000), uint64(0), float32(0)
 	playing := mpdef.PlaybackStatePlaying
 	audio, text := tvAudioTracks(), tvTextTracks()
-	// ContentLauncherManager.h:47: accept header {"example","example"},
+	// ContentLauncherManager.h:50: accept header {"example","example"},
 	// no streaming protocol.
 	header, protocols := []string{"example", "example"}, launchdef.SupportedProtocolsBitmap(0)
 	// ApplicationLauncherManager.cpp:27: catalogs 123 and 456.
@@ -149,7 +149,7 @@ func (m *demoMedia) newPlayer(ctx context.Context) (*device.CastingVideoPlayer, 
 		{Index: 2, OutputType: outputdef.OutputTypeHdmi, Name: "HDMI"},
 		{Index: 3, OutputType: outputdef.OutputTypeHdmi, Name: "HDMI"},
 	}, uint8(1)
-	// ChannelManager.cpp:30-65 and HandleGetLineup :120-129; the first
+	// ChannelManager.cpp:31-66 and HandleGetLineup :125-134; the first
 	// three of its channels, 6.0 current.
 	list := tvChannels()
 	lineup := &channeldef.LineupInfoStruct{
@@ -297,12 +297,12 @@ func (m *demoMedia) setPlaybackState(ctx context.Context, state string) error {
 // --- the tv-app managers -------------------------------------------------
 
 // tvResponse is the PlaybackResponse every tv-app transport command
-// answers on success (MediaPlaybackManager.cpp:130-132).
+// answers on success (MediaPlaybackManager.cpp:149-151).
 func tvResponse(status mpdef.StatusEnum) mpdef.PlaybackResponse {
 	return mpdef.PlaybackResponse{Status: status, Data: ptr("data response")}
 }
 
-// The tv-app's speed limits (MediaPlaybackManager.h:125-126).
+// The tv-app's speed limits (MediaPlaybackManager.h:132-133).
 const (
 	tvMaxForwardSpeed float32 = 10
 	tvMaxRewindSpeed  float32 = -10
@@ -322,43 +322,43 @@ func positionOf(st *mpdef.State) uint64 {
 	return st.SampledPosition.Position.Value
 }
 
-// Play is HandlePlay (:124-134).
+// Play is HandlePlay (:143-153).
 func (playerTransport) Play(_ context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) {
 	st.CurrentState, st.PlaybackSpeed = mpdef.PlaybackStatePlaying, 1
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// Pause is HandlePause (:136-146).
+// Pause is HandlePause (:155-165).
 func (playerTransport) Pause(_ context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) {
 	st.CurrentState, st.PlaybackSpeed = mpdef.PlaybackStatePaused, 0
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// Stop is HandleStop (:148-159).
+// Stop is HandleStop (:167-178).
 func (playerTransport) Stop(_ context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) {
 	st.CurrentState, st.PlaybackSpeed, st.SampledPosition = mpdef.PlaybackStateNotPlaying, 0, position(0)
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// StartOver is HandleStartOver (:294-303).
+// StartOver is HandleStartOver (:313-322).
 func (playerTransport) StartOver(_ context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	st.SampledPosition = position(0)
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// Previous is HandlePrevious (:189-200).
+// Previous is HandlePrevious (:208-219).
 func (playerTransport) Previous(_ context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	st.CurrentState, st.PlaybackSpeed, st.SampledPosition = mpdef.PlaybackStatePlaying, 1, position(0)
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// Next is HandleNext (:281-292).
+// Next is HandleNext (:300-311).
 func (playerTransport) Next(_ context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	st.CurrentState, st.PlaybackSpeed, st.SampledPosition = mpdef.PlaybackStatePlaying, 1, position(0)
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// FastForward is HandleFastForward (:161-187).
+// FastForward is HandleFastForward (:180-206).
 func (playerTransport) FastForward(_ context.Context, st *mpdef.State, _ mpdef.FastForwardRequest) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	if st.PlaybackSpeed == tvMaxForwardSpeed {
 		return tvResponse(mpdef.StatusSpeedOutOfRange), nil
@@ -372,7 +372,7 @@ func (playerTransport) FastForward(_ context.Context, st *mpdef.State, _ mpdef.F
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// Rewind is HandleRewind (:202-228).
+// Rewind is HandleRewind (:221-247).
 func (playerTransport) Rewind(_ context.Context, st *mpdef.State, _ mpdef.RewindRequest) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	if st.PlaybackSpeed == tvMaxRewindSpeed {
 		return tvResponse(mpdef.StatusSpeedOutOfRange), nil
@@ -386,7 +386,7 @@ func (playerTransport) Rewind(_ context.Context, st *mpdef.State, _ mpdef.Rewind
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// SkipForward is HandleSkipForward (:245-257): up to the duration. Unlike
+// SkipForward is HandleSkipForward (:264-276): up to the duration. Unlike
 // that handler, whose uint64 add wraps (:249-250), the add saturates: a
 // delta that would overflow moves the position to the duration — or,
 // without one, to the largest position — never backward
@@ -408,7 +408,7 @@ func saturatingAdd(a, b uint64) uint64 {
 	return a + b
 }
 
-// SkipBackward is HandleSkipBackward (:230-243): down to 0.
+// SkipBackward is HandleSkipBackward (:249-262): down to 0.
 func (playerTransport) SkipBackward(_ context.Context, st *mpdef.State, req mpdef.SkipBackwardRequest) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	cur := positionOf(st)
 	next := uint64(0)
@@ -419,7 +419,7 @@ func (playerTransport) SkipBackward(_ context.Context, st *mpdef.State, req mpde
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// Seek is HandleSeek (:259-279): SeekOutOfRange past the duration.
+// Seek is HandleSeek (:278-298): SeekOutOfRange past the duration.
 func (playerTransport) Seek(_ context.Context, st *mpdef.State, req mpdef.SeekRequest) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	if st.Duration != nil && req.Position > *st.Duration {
 		return tvResponse(mpdef.StatusSeekOutOfRange), nil
@@ -428,7 +428,7 @@ func (playerTransport) Seek(_ context.Context, st *mpdef.State, req mpdef.SeekRe
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// tvTrack is one track of MediaPlaybackManager.h:77-118: its id, a
+// tvTrack is one track of MediaPlaybackManager.h:84-125: its id, a
 // language code and a display name.
 func tvTrack(id, language, name string) mpdef.TrackStruct {
 	return mpdef.TrackStruct{Id: id, TrackAttributes: mpdef.TrackAttributesStruct{
@@ -437,7 +437,7 @@ func tvTrack(id, language, name string) mpdef.TrackStruct {
 }
 
 // tvAudioTracks are the tv-app's two audio tracks (MediaPlaybackManager.h:
-// 86-101); the first is active (:77-85).
+// 86-101); the first is active (:84-92).
 func tvAudioTracks() []mpdef.TrackStruct {
 	return []mpdef.TrackStruct{
 		tvTrack("activeAudioTrackId_0", "languageCode1", "displayName1"),
@@ -446,7 +446,7 @@ func tvAudioTracks() []mpdef.TrackStruct {
 }
 
 // tvTextTracks are the tv-app's two text tracks (:103-118); none is active
-// (:102).
+// (:109).
 func tvTextTracks() []mpdef.TrackStruct {
 	return []mpdef.TrackStruct{
 		tvTrack("activeTextTrackId_0", "languageCode1", "displayName1"),
@@ -464,10 +464,10 @@ func tracks(p *[]mpdef.TrackStruct) []mpdef.TrackStruct {
 
 // errNoTrack refuses a track id the player does not offer:
 // HandleActivateAudioTrack and HandleActivateTextTrack answer false
-// (MediaPlaybackManager.cpp:305-333), which the server sends as FAILURE.
+// (MediaPlaybackManager.cpp:324-352), which the server sends as FAILURE.
 var errNoTrack = errors.New("no such track")
 
-// ActivateAudioTrack is HandleActivateAudioTrack (:305-318); the audio
+// ActivateAudioTrack is HandleActivateAudioTrack (:324-337); the audio
 // output index is not used.
 func (playerTransport) ActivateAudioTrack(_ context.Context, st *mpdef.State, req mpdef.ActivateAudioTrackRequest) error {
 	for _, tr := range tracks(st.AvailableAudioTracks) {
@@ -479,7 +479,7 @@ func (playerTransport) ActivateAudioTrack(_ context.Context, st *mpdef.State, re
 	return errNoTrack
 }
 
-// ActivateTextTrack is HandleActivateTextTrack (:320-333).
+// ActivateTextTrack is HandleActivateTextTrack (:339-352).
 func (playerTransport) ActivateTextTrack(_ context.Context, st *mpdef.State, req mpdef.ActivateTextTrackRequest) error {
 	for _, tr := range tracks(st.AvailableTextTracks) {
 		if tr.Id == req.TrackId {
@@ -490,7 +490,7 @@ func (playerTransport) ActivateTextTrack(_ context.Context, st *mpdef.State, req
 	return errNoTrack
 }
 
-// DeactivateTextTrack is HandleDeactivateTextTrack (:335-343).
+// DeactivateTextTrack is HandleDeactivateTextTrack (:354-362).
 func (playerTransport) DeactivateTextTrack(_ context.Context, st *mpdef.State) error { //nolint:unparam // the mediaplayback port signature
 	st.ActiveTextTrack = nil
 	return nil
@@ -540,7 +540,7 @@ func (tvLauncher) LaunchURL(_ context.Context, _ *launchdef.State, req launchdef
 }
 
 // tvPlatform is the player's ApplicationLauncher on the content app
-// platform: application-launcher-server.cpp at 6170af84 with
+// platform: application-launcher-server.cpp at 043d5633 with
 // CHIP_DEVICE_CONFIG_APP_PLATFORM_ENABLED — the test app or
 // AppNotAvailable (:256-267, :350-361), the app's status moved
 // (ActiveVisibleFocus on launch through the platform's current app, Stopped
@@ -581,7 +581,7 @@ func (p *tvPlatform) HideApp(ctx context.Context, _ *launcherdef.State, req laun
 
 // tvApp is the content app's own ApplicationLauncher: without the platform
 // feature the server sets the app's status and calls the launcher manager
-// (application-launcher-server.cpp:277-306, :373-395 at 6170af84), which answers
+// (application-launcher-server/CodegenIntegration.cpp:277-306, :373-395 at 043d5633), which answers
 // Success with "data".
 type tvApp struct{ media *demoMedia }
 
@@ -649,7 +649,7 @@ func (tvOutputs) RenameOutput(_ context.Context, st *outputdef.State, req output
 	return fmt.Errorf("no output %d", req.Index)
 }
 
-// tvChannels are ChannelManager.cpp:32-54's first three channels.
+// tvChannels are ChannelManager.cpp:33-55's first three channels.
 func tvChannels() []channeldef.ChannelInfoStruct {
 	return []channeldef.ChannelInfoStruct{
 		{MajorNumber: 6, MinorNumber: 0, Name: ptr("ABC"), CallSign: ptr("KAAL-TV"), AffiliateCallSign: ptr("KAAL")},
@@ -738,7 +738,7 @@ func (s tvSleep) Sleep(context.Context) error {
 	return nil
 }
 
-// tvLogin is AccountLoginManager.cpp with the test app's PIN: GetSetupPIN
+// tvLogin is clusters/account-login/AccountLoginManager.cpp with the test app's PIN: GetSetupPIN
 // answers it (:56-66), Login succeeds with it (:31-47), Logout always
 // (:49-54).
 type tvLogin struct{}

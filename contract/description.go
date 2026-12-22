@@ -55,8 +55,8 @@ type ClusterDescription struct {
 	// matter.js gives a behavior an event that records and reports only for
 	// the cluster's conformant events it supports, so nothing else reaches
 	// a subscriber there
-	// (packages/node/src/behavior/internal/ClusterDerivation.ts:215-241 at
-	// db91886c, createDerivedEvents).
+	// (packages/node/src/behavior/internal/ClusterDerivation.ts:214-240 at
+	// effbe2151, createDerivedEvents).
 	Events []datatype.EventID
 
 	// Reportable lists the attributes whose change the server reports to
@@ -99,7 +99,7 @@ type ClusterDescription struct {
 	// table (schema.IsTimedInvoke), which applies to every server: a list
 	// can add a command, never drop one the model marks. Mirrors matter.js
 	// packages/protocol/src/action/server/CommandInvokeResponse.ts:292-295
-	// at db91886c (`limits.timed && !this.session.timed`), which reads the
+	// at effbe2151 (`limits.timed && !this.session.timed`), which reads the
 	// flag from the command's model for every cluster.
 	TimedCommands []datatype.CommandID
 

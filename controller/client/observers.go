@@ -196,14 +196,14 @@ func (n *Node) OnConnectionStateChanged(fn func(ctx context.Context, s Connectio
 
 // OnSubscriptionStatusChanged registers fn for every time the default
 // subscription gained or lost its underlying subscription
-// (NetworkClient.ts:226-231 at db91886c).
+// (NetworkClient.ts:226-231 at effbe2151).
 func (n *Node) OnSubscriptionStatusChanged(fn func(ctx context.Context, active bool)) (stop func()) {
 	return own(&n.on.subscriptionStatusChanged, fn)
 }
 
 // OnSubscriptionAlive registers fn for every report or keepalive the
 // default subscription delivered, and its establishment
-// (NetworkClient.ts:179-200, :233-235 at db91886c). For a report it runs after the
+// (NetworkClient.ts:179-200, :233-235 at effbe2151). For a report it runs after the
 // report's other events — its endpoint, cluster and peer events — as
 // matter.js emits subscriptionAlive once the report's mutate has finished.
 func (n *Node) OnSubscriptionAlive(fn func(ctx context.Context)) (stop func()) {
@@ -250,7 +250,7 @@ func (n *Node) OnDecommissioned(fn func(ctx context.Context)) (stop func()) {
 // [Registry.CompleteCommissioning] that failed after the node was created
 // — once it closed; the registry no longer holds it. matter.js's Peers
 // carries a deleted observable of its own (node/client/Peers.ts:118 at
-// db91886c). It can run inside the registry's fabric operation (Erase, a
+// effbe2151). It can run inside the registry's fabric operation (Erase, a
 // leave): fn must not start a fabric operation of the same registry.
 func (n *Node) OnDeleted(fn func(ctx context.Context)) (stop func()) {
 	return ownSignal(&n.on.deleted, fn)
@@ -258,7 +258,7 @@ func (n *Node) OnDeleted(fn func(ctx context.Context)) (stop func()) {
 
 // OnCommissioned registers fn for the node's commissioning by the
 // registry — matter.js lifecycle.commissioned (CommissioningClient.ts:373
-// at db91886c), emitted after the record and settings are saved and
+// at effbe2151), emitted after the record and settings are saved and
 // before the node starts.
 func (n *Node) OnCommissioned(fn func(ctx context.Context)) (stop func()) {
 	return ownSignal(&n.on.commissioned, fn)
@@ -267,7 +267,7 @@ func (n *Node) OnCommissioned(fn func(ctx context.Context)) (stop func()) {
 // OnConfigurationVersionChanged registers fn for every report that changed
 // the ConfigurationVersion of the node's BasicInformation (ep the root) or
 // of a bridged endpoint's BridgedDeviceBasicInformation — matter.js
-// lifecycle.configurationVersionChanged (node/client/Peers.ts:757,
+// lifecycle.configurationVersionChanged (node/client/Peers.ts:775,
 // :803-814). The first value the image takes is no change.
 func (n *Node) OnConfigurationVersionChanged(fn func(ctx context.Context, ep *Endpoint)) (stop func()) {
 	return own(&n.on.configurationVersionChanged, fn)
@@ -278,7 +278,7 @@ func (n *Node) OnConfigurationVersionChanged(fn func(ctx context.Context, ep *En
 // second, now and later, with the
 // node first — what a host composes per node id (matter.js gives each
 // paired node its own events, packages/matter.js/src/device/PairedNode.ts:279-292
-// at db91886c). A node's own observers run before these.
+// at effbe2151). A node's own observers run before these.
 
 // OnNodeEndpointInstalled is [Node.OnEndpointInstalled] for every node.
 func (r *Registry) OnNodeEndpointInstalled(fn func(ctx context.Context, n *Node, ep *Endpoint)) (stop func()) {

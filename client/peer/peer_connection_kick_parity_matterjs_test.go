@@ -4,7 +4,7 @@
 package peer
 
 // A port of matter.js packages/protocol/test/peer/PeerConnectionKickTest.ts at
-// db91886c: the kick timing parameters, the kick throttle, the per-origin
+// effbe2151: the kick timing parameters, the kick throttle, the per-origin
 // restart cooldown, the retransmission gate and the restart of one try.
 //
 // matter.js models the closures in isolation; Go tests the closures of

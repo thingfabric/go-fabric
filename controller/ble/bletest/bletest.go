@@ -186,7 +186,7 @@ type Peripheral struct {
 	// then answer no BTP packet of that session, each one handed to the
 	// receiver instead, the connection kept — the stalled peripherals
 	// matter.js's renegotiation workaround targets
-	// (packages/nodejs-ble/test/NobleBleChannelTest.ts:208-212 at db91886c).
+	// (packages/nodejs-ble/test/NobleBleChannelTest.ts:211-215 at effbe2151).
 	Stall func(offeredSegmentSize int) (withhold func(packet []byte))
 	// Faults are the GATT failures every connection shows.
 	Faults Faults
@@ -206,7 +206,7 @@ type Peripheral struct {
 
 // Faults are GATT failures a peripheral or its platform shows, after the
 // fakes of matter.js's channel tests
-// (packages/nodejs-ble/test/NobleBleChannelTest.ts:212-346 at db91886c).
+// (packages/nodejs-ble/test/NobleBleChannelTest.ts:215-349 at effbe2151).
 // Writes are counted per connection, from 1.
 type Faults struct {
 	// UnsubscribeC2 is the error every UnsubscribeC2 returns, the
@@ -522,7 +522,7 @@ func (c *connection) ATTMTUExchanged() <-chan struct{} {
 
 // isHandshakeRequest tells a handshake request from a BTP data packet by
 // its decoding, as the fake service of NobleBleChannelTest.ts does by the
-// header bytes (:238 at db91886c).
+// header bytes (:241 at effbe2151).
 func isHandshakeRequest(data []byte) bool {
 	_, err := btp.DecodeHandshakeRequest(data)
 	return err == nil
@@ -584,8 +584,8 @@ func (c *connection) SubscribeC2(_ context.Context, on func([]byte)) error {
 
 // UnsubscribeC2 implements ble.Connection: the peripheral's BTP session
 // ends (§4.19.4.10) and the GATT server takes a new handshake, as
-// matter.js's server closes on the unsubscribe (BlenoBleServer.ts:81-84 at
-// db91886c). A served session's end drops the connection, as that server's
+// matter.js's server closes on the unsubscribe (BlenoBleServer.ts:93-96 at
+// effbe2151). A served session's end drops the connection, as that server's
 // close does; a stalled session's end leaves it, as the fake peer of
 // NobleBleChannelTest.ts does.
 func (c *connection) UnsubscribeC2(ctx context.Context) error {

@@ -17,7 +17,7 @@ import (
 // Path floors of the base exchange provider: the CapabilityMinima
 // minimums a peer that reports none is assumed to support. Mirrors
 // matter.js packages/protocol/src/protocol/ExchangeProvider.ts:86-91 at
-// db91886c.
+// effbe2151.
 const (
 	DefaultReadPathsSupported      = 9
 	DefaultSubscribePathsSupported = 3
@@ -26,7 +26,7 @@ const (
 // ErrNoSession is a provider without a session to run the exchange on —
 // matter.js's SessionClosedError "No existing session to <address>"
 // (packages/protocol/src/peer/PeerExchangeProvider.ts:116-118 at
-// db91886c), kept under this name — and a closed dedicated session.
+// effbe2151), kept under this name — and a closed dedicated session.
 var ErrNoSession = errors.New("interaction: no session")
 
 // ExchangeOptions configures [Provider.InitiateExchange] — the part of
@@ -46,7 +46,7 @@ type ExchangeOptions struct {
 	// connection it starts) takes a slot of; "" is the peer's medium
 	// profile — matter.js ClientRequest.network
 	// (packages/protocol/src/action/client/ClientRequest.ts:14-24 at
-	// db91886c), "unlimited" disabling the throttle, "icdLit" the priority
+	// effbe2151), "unlimited" disabling the throttle, "icdLit" the priority
 	// network of an await-mode LIT ICD (SustainedSubscription.ts:133-149).
 	Network string
 	// AdditionalMrpDelay, when set, overrides the peer-medium MRP margin of
@@ -63,7 +63,7 @@ type ExchangeOptions struct {
 
 // ClientRequest is what every interaction request carries for its
 // exchange — matter.js ClientRequest (action/client/ClientRequest.ts:13-102
-// at db91886c): the network profile, the MRP margin override and the
+// at effbe2151): the network profile, the MRP margin override and the
 // address override. It is embedded in [ReadRequest], [SubscribeRequest],
 // [WriteOptions] and [InvokeOptions].
 type ClientRequest struct {
@@ -97,7 +97,7 @@ type ClientRequest struct {
 	// re-establishes its session by design and refuses it with
 	// [ErrMalformedRequest]. Mirrors matter.js ClientRequest.requireExistingSession
 	// (packages/protocol/src/action/client/ClientRequest.ts:42-55 at
-	// db91886c), passed to the exchange at ClientInteraction.ts:1279.
+	// effbe2151), passed to the exchange at ClientInteraction.ts:1280.
 	RequireExistingSession bool
 }
 
@@ -141,17 +141,17 @@ type Provider interface {
 	// ExchangeProvider.maxPathsPerInvoke, an abstract member every
 	// provider declares whose value may be undefined
 	// (packages/protocol/src/protocol/ExchangeProvider.ts:79-80 at
-	// db91886c), read as `maxPathsPerInvoke ?? 1`
-	// (packages/protocol/src/action/client/ClientInteraction.ts:730 at
-	// db91886c).
+	// effbe2151), read as `maxPathsPerInvoke ?? 1`
+	// (packages/protocol/src/action/client/ClientInteraction.ts:731 at
+	// effbe2151).
 	MaxPathsPerInvoke() int
 	// Connect connects to the peer ahead of an exchange; a provider that is
 	// already connected returns nil. The interaction calls it before it
 	// queues a command for a batch. Mirrors matter.js
 	// ExchangeProvider.connect, whose default is a no-op "(already
-	// connected)" (ExchangeProvider.ts:103-108 at db91886c), awaited by
-	// #invokeWithBatching without a probe (ClientInteraction.ts:764-769 at
-	// db91886c).
+	// connected)" (ExchangeProvider.ts:103-108 at effbe2151), awaited by
+	// #invokeWithBatching without a probe (ClientInteraction.ts:765-770 at
+	// effbe2151).
 	Connect(ctx context.Context, opts ExchangeOptions) error
 	// Session is the dedicated session, or the newest one; nil for none.
 	Session() *exchange.Session
@@ -194,7 +194,7 @@ func (p *sessionProvider) MaximumPeerResponseTime(ept time.Duration, includeSend
 		return exchange.ReliableMaxPeerResponseTime(ept)
 	}
 	// Our own retransmissions carry the manager's local pad — matter.js
-	// ExchangeManager.ts:533-545 passes localAdditionalMrpDelay and
+	// ExchangeManager.ts:607-619 passes localAdditionalMrpDelay and
 	// localFixedMrpBackoff (W4-ctlim-07).
 	local := exchange.IntervalsOf(p.mgr.LocalParameters())
 	pad := p.mgr.LocalPad()
@@ -208,12 +208,12 @@ func (p *sessionProvider) MaximumPeerResponseTime(ept time.Duration, includeSend
 func (p *sessionProvider) VerifyReachability(context.Context) bool { return true }
 
 // MaxPathsPerInvoke is the dedicated session's (ExchangeProvider.ts:131-133
-// at db91886c).
+// at effbe2151).
 func (p *sessionProvider) MaxPathsPerInvoke() int { return int(p.s.Parameters().MaxPathsPerInvoke) }
 
 // Connect is the base's no-op: the dedicated session is the connection
 // (DedicatedChannelExchangeProvider, ExchangeProvider.ts:123-165, does not
-// override the base's connect, :103-108 at db91886c).
+// override the base's connect, :103-108 at effbe2151).
 func (p *sessionProvider) Connect(context.Context, ExchangeOptions) error { return nil }
 
 func (p *sessionProvider) ReadPathsSupported() int { return DefaultReadPathsSupported }
@@ -320,18 +320,18 @@ func (p *peerProvider) MaximumPeerResponseTime(ept time.Duration, includeSending
 }
 
 // VerifyReachability is Peer.verifyReachability with reason
-// "session-suspect" (ClientInteraction.ts:1112).
+// "session-suspect" (ClientInteraction.ts:1183).
 func (p *peerProvider) VerifyReachability(ctx context.Context) bool {
 	ok, _ := p.p.VerifyReachability(ctx, peer.ReasonSessionSuspect)
 	return ok
 }
 
 // MaxPathsPerInvoke is the peer's session parameters'
-// (PeerExchangeProvider.ts:31-33 at db91886c).
+// (PeerExchangeProvider.ts:31-33 at effbe2151).
 func (p *peerProvider) MaxPathsPerInvoke() int { return int(p.p.SessionParameters().MaxPathsPerInvoke) }
 
 // Connect connects to the peer. Mirrors PeerExchangeProvider's override
-// of connect (PeerExchangeProvider.ts:59-68 at db91886c); the return
+// of connect (PeerExchangeProvider.ts:59-68 at effbe2151); the return
 // without connecting when an existing session is required is this
 // module's own — matter.js keeps that guard in initiateExchange (:79).
 func (p *peerProvider) Connect(ctx context.Context, opts ExchangeOptions) error {

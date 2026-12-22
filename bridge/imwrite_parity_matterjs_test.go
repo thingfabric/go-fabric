@@ -159,7 +159,7 @@ func onTimePath() im.ConcreteAttributePath {
 // TestWriteWildcardPathFlagsEndsTheInteractionParity: a path with
 // WildcardPathFlags ends the write with StatusResponse(INVALID_ACTION) when
 // it is reached — the check is the first step of each element of
-// AttributeWriteResponse.process (:59-66 at db91886c), so the elements before
+// AttributeWriteResponse.process (:59-66 at effbe2151), so the elements before
 // it have been written.
 func TestWriteWildcardPathFlagsEndsTheInteractionParity(t *testing.T) {
 	t.Parallel()
@@ -183,7 +183,7 @@ func TestWriteWildcardPathFlagsEndsTheInteractionParity(t *testing.T) {
 
 // TestWriteNumericListIndexEndsTheInteractionParity: a write path with a
 // numeric ListIndex is answered StatusResponse(INVALID_ACTION) and not
-// written (AttributeWriteResponse.ts:426-431 at db91886c).
+// written (AttributeWriteResponse.ts:426-431 at effbe2151).
 func TestWriteNumericListIndexEndsTheInteractionParity(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -206,7 +206,7 @@ func TestWriteNumericListIndexEndsTheInteractionParity(t *testing.T) {
 // TestWriteOtherNodeParity: a concrete write path naming a node other than
 // this node's id on the session's fabric (none over PASE before AddNOC:
 // UNSPECIFIED_NODE_ID) answers UNSUPPORTED_NODE and is not written
-// (AttributeWriteResponse.ts:178-180, DataResponse.ts:54-63 at db91886c).
+// (AttributeWriteResponse.ts:178-180, DataResponse.ts:54-63 at effbe2151).
 func TestWriteOtherNodeParity(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -291,7 +291,7 @@ func timedRequestBytes(t *testing.T, ms uint16) []byte {
 
 // TestSecondTimedRequestParity: a TimedRequest on an exchange whose timed
 // window still runs is answered INVALID_ACTION and ends the window
-// (packages/protocol/src/protocol/MessageExchange.ts:1088-1092 at db91886c;
+// (packages/protocol/src/protocol/MessageExchange.ts:1088-1092 at effbe2151;
 // connectedhomeip src/app/TimedHandler.cpp:91-96 at 043d5633 answers anything but
 // the Invoke or Write the window waits for InvalidAction), so a following
 // timed Invoke mismatches.
@@ -319,8 +319,8 @@ func TestSecondTimedRequestParity(t *testing.T) {
 
 // TestExpiredTimedWindowParity: a timed window that expired answers the
 // Write or Invoke that follows it TIMEOUT whatever the request's Timed
-// flag says (InteractionServer.ts:431-434 write, :994-997 invoke at
-// db91886c, both before the mismatch check; connectedhomeip
+// flag says (InteractionServer.ts:431-434 write, :999-1002 invoke at
+// effbe2151, both before the mismatch check; connectedhomeip
 // src/app/TimedHandler.cpp:61-72 at 043d5633).
 func TestExpiredTimedWindowParity(t *testing.T) {
 	t.Parallel()
@@ -340,7 +340,7 @@ func TestExpiredTimedWindowParity(t *testing.T) {
 // TestChunkedWriteInTimedWindowParity: a chunked write inside a running
 // timed window is INVALID_ACTION whatever its Timed flag says — matter.js
 // tests the window, not the flag, and before the timed gate
-// (InteractionServer.ts:422-429 at db91886c).
+// (InteractionServer.ts:422-429 at effbe2151).
 func TestChunkedWriteInTimedWindowParity(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -420,7 +420,7 @@ func TestWriteContinuationChunkParity(t *testing.T) {
 // — matter.js opens an exchange for a protocol handler only for an
 // initiator message and otherwise acknowledges and ignores it
 // (packages/protocol/src/protocol/ExchangeManager.ts:456-461, :490-500 at
-// db91886c; the standalone acknowledgement at :497, sent at once). The
+// effbe2151; the standalone acknowledgement at :497, sent at once). The
 // acknowledgement is the one message the bridge sends for it, and it goes
 // out when the request is ignored, not after the pump's grace window.
 func TestNonInitiatorRequestIgnoredParity(t *testing.T) {

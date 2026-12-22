@@ -94,7 +94,7 @@ var (
 // run has not added yet, or never will — keeps its number too: nothing is
 // collected because it is absent, as matter.js keeps every stored number
 // until its store is erased (packages/node/src/storage/server/
-// ServerEndpointStores.ts:33-45 load, :109-130 assignNumber at db91886c).
+// ServerEndpointStores.ts:33-45 load, :109-130 assignNumber at effbe2151).
 // A host that knows a device is gone for good calls Forget.
 //
 // The set is partitioned for a host whose devices come from several
@@ -344,7 +344,7 @@ func (a *Aggregator) findLocked(key string) (part *partition, idx int) {
 // next assembly first erases every endpoint number stored for scope name
 // and their reservations — matter.js erasing each endpoint's store
 // (packages/node/src/node/server/ServerEndpointInitializer.ts:59-65
-// eraseDescendant at db91886c) — and the name is then forgotten. A running node reassembles at once; before [Node.Start]
+// eraseDescendant at effbe2151) — and the name is then forgotten. A running node reassembles at once; before [Node.Start]
 // the retirement rides on Start's assembly. The default partition is
 // refused ([ErrRetireDefault]), and so is a partition that still holds
 // endpoints ([ErrPartitionNotEmpty]): Remove them first, or in a
@@ -409,7 +409,7 @@ func (a *Aggregator) RetirePartition(ctx context.Context, name string) error {
 }
 
 // Add adds ep under the Aggregator — matter.js `aggregator.add(endpoint)`
-// (endpoint/Endpoint.ts:755-770, the insertion :774, at db91886c) — and
+// (endpoint/Endpoint.ts:755-770, the insertion :774, at effbe2151) — and
 // binds a device to the node; a running node reassembles. A device another node holds is refused
 // ([device.ErrAddedElsewhere]), and so is one whose key, or a part's, an
 // endpoint of any partition already serves ([ErrDuplicateKey]). It adds
@@ -438,7 +438,7 @@ func (a *Aggregator) Add(ctx context.Context, ep Endpoint) error {
 // a part: `close()` keeps the endpoint's number reservation
 // (endpoint/Endpoint.ts:998-1007, ServerEndpointInitializer.ts:67-69,
 // where `delete()` would erase it, endpoint/Endpoint.ts:961-966, at
-// db91886c) and the new endpoint with the same id is assigned it
+// effbe2151) and the new endpoint with the same id is assigned it
 // (ServerEndpointInitializer.ts:34-42).
 // A replacement that fails validation ([ErrKeyMismatch],
 // [ErrPolicyMismatch], a part key another endpoint serves:
@@ -459,7 +459,7 @@ func (a *Aggregator) Replace(ctx context.Context, key device.SourceKey, ep Endpo
 // no other device is given them. [Aggregator.Forget] frees them. It
 // mirrors matter.js closing an endpoint, which keeps its number
 // reservation (packages/node/src/node/server/ServerEndpointInitializer.ts:
-// 67-69 at db91886c) and hands it back to the endpoint that returns
+// 67-69 at effbe2151) and hands it back to the endpoint that returns
 // (packages/node/src/storage/server/ServerEndpointStores.ts:117-123). It
 // acts on the default partition.
 func (a *Aggregator) Remove(ctx context.Context, key device.SourceKey) error {
@@ -1784,8 +1784,8 @@ func (a *Aggregator) reassembleLocked(ctx context.Context) error {
 // AccessControl write lock (AccessControl.EnsureEntry).
 //
 // Mirrors matter.js packages/node/src/behaviors/web-rtc-transport-requestor/
-// WebRtcTransportRequestorServer.ts:126-128 at db91886c: initialize runs
-// #nodeOnline (:143-181) at once for a requestor endpoint added to a node
+// WebRtcTransportRequestorServer.ts:125-127 at effbe2151: initialize runs
+// #nodeOnline (:142-180) at once for a requestor endpoint added to a node
 // that is online. Reassembly runs only after Start (a.started), so this is
 // the online case; before Start, camerasOnline installs the entry. The
 // topology is served already, so the entry's write does not depend on the
@@ -1859,7 +1859,7 @@ func (a *Aggregator) snapshot(ctx context.Context) (*endpoint.Topology, error) {
 			// (at 1 until raised): it raises it on a change of the
 			// device's surface (announceSurface), as a matter.js host
 			// enables it by providing an initial value
-			// (BridgedDeviceBasicInformationServer.ts:22-23 at db91886c).
+			// (BridgedDeviceBasicInformationServer.ts:22-23 at effbe2151).
 			spec.ConfigurationVersion = max(spec.ConfigurationVersion, version, 1)
 			specs = append(specs, spec)
 		}

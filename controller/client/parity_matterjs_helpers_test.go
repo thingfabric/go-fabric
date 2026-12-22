@@ -74,7 +74,7 @@ type clientPairOptions struct {
 }
 
 // clientPair is MockSite.addCommissionedPair with
-// subscribedPeer(controller, "peer1") (node-helpers.ts:548): a controller
+// subscribedPeer(controller, "peer1") (node-helpers.ts:552): a controller
 // and a device with an OnOffLight, commissioned through the controller's
 // registry, the node's default subscription active (unless the commission
 // turned it off).

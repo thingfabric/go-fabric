@@ -72,7 +72,7 @@ type outboundReliableTracker struct {
 	rtt mrpRTTWindow
 	// baseIntervalFor resolves the peer-appropriate MRP base interval
 	// for the session (peer-advertised active/idle interval selected
-	// by peer activity — matter.js MRP.ts:181 at db91886c). nil, or a
+	// by peer activity — matter.js MRP.ts:181 at effbe2151). nil, or a
 	// session the resolver does not know, falls back to the spec idle
 	// default.
 	// Set once at construction; read without the mutex.
@@ -201,7 +201,7 @@ type exchangeKick struct {
 // for the next message before it abandons the transfer: the budget over
 // the four waits between five transmissions, less 100 ms for the last one
 // to arrive — 7.4 s.
-// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:62-78 at db91886c
+// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:62-78 at effbe2151
 // (BDX_PEER_RESPONSE_BUDGET, BDX_RESPONSE_BUDGET_MARGIN, BDX_MAX_RETRANSMISSION_INTERVAL).
 const bdxMaxRetransmissionInterval = 30*time.Second/mrp.MaxRetransmissions - 100*time.Millisecond
 
@@ -209,7 +209,7 @@ const bdxMaxRetransmissionInterval = 30*time.Second/mrp.MaxRetransmissions - 100
 // [bdxMaxRetransmissionInterval] for a message of a BDX exchange — every
 // wait, the first and each retransmission's, in either role, below the
 // peer's idle interval too; any other message's wait is d.
-// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:1296-1319 at db91886c
+// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:1296-1319 at effbe2151
 // (#backOffFor: the BDX cap is taken after the fixed backoff is added).
 func capBDXWait(kick *exchangeKick, d time.Duration) time.Duration {
 	if kick != nil && kick.bdx {
@@ -325,7 +325,7 @@ func (t *outboundReliableTracker) Track(counter datatype.MessageCounter, session
 // with [errExchangeAwaitsAck] while an earlier message of the same
 // exchange still waits for its acknowledgement — the caller then does not
 // send it. Mirrors matter.js
-// packages/protocol/src/protocol/MessageExchange.ts:715-719 at db91886c
+// packages/protocol/src/protocol/MessageExchange.ts:715-719 at effbe2151
 // (a send while #sentMessageToAck is set throws "has not been acked yet,
 // cannot send a new message"; review II, hs 4b). An exchange of the other
 // role that shares the id is another exchange, with its own slot
@@ -355,7 +355,7 @@ func (t *outboundReliableTracker) trackKickable(counter datatype.MessageCounter,
 // markSent records the first transmission of the kickable message counter
 // of sessionID as gone out at at, the instant its schedule was armed from:
 // from now on a liveness kick may retransmit it. Mirrors matter.js
-// packages/protocol/src/protocol/MessageExchange.ts:840-842 at db91886c
+// packages/protocol/src/protocol/MessageExchange.ts:840-842 at effbe2151
 // (#lastTransmissionAt once the first send resolved).
 func (t *outboundReliableTracker) markSent(sessionID datatype.SessionID, counter datatype.MessageCounter, at time.Time) {
 	t.mu.Lock()
@@ -375,9 +375,9 @@ func (t *outboundReliableTracker) markSent(sessionID datatype.SessionID, counter
 // reports whether it retransmitted; a send that failed counts too, as
 // matter.js's kick has replaced the standalone acknowledgement once it
 // started the retransmission.
-// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:593-646 at db91886c
+// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:593-646 at effbe2151
 // (#kickRetransmissionForLiveness),
-// packages/protocol/src/protocol/MessageExchange.ts:956-1040 at db91886c
+// packages/protocol/src/protocol/MessageExchange.ts:956-1040 at effbe2151
 // (#retransmitMessage: counted, stamped, re-armed after the send).
 func (t *outboundReliableTracker) kickForLiveness(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, dupCounter datatype.MessageCounter, now time.Time, active, threshold time.Duration, send func(net.Addr, []byte) error) bool {
 	if t == nil || sessionID == 0 {
@@ -458,7 +458,7 @@ var errExchangeAwaitsAck = errors.New("bridge: outbound retransmit: the exchange
 // TrackWithMargin is [outboundReliableTracker.Track] with margin added to
 // the base interval of every (re)transmission before the backoff
 // amplifies it: matter.js MessageExchange #sendAdditionalDelay
-// (MessageExchange.ts:1281-1284 at db91886c) passed as
+// (MessageExchange.ts:1281-1284 at effbe2151) passed as
 // retransmissionIntervalOf's additionalDelay (MRP.ts, `baseInterval =
 // (isPeerActive ? activeInterval : idleInterval) + additionalDelay`).
 func (t *outboundReliableTracker) TrackWithMargin(counter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, datagram []byte, dest net.Addr, now time.Time, margin time.Duration) {
@@ -516,8 +516,8 @@ func (t *outboundReliableTracker) forgetInstalled(sessionID datatype.SessionID) 
 // having authenticated: every PBKDFParamResponse, Pake2, Sigma2 and
 // StatusReport of a handshake is one, paced by the intervals that peer
 // stated, which neither reference clamps (matter.js
-// packages/protocol/src/session/SessionIntervals.ts:52-53 at db91886c; chip
-// src/protocols/secure_channel/PairingSession.cpp:175-189 at 6170af84).
+// packages/protocol/src/session/SessionIntervals.ts:52-53 at effbe2151; chip
+// src/protocols/secure_channel/PairingSession.cpp:175-189 at 043d5633).
 //
 // The rule is this module's own (review II, owner decision 23): a message
 // on the unsecured session is always sent and always tracked, and when the
@@ -545,13 +545,13 @@ func (t *outboundReliableTracker) forgetInstalled(sessionID datatype.SessionID) 
 // Neither reference has the rule. matter.js has no table: the message
 // awaiting its acknowledgement and its timer are fields of the exchange
 // (packages/protocol/src/protocol/MessageExchange.ts:301 and :309 at
-// db91886c). connectedhomeip has a table for all sessions whose default
+// effbe2151). connectedhomeip has a table for all sessions whose default
 // size happens to be the same number (src/messaging/ReliableMessageMgr.h:267,
-// src/lib/core/CHIPConfig.h:303-305 at 6170af84) and does not send a
+// src/lib/core/CHIPConfig.h:303-305 at 043d5633) and does not send a
 // message that does not fit (src/messaging/ReliableMessageMgr.cpp:254-263,
 // src/messaging/ExchangeMessageDispatch.cpp:63-64) — a bound it enforces
 // only where its pools are static, which Linux and Darwin are not
-// (src/lib/support/Pool.h:619-626,
+// (src/lib/support/Pool.h:609-616,
 // src/platform/Linux/SystemPlatformConfig.h:41). Refusing the newest
 // message is what this module did first and gave up: any node on the link
 // could then stop every handshake with sixteen Sigma1 a minute (review II,
@@ -589,7 +589,7 @@ const unsecuredEntryLifetime = 60 * time.Second
 //
 // One message awaiting its acknowledgement per exchange is matter.js's rule,
 // and matter.js refuses the new message (MessageExchange.ts:715-719 at
-// db91886c). The bridge's interaction replies and reports are tracked
+// effbe2151). The bridge's interaction replies and reports are tracked
 // through [outboundReliableTracker.TrackOnExchange], which refuses as
 // matter.js does (hs 4b), and a BDX transfer's messages through
 // [outboundReliableTracker.trackKickable], whose send first waits
@@ -601,7 +601,7 @@ const unsecuredEntryLifetime = 60 * time.Second
 // The number is matter.js's: at most 30 non-closed exchanges per secure
 // session, the least recently active closed beyond it
 // (packages/protocol/src/protocol/ExchangeManager.ts:62, :587-604 at
-// db91886c), the bound [maxExchangesPerSession] keeps on the bridge's
+// effbe2151), the bound [maxExchangesPerSession] keeps on the bridge's
 // exchange tables too.
 const secureExchangeLimit = 30
 
@@ -672,7 +672,7 @@ func (t *outboundReliableTracker) track(counter datatype.MessageCounter, session
 	cp := make([]byte, len(datagram))
 	copy(cp, datagram)
 	// The initial wait before the first retransmit uses the full spec
-	// formula at transmission 0 — matter.js MRP.ts:181 (at db91886c)
+	// formula at transmission 0 — matter.js MRP.ts:181 (at effbe2151)
 	// evaluates the peer-appropriate base interval for every
 	// transmission including the first.
 	delay := capBDXWait(kick, mrp.BackoffDuration(t.entryBase(sessionID, peer, now)+margin, 0, rand.Float64)+time.Duration(t.fixedBackoff.Load()))
@@ -948,7 +948,7 @@ func (t *outboundReliableTracker) Untrack(sessionID datatype.SessionID, counter 
 // aborts the exchange of a pairing session that is cleared while it still
 // waits for a response, and clears its retransmission entry with it
 // (src/messaging/ExchangeHolder.h:133-139, src/messaging/ExchangeContext.cpp:277-287
-// and :241-246 at 6170af84, `Abort` → `DoClose(true)` →
+// and :241-246 at 043d5633, `Abort` → `DoClose(true)` →
 // `ClearRetransTable(this)`). A handshake that fails on a message does not
 // call it: what it sent goes on being retransmitted
 // ([Bridge.sendHandshakeFailureReport], owner decision 173). Neither
@@ -967,7 +967,7 @@ func (t *outboundReliableTracker) Untrack(sessionID datatype.SessionID, counter 
 // to pick the same id stays, and so does one of another initiator's
 // handshake on the same exchange id (matter.js keeps each initiator's
 // exchanges in its own unsecured session, ExchangeManager.ts:307-311 and
-// :400 at db91886c).
+// :400 at effbe2151).
 func (t *outboundReliableTracker) AbandonUnsecuredExchange(hk HandshakeKey) int {
 	cleared, _ := t.abandonUnsecuredExchange(hk)
 	return cleared
@@ -999,7 +999,7 @@ func (t *outboundReliableTracker) abandonUnsecuredExchange(hk HandshakeKey) (cle
 // more. It returns the number of entries dropped. Session 0 (the unsecured session) is left alone: its entries
 // belong to handshakes, which end on their own clock. matter.js stops
 // retransmitting when the send fails with SessionClosedError
-// (MessageExchange.ts:1030-1036 at db91886c, the lines
+// (MessageExchange.ts:1030-1036 at effbe2151, the lines
 // [outboundReliableTracker.Tick] cites); review II,
 // R2-P2-sess-06.
 func (t *outboundReliableTracker) DropSession(sessionID datatype.SessionID) int {
@@ -1040,7 +1040,7 @@ func (t *outboundReliableTracker) Ack(sessionID datatype.SessionID, acked dataty
 // ([outboundReliableTracker.Track]) — and reports whether it did. An
 // acknowledgement that names another exchange's message clears nothing
 // there. Mirrors matter.js
-// packages/protocol/src/protocol/MessageExchange.ts:534-555 at db91886c:
+// packages/protocol/src/protocol/MessageExchange.ts:534-555 at effbe2151:
 // the acknowledgement is evaluated inside the exchange only, against the
 // one message it sent that still awaits its acknowledgement (review II,
 // phase 7, decision 278).
@@ -1088,7 +1088,7 @@ func (t *outboundReliableTracker) ack(key outboundKey, belongs func(*outboundEnt
 // handshake. matter.js acts on an acknowledgement inside the exchange of
 // the unsecured session the message names
 // (packages/protocol/src/protocol/ExchangeManager.ts:305-311 and :397-400,
-// MessageExchange.ts:534-550 at db91886c); an acknowledgement of another
+// MessageExchange.ts:534-550 at effbe2151); an acknowledgement of another
 // handshake's counter is stray there and is here.
 func (t *outboundReliableTracker) AckUnsecured(hk HandshakeKey, acked datatype.MessageCounter) bool {
 	return t.ack(outboundKey{0, acked}, func(e *outboundEntry) bool {
@@ -1165,7 +1165,7 @@ type outboundTickResult struct {
 // error is surfaced via the result slice and counts as the transmission:
 // the entry keeps the backoff the sweep scheduled, so a failing socket
 // spends the retry budget on the MRP schedule, not at the pump's cadence.
-// Mirrors matter.js MessageExchange.ts:963-964 and :1030-1036 at db91886c
+// Mirrors matter.js MessageExchange.ts:963-964 and :1030-1036 at effbe2151
 // (#retransmitMessage counts the retransmission before it sends, and a
 // failed send that is not SessionClosedError still runs
 // #initializeResubmission with the computed backoff).
@@ -1215,7 +1215,7 @@ func (t *outboundReliableTracker) Tick(now time.Time, send func(net.Addr, []byte
 		p.nextSendAt = now.Add(delay)
 		// The liveness kick's view: stamped before the send, the
 		// transmission under way until it returned (MessageExchange.ts:1012,
-		// :1029 at db91886c).
+		// :1029 at effbe2151).
 		p.interval, p.sentAt, p.inFlight = delay, now, true
 		todo = append(todo, resend{key: key, p: p, dest: p.dest, datagram: p.datagram})
 	}

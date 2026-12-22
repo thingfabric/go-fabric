@@ -93,7 +93,7 @@ func TestSessionParametersParityMatterJS(t *testing.T) {
 // TestSessionIntervalZeroIsUnstatedDivergence is a named divergence
 // (notes/parity/by_design.md BD-Matter-SessionIntervalZeroIsUnstated):
 // matter.js takes an idle interval, active interval or active threshold a
-// peer sends as 0 (SessionParameters.ts:107-110 at db91886c); here a sent
+// peer sends as 0 (SessionParameters.ts:107-110 at effbe2151); here a sent
 // 0 decodes to the zero value, the same Parameters as a structure that
 // leaves the field out, so a reader falls back to the spec default.
 func TestSessionIntervalZeroIsUnstatedDivergence(t *testing.T) {

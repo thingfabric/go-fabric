@@ -16,7 +16,7 @@ import (
 )
 
 // ReadRequest is a read — matter.js ClientRead
-// (packages/protocol/src/action/client/ClientRead.ts:10-16 at db91886c):
+// (packages/protocol/src/action/client/ClientRead.ts:10-16 at effbe2151):
 // a Read as Read() formulates it (action/request/Read.ts:28-91), with
 // numeric paths, the ClientRequest and includeKnownVersions.
 type ReadRequest struct {
@@ -134,7 +134,7 @@ func encodeReadingRequest(r im.ReadRequest) ([]byte, error) {
 }
 
 // emptyArraySize is what matter.js's `dataVersionFilters: []` adds to the
-// request it measures (InteractionMessenger.ts:1006-1009): the array's
+// request it measures (InteractionMessenger.ts:1211-1214): the array's
 // control byte, context tag and end of container.
 const emptyArraySize = 3
 
@@ -153,7 +153,7 @@ func encodeFitting(r readingRequest, maxPayload int) ([]byte, error) {
 // encodeFittingAll is [encodeFitting] that also tells whether the request
 // carries all its DataVersionFilters, none dropped — the
 // allDataVersionFiltersSent of #encodeReadingRequest
-// (InteractionMessenger.ts:1186-1216 at db91886c).
+// (InteractionMessenger.ts:1199-1229 at effbe2151).
 func encodeFittingAll(r readingRequest, maxPayload int) (b []byte, allSent bool, err error) {
 	b, err = r.encode(r.filters())
 	if err != nil || len(b) <= maxPayload {

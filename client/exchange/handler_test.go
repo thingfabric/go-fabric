@@ -169,7 +169,7 @@ func countInbound(m *Manager) int {
 // TestSigma1ReachesHandlerOnInboundSession: a Sigma1 on an unsecured
 // session the peer opens reaches the Secure Channel handler
 // (ExchangeManager.ts:307-311, :324-327, SecureChannelProtocol.ts:132-134
-// at db91886c): the
+// at effbe2151): the
 // session is keyed by the peer's source node id, our messages name it as
 // destination, a retransmitted Sigma1 is acknowledged on the same exchange,
 // the peer's next message reaches the handler's Next, and the session is
@@ -245,7 +245,7 @@ func TestSigma1WithoutHandlerIsAcknowledged(t *testing.T) {
 }
 
 // TestPBKDFParamRequestIsRefused: a PBKDFParamRequest is answered with a
-// StatusReport Failure / InvalidParam (SecureChannelProtocol.ts:129-137);
+// StatusReport Failure / InvalidParam (SecureChannelProtocol.ts:121-129);
 // once acknowledged the exchange and the inbound session close.
 func TestPBKDFParamRequestIsRefused(t *testing.T) {
 	t.Parallel()
@@ -271,7 +271,7 @@ func TestPBKDFParamRequestIsRefused(t *testing.T) {
 }
 
 // TestPeerOpenedExchangeOnClosingSessionDeclined: a session that is lost
-// declines a new exchange (ExchangeManager.ts:435-438 at db91886c) — no handler call,
+// declines a new exchange (ExchangeManager.ts:435-438 at effbe2151) — no handler call,
 // no ack.
 //
 // The session is lost the way the manager loses one — handlePeerLoss,

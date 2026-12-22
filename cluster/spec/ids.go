@@ -19,7 +19,7 @@ var ErrIllegalID = errors.New("spec: illegal element id")
 // prefix and type suffix, refusing a prefix above 0xfff4 and the suffix
 // 0xffff. Mirrors matter.js
 // packages/types/src/datatype/ManufacturerExtensibleIdentifier.ts:29-52
-// at db91886c (Mei.fromMei).
+// at effbe2151 (Mei.fromMei).
 func fromMei(mei uint32) (prefix, suffix uint32, why string) {
 	prefix, suffix = mei>>16, mei&0xffff
 	switch {
@@ -34,7 +34,7 @@ func fromMei(mei uint32) (prefix, suffix uint32, why string) {
 // CheckClusterID refuses an illegal cluster id: a standard cluster's
 // suffix is 0x0000 - 0x7fff, a vendor-specific one's 0xfc00 - 0xfffe.
 // Mirrors matter.js packages/types/src/datatype/ClusterId.ts:22-41 at
-// db91886c.
+// effbe2151.
 func CheckClusterID(id datatype.ClusterID) error {
 	prefix, suffix, why := fromMei(uint32(id))
 	switch {
@@ -49,7 +49,7 @@ func CheckClusterID(id datatype.ClusterID) error {
 
 // CheckAttributeID refuses an illegal attribute id: a global one is
 // 0xf000 - 0xfffe, any other's suffix 0x0000 - 0x4fff. Mirrors matter.js
-// packages/types/src/datatype/AttributeId.ts:20-34 at db91886c.
+// packages/types/src/datatype/AttributeId.ts:20-34 at effbe2151.
 func CheckAttributeID(id datatype.AttributeID) error {
 	if id >= 0xf000 && id <= 0xfffe {
 		return nil
@@ -63,7 +63,7 @@ func CheckAttributeID(id datatype.AttributeID) error {
 
 // CheckCommandID refuses an illegal command id: its suffix is 0x00 -
 // 0xff. Mirrors matter.js packages/types/src/datatype/CommandId.ts:21-32
-// at db91886c.
+// at effbe2151.
 func CheckCommandID(id datatype.CommandID) error {
 	_, suffix, why := fromMei(uint32(id))
 	if why == "" && suffix > 0xff {
@@ -74,7 +74,7 @@ func CheckCommandID(id datatype.CommandID) error {
 
 // CheckEventID refuses an illegal event id: its suffix is 0x00 - 0xff.
 // Mirrors matter.js packages/types/src/datatype/EventId.ts:20-29 at
-// db91886c.
+// effbe2151.
 func CheckEventID(id datatype.EventID) error {
 	_, suffix, why := fromMei(uint32(id))
 	if why == "" && suffix > 0xff {
@@ -95,7 +95,7 @@ func idError(why string) error {
 // ValidatedElements #validateSchema, which records a fatal error per
 // illegal id and reports them together
 // (packages/node/src/behavior/cluster/ValidatedElements.ts:185-225, report
-// :154-177 at db91886c).
+// :154-177 at effbe2151).
 func checkElementIDs(def *Cluster) error {
 	var errs []error
 	named := func(element string, err error) {

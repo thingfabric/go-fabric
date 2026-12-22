@@ -60,7 +60,7 @@ const (
 	// short interactive command bursts can ride a single packet. Drop
 	// to 0 in tests for deterministic timing. It is matter.js's
 	// STANDALONE_ACK_TIMEOUT (packages/protocol/src/protocol/MRP.ts:48,
-	// 200 ms, at db91886c) and the one name of that delay: client/exchange
+	// 200 ms, at effbe2151) and the one name of that delay: client/exchange
 	// waits it for a piggyback too (#722).
 	DefaultStandaloneAckDelay = 200 * time.Millisecond
 )
@@ -163,12 +163,12 @@ func NewAckTracker(delay time.Duration) *AckTracker {
 // kept with its DueAt, so a duplicate does not slide the deadline. One
 // pending for a different counter is not covered by the new ack — an MRP
 // ack names a single counter (chip ReliableMessageMgr.cpp:339-342
-// CheckAndRemRetransTable, matter.js MessageExchange.ts:534-539 at db91886c
+// CheckAndRemRetransTable, matter.js MessageExchange.ts:534-539 at effbe2151
 // compares `ackedMessageId !== sentMessageIdToAck`) — so it is made due at
 // once for the next [AckTracker.Due] to emit as a standalone ack, and the
 // new counter becomes the pending one. Mirrors chip
 // ReliableMessageContext.cpp:158-171 ("forcing tx of solitary ack") and
-// matter.js MessageExchange.ts:568-572 at db91886c, which send the
+// matter.js MessageExchange.ts:568-572 at effbe2151, which send the
 // pending ack standalone before taking the new one.
 func (t *AckTracker) Owe(key ExchangeKey, ackCounter datatype.MessageCounter, now time.Time) {
 	t.mu.Lock()
@@ -225,7 +225,7 @@ func (t *AckTracker) Discharge(key ExchangeKey) (datatype.MessageCounter, bool) 
 // duplicates: the peer is retransmitting precisely because it never
 // saw an ack, so delaying the fresh ack by the grace window invites
 // further retransmits. Mirrors matter.js
-// packages/protocol/src/protocol/MessageExchange.ts:514-523 at db91886c
+// packages/protocol/src/protocol/MessageExchange.ts:514-523 at effbe2151
 // (duplicate + requiresAck → sendStandaloneAckForMessage without delay,
 // :520, unless #kickRetransmissionForLiveness re-sent the pending
 // message, :519 — the caller's part, Bridge.kickForLiveness in bridge).

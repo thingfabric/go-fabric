@@ -69,7 +69,7 @@ func TestExchangeManagerPeerLoss(t *testing.T) {
 	t.Run("keeps a session of the peer registered after the failing exchange started", func(t *testing.T) {
 		t.Parallel()
 		// The cutoff is the registration count the exchange took at its
-		// creation (ExchangeManager.ts:623, :650 at db91886c), not a time.
+		// creation (ExchangeManager.ts:623, :650 at effbe2151), not a time.
 		m, s, _, _ := emFailingPeer(t, false)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		newer, err := m.NewSecureSession(SecureSessionConfig{
@@ -153,7 +153,7 @@ func TestExchangeManagerInboundUnsecuredSessions(t *testing.T) {
 		t.Parallel()
 		// The controller hands an unsecured session's Sigma1 to the Secure
 		// Channel handler; it answers nothing and closes the exchange, as
-		// silentHandler does (ExchangeManagerTest.ts:555-564).
+		// silentHandler does (ExchangeManagerTest.ts:1259-1268).
 		m, _, clock := newTestManager(t, Config{})
 		handled := make(chan struct{}, 4)
 		m.SetProtocolHandler(mrp.SecureChannelProtocolID, func(x *Exchange, _ *Message) {

@@ -174,8 +174,8 @@ type OpenWindowParams struct {
 	IsUncommissioned bool
 	// JointFabric opens the window as a Joint Fabric administrator's
 	// joint commissioning window: an enhanced window advertised CM=3
-	// (connectedhomeip CommissioningWindowManager.cpp:413-419, :491 at
-	// 6170af84). The JointFabricAdministrator server sets it.
+	// (connectedhomeip CommissioningWindowManager.cpp:456-462, :534 at
+	// 043d5633). The JointFabricAdministrator server sets it.
 	JointFabric bool
 }
 
@@ -219,10 +219,10 @@ type AdministratorCommissioningConfig struct {
 	// (GeneralCommissioning.FailSafeArmed): both open commands answer Busy
 	// while it is, the "fail-safe fully disarmed" pre-condition of chip
 	// AdministratorCommissioningLogic.cpp:53 (OpenCommissioningWindow) and
-	// :94 (OpenBasicCommissioningWindow) at 6170af84:
+	// :94 (OpenBasicCommissioningWindow) at 043d5633:
 	// VerifyOrReturnError(IsFailSafeFullyDisarmed(), Busy); matter.js
 	// takes the commissioner from its environment, so the check always
-	// runs (AdministratorCommissioningServer.ts:216-224 at db91886c,
+	// runs (AdministratorCommissioningServer.ts:216-224 at effbe2151,
 	// DeviceCommissioner.isFailsafeArmed). Required:
 	// [NewAdministratorCommissioning] fails without it
 	// ([ErrFailSafeProbeMissing]), so no server opens a window over a
@@ -396,7 +396,7 @@ func (a *AdministratorCommissioning) MatterWrite(_ context.Context, attrID datat
 // assertNoCommissioningInProgress is Busy while the fail-safe is armed
 // or an administrator's window is open, and without a controller to
 // open one. Mirrors matter.js
-// AdministratorCommissioningServer.ts:216-224 at db91886c
+// AdministratorCommissioningServer.ts:216-224 at effbe2151
 // (#assertNoCommissioningInProgress: isFailsafeArmed, then
 // isAdministratorWindowOpen). The probe is called without the server's
 // lock. A server without a probe — the zero value, which
@@ -432,7 +432,7 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 			return nil, errAdmCommInvalidFields
 		}
 		// The check order of matter.js's openCommissioningWindow
-		// (AdministratorCommissioningServer.ts:70-113 at db91886c, #4878):
+		// (AdministratorCommissioningServer.ts:70-113 at effbe2151, #4878):
 		// the administrator's fabric first — a session without one (PASE
 		// before AddNOC) answers PAKEParameterError as chip does
 		// (#adminFabric, :171-180) — then Busy for an armed fail-safe or
@@ -550,7 +550,7 @@ func (a *AdministratorCommissioning) openBasicWindow(ctx context.Context, fields
 	// openBasicCommissioningWindow runs #adminFabric and
 	// #assertNoCommissioningInProgress like openCommissioningWindow
 	// (AdministratorCommissioningServer.ts:116-127, :171-180, :216-224
-	// at db91886c) and opens through DeviceCommissioner
+	// at effbe2151) and opens through DeviceCommissioner
 	// .allowBasicCommissioning with the node's own passcode.
 	fabIdx, _, _ := contract.SubjectOf(ctx).FabricView() // a peer's fabric only
 	if fabIdx == 0 {
@@ -636,7 +636,7 @@ var (
 	// errAdmCommBusy is FAILURE with the cluster-specific Busy (0x02), as
 	// matter.js throws AdministratorCommissioning.BusyError in
 	// #assertNoCommissioningInProgress (AdministratorCommissioningServer.ts:216-224
-	// at db91886c: :218 with a fail-safe armed, :222 with an administrator
+	// at effbe2151: :218 with a fail-safe armed, :222 with an administrator
 	// window open) — not the IM-level BUSY.
 	// TC-CADMIN-1.5 step 14 reads the cluster status from the error.
 	errAdmCommBusy               = spec.ClusterErrorf(contract.StatusFailure, 0x02, "core: AdministratorCommissioning busy: a commissioning is in progress, or none can start")
@@ -659,7 +659,7 @@ var (
 	// errAdmCommWindowNotOpen mirrors Matter §11.19.8.3 Step 2 WindowNotOpen
 	// cluster-specific failure, returned when RevokeCommissioning is
 	// called while no window is open. Both matter.js
-	// AdministratorCommissioningServer.ts:157-160 at db91886c (throws
+	// AdministratorCommissioningServer.ts:157-160 at effbe2151 (throws
 	// WindowNotOpenError)
 	// and chip AdministratorCommissioningLogic.cpp:115-119
 	// (ClusterStatusCode::kWindowNotOpen = 0x04) require ClusterStatus=0x04.

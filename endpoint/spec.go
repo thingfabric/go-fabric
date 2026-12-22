@@ -145,7 +145,7 @@ type Spec struct {
 	// closes an endpoint and adds another under the same id: every one of
 	// its clusters starts at a new random DataVersion (matter.js
 	// packages/node/src/behavior/state/managed/Datasource.ts:763 at
-	// db91886c) and the bridge reports every readable attribute but the
+	// effbe2151) and the bridge reports every readable attribute but the
 	// changes-omitted ones to the running subscriptions
 	// (packages/node/src/node/integration/
 	// ProtocolService.ts:290-296). What a controller wrote under the key
@@ -160,7 +160,7 @@ type Spec struct {
 	// IdentifyType is the IdentifyType the endpoint's Identify server
 	// serves: how the device identifies itself when a controller asks it
 	// to (the typed declaration's Initial, device.New). The zero value is
-	// None, matter.js's default (IdentifyServer.ts:37-40 at db91886c); a
+	// None, matter.js's default (IdentifyServer.ts:36-39 at effbe2151); a
 	// value outside IdentifyTypeEnum refuses the assembly. The type is the
 	// host's knowledge, never the module's. An assembly that states
 	// another type for the key is served, once committed, by a new

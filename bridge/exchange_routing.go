@@ -29,8 +29,8 @@ const timedSweepInterval = time.Minute
 // with a matching exchangeID from a different session and pass the
 // timed gate. Mirrors connectedhomeip, where the deadline is state of
 // the TimedHandler that is the delegate of the one exchange the
-// TimedRequest arrived on (src/app/InteractionModelEngine.cpp:967-979,
-// src/app/TimedHandler.cpp:61-72, :137-138 at 6170af84), and a message
+// TimedRequest arrived on (src/app/InteractionModelEngine.cpp:996-1008,
+// src/app/TimedHandler.cpp:61-72, :137-138 at 043d5633), and a message
 // reaches an exchange only when its session matches as well as its
 // exchange id (src/messaging/ExchangeMgr.cpp:296,
 // src/messaging/ExchangeContext.cpp:364-374).
@@ -121,7 +121,7 @@ type exchangeRouting struct {
 	// chunk-streaming loop. matter.js's
 	// `InteractionMessenger.ts:sendDataReportMessage(_, waitForAck=true)`
 	// blocks on the peer's IM:StatusResponse between every chunk;
-	// Apple's ReadClient (`connectedhomeip/src/app/ReadClient.cpp:541`
+	// Apple's ReadClient (`connectedhomeip/src/app/ReadClient.cpp:574`
 	// → `OnMessageReceived`) emits one per inbound ReportData and
 	// expects the next chunk only after the round-trip closes. Without
 	// this synchronisation go-fabric burst-fires every chunk and
@@ -153,9 +153,9 @@ type exchangeRouting struct {
 // have waiting for their Write or Invoke; the TimedRequest past it is
 // answered Busy ([Bridge.dispatchTimedRequest]). The number is
 // connectedhomeip's CHIP_IM_MAX_NUM_TIMED_HANDLER
-// (src/lib/core/CHIPConfig.h:1010-1011 at 6170af84), whose pool is
+// (src/lib/core/CHIPConfig.h:1010-1011 at 043d5633), whose pool is
 // node-wide and answers Busy when exhausted
-// (src/app/InteractionModelEngine.cpp:963-973); per session here, so one
+// (src/app/InteractionModelEngine.cpp:992-1002); per session here, so one
 // session cannot use up another's.
 const maxPendingTimedRequests = 8
 
@@ -255,15 +255,15 @@ const writeTxTTL = time.Minute
 // have open at once: each keeps the hold of its last chunk's attribute
 // until its final chunk or [writeTxTTL] — a hold taken once the ACL grants
 // the write (matter.js takes it before, InteractionServer.ts:538-548 at
-// db91886c; this module after, review II owner decision 52), so without
+// effbe2151; this module after, review II owner decision 52), so without
 // the bound a session could hold one attribute it may write per exchange
 // id (review II, R2-P1-req-03, owner decision 30; by_design
 // BD-chip-ChunkedWritesBounded). A controller runs
 // one write interaction per exchange and one chunked write at a time;
 // the number is connectedhomeip's CHIP_IM_MAX_NUM_WRITE_HANDLER
-// (src/lib/core/CHIPConfig.h:991-992 at 6170af84), whose pool is
+// (src/lib/core/CHIPConfig.h:991-992 at 043d5633), whose pool is
 // node-wide and answers Busy when exhausted
-// (src/app/InteractionModelEngine.cpp:951-960); per session here, so one
+// (src/app/InteractionModelEngine.cpp:980-989); per session here, so one
 // session cannot use up another's — the choice
 // [maxPendingTimedRequests] makes. The chunk that would open one more is
 // answered Busy ([Bridge.dispatchWriteRequest]).

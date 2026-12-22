@@ -80,7 +80,7 @@ type OTASoftwareUpdateRequestor struct {
 	// nothing and the stores land in the order the writes commit (matter.js
 	// holds the datasource across a write's change and the commit's
 	// comparison, packages/node/src/behavior/state/managed/
-	// Datasource.ts:1554-1559 and :1662-1673 at db91886c). It is taken
+	// Datasource.ts:1554-1559 and :1662-1673 at effbe2151). It is taken
 	// before mu, never under it, and the store is called under it.
 	writeMu sync.Mutex
 	// mu guards the emitter, the endpoint, the attribute state, the
@@ -438,7 +438,7 @@ func NewOTASoftwareUpdateRequestor(cfg OTARequestorConfig) (*OTASoftwareUpdateRe
 		cfg.TransferProtocols = []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxSynchronous}
 	} else if !slices.Contains(cfg.TransferProtocols, provdef.DownloadProtocolBdxSynchronous) {
 		// matter.js's query carries BDX synchronous by default
-		// (OtaSoftwareUpdateRequestorServer.ts:1367-1372 at db91886c).
+		// (OtaSoftwareUpdateRequestorServer.ts:1411-1416 at effbe2151).
 		return nil, errors.New("core: OTA requestor TransferProtocols must include otasoftwareupdateprovider.DownloadProtocolBdxSynchronous")
 	} else {
 		cfg.TransferProtocols = slices.Clone(cfg.TransferProtocols)
@@ -632,9 +632,9 @@ func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID dat
 	r.mu.Unlock()
 	// The fabric's entries as they are: nothing is stored, nothing
 	// reported and nothing scheduled — matter.js reacts to
-	// defaultOtaProviders$Changed (OtaSoftwareUpdateRequestorServer.ts:188),
+	// defaultOtaProviders$Changed (OtaSoftwareUpdateRequestorServer.ts:197),
 	// which a commit emits only for a changed value (Datasource.ts:1692-1708
-	// at db91886c, #noteIfChanged).
+	// at effbe2151, #noteIfChanged).
 	if slices.Equal(held, entries) {
 		r.writeMu.Unlock()
 		return nil, nil
@@ -738,8 +738,8 @@ func (r *OTASoftwareUpdateRequestor) MatterInvoke(ctx context.Context, cmdID dat
 // otaActiveProvidersPerFabric is the share of the active provider list one
 // fabric's announcements hold, and of the announcements deferred behind a
 // query. matter.js bounds the list nowhere (#addActiveOtaProvider pushes,
-// OtaSoftwareUpdateRequestorServer.ts:423-438 at db91886c) and handles an
-// announcement inline (:376-420); one fabric's Administer subject could
+// OtaSoftwareUpdateRequestorServer.ts:432-447 at effbe2151) and handles an
+// announcement inline (:385-429); one fabric's Administer subject could
 // grow the list —
 // and the state stored with each announcement — for every fabric. The
 // number is the module's: one DefaultOTAProviders entry per fabric and
@@ -926,8 +926,8 @@ func (r *OTASoftwareUpdateRequestor) markActiveOtaProviderNoUpdate(ctx context.C
 // behind a query go too, and the stored state is written without them: a
 // later fabric that receives the index inherits none (review II,
 // R2-P6-store-1204 — matter.js keeps activeOtaProviders node-wide and has
-// no fabric-removal handling, OtaSoftwareUpdateRequestorServer.ts:109-116
-// at db91886c). An update in progress keeps its provider location: the
+// no fabric-removal handling, OtaSoftwareUpdateRequestorServer.ts:111-118
+// at effbe2151). An update in progress keeps its provider location: the
 // apply it names is already under way.
 //
 // It implements [contract.FabricScopedState], the one way a removed fabric
@@ -1160,7 +1160,7 @@ func (r *OTASoftwareUpdateRequestor) goRun(fn func(ctx context.Context)) {
 // requestor's [OTASoftwareUpdateRequestor.Start] reports as applied
 // (VersionApplied). Mirrors the condition of matter.js
 // OtaSoftwareUpdateRequestorServer.ts #handlePreviousUpdateOnStart
-// (:255-283 at db91886c, newSoftwareVersion equal to the running
+// (:264-292 at effbe2151, newSoftwareVersion equal to the running
 // softwareVersion). A node reads it before the requestor starts, to state
 // GeneralDiagnostics BootReason SoftwareUpdateCompleted for the start the
 // update brought about. No record is false.

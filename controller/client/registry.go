@@ -44,7 +44,7 @@ type RegistryConfig struct {
 	Subscriptions *interaction.Subscriptions
 	// AutoStart starts every commissioned, enabled node in Start —
 	// matter.js NetworkServer.autoStartCommissionedPeers (NetworkServer.ts:242,
-	// read by Peers.#nodeOnline, Peers.ts:170-181 at db91886c). A disabled
+	// read by Peers.#nodeOnline, Peers.ts:170-181 at effbe2151). A disabled
 	// node stays stopped, where matter.js's connect() enables it
 	// (packages/matter.js/src/CommissioningController.ts:679-680). matter.js
 	// defaults it to true; the registry, a seam below the controller,
@@ -77,7 +77,7 @@ var (
 	// ErrFabricOperationInProgress: a commission, decommission or
 	// certificate update of the node is already running — matter.js
 	// FabricOperationInProgressError (packages/node/src/node/client/Peers.ts:88-92,
-	// :642-647 at db91886c).
+	// :642-647 at effbe2151).
 	ErrFabricOperationInProgress = errors.New("client: a commission, decommission or certificate update of the node is already in progress")
 	// ErrNotCommissioned: the node has no peer address
 	// (CommissioningClient.ts:343-345); an unbound node's interactions
@@ -99,7 +99,7 @@ var (
 const idPrefix = "peer"
 
 // Registry is the controller's set of client nodes — matter.js Peers
-// (node/client/Peers.ts:99-949 at db91886c), the ServerNode's container
+// (node/client/Peers.ts:99-949 at effbe2151), the ServerNode's container
 // of ClientNodes: it restores every stored node, starts the commissioned
 // ones, allocates local ids, finds or creates a node for a discovered
 // device or a peer address, serializes commission and decommission per
@@ -111,7 +111,7 @@ const idPrefix = "peer"
 // to it was active stays commissioned, and commissioning the device again
 // finds that node by its commissionable instance and is refused with
 // [ErrAlreadyCommissioned] until the node is erased — as matter.js at
-// db91886c: a leave event without an active subscription is ignored
+// effbe2151: a leave event without an active subscription is ignored
 // (Peers.ts:874-881), Peers.forDescriptor hands out the node the
 // descriptor matches (Peers.ts:377-396; its `find` is Peers.ts:997-1007,
 // the ClientNodeFactory implementation),
@@ -136,7 +136,7 @@ type Registry struct {
 	// established (issue #628).
 	reactionGate func(n *Node, event datatype.EventID)
 
-	// op is matter.js Peers.#mutex (Peers.ts:91): it serializes the
+	// op is matter.js Peers.#mutex (Peers.ts:102): it serializes the
 	// registration of a fabric operation, ForAddress's creation, the cull,
 	// a leave and Erase (D8).
 	op sync.Mutex
@@ -152,7 +152,7 @@ type Registry struct {
 	closed bool
 	// removeFabric, when set, stands between a decommission and its
 	// RemoveFabric invoke: the test seam of matter.js's patchRemoveFabric
-	// (DecommissionTest.ts:48-58 at db91886c), set only by
+	// (DecommissionTest.ts:48-58 at effbe2151), set only by
 	// export_test.go's PatchRemoveFabric. Nil invokes directly.
 	removeFabric func(fabricIndex datatype.FabricIndex, invoke func(fabricIndex datatype.FabricIndex) (Result, error)) (Result, error)
 
@@ -170,7 +170,7 @@ type Registry struct {
 // NewRegistry builds the registry and restores every node its store holds
 // — Peers.initialize (Peers.ts:123-152): synchronous, nothing started. A
 // commissioned node's protocol peer is bound from its record
-// (CommissioningClient.ts:139-142, #bindPeer :685-714). A node that fails
+// (CommissioningClient.ts:139-142, #bindPeer :810-839). A node that fails
 // to load is logged and skipped (:141-147). The id counter moves past
 // every stored "peerN" (ClientNodeStores.ts:44-54). ctx bounds the load
 // from cfg.Store.
@@ -211,7 +211,7 @@ func NewRegistry(ctx context.Context, cfg RegistryConfig) (*Registry, error) {
 		if err != nil {
 			// A node that cannot load is kept, unavailable, with the
 			// cause — its id stays visible and the others load
-			// (Peers.ts:150-167 at db91886c).
+			// (Peers.ts:150-167 at effbe2151).
 			r.log.WarnContext(ctx, "matter.controller.client.registry.load_failed", slog.String("node", id), slog.Any("err", err))
 			if n, err = r.unavailable(ctx, id, stored, err); err != nil {
 				continue
@@ -298,7 +298,7 @@ func (r *Registry) restore(ctx context.Context, id string) (n *Node, addr *PeerA
 
 // storedPeerAddress is the peer address field of a stored record decoded
 // on its own, nil when it is absent or does not decode. Mirrors matter.js
-// packages/node/src/node/ClientNode.ts:408-418 at db91886c
+// packages/node/src/node/ClientNode.ts:408-418 at effbe2151
 // (ClientNode.peerAddress): with the commissioning state not loaded, the
 // address is read from storage, whatever else the state holds.
 func storedPeerAddress(values entryFields) *PeerAddress {
@@ -441,8 +441,8 @@ func (r *Registry) receiveCheckIn(payload []byte) bool {
 }
 
 // bindPeer couples the node with its protocol peer — #bindPeer
-// (CommissioningClient.ts:685-714): the node's peer and interaction are
-// set, and the record follows the peer's descriptor (#update, :721-741)
+// (CommissioningClient.ts:810-839): the node's peer and interaction are
+// set, and the record follows the peer's descriptor (#update, :846-866)
 // on every descriptor save (peer.updated, :711) and whenever the peer
 // takes a session.
 func (r *Registry) bindPeer(n *Node, p *peer.Peer) {
@@ -453,7 +453,7 @@ func (r *Registry) bindPeer(n *Node, p *peer.Peer) {
 	// The peer's medium selects its network profile: matter.js sets the
 	// peer's physicalProperties from the client node at startup
 	// (packages/node/src/behavior/system/network/NetworkClient.ts:71 at
-	// db91886c).
+	// effbe2151).
 	p.SetMedium(func() peer.Medium { return n.Properties().Medium() })
 	follow := func() {
 		d := p.Descriptor()
@@ -490,7 +490,7 @@ func (r *Registry) add(n *Node) {
 	r.manageExpiration()
 }
 
-// remove drops n and manages the expiry timer (Peers.ts:118 at db91886c),
+// remove drops n and manages the expiry timer (Peers.ts:118 at effbe2151),
 // then tells n's deleted observers — once, for a node the registry held (review
 // II, R2-P1-ctl-05).
 func (r *Registry) remove(ctx context.Context, n *Node) {
@@ -514,7 +514,7 @@ func (r *Registry) remove(ctx context.Context, n *Node) {
 func (r *Registry) Forget(ctx context.Context, n *Node) error { return r.deleteNode(ctx, n, nil) }
 
 // deleteNode deletes a node — matter.js ClientNode.delete
-// (packages/node/src/node/ClientNode.ts:251-263 at db91886c; the protocol
+// (packages/node/src/node/ClientNode.ts:251-263 at effbe2151; the protocol
 // peer of the address read first, :252, deleted in the finally, :256-262):
 // it is closed and forgotten, its store erased, and the protocol peer of
 // addr (the node's peer address when nil) deleted even when the teardown
@@ -560,7 +560,7 @@ func (r *Registry) deleteNode(ctx context.Context, n *Node, addr *PeerAddress) e
 }
 
 // Start brings the registry online — Peers.#nodeOnline (Peers.ts:170-185
-// at db91886c): with AutoStart (autoStartCommissionedPeers, Peers.ts:171)
+// at effbe2151): with AutoStart (autoStartCommissionedPeers, Peers.ts:171)
 // every node is visited in turn (the loop, Peers.ts:172-182), one not
 // commissioned or disabled skipped (Peers.ts:173-175), the others
 // started, an error logged and the next one started (the try/catch,
@@ -591,7 +591,7 @@ func (r *Registry) Start(ctx context.Context) error {
 }
 
 // Stop takes the registry offline — Peers.#nodeOffline (Peers.ts:187-192
-// at db91886c): the expiry timer is cancelled (Peers.ts:188) and every
+// at effbe2151): the expiry timer is cancelled (Peers.ts:188) and every
 // node stopped in turn (Peers.ts:189-191). The rest is Go's own, where
 // matter.js catches nothing and a failed peer.stop() ends the loop: Stop
 // stops every node and returns their errors joined; a node whose stop
@@ -696,7 +696,7 @@ func (r *Registry) Nodes() []*Node {
 // Commissioned are the commissioned operational nodes ([Node.IsCommissioned])
 // — a group address names no commissioned node, and a node that failed to
 // load is none — Peers.commissioned (packages/node/src/node/client/
-// Peers.ts:416-419 at db91886c: nodeType "client" and
+// Peers.ts:416-419 at effbe2151: nodeType "client" and
 // lifecycle.isCommissioned).
 func (r *Registry) Commissioned() []*Node {
 	var out []*Node
@@ -733,7 +733,7 @@ func (r *Registry) Get(id string) *Node {
 // GetByAddress is the node with peer address addr ([Node.PeerAddress]),
 // nil when there is none: a commissioned node, or a node that failed to
 // load whose stored record names addr. Mirrors matter.js
-// packages/node/src/node/client/Peers.ts:421-445 at db91886c (Peers.get by
+// packages/node/src/node/client/Peers.ts:421-445 at effbe2151 (Peers.get by
 // address, through ClientNode.peerAddress).
 func (r *Registry) GetByAddress(addr PeerAddress) *Node {
 	for _, n := range r.Nodes() {
@@ -752,7 +752,7 @@ func (r *Registry) Size() int {
 }
 
 // fabricByIndex is the fabric of our index, nil when we have none —
-// FabricManager.maybeFor (NetworkClient.ts:443).
+// FabricManager.maybeFor (NetworkClient.ts:445).
 func (r *Registry) fabricByIndex(index datatype.FabricIndex) *commissioner.Fabric {
 	for _, f := range r.cfg.Fabrics {
 		if f.FabricIndex == index {
@@ -763,7 +763,7 @@ func (r *Registry) fabricByIndex(index datatype.FabricIndex) *commissioner.Fabri
 }
 
 // ForAddress is the node of peer address addr, created when there is none
-// — Peers.forAddress (Peers.ts:463-504 at db91886c): the address must be
+// — Peers.forAddress (Peers.ts:463-504 at effbe2151): the address must be
 // on one of our fabrics (:464-466); the creation is serialized (:473-476);
 // a new node takes id when given (:482-488, :976; reserved, so no
 // allocation hands it out again) and an allocated one otherwise, joins
@@ -798,7 +798,7 @@ func (r *Registry) ForAddress(addr PeerAddress, id string) (*Node, error) {
 		// counter never hands it to a second node (review II,
 		// R2-P1-ctl-01; ahead of matter.js, whose Peers.ts:976 takes
 		// options.id and whose ClientNodeStores.ts:77-81 allocateId
-		// reserves no preassigned id, at db91886c; by_design
+		// reserves no preassigned id, at effbe2151; by_design
 		// BD-Matter-ReservedLocalIDs).
 		r.reserveID(id)
 	}

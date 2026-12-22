@@ -103,7 +103,7 @@ func (c *cache) externalSet(values map[datatype.AttributeID]*spec.Node, version 
 }
 
 // externalSetUnversioned is externalSet with the version set unknown —
-// #applyUpdates' UNKNOWN_VERSION (ClientStructure.ts:692-696 at db91886c).
+// #applyUpdates' UNKNOWN_VERSION (ClientStructure.ts:692-696 at effbe2151).
 func (c *cache) externalSetUnversioned(values map[datatype.AttributeID]*spec.Node) {
 	if c.erased {
 		return
@@ -117,7 +117,7 @@ func (c *cache) externalSetUnversioned(values map[datatype.AttributeID]*spec.Nod
 // flush in hand lands first — and returns the store's error. Mirrors
 // matter.js DatasourceCache.forgetVersion
 // (packages/node/src/storage/client/DatasourceCache.ts:325-339 at
-// db91886c). The caller holds the node's lock.
+// effbe2151). The caller holds the node's lock.
 func (c *cache) forgetVersion() error {
 	if c.erased {
 		return nil
@@ -128,7 +128,7 @@ func (c *cache) forgetVersion() error {
 }
 
 // invalidateVersion forgets the version, so the next wildcard read fetches
-// the whole cluster (DatasourceCache.ts:199-201).
+// the whole cluster (DatasourceCache.ts:321-323).
 func (c *cache) invalidateVersion() { c.hasVersion = false }
 
 // versionPtr is the version, nil when unknown.
@@ -150,7 +150,7 @@ func (c *cache) discard() {
 }
 
 // erase disables the cache and erases its cluster from the store
-// (DatasourceCache.ts:358-361 at db91886c).
+// (DatasourceCache.ts:358-361 at effbe2151).
 func (c *cache) erase() {
 	c.discard()
 	if err := c.p.store.EraseCluster(c.p.storeIO(), c.p.nodeID, c.ep, c.cluster); err != nil {
@@ -275,7 +275,7 @@ func (p *persister) write(jobs []saveJob) {
 // memory holds none either (review II, R2-P1-ctl-04). matter.js decides
 // the version when its deferred job runs, not when the report arrived: the
 // job sets it UNKNOWN when the epoch changed since the interaction began
-// (ClientStructure.ts:690-696 at db91886c) and applies values and version
+// (ClientStructure.ts:690-696 at effbe2151) and applies values and version
 // through the cache's externalSet (:717).
 func (p *persister) writeLocked(jobs []saveJob) {
 	for _, j := range jobs {
@@ -400,7 +400,7 @@ func (p *persister) flush() {
 	// R2-P6-store-2307; Fable fact note fable-6b-w2 G1): matter.js's flush
 	// tests the cache's erased mark at its entry only
 	// (packages/node/src/storage/client/DatasourceCache.ts:383 at
-	// db91886c). A stop between a write and this erase still leaves the
+	// effbe2151). A stop between a write and this erase still leaves the
 	// rows.
 	for _, j := range jobs {
 		if !j.c.erased {

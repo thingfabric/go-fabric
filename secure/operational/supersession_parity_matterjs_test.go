@@ -4,7 +4,7 @@
 package operational
 
 // A port of matter.js packages/protocol/test/session/SessionManagerTest.ts at
-// db91886c, describe "session supersession" (:435-660): which established
+// effbe2151, describe "session supersession" (:435-660): which established
 // sessions a newly established one supersedes, and that supersession comes
 // before the per-peer eviction. The establishing rows without supersession
 // are in establishing_parity_matterjs_test.go.

@@ -4,7 +4,7 @@
 package interaction_test
 
 // A port of matter.js packages/protocol/test/action/request/ReadTest.ts at
-// 862ad75f: the ReadRequest a client formulates — attribute and event
+// effbe2151: the ReadRequest a client formulates — attribute and event
 // paths with wildcards, fabric filtering, data version and event filters,
 // the revision.
 //

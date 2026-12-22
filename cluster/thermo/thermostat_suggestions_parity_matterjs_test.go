@@ -217,7 +217,7 @@ func hostClockSuggestions(t *testing.T, clk *suggestClock) *thermo.ThermostatSer
 }
 
 // suggestionsConfig is ThermostatSuggestionsTest.ts:61-78 on
-// SuggestionsServer (:40, Heating, Cooling, AutoMode, Presets,
+// SuggestionsServer (:41, Heating, Cooling, AutoMode, Presets,
 // ThermostatSuggestions): thermostatConfig's CoolingAndHeating, Auto and
 // setpoints, the hold served and off, five presets of the Occupied and
 // the Unoccupied type, no active preset, presets A and B.
@@ -999,7 +999,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 
 	t.Run("manual override across a restart", func(t *testing.T) {
 		// The two servers share the stores and the clock: matter.js's
-		// MockStorageService environment (ThermostatSuggestionsTest.ts:1211-1215).
+		// MockStorageService environment (ThermostatSuggestionsTest.ts:1219-1223).
 		// overriddenSuggestionId is not served; the case reads it from the
 		// store, where the server keeps it.
 
@@ -1590,7 +1590,7 @@ func (p *thermostatPair) writeAll(ctx context.Context, t *testing.T, reqs []inte
 }
 
 // restartable is a server's stores and clock across restarts: matter.js's
-// MockStorageService environment (ThermostatSuggestionsTest.ts:1211-1215)
+// MockStorageService environment (ThermostatSuggestionsTest.ts:1219-1223)
 // and MockTime. The log of every server it builds is kept.
 type restartable struct {
 	t      *testing.T

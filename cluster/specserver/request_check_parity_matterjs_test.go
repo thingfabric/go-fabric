@@ -44,10 +44,10 @@ func decodeRequest(t *testing.T, clusterID datatype.ClusterID, cmdID datatype.Co
 // makes before the server runs to matter.js's: the request schema refuses
 // a field outside its constraint with CONSTRAINT_ERROR
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:474-488
-// at db91886c), and a server that departs from it says so in the
+// at effbe2151), and a server that departs from it says so in the
 // relaxation table (script/clustergen/relaxed.go) — DoorLock answers
 // INVALID_COMMAND for fifteen commands (onValidationError,
-// DoorLockServer.ts:1494-1516 at db91886c) and leaves the get*Schedule
+// DoorLockServer.ts:1494-1516 at effbe2151) and leaves the get*Schedule
 // indexes to the handler (constraint = false, :1518-1526); its other
 // commands are held to the schema as every command is.
 func TestRequestCheckParityMatterJS(t *testing.T) {
@@ -78,7 +78,7 @@ func TestRequestCheckParityMatterJS(t *testing.T) {
 		t.Errorf("SetAliroReaderConfig with a 31-byte SigningKey: %v, want CONSTRAINT_ERROR", err)
 	}
 	// DoorLock, a get*Schedule index: 0 reaches the server, which answers
-	// it in its response (DoorLockServer.ts:1518-1526 at db91886c); the
+	// it in its response (DoorLockServer.ts:1518-1526 at effbe2151); the
 	// type's width still holds.
 	if _, err := decodeRequest(t, lockdef.ClusterID, lockdef.CmdGetHolidaySchedule, lockdef.GetHolidayScheduleRequest{HolidayIndex: 0}); err != nil {
 		t.Errorf("GetHolidaySchedule index 0: %v, want it decoded", err)
@@ -167,7 +167,7 @@ func userRequest(mod func(*lockdef.SetUserRequest)) lockdef.SetUserRequest {
 // errors with StatusResponseError("Invalid field value",
 // Status.InvalidCommand)
 // (packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at
-// db91886c). Compared kind by kind with matter.js's validator; a
+// effbe2151). Compared kind by kind with matter.js's validator; a
 // per-field run against matter.js was not made.
 func TestDoorLockRefusalKindsParityMatterJS(t *testing.T) {
 	t.Parallel()
@@ -204,7 +204,7 @@ func TestDoorLockRefusalKindsParityMatterJS(t *testing.T) {
 // defines
 // (packages/node/src/behavior/state/validation/ValueValidator.ts:210-226, :306-310;
 // DaysMaskBitmap, door-lock-cluster.element.ts:581-588) — answer INVALID_COMMAND for the
-// fifteen refusal commands (DoorLockServer.ts:1494-1516 at db91886c). The
+// fifteen refusal commands (DoorLockServer.ts:1494-1516 at effbe2151). The
 // decoder passes them (decision 64's split: types and constraints at the
 // decoder, conformance and enums at the gate); the server's request gate
 // (Elements.CheckRequest, answered with the command's stated Refusal)

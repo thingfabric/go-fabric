@@ -237,9 +237,9 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 }
 
 // TestClientInteractionInvokeLargeMessageInference ports the inference case
-// (ClientInteractionInvokeTest.ts:673-701 at db91886c): an invoke of
+// (ClientInteractionInvokeTest.ts:673-701 at effbe2151): an invoke of
 // WebRtcTransportProvider.ProvideOffer, a command with the "L" quality,
-// infers LargeMessage on a copy (ClientInteraction.ts:725-728) — the
+// infers LargeMessage on a copy (ClientInteraction.ts:726-729) — the
 // caller's options keep their nil. The session-bound rig ignores the
 // required transport (ClientRequest.ts:81-84), so the request goes out.
 func TestClientInteractionInvokeLargeMessageInference(t *testing.T) {
@@ -279,7 +279,7 @@ func TestClientInteractionInvokeDelayReportData(t *testing.T) {
 }
 
 // TestClientInteractionRequestFlags ports the "ClientInteraction request
-// flags" group of ClientInteractionInvokeTest.ts:847-917 at db91886c
+// flags" group of ClientInteractionInvokeTest.ts:847-917 at effbe2151
 // (#5069): with OmitFalseFlags an Invoke goes without its false
 // SuppressResponse and TimedRequest and a Write without its false
 // TimedRequest (the Go write never carries a false SuppressResponse);
@@ -333,7 +333,7 @@ func TestClientInteractionInvokeResponseWithoutInteractionModelRevision(t *testi
 		m := s.next(t)
 		ciRequest(t, m)
 		// successStatus(ON, 1) without the InteractionModelRevision
-		// (ClientInteractionInvokeTest.ts:812-818).
+		// (ClientInteractionInvokeTest.ts:924-930).
 		s.reply(t, m, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, encode(t, func(e *tlv.Encoder) {
 			e.StartStruct(tlv.AnonymousTag())
 			e.PutBool(tlv.ContextTag(0), false)

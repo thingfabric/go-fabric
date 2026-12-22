@@ -13,7 +13,7 @@
 // typed reads of the generated <cluster>def.StateFrom).
 //
 // It mirrors matter.js's CommissioningController
-// (packages/matter.js/src/CommissioningController.ts at db91886c): one
+// (packages/matter.js/src/CommissioningController.ts at effbe2151): one
 // object owns one fabric and the nodes paired into it (:315), start brings
 // the stack up and connects the commissioned nodes (:859-878),
 // commissionNode discovers a node by its setup identifier and commissions
@@ -95,13 +95,13 @@ const DefaultVendorID datatype.VendorID = 0xFFF1
 // device that was found — that has the commissioner's own budgets
 // (commissioner.DefaultPASETimeout, commissioner.DefaultCASEConnectionTimeout
 // and the fail-safe), as matter.js's has: its commissionNode sets no
-// overall deadline (CommissioningController.ts:465-511 at db91886c), only
+// overall deadline (CommissioningController.ts:465-511 at effbe2151), only
 // the discovery's timeout, three minutes unless the caller sets one — the
 // specification's minimum commissioning window, as a device that comes
 // from a factory reset or moves from BLE onto Wi-Fi or Thread may take
 // two minutes or more before it advertises
 // (packages/node/src/behavior/system/controller/discovery/
-// CommissioningDiscovery.ts:41-45 at db91886c). [PairOptions].SearchTimeout
+// CommissioningDiscovery.ts:41-45 at effbe2151). [PairOptions].SearchTimeout
 // sets another bound for one pairing.
 const DefaultPairTimeout = 3 * time.Minute
 
@@ -126,7 +126,7 @@ type Config struct {
 	// advertisement, say: matter.js's ScannerSet, which the commissioner
 	// walks after the commissioning steps succeeded
 	// (packages/protocol/src/peer/ControllerCommissioner.ts:339-359,
-	// :778-780 at db91886c). nil is none.
+	// :778-780 at effbe2151). nil is none.
 	Scanners []CommissionedScanner
 	// Listen is the UDP address to listen on; "" is "[::]:0".
 	Listen string
@@ -136,7 +136,7 @@ type Config struct {
 	// Label is our fabric's label. It is applied on every start, not only
 	// the first: a loaded fabric whose label differs takes it and is
 	// saved, as matter.js's FabricAuthority.defaultFabric does
-	// (packages/protocol/src/fabric/FabricAuthority.ts:96-98 at db91886c).
+	// (packages/protocol/src/fabric/FabricAuthority.ts:96-98 at effbe2151).
 	// "" leaves a loaded fabric's label as stored.
 	Label string
 	// FabricID is our fabric's id on its first run; 0 draws one at
@@ -162,7 +162,7 @@ type Config struct {
 	Node client.Config
 	// ManualStart leaves the commissioned nodes stopped when New returns;
 	// false starts each, as matter.js's start connects them unless
-	// autoConnect is false (CommissioningController.ts:878-880 at db91886c). A
+	// autoConnect is false (CommissioningController.ts:878-880 at effbe2151). A
 	// program that only pairs, or reads once, sets it; so does one that
 	// observes its nodes from their start: it registers its observers on
 	// [Controller.Registry] (client.Registry.OnNode…) and then starts the
@@ -227,7 +227,7 @@ type Config struct {
 	// from the database. nil keeps the root key in the database.
 	// matter.js has no such seam: its CertificateAuthority keeps the key
 	// pair in its storage (packages/protocol/src/certificate/
-	// CertificateAuthority.ts:53, :169 at db91886c).
+	// CertificateAuthority.ts:53, :169 at effbe2151).
 	CAKey crypto.Signer
 	// Advertise, when set, publishes our commissioner record
 	// (`_matterd._udp`) on the controller's UDP port until Close
@@ -238,11 +238,11 @@ type Config struct {
 	// throttles and MRP margins the peers' connections and exchanges use
 	// (client/peer NetworkProfiles; matter.js NetworkServer.State.profiles,
 	// packages/node/src/behavior/system/network/NetworkServer.ts:162-183,
-	// :254 at db91886c). nil keeps the defaults.
+	// :254 at effbe2151). nil keeps the defaults.
 	Networks *NetworkProfiles
 	// OwnNetworkProfile is the profile of our own network, whose margin
 	// pads every exchange's sends: matter.js ownNetworkProfileId
-	// (NetworkServer.ts:238-242, "fast" by default, "thread" on a Thread
+	// (NetworkServer.ts:244-248, "fast" by default, "thread" on a Thread
 	// node; applied at ServerNetworkRuntime.ts:405-406). "" is "fast"; a
 	// name no profile has is [ErrConfiguration].
 	OwnNetworkProfile string
@@ -252,7 +252,7 @@ type Config struct {
 	// Sessions sets the session intervals the controller reports in its
 	// handshakes (PBKDFParamRequest / Sigma1 SessionParameters) —
 	// matter.js's sessions.intervals fed into the SessionManager
-	// (ServerNetworkRuntime.ts:362-367 at db91886c), the controller-side
+	// (ServerNetworkRuntime.ts:362-367 at effbe2151), the controller-side
 	// counterpart of node.Config.Sessions. nil is the Matter defaults
 	// (500 ms / 300 ms / 4000 ms); an interval outside whole milliseconds
 	// from 0 to the field's bound is [ErrConfiguration].
@@ -261,7 +261,7 @@ type Config struct {
 	// connections: route.TransportTCP is a soft hint — a connection
 	// falls back to UDP when the peer does not serve TCP — and needs
 	// TCP.Outgoing; anything else is UDP (NetworkServer.ts:225-228,
-	// NetworkClient.ts:73-79 at db91886c).
+	// NetworkClient.ts:73-79 at effbe2151).
 	TransportPreference Transport
 	// PeerTiming sets the connection timing of the controller's peer set,
 	// every parameter [client.Timing] names: the connection timeout, the
@@ -611,7 +611,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	// The operational key is rotated on every start, as matter.js's
 	// controller does for the fabric it keeps itself (FabricAuthority
 	// defaultFabric with rotateNoc, packages/matter.js/src/MatterController.ts:402-415
-	// at db91886c).
+	// at effbe2151).
 	if c.fabric, err = commissioner.NewFabricAuthority(c.authority, log).DefaultFabric(ctx, fcfg, true); err != nil {
 		return nil, err
 	}
@@ -772,7 +772,7 @@ func (c *Controller) openPeers(pctx peer.Context) (err error) {
 // sessionMigrated closes the subscriptions of a peer whose session the
 // address monitor moved to another of its addresses, so they are
 // re-established, as matter.js's address monitor does after it moved the
-// session (PeerAddressMonitor.ts:243-246 at db91886c,
+// session (PeerAddressMonitor.ts:243-246 at effbe2151,
 // interaction.subscriptions.closeForPeer). It runs on the monitor's
 // goroutine, which Close does not wait for: it reads the registry from
 // live and does nothing once Close cleared it.
@@ -910,7 +910,7 @@ func (c *Controller) openNetwork(ctx context.Context, listen string, l *UDPListe
 	mgr := c.mgr // bound here: Close clears c.mgr while Serve runs
 	// A secure session's datagrams are handled in arrival order
 	// (message.SessionOrderKey), as the node's are: matter.js runs one
-	// unawaited chain per datagram (ExchangeManager.ts:670 at db91886c) and
+	// unawaited chain per datagram (ExchangeManager.ts:670 at effbe2151) and
 	// its runtime finishes the earlier datagram's non-I/O continuation
 	// before the next I/O callback (a runtime property); chip dispatches
 	// run-to-completion on its one thread (ExchangeMgr.cpp:295-302 at
@@ -1201,7 +1201,7 @@ func (c *Controller) BorderRouters() *BorderRouterRegistry {
 // Registry is the registry of the paired nodes: Commissioned lists them,
 // Get finds one by id, and its OnNode… registrations observe every node's
 // events (matter.js gives each paired node its own events,
-// packages/matter.js/src/device/PairedNode.ts:279-292 at db91886c,
+// packages/matter.js/src/device/PairedNode.ts:279-292 at effbe2151,
 // attributeChanged and eventTriggered among them). A registration sees
 // the events from the moment it is made; [Config].ManualStart says how to
 // see a node's from its start. A seam of the role
@@ -1259,7 +1259,7 @@ func (c *Controller) Fabric() *Fabric { return c.fabric }
 // registry (its own node on a known address, say) adds it here
 // (peer.Set.AddKnownPeer) and reaches it with
 // Commissioner().Interaction. A seam of the role — matter.js's node
-// peers (packages/node/src/node/client/Peers.ts:99 at db91886c).
+// peers (packages/node/src/node/client/Peers.ts:99 at effbe2151).
 // Nil once Close has begun.
 func (c *Controller) Peers() *PeerSet {
 	st, _ := c.open()
@@ -1312,7 +1312,7 @@ type PairOptions struct {
 	// matter.js MatterController.commission, which commissions a
 	// discovery's knownAddress through Peers.forDescriptor({addresses})
 	// without a scan (packages/matter.js/src/MatterController.ts:539-566 at
-	// db91886c; the option is CommissioningController.ts:292). Address
+	// effbe2151; the option is CommissioningController.ts:292). Address
 	// and BLE together are [ErrConfiguration].
 	Address *net.UDPAddr
 	// WiFi and Thread are the operational network the commissioning
@@ -1384,11 +1384,11 @@ type PairOptions struct {
 	// context.DeadlineExceeded; once CommissioningComplete was sent it no
 	// longer ends the commissioning (matter.js's commit cut-off), and the
 	// node's start runs under ctx alone. matter.js calls node.start()
-	// without the abort signal (CommissioningClient.ts:375 at db91886c). It is
+	// without the abort signal (CommissioningClient.ts:375 at effbe2151). It is
 	// [client.CommissionOptions].CommissionTimeout's bound: Pair hands
 	// that option the rest of its own (go-fabric#675).
 	// Zero (or less) sets none, as matter.js's commissionNode sets no
-	// overall deadline (CommissioningController.ts:465-511 at db91886c);
+	// overall deadline (CommissioningController.ts:465-511 at effbe2151);
 	// ctx, the commissioner's own budgets and the fail-safe still apply
 	// (go-fabric#554).
 	CommissionTimeout time.Duration
@@ -1404,7 +1404,7 @@ type PairOptions struct {
 	// otherwise. ctx still bounds the whole pairing. It mirrors matter.js's
 	// discovery timeout, which bounds the scanners of one discovery
 	// together (packages/node/src/behavior/system/controller/discovery/
-	// Discovery.ts:285-301 at db91886c) and no longer stops the device
+	// Discovery.ts:285-301 at effbe2151) and no longer stops the device
 	// that won PASE (ParallelPaseDiscovery.ts:167-171, :208-209). Address
 	// and [Controller.PairDiscovered] search nothing, so it has no effect
 	// there (go-fabric#666).
@@ -1428,7 +1428,7 @@ type PairOptions struct {
 // PairingStep is one report of [PairOptions].Progress: the step's
 // number, sub-step and name — matter.js's step names verbatim
 // (packages/protocol/src/peer/ControllerCommissioningFlow.ts:565-685 at
-// db91886c), so a UI can show them, "Discovery" 2.1 and "PASE" 2.2,
+// effbe2151), so a UI can show them, "Discovery" 2.1 and "PASE" 2.2,
 // this module's names for the steps before matter.js's flow, and
 // "Subscribe" 21.1, its name for the node's start after it (the initial
 // read and the default subscription) — its
@@ -1460,7 +1460,7 @@ const (
 // [PairOptions].SearchTimeout replaces the search's bound. With [PairOptions].BLE the device is found over BLE and
 // commissioned over BTP; with [PairOptions].Address it is dialled at that
 // address without discovery. Mirrors CommissioningController.commissionNode
-// (CommissioningController.ts:465-511 at db91886c), whose discovery takes
+// (CommissioningController.ts:465-511 at effbe2151), whose discovery takes
 // BLE when the options name a BLE capability (discoveryCapabilities,
 // :283-286).
 //
@@ -1725,7 +1725,7 @@ func (c *Controller) pairOptions(passcode uint32, channel commissioner.Channel, 
 // Peers.forDescriptor does for a descriptor of addresses only
 // (RemoteDescriptor.is matches nothing on an absent identifier,
 // packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts:37-50
-// at db91886c) — and what [PairOptions].Address pairs. An address without
+// at effbe2151) — and what [PairOptions].Address pairs. An address without
 // an IP or a port is [ErrConfiguration].
 func DeviceAt(addr *net.UDPAddr) (client.Device, error) {
 	if addr == nil {

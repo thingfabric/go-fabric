@@ -21,7 +21,7 @@ type ifaceNets struct {
 // interfaceOfSource is the index of the interface a datagram from src
 // arrived on, judged from src alone, or 0 when src names none. It mirrors
 // matter.js NodeJsNetwork.getNetInterfaceForRemoteAddress
-// (packages/nodejs/src/net/NodeJsNetwork.ts:144-166 at db91886c), which
+// (packages/nodejs/src/net/NodeJsNetwork.ts:144-166 at effbe2151), which
 // NodeJsUdpSocket.onData asks, through a five-minute cache per source
 // address (:125-136), for a datagram on a socket that was not created on
 // one interface (NodeJsUdpSocket.ts:227):

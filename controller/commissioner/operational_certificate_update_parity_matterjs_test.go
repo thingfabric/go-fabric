@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/OperationalCertificateUpdateTest.ts
-// at db91886c: the controller replacing the NOC of a commissioned peer —
+// at effbe2151: the controller replacing the NOC of a commissioned peer —
 // the success path against the module's own node device (UpdateNOC, a
 // fresh CASE session, CommissioningComplete), the refusals before arming,
 // the rollbacks, the recovery pass and the unknown outcomes.

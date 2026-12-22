@@ -5,7 +5,7 @@ package interaction_test
 
 // A port of matter.js
 // packages/protocol/test/action/client/subscription/ClientSubscriptionHandlerTest.ts
-// at db91886c (#4943, #5046): a subscription closed when the peer never
+// at effbe2151 (#4943, #5046): a subscription closed when the peer never
 // acknowledged our status to its report or to a report chunk, or never
 // sent the next chunk after acknowledging our status to one.
 //
@@ -14,7 +14,7 @@ package interaction_test
 // pushes a keepalive and never acknowledges our StatusResponse, so the
 // exchange's MRP gives up as it does on the wire. compactPriming is the
 // estimate of the subscribe request (ClientInteraction.ts:88-99 at
-// db91886c): a subscription to the concrete OnOff attribute primes
+// effbe2151): a subscription to the concrete OnOff attribute primes
 // compactly, a wildcard one without DataVersionFilters does not.
 
 import (
@@ -203,7 +203,7 @@ func TestClientSubscriptionHandlerParity(t *testing.T) {
 			sub.Close()
 		})
 	})
-	// ClientSubscriptionHandlerTest.ts:167-175 at db91886c: the wait for the
+	// ClientSubscriptionHandlerTest.ts:167-175 at effbe2151: the wait for the
 	// next chunk ends without one, the report is interrupted chunk-missing,
 	// which closes the subscription whatever its priming, and the report's
 	// error is swallowed.

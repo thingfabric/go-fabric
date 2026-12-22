@@ -86,7 +86,7 @@ func decodeStatusResponseCode(t *testing.T, body []byte) contract.Status {
 // The command goes to the root endpoint, which serves the cluster: at an
 // endpoint without it both references answer UNSUPPORTED_CLUSTER before the
 // timed quality is looked at (CommandInvokeResponse.ts:263-271 at effbe2151;
-// connectedhomeip src/app/InteractionModelEngine.cpp:1844-1851 at 6170af84
+// connectedhomeip src/app/InteractionModelEngine.cpp:1855-1862 at 043d5633
 // returns the existence status before CheckCommandFlags).
 // Uses SessionID=0 (unsecured), matching TestDispatch_IMReadRoutes's
 // precedent, so no CASE session pair is needed.

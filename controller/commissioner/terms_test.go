@@ -160,7 +160,7 @@ func TestTermsRequirementRead(t *testing.T) {
 
 // TestTermsRequirementReadPaths: the requirement rides the second read of
 // step 0.1 — seven paths, within the nine a server has to accept
-// (CHIPDeviceController.cpp:2581-2582 at 6170af84) — on the root endpoint.
+// (CHIPDeviceController.cpp:2680-2681 at 043d5633) — on the root endpoint.
 func TestTermsRequirementReadPaths(t *testing.T) {
 	t.Parallel()
 	dev := &termsDevice{}

@@ -304,7 +304,7 @@ func LoadScenesState(data []byte, cfg ScenesStateConfig) (*ScenesState, error) {
 // the bound counted UTF-16 units can be longer. What it drops or cuts is
 // logged (review II, R2-P6-store-1212). The cut mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:124-163 at
-// db91886c (shortenStoredStrings, Bytes.truncateUtf8 at load, #4995).
+// effbe2151 (shortenStoredStrings, Bytes.truncateUtf8 at load, #4995).
 func (st *ScenesState) validTable(table []SceneEntry) []SceneEntry {
 	type key struct {
 		f datatype.FabricIndex
@@ -436,7 +436,7 @@ func (st *ScenesState) infoFor(fabric datatype.FabricIndex) *SceneInfoStruct {
 // quota left, bounded by the free entries of the endpoint's table, which
 // the other fabrics share. Mirrors matter.js
 // packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:1051-1059
-// at db91886c (#remainingCapacityForFabric, #4963), which AddScene
+// at effbe2151 (#remainingCapacityForFabric, #4963), which AddScene
 // (:268-269, RESOURCE_EXHAUSTED at 0) and GetSceneMembership (:479) read
 // as this does; chip FabricTableImpl::GetRemainingCapacity
 // (src/app/storage/FabricTableImpl.ipp) reads the same, the value TC-S-2.6
@@ -518,7 +518,7 @@ func (st *ScenesState) changeKeyed(ctx context.Context, command bool, fabric dat
 	if command {
 		// Mirrors matter.js
 		// packages/protocol/src/action/server/CommandInvokeResponse.ts:509-520
-		// at db91886c:
+		// at effbe2151:
 		// an error that is no status error answers FAILURE and is logged
 		// at error level.
 		st.logger().ErrorContext(ctx, "core: ScenesManagement: the store refused the scene table; the command is undone and answers FAILURE",
@@ -943,7 +943,7 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 		// one for each fabric known when the server initialises and adds
 		// one only when a fabric's scene count is updated
 		// (ScenesManagementServer.ts:984-1005 #initializeFabricSceneInfo,
-		// :1009-1029 #updateFabricSceneInfoCountsForFabric at db91886c;
+		// :1009-1029 #updateFabricSceneInfoCountsForFabric at effbe2151;
 		// a read creates none), so a fabric commissioned after start
 		// reads an empty list until its first scene or a restart. This
 		// module serves the entry from the start, on purpose (the
@@ -1179,7 +1179,7 @@ func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 // groupZeroInGroupMessage refuses a scene command that arrived as a group
 // message with a GroupID of 0. Mirrors matter.js
 // packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:238-243
-// at db91886c (#assertSceneCommandParameter, which every scene command
+// at effbe2151 (#assertSceneCommandParameter, which every scene command
 // calls, CopyScene for both of its groups, :497-505): `if (isGroupSession
 // && groupIdToValidate === 0) throw new StatusResponse.InvalidCommandError`.
 // The check runs before the command's own, on the request of any of the
@@ -1226,7 +1226,7 @@ func (s *ScenesManagement) addScene(ctx context.Context, fabric datatype.FabricI
 	// A SceneName over 16 bytes in UTF-8 is refused with the SceneID and
 	// TransitionTime bounds. Mirrors matter.js
 	// packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:292
-	// at db91886c (`Bytes.utf8Length(sceneName) > 16`, CONSTRAINT_ERROR with
+	// at effbe2151 (`Bytes.utf8Length(sceneName) > 16`, CONSTRAINT_ERROR with
 	// the scene id, #4995), as connectedhomeip refuses it
 	// (src/app/clusters/scenes-server/ScenesManagementCluster.cpp:535-541
 	// at 043d5633); it used to be cut to 16 and stored with SUCCESS.

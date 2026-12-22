@@ -66,7 +66,7 @@ func (v AttributeValue) JSON() (json.RawMessage, error) {
 // entries whole, their fabric-sensitive fields included
 // (packages/protocol/src/action/server/AccessControl.ts:250-253, :342-345
 // and packages/node/src/behavior/state/managed/values/ListManager.ts:608-618
-// at db91886c). A value read here is the node's own; a host that shows it
+// at effbe2151). A value read here is the node's own; a host that shows it
 // to a less trusted viewer withholds what that viewer may not see. An
 // attribute the node does not serve is a [contract.StatusError] with the
 // status a controller's read receives

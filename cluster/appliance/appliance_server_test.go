@@ -499,7 +499,7 @@ func TestMicrowaveHostStatusPassesThrough(t *testing.T) {
 
 // TestLaundryWasherControlsCertificationStep holds the answer
 // TC-WASHERCTRL-2.2 step 6 expects (Test_TC_WASHERCTRL_2_2.yaml:86-95 at
-// 6170af84): NumberOfRinses 4, a value NumberOfRinsesEnum does not define,
+// 043d5633): NumberOfRinses 4, a value NumberOfRinsesEnum does not define,
 // is INVALID_IN_STATE — chip judges it as a rinse count the device does
 // not support (LaundryWasherControlsCluster.cpp:132-145), where the
 // model's enum answered CONSTRAINT_ERROR first (owner decision 69). A value

@@ -29,7 +29,7 @@ const (
 	// (a subscription timed out, say): the probe cooldown is reset, the
 	// current address is probed, then the other discovered ones. matter.js
 	// probes the current address only (PeerAddressMonitor.ts:105-106 at
-	// db91886c); walking the alternates is this module's
+	// effbe2151); walking the alternates is this module's
 	// (BD-Matter-SuspectProbeWalksAlternates).
 	ReasonSessionSuspect
 )
@@ -43,7 +43,7 @@ func (r ReachabilityReason) String() string {
 
 // monitor follows a peer's discovered addresses and probes the session
 // when its address leaves them — matter.js PeerAddressMonitor
-// (packages/protocol/src/peer/PeerAddressMonitor.ts:43-293 at db91886c),
+// (packages/protocol/src/peer/PeerAddressMonitor.ts:43-293 at effbe2151),
 // the ICD branch (:143-172) included. Unlike matter.js, a session-suspect
 // run walks the discovered alternates too (ReasonSessionSuspect), and both
 // runs walk them with the proven host's addresses first (orderForPeer).
@@ -154,7 +154,7 @@ func (m *monitor) close() {
 // session-suspect one. Runs of one reason coalesce, and an address-change
 // check joins a suspect run, which always probes. Ahead of matter.js,
 // which hands every caller the run in flight whatever its reason
-// (PeerAddressMonitor.ts:111-112, :122 at db91886c); the rule is this
+// (PeerAddressMonitor.ts:111-112, :122 at effbe2151); the rule is this
 // module's (review II, R2-P6-conc-2111).
 func (m *monitor) verify(ctx context.Context, reason ReachabilityReason) (bool, error) {
 	m.mu.Lock()
@@ -205,7 +205,7 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 	}
 	if s.Transport() == route.TransportTCP {
 		// A TCP session is evicted when its connection drops: probing is
-		// moot (PeerAddressMonitor.ts:137-141 at db91886c).
+		// moot (PeerAddressMonitor.ts:137-141 at effbe2151).
 		return true
 	}
 	current := s.Route().AddrPort()
@@ -278,7 +278,7 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 // Both reasons walk the alternates, the proven host's addresses first,
 // as the connection tries them (orderForPeer). matter.js walks them on
 // an address change only; a session-suspect probe stays on the current
-// address (PeerAddressMonitor.ts:219-221 at db91886c). Here a suspect
+// address (PeerAddressMonitor.ts:219-221 at effbe2151). Here a suspect
 // session is migrated to an alternate that answers before it is given
 // up: the reconnect that follows HandlePeerLoss costs a Thread node a
 // minute or more (issue 478), a probe one small exchange per address.

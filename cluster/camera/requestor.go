@@ -100,7 +100,7 @@ type Requestor struct {
 	sessions []wrdef.WebRTCSessionStruct
 	// holds are the [Requestor.HoldUnknownSignals] holds; two holds for
 	// one peer are two entries (matter.js's Set of PeerAddress objects,
-	// WebRtcTransportRequestorServer.ts:107-108).
+	// WebRtcTransportRequestorServer.ts:106-107).
 	holds map[*signalHold]struct{}
 	// waiters are the held signals, each with the session key it waits
 	// for; a committed change that tracks a waiter's key marks it, so the
@@ -250,9 +250,9 @@ func removeKey(sessions []wrdef.WebRTCSessionStruct, key wrdef.SessionKey) ([]wr
 // call can end a wait. [Requestor.MatterClose] ends every hold taken
 // before it; a hold taken afterwards holds again.
 //
-// Mirrors matter.js WebRtcTransportRequestorServer.ts:102-116
+// Mirrors matter.js WebRtcTransportRequestorServer.ts:101-115
 // (holdUnknownSignals; its doc :59-101), with the holds ended by
-// #endHolds :138-141. A method of the server rather than a function over
+// #endHolds :137-140. A method of the server rather than a function over
 // an endpoint, so matter.js's ImplementationError for an endpoint without
 // the behavior (:103-105) has no Go counterpart.
 func (r *Requestor) HoldUnknownSignals(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (release func()) {
@@ -275,7 +275,7 @@ func (r *Requestor) HoldUnknownSignals(fabricIndex datatype.FabricIndex, peerNod
 // held signal whose session is still not tracked is refused, with the
 // [wrdef.RequestorRefusals] report; the server stays usable, and a hold taken
 // afterwards holds again. Mirrors matter.js
-// WebRtcTransportRequestorServer.ts:138-141 (#endHolds), which runs when
+// WebRtcTransportRequestorServer.ts:137-140 (#endHolds), which runs when
 // the node goes offline (:124) and when the behavior is disposed
 // (:131-135).
 func (r *Requestor) MatterClose(ctx context.Context) error {
@@ -299,7 +299,7 @@ func (r *Requestor) recheckLocked() {
 
 // isHeldLocked reports whether a signal for key waits: a hold for its peer
 // exists and its session is not tracked. Mirrors matter.js
-// WebRtcTransportRequestorServer.ts:345-347 (#isHeld). The caller holds
+// WebRtcTransportRequestorServer.ts:344-346 (#isHeld). The caller holds
 // mu.
 func (r *Requestor) isHeldLocked(key wrdef.SessionKey) bool {
 	if slices.ContainsFunc(r.sessions, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == key }) {
@@ -354,7 +354,7 @@ func (r *Requestor) change(ctx context.Context, origin contract.Origin, edit fun
 		r.sessions = next
 		// The committed change marks the held signals whose session it
 		// tracks and wakes them all (matter.js #sessionsChanged,
-		// WebRtcTransportRequestorServer.ts:231-232).
+		// WebRtcTransportRequestorServer.ts:230-231).
 		for w := range r.waiters {
 			if !w.registered && slices.ContainsFunc(next, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == w.key }) {
 				w.registered = true
@@ -563,7 +563,7 @@ func (r *Requestor) iceCandidates(ctx context.Context, fields any) (any, error) 
 // IceCandidates already at the port (deliver), so none reaches the port
 // after the End for its session. Mirrors matter.js
 // WebRtcTransportRequestorServer.ts:292-297 (removeSession under the lock
-// #lockSession took, :294-296).
+// #lockSession took, :293-295).
 func (r *Requestor) end(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[wrdef.EndRequest](fields)
 	if !ok {
@@ -648,7 +648,7 @@ func (r *Requestor) refuse(ctx context.Context, signal wrdef.Signal, key wrdef.S
 // lockOnInvoke = false, :57), and it hands its CASE session's turn to the
 // session's next message first, so the peer's other signals on that
 // session are not queued behind it. Mirrors matter.js
-// WebRtcTransportRequestorServer.ts:362-389 (#awaitRegistration).
+// WebRtcTransportRequestorServer.ts:361-388 (#awaitRegistration).
 func (r *Requestor) awaitSession(ctx context.Context, signal wrdef.Signal, id uint16) (wrdef.SessionKey, error) {
 	// Only a peer has a node session behind it, and its fabric is the one
 	// Subject.FabricView reads: a subject nobody stated — or one built by

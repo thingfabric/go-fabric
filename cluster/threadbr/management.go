@@ -341,7 +341,7 @@ func answer(status contract.Status, format string, args ...any) error {
 }
 
 // getDataset is GetActiveDatasetRequest and GetPendingDatasetRequest
-// (:213-234): a session that is not CASE is UNSUPPORTED_ACCESS (:182-185);
+// (:213-234): a session that is not CASE is UNSUPPORTED_ACCESS (:193-196);
 // the border router's dataset, the empty one when it has none and for an
 // active one that is hidden (:218), FAILURE when it cannot be read
 // (:225-229).

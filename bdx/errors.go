@@ -145,7 +145,7 @@ func AsError(err error) (*Error, bool) {
 
 // Secure Channel framing of a StatusReport: protocol 0, opcode 0x40. A BDX
 // exchange sends its StatusReport on the Secure Channel protocol, as every
-// matter.js exchange does (MessageExchange.ts:665: `isStandaloneAck ||
+// matter.js exchange does (MessageExchange.ts:711: `isStandaloneAck ||
 // isStatusReport ? SECURE_CHANNEL_PROTOCOL_ID : this.#protocolId`).
 const (
 	SecureChannelProtocolID uint16 = 0

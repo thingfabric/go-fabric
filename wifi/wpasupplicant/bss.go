@@ -23,15 +23,15 @@ const (
 // secEAP is connectedhomeip's internal sentinel (bit 7): an EAP-only
 // network is not reported as Unencrypted, and the bit is masked off before
 // the result is returned. Mirrors connectedhomeip
-// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1429-1435
-// at 6170af84 (kEAP).
+// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1579-1585
+// at 043d5633 (kEAP).
 const secEAP netcommdef.WiFiSecurityBitmap = 1 << 7
 
 // bandAndChannel is the band and channel of a frequency in MHz:
 // wpa_supplicant's scan results carry no channel, so connectedhomeip
 // resolves both from the frequency. A port of connectedhomeip
-// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1286-1380
-// at 6170af84 (GetBandAndChannelFromFrequency), the whole function — including
+// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1436-1530
+// at 043d5633 (GetBandAndChannelFromFrequency), the whole function — including
 // the 60 GHz branch its 6 GHz branch (freq >= 5955) shadows, and its
 // unsigned arithmetic, which wraps for 916 MHz as it does there.
 func bandAndChannel(freq uint32) (band netcommdef.WiFiBandEnum, channel uint16) {
@@ -87,13 +87,13 @@ func keyMgmts(ie map[string]dbus.Variant) []string {
 
 // security is the WiFiSecurityBitmap of a BSS from its WPA and RSN
 // dictionaries. Mirrors connectedhomeip
-// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1437-1507
-// and :1533-1540 at 6170af84 (IsNetworkWPAPSK, IsNetworkWPA2PSK): WPA's
+// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1587-1657
+// and :1683-1690 at 043d5633 (IsNetworkWPAPSK, IsNetworkWPA2PSK): WPA's
 // wpa-psk and wpa-none are WPA Personal; RSN's wpa-psk, wpa-psk-sha256 and
 // wpa-ft-psk are WPA2 Personal and sae is WPA3 Personal; an EAP key
 // management keeps the network from being reported as Unencrypted;
 // nothing else is Unencrypted. Case-insensitive, as g_strcasecmp. WEP
-// reads as Unencrypted there too (its TODO at :1432-1433).
+// reads as Unencrypted there too (its TODO at :1582-1583).
 func security(wpa, rsn map[string]dbus.Variant) netcommdef.WiFiSecurityBitmap {
 	var sec netcommdef.WiFiSecurityBitmap
 	for _, k := range keyMgmts(wpa) {
@@ -122,8 +122,8 @@ func security(wpa, rsn map[string]dbus.Variant) netcommdef.WiFiSecurityBitmap {
 
 // clampSignal is a BSS's Signal (dBm, int16) clamped into int8. Mirrors
 // connectedhomeip
-// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1516-1527
-// at 6170af84.
+// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1666-1677
+// at 043d5633.
 func clampSignal(s int16) int8 {
 	switch {
 	case s < math.MinInt8:
@@ -136,10 +136,10 @@ func clampSignal(s int16) int8 {
 
 // scanResult is one BSS's properties (fi.w1.wpa_supplicant1.BSS GetAll)
 // as a scan result; false drops it. Mirrors connectedhomeip
-// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1385-1543
-// at 6170af84 (_GetBssInfo): a BSS without SSID or BSSID is gone
-// (:1401-1407), an SSID over 32 bytes or a BSSID not of 6 bytes is dropped
-// (:1509-1511).
+// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1535-1693
+// at 043d5633 (_GetBssInfo): a BSS without SSID or BSSID is gone
+// (:1551-1557), an SSID over 32 bytes or a BSSID not of 6 bytes is dropped
+// (:1659-1661).
 func scanResult(props map[string]dbus.Variant) (contract.WiFiScanResult, bool) {
 	ssidV, okSSID := props["SSID"]
 	bssidV, okBSSID := props["BSSID"]

@@ -4,7 +4,7 @@
 package groups
 
 // A port of matter.js packages/protocol/test/protocol/MessageCounterTest.ts at
-// 862ad75f: the persisted counter. The Go PersistedMessageCounter is the group
+// effbe2151: the persisted counter. The Go PersistedMessageCounter is the group
 // data counter (dataCounter), which SessionManager.ts configures with a
 // reserve of 1000, a rollover callback (a warning) and the default rollover
 // info difference of 100 000 — so the cases run with those options; the

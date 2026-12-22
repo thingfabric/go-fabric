@@ -11,7 +11,7 @@ import (
 )
 
 // TestTlvInvokeRequestParityMatterJS mirrors
-// packages/types/test/protocol/TlvInvokeRequestTest.ts:37-95 at db91886c
+// packages/types/test/protocol/TlvInvokeRequestTest.ts:37-95 at effbe2151
 // on the decode side: a group invoke as the CHIP SDK sends it, without
 // SuppressResponse and TimedRequest (:44-53), decodes with both flags false
 // and its one command; an InvokeRequest's DelayReportData in context tag 3

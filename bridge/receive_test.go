@@ -84,7 +84,7 @@ func newStartedBridgeOn(t *testing.T, n *memnet.Network) *Bridge {
 // SessionID and MessageCounter. An unsecured header (SessionID 0) carries
 // the initiator's source node id — the decoder drops an unsecured message
 // with neither or both node ids (matter.js MessageCodec.ts:236-241 at
-// db91886c); a secure one carries no node ids.
+// effbe2151); a secure one carries no node ids.
 func buildHeader(sessionID datatype.SessionID, msgCounter datatype.MessageCounter) []byte {
 	h := message.Header{
 		SessionID:      sessionID,
@@ -104,7 +104,7 @@ func buildProtocolHeader(protocolID uint16, opcode uint8) []byte {
 		Opcode:     opcode,
 		ExchangeID: 1,
 		// The peer opens the exchange: a request that is not an initiator
-		// message is not served (ExchangeManager.ts:456-461 at db91886c).
+		// message is not served (ExchangeManager.ts:456-461 at effbe2151).
 		Initiator: true,
 	})
 }
@@ -346,7 +346,7 @@ func TestDispatch_UnknownProtocolID(t *testing.T) {
 // with ErrUnknownProtocol even when its low 16-bit ProtocolID collides
 // with SecureChannel (0x0000) — a vendor-specific protocol must never
 // route into the Common-vendor PASE/IM handlers just because the low bits
-// match. Mirrors matter.js MessageCodec.ts:468-469 at db91886c, which
+// match. Mirrors matter.js MessageCodec.ts:468-469 at effbe2151, which
 // keys dispatch on the full 32-bit (vendorId*0x10000 + protocolId)
 // identifier. Also confirms the PASE handler that a naive ProtocolID-only
 // switch would have invoked never sees the forged frame.
@@ -528,7 +528,7 @@ func assertUnsupportedOpcodeAnswered(t *testing.T, opcode uint8, sessionID datat
 // request (no AttributeRequests, no EventRequests), which the
 // matched-path gate in handleSubscribeRequest (subscribe.go) rejects
 // with a top-level StatusResponse(InvalidAction) rather than
-// establishing — matter.js InteractionServer.ts:672-677 at db91886c ("No
+// establishing — matter.js InteractionServer.ts:677-682 at effbe2151 ("No
 // attributes or events requested"). A Subscribe naming a real matching
 // path establishes normally instead; see
 // TestHandleSubscribeRequest_MatchingPath_EstablishesAndReplies
@@ -626,7 +626,7 @@ func TestCheckTimedGate_UntimedRequestNoPriorProceeds(t *testing.T) {
 // (0xC9) — the request's own flag disagrees with the preceding
 // TimedRequest, which the spec forbids in both directions. The stale
 // deadline is consumed on rejection.
-// Mirrors chip src/app/WriteHandler.cpp:659-665 at 6170af84.
+// Mirrors chip src/app/WriteHandler.cpp:658-664 at 043d5633.
 func TestCheckTimedGate_UntimedRequestWithPriorRejects(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}
@@ -646,7 +646,7 @@ func TestCheckTimedGate_UntimedRequestWithPriorRejects(t *testing.T) {
 // TestCheckTimedGate_TimedFlagWithoutPriorRejects verifies that a
 // timed Write/Invoke without a preceding TimedRequest rejects with
 // TIMED_REQUEST_MISMATCH (0xC9) — the flag claims a timed interaction the
-// exchange never opened (matter.js InteractionServer.ts:436-441, :999-1004 at db91886c).
+// exchange never opened (matter.js InteractionServer.ts:436-441, :1004-1009 at effbe2151).
 func TestCheckTimedGate_TimedFlagWithoutPriorRejects(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}

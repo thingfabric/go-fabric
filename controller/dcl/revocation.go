@@ -48,7 +48,7 @@ const revocationTimeout = 3 * time.Second
 // lists an issuer's distribution points without a bound of its own, and
 // each download costs a connection and up to maxCRLSize. matter.js starts
 // them all at once (Promise.allSettled over crlPoints,
-// DclCertificateService.ts:1587-1593 at db91886c) under no total bound
+// DclCertificateService.ts:1587-1593 at effbe2151) under no total bound
 // (review II, R2-P3-net-05). A lookup the bound cuts short is incomplete:
 // not cached, its CRLs that did arrive still count.
 const (
@@ -62,7 +62,7 @@ const (
 // rest are not used and the lookup counts as incomplete — not cached (so
 // each lookup costs the bound's downloads again), logged once (review II,
 // R2-P6-bound-1905; an Ahead-of-matter.js row: matter.js downloads every
-// point, DclCertificateService.ts:1575-1579, :1587-1596 at db91886c). The
+// point, DclCertificateService.ts:1575-1579, :1587-1596 at effbe2151). The
 // value 64 is this module's judgement, not a measured figure: an issuer may
 // partition its revocations over several CRLs (§6.2.6.1), and 64 is meant
 // to sit above any such partition.
@@ -130,7 +130,7 @@ type revocationCache struct {
 	mu       sync.Mutex
 	values   map[string]*cachedLookup
 	inflight map[string]*inflightLookup
-	// installed is #installedRevocations (DclCertificateService.ts:311-312):
+	// installed is #installedRevocations (DclCertificateService.ts:319-320):
 	// revocation information supplied out of band, by normalized AKID, for
 	// the life of the store and never persisted.
 	installed map[string][]revocationEntry
@@ -222,14 +222,14 @@ func (s *CertificateStore) IsRevoked(ctx context.Context, akid, serial []byte, i
 	}
 	// A closing store must not answer "not revoked" for a lookup it never
 	// ran. Mirrors matter.js
-	// packages/protocol/src/dcl/DclCertificateService.ts:714-717 at db91886c.
+	// packages/protocol/src/dcl/DclCertificateService.ts:714-717 at effbe2151.
 	if s.isClosed() {
 		return false, ErrStoreClosed
 	}
 	id := hexUpper(akid)
 	// An installed set answers first, offline too; it can only add
 	// revocations. Mirrors matter.js
-	// packages/protocol/src/dcl/DclCertificateService.ts:726-728 at db91886c.
+	// packages/protocol/src/dcl/DclCertificateService.ts:726-728 at effbe2151.
 	if s.revocations.installedMatch(id, canonicalSerial(hexUpper(serial)), issuerDN) {
 		return true, nil
 	}
@@ -244,7 +244,7 @@ func (s *CertificateStore) IsRevoked(ctx context.Context, akid, serial []byte, i
 	}
 	if err != nil {
 		// The fetch logged the cause; an unreachable CRL is not-revoked
-		// (:734-740 at db91886c).
+		// (:734-740 at effbe2151).
 		return false, nil //nolint:nilerr // matter.js answers an unreachable CRL with not revoked
 	}
 	if !lookup.complete {
@@ -401,7 +401,7 @@ func (s *CertificateStore) processRevocationPoint(ctx context.Context, p dcl.Rev
 const maxCRLSize = 1 << 20
 
 // downloadCRL fetches dataUrl (DclCertificateService.ts:1639-1647 at
-// db91886c): a client error is a rejection, a server error, request
+// effbe2151): a client error is a rejection, a server error, request
 // timeout or rate limit transient. The point's URL may be http or https:
 // matter.js fetches it without a scheme check (:1639-1641), and the
 // schema text it carries names both schemes, one of which a URL SHALL use
@@ -716,11 +716,11 @@ func assertIssuedBy(subject, issuer *trustCert) error {
 
 // Revocation information installed from outside the DCL.
 // Mirrors matter.js packages/protocol/src/dcl/DclCertificateService.ts:640-687
-// (installRevocations, installedRevocations) and :1767-1800
+// (installRevocations, installedRevocations) and :1864-1897
 // (parseRevocationSet).
 
 // RevocationSetEntry is DclCertificateService.RevocationSetEntry
-// (DclCertificateService.ts:2092-2104): one authority's revoked serial
+// (DclCertificateService.ts:2191-2203): one authority's revoked serial
 // numbers, as a revocation set states them.
 type RevocationSetEntry struct {
 	// IssuerSubjectKeyID is the key identifier of the certificate that

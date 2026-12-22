@@ -125,7 +125,7 @@ type DNSMessage struct {
 // dropped and the others kept; the message fails when its header, a
 // question or a record's name, fixed fields or length do not parse.
 // Mirrors matter.js packages/general/src/codec/DnsCodec.ts:265-289 at
-// db91886c (decodeRecord: the reader stands after the record before its
+// effbe2151 (decodeRecord: the reader stands after the record before its
 // value is decoded, so "a record we cannot read costs only itself") and
 // :216-253 (decode, undefined on any other failure).
 func ParseDNSMessage(msg []byte) (DNSMessage, error) {
@@ -218,7 +218,7 @@ func unpackReadable(msg []byte) (m *dns.Msg, ok bool) {
 
 // MaxMessageSize is the largest mDNS message the module writes: an IPv6
 // minimum MTU of 1280 bytes less the IPv6 and UDP headers. Mirrors
-// matter.js packages/general/src/codec/DnsCodec.ts:26 at db91886c
+// matter.js packages/general/src/codec/DnsCodec.ts:26 at effbe2151
 // (MAX_MDNS_MESSAGE_SIZE).
 const MaxMessageSize = 1232
 
@@ -229,7 +229,7 @@ const MaxMessageSize = 1232
 // and answers past the limit spill into follow-up messages without the
 // questions, every message but the last flagged truncated (RFC 6762
 // §7.2). Mirrors matter.js
-// packages/general/src/net/dns-sd/MdnsSocket.ts:140-249 at db91886c (send)
+// packages/general/src/net/dns-sd/MdnsSocket.ts:140-249 at effbe2151 (send)
 // and :255-285 (#splitQueries).
 func PackDNSQueries(questions []DNSQuestion, knownAnswers []DNSRecord) ([][]byte, error) {
 	msgOf := func(qs []dns.Question, rrs []dns.RR, truncated bool) *dns.Msg {
@@ -361,7 +361,7 @@ func rrOf(r DNSRecord) dns.RR {
 		// An empty TXT record is a single zero-length string (RFC 6763
 		// §6.1), and an entry is at most 255 bytes, a longer one cut there.
 		// Mirrors matter.js packages/general/src/codec/DnsCodec.ts:477-497
-		// at db91886c (encodeTxtRecord).
+		// at effbe2151 (encodeTxtRecord).
 		txt := make([]string, 0, max(len(r.TXT), 1))
 		for _, e := range r.TXT {
 			txt = append(txt, escapeText(e[:min(len(e), 255)]))

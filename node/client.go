@@ -152,7 +152,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 	// One resumption record per peer for both roles: the store's, which
 	// the CASE responder reads and writes (review II, R2-P5-port-06,
 	// F-db021da0-19; matter.js SessionManager.ts:263, :988-1000 at
-	// db91886c). A node restarted resumes with a bound peer.
+	// effbe2151). A node restarted resumes with a bound peer.
 	cs.resumption = handshake.NewStoreResumption(n.st)
 	pctx := peer.Context{
 		Exchanges: cs.exchanges, Names: cs.names, Fabrics: n.clientFabric,
@@ -454,7 +454,7 @@ func (n *Node) clientFabric(addr exchange.PeerAddress) (handshake.Fabric, bool) 
 // registers with its fabric whatever its role (NodeSession.ts:163-166),
 // the fabric's deletion force-closes them all (Fabric.ts:487-497) and
 // SessionManager deletes the fabric's resumption records
-// (SessionManager.ts:310-312, :583-598 at db91886c).
+// (SessionManager.ts:310-312, :583-598 at effbe2151).
 //
 // A RemoveFabric invoked on one of the peer's own client-stack sessions
 // gets its response first: that peer is deleted once the response is out
@@ -497,7 +497,7 @@ func invokingClientSession(ctx context.Context) *exchange.Session {
 // the sessions are closed by the command itself, "close all sessions found
 // to the old fabric and just leave the one with this exchange open"
 // (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:373-374
-// at db91886c; review II, R2-P6-doc-2910).
+// at effbe2151; review II, R2-P6-doc-2910).
 func (n *Node) closeClientFabricSessions(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	invoking := invokingClientSession(ctx)
 	for _, cs := range n.clientStacks() {

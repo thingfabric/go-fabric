@@ -100,9 +100,9 @@ import (
 // The one served is RvcRunMode / RvcCleanMode DIRECTMODECH, constraint "20"
 // (rvc-run-mode.element.ts:23, rvc-clean-mode.element.ts:23) —
 // connectedhomeip agrees, 0x100000
-// (zzz_generated/app-common/clusters/RvcRunMode/Enums.h:76,
-// RvcCleanMode/Enums.h:70 at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20): the device changes modes
+// (zzz_generated/app-common/clusters/RvcRunMode/Enums.h:75,
+// RvcCleanMode/Enums.h:69 at the harness pin
+// 043d5633caf595cf69465d9fe9ae69d58b729ab9): the device changes modes
 // while the RVC Run Mode is not Idle. Without it RvcRunMode refuses a
 // change between two non-Idle modes itself (see [Server.MatterInvoke]). The other derivations define no feature; DEPONOFF
 // is "X" everywhere.

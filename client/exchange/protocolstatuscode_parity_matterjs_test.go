@@ -4,7 +4,7 @@
 package exchange
 
 // A port of matter.js packages/protocol/test/protocol/ProtocolStatusCodeTest.ts
-// at 862ad75f: the StatusReport body with and without protocol data, for a
+// at effbe2151: the StatusReport body with and without protocol data, for a
 // standard and a vendor-specific protocol, on values of this module's own.
 // The matter.js schema's { protocolId, vendorId } are the ProtocolID and
 // VendorID of transport/mrp.StatusReport, the one codec the exchange layer

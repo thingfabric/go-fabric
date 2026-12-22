@@ -27,7 +27,7 @@ import (
 )
 
 // pqcChain is buildChain({ paa: "ML-DSA-65", pai: "ML-DSA-44" })
-// (PqcAttestationCertificatesTest.ts:899-961): an ML-DSA-65 PAA, an
+// (PqcAttestationCertificatesTest.ts:898-960): an ML-DSA-65 PAA, an
 // ML-DSA-44 PAI it signs and a P-256 DAC the PAI signs, valid from a year
 // before now for ten years.
 func pqcChain(t *testing.T) (dac, pai []byte, dacKey *ecdsa.PrivateKey) {

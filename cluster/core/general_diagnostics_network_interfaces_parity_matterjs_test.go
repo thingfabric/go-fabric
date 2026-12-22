@@ -163,7 +163,7 @@ func TestGeneralDiagnosticsNetworkInterfaces(t *testing.T) {
 // TestGeneralDiagnosticsNetworkInterfacesSelection: matter.js filters the
 // unassigned MAC, puts the operational interfaces first, serves at most 8
 // and adds no entry of its own (GeneralDiagnosticsServer.ts:505-518 at
-// db91886c; the model's "max 8", general-diagnostics.element.ts:27).
+// effbe2151; the model's "max 8", general-diagnostics.element.ts:27).
 func TestGeneralDiagnosticsNetworkInterfacesSelection(t *testing.T) {
 	t.Parallel()
 

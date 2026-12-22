@@ -54,7 +54,7 @@ func TestPushTransportCertificationSteps(t *testing.T) {
 	// TC-PAVST-2.3 step 25 (TC_PAVST_2_3.py:435-443): a motion trigger
 	// with MotionSensitivity 11 on a camera with PERZONESENS is
 	// INVALID_COMMAND — a MotionSensitivity is not expected there
-	// (PushAVStreamTransportLogic.cpp:571-577 at 6170af84), whatever its
+	// (PushAVStreamTransportLogic.cpp:755-761 at 043d5633), whatever its
 	// value; the model's "1 to 10" answered CONSTRAINT_ERROR first.
 	t.Run("TC-PAVST-2.3 step 25", func(t *testing.T) {
 		p, _ := newPush(t)

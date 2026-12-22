@@ -63,7 +63,7 @@ func decodeCertificateChainResponse(n spec.Node) ([]byte, error) {
 // AttestationElements over RESP_MAX is the hard failure
 // AttestationElementsTooLong
 // (packages/protocol/src/certificate/DeviceAttestationValidator.ts:316-321
-// at db91886c), which the flow hands to the attestation policy as an error
+// at effbe2151), which the flow hands to the attestation policy as an error
 // finding.
 type signedElements struct {
 	elements, signature []byte
@@ -75,8 +75,8 @@ type signedElements struct {
 // CSR signature verification failure (an empty one stays unexpected
 // data). Mirrors matter.js, whose client decodes the signature without
 // validating its length
-// (packages/protocol/src/action/client/ClientInteraction.ts:570, :579 at
-// db91886c) and judges the length in EcdsaSignature
+// (packages/protocol/src/action/client/ClientInteraction.ts:571, :580 at
+// effbe2151) and judges the length in EcdsaSignature
 // (packages/general/src/crypto/EcdsaSignature.ts:39-40):
 // DeviceAttestationValidator.ts:342-353 for the attestation,
 // packages/protocol/src/certificate/NocsrValidator.ts:86-91 (empty
@@ -100,7 +100,7 @@ func decodeSignedElements(n spec.Node, what string) (signedElements, error) {
 // ElementsTooLong). Mirrors matter.js, which hands the decoded response to
 // NocsrValidator.validate as a Partial<CsrResponse>
 // (packages/protocol/src/certificate/NocsrValidator.ts:63-64, :82-98 at
-// db91886c).
+// effbe2151).
 func decodeCSRResponse(n spec.Node) (attestation.NOCSRResponse, error) {
 	var elements, signature *[]byte
 	err := spec.DecodeFields(n, "CsrResponse",

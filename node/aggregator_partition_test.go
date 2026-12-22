@@ -48,7 +48,7 @@ func seedPartitions(t *testing.T, path string) (idA, idB datatype.EndpointNumber
 // whenever they return — nothing is collected because a key was absent
 // from an assembly (matter.js keeps every stored number,
 // packages/node/src/storage/server/ServerEndpointStores.ts:33-45 at
-// db91886c). It replaces #229's completeness test with v0.13.0.
+// effbe2151). It replaces #229's completeness test with v0.13.0.
 func TestPartitionsKeepTheirStoredNumbers(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

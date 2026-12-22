@@ -26,8 +26,8 @@ import (
 // unset — and a value whose shape does not decode is absent, the read
 // going on. matter.js decodes a data report's attribute with
 // decodeAttributeValueWithSchema, whose decodeTlv does not validate, and
-// skips an entry that does not decode (InputChunk.ts:299-303, :312-320;
-// AttributeDataDecoder.ts:311-335; TlvSchema.ts:64-66 at db91886c).
+// skips an entry that does not decode (InputChunk.ts:308-312, :321-329;
+// AttributeDataDecoder.ts:311-335; TlvSchema.ts:64-66 at effbe2151).
 // Review II, F-db021da0-15.
 func TestReportedValueDecodedByShapeParityMatterjs(t *testing.T) {
 	t.Parallel()
@@ -94,7 +94,7 @@ func TestReportedValueDecodedByShapeParityMatterjs(t *testing.T) {
 	t.Run("an integer of the other signedness is taken and bounds-checked", func(t *testing.T) {
 		t.Parallel()
 		// matter.js under relaxNumberTypeChecks (TlvNumber.ts:124-141 at
-		// db91886c): a signed element for an unsigned field.
+		// effbe2151): a signed element for an unsigned field.
 		if v, isNull, ok := reportedUint[uint8](log, "LocationCapability", 8, nodeOf(t, func(e *tlv.Encoder) { e.PutInt(anon, 2) })); !ok || isNull || v != 2 {
 			t.Fatalf("signed 2 for a uint8: %d, null %v, ok %v", v, isNull, ok)
 		}
@@ -177,7 +177,7 @@ func TestReportedValueDecodedByShapeParityMatterjs(t *testing.T) {
 // commissioning expiry left undefined), and refuses one whose shape does
 // not decode as no BasicCommissioningInfo — matter.js dereferences the
 // value it could not decode and fails there too
-// (ControllerCommissioningFlow.ts:894-905 at db91886c). Review II,
+// (ControllerCommissioningFlow.ts:894-905 at effbe2151). Review II,
 // F-db021da0-15.
 func TestArmFailsafeTakesBasicCommissioningInfoByShape(t *testing.T) {
 	t.Parallel()

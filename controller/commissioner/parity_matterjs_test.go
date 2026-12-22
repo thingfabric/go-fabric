@@ -19,7 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestParityConstants: matter.js packages/protocol/src/peer/ at db91886c —
+// TestParityConstants: matter.js packages/protocol/src/peer/ at effbe2151 —
 // ControllerCommissioningFlow.ts:305-317, ControllerCommissioner.ts:125,
 // :282, :674-675, :763 and CommissioningConnection.ts:36.
 func TestParityConstants(t *testing.T) {

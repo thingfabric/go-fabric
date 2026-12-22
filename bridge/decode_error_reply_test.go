@@ -84,7 +84,7 @@ func TestUnsupportedOpcodeOpeningAnExchangeIsAnsweredInvalidAction(t *testing.T)
 // StatusResponse(InvalidAction) — matter.js declares both mandatory
 // (TlvField, packages/types/src/protocol/types/TlvCommandPath.ts:17-18
 // at effbe2151) and connectedhomeip answers InvalidAction
-// (src/app/CommandHandlerImpl.cpp:282, :340-341 at 6170af84). It was
+// (src/app/CommandHandlerImpl.cpp:282, :343-344 at 043d5633). It was
 // FAILURE before.
 func TestInvokePathWithoutClusterOrCommandIsInvalidAction(t *testing.T) {
 	t.Parallel()

@@ -5,7 +5,7 @@ package attestation
 
 // The X.509 side of the attestation certificates: what matter.js
 // Certificate.parseAsn1Certificate (packages/protocol/src/certificate/
-// kinds/Certificate.ts at db91886c) reads of a DAC, PAI or PAA that the
+// kinds/Certificate.ts at effbe2151) reads of a DAC, PAI or PAA that the
 // validator uses, on top of crypto/x509's parser; the profile is
 // profile.go.
 
@@ -46,18 +46,18 @@ type attCert struct {
 }
 
 // parseAttCert is Paa/Pai/Dac.fromAsn1 (kinds/AttestationCertificates.ts:
-// 50-233 at db91886c): the DER parse with the size limit and the required
+// 50-233 at effbe2151): the DER parse with the size limit and the required
 // extensions of the kind, the Matter vendor and product id of the subject,
 // the validity in Matter epoch seconds; a DAC's key is EC P-256 (the Dac
-// constructor, :235-247 at db91886c), and a DAC or PAI is held to its
-// profile (:107-196 at db91886c), a violation being a [*profileError]. It
+// constructor, :235-247 at effbe2151), and a DAC or PAI is held to its
+// profile (:107-196 at effbe2151), a violation being a [*profileError]. It
 // parses with PQC Phase 1's size limit (parseAttestationCertificate,
-// :50-63 at db91886c); a traditional certificate stays bound to 600 bytes,
+// :50-63 at effbe2151); a traditional certificate stays bound to 600 bytes,
 // and one that uses ML-DSA while the feature is off is
 // [ErrMLDSAAttestationDisabled] (pqc.go). The PAA profile is not checked.
 //
 // acceptProfileViolation is AttestationParseOptions.acceptProfileViolation
-// (:29-48 at db91886c): no profile check, and basic constraints not
+// (:29-48 at effbe2151): no profile check, and basic constraints not
 // required of a PAA either; key usage and the key identifiers stay
 // required, as a certificate without them is unusable.
 func parseAttCert(der []byte, kind certKind, acceptProfileViolation bool) (*attCert, error) {
@@ -69,7 +69,7 @@ func parseAttCert(der []byte, kind certKind, acceptProfileViolation bool) (*attC
 		// crypto/x509 refuses a certificate that carries an extension
 		// twice (RFC 5280 §4.2) or a version field above 2, which
 		// matter.js parses and refuses in the DAC and PAI profile
-		// (AttestationCertificates.ts:122-124, :130-139 at db91886c) — after
+		// (AttestationCertificates.ts:122-124, :130-139 at effbe2151) — after
 		// the required extensions of the parse (Certificate.ts:589-593),
 		// which come first here too.
 		if (kind == kindDAC || kind == kindPAI) && !acceptProfileViolation {
@@ -87,7 +87,7 @@ func parseAttCert(der []byte, kind certKind, acceptProfileViolation bool) (*attC
 	// The issuer's and the subject's vendor and product id are read as
 	// the DER parse reads them, issuer first, before the required
 	// extensions and the traditional size limit (Certificate.ts:729, :740,
-	// :792, :812 at db91886c) and before the ML-DSA check of
+	// :792, :812 at effbe2151) and before the ML-DSA check of
 	// parseAttestationCertificate (AttestationCertificates.ts:56-61).
 	if _, _, err := IssuerMatterIDs(c); err != nil {
 		return nil, err
@@ -155,7 +155,7 @@ func MatterIDs(c *x509.Certificate) (vid *datatype.VendorID, pid *uint16, err er
 
 // IssuerMatterIDs reads the vendor and product id of the issuer DN the
 // same way — matter.js parses the issuer with parseSubjectOrIssuer too
-// (Certificate.ts:729 at db91886c), so a DAC whose PAI carries its vendor
+// (Certificate.ts:729 at effbe2151), so a DAC whose PAI carries its vendor
 // id only in a `Mvid:` commonName still names its issuer's vendor
 // (CertificatesTest.ts:319-324, the Nuki DAC).
 func IssuerMatterIDs(c *x509.Certificate) (vid *datatype.VendorID, pid *uint16, err error) {

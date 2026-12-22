@@ -22,7 +22,7 @@ import (
 // which carries an unsigned integer; bad "" is the well-formed request.
 // Tags: TlvInvokeRequest.ts:23-33, TlvWriteRequest.ts:22-33,
 // TlvReadRequest.ts:21-30, TlvSubscribeRequest.ts:21-39,
-// TlvAttributePath.ts:21-23, TlvEventPath.ts:19, :22 at db91886c.
+// TlvAttributePath.ts:21-23, TlvEventPath.ts:19, :22 at effbe2151.
 func booleanFieldPayload(t *testing.T, opcode uint8, bad string) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
@@ -174,10 +174,10 @@ func TestRequestBooleanFieldOfAnotherTypeAnsweredFailure(t *testing.T) {
 // unicast Write without TimedRequest is written and answered, and an Invoke
 // without SuppressResponse and TimedRequest runs and is answered — both
 // flags are TlvOptionalField and read as false (TlvWriteRequest.ts:29,
-// TlvInvokeRequest.ts:23, :30 at db91886c). Mirrors
-// InteractionProtocolTest.ts:1438-1450 ("writes values when the request
-// leaves out TimedRequest") and :2176-2193 ("invokes a command whose
-// request leaves out SuppressResponse and TimedRequest") at db91886c.
+// TlvInvokeRequest.ts:23, :30 at effbe2151). Mirrors
+// InteractionProtocolTest.ts:1442-1454 ("writes values when the request
+// leaves out TimedRequest") and :2223-2240 ("invokes a command whose
+// request leaves out SuppressResponse and TimedRequest") at effbe2151.
 func TestRequestWithoutFlagsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	t.Run("writes values when the request leaves out TimedRequest", func(t *testing.T) {

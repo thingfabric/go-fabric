@@ -245,11 +245,11 @@ func (b *Bridge) beginInitiation(ctx context.Context, fabricIndex datatype.Fabri
 // caller sees errFabricUpdated. connectedhomeip aborts a pending
 // establishment on the updated fabric in either role — the initiator's
 // CASESession registers for the fabric's events as the responder's does
-// (src/protocols/secure_channel/CASESession.cpp:476, :529, the abort
-// :423-433 at 6170af84); matter.js's initiator has no such abort: the
+// (src/protocols/secure_channel/CASESession.cpp:507, :560, the abort
+// :454-464 at 043d5633); matter.js's initiator has no such abort: the
 // fabric is read once per attempt and the handshake's only abort is the
 // caller's signal (packages/protocol/src/peer/PeerConnection.ts:612,
-// packages/protocol/src/session/case/CaseClient.ts:67 at db91886c). The
+// packages/protocol/src/session/case/CaseClient.ts:67 at effbe2151). The
 // session admission's identity compare stays the backstop for a handshake
 // that completes before its abort is seen. Returns how many it ended.
 // Review II, R2-P6-sec-2412, owner decision 233.
@@ -292,7 +292,7 @@ func (b *Bridge) existingPeerSession(fabricIndex datatype.FabricIndex, peerNodeI
 // whose route is known, the one the peer sent on last — matter.js
 // newestSession, the highest activeTimestamp among the sessions neither
 // closing nor peer-lost, optionally of one channel type
-// (packages/protocol/src/peer/Peer.ts:572-592 at db91886c), the
+// (packages/protocol/src/peer/Peer.ts:572-592 at effbe2151), the
 // requirement being that channel type: a required transport is the only
 // one considered (:374-381, :430-438). A registry without the activity
 // order falls back to the highest live id.
@@ -316,7 +316,7 @@ func (b *Bridge) livePeerLink(fabricIndex datatype.FabricIndex, peerNodeID datat
 		// A Large Message request needs a session that carries it: one
 		// bound to a TCP connection (connectedhomeip attaches only to a
 		// session with the wanted payload capability,
-		// src/app/OperationalSessionSetup.cpp:75-94 at 6170af84).
+		// src/app/OperationalSessionSetup.cpp:75-94 at 043d5633).
 		if req.LargeMessage && !routeCarriesLargeMessages(addr) {
 			return false
 		}
@@ -365,7 +365,7 @@ type initiatedExchange struct {
 // initiator is not this handshake's — matter.js finds the unsecured session
 // of a response by that destination node id ("Responses include our
 // ephemeral initiator nodeId as destNodeId",
-// packages/protocol/src/protocol/ExchangeManager.ts:305-311 at db91886c) and
+// packages/protocol/src/protocol/ExchangeManager.ts:305-311 at effbe2151) and
 // the exchange inside it (:397-400), as the responder side does here.
 func (b *Bridge) deliverInitiatedSecureChannel(hdr *message.Header, proto message.ProtocolHeader, payload []byte) bool {
 	op := mrp.SCOpcode(proto.Opcode)

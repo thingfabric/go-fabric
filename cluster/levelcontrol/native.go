@@ -255,7 +255,7 @@ func (n *NativeSource) moveToLevelWithOnOffDriven(ctx context.Context, req lvlde
 
 // moveDriven is Move as the server drives it: gated by ExecuteIfOff, towards MaxLevel or
 // MinLevel at Rate per second. Mirrors matter.js LevelControlServer.ts
-// :351-361 move (gate :354-357) and moveLogic :388-405.
+// :351-361 move (gate :354-357) and moveLogic :456-473.
 func (n *NativeSource) moveDriven(ctx context.Context, req lvldef.MoveRequest) error {
 	if !n.allowsExecution(n.effective(uint8(req.OptionsMask), uint8(req.OptionsOverride))) {
 		return nil
@@ -563,7 +563,7 @@ func StepLevel(current, mode, size, minLevel uint8) uint8 {
 }
 
 // CropLevel crops level to minLevel..[LevelMax]. Mirrors matter.js
-// LevelControlServer.ts:274 and :291 `cropValueRange(level, this.minLevel,
+// LevelControlServer.ts:274 and :321 `cropValueRange(level, this.minLevel,
 // this.maxLevel)` (packages/general/src/util/Number.ts:54-56).
 func CropLevel(level, minLevel uint8) uint8 { return min(max(level, minLevel), lvldef.LevelMax) }
 
@@ -582,8 +582,8 @@ func TransitionDuration(tenths *uint16) time.Duration {
 // MoveTransition is the TransitionTime, in tenths of a second, a move at
 // rate units per second takes over distance: Math.round(distance * 10 /
 // rate), capped at 0xFFFE; a zero rate is at once (0). Mirrors matter.js
-// Transitions.ts:429 (`distanceLeft / changePerMs`) in tenths
-// (:645-647 #externalTimeOf, Math.round), and :133 for the zero rate.
+// Transitions.ts:628 (`distanceLeft / changePerMs`) in tenths
+// (:911-913 #externalTimeOf, Math.round), and :133 for the zero rate.
 func MoveTransition(distance, rate uint8) uint16 {
 	if rate == 0 {
 		return 0

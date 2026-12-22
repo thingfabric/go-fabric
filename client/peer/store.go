@@ -14,7 +14,7 @@ import (
 
 // Store keeps peer descriptors across restarts. A peer saves its
 // descriptor whenever it changes — matter.js emits Peer.updated
-// (Peer.ts:99-106, :566-570 at db91886c) for the node layer to persist;
+// (Peer.ts:99-106, :566-570 at effbe2151) for the node layer to persist;
 // here the peer calls the store itself. A store error is logged, never fatal, as
 // matter.js logs a rejected save worker (general/src/util/Multiplex.ts:41-47).
 //

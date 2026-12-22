@@ -238,7 +238,9 @@ import (
 // binding/ moved to the pin effbe2151 (BindingManager.ts −16 between old
 // :106 and :694) and the stale groupcast.go GroupcastServer.ts ranges
 // re-cited (cert wave U1 F2/F3): 362 (measured by make cite-report).
-const citecheckDriftRatchet = 362
+// 246 after -moves: citations without a commit followed from the pin they
+// were read at to effbe2151.
+const citecheckDriftRatchet = 246
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -437,7 +439,11 @@ const citecheckDriftRatchet = 362
 // 4899 with the provenance unit: port statements name their source file
 // without a line where they had cited it at db91886c.
 // 4883 with cluster/core/identify.go re-read at effbe2151.
-const citecheckOffPinRatchet = 4883
+// 449 after -moves: the sentences whose cited text is the same at
+// effbe2151, moved there. What is left is to be read: a text the lift
+// changed, a line part whose file the sentence leaves open, a sentence
+// comparing commits, a citation recorded as wrong.
+const citecheckOffPinRatchet = 449
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
@@ -1268,9 +1274,11 @@ func TestCitecheckChipTree(t *testing.T) {
 // (chipNames.resolve): 218 hard errors were a short name its Go file
 // defines, a base name it writes out elsewhere, a file of this repository
 // or of the harness image. 21 of the citations now resolved have drifted.
+// 66 / 124 after -moves: ambiguous names written out once per Go file; 618
+// more citations are at the harness commit and so checked.
 const (
-	citecheckChipHardRatchet  = 74
-	citecheckChipDriftRatchet = 113
+	citecheckChipHardRatchet  = 66
+	citecheckChipDriftRatchet = 124
 )
 
 func TestCitecheckChipOnRatchet(t *testing.T) {
@@ -1307,7 +1315,8 @@ func TestCitecheckChipOnRatchet(t *testing.T) {
 //
 // 5080 at the first measurement: 4955 without a file, 30 with an unknown or
 // ambiguous one, 95 beyond its end.
-const citecheckBareRatchet = 5080
+// 5090 after -moves: parts read at the harness commit for the first time.
+const citecheckBareRatchet = 5090
 
 func TestCitecheckBareOnRatchet(t *testing.T) {
 	data, err := os.ReadFile("bare.json")

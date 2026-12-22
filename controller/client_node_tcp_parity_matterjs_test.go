@@ -370,7 +370,7 @@ func TestClientNodeTcpParity(t *testing.T) {
 }
 
 // TestLargeMessageReadOverTCP: a large-message read (ClientRequest.largeMessage,
-// ClientRequest.ts:62-86) establishes a TCP session and is answered on it —
+// ClientRequest.ts:77-101) establishes a TCP session and is answered on it —
 // the end-to-end path matter.js's mock cannot run (ClientNodeTcpTest.ts:27-30).
 func TestLargeMessageReadOverTCP(t *testing.T) {
 	t.Parallel()

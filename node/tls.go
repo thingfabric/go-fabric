@@ -22,12 +22,12 @@ import (
 // endpoint 0 (brief 26-A3, owner decision 2026-10-28): connectedhomeip
 // serves both on the root endpoint only (its example delegates refuse any
 // other, examples/all-clusters-app/all-clusters-common/src/
-// tls-certificate-management-instance.cpp:261 at 6170af84), and RootNode
+// tls-certificate-management-instance.cpp:261 at 043d5633), and RootNode
 // lists them as optional. The node hands their lookups to every
 // PushAvStreamTransport server of its topology whose declaration names
 // none (cluster/camera PushTransport.AttachTLS), as chip's codegen wires the two
 // TLS delegates into the push transport (push-av-stream-transport-server/
-// CodegenIntegration.cpp:124, :133).
+// push-av-stream-transport-server/CodegenIntegration.cpp:124, :133).
 type TLSConfig struct {
 	// CertificatePort is the node's TLS key store; required.
 	CertificatePort tlscertificatemanagement.CertificatePort

@@ -349,7 +349,7 @@ func nullableCapped(v *uint8, ceiling uint8) (any, bool) {
 // the held value. The version advances once for the whole list. Mirrors
 // matter.js: a commit names a property only when its value differs and
 // advances once (packages/node/src/behavior/state/managed/Datasource.ts:1692-1697,
-// :1672-1673, the list handed on at :1527, at db91886c); the sibling
+// :1672-1673, the list handed on at :1527, at effbe2151); the sibling
 // movement itself is connectedhomeip's (percentSettings, speedSettings;
 // F-db021da0-57).
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
@@ -678,7 +678,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 // differs from before: a Step that left the fan as it was changes no
 // attribute. Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 and
-// :1692-1697 at db91886c (#noteIfChanged returns for an equal value; the
+// :1692-1697 at effbe2151 (#noteIfChanged returns for an equal value; the
 // version advances only when the commit changed something).
 func (s *Server) bumpIfChanged(ctx context.Context, before fanState) {
 	if sameFanState(before, s.src.FanState(ctx)) {

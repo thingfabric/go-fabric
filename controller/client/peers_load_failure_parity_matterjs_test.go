@@ -77,7 +77,7 @@ func TestPeersLoadFailureParity(t *testing.T) {
 }
 
 // TestPeersLoadFailureByAddressParity ports PeersLoadFailureTest.ts:147-169
-// at db91886c, "finds a peer that cannot load and the peers
+// at effbe2151, "finds a peer that cannot load and the peers
 // after it by address": peer1's stored commissionedAt is not a timestamp,
 // so it loads unavailable; its stored peer address still finds it
 // (ClientNode.peerAddress reads storage when the commissioning state did
@@ -123,7 +123,7 @@ func TestPeersLoadFailureByAddressParity(t *testing.T) {
 	}
 	// Peers.commissioned lists the healthy node alone, as the first case
 	// asserts for an orphaned fabric (PeersLoadFailureTest.ts:123-125 at
-	// db91886c). The case ported here asserts nothing about it: for this
+	// effbe2151). The case ported here asserts nothing about it: for this
 	// corruption the assertion is Go's own.
 	if c := sr.reg.Commissioned(); len(c) != 1 || c[0] != healthy {
 		t.Fatalf("commissioned %v, want the healthy node alone", c)
@@ -160,7 +160,7 @@ func expectFailedNodeKept(t *testing.T, sr *scriptedRegistry, broken *client.Nod
 
 // TestCompleteCommissioningOnNodeThatFailedToLoad: CompleteCommissioning
 // on the address of a stored node that failed to load fails with its load
-// error and erases nothing. Mirrors matter.js at db91886c, read, not a
+// error and erases nothing. Mirrors matter.js at effbe2151, read, not a
 // ported case: the already-commissioned check passes (Peers.ts:269-272,
 // lifecycle.isCommissioned false), forAddress returns the failed node
 // through its stored peerAddress (:278, :468-470), and runCommissioning
@@ -182,7 +182,7 @@ func TestCompleteCommissioningOnNodeThatFailedToLoad(t *testing.T) {
 
 // TestDecommissionOfNodeThatFailedToLoad: Decommission of a node that
 // failed to load fails with its load error and erases nothing — matter.js
-// ClientNode.decommission (ClientNode.ts:200-210 at db91886c) rejects in
+// ClientNode.decommission (ClientNode.ts:200-210 at effbe2151) rejects in
 // its #peers getter (:175-178, assertNotGone) before runDecommissioning,
 // and runDecommissioning itself asserts the same (Peers.ts:619-621,
 // :641). Forget stays the way to drop it.

@@ -69,11 +69,11 @@ type WriteOptions struct {
 	// ([im.RequestFlagsForSending]). MoreChunkedMessages stays on the wire.
 	// Mirrors matter.js RequestFlagsOptions.omitFalseFlags
 	// (packages/protocol/src/action/client/RequestFlagsOptions.ts:10-22 at
-	// db91886c) on Write.Options (Write.ts:201).
+	// effbe2151) on Write.Options (Write.ts:201).
 	OmitFalseFlags bool
 	// DisableListChunking writes a list value as one AttributeDataIB; by
 	// default a list is written as REPLACE-ALL with the empty list and one
-	// append per element (chunkLists = true, Write.ts:65, :155-177).
+	// append per element (chunkLists = true, Write.ts:67, :155-177).
 	DisableListChunking bool
 	// ClientRequest names the write exchange's network profile and margin.
 	ClientRequest
@@ -179,11 +179,11 @@ func (c *Interaction) Write(ctx context.Context, writes []WriteRequest, opts Wri
 	// The chunks fit the payload of the session the exchange goes on — a
 	// TCP session takes larger messages — chosen by the exchange, not the
 	// provider's newest session. Mirrors matter.js
-	// InteractionMessenger.ts:1333 (`const { maxPayloadSize } =
+	// InteractionMessenger.ts:1444 (`const { maxPayloadSize } =
 	// this.exchange`) (W4-ctlim-08).
 	// The flags are decided once, before the write is chunked: the chunk
 	// sizes and every chunk's bytes use the same encoding (matter.js
-	// InteractionMessenger.ts:1330-1331 at db91886c).
+	// InteractionMessenger.ts:1348-1349 at effbe2151).
 	how := m.requestEncoding(opts.OmitFalseFlags)
 	chunks, err := chunkWrite(req, m.x.Session().MaxPayloadSize(), how)
 	if err != nil {
@@ -314,7 +314,7 @@ func formulateWrite(writes []WriteRequest, opts WriteOptions) (im.WriteRequest, 
 			return im.WriteRequest{}, fmt.Errorf("%w: a write must name the cluster and the attribute", ErrMalformedRequest)
 		}
 		// An attribute with the timed access quality makes the write timed.
-		// Mirrors matter.js Write.ts:188 (result.timedRequest ||=
+		// Mirrors matter.js Write.ts:195 (result.timedRequest ||=
 		// attribute.schema.effectiveAccess.timed === true) (W4-ctlim-02).
 		if isTimedWrite(w.Path.Cluster, w.Path.Attribute) {
 			req.TimedRequest = true

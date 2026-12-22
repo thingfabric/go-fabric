@@ -117,8 +117,8 @@ func (r *responderRig) open(ctx context.Context, fabric handshake.Fabric) (*exch
 
 // accepted returns the next session the responder handed over, once its
 // record is saved too: the responder hands a session over as it is
-// established and saves its record after (CaseServer.ts:331, :357 at
-// db91886c), so a test that resumes next waits for both.
+// established and saves its record after (CaseServer.ts:341, :367 at
+// effbe2151), so a test that resumes next waits for both.
 func (r *responderRig) accepted(t *testing.T) *exchange.Session {
 	t.Helper()
 	var s *exchange.Session
@@ -522,7 +522,7 @@ func TestCASEServerHoldsAtMostFiveSessionsPerPeer(t *testing.T) {
 // session yet. matter.js adopts the session on the established set's
 // added event and queues the eviction
 // (packages/protocol/src/session/SessionManager.ts:764-768, :1266-1284,
-// packages/protocol/src/peer/PeerSet.ts:104 at db91886c).
+// packages/protocol/src/peer/PeerSet.ts:104 at effbe2151).
 func TestCASEServerHandsTheSessionOverAsItIsEstablished(t *testing.T) {
 	t.Parallel()
 	for _, resumed := range []bool{true, false} {

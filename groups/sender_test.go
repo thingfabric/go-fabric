@@ -474,7 +474,7 @@ func TestSenderInvokeAndWrite(t *testing.T) {
 // TestSenderOmitFalseFlags: a group request keeps both flags — its
 // SuppressResponse true, its TimedRequest false — unless OmitFalseFlags
 // forces the false TimedRequest out; SuppressResponse stays (im.RequestFlagsForSending
-// with group set, matter.js InteractionMessenger.ts:1594-1598 at db91886c).
+// with group set, matter.js InteractionMessenger.ts:1647-1651 at effbe2151).
 // An own test, not a port: matter.js's group case (ClientGroupTest.ts:49)
 // checks that the caller's request object is not mutated, which has no Go
 // counterpart.

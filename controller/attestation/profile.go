@@ -8,9 +8,9 @@ package attestation
 // values — the version, each interpreted extension with its criticality,
 // all key usage bits — read as matter.js Certificate.parseExtensions keeps
 // it in MatterCertificate.encoding (kinds/Certificate.ts:385-596 and
-// :698-706, kinds/definitions/base.ts:78-104 at db91886c), and the rules
+// :698-706, kinds/definitions/base.ts:78-104 at effbe2151), and the rules
 // Dac.fromAsn1 and Pai.fromAsn1 check against it
-// (kinds/AttestationCertificates.ts:65-233 at db91886c). crypto/x509 reads
+// (kinds/AttestationCertificates.ts:65-233 at effbe2151). crypto/x509 reads
 // the rest of the certificate; it drops the version's consequences (a v2
 // certificate's extensions are not read) and does not keep bits beyond
 // decipherOnly, so the profile reads the DER itself.
@@ -32,7 +32,7 @@ const (
 	kindDAC
 	// kindCDSigner is a CD signer certificate (cdsigners.go), which
 	// CdSigners.verifyCertificate parses with all of
-	// Certificate.REQUIRED_EXTENSIONS (CdSigners.ts:104-105 at db91886c).
+	// Certificate.REQUIRED_EXTENSIONS (CdSigners.ts:104-105 at effbe2151).
 	kindCDSigner
 )
 
@@ -52,7 +52,7 @@ func (k certKind) String() string {
 // profileError is matter.js CertificateProfileError: the certificate parses
 // but breaks the X.509 profile of its kind. The validator reports it as
 // DacFormatInvalid or PaiFormatInvalid (DeviceAttestationValidator.ts:
-// 160-194 at db91886c).
+// 160-194 at effbe2151).
 type profileError struct{ msg string }
 
 func (e *profileError) Error() string { return e.msg }
@@ -62,7 +62,7 @@ func profileErrorf(format string, args ...any) error {
 }
 
 // The interpreted extensions, by name as MatterCertificate.ExtensionName
-// spells them (Certificate.ts:465-484 at db91886c).
+// spells them (Certificate.ts:465-484 at effbe2151).
 const (
 	extBasicConstraints = "basicConstraints"
 	extKeyUsage         = "keyUsage"
@@ -95,8 +95,8 @@ type extensionEncoding struct {
 }
 
 // certEncoding is MatterCertificate.Encoding (kinds/definitions/base.ts:
-// 88-104 at db91886c) with the basic constraints values
-// (Certificate.ts:496-513 at db91886c).
+// 88-104 at effbe2151) with the basic constraints values
+// (Certificate.ts:496-513 at effbe2151).
 type certEncoding struct {
 	// version is the X.509 version field; 2 means v3, an absent field 0.
 	version *big.Int
@@ -114,7 +114,7 @@ type certEncoding struct {
 	isCA    bool
 	pathLen *big.Int
 	// skid and akid are the key identifiers as matter.js reads them
-	// (Certificate.ts:573-585 at db91886c), nil when it reads none; the
+	// (Certificate.ts:573-585 at effbe2151), nil when it reads none; the
 	// encoding reader keeps them because crypto/x509 reads no extension of
 	// a v1 or v2 certificate.
 	skid, akid []byte
@@ -138,7 +138,7 @@ func (e *certEncoding) count(name string) int {
 
 // critical reports whether the first instance of the extension is marked
 // critical — extensions.find(...)?.critical (AttestationCertificates.ts:
-// 130-139 at db91886c).
+// 130-139 at effbe2151).
 func (e *certEncoding) critical(name string) bool {
 	for _, x := range e.extensions {
 		if x.name == name {
@@ -152,8 +152,8 @@ func (e *certEncoding) critical(name string) bool {
 func (e *certEncoding) isV3() bool { return e.version != nil && e.version.Cmp(big.NewInt(2)) == 0 }
 
 // readEncoding reads a certificate's encoding — the version
-// parseAsn1Certificate reads (Certificate.ts:667-706 at db91886c) and parseExtensions
-// (:431-596 at db91886c): an extension it does not interpret is skipped
+// parseAsn1Certificate reads (Certificate.ts:667-706 at effbe2151) and parseExtensions
+// (:431-596 at effbe2151): an extension it does not interpret is skipped
 // whatever its encoding, an interpreted one needs its value OCTET STRING,
 // a critical flag or cA is a one-byte BOOLEAN, a pathLen an INTEGER with
 // content.
@@ -181,7 +181,7 @@ func readEncoding(der []byte) (certEncoding, error) {
 		idx++
 	}
 	// Serial, signature algorithm, issuer, validity, subject, public key,
-	// then the extensions [3] (Certificate.ts:708-792 at db91886c).
+	// then the extensions [3] (Certificate.ts:708-792 at effbe2151).
 	idx += 6
 	if idx >= len(tbs) || tbs[idx].Tag != 0xa3 || len(tbs[idx].Elements) == 0 {
 		return certEncoding{}, errors.New("attestation: missing required extensions in certificate")
@@ -195,7 +195,7 @@ func readEncoding(der []byte) (certEncoding, error) {
 }
 
 // readExtension is one pass of parseExtensions' loop (Certificate.ts:
-// 450-586 at db91886c).
+// 450-586 at effbe2151).
 func (e *certEncoding) readExtension(ext derNode) error {
 	if len(ext.Elements) < 2 {
 		return nil
@@ -259,7 +259,7 @@ func (e *certEncoding) readExtension(ext derNode) error {
 	return nil
 }
 
-// derBoolean is Certificate.ts:390-397 at db91886c: exactly one content
+// derBoolean is Certificate.ts:390-397 at effbe2151: exactly one content
 // byte, any non-zero value true.
 func derBoolean(n derNode, field string) (bool, error) {
 	if len(n.Bytes) != 1 {
@@ -268,7 +268,7 @@ func derBoolean(n derNode, field string) (bool, error) {
 	return n.Bytes[0] != 0, nil
 }
 
-// derUnsignedInteger is Certificate.ts:399-406 at db91886c: the content
+// derUnsignedInteger is Certificate.ts:399-406 at effbe2151: the content
 // bytes as an unsigned big-endian number; none is an error.
 func derUnsignedInteger(n derNode, field string) (*big.Int, error) {
 	if len(n.Bytes) == 0 {
@@ -277,7 +277,7 @@ func derUnsignedInteger(n derNode, field string) (*big.Int, error) {
 	return new(big.Int).SetBytes(n.Bytes), nil
 }
 
-// keyUsageBits is Certificate.ts:408-423 at db91886c: bit n as X.509
+// keyUsageBits is Certificate.ts:408-423 at effbe2151: bit n as X.509
 // numbers it (0 is digitalSignature, 8 decipherOnly), a set bit beyond 15
 // as bit 16.
 func keyUsageBits(bitString []byte) uint32 {
@@ -295,10 +295,10 @@ func keyUsageBits(bitString []byte) uint32 {
 
 // requiredExtensions lists the extensions each kind requires. They are
 // Certificate.REQUIRED_PAA_EXTENSIONS and REQUIRED_EXTENSIONS
-// (Certificate.ts:385-388 at db91886c), except that a DAC and a PAI
+// (Certificate.ts:385-388 at effbe2151), except that a DAC and a PAI
 // leave basic constraints out, whose absence is a profile violation
 // (DAC_PAI_REQUIRED_EXTENSIONS, AttestationCertificates.ts:65-73 at
-// db91886c).
+// effbe2151).
 func requiredExtensions(kind certKind, acceptProfileViolation bool) []string {
 	switch {
 	case kind == kindPAA && acceptProfileViolation:
@@ -313,7 +313,7 @@ func requiredExtensions(kind certKind, acceptProfileViolation bool) []string {
 }
 
 // checkRequiredExtensions is the required extensions check that closes
-// parseExtensions (Certificate.ts:431-596 at db91886c): an extension is
+// parseExtensions (Certificate.ts:431-596 at effbe2151): an extension is
 // missing unless the DER carries it and its value reads — a key usage
 // BIT STRING with content, a key identifier.
 func checkRequiredExtensions(kind certKind, acceptProfileViolation bool, enc *certEncoding) error {
@@ -339,7 +339,7 @@ func checkRequiredExtensions(kind certKind, acceptProfileViolation bool, enc *ce
 }
 
 // singleExtensions are DAC_PAI_SINGLE_EXTENSIONS
-// (AttestationCertificates.ts:92-98 at db91886c), the extensions a DAC or
+// (AttestationCertificates.ts:92-98 at effbe2151), the extensions a DAC or
 // PAI carries at most once, as the CHIP SDK checks.
 var singleExtensions = []string{extBasicConstraints, extKeyUsage, extSubjectKeyID, extAuthorityKeyID}
 
@@ -349,7 +349,7 @@ func (e *certEncoding) hasDuplicateSingleExtension() bool {
 	return slices.ContainsFunc(singleExtensions, func(name string) bool { return e.count(name) > 1 })
 }
 
-// assertCommonProfile is AttestationCertificates.ts:107-140 at db91886c:
+// assertCommonProfile is AttestationCertificates.ts:107-140 at effbe2151:
 // version 2 (v3), no single extension twice, basic constraints present
 // and critical, key usage critical.
 func assertCommonProfile(kind certKind, enc *certEncoding) error {
@@ -373,7 +373,7 @@ func assertCommonProfile(kind certKind, enc *certEncoding) error {
 	return nil
 }
 
-// assertPaiProfile is AttestationCertificates.ts:142-168 at db91886c: cA
+// assertPaiProfile is AttestationCertificates.ts:142-168 at effbe2151: cA
 // TRUE, pathLen 0, key usage keyCertSign and cRLSign with digitalSignature
 // optional and no other bit (0x0060 or 0x0061).
 func assertPaiProfile(enc *certEncoding) error {
@@ -392,7 +392,7 @@ func assertPaiProfile(enc *certEncoding) error {
 	return nil
 }
 
-// assertDacProfile is AttestationCertificates.ts:170-196 at db91886c: cA
+// assertDacProfile is AttestationCertificates.ts:170-196 at effbe2151: cA
 // FALSE, no pathLen (RFC 5280 §4.2.1.9 allows none without cA, and the
 // CHIP SDK refuses one), key usage digitalSignature only.
 func assertDacProfile(enc *certEncoding) error {

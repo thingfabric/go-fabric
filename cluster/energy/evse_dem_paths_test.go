@@ -46,7 +46,7 @@ func TestDEMRefusals(t *testing.T) {
 
 	// A forecast without EarliestStartTime / LatestEndTime: under STA
 	// both are "STA" and the store refuses it, so chip's "no window"
-	// refusal (Cluster.cpp:436-440) has no way in (review II,
+	// refusal (Cluster.cpp:448-452) has no way in (review II,
 	// R2-P6-par-1304).
 	f := triggerForecast(now)
 	f.EarliestStartTime, f.LatestEndTime = nil, nil
@@ -289,7 +289,7 @@ func TestEvseTransitions(t *testing.T) {
 }
 
 // TestEvseSoCTargets: with SoCReporting a target needs a TargetSoC of at
-// most 100 (EnergyEvseCluster.cpp:540-547).
+// most 100 (EnergyEvseCluster.cpp:609-616).
 func TestEvseSoCTargets(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := newEvse(t, evse.FeatureChargingPreferences|evse.FeatureSoCReporting)

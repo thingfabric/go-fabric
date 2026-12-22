@@ -12,7 +12,7 @@
 // engine, which takes one before each attribute, rolls the partial
 // AttributeReportIB back when the encode fails and writes a status for the
 // path instead (src/app/reporting/Engine.cpp:449-450, :487, :498 at
-// 6170af84): nothing a failing encoder wrote can reach the message.
+// 043d5633): nothing a failing encoder wrote can reach the message.
 package valueenc
 
 import (

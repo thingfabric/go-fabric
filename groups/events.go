@@ -47,13 +47,13 @@ type GroupMessageEvent struct {
 	// authenticated HeaderGroupID, so it owns the id; 0 for an id from a
 	// plain header. Mirrors matter.js GroupMessageRejection.Group
 	// .fabricIndex (packages/protocol/src/session/GroupSession.ts:58-65 at
-	// db91886c).
+	// effbe2151).
 	HeaderGroupFabricIndex datatype.FabricIndex
 	// CandidateFabrics are, for a rejected message, the fabrics with at
 	// least one candidate key — a key with the message's session id whose
 	// key set GroupKeyMap maps to a group. Mirrors matter.js
 	// GroupMessageRejection.candidateFabrics (GroupSession.ts:43-47 at
-	// db91886c).
+	// effbe2151).
 	CandidateFabrics []datatype.FabricIndex
 	// SourceIP is the sender's address, when known.
 	SourceIP net.IP

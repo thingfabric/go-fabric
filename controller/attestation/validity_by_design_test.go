@@ -26,7 +26,7 @@ import (
 // (packages/protocol/src/certificate/DeviceAttestationValidator.ts:440-466
 // at effbe2151). connectedhomeip refuses the expired DAC where it has a
 // clock (src/credentials/attestation_verifier/
-// DefaultDeviceAttestationVerifier.cpp:638-641 at 6170af84, kDacExpired);
+// DefaultDeviceAttestationVerifier.cpp:650-653 at 043d5633, kDacExpired);
 // the row records why this module stays with matter.js.
 //
 // Every date below lies before the day this test was written

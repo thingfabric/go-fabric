@@ -4,7 +4,7 @@
 package handshake_test
 
 // A port of matter.js packages/protocol/test/session/secure/PasePairingTest.ts
-// at 862ad75f: the PaseClient's onPbkdfParamResponse callback (describe
+// at effbe2151: the PaseClient's onPbkdfParamResponse callback (describe
 // "PBKDF iterations from the responder"), against a scripted responder.
 
 import (

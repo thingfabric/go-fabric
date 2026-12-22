@@ -19,7 +19,7 @@ import (
 // The updates a check found (m.known) — matter.js's Internal.knownUpdates
 // — kept readable, persisted and invalidated.
 //
-// Ahead of matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2256 at db91886c
+// Ahead of matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2272 at effbe2151
 // (knownUpdates is in memory only, without a getter), :854 (it is read only
 // inside queryUpdates) and :886-888 (a check that finds nothing returns
 // without clearing it): BD-Matter-OTAManager-KnownUpdatesKept.
@@ -50,7 +50,7 @@ func comparePeers(a, b exchange.PeerAddress) int {
 // version, by a check with or without the stored images (includeStored).
 // The set compares no version and no scope, as matter.js's does
 // (#checkProductForUpdates, SoftwareUpdateManager.ts:876, its set at :920
-// at db91886c).
+// at effbe2151).
 // m.mu is held.
 func (m *Manager) foundLocked(p exchange.PeerAddress, details softwareupdate.SoftwareUpdateInfo, version uint32, includeStored bool) {
 	m.known[p] = softwareupdate.AvailableUpdate{
@@ -140,7 +140,7 @@ func (m *Manager) productHasNoUpdate(vid datatype.VendorID, pid uint16, targets 
 // productCheckFailedFor keeps the targets' updates of the product vid-pid,
 // recording the failed check — as matter.js keeps knownUpdates when a
 // product's check throws (queryUpdates, SoftwareUpdateManager.ts:851-865 at
-// db91886c).
+// effbe2151).
 func (m *Manager) productCheckFailedFor(vid datatype.VendorID, pid uint16, targets []prepared, err error) {
 	m.mu.Lock()
 	if m.suppress {

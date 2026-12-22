@@ -20,7 +20,7 @@ import (
 
 // Parity with matter.js
 // packages/node/test/behavior/cluster/ValidatedElementsTest.ts at
-// 862ad75f. matter.js builds a behavior class from a schema and reads
+// effbe2151. matter.js builds a behavior class from a schema and reads
 // which elements it implements (makeCluster, makeBehaviorType :30-160);
 // the Go counterpart is a synthetic spec.Cluster, the optional elements a
 // server declares (specserver.Selection) and the command handlers it registers

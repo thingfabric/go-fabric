@@ -519,7 +519,7 @@ func TestDataVersionMovesOnWrites(t *testing.T) {
 // nothing — leaves the DataVersion; one that moved the fan advances it
 // once. Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 and
-// :1692-1696 at db91886c (#noteIfChanged returns for an equal value; the
+// :1692-1696 at effbe2151 (#noteIfChanged returns for an equal value; the
 // version advances only when the commit changed something).
 func TestStepAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 	t.Parallel()
@@ -561,7 +561,7 @@ func TestStepAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 // leaves the DataVersion; a write that changed the fan advances it once,
 // as Step does. Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 and
-// :1692-1697 at db91886c (#noteIfChanged returns for an equal value; the
+// :1692-1697 at effbe2151 (#noteIfChanged returns for an equal value; the
 // version advances only when the commit changed something).
 func TestWriteAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 	t.Parallel()

@@ -205,7 +205,7 @@ func TestParityMatterJS_DescriptorServer_RemovesPartsAutomatically(t *testing.T)
 //
 // Mirrors matter.js packages/node/test/behaviors/descriptor/
 // DescriptorServerTest.ts:146-158 (case "fully populates device types") at
-// db91886c: [{deviceType:268 (0x010C), revision:5}], the revision of the
+// effbe2151: [{deviceType:268 (0x010C), revision:5}], the revision of the
 // device type itself, which the Go side reads from the snapshot
 // (schema.DeviceTypeRevision) rather than hand-coding.
 func TestParityMatterJS_DescriptorServer_FullyPopulatesDeviceTypes(t *testing.T) {
@@ -231,7 +231,7 @@ func TestParityMatterJS_DescriptorServer_FullyPopulatesDeviceTypes(t *testing.T)
 		t.Errorf("deviceType = 0x%04X, want 0x010C", list[0].DeviceType)
 	}
 	if list[0].Revision != 5 {
-		t.Errorf("revision = %d, want 5 (DescriptorServerTest.ts:158 at db91886c)", list[0].Revision)
+		t.Errorf("revision = %d, want 5 (DescriptorServerTest.ts:158 at effbe2151)", list[0].Revision)
 	}
 }
 
@@ -402,7 +402,7 @@ func TestParityMatterJS_DescriptorServer_TagListGatedByFeatureMap(t *testing.T) 
 // verifies that a device type listed twice appears once in DeviceTypeList,
 // at the revision of its first entry, in first-entry order.
 //
-// Mirrors matter.js db91886c packages/node/test/behaviors/descriptor/
+// Mirrors matter.js effbe2151 packages/node/test/behaviors/descriptor/
 // DescriptorServerTest.ts:166-182 (case "keeps a listed device type at its
 // listed revision") over packages/node/src/behaviors/descriptor/
 // DescriptorServer.ts:104-108 (addDeviceTypes skips a listed device type).

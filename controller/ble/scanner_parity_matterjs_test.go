@@ -4,7 +4,7 @@
 package ble
 
 // A port of matter.js packages/protocol/test/common/BleScannerTest.ts at
-// db91886c: the parser vectors (SERVICE_DATA_A/B, :12-13) and the cases
+// effbe2151: the parser vectors (SERVICE_DATA_A/B, :12-13) and the cases
 // of the record store and of the discoveries — deduplication and aging,
 // forgetCommissionedDevice, reachability, overlapping discoveries,
 // discoveries for one identifier, close. Each case names its matter.js

@@ -230,7 +230,7 @@ func newOTASite(t *testing.T, o otaSiteOptions) *otaSite {
 			ImageSource: s.src, Consent: s.consent,
 			// matter.js's provider sits on the controller, whose own fabric
 			// gets the provider's ACL entry (OtaSoftwareUpdateProviderServer.ts
-			// :99-141 at db91886c); the site's one fabric stands for it.
+			// :100-142 at effbe2151); the site's one fabric stands for it.
 			GrantFabric: func(node.FabricInfo) bool { return true },
 		}
 	}})
@@ -644,7 +644,7 @@ func TestOtaParityMatterJS(t *testing.T) {
 	})
 }
 
-// otaBusyConsent is BusyOtaProviderServer (OtaTest.ts:583-598): every
+// otaBusyConsent is BusyOtaProviderServer (OtaTest.ts:766-781): every
 // query answered Busy with a delayedActionTime of 60 s, the time of each
 // answer recorded. The Go provider answers Busy with the consent port's
 // delay while it obtains a consent the requestor cannot give (OP:269-273),

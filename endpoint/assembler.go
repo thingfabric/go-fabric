@@ -473,7 +473,7 @@ func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope s
 		gen:   run.gen,
 		state: a.restoredState(run, spec, instance, part), //nolint:contextcheck // the restore may close a replaced Identify (setIdentifyType); Identify.Close bounds itself and takes no ctx by contract, as at the commit
 		// Bridged endpoints are children of the Aggregator (EP 1).
-		// Mirrors chip examples/bridge-app/linux/main.cpp:261-276
+		// Mirrors chip examples/bridge-app/linux/main.cpp:265-280
 		// AddDeviceEndpoint(..., parentEndpointId=1) and matter.js
 		// aggregator.add(child) which establishes the same parent chain.
 		ParentEndpointID:    1,

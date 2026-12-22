@@ -55,8 +55,8 @@ import (
 // StorageDriver get/set/values (StorageDriver.ts:26-42), and the server
 // node receives it through its environment (packages/node/src/node/server/
 // ServerEnvironment.ts:158, :171-174). Each fabric's state lives in a
-// context of its own (createContext("fabric-<index>"), FabricManager.ts:251)
-// whose clearAll runs when the fabric is deleted (FabricManager.ts:262-271);
+// context of its own (createContext("fabric-<index>"), FabricManager.ts:280)
+// whose clearAll runs when the fabric is deleted (FabricManager.ts:291-300);
 // the cascade above is that clearAll. Go types the port by area instead of by key-value
 // context, so a backend stores records, not opaque values.
 

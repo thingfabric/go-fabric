@@ -4,7 +4,7 @@
 package im
 
 // A port of matter.js packages/protocol/test/action/request/ReadAttributePathsTest.ts at
-// 862ad75f: the wildcard-path dedupe cases of Read.AttributePaths.
+// effbe2151: the wildcard-path dedupe cases of Read.AttributePaths.
 
 import "testing"
 

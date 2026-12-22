@@ -87,7 +87,7 @@ type armState struct {
 	// reportedBeforeReturn are the sessions that carried a report before
 	// the return: a returning device may send its priming report before
 	// its announcing session is established (RebootResubscribeArmer.ts:33-37
-	// at db91886c).
+	// at effbe2151).
 	reportedBeforeReturn []ArmerSession
 	graceTimer           clock.Timer
 	returnTimer          clock.Timer
@@ -170,7 +170,7 @@ func stopTimers(st *armState) {
 // registered since it are the return's, and the return counts as
 // reported when one of them carried a report before it; a later one joins
 // the return's evidence; one we opened announces nothing. Mirrors matter.js
-// packages/protocol/src/peer/RebootResubscribeArmer.ts:127-131 at db91886c
+// packages/protocol/src/peer/RebootResubscribeArmer.ts:127-131 at effbe2151
 // (#onSessionRegistered) and :133-164 (#onSessionAdded).
 func (a *RebootResubscribeArmer) SessionAdded(s ArmerSession) {
 	peer := s.Peer()
@@ -231,7 +231,7 @@ func (a *RebootResubscribeArmer) SessionAdded(s ArmerSession) {
 // registered after the announcing one is the return's as matter.js adds
 // it on registration (#onSessionRegistered), read here from
 // SessionsRegisteredSince when it reports. Mirrors matter.js
-// packages/protocol/src/peer/RebootResubscribeArmer.ts:179-193 at db91886c
+// packages/protocol/src/peer/RebootResubscribeArmer.ts:179-193 at effbe2151
 // (#onReportStarted).
 func (a *RebootResubscribeArmer) ReportStarted(s ArmerSession) {
 	peer := s.Peer()

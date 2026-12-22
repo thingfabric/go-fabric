@@ -280,7 +280,7 @@ func TestServeRead(t *testing.T) {
 // controller's node id on the session's fabric, so a concrete path that
 // names another node is answered UnsupportedNode and read for nothing, as
 // the device side answers it (matter.js AttributeReadResponse.ts:205-208
-// at db91886c); a path that names the controller is read.
+// at effbe2151); a path that names the controller is read.
 func TestServeReadAnswersForItsOwnNodeOnly(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -783,7 +783,7 @@ func (d *lazyDispatcher) AttributePathStatus(_ context.Context, subject contract
 // behind it are read, the next only after the peer's StatusResponse — and
 // each path is read once. matter.js fills a message from the read
 // response's generator and awaits the chunk's send before it pulls
-// further (InteractionMessenger.ts:471-511, :556 at db91886c).
+// further (InteractionMessenger.ts:484-524, :569 at effbe2151).
 func TestServeReadGeneratesChunkByChunk(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

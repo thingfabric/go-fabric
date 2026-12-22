@@ -71,8 +71,8 @@ func (m *Manager) ForceUpdate(_ context.Context, p exchange.PeerAddress, t softw
 		e.phase = &updatePhase{state: phaseQueued, resetAt: m.clock.Now()}
 	}
 	// #storeConsent runs the queue (#queueUpdate,
-	// SoftwareUpdateManager.ts:1266-1293 at db91886c) before the forced
-	// announcement (SoftwareUpdateManager.ts:1521 at db91886c), so a waiting
+	// SoftwareUpdateManager.ts:1266-1293 at effbe2151) before the forced
+	// announcement (SoftwareUpdateManager.ts:1521 at effbe2151), so a waiting
 	// update of another node is announced too.
 	if e := m.storeConsentLocked(p, t, endpoint, true, running, known); e != nil {
 		m.queueRunPending = false
@@ -85,7 +85,7 @@ func (m *Manager) ForceUpdate(_ context.Context, p exchange.PeerAddress, t softw
 
 // closeTransfer disables the node for the "ota" scope and closes its
 // transfer (#cancelBdxTransfer, SoftwareUpdateManager.ts:1239-1250 at
-// db91886c), outside m.mu: the
+// effbe2151), outside m.mu: the
 // closed transfer reports its status back into the manager.
 func (m *Manager) closeTransfer(p exchange.PeerAddress) {
 	_ = m.deps.disablePeer(p)
@@ -94,7 +94,7 @@ func (m *Manager) closeTransfer(p exchange.PeerAddress) {
 // TransferOptionsFor is how BDX carries the node's update: the options
 // given with its consent, else the defaults.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1526-1536 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1526-1536 at effbe2151
 // (bdxTransferOptionsFor).
 func (m *Manager) TransferOptionsFor(p exchange.PeerAddress) softwareupdate.TransferOptions {
 	m.mu.Lock()
@@ -151,7 +151,7 @@ func (m *Manager) AddUpdateConsent(_ context.Context, p exchange.PeerAddress, t 
 // retries the update on its own (phaseProgress), whose next Downloading
 // reports [UpdateTransferStarted]. m.mu is held.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1590-1625 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1590-1625 at effbe2151
 // (#storeConsent).
 func (m *Manager) storeConsentLocked(p exchange.PeerAddress, t softwareupdate.Target, endpoint datatype.EndpointNumber, applicable bool, running uint32, known bool) *queueEntry {
 	if known && t.TargetSoftwareVersion <= running {
@@ -169,7 +169,7 @@ func (m *Manager) storeConsentLocked(p exchange.PeerAddress, t softwareupdate.Ta
 		if old != nil && !old.failedAt.IsZero() && old.TargetSoftwareVersion == e.TargetSoftwareVersion &&
 			t.TargetSoftwareVersion == e.TargetSoftwareVersion {
 			// A new consent to the failed update (SoftwareUpdateManager.ts:1604-1611
-			// at db91886c): a version the entry changes to is a new update
+			// at effbe2151): a version the entry changes to is a new update
 			// in retargetLocked already.
 			m.newUpdateLocked(e, e.phase.state != phaseProgress)
 		}
@@ -264,7 +264,7 @@ func (m *Manager) RemoveConsent(p exchange.PeerAddress, version uint32) error {
 // [Manager.Close] nothing at all. The next full check drops the same for
 // a node whose deletion was not reported (review II, R2-P6-bound-1914).
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:312-342 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:312-342 at effbe2151
 // (#forgetPeer).
 func (m *Manager) NodeDeleted(p exchange.PeerAddress) {
 	m.mu.Lock()
@@ -304,7 +304,7 @@ func (m *Manager) NodeDeleted(p exchange.PeerAddress) {
 // with the version.
 // m.mu is held.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1958-2004 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1974-2020 at effbe2151
 // (updateApplied, #updateApplied).
 func (m *Manager) updateAppliedLocked(op mattercore.OTAPeer, token []byte, softwareVersion uint32) {
 	p := peerOf(op)
@@ -327,7 +327,7 @@ func (m *Manager) updateAppliedLocked(op mattercore.OTAPeer, token []byte, softw
 		m.completeUpdateLocked(e, softwareVersion)
 	case linked == e:
 		m.log.Info("ota.manager.applied_below_target_retry", slog.String("node", peerString(p)), slog.Uint64("version", uint64(softwareVersion)))
-		m.resetEntryProgressLocked(e) // #retryUpdate (SoftwareUpdateManager.ts:585-588 at db91886c)
+		m.resetEntryProgressLocked(e) // #retryUpdate (SoftwareUpdateManager.ts:585-588 at effbe2151)
 		m.requestQueueRunLocked()
 	default:
 		m.log.Debug("ota.manager.applied_below_target_ignored", slog.String("node", peerString(p)), slog.Uint64("version", uint64(softwareVersion)))
@@ -353,7 +353,7 @@ func (m *Manager) postApplyingLocked(p exchange.PeerAddress, t softwareupdate.Ta
 // so the update ends as done. The provider's image lookup calls it when
 // [Manager.UpdateExistsFor] offers nothing (C-5).
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2091-2125 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2107-2141 at effbe2151
 // (dropUndeliverableUpdate).
 func (m *Manager) dropUndeliverableUpdate(p exchange.PeerAddress, reported uint32) {
 	cached, known := m.softwareVersionOf(p)

@@ -107,10 +107,10 @@ func merged(rs []writeRecord) writeRecord {
 // the last write that holds the endpoint ends, against the records of
 // every write that ended while the hold was open. matter.js writes each attribute data in a transaction of
 // its own (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445
-// at db91886c, openForWrite then commit), and a commit advances the
+// at effbe2151, openForWrite then commit), and a commit advances the
 // version once for whatever it changed
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
-// db91886c).
+// effbe2151).
 type writeHoldTable struct {
 	mu sync.Mutex
 	// running counts the writes being applied per endpoint they name;
@@ -559,7 +559,7 @@ func (b *Bridge) holdWrite(ctx context.Context, scope writeScope, run func() []i
 //     changed the cluster and the dispatcher advanced it already: matter.js
 //     commits each attribute data on its own
 //     (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445,
-//     :454-461 at db91886c), and a commit advances the version once if it
+//     :454-461 at effbe2151), and a commit advances the version once if it
 //     changed anything and not otherwise
 //     (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673,
 //     :1692-1697). A change held while no attribute data was open (a

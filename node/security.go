@@ -69,7 +69,7 @@ type caseFabric struct {
 // peerVerifier is the verifier rooted at a fabric's trust anchor: built
 // from the root certificate when the fabric row holds it, so a root-signed
 // NOC's authorityKeyIdentifier is checked against the root's
-// subjectKeyIdentifier (matter.js Noc.ts:174-188 at db91886c); from the
+// subjectKeyIdentifier (matter.js Noc.ts:174-188 at effbe2151); from the
 // root's public key alone for a legacy row without it.
 func peerVerifier(rcac, rootPublicKey []byte) (*mattercert.Verifier, error) {
 	if len(rcac) > 0 {
@@ -183,7 +183,7 @@ func (c *caseIdentities) resolveSigma1Destination(destinationID [32]byte, initia
 // addNOCIPK, which matter.js seeds key set 0 with (FabricGroups.ts:35-50)
 // and which stays a candidate so an initiator on the AddNOC key is
 // answered whatever the group state. The current key is matter.js
-// Fabric.currentDestinationIdFor's (Fabric.ts:391-393: the second-newest
+// Fabric.currentDestinationIdFor's (Fabric.ts:395-397: the second-newest
 // of three, else the only one), the AddNOC key without key set 0.
 func (c *caseIdentities) ipkCandidates(ctx context.Context, fabricIndex datatype.FabricIndex, addNOCIPK [16]byte) (current [16]byte, ipks [][16]byte) {
 	current = addNOCIPK
@@ -353,11 +353,11 @@ var errCASEFabricUpdated = errors.New("node: the CASE session's fabric was updat
 // end it (review II, R2-P2-sess-05, R2-P2-fabric-09). Ahead of matter.js
 // (BD-Matter-CASE-RemovedFabricRefusedAtCompletion): its CaseServer
 // resolves the fabric while it answers Sigma1
-// (packages/protocol/src/session/case/CaseServer.ts:237 at db91886c),
+// (packages/protocol/src/session/case/CaseServer.ts:246 at effbe2151),
 // where a fabric that is being deleted is refused
 // (packages/protocol/src/fabric/FabricManager.ts:360-362), and creates
 // the session with that fabric once Sigma3 is verified
-// (CaseServer.ts:314-327);
+// (CaseServer.ts:324-337);
 // CaseServer.ts itself does not look at the fabric's state again in
 // between.
 //
@@ -379,8 +379,8 @@ func (c *caseIdentities) admitSession(sessions *operational.Manager, fabricIndex
 // made under the old NOC outlives the update's sweep. connectedhomeip
 // aborts a handshake pending on a fabric its update touches
 // (src/protocols/secure_channel/CASESession.h:149-153 OnFabricUpdated →
-// InvalidateIfPendingEstablishmentOnFabric, CASESession.cpp:423-434 at
-// 6170af84; review II, R2-P6-sec-2412).
+// InvalidateIfPendingEstablishmentOnFabric, CASESession.cpp:454-465 at
+// 043d5633; review II, R2-P6-sec-2412).
 func (c *caseIdentities) admitSessionAt(sessions *operational.Manager, fabricIndex datatype.FabricIndex, gen uint64, open func() (*operational.Entry, error)) (*operational.Entry, error) {
 	if err := c.admissible(fabricIndex, gen); err != nil {
 		return nil, err
@@ -405,7 +405,7 @@ func (c *caseIdentities) admitSessionAt(sessions *operational.Manager, fabricInd
 // would leave a record made under the replaced NOC (facade residual 3b of
 // R2-P6-sec-2412), which [caseIdentities.dropIfReplaced] removes again.
 // matter.js deletes a fabric's records when it replaces the fabric
-// (packages/protocol/src/common/FailsafeContext.ts:171-174 at db91886c);
+// (packages/protocol/src/common/FailsafeContext.ts:171-174 at effbe2151);
 // the update's own sweep (node.fabricUpdated) closes the session. The
 // error is the store's.
 func (c *caseIdentities) persistAdmitted(ctx context.Context, sessions *operational.Manager, gen uint64, rec store.ResumptionRecord) error {
@@ -616,7 +616,7 @@ type security struct {
 // — so a peer learns them during the handshake and may open TCP to us,
 // and a bitmap of 0 when TCP is off. Mirrors matter.js
 // packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:204-210
-// at db91886c (`sessions.sessionParameters = {supportedTransports:
+// at effbe2151 (`sessions.sessionParameters = {supportedTransports:
 // {tcpClient: tcpConfig.outgoing, tcpServer: tcpConfig.incoming}, …}`
 // whatever the roles; review II, R2-P6-par-2905); the size bound is
 // sessionparams.DefaultMaxTCPMessageSize (bridge.SessionParametersFor).
@@ -922,7 +922,7 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 // the spec default. The record keeps what the session knows of the peer,
 // as matter.js stores the session's merged parameters
 // (packages/protocol/src/session/case/CaseClient.ts:218, full CASE :365,
-// at db91886c): `{...exchange.session.parameters,
+// at effbe2151): `{...exchange.session.parameters,
 // ...(responderSessionParams ?? {})}` (:252-255) after the unsecured
 // session's intervals were replaced by the Sigma2's (:246-248); and it
 // keeps the last report when a session reported nothing
@@ -979,7 +979,7 @@ func sessionDescriptorOf(sessions *operational.Manager) func(datatype.SessionID)
 // ([operational.Entry.RetransmitBaseInterval]). Without it the bridge's
 // tracker sent every secure-session retransmission on the 500 ms idle
 // default whatever the peer advertised. Mirrors matter.js
-// packages/protocol/src/protocol/MessageChannel.ts:268-275 at db91886c
+// packages/protocol/src/protocol/MessageChannel.ts:268-275 at effbe2151
 // (every transmission takes the peer's session parameters and
 // isPeerActive) into packages/protocol/src/protocol/MRP.ts:162-190 (the
 // base `isPeerActive ? activeInterval : idleInterval`, :181).
@@ -1039,10 +1039,10 @@ func buildPaseAdapter(sessions *operational.Manager, root *RootClusters, p paseP
 // A fresh 32-byte salt is drawn per window open, as matter.js draws one
 // for the PASE server of every window it opens
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:128-135, :246 at
-// db91886c); nothing stores it, a commissioner learns it from the
+// effbe2151); nothing stores it, a commissioner learns it from the
 // PBKDFParamResponse of the window it uses (review II, decision 251).
 // connectedhomeip answers every basic window with the provisioned salt
-// (src/app/server/CommissioningWindowManager.cpp:300-303 at 6170af84);
+// (src/app/server/CommissioningWindowManager.cpp:343-346 at 043d5633);
 // the node follows matter.js.
 type windowSalt struct {
 	passcode   uint32
@@ -1138,7 +1138,7 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 	// leaves a live session and another handshake's stake alone
 	// (R2-P3-dr-dev-07).
 	adapter.SetOnUnfinished(func(datatype.SessionID) { sessions.ReleaseStake(stake) })
-	// Our session parameters, the TCP roles included (PaseServer.ts:151
+	// Our session parameters, the TCP roles included (PaseServer.ts:158
 	// responderSessionParams = sessions.sessionParameters); nil keeps the
 	// adapter's defaults.
 	if responderParams != nil {
@@ -1151,7 +1151,7 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 		// (bridge.PaseSessionEstablished): overwritten on every way out.
 		// Best effort, within Go's limits (secure/sigma/zero.go);
 		// connectedhomeip clears the same
-		// (src/crypto/CHIPCryptoPALOpenSSL.cpp:1150-1151 at 6170af84,
+		// (src/crypto/CHIPCryptoPALOpenSSL.cpp:1151-1152 at 043d5633,
 		// `ClearSecretData(Kae)`; review II, W1-sec-05, owner decision 6).
 		defer clear(sharedSecret)
 		// PASE predates the fabric, so both node ids are zero.
@@ -1161,7 +1161,7 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 		//
 		// The commissioner's SessionParameters size the session's
 		// retransmissions and name its transports — matter.js
-		// PaseServer.ts:194 at db91886c `reportedSessionParameters:
+		// PaseServer.ts:201 at effbe2151 `reportedSessionParameters:
 		// initiatorSessionParams`. They are recorded on the entry before it
 		// enters the table, as matter.js fixes them in the session's
 		// constructor (NodeSession.ts:105, Session.ts:103) before it
@@ -1177,8 +1177,8 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 		// possibly naming the sessions before this one existed — is
 		// closed, and the handshake fails: no PASE session stays without
 		// a fail-safe (connectedhomeip
-		// src/app/server/CommissioningWindowManager.cpp:240-242 at
-		// 6170af84, MarkForEviction and HandleFailedAttempt; review II,
+		// src/app/server/CommissioningWindowManager.cpp:279-281 at
+		// 043d5633, MarkForEviction and HandleFailedAttempt; review II,
 		// R2-P3-pase-03).
 		if err := root.failSafe.ArmOnPaseSession(life, sessionID); err != nil {
 			sessions.CloseEntry(entry)
@@ -1334,7 +1334,7 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 
 	responder := sigma.NewResponder(identity, verifier, 0)
 	responder.SetIdentityResolver(handshakeResolver{ids: ids, held: held})
-	// Our session parameters ride in Sigma2 (CaseServer.ts:272
+	// Our session parameters ride in Sigma2 (CaseServer.ts:280
 	// responderSessionParams: sessions.sessionParameters); nil leaves
 	// NewCaseAdapter's defaults.
 	if responderParams != nil {
@@ -1394,7 +1394,7 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 		}
 		// The initiator's Sigma1 SessionParameters size the session's
 		// retransmissions and name its transports (matter.js
-		// CaseServer.ts:324 at db91886c, :187 on resumption, →
+		// CaseServer.ts:334 at effbe2151, :196 on resumption, →
 		// NodeSession.ts:105 → Session.ts:103); they are recorded on the
 		// entry before it enters the table, as matter.js registers the
 		// session only after its constructor (NodeSession.ts:163-165).
@@ -1437,8 +1437,8 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 			// that resumes from the same record keeps them (review II,
 			// Fable P-5). A resumed session keeps the parameters of the
 			// record it resumed from, the id alone renewed — matter.js
-			// re-saves the old record with the new id (CaseServer.ts:214,
-			// :217 at db91886c; Fable P-5a).
+			// re-saves the old record with the new id (CaseServer.ts:223,
+			// :226 at effbe2151; Fable P-5a).
 			params := est.PeerSessionParams
 			if est.Resume.Resumed {
 				if prev, err := sessions.LookupResumption(storeCtx, est.Resume.PresentedResumptionID); err == nil {
@@ -1474,7 +1474,7 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 // established set (packages/node/src/behavior/system/sessions/SessionsBehavior.ts:51-53,
 // packages/protocol/src/protocol/DeviceAdvertiser.ts:116; the set:
 // packages/protocol/src/session/SessionManager.ts:383-385, :1266-1284;
-// case/CaseServer.ts:177-210, :314-344 at db91886c). A resumed session
+// case/CaseServer.ts:186-219, :324-354 at effbe2151). A resumed session
 // waiting for the initiator's Success has a deadline; at its expiry the
 // bridge reports the handshake failed ([bridge.CaseAdapter], the resume's
 // wait). The resumption record built at the install is saved once the
@@ -1540,13 +1540,13 @@ func newCaseEstablishment(ctx context.Context, adapter *bridge.CaseAdapter, sess
 // saved; failed, it is closed and nothing is saved. It reports whether the
 // session is established: false also for one closed while it was
 // establishing, whose record is not saved either (matter.js
-// CaseServer.ts:204-210, :329-344, :367-376 at db91886c). A session not
+// CaseServer.ts:213-219, :339-354, :377-386 at effbe2151). A session not
 // installed establishing here reports completed.
 //
 // The save follows the establishment, as matter.js saves only for an
 // established session: on a resume after the initiator's Success
-// (CaseServer.ts:204-217 at db91886c), on a full handshake after the
-// Success's send (:329-357) — whether that send was acknowledged, gave up
+// (CaseServer.ts:213-226 at effbe2151), on a full handshake after the
+// Success's send (:339-367) — whether that send was acknowledged, gave up
 // or failed once it went out. A resume that is not confirmed leaves the
 // presented record in the store and gives its id back: matter.js resumes
 // from a copy (SessionManager.ts:968-978) and never saves for it. One
@@ -1593,7 +1593,7 @@ func (s *caseEstablishment) complete(sessionID datatype.SessionID, completed boo
 // its resume presented — the record holding it is replaced. A record the
 // store refuses leaves the presented record in place, its id claimed, so
 // it resumes nothing more; the session stays established (matter.js
-// CaseServer.ts:66-97 at db91886c logs a failing save).
+// CaseServer.ts:66-97 at effbe2151 logs a failing save).
 func (s *caseEstablishment) save(p *pendingCASE) {
 	if s.ids.testBeforeRecord != nil {
 		s.ids.testBeforeRecord()
@@ -1761,7 +1761,7 @@ func caseAdapterTTL(br *Bridge) time.Duration {
 // subscriptions of the sessions it supersedes, before the eviction its
 // establishment causes closes any of them (matter.js
 // packages/protocol/src/session/SessionManager.ts:750-769,
-// packages/node/src/node/server/ServerSubscription.ts:819-834 at db91886c).
+// packages/node/src/node/server/ServerSubscription.ts:819-834 at effbe2151).
 // The bridge's method closes what it moved onto a newer session already
 // closed (bridge.Bridge.SessionSuperseded).
 func wireSupersession(sessions *operational.Manager, br *Bridge) {

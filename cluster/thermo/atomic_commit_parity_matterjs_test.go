@@ -3,7 +3,7 @@
 
 // A port of the "CommitWrite of more than one attribute (§7.15.6.4.2)"
 // cases of matter.js packages/node/test/behaviors/thermostat/AtomicWriteHandlerTest.ts
-// at db91886c (:416-540), on a thermostat serving Presets and Schedules
+// at effbe2151 (:416-540), on a thermostat serving Presets and Schedules
 // (createPresetsAndSchedulesNode, :184-214).
 //
 // matter.js stages each value through AtomicWriteHandler.writeAttribute

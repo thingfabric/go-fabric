@@ -54,7 +54,7 @@ func (c *commissionableDeviceType) resolve() datatype.DeviceTypeID {
 
 // inferDeviceType walks topo from the root as matter.js inferDeviceType
 // walks the endpoint tree (ProductDescriptionServer.ts:93-126 at
-// db91886c): an endpoint whose DeviceTypeList holds RootNode, BridgedNode
+// effbe2151): an endpoint whose DeviceTypeList holds RootNode, BridgedNode
 // or Aggregator is descended into, part by part; at an endpoint whose own
 // device type is of the simple class every other entry of its
 // DeviceTypeList is a candidate, and the first one is the answer. The

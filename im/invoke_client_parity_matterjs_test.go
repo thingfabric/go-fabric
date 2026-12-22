@@ -103,7 +103,7 @@ func TestInvokeClientResponseRoundTrip(t *testing.T) {
 // the InteractionModelRevision, and the revision the request names — the
 // field order of matter.js TlvInvokeRequest
 // (packages/types/src/protocol/messages/TlvInvokeRequest.ts:17-39 at
-// db91886c) and TlvDelayReportData's two TlvFields. A request without a
+// effbe2151) and TlvDelayReportData's two TlvFields. A request without a
 // revision carries [MatterInteractionModelRevision]; the decoder reads
 // back what the encoder wrote.
 func TestInvokeClientRequestOptionsParityMatterJS(t *testing.T) {
@@ -162,7 +162,7 @@ func TestInvokeClientRequestOptionsParityMatterJS(t *testing.T) {
 	// 3" (35032500e8032501e80318 for {1000, 1000}) and :38 "encodes
 	// DelayReportDataIB with context tags 0 and 1" (152400c82501f40118 for
 	// {200, 500}, here inside tag 3, so with its control byte 0x35 0x03 in
-	// place of the anonymous 0x15) — TlvInvokeRequestTest.ts at db91886c.
+	// place of the anonymous 0x15) — TlvInvokeRequestTest.ts at effbe2151.
 	for _, c := range []struct {
 		drd DelayReportData
 		hex string

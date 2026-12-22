@@ -28,7 +28,7 @@ type ACLEntry struct {
 	// mode a [Subject] carries, as connectedhomeip's access-control entry
 	// and its subject descriptor share one AuthMode
 	// (src/access/AccessControl.h:136, :142 and
-	// src/access/SubjectDescriptor.h:36 at 6170af84). [datatype.AuthModeNone]
+	// src/access/SubjectDescriptor.h:36 at 043d5633). [datatype.AuthModeNone]
 	// and [datatype.AuthModeInternal] name no entry. The constants are the
 	// wire values of AccessControlEntryAuthModeEnum (PASE 1, CASE 2,
 	// Group 3): an entry carries the wire number as it is, and neither a

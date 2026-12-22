@@ -36,7 +36,7 @@ const (
 	derSequence        = 0x30
 	// derContext0 is [0] IMPLICIT/EXPLICIT constructed: the crlExtensions
 	// of a TBSCertList, distributionPoint and its fullName in an Issuing
-	// Distribution Point (DclCertificateService.ts:264-265).
+	// Distribution Point (DclCertificateService.ts:278-279).
 	derContext0 = 0xa0
 	// derDirectoryName is [4] EXPLICIT Name, GeneralName's directoryName
 	// (:261-262).
@@ -127,7 +127,7 @@ func derEncode(n derNode) []byte {
 	return der.Encode(n)
 }
 
-// isCritical is DclCertificateService.ts:243-246.
+// isCritical is DclCertificateService.ts:257-260.
 func isCritical(ext derNode) bool {
 	return len(ext.Elements) > 1 && ext.Elements[1].Tag == derBoolean && len(ext.Elements[1].Bytes) > 0 && ext.Elements[1].Bytes[0] != 0
 }

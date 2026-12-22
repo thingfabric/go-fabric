@@ -91,7 +91,7 @@ func (v *unitTestingSimpleStruct) DecodeTLV(n spec.Node) error {
 var unitTestingDefinition = unitTestingCluster()
 
 // unitTestingCluster states the cluster (unit-testing-cluster.ts:83-106 at
-// db91886c): revision 1 (no ClusterRevision stated), no features, commands
+// effbe2151): revision 1 (no ClusterRevision stated), no features, commands
 // or events, four mandatory attributes, each "writable" — access RW with
 // no privilege stated, so View to read and Operate to write — and not
 // nonvolatile.

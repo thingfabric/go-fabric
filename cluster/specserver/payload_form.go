@@ -32,9 +32,9 @@ import (
 // status-only one, and a response not in the definition's generated form
 // or the one a [DefinitionFormer] gives.
 //
-// Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:717-733
-// at db91886c (completeResponse in invokeCommand, the same function that
-// holds the request, :671-705; the response validated as `data ?? {}`,
+// Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:710-726
+// at effbe2151 (completeResponse in invokeCommand, the same function that
+// holds the request, :664-698; the response validated as `data ?? {}`,
 // :624-625; a failure a FailureError).
 func CheckResponse(ctx context.Context, def *spec.Cluster, features uint32, cmdID datatype.CommandID, request, response any, peers Siblings) error {
 	return CheckResponseAsWritten(ctx, def, features, cmdID, request, response, peers, nil)

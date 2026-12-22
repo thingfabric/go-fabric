@@ -50,7 +50,7 @@ func (s *sceneableOnOff) MatterInvoke(_ context.Context, cmd datatype.CommandID,
 // value, and the scene is added with it (review of PR A, R4).
 //
 // Mirrors matter.js: its struct decoder overwrites a field it decodes twice
-// (packages/types/src/tlv/TlvObject.ts:229-233 at db91886c; a repeat
+// (packages/types/src/tlv/TlvObject.ts:229-233 at effbe2151; a repeat
 // throws only for a tagged list, :230-232, :393), and its server counts the
 // members of the decoded pair, two for the attribute id and one value
 // (packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:644-655).

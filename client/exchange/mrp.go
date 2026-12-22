@@ -14,7 +14,7 @@ const (
 	// MaxTransmissions is the number of transmissions of one reliable
 	// message, the first included. Mirrors matter.js
 	// packages/protocol/src/protocol/MRP.ts:33 (MAX_TRANSMISSIONS = 5) at
-	// db91886c.
+	// effbe2151.
 	MaxTransmissions = 5
 
 	// DefaultExpectedProcessingTime is the peer's processing time an
@@ -28,7 +28,7 @@ const (
 	// packages/protocol/src/protocol/MessageExchange.ts:189
 	// (MATTER_MESSAGE_OVERHEAD), :478-482 (maxPayloadSize) and
 	// packages/general/src/net/udp/UdpSocket.ts:12 (MAX_UDP_MESSAGE_SIZE) at
-	// db91886c.
+	// effbe2151.
 	MaxPayloadSize = 1232 - (26 + 12 + 16)
 
 	// peerResponseTimeBuffer is the margin added to the peer's worst-case
@@ -55,7 +55,7 @@ type Intervals struct {
 // value in [0, 1); 1 gives the maximum), floored to whole milliseconds.
 //
 // Mirrors matter.js packages/protocol/src/protocol/MRP.ts:162-190
-// (retransmissionIntervalOf) at db91886c with additionalDelay and
+// (retransmissionIntervalOf) at effbe2151 with additionalDelay and
 // fixedBackoff zero, through transport/mrp.BackoffDuration, the same
 // formula; [RetransmissionIntervalPadded] takes the pad an exchange's
 // network profile gives it.
@@ -102,9 +102,9 @@ const reliablePeerResponseTime = 30 * time.Second
 // retransmission time back to us. Mirrors matter.js MRP.ts:79-120
 // (maxPeerResponseTimeOf, the "udp" case).
 //
-// Exchange.Next passes no peer intervals: matter.js MessageExchange.ts:840-847
+// Exchange.Next passes no peer intervals: matter.js MessageExchange.ts:900-907
 // calls calculateMaximumPeerResponseTime with includeMaximumSendingTime
-// undefined, and MessageChannel.ts:224-226 then omits the peer direction.
+// undefined, and MessageChannel.ts:239-241 then omits the peer direction.
 func MaxPeerResponseTime(peer *Intervals, peerActive bool, local Intervals, expectedProcessingTime time.Duration) time.Duration {
 	var d time.Duration
 	if peer != nil {

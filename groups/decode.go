@@ -30,12 +30,12 @@ var (
 	// key set mapped to a group in GroupKeyMap has an epoch key with the
 	// message's group session id. Mirrors the first message of matter.js
 	// GroupSessionDecodeError (packages/protocol/src/session/
-	// GroupSession.ts:94-98 at db91886c).
+	// GroupSession.ts:94-98 at effbe2151).
 	ErrNoKey = errors.New("groups: no key candidate for group message")
 	// ErrDecrypt is what a [DecodeError] with candidate keys is: no
 	// candidate authenticated the message for its destination group.
 	// Mirrors the second message of matter.js GroupSessionDecodeError
-	// (GroupSession.ts:94-98 at db91886c).
+	// (GroupSession.ts:94-98 at effbe2151).
 	ErrDecrypt = errors.New("groups: group message failed to authenticate")
 	// ErrMalformed is returned for a group message that authenticated but
 	// carries no source node id or no group id.
@@ -49,7 +49,7 @@ var (
 // lets it be processed. errors.Is matches [ErrNoKey] without candidates
 // and [ErrDecrypt] with them. Mirrors matter.js GroupSessionDecodeError
 // and GroupMessageRejection (packages/protocol/src/session/
-// GroupSession.ts:37-102 at db91886c).
+// GroupSession.ts:37-102 at effbe2151).
 type DecodeError struct {
 	// CandidateFabrics are the fabrics with at least one candidate key —
 	// a key with the message's session id whose key set GroupKeyMap maps
@@ -90,7 +90,7 @@ func (e *DecodeError) Is(target error) bool {
 // fabric with [GroupMessageEvent.ResultFor]. Mirrors matter.js
 // SessionManager.groupSessionFromPacket emitting `{ kind:
 // "unauthenticated", candidateFabrics, group, sourceIp }`
-// (packages/protocol/src/session/SessionManager.ts:901-912 at db91886c).
+// (packages/protocol/src/session/SessionManager.ts:901-912 at effbe2151).
 func (e *DecodeError) Event(sourceIP net.IP) GroupMessageEvent {
 	ev := GroupMessageEvent{
 		Result:                 TestResultNoAvailableKey,
@@ -125,7 +125,7 @@ type Message struct {
 	// id a path of the message that names a node is compared with
 	// (matter.js DataResponse.nodeId, the node's id on the session's
 	// fabric, packages/protocol/src/action/server/DataResponse.ts:57-62 at
-	// db91886c).
+	// effbe2151).
 	LocalNodeID datatype.NodeID
 	// KeySetID is the key set that authenticated the message.
 	KeySetID uint16
@@ -133,7 +133,7 @@ type Message struct {
 	// message belongs to the key set GroupKeyMap maps GroupID to. It is
 	// always true for a message Decode returns: a candidate key the group
 	// is not mapped to fails there, and the next one is tried (matter.js
-	// GroupSession.ts:432-434 at db91886c). Two key sets with identical
+	// GroupSession.ts:432-434 at effbe2151). Two key sets with identical
 	// key material share a session id, so the one that decrypted may
 	// differ from the one the group is mapped to; the check compares key
 	// material. Mirrors matter.js Groups.subjectForGroup.
@@ -239,11 +239,11 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 		// reception window takes the counter: matter.js decodes the
 		// payload inside the candidate loop and continues on its
 		// UnexpectedDataError, "As in the CHIP SDK" (GroupSession.ts:436-443
-		// at db91886c); connectedhomeip's group key attempt fails when
+		// at effbe2151); connectedhomeip's group key attempt fails when
 		// SecureMessageCodec::Decrypt, which decodes the payload header
 		// after the decryption, fails, and goes on to the next key
-		// (src/transport/SessionManager.cpp:1148-1151, :1213-1230;
-		// src/transport/SecureMessageCodec.cpp:91-93 at 6170af84). Review
+		// (src/transport/SessionManager.cpp:1175-1178, :1240-1257;
+		// src/transport/SecureMessageCodec.cpp:91-93 at 043d5633). Review
 		// II, F-db021da0-35.
 		proto, _, err := message.UnmarshalProtocolHeader(msg.Payload)
 		if err != nil {
@@ -284,7 +284,7 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 // another key set with identical material is allowed too. Mirrors
 // matter.js Groups.mappingAllows and KeySets.containsOperationalKey
 // (packages/protocol/src/groups/Groups.ts:78-81,
-// packages/protocol/src/groups/KeySets.ts:44-49 at db91886c).
+// packages/protocol/src/groups/KeySets.ts:44-49 at effbe2151).
 func (m *Manager) mappingAllows(c candidate, groupID datatype.GroupID) bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -305,7 +305,7 @@ func (m *Manager) mappingAllows(c candidate, groupID datatype.GroupID) bool {
 // looked up in its session index (fabricGroups.bySession), so the cost
 // is a walk of the fabrics whatever the datagram's session id (review II,
 // R2-C2-bound-0301). Mirrors matter.js GroupSession.ts:367-377 at
-// db91886c (fabric.groups.isKeySetMapped).
+// effbe2151 (fabric.groups.isKeySetMapped).
 func (m *Manager) candidates(sessionID datatype.SessionID) []candidate {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -442,7 +442,7 @@ var errFabricChanged = errors.New("groups: the candidate's fabric changed during
 // number is chosen from memory, not from a reference: a window is a
 // counter, a 32-bit bitmap and a map entry, so 256 senders cost tens of
 // kilobytes per key at most. connectedhomeip's CHIP_CONFIG_MAX_GROUP_DATA_PEERS
-// (15, src/lib/core/CHIPConfig.h:832-834 at 6170af84) is the size of an
+// (15, src/lib/core/CHIPConfig.h:832-834 at 043d5633) is the size of an
 // LRU cache that evicts, not a cap, and is not the source of this one.
 const maxGroupSendersPerKey = 256
 
@@ -470,7 +470,7 @@ func (m *Manager) firstRefusal(key []byte) bool {
 //
 // matter.js keeps one reception state per operational key and source node
 // without a bound (packages/protocol/src/groups/MessagingState.ts:19,
-// :80-90 at db91886c); connectedhomeip bounds the senders per fabric — 15
+// :80-90 at effbe2151); connectedhomeip bounds the senders per fabric — 15
 // data, 2 control by default (src/lib/core/CHIPConfig.h:832-844) — and
 // replaces the least recently used sender when the table is full
 // (src/transport/GroupPeerMessageCounter.cpp:59-98). A table that evicts
@@ -492,7 +492,7 @@ func (m *Manager) firstRefusal(key []byte) bool {
 // key sets of one fabric that derive the same key share one window, as in
 // matter.js (MessagingState.ts:80-90, receptionStateFor). matter.js keeps
 // that state per fabric (packages/protocol/src/groups/FabricGroups.ts:33,
-// :67 at db91886c) and this manager one map for the node: the operational
+// :67 at effbe2151) and this manager one map for the node: the operational
 // key is derived with the fabric's compressed id as salt
 // ([OperationalKey]), so two fabrics derive the same key only under the
 // same compressed fabric id (review II, TM R3.6). It is dropped with the

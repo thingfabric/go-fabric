@@ -20,7 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 )
 
-// Cache defaults. Mirrors matter.js db91886c
+// Cache defaults. Mirrors matter.js effbe2151
 // packages/general/src/net/dns-sd/DnssdNames.ts:549-552
 // (DnssdNames.defaults).
 const (
@@ -32,7 +32,7 @@ const (
 	DefaultMinTTL = 15 * time.Second
 )
 
-// Staged-address bounds and pruning. Mirrors matter.js db91886c
+// Staged-address bounds and pruning. Mirrors matter.js effbe2151
 // DnssdNames.ts:21-22 (STAGED_IP_RECORDS_MAX_HOSTS / _MIN_HOSTS) and
 // :113-116 (the one-minute prune timer).
 const (
@@ -45,7 +45,7 @@ const (
 	// src/lib/dnssd/Types.h:94 (kMaxIPAddresses =
 	// CHIP_DEVICE_CONFIG_MAX_DISCOVERED_IP_ADDRESSES) and
 	// src/platform/BUILD.gn:90 (chip_max_discovered_ip_addresses = 5) at
-	// 6170af84. matter.js bounds only the staged hosts (review II,
+	// 043d5633. matter.js bounds only the staged hosts (review II,
 	// R2-P3-ctl-lan-01).
 	maxStagedAddressesPerHost = 5
 	// maxCachedAddressesPerHost is how many A/AAAA records one host in the
@@ -73,7 +73,7 @@ const (
 // (review II, R2-P2-alloc-03; owner decision 45: the controller takes the
 // device side's policy against unauthenticated input). matter.js bounds
 // only the staged addresses (packages/general/src/net/dns-sd/DnssdNames.ts:21
-// at db91886c, STAGED_IP_RECORDS_MAX_HOSTS); these are this module's own.
+// at effbe2151, STAGED_IP_RECORDS_MAX_HOSTS); these are this module's own.
 const (
 	// maxRecordTTL is the longest a record is cached, whatever TTL its
 	// sender states: RFC 6762 §10's recommended TTL for records other than
@@ -94,12 +94,12 @@ const (
 )
 
 // admittedServiceSuffixes are the DNS-SD service types whose records enter
-// the cache: Matter's three — matter.js db91886c
+// the cache: Matter's three — matter.js effbe2151
 // packages/protocol/src/mdns/MdnsService.ts:25-27 (MATTER_SERVICE_SUFFIXES)
 // and its ingress filter :107-112 — and the Thread border routers' two,
 // which matter.js's border-router registry adds to the same cache when it
 // starts (matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:34-37
-// and :121-126 at db91886c), admitted here from the start so a registry
+// and :121-126 at effbe2151), admitted here from the start so a registry
 // (thread/brdiscovery) and [Names.Browse] find them cached.
 var admittedServiceSuffixes = []string{
 	"._matter._tcp.local", "._matterc._udp.local", "._matterd._udp.local",
@@ -347,7 +347,7 @@ func (n *Names) maybeGet(qname string) *Name {
 }
 
 // get returns the name, creating it and replaying any staged A/AAAA for
-// it. Mirrors matter.js db91886c DnssdNames.ts:329-358.
+// it. Mirrors matter.js effbe2151 DnssdNames.ts:329-358.
 func (n *Names) get(qname string) *Name {
 	qname = strings.TrimSuffix(qname, ".")
 	if nm := n.maybeGet(qname); nm != nil {
@@ -439,7 +439,7 @@ func (n *Names) accepted(r *Record) bool {
 
 // handleMessage folds one received packet into the cache and announces
 // the names it discovered once the whole packet is in. Mirrors matter.js
-// db91886c DnssdNames.ts:151-165.
+// effbe2151 DnssdNames.ts:151-165.
 func (n *Names) handleMessage(in mdns.QueryResponse) {
 	msg, err := mdns.ParseDNSMessage(in.Msg)
 	if err != nil {
@@ -457,7 +457,7 @@ func (n *Names) handleMessage(in mdns.QueryResponse) {
 	}
 }
 
-// processMessage. Mirrors matter.js db91886c DnssdNames.ts:167-314.
+// processMessage. Mirrors matter.js effbe2151 DnssdNames.ts:167-314.
 func (n *Names) processMessage(msg mdns.DNSMessage, sourceIntf string) []*Name {
 	// A query's known answers are the querier's cache, maybe from another
 	// link; they are never cached here (:168-172).
@@ -577,7 +577,7 @@ func (n *Names) evictOverflow() {
 
 // unstageGoodbyes honours a goodbye for a staged host regardless of the
 // packet's relevance: it only touches entries admitted under the gate.
-// Mirrors matter.js db91886c DnssdNames.ts:246-271.
+// Mirrors matter.js effbe2151 DnssdNames.ts:246-271.
 func (n *Names) unstageGoodbyes(records []*Record, consumed []bool) {
 	for i, r := range records {
 		if consumed[i] || (r.Type != mdns.DNSTypeA && r.Type != mdns.DNSTypeAAAA) || r.TTL != 0 {
@@ -604,7 +604,7 @@ func (n *Names) unstageGoodbyes(records []*Record, consumed []bool) {
 
 // stageAddresses stages A/AAAA for hosts not yet in the cache, replayed
 // when a later SRV names the host; only called for a relevant packet.
-// Mirrors matter.js db91886c DnssdNames.ts:273-311.
+// Mirrors matter.js effbe2151 DnssdNames.ts:273-311.
 func (n *Names) stageAddresses(records []*Record, consumed []bool, packetAt time.Time, sourceIntf string) {
 	for i, r := range records {
 		if consumed[i] || (r.Type != mdns.DNSTypeA && r.Type != mdns.DNSTypeAAAA) || r.TTL == 0 {
@@ -724,7 +724,7 @@ func countFalse(b []bool) int {
 
 // pruneStagedIPs drops staged addresses past their graced TTL and, past
 // the high-water mark, the least recently touched hosts down to the low
-// one. Mirrors matter.js db91886c DnssdNames.ts:125-149.
+// one. Mirrors matter.js effbe2151 DnssdNames.ts:125-149.
 func (n *Names) pruneStagedIPs() {
 	if n.stagedIPs.len() == 0 {
 		return

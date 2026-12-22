@@ -14,7 +14,7 @@ import (
 )
 
 // The registry's reactions to a peer's BasicInformation events —
-// node/client/Peers.ts:772-948 at db91886c. They hang on each node's
+// node/client/Peers.ts:772-948 at effbe2151. They hang on each node's
 // Event hook (D6 of brief AL): matter.js registers them once per node when
 // the BasicInformation client is installed (:772-774); the Go hook exists
 // from the node's creation, so that guard has nothing to guard. Each runs
@@ -34,7 +34,7 @@ import (
 // onEvent dispatches a root BasicInformation event: StartUp, ShutDown,
 // Leave (basicinformation.EventStartUp 0, EventShutDown 1, EventLeave 2).
 // A Leave first reaches a decommission's latch
-// (CommissioningClient.ts:426-437 at db91886c). live is whether the
+// (CommissioningClient.ts:426-437 at effbe2151). live is whether the
 // default subscription was active when the report carrying the event
 // arrived (Node.deliveryLive).
 func (r *Registry) onEvent(n *Node, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, value any, live bool) {
@@ -119,7 +119,7 @@ func (r *Registry) fabricForDescriptor(f fabricDescriptor) *commissioner.Fabric 
 	return nil
 }
 
-// onLeave is Peers.#onLeave (Peers.ts:842-892 at db91886c): under the
+// onLeave is Peers.#onLeave (Peers.ts:842-892 at effbe2151): under the
 // mutex a closing node, or one under decommission, is left alone
 // (:843-850); the peer's fabric entry of the event's index (:852-856), the
 // node's peer address (:858-861) and our fabric for that entry, of the
@@ -183,7 +183,7 @@ func (r *Registry) onLeave(n *Node, fabricIndex datatype.FabricIndex, live bool)
 	}
 }
 
-// onShutdown is Peers.#onShutdown (Peers.ts:894-915 at db91886c): a node
+// onShutdown is Peers.#onShutdown (Peers.ts:894-915 at effbe2151): a node
 // that is closing or not started is left alone, a shutdown without an
 // active subscription ignored; the device reboots, so every session with
 // it is given up — SessionManager.handlePeerShutdown without a session to
@@ -203,7 +203,7 @@ func (r *Registry) onShutdown(n *Node, live bool) {
 	}
 }
 
-// onStartUp is Peers.#onStartUp (Peers.ts:921-948 at db91886c): with the
+// onStartUp is Peers.#onStartUp (Peers.ts:921-948 at effbe2151): with the
 // same guards and a peer address, the sessions registered before the
 // peer's most recently active one are given up — that one and every
 // session registered after it are kept, whatever their creation times

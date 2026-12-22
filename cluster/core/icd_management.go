@@ -327,7 +327,7 @@ func NewICDManagement(cfg ICDManagementConfig) (*ICDManagement, error) {
 	// attribute whose state holds no value as no element of the endpoint
 	// (packages/model/src/standard/elements/icd-management.element.ts:62-65,
 	// packages/node/src/behavior/cluster/ValidatedElements.ts:247-279 at
-	// db91886c).
+	// effbe2151).
 	if cfg.has(icddef.FeatureUserActiveModeTrigger) && cfg.UserActiveModeTriggerInstruction != "" {
 		opts.Attributes = []datatype.AttributeID{icddef.AttrUserActiveModeTriggerInstruction}
 	}
@@ -1121,7 +1121,7 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 	}
 	// The entry enters RegisteredClients only with a ClientType its enum
 	// defines: matter.js validates the entry as it enters the list state
-	// (IcdManagementServer.ts:572-583 at db91886c, ListManager.ts:367-374 and
+	// (IcdManagementServer.ts:572-583 at effbe2151, ListManager.ts:367-374 and
 	// :416-428, the enum validator packages/node/src/behavior/state/validation/
 	// ValueValidator.ts:162-183 — UnknownEnumValueError,
 	// Status.ConstraintError (packages/protocol/src/action/errors.ts:99-103));

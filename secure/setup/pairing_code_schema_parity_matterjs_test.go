@@ -11,7 +11,7 @@ import (
 )
 
 // Parity with matter.js packages/types/test/schema/PairingCodeSchemaTest.ts
-// and Base38SchemaTest.ts at 862ad75f: the QR and manual pairing codes, the
+// and Base38SchemaTest.ts at effbe2151: the QR and manual pairing codes, the
 // QR code's TLV data, assertValidPayloadIdentity, isValidPasscode and the
 // base38 codec. The vectors are the file's own but for the two TLV
 // structures it takes from the specification, which are this module's

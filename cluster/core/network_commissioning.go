@@ -244,7 +244,7 @@ func (n *NetworkCommissioning) writeChanged(ctx context.Context, attrID datatype
 // the DataVersion — the server keeps its own, so the dispatcher does not —
 // and reports Networks; an unchanged one does neither. Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// db91886c (a commit that changed a value calls advanceVersion).
+// effbe2151 (a commit that changed a value calls advanceVersion).
 //
 // It names the written attribute when [NetworkCommissioning.writeChanged] reports a change.
 func (n *NetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {

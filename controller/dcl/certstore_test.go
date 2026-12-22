@@ -202,7 +202,7 @@ func TestCertificateStoreRejectsBadRoots(t *testing.T) {
 // TestCertificateStoreCDSigner: a CSA-issued CD signer absent locally is
 // fetched by key identifier from the production ledger and stored as a
 // production CD signer (lookupCdSigner, DclCertificateService.ts:901-970 at
-// db91886c); the next lookup is local. A PAA is not a CD signer; a key
+// effbe2151); the next lookup is local. A PAA is not a CD signer; a key
 // identifier the ledger lacks is none.
 func TestCertificateStoreCDSigner(t *testing.T) {
 	t.Parallel()
@@ -245,7 +245,7 @@ func TestCertificateStoreCDSigner(t *testing.T) {
 		t.Fatal("garbage added")
 	}
 	// The PAA lookup returns a CD signer too, as getCertificate does
-	// (DeviceAttestationValidator.ts:235): the validator's parse then
+	// (DeviceAttestationValidator.ts:370): the validator's parse then
 	// rejects it.
 	if p, ok := s.PAA(context.Background(), signer.skid()); !ok || !p.Production {
 		t.Fatal("PAA lookup of a CD signer")

@@ -309,7 +309,7 @@ func TestOTADownloadBoundedByMaxImageSize(t *testing.T) {
 
 // TestOTAVersionWithoutMaximum (W4-ctlint-06): a ledger record without
 // maxApplicableSoftwareVersion has no upper bound — matter.js checks the
-// maximum only when it is defined (DclOtaUpdateService.ts:811-816); a
+// maximum only when it is defined (DclOtaUpdateService.ts:832-837); a
 // stated maximum still applies.
 func TestOTAVersionWithoutMaximum(t *testing.T) {
 	t.Parallel()

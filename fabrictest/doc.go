@@ -102,7 +102,7 @@
 // and a process that stayed busy as long, after which the site moves on —
 // as matter.js's MockTime abandons a host operation pending past
 // MAX_HOST_ASYNC_MS (packages/testing/src/mocks/time.ts:70, :170-177 at
-// db91886c). A stuck host operation does not fail a test by itself.
+// effbe2151). A stuck host operation does not fail a test by itself.
 // DNS-SD is answered from the records the devices publish, each on an
 // mdns.Noop advertiser, so the production responder (its announcements,
 // goodbyes and question handling) is not on the path; and [Pair.Grant]

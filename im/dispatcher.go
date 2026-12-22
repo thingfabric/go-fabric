@@ -30,7 +30,7 @@ type AttributeValue struct {
 // field.
 //
 // Mirrors matter.js packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264
-// at db91886c (a write whose DataVersion differs from the cluster's answers
+// at effbe2151 (a write whose DataVersion differs from the cluster's answers
 // DataVersionMismatch before the write is dispatched), and chip
 // src/app/WriteHandler.cpp AttributeAccessInterface DataVersion verification.
 type DataVersionReader interface {
@@ -48,17 +48,17 @@ type DataVersionReader interface {
 // matter.js judges every peer's request by an access control that grants
 // nothing without an entry (packages/node/src/behavior/context/server/
 // RemoteActorContext.ts:86-87, packages/protocol/src/interaction/
-// FabricAccessControl.ts:186-205 at db91886c). A node that means to run
+// FabricAccessControl.ts:186-205 at effbe2151). A node that means to run
 // without access control says so with a checker that grants —
 // endpoint.UnenforcedACL. Review II, R2-P6-sec-0560, owner decision 136;
 // it was permissive.
 //
-// Mirrors connectedhomeip src/access/AccessControl.cpp:359-554 at 6170af84
+// Mirrors connectedhomeip src/access/AccessControl.cpp:359-554 at 043d5633
 // (Check, CheckACL) and the
-// access passes of matter.js at db91886c — a write's
+// access passes of matter.js at effbe2151 — a write's
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:222-225 and
 // :243-248, an invoke's CommandInvokeResponse.ts:257-260 and :273-279. chip
-// src/app/WriteHandler.cpp:770 at 6170af84 says "Execute the ACL Access
+// src/app/WriteHandler.cpp:769 at 043d5633 says "Execute the ACL Access
 // Granting Algorithm before existence checks" — the IM gate calls this
 // BEFORE attribute dispatch.
 type ACLChecker interface {
@@ -317,7 +317,7 @@ type WriteResult struct {
 // specserver.Server names a sibling its Sink set inside the write. An empty Changed is a write that changed nothing: no
 // DataVersion advance and no report. It is matter.js's per-commit change
 // list (packages/node/src/behavior/state/managed/Datasource.ts:1692-1700
-// at db91886c, a name noted only when its value differs; :1527, the list
+// at effbe2151, a name noted only when its value differs; :1527, the list
 // handed on), carried in the result instead of an observer.
 type WriteCommit struct {
 	Changed []datatype.AttributeID

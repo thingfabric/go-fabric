@@ -16,8 +16,8 @@ import (
 // ([contract.Subject]).
 //
 // Its shape follows connectedhomeip's subject descriptor, which one call on
-// the session returns by value (src/transport/Session.h:242,
-// src/access/SubjectDescriptor.h:30-49 at 6170af84) and which
+// the session returns by value (src/transport/Session.h:260,
+// src/access/SubjectDescriptor.h:30-49 at 043d5633) and which
 // SecureSession::GetSubjectDescriptor fills in one function from the
 // session's members (src/transport/SecureSession.cpp:158-186). LocalNodeID
 // is this module's addition: chip's descriptor does not carry it, matter.js
@@ -33,7 +33,7 @@ type SessionDescriptor struct {
 	// PASE — still after AddNOC adopted it onto a fabric, as chip's
 	// AdoptFabricIndex changes only the fabric index of a PASE session
 	// (src/transport/SecureSession.h:225-236, SecureSession.cpp:175-178 at
-	// 6170af84) — and [datatype.AuthModeCASE] for an operational session.
+	// 043d5633) — and [datatype.AuthModeCASE] for an operational session.
 	// A descriptor with any other mode has no subject: every request on
 	// its session is refused.
 	AuthMode datatype.AuthMode

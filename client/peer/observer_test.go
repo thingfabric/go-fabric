@@ -155,7 +155,7 @@ func TestEventsReachEveryObserverOnce(t *testing.T) {
 // created the peer still runs the set's peer-added observers is taken at
 // once — the Adopt does not wait — and announced once they returned, so
 // the session observer they register sees it exactly once (review W2, L2;
-// PeerSet.ts:121-124 and :131-133 at db91886c order the two by
+// PeerSet.ts:121-124 and :131-133 at effbe2151 order the two by
 // construction). Before, the session was announced to no observer, and
 // the controller's reboot armer and diagnostic trace missed it.
 func TestPeerAddedObserversSeeAnAdoptedSession(t *testing.T) {
@@ -192,7 +192,7 @@ func TestPeerAddedObserversSeeAnAdoptedSession(t *testing.T) {
 // adopts a session of the same address returns — matter.js's added
 // observer may add a session reentrantly, as BasicSet.add emits added
 // before the adopting call adds its own (`#added`, Set.ts:140, PeerSet.ts:121-124
-// at db91886c) — and the session observer it registers after the Adopt
+// at effbe2151) — and the session observer it registers after the Adopt
 // sees exactly one session-added for it.
 func TestPeerAddedObserverAdoptsItsPeersSession(t *testing.T) {
 	t.Parallel()

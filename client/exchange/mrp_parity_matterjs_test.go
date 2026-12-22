@@ -3,7 +3,7 @@
 
 package exchange
 
-// A port of matter.js packages/protocol/test/protocol/MRPTest.ts at 862ad75f:
+// A port of matter.js packages/protocol/test/protocol/MRPTest.ts at effbe2151:
 // the retransmission interval, its maximum and the peer response time per
 // channel. The Go surface is RetransmissionInterval (rand01 = 1 is
 // maxRetransmissionIntervalOf), MaxPeerResponseTime (the "udp" case) and

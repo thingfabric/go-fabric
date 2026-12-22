@@ -75,7 +75,7 @@ type NOCSRContext struct {
 // NOCSRResponse is a CSRResponse as decoded, so a mandatory field the
 // device left out is marked absent — matter.js
 // Partial<OperationalCredentials.CsrResponse> (NocsrValidator.ts:63-64 at
-// db91886c).
+// effbe2151).
 type NOCSRResponse struct {
 	// Elements and Signature are NOCSRElements and AttestationSignature.
 	Elements, Signature []byte
@@ -129,7 +129,7 @@ func ValidateNOCSR(ctx NOCSRContext, resp NOCSRResponse) ([]byte, error) {
 
 // decodeCertSigningRequest is TlvCertSigningRequest
 // (packages/protocol/src/common/OperationalCredentialsTypes.ts:24-31 at
-// db91886c): [1] certSigningRequest, [2] csrNonce (32 bytes), [3]-[5]
+// effbe2151): [1] certSigningRequest, [2] csrNonce (32 bytes), [3]-[5]
 // vendor reserved. The nonce is returned for [ValidateNOCSR] to compare.
 func decodeCertSigningRequest(b []byte) (csr, nonce []byte, err error) {
 	n, err := spec.ReadElement(tlv.NewDecoder(b))
@@ -147,7 +147,7 @@ func decodeCertSigningRequest(b []byte) (csr, nonce []byte, err error) {
 
 // publicKeyFromCSR is Certificate.getPublicKeyFromCsr
 // (packages/protocol/src/certificate/kinds/Certificate.ts:842-903 at
-// db91886c): version 0, an EC P-256 key, ecdsa-with-SHA256, the CSR's own
+// effbe2151): version 0, an EC P-256 key, ecdsa-with-SHA256, the CSR's own
 // signature verified; the key as its 65-byte uncompressed point.
 func publicKeyFromCSR(der []byte) ([]byte, error) {
 	req, err := x509.ParseCertificateRequest(der)

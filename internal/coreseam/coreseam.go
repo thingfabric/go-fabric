@@ -6,11 +6,11 @@
 // SpecificationVersion a BasicInformation server reports — a test stands
 // in for a node of an older release with it, as matter.js's IcdClientTest
 // sets basicInformation.specificationVersion (IcdClientTest.ts:567-582 at
-// db91886c); a release node always reports the release the module
+// effbe2151); a release node always reports the release the module
 // implements — and a hook on an ICDManagement server's RegisterClient and
 // UnregisterClient commands, which counts or refuses them as matter.js's
 // CountingIcdServer and RefusingIcdServer do (IcdClientTest.ts:265-274,
-// :298-312 at db91886c). Unset, a server serves as it always does.
+// :298-312 at effbe2151). Unset, a server serves as it always does.
 //
 // One hook serves production: the bridge installs its live PartsList on
 // the root's and the Aggregator's Descriptor through

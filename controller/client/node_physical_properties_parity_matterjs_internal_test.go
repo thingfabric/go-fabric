@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/NodePhysicalPropertiesTest.ts
-// at 862ad75f: the physical properties of a node and the subscription
+// at effbe2151: the physical properties of a node and the subscription
 // interval bounds the controller chooses from them (NodePhysicalProperties,
 // PhysicalDeviceProperties.subscriptionIntervalBoundsFor). matter.js builds
 // MockServerNodes with the clusters under test; the port builds the same

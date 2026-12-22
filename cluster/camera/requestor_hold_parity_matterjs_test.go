@@ -5,7 +5,7 @@
 // groups "holdUnknownSignals" (:712-1038) and "signals invoked through the
 // interaction server" (:1040-1446) of matter.js
 // packages/node/test/behaviors/web-rtc-transport-requestor/
-// WebRtcTransportRequestorServerTest.ts at db91886c, by meaning. The hold
+// WebRtcTransportRequestorServerTest.ts at effbe2151, by meaning. The hold
 // group's signals run through MatterInvoke under the context the bridge
 // stamps for a CASE invoke, on a driven clock; the cases that need the
 // session order run over the wire on fabrictest.
@@ -374,9 +374,9 @@ func (*offerProbe) End(context.Context, wrdef.WebRTCSessionStruct, wrdef.WebRTCE
 // :1301-1336). A change listener no longer stands for it: the change is
 // told after the lock is released, as matter.js runs its post-commit
 // handlers after the transaction released its locks
-// (packages/general/src/transaction/Tx.ts at db91886c: #executeCommit
-// finalizes :727, #reset releases the locks :551-556, then succeeded runs
-// the post-commit executor :697-702). entered is closed when the change
+// (packages/general/src/transaction/Tx.ts at effbe2151: #executeCommit
+// finalizes :768, #reset releases the locks :592-597, then succeeded runs
+// the post-commit executor :738-743). entered is closed when the change
 // waits.
 func blockNextChange(r *camera.Requestor) (entered <-chan struct{}, release func()) {
 	in, gate := make(chan struct{}), make(chan struct{})

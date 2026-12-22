@@ -155,7 +155,7 @@ func TestRevokeWindowSendsCloseSessionOnThePASESession(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			// The close, and with it the CloseSession, follows the
 			// command's response (matter.js NodeSession.ts:455-462 at
-			// db91886c: the deferred close runs when the last exchange ends).
+			// effbe2151: the deferred close runs when the last exchange ends).
 			dev, w, sid, peerSID, peer := revokePASEDevice(t)
 			after := &im.AfterResponse{}
 			ctx := im.WithAfterResponse(contract.WithSubject(core.WithInvokeSessionID(context.Background(), sid), func() contract.Subject {

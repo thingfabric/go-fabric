@@ -4,7 +4,7 @@
 package otaimage_test
 
 // A port of matter.js packages/protocol/test/ota/OtaImageWriterTest.ts at
-// 862ad75f: OtaImageWriter.create (fields, digest, total size, full-file
+// effbe2151: OtaImageWriter.create (fields, digest, total size, full-file
 // checksum and its algorithm), read back with the reader. create's result
 // is CreateWithChecksum's Result here; an IdentifiedHashAlgorithm name is
 // its HashAlgorithmId (SHA-256 1, SHA-384 7, SHA-512 8).

@@ -50,8 +50,8 @@ var ErrNoConnection = errors.New("btp: nil GATT connection or open function")
 //     that has not completed the handshake — its C2 subscription has not
 //     started the session — when it ends is disconnected, a silent one
 //     included. Ahead of matter.js, whose accept handler starts no timer
-//     (BlenoBleServer.ts:189-193 at db91886c; its timer starts at the
-//     handshake request, :258), so a central that never writes holds the
+//     (BlenoBleServer.ts:202-206 at effbe2151; its timer starts at the
+//     handshake request, :271), so a central that never writes holds the
 //     connection; review II, R2-P1-req-07, owner decision 31.
 //   - A C1 write of a handshake request (a 9-byte value starting 0x65 0x6C)
 //     is kept (:251-264); the central must subscribe C2 before the timer

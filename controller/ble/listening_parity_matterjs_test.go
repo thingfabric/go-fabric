@@ -4,7 +4,7 @@
 package ble
 
 // A port of matter.js packages/protocol/test/common/BleListeningClockTest.ts at
-// 862ad75f: the accumulator of a BLE client's scan time (ListeningMeter).
+// effbe2151: the accumulator of a BLE client's scan time (ListeningMeter).
 
 import (
 	"testing"

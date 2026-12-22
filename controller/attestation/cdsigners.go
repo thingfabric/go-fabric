@@ -17,7 +17,7 @@ package attestation
 // No other key is a CD signer, in particular no PAA or PAI. CHIP ships the
 // same set: gCdSigningKeys and the keys chained to gCdRootCert
 // (src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp
-// :95-270 at 6170af84).
+// :95-270 at 043d5633).
 
 import (
 	"bytes"
@@ -119,7 +119,7 @@ func KnownCDSigner(skid []byte) (CDSigner, bool) {
 }
 
 // IsTestCDSigner is CdSigners.isTestSigner (CdSigners.ts:85-88 at
-// db91886c): skid names the Matter test CD signer.
+// effbe2151): skid names the Matter test CD signer.
 func IsTestCDSigner(skid []byte) bool {
 	return bytes.Equal(skid, testCDSignerSKID)
 }

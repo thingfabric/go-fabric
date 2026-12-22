@@ -197,7 +197,7 @@ func (r *brRun) discover(th *goTH) error {
 // --- the DUT's image (clientEndpoints / clientAttribute) --------------------
 
 // heldEndpoints are the endpoint numbers the DUT holds for the TH
-// (clientEndpoints, InProcessControllerAdapter.ts:1799-1818).
+// (clientEndpoints, InProcessControllerAdapter.ts:1796-1815).
 func heldEndpoints(n *client.Node) []datatype.EndpointNumber {
 	eps := n.Endpoints()
 	out := make([]datatype.EndpointNumber, 0, len(eps))

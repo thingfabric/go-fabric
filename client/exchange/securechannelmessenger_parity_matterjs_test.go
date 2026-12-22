@@ -5,7 +5,7 @@ package exchange_test
 
 // A port of matter.js
 // packages/protocol/test/securechannel/SecureChannelMessengerTest.ts at
-// 862ad75f: the status report that must not be reliable — CloseSession —
+// effbe2151: the status report that must not be reliable — CloseSession —
 // as the controller's exchange manager sends it.
 
 import (

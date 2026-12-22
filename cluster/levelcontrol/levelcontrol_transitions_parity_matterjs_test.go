@@ -291,11 +291,11 @@ func TestMoveToLevelTransitionReadsPartWay(t *testing.T) {
 // and a command adds no report of its own; the bridge advances the
 // endpoint's DataVersion once per report. Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// db91886c (every commit that changed a value advances the version; a
+// effbe2151 (every commit that changed a value advances the version; a
 // step writes currentLevel in a commit of its own); the quiet emit's
-// advanceVersionFor (ServerBehaviorBacking.ts:263-264) advances only for a
+// advanceVersionFor (ServerBehaviorBacking.ts:261-262) advances only for a
 // dynamic property (Datasource.ts:845-854), which currentLevel is not and
-// remainingTime is (LevelControlServer.ts:806-822, served from
+// remainingTime is (LevelControlServer.ts:932-948, served from
 // Val.properties).
 func TestEveryLevelChangeIsReportedOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -333,10 +333,10 @@ func TestEveryLevelChangeIsReportedOnce(t *testing.T) {
 // at the start of a transition that has not moved CurrentLevel yet, and at
 // the Stop that cancels it — is one change report each, for which the
 // bridge advances the endpoint's DataVersion once. Mirrors matter.js
-// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:263-266 at
-// db91886c (the quiet observer of a "Q" attribute runs advanceVersionFor
+// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:261-264 at
+// effbe2151 (the quiet observer of a "Q" attribute runs advanceVersionFor
 // before it broadcasts), Datasource.ts:845-854 (advanceVersionFor advances
-// for a dynamic property) and LevelControlServer.ts:806-822 (remainingTime
+// for a dynamic property) and LevelControlServer.ts:932-948 (remainingTime
 // is served from Val.properties, a dynamic property).
 func TestRemainingTimeIsReportedOnItsOwn(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -377,7 +377,7 @@ func TestRemainingTimeIsReportedOnItsOwn(t *testing.T) {
 // ends it as a cancel does — RemainingTime reported 0 — as connectedhomeip
 // stops the running transition before any new one and sets RemainingTime
 // to 0, reportable when the stopped transition was 1 s or longer
-// (LevelControlCluster.cpp:351, :731-735, :701-706 at 6170af84; 60 s here);
+// (LevelControlCluster.cpp:351, :731-735, :701-706 at 043d5633; 60 s here);
 // matter.js's replace reports nothing (Transitions.ts:124, :263-284 at
 // db91886c).
 func TestImmediateMoveEndsTheRunningTransition(t *testing.T) {

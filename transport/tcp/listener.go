@@ -28,11 +28,11 @@ const MaxConnectionsPerPeerIP = 3
 
 // MaxInboundConnections is the default of [Config].MaxInboundConnections,
 // the inbound connections a listener holds in all — connectedhomeip's CHIP_CONFIG_MAX_ACTIVE_TCP_CONNECTIONS
-// (src/transport/raw/TCPConfig.h:39-46 at 6170af84, "Maximum Number of TCP
+// (src/transport/raw/TCPConfig.h:39-46 at 043d5633, "Maximum Number of TCP
 // connections a device can simultaneously have", the pool of the server's
 // and the controller's transport, src/app/server/Server.h:100,
 // src/controller/CHIPDeviceControllerSystemState.h:74). matter.js caps per
-// peer address only (TcpTransport.ts:27-28, :81 at db91886c). At the cap
+// peer address only (TcpTransport.ts:27-28, :81 at effbe2151). At the cap
 // a new connection takes the place of the one that has been idle longest
 // — no message received or sent for the longest time, measured from its
 // accept when it carried none — among those that carried no traffic
@@ -81,7 +81,7 @@ const idleGrace = 5 * time.Minute
 // connections inside it holds every place no session holds, and a new
 // connection is then refused. Module's own: connectedhomeip reclaims a
 // connection no message claimed as soon as its table is full
-// (src/transport/raw/TCP.cpp:133-163 at 6170af84).
+// (src/transport/raw/TCP.cpp:133-163 at 043d5633).
 const reclaimAgeFloor = NewConnectionIdleTimeout / 5
 
 // sessionlessGrace is how long after its accept a connection that carried
@@ -119,7 +119,7 @@ type Config struct {
 	PreferIPv4 bool
 	// MaxPayloadSize is the largest message a connection sends or
 	// receives, the length prefix not counted (MAX_TCP_MESSAGE_SIZE,
-	// TcpChannel.ts:37-41 at db91886c). Zero means [DefaultMaxPayloadSize].
+	// TcpChannel.ts:37-41 at effbe2151). Zero means [DefaultMaxPayloadSize].
 	MaxPayloadSize int
 	// Logger receives the listener's log lines. nil means slog.Default.
 	Logger *slog.Logger

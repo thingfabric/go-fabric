@@ -28,7 +28,7 @@ import (
 )
 
 // A port of matter.js packages/node/test/node/ClientNodeTest.ts at
-// db91886c, the registry cases phase 32 built the features for: a
+// effbe2151, the registry cases phase 32 built the features for: a
 // commission with an explicit local id (:511-541), the scanners told to
 // forget a commissioned device (:783-944), the fabricIndexOnPeer backfill
 // on reload (:3048-3065) and the version filters of a peer with a

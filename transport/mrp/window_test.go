@@ -205,7 +205,7 @@ func TestWindowEncryptedRollover(t *testing.T) {
 // the 32 counters below it stay acceptable once: a message overtaken at
 // the start of a session is still delivered. Counter 0 itself is the
 // primed maximum and so a duplicate. Mirrors matter.js
-// packages/protocol/src/session/NodeSession.ts:124
+// packages/protocol/src/session/NodeSession.ts:133
 // `messageReceptionState: new MessageReceptionStateEncryptedWithoutRollover(0)`.
 func TestNoRolloverWindowAtZeroAcceptsReorderedFirstMessages(t *testing.T) {
 	t.Parallel()

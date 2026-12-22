@@ -979,7 +979,7 @@ func TestDefaultAttrWriter_AccessControlExtensionStruct_PopulatedList(t *testing
 // entry cannot fit any message is answered with one status on the
 // attribute's path — no REPLACE-ALL head, no status on a list-item path,
 // which connectedhomeip's Python controller aborts on
-// (matter/clusters/attribute.cpp:110-116 at 6170af84, TC-TLSCERT-2.9).
+// (matter/clusters/attribute.cpp:110-116 at 043d5633, TC-TLSCERT-2.9).
 func TestChunkReportData_OversizedListEntryFailsTheAttribute(t *testing.T) {
 	t.Parallel()
 	small := []byte("small")

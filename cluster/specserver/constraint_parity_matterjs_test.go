@@ -177,7 +177,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// :540-562 at b25ed960: "max 2" bounds the length in UTF-8 bytes
+	// :540-562 at effbe2151: "max 2" bounds the length in UTF-8 bytes
 	// (#4995), so "éa", two characters, is three bytes and over.
 	t.Run("string length", func(t *testing.T) {
 		t.Parallel()
@@ -189,7 +189,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// :564-568 at b25ed960: "min 3" is reached by "éa" in bytes.
+	// :564-568 at effbe2151: "min 3" is reached by "éa" in bytes.
 	t.Run("string minimum length", func(t *testing.T) {
 		t.Parallel()
 		c := spec.Constraint{Text: "min 3", Min: &spec.Bound{Int: 3}}
@@ -198,7 +198,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// :570-584 at b25ed960: "max 8{1}", one codepoint at most; the length
+	// :570-584 at effbe2151: "max 8{1}", one codepoint at most; the length
 	// stays in bytes ("𩸽" is four), the codepoints a second bound.
 	t.Run("string length with codepoints", func(t *testing.T) {
 		t.Parallel()

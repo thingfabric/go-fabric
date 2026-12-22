@@ -175,7 +175,7 @@ func TestParityDiscovery_TXTParameters(t *testing.T) {
 // :25-27, :107-112), and the border routers' ._meshcop._udp.local and
 // ._trel._udp.local (matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:34-37 at
-// db91886c), case-insensitively; the bare service-type name is not one of
+// effbe2151), case-insensitively; the bare service-type name is not one of
 // them (a scanner adds its own filter for that).
 func TestParityDiscovery_IngressFilter(t *testing.T) {
 	t.Parallel()

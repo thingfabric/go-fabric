@@ -108,7 +108,7 @@ const base38Alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-."
 // §5.7. Errors out when p fails Validate, and refuses what matter.js's
 // encoder refuses: a version other than 0 and an invalid passcode
 // (QrPairingCodeSchema.validate, PairingCodeSchema.ts:279-286 at
-// db91886c, INVALID_PASSCODES :160-162). The vendor/product identity rules
+// effbe2151, INVALID_PASSCODES :160-162). The vendor/product identity rules
 // bind a code being read only (validateDecoded, :288-293): [DecodeQRCode]
 // applies them, the encoder does not.
 func QRCode(p Payload) (string, error) {
@@ -227,7 +227,7 @@ func base38Encode(b []byte) string {
 // versionFlag is 0 here (vendor + product not embedded); [ManualCodeLong]
 // writes the 21-digit form that carries them. A trivial passcode is
 // refused, as matter.js's encoder refuses it (ManualPairingCodeSchema.validate,
-// PairingCodeSchema.ts:429-430 at db91886c).
+// PairingCodeSchema.ts:429-430 at effbe2151).
 func ManualCode(discriminator uint16, passcode uint32) (string, error) {
 	return manualCode(discriminator, passcode, nil, true)
 }
@@ -236,7 +236,7 @@ func ManualCode(discriminator uint16, passcode uint32) (string, error) {
 // the vendor and product id after the 10 digits of the short form and
 // sets the VID_PID_PRESENT bit of the first digit. Mirrors matter.js
 // ManualPairingCodeSchema.encodeInternal (PairingCodeSchema.ts:440-454 at
-// db91886c): the first digit is (discriminator >> 10) | 1 << 2, the vendor
+// effbe2151): the first digit is (discriminator >> 10) | 1 << 2, the vendor
 // and product id are five digits each, and the Verhoeff check digit
 // closes the code.
 func ManualCodeLong(discriminator uint16, passcode uint32, vendorID datatype.VendorID, productID uint16) (string, error) {
@@ -356,7 +356,7 @@ const passcodeRule = "zero, above 99999998 or one of the disallowed values"
 // text is logged and travels into a controller's diagnostics, and a
 // passcode on the disallowed list is still the passcode of a device that
 // ships with it. matter.js prints the value
-// (packages/types/src/schema/PairingCodeSchema.ts:183 at db91886c,
+// (packages/types/src/schema/PairingCodeSchema.ts:183 at effbe2151,
 // `Invalid passcode ${passcode}`); the departure is this text only.
 var errInvalidPasscode = errors.New("setup: invalid passcode: " + passcodeRule)
 

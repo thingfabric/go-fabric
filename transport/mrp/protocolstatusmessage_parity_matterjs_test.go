@@ -11,7 +11,7 @@ import (
 )
 
 // TestStatusReportLayoutParityMatterJS holds the encoder to matter.js
-// ProtocolStatusMessage.ts:39-48 at db91886c: the general code, the
+// ProtocolStatusMessage.ts:39-48 at effbe2151: the general code, the
 // protocol id with the vendor id shifted into its upper 16 bits, the
 // protocol code, all little-endian, then the protocol data.
 func TestStatusReportLayoutParityMatterJS(t *testing.T) {
@@ -51,7 +51,7 @@ func TestStatusReportLayoutParityMatterJS(t *testing.T) {
 }
 
 // TestDecodeStatusReportParityMatterJS holds the decoder to matter.js
-// ProtocolStatusMessage.ts:50-66 at db91886c: the protocol id is the low
+// ProtocolStatusMessage.ts:50-66 at effbe2151: the protocol id is the low
 // 16 bits (:57), the vendor id the high 16 (:58), and the protocol data is
 // the rest when there is any, else absent (:55).
 func TestDecodeStatusReportParityMatterJS(t *testing.T) {
@@ -72,7 +72,7 @@ func TestDecodeStatusReportParityMatterJS(t *testing.T) {
 }
 
 // TestStatusCodesParityMatterJS holds the code values to matter.js at
-// db91886c: GeneralStatusCode (packages/types/src/protocol/definitions/
+// effbe2151: GeneralStatusCode (packages/types/src/protocol/definitions/
 // general.ts:7-60) and SecureChannelStatusCode (secure-channel.ts:65-84).
 func TestStatusCodesParityMatterJS(t *testing.T) {
 	t.Parallel()

@@ -42,7 +42,7 @@ const maxCounter32 = int64(0xFFFFFFFF)
 //     duplicate, because a secure session MUST re-establish before its
 //     counter wraps rather than reuse a nonce. A secure unicast session
 //     uses [NewWindowNoRolloverAt] with counter 0, as matter.js
-//     constructs it (packages/protocol/src/session/NodeSession.ts:124
+//     constructs it (packages/protocol/src/session/NodeSession.ts:133
 //     `new MessageReceptionStateEncryptedWithoutRollover(0)`).
 //
 // The variants also seed the bitmap differently when they anchor on

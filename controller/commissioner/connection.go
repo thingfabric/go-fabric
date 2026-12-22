@@ -56,7 +56,7 @@ type connectionConfig struct {
 	establish establishFunc
 	// giveUp ends a session established after the run was decided, where
 	// matter.js force-closes it (CommissioningConnection.ts:141-159 at
-	// db91886c); the commissioner disarms it first. nil force-closes it
+	// effbe2151); the commissioner disarms it first. nil force-closes it
 	// with the cause.
 	giveUp func(s *exchange.Session, cause error)
 	clock  clock.Clock
@@ -108,7 +108,7 @@ type connection struct {
 // connectPASE attempts PASE with the candidates and returns the first
 // session established. Mirrors matter.js
 // packages/protocol/src/peer/CommissioningConnection.ts:61-255 at
-// db91886c:
+// effbe2151:
 //
 //   - one Abort holds the budget (cfg.timeout) and the caller's ctx (:64);
 //   - the candidates are the devices' addresses in order (:87); one
@@ -135,7 +135,7 @@ type connection struct {
 // device's next address is tried, and the mismatch is the result only
 // when no address is left, as connectedhomeip's SetUpCodePairer tries the
 // next address after any PASE failure (src/controller/SetUpCodePairer.cpp
-// :959-967 at 6170af84). matter.js drops every address of the device
+// :981-989 at 043d5633). matter.js drops every address of the device
 // (CommissioningConnection.ts:169-172 at effbe2151), so a responder at any
 // address of the device — one a party on the link added to its host
 // record — decided for all of them. And an attempt that holds its
@@ -350,7 +350,7 @@ func (c *connection) classify(q queued, err error) {
 // isRetryable is causedBy(error, NoResponseTimeoutError,
 // TransientPeerCommunicationError, NetworkError) (:178): the exchange
 // layer's transient class (an unanswered message, a StatusReport, which
-// ControllerCommissioner.ts:481-485 turns into NoResponseTimeoutError) and
+// ControllerCommissioner.ts:506-510 turns into NoResponseTimeoutError) and
 // its network class.
 func isRetryable(err error) bool {
 	return errors.Is(err, exchange.ErrTransient) || errors.Is(err, exchange.ErrNetwork) || errors.Is(err, exchange.ErrRetransmissionLimit)

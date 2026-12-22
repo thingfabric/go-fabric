@@ -62,7 +62,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 // TestFeaturesTheServerDoesNotServeAreRefused pins the refusal of a
 // feature whose elements the server does not serve — Setback, which
 // matter.js refuses — and of the suggestions without Presets ("[PRES]",
-// connectedhomeip's ThermostatCluster.h:80 static_assert at 6170af84) —
+// connectedhomeip's ThermostatCluster.h:82 static_assert at 043d5633) —
 // with ErrFeatures.
 // MatterScheduleConfiguration (released in matter.js since #5044), the events
 // (which matter.js does not emit) and the suggestions (which it does not

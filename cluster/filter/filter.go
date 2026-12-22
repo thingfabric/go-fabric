@@ -361,8 +361,8 @@ func (s *Server) resetCondition(ctx context.Context, _ any) (any, error) {
 	st.ChangeIndication = hepa.ChangeIndicationOk
 	// A served LastChangedTime takes the time of the reset. Mirrors
 	// connectedhomeip
-	// src/app/clusters/resource-monitoring-server/ResourceMonitoringCluster.cpp:375-385
-	// at 6170af84 (W3-club2-03), in the attribute's epoch-s, seconds since
+	// src/app/clusters/resource-monitoring-server/ResourceMonitoringCluster.cpp:372-382
+	// at 043d5633 (W3-club2-03), in the attribute's epoch-s, seconds since
 	// the Matter epoch 2000-01-01 (chip stores its real-time clock's Unix
 	// seconds there). A clock before the epoch or past the range leaves it.
 	if s.Serves(hepa.AttrLastChangedTime) {
@@ -389,7 +389,7 @@ func (s *Server) matterNow() (uint32, bool) {
 // ResetCondition stamps LastChangedTime with; nil leaves it unchanged. A
 // node calls it as the server joins its topology, with its root
 // TimeSynchronization's UTC: connectedhomeip stamps it from the one system
-// clock SetUTCTime sets (ResourceMonitoringCluster.cpp:379 at 6170af84,
+// clock SetUTCTime sets (ResourceMonitoringCluster.cpp:376 at 043d5633,
 // GetClock_RealTimeMS), so after SetUTCTime the stamp follows the node's
 // UTCTime (issue 445).
 func (s *Server) AttachMatterTime(matterTime clock.MatterTime) {
@@ -399,7 +399,7 @@ func (s *Server) AttachMatterTime(matterTime clock.MatterTime) {
 }
 
 // MatterTimeChanged does nothing: LastChangedTime is the time of the last
-// reset, read when it happens (ResourceMonitoringCluster.cpp:375-385).
+// reset, read when it happens (ResourceMonitoringCluster.cpp:372-382).
 func (s *Server) MatterTimeChanged() {}
 
 // RequiresMatterTime is false: without a time ResetCondition leaves

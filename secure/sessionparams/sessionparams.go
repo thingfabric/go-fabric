@@ -73,7 +73,7 @@ type Parameters struct {
 // 0xFFFFFFFF ms would otherwise pace a handshake's retransmissions — and
 // the wait for their acknowledgement — over weeks. Both references take
 // the intervals of a PASE or CASE message as stated (matter.js
-// packages/protocol/src/session/SessionIntervals.ts:52-53 at db91886c,
+// packages/protocol/src/session/SessionIntervals.ts:52-53 at effbe2151,
 // "accepted unbounded"; connectedhomeip
 // src/protocols/secure_channel/PairingSession.cpp:175-189 at 043d5633).
 // A DNS-SD interval above one hour connectedhomeip reads as not stated
@@ -123,7 +123,7 @@ func (p Parameters) EffectiveTransports() uint16 {
 
 // EffectiveMaxTCPMessageSize is the TCP message bound a reader may act
 // on: the stated size, matter.js's fallback when a TCP-capable peer
-// stated none (SessionParameters.ts:67-73 at db91886c), and 0 when the effective
+// stated none (SessionParameters.ts:67-73 at effbe2151), and 0 when the effective
 // transports name no TCP.
 func (p Parameters) EffectiveMaxTCPMessageSize() uint32 {
 	if p.EffectiveTransports()&(TransportTCPClient|TransportTCPServer) == 0 {
@@ -141,7 +141,7 @@ func (p Parameters) EffectiveMaxTCPMessageSize() uint32 {
 // and tag 9 only when the bitmap names TCP. matter.js states the bitmap in
 // every session parameters it sends: SessionManager's getter keeps it and
 // drops only the TCP message size without a TCP role
-// (packages/protocol/src/session/SessionManager.ts:437-446 at db91886c),
+// (packages/protocol/src/session/SessionManager.ts:437-446 at effbe2151),
 // ServerNetworkRuntime sets it whatever the role
 // (packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:204-210),
 // and its encoder writes {tcpClient: false, tcpServer: false} as 0
@@ -149,7 +149,7 @@ func (p Parameters) EffectiveMaxTCPMessageSize() uint32 {
 // R2-P6-par-2905). A reader here cannot tell an absent bitmap from 0
 // ([DecodeFields]). matter.js itself encodes the minimal width and
 // its decoder checks only the element type (TlvNumber.ts:118-143 at
-// db91886c), so either width is accepted on the wire; the fixed width
+// effbe2151), so either width is accepted on the wire; the fixed width
 // keeps the fixtures stable.
 func (p Parameters) Encode(enc *tlv.Encoder, outer tlv.Tag) {
 	enc.StartStruct(outer)
@@ -184,7 +184,7 @@ func (p Parameters) Encode(enc *tlv.Encoder, outer tlv.Tag) {
 // DecodeFields reads the fields of a structure whose opening element the
 // caller has already consumed, up to and including its end. The session
 // parameters are decoded strictly, as matter.js decodes
-// TlvSessionParameters (PaseMessages.ts:28-55 at db91886c) without the
+// TlvSessionParameters (PaseMessages.ts:28-55 at effbe2151) without the
 // relaxed number checks: every member must carry a context tag
 // (TlvObject.ts:212-214); a known field must be an unsigned integer
 // (TlvNumber.ts:124-131); a value of fields 1-7 and 9 must fit the field
@@ -250,7 +250,7 @@ func DecodeFields(dec *tlv.Decoder) (Parameters, error) {
 }
 
 // fieldBits is the width of the field at context tag n
-// (PaseMessages.ts:28-55 at db91886c: 1, 2, 6, 9 TlvUInt32; 3, 4, 5, 7 and
+// (PaseMessages.ts:28-55 at effbe2151: 1, 2, 6, 9 TlvUInt32; 3, 4, 5, 7 and
 // the bitmap 8 TlvUInt16) and whether n is a field at all.
 func fieldBits(n uint32) (uint, bool) {
 	switch n {

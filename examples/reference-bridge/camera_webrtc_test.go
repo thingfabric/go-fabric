@@ -26,7 +26,7 @@ import (
 
 // simTHOffer offers what the harness's requestor offers in
 // TC-AVSM-2.16/2.17 (connectedhomeip WebRTCClient::CreateOffer,
-// src/controller/webrtc/WebRTCClient.cpp:252-263 at 6170af84): a recvonly
+// src/controller/webrtc/WebRTCClient.cpp:252-263 at 043d5633): a recvonly
 // H264 video track, mid "video", payload type 96, and a recvonly opus
 // audio track, mid "audio", payload type 111 (:187-245,
 // WebRTCClient.h:28-38), bundled. Written by hand by the rules for an
@@ -176,7 +176,7 @@ func simCheckTransport(t *testing.T, s simSection, bundled bool, role string) {
 // simCheckAnswer holds an answer to the offer/answer rules (RFC 3264 §6,
 // RFC 8829 §5.3.1), and to what the harness looks for before it hands the
 // answer to its peer connection (ValidateSdpFields, WebRTCClient.cpp:72-82
-// at 6170af84): an answer without one of these is dropped without an error.
+// at 043d5633): an answer without one of these is dropped without an error.
 func simCheckAnswer(t *testing.T, offer, answer string) {
 	t.Helper()
 	for _, s := range []string{"v=", "o=", "s=", "c=", "t=", "m=", "a=ice-ufrag:", "a=ice-pwd:", "a=fingerprint:"} {
@@ -298,7 +298,7 @@ func simRefCounts(t *testing.T, c *demoCamera) (video, audio uint8) {
 }
 
 // simProvideOffer sends TC-AVSM-2.17 step 6's ProvideOffer
-// (TC_AVSM_2_17.py:268-283 at 6170af84) and returns the session id.
+// (TC_AVSM_2_17.py:268-283 at 043d5633) and returns the session id.
 func simProvideOffer(t *testing.T, c *demoCamera, video, audio uint16) uint16 {
 	t.Helper()
 	usage, origin := wpdef.StreamUsageLiveView, datatype.EndpointNumber(1)
@@ -361,7 +361,7 @@ func TestCameraSimAnswersOfferAndEndsOnPrivacy(t *testing.T) {
 // TestCameraSimEndSessionReleasesStreams: TC-AVSM-2.16 steps 5-13 — the
 // session's streams are counted and cannot be deallocated (INVALID_IN_STATE)
 // until EndSession releases them (chip HandleEndSession → CleanupSession →
-// ReleaseAudioVideoStreams, webrtc-provider-manager.cpp:618-629, :1032).
+// ReleaseAudioVideoStreams, webrtc-provider-manager.cpp:725-736, :1032).
 func TestCameraSimEndSessionReleasesStreams(t *testing.T) {
 	t.Parallel()
 	c, _, _ := simCamera(t, cameraOptions{})
@@ -473,7 +473,7 @@ func TestCameraSimOfferSDP(t *testing.T) {
 
 // simNotFound is a requestor that answers every Answer NOT_FOUND, as
 // connectedhomeip's requestor does for a session it does not know
-// (WebRTCTransportRequestorCluster.cpp:199-200 at 6170af84), and counts
+// (WebRTCTransportRequestorCluster.cpp:214-215 at 043d5633), and counts
 // them.
 type simNotFound struct {
 	mu      sync.Mutex

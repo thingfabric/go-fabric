@@ -34,7 +34,7 @@ func retransmissionsWithin(t *testing.T, bdxExchange bool, base, margin, window 
 
 // TestBDXRetransmissionIntervalCap ports matter.js
 // packages/protocol/test/protocol/MessageExchangeTest.ts:420-531 at
-// db91886c (describe "BDX retransmission interval cap"). PADDED's local
+// effbe2151 (describe "BDX retransmission interval cap"). PADDED's local
 // additional delay of 20 s is the exchange's margin here, FAST_PEER's and
 // SLEEPY's schedule the base interval the session resolver states: the
 // tracker selects active or idle itself, so SLEEPY (threshold 0, nominally

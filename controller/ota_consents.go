@@ -22,7 +22,7 @@ const otaConsentsKey = "controller.ota.consents"
 
 // otaConsentRecord is a stored consent's JSON form — matter.js's
 // UpdateConsent: the peer, the update target and failedAt
-// (SoftwareUpdateManager.ts:82-85 at db91886c).
+// (SoftwareUpdateManager.ts:82-85 at effbe2151).
 type otaConsentRecord struct {
 	FabricIndex           datatype.FabricIndex `json:"fabricIndex"`
 	NodeID                datatype.NodeID      `json:"nodeId,string"`

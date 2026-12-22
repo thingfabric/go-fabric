@@ -5,7 +5,7 @@ package commissioner
 
 // The network steps against a scripted Wi-Fi or Thread device — the
 // behaviour of matter.js ControllerCommissioningFlow.ts:1638-2104 at
-// db91886c, and the device expectations of
+// effbe2151, and the device expectations of
 // packages/node/test/node/ScanNetworksRejectionCommissioningTest.ts
 // (a rejected scan is a hint, not a failure; a failed add is).
 
@@ -656,8 +656,8 @@ func TestBLERearmInterval(t *testing.T) {
 // decoded by its shape, its constraints unchecked, as matter.js decodes a
 // data report. The entry is the one a chip Linux app reports when it finds
 // no Ethernet interface: an empty NetworkID, connected
-// (connectedhomeip src/platform/Linux/NetworkCommissioningDriver.h:210-232
-// at 6170af84). A value of the wrong shape is still refused.
+// (connectedhomeip src/platform/Linux/NetworkCommissioningDriver.h:218-240
+// at 043d5633). A value of the wrong shape is still refused.
 func TestDecodeNetworksReadsAReportedValueByShape(t *testing.T) {
 	t.Parallel()
 	node := func(t *testing.T, build func(enc *tlv.Encoder)) spec.Node {

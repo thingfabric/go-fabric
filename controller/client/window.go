@@ -25,10 +25,10 @@ const (
 	// DefaultWindowTimeout is the window a [Node.OpenCommissioningWindow]
 	// of timeout 0 opens: openEnhancedCommissioningWindow's and
 	// openBasicCommissioningWindow's Seconds(900)
-	// (packages/node/src/behavior/system/commissioning/CommissioningClient.ts:486, :508).
+	// (packages/node/src/behavior/system/commissioning/CommissioningClient.ts:579, :508).
 	DefaultWindowTimeout = 900 * time.Second
 	// windowSaltLen is the enhanced window's salt, crypto.randomBytes(32)
-	// (CommissioningClient.ts:524).
+	// (CommissioningClient.ts:617).
 	windowSaltLen = 32
 	// windowIterations is CRYPTO_PBKDF_ITERATIONS_MIN
 	// (CommissioningClient.ts:525; packages/general/src/crypto/CryptoConstants.ts:24).
@@ -154,7 +154,7 @@ func (n *Node) OpenCommissioningWindow(ctx context.Context, timeout time.Duratio
 	return w, nil
 }
 
-// openBasicWindow is openBasicCommissioningWindow (CommissioningClient.ts:486-497).
+// openBasicWindow is openBasicCommissioningWindow (CommissioningClient.ts:579-590).
 func (n *Node) openBasicWindow(ctx context.Context, timeout uint16) (CommissioningWindow, error) {
 	features, err := n.rootUint(ctx, admincommdef.ClusterID, spec.AttrFeatureMap)
 	if err != nil {

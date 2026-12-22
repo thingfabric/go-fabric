@@ -82,8 +82,8 @@ const scanReadTimeout = 5 * time.Second
 // assocMaxRetries and wlanStatusAuthTimeout: an association that ends in
 // the IEEE 802.11 status AUTH_TIMEOUT is retried up to eight times
 // (connectedhomeip
-// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:56-61,
-// src/platform/Linux/WirelessDefs.h:39 at 6170af84).
+// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:57-62,
+// src/platform/Linux/WirelessDefs.h:39 at 043d5633).
 const (
 	assocMaxRetries       = 8
 	wlanStatusAuthTimeout = 16
@@ -334,8 +334,8 @@ func newDriver(ctx context.Context, b bus, opts Options) (*Driver, error) {
 // org.freedesktop.DBus.Properties.PropertiesChanged for
 // fi.w1.wpa_supplicant1.Interface — connectedhomeip connects "scan-done"
 // and GDBus's "g-properties-changed"
-// (src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:434-444
-// at 6170af84), not wpa_supplicant's own PropertiesChanged signal.
+// (src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:454-464
+// at 043d5633), not wpa_supplicant's own PropertiesChanged signal.
 func (d *Driver) run() {
 	defer close(d.loopDone)
 	sigs := d.bus.Signals()
@@ -351,8 +351,8 @@ func (d *Driver) run() {
 		case w := <-d.armScan:
 			// A scan arms before it calls Scan, as connectedhomeip sets its
 			// one-shot scan callback before wpa_supplicant_1_interface_call_scan_sync
-			// (src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1269-1270
-			// at 6170af84). The signals queued now were sent before that
+			// (src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1419-1420
+			// at 043d5633). The signals queued now were sent before that
 			// call: a ScanDone among them ended an earlier scan and is
 			// dropped. Every ScanDone after the arming ends the wait — also
 			// one sent right behind the Scan reply, which a wait armed only

@@ -43,7 +43,7 @@ var (
 // retransmission backoff, see [Bridge.chunkStatusResponseTimeout].
 // chunkStatusResponseReliable is the term that replaces the backoff over a
 // reliable connection (TCP, BLE): matter.js takes max(30 s, expected
-// processing time) there (MRP.ts:90-92, :111-113 at db91886c).
+// processing time) there (MRP.ts:90-92, :111-113 at effbe2151).
 const (
 	chunkStatusResponseExpectedProcessing = 2 * time.Second
 	chunkStatusResponseBuffer             = 5 * time.Second
@@ -69,7 +69,7 @@ const (
 // BD-Matter-Subscription-ReportWaitBound; review II, R2-P1-req2-12).
 //
 // The peer's schedule is summed with matter.js's formula for a peer
-// (MRP.ts:101-102, :198-224 at db91886c): on the peer's idle interval,
+// (MRP.ts:101-102, :198-224 at effbe2151): on the peer's idle interval,
 // active interval and active threshold, starting active or idle as the
 // peer is at the send, where the session lookup states them
 // ([SessionPeerScheduleResolver]; review II, F-db021da0-13); else on the
@@ -81,7 +81,7 @@ const (
 // Over a reliable connection (TCP, BLE) no retransmission runs: the bound
 // is max(30 s, the expected processing time) plus the response buffer,
 // 35 s, as matter.js's maxPeerResponseTimeOf for such a channel (MRP.ts:90-92,
-// :111-113 at db91886c). route is where the wait's message went (nil: a
+// :111-113 at effbe2151). route is where the wait's message went (nil: a
 // UDP peer).
 //
 // A test may pin the bound through reporter.chunkTimeoutOverride;
@@ -132,7 +132,7 @@ func (b *Bridge) peerSchedule(sessionID datatype.SessionID) (idle, active, thres
 }
 
 // maxScheduleTime is matter.js's maxResponseTimeOf (MRP.ts:198-224 at
-// db91886c): every transmission's maximum interval (full jitter) summed,
+// effbe2151): every transmission's maximum interval (full jitter) summed,
 // on the active interval while active and the wait has not passed
 // threshold, else on the idle one, each with pad added unamplified.
 func maxScheduleTime(idle, active, threshold time.Duration, isActive bool, pad time.Duration) time.Duration {
@@ -219,7 +219,7 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) error {
 		// also starts its fabric's "reconnect" broadcast so the
 		// controller finds the bridge again: matter.js
 		// packages/protocol/src/protocol/DeviceAdvertiser.ts:174-179 at
-		// db91886c (subscriptionsChanged: operational, isTerminated and a
+		// effbe2151 (subscriptionsChanged: operational, isTerminated and a
 		// fabric → #advertiseFabric(session.fabric, "reconnect"), whose
 		// Advertiser.advertise starts the fabric's advertisement,
 		// Advertiser.ts:32-43, without resetting a running schedule,
@@ -386,7 +386,7 @@ func (b *Bridge) subscribeWith(
 	b.teardownForSubscribe(src, requestHdr, req)
 
 	// A Subscribe naming no attribute and no event paths at all is
-	// InvalidAction — matter.js InteractionServer.ts:672-677 at db91886c ("No
+	// InvalidAction — matter.js InteractionServer.ts:677-682 at effbe2151 ("No
 	// attributes or events requested").
 	if len(req.AttributeRequests) == 0 && len(req.EventRequests) == 0 {
 		return b.rejectSubscribeInvalidAction(ctx, src, requestHdr, proto, "empty")
@@ -396,7 +396,7 @@ func (b *Bridge) subscribeWith(
 	// (wildcard cluster + concrete non-global attribute, or wildcard
 	// cluster + concrete event) before building any report. Mirrors
 	// matter.js InteractionServer.ts validateReadPaths (#3926, Matter
-	// §8.4.3.2; :138, called for a subscribe at :704 at db91886c), which
+	// §8.4.3.2; :138, called for a subscribe at :709 at effbe2151), which
 	// gates Read and Subscribe through the same check.
 	if status := im.ValidateReadPaths(req.AttributeRequests, req.EventRequests); status != contract.StatusSuccess {
 		return b.rejectSubscribeStatus(ctx, src, requestHdr, proto, "path", status)
@@ -434,20 +434,20 @@ func (b *Bridge) subscribeWith(
 	// goes out after the priming report, instead of falling between the
 	// read and the admission unseen. matter.js attaches the subscription's
 	// change handlers before it reads the initial report
-	// (ServerSubscription.ts:751-759 sendInitialReport at db91886c) and
+	// (ServerSubscription.ts:751-759 sendInitialReport at effbe2151) and
 	// clears the peer's other subscriptions before that
-	// (InteractionServer.ts:652-667); the re-establishment after a restart
+	// (InteractionServer.ts:657-672); the re-establishment after a restart
 	// (subscription_reestablish.go) already admits first.
 	var stamp im.ReportData
 	subID, regErr := b.registerSubscription(src, requestHdr, proto, req, &stamp)
 	if errors.Is(regErr, subscription.ErrFabricQuotaExceeded) {
 		// The fabric holds its quota. connectedhomeip's rule: the access
 		// check first — a request whose paths the subject may read none of
-		// is InvalidAction (src/app/InteractionModelEngine.cpp:861-868 at
-		// 6170af84), as it is here with room (no_match below) — then the
+		// is InvalidAction (src/app/InteractionModelEngine.cpp:890-897 at
+		// 043d5633), as it is here with room (no_match below) — then the
 		// eviction that makes room, so the request is admitted in the
-		// place of the fabric's oldest subscription (:871-875,
-		// :1341-1350). A subject that may read nothing takes nobody's
+		// place of the fabric's oldest subscription (:900-904,
+		// :1358-1367). A subject that may read nothing takes nobody's
 		// place (review II, R2-P3-admin-03, owner decision 53).
 		if !b.primingMatches(subCtx, dispatcher, req) {
 			return b.rejectSubscribeInvalidAction(ctx, src, requestHdr, proto, "no_match")
@@ -479,7 +479,7 @@ func (b *Bridge) subscribeWith(
 	}()
 	// A Subscribe whose (possibly wildcard) paths match zero attributes
 	// AND zero events cannot be established — matter.js
-	// ServerSubscription.ts:727-731 at db91886c rejects it with InvalidAction, after
+	// ServerSubscription.ts:727-731 at effbe2151 rejects it with InvalidAction, after
 	// the admission above as there. The match is taken BEFORE
 	// DataVersionFilter suppression, so a legitimately quiet re-subscribe
 	// (all clusters cached) still establishes. It is decided before the

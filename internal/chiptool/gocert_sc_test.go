@@ -574,7 +574,7 @@ func (g *groupPlan) joinGroup(th *goTH) error {
 // caseSC53 mirrors TC-SC-5.3: the group is provisioned on the daemon, and a
 // command sent as a group message reaches the endpoint that joined.
 // #5033 rewrote the flavor dispatch of the file's group-invoke log check
-// (ianaSentCheck, :309-321 at db91886c), which this port does not carry.
+// (ianaSentCheck, :309-321 at effbe2151), which this port does not carry.
 func caseSC53() goCertCase {
 	g := &groupPlan{}
 	return goCertCase{

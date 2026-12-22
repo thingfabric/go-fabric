@@ -319,7 +319,7 @@ func TestSmokeSensitivityLevelWrite(t *testing.T) {
 		t.Error("DataVersion did not move on a write that changed the level")
 	}
 	// The level the alarm holds, written again, changes nothing and leaves
-	// the version (Datasource.ts:1672-1673, :1695 at db91886c).
+	// the version (Datasource.ts:1672-1673, :1695 at effbe2151).
 	before = srv.MatterDataVersion()
 	if changedIDs, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil || (len(changedIDs) > 0) || srv.MatterDataVersion() != before {
 		t.Errorf("an unchanged level: changed %v, %v, version %d → %d", (len(changedIDs) > 0), err, before, srv.MatterDataVersion())

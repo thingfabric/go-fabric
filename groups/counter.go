@@ -167,7 +167,7 @@ func (c *dataCounter) next(ctx context.Context) (datatype.MessageCounter, error)
 }
 
 // aboutToRollover is the aboutToRolloverCallback of
-// SessionManager.ts:995-999: the node cannot rotate the group epoch keys
+// SessionManager.ts:1131-1135: the node cannot rotate the group epoch keys
 // itself (the Administrator does, §4.17.3.3), so it only warns.
 func (c *dataCounter) aboutToRollover() {
 	c.logger.Warn("matter.groups.counter_near_rollover",

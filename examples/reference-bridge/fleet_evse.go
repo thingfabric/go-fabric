@@ -239,13 +239,13 @@ func (e *demoEvse) ChangeToMode(_ context.Context, newMode uint8) (status evsemd
 }
 
 // EvseEnergyMeter implements [energy.EvseHost]: the app's meter readings
-// stay 0 (EVSEManufacturerImpl.cpp:505-515; EVSEManufacturerImpl.h:
+// stay 0 (EVSEManufacturerImpl.cpp:515-525; EVSEManufacturerImpl.h:
 // 208-209 never move).
 func (e *demoEvse) EvseEnergyMeter(context.Context, bool) int64 { return 0 }
 
 // EvseChanged implements [energy.EvseHost]: the app recomputes the
 // charging schedule on a state, current-limit or preferences change
-// (EVSEManufacturerImpl.cpp:485-525).
+// (EVSEManufacturerImpl.cpp:495-535).
 func (e *demoEvse) EvseChanged(ctx context.Context, change energy.EvseChange) {
 	switch change {
 	case energy.EvseStateChanged, energy.EvseChargeCurrentChanged, energy.EvseChargingPreferencesChanged:
@@ -255,7 +255,7 @@ func (e *demoEvse) EvseChanged(ctx context.Context, change energy.EvseChange) {
 }
 
 // computeChargingSchedule is ComputeChargingSchedule
-// (EVSEManufacturerImpl.cpp:335-423): with the EV plugged in and charging
+// (EVSEManufacturerImpl.cpp:345-433): with the EV plugged in and charging
 // enabled, the next target — today's after now, else tomorrow's earliest —
 // sets NextChargeTargetTime, and the energy it needs NextChargeStartTime.
 func (e *demoEvse) computeChargingSchedule(ctx context.Context) {
@@ -273,7 +273,7 @@ func (e *demoEvse) computeChargingSchedule(ctx context.Context) {
 			found   bool
 		)
 		searchDay := uint32(0)
-		for searchDay < 2 { // :378-398
+		for searchDay < 2 { // :388-408
 			minutes, soc, added, found = e.findNextTarget(dayMap, minutesNow, searchDay != 0)
 			if found {
 				break
@@ -284,7 +284,7 @@ func (e *demoEvse) computeChargingSchedule(ctx context.Context) {
 				dayMap = uint8(evse.TargetDayOfWeekSunday)
 			}
 		}
-		if found { // :400-413
+		if found { // :410-423
 			target := ((nowEpoch / 60) + uint32(minutes) + searchDay*1440 - uint32(minutesNow)) * 60
 			sched.TargetTime = &target
 			sched.StartTime = e.startTime(target, nowEpoch, e.requiredEnergy(&soc, &added))
@@ -296,7 +296,7 @@ func (e *demoEvse) computeChargingSchedule(ctx context.Context) {
 	}
 }
 
-// findNextTarget is FindNextTarget (EVSEManufacturerImpl.cpp:129-194):
+// findNextTarget is FindNextTarget (EVSEManufacturerImpl.cpp:139-204):
 // the earliest target of the first schedule holding a day of dayMap,
 // skipping targets before now unless allowPast.
 func (e *demoEvse) findNextTarget(dayMap uint8, minutesNow uint16, allowPast bool) (minutes uint16, soc *uint8, added *int64, found bool) {
@@ -342,7 +342,7 @@ func (e *demoEvse) requiredEnergy(soc **uint8, added **int64) int64 {
 	return **added
 }
 
-// startTime is ComputeStartTime (EVSEManufacturerImpl.cpp:277-329): the
+// startTime is ComputeStartTime (EVSEManufacturerImpl.cpp:287-339): the
 // charging time at the present power, plus 15 minutes, before the target;
 // not before now.
 func (e *demoEvse) startTime(target, now uint32, required int64) *uint32 {
@@ -363,7 +363,7 @@ func (e *demoEvse) startTime(target, now uint32, required int64) *uint32 {
 }
 
 // testEventTrigger handles the EVSE and DEM triggers as the app does
-// (EnergyEvseEventTriggers.cpp:195-274; DEMTestEventTriggers.cpp:366-463);
+// (EnergyEvseEventTriggers.cpp:196-275; DEMTestEventTriggers.cpp:366-463);
 // false for a trigger that is not one of them.
 func (e *demoEvse) testEventTrigger(ctx context.Context, trigger uint64) bool { //nolint:funlen // a flat dispatch table: one case per trigger
 	e.build() //nolint:contextcheck // assembly: the charger's constructor reads no request (concept v15 §D)
@@ -397,7 +397,7 @@ func (e *demoEvse) testEventTrigger(ctx context.Context, trigger uint64) bool { 
 		logged(s.SetCircuitCapacity(ctx, e.saved.circuit))
 		logged(s.SetUserMaximumChargeCurrent(ctx, e.saved.userMax))
 		logged(s.SetHardwareState(ctx, e.saved.hwBasic))
-	case triggerEvsePluggedIn: // :83-92
+	case triggerEvsePluggedIn: // :84-93
 		e.saved.cable, e.saved.hwPluggedIn = s.CableAssemblyLimit(), s.HardwareState()
 		logged(s.SetCableAssemblyLimit(ctx, 63000))
 		logged(s.SetHardwareState(ctx, evse.StatePluggedInNoDemand))
@@ -425,10 +425,10 @@ func (e *demoEvse) testEventTrigger(ctx context.Context, trigger uint64) bool { 
 		}
 		logged(s.SetStateOfCharge(ctx, &soc))
 		logged(s.SetBatteryCapacity(ctx, &capacity))
-	case triggerEvseSetSoCClear: // :169-178
+	case triggerEvseSetSoCClear: // :170-179
 		logged(s.SetStateOfCharge(ctx, nil))
 		logged(s.SetBatteryCapacity(ctx, nil))
-	case triggerEvseSetVehicleID: // :179-185
+	case triggerEvseSetVehicleID: // :180-186
 		logged(s.SetVehicleID(ctx, "Test-Vehicle-ID-012345789-ABCDEF"))
 	case triggerEvseTriggerRFID: // :186-193
 		logged(s.ReportRFID(ctx, []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99}))
@@ -447,7 +447,7 @@ const demFeatures = dem.FeaturePowerAdjustment | dem.FeaturePowerForecastReporti
 
 // demoDem is a DeviceEnergyManagement endpoint: the cluster with the
 // app's features and its mode cluster. The app's manufacturer hooks do
-// nothing (EVSEManufacturerImpl.cpp:533-588) and report 300 mWh used
+// nothing (EVSEManufacturerImpl.cpp:543-598) and report 300 mWh used
 // (:528-531).
 type demoDem struct {
 	name     string
@@ -517,7 +517,7 @@ func (d *demoDem) server() *dem.Server {
 }
 
 // ApproxEnergyDuringSession implements [dem.DemManager]
-// (EVSEManufacturerImpl.cpp:528-531).
+// (EVSEManufacturerImpl.cpp:538-541).
 func (d *demoDem) ApproxEnergyDuringSession(_ context.Context) int64 { return 300 }
 
 // PowerAdjust implements [dem.DemManager]: the app's hook does nothing.
@@ -791,7 +791,7 @@ func (d *demoDem) testEventTrigger(ctx context.Context, trigger uint64) bool { /
 // --- the charger's PowerSource and ElectricalSensor parts ---------------------
 
 // wiredPowerSource is the charger's mains supply, as the app sets it
-// (EVSEManufacturerImpl.cpp:444-468): WIRED, Active, "Primary Mains
+// (EVSEManufacturerImpl.cpp:454-478): WIRED, Active, "Primary Mains
 // Power", AC at 230 V and 32 A. Order is the zap file's empty default, 0.
 // EndpointList names the part's own endpoint once the node has numbered
 // it (powerSourceEndpointList), as the batteries' do.

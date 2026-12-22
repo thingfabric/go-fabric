@@ -57,7 +57,7 @@ func fabricCtx(fabric datatype.FabricIndex) context.Context {
 }
 
 // TestBindingKey pins BindingKey to matter.js BindingManager.entryKey
-// (BindingManager.ts:714-718): fabric/node/group/endpoint/cluster, an
+// (BindingManager.ts:697-701): fabric/node/group/endpoint/cluster, an
 // absent field empty.
 func TestBindingKey(t *testing.T) {
 	t.Parallel()

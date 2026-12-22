@@ -20,7 +20,7 @@ type (
 )
 
 // TestParityTimingDefaults: every default of matter.js
-// packages/protocol/src/peer/PeerTimingParameters.ts:186-211 at db91886c.
+// packages/protocol/src/peer/PeerTimingParameters.ts:186-211 at effbe2151.
 func TestParityTimingDefaults(t *testing.T) {
 	t.Parallel()
 	d := DefaultTiming()
@@ -89,7 +89,7 @@ func TestParityTimingMerge(t *testing.T) {
 }
 
 // TestParityErrorDelays: the error-to-delay table of matter.js
-// PeerConnection.ts:742-765 at db91886c, with busyDelay as
+// PeerConnection.ts:742-765 at effbe2151, with busyDelay as
 // SecureChannelMessenger.ts:44-50 reads it (general Busy, protocol Busy,
 // two bytes little-endian).
 func TestParityErrorDelays(t *testing.T) {

@@ -79,7 +79,7 @@ func (r *blockedOpenRig) dispatch(xid uint16) <-chan error {
 // once the hook returned, and answered — matter.js sets the PASE
 // commissioner first and then opens the window, in one synchronous step
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:249-250 at
-// db91886c). Before, it reached the fail-closed noop and stayed
+// effbe2151). Before, it reached the fail-closed noop and stayed
 // unanswered; the commissioner gave up after its exchange timeout
 // ("expected message missing after 11.229s").
 func TestBridge_PBKDFParamRequestWaitsForTheWindowTransition(t *testing.T) {
@@ -244,7 +244,7 @@ func TestBridge_PBKDFParamRequestAfterTheWaitMeetsTheWindowClosed(t *testing.T) 
 // pairing that completed on the acceptor attached while the request
 // waited leaves a live PASE session; read again after the wait, it keeps
 // the request from beginning a second handshake (matter.js
-// PaseServer.ts:84-86 at db91886c): no answer, no claim.
+// PaseServer.ts:86-88 at effbe2151): no answer, no claim.
 func TestBridge_PBKDFParamRequestAfterTheWaitMeetsAPASESession(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

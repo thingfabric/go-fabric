@@ -155,7 +155,7 @@ func wantDisallowedEnum(t *testing.T, err error, member string) {
 // A defined value whose member conformance the lock's features do not
 // meet is refused at the store as well, following matter.js's store
 // validation (addEnumMemberValidation, conformance-compiler.ts:762-862 at
-// db91886c; derived, not run); the request gate does the same for a peer.
+// effbe2151; derived, not run); the request gate does the same for a peer.
 func TestLocalStoreRefusesFeatureDisallowedEnumValues(t *testing.T) {
 	t.Parallel()
 	noCOTA := func(c *lock.Config) { c.Features &^= lockdef.FeatureCredentialOverTheAirAccess }

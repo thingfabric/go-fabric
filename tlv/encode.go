@@ -96,8 +96,8 @@ func (e *Encoder) PutNull(tag Tag) {
 // matter.js has no fixed-width integer encoding: every TlvUInt*/TlvInt*
 // schema picks its length from the value (TlvCodec.getUIntTlvLength /
 // getIntTlvLength, packages/types/src/tlv/TlvNumber.ts:247-300 at
-// db91886c), and chip's TLVReader accepts any width of the right sign
-// (src/lib/core/TLVReader.cpp:240-255). A fixed width is a deliberate,
+// effbe2151), and chip's TLVReader accepts any width of the right sign
+// (src/lib/core/TLVReader.cpp:243-258). A fixed width is a deliberate,
 // documented divergence for a controller that rejected a narrower one
 // (notes/parity/by_design.md L5-Apple-Width); every other value goes
 // through the smallest-fit [Encoder.PutUint] / [Encoder.PutInt].
@@ -453,7 +453,7 @@ func (e *Encoder) PutInt32Bounded(tag Tag, v int32) error {
 // interpret the field as null on read.
 //
 // Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:37-44 at
-// db91886c — NullableSchema shrinks max from baseTypeMax to
+// effbe2151 — NullableSchema shrinks max from baseTypeMax to
 // baseTypeMax-1 for nullable unsigned types.
 func (e *Encoder) PutUint8Bounded(tag Tag, v uint8) error {
 	if v == 0xFF {
@@ -472,7 +472,7 @@ func (e *Encoder) PutUint8Bounded(tag Tag, v uint8) error {
 // [Encoder.PutUint8Bounded] for the encoding rationale.
 //
 // Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:37-44 at
-// db91886c (the nullable uint16's max is 0xFFFE).
+// effbe2151 (the nullable uint16's max is 0xFFFE).
 func (e *Encoder) PutUint16Bounded(tag Tag, v uint16) error {
 	if v == 0xFFFF {
 		return fmt.Errorf("%w: uint16 sentinel 0xFFFF must be encoded as null", ErrUint16NullableSentinel)
@@ -490,7 +490,7 @@ func (e *Encoder) PutUint16Bounded(tag Tag, v uint16) error {
 // [Encoder.PutUint8Bounded] for the encoding rationale.
 //
 // Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:37-44 at
-// db91886c (the nullable uint32's max is 0xFFFFFFFE).
+// effbe2151 (the nullable uint32's max is 0xFFFFFFFE).
 func (e *Encoder) PutUint32Bounded(tag Tag, v uint32) error {
 	if v == 0xFFFFFFFF {
 		return fmt.Errorf("%w: uint32 sentinel 0xFFFFFFFF must be encoded as null", ErrUint32NullableSentinel)
@@ -508,7 +508,7 @@ func (e *Encoder) PutUint32Bounded(tag Tag, v uint32) error {
 // [Encoder.PutUint8Bounded] for the encoding rationale.
 //
 // Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:37-44 at
-// db91886c (the nullable uint64's max is 0xFFFFFFFFFFFFFFFE).
+// effbe2151 (the nullable uint64's max is 0xFFFFFFFFFFFFFFFE).
 func (e *Encoder) PutUint64Bounded(tag Tag, v uint64) error {
 	if v == 0xFFFFFFFFFFFFFFFF {
 		return fmt.Errorf("%w: uint64 sentinel 0xFFFFFFFFFFFFFFFF must be encoded as null", ErrUint64NullableSentinel)
@@ -546,14 +546,14 @@ func (e *Encoder) writeStringLike(tag Tag, b []byte, t1, t2, t4, t8 ElementType)
 // (CHIP_ERROR_INVALID_TLV_TAG): a context-specific tag inside an Array
 // container. chip's writer refuses more — a context tag in every container
 // other than a Structure or a List, so also outside any container
-// (src/lib/core/TLVWriter.cpp:685-688 at 6170af84), an anonymous tag inside
-// a Structure (:695-697) and a profile tag inside an Array (:706-707). This
+// (src/lib/core/TLVWriter.cpp:702-705 at 043d5633), an anonymous tag inside
+// a Structure (:712-714) and a profile tag inside an Array (:723-724). This
 // encoder checks the Array case only and writes the others (see the note
 // below).
 func (e *Encoder) writeControlAndTag(t ElementType, tag Tag) {
 	// Container-type check: reject context tags inside an Array.
-	// Mirrors chip src/lib/core/TLVWriter.cpp:685-688
-	// (WriteElementHead) at 6170af84.
+	// Mirrors chip src/lib/core/TLVWriter.cpp:702-705
+	// (WriteElementHead) at 043d5633.
 	if len(e.containerStack) > 0 &&
 		e.containerStack[len(e.containerStack)-1] == TypeArray &&
 		tag.Kind == TagKindContext {
@@ -575,10 +575,10 @@ func (e *Encoder) writeControlAndTag(t ElementType, tag Tag) {
 		// reaches the caller.
 		panic(fmt.Sprintf("tlv: context tag inside Array container (tag=%d); use AnonymousTag()", tag.Number))
 	}
-	// Note: chip TLVReader.cpp:865-871 (at 6170af84) enforces two strictness rules
+	// Note: chip TLVReader.cpp:857-863 (at 043d5633) enforces two strictness rules
 	// (no context tag at top level; no anonymous tag inside a
 	// Structure except EndOfContainer). chip's reader enforces both
-	// (and its writer too, TLVWriter.cpp:685-688, :695-697) — Apple's
+	// (and its writer too, TLVWriter.cpp:702-705, :712-714) — Apple's
 	// MTRDevice drops the whole IM message when either rule fires. go-fabric's writer stays permissive
 	// so codec-level tests can construct malformed fixtures to
 	// validate the decoder rejection path; the strict rules are

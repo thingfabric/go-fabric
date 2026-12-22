@@ -293,7 +293,7 @@ func TestStackClustersMountWhereTheEndpointOptsIn(t *testing.T) {
 // TestScenesMountWiresOnOffScenesPort pins the OnOff server's scenes port:
 // mounting ScenesManagement hands it the endpoint's server (matter.js
 // OnOffServer reaches ScenesManagementServer through its agent,
-// OnOffServer.ts:116, :161-164, :180-183), and the endpoint then leaves the
+// OnOffServer.ts:117, :161-164, :180-183), and the endpoint then leaves the
 // invalidation after OnOff commands to that server, which invalidates only
 // on a change of OnOff (:97-100, :119-122); another OnOff server keeps the
 // endpoint's invalidation after every command.

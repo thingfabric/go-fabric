@@ -509,7 +509,7 @@ func (m *Manager) forgetRegisteredLocked(source datatype.EndpointNumber) {
 
 // Unregister forgets entry of the Binding server on sourceEndpoint in the
 // background, emitting removed when it was established — matter.js
-// BindingManager.unregister (BindingManager.ts:131-141).
+// BindingManager.unregister (BindingManager.ts:115-125).
 func (m *Manager) Unregister(sourceEndpoint datatype.EndpointNumber, entry bindingdef.TargetStruct) {
 	key := mattercore.BindingKey(entry)
 	// The group entry is no longer registered from now on, also for a

@@ -740,7 +740,7 @@ func (th *goTH) undeclared(expr string) []string {
 // provider, the commissioner that scans a QR code or reads a manual code,
 // the ICD client — after matter.js's declarations for its own controller
 // (support/chip-testing/src/cert/InProcessControllerAdapter.ts:185-484 at
-// db91886c, MATTERJS_CONTROLLER_PICS), each with the line matter.js
+// effbe2151, MATTERJS_CONTROLLER_PICS), each with the line matter.js
 // declares it at there.
 // A code matter.js leaves to the CHIP PICS file its runs load
 // (src/app/tests/suites/certification/ci-pics-values at connectedhomeip

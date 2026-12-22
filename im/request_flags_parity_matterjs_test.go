@@ -7,8 +7,8 @@ import "testing"
 
 // TestRequestFlagsForSendingParityMatterJS ports the
 // "InteractionClientMessenger.requestFlagsForSending" group of matter.js
-// packages/protocol/test/interaction/InteractionClientMessengerTest.ts:886-944
-// at db91886c (#5069): the sender's rule for a false SuppressResponse and
+// packages/protocol/test/interaction/InteractionClientMessengerTest.ts:1009-1067
+// at effbe2151 (#5069): the sender's rule for a false SuppressResponse and
 // TimedRequest. matter.js returns the request without the omitted flags; the
 // Go rule returns the encoding the encoders apply (RequestEncoding), and a
 // true flag stays on the wire whatever it says

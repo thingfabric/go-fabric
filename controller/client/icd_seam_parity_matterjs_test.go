@@ -28,7 +28,7 @@ var observeICDRegistrations = coreseam.ObserveICDRegistrations.(func(*core.ICDMa
 // icdCommands counts the RegisterClient and UnregisterClient commands the
 // device's ICDManagement server receives and refuses RegisterClient while
 // refuse is set — matter.js's CountingIcdServer and RefusingIcdServer
-// (IcdClientTest.ts:265-274, :298-312 at db91886c), installed through
+// (IcdClientTest.ts:265-274, :298-312 at effbe2151), installed through
 // internal/coreseam.ObserveICDRegistrations.
 type icdCommands struct {
 	mu                             sync.Mutex
@@ -109,7 +109,7 @@ func (p *icdPair) restarted(t *testing.T) *client.Node {
 // restarted across a pending key or an abandoned unregister
 // (fabrictest.Controller.Restart), a sleeping peer (fabrictest.Network.Filter
 // dropping the device's datagrams). A port of
-// packages/node/test/behavior/system/icd/IcdClientTest.ts at 862ad75f; each
+// packages/node/test/behavior/system/icd/IcdClientTest.ts at effbe2151; each
 // case names its lines.
 func TestIcdClientSeamParity(t *testing.T) {
 	t.Parallel()

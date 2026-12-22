@@ -147,7 +147,7 @@ func expectStrings(t *testing.T, what string, got, want []string) {
 }
 
 // TestMdnsServerGoodbye is the describe "Goodbye" of MdnsServerTest.ts
-// (:1663-2640 at db91886c) for the goodbye scope: a goodbye names only the
+// (:1715-2692 at effbe2151) for the goodbye scope: a goodbye names only the
 // records no remaining service publishes (InterfaceResponder.ts
 // #goodbyesFor, :492-510), in the publication that announces the rest
 // (:445-490).
@@ -352,7 +352,7 @@ func TestMdnsServerGoodbye(t *testing.T) {
 }
 
 // TestMdnsServerTransport ports the goodbye retry of
-// MdnsServerTransportTest.ts (:215-541 at db91886c): a goodbye that did not
+// MdnsServerTransportTest.ts (:215-541 at effbe2151): a goodbye that did not
 // leave is sent again a second later, then at twice the interval up to a
 // minute, with only the goodbyes, until it leaves or peers dropped the
 // records (InterfaceResponder.ts #retryGoodbyes and #settleGoodbyes,
@@ -593,7 +593,7 @@ func TestMdnsServerTransport(t *testing.T) {
 }
 
 // TestMdnsGoodbyeScopeAcrossAdvertisements ports the goodbye-scope cases of
-// MdnsTest.ts (:911-952 at db91886c) on the services the Build* helpers
+// MdnsTest.ts (:911-952 at effbe2151) on the services the Build* helpers
 // make: one service's goodbye keeps the host addresses and the shared
 // service-type pointers the remaining ones publish, and the last one's
 // goodbye says goodbye to them.

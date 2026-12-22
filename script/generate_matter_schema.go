@@ -231,7 +231,7 @@ type snapshotAccess struct {
 }
 
 // String displays the access in the standard Matter syntax, a port of
-// matter.js packages/model/src/aspects/Access.ts:193-223 at db91886c
+// matter.js packages/model/src/aspects/Access.ts:193-223 at effbe2151
 // (Access.toString): rw, the fabric flag, the privileges — once when read and write
 // agree — and "T".
 func (a snapshotAccess) String() string {
@@ -1244,7 +1244,7 @@ func writeFabricScopeFile(snap snapshot) error {
 // whose effective quality carries the Large Message quality ("L", matter.js
 // Quality.largeMessage, packages/model/src/aspects/Quality.ts:71), which
 // matter.js's client reads to send the invoke over TCP
-// (packages/protocol/src/action/client/ClientInteraction.ts:111-127
+// (packages/protocol/src/action/client/ClientInteraction.ts:130-146
 // inferLargeMessage, which probes the request command's schema). Request
 // commands are selected as writeTimedFile selects them.
 func writeLargeMessageFile(clusters []snapshotCluster) error {

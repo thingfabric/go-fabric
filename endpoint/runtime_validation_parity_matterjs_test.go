@@ -3,7 +3,7 @@
 
 // A port of matter.js
 // packages/node/test/endpoint/validation/RuntimeValidationTest.ts at
-// 862ad75f: device-type validation after construction — a child destroyed,
+// effbe2151: device-type validation after construction — a child destroyed,
 // a device type list changed, siblings made or unmade duplicates, a
 // condition asserted on the node endpoint, a refused addition, a later
 // addition in strict mode, off mode.

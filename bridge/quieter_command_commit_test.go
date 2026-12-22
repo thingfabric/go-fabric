@@ -14,8 +14,8 @@ import (
 // report still waits for the throttle — the commit's end does not mark it
 // at once. matter.js advances the version at the commit
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
-// db91886c) and reports a quieter property only when its QuietEvent emits
-// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:229-268).
+// effbe2151) and reports a quieter property only when its QuietEvent emits
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:227-266).
 func TestQuieterChangeDuringACommandWaitsForItsThrottle(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

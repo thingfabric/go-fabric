@@ -58,7 +58,7 @@ func runSigma3WithResponderVerifier(t *testing.T, respFabricID datatype.FabricID
 
 // TestProcessSigma3_FabricIDMatch_Succeeds asserts that an honest
 // round-trip completes when the peer NOC subject fabric-id matches the
-// responder-selected fabric. Mirrors matter.js CaseServer.ts:304 where
+// responder-selected fabric. Mirrors matter.js CaseServer.ts:314 where
 // a matching fabricId passes through to session creation.
 func TestProcessSigma3_FabricIDMatch_Succeeds(t *testing.T) {
 	err := runSigma3WithResponderVerifier(t, 0x2A, fabricIDVerifier{fabricID: 0x2A})

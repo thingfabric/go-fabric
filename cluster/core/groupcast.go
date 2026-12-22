@@ -64,7 +64,7 @@ const (
 	// groupcastLeaveMaxEndpoints is LeaveGroup.Endpoints' "1 to 20".
 	groupcastLeaveMaxEndpoints = 20
 	// groupcastJoinMaxEndpoints is JoinGroup.Endpoints' "desc" constraint
-	// (groupcast.element.ts:66 at db91886c), which matter.js does not model;
+	// (groupcast.element.ts:66 at effbe2151), which matter.js does not model;
 	// chip enforces kMaxCommandEndpoints, 20 (GroupcastCluster.cpp:428-440
 	// at the harness pin: more than 20 is ConstraintError before the key
 	// set is looked up — TC-GC-2.2 step 12).
@@ -186,7 +186,7 @@ type GroupcastConfig struct {
 	// MaxMcastAddrCount is the MaxMcastAddrCount attribute, the most
 	// multicast addresses the memberships may use; 0 is 44. A node
 	// overrides it as matter.js overrides GroupcastServer State
-	// maxMcastAddrCount (GroupcastServer.ts:933, "Implementation-defined
+	// maxMcastAddrCount (GroupcastServer.ts:960, "Implementation-defined
 	// … min 1 per spec"; GroupcastServerTest.ts:1543-1547 sets 4).
 	MaxMcastAddrCount uint16
 }
@@ -1001,8 +1001,8 @@ func (g *Groupcast) setFabricUnderTest(ctx context.Context, fabric datatype.Fabr
 // for the group (the address the node joined), the shared IANA address
 // otherwise — also for a fabric that is gone. Mirrors matter.js
 // GroupcastServer #onGroupMessage and #arrivalAddress
-// (packages/node/src/behaviors/groupcast/GroupcastServer.ts:457-488,
-// :514-520 at db91886c).
+// (packages/node/src/behaviors/groupcast/GroupcastServer.ts:508-539,
+// :565-571 at effbe2151).
 func (g *Groupcast) onGroupMessage(ev groups.GroupMessageEvent) {
 	g.mu.RLock()
 	fut, emitter, endpoint := g.fabricUnderTest, g.emitter, g.endpoint

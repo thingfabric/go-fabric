@@ -14,13 +14,13 @@ import (
 )
 
 // ProbeOptions configure [Interaction.Probe] — matter.js
-// ClientProbeOptions (packages/protocol/src/action/client/ClientInteraction.ts:1395-1410
-// at db91886c). The abort is the ctx Probe takes.
+// ClientProbeOptions (packages/protocol/src/action/client/ClientInteraction.ts:1396-1411
+// at effbe2151). The abort is the ctx Probe takes.
 type ProbeOptions struct {
 	// Network names the network profile whose throttle the probe takes a
 	// slot of; "" is the interaction's [Config].Network, then the peer's
 	// medium profile (`options?.network ?? this.#network`,
-	// ClientInteraction.ts:370; [ExchangeOptions].Network).
+	// ClientInteraction.ts:388; [ExchangeOptions].Network).
 	// matter.js falls back to the interaction's own network (:370); a Go
 	// Interaction has none, its provider choosing the peer's.
 	Network string

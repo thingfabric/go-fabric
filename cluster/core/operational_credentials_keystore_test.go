@@ -190,7 +190,7 @@ func TestOpcredsKeystore_RestartWithAPendingKey(t *testing.T) {
 // with ExpiryLengthSeconds 0 — which runs OperationalCredentials' rollback
 // — and a new arm, the next CSRRequest draws another, and an AddNOC with a
 // NOC over the old key answers InvalidPublicKey (TC_OPCREDS_3_1.py
-// :542-546 at 6170af84). The old key never signs.
+// :542-546 at 043d5633). The old key never signs.
 func TestOpcredsKeystore_DisarmDrawsANewPair(t *testing.T) {
 	t.Parallel()
 	ctx := overPASE(context.Background())
@@ -457,7 +457,7 @@ func (k *opaqueKeystore) pendingTarget() (datatype.FabricIndex, bool) {
 // AddNOC's NoFabric) reverts the pending key and draws a new pair bound to
 // the new target. The host keystore refuses New while a key for another
 // target is pending (connectedhomeip's default keystore does too,
-// PersistentStorageOperationalKeystore.cpp:205-209 at 6170af84), so the
+// PersistentStorageOperationalKeystore.cpp:205-209 at 043d5633), so the
 // requests succeed only because the server reverts first; the UpdateNOC
 // over the last pair activates it for the fabric. This module's own
 // behaviour, between matter.js's one pair per context and
@@ -525,7 +525,7 @@ func (k *refusingKeystore) Commit(ctx context.Context, fabric datatype.FabricInd
 // that refuses to commit the key after the store committed the row leaves
 // no fabric — not after AddNOC, not after UpdateNOC — and the commit fails,
 // as connectedhomeip deletes the fabric when the commit of its pending data
-// fails, on an update as well (FabricTable.cpp:2064-2071 at 6170af84). A
+// fails, on an update as well (FabricTable.cpp:2064-2071 at 043d5633). A
 // restart finds no fabric either.
 func TestOpcredsKeystore_CommitRefusedDeletesTheFabric(t *testing.T) {
 	t.Parallel()
@@ -796,7 +796,7 @@ func (k *activateFailingKeystore) Activate(context.Context, datatype.FabricIndex
 // TestOpcredsKeystore_ActivateErrorsMapAsChip is review W2 B3: a keystore's
 // Activate error answers AddNOC with the NOCResponse status
 // connectedhomeip's ConvertToNOCResponseStatus gives it
-// (OperationalCredentialsCluster.cpp:133-177 at 6170af84), and the row the
+// (OperationalCredentialsCluster.cpp:133-177 at 043d5633), and the row the
 // command wrote goes.
 func TestOpcredsKeystore_ActivateErrorsMapAsChip(t *testing.T) {
 	t.Parallel()

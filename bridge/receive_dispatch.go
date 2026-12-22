@@ -37,12 +37,12 @@ import (
 // errChunkRejected is returned by a chunk loop when the peer answered a
 // ReportData chunk with an error StatusResponse; the interaction is
 // abandoned, exactly as matter.js's waitForSuccess throws
-// (packages/protocol/src/interaction/InteractionMessenger.ts:222-228 at db91886c).
+// (packages/protocol/src/interaction/InteractionMessenger.ts:235-241 at effbe2151).
 var errChunkRejected = errors.New("bridge: peer rejected ReportData chunk")
 
 // errChunkUnanswered is returned by a chunk loop when the peer never
 // answered a ReportData chunk within the exchange timeout. matter.js
-// aborts the interaction on that timeout (MessageExchange.ts:894-920 at db91886c,
+// aborts the interaction on that timeout (MessageExchange.ts:894-920 at effbe2151,
 // PeerMessageMissingError); continuing would stream every remaining
 // chunk to a peer that is not listening, holding the dispatch slot for
 // the whole report.
@@ -54,10 +54,10 @@ var errChunkUnanswered = errors.New("bridge: peer did not answer ReportData chun
 // R2-P6-wire-0503, owner decision 176). matter.js decodes the Status
 // strictly and the decode error is not a StatusResponseError (fable-6a-w3
 // H2: packages/types/src/tlv/TlvNumber.ts:124-131,
-// packages/general/src/MatterError.ts:188 at db91886c): on the request's
+// packages/general/src/MatterError.ts:188 at effbe2151): on the request's
 // own exchange the interaction answers FAILURE and closes the exchange
-// (packages/protocol/src/interaction/InteractionMessenger.ts:432,
-// :459-464); on a subscription update it is a failed send that is retried
+// (packages/protocol/src/interaction/InteractionMessenger.ts:445,
+// :472-477); on a subscription update it is a failed send that is retried
 // (packages/node/src/node/server/ServerSubscription.ts:976-982, :563-610).
 var errChunkAnswerUndecodable = errors.New("bridge: peer's answer to a ReportData chunk is undecodable")
 
@@ -88,7 +88,7 @@ func (e *chunkRejectedError) Is(target error) bool { return target == errChunkRe
 func (b *Bridge) absorbStatusResponse(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte) error {
 	// Decode the carried status: the peer's answer is only a go-ahead
 	// when it is Success. matter.js reads it on every inbound
-	// StatusResponse (InteractionMessenger.ts:260-273 at db91886c,
+	// StatusResponse (InteractionMessenger.ts:273-286 at effbe2151,
 	// throwIfErrorStatusMessage) and throws on anything else; an
 	// undecodable one is treated as Failure so the waiting interaction
 	// stops rather than carries on blind.
@@ -148,7 +148,7 @@ func (b *Bridge) absorbStatusResponse(src net.Addr, requestHdr *message.Header, 
 	// a report exchange: nothing of ours follows to piggyback its ack on,
 	// so the exchange closes and the ack goes out now. Mirrors matter.js
 	// packages/protocol/src/protocol/MessageExchange.ts:1172-1181 at
-	// db91886c (close sends the standalone ack of the last received
+	// effbe2151 (close sends the standalone ack of the last received
 	// message at once, not after STANDALONE_ACK_TIMEOUT). Left to the ack
 	// pump's cadence, the peer's MRP layer holds the exchange open for the
 	// grace window and retransmits past it.
@@ -160,7 +160,7 @@ func (b *Bridge) absorbStatusResponse(src net.Addr, requestHdr *message.Header, 
 	// bridge-initiated exchange, so the peer speaks as the responder —
 	// means the peer no longer honours the subscription
 	// (InvalidSubscription) or could not process the report (Failure).
-	// matter.js ServerSubscription.ts:976-988 at db91886c closes the
+	// matter.js ServerSubscription.ts:976-988 at effbe2151 closes the
 	// subscription on either, as on any other error status (:985);
 	// nothing else ever would, because the report itself was
 	// MRP-acked and the reply refreshes the session's activity.
@@ -186,8 +186,8 @@ func (b *Bridge) absorbStatusResponse(src net.Addr, requestHdr *message.Header, 
 // matter.js packages/protocol/src/interaction/InteractionMessenger.ts
 // :415-419 (the default arm throws StatusResponseError InvalidAction) and
 // :431-461 (sendStatus unless the session is a group session); chip
-// src/app/InteractionModelEngine.cpp:1095-1099 ("Msg type %d not
-// supported", InvalidAction) and :1112-1115 (StatusResponse::Send for a
+// src/app/InteractionModelEngine.cpp:1121-1125 ("Msg type %d not
+// supported", InvalidAction) and :1138-1141 (StatusResponse::Send for a
 // non-group exchange). A responder-role message no exchange waits for,
 // and any such message on a group session, is dropped with
 // ErrUnsupportedOpcode.
@@ -240,7 +240,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// InvalidAction StatusResponse, and a request beyond the path ceiling
 	// with PathsExhausted. Mirrors matter.js InteractionServer.ts
 	// validateReadPaths (#3926, Matter §8.4.3.2) and the MAX_READ_PATHS
-	// check that follows it (:373, :375-381 at db91886c).
+	// check that follows it (:373, :375-381 at effbe2151).
 	if status := im.ValidateReadPaths(req.AttributeRequests, req.EventRequests); status != contract.StatusSuccess {
 		b.imTraceOf(ctx).noteStatus(status)
 		body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
@@ -277,9 +277,9 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// the expansion's cursor and the chunk in flight, not the whole
 	// response. Mirrors matter.js
 	// packages/protocol/src/action/server/AttributeReadResponse.ts:64 at
-	// db91886c (*process, a generator) and its consumer,
-	// InteractionMessenger.ts:471-798 (sendDataReport, which pulls the next
-	// report at :556).
+	// effbe2151 (*process, a generator) and its consumer,
+	// InteractionMessenger.ts:484-811 (sendDataReport, which pulls the next
+	// report at :569).
 	reports := im.NewReadReports(im.WithElementQualities(readCtx, specElementQualities{}), dispatcher, readSubject, req)
 	attributeReports := 0
 	attributes := func() (im.AttributeReport, bool) {
@@ -389,7 +389,7 @@ func (b *Bridge) sendReadChunk(ctx context.Context, src net.Addr, requestHdr *me
 	// a Standalone MRP-Ack, so the controller never emits an IM
 	// StatusResponse for it; waiting would only run out the exchange timeout.
 	// Mirrors matter.js
-	// packages/protocol/src/interaction/InteractionMessenger.ts:825-846 at db91886c
+	// packages/protocol/src/interaction/InteractionMessenger.ts:838-859 at effbe2151
 	// (`suppressResponse` chunk → `expectAckOnly: true`, no StatusResponse
 	// wait). Reliable delivery of the final chunk is still guaranteed by
 	// sendReplyReliable's MRP retransmit + the post-loop dischargeOwedAck.
@@ -474,7 +474,7 @@ var errChunkWaitAborted = errors.New("bridge: chunk wait aborted")
 // awaitChunkStatusResponseWithin blocks until the peer answers the chunk
 // just sent on (session, exchange) with an IM StatusResponse, then decides
 // whether the chunk loop may go on ([Bridge.sendChunk]). Mirrors matter.js
-// InteractionMessenger.ts:840-845 at db91886c, sendDataReportMessage →
+// InteractionMessenger.ts:853-858 at effbe2151, sendDataReportMessage →
 // waitForSuccess: a non-Success status ([chunkRejectedError]) or no answer
 // within timeout ([errChunkUnanswered]) aborts the interaction — the
 // caller returns the error and sends nothing more on the exchange. op
@@ -546,8 +546,8 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, request
 	txKey := mrp.ExchangeKey{SessionID: requestHdr.SessionID, ExchangeID: proto.ExchangeID, Initiator: !proto.Initiator}
 	// A chunk that continues a chunked write is not judged as a new
 	// request: of it matter.js reads only its writes, MoreChunkedMessages
-	// and SuppressResponse (packages/node/src/node/server/InteractionServer.ts:587-589
-	// at db91886c) — its Timed flag is not looked at, the timed checks ran
+	// and SuppressResponse (packages/node/src/node/server/InteractionServer.ts:592-594
+	// at effbe2151) — its Timed flag is not looked at, the timed checks ran
 	// for the first chunk, and a chunked write is never timed (:422-429).
 	// A SuppressResponse on it ends the interaction with InvalidAction,
 	// the chunk not applied and the status itself suppressed (:599-604;
@@ -563,7 +563,7 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, request
 	}
 	// A chunked write may not suppress the response — matter.js
 	// packages/node/src/node/server/InteractionServer.ts:415-420 at
-	// db91886c rejects the combination with InvalidAction before any
+	// effbe2151 rejects the combination with InvalidAction before any
 	// timed-interaction handling.
 	if req.MoreChunkedMessages && req.SuppressResponse {
 		b.signalRefused(pairsignal.OpWrite, requestHdr.SessionID, contract.StatusInvalidAction, pairsignal.OriginMessage, func() []uint16 { return writeEndpoints(req) }, 0)
@@ -571,7 +571,7 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, request
 	}
 	// A write inside a running timed window may not be chunked, whatever
 	// its own Timed flag says, and this is judged before the timed gate —
-	// matter.js InteractionServer.ts:422-429 at db91886c
+	// matter.js InteractionServer.ts:422-429 at effbe2151
 	// (`receivedWithinTimedInteraction && moreChunkedMessages`): a timed
 	// write SHALL NOT be chunked (Core §10.7.6.2). The window goes with the refusal, as the exchange does
 	// in matter.js.
@@ -699,7 +699,7 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 	}
 	// Reliable: a lost WriteResponse leaves the controller waiting and
 	// retrying the whole write. matter.js ships every non-standalone-ack
-	// reply on an MRP session reliably (MessageExchange.ts:706 at db91886c
+	// reply on an MRP session reliably (MessageExchange.ts:706 at effbe2151
 	// `requiresAck = !this.#sendOptions.suppressAck && this.session.usesMrp
 	// && !isStandaloneAck`); the ACK pump retransmits until the peer acks.
 	// The response is a pure outcome report, so it meets
@@ -764,7 +764,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// top-level StatusResponse(InvalidAction) instead of dispatching any
 	// command. Mirrors matter.js
 	// packages/protocol/src/action/server/CommandInvokeResponse.ts:68-99 at
-	// db91886c (process) and :196-212 (#processConcrete), whose StatusResponseError(InvalidAction)
+	// effbe2151 (process) and :196-212 (#processConcrete), whose StatusResponseError(InvalidAction)
 	// aborts the whole invoke before a producer runs. Runs after the timed gate
 	// because matter.js validates the timed window first (InteractionServer.ts
 	// handleInvokeRequest).
@@ -879,9 +879,9 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// every target did (decision 182): matter.js expands a path without
 	// an endpoint and answers every target it invokes
 	// (packages/protocol/src/action/server/CommandInvokeResponse.ts:78-85,
-	// :495-508 at db91886c), and connectedhomeip never dispatches such a
+	// :495-508 at effbe2151), and connectedhomeip never dispatches such a
 	// unicast command (src/app/CommandHandlerImpl.cpp:278-282 at
-	// 6170af84), so leaving a target out is this module's rule
+	// 043d5633), so leaving a target out is this module's rule
 	// (by_design).
 	if len(resp.Responses) == 0 && len(req.Invokes) > 0 && allConcreteInvokes(req.Invokes) {
 		b.ackUnansweredRequest(requestHdr, proto)
@@ -893,8 +893,8 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// SuppressResponse: the commands have run inside HandleInvokeRequest,
 	// and no InvokeResponse is sent — also when a command produced a
 	// CommandDataIB. Mirrors matter.js
-	// packages/node/src/node/server/InteractionServer.ts:1109-1114 at
-	// db91886c (the `if (suppressResponse)` branch: `for await (const _chunk of
+	// packages/node/src/node/server/InteractionServer.ts:1114-1119 at
+	// effbe2151 (the `if (suppressResponse)` branch: `for await (const _chunk of
 	// results);` then return; #5011, 8addfb158, which removed the held
 	// response db021da0 flushed on the first CommandDataIB). matter.js
 	// decides here over the spec reading this module followed before
@@ -978,7 +978,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 // endWriteInteraction ends the Write interaction of key: its transaction
 // leaves the exchange's table and gives back every hold, as matter.js's
 // handleWriteRequest releases its held paths whichever way it leaves
-// (packages/node/src/node/server/InteractionServer.ts:465-474 at db91886c,
+// (packages/node/src/node/server/InteractionServer.ts:465-474 at effbe2151,
 // the disposal of `_held`). A transaction no longer in the table is a
 // fresh one, whose release is a no-op.
 func (b *Bridge) endWriteInteraction(key mrp.ExchangeKey) {
@@ -999,16 +999,16 @@ func (b *Bridge) dispatchTimedRequest(src net.Addr, requestHdr *message.Header, 
 	// a session could register one entry per exchange id until the
 	// deadlines ran out (review II, W2-conc-12). connectedhomeip answers
 	// Busy when its pool of timed handlers is exhausted
-	// (src/app/InteractionModelEngine.cpp:963-973 at 6170af84).
+	// (src/app/InteractionModelEngine.cpp:992-1002 at 043d5633).
 	if b.routing.pendingTimedRequests(requestHdr.SessionID, proto.ExchangeID, now) >= maxPendingTimedRequests {
 		return b.replyTimedStatus(src, requestHdr, proto, "too_many_pending", contract.StatusBusy)
 	}
 	// A TimedRequest on an exchange whose timed window still runs ends
 	// that window and is answered InvalidAction. Mirrors matter.js
 	// packages/protocol/src/protocol/MessageExchange.ts:1088-1092 at
-	// db91886c (startTimedInteraction stops the running timer and throws
+	// effbe2151 (startTimedInteraction stops the running timer and throws
 	// "Timed interaction already running for this exchange"); connectedhomeip
-	// src/app/TimedHandler.cpp:91-96 at 6170af84 answers anything but the
+	// src/app/TimedHandler.cpp:91-96 at 043d5633 answers anything but the
 	// Invoke or Write the window waits for InvalidAction. A window that
 	// expired is replaced.
 	if b.timedWindowRunning(requestHdr.SessionID, proto.ExchangeID) {
@@ -1062,7 +1062,7 @@ func (b *Bridge) dispatchTimedRequest(src net.Addr, requestHdr *message.Header, 
 // other the write moved with it; a write with no verdict marks its written
 // attribute. matter.js broadcasts only the properties a commit changed
 // (packages/node/src/behavior/state/managed/Datasource.ts:1527 at
-// db91886c, onChange with the change list; a name noted only when its
+// effbe2151, onChange with the change list; a name noted only when its
 // value differs, :1692-1700) and advances no version for an equal value
 // (:1672-1673), and the dispatcher left the version as it was.
 func (b *Bridge) reportWrittenAttributes(results []im.WriteResult) {
@@ -1092,7 +1092,7 @@ type invokedCluster struct {
 // wildcard-endpoint or group invoke per endpoint exactly as a concrete
 // one, and the commit is what advances the DataVersion and announces the
 // change (CommandInvokeResponse.ts:330-358, :493; Datasource.ts:1671-1673,
-// :1527 at db91886c). A subscription manager is required for the
+// :1527 at effbe2151). A subscription manager is required for the
 // comparison to matter; without one this is a no-op.
 func (b *Bridge) snapshotInvokedClusters(ctx context.Context, d im.Dispatcher, req im.InvokeRequest) map[invokedCluster]map[datatype.AttributeID]attributeReading {
 	if b.subscriptionManagerLocked() == nil {
@@ -1153,7 +1153,7 @@ func commandEndpoints(ctx context.Context, d im.Dispatcher, path im.CommandPath)
 // instead of advancing the version and marking the attributes dirty; the
 // command's end advances once and marks the held attributes with the
 // compared ones (matter.js packages/node/src/behavior/state/managed/
-// Datasource.ts:1662-1673 at db91886c: a commit notes each changed
+// Datasource.ts:1662-1673 at effbe2151: a commit notes each changed
 // property, then advances the version once). A report outside a command is not held. Nothing is reported
 // before the version moves, so no report carries the command's change at
 // the version before it.
@@ -1299,7 +1299,7 @@ func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, befor
 // without it moves nothing. A nil mgr advances without marking. matter.js advances the version at the commit
 // that changed a value, a quieter one's included
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
-// db91886c).
+// effbe2151).
 func reportCommandChange(topo *endpointpkg.Topology, mgr *subscription.Manager, key invokedCluster, changed []datatype.AttributeID, advance bool) {
 	if len(changed) == 0 && !advance {
 		return
@@ -1625,7 +1625,7 @@ func (b *Bridge) sessionAttestationChallenge(sessionID datatype.SessionID) ([]by
 // expands to ([im.DispatchEndpoints]); a command that fails its checks
 // defers nothing (matter.js CommandInvokeResponse's dispatch endpoints,
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:159-165,
-// :297 at db91886c). matter.js gates this behind its "delay-report-data"
+// :297 at effbe2151). matter.js gates this behind its "delay-report-data"
 // forward feature, which its own CHIP test support switches on
 // (TC-IDM-1.5); the module acts on it always (BD-Matter-DelayReportData).
 func (b *Bridge) deferReportsFor(ctx context.Context, dispatcher im.Dispatcher, req im.InvokeRequest) {

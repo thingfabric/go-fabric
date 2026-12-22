@@ -18,7 +18,7 @@ import (
 // manager's socket: a TCP connection (a *transport/tcp.Conn satisfies it).
 // matter.js binds every session to a channel — the UDP socket's address or
 // a TcpChannel (packages/protocol/src/transport/tcp/TcpChannel.ts:43 at
-// db91886c); here a session without one sends on the manager's [Conn].
+// effbe2151); here a session without one sends on the manager's [Conn].
 // The channel names its transport itself, as matter.js's MessageChannel
 // names its type (packages/protocol/src/protocol/MessageChannel.ts:74).
 type Channel interface {
@@ -170,7 +170,7 @@ func (m *Manager) watchChannel(ch Channel) {
 }
 
 // closeChannelIfLast closes ch when no session is bound to it any more —
-// ExchangeManager.ts:668-710 (#closeTcpChannelIfLastSession), CHIP's
+// ExchangeManager.ts:742-784 (#closeTcpChannelIfLastSession), CHIP's
 // behaviour.
 func (m *Manager) closeChannelIfLast(ch Channel) {
 	m.mu.Lock()
@@ -222,10 +222,10 @@ func (s *Session) Transport() route.Transport { return s.Route().Transport() }
 // Channel is the connection a TCP session is bound to, nil for a session
 // over UDP or BLE — matter.js Session.channel's transportChannel
 // (packages/protocol/src/session/Session.ts:361, MessageChannel.ts:145 at
-// db91886c). Closing it severs the connection under the session without
+// effbe2151). Closing it severs the connection under the session without
 // telling the peer anything, as matter.js's cert controller does to drop a
 // TCP session (support/chip-testing/src/cert/
-// InProcessControllerAdapter.ts:1707-1735, severTransportConnection); the
+// InProcessControllerAdapter.ts:1873-1901, severTransportConnection); the
 // manager then evicts the sessions bound to it (watchChannel).
 func (s *Session) Channel() Channel { return s.channel }
 
@@ -233,7 +233,7 @@ func (s *Session) Channel() Channel { return s.channel }
 // session sends: [MaxPayloadSize] over UDP, over TCP the largest message
 // the session sends ([Session.PeerMaxTCPMessageSize] under the channel's
 // own limit) less the Matter message overhead (MessageExchange.ts:478-482,
-// :189 at db91886c).
+// :189 at effbe2151).
 func (s *Session) MaxPayloadSize() int {
 	if s.channel != nil {
 		return s.maxTCPMessageSize() - (26 + 12 + 16)
@@ -244,7 +244,7 @@ func (s *Session) MaxPayloadSize() int {
 // MaxUDPMessageSize is the largest Matter message a UDP datagram carries:
 // the IPv6 minimum MTU less the IP and UDP headers. Every node accepts it,
 // so a peer's TCP limit is never taken below it. Mirrors matter.js
-// packages/general/src/net/udp/UdpSocket.ts:12 at db91886c
+// packages/general/src/net/udp/UdpSocket.ts:12 at effbe2151
 // (MAX_UDP_MESSAGE_SIZE = 1280 - 48).
 const MaxUDPMessageSize = 1280 - 48
 
@@ -253,7 +253,7 @@ const MaxUDPMessageSize = 1280 - 48
 // announced none or 0, and never below [MaxUDPMessageSize] — "a smaller
 // value would leave no room to send anything". Only meaningful for a
 // session on a TCP channel. Mirrors matter.js Session.peerMaxTcpMessageSize
-// (packages/protocol/src/session/Session.ts:229-239 at db91886c, matter.js
+// (packages/protocol/src/session/Session.ts:229-239 at effbe2151, matter.js
 // #4793; the fallback SessionParameters.ts:66-73, :187).
 func (s *Session) PeerMaxTCPMessageSize() int {
 	s.mu.Lock()
@@ -268,7 +268,7 @@ func (s *Session) PeerMaxTCPMessageSize() int {
 // maxTCPMessageSize is the largest message the session sends on its TCP
 // channel: the channel's own limit, capped at what the peer accepts,
 // "because the peer closes the connection when it receives a larger
-// message" (MessageChannel.ts:77-92 maxPayloadSize at db91886c).
+// message" (MessageChannel.ts:77-92 maxPayloadSize at effbe2151).
 func (s *Session) maxTCPMessageSize() int {
 	return min(s.channel.MaxMessageSize(), s.PeerMaxTCPMessageSize())
 }
@@ -277,7 +277,7 @@ func (s *Session) maxTCPMessageSize() int {
 // sending it: the peer would close the connection, which ends every
 // exchange on it. A session without a channel is not checked here.
 // Mirrors matter.js MessageChannel.send (MessageChannel.ts:104-112 at
-// db91886c).
+// effbe2151).
 func (s *Session) checkSize(datagram []byte) error {
 	if s.channel == nil {
 		return nil

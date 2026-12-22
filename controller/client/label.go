@@ -18,7 +18,7 @@ const nocStatusLabelConflict uint8 = 10
 
 // latchLabel sets the node's once-per-start latch of the fabric-label
 // reconciliation; false when it was set already (NetworkClient.ts:429-433
-// at db91886c).
+// at effbe2151).
 func (n *Node) latchLabel() bool {
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -31,11 +31,11 @@ func (n *Node) latchLabel() bool {
 
 // reconcileLabel pushes our fabric label to the peer once per start, on
 // the first SubscriptionAlive — NetworkClient.#reconcileFabricLabel
-// (NetworkClient.ts:259-307): nothing without a peer address or an
+// (NetworkClient.ts:419-467): nothing without a peer address or an
 // OperationalCredentials cluster in the image (:275-278) or without a
 // label of our fabric (:280-288); the peer's entry for our fabric is the
 // one of its CurrentFabricIndex — the device-side index, never our
-// peerAddress.FabricIndex (:290-294); nothing when there is none or its
+// peerAddress.FabricIndex (:450-454); nothing when there is none or its
 // label is ours (:295-297); else UpdateFabricLabel, a non-Ok status and an
 // error each noted (:299-306). It is not retried within the start.
 func (r *Registry) reconcileLabel(n *Node) {
@@ -71,7 +71,7 @@ func (e *nocStatusError) Unwrap() error {
 // pushLabel is the reconciliation's work for n: nothing to do is nil; an
 // UpdateFabricLabel that fails is the error — a LabelConflict status
 // commissioner.ErrFabricLabelConflict (CommissioningController.ts:984-988
-// at db91886c, FabricLabelConflictError), another one a *nocStatusError.
+// at effbe2151, FabricLabelConflictError), another one a *nocStatusError.
 func (r *Registry) pushLabel(ctx context.Context, n *Node) error {
 	addr, ok := n.commissionedAddress()
 	oc := n.opCreds()
@@ -117,7 +117,7 @@ func (r *Registry) pushLabel(ctx context.Context, n *Node) error {
 // its next start, when the reconciliation runs again on its first
 // SubscriptionAlive — matter.js CommissioningController.updateFabricLabel
 // (packages/matter.js/src/CommissioningController.ts:998-1045 at
-// db91886c): the fabric's setLabel (MatterController.ts:798-800), then
+// effbe2151): the fabric's setLabel (MatterController.ts:798-800), then
 // validateAndUpdateFabricLabel for each connected node (:953-992), an
 // offline node updated on its next connection. matter.js returns after
 // the first connected node it updated (:1008-1010); every connected node

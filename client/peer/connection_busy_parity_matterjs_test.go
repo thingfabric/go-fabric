@@ -4,7 +4,7 @@
 package peer
 
 // A port of matter.js packages/protocol/test/peer/PeerConnectionBusyTest.ts
-// at db91886c: a BUSY answer holds every new Sigma1 until the minimum wait
+// at effbe2151: a BUSY answer holds every new Sigma1 until the minimum wait
 // the peer asked for has passed (PeerConnection.ts:176, :523-545, :558,
 // :580, :683).
 //

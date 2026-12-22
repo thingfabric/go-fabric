@@ -230,7 +230,7 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (v
 // the valve still counts down (RemainingDuration known and not zero); null
 // otherwise — after a Close, a self-close or an Open without a duration or
 // a synchronized time (connectedhomeip ValveConfigurationAndControlCluster.cpp
-// CloseValve :243-247 and SetAutoCloseTime :391-413 at 6170af84).
+// CloseValve :243-247 and SetAutoCloseTime :391-413 at 043d5633).
 func (s *Server) readAutoClose(ctx context.Context) (any, bool) {
 	s.mu.Lock()
 	at := s.autoClose
@@ -345,7 +345,7 @@ func (s *Server) writeChanged(ctx context.Context, attrID datatype.AttributeID, 
 	// An unchanged value is a successful no-op: no host call, no
 	// DataVersion. Mirrors connectedhomeip
 	// src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp:165-166
-	// at 6170af84 (kWriteSuccessNoOp; W3-club2-05).
+	// at 043d5633 (kWriteSuccessNoOp; W3-club2-05).
 	if cur, known := s.src.DefaultOpenDuration(ctx); (seconds == nil && !known) || (seconds != nil && known && cur == *seconds) {
 		return false, nil
 	}
@@ -382,7 +382,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 // is not 100 or a multiple of LevelStep is CONSTRAINT_ERROR, an unchanged
 // one a successful no-op. Mirrors connectedhomeip
 // src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp:175-192
-// at 6170af84.
+// at 043d5633.
 func (s *Server) writeDefaultOpenLevel(ctx context.Context, v any, veto func() error) (changed bool, err error) {
 	n, _ := v.(uint64)
 	level := uint8(n) //nolint:gosec // percent, 1 to 100 per ValidateWrite
@@ -405,7 +405,7 @@ func (s *Server) writeDefaultOpenLevel(ctx context.Context, v any, veto func() e
 // compliesWithLevelStep reports whether level is 100 or a multiple of
 // LevelStep; any level complies without LevelStep (connectedhomeip
 // ValueCompliesWithLevelStep, ValveConfigurationAndControlCluster.cpp:483-490
-// at 6170af84).
+// at 043d5633).
 func (s *Server) compliesWithLevelStep(level uint8) bool {
 	return s.levelStep == 0 || level == maxLevel || level%s.levelStep == 0
 }
@@ -466,7 +466,7 @@ func (s *Server) invoke(ctx context.Context, cmdID datatype.CommandID, fields an
 // one becomes DefaultOpenLevel where served, else 100 — the level the
 // StateSource opens to. Mirrors connectedhomeip
 // src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp:312-341
-// at 6170af84.
+// at 043d5633.
 func (s *Server) resolveLevel(ctx context.Context, req *valvedef.OpenRequest) error {
 	if s.level == nil {
 		if req.TargetLevel != nil {
@@ -494,7 +494,7 @@ func (s *Server) resolveLevel(ctx context.Context, req *valvedef.OpenRequest) er
 // without a duration, and while the node's time is not synchronized.
 // Mirrors connectedhomeip
 // src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp:391-413
-// at 6170af84 (SetAutoCloseTime), with the epoch-s the node's time carries.
+// at 043d5633 (SetAutoCloseTime), with the epoch-s the node's time carries.
 func (s *Server) autoCloseFor(ctx context.Context, req valvedef.OpenRequest) *uint64 {
 	if !s.timeSync {
 		return nil
@@ -531,7 +531,7 @@ func (s *Server) autoCloseFor(ctx context.Context, req valvedef.OpenRequest) *ui
 // (core.TimeSynchronization.MatterEpochSeconds, false while the node has
 // no time): connectedhomeip's valve asks the node's TimeSynchronization
 // whether the time is valid and reads the system clock SetUTCTime sets
-// (ValveConfigurationAndControlCluster.cpp:391-400, CodegenIntegration.cpp:
+// (ValveConfigurationAndControlCluster.cpp:391-400, valve-configuration-and-control-server/CodegenIntegration.cpp:
 // 46-58, TimeSynchronizationCluster.cpp:856-872 at 6170af84). A TS server
 // outside a node has no Matter time until its host attaches one: every
 // Open leaves AutoCloseTime null, where chip's Startup refuses TS without
@@ -549,7 +549,7 @@ func (s *Server) AttachMatterTime(matterTime clock.MatterTime) {
 // opening that began without a time gets its AutoCloseTime here. A node
 // calls it whenever it adopts a time; the host of a server outside a node
 // calls it when its time does. Mirrors connectedhomeip's UpdateAutoCloseTime
-// (ValveConfigurationAndControlCluster.cpp:415-423 at 6170af84), which the
+// (ValveConfigurationAndControlCluster.cpp:415-423 at 043d5633), which the
 // reference application's UTCTimeAvailabilityChanged calls
 // (examples/all-clusters-app/linux/ValveControlDelegate.cpp:70-73), with
 // the epoch-s the Matter time carries.
@@ -580,7 +580,7 @@ func (s *Server) MatterTimeChanged() {
 // RequiresMatterTime reports whether the server cannot be served without
 // the node's Matter time: with TS, as connectedhomeip's Startup refuses TS
 // without a time tracker (ValveConfigurationAndControlCluster.cpp:46-50
-// at 6170af84) — a node without TimeSynchronization refuses such a valve.
+// at 043d5633) — a node without TimeSynchronization refuses such a valve.
 func (s *Server) RequiresMatterTime() bool { return s.timeSync }
 
 // setAutoClose records the AutoCloseTime of the last Open (nil: null).

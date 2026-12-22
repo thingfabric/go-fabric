@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/CaseConnectionTimeoutTest.ts
-// at 862ad75f: the controller's budget for the operational CASE
+// at effbe2151: the controller's budget for the operational CASE
 // connection after AddNOC — commissioning fails when it expires and the
 // peer is deleted, and a non-finite budget is refused.
 //

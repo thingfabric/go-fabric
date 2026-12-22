@@ -322,7 +322,7 @@ func TestBuildOperationalService_TCPFlags_BothFalse(t *testing.T) {
 }
 
 // TestBuildCommissionableService_NeverCarriesT: the T key is operational
-// only (MdnsAdvertisement.ts:204-206 `this.isOperational()`).
+// only (MdnsAdvertisement.ts:212-214 `this.isOperational()`).
 func TestBuildCommissionableService_NeverCarriesT(t *testing.T) {
 	t.Parallel()
 	svc := mdns.BuildCommissionableService(commissionableCfg())
@@ -683,7 +683,7 @@ func TestBuildCommissionableService_RotatingID_Empty_NoRI(t *testing.T) {
 // TestBuildCommissionableService_ICD_Emitted verifies that a non-nil ICD
 // pointer emits the `ICD` TXT key.
 // Mirrors matter.js MdnsAdvertisement.ts:218 at
-// db91886c.
+// effbe2151.
 func TestBuildCommissionableService_ICD_Emitted(t *testing.T) {
 	t.Parallel()
 	cfg := commissionableCfg()

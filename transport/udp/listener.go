@@ -256,8 +256,8 @@ func (l *Listener) Serve(ctx context.Context, handler Handler) error {
 				return nil
 			}
 			// A receive error is logged and the endpoint keeps listening,
-			// as chip's UDP transport does (src/transport/raw/UDP.cpp:130-133
-			// at 6170af84, OnUdpError logs "Failed to receive UDP
+			// as chip's UDP transport does (src/transport/raw/UDP.cpp:134-137
+			// at 043d5633, OnUdpError logs "Failed to receive UDP
 			// message"). Only a socket that is gone, or one that fails
 			// every read for maxConsecutiveReadErrors in a row, ends the
 			// loop — the caller then sees the error.

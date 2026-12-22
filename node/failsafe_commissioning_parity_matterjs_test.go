@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/FailsafeCommissioningTest.ts at
-// 862ad75f: a device whose fail-safe expires during commissioning stays
+// effbe2151: a device whose fail-safe expires during commissioning stays
 // commissionable and announces itself again — with only the PASE session up
 // (before AddNOC), and after AddNOC with CommissioningComplete never sent.
 //

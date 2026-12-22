@@ -23,7 +23,7 @@ import (
 // rollback of a due fail-safe the arm settled, which ends every PASE
 // session — does not stay open without a fail-safe: the handshake fails
 // and the session is closed (connectedhomeip
-// src/app/server/CommissioningWindowManager.cpp:240-242 at 6170af84).
+// src/app/server/CommissioningWindowManager.cpp:279-281 at 043d5633).
 func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 	t.Parallel()
 	const (

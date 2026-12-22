@@ -20,8 +20,8 @@ import (
 // reliable tracker — no retransmission, no counter→subscription entry —
 // and the peer's ack for it is a no-op. Mirrors matter.js's
 // `disableMrpLogic` (packages/protocol/src/protocol/MessageExchange.ts
-// :799-819 at db91886c), set by sendDataReportMessage for a closed
-// subscription's report (InteractionMessenger.ts:841) (issue 473).
+// :799-819 at effbe2151), set by sendDataReportMessage for a closed
+// subscription's report (InteractionMessenger.ts:854) (issue 473).
 func TestFlushedReportSentOnceUntracked(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

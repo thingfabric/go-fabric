@@ -62,7 +62,7 @@ func paseSessionID(t *testing.T, mgr *operational.Manager) datatype.SessionID {
 
 // TestPASEClosedOnCommissioningCompleteParity pins Matter §11.10.6.6 step 4
 // as matter.js packages/protocol/src/common/FailsafeContext.ts:138-160 at
-// db91886c performs it (completeCommission; step 4 at :156-157 calls
+// effbe2151 performs it (completeCommission; step 4 at :156-157 calls
 // closePaseSession, awaited before the response is built,
 // GeneralCommissioningServer.ts:255), in the
 // bridge: the PASE session — the one AddNOC adopted onto the fabric
@@ -95,13 +95,13 @@ func TestPASEClosedOnCommissioningCompleteParity(t *testing.T) {
 
 // TestFailSafeExpiredClosesThePASESessionsParity pins the fail-safe
 // rollback's step 1, matter.js
-// packages/protocol/src/common/FailsafeContext.ts:281-283 at db91886c
+// packages/protocol/src/common/FailsafeContext.ts:281-283 at effbe2151
 // (closePaseSession), on a bridge without the node facade: a timer expiry
 // clears the PASE sessions at once, an expiry inside an interaction
 // (ArmFailSafe with expiry 0) on the PASE session after its response, and
 // one inside an interaction on another session at once — the force close
 // defers only for the current exchange among the PASE session's own
-// (packages/protocol/src/session/Session.ts:336-339 at db91886c).
+// (packages/protocol/src/session/Session.ts:336-339 at effbe2151).
 func TestFailSafeExpiredClosesThePASESessionsParity(t *testing.T) {
 	t.Parallel()
 	t.Run("timer", func(t *testing.T) {

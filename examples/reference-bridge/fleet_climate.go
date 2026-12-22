@@ -178,7 +178,7 @@ func (f *demoFan) setPower(ctx context.Context, on bool) {
 }
 
 // followSettingsLocked sets the currents after a change: zero while the
-// fan is off (LoggingFanDelegate.cpp:233-237), else each non-null setting.
+// fan is off (LoggingFanDelegate.cpp:245-249), else each non-null setting.
 func (f *demoFan) followSettingsLocked() {
 	st := &f.state
 	if f.off {
@@ -250,7 +250,7 @@ func copyUint8(v *uint8) *uint8 {
 //
 // It serves Presets (PRES) in the shape of matter.js's CHIP test
 // thermostat (support/chip-testing/src/AllClustersTestInstance.ts:1087-1132
-// at db91886c): three preset types — UserDefined, Occupied, Unoccupied —
+// at effbe2151): three preset types — UserDefined, Occupied, Unoccupied —
 // of one preset each, Automatic and SupportsNames, NumberOfPresets 5, and
 // two presets shipped with the device ("UD", UserDefined; "Occ", Occupied,
 // built-in), kept in the daemon's store. TC-TSTAT-4.2 fills each scenario

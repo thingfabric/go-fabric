@@ -92,7 +92,7 @@ type Occupancy = diag.Occupancy
 // :327 `fabric`, :339 `id`, :359 `peerNodeId`; the activity timestamps
 // `timestamp` and `activeTimestamp` of
 // packages/protocol/src/session/Session.ts:57, :66, :143-147 at
-// db91886c); the occupancy split is this module's
+// effbe2151); the occupancy split is this module's
 // (operational.SessionTableOccupancy).
 func (n *Node) SessionDiagnostics() SessionDiagnostics {
 	now := n.Clock().Now()

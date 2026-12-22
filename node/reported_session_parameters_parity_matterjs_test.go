@@ -4,7 +4,7 @@
 package node_test
 
 // A port of matter.js packages/node/test/node/ReportedSessionParametersTest.ts
-// at db91886c: both ends keep what the peer sent in PASE and CASE
+// at effbe2151: both ends keep what the peer sent in PASE and CASE
 // establishment (:46-54) and in a resumed CASE session (:56-76). The
 // controller's record is client/exchange.Session.ReportedParameters, the
 // device's is node.SessionInfo.PeerIdleInterval (secure/operational.Entry
@@ -115,8 +115,8 @@ func TestReportedSessionParametersParityMatterJS(t *testing.T) {
 // place. The device then answers with a full Sigma2, and no session is
 // resumed: CI run 48004770790 (#726). matter.js saves the responder's
 // record later still, after the Success's acknowledgement wait
-// (packages/protocol/src/session/case/CaseServer.ts:331, :357 at
-// db91886c); its test resolves the graceful closes with macrotasks
+// (packages/protocol/src/session/case/CaseServer.ts:341, :367 at
+// effbe2151); its test resolves the graceful closes with macrotasks
 // before it reconnects (packages/node/test/node/ReportedSessionParametersTest.ts:64-68).
 // The same wait as clientPair.awaitResponderRecord (#578).
 func awaitDeviceRecord(ctx context.Context, t *testing.T, site *fabrictest.Site, p *fabrictest.Pair) {

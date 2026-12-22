@@ -102,7 +102,7 @@ const matterEpochOffsetSec int64 = 946684800
 // UTC returns the node's UTC time — the server's clock plus the offset a
 // source set — and false while the UTCTime attribute is null: while the
 // node has no time (Granularity NoTimeGranularity, as connectedhomeip
-// answers it, TimeSynchronizationCluster.cpp:255-267 at 6170af84), or
+// answers it, TimeSynchronizationCluster.cpp:255-267 at 043d5633), or
 // before the Matter epoch. It is the clock [GeneralDiagnosticsConfig].UTCClock
 // takes, so TimeSnapshot carries a PosixTimeMs exactly when UTCTime is not
 // null.
@@ -134,8 +134,8 @@ func utcOf(c clock.Clock) (time.Time, bool) {
 // UTCTime is null or past what epoch-s holds. It is the one Matter time
 // of the node: connectedhomeip's servers read the system clock through
 // System::Clock::GetClock_MatterEpochS (src/system/SystemClock.cpp:284-306
-// at 6170af84), the clock SetUTCTime sets (TimeSynchronizationCluster.cpp:
-// 856-872, UpdateUTCTime :74-86 at 6170af84). Its method value is the
+// at 043d5633), the clock SetUTCTime sets (TimeSynchronizationCluster.cpp:
+// 856-872, UpdateUTCTime :74-86 at 043d5633). Its method value is the
 // MatterTime the node hands its participants at attach — the Valve's
 // AutoCloseTime (valve.Server.AttachMatterTime), ResourceMonitoring's
 // LastChangedTime and the energy servers.
@@ -152,7 +152,7 @@ func (t *TimeSynchronization) MatterEpochSeconds() (epochS uint32, synced bool) 
 }
 
 // The description's GeneratedCommands ([contract.ClusterDescription]):
-// SetTimeZoneResponse with TZ (:1096-1107), none otherwise.
+// SetTimeZoneResponse with TZ (:1099-1110), none otherwise.
 func (t *TimeSynchronization) describeGeneratedCommands() []datatype.CommandID {
 	if g := t.instance().MatterDescribe().GeneratedCommands; len(g) > 0 {
 		return g
@@ -254,7 +254,7 @@ const timeSyncCmdSetUTCTime = timesyncdef.CmdSetUtcTime
 // the IM dispatcher rejects the rest at the path level.
 func (t *TimeSynchronization) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if cmdID != timeSyncCmdSetUTCTime && t.instance().Accepts(cmdID) {
-		// chip's InvokeCommand (:1030-1064).
+		// chip's InvokeCommand (:1033-1067).
 		switch cmdID {
 		case timesyncdef.CmdSetTrustedTimeSource:
 			return nil, t.handleSetTrustedTimeSource(ctx, fields)
@@ -289,7 +289,7 @@ func (t *TimeSynchronization) describeReportable() []datatype.AttributeID {
 // MatterDescribe implements [contract.ClusterServer].
 //
 // The description's GeneratedCommands ([contract.ClusterDescription]):
-// SetTimeZoneResponse with TZ (:1096-1107), none otherwise.
+// SetTimeZoneResponse with TZ (:1099-1110), none otherwise.
 //
 // The description's Reportable lists subscribe-able attributes: UTCTime, Granularity,
 // TimeSource and the features' attributes but the fixed ones.

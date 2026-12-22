@@ -24,7 +24,7 @@ import (
 
 // The Level and TimeSync rules, by meaning a port of connectedhomeip
 // src/app/clusters/valve-configuration-and-control-server/tests/TestValveConfigurationAndControlCluster.cpp
-// at 6170af84 — the server is ahead of matter.js, whose
+// at 043d5633 — the server is ahead of matter.js, whose
 // ValveConfigurationAndControlServer.ts:14 is the empty subclass
 // (notes/parity/by_design.md BD-chip-Valve-RulesInServer).
 
@@ -321,7 +321,7 @@ func TestValveTimeSyncTakesTheNodesTime(t *testing.T) {
 }
 
 // TestValveAutoCloseTimeFollowsTheMatterTime ports chip's UpdateAutoCloseTime
-// (ValveConfigurationAndControlCluster.cpp:415-423 at 6170af84), which the
+// (ValveConfigurationAndControlCluster.cpp:415-423 at 043d5633), which the
 // reference application's UTCTimeAvailabilityChanged calls
 // (examples/all-clusters-app/linux/ValveControlDelegate.cpp:70-73): when
 // the Matter time moves, AutoCloseTime becomes the new time plus

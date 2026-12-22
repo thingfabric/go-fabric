@@ -62,7 +62,7 @@ const DeviceTypeSmokeCoAlarm datatype.DeviceTypeID = 0x0076
 
 // alarming reports whether the state is Warning or Critical — the two
 // values every "changes to either Warning or Critical state" event rule
-// is written against (resource :124, :133, :142-143 at b25ed960).
+// is written against (resource :124, :133, :142-143 at effbe2151).
 func alarming(a sdef.AlarmStateEnum) bool {
 	return a == sdef.AlarmStateWarning || a == sdef.AlarmStateCritical
 }
@@ -163,7 +163,7 @@ type snapshot struct {
 // smoke-co-alarm example application passes to
 // SmokeCoAlarmServer::SetExpressedStateByPriority — Inoperative first, then
 // these eight in this order (examples/smoke-co-alarm-app/silabs/src/
-// SmokeCoAlarmManager.cpp:32-36, telink/src/SmokeCoAlarmManager.cpp:31-35,
+// silabs/src/SmokeCoAlarmManager.cpp:32-36, telink/src/SmokeCoAlarmManager.cpp:31-35,
 // at the harness pin 6170af8461b10b1766044122ac83332c6d00ab20). Inoperative is not in
 // it: when the host reports [State.Inoperative] it is expressed ahead of
 // everything, because an alarm that cannot detect has nothing else to
@@ -580,7 +580,7 @@ func (s *Server) admit(attrID datatype.AttributeID, v uint8) uint8 {
 // for a level that differs from what its state read. matter.js notes a
 // change, and runs a reactor, only for a value that differs from the held
 // one (packages/node/src/behavior/state/managed/Datasource.ts:1692-1708 at
-// db91886c, #noteIfChanged); its SmokeCoAlarmServer adds no behaviour to
+// effbe2151, #noteIfChanged); its SmokeCoAlarmServer adds no behaviour to
 // a write (packages/node/src/behaviors/smoke-co-alarm/
 // SmokeCoAlarmServer.ts:18-42).
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
@@ -696,13 +696,13 @@ type pendingEvent struct {
 // :142-143); the Interconnect events stand for a smoke or CO alarm an
 // interconnected sensor passed on (:174-176, :184-186), which connectedhomeip maps
 // onto the Interconnect attribute's change to Warning or Critical
-// (SmokeCoAlarmCluster.cpp:187-192, :210-214 at 6170af84), as here;
+// (SmokeCoAlarmCluster.cpp:189-194, :212-216 at 043d5633), as here;
 // HardwareFault when
-// HardwareFaultAlert becomes true (:152); EndOfService when
-// EndOfServiceAlert is set to Expired (:157); SelfTestComplete when
-// TestInProgress changes to false (:161); AlarmMuted / MuteEnded on the
-// DeviceMuted flips (:166, :169-170); AllClear when ExpressedState returns to
-// Normal (:195). Priorities are the element's, read from the definition.
+// HardwareFaultAlert becomes true (:154); EndOfService when
+// EndOfServiceAlert is set to Expired (:159); SelfTestComplete when
+// TestInProgress changes to false (:163); AlarmMuted / MuteEnded on the
+// DeviceMuted flips (:168, :171-172); AllClear when ExpressedState returns to
+// Normal (:197). Priorities are the element's, read from the definition.
 //
 // Without an emitter the baseline still advances: a change nobody could
 // be told about is not replayed later as if it had just happened.

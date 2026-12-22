@@ -15,8 +15,8 @@ import (
 )
 
 // The subscriptions an interaction established (#established,
-// packages/protocol/src/action/client/ClientInteraction.ts:249, :1122,
-// :1130, :1170, :1191 at db91886c) and its Close (:286-316): Close ends a
+// packages/protocol/src/action/client/ClientInteraction.ts:249, :1123,
+// :1131, :1171, :1192 at effbe2151) and its Close (:286-316): Close ends a
 // plain and a sustained subscription it established, the set forgets a
 // subscription that closed earlier and a sustained one's replaced inner,
 // and a second interaction to the same peer keeps its own.

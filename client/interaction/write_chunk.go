@@ -34,8 +34,8 @@ func writeValue(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 // encodeWrite encodes req, its flags as how says. The chunking measures
 // with the same how the chunks are sent with: the flags are decided once,
 // before the write is chunked, as matter.js applies requestFlagsForSending
-// before #chunkWriteRequest (InteractionMessenger.ts:1330-1331 at
-// db91886c), so every chunk goes without the omitted flags.
+// before #chunkWriteRequest (InteractionMessenger.ts:1348-1349 at
+// effbe2151), so every chunk goes without the omitted flags.
 func encodeWrite(req im.WriteRequest, how im.RequestEncoding) ([]byte, error) {
 	enc := tlv.NewEncoder()
 	if err := req.MarshalTLVWith(enc, writeValue, how); err != nil {

@@ -82,7 +82,7 @@ func TestResponderResetForNewSigma1_ClearsPeerCATs(t *testing.T) {
 // the wired renewer. Reusing the id would make the second handshake
 // register its session in the slot the first peer's session already
 // occupies. Mirrors matter.js
-// packages/protocol/src/session/case/CaseServer.ts:266, which calls
+// packages/protocol/src/session/case/CaseServer.ts:274, which calls
 // getNextAvailableSessionId inside each Sigma1 handling rather than
 // once per exchange.
 func TestResponderResetForNewSigma1_RenewsSessionID(t *testing.T) {

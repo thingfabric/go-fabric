@@ -13,7 +13,7 @@ import (
 // DriverMode is who drives a transfer: the sender pushes blocks, or the
 // receiver queries them.
 //
-// Mirrors matter.js flow/Flow.ts:170-173 (Flow.DriverMode).
+// Mirrors matter.js flow/Flow.ts:177-180 (Flow.DriverMode).
 type DriverMode uint8
 
 // The driver modes.
@@ -203,7 +203,7 @@ func (f *inboundFlow) fail(ctx context.Context, err error) error {
 func (f *inboundFlow) run(ctx context.Context, modes []DriverMode, opts ReceiveOptions) (Result, error) {
 	// buildInitMessage, receiver branch (bdx-session-initiator.ts:155-178).
 	// At most a 16-bit block size: a TCP exchange may carry more than the
-	// field holds (bdx-session-initiator.ts:155 at db91886c, matter.js
+	// field holds (bdx-session-initiator.ts:160 at effbe2151, matter.js
 	// #4793).
 	maxBlockSize := min(f.m.MaxPayloadSize()-blockCounterOverhead, 0xFFFF)
 	if opts.MaxBlockSize != 0 && maxBlockSize > int(opts.MaxBlockSize) {

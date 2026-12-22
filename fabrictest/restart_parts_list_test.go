@@ -40,7 +40,7 @@ func (k keyedPlug) Spec() endpoint.Spec {
 // (node.go Start → reestablishFormerSubscriptions). matter.js has the same
 // order: the former subscriptions are re-established at `online`
 // (CommissioningServer.ts:258-262, ServerNetworkRuntime.ts:372, :424 at
-// db91886c) over the endpoints the application added before start()
+// effbe2151) over the endpoints the application added before start()
 // (examples/device-bridge-onoff/src/BridgedDevicesNode.ts:78, :102, :129).
 func TestRestartPrimesPartsListFromTheTreeBuiltBeforeStart(t *testing.T) {
 	t.Parallel()

@@ -54,7 +54,7 @@ const paseWindowSettleBound = 2 * time.Second
 // matter.js has no such gap: it sets the PASE commissioner and then opens
 // the window in one synchronous step
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:249-250 at
-// db91886c). The node cannot attach first: an acceptor attached to a
+// effbe2151). The node cannot attach first: an acceptor attached to a
 // window that then fails to open would run PASE on a closed window
 // ([Bridge.paseWindowClosed] defers to an attached acceptor), and an
 // attach under the window's lock inverts the facade's lock order.
@@ -95,7 +95,7 @@ func (b *Bridge) paseWindowAndSessionGates(src net.Addr, requestHdr *message.Hea
 		// window without closing a PASE session that is still alive
 		// (CommissioningWindow.closeLocked), and with no PASE server set
 		// matter.js answers whatever sessions remain
-		// (SecureChannelProtocol.ts:122-130 at db91886c).
+		// (SecureChannelProtocol.ts:122-130 at effbe2151).
 		b.refusePaseWindowClosed(src, requestHdr, proto)
 		return true
 	}
@@ -106,7 +106,7 @@ func (b *Bridge) paseWindowAndSessionGates(src net.Addr, requestHdr *message.Hea
 		// An established PASE session that is not closing: no new PASE
 		// exchange is accepted until it ends. matter.js ignores the
 		// exchange ("Pairing already in progress (PASE session exists)",
-		// PaseServer.ts:84-86 at db91886c); connectedhomeip unregisters the
+		// PaseServer.ts:86-88 at effbe2151); connectedhomeip unregisters the
 		// PBKDFParamRequest handler once the PASE session is established
 		// (src/app/server/CommissioningWindowManager.cpp:211, :224 and
 		// :560-561 at 6170af84). Nothing is resolved or counted; the MRP
@@ -123,7 +123,7 @@ func (b *Bridge) paseWindowAndSessionGates(src net.Addr, requestHdr *message.Hea
 // refusePaseWindowClosed answers a PBKDFParamRequest that meets a closed
 // commissioning window ([Bridge.paseWindowClosed]) with a failure report
 // (GeneralFailure, InvalidParameter). matter.js sends InvalidParam when no
-// PASE server is set (SecureChannelProtocol.ts:122-130 at db91886c; review
+// PASE server is set (SecureChannelProtocol.ts:122-130 at effbe2151; review
 // II, owner decision 97). It begins no handshake: the single-active-PASE claim
 // is not taken and no PASE failure is counted.
 func (b *Bridge) refusePaseWindowClosed(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader) {
@@ -140,7 +140,7 @@ func (b *Bridge) refusePaseWindowClosed(src net.Addr, requestHdr *message.Header
 // paseMaxErrors is the number of failed commissioning attempts within a
 // commissioning window that closes the window ([Bridge.recordFailedAttempt]).
 // Mirrors matter.js packages/protocol/src/protocol/DeviceCommissioner.ts:44
-// at db91886c (MAX_FAILED_COMMISSIONING_ATTEMPTS = 20). Without this cap an
+// at effbe2151 (MAX_FAILED_COMMISSIONING_ATTEMPTS = 20). Without this cap an
 // attacker on the LAN could hammer passcode guesses for the whole window
 // — up to 900 s commissioned, or 48 h for an uncommissioned bridge.
 const paseMaxErrors = 20
@@ -158,7 +158,7 @@ const (
 )
 
 // String is the reason matter.js logs for the attempt
-// (DeviceCommissioner.ts:171, :251 at db91886c).
+// (DeviceCommissioner.ts:171, :251 at effbe2151).
 func (a failedAttempt) String() string {
 	if a == attemptFailSafeEnded {
 		return "fail-safe ended without commissioning"
@@ -205,7 +205,7 @@ type PASESessionIDLister interface {
 // bridge has scheduled ([Bridge.paseSessionsCloser]) is closing from that
 // moment, as a matter.js session is from initiateClose on
 // (packages/protocol/src/session/Session.ts:190-192 `isClosing`, :304-311
-// at db91886c), though it stays in the table until the response its close
+// at effbe2151), though it stays in the table until the response its close
 // follows is out. A registry
 // without the capability reports none.
 func (b *Bridge) paseSessionExists() bool {
@@ -226,7 +226,7 @@ func (b *Bridge) paseSessionExists() bool {
 // recordFailedAttempt counts one failed commissioning attempt and, when the
 // count reaches [paseMaxErrors], closes the open commissioning window and
 // engages a timed PASE lockout. Mirrors matter.js
-// packages/protocol/src/protocol/DeviceCommissioner.ts:181-199 at db91886c
+// packages/protocol/src/protocol/DeviceCommissioner.ts:181-199 at effbe2151
 // (#countFailedAttempt): a window counts a PASE pairing that failed before
 // its session was established (pairingFailed, wired at :251) and a fail-safe
 // that ends without commissioning (:160-174, here

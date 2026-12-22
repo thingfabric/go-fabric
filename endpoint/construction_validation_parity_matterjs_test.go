@@ -3,7 +3,7 @@
 
 // A port of matter.js
 // packages/node/test/endpoint/validation/ConstructionValidationTest.ts at
-// 862ad75f: device-type validation at construction — the initial tree and
+// effbe2151: device-type validation at construction — the initial tree and
 // an addition judged, a strict violation refused, a composition judged
 // once its parts are in place, a misplaced singleton refused in every
 // mode, a mandatory command left unimplemented, off mode.

@@ -21,7 +21,7 @@ type StoredConsent struct {
 
 // ConsentStore keeps the manager's consents across a restart
 // ([Config].Consents). matter.js keeps them in memory only ("The consents
-// are not persisted.", SoftwareUpdateManager.ts:1557-1558 at db91886c);
+// are not persisted.", SoftwareUpdateManager.ts:1557-1558 at effbe2151);
 // a consent is an explicit act of the user that a restart in the middle
 // of an update should not revoke (BD-Matter-OTAManager-ConsentsPersist).
 //

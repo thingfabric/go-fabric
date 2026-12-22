@@ -23,7 +23,7 @@ import (
 // as Peers.#configureInteractionServer installs it into the node's
 // InteractionServer through its clientHandler setter
 // (packages/node/src/node/client/Peers.ts:576-596,
-// packages/node/src/node/server/InteractionServer.ts:302-304 at db91886c).
+// packages/node/src/node/server/InteractionServer.ts:302-304 at effbe2151).
 // A role that serves endpoints of its own installs a [Server] over the
 // registry instead ([Server.Register]), which hands the reports on.
 func (r *Subscriptions) Register(mgr *exchange.Manager) {
@@ -32,7 +32,7 @@ func (r *Subscriptions) Register(mgr *exchange.Manager) {
 
 // HandleExchange handles an IM exchange a peer opened with first. Mirrors
 // matter.js ClientSubscriptionHandler (ClientSubscriptionHandler.ts:33-60,
-// #handleExchange :62-160) at db91886c:
+// #handleExchange :62-160) at effbe2151:
 //
 //   - a first message other than a ReportData is not a client operation:
 //     the registry serves no Interaction Model request ([Server] does), so
@@ -41,7 +41,7 @@ func (r *Subscriptions) Register(mgr *exchange.Manager) {
 //     (Peers.ts:594-595), which keeps every such message — with the
 //     status InteractionServerMessenger gives a message type it does not
 //     know (the `default` case of handleRequest,
-//     InteractionMessenger.ts:416-420);
+//     InteractionMessenger.ts:429-433);
 //   - while the registry is blocked a report is answered
 //     InvalidSubscription (:33-43);
 //   - a report without a subscription id is answered InvalidSubscription
@@ -82,7 +82,7 @@ func (r *Subscriptions) HandleExchange(x *exchange.Exchange, first *exchange.Mes
 }
 
 // sendStatus answers with a StatusResponse — messenger.sendInvalidSubscription
-// (ClientSubscriptionHandler.ts:38, :81, :99 at db91886c) and the
+// (ClientSubscriptionHandler.ts:38, :81, :99 at effbe2151) and the
 // InvalidAction answer.
 func (r *Subscriptions) sendStatus(ctx context.Context, m *messenger, status contract.Status) {
 	if err := m.sendStatus(context.WithoutCancel(ctx), status); err != nil {
@@ -98,7 +98,7 @@ func (r *Subscriptions) sendStatus(ctx context.Context, m *messenger, status con
 // the report ends, unless the registry is blocked (shutdown); an
 // interruption after a chunk (chunk-unacknowledged, chunk-missing), which
 // ends the report, is no failure of it, whatever the error. Mirrors
-// matter.js ClientSubscriptionHandler.ts:106 and :141-158 at db91886c.
+// matter.js ClientSubscriptionHandler.ts:106 and :141-158 at effbe2151.
 //
 // With a tracer the report is a matter.im.report server span
 // ([endReportSpan]; concept v16 §E).
@@ -183,7 +183,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 			// A failure of the consumer leaves the report unanswered and
 			// ends its exchange — matter.js's subscription handler lets
 			// updated's rejection out (ClientSubscriptionHandler.ts:132-133
-			// at db91886c).
+			// at effbe2151).
 			return sub.request.Updated(r.BaseContext(), a.report) //nolint:contextcheck // the handler base, not the exchange's ctx (concept v15 §D, A6)
 		}
 		return nil

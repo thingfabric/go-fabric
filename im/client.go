@@ -105,7 +105,7 @@ func marshalDataVersionFilter(enc *tlv.Encoder, f DataVersionFilter) {
 // DataVersionFilterSize is the encoded size of f as one member of the
 // DataVersionFilters array — what matter.js's #shortenDataVersionFilters
 // measures with TlvDataVersionFilter.encode
-// (interaction/InteractionMessenger.ts:1229 at db91886c).
+// (interaction/InteractionMessenger.ts:1242 at effbe2151).
 func DataVersionFilterSize(f DataVersionFilter) int {
 	enc := tlv.NewEncoder()
 	marshalDataVersionFilter(enc, f)
@@ -125,13 +125,13 @@ func (w WriteRequest) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWri
 // matter.js keeps the option off the server's request types too (it lives
 // on the client's request options,
 // packages/protocol/src/action/client/RequestFlagsOptions.ts:10-22 at
-// db91886c).
+// effbe2151).
 type RequestEncoding struct {
 	// OmitFalseFlags leaves out a SuppressResponse and a TimedRequest that
 	// are false; a true flag is written. Mirrors the copy
 	// InteractionClientMessenger.requestFlagsForSending returns when it
-	// omits (packages/protocol/src/interaction/InteractionMessenger.ts:1587-1611
-	// at db91886c, the copy :1603-1610). MoreChunkedMessages and InteractionModelRevision are
+	// omits (packages/protocol/src/interaction/InteractionMessenger.ts:1640-1664
+	// at effbe2151, the copy :1656-1663). MoreChunkedMessages and InteractionModelRevision are
 	// untouched. Whether to omit is the sender's decision
 	// ([RequestFlagsForSending]), not the encoder's.
 	OmitFalseFlags bool
@@ -141,8 +141,8 @@ type RequestEncoding struct {
 // from which a sender leaves out a SuppressResponse or TimedRequest that is
 // false — matter.js
 // InteractionClientMessenger.FALSE_REQUEST_FLAGS_OMITTED_FROM_REVISION
-// (packages/protocol/src/interaction/InteractionMessenger.ts:1569 at
-// db91886c).
+// (packages/protocol/src/interaction/InteractionMessenger.ts:1622 at
+// effbe2151).
 const FalseRequestFlagsOmittedFromRevision = 14
 
 // RequestFlagsForSending is the sender's rule for the flags of an Invoke
@@ -161,9 +161,9 @@ const FalseRequestFlagsOmittedFromRevision = 14
 // while this module's revision is below 14, and must take the rule when
 // the revision is raised (TestRequestFlagsForSendingParityMatterJS fails
 // then). Mirrors matter.js InteractionClientMessenger.requestFlagsForSending
-// (packages/protocol/src/interaction/InteractionMessenger.ts:1587-1611 at
-// db91886c, the rule :1594-1598), whose own revision is a defaulted
-// parameter only tests set (:1592). With this module's revision (12) only
+// (packages/protocol/src/interaction/InteractionMessenger.ts:1640-1664 at
+// effbe2151, the rule :1647-1651), whose own revision is a defaulted
+// parameter only tests set (:1645). With this module's revision (12) only
 // omitFalseFlags omits.
 func RequestFlagsForSending(omitFalseFlags, group bool, peerRevision uint16) RequestEncoding {
 	return requestFlagsForSending(omitFalseFlags, group, peerRevision, uint16(MatterInteractionModelRevision))
@@ -179,13 +179,13 @@ func requestFlagsForSending(omitFalseFlags, group bool, peer, own uint16) Reques
 // MarshalTLVWith encodes w as a client sends it, its flags as how says.
 // Mirrors matter.js
 // packages/types/src/protocol/messages/TlvWriteRequest.ts:16-35 at
-// db91886c with the request action/request/Write.ts:51-198 at db91886c builds:
+// effbe2151 with the request action/request/Write.ts:51-198 at effbe2151 builds:
 // SuppressResponse (0) only when set, TimedRequest (1) unless how omits
 // it as false, WriteRequests (2)
 // of AttributeDataIB — DataVersion (0) when set, Path (1), Data (2)
 // through valueWriter (the attribute's own TLV schema, Write.ts:172-193
-// at db91886c) — MoreChunkedMessages (3), always written, false
-// when no chunk follows (Write.ts:86-88 at db91886c), and
+// at effbe2151) — MoreChunkedMessages (3), always written, false
+// when no chunk follows (Write.ts:86-88 at effbe2151), and
 // InteractionModelRevision (0xFF).
 //
 // A value valueWriter cannot encode fails the request: the error names
@@ -222,7 +222,7 @@ func (w WriteRequest) MarshalTLVWith(enc *tlv.Encoder, valueWriter AttributeValu
 // packages/types/src/protocol/messages/TlvTimedRequest.ts:13-17 (Timeout
 // (0) in milliseconds, InteractionModelRevision (0xFF)), as
 // InteractionClientMessenger.sendTimedRequest fills it
-// (interaction/InteractionMessenger.ts:1500-1512 at db91886c).
+// (interaction/InteractionMessenger.ts:1553-1565 at effbe2151).
 func (r TimedRequest) MarshalTLV(enc *tlv.Encoder) {
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutUint(tlv.ContextTag(tagTimedReqTimeout), uint64(r.TimeoutMs))
@@ -303,7 +303,7 @@ func UnmarshalWriteResponseTLV(dec *tlv.Decoder) (WriteResponse, error) {
 // readAttributeStatusFields reads an AttributeStatusIB after its opener,
 // with its path's EnableTagCompression flag.
 // Its path and its status are mandatory (matter.js TlvAttributeStatus.ts:
-// 16-17 at db91886c, both TlvField; review II, R2-P1-req2-09).
+// 16-17 at effbe2151, both TlvField; review II, R2-P1-req2-09).
 func readAttributeStatusFields(dec *tlv.Decoder) (st AttributeStatus, compressed bool, err error) {
 	sawPath, sawStatus := false, false
 	for {
@@ -436,7 +436,7 @@ type EventDataReader func(path ConcreteEventPath, el tlv.Element, dec *tlv.Decod
 
 // UnmarshalReportDataTLV decodes a ReportDataMessage as a client receives
 // it — matter.js packages/types/src/protocol/messages/TlvDataReport.ts:17-31
-// at db91886c: SubscriptionId (0), AttributeReports (1), EventReports (2),
+// at effbe2151: SubscriptionId (0), AttributeReports (1), EventReports (2),
 // MoreChunkedMessages (3), SuppressResponse (4). An AttributeReportIB is
 // a status (AttributeStatusIB) or data (AttributeDataIB: DataVersion (0,
 // optional), Path (1), Data (2), the value read through valueReader); an
@@ -718,7 +718,7 @@ func readEventStatusFields(dec *tlv.Decoder, rep *EventReport) error {
 // sees the final path whatever the order on the wire, as the attribute
 // side's ([readAttributeReportData]; review #107). matter.js keeps the
 // Data as raw TLV (packages/types/src/protocol/types/TlvEventData.ts:26
-// TlvAny at db91886c) and takes the members by id
+// TlvAny at effbe2151) and takes the members by id
 // (packages/types/src/tlv/TlvObject.ts:215-233).
 func readEventDataFields(dec *tlv.Decoder, rep *EventReport, eventReader EventDataReader) error {
 	rep.Received = &ReceivedEventData{}

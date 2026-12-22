@@ -135,8 +135,8 @@ type PaseAdapter struct {
 	// responderSessionParams is emitted as PBKDFParamResponse tag 5.
 	// Nil means [DefaultSessionParameters]: matter.js answers every
 	// PBKDFParamRequest with the node's session parameters, the same
-	// ones CASE advertises (PaseServer.ts:151 `responderSessionParams =
-	// this.sessions.sessionParameters`; CaseServer.ts:272).
+	// ones CASE advertises (PaseServer.ts:158 `responderSessionParams =
+	// this.sessions.sessionParameters`; CaseServer.ts:280).
 	responderSessionParams *sessionparams.Parameters
 }
 
@@ -219,7 +219,7 @@ func (a *PaseAdapter) SetOnSessionEstablished(cb PaseSessionEstablished) {
 // Forget, Reset) without a session established under that id, so the host
 // returns the id it staked for the handshake (operational
 // Manager.ReleaseStake). matter.js reserves no id ahead of the session
-// (packages/protocol/src/session/SessionManager.ts:627-644 at db91886c);
+// (packages/protocol/src/session/SessionManager.ts:627-644 at effbe2151);
 // an id staked for the PBKDFParamResponse goes back as soon as the
 // handshake can no longer finish. Pass nil to clear.
 func (a *PaseAdapter) SetOnUnfinished(fn func(sessionID datatype.SessionID)) {
@@ -273,7 +273,7 @@ func (a *PaseAdapter) SetPBKDFParams(iterations uint32, salt []byte, responderSe
 // SetResponderSessionParams configures the SessionParameters the adapter
 // advertises as PBKDFParamResponse tag 5. Nil restores
 // [DefaultSessionParameters]; an empty structure omits the field.
-// Mirrors matter.js PaseServer.ts:151 responderSessionParams.
+// Mirrors matter.js PaseServer.ts:158 responderSessionParams.
 func (a *PaseAdapter) SetResponderSessionParams(p *sessionparams.Parameters) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -342,7 +342,7 @@ func (a *PaseAdapter) ProcessPBKDFParamRequest(payload []byte) (reply mrp.Handsh
 		ResponderRandom:    respRand[:],
 		ResponderSessionID: a.responderSessionID,
 		// Advertise the node's SessionParameters (tag 5) — matter.js
-		// PaseServer.ts:151/:160 responderSessionParams.
+		// PaseServer.ts:158/:160 responderSessionParams.
 		ResponderSessionParams: a.responderSessionParamsLocked(),
 	}
 	if !req.HasPBKDFParameters {
@@ -417,7 +417,7 @@ func (a *PaseAdapter) ProcessPake1(payload []byte) (reply mrp.HandshakeReply, er
 		// toward PASE_COMMISSIONING_MAX_ERRORS; swallowing the error into a
 		// self-emitted StatusReport (returning a nil Go error) let an
 		// attacker hammer Pake1 without ever tripping the cap. Mirrors
-		// matter.js packages/protocol/src/session/pase/PaseServer.ts:172
+		// matter.js packages/protocol/src/session/pase/PaseServer.ts:179
 		// (readPasePake1) → :94-95 (catch → #pairingErrors++).
 		a.endHandshakeLocked()
 		return mrp.HandshakeReply{}, fmt.Errorf("bridge: Pake1 decode: %w", err)
@@ -428,7 +428,7 @@ func (a *PaseAdapter) ProcessPake1(payload []byte) (reply mrp.HandshakeReply, er
 		// curve point, RNG failure) so handlePase emits the single
 		// StatusReport(FAILURE) and counts the attempt toward the
 		// brute-force cap. Mirrors matter.js
-		// packages/protocol/src/session/pase/PaseServer.ts:174
+		// packages/protocol/src/session/pase/PaseServer.ts:181
 		// (computeSecretAndVerifiersFromX) → :94-95 (catch → #pairingErrors++).
 		a.endHandshakeLocked()
 		return mrp.HandshakeReply{}, fmt.Errorf("bridge: Pake1 verify: %w", err)
@@ -519,9 +519,9 @@ func (a *PaseAdapter) establishedSession() (datatype.SessionID, bool) {
 // pairing that fails before its session is established — an incorrect key
 // confirmation included — as a failed attempt of the window; swallowing the
 // error here let an attacker guess passcodes without ever tripping the cap.
-// Mirrors matter.js packages/protocol/src/session/pase/PaseServer.ts:180
-// at db91886c (throw UnexpectedDataError on incorrect key confirmation) →
-// :100-106 (catch, cancelPairing) → :116-118 (pairingFailed, counted by
+// Mirrors matter.js packages/protocol/src/session/pase/PaseServer.ts:187
+// at effbe2151 (throw UnexpectedDataError on incorrect key confirmation) →
+// :102-108 (catch, cancelPairing) → :118-120 (pairingFailed, counted by
 // packages/protocol/src/protocol/DeviceCommissioner.ts:251).
 func (a *PaseAdapter) ProcessPake3(payload []byte) (reply mrp.HandshakeReply, err error) {
 	cb, sharedSecret, peerSessionID, err := a.consumePake3(payload)
@@ -721,9 +721,9 @@ type CaseAdapter struct {
 //
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:331
 // (a new session completes once SigmaFinished went out), :333-336 (a
-// failure while establishing force-closes it), :205-211 (a resumption
+// failure while establishing force-closes it), :214-220 (a resumption
 // completes at waitForSuccess; any failure force-closes it), :344 and
-// :372-376 (completeEstablishmentOf), and :216-217, :356-357 (the
+// :382-386 (completeEstablishmentOf), and :216-217, :356-357 (the
 // resumption record saved after the completion).
 func (a *CaseAdapter) SetOnEstablishmentCompletion(fn func(sessionID datatype.SessionID, completed bool) bool) {
 	a.mu.Lock()
@@ -738,8 +738,8 @@ func (a *CaseAdapter) SetOnEstablishmentCompletion(fn func(sessionID datatype.Se
 // reports whether the session is established: false when it was closed
 // while establishing, or the handshake failed. Without a host hook the
 // session was installed established, and the report is completed.
-// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:204-210
-// and :329-344 at db91886c (completeEstablishmentOf, and the force close of
+// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:213-219
+// and :339-354 at effbe2151 (completeEstablishmentOf, and the force close of
 // a session whose handshake failed while it was establishing).
 func (a *CaseAdapter) completeEstablishment(sessionID datatype.SessionID, completed bool) bool {
 	a.mu.RLock()
@@ -824,7 +824,7 @@ func (a *CaseAdapter) takeAwaitedResume(key HandshakeKey) (datatype.SessionID, b
 // provider dropping the adapter (the reaper, Forget, Reset) — so the host returns the id it
 // staked for the handshake (operational Manager.ReleaseStake). matter.js
 // reserves no id ahead of the session (packages/protocol/src/session/SessionManager.ts:627-644
-// at db91886c). A failed adapter leaves its provider at once, so the id
+// at effbe2151). A failed adapter leaves its provider at once, so the id
 // it returned is never announced again. Pass nil to clear.
 func (a *CaseAdapter) SetOnUnfinished(fn func(sessionID datatype.SessionID)) {
 	a.mu.Lock()
@@ -1016,7 +1016,7 @@ type CaseEstablished func(est sigma.Established) error
 //
 // A responder without session parameters of its own is given
 // [DefaultSessionParameters]: matter.js always answers Sigma1 with its
-// SessionParameters (CaseServer.ts:258-264 `responderSessionParams:
+// SessionParameters (CaseServer.ts:268-274 `responderSessionParams:
 // this.#sessions.sessionParameters`), and a controller that finds none
 // assumes MaxPathsPerInvoke 1 and the oldest revisions — the CHIP Python
 // harness then batches two commands into a device it believes accepts one
@@ -1236,10 +1236,10 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 		// record is consumed at its acceptance, where the responder claims
 		// its id. A host that installs establishing (node) installs the
 		// session establishing, as matter.js creates it before its
-		// Sigma2_Resume (packages/protocol/src/session/case/CaseServer.ts:177-190
-		// at db91886c); it is established once the initiator's Success
-		// arrives (:204-206, [Bridge.settleAwaitedResume]) and closed when
-		// the initiator reports a failure instead (:207-210). matter.js
+		// Sigma2_Resume (packages/protocol/src/session/case/CaseServer.ts:186-199
+		// at effbe2151); it is established once the initiator's Success
+		// arrives (:213-215, [Bridge.settleAwaitedResume]) and closed when
+		// the initiator reports a failure instead (:216-219). matter.js
 		// saves the record after that Success (:216-217); the host saves it
 		// at the establishment too (node caseEstablishment.complete). A
 		// session whose Sigma2_Resume is not acknowledged is closed — by
@@ -1286,7 +1286,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 			// R5-sec-5102). Its PeerSessionID is the PEER's session id
 			// (Sigma1.initiatorSessionID) — the id the initiator expects
 			// stamped into Header.SessionID of every outbound packet.
-			// matter.js CaseServer.ts:182 at db91886c `peerSessionId: cx.peerSessionId`.
+			// matter.js CaseServer.ts:191 at effbe2151 `peerSessionId: cx.peerSessionId`.
 			// Passing our own ResponderSessionID here registered the
 			// resumed session under a peer id the initiator never
 			// allocated, so it dropped every reply.
@@ -1446,8 +1446,8 @@ func (a *CaseAdapter) processSigma3(payload []byte) (reply mrp.HandshakeReply, o
 		// answered, the bytes that established the session included
 		// (review II, phase 7, decision 286): matter.js's CASE server reads
 		// one Sigma3 per handshake
-		// (packages/protocol/src/session/case/CaseServer.ts:273-277 at
-		// db91886c), and a repeat on its exchange is a duplicate that does
+		// (packages/protocol/src/session/case/CaseServer.ts:283-287 at
+		// effbe2151), and a repeat on its exchange is a duplicate that does
 		// not reach it (packages/protocol/src/protocol/MessageExchange.ts:514-524).
 		a.mu.Unlock()
 		return mrp.HandshakeReply{}, sigma3OfCompleted, taken, nil
@@ -1487,7 +1487,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (reply mrp.HandshakeReply, o
 	// establishing here, before the Success is sent; it is established at
 	// the Success's first transmission ([Bridge.handleCase],
 	// [CaseAdapter.completeEstablishment]). Mirrors matter.js
-	// packages/protocol/src/session/case/CaseServer.ts:314-331 at db91886c.
+	// packages/protocol/src/session/case/CaseServer.ts:324-341 at effbe2151.
 	//
 	// The session is the value this Sigma3's step built under the
 	// responder's lock, never read back off the responder once a.mu is
@@ -1585,7 +1585,7 @@ type SessionResolvers struct {
 // size its retransmission backoff to the peer's advertised MRP
 // session parameters (active/idle interval selected by peer
 // activity — matter.js MRP.ts:181 in retransmissionIntervalOf,
-// :162-190 at db91886c). Sessions
+// :162-190 at effbe2151). Sessions
 // the resolver does not know (session 0 / PASE) return (_, false)
 // and the tracker falls back to the spec idle default.
 type SessionRetransmitIntervalResolver interface {

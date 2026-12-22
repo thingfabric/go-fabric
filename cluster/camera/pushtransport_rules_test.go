@@ -395,9 +395,9 @@ func TestPushAttachTLS(t *testing.T) {
 // AudioStreams list is stored absent — in the allocate response, in
 // CurrentConnections and after a modify — beside a deprecated stream id
 // as beside the other list. Mirrors connectedhomeip
-// src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-storage.h:436-462
-// at 6170af84 (TransportOptionsStorage copies the request's lists stream
-// by stream) and :501-511, :545-556 (a list with no stream is cleared,
+// src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-storage.h:430-456
+// at 043d5633 (TransportOptionsStorage copies the request's lists stream
+// by stream) and :495-505, :539-550 (a list with no stream is cleared,
 // not set empty).
 func TestPushEmptyStreamListIsStoredAbsent(t *testing.T) {
 	p, _ := newPush(t)

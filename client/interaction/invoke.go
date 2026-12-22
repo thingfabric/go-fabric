@@ -55,23 +55,23 @@ type InvokeOptions struct {
 	// on its own, never in a batch. Mirrors matter.js
 	// RequestFlagsOptions.omitFalseFlags
 	// (packages/protocol/src/action/client/RequestFlagsOptions.ts:10-22 at
-	// db91886c) on ClientInvoke (Invoke.ts:65) and its batch key
+	// effbe2151) on ClientInvoke (Invoke.ts:65) and its batch key
 	// (ClientInteraction.ts:223).
 	OmitFalseFlags bool
 	// BatchDuration is how long a single command waits for others to
 	// share its InvokeRequest — matter.js Invoke.batchDuration
-	// (packages/protocol/src/action/request/Invoke.ts:51 at db91886c);
-	// 0 is matter.js's default, Instant (ClientInteraction.ts:805): the
+	// (packages/protocol/src/action/request/Invoke.ts:51 at effbe2151);
+	// 0 is matter.js's default, Instant (ClientInteraction.ts:806): the
 	// commands invoked concurrently. A queued batch flushes at the
 	// earliest deadline of its commands. Only [Interaction.Invoke] batches.
 	BatchDuration time.Duration
 	// NoBatch sends the command on its own — batchDuration false
-	// (ClientInteraction.ts:195).
+	// (ClientInteraction.ts:214).
 	NoBatch bool
 	// InteractionModelRevision is the InvokeRequest's
 	// InteractionModelRevision — matter.js Invoke.Definition
 	// .interactionModelRevision (packages/protocol/src/action/request/Invoke.ts:181
-	// at db91886c); 0 is this module's [im.MatterInteractionModelRevision].
+	// at effbe2151); 0 is this module's [im.MatterInteractionModelRevision].
 	// Any other revision sends the command on its own, as the batch
 	// request carries the default (ClientInteraction.ts:196-198).
 	InteractionModelRevision uint8
@@ -125,8 +125,8 @@ type Result struct {
 	// batch, never by this path, so a caller that must know the answer is
 	// the command's own compares it with the request's. connectedhomeip
 	// hands the response's path to its caller
-	// (src/app/CommandSender.cpp:509-513 at 6170af84), as matter.js copies
-	// it into its result (ClientInteraction.ts:595-599 at db91886c)
+	// (src/app/CommandSender.cpp:526-530 at 043d5633), as matter.js copies
+	// it into its result (ClientInteraction.ts:596-600 at effbe2151)
 	// (review II, R2-P6-wire-2153).
 	Path im.ConcreteCommandPath
 	// Err is set on a Result of [Interaction.InvokeBatch] whose command
@@ -143,9 +143,9 @@ type Result struct {
 // ([CommandRequest.Path]), so path and payload cannot disagree. A nil req
 // is [ErrNoCommands].
 // Mirrors matter.js ClientInteraction.#invokeSingle
-// (ClientInteraction.ts:505-545) with InteractionClientMessenger
-// .sendInvokeCommand (interaction/InteractionMessenger.ts:1262-1310) at
-// db91886c:
+// (ClientInteraction.ts:506-546) with InteractionClientMessenger
+// .sendInvokeCommand (interaction/InteractionMessenger.ts:1275-1323) at
+// effbe2151:
 //
 //   - a timed invoke first sends a TimedRequest and waits for its Success
 //     StatusResponse (:509-511, InteractionMessenger.ts:1500-1512);
@@ -224,8 +224,8 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 // LargeMessage pointer is never written through, so the caller's options
 // stay as they were.
 //
-// Mirrors matter.js ClientInteraction.invoke (ClientInteraction.ts:725-728
-// at db91886c: "Copy instead of mutating the caller-owned request") with
+// Mirrors matter.js ClientInteraction.invoke (ClientInteraction.ts:726-729
+// at effbe2151: "Copy instead of mutating the caller-owned request") with
 // inferLargeMessage (:130-146), which probes each command's schema for
 // effectiveQuality.largeMessage. matter.js skips a legacy command request,
 // which carries no model; here every command is named by its path, and a
@@ -270,8 +270,8 @@ func (o InvokeOptions) timedFor(invokes ...im.CommandInvocation) bool {
 // payload) — and returns the entries of every InvokeResponse chunk, none
 // for a suppressed response. It is the exchange of [Interaction.Invoke]
 // and of each batch of [Interaction.InvokeBatch]: matter.js
-// ClientInteraction.#invokeSingle (ClientInteraction.ts:505-670 at
-// db91886c) up to the decoding of its entries.
+// ClientInteraction.#invokeSingle (ClientInteraction.ts:506-671 at
+// effbe2151) up to the decoding of its entries.
 //
 // sp is the span of the request the exchange serves alone, which takes
 // the exchange's attributes and the timed flag; the zero Span for an
@@ -303,10 +303,10 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 	}
 	// A timeout alone marks the invoke timed, as a write's does, and so
 	// does a command whose model carries the timed quality. Mirrors
-	// matter.js packages/protocol/src/action/request/Invoke.ts:114
+	// matter.js packages/protocol/src/action/request/Invoke.ts:118
 	// (timedRequest = !!options.timed || !!timeout) and :136-139
 	// (timedRequest ||= !!cmdData.timed, cmdData.timed from
-	// effectiveAccess.timed, :237) (W4-ctlim-02).
+	// effectiveAccess.timed, :229) (W4-ctlim-02).
 	timed := opts.timedFor(invokes...)
 	if sp.Recording() {
 		sp.SetAttributes(slog.Bool(contract.TraceTimed, timed))
@@ -326,7 +326,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 	}
 	enc := tlv.NewEncoder()
 	// The flags go as the sender's rule says, decided before the send
-	// (requestFlagsForSending, InteractionMessenger.ts:1266 at db91886c).
+	// (requestFlagsForSending, InteractionMessenger.ts:1279 at effbe2151).
 	im.MarshalInvokeRequestTLVWith(enc, im.InvokeRequest{
 		SuppressResponse: opts.SuppressResponse, TimedRequest: timed, Invokes: invokes,
 		DelayReportData: opts.DelayReportData, InteractionModelRevision: opts.InteractionModelRevision,
@@ -353,7 +353,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 		// its place is tolerated unless it is a StatusResponse with an
 		// error, and there is no result. Mirrors matter.js
 		// packages/protocol/src/interaction/InteractionMessenger.ts:1210-1218
-		// with requestWithSuppressedResponse (:1454-1478) and
+		// with requestWithSuppressedResponse (:1567-1591) and
 		// packages/protocol/src/action/client/ClientInteraction.ts:528.
 		err := m.x.Send(ctx, im.OpcodeInvokeRequest, req, exchange.SendOptions{ExpectAckOnly: true, ExpectedProcessingTime: ept})
 		var unexpected *exchange.UnexpectedMessageError
@@ -418,7 +418,7 @@ func readFields(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error)
 
 // timed sends a TimedRequest and waits for its Success — matter.js
 // InteractionClientMessenger.sendTimedRequest
-// (InteractionMessenger.ts:1440-1452, TlvTimedRequest: [0] timeout in
+// (InteractionMessenger.ts:1553-1565, TlvTimedRequest: [0] timeout in
 // milliseconds, [255] InteractionModelRevision).
 //
 // A negative timeout is [ErrMalformedRequest] before anything is sent: the

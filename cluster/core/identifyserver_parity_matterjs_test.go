@@ -76,7 +76,7 @@ func identifyCtx(t *testing.T) context.Context {
 	return ctx
 }
 
-// acceptedCommands is IdentifyServerTest.ts:165-167, read over the wire.
+// acceptedCommands is IdentifyServerTest.ts:481-483, read over the wire.
 func (n *identifyNode) acceptedCommands(t *testing.T) []uint64 {
 	t.Helper()
 	got, err := fabrictest.Read(identifyCtx(t), n.pair, im.ConcreteAttributePath{
@@ -93,7 +93,7 @@ func (n *identifyNode) acceptedCommands(t *testing.T) []uint64 {
 	return ids
 }
 
-// invokeStatus is IdentifyServerTest.ts:169-187: TriggerEffect with EFFECT,
+// invokeStatus is IdentifyServerTest.ts:485-503: TriggerEffect with EFFECT,
 // the status of the invoke response.
 func (n *identifyNode) invokeStatus(t *testing.T) contract.Status {
 	t.Helper()

@@ -26,7 +26,7 @@ import (
 //
 // It holds three cases of matter.js
 // packages/node/test/endpoint/validation/DeviceTypeConformanceTest.ts at
-// db91886c: "is added to an endpoint of a simple device type with a
+// effbe2151: "is added to an endpoint of a simple device type with a
 // mandatory application client" (:531-539, the bound switch), "is not
 // added to an endpoint without an application client" (:568-576, none)
 // and "is neither added nor required where every application client is
@@ -176,7 +176,7 @@ func bindingViolations(topo *Topology, ep *Endpoint) []DeviceTypeViolation {
 // TestBindingMountParityMatterJS ports the "a missing Binding server"
 // cases of matter.js
 // packages/node/test/endpoint/validation/DeviceTypeConformanceTest.ts at
-// db91886c that TestDeclaredClientMountsBinding does not hold: the
+// effbe2151 that TestDeclaredClientMountsBinding does not hold: the
 // assembler mounts the Binding server Base mandates as matter.js's
 // DeviceTypeConformanceService #addBaseServers injects it
 // (DeviceTypeConformanceService.ts:361-369, baseServerOf :670-672), judged

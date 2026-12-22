@@ -21,7 +21,7 @@ import (
 )
 
 // FabricBindingVersion1 is the only fabric binding version
-// (CHIPCryptoPAL.cpp:936-943, kVersion1).
+// (CHIPCryptoPAL.cpp:946-953, kVersion1).
 const FabricBindingVersion1 uint8 = 1
 
 // ClientChallengeSize is the SignVIDVerificationRequest client challenge
@@ -29,7 +29,7 @@ const FabricBindingVersion1 uint8 = 1
 const ClientChallengeSize = 32
 
 // attestationChallengeSize is a session's AttestationChallenge
-// (CHIPCryptoPAL.cpp:964, CHIP_CRYPTO_SYMMETRIC_KEY_LENGTH_BYTES).
+// (CHIPCryptoPAL.cpp:974, CHIP_CRYPTO_SYMMETRIC_KEY_LENGTH_BYTES).
 const attestationChallengeSize = 16
 
 // Errors of the Vendor ID Verification procedure.
@@ -46,18 +46,18 @@ var (
 	ErrSignature = errors.New("jcm: VID verification signature does not verify")
 	// ErrBindingInput is a fabric binding input outside its form: a root
 	// public key, challenge or binding version chip refuses
-	// (CHIP_ERROR_INVALID_ARGUMENT, CHIPCryptoPAL.cpp:936-943, :964-971).
+	// (CHIP_ERROR_INVALID_ARGUMENT, CHIPCryptoPAL.cpp:946-953, :964-971).
 	ErrBindingInput = errors.New("jcm: VID verification input out of form")
 	// ErrStatement is a VID Verification Statement that does not hold: not
 	// version 1 of its 85-byte form, no VVSC to check it with, a signer
 	// key identifier other than the VVSC's, or a VVSC that fails its
-	// profile (matter.js VendorIdVerification.ts:230-293 at db91886c).
+	// profile (matter.js VendorIdVerification.ts:230-293 at effbe2151).
 	ErrStatement = errors.New("jcm: VID Verification Statement does not verify")
 )
 
 // Statement layout, version 1 — VIDVerificationStatement := statement_version
 // || vid_verification_signer_skid || vid_verification_statement_signature
-// (chip CHIPCryptoPAL.h:127-141 at 6170af84, kVendorIdVerificationStatementV1Size
+// (chip CHIPCryptoPAL.h:127-141 at 043d5633, kVendorIdVerificationStatementV1Size
 // == 85; matter.js VERIFICATION_STATEMENT_VERSION 0x21,
 // VendorIdVerification.ts:36, VERIFICATION_STATEMENT_SIZE :44).
 const (
@@ -134,8 +134,8 @@ func VerifyVendorID(ctx context.Context, signer Signer, info *Info, lookup Trust
 // the chain against the globally trusted root lookup finds for the vendor
 // id and the RCAC's SubjectKeyID (step 12b). Mirrors
 // VendorIdVerificationClient.cpp:51-125 (Verify), :28-49
-// (VerifyNOCCertificateChain), CHIPCryptoPAL.cpp:933-958
-// (GenerateVendorFabricBindingMessage) and :960-990
+// (VerifyNOCCertificateChain), CHIPCryptoPAL.cpp:943-968
+// (GenerateVendorFabricBindingMessage) and :970-1000
 // (GenerateVendorIdVerificationToBeSigned). With a statement in info
 // (step 12a, which chip does not support, :103-104) the to-be-signed
 // message carries it, and [verifyStatement] checks it.
@@ -189,13 +189,13 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 
 // verifyStatement is step 12a, the VID Verification Statement path: the
 // statement is version 1 of its 85-byte form; the administrator's VVSC
-// holds the VVSC profile (mattercert.DecodeVVSC, Vvsc.ts at db91886c); its
+// holds the VVSC profile (mattercert.DecodeVVSC, Vvsc.ts at effbe2151); its
 // SubjectKeyID is the statement's signer key identifier; its key signed
 // statement_version || vendor_fabric_binding_message || signer_skid; and
 // a trust anchor of the vendor — lookup for the vendor id and the VVSC's
 // AuthorityKeyID — signed the VVSC. Mirrors matter.js
 // VendorIdVerification.verifyData (VendorIdVerification.ts:177-293 at
-// db91886c, the statement part :230-293) with three differences, each failing closed where matter.js
+// effbe2151, the statement part :230-293) with three differences, each failing closed where matter.js
 // does not: a statement without a VVSC fails (matter.js returns true,
 // "TODO Fail if not available!", :263-271); the VVSC's issuer is checked
 // against a trust anchor (a TODO at :232-240); and the statement signature
@@ -256,10 +256,10 @@ func verifyStatement(ctx context.Context, info *Info, binding []byte, lookup Tru
 // toBeSigned is the message a vendor id verification signs: the version
 // byte, both challenges (the client's first), the fabric index and the
 // binding message — itself version, root public key, fabric id and vendor
-// id —, big endian, without a statement (CHIPCryptoPAL.cpp:946-950,
-// :973-981).
+// id —, big endian, without a statement (CHIPCryptoPAL.cpp:956-960,
+// :983-991).
 func toBeSigned(fabricIndex datatype.FabricIndex, clientChallenge, attestationChallenge, rootPublicKey []byte, fabricID datatype.FabricID, vendorID datatype.VendorID) ([]byte, error) {
-	if len(clientChallenge) != ClientChallengeSize || len(attestationChallenge) != attestationChallengeSize || len(rootPublicKey) != 65 { // :964-967
+	if len(clientChallenge) != ClientChallengeSize || len(attestationChallenge) != attestationChallengeSize || len(rootPublicKey) != 65 { // :974-977
 		return nil, ErrBindingInput
 	}
 	out := make([]byte, 0, 1+ClientChallengeSize+attestationChallengeSize+1+1+65+8+2)
@@ -295,7 +295,7 @@ func verifyRaw(pub *ecdsa.PublicKey, msg, sig []byte) bool {
 // (VendorIdVerificationClient.cpp:28-49). mattercert's NOC check requires
 // serverAuth since the db021da0 lift, as matter.js's VendorIdVerification
 // verifies through Noc.verify (VendorIdVerification.ts:228, Noc.ts:148-154
-// at db91886c, which notes chip's clientAuth there).
+// at effbe2151, which notes chip's clientAuth there).
 func verifyChain(noc, icac, rootPublicKey []byte) error {
 	v, err := mattercert.NewVerifier(rootPublicKey)
 	if err != nil {

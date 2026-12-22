@@ -18,7 +18,7 @@ const InvalidEndpointID datatype.EndpointNumber = 0xFFFF
 // administrator: its JointFabricAdministrator endpoint and
 // AdministratorFabricIndex, and that fabric's vendor id, fabric id, root
 // public key and certificate chain. Mirrors connectedhomeip
-// TrustVerification.h:39-63 (TrustVerificationInfo) at 6170af84.
+// TrustVerification.h:39-63 (TrustVerificationInfo) at 043d5633.
 type Info struct {
 	AdminEndpointID  datatype.EndpointNumber
 	AdminFabricIndex datatype.FabricIndex

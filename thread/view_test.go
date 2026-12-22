@@ -12,7 +12,7 @@ import (
 )
 
 // chipDataset is the dataset of connectedhomeip's
-// TestThreadBorderRouterManagementCluster.cpp:303-308 at 6170af84:
+// TestThreadBorderRouterManagementCluster.cpp:313-318 at 043d5633:
 // Active Timestamp 0, Channel 11, Channel Mask 0x07fff800, Extended PAN
 // ID dead00beef00cafe, Mesh-Local Prefix fd00:0db8:a00:0::/64 …,
 // "OpenThread", PAN ID 0xc115, PSKc and Security Policy.

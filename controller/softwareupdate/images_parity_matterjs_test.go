@@ -217,7 +217,7 @@ func TestImagesFindDeleteParity(t *testing.T) {
 // TestImagesStoreValidatesFileParity (W4-ctlint-03): Store verifies the
 // whole file before it keeps it — a truncated image, or one whose payload
 // does not match the header's digest, is refused with ErrOTA and not
-// listed. Mirrors matter.js DclOtaUpdateService.ts:573-574 (#verifyUpdate
+// listed. Mirrors matter.js DclOtaUpdateService.ts:594-595 (#verifyUpdate
 // after the write, :388-424) with OtaImageReader.ts:65-110, :246-278.
 func TestImagesStoreValidatesFileParity(t *testing.T) {
 	t.Parallel()

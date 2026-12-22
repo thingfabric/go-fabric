@@ -86,8 +86,8 @@ func (d *stallingWiFiDriver) ConnectNetwork(_ context.Context, _, _ []byte) (sta
 // of a network no longer listed, no Breadcrumb in a disarmed
 // GeneralCommissioning. connectedhomeip drops such a late result:
 // OnFailSafeTimerExpired releases the pending command handle
-// (NetworkCommissioningCluster.cpp:1002 at 6170af84) and OnResult returns
-// on a null handle (:850-857).
+// (NetworkCommissioningCluster.cpp:1007 at 043d5633) and OnResult returns
+// on a null handle (:855-862).
 func TestWiFiNetworkCommissioningConnectAfterExpiryIsDropped(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})

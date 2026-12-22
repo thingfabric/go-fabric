@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/BitmapWriteValidationTest.ts at
-// 862ad75f: a write of WindowCovering.Mode (a map8 with bits 0..3 defined)
+// effbe2151: a write of WindowCovering.Mode (a map8 with bits 0..3 defined)
 // — a reserved bit refused with CONSTRAINT_ERROR, a defined bit accepted,
 // on a covering with lift and tilt and on one with tilt only.
 //

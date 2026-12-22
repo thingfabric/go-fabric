@@ -13,8 +13,8 @@ import (
 
 // TestInteractionClientMessengerReportInterruption ports the
 // "reportInterruption" group of matter.js
-// packages/protocol/test/interaction/InteractionClientMessengerTest.ts:837-876
-// at db91886c (#5046) on the rule readDataReports applies to a failed wait
+// packages/protocol/test/interaction/InteractionClientMessengerTest.ts:960-999
+// at effbe2151 (#5046) on the rule readDataReports applies to a failed wait
 // for a chunk: a chunk-missing interruption is recorded when the wait for
 // the next chunk of a report ends without a message, none when no report
 // arrived at all. matter.js stalls a fake exchange after N chunks; the Go

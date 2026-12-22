@@ -18,7 +18,7 @@ func noop(context.Context, any) (any, error) { return nil, nil }
 
 // TestNewServer_MandatoryCommandWithoutHandler: a command the
 // conformance requires and the configuration gives no handler is fatal at
-// construction — matter.js ValidatedElements.ts:357-370 at db91886c
+// construction — matter.js ValidatedElements.ts:357-370 at effbe2151
 // ("Implementation missing").
 func TestNewServer_MandatoryCommandWithoutHandler(t *testing.T) {
 	t.Parallel()
@@ -43,7 +43,7 @@ func TestNewServer_MandatoryCommandWithoutHandler(t *testing.T) {
 // Behavior.unimplemented under non-strict validation — the server
 // constructs, the commands stay out of AcceptedCommandList and their
 // responses out of GeneratedCommandList (ValidatedElements.ts:341-343,
-// :361-368; ServerBehaviorBacking.ts:124-141 at db91886c) until a handler
+// :361-368; ServerBehaviorBacking.ts:123-140 at effbe2151) until a handler
 // is registered.
 func TestNewServer_UnimplementedStub(t *testing.T) {
 	t.Parallel()

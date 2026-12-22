@@ -17,7 +17,7 @@ import (
 // The scripted provider (script.go) against matter.js's cert harness
 // provider, RecordingOtaProviderServer
 // (support/chip-testing/src/cert/InProcessControllerAdapter.ts:632-818 at
-// db91886c): which answers state the script directly, which run the
+// effbe2151): which answers state the script directly, which run the
 // provider's own path with the script laid over it, and that every answer
 // is recorded.
 
@@ -161,8 +161,8 @@ func TestScriptedQueryImage(t *testing.T) {
 // withdraws the consent of the token's version and lets the provider
 // answer by its apply table — refused, two minutes, for an offer whose
 // apply right went with the consent, Proceed for an update that applies
-// already (InProcessControllerAdapter.ts:756-794 at db91886c;
-// OtaSoftwareUpdateProviderServer.ts:459-463).
+// already (InProcessControllerAdapter.ts:756-794 at effbe2151;
+// OtaSoftwareUpdateProviderServer.ts:466-470).
 func TestScriptedApplyUpdate(t *testing.T) {
 	t.Parallel()
 	s := newScriptRig(t)
@@ -193,7 +193,7 @@ func TestScriptedApplyUpdate(t *testing.T) {
 	// A scripted Discontinue under the token of an offer the node does not
 	// apply yet removes the consent of the token's version, and the
 	// provider refuses as its apply table does (row 6,
-	// InProcessControllerAdapter.ts:769-776 at db91886c, F-b25ed960-C3).
+	// InProcessControllerAdapter.ts:769-776 at effbe2151, F-b25ed960-C3).
 	offered := deliverOffer(t, s.r, 2)
 	known := provdef.ApplyUpdateRequestRequest{UpdateToken: offered.Token(), NewVersion: 2}
 	got, err = c.ApplyUpdate(ctx, testOTAPeer, known, s.ownApply(known))

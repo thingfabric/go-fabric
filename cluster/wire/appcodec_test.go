@@ -318,7 +318,7 @@ func TestAppCodecCommandFieldsReader(t *testing.T) {
 
 	// AddGroup's group id is the server's to judge (the relaxation of
 	// matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at
-	// db91886c, which the definition carries); ViewGroup's keeps its
+	// effbe2151, which the definition carries); ViewGroup's keeps its
 	// "min 1".
 	b = encodeTop(t, func(e *tlv.Encoder) { groups.AddGroupRequest{GroupName: "x"}.EncodeTLV(e, tlv.AnonymousTag()) })
 	dec, el = openFirst(t, b)

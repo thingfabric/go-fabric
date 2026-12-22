@@ -141,8 +141,8 @@ func uintList(v bridgetest.TLV) []uint64 {
 // holds a subscription over the CASE session that reports an Aggregator
 // change (the subscription manager, Reassemble). The subscription rides
 // CASE because a controller subscribes only to a commissioned peer
-// (matter.js packages/protocol/src/action/client/ClientInteraction.ts:1038-1041
-// at db91886c).
+// (matter.js packages/protocol/src/action/client/ClientInteraction.ts:1039-1042
+// at effbe2151).
 func TestNodeServesPASEReadAndSubscription(t *testing.T) {
 	t.Parallel()
 	n := newNode(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db"))))
@@ -294,7 +294,7 @@ func TestRunStopsWithTheContext(t *testing.T) {
 // (BD-Matter-EndpointID-Persistent); one removed keeps its reservation
 // across the restart and gets its number back, as a closed matter.js
 // endpoint does (packages/node/src/node/server/ServerEndpointInitializer.ts:
-// 67-69 at 862ad75f); one forgotten and added again gets a fresh one, as
+// 67-69 at effbe2151); one forgotten and added again gets a fresh one, as
 // the allocator never reissues a released number
 // (BD-Matter-EndpointNumber-Monotonic).
 //
@@ -527,7 +527,7 @@ func TestConfigValidate(t *testing.T) {
 // TestEmptyNodeLabelIsTheProductName: a node configured without a
 // NodeLabel starts and serves its ProductName as the NodeLabel. Mirrors
 // matter.js packages/node/src/behaviors/basic-information/
-// BasicInformationServer.ts:68 at db91886c — setDefault("nodeLabel",
+// BasicInformationServer.ts:68 at effbe2151 — setDefault("nodeLabel",
 // state.productName).
 func TestEmptyNodeLabelIsTheProductName(t *testing.T) {
 	t.Parallel()
@@ -566,7 +566,7 @@ func TestOTARequestorMounted(t *testing.T) {
 // running node's set keeps its number, however many assemblies run
 // without it, as matter.js keeps every stored number until the store is
 // erased (packages/node/src/storage/server/ServerEndpointStores.ts:33-45
-// load, :109-130 assignNumber at db91886c). It replaces TestMarkComplete:
+// load, :109-130 assignNumber at effbe2151). It replaces TestMarkComplete:
 // v0.13.0 removed Aggregator.MarkComplete and the collection it enabled.
 func TestStoredNumbersSurviveAbsence(t *testing.T) {
 	t.Parallel()
@@ -741,7 +741,7 @@ func TestAggregatorConcurrentAdds(t *testing.T) {
 
 // TestStartFailureLeavesTheNodeStartable: a Start that fails — its UDP
 // port held by another socket — leaves the node startable, as matter.js's
-// Node.start does (packages/node/src/node/Node.ts:113-128 at db91886c:
+// Node.start does (packages/node/src/node/Node.ts:113-128 at effbe2151:
 // the target state back to "offline", the error rethrown): the store New
 // opened stays usable, the Aggregator takes a device, and once the port
 // is free the second Start succeeds; an explicit Stop then makes a later

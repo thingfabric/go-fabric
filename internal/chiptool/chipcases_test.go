@@ -938,7 +938,7 @@ func tail(s string, n int) string {
 // requires, the values connectedhomeip's CI starts its
 // terms-and-conditions app with for the CGEN cases
 // (--tc-min-required-version 1 --tc-required-acknowledgements 1,
-// TC_CGEN_2_5.py's CI arguments at 6170af84). A commissioning of that
+// TC_CGEN_2_5.py's CI arguments at 043d5633). A commissioning of that
 // daemon acknowledges them (tcCommissioningArgs), or CommissioningComplete
 // answers TCAcknowledgementsNotReceived.
 const (
@@ -951,11 +951,11 @@ const (
 // during commissioning, as a TC-aware commissioner sends
 // SetTCAcknowledgements before CommissioningComplete. kind "py" is the
 // Python TH's (--tc-version-to-simulate / --tc-user-response-to-simulate,
-// matter/testing/runner.py:1075-1077 at 6170af84, which TC_CGEN_2_10.py's
+// matter/testing/runner.py:1079-1081 at 043d5633, which TC_CGEN_2_10.py's
 // CI arguments use too), "yaml" chip-tool's pairing
 // (--tc-acknowledgements / --tc-acknowledgements-version,
-// examples/chip-tool/commands/pairing/PairingCommand.h:274-278 at
-// 6170af84). Empty for every other variant.
+// examples/chip-tool/commands/pairing/PairingCommand.h:278-282 at
+// 043d5633). Empty for every other variant.
 func tcCommissioningArgs(kind string) []string {
 	if daemonVariant != variantTC {
 		return nil

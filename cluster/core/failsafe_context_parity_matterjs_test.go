@@ -4,7 +4,7 @@
 package core_test
 
 // A port of matter.js packages/protocol/test/common/FailsafeContextTest.ts at
-// 862ad75f: the fail-safe context's admin subject check when it builds the
+// effbe2151: the fail-safe context's admin subject check when it builds the
 // fabric.
 //
 // matter.js calls FailsafeContext.buildFabric; the Go fabric is built by the

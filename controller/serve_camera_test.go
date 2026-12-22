@@ -42,7 +42,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 	port := &testCameraPort{offered: make(chan wpdef.OfferArgs, 1)}
 	cam := newTestCamera(t, port)
 	// The SDP travels over TCP: a large-message command requires it
-	// (ClientInteraction.ts:1259 at db91886c), and a requestor refuses one
+	// (ClientInteraction.ts:1260 at effbe2151), and a requestor refuses one
 	// on any other session (InvalidTransportType). matterjs-server runs its
 	// controller with TCP (ControllerNode.ts:113-114 at 0bd06f2). Both take
 	// both roles: the controller opens TCP for its ProvideOffer, the camera
@@ -165,7 +165,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 	// answers the controller's operational record, the controller's CASE
 	// responder takes the session, and the Answer arrives on it — chip's
 	// camera-app fallback (OperationalSessionSetup.cpp:119,:138-142 at
-	// 6170af84). The provider keeps its session table across the restart,
+	// 043d5633). The provider keeps its session table across the restart,
 	// as the test holds the device's servers.
 	run(n.Disable)
 	run(dev.Restart)
@@ -213,7 +213,7 @@ func newTestCamera(t *testing.T, port *testCameraPort) *device.Camera {
 				SupportedStreamUsages: &usages, StreamUsagePriorities: &usages, AllocatedVideoStreams: &streams,
 				// The state device.New requires (decision 17), matter.js's
 				// corpus values (StandardDeviceTypeCorpusTest.ts:132-143,
-				// :162, :166 at db91886c).
+				// :162, :166 at effbe2151).
 				MicrophoneCapabilities: &csdef.AudioCapabilitiesStruct{
 					MaxNumberOfChannels: 1, SupportedCodecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus},
 					SupportedSampleRates: []uint32{48000}, SupportedBitDepths: []uint8{16},

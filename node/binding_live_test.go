@@ -46,7 +46,7 @@ import (
 )
 
 // The node ids of TC-BIND-2.1 (Test_TC_BIND_2_1.yaml at the harness pin
-// 6170af84: the DUT is node 1, TH2 node 2, TH3 node 3, TH1 the commissioner
+// 043d5633: the DUT is node 1, TH2 node 2, TH3 node 3, TH1 the commissioner
 // 112233).
 const (
 	bindFabricID   datatype.FabricID = 0x0000_0000_0000_0B1D
@@ -299,7 +299,7 @@ func onOff(srv *onoff.Server) bool {
 	return b
 }
 
-// TestLiveBinding is TC-BIND-2.1 (Test_TC_BIND_2_1.yaml at 6170af84,
+// TestLiveBinding is TC-BIND-2.1 (Test_TC_BIND_2_1.yaml at 043d5633,
 // steps 2-12) in process: three node.Node commissioned into one fabric by
 // the module's commissioner through client.Registry — the DUT with an
 // OnOffLightSwitch (OnOff client declared) and its client stack, TH2 and

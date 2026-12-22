@@ -166,7 +166,7 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 		if power == 0 {
 			// The cluster holds no start value: PowerSetting is the
 			// delegate's (connectedhomeip MicrowaveOvenControlCluster.cpp:109
-			// at 6170af84), and its example delegates start at kMaxPowerNum
+			// at 043d5633), and its example delegates start at kMaxPowerNum
 			// (chef-microwave-oven-control.h:96-98, microwave-oven-device.h:234,
 			// :248) — the start a zero takes here, as a zero CookTime takes
 			// DefaultCookTime (R2-P6-api-1592).

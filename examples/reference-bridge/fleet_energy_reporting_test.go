@@ -17,7 +17,7 @@ type reading struct{ power, voltage, current, imported int64 }
 
 // The nine steps of the two loads: base − randomness + ⌊k × 2 ×
 // randomness / 8⌋ for k = 0…8 (matter.js support/chip-testing/src/cluster/
-// FakeElectricalReadingsHandler.ts:35-53 and :114-115 at db91886c).
+// FakeElectricalReadingsHandler.ts:35-53 and :114-115 at effbe2151).
 var (
 	loadPowerSteps     = [9]int64{980_000, 985_000, 990_000, 995_000, 1_000_000, 1_005_000, 1_010_000, 1_015_000, 1_020_000}
 	loadVoltageSteps   = [9]int64{229_000, 229_250, 229_500, 229_750, 230_000, 230_250, 230_500, 230_750, 231_000}
@@ -67,8 +67,8 @@ func (g *fakeReadingsRig) read(t *testing.T, i int) reading {
 
 // TestEnergyReportingFakeReadings holds the grid meter's fake readings to
 // matter.js's FakeElectricalReadingsHandler (support/chip-testing/src/
-// cluster/FakeElectricalReadingsHandler.ts at db91886c; matter.js's own
-// cases, all-devices-test-instance.test.ts:244-348, are ported as
+// cluster/FakeElectricalReadingsHandler.ts at effbe2151; matter.js's own
+// cases, all-devices-test-instance.test.ts:319-423, are ported as
 // TestFakeElectricalReadingsHandler below): the readings step through the nine values, the step runs on
 // across a stop and a start, the cumulative energy adds each interval's,
 // and the endpoint bits select the endpoint. The values stay inside
@@ -241,7 +241,7 @@ func (m *mountedReadings) exported() int64 {
 
 // TestFakeElectricalReadingsHandler ports matter.js's "AllDevicesTestInstance
 // electrical-sensor" cases (support/chip-testing/test/cert-framework/
-// all-devices-test-instance.test.ts:244-348 at db91886c) by meaning, through
+// all-devices-test-instance.test.ts:319-423 at effbe2151) by meaning, through
 // the daemon's TestEventTrigger dispatch on a started fleet. The daemon's
 // meter declares ImportedEnergy and CumulativeEnergy only (decision 303),
 // so the periodic and the exported measurements matter.js's cases read are

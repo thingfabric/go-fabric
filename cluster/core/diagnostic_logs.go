@@ -33,7 +33,7 @@ import (
 // what matter.js does not model (ADR 0021): the server is a port of
 // connectedhomeip src/app/clusters/diagnostic-logs-server/
 // DiagnosticLogsCluster.cpp and BDXDiagnosticLogsProvider.cpp at the
-// harness pin 6170af84 (DLC and BDLP below), its statuses and limits line
+// harness pin 043d5633 (DLC and BDLP below), its statuses and limits line
 // by line. The log content comes from a [LogCollector] — chip's
 // DiagnosticLogsProviderDelegate — or from a [LogProvider], which hands
 // the whole log over as one byte slice.
@@ -139,7 +139,7 @@ const (
 
 	// MatterDiagnosticLogsInlineCap is the largest LogContent a response
 	// carries: chip's kMaxLogContentSize (src/protocols/bdx/
-	// DiagnosticLogs.h:29-30, 1024), the field's `octstr<= 1024` (Matter
+	// bdx/DiagnosticLogs.h:29-30, 1024), the field's `octstr<= 1024` (Matter
 	// §11.11.7.2).
 	MatterDiagnosticLogsInlineCap = 1024
 

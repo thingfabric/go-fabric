@@ -26,7 +26,7 @@ import (
 
 // Properties are a node's physical properties — matter.js
 // PhysicalDeviceProperties (packages/protocol/src/peer/PhysicalDeviceProperties.ts:32-61
-// at db91886c) as NodePhysicalProperties computes them from the image
+// at effbe2151) as NodePhysicalProperties computes them from the image
 // (packages/node/src/node/NodePhysicalProperties.ts:30-194). A pointer
 // field is nil while unknown.
 type Properties struct {
@@ -53,7 +53,7 @@ type Properties struct {
 
 // Medium is the part of the properties a peer's network profile is
 // selected by (client/peer.NetworkProfiles.ForPeer, NetworkProfile.ts:184-221
-// at db91886c).
+// at effbe2151).
 func (p Properties) Medium() peer.Medium {
 	m := peer.Medium{
 		SupportsThread: p.SupportsThread, SupportsWifi: p.SupportsWifi, SupportsEthernet: p.SupportsEthernet,
@@ -327,7 +327,7 @@ const (
 )
 
 // intervalBounds is PhysicalDeviceProperties.subscriptionIntervalBoundsFor
-// (PhysicalDeviceProperties.ts:64-177 at db91886c): an ICD's floor is 0,
+// (PhysicalDeviceProperties.ts:64-177 at effbe2151): an ICD's floor is 0,
 // announced only when the caller gave one (:107-115); the default floor is
 // 1 s for a Thread node before Matter 1.3 without a Generic Switch, else 0
 // (:116-128); the device ceiling by the node's kind (:130-137); an ICD's
@@ -367,7 +367,7 @@ func intervalBounds(p Properties, reqFloor, reqCeiling *time.Duration, rand func
 		deviceCeiling = ceilingWifi
 	}
 	// Mirrors matter.js packages/protocol/src/peer/PhysicalDeviceProperties.ts:138-140
-	// at db91886c (subscriptionIntervalBoundsFor, isIcdCeiling): an ICD's
+	// at effbe2151 (subscriptionIntervalBoundsFor, isIcdCeiling): an ICD's
 	// IdleModeDuration below the device ceiling would only let it report more
 	// often, so it gets the device ceiling instead.
 	isICDCeiling := p.IntermittentlyConnected && p.IdleModeDuration != nil && *p.IdleModeDuration >= deviceCeiling

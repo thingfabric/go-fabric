@@ -763,7 +763,7 @@ func TestStartAllAppliesOneCommandTogether(t *testing.T) {
 // value and then RemainingTime 0 (matter.js Transitions.start,
 // Transitions.ts:150-172, #reportCommandEnd :215-221 at effbe2151; the
 // rule connectedhomeip implements as well, LevelControlCluster.cpp:351,
-// :731-735 at 6170af84).
+// :731-735 at 043d5633).
 func TestReplaceWithoutAGradualTransitionEndsAsACancel(t *testing.T) {
 	for name, next := range map[string]transition.Transition{
 		"immediate":         {Name: "level", Target: 50},

@@ -2,9 +2,9 @@
 // Copyright (C) 2026 The go-fabric Authors.
 
 // The camera's signals to the requestor, after connectedhomeip's
-// webrtc-provider-manager.cpp at 6170af84 (SendOfferCommand :1093,
-// SendAnswerCommand :1189, SendICECandidatesCommand :1221, SendEndCommand
-// :1301): each an Invoke on the session's peer node and fabric at its
+// webrtc-provider-manager.cpp at 043d5633 (SendOfferCommand :1208,
+// SendAnswerCommand :1322, SendICECandidatesCommand :1354, SendEndCommand
+// :1434): each an Invoke on the session's peer node and fabric at its
 // PeerEndpointId. chip has no test of the manager; the cases are the
 // route's own.
 package camera_test

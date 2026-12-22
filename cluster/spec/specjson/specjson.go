@@ -26,7 +26,7 @@
 // DecodeJSON with NameBased), so a host that speaks JSON to its clients
 // meets one form on every surface. It follows matter.js's value objects:
 // a nullable null decodes as null (packages/types/src/tlv/TlvNullable.ts:83
-// at db91886c), an optional member absent on the wire is not set and one
+// at effbe2151), an optional member absent on the wire is not set and one
 // left undefined is not written (TlvObject.ts:208-239, :129-133), and
 // JSON.stringify drops a member that is not set.
 //

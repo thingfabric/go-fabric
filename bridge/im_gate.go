@@ -31,11 +31,11 @@ const (
 // without a reply.
 //
 // Mirrors matter.js packages/protocol/src/interaction/
-// InteractionMessenger.ts:355-359, :384-388, :402-406 at db91886c —
+// InteractionMessenger.ts:368-372, :397-401, :415-419 at effbe2151 —
 // ReadRequest / SubscribeRequest / TimedRequest each throw a
 // StatusResponseError(InvalidAction, "<op> is not supported in
 // group sessions"), and the status is sent only
-// `if (!isGroupSession)` (:459-461). Without this guard, a malicious
+// `if (!isGroupSession)` (:472-474). Without this guard, a malicious
 // group sender could enumerate the bridge's attribute tree via a
 // single multicast Read.
 //

@@ -35,13 +35,13 @@ import (
 // secure session keeps; opening one more closes the least recently active
 // one. Mirrors matter.js packages/protocol/src/protocol/ExchangeManager.ts:62
 // (MAXIMUM_CONCURRENT_OUTGOING_EXCHANGES_PER_SESSION = 30) and the
-// eviction of :560-575, :587-605 at db91886c; the unsecured session is
+// eviction of :560-575, :587-605 at effbe2151; the unsecured session is
 // exempt (:588-591).
 const MaxConcurrentExchangesPerSession = 30
 
 // initiatedExchangeFlag sets an initiated exchange's table index apart
 // from a received exchange with the same id — matter.js
-// ExchangeManager.ts:171 (`exchangeId | 0x10000`) and :399 at db91886c.
+// ExchangeManager.ts:171 (`exchangeId | 0x10000`) and :399 at effbe2151.
 const initiatedExchangeFlag uint32 = 0x10000
 
 // sessionIDUpperBound is the largest local session id; ids cycle through
@@ -108,11 +108,11 @@ type Config struct {
 	// sender-side axis every exchange's backoff takes the larger of it and
 	// the peer's margin for — matter.js SessionManager.localAdditionalMrpDelay,
 	// set from the node's own network profile ("fast" by default, so 0;
-	// ServerNetworkRuntime.ts:409-410, NetworkServer.ts:248 at db91886c).
+	// ServerNetworkRuntime.ts:409-410, NetworkServer.ts:248 at effbe2151).
 	LocalAdditionalMrpDelay time.Duration
 	// LocalFixedMrpBackoff is the flat pad added after every exchange's
 	// backoff, not amplified by it — matter.js
-	// SessionManager.localFixedMrpBackoff (SessionManager.ts:238-242), an
+	// SessionManager.localFixedMrpBackoff (SessionManager.ts:276-280), an
 	// ICD sender's fast-polling grace; 0 for a controller.
 	LocalFixedMrpBackoff time.Duration
 	// Tracer receives the spans of the client stack the manager carries
@@ -177,7 +177,7 @@ type Manager struct {
 	// next one's registration position ([Session].position). Written
 	// under mu with the session table, read without it by an exchange
 	// taking its peer-loss cutoff. Mirrors matter.js
-	// SessionManager.ts:1256-1299 at db91886c (RegisteredSessions: #count
+	// SessionManager.ts:1256-1299 at effbe2151 (RegisteredSessions: #count
 	// declared at :1259, positionOf, isRegisteredBefore).
 	registrations atomic.Uint64
 	// inboundOrder is the inbound unsecured sessions, oldest first
@@ -188,7 +188,7 @@ type Manager struct {
 	ackWaits     []ackWait
 	// exchanges is the open exchanges by session and index: two peers
 	// may use the same exchange id at once (matter.js
-	// ExchangeManager.ts:102 at db91886c, a map per session).
+	// ExchangeManager.ts:102 at effbe2151, a map per session).
 	exchanges map[exchangeKey]*Exchange
 	// channels and channelRoutes are the attached channels by the route
 	// that names them and back; lastChannel is the connection id the last
@@ -290,7 +290,7 @@ func (m *Manager) LocalParameters() sessionparams.Parameters { return m.local }
 // x acknowledges any message, and not returned by [Exchange.Next], which
 // waits for the message after it. It is matter.js
 // ProtocolHandler.onNewExchange (packages/protocol/src/protocol/ProtocolHandler.ts:22-23
-// at db91886c). It runs on a goroutine of its own, one per exchange, so
+// at effbe2151). It runs on a goroutine of its own, one per exchange, so
 // the receive path never waits for it; the exchange is closed when it
 // returns, if the handler did not close it.
 type ProtocolHandler func(x *Exchange, first *Message)
@@ -306,12 +306,12 @@ type ProtocolHandler func(x *Exchange, first *Message)
 //   - on an unsecured session h receives a Sigma1 — matter.js
 //     SecureChannelProtocol.ts:146-148 hands it to the CaseServer — and a
 //     PBKDFParamRequest is refused with InvalidParam, the controller having
-//     no PASE server (:129-137).
+//     no PASE server (:121-129).
 //
 // Every other protocol's handler runs for the exchanges opened on a
 // secure session only, as matter.js's InteractionServer and
 // ClientSubscriptionHandler require (requiresSecureSession,
-// ExchangeManager.ts:393-405). A message no handler takes is acknowledged
+// ExchangeManager.ts:442-454). A message no handler takes is acknowledged
 // when it asks for it and dropped (:441-473).
 func (m *Manager) SetProtocolHandler(protocol uint16, h ProtocolHandler) {
 	m.mu.Lock()
@@ -361,7 +361,7 @@ func (m *Manager) handler(protocol uint16) ProtocolHandler {
 // session draws a random ephemeral node id, sends with the global
 // unencrypted counter and counts the peer as idle until it answers —
 // matter.js SessionManager.ts:515-555 (createUnsecuredSession) and
-// UnsecuredSession.ts:26-40 at db91886c. The peer's intervals are clamped to
+// UnsecuredSession.ts:26-40 at effbe2151. The peer's intervals are clamped to
 // [sessionparams.MaxUnauthenticatedInterval]: nothing has authenticated
 // them (review II, owner decision 45).
 func (m *Manager) NewUnsecuredSession(r route.Route, peer *sessionparams.Parameters) (*Session, error) {
@@ -482,13 +482,13 @@ type SecureSessionConfig struct {
 	// CaseAuthenticatedTags are the peer's CATs from its NOC (CASE only):
 	// the subject CATs of the requests the peer sends over this session,
 	// on both sides of the handshake (matter.js NodeSession
-	// caseAuthenticatedTags; CaseClient.ts:355 at db91886c).
+	// caseAuthenticatedTags; CaseClient.ts:355 at effbe2151).
 	CaseAuthenticatedTags []uint32
 	// AttestationChallenge is the third 16 bytes of the session keys.
 	AttestationChallenge []byte
 	// SuppressPeerLoss keeps the session open when an exchange fails
 	// instead of reporting the peer lost — matter.js NodeSession
-	// suppressPeerLoss (NodeSession.ts:316-318), set for the PASE session
+	// suppressPeerLoss (NodeSession.ts:417-419), set for the PASE session
 	// of a commissioning.
 	SuppressPeerLoss bool
 	// Resumed marks a session from Sigma2_Resume.
@@ -500,7 +500,7 @@ type SecureSessionConfig struct {
 	AuthMode datatype.AuthMode
 	// FabricIndex is our fabric index of a CASE session, 0 for PASE: with
 	// the channel's peer node id it is the session's peer address
-	// (NodeSession.ts:408-413), the key of [Manager.HandlePeerLoss].
+	// (NodeSession.ts:509-514), the key of [Manager.HandlePeerLoss].
 	FabricIndex datatype.FabricIndex
 	// Responder marks a CASE session the peer established with us (we
 	// were the responder). Such sessions are capped per peer: registering
@@ -542,13 +542,13 @@ const maxHeldWhileEstablishing = 16
 //     [Session.completeEstablishment]: its messages are processed, and
 //     [Manager.SessionsFor] — routing, peer loss and close — sees it; only
 //     the per-peer cap neither counts nor evicts it until it is
-//     established. Mirrors matter.js NodeSession.ts:209-251 at db91886c
+//     established. Mirrors matter.js NodeSession.ts:209-251 at effbe2151
 //     (isEstablishing, its state table, completeEstablishment) and
 //     SessionManager.ts:1266-1284 (RegisteredSessions.add: an establishing
 //     session joins the established view only once established).
 //
 // Each registered session takes the next registration position, which
-// peer loss compares (SessionManager.ts:1271 at db91886c).
+// peer loss compares (SessionManager.ts:1271 at effbe2151).
 func (m *Manager) newSecureSession(cfg SecureSessionConfig, establishing bool) (*Session, error) {
 	if cfg.ID == datatype.UnsecuredSessionID {
 		return nil, errors.New("exchange: secure session id 0")
@@ -622,7 +622,7 @@ func (m *Manager) newSecureSession(cfg SecureSessionConfig, establishing bool) (
 
 // sessionEstablished runs what an established session sets off: the
 // per-peer cap for a responder session that was establishing until now.
-// Mirrors matter.js SessionManager.ts:757-769 at db91886c
+// Mirrors matter.js SessionManager.ts:757-769 at effbe2151
 // (#sessionEstablished, the eviction half; supersession is not modelled
 // here). A session that left the table meanwhile is not checked.
 func (m *Manager) sessionEstablished(s *Session) {
@@ -643,7 +643,7 @@ func (m *Manager) evict(victims []*Session) {
 			slog.Uint64("node_id", uint64(v.secure.PeerNodeID())), slog.Int("max", maxSessionsPerPeer))
 		// Closed without a CloseSession: the graceful path would wait on a
 		// peer the eviction typically cannot reach (SessionManager.ts:806-808
-		// at db91886c).
+		// at effbe2151).
 		v.Close()
 	}
 }
@@ -655,7 +655,7 @@ func (m *Manager) evict(victims []*Session) {
 // does a closing added prompt a check; added itself is never chosen, so a
 // burst of new sessions cannot evict the one that prompted the check; a
 // session already closing still counts but is not chosen again. Mirrors
-// matter.js SessionManager.ts:779-808 at db91886c (#evictExcessSessionsFor
+// matter.js SessionManager.ts:779-808 at effbe2151 (#evictExcessSessionsFor
 // over #establishedSessions) and :600-608 (#leastRecentlyUsedSession on
 // the session's timestamp, the time of its last traffic).
 func (m *Manager) excessPeerSessionsLocked(added *Session) []*Session {
@@ -724,7 +724,7 @@ func (m *Manager) forgetUnsecuredLocked(s *Session) {
 }
 
 // CloseSession ends a session: a secure session whose peer is not lost
-// (NodeSession.ts:490-496 at db91886c) first sends CloseSession
+// (NodeSession.ts:490-496 at effbe2151) first sends CloseSession
 // on a fresh exchange — a StatusReport (Success, CloseSession) without an
 // acknowledgement request — then is dropped. Mirrors matter.js
 // ExchangeManager.ts:781-791 (#sendCloseSession) and
@@ -738,10 +738,10 @@ func (m *Manager) forgetUnsecuredLocked(s *Session) {
 // counted for the per-peer cap, not handed over, its record not saved.
 // The mark is taken under s.mu, the lock that completion checks and flips
 // under. Mirrors matter.js packages/protocol/src/session/Session.ts:311
-// before :319 at db91886c (initiateClose: closing, then the close). Only
+// before :319 at effbe2151 (initiateClose: closing, then the close). Only
 // the close emits the graceful close that sends CloseSession
-// (NodeSession.ts:490-492 at db91886c). From :311 on the establishment
-// is declined (NodeSession.ts:245-247 at db91886c). [Manager.Initiate]
+// (NodeSession.ts:490-492 at effbe2151). From :311 on the establishment
+// is declined (NodeSession.ts:245-247 at effbe2151). [Manager.Initiate]
 // refuses a closed or lost session but not a closing one, so the
 // CloseSession's own exchange still opens; a lost session gets no
 // CloseSession at all.
@@ -859,7 +859,7 @@ type exchangeKey struct {
 // ExchangeManager.ts:169-180 (initiateExchangeForSession): the exchange id
 // is the next value of a counter that starts at random and wraps at
 // 0xFFFF (:803-817), skipping an id an open exchange this node started on
-// s still holds (#freeExchangeIdFor, :188-198 at db91886c), and the
+// s still holds (#freeExchangeIdFor, :188-198 at effbe2151), and the
 // exchange is indexed apart from received ones.
 //
 // A session closed, released or lost to its peer takes no new exchange:
@@ -916,7 +916,7 @@ func (m *Manager) removeExchange(x *Exchange) {
 
 // cleanupSessionExchanges closes the least recently active exchange of s
 // once it has more than [MaxConcurrentExchangesPerSession] open ones —
-// matter.js ExchangeManager.ts:587-605 at db91886c.
+// matter.js ExchangeManager.ts:587-605 at effbe2151.
 func (m *Manager) cleanupSessionExchanges(s *Session) {
 	if s.secure == nil {
 		return
@@ -945,7 +945,7 @@ func (m *Manager) cleanupSessionExchanges(s *Session) {
 // HandleMessage processes one message received on the route src — the
 // UDP route of a datagram, the route of an attached channel
 // ([Manager.HandleChannelMessage]), the BLE route of a BTP manager.
-// Mirrors matter.js ExchangeManager.ts:282-533 at db91886c for unicast messages: a
+// Mirrors matter.js ExchangeManager.ts:282-533 at effbe2151 for unicast messages: a
 // message for an unknown session is dropped, the counter goes through
 // the session's reception window (a duplicate still reaches its
 // exchange, which acknowledges it), every decoded message marks the peer
@@ -973,7 +973,7 @@ func (m *Manager) HandleMessage(buf []byte, src route.Route) {
 	// exchange admission run without an await between them, so the
 	// message lands on the session before its release or finds no
 	// session and creates one (ExchangeManager.ts:307-327 and :472-483 at
-	// db91886c); Go's handlers run on goroutines of their own, and the
+	// effbe2151); Go's handlers run on goroutines of their own, and the
 	// release can come in between. Once only: the new session is looked
 	// up after the release took the old one out of the table.
 	m.log.Debug("matter.controller.unsecured_session_released", slog.Uint64("node_id", hdr.SourceNodeID))
@@ -984,7 +984,7 @@ func (m *Manager) HandleMessage(buf []byte, src route.Route) {
 // reports true when the message is to be received again because it found
 // an inbound unsecured session released before an exchange took it — only
 // a message that names no destination node id, an initiating one
-// (ExchangeManager.ts:313-327 at db91886c: a response without its session
+// (ExchangeManager.ts:313-327 at effbe2151: a response without its session
 // is dropped).
 func (m *Manager) receive(hdr *message.Header, body []byte, src route.Route) (again bool) {
 	s, duplicate, inbound, ok := m.openSession(hdr, &body, src)
@@ -994,7 +994,7 @@ func (m *Manager) receive(hdr *message.Header, body []byte, src route.Route) (ag
 	if inbound {
 		// An unsecured session created for this message does not outlive
 		// it unless a handler took an exchange on it (ExchangeManager.ts:244-256
-		// at db91886c).
+		// at effbe2151).
 		defer m.releaseInbound(s)
 	}
 	counter := hdr.MessageCounter
@@ -1042,7 +1042,7 @@ func (m *Manager) openSession(hdr *message.Header, body *[]byte, src route.Route
 	if hdr.SessionID == datatype.UnsecuredSessionID {
 		// A response names our ephemeral node id as destination; a
 		// request names the peer's as source (ExchangeManager.ts:305-311
-		// at db91886c).
+		// at effbe2151).
 		var initiator datatype.NodeID
 		hasDest := hdr.DestSize == message.DestNodeID
 		switch {
@@ -1060,7 +1060,7 @@ func (m *Manager) openSession(hdr *message.Header, body *[]byte, src route.Route
 		if s == nil {
 			if hasDest {
 				// A late response to a session that no longer exists
-				// (ExchangeManager.ts:313-323 at db91886c).
+				// (ExchangeManager.ts:313-323 at effbe2151).
 				m.log.Debug("matter.controller.drop", slog.String("reason", "unsecured response for unknown session"))
 				return nil, false, false, false
 			}
@@ -1092,7 +1092,7 @@ func (m *Manager) openSession(hdr *message.Header, body *[]byte, src route.Route
 
 // newInboundSession creates the unsecured session of a peer's initiating
 // message, keyed by the peer's source node id — matter.js
-// ExchangeManager.ts:307-311, :324-327 at db91886c
+// ExchangeManager.ts:307-311, :324-327 at effbe2151
 // (createUnsecuredSession with the initiator's node id). A request without a source node id is dropped: the session
 // could not be told apart from another peer's.
 func (m *Manager) newInboundSession(hdr *message.Header, src route.Route) *Session {
@@ -1157,12 +1157,12 @@ func (m *Manager) newInboundSession(hdr *message.Header, src route.Route) *Sessi
 // side's policy). Of the references, connectedhomeip bounds the sessions:
 // a pool of 4 unauthenticated sessions
 // (CHIP_CONFIG_UNAUTHENTICATED_CONNECTION_POOL_SIZE,
-// src/lib/core/CHIPConfig.h:768-777 at 6170af84) whose least recently
+// src/lib/core/CHIPConfig.h:768-777 at 043d5633) whose least recently
 // used entry makes room for a new one where its pools are static
 // (src/transport/UnauthenticatedSessionTable.h:341-355); matter.js ends
 // the unsecured session of an inbound message that no protocol handler
 // adopts (packages/protocol/src/protocol/ExchangeManager.ts:243-255 at
-// db91886c). Each bound evicts the oldest entry and never touches a
+// effbe2151). Each bound evicts the oldest entry and never touches a
 // secure session or an unsecured session this node opened.
 const (
 	// maxInboundUnsecuredSessions is how many inbound unsecured sessions
@@ -1251,11 +1251,11 @@ func (m *Manager) holdAckWait(x *Exchange, p *pending) (release func()) {
 // and the session stays, or finds no session, or found it before the
 // release and is received again on a new one ([Manager.receive]). Mirrors
 // matter.js packages/protocol/src/protocol/ExchangeManager.ts:249-254 at
-// db91886c (#onMessage: the test, detachChannel, initiateClose, with no
+// effbe2151 (#onMessage: the test, detachChannel, initiateClose, with no
 // await before the table entry is gone; UnsecuredSession.ts:94-97
 // detachChannel deletes the entry first). matter.js releases only from the
 // message that created the session, or from the PASE/CASE handler that
-// adopted it (PaseServer.ts:112-113, CaseServer.ts:99-100 at db91886c);
+// adopted it (PaseServer.ts:114-115, CaseServer.ts:99-100 at effbe2151);
 // Go after every handler on an inbound session too, since a handler runs on
 // a goroutine of its own.
 func (m *Manager) releaseInbound(s *Session) {
@@ -1274,7 +1274,7 @@ func (m *Manager) releaseInbound(s *Session) {
 }
 
 // route hands msg to the exchange it belongs to — its index sets the
-// exchanges we initiated apart (ExchangeManager.ts:397-400 at db91886c) —
+// exchanges we initiated apart (ExchangeManager.ts:397-400 at effbe2151) —
 // or treats it as unsolicited. released reports that msg would open an
 // exchange on an inbound unsecured session released meanwhile
 // ([Manager.releaseInbound]) and was not taken.
@@ -1291,7 +1291,7 @@ func (m *Manager) route(s *Session, msg *Message, duplicate bool, src route.Rout
 	m.mu.Unlock()
 	if x != nil {
 		if x.considerClosed() && !msg.isStandaloneAck() {
-			// ExchangeManager.ts:416-427 at db91886c: acknowledge, then close.
+			// ExchangeManager.ts:416-427 at effbe2151: acknowledge, then close.
 			x.sendStandaloneAckFor(msg)
 			x.Close()
 			return false
@@ -1300,7 +1300,7 @@ func (m *Manager) route(s *Session, msg *Message, duplicate bool, src route.Rout
 		return false
 	}
 	// A new exchange on a closing session is declined
-	// (ExchangeManager.ts:435-438 at db91886c) — but for an inbound
+	// (ExchangeManager.ts:435-438 at effbe2151) — but for an inbound
 	// unsecured session released since the lookup: matter.js takes that
 	// one out of its table before it closes, so the message would have
 	// found none (ExchangeManager.ts:249-254, UnsecuredSession.ts:94-97).
@@ -1396,7 +1396,7 @@ func (m *Manager) handlerFor(s *Session, msg *Message) ProtocolHandler {
 
 // dispatch opens the exchange msg starts, lets it take msg — owing the
 // acknowledgement — and runs h on a goroutine of its own
-// (ExchangeManager.ts:472-486 at db91886c: fromInitialMessage,
+// (ExchangeManager.ts:472-486 at effbe2151: fromInitialMessage,
 // #addExchange, onMessageReceived, then onNewExchange). Once h returns the
 // exchange is closed, and an inbound unsecured session no exchange holds
 // any longer is released ([Manager.releaseInbound], :244-256). The handler
@@ -1418,7 +1418,7 @@ func (m *Manager) dispatch(s *Session, msg *Message, h ProtocolHandler) (release
 		// with its exchange no longer runs: its place goes to this
 		// Sigma1, as connectedhomeip counts only a handshake in progress
 		// as busy (src/protocols/secure_channel/CASEServer.cpp:85 at
-		// 6170af84, a finished one is back in kInitialized). chip's
+		// 043d5633, a finished one is back in kInitialized). chip's
 		// watchdog (:92-93) has no counterpart here: the module runs no
 		// background work helper a handshake could be stuck on.
 		if running = s.heldHandshake(); running != nil && running.ended() && s.releaseHandshakeOf(running) {
@@ -1452,16 +1452,16 @@ func (m *Manager) dispatch(s *Session, msg *Message, h ProtocolHandler) (release
 
 // busyDefaultWait is the minimum wait time of a Busy answer while the
 // running handshake has not sent its Sigma2 — connectedhomeip's
-// (src/protocols/secure_channel/CASEServer.cpp:116-120 at 6170af84).
+// (src/protocols/secure_channel/CASEServer.cpp:116-120 at 043d5633).
 const busyDefaultWait = 5000 * time.Millisecond
 
 // busyWait is the minimum wait time a Sigma1 refused for running is told:
 // while running has sent its Sigma2 and waits for Sigma3, the time it
 // waits; else [busyDefaultWait]. Sent as 16-bit milliseconds, a wait at or
 // above the maximum as the maximum. Mirrors connectedhomeip
-// src/protocols/secure_channel/CASEServer.cpp:99-121 at 6170af84, where the
+// src/protocols/secure_channel/CASEServer.cpp:99-121 at 043d5633, where the
 // wait in kSentSigma2 is the responder's Sigma2 response timeout
-// (CASESession.cpp:2645-2649) and the cast to Milliseconds16 is clamped
+// (CASESession.cpp:2779-2783) and the cast to Milliseconds16 is clamped
 // (:105-114).
 func busyWait(running *Exchange) uint16 {
 	wait := busyDefaultWait
@@ -1484,9 +1484,9 @@ func busyWait(running *Exchange) uint16 {
 // handshake bound does not count; the running handshake continues.
 // connectedhomeip answers a Sigma1 that meets a running handshake so
 // (src/protocols/secure_channel/CASEServer.cpp:85-122,
-// StatusReport.cpp:112-130 at 6170af84); matter.js's CASE server has no
+// StatusReport.cpp:112-130 at 043d5633); matter.js's CASE server has no
 // such bound (packages/protocol/src/session/case/CaseServer.ts:62-65 at
-// db91886c). The report waits for its acknowledgement in one of the
+// effbe2151). The report waits for its acknowledgement in one of the
 // [inboundUnsecuredAckWaitLimit] places, so sixteen refused Sigma1 end the
 // wait of an earlier message on an inbound unsecured session — which then
 // loses only its retransmissions (review II, R2-P6-par-2902). released
@@ -1532,7 +1532,7 @@ func (m *Manager) sendBusy(x *Exchange, _ *Message) {
 
 // refusePASE answers a PBKDFParamRequest with a StatusReport
 // InvalidParam: the controller runs no PASE server. Mirrors matter.js
-// SecureChannelProtocol.ts:129-137 (SecureChannelMessenger.sendError,
+// SecureChannelProtocol.ts:121-129 (SecureChannelMessenger.sendError,
 // :170-172, a reliable StatusReport with general code Failure), then the
 // exchange closes.
 func (m *Manager) refusePASE(x *Exchange, _ *Message) {
@@ -1615,7 +1615,7 @@ func (m *Manager) seal(s *Session, proto message.ProtocolHeader, payload []byte,
 // session closes ([Session.closeIfDeferred]). Mirrors matter.js
 // packages/protocol/src/session/NodeSession.ts:469-483
 // (#scheduleRolloverClose → initiateClose) with :438-447 and :455-462 at
-// db91886c: the close is deferred while exchanges are active, and no
+// effbe2151: the close is deferred while exchanges are active, and no
 // timer bounds the wait — an exchange ends by its own MRP retransmission
 // limit, its receive timeout or its caller's context. The device side is
 // bridge/reply.go endSessionAtRollover.
@@ -1646,7 +1646,7 @@ func (m *Manager) reportPeerLost(s *Session, cause error) {
 }
 
 // exchangePeerLost is the peer loss an exchange observed. Mirrors matter.js
-// ExchangeManager.ts:622-657 at db91886c (#messageExchangeContextFor,
+// ExchangeManager.ts:622-657 at effbe2151 (#messageExchangeContextFor,
 // peerLost): ignored off a secure session; a session without a peer
 // address (PASE, or no node id) alone is lost, sparing the exchange;
 // otherwise every session of the peer registered before the exchange was
@@ -1668,7 +1668,7 @@ func (m *Manager) exchangePeerLost(x *Exchange, cause error) {
 // the peer's operational node id — matter.js PeerAddress
 // (packages/protocol/src/peer/PeerAddress.ts), the key of
 // SessionManager.findResumptionRecordByAddress (SessionManager.ts:980-986,
-// called at CaseClient.ts:128, at db91886c). The handshake and peer
+// called at CaseClient.ts:128, at effbe2151). The handshake and peer
 // packages use this type.
 type PeerAddress struct {
 	FabricIndex datatype.FabricIndex
@@ -1677,7 +1677,7 @@ type PeerAddress struct {
 
 // SessionsFor returns the open secure sessions with peer, in the order
 // they registered — matter.js SessionManager.sessionsFor over the
-// registered sessions (SessionManager.ts:702-705 at db91886c). A CASE
+// registered sessions (SessionManager.ts:702-705 at effbe2151). A CASE
 // responder session still establishing is one of them, as in matter.js;
 // a CASE initiator session still establishing is not
 // (BD-Matter-CASEClient-SessionBeforeSigma3, [Manager.newSecureSession]).
@@ -1703,7 +1703,7 @@ func (m *Manager) SessionsFor(peer PeerAddress) []*Session {
 // times. A nil keep, or a session that never registered with m, keeps
 // none: every session registered at the call is given up. A session that
 // registers while the call runs is kept. Mirrors matter.js
-// SessionManager.ts:722-735 at db91886c (handlePeerShutdown: registeredBefore
+// SessionManager.ts:722-735 at effbe2151 (handlePeerShutdown: registeredBefore
 // = keep's registration position, else the registration count now),
 // :742-748 (handlePeerLoss: the count now by default) and :812-838
 // (#handlePeerLoss: a session not registered before the cutoff is kept).
@@ -1721,7 +1721,7 @@ func (m *Manager) HandlePeerLossBefore(peer PeerAddress, cause error, keep *Sess
 // [Manager.HandlePeerLossBefore] keeps when it is given session. For a
 // session that never registered with m the result is empty. Mirrors
 // matter.js packages/protocol/src/session/SessionManager.ts:412-424 at
-// db91886c (sessionsRegisteredSince: positionOf, else []; sessionsFor
+// effbe2151 (sessionsRegisteredSince: positionOf, else []; sessionsFor
 // filtered by isRegisteredBefore).
 func (m *Manager) SessionsRegisteredSince(session *Session) []*Session {
 	if session == nil || session.m != m || session.secure == nil {
@@ -1751,7 +1751,7 @@ func (m *Manager) handlePeerLoss(peer PeerAddress, cause error, registeredBefore
 
 // accept registers the exchange the peer opened with msg — matter.js
 // MessageExchange.fromInitialMessage and #addExchange
-// (ExchangeManager.ts:472-483, :560-575 at db91886c). A Sigma1 on an inbound
+// (ExchangeManager.ts:472-483, :560-575 at effbe2151). A Sigma1 on an inbound
 // unsecured session that holds [maxInboundUnsecuredHandshakes] handshakes
 // already registers none and returns nil, as does a closed session
 // (R2-P6-conc-1809): the exchange enters the table first and the session
@@ -1784,7 +1784,7 @@ func (m *Manager) acceptAs(s *Session, msg *Message, countHandshake bool) *Excha
 // handleSecureChannel is the Secure Channel handler of a controller for an
 // exchange the peer opened on a secure session. Mirrors matter.js
 // packages/protocol/src/securechannel/SecureChannelProtocol.ts:30-88
-// (StatusReportOnlySecureChannelProtocol) at db91886c: an initial
+// (StatusReportOnlySecureChannelProtocol) at effbe2151: an initial
 // StatusReport Success / CloseSession means the peer closed the session —
 // NodeSession.handlePeerClose (NodeSession.ts:406-410), the session lost
 // with a [PeerInitiatedCloseError] — and the exchange that carried it

@@ -25,11 +25,11 @@ import (
 // and NOCSRElements, Matter Core §11.18.4.1 — matter.js
 // OPERATIONAL_CREDENTIALS_RESP_MAX
 // (packages/protocol/src/common/OperationalCredentialsTypes.ts:17-22 at
-// db91886c).
+// effbe2151).
 const respMax = 900
 
 // cdFormatVersion is CD_FORMAT_VERSION, Matter Core §6.3.1
-// (DeviceAttestationValidator.ts:29-30 at db91886c).
+// (DeviceAttestationValidator.ts:29-30 at effbe2151).
 const cdFormatVersion = 1
 
 // Context is what [Validate] works with — matter.js
@@ -51,7 +51,7 @@ type Context struct {
 }
 
 // Data is the device's attestation data — matter.js DeviceAttestationData
-// (DeviceAttestationValidator.ts:233-244 at db91886c).
+// (DeviceAttestationValidator.ts:233-244 at effbe2151).
 type Data struct {
 	// DAC and PAI are the X.509 DER certificates of CertificateChainRequest.
 	DAC, PAI []byte
@@ -61,7 +61,7 @@ type Data struct {
 	Nonce []byte
 	// VendorID and ProductID are the node's BasicInformation values, nil
 	// when the device did not report them (DeviceAttestationValidator.ts:
-	// 239-243 at db91886c). An unreported value never matches the
+	// 239-243 at effbe2151). An unreported value never matches the
 	// Certification Declaration: it is the error finding
 	// [CertificationDeclarationFieldMismatch].
 	VendorID  *datatype.VendorID
@@ -96,7 +96,7 @@ var ErrNoTrustStore = errors.New("attestation: no trust store (Unchecked checks 
 
 // Validate validates the device's attestation. Mirrors matter.js
 // packages/protocol/src/certificate/DeviceAttestationValidator.ts:283-293
-// at db91886c (validate): validateCollecting runs the checks, and a hard
+// at effbe2151 (validate): validateCollecting runs the checks, and a hard
 // failure — an [*Error] — carries the findings collected before it in
 // [Error].PrecedingFindings. [ErrNoTrustStore] is a Context without a
 // Store. Any other error is the trust store's (a
@@ -123,12 +123,12 @@ func Validate(ctx context.Context, vc Context, data Data) (Result, error) {
 }
 
 // validateCollecting is matter.js validateCollecting
-// (DeviceAttestationValidator.ts:295-694 at db91886c), check for check and
+// (DeviceAttestationValidator.ts:295-694 at effbe2151), check for check and
 // in its order; each step cites the DAV lines it ports. findings collects
 // the non-fatal findings, also those raised before a hard failure.
 func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]Finding) (Result, error) {
 	// Step 1: parse the PAI, then the DAC, as the CHIP SDK checks the PAI
-	// format first (DeviceAttestationValidator.ts:302-304 at db91886c).
+	// format first (DeviceAttestationValidator.ts:302-304 at effbe2151).
 	pai, err := parsePeerCertificate(kindPAI, data.PAI)
 	if err != nil {
 		return Result{}, err
@@ -138,7 +138,7 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 		return Result{}, err
 	}
 	// parseAttCert admits only an EC P-256 DAC key (the Dac constructor,
-	// kinds/AttestationCertificates.ts:235-247 at db91886c).
+	// kinds/AttestationCertificates.ts:235-247 at effbe2151).
 	dacPublicKey, err := P256Key(dac.x509)
 	if err != nil {
 		return Result{}, err
@@ -152,7 +152,7 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 	}
 
 	// AttestationElements no longer than RESP_MAX, before they are decoded
-	// (DeviceAttestationValidator.ts:316-321 at db91886c).
+	// (DeviceAttestationValidator.ts:316-321 at effbe2151).
 	if len(data.Elements) > respMax {
 		return Result{}, fail(AttestationElementsTooLong, fmt.Sprintf("Device returned attestation elements of %d bytes, more than RESP_MAX of %d", len(data.Elements), respMax))
 	}
@@ -193,7 +193,7 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 	var paa *attCert
 	testPAA := false
 	if store == nil {
-		// DAV:359-366 at db91886c.
+		// DAV:359-366 at effbe2151.
 		*findings = append(*findings, Finding{
 			Level: LevelWarning, Check: DclServiceUnavailable,
 			Message: "DclCertificateService not available; skipping PAA trust store, chain, and revocation checks. " +
@@ -209,7 +209,7 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 
 	// Step 8: the Certification Declaration parses, a broken encoding rule
 	// apart from a CD that cannot be decoded (DeviceAttestationValidator.ts
-	// :153-173, :457 at db91886c).
+	// :153-173, :457 at effbe2151).
 	cd, err := parseDeclaration(elements.declaration)
 	if err != nil {
 		var fe *cdFormatError
@@ -244,7 +244,7 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 	}
 
 	// Step 9: the CD's fields (DeviceAttestationValidator.ts:535-683 at
-	// db91886c).
+	// effbe2151).
 	if err := checkDeclaration(cd.content, signer.IsTestSigner, data, dac, pai, paa, findings); err != nil {
 		return Result{}, err
 	}
@@ -337,7 +337,7 @@ func checkChain(ctx context.Context, store PAAStore, dac, pai *attCert, findings
 		return nil, false, &Error{Check: CertificateUnparseable, Message: "Device returned a PAI whose public key cannot be read: " + err.Error(), Err: err}
 	}
 	// mayIssue (DAV:423-429; kinds/CertificateSignature.ts:46-54 at
-	// db91886c): a PAI key no stronger than its PAA's.
+	// effbe2151): a PAI key no stronger than its PAA's.
 	if !MayIssue(paaAlgorithm, paiAlgorithm) {
 		return nil, false, fail(CertificateChainInvalid, fmt.Sprintf("PAI key algorithm %s is stronger than the %s of its PAA", paiAlgorithm, paaAlgorithm))
 	}
@@ -394,13 +394,13 @@ func checkChain(ctx context.Context, store PAAStore, dac, pai *attCert, findings
 }
 
 // checkDeclaration is Step 9, the CD's fields (DeviceAttestationValidator.ts
-// :535-683 at db91886c).
+// :535-683 at effbe2151).
 func checkDeclaration(cd cdContent, testSigner bool, data Data, dac, pai, paa *attCert, findings *[]Finding) error {
 	// format_version is 1 (Matter Core §6.3.1); a reserved
 	// certification_type is refused as CHIP does, though the specification
 	// only marks it reserved; an official CD is not the test signer's —
 	// §6.3.1 allows a test-signed CD of type test, CHIP also provisional
-	// (DeviceAttestationValidator.ts:538-560 at db91886c).
+	// (DeviceAttestationValidator.ts:538-560 at effbe2151).
 	if cd.formatVersion != cdFormatVersion {
 		return fail(CertificationDeclarationFormatInvalid, fmt.Sprintf("CD format_version %d is not %d", cd.formatVersion, cdFormatVersion))
 	}
@@ -412,7 +412,7 @@ func checkDeclaration(cd cdContent, testSigner bool, data Data, dac, pai, paa *a
 	}
 
 	// certification_type: provisional is a warning, test an info
-	// (DeviceAttestationValidator.ts:562-574 at db91886c).
+	// (DeviceAttestationValidator.ts:562-574 at effbe2151).
 	switch cd.certificationType {
 	case CertificationProvisional:
 		*findings = append(*findings, Finding{Level: LevelWarning, Check: CertificationTypeProvisional, Message: "Certification Declaration has certification_type=1 (provisional)"})
@@ -427,7 +427,7 @@ func checkDeclaration(cd cdContent, testSigner bool, data Data, dac, pai, paa *a
 	// report the value, so the policy decides and the checks after them
 	// still run. Mirrors matter.js
 	// packages/protocol/src/certificate/DeviceAttestationValidator.ts:
-	// 579-595 at db91886c (validateCollecting).
+	// 579-595 at effbe2151 (validateCollecting).
 	if data.VendorID == nil || cd.vendorID != *data.VendorID {
 		*findings = append(*findings, Finding{
 			Level: LevelError, Check: CertificationDeclarationFieldMismatch,
@@ -487,7 +487,7 @@ func checkDeclaration(cd cdContent, testSigner bool, data Data, dac, pai, paa *a
 }
 
 // parsePeerCertificate is DeviceAttestationValidator.ts:175-209 at
-// db91886c: an empty certificate, or one that does not parse, is
+// effbe2151: an empty certificate, or one that does not parse, is
 // CertificateUnparseable; one that parses but breaks its profile is
 // DacFormatInvalid or PaiFormatInvalid.
 func parsePeerCertificate(kind certKind, der []byte) (*attCert, error) {
@@ -538,7 +538,7 @@ func idHex[T ~uint16](id *T) string {
 }
 
 // basicInformationValue is DeviceAttestationValidator.ts:215-217 at
-// db91886c: a BasicInformation value the device did not report is named
+// effbe2151: a BasicInformation value the device did not report is named
 // as such.
 func basicInformationValue[T ~uint16](id *T) string {
 	if id == nil {
@@ -556,5 +556,5 @@ func idList(ids []uint16) string {
 }
 
 // serialBytes is the certificate's serialNumber as matter.js keeps it: the
-// DER INTEGER content (Certificate.ts:709 at db91886c), mattercert.SerialNumberContent.
+// DER INTEGER content (Certificate.ts:709 at effbe2151), mattercert.SerialNumberContent.
 func serialBytes(n *big.Int) []byte { return mattercert.SerialNumberContent(n) }

@@ -25,8 +25,8 @@ import (
 // answered CONSTRAINT_ERROR: matter.js's ConformanceError,
 // EnumValueConformanceError and UnknownEnumValueError all carry
 // Status.ConstraintError (packages/protocol/src/action/errors.ts:99-123 at
-// db91886c; UnknownEnumValueError is
-// packages/protocol/src/action/errors.ts:99-103 at db91886c).
+// effbe2151; UnknownEnumValueError is
+// packages/protocol/src/action/errors.ts:99-103 at effbe2151).
 var (
 	// ErrConformance: a field the conformance requires is absent, one it
 	// does not allow is present, or a choice group holds too few or too
@@ -43,7 +43,7 @@ var (
 
 // The node codes of matter.js's conformance compiler
 // (packages/node/src/behavior/state/validation/conformance-util.ts:21-39
-// at db91886c).
+// at effbe2151).
 type confCode uint8
 
 const (
@@ -107,7 +107,7 @@ func asBoolean(n confNode) bool {
 	}
 }
 
-// asNonvalue is conformance-compiler.ts:752-761.
+// asNonvalue is conformance-compiler.ts:751-760.
 func asNonvalue(n confNode) confNode {
 	if n.code == codeValue {
 		if asBoolean(n) {
@@ -152,7 +152,7 @@ type confLocation struct {
 // sets ([Elements.CheckValue], [Elements.CheckSet], a [Server]'s initial
 // values) is held to it, a controller's write ([Elements.ValidateWrite])
 // is not — matter.js enforces it only where no remote subject authored
-// the value (state/validation/ValueValidator.ts:289-304 at db91886c, hasLocalActor).
+// the value (state/validation/ValueValidator.ts:289-304 at effbe2151, hasLocalActor).
 //
 // written marks a controller's written value ([CheckWrite]): the
 // FabricIndex field of its structs is the accessing fabric's, assigned
@@ -162,7 +162,7 @@ type confLocation struct {
 // first ([nameScope.reject]); nil stops at the first. Only the request
 // gate collects ([Elements.admitRequest]). Mirrors matter.js
 // packages/node/src/behavior/state/validation/location.ts:64-80 at
-// db91886c (ValidationLocation.errors, ValidationLocation.reject).
+// effbe2151 (ValidationLocation.errors, ValidationLocation.reject).
 type nameScope struct {
 	written     bool
 	peers       Siblings
@@ -250,7 +250,7 @@ type confCompiler struct {
 	nameRef func(name string) confNode
 	// unreadable records a static comparison with an operand that is not
 	// a value ("LT > 4"), which matter.js's compiler refuses to compile
-	// (conformance-util.ts:183-196 at db91886c, performComparison's
+	// (conformance-util.ts:183-196 at effbe2151, performComparison's
 	// assertValue throws SchemaImplementationError); the field
 	// conformance reads it as nonconformant, a bit's is left unjudged
 	// ([Elements.checkBitConformance]).
@@ -266,7 +266,7 @@ func (c *confCompiler) feature(name string) (*spec.Feature, bool) {
 	return nil, false
 }
 
-// createNameReference is conformance-compiler.ts:102-124: a sibling read
+// createNameReference is conformance-compiler.ts:101-123: a sibling read
 // from the record, else a cluster attribute, else the outer resolver.
 func (c *confCompiler) createNameReference(name string) confNode {
 	if c.nameRef != nil {
@@ -343,7 +343,7 @@ func (c *confCompiler) compile(ast spec.Conformance) confNode {
 	}
 }
 
-// createChoice is conformance-compiler.ts:312-362.
+// createChoice is conformance-compiler.ts:311-361.
 func (c *confCompiler) createChoice(ast spec.Conformance) confNode {
 	compiled := c.compile(arg(ast))
 	if compiled.static() {
@@ -374,7 +374,7 @@ func (c *confCompiler) createChoice(ast spec.Conformance) confNode {
 	}}
 }
 
-// createGroup is conformance-compiler.ts:364-421: the first member that is
+// createGroup is conformance-compiler.ts:363-420: the first member that is
 // not nonconformant decides; a trailing "D" is dropped.
 func (c *confCompiler) createGroup(param []spec.Conformance) confNode {
 	if n := len(param); n > 0 && param[n-1].Op == schema.ConfDeprecated {
@@ -408,7 +408,7 @@ func (c *confCompiler) createGroup(param []spec.Conformance) confNode {
 	}}
 }
 
-// createName is conformance-compiler.ts:433-459: a feature, a command or
+// createName is conformance-compiler.ts:432-458: a feature, a command or
 // event of the cluster (conformant: element conformance is structural),
 // else a value read at run time.
 func (c *confCompiler) createName(name string) confNode {
@@ -431,7 +431,7 @@ func (c *confCompiler) createName(name string) confNode {
 	return c.createNameReference(name)
 }
 
-// createDotAccess is conformance-compiler.ts:461-512.
+// createDotAccess is conformance-compiler.ts:460-511.
 func (c *confCompiler) createDotAccess(lhs, rhs spec.Conformance) confNode {
 	left := c.compile(lhs)
 	if rhs.Op != schema.ConfName {
@@ -463,7 +463,7 @@ func (c *confCompiler) createDotAccess(lhs, rhs spec.Conformance) confNode {
 	}
 }
 
-// createOptionalIf is conformance-compiler.ts:514-545.
+// createOptionalIf is conformance-compiler.ts:513-544.
 func (c *confCompiler) createOptionalIf(param spec.Conformance) confNode {
 	node := asConformance(c.compile(param))
 	switch node.code {
@@ -510,7 +510,7 @@ func createLogicalInversion(n confNode) confNode {
 	}
 }
 
-// createLogicalBinaryOp is conformance-compiler.ts:583-669.
+// createLogicalBinaryOp is conformance-compiler.ts:582-668.
 func (c *confCompiler) createLogicalBinaryOp(op schema.ConformanceOp, lhs, rhs spec.Conformance) confNode {
 	l := createBooleanTest(c.compile(lhs))
 	r := createBooleanTest(c.compile(rhs))
@@ -568,7 +568,7 @@ func (c *confCompiler) createLogicalBinaryOp(op schema.ConformanceOp, lhs, rhs s
 	}
 }
 
-// createComparisonOp is conformance-compiler.ts:671-710: where the
+// createComparisonOp is conformance-compiler.ts:670-709: where the
 // left-hand side names an enum sibling, a name on the right-hand side is
 // a member of that enum.
 func (c *confCompiler) createComparisonOp(op schema.ConformanceOp, lhs, rhs spec.Conformance) confNode {
@@ -585,7 +585,7 @@ func (c *confCompiler) createComparisonOp(op schema.ConformanceOp, lhs, rhs spec
 				// The member is matched by its camelized name, as matter.js
 				// resolves it: field.memberNamed(name)
 				// (packages/node/src/behavior/state/validation/
-				// conformance-compiler.ts:690 at db91886c) → members(name)
+				// conformance-compiler.ts:690 at effbe2151) → members(name)
 				// (packages/model/src/models/ValueModel.ts:233-238) →
 				// #names.get(camelize(key)) (packages/model/src/logic/
 				// ModelIndex.ts:218), so "TwoDCARTZone" names the member
@@ -700,9 +700,9 @@ func literalOf(text string) confValue {
 // fieldValidator judges one field's presence and, for an enum, its
 // value's member against the conformance (astToFunction,
 // conformance-compiler.ts:86-863, with addEnumMemberValidation :762-862
-// at db91886c). A relaxed field ([spec.Field.Relaxed]) has no member check:
+// at effbe2151). A relaxed field ([spec.Field.Relaxed]) has no member check:
 // matter.js switches a field's whole validation off (validate = false,
-// conformance.ts:36-40 at db91886c).
+// conformance.ts:36-40 at effbe2151).
 type fieldValidator func(own confValue, loc *confLocation) error
 
 func (i *Elements) fieldValidator(where string, s *spec.Struct, f *spec.Field, enums bool) fieldValidator {
@@ -770,12 +770,12 @@ func (i *Elements) fieldValidator(where string, s *spec.Struct, f *spec.Field, e
 }
 
 // withEnumMembers is addEnumMemberValidation (conformance-compiler.ts:762-862
-// at db91886c): the member a value names — by its id, or by the range
+// at effbe2151): the member a value names — by its id, or by the range
 // that holds it — must be allowed by its conformance. A value the enum
 // does not define is the datatype check's to refuse, "the only check for
 // it" ([ErrUnknownEnumValue], [Elements.checkValueIn];
 // packages/node/src/behavior/state/validation/ValueValidator.ts:158-185
-// at db91886c), so it passes here (conformance-compiler.ts:855-859).
+// at effbe2151), so it passes here (conformance-compiler.ts:855-859).
 func (i *Elements) withEnumMembers(where string, f *spec.Field, c *confCompiler, main fieldValidator) fieldValidator {
 	e := f.Type.Enum
 	if len(e.Values) == 0 && len(e.Ranges) == 0 {
@@ -861,7 +861,7 @@ func (i *Elements) checkFieldConformance(where string, s *spec.Struct, rv reflec
 // (createStructValidator: each member's validator in turn, its error
 // rejected :422-426, then the choices :429-449) over conformance.ts:20-58
 // (createConformanceValidator: the member's conformance, its error
-// rejected :44-52, then its value :54-56) at db91886c — with one
+// rejected :44-52, then its value :54-56) at effbe2151 — with one
 // difference: matter.js throws a choice error (:432-438, :441-448), so
 // the first failing choice group ends the struct's check even with a
 // collector, while a collecting scope here records every failing group,
@@ -920,7 +920,7 @@ func (i *Elements) checkFields(where string, s *spec.Struct, rv reflect.Value, s
 // (astToFunction), :762-862 (addEnumMemberValidation, the conformance of
 // an enum's defined values); a value the enum does not define is refused
 // by createEnumValidator (state/validation/ValueValidator.ts:162-185) at
-// db91886c.
+// effbe2151.
 func (i *Elements) CheckConformance(attrID datatype.AttributeID, value any, peers Siblings) error {
 	a := i.def.Attribute(attrID)
 	if a == nil || value == nil {
@@ -937,9 +937,9 @@ func (i *Elements) CheckConformance(attrID datatype.AttributeID, value any, peer
 // name the response does not hold — and answers a failure FAILURE: a field
 // mandatory by the request left out, one the conformance does not allow
 // present. Mirrors matter.js
-// packages/node/src/node/integration/ProtocolService.ts:610-631
-// (validateCommandPayload), :707-710 (outerResolve: the request by the
-// request command's name) and :717-733 at db91886c (a response validation
+// packages/node/src/node/integration/ProtocolService.ts:603-624
+// (validateCommandPayload), :700-703 (outerResolve: the request by the
+// request command's name) and :710-726 at effbe2151 (a response validation
 // error is a FailureError).
 //
 // The fields' types, constraints and enum values, and the structs nested
@@ -951,8 +951,8 @@ func (i *Elements) CheckConformance(attrID datatype.AttributeID, value any, peer
 // response — nil, or a nil pointer — is judged as one without fields, so
 // a mandatory field is missing and the command answers FAILURE: matter.js
 // validates `data ?? {}` for the response too (Mirrors matter.js
-// packages/node/src/node/integration/ProtocolService.ts:624-625, :718-733
-// at db91886c, completeResponse; F-b25ed960-30). A payload in neither the
+// packages/node/src/node/integration/ProtocolService.ts:617-618, :711-726
+// at effbe2151, completeResponse; F-b25ed960-30). A payload in neither the
 // definition's generated form nor a declared one ([payloadValue]) is not
 // judged.
 func (i *Elements) checkResponse(cmdID datatype.CommandID, request, response any, peers Siblings, write im.CommandFieldsWriter) error {

@@ -128,7 +128,7 @@ func matchesCATSubject(entryCAT uint32, subjectCATs []uint32) bool {
 // TargetMatches reports whether an ACL entry's target list covers
 // (endpoint, cluster). An empty list means "all targets" (Matter §9.10.4.5).
 // A DeviceType field restricts the target to endpoints hosting that
-// device type — chip AccessControl.cpp:529-530
+// device type — chip access/AccessControl.cpp:529-530
 // `IsDeviceTypeOnEndpoint(target.deviceType, requestPath.endpoint)`;
 // hasDeviceType answers that for the requested endpoint and is asked only
 // for a device-type-restricted target. A caller that cannot tell (an

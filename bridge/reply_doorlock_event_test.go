@@ -93,7 +93,7 @@ func TestDefaultAttributeValueWriter_LockOperationEvent_AllFieldsSet(t *testing.
 // TestDefaultAttributeValueWriter_LockOperationEvent_NullableFieldsNil
 // verifies that UserIndex, FabricIndex and SourceNode all encode as
 // TLV null when unset. The server always sets FabricIndex (a request
-// without a fabric is refused, matter.js db91886c DoorLockServer.ts:1017-1022);
+// without a fabric is refused, matter.js effbe2151 DoorLockServer.ts:1017-1022);
 // the writer still encodes the nullable shape.
 func TestDefaultAttributeValueWriter_LockOperationEvent_NullableFieldsNil(t *testing.T) {
 	t.Parallel()
