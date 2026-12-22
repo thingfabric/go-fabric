@@ -14,6 +14,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Added
 
+- `secure/mattercert`: `KeyUsageDigitalSignature`, and `DistinguishedName.Has`, `NodeID`, `FabricID`, `RCACID`, `ICACID` and `CASEAuthTags` over the attributes `DNNodeID` to `DNVVSID`.
 - `bridge`: `Bridge.AddForeignSession` and `Bridge.ServeRequest` with the ports `ForeignSession`, `ForeignExchange` and `ForeignSendOptions`: the requests on a session another stack of the node keeps are served by the bridge's server. `node` uses them; a host that composes `bridge` and `client/exchange` itself can.
 - `client/interaction`: `ServerConfig.Serve` hands the requests to a server of the role's own; nil keeps the package's handlers, which answer a SubscribeRequest InvalidAction as before.
 - `client/exchange`: `Config.Table` (`SessionTable`): a manager takes its session ids from the node's session table and reports the life of its sessions to it; `Manager.ReleaseSessionID`; `ReceiveOptions.Abort` with `ErrReceiveAborted`. A handshake outside `client/handshake` that reserves an id with `AllocateSessionID` on a manager with a table and ends without a session gives it back with `ReleaseSessionID`; without a table nothing changes.

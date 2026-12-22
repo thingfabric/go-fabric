@@ -260,7 +260,7 @@ func TestCertificatesDecodeicacificate(t *testing.T) {
 		},
 		notBefore: 699685567, notAfter: 1376043072,
 		rcacID: 12810112911095562305, icacID: 12810112911095562322,
-		keyUsage: KeyUsageKeyCertSign | keyUsageCRLSign,
+		keyUsage: KeyUsageKeyCertSign | KeyUsageCRLSign,
 	})
 }
 

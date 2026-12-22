@@ -76,16 +76,16 @@ var (
 	ErrInvalidRCAC = errors.New("mattercert: RCAC structural validation failed")
 )
 
-// KeyUsage bit masks per Matter §6.5.11.2 (mirrors RFC 5280 §4.2.1.3).
+// The bits of a certificate's key usage this module reads or sets
+// (RFC 5280 §4.2.1.3, in the order TLV has them).
 const (
-	// KeyUsageKeyCertSign must be set on every CA certificate.
-	// Mirrors chip src/credentials/CHIPCert.cpp ValidateChipRCAC keyCertSign check.
+	// KeyUsageDigitalSignature is a NOC's.
+	KeyUsageDigitalSignature uint16 = 1 << 0
+	// KeyUsageKeyCertSign is every CA's.
 	KeyUsageKeyCertSign uint16 = 1 << 5
-	// KeyUsageCRLSign is defined for completeness; chip does NOT require it
-	// on an RCAC — only keyCertSign is mandatory per CHIPCert.cpp:1143
-	// at 043d5633.
-	// Kept as a named constant so callers can inspect the bit without
-	// hard-coding the mask, but ValidateRCAC intentionally omits it.
+	// KeyUsageCRLSign is an ICAC's too. [ValidateRCAC] does not ask a root
+	// for it, as connectedhomeip does not (src/credentials/CHIPCert.cpp:1143
+	// at 043d5633).
 	KeyUsageCRLSign uint16 = 1 << 6
 )
 
@@ -447,15 +447,10 @@ const MaxOperationalCertTLVBytes = 400
 // 0xFFFF_FFEF_FFFF_FFFF (§2.5.5); mirrors matter.js NodeId.isOperationalNodeId.
 const maxOperationalNodeID = 0xFFFF_FFEF_FFFF_FFFF
 
-// keyUsage bits as the Matter TLV cert carries them (RFC 5280 bit
-// positions in a little-endian uint16 — matter.js ExtensionKeyUsageSchema).
 const (
-	keyUsageDigitalSignature   uint16 = 1 << 0
-	keyUsageKeyCertSign        uint16 = 1 << 5
-	keyUsageCRLSign            uint16 = 1 << 6
-	extendedKeyUsageServerAuth uint8  = 1
-	extendedKeyUsageClientAuth uint8  = 2
-	maxCASEAuthTags                   = 3
+	extendedKeyUsageServerAuth uint8 = 1
+	extendedKeyUsageClientAuth uint8 = 2
+	maxCASEAuthTags                  = 3
 )
 
 // maxDNRDNs is the RDN count a Matter certificate's subject or issuer may
@@ -545,7 +540,7 @@ func checkNOCShape(c *Certificate) error {
 	if ext.HasBasicConstraints && ext.BasicConstraintsIsCA {
 		return fmt.Errorf("%w: NOC must not be a CA", ErrMalformed)
 	}
-	if !ext.HasKeyUsage || ext.KeyUsage&keyUsageDigitalSignature == 0 {
+	if !ext.HasKeyUsage || ext.KeyUsage&KeyUsageDigitalSignature == 0 {
 		return fmt.Errorf("%w: NOC keyUsage must carry digitalSignature", ErrMalformed)
 	}
 	if !ext.HasExtendedKeyUsage || !hasEKU(ext.ExtendedKeyUsage, extendedKeyUsageServerAuth) {
@@ -608,7 +603,7 @@ func checkICACShape(icac, noc *Certificate) error {
 	if !ext.HasBasicConstraints || !ext.BasicConstraintsIsCA {
 		return fmt.Errorf("%w: ICAC must be a CA", ErrMalformed)
 	}
-	if !ext.HasKeyUsage || ext.KeyUsage&^keyUsageDigitalSignature != keyUsageKeyCertSign|keyUsageCRLSign {
+	if !ext.HasKeyUsage || ext.KeyUsage&^KeyUsageDigitalSignature != KeyUsageKeyCertSign|KeyUsageCRLSign {
 		return fmt.Errorf("%w: ICAC keyUsage must be keyCertSign and cRLSign (optionally digitalSignature), got %#04x", ErrMalformed, ext.KeyUsage)
 	}
 	if ext.HasExtendedKeyUsage && len(ext.ExtendedKeyUsage) > 0 {

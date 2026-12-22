@@ -240,7 +240,7 @@ func TestCertificatesTLVOrderParityMatterJS(t *testing.T) {
 		PublicKey:          certificatesHex(t, "047a13da11a960c91abdbe002c6f969f03b88f7f5c58f36f6755c6dce7e1ddd460ab4b2df33f8ed1da1ff5ebf21c3a293c3251241c445b208a22bea0abec369740"),
 		Extensions: CertificateExtensions{
 			HasBasicConstraints: true, BasicConstraintsIsCA: false,
-			HasKeyUsage: true, KeyUsage: keyUsageDigitalSignature,
+			HasKeyUsage: true, KeyUsage: KeyUsageDigitalSignature,
 			HasExtendedKeyUsage: true, ExtendedKeyUsage: []uint8{2, 1},
 			HasSubjectKeyID: true, SubjectKeyID: certificatesHex(t, "50a7b210085872f47492e9442ccb2bfec82097da"),
 			HasAuthorityKeyID: true, AuthorityKeyID: certificatesHex(t, "9f833bc968b9c7ce347b1d10f046ebda0aeb0b3e"),

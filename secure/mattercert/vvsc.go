@@ -61,7 +61,7 @@ func ValidateVVSC(c *Certificate) error {
 	if ext.BasicConstraintsIsCA {
 		return fmt.Errorf("%w: a VVSC must not be a CA", ErrInvalidVVSC)
 	}
-	if !ext.HasKeyUsage || ext.KeyUsage != keyUsageDigitalSignature {
+	if !ext.HasKeyUsage || ext.KeyUsage != KeyUsageDigitalSignature {
 		return fmt.Errorf("%w: keyUsage must have only digitalSignature set: %#04x", ErrInvalidVVSC, ext.KeyUsage)
 	}
 	if !c.Subject.Has(DNVVSID) {
