@@ -429,7 +429,8 @@ CHIPTOOL_BIN_DIR     ?= bin
 # certification cases and the CHIP reference apps at one CHIP commit) plus
 # chip's jf-admin-app, jf-control-app and Push AV server at that commit
 # (phase 34), and since wave 28c chip-tool-ble and all-clusters-app-ble
-# (BLE and Wi-Fi on) with bluezoo for the BLE-Wi-Fi leg. Both pinned by digest, never a floating tag; the CHIP commit
+# (BLE and Wi-Fi on) with bluezoo for the BLE-Wi-Fi leg; the Dockerfile lists
+# the rest. Both pinned by digest, never a floating tag; the CHIP commit
 # is in the images' org.opencontainers.image.revision label and
 # /etc/chip-version, recorded below; `make chiptool-setup` checks the CHIP
 # source out at that commit. Bump the three together, deliberately: a new

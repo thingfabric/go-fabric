@@ -69,7 +69,7 @@
     },
     {
       "file": "internal/chiptool/chipcases_test.go",
-      "line": 656,
+      "line": 641,
       "citation": "admin_storage.json",
       "kind": "file not found"
     },

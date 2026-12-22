@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12450,
+  "entry_points": 12451,
   "initializers": 419,
   "entry_packages": [
     ".",
@@ -336,9 +336,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29667,
+    "total_exported": 29668,
     "reachable": 22768,
-    "whitelisted": 6881,
+    "whitelisted": 6882,
     "unreachable": 18
   },
   "by_package": [
@@ -38565,6 +38565,13 @@
     },
     {
       "package": "internal/chiptool",
+      "identifier": "TestChipImageWorkflowBuildsEveryPart",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/image_pin_test.go",
+      "line": 67
+    },
+    {
+      "package": "internal/chiptool",
       "identifier": "TestChipPyCaseID",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/chipcoverage_test.go",
@@ -38631,7 +38638,7 @@
       "identifier": "TestMakefileImagesPinnedByDigest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/image_pin_test.go",
-      "line": 38
+      "line": 40
     },
     {
       "package": "internal/chiptool",
