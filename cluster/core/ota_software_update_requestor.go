@@ -118,8 +118,14 @@ type OTASoftwareUpdateRequestor struct {
 	saveOwed bool
 
 	// Internal state (:1397-1429).
-	timer           *queryTimer
-	queryRunning    bool
+	timer        *queryTimer
+	queryRunning bool
+	// queryFabric is the fabric of the provider the running query asks, and
+	// queryFabricGone whether that fabric was dropped since.
+	queryFabric     datatype.FabricIndex
+	queryFabricGone bool
+	// reporting is the previous update whose report runs (online).
+	reporting       *updateInProgress
 	selected        *otadef.ProviderLocation
 	providerRetries int
 	pendingApply    *pendingApply
@@ -887,6 +893,10 @@ func (r *OTASoftwareUpdateRequestor) removeOtaProvider(ctx context.Context, p ot
 func (r *OTASoftwareUpdateRequestor) markActiveOtaProviderNoUpdate(ctx context.Context, p otadef.ProviderLocation) {
 	now := r.clock.Now().UnixMilli()
 	r.mu.Lock()
+	if r.queryFabricGone && p.FabricIndex == r.queryFabric {
+		r.mu.Unlock()
+		return // its fabric's drop took it out of the list
+	}
 	if i := r.activeIndexLocked(p); i >= 0 {
 		r.active[i].PreviousQueryTimestamp = &now
 	} else {
@@ -904,8 +914,10 @@ func (r *OTASoftwareUpdateRequestor) markActiveOtaProviderNoUpdate(ctx context.C
 // later fabric that receives the index inherits none (review II,
 // R2-P6-store-1204 — matter.js keeps activeOtaProviders node-wide and has
 // no fabric-removal handling, OtaSoftwareUpdateRequestorServer.ts:111-118
-// at effbe2151). An update in progress keeps its provider location: the
-// apply it names is already under way.
+// at effbe2151). A query that runs against a provider of the fabric ends without
+// bringing it back, and what it was offered is not applied. An update that is being
+// applied already stays recorded, without the provider: once the node runs it, it
+// is reported, but notified to nobody.
 //
 // It implements [contract.FabricScopedState], the one way a removed fabric
 // leaves the server. The error is a refused save of the state without the
@@ -925,9 +937,19 @@ func (r *OTASoftwareUpdateRequestor) MatterDropFabric(ctx context.Context, fabri
 	r.defaults = kept
 	n := len(r.active)
 	r.active = slices.DeleteFunc(r.active, func(a activeProvider) bool { return a.Location.FabricIndex == fabricIndex })
-	activeChanged := len(r.active) != n
+	stateChanged := len(r.active) != n
 	if r.selected != nil && r.selected.FabricIndex == fabricIndex {
 		r.selected = nil
+	}
+	if r.queryRunning && r.queryFabric == fabricIndex {
+		r.queryFabricGone = true
+	}
+	if d := r.inProgress; d != nil && d.Location != nil && d.Location.FabricIndex == fabricIndex {
+		r.inProgress = &updateInProgress{NewSoftwareVersion: d.NewSoftwareVersion}
+		if r.reporting == d {
+			r.reporting = r.inProgress
+		}
+		stateChanged = true
 	}
 	r.announcedDuringQuery = slices.DeleteFunc(r.announcedDuringQuery, func(a otaAnnouncement) bool { return a.fabric == fabricIndex })
 	owed := r.dropOwed[fabricIndex] || r.saveOwed
@@ -935,7 +957,7 @@ func (r *OTASoftwareUpdateRequestor) MatterDropFabric(ctx context.Context, fabri
 	if changed {
 		r.changed(ctx, otadef.AttrDefaultOtaProviders)
 	}
-	if !activeChanged && !owed {
+	if !stateChanged && !owed {
 		return nil
 	}
 	// A refused save keeps the drop owed: the fabric stays listed as held,
@@ -1070,6 +1092,10 @@ func (r *OTASoftwareUpdateRequestor) online(ctx context.Context) {
 	r.mu.Lock()
 	hasActive := len(r.active) > 0
 	details := r.inProgress
+	report := details != nil && r.reporting == nil
+	if report {
+		r.reporting = details
+	}
 	r.mu.Unlock()
 	if hasActive {
 		// :232-238: 2-12 minutes, never sooner than the 120 s the
@@ -1082,11 +1108,14 @@ func (r *OTASoftwareUpdateRequestor) online(ctx context.Context) {
 			r.scheduleUpdateQuery(nil, reasonNewQuery, nil)
 		}
 	}
-	if details != nil {
+	if report {
 		r.goRun(func(ctx context.Context) {
 			r.handlePreviousUpdateOnStart(ctx, *details)
 			r.mu.Lock()
-			r.inProgress = nil
+			if r.inProgress == r.reporting {
+				r.inProgress = nil
+			}
+			r.reporting = nil
 			r.mu.Unlock()
 			r.persist(ctx)
 		})

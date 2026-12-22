@@ -209,6 +209,9 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `cluster/core`: an OTA provider whose fabric is removed while the requestor asks it no longer comes back into the requestor's list, nor is its update applied; an update applied before the removal is reported without notifying a provider of the removed fabric.
+- `cluster/core`: the OTA requestor does not apply an update whose record the store refused; it was applied, and nothing reported it after the restart. A second `OTASoftwareUpdateRequestor.Restarted` during the report of an applied update does not report it twice.
+- `cluster/core`: a requestor that fills its fabric's share of OTA attempts loses its own oldest attempt; another requestor's could end for it.
 - `controller`: with a removed fabric go the consents, the updates found and the queued updates of its nodes, not their update attempts alone.
 - `controller`: a withdrawn update consent no longer returns after a restart because the consent store failed once. A store that could not be read or written is tried again by a timer and as the controller closes, not with the next change alone; a consent removed while the stored ones could not be read is left out when they are. Until then a consent that could not be read counts as not given, observers get `softwareupdate.UpdateConsentStoreFailed`, and `SoftwareUpdates.RemoveConsent` returns `softwareupdate.ErrConsentNotStored` when the store may still hold the consent. A stored record that is no consents (`softwareupdate.ErrConsentsUnreadable`) is replaced; it kept every later change from being stored. The updates found are retried the same way.
 - `cluster/core`: a QueryImage that reaches the OTA provider without a session id is answered Busy while the requestor's transfer runs; it was taken for the requestor's restart and cancelled the transfer.

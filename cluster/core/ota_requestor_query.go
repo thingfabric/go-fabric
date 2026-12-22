@@ -57,6 +57,9 @@ func (r *OTASoftwareUpdateRequestor) stopTimerLocked() {
 func (r *OTASoftwareUpdateRequestor) scheduleUpdateQuery(delay *time.Duration, reason scheduleReason, provider *otadef.ProviderLocation) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if provider != nil && r.queryFabricGone && provider.FabricIndex == r.queryFabric {
+		return false // a Busy provider whose fabric was dropped is not asked again
+	}
 	if provider != nil {
 		p := *provider
 		r.selected = &p
@@ -110,7 +113,7 @@ func (r *OTASoftwareUpdateRequestor) chooseUpdateProvider() *otadef.ProviderLoca
 	defer r.mu.Unlock()
 	if r.selected != nil {
 		p := *r.selected
-		r.selected = nil
+		r.selected, r.queryFabric = nil, p.FabricIndex
 		return &p
 	}
 	if len(r.active) == 0 {
@@ -124,6 +127,7 @@ func (r *OTASoftwareUpdateRequestor) chooseUpdateProvider() *otadef.ProviderLoca
 	}
 	sort.SliceStable(r.active, func(i, j int) bool { return ts(r.active[i]) < ts(r.active[j]) })
 	p := r.active[0].Location
+	r.queryFabric = p.FabricIndex
 	return &p
 }
 
@@ -153,7 +157,7 @@ func (r *OTASoftwareUpdateRequestor) performUpdateQuery(ctx context.Context) {
 func (r *OTASoftwareUpdateRequestor) runUpdateQuery(ctx context.Context) (pending *pendingApply) {
 	defer func() {
 		r.mu.Lock()
-		r.queryRunning = false
+		r.queryRunning, r.queryFabric, r.queryFabricGone = false, 0, false
 		pending, r.pendingApply = r.pendingApply, nil
 		announced := r.announcedDuringQuery
 		r.announcedDuringQuery = nil
@@ -529,7 +533,10 @@ func (r *OTASoftwareUpdateRequestor) queryOtaProvider(ctx context.Context, sess 
 		return outcomeFinished, nil
 	}
 	l := loc
-	r.prepareApplyUpdate(ctx, details.softwareVersion, file, &l, details.updateToken)
+	if !r.prepareApplyUpdate(ctx, details.softwareVersion, file, &l, details.updateToken) {
+		r.resetStateToIdle(ctx, otadef.ChangeReasonFailure)
+		return outcomeFinished, nil
+	}
 	return outcomeApplyPrepared, nil
 }
 
@@ -1119,17 +1126,33 @@ func (r *OTASoftwareUpdateRequestor) dropDownloadedImage(ctx context.Context, ms
 	}
 }
 
-// prepareApplyUpdate mirrors #prepareApplyUpdate (:1240-1260): the update
-// is recorded, the state is Applying, and the apply runs once the query
-// ends.
-func (r *OTASoftwareUpdateRequestor) prepareApplyUpdate(ctx context.Context, version uint32, file string, loc *otadef.ProviderLocation, token []byte) {
+// prepareApplyUpdate records the update and has it applied once the query ended;
+// the state is Applying from here. It reports false, and nothing is applied, when the
+// provider's fabric was dropped meanwhile or the record could not be stored: without
+// it nobody would learn after the restart whether the update runs. matter.js records
+// and changes the state in the query's transaction, which a refused store rolls back
+// with the apply (OtaSoftwareUpdateRequestorServer.ts:1284-1315 at effbe2151).
+func (r *OTASoftwareUpdateRequestor) prepareApplyUpdate(ctx context.Context, version uint32, file string, loc *otadef.ProviderLocation, token []byte) bool {
 	r.mu.Lock()
+	if r.queryFabricGone && loc != nil && loc.FabricIndex == r.queryFabric {
+		r.mu.Unlock()
+		r.logger.InfoContext(ctx, "matter.ota.apply_fabric_removed", slog.Uint64("version", uint64(version)))
+		return false
+	}
 	r.inProgress = &updateInProgress{NewSoftwareVersion: version, Location: loc, UpdateToken: slices.Clone(token)}
+	r.mu.Unlock()
+	if err := r.persistOwing(ctx, 0, false); err != nil {
+		r.mu.Lock()
+		r.inProgress = nil
+		r.mu.Unlock()
+		return false
+	}
+	r.mu.Lock()
 	r.pendingApply = &pendingApply{version: version, file: file}
 	r.mu.Unlock()
-	r.persist(ctx)
 	v := version
 	r.updateState(ctx, otadef.UpdateStateApplying, otadef.ChangeReasonSuccess, &v)
+	return true
 }
 
 // applyPreparedUpdate mirrors #applyPreparedUpdate (:1262-1285).
