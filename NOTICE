@@ -13,7 +13,10 @@ matter.js: the Matter data model extracted from it and embedded
 from it (defaults, status codes, wire shapes, ordering), its tests ported to
 Go, and the packages that are ports of named matter.js files, with comment
 text carried over from them; each names its source. Its NOTICE is reproduced in
-licenses/NOTICE-matter.js.txt and applies to all of these.
+licenses/NOTICE-matter.js.txt and applies to all of these. Two of the ported
+matter.js files, packages/protocol/src/session/GroupSession.ts and
+packages/protocol/test/groups/FabricGroupsManagerTest.ts, carry "Copyright
+2022-2023 Project CHIP Authors".
 
 Portions of go-fabric are derived from connectedhomeip
 (https://github.com/project-chip/connectedhomeip), licensed under the Apache

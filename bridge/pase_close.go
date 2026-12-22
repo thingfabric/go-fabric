@@ -37,8 +37,9 @@ const generalCommissioningClusterID datatype.ClusterID = 0x0030
 // closes nothing.
 //
 // Mirrors matter.js packages/protocol/src/common/FailsafeContext.ts:281-283
-// at db91886c (rollback, step 1 of Core §11.10.7.2: an open PASE session
-// ends → closePaseSession with the current exchange).
+// at db91886c (rollback, step 2 of the cleanup in Core §11.10.7.2, numbered
+// 1 there: an open PASE session ends → closePaseSession with the current
+// exchange).
 //
 // The closer runs on every end of the fail-safe without commissioning —
 // its timer, ArmFailSafe with expiry 0, an expiry by RevokeCommissioning,

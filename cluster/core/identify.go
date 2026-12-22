@@ -482,7 +482,8 @@ func (i *Identify) writeChanged(ctx context.Context, attrID datatype.AttributeID
 }
 
 // MatterWrite handles direct writes to IdentifyTime per Matter
-// §1.2.5.1: it counts seconds and is writable, so clients drive Identify
+// §1.2.5: the attribute counts seconds (§1.2.5.1) and its access column makes
+// it writable, so clients drive Identify
 // either via the command or by setting the attribute directly, and the
 // host's handler sees both: matter.js reacts to identifyTime$Changed
 // whichever wrote it (IdentifyServer.ts:58-59 at db91886c), so the write

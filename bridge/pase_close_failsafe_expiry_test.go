@@ -125,9 +125,9 @@ func (r *failSafeRig) waitClosed(t *testing.T) []datatype.SessionID {
 // that wired nothing for it — no node facade, no fail-safe-expiry hook.
 // Mirrors matter.js
 // packages/protocol/src/common/FailsafeContext.ts:281-283 at effbe2151
-// (rollback, step 1 of Core §11.10.7.2: an open PASE session ends →
-// closePaseSession, :191-196). Before, the close was the host's call from its own hook, and a
-// host that did not make it kept the commissioning channel's implicit
+// (rollback, step 2 of the cleanup in Core §11.10.7.2, numbered 1 there: an
+// open PASE session ends → closePaseSession, :191-196). Before, the close
+// was the host's call from its own hook, and a host that did not make it kept the commissioning channel's implicit
 // Administer open (review II, R2-P0-sec-A03, owner decision 9).
 func TestFailSafeExpiryThroughTheBridgeClosesThePASESessions(t *testing.T) {
 	t.Parallel()

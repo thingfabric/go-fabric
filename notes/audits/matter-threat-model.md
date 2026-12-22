@@ -201,8 +201,9 @@ or an established CASE session on a fabric.
   **Corrected after verification: this is not a divergence.** The specification
   puts a non-fabric-scoped rollback at RECOMMENDED, not mandatory, and neither
   gold standard does it. matter.js enumerates the fail-safe rollback steps 1–8
-  and leaves step 9 (the RECOMMENDED rollback of state no fabric scopes, Core
-  §11.10.7.2) as a TODO
+  and leaves its step 9 as a TODO (step 11 of the cleanup in Core §11.10.7.2: the
+  optional, RECOMMENDED rollback of state no fabric scopes, unless an earlier
+  step led to a factory reset)
   (`packages/protocol/src/common/FailsafeContext.ts:273-319`), and its server
   restores only the NetworkCommissioning networks and the breadcrumb
   (`ServerNodeFailsafeContext.ts`). chip's `src/app/FailSafeContext.cpp` carries

@@ -43,7 +43,11 @@ matter.js is the reference implementation this module follows
 its package doc or file comments.
 
 - Source: <https://github.com/matter-js/matter.js>
-- Copyright: Copyright 2022-2026 Matter.js Authors (`LICENSE:189`).
+- Copyright: Copyright 2022-2026 Matter.js Authors (`LICENSE:189`). Two of the
+  ported files carry "Copyright 2022-2023 Project CHIP Authors" in their
+  header: `packages/protocol/src/session/GroupSession.ts` (parts of it in
+  `groups/`) and `packages/protocol/test/groups/FabricGroupsManagerTest.ts`
+  (in `groups/fabric_groups_manager_parity_matterjs_test.go`).
   The project began under the Connectivity Standards Alliance organisation
   (`project-chip`, which still redirects) and now lives in its own
   `matter-js` organisation, self-described as an unofficial implementation

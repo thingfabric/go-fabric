@@ -1188,9 +1188,9 @@ func (s *ThermostatServer) writeChanged(ctx context.Context, attrID datatype.Att
 		s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, changed...)
 		return len(changed) > 0, nil
 	case thermoAttrControlSequenceOfOperation:
-		// Optionally writable for older controllers, and the server SHALL
-		// ignore a write without an error (Application Cluster §4.3.11.21):
-		// matter.js ThermostatServer.ts
+		// The server SHALL ignore a write silently and the value SHALL
+		// stay, for compatibility with existing thermostats (Application
+		// Cluster §4.3.11.21): matter.js ThermostatServer.ts
 		// #ensureControlSequenceOfOperationNotWritable accepts the write
 		// and reverts it (TC-TSTAT-2.2 step 12). The definition checked the
 		// enum.
