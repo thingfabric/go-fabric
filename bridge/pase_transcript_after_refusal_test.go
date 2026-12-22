@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"bytes"
+	"errors"
 	"sync/atomic"
 	"testing"
 
@@ -98,10 +99,7 @@ func TestPaseConfirmedPake3EndsTheTranscript(t *testing.T) {
 	if req != 0 || resp != 0 || v != nil {
 		t.Fatalf("after a confirmed Pake3: transcript %d+%d bytes, verifier %v; want none", req, resp, v != nil)
 	}
-	a.mu.Lock()
-	_, err := a.computePaseContextLocked()
-	a.mu.Unlock()
-	if err == nil {
-		t.Fatal("a Pake1 context could still be derived after the handshake ended")
+	if _, err := a.ProcessPake1(testPake1(t)); !errors.Is(err, errPaseStepOutOfOrder) {
+		t.Fatalf("a Pake1 after the pairing: %v, want errPaseStepOutOfOrder", err)
 	}
 }

@@ -17,7 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
-	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -45,6 +44,12 @@ var (
 // is "no reply needed" (e.g. Pake3 completes the exchange and the
 // bridge's session manager picks up the new session in a separate
 // hook).
+//
+// A pairing takes each message once and in order, and the handler keeps
+// that order: it answers a message the pairing does not take next with an
+// error and forgets the pairing, as [PaseAdapter] does. Any error but
+// [ErrPaseHandlerMissing] ends the pairing in the bridge, which sends one
+// failure report and counts a failed attempt.
 //
 // Method naming mirrors the spec opcode names. The bridge's router
 // fans out by opcode → method, so adding a new PASE opcode is a
@@ -792,8 +797,8 @@ func (b *Bridge) dispatchPase(
 // as long as the handshake it serves ([unsecuredWindowTable]), so the windows
 // held are those of the handful of live handshakes; only sources whose
 // messages name the exchange of a live handshake can reach the cap. Past it a
-// new source is treated as fresh — the PASE handshake handler's own
-// state-replay guard still rejects a genuine replay.
+// new source is treated as fresh, and a message it sends again as one more
+// message of its handshake.
 const maxUnsecuredWindows = 256
 
 // abandonHandshakeReplies drops the replies of the handshake key names
@@ -941,7 +946,6 @@ func (b *Bridge) handlePase(
 		// warn.
 		level := slog.LevelWarn
 		isMissing := errors.Is(err, ErrPaseHandlerMissing)
-		isStateReplay := errors.Is(err, spake2.ErrSessionState)
 		if isMissing {
 			level = slog.LevelDebug
 		}
@@ -953,11 +957,8 @@ func (b *Bridge) handlePase(
 		// Send a StatusReport on genuine PASE failures so the
 		// commissioner learns the exchange is rejected rather than
 		// waiting through full MRP retransmission timeouts. Skip for
-		// the missing-handler condition (nothing wired yet) and for
-		// state-machine replays (the original message was already
-		// handled and replied to). Mirrors chip PASESession.cpp
-		// error-path StatusReport emission.
-		if !isMissing && !isStateReplay {
+		// the missing-handler condition (nothing wired yet).
+		if !isMissing {
 			// matter.js answers a PASE pairing failure — a wrong-passcode
 			// key-confirmation mismatch included — with
 			// SecureChannelStatusCode.InvalidParam, unless the peer reported
@@ -984,21 +985,17 @@ func (b *Bridge) handlePase(
 		// branch's release never runs and the single-active-PASE slot
 		// would stay held for the full pasePairingTimeout — an operator
 		// retrying immediately after a failed attempt would be refused
-		// with pase_busy for up to a minute. A state-machine replay is
-		// the exception: the original handshake still owns the slot and
-		// is still progressing. Mirrors matter.js PaseServer.ts:109-116 at
-		// effbe2151, where the finally block clears #pairingMessenger on every
-		// termination, not only on success.
-		if !isStateReplay {
-			key := handshakeKeyOf(requestHdr, proto.ExchangeID)
-			b.endPaseTrace(key, err)
-			b.releasePaseInFlight(key)
-			// Its replies go on waiting for their acknowledgement (owner
-			// decision 173); only a failure for want of a handler drops
-			// them — nobody is left to answer.
-			if isMissing {
-				b.abandonHandshakeReplies(key)
-			}
+		// with pase_busy for up to a minute. Mirrors matter.js
+		// PaseServer.ts:109-116 at effbe2151, where the finally block clears
+		// #pairingMessenger on every termination, not only on success.
+		key := handshakeKeyOf(requestHdr, proto.ExchangeID)
+		b.endPaseTrace(key, err)
+		b.releasePaseInFlight(key)
+		// Its replies go on waiting for their acknowledgement (owner
+		// decision 173); only a failure for want of a handler drops
+		// them — nobody is left to answer.
+		if isMissing {
+			b.abandonHandshakeReplies(key)
 		}
 		return err
 	}

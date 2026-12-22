@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/secure/sigma"
-	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -165,9 +164,8 @@ func TestHandshakeHoldLifecycle(t *testing.T) {
 		b.holdHandshake(route, onExchange(1), false) // a retransmitted Sigma1 counts once
 		b.settleHandshake(route, onExchange(1), nil, mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: []byte{1}}, nil)
 		b.settleHandshake(route, onExchange(1), nil, mrp.HandshakeReply{}, sigma.ErrSessionState)
-		b.settleHandshake(route, onExchange(1), nil, mrp.HandshakeReply{}, spake2.ErrSessionState)
 		if n := held(); n != 1 {
-			t.Fatalf("%d holds after a continuing and two replayed steps, want 1", n)
+			t.Fatalf("%d holds after a continuing and a replayed step, want 1", n)
 		}
 		b.settleHandshake(route, onExchange(1), nil, mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: failure}, nil)
 		b.holdHandshake(route, onExchange(2), false)

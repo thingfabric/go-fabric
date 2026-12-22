@@ -179,6 +179,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `bridge`: a PASE pairing takes each step once and in order, as in matter.js and connectedhomeip. Another Pake1, or a Pake3 before the Pake1, ends the pairing: it is answered InvalidParam and counts as one failed attempt. The first of two Pake1s was replaced by the second. A `PaseHandler` of a host keeps the same order; a `spake2.ErrSessionState` it returns now ends the pairing like any other error.
 - `controller/dcl`: an entry of an installed revocation set whose `issuer_name` is only whitespace names nobody, as in matter.js; its serials were revoked under every issuer of the authority. An entry without an `issuer_name` still counts for every issuer.
 - `cluster/energy`: `CommodityMeteringServer.SetMeteredQuantity` accepts a list equal to the stored one also when MaximumMeteredQuantities has become null or smaller since, as connectedhomeip does; it answered `ErrMeteringNoMaximum` or `ErrMeteringListLength`.
 - `node`: the other requests on a session the node opened itself are served by the node's server too: a read reports events, a chunked write is applied whole and shares its holds with the other sessions (it was refused with FAILURE), a change a command makes reaches the subscriptions, a command that comes after its timed window is answered TIMEOUT, and the bounds per session apply (F-effbe2151-6).

@@ -77,11 +77,7 @@ func TestPaseAdapter_NilVerifierProcessPake3Errors(t *testing.T) {
 func TestPaseAdapter_MalformedPake1Errors(t *testing.T) {
 	t.Parallel()
 	a := NewPaseAdapter(newTestVerifier(t))
-	// Seed the PBKDF context bytes so that computePaseContextLocked
-	// succeeds and the handler reaches the DecodePake1 path. Without
-	// these bytes the precondition check fires first.
-	a.pbkdfReqBytes = []byte{0x01, 0x02}
-	a.pbkdfRespBytes = []byte{0x03, 0x04}
+	a.stage = paseAwaitPake1
 	opcode, body, err := replyParts(a.ProcessPake1([]byte{0xFF}))
 	if err == nil {
 		t.Fatal("malformed Pake1 must return an error so handlePase counts the brute-force attempt")
@@ -100,6 +96,7 @@ func TestPaseAdapter_MalformedPake1Errors(t *testing.T) {
 func TestPaseAdapter_MalformedPake3Errors(t *testing.T) {
 	t.Parallel()
 	a := NewPaseAdapter(newTestVerifier(t))
+	a.verifier, a.stage = newTestVerifier(t), paseAwaitPake3
 	opcode, body, err := replyParts(a.ProcessPake3([]byte{0xFF}))
 	if err == nil {
 		t.Fatal("malformed Pake3 must return an error so handlePase counts the brute-force attempt")
@@ -816,23 +813,18 @@ func TestPaseAdapter_FactoryInvokedPerPake1(t *testing.T) {
 }
 
 // TestPaseAdapter_Pake3WithoutPake1Errors verifies that ProcessPake3 on a
-// freshly constructed adapter (no Pake1 yet) returns an error containing
-// "without preceding Pake1".
+// freshly constructed adapter (no Pake1 yet) is refused as out of order.
 func TestPaseAdapter_Pake3WithoutPake1Errors(t *testing.T) {
 	t.Parallel()
 	a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
 	_, err := a.ProcessPake3([]byte{0x01, 0x02})
-	if err == nil {
-		t.Fatal("expected non-nil error from ProcessPake3 without preceding Pake1")
-	}
-	if !strings.Contains(err.Error(), "without preceding Pake1") {
-		t.Errorf("error %q does not contain %q", err.Error(), "without preceding Pake1")
+	if !errors.Is(err, errPaseStepOutOfOrder) {
+		t.Fatalf("ProcessPake3 without preceding Pake1: %v, want errPaseStepOutOfOrder", err)
 	}
 }
 
 // TestPaseAdapter_Pake3SuccessClearsVerifier verifies that after a
-// successful Pake3 the verifier is cleared so a replayed Pake3 returns
-// the no-Pake1 error.
+// successful Pake3 the pairing is over: another Pake3 is out of order.
 func TestPaseAdapter_Pake3SuccessClearsVerifier(t *testing.T) {
 	t.Parallel()
 	a := newPaseAdapterWithVerifier(t)
@@ -842,19 +834,14 @@ func TestPaseAdapter_Pake3SuccessClearsVerifier(t *testing.T) {
 		t.Fatalf("paseRoundTrip: %v", err)
 	}
 
-	// Replay: verifier is gone; any Pake3 bytes must trigger no-Pake1 error.
-	_, err := a.ProcessPake3([]byte{0x01, 0x02})
-	if err == nil {
-		t.Fatal("expected error on replayed Pake3; verifier should be cleared after success")
-	}
-	if !strings.Contains(err.Error(), "without preceding Pake1") {
-		t.Errorf("error %q does not contain %q", err.Error(), "without preceding Pake1")
+	if _, err := a.ProcessPake3([]byte{0x01, 0x02}); !errors.Is(err, errPaseStepOutOfOrder) {
+		t.Fatalf("a Pake3 after the pairing: %v, want errPaseStepOutOfOrder", err)
 	}
 }
 
 // TestPaseAdapter_Pake3FailureClearsVerifier verifies that a failed Pake3
-// (malformed cA bytes) clears the verifier so the next ProcessPake3 hits
-// the no-Pake1 error, not a crypto error against stale state.
+// (malformed cA bytes) ends the pairing: the next Pake3 is out of order,
+// not checked against the last one's state.
 func TestPaseAdapter_Pake3FailureClearsVerifier(t *testing.T) {
 	t.Parallel()
 	a := newPaseAdapterWithVerifier(t)
@@ -894,83 +881,82 @@ func TestPaseAdapter_Pake3FailureClearsVerifier(t *testing.T) {
 		t.Fatalf("first bad Pake3 returned opcode=0x%02X body_len=%d; want (0, nil)", opcode, len(body))
 	}
 
-	// Verifier should be cleared: subsequent Pake3 must return no-Pake1 error.
-	_, err = a.ProcessPake3(badPake3)
-	if err == nil {
-		t.Fatal("expected error from second Pake3 after failure (no preceding Pake1)")
-	}
-	if !strings.Contains(err.Error(), "without preceding Pake1") {
-		t.Errorf("error %q does not contain %q; verifier may not have been cleared on failure",
-			err.Error(), "without preceding Pake1")
+	if _, err = a.ProcessPake3(badPake3); !errors.Is(err, errPaseStepOutOfOrder) {
+		t.Fatalf("a Pake3 after the refused one: %v, want errPaseStepOutOfOrder", err)
 	}
 }
 
-// TestPaseAdapter_NewPaseAdapter_SingleShotBackcompat verifies that
-// NewPaseAdapter wraps v as a single-shot factory — both ProcessPake1 calls
-// reference the same verifier (same underlying context). The test confirms
-// the second call does not panic and that the adapter's internal verifier
-// is overwritten (it's the same pointer since the factory always returns the
-// same v), effectively making the second Pake1 restart the state machine
-// on the same verifier.
-func TestPaseAdapter_NewPaseAdapter_SingleShotBackcompat(t *testing.T) {
+// TestPaseAdapterTakesEachStepOnce: a message the pairing does not take next
+// is refused and ends the pairing: its verifier is closed, its transcript
+// gone, and neither a Pake1 nor a Pake3 is taken before the next
+// PBKDFParamRequest, which begins a pairing that completes.
+func TestPaseAdapterTakesEachStepOnce(t *testing.T) {
 	t.Parallel()
-	const (
-		passcode   = uint32(20202021)
-		iterations = 1000
-	)
-	salt := []byte("SPAKE2P Key Salt")
-	vc, err := spake2.NewVerifierContext(passcode, salt, iterations)
-	if err != nil {
-		t.Fatalf("NewVerifierContext: %v", err)
+	for name, tc := range map[string]struct {
+		reach paseStage
+		send  func(a *PaseAdapter) (mrp.HandshakeReply, error)
+	}{
+		"a Pake1 first":                       {paseAwaitRequest, func(a *PaseAdapter) (mrp.HandshakeReply, error) { return a.ProcessPake1(testPake1(t)) }},
+		"a Pake3 first":                       {paseAwaitRequest, func(a *PaseAdapter) (mrp.HandshakeReply, error) { return a.ProcessPake3(nil) }},
+		"a Pake3 after the PBKDFParamRequest": {paseAwaitPake1, func(a *PaseAdapter) (mrp.HandshakeReply, error) { return a.ProcessPake3(nil) }},
+		"another Pake1":                       {paseAwaitPake3, func(a *PaseAdapter) (mrp.HandshakeReply, error) { return a.ProcessPake1(testPake1(t)) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var made, closed atomic.Int32
+			a := NewPaseAdapterWithFactory(newVerifierFactory(t, &made))
+			a.verifierClosed = func(*spake2.Verifier) { closed.Add(1) }
+			a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
+			if tc.reach >= paseAwaitPake1 {
+				if _, err := a.ProcessPBKDFParamRequest(freshPBKDFParamRequest(t)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.reach >= paseAwaitPake3 {
+				if _, err := a.ProcessPake1(testPake1(t)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before := made.Load()
+			reply, err := tc.send(a)
+			if !errors.Is(err, errPaseStepOutOfOrder) || reply.Payload != nil {
+				t.Fatalf("reply opcode %#x, err %v; want no reply, errPaseStepOutOfOrder", reply.Opcode, err)
+			}
+			if a.stage != paseAwaitRequest || a.verifier != nil || a.pbkdfReqBytes != nil || a.pbkdfRespBytes != nil {
+				t.Errorf("stage %d, verifier %v, transcript %d+%d bytes; want nothing left", a.stage, a.verifier != nil, len(a.pbkdfReqBytes), len(a.pbkdfRespBytes))
+			}
+			for what, send := range map[string]func([]byte) (mrp.HandshakeReply, error){"Pake1": a.ProcessPake1, "Pake3": a.ProcessPake3} {
+				if _, err := send(testPake1(t)); !errors.Is(err, errPaseStepOutOfOrder) {
+					t.Errorf("a %s after the refusal: %v, want errPaseStepOutOfOrder", what, err)
+				}
+			}
+			if made.Load() != before || closed.Load() != before {
+				t.Errorf("verifiers made %d, closed %d; want %d of each", made.Load(), closed.Load(), before)
+			}
+			if _, _, err := paseRoundTrip(t, a); err != nil {
+				t.Errorf("the next pairing: %v", err)
+			}
+		})
 	}
-	v := spake2.NewVerifier(vc, nil, nil, []byte(spake2.MatterContext))
+}
 
-	a := NewPaseAdapter(v)
-
-	// Prime the PBKDF context (ProcessPake1 errors without it).
-	a.SetPBKDFParams(uint32(iterations), salt, 1)
-	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x55} }
-	initRand := bytes.Repeat([]byte{0x66}, spake2.PBKDFRandomSize)
-	if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
-		t.Fatalf("ProcessPBKDFParamRequest: %v", err)
-	}
-
-	// First Pake1 — must not crash. Because the single-shot factory
-	// ignores the per-call context, the verifier still uses its
-	// construction-time literal MatterContext, which is incompatible
-	// with the SHA-256-of-PBKDFParam-bytes context the spake2 layer
-	// would otherwise expect — so the call may surface a state error
-	// from the verifier's transcript hash. The contract this test
-	// locks is: no panic, deterministic behaviour.
-	prover, err := spake2.NewProver(passcode, salt, iterations, nil, nil, nil)
+// testPake1 is a well-formed Pake1 of a commissioner of its own.
+func testPake1(t *testing.T) []byte {
+	t.Helper()
+	prover, err := spake2.NewProver(20202021, []byte("SPAKE2P Key Salt"), 1000, nil, nil, nil)
 	if err != nil {
-		t.Fatalf("NewProver: %v", err)
+		t.Fatal(err)
 	}
 	pA, err := prover.GeneratePake1()
 	if err != nil {
-		t.Fatalf("GeneratePake1: %v", err)
+		t.Fatal(err)
 	}
-	_, _ = a.ProcessPake1(spake2.EncodePake1(pA))
-
-	// Second Pake1 — the factory returns the SAME (now post-Pake1) verifier.
-	// The verifier's state machine has advanced; reprocessing Pake1 may error
-	// from the spake2 layer. What we lock: no panic, adapter behaves
-	// deterministically (does not crash or hang).
-	prover2, err := spake2.NewProver(passcode, salt, iterations, nil, nil, nil)
-	if err != nil {
-		t.Fatalf("NewProver2: %v", err)
-	}
-	pA2, err := prover2.GeneratePake1()
-	if err != nil {
-		t.Fatalf("GeneratePake1 second: %v", err)
-	}
-	// May succeed or error (verifier already-advanced) — must not panic.
-	_, _ = a.ProcessPake1(spake2.EncodePake1(pA2))
+	return spake2.EncodePake1(pA)
 }
 
 // TestPaseAdapter_ClosesTheVerifiersItDrops: the adapter closes each
 // verifier its factory made when the handshake ends — after a confirmed
-// Pake3, after a refused one and when a later Pake1 replaces it — so Ke
+// Pake3 and after a refused message — so Ke
 // and the handshake's secrets are overwritten (spake2.Verifier.Close)
 // rather than left to the collector (review II, R2-P5-port-01, W1-sec-05).
 // The callback still receives the shared secret: it is a copy.
@@ -1038,24 +1024,16 @@ func TestPaseAdapter_ClosesTheVerifiersItDrops(t *testing.T) {
 		}
 	})
 
-	t.Run("replaced by a later Pake1", func(t *testing.T) {
+	t.Run("ended by another Pake1", func(t *testing.T) {
 		t.Parallel()
 		a := NewPaseAdapterWithFactory(nil)
 		made, closed := observe(a)
 		_ = paseHandshakeToPake3(t, a) // Pake1 answered, Pake3 not sent
-		prover, err := spake2.NewProver(20202021, []byte("SPAKE2P Key Salt"), 1000, nil, nil, nil)
-		if err != nil {
-			t.Fatal(err)
+		if _, err := a.ProcessPake1(testPake1(t)); err == nil {
+			t.Fatal("another Pake1 was accepted")
 		}
-		pA, err := prover.GeneratePake1()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := a.ProcessPake1(spake2.EncodePake1(pA)); err != nil {
-			t.Fatal(err)
-		}
-		if len(*made) != 2 || len(*closed) != 1 || (*closed)[0] != (*made)[0] {
-			t.Fatalf("made %d, closed %d verifiers; want the first closed", len(*made), len(*closed))
+		if len(*made) != 1 || len(*closed) != 1 || (*closed)[0] != (*made)[0] {
+			t.Fatalf("made %d, closed %d verifiers; want the one closed", len(*made), len(*closed))
 		}
 	})
 

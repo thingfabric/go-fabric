@@ -17,7 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
-	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/tcp"
@@ -286,8 +285,9 @@ type establishedSessionReporter interface {
 // :324-325 Sigma3; PaseServer.ts:191-192, at effbe2151) before the unsecured
 // session is closed in the handler's finally (CaseServer.ts:97-100,
 // PaseServer.ts:109-116): the connection is then held by the session
-// itself, before its first authenticated message. A replayed step (the handler's state rejects it)
-// leaves the original handshake running.
+// itself, before its first authenticated message. A Sigma1 or Sigma3 the CASE
+// responder's state refuses leaves the original handshake running; a PASE
+// message the pairing does not take next ends it.
 //
 // Over UDP the established session is bound to the handshake's source
 // address the same way, so a session that has not carried an
@@ -303,7 +303,7 @@ func (b *Bridge) settleHandshake(src net.Addr, key HandshakeKey, h any, reply mr
 	}
 	switch {
 	case err != nil:
-		if errors.Is(err, spake2.ErrSessionState) || errors.Is(err, sigma.ErrSessionState) {
+		if errors.Is(err, sigma.ErrSessionState) {
 			return
 		}
 	case reply.Opcode == mrp.SCOpcodeSigma2Resume:

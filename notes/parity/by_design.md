@@ -8518,20 +8518,10 @@ overwritten (R2-P0-rv-B08); the Ke the bridge's adapter hands to a host's
 `bridge.PaseSessionEstablished` callback — the slice is the callback's to
 overwrite, and overwriting it after the call would break a host that derives
 later; and the shared secret passed to `store.Port.UpsertResumption`, because
-the port states no rule that a store does not keep the slice. **The device
-side's gap:** the bridge's PASE adapter does not close its verifier.
-`PaseAdapter.consumePake3` takes the copy `SharedSecret` returns and sets
-its field to nil, as the adapter's other sites that drop a verifier do
-(`bridge/handlers.go`), so the verifier's own Ke — and KcA and Ke of a
-handshake that was given up — still goes to the collector there. A `Close`
-at those sites is not a line each: `NewPaseAdapter` hands the same verifier
-out for every Pake1 ("the verifier is reused for every Pake1 the adapter
-sees"), and a closed verifier answers the next one with its state error.
-Who owns and ends the verifier a factory returns is a contract decision,
-open for phase 5 of review II together with the two contract sentences
-W1-sec-05 would need — that the callback of `bridge.PaseSessionEstablished`
-overwrites its slice, and that a store does not keep the slice
-`store.Port.UpsertResumption` is handed. The CASE adapter clears its copy
+the port states no rule that a store does not keep the slice. The
+bridge's PASE adapter closes the verifier its factory made at every end of a
+pairing (`bridge/handlers.go`, `endHandshakeLocked`); a verifier handed to
+`NewPaseAdapter` is the caller's to close. The CASE adapter clears its copy
 of the shared secret of every `sigma.Established` value it drops — a resume
 that installs no session, a resume or Sigma3 whose `SetOnEstablished`
 callback refuses it, a Sigma3 with no callback, and one handed to the

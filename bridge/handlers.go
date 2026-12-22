@@ -79,9 +79,11 @@ type PaseAdapter struct {
 	// fine — Pake1 takes < 50 ms even on Raspberry-Pi-class CPUs.
 	mu              sync.Mutex
 	verifierFactory func(context []byte) *spake2.Verifier
-	verifier        *spake2.Verifier // set on Pake1, cleared on Pake3 / next Pake1
+	verifier        *spake2.Verifier // of the pairing in progress, from its Pake1 on
+	// stage is the message the pairing takes next.
+	stage paseStage
 	// callerVerifier marks the verifier of [NewPaseAdapter]: the caller's,
-	// reused for every Pake1, so the adapter does not close it.
+	// so the adapter does not close it.
 	callerVerifier bool
 	// verifierClosed, when set, observes each verifier the adapter closes
 	// (in-package tests, assigned before the handshake starts).
@@ -138,6 +140,27 @@ type PaseAdapter struct {
 	responderSessionParams *sessionparams.Parameters
 }
 
+// paseStage is the message a PASE pairing takes next. A pairing takes each
+// message once and in order: matter.js reads them one after the other, each
+// read naming the one type it takes
+// (packages/protocol/src/session/pase/PaseServer.ts:150, :179, :185 at
+// effbe2151), and connectedhomeip compares each with mNextExpectedMsg
+// (src/protocols/secure_channel/PASESession.cpp:929-931 at 043d5633).
+type paseStage uint8
+
+const (
+	// paseAwaitRequest: no pairing is in progress.
+	paseAwaitRequest paseStage = iota
+	// paseAwaitPake1: the PBKDFParamRequest was answered.
+	paseAwaitPake1
+	// paseAwaitPake3: the Pake1 was answered.
+	paseAwaitPake3
+)
+
+// errPaseStepOutOfOrder refuses a PASE message the pairing does not take
+// next.
+var errPaseStepOutOfOrder = errors.New("bridge: PASE message out of order")
+
 // PaseSessionEstablished fires after a successful Pake3 verification.
 // sharedSecret is the raw 16-byte Spake2+ Ke; peerSessionID is the
 // commissioner's local session ID (InitiatorSessionID from
@@ -157,14 +180,10 @@ type PaseAdapter struct {
 // may keep the slice.
 type PaseSessionEstablished func(sharedSecret []byte, peerSessionID datatype.SessionID) error
 
-// NewPaseAdapter wraps v as a single-shot adapter — the verifier is
-// reused for every Pake1 the adapter sees. Suitable for tests and
-// single-PASE-attempt scenarios. The factory ignores the per-Pake1
-// context override and always returns the same verifier; this is OK
-// for tests that don't exercise the PBKDFParamRequest/Response
-// round, but production should use [NewPaseAdapterWithFactory] so
-// the verifier's context can be derived from the actual exchanged
-// PBKDFParam wire bytes (Matter §4.14.1.2).
+// NewPaseAdapter returns an adapter whose every pairing runs on v. A
+// [spake2.Verifier] serves one key exchange and is bound to its context when
+// it is made, before the pairing's messages exist, so this is for tests; a
+// device uses [NewPaseAdapterWithFactory].
 //
 // A nil verifier produces an adapter that returns errors from every
 // Pake* call — useful for tests of the missing-verifier defensive
@@ -176,7 +195,6 @@ type PaseSessionEstablished func(sharedSecret []byte, peerSessionID datatype.Ses
 func NewPaseAdapter(v *spake2.Verifier) *PaseAdapter {
 	return &PaseAdapter{
 		verifierFactory: func([]byte) *spake2.Verifier { return v },
-		verifier:        v,
 		callerVerifier:  true,
 	}
 }
@@ -292,42 +310,34 @@ func (a *PaseAdapter) PeerSessionParams() *sessionparams.Parameters {
 	return &cp
 }
 
-// ProcessPBKDFParamRequest decodes the commissioner's request, picks
-// a fresh ResponderRandom, and assembles the PBKDFParamResponse.
-// The response carries the bridge's PBKDF salt + iterations only when
-// the request flagged HasPBKDFParameters=false; otherwise the
-// commissioner already knows them (e.g. from the QR / manual code).
+// ProcessPBKDFParamRequest begins a pairing: it answers the commissioner's
+// PBKDFParamRequest with the PBKDFParamResponse and keeps both messages,
+// which the key exchange is bound to ([PaseAdapter.ProcessPake1]). The
+// response carries the PBKDF salt and iterations only when the request says
+// that the commissioner has none.
 //
-// The wire-bytes of both the inbound request and the outbound
-// response are captured on the adapter so the subsequent
-// ProcessPake1 can build the SPAKE2+ context per Matter §4.14.1.2
-// (SHA-256("CHIP PAKE V1 Commissioning" || req || resp)).
+// A pairing the adapter was still in ends with it. Under the bridge none is:
+// a further PBKDFParamRequest of a pairing in progress ends that pairing
+// before it reaches a handler ([Bridge.endRepeatedPairing]).
 //
-// Returns [ErrPBKDFParamsMissing] when [SetPBKDFParams] hasn't been
-// called yet — the SecureChannel router degrades to a debug log so
-// the bridge's pre-commissioner boot phase doesn't flood warnings.
+// A request the adapter refuses is an error, which the bridge answers with
+// one failure report and counts as a failed attempt: a malformed one, one
+// that names a PasscodeId other than 0 ([ErrUnsupportedPasscodeID]; matter.js
+// packages/protocol/src/session/pase/PaseServer.ts:151-153 at effbe2151), and
+// any request while the host set no PBKDF parameters
+// ([ErrPBKDFParamsMissing]).
 func (a *PaseAdapter) ProcessPBKDFParamRequest(payload []byte) (reply mrp.HandshakeReply, err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.endHandshakeLocked()
 	if a.pbkdfIterations == 0 || len(a.pbkdfSalt) == 0 {
 		return mrp.HandshakeReply{}, ErrPBKDFParamsMissing
 	}
 	req, err := spake2.DecodePBKDFParamRequest(payload)
 	if err != nil {
-		a.endHandshakeLocked()
 		return mrp.HandshakeReply{}, fmt.Errorf("bridge: PBKDFParamRequest decode: %w", err)
 	}
-	// Reject a non-default PasscodeId before assembling the response.
-	// Commissioning uses DEFAULT_PASSCODE_ID (0); a non-zero id names a
-	// multi-passcode onboarding slot the bridge does not support.
-	// Surfacing the error routes handlePase to emit
-	// StatusReport(InvalidParam) and count the attempt toward the PASE
-	// brute-force cap, as matter.js throws UnexpectedDataError and counts a
-	// failed attempt of the window. Mirrors matter.js
-	// packages/protocol/src/session/pase/PaseServer.ts:151-153 (passcodeId
-	// check) → :102-103, :118-120 (pairingFailed) at effbe2151.
 	if req.PasscodeID != 0 {
-		a.endHandshakeLocked()
 		return mrp.HandshakeReply{}, fmt.Errorf("%w: %d", ErrUnsupportedPasscodeID, req.PasscodeID)
 	}
 	source := a.randomSource
@@ -336,31 +346,21 @@ func (a *PaseAdapter) ProcessPBKDFParamRequest(payload []byte) (reply mrp.Handsh
 	}
 	respRand := source()
 	resp := spake2.PBKDFParamResponse{
-		InitiatorRandom:    req.InitiatorRandom,
-		ResponderRandom:    respRand[:],
-		ResponderSessionID: a.responderSessionID,
-		// Advertise the node's SessionParameters (tag 5) — matter.js
-		// PaseServer.ts:158, :170 at effbe2151, responderSessionParams.
+		InitiatorRandom:        req.InitiatorRandom,
+		ResponderRandom:        respRand[:],
+		ResponderSessionID:     a.responderSessionID,
 		ResponderSessionParams: a.responderSessionParamsLocked(),
 	}
 	if !req.HasPBKDFParameters {
-		resp.Parameters = &spake2.PBKDFParameters{
-			Iterations: a.pbkdfIterations,
-			Salt:       a.pbkdfSalt,
-		}
+		resp.Parameters = &spake2.PBKDFParameters{Iterations: a.pbkdfIterations, Salt: a.pbkdfSalt}
 	}
 	respBytes := resp.Marshal()
-	// Capture both the inbound + outbound bytes for the upcoming
-	// SPAKE2+ context derivation. Defensive copies — the SC router
-	// recycles the inbound payload buffer between datagrams.
-	a.pbkdfReqBytes = append(a.pbkdfReqBytes[:0], payload...)
-	a.pbkdfRespBytes = append(a.pbkdfRespBytes[:0], respBytes...)
-	// Capture the commissioner's local session id so the post-Pake3
-	// session pickup can hand it to the operational manager.
+	// Copies: the receive path reuses the payload's buffer.
+	a.pbkdfReqBytes = bytes.Clone(payload)
+	a.pbkdfRespBytes = bytes.Clone(respBytes)
 	a.peerSessionID = req.InitiatorSessionID
-	// Retain the commissioner's SessionParameters (tag 5) for the
-	// session opener — matter.js PaseServer.ts:201 at effbe2151.
 	a.peerSessionParams = req.InitiatorSessionParams
+	a.stage = paseAwaitPake1
 	return mrp.HandshakeReply{Opcode: mrp.SCOpcodePBKDFParamResponse, Payload: respBytes}, nil
 }
 
@@ -376,79 +376,61 @@ func randPBKDFRandom() [spake2.PBKDFRandomSize]byte {
 	return out
 }
 
-// ProcessPake1 decodes the wire payload, allocates a fresh verifier
-// from the factory (so a retry after a failed previous Pake3 starts
-// clean), runs it, and encodes the Pake2 reply.
+// ProcessPake1 answers the pairing's Pake1 with the Pake2, on a verifier of
+// its own from the factory, bound to the PBKDFParamRequest and
+// PBKDFParamResponse of the pairing.
 //
-// The verifier-context passed to the factory is the SPAKE2+ context
-// hash per Matter §4.14.1.2: SHA-256("CHIP PAKE V1 Commissioning" ||
-// PBKDFParamRequest_bytes || PBKDFParamResponse_bytes). Both sides
-// derive this hash independently from the wire-bytes that crossed
-// the channel during the PBKDF round. Without it the prover and
-// verifier compute different transcript hashes and the cB tag
-// verification on the prover side fails.
+// A pairing takes one Pake1, after its PBKDFParamRequest. Any other one, a
+// malformed one and one whose point is not on the curve are errors that end
+// the pairing; the bridge answers with one failure report and counts a failed
+// attempt, as matter.js counts whatever ends a pairing before its session is
+// established (packages/protocol/src/session/pase/PaseServer.ts:179-181,
+// :102-103, :118-120 at effbe2151).
 func (a *PaseAdapter) ProcessPake1(payload []byte) (reply mrp.HandshakeReply, err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.verifierFactory == nil {
-		return mrp.HandshakeReply{}, errors.New("bridge: PaseAdapter without verifier factory")
-	}
-	context, err := a.computePaseContextLocked()
+	pake2, err := a.pake2Locked(payload)
 	if err != nil {
+		a.endHandshakeLocked()
 		return mrp.HandshakeReply{}, err
 	}
-	v := a.verifierFactory(context)
-	if v == nil {
-		return mrp.HandshakeReply{}, errors.New("bridge: PaseAdapter factory returned nil verifier")
-	}
-	if a.verifier != v {
-		// A verifier of an earlier Pake1 on this adapter is dropped here.
-		a.closeVerifierLocked()
-	}
-	a.verifier = v
-	pA, err := spake2.DecodePake1(payload)
-	if err != nil {
-		// Clear the freshly-allocated verifier and surface the decode
-		// error so handlePase emits the single StatusReport(FAILURE) AND
-		// counts the attempt toward the PASE brute-force cap. matter.js
-		// counts every pairing that fails before its session is established —
-		// a malformed Pake1 included — toward the cap of the window;
-		// swallowing the error into a self-emitted StatusReport (returning a
-		// nil Go error) let an attacker hammer Pake1 without ever tripping the
-		// cap. Mirrors matter.js PaseServer.ts:179 (readPasePake1) →
-		// :102-103, :118-120 (pairingFailed) at effbe2151.
-		a.endHandshakeLocked()
-		return mrp.HandshakeReply{}, fmt.Errorf("bridge: Pake1 decode: %w", err)
-	}
-	out, err := v.ProcessPake1(pA)
-	if err != nil {
-		// Clear the verifier and surface the crypto error (invalid pA
-		// curve point, RNG failure) so handlePase emits the single
-		// StatusReport(FAILURE) and counts the attempt toward the
-		// brute-force cap. Mirrors matter.js PaseServer.ts:181
-		// (computeSecretAndVerifiersFromX) → :102-103, :118-120
-		// (pairingFailed) at effbe2151.
-		a.endHandshakeLocked()
-		return mrp.HandshakeReply{}, fmt.Errorf("bridge: Pake1 verify: %w", err)
-	}
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcodePake2, Payload: spake2.EncodePake2(out)}, nil
+	a.stage = paseAwaitPake3
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodePake2, Payload: pake2}, nil
 }
 
-// endHandshakeLocked drops the state of the handshake a refused step — or
-// a confirmed Pake3 — ended: the verifier and the PBKDFParamRequest/Response
-// transcript. The
-// router ends the handshake on every refusal — failure report, count, the
-// single-active-PASE claim freed ([Bridge.handlePase]) — and drops a Pake1
-// no PBKDFParamRequest began ([Bridge.resolvePaseContinuation]); a Pake1
-// that still reaches the adapter — from a host that drives it directly —
-// must not run against the ended handshake either, which a transcript kept
-// here would let it do (R2-P5 Fable F3). The next handshake starts with
-// its own PBKDFParamRequest. The verifier
-// is closed, so what it still holds of the handshake — Ke after a success,
-// the confirmation keys, Ke and the ephemeral secrets after a refusal — is
-// overwritten when the handshake ends ([spake2.Verifier.Close]). Caller
-// holds a.mu.
+// pake2Locked is the Pake2 that answers the Pake1 payload, with the
+// pairing's verifier made on the way. Caller holds a.mu and ends the pairing
+// on an error.
+func (a *PaseAdapter) pake2Locked(payload []byte) ([]byte, error) {
+	if a.stage != paseAwaitPake1 {
+		return nil, fmt.Errorf("%w: Pake1", errPaseStepOutOfOrder)
+	}
+	if a.verifierFactory == nil {
+		return nil, errors.New("bridge: PaseAdapter without verifier factory")
+	}
+	a.verifier = a.verifierFactory(a.paseContextLocked())
+	if a.verifier == nil {
+		return nil, errors.New("bridge: PaseAdapter factory returned nil verifier")
+	}
+	pA, err := spake2.DecodePake1(payload)
+	if err != nil {
+		return nil, fmt.Errorf("bridge: Pake1 decode: %w", err)
+	}
+	out, err := a.verifier.ProcessPake1(pA)
+	if err != nil {
+		return nil, fmt.Errorf("bridge: Pake1 verify: %w", err)
+	}
+	return spake2.EncodePake2(out), nil
+}
+
+// endHandshakeLocked ends the pairing in progress, if there is one — at a
+// refused message, at the confirmed Pake3 and when the provider drops the
+// adapter: its verifier is closed, which overwrites what that still holds of
+// the pairing ([spake2.Verifier.Close]), and its PBKDFParamRequest and
+// PBKDFParamResponse go, so no later message runs against it. The next
+// pairing starts with a PBKDFParamRequest of its own. Caller holds a.mu.
 func (a *PaseAdapter) endHandshakeLocked() {
+	a.stage = paseAwaitRequest
 	a.closeVerifierLocked()
 	a.pbkdfReqBytes = nil
 	a.pbkdfRespBytes = nil
@@ -469,23 +451,16 @@ func (a *PaseAdapter) closeVerifierLocked() {
 	}
 }
 
-// computePaseContextLocked derives the SPAKE2+ context per Matter
-// §4.14.1.2. Caller MUST hold a.mu — the function reads pbkdfReqBytes /
-// pbkdfRespBytes which the unlocked write path in
-// ProcessPBKDFParamRequest mutates. Returns an error when
-// ProcessPBKDFParamRequest hasn't run yet — commissioners are
-// required to send PBKDFParamRequest before Pake1 per Spec §4.14.1.2, so
-// missing capture state is a protocol violation the bridge surfaces
-// as a wrapped error.
-func (a *PaseAdapter) computePaseContextLocked() ([]byte, error) {
-	if len(a.pbkdfReqBytes) == 0 || len(a.pbkdfRespBytes) == 0 {
-		return nil, errors.New("bridge: Pake1 before PBKDFParamRequest/Response — context cannot be derived")
-	}
+// paseContextLocked is the context the pairing's key exchange is bound to
+// (Matter §4.14.1.2): the SHA-256 of [spake2.MatterContext], the
+// PBKDFParamRequest and the PBKDFParamResponse. Caller holds a.mu and
+// checked that the request was answered.
+func (a *PaseAdapter) paseContextLocked() []byte {
 	h := sha256.New()
 	h.Write([]byte(spake2.MatterContext))
 	h.Write(a.pbkdfReqBytes)
 	h.Write(a.pbkdfRespBytes)
-	return h.Sum(nil), nil
+	return h.Sum(nil)
 }
 
 // establishedSession names the PASE session the adapter's handshake
@@ -497,30 +472,18 @@ func (a *PaseAdapter) establishedSession() (datatype.SessionID, bool) {
 	return a.responderSessionID, a.established
 }
 
-// ProcessPake3 decodes the wire payload and runs the verifier
-// allocated during the matching ProcessPake1. On success the
-// optional [PaseAdapter.SetOnSessionEstablished] callback fires
-// with the freshly-derived Spake2+ shared secret and the adapter
-// returns a Secure-Channel StatusReport with
-// SESSION_ESTABLISHMENT_SUCCESS so the commissioner can complete
-// the handshake (Matter §4.14.1.2, PakeFinished). The verifier is cleared
-// after Pake3 so a stray follow-up Pake3 (e.g. retransmit) cannot
-// accidentally succeed against stale state.
+// ProcessPake3 checks the commissioner's key confirmation against the
+// pairing's verifier, hands the shared secret to the host
+// ([PaseAdapter.SetOnSessionEstablished]) and answers with the success
+// report that ends the pairing.
 //
-// On a Pake3 failure — a malformed payload OR a key-confirmation
-// mismatch (the on-wire symptom of a wrong passcode) — the adapter
-// clears the verifier and RETURNS the underlying error (a decode
-// error, or spake2.ErrConfirmationFailed) instead of emitting its own
-// StatusReport. The SecureChannel router's handlePase path then sends
-// exactly one StatusReport(FAILURE) AND counts the attempt toward the
-// cap of failed commissioning attempts. matter.js counts every PASE
-// pairing that fails before its session is established — an incorrect key
-// confirmation included — as a failed attempt of the window; swallowing the
-// error here let an attacker guess passcodes without ever tripping the cap.
-// Mirrors matter.js packages/protocol/src/session/pase/PaseServer.ts:187
-// at effbe2151 (throw UnexpectedDataError on incorrect key confirmation) →
-// :102-108 (catch, cancelPairing) → :118-120 (pairingFailed, counted by
-// packages/protocol/src/protocol/DeviceCommissioner.ts:251).
+// A pairing takes one Pake3, after its Pake1. Any other one, a malformed one,
+// one whose confirmation does not verify ([spake2.ErrConfirmationFailed]) and
+// a session the host refuses are errors that end the pairing; the bridge
+// answers with one failure report and counts a failed attempt. Mirrors
+// matter.js packages/protocol/src/session/pase/PaseServer.ts:185-203 at
+// effbe2151, with :102-108 and :118-120 for the failure, counted by
+// packages/protocol/src/protocol/DeviceCommissioner.ts:251.
 func (a *PaseAdapter) ProcessPake3(payload []byte) (reply mrp.HandshakeReply, err error) {
 	cb, sharedSecret, peerSessionID, err := a.consumePake3(payload)
 	if err != nil {
@@ -552,46 +515,24 @@ func (a *PaseAdapter) ProcessPake3(payload []byte) (reply mrp.HandshakeReply, er
 	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: body}, nil
 }
 
-// consumePake3 decodes + verifies the commissioner's cA under a.mu
-// and tears down the per-handshake verifier state either way. It
-// returns the pickup callback plus its inputs so [ProcessPake3] can
-// fire the callback after the lock is released.
+// consumePake3 checks the Pake3 payload and ends the pairing, either way. It
+// returns the host's callback with what it takes, for
+// [PaseAdapter.ProcessPake3] to call without a.mu.
 func (a *PaseAdapter) consumePake3(payload []byte) (cb PaseSessionEstablished, sharedSecret []byte, peerSessionID datatype.SessionID, err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	v := a.verifier
-	if v == nil {
-		// A Pake3 without a preceding Pake1 is a refused step like any
-		// other: the router counts it and ends the handshake, so the
-		// transcript goes with it (R2-P5 Fable F5).
-		a.endHandshakeLocked()
-		return nil, nil, 0, errors.New("bridge: PaseAdapter Pake3 without preceding Pake1")
+	defer a.endHandshakeLocked()
+	if a.stage != paseAwaitPake3 {
+		return nil, nil, 0, fmt.Errorf("%w: Pake3", errPaseStepOutOfOrder)
 	}
 	cA, err := spake2.DecodePake3(payload)
 	if err != nil {
-		// Clear the verifier — a retry after any Pake3 rejection MUST
-		// start fresh from Pake1 — and surface the decode error so
-		// handlePase emits the single StatusReport(FAILURE) and counts
-		// the attempt toward the brute-force cap.
-		a.endHandshakeLocked()
 		return nil, nil, 0, fmt.Errorf("bridge: Pake3 decode: %w", err)
 	}
-	if err := v.ProcessPake3(cA); err != nil {
-		// Clear the verifier so the next Pake1 re-starts cleanly, and
-		// surface the confirmation error (spake2.ErrConfirmationFailed
-		// for a wrong-passcode cA that does not match the verifier's
-		// expected hAY) so handlePase emits the single
-		// StatusReport(FAILURE) and increments the brute-force counter.
-		a.endHandshakeLocked()
+	if err := a.verifier.ProcessPake3(cA); err != nil {
 		return nil, nil, 0, err
 	}
-	sharedSecret = v.SharedSecret()
-	peerSessionID = a.peerSessionID
-	// A confirmed Pake3 ends the handshake too: the transcript has served
-	// its one context, and every exit of Pake3 drops it, so no later Pake1
-	// on this adapter runs against it (R2-P5 Fable F6).
-	a.endHandshakeLocked()
-	return a.onEstablished, sharedSecret, peerSessionID, nil
+	return a.onEstablished, a.verifier.SharedSecret(), a.peerSessionID, nil
 }
 
 // CaseAdapter wraps a [sigma.Responder] in the [CaseHandler] port.

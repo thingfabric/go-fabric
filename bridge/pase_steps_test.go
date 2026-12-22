@@ -138,6 +138,32 @@ func TestPASEPake3BeforePake1IsRefusedAndCounted(t *testing.T) {
 	})
 }
 
+// TestPASESecondPake1EndsThePairingAndCounts: a pairing takes one Pake1.
+// Another one — a new message, not the first sent again — ends the pairing
+// as a refused step, and a Pake3 that would have completed it begins and
+// establishes nothing.
+func TestPASESecondPake1EndsThePairingAndCounts(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r, _ := newPaseClaimRig(t)
+		p := beginPairing(t, r, 0xC0FFEE)
+		prover := p.prover()
+		if err := p.step(mrp.SCOpcodePake1, p.pake1(prover)); err != nil {
+			t.Fatal(err)
+		}
+		pake3 := p.pake3(prover)
+		if err := p.step(mrp.SCOpcodePake1, p.pake1(p.prover())); err == nil {
+			t.Error("the second Pake1 was accepted")
+		}
+		p.wantPairingRefused("a second Pake1")
+		_ = p.step(mrp.SCOpcodePake3, pake3)
+		p.none(300*time.Millisecond, "a Pake3 of the ended pairing")
+		if got := r.b.gate.attempts(); got != 1 {
+			t.Errorf("%d failed attempts after the Pake3, want 1", got)
+		}
+	})
+}
+
 // TestPASERetransmittedStepsLeaveThePairing: a datagram the commissioner
 // sends again — the same message counter — is acknowledged and changes
 // nothing, at every step; the pairing completes.
