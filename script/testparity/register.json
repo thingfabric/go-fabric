@@ -492,6 +492,7 @@
       "path": "packages/general/test/net/RetryScheduleTest.ts",
       "status": "partial",
       "go": [
+        "clock:TestRetryIntervals",
         "client/discovery:TestParityDiscovery_RetrySchedule",
         "client/discovery:TestSolicitor_DiscoverEndsWithTheScheduleAndTheCache",
         "client/interaction:TestRetries"
@@ -514,10 +515,10 @@
         {
           "it": "returns empty when maximumCount is 0",
           "class": "js-runtime-only",
-          "reason": "a maximumCount of 0 told apart from an undefined one; the module's Retries reads a zero field as unset (client/discovery)"
+          "reason": "a maximumCount of 0 told apart from an undefined one; clock.RetrySchedule reads a zero field as unset"
         }
       ],
-      "reason": "The retry schedule of client/discovery (Retries): defaults, initial interval, backoff, maximum count, timeout and its final-interval cut, the maximum interval, jitter and the merge with defaults. Missing: combinations and edge values the schedule computes without a test asserting them.",
+      "reason": "The one retry schedule, clock.RetrySchedule: defaults, initial interval, backoff, maximum count, timeout and its final-interval cut, the maximum interval, jitter and the merge with defaults. Missing: combinations and edge values the schedule computes without a test asserting them.",
       "snapshotSha": "5d4a5c5592082083deaddf034f01c3235e8e21ca"
     },
     {
