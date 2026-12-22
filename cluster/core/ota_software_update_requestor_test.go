@@ -1403,3 +1403,18 @@ func TestOTAUpdateApplied(t *testing.T) {
 		}
 	}
 }
+
+// TestQueryReportsAnIdleProgressOnce: a query that starts with
+// UpdateStateProgress null reports nothing about it, as matter.js, whose
+// write of an equal value is no change (OtaSoftwareUpdateRequestorServer.ts:622
+// at effbe2151).
+func TestQueryReportsAnIdleProgressOnce(t *testing.T) {
+	t.Parallel()
+	h := newOtaHarness(t, nil)
+	var told []datatype.AttributeID
+	defer h.r.OnAttributeChange(func(_ context.Context, c contract.Change) { told = append(told, c.Attributes...) })()
+	h.r.queryForUpdate(context.Background())
+	if slices.Contains(told, otadef.AttrUpdateStateProgress) {
+		t.Errorf("a query without a provider told of %v: the progress was null before and after", told)
+	}
+}
