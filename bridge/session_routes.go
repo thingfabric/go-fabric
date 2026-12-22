@@ -55,6 +55,11 @@ type sessionRoutes struct {
 	// ([sessionRoutes.bind]).
 	owners sessionMap
 
+	// subscribers are the sessions another stack of the node keeps that
+	// peers subscribe on ([Bridge.AddSubscriberSession]), by session id:
+	// the *subscriberRoute of each. None of them has a peerAddrs entry.
+	subscribers sessionMap
+
 	// mu serialises the session-route bindings with the
 	// per-connection session counts and handshake holds they keep
 	// ([sessionRoutes.bind], [sessionRoutes.unbind]). It is a leaf lock:
@@ -69,6 +74,25 @@ func (s *sessionRoutes) peerAddr(sid datatype.SessionID) (net.Addr, bool) {
 	raw, ok := s.peerAddrs.Load(sid)
 	addr, isAddr := raw.(net.Addr)
 	return addr, ok && isAddr
+}
+
+// subscriber returns the route of the session of another stack under sid,
+// nil for none.
+func (s *sessionRoutes) subscriber(sid datatype.SessionID) *subscriberRoute {
+	raw, _ := s.subscribers.Load(sid)
+	r, _ := raw.(*subscriberRoute)
+	return r
+}
+
+// addSubscriber records r under sid; false when sid has one already.
+func (s *sessionRoutes) addSubscriber(sid datatype.SessionID, r *subscriberRoute) bool {
+	_, taken := s.subscribers.LoadOrStore(sid, r)
+	return !taken
+}
+
+// removeSubscriber drops r from under sid and reports whether it was there.
+func (s *sessionRoutes) removeSubscriber(sid datatype.SessionID, r *subscriberRoute) bool {
+	return s.subscribers.CompareAndDelete(sid, r)
 }
 
 // rangePeers calls f for every bound session and its route, until f

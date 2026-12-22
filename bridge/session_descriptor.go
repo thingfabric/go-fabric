@@ -106,13 +106,24 @@ func describeSessionWith(sessions SessionLookup, sessionID datatype.SessionID) (
 	return resolver.DescriptorFor(sessionID)
 }
 
-// describeSession is [describeSessionWith] on the attached session
-// lookup: one read of sessionID's descriptor.
+// describeSession is one read of sessionID's descriptor: from the attached
+// session lookup ([describeSessionWith]), or from the session another stack
+// of the node keeps under the id ([Bridge.AddSubscriberSession]). An id both
+// know names no one session, so it is described by neither.
 func (b *Bridge) describeSession(sessionID datatype.SessionID) (SessionDescriptor, bool) {
 	b.mu.RLock()
 	sessions := b.sessions
 	b.mu.RUnlock()
-	return describeSessionWith(sessions, sessionID)
+	d, own := describeSessionWith(sessions, sessionID)
+	other, added, known := b.describeSubscriber(sessionID)
+	switch {
+	case !added:
+		return d, own
+	case own:
+		b.logSharedSessionID(sessionID)
+		return SessionDescriptor{}, false
+	}
+	return other, known
 }
 
 // resolveSessionFabric is the fabric of sessionID's descriptor, for the

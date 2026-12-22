@@ -80,8 +80,12 @@ type chunkSent struct {
 // and disarmed when the send fails. With chunkWaitHere it waits for the
 // answer: a status other than Success, a missing answer, done, abort or
 // the session's close end it with an error ([Bridge.awaitChunkStatusResponseWithin]).
-// With chunkWaitCaller it returns the armed wait.
+// With chunkWaitCaller it returns the armed wait. On a session of another
+// stack the exchange does the arming ([Bridge.sendSubscriberChunk]).
 func (b *Bridge) sendChunk(leg chunkLeg, i int, body []byte, chunk im.ReportData, wait chunkWait) (chunkSent, error) {
+	if r, ok := leg.src.(*subscriberRoute); ok {
+		return b.sendSubscriberChunk(r, leg, i, body, wait)
+	}
 	var waitCh <-chan statusAnswer
 	if wait != chunkNoWait {
 		waitCh = b.armStatusResponseWait(leg.sessionID, leg.exchangeID, leg.role)

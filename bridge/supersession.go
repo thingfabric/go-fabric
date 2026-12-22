@@ -78,11 +78,15 @@ func (b *Bridge) SessionSuperseded(olderID, newerID datatype.SessionID) {
 	}
 }
 
-// sessionLive reports whether the session lookup still holds sessionID.
+// sessionLive reports whether the session lookup still holds sessionID, or
+// another stack of the node does ([Bridge.AddSubscriberSession]).
 // The nil branch is defensive only: AttachSessionLookup installs
 // noopSessionLookup for a nil lookup, which always misses, and a bridge
 // with that lookup has no secure session to move.
 func (b *Bridge) sessionLive(sessionID datatype.SessionID) bool {
+	if b.routes.subscriber(sessionID) != nil {
+		return true
+	}
 	b.mu.RLock()
 	sessions := b.sessions
 	b.mu.RUnlock()
@@ -160,12 +164,13 @@ func (b *Bridge) logSupersessionRefused(olderID, newerID datatype.SessionID, rea
 // supersededTarget is target re-pointed at newerID. The subject — fabric,
 // node id, CATs — is the same on newerID by the supersession rule, and the
 // address is read per session at every send ([Bridge.currentPeerAddr]);
-// the fallback address becomes newerID's. The DestNodeID echo
+// the fallback address becomes newerID's. Either session may be one another
+// stack of the node keeps ([Bridge.routeOnSession]). The DestNodeID echo
 // (peerSourceNodeID) stays: it names the subscriber's node, which newerID
 // shares. Ongoing reports open a fresh exchange each, so the Subscribe
 // exchange the route remembers is not used on newerID.
 func (b *Bridge) supersededTarget(target subTarget, newerID datatype.SessionID) subTarget {
-	target.src = b.currentPeerAddr(newerID, target.src)
+	target.src = b.routeOnSession(newerID, target.src)
 	target.sessionID = newerID
 	return target
 }
