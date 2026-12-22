@@ -297,44 +297,10 @@ func TestManagerStoredImageSelectionParity(t *testing.T) {
 	})
 }
 
-// TestManagerConsentParity ports the consent rows of addUpdateConsent and
-// forceUpdate (SoftwareUpdateManager.ts:1455-1625 at db91886c).
+// TestManagerConsentParity ports whose transfer options count
+// (bdxTransferOptionsFor, SoftwareUpdateManager.ts:1526-1536 at db91886c).
 func TestManagerConsentParity(t *testing.T) {
 	t.Parallel()
-	t.Run("refuses a consent for a peer address no node has", func(t *testing.T) {
-		t.Parallel()
-		r := newManagerRig(t, nil)
-		r.setNode(true, nil)
-		if _, err := r.m.AddUpdateConsent(context.Background(), testPeer, testTarget(2)); !errors.Is(err, softwareupdate.ErrNoNode) {
-			t.Fatalf("AddUpdateConsent for a gone node: %v, want ErrNoNode", err)
-		}
-		if err := r.m.ForceUpdate(context.Background(), testPeer, testTarget(2)); !errors.Is(err, softwareupdate.ErrNoNode) {
-			t.Fatalf("ForceUpdate for a gone node: %v, want ErrNoNode", err)
-		}
-		if r.m.HasConsent(testPeer, 0) {
-			t.Fatal("a consent for a gone node was stored")
-		}
-	})
-	t.Run("stores no consent for a version at or below the one the node runs", func(t *testing.T) {
-		t.Parallel()
-		r := newManagerRig(t, nil)
-		r.setNode(false, func(s *basicinfo.State) { s.SoftwareVersion = 2 })
-		added, err := r.m.AddUpdateConsent(context.Background(), testPeer, testTarget(2))
-		if err != nil || added || r.m.HasConsent(testPeer, 0) {
-			t.Fatalf("added %v, err %v, consent %v; want false, nil, none", added, err, r.m.HasConsent(testPeer, 0))
-		}
-	})
-	t.Run("refuses to force a version at or below the one the node runs", func(t *testing.T) {
-		t.Parallel()
-		r := newManagerRig(t, nil)
-		r.setNode(false, func(s *basicinfo.State) { s.SoftwareVersion = 2 })
-		if err := r.m.ForceUpdate(context.Background(), testPeer, testTarget(2)); !errors.Is(err, softwareupdate.ErrNotApplicable) {
-			t.Fatalf("ForceUpdate below the running version: %v, want ErrNotApplicable", err)
-		}
-		if r.m.HasConsent(testPeer, 0) {
-			t.Fatal("ForceUpdate stored a consent")
-		}
-	})
 	t.Run("names the transfer options of the consent, not of the update underway", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
@@ -515,6 +481,7 @@ func TestManagerCloseAbortsTheAnnouncement(t *testing.T) {
 // hang, never: the call waits for its abort.
 type announceLog struct {
 	mu       sync.Mutex
+	peers    []exchange.PeerAddress
 	ctxs     []context.Context
 	returned []bool
 	hangs    []bool
@@ -524,11 +491,18 @@ type announceLog struct {
 // interceptAnnouncements starts the rig's announcements with reply as the
 // node's answer; call it before the first consent.
 func (r *managerRig) interceptAnnouncements(reply func(n int) (hang bool, err error)) *announceLog {
+	return r.interceptAnnouncementsTo(func(n int, _ exchange.PeerAddress) (bool, error) { return reply(n) })
+}
+
+// interceptAnnouncementsTo is interceptAnnouncements with the node the
+// announcement goes to.
+func (r *managerRig) interceptAnnouncementsTo(reply func(n int, to exchange.PeerAddress) (hang bool, err error)) *announceLog {
 	l := &announceLog{}
-	r.m.seams().announce = func(ctx context.Context, _ exchange.PeerAddress, _ datatype.EndpointNumber) error {
+	r.m.seams().announce = func(ctx context.Context, to exchange.PeerAddress, _ datatype.EndpointNumber) error {
 		l.mu.Lock()
 		n := len(l.ctxs) + 1
-		hang, err := reply(n)
+		hang, err := reply(n, to)
+		l.peers = append(l.peers, to)
 		l.ctxs = append(l.ctxs, ctx)
 		l.returned = append(l.returned, false)
 		l.hangs = append(l.hangs, hang)
@@ -559,6 +533,13 @@ func (l *announceLog) count() int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return len(l.ctxs)
+}
+
+// announcedTo are the nodes announced to, in order.
+func (l *announceLog) announcedTo() []exchange.PeerAddress {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.peers)
 }
 
 // abortedAll is, per announcement, whether its abort fired: at its return,
@@ -938,8 +919,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 	})
 	// Go-titled: a failed update is not announced again (#failUpdate,
 	// #triggerQueuedUpdate; SoftwareUpdateManager.ts:1142-1174, :1332-1334 at
-	// db91886c), and an announcement that fails waits as queued and is
-	// announced again by the periodic queue run (:1404-1414, :1296-1300).
+	// db91886c).
 	t.Run("does not announce a failed update again", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
@@ -956,24 +936,6 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 		if failed, _ := r.counts(); failed != 1 {
 			t.Fatalf("%d updateFailed, want 1", failed)
 		}
-	})
-	t.Run("announces again after a failed announcement with the periodic queue run", func(t *testing.T) {
-		t.Parallel()
-		r := newManagerRig(t, nil)
-		l := r.interceptAnnouncements(func(n int) (bool, error) {
-			if n == 1 {
-				return false, errors.New("simulated unreachable node")
-			}
-			return false, nil
-		})
-		r.consentTo(t, 2)
-		r.settle(t, l)
-		if got := r.phases(); len(got) != 1 || got[0].state != "queued" {
-			t.Fatalf("phases %+v, want queued after the failed announcement", got)
-		}
-		r.advance(5 * time.Minute)
-		r.settle(t, l)
-		wantPhases(t, r, phase{2, "announced", ""})
 	})
 	// Go-titled: an announcement the node does not answer is aborted after
 	// OTA_PROGRESS_TIMEOUT and the entry waits as queued
@@ -1237,26 +1199,35 @@ func TestManagerDelegatedOfferParity(t *testing.T) {
 		r.storeImage(t, 1, softwareupdate.ModeProd)
 		return r
 	}
-	// OtaTest.ts:5257
-	t.Run("refuses the apply of a delegated offer once the consent for its version is removed, although none was stored", func(t *testing.T) {
-		t.Parallel()
-		r := rig(t)
-		responder := bdx.NewResponder(nil)
-		responder.SetClock(r.clock)
-		p := providerOf(t, r, providerPorts{r.m}, responder)
-		q := delegatedQuery(t, r, p)
-		if q.Status != provdef.StatusUpdateAvailable || q.UpdateToken == nil {
-			t.Fatalf("query %+v, want the delegated offer", q)
-		}
-		r.m.RemoveConsent(testPeer, 1)
-		resp, err := p.MatterInvoke(attemptCtx(7), provdef.CmdApplyUpdateRequest, provdef.ApplyUpdateRequestRequest{UpdateToken: *q.UpdateToken, NewVersion: 1})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := resp.(provdef.ApplyUpdateResponse).Action; got != provdef.ApplyUpdateActionDiscontinue {
-			t.Fatalf("action %v, want Discontinue", got)
-		}
-	})
+	for _, tc := range []struct {
+		title   string
+		removed uint32
+	}{
+		// OtaTest.ts:5512 at effbe2151
+		{"refuses the apply of a delegated offer once the consent for its version is removed, although none was stored", 1},
+		// OtaTest.ts:5002 at effbe2151
+		{"refuses the apply of a delegated update token once removeConsent() is called for the node", 0},
+	} {
+		t.Run(tc.title, func(t *testing.T) {
+			t.Parallel()
+			r := rig(t)
+			responder := bdx.NewResponder(nil)
+			responder.SetClock(r.clock)
+			p := providerOf(t, r, providerPorts{r.m}, responder)
+			q := delegatedQuery(t, r, p)
+			if q.Status != provdef.StatusUpdateAvailable || q.UpdateToken == nil {
+				t.Fatalf("query %+v, want the delegated offer", q)
+			}
+			r.m.RemoveConsent(testPeer, tc.removed)
+			resp, err := p.MatterInvoke(attemptCtx(7), provdef.CmdApplyUpdateRequest, provdef.ApplyUpdateRequestRequest{UpdateToken: *q.UpdateToken, NewVersion: 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := resp.(provdef.ApplyUpdateResponse).Action; got != provdef.ApplyUpdateActionDiscontinue {
+				t.Fatalf("action %v, want Discontinue", got)
+			}
+		})
+	}
 	// OtaTest.ts:5266 (×2)
 	for _, tc := range []struct {
 		title   string

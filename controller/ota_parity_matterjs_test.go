@@ -192,6 +192,15 @@ func TestOTANoUpdatesWithoutRequestorParity(t *testing.T) {
 	if len(got) != 0 {
 		t.Errorf("updates %+v, want none", got)
 	}
+	// OtaTest.ts:1532 at effbe2151, "refuses to force an update of a node
+	// without OTA requestor, storing no consent".
+	r.run(t, func(ctx context.Context) error {
+		err := r.c.SoftwareUpdates().ForceUpdate(ctx, r.peer(t), softwareupdate.Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: 2})
+		if !errors.Is(err, softwareupdate.ErrNotApplicable) || r.c.SoftwareUpdates().HasConsent(r.peer(t), 0) {
+			t.Errorf("ForceUpdate = %v, consent %v; want ErrNotApplicable and none", err, r.c.SoftwareUpdates().HasConsent(r.peer(t), 0))
+		}
+		return nil
+	})
 	r.run(t, func(ctx context.Context) error {
 		if ok, err := r.c.SoftwareUpdates().AddUpdateConsent(ctx, r.peer(t), softwareupdate.Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: 2}); ok || err != nil {
 			t.Errorf("AddUpdateConsent = %v, %v; want not applicable", ok, err)
