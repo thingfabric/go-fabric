@@ -46,18 +46,21 @@ func (p *Peer) HintAddresses(addrs ...netip.AddrPort) int {
 	if c == nil {
 		return 0
 	}
+	usable := make([]discovery.Address, 0, len(addrs))
+	for _, ap := range addrs {
+		ip := ap.Addr().Unmap()
+		if !unicastDestination(ip) || ap.Port() == 0 || (ip.Is6() && ip.IsLinkLocalUnicast() && ip.Zone() == "") {
+			continue
+		}
+		usable = append(usable, discovery.Address{IP: named(ip), Port: ap.Port()})
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.ctx.Err() != nil || c.session != nil {
 		return 0
 	}
 	n, over := 0, 0
-	for _, ap := range addrs {
-		ip := ap.Addr().Unmap()
-		if !unicastDestination(ip) || ap.Port() == 0 || (ip.Is6() && ip.IsLinkLocalUnicast() && ip.Zone() == "") {
-			continue
-		}
-		a := discovery.Address{IP: named(ip), Port: ap.Port()}
+	for _, a := range usable {
 		if c.candidates.at(a.AddrPort()).hint != hintNone || c.candidates.inUse(a.AddrPort()) {
 			continue
 		}
