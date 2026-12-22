@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12549,
+  "entry_points": 12541,
   "initializers": 421,
   "entry_packages": [
     ".",
@@ -338,9 +338,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29762,
-    "reachable": 22807,
-    "whitelisted": 6937,
+    "total_exported": 29757,
+    "reachable": 22806,
+    "whitelisted": 6933,
     "unreachable": 18
   },
   "by_package": [
@@ -11158,28 +11158,28 @@
       "identifier": "TestSeam_ClosedCacheRunsNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/seam_test.go",
-      "line": 88
+      "line": 85
     },
     {
       "package": "client/discovery",
-      "identifier": "TestSeam_EachServiceSpeaksOnceInATurn",
+      "identifier": "TestSeam_FollowUpsOfATurn",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/seam_test.go",
-      "line": 103
+      "line": 100
     },
     {
       "package": "client/discovery",
       "identifier": "TestSeam_StreamThatFindsTheCacheClosed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/seam_test.go",
-      "line": 163
+      "line": 161
     },
     {
       "package": "client/discovery",
       "identifier": "TestSeam_TimerStoppedWhileItWaits",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/seam_test.go",
-      "line": 138
+      "line": 136
     },
     {
       "package": "client/discovery",
@@ -22446,13 +22446,6 @@
     },
     {
       "package": "cluster/switch",
-      "identifier": "TestAPanickingEmitterLeavesTheRest",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/switch/server_test.go",
-      "line": 302
-    },
-    {
-      "package": "cluster/switch",
       "identifier": "TestConcurrentInputs",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/server_test.go",
@@ -24788,20 +24781,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/offer_record_internal_test.go",
       "line": 20
-    },
-    {
-      "package": "controller/camera",
-      "identifier": "TestRegistryAfterAPanickingAnnouncement",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/camera/registry_outbox_internal_test.go",
-      "line": 62
-    },
-    {
-      "package": "controller/camera",
-      "identifier": "TestRegistryAnnouncesOneAtATime",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/camera/registry_outbox_internal_test.go",
-      "line": 36
     },
     {
       "package": "controller/camera",
@@ -40324,38 +40303,31 @@
     },
     {
       "package": "mdns",
-      "identifier": "TestResponderObserverHearsOneEventAtATime",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "mdns/observe_test.go",
-      "line": 194
-    },
-    {
-      "package": "mdns",
       "identifier": "TestResponderObserverInterfaceChange",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/observe_test.go",
-      "line": 160
+      "line": 158
     },
     {
       "package": "mdns",
       "identifier": "TestResponderObserverReportsAnnouncementsAndQueries",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/observe_test.go",
-      "line": 47
+      "line": 45
     },
     {
       "package": "mdns",
       "identifier": "TestResponderObserverUnset",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/observe_test.go",
-      "line": 92
+      "line": 90
     },
     {
       "package": "mdns",
       "identifier": "TestResponderObserversOutsideTheLock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/observe_test.go",
-      "line": 119
+      "line": 117
     },
     {
       "package": "mdns",
