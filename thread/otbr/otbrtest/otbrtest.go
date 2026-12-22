@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package otbrtest is an OpenThread Border Router's REST surface in
 // process, for the tests of thread/otbr and of the Thread Border Router

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package fabrictest runs Matter devices and controllers of this module in
 // one test process, on an in-memory network and one test clock, so a test

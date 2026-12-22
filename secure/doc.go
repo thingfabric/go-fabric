@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package secure is the root of the module's security packages and holds no
 // code of its own: the Matter Secure Channel and its handshakes live in the

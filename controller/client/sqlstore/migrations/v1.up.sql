@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v1: the client node store (brief AL §8). The statements are
 -- controller/client/sqlstore/schema.sql's.

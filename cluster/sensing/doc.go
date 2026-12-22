@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package sensing contains the server of the AmbientContextSensing cluster
 // (0x0431, milestone 6, concept v10 §C wave 26-C): a sensor that reports

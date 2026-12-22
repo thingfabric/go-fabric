@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package fabricscopecheck guards two rules of fabric-scoped data: the
 // removal of a fabric's state, and its scoping on a read.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package testquality guards two habits that let a test pass without
 // testing anything (review II, phase 5a, unit tassert, guards G1 and G2).

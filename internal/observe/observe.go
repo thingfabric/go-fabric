@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package observe is the one observer form of the module: the host
 // callbacks of one event, registered with an `On…(fn) (stop func())`

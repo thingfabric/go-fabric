@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package memnet is the module's in-memory datagram network: sockets
 // addressed like UDP whose datagrams travel over channels, so a reader

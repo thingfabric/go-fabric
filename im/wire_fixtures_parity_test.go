@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Parity test: verifies that each Go MarshalTLV encoder produces the same wire
 // bytes as the matter.js HEAD reference encoder for the same logical input.

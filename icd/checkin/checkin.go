@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package checkin is the Check-In Protocol message codec and its counter
 // validation (Matter Core §4.22.3), the payload an intermittently connected

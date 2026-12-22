@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package surfacetest has the policies the tests of a surface policy
 // chain use: one that removes, one that refuses and one that keeps the

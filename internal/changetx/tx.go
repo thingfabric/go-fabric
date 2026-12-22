@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package changetx is the call-scoped collector of one host set: the
 // notifications a cluster server's SetAttributes makes while it applies

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package netinfra holds the network-infrastructure servers of a Network
 // Infrastructure Manager or a Thread Border Router: WiFiNetworkManagement

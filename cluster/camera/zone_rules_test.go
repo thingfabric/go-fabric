@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // The ZoneManagement rules no chip case reaches, each against the
 // ZoneManagementCluster.cpp line it holds.

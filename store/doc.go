@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package store persists the Matter bridge's operational state:
 // fabrics, node identities (NOC chain + private key + IPK), group

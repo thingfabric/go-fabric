@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // White-box tests for the chunked-write InvalidAction rules added to
 // dispatchWriteRequest in receive_dispatch.go: a WriteRequest that

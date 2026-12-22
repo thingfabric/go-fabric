@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v12 (review II, R2-P7-sec-01, decision 270): a resumption
 -- record carries the role that wrote it. initiator is 1 when the CASE

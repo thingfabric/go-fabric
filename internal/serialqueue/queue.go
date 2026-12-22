@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package serialqueue is the serial callback goroutine of the facade's
 // `…Async` callbacks: a device's (device) and the node's own (node's

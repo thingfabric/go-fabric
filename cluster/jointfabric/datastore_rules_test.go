@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // JointFabricDatastore rules connectedhomeip's unit tests leave open: the
 // commands' statuses (joint-fabric-datastore-server.cpp at 6170af84 and

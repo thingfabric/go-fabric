@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v1: matter_endpoints and matter_endpoint_allocation, the DDL
 -- the package has carried since go-fabric v0.1.0. The statements are

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package levelcontrol contains the Matter LevelControl cluster server
 // (0x0008) — the cluster Matter offers for a characteristic that moves

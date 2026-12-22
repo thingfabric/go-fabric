@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package modeselect contains the Matter ModeSelect cluster server
 // (0x0050) — the cluster Matter offers for a characteristic that is set

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package portbind classifies a listen error for the UDP/TCP port pair
 // the bridge and the controller bind: [Taken] reports whether the TCP

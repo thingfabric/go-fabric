@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package deepcopy holds the one list copy the cluster servers share: a
 // list of generated values copied entry by entry through each entry's

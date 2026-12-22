@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package sealseam carries the one-way seams through which the controller
 // reaches the seal of the two stores it keeps on one database — store's

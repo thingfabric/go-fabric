@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // The device type of the commissionable advertisement (the DT key and the
 // _T<id> subtype) when the host states none: inferred from the endpoints

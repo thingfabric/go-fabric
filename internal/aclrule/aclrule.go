@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package aclrule is the access-control covering rule: whether an
 // access-control entry's subjects name a requester, whether its targets

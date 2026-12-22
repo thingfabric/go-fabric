@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package alarmbase contains one server for the Matter AlarmBase cluster
 // family, instantiated for its three derivations: DishwasherAlarm

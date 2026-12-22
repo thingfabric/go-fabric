@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package vocabseam carries the one-way seam through which the server
 // runtime, cluster/specserver, reaches the unexported helpers of the model

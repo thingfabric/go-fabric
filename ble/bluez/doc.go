@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package bluez is the BlueZ platform of both BLE roles over the D-Bus
 // system bus, without cgo (ADR 0024 decision 3): the commissioner's

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package valueenc runs one value encoder in isolation: on an encoder of
 // its own, under a recover, and judged by what it wrote. It is the

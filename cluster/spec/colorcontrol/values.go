@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package colorcontrol is the generated definition of the Matter
 // ColorControl cluster (definition_gen.go, server_gen.go), the colour-space

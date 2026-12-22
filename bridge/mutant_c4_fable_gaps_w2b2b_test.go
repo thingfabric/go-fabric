@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Kill tests for five C4 survivors first registered as equivalents and
 // reclassed test gaps by the Fable read of w2-b2b (phase 8 wave 2b,

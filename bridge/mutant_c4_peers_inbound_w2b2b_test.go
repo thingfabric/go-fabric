@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Kill tests for the C4 survivors on the peer and inbound paths:
 // case_initiator.go's connectPeer, subscription_reestablish.go's

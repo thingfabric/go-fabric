@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package esphome is a platform of the commissioner's BLE seam that needs no
 // Bluetooth adapter: a [ble.Central] whose radios are ESPHome Bluetooth

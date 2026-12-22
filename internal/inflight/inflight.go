@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package inflight counts the work a host's stack has in hand, so a test
 // site that paces the stack on a fake clock moves the clock only while

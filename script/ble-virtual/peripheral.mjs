@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 //
 // The BLE peripheral of the ble-virtual job (script/ble-virtual-test.sh,
 // ADR 0024 decision 5 as amended 2026-10-18): a matter.js on/off light that

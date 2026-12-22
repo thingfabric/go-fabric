@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package jointfabric serves the two clusters of a Joint Fabric
 // administrator (device type 0x0130): JointFabricDatastore (0x0752), the

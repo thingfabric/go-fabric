@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package pump contains the Matter PumpConfigurationAndControl cluster
 // server (0x0200), the cluster the Pump device type (0x0303) mandates

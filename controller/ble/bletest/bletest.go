@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package bletest is an in-memory BLE stack for tests: a [Central] that
 // implements ble.Central and the [Peripheral]s it reaches, each a GATT

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package camera contains the servers of the camera surface (milestone 6,
 // concept v10 §C waves 26-A1 to 26-A3): the signalling side of a WebRTC

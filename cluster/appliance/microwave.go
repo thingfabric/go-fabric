@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package appliance contains the servers of the appliance control
 // clusters a device of the laundry, kitchen or oven families carries

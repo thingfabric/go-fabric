@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package coreseam carries the one-way seams through which the module's
 // tests reach what a cluster/core server does without a public knob: the

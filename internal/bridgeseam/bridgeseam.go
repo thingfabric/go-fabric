@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package bridgeseam carries the one-way seams through which packages of
 // this module reach bridge internals that are not public API: the

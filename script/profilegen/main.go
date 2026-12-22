@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Command profilegen generates the controller profiles (concept v11 §C.6,
 // brief S5 part 2) from the evidence register

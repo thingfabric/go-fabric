@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package pairsignal carries the device side's diagnostic signals from
 // where they happen — the bridge's PASE responder and invoke path, the

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package storetest is the contract test of the persistence port
 // [store.Port]. [Run] drives one table of cases against any implementation:

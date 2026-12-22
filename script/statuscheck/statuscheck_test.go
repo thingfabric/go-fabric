@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package statuscheck guards ADR 0026 principle 8: a server spells its
 // wire status through cluster/spec's one typed status error, and wraps

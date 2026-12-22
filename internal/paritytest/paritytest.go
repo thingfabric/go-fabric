@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package paritytest is the shared support of the cluster packages'
 // *_parity_matterjs_test.go files: the cluster entries of

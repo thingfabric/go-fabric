@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package mattercert decodes and verifies Matter Operational
 // Certificates (NOC, ICAC, RCAC) per Matter Core Specification §6.5.

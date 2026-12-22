@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Command apidiff is the API-break guard (ADR 0025 principle 9, concept
 // v6 A.4): it compares the public packages of the module with the last

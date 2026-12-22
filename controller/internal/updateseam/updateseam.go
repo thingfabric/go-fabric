@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package updateseam carries the one-way seam through which the update
 // manager, controller/internal/updates, reaches the unexported helpers of

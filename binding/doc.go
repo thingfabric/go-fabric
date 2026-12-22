@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package binding resolves the entries of the node's Binding servers into
 // the peers they direct: matter.js's BindingManager

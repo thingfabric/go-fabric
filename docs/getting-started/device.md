@@ -41,7 +41,7 @@ without leaving the facade.
 <!-- program: examples/quickstart-device/main.go -->
 ```go
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Command quickstart-device is the smallest Matter bridge on go-fabric: one
 // on/off light under the node's Aggregator, its state in one SQLite file,

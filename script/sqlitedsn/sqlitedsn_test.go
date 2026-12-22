@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package sqlitedsn guards the one way a SQLite `file:` URI is built in
 // this module: by store.OpenSQLite (store/sqlite.go), which assembles it

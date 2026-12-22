@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // White-box tests for unexported helpers in general_diagnostics.go and
 // basic_information.go. Uses package core (not core_test) to access

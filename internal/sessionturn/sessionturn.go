@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package sessionturn carries the turn of a session's message through the
 // context its handler runs under: the bridge hands a session's messages to

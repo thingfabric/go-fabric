@@ -13,7 +13,7 @@ toggles the light.
 <!-- program: examples/host-view/main.go -->
 ```go
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Command host-view is a Matter bridge as a host sees go-fabric: two
 // devices declared once, a node, the changes a controller makes told

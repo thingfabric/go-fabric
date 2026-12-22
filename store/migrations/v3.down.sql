@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Reverts v3: rebuilds matter_group_key_map with the foreign key into
 -- matter_group_keys again (v1's definition). This step is lossy: an

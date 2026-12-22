@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package aesccm implements AES-CCM-128 with a 13-byte nonce and a
 // 16-byte tag — the AEAD primitive Matter uses for Secure Channel

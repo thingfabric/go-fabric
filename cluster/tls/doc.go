@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package tls holds the kit's servers of the two TLS clusters a camera's
 // push transport depends on: TlsCertificateManagement

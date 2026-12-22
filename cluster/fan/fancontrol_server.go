@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package fan contains the Matter FanControl cluster server (0x0202), the
 // mandatory application cluster of the Fan (0x002B), AirPurifier (0x002D)

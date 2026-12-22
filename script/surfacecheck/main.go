@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Command surfacecheck regenerates the surface snapshot: what a controller
 // sees of the reference daemon (examples/reference-bridge), composed with

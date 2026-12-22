@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package metriclabel holds the module's side of the metric attributes
 // (contract.MetricAttributeKeys, concept v17): the precomputed attribute

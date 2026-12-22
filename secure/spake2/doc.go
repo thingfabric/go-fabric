@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package spake2 implements SPAKE2+ over P-256 per Matter Core
 // Specification §3.10 (which itself profiles RFC 9383). SPAKE2+ is

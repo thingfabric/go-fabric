@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package filter contains one server for the Matter ResourceMonitoring
 // cluster family, instantiated for the two derivations the AirPurifier and

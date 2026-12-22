@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package cluster contains Matter cluster server implementations that
 // the bridge attaches to assembled endpoints. It is split into:

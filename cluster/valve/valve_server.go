@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package valve contains the Matter ValveConfigurationAndControl cluster
 // server (0x0081): a valve that opens and closes, with the Level (LVL)

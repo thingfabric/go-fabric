@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package-internal tests that exercise unexported helpers (hexDump,
 // hexNibble, hexParse) used by the conformance vector runner.

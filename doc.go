@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package fabric is Matter in pure Go: the device and bridge side and a
 // full commissioner/controller, as an embeddable library. It follows

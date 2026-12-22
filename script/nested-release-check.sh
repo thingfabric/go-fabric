@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2026 SukramJ.
+# Copyright (C) 2026 The go-fabric Authors.
 #
 # The release shape of the nested modules (review II, R2-P5-sup-01). In
 # this tree every nested module builds through a replace of go-fabric to

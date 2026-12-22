@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package setup encodes Matter Onboarding Payloads per Matter Core
 // Specification 1.5.1 §5.1 (Manual Pairing Code) and §5.7 (QR Code

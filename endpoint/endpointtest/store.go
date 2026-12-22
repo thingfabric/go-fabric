@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 //nolint:thelper // each case is a test body that RunStore runs as a subtest, not a helper: its failures belong to its own lines
 package endpointtest

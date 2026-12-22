@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package attestids reads the Matter vendor and product id of an
 // attestation certificate's distinguished name — the one implementation of

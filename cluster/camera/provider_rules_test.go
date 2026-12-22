@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // WebRtcTransportProvider handler rules: chip has no handler tests, so
 // each case here is the parity proof of the connectedhomeip line it cites

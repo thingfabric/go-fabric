@@ -88,7 +88,7 @@ in v0.18.0.
 <!-- program: examples/quickstart-controller/main.go -->
 ```go
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Command quickstart-controller is the smallest Matter controller on
 // go-fabric: it keeps one fabric in a SQLite file, pairs a node by its QR or

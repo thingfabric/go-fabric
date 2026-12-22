@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Tests for global attribute (FeatureMap 0xFFFC, ClusterRevision 0xFFFD),
 // OccupancySensing server, Pressure/BooleanState extras, luxToMatter edge cases,

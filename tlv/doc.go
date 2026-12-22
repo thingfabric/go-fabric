@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package tlv implements the Matter TLV (Type-Length-Value) codec
 // per Matter Core Specification §A.7.

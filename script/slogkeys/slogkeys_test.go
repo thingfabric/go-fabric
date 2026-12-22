@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package slogkeys guards the attribute-key convention of ADR 0026
 // principle 9 (docs/guides/observability.md): a log attribute built with

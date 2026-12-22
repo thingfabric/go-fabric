@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package memstore is the in-memory implementation of the persistence port
 // [store.Port]: the second implementation beside SQLite's [store.Store],

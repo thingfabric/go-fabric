@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package specbase holds the helpers the cluster vocabulary (cluster/spec)
 // and the server runtime (cluster/specserver) share that name no

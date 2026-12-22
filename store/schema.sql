@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- The DDL for the matter_* tables this package reads and writes. It is
 -- embedded into the package and reachable as store.Schema(), so a host does

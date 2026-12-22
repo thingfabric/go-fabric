@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Kill tests for the C4 survivors in conn.go: the route helpers, the
 // session-route binding, the handshake holds and the connection close

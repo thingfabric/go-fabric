@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // White-box tests for the ClosureControl attribute encodings added to
 // defaultAttributeValueWriter. Lives in package bridge because the writer

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // White-box tests locking in the acceptance side of the Subscribe
 // matched-path gate (subscribe.go handleSubscribeRequest,

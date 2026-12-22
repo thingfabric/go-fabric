@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2026 SukramJ.
+# Copyright (C) 2026 The go-fabric Authors.
 #
 # go-fabric's certification harness image: matter.js's CHIP image (the
 # Makefile's CHIP_TEST_IMAGE, ghcr.io/matter-js/chip) with what the Joint

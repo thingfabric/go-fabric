@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v4 (go-fabric v0.3.0): the OTA requestor's DefaultOTAProviders
 -- (CHANGELOG [0.3.0], ADR 0019). The statement is store/schema.sql's.

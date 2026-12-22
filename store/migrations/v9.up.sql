@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v9 (review II, decisions 107 and 109, Q-port-6): the CASE
 -- resumption record carries the peer's session parameters, so one record

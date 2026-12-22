@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Command g2consumer is the gate-2 consumer's bridge: four devices on the
 // declaration — a dimmable light the program dims every second, a contact

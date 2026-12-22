@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package deviceseam carries the one-way seam through which a node binds
 // the devices its Aggregator holds: the lifecycle of device.Device

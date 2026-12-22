@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Kill tests for the C4 survivors of the repeat at 160079617 outside
 // #602's rows (#630): mutants of bridge/ that neither the bridge tests nor

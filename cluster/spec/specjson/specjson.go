@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package specjson is the JSON form of a value of the generated cluster
 // definitions (cluster/spec/<cluster>): a request or response command's

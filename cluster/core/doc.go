@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package core hosts the Matter cluster servers of the system and utility
 // clusters: the ones a root node, a bridged endpoint or any device type

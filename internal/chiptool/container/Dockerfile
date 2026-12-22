@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2026 SukramJ.
+# Copyright (C) 2026 The go-fabric Authors.
 #
 # One container that plays "the Linux host" of the chip-tool suite's host
 # fallback (internal/chiptool/doc.go): the pinned chip-tool with the

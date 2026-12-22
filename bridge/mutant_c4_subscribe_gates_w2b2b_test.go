@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Kill tests for the C4 survivors in the gates of subscribe.go's
 // subscribeWith / handleSubscribeRequest / rejectSubscribeStatus

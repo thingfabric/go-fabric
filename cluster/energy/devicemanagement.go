@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0.
 
 // This file and evse.go add DeviceEnergyManagement (0x0098) and
 // EnergyEvse (0x0099); both are built on a generated cluster definition

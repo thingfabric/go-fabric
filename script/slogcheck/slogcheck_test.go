@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package slogcheck guards the injected-logger half of ADR 0026
 // principle 9: every component takes a *slog.Logger, and slog.Default()

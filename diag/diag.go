@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package diag holds the diagnostic shapes both roles serve: the
 // session snapshot ([SessionDiagnostics]), the trace's event ([thingfabric.dev/go-fabric/diagevent.Event])

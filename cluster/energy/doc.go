@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package energy holds the servers of the Matter energy-management
 // clusters a bridged appliance offers: WaterHeaterManagement (0x0094) for

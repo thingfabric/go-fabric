@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package failsafetest is test support for the fail-safe role of the root's
 // GeneralCommissioning server ([core.FailSafeContext]): a role whose hooks

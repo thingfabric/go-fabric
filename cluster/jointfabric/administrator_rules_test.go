@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // JointFabricAdministrator rules: connectedhomeip has no unit test of the
 // server file (joint-fabric-administrator-server.cpp at 6170af84); its

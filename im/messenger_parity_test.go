@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Mirrors matter.js packages/protocol/test/interaction/InteractionClientMessengerTest.ts
 // (all 5 cases, lines 80–291).

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Command ble-wifi-light is a Matter node on Linux that is commissioned over
 // Bluetooth LE and joins the Wi-Fi network its commissioner provisions: one

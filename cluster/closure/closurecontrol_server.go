@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package closure contains the Matter ClosureControl cluster server
 // (0x0104) for the Positioning + Ventilation feature profile. It is

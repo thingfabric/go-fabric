@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package a is the analyzer's fixture: one function reached only from a
 // package-level var's initializer, one exported method no test calls.

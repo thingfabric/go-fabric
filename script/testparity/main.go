@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package main is the matter.js test-porting register: which of matter.js's
 // test files at the schema pin this module has ported to Go tests, which it

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package dclfetch refreshes the offline DCL trust set of
 // controller/dcl/snapshot from the ledger: the work of

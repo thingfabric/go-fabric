@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package softwareupdate is the controller's OTA push: matter.js's
 // SoftwareUpdateManager and OtaAnnouncements

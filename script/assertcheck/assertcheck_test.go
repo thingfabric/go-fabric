@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package assertcheck guards the syntactic part of review decision E21
 // (a public port's capability is part of its contract, not found by a

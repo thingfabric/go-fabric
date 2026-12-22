@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2026 SukramJ.
+# Copyright (C) 2026 The go-fabric Authors.
 """MkDocs hook: repository links in the published site.
 
 A page under docs/ links to files outside docs/ (CLAUDE.md, notes/,

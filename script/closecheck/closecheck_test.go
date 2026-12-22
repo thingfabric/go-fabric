@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package closecheck guards the part of ADR 0026 principle 5 a syntax
 // tree can see beyond script/quiescecheck: a type that starts goroutines

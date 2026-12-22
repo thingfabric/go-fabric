@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package idvalue turns the Matter identifier types of package datatype
 // back into the plain integers they are on the wire, for the code that

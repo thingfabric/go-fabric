@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package link is the controller's link operation: a unicast Binding on a
 // source endpoint together with the Operate grant on the target node that

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package exchangeseam carries the one-way seams into client/exchange that
 // are not public API. The first is the one through which a test

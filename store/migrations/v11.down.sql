@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Reverts v11. The GroupKeyMap entries stay and lose their written order:
 -- a v10 store reads them by GroupID ascending. The resumption records stay

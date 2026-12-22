@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package der is the module's one decoder of DER as a tree of nodes, for
 // input nobody vouches for: a device's attestation certificates and

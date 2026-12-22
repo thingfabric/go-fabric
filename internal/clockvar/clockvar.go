@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package clockvar holds a [clock.Clock] that a component's SetClock may
 // replace while its goroutines read it: an atomic pointer, so a reader

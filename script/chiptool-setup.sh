@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2026 SukramJ.
+# Copyright (C) 2026 The go-fabric Authors.
 #
 # Makes the connectedhomeip source CLAUDE.md sends you to when chip-tool or
 # a CHIP test case behaves unexpectedly: a sparse, shallow checkout AT THE

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package clientseam carries the one-way seam through which the tests of
 // the controller's other packages load a client node as a store holds it,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package fabrictestseam carries the one-way seams into a fabrictest site
 // that are not public API: the client machinery a site's controller runs

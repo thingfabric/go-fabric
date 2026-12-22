@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // This file, gridconditions.go, commoditymetering.go and
 // commoditytariff.go add the energy-market clusters the ElectricalEnergyTariff

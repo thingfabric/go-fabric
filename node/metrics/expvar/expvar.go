@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package expvarmetrics implements the node's metrics port
 // ([contract.Metrics], node.Config.Metrics) on the standard library's

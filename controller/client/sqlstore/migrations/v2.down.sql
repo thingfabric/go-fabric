@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v2 down: refused while a sealed row exists — dropping the mark
 -- would leave a sealed value that reads as clear (store's v10 down does

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package reportchunk splits a ReportData interaction into messages,
 // generated one report at a time: the chunker the device side (bridge)

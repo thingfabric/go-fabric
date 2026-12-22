@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package fixture is the loggercheck guard's negative case: the
 // functions named dropped… build a config that has a Logger field without

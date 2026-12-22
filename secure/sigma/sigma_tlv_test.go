@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // White-box tests for the sigma-internal TLV helpers and SessionParameters
 // helpers that are not exercised by full CASE exchange tests.

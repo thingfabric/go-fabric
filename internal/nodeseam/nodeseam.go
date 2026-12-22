@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package nodeseam carries the one-way seam to a node's configuration
 // that is not public API: the module's tests set the TESTING ONLY

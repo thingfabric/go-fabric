@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2026 SukramJ.
+# Copyright (C) 2026 The go-fabric Authors.
 #
 # Generates the reference daemon's per-endpoint PICS slices from the device
 # itself: one wildcard read, then CHIP's own derivation helpers

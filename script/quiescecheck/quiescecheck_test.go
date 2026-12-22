@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package quiescecheck guards that a cluster server type which runs
 // timers can stop them (review II, R2-P1-clu-02, guard G5; per receiver

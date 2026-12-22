@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Live tests of the responder's sockets: they bind UDP/5353, join the mDNS
 // groups and exchange packets over the host's multicast interfaces. They

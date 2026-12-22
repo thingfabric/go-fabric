@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package valuejson renders a decoded TLV value as JSON in
 // matterjs-server's forms — the decode half of controller/client's JSON

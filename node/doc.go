@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package node is the facade over the bridge's bring-up: one [Config], one
 // [New], [Node.Start] / [Node.Stop] / [Node.Run], and an [Aggregator] the

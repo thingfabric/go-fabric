@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package docscheck holds the guards of the developer documentation that a
 // reader on GitHub, on the published site and in `go doc` relies on: the

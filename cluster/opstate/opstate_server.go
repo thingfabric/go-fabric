@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package opstate contains the Matter OperationalState cluster server
 // (0x0060) and its derivations RvcOperationalState (0x0061) and

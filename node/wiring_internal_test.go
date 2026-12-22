@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // The reference daemon's guards over the wiring the node took over from it
 // (brief R): moved here with the code they test, assertions unchanged.

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v8 (review II, decision 36): the fabric row carries its own
 -- commit state. matter_fabrics gains the pending mark (0 committed, 1 an

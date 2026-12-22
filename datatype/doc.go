@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package datatype holds the Matter identifier types: one named Go type per
 // identifier that crosses the Interaction Model, a report or a cluster field —

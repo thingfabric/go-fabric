@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package esphometest is an in-process ESPHome Bluetooth proxy for tests:
 // the native API over a TCP listener, plaintext or with Noise when a key is

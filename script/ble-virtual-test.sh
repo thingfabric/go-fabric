@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2026 SukramJ.
+# Copyright (C) 2026 The go-fabric Authors.
 #
 # BLE end to end over virtual HCI controllers (ADR 0024 decision 5, as
 # amended 2026-10-18): two btvirt controllers; BlueZ keeps the first for the

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package chiptool is this module's real-controller guard: it drives the
 // CSA reference commissioner (chip-tool) and the CSA certification test

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package operational wires the CASE handshake (Sigma) into the
 // secure-channel session layer. It is the bridge-side glue that turns

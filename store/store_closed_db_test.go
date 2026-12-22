@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Error-injection tests: every Store method called against a closed *sql.DB must
 // return a non-nil error. closedStore opens a fresh DB, closes it immediately,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package snapshot is the controller's offline DCL trust set: the
 // production PAAs and Certification Declaration signers of the CSA

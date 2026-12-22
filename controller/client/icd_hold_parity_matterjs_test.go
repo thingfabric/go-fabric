@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Ports of matter.js at 862ad75f around the ICD client's hold and errors:
 // packages/node/test/behavior/system/icd/IcdMultiAdminErrorTest.ts,

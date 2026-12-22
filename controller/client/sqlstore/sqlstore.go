@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package sqlstore is a durable [client.Store] on SQLite (brief AL §8;
 // ADR 0020, stage 4): the images, settings and commissioning records of a

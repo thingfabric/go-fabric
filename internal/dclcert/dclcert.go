@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package dclcert is the X.509 side of the DCL trust store, shared by the
 // commissioner's online store (controller/dcl) and the offline snapshot

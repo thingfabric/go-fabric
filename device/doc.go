@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package device is the device layer: one Go type per Matter device type in
 // scope, generated from parity/schema.json by script/devicegen, and the

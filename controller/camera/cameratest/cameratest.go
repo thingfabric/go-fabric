@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package cameratest is a test camera for a host's in-process tests of
 // controller/camera: a [Camera] device to bridge into a fabrictest site,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package threadbr holds the servers of a Thread Border Router endpoint
 // (device type 0x0091, ADR 0027): ThreadBorderRouterManagement (0x0452)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package bridgetest provides the affordances a test outside package bridge
 // needs to put a [bridge.Bridge] into a chosen state without sending

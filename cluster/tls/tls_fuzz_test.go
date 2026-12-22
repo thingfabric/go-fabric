@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // The fuzz target of the TLS certificate tables: connectedhomeip's three
 // FUZZ_TEST of FuzzTLSCertificateManagementPW.cpp at 6170af84

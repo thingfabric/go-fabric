@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package boolcfg contains the server for the Matter
 // BooleanStateConfiguration cluster (0x0080), the optional companion of

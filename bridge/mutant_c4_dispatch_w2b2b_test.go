@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Kill tests for the C4 survivors of shard 10, bridge/subscribe_dispatch.go
 // (phase 8 wave 2b batch 2, #602, decision 692): the priming source's

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package hostcall is the entry of a host call: the context a host hands a
 // method that changes module state — a generated typed server's Set,

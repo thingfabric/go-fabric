@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package otaimage reads and writes Matter OTA software image files
 // (Matter Core §11.21.2): a fixed little-endian prefix — file identifier

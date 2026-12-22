@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // This file is the milestone check for the open measurement-kind set: it
 // stands in for a host that wants to bridge a reading the library has

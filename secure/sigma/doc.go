@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package sigma implements Matter CASE (Certificate-Authenticated
 // Session Establishment) per Matter Core Specification §4.13.

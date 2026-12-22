@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package requiredchecks holds the workflows' job list against the list of
 // status checks a pull request needs before it merges, so a guard job

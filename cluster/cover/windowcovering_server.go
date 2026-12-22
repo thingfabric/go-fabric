@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package cover contains the Matter WindowCovering cluster server (0x0102)
 // for the position-aware lift and tilt feature profiles.

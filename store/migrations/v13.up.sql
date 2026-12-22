@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v13 (CHIP harness lift 043d5633, TC-SC-5.1 step 12b): a group
 -- table entry records whether it carries a GroupName. group_name_absent is
