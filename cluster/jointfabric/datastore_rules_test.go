@@ -88,7 +88,7 @@ func addGroup(id uint16, cat spec.Nullable[uint16]) dsdef.AddGroupRequest {
 
 // TestGroupCommandStatuses is TC_JFDS_2_3: the administrator and anchor
 // CAT groups are not the datastore's to add, update or remove
-// (JointFabricDatastore.cpp:1364-1371, :1416-1423, :1590-1600);
+// (JointFabricDatastore.cpp:1941-1952, :1997-2010, :2300-2310);
 // ForceAddGroup adds them.
 func TestGroupCommandStatuses(t *testing.T) {
 	d := newStore(t, newTrackingSync())
@@ -129,7 +129,7 @@ func TestGroupCommandStatuses(t *testing.T) {
 }
 
 // TestAdminAndNodeCommandStatuses is TC_JFDS_2_4 and the node steps of
-// TC_JFDS_2_5 (JointFabricDatastore.cpp:181-239, :1222-1293).
+// TC_JFDS_2_5 (JointFabricDatastore.cpp:364-449, :1821-1892).
 func TestAdminAndNodeCommandStatuses(t *testing.T) {
 	d := newStore(t, newTrackingSync())
 	name := "renamed"
@@ -175,8 +175,8 @@ func TestAdminAndNodeCommandStatuses(t *testing.T) {
 }
 
 // TestDatastoreCapacities: a full table refuses with FAILURE
-// (CHIP_ERROR_NO_MEMORY; JointFabricDatastore.cpp:183, :1227, :1684,
-// :1930, :2122).
+// (CHIP_ERROR_NO_MEMORY; JointFabricDatastore.cpp:380, :1826, :2388,
+// :2648, :3165).
 func TestDatastoreCapacities(t *testing.T) {
 	ctx := t.Context()
 	d := newStore(t, newTrackingSync())
@@ -215,7 +215,7 @@ func TestDatastoreCapacities(t *testing.T) {
 
 // TestUpdateGroupPushesACLsOfTheGroup: a changed permission re-marks the
 // ACL entries whose subjects name the group Pending with the group's
-// permission and pushes them (JointFabricDatastore.cpp:1510-1580).
+// permission and pushes them (JointFabricDatastore.cpp:1991-2293).
 func TestUpdateGroupPushesACLsOfTheGroup(t *testing.T) {
 	ctx := t.Context()
 	s := newTrackingSync()
@@ -288,7 +288,7 @@ func (r *refreshSync) SyncACLs(_ context.Context, _ datatype.NodeID, entries []d
 // TestRefreshMerges: the refresh takes the node's endpoints over, merges
 // each endpoint's groups and bindings (the root endpoint's too), keeps a
 // binding of another endpoint, merges and pushes the ACL entries, and
-// commits the node (JointFabricDatastore.cpp:298-1126).
+// commits the node (JointFabricDatastore.cpp:546-1711).
 func TestRefreshMerges(t *testing.T) {
 	ctx := t.Context()
 	r := &refreshSync{trackingSync: newTrackingSync()}
@@ -330,7 +330,7 @@ func TestRefreshMerges(t *testing.T) {
 
 // TestRefreshFailureLeavesNodePending: a fetch that fails ends the
 // refresh with the node Pending, and a new refresh may start
-// (JointFabricDatastore.cpp:988-992).
+// (JointFabricDatastore.cpp:1567-1570).
 func TestRefreshFailureLeavesNodePending(t *testing.T) {
 	ctx := t.Context()
 	r := &refreshSync{trackingSync: newTrackingSync(), failACL: true}

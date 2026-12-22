@@ -1203,7 +1203,7 @@ func TestUpdateGroupWithoutRoomToSplit(t *testing.T) {
 }
 
 // TestUpdatesReplaceWhatTheNodeHolds is BackToBackUpdatesKeepOldestSupersededValue
-// (JointFabricDatastore.cpp:3611), BackToBackUpdatesReplaceTheValueTheNodeHolds (:3632),
+// (TestJointFabricDatastore.cpp:3611), BackToBackUpdatesReplaceTheValueTheNodeHolds (:3632),
 // RemovingEntryWithPendingUpdateSendsSupersededValue (:3714),
 // RemovalRemovesValueLeftByInFlightUpdate (:4191),
 // FailedCatRewriteIsRetriedAsReplaceAtRefresh (:4162),
@@ -1268,7 +1268,7 @@ func TestUpdatesReplaceWhatTheNodeHolds(t *testing.T) {
 }
 
 // TestRefreshOfAnUpdateTheNodeRefused is RefreshRestoresAclWhoseUpdateFailedForGood
-// (JointFabricDatastore.cpp:3736), RefreshDoesNotReadoptSupersededValue (:2019) and
+// (TestJointFabricDatastore.cpp:3736), RefreshDoesNotReadoptSupersededValue (:2019) and
 // RefreshKeepsRemovalWhileNodeHoldsSupersededValue (:3768).
 func TestRefreshOfAnUpdateTheNodeRefused(t *testing.T) {
 	before := aclValue{Privilege: privOperate, AuthMode: authGroup, Subjects: []uint64{10}}
@@ -1308,7 +1308,7 @@ func TestRefreshOfAnUpdateTheNodeRefused(t *testing.T) {
 }
 
 // TestWipeDropsTheQueues is FabricRemovalIgnoresSyncCompletingAfterIt
-// (JointFabricDatastore.cpp:4261) and FabricRemovalDuringRefreshReleasesIt (:4301).
+// (TestJointFabricDatastore.cpp:4261) and FabricRemovalDuringRefreshReleasesIt (:4301).
 func TestWipeDropsTheQueues(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d, m := newMembers(t)
@@ -1392,7 +1392,7 @@ func TestRemovalSurvivesARestart(t *testing.T) {
 }
 
 // TestEditACL is the AclEntryValueEquals and ApplyAclEdit cases
-// (JointFabricDatastore.cpp:4475-4682).
+// (TestJointFabricDatastore.cpp:4475-4682).
 func TestEditACL(t *testing.T) {
 	v := func(subjects ...uint64) aclValue {
 		return aclValue{Privilege: privView, AuthMode: authCASE, Subjects: subjects}

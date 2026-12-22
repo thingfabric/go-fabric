@@ -754,7 +754,7 @@ func (d *Datastore) addKeySetToNodeLocked(nodeID datatype.NodeID, ks uint16, p *
 // once the node lost them. connectedhomeip takes the key set in every case
 // (src/app/server/JointFabricDatastore.cpp:2466-2481 at 043d5633). An endpoint not
 // held is a ConstraintError, a membership not held NotFound, a full sync
-// queue BUSY (:2454-2501).
+// queue BUSY (JointFabricDatastore.cpp:2454-2501).
 func (d *Datastore) RemoveGroupIDFromEndpointForNode(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, groupID datatype.GroupID) error {
 	return d.do(ctx, func(p *syncPlan) error { return d.removeGroupIDFromEndpointLocked(nodeID, endpointID, groupID, p) })
 }

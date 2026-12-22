@@ -3,12 +3,12 @@
 
 // Vendor ID Verification: a port of connectedhomeip
 // src/credentials/tests/jcm/TestVendorIdVerificationClient.cpp at 043d5633,
-// by meaning. chip's TestVendorIDVerificationDataModel (:53-121) signs on
+// by meaning. chip's TestVendorIDVerificationDataModel (TestVendorIdVerificationClient.cpp:53-121) signs on
 // the JF-B fabric of the messaging context; here jfFabric is a 3-tier
 // fabric (RCAC, ICAC, NOC) of controller/ca and signer answers
 // SignVIDVerificationRequest with that fabric's operational key over the
 // session's attestation challenge. Of chip's 13 cases the 9 TEST_F are
-// ported; the 4 VendorIdVerificationClientLiveness TESTs (:405-461) pin
+// ported; the 4 VendorIdVerificationClientLiveness TESTs (TestVendorIdVerificationClient.cpp:405-461) pin
 // GuardWithLiveness, a C++ lifetime guard with no Go counterpart — a
 // verification here runs under its owner's context — and
 // TestVerifyVendorIDHonoursContext stands in for them.
