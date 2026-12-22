@@ -84,7 +84,7 @@ type FailSafeControl struct {
 // failSafeOperator is what the control operates on: the fail-safe of a
 // [GeneralCommissioning] server.
 type failSafeOperator interface {
-	armFailSafeFor(ctx context.Context, seconds uint32, fabricIndex datatype.FabricIndex, forSession bool, paseSession datatype.SessionID) error
+	armFailSafeFor(ctx context.Context, seconds uint32, fabricIndex datatype.FabricIndex) error
 	armOnPaseSession(ctx context.Context, sessionID datatype.SessionID) error
 	expireFailSafe(ctx context.Context)
 	expireFailSafeArmedOverPASE(ctx context.Context)
@@ -153,7 +153,7 @@ func (c *FailSafeControl) ArmFailSafeFor(ctx context.Context, seconds uint32, fa
 	if c.g == nil {
 		return errNoServer
 	}
-	return c.g.armFailSafeFor(ctx, seconds, fabricIndex, false, 0)
+	return c.g.armFailSafeFor(ctx, seconds, fabricIndex)
 }
 
 // ArmOnPaseSession arms the fail-safe for 60 s when the bridge receives

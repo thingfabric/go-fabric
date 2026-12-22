@@ -5,6 +5,7 @@ package core
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -34,6 +35,9 @@ type failSafe struct {
 	// closed: the node stops. No arm is taken and no deadline ends a window
 	// from here on.
 	closed bool
+	// rollbacks are the ends whose rollback still runs
+	// (general_commissioning_rollback.go).
+	rollbacks failSafeRollbacks
 }
 
 // failSafeWindow is one armed fail-safe, from the arm that started it to
@@ -111,6 +115,225 @@ func (f *failSafe) stopWatch() {
 	f.watch = nil
 	w.timer.Stop()
 	close(w.stop)
+}
+
+// failSafeArm is one request to arm the fail-safe. The three callers differ
+// in these fields alone; what they do with a refusal is theirs.
+type failSafeArm struct {
+	via     failSafeArmVia
+	seconds uint32
+	// fabric is whom the fail-safe is armed for, 0 for a PASE session
+	// before AddNOC.
+	fabric datatype.FabricIndex
+	// pase: a PASE session asks, also one AddNOC has put on a fabric;
+	// paseSession is its id, 0 when not known.
+	pase        bool
+	paseSession datatype.SessionID
+	// breadcrumb is the new Breadcrumb, nil to keep the one there is: only
+	// the command carries one (matter.js re-arms a new PASE session's
+	// fail-safe with the current value,
+	// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:66
+	// at effbe2151).
+	breadcrumb *uint64
+}
+
+// failSafeArmVia is who asks for the arm, in the pairing recorder's word
+// ([pairsignal.FailSafeArmed]).
+type failSafeArmVia string
+
+const (
+	// failSafeByCommand is ArmFailSafe: it is held to the reservation of an
+	// open window and refused past the cumulative limit.
+	failSafeByCommand failSafeArmVia = "command"
+	// failSafeByPASE is a PASE session just established.
+	failSafeByPASE failSafeArmVia = "pase"
+	// failSafeByHost is the role's own arm ([FailSafeControl.ArmFailSafeFor]),
+	// for a session that may not exist yet.
+	failSafeByHost failSafeArmVia = "internal"
+)
+
+// forSession: the arm stands for a session that exists now, so it is
+// refused when a rollback ended that session.
+func (a failSafeArm) forSession() bool { return a.via != failSafeByHost }
+
+// failSafeRefusal is the answer to an arm the fail-safe does not take:
+// BusyWithOtherAdmin for the command.
+type failSafeRefusal struct {
+	text string
+	// holder is the fabric that holds the fail-safe, when that is why.
+	holder datatype.FabricIndex
+}
+
+// armFailSafe starts the fail-safe for a, or extends the one it already
+// holds. A refusal or an error leaves the fail-safe as it was.
+func (g *GeneralCommissioning) armFailSafe(ctx context.Context, a failSafeArm) (*failSafeRefusal, error) {
+	signal, refused, err := func() (func(), *failSafeRefusal, error) {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		return g.armFailSafeLocked(ctx, a)
+	}()
+	if signal != nil {
+		signal()
+	}
+	return refused, err
+}
+
+// armFailSafeLocked is armFailSafe under mu, which it frees while it waits
+// for a rollback and while the role starts a new fail-safe. It answers the
+// recorder's signal of the arm, to run once mu is free.
+//
+// The arm is judged before the role's start, so a refused one rolls nothing
+// back, and again after it, since the lock was free. Only an arm that finds
+// the fail-safe disarmed starts one: what a commissioner did under its
+// fail-safe outlives a re-arm.
+func (g *GeneralCommissioning) armFailSafeLocked(ctx context.Context, a failSafeArm) (signal func(), refused *failSafeRefusal, err error) {
+	if err := g.settleArmLocked(ctx, a); err != nil {
+		return nil, nil, err
+	}
+	if refused := g.judgeArmLocked(a); refused != nil {
+		return nil, refused, nil
+	}
+	if err := g.startFailSafeLocked(ctx, a); err != nil {
+		return nil, nil, err
+	}
+	if refused := g.judgeArmLocked(a); refused != nil {
+		return nil, refused, nil
+	}
+	now := g.clock.Now()
+	w := g.failSafe.window
+	extends := w != nil
+	switch {
+	case !extends:
+		// The cumulative limit starts with the window, whoever arms it, and
+		// no extension moves it: connectedhomeip starts its second timer on
+		// an arm from the disarmed state only (src/app/FailSafeContext.cpp:112-116
+		// at 043d5633).
+		w = &failSafeWindow{
+			fabric: a.fabric, armedFabric: a.fabric, overPASE: a.pase, paseSession: a.paseSession,
+			cumulativeDeadline: now.Add(g.failSafe.maxCumulative),
+		}
+		g.failSafe.window = w
+	case a.via == failSafeByCommand && now.After(w.cumulativeDeadline):
+		return nil, &failSafeRefusal{text: fmt.Sprintf("cumulative fail-safe cap of %d s exceeded", g.failSafe.maxCumulative/time.Second)}, nil
+	}
+	w.setDeadline(now.Add(time.Duration(a.seconds) * time.Second))
+	if a.breadcrumb != nil {
+		g.breadcrumb = *a.breadcrumb
+	}
+	if !extends && g.sessions != nil {
+		// Under this hold, so the attempt is counted before its end can be.
+		g.sessions.TrackFailSafeAttempt(ctx, true)
+	}
+	g.dataVersion.Bump()
+	g.watchFailSafeLocked(ctx)
+	return g.failSafeArmSignalLocked(string(a.via), extends, a.seconds), nil, nil
+}
+
+// disarmFailSafe is ArmFailSafe with the length 0: it ends the fail-safe a
+// may end, with its rollback, and leaves a disarmed one without side
+// effect. It waits for nothing, since a rollback itself may ask for it.
+func (g *GeneralCommissioning) disarmFailSafe(ctx context.Context, a failSafeArm) *failSafeRefusal {
+	g.mu.Lock()
+	if refused := g.judgeArmLocked(a); refused != nil || g.failSafe.window == nil {
+		g.mu.Unlock()
+		return refused
+	}
+	after := g.endFailSafeLocked(failSafeEnd{kind: failSafeRolledBack, cause: pairsignal.FailSafeDisarmed, silentBreadcrumb: true})
+	g.mu.Unlock()
+	after(ctx)
+	return nil
+}
+
+// judgeArmLocked is whether a may arm, extend or end the fail-safe as it
+// stands, nil for yes. Caller holds mu.
+//
+// While a commissioning window is open the disarmed fail-safe is reserved
+// for the PASE commissioner, so the command of a CASE session is refused
+// (matter.js
+// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:82-88
+// at effbe2151; connectedhomeip
+// src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:424-425
+// at 043d5633). A PASE session stays one after AddNOC put it on a fabric.
+//
+// An armed fail-safe belongs to the fabric it is armed for: another one can
+// neither extend it nor end it, which would undo a commissioning it has no
+// part in (matter.js packages/protocol/src/common/FailsafeTimer.ts:53-57 at
+// effbe2151).
+func (g *GeneralCommissioning) judgeArmLocked(a failSafeArm) *failSafeRefusal {
+	w := g.failSafe.window
+	switch {
+	case w != nil && w.fabric != a.fabric:
+		return &failSafeRefusal{text: fmt.Sprintf("fail-safe owned by fabric %d; requesting fabric %d rejected", w.fabric, a.fabric), holder: w.fabric}
+	case w == nil && a.via == failSafeByCommand && !a.pase && g.sessions != nil && g.sessions.CommissioningWindowOpen():
+		return &failSafeRefusal{text: "the open commissioning window reserves the fail-safe for PASE"}
+	}
+	return nil
+}
+
+// watchFailSafeLocked replaces the watcher by one for the armed window's
+// deadline; there is one at a time. It runs with ctx's values and without
+// its end: the arm's request, or a host's call with a timeout, does not
+// bound the window it armed (#814). Caller holds mu.
+func (g *GeneralCommissioning) watchFailSafeLocked(ctx context.Context) {
+	g.failSafe.stopWatch()
+	w := &failSafeWatch{
+		timer: g.clock.NewTimer(clock.Until(g.clock, g.failSafe.window.expiresAt)),
+		stop:  make(chan struct{}),
+	}
+	g.failSafe.watch = w
+	go g.watchFailSafeExpiry(context.WithoutCancel(ctx), w)
+}
+
+// watchFailSafeExpiry is the goroutine of w: it ends the window when w's
+// timer fires over one that is due, and returns when w is stopped.
+func (g *GeneralCommissioning) watchFailSafeExpiry(ctx context.Context, w *failSafeWatch) {
+	defer w.timer.Stop()
+	select {
+	case <-w.stop:
+		return
+	case <-w.timer.C():
+	}
+	g.mu.Lock()
+	if g.failSafe.watch == w {
+		g.failSafe.watch = nil
+	}
+	if g.failSafe.closed || !g.failSafe.due() {
+		g.mu.Unlock()
+		return
+	}
+	after := g.endFailSafeLocked(g.failSafe.window.deadlineEnd())
+	g.mu.Unlock()
+	after(ctx)
+}
+
+// close stops the watcher and waits for every rollback in flight until it
+// returns or ctx ends, which is the error; it may be called again after
+// one. From its start on no arm is taken and no deadline ends the window.
+// It rolls nothing back itself: the node, which stops, ends an armed
+// fail-safe after it ([FailSafeControl.ExpireFailSafe]) and closes its
+// store last, so no rollback writes into a closed store. What a caller
+// leaves uncommitted, the next start rolls back.
+func (g *GeneralCommissioning) close(ctx context.Context) error {
+	g.mu.Lock()
+	g.failSafe.closed = true
+	g.failSafe.stopWatch()
+	if g.sessions != nil {
+		// What ends from here on is the stop's, not an attempt's.
+		g.sessions.TrackFailSafeAttempt(ctx, false)
+	}
+	for {
+		done := g.failSafe.rollbacks.done
+		g.mu.Unlock()
+		if done == nil {
+			return nil
+		}
+		select {
+		case <-done:
+		case <-ctx.Done():
+			return fmt.Errorf("core: GeneralCommissioning: wait for the fail-safe's rollback: %w", ctx.Err())
+		}
+		g.mu.Lock()
+	}
 }
 
 // failSafeEnd is one end of the fail-safe.

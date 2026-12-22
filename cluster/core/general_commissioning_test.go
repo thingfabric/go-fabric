@@ -342,7 +342,7 @@ func TestGencomm_ArmFailSafe_OnExpired_Hook(t *testing.T) {
 		})
 
 		// Pass fabricIndex via context so handleArmFailSafe captures it as
-		// failSafeFabricIndex and the expiry hook fires with the right fabric.
+		// fail-safe's fabric and the expiry hook fires with the right fabric.
 		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex})
 		resp, err := gc.MatterInvoke(ctx, 0x00,
 			gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 1, Breadcrumb: 0})
