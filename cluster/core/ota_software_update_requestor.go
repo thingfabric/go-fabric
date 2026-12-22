@@ -719,9 +719,8 @@ func (r *OTASoftwareUpdateRequestor) MatterInvoke(ctx context.Context, cmdID dat
 	// one nor is skipped by it (performUpdateQuery). matter.js handles it
 	// after the query because the announcement's state change
 	// (#addActiveOtaProvider) waits for the transaction the running query
-	// holds (OtaSoftwareUpdateRequestorServer.ts:376-420, :568-582 at
-	// db91886c; OtaTest.ts "handles an announcement only after a running
-	// query, so no second query overlaps it"); the Go requestor answers the
+	// holds (OtaSoftwareUpdateRequestorServer.ts:385-429, :577-591 at
+	// effbe2151; OtaTest.ts:716); the Go requestor answers the
 	// command at once and defers the handling, rather than holding the
 	// answer for as long as a query runs.
 	r.mu.Lock()

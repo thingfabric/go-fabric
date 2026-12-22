@@ -20,12 +20,12 @@ import (
 )
 
 // NetworkCommissioning implements the Matter NetworkCommissioning
-// cluster (0x0031) per Matter Core Specification 1.5.1 §11.9.
-// Mandatory on the Root endpoint.
+// cluster (0x0031) per Matter Core Specification 1.5.1 §11.9 for a node
+// on Ethernet.
 //
-// go-fabric ships an Ethernet-only bridge — Wi-Fi and Thread are
-// outside scope. The cluster therefore advertises FeatureMap=ETH only
-// and rejects every WiFi / Thread command with UnsupportedCommand.
+// It advertises FeatureMap=ETH only and rejects every Wi-Fi and Thread
+// command with UnsupportedCommand; [WiFiNetworkCommissioning] and
+// [ThreadNetworkCommissioning] serve those features.
 //
 // Static reporting:
 //
@@ -40,12 +40,13 @@ type NetworkCommissioning struct {
 	mu sync.RWMutex
 
 	// dataVersion tracks the per-cluster monotonic counter per Matter
-	// §10.6.5. Bumped at construction so the initial version is a non-zero
+	// §7.10.3. Bumped at construction so the initial version is a non-zero
 	// sentinel (prevents DataVersionFilter=0 false-positive cache hits).
-	// Satisfies [contract.ClusterDataVersion]. Mirrors matter.js
-	// NetworkCommissioning behavior layer auto-tracking and chip
-	// src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
-	// ember dirty-marking mechanism.
+	// Satisfies [contract.ClusterDataVersion]. matter.js advances the
+	// version when a commit changed the state (Datasource.ts:1672-1673 at
+	// effbe2151), chip with NotifyAttributeChanged
+	// (src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:250-281
+	// at 043d5633).
 	dataVersion contract.DataVersionTracker
 	// changes reports Networks when a write of InterfaceEnabled moves its
 	// Connected ([NetworkCommissioning.OnAttributeChange]).
@@ -105,7 +106,7 @@ const (
 var netcommInst = mustInstance(netcommdef.Definition, specserver.Selection{Features: NetworkCommFeatureEthernet})
 
 // Command IDs (Matter §11.9.7), kept inline rather than as constants:
-// go-fabric rejects every one (Ethernet-only). 0x00 ScanNetworks,
+// [NetworkCommissioning] rejects every one (Ethernet-only). 0x00 ScanNetworks,
 // 0x01 ScanNetworksResponse, 0x02 AddOrUpdateWiFiNetwork,
 // 0x03 AddOrUpdateThreadNetwork, 0x04 RemoveNetwork,
 // 0x05 NetworkConfigResponse, 0x06 ConnectNetwork,
@@ -171,10 +172,8 @@ func (n *NetworkCommissioning) OnAttributeChange(cb func(ctx context.Context, ch
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-// Returns the per-cluster monotonic counter seeded at construction.
-// Mirrors matter.js NetworkCommissioning behavior layer DataVersion
-// tracking and chip's ember dirty-marking mechanism
-// (src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp).
+// Returns the per-cluster monotonic counter seeded at construction, which
+// a write that changes InterfaceEnabled advances.
 func (n *NetworkCommissioning) MatterDataVersion() datatype.DataVersion {
 	return n.dataVersion.Current()
 }

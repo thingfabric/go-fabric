@@ -106,7 +106,7 @@ func TestGenDiag_ReadUpTimeNonNegative(t *testing.T) {
 func TestGenDiag_BootReasonAttributeUnimplemented(t *testing.T) {
 	t.Parallel()
 	// BootReason (0x0004) is intentionally NOT exposed as an attribute —
-	// matter.js's bridge sample emits it only via the §11.12.8.1
+	// matter.js's bridge sample emits it only via the §11.12.8.4
 	// BootReason *event* on Subscribe-Initial, and Apple Home parses
 	// that event into the `estimated start time forward` log line.
 	// The attribute on the wire causes Apple's MTRDevice-cache filter
@@ -328,7 +328,7 @@ func TestGenDiag_MatterEventsContainsBootReason(t *testing.T) {
 }
 
 // TestGenDiag_EmitBootReason_FiresEvent asserts that EmitBootReason
-// fires the Matter §11.12.8.1 BootReason event (cluster=0x0033,
+// fires the Matter §11.12.8.4 BootReason event (cluster=0x0033,
 // event=0x0003, priority=Critical) with the configured BootReason
 // value in the payload. Mirrors matter.js
 // packages/node/src/behaviors/general-diagnostics/

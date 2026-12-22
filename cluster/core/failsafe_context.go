@@ -131,7 +131,7 @@ func (c *FailSafeControl) FailSafeArmed() bool {
 // SetCurrentFabric re-stamps the armed fail-safe with the fabric AddNOC
 // just installed, so the expiry reports it as [FailSafeExpiry].AddedFabric
 // and CommissioningComplete's ownership check is plain equality (Matter
-// §11.18.6.16; chip OperationalCredentialsCluster.cpp:558 at 043d5633,
+// §11.18.6.8; chip OperationalCredentialsCluster.cpp:558 at 043d5633,
 // SetAddNocCommandInvoked; matter.js packages/protocol/src/common/
 // FailsafeContext.ts:255-264 at effbe2151). OperationalCredentials calls it. It does
 // nothing while no fail-safe is armed: a fail-safe that expired before the

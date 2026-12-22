@@ -80,7 +80,7 @@ func TestGKM_MaxGroupsPerFabric_Default(t *testing.T) {
 func TestGKM_MaxGroupKeysPerFabric_Default(t *testing.T) {
 	t.Parallel()
 	// cfg value 0 → matter.js default 20
-	// (GroupKeyManagementServer.ts:531).
+	// (GroupKeyManagementServer.ts:788 at effbe2151, override maxGroupKeysPerFabric = 20).
 	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupKeysPerFabric: 0})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
@@ -212,7 +212,7 @@ func TestGKM_KeySetRead_Miss(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
 	_, err := gkm.MatterInvoke(fabricCtx(1), 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 9999})
-	// matter.js GroupKeyManagementServer.ts:388-398 (db91886c): NotFound
+	// matter.js GroupKeyManagementServer.ts:524-538 at effbe2151: NotFound
 	// (review II, W6-test-17).
 	if got := statusOf(err); got != contract.StatusNotFound {
 		t.Fatalf("KeySetRead miss: %v (status 0x%02X), want NOT_FOUND", err, got)
@@ -368,10 +368,10 @@ func TestGKM_WriteGroupKeyMap(t *testing.T) {
 //
 // matter.js injects the accessing fabric into every fabric-scoped struct
 // before the behaviour sees it
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:477-483
-// "We always inject the current fabricIndex for writes", overwriting via
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:477-483,
+// unconditionally on a write, overwriting via
 // packages/types/src/tlv/TlvObject.ts:309-313), and
-// GroupKeyManagementServer.ts:170-226 at db91886c #validateGroupKeyMap never
+// GroupKeyManagementServer.ts:344-399 at effbe2151 #validateGroupKeyMap never
 // compares an entry's fabricIndex with the session. AccessControl in this
 // package stamps the writer's fabric for the same reason
 // (access_control.go MatterWrite). A chip-derived controller omits the
@@ -951,7 +951,7 @@ func TestGKM_WriteGroupKeyMapRemovesDroppedBindings(t *testing.T) {
 
 // TestGKM_StoredMappingToKeySet0_DroppedAtConstruction: a GroupKeyMap entry
 // that maps a group to key set 0 — the fabric's IPK, outside the entry's
-// "1 to 65535" (group-key-management.element.ts:109 at db91886c) — that
+// "1 to 65535" (group-key-management.element.ts:109 at effbe2151) — that
 // the store holds when the server is constructed is removed and logged:
 // it is not served, and an appended entry is judged with the fabric's
 // valid entries only. matter.js validates a behavior's state as it

@@ -17,10 +17,11 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// The MatterClose tests below are this module's own: matter.js has no
-// test of IdentifyServer's dispose to port — its IdentifyServerTest.ts
-// holds only TriggerEffect cases (packages/node/test/behaviors/identify/
-// IdentifyServerTest.ts:36-160 at db91886c). Each runs in a synctest
+// The MatterClose tests below are this module's own. matter.js's close and
+// reset cases (packages/node/test/behaviors/identify/
+// IdentifyServerTest.ts:303-360 at effbe2151) are ported in
+// identify_lifecycle_parity_matterjs_test.go and identify_close_test.go.
+// Each runs in a synctest
 // bubble, on the server's default clock: the bubble's clock is virtual,
 // and synctest.Test fails when a goroutine of the server is left behind.
 

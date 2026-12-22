@@ -24,9 +24,9 @@ import (
 
 // The TermsAndConditions feature after connectedhomeip
 // (general_commissioning_tc.go): the cases of the CSA's TC-CGEN-2.5 to
-// 2.11 (src/python_testing/TC_CGEN_2_5.py … TC_CGEN_2_11.py at 6170af84)
+// 2.11 (src/python_testing/TC_CGEN_2_5.py … TC_CGEN_2_11.py at 043d5633)
 // and of src/app/clusters/general-commissioning-server/tests/
-// TestGeneralCommissioningCluster.cpp, a port of connectedhomeip's cases by
+// TestGeneralCommissioningCluster.cpp at 043d5633, a port of connectedhomeip's cases by
 // meaning onto the server.
 
 // settingsFake is an in-memory store.Settings.

@@ -220,9 +220,9 @@ func (s *commandLevel) MatterInvoke(_ context.Context, cmd datatype.CommandID, f
 // stored CurrentLevel recalled through MoveToLevel with ExecuteIfOff and
 // the scene's transition in tenths, as the OnOff and ColorControl
 // fallbacks drive theirs through their commands. Mirrors matter.js
-// packages/node/src/behaviors/level-control/LevelControlServer.ts:757 at
-// db91886c (#applySceneValues recalls the level through moveToLevelLogic
-// with executeIfOff and the scene's transition in tenths).
+// packages/node/src/behaviors/level-control/LevelControlServer.ts:873-881 at
+// effbe2151 (#applySceneValues recalls the level through moveToLevelLogic
+// with executeIfOff and the scene's transition).
 func TestScenesRecallDrivesAForeignLevelControlThroughMoveToLevel(t *testing.T) {
 	t.Parallel()
 	lvl := uint8(77)

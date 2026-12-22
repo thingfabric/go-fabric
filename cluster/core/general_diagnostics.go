@@ -89,7 +89,7 @@ type GeneralDiagnostics struct {
 	baseOperationalTime time.Duration
 
 	// dataVersion tracks the per-cluster monotonic counter per Matter
-	// §10.6.5. Bumped at construction, when a fault list changes and when
+	// §7.10.3. Bumped at construction, when a fault list changes and when
 	// the network interfaces change (NetworkInterfaces). Runtime
 	// attributes (UpTime,
 	// TotalOperationalHours) change continuously but DataVersion is not bumped
@@ -136,7 +136,7 @@ type GeneralDiagnostics struct {
 
 	// Event emitter + endpoint; wired by the bridge topology assembler
 	// via [SetMatterEventEmitter] + [SetEndpoint] so [EmitBootReason]
-	// can fire the §11.12.8.1 BootReason event.
+	// can fire the §11.12.8.4 BootReason event.
 	endpoint datatype.EndpointNumber
 	emitter  contract.EventEmitter
 
@@ -562,7 +562,7 @@ func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) 
 	// dump) does NOT emit these four — Apple's MTRDevice-
 	// Cache appears to treat the presence of empty fault-list arrays
 	// as "unexpected schema" and refuses to persist the cluster.
-	// BootReason still surfaces via the §11.12.8.1 BootReason event
+	// BootReason still surfaces via the §11.12.8.4 BootReason event
 	// (id 0x0000) on Subscribe-Initial, which Apple parses into
 	// `estimated start time forward to ...`. The attribute itself is
 	// not needed when the event flows.
@@ -953,7 +953,7 @@ func (g *GeneralDiagnostics) MatterDescribe() contract.ClusterDescription {
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 // Called by the bridge during topology assembly so [EmitBootReason]
-// can fire the §11.12.8.1 BootReason event without the cluster holding
+// can fire the §11.12.8.4 BootReason event without the cluster holding
 // a direct reference to the bridge. Idempotent — re-wiring during
 // topology rebuild replaces the emitter cleanly.
 func (g *GeneralDiagnostics) SetMatterEventEmitter(emitter contract.EventEmitter) {
@@ -973,7 +973,7 @@ func (g *GeneralDiagnostics) SetEndpoint(endpoint datatype.EndpointNumber) {
 	g.mu.Unlock()
 }
 
-// EmitBootReason fires the Matter §11.12.8.1 BootReason event (id
+// EmitBootReason fires the Matter §11.12.8.4 BootReason event (id
 // 0x0000, priority Critical) via the wired [contract.EventEmitter].
 // No-op when the emitter has not been wired yet — the daemon calls this
 // once at startup after topology assembly. Mirrors matter.js

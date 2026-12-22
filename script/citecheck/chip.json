@@ -2,194 +2,6 @@
   "harness": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
   "hard": [
     {
-      "file": "cluster/core/access_control.go",
-      "line": 1495,
-      "citation": "src/app/clusters/access-control-server/access-control-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/descriptor_parity_test.go",
-      "line": 328,
-      "citation": "src/app/clusters/descriptor/descriptor.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/diagnostic_logs.go",
-      "line": 142,
-      "citation": "src/protocols/bdx/bdx/DiagnosticLogs.h:29-30",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/diagnostic_logs.go",
-      "line": 147,
-      "citation": "DiagnosticLogs.h:26-27",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "cluster/core/general_commissioning.go",
-      "line": 154,
-      "citation": "src/app/clusters/general-commissioning-server/general-commissioning-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/general_commissioning.go",
-      "line": 447,
-      "citation": "src/app/clusters/general-commissioning-server/general-commissioning-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/general_commissioning.go",
-      "line": 805,
-      "citation": "src/app/clusters/general-commissioning-server/general-commissioning-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/group_key_management.go",
-      "line": 793,
-      "citation": "endpoint_config.h",
-      "kind": "ambiguous",
-      "candidates": 5
-    },
-    {
-      "file": "cluster/core/messages_test.go",
-      "line": 189,
-      "citation": "MessagesManager.cpp",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "cluster/core/messages_test.go",
-      "line": 323,
-      "citation": "src/app/clusters/messages-server/messages-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 114,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 183,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 393,
-      "citation": "operational-credentials-server.cpp:484-496",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 760,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 1422,
-      "citation": "endpoint_config.h",
-      "kind": "ambiguous",
-      "candidates": 5
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 1906,
-      "citation": "DataModel/Attestation.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 2113,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 2329,
-      "citation": "operational-credentials-server.cpp:399",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 2382,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 2869,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 3009,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 3248,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials_keystore_chip_test.go",
-      "line": 106,
-      "citation": "OperationalKeystore.h:114-115",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/core/operational_credentials_keystore_chip_test.go",
-      "line": 146,
-      "citation": "OperationalKeystore.h:179-180",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/core/operational_credentials_keystore_test.go",
-      "line": 78,
-      "citation": "OperationalKeystore.h:87-88",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/core/operational_credentials_keystore_test.go",
-      "line": 105,
-      "citation": "OperationalKeystore.h:179-180",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/core/operational_credentials_parity_test.go",
-      "line": 356,
-      "citation": "src/app/clusters/operational-credentials/operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials_parity_test.go",
-      "line": 461,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials_revert_acl_test.go",
-      "line": 49,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials_test.go",
-      "line": 649,
-      "citation": "operational-credentials-server.cpp:484-496",
-      "kind": "file not found"
-    },
-    {
       "file": "cluster/jointfabric/datastore.go",
       "line": 61,
       "citation": "StatusCode.cpp:41-62",
@@ -602,7 +414,7 @@
     {
       "file": "cluster/core/general_commissioning.go",
       "tree": "connectedhomeip",
-      "line": 423,
+      "line": 422,
       "citation": "src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:545",
       "resolved": "src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -611,9 +423,20 @@
       "occurrences": 6
     },
     {
+      "file": "cluster/core/messages_test.go",
+      "tree": "connectedhomeip",
+      "line": 190,
+      "citation": "examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp:74-88",
+      "resolved": "examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "ActiveMessageIds",
+      "nearest": 138,
+      "occurrences": 0
+    },
+    {
       "file": "cluster/core/network_commissioning_wifi.go",
       "tree": "connectedhomeip",
-      "line": 1104,
+      "line": 1105,
       "citation": "WifiScanResponse.cpp:65-69",
       "resolved": "src/app/clusters/network-commissioning/WifiScanResponse.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -624,7 +447,7 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 839,
+      "line": 841,
       "citation": "FabricTable.cpp:988",
       "resolved": "src/credentials/FabricTable.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -635,7 +458,7 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 852,
+      "line": 854,
       "citation": "FabricTable.cpp:1996",
       "resolved": "src/credentials/FabricTable.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -646,12 +469,34 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 3088,
-      "citation": "OperationalCredentialsCluster.cpp:719-725",
+      "line": 2874,
+      "citation": "OperationalCredentialsCluster.cpp:640",
+      "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HandleUpdateNOC",
+      "nearest": 613,
+      "occurrences": 2
+    },
+    {
+      "file": "cluster/core/operational_credentials.go",
+      "tree": "connectedhomeip",
+      "line": 3092,
+      "citation": "OperationalCredentialsCluster.cpp:719-726",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "currentFabricIndex",
       "nearest": 887,
+      "occurrences": 2
+    },
+    {
+      "file": "cluster/core/operational_credentials.go",
+      "tree": "connectedhomeip",
+      "line": 3252,
+      "citation": "OperationalCredentialsCluster.cpp:760",
+      "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HandleAddTrustedRootCertificate",
+      "nearest": 741,
       "occurrences": 2
     },
     {
@@ -679,12 +524,23 @@
     {
       "file": "cluster/core/operational_credentials_parity_test.go",
       "tree": "connectedhomeip",
-      "line": 776,
-      "citation": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:719-725",
+      "line": 777,
+      "citation": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:719-726",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "currentFabricIndex",
       "nearest": 887,
+      "occurrences": 2
+    },
+    {
+      "file": "cluster/core/operational_credentials_revert_acl_test.go",
+      "tree": "connectedhomeip",
+      "line": 49,
+      "citation": "OperationalCredentialsCluster.cpp:573-586",
+      "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HandleAddNOC",
+      "nearest": 432,
       "occurrences": 2
     },
     {
@@ -697,6 +553,17 @@
       "identifier": "NoLogs",
       "nearest": 86,
       "occurrences": 2
+    },
+    {
+      "file": "cluster/core/time_synchronization_features.go",
+      "tree": "connectedhomeip",
+      "line": 43,
+      "citation": "TimeSynchronizationCluster.cpp:74-86",
+      "resolved": "src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "SetUTCTime",
+      "nearest": 481,
+      "occurrences": 7
     },
     {
       "file": "cluster/core/vid_verification.go",

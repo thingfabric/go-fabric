@@ -101,7 +101,7 @@ func TestCSRRequest_AttestationChallengeBound(t *testing.T) {
 	}
 
 	// Verify: signature = ECDSA-SHA256( SHA-256(NOCSRElements || knownChallenge) )
-	// This is Matter §11.18.4.7 — both sides hash the concatenation.
+	// This is Matter §11.18.4.9 — both sides hash the concatenation.
 	h := sha256.New()
 	h.Write(csrResp.NocsrElements)
 	h.Write(knownChallenge)

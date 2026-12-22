@@ -889,22 +889,6 @@
     "source": "connectedhomeip",
     "file": "src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp",
     "windows": "1a094e0b9d99dde22cc90a85"
-   },
-   {
-    "hash": "0dadaf3d3ba7d0e4",
-    "words": 12,
-    "source": "connectedhomeip",
-    "file": "src/app/server/CommissioningWindowManager.cpp",
-    "windows": "a8c7dfbcbe8d594129c9b4ba"
-   }
-  ],
-  "cluster/core/general_commissioning_pase_session_test.go": [
-   {
-    "hash": "0dadaf3d3ba7d0e4",
-    "words": 12,
-    "source": "connectedhomeip",
-    "file": "src/app/server/CommissioningWindowManager.cpp",
-    "windows": "a8c7dfbcbe8d594129c9b4ba"
    }
   ],
   "cluster/core/groupcast_parity_matterjs_test.go": [
@@ -957,13 +941,6 @@
     "source": "connectedhomeip",
     "file": "src/include/platform/CHIPDeviceConfig.h",
     "windows": "9730bc6b77d817dba954093b5ff41704f2df3f7d152cd1ffb47e4a70"
-   },
-   {
-    "hash": "f65b2dfc32394ee3",
-    "words": 18,
-    "source": "connectedhomeip",
-    "file": "src/app/clusters/network-commissioning/constants.h",
-    "windows": "155cd907ecfdd4f16e350374df7229a5ef22076cd94963e4a965b84b44aa86103745f023"
    }
   ],
   "cluster/core/network_commissioning_wifi_scan_test.go": [
@@ -11743,15 +11720,6 @@
     "windows": "cc9e5059"
    }
   ],
-  "cluster/core/group_key_management_test.go": [
-   {
-    "hash": "5166265176c74338",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
-    "windows": "12b79d55c269a28b"
-   }
-  ],
   "cluster/core/groupcast.go": [
    {
     "hash": "2f19c2973ad44403",
@@ -11878,41 +11846,11 @@
   ],
   "cluster/core/operational_credentials.go": [
    {
-    "hash": "23a0fcd5a0d49682",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/common/FailsafeContext.ts",
-    "windows": "13836302164c82ce"
-   },
-   {
-    "hash": "23a0fcd5a0d49682",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/common/FailsafeContext.ts",
-    "windows": "13836302164c82ce"
-   },
-   {
-    "hash": "82b16ade718d5157",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
-    "windows": "78c3f6ca50eeb21f41f5bd1b"
-   },
-   {
     "hash": "d8016e615c539cfa",
     "words": 9,
     "source": "matter.js",
     "file": "packages/node/src/behavior/system/commissioning/CommissioningServer.ts",
     "windows": "8453bc186e53b78fc6d9d2b9"
-   }
-  ],
-  "cluster/core/operational_credentials_failsafe_groups_test.go": [
-   {
-    "hash": "23a0fcd5a0d49682",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/common/FailsafeContext.ts",
-    "windows": "13836302164c82ce"
    }
   ],
   "cluster/core/operational_credentials_parity_test.go": [

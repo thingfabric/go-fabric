@@ -470,50 +470,24 @@
     "occurrences": 1
   },
   {
-    "file": "cluster/core/administrator_commissioning_test.go",
-    "line": 353,
-    "citation": "AdministratorCommissioningServer.ts:176-180",
-    "resolved": "packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts",
-    "identifier": "adminFabricIndex",
-    "nearest": 203,
-    "occurrences": 4
-  },
-  {
-    "file": "cluster/core/administrator_commissioning_test.go",
-    "line": 383,
-    "citation": "AdministratorCommissioningServer.ts:176-180",
-    "resolved": "packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts",
-    "identifier": "rootVendorId",
-    "nearest": 204,
-    "occurrences": 1
-  },
-  {
-    "file": "cluster/core/basic_information_test.go",
-    "line": 686,
-    "citation": "packages/model/src/standard/elements/basic-information.element.ts:165-169",
-    "resolved": "packages/model/src/standard/elements/basic-information.element.ts",
-    "identifier": "CapabilityMinima",
-    "nearest": 88,
-    "occurrences": 1
-  },
-  {
-    "file": "cluster/core/descriptor_test.go",
-    "line": 262,
-    "citation": "DescriptorServer.ts:241-250",
-    "resolved": "packages/node/src/behaviors/descriptor/DescriptorServer.ts",
-    "identifier": "#serverList",
-    "nearest": 275,
-    "occurrences": 3
+    "file": "cluster/core/group_key_management.go",
+    "line": 1040,
+    "citation": "GroupKeyManagementServer.ts:236",
+    "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
+    "at": "effbe2151",
+    "identifier": "groupKeyMap",
+    "nearest": 344,
+    "occurrences": 7
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1037,
-    "citation": "GroupKeyManagementServer.ts:96",
+    "line": 1626,
+    "citation": "GroupKeyManagementServer.ts:240",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
-    "at": "db91886c",
-    "identifier": "groupKeyMap",
-    "nearest": 157,
-    "occurrences": 8
+    "at": "effbe2151",
+    "identifier": "GroupcastServer",
+    "nearest": 325,
+    "occurrences": 3
   },
   {
     "file": "cluster/core/group_key_management_failure_test.go",
@@ -526,20 +500,10 @@
   },
   {
     "file": "cluster/core/group_key_management_test.go",
-    "line": 373,
-    "citation": "packages/types/src/tlv/TlvObject.ts:309-313",
-    "resolved": "packages/types/src/tlv/TlvObject.ts",
-    "at": "db91886c",
-    "identifier": "fabricIndex",
-    "nearest": 124,
-    "occurrences": 1
-  },
-  {
-    "file": "cluster/core/group_key_management_test.go",
     "line": 954,
     "citation": "group-key-management.element.ts:109",
     "resolved": "packages/model/src/standard/elements/group-key-management.element.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "GroupKeyMap",
     "nearest": 29,
     "occurrences": 1
@@ -557,45 +521,79 @@
   {
     "file": "cluster/core/groupcast_parity_matterjs_test.go",
     "line": 270,
-    "citation": "GroupcastServer.ts:206-209",
+    "citation": "GroupcastServer.ts:265-268",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
+    "at": "effbe2151",
     "identifier": "groupProperties",
     "nearest": 149,
     "occurrences": 16
   },
   {
-    "file": "cluster/core/operational_credentials.go",
-    "line": 381,
-    "citation": "Fabric.ts:548",
-    "resolved": "packages/protocol/src/fabric/Fabric.ts",
-    "identifier": "UpdateNOC",
-    "nearest": 583,
-    "occurrences": 1
+    "file": "cluster/core/identify_handler_parity_matterjs_test.go",
+    "line": 49,
+    "citation": "packages/node/src/behaviors/identify/IdentifyServer.ts:65-66",
+    "resolved": "packages/node/src/behaviors/identify/IdentifyServer.ts",
+    "at": "effbe2151",
+    "identifier": "stopIdentifying",
+    "nearest": 25,
+    "occurrences": 5
+  },
+  {
+    "file": "cluster/core/identify_handler_parity_matterjs_test.go",
+    "line": 159,
+    "citation": "IdentifyServer.ts:62",
+    "resolved": "packages/node/src/behaviors/identify/IdentifyServer.ts",
+    "at": "effbe2151",
+    "identifier": "IdentifyTime",
+    "nearest": 41,
+    "occurrences": 2
   },
   {
     "file": "cluster/core/operational_credentials_nocvalidation_test.go",
     "line": 160,
     "citation": "Fabric.ts:623-625",
     "resolved": "packages/protocol/src/fabric/Fabric.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "#verifyOperationalCert",
     "nearest": 607,
     "occurrences": 3
   },
   {
-    "file": "cluster/core/ota_provider.go",
-    "line": 85,
-    "citation": "SoftwareUpdateManager.ts:95-102",
+    "file": "cluster/core/ota_provider_test.go",
+    "line": 314,
+    "citation": "SoftwareUpdateManager.ts:1863-1896",
     "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
-    "identifier": "OtaUpdateAvailableDetails",
-    "nearest": 161,
+    "at": "effbe2151",
+    "identifier": "admitQuery",
+    "nearest": 1826,
+    "occurrences": 4
+  },
+  {
+    "file": "cluster/core/responses.go",
+    "line": 86,
+    "citation": "GroupKeyManagementServer.ts:540-550",
+    "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
+    "at": "effbe2151",
+    "identifier": "keySetRead",
+    "nearest": 524,
+    "occurrences": 1
+  },
+  {
+    "file": "cluster/core/scenes_attributes.go",
+    "line": 317,
+    "citation": "ScenesManagementServer.ts:912-916",
+    "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
+    "at": "effbe2151",
+    "identifier": "OnOff",
+    "nearest": 569,
     "occurrences": 2
   },
   {
     "file": "cluster/core/scenes_management.go",
     "line": 772,
-    "citation": "ScenesManagementServer.ts:77-80",
+    "citation": "ScenesManagementServer.ts:85-89",
     "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
+    "at": "effbe2151",
     "identifier": "OnOff",
     "nearest": 558,
     "occurrences": 2
@@ -605,7 +603,7 @@
     "line": 155,
     "citation": "OperationalCredentialsServer.ts:485-488",
     "resolved": "packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "ConstraintError",
     "nearest": 453,
     "occurrences": 11

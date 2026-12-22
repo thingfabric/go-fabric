@@ -20,11 +20,11 @@ import (
 // OTAUpdateManager is what the [OTAProvider] asks of the update manager
 // that owns its requestors' [OTAUpdateAttempt]s: exactly the calls
 // matter.js's OtaSoftwareUpdateProviderServer makes of its
-// SoftwareUpdateManager (beginQuery :153, endQuery :157, admitQuery :189,
-// mayDelegateConsentTo :201, reportAttemptStatus :203, :226, :249, :419,
-// offerUpdate :246, bdxTransferOptionsFor :260, offerAnswered :305,
-// attemptFor :332, applyUpdate :352, updateApplied :379 — packages/node/src/behaviors/
-// ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts at b25ed960).
+// SoftwareUpdateManager (beginQuery :154, endQuery :158, admitQuery :190,
+// mayDelegateConsentTo :202, reportAttemptStatus :204, :227, :250, :426,
+// offerUpdate :247, bdxTransferOptionsFor :263, offerAnswered :312,
+// attemptFor :339, applyUpdate :359, updateApplied :386 — packages/node/src/behaviors/
+// ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts at effbe2151).
 //
 // The manager decides; the provider asks. Each method takes the manager's
 // own lock, and a manager may change its own state — a queued update —
@@ -40,7 +40,7 @@ import (
 // it.
 type OTAUpdateManager interface {
 	// BeginQuery starts the attempt of a QueryImage that just arrived
-	// (SoftwareUpdateManager.ts:1733-1741).
+	// (SoftwareUpdateManager.ts:1733-1741 at effbe2151, as the lines below).
 	BeginQuery(ctx context.Context, peer OTAPeer) *OTAUpdateAttempt
 	// EndQuery ends the query: its attempt ends too, unless the provider
 	// answered the query with its offer (:1782-1791).
@@ -48,18 +48,18 @@ type OTAUpdateManager interface {
 	// AdmitQuery decides whether the query that arrived on the session of
 	// sessionID, from a requestor that reports reportedVersion, may get an
 	// offer while the requestor has an attempt with one; false answers
-	// Busy (:1802-1881).
+	// Busy (:1802-1897).
 	AdmitQuery(ctx context.Context, peer OTAPeer, sessionID datatype.SessionID, reportedVersion uint32) bool
 	// MayDelegateConsentTo reports whether the requestor may obtain the
 	// user's consent itself (:631-647).
 	MayDelegateConsentTo(ctx context.Context, peer OTAPeer, req provdef.QueryImageRequest) bool
 	// ReportAttemptStatus records a status of the attempt, other than
-	// Done (:2006-2019), and reports whether it did: an ended attempt
+	// Done (:2022-2035), and reports whether it did: an ended attempt
 	// takes none, and a status in unless leaves the attempt as it is. The
 	// check and the report are one step under the manager's lock — the
 	// transfer's closed listener checks the status
-	// (OtaSoftwareUpdateProviderServer.ts:285-290) and reports through
-	// endpoint.act (:417-419). The provider's [OTAProviderConfig].OnAttemptStatus
+	// (OtaSoftwareUpdateProviderServer.ts:288-297) and reports through
+	// endpoint.act (:424-430). The provider's [OTAProviderConfig].OnAttemptStatus
 	// learns a status that was recorded.
 	ReportAttemptStatus(ctx context.Context, a *OTAUpdateAttempt, status OTAUpdateStatus, unless ...OTAUpdateStatus) bool
 	// OfferUpdate records the offer of the query, after the provider's
@@ -74,13 +74,14 @@ type OTAUpdateManager interface {
 	AttemptFor(ctx context.Context, peer OTAPeer, token []byte) *OTAUpdateAttempt
 	// ApplyUpdate decides an ApplyUpdateRequest by the apply table and
 	// records the outcome, Applying with applyDelay or Cancelled; true
-	// answers Proceed, false Discontinue (:1897-1943).
+	// answers Proceed, false Discontinue (:1913-1959).
 	ApplyUpdate(ctx context.Context, peer OTAPeer, token []byte, newVersion uint32, applyDelay time.Duration) bool
 	// UpdateApplied records the requestor's NotifyUpdateApplied
-	// (:1958-2004).
+	// (:1974-2020).
 	UpdateApplied(ctx context.Context, peer OTAPeer, token []byte, softwareVersion uint32)
 	// BDXTransferOptionsFor is how BDX carries the requestor's image: the
-	// block size and MRP margin of its scope (:1530-1536).
+	// block size and MRP margin of its scope
+	// (SoftwareUpdateManager.ts:1530-1536).
 	BDXTransferOptionsFor(ctx context.Context, peer OTAPeer) bdx.ScopeConfig
 }
 
@@ -154,7 +155,7 @@ type OTAStandaloneManagerConfig struct {
 	// SessionActivity, when set, reports when the peer last sent on the
 	// secure session of the id, false for a session it does not know. The
 	// manager's admission compares a running transfer's session with the
-	// query's by it (SoftwareUpdateManager.ts:1852 at db91886c compares
+	// query's by it (SoftwareUpdateManager.ts:1863 at effbe2151 compares
 	// their activeTimestamp); without it, or when it knows either session
 	// not, the transfer's last block stands in for its session's activity
 	// and the query's session is active now.

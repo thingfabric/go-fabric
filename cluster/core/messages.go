@@ -78,23 +78,23 @@ const messagesMax = 8
 //
 // Mirrors matter.js packages/node/src/behaviors/messages/MessagesServer.ts,
 // the generated behaviour with no logic of its own. What the model does not
-// say is connectedhomeip's at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20, read for the elements of
-// revision 3:
+// say is connectedhomeip's at the harness pin 043d5633, read for the
+// elements of revision 3:
 //
 //   - PresentMessagesRequest with Responses but without
-//     ConfirmationResponse is INVALID_COMMAND (src/app/clusters/
-//     messages-server/messages-server.cpp:359-363 at 6170af84); the host's refusal is
-//     FAILURE (:392-400).
+//     ConfirmationResponse is INVALID_COMMAND
+//     (src/app/clusters/messages-server/MessagesCluster.cpp:359-363); the
+//     host's refusal is FAILURE (:392-400).
 //   - A message whose MessageID the accessing fabric has queued already
-//     replaces it: a presented one completes first (examples/tv-app/
-//     tv-common/clusters/messages/MessagesManager.cpp
+//     replaces it: a presented one completes first
+//     (examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp:74-88,
 //     HandlePresentMessagesRequest), and the new one is queued and
-//     MessageQueued emitted.
+//     MessageQueued emitted (:90-92).
 //   - CancelMessagesRequest completes a presented message and drops a
-//     queued one; an unknown id is skipped (HandleCancelMessagesRequest).
+//     queued one; an unknown id is skipped (:100-124,
+//     HandleCancelMessagesRequest).
 //   - ActiveMessageIds lists the presented messages
-//     (HandleGetActiveMessageIds).
+//     (:138-150, HandleGetActiveMessageIds).
 //
 // Beyond both: a queue holding its eight messages (the list's "max 8")
 // answers a ninth RESOURCE_EXHAUSTED, and a cancel touches only the
@@ -839,7 +839,7 @@ func (m *Messages) completeLocked(id []byte, outcome MessageOutcome) bool {
 // removed fabric's messages, as matter.js strips a
 // departed fabric's fabric-scoped attribute entries
 // (packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:41-73,
-// the filter at :62-68, and :114-123;
+// the filter at :62-68, and :113-117, at effbe2151;
 // [Binding.MatterDropFabric]). No event is emitted: the fabric that would
 // read it is gone.
 //
@@ -928,8 +928,8 @@ func (m *Messages) takeDownRemoved() {
 	}
 }
 
-// logger is the server's logger; a value without SetLogger logs through
-// slog.Default().
+// logger is the server's logger ([MessagesConfig].Logger); a server
+// without one logs through slog.Default().
 func (m *Messages) logger() *slog.Logger {
 	if l := m.log.Load(); l != nil {
 		return l

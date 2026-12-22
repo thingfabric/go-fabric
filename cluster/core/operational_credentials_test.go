@@ -646,7 +646,8 @@ func TestOpcreds_AddNOC_NeedsRootThenCSR(t *testing.T) {
 // pubkey would re-trigger Bug I.
 // TestAddNOC_InstallsIPKInGroupKeyManagement verifies that after a
 // successful AddNOC the IPK is written to GroupKeyManagement KeySetID=0
-// per Matter §11.18.6.8 and chip operational-credentials-server.cpp:484-496.
+// per Matter §11.18.6.8 and chip OperationalCredentialsCluster.cpp:517-529 at
+// 043d5633.
 // Uses a fakeStore that records UpsertGroupKeySet calls so the assertion
 // can check the stored key without hitting the DB.
 func TestAddNOC_InstallsIPKInGroupKeyManagement(t *testing.T) {
@@ -717,7 +718,7 @@ func TestAddNOC_InstallsIPKInGroupKeyManagement(t *testing.T) {
 
 // TestAddNOC_RejectsMismatchedCSRSession verifies that AddNOC from a
 // different session than the one that issued CSRRequest is rejected with
-// MissingCsr per Matter §11.18.7.5.5 and matter.js
+// MissingCsr per Matter §11.18.6.8 and matter.js
 // OperationalCredentialsServer.ts:241-246 at effbe2151.
 func TestAddNOC_RejectsMismatchedCSRSession(t *testing.T) {
 	t.Parallel()
@@ -1000,9 +1001,10 @@ func TestOpcreds_MatterAttributes_IncludesGlobals(t *testing.T) {
 
 // TestUpdateNOC_FiresOnFabricUpdatedHook verifies that a successful UpdateNOC
 // fires the onFabricUpdated hook with the updated fabricIndex.
-// Mirrors matter.js FabricManager.ts `replacing` event →
-// SessionManager.closeAllSessionsForFabricExcept and chip
-// FabricTable::AbortAllOtherCommunicationOnFabric.
+// Mirrors matter.js Fabric.replaced
+// (packages/protocol/src/fabric/Fabric.ts:441-448 at effbe2151) and chip's
+// AbortAllOtherCommunicationOnFabric (OperationalCredentialsCluster.cpp:689 at
+// 043d5633).
 func TestUpdateNOC_FiresOnFabricUpdatedHook(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

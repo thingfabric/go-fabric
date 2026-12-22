@@ -22,8 +22,8 @@ import (
 )
 
 // TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut: a fail-safe that
-// expires after AddNOC reverts the fabric with "the equivalent effect of
-// invoking the RemoveFabric command" (core§11.9.7.2 step 6; matter.js
+// expires after AddNOC reverts the fabric as a RemoveFabric
+// would (Core §11.10.7.2 step 7; matter.js
 // FailsafeContext.rollback deletes the fabric, and FabricManager's deleted
 // events reach every fabric-scoped holder). The revert therefore runs the
 // OnFabricRemoved hook — the one surface through which the host forgets

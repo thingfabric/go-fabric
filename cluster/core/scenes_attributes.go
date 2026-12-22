@@ -288,7 +288,7 @@ type SceneValuesApplier interface {
 // SceneInvalidator is the optional capability of a scene-able cluster
 // server that invalidates the current scene from its own command logic, as
 // matter.js's OnOffServer does only when OnOff actually changes
-// (OnOffServer.ts:97-100, :119-122) and its LevelControlServer and
+// (OnOffServer.ts:98-101, :120-123 at effbe2151) and its LevelControlServer and
 // ColorControlServer only past the ExecuteIfOff gate.
 // MatterInvalidatesScenes reports whether it does so now; the endpoint
 // then leaves the invalidation after that server's commands to it.
@@ -312,9 +312,11 @@ func presentValues(cv SceneClusterValues) map[datatype.AttributeID]uint64 {
 // applyValues recalls a scene through the servers' own apply functions
 // ([SceneValuesApplier]), as matter.js's per-cluster #applySceneValues do
 // (OnOffServer, LevelControlServer and ColorControlServer). A scene-able
-// server without one — a host's own — is driven through its commands:
-// OnOff On/Off, LevelControl MoveToLevel with ExecuteIfOff (matter.js
-// LevelControlServer.ts:757 at db91886c, moveToLevelLogic with
+// server without one — a host's own — is driven through its commands,
+// where matter.js logs a warning and ignores the values
+// (ScenesManagementServer.ts:912-916 at effbe2151):
+// OnOff On/Off, LevelControl MoveToLevel with ExecuteIfOff (matter.js's own
+// server: LevelControlServer.ts:880, moveToLevelLogic with
 // executeIfOff), ColorControl MoveToColorTemperature or
 // MoveToHueAndSaturation for the stored color mode. transitionMs is the
 // scene's transition in milliseconds; the commands take tenths of a second.
