@@ -518,6 +518,10 @@ func (c *Commissioner) ResolveSigma1Destination(destinationID [32]byte, initiato
 	return f.Identity, f.Verifier, true
 }
 
+// CommitResolution implements [sigma.IdentityResolver]; the commissioner
+// keeps nothing of a resolution.
+func (*Commissioner) CommitResolution() {}
+
 // identityFabrics is the CASE responder's fabric resolver: every
 // controller identity the commissioner minted, so a device reaches any
 // controller [Commissioner.ResolveOperational] answers for.

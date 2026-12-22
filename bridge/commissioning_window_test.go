@@ -200,7 +200,7 @@ func TestCommissioningWindow_TransitionHook_CalledOnOpenAndRevoke(t *testing.T) 
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
 	var count atomic.Int32
-	w.OnTransition(func() { count.Add(1) })
+	w.OnTransition(func(bridge.WindowState) { count.Add(1) })
 
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
@@ -225,15 +225,15 @@ func TestCommissioningWindow_OnTransitionAddsAndContainsPanics(t *testing.T) {
 	w := bridge.NewDisarmedWindowForTest()
 	var mu sync.Mutex
 	var got []string
-	record := func(s string) func() {
-		return func() {
+	record := func(s string) func(bridge.WindowState) {
+		return func(bridge.WindowState) {
 			mu.Lock()
 			got = append(got, s)
 			mu.Unlock()
 		}
 	}
 	w.OnTransition(record("first"))
-	w.OnTransition(func() { panic("transition") })
+	w.OnTransition(func(bridge.WindowState) { panic("transition") })
 	stop := w.OnTransition(record("second"))
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
 		t.Fatalf("OpenWindow: %v", err)
@@ -716,7 +716,7 @@ func TestCommissioningWindow_FabricRemovedClearsTheAdminFabric(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
 	var fired atomic.Int32
-	w.OnTransition(func() { fired.Add(1) })
+	w.OnTransition(func(bridge.WindowState) { fired.Add(1) })
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600, AdminFabricIndex: 2, AdminVendorID: 0xFFF1,
 	}); err != nil {

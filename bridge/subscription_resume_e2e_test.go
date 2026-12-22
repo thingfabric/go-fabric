@@ -182,6 +182,8 @@ func (f resumeFabric) ResolveSigma1Destination(dest [32]byte, random [sigma.Rand
 	return nil, nil, false
 }
 
+func (resumeFabric) CommitResolution() {}
+
 // silentAnswer makes the fake controller swallow ReportData without a
 // StatusResponse.
 const silentAnswer = contract.Status(0xFF)

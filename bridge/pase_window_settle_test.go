@@ -39,7 +39,7 @@ func newBlockedOpenRig(t *testing.T) *blockedOpenRig {
 	if err := b.AttachCommissioningWindow(r.w); err != nil {
 		t.Fatal(err)
 	}
-	r.w.OnTransition(func() {
+	r.w.OnTransition(func(WindowState) {
 		if !r.w.IsOpen(context.Background()) {
 			b.AttachPaseHandlerProvider(nil)
 			return

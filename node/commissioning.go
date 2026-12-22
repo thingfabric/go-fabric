@@ -157,19 +157,16 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 	// The facade's callback is the window's first: the window is not yet
 	// reachable by a host ([Node.Bridge] hands it out after New), so every
 	// host callback registers after it, runs after it and cannot remove it
-	// — the stop is dropped.
-	//
-	// Registered through the seam, so each transition hands over the state
-	// it left, taken where it changed: the pairing recorder records that
-	// state, not one a later transition may have moved.
-	bridgeseam.Of(h.br).OnWindowTransition(func(state any) {
+	// — the stop is dropped. The pairing recorder records the state the
+	// transition left, not one a later transition may have moved.
+	window.OnTransition(func(state bridge.WindowState) {
 		//nolint:contextcheck // the hook fires on a window transition, outside any request; the announce is bounded by the node's lifetime
 		reopen := h.transition(ctx, window)
 		// The host's observer runs after the facade's handling, the pairing
 		// recorder after it.
 		h.notifyTransition(h.observerContext(), window) //nolint:contextcheck // the transition carries no request: the observers get the node's run values, not the window's lifetime
-		if st, ok := state.(bridge.WindowState); ok && h.onWindow != nil {
-			h.onWindow(window, st)
+		if h.onWindow != nil {
+			h.onWindow(window, state)
 		}
 		if reopen && ctx.Err() == nil {
 			// A basic window closed on a node without a fabric: the node's

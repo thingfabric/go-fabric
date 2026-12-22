@@ -7,10 +7,12 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 
 	"thingfabric.dev/go-fabric/bridge"
@@ -19,21 +21,30 @@ import (
 // ─── fakeEphemeralProvider ────────────────────────────────────────────────────
 
 type fakeEphemeralProvider struct {
-	creds   bridge.EphemeralCredentials
-	err     error
-	calls   atomic.Int32
-	restore *atomic.Int32 // shared counter; provider returns a Restore that increments this
+	creds bridge.EphemeralCredentials
+	err   error
+	calls atomic.Int32
+	// installErr is what each install answers.
+	installErr error
+	// installs and restores count the acceptors installed and taken away;
+	// generation is the window the last install was told.
+	installs, restores atomic.Int32
+	generation         atomic.Uint64
 }
 
-func (f *fakeEphemeralProvider) GenerateAndInstall(_ context.Context) (bridge.EphemeralCredentials, error) {
+func (f *fakeEphemeralProvider) Generate(context.Context) (bridge.EphemeralCredentials, error) {
 	f.calls.Add(1)
 	if f.err != nil {
 		return bridge.EphemeralCredentials{}, f.err
 	}
 	creds := f.creds
-	if f.restore != nil {
-		ctr := f.restore
-		creds.Restore = func() { ctr.Add(1) }
+	creds.Install = func(generation uint64) (func(), error) {
+		f.installs.Add(1)
+		f.generation.Store(generation)
+		if f.installErr != nil {
+			return nil, f.installErr
+		}
+		return func() { f.restores.Add(1) }, nil
 	}
 	return creds, nil
 }
@@ -146,8 +157,6 @@ func TestCommissioningWindowOpener_Ephemeral_UsesProviderCreds(t *testing.T) {
 
 func TestCommissioningWindowOpener_Ephemeral_RestoreCalledOnRevoke(t *testing.T) {
 	t.Parallel()
-	var restoreCtr atomic.Int32
-
 	w := bridge.NewDisarmedWindowForTest()
 	opener := bridge.NewCommissioningWindowOpener(w, 0xABC, 0, 0x1234, 0x5678)
 
@@ -156,7 +165,6 @@ func TestCommissioningWindowOpener_Ephemeral_RestoreCalledOnRevoke(t *testing.T)
 			Discriminator: 0x456,
 			Passcode:      20202021,
 		},
-		restore: &restoreCtr,
 	}
 	opener.SetEphemeralProvider(fake)
 
@@ -167,7 +175,7 @@ func TestCommissioningWindowOpener_Ephemeral_RestoreCalledOnRevoke(t *testing.T)
 	if err := w.RevokeWindow(context.Background()); err != nil {
 		t.Fatalf("RevokeWindow: unexpected error: %v", err)
 	}
-	if n := restoreCtr.Load(); n != 1 {
+	if n := fake.restores.Load(); n != 1 {
 		t.Errorf("restore call count after RevokeWindow = %d, want 1", n)
 	}
 
@@ -175,22 +183,20 @@ func TestCommissioningWindowOpener_Ephemeral_RestoreCalledOnRevoke(t *testing.T)
 	if err := w.RevokeWindow(context.Background()); err != nil {
 		t.Fatalf("second RevokeWindow: unexpected error: %v", err)
 	}
-	if n := restoreCtr.Load(); n != 1 {
+	if n := fake.restores.Load(); n != 1 {
 		t.Errorf("restore call count after second RevokeWindow = %d, want still 1", n)
 	}
 }
 
 func TestCommissioningWindowOpener_Ephemeral_ProviderErrorNoSwap(t *testing.T) {
 	t.Parallel()
-	var restoreCtr atomic.Int32
 	providerErr := errors.New("spake2+ gen failed")
 
 	w := bridge.NewDisarmedWindowForTest()
 	opener := bridge.NewCommissioningWindowOpener(w, 0xABC, 99999997, 0x1234, 0x5678)
 
 	fake := &fakeEphemeralProvider{
-		err:     providerErr,
-		restore: &restoreCtr,
+		err: providerErr,
 	}
 	opener.SetEphemeralProvider(fake)
 
@@ -207,7 +213,7 @@ func TestCommissioningWindowOpener_Ephemeral_ProviderErrorNoSwap(t *testing.T) {
 		t.Errorf("window status = %v after provider error, want Closed", snap.Status)
 	}
 
-	if n := restoreCtr.Load(); n != 0 {
+	if n := fake.restores.Load(); n != 0 {
 		t.Errorf("restore call count = %d, want 0 (provider errored, no swap happened)", n)
 	}
 	if n := fake.calls.Load(); n != 1 {
@@ -217,8 +223,6 @@ func TestCommissioningWindowOpener_Ephemeral_ProviderErrorNoSwap(t *testing.T) {
 
 func TestCommissioningWindowOpener_Ephemeral_PasscodeZeroFromProvider(t *testing.T) {
 	t.Parallel()
-	var restoreCtr atomic.Int32
-
 	w := bridge.NewDisarmedWindowForTest()
 	opener := bridge.NewCommissioningWindowOpener(w, 0xABC, 0, 0x1234, 0x5678)
 
@@ -227,7 +231,6 @@ func TestCommissioningWindowOpener_Ephemeral_PasscodeZeroFromProvider(t *testing
 			Discriminator: 0x789,
 			Passcode:      0, // invalid
 		},
-		restore: &restoreCtr,
 	}
 	opener.SetEphemeralProvider(fake)
 
@@ -236,10 +239,8 @@ func TestCommissioningWindowOpener_Ephemeral_PasscodeZeroFromProvider(t *testing
 		t.Errorf("want ErrCommissioningWindowNotConfigured, got %v", err)
 	}
 
-	// Restore must have been invoked exactly once: the provider installed
-	// the adapter; the opener must revert it.
-	if n := restoreCtr.Load(); n != 1 {
-		t.Errorf("restore call count = %d, want 1 (opener must revert the swap)", n)
+	if n := fake.installs.Load(); n != 0 {
+		t.Errorf("%d acceptors installed for a window that never opened, want 0", n)
 	}
 }
 
@@ -277,40 +278,104 @@ func TestCommissioningWindowOpener_SetEphemeralProvider_Nil(t *testing.T) {
 	}
 }
 
-// TestCommissioningWindowOpener_Ephemeral_AlreadyOpenWithRestore verifies
-// that when OpenWindow fails with ErrAdmCommBusy (window already open) and
-// an ephemeral provider was active, the restore closure is called and the
-// error is wrapped as ErrCommissioningWindowAlreadyOpen.
-func TestCommissioningWindowOpener_Ephemeral_AlreadyOpenWithRestore(t *testing.T) {
+// TestCommissioningWindowOpener_Ephemeral_RefusedOpenInstallsNothing: an open
+// refused because an administrator's window is open answers
+// ErrCommissioningWindowAlreadyOpen and leaves that window's acceptor
+// installed.
+func TestCommissioningWindowOpener_Ephemeral_RefusedOpenInstallsNothing(t *testing.T) {
 	t.Parallel()
-	var restoreCtr atomic.Int32
-
 	w := bridge.NewDisarmedWindowForTest()
 	opener := bridge.NewCommissioningWindowOpener(w, 0xABC, 0, 0x1234, 0x5678)
-
-	fake := &fakeEphemeralProvider{
-		creds: bridge.EphemeralCredentials{
-			Discriminator: 0x456,
-			Passcode:      20202021,
-		},
-		restore: &restoreCtr,
-	}
+	fake := &fakeEphemeralProvider{creds: bridge.EphemeralCredentials{Discriminator: 0x456, Passcode: 20202021}}
 	opener.SetEphemeralProvider(fake)
-
-	// First open succeeds.
 	if _, err := opener.OpenCommissioningWindow(context.Background(), 600); err != nil {
 		t.Fatalf("first OpenCommissioningWindow: unexpected error: %v", err)
 	}
-
-	// Second open must fail with ErrCommissioningWindowAlreadyOpen and call restore.
-	restoresBefore := restoreCtr.Load()
 	_, err := opener.OpenCommissioningWindow(context.Background(), 600)
 	if !errors.Is(err, bridge.ErrCommissioningWindowAlreadyOpen) {
 		t.Errorf("second OpenCommissioningWindow: want ErrCommissioningWindowAlreadyOpen, got %v", err)
 	}
-	// The restore must have been called once for the second attempt (to undo
-	// the ephemeral swap done before OpenWindow returned busy).
-	if n := restoreCtr.Load(); n != restoresBefore+1 {
-		t.Errorf("restore call count after busy-window attempt = %d, want %d", restoreCtr.Load(), restoresBefore+1)
+	if i, r := fake.installs.Load(), fake.restores.Load(); i != 1 || r != 0 {
+		t.Errorf("%d installs and %d restores after the refused open, want the first window's install alone", i, r)
+	}
+}
+
+// TestCommissioningWindowOpener_Ephemeral_InstallIsToldItsWindow: the install
+// runs with the window open and is told its generation, one more per window; a
+// failed install closes the window and its error reaches the caller.
+func TestCommissioningWindowOpener_Ephemeral_InstallIsToldItsWindow(t *testing.T) {
+	t.Parallel()
+	w := bridge.NewDisarmedWindowForTest()
+	opener := bridge.NewCommissioningWindowOpener(w, 0xABC, 0, 0x1234, 0x5678)
+	fake := &fakeEphemeralProvider{creds: bridge.EphemeralCredentials{Discriminator: 0x456, Passcode: 20202021}}
+	opener.SetEphemeralProvider(fake)
+	for range 2 {
+		if _, err := opener.OpenCommissioningWindow(context.Background(), 600); err != nil {
+			t.Fatal(err)
+		}
+		if st := w.Snapshot(); !st.Open || st.Generation != fake.generation.Load() || st.Discriminator != 0x456 {
+			t.Fatalf("window %+v, installed for generation %d", st, fake.generation.Load())
+		}
+		if err := w.RevokeWindow(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := fake.generation.Load(); got != 2 {
+		t.Errorf("the second window's install was told generation %d, want 2", got)
+	}
+	fake.installErr = errors.New("no acceptor")
+	if _, err := opener.OpenCommissioningWindow(context.Background(), 600); !errors.Is(err, fake.installErr) {
+		t.Fatalf("OpenCommissioningWindow = %v, want the install's error", err)
+	}
+	if st := w.Snapshot(); st.Open || st.CloseReason != bridge.WindowClosedOpenFailed {
+		t.Errorf("window %+v after a failed install, want it closed as open-failed", st)
+	}
+}
+
+// TestCommissioningWindowOpener_Ephemeral_NeedsAnInstall: credentials nobody
+// can install open no window.
+func TestCommissioningWindowOpener_Ephemeral_NeedsAnInstall(t *testing.T) {
+	t.Parallel()
+	w := bridge.NewDisarmedWindowForTest()
+	opener := bridge.NewCommissioningWindowOpener(w, 0xABC, 0, 0x1234, 0x5678)
+	opener.SetEphemeralProvider(noInstall{})
+	if _, err := opener.OpenCommissioningWindow(context.Background(), 600); !errors.Is(err, bridge.ErrCommissioningWindowNotConfigured) || w.Snapshot().Open {
+		t.Fatalf("OpenCommissioningWindow = %v, open %v; want ErrCommissioningWindowNotConfigured and no window", err, w.Snapshot().Open)
+	}
+}
+
+type noInstall struct{}
+
+func (noInstall) Generate(context.Context) (bridge.EphemeralCredentials, error) {
+	return bridge.EphemeralCredentials{Discriminator: 0x456, Passcode: 20202021}, nil
+}
+
+// TestCommissioningWindow_TransitionNamesItsWindow: each callback is handed
+// the state its own transition left, with the generation of its window — what
+// a host that attaches the configured acceptor for an own or a basic window
+// records — also when a callback before it already closed the window.
+func TestCommissioningWindow_TransitionNamesItsWindow(t *testing.T) {
+	t.Parallel()
+	w := bridge.NewDisarmedWindowForTest()
+	w.OnTransition(func(st bridge.WindowState) {
+		if st.Open && st.Generation == 2 {
+			w.CloseFor(bridge.WindowClosedByHost)
+		}
+	})
+	type seen struct {
+		open       bool
+		generation uint64
+	}
+	var got []seen
+	w.OnTransition(func(st bridge.WindowState) { got = append(got, seen{st.Open, st.Generation}) })
+	if err := w.OpenOwnWindow(t.Context(), 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.OpenWindow(t.Context(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600, IsBasicWindow: true}); err != nil {
+		t.Fatal(err)
+	}
+	want := []seen{{true, 1}, {false, 1}, {false, 2}, {true, 2}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("transitions %v, want %v", got, want)
 	}
 }

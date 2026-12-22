@@ -132,7 +132,7 @@ func TestLateSessionGoesWithItsWindow(t *testing.T) {
 				r := newAttemptRig(t, newStartedBridge(t))
 				reg := openSessions{newSessionListingRegistry()}
 				r.b.AttachSessionRegistry(reg)
-				r.w.OnTransition(func() {
+				r.w.OnTransition(func(WindowState) {
 					if !r.w.isOpen() {
 						r.b.AttachPaseHandlerProvider(nil)
 					}
@@ -349,7 +349,7 @@ func TestFailedOpenEndsItsPairingBesideTheNextWindows(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newLaterWindow(t)
 		var paired bool
-		r.w.OnTransition(func() {
+		r.w.OnTransition(func(WindowState) {
 			if !paired || r.w.isOpen() {
 				return
 			}
@@ -412,7 +412,7 @@ func TestHostsPaseSessionsOfAFailedOpen(t *testing.T) {
 			var failed uint64
 			var opened bool
 			if next {
-				r.w.OnTransition(func() {
+				r.w.OnTransition(func(WindowState) {
 					if failed == 0 || opened || r.w.isOpen() {
 						return
 					}

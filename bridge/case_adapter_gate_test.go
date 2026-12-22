@@ -38,6 +38,8 @@ func (missingFabricResolver) ResolveSigma1Destination([32]byte, [sigma.RandomSiz
 	return nil, nil, false
 }
 
+func (missingFabricResolver) CommitResolution() {}
+
 // TestCaseAdapter_UnknownFabricSigma1_AnswersNoSharedTrustRoots pins the
 // status code for a Sigma1 whose DestinationID addresses no fabric this
 // node holds: StatusReport(NoSharedTrustRoots), and no Sigma2. matter.js

@@ -37,6 +37,8 @@ func (r oneFabricResolver) ResolveSigma1Destination(destinationID [32]byte, init
 	return r.ours, caseTestVerifier{}, true
 }
 
+func (oneFabricResolver) CommitResolution() {}
+
 // pipelinePeer is a node on the link that speaks to the bridge on the
 // unsecured session: every message it sends enters [Bridge.dispatch] as a
 // datagram, every reply is read from its own UDP socket.

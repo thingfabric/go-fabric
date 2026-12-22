@@ -201,6 +201,10 @@ func (fakeGroupStore) ReplaceGroupKeyMappings(context.Context, datatype.FabricIn
 	return nil
 }
 
+func (fakeGroupStore) ListGroupTable(context.Context, datatype.FabricIndex) ([]matterstore.GroupTableEntry, error) {
+	return nil, nil
+}
+
 func (fakeGroupStore) ListGroupKeyMappings(context.Context, datatype.FabricIndex) ([]matterstore.GroupKeyMapping, error) {
 	return nil, nil
 }
