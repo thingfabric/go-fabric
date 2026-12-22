@@ -157,6 +157,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - `controller`: a QueryImage is answered Busy while the node's running image transfer is on a session the node used after the one it queries on, as in matter.js. The update manager compared the transfer's last block with the time of the query, so a query on another session always cancelled the transfer; it now compares the two sessions, and reads the transfer in the step that decides.
 - `controller/ble`: the scanner asks its `Central` for a peripheral's reachability and the listening time without holding its own lock. A Central that answers from a lock it also holds while it reports an advertisement could deadlock with it.
 - `icd`: `PeerTable.OnPeerFed` observers run in the order they were registered, and one that panics is logged and no longer keeps the others from hearing of the peer.
+- `wifi/wpasupplicant`: a network with a credential is added with `ieee80211w` 1 (protected management frames offered), as connectedhomeip does. Without it wpa_supplicant offers none by default, so a WPA3-only access point was not joined.
 
 ## [0.45.0] — 2026-12-19
 
