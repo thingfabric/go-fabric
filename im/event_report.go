@@ -146,6 +146,12 @@ type EventReport struct {
 	Status    StatusIB
 	IsStatus  bool
 
+	// Fabric is the fabric the event belongs to, while HasFabric
+	// ([EventRecord].Fabric). It decides who is told and is not encoded; a
+	// received report leaves it unset, its payload names the fabric.
+	Fabric    datatype.FabricIndex
+	HasFabric bool
+
 	// Received is what [UnmarshalReportDataTLV] read of a received
 	// EventDataIB beyond the fields above; nil on an event this node
 	// builds, which the encoder writes with Timestamp as the

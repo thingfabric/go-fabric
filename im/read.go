@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
 	"slices"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -180,18 +179,9 @@ func UnmarshalReadRequestTLV(dec *tlv.Decoder) (ReadRequest, error) { //nolint:g
 			// packages/types/src/protocol/types/TlvEventFilter.ts:16-17.
 			// Mirrors chip src/app/ReadHandler.cpp:598 ProcessEventFilters.
 			if !el.IsContainer || el.Type != tlv.TypeArray {
-				// Malformed but non-fatal: skip the field. Only a
-				// container has elements left to drain — a scalar has
-				// already been fully consumed by dec.Next(), and
-				// draining "its" container would eat the enclosing
-				// ReadRequest struct's EndContainer and make the rest
-				// of the message unparseable.
-				if el.IsContainer {
-					if err := skipContainer(dec); err != nil {
-						return ReadRequest{}, err
-					}
-				}
-				continue
+				// Refused, not read as no filter: the report would hold
+				// events the client asked to leave out.
+				return ReadRequest{}, fmt.Errorf("%w: EventFilters not array", ErrInvalidReadRequest)
 			}
 			filters, err := readEventFilterArray(dec)
 			if err := later.keep(err); err != nil {
@@ -711,21 +701,7 @@ func buildEventReports(paths []ConcreteEventPath, log *EventLog, filters []Event
 				continue
 			}
 			seen[rec.Number] = struct{}{}
-			out = append(out, EventReport{
-				Path: ConcreteEventPath{
-					Endpoint:    rec.Endpoint,
-					HasEndpoint: true,
-					Cluster:     rec.Cluster,
-					HasCluster:  true,
-					Event:       rec.EventID,
-					HasEvent:    true,
-				},
-				Number:    rec.Number,
-				Priority:  rec.Priority,
-				Timestamp: rec.EpochMS,
-				Data:      AttributeValue{Value: rec.Payload},
-				IsStatus:  false,
-			})
+			out = append(out, rec.Report())
 		}
 	}
 	// Each path is queried on its own, so out is a sequence of
@@ -905,7 +881,8 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 //	the auth mode: the accessing fabric is auth.Subject.Fabric — 0 for a PASE
 //	session before AddNOC, the adopted fabric after it. Fails closed — a
 //	record whose fabric cannot be positively matched to the accessing fabric
-//	is never disclosed. Mirrors matter.js
+//	is never disclosed. The fabric is the record's own
+//	([EventRecord].Fabric), never read out of the payload. Mirrors matter.js
 //	packages/protocol/src/action/server/EventReadResponse.ts:79, :331 and
 //	:344-352 at effbe2151 — #accessingFabricIndex = session.fabric ??
 //	NO_FABRIC, and for an event whose limits are fabric-sensitive
@@ -924,11 +901,8 @@ func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events
 				continue // subject not permitted to read this event — omit
 			}
 		}
-		if eventScope(ev.Path.Cluster, ev.Path.Event).Sensitive {
-			recFabric, ok := eventPayloadFabricIndex(ev.Data.Value)
-			if !ok || recFabric != auth.Subject.Fabric {
-				continue // fabric-sensitive record owned by another fabric — omit
-			}
+		if eventScope(ev.Path.Cluster, ev.Path.Event).Sensitive && !ownedBy(ev.Fabric, ev.HasFabric, auth.Subject.Fabric) {
+			continue // fabric-sensitive record of another fabric, or of none — omit
 		}
 		out = append(out, ev)
 	}
@@ -946,46 +920,6 @@ func eventScope(cluster datatype.ClusterID, event datatype.EventID) schema.Event
 		return s
 	}
 	return schema.ClusterEventScope(cluster)
-}
-
-// eventPayloadFabricIndex extracts the FabricIndex a fabric-sensitive event
-// payload carries (e.g. AccessControl.AccessControlEntryChanged sets it per
-// §9.10.9.1). Mirrors matter.js EventReadResponse.ts #readAllowedEvents
-// `const fabricIndex = isObject(payload) ? payload.fabricIndex : undefined`:
-// the payload is duck-typed for a FabricIndex field rather than matched to a
-// concrete type (the IM layer stays cluster-blind and cannot import the
-// cluster packages). Returns (0,false) when the payload is not a struct
-// exposing an unsigned FabricIndex field.
-func eventPayloadFabricIndex(payload any) (datatype.FabricIndex, bool) {
-	if payload == nil {
-		return 0, false
-	}
-	v := reflect.ValueOf(payload)
-	for v.Kind() == reflect.Pointer {
-		if v.IsNil() {
-			return 0, false
-		}
-		v = v.Elem()
-	}
-	if v.Kind() != reflect.Struct {
-		return 0, false
-	}
-	f := v.FieldByName("FabricIndex")
-	if !f.IsValid() {
-		return 0, false
-	}
-	switch f.Kind() {
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		// A value no fabric index can take is no fabric: masking it would
-		// disclose the record to the fabric its low byte names (review
-		// II, R2-P6-sec-0511).
-		if f.Uint() > 0xFF {
-			return 0, false
-		}
-		return datatype.FabricIndex(f.Uint()), true //nolint:gosec // G115: checked ≤ 0xFF above
-	default:
-		return 0, false
-	}
 }
 
 // MaxReadPaths is the hard acceptance ceiling for paths (attribute and
@@ -1100,26 +1034,35 @@ func deniedEventPathStatuses(ctx context.Context, auth EventReadAuthorizer, path
 // scope a parameter, so a test can state a cluster whose events differ in
 // read privilege — the model has none (schema.ClusterEventScope).
 func deniedEventPathStatusesIn(ctx context.Context, auth EventReadAuthorizer, paths []ConcreteEventPath, scope func(datatype.ClusterID, datatype.EventID) schema.EventScope) []EventReport {
-	localNodeID := auth.Subject.LocalNodeID
 	var out []EventReport
 	for _, p := range paths {
 		if !p.HasEndpoint || !p.HasCluster || !p.HasEvent {
 			continue
 		}
-		status := contract.StatusSuccess
-		switch {
-		case p.HasNode && p.Node != localNodeID:
-			status = contract.StatusUnsupportedNode
-		case !auth.allowsAt(ctx, p.Endpoint, p.Cluster, datatype.PrivilegeView):
-			status = contract.StatusUnsupportedAccess
-		case auth.Paths != nil && !auth.Paths.EventPathStatus(p).IsSuccess():
-			status = auth.Paths.EventPathStatus(p)
-		case !auth.allowsAt(ctx, p.Endpoint, p.Cluster, scope(p.Cluster, p.Event).ReadPrivilege):
-			status = contract.StatusUnsupportedAccess
-		}
-		if !status.IsSuccess() {
+		if status := eventPathVerdict(ctx, auth, p, scope(p.Cluster, p.Event).ReadPrivilege); !status.IsSuccess() {
 			out = append(out, EventReport{Path: p, IsStatus: true, Status: StatusIB{Status: status}})
 		}
 	}
 	return out
+}
+
+// eventPathVerdict is the status of the concrete event path p: its node, then
+// whether the subject may read the cluster at all, then whether the path
+// exists, then the event's own read privilege.
+func eventPathVerdict(ctx context.Context, auth EventReadAuthorizer, p ConcreteEventPath, privilege datatype.Privilege) contract.Status {
+	if p.HasNode && p.Node != auth.Subject.LocalNodeID {
+		return contract.StatusUnsupportedNode
+	}
+	if !auth.allowsAt(ctx, p.Endpoint, p.Cluster, datatype.PrivilegeView) {
+		return contract.StatusUnsupportedAccess
+	}
+	if auth.Paths != nil {
+		if status := auth.Paths.EventPathStatus(p); !status.IsSuccess() {
+			return status
+		}
+	}
+	if !auth.allowsAt(ctx, p.Endpoint, p.Cluster, privilege) {
+		return contract.StatusUnsupportedAccess
+	}
+	return contract.StatusSuccess
 }

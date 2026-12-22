@@ -182,6 +182,9 @@ type AuxiliaryAccessUpdatedEvent struct {
 	FabricIndex datatype.FabricIndex
 }
 
+// EventFabric implements [contract.FabricEvent].
+func (e AuxiliaryAccessUpdatedEvent) EventFabric() datatype.FabricIndex { return e.FabricIndex }
+
 // ACLStoreFacade is the subset of [store.Store] this cluster reads
 // and writes. ReplaceACL is the post-CASE write path Apple Home uses
 // to install HomePod / AppleTV edge controllers as additional
@@ -255,6 +258,9 @@ type AccessControlEntryChangedEvent struct {
 	FabricIndex     datatype.FabricIndex
 }
 
+// EventFabric implements [contract.FabricEvent].
+func (e AccessControlEntryChangedEvent) EventFabric() datatype.FabricIndex { return e.FabricIndex }
+
 // AccessControlExtensionChangedEvent is the payload for event 0x0001
 // on cluster 0x001F. Mirrors Matter §9.10.7.2 and matter.js
 // packages/model/src/standard/elements/access-control.element.ts:87-103 at effbe2151
@@ -271,6 +277,9 @@ type AccessControlExtensionChangedEvent struct {
 	LatestValue     *acldef.AccessControlExtensionStruct // nullable; nil for bulk-replace
 	FabricIndex     datatype.FabricIndex
 }
+
+// EventFabric implements [contract.FabricEvent].
+func (e AccessControlExtensionChangedEvent) EventFabric() datatype.FabricIndex { return e.FabricIndex }
 
 // AccessControlConfig drives [NewAccessControl].
 type AccessControlConfig struct {

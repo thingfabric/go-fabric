@@ -42,6 +42,36 @@ type EventRecord struct {
 	// payloads vary per (cluster, event) pair and cannot be expressed in
 	// a single Go type without fragmenting the interface.
 	Payload any
+	// Fabric is the fabric the event belongs to, while HasFabric: the node
+	// sets both where the event is emitted ([contract.FabricEvent]). A
+	// record of a fabric-sensitive event without it is disclosed to nobody
+	// ([AuthorizeEventReports]).
+	Fabric    datatype.FabricIndex
+	HasFabric bool
+}
+
+// Report is the record as an event report. Every report of a record is made
+// here, so none loses the record's fabric.
+func (r EventRecord) Report() EventReport {
+	return EventReport{
+		Path: ConcreteEventPath{
+			HasEndpoint: true, HasCluster: true, HasEvent: true,
+			Endpoint: r.Endpoint, Cluster: r.Cluster, Event: r.EventID,
+		},
+		Number:    r.Number,
+		Priority:  r.Priority,
+		Timestamp: r.EpochMS,
+		Data:      AttributeValue{Value: r.Payload},
+		Fabric:    r.Fabric,
+		HasFabric: r.HasFabric,
+	}
+}
+
+// ownedBy reports whether an event of the fabric f (while has) is the one of
+// the accessing fabric. 0 is the accessing fabric of a PASE session before
+// AddNOC and no event's fabric.
+func ownedBy(f datatype.FabricIndex, has bool, accessing datatype.FabricIndex) bool {
+	return has && f != datatype.NoFabric && f == accessing
 }
 
 // bufferConfig sizes the event buffer. Ported from matter.js HEAD
@@ -297,11 +327,9 @@ func (l *EventLog) DropFabric(fabricIndex datatype.FabricIndex) int {
 	kept := l.occurrences[:0]
 	dropped := 0
 	for _, rec := range l.occurrences {
-		if eventScope(rec.Cluster, rec.EventID).Sensitive {
-			if owner, ok := eventPayloadFabricIndex(rec.Payload); ok && owner == fabricIndex {
-				dropped++
-				continue
-			}
+		if eventScope(rec.Cluster, rec.EventID).Sensitive && ownedBy(rec.Fabric, rec.HasFabric, fabricIndex) {
+			dropped++
+			continue
 		}
 		kept = append(kept, rec)
 	}

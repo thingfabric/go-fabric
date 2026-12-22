@@ -377,6 +377,10 @@ func (v *MessageQueuedEvent) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// EventFabric implements contract.FabricEvent: the event goes to this fabric
+// alone.
+func (v MessageQueuedEvent) EventFabric() datatype.FabricIndex { return v.FabricIndex }
+
 // Clone returns a deep copy of v: every list, octet string, optional
 // field and nested struct of the copy is its own, so a change to the
 // copy does not reach v. A field of type any is copied as it is.
@@ -414,6 +418,10 @@ func (v *MessagePresentedEvent) DecodeTLV(n spec.Node) error {
 		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
+
+// EventFabric implements contract.FabricEvent: the event goes to this fabric
+// alone.
+func (v MessagePresentedEvent) EventFabric() datatype.FabricIndex { return v.FabricIndex }
 
 // Clone returns a deep copy of v: every list, octet string, optional
 // field and nested struct of the copy is its own, so a change to the
@@ -461,6 +469,10 @@ func (v *MessageCompleteEvent) DecodeTLV(n spec.Node) error {
 		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
+
+// EventFabric implements contract.FabricEvent: the event goes to this fabric
+// alone.
+func (v MessageCompleteEvent) EventFabric() datatype.FabricIndex { return v.FabricIndex }
 
 // Clone returns a deep copy of v: every list, octet string, optional
 // field and nested struct of the copy is its own, so a change to the

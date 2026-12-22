@@ -2303,8 +2303,7 @@ func stampAccessingFabric(value any, fabric datatype.FabricIndex) any {
 // stampable reports whether t is a struct, or a pointer to one, with a
 // settable FabricIndex field of an 8-bit unsigned type or a pointer to
 // one: [datatype.FabricIndex], as the generated structs carry it, or a
-// plain uint8 of a host's own struct. The kind decides, as
-// im.eventPayloadFabricIndex reads the field.
+// plain uint8 of a host's own struct.
 func stampable(t reflect.Type) bool {
 	if t.Kind() == reflect.Pointer {
 		t = t.Elem()

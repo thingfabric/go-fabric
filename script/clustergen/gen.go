@@ -1287,6 +1287,14 @@ func (g *generator) writePayload(w *writer, p *payload, what string) {
 		w.p("}")
 	}
 	w.p("")
+	if p.event != nil && p.event.Effective.Access != nil && p.event.Effective.Access.Fabric == "S" {
+		if i := slices.IndexFunc(p.fields, func(f *fieldInfo) bool { return f.goName == "FabricIndex" }); i >= 0 {
+			w.p("// EventFabric implements contract.FabricEvent: the event goes to this fabric")
+			w.p("// alone.")
+			w.p("func (v %s) EventFabric() datatype.FabricIndex { return v.FabricIndex }", p.goName)
+			w.p("")
+		}
+	}
 	if payloadNeedsClone(p.fields) {
 		w.p("// Clone returns a deep copy of v: every list, octet string, optional")
 		w.p("// field and nested struct of the copy is its own, so a change to the")
