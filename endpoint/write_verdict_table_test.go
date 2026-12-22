@@ -480,6 +480,7 @@ func typeKey(srv any) string {
 
 // memACL is a fabric's ACL held in memory.
 type memACL struct {
+	noACLExtensions
 	mu   sync.Mutex
 	acls map[uint8][]store.ACLEntry
 }

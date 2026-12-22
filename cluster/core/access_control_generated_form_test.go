@@ -16,7 +16,10 @@ import (
 )
 
 // keepingACLStore keeps the last ReplaceACL list.
-type keepingACLStore struct{ stored []mstore.ACLEntry }
+type keepingACLStore struct {
+	noACLExtensions
+	stored []mstore.ACLEntry
+}
 
 func (s *keepingACLStore) ListACL(context.Context, datatype.FabricIndex) ([]mstore.ACLEntry, error) {
 	return append([]mstore.ACLEntry(nil), s.stored...), nil

@@ -46,7 +46,7 @@ func TestDropFabricClearsTheExtensionUnderTheWriteMutex(t *testing.T) {
 	t.Parallel()
 	a := &AccessControl{extensions: map[datatype.FabricIndex][]acldef.AccessControlExtensionStruct{1: {{FabricIndex: 1}}}}
 	probe := &extensionSettingProbe{a: a}
-	a.store, a.extStore = probe, probe
+	a.store = probe
 	if err := a.MatterDropFabric(context.Background(), 1); err != nil {
 		t.Fatalf("MatterDropFabric: %v", err)
 	}
