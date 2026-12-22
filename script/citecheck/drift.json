@@ -666,6 +666,15 @@
     "occurrences": 1
   },
   {
+    "file": "cluster/lock/doorlockserver_server_parity_matterjs_test.go",
+    "line": 145,
+    "citation": "DoorLockServerTest.ts:75-76",
+    "resolved": "packages/node/test/behaviors/door-lock/DoorLockServerTest.ts",
+    "identifier": "createLock",
+    "nearest": 96,
+    "occurrences": 19
+  },
+  {
     "file": "cluster/matter_negative_write_parity_test.go",
     "line": 353,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1068",

@@ -142,7 +142,7 @@ func TestDoorLockServerParity(t *testing.T) {
 		if refused.Status != statusInvalidCommand {
 			t.Errorf("refused %d, want INVALID_COMMAND", refused.Status)
 		}
-		// createLock supports 10 PIN users (DoorLockServerTest.ts:563-564).
+		// createLock supports 10 PIN users (DoorLockServerTest.ts:75-76).
 		if n := nextIndex(refused.NextCredentialIndex); n != nil || refused.NextCredentialIndex == nil {
 			t.Errorf("next %v (present %v), want null", n, refused.NextCredentialIndex != nil)
 		}

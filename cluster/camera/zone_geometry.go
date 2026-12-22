@@ -13,7 +13,7 @@ import (
 // 043d5633) states the same rules.
 
 // orientation is the turn from q to r seen from p: 1 one way, -1 the other, 0
-// for none. Mirrors matter.js TwoDCartesianGeometry.ts:63-69 at effbe2151.
+// when the three points are on one line, in any order. Mirrors matter.js TwoDCartesianGeometry.ts:63-69 at effbe2151.
 func orientation(p, q, r zmdef.TwoDCartesianVertexStruct) int {
 	v := (int64(q.X)-int64(p.X))*(int64(r.Y)-int64(p.Y)) - (int64(q.Y)-int64(p.Y))*(int64(r.X)-int64(p.X))
 	switch {
