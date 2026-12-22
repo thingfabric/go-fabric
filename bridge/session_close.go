@@ -480,7 +480,7 @@ func (b *Bridge) sendCloseSessionReport(sessionID datatype.SessionID, sess *chan
 	// for a session that is being torn down — its manager entry is already
 	// gone, and refreshing activity on a dying session would be
 	// meaningless at best.
-	enc, err := sess.Encrypt(&hdr, securityFlagsByte(&hdr), body)
+	enc, err := sess.Encrypt(&hdr, body)
 	if err != nil {
 		b.logger.Debug("matter.tx.sc.close_session.encrypt",
 			slog.Int("session_id", int(sessionID)),

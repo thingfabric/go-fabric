@@ -156,46 +156,41 @@ func (m *Manager) fabricMembershipsLocked(f *fabricGroups) []GroupcastMembership
 // of a group with member endpoints moves its multicast membership, as
 // ServerGroupNetworking rebinds on a policy change.
 func (m *Manager) SetGroupProperties(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID, policy *uint8, hasAuxiliaryACL *bool) error {
-	// Computed under mu, written to the store under storeMu alone,
-	// installed under mu again (Manager.storeMu).
-	m.storeMu.Lock()
-	f, err := m.fabricStore(ctx, fabricIndex)
-	if err != nil {
-		m.storeMu.Unlock()
+	var changed, rebind bool
+	if err := m.change(ctx, fabricIndex, func(f *fabricGroups) error {
+		m.mu.RLock()
+		prev, existed := f.props[groupID]
+		m.mu.RUnlock()
+		next := GroupProperties{McastAddrPolicy: DefaultMcastAddrPolicy}
+		if existed {
+			next = prev
+		}
+		oldPolicy := next.McastAddrPolicy // a group without properties is on the default policy's address
+		if policy != nil {
+			next.McastAddrPolicy = *policy
+		}
+		if hasAuxiliaryACL != nil {
+			next.HasAuxiliaryACL = *hasAuxiliaryACL
+		}
+		if existed && next == prev {
+			return nil
+		}
+		if err := m.st.UpsertGroupcastGroup(ctx, store.GroupcastGroup{
+			FabricIndex: fabricIndex, GroupID: groupID, McastAddrPolicy: next.McastAddrPolicy, HasAuxiliaryACL: next.HasAuxiliaryACL,
+		}); err != nil {
+			return fmt.Errorf("groups: persist groupcast group %d: %w", groupID, err)
+		}
+		m.mu.Lock()
+		f.props[groupID] = next
+		changed, rebind = true, oldPolicy != next.McastAddrPolicy && f.hasEndpoints(groupID)
+		m.mu.Unlock()
+		m.logger.Info("groups.groupcast_properties",
+			slog.Int("fabric_index", int(fabricIndex)), slog.Int("group_id", int(groupID)),
+			slog.Int("policy", int(next.McastAddrPolicy)), slog.Bool("auxiliary_acl", next.HasAuxiliaryACL))
+		return nil
+	}); err != nil || !changed {
 		return err
 	}
-	m.mu.RLock()
-	prev, existed := f.props[groupID]
-	m.mu.RUnlock()
-	next := GroupProperties{McastAddrPolicy: DefaultMcastAddrPolicy}
-	if existed {
-		next = prev
-	}
-	oldPolicy := next.McastAddrPolicy // a group without properties is on the default policy's address
-	if policy != nil {
-		next.McastAddrPolicy = *policy
-	}
-	if hasAuxiliaryACL != nil {
-		next.HasAuxiliaryACL = *hasAuxiliaryACL
-	}
-	if existed && next == prev {
-		m.storeMu.Unlock()
-		return nil
-	}
-	if err := m.st.UpsertGroupcastGroup(ctx, store.GroupcastGroup{
-		FabricIndex: fabricIndex, GroupID: groupID, McastAddrPolicy: next.McastAddrPolicy, HasAuxiliaryACL: next.HasAuxiliaryACL,
-	}); err != nil {
-		m.storeMu.Unlock()
-		return fmt.Errorf("groups: persist groupcast group %d: %w", groupID, err)
-	}
-	m.mu.Lock()
-	f.props[groupID] = next
-	rebind := oldPolicy != next.McastAddrPolicy && f.hasEndpoints(groupID)
-	m.mu.Unlock()
-	m.storeMu.Unlock()
-	m.logger.Info("groups.groupcast_properties",
-		slog.Int("fabric_index", int(fabricIndex)), slog.Int("group_id", int(groupID)),
-		slog.Int("policy", int(next.McastAddrPolicy)), slog.Bool("auxiliary_acl", next.HasAuxiliaryACL))
 	m.notifyGroupcast(ctx, fabricIndex)
 	if rebind {
 		m.notify()
@@ -206,28 +201,25 @@ func (m *Manager) SetGroupProperties(ctx context.Context, fabricIndex datatype.F
 // RemoveGroupProperties deletes the Groupcast properties of a group.
 // Mirrors matter.js GroupcastServer #removeGroupProperties.
 func (m *Manager) RemoveGroupProperties(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error {
-	m.storeMu.Lock()
-	f, err := m.fabricStore(ctx, fabricIndex)
-	if err != nil {
-		m.storeMu.Unlock()
+	var changed, rebind bool
+	if err := m.change(ctx, fabricIndex, func(f *fabricGroups) error {
+		m.mu.RLock()
+		prev, existed := f.props[groupID]
+		m.mu.RUnlock()
+		if !existed {
+			return nil
+		}
+		if err := m.st.RemoveGroupcastGroup(ctx, fabricIndex, groupID); err != nil {
+			return fmt.Errorf("groups: remove groupcast group %d: %w", groupID, err)
+		}
+		m.mu.Lock()
+		delete(f.props, groupID)
+		changed, rebind = true, prev.McastAddrPolicy != DefaultMcastAddrPolicy && f.hasEndpoints(groupID)
+		m.mu.Unlock()
+		return nil
+	}); err != nil || !changed {
 		return err
 	}
-	m.mu.RLock()
-	prev, existed := f.props[groupID]
-	m.mu.RUnlock()
-	if !existed {
-		m.storeMu.Unlock()
-		return nil
-	}
-	if err := m.st.RemoveGroupcastGroup(ctx, fabricIndex, groupID); err != nil {
-		m.storeMu.Unlock()
-		return fmt.Errorf("groups: remove groupcast group %d: %w", groupID, err)
-	}
-	m.mu.Lock()
-	delete(f.props, groupID)
-	rebind := prev.McastAddrPolicy != DefaultMcastAddrPolicy && f.hasEndpoints(groupID)
-	m.mu.Unlock()
-	m.storeMu.Unlock()
 	m.notifyGroupcast(ctx, fabricIndex)
 	if rebind {
 		m.notify()

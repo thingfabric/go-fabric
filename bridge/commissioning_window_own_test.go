@@ -31,7 +31,7 @@ func TestOwnWindow_OpenReadsNotOpenButIsOpen(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := bridge.NewDisarmedWindowForTest()
 		var transitions atomic.Int32
-		w.OnTransition(func() { transitions.Add(1) })
+		w.OnTransition(func(bridge.WindowState) { transitions.Add(1) })
 		if err := w.OpenOwnWindow(context.Background(), 0); err != nil {
 			t.Fatal(err)
 		}
@@ -80,7 +80,7 @@ func TestOwnWindow_TimerClosesIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := bridge.NewDisarmedWindowForTest()
 		closed := make(chan struct{}, 2)
-		w.OnTransition(func() {
+		w.OnTransition(func(bridge.WindowState) {
 			if !w.IsOpen(context.Background()) {
 				closed <- struct{}{}
 			}

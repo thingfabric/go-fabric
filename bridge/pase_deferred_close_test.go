@@ -100,7 +100,7 @@ func (r *deferredRevokeRig) fromPeer(t *testing.T, proto message.ProtocolHeader,
 	t.Helper()
 	body := append(headerBytes(proto), payload...)
 	hdr := message.Header{SessionID: r.sid}
-	enc, err := r.peerSess.Encrypt(&hdr, securityFlagsByte(&hdr), body)
+	enc, err := r.peerSess.Encrypt(&hdr, body)
 	if err != nil {
 		t.Fatalf("peer Encrypt: %v", err)
 	}

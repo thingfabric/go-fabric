@@ -688,6 +688,7 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 	if listener == nil {
 		return
 	}
+	b.dropExpiredPaseReplies(outbound, now)
 	// A retransmission repeats a message its first send let through, and
 	// MRP does not run over a connection (routeUsesMRP).
 	results := outbound.Tick(now, func(dest net.Addr, datagram []byte) error {

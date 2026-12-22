@@ -38,9 +38,7 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 	flushing := func(t *testing.T, base uint16) (*undeliveredReportRig, *memSubscriptionStore, uint16, <-chan struct{}) {
 		t.Helper()
 		r := newUndeliveredReportRig(t, base)
-		r.dev.br.resumption.mu.Lock()
-		st, ok := r.dev.br.resumption.storeLocked().(*memSubscriptionStore)
-		r.dev.br.resumption.mu.Unlock()
+		st, ok := resumptionStoreOf(r.dev.br).(*memSubscriptionStore)
 		if !ok {
 			t.Fatal("no in-memory subscription store")
 		}

@@ -214,8 +214,14 @@ type pairRace struct {
 	mu       sync.Mutex
 	started  bool
 	winner   *client.Node
-	searches map[string]bool // the per-transport sub-steps started
-	results  map[string]bool // ... and reported
+	searches []*transportSearch // one per transport, in the order configured
+}
+
+// transportSearch is one transport's sub-step of Discovery: started once its
+// search runs, reported once its outcome is. Guarded by the race's mu.
+type transportSearch struct {
+	name              string
+	started, reported bool
 }
 
 func (r *pairRace) report(st PairingStep) { r.reportIn(r.ctx, st) }
@@ -268,16 +274,16 @@ func (r *pairRace) won(kind discovery.TransportKind, n *client.Node) {
 	r.winner = n
 	var steps []PairingStep
 	if r.multi {
-		for name := range r.searches {
-			if r.results[name] {
+		for _, s := range r.searches {
+			if !s.started || s.reported {
 				continue
 			}
-			r.results[name] = true
+			s.reported = true
 			phase := PairingSkipped
-			if name == transportStep(kind) {
+			if s.name == transportStep(kind) {
 				phase = PairingSucceeded
 			}
-			steps = append(steps, PairingStep{Number: 2, Sub: 1, Name: name, Phase: phase})
+			steps = append(steps, PairingStep{Number: 2, Sub: 1, Name: s.name, Phase: phase})
 		}
 	}
 	r.mu.Unlock()
@@ -294,36 +300,36 @@ func transportStep(kind discovery.TransportKind) string {
 	return PairingStepDiscoveryIP
 }
 
-// observe reports t's sub-step when the race runs on several transports.
+// observe reports t's sub-step when the race runs on several transports; the
+// calls, before the race starts, give the order of the reports.
 func (r *pairRace) observe(t discovery.Transport, name string) discovery.Transport {
-	return observedTransport{Transport: t, r: r, name: name}
+	s := &transportSearch{name: name}
+	r.searches = append(r.searches, s)
+	return observedTransport{Transport: t, r: r, search: s}
 }
 
 type observedTransport struct {
 	discovery.Transport
-	r    *pairRace
-	name string
+	r      *pairRace
+	search *transportSearch
 }
 
 func (o observedTransport) FindContinuously(ctx context.Context, id DiscoveryIdentifier, found func(discovery.Device)) error {
-	r := o.r
+	r, s := o.r, o.search
 	if r.multi {
 		r.mu.Lock()
-		if r.searches == nil {
-			r.searches, r.results = map[string]bool{}, map[string]bool{}
-		}
-		r.searches[o.name] = true
+		s.started = true
 		r.mu.Unlock()
-		r.report(PairingStep{Number: 2, Sub: 1, Name: o.name, Phase: PairingStarted})
+		r.report(PairingStep{Number: 2, Sub: 1, Name: s.name, Phase: PairingStarted})
 	}
 	err := o.Transport.FindContinuously(ctx, id, found)
 	if r.multi && err != nil && !errors.Is(err, context.Canceled) {
 		r.mu.Lock()
-		first := !r.results[o.name]
-		r.results[o.name] = true
+		first := !s.reported
+		s.reported = true
 		r.mu.Unlock()
 		if first {
-			r.report(PairingStep{Number: 2, Sub: 1, Name: o.name, Phase: PairingFailed, Err: err})
+			r.report(PairingStep{Number: 2, Sub: 1, Name: s.name, Phase: PairingFailed, Err: err})
 		}
 	}
 	return err

@@ -164,8 +164,8 @@ func TestFabricAuthorityFabricCreation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if f.Label != "test-fabric" || f.RootNodeID != 100 {
-			t.Fatalf("label %q root node id %d", f.Label, f.RootNodeID)
+		if f.CurrentLabel() != "test-fabric" || f.RootNodeID != 100 {
+			t.Fatalf("label %q root node id %d", f.CurrentLabel(), f.RootNodeID)
 		}
 	})
 }

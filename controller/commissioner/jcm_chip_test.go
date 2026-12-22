@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -116,7 +117,7 @@ func (s jfbSigner) SignVIDVerification(_ context.Context, fabricIndex datatype.F
 	if err != nil {
 		return opcredsdef.SignVidVerificationResponse{}, nil, err
 	}
-	tbs, err := jcm.ToBeSigned(fabricIndex, client, s.challenge, rcac.PublicKey, s.f.fabricID, s.f.vendorID)
+	tbs, err := attestation.VendorBinding{RootPublicKey: rcac.PublicKey, FabricID: s.f.fabricID, VendorID: s.f.vendorID}.ToBeSigned(client, s.challenge, fabricIndex, nil)
 	if err != nil {
 		return opcredsdef.SignVidVerificationResponse{}, nil, err
 	}

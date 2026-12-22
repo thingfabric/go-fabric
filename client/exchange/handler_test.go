@@ -293,7 +293,7 @@ func TestPeerOpenedExchangeOnClosingSessionDeclined(t *testing.T) {
 		}
 		b := func() []byte {
 			hdr := message.Header{SessionID: s.ID()}
-			sealed, err := p.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(peerOpens(0x6400, im.InteractionModelProtocolID, im.OpcodeReportData, true)), 0x15, 0x18))
+			sealed, err := p.ch.Encrypt(&hdr, append(headerBytes(peerOpens(0x6400, im.InteractionModelProtocolID, im.OpcodeReportData, true)), 0x15, 0x18))
 			if err != nil {
 				t.Fatal(err)
 			}

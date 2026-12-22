@@ -25,6 +25,8 @@ func (o oneDestination) ResolveSigma1Destination(dest [32]byte, _ [RandomSize]by
 	return o.ours, testVerifier{}, true
 }
 
+func (oneDestination) CommitResolution() {}
+
 // refusedSigma1s are Sigma1s that decode and begin no handshake on a
 // responder that resolves only the destination of the handshake under
 // test, whose destination id is dest: one addressing no fabric of the

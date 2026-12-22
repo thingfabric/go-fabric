@@ -259,14 +259,16 @@ func (t *sessionTimer) stop() {
 // NewPeripheral answers a central's handshake request and returns the
 // peripheral's session — matter.js createFromHandshakeRequest
 // (BtpSessionHandler.ts:95-164): the highest version both support, else
-// the request is refused and the connection dropped, a drop matter.js leaves
-// to the factory's caller (:89-90); the segment size
-// the minimum, or with maxDataSize above it the smallest of maxDataSize,
-// the offered size (when above the minimum) and the maximum; the window
-// the smaller of the central's and the maximum; the response written,
-// and only then the acknowledgement timer started for it. maxDataSize 0
-// is matter.js's undefined. One departure: a request that states a window
-// of 0 is refused and the connection dropped, as connectedhomeip does.
+// the request is refused with a [*ProtocolError] over [ErrVersion]; the
+// segment size the minimum, or with maxDataSize above it the smallest of
+// maxDataSize, the offered size (when above the minimum) and the maximum;
+// the window the smaller of the central's and the maximum; the response
+// written, and only then the acknowledgement timer started for it.
+// maxDataSize 0 is matter.js's undefined. One departure: a request that
+// states a window of 0 is refused, as connectedhomeip does.
+//
+// It never drops the connection, nor does matter.js's (:89-90): the caller
+// of a refused request does, once it has recorded why.
 func NewPeripheral(maxDataSize int, handshakeRequest []byte, cb Callbacks, opts Options) (*Session, error) {
 	req, err := DecodeHandshakeRequest(handshakeRequest)
 	if err != nil {
@@ -280,12 +282,11 @@ func NewPeripheral(maxDataSize int, handshakeRequest []byte, cb Callbacks, opts 
 		}
 	}
 	if !found {
-		_ = cb.Disconnect()
 		vs := make([]string, len(req.Versions))
 		for i, v := range req.Versions {
 			vs[i] = strconv.Itoa(v)
 		}
-		return nil, protocolError("No supported BTP version found in " + strings.Join(vs, ","))
+		return nil, &ProtocolError{Message: "No supported BTP version found in " + strings.Join(vs, ","), Cause: ErrVersion}
 	}
 	attMTU := MinimumATTMTU
 	if maxDataSize > MinimumATTMTU {
@@ -304,7 +305,6 @@ func NewPeripheral(maxDataSize int, handshakeRequest []byte, cb Callbacks, opts 
 	// peer that can never be sent a packet is no session (owner decision
 	// 2026-11-13, by_design).
 	if req.ClientWindowSize == 0 {
-		_ = cb.Disconnect()
 		return nil, protocolError("BTP handshake request states a window size of 0")
 	}
 	window := min(MaximumWindowSize, int(req.ClientWindowSize))

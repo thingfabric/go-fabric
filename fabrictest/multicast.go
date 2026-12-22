@@ -128,15 +128,7 @@ func (n *Network) leave(s *socket, group net.IP) error {
 }
 
 func (n *Network) reportMembership(c MembershipChange) {
-	n.mu.Lock()
-	watchers := make([]func(MembershipChange), 0, len(n.watchers))
-	for _, fn := range n.watchers {
-		watchers = append(watchers, fn)
-	}
-	n.mu.Unlock()
-	for _, fn := range watchers {
-		fn(c)
-	}
+	n.watchers.Emit(nil, "fabrictest.observer_panic", "membership", c)
 }
 
 // FailJoins installs fail, which is asked on every multicast join a host's
@@ -154,21 +146,13 @@ func (n *Network) FailJoins(fail func(group net.IP) error) {
 
 // WatchMemberships calls fn for every join and leave a host's socket
 // makes from now on — not for a join [Network.FailJoins] refused, nor
-// for a join of a group the host already holds. fn runs synchronously on
-// the joining goroutine and must not block. The counterpart of matter.js
+// for a join of a group the host already holds. The watchers run in
+// the order they were added, synchronously on the joining goroutine, and must
+// not block; one that panics is logged and the others still run. The counterpart of matter.js
 // recordMembershipChanges, which wraps MockNetwork.addMembership and
 // dropMembership. stop ends the watch.
 func (n *Network) WatchMemberships(fn func(MembershipChange)) (stop func()) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	n.nextWatcher++
-	id := n.nextWatcher
-	n.watchers[id] = fn
-	return func() {
-		n.mu.Lock()
-		defer n.mu.Unlock()
-		delete(n.watchers, id)
-	}
+	return n.watchers.Add(fn)
 }
 
 // Members is the number of hosts that hold group. The counterpart of

@@ -520,6 +520,8 @@ func (m *multiFabricResolver) ResolveSigma1Destination(dest [32]byte, rnd [Rando
 	return nil, nil, false
 }
 
+func (*multiFabricResolver) CommitResolution() {}
+
 // TestResponder_MultiFabric_PicksByDestinationID asserts the resolver
 // swaps the responder identity per inbound Sigma1.DestinationID.
 // Reproduces Apple Multi-Admin: two fabrics installed, an initiator

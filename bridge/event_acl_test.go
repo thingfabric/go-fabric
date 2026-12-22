@@ -35,6 +35,7 @@ func acEntryChangedReport(recordFabric uint8) im.EventReport {
 		Number:   3,
 		Priority: im.EventPriority(1),
 		Data:     im.AttributeValue{Value: core.AccessControlEntryChangedEvent{FabricIndex: datatype.FabricIndex(recordFabric)}},
+		Fabric:   datatype.FabricIndex(recordFabric), HasFabric: true,
 	}
 }
 

@@ -156,6 +156,9 @@ type GroupcastTestingEvent struct {
 	FabricIndex          datatype.FabricIndex
 }
 
+// EventFabric implements [contract.FabricEvent].
+func (e GroupcastTestingEvent) EventFabric() datatype.FabricIndex { return e.FabricIndex }
+
 // A Groupcast command answers with a status (a StatusResponseError in
 // matter.js).
 

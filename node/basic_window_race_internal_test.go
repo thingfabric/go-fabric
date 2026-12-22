@@ -12,7 +12,6 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
@@ -76,17 +75,27 @@ func TestRefusedBasicWindowLeavesTheAdministratorsAcceptor(t *testing.T) {
 // then after, and reports the calls of both.
 func beforeInstall(n *Node, first, then func()) (ran *bool) {
 	ran = new(bool)
-	bridgeseam.Of(n.br).SetVerifierInstaller(func(generation uint64, verifier []byte, iterations uint32, salt []byte) (func(), error) {
-		if *ran {
-			return n.window.installVerifier(generation, verifier, iterations, salt)
-		}
-		*ran = true
-		first()
-		restore, err := n.window.installVerifier(generation, verifier, iterations, salt)
-		then()
-		return restore, err
-	})
+	n.br.CommissioningWindow().SetPaseVerifierInstaller(&aroundInstall{PaseVerifierInstaller: n.window, first: first, then: then, ran: ran})
 	return ran
+}
+
+// aroundInstall is an installer that runs first and then around its first
+// call.
+type aroundInstall struct {
+	bridge.PaseVerifierInstaller
+	first, then func()
+	ran         *bool
+}
+
+func (a *aroundInstall) InstallVerifier(generation uint64, verifier []byte, iterations uint32, salt []byte) (func(), error) {
+	if *a.ran {
+		return a.PaseVerifierInstaller.InstallVerifier(generation, verifier, iterations, salt)
+	}
+	*a.ran = true
+	a.first()
+	restore, err := a.PaseVerifierInstaller.InstallVerifier(generation, verifier, iterations, salt)
+	a.then()
+	return restore, err
 }
 
 // enhanced is an administrator's window with verifier.

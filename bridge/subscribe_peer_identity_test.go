@@ -99,7 +99,7 @@ func TestSubscribeAttributesToTheSessionPeerNotTheHeader(t *testing.T) {
 		}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 77, Initiator: true, NeedsAck: true}
 		hdr := message.Header{SessionID: datatype.SessionID(sessA), HasSourceNodeID: true, SourceNodeID: nodeB}
-		sealed, err := pA.Encrypt(&hdr, securityFlagsByte(&hdr), append(headerBytes(proto), payload...))
+		sealed, err := pA.Encrypt(&hdr, append(headerBytes(proto), payload...))
 		if err != nil {
 			t.Fatal(err)
 		}

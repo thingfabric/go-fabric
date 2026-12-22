@@ -171,6 +171,10 @@ func TestAttributeValueReader_Extension_DecodesAndClusterAccepts(t *testing.T) {
 // MatterWrite to accept the decoded value, not to persist it.
 type fakeGroupStore struct{}
 
+func (fakeGroupStore) ListFabrics(context.Context) ([]matterstore.FabricRecord, error) {
+	return []matterstore.FabricRecord{{FabricIndex: 1}}, nil
+}
+
 func (fakeGroupStore) UpsertGroupKeySet(context.Context, matterstore.GroupKeySet) error { return nil }
 
 func (fakeGroupStore) GetGroupKeySet(context.Context, datatype.FabricIndex, uint16) (matterstore.GroupKeySet, error) {
@@ -195,6 +199,10 @@ func (fakeGroupStore) RemoveGroupKeyMapping(context.Context, datatype.FabricInde
 
 func (fakeGroupStore) ReplaceGroupKeyMappings(context.Context, datatype.FabricIndex, []matterstore.GroupKeyMapping) error {
 	return nil
+}
+
+func (fakeGroupStore) ListGroupTable(context.Context, datatype.FabricIndex) ([]matterstore.GroupTableEntry, error) {
+	return nil, nil
 }
 
 func (fakeGroupStore) ListGroupKeyMappings(context.Context, datatype.FabricIndex) ([]matterstore.GroupKeyMapping, error) {

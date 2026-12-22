@@ -205,6 +205,10 @@ func (b *Bridge) EmitEvent(ctx context.Context, endpoint datatype.EndpointNumber
 		EventID:  event,
 		Payload:  data,
 	}
+	if e, ok := data.(contract.FabricEvent); ok {
+		rec.Fabric = e.EventFabric()
+		rec.HasFabric = rec.Fabric != datatype.NoFabric
+	}
 	// Append and fan-out as one step: subscriptions see numbers in
 	// ascending order, so a report never skips an event that lost the
 	// race to a later one. The manager is read before emitMu is taken,

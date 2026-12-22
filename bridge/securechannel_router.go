@@ -85,15 +85,12 @@ func (b *Bridge) claimPase(key HandshakeKey) paseClaim {
 	}
 	if held {
 		// The handshake that held the slot ran out and counts as a failed
-		// pairing. What it sent goes on being retransmitted until it is
-		// acknowledged, spent or [unsecuredEntryLifetime] old (owner decision
-		// 173) — unless the same initiator takes the slot again on the same
-		// exchange: its old replies would read as the new handshake's.
-		// Outside the locks — the tracker resolves a session's interval through
-		// the bridge.
-		if expired == key {
-			b.abandonHandshakeReplies(expired)
-		}
+		// pairing. What it sent is retransmitted no longer, whoever takes
+		// the slot; the pump drops it at the claim's end already
+		// ([Bridge.dropExpiredPaseReplies]), and this is for a claim taken
+		// over before the pump's next tick. Outside the locks — the tracker
+		// resolves a session's interval through the bridge.
+		b.abandonHandshakeReplies(expired)
 		if b.logger != nil {
 			b.pairSignal(pairsignal.Event{Kind: pairsignal.PASEClaimExpired})
 			b.logger.Info("matter.rx.sc.pase_claim_expired",
@@ -103,6 +100,29 @@ func (b *Bridge) claimPase(key HandshakeKey) paseClaim {
 		b.recordFailedAttempt(old.context(b.runValues()), attemptPASEPairing)
 	}
 	return paseClaimTaken
+}
+
+// dropExpiredPaseReplies drops the replies of the pairing whose claim ran
+// out by now: the pairing is over ([Bridge.resolvePaseContinuation]), and
+// what it sent goes with it, whether or not another takes the slot. The ACK
+// pump asks before it retransmits. Mirrors matter.js
+// packages/protocol/src/session/pase/PaseServer.ts:129-138 at effbe2151: the
+// pairing timer closes the exchange with a TimeoutError, and a close with a
+// cause stops the retransmission timer at once
+// (packages/protocol/src/protocol/MessageExchange.ts:1187-1190, :1227).
+//
+// A pairing that ended before its claim ran out holds no claim: what a
+// failing message left unacknowledged stays (owner decision 173).
+func (b *Bridge) dropExpiredPaseReplies(tracker *outboundReliableTracker, now time.Time) {
+	key, end, ok := b.sc.expiredPaseClaim(now)
+	if !ok {
+		return
+	}
+	if n := tracker.dropUnsecuredTrackedBy(key, end); n > 0 {
+		b.logger.Debug("matter.tx.reliable.pase_expired",
+			slog.Int("exchange_id", int(key.ExchangeID)),
+			slog.Int("entries", n))
+	}
 }
 
 // firstBusyOfClaim reports whether a PBKDFParamRequest refused as

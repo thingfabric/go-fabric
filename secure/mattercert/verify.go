@@ -468,16 +468,22 @@ const maxDNRDNs = 5
 // matter-vvs-id in the subject: for a NOC (Noc.ts:109-111 at effbe2151), an
 // ICAC (Icac.ts:93-95) and an RCAC (Rcac.ts:89-90).
 func checkDNLimits(c *Certificate, kind string) error {
-	if n := len(c.Subject.Order); n > maxDNRDNs {
+	if n := rdnCount(&c.Subject); n > maxDNRDNs {
 		return fmt.Errorf("%w: %s subject carries %d RDNs, at most %d allowed", ErrMalformed, kind, n, maxDNRDNs)
 	}
-	if n := len(c.Issuer.Order); n > maxDNRDNs {
+	if n := rdnCount(&c.Issuer); n > maxDNRDNs {
 		return fmt.Errorf("%w: %s issuer carries %d RDNs, at most %d allowed", ErrMalformed, kind, n, maxDNRDNs)
 	}
 	if c.Subject.HasVVSID {
 		return fmt.Errorf("%w: %s subject must not carry a matter-vvs-id", ErrMalformed, kind)
 	}
 	return nil
+}
+
+// rdnCount is the number of attributes dn carries. Order is a sequence a caller
+// may leave out of a name it builds, so it does not decide alone.
+func rdnCount(dn *DistinguishedName) int {
+	return max(len(dn.Order), len(canonicalDNOrder(dn)))
 }
 
 // CheckCASEAuthTags reports whether the subject's CASE Authenticated Tags

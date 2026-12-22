@@ -61,11 +61,6 @@ type Bridge interface {
 	// hands it the commissionee side's signals (internal/pairsignal);
 	// nil removes it.
 	SetPairingSink(sink pairsignal.Sink)
-	// OnWindowTransition registers fn on the attached commissioning
-	// window's transitions, with the bridge.WindowState each transition
-	// left, taken where it changed; a no-op stop when no window is
-	// attached.
-	OnWindowTransition(fn func(state any)) (stop func())
 	// OpenOwnWindow is the attached commissioning window's OpenOwnWindow
 	// that hands opened the generation of the window it opens, under the
 	// window's lock where it opens: opened stores it and returns. A window
@@ -76,11 +71,6 @@ type Bridge interface {
 	// force: the node brings its window back after too many failed
 	// attempts closed another one.
 	ReopenOwnWindow(ctx context.Context) error
-	// SetVerifierInstaller is the attached commissioning window's
-	// SetPaseVerifierInstaller with an installer that is told the
-	// generation of the window a verifier is for, nil for none. A window
-	// is attached.
-	SetVerifierInstaller(install func(generation uint64, verifier []byte, iterations uint32, salt []byte) (restore func(), err error))
 	// CommissionableInstance is the instance name of the commissionable
 	// record the bridge published, "" for none.
 	CommissionableInstance() string

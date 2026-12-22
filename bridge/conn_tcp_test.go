@@ -159,7 +159,7 @@ func (h *tcpHarness) sealedInvoke(xid datatype.ExchangeID) []byte {
 	}
 	plain := append(headerBytes(proto), body...)
 	hdr := message.Header{SessionID: harnessLocalSessionID}
-	sealed, err := h.peer.Encrypt(&hdr, securityFlagsByte(&hdr), plain)
+	sealed, err := h.peer.Encrypt(&hdr, plain)
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func (h *tcpHarness) open(msg []byte) message.ProtocolHeader {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	body, _, err := h.peer.Decrypt(&hdr, securityFlagsByte(&hdr), append([]byte(nil), msg[n:]...))
+	body, _, err := h.peer.Decrypt(&hdr, append([]byte(nil), msg[n:]...))
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -346,7 +346,7 @@ func TestTCPInboundCloseSessionClosesConn(t *testing.T) {
 	}
 	plain := append(headerBytes(proto), secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession)...)
 	hdr := message.Header{SessionID: harnessLocalSessionID}
-	sealed, err := h.peer.Encrypt(&hdr, securityFlagsByte(&hdr), plain)
+	sealed, err := h.peer.Encrypt(&hdr, plain)
 	if err != nil {
 		t.Fatal(err)
 	}

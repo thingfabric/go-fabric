@@ -43,7 +43,7 @@ func TestNewFabricLoadsOrMints(t *testing.T) {
 		t.Fatal(err)
 	}
 	if second.FabricID != first.FabricID || second.RootNodeID != first.RootNodeID || second.RootVendorID != 0xFFF1 ||
-		second.Label != fabricLabel || !bytes.Equal(second.IPK, first.IPK) || !bytes.Equal(second.Identity.NOC, first.Identity.NOC) ||
+		second.CurrentLabel() != fabricLabel || !bytes.Equal(second.IPK, first.IPK) || !bytes.Equal(second.Identity.NOC, first.Identity.NOC) ||
 		!second.key.Equal(first.key) || second.Identity.IPK != first.Identity.IPK {
 		t.Fatal("the loaded fabric differs from the minted one")
 	}

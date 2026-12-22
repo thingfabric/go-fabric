@@ -55,24 +55,12 @@ func (s seamBridge) SetPairingSink(sink pairsignal.Sink) {
 	s.br.gate.setPairingSink(sink)
 }
 
-func (s seamBridge) OnWindowTransition(fn func(state any)) (stop func()) {
-	w := s.br.CommissioningWindow()
-	if w == nil || fn == nil {
-		return func() {}
-	}
-	return w.onTransitionState(func(st WindowState) { fn(st) })
-}
-
 func (s seamBridge) OpenOwnWindow(ctx context.Context, timeout time.Duration, opened func(generation uint64)) error {
 	return s.br.CommissioningWindow().openOwnWindow(ctx, timeout, false, opened)
 }
 
 func (s seamBridge) ReopenOwnWindow(ctx context.Context) error {
 	return s.br.CommissioningWindow().openOwnWindow(ctx, 0, true, nil)
-}
-
-func (s seamBridge) SetVerifierInstaller(install func(generation uint64, verifier []byte, iterations uint32, salt []byte) (restore func(), err error)) {
-	s.br.CommissioningWindow().setVerifierInstall(install)
 }
 
 func (s seamBridge) CommissionableInstance() string {

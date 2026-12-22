@@ -221,6 +221,10 @@ func (v *CommissioningRequestResultEvent) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// EventFabric implements contract.FabricEvent: the event goes to this fabric
+// alone.
+func (v CommissioningRequestResultEvent) EventFabric() datatype.FabricIndex { return v.FabricIndex }
+
 func decodeRequestCommissioningApprovalRequest(n spec.Node) (any, error) {
 	return spec.DecodeStruct[RequestCommissioningApprovalRequest](n)
 }

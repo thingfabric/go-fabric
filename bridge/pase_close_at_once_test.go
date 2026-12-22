@@ -81,7 +81,7 @@ func readPeerDatagrams(t *testing.T, conn deadlineConn, from string, wait time.D
 		if !ok {
 			t.Fatalf("a datagram on session %d, which the commissioner does not hold (%s)", hdr.SessionID, strayDatagram(conn, src, from, buf[:n]))
 		}
-		plain, _, err := peer.Decrypt(&hdr, securityFlagsByte(&hdr), append([]byte(nil), buf[hdrLen:n]...))
+		plain, _, err := peer.Decrypt(&hdr, append([]byte(nil), buf[hdrLen:n]...))
 		if err != nil {
 			t.Fatalf("Decrypt on session %d: %v (%s)", hdr.SessionID, err, strayDatagram(conn, src, from, buf[:n]))
 		}

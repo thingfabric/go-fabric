@@ -140,7 +140,7 @@ func readSubscribeReplyPayload(b *Bridge, peerConn deadlineConn, d time.Duration
 	b.mu.RUnlock()
 	body := got[hdrLen:]
 	if isPASE {
-		if body, _, err = pase.peer.Decrypt(&hdr, securityFlagsByte(&hdr), body); err != nil {
+		if body, _, err = pase.peer.Decrypt(&hdr, body); err != nil {
 			return message.ProtocolHeader{}, nil, err
 		}
 	}
@@ -191,7 +191,7 @@ func TestUndecodableAnswerToAReadChunkFails(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			plain, _, err := peerSess.Decrypt(&mh, securityFlagsByte(&mh), buf[hl:n])
+			plain, _, err := peerSess.Decrypt(&mh, buf[hl:n])
 			if err != nil {
 				t.Fatal(err)
 			}

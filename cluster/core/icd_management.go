@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -278,8 +279,7 @@ type ICDManagement struct {
 	send          func(context.Context, icd.CheckInRequest) (bool, error)
 	subjects      icd.SubscriptionSubjects
 	onModeChanged func(context.Context)
-	observers     map[uint64]func(context.Context, ICDModeEvent)
-	nextObserver  uint64
+	modeObservers observe.Listeners[modeEvent]
 	life          context.Context
 	cancel        context.CancelFunc
 
@@ -394,30 +394,24 @@ func (s *ICDManagement) SetOnOperatingModeChanged(fn func(ctx context.Context)) 
 // was given, without its cancellation —, or [context.Background] before
 // the first Start: the mode machine's transitions are its own.
 func (s *ICDManagement) OnModeEvent(fn func(ctx context.Context, e ICDModeEvent)) (unsubscribe func()) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.observers == nil {
-		s.observers = map[uint64]func(context.Context, ICDModeEvent){}
+	if fn == nil {
+		return func() {}
 	}
-	id := s.nextObserver
-	s.nextObserver++
-	s.observers[id] = fn
-	return func() {
-		s.mu.Lock()
-		delete(s.observers, id)
-		s.mu.Unlock()
-	}
+	return s.modeObservers.Add(func(e modeEvent) { fn(e.ctx, e.event) })
+}
+
+// modeEvent is an [ICDModeEvent] with the context its observers get.
+type modeEvent struct {
+	ctx   context.Context
+	event ICDModeEvent
 }
 
 func (s *ICDManagement) emit(e ICDModeEvent) {
 	s.mu.Lock()
-	obs := slices.Collect(maps.Values(s.observers))
 	ctx := s.life
 	s.mu.Unlock()
-	ctx = committed(ctx) // nil before the first Start: a transition then has no run context
-	for _, fn := range obs {
-		fn(ctx, e)
-	}
+	// nil before the first Start: a transition then has no run context
+	s.modeObservers.Emit(s.logger, observerPanic, "icd_mode", modeEvent{ctx: committed(ctx), event: e})
 }
 
 // Start is matter.js's #online (IcdManagementServer.ts:252-343): the

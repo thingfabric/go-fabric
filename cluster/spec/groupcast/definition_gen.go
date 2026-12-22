@@ -544,6 +544,10 @@ func (v *GroupcastTestingEvent) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// EventFabric implements contract.FabricEvent: the event goes to this fabric
+// alone.
+func (v GroupcastTestingEvent) EventFabric() datatype.FabricIndex { return v.FabricIndex }
+
 // Clone returns a deep copy of v: every list, octet string, optional
 // field and nested struct of the copy is its own, so a change to the
 // copy does not reach v. A field of type any is copied as it is.

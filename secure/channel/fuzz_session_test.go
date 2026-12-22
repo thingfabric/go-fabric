@@ -53,7 +53,7 @@ func FuzzSessionDecrypt(f *testing.F) {
 		}
 		var hdr message.Header
 		hdr.SessionID = 0x1234
-		out, err := alice.Encrypt(&hdr, 0, []byte("hello matter session"))
+		out, err := alice.Encrypt(&hdr, []byte("hello matter session"))
 		if err != nil {
 			f.Fatalf("seed encrypt: %v", err)
 		}
@@ -76,7 +76,7 @@ func FuzzSessionDecrypt(f *testing.F) {
 			// in-memory header so the AEAD path sees the raw bytes.
 			hdr, n = message.Header{}, 0
 		}
-		_, _, _ = bob.Decrypt(&hdr, hdr.SecurityFlags(), datagram[n:])
+		_, _, _ = bob.Decrypt(&hdr, datagram[n:])
 	})
 }
 
@@ -97,8 +97,8 @@ func FuzzSessionEncryptDecryptRoundTrip(f *testing.F) {
 	f.Fuzz(func(t *testing.T, plaintext []byte, rawSessionID uint16, secFlags uint8) {
 		sessionID := datatype.SessionID(rawSessionID)
 		alice, bob := newFuzzPair(t)
-		hdr := message.Header{SessionID: sessionID}
-		out, err := alice.Encrypt(&hdr, secFlags, plaintext)
+		hdr := message.Header{SessionID: sessionID, Privacy: secFlags&0x80 != 0, Control: secFlags&0x40 != 0}
+		out, err := alice.Encrypt(&hdr, plaintext)
 		if errors.Is(err, aesccm.ErrPlaintextTooLong) {
 			// AES-CCM with a 13-byte nonce caps the message at 0xFFFF
 			// bytes (secure/aesccm/aesccm.go:74). A payload past that is
@@ -108,7 +108,7 @@ func FuzzSessionEncryptDecryptRoundTrip(f *testing.F) {
 		if err != nil {
 			t.Fatalf("Encrypt: %v", err)
 		}
-		got, duplicate, err := bob.Decrypt(&hdr, secFlags, out.Ciphertext)
+		got, duplicate, err := bob.Decrypt(&hdr, out.Ciphertext)
 		if err != nil {
 			t.Fatalf("Decrypt of a freshly sealed frame failed: %v", err)
 		}

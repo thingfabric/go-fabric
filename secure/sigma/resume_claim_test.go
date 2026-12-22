@@ -10,8 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// claimingStore is a [ResumptionStore] that also claims resumption ids
-// ([resumptionClaimer]): an id is held from its claim until its release.
+// claimingStore is a [ResumptionStore] that counts its claims: an id is held from its claim until its release.
 // onClaim, when set, runs once a claim is granted, before the responder
 // looks the record up again.
 type claimingStore struct {
@@ -44,7 +43,7 @@ func (s *claimingStore) ClaimResumptionID(id []byte) (func(), bool) {
 
 // committingResolver resolves the one destination id it holds, and every
 // fabric index, to ours, and counts the commits the responder tells it of
-// ([resolutionCommitter]).
+// ([IdentityResolver].CommitResolution).
 type committingResolver struct {
 	dest    [32]byte
 	ours    *Identity
@@ -144,27 +143,12 @@ func TestResumeClaim_HeldIDFallsThroughUntilReleased(t *testing.T) {
 	}
 }
 
-// TestResumeClaim_NoClaimWithoutAClaimingStore: a store that claims
-// nothing yields a resume without a claim, and a full handshake carries
-// none (R2-P6-sec-3320).
-func TestResumeClaim_NoClaimWithoutAClaimingStore(t *testing.T) {
+// TestResumeClaim_NoClaimForAFullHandshake: a handshake that resumes nothing
+// carries no claim (R2-P6-sec-3320).
+func TestResumeClaim_NoClaimForAFullHandshake(t *testing.T) {
 	t.Parallel()
-	sigma1Bytes, sharedSecret, rid := buildValidSigma1WithResume(t)
-	store := newStubStore()
-	store.put(&ResumptionRecord{SharedSecret: sharedSecret, ResumptionID: rid})
-	respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
-
-	responder := NewResponder(respID, testVerifier{}, 0x2001)
-	responder.SetResumptionStore(store)
-	resumed, err := responder.ProcessSigma1(sigma1Bytes)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !resumed.IsResume() || resumed.Claim != nil {
-		t.Fatalf("resumed %v, claim %v; want a resume without a claim", resumed.IsResume(), resumed.Claim)
-	}
-
-	full := NewResponder(respID, testVerifier{}, 0x2002)
+	sigma1Bytes, _, _ := buildValidSigma1WithResume(t)
+	full := NewResponder(newTestIdentity(t, 0xBBBB, 1, fabricIPK()), testVerifier{}, 0x2002)
 	result, err := full.ProcessSigma1(sigma1Bytes)
 	if err != nil {
 		t.Fatal(err)
@@ -327,5 +311,30 @@ func TestFullSigma_CommitsTheResolutionOnlyOnAcceptance(t *testing.T) {
 	}
 	if commits != 1 {
 		t.Fatalf("the accepted Sigma1 committed the resolution %d times, want 1", commits)
+	}
+}
+
+// wrappedStore is a store in front of another, as a host builds one to count
+// or to log.
+type wrappedStore struct{ ResumptionStore }
+
+// TestResumeClaim_ThroughAWrappingStore: a store that wraps a claiming one
+// keeps its claim: a second Sigma1 with the id of a resume that is not over
+// takes the full handshake.
+func TestResumeClaim_ThroughAWrappingStore(t *testing.T) {
+	t.Parallel()
+	sigma1Bytes, sharedSecret, rid := buildValidSigma1WithResume(t)
+	store := newClaimingStore()
+	store.put(&ResumptionRecord{SharedSecret: sharedSecret, ResumptionID: rid})
+	for i, resumes := range []bool{true, false} {
+		responder := NewResponder(newTestIdentity(t, 0xBBBB, 1, fabricIPK()), testVerifier{}, 0x2001)
+		responder.SetResumptionStore(wrappedStore{store})
+		result, err := responder.ProcessSigma1(sigma1Bytes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result.IsResume() != resumes {
+			t.Errorf("Sigma1 %d resumed: %v, want %v", i+1, result.IsResume(), resumes)
+		}
 	}
 }

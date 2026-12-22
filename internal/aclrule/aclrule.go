@@ -13,6 +13,7 @@ package aclrule
 import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/aclsubject"
 )
 
 // CASEGrant returns the privileges entry e grants a CASE requester —
@@ -44,8 +45,10 @@ func CASEGrant(e contract.ACLEntry, node datatype.NodeID, cats []uint32, endpoin
 //   - operational node id (0x0000'0000'0000'0001..0xFFFF'FFEF'FFFF'FFFF):
 //     match when the requester's node id equals it exactly.
 //   - CAT (0xFFFF'FFFD'0000'0000..0xFFFF'FFFD'FFFF'FFFF): unpack to
-//     identifier+version per CASEAuthTag.h:46-49 and match via
-//     [matchesCATSubject] against the requester's CATs.
+//     identifier+version per CASEAuthTag.h:46-49 and match against the
+//     requester's CATs.
+//
+// The match of one subject is [aclsubject.Covers].
 //
 // A non-empty Subjects list that contains no covering entry denies the
 // request even when the target+privilege would otherwise grant.
@@ -54,71 +57,16 @@ func SubjectMatches(subjects []uint64, subjectNodeID datatype.NodeID, subjectCAT
 		return true
 	}
 	for _, s := range subjects {
-		if isCASEAuthTagSubject(s) {
-			if matchesCATSubject(uint32(s&kMaskCASEAuthTag), subjectCATs) {
-				return true
-			}
-			continue
-		}
-		// Operational node id: exact match. A subject of another kind
-		// under AuthMode=CASE (a group id, say) matches no one here and the
-		// check goes on to the entry's other subjects and the other
-		// entries. chip ends the whole check instead — its
+		// A subject of another kind under AuthMode=CASE (a group id, say)
+		// matches no one here and the check goes on to the entry's other
+		// subjects and the other entries. chip ends the whole check instead — its
 		// VerifyOrReturnError(..., CHIP_ERROR_INCORRECT_STATE) at
 		// src/access/AccessControl.cpp:475, :484, :493 (and :500-504 for
 		// any other subject) at 043d5633 returns an error out of CheckACL,
 		// so no later entry is consulted; the subject grants nothing in
 		// either (R2-P6-doc-0445). The ACL write validation should never
 		// store such an entry.
-		if subjectNodeID != 0 && s == uint64(subjectNodeID) {
-			return true
-		}
-	}
-	return false
-}
-
-// Matter CASEAuthTag NodeID encoding (chip src/lib/core/NodeId.h:47-49 at 043d5633):
-// node IDs 0xFFFF'FFFD'0000'0000..0xFFFF'FFFD'FFFF'FFFF are reserved as
-// CASE Authenticated Tag subjects; the low 32 bits split into a 16-bit
-// identifier (upper) and a 16-bit version (lower) — see
-// src/lib/core/CASEAuthTag.h:32-34.
-const (
-	kMinCASEAuthTag    uint64 = 0xFFFFFFFD00000000
-	kMaxCASEAuthTag    uint64 = 0xFFFFFFFDFFFFFFFF
-	kMaskCASEAuthTag   uint64 = 0x00000000FFFFFFFF
-	kCATIdentifierMask uint32 = 0xFFFF0000
-	kCATVersionMask    uint32 = 0x0000FFFF
-)
-
-func isCASEAuthTagSubject(s uint64) bool {
-	return s >= kMinCASEAuthTag && s <= kMaxCASEAuthTag
-}
-
-// matchesCATSubject reports whether any CAT in subjectCATs is granted by
-// the entry's CAT subject. Mirrors
-// connectedhomeip src/lib/core/CASEAuthTag.h:184-200 at 043d5633
-// (CATValues::CheckSubjectAgainstCATs): identifiers must match exactly, the
-// entry's version must not be 0, and the requester's version must be at
-// least the entry's (so a v1 grant covers a v2-NOC holder but a v2 grant
-// does not cover a v1-NOC holder). An entry of version 0 matches nobody:
-// matter.js has no such rule and refuses the entry at the write only
-// (BD-Matter-ACL-CATVersionZero).
-func matchesCATSubject(entryCAT uint32, subjectCATs []uint32) bool {
-	entryID := uint16(((entryCAT & kCATIdentifierMask) >> 16) & 0xFFFF)
-	entryVer := uint16((entryCAT & kCATVersionMask) & 0xFFFF)
-	if entryVer == 0 {
-		return false
-	}
-	for _, sub := range subjectCATs {
-		if sub == 0 {
-			continue
-		}
-		subID := uint16(((sub & kCATIdentifierMask) >> 16) & 0xFFFF)
-		subVer := uint16((sub & kCATVersionMask) & 0xFFFF)
-		if subID != entryID {
-			continue
-		}
-		if subVer >= entryVer {
+		if aclsubject.Covers(s, subjectNodeID, subjectCATs) {
 			return true
 		}
 	}

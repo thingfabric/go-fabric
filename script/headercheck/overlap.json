@@ -22828,13 +22828,6 @@
     "source": "matter.js",
     "file": "packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts",
     "windows": "c855028fbf7c05b834c7989a22b144777a86b8a0"
-   },
-   {
-    "hash": "eaa506af37f89519",
-    "words": 10,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts",
-    "windows": "c855028fbf7c05b834c7989a22b144777a86b8a0"
    }
   ],
   "cluster/core/basic_information.go": [

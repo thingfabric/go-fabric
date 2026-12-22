@@ -11,9 +11,20 @@ import (
 // ProtocolError is a BTP protocol violation — matter.js BtpProtocolError
 // (packages/protocol/src/ble/BtpSessionHandler.ts:24). Its message is
 // matter.js's, verbatim.
-type ProtocolError struct{ Message string }
+type ProtocolError struct {
+	Message string
+	// Cause, when set, names what the violation was ([ErrVersion]).
+	Cause error
+}
 
 func (e *ProtocolError) Error() string { return e.Message }
+
+// Unwrap returns the cause.
+func (e *ProtocolError) Unwrap() error { return e.Cause }
+
+// ErrVersion is the cause of the [ProtocolError] of a handshake request that
+// names no BTP version this side speaks.
+var ErrVersion = errors.New("btp: no BTP version in common")
 
 func protocolError(msg string) error { return &ProtocolError{Message: msg} }
 

@@ -40,7 +40,9 @@ func (cp *clientPair) reconcile(t *testing.T, relabel string, until func() bool)
 		t.Fatal(err)
 	}
 	if relabel != "" {
-		cp.pair.Controller.Fabric().Label = relabel
+		if err := cp.pair.Controller.Fabric().SetLabel(parityCtx(t), relabel); err != nil {
+			t.Fatal(err)
+		}
 	}
 	cp.node = cp.pair.Controller.Registry().Get(id)
 	if cp.node == nil {
@@ -58,8 +60,8 @@ func TestFabricLabelReconciliationParityMatterJS(t *testing.T) {
 	t.Run("pushes a drifted controller fabric label to the peer on start", func(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{})
 		fabric := cp.pair.Controller.Fabric()
-		if got := cp.deviceFabricLabel(t); got != fabric.Label {
-			t.Fatalf("device label %q, controller label %q at the start", got, fabric.Label)
+		if got := cp.deviceFabricLabel(t); got != fabric.CurrentLabel() {
+			t.Fatalf("device label %q, controller label %q at the start", got, fabric.CurrentLabel())
 		}
 		cp.reconcile(t, "Relabelled", func() bool { return cp.deviceFabricLabel(t) == "Relabelled" })
 	})

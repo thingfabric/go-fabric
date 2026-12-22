@@ -4,7 +4,7 @@
 package bridge
 
 // White-box tests for miscellaneous unexported helpers:
-// udpPort, signalStatusResponseRX, protocolHeaderSize, securityFlagsByte,
+// udpPort, signalStatusResponseRX, protocolHeaderSize,
 // AnnounceFabric / AnnounceCommissioning / WithdrawCommissioning
 // (noop-advertiser paths and the noop-vs-real advertiser log-level
 // distinction), MatterEmitEvent alias.
@@ -209,52 +209,6 @@ func TestProtocolHeaderSize_WithSecuredExtension(t *testing.T) {
 	p := message.ProtocolHeader{HasSecuredExt: true, SecuredExtension: []byte{0x01, 0x02, 0x03}}
 	if got := protocolHeaderSize(p); got != 11 {
 		t.Errorf("with SecuredExt: want 11, got %d", got)
-	}
-}
-
-// ─── securityFlagsByte ───────────────────────────────────────────────────────
-
-func TestSecurityFlagsByte_AllZero(t *testing.T) {
-	t.Parallel()
-	hdr := &message.Header{}
-	if got := securityFlagsByte(hdr); got != 0 {
-		t.Errorf("all-zero header: want 0x00, got 0x%02X", got)
-	}
-}
-
-func TestSecurityFlagsByte_PrivacyBit(t *testing.T) {
-	t.Parallel()
-	hdr := &message.Header{Privacy: true}
-	got := securityFlagsByte(hdr)
-	if got&0x80 == 0 {
-		t.Errorf("Privacy bit not set: got 0x%02X", got)
-	}
-}
-
-func TestSecurityFlagsByte_ControlBit(t *testing.T) {
-	t.Parallel()
-	hdr := &message.Header{Control: true}
-	got := securityFlagsByte(hdr)
-	if got&0x40 == 0 {
-		t.Errorf("Control bit not set: got 0x%02X", got)
-	}
-}
-
-func TestSecurityFlagsByte_ExtensionBit(t *testing.T) {
-	t.Parallel()
-	hdr := &message.Header{HasExtension: true}
-	got := securityFlagsByte(hdr)
-	if got&0x20 == 0 {
-		t.Errorf("HasExtension bit not set: got 0x%02X", got)
-	}
-}
-
-func TestSecurityFlagsByte_SessionType(t *testing.T) {
-	t.Parallel()
-	hdr := &message.Header{SessionType: 3}
-	got := securityFlagsByte(hdr)
-	if got&0x1F != 3 {
-		t.Errorf("SessionType bits: want 3 in low 5 bits, got 0x%02X", got)
 	}
 }
 

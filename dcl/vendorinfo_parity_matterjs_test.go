@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -534,5 +535,24 @@ func waitFor(t *testing.T, cond func() bool) {
 			t.Fatal("condition not met")
 		}
 		time.Sleep(time.Millisecond)
+	}
+}
+
+// TestVendorInfoObserversInOrder: the observers learn a refresh in the order
+// they were added.
+func TestVendorInfoObserversInOrder(t *testing.T) {
+	t.Parallel()
+	r := newVendorRig()
+	r.mock.addResponse(vendorsPath, vendorsPage())
+	s := r.open(t, func(o *VendorInfoOptions) { o.UpdateInterval = -1 })
+	var got []int
+	for i := range 12 {
+		s.Observe(func(context.Context, VendorUpdate) { got = append(got, i) })
+	}
+	if err := s.Update(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.IsSorted(got) || len(got) != 12 {
+		t.Errorf("observers ran in the order %v", got)
 	}
 }

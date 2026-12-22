@@ -48,10 +48,10 @@ func ValidateVVSC(c *Certificate) error {
 	if c == nil {
 		return fmt.Errorf("%w: nil certificate", ErrInvalidVVSC)
 	}
-	if n := len(c.Subject.Order); n > maxDNRDNs {
+	if n := rdnCount(&c.Subject); n > maxDNRDNs {
 		return fmt.Errorf("%w: subject carries %d RDNs, at most %d allowed", ErrInvalidVVSC, n, maxDNRDNs)
 	}
-	if n := len(c.Issuer.Order); n > maxDNRDNs {
+	if n := rdnCount(&c.Issuer); n > maxDNRDNs {
 		return fmt.Errorf("%w: issuer carries %d RDNs, at most %d allowed", ErrInvalidVVSC, n, maxDNRDNs)
 	}
 	ext := c.Extensions

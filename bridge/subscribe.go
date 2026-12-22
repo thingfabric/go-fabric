@@ -525,7 +525,7 @@ func (b *Bridge) subscribeWith(
 	// restart (matter.js SubscriptionsServer.#addSubscription, fired when
 	// InteractionServer activates the subscription after its
 	// SubscribeResponse).
-	b.persistSubscription(ctx, subID)
+	b.persistSubscription(ctx)
 	return nil
 }
 

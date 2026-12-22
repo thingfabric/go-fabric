@@ -153,23 +153,20 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 
 	// No PaseSessionCloser: the bridge closes the PASE sessions of the
 	// registry by itself, each by id once it is idle (F-b25ed960-56).
-	bridgeseam.Of(h.br).SetVerifierInstaller(h.installVerifier)
+	window.SetPaseVerifierInstaller(h)
 	// The facade's callback is the window's first: the window is not yet
 	// reachable by a host ([Node.Bridge] hands it out after New), so every
 	// host callback registers after it, runs after it and cannot remove it
-	// — the stop is dropped.
-	//
-	// Registered through the seam, so each transition hands over the state
-	// it left, taken where it changed: the pairing recorder records that
-	// state, not one a later transition may have moved.
-	bridgeseam.Of(h.br).OnWindowTransition(func(state any) {
+	// — the stop is dropped. The pairing recorder records the state the
+	// transition left, not one a later transition may have moved.
+	window.OnTransition(func(state bridge.WindowState) {
 		//nolint:contextcheck // the hook fires on a window transition, outside any request; the announce is bounded by the node's lifetime
 		reopen := h.transition(ctx, window)
 		// The host's observer runs after the facade's handling, the pairing
 		// recorder after it.
 		h.notifyTransition(h.observerContext(), window) //nolint:contextcheck // the transition carries no request: the observers get the node's run values, not the window's lifetime
-		if st, ok := state.(bridge.WindowState); ok && h.onWindow != nil {
-			h.onWindow(window, st)
+		if h.onWindow != nil {
+			h.onWindow(window, state)
 		}
 		if reopen && ctx.Err() == nil {
 			// A basic window closed on a node without a fabric: the node's
@@ -428,7 +425,7 @@ func (h *commissioningHost) openBasic(ctx context.Context, vc *spake2.VerifierCo
 		h.installMu.Unlock()
 		return ErrStopped
 	}
-	b.provider = h.newWindowProvider(vc, iterations, salt) //nolint:contextcheck // the provider outlives this call; the adapters it builds carry no ctx of their own (as installVerifier's)
+	b.provider = h.newWindowProvider(vc, iterations, salt) //nolint:contextcheck // the provider outlives this call; the adapters it builds carry no ctx of their own (as InstallVerifier's)
 	h.opening = append(h.opening, b)
 	h.installMu.Unlock()
 	defer func() {
@@ -639,9 +636,9 @@ func (h *commissioningHost) reopenIfDecommissioned(ctx context.Context, st store
 	}
 }
 
-// installVerifier is the window's installer of an administrator's PASE
-// verifier (bridgeseam.Bridge.SetVerifierInstaller): for the lifetime of
-// the window generation names, PASE runs against it. The administrator's
+// InstallVerifier implements [bridge.PaseVerifierInstaller]: for the lifetime
+// of the window generation names, PASE runs against the verifier an
+// administrator supplied. The administrator's
 // open runs the installer after it let go of the window, so another
 // administrator may have replaced it: a verifier whose window is not the
 // open one is not installed, and the acceptor attached now stays. matter.js
@@ -652,7 +649,7 @@ func (h *commissioningHost) reopenIfDecommissioned(ctx context.Context, st store
 // The window's end needs nothing of the returned restore but the log: the
 // acceptor goes with the transition ([commissioningHost.settleAcceptor]),
 // which knows whose acceptor is attached.
-func (h *commissioningHost) installVerifier(generation uint64, verifier []byte, iterations uint32, salt []byte) (func(), error) {
+func (h *commissioningHost) InstallVerifier(generation uint64, verifier []byte, iterations uint32, salt []byte) (func(), error) {
 	const want = spake2.VerifierW0Size + spake2.VerifierLSize // 97 bytes, Matter §11.19.8.1
 	if len(verifier) != want {
 		return nil, fmt.Errorf("node: PAKE passcode verifier is %d bytes, want %d", len(verifier), want)
@@ -685,7 +682,7 @@ func (h *commissioningHost) installVerifier(generation uint64, verifier []byte, 
 }
 
 // newWindowProvider is a running PASE acceptor over vc for one window: the
-// one an administrator's verifier (installVerifier) and
+// one an administrator's verifier (InstallVerifier) and
 // [Node.OpenBasicWindow]'s credentials get. installMu is held, and the node
 // has not stopped: none starts its reaper on a stopped node (review II,
 // R2-P2-stop-02).
