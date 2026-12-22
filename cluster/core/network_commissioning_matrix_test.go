@@ -332,9 +332,9 @@ func TestNetcommCommandStatusOrder(t *testing.T) {
 	}
 }
 
-// TestNetcommExpiryReportedAttributes holds the attributes each server
-// names to its subscribers when the fail-safe expires, by what the
-// commissioning had done.
+// TestNetcommExpiryReportedAttributes: both servers name the same to their
+// subscribers when the fail-safe expires — Networks, which the revert may
+// have moved, and of the rest only what it did move.
 func TestNetcommExpiryReportedAttributes(t *testing.T) {
 	t.Parallel()
 	last := []datatype.AttributeID{netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue}
@@ -368,15 +368,15 @@ func TestNetcommExpiryReportedAttributes(t *testing.T) {
 		// after is the last networking status, id and error it leaves.
 		after string
 	}{
-		{"nothing done", wifi, nil, all, "<nil>  <nil>"},
+		{"nothing done", wifi, nil, networks, "<nil>  <nil>"},
 		{"nothing done", threadNet, nil, networks, "<nil>  <nil>"},
 		{"a scan", wifi, scan, all, "<nil>  <nil>"},
 		{"a scan", threadNet, scan, all, "<nil>  <nil>"},
-		{"a network added", wifi, add, all, "<nil>  <nil>"},
+		{"a network added", wifi, add, networks, "<nil>  <nil>"},
 		{"a network added", threadNet, add, networks, "<nil>  <nil>"},
 		{"a network joined", wifi, connect, all, "<nil>  <nil>"},
 		{"a network joined", threadNet, connect, append(slices.Clone(all), netcommAttrInterfaceEnabled), "<nil>  <nil>"},
-		{"nothing done over a committed network", wifi, commit, all, "0 6c6162 <nil>"},
+		{"nothing done over a committed network", wifi, commit, networks, "0 6c6162 <nil>"},
 		{"nothing done over a committed network", threadNet, commit, networks, "0 deaa00beef00caef <nil>"},
 	} {
 		t.Run(tc.f.name+"/"+tc.name, func(t *testing.T) {

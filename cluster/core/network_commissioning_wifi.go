@@ -1481,7 +1481,14 @@ func (w *WiFiNetworkCommissioning) OnFailSafeExpired(ctx context.Context, _ data
 		// R2-P3-rr-dev-05).
 		w.busy = false
 	}
+	// Networks is named after every revert, the last status, network id and
+	// connect error when they held a value and go with the last network: the
+	// Thread server's rule.
+	moved := []datatype.AttributeID{netcommAttrNetworks}
 	if len(w.networks) == 0 {
+		if len(w.lastNetworkID) > 0 || w.lastConnectErr != nil || w.lastStatus != nil {
+			moved = append(moved, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue)
+		}
 		w.lastNetworkID, w.lastConnectErr, w.lastStatus = nil, nil, nil
 	}
 	w.dataVersion.Bump()
@@ -1497,7 +1504,7 @@ func (w *WiFiNetworkCommissioning) OnFailSafeExpired(ctx context.Context, _ data
 	}
 	w.rejoinNowLocked()
 	w.mu.Unlock()
-	w.changes.Notify(ctx, netcommAttrNetworks, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue)
+	w.changes.Notify(ctx, moved...)
 }
 
 var _ specserver.AttributeSetter = (*WiFiNetworkCommissioning)(nil)
