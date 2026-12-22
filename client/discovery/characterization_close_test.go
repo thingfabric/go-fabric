@@ -30,12 +30,11 @@ func TestCharacterization_ReadsAfterClose(t *testing.T) {
 		l.receive(srv(chInstA, chHostA), txt(chInstA, `"D=1" "CM=1" "VP=1+2"`), aaaa(chHostA, "fd00::1"))
 		name, svc := n.Get(chInstA), discovery.NewService(n, chInstA)
 		st := svc.Status()
-		attempt := make(chan bool)
-		st.Connecting(attempt)
+		st.Connecting()
 		st.SetLastReceiptAt(l.clk.Now())
 		searchable := func() bool { return len(scanner.Discovered(discovery.AnyCommissionable())) > 0 }
 		slow := discovery.NewService(n, chInstB)
-		slow.Status().Connecting(attempt)
+		slow.Status().Connecting()
 		readers := []struct {
 			name string
 			told func() bool
@@ -94,7 +93,7 @@ func TestCharacterization_WritesAfterClose(t *testing.T) {
 		st := svc.Status()
 		st.SetReachable(true)
 		st.SetLastReceiptAt(l.clk.Now())
-		st.Connecting(make(chan bool))
+		st.Connecting()(true, nil)
 		if st.Reachable() || st.IsConnecting() || !st.LastReceiptAt().IsZero() {
 			t.Error("a setter had an effect")
 		}
@@ -126,7 +125,7 @@ func TestCharacterization_CloseEndsWhatRuns(t *testing.T) {
 		l.receive(srv(chInstA, chHostA), txt(chInstA, `"D=1" "CM=1"`), aaaa(chHostA, "fd00::1"))
 		svc := discovery.NewService(n, chInstB)
 		op := n.Service(chCFID, chNode)
-		op.Status().Connecting(make(chan bool))
+		op.Status().Connecting()
 		found := 0
 		running := map[string]func(context.Context) error{
 			"Discover": func(ctx context.Context) error {

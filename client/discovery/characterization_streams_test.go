@@ -261,32 +261,30 @@ func TestCharacterization_StatusDrivesOneResolution(t *testing.T) {
 		st := svc.Status()
 		q := svc.Name().QName()
 		asks := []string{q + " SRV", q + " TXT"}
-		one, two := make(chan bool, 1), make(chan bool, 1)
-		st.Connecting(one)
+		one := st.Connecting()
 		began := l.clk.Now()
 		l.advance(500 * time.Millisecond)
 		if !st.ConnectionInitiatedAt().Equal(began) {
 			t.Fatal("the attempt's start moved")
 		}
-		st.Connecting(two)
+		two := st.Connecting()
 		if !st.ConnectionInitiatedAt().Equal(l.clk.Now()) {
 			t.Fatal("the latest attempt's start is not told")
 		}
 		wantPackets(t, "two attempts", l.take(), asks)
-		one <- false
+		one(false, nil)
 		l.advance(500 * time.Millisecond)
 		wantPackets(t, "one failed", l.take(), asks)
 		if !st.IsConnecting() || !st.IsResolving() {
 			t.Fatal("the attempt left or its resolution are gone")
 		}
-		two <- true
+		two(true, nil)
 		l.advance(time.Hour)
 		wantPackets(t, "connected", l.take())
 		if st.IsConnecting() || st.IsResolving() || !st.Reachable() || !st.ConnectionInitiatedAt().IsZero() {
 			t.Fatal("a connected service is not at rest")
 		}
-		three := make(chan bool)
-		st.Connecting(three)
+		three := st.Connecting()
 		wantPackets(t, "an attempt on a reachable service", l.take())
 		st.SetReachable(false)
 		wantPackets(t, "unreachable with an attempt left", l.take(), asks)
@@ -296,7 +294,7 @@ func TestCharacterization_StatusDrivesOneResolution(t *testing.T) {
 		}
 		l.advance(time.Hour)
 		wantPackets(t, "after Close", l.take())
-		close(three)
+		three(false, errLinkDown)
 	})
 }
 

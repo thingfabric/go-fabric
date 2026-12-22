@@ -4,8 +4,14 @@
 package discovery
 
 import (
-	"errors"
+	"fmt"
+	"runtime"
 	"testing"
+	"time"
+
+	"github.com/miekg/dns"
+
+	"thingfabric.dev/go-fabric/mdns"
 )
 
 // The functions below are the only place in the package's tests that knows
@@ -17,14 +23,20 @@ import (
 // everything it caused have run.
 func inTurn(t *testing.T, n *Names, fn func()) {
 	t.Helper()
-	if err := n.loop.call(fn); err != nil {
-		t.Fatalf("turn: %v", err)
+	if !n.turn(fn) {
+		t.Fatal("a turn on a closed cache")
 	}
 }
 
-// settled waits until the turns begun so far have ended; on a closed cache
-// they have.
-func settled(n *Names) { _ = n.loop.call(func() {}) }
+// settled waits until the turns begun so far have ended and what they send
+// and tell has been handed out; on a closed cache they have.
+func settled(n *Names) { n.caughtUp() }
+
+// receiveNow processes one response as the cache's reader does; a closed
+// cache takes none.
+func receiveNow(n *Names, r mdns.QueryResponse) {
+	n.turn(func() { n.handleMessage(r) })
+}
 
 // nameCount is how many names the cache holds, those without a record
 // included.
@@ -74,10 +86,97 @@ func TestSeam_ClosedCacheRunsNothing(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNames(t)
 	_ = n.Close()
-	if err := n.loop.call(func() { t.Error("ran") }); !errors.Is(err, ErrClosed) {
-		t.Fatalf("a turn on a closed cache: %v", err)
+	if n.turn(func() { t.Error("ran") }) {
+		t.Fatal("a turn on a closed cache")
 	}
-	if n.loop.post(func() { t.Error("ran") }) {
-		t.Fatal("a closed cache accepted work")
+	if n.open() {
+		t.Fatal("a closed cache is open")
+	}
+}
+
+// TestSeam_FollowUpsOfATurn: a turn ends after at most two queries and one
+// follow-up per service that changed, here with every service's change
+// asking for a further host.
+func TestSeam_FollowUpsOfATurn(t *testing.T) {
+	t.Parallel()
+	for _, services := range []int{0, 1, 2, 7} {
+		n, conn, _ := testNames(t)
+		var answers []dns.RR
+		for i := range services {
+			qname := fmt.Sprintf("%016X-%016X._matter._tcp.local", 1, i+1)
+			svc := NewService(n, qname)
+			inTurn(t, n, func() { svc.startResolution() })
+			answers = append(answers, srvRR(qname, fmt.Sprintf("host%d.local", i), 5540, 120, true), txtRR(qname, 120, true, "SII=500"))
+		}
+		conn.reset()
+		n.mu.Lock()
+		n.solicitor.solicit(&solicitation{name: n.get(instQ), types: []mdns.DNSType{mdns.DNSTypeSRV}})
+		m := new(dns.Msg)
+		m.Response, m.Answer = true, answers
+		b, err := m.Pack()
+		if err != nil {
+			t.Fatal(err)
+		}
+		n.handleMessage(mdns.QueryResponse{Msg: b})
+		followUps := n.settle()
+		n.deliver()
+		n.mu.Unlock()
+		queries := min(1+services, 2)
+		if followUps != queries+services {
+			t.Errorf("%d services: %d follow-ups, want %d", services, followUps, queries+services)
+		}
+		if got := len(conn.queries(t)); got != queries {
+			t.Errorf("%d services: %d packets, want %d", services, got, queries)
+		}
+	}
+}
+
+// TestSeam_TimerStoppedWhileItWaits: a timer that has fired and waits for
+// the lock does nothing when the turn in progress stops it.
+func TestSeam_TimerStoppedWhileItWaits(t *testing.T) {
+	t.Parallel()
+	n, _, clk := testNames(t)
+	var stopped *timer
+	ran := make(chan string, 2)
+	inTurn(t, n, func() {
+		stopped = n.after(time.Second, func() { ran <- "stopped" })
+		n.after(time.Second, func() { ran <- "other" })
+	})
+	n.mu.Lock()
+	armed := clk.Pending()
+	advanced := make(chan struct{})
+	go func() { defer close(advanced); clk.Advance(time.Second) }()
+	waitFor(t, func() bool { return clk.Pending() < armed }) // the first has fired
+	stopped.stop()
+	n.mu.Unlock()
+	<-advanced // both have run or given up
+	if got := <-ran; got != "other" || len(ran) != 0 {
+		t.Fatalf("the %s timer ran first, %d more", got, len(ran))
+	}
+}
+
+// TestSeam_StreamThatFindsTheCacheClosed: an address stream on its way to
+// read the changed set when the cache closes ends there; the addresses a
+// closed cache does not tell are no deletions.
+func TestSeam_StreamThatFindsTheCacheClosed(t *testing.T) {
+	t.Parallel()
+	for range 100 { // the stream or Close gets the lock first
+		n, _, _ := testNames(t)
+		deliver(t, n, 0, []dns.RR{srvRR(instQ, "host.local", 5540, 120, true), aaaaRR("host.local", "fd00::1", 120, true)})
+		svc := NewService(n, instQ)
+		stream := svc.AddressChanges(t.Context())
+		<-stream
+		n.mu.Lock()
+		svc.emitChanged()
+		closed := make(chan struct{})
+		go func() { defer close(closed); _ = n.Close() }()
+		for range 20 {
+			runtime.Gosched()
+		}
+		n.mu.Unlock()
+		for c := range stream {
+			t.Fatalf("the end of the cache told %+v", c)
+		}
+		<-closed
 	}
 }

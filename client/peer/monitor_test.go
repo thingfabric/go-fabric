@@ -289,27 +289,27 @@ func TestMonitorSuspectCheckDoesNotTakeAnAddressChangeResult(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, p, n := monitored(t)
 		h.udp.drain()
-		// Hold the discovery loop, so the address-change run waits in it.
-		_, release := h.mdns.hold()
-		defer release()
-		ctx, cancel := context.WithCancel(context.Background())
-		defer cancel()
-		go func() { _, _ = h.names.Browse(ctx, "_held._tcp.local") }()
+		// The session's address leaves the discovered set, so the
+		// address-change run probes it; the unanswered probe holds the run.
+		h.clock.Advance(time.Hour)
+		h.announceAddrs(t, "fd00::2")
 		synctest.Wait()
 		change := verifyAsync(context.Background(), p, ReasonAddressChange)
-		synctest.Wait()
+		probe := h.udp.nextTo(t, addr1)
 		suspect := verifyAsync(context.Background(), p, ReasonSessionSuspect)
 		synctest.Wait()
 		select {
 		case r := <-change:
-			t.Fatalf("precondition: the address-change run ended (%+v) while the discovery loop was held, so the suspect check found none in flight", r)
+			t.Fatalf("precondition: the address-change run ended (%+v) before its probe was answered, so the suspect check found none in flight", r)
+		case r := <-suspect:
+			t.Fatalf("the suspect check ended (%+v) with the address-change run in flight", r)
 		default:
 		}
-		release()
+		n.answer(t, probe)
 		if r := waitVerify(t, change); !r.ok {
-			t.Fatal("nothing discovered: the address-change run wants true without a probe")
+			t.Fatal("the address-change run's probe was answered")
 		}
-		n.answer(t, h.udp.next(t)) // the suspect run's own probe
+		n.answer(t, h.udp.nextTo(t, addr1)) // the suspect run's own probe
 		if r := waitVerify(t, suspect); !r.ok || r.err != nil {
 			t.Fatalf("suspect check = %+v, want its own probe answered", r)
 		}

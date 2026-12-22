@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -76,7 +77,7 @@ func TestParitySubscriptionConstants(t *testing.T) {
 // timeout, ×2, jitter 0.25.
 func TestParitySustainRetries(t *testing.T) {
 	t.Parallel()
-	want := interaction.RetrySchedule{InitialInterval: 15 * time.Second, BackoffFactor: 2, MaximumInterval: time.Hour, JitterFactor: 0.25}
+	want := clock.RetrySchedule{InitialInterval: 15 * time.Second, BackoffFactor: 2, MaximumInterval: time.Hour, JitterFactor: 0.25}
 	if got := interaction.DefaultSustainRetries(); got != want {
 		t.Errorf("the default sustain retries = %+v, want %+v", got, want)
 	}

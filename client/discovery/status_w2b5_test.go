@@ -24,8 +24,7 @@ func TestStatus_CompletedResolutionStartsNoneW2B5(t *testing.T) {
 	svc := n.Service(opCFID, datatype.NodeID(opNode))
 	defer svc.Close()
 	st := svc.Status()
-	pending := make(chan bool)
-	st.Connecting(pending)
+	st.Connecting()
 	if !st.IsResolving() {
 		t.Fatal("an attempt on an unreachable service does not resolve")
 	}
@@ -58,8 +57,7 @@ func TestStatus_CompletedResolutionStartsNoneW2B5(t *testing.T) {
 	if st.IsResolving() {
 		t.Fatal("the cleanup of a resolution that found an address started a new one")
 	}
-	again := make(chan bool)
-	st.Connecting(again)
+	st.Connecting()
 	if !st.IsResolving() {
 		t.Fatal("a new attempt on the unreachable service does not resolve")
 	}
