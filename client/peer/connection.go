@@ -190,9 +190,6 @@ type connection struct {
 	// proven host's last addresses, or — no host learned — the stored
 	// operational address (retainLocked, issue 507).
 	retained map[netip.AddrPort]*retention
-	// spent are the operational addresses whose retention expired: not
-	// anchored again until discovery advertises them (anchorLocked).
-	spent map[netip.AddrPort]bool
 	// refall wakes retireStaleFallback when the fallback was marked or a
 	// retention ended — a change the service's own notification does not
 	// carry (rewakeLocked).
@@ -274,7 +271,6 @@ func (p *Peer) initiateConnection(opts ConnectOptions) *connection {
 		wake:        make(chan struct{}, 1),
 		attempts:    make(map[attemptKey]*attempt),
 		retained:    make(map[netip.AddrPort]*retention),
-		spent:       make(map[netip.AddrPort]bool),
 		refall:      make(chan struct{}, 1),
 	}
 	p.connecting = c
@@ -924,7 +920,7 @@ func (c *connection) addAddressLocked(a discovery.Address) {
 	if c.candidates.at(ap).hint != hintNone {
 		c.candidates.note(ap, func(k *candidate) { k.hint = hintDiscovered })
 	}
-	delete(c.spent, ap)
+	c.candidates.note(ap, func(k *candidate) { k.spent = false })
 	c.unretainLocked(ap)
 	c.provenHostReturnedLocked(a)
 	for _, v := range c.expand(a) {
@@ -1063,7 +1059,7 @@ func (c *connection) retainLocked(a discovery.Address, reason string) bool {
 		if a.Host != host || provenHost(host, discovered) != "" {
 			return false
 		}
-	case c.spent[ap]:
+	case c.candidates.at(ap).spent:
 		return false
 	default:
 		op := c.p.Descriptor().OperationalAddress
@@ -1136,7 +1132,7 @@ func (c *connection) anchorLocked() bool {
 	}
 	a := addressOf(op)
 	ap := a.AddrPort()
-	if c.spent[ap] {
+	if c.candidates.at(ap).spent {
 		return false
 	}
 	if c.retained[ap] != nil {
@@ -1213,7 +1209,7 @@ func (c *connection) expire(ap netip.AddrPort, r *retention) {
 		return
 	}
 	c.unretainLocked(ap)
-	c.spent[ap] = true
+	c.candidates.note(ap, func(k *candidate) { k.spent = true })
 	c.p.log.Info("matter.controller.peer.address_retention_expired",
 		slog.String("address", r.addr.String()), slog.String("host", r.addr.Host),
 		slog.String("reason", r.reason), slog.Duration("after", c.p.set.clock.Now().Sub(r.since)))
