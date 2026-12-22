@@ -1417,7 +1417,7 @@ Moved from the open register on 2026-12-22, text verbatim, the closing note appe
 **Closed 2026-12-22 for the subscription; the rest is F-effbe2151-6.** A
 SubscribeRequest on a session a node's client stack opened runs through the
 bridge's own Interaction Model entry (`bridge.Bridge.ServeSubscribe`,
-`bridge/subscriber_session.go`): the same refusals in the same order, the
+`bridge/foreign_session.go`): the same refusals in the same order, the
 subject of that session's CASE identity, the same quota, priming report,
 reports and record. The client stacks take their session ids from the session
 table (`operational.Manager.HoldStake`), so an id names one session of the
