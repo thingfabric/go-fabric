@@ -1330,7 +1330,7 @@
     },
     {
       "file": "endpoint/dispatcher.go",
-      "line": 2066,
+      "line": 2061,
       "citation": "AccessControl.h:53",
       "kind": "ambiguous",
       "candidates": 4
@@ -1545,7 +1545,7 @@
     },
     {
       "file": "internal/aclrule/aclrule.go",
-      "line": 129,
+      "line": 131,
       "citation": "AccessControl.cpp:529-530",
       "kind": "ambiguous",
       "candidates": 2
@@ -2764,7 +2764,7 @@
     {
       "file": "secure/mattercert/tbs_der.go",
       "tree": "connectedhomeip",
-      "line": 504,
+      "line": 484,
       "citation": "CHIPCertToX509.cpp:243-249",
       "resolved": "src/credentials/CHIPCertToX509.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2775,7 +2775,7 @@
     {
       "file": "secure/mattercert/verify.go",
       "tree": "connectedhomeip",
-      "line": 80,
+      "line": 85,
       "citation": "CHIPCert.cpp:1141",
       "resolved": "src/credentials/CHIPCert.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2786,7 +2786,7 @@
     {
       "file": "secure/mattercert/verify.go",
       "tree": "connectedhomeip",
-      "line": 131,
+      "line": 136,
       "citation": "CHIPCert.cpp:1129",
       "resolved": "src/credentials/CHIPCert.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2819,7 +2819,7 @@
     {
       "file": "secure/sigma/sigma.go",
       "tree": "connectedhomeip",
-      "line": 763,
+      "line": 767,
       "citation": "CASESession.cpp:1113",
       "resolved": "src/protocols/secure_channel/CASESession.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2830,7 +2830,7 @@
     {
       "file": "secure/sigma/sigma_test.go",
       "tree": "connectedhomeip",
-      "line": 225,
+      "line": 232,
       "citation": "CASESession.cpp:2438-2449",
       "resolved": "src/protocols/secure_channel/CASESession.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

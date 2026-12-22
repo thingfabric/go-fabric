@@ -37,7 +37,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
-- **Break:** `mattercert.ErrSubjectIncomplete` and `channel.PrivacyMICSuffixSize` are removed. Nothing returned the error; the constant named 14 MIC bytes where `channel.PrivacyKeystream` requires 16.
+- **Break:** `secure/mattercert.ErrSubjectIncomplete` and `secure/channel.PrivacyMICSuffixSize` are removed. Nothing returned the error; the constant named 14 MIC bytes where `channel.PrivacyKeystream` requires 16.
 - `cluster/core`: `AccessControl.EnsureEntry` refuses an entry a controller's write of Acl would refuse by itself: auth mode PASE, Group with Administer, an invalid subject or target, more than four of either. It stored them, and an administrator that read the list could not write it back. The number of entries per fabric is not checked. Affects a host that calls it; the node's own entries are unchanged. Stricter than matter.js (`BD-Matter-ACL-EnsureEntryValidates`).
 - `secure/operational`: `Manager.AdoptFabricIndex` refuses a CASE session (`ErrNotPASE`) and an id that is only staked (`ErrSessionNotFound`). The bridge calls it for PASE sessions only.
 - `secure/mattercert`: `Encode` refuses a `DistinguishedName` whose `Order` leaves out an attribute the name carries; it wrote the certificate without it. Decoded names always carry a complete order.
