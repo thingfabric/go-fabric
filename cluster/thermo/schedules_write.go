@@ -121,12 +121,12 @@ func (r scheduleRules) coolLimits() (lo, hi int) {
 
 // validateSchedules validates list against the schedules it replaces and
 // returns it normalised (a null BuiltIn resolved) — matter.js
-// #validateScheduleWriteRequest (ThermostatServer.ts:2666-2780 at
-// effbe2151): per schedule the handle rules, the schedule type, the
-// transition count, the name, the preset and the transitions; the count
-// limits only after every schedule passed its own checks (:2766-2779).
-// A whole-list write and a controller's per-entry ADD come to the same
-// result, an entry being validated against the entries before it only.
+// #validateScheduleWriteRequest (ThermostatServer.ts:2666-2780 at effbe2151):
+// per schedule the handle rules, the schedule type, the transition count, the
+// name, the preset and the transitions; the count limits come last
+// (:2766-2779). A whole-list write and a controller's per-entry ADD come to
+// the same result, an entry being validated against the entries before it
+// only.
 func (r scheduleRules) validateSchedules(stored, list []tdef.ScheduleStruct) ([]tdef.ScheduleStruct, error) {
 	constraint := func(format string, args ...any) error {
 		return spec.Errorf(contract.StatusConstraintError, "thermo: schedule: "+format, args...)
@@ -149,15 +149,16 @@ func (r scheduleRules) validateSchedules(stored, list []tdef.ScheduleStruct) ([]
 			return nil, err
 		}
 		sc.BuiltIn = builtIn
-		// The schedule type of the SystemMode (:2723-2728): a mode no type
-		// names — ScheduleTypes holds only Auto, Heat and Cool
-		// (#assertScheduleTypes, :2639-2661) — is CONSTRAINT_ERROR; a type
-		// of NumberOfSchedules 0 passes and is exhausted by the count below.
+		// The schedule type of the SystemMode
+		// (ThermostatServer.ts:2723-2728): a mode no type names —
+		// ScheduleTypes holds only Auto, Heat and Cool (#assertScheduleTypes,
+		// :2639-2661) — is CONSTRAINT_ERROR; a type of NumberOfSchedules 0
+		// passes and is exhausted by the count below.
 		typ, ok := r.scheduleType(sc.SystemMode)
 		if !ok {
 			return nil, constraint("no ScheduleType defined for SystemMode %d", sc.SystemMode)
 		}
-		// Transitions per schedule (:2758-2762).
+		// Transitions per schedule (ThermostatServer.ts:2731-2735).
 		if len(sc.Transitions) > r.maxTransitions {
 			return nil, exhausted("%d transitions exceed NumberOfScheduleTransitions %d", len(sc.Transitions), r.maxTransitions)
 		}
@@ -185,7 +186,7 @@ func (r scheduleRules) validateSchedules(stored, list []tdef.ScheduleStruct) ([]
 		}
 		pending = append(pending, sc)
 	}
-	// The count limits, after every schedule (:2766-2779).
+	// The count limits, after every schedule (ThermostatServer.ts:2766-2779).
 	if len(pending) > r.maxSchedules {
 		return nil, exhausted("%d schedules exceed NumberOfSchedules %d", len(pending), r.maxSchedules)
 	}
@@ -237,7 +238,7 @@ func (r scheduleRules) resolveBuiltIn(stored, pending []tdef.ScheduleStruct, sc 
 	newBuiltIn := !sc.BuiltIn.Null && sc.BuiltIn.Value
 	if sc.ScheduleHandle.Null {
 		if newBuiltIn && !r.host {
-			return sc.BuiltIn, constraint("can not add a new built-in schedule")
+			return sc.BuiltIn, constraint("a new schedule with BuiltIn true")
 		}
 		if !sc.BuiltIn.Null {
 			return sc.BuiltIn, nil
@@ -288,21 +289,23 @@ func (r scheduleRules) validateTransitions(sc tdef.ScheduleStruct, feats tdef.Sc
 	heatLo, heatHi := r.heatLimits()
 	coolLo, coolHi := r.coolLimits()
 	for i, t := range sc.Transitions {
-		// No Away bit, at least one day (:2836-2845).
+		// No Away bit, at least one day (ThermostatServer.ts:2809-2818).
 		if t.DayOfWeek == 0 || t.DayOfWeek&^validScheduleDays != 0 {
 			return constraint(i, "DayOfWeek 0x%02X has no weekday or a day outside Sunday to Saturday", t.DayOfWeek)
 		}
 		if t.TransitionTime > 1439 {
 			return constraint(i, "TransitionTime %d is beyond 1439", t.TransitionTime)
 		}
-		// No two transitions at one time on a shared day (:2847-2858).
+		// No two transitions at one time on a shared day
+		// (ThermostatServer.ts:2821-2829).
 		for j := range i {
 			if p := sc.Transitions[j]; p.TransitionTime == t.TransitionTime && p.DayOfWeek&t.DayOfWeek != 0 {
 				return constraint(i, "repeats transition %d's time on a shared day", j)
 			}
 		}
 		setpointFields := t.SystemMode != nil || t.CoolingSetpoint != nil || t.HeatingSetpoint != nil
-		// A preset handle: supported, naming a preset, alone (:2866-2890).
+		// A preset handle: supported, naming a preset, alone
+		// (ThermostatServer.ts:2839-2863).
 		if t.PresetHandle != nil {
 			if feats&tdef.ScheduleTypeFeaturesSupportsPresets == 0 {
 				return constraint(i, "the schedule type does not support presets")
@@ -314,14 +317,16 @@ func (r scheduleRules) validateTransitions(sc tdef.ScheduleStruct, feats tdef.Sc
 				return constraint(i, "a preset handle excludes SystemMode and the setpoints")
 			}
 		}
-		// Setpoint fields need SupportsSetpoints (:2893-2902).
+		// Setpoint fields need SupportsSetpoints
+		// (ThermostatServer.ts:2866-2875).
 		if setpointFields && feats&tdef.ScheduleTypeFeaturesSupportsSetpoints == 0 {
 			return constraint(i, "the schedule type does not support setpoints")
 		}
 		if t.SystemMode != nil {
-			// Omitted when it equals the schedule's (:2905-2909).
+			// Omitted when it equals the schedule's
+			// (ThermostatServer.ts:2878-2882).
 			if *t.SystemMode == sc.SystemMode {
-				return constraint(i, "SystemMode %d must be omitted when it equals the schedule's SystemMode", *t.SystemMode)
+				return constraint(i, "SystemMode %d is the schedule's own and is left out then", *t.SystemMode)
 			}
 			var need tdef.Feature
 			switch *t.SystemMode {
@@ -342,9 +347,10 @@ func (r scheduleRules) validateTransitions(sc tdef.ScheduleStruct, feats tdef.Sc
 				return constraint(i, "SystemMode %d needs a feature the thermostat lacks", *t.SystemMode)
 			}
 		}
-		// The setpoints of the effective mode (:2931-2991): present unless
-		// the transition or the schedule names a preset, allowed only where
-		// the mode heats or cools, within the limits, and a deadband apart.
+		// The setpoints of the effective mode
+		// (ThermostatServer.ts:2931-2991): present unless the transition or
+		// the schedule names a preset, allowed only where the mode heats or
+		// cools, within the limits, and a deadband apart.
 		mode := sc.SystemMode
 		if t.SystemMode != nil {
 			mode = *t.SystemMode
@@ -415,7 +421,7 @@ func validateScheduleCommit(stored, next []tdef.ScheduleStruct, active []byte) e
 		}
 	}
 	if active != nil && !scheduleHandleIn(next, active) && scheduleHandleIn(stored, active) {
-		return spec.Errorf(contract.StatusInvalidInState, "thermo: cannot remove schedule %s while it is the active schedule", handleKey(active))
+		return spec.Errorf(contract.StatusInvalidInState, "thermo: the active schedule %s is missing from the write", handleKey(active))
 	}
 	return nil
 }

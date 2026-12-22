@@ -28,7 +28,7 @@ var quietAttributes = []datatype.AttributeID{
 // The value ranges of ColorControlServer.ts (MIN_/MAX_ constants).
 const (
 	minCIEXYValue       = 0
-	maxCIEXYValue       = 0xFEFF // "comes directly from the ZCL specification table 5.3"
+	maxCIEXYValue       = 0xFEFF // matter.js cites table 5.3 of the ZCL specification
 	minHueValue         = 0
 	maxHueValue         = 0xFE
 	maxEnhancedHueValue = 0xFFFF

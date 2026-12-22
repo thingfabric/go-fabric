@@ -142,8 +142,8 @@ func (c Conformance) applicability(ctx FeatureContext, deprecatedIsOptional bool
 				provisional = true
 				continue
 			}
-			// A trailing "D" announces a future deprecation; the terms
-			// before it decide.
+			// A trailing "D" says that a later revision drops the element;
+			// what holds today stands before it.
 			if node.Op == schema.ConfDeprecated && i == len(c.Args)-1 {
 				continue
 			}
@@ -240,8 +240,8 @@ func assessInner(c Conformance, ctx FeatureContext) Applicability {
 		}
 		return ApplicabilityConditional
 	default:
-		// Member access, comparisons, XOR and values: decidable only once
-		// the record is known.
+		// Member access, comparisons, XOR and values depend on the values of
+		// the record.
 		return ApplicabilityConditional
 	}
 }

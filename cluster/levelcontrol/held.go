@@ -47,25 +47,27 @@ type HeldConfig struct {
 	BootReason gddef.BootReasonEnum
 	// Bridged marks a server on an endpoint under the Aggregator, where
 	// matter.js does not apply StartUpCurrentLevel
-	// (`!this.endpoint.ownerOfType(AggregatorEndpoint)`, :224); the device
-	// layer sets it, as it sets onoff.Config.Bridged.
+	// (`!this.endpoint.ownerOfType(AggregatorEndpoint)`,
+	// LevelControlServer.ts:224); the device layer sets it, as it sets
+	// onoff.Config.Bridged.
 	Bridged bool
 	// ManageTransitions runs the commands as gradual transitions, stepping
 	// the level every StepInterval and reporting RemainingTime (matter.js
-	// managedTransitionTimeHandling). Without it every command applies
-	// its target level at once, matter.js's default (:910-917).
+	// managedTransitionTimeHandling). Without it every command applies its
+	// target level at once, matter.js's default
+	// (LevelControlServer.ts:910-917).
 	ManageTransitions bool
 	// StepInterval is the time between two steps; zero is
 	// [transition.DefaultStepInterval].
 	StepInterval time.Duration
-	// OnOff is the On/Off cluster on the same endpoint, as
+	// OnOff is the On/Off cluster beside this one on the endpoint, as
 	// [Transitions.OnOff]: the gate and the "with On/Off" coupling use it
 	// with or without [lvldef.FeatureOnOff]. With the feature, and when it
 	// also reports its changes ([contract.AttributeChangeNotifier]), the
 	// server follows it ([Server.followOnOff]): OnOff turning on moves
 	// CurrentLevel to a non-null OnLevel, turning off stops a running
 	// transition (matter.js initializeOnOff and handleOnOffChange,
-	// LevelControlServer.ts:144-146, :785-796 at effbe2151).
+	// LevelControlServer.ts:144-146, :786-797 at effbe2151).
 	OnOff OnOff
 	// ColorTemperature is the ColorControl cluster on the same endpoint,
 	// as [Transitions.ColorTemperature].
@@ -270,21 +272,20 @@ var _ source = (*heldLevel)(nil)
 
 // followOnOff is matter.js initializeOnOff and #reactToOnOffChange
 // (packages/node/src/behaviors/level-control/LevelControlServer.ts:277-285,
-// handleOnOffChange :785-796 at effbe2151): with the OO feature the server
-// reacts to every change of OnOff that no level command of its own made —
-// an On/Off command, a host's set, a scene recall, an On/Off timer. Off
-// stops a running level transition, as the Stop command's logic does (a
-// cancel: the level settles, RemainingTime 0); on moves a held server's
-// CurrentLevel to a non-null OnLevel, from the origin of the change it
-// follows (on a host's port the host applies OnLevel itself). The switch
-// of a "with On/Off" command is skipped ([Server.switchOnOff]), so its
-// transition starts from CurrentLevel: matter.js skips only the change in
-// the transaction in which the level command called on() or off()
-// (#reactToOnOffChange :279-282, #expectOnOffChange :763-765), "a later
-// write of hardware feedback is not" (handleOnOffChange's doc, :770-773).
-// Here the skip covers the change the call is making: a change towards
-// the value a level command's switch is setting while that switch runs
-// (s.levelSwitch, per direction), so a change the other way meanwhile —
+// handleOnOffChange :786-797 at effbe2151): with the OO feature the server
+// reacts to every change of OnOff that no level command of its own made — an
+// On/Off command, a host's set, a scene recall, an On/Off timer. Off stops a
+// running level transition, as the Stop command's logic does (a cancel: the
+// level settles, RemainingTime 0); on moves a held server's CurrentLevel to a
+// non-null OnLevel, from the origin of the change it follows (on a host's
+// port the host applies OnLevel itself). The switch of a "with On/Off"
+// command is skipped ([Server.switchOnOff]), so its transition starts from
+// CurrentLevel: matter.js binds the skip to the level command's own
+// transaction (#reactToOnOffChange, :279-282, #expectOnOffChange, :763-765),
+// so what the hardware feeds back afterwards is followed (handleOnOffChange,
+// :767-797). Here the skip covers the change the call is making: a change
+// towards the value a level command's switch is setting while that switch
+// runs (s.levelSwitch, per direction), so a change the other way meanwhile —
 // another goroutine's Off while the command switches on — is not the
 // command's and is followed.
 //

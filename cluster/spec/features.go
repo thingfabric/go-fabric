@@ -79,11 +79,10 @@ func CheckFeatures(def *Cluster, features uint32) error {
 	if extra := features &^ def.FeatureMask(); extra != 0 {
 		return fmt.Errorf("%w: %s 0x%X", ErrUnknownFeature, def.Name, extra)
 	}
-	// A feature selection is judged on features alone: matter.js's
-	// IllegalFeatureCombinations lets a revision condition gate nothing
-	// ("Revision gates presence on the cluster revision rather than on
-	// features", IllegalFeatureCombinations.ts:441-443; an optionalIf on a
-	// revision disallows nothing, :464-468).
+	// A feature selection is judged on features alone: a revision condition
+	// gates nothing in matter.js's IllegalFeatureCombinations
+	// (IllegalFeatureCombinations.ts:441-443; an optionalIf on a revision
+	// disallows nothing, :464-468).
 	ctx := featuresOnly{Context(def, features)}
 	type group struct {
 		choice   *Choice
@@ -134,18 +133,18 @@ func CheckFeatures(def *Cluster, features uint32) error {
 	return nil
 }
 
-// featureApplicability judges one feature's conformance for CheckFeatures
-// the way matter.js judges a feature selection: in an otherwise list "the
-// first applicable entry governs, so an entry's rules hold only where every
-// earlier entry is inapplicable" (IllegalFeatureCombinations.ts
-// addOtherwiseRules :388-390, behind FeatureSelectionErrors). Applicability
-// mirrors Conformance.ts computeApplicability instead, where a later
-// mandatory term outranks an earlier conditional one — right for
-// attributes, commands and events (ValidatedElements), wrong for features:
-// DeviceEnergyManagement's PFR "[!PA].a, STA | PAU | FA | CON, O" would
-// make PowerForecastReporting mandatory next to StateForecastReporting
-// whenever STA, PAU, FA or CON is set, a selection matter.js accepts and
-// chip's TC-DEM-2.6 runs (--featureSet 0x7C).
+// featureApplicability judges one feature's conformance for CheckFeatures the
+// way matter.js judges a feature selection: of an otherwise list the first
+// entry that applies decides, and a later one counts only when none before it
+// does (IllegalFeatureCombinations.ts:388-390, addOtherwiseRules, behind
+// FeatureSelectionErrors). Applicability mirrors Conformance.ts
+// computeApplicability instead, where a later mandatory term outranks an
+// earlier conditional one — right for attributes, commands and events
+// (ValidatedElements), wrong for features: DeviceEnergyManagement's PFR
+// "[!PA].a, STA | PAU | FA | CON, O" would make PowerForecastReporting
+// mandatory next to StateForecastReporting whenever STA, PAU, FA or CON is
+// set, a selection matter.js accepts and chip's TC-DEM-2.6 runs (--featureSet
+// 0x7C).
 func featureApplicability(c Conformance, ctx FeatureContext) Applicability {
 	if c.Op != schema.ConfOtherwise {
 		return assessOuter(c, ctx, false)
@@ -156,8 +155,8 @@ func featureApplicability(c Conformance, ctx FeatureContext) Applicability {
 			provisional = true
 			continue
 		}
-		// A trailing "D" announces a future deprecation; the terms before
-		// it decide.
+		// A trailing "D" says that a later revision drops the element; what
+		// holds today stands before it.
 		if node.Op == schema.ConfDeprecated && i == len(c.Args)-1 {
 			continue
 		}
@@ -173,7 +172,7 @@ func featureApplicability(c Conformance, ctx FeatureContext) Applicability {
 		}
 		return demands
 	}
-	// Where no entry governs the feature is not applicable at all.
+	// No entry of the list applies, so the feature may not be selected.
 	return ApplicabilityNone
 }
 

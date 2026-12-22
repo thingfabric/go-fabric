@@ -29,8 +29,8 @@
 //   - OperationalStateList must contain Error (#assertOperationalStateList);
 //   - OperationalState must be a listed state (#assertOperationalState);
 //     leaving Error clears OperationalError to NoError;
-//   - a non-NoError OperationalError sets OperationalState to Error and
-//     emits the OperationalError event (#handleOperationalError);
+//   - an OperationalError other than NoError moves OperationalState to
+//     Error and is announced by the OperationalError event (#handleOperationalError);
 //   - CurrentPhase is null exactly when PhaseList is null or empty, and
 //     otherwise an index into it (#syncCurrentPhaseWithPhaseList,
 //     #assertCurrentPhase).
@@ -268,11 +268,11 @@ var (
 	ErrCommandNotAllowed   = errors.New("opstate: command not defined for this cluster")
 	ErrPauseResume         = errors.New("opstate: Pause and Resume are supported together")
 	ErrStartNeedsStop      = errors.New("opstate: Start needs Stop")
-	ErrNoErrorState        = errors.New("opstate: operational state list must at least contain an error entry")
-	ErrStateMissing        = errors.New("opstate: a supported command's target state is not in the operational state list")
+	ErrNoErrorState        = errors.New("opstate: OperationalStateList has no Error entry")
+	ErrStateMissing        = errors.New("opstate: OperationalStateList lacks the target state of a supported command")
 	ErrDuplicateState      = errors.New("opstate: operational state listed twice")
 	ErrUnknownState        = errors.New("opstate: not an operational state of this cluster")
-	ErrStateNotListed      = errors.New("opstate: operational state is not in the operational state list")
+	ErrStateNotListed      = errors.New("opstate: an operational state OperationalStateList lacks")
 	ErrUnknownError        = errors.New("opstate: not an error state of this cluster")
 	ErrTooLong             = errors.New("opstate: string exceeds 64 bytes")
 	ErrPhaseList           = errors.New("opstate: phase list exceeds 32 entries")

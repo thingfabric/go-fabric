@@ -225,9 +225,9 @@ func (s *ThermostatServer) currentOccupancyWrittenLocked(direct []datatype.Attri
 }
 
 // clearActivePresetAfterSet ends the active preset in effect for each
-// occupied or unoccupied setpoint a SetAttributes wrote directly, as a
-// local direct change does; a setpoint that only moved to keep the limits
-// or the deadband keeps it. Mirrors matter.js
+// occupied or unoccupied setpoint a SetAttributes wrote directly, as a local
+// direct change does; a setpoint the server moved for a limit or the deadband
+// does not. Mirrors matter.js
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:748-773 at
 // effbe2151 (#leavePresetOnSetpointWrite skips a value
 // #noteReconciledSetpoints recorded, :1431-1466).

@@ -468,17 +468,18 @@ func resolveFeatures(features tdef.Feature) (tdef.Feature, error) {
 // to load — with [ErrPresets], a schedule configuration with
 // [ErrSchedules].
 //
-// Limits and initial setpoints that violate the setpoint rules are
-// repaired, preferring the heating side (the cooling side without HEAT):
-// the other side's limits and setpoint move first, the preferred side is
-// pulled back only where the other would leave its absolute limits. New
-// logs matter.thermostat.initial_setpoints_adjusted with the violation and
-// every adjustment, and refuses with [ErrSetpoints] only when a violation
-// remains. Mirrors matter.js effbe2151 packages/node/src/behaviors/
-// thermostat/ThermostatServer.ts:1474-1501 (#reconcileInitialSetpoints,
-// run from #setupValidations at :1056-1057, after the deadband is captured
-// at :271-281); here the deadband is [ThermostatConfig.MinSetpointDeadBand]
-// (the default without it), set before the reconcile.
+// Limits and initial setpoints that violate the setpoint rules are repaired.
+// One side is kept as it is, heating, or cooling on a server without HEAT,
+// and the other side's limits and setpoint give way; where they would have to
+// pass their absolute limits, the kept side gives way as well. New logs
+// matter.thermostat.initial_setpoints_adjusted with the violation and every
+// adjustment, and refuses with [ErrSetpoints] only when a violation remains.
+// Mirrors matter.js effbe2151
+// packages/node/src/behaviors/thermostat/ThermostatServer.ts:1474-1501
+// (#reconcileInitialSetpoints, run from #setupValidations at :1056-1057,
+// after the deadband is captured at :271-281); here the deadband is
+// [ThermostatConfig.MinSetpointDeadBand] (the default without it), set before
+// the reconcile.
 func NewThermostat(cfg ThermostatConfig) (*ThermostatServer, error) {
 	features, err := resolveFeatures(cfg.Features)
 	if err != nil {
@@ -508,7 +509,7 @@ func NewThermostat(cfg ThermostatConfig) (*ThermostatServer, error) {
 	deadband := int8(defaultMinSetpointDeadBand)
 	if d := cfg.MinSetpointDeadBand; d != nil {
 		if *d < 0 {
-			return nil, fmt.Errorf("%w: minSetpointDeadBand is out of valid range 0..127", ErrSetpoints)
+			return nil, fmt.Errorf("%w: minSetpointDeadBand below 0", ErrSetpoints)
 		}
 		deadband = *d
 	}
@@ -657,7 +658,7 @@ func (s *ThermostatServer) initOccupancy(occupied *bool) {
 	}
 	if occupied == nil {
 		s.logger().Warn("matter.thermostat.occupancy_unset",
-			slog.String("reason", "no local OccupancySensing cluster available and externallyMeasuredOccupancy state not set"))
+			slog.String("reason", "no OccupancySensing on the endpoint and no occupancy from the host"))
 		return
 	}
 	s.occupied = *occupied
@@ -1369,11 +1370,11 @@ func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID datatype.At
 		if role.setpoint() && s.clearActivePresetOnDirectWrite(ctx, nil, unoccupied) {
 			s.reevaluateSuggestions(ctx, nil)
 		}
-		// A setpoint the limit's reconcile moved keeps the active preset:
-		// it only moved to keep the limits or the deadband. Mirrors
-		// matter.js packages/node/src/behaviors/thermostat/
-		// ThermostatServer.ts:748-773 at effbe2151
-		// (#leavePresetOnSetpointWrite skips a value
+		// A setpoint the limit's reconcile moved keeps the active preset: the
+		// move is the server's own, for a limit or the deadband. Mirrors
+		// matter.js
+		// packages/node/src/behaviors/thermostat/ThermostatServer.ts:748-773
+		// at effbe2151 (#leavePresetOnSetpointWrite skips a value
 		// #noteReconciledSetpoints recorded, :1431-1466).
 		return changed, nil
 	}
@@ -1718,10 +1719,10 @@ func (s *ThermostatServer) SetAbsoluteSetpointLimit(ctx context.Context, attrID 
 
 // setpointRaiseLowerRequest reads the SetpointRaiseLower request: the
 // generated [tdef.SetpointRaiseLowerRequest], by value or by pointer
-// ([specserver.RequestOf]) — what the bridge's definition decoder hands
-// over and what an in-process caller builds. Any other payload, a nil
-// pointer included, is INVALID_COMMAND: both fields are conformance M
-// (element :322-323), so no payload is not a no-op.
+// ([specserver.RequestOf]) — what the bridge's definition decoder hands over
+// and what an in-process caller builds. Any other payload, a nil pointer
+// included, is INVALID_COMMAND: both fields are conformance M
+// (thermostat-cluster.element.ts:322-325), so no payload is not a no-op.
 func setpointRaiseLowerRequest(fields any) (tdef.SetpointRaiseLowerRequest, error) {
 	if req, ok := specserver.RequestOf[tdef.SetpointRaiseLowerRequest](fields); ok {
 		return req, nil

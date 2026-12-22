@@ -14,11 +14,11 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// LocalInstant is the current instant expressed the way the schedules
-// read it: matter.js LockSchedule.LocalInstant (LockSchedule.ts:86-95).
-// YearDay's LocalStartTime/LocalEndTime are epoch seconds "with local time
-// offset" — the local wall-clock reading, encoded as if it were UTC — and
-// WeekDay's Start/EndHour and Minute are the plain local wall-clock time.
+// LocalInstant is the current time in the two forms the schedules have:
+// matter.js LockSchedule.LocalInstant (LockSchedule.ts:86-95). For YearDay's
+// LocalStartTime and LocalEndTime it is in epoch seconds of the lock's local
+// clock, read without its offset; for WeekDay's Start/EndHour and Minute it
+// is the hour and minute on that clock.
 type LocalInstant struct {
 	EpochS      int64
 	MinuteOfDay int
@@ -57,9 +57,9 @@ func matchesYearDay(y store.DoorLockYearDaySchedule, now LocalInstant) bool {
 	return now.EpochS >= int64(y.LocalStartTime) && now.EpochS <= int64(y.LocalEndTime)
 }
 
-// IsAccessGranted reports whether the schedules of a user grant access
-// now; a user type that is not schedule-restricted is always granted.
-// Mirrors matter.js LockSchedule.isAccessGranted (LockSchedule.ts:129-167).
+// IsAccessGranted reports whether a user has access at this moment by its
+// schedules; a user type that is not schedule-restricted always has. Mirrors
+// matter.js LockSchedule.isAccessGranted (LockSchedule.ts:129-167).
 func IsAccessGranted(userType lockdef.UserTypeEnum, userIndex uint16, weekDay []store.DoorLockWeekDaySchedule,
 	yearDay []store.DoorLockYearDaySchedule, now LocalInstant,
 ) bool {
@@ -163,10 +163,10 @@ func (s *DoorLockServer) setWeekDayScheduleLocked(ctx context.Context, req lockd
 		return err
 	}
 	if req.EndHour < req.StartHour {
-		return spec.Errorf(contract.StatusInvalidCommand, "lock: end hour must be >= start hour")
+		return spec.Errorf(contract.StatusInvalidCommand, "lock: EndHour before StartHour")
 	}
 	if req.EndHour == req.StartHour && req.EndMinute <= req.StartMinute {
-		return spec.Errorf(contract.StatusInvalidCommand, "lock: end time must be after start time")
+		return spec.Errorf(contract.StatusInvalidCommand, "lock: the end is not after the start")
 	}
 	s.data.WeekDaySchedules = append(slices.DeleteFunc(s.data.WeekDaySchedules, func(w store.DoorLockWeekDaySchedule) bool {
 		return w.WeekDayIndex == req.WeekDayIndex && w.UserIndex == req.UserIndex
@@ -262,7 +262,7 @@ func (s *DoorLockServer) setYearDayScheduleLocked(ctx context.Context, req lockd
 		return err
 	}
 	if req.LocalEndTime <= req.LocalStartTime {
-		return spec.Errorf(contract.StatusInvalidCommand, "lock: end time must be after start time")
+		return spec.Errorf(contract.StatusInvalidCommand, "lock: the end is not after the start")
 	}
 	s.data.YearDaySchedules = append(slices.DeleteFunc(s.data.YearDaySchedules, func(y store.DoorLockYearDaySchedule) bool {
 		return y.YearDayIndex == req.YearDayIndex && y.UserIndex == req.UserIndex
@@ -352,7 +352,7 @@ func (s *DoorLockServer) setHolidayScheduleLocked(ctx context.Context, req lockd
 		return spec.Errorf(contract.StatusInvalidCommand, "lock: invalid schedule index %d", req.HolidayIndex)
 	}
 	if req.LocalEndTime <= req.LocalStartTime {
-		return spec.Errorf(contract.StatusInvalidCommand, "lock: end time must be after start time")
+		return spec.Errorf(contract.StatusInvalidCommand, "lock: the end is not after the start")
 	}
 	s.data.HolidaySchedules = append(slices.DeleteFunc(s.data.HolidaySchedules, func(h store.DoorLockHolidaySchedule) bool {
 		return h.HolidayIndex == req.HolidayIndex

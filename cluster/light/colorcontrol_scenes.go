@@ -53,8 +53,8 @@ func (s *ColorControlServer) applyScene(ctx context.Context, values map[datatype
 	// :87-89), as LevelControl's recall does (cluster/levelcontrol/scenes.go).
 	tenths := float64(transitionMs) / 100
 
-	// §3.2.7.1 makes EnhancedColorMode a mandatory scene field whatever the
-	// features; a scene without it is in the hue and saturation mode.
+	// A scene has to carry EnhancedColorMode (§3.2.7.1), whichever features
+	// the light has; one without it is in the hue and saturation mode.
 	mode := ColorModeHueSaturation
 	if v, ok := values[ccdef.AttrEnhancedColorMode]; ok {
 		if v > uint64(ColorModeEnhancedHueSaturation) {
@@ -99,9 +99,10 @@ func (s *ColorControlServer) applyScene(ctx context.Context, values map[datatype
 	return move(ctx)
 }
 
-// sceneColorMove is matter.js #sceneColorMove (ColorControlServer.ts
-// :2017-2066 at effbe2151): the move to the colour a scene stores for a
-// colour mode, or nil where the scene lacks a value of that mode.
+// sceneColorMove is matter.js #sceneColorMove
+// (ColorControlServer.ts:2017-2066 at effbe2151): the move to the colour a
+// scene stores for a colour mode, or nil when the mode's values are not all
+// in the scene.
 func (s *ColorControlServer) sceneColorMove(mode ccdef.EnhancedColorModeEnum, values map[datatype.AttributeID]uint64, tenths float64) func(context.Context) error {
 	sat, hasSat := values[ccdef.AttrCurrentSaturation]
 	sat = min(sat, maxSaturationValue)

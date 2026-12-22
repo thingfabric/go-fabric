@@ -42,7 +42,7 @@ func TestStepLevel(t *testing.T) {
 		{254, up, 255, 0, 254}, // no uint8 overflow
 		{200, down, 255, 0, 0}, // no uint8 underflow
 		{100, up, 0, 0, 100},   // a zero step stays
-		{120, 7, 10, 0, 110},   // any mode but Up steps down (`=== Up ? 1 : -1`, :551)
+		{120, 7, 10, 0, 110},   // any mode but Up steps down, as matter.js's stepLogic (LevelControlServer.ts:551)
 	} {
 		want := c.want
 		if got := levelcontrol.StepLevel(c.current, c.mode, c.size, c.min); got != want {
@@ -421,9 +421,10 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 		}
 		wantLog(t, d)
 
-		// StepWithOnOff up from off: on (OnLevel 51) — the target was
-		// taken from the level before the coupling (1 + 20), as matter.js
-		// evaluates it (:558), and the rest of the way at 20 per 2 s.
+		// StepWithOnOff up from off: on (OnLevel 51) — the target was taken
+		// from the level before the coupling (1 + 20), as matter.js evaluates
+		// it (LevelControlServer.ts:558), and the rest of the way at 20 per 2
+		// s.
 		if _, err := srv.MatterInvoke(ctx, lvldef.CmdStepWithOnOff,
 			lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeUp, StepSize: 20, TransitionTime: nullable(u16(20))}); err != nil {
 			t.Fatal(err)

@@ -10,14 +10,14 @@
 //
 // matter.js runs the case on a MockServerNode; the port runs it on a
 // fabrictest extended colour light (an OnOff server and the ColorControl
-// server with every feature, colorLightState's state, :162-181), the
-// commands local calls inside Device.Act, MockTime.advance the site's fake
-// clock. "accepts a primary a light supplies without stating the number of
-// primaries" is TestParityMatterJS_ColorControlPrimaries. One case stays
-// the register's missing one, "clears the end time the application states
-// on StopMoveStep": the Go server keeps no application-stated
-// transitionEndTime (notes/parity/by_design.md
-// BD-Matter-LevelControl-NativeRamp).
+// server with every feature, colorLightState's state,
+// ColorControlServerTest.ts:1174-1193), the commands local calls inside
+// Device.Act, MockTime.advance the site's fake clock. "accepts a primary a
+// light supplies without stating the number of primaries" is
+// TestParityMatterJS_ColorControlPrimaries. One case stays the register's
+// missing one, "clears the end time the application states on StopMoveStep":
+// the Go server keeps no application-stated transitionEndTime
+// (notes/parity/by_design.md BD-Matter-LevelControl-NativeRamp).
 package light_test
 
 import (

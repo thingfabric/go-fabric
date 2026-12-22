@@ -119,7 +119,7 @@ func userLimitAttrs(heat bool) (minID, maxID datatype.AttributeID) {
 	return tdef.AttrMinCoolSetpointLimit, tdef.AttrMaxCoolSetpointLimit
 }
 
-// setpointName is the attribute's name as matter.js's texts have it, the
+// setpointName is the attribute's name in the error texts, the
 // name of the state property.
 func setpointName(id datatype.AttributeID) string {
 	name := tdef.Definition.Attribute(id).Name
@@ -216,7 +216,7 @@ func (m *modeSetpoints) effectiveLimits() (minV, maxV int) {
 	return max(m.min, m.absMin), min(m.max, m.absMax)
 }
 
-// scope names the mode in matter.js's texts.
+// scope names the mode in the error texts.
 func scope(heat bool) string {
 	if heat {
 		return "Heat"
@@ -225,19 +225,19 @@ func scope(heat bool) string {
 }
 
 // assertLimitWithinAbs is matter.js #assertLimitWithinAbs
-// (ThermostatServer.ts:1345-1352 at effbe2151): a written user setpoint limit
-// outside its own mode's absolute range is a hard CONSTRAINT_ERROR (chip
-// ChangeLimits). The text is matter.js's.
+// (ThermostatServer.ts:1345-1352 at effbe2151): the user may not set a
+// setpoint limit past the absolute limits of its mode; no neighbour is moved
+// for it, the write is CONSTRAINT_ERROR, as in chip's ChangeLimits.
 func (st *setpointState) assertLimitWithinAbs(heat bool, v int) error {
 	if m := st.mode(heat); v < m.absMin || v > m.absMax {
-		return spec.Errorf(contract.StatusConstraintError, "%sSetpointLimit (%d) must be within absolute limits [%d, %d]", scope(heat), v, m.absMin, m.absMax)
+		return spec.Errorf(contract.StatusConstraintError, "%sSetpointLimit %d outside the absolute limits [%d, %d]", scope(heat), v, m.absMin, m.absMax)
 	}
 	return nil
 }
 
 // assertSetpointWithinLimits is matter.js #assertSetpointWithinLimits
 // (ThermostatServer.ts:1326-1339 at effbe2151): a directly written setpoint
-// within the effective limits. The text is matter.js's.
+// within the effective limits.
 //
 // A setpoint or SystemMode write that violates limit constraints answers
 // CONSTRAINT_ERROR. Mirrors matter.js
@@ -250,10 +250,10 @@ func (st *setpointState) assertSetpointWithinLimits(heat, unoccupied bool, v int
 		kind = "Unoccupied"
 	}
 	if v < lo {
-		return spec.Errorf(contract.StatusConstraintError, "%s%sSetpoint (%d) must be greater than or equal to min%sSetpointLimit (%d)", mode, kind, v, mode, lo)
+		return spec.Errorf(contract.StatusConstraintError, "%s%sSetpoint %d below min%sSetpointLimit %d", mode, kind, v, mode, lo)
 	}
 	if v > hi {
-		return spec.Errorf(contract.StatusConstraintError, "%s%sSetpoint (%d) must be less than or equal to max%sSetpointLimit (%d)", mode, kind, v, mode, hi)
+		return spec.Errorf(contract.StatusConstraintError, "%s%sSetpoint %d above max%sSetpointLimit %d", mode, kind, v, mode, hi)
 	}
 	return nil
 }
@@ -265,11 +265,11 @@ func (st *setpointState) assertUserSetpointLimits(heat bool) error {
 	m, mode := st.mode(heat), scope(heat)
 	switch {
 	case m.absMin > m.min:
-		return spec.Errorf(contract.StatusConstraintError, "absMin%sSetpointLimit (%d) must be less than or equal to min%sSetpointLimit (%d)", mode, m.absMin, mode, m.min)
+		return spec.Errorf(contract.StatusConstraintError, "absMin%sSetpointLimit %d above min%sSetpointLimit %d", mode, m.absMin, mode, m.min)
 	case m.min > m.max:
-		return spec.Errorf(contract.StatusConstraintError, "min%sSetpointLimit (%d) must be less than or equal to max%sSetpointLimit (%d)", mode, m.min, mode, m.max)
+		return spec.Errorf(contract.StatusConstraintError, "min%sSetpointLimit %d above max%sSetpointLimit %d", mode, m.min, mode, m.max)
 	case m.max > m.absMax:
-		return spec.Errorf(contract.StatusConstraintError, "max%sSetpointLimit (%d) must be less than or equal to absMax%sSetpointLimit (%d)", mode, m.max, mode, m.absMax)
+		return spec.Errorf(contract.StatusConstraintError, "max%sSetpointLimit %d above absMax%sSetpointLimit %d", mode, m.max, mode, m.absMax)
 	}
 	return nil
 }
@@ -301,7 +301,7 @@ func (st *setpointState) violation() string {
 			return fmt.Sprintf("absMin%sSetpointLimit (%d) is above absMax%sSetpointLimit (%d)", mode, m.absMin, mode, m.absMax)
 		}
 		if m.min > m.max || m.min < m.absMin || m.max > m.absMax {
-			return fmt.Sprintf("%s setpoint limits [%d, %d] are not ordered within absolute limits [%d, %d]", mode, m.min, m.max, m.absMin, m.absMax)
+			return fmt.Sprintf("%s setpoint limits [%d, %d] against absolute limits [%d, %d]", mode, m.min, m.max, m.absMin, m.absMax)
 		}
 		for _, unocc := range st.pairs() {
 			if v := *st.setpoint(heat, unocc); v < m.min || v > m.max {
@@ -352,22 +352,22 @@ func (st *setpointState) reconcile(changed datatype.AttributeID) error {
 	}
 	st.fixSetpoints(changedSet{changed})
 	if remaining := st.violation(); remaining != "" {
-		return spec.Errorf(contract.StatusConstraintError, "thermo: setpoints could not be reconciled within the configured limits: %s; after adjusting, %s", violation, remaining)
+		return spec.Errorf(contract.StatusConstraintError, "thermo: no adjustment satisfies the configured limits: %s; adjusted, still %s", violation, remaining)
 	}
 	return nil
 }
 
-// reconcileInitial repairs a configuration that violates the setpoint
-// invariants, preferring the heating side (the cooling side without HEAT):
-// the kept side's user limits and occupied setpoint and
-// MinCoolSetpointLimit are the "changed" set, so the other side moves
-// first. It returns the violation found ("" when the configuration was
-// valid) and the adjustments as "key before -> after"; an error when a
-// violation remains. Mirrors matter.js effbe2151 packages/node/src/
-// behaviors/thermostat/ThermostatServer.ts:1474-1501
+// reconcileInitial repairs a configuration that breaks the setpoint
+// invariants. One side is kept, heating, or cooling on a server without HEAT:
+// its user limits and occupied setpoint and MinCoolSetpointLimit are the
+// "changed" set, so the other side moves first. It returns the violation
+// found ("" when the configuration was valid) and the adjustments as "key
+// before -> after"; an error when a violation remains. Mirrors matter.js
+// effbe2151
+// packages/node/src/behaviors/thermostat/ThermostatServer.ts:1474-1501
 // (#reconcileInitialSetpoints). The changed set names the kept side's
-// unoccupied setpoint too; without OCC it takes no part
-// ([setpointState] occ).
+// unoccupied setpoint too; without OCC it takes no part ([setpointState]
+// occ).
 func (st *setpointState) reconcileInitial() (violation string, adjusted []string, err error) {
 	violation = st.violation()
 	if violation == "" {

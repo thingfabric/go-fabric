@@ -6,15 +6,16 @@
 // and limits, the startup limit validation, the runtime limit validation
 // and the AutoMode limit deadband.
 //
-// matter.js builds a MockServerNode per case (createAutoThermo, :25-44)
-// and writes locally (`device.set({ thermostat: … })`); the port builds a
-// fabrictest device serving the server and writes inside Device.Act: a
-// setpoint or user limit with the server's MatterWrite — the validated
-// write path, the asserts and the reconcile matter.js's $Changing reactors
-// run — and an absolute limit with SetAbsoluteSetpointLimit, the device's
-// own change of a read-only attribute. A startup matter.js aborts with an
-// ImplementationError is New's ErrSetpoints; an error matter.js matches by
-// its message is matched by the Go error's text, which is matter.js's.
+// matter.js builds a MockServerNode per case (createAutoThermo,
+// ThermostatBehaviorTest.ts:35-54) and writes locally (`device.set({
+// thermostat: … })`); the port builds a fabrictest device serving the server
+// and writes inside Device.Act: a setpoint or user limit with the server's
+// MatterWrite — the validated write path, the asserts and the reconcile
+// matter.js's $Changing reactors run — and an absolute limit with
+// SetAbsoluteSetpointLimit, the device's own change of a read-only attribute.
+// A startup matter.js aborts with an ImplementationError is New's
+// ErrSetpoints; an error matter.js matches by its message is matched by the
+// Go error's text, which is matter.js's.
 package thermo_test
 
 import (
@@ -274,30 +275,30 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 		t.Run("rejects an absolute limit change that leaves a user limit outside", func(t *testing.T) {
 			n := createThermo(t, autoThermo(true))
 			wantText(t, n.setAbs(t, tdef.AttrAbsMinHeatSetpointLimit, 1000),
-				"absMinHeatSetpointLimit (1000) must be less than or equal to minHeatSetpointLimit (700)")
+				"absMinHeatSetpointLimit 1000 above minHeatSetpointLimit 700")
 			wantText(t, n.setAbs(t, tdef.AttrAbsMaxCoolSetpointLimit, 3000),
-				"maxCoolSetpointLimit (3200) must be less than or equal to absMaxCoolSetpointLimit (3000)")
+				"maxCoolSetpointLimit 3200 above absMaxCoolSetpointLimit 3000")
 		})
 
 		t.Run("rejects a user limit outside the absolute limits", func(t *testing.T) {
 			n := createThermo(t, autoThermo(true))
-			wantText(t, n.set(t, maxCool, 3300), "CoolSetpointLimit (3300) must be within absolute limits [1600, 3200]")
+			wantText(t, n.set(t, maxCool, 3300), "CoolSetpointLimit 3300 outside the absolute limits [1600, 3200]")
 		})
 
 		t.Run("rejects setpoints outside the user limits", func(t *testing.T) {
 			n := createThermo(t, autoThermo(true, func(c *thermo.ThermostatConfig) {
 				c.MinHeatSetpointLimit, c.MaxHeatSetpointLimit, c.MaxCoolSetpointLimit = i16(1000), i16(2800), i16(3000)
 			}))
-			wantText(t, n.set(t, occHeat, 900), "HeatOccupiedSetpoint (900) must be greater than or equal to minHeatSetpointLimit (1000)")
-			wantText(t, n.set(t, occCool, 3100), "CoolOccupiedSetpoint (3100) must be less than or equal to maxCoolSetpointLimit (3000)")
+			wantText(t, n.set(t, occHeat, 900), "HeatOccupiedSetpoint 900 below minHeatSetpointLimit 1000")
+			wantText(t, n.set(t, occCool, 3100), "CoolOccupiedSetpoint 3100 above maxCoolSetpointLimit 3000")
 		})
 	})
 
 	t.Run("AutoMode limit deadband", func(t *testing.T) {
 		t.Run("raises the coupled cool limit when a heat min limit write would violate the deadband", func(t *testing.T) {
 			n := createThermo(t, autoThermo(true))
-			// minCool - deadband = 1600 - 200 = 1400; write 10 above so it
-			// conflicts.
+			// The cool limit is 1600 and the deadband 200, so a heat limit
+			// above 1400 moves it.
 			if err := n.set(t, minHeat, 1410); err != nil {
 				t.Fatal(err)
 			}
@@ -306,8 +307,8 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 
 		t.Run("lowers the coupled heat limit when a cool max limit write would violate the deadband", func(t *testing.T) {
 			n := createThermo(t, autoThermo(true))
-			// maxHeat + deadband = 3000 + 200 = 3200; write 10 below so it
-			// conflicts.
+			// The heat limit is 3000 and the deadband 200, so a cool limit
+			// below 3200 moves it.
 			if err := n.set(t, maxCool, 3190); err != nil {
 				t.Fatal(err)
 			}
@@ -337,7 +338,8 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 			n := createThermo(t, autoThermo(true, func(c *thermo.ThermostatConfig) {
 				c.InitialHeatingSetpoint, c.InitialCoolingSetpoint = 1400, 1650
 			}))
-			// Raise minCool above the current cooling setpoint (1650).
+			// The limit goes past the cooling setpoint of 1650, which has to
+			// follow.
 			if err := n.set(t, minCool, 1700); err != nil {
 				t.Fatal(err)
 			}
@@ -348,10 +350,9 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 			n := createThermo(t, autoThermo(true, func(c *thermo.ThermostatConfig) {
 				c.MaxCoolSetpointLimit, c.AbsMaxCoolSetpointLimit, c.MaxHeatSetpointLimit = i16(3000), 3000, i16(2800)
 			}))
-			// Requested maxHeat=2900 would need maxCool=3100 > absMaxCool
-			// 3000; instead maxCool pins to 3000 and maxHeat is pulled back to
-			// 2800 to preserve the deadband (CHIP FixUserLimitDeadband
-			// fallback).
+			// A heat limit of 2900 asks for a cool limit of 3100, past its
+			// absolute 3000. The cool limit stops there and the heat limit at
+			// 2800, the deadband below it, as in chip's FixUserLimitDeadband.
 			if err := n.set(t, maxHeat, 2900); err != nil {
 				t.Fatal(err)
 			}
@@ -362,16 +363,16 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 			n := createThermo(t, autoThermo(true, func(c *thermo.ThermostatConfig) {
 				c.AbsMinHeatSetpointLimit, c.MinHeatSetpointLimit, c.AbsMaxHeatSetpointLimit, c.MinCoolSetpointLimit = 1500, i16(1500), 3200, i16(1700)
 			}))
-			wantText(t, n.set(t, minHeat, 3050), "could not be reconciled within the configured limits: Heat setpoint limits [3050, 3000]")
+			wantText(t, n.set(t, minHeat, 3050), "no adjustment satisfies the configured limits: Heat setpoint limits [3050, 3000]")
 		})
 
 		t.Run("nudges the coupled setpoint to preserve the deadband when a limit write clamps a setpoint", func(t *testing.T) {
 			n := createThermo(t, autoThermo(true, func(c *thermo.ThermostatConfig) {
 				c.InitialHeatingSetpoint, c.InitialCoolingSetpoint = 1410, 1610
 			}))
-			// Lower maxCool onto minCool; the cooling setpoint clamps to 1600
-			// and heating is nudged down to keep the 200 deadband (CHIP
-			// FixRange).
+			// With both cool limits at 1600 the cooling setpoint is 1600, and
+			// the heating one yields to the deadband of 200, as in chip's
+			// FixRange.
 			if err := n.set(t, maxCool, 1600); err != nil {
 				t.Fatal(err)
 			}

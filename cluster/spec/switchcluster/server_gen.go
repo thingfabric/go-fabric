@@ -264,8 +264,8 @@ type Host interface {
 	// SetMultiPressDelay sets the release that ends a multi-press
 	// sequence; 0 is the default.
 	SetMultiPressDelay(d time.Duration)
-	// ResetState starts a clean cycle: pending debounced positions,
-	// timers and results not applied yet are dropped.
+	// ResetState drops what is under way, a position in its debounce, the
+	// timers and the undelivered results, and begins a new cycle.
 	ResetState(ctx context.Context)
 }
 

@@ -350,8 +350,7 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 
 	t.Run("rejects Auto transition setpoints closer than MinSetpointDeadBand", func(t *testing.T) {
 		t.Parallel()
-		// MinSetpointDeadBand is 2.5 °C in thermostatConfig, so a 2 °C gap
-		// is too narrow.
+		// 2 °C apart, with a MinSetpointDeadBand of 2.5 °C.
 		srv := thermostat(t, 5)
 		refused(t, srv, srv.SetSchedules(context.Background(), []tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trHeat(2400), trCool(2600))))}), contract.StatusConstraintError)
 	})

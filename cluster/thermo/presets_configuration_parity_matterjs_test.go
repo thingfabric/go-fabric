@@ -68,8 +68,8 @@ func TestParityMatterJS_PresetsConfigurationTest(t *testing.T) {
 		p := commissionedThermostat(t, func(*fabrictest.Site) thermo.ThermostatConfig { return unconfiguredPresets() })
 		ctx := parityCtx(t)
 
-		// Presets carries quality T, so a client may only write it inside an
-		// atomic write.
+		// Quality T: outside an atomic write, no client's write of Presets
+		// passes.
 		statuses, err := p.writePresets(ctx, p.pair, []tdef.PresetStruct{newPreset()})
 		if err != nil {
 			t.Fatal(err)
@@ -81,9 +81,8 @@ func TestParityMatterJS_PresetsConfigurationTest(t *testing.T) {
 			t.Fatalf("presets %+v, want none", got)
 		}
 
-		// The same write inside an atomic write is accepted, so the refusal
-		// above is the atomicity rule rather than the endpoint failing to
-		// serve the attribute at all.
+		// Control: the thermostat serves the attribute, and the atomic write
+		// takes the same value.
 		if _, err := p.atomicRequest(ctx, p.pair, beginWrite, []datatype.AttributeID{presetsAttribute}, timeoutMs(5000)); err != nil {
 			t.Fatal(err)
 		}
@@ -105,7 +104,7 @@ func TestParityMatterJS_PresetsConfigurationTest(t *testing.T) {
 		err := act(t, dev, func(ctx context.Context) error {
 			return srv.SetPresets(ctx, []tdef.PresetStruct{newPreset(withHandle([]byte{1, 2, 3, 4}))})
 		})
-		wantStatusCode(t, err, contract.StatusNotFound, "does not exist in old Presets")
+		wantStatusCode(t, err, contract.StatusNotFound, "no stored preset has the handle")
 
 		if err := act(t, dev, func(ctx context.Context) error { return srv.SetPresets(ctx, []tdef.PresetStruct{newPreset()}) }); err != nil {
 			t.Fatal(err)
@@ -128,8 +127,8 @@ func TestParityMatterJS_PresetsConfigurationTest(t *testing.T) {
 		preset := newPreset()
 		cfg := thermostatConfig(5, []tdef.PresetStruct{preset})
 		_, _, srv := onlineThermostat(t, cfg)
-		// The configuration is the caller's, and validation issues handles
-		// into the presets it is given — into a copy.
+		// The issued handles go into a copy; the host's own configuration
+		// stays as it wrote it.
 		if !preset.PresetHandle.Null || !cfg.Presets[0].PresetHandle.Null {
 			t.Errorf("configured preset given a handle: %+v", cfg.Presets[0])
 		}

@@ -267,8 +267,8 @@ func testOffOnlyCommands(t *testing.T) {
 func testOnWithTimedOff(t *testing.T) {
 	t.Run("holds OnTime indefinitely when set to 0xFFFF", func(t *testing.T) {
 		m := setupLight(t, onoffdef.Patch{})
-		// OffWaitTime is non-zero so a naive timer-start gate would still
-		// arm the timer.
+		// Only the held OnTime keeps the timer from being armed here: the
+		// OffWaitTime alone would arm it.
 		m.onWithTimedOff(t, holdTime, 10)
 		// OnTime is held (not 0), so OffWaitTime is retained, not cleared.
 		m.want(t, true, holdTime, 10)
@@ -363,8 +363,7 @@ func testOnWithTimedOff(t *testing.T) {
 		m := setupLight(t, onoffdef.Patch{})
 		m.onWithTimedOff(t, 5, 0)
 		m.wantTimers(t, true, false)
-		// Writing OnTime to 0 ends the timed-on phase but leaves the device
-		// on (CHIP UpdateTimer-on-write).
+		// Without OnTime the timed-on phase is over; the device stays on.
 		m.write(t, onoffdef.AttrOnTime, 0)
 		m.wantTimers(t, false, false)
 		m.advance(3, 100*time.Millisecond)

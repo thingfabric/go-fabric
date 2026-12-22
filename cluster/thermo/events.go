@@ -372,9 +372,9 @@ func (s *ThermostatServer) followSystemModeLocked(mode tdef.SystemModeEnum) bool
 	return true
 }
 
-// localTemperatureChangeInterval is the shortest time between two
-// LocalTemperatureChange events. Mirrors matter.js
-// ThermostatServer.ts:50 at effbe2151 (LOCAL_TEMPERATURE_CHANGE_INTERVAL).
+// localTemperatureChangeInterval separates two LocalTemperatureChange events
+// at least. Mirrors matter.js ThermostatServer.ts:50 at effbe2151
+// (LOCAL_TEMPERATURE_CHANGE_INTERVAL).
 const localTemperatureChangeInterval = 60 * time.Second
 
 // defaultLocalTemperatureChangeThreshold is the threshold without
@@ -426,7 +426,7 @@ func (s *ThermostatServer) servesLocalTemperatureChange() bool {
 // every int16 is finite).
 func checkLocalTemperatureChangeThreshold(threshold int16) error {
 	if threshold <= 0 {
-		return fmt.Errorf("thermo: localTemperatureChangeThreshold is %d but must be a finite number greater than 0", threshold)
+		return fmt.Errorf("thermo: localTemperatureChangeThreshold %d is not above 0", threshold)
 	}
 	return nil
 }
@@ -482,9 +482,9 @@ func (s *ThermostatServer) SetLocalTemperatureChangeThreshold(threshold int16) e
 	return nil
 }
 
-// localTemperatureChanged is a stored change of LocalTemperature to v
-// (nil for null): reported at once, held back to the end of the window, or
-// nothing. The caller does not hold s.mu.
+// localTemperatureChanged is a stored change of LocalTemperature to v (nil
+// for null): reported at once, kept until the window closes, or nothing. The
+// caller does not hold s.mu.
 func (s *ThermostatServer) localTemperatureChanged(ctx context.Context, v *int16) {
 	if !s.servesLocalTemperatureChange() {
 		return

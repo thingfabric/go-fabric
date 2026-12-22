@@ -7,11 +7,11 @@
 // (createPresetsAndSchedulesNode, :184-214).
 //
 // matter.js stages each value through AtomicWriteHandler.writeAttribute
-// (stageAs, :93-101), which checks a Schedules value no further than its
-// schema at commit; the port stages Presets and a valid Schedules list
-// through the server's write (MatterWrite, the peer's context) and the
-// one value the write would refuse — a TransitionTime of 1440 — on the
-// atomic-write state directly, which is why the port runs in the package.
+// (stageAs, AtomicWriteHandlerTest.ts:93-101), which checks a Schedules value
+// no further than its schema at commit; the port stages Presets and a valid
+// Schedules list through the server's write (MatterWrite, the peer's context)
+// and the one value the write would refuse — a TransitionTime of 1440 — on
+// the atomic-write state directly, which is why the port runs in the package.
 //
 // "validates an attribute once the other pending attributes are staged"
 // observes, in matter.js, that a presets$AtomicChanged observer reads the
@@ -78,7 +78,8 @@ func presetsAndSchedulesServer(t *testing.T, extra ...func(*ThermostatConfig)) *
 }
 
 // peerContext is the request context of node 1 on fabric 1 with every
-// privilege, invoking on endpoint 1 — matter.js invokeAs (:126-140).
+// privilege, invoking on endpoint 1 — matter.js invokeAs
+// (AtomicWriteHandlerTest.ts:126-140).
 func peerContext() context.Context {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 1, FabricFiltered: true})
 	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
@@ -101,7 +102,8 @@ func atomicAs(t *testing.T, s *ThermostatServer, requestType tdef.AtomicRequestT
 	return v.(tdef.AtomicResponse)
 }
 
-// scheduleAt is matter.js's schedule(transitionTime) (:103-110).
+// scheduleAt is matter.js's schedule(transitionTime)
+// (AtomicWriteHandlerTest.ts:105-112).
 func scheduleAt(minute uint16) tdef.ScheduleStruct {
 	heat := int16(2000)
 	return tdef.ScheduleStruct{
@@ -225,7 +227,8 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 	t.Run("discards a valid Schedules write when the Presets write fails", func(t *testing.T) {
 		s := presetsAndSchedulesServer(t)
 		atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
-		// Removing the built-in preset is refused on CommitWrite, not when staged.
+		// A write without the built-in preset can be staged; its CommitWrite
+		// is refused.
 		stage(t, s, presetsAttr, []tdef.PresetStruct{})
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
 		wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, both), contract.StatusFailure,
@@ -239,9 +242,9 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 		s := presetsAndSchedulesServer(t)
 		atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
 		stage(t, s, presetsAttr, append(s.Presets(), newUnoccupiedPreset()))
-		// TransitionTime is limited to 1439, the last minute of the day; the
-		// write refuses it, so it is staged on the state as matter.js's
-		// stageAs does.
+		// 1440 lies past the end of the day, which the write itself would
+		// refuse; so the value is staged on the state, as matter.js's stageAs
+		// does.
 		st := s.atomic.forPeer(s.clk.Now(), atomicPeer{fabricIndex: 1, nodeID: 1})
 		st.stageSchedules([]tdef.ScheduleStruct{scheduleAt(1440)})
 		wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, both), contract.StatusFailure,

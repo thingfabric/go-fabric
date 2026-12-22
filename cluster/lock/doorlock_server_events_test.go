@@ -134,11 +134,10 @@ func fabricCtx() context.Context {
 	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 }
 
-// TestDoorLockServer_EmitLockOperation_OperationTypeMapping verifies
-// the LockOperationType wire value per command: UnlockDoor→Unlock(1),
-// UnboltDoor→Unlock(1). Unbolting retracts the bolt without pulling the
-// latch, so the lock ends up Unlocked and reports an Unlock — matter.js
-// effbe2151 DoorLockServer.ts:208-217 and :1024-1025.
+// TestDoorLockServer_EmitLockOperation_OperationTypeMapping verifies the
+// LockOperationType wire value per command: UnlockDoor→Unlock(1),
+// UnboltDoor→Unlock(1), as in matter.js, where UnboltDoor too leaves the lock
+// Unlocked (DoorLockServer.ts:208-217, :1024-1025 at effbe2151).
 func TestDoorLockServer_EmitLockOperation_OperationTypeMapping(t *testing.T) {
 	t.Parallel()
 

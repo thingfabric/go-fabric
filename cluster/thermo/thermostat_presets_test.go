@@ -173,7 +173,7 @@ func TestOccupancySetpointsInEffect(t *testing.T) {
 		t.Error("a write of the occupied pair ended the preset while unoccupied")
 	}
 	_, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrUnoccupiedHeatingSetpoint, int16(500))
-	wantStatusCode(t, err, contract.StatusConstraintError, "HeatUnoccupiedSetpoint (500) must be greater than or equal to minHeatSetpointLimit (700)")
+	wantStatusCode(t, err, contract.StatusConstraintError, "HeatUnoccupiedSetpoint 500 below minHeatSetpointLimit 700")
 	if _, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrUnoccupiedHeatingSetpoint, int16(2200)); err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func TestAtomicRequestRefusals(t *testing.T) {
 	_, err = atomic(other, rollbackWrite, presets, nil)
 	wantStatusCode(t, err, contract.StatusInvalidInState, "")
 	_, err = atomic(peer, commitWrite, []datatype.AttributeID{tdef.AttrOccupiedHeatingSetpoint}, nil)
-	wantStatusCode(t, err, contract.StatusInvalidInState, "do not match")
+	wantStatusCode(t, err, contract.StatusInvalidInState, "differs from the open atomic write")
 
 	// The holding peer reads what it staged, another the stored value.
 	if _, err := srv.MatterWrite(peer, presetsAttribute, spec.List[tdef.PresetStruct]{newPreset()}); err != nil {

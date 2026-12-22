@@ -253,7 +253,7 @@ type Peer struct {
 // AdministratorPort is the administrator application's key: IcacCsr
 // returns the PKCS#10 CSR of the key the administrator's ICAC will
 // certify — connectedhomeip's JointFabricAdministrator::Delegate
-// GetIcacCsr (JointFabricAdministrator.h:34-41 at 6170af84). The
+// GetIcacCsr (JointFabricAdministrator.h:40 at 043d5633). The
 // server answers ICACCSRRequest with it and checks AddICAC's public
 // key against it.
 //
