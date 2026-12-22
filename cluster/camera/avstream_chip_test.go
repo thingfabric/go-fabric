@@ -32,7 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The fixture's capabilities (:50-83).
+// The fixture's capabilities (TestCameraAVStreamManagementCluster.cpp:51-82).
 func audioCapabilities() csdef.AudioCapabilitiesStruct {
 	return csdef.AudioCapabilitiesStruct{
 		MaxNumberOfChannels:  2,
@@ -65,12 +65,14 @@ func snapshotCapabilities() []csdef.SnapshotCapabilitiesStruct {
 
 var supportedStreamUsages = []csdef.StreamUsageEnum{csdef.StreamUsageLiveView, csdef.StreamUsageRecording}
 
-// dummyJPEG is the start of the mock's image (:251-260).
+// dummyJPEG is the start of the mock's image
+// (TestCameraAVStreamManagementCluster.cpp:281-290).
 var dummyJPEG = []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0xFF, 0xD9}
 
-// mockStreams is MockCameraAVStreamManagementDelegate (:127-287): one
-// stream of each kind at a time, the codecs, sample rates and bit depths
-// of the capabilities, ids counting from 1.
+// mockStreams is MockCameraAVStreamManagementDelegate
+// (TestCameraAVStreamManagementCluster.cpp:148-317): one stream of each kind
+// at a time, the codecs, sample rates and bit depths of the capabilities, ids
+// counting from 1.
 type mockStreams struct {
 	mu                          sync.Mutex
 	videos, audios, snapshots   int
@@ -179,8 +181,8 @@ func (m *mockStreams) CaptureSnapshot(_ context.Context, _ *uint16, res csdef.Vi
 	return csdef.CaptureSnapshotResponse{Data: slices.Clone(data), ImageCodec: csdef.ImageCodecJpeg, Resolution: res}, nil
 }
 
-// chipAvStreamConfig is MakeInitArguments (:90-125) and
-// InitializeCameraAVSMDefaults (:295-318).
+// chipAvStreamConfig is MakeInitArguments
+// (TestCameraAVStreamManagementCluster.cpp:90-146).
 func chipAvStreamConfig(m *mockStreams) camera.AvStreamConfig {
 	return camera.AvStreamConfig{
 		Features: csdef.FeatureVideo | csdef.FeatureAudio | csdef.FeatureSnapshot | csdef.FeatureSpeaker |
@@ -286,7 +288,8 @@ func res(w, h uint16) csdef.VideoResolutionStruct {
 	return csdef.VideoResolutionStruct{Width: w, Height: h}
 }
 
-// videoAllocate is the request the command cases share (:1098-1113).
+// videoAllocate is the request the command cases share
+// (TestCameraAVStreamManagementCluster.cpp:1117-1129).
 func videoAllocate() csdef.VideoStreamAllocateRequest {
 	return csdef.VideoStreamAllocateRequest{
 		StreamUsage: csdef.StreamUsageLiveView, VideoCodec: csdef.VideoCodecH264,
@@ -295,7 +298,8 @@ func videoAllocate() csdef.VideoStreamAllocateRequest {
 	}
 }
 
-// audioAllocate is the request the command cases share (:978-984).
+// audioAllocate is the request the command cases share
+// (TestCameraAVStreamManagementCluster.cpp:995-1003).
 func audioAllocate() csdef.AudioStreamAllocateRequest {
 	return csdef.AudioStreamAllocateRequest{
 		StreamUsage: csdef.StreamUsageLiveView, AudioCodec: csdef.AudioCodecOpus,
@@ -303,7 +307,8 @@ func audioAllocate() csdef.AudioStreamAllocateRequest {
 	}
 }
 
-// snapshotAllocate is the request the command cases share (:1278-1285).
+// snapshotAllocate is the request the command cases share
+// (TestCameraAVStreamManagementCluster.cpp:1296-1304).
 func snapshotAllocate() csdef.SnapshotStreamAllocateRequest {
 	return csdef.SnapshotStreamAllocateRequest{
 		ImageCodec: csdef.ImageCodecJpeg, MaxFrameRate: 30, MinResolution: res(640, 480), MaxResolution: res(1280, 720),
@@ -530,17 +535,17 @@ func TestChipAvStreamReadWrite(t *testing.T) {
 		initial any
 		writes  []any
 	}{
-		{"TestReadWriteHDRModeEnabled :562-575", csdef.AttrHdrModeEnabled, false, []any{true, false}},
-		{"TestReadWriteSoftRecordingPrivacyModeEnabled :647-663", csdef.AttrSoftRecordingPrivacyModeEnabled, true, []any{false, true}},
-		{"TestReadWriteSoftLivestreamPrivacyModeEnabled :665-681", csdef.AttrSoftLivestreamPrivacyModeEnabled, true, []any{false, true}},
-		{"TestReadWriteNightVision :690-704", csdef.AttrNightVision, csdef.TriStateAutoAuto, []any{csdef.TriStateAutoOn, csdef.TriStateAutoOff}},
-		{"TestReadWriteSpeakerMuted :747-760", csdef.AttrSpeakerMuted, true, []any{false, true}},
-		{"TestReadWriteMicrophoneMuted :808-821", csdef.AttrMicrophoneMuted, true, []any{false, true}},
-		{"TestReadWriteImageFlipHorizontal :900-913", csdef.AttrImageFlipHorizontal, false, []any{true, false}},
-		{"TestReadWriteImageFlipVertical :915-928", csdef.AttrImageFlipVertical, false, []any{true, false}},
-		{"TestReadWriteStatusLightEnabled :930-943", csdef.AttrStatusLightEnabled, true, []any{false, true}},
+		{"TestReadWriteHDRModeEnabled", csdef.AttrHdrModeEnabled, false, []any{true, false}},
+		{"TestReadWriteSoftRecordingPrivacyModeEnabled", csdef.AttrSoftRecordingPrivacyModeEnabled, true, []any{false, true}},
+		{"TestReadWriteSoftLivestreamPrivacyModeEnabled", csdef.AttrSoftLivestreamPrivacyModeEnabled, true, []any{false, true}},
+		{"TestReadWriteNightVision", csdef.AttrNightVision, csdef.TriStateAutoAuto, []any{csdef.TriStateAutoOn, csdef.TriStateAutoOff}},
+		{"TestReadWriteSpeakerMuted", csdef.AttrSpeakerMuted, true, []any{false, true}},
+		{"TestReadWriteMicrophoneMuted", csdef.AttrMicrophoneMuted, true, []any{false, true}},
+		{"TestReadWriteImageFlipHorizontal", csdef.AttrImageFlipHorizontal, false, []any{true, false}},
+		{"TestReadWriteImageFlipVertical", csdef.AttrImageFlipVertical, false, []any{true, false}},
+		{"TestReadWriteStatusLightEnabled", csdef.AttrStatusLightEnabled, true, []any{false, true}},
 		{
-			"TestReadWriteStatusLightBrightness :945-968", csdef.AttrStatusLightBrightness, csdef.ThreeLevelAutoMedium,
+			"TestReadWriteStatusLightBrightness", csdef.AttrStatusLightBrightness, csdef.ThreeLevelAutoMedium,
 			[]any{csdef.ThreeLevelAutoLow, csdef.ThreeLevelAutoHigh, csdef.ThreeLevelAutoAuto, csdef.ThreeLevelAutoMedium},
 		},
 	}
@@ -566,7 +571,7 @@ func TestChipAvStreamReadWrite(t *testing.T) {
 			}
 		})
 	}
-	t.Run("TestReadWriteViewport :706-745", func(t *testing.T) {
+	t.Run("TestReadWriteViewport", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		full := csdef.ViewportStruct{X2: 1920, Y2: 1080}
 		if vp := readStream[csdef.ViewportStruct](t, a, csdef.AttrViewport); vp != full {
@@ -589,8 +594,8 @@ func TestChipAvStreamReadWrite(t *testing.T) {
 		write, readBack   uint8
 		outOfRange        []uint8
 	}{
-		{"TestReadWriteSpeakerVolumeLevel :762-792", uint32(csdef.AttrSpeakerVolumeLevel), uint32(csdef.AttrSpeakerMinLevel), uint32(csdef.AttrSpeakerMaxLevel), 100, 100, []uint8{0, 255}},
-		{"TestReadWriteMicrophoneVolumeLevel :823-853", uint32(csdef.AttrMicrophoneVolumeLevel), uint32(csdef.AttrMicrophoneMinLevel), uint32(csdef.AttrMicrophoneMaxLevel), 50, 50, []uint8{0, 255}},
+		{"TestReadWriteSpeakerVolumeLevel", uint32(csdef.AttrSpeakerVolumeLevel), uint32(csdef.AttrSpeakerMinLevel), uint32(csdef.AttrSpeakerMaxLevel), 100, 100, []uint8{0, 255}},
+		{"TestReadWriteMicrophoneVolumeLevel", uint32(csdef.AttrMicrophoneVolumeLevel), uint32(csdef.AttrMicrophoneMinLevel), uint32(csdef.AttrMicrophoneMaxLevel), 50, 50, []uint8{0, 255}},
 	}
 	for _, l := range levels {
 		t.Run(l.name, func(t *testing.T) {
@@ -615,7 +620,7 @@ func TestChipAvStreamReadWrite(t *testing.T) {
 			wantCode(t, "restore", writeStream(a, datatype.AttributeID(l.level), uint8(1)), contract.StatusSuccess)
 		})
 	}
-	t.Run("TestReadWriteImageRotation :876-898", func(t *testing.T) {
+	t.Run("TestReadWriteImageRotation", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		if readStream[uint16](t, a, csdef.AttrImageRotation) != 0 {
 			t.Fatal("initial rotation")

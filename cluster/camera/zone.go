@@ -52,20 +52,20 @@ type ZonesConfig struct {
 	// (the model's constraint, zone-management.element.ts:58-59 at
 	// effbe2151); 0 starts at chip's 1 (ZoneManagementCluster.h:139).
 	Sensitivity uint8
-	// Zones and Triggers are the ones the host persisted, chip's
-	// LoadZones and LoadTriggers (:122-181). A zone ID used twice is
-	// refused (ErrZonesConfig).
+	// Zones and Triggers are the ones the host persisted, chip's LoadZones
+	// and LoadTriggers (ZoneManagementCluster.cpp:122-181). A zone ID used
+	// twice is refused (ErrZonesConfig).
 	Zones    []zmdef.ZoneInformationStruct
 	Triggers []zmdef.ZoneTriggerControlStruct
-	// LastZoneID is the ID the server assigned last, as the host
-	// persisted it with Zones: the server gives a new zone the ID after
-	// it, skipping IDs in use, so that the ID of a removed zone is not
-	// reused. nil asks the port ([LastZoneIDSource]) and, without an
-	// answer, continues after the highest ID in use; a value set here wins
-	// over the port's. The host learns each ID the server assigns through
-	// [zmdef.ZonePort]'s CreateTwoDCartesianZone and persists it there; matter.js
-	// keeps it as the server's nonvolatile lastZoneId
-	// (ZoneManagementServer.ts:253-260 at effbe2151).
+	// LastZoneID is the ID the server assigned last, as the host persisted it
+	// with Zones: a new zone gets the next one no zone has, which keeps a
+	// removed zone's ID from coming back under another zone. nil asks the
+	// port ([LastZoneIDSource]) and, without an answer, continues after the
+	// highest ID in use; a value set here wins over the port's. The host
+	// learns each ID the server assigns through [zmdef.ZonePort]'s
+	// CreateTwoDCartesianZone and persists it there; matter.js keeps it as
+	// the server's nonvolatile lastZoneId (ZoneManagementServer.ts:253-260 at
+	// effbe2151).
 	LastZoneID *uint16
 	// Port is the zone and trigger store; required.
 	Port zmdef.ZonePort
@@ -227,16 +227,17 @@ func repeatedZoneID(zones []zmdef.ZoneInformationStruct) (uint16, bool) {
 	return 0, false
 }
 
-// maxZoneID is the highest zone ID the server assigns; the next ID after
-// it is 0 (matter.js ZoneManagementServer.ts:24 at effbe2151, MAX_ZONE_ID).
+// maxZoneID is the last zone ID before the counter returns to 0 (matter.js
+// ZoneManagementServer.ts:24 at effbe2151, MAX_ZONE_ID).
 const maxZoneID = 0xfffe
 
-// nextZoneID is the ID of a new zone: the one after last, skipping IDs in
-// use, so that a new zone does not take the ID of a zone just removed;
-// without a last ID, the one after the highest ID in use, because
-// manufacturer zones count toward the same sequence; 0 after maxZoneID.
-// Mirrors matter.js ZoneManagementServer.ts:236-250 at effbe2151
-// (#nextZoneId). The caller holds the zone limit, so an ID is free.
+// nextZoneID is the ID of a new zone: counting on from last, the first no
+// zone has, so the ID of a zone just removed rests until the counter comes
+// round. Without a last ID it counts on from the largest one present, the
+// manufacturer's zones included, whose IDs are of the same sequence;
+// maxZoneID is followed by 0. Mirrors matter.js
+// ZoneManagementServer.ts:236-250 at effbe2151 (#nextZoneId). The caller
+// holds the zone limit, so an ID is free.
 func nextZoneID(zones []zmdef.ZoneInformationStruct, last *uint16) uint16 {
 	used := make(map[uint16]bool, len(zones))
 	id := -1
@@ -287,7 +288,7 @@ func (z *Zones) TriggerList() []zmdef.ZoneTriggerControlStruct {
 }
 
 // TriggerFor returns the trigger of a zone (chip GetTriggerForZone,
-// :203-214).
+// ZoneManagementCluster.cpp:203-214).
 func (z *Zones) TriggerFor(zoneID uint16) (zmdef.ZoneTriggerControlStruct, bool) {
 	z.mu.Lock()
 	defer z.mu.Unlock()
@@ -319,8 +320,8 @@ func (z *Zones) writeRule(_ context.Context, attrID datatype.AttributeID, value 
 	return nil
 }
 
-// zonesSink takes a written Sensitivity; an unchanged value is stored
-// without a report (chip :273, kWriteSuccessNoOp).
+// zonesSink takes a written Sensitivity; an unchanged value is no change to
+// report (chip ZoneManagementCluster.cpp:273, kWriteSuccessNoOp).
 type zonesSink struct{ z *Zones }
 
 // MatterWriteAttribute implements [specserver.Sink].
@@ -334,9 +335,10 @@ func (k zonesSink) MatterWriteAttribute(_ context.Context, attrID datatype.Attri
 	return nil
 }
 
-// SetSensitivity is chip's SetSensitivity (:216-233): the host's change,
-// 1 to SensitivityMax ([specserver.ErrInvalidValue] otherwise). ctx is
-// the host's, entered as [Zones.SetAttributes] enters it.
+// SetSensitivity is chip's SetSensitivity
+// (ZoneManagementCluster.cpp:216-233): the host's change, 1 to SensitivityMax
+// ([specserver.ErrInvalidValue] otherwise). ctx is the host's, entered as
+// [Zones.SetAttributes] enters it.
 func (z *Zones) SetSensitivity(ctx context.Context, v uint8) error {
 	return z.SetAttributes(ctx, specbase.Values{zmdef.AttrSensitivity: v})
 }
@@ -412,9 +414,10 @@ func (z *Zones) change(ctx context.Context, attrID datatype.AttributeID, edit fu
 	return nil
 }
 
-// validateTwoDZone is chip's ValidateTwoDCartesianZone (:454-469): a name
-// of at most 32 characters, a known use, 3 to 12 vertices and a colour of
-// 7 or 9 characters, each CONSTRAINT_ERROR otherwise.
+// validateTwoDZone is chip's ValidateTwoDCartesianZone
+// (ZoneManagementCluster.cpp:454-469): a name of at most 32 characters, a
+// known use, 3 to 12 vertices and a colour of 7 or 9 characters, each
+// CONSTRAINT_ERROR otherwise.
 func validateTwoDZone(zone zmdef.TwoDCartesianZoneStruct) error {
 	switch {
 	case len(zone.Name) > 32:
@@ -450,8 +453,8 @@ func (z *Zones) checkVertices(zone zmdef.TwoDCartesianZoneStruct, exclude *uint1
 	return nil
 }
 
-// zoneExists reports a zone other than exclude with the use and the same
-// vertices in the same order (matter.js ZoneManagementServer.ts:218-224,
+// zoneExists reports a zone other than exclude with the use and an equal
+// vertex list, order included (matter.js ZoneManagementServer.ts:218-224,
 // TwoDCartesianGeometry.ts:17-22 at effbe2151, verticesEqual).
 func (z *Zones) zoneExists(use zmdef.ZoneUseEnum, vertices []zmdef.TwoDCartesianVertexStruct, exclude *uint16) bool {
 	z.mu.Lock()
@@ -516,7 +519,7 @@ func (z *Zones) createTwoDCartesianZone(ctx context.Context, fields any) (any, e
 	z.mu.Unlock()
 	if users >= int(z.cfg.MaxUserDefinedZones) || all >= int(z.cfg.MaxZones) {
 		return nil, spec.Errorf(contract.StatusResourceExhausted,
-			"ZoneManagement: zone limit reached with %d of %d user-defined zones and %d of %d zones",
+			"ZoneManagement: no room for a zone: %d of %d user-defined, %d of %d in all",
 			users, z.cfg.MaxUserDefinedZones, all, z.cfg.MaxZones)
 	}
 	if err := z.checkVertices(req.Zone, nil); err != nil {
@@ -541,8 +544,8 @@ func (z *Zones) createTwoDCartesianZone(ctx context.Context, fields any) (any, e
 	return zmdef.CreateTwoDCartesianZoneResponse{ZoneId: id}, nil
 }
 
-// requireUserZone is the zone of id: NOT_FOUND for an unknown zone,
-// CONSTRAINT_ERROR for one that is not user-defined. Mirrors matter.js
+// requireUserZone looks the zone of id up: NOT_FOUND when there is none,
+// CONSTRAINT_ERROR when it is a manufacturer zone. Mirrors matter.js
 // ZoneManagementServer.ts:188-197 at effbe2151 (#requireUserZone).
 func (z *Zones) requireUserZone(id uint16) (zmdef.ZoneInformationStruct, error) {
 	z.mu.Lock()
@@ -715,17 +718,18 @@ func (z *Zones) removeTrigger(ctx context.Context, fields any) (any, error) {
 	return nil, nil
 }
 
-// ZoneTriggered emits the ZoneTriggered event the host reports for a
-// zone. Mirrors chip GenerateZoneTriggeredEvent (:785-811). ctx is the
-// host's: entered (internal/hostcall.Enter), the event's emitter sees it,
-// and the call is not abortable.
+// ZoneTriggered emits the ZoneTriggered event the host reports for a zone.
+// Mirrors chip GenerateZoneTriggeredEvent
+// (ZoneManagementCluster.cpp:785-811). ctx is the host's: entered
+// (internal/hostcall.Enter), the event's emitter sees it, and the call is not
+// abortable.
 func (z *Zones) ZoneTriggered(ctx context.Context, zoneID uint16, reason zmdef.ZoneEventTriggeredReasonEnum) error {
 	return z.srv.EmitEvent(hostcall.Enter(ctx), zmdef.EventZoneTriggered, zmdef.ZoneTriggeredEvent{Zone: zoneID, Reason: reason})
 }
 
 // ZoneStopped emits the ZoneStopped event the host reports for a zone.
-// Mirrors chip GenerateZoneStoppedEvent (:813-839). ctx is the host's,
-// entered as [Zones.ZoneTriggered] enters it.
+// Mirrors chip GenerateZoneStoppedEvent (ZoneManagementCluster.cpp:813-839).
+// ctx is the host's, entered as [Zones.ZoneTriggered] enters it.
 func (z *Zones) ZoneStopped(ctx context.Context, zoneID uint16, reason zmdef.ZoneEventStoppedReasonEnum) error {
 	return z.srv.EmitEvent(hostcall.Enter(ctx), zmdef.EventZoneStopped, zmdef.ZoneStoppedEvent{Zone: zoneID, Reason: reason})
 }

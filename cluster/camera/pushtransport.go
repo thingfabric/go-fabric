@@ -99,7 +99,7 @@ type PushTransportConfig struct {
 	// other server counts under. Required with TLSEndpoints.
 	TLSHolder string
 	// Connections are the transports the host persisted (chip's
-	// LoadCurrentConnections, :2067-2131).
+	// LoadCurrentConnections, PushAVStreamTransportLogic.cpp:2302-2364).
 	Connections []padef.TransportConfigurationStruct
 	// MaxPerFabric bounds a fabric's transports; 0 is chip's 4.
 	MaxPerFabric int
@@ -206,12 +206,12 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 	return p, nil
 }
 
-// RestoreAttributes implements [specserver.Restorer]: the values a store
-// kept across a restart — CurrentConnections taken as
-// [PushTransportConfig] takes Connections (chip's LoadCurrentConnections,
-// :2067-2131), the server's table with it; any other value set as the
-// host's ([specserver.SelfHeld.SetAttributes]). All or nothing.
-// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// RestoreAttributes implements [specserver.Restorer]: the values a store kept
+// across a restart — CurrentConnections taken as [PushTransportConfig] takes
+// Connections (chip's LoadCurrentConnections,
+// PushAVStreamTransportLogic.cpp:2302-2364), the server's table with it; any
+// other value set as the host's ([specserver.SelfHeld.SetAttributes]). All or
+// nothing. ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.
 func (p *PushTransport) RestoreAttributes(ctx context.Context, patch specserver.Patch) error {
 	ctx = hostcall.Enter(ctx)
@@ -326,8 +326,9 @@ type expiry struct {
 	ctx   context.Context //nolint:containedctx // the allocating call entered (hostcall.Enter): its host values, for the port call
 }
 
-// Close stops the expiry timers (chip's Shutdown, :105-112) as
-// [PushTransport.MatterClose] does.
+// Close stops the expiry timers (chip's Shutdown,
+// PushAVStreamTransportLogic.cpp:112-120) as [PushTransport.MatterClose]
+// does.
 func (p *PushTransport) Close() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -385,8 +386,8 @@ func commitError(err error) error {
 }
 
 // indexLocked returns the index of the fabric's connection of the id (chip's
-// FindStreamTransportConnectionWithinFabric, :416-430); the caller holds
-// mu.
+// FindStreamTransportConnectionWithinFabric,
+// PushAVStreamTransportLogic.cpp:416-429); the caller holds mu.
 func (p *PushTransport) indexLocked(id uint16, fabric datatype.FabricIndex, anyFabric bool) int {
 	return slices.IndexFunc(p.conns, func(c padef.TransportConfigurationStruct) bool {
 		return c.ConnectionId == id && (anyFabric || c.FabricIndex == fabric)
@@ -405,7 +406,7 @@ func pushf(status contract.Status, format string, args ...any) error {
 }
 
 // validateOptions is chip's ValidateIncomingTransportOptions
-// (:387-664).
+// (PushAVStreamTransportLogic.cpp:571-847).
 func (p *PushTransport) validateOptions(o padef.TransportOptionsStruct) error {
 	if uint8(o.StreamUsage) > usageLiveView {
 		return pushf(contract.StatusConstraintError, "StreamUsage %d", o.StreamUsage)
@@ -446,7 +447,8 @@ func (p *PushTransport) validateOptions(o padef.TransportOptionsStruct) error {
 }
 
 // validateTrigger is the trigger part of ValidateIncomingTransportOptions
-// (:463-596). The model has no AmbientContext trigger (chip's :533-539).
+// (PushAVStreamTransportLogic.cpp:647-780). The model has no AmbientContext
+// trigger (chip's :718-725).
 func (p *PushTransport) validateTrigger(t padef.TransportTriggerOptionsStruct) error {
 	perZone := p.HasFeature(padef.FeaturePerZoneSensitivity)
 	if t.TriggerType > maxTriggerType {
@@ -504,8 +506,8 @@ func (p *PushTransport) validateTrigger(t padef.TransportTriggerOptionsStruct) e
 	return nil
 }
 
-// validateContainer is the container part of
-// ValidateIncomingTransportOptions (:788-844).
+// validateContainer is the container part of ValidateIncomingTransportOptions
+// (PushAVStreamTransportLogic.cpp:788-844).
 func (p *PushTransport) validateContainer(c padef.ContainerOptionsStruct) error {
 	if c.ContainerType != padef.ContainerFormatCmaf {
 		return pushf(contract.StatusConstraintError, "ContainerType %d", c.ContainerType)
@@ -526,16 +528,16 @@ func (p *PushTransport) validateContainer(c padef.ContainerOptionsStruct) error 
 	return nil
 }
 
-// validateStreams is chip's ValidateStreamParameters (:849-1063): the
-// stream lists or the deprecated ids, never both and one at least; the
-// lists free of duplicate names and ids and naming allocated streams; a
-// null deprecated id selects the usage's stream (INVALID_IN_STATE without
-// one), an id must be allocated (InvalidStream). It returns the options to
-// store: the deprecated ids become one-stream lists named "video" and
-// "audio" (:822-872), and an empty list is stored absent
-// (push-av-stream-transport-storage.h:436-462, :501-511, :545-556 at
-// 6170af84: TransportOptionsStorage copies a list stream by stream and
-// clears one with no stream).
+// validateStreams is chip's ValidateStreamParameters
+// (PushAVStreamTransportLogic.cpp:849-1061): the stream lists or the
+// deprecated ids, never both and one at least; the lists free of duplicate
+// names and ids and naming allocated streams; a null deprecated id selects
+// the usage's stream (INVALID_IN_STATE without one), an id must be allocated
+// (InvalidStream). It returns the options to store: the deprecated ids become
+// one-stream lists named "video" and "audio", and an empty list is stored
+// absent (push-av-stream-transport-storage.h:436-462, :495-506, :539-550 at
+// 6170af84: TransportOptionsStorage copies a list stream by stream and clears
+// one with no stream).
 func (p *PushTransport) validateStreams(o padef.TransportOptionsStruct) (padef.TransportOptionsStruct, error) {
 	out := o
 	if out.VideoStreams != nil && len(*out.VideoStreams) == 0 {
@@ -548,7 +550,7 @@ func (p *PushTransport) validateStreams(o padef.TransportOptionsStruct) (padef.T
 	hasOld := o.VideoStreamId != nil || o.AudioStreamId != nil
 	switch {
 	case hasNew && hasOld:
-		return out, pushf(contract.StatusInvalidCommand, "the stream lists and the stream ids together")
+		return out, pushf(contract.StatusInvalidCommand, "a stream list beside a deprecated stream id")
 	case !hasNew && !hasOld:
 		return out, pushf(contract.StatusInvalidCommand, "no stream")
 	}
@@ -577,8 +579,9 @@ func (p *PushTransport) validateStreams(o padef.TransportOptionsStruct) (padef.T
 }
 
 // validateStreamLists is the list part of ValidateStreamParameters
-// (:686-782): no duplicate names or ids, the lists' streams allocated, an
-// audio name no video stream's, one stream at least.
+// (PushAVStreamTransportLogic.cpp:870-966): no duplicate names or ids, the
+// lists' streams allocated, an audio name no video stream's, one stream at
+// least.
 func (p *PushTransport) validateStreamLists(o padef.TransportOptionsStruct) error {
 	videoNames := map[string]bool{}
 	count := 0
@@ -591,7 +594,7 @@ func (p *PushTransport) validateStreamLists(o padef.TransportOptionsStruct) erro
 			return pushErr(padef.StatusCodeDuplicateStreamValues, "a duplicate video stream name or id")
 		}
 		for _, s := range *o.VideoStreams {
-			if !p.view.allocated(s.VideoStreamId, true) { // :902-907, SetVideoStream
+			if !p.view.allocated(s.VideoStreamId, true) { // PushAVStreamTransportLogic.cpp:902-907, SetVideoStream
 				return pushf(contract.StatusInvalidCommand, "video stream %d is not allocated", s.VideoStreamId)
 			}
 		}
@@ -609,7 +612,7 @@ func (p *PushTransport) validateStreamLists(o padef.TransportOptionsStruct) erro
 			if videoNames[s.AudioStreamName] {
 				return pushErr(padef.StatusCodeInvalidStream, "audio stream name %q is a video stream's", s.AudioStreamName)
 			}
-			if !p.view.allocated(s.AudioStreamId, false) { // :950-955, SetAudioStream
+			if !p.view.allocated(s.AudioStreamId, false) { // PushAVStreamTransportLogic.cpp:950-955, SetAudioStream
 				return pushf(contract.StatusInvalidCommand, "audio stream %d is not allocated", s.AudioStreamId)
 			}
 		}
@@ -659,10 +662,10 @@ func pushRequest[T any](fields any, name string) (T, error) {
 }
 
 // credentials is chip's TLS endpoint check of AllocatePushTransport
-// (:920-972): the accessing fabric's provisioned endpoint with a client
-// certificate, and — with the certificate server — its root and client
-// certificates; InvalidTLSEndpoint otherwise, and always without the
-// endpoint server (:966-972).
+// (LoadTLSEndpointCertificates, PushAVStreamTransportLogic.cpp:281-315): the
+// accessing fabric's provisioned endpoint with a client certificate, and —
+// with the certificate server — its root and client certificates;
+// InvalidTLSEndpoint otherwise, and always without the endpoint server.
 func (p *PushTransport) credentials(fabric datatype.FabricIndex, endpointID uint16) (padef.TLSCredentials, error) {
 	p.mu.Lock()
 	endpoints, certificates := p.tlsEP, p.tlsCerts
@@ -696,9 +699,9 @@ func (p *PushTransport) credentials(fabric datatype.FabricIndex, endpointID uint
 }
 
 // checkZones is the motion-zone part of AllocatePushTransport
-// (:1032-1098): no zone twice and one null zone at most
-// (ALREADY_EXISTS), the list within MaxZones (DYNAMIC_CONSTRAINT_ERROR),
-// each zone a zone of the camera (InvalidZone).
+// (PushAVStreamTransportLogic.cpp:1169-1235): no zone twice and one null zone
+// at most (ALREADY_EXISTS), the list within MaxZones
+// (DYNAMIC_CONSTRAINT_ERROR), each zone a zone of the camera (InvalidZone).
 func (p *PushTransport) checkZones(t padef.TransportTriggerOptionsStruct) error {
 	if t.TriggerType != padef.TransportTriggerTypeMotion || t.MotionZones == nil || t.MotionZones.Null {
 		return nil
@@ -723,7 +726,7 @@ func (p *PushTransport) checkZones(t padef.TransportTriggerOptionsStruct) error 
 	if p.cfg.Zones != nil {
 		known, maxZones = p.cfg.Zones.ZoneList(), int(p.cfg.Zones.MaxZones())
 	}
-	if len(zones) > maxZones { // :1074-1078, push-av-stream-manager.cpp:744-757
+	if len(zones) > maxZones { // push-av-stream-manager.cpp:744-757
 		return pushf(contract.StatusDynamicConstraintError, "%d motion zones", len(zones))
 	}
 	for _, z := range zones {
@@ -752,7 +755,7 @@ func (p *PushTransport) segmentDuration(o padef.TransportOptionsStruct) error {
 }
 
 // allocate carries out AllocatePushTransport. Mirrors chip
-// HandleAllocatePushTransport (:880-1228).
+// HandleAllocatePushTransport (PushAVStreamTransportLogic.cpp:1064-1381).
 func (p *PushTransport) allocate(ctx context.Context, fields any) (any, error) {
 	req, err := pushRequest[padef.AllocatePushTransportRequest](fields, "AllocatePushTransport")
 	if err != nil {
@@ -853,10 +856,11 @@ func (p *PushTransport) allocateAtPort(ctx context.Context, conn padef.Transport
 }
 
 // commitAllocation stores an allocated connection and arms its expiry
-// (:1198-1217). A connection CurrentConnections refuses is deallocated at
-// the port before the command answers FAILURE: the port allocated it, and
-// no controller could deallocate a connection the table does not hold
-// (R2-C2-err-1602). The port's error, if any, joins the FAILURE's message.
+// (PushAVStreamTransportLogic.cpp:1344-1370). A connection CurrentConnections
+// refuses is deallocated at the port before the command answers FAILURE: the
+// port allocated it, and no controller could deallocate a connection the
+// table does not hold (R2-C2-err-1602). The port's error, if any, joins the
+// FAILURE's message.
 func (p *PushTransport) commitAllocation(ctx context.Context, conn padef.TransportConfigurationStruct, expirySeconds *uint32) error {
 	if err := p.change(ctx, func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
 		return append(next, conn.Clone()), true
@@ -876,9 +880,9 @@ func nvalue(id uint16) *spec.Nullable[uint16] {
 	return &v
 }
 
-// generateID is chip's GenerateConnectionID (:431-446): the next id after
-// the last one handed out that no connection holds, from 1, wrapping
-// within 0..65534.
+// generateID is chip's GenerateConnectionID
+// (PushAVStreamTransportLogic.cpp:431-446): counting on from the last id it
+// gave out, the first no connection holds, from 1, wrapping within 0..65534.
 func (p *PushTransport) generateID() (uint16, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -893,11 +897,11 @@ func (p *PushTransport) generateID() (uint16, bool) {
 }
 
 // scheduleLocked arms the expiry of a connection. chip's
-// ScheduleTransportDeallocate (:541-569) takes ExpiryTime as the seconds
-// until the deallocation (:1369); the timer runs on the server's clock,
-// under ctx as a host call enters it (concept v15 A15): the arming call's
-// host values, none of its request's — the expiry decides nothing by the
-// subject, and the command's afterOp is no longer its to join.
+// ScheduleTransportDeallocate (PushAVStreamTransportLogic.cpp:541-569) takes
+// ExpiryTime as the seconds until the deallocation (:1369); the timer runs on
+// the server's clock, under ctx as a host call enters it (concept v15 A15):
+// the arming call's host values, none of its request's — the expiry decides
+// nothing by the subject, and the command's afterOp is no longer its to join.
 func (p *PushTransport) scheduleLocked(ctx context.Context, id uint16, after time.Duration) {
 	if e, ok := p.timers[id]; ok && e.timer != nil {
 		e.timer.Stop()
@@ -913,10 +917,11 @@ func (p *PushTransport) scheduleLocked(ctx context.Context, id uint16, after tim
 	e.timer = p.clock.AfterFunc(after, func() { p.expire(e.ctx, id, e) })
 }
 
-// expire is chip's PushAVStreamTransportDeallocateCallback (:446-476):
-// the port deallocates, and on success the connection leaves. An expiry
-// a quiesce, a removal or a later schedule replaced does nothing. ctx is
-// the one the expiry was armed under (expiry.ctx).
+// expire is chip's PushAVStreamTransportDeallocateCallback
+// (PushAVStreamTransportLogic.cpp:448-475): the port deallocates, and on
+// success the connection leaves. An expiry a quiesce, a removal or a later
+// schedule replaced does nothing. ctx is the one the expiry was armed under
+// (expiry.ctx).
 func (p *PushTransport) expire(ctx context.Context, id uint16, e *expiry) {
 	ctx, tell := holdOp(ctx)
 	defer tell() // after op's release: see holdOp
@@ -935,14 +940,15 @@ func (p *PushTransport) expire(ctx context.Context, id uint16, e *expiry) {
 }
 
 // remove drops a connection and its expiry under ctx; the caller holds op.
-// With release its TLS endpoint is counted down once the connection is
-// gone — not for a removed fabric, whose endpoints leave with it; a count
-// the TLS server cannot store stays too high, which keeps the endpoint
-// (RemoveStreamTransportConnection, :177-210 at 043d5633).
+// With release its TLS endpoint is counted down once the connection is gone —
+// not for a removed fabric, whose endpoints leave with it; a count the TLS
+// server cannot store stays too high, which keeps the endpoint
+// (RemoveStreamTransportConnection, PushAVStreamTransportLogic.cpp:177-211 at
+// 043d5633).
 func (p *PushTransport) remove(ctx context.Context, id uint16, release bool) error {
 	var removed *padef.TransportConfigurationStruct
 	p.mu.Lock()
-	if e, ok := p.timers[id]; ok { // RemoveTimerAppState, :188-202
+	if e, ok := p.timers[id]; ok { // RemoveTimerAppState
 		if e.timer != nil {
 			e.timer.Stop()
 		}
@@ -966,7 +972,7 @@ func (p *PushTransport) remove(ctx context.Context, id uint16, release bool) err
 }
 
 // deallocate carries out DeallocatePushTransport. Mirrors chip
-// HandleDeallocatePushTransport (:1383-1430).
+// HandleDeallocatePushTransport (PushAVStreamTransportLogic.cpp:1383-1428).
 func (p *PushTransport) deallocate(ctx context.Context, fields any) (any, error) {
 	req, err := pushRequest[padef.DeallocatePushTransportRequest](fields, "DeallocatePushTransport")
 	if err != nil {
@@ -1126,12 +1132,12 @@ func (p *PushTransport) setStatus(ctx context.Context, fields any) (any, error) 
 }
 
 // trigger carries out ManuallyTriggerTransport. Mirrors chip
-// HandleManuallyTriggerTransport (:1665-1767): the reason and the time
-// control, the fabric's connection, the privacy modes of its usage, not
-// busy, an active transport (InvalidTransportStatus), not continuous
-// (InvalidTriggerType), a Command trigger needs a time control
-// (DYNAMIC_CONSTRAINT_ERROR); without one the transport's motion time
-// control goes to the port.
+// HandleManuallyTriggerTransport (PushAVStreamTransportLogic.cpp:1665-1765):
+// the reason and the time control, the fabric's connection, the privacy modes
+// of its usage, not busy, an active transport (InvalidTransportStatus), not
+// continuous (InvalidTriggerType), a Command trigger needs a time control
+// (DYNAMIC_CONSTRAINT_ERROR); without one the transport's motion time control
+// goes to the port.
 func (p *PushTransport) trigger(ctx context.Context, fields any) (any, error) {
 	req, err := pushRequest[padef.ManuallyTriggerTransportRequest](fields, "ManuallyTriggerTransport")
 	if err != nil {
@@ -1183,8 +1189,8 @@ func (p *PushTransport) trigger(ctx context.Context, fields any) (any, error) {
 }
 
 // find carries out FindTransport. Mirrors chip HandleFindTransport
-// (:1768-1828): a null id answers the fabric's connections, NOT_FOUND
-// without any (:1783-1790, :1590-1594).
+// (PushAVStreamTransportLogic.cpp:1768-1827): a null id answers the fabric's
+// connections, NOT_FOUND without any (:1783-1790, :1815-1819).
 func (p *PushTransport) find(ctx context.Context, fields any) (any, error) {
 	req, err := pushRequest[padef.FindTransportRequest](fields, "FindTransport")
 	if err != nil {
@@ -1230,10 +1236,9 @@ func (p *PushTransport) TransportStarted(ctx context.Context, connectionID uint1
 }
 
 // TransportStopped implements [padef.Host]. Mirrors chip
-// NotifyTransportStopped and GeneratePushTransportEndEvent (:2247-2264,
-// :2156-2195 at 043d5633).
-// ctx is the host's, entered as [PushTransport.TransportStarted] enters
-// it.
+// NotifyTransportStopped and GeneratePushTransportEndEvent
+// (PushAVStreamTransportLogic.cpp:2247-2264, :2156-2195 at 043d5633). ctx is
+// the host's, entered as [PushTransport.TransportStarted] enters it.
 func (p *PushTransport) TransportStopped(ctx context.Context, connectionID uint16, cmafSessionNumber *uint64) error {
 	ctx = hostcall.Enter(ctx)
 	container, number, err := p.eventFields(ctx, connectionID, cmafSessionNumber)

@@ -137,13 +137,13 @@ func upsert(t *testing.T, r *camera.Requestor, sessions ...wrdef.WebRTCSessionSt
 	}
 }
 
-// peer is withPeerContext (:85-97): a CASE invoke of fabricIndex's node
-// peerNodeID.
+// peer is withPeerContext (WebRtcTransportRequestorServerTest.ts:85-97): a
+// CASE invoke of fabricIndex's node peerNodeID.
 func peer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) context.Context {
 	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex, NodeID: peerNodeID})
 }
 
-// The command cases of :371-401.
+// The command cases of WebRtcTransportRequestorServerTest.ts:371-401.
 type commandCase struct {
 	name   string
 	invoke func(ctx context.Context, r *camera.Requestor, id uint16) error
@@ -191,8 +191,8 @@ func end(r *camera.Requestor, fabric datatype.FabricIndex, nodeID datatype.NodeI
 	return err
 }
 
-// TestParityMatterJS_RequestorUpsertRemove is "upsertSession /
-// removeSession" (:133-347).
+// TestParityMatterJS_RequestorUpsertRemove is "upsertSession /removeSession"
+// (WebRtcTransportRequestorServerTest.ts:133-347).
 func TestParityMatterJS_RequestorUpsertRemove(t *testing.T) {
 	t.Run("inserts a new session by id", func(t *testing.T) {
 		r := newRequestor(t, nil)
@@ -292,7 +292,8 @@ func fabrics(sessions []wrdef.WebRTCSessionStruct) []uint8 {
 	return out
 }
 
-// The fixture of "command identity checks and events" (:349-369).
+// The fixture of "command identity checks and events"
+// (WebRtcTransportRequestorServerTest.ts:349-369).
 const (
 	fabric1   uint8  = 1
 	peerNode  uint64 = 42
@@ -308,7 +309,7 @@ func signallingRequestor(t *testing.T) (*camera.Requestor, *recorder) {
 }
 
 // TestParityMatterJS_RequestorCommands is "command identity checks and
-// events" (:349-710).
+// events" (WebRtcTransportRequestorServerTest.ts:349-710).
 func TestParityMatterJS_RequestorCommands(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one subtest per matter.js case
 	for _, c := range commandCases {
 		t.Run(c.name+" returns NOT_FOUND when session id is unknown", func(t *testing.T) {
@@ -371,7 +372,8 @@ func TestParityMatterJS_RequestorCommands(t *testing.T) { //nolint:gocognit,gocy
 		}
 	})
 
-	// "with a session of the same id from another peer node" (:548-606).
+	// "with a session of the same id from another peer node"
+	// (WebRtcTransportRequestorServerTest.ts:548-606).
 	const otherPeer uint64 = 43
 	withOtherPeer := func(t *testing.T) (*camera.Requestor, *recorder) {
 		t.Helper()
@@ -405,7 +407,7 @@ func TestParityMatterJS_RequestorCommands(t *testing.T) { //nolint:gocognit,gocy
 	})
 
 	// "with a session of the same id and peer node on another fabric"
-	// (:608-639).
+	// (WebRtcTransportRequestorServerTest.ts:608-639).
 	t.Run("end on one fabric keeps the session on the other fabric", func(t *testing.T) {
 		r, _ := signallingRequestor(t)
 		const otherFabric uint8 = 2
@@ -467,11 +469,11 @@ func TestParityMatterJS_RequestorCommands(t *testing.T) { //nolint:gocognit,gocy
 
 const deviceTypeCameraController = 0x0147
 
-// cameraPair commissions a device whose "camera-controller" endpoint
-// serves r (createTestNode, :62-83). The four signalling commands are
-// large messages (quality L, web-rtc-transport-requestor.element.ts:27-61), which
-// a controller sends over TCP only: the site runs on loopback sockets and
-// both sides speak TCP.
+// cameraPair commissions a device whose "camera-controller" endpoint serves r
+// (createTestNode, WebRtcTransportRequestorServerTest.ts:60-83). The four
+// signalling commands are large messages (quality L,
+// web-rtc-transport-requestor.element.ts:27-61), which a controller sends
+// over TCP only: the site runs on loopback sockets and both sides speak TCP.
 func cameraPair(t *testing.T, r *camera.Requestor) (*fabrictest.Site, *fabrictest.Pair, uint16) {
 	t.Helper()
 	return cameraPairOn(t, r, nil)
@@ -511,7 +513,8 @@ func wireCtx(t *testing.T) context.Context {
 	return ctx
 }
 
-// requestorEntries are the ACL entries of :1473-1480 on the device's fabric.
+// requestorEntries are the ACL entries of
+// WebRtcTransportRequestorServerTest.ts:1471-1480 on the device's fabric.
 func requestorEntries(t *testing.T, pair *fabrictest.Pair, ep datatype.EndpointNumber) int {
 	t.Helper()
 	ctx := wireCtx(t)
@@ -534,10 +537,12 @@ func requestorEntries(t *testing.T, pair *fabrictest.Pair, ep datatype.EndpointN
 	return n
 }
 
-// TestParityMatterJS_RequestorACLInstall is "ACL install" (:1448-1523): the
-// node installs the Operate entry when a fabric its host grants
-// (node.WebRTCRequestorConfig.GrantFabric) arrives, and once only. The repeated online event of :1505-1522 is a restart of the device,
-// which runs the installation again with the fabric present.
+// TestParityMatterJS_RequestorACLInstall is "ACL install"
+// (WebRtcTransportRequestorServerTest.ts:1448-1523): the node installs the
+// Operate entry when a fabric its host grants
+// (node.WebRTCRequestorConfig.GrantFabric) arrives, and once only. The
+// repeated online event of :1505-1522 is a restart of the device, which runs
+// the installation again with the fabric present.
 func TestParityMatterJS_RequestorACLInstall(t *testing.T) {
 	t.Run("ACL install adds one entry on first online", func(t *testing.T) {
 		_, pair, ep := cameraPair(t, newRequestor(t, nil))

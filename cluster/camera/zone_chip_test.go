@@ -28,7 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The fixture's limits (:42-45).
+// The fixture's limits (TestZoneManagementCluster.cpp:43-46).
 const (
 	zoneMaxUserDefined = 5
 	zoneMaxZones       = 8
@@ -37,10 +37,10 @@ const (
 
 var zoneTwoDMax = zmdef.TwoDCartesianVertexStruct{X: 640, Y: 480}
 
-// mockZones is chip's MockDelegate (:47-152): the calls counted, the
-// zone IDs the server assigned kept (chip's delegate assigned them, from
-// 1; the server does since pin lift b25ed960, decision 290), the
-// triggers kept.
+// mockZones is chip's MockDelegate (TestZoneManagementCluster.cpp:48-169):
+// the calls counted, the zone IDs the server assigned kept (chip's delegate
+// assigned them, from 1; the server does since pin lift b25ed960, decision
+// 290), the triggers kept.
 type mockZones struct {
 	mu                         sync.Mutex
 	ids                        []uint16
@@ -102,7 +102,8 @@ func (m *mockZones) RemoveTrigger(_ context.Context, id uint16) error {
 	return nil
 }
 
-// newChipZones is CreateCluster (:161-180) with the fixture's limits.
+// newChipZones is CreateCluster (TestZoneManagementCluster.cpp:177-196) with
+// the fixture's limits.
 func newChipZones(t *testing.T, features zmdef.Feature, edit ...func(*camera.ZonesConfig)) (*camera.Zones, *mockZones) {
 	t.Helper()
 	m := &mockZones{}
@@ -120,12 +121,13 @@ func newChipZones(t *testing.T, features zmdef.Feature, edit ...func(*camera.Zon
 	return z, m
 }
 
-// triangle is MakeTriangle (:187-192).
+// triangle is MakeTriangle (TestZoneManagementCluster.cpp:203-208).
 func triangle(offset uint16) []zmdef.TwoDCartesianVertexStruct {
 	return []zmdef.TwoDCartesianVertexStruct{{X: 10 + offset, Y: 20 + offset}, {X: 30 + offset, Y: 20 + offset}, {X: 20 + offset, Y: 40 + offset}}
 }
 
-// createZoneRequest is MakeCreateZoneRequest (:194-203).
+// createZoneRequest is MakeCreateZoneRequest
+// (TestZoneManagementCluster.cpp:210-219).
 func createZoneRequest(name string, vertices []zmdef.TwoDCartesianVertexStruct) zmdef.CreateTwoDCartesianZoneRequest {
 	return zmdef.CreateTwoDCartesianZoneRequest{Zone: zmdef.TwoDCartesianZoneStruct{Name: name, Use: zmdef.ZoneUseMotion, Vertices: vertices}}
 }

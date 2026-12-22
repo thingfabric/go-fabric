@@ -204,7 +204,8 @@ func NewAvSettings(cfg AvSettingsConfig) (*AvSettings, error) {
 	}
 	a.srv, a.Elements, a.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 
-	// The persisted position, or the defaults (:674-693).
+	// The persisted position, or the defaults (LoadPersistentAttributes,
+	// CameraAvSettingsUserLevelManagementLogic.cpp:674-693).
 	if cfg.MptzPosition != nil {
 		a.position = cfg.MptzPosition.Clone()
 	} else {
@@ -425,9 +426,9 @@ func (a *AvSettings) NextPresetID() uint8 {
 // 472-597): the streams that can move digitally, each with its viewport.
 
 // AddMoveCapableVideoStream adds an allocated stream with its default
-// viewport (:475-495).
-// A viewport the schema refuses adds nothing and is the error.
-// ctx is the host's, entered as [AvSettings.SetPosition] enters it.
+// viewport (CameraAvSettingsUserLevelManagementLogic.cpp:475-495). A viewport
+// the schema refuses adds nothing and is the error. ctx is the host's,
+// entered as [AvSettings.SetPosition] enters it.
 func (a *AvSettings) AddMoveCapableVideoStream(ctx context.Context, videoStreamID uint16, viewport avdef.ViewportStruct) error {
 	ctx = hostcall.Enter(ctx)
 	return a.change(ctx, contract.OriginHostSet, func() []datatype.AttributeID {
@@ -437,9 +438,10 @@ func (a *AvSettings) AddMoveCapableVideoStream(ctx context.Context, videoStreamI
 }
 
 // UpdateMoveCapableVideoStream sets a known stream's viewport; an unknown
-// stream changes nothing and is [ErrStreamNotFound] (:497-529), a viewport
-// the schema refuses the store's error.
-// ctx is the host's, entered as [AvSettings.SetPosition] enters it.
+// stream changes nothing and is [ErrStreamNotFound]
+// (CameraAvSettingsUserLevelManagementLogic.cpp:497-529), a viewport the
+// schema refuses the store's error. ctx is the host's, entered as
+// [AvSettings.SetPosition] enters it.
 func (a *AvSettings) UpdateMoveCapableVideoStream(ctx context.Context, videoStreamID uint16, viewport avdef.ViewportStruct) error {
 	ctx = hostcall.Enter(ctx)
 	found, err := a.updateStreamFound(ctx, contract.OriginHostSet, videoStreamID, viewport)
@@ -474,9 +476,9 @@ func (a *AvSettings) updateStreamFound(ctx context.Context, origin contract.Orig
 
 // UpdateMoveCapableVideoStreams sets every stream's viewport, after the
 // device's default viewport changed; without a stream nothing changes
-// (:531-562). A viewport the schema refuses changes nothing and is the
-// error.
-// ctx is the host's, entered as [AvSettings.SetPosition] enters it.
+// (CameraAvSettingsUserLevelManagementLogic.cpp:531-562). A viewport the
+// schema refuses changes nothing and is the error. ctx is the host's, entered
+// as [AvSettings.SetPosition] enters it.
 func (a *AvSettings) UpdateMoveCapableVideoStreams(ctx context.Context, viewport avdef.ViewportStruct) error {
 	ctx = hostcall.Enter(ctx)
 	return a.change(ctx, contract.OriginHostSet, func() []datatype.AttributeID {
@@ -491,8 +493,9 @@ func (a *AvSettings) UpdateMoveCapableVideoStreams(ctx context.Context, viewport
 }
 
 // RemoveMoveCapableVideoStream removes a deallocated stream; an unknown one
-// changes nothing and is [ErrStreamNotFound] (:564-586).
-// ctx is the host's, entered as [AvSettings.SetPosition] enters it.
+// changes nothing and is [ErrStreamNotFound]
+// (CameraAvSettingsUserLevelManagementLogic.cpp:564-586). ctx is the host's,
+// entered as [AvSettings.SetPosition] enters it.
 func (a *AvSettings) RemoveMoveCapableVideoStream(ctx context.Context, videoStreamID uint16) error {
 	ctx = hostcall.Enter(ctx)
 	found := true
@@ -511,7 +514,8 @@ func (a *AvSettings) RemoveMoveCapableVideoStream(ctx context.Context, videoStre
 	return err
 }
 
-// knownVideoStreamID reports a stream of DPTZStreams (:591-597).
+// knownVideoStreamID reports a stream of DPTZStreams
+// (CameraAvSettingsUserLevelManagementLogic.cpp:591-597).
 func (a *AvSettings) knownVideoStreamID(id uint16) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -538,10 +542,11 @@ func (a *AvSettings) updatePresetID() {
 
 // skipTakenPresetID moves the next preset id on when a preset the host
 // restored holds it. chip starts at 1 whatever its storage holds
-// (CameraAvSettingsUserLevelManagementLogic.h, `mCurrentPresetID = 1`),
-// so an MPTZSavePreset without an id after a restart with preset 1 stored
-// appends a second preset 1 (:1072, :1115-1120); here it takes the next
-// free id. The caller holds a.mu or owns a.
+// (CameraAvSettingsUserLevelManagementLogic.h, `mCurrentPresetID = 1`), so an
+// MPTZSavePreset without an id after a restart with preset 1 stored appends a
+// second preset 1 (CameraAvSettingsUserLevelManagementLogic.cpp:1072,
+// :1115-1120); here it takes the next free id. The caller holds a.mu or owns
+// a.
 func (a *AvSettings) skipTakenPresetID() {
 	if slices.ContainsFunc(a.mptzPresets, func(p avdef.MPTZPresetStruct) bool { return p.PresetId == a.currentPresetID }) {
 		a.updatePresetID()
@@ -570,8 +575,10 @@ func (a *AvSettings) PhysicalMovementComplete(ctx context.Context, err error) er
 	})
 }
 
-// startMovement records the target of a movement the port started and
-// sets MovementState Moving (:809-819).
+// startMovement records the target of a movement the port started and sets
+// MovementState Moving
+// (HandleMPTZSetPosition,
+// CameraAvSettingsUserLevelManagementLogic.cpp:810-817).
 func (a *AvSettings) startMovement(ctx context.Context, pan, tilt *int16, zoom *uint8) error {
 	return a.commandChange(ctx, func() []datatype.AttributeID {
 		a.targetPan, a.targetTilt, a.targetZoom = pan, tilt, zoom

@@ -25,8 +25,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
-// mockChime is MockChimeDelegate (:40-81): two sounds, a recorded play and
-// a configurable answer.
+// mockChime is MockChimeDelegate (TestChimeCluster.cpp:40-81): two sounds, a
+// recorded play and a configurable answer.
 type mockChime struct {
 	mu        sync.Mutex
 	sounds    []chimedef.ChimeSoundStruct
@@ -155,7 +155,7 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 			}
 		}
 	})
-	t.Run("TestReadClusterRevision", func(t *testing.T) { // :155-160; chip kRevision 2
+	t.Run("TestReadClusterRevision", func(t *testing.T) { // chip kRevision 2
 		if got := readChime[uint16](t, newChime(t, newMockChime()), 0xFFFD); got != 2 { // chimedef.Revision, chip kRevision (Chime/Metadata.h:20)
 			t.Fatalf("ClusterRevision %d", got)
 		}

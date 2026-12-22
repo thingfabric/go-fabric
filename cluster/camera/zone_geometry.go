@@ -8,15 +8,15 @@ import (
 )
 
 // The zone polygon rules, a port of matter.js
-// packages/node/src/behaviors/zone-management/TwoDCartesianGeometry.ts
-// at effbe2151: a zone is a simple polygon, so a repeated vertex, three
-// collinear vertices of a triangle, or two non-adjacent edges that share
-// a point make it self-intersecting. connectedhomeip's ZoneGeometry
-// (zone-geometry.h:59-198 at 043d5633) states the same rules.
+// packages/node/src/behaviors/zone-management/TwoDCartesianGeometry.ts at
+// effbe2151: a polygon intersects itself when a vertex occurs twice, when it
+// is a triangle without area, or when two of its edges meet that are not
+// neighbours. connectedhomeip's ZoneGeometry (zone-geometry.h:59-198 at
+// 043d5633) states the same rules.
 
-// orientation is the sign of the cross product of pq and pr: 1 or -1 for
-// the two sides of the line through p and q, 0 when r is on that line.
-// Mirrors matter.js TwoDCartesianGeometry.ts:63-69 at effbe2151.
+// orientation tells on which side of the line pq the point r lies: 1 or -1,
+// and 0 for a point of the line itself. Mirrors matter.js
+// TwoDCartesianGeometry.ts:63-69 at effbe2151.
 func orientation(p, q, r zmdef.TwoDCartesianVertexStruct) int {
 	v := (int64(q.X)-int64(p.X))*(int64(r.Y)-int64(p.Y)) - (int64(q.Y)-int64(p.Y))*(int64(r.X)-int64(p.X))
 	switch {
@@ -28,9 +28,9 @@ func orientation(p, q, r zmdef.TwoDCartesianVertexStruct) int {
 	return 0
 }
 
-// onSegment reports whether r, collinear with pq, lies within the
-// bounding box of pq and therefore on the segment. Mirrors matter.js
-// TwoDCartesianGeometry.ts:71-78 at effbe2151.
+// onSegment reports whether r, a point of the line pq, is one of the segment
+// too: it is when neither coordinate leaves the range the ends span. Mirrors
+// matter.js TwoDCartesianGeometry.ts:71-78 at effbe2151.
 func onSegment(p, q, r zmdef.TwoDCartesianVertexStruct) bool {
 	return r.X >= min(p.X, q.X) && r.X <= max(p.X, q.X) && r.Y >= min(p.Y, q.Y) && r.Y <= max(p.Y, q.Y)
 }
@@ -47,10 +47,10 @@ func segmentsIntersect(p1, q1, p2, q2 zmdef.TwoDCartesianVertexStruct) bool {
 		o3 == 0 && onSegment(p2, q2, p1) || o4 == 0 && onSegment(p2, q2, q1)
 }
 
-// ZoneSelfIntersecting reports whether the closed polygon of vertices is
-// not simple: a repeated vertex, a triangle of collinear vertices, or,
-// with more vertices, two non-adjacent edges that share a point — every
-// self-intersection includes such a pair. Mirrors matter.js
+// ZoneSelfIntersecting reports whether the closed polygon of vertices is not
+// simple: a vertex that occurs twice, a triangle without area, or, with more
+// vertices, two edges that meet without being neighbours, of which every
+// self-intersection has a pair. Mirrors matter.js
 // TwoDCartesianGeometry.ts:24-60 at effbe2151 (isSelfIntersecting).
 func ZoneSelfIntersecting(vertices []zmdef.TwoDCartesianVertexStruct) bool {
 	seen := make(map[zmdef.TwoDCartesianVertexStruct]bool, len(vertices))
@@ -65,7 +65,7 @@ func ZoneSelfIntersecting(vertices []zmdef.TwoDCartesianVertexStruct) bool {
 		return orientation(vertices[0], vertices[1], vertices[2]) == 0
 	}
 	for first := 0; first+1 < n; first++ {
-		// The edge that closes the loop is adjacent to the first edge.
+		// The last edge ends where the first one begins.
 		end := n
 		if first == 0 {
 			end = n - 1

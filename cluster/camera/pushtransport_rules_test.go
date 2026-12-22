@@ -237,7 +237,8 @@ func TestPushStreamRules(t *testing.T) {
 	if got := conn.TransportOptions; got.VideoStreamId.Value != 1 || (*got.VideoStreams)[0].VideoStreamName != "video" || (*got.AudioStreams)[0].AudioStreamId != 2 {
 		t.Fatalf("selected %+v", got)
 	}
-	// The lists' first ids become the deprecated ids (:1135-1155).
+	// The lists' first ids become the deprecated ids
+	// (PushAVStreamTransportLogic.cpp:1273-1294).
 	p2, _ := newPush(t)
 	conn = allocatePush(t, p2, withLists([]padef.VideoStreamStruct{{VideoStreamName: "main", VideoStreamId: 11}}, []padef.AudioStreamStruct{{AudioStreamName: "mic", AudioStreamId: 22}}))
 	if got := conn.TransportOptions; got.VideoStreamId.Value != 11 || got.AudioStreamId.Value != 22 {
@@ -253,7 +254,7 @@ func TestPushConnectionRules(t *testing.T) {
 	p, m := newPush(t)
 	conn := allocatePush(t, p, motionOptions())
 	id := conn.ConnectionId
-	if id != 1 { // GenerateConnectionID starts after 0 (:247-262)
+	if id != 1 { // GenerateConnectionID starts after 0
 		t.Fatalf("first connection id %d", id)
 	}
 	other := peer(2, 0x55)
@@ -378,7 +379,8 @@ func TestPushEventsAndExpiry(t *testing.T) {
 	if *begin.CmafSessionNumber != uint64(conn.ConnectionId)+2000 || *begin.ContainerType != padef.ContainerFormatCmaf || *end.CmafSessionNumber != uint64(conn.ConnectionId)+2000 {
 		t.Fatalf("events %+v %+v", begin, end)
 	}
-	// ExpiryTime is the seconds until the deallocation (chip :1216).
+	// ExpiryTime is the seconds until the deallocation (chip
+	// PushAVStreamTransportLogic.cpp:1369).
 	clk.Advance(29 * time.Second)
 	if len(p.Connections()) != 1 {
 		t.Fatal("expired early")

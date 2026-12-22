@@ -100,8 +100,9 @@ func (v streamView) video(id uint16) (csdef.VideoStreamStruct, bool) {
 	return csdef.VideoStreamStruct{}, false
 }
 
-// allocated reports whether a video (ValidateVideoStreamID, :228-244) or
-// audio stream (ValidateAudioStreamID, :246-262) of the id is allocated.
+// allocated reports whether a video (ValidateVideoStreamID,
+// camera-av-stream-manager.cpp:228-244) or audio stream
+// (ValidateAudioStreamID, :246-262) of the id is allocated.
 func (v streamView) allocated(id uint16, video bool) bool {
 	if video {
 		_, ok := v.video(id)

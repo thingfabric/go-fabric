@@ -36,7 +36,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// The fixtures of :37-95.
+// The fixtures of ZoneManagementServerTest.ts:37-95.
 var (
 	mjSquare   = []zmdef.TwoDCartesianVertexStruct{{X: 10, Y: 10}, {X: 20, Y: 10}, {X: 20, Y: 20}, {X: 10, Y: 20}}
 	mjCrossing = []zmdef.TwoDCartesianVertexStruct{mjSquare[0], mjSquare[2], mjSquare[1], mjSquare[3]}
@@ -47,12 +47,13 @@ var (
 	mjTrigger  = zmdef.ZoneTriggerControlStruct{ZoneId: 0, InitialDuration: 10, AugmentationDuration: 5, MaxDuration: 60, BlindDuration: 3}
 )
 
-// userZone is :99-106.
+// userZone is ZoneManagementServerTest.ts:99-106.
 func userZone(id uint16, zone zmdef.TwoDCartesianZoneStruct) zmdef.ZoneInformationStruct {
 	return zmdef.ZoneInformationStruct{ZoneId: id, ZoneType: zmdef.ZoneTypeTwoDcartZone, ZoneSource: zmdef.ZoneSourceUser, TwoDCartesianZone: &zone}
 }
 
-// shiftedZone is :108-113: the privacy zone moved right by offset.
+// shiftedZone is ZoneManagementServerTest.ts:108-113: the privacy zone moved
+// right by offset.
 func shiftedZone(offset uint16) zmdef.TwoDCartesianZoneStruct {
 	z := mjPrivacy
 	z.Vertices = make([]zmdef.TwoDCartesianVertexStruct, len(mjSquare))
@@ -62,7 +63,8 @@ func shiftedZone(offset uint16) zmdef.TwoDCartesianZoneStruct {
 	return z
 }
 
-// mjConfig is ATTRIBUTES (:87-95) on UserZoneServer's features (:35).
+// mjConfig is ATTRIBUTES (ZoneManagementServerTest.ts:87-95) on
+// UserZoneServer's features (:35).
 func mjConfig(port zmdef.ZonePort, edit ...func(*camera.ZonesConfig)) camera.ZonesConfig {
 	cfg := camera.ZonesConfig{
 		Features:            zmdef.FeatureTwoDimensionalCartesianZone | zmdef.FeatureUserDefined,
@@ -75,7 +77,7 @@ func mjConfig(port zmdef.ZonePort, edit ...func(*camera.ZonesConfig)) camera.Zon
 	return cfg
 }
 
-// createEndpoint is :115-117.
+// createEndpoint is ZoneManagementServerTest.ts:115-117.
 func createEndpoint(t *testing.T, edit ...func(*camera.ZonesConfig)) (*camera.Zones, *mockZones) {
 	t.Helper()
 	m := &mockZones{}
@@ -86,7 +88,8 @@ func createEndpoint(t *testing.T, edit ...func(*camera.ZonesConfig)) (*camera.Zo
 	return z, m
 }
 
-// mjCreate is create (:127-129): the new zone's ID and the status.
+// mjCreate is create (ZoneManagementServerTest.ts:127-129): the new zone's ID
+// and the status.
 func mjCreate(z *camera.Zones, zone zmdef.TwoDCartesianZoneStruct) (uint16, contract.Status) {
 	resp, st := invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, zmdef.CreateTwoDCartesianZoneRequest{Zone: zone})
 	r, _ := resp.(zmdef.CreateTwoDCartesianZoneResponse)
@@ -510,7 +513,8 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 			wantCode(t, "trigger", mjSetTrigger(z, tr), contract.StatusInvalidCommand)
 		})
 		t.Run("with the PerZoneSensitivity feature", func(t *testing.T) {
-			// createPerZoneEndpoint (:694-697): no Sensitivity, one motion zone.
+			// createPerZoneEndpoint (ZoneManagementServerTest.ts:694-697): no
+			// Sensitivity, one motion zone.
 			createPerZone := func(t *testing.T) *camera.Zones {
 				t.Helper()
 				z, _ := createEndpoint(t, func(c *camera.ZonesConfig) {
@@ -568,8 +572,9 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 const deviceTypeCamera = 0x0142
 
 // TestParityMatterJS_ZoneManagementServerTestInteraction is "through the
-// interaction layer" (:751-778): the commands over the wire on a node
-// whose endpoint serves UserZoneServer with one motion zone 0 (:166-196).
+// interaction layer" (ZoneManagementServerTest.ts:751-778): the commands over
+// the wire on a node whose endpoint serves UserZoneServer with one motion
+// zone 0 (:166-196).
 func TestParityMatterJS_ZoneManagementServerTestInteraction(t *testing.T) {
 	z, _ := createEndpoint(t, func(c *camera.ZonesConfig) { c.Zones = []zmdef.ZoneInformationStruct{userZone(0, mjMotion)} })
 	site := fabrictest.NewSite(t, fabrictest.Options{Loopback: true})
@@ -619,12 +624,11 @@ func TestParityMatterJS_ZoneManagementServerTestInteraction(t *testing.T) {
 	})
 }
 
-// TestZonesLastZoneIDNilContinuesAfterTheHighest is the host that kept
-// the zones but not LastZoneID (ZonesConfig.LastZoneID nil): the server
-// continues after the highest ID in use, as matter.js before its first
-// assignment (ZoneManagementServer.ts:245 at effbe2151) — so the ID of a
-// removed highest zone comes back, which LastZoneID set prevents
-// ("does not reuse the ID of a removed zone after a restart").
+// TestZonesLastZoneIDNilContinuesAfterTheHighest is the host that kept the
+// zones but not LastZoneID (ZonesConfig.LastZoneID nil): the server continues
+// after the highest ID in use, as matter.js before its first assignment
+// (ZoneManagementServer.ts:245 at effbe2151) — so the ID of a removed highest
+// zone comes back, which LastZoneID set prevents.
 func TestZonesLastZoneIDNilContinuesAfterTheHighest(t *testing.T) {
 	z, _ := createEndpoint(t)
 	for offset := range uint16(3) {
@@ -665,11 +669,10 @@ type keepingZones struct {
 func (k keepingZones) LastZoneID() (uint16, bool) { return k.last, k.known }
 
 // TestZonesLastZoneIDFromThePort: a server whose ZonesConfig carries no
-// LastZoneID takes the port's (owner decision O-7) and continues after
-// it, as matter.js after a restart ("does not reuse the ID of a removed
-// zone after a restart", ZoneManagementServerTest.ts:272-292 at
-// effbe2151); an explicit LastZoneID wins over the port's; a port that
-// knows none continues after the highest ID in use.
+// LastZoneID takes the port's (owner decision O-7) and continues after it, as
+// matter.js after a restart (ZoneManagementServerTest.ts:272-292 at
+// effbe2151); an explicit LastZoneID wins over the port's; a port that knows
+// none continues after the highest ID in use.
 func TestZonesLastZoneIDFromThePort(t *testing.T) {
 	zones := []zmdef.ZoneInformationStruct{userZone(0, shiftedZone(0)), userZone(1, shiftedZone(1))}
 	build := func(t *testing.T, port zmdef.ZonePort, last *uint16) *camera.Zones {

@@ -148,9 +148,11 @@ func TestSolicitOfferSession(t *testing.T) {
 	resp, err := p.MatterInvoke(ctx, wpdef.CmdSolicitOffer, solicit(wpdef.StreamUsageLiveView))
 	wantCode(t, "solicit", statusOf(err), contract.StatusSuccess)
 	r := resp.(wpdef.SolicitOfferResponse)
-	// The first id is 0 (:435-440); the null VideoStreamID auto-selects
-	// the LiveView stream (camera-av-stream-manager.cpp:88-103) and the
-	// response carries it (:890-894).
+	// The first id is 0 (GenerateSessionId,
+	// WebRTCTransportProviderCluster.cpp:435-462); the null VideoStreamID
+	// auto-selects the LiveView stream (camera-av-stream-manager.cpp:88-103)
+	// and the response carries it
+	// (WebRTCTransportProviderCluster.cpp:889-893).
 	if r.WebRtcSessionId != 0 || !r.DeferredOffer || r.VideoStreamId == nil || r.VideoStreamId.Value != 1 || r.AudioStreamId != nil {
 		t.Fatalf("response %+v", r)
 	}
@@ -219,7 +221,8 @@ func TestProvideOfferRules(t *testing.T) {
 		t.Fatalf("offer %+v", a)
 	}
 	// A re-offer keeps the id and takes the deprecated id as named
-	// (:990-1012); it skips the privacy and stream checks.
+	// (WebRTCTransportProviderCluster.cpp:990-1012); it skips the privacy and
+	// stream checks.
 	_, err = p.MatterInvoke(ctx, wpdef.CmdProvideOffer, newOffer(func(r *wpdef.ProvideOfferRequest) {
 		r.WebRtcSessionId, r.StreamUsage, r.OriginatingEndpointId, r.VideoStreamId = spec.ValueOf(id), nil, nil, nv(2)
 	}))
@@ -249,7 +252,8 @@ func TestProvideOfferRules(t *testing.T) {
 	if a := m.offers[3]; a.VideoStreams == nil || !slices.Equal(*a.VideoStreams, []uint16{1}) || a.AudioStreams == nil || !slices.Equal(*a.AudioStreams, []uint16{3}) {
 		t.Fatalf("re-offer of audio %+v, want the session's video too", a)
 	}
-	// Another peer's re-offer of the session is NOT_FOUND (:414-433).
+	// Another peer's re-offer of the session is NOT_FOUND
+	// (WebRTCTransportProviderCluster.cpp:414-433).
 	_, err = p.MatterInvoke(peer(1, 0x66), wpdef.CmdProvideOffer, newOffer(func(r *wpdef.ProvideOfferRequest) { r.WebRtcSessionId = spec.ValueOf(id) }))
 	wantCode(t, "other peer", statusOf(err), contract.StatusNotFound)
 	if len(p.Sessions()) != 1 {
@@ -276,7 +280,7 @@ func TestSignallingRules(t *testing.T) {
 	}
 	cand := wpdef.ICECandidateStruct{Candidate: "c", SdpMid: spec.ValueOf(""), SdpmLineIndex: spec.NullOf[uint16]()}
 	_, err = p.MatterInvoke(ctx, wpdef.CmdProvideIceCandidates, wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: 99, IceCandidates: []wpdef.ICECandidateStruct{cand}})
-	wantCode(t, "empty SDPMid", statusOf(err), contract.StatusConstraintError) // :1263 before :1280
+	wantCode(t, "empty SDPMid", statusOf(err), contract.StatusConstraintError) // the candidates are checked before the session
 	cand.SdpMid = spec.NullOf[string]()
 	_, err = p.MatterInvoke(ctx, wpdef.CmdProvideIceCandidates, wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: 99, IceCandidates: []wpdef.ICECandidateStruct{cand}})
 	wantCode(t, "ICE unknown session", statusOf(err), contract.StatusNotFound)
