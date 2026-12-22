@@ -252,43 +252,23 @@ func enumUndefined(e *spec.Enum, v uint64) bool {
 }
 
 // checkBitConformance refuses a value that sets a bit, or any bit of a
-// multi-bit member, whose conformance the instance's features disallow:
-// each member's conformance compiled with no record around it, judged
-// only where it refuses outright — a nonconformant or disallowed node, or
-// a value that is undefined. A conformance naming something only a record
-// decides (an attribute, an unknown name) or one the compiler cannot
-// decide leaves the bit unjudged, and a clear bit is never judged: a bit's
-// conformance says whether it may be set, never that it must be. The
-// refusal is CONSTRAINT_ERROR ([ErrConformance]), matter.js's
-// ConformanceError. Mirrors matter.js
-// packages/node/src/behavior/state/validation/ValueValidator.ts:199-304
-// (createBitmapValidator, the per-member conformance from
-// astToFunction(field, supervisor, { refusalOnly: true })) and
-// conformance-compiler.ts:73-184 (refusalOnly) at effbe2151.
+// multi-bit member, whose conformance the instance's features leave no room
+// for. A bit has no record around it, so a conformance naming something only
+// a record decides (an attribute, an unknown name) leaves it unjudged, as
+// one nobody can read does; a clear bit is never judged: a bit's conformance
+// says whether it may be set, never that it must be. The refusal is
+// CONSTRAINT_ERROR ([ErrConformance]).
+//
+// Mirrors matter.js packages/node/src/behavior/state/validation/
+// ValueValidator.ts:199-304 (createBitmapValidator) at effbe2151.
 func (i *Elements) checkBitConformance(name string, b *spec.Bitmap, n uint64) error {
-	c := &confCompiler{inst: i}
 	for mi := range b.Members {
 		m := &b.Members[mi]
-		if n&m.Mask() == 0 || m.Conformance.Op == "" {
+		if n&m.Mask() == 0 {
 			continue
 		}
-		c.unreadable = false
-		node := c.compile(m.Conformance)
-		if c.unreadable {
-			// A conformance the compiler cannot read is one matter.js
-			// cannot enforce; it leaves the bit unjudged rather than
-			// refuse to supervise the cluster (state/validation/ValueValidator.ts:235-243).
-			continue
-		}
-		refused := false
-		switch node.code {
-		case codeNonconformant, codeDisallowed:
-			refused = true
-		case codeValue:
-			refused = !node.value.defined
-		default:
-		}
-		if refused {
+		j := conformanceJudge{elements: i}
+		if j.read(m.Conformance).refuses() && !j.malformed {
 			return spec.Errorf(contract.StatusConstraintError, "%s: %s.%s: conformance %q: Matter does not allow you to set this value: %w",
 				i.def.Name, name, m.Name, m.Conformance.Text, ErrConformance)
 		}

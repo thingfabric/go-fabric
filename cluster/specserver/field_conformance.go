@@ -41,117 +41,329 @@ var (
 	ErrUnknownEnumValue = errors.New("specserver: enum value not defined")
 )
 
-// The node codes of matter.js's conformance compiler
-// (packages/node/src/behavior/state/validation/conformance-util.ts:21-39
-// at effbe2151).
-type confCode uint8
+// conformanceVerdict is what a conformance expression says of an element
+// beside one record.
+type conformanceVerdict uint8
 
 const (
-	codeNonconformant confCode = iota
-	codeConformant
-	codeOptional
-	codeDisallowed
-	codeValue
-	codeEvaluate
+	// verdictRefused: a condition that does not hold; the next term of an
+	// otherwise list may still decide.
+	verdictRefused conformanceVerdict = iota
+	// verdictRequired: a condition that holds.
+	verdictRequired
+	verdictOptional
+	// verdictDisallowed ends an otherwise list, unlike verdictRefused.
+	verdictDisallowed
+	// verdictValue: a name or a literal, which holds when it has a value.
+	verdictValue
+	// verdictOpen: a name only a record answers, and there is none.
+	verdictOpen
 )
 
-// confValue is a value a conformance expression reads: undefined (absent)
-// when !defined, the null when defined and v is nil.
+// judgement is a verdict and the value of a verdictValue.
+type judgement struct {
+	verdict conformanceVerdict
+	value   confValue
+}
+
+// condition is the judgement of a condition that holds or not.
+func condition(holds bool) judgement {
+	if holds {
+		return judgement{verdict: verdictRequired}
+	}
+	return judgement{verdict: verdictRefused}
+}
+
+// settled reads a value as a condition: one that is there holds, the null
+// included.
+func (j judgement) settled() judgement {
+	if j.verdict == verdictValue {
+		return condition(j.value.defined)
+	}
+	return j
+}
+
+// holds reports whether a settled judgement is true as an operand.
+func (j judgement) holds() bool {
+	return j.verdict == verdictRequired || j.verdict == verdictOptional
+}
+
+// refuses reports whether the judgement leaves no room for the element.
+func (j judgement) refuses() bool {
+	v := j.settled().verdict
+	return v == verdictRefused || v == verdictDisallowed
+}
+
+// confValue is a value a conformance expression reads: absent when
+// !defined, the null when defined and v is nil.
 type confValue struct {
 	v       any
 	defined bool
 }
 
-// confNode is matter.js's DynamicNode: a static node, or an Evaluate node
-// whose eval yields a static one for a record.
-type confNode struct {
-	code  confCode
-	value confValue
-	eval  func(own confValue, loc *confLocation) confNode
-}
-
-var (
-	conformantNode    = confNode{code: codeConformant}
-	nonconformantNode = confNode{code: codeNonconformant}
-)
-
-func (n confNode) static() bool { return n.code != codeEvaluate }
-
-// evaluateNode is conformance-util.ts:62-67.
-func evaluateNode(n confNode, own confValue, loc *confLocation) confNode {
-	if n.code == codeEvaluate {
-		return n.eval(own, loc)
-	}
-	return n
-}
-
-// asConformance is conformance-util.ts:76-84: a value node is conformant
-// when the value is defined.
-func asConformance(n confNode) confNode {
-	if n.code == codeValue {
-		if n.value.defined {
-			return conformantNode
-		}
-		return nonconformantNode
-	}
-	return n
-}
-
-// asBoolean is conformance-util.ts:90-103.
-func asBoolean(n confNode) bool {
-	switch asConformance(n).code {
-	case codeConformant, codeOptional:
-		return true
-	default:
-		return false
-	}
-}
-
-// asNonvalue is conformance-compiler.ts:751-760.
-func asNonvalue(n confNode) confNode {
-	if n.code == codeValue {
-		if asBoolean(n) {
-			return conformantNode
-		}
-		return nonconformantNode
-	}
-	return n
-}
-
-// arg, lhsOf and rhsOf are the operands of a conformance node; a missing
-// one is empty.
-func arg(c schema.Conformance) schema.Conformance {
-	if len(c.Args) == 0 {
-		return schema.Conformance{Op: schema.ConfEmpty}
-	}
-	return c.Args[0]
-}
-
-func lhsOf(c schema.Conformance) schema.Conformance { return arg(c) }
-
-func rhsOf(c schema.Conformance) schema.Conformance {
-	if len(c.Args) < 2 {
-		return schema.Conformance{Op: schema.ConfEmpty}
-	}
-	return c.Args[1]
-}
-
-// confChoice counts the fields of one choice group a struct holds
-// (ValidationLocation.Choice).
-type confChoice struct {
+// choiceGroup counts the fields of one choice group a record holds.
+type choiceGroup struct {
 	count, target  int
 	orMore, orLess bool
 }
 
-// confLocation is what a struct's validation hands each field's
-// validator: the struct the field sits in (siblings), the choice counts,
-// and the resolvers of a name the struct does not hold
-// (packages/node/src/behavior/state/validation/ValueValidator.ts:411-418 sublocation).
-type confLocation struct {
-	siblings reflect.Value
-	fields   *spec.Struct
-	choices  map[string]*confChoice
-	scope    nameScope
+// confRecord is the struct value the names of a conformance resolve in: its
+// definition, its Go value, the choice groups counted so far and the scope
+// of the names it does not have.
+type confRecord struct {
+	fields  *spec.Struct
+	value   reflect.Value
+	choices map[string]*choiceGroup
+	scope   nameScope
+}
+
+// conformanceJudge reads conformance expressions of one element. It walks
+// the expression each time: a name is looked up where it stands, and nothing
+// is prepared or kept between two values.
+//
+// The outcomes mirror matter.js packages/node/src/behavior/state/validation/
+// conformance-compiler.ts:86-756 and conformance-util.ts at effbe2151, which
+// compiles an expression once per schema: conditions on features and the
+// revision are decided by the definition, every other name by the record.
+type conformanceJudge struct {
+	elements *Elements
+	// record is nil for an element judged on its features alone, the bit of
+	// a bitmap: a name that needs a record is then verdictOpen.
+	record *confRecord
+	// own is the element's own value, counted into its choice group.
+	own confValue
+	// members is the enum whose members a name may be, set while a
+	// comparison with a sibling of that type is read.
+	members *spec.Enum
+	// malformed is set by a comparison with an operand that has no value
+	// ("LT > 4"). matter.js refuses to compile one (conformance-util.ts:183-196);
+	// a field reads it as a condition that does not hold, a bit stays
+	// unjudged ([Elements.checkBitConformance]).
+	malformed bool
+}
+
+func (j *conformanceJudge) read(c schema.Conformance) judgement {
+	switch c.Op {
+	case schema.ConfMandatory:
+		return judgement{verdict: verdictRequired}
+	case schema.ConfDisallowed, schema.ConfObsolete:
+		return judgement{verdict: verdictDisallowed}
+	case schema.ConfRevision:
+		return condition(max(int(j.elements.def.Revision), 1) >= c.Rev)
+	case schema.ConfValue:
+		return judgement{verdict: verdictValue, value: literalOf(c.Value)}
+	case schema.ConfName:
+		return j.name(c.Name)
+	case schema.ConfDot:
+		return j.member(operand(c, 0), operand(c, 1))
+	case schema.ConfOptionalIf:
+		if v := j.read(operand(c, 0)).settled(); v.verdict != verdictRequired {
+			return v
+		}
+		return judgement{verdict: verdictOptional}
+	case schema.ConfNot:
+		v := j.read(operand(c, 0)).settled()
+		if v.verdict == verdictOpen {
+			return v
+		}
+		return condition(!v.holds())
+	case schema.ConfAnd, schema.ConfOr, schema.ConfXor:
+		return j.logic(c)
+	case schema.ConfEq, schema.ConfNe, schema.ConfGt, schema.ConfLt, schema.ConfGte, schema.ConfLte:
+		return j.comparison(c)
+	case schema.ConfChoice:
+		return j.choice(c)
+	case schema.ConfOtherwise:
+		return j.otherwise(c.Args)
+	default:
+		// "O", "P", "D", described in prose, nothing stated: no demand.
+		return judgement{verdict: verdictOptional}
+	}
+}
+
+// operand is operand n of c, an empty expression when c has none.
+func operand(c schema.Conformance, n int) schema.Conformance {
+	if n >= len(c.Args) {
+		return schema.Conformance{Op: schema.ConfEmpty}
+	}
+	return c.Args[n]
+}
+
+// name reads a feature, a command or event of the cluster — whether it is
+// served is not the record's to say, so it holds — or else a value.
+func (j *conformanceJudge) name(name string) judgement {
+	def := j.elements.def
+	for n := range def.Features {
+		if f := &def.Features[n]; f.Name == name {
+			return condition(j.elements.features&f.Mask() != 0)
+		}
+	}
+	if slices.ContainsFunc(def.Commands, func(c spec.Command) bool { return c.Name == name }) || //nolint:gocritic // a definition's few commands
+		slices.ContainsFunc(def.Events, func(e spec.Event) bool { return e.Name == name }) { //nolint:gocritic // a definition's few events
+		return judgement{verdict: verdictRequired}
+	}
+	return j.valueOf(name)
+}
+
+// valueOf reads the value a name has: an enum member where one may stand,
+// a field of the record, an attribute of the cluster, or what the scope
+// resolves beyond them.
+func (j *conformanceJudge) valueOf(name string) judgement {
+	value := func(v any, defined bool) judgement {
+		return judgement{verdict: verdictValue, value: confValue{v: v, defined: defined}}
+	}
+	if j.members != nil {
+		// matter.js finds the member by its camelized name
+		// (conformance-compiler.ts:690, packages/model/src/models/ValueModel.ts:233-238
+		// at effbe2151): "TwoDCARTZone" is the member "TwoDcartZone".
+		for n := range j.members.Values {
+			if m := &j.members.Values[n]; sameName(m.Name, name) {
+				return value(m.Value, true)
+			}
+		}
+	}
+	if j.record == nil {
+		return judgement{verdict: verdictOpen}
+	}
+	if f := j.sibling(name); f != nil {
+		return judgement{verdict: verdictValue, value: fieldValueOf(fieldOfStruct(j.record.value, f.Name))}
+	}
+	scope := &j.record.scope
+	for n := range j.elements.def.Attributes {
+		if a := &j.elements.def.Attributes[n]; sameName(a.Name, name) {
+			if scope.peers == nil {
+				return value(nil, false)
+			}
+			return value(scope.peers(a.ID))
+		}
+	}
+	if scope.outer == nil {
+		return value(nil, false)
+	}
+	return value(scope.outer(name))
+}
+
+// sibling is the field of the record's definition a name names, nil for
+// none.
+func (j *conformanceJudge) sibling(name string) *spec.Field {
+	if j.record == nil {
+		return nil
+	}
+	for n := range j.record.fields.Fields {
+		if f := &j.record.fields.Fields[n]; sameName(f.Name, name) {
+			return f
+		}
+	}
+	return nil
+}
+
+// member reads the member rhs names of the value lhs has; no value when
+// either side is something else. A name that is also a command's
+// ("TestRequest.Enable") is its value here.
+func (j *conformanceJudge) member(lhs, rhs schema.Conformance) judgement {
+	none := judgement{verdict: verdictValue}
+	if rhs.Op != schema.ConfName {
+		return none
+	}
+	of := j.read(lhs)
+	if of.verdict == verdictRequired && lhs.Op == schema.ConfName {
+		of = j.valueOf(lhs.Name)
+	}
+	switch {
+	case of.verdict == verdictOpen:
+		return of
+	case of.verdict != verdictValue || !of.value.defined || of.value.v == nil:
+		return none
+	}
+	return judgement{verdict: verdictValue, value: fieldValueOf(fieldOfStruct(reflect.ValueOf(of.value.v), rhs.Name))}
+}
+
+// logic reads "&", "|" and "^". One side may decide while the other is
+// open.
+func (j *conformanceJudge) logic(c schema.Conformance) judgement {
+	l, r := j.read(operand(c, 0)).settled(), j.read(operand(c, 1)).settled()
+	open := l.verdict == verdictOpen || r.verdict == verdictOpen
+	fails := func(v judgement) bool { return v.verdict != verdictOpen && !v.holds() }
+	switch {
+	case c.Op == schema.ConfAnd && (fails(l) || fails(r)):
+		return condition(false)
+	case c.Op == schema.ConfOr && (l.holds() || r.holds()):
+		return condition(true)
+	case open:
+		return judgement{verdict: verdictOpen}
+	case c.Op == schema.ConfXor:
+		return condition(l.holds() != r.holds())
+	}
+	return condition(c.Op == schema.ConfAnd)
+}
+
+// comparison reads "==", "!=" and the orders: it holds when both sides have
+// a value other than null and the operator does. Beside a sibling enum a
+// name may be one of its members ("Status == InvalidInMode").
+func (j *conformanceJudge) comparison(c schema.Conformance) judgement {
+	lhs, rhs := operand(c, 0), operand(c, 1)
+	defer func(m *spec.Enum) { j.members = m }(j.members)
+	if lhs.Op == schema.ConfName {
+		if f := j.sibling(lhs.Name); f != nil && f.Type.Kind == spec.KindEnum && f.Type.Enum != nil {
+			j.members = f.Type.Enum
+		}
+	}
+	l, r := j.read(lhs), j.read(rhs)
+	switch {
+	case l.verdict == verdictOpen || r.verdict == verdictOpen:
+		return judgement{verdict: verdictOpen}
+	case l.verdict != verdictValue || r.verdict != verdictValue:
+		j.malformed = true
+		return condition(false)
+	}
+	return condition(l.value.v != nil && r.value.v != nil && compareValues(c.Op, l.value.v, r.value.v))
+}
+
+// choice reads the member of a choice group ("O.a+") and counts the
+// element into the group unless its condition leaves it no room: a field
+// that cannot be there does not count, nor call the group into being.
+func (j *conformanceJudge) choice(c schema.Conformance) judgement {
+	v := j.read(operand(c, 0))
+	if c.Choice == nil || j.record == nil || v.refuses() {
+		return v
+	}
+	g := j.record.choices[c.Choice.Name]
+	if g == nil {
+		g = &choiceGroup{target: c.Choice.Num, orMore: c.Choice.OrMore, orLess: c.Choice.OrLess}
+		j.record.choices[c.Choice.Name] = g
+	}
+	if j.own.defined {
+		g.count++
+	}
+	return v
+}
+
+// otherwise reads a list: its first term that is not refused decides; a "D"
+// at the end is no term. Without a record a list decides only where one
+// term is left, as matter.js leaves every other one to the record
+// (conformance-compiler.ts:363-420).
+func (j *conformanceJudge) otherwise(terms []schema.Conformance) judgement {
+	if n := len(terms); n > 0 && terms[n-1].Op == schema.ConfDeprecated {
+		terms = terms[:n-1]
+	}
+	var left []judgement
+	for n := range terms {
+		v := j.read(terms[n])
+		if v.verdict == verdictRefused {
+			continue
+		}
+		left = append(left, v)
+		if j.record != nil || v.holds() {
+			break
+		}
+	}
+	switch {
+	case len(left) == 1:
+		return left[0]
+	case j.record == nil:
+		return judgement{verdict: verdictOpen}
+	}
+	return condition(false)
 }
 
 // nameScope resolves a name that is not a sibling: the cluster's
@@ -256,397 +468,6 @@ func fieldOfStruct(v reflect.Value, name string) reflect.Value {
 	return reflect.Value{}
 }
 
-// confCompiler compiles the conformance of one field of a struct: matter.js
-// astToFunction (conformance-compiler.ts:87-220) for a member whose parent
-// is fields.
-type confCompiler struct {
-	inst   *Elements
-	fields *spec.Struct
-	// nameRef overrides the name reference while a comparison's
-	// right-hand side names a member of an enum sibling
-	// (conformance-compiler.ts:671-710).
-	nameRef func(name string) confNode
-	// unreadable records a static comparison with an operand that is not
-	// a value ("LT > 4"), which matter.js's compiler refuses to compile
-	// (conformance-util.ts:183-196 at effbe2151, performComparison's
-	// assertValue throws SchemaImplementationError); the field
-	// conformance reads it as nonconformant, a bit's is left unjudged
-	// ([Elements.checkBitConformance]).
-	unreadable bool
-}
-
-func (c *confCompiler) feature(name string) (*spec.Feature, bool) {
-	for i := range c.inst.def.Features {
-		if f := &c.inst.def.Features[i]; f.Name == name {
-			return f, true
-		}
-	}
-	return nil, false
-}
-
-// createNameReference is conformance-compiler.ts:101-123: a sibling read
-// from the record, else a cluster attribute, else the outer resolver.
-func (c *confCompiler) createNameReference(name string) confNode {
-	if c.nameRef != nil {
-		return c.nameRef(name)
-	}
-	if c.fields != nil {
-		for fi := range c.fields.Fields {
-			if f := &c.fields.Fields[fi]; sameName(f.Name, name) {
-				return confNode{code: codeEvaluate, eval: func(_ confValue, loc *confLocation) confNode {
-					return confNode{code: codeValue, value: fieldValueOf(fieldOfStruct(loc.siblings, f.Name))}
-				}}
-			}
-		}
-	}
-	for ai := range c.inst.def.Attributes {
-		if a := &c.inst.def.Attributes[ai]; sameName(a.Name, name) {
-			id := a.ID
-			return confNode{code: codeEvaluate, eval: func(_ confValue, loc *confLocation) confNode {
-				if loc.scope.peers == nil {
-					return confNode{code: codeValue}
-				}
-				v, ok := loc.scope.peers(id)
-				return confNode{code: codeValue, value: confValue{v: v, defined: ok}}
-			}}
-		}
-	}
-	return confNode{code: codeEvaluate, eval: func(_ confValue, loc *confLocation) confNode {
-		if loc.scope.outer == nil {
-			return confNode{code: codeValue}
-		}
-		v, ok := loc.scope.outer(name)
-		return confNode{code: codeValue, value: confValue{v: v, defined: ok}}
-	}}
-}
-
-// compile is conformance-compiler.ts:233-310.
-func (c *confCompiler) compile(ast schema.Conformance) confNode {
-	switch ast.Op {
-	case "", schema.ConfEmpty, schema.ConfDesc, schema.ConfProvisional, schema.ConfDeprecated, schema.ConfOptional:
-		return confNode{code: codeOptional}
-	case schema.ConfChoice:
-		return c.createChoice(ast)
-	case schema.ConfOtherwise:
-		return c.createGroup(ast.Args)
-	case schema.ConfName:
-		return c.createName(ast.Name)
-	case schema.ConfRevision:
-		rev := int(c.inst.def.Revision)
-		if rev == 0 {
-			rev = 1
-		}
-		if rev >= ast.Rev {
-			return conformantNode
-		}
-		return nonconformantNode
-	case schema.ConfOptionalIf:
-		return c.createOptionalIf(arg(ast))
-	case schema.ConfValue:
-		return confNode{code: codeValue, value: literalOf(ast.Value)}
-	case schema.ConfDisallowed, schema.ConfObsolete:
-		return confNode{code: codeDisallowed}
-	case schema.ConfMandatory:
-		return conformantNode
-	case schema.ConfDot:
-		return c.createDotAccess(lhsOf(ast), rhsOf(ast))
-	case schema.ConfAnd, schema.ConfOr, schema.ConfXor:
-		return c.createLogicalBinaryOp(ast.Op, lhsOf(ast), rhsOf(ast))
-	case schema.ConfEq, schema.ConfNe, schema.ConfGt, schema.ConfLt, schema.ConfGte, schema.ConfLte:
-		return c.createComparisonOp(ast.Op, lhsOf(ast), rhsOf(ast))
-	case schema.ConfNot:
-		return createLogicalInversion(c.compile(arg(ast)))
-	default:
-		return confNode{code: codeOptional}
-	}
-}
-
-// createChoice is conformance-compiler.ts:311-361.
-func (c *confCompiler) createChoice(ast schema.Conformance) confNode {
-	compiled := c.compile(arg(ast))
-	if compiled.static() {
-		if code := asConformance(compiled).code; code == codeNonconformant || code == codeDisallowed {
-			return compiled
-		}
-	}
-	ch := ast.Choice
-	if ch == nil {
-		return compiled
-	}
-	return confNode{code: codeEvaluate, eval: func(own confValue, loc *confLocation) confNode {
-		result := evaluateNode(compiled, own, loc)
-		if code := asConformance(result).code; code == codeNonconformant || code == codeDisallowed {
-			return result
-		}
-		if loc.choices != nil {
-			cc := loc.choices[ch.Name]
-			if cc == nil {
-				cc = &confChoice{target: ch.Num, orMore: ch.OrMore, orLess: ch.OrLess}
-				loc.choices[ch.Name] = cc
-			}
-			if own.defined {
-				cc.count++
-			}
-		}
-		return result
-	}}
-}
-
-// createGroup is conformance-compiler.ts:363-420: the first member that is
-// not nonconformant decides; a trailing "D" is dropped.
-func (c *confCompiler) createGroup(param []schema.Conformance) confNode {
-	if n := len(param); n > 0 && param[n-1].Op == schema.ConfDeprecated {
-		param = param[:n-1]
-	}
-	var reduced []confNode
-	for _, p := range param {
-		m := c.compile(p)
-		if m.code == codeNonconformant {
-			continue
-		}
-		if m.code == codeOptional || m.code == codeConformant {
-			if len(reduced) > 0 {
-				reduced = append(reduced, m)
-				break
-			}
-			return m
-		}
-		reduced = append(reduced, m)
-	}
-	if len(reduced) == 1 && reduced[0].static() {
-		return reduced[0]
-	}
-	return confNode{code: codeEvaluate, eval: func(own confValue, loc *confLocation) confNode {
-		for _, m := range reduced {
-			if n := evaluateNode(m, own, loc); n.code != codeNonconformant {
-				return n
-			}
-		}
-		return nonconformantNode
-	}}
-}
-
-// createName is conformance-compiler.ts:432-458: a feature, a command or
-// event of the cluster (conformant: element conformance is structural),
-// else a value read at run time.
-func (c *confCompiler) createName(name string) confNode {
-	if f, ok := c.feature(name); ok {
-		if c.inst.features&f.Mask() != 0 {
-			return conformantNode
-		}
-		return nonconformantNode
-	}
-	for ci := range c.inst.def.Commands {
-		if c.inst.def.Commands[ci].Name == name {
-			return conformantNode
-		}
-	}
-	for ei := range c.inst.def.Events {
-		if c.inst.def.Events[ei].Name == name {
-			return conformantNode
-		}
-	}
-	return c.createNameReference(name)
-}
-
-// createDotAccess is conformance-compiler.ts:460-511.
-func (c *confCompiler) createDotAccess(lhs, rhs schema.Conformance) confNode {
-	left := c.compile(lhs)
-	if rhs.Op != schema.ConfName {
-		return confNode{code: codeValue}
-	}
-	property := rhs.Name
-	if left.code == codeConformant && lhs.Op == schema.ConfName {
-		left = c.createNameReference(lhs.Name)
-	}
-	access := func(v confValue) confNode {
-		if !v.defined || v.v == nil {
-			return confNode{code: codeValue}
-		}
-		return confNode{code: codeValue, value: fieldValueOf(fieldOfStruct(reflect.ValueOf(v.v), property))}
-	}
-	switch left.code {
-	case codeValue:
-		return access(left.value)
-	case codeEvaluate:
-		return confNode{code: codeEvaluate, eval: func(own confValue, loc *confLocation) confNode {
-			l := left.eval(own, loc)
-			if l.code != codeValue {
-				return confNode{code: codeValue}
-			}
-			return access(l.value)
-		}}
-	default:
-		return confNode{code: codeValue}
-	}
-}
-
-// createOptionalIf is conformance-compiler.ts:513-544.
-func (c *confCompiler) createOptionalIf(param schema.Conformance) confNode {
-	node := asConformance(c.compile(param))
-	switch node.code {
-	case codeConformant:
-		return confNode{code: codeOptional}
-	case codeEvaluate:
-		return confNode{code: codeEvaluate, eval: func(own confValue, loc *confLocation) confNode {
-			n := asConformance(node.eval(own, loc))
-			if n.code == codeConformant {
-				return confNode{code: codeOptional}
-			}
-			return n
-		}}
-	default:
-		return node
-	}
-}
-
-// createBooleanTest is conformance-util.ts:243-258.
-func createBooleanTest(n confNode) confNode {
-	if n.static() {
-		return n
-	}
-	return confNode{code: codeEvaluate, eval: func(own confValue, loc *confLocation) confNode {
-		return asConformance(n.eval(own, loc))
-	}}
-}
-
-// createLogicalInversion is conformance-util.ts:125-151.
-func createLogicalInversion(n confNode) confNode {
-	operand := asConformance(n)
-	switch operand.code {
-	case codeNonconformant:
-		return conformantNode
-	case codeEvaluate:
-		return confNode{code: codeEvaluate, eval: func(own confValue, loc *confLocation) confNode {
-			if asConformance(operand.eval(own, loc)).code == codeNonconformant {
-				return conformantNode
-			}
-			return nonconformantNode
-		}}
-	default:
-		return nonconformantNode
-	}
-}
-
-// createLogicalBinaryOp is conformance-compiler.ts:582-668.
-func (c *confCompiler) createLogicalBinaryOp(op schema.ConformanceOp, lhs, rhs schema.Conformance) confNode {
-	l := createBooleanTest(c.compile(lhs))
-	r := createBooleanTest(c.compile(rhs))
-	dynamic := func(fn func(a, b bool) bool) confNode {
-		return confNode{code: codeEvaluate, eval: func(own confValue, loc *confLocation) confNode {
-			if fn(asBoolean(evaluateNode(l, own, loc)), asBoolean(evaluateNode(r, own, loc))) {
-				return conformantNode
-			}
-			return nonconformantNode
-		}}
-	}
-	switch op {
-	case schema.ConfAnd:
-		switch {
-		case l.static():
-			if asBoolean(l) {
-				return asNonvalue(r)
-			}
-			return nonconformantNode
-		case r.static():
-			if asBoolean(r) {
-				return asNonvalue(l)
-			}
-			return nonconformantNode
-		}
-		return dynamic(func(a, b bool) bool { return a && b })
-	case schema.ConfOr:
-		switch {
-		case l.static():
-			if asBoolean(l) {
-				return conformantNode
-			}
-			return asNonvalue(r)
-		case r.static():
-			if asBoolean(r) {
-				return conformantNode
-			}
-			return asNonvalue(l)
-		}
-		return dynamic(func(a, b bool) bool { return a || b })
-	default: // ConfXor
-		switch {
-		case l.static():
-			if asBoolean(l) {
-				return createLogicalInversion(r)
-			}
-			return asNonvalue(r)
-		case r.static():
-			if asBoolean(r) {
-				return createLogicalInversion(l)
-			}
-			return asNonvalue(l)
-		}
-		return dynamic(func(a, b bool) bool { return a != b })
-	}
-}
-
-// createComparisonOp is conformance-compiler.ts:670-709: where the
-// left-hand side names an enum sibling, a name on the right-hand side is
-// a member of that enum.
-func (c *confCompiler) createComparisonOp(op schema.ConformanceOp, lhs, rhs schema.Conformance) confNode {
-	saved := c.nameRef
-	defer func() { c.nameRef = saved }()
-	if lhs.Op == schema.ConfName && c.fields != nil {
-		for fi := range c.fields.Fields {
-			f := &c.fields.Fields[fi]
-			if !sameName(f.Name, lhs.Name) || f.Type.Kind != spec.KindEnum || f.Type.Enum == nil {
-				continue
-			}
-			e := f.Type.Enum
-			c.nameRef = func(name string) confNode {
-				// The member is matched by its camelized name, as matter.js
-				// resolves it: field.memberNamed(name)
-				// (packages/node/src/behavior/state/validation/
-				// conformance-compiler.ts:690 at effbe2151) → members(name)
-				// (packages/model/src/models/ValueModel.ts:233-238) →
-				// #names.get(camelize(key)) (packages/model/src/logic/
-				// ModelIndex.ts:218), so "TwoDCARTZone" names the member
-				// "TwoDcartZone" and "CMAF" the member "Cmaf".
-				for vi := range e.Values {
-					if sameName(e.Values[vi].Name, name) {
-						return confNode{code: codeValue, value: confValue{v: e.Values[vi].Value, defined: true}}
-					}
-				}
-				outer := *c
-				outer.nameRef = saved
-				return outer.createNameReference(name)
-			}
-		}
-	}
-	l, r := c.compile(lhs), c.compile(rhs)
-	if l.static() && r.static() {
-		if l.code != codeValue || r.code != codeValue {
-			c.unreadable = true
-		}
-		return performComparison(op, l, r)
-	}
-	return confNode{code: codeEvaluate, eval: func(own confValue, loc *confLocation) confNode {
-		return performComparison(op, evaluateNode(l, own, loc), evaluateNode(r, own, loc))
-	}}
-}
-
-// performComparison is conformance-util.ts:183-209: conformant when both
-// sides are defined, not null, and the operator holds.
-func performComparison(op schema.ConformanceOp, l, r confNode) confNode {
-	if l.code != codeValue || r.code != codeValue {
-		return nonconformantNode
-	}
-	a, b := l.value, r.value
-	if !a.defined || a.v == nil || !b.defined || b.v == nil {
-		return nonconformantNode
-	}
-	if compareValues(op, a.v, b.v) {
-		return conformantNode
-	}
-	return nonconformantNode
-}
-
 // compareValues applies op to two values: numbers by value whatever their
 // Go width, other values by equality.
 func compareValues(op schema.ConformanceOp, a, b any) bool {
@@ -715,152 +536,57 @@ func literalOf(text string) confValue {
 	return confValue{v: strings.Trim(text, `"`), defined: true}
 }
 
-// fieldValidator judges one field's presence and, for an enum, its
-// value's member against the conformance (astToFunction,
-// conformance-compiler.ts:86-863, with addEnumMemberValidation :762-862
-// at effbe2151). A relaxed field ([spec.Field.Relaxed]) has no member check:
-// matter.js switches a field's whole validation off (validate = false,
-// conformance.ts:36-40 at effbe2151).
-type fieldValidator func(own confValue, loc *confLocation) error
-
-func (i *Elements) fieldValidator(where string, s *spec.Struct, f *spec.Field, enums bool) fieldValidator {
-	c := &confCompiler{inst: i, fields: s}
-	text := f.Conformance.Text
-	nullable := f.Quality.Nullable
-	require := func(own confValue) error {
-		if !own.defined {
-			return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: Matter requires you to set this attribute: %w", where, f.Name, text, ErrConformance)
-		}
+// checkFieldPresence judges whether the field f of the record rec, with the
+// value own, may and must be there, and, for an enum, whether its
+// conformance allows the member own names. A relaxed field
+// ([spec.Field.Relaxed]) has no member check: matter.js switches a field's
+// whole validation off (conformance.ts:36-40 at effbe2151).
+func (i *Elements) checkFieldPresence(where string, f *spec.Field, own confValue, rec *confRecord) error {
+	j := conformanceJudge{elements: i, record: rec, own: own}
+	v := j.read(f.Conformance)
+	switch {
+	case v.refuses() && own.defined:
+		return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: Matter does not allow you to set this attribute: %w", where, f.Name, f.Conformance.Text, ErrConformance)
+	case v.settled().verdict == verdictRequired && !own.defined && !f.Quality.Nullable:
+		return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: Matter requires you to set this attribute: %w", where, f.Name, f.Conformance.Text, ErrConformance)
+	}
+	if !rec.scope.enums || f.Relaxed != "" || f.Type.Kind != spec.KindEnum || f.Type.Enum == nil || !own.defined || own.v == nil {
 		return nil
 	}
-	disallow := func(own confValue) error {
-		if own.defined {
-			return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: Matter does not allow you to set this attribute: %w", where, f.Name, text, ErrConformance)
-		}
-		return nil
-	}
-	var main fieldValidator
-	disallows := false
-	node := c.compile(f.Conformance)
-	switch node.code {
-	case codeConformant:
-		if !nullable {
-			main = func(own confValue, _ *confLocation) error { return require(own) }
-		}
-	case codeNonconformant, codeDisallowed:
-		main = func(own confValue, _ *confLocation) error { return disallow(own) }
-		disallows = true
-	case codeValue:
-		switch {
-		case !node.value.defined:
-			main = func(own confValue, _ *confLocation) error { return disallow(own) }
-			disallows = true
-		case !nullable:
-			main = func(own confValue, _ *confLocation) error { return require(own) }
-		}
-	case codeOptional:
-	case codeEvaluate:
-		main = func(own confValue, loc *confLocation) error {
-			n := node.eval(own, loc)
-			switch n.code {
-			case codeConformant:
-				if !nullable {
-					return require(own)
-				}
-			case codeNonconformant, codeDisallowed:
-				return disallow(own)
-			case codeValue:
-				if !n.value.defined {
-					return disallow(own)
-				}
-				if !nullable {
-					return require(own)
-				}
-			default:
-			}
-			return nil
-		}
-	}
-	if disallows || !enums || f.Relaxed != "" || f.Type.Kind != spec.KindEnum || f.Type.Enum == nil {
-		return main
-	}
-	return i.withEnumMembers(where, f, c, main)
+	return i.checkEnumMember(where, f, own.v, rec)
 }
 
-// withEnumMembers is addEnumMemberValidation (conformance-compiler.ts:762-862
-// at effbe2151): the member a value names — by its id, or by the range
-// that holds it — must be allowed by its conformance. A value the enum
-// does not define is the datatype check's to refuse, "the only check for
-// it" ([ErrUnknownEnumValue], [Elements.checkValueIn];
-// packages/node/src/behavior/state/validation/ValueValidator.ts:158-185
-// at effbe2151), so it passes here (conformance-compiler.ts:855-859).
-func (i *Elements) withEnumMembers(where string, f *spec.Field, c *confCompiler, main fieldValidator) fieldValidator {
-	e := f.Type.Enum
-	if len(e.Values) == 0 && len(e.Ranges) == 0 {
-		return main
-	}
-	type member struct {
-		name, what string
-		text       string
-		node       confNode
-	}
-	compileMember := func(conf schema.Conformance) confNode {
-		if conf.Op == schema.ConfChoice {
-			conf = arg(conf)
-		}
-		return c.compile(conf)
-	}
-	ids := map[uint64]member{}
-	for vi := range e.Values {
-		v := &e.Values[vi]
-		ids[v.Value] = member{name: v.Name, what: fmt.Sprintf("ID %d", v.Value), text: v.Conformance.Text, node: compileMember(v.Conformance)}
-	}
-	type rangeMember struct {
-		r spec.EnumRange
-		m member
-	}
-	var ranges []rangeMember
-	for ri := range e.Ranges {
-		r := e.Ranges[ri]
-		ranges = append(ranges, rangeMember{r, member{name: r.Name, what: fmt.Sprintf("range %d to %d", r.Min, r.Max), text: r.Conformance.Text, node: compileMember(r.Conformance)}})
-	}
-	return func(own confValue, loc *confLocation) error {
-		if main != nil {
-			if err := main(own, loc); err != nil {
-				return err
-			}
-		}
-		if !own.defined || own.v == nil {
-			return nil
-		}
-		n, ok := numberOf(own.v)
-		if !ok || n < 0 {
-			return nil
-		}
-		v := uint64(n)
-		m, found := ids[v]
-		if !found {
-			for ri := range ranges {
-				if ranges[ri].r.Contains(v) {
-					m, found = ranges[ri].m, true
-					break
-				}
-			}
-		}
-		if !found {
-			return nil
-		}
-		code := m.node.code
-		if code == codeEvaluate {
-			// A value node counts by whether it is defined; matter.js
-			// leaves that case unsupported (conformance-compiler.ts:829-830).
-			code = asConformance(m.node.eval(confValue{v: true, defined: true}, loc)).code
-		}
-		if code == codeNonconformant || code == codeDisallowed {
-			return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: Matter does not allow enum value %s (%s) here: %w", where, f.Name, m.text, m.name, m.what, ErrEnumValueConformance)
-		}
+// checkEnumMember refuses the enum value own when the conformance of the
+// member it names — by its value, else by the range that holds it — leaves
+// it no room beside the record. A value the enum does not define passes: the
+// check of the datatype refuses it ([ErrUnknownEnumValue],
+// [Elements.checkValueIn]). Mirrors matter.js conformance-compiler.ts:762-862
+// at effbe2151.
+func (i *Elements) checkEnumMember(where string, f *spec.Field, own any, rec *confRecord) error {
+	n, ok := numberOf(own)
+	if !ok || n < 0 {
 		return nil
 	}
+	value, e := uint64(n), f.Type.Enum
+	var (
+		name, what string
+		c          schema.Conformance
+	)
+	if m := slices.IndexFunc(e.Values, func(v spec.EnumValue) bool { return v.Value == value }); m >= 0 { //nolint:gocritic // a few members
+		name, what, c = e.Values[m].Name, fmt.Sprintf("ID %d", value), e.Values[m].Conformance
+	} else if m := slices.IndexFunc(e.Ranges, func(r spec.EnumRange) bool { return r.Contains(value) }); m >= 0 { //nolint:gocritic // a few ranges
+		r := &e.Ranges[m]
+		name, what, c = r.Name, fmt.Sprintf("range %d to %d", r.Min, r.Max), r.Conformance
+	}
+	text := c.Text
+	if c.Op == schema.ConfChoice {
+		c = operand(c, 0)
+	}
+	j := conformanceJudge{elements: i, record: rec, own: confValue{v: true, defined: true}}
+	if j.read(c).refuses() {
+		return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: Matter does not allow enum value %s (%s) here: %w", where, f.Name, text, name, what, ErrEnumValueConformance)
+	}
+	return nil
 }
 
 // checkFieldConformance judges every field of the struct value rv against
@@ -886,15 +612,11 @@ func (i *Elements) checkFieldConformance(where string, s *spec.Struct, rv reflec
 // by name. The status is the same: the choices come after every field in
 // both, and the first error decides.
 func (i *Elements) checkFields(where string, s *spec.Struct, rv reflect.Value, scope nameScope, value func(f *spec.Field) error) error {
-	loc := &confLocation{siblings: rv, fields: s, choices: map[string]*confChoice{}, scope: scope}
+	rec := &confRecord{fields: s, value: rv, choices: map[string]*choiceGroup{}, scope: scope}
 	for fi := range s.Fields {
 		f := &s.Fields[fi]
-		if f.Conformance.Op != schema.ConfDeprecated || f.Type.Kind != spec.KindAny || f.Type.Name != "" {
-			if validate := i.fieldValidator(where, s, f, scope.enums); validate != nil {
-				if err := scope.reject(validate(fieldValueOf(fieldOfStruct(rv, f.Name)), loc)); err != nil {
-					return err
-				}
-			}
+		if err := scope.reject(i.checkFieldPresence(where, f, fieldValueOf(fieldOfStruct(rv, f.Name)), rec)); err != nil {
+			return err
 		}
 		if value != nil {
 			if err := scope.reject(value(f)); err != nil {
@@ -902,8 +624,8 @@ func (i *Elements) checkFields(where string, s *spec.Struct, rv reflect.Value, s
 			}
 		}
 	}
-	for _, name := range slices.Sorted(maps.Keys(loc.choices)) {
-		ch := loc.choices[name]
+	for _, name := range slices.Sorted(maps.Keys(rec.choices)) {
+		ch := rec.choices[name]
 		var err error
 		switch {
 		case ch.count < ch.target && !ch.orLess:
