@@ -26,7 +26,7 @@
 AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	ac6d959c1aa6	0
+CHANGELOG.md	497a2e43e0b1	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
@@ -5854,7 +5854,7 @@ script/headercheck/carried.tsv	3dbca20318fe	0
 script/headercheck/chip.tsv	64291ea29c7d	0
 script/headercheck/compared.go	0cb8811d6193	0
 script/headercheck/compared_test.go	320171efe0ba	0
-script/headercheck/decided.tsv	5f6c5603ce6a	0
+script/headercheck/decided.tsv	8f85c681c393	0
 script/headercheck/exempt.tsv	c341efeeaaa5	0
 script/headercheck/fileheader/annotated.go	8fc32f2939d1	0
 script/headercheck/fileheader/class.go	f5ae3d937004	0

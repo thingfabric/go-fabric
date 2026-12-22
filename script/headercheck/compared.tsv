@@ -302,6 +302,7 @@ controller/internal/updates/script.go	matter.js	support/chip-testing/src/cert/In
 controller/serve.go	matter.js	packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts	167-177	mirrors behaviour	the order and the outcomes of the steps
 controller/serve.go	matter.js	packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts	327-334, 430-455, 458	portion	the statements of the lines
 controller/software_updates.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	1455-1482, 1538-1567, 1627-1637, 1639-1670	portion	the statements of the lines
+controller/softwareupdate/images.go	matter.js	packages/protocol/src/dcl/DclOtaUpdateService.ts	299-731, 862-1296	portion	its operations and the order of their steps
 dcl/client.go	matter.js	packages/protocol/src/dcl/DclClient.ts	62-89, 91-121, 123-131, 140-152, 154-169, 171-184, 186-199, 201-222, 229-257, 262-265, 271-280, 285-298	portion	the statements of the lines
 dcl/types.go	matter.js	packages/protocol/src/dcl/DclClient.ts	387-388, 406-422	portion	the statements of the lines
 dcl/types.go	matter.js	packages/protocol/src/dcl/DclRestApiTypes.ts	165-179	portion	the statements of the lines
