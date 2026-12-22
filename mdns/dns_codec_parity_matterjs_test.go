@@ -85,7 +85,8 @@ func TestDnsCodecDecodeParityMatterJS(t *testing.T) {
 	})
 	t.Run("keeps the readable records of a message that holds an unreadable one", func(t *testing.T) {
 		t.Parallel()
-		// A TXT record whose string length overruns its RDATA, then a valid A record.
+		// The TXT record is broken inside its RDATA; the A record after it is
+		// good.
 		m := mustDNS(t, "000084000000000200000000"+"0162056c6f63616c00"+"0010"+"0001"+"0000003c"+"0003"+"054142"+
 			"0161056c6f63616c00"+"0001"+"0001"+"0000003c"+"0004"+"c0a80101")
 		if len(m.Answers) != 1 || m.Answers[0].Name != "a.local" || m.Answers[0].IP != netip.MustParseAddr("192.168.1.1") {
@@ -94,7 +95,7 @@ func TestDnsCodecDecodeParityMatterJS(t *testing.T) {
 	})
 	t.Run("keeps the readable records of a message whose record value has a bad name pointer", func(t *testing.T) {
 		t.Parallel()
-		// A PTR record whose RDATA is a compression pointer past the end of the message, then a valid A record.
+		// The same with a PTR record that points out of the message.
 		m := mustDNS(t, "000084000000000200000000"+"0162056c6f63616c00"+"000c"+"0001"+"0000003c"+"0002"+"c0ff"+
 			"0161056c6f63616c00"+"0001"+"0001"+"0000003c"+"0004"+"c0a80101")
 		if len(m.Answers) != 1 || m.Answers[0].Name != "a.local" {

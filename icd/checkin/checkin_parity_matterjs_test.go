@@ -44,7 +44,7 @@ var vectors = []vector{
 		payload:         "4580d2c6f1310dc4eb64f1f8e8bdc21fb5195d747dd2879b2b0d43ce5b1c565078",
 	},
 	{
-		// vector 2 — 4 bytes application data ("This")
+		// vector 2: "This"
 		key:             "18fdbceaef01955b0ec875eda3ae6ee8",
 		applicationData: "54686973",
 		counter:         15,
@@ -204,8 +204,7 @@ func TestCheckInMessage(t *testing.T) {
 				t.Fatalf("%+v", r)
 			}
 		})
-		// Spec §4.22.3.4.1: key refresh is required when the offset is >= 2^31
-		// (not >). Both sides of the boundary are locked.
+		// Both sides of the boundary of §4.22.3.4.1.
 		t.Run("refresh NOT needed at offset 2^31 - 1", func(t *testing.T) {
 			t.Parallel()
 			r := ValidateCounter(0x7fffffff, 0, 0)

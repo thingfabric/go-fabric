@@ -43,7 +43,7 @@ func TestPowerSourceSelectionsParityMatterJS(t *testing.T) {
 		// BatChargeState and BatReplacementDescription have no default
 		// and are required (decision 17): test input, no reference value.
 		{"Battery, Rechargeable", psdef.FeatureBattery | psdef.FeatureRechargeable, psdef.Patch{BatChargeState: new(psdef.BatChargeStateUnknown)}},
-		// :19-28: the test's selection and state.
+		// PowerSourceServerTest.ts:19-28: the test's selection and state.
 		{"Battery, Replaceable", psdef.FeatureBattery | psdef.FeatureReplaceable, psdef.Patch{
 			Status: new(psdef.PowerSourceStatusActive), Order: new(uint8(1)), Description: new("aa batteries"),
 			BatChargeLevel: new(psdef.BatChargeLevelOk), BatReplacementNeeded: new(false),

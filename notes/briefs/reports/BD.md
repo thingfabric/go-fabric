@@ -136,7 +136,7 @@ measured nonsense):
    sentence, and checking them gave 41 false hard errors. Names that are
    the stem of a file the sentence cites do not count.
 3. **Loose and strict matching.** For the drift test, a name starting
-   upper-case also matches as the tail of a longer name (`ReceiveAccept`
+   upper-case may also be the end of a longer name (`ReceiveAccept`
    in `BdxReceiveAccept`). A correction only moves to an exact occurrence.
 4. **The sentence** ends at `.`, `!` or `?` before white space, except after
    e.g/i.e/cf/vs/etc. On a code line, the sentence is the string literal

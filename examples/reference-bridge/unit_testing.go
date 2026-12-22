@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -13,15 +13,14 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// The UnitTesting cluster (--unit-testing, TESTING ONLY): the attributes
-// of CHIP's test cluster that the data-type steps of TC-IDM-3.1 and
-// TC-IDM-4.1 write, served on the Aggregator (endpoint 1) so the Go-TH
-// leg addresses it where matter.js's all-clusters test app serves it, and
-// so TC-IDM-2.1 step 21 finds a manufacturer-specific cluster. It is CHIP's
-// own test cluster and in no Matter specification, so it is stated here by
-// hand through cluster/spec ([spec.Register], a vendor-prefixed id) and not
-// in the schema snapshot; the server is [specserver.New]'s, which stores
-// what a write carries, as matter.js's does.
+// The UnitTesting cluster (--unit-testing, TESTING ONLY), chip's cluster for
+// tests. The Go-TH leg writes an attribute of each data type in it
+// (TC-IDM-3.1, TC-IDM-4.1) and reads it as a manufacturer-specific cluster
+// (TC-IDM-2.1 step 21), on the Aggregator (endpoint 1), where matter.js's
+// all-clusters test app has it. The Matter schema does not know it, so it is
+// stated here by hand through cluster/spec ([spec.Register], a vendor-prefixed
+// id); the server is [specserver.New]'s, which stores what a write carries, as
+// matter.js's does.
 //
 // Mirrors matter.js support/chip-testing/src/cert/unit-testing-cluster.ts:63-107
 // at effbe2151 (UNIT_TESTING_ENDPOINT 1, LONG_OCTET_STRING_ENTRY,
@@ -38,22 +37,22 @@ const (
 	unitTestingAttrListLongOctetString datatype.AttributeID = 0x2A
 )
 
-// unitTestingLongOctetStringEntry is the one value each entry of
-// listLongOctetString holds on a chip TH: "0123456789abcdef" 32 times, 512
-// bytes (unit-testing-cluster.ts:66-70 at effbe2151).
+// unitTestingLongOctetStringEntry is what a chip TH has in every entry of
+// listLongOctetString: "0123456789abcdef" 32 times, 512 bytes
+// (unit-testing-cluster.ts:66-70 at effbe2151).
 var unitTestingLongOctetStringEntry = bytes.Repeat([]byte("0123456789abcdef"), 32)
 
-// unitTestingSimpleStruct is CHIP's SimpleStruct without the optional
-// field 8 (unit-testing-cluster.ts:35-61 at effbe2151): every field is
-// optional — matter.js's @field states no conformance — so an absent one
-// stays absent through a write and its read-back.
+// unitTestingSimpleStruct is CHIP's SimpleStruct
+// (unit-testing-cluster.ts:35-61 at effbe2151), without field 8, which nobody
+// writes. Every field is optional — matter.js's @field states no conformance —
+// so an absent one stays absent through a write and its read-back.
 type unitTestingSimpleStruct struct {
 	A *uint8
 	B *bool
 	C *uint8 // SimpleEnum
 	D *[]byte
 	E *string
-	F *uint8 // CHIP's SimpleBitmap, as the integer it is on the wire (:52)
+	F *uint8 // CHIP's SimpleBitmap, as the integer it is on the wire (unit-testing-cluster.ts:52)
 	G *float32
 	H *float64
 }

@@ -664,7 +664,7 @@ func (p *confParser) choice(expr *Conf) (*Conf, error) {
 	// packages/model/src/aspects/Conformance.ts:741-753 at effbe2151
 	// (INVALID_CHOICE).
 	if p.at("+") || p.at("-") {
-		return nil, fmt.Errorf("conformance: choice %q may have at most one \"+\" or \"-\" modifier", c.String())
+		return nil, fmt.Errorf("conformance: more than one \"+\" or \"-\" after choice %q", c.String())
 	}
 	if p.at("value") {
 		return nil, fmt.Errorf("conformance: invalid range-form choice %q followed by %q", c.String(), p.tok().text)

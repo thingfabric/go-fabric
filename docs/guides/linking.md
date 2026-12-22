@@ -47,8 +47,8 @@ touch no network, so a UI can show the plan before anything is written.
   pairs of every link from that source onto the node. A further entry of
   the same shape is added only when `TargetsPerAccessControlEntry` is
   reached. connectedhomeip's `ContentAppPlatform::ManageClientAccess` (at
-  `6170af84`) writes one CASE entry per subject in the same way, "to make it easy to
-  remove access".
+  `6170af84`) writes one CASE entry per subject in the same way, so that a subject can be
+  removed without touching the others.
 - **Every other entry round-trips untouched** — the administrator's entry,
   entries of other subjects or privileges, entries with several subjects, an
   `AuxiliaryType`, a device-type target. The operation edits only entries of

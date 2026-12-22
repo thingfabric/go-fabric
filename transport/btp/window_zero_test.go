@@ -34,7 +34,7 @@ func TestBtpSessionRefusesZeroWindowResponse(t *testing.T) {
 		Disconnect: noDisconnect(t),
 		Message:    noMessage(t),
 	}, MaximumBTPMTU, Options{TimeSource: newFakeClock()})
-	wantProtocolError(t, err, "BTP handshake response has a selected window size of 0")
+	wantProtocolError(t, err, "the handshake response leaves no window")
 	if s != nil {
 		t.Fatal("a session was returned with the error")
 	}

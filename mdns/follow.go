@@ -15,20 +15,18 @@ import (
 // responder compares the advertised addresses of every interface at the
 // interface check interval — matter.js MdnsServer observes
 // Network.interfacesChanged while services are registered (#followInterfaces,
-// MdnsServer.ts:298-311 at effbe2151), and the Network checks every 60 s
-// while observed (Network.ts:91-95, :142-172). On a change the records of
-// the changed interfaces are built again and published there: the
-// publication says goodbye to the addresses an interface lost and
-// announces the current records, and one second later they are announced
-// once more (RFC 6762 §8.3/§8.4; #publishChange and #repeatChange,
-// MdnsServer.ts:328-356; CHANGE_REPEAT_INTERVAL, :33-34).
+// while observed (Network.ts:91-95, :142-172). What an interface lost is taken
+// back there by goodbyes, in the same message as its records of now, and a
+// second announcement follows after a second (RFC 6762 §8.3/§8.4;
+// #publishChange and #repeatChange, MdnsServer.ts:328-356;
+// CHANGE_REPEAT_INTERVAL, MdnsServer.ts:33-34).
 //
 // The MAC-derived host name is the Service's (the default the Build*
 // helpers fill in, or [Responder.HostName]) and not chosen again here. On
 // macOS the verdict on the OS host name of a defaulted Service is taken
 // again on every change ([hostNamePolicy]); when it moves the host name,
 // every service is published on every interface and repeated on every
-// interface, as matter.js does when its host name changed (:338-345;
+// interface, as matter.js does when its host name changed (MdnsServer.ts:338-345;
 // #updateHost, :358-362). The publication carries the goodbyes of the old
 // host name's records, which no service holds any more (publication.go).
 
@@ -45,9 +43,8 @@ func (r *Responder) SetInterfaceCheckInterval(d time.Duration) {
 	r.watch.SetInterval(d)
 }
 
-// CheckInterfaces compares the host's interfaces now and publishes the
-// changes as the periodic check does — for a host that learns of a change
-// before the next check (matter.js Network.checkInterfaces,
+// CheckInterfaces makes the comparison at once, for a host the operating
+// system tells of a change (matter.js Network.checkInterfaces,
 // Network.ts:174-186 at effbe2151). It does nothing while no service is
 // published.
 func (r *Responder) CheckInterfaces() {

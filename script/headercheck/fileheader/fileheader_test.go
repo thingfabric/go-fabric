@@ -417,7 +417,7 @@ func TestProblem(t *testing.T) {
 		{"annotated with anchors", "a.go", head + "package a\n" + strings.Repeat("\nvar _ = 1 // Foo."+"cpp#L12", 5) + "\n", true},
 		{"annotated, a C file", "a.go", head + "package a\n" + strings.Repeat("\nvar _ = 1 // foo."+"c:12", 5) + "\n", true},
 		{"lines and declarations annotated", "a.go", head + "package a\n" + strings.Repeat("\nvar _ = 1 // Foo."+"cpp:12", 3) + "\n" + strings.Repeat("\n// play is HandlePlay (Foo."+"cpp:12-14).\nfunc play() {}\n", 2), true},
-		{"annotated, with a port", "a.go", derived + port + strings.Repeat("\nvar _ = 1 // :12", 5) + "\n", false},
+		{"annotated, with a port", "a.go", derived + port + strings.Repeat("\nvar _ = 1 // "+":12", 5) + "\n", false},
 		{"annotated with another source", "a.go", derived + port + strings.Repeat("\nvar _ = 1 // Foo."+"cpp:12", 5) + "\n", true},
 		{"declarations annotated", "a.go", head + "package a\n" + strings.Repeat("\n// play is HandlePlay (Foo."+"cpp:12-14).\nfunc play() {}\n", 3), true},
 		{"a test annotated", "a_test.go", head + "package a\n" + strings.Repeat("\nvar _ = 1 // Foo."+"cpp:12", 5) + "\n", false},

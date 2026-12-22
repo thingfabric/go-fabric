@@ -839,50 +839,7 @@ packages/node/test/behaviors/switch/SwitchServerTest.ts:10: import { Switch } fr
 packages/node/test/behaviors/switch/SwitchServerTest.ts:11: import { MockEndpoint } from "../../endpoint/mock-endpoint.js";
 ```
 
-First 40 lines of `packages/node/test/behaviors/switch/SwitchServerTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { SwitchServer } from "#behaviors/switch";
-import { EndpointType } from "#endpoint/type/EndpointType.js";
-import { Instant, MaybePromise, Millis } from "@matter/general";
-import { Switch } from "@matter/types/clusters/switch";
-import { MockEndpoint } from "../../endpoint/mock-endpoint.js";
-
-function createEventCatcher(device: MockEndpoint<EndpointType>) {
-    return device.captureEvents(
-        SwitchServer.for(Switch).with(
-            Switch.Feature.LatchingSwitch,
-            Switch.Feature.MomentarySwitch,
-            Switch.Feature.MomentarySwitchRelease,
-            Switch.Feature.MomentarySwitchLongPress,
-            Switch.Feature.MomentarySwitchMultiPress,
-        ),
-        {
-            names: [
-                "currentPosition$Changed",
-                "rawPosition$Changed",
-                "switchLatched",
-                "initialPress",
-                "shortRelease",
-                "longRelease",
-                "multiPressOngoing",
-                "longPress",
-                "multiPressComplete",
-            ],
-        },
-    );
-}
-
-async function createLatchingSwitch() {
-    return MockEndpoint.createWith(SwitchServer.with(Switch.Feature.LatchingSwitch));
-}
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/switch/SwitchServerTest.ts | sed -n 1,40p`.
 
 ### 2.2 Thermostat (`packages/node/test/behaviors/thermostat/`)
 
@@ -906,50 +863,7 @@ packages/node/test/behaviors/thermostat/AtomicWriteHandlerTest.ts:17: import { A
 packages/node/test/behaviors/thermostat/AtomicWriteHandlerTest.ts:18: import { newPreset } from "./preset-helpers.js";
 ```
 
-First 40 lines of `packages/node/test/behaviors/thermostat/AtomicWriteHandlerTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { ThermostatServer } from "#behaviors/thermostat";
-import { ThermostatDevice } from "#devices/thermostat";
-import { Endpoint } from "#endpoint/index.js";
-import { Bytes } from "@matter/general";
-import { AccessLevel, AttributeElement, AttributeModel } from "@matter/model";
-import { MockServerNode } from "@matter/node/testing";
-import { AttributeWriteResponse, CommandInvokeResponse, Fabric, Invoke, InvokeResult, Write } from "@matter/protocol";
-import { AttributeId, FabricIndex, NodeId, Status, TlvOfModel } from "@matter/types";
-import { AccessControl } from "@matter/types/clusters/access-control";
-import { Thermostat } from "@matter/types/clusters/thermostat";
-import { AtomicWriteHandler } from "../../../src/behaviors/thermostat/AtomicWriteHandler.js";
-import { newPreset } from "./preset-helpers.js";
-
-const PresetsServer = ThermostatServer.with("Heating", "Cooling", "AutoMode", "Presets");
-const PresetsThermostat = ThermostatDevice.with(PresetsServer);
-
-/** Overrides Presets in its schema without restating the atomic quality, so the attribute inherits it. */
-class InheritedPresetsServer extends PresetsServer {
-    static override readonly schema = PresetsServer.schema.extend({
-        children: [AttributeElement({ id: Thermostat.attributes.presets.id, name: "Presets", conformance: "PRES" })],
-    });
-}
-
-const PresetsAndSchedulesServer = ThermostatServer.with(
-    "Heating",
-    "Cooling",
-    "AutoMode",
-    "Presets",
-    "MatterScheduleConfiguration",
-);
-const PresetsAndSchedulesThermostat = ThermostatDevice.with(PresetsAndSchedulesServer);
-
-const PRESETS_ATTRIBUTE = Thermostat.attributes.presets.id;
-const SCHEDULES_ATTRIBUTE = Thermostat.attributes.schedules.id;
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/thermostat/AtomicWriteHandlerTest.ts | sed -n 1,40p`.
 
 #### `packages/node/test/behaviors/thermostat/AtomicWriteStateTest.ts` — 41 lines
 
@@ -966,50 +880,7 @@ packages/node/test/behaviors/thermostat/AtomicWriteStateTest.ts:12: import { The
 packages/node/test/behaviors/thermostat/AtomicWriteStateTest.ts:13: import { AtomicWriteState } from "../../../src/behaviors/thermostat/AtomicWriteState.js";
 ```
 
-First 40 lines of `packages/node/test/behaviors/thermostat/AtomicWriteStateTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { ThermostatServer } from "#behaviors/thermostat";
-import { ThermostatDevice } from "#devices/thermostat";
-import { Endpoint } from "#endpoint/index.js";
-import { PeerAddress } from "@matter/protocol";
-import { AttributeId, FabricIndex, NodeId } from "@matter/types";
-import { Thermostat } from "@matter/types/clusters/thermostat";
-import { AtomicWriteState } from "../../../src/behaviors/thermostat/AtomicWriteState.js";
-
-function createState() {
-    const endpoint = new Endpoint(ThermostatDevice, { id: "thermostat" });
-    return new AtomicWriteState(
-        PeerAddress({ fabricIndex: FabricIndex(1), nodeId: NodeId(1) }),
-        endpoint,
-        ThermostatServer.cluster.id,
-        [AttributeId(Thermostat.attributes.presets.id)],
-        1000,
-        new Map(),
-        {},
-    );
-}
-
-describe("AtomicWriteState", () => {
-    it("emits closed once when closed repeatedly", () => {
-        const state = createState();
-        let closedCount = 0;
-        state.closed.on(() => {
-            closedCount++;
-        });
-
-        state.close();
-        state.close();
-
-        expect(closedCount).to.equal(1);
-    });
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/thermostat/AtomicWriteStateTest.ts | sed -n 1,40p`.
 
 #### `packages/node/test/behaviors/thermostat/PresetsAtomicWriteTest.ts` — 215 lines
 
@@ -1026,50 +897,7 @@ packages/node/test/behaviors/thermostat/PresetsAtomicWriteTest.ts:12: import { T
 packages/node/test/behaviors/thermostat/PresetsAtomicWriteTest.ts:13: import { newPreset, PRESETS_ATTRIBUTE, presetsEndpoint, recordThermostatChanges } from "./preset-helpers.js";
 ```
 
-First 40 lines of `packages/node/test/behaviors/thermostat/PresetsAtomicWriteTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { ThermostatClient } from "#behaviors/thermostat";
-import { Endpoint } from "#endpoint/index.js";
-import { MockServerNode, MockSite, subscribedPeer } from "@matter/node/testing";
-import { Write } from "@matter/protocol";
-import { EndpointNumber, Status } from "@matter/types";
-import { Thermostat } from "@matter/types/clusters/thermostat";
-import { newPreset, PRESETS_ATTRIBUTE, presetsEndpoint, recordThermostatChanges } from "./preset-helpers.js";
-
-async function commissionedThermostat() {
-    const site = new MockSite();
-    const deviceEp = presetsEndpoint();
-    const { controller, device } = await site.addCommissionedPair({
-        device: { type: MockServerNode.RootEndpoint, device: deviceEp },
-    });
-
-    const peer1 = await subscribedPeer(controller, "peer1");
-    const ep1 = peer1.parts.get("ep1")!;
-    expect(ep1).not.undefined;
-
-    return { device, deviceEp, ep1, [Symbol.asyncDispose]: () => site[Symbol.asyncDispose]() };
-}
-
-function beginWrite(ep1: Endpoint) {
-    return MockTime.resolve(
-        ep1.commandsOf(ThermostatClient).atomicRequest({
-            requestType: Thermostat.RequestType.BeginWrite,
-            attributeRequests: [PRESETS_ATTRIBUTE],
-            timeout: 5000,
-        }),
-    );
-}
-
-function commitWrite(ep1: Endpoint) {
-    return MockTime.resolve(
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/thermostat/PresetsAtomicWriteTest.ts | sed -n 1,40p`.
 
 #### `packages/node/test/behaviors/thermostat/PresetsConfigurationTest.ts` — 150 lines
 
@@ -1087,50 +915,7 @@ packages/node/test/behaviors/thermostat/PresetsConfigurationTest.ts:13: import {
 packages/node/test/behaviors/thermostat/PresetsConfigurationTest.ts:14: import { newPreset, PresetsThermostat, PresetsThermostatServer, thermostatConfig, unconfiguredPresetsEndpoint, } from "./preset-helpers.js";
 ```
 
-First 40 lines of `packages/node/test/behaviors/thermostat/PresetsConfigurationTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { ThermostatClient } from "#behaviors/thermostat";
-import { ThermostatDevice } from "#devices/thermostat";
-import { Endpoint } from "#endpoint/index.js";
-import { Environment, MockStorageService, StorageService } from "@matter/general";
-import { MockServerNode, MockSite, subscribedPeer } from "@matter/node/testing";
-import { StatusResponse } from "@matter/types";
-import { Thermostat } from "@matter/types/clusters/thermostat";
-import {
-    newPreset,
-    PresetsThermostat,
-    PresetsThermostatServer,
-    thermostatConfig,
-    unconfiguredPresetsEndpoint,
-} from "./preset-helpers.js";
-
-function writePresets(deviceEp: Endpoint<typeof PresetsThermostat>, presets: Thermostat.Preset[]) {
-    return MockTime.resolve(deviceEp.set({ thermostat: { presets } }), { macrotasks: true });
-}
-
-describe("Presets configuration", () => {
-    before(() => MockTime.init());
-
-    it("declines a remote write outside an atomic write when the application configured no presets", async () => {
-        await using site = new MockSite();
-        const deviceEp = unconfiguredPresetsEndpoint();
-        const { controller } = await site.addCommissionedPair({
-            device: { type: MockServerNode.RootEndpoint, device: deviceEp },
-        });
-        const peer1 = await subscribedPeer(controller, "peer1");
-        const ep1 = peer1.parts.get("ep1")!;
-
-        // Presets carries quality T, so a client may only write it inside an atomic write
-        const write = () =>
-            MockTime.resolve(
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/thermostat/PresetsConfigurationTest.ts | sed -n 1,40p`.
 
 #### `packages/node/test/behaviors/thermostat/PresetsLocalWriteTest.ts` — 460 lines
 
@@ -1146,50 +931,7 @@ packages/node/test/behaviors/thermostat/PresetsLocalWriteTest.ts:11: import { Th
 packages/node/test/behaviors/thermostat/PresetsLocalWriteTest.ts:12: import { newPreset, PRESETS_ATTRIBUTE, presetsEndpoint, PresetsThermostat, thermostatConfig, PresetsThermostatServer, recordThermostatChanges, } from "./preset-helpers.js";
 ```
 
-First 40 lines of `packages/node/test/behaviors/thermostat/PresetsLocalWriteTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { Endpoint } from "#endpoint/index.js";
-import { Entropy, Environment, MemoryStorageDriver, StorageManager, StorageService } from "@matter/general";
-import { MockServerNode } from "@matter/node/testing";
-import { StatusResponse } from "@matter/types";
-import { Thermostat } from "@matter/types/clusters/thermostat";
-import {
-    newPreset,
-    PRESETS_ATTRIBUTE,
-    presetsEndpoint,
-    PresetsThermostat,
-    thermostatConfig,
-    PresetsThermostatServer,
-    recordThermostatChanges,
-} from "./preset-helpers.js";
-
-async function thermostat(numberOfPresets?: number, presets?: Thermostat.Preset[]) {
-    const deviceEp = presetsEndpoint(numberOfPresets, presets);
-    const node = await MockServerNode.createOnline(MockServerNode.RootEndpoint, { device: deviceEp });
-    return { node, deviceEp, [Symbol.asyncDispose]: () => node.close() };
-}
-
-function writePresets(deviceEp: Endpoint<typeof PresetsThermostat>, presets: Thermostat.Preset[]) {
-    return MockTime.resolve(deviceEp.set({ thermostat: { presets } }), { macrotasks: true });
-}
-
-function storedPresets(deviceEp: Endpoint<typeof PresetsThermostat>) {
-    return deviceEp.state.thermostat.persistedPresets!;
-}
-
-describe("Presets local write", () => {
-    before(() => MockTime.init());
-
-    it("stores a locally written preset and generates a handle", async () => {
-        await using ctx = await thermostat();
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/thermostat/PresetsLocalWriteTest.ts | sed -n 1,40p`.
 
 #### `packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts` — 391 lines
 
@@ -1206,50 +948,7 @@ packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts:12: import { T
 packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts:13: import { newPreset, PresetsThermostat, thermostatConfig } from "./preset-helpers.js";
 ```
 
-First 40 lines of `packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { ThermostatBehavior, ThermostatServer } from "#behaviors/thermostat";
-import { ThermostatDevice } from "#devices/thermostat";
-import { Endpoint } from "#endpoint/index.js";
-import { Bytes, ImplementationError, MatterAggregateError } from "@matter/general";
-import { MockServerNode } from "@matter/node/testing";
-import { Thermostat } from "@matter/types/clusters/thermostat";
-import { newPreset, PresetsThermostat, thermostatConfig } from "./preset-helpers.js";
-
-const AutoThermo = ThermostatBehavior.with("Heating", "Cooling", "AutoMode");
-const AutoThermoDevice = ThermostatDevice.with(ThermostatServer.with("Heating", "Cooling", "AutoMode"));
-
-const USER_LIMITS = {
-    minHeatSetpointLimit: 700,
-    maxHeatSetpointLimit: 3000,
-    minCoolSetpointLimit: 1600,
-    maxCoolSetpointLimit: 3200,
-};
-
-async function createAutoThermo(overrides: Record<string, number> = {}, { userLimits = true } = {}) {
-    const device = new Endpoint(AutoThermoDevice, {
-        number: 1,
-        thermostat: {
-            controlSequenceOfOperation: Thermostat.ControlSequenceOfOperation.CoolingAndHeating,
-            systemMode: Thermostat.SystemMode.Auto,
-            absMinHeatSetpointLimit: 700,
-            absMaxHeatSetpointLimit: 3000,
-            absMinCoolSetpointLimit: 1600,
-            absMaxCoolSetpointLimit: 3200,
-            ...(userLimits ? USER_LIMITS : {}),
-            occupiedHeatingSetpoint: 2000,
-            occupiedCoolingSetpoint: 2600,
-            minSetpointDeadBand: 20,
-            ...overrides,
-        },
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts | sed -n 1,40p`.
 
 #### `packages/node/test/behaviors/thermostat/preset-helpers.ts` — 87 lines
 
@@ -1265,50 +964,7 @@ packages/node/test/behaviors/thermostat/preset-helpers.ts:11: import { Attribute
 packages/node/test/behaviors/thermostat/preset-helpers.ts:12: import { Thermostat } from "@matter/types/clusters/thermostat";
 ```
 
-First 40 lines of `packages/node/test/behaviors/thermostat/preset-helpers.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { ThermostatServer } from "#behaviors/thermostat";
-import { ThermostatDevice } from "#devices/thermostat";
-import { Endpoint } from "#endpoint/index.js";
-import { ServerNode } from "#node/ServerNode.js";
-import { AttributeId } from "@matter/types";
-import { Thermostat } from "@matter/types/clusters/thermostat";
-
-export const PresetsThermostatServer = ThermostatServer.with("Heating", "Cooling", "AutoMode", "Presets");
-
-export const PresetsThermostat = ThermostatDevice.with(PresetsThermostatServer);
-
-export const PRESETS_ATTRIBUTE = Thermostat.attributes.presets.id;
-
-/**
- * A preset the device has not seen before.  This is a factory because a write normalizes the presets it is given in
- * place, so a shared object would carry a generated handle into the next test.
- */
-export function newPreset(overrides: Partial<Thermostat.Preset> = {}): Thermostat.Preset {
-    return {
-        presetHandle: null,
-        presetScenario: Thermostat.PresetScenario.Occupied,
-        coolingSetpoint: 2600,
-        heatingSetpoint: 2000,
-        builtIn: false,
-        ...overrides,
-    };
-}
-
-export function thermostatConfig(numberOfPresets = 5, presets: Thermostat.Preset[] = []) {
-    return {
-        controlSequenceOfOperation: Thermostat.ControlSequenceOfOperation.CoolingAndHeating,
-        systemMode: Thermostat.SystemMode.Auto,
-        occupiedHeatingSetpoint: 2000,
-        occupiedCoolingSetpoint: 2600,
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/thermostat/preset-helpers.ts | sed -n 1,40p`.
 
 ### 2.3 DoorLock (`packages/node/test/behaviors/door-lock/`)
 
@@ -1328,50 +984,7 @@ packages/node/test/behaviors/door-lock/DoorLockServerTest.ts:29: import { Cluste
 packages/node/test/behaviors/door-lock/DoorLockServerTest.ts:38: import { DoorLock } from "@matter/types/clusters/door-lock";
 ```
 
-First 40 lines of `packages/node/test/behaviors/door-lock/DoorLockServerTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import {
-    DoorLockBaseServer,
-    DoorLockClient,
-    DoorLockServer,
-    LockAuth,
-    LockOperationFailedError,
-    LockSchedule,
-} from "#behaviors/door-lock";
-import { DoorLockDevice } from "#devices/door-lock";
-import { Endpoint } from "#endpoint/index.js";
-import { ServerNode } from "#node/ServerNode.js";
-import {
-    Days,
-    Hours,
-    ImplementationError,
-    MatterAggregateError,
-    Minutes,
-    Seconds,
-    Time,
-    Timestamp,
-} from "@matter/general";
-import { interaction, MockServerNode, MockSite, settled } from "@matter/node/testing";
-import {
-    ClusterId,
-    CommandId,
-    EndpointNumber,
-    FabricIndex,
-    Status,
-    StatusResponseError,
-    TlvOfModel,
-} from "@matter/types";
-import { DoorLock } from "@matter/types/clusters/door-lock";
-
-import CredentialRule = DoorLock.CredentialRule;
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/door-lock/DoorLockServerTest.ts | sed -n 1,40p`.
 
 ### 2.4 WindowCovering (`packages/node/test/behaviors/window-covering/`)
 
@@ -1388,50 +1001,7 @@ packages/node/test/behaviors/window-covering/WindowCoveringServerTest.ts:10: imp
 packages/node/test/behaviors/window-covering/WindowCoveringServerTest.ts:11: import { MockEndpoint } from "../../endpoint/mock-endpoint.js";
 ```
 
-First 40 lines of `packages/node/test/behaviors/window-covering/WindowCoveringServerTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { WindowCoveringServer } from "#behaviors/window-covering";
-import { MatterAggregateError } from "@matter/general";
-import { EnumValueConformanceError } from "@matter/protocol";
-import { WindowCovering } from "@matter/types/clusters/window-covering";
-import { MockEndpoint } from "../../endpoint/mock-endpoint.js";
-
-class TestWindowCoveringServer extends WindowCoveringServer.with(
-    "Lift",
-    "Tilt",
-    "PositionAwareLift",
-    "PositionAwareTilt",
-).set({
-    type: WindowCovering.WindowCoveringType.TiltBlindLift,
-    endProductType: WindowCovering.EndProductType.InteriorVenetianBlind,
-}) {
-    override initialize() {
-        this.state.currentPositionLiftPercent100ths = 5000; // Half open
-        this.state.currentPositionTiltPercent100ths = 5000; // Half tilted
-
-        return super.initialize();
-    }
-
-    override async handleMovement() {
-        // Skip default logic which is just an instant "jump" to target position and thus makes operationalStatus
-        // changes uninteresting
-    }
-}
-
-async function createTiltBlindLift() {
-    return MockEndpoint.createWith(TestWindowCoveringServer);
-}
-
-describe("WindowCoveringServer", () => {
-    it("emits operationalStatus change events when target position changes", async () => {
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/window-covering/WindowCoveringServerTest.ts | sed -n 1,40p`.
 
 ### 2.5 OnOff (`packages/node/test/behaviors/on-off/`)
 
@@ -1450,50 +1020,7 @@ packages/node/test/behaviors/on-off/OnOffServerTest.ts:12: import { ClusterId, C
 packages/node/test/behaviors/on-off/OnOffServerTest.ts:13: import { OnOff } from "@matter/types/clusters/on-off";
 ```
 
-First 40 lines of `packages/node/test/behaviors/on-off/OnOffServerTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { OnOffServer } from "#behaviors/on-off";
-import { OnOffLightDevice } from "#devices/on-off-light";
-import { MutableEndpoint } from "#endpoint/type/MutableEndpoint.js";
-import { MaybePromise } from "@matter/general";
-import { interaction, MockServerNode } from "@matter/node/testing";
-import { ClusterId, CommandId, EndpointNumber, Status, TlvInvokeResponseData, TypeFromSchema } from "@matter/types";
-import { OnOff } from "@matter/types/clusters/on-off";
-
-const HOLD = 0xffff;
-const LightingOnOff = OnOffServer.with("Lighting");
-
-describe("OnOffServer", () => {
-    it("accepts extensions of off-only commands", () => {
-        // This is a type-only test
-        class MyOnOffServer extends OnOffServer {
-            override on() {}
-        }
-
-        const x = {} as MyOnOffServer;
-
-        x satisfies { on(): MaybePromise };
-    });
-
-    it("properly supports async observers", async () => {
-        const server = await MockServerNode.createOnline();
-        const part = server.parts.get(1);
-
-        const observedValues = Array<boolean>();
-
-        part!.eventsOf(OnOffServer).onOff$Changed.on(async value => {
-            observedValues.push(value);
-        });
-
-        for (let i = 0; i < 2; i++) {
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/on-off/OnOffServerTest.ts | sed -n 1,40p`.
 
 ### 2.6 LevelControl (`packages/node/test/behaviors/level-control/`)
 
@@ -1509,50 +1036,7 @@ packages/node/test/behaviors/level-control/ColorTemperatureCouplingTest.ts:9: im
 packages/node/test/behaviors/level-control/ColorTemperatureCouplingTest.ts:10: import { LevelControl } from "@matter/types/clusters/level-control";
 ```
 
-First 40 lines of `packages/node/test/behaviors/level-control/ColorTemperatureCouplingTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { ColorTemperatureLightDevice } from "#devices/color-temperature-light";
-import { MockServerNode } from "@matter/node/testing";
-import { ColorControl } from "@matter/types/clusters/color-control";
-import { LevelControl } from "@matter/types/clusters/level-control";
-
-async function coupledLight(options: LevelControl.Options, managedTransitionTimeHandling = false) {
-    MockTime.reset();
-
-    const node = await MockServerNode.createOnline(undefined, { device: undefined });
-
-    const endpoint = await node.add(ColorTemperatureLightDevice, {
-        onOff: { onOff: true },
-        levelControl: { currentLevel: 254, options, managedTransitionTimeHandling },
-        colorControl: {
-            colorTempPhysicalMinMireds: 153,
-            colorTempPhysicalMaxMireds: 370,
-            colorMode: ColorControl.ColorMode.ColorTemperatureMireds,
-            enhancedColorMode: ColorControl.EnhancedColorMode.ColorTemperatureMireds,
-            colorTemperatureMireds: 300,
-            coupleColorTempToLevelMinMireds: 200,
-            startUpColorTemperatureMireds: null,
-            numberOfPrimaries: 0,
-        },
-    });
-
-    return { node, endpoint };
-}
-
-const REQUEST = { level: 1, transitionTime: null, optionsMask: {}, optionsOverride: {} };
-
-/** What the coupling produces at the minimum level, which is the physical maximum in mireds. */
-const MIREDS_AT_MIN_LEVEL = 370;
-
-/** What the color temperature reads before any coupling, which no coupled level produces. */
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/level-control/ColorTemperatureCouplingTest.ts | sed -n 1,40p`.
 
 #### `packages/node/test/behaviors/level-control/LevelControlServerTest.ts` — 315 lines
 
@@ -1568,50 +1052,7 @@ packages/node/test/behaviors/level-control/LevelControlServerTest.ts:11: import 
 packages/node/test/behaviors/level-control/LevelControlServerTest.ts:12: import { LevelControl } from "@matter/types/clusters/level-control";
 ```
 
-First 40 lines of `packages/node/test/behaviors/level-control/LevelControlServerTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { LevelControlServer } from "#behaviors/level-control";
-import { DimmableLightDevice } from "#devices/dimmable-light";
-import { Endpoint } from "#endpoint/Endpoint.js";
-import { Time } from "@matter/general";
-import { MockServerNode } from "@matter/node/testing";
-import { LevelControl } from "@matter/types/clusters/level-control";
-
-describe("LevelControlServer", () => {
-    before(MockTime.enable);
-
-    // TODO - this test is not deterministic.  We need to wait between steps before incrementing time.  Otherwise it
-    // takes several VM cycles for promises to resolve and things like the spinner can cause slight variance.  Disabling
-    // for now until we can rewrite as there's plenty of coverage in CHIP tests.
-
-    // TODO - not sure why only this test is non-deterministic.  Greater number of steps seems to play a role, possibly
-    // introducing additional noise from new gen GC
-
-    // it.only("emits CurrentLevel and RemainingTime updates quietly", async () => {
-    //     const { node, endpoint, events, complete } = await setup();
-
-    //     await changeLevel(endpoint);
-
-    //     await complete;
-
-    //     await node.close();
-
-    //     expect(events).deep.equals([
-    //         { kind: "time", ms: 0, value: 150 },
-    //         { kind: "level", ms: 300, value: 4 },
-    //         { kind: "level", ms: 1000, value: 13 },
-    //         { kind: "level", ms: 1000, value: 30 },
-    //         { kind: "level", ms: 1000, value: 47 },
-    //         { kind: "level", ms: 1000, value: 63 },
-    //         { kind: "level", ms: 1000, value: 80 },
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/level-control/LevelControlServerTest.ts | sed -n 1,40p`.
 
 #### `packages/node/test/behaviors/level-control/OnOffCouplingTest.ts` — 145 lines
 
@@ -1624,50 +1065,7 @@ packages/node/test/behaviors/level-control/OnOffCouplingTest.ts:8: import { Mock
 packages/node/test/behaviors/level-control/OnOffCouplingTest.ts:9: import { LevelControl } from "@matter/types/clusters/level-control";
 ```
 
-First 40 lines of `packages/node/test/behaviors/level-control/OnOffCouplingTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { DimmableLightDevice } from "#devices/dimmable-light";
-import { MockServerNode } from "@matter/node/testing";
-import { LevelControl } from "@matter/types/clusters/level-control";
-
-describe("LevelControl on/off coupling", () => {
-    before(MockTime.enable);
-
-    it("lifts the on/off coupling block when its transaction rolls back", async () => {
-        const { node, endpoint } = await coupledLight();
-
-        // Moving toward on with an onLevel configured blocks the on/off reaction that would otherwise move the level a
-        // second time
-        await expect(
-            node.online({ command: true }, async agent => {
-                await endpoint.agentFor(agent.context).levelControl.moveToLevelWithOnOff({
-                    level: 50,
-                    transitionTime: null,
-                    optionsMask: {},
-                    optionsOverride: {},
-                });
-
-                throw new Error("abandon the level change");
-            }),
-        ).rejected;
-
-        expect(endpoint.state.onOff.onOff).equals(false);
-
-        await endpoint.set({ onOff: { onOff: true } });
-
-        expect(endpoint.state.levelControl.currentLevel).equals(100);
-
-        await node.close();
-    });
-
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/level-control/OnOffCouplingTest.ts | sed -n 1,40p`.
 
 #### `packages/node/test/behaviors/level-control/RemainingTimeTest.ts` — 195 lines
 
@@ -1680,50 +1078,7 @@ packages/node/test/behaviors/level-control/RemainingTimeTest.ts:8: import { Time
 packages/node/test/behaviors/level-control/RemainingTimeTest.ts:9: import { MockServerNode } from "@matter/node/testing";
 ```
 
-First 40 lines of `packages/node/test/behaviors/level-control/RemainingTimeTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { DimmableLightDevice } from "#devices/dimmable-light";
-import { Timestamp } from "@matter/general";
-import { MockServerNode } from "@matter/node/testing";
-
-async function transitioningLight() {
-    MockTime.reset();
-
-    const node = await MockServerNode.createOnline(undefined, { device: undefined });
-    const endpoint = await node.add(DimmableLightDevice, {
-        onOff: { onOff: true },
-        levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
-    });
-
-    await node.online({ command: true }, async agent => {
-        const endpointAgent = endpoint.agentFor(agent.context);
-        await agent.context.transaction.addResources(endpointAgent.levelControl);
-        await endpointAgent.levelControl.moveToLevel({
-            level: 254,
-            transitionTime: 150,
-            optionsMask: {},
-            optionsOverride: {},
-        });
-    });
-
-    return { node, endpoint };
-}
-
-async function advance(steps: number) {
-    for (let i = 0; i < steps; i++) {
-        await MockTime.advance(99);
-    }
-}
-
-describe("LevelControl RemainingTime", () => {
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/level-control/RemainingTimeTest.ts | sed -n 1,40p`.
 
 ### 2.7 ColorControl (`packages/node/test/behaviors/color-control/`)
 
@@ -1741,50 +1096,7 @@ packages/node/test/behaviors/color-control/ColorControlServerTest.ts:11: import 
 packages/node/test/behaviors/color-control/ColorControlServerTest.ts:12: import { ColorControl } from "@matter/types/clusters/color-control";
 ```
 
-First 40 lines of `packages/node/test/behaviors/color-control/ColorControlServerTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { ColorControlServer } from "#behaviors/color-control";
-import { ExtendedColorLightDevice } from "#devices/extended-color-light";
-import { Agent } from "#endpoint/Agent.js";
-import { Duration, MaybePromise, Millis, Time, Timespan, Timestamp } from "@matter/general";
-import { MockServerNode } from "@matter/node/testing";
-import { ColorControl } from "@matter/types/clusters/color-control";
-
-const ColorLightDevice = ExtendedColorLightDevice.with(
-    ColorControlServer.with("HueSaturation", "EnhancedHue", "ColorLoop", "Xy", "ColorTemperature"),
-);
-
-const ColorLightDeviceWithoutColorLoop = ExtendedColorLightDevice.with(
-    ColorControlServer.with("HueSaturation", "EnhancedHue", "Xy", "ColorTemperature"),
-);
-
-describe("ColorControlServer", () => {
-    it("transitions cyclic hue downwards with correct events", async () => {
-        const { node, endpoint, events, complete } = await setup();
-
-        await endpoint.set({
-            colorControl: {
-                currentHue: 128,
-            },
-        });
-
-        await node.online({ command: true }, async agent => {
-            const endpointAgent = endpoint.agentFor(agent.context);
-
-            await agent.context.transaction.addResources(endpointAgent.colorControl);
-
-            await endpointAgent.colorControl.moveToHue({
-                hue: 129,
-                direction: ColorControl.Direction.Down,
-                transitionTime: 60,
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/color-control/ColorControlServerTest.ts | sed -n 1,40p`.
 
 #### `packages/node/test/behaviors/color-control/ColorConversionUtilsTest.ts` — 131 lines
 
@@ -1795,50 +1107,7 @@ Imports:
 packages/node/test/behaviors/color-control/ColorConversionUtilsTest.ts:7: import { hsvToRgb, miredsToXy, rgbToHsv, rgbToXy, xyToMireds, xyToRgb } from "#behaviors/color-control";
 ```
 
-First 40 lines of `packages/node/test/behaviors/color-control/ColorConversionUtilsTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { hsvToRgb, miredsToXy, rgbToHsv, rgbToXy, xyToMireds, xyToRgb } from "#behaviors/color-control";
-
-describe("ColorConversionUtils", () => {
-    it("converts hsv to rgb and back", () => {
-        const [r, g, b] = hsvToRgb(0, 1);
-        expect(r * 255).to.be.closeTo(255, 0.5);
-        expect(g * 255).to.be.closeTo(0, 0.5);
-        expect(b * 255).to.be.closeTo(0, 0.5);
-        const [h, s] = rgbToHsv(r, g, b);
-        expect(h).to.be.closeTo(0, 0.5);
-        expect(s).to.be.closeTo(1, 0.05);
-
-        const [r2, g2, b2] = hsvToRgb(120, 1);
-        expect(r2 * 255).to.be.closeTo(0, 0.5);
-        expect(g2 * 255).to.be.closeTo(255, 0.5);
-        expect(b2 * 255).to.be.closeTo(0, 0.5);
-        const [h2, s2] = rgbToHsv(r2, g2, b2);
-        expect(h2).to.be.closeTo(120, 0.5);
-        expect(s2).to.be.closeTo(1, 0.05);
-
-        const [r3, g3, b3] = hsvToRgb(240, 1);
-        expect(r3 * 255).to.be.closeTo(0, 0.5);
-        expect(g3 * 255).to.be.closeTo(0, 0.5);
-        expect(b3 * 255).to.be.closeTo(255, 0.5);
-        const [h3, s3] = rgbToHsv(r3, g3, b3);
-        expect(h3).to.be.closeTo(240, 0.5);
-        expect(s3).to.be.closeTo(1, 0.05);
-
-        const [r4, g4, b4] = hsvToRgb(317, 1);
-        expect(r4 * 255).to.be.closeTo(255, 0.5);
-        expect(g4 * 255).to.be.closeTo(0, 0.5);
-        expect(b4 * 255).to.be.closeTo(183, 0.5);
-        const [h4, s4] = rgbToHsv(r4, g4, b4);
-        expect(h4).to.be.closeTo(317, 0.5);
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/color-control/ColorConversionUtilsTest.ts | sed -n 1,40p`.
 
 #### `packages/node/test/behaviors/color-control/RemainingTimeTest.ts` — 72 lines
 
@@ -1852,50 +1121,7 @@ packages/node/test/behaviors/color-control/RemainingTimeTest.ts:9: import { Mock
 packages/node/test/behaviors/color-control/RemainingTimeTest.ts:10: import { ColorControl } from "@matter/types/clusters/color-control";
 ```
 
-First 40 lines of `packages/node/test/behaviors/color-control/RemainingTimeTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { ColorControlServer } from "#behaviors/color-control";
-import { ExtendedColorLightDevice } from "#devices/extended-color-light";
-import { MockServerNode } from "@matter/node/testing";
-import { ColorControl } from "@matter/types/clusters/color-control";
-
-async function advance(steps: number) {
-    for (let i = 0; i < steps; i++) {
-        await MockTime.advance(99);
-    }
-}
-
-describe("ColorControl RemainingTime", () => {
-    before(MockTime.enable);
-
-    // RemainingTime is optional in ColorControl, so an endpoint that neither supplies a value nor enables the
-    // attribute does not support it at all; enabling it is what the application does to opt in
-    it("reports the time left in a transition for an endpoint that enables the attribute", async () => {
-        MockTime.reset();
-
-        const node = await MockServerNode.createOnline(undefined, { device: undefined });
-        const endpoint = await node.add(
-            ExtendedColorLightDevice.with(
-                ColorControlServer.with("HueSaturation", "Xy", "ColorTemperature").enable({
-                    attributes: { remainingTime: true },
-                }),
-            ),
-            {
-                onOff: { onOff: true },
-                levelControl: { currentLevel: 254 },
-                colorControl: {
-                    managedTransitionTimeHandling: true,
-                    colorTempPhysicalMinMireds: 153,
-                    colorTempPhysicalMaxMireds: 370,
-                    colorMode: ColorControl.ColorMode.CurrentHueAndCurrentSaturation,
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/color-control/RemainingTimeTest.ts | sed -n 1,40p`.
 
 ### 2.8 Identify (`packages/node/test/behaviors/identify/`)
 
@@ -1914,50 +1140,7 @@ packages/node/test/behaviors/identify/IdentifyServerTest.ts:12: import { Cluster
 packages/node/test/behaviors/identify/IdentifyServerTest.ts:23: import { Identify } from "@matter/types/clusters/identify";
 ```
 
-First 40 lines of `packages/node/test/behaviors/identify/IdentifyServerTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { IdentifyServer } from "#behaviors/identify";
-import { ContactSensorDevice } from "#devices/contact-sensor";
-import { OnOffLightDevice } from "#devices/on-off-light";
-import type { Endpoint } from "#endpoint/Endpoint.js";
-import { interaction, MockServerNode } from "@matter/node/testing";
-import {
-    ClusterId,
-    CommandId,
-    EndpointNumber,
-    Status,
-    TlvEnum,
-    TlvField,
-    TlvInvokeResponseData,
-    TlvObject,
-    TypeFromSchema,
-} from "@matter/types";
-import { Identify } from "@matter/types/clusters/identify";
-
-const TlvTriggerEffectRequest = TlvObject({
-    effectIdentifier: TlvField(0, TlvEnum<Identify.EffectIdentifier>()),
-    effectVariant: TlvField(1, TlvEnum<Identify.EffectVariant>()),
-});
-
-const EFFECT = {
-    effectIdentifier: Identify.EffectIdentifier.Blink,
-    effectVariant: Identify.EffectVariant.Default,
-};
-
-describe("IdentifyServer", () => {
-    describe("triggerEffect", () => {
-        it("is unsupported on a device type that does not require it", async () => {
-            const node = await MockServerNode.createOnline(undefined, { device: undefined });
-            const endpoint = await node.add(ContactSensorDevice);
-
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/identify/IdentifyServerTest.ts | sed -n 1,40p`.
 
 ### 2.9 ServiceArea (`packages/node/test/behaviors/service-area/`)
 
@@ -1977,50 +1160,7 @@ packages/node/test/behaviors/service-area/ServiceAreaServerTest.ts:13: import { 
 packages/node/test/behaviors/service-area/ServiceAreaServerTest.ts:14: import { RvcRunMode } from "@matter/types/clusters/rvc-run-mode";
 ```
 
-First 40 lines of `packages/node/test/behaviors/service-area/ServiceAreaServerTest.ts`:
-
-```ts
-/**
- * @license
- * Copyright 2022-2026 Matter.js Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { ServiceAreaServer } from "#behaviors/service-area";
-import { RoboticVacuumCleanerDevice } from "#devices/robotic-vacuum-cleaner";
-import { Endpoint } from "#endpoint/Endpoint.js";
-import { ServerNode } from "#node/ServerNode.js";
-import { CommonAreaNamespaceTag } from "#tags/index.js";
-import { MockServerNode } from "@matter/node/testing";
-import { RvcOperationalState } from "@matter/types/clusters/rvc-operational-state";
-import { RvcRunMode } from "@matter/types/clusters/rvc-run-mode";
-
-const DeviceType = RoboticVacuumCleanerDevice.with(ServiceAreaServer.with("Maps", "SelectWhileRunning"));
-
-const nodes = new Array<ServerNode>();
-
-async function createNode(options?: Endpoint.Options<typeof DeviceType>) {
-    const node = await MockServerNode.create();
-    nodes.push(node);
-    if (!options) {
-        options = {};
-    }
-
-    const rvcRunMode = options.rvcRunMode ?? {};
-    options.rvcRunMode = {
-        supportedModes: [
-            {
-                label: "Idle",
-                mode: 0,
-                modeTags: [{ value: RvcRunMode.ModeTag.Idle }],
-            },
-            {
-                label: "Cleaning",
-                mode: 1,
-                modeTags: [{ value: RvcRunMode.ModeTag.Cleaning }],
-            },
-        ],
-```
+Its first 40 lines: `git show 862ad75f:packages/node/test/behaviors/service-area/ServiceAreaServerTest.ts | sed -n 1,40p`.
 
 ## 3. Go counterparts on main
 

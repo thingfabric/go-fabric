@@ -36,7 +36,7 @@ func main() {
 }
 
 func run(ctx context.Context) error {
-	// The zero Network listens on :5540 and advertises over DNS-SD: a nil
+	// The zero Network listens on port 5540 and advertises over DNS-SD: a nil
 	// Network.MDNS is the node's own mDNS responder, which answers
 	// every commissioner's discriminator browse.
 	n, err := newNode(ctx, "quickstart-device.db", node.Network{})

@@ -20,9 +20,9 @@ const (
 	bssidLength   = 6
 )
 
-// secEAP is connectedhomeip's internal sentinel (bit 7): an EAP-only
-// network is not reported as Unencrypted, and the bit is masked off before
-// the result is returned. Mirrors connectedhomeip
+// secEAP is connectedhomeip's own mark (bit 7) for a network with EAP only,
+// which must not come out as Unencrypted. The report never has it. Mirrors
+// connectedhomeip
 // src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1579-1585
 // at 043d5633 (kEAP).
 const secEAP netcommdef.WiFiSecurityBitmap = 1 << 7

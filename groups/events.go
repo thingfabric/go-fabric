@@ -43,17 +43,13 @@ type GroupMessageEvent struct {
 	// else the id of an unobfuscated wire header.
 	HeaderGroupID    datatype.GroupID
 	HasHeaderGroupID bool
-	// HeaderGroupFabricIndex is the fabric whose candidate key
-	// authenticated HeaderGroupID, so it owns the id; 0 for an id from a
-	// plain header. Mirrors matter.js GroupMessageRejection.Group
-	// .fabricIndex (packages/protocol/src/session/GroupSession.ts:58-65 at
-	// effbe2151).
+	// HeaderGroupFabricIndex is [DecodeError].GroupFabricIndex
+	// (GroupMessageRejection.Group.fabricIndex,
+	// packages/protocol/src/session/GroupSession.ts:58-66 at effbe2151).
 	HeaderGroupFabricIndex datatype.FabricIndex
-	// CandidateFabrics are, for a rejected message, the fabrics with at
-	// least one candidate key — a key with the message's session id whose
-	// key set GroupKeyMap maps to a group. Mirrors matter.js
-	// GroupMessageRejection.candidateFabrics (GroupSession.ts:43-47 at
-	// effbe2151).
+	// CandidateFabrics is [DecodeError].CandidateFabrics, for a rejected
+	// message (GroupMessageRejection.candidateFabrics, GroupSession.ts:43-47
+	// at effbe2151).
 	CandidateFabrics []datatype.FabricIndex
 	// SourceIP is the sender's address, when known.
 	SourceIP net.IP

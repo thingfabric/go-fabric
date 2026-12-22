@@ -155,9 +155,9 @@ type ClusterServer interface {
 	// when changed is not empty. changed is ignored with a non-nil err: a
 	// refused write has changed nothing.
 	//
-	// A write of a fabric-scoped list — an attribute the schema or the
-	// server's [ClusterDescription.FabricScopes] scope — comes from a request with
-	// an accessing fabric; one without is refused before the server is
+	// An attribute whose list is fabric-scoped, by the schema or by the
+	// server's [ClusterDescription.FabricScopes], is written by a request with
+	// an accessing fabric only; one without is refused before the server is
 	// called. The value the server receives is that fabric's entries
 	// alone, each with its FabricIndex field set to the accessing fabric
 	// by the dispatcher (the Go field named FabricIndex, of type uint8 or
@@ -827,9 +827,9 @@ type ConcentrationReadingsSource interface {
 // and marks the attributes dirty under it; the report itself goes out
 // under the subscription's own context.
 //
-// Returns an unsubscribe closure; idempotent — calling it more than
-// once is a no-op. The closure is the only safe way to detach the
-// callback; do not retain `cb` references elsewhere.
+// Returns a closure that ends the subscription; further calls of it do
+// nothing. The closure is the only safe way to detach the callback; do not
+// retain `cb` references elsewhere.
 //
 // Locking: the bridge registers and unregisters with none of its locks
 // held, so an implementation may invoke `cb` synchronously from inside
@@ -912,7 +912,8 @@ type ChangeNotifier interface {
 // listeners, before any listener runs. Unlike matter.js's, the context
 // is never nil.
 //
-// Returns an unsubscribe closure; calling it more than once is a no-op.
+// Returns a closure that ends the subscription; further calls of it do
+// nothing.
 type AttributeChangeNotifier interface {
 	OnAttributeChange(cb func(ctx context.Context, change Change)) (unsubscribe func())
 }
@@ -931,9 +932,9 @@ type AttributeChangeNotifier interface {
 // [AttributeChangeNotifier.OnAttributeChange], when the change happens, as
 // matter.js advances it at the commit
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// effbe2151). Mirrors matter.js's OnlineEvent.online — the observable "that
-// emits only those events conveyed between nodes", the event itself
-// normally and its QuietObservable for a server-side quieter element
+// effbe2151). Mirrors matter.js's OnlineEvent.online — the observable of what
+// goes to other nodes, the event itself normally and its QuietObservable for a
+// server-side quieter element
 // (packages/node/src/behavior/Events.ts:231-239, :269-300;
 // internal/ClusterDerivation.ts:211-212, :222 at effbe2151) — which
 // ServerBehaviorBacking subscribes, as the event's `quiet`, for the report
@@ -948,7 +949,8 @@ type AttributeChangeNotifier interface {
 // report, which a throttle's timer sends, takes the context of the last
 // change it carries, cancel-free.
 //
-// Returns an unsubscribe closure; calling it more than once is a no-op.
+// Returns a closure that ends the subscription; further calls of it do
+// nothing.
 type AttributeReportNotifier interface {
 	OnAttributeReport(cb func(ctx context.Context, change Change)) (unsubscribe func())
 }

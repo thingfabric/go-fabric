@@ -495,7 +495,7 @@ func calledFrom(res *rta.Result, roots []*ssa.Function) map[string]bool {
 // go/callgraph/rta/rta.go):
 //
 //   - a static call in a reachable function: an edge to its callee (visitFunc,
-//     :275);
+//     rta.go:275);
 //   - an invoke-mode call through interface I: an edge to C's method for every
 //     concrete runtime type C that implements I (visitInvoke :246, addRuntimeType
 //     :454-460, addInvokeEdge :238 — prog.LookupMethod);
@@ -588,7 +588,7 @@ func newRTAEdges(res *rta.Result, prog *ssa.Program) *rtaEdges {
 	return e
 }
 
-// methodFingerprint is rta.go's fingerprint scheme (:468-484): one bit per
+// methodFingerprint is rta.go's fingerprint scheme (rta.go:468-484): one bit per
 // method id, parameter and result count, so that a concrete type lacking a bit of the
 // interface's mask is rejected before types.Implements — which, called for every
 // pair, took three quarters of this tool's CPU. It only prunes: a type that

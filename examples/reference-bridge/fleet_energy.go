@@ -47,9 +47,9 @@ const (
 )
 
 // The WaterHeaterManagement test event triggers (connectedhomeip
-// src/app/clusters/water-heater-management-server/
-// WaterHeaterManagementTestEventTriggerHandler.h:46-70). The handler
-// clears the endpoint bits first (:75, clearEndpointInEventTrigger), the
+// WaterHeaterManagementTestEventTriggerHandler.h:46-70). The handler clears
+// the endpoint bits first (WaterHeaterManagementTestEventTriggerHandler.h:75,
+// clearEndpointInEventTrigger), the
 // same mask the SmokeCoAlarm triggers use here (control.go
 // smokeTriggerMask).
 const (
@@ -262,7 +262,7 @@ func (w *demoWaterHeater) changeHeatingLocked(ctx context.Context) {
 		w.setDemandLocked(ctx, next)
 	case off:
 		// A one-shot boost whose heating stops has reached its target:
-		// the boost is complete (:437-455).
+		// the boost is complete (WaterHeaterDelegateImpl.cpp:437-455).
 		if w.boosting && w.boost.OneShot != nil && *w.boost.OneShot {
 			w.boosting = false
 			w.stopTimerLocked()

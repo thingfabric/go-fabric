@@ -38,9 +38,10 @@ const FileIdentifier uint32 = 0x1BEEF11E
 // prefixSize is the fixed prefix: identifier, total size, header size.
 const prefixSize = 4 + 8 + 4
 
-// Digest algorithm identifiers from the IANA Named Information Hash
-// Algorithm Registry that matter.js computes (packages/general/src/crypto/
-// Crypto.ts:54-74, HashAlgorithmId / hashAlgorithmForId).
+// Digest algorithm identifiers matter.js can compute, by their numbers in
+// IANA's registry of hash algorithms for named information
+// (packages/general/src/crypto/Crypto.ts:54-74, HashAlgorithmId /
+// hashAlgorithmForId).
 const (
 	DigestSHA256  uint8 = 1
 	DigestSHA384  uint8 = 7
@@ -357,17 +358,17 @@ func ValidateFile(r io.Reader, opts FileOptions) (Header, error) {
 			return Header{}, fmt.Errorf("ota image: read payload: %w", err)
 		}
 		if uint64(n) != h.PayloadSize { //nolint:gosec // io.Copy never returns a negative count
-			return Header{}, invalid("OTA payload size mismatch: expected %d, got %d", h.PayloadSize, n)
+			return Header{}, invalid("the header states a payload of %d bytes, the file has %d", h.PayloadSize, n)
 		}
 		fullChecksum = base64.StdEncoding.EncodeToString(sum.Sum(nil))
 	}
 	// Without a computed checksum an expected one mismatches, as matter.js's
 	// undefined #fullFileChecksum does (OtaImageReader.ts:89-93).
 	if opts.ExpectedChecksum != "" && fullChecksum != opts.ExpectedChecksum {
-		return Header{}, invalid("OTA full file checksum mismatch: expected %q, got %q", opts.ExpectedChecksum, fullChecksum)
+		return Header{}, invalid("the file's checksum is to be %q and is %q", opts.ExpectedChecksum, fullChecksum)
 	}
 	if opts.ExpectedTotalSize != nil && *opts.ExpectedTotalSize != p.TotalSize && opts.ExpectedChecksum == "" {
-		return Header{}, invalid("OTA file size mismatch: expected %d, got %d", *opts.ExpectedTotalSize, p.TotalSize)
+		return Header{}, invalid("the file is to have %d bytes, its header states %d", *opts.ExpectedTotalSize, p.TotalSize)
 	}
 	return h, nil
 }
@@ -385,7 +386,7 @@ func verifyPayloadDigest(h Header, r io.Reader, w io.Writer) error {
 		return fmt.Errorf("ota image: read payload: %w", err)
 	}
 	if uint64(n) != h.PayloadSize { //nolint:gosec // io.Copy never returns a negative count
-		return invalid("OTA payload size mismatch: expected %d, got %d", h.PayloadSize, n)
+		return invalid("the header states a payload of %d bytes, the file has %d", h.PayloadSize, n)
 	}
 	if got := digest.Sum(nil); !bytes.Equal(got, h.ImageDigest) {
 		return invalid("OTA file digest mismatch %x vs. %x", got, h.ImageDigest)
@@ -408,7 +409,7 @@ func ExtractPayload(r io.Reader, w io.Writer, expectedTotalSize *uint64) (Header
 		return Header{}, err
 	}
 	if expectedTotalSize != nil && *expectedTotalSize != p.TotalSize {
-		return Header{}, invalid("OTA file size mismatch: expected %d, got %d", *expectedTotalSize, p.TotalSize)
+		return Header{}, invalid("the file is to have %d bytes, its header states %d", *expectedTotalSize, p.TotalSize)
 	}
 	return h, nil
 }

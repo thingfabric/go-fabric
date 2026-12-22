@@ -106,8 +106,6 @@ func TestProviderArgumentsGatedFieldsParityMatterjsServer(t *testing.T) {
 			}
 		}
 	})
-	// streamUsage is no stream list; it is here because its conformance names
-	// the session id.
 	t.Run("reports streamUsage on a re-offer, which no list of stream fields would carry", func(t *testing.T) {
 		req := reOffer()
 		req.StreamUsage = ptr(wpdef.StreamUsageEnum(4))
@@ -116,8 +114,6 @@ func TestProviderArgumentsGatedFieldsParityMatterjsServer(t *testing.T) {
 			t.Errorf("notices = %q", notices)
 		}
 	})
-	// metadataEnabled's conformance ends with the condition, without an
-	// alternative; the field is sent even so.
 	t.Run("reports metadataEnabled on a re-offer", func(t *testing.T) {
 		req := reOffer()
 		req.MetadataEnabled = ptr(true)
@@ -126,8 +122,6 @@ func TestProviderArgumentsGatedFieldsParityMatterjsServer(t *testing.T) {
 			t.Errorf("notices = %q", notices)
 		}
 	})
-	// videoStreamId is optional ("O, D") and depends on nothing, so it gives
-	// no notice.
 	t.Run("says nothing for a field whose conformance names no condition", func(t *testing.T) {
 		req := reOffer()
 		req.VideoStreamId = &spec.Nullable[uint16]{Value: 3}
@@ -150,8 +144,6 @@ func TestProviderArgumentsGatedFieldsParityMatterjsServer(t *testing.T) {
 			t.Errorf("notices = %q", n)
 		}
 	})
-	// A SolicitOffer has no session id for a field to depend on, which is why
-	// its method hands no notices back (noticeCommands).
 	t.Run("says nothing for SolicitOffer", func(t *testing.T) {
 		req := wpdef.SolicitOfferRequest{StreamUsage: 4, VideoStreams: &[]uint16{1}}
 		if n := providerNotices(t, cmdSolicitOffer, req, ""); len(n) != 0 {
@@ -272,7 +264,6 @@ func TestProviderArgumentsFieldsParityMatterjsServer(t *testing.T) {
 		if msg := providerRefusal(t, cmdProvideOffer, req); msg != "iceTransportPolicy must be 1 to 16 characters" {
 			t.Errorf("refusal %q", msg)
 		}
-		// sdp has no limit in the model.
 		req = firstOffer()
 		req.Sdp = ""
 		if _, err := checkRequest(cmdProvideOffer, req, ""); err != nil {

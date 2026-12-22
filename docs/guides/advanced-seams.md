@@ -329,8 +329,8 @@ node's attestation validated when it was commissioned
 Warn line, `ota.manager.attested_identity_mismatch`, and answered as any
 other query: nothing is refused on it. The ids are kept only when the
 attestation verified the DAC chain against the trust store up to a
-production root, the Certification Declaration is not signed by the Matter
-test CD signer and no error finding stands; a node commissioned before the
+production root, the Certification Declaration is no test one
+and no error finding stands; a node commissioned before the
 record kept them, without a trust store, under a test root or a test-signed
 declaration, or with a failed attestation or an error finding the policy
 accepted, is not judged.

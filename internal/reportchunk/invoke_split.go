@@ -16,10 +16,9 @@ import (
 // AES-CCM tag (16 B) and headroom.
 const UDPHardCap = udp.MaxDatagramSize - 200
 
-// SplitInvoke splits resp into the messages it goes out in: one when it fits
-// budget, else as many as needed, every one but the last with
-// MoreChunkedMessages. It is the one rule of both servers of invokes, the
-// bridge's and the client role's (client/interaction).
+// SplitInvoke splits resp into messages of at most budget; MoreChunkedMessages
+// is set where another one follows. It is the one rule of both servers of
+// invokes, the bridge's and the client role's (client/interaction).
 //
 // The split is between responses, never inside one: a message ends before
 // the response that would pass budget, and a response alone in its message

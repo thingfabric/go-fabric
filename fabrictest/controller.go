@@ -493,9 +493,9 @@ func (s *Site) UncommissionedPair(opts PairOptions) *Pair {
 	return &Pair{Controller: c, Device: d}
 }
 
-// CommissionedPair adds a controller and a device and commissions the
-// device onto the controller's fabric — MockSite.addCommissionedPair
-// (mock-site.ts:156). A failed commissioning fails the test.
+// CommissionedPair is a new controller with a new device on its fabric —
+// MockSite.addCommissionedPair (mock-site.ts:156). A failed commissioning
+// fails the test.
 func (s *Site) CommissionedPair(opts PairOptions) *Pair {
 	s.tb.Helper()
 	u := s.UncommissionedPair(opts)

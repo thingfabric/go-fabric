@@ -25,12 +25,11 @@ const (
 	PolicyPerGroup uint8 = 1
 )
 
-// DefaultMcastAddrPolicy is the policy of a group without Groupcast
-// properties — a group created through the Groups cluster — on a node whose
-// Groupcast server supports the PerGroup feature, the only kind this module
-// builds: such a group keeps the ff35 address it had before Groupcast.
-// Mirrors matter.js GroupcastServer #defaultMcastAddrPolicy and Groups.multicastAddress, which uses the
-// per-group address for a group without a policy.
+// DefaultMcastAddrPolicy covers the groups nobody set a policy for, those of
+// the Groups cluster above all. With it they keep the ff35 address they had
+// before Groupcast. A Groupcast server without the PerGroup feature would need
+// another default; this module builds none. Mirrors matter.js GroupcastServer
+// #defaultMcastAddrPolicy and Groups.multicastAddress.
 const DefaultMcastAddrPolicy = PolicyPerGroup
 
 // UnmappedKeySetID is the Membership KeySetId of a group GroupKeyMap does
@@ -83,8 +82,8 @@ func (f *fabricGroups) multicastAddress(groupID datatype.GroupID) net.IP {
 // received on, following its policy. Mirrors matter.js
 // FabricGroups.multicastAddressFor. Group id 0 is [ErrInvalidGroupID].
 func (m *Manager) MulticastAddressFor(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (net.IP, error) {
-	// Mirrors matter.js packages/protocol/src/groups/Groups.ts:98-99
-	// (GroupId.assertGroupId refuses the unspecified group id 0).
+	// Mirrors matter.js packages/protocol/src/groups/Groups.ts:107-108 at
+	// effbe2151 (GroupId.assertGroupId refuses the unspecified group id 0).
 	if groupID == 0 {
 		return nil, ErrInvalidGroupID
 	}

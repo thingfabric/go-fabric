@@ -478,9 +478,8 @@ type StepData struct {
 	Reconnect *ReconnectState `json:"reconnect,omitempty"`
 }
 
-// ReconnectState is the device's network state the operational
-// reconnect's probe read last, each field unset when the device did not
-// report it.
+// ReconnectState is the device's network state the operational reconnect's
+// probe read last; a field without a value was not in the device's report.
 type ReconnectState struct {
 	// ThreadRole is ThreadNetworkDiagnostics RoutingRole by its enum name
 	// ("Leader", "Router", …).

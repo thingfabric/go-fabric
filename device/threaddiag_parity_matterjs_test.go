@@ -27,14 +27,14 @@ func threadDiagAttributes(t *testing.T, key string, decl tndef.Declare) []dataty
 }
 
 // TestParityMatterJS_ThreadNetworkDiagnosticsProvisional ports
-// packages/node/test/behaviors/thread-network-diagnostics/
-// ThreadNetworkDiagnosticsProvisionalTest.ts at effbe2151 (:11-36):
-// ExtAddress (0x3F) and Rloc16 (0x40) are provisional ("P, M") in Matter
-// 1.6, so they are absent until the application supplies a value — here a
-// declaration's Initial, null as in the matter.js case (:32). The
-// provisional term makes the mandatory one optional (spec.Conformance's
-// applicability, after packages/model/src/aspects/Conformance.ts), and an
-// optional attribute with a value is served (ValidatedElements.ts:251-252).
+// packages/node/test/behaviors/thread-network-diagnostics/ThreadNetworkDiagnosticsProvisionalTest.ts
+// at effbe2151 (:11-36): 1.6 has ExtAddress (0x3F) and Rloc16 (0x40) as
+// provisional, "P, M", and without a value from the application they are not
+// served — here the value is a declaration's Initial, null as in the matter.js
+// case (:32). The provisional term makes the mandatory one optional
+// (spec.Conformance's applicability, after
+// packages/model/src/aspects/Conformance.ts), and an optional attribute with a
+// value is served (ValidatedElements.ts:251-252).
 func TestParityMatterJS_ThreadNetworkDiagnosticsProvisional(t *testing.T) {
 	t.Parallel()
 	t.Run("are absent by default", func(t *testing.T) {

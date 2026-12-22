@@ -9,8 +9,8 @@
 // contract.FabricScopedState, or is listed with the reason it holds no
 // such state (owner decision 37, review II).
 //
-// matter.js strips every attribute whose access is fabric-scoped (F) or
-// fabric-sensitive (S) by schema, whatever the server's logic
+// matter.js strips every attribute with an "F" or an "S" in its access by
+// schema, whatever the server's logic
 // (packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:41-73 at
 // effbe2151; AttributeModel.fabricScoped). A Go server keeps such state in
 // its own fields, so the node reaches it only through the contract

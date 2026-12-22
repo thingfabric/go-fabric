@@ -207,9 +207,8 @@ func TestOptionalClusterWithItsAlterations(t *testing.T) {
 
 // TestDimmableLightServesMinAndMaxLevel: a default DimmableLight serves
 // MinLevel 1 and MaxLevel 254, as matter.js's DimmableLightDevice does
-// (dimmable-light.ts alterations; LevelControlServer.ts:113-120 sets both
-// at initialisation, "Spec 1.5.1 made minLevel/maxLevel mandatory at rev
-// 7").
+// (dimmable-light.ts alterations; LevelControlServer.ts:113-120 sets both at
+// initialisation, as revision 7 of the cluster has them mandatory).
 func TestDimmableLightServesMinAndMaxLevel(t *testing.T) {
 	t.Parallel()
 	d, err := NewDimmableLight(context.Background(), testOptions("d"))

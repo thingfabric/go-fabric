@@ -97,8 +97,7 @@ const (
 	triggerEvseTriggerRFID             = energy.TriggerEvseTriggerRFID
 )
 
-// The DeviceEnergyManagement test event triggers (src/app/clusters/
-// device-energy-management-server/
+// The DeviceEnergyManagement test event triggers (connectedhomeip
 // DeviceEnergyManagementTestEventTriggerHandler.h:43-83).
 const (
 	triggerDemPowerAdjustment                = energy.TriggerDemPowerAdjustment
@@ -266,10 +265,10 @@ func (e *demoEvse) computeChargingSchedule(ctx context.Context) {
 	now := e.now()
 	local := now.Local()
 	dayMap := uint8(1) << uint(local.Weekday())            // GetLocalDayOfWeekNow (EnergyTimeUtils.cpp:51-66)
-	minutesNow := uint16(local.Hour()*60 + local.Minute()) //nolint:gosec // < 1440; GetMinutesPastMidnight (:94-113)
+	minutesNow := uint16(local.Hour()*60 + local.Minute()) //nolint:gosec // < 1440; GetMinutesPastMidnight (EnergyTimeUtils.cpp:94-113)
 	nowEpoch := matterEpochAt(now)
 	var sched energy.ChargeSchedule
-	if e.evse.IsPluggedIn() && e.evse.SupplyState() == evse.SupplyStateChargingEnabled { // :385
+	if e.evse.IsPluggedIn() && e.evse.SupplyState() == evse.SupplyStateChargingEnabled { // EVSEManufacturerImpl.cpp:385
 		var (
 			minutes uint16
 			soc     *uint8
@@ -277,7 +276,7 @@ func (e *demoEvse) computeChargingSchedule(ctx context.Context) {
 			found   bool
 		)
 		searchDay := uint32(0)
-		for searchDay < 2 { // :388-408
+		for searchDay < 2 { // EVSEManufacturerImpl.cpp:388-408
 			minutes, soc, added, found = e.findNextTarget(dayMap, minutesNow, searchDay != 0)
 			if found {
 				break
@@ -288,12 +287,12 @@ func (e *demoEvse) computeChargingSchedule(ctx context.Context) {
 				dayMap = uint8(evse.TargetDayOfWeekSunday)
 			}
 		}
-		if found { // :410-423
+		if found { // EVSEManufacturerImpl.cpp:410-423
 			target := ((nowEpoch / 60) + uint32(minutes) + searchDay*1440 - uint32(minutesNow)) * 60
 			sched.TargetTime = &target
 			sched.StartTime = e.startTime(target, nowEpoch, e.requiredEnergy(&soc, &added))
 		}
-		sched.TargetSoC, sched.RequiredEnergy = soc, added // :427-430
+		sched.TargetSoC, sched.RequiredEnergy = soc, added // EVSEManufacturerImpl.cpp:427-430
 	}
 	if err := e.evse.SetChargeSchedule(ctx, sched); err != nil {
 		slog.Warn("evse.schedule", slog.String("device", e.name), slog.Any("err", err))
@@ -331,18 +330,18 @@ func (e *demoEvse) requiredEnergy(soc **uint8, added **int64) int64 {
 	if *soc != nil {
 		if e.evse.HasFeature(evse.FeatureSoCReporting) {
 			vehicle, capacity := e.evse.StateOfCharge(), e.evse.BatteryCapacity()
-			if vehicle != nil && capacity != nil { // :227-240
+			if vehicle != nil && capacity != nil { // EVSEManufacturerImpl.cpp:227-240
 				*added = nil
 				return max(0, (int64(**soc)-int64(*vehicle))*(*capacity)/100)
 			}
-		} else { // :244-258
+		} else { // EVSEManufacturerImpl.cpp:244-258
 			return evseMaxRequiredEnergy
 		}
 	}
-	if *added == nil { // :263-271
+	if *added == nil { // EVSEManufacturerImpl.cpp:263-271
 		return evseMaxRequiredEnergy
 	}
-	*soc = nil // :273-278
+	*soc = nil // EVSEManufacturerImpl.cpp:273-278
 	return **added
 }
 
@@ -387,7 +386,7 @@ func (e *demoEvse) testEventTrigger(ctx context.Context, trigger uint64) bool { 
 		}
 	}
 	switch trigger {
-	case triggerEvseBasicFunctionality: // :53-71
+	case triggerEvseBasicFunctionality: // EnergyEvseEventTriggers.cpp:53-71
 		e.saved.maxHwCharge, e.saved.maxHwDischarge = s.MaxHardwareChargeCurrent(), s.MaxHardwareDischargeCurrent()
 		e.saved.circuit, e.saved.userMax, e.saved.hwBasic = s.CircuitCapacity(), s.UserMaximumChargeCurrent(), s.HardwareState()
 		logged(s.SetMaxHardwareChargeCurrent(ctx, 32000))
@@ -395,46 +394,46 @@ func (e *demoEvse) testEventTrigger(ctx context.Context, trigger uint64) bool { 
 		logged(s.SetCircuitCapacity(ctx, 32000))
 		logged(s.SetUserMaximumChargeCurrent(ctx, 32000))
 		logged(s.SetHardwareState(ctx, evse.StateNotPluggedIn))
-	case triggerEvseBasicFunctionalityClear: // :72-83
+	case triggerEvseBasicFunctionalityClear: // EnergyEvseEventTriggers.cpp:72-83
 		logged(s.SetMaxHardwareChargeCurrent(ctx, e.saved.maxHwCharge))
 		logged(s.SetMaxHardwareDischargeCurrent(ctx, e.saved.maxHwDischarge))
 		logged(s.SetCircuitCapacity(ctx, e.saved.circuit))
 		logged(s.SetUserMaximumChargeCurrent(ctx, e.saved.userMax))
 		logged(s.SetHardwareState(ctx, e.saved.hwBasic))
-	case triggerEvsePluggedIn: // :84-93
+	case triggerEvsePluggedIn: // EnergyEvseEventTriggers.cpp:84-93
 		e.saved.cable, e.saved.hwPluggedIn = s.CableAssemblyLimit(), s.HardwareState()
 		logged(s.SetCableAssemblyLimit(ctx, 63000))
 		logged(s.SetHardwareState(ctx, evse.StatePluggedInNoDemand))
-	case triggerEvsePluggedInClear: // :94-99
+	case triggerEvsePluggedInClear: // EnergyEvseEventTriggers.cpp:94-99
 		logged(s.SetCableAssemblyLimit(ctx, e.saved.cable))
 		logged(s.SetHardwareState(ctx, e.saved.hwPluggedIn))
-	case triggerEvseChargeDemand: // :101-107
+	case triggerEvseChargeDemand: // EnergyEvseEventTriggers.cpp:101-107
 		e.saved.hwDemand = s.HardwareState()
 		logged(s.SetHardwareState(ctx, evse.StatePluggedInDemand))
-	case triggerEvseChargeDemandClear: // :108-113
+	case triggerEvseChargeDemandClear: // EnergyEvseEventTriggers.cpp:108-113
 		logged(s.SetHardwareState(ctx, e.saved.hwDemand))
-	case triggerEvseTimeOfUseMode, triggerEvseTimeOfUseModeClear: // :114-121, a TODO in chip
-	case triggerEvseGroundFault: // :122-127
+	case triggerEvseTimeOfUseMode, triggerEvseTimeOfUseModeClear: // EnergyEvseEventTriggers.cpp:114-121, a TODO in chip
+	case triggerEvseGroundFault: // EnergyEvseEventTriggers.cpp:122-127
 		logged(s.SetFault(ctx, evse.FaultStateGroundFault))
-	case triggerEvseOverTemperatureFault: // :129-134
+	case triggerEvseOverTemperatureFault: // EnergyEvseEventTriggers.cpp:129-134
 		logged(s.SetFault(ctx, evse.FaultStateOverTemperature))
-	case triggerEvseFaultClear: // :136-141
+	case triggerEvseFaultClear: // EnergyEvseEventTriggers.cpp:136-141
 		logged(s.SetFault(ctx, evse.FaultStateNoError))
-	case triggerEvseDiagnosticsComplete: // :143-148
+	case triggerEvseDiagnosticsComplete: // EnergyEvseEventTriggers.cpp:143-148
 		logged(s.DiagnosticsComplete(ctx))
-	case triggerEvseSetSoCLow, triggerEvseSetSoCHigh: // :150-169: 20 % or 95 % of 70 kWh
+	case triggerEvseSetSoCLow, triggerEvseSetSoCHigh: // EnergyEvseEventTriggers.cpp:150-169: 20 % or 95 % of 70 kWh
 		soc, capacity := uint8(20), int64(70000000)
 		if trigger == triggerEvseSetSoCHigh {
 			soc = 95
 		}
 		logged(s.SetStateOfCharge(ctx, &soc))
 		logged(s.SetBatteryCapacity(ctx, &capacity))
-	case triggerEvseSetSoCClear: // :170-179
+	case triggerEvseSetSoCClear: // EnergyEvseEventTriggers.cpp:170-179
 		logged(s.SetStateOfCharge(ctx, nil))
 		logged(s.SetBatteryCapacity(ctx, nil))
-	case triggerEvseSetVehicleID: // :180-186
+	case triggerEvseSetVehicleID: // EnergyEvseEventTriggers.cpp:180-186
 		logged(s.SetVehicleID(ctx, "Test-Vehicle-ID-012345789-ABCDEF"))
-	case triggerEvseTriggerRFID: // :187-194
+	case triggerEvseTriggerRFID: // EnergyEvseEventTriggers.cpp:187-194
 		logged(s.ReportRFID(ctx, []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99}))
 	default:
 		return false
@@ -492,7 +491,7 @@ func (d *demoDem) device(ctx context.Context, opts device.Options) (*device.Devi
 	}
 	modes := []demmdef.ModeOptionStruct{
 		mode("No energy management (forecast only)", demModeNoOptimization, demmdef.ModeTagNoOptimization),
-		mode("Device optimizes (no local or grid control)", demModeDeviceOnlyOptimization, demmdef.ModeTagDeviceOptimization),
+		mode("Device optimizes on its own", demModeDeviceOnlyOptimization, demmdef.ModeTagDeviceOptimization),
 		mode("Optimized within building", demModeDeviceAndLocalOptimization, demmdef.ModeTagLocalOptimization, demmdef.ModeTagDeviceOptimization),
 		mode("Optimized for grid", demModeDeviceAndGridOptimization, demmdef.ModeTagDeviceOptimization, demmdef.ModeTagGridOptimization),
 		mode("Optimized for grid and building", demModeAllOptimization,
@@ -725,40 +724,40 @@ func (d *demoDem) testEventTrigger(ctx context.Context, trigger uint64) bool { /
 		return false
 	}
 	switch trigger {
-	case triggerDemPowerAdjustment: // :137-155: 5 kW to 30 kW, 10 s to 60 s
+	case triggerDemPowerAdjustment: // DEMTestEventTriggers.cpp:137-155: 5 kW to 30 kW, 10 s to 60 s
 		d.setCapability(ctx, 5000*1000, 30000*1000, 10, 60)
 	case triggerDemPowerAdjustmentClear, triggerDemPausableClear, triggerDemForecastAdjustmentClear,
-		triggerDemConstraintBasedAdjustmentClear: // :157-177
+		triggerDemConstraintBasedAdjustmentClear: // DEMTestEventTriggers.cpp:157-177
 		d.setCapability(ctx, 0, 0, 0, 0)
-	case triggerDemUserOptOutLocalOptimization: // :382-385
+	case triggerDemUserOptOutLocalOptimization: // DEMTestEventTriggers.cpp:382-385
 		d.optOut(ctx, dem.OptOutStateLocalOptOut)
-	case triggerDemUserOptOutGridOptimization: // :386-389
+	case triggerDemUserOptOutGridOptimization: // DEMTestEventTriggers.cpp:386-389
 		d.optOut(ctx, dem.OptOutStateGridOptOut)
-	case triggerDemUserOptOutClearAll: // :390-393
+	case triggerDemUserOptOutClearAll: // DEMTestEventTriggers.cpp:390-393
 		d.optOut(ctx, dem.OptOutStateNoOptOut)
-	case triggerDemStartTimeAdjustment: // :179-208
+	case triggerDemStartTimeAdjustment: // DEMTestEventTriggers.cpp:179-208
 		d.configureForecast(ctx, 2)
 		f := d.current(ctx)
 		now := matterEpochNow()
 		earliest, latest := spec.ValueOf(now-60), now*3+60
 		f.StartTime, f.EarliestStartTime, f.EndTime, f.LatestEndTime = now, &earliest, now*3, &latest
 		d.setForecast(ctx, f)
-	case triggerDemStartTimeAdjustmentClear: // :210-222
+	case triggerDemStartTimeAdjustmentClear: // DEMTestEventTriggers.cpp:210-222
 		f := d.current(ctx)
 		f.StartTime, f.EndTime, f.EarliestStartTime, f.LatestEndTime = 0, 0, nil, nil
 		d.setForecast(ctx, f)
-	case triggerDemPausable, triggerDemForecast: // :229-232, :243-246
+	case triggerDemPausable, triggerDemForecast: // DEMTestEventTriggers.cpp:229-232, :243-246
 		d.configureForecast(ctx, 2)
-	case triggerDemPausableNextSlot: // :234-241
+	case triggerDemPausableNextSlot: // DEMTestEventTriggers.cpp:234-241
 		f := d.current(ctx)
 		f.ActiveSlotNumber = spec.ValueOf(uint16(1))
 		d.setForecast(ctx, f)
-	case triggerDemForecastClear: // :248-259: the static, not the current forecast
+	case triggerDemForecastClear: // DEMTestEventTriggers.cpp:248-259: the static, not the current forecast
 		f := &d.forecast
 		f.StartTime, f.EndTime, f.EarliestStartTime, f.LatestEndTime = 0, 0, nil, nil
 		f.IsPausable, f.ActiveSlotNumber, f.Slots = false, spec.NullOf[uint16](), nil
 		d.setForecast(ctx, f)
-	case triggerDemForecastAdjustment: // :261-275
+	case triggerDemForecastAdjustment: // DEMTestEventTriggers.cpp:261-275
 		d.configureForecast(ctx, 2)
 		f := d.current(ctx)
 		s0 := &d.slots[0]
@@ -766,22 +765,22 @@ func (d *demoDem) testEventTrigger(ctx context.Context, trigger uint64) bool { /
 		s0.MinDurationAdjustment, s0.MaxDurationAdjustment = ptr(uint32(120)), ptr(uint32(240))
 		f.Slots = append([]dem.SlotStruct(nil), d.slots[:2]...)
 		d.setForecast(ctx, f)
-	case triggerDemForecastAdjustmentNextSlot: // :277-283
+	case triggerDemForecastAdjustmentNextSlot: // DEMTestEventTriggers.cpp:277-283
 		f := d.current(ctx)
 		if !f.ActiveSlotNumber.Null {
 			f.ActiveSlotNumber = spec.ValueOf(f.ActiveSlotNumber.Value + 1)
 		}
 		d.setForecast(ctx, f)
-	case triggerDemConstraintBasedAdjustment: // :285-288
+	case triggerDemConstraintBasedAdjustment: // DEMTestEventTriggers.cpp:285-288
 		d.configureForecast(ctx, 4)
-	case triggerDemPowerRangeAdjustment: // :290-329: AbsMinPower 1 kW, AbsMaxPower 7.6 kW
+	case triggerDemPowerRangeAdjustment: // DEMTestEventTriggers.cpp:290-329: AbsMinPower 1 kW, AbsMaxPower 7.6 kW
 		if !d.saved {
 			st := d.srv.Get(ctx)
 			d.savedMin, d.savedMax, d.saved = st.AbsMinPower, st.AbsMaxPower, true
 		}
 		minPower, maxPower := int64(1000000), int64(7600000)
 		_ = d.srv.Set(ctx, dem.Patch{AbsMinPower: &minPower, AbsMaxPower: &maxPower})
-	case triggerDemPowerRangeAdjustmentClear: // :331-364
+	case triggerDemPowerRangeAdjustmentClear: // DEMTestEventTriggers.cpp:331-364
 		if d.saved {
 			_ = d.srv.Set(ctx, dem.Patch{AbsMinPower: &d.savedMin, AbsMaxPower: &d.savedMax})
 			d.saved = false

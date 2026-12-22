@@ -52,9 +52,9 @@ type DoorLockUser struct {
 	LastModifiedFabricIndex datatype.FabricIndex
 	// CreatedThroughMatter and ModifiedThroughMatter say whether a Matter
 	// command created the user and made its last change: GetUser answers
-	// CreatorFabricIndex and LastModifiedFabricIndex only when the flag is
-	// set, and null for a record the host seeded, which keeps both false
-	// (cluster/lock DoorLockConfig.Initial).
+	// CreatorFabricIndex and LastModifiedFabricIndex for a true one, and null
+	// for false, as for a user the host seeded (cluster/lock
+	// DoorLockConfig.Initial).
 	CreatedThroughMatter  bool
 	ModifiedThroughMatter bool
 	// ExpiringUserExpiresAt is the wall-clock deadline of an ExpiringUser

@@ -195,7 +195,7 @@ func cameraSessionCode(r *Report, b *CameraSession, note func(string, ...any)) C
 	}
 	for i := range b.Signals {
 		if b.Signals[i].Kind == "refused" {
-			note("At %s this controller refused the camera's %s for a session it does not hold.", at(b.Signals[i].At), b.Signals[i].Refused)
+			note("At %s this controller refused the camera's %s, whose session it does not know.", at(b.Signals[i].At), b.Signals[i].Refused)
 			return CodeCameraSignalRefused
 		}
 	}

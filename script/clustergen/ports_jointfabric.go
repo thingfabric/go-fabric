@@ -66,8 +66,8 @@ var jointFabricPorts = map[string]portSet{
 			"DatastoreStore persists the datastore's tables as one settings",
 			"record under the device's StableKey; the node's store",
 			"(node.Node.Store) is one. Without one the tables stay in memory, as",
-			"connectedhomeip keeps them (JointFabricDatastore.h:562, \"TODO:",
-			"Persist these members\").",
+			"connectedhomeip keeps them (JointFabricDatastore.h:885-893 at",
+			"043d5633).",
 		},
 		field: "Store",
 		methods: []string{

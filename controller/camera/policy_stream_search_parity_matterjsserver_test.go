@@ -42,8 +42,8 @@ type walkOptions struct {
 	fits func(videoEnvelope) bool
 }
 
-// walk runs a search to its end, as the allocate ladder does. camera is the
-// answer to each window; room is whether making room succeeds.
+// walk plays the allocate ladder's part for a search: camera answers its asks,
+// room its requests for an eviction.
 func walk(t *testing.T, plan videoPlan, camera func(videoEnvelope) cameraAnswer, opts walkOptions) (asked []string, acceptedWindow bool, search *videoWindowSearch) {
 	t.Helper()
 	fits := opts.fits
@@ -124,8 +124,6 @@ func TestVideoWindowSearchUnservableParityMatterjsServer(t *testing.T) {
 			t.Errorf("asked %q, accepted %v", asked, ok)
 		}
 	})
-	// 2560x1440 is too much for the offer above 15 fps. At 1280x720 it decodes
-	// 60, and the plan's cap is 30.
 	bounded := func() videoPlan {
 		p := searchPlan()
 		p.envelope.minFrameRate, p.envelope.maxFrameRate = 15, 15
@@ -239,8 +237,6 @@ func TestVideoWindowSearchCapacityParityMatterjsServer(t *testing.T) {
 		}
 		expectAsked(t, asked, []string{"2560x1440@30-30 8000000", "1280x720@30-30 8000000", "640x360@30-30 8000000", "makeRoom", "2560x1440@30-30 8000000", "1280x720@30-30 8000000"})
 	})
-	// The budget can shrink although a stream was freed, if someone else
-	// allocates one.
 	t.Run("does not return to a window the camera refused as unservable once room was made", func(t *testing.T) {
 		tight := false
 		asked, ok, _ := walk(t, searchPlan(), func(w videoEnvelope) cameraAnswer {
@@ -328,7 +324,6 @@ func TestVideoWindowSearchBitRateFloorParityMatterjsServer(t *testing.T) {
 				"960x540@30-30 2000000", "960x540@30-30 1000000", "960x540@30-30 500000", "960x540@15-15 500000", "960x540@7-7 500000",
 				"640x360@30-30 500000", "640x360@15-15 500000", "640x360@7-7 500000",
 			}
-			// Asked last, unless the full-size window is the same one.
 			if !order.reversed {
 				want = append(want, "1920x1080@30-30 500000")
 			}
@@ -389,7 +384,6 @@ func TestVideoWindowSearchBudgetParityMatterjsServer(t *testing.T) {
 		}
 		expectAsked(t, asked, []string{"640x360@30-30 8000000"})
 	})
-	// The budget is below the smallest window, 640x360 at 7 fps.
 	t.Run("after making room, asks a smaller size the budget now carries instead of making room again", func(t *testing.T) {
 		free, rooms := int64(1000000), 0
 		fits := func(w videoEnvelope) bool { return encodedPixelRate(w) <= free }
@@ -404,7 +398,6 @@ func TestVideoWindowSearchBudgetParityMatterjsServer(t *testing.T) {
 		}
 		expectAsked(t, asked, []string{"640x360@30-30 8000000", "makeRoom", "1280x720@30-30 8000000"})
 	})
-	// One size, no rate below 30 fps on this camera, no stream to free.
 	t.Run("restores a frame rate the budget lowered once the camera refuses it, and keeps the floor", func(t *testing.T) {
 		pinned := searchPlan()
 		pinned.envelope.minResolution = searchWindow.maxResolution
@@ -422,7 +415,6 @@ func TestVideoWindowSearchBudgetParityMatterjsServer(t *testing.T) {
 			t.Errorf("outcome = %v, want capacity", search.outcome())
 		}
 	})
-	// Only the size can be lowered, so 1280x720 comes next.
 	t.Run("reports nothing narrowed when the camera, not the budget, made the request give up size", func(t *testing.T) {
 		sizeOnly := searchPlan()
 		sizeOnly.envelope.minBitRate = searchWindow.maxBitRate
@@ -471,8 +463,6 @@ func TestVideoWindowSearchCertificationParityMatterjsServer(t *testing.T) {
 			t.Errorf("asked the certification window %d times", n)
 		}
 	})
-	// One step has equal ceilings, at 800000 bit/s, but another minimum,
-	// 100000.
 	t.Run("is told apart from a refused step window with the same ceilings", func(t *testing.T) {
 		same := searchPlan()
 		same.envelope.minBitRate, same.envelope.maxBitRate = 100000, 6400000

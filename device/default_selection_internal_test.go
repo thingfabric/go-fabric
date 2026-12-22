@@ -35,8 +35,8 @@ var intentionallyEnabled = map[uint32]bool{
 // of ClusterBehaviorFeaturesTest.ts:310-340 at effbe2151): every generated type built
 // with its defaults serves, on each kit server its type lists, exactly the
 // default selection — the type's mandated features, the cluster's "M" ones
-// and the features a default server enables of its own — and a cluster
-// whose default server enables features of its own is one of the table's.
+// and the features a default server enables of its own — and each cluster with
+// such a default server has a row in the table.
 func TestBareDevicesServeTheDefaultSelection(t *testing.T) {
 	t.Parallel()
 	for id := range serverEnabledFeatures {

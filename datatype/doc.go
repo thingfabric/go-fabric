@@ -19,9 +19,9 @@
 // name is the matter.js name with the Go initialism (ClusterId becomes
 // ClusterID; EndpointNumber and FabricIndex keep theirs), and the Go width is
 // the width of that TLV schema, which connectedhomeip's
-// src/lib/core/DataModelTypes.h states alike. A value of the wrong kind — an
-// attribute id where a command id belongs — is a compile error rather than a
-// wrong path on the wire.
+// src/lib/core/DataModelTypes.h states alike. With a value of the wrong kind —
+// an attribute id where a command id belongs — the code does not compile,
+// where a plain number would give a wrong path on the wire.
 //
 // [Privilege] and [AuthMode] are not among them: matter.js has no type for
 // either in that directory. Its privilege is the enum AccessLevel

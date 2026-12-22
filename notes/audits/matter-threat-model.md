@@ -235,8 +235,8 @@ or an established CASE session on a fabric.
 ### Where the fabric index comes from
 
 This is the load-bearing point of the whole model, and it is worth stating
-plainly: **the fabric index of a fabric-scoped element is never read from the
-wire.**
+plainly: **for a fabric-scoped element, the wire's fabric index is never
+used.**
 
 That qualifier is load-bearing, and an earlier version of this section omitted
 it — which produced a false finding against `RemoveFabric`. Matter distinguishes
@@ -265,8 +265,8 @@ invokes) and every fabric-scoped cluster reads it back via
 
 The binding to that index is made at CASE establishment:
 
-- Sigma1's `DestinationID` is an HMAC over the fabric IPK, root public key,
-  fabric id and node id; the responder resolves *which* identity to answer with
+- Sigma1's `DestinationID` is an HMAC keyed with the IPK over what names
+  the fabric (its root's key, its id) and the node; the responder resolves *which* identity to answer with
   by matching it (`secure/sigma/protocol.go:953`).
 - Sigma3 checks the peer NOC's fabric-id against the responder's
   (`secure/sigma/protocol.go:1129-1137`), and — the ordering comment at

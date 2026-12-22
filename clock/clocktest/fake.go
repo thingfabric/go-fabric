@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package clocktest is the test clock of the module: [Fake], a
 // [clock.Clock] whose time moves only when the test moves it.
@@ -94,10 +94,10 @@ func (f *Fake) Set(t time.Time) {
 	f.mu.Unlock()
 }
 
-// StepWall moves the wall clock by d, forwards or backwards, as an NTP
-// step or a manual clock set does: [Fake.Now] changes, [Fake.Monotonic]
-// and the armed timers do not — MockTime.stepWallClock
-// (packages/testing/src/mocks/time.ts:472-478 at effbe2151).
+// StepWall is NTP's or the user's hand on the clock: only [Fake.Now] jumps, by
+// d; [Fake.Monotonic] and with it every timer goes on as before
+// (MockTime.stepWallClock, packages/testing/src/mocks/time.ts:472-478 at
+// effbe2151).
 func (f *Fake) StepWall(d time.Duration) {
 	f.mu.Lock()
 	f.wall += d

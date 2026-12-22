@@ -56,11 +56,12 @@ type DataVersionReader interface {
 // Mirrors connectedhomeip src/access/AccessControl.cpp:359-554 at 043d5633
 // (Check, CheckACL) and the
 // access passes of matter.js at effbe2151 — a write's
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:222-225 and
-// :243-248, an invoke's CommandInvokeResponse.ts:257-260 and :273-279. chip
-// src/app/WriteHandler.cpp:769 at 043d5633 says "Execute the ACL Access
-// Granting Algorithm before existence checks" — the IM gate calls this
-// BEFORE attribute dispatch.
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:222-225,
+// :243-248) and an invoke's
+// (packages/protocol/src/action/server/CommandInvokeResponse.ts:257-260,
+// :273-279). The IM gate calls this before attribute dispatch, so that a
+// subject without access does not learn whether a path exists; chip has the
+// same order (src/app/WriteHandler.cpp:769 at 043d5633).
 type ACLChecker interface {
 	// CheckACL returns [contract.StatusUnsupportedAccess] when the requesting fabric
 	// does not hold the required privilege for (endpoint, clusterID) on

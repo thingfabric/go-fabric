@@ -11,9 +11,8 @@ import (
 )
 
 // GroupSubject is the subject of a group message: the destination group,
-// whether the key that authenticated the message is the one GroupKeyMap
-// maps the group to, and the local endpoints that are members of the
-// group.
+// whether the key that authenticated the message is the one GroupKeyMap maps
+// the group to, and which local endpoints belong to the group.
 type GroupSubject struct {
 	GroupID         datatype.GroupID
 	HasValidMapping bool

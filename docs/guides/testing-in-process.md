@@ -264,8 +264,8 @@ A node that fails to load — the registry keeps it unavailable, with its
 stored address and its cause (`client.Node.LoadError`, wrapping
 `client.ErrLoadFailed`) — comes from `fabrictest.FailNodeLoad(t, cfg, id)`.
 Called between `Close` and the next `controller.New` on the same
-configuration, it replaces one field of the stored node's record with a
-value that does not decode and leaves its peer address as it was; the
+configuration, it damages one field of the stored node's record beyond
+decoding and leaves its peer address as it was; the
 next start finds the node by `Registry().GetByAddress`, not commissioned,
 and `Registry().Forget` drops it. With a `Sealer` on the configuration it
 opens the store sealed, as `controller.New` does; an id the database does
