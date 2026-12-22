@@ -1416,7 +1416,8 @@ func fabricScopedReadFailed(ctx context.Context, srv contract.ClusterServer, att
 // AttributeList includes both the cluster's own attributes (via
 // The description's Attributes / the description's Reportable) and the six global IDs, per
 // Matter §7.13.3: AttributeList SHALL name every attribute the server
-// supports, the global ones too.
+// supports. That the global attributes are among them is this module's
+// reading.
 func synthesizeGlobalRead(srv contract.ClusterServer, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case spec.AttrAttributeList:
