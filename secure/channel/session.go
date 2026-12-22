@@ -179,6 +179,10 @@ func (s *Session) RolloverDue() bool {
 // origin.
 func (s *Session) PeerSessionID() datatype.SessionID { return s.peerSessionID }
 
+// securityFlagsOffset is the place of the Security Flags in an encoded
+// message header (Matter §4.4.1).
+const securityFlagsOffset = 3
+
 // EncryptResult bundles the wire-ready bytes plus the counter the
 // session consumed — the caller writes the counter into the outbound
 // Message Header and concatenates Header || ciphertext for the wire.
@@ -187,16 +191,16 @@ type EncryptResult struct {
 	Ciphertext []byte // ciphertext || 16-byte MIC
 }
 
-// Encrypt seals plaintext under the next outbound counter. The header
-// argument receives the chosen counter and the [Session.LocalNodeID]
-// — the caller can serialise the populated header and prepend it to
-// the ciphertext for the final wire frame.
+// Encrypt seals plaintext under the next outbound counter, which it writes
+// into header. The header as it encodes then ([message.Header.MarshalPacket])
+// goes on the wire in front of the ciphertext: its bytes are what the tag
+// covers, and its Security Flags byte is the nonce's, so a caller states the
+// flags in one place, the header. A header still carrying the bytes it was
+// received with ([message.Header.Raw]) is sealed as it encodes.
 //
-// secFlags carries the Security Flags byte the caller intends to put
-// on the wire — it participates in nonce construction. Pass 0 for
-// unencrypted unicast (typical), or set the relevant bits per
-// [..]/transport/message.
-func (s *Session) Encrypt(header *message.Header, secFlags uint8, plaintext []byte) (*EncryptResult, error) {
+// The nonce names this node's id; the header does not carry it and is not
+// given it.
+func (s *Session) Encrypt(header *message.Header, plaintext []byte) (*EncryptResult, error) {
 	if s.closed.Load() {
 		return nil, ErrSessionInactive
 	}
@@ -216,9 +220,8 @@ func (s *Session) Encrypt(header *message.Header, secFlags uint8, plaintext []by
 	// context, not from the header. Mirrors matter.js NodeSession.ts
 	// encode (packages/protocol/src/session/NodeSession.ts:308-321 at effbe2151),
 	// which stamps only the peer session id and builds the nonce from
-	// the local fabric node id. The nonce below still binds to
+	// the local fabric node id. The nonce below binds to
 	// s.localNodeID so the peer's session-derived node id matches.
-	nonce := buildNonce(secFlags, counter, s.localNodeID)
 	// Outbound AAD binds to the header we are about to marshal onto the
 	// wire: matter.js encode uses encodePacketHeader for AAD, which
 	// refuses a header it cannot encode (message.Header.MarshalPacket).
@@ -226,6 +229,7 @@ func (s *Session) Encrypt(header *message.Header, secFlags uint8, plaintext []by
 	if err != nil {
 		return nil, fmt.Errorf("channel: %w", err)
 	}
+	nonce := buildNonce(aad[securityFlagsOffset], counter, s.localNodeID)
 	encCipher := s.encCipher.Load()
 	if encCipher == nil {
 		return nil, ErrSessionInactive
@@ -242,7 +246,8 @@ func (s *Session) Encrypt(header *message.Header, secFlags uint8, plaintext []by
 // that drives both nonce construction (with the peer's Source Node
 // ID) and replay detection.
 //
-// secFlags is the Security Flags byte from the received header.
+// The nonce takes the Security Flags byte as it was received, reserved bits
+// included ([message.Header.NonceSecurityFlags]).
 //
 // On success returns the plaintext and `duplicate=false`. When the
 // counter has already been seen (MRP retransmit) the call still
@@ -253,7 +258,7 @@ func (s *Session) Encrypt(header *message.Header, secFlags uint8, plaintext []by
 // MRP layer can synthesise a StandaloneAck targeted at the
 // duplicate's ExchangeID; without that ack the peer keeps
 // retransmitting until the exchange falls over.
-func (s *Session) Decrypt(header *message.Header, secFlags uint8, ciphertext []byte) (plain []byte, duplicate bool, err error) {
+func (s *Session) Decrypt(header *message.Header, ciphertext []byte) (plain []byte, duplicate bool, err error) {
 	if s.closed.Load() {
 		return nil, false, ErrSessionInactive
 	}
@@ -264,7 +269,7 @@ func (s *Session) Decrypt(header *message.Header, secFlags uint8, ciphertext []b
 	// the nonce becomes partly sender-chosen. Mirrors matter.js
 	// NodeSession.ts:293 (generateNonce with this.#peerNodeId) and chip
 	// CryptoContext::BuildNonce fed from session->GetPeerNodeId().
-	nonce := buildNonce(secFlags, header.MessageCounter, s.peerNodeID)
+	nonce := buildNonce(header.NonceSecurityFlags(), header.MessageCounter, s.peerNodeID)
 	// Authenticate the exact raw received header bytes, not a re-encoded
 	// copy — a reserved wire bit that does not round-trip through Marshal
 	// must not change the AAD. Mirrors matter.js authenticating the raw

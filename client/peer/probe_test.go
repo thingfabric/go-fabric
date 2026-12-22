@@ -34,7 +34,7 @@ func (n nodeSide) read(t *testing.T, d datagram) (message.Header, message.Protoc
 	if err != nil {
 		t.Fatal(err)
 	}
-	plain, _, err := n.ch.Decrypt(&hdr, hdr.NonceSecurityFlags(), d.bytes[hl:])
+	plain, _, err := n.ch.Decrypt(&hdr, d.bytes[hl:])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func (n nodeSide) read(t *testing.T, d datagram) (message.Header, message.Protoc
 func (n nodeSide) send(t *testing.T, proto message.ProtocolHeader, payload []byte) {
 	t.Helper()
 	hdr := message.Header{SessionID: n.s.ID()}
-	sealed, err := n.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(proto), payload...))
+	sealed, err := n.ch.Encrypt(&hdr, append(headerBytes(proto), payload...))
 	if err != nil {
 		t.Fatal(err)
 	}

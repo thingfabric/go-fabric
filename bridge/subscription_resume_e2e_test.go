@@ -290,7 +290,7 @@ func (c *fakeController) handle(datagram []byte) {
 	if sess == nil || hdr.SessionID != localSID {
 		return
 	}
-	plain, _, err := sess.Decrypt(&hdr, hdr.NonceSecurityFlags(), body)
+	plain, _, err := sess.Decrypt(&hdr, body)
 	if err != nil {
 		return
 	}
@@ -346,7 +346,7 @@ func (c *fakeController) sendSecureAck(inReplyTo message.ProtocolHeader, ackCoun
 		AckCounter: ackCounter,
 	}
 	hdr := message.Header{SessionID: peerSID}
-	enc, err := sess.Encrypt(&hdr, hdr.NonceSecurityFlags(), append(headerBytes(proto), payload...))
+	enc, err := sess.Encrypt(&hdr, append(headerBytes(proto), payload...))
 	if err != nil {
 		c.t.Errorf("controller encrypt: %v", err)
 		return

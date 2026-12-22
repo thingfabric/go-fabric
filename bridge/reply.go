@@ -72,7 +72,7 @@ func (b *Bridge) nextUnsecuredCounter() datatype.MessageCounter {
 // deliberately bypasses this helper — it seals for a session that is
 // being torn down, whose entry has already left the manager's table.
 func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID datatype.SessionID, hdr *message.Header, body []byte) (*channel.EncryptResult, error) {
-	enc, err := sess.Encrypt(hdr, securityFlagsByte(hdr), body)
+	enc, err := sess.Encrypt(hdr, body)
 	if err != nil {
 		if errors.Is(err, mrp.ErrCounterExhausted) && sess.RolloverDue() {
 			b.endSessionAtRollover(localSessionID, sess)

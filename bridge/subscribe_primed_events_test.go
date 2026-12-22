@@ -130,7 +130,7 @@ func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *t
 				if err != nil {
 					continue
 				}
-				plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), rbuf[hdrLen:n])
+				plain, _, err := peerSess.Decrypt(&hdr, rbuf[hdrLen:n])
 				if err != nil {
 					continue
 				}

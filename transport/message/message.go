@@ -232,12 +232,9 @@ func (h Header) marshal() []byte {
 // SecurityFlags returns the Security Flags byte (Core Spec §4.4.1.3) this
 // header encodes to — the same byte [Header.MarshalPacket] writes at offset 3.
 //
-// It is exported because the byte is an input every caller of
-// channel.Session.Encrypt / Decrypt has to supply alongside the header: the
-// AEAD nonce is built from it, so a caller outside this package would
-// otherwise have to re-derive the bit layout from the typed fields and any
-// drift between the two derivations shows up as an authentication failure
-// rather than as a compile error.
+// channel.Session.Encrypt and Decrypt take the byte from the header
+// themselves; a caller that builds a nonce of its own (groups) reads it here
+// or from [Header.NonceSecurityFlags].
 //
 // The byte is reconstructed from the typed fields, so the reserved bits 4-2
 // read back as zero even when the received frame set them: UnmarshalHeader

@@ -25,7 +25,7 @@ func sealHarnessStatusResponse(t *testing.T, h *secureHarness, xid datatype.Exch
 	}
 	plain := append(headerBytes(proto), 0x15, 0x24, 0x00, 0x00, 0x24, 0xFF, 0x0C, 0x18)
 	hdr := message.Header{SessionID: harnessLocalSessionID}
-	sealed, err := h.peer.Encrypt(&hdr, securityFlagsByte(&hdr), plain)
+	sealed, err := h.peer.Encrypt(&hdr, plain)
 	if err != nil {
 		t.Fatalf("Encrypt: %v", err)
 	}
@@ -129,7 +129,7 @@ func receivesAckFor(t *testing.T, h *secureHarness, conn deadlineConn, counter d
 		if err != nil {
 			continue
 		}
-		body, _, err := h.peer.Decrypt(&hdr, securityFlagsByte(&hdr), append([]byte(nil), buf[hl:n]...))
+		body, _, err := h.peer.Decrypt(&hdr, append([]byte(nil), buf[hl:n]...))
 		if err != nil {
 			continue
 		}

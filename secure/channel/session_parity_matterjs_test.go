@@ -69,7 +69,7 @@ func TestSecureSessionDecrypt(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		plain, dup, err := secureSession(t, 1).Decrypt(&hdr, hdr.NonceSecurityFlags(), wire[n:])
+		plain, dup, err := secureSession(t, 1).Decrypt(&hdr, wire[n:])
 		if err != nil || dup {
 			t.Fatalf("Decrypt: dup=%v err=%v", dup, err)
 		}
@@ -99,7 +99,7 @@ func TestSecureSessionEncrypt(t *testing.T) {
 			Opcode: 0x05, ExchangeID: 0x048d, ProtocolID: 0x0001,
 		}
 		plain := append(headerBytes(ph), mustHex(t, secureSessionPayload)...)
-		res, err := s.Encrypt(&hdr, hdr.SecurityFlags(), plain)
+		res, err := s.Encrypt(&hdr, plain)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -676,7 +676,7 @@ func (b *Bridge) decryptIfNeeded(hdr *message.Header, body []byte) (plaintext []
 		}
 		return nil, false, err
 	}
-	plain, duplicate, err := sess.Decrypt(hdr, securityFlagsByte(hdr), body)
+	plain, duplicate, err := sess.Decrypt(hdr, body)
 	if err != nil {
 		// Log at DEBUG when the failure looks like a stale-session
 		// retry (Apple Home re-emits old MRP retransmissions on a
@@ -1097,16 +1097,6 @@ func protocolHeaderSize(p message.ProtocolHeader) int {
 		size += 2 + len(p.SecuredExtension) // uint16 length prefix + block
 	}
 	return size
-}
-
-// securityFlagsByte returns the Security Flags byte the AEAD nonce is
-// built from: the byte as received for a decoded header, the byte
-// Marshal writes for one built in memory (see
-// [message.Header.NonceSecurityFlags]). The encoder itself lives next
-// to the decoder in the message package, so the byte fed to the nonce
-// and the byte written to the wire cannot drift apart.
-func securityFlagsByte(hdr *message.Header) uint8 {
-	return hdr.NonceSecurityFlags()
 }
 
 // srcString defends against nil src — the udp.Handler signature

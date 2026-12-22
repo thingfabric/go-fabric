@@ -98,7 +98,7 @@ func encryptInboundIMDatagram(t *testing.T, peerSess *channel.Session, localSess
 		buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeReadRequest),
 		buildIMReadRequestPayload(t))
 	hdr := message.Header{SessionID: localSessionID}
-	enc, err := peerSess.Encrypt(&hdr, securityFlagsByte(&hdr), body)
+	enc, err := peerSess.Encrypt(&hdr, body)
 	if err != nil {
 		t.Fatalf("peer Encrypt: %v", err)
 	}

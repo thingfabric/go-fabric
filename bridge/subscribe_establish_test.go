@@ -82,7 +82,7 @@ func readSubscribeReply(b *Bridge, peerConn deadlineConn, d time.Duration) (mess
 	pase, isPASE := b.sessions.(paseTestLookup)
 	b.mu.RUnlock()
 	if isPASE {
-		plain, _, err := pase.peer.Decrypt(&hdr, securityFlagsByte(&hdr), got[hdrLen:])
+		plain, _, err := pase.peer.Decrypt(&hdr, got[hdrLen:])
 		if err != nil {
 			return message.Header{}, message.ProtocolHeader{}, err
 		}

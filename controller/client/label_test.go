@@ -28,7 +28,7 @@ func (sr *scriptedRegistry) noInvoke(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			plain, _, err := sr.scripted.peer.Decrypt(&hdr, hdr.NonceSecurityFlags(), b[hl:])
+			plain, _, err := sr.scripted.peer.Decrypt(&hdr, b[hl:])
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -285,7 +285,7 @@ func TestSendCloseSessionReport_WireShapeMatchesMatterJS(t *testing.T) {
 		if rxHdr.SessionID != peerSessionID {
 			t.Errorf("SessionID = %#x, want the peer's view %#x", rxHdr.SessionID, peerSessionID)
 		}
-		plain, duplicate, err := peerSess.Decrypt(&rxHdr, securityFlagsByte(&rxHdr), datagram[hdrLen:])
+		plain, duplicate, err := peerSess.Decrypt(&rxHdr, datagram[hdrLen:])
 		if err != nil {
 			t.Fatalf("peer Decrypt: %v", err)
 		}
@@ -436,7 +436,7 @@ func TestStop_DrainsSessionsGracefully(t *testing.T) {
 		if rxHdr.SessionID != peerSessionID {
 			t.Errorf("SessionID = %#x, want the peer's view %#x", rxHdr.SessionID, peerSessionID)
 		}
-		plain, _, err := peerSess.Decrypt(&rxHdr, securityFlagsByte(&rxHdr), buf[hdrLen:n])
+		plain, _, err := peerSess.Decrypt(&rxHdr, buf[hdrLen:n])
 		if err != nil {
 			t.Fatalf("peer Decrypt: %v", err)
 		}

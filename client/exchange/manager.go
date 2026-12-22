@@ -1081,7 +1081,7 @@ func (m *Manager) openSession(hdr *message.Header, body *[]byte, src route.Route
 		m.log.Debug("matter.controller.drop", slog.String("reason", "session establishing, hold full"), slog.Int("session_id", int(s.id)))
 		return nil, false, false, false
 	}
-	plain, dup, err := s.secure.Decrypt(hdr, hdr.NonceSecurityFlags(), *body)
+	plain, dup, err := s.secure.Decrypt(hdr, *body)
 	if err != nil {
 		m.log.Debug("matter.controller.drop", slog.String("reason", "decrypt"), slog.Any("err", err))
 		return nil, false, false, false
@@ -1592,7 +1592,7 @@ func (m *Manager) seal(s *Session, proto message.ProtocolHeader, payload []byte,
 		return append(hdrBytes, plain...), hdr.MessageCounter, nil
 	}
 	hdr := message.Header{SessionID: s.peer}
-	sealed, err := s.secure.Encrypt(&hdr, hdr.SecurityFlags(), plain)
+	sealed, err := s.secure.Encrypt(&hdr, plain)
 	if s.secure.RolloverDue() {
 		m.endSessionAtRollover(s)
 	}
