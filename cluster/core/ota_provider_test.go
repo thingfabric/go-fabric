@@ -265,7 +265,7 @@ func (f *otaFixture) startDownload(t *testing.T, sessionID datatype.SessionID, u
 		f.bdx.HandleExchange(context.Background(), bdx.Peer{FabricIndex: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode), SessionID: sessionID},
 			bdx.Message{ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageReceiveInit), Payload: init}, resp)
 	}()
-	m = bdx.NewMessenger(req, 5*time.Second)
+	m = bdx.NewMessenger(req, nil, 5*time.Second)
 	if _, _, err := m.Next(context.Background(), bdx.MessageReceiveAccept); err != nil {
 		t.Fatalf("ReceiveAccept: %v", err)
 	}

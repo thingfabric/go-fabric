@@ -67,7 +67,7 @@ func TestResponder_ServesAnEnabledScope(t *testing.T) {
 	go r.HandleExchange(ctx, testPeer, bdx.Message{ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageReceiveInit), Payload: payload}, b)
 
 	// The first message is already taken: the receiver continues after it.
-	m := bdx.NewMessenger(a, time.Second)
+	m := bdx.NewMessenger(a, nil, time.Second)
 	if _, v, err := m.Next(ctx, bdx.MessageReceiveAccept); err != nil || !v.(bdx.ReceiveAccept).TransferControl.ReceiverDrive {
 		t.Fatalf("accept %v %v", v, err)
 	}
@@ -126,7 +126,7 @@ func TestResponder_ScopeRules(t *testing.T) {
 	if s.Peer() != testPeer {
 		t.Fatalf("peer %+v", s.Peer())
 	}
-	if _, _, err := bdx.NewMessenger(a, time.Second).Next(ctx, bdx.MessageReceiveAccept); err != nil {
+	if _, _, err := bdx.NewMessenger(a, nil, time.Second).Next(ctx, bdx.MessageReceiveAccept); err != nil {
 		t.Fatal(err)
 	}
 	if r.EnablePeerForScope(testPeer, "ota", st, bdx.ScopeConfig{MaxBlockSize: 10}) != nil {
@@ -231,7 +231,7 @@ func TestServerSession_OnMessage(t *testing.T) {
 	init := bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: []byte("ota/img")}
 	payload, _ := init.Encode()
 	go r.HandleExchange(ctx, testPeer, bdx.Message{ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageReceiveInit), Payload: payload}, b)
-	m := bdx.NewMessenger(a, time.Second)
+	m := bdx.NewMessenger(a, nil, time.Second)
 	if _, _, err := m.Next(ctx, bdx.MessageReceiveAccept); err != nil {
 		t.Fatal(err)
 	}

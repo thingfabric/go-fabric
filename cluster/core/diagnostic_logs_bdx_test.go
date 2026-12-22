@@ -107,7 +107,7 @@ func (o *dlOpener) receive(t *testing.T, refuse bool) (*bytes.Buffer, chan error
 		// gap a test leaves between the SendAccept and the blocks (the
 		// response held back until after.Run) never times it out on a
 		// loaded machine, as 5 s could.
-		_, err := bdx.Serve(context.Background(), bdx.NewMessenger(p, time.Hour), bdx.ServeOptions{
+		_, err := bdx.Serve(context.Background(), bdx.NewMessenger(p, nil, time.Hour), bdx.ServeOptions{
 			InitType: bdx.MessageSendInit, Init: init, TransferFileDesignator: bdx.FileDesignator(init.FileDesignator),
 			Sink: &bufSink{buf: buf},
 		})
