@@ -64,6 +64,21 @@ func TestRegistryCloseStopsDelivery(t *testing.T) {
 	})
 }
 
+// TestRegistryCloseBesideATurn: a delivery had taken its turn from the
+// outbox when Close emptied the queue; the turn finds nothing to tell.
+func TestRegistryCloseBesideATurn(t *testing.T) {
+	t.Parallel()
+	r, stub, _ := newTestRegistry(t)
+	told := 0
+	r.OnChange(func(Event) { told++ })
+	stub.discover(t, "a._meshcop._udp.local", txt{"xa": brXA}, "")
+	r.Close()
+	r.tellNext() // the turn taken before Close
+	if told != 1 {
+		t.Fatalf("told %d events, want the one before Close", told)
+	}
+}
+
 // TestRegistryInstanceCap: the instances the registry watches are capped
 // at maxInstances; a new instance past it evicts the instance without a
 // valid xa watched first, then the oldest entry with its instances, and
