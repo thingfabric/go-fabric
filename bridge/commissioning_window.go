@@ -117,8 +117,7 @@ func (s PaseSessionScope) Includes(generation uint64) bool {
 // The host records with each session the generation of the window whose
 // acceptor established it. Every install of an acceptor is told it:
 // [PaseVerifierInstaller] for an administrator's verifier,
-// [EphemeralCredentials].Install for the opener's one-time passcode, and the
-// [WindowState] of [CommissioningWindow.OnTransition] for a window that keeps
+// and the [WindowState] of [CommissioningWindow.OnTransition] for a window that keeps
 // the configured passcode, the node's own or an administrator's basic one.
 // The limit: an acceptor left attached across windows belongs to none of
 // them. The host attaches one in the callback of each open and detaches it in
@@ -452,7 +451,7 @@ func (w *CommissioningWindow) OnTransition(fn func(WindowState)) (stop func()) {
 }
 
 // IsOpen reports whether a commissioning window is open, whoever opened it:
-// an administrator, the host's opener or the node itself
+// an administrator or the node itself
 // ([CommissioningWindow.OpenOwnWindow]). Mirrors matter.js
 // DeviceCommissioner.windowStatus, which GeneralCommissioningServer's
 // ArmFailSafe guard and AdministratorCommissioningServer.revokeCommissioning
@@ -619,7 +618,7 @@ var ErrCommissioningBlocked = errors.New("bridge: commissioning is blocked by th
 // [CommissioningWindow.OpenOwnWindow] and [CommissioningWindow.OpenWindow]
 // return an error wrapping [ErrCommissioningBlocked] and err — after
 // [Bridge.Stop], [ErrStopped] first — so the node's own window, a basic
-// window, the host's opener and both AdministratorCommissioning commands
+// window and both AdministratorCommissioning commands
 // stay closed and no commissionable
 // record is advertised; a commissioning under way when the block is set
 // ends as RevokeCommissioning ends it — the PASE sessions close, the
@@ -918,17 +917,8 @@ func (w *CommissioningWindow) currentWindowLocked() core.WindowStatusSnapshot {
 // Opening a window arms no fail-safe (owner decision 47): the
 // commissioner's ArmFailSafe or the 60 s arm of its PASE session
 // (core.FailSafeControl.ArmOnPaseSession) does, as in matter.js.
+
 func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWindowParams) error {
-	return w.openWindow(ctx, params, nil)
-}
-
-// installAcceptor installs the PASE acceptor of the window generation names
-// and returns the closure that takes it away again.
-type installAcceptor func(generation uint64) (restore func(), err error)
-
-// openWindow is [CommissioningWindow.OpenWindow] with install, when set, for
-// the window's acceptor in place of the administrator's verifier.
-func (w *CommissioningWindow) openWindow(ctx context.Context, params core.OpenWindowParams, install installAcceptor) error {
 	if err := w.openRefusedEarly(); err != nil {
 		return err
 	}
@@ -1019,9 +1009,7 @@ func (w *CommissioningWindow) openWindow(ctx context.Context, params core.OpenWi
 	})
 	w.closeTimer = timer
 	generation := w.generation
-	if install == nil {
-		install = w.suppliedVerifierLocked(params)
-	}
+	install := w.suppliedVerifierLocked(params)
 	w.mu.Unlock()
 	// The open's transition is given back however OpenWindow leaves: by its
 	// hooks when they run, and otherwise here — after a failed install's
@@ -1055,7 +1043,7 @@ func (w *CommissioningWindow) openWindow(ctx context.Context, params core.OpenWi
 // commissioner chose, not the bridge's configured one. Mirrors matter.js
 // AdministratorCommissioningServer.openCommissioningWindow →
 // PaseServer.fromVerificationValue.
-func (w *CommissioningWindow) suppliedVerifierLocked(params core.OpenWindowParams) installAcceptor {
+func (w *CommissioningWindow) suppliedVerifierLocked(params core.OpenWindowParams) func(generation uint64) (func(), error) {
 	installer := w.installVerifier
 	if installer == nil || params.IsBasicWindow || len(params.PAKEPasscodeVerifier) == 0 {
 		return nil
@@ -1077,7 +1065,7 @@ func (w *CommissioningWindow) suppliedVerifierLocked(params core.OpenWindowParam
 // open one — revoked or run out since, another administrator's possibly open
 // in its place — nothing is installed or closed, and the open answers as if
 // its window closed right after.
-func (w *CommissioningWindow) installFor(ctx context.Context, generation uint64, install installAcceptor) error {
+func (w *CommissioningWindow) installFor(ctx context.Context, generation uint64, install func(generation uint64) (func(), error)) error {
 	w.mu.RLock()
 	current := w.open && w.generation == generation
 	w.mu.RUnlock()
@@ -1258,175 +1246,6 @@ func (w *CommissioningWindow) revokeWindow(ctx context.Context, reason WindowClo
 	return nil
 }
 
-// EphemeralCredentials are the one-time credentials of one commissioning
-// window: what its setup codes name, and the install of the PASE acceptor
-// that takes them.
-type EphemeralCredentials struct {
-	Discriminator uint16
-	Passcode      uint32
-	// Install attaches the acceptor for the passcode, in place of the
-	// configured one, and returns the closure that attaches that one again.
-	// The opener calls it once the window is open, never for a window that
-	// was refused, and names the window ([WindowState].Generation): a host
-	// that keeps PASE sessions outside the bridge's registry records it with
-	// each session the acceptor establishes ([PaseSessionCloser]). The
-	// closure runs once, when the window closes — at once when it closed
-	// while Install ran. After an error, which closes the window, none is
-	// owed.
-	Install func(generation uint64) (restore func(), err error)
-}
-
-// EphemeralProvider makes the one-time credentials of a window the
-// [CommissioningWindowOpener] opens ([CommissioningWindowOpener.SetEphemeralProvider]).
-type EphemeralProvider interface {
-	// Generate returns fresh credentials: a random passcode and
-	// discriminator, and the install of an acceptor for the passcode's
-	// verifier with a random salt. It changes nothing on the bridge. An
-	// error refuses the open.
-	Generate(ctx context.Context) (EphemeralCredentials, error)
-}
-
-// CommissioningWindowOpener is the
-// [handlers.MatterCommissioningOpener]-compatible REST adapter the
-// daemon wires into [rest.Deps.MatterCommissioningOpener].
-//
-// Two operating modes:
-//
-//   - Configured mode (default): the bridge's PASE acceptor is open
-//     against the configured passcode/discriminator. "Opening a
-//     window" advertises that pair, returns the QR + manual code,
-//     and starts the duration timer. Used by ops who want a fixed
-//     pairing pad.
-//   - Ephemeral mode (when [SetEphemeralProvider] is wired): each
-//     OpenCommissioningWindow generates a fresh discriminator +
-//     passcode + Spake2+ verifier, swaps them into the bridge's
-//     PASE adapter for the window duration, and reverts on close.
-//     Recommended for production: the configured passcode never
-//     leaves the bridge process and pairing codes auto-rotate.
-type CommissioningWindowOpener struct {
-	window        *CommissioningWindow
-	discriminator uint16
-	passcode      uint32
-	vendorID      datatype.VendorID
-	productID     uint16
-
-	// mu guards ephemeral.
-	mu        sync.Mutex
-	ephemeral EphemeralProvider
-}
-
-// NewCommissioningWindowOpener wires the opener against an existing
-// window controller and the bridge's setup-payload parameters.
-func NewCommissioningWindowOpener(w *CommissioningWindow, discriminator uint16, passcode uint32, vendorID datatype.VendorID, productID uint16) *CommissioningWindowOpener {
-	return &CommissioningWindowOpener{
-		window:        w,
-		discriminator: discriminator,
-		passcode:      passcode,
-		vendorID:      vendorID,
-		productID:     productID,
-	}
-}
-
-// SetEphemeralProvider wires (or clears, when nil) the per-window
-// credential generator. When set, the next call to
-// [OpenCommissioningWindow] generates fresh credentials and installs
-// a window-scoped PASE adapter on the bridge instead of reusing the
-// configured one.
-//
-// Safe to call concurrently with [OpenCommissioningWindow]; the
-// switch is observed atomically per call.
-func (o *CommissioningWindowOpener) SetEphemeralProvider(p EphemeralProvider) {
-	if o == nil {
-		return
-	}
-	o.mu.Lock()
-	o.ephemeral = p
-	o.mu.Unlock()
-}
-
-func (o *CommissioningWindowOpener) snapshotEphemeral() EphemeralProvider {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	return o.ephemeral
-}
-
-// OpenCommissioningWindowResult is the value the REST handler
-// returns. Mirrors `handlers.MatterCommissioningWindowResult`
-// without the import cycle.
-type OpenCommissioningWindowResult struct {
-	Discriminator   uint16
-	Passcode        uint32
-	DurationSeconds uint16
-	QRCode          string
-	ManualCode      string
-}
-
-// OpenCommissioningWindow builds the setup codes and opens the underlying
-// [CommissioningWindow]. It returns [ErrCommissioningWindowAlreadyOpen] when
-// an administrator's window is open; the REST handler maps it to 409
-// Conflict.
-//
-// In ephemeral mode it generates the credentials first and installs their
-// acceptor once the window is open, so a refused open leaves the acceptor of
-// the window that is open alone.
-func (o *CommissioningWindowOpener) OpenCommissioningWindow(ctx context.Context, durationSeconds uint16) (OpenCommissioningWindowResult, error) {
-	if o == nil || o.window == nil {
-		return OpenCommissioningWindowResult{}, ErrCommissioningWindowNotConfigured
-	}
-
-	disc := o.discriminator
-	pass := o.passcode
-	var install installAcceptor
-
-	if provider := o.snapshotEphemeral(); provider != nil {
-		creds, err := provider.Generate(ctx)
-		if err != nil {
-			return OpenCommissioningWindowResult{}, fmt.Errorf("ephemeral credentials: %w", err)
-		}
-		if creds.Install == nil {
-			return OpenCommissioningWindowResult{}, fmt.Errorf("ephemeral credentials without an Install: %w", ErrCommissioningWindowNotConfigured)
-		}
-		disc, pass, install = creds.Discriminator, creds.Passcode, creds.Install
-	}
-
-	if pass == 0 {
-		return OpenCommissioningWindowResult{}, ErrCommissioningWindowNotConfigured
-	}
-
-	qr, err := setup.QRCode(setup.Payload{
-		Version:       0,
-		VendorID:      o.vendorID,
-		ProductID:     o.productID,
-		Discriminator: disc,
-		Passcode:      pass,
-		DiscoveryCaps: setup.DiscoveryOnIP,
-	})
-	if err != nil {
-		return OpenCommissioningWindowResult{}, err
-	}
-	manual, err := setup.ManualCode(disc, pass)
-	if err != nil {
-		return OpenCommissioningWindowResult{}, err
-	}
-
-	if err := o.window.openWindow(ctx, core.OpenWindowParams{
-		CommissioningTimeoutSeconds: durationSeconds,
-		Discriminator:               disc,
-	}, install); err != nil {
-		if errors.Is(err, core.ErrAdmCommBusy) {
-			return OpenCommissioningWindowResult{}, ErrCommissioningWindowAlreadyOpen
-		}
-		return OpenCommissioningWindowResult{}, err
-	}
-	return OpenCommissioningWindowResult{
-		Discriminator:   disc,
-		Passcode:        pass,
-		DurationSeconds: durationSeconds,
-		QRCode:          qr,
-		ManualCode:      manual,
-	}, nil
-}
-
 // RandomDiscriminator returns a uniformly-random 12-bit discriminator
 // suitable for a Matter setup payload. The Matter spec (§5.1.1.1.2)
 // reserves no specific values, so any 0..0xFFF is legal.
@@ -1473,13 +1292,6 @@ const (
 
 // Errors surfaced by the commissioning-window APIs.
 var (
-	// ErrCommissioningWindowAlreadyOpen surfaces when a second
-	// OpenCommissioningWindow lands while a window is already live.
-	// The REST handler maps it to 409 Conflict.
-	ErrCommissioningWindowAlreadyOpen = errors.New("bridge: commissioning window already open")
-	// ErrCommissioningWindowNotConfigured surfaces when the bridge
-	// has no passcode configured. The REST handler maps it to 503.
-	ErrCommissioningWindowNotConfigured = errors.New("bridge: commissioning not configured (no passcode)")
 	// ErrCommissioningWindowDurationInvalid surfaces when the
 	// requested duration is outside the §11.19.8.1 valid range.
 	// For commissioned bridges the range is [180, 900] s; for

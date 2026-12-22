@@ -246,13 +246,6 @@ func (h *commissioningHost) settleAcceptor(window *bridge.CommissioningWindow) (
 			h.renewSalt(st.OpenedAt)
 			h.setAcceptor(h.baseline)
 		}
-	case st.Open && !st.SuppliedVerifier:
-		// A window the host opened on the bridge itself
-		// ([bridge.CommissioningWindowOpener]), whose acceptor is the
-		// host's; only one of a window that is gone is replaced.
-		if h.acceptor != nil && h.acceptor != h.baseline {
-			h.setAcceptor(h.baseline)
-		}
 	default:
 		// No window (matter.js #closeWindow: removePaseCommissioner), or
 		// an administrator's whose verifier is not installed yet.
