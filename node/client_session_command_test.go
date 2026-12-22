@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
@@ -25,8 +26,9 @@ import (
 // controllerOnClientSession commissions a device with a client stack, ends
 // the device's server-stack sessions with the controller and has the
 // device open a session to the controller from its client stack: the
-// controller's commands then arrive on the session the device opened.
-func controllerOnClientSession(t *testing.T) (site *fabrictest.Site, p *fabrictest.Pair, ctlAddr exchange.PeerAddress) {
+// controller's commands then arrive on the session the device opened. edits
+// change the device's configuration.
+func controllerOnClientSession(t *testing.T, edits ...func(*node.Config)) (site *fabrictest.Site, p *fabrictest.Pair, ctlAddr exchange.PeerAddress) {
 	t.Helper()
 	ctx := parityCtx(t)
 	site = tcpSite(t)
@@ -36,6 +38,9 @@ func controllerOnClientSession(t *testing.T) (site *fabrictest.Site, p *fabricte
 	}
 	p = site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{light}, Configure: func(cfg *node.Config) {
 		cfg.Client = &node.ClientConfig{}
+		for _, edit := range edits {
+			edit(cfg)
+		}
 	}}})
 	fabric := oneFabric(t, p.Device)
 	ctlAddr = exchange.PeerAddress{FabricIndex: fabric.FabricIndex, NodeID: p.Controller.Fabric().RootNodeID}
@@ -123,6 +128,32 @@ func eventuallyNoClientSession(t *testing.T, d *fabrictest.Device, addr exchange
 		}
 		runtime.Gosched()
 	}
+}
+
+// TestRollbackOnAClientSessionGetsItsResponse: an ArmFailSafe(0) that rolls
+// the fabric's UpdateNOC back, sent on the session the device opened under the
+// new identity, is answered there; that session, made under the identity the
+// roll-back takes away, closes once the response is out.
+func TestRollbackOnAClientSessionGetsItsResponse(t *testing.T) {
+	site, p, ctlAddr := controllerOnClientSession(t)
+	fabric := oneFabric(t, p.Device)
+	if status := updateNOC(t, p, p.Controller.Fabric().FabricID, fabric.NodeID); status != 0 {
+		t.Fatalf("UpdateNOC StatusCode %d, want Ok", status)
+	}
+	eventuallyNoClientSession(t, p.Device, ctlAddr)
+	deviceConnects(t, site, p, ctlAddr)
+	res, err := fabrictest.Invoke(parityCtx(t), p, 0, gencomm.ArmFailSafeRequest{})
+	if err != nil {
+		t.Fatalf("ArmFailSafe(0): %v", err)
+	}
+	resp, err := spec.DecodeStruct[gencomm.ArmFailSafeResponse](res.Fields)
+	if err != nil || resp.ErrorCode != gencomm.CommissioningErrorOk {
+		t.Fatalf("ArmFailSafe(0): %+v, %v", resp, err)
+	}
+	if n := len(p.Device.Node().Sessions().Sessions()); n != 0 {
+		t.Fatalf("the ArmFailSafe arrived on the server stack (%d sessions)", n)
+	}
+	eventuallyNoClientSession(t, p.Device, ctlAddr)
 }
 
 // TestCommandOnAClientSessionGetsItsResponse: a RemoveFabric and an
