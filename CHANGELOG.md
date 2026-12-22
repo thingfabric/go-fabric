@@ -156,6 +156,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - `binding`: when a Binding server goes away, `OnRemoved` hears its bindings in the order they were established, as in matter.js; it was the order of their keys.
 - `controller`: a QueryImage is answered Busy while the node's running image transfer is on a session the node used after the one it queries on, as in matter.js. The update manager compared the transfer's last block with the time of the query, so a query on another session always cancelled the transfer; it now compares the two sessions, and reads the transfer in the step that decides.
 - `controller/ble`: the scanner asks its `Central` for a peripheral's reachability and the listening time without holding its own lock. A Central that answers from a lock it also holds while it reports an advertisement could deadlock with it.
+- `icd`: `PeerTable.OnPeerFed` observers run in the order they were registered, and one that panics is logged and no longer keeps the others from hearing of the peer.
 
 ## [0.45.0] — 2026-12-19
 
