@@ -100,8 +100,8 @@ type Identify struct {
 	// store, and stop the host while IdentifyTime counted from the new
 	// value. matter.js's tick is a callback under the behaviour's lock
 	// and its handler a reactor of the same value
-	// (packages/node/src/behaviors/identify/IdentifyServer.ts:55, :59,
-	// :109-115, :122-128 at db91886c). The host's MatterIdentify runs
+	// (packages/node/src/behaviors/identify/IdentifyServer.ts:62, :66,
+	// :125-132, :140-143 at effbe2151). The host's MatterIdentify runs
 	// with op held: it must not set IdentifyTime on this server (a write
 	// or the Identify command) from inside the call.
 	//
@@ -183,8 +183,8 @@ type IdentifyConfig struct {
 	// identifies itself. The zero value is None, matter.js's default —
 	// its IdentifyServer sets None only when the state carries no
 	// identifyType, so the value is the behavior's configuration
-	// (packages/node/src/behaviors/identify/IdentifyServer.ts:37-40 at
-	// db91886c). A controller cannot write it. A value outside
+	// (packages/node/src/behaviors/identify/IdentifyServer.ts:37-39 at
+	// effbe2151). A controller cannot write it. A value outside
 	// IdentifyTypeEnum is refused.
 	Type identifydef.IdentifyTypeEnum
 	// Handler is the host's handler of the Identify and TriggerEffect
@@ -221,8 +221,8 @@ type identifyHandlerRef struct{ h contract.IdentifyHandler }
 // reassembled source's handler replaces the former one
 // ([IdentifyConfig].Handler is the first). Mirrors matter.js's
 // application override of IdentifyServer.identify and triggerEffect
-// (packages/node/src/behaviors/identify/IdentifyServer.ts:130-139 at
-// db91886c).
+// (packages/node/src/behaviors/identify/IdentifyServer.ts:145-147,
+// :157-180 at effbe2151).
 func (i *Identify) SetHandler(h contract.IdentifyHandler) {
 	if h == nil {
 		i.handler.Store(nil)
@@ -311,10 +311,10 @@ func (i *Identify) Close() {
 //
 // The bridge calls it when it stops (bridge/bridge.go reconcileQuiescers):
 // a stopped bridge is not restarted, so its counterpart is matter.js's
-// Node.close (packages/node/src/node/Node.ts:237-257 at db91886c), which
+// Node.close (packages/node/src/node/Node.ts:237-257 at effbe2151), which
 // destroys every endpoint's initialised behaviors
-// (packages/node/src/endpoint/properties/Behaviors.ts:439, :465;
-// packages/node/src/behavior/internal/BehaviorBacking.ts:406) and with them
+// (packages/node/src/endpoint/properties/Behaviors.ts:444, :478;
+// packages/node/src/behavior/internal/BehaviorBacking.ts:182) and with them
 // IdentifyServer, whose [Symbol.asyncDispose] stops the identify timer and
 // emits stopIdentifying iff one is awaited
 // (packages/node/src/behaviors/identify/IdentifyServer.ts:118-123,
@@ -453,7 +453,7 @@ func (i *Identify) MatterRead(ctx context.Context, attrID datatype.AttributeID) 
 // writeChanged applies the write, changed when it moved IdentifyTime —
 // the comparison, made where the value is stored, that advances the
 // server's own version (matter.js Datasource.ts:1672-1673, :1695 at
-// db91886c: an equal value is no change).
+// effbe2151: an equal value is no change).
 func (i *Identify) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != identifyAttrTime {
 		// IdentifyType is "R V": UNSUPPORTED_WRITE; any other id
@@ -466,7 +466,7 @@ func (i *Identify) writeChanged(ctx context.Context, attrID datatype.AttributeID
 		return false, fmt.Errorf("core: Identify.IdentifyTime: %w", err)
 	}
 	// Mirrors matter.js packages/node/src/behaviors/identify/
-	// IdentifyServer.ts:58-59, :109-115 at db91886c: the attribute and the
+	// IdentifyServer.ts:66, :125-132 at effbe2151: the attribute and the
 	// command reach one reactor (#identifyTimeChangedHandler).
 	changed, err := i.setIdentifyTime(ctx, t)
 	if err != nil {
@@ -485,8 +485,8 @@ func (i *Identify) writeChanged(ctx context.Context, attrID datatype.AttributeID
 // §1.2.5: the attribute counts seconds (§1.2.5.1) and its access column makes
 // it writable, so clients drive Identify
 // either via the command or by setting the attribute directly, and the
-// host's handler sees both: matter.js reacts to identifyTime$Changed
-// whichever wrote it (IdentifyServer.ts:58-59 at db91886c), so the write
+// host's handler sees both: matter.js's #identifyTimeChangedHandler runs
+// whichever wrote it (IdentifyServer.ts:65-66 at effbe2151), so the write
 // runs the handler as the Identify command does and a refusal refuses the
 // write with its status.
 //
@@ -676,7 +676,7 @@ func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 	// The countdown reached zero: the edge advances the DataVersion and
 	// is reported by the caller (W3-clucore-05), and the host is told to
 	// stop, as matter.js's tick drives the reactor to #stopIdentifying
-	// (IdentifyServer.ts:101-115, :122-128 at db91886c); 0 is the
+	// (IdentifyServer.ts:111-116, :125-132, :140-143 at effbe2151); 0 is the
 	// contract's "stops".
 	i.dataVersion.Bump()
 	i.awaitsStop.Store(false)
@@ -783,8 +783,8 @@ func (i *Identify) storeIdentifyTime(t uint16) (changed bool) {
 // script/clustergen/relaxed.go): an EffectIdentifier the enum does not
 // define is handed over as received, an EffectVariant it does not define
 // becomes Default. Mirrors matter.js
-// packages/node/src/behaviors/identify/IdentifyServer.ts:134-139
-// (triggerEffect) and :162-166 (validate = false) at db91886c.
+// packages/node/src/behaviors/identify/IdentifyServer.ts:157-180
+// (triggerEffect) and :212-216 (validate = false) at effbe2151.
 func triggerEffectOf(v any) (effect, variant uint8) {
 	switch x := v.(type) {
 	case identifydef.TriggerEffectRequest:
@@ -865,13 +865,13 @@ func coerceUint16(v any) (uint16, error) {
 	}
 	// A value of another type is a datatype mismatch: InvalidAction, as
 	// matter.js's ValidationDatatypeMismatchError answers it
-	// (packages/types/src/common/ValidationError.ts:35-38 at db91886c).
+	// (packages/types/src/common/ValidationError.ts:35-38 at effbe2151).
 	return 0, spec.Errorf(contract.StatusInvalidAction, "core: unsupported IdentifyTime type %T", v)
 }
 
 // boundUint16 refuses a value above the uint16 range with ConstraintError
 // instead of masking it into a different, valid IdentifyTime. Mirrors
-// matter.js packages/types/src/tlv/TlvNumber.ts:151-155 at db91886c
+// matter.js packages/types/src/tlv/TlvNumber.ts:151-155 at effbe2151
 // (ValidationOutOfBoundsError, a ValidationError = ConstraintError;
 // W3-clucore-04).
 func boundUint16(x uint64) (uint16, error) {
