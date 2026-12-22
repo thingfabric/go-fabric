@@ -55,7 +55,7 @@ type Result struct {
 var normalizationRules = map[string]string{
 	"global-attribute":     "Global attributes (0xFFF8 and up) are not restated by CHIP's cluster files.",
 	"global-datatype":      "CHIP repeats a global data type in each cluster that uses it; the snapshot defines it once.",
-	"fabric-index":         "CHIP omits the FabricIndex of a fabric-scoped value because the specification implies it.",
+	"fabric-index":         "CHIP's XML does not list the FabricIndex of a fabric-scoped value; the specification implies it.",
 	"datatype-fabric":      "matter.js marks a fabric-scoped struct by its FabricIndex field, CHIP on the struct.",
 	"type-metabase":        "CHIP states the primitive or base type a named type builds on (enum8, map8, uint8); the snapshot names the type.",
 	"type-alias":           "The specification and CHIP name the same type differently (matter.js by-design.ts TYPE_ALIASES).",

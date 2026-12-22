@@ -14,12 +14,15 @@ import (
 type Class string
 
 const (
-	// ClassMatterJS (i): matter.js is right, or deliberately different —
-	// CHIP's XML is known to be wrong or to lag, or a matter.js override
-	// (support/models/src/local/) states a reasoned divergence.
+	// ClassMatterJS (i): the snapshot keeps matter.js's value: the entry's
+	// reason is the specification text matter.js cites, a matter.js override
+	// (support/models/src/local/) with its stated reason, or matter.js's own
+	// by-design table.
 	ClassMatterJS Class = "i"
 
-	// ClassCHIP (ii): CHIP's data model is right and the snapshot is wrong.
+	// ClassCHIP (ii): the snapshot differs from CHIP's data model and the
+	// difference is not explained by (i): CHIP's is the model the
+	// certification cases use.
 	// A certifiability risk wherever go-fabric's behaviour depends on the
 	// snapshot's value; each entry says whether it does.
 	ClassCHIP Class = "ii"
@@ -115,7 +118,7 @@ var Acknowledged = []Acknowledgement{
 	},
 	{
 		ClassMatterJS, "ScenesManagement.LogicalSceneTable", "datatype", "absent", "present",
-		"The specification defines the type in the cluster; CHIP omits it", byDesign, "",
+		"The specification defines the type in the cluster; CHIP's XML does not define it", byDesign, "",
 	},
 	{ClassMatterJS, "*.ModeChangeStatus", "datatype", "absent", "present", modeStatus, byDesign, ""},
 	{ClassMatterJS, "RvcCleanMode.StatusCodeEnum", "datatype", "present", "absent", "matter.js names the status codes of the mode clusters ModeChangeStatus", byDesign, ""},
@@ -233,7 +236,7 @@ var Acknowledged = []Acknowledgement{
 	{ClassMatterJS, "ClosureControl.ClosureErrorEnum.ManufacturerError", "field", "absent", "present", enumRange, elements + "closure-control.element.ts", ""},
 	{ClassMatterJS, "IlluminanceMeasurement.LightSensorTypeEnum.Ms", "field", "absent", "present", enumRange, elements + "illuminance-measurement.element.ts", ""},
 
-	// --- (ii) CHIP is right, the snapshot is wrong --------------------------
+	// --- (ii) the snapshot differs from CHIP's data model -------------------
 	{
 		ClassCHIP, "GroupKeyManagement.GroupKeySetStruct.GroupKeyMulticastPolicy", "conformance", "d", "o",
 		"matter.js's 1.6.1 scrape and CHIP's data model state D; a matter.js override, by its own comment written when " +

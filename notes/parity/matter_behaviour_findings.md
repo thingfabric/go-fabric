@@ -557,8 +557,9 @@ since that was fixed.
 
 ### CHIP data model cross-check — class (ii)
 
-Differences where connectedhomeip's data model (the model the Python
-certification cases judge a device by) is right and the snapshot is wrong
+Differences between the snapshot and connectedhomeip's data model, the model
+the Python certification cases judge a device by, that class (i) does not
+explain
 (`internal/chipdm/acknowledged.go`, class `ii`;
 [`docs/chip-datamodel-crosscheck.md`](../../docs/chip-datamodel-crosscheck.md)).
 A bullet names the behaviour that depends on its entry or says that none does; where it says neither, the entry's reason in the table does. Each entry leaves the table, and this list, when the snapshot is corrected.
