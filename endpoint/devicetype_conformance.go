@@ -877,7 +877,7 @@ func (c *dtContext) judge(j judgement) ViolationKind {
 	v := DeviceTypeViolation{
 		DeviceType: c.deviceType.Name, DeviceTypeID: c.deviceType.ID,
 		Requirement: j.path, Kind: kind, Detail: detail,
-		Conformance: j.req.Conformance.Text, Conditions: heldNames(c.p.l.conformanceOf(j.req), j.trueNames),
+		Conformance: j.req.Conformance.Text, Conditions: heldNames(j.req.Conformance, j.trueNames),
 	}
 	if j.hasCluster {
 		v.Cluster, v.HasCluster = j.cluster, true
