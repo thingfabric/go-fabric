@@ -66,6 +66,10 @@
 //     sentence that names chip or connectedhomeip beside one, a file of
 //     this repository excepted — whose nearest non-matter.js commit is not
 //     the Makefile's CHIP_TEST_IMAGE_COMMIT.
+//     The bare parts are read once more by paragraph (barecheck.go): each
+//     means the file named last before it and is checked there; one no file
+//     stands before, or whose file or lines do not exist, is counted per Go
+//     file in bare.json, held by citecheckBareRatchet.
 //  6. The third tree, connectedhomeip (chipcheck.go). With -chip (make
 //     passes CHIP_ROOT) every chip citation is resolved in the tree at the
 //     harness commit; one the Go file bound without a chip word of its own
@@ -119,8 +123,8 @@
 //
 // # Regenerating
 //
-// `make cite-report` regenerates drift.json, summary.md and
-// registers.json. `make cite-check` regenerates them and fails when one
+// `make cite-report` regenerates drift.json, summary.md,
+// bare.json, chip.json and registers.json. `make cite-check` regenerates them and fails when one
 // moved or a hard error exists. When a change legitimately moves the drift count, regenerate,
 // read the diff and commit it with citecheckDriftRatchet adjusted in the
 // same commit. Neither target is in `make ci` (they need the matter.js
@@ -130,6 +134,22 @@
 // derive (a bare or partial path lengthened to its unique suffix; a hard
 // error or a drift moved to the one line its name stands on) and the
 // citations those rules cannot settle, for a scripted rewrite.
+//
+// # Following a lift
+//
+// -moves <file> replaces the check: it reads every citation whose sentence
+// names a commit other than the one followed — matter.js's pin,
+// connectedhomeip's harness commit — in git's diff of the two, and writes
+// what becomes of it (moves.go). With -apply the commits, line numbers and
+// renamed paths of the sentences whose cited text is the same are
+// rewritten; a sentence with one citation whose text changed stays whole
+// and is read by a person. -before <sha,…> names the commits followed
+// before: a citation without a commit, none of whose names stands on its
+// lines any more but did at one of them, moves the same way. -held <tsv>
+// names lines (path:line in the first column) to leave alone; -known <tsv>
+// says of single citations which file they mean and where they were read.
+//
+//	go run ./script/citecheck -chip ../connectedhomeip -before <old pin>,<old harness> -moves <file> [-apply]
 package main
 
 import (
@@ -167,6 +187,13 @@ func main() {
 		report  = flag.Bool("report", false, "exit 0 despite hard errors (make cite-report)")
 		fixFile = flag.String("fixes", "", "also write the derived corrections to this file")
 	)
+	var (
+		moves  = flag.String("moves", "", "instead of the check: write what becomes of every citation at another commit to this file")
+		held   = flag.String("held", "", "with -moves: a tab-separated file whose first column, path:line, names lines not to touch")
+		facts  = flag.String("known", "", "with -moves: a tab-separated file of citations a reader has established: path:line, the citation, its file, the commit its lines were read at")
+		before = flag.String("before", "", "with -moves: the commits followed before, newest first, comma-separated; a citation without a commit is looked for there")
+		apply  = flag.Bool("apply", false, "with -moves: rewrite the Go files")
+	)
 	flag.Parse()
 	dir := *matter
 	if dir == "" {
@@ -181,6 +208,13 @@ func main() {
 	}
 	if serverDir == "" {
 		serverDir = filepath.Join(*root, "..", "matterjs-server")
+	}
+	if *moves != "" {
+		code, err := runMoves(*root, dir, *chip, *held, *facts, *moves, strings.FieldsFunc(*before, func(r rune) bool { return r == ',' }), *apply, os.Stdout)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "citecheck:", err)
+		}
+		os.Exit(code)
 	}
 	code, err := run(*root, dir, serverDir, *chip, filepath.Join(*root, *out), *fixFile)
 	if err != nil {
@@ -282,6 +316,9 @@ func run(root, matterDir, serverDir, chipDir, outDir, fixFile string) (int, erro
 	sum := summarise(pin, results)
 	matterCommit := matterCommits(repo)
 	harness := readHarness(root)
+	if sum.bareParts, err = readBare(root, pin, matterDir, chipDir, ments); err != nil {
+		return 2, err
+	}
 	if ments, sum.chip, err = checkChip(chipDir, harness, ments, matterCommit); err != nil {
 		return 2, err
 	}
@@ -436,6 +473,7 @@ type summary struct {
 	bare, bareHard int
 	bareOff        map[string]int // full commit → bound bare parts checked there
 	counted        counted
+	bareParts      bareSummary
 	chip           chipSummary
 }
 
@@ -549,6 +587,10 @@ func writeArtefacts(dir string, s summary) error {
 	row("**Drift**", len(s.drift))
 	writeOffPin(&b, s)
 	writeCounted(&b, s)
+	writeBareSummary(&b, s.bareParts)
+	if err := writeBare(dir, s.bareParts); err != nil {
+		return err
+	}
 	writeChipSummary(&b, s.chip)
 	if err := writeChip(dir, s.chip); err != nil {
 		return err
@@ -626,7 +668,7 @@ func writeCounted(b *strings.Builder, s summary) {
 	row("A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run)", s.bare)
 	row("… checked at another matter.js commit", bareOff)
 	row("… with a hard error at the commit it was checked at", s.bareHard)
-	row("A bare line part after a .ts citation or after no file (not checked)", n.bareUnbound)
+	row("A bare line part after a .ts citation or after no file (read by paragraph, below)", n.bareUnbound)
 	row("A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted)", n.chip)
 	row("… naming a commit that is no matter.js commit", n.chipNamed)
 	if n.harness == "" {

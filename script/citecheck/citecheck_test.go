@@ -1263,9 +1263,13 @@ func TestCitecheckChipTree(t *testing.T) {
 // file outside connectedhomeip.
 // 292 / 92 with ThreadBorderRouterManagement re-read at 043d5633: one
 // ambiguous citation gone.
+// 74 / 113 with the names the Go files give chip's files read
+// (chipNames.resolve): 218 hard errors were a short name its Go file
+// defines, a base name it writes out elsewhere, a file of this repository
+// or of the harness image. 21 of the citations now resolved have drifted.
 const (
-	citecheckChipHardRatchet  = 292
-	citecheckChipDriftRatchet = 92
+	citecheckChipHardRatchet  = 74
+	citecheckChipDriftRatchet = 113
 )
 
 func TestCitecheckChipOnRatchet(t *testing.T) {
@@ -1291,5 +1295,36 @@ func TestCitecheckChipOnRatchet(t *testing.T) {
 		if !strings.Contains(string(sum), fmt.Sprintf("| %s | %d |", row, n)) {
 			t.Errorf("summary.md's %s row does not say %d, chip.json's count", row, n)
 		}
+	}
+}
+
+// citecheckBareRatchet is the number of bare line parts (":12-14") that cite
+// nothing a reader can open: no file stands before them in their paragraph,
+// or the file or the lines do not exist (bare.json, counted per Go file).
+// Exact in both directions, as citecheckDriftRatchet: a new one names its
+// file. The goal is 0.
+//
+// 5080 at the first measurement: 4955 without a file, 30 with an unknown or
+// ambiguous one, 95 beyond its end.
+const citecheckBareRatchet = 5080
+
+func TestCitecheckBareOnRatchet(t *testing.T) {
+	data, err := os.ReadFile("bare.json")
+	if err != nil {
+		t.Fatalf("read the committed bare.json: %v (regenerate with make cite-report)", err)
+	}
+	var s bareSummary
+	if err := json.Unmarshal(data, &s.files); err != nil {
+		t.Fatalf("bare.json does not parse: %v", err)
+	}
+	if got := s.findings(); got != citecheckBareRatchet {
+		t.Errorf("bare.json counts %d bare line parts that cite nothing a reader can open, the ratchet is %d: a new one names its file, a drop lowers citecheckBareRatchet in the same commit", got, citecheckBareRatchet)
+	}
+	sum, err := os.ReadFile("summary.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row := fmt.Sprintf("| %s | %d |", bareRow, citecheckBareRatchet); !strings.Contains(string(sum), row) {
+		t.Errorf("summary.md lacks %q", row)
 	}
 }

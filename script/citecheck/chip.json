@@ -29,13 +29,6 @@
       "kind": "file not found"
     },
     {
-      "file": "cluster/alarmbase/alarmbase.go",
-      "line": 69,
-      "citation": "Delegate.h:63",
-      "kind": "ambiguous",
-      "candidates": 7
-    },
-    {
       "file": "cluster/camera/pushtransport.go",
       "line": 87,
       "citation": "CodegenIntegration.cpp:124",
@@ -44,29 +37,10 @@
     },
     {
       "file": "cluster/camera/pushtransport.go",
-      "line": 151,
-      "citation": "Logic.cpp:89-96",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/camera/pushtransport.go",
       "line": 241,
       "citation": "CodegenIntegration.cpp:124",
       "kind": "ambiguous",
       "candidates": 102
-    },
-    {
-      "file": "cluster/camera/pushtransport.go",
-      "line": 672,
-      "citation": "Logic.cpp:1119-1132",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/access_control.go",
-      "line": 1047,
-      "citation": "AccessControl.cpp",
-      "kind": "ambiguous",
-      "candidates": 2
     },
     {
       "file": "cluster/core/access_control.go",
@@ -82,52 +56,10 @@
       "candidates": 102
     },
     {
-      "file": "cluster/core/commissioner_control.go",
-      "line": 89,
-      "citation": "CommissionerControlDelegate.cpp:186-193",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/core/commissioner_control.go",
-      "line": 122,
-      "citation": "CommissionerControlDelegate.cpp:240-245",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/core/commissioner_control.go",
-      "line": 132,
-      "citation": "CommissionerControlDelegate.cpp:121",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/core/commissioner_control.go",
-      "line": 150,
-      "citation": "CommissionerControlDelegate.h:50-58",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/core/commissioner_control.go",
-      "line": 457,
-      "citation": "CommissionerControlDelegate.h:40",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
       "file": "cluster/core/descriptor_parity_test.go",
       "line": 328,
       "citation": "src/app/clusters/descriptor/descriptor.cpp",
       "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/diagnostic_logs.go",
-      "line": 147,
-      "citation": "DiagnosticLogs.h:26-27",
-      "kind": "ambiguous",
-      "candidates": 3
     },
     {
       "file": "cluster/core/general_commissioning.go",
@@ -155,46 +87,11 @@
       "candidates": 5
     },
     {
-      "file": "cluster/core/messages.go",
-      "line": 106,
-      "citation": "MessagesManager.cpp:73-87",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
       "file": "cluster/core/messages_test.go",
       "line": 189,
       "citation": "MessagesManager.cpp",
       "kind": "ambiguous",
       "candidates": 3
-    },
-    {
-      "file": "cluster/core/network_commissioning_wifi.go",
-      "line": 107,
-      "citation": "NetworkCommissioningWiFiDriver.cpp:275-310",
-      "kind": "ambiguous",
-      "candidates": 11
-    },
-    {
-      "file": "cluster/core/network_commissioning_wifi.go",
-      "line": 155,
-      "citation": "NetworkCommissioningDriver.h:85",
-      "kind": "ambiguous",
-      "candidates": 14
-    },
-    {
-      "file": "cluster/core/network_commissioning_wifi.go",
-      "line": 1219,
-      "citation": "NetworkCommissioningWiFiDriver.cpp:175-199",
-      "kind": "ambiguous",
-      "candidates": 11
-    },
-    {
-      "file": "cluster/core/network_commissioning_wifi.go",
-      "line": 1418,
-      "citation": "NetworkCommissioningWiFiDriver.cpp:135-167",
-      "kind": "ambiguous",
-      "candidates": 11
     },
     {
       "file": "cluster/core/operational_credentials.go",
@@ -336,854 +233,6 @@
       "kind": "file not found"
     },
     {
-      "file": "cluster/energy/commodity_test.go",
-      "line": 443,
-      "citation": "Server.cpp:1099-1241",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commodity_test.go",
-      "line": 494,
-      "citation": "Server.cpp:64-68",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commodity_test.go",
-      "line": 523,
-      "citation": "Server.cpp:704-709",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 35,
-      "citation": "Server.cpp",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 39,
-      "citation": "DataMgmt.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 41,
-      "citation": "DataMgmt.h",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 83,
-      "citation": "Server.cpp:143-146",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 86,
-      "citation": "DataMgmt.h:563-566",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 95,
-      "citation": "Server.cpp:1243-1273",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 98,
-      "citation": "DataMgmt.h:770-776",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 100,
-      "citation": "DataMgmt.h:555-588",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 217,
-      "citation": "Server.cpp:896-904",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 220,
-      "citation": "Server.cpp:64-68",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 235,
-      "citation": "DataMgmt.h:538",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 236,
-      "citation": "Server.cpp:575-586",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 310,
-      "citation": "DataMgmt.cpp:76-88",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 322,
-      "citation": "Server.cpp:43-71",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 381,
-      "citation": "Server.cpp:290-314",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 403,
-      "citation": "Server.cpp:588-610",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 433,
-      "citation": "Server.cpp:330-357",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 473,
-      "citation": "Server.cpp:316-328",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 513,
-      "citation": "DataMgmt.cpp:611-1012",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 577,
-      "citation": "DataMgmt.cpp:658-711",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 609,
-      "citation": "DataMgmt.cpp:713-754",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 638,
-      "citation": "DataMgmt.cpp:756-807",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 669,
-      "citation": "DataMgmt.cpp:446-557",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 738,
-      "citation": "DataMgmt.cpp:559-599",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 763,
-      "citation": "DataMgmt.cpp:873-926",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 790,
-      "citation": "DataMgmt.cpp:928-1013",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 829,
-      "citation": "Server.cpp:138-288",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 912,
-      "citation": "Server.cpp:925-949",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 953,
-      "citation": "Server.cpp:658-667",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 961,
-      "citation": "Server.cpp:669-730",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 1012,
-      "citation": "Server.cpp:951-989",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 1037,
-      "citation": "Server.cpp:741-798",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 1072,
-      "citation": "Server.cpp:991-1091",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 1114,
-      "citation": "Server.cpp:835-891",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 1144,
-      "citation": "Server.cpp:1099-1210",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/commoditytariff.go",
-      "line": 1210,
-      "citation": "Server.cpp:1212-1241",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 41,
-      "citation": "Cluster.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 45,
-      "citation": "DelegateImpl.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 111,
-      "citation": "DelegateImpl.cpp:39",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 193,
-      "citation": "DelegateImpl.cpp:38-43",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 297,
-      "citation": "DelegateImpl.cpp:1190-1207",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 316,
-      "citation": "DelegateImpl.cpp:1209-1221",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 325,
-      "citation": "DelegateImpl.cpp:1223-1235",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 335,
-      "citation": "DelegateImpl.cpp:1237-1248",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 347,
-      "citation": "DelegateImpl.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 362,
-      "citation": "DelegateImpl.cpp:1274-1377",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 466,
-      "citation": "DelegateImpl.cpp:1250-1260",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 486,
-      "citation": "Cluster.cpp:275-322",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 548,
-      "citation": "Cluster.cpp:66-82",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 561,
-      "citation": "Cluster.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 571,
-      "citation": "DelegateImpl.cpp:359-371",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 582,
-      "citation": "Cluster.cpp:324-379",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 583,
-      "citation": "DelegateImpl.cpp:100-181",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 638,
-      "citation": "Cluster.cpp:280-284",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 723,
-      "citation": "DelegateImpl.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 748,
-      "citation": "DelegateImpl.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 765,
-      "citation": "DelegateImpl.cpp:278-298",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 775,
-      "citation": "Cluster.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 776,
-      "citation": "DelegateImpl.cpp:255-266",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 796,
-      "citation": "Cluster.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 797,
-      "citation": "DelegateImpl.cpp:352-406",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 842,
-      "citation": "DelegateImpl.cpp:352-406",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 870,
-      "citation": "Cluster.cpp:522-594",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 871,
-      "citation": "DelegateImpl.cpp:425-492",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 913,
-      "citation": "DelegateImpl.cpp:425-492",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 941,
-      "citation": "DelegateImpl.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 955,
-      "citation": "DelegateImpl.cpp:531-546",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 977,
-      "citation": "DelegateImpl.cpp:558-588",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 990,
-      "citation": "Cluster.cpp:596-616",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 991,
-      "citation": "DelegateImpl.cpp:622-646",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 1028,
-      "citation": "Cluster.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 1029,
-      "citation": "DelegateImpl.cpp:662-707",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 1067,
-      "citation": "DelegateImpl.cpp:662-707",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 1079,
-      "citation": "DelegateImpl.cpp:686-704",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 1089,
-      "citation": "Cluster.cpp:686-796",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 1090,
-      "citation": "DelegateImpl.cpp:721-763",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 1145,
-      "citation": "DelegateImpl.cpp:721-763",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 1156,
-      "citation": "Cluster.cpp:798-826",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 1157,
-      "citation": "DelegateImpl.cpp:776-798",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement.go",
-      "line": 1210,
-      "citation": "DelegateImpl.cpp:45-53",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement_test.go",
-      "line": 174,
-      "citation": "DelegateImpl.cpp:100-241",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement_test.go",
-      "line": 248,
-      "citation": "DelegateImpl.cpp:1274-1377",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/devicemanagement_test.go",
-      "line": 293,
-      "citation": "DelegateImpl.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 27,
-      "citation": "EvseCluster.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 29,
-      "citation": "Constants.h",
-      "kind": "ambiguous",
-      "candidates": 9
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 31,
-      "citation": "EvseDelegate.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 45,
-      "citation": "Constants.h",
-      "kind": "ambiguous",
-      "candidates": 9
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 68,
-      "citation": "EvseDelegate.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 82,
-      "citation": "EvseDelegate.cpp:1339-1354",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 106,
-      "citation": "EvseCluster.cpp:405-432",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 114,
-      "citation": "EvseDelegate.cpp:1286-1289",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 121,
-      "citation": "EvseDelegate.cpp:1747-1846",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 206,
-      "citation": "EvseDelegate.cpp:731-743",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 356,
-      "citation": "EvseCluster.cpp:261-289",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 469,
-      "citation": "EvseDelegate.cpp:1733-1738",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 494,
-      "citation": "EvseCluster.cpp:47-289",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 519,
-      "citation": "EvseDelegate.cpp:489-500",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 537,
-      "citation": "EvseDelegate.cpp:510-521",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 554,
-      "citation": "EvseDelegate.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 571,
-      "citation": "EvseDelegate.cpp:553-565",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 588,
-      "citation": "EvseDelegate.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 607,
-      "citation": "EvseCluster.cpp:135-143",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 608,
-      "citation": "EvseDelegate.cpp:1565-1571",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 631,
-      "citation": "EvseCluster.cpp:200-207",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 644,
-      "citation": "EvseCluster.cpp:209-216",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 666,
-      "citation": "EvseCluster.cpp:155-189",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 691,
-      "citation": "EvseDelegate.cpp:605-685",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 745,
-      "citation": "EvseDelegate.cpp:692-724",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 770,
-      "citation": "EvseDelegate.cpp:731-743",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 782,
-      "citation": "EvseDelegate.cpp:753-787",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 807,
-      "citation": "EvseDelegate.cpp:818-833",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 825,
-      "citation": "EvseDelegate.cpp:845-1214",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1110,
-      "citation": "EvseDelegate.cpp:164-348",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1225,
-      "citation": "EvseCluster.cpp:466-470",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1226,
-      "citation": "EvseDelegate.cpp:41-63",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1245,
-      "citation": "EvseCluster.cpp:472-487",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1246,
-      "citation": "EvseDelegate.cpp:72-117",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1276,
-      "citation": "EvseCluster.cpp:489-501",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1277,
-      "citation": "EvseDelegate.cpp:125-157",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1298,
-      "citation": "EvseCluster.cpp:503-507",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1299,
-      "citation": "EvseDelegate.cpp:356-373",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1310,
-      "citation": "EvseCluster.cpp:509-572",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1351,
-      "citation": "EvseCluster.cpp:574-586",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1352,
-      "citation": "EvseDelegate.cpp:378-399",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1378,
-      "citation": "EvseDelegate.cpp:387-390",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1411,
-      "citation": "EvseCluster.cpp:588-598",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1418,
-      "citation": "EvseCluster.cpp:600-604",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1419,
-      "citation": "EvseDelegate.cpp:429-454",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1429,
-      "citation": "EvseCluster.cpp:351-377",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1431,
-      "citation": "EvseDelegate.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse_dem_paths_test.go",
-      "line": 23,
-      "citation": "DelegateImpl.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse_dem_paths_test.go",
-      "line": 49,
-      "citation": "Cluster.cpp:436-440",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse_dem_paths_test.go",
-      "line": 56,
-      "citation": "Cluster.cpp:446-456",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse_dem_paths_test.go",
-      "line": 119,
-      "citation": "Cluster.cpp:562-578",
-      "kind": "file not found"
-    },
-    {
       "file": "cluster/jointfabric/datastore.go",
       "line": 61,
       "citation": "StatusCode.cpp:41-62",
@@ -1204,115 +253,11 @@
       "kind": "file not found"
     },
     {
-      "file": "cluster/spec/json.go",
-      "line": 30,
-      "citation": "CustomArgument.h",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "cluster/spec/json.go",
-      "line": 33,
-      "citation": "ComplexArgument.h:60-90",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "cluster/spec/json.go",
-      "line": 46,
-      "citation": "ComplexArgument.h:305-330",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "cluster/spec/json.go",
-      "line": 49,
-      "citation": "CustomArgument.h:134-139",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "cluster/spec/json.go",
-      "line": 50,
-      "citation": "ComplexArgument.h:161-194",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "cluster/spec/json.go",
-      "line": 52,
-      "citation": "CustomArgument.h:47-111",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "cluster/spec/json.go",
-      "line": 263,
-      "citation": "ComplexArgument.h:60-90",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "cluster/spec/json.go",
-      "line": 317,
-      "citation": "ComplexArgument.h:196-249",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "cluster/spec/json.go",
-      "line": 318,
-      "citation": "CustomArgument.h:59-82",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "cluster/spec/json.go",
-      "line": 342,
-      "citation": "CustomArgument.h:292-294",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "cluster/spec/json.go",
-      "line": 382,
-      "citation": "CustomArgument.h:47-111",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "cluster/spec/json.go",
-      "line": 445,
-      "citation": "CustomArgument.h:59-82",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
       "file": "cluster/tls/certificates.go",
       "line": 57,
       "citation": "CodegenIntegration.cpp",
       "kind": "ambiguous",
       "candidates": 102
-    },
-    {
-      "file": "contract/keystore.go",
-      "line": 97,
-      "citation": "OperationalKeystore.h:75-76",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "controller/attestation/chipvectors_test.go",
-      "line": 8,
-      "citation": "test_case_vector.json",
-      "kind": "ambiguous",
-      "candidates": 159
-    },
-    {
-      "file": "controller/attestation/chipvectors_test.go",
-      "line": 9,
-      "citation": "testdata/chip-commissioner-dut/vectors.json",
-      "kind": "file not found"
     },
     {
       "file": "controller/attestation/chipvectors_test.go",
@@ -1337,37 +282,10 @@
     },
     {
       "file": "endpoint/dispatcher_acl_test.go",
-      "line": 147,
-      "citation": "AccessControl.cpp:463-509",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "endpoint/dispatcher_acl_test.go",
       "line": 253,
       "citation": "AccessControl.h:53",
       "kind": "ambiguous",
       "candidates": 4
-    },
-    {
-      "file": "endpoint/dispatcher_acl_test.go",
-      "line": 311,
-      "citation": "AccessControl.cpp:529-530",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "examples/reference-bridge/fleet_closure.go",
-      "line": 360,
-      "citation": "ClosureManager.cpp",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/fleet_energy_market.go",
-      "line": 54,
-      "citation": "TestEventTriggerHandler.h",
-      "kind": "file not found"
     },
     {
       "file": "examples/reference-bridge/fleet_energy_market.go",
@@ -1375,160 +293,6 @@
       "citation": "CodegenIntegration.cpp:35-45",
       "kind": "ambiguous",
       "candidates": 102
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 131,
-      "citation": "MediaPlaybackManager.h:74-123",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 136,
-      "citation": "ContentLauncherManager.h:47",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 139,
-      "citation": "ApplicationLauncherManager.cpp:27",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 141,
-      "citation": "MediaInputManager.cpp:25-38",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 146,
-      "citation": "AudioOutputManager.cpp:27-40",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 152,
-      "citation": "ChannelManager.cpp:30-65",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 159,
-      "citation": "TargetNavigatorManager.h:35",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 163,
-      "citation": "WakeOnLanManager.cpp:52-65",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 300,
-      "citation": "MediaPlaybackManager.cpp:130-132",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 305,
-      "citation": "MediaPlaybackManager.h:125-126",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 311,
-      "citation": "MediaPlaybackManager.cpp",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 431,
-      "citation": "MediaPlaybackManager.h:77-118",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 439,
-      "citation": "MediaPlaybackManager.h",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 467,
-      "citation": "MediaPlaybackManager.cpp:305-333",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 499,
-      "citation": "KeypadInputManager.cpp:26-98",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 510,
-      "citation": "KeypadInputManager.cpp:31-95",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 521,
-      "citation": "ContentLauncherManager.cpp",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 600,
-      "citation": "MediaInputManager.cpp",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 628,
-      "citation": "AudioOutputManager.cpp",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 652,
-      "citation": "ChannelManager.cpp:32-54",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 719,
-      "citation": "TargetNavigatorManager.cpp:58-74",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 731,
-      "citation": "LowPowerManager.cpp:21-26",
-      "kind": "ambiguous",
-      "candidates": 4
     },
     {
       "file": "examples/reference-bridge/media.go",
@@ -1542,13 +306,6 @@
       "line": 93,
       "citation": "src/app/clusters/access-control-server/access-control-server.cpp",
       "kind": "file not found"
-    },
-    {
-      "file": "internal/aclrule/aclrule.go",
-      "line": 131,
-      "citation": "AccessControl.cpp:529-530",
-      "kind": "ambiguous",
-      "candidates": 2
     },
     {
       "file": "internal/chipdm/acknowledged.go",
@@ -1565,12 +322,6 @@
       "candidates": 5
     },
     {
-      "file": "internal/chipdm/model.go",
-      "line": 5,
-      "citation": "parity/schema.json",
-      "kind": "file not found"
-    },
-    {
       "file": "internal/chipdm/source.go",
       "line": 69,
       "citation": "clusters/OnOff.xml",
@@ -1578,84 +329,9 @@
       "candidates": 12
     },
     {
-      "file": "internal/chiptool/accessory_test.go",
-      "line": 42,
-      "citation": "usr/local/lib/python3.12/dist-packages/matter/yamltests/pseudo_clusters/clusters/accessory_server_bridge.py",
-      "kind": "file not found"
-    },
-    {
-      "file": "internal/chiptool/blecases_test.go",
-      "line": 27,
-      "citation": "testdata/blecases_driver.py",
-      "kind": "file not found"
-    },
-    {
-      "file": "internal/chiptool/chipcases_load_test.go",
-      "line": 14,
-      "citation": "lib/test-descriptor.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "internal/chiptool/chipcases_test.go",
-      "line": 36,
-      "citation": "testdata/gen_pics.py",
-      "kind": "file not found"
-    },
-    {
-      "file": "internal/chiptool/chipcases_test.go",
-      "line": 109,
-      "citation": "lib/test-descriptor.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "internal/chiptool/chipcases_test.go",
-      "line": 129,
-      "citation": "lib/test-descriptor.json",
-      "kind": "file not found"
-    },
-    {
       "file": "internal/chiptool/chipcases_test.go",
       "line": 681,
       "citation": "admin_storage.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "internal/chiptool/chipcoverage_test.go",
-      "line": 31,
-      "citation": "lib/test-descriptor.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "internal/chiptool/controller_test.go",
-      "line": 411,
-      "citation": "DataModelLogger.h:43",
-      "kind": "ambiguous",
-      "candidates": 4
-    },
-    {
-      "file": "internal/chiptool/controller_test.go",
-      "line": 413,
-      "citation": "DataModelLogger.h:129",
-      "kind": "ambiguous",
-      "candidates": 4
-    },
-    {
-      "file": "internal/chiptool/controller_test.go",
-      "line": 415,
-      "citation": "DataModelLogger.h:174-175",
-      "kind": "ambiguous",
-      "candidates": 4
-    },
-    {
-      "file": "internal/chiptool/doc.go",
-      "line": 96,
-      "citation": "testdata/gen_pics.py",
-      "kind": "file not found"
-    },
-    {
-      "file": "internal/chiptool/families_table_test.go",
-      "line": 334,
-      "citation": "lib/test-descriptor.json",
       "kind": "file not found"
     },
     {
@@ -1674,12 +350,6 @@
       "file": "internal/chiptool/families_table_test.go",
       "line": 835,
       "citation": "TC_SU_2_7.py",
-      "kind": "file not found"
-    },
-    {
-      "file": "internal/chiptool/familyrun_test.go",
-      "line": 218,
-      "citation": "testdata/gen_pics.py",
       "kind": "file not found"
     },
     {
@@ -1753,29 +423,11 @@
       "candidates": 3
     },
     {
-      "file": "internal/chiptool/matterjs_cert_cases_test.go",
-      "line": 37,
-      "citation": "testdata/matterjs-cert-cases.json",
-      "kind": "file not found"
-    },
-    {
       "file": "internal/chiptool/parse_test.go",
       "line": 212,
       "citation": "PairingCommand.cpp:489-539",
       "kind": "ambiguous",
       "candidates": 4
-    },
-    {
-      "file": "internal/chiptool/prefixes_test.go",
-      "line": 21,
-      "citation": "testdata/chip-prefixes.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "internal/chiptool/prefixes_test.go",
-      "line": 25,
-      "citation": "testdata/chip-prefixes.json",
-      "kind": "file not found"
     },
     {
       "file": "internal/chiptool/subscription_proof_test.go",
@@ -1822,48 +474,6 @@
       "citation": "NetworkCommissioningWiFiDriver.cpp:135-167",
       "kind": "ambiguous",
       "candidates": 11
-    },
-    {
-      "file": "script/citecheck/chipcheck.go",
-      "line": 253,
-      "citation": "chip.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/citecheck/citecheck_test.go",
-      "line": 1180,
-      "citation": "chip.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/citecheck/citecheck_test.go",
-      "line": 1250,
-      "citation": "chip.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/citecheck/citecheck_test.go",
-      "line": 1281,
-      "citation": "chip.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/citecheck/citecheck_test.go",
-      "line": 1284,
-      "citation": "chip.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/citecheck/main.go",
-      "line": 76,
-      "citation": "chip.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/docscheck/registers_test.go",
-      "line": 44,
-      "citation": "registers.json",
-      "kind": "file not found"
     },
     {
       "file": "thread/otbr/borderrouter.go",
@@ -2093,6 +703,17 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
+      "line": 672,
+      "citation": "Logic.cpp:1119-1132",
+      "resolved": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "InvalidOptions",
+      "nearest": 1265,
+      "occurrences": 0
+    },
+    {
+      "file": "cluster/camera/pushtransport.go",
+      "tree": "connectedhomeip",
       "line": 746,
       "citation": "push-av-stream-manager.cpp:436-472",
       "resolved": "examples/camera-app/linux/src/clusters/push-av-stream-transport/push-av-stream-manager.cpp",
@@ -2212,6 +833,28 @@
       "occurrences": 0
     },
     {
+      "file": "cluster/energy/commodity_test.go",
+      "tree": "connectedhomeip",
+      "line": 523,
+      "citation": "Server.cpp:704-709",
+      "resolved": "src/app/clusters/commodity-tariff-server/commodity-tariff-server.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "FindDay",
+      "nearest": 669,
+      "occurrences": 3
+    },
+    {
+      "file": "cluster/energy/commoditytariff.go",
+      "tree": "connectedhomeip",
+      "line": 86,
+      "citation": "DataMgmt.h:563-566",
+      "resolved": "src/app/clusters/commodity-tariff-server/CommodityTariffAttrsDataMgmt.h",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "StartDate",
+      "nearest": 1132,
+      "occurrences": 1
+    },
+    {
       "file": "cluster/energy/devicemanagement_test.go",
       "tree": "connectedhomeip",
       "line": 135,
@@ -2221,6 +864,17 @@
       "identifier": "kW",
       "nearest": 306,
       "occurrences": 2
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 82,
+      "citation": "EvseDelegate.cpp:1339-1354",
+      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "EnergyMeterReadingRequested",
+      "nearest": 1632,
+      "occurrences": 1
     },
     {
       "file": "cluster/energy/evse.go",
@@ -2236,6 +890,116 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
+      "line": 121,
+      "citation": "EvseDelegate.cpp:1747-1846",
+      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "EvseSession",
+      "nearest": 2012,
+      "occurrences": 6
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 469,
+      "citation": "EvseDelegate.cpp:1733-1738",
+      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "IsEvsePluggedIn",
+      "nearest": 1998,
+      "occurrences": 1
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 519,
+      "citation": "EvseDelegate.cpp:489-500",
+      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HwSetMaxHardwareChargeCurrentLimit",
+      "nearest": 639,
+      "occurrences": 1
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 537,
+      "citation": "EvseDelegate.cpp:510-521",
+      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HwSetMaxHardwareDischargeCurrentLimit",
+      "nearest": 660,
+      "occurrences": 1
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 571,
+      "citation": "EvseDelegate.cpp:553-565",
+      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HwSetCircuitCapacity",
+      "nearest": 703,
+      "occurrences": 3
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 691,
+      "citation": "EvseDelegate.cpp:605-685",
+      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HwSetState",
+      "nearest": 794,
+      "occurrences": 5
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 745,
+      "citation": "EvseDelegate.cpp:692-724",
+      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HwSetFault",
+      "nearest": 881,
+      "occurrences": 1
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 770,
+      "citation": "EvseDelegate.cpp:731-743",
+      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HwSetRFID",
+      "nearest": 927,
+      "occurrences": 1
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 782,
+      "citation": "EvseDelegate.cpp:753-787",
+      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HwSetVehicleID",
+      "nearest": 944,
+      "occurrences": 2
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 807,
+      "citation": "EvseDelegate.cpp:818-833",
+      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HwDiagnosticsComplete",
+      "nearest": 1009,
+      "occurrences": 2
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
       "line": 1091,
       "citation": "EnergyEvseDelegateImpl.cpp:1795-1796",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
@@ -2243,6 +1007,83 @@
       "identifier": "StopSession",
       "nearest": 2055,
       "occurrences": 2
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 1277,
+      "citation": "EvseDelegate.cpp:125-157",
+      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "EnableDischarging",
+      "nearest": 199,
+      "occurrences": 3
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 1299,
+      "citation": "EvseDelegate.cpp:356-373",
+      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "StartDiagnostics",
+      "nearest": 501,
+      "occurrences": 3
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 1351,
+      "citation": "EvseCluster.cpp:574-586",
+      "resolved": "src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HandleSetTargets",
+      "nearest": 643,
+      "occurrences": 2
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 1352,
+      "citation": "EvseDelegate.cpp:378-399",
+      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "SetTargets",
+      "nearest": 526,
+      "occurrences": 4
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 1411,
+      "citation": "EvseCluster.cpp:588-598",
+      "resolved": "src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HandleGetTargets",
+      "nearest": 657,
+      "occurrences": 2
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 1418,
+      "citation": "EvseCluster.cpp:600-604",
+      "resolved": "src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HandleClearTargets",
+      "nearest": 669,
+      "occurrences": 2
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 1419,
+      "citation": "EvseDelegate.cpp:429-454",
+      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "ClearTargets",
+      "nearest": 577,
+      "occurrences": 4
     },
     {
       "file": "cluster/energy/evse_dem_paths_test.go",
