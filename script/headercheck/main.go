@@ -15,8 +15,17 @@
 //   - a test file that names a test file of a source names the source;
 //   - a file whose comments state a port, or whose package comment does,
 //     names the source stated. A denied statement does not count;
+//   - a test file with a test that a register of script/testparity records as
+//     the port of a source's test file names the source;
 //   - carried.tsv lists the files with portions of a source that do not
 //     say so, each with its source file.
+//
+// What none of them decides fails: a sentence with a verb of taking over and a
+// source the file does not name, and a production file annotated line by line,
+// or declaration by declaration, with a source's lines. The port is then
+// stated, or decided.tsv gets a row that says what was read. licences.tsv
+// holds the licence of every project the comments name: a port of one whose
+// licence is not accepted always fails.
 //
 // The notice is the one in the header of the source file named: notices.tsv
 // records them, chip.tsv the connectedhomeip files of each file with
@@ -35,10 +44,12 @@
 //
 // -overlap (`make header-check`) measures the comment text the files share
 // with their sources instead and holds it to the list and to the ratchet
-// overlap.json, and notices.tsv to the headers of the sources; -overlap
+// overlap.json, the texts of string literals to the list, and notices.tsv to
+// the headers of the sources; -overlap
 // -update (`make header-report`) lowers the ratchet and writes the notices;
 // -accept (`make header-accept REASON=…`) takes a new run into the record
-// with its reason (overlap.go, snapshot.go).
+// with its reason and prints it with the lines it stands in on both sides
+// (overlap.go, snapshot.go).
 //
 // Exit status: 0; 1 for a finding of -overlap or a failed run; 2 when a
 // source's clone or commit is missing.

@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
@@ -37,8 +38,56 @@ type recorded struct {
 	// Windows are the hashes of its [runWords] consecutive words,
 	// [windowDigits] each: they tell a run cut short from another one.
 	Windows string `json:"windows"`
-	// Reason is why a run was taken into the record after its introduction.
+	// Reason is why a run was taken into the record after its introduction,
+	// At and From are the lines of the comment blocks it stood in then, in
+	// the file and in the source file: what a review of the record reads.
 	Reason string `json:"reason,omitempty"`
+	At     string `json:"at,omitempty"`
+	From   string `json:"from,omitempty"`
+}
+
+// same reports whether two records state the same measurement.
+func (r *recorded) same(o *recorded) bool {
+	return r.Hash == o.Hash && r.Words == o.Words && r.Source == o.Source && r.File == o.File && r.Windows == o.Windows
+}
+
+// place adds where the run stands to its record, and prints it with its text.
+func (r *recorded) place(w *bytes.Buffer, all []run, file string, trees []sourceTree) error {
+	i := slices.IndexFunc(all, func(o run) bool { return o.file == file && o.hash() == r.Hash && o.from.file == r.File })
+	if i < 0 {
+		return fmt.Errorf("%s: no run %s", file, r.Hash)
+	}
+	r.At = lineRange(all[i].line, all[i].end)
+	for t := range trees {
+		if trees[t].source != all[i].from.source {
+			continue
+		}
+		text, err := trees[t].blob(r.File)
+		if err != nil {
+			return err
+		}
+		blocks, err := fileheader.Comments(r.File, []byte(text))
+		if err != nil {
+			return err
+		}
+		want := " " + strings.Join(all[i].words[:runWords], " ") + " "
+		for _, b := range fileheader.Runs(blocks) {
+			for _, words := range readings(b.Text) {
+				if r.From == "" && strings.Contains(" "+strings.Join(words, " ")+" ", want) {
+					r.From = lineRange(b.Line, b.End)
+				}
+			}
+		}
+	}
+	fmt.Fprintf(w, "taken into the record: %s:%s has %d words of %s %s:%s\n    %s\n", file, r.At, r.Words, r.Source, r.File, r.From, strings.Join(all[i].words, " "))
+	return nil
+}
+
+func lineRange(first, last int) string {
+	if first == last {
+		return strconv.Itoa(first)
+	}
+	return fmt.Sprintf("%d-%d", first, last)
 }
 
 const windowDigits = 8
@@ -114,7 +163,7 @@ func compare(was, now []recorded) (kept, fresh []recorded, changed bool) {
 	left := slices.Clone(was)
 	var rest []recorded
 	for _, r := range now {
-		at := slices.IndexFunc(left, func(o recorded) bool { return o.Hash == r.Hash && o.Source == r.Source && o.File == r.File })
+		at := slices.IndexFunc(left, func(o recorded) bool { return o.same(&r) })
 		if at < 0 {
 			rest = append(rest, r)
 			continue
@@ -138,7 +187,7 @@ func compare(was, now []recorded) (kept, fresh []recorded, changed bool) {
 		}
 		for _, o := range left {
 			if o.Reason != "" && strings.Contains(o.Windows, r.Windows) {
-				r.Reason = o.Reason
+				r.Reason, r.At, r.From = o.Reason, o.At, o.From
 			}
 		}
 		kept, changed = append(kept, r), true
@@ -148,7 +197,7 @@ func compare(was, now []recorded) (kept, fresh []recorded, changed bool) {
 
 // holdRecord compares the runs with the committed record, and the record
 // with the one of the commit the branch leaves.
-func holdRecord(w *bytes.Buffer, root string, found []run, mode overlapMode) ([]string, error) {
+func holdRecord(w *bytes.Buffer, root string, found []run, trees []sourceTree, mode overlapMode) ([]string, error) {
 	name := filepath.Join(root, filepath.FromSlash(snapshotFile))
 	committed, err := readSnapshot(name)
 	if err != nil {
@@ -166,7 +215,16 @@ func holdRecord(w *bytes.Buffer, root string, found []run, mode overlapMode) ([]
 	if base == nil {
 		fmt.Fprintf(w, "headercheck: %.8s has no record: this is its introduction\n", commit)
 	}
-	next, findings, changed := merge(committed, now, mode, base != nil)
+	next, findings, changed, err := merge(committed, now, mode, func(file string, r *recorded) error {
+		if base == nil { // the introduction states no reasons
+			return nil
+		}
+		r.Reason = mode.accept
+		return r.place(w, found, file, trees)
+	})
+	if err != nil {
+		return nil, err
+	}
 	if changed && mode.writes() {
 		if err := next.write(name); err != nil {
 			return nil, err
@@ -179,9 +237,8 @@ func holdRecord(w *bytes.Buffer, root string, found []run, mode overlapMode) ([]
 }
 
 // merge compares every file and returns the record that follows. With
-// accept a fresh run enters it, with the reason once the record exists on
-// the base.
-func merge(committed snapshot, now map[string][]recorded, mode overlapMode, introduced bool) (next snapshot, findings []string, changed bool) {
+// accept a fresh run enters it as take leaves it.
+func merge(committed snapshot, now map[string][]recorded, mode overlapMode, take func(file string, r *recorded) error) (next snapshot, findings []string, changed bool, err error) {
 	next.CarriedRuns = map[string][]recorded{}
 	files := sortedKeys(now)
 	for _, f := range sortedKeys(committed.CarriedRuns) {
@@ -193,8 +250,8 @@ func merge(committed snapshot, now map[string][]recorded, mode overlapMode, intr
 		kept, fresh, moved := compare(committed.CarriedRuns[f], now[f])
 		if mode.accept != "" {
 			for i := range fresh {
-				if introduced {
-					fresh[i].Reason = mode.accept
+				if err := take(f, &fresh[i]); err != nil {
+					return next, nil, false, err
 				}
 			}
 			kept, moved, fresh = append(kept, fresh...), moved || len(fresh) > 0, nil
@@ -211,7 +268,7 @@ func merge(committed snapshot, now map[string][]recorded, mode overlapMode, intr
 		}
 		changed = changed || moved
 	}
-	return next, findings, changed
+	return next, findings, changed, nil
 }
 
 // checkBase finds the runs of the record that the record of the base does
@@ -225,8 +282,8 @@ func checkBase(base *snapshot, committed snapshot) []string {
 	for _, f := range sortedKeys(committed.CarriedRuns) {
 		_, fresh, _ := compare(base.CarriedRuns[f], committed.CarriedRuns[f])
 		for _, r := range fresh {
-			if strings.TrimSpace(r.Reason) == "" {
-				out = append(out, fmt.Sprintf("overlap.json: %s: the run %s is not in the record this branch starts from and states no reason", f, r.Hash))
+			if strings.TrimSpace(r.Reason) == "" || r.At == "" || r.From == "" {
+				out = append(out, fmt.Sprintf("overlap.json: %s: the run %s is not in the record this branch starts from and states no reason, or not where it stands: `make header-accept` writes both", f, r.Hash))
 			}
 		}
 	}

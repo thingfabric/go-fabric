@@ -343,6 +343,8 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/script/docscheck", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/errprefix", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/fabricscopecheck", min: 0, unmeasurable: true, why: "doc and test only, no statements to cover: the guard is the test"},
+	{pkg: "thingfabric.dev/go-fabric/script/headercheck", min: 83, why: "the measurement, the record, the lists and the rewriting run against a fixture module and clones built in the test; main (flags, the exit) and the errors of git are exercised by make header-check"},
+	{pkg: "thingfabric.dev/go-fabric/script/headercheck/fileheader", min: 81, why: "the rules are tested case by case; the check of the whole tree runs in the root package's TestLicenseHeaderOnEveryGoFile, which this package's coverage does not see"},
 	{pkg: "thingfabric.dev/go-fabric/script/slogkeys", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/refusalcheck", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/schemaconst", min: 94, why: "wave C, C-G1: the constant and identifier readers against fixture files; 94.2 measured"},

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 )
 
 // UncheckedFile lists the tracked files a check leaves out, by pattern,
@@ -35,7 +36,7 @@ const (
 type uncheckedRow struct {
 	pattern string
 	check   Check
-	used    bool
+	used    atomic.Bool
 }
 
 // matches reports whether name is the pattern itself, stands below it when
@@ -102,7 +103,8 @@ func (u *Unchecked) Excludes(name string) bool {
 	found := false
 	for _, r := range u.rows {
 		if r.matches(name) {
-			r.used, found = true, true
+			found = true
+			r.used.Store(true)
 		}
 	}
 	return found
@@ -112,7 +114,7 @@ func (u *Unchecked) Excludes(name string) bool {
 func (u *Unchecked) Unused() []string {
 	var out []string
 	for _, r := range u.rows {
-		if !r.used {
+		if !r.used.Load() {
 			out = append(out, r.pattern)
 		}
 	}
@@ -232,14 +234,16 @@ func CheckHeaders(root string) (*Coverage, []string, error) {
 	}
 	cov := NewCoverage(names)
 	var wrong []string
-	for _, name := range names {
-		outcome, problem := tree.checkHeader(name, unchecked)
-		if problem != "" {
-			wrong = append(wrong, name+": "+problem)
+	outcomes, problems := make([]string, len(names)), make([]string, len(names))
+	each(len(names), func(i int) { outcomes[i], problems[i] = tree.checkHeader(names[i], unchecked) })
+	for i, name := range names {
+		if problems[i] != "" {
+			wrong = append(wrong, name+": "+problems[i])
 		}
-		cov.Set(name, outcome)
+		cov.Set(name, outcomes[i])
 	}
 	wrong = append(wrong, tree.decided.unused()...)
+	wrong = append(wrong, tree.registered.unfound()...)
 	untracked, err := untrackedGo(root)
 	if err != nil {
 		return nil, nil, err
@@ -265,6 +269,13 @@ func CheckHeaders(root string) (*Coverage, []string, error) {
 }
 
 func (t *Tree) checkHeader(name string, unchecked *Unchecked) (outcome, problem string) {
+	if isPage(name) && t.Has(name) {
+		for _, b := range t.files[name].blocks {
+			if p := t.refusedPort(b); p != "" {
+				return "wrong", p
+			}
+		}
+	}
 	switch {
 	case IsDoc(name) && readable(t.root, name):
 		raw, err := os.ReadFile(filepath.Join(t.root, filepath.FromSlash(name))) //nolint:gosec // G304: a file of the checkout

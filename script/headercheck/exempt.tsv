@@ -1,6 +1,7 @@
 # path	source	source file	hash of the words	reason
-bridge/outbound_reliable.go	matter.js	packages/protocol/src/session/UnsecuredSession.ts	acdae8e4f27a6b80	quotes UnsecuredSession.ts:36, in quotation marks
 bridge/outbound_reliable_unsecured_bound_test.go	connectedhomeip	src/protocols/secure_channel/PairingSession.cpp	ab9fe247d25804c1	quotes PairingSession.cpp:285-290, in quotation marks
+cluster/camera/provider.go	matterjs-server	packages/ws-controller/src/controller/webRtcSessionStreams.ts	e4893f8304b74846	names the command's fields, stream lists and stream ids; the sentence around it is the module's
+cluster/camera/pushtransport.go	matterjs-server	packages/ws-controller/src/controller/webRtcSessionStreams.ts	e4893f8304b74846	names the command's fields, stream lists and stream ids; the sentence around it is the module's
 cluster/core/general_commissioning.go	connectedhomeip	src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp	3861c18f70020e27	quotes GeneralCommissioningCluster.cpp:429-435, in quotation marks
 cluster/core/general_commissioning.go	connectedhomeip	src/app/server/CommissioningWindowManager.cpp	0dadaf3d3ba7d0e4	quotes CommissioningWindowManager.cpp:240-241, in quotation marks
 cluster/core/general_commissioning_pase_session_test.go	connectedhomeip	src/app/server/CommissioningWindowManager.cpp	0dadaf3d3ba7d0e4	quotes CommissioningWindowManager.cpp:240-241, in quotation marks
@@ -9,9 +10,15 @@ cluster/core/network_commissioning_wifi.go	connectedhomeip	src/include/platform/
 cluster/core/network_commissioning_wifi_scan_test.go	connectedhomeip	src/app/clusters/network-commissioning/constants.h	6801c2badfcf6185	quotes network-commissioning/constants.h:26-28, in quotation marks
 cluster/core/operational_credentials.go	connectedhomeip	src/crypto/OperationalKeystore.h	b6f53a59c439ab6d	quotes OperationalKeystore.h:65, in quotation marks
 cluster/core/operational_credentials.go	connectedhomeip	src/crypto/OperationalKeystore.h	b9305127091c2327	quotes OperationalKeystore.h:87-88, in quotation marks
-cluster/jointfabric/commissionee.go	connectedhomeip	examples/jf-control-app/commands/pairing/PairingCommand.cpp	c005b68b20d40453	quotes JCMCommissionee.cpp:71-81, in quotation marks
-contract/keystore.go	connectedhomeip	src/credentials/FabricTable.h	14d0bcae84d2ba39	quotes OperationalKeystore.h:67, in quotation marks
-im/eventlog_test.go	matter.js	packages/protocol/src/events/OccurrenceManager.ts	8245d2cb9726cff6	quotes OccurrenceManager.ts #findMinEventNumberIndex, in quotation marks
+controller/commissioner/fabric.go	connectedhomeip	src/controller/CHIPDeviceController.cpp	fd92cfb037f37d97	operational node id is the specification's term; the sentence around it is the module's
+controller/controller.go	connectedhomeip	src/controller/CHIPDeviceController.cpp	fd92cfb037f37d97	operational node id is the specification's term; the sentence around it is the module's
+controller/controller.go	matter.js	packages/protocol/src/session/SessionParameters.ts	fea3eb30845fae41	common words between the two values of a bounds error
+diagreport/code.go	matter.js	packages/protocol/src/session/pase/PaseClient.ts	bc325c6931476b22	part of a longer sentence about two Thread datasets
+diagreport/code.go	matterjs-server	packages/ws-controller/src/controller/ControllerCommandHandler.ts	5428031a32c238b8	common words for a wrong setup code
+node/icd.go	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	8613304e6fd78f15	common words of a bounds error, and the ICD role by its name
+node/icd.go	matter.js	packages/protocol/src/session/SessionManager.ts	45ac48c6d08b5745	common words of a bounds error, and the ICD role by its name
 schema/clusters.go	connectedhomeip	examples/tv-casting-app/tv-casting-common/Accessors-override.cpp	6940b074a4ff0baf	cluster names in the order of their ids, which are data of the model
 schema/devicetype_requirements_gen.go	connectedhomeip	examples/tv-casting-app/tv-casting-common/Accessors-override.cpp	6940b074a4ff0baf	cluster names in the order of their ids, which are data of the model
 transport/tcp/listener.go	connectedhomeip	src/transport/raw/TCPConfig.h	b2a03ccdf38ee397	quotes TCPConfig.h:39-46, in quotation marks
+wifi/wpasupplicant/driver.go	connectedhomeip	src/platform/NuttX/ConnectivityManagerImpl.cpp	65a13ca4ecac903b	the text of src/platform/Linux/WpaSupplicantClient.cpp:488 and :662 at 043d5633, which the row in chip.tsv names; there it stands behind a macro and starts later
+wifi/wpasupplicant/driver.go	connectedhomeip	src/platform/NuttX/ConnectivityManagerImpl.cpp	69915593d70924ba	the text of src/platform/Linux/WpaSupplicantClient.cpp:488 and :662 at 043d5633, which the row in chip.tsv names; there it stands behind a macro and starts later

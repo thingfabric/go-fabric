@@ -6,6 +6,9 @@ package fileheader
 import (
 	"fmt"
 	"maps"
+	"os"
+	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -365,18 +368,47 @@ func TestProblem(t *testing.T) {
 		{"undecided beside another source", "a.go", derived + port + "\n// The order, matter.js's, is ported.\n", false},
 		{"decided", "decided.go", head + "package a\n\n// A name matter.js has is copied at run time.\n", false},
 		{"other words under the decision", "decided.go", head + "package a\n\n// A name matter.js has is copied by hand.\n", true},
+		{"undecided, two projects joined", "a.go", derived + "// A port of matter.js X.ts and of connectedhomeip src/app/Foo.cpp.\n\npackage a\n", true},
+		{"a second project as context", "a.go", derived + "// A port of matter.js X.ts, which chip answers in another order.\n\npackage a\n", false},
+		{"undecided, two projects without a statement", "a.go", derived + port + "\n// Copied where matter.js and connectedhomeip agree.\n", true},
+		{"undecided, taken over", "a.go", head + "package a\n\n// Taken over function by function from X.ts.\n", true},
+		{"undecided, line by line", "a.go", head + "package a\n\n// It follows X.ts line by line.\n", true},
+		{"a port with its source in the next sentence", "a.go", head + "package a\n\n// The state machine is a port. Source: matter.js X.ts.\n", true},
+		{"SPDX-FileCopyrightText", "a.go", head + "// SPDX-FileCopyrightText: 2022 Project CHIP Authors\n\npackage a\n", true},
+		{"(c) and a year", "a.go", head + "package a\n\n// (c) 2022 Project CHIP Authors\n", true},
+		{"a notice without a year", "a.go", head + "package a\n\n// Copyright Project CHIP Authors\n", true},
+		{"a notice with a colon", "a.go", head + "package a\n\n// Copyright: 2022 Project CHIP Authors\n", true},
+		{"a notice with commas", "a.go", head + "package a\n\n// Copyright, 2022, Project CHIP Authors\n", true},
+		{"a notice by a holder", "a.go", head + "// Copyright by Matter.js Authors. All rights reserved.\n\npackage a\n", true},
+		{"a notice in a sentence of the head", "a.go", head + "// Some text. Copyright Somebody.\n\npackage a\n", true},
+		{"a second licence line", "a.go", head + "// SPDX-License-Identifier: MIT\n\npackage a\n", true},
+		{"a refused project's port", "a.go", head + "package a\n\n// The parser is ported from libfoo's.\n", true},
+		{"a refused project's port, linked", "a.go", head + "package a\n\n// It is modeled on the [libfoo](https://x.example).\n", true},
+		{"a refused project followed step by step", "a.go", head + "package a\n\n// It follows libfoo step by step.\n", true},
+		{"a refused project cited for a fact", "a.go", head + "package a\n\n// The peer (libfoo) follows RFC 1 and refuses a second pair.\n", false},
+		{"a refused project denied", "a.go", head + "package a\n\n// This is not ported from libfoo.\n", false},
+		{"an accepted project's port", "a.go", head + "package a\n\n// The parser is ported from libbar's.\n", true},
+		{"a port of a file of another language", "a.go", head + "package a\n\n// Ported from parser.rs.\n", true},
+		{"a repository of the list", "a.go", head + "package a\n\n// See https://github.com/foo/libfoo.\n", false},
+		{"a repository not in the list", "a.go", head + "package a\n\n// See https://github.com/foo/other.\n", true},
+		{"annotated line by line", "a.go", head + "package a\n" + strings.Repeat("\nvar _ = 1 // Foo.cpp:12", 5) + "\n", true},
+		{"annotated, four lines", "a.go", head + "package a\n" + strings.Repeat("\nvar _ = 1 // Foo.cpp:12", 4) + "\n", false},
+		{"annotated, with a port", "a.go", derived + port + strings.Repeat("\nvar _ = 1 // :12", 5) + "\n", false},
+		{"annotated with another source", "a.go", derived + port + strings.Repeat("\nvar _ = 1 // Foo.cpp:12", 5) + "\n", true},
+		{"declarations annotated", "a.go", head + "package a\n" + strings.Repeat("\n// play is HandlePlay (Foo.cpp:12-14).\nfunc play() {}\n", 3), true},
+		{"a test annotated", "a_test.go", head + "package a\n" + strings.Repeat("\nvar _ = 1 // Foo.cpp:12", 5) + "\n", false},
 		{"no SPDX line", "a.go", "// " + Copyright + "\n\npackage a\n", true},
 		{"below a build constraint", "a.go", "//go:build race\n\n" + head + "package a\n", false},
 		{"a script without a header", "a.sh", "exit\n", true},
 		{"a comment without its end", "a.mjs", "// " + SPDX + "\n// " + Copyright + "\n/* no end\n", true},
 		{"a script's attribution missing", "a.sh", "# " + SPDX + "\n# " + Copyright + "\n# A port of matter.js x.ts.\n", true},
 	} {
-		decided, err := ParseDecisions("decided.go\t" + HashWords(Words("A name matter.js has is copied at run time.")) + "\ta value\n")
+		decided, err := ParseDecisions("decided.go\t" + HashWords(Words("A name matter.js has is copied at run time.")) + "\ta name matterjs has is copied at run\tX.ts:1-9: a value\n")
 		if err != nil {
 			t.Fatal(err)
 		}
 		tree := newTree("", nil, &List{})
-		tree.notices, tree.decided = testNotices(t), decided
+		tree.notices, tree.decided, tree.projects = testNotices(t), decided, testProjects(t)
 		tree.add(tc.file, []byte(tc.src))
 		if got := tree.Problem(tc.file); (got != "") != tc.wrong {
 			t.Errorf("%s: %q, want a problem: %t", tc.name, got, tc.wrong)
@@ -526,5 +558,185 @@ func TestRunsJoinsTrailingComments(t *testing.T) {
 	}
 	if want := []string{"one two", "three"}; !slices.Equal(got, want) {
 		t.Errorf("runs %q, want %q", got, want)
+	}
+}
+
+// testProjects has a project whose licence is refused and one that is
+// accepted beside the sources.
+func testProjects(t *testing.T) *Projects {
+	t.Helper()
+	p, err := ParseProjects(sourceRows + "libfoo\tfoo/libfoo\tMPL-2.0\nlibbar\t-\tMIT\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+const sourceRows = "matter.js\t-\tApache-2.0\nconnectedhomeip\t-\tApache-2.0\nmatterjs-server\t-\tApache-2.0\nzigbee-herdsman-converters\t-\tMIT\naioesphomeapi\t-\tMIT\n"
+
+func TestParseProjectsRefuses(t *testing.T) {
+	t.Parallel()
+	for name, text := range map[string]string{
+		"a column missing":               sourceRows + "x\tMIT\n",
+		"no licence":                     sourceRows + "x\t-\t\n",
+		"a project twice":                sourceRows + "x\t-\tMIT\nX\t-\tMIT\n",
+		"a source missing":               strings.Replace(sourceRows, "aioesphomeapi", "other", 1),
+		"a source under another licence": strings.Replace(sourceRows, "matter.js\t-\tApache-2.0", "matter.js\t-\tMIT", 1),
+	} {
+		if _, err := ParseProjects(text); err == nil {
+			t.Errorf("%s: read", name)
+		}
+	}
+}
+
+// TestDecisions: a row holds for its sentence with its first words, or for
+// its number of annotations; its reason names what was read.
+func TestDecisions(t *testing.T) {
+	t.Parallel()
+	const sentence = "The verb is copied from a matter.js list of names."
+	hash, five := HashWords(Words(sentence)), head+"package a\n"+strings.Repeat("\nvar _ = 1 // Foo.cpp:12", 5)+"\n"
+	for _, tc := range []struct {
+		name, row, src string
+		refused, wrong bool
+	}{
+		{"decided", "a.go\t" + hash + "\tthe verb is copied from a matterjs list\tX.ts:1-9: names", head + "package a\n\n// " + sentence + "\n", false, false},
+		{"other first words", "a.go\t" + hash + "\tthe noun\tX.ts:1-9: names", head + "package a\n\n// " + sentence + "\n", false, true},
+		{"a reason without a reading", "a.go\t" + hash + "\tthe verb\tabout a value at run time", "", true, false},
+		{"three columns", "a.go\t" + hash + "\tX.ts:1-9", "", true, false},
+		{"annotations", "a.go\tannotated:5\tconnectedhomeip\tFoo.cpp:1-99: own code", five, false, false},
+		{"more annotations than decided", "a.go\tannotated:4\tconnectedhomeip\tFoo.cpp:1-99: own code", five, false, true},
+		{"annotations of another source", "a.go\tannotated:5\tmatter.js\tFoo.ts:1-99: own code", five, false, true},
+	} {
+		d, err := ParseDecisions(tc.row + "\n")
+		if (err != nil) != tc.refused {
+			t.Errorf("%s: err = %v", tc.name, err)
+		}
+		if err != nil {
+			continue
+		}
+		tree := newTree("", nil, &List{})
+		tree.notices, tree.decided = testNotices(t), d
+		tree.add("a.go", []byte(tc.src))
+		if got := tree.Problem("a.go"); (got != "") != tc.wrong {
+			t.Errorf("%s: %q, want a problem: %t", tc.name, got, tc.wrong)
+		}
+		if unused := len(d.unused()); (unused != 0) != tc.wrong {
+			t.Errorf("%s: %d unused rows", tc.name, unused)
+		}
+	}
+}
+
+// TestRegisters: a test the registers record gives its file the source, by
+// package and name, and a recorded test that is nowhere is a finding.
+func TestRegisters(t *testing.T) {
+	t.Parallel()
+	r := &Registers{files: map[string]origins{}, found: map[string]bool{}}
+	if err := r.add(MatterJS, []byte(`{"entries":[{"path":"packages/a/test/ATest.ts","go":["a:TestA","a:TestGone"]}]}`)); err != nil {
+		t.Fatal(err)
+	}
+	tree := newTree("", nil, &List{})
+	tree.notices, tree.registered = testNotices(t), r
+	const body = "package a\n\nfunc TestA(t *testing.T) {}\n"
+	for _, tc := range []struct {
+		file, src string
+		want      Sources
+	}{
+		{"a/a_test.go", body, sources(MatterJS)},
+		{"b/a_test.go", body, sources()},
+		{"a/b_test.go", "package a\n\nfunc TestAB(t *testing.T) {}\n", sources()},
+		{"a/a.go", body, sources()},
+	} {
+		tree.add(tc.file, []byte(head+tc.src))
+		if got := tree.Verdict(tc.file); got.Sources() != tc.want || got.By[Registered] != tc.want {
+			t.Errorf("%s has %v, want %v", tc.file, got.Sources().List(), tc.want.List())
+		}
+		if got := tree.Problem(tc.file); (got != "") != tc.want.Any() {
+			t.Errorf("%s: %q", tc.file, got)
+		}
+	}
+	if got := r.unfound(); len(got) != 1 || !strings.Contains(got[0], "a:TestGone") {
+		t.Errorf("unfound = %q, want a:TestGone", got)
+	}
+}
+
+// TestHeadNoticesLicence: a notice under a licence text of its own carries
+// that licence into the line, and the committed form reads back.
+func TestHeadNoticesLicence(t *testing.T) {
+	t.Parallel()
+	const text = "/*\n * Copyright (c) 2020-2022 Project CHIP Authors\n * Licensed under the Apache License\n */\n/*\n * Copyright (c) 2016-2019, The OpenThread Authors.\n" +
+		" * Redistribution and use in source and binary forms, with or without\n * 3. Neither the name of the copyright holder\n */\n"
+	const want = "2020-2022 Project CHIP Authors; 2016-2019 The OpenThread Authors (BSD-3-Clause)"
+	got := HeadNotices(text)
+	n, err := ParseNotices("connectedhomeip\tx\t" + want + "\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, n[CHIP]["x"]) {
+		t.Errorf("read %v, want %s", got, want)
+	}
+	if line := Line([SourceCount][]Notice{CHIP: got}); !strings.HasSuffix(line, "Copyright 2016-2019 The OpenThread Authors (BSD-3-Clause), Apache-2.0.") {
+		t.Errorf("line %q", line)
+	}
+}
+
+// TestTextWords: a citation or a number parts no text.
+func TestTextWords(t *testing.T) {
+	t.Parallel()
+	for _, text := range []string{"one two (X.ts:12) three", "one two (see :12-14) three", "one 1 two 2 three", "one X.ts:12-14 two three"} {
+		if got := strings.Join(TextWords(text), " "); got != "one two three" {
+			t.Errorf("%q reads %q", text, got)
+		}
+	}
+}
+
+// TestNoticesListPorts: THIRD-PARTY-NOTICES.md names every file of the
+// module, or its package, that chip.tsv gives a connectedhomeip source and
+// that is no test.
+func TestNoticesListPorts(t *testing.T) {
+	t.Parallel()
+	const root = "../../.."
+	chip, err := ReadCHIPSources(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := os.ReadFile(filepath.Join(root, "THIRD-PARTY-NOTICES.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range chip.paths() {
+		if !isTest(name) && !strings.Contains(string(page), "`"+name+"`") && !strings.Contains(string(page), "`"+path.Dir(name)+"`") {
+			t.Errorf("THIRD-PARTY-NOTICES.md does not name %s", name)
+		}
+	}
+}
+
+// TestLiterals: the texts of string literals, cut at what they leave open,
+// and no comment, regular expression or single word.
+func TestLiterals(t *testing.T) {
+	t.Parallel()
+	for name, src := range map[string]string{
+		"a.go":  "package a\n// \"no text here\"\nvar x = \"one two\" +\n\t\" three %d four five\"\nvar y = `six seven`\nvar z = \"word\"\n",
+		"a.ts":  "// \"no text here\"\nx(\"one two three\" + 1, `${n} four five`, /\"no regexp/, 'six seven', \"word\"); /* 'no text' */\n",
+		"a.cpp": "/* \"no text here\" */ f(\"one two three %d four five\"); g(\"six seven\"); // \"no text\"\n",
+	} {
+		var got []string
+		for _, b := range Literals(name, []byte(src)) {
+			got = append(got, strings.TrimSpace(b.Text))
+		}
+		if want := []string{"one two three", "four five", "six seven"}; !slices.Equal(got, want) {
+			t.Errorf("%s reads %q, want %q", name, got, want)
+		}
+	}
+}
+
+// TestRegexpLiteral: a quote or a backtick in a regular expression opens no
+// string, so the comment after it is read; a division is none.
+func TestRegexpLiteral(t *testing.T) {
+	t.Parallel()
+	for _, src := range []string{"const q = /`/; // the text", "x.replace(/[/\"]/g, y); // the text", "return /'/.test(s); // the text", "const n = a / b; const s = '/'; // the text"} {
+		blocks, err := Comments("a.mjs", []byte(src+"\n"))
+		if err != nil || len(blocks) != 1 || blocks[0].Text != "the text" {
+			t.Errorf("%q reads %v, %v", src, blocks, err)
+		}
 	}
 }

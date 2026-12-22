@@ -24,8 +24,8 @@ import (
 // taken (a file renamed, a source that adopted the words at a pin lift) goes
 // through make header-accept with its reason.
 const (
-	headercheckRunsRatchet  = 1079
-	headercheckWordsRatchet = 15995
+	headercheckRunsRatchet  = 1087
+	headercheckWordsRatchet = 16114
 )
 
 func TestHeadercheckRunsOnRatchet(t *testing.T) {
@@ -59,12 +59,12 @@ const (
 )
 
 func measure(named fileheader.Sources, comment string) []run {
-	c := newCorpus()
+	c := newCorpus(runWords)
 	c.add("a.go", []fileheader.Block{{Line: 7, Text: comment}})
 	c.match(fileheader.MatterJS, "packages/x/src/X.ts", "/**\n * One two three four five six\n * seven eight nine ten eleven.\n */\nx();\n// "+other+"\n")
 	c.match(fileheader.MatterJS, "packages/x/src/A.ts", "// two three four five six seven eight nine ten eleven\n")
 	c.match(fileheader.CHIP, "src/x.cpp", "// "+other+"\n")
-	return c.runs(func(string) fileheader.Sources { return named })
+	return c.runs(func(string) origin { return origin{named, func(place) bool { return false }} })
 }
 
 // TestRuns: a run is a maximal shared stretch of runWords words or more
@@ -82,6 +82,8 @@ func TestRuns(t *testing.T) {
 		{"ten words", "so one two three four five six seven eight nine ten", []int{10}},
 		{"one longer stretch", sentence, []int{11}},
 		{"two stretches", sentence + " and " + other, []int{11, 10}},
+		{"parted by a citation", "one two three four five six (X.ts:12) seven eight nine ten eleven", []int{11}},
+		{"parted by numbers", "one two three 1 four five six 2 seven eight nine 3 ten eleven", []int{11}},
 	} {
 		var got []int
 		for _, r := range measure(mjs, tc.comment) {
@@ -147,6 +149,11 @@ func TestCompare(t *testing.T) {
 	a, b := rec(long), rec(other)
 	moved := a
 	moved.File = "Y.ts"
+	// The record edited by hand: the hash of the new text over the words and
+	// windows of the old one.
+	forged, miscounted := a, a
+	forged.Hash = b.Hash
+	miscounted.Words++
 	grown, short := rec(long+" and one"), rec(strings.Join(strings.Fields(long)[:12], " "))
 	for _, tc := range []struct {
 		name        string
@@ -155,6 +162,8 @@ func TestCompare(t *testing.T) {
 		changed     bool
 	}{
 		{"same", []recorded{a, b}, []recorded{b, a}, 2, 0, false},
+		{"the hash swapped in the record", []recorded{forged}, []recorded{b}, 0, 1, true},
+		{"the words changed in the record", []recorded{miscounted}, []recorded{a}, 1, 0, true},
 		{"swapped", []recorded{a}, []recorded{b}, 0, 1, true},
 		{"grown", []recorded{a}, []recorded{grown}, 0, 1, true},
 		{"one more", []recorded{a}, []recorded{a, b}, 1, 1, false},
@@ -178,7 +187,9 @@ func TestCheckBase(t *testing.T) {
 	t.Parallel()
 	a, b := rec(sentence), rec(other)
 	reasoned := b
-	reasoned.Reason = "renamed"
+	reasoned.Reason, reasoned.At, reasoned.From = "renamed", "3", "4-9"
+	unplaced := b
+	unplaced.Reason = "renamed"
 	base := &snapshot{CarriedRuns: map[string][]recorded{"a.go": {a}}}
 	for _, tc := range []struct {
 		name string
@@ -191,6 +202,7 @@ func TestCheckBase(t *testing.T) {
 		{"introduced", nil, map[string][]recorded{"a.go": {a, b}}, 0},
 		{"added by hand", base, map[string][]recorded{"a.go": {a, b}}, 1},
 		{"moved to another file", base, map[string][]recorded{"b.go": {a}}, 1},
+		{"with a reason, not where", base, map[string][]recorded{"a.go": {a, unplaced}}, 1},
 		{"with a reason", base, map[string][]recorded{"a.go": {a, reasoned}}, 0},
 	} {
 		if got := checkBase(tc.base, snapshot{CarriedRuns: tc.now}); len(got) != tc.want {
@@ -237,6 +249,7 @@ func fixture(t *testing.T) (root string, dirs clones, put func(name, text string
 	const usual = "// Copyright 2022-2026 Matter.js Authors\n\n// "
 	write(filepath.Join(base, "matter.js"), "packages/x/src/H.ts", "// Copyright 2020 Somebody Else\n\n// "+held+"\n")
 	write(filepath.Join(base, "matter.js"), "packages/x/src/Y.ts", usual+"nothing\n")
+	write(filepath.Join(base, "matter.js"), "packages/x/src/T.ts", usual+"nothing\nthrow new Error(`The payload carries more bytes than ${n}`);\n")
 	mjs, pin := commit("matter.js", "packages/x/src/X.ts", usual+sentence+" twelve thirteen\n\n// "+second+"\n")
 	chip, harness := commit("chip", "src/x.cpp", "// "+other+"\n")
 	server, at := commit("server", "packages/ws-client/src/x.ts", "// Copyright 2025-2026 Open Home Foundation\n")
@@ -256,6 +269,9 @@ func fixture(t *testing.T) (root string, dirs clones, put func(name, text string
 	put(exemptFile, "")
 	put(fileheader.CHIPFile, "")
 	put(fileheader.NoticesFile, notices)
+	put(fileheader.ProjectsFile, "matter.js\t-\tApache-2.0\nconnectedhomeip\t-\tApache-2.0\nmatterjs-server\t-\tApache-2.0\nzigbee-herdsman-converters\t-\tMIT\naioesphomeapi\t-\tMIT\n")
+	put("script/testparity/register.json", `{"entries":[]}`)
+	put("script/testparity/matterjsserver_register.json", `{"entries":[]}`)
 	put(fileheader.ZigbeeConverters.LicenceFile(), "Copyright (c) 2018 Koen Kanters\n")
 	put(fileheader.AioESPHomeAPI.LicenceFile(), "Copyright (c) 2018 Otto Winter\n")
 	put(fileheader.UncheckedFile, "*.json\theader,overlap\tdata\n*.tsv\theader,overlap\tdata\n*.txt\theader,overlap\tdata\nMakefile\theader\ttest\n")
@@ -309,6 +325,19 @@ func TestOverlapEndToEnd(t *testing.T) {
 	run("accepted without a reason", overlapMode{update: true}, fresh)
 	run("accepted with a reason", overlapMode{accept: "the file follows X.ts"})
 	check("accepted")
+	var printed bytes.Buffer
+	put("a/b.go", source(port, second))
+	if err := runOverlap(&printed, root, dirs, overlapMode{accept: "a second file"}); err != nil {
+		t.Fatal(err)
+	}
+	if want := "taken into the record: a/b.go:8 has 13 words of matter.js " + xts + ":5\n    " + second + "\n"; !strings.Contains(printed.String(), want) {
+		t.Errorf("accepted: no %q in\n%s", want, printed.String())
+	}
+	if raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(snapshotFile))); err != nil || !strings.Contains(string(raw), `"at": "8",`) || !strings.Contains(string(raw), `"from": "5"`) {
+		t.Errorf("the record does not say where the run stands (%v):\n%s", err, raw)
+	}
+	put("a/b.go", source("", "Own words."))
+	run("without the second file", overlapMode{update: true})
 	raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(snapshotFile)))
 	if err != nil {
 		t.Fatal(err)
@@ -346,6 +375,18 @@ func TestOverlapEndToEnd(t *testing.T) {
 	check("its file named")
 	put("a/a.go", source("", "Own words."))
 	run("back again", overlapMode{update: true})
+
+	// A text in a string literal: production code of both sides only.
+	const text, xt = "%w: the payload carries more bytes than %d", "packages/x/src/T.ts"
+	literal := func(name string) { put(name, goHead+"package a\n\nvar x = \"pkg: \" + \""+text+"\"\n") }
+	literal("a/a_test.go")
+	check("a text in a test")
+	literal("a/a.go")
+	check("a text of the source", "the file does not name the source of a/a.go:6: 6 words of matter.js "+xt)
+	put(fileheader.CarriedFile, "a/a.go\tmatter.js\t"+xt+"\n")
+	check("a text, listed")
+	put(fileheader.CarriedFile, "")
+	put("a/a.go", source("", "Own words."))
 
 	put("a/new.xyz", "?")
 	check("a file of an unknown type", "a/new.xyz: a file the measurement cannot read", "1 not measured")

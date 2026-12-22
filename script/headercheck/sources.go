@@ -117,6 +117,15 @@ func (t *sourceTree) read(f func(name, text string)) (unread int, err error) {
 	return unread, cmd.Wait()
 }
 
+// blob is one file of the tree.
+func (t *sourceTree) blob(name string) (string, error) {
+	out, err := exec.Command("git", "-C", t.dir, "cat-file", "blob", t.commit+":"+name).Output() //nolint:gosec,noctx // G204: plumbing on the clone the caller names
+	if err != nil {
+		return "", fmt.Errorf("%w: %s: %w", errEnv, t.dir, err)
+	}
+	return string(out), nil
+}
+
 // readBlobs reads the output of git cat-file --batch for names.
 func readBlobs(r *bufio.Reader, names []string, f func(name, text string)) error {
 	for _, name := range names {

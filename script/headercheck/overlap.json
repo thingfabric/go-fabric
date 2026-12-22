@@ -616,6 +616,13 @@
   ],
   "client/interaction/subscribe.go": [
    {
+    "hash": "baaf4133f2498137",
+    "words": 10,
+    "source": "matter.js",
+    "file": "packages/protocol/src/action/client/ClientInteraction.ts",
+    "windows": "baaf4133"
+   },
+   {
     "hash": "ba5d4bb41ca4c9cb",
     "words": 16,
     "source": "matter.js",
@@ -1196,6 +1203,13 @@
     "source": "matter.js",
     "file": "packages/node/test/behaviors/scenes-management/ScenesManagementServerTest.ts",
     "windows": "1b6f10238dece27556a5a451d1f75028f92e13153b7be2480344936a493c2d14"
+   },
+   {
+    "hash": "f64dd3e337ff0313",
+    "words": 10,
+    "source": "matter.js",
+    "file": "packages/node/test/behaviors/scenes-management/ScenesManagementServerTest.ts",
+    "windows": "f64dd3e3"
    }
   ],
   "cluster/jointfabric/commissionee.go": [
@@ -1203,7 +1217,7 @@
     "hash": "c005b68b20d40453",
     "words": 10,
     "source": "connectedhomeip",
-    "file": "examples/jf-control-app/commands/pairing/PairingCommand.cpp",
+    "file": "src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp",
     "windows": "c005b68b"
    }
   ],
@@ -2066,7 +2080,7 @@
     "hash": "14d0bcae84d2ba39",
     "words": 10,
     "source": "connectedhomeip",
-    "file": "src/credentials/FabricTable.h",
+    "file": "src/crypto/OperationalKeystore.h",
     "windows": "14d0bcae"
    }
   ],
@@ -2385,11 +2399,11 @@
   ],
   "controller/ble/central.go": [
    {
-    "hash": "7655cdcb00e2444c",
-    "words": 10,
+    "hash": "83c910df6d4683de",
+    "words": 12,
     "source": "matter.js",
     "file": "packages/protocol/src/common/BleScanner.ts",
-    "windows": "7655cdcb"
+    "windows": "7655cdcbbc5e1d82f1502a04"
    },
    {
     "hash": "111c8d00d462f276",
@@ -2762,6 +2776,13 @@
     "windows": "312341e304851142"
    },
    {
+    "hash": "11a37fcf0963741b",
+    "words": 15,
+    "source": "matterjs-server",
+    "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
+    "windows": "5ae5059c04d93d1ee5f94648dbd4f249a4714e5d7ebe62a9"
+   },
+   {
     "hash": "24c686c842d3aff0",
     "words": 10,
     "source": "matterjs-server",
@@ -3019,11 +3040,11 @@
     "windows": "b0d8654016b0767753176e52ab1db3f4b9ef106f48511977"
    },
    {
-    "hash": "673d2dfce27d108c",
-    "words": 10,
+    "hash": "6bb28dfa27b9845e",
+    "words": 12,
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
-    "windows": "673d2dfc"
+    "windows": "957efb9036c86b90673d2dfc"
    },
    {
     "hash": "a2accfa3bdab61cb",
@@ -4131,11 +4152,11 @@
     "windows": "d3eff860dc0ee5d0"
    },
    {
-    "hash": "2df476a04249b9fb",
-    "words": 12,
+    "hash": "4960081be7e9004b",
+    "words": 14,
     "source": "matterjs-server",
     "file": "packages/ws-controller/test/StreamPolicyTest.ts",
-    "windows": "d37adfb051eabf224ea8e2cb"
+    "windows": "bef8866b62d7270e9a7447a9e9b45bfbb2acc88d"
    },
    {
     "hash": "3de3104125112332",
@@ -5462,11 +5483,11 @@
     "windows": "668a60064ceaf43d5624c20ac954881a"
    },
    {
-    "hash": "d6beb708a1c7fc64",
-    "words": 12,
+    "hash": "18df8d3c0d54596a",
+    "words": 15,
     "source": "matter.js",
     "file": "packages/node/src/behavior/system/icd/IcdClient.ts",
-    "windows": "4936976b992a7335116cdad5"
+    "windows": "c8621226812124b5533afa1a4936976b992a7335116cdad5"
    },
    {
     "hash": "79fd3e9592cb348b",
@@ -5602,6 +5623,13 @@
     "source": "matter.js",
     "file": "packages/node/src/node/client/ClientStructure.ts",
     "windows": "c79d5cb990a60df98ff9bcc9"
+   },
+   {
+    "hash": "dca9c0cb90fcd0f0",
+    "words": 18,
+    "source": "matter.js",
+    "file": "packages/node/src/node/client/ClientStructure.ts",
+    "windows": "c30863483b068b1ea3324bb41ae29535319c74c94251e59ce896f758ad9a696541dcdede"
    },
    {
     "hash": "29d977617eb3ca32",
@@ -6204,11 +6232,11 @@
     "windows": "e34a2752161e92229b53aec3aaec4afce2eb0d1b89c91c22bfe62272"
    },
    {
-    "hash": "c07587332970a8f9",
-    "words": 20,
+    "hash": "b1a0eb2f48fe51a9",
+    "words": 24,
     "source": "matter.js",
     "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "5c2c55f1df44971c20d5d0312d34b4059ef5b265e82ad38139a7089c618126a7d05d651520402d4c988a920a"
+    "windows": "5c2c55f1df44971c20d5d0312d34b4059ef5b265e82ad38139a7089c618126a7529e0d9ad14fb9ff3c1259880525a2bfc86529116a0a972acf0d9fca"
    },
    {
     "hash": "ff4a884cecb6e523",
@@ -7038,6 +7066,15 @@
     "windows": "e54bd932e41e3e850ea7465ea4f3b13a"
    }
   ],
+  "examples/reference-bridge/unit_testing_test.go": [
+   {
+    "hash": "3d097adb516768b3",
+    "words": 10,
+    "source": "matter.js",
+    "file": "support/chip-testing/src/cert/unit-testing-cluster.ts",
+    "windows": "3d097adb"
+   }
+  ],
   "fabrictest/controller.go": [
    {
     "hash": "ea9f06954ca9f9de",
@@ -7134,6 +7171,15 @@
     "source": "matter.js",
     "file": "packages/protocol/test/session/SecureSessionTest.ts",
     "windows": "707c683aba0b363ce17b9e0bdbc7684154ef583a568a61b4dd264ab0d801ae91fd7bc308b3555dc0"
+   }
+  ],
+  "icd/backoff.go": [
+   {
+    "hash": "a9676549a473a59d",
+    "words": 12,
+    "source": "matter.js",
+    "file": "packages/protocol/src/icd/IcdCheckInBackOff.ts",
+    "windows": "3c9dfaf0537be544e2f23933"
    }
   ],
   "icd/checkin/checkin_parity_matterjs_test.go": [
@@ -7312,6 +7358,13 @@
     "source": "matter.js",
     "file": "packages/protocol/src/icd/IcdPeerWakefulness.ts",
     "windows": "3d277e577491caec5b57f8e80c0131d30d3428ff0b78324b1676be95547160ce"
+   },
+   {
+    "hash": "9efc9f646363ea0f",
+    "words": 11,
+    "source": "matter.js",
+    "file": "packages/protocol/src/icd/IcdPeerWakefulness.ts",
+    "windows": "37b70106201bdf74"
    }
   ],
   "icd/sender.go": [
@@ -7661,11 +7714,11 @@
   ],
   "mdns/announce.go": [
    {
-    "hash": "f0873160907a6004",
-    "words": 10,
+    "hash": "824e30b640b7ea90",
+    "words": 15,
     "source": "matter.js",
     "file": "packages/protocol/src/mdns/MdnsServer.ts",
-    "windows": "f0873160"
+    "windows": "1a054b3e4f7c3982205247cc6eff899d28448e5ff0873160"
    }
   ],
   "mdns/answer.go": [
@@ -7864,11 +7917,11 @@
   ],
   "node/reserve.go": [
    {
-    "hash": "dedf8aac0f4feb96",
-    "words": 13,
+    "hash": "e3e14f67aeec0cbe",
+    "words": 14,
     "source": "matter.js",
     "file": "packages/node/src/storage/server/ServerEndpointStores.ts",
-    "windows": "2343a8d578e1c48f974de06d33206b53"
+    "windows": "2343a8d578e1c48f974de06d33206b53a6e7f408"
    }
   ],
   "node/surface_stability.go": [
@@ -8079,6 +8132,13 @@
     "source": "matter.js",
     "file": "packages/protocol/src/ble/BtpSessionHandler.ts",
     "windows": "08b286df"
+   },
+   {
+    "hash": "ffd190dd4aabe108",
+    "words": 14,
+    "source": "matter.js",
+    "file": "packages/protocol/src/ble/BtpSessionHandler.ts",
+    "windows": "c41eafb3a7686d9f38106e0a32940dbdf581824f"
    },
    {
     "hash": "34ae50d51d735cb8",

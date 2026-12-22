@@ -13,21 +13,23 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 )
 
 // This file reads what a comment says about where the code comes from. A
 // sentence with a verb of taking over ([takeover]) and a source is one of
 // three: a statement that selects the file (stated), a denial, or a row of
-// [DecidedFile], where somebody read it and wrote down why the file has no
-// portion. Anything else is a finding, unless the file names the source
-// already: an undecided sentence never passes.
+// [DecidedFile], where somebody read the source and wrote down why the file
+// has no portion. Anything else is a finding, unless the file names every
+// source of the sentence already: an undecided sentence never passes.
 
 // The parts of a statement. The text is read without backticks.
 const (
 	// takenNoun and takenVerb are followed by a preposition, activeVerb by
 	// its object.
-	takenOver  = `(?:ports?|ported|porting|translat(?:ed|ions?)|adapt(?:ed|ations?)|cop(?:y|ied|ies)|derived|transcri(?:bed|ptions?)|transliterat(?:ed|ions?)|modell?ed)`
+	takenOver = `(?:ports?|ported|porting|translat(?:ed|ions?)|adapt(?:ed|ations?)|cop(?:y|ied|ies)|copy-pasted|derived|transcri(?:bed|ptions?)|transliterat(?:ed|ions?)|modell?ed|` +
+		`lifted|borrowed|rewritten|converted|clones?|cloned|re-?implementations?|(?:go|golang) versions?)`
 	activeVerb = `(?:ports|porting|translates|adapts|copies|transcribes|transliterates)`
 	// manner stands between a verb and its preposition.
 	manner = `(?:,? (?:by meaning|by hand|1:1|one to one|verbatim|directly|closely|largely|mostly|partly|parts|portions|line (?:by|for) line|function (?:by|for) function|rule (?:by|for) rule|case by case|value for value),?){0,3}`
@@ -35,15 +37,15 @@ const (
 	tsFile   = `[\w./-]*\w\.tsx?\b`
 	chipFile = `[\w./-]*\w\.(?:cpp|hpp|h|mm)\b`
 
-	matterJSName = `matter\.js\b|@matter/[\w-]+|(?:packages|support)/|` + tsFile
-	chipName     = `connectedhomeip\b|chip's\b|chip SDK\b|(?:src|examples)/` + chipFile + `|` + chipFile
+	matterJSName = `matter\.js\b|matterjs(?:[^\w-]|$)|@matter/[\w-]+|(?:packages|support)/|` + tsFile
+	chipName     = `connectedhomeip\b|chip's\b|(?:chip|CHIP|Matter) SDK\b|SDK\b|(?:src|examples)/` + chipFile + `|` + chipFile
 	serverName   = `matterjs-server\b|packages/ws-(?:controller|client)/`
 )
 
 func statement(source string) *regexp.Regexp {
 	return regexp.MustCompile(`(?i)\b(?:` +
 		takenOver + manner + ` (?:of|from) |` +
-		`(?:translated|adapted|transcribed|modell?ed)` + manner + ` (?:after|on|upon) |` +
+		`(?:translated|adapted|transcribed|modell?ed|based)` + manner + ` (?:after|on|upon) |` +
 		activeVerb + ` (?:(?:[\w-]+ ){1,6}(?:of|from) )?` +
 		`)(?:the )?(?:` + source + `)`)
 }
@@ -60,24 +62,52 @@ var (
 
 	// mentions find a source by its name or a file of it.
 	mentions = [SourceCount]*regexp.Regexp{
-		MatterJS:         regexp.MustCompile(`(?i)\bmatter\.js\b|@matter/\w|\b(?:packages|support)/\w|\w\.tsx?\b`),
-		CHIP:             regexp.MustCompile(`(?i)\bconnectedhomeip\b|\bchip\b|\w\.(?:cpp|hpp|mm|h)\b`),
+		MatterJS:         regexp.MustCompile(`(?i)\bmatter\.js\b|\bmatterjs(?:[^\w-]|$)|@matter/\w|\b(?:packages|support)/\w|\w\.tsx?\b`),
+		CHIP:             regexp.MustCompile(`(?i)\bconnectedhomeip\b|\bchip\b|\bthe SDK\b|\w\.(?:cpp|hpp|mm|h)\b`),
 		MatterJSServer:   regexp.MustCompile(`(?i)\bmatterjs-server\b`),
 		ZigbeeConverters: regexp.MustCompile(`(?i)\bzigbee-herdsman-converters\b`),
 		AioESPHomeAPI:    regexp.MustCompile(`(?i)\baioesphomeapi\b`),
 	}
 
 	// takeover is a verb of taking over. The words with another common
-	// meaning (a port, a copy, takes) count with a preposition near them.
-	takeover = regexp.MustCompile(`(?i)\b(?:ported|porting|adapted|translated|transcribed|transliterated|modell?ed|copied|ports the)\b|` +
+	// meaning (a port, a copy, takes) count with a preposition near them;
+	// those that rarely are about code (lifted, based on) only as a statement.
+	takeover = regexp.MustCompile(`(?i)\b(?:ported|porting|adapted|translated|transcribed|transliterated|modell?ed|copied|copy-pasted|ports the|re-?implementations? of|(?:is|as) an? port|taken over|follow(?:s|ed|ing)? .*(?:line|step|statement|function) (?:by|for) (?:line|step|statement|function))\b|` +
 		`\b(?:ports?|cop(?:y|ies)|translations?|adaptations?|transcriptions?|derived|taken)(?: [\w-]+){0,3} (?:of|from|after|on)\b`)
 
-	// denial is the end of the text before a statement that denies it, up
-	// to four words before it in the same clause.
-	denial = regexp.MustCompile(`(?i)(?:\b(?:not|no|never|nor|neither|than|instead of)|n't)((?: [\w'-]+){0,4}) ?$`)
-	// restriction makes a denial none: "not only a port of".
-	restriction = regexp.MustCompile(`(?i)^ (?:only|just|merely|simply)\b`)
+	// further finds what is joined to the source a statement names.
+	further = regexp.MustCompile(`(?i)(?:\b(?:and|plus|as well as)|[+&]) (?:also )?(?:(?:of|from|after|on) )?(?:the )?(\S+)`)
+
+	// tsPath is a path of matter.js, whose names hold "chip".
+	tsPath = regexp.MustCompile(`(?:packages|support)/[\w./-]*|[\w./-]*\w\.tsx?\b`)
+
+	// denial is the end of the text before a statement that denies it: the
+	// verb itself is negated, with nothing but these words between.
+	denial = regexp.MustCompile(`(?i)(?:\b(?:not|no|never|nor|neither|than|instead of)|n't)` +
+		`(?: (?:an?|the|any|one|is|are|was|were|been|be|being|has|have|yet|just|direct(?:ly)?|literal(?:ly)?|exact|verbatim|full|complete|line-by-line|word-for-word|go|further|itself|single|lines?|here|of it))* ?$`)
 )
+
+// The patterns are read over every comment of the tree, and nearly every
+// sentence holds neither a source nor a verb: these literals, in lower case,
+// are looked for first. A sentence without one of them matches no pattern.
+var (
+	verbHints = []string{
+		"port", "transl", "adapt", "cop", "deriv", "transcri", "model", "lifted", "borrowed", "rewritten", "converted", "clone",
+		"implementation", "version", "based", "taken", "follow",
+	}
+
+	sourceHints = [SourceCount][]string{
+		MatterJS:         {"matter.js", "matterjs", "@matter/", "packages/", "support/", ".ts"},
+		CHIP:             {"connectedhomeip", "chip", "sdk", ".cpp", ".hpp", ".h", ".mm"},
+		MatterJSServer:   {"matterjs-server", "packages/ws-"},
+		ZigbeeConverters: {"zigbee-herdsman-converters"},
+		AioESPHomeAPI:    {"aioesphomeapi"},
+	}
+)
+
+func containsAny(text string, hints []string) bool {
+	return slices.ContainsFunc(hints, func(h string) bool { return strings.Contains(text, h) })
+}
 
 // Test files of the sources, as a comment names them.
 var (
@@ -88,24 +118,31 @@ var (
 	// named, is not ported.
 	notPorted = regexp.MustCompile(`(?i)\bnot (?:a port|ported)\b`)
 
-	sentenceEnd = regexp.MustCompile(`[.!?] `)
+	// noEnd is the end of a text at a point that ends no sentence.
+	noEnd = regexp.MustCompile(`(?i)\b(?:i\.e|e\.g|cf|vs|resp)\.$`)
+	// sourceNote opens a sentence that states where the one before it is from.
+	sourceNote = regexp.MustCompile(`(?i)^(?:source|origin|from):`)
 	// sourcePath is a path or a file of a TypeScript source.
 	sourcePath = regexp.MustCompile(`(?:packages|support)/[\w./-]*[\w/]|` + tsFile)
 	chipPath   = regexp.MustCompile(chipFile)
 )
 
-func denied(before string) bool {
-	at := denial.FindStringSubmatchIndex(before)
-	return len(at) == 4 && !restriction.MatchString(before[at[2]:at[3]])
-}
+func denied(before string) bool { return denial.MatchString(before) }
 
-// sentences splits a text at the ends of its sentences.
+// sentences splits a text at the ends of its sentences; one that only names
+// the source of the one before it stays with that.
 func sentences(text string) []string {
 	var out []string
 	from := 0
-	for _, m := range sentenceEnd.FindAllStringIndex(text, -1) {
-		out = append(out, text[from:m[0]+1])
-		from = m[1]
+	for i := 1; i < len(text); i++ {
+		if text[i] != ' ' || text[i-1] != '.' && text[i-1] != '!' && text[i-1] != '?' {
+			continue
+		}
+		if noEnd.MatchString(text[max(from, i-6):i]) || sourceNote.MatchString(text[i+1:]) {
+			continue
+		}
+		out = append(out, text[from:i])
+		from = i + 1
 	}
 	return append(out, text[from:])
 }
@@ -116,6 +153,9 @@ func plain(text string) string { return strings.ReplaceAll(text, "`", "") }
 // directories the sentence of the statement names.
 func (t *Tree) stated(text string) origins {
 	var out origins
+	if lower := strings.ToLower(text); !containsAny(lower, verbHints) && !containsAny(lower, sourceHints[ZigbeeConverters]) {
+		return out
+	}
 	for _, sentence := range sentences(plain(text)) {
 		o, _ := t.statedIn(sentence)
 		for s, files := range o {
@@ -125,11 +165,19 @@ func (t *Tree) stated(text string) origins {
 	return out
 }
 
-// statedIn reads one sentence; classified is set when it states or denies.
-func (t *Tree) statedIn(sentence string) (out origins, classified bool) {
+// statedIn reads one sentence; classified are the sources it states or
+// denies.
+func (t *Tree) statedIn(sentence string) (out origins, classified Sources) {
+	lower := strings.ToLower(sentence)
+	if !containsAny(lower, verbHints) && !containsAny(lower, sourceHints[ZigbeeConverters]) {
+		return out, classified
+	}
 	for s, re := range statements {
+		if !containsAny(lower, sourceHints[s]) {
+			continue
+		}
 		for _, m := range re.FindAllStringIndex(sentence, -1) {
-			classified = true
+			classified[s] = true
 			if denied(sentence[:m[0]]) {
 				continue
 			}
@@ -137,6 +185,7 @@ func (t *Tree) statedIn(sentence string) (out origins, classified bool) {
 			src := Source(s) //nolint:gosec // G115: an index of the array of sources
 			if src == MatterJS && t.ofServer(rest[:m[1]-m[0]], rest) {
 				src = MatterJSServer
+				classified[src] = true
 			}
 			if src == CHIP {
 				out[CHIP] = append(out[CHIP], "")
@@ -181,6 +230,9 @@ func statedFiles(sentence string) []string {
 // notice as well.
 func (t *Tree) namedTests(text string) origins {
 	var out origins
+	if !strings.Contains(text, ".ts") && !strings.Contains(text, ".cpp") {
+		return out
+	}
 	text = plain(text)
 	for _, m := range tsTest.FindAllStringIndex(text, -1) {
 		if deniedInSentence(text[:m[0]]) {
@@ -207,23 +259,38 @@ func (t *Tree) namedTests(text string) origins {
 // deniedInSentence reports whether the sentence before ends in says that
 // what it goes on to name is not ported.
 func deniedInSentence(before string) bool {
-	if ends := sentenceEnd.FindAllStringIndex(before, -1); len(ends) > 0 {
-		before = before[ends[len(ends)-1][1]:]
+	for _, end := range []string{". ", "! ", "? "} {
+		if at := strings.LastIndex(before, end); at >= 0 {
+			before = before[at+len(end):]
+		}
 	}
 	return notPorted.MatchString(before)
 }
 
-// DecidedFile lists the sentences with a verb of taking over and a source
-// that somebody read and found to state no portion: path, the sentence's
-// hash and the reason, separated by tabs. A row holds for its words only.
+// DecidedFile lists what somebody read against the source and found to be no
+// portion of it: the path; the hash of a sentence with a verb of taking over
+// and a source, or [annotatedKey] and the number of code lines and
+// declarations annotated with a source's lines; the sentence's first words, or
+// the source's name; the reason with what was read, a file and its lines. A
+// row holds for its words, or up to its number, only.
 const DecidedFile = "script/headercheck/decided.tsv"
 
-type decision struct{ path, hash string }
+// openingWords is how many words of the sentence a row shows.
+const openingWords = 8
+
+type decision struct{ path, key, opening string }
 
 // Decisions is the read [DecidedFile].
 type Decisions struct {
 	rows []decision
+	mu   sync.Mutex // guards used
 	used map[decision]bool
+}
+
+func (d *Decisions) use(row decision) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.used[row] = true
 }
 
 // ReadDecisions reads the list of the module at root.
@@ -235,6 +302,9 @@ func ReadDecisions(root string) (*Decisions, error) {
 	return ParseDecisions(string(raw))
 }
 
+// readRange is a source file and lines of it, as a reason names them.
+var readRange = regexp.MustCompile(`[\w./+-]*\w:\d+`)
+
 // ParseDecisions reads the list from its text.
 func ParseDecisions(text string) (*Decisions, error) {
 	d := &Decisions{used: map[decision]bool{}}
@@ -243,20 +313,28 @@ func ParseDecisions(text string) (*Decisions, error) {
 			continue
 		}
 		cols := strings.Split(line, "\t")
-		if len(cols) != 3 || cols[0] == "" || cols[1] == "" || strings.TrimSpace(cols[2]) == "" {
-			return nil, fmt.Errorf("%s:%d: want path, hash and reason, separated by tabs", DecidedFile, i+1)
+		if len(cols) != 4 || slices.Contains(cols, "") {
+			return nil, fmt.Errorf("%s:%d: want path, hash, first words and reason, separated by tabs", DecidedFile, i+1)
 		}
-		d.rows = append(d.rows, decision{cols[0], cols[1]})
+		if !readRange.MatchString(cols[3]) {
+			return nil, fmt.Errorf("%s:%d: the reason names no file and lines that were read", DecidedFile, i+1)
+		}
+		d.rows = append(d.rows, decision{cols[0], cols[1], cols[2]})
 	}
 	return d, nil
 }
 
+func opening(sentence string) string {
+	words := Words(sentence)
+	return strings.Join(words[:min(len(words), openingWords)], " ")
+}
+
 func (d *Decisions) has(name, sentence string) bool {
-	row := decision{name, HashWords(Words(sentence))}
+	row := decision{name, HashWords(Words(sentence)), opening(sentence)}
 	if !slices.Contains(d.rows, row) {
 		return false
 	}
-	d.used[row] = true
+	d.use(row)
 	return true
 }
 
@@ -265,40 +343,87 @@ func (d *Decisions) unused() []string {
 	var out []string
 	for _, r := range d.rows {
 		if !d.used[r] {
-			out = append(out, fmt.Sprintf("%s: the row %s %s decides no sentence", DecidedFile, r.path, r.hash))
+			out = append(out, fmt.Sprintf("%s: the row %s %s decides nothing", DecidedFile, r.path, r.key))
 		}
 	}
 	return out
 }
 
-// undecided finds the sentences that name a source beside a verb of taking
-// over and that nothing decides.
+// undecided finds the sentences that name a source, or a project that is
+// none, beside a verb of taking over and that nothing decides: the file has
+// to name every one of them, or the sentence to state or deny it.
 func (t *Tree) undecided(name string) string {
 	f := t.files[name]
 	have := t.Verdict(name).Sources()
 	var found []string
 	for _, b := range f.blocks {
+		if !containsAny(strings.ToLower(b.Text), verbHints) {
+			continue
+		}
 		for _, sentence := range sentences(plain(b.Text)) {
-			if !takeover.MatchString(sentence) {
+			if !containsAny(strings.ToLower(sentence), verbHints) {
 				continue
 			}
-			named, attributed := false, false
-			for s, re := range mentions {
-				if re.MatchString(sentence) {
-					named, attributed = true, attributed || have[s]
-				}
-			}
-			if !named || attributed {
+			open := t.unnamed(sentence, have)
+			if open == "" || !takeover.MatchString(sentence) && t.otherOrigin(sentence) == "" || t.decided.has(name, sentence) {
 				continue
 			}
-			if _, classified := t.statedIn(sentence); classified || t.decided.has(name, sentence) {
-				continue
-			}
-			found = append(found, fmt.Sprintf("line %d: %q names a source beside a verb of taking over, and nothing decides it: state the port, "+
-				"say it in other words, or give %s the row %s\t%s\t<reason>", b.Line, sentence, DecidedFile, name, HashWords(Words(sentence))))
+			found = append(found, fmt.Sprintf("line %d: %q names %s beside a verb of taking over, and nothing decides it: state the port, "+
+				"say it in other words, or read the source and give %s the row %s\t%s\t%s\t<what was read, file:lines, and why it is no portion>",
+				b.Line, sentence, open, DecidedFile, name, HashWords(Words(sentence)), opening(sentence)))
 		}
 	}
 	return strings.Join(found, "; ")
+}
+
+// unnamed is the first project sentence mentions that have does not hold and
+// the sentence does not decide, "" for none. In a sentence with a statement
+// that is a source joined to the one stated by "and"; one named further off
+// is context.
+func (t *Tree) unnamed(sentence string, have Sources) string {
+	lower := strings.ToLower(sentence)
+	if !slices.ContainsFunc(sourceHints[:], func(hints []string) bool { return containsAny(lower, hints) }) {
+		return t.otherOrigin(sentence)
+	}
+	_, classified := t.statedIn(sentence)
+	where := sentence
+	if at := firstStatement(sentence); at >= 0 {
+		where = ""
+		for _, m := range further.FindAllStringSubmatch(sentence[at:], -1) {
+			where += " " + m[1]
+		}
+	}
+	for s, re := range mentions {
+		src := Source(s) //nolint:gosec // G115: an index of the array of sources
+		in := where
+		if src == CHIP {
+			in = tsPath.ReplaceAllString(in, "")
+		}
+		if have[s] || classified[s] || !containsAny(lower, sourceHints[s]) || !re.MatchString(in) {
+			continue
+		}
+		if src == MatterJS && (have[MatterJSServer] || classified[MatterJSServer]) && t.ofServer(sentence, sentence) {
+			continue // its files look like matter.js's
+		}
+		return src.String()
+	}
+	return t.otherOrigin(sentence)
+}
+
+// firstStatement is where the first statement of a sentence begins, -1 for
+// none.
+func firstStatement(sentence string) int {
+	first := -1
+	lower := strings.ToLower(sentence)
+	for s, re := range statements {
+		if !containsAny(lower, sourceHints[s]) {
+			continue
+		}
+		if m := re.FindStringIndex(sentence); m != nil && (first < 0 || m[0] < first) {
+			first = m[0]
+		}
+	}
+	return first
 }
 
 // Words are the words of a comment, in lower case. White space, a slash, a
@@ -318,6 +443,20 @@ func Words(text string) []string {
 		}
 	}
 	return out
+}
+
+var (
+	// citation is a source reference in parentheses.
+	citation = regexp.MustCompile(`\([^()]*(?:\w\.(?:tsx?|cpp|hpp|h|mm|go|py|md)\b|:\d)[^()]*\)`)
+	// reference is one that stands in the text.
+	reference = regexp.MustCompile(`\S*\w:\d\S*`)
+)
+
+// TextWords are the words of a comment without its citations and numbers, so
+// neither parts a text in two.
+func TextWords(text string) []string {
+	text = reference.ReplaceAllString(citation.ReplaceAllString(text, " "), " ")
+	return slices.DeleteFunc(Words(text), func(w string) bool { return w[0] >= '0' && w[0] <= '9' })
 }
 
 // HashWords is the hash of words, for a list that names a text without

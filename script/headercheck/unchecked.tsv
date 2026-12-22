@@ -14,6 +14,7 @@ ble/bluez/LICENSE	header,overlap	the licence text, verbatim
 ble/bluez/NOTICE	header,overlap	the notice itself
 ble/bluez/go.mod	header,overlap	written by the go command
 ble/bluez/go.sum	header,overlap	written by the go command
+ble/bluez/licenses/NOTICE-connectedhomeip.txt	header,overlap	a third party's notice, verbatim
 ble/esphome/LICENSE	header,overlap	the licence text, verbatim
 ble/esphome/NOTICE	header,overlap	the notice itself
 ble/esphome/go.mod	header,overlap	written by the go command
@@ -65,3 +66,4 @@ wifi/wpasupplicant/NOTICE	header,overlap	the notice itself
 wifi/wpasupplicant/go.mod	header,overlap	written by the go command
 wifi/wpasupplicant/go.sum	header,overlap	written by the go command
 wifi/wpasupplicant/licenses/NOTICE-connectedhomeip.txt	header,overlap	a third party's notice, verbatim
+script/headercheck/licences.tsv	header,overlap	the names and licences of projects, data of the check

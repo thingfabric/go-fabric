@@ -20,7 +20,9 @@ import (
 // This file measures the comment text the module's files share with their
 // sources: a carried run is a stretch of a comment block whose words
 // stand in one comment block of a source as well, [runWords] or more in a
-// row, compared in lower case and without punctuation. A run that stands in
+// row, compared in lower case and without punctuation. Every block is read
+// twice, once without its citations and numbers, so neither parts a text in
+// two; the reading that finds more counts. A run that stands in
 // several sources is counted once, for the source the file names if it
 // names one of them; its source file is the one that holds the most of it.
 //
@@ -41,14 +43,24 @@ import (
 // Measured are the sources with a clone (sources.go): matter.js,
 // connectedhomeip and matterjs-server.
 //
-// The measurement is sufficient, not necessary: it sees no code, no string
-// literal, no text of a file left out, no shorter or reworded run, and
-// nothing of another commit or part of a source. The record names its
+// The texts of string literals, error and log texts above all, are measured
+// beside that, from [literalWords] words on: the first two rules hold for
+// them too, the record does not. Only production code counts on both sides:
+// a test may expect a text of the source, and a text of the specification in
+// a source is not its own.
+//
+// The measurement is sufficient, not necessary: it sees no code, no text of a
+// file left out, no shorter or reworded run, and nothing of another commit or
+// part of a source. The record names its
 // measure, so another one (names a file has in common with its source file,
 // say) stands beside it as a second key.
 
-// runWords is the shortest carried run.
-const runWords = 10
+// runWords is the shortest carried run of a comment, literalWords that of a
+// string literal.
+const (
+	runWords     = 10
+	literalWords = 6
+)
 
 // maxNumbers is how many words of a run may be numbers: a list of versions,
 // sections or object identifiers is no text.
@@ -64,14 +76,14 @@ type exemption struct{ file, source, from, hash string }
 
 var seed = maphash.MakeSeed()
 
-// windows calls f with the hash of every [runWords] consecutive words and
-// the index of the first.
-func windows(ws []string, f func(hash uint64, at int)) {
-	for i := 0; i+runWords <= len(ws); i++ {
+// windows calls f with the hash of every size consecutive words and the
+// index of the first.
+func windows(ws []string, size int, f func(hash uint64, at int)) {
+	for i := 0; i+size <= len(ws); i++ {
 		var h maphash.Hash
 		h.SetSeed(seed)
 		numbers := 0
-		for _, w := range ws[i : i+runWords] {
+		for _, w := range ws[i : i+size] {
 			if !strings.ContainsFunc(w, unicode.IsLetter) {
 				numbers++
 			}
@@ -92,12 +104,25 @@ type place struct {
 
 // block is one comment block of the module.
 type block struct {
-	file  string
-	line  int
-	words []string
+	file      string
+	line, end int
+	words     []string
 	// found holds, for the window starting at each word, the source files
 	// it stands in.
 	found map[int][]place
+	// text is the same block without its citations and numbers, nil when it
+	// has none.
+	text *block
+}
+
+// readings are the words of a comment as they stand and, when that differs,
+// without its citations and numbers.
+func readings(text string) [][]string {
+	all := [][]string{fileheader.Words(text)}
+	if bare := fileheader.TextWords(text); len(bare) != len(all[0]) {
+		all = append(all, bare)
+	}
+	return all
 }
 
 type position struct {
@@ -107,34 +132,53 @@ type position struct {
 
 // corpus is the module's comment blocks, found by their windows.
 type corpus struct {
+	size    int // the shortest run
 	blocks  []*block
 	windows map[uint64][]position
+	// unread are the source files whose comments were not read to their end.
+	unread []string
 }
 
-func newCorpus() *corpus { return &corpus{windows: map[uint64][]position{}} }
+func newCorpus(size int) *corpus { return &corpus{size: size, windows: map[uint64][]position{}} }
 
-// add adds the comment blocks of the file called name.
+// add adds texts of the file called name.
 func (c *corpus) add(name string, blocks []fileheader.Block) {
-	for _, b := range fileheader.Runs(blocks) {
-		bl := &block{file: name, line: b.Line, words: fileheader.Words(b.Text), found: map[int][]place{}}
-		c.blocks = append(c.blocks, bl)
-		windows(bl.words, func(h uint64, at int) { c.windows[h] = append(c.windows[h], position{bl, at}) })
+	for _, b := range blocks {
+		var first *block
+		for _, words := range readings(b.Text) {
+			bl := &block{file: name, line: b.Line, end: b.End, words: words, found: map[int][]place{}}
+			windows(bl.words, c.size, func(h uint64, at int) { c.windows[h] = append(c.windows[h], position{bl, at}) })
+			if first == nil {
+				first = bl
+				c.blocks = append(c.blocks, bl)
+			} else {
+				first.text = bl
+			}
+		}
 	}
 }
 
 // match marks every window of the corpus that stands in a comment of
 // file, a file of src with the given text.
 func (c *corpus) match(src fileheader.Source, file, text string) {
-	comments, _ := fileheader.Comments(file, []byte(text)) // a comment without its end is read to the file's
-	at := place{src, file}
-	for _, comment := range fileheader.Runs(comments) {
-		windows(fileheader.Words(comment.Text), func(h uint64, _ int) {
-			for _, p := range c.windows[h] {
-				if have := p.block.found[p.at]; len(have) == 0 || have[len(have)-1] != at {
-					p.block.found[p.at] = append(have, at)
+	comments, err := fileheader.Comments(file, []byte(text))
+	if err != nil {
+		c.unread = append(c.unread, fmt.Sprintf("%s: %s is not read to its end: %v", src, file, err))
+	}
+	c.matchTexts(place{src, file}, fileheader.Runs(comments))
+}
+
+func (c *corpus) matchTexts(at place, texts []fileheader.Block) {
+	for _, comment := range texts {
+		for _, words := range readings(comment.Text) {
+			windows(words, c.size, func(h uint64, _ int) {
+				for _, p := range c.windows[h] {
+					if have := p.block.found[p.at]; len(have) == 0 || have[len(have)-1] != at {
+						p.block.found[p.at] = append(have, at)
+					}
 				}
-			}
-		})
+			})
+		}
 	}
 }
 
@@ -161,47 +205,47 @@ func isModelOutput(name string) bool {
 
 // run is one carried run.
 type run struct {
-	file  string
-	line  int // of its comment block
-	from  place
-	words []string
-	named bool // the file names the source in its copyright line
+	file string
+	// line and end are the lines of its comment block.
+	line, end int
+	from      place
+	words     []string
+	named     bool // the file names the source in its copyright line
+	// quoted is set for a run of an exemption from another file of
+	// connectedhomeip than those the file's row names.
+	quoted bool
+}
+
+func (r *run) exemption() exemption {
+	return exemption{r.file, r.from.source.String(), r.from.file, r.hash()}
 }
 
 func (r *run) hash() string { return fileheader.HashWords(r.words) }
 
 func (r *run) String() string {
 	return fmt.Sprintf("%s:%d: %d words of %s %s (%s): %q", r.file, r.line, len(r.words), r.from.source, r.from.file, r.hash(),
-		strings.Join(r.words[:runWords], " "))
+		strings.Join(r.words[:min(len(r.words), runWords)], " "))
 }
 
-// runs are the carried runs of the corpus, by file and line; named are the
-// sources a file's copyright line names.
-func (c *corpus) runs(named func(file string) fileheader.Sources) []run {
+// origin is what a file of the module says of itself: the sources its
+// copyright line names, and the source files its rows in the lists name.
+type origin struct {
+	named  fileheader.Sources
+	covers func(place) bool
+}
+
+// runs are the carried runs of the corpus, by file and line.
+func (c *corpus) runs(named func(file string) origin) []run {
 	var out []run
 	for _, b := range c.blocks {
-		for at := 0; at < len(b.words); at++ {
-			if len(b.found[at]) == 0 {
-				continue
+		own := named(b.file)
+		runs := b.runs(own, c.size)
+		if b.text != nil {
+			if bare := b.text.runs(own, c.size); countWords(bare) > countWords(runs) {
+				runs = bare
 			}
-			start := at
-			held := map[place]int{}
-			for ; len(b.found[at]) > 0; at++ {
-				for _, p := range b.found[at] {
-					held[p]++
-				}
-			}
-			r := run{file: b.file, line: b.line, words: b.words[start : at-1+runWords]}
-			own := named(b.file)
-			most := 0
-			for p, n := range held {
-				if most == 0 || betterPlace(p, r.from, own, n, most) {
-					r.from, most = p, n
-				}
-			}
-			r.named = own[r.from.source]
-			out = append(out, r)
 		}
+		out = append(out, runs...)
 	}
 	slices.SortStableFunc(out, func(a, b run) int {
 		return cmp.Or(cmp.Compare(a.file, b.file), cmp.Compare(a.line, b.line))
@@ -209,15 +253,53 @@ func (c *corpus) runs(named func(file string) fileheader.Sources) []run {
 	return out
 }
 
+func countWords(runs []run) int {
+	n := 0
+	for i := range runs {
+		n += len(runs[i].words)
+	}
+	return n
+}
+
+// runs are the carried runs of the block; own are the sources its file names.
+func (b *block) runs(own origin, size int) []run {
+	var out []run
+	for at := 0; at < len(b.words); at++ {
+		if len(b.found[at]) == 0 {
+			continue
+		}
+		start := at
+		held := map[place]int{}
+		for ; len(b.found[at]) > 0; at++ {
+			for _, p := range b.found[at] {
+				held[p]++
+			}
+		}
+		r := run{file: b.file, line: b.line, end: b.end, words: b.words[start : at-1+size]}
+		most := 0
+		for p, n := range held {
+			if most == 0 || betterPlace(p, r.from, own, n, most) {
+				r.from, most = p, n
+			}
+		}
+		r.named = own.named[r.from.source]
+		out = append(out, r)
+	}
+	return out
+}
+
 // betterPlace reports whether a run is a's rather than b's: of a source the
-// file names, of the first source, of the file that holds the most of it.
-func betterPlace(a, b place, named fileheader.Sources, na, nb int) bool {
+// file names, of the first source, of a file its rows name, of the one that
+// holds the most of it.
+func betterPlace(a, b place, own origin, na, nb int) bool {
 	switch {
 	case a.source != b.source:
-		if named[a.source] != named[b.source] {
-			return named[a.source]
+		if own.named[a.source] != own.named[b.source] {
+			return own.named[a.source]
 		}
 		return a.source < b.source
+	case own.covers(a) != own.covers(b):
+		return own.covers(a)
 	case na != nb:
 		return na > nb
 	}
@@ -252,9 +334,12 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 	if err != nil {
 		return err
 	}
-	c := newCorpus()
+	c, texts := newCorpus(runWords), newCorpus(literalWords)
 	findings, err := c.fill(w, root, names, tree)
 	if err != nil {
+		return err
+	}
+	if err := texts.fillLiterals(root, names, tree); err != nil {
 		return err
 	}
 	trees, err := sourceTrees(root, dirs)
@@ -266,7 +351,10 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 		heads[st.source] = map[string]string{}
 		unread, err := st.read(func(name, text string) {
 			c.match(st.source, name, text)
-			heads[st.source][name] = strings.Clone(text[:min(len(text), 1000)])
+			if isProduction(name) {
+				texts.matchTexts(place{st.source, name}, fileheader.Literals(name, []byte(text)))
+			}
+			heads[st.source][name] = strings.Clone(text[:min(len(text), fileheader.HeadBytes)])
 		})
 		if err != nil {
 			return err
@@ -274,7 +362,18 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 		fmt.Fprintf(w, "headercheck: read %d files of %s at %.8s, below %v; %d have no comments of a known form\n",
 			len(heads[st.source]), st.source, st.commit, st.roots, unread)
 	}
-	found := c.runs(func(name string) fileheader.Sources { return tree.Verdict(name).Sources() })
+	findings = append(findings, c.unread...)
+	named := func(name string) origin {
+		return origin{tree.Verdict(name).Sources(), func(p place) bool { return tree.Covers(name, p.source, p.file) }}
+	}
+	found := c.runs(named)
+	comments := len(found)
+	found = append(found, texts.runs(named)...)
+	fmt.Fprintf(w, "headercheck: %d runs in string literals of production code\n", len(found)-comments)
+	for i := range found {
+		r := &found[i]
+		r.quoted = r.named && r.from.source == fileheader.CHIP && !tree.HasCHIPRow(r.file, r.from.file) && slices.Contains(exempt, r.exemption())
+	}
 	findings = append(findings, judge(found, exempt)...)
 
 	list, err := fileheader.ReadList(filepath.Join(root, filepath.FromSlash(fileheader.CarriedFile)))
@@ -288,7 +387,7 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 		return err
 	}
 	findings = append(findings, stale...)
-	record, err := holdRecord(w, root, found, mode)
+	record, err := holdRecord(w, root, found[:comments], trees, mode)
 	if err != nil {
 		return err
 	}
@@ -333,7 +432,7 @@ func checkPlaces(list *fileheader.List, found []run, tree *fileheader.Tree, head
 	var out []string
 	for i := range found {
 		r := &found[i]
-		if !r.named || strings.HasSuffix(r.file, ".md") { // a page has no copyright line
+		if !r.named || r.quoted || strings.HasSuffix(r.file, ".md") { // a page has no copyright line
 			continue
 		}
 		src, file := r.from.source, r.from.file
@@ -406,6 +505,29 @@ func checkNotices(w *bytes.Buffer, root string, heads [fileheader.SourceCount]ma
 	return out, nil
 }
 
+// isProduction reports whether a source file has texts of its own: no test,
+// no example of a test, no text of the specification or its data model.
+func isProduction(name string) bool {
+	return !isSourceTest(name) && !isModelOutput(name) && !strings.Contains(name, ".test.") &&
+		!strings.HasPrefix(name, "support/models/") && !strings.HasPrefix(name, "packages/model/src/standard/")
+}
+
+// fillLiterals reads the string literals of the module's production code. A
+// generated file has those of its generator and of the model.
+func (c *corpus) fillLiterals(root string, names []string, tree *fileheader.Tree) error {
+	for _, name := range names {
+		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || !tree.Has(name) || tree.Verdict(name).Generated {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name))) //nolint:gosec // G304: a tracked file
+		if err != nil {
+			return err
+		}
+		c.add(name, fileheader.Literals(name, raw))
+	}
+	return nil
+}
+
 // fill reads the comments of the tracked files into the corpus and reports
 // each it could not.
 func (c *corpus) fill(w *bytes.Buffer, root string, names []string, tree *fileheader.Tree) ([]string, error) {
@@ -432,7 +554,7 @@ func (c *corpus) fill(w *bytes.Buffer, root string, names []string, tree *filehe
 			continue
 		}
 		cov.Set(name, "measured")
-		c.add(name, blocks)
+		c.add(name, fileheader.Runs(blocks))
 	}
 	for _, p := range unchecked.Unused() {
 		findings = append(findings, fmt.Sprintf("unchecked.tsv: the overlap row %s leaves out no file", p))
@@ -451,10 +573,10 @@ func judge(found []run, exempt []exemption) []string {
 	used := map[exemption]bool{}
 	for i := range found {
 		r := &found[i]
-		if r.named {
+		if r.named && !r.quoted {
 			continue
 		}
-		if e := (exemption{r.file, r.from.source.String(), r.from.file, r.hash()}); slices.Contains(exempt, e) {
+		if e := r.exemption(); slices.Contains(exempt, e) {
 			used[e] = true
 			continue
 		}

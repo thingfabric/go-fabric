@@ -30,39 +30,57 @@ const NoticesFile = "script/headercheck/notices.tsv"
 // source files.
 const CHIPFile = "script/headercheck/chip.tsv"
 
-// Notice is one copyright notice: a holder and the years, 0 for none.
+// Notice is one copyright notice: a holder and the years, 0 for none, and
+// the licence stated with it when it is another than the project's.
 type Notice struct {
 	Holder      string
 	First, Last int
+	Licence     string
 }
 
 // String is the notice as a header states it.
 func (n Notice) String() string {
+	holder := n.Holder
+	if n.Licence != "" {
+		holder += " (" + n.Licence + ")"
+	}
 	switch n.First {
 	case 0:
-		return n.Holder
+		return holder
 	case n.Last:
-		return fmt.Sprintf("%d %s", n.First, n.Holder)
+		return fmt.Sprintf("%d %s", n.First, holder)
 	}
-	return fmt.Sprintf("%d-%d %s", n.First, n.Last, n.Holder)
+	return fmt.Sprintf("%d-%d %s", n.First, n.Last, holder)
 }
 
 var (
-	noticeText = regexp.MustCompile(`(?i:copyright) (?:\([cC]\) )?((?:\d{4}[-, ]+)*\d{4}) (\S[^\n*]*)`)
-	noticeCell = regexp.MustCompile(`^(?:(\d{4})(?:-(\d{4}))? )?(\D.*)$`)
-	year       = regexp.MustCompile(`\d{4}`)
+	noticeText = regexp.MustCompile(`(?i:copyright) (?:\([cC]\) )?((?:\d{4}[-, ]+)*\d{4}),? (\S[^\n*]*)`)
+	noticeCell = regexp.MustCompile(`^(?:(\d{4})(?:-(\d{4}))? )?(\D.*?)(?: \((BSD-3-Clause)\))?$`)
+	// bsd is the text of the BSD licence, whose third clause bars the use of
+	// a name.
+	bsd  = regexp.MustCompile(`(?s)Redistribution and use in source and binary forms.*Neither the name`)
+	year = regexp.MustCompile(`\d{4}`)
 )
 
-// headBytes is how much of a source file its header is looked for in.
-const headBytes = 1000
+// HeadBytes is how much of a source file its header is looked for in: two
+// notices with a licence text stand in that.
+const HeadBytes = 2600
 
 // HeadNotices are the notices in the head of a source file, "All rights
 // reserved" and the like left out.
 func HeadNotices(text string) []Notice {
-	found := noticeText.FindAllStringSubmatch(text[:min(len(text), headBytes)], -1)
-	out := make([]Notice, 0, len(found))
-	for _, m := range found {
+	text = text[:min(len(text), HeadBytes)]
+	at := noticeText.FindAllStringSubmatchIndex(text, -1)
+	out := make([]Notice, 0, len(at))
+	for i, m := range noticeText.FindAllStringSubmatch(text, -1) {
 		n := Notice{Holder: strings.TrimSuffix(strings.TrimSpace(m[2]), ".")}
+		end := len(text)
+		if i+1 < len(at) {
+			end = at[i+1][0]
+		}
+		if bsd.MatchString(text[at[i][1]:end]) {
+			n.Licence = "BSD-3-Clause"
+		}
 		for _, y := range year.FindAllString(m[1], -1) {
 			v, err := strconv.Atoi(y)
 			if err != nil {
@@ -83,7 +101,7 @@ func HeadNotices(text string) []Notice {
 func mergeNotices(in []Notice) []Notice {
 	out := make([]Notice, 0, len(in))
 	for _, n := range in {
-		at := slices.IndexFunc(out, func(o Notice) bool { return o.Holder == n.Holder })
+		at := slices.IndexFunc(out, func(o Notice) bool { return o.Holder == n.Holder && o.Licence == n.Licence })
 		switch {
 		case at < 0:
 			out = append(out, n)
@@ -138,7 +156,7 @@ func ParseNotices(text string) (Notices, error) {
 			if m == nil {
 				return out, fmt.Errorf("%s:%d: %q is no notice", NoticesFile, i+1, cell)
 			}
-			n := Notice{Holder: m[3]}
+			n := Notice{Holder: m[3], Licence: m[4]}
 			n.First, _ = strconv.Atoi(m[1]) // empty is 0, the pattern admits digits only
 			n.Last, _ = strconv.Atoi(m[2])
 			if n.Last == 0 {

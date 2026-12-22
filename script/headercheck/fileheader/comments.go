@@ -8,14 +8,15 @@ import (
 	"go/scanner"
 	"go/token"
 	"path"
+	"regexp"
 	"strings"
 )
 
 // Block is one comment block: consecutive comment lines with no code
 // between them.
 type Block struct {
-	// Line is the block's first line, from 1.
-	Line int
+	// Line and End are the block's first and last line, from 1.
+	Line, End int
 	// Text is the block as one line: the comment markers dropped, the line
 	// wraps joined, a path broken after a '/' rejoined.
 	Text string
@@ -80,7 +81,7 @@ func goComments(src []byte) ([]Block, error) {
 	flush := func(packageLine int) {
 		if len(lines) > 0 {
 			if text := joinLines(lines); text != "" {
-				blocks = append(blocks, Block{Line: first, Text: text, PackageDoc: packageLine == last+1, trailing: code == first})
+				blocks = append(blocks, Block{Line: first, End: last, Text: text, PackageDoc: packageLine == last+1, trailing: code == first})
 			}
 		}
 		lines = nil
@@ -123,6 +124,7 @@ func Runs(blocks []Block) []Block {
 	for _, b := range blocks {
 		if n := len(out); b.trailing && n > 0 && out[n-1].trailing && b.Line == last+1 {
 			out[n-1].Text += " " + b.Text
+			out[n-1].End = b.End
 		} else {
 			out = append(out, b)
 		}
@@ -182,13 +184,18 @@ type lineReader struct {
 	// open and closing are the block comment's marks, "" for none.
 	open, closing string
 	python        bool
+	// regexps is set for a language with regular expression literals.
+	regexps bool
 	// until ends the block comment or the literal being read.
 	until   string
 	literal bool
 
 	first  int
+	last   int
 	lines  []string
 	blocks []Block
+	// strings are the texts of the string literals ([Literals]).
+	strings []Block
 	// trailing is set while the lines are comments after code.
 	trailing bool
 }
@@ -200,6 +207,7 @@ func lineComments(name, src string) ([]Block, error) {
 		return nil, fmt.Errorf("the comments of %s are of no known form", path.Base(name))
 	case r.marker == "//", r.marker == "--":
 		r.open, r.closing = "/*", "*/"
+		r.regexps = scripts[path.Ext(name)]
 	case path.Ext(name) == ".py":
 		r.python = true
 	}
@@ -215,7 +223,7 @@ func lineComments(name, src string) ([]Block, error) {
 
 func (r *lineReader) flush() {
 	if text := joinLines(r.lines); text != "" {
-		r.blocks = append(r.blocks, Block{Line: r.first, Text: text, trailing: r.trailing})
+		r.blocks = append(r.blocks, Block{Line: r.first, End: r.last, Text: text, trailing: r.trailing})
 	}
 	r.lines, r.trailing = nil, false
 }
@@ -224,6 +232,7 @@ func (r *lineReader) add(at int, text string) {
 	if len(r.lines) == 0 {
 		r.first = at
 	}
+	r.last = at
 	r.lines = append(r.lines, text)
 }
 
@@ -233,6 +242,9 @@ func (r *lineReader) line(at int, t string) {
 		body, rest, closed := strings.Cut(t, r.until)
 		if !r.literal {
 			r.add(at, body)
+		} else if n := len(r.strings); n > 0 {
+			r.strings[n-1].Text += " " + body
+			r.strings[n-1].End = at
 		}
 		if !closed {
 			return
@@ -285,15 +297,23 @@ func (r *lineReader) code(at int, t string) {
 			r.trailing = true
 			r.flush()
 			return
+		case r.regexps && rest[0] == '/' && beforeRegexp.MatchString(t[:i]):
+			i += regexpEnd(rest)
 		case rest[0] == '`' && r.marker == "//":
 			end := strings.IndexByte(rest[1:], '`')
 			if end < 0 {
 				r.until, r.literal, r.first = "`", true, at
+				r.strings = append(r.strings, Block{Line: at, End: at, Text: rest[1:]})
 				return
 			}
+			r.strings = append(r.strings, Block{Line: at, End: at, Text: rest[1 : end+1]})
 			i += end + 2
 		case rest[0] == '"' || rest[0] == '\'':
-			i += stringEnd(rest)
+			end := stringEnd(rest)
+			if end > 2 {
+				r.strings = append(r.strings, Block{Line: at, End: at, Text: rest[1 : end-1]})
+			}
+			i += end
 		default:
 			i++
 		}
@@ -309,6 +329,36 @@ func stringEnd(rest string) int {
 			i++
 		case rest[0]:
 			return i + 1
+		}
+	}
+	return 1
+}
+
+// scripts are the extensions of the languages with regular expression
+// literals.
+var scripts = map[string]bool{".js": true, ".mjs": true, ".mts": true, ".cjs": true, ".cts": true, ".ts": true, ".tsx": true}
+
+// beforeRegexp is the code before a "/" that opens a regular expression, not
+// a division: an operator, an opening bracket or a keyword.
+var beforeRegexp = regexp.MustCompile(`(?:^|[-(,=:[!&|?{};+*%~<>]|\b(?:return|typeof|case|in|of|do|else))\s*$`)
+
+// regexpEnd is the length of the regular expression rest begins with; a "/"
+// in a character class does not end it. One without an end on the line is
+// read as a single character.
+func regexpEnd(rest string) int {
+	class := false
+	for i := 1; i < len(rest); i++ {
+		switch rest[i] {
+		case '\\':
+			i++
+		case '[':
+			class = true
+		case ']':
+			class = false
+		case '/':
+			if !class {
+				return i + 1
+			}
 		}
 	}
 	return 1
