@@ -149,7 +149,7 @@ func TestFabricScopedOpcredsCommandsWithoutFabricAreRefused(t *testing.T) {
 		NocValue: buildCoreSignedCertForPubKey(t, pendingPub, false, rootPriv, testDefaultFabricID, testDefaultNodeID),
 		IpkValue: make([]byte, 16), CaseAdminSubject: uint64(testDefaultNodeID), AdminVendorId: 0xFFF1,
 	})
-	if noc, ok := resp.(core.NOCResponse); err != nil || !ok || noc.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+	if noc, ok := nocAnswerOf(resp); err != nil || !ok || noc.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC = %#v, %v", resp, err)
 	}
 	for _, c := range []struct {
@@ -206,7 +206,7 @@ func TestRemoveFabricStoreFailureIsFailure(t *testing.T) {
 		t.Errorf("RemoveFabric over a failing store = %#v, %v (status %v), want FAILURE", resp, err, got)
 	}
 	resp, err = oc.MatterInvoke(fabricCtx(1), 0x0A, opcredsdef.RemoveFabricRequest{FabricIndex: 9})
-	if noc, ok := resp.(core.NOCResponse); err != nil || !ok || noc.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidFabricIndex {
+	if noc, ok := nocAnswerOf(resp); err != nil || !ok || noc.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidFabricIndex {
 		t.Errorf("RemoveFabric of an unknown index = %#v, %v, want NOCResponse InvalidFabricIndex", resp, err)
 	}
 }

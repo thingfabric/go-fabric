@@ -95,7 +95,7 @@ func TestUpdateFabricLabelCheckAndWriteAreOneStepA1(t *testing.T) {
 
 	statuses := map[opcredsdef.NodeOperationalCertStatusEnum]int{}
 	for _, r := range []*invokeA1{first, second} {
-		noc, ok := r.resp.(core.NOCResponse)
+		noc, ok := nocAnswerOf(r.resp)
 		if r.err != nil || !ok {
 			t.Fatalf("UpdateFabricLabel = %#v, %v; want a NOCResponse", r.resp, r.err)
 		}

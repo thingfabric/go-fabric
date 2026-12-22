@@ -12,11 +12,41 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 )
 
-// The NOCResponse of the NOC commands. A refusal says why in DebugText, for
+// What OperationalCredentials answers, in the generated types: the entries of
+// NOCs and Fabrics, and the NOCResponse of the NOC commands. A field the
+// store holds empty is absent, or null where the definition has it always.
+//
+// A refusal of a NOC command says why in DebugText, for
 // whoever reads the commissioner's log; what a store or a keystore says of
 // its own failure is the node's and goes to the node's log.
+
+// nocEntry is the NOCs entry of the fabric f with the identity id.
+func nocEntry(f *store.FabricRecord, id store.IdentityRecord) opcredsdef.NOCStruct {
+	e := opcredsdef.NOCStruct{Noc: id.NOC, Icac: spec.NullOf[[]byte](), Vvsc: presentOctets(f.VVSC), FabricIndex: f.FabricIndex}
+	if len(id.ICAC) > 0 {
+		e.Icac = spec.ValueOf(id.ICAC)
+	}
+	return e
+}
+
+// fabricEntry is the Fabrics entry of f.
+func fabricEntry(f *store.FabricRecord) opcredsdef.FabricDescriptorStruct {
+	return opcredsdef.FabricDescriptorStruct{
+		RootPublicKey: f.RootPublicKey, VendorId: f.VendorID, FabricId: f.FabricID, NodeId: f.NodeID, Label: f.Label,
+		VidVerificationStatement: presentOctets(f.VIDVerificationStatement), FabricIndex: f.FabricIndex,
+	}
+}
+
+// presentOctets is the optional octet string b, absent when empty.
+func presentOctets(b []byte) *[]byte {
+	if len(b) == 0 {
+		return nil
+	}
+	return &b
+}
 
 // nocDebugTextMax is the length the definition bounds DebugText to, in
 // bytes.
@@ -30,20 +60,20 @@ var nocDebugTextMax = func() int {
 }()
 
 // acceptNOC is the success of a NOC command on fabric.
-func acceptNOC(fabric datatype.FabricIndex) NOCResponse {
-	return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusOk, FabricIndex: fabric}
+func acceptNOC(fabric datatype.FabricIndex) opcredsdef.NocResponse {
+	return opcredsdef.NocResponse{StatusCode: opcredsdef.NodeOperationalCertStatusOk, FabricIndex: &fabric}
 }
 
 // refuseNOC is the refusal of a NOC command with status, for the reason
 // text names: a fact of the request or its certificates. A text the
 // response cannot hold is cut.
-func refuseNOC(status opcredsdef.NodeOperationalCertStatusEnum, text string) *NOCResponse {
-	return &NOCResponse{StatusCode: status, DebugText: cutText(text, nocDebugTextMax)}
+func refuseNOC(status opcredsdef.NodeOperationalCertStatusEnum, text string) *opcredsdef.NocResponse {
+	return &opcredsdef.NocResponse{StatusCode: status, DebugText: debugText(cutText(text, nocDebugTextMax))}
 }
 
 // failNOC is the refusal of a NOC command this node could not carry out:
 // the controller learns the step, the log the failure err.
-func (o *OperationalCredentials) failNOC(ctx context.Context, status opcredsdef.NodeOperationalCertStatusEnum, step string, err error) *NOCResponse {
+func (o *OperationalCredentials) failNOC(ctx context.Context, status opcredsdef.NodeOperationalCertStatusEnum, step string, err error) *opcredsdef.NocResponse {
 	o.logger().WarnContext(ctx, "matter.opcreds.noc.failed", slog.String("step", step), slog.Any("err", err))
 	return refuseNOC(status, step)
 }

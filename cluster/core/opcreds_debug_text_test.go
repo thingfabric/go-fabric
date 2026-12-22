@@ -28,7 +28,7 @@ var errInside = errors.New(inside + strings.Repeat("detail ", 60))
 
 // checkDebugText holds a NOCResponse to what a controller may be told: a
 // text of at most 128 bytes, valid UTF-8, that says nothing of the store.
-func checkDebugText(t *testing.T, resp core.NOCResponse) {
+func checkDebugText(t *testing.T, resp nocResult) {
 	t.Helper()
 	if resp.StatusCode == opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatal("the command succeeded")
@@ -81,7 +81,7 @@ func TestNOCResponseTellsNothingOfTheStore(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			checkDebugText(t, resp.(core.NOCResponse))
+			checkDebugText(t, nocAnswer(resp))
 			logged(t, log)
 		})
 	}
@@ -95,7 +95,7 @@ func TestNOCResponseTellsNothingOfTheStore(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			checkDebugText(t, resp.(core.NOCResponse))
+			checkDebugText(t, nocAnswer(resp))
 			logged(t, log)
 		})
 	}
@@ -132,7 +132,7 @@ func TestNOCResponseDebugTextFits(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if nr := resp.(core.NOCResponse); idx == second {
+		if nr := nocAnswer(resp); idx == second {
 			if nr.StatusCode != opcredsdef.NodeOperationalCertStatusLabelConflict {
 				t.Fatalf("the label of another fabric: %+v", nr)
 			}

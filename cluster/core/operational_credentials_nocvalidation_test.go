@@ -59,7 +59,7 @@ func TestAddNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidPublicKey {
 		t.Fatalf("StatusCode = %d (%s), want NodeOperationalCertStatusInvalidPublicKey (%d)",
 			nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusInvalidPublicKey)
@@ -107,7 +107,7 @@ func TestAddNOC_SameFabricIDAndRootTwiceRejectedAsFabricConflict(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC (round 2): %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusFabricConflict {
 		t.Fatalf("StatusCode = %d (%s), want NodeOperationalCertStatusFabricConflict (%d)",
 			nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusFabricConflict)
@@ -147,7 +147,7 @@ func TestUpdateNOC_SignedByDifferentRootRejectedAsInvalidNOC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
 		t.Fatalf("StatusCode = %d (%s), want NodeOperationalCertStatusInvalidNoc (%d)",
 			nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusInvalidNoc)
@@ -199,7 +199,7 @@ func TestUpdateNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidPublicKey {
 		t.Fatalf("StatusCode = %d (%s), want NodeOperationalCertStatusInvalidPublicKey (%d)",
 			nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusInvalidPublicKey)
@@ -231,7 +231,7 @@ func TestUpdateNOC_DifferentFabricIDRejectedAsInvalidNOC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
 		t.Fatalf("StatusCode = %d (%s), want NodeOperationalCertStatusInvalidNoc (%d)",
 			nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusInvalidNoc)
@@ -284,7 +284,7 @@ func TestUpdateNOC_NewNodeIDUpdatesStoreAndFiresWithdraw(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("UpdateNOC StatusCode = %d (%s), want OK", nr.StatusCode, nr.DebugText)
 	}
@@ -356,7 +356,7 @@ func TestRemoveFabric_WithdrawsTheRemovedFabricOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RemoveFabric: %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("RemoveFabric StatusCode = %d, want OK", nr.StatusCode)
 	}
@@ -426,7 +426,7 @@ func TestUpdateNOC_RevertedOnFailSafeExpiry(t *testing.T) {
 		t.Helper()
 		nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, nodeID)
 		resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
-		if err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+		if err != nil || nocAnswer(resp).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 			t.Fatalf("UpdateNOC: %v %+v", err, resp)
 		}
 	}
@@ -439,7 +439,7 @@ func TestUpdateNOC_RevertedOnFailSafeExpiry(t *testing.T) {
 		t.Fatalf("SetVIDVerificationStatement: %v", err)
 	}
 	oc.OnFailSafeExpiry(ctx, fabricIndex)
-	if v, _ := oc.MatterRead(fabCtx, 0x0001); v.([]core.FabricDescriptorStruct)[0].VidVerificationStatement != nil {
+	if v, _ := oc.MatterRead(fabCtx, 0x0001); v.([]opcredsdef.FabricDescriptorStruct)[0].VidVerificationStatement != nil {
 		t.Error("a statement set under the expired update survived it")
 	}
 	if changes != 1 {

@@ -273,7 +273,7 @@ func TestOpcreds_CSRRequest_SetsPendingKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC after CSR: %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	// Should not be MissingCsr since we issued a CSR.
 	if nr.StatusCode == opcredsdef.NodeOperationalCertStatusMissingCsr {
 		t.Fatalf("StatusCode = MissingCsr after CSRRequest was issued")
@@ -303,7 +303,7 @@ func TestOpcreds_AddNOC_WithoutCSR(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC without CSR: %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusMissingCsr {
 		t.Fatalf("StatusCode = %d, want NodeOperationalCertStatusMissingCsr (%d)", nr.StatusCode, opcredsdef.NodeOperationalCertStatusMissingCsr)
 	}
@@ -324,7 +324,7 @@ func TestOpcreds_AddNOC_WithoutTrustedRoot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC without trusted root: %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
 		t.Fatalf("StatusCode = %d, want NodeOperationalCertStatusInvalidNoc (%d)", nr.StatusCode, opcredsdef.NodeOperationalCertStatusInvalidNoc)
 	}
@@ -376,8 +376,8 @@ func TestOpcreds_AddNOC_CSRSessionBindsEvenWhenAddNOCNamesNoSession(t *testing.T
 		if err != nil {
 			t.Fatalf("%s: AddNOC: %v", tc.name, err)
 		}
-		if got := resp.(core.NOCResponse).StatusCode == opcredsdef.NodeOperationalCertStatusMissingCsr; got != tc.want {
-			t.Errorf("%s: MissingCsr = %v, want %v (status %d)", tc.name, got, tc.want, resp.(core.NOCResponse).StatusCode)
+		if got := nocAnswer(resp).StatusCode == opcredsdef.NodeOperationalCertStatusMissingCsr; got != tc.want {
+			t.Errorf("%s: MissingCsr = %v, want %v (status %d)", tc.name, got, tc.want, nocAnswer(resp).StatusCode)
 		}
 	}
 }
@@ -427,8 +427,8 @@ func TestOpcreds_CSRBindsToTheSessionIdentity(t *testing.T) {
 				if err != nil {
 					t.Fatalf("%s: AddNOC: %v", tc.name, err)
 				}
-				if got := resp.(core.NOCResponse).StatusCode == opcredsdef.NodeOperationalCertStatusMissingCsr; got != tc.want {
-					t.Errorf("%s: MissingCsr = %v, want %v (status %d)", tc.name, got, tc.want, resp.(core.NOCResponse).StatusCode)
+				if got := nocAnswer(resp).StatusCode == opcredsdef.NodeOperationalCertStatusMissingCsr; got != tc.want {
+					t.Errorf("%s: MissingCsr = %v, want %v (status %d)", tc.name, got, tc.want, nocAnswer(resp).StatusCode)
 				}
 			}
 		})
@@ -472,7 +472,7 @@ func TestOpcreds_UpdateNOCConsumesTheCSRFromAnySessionOfTheFabric(t *testing.T) 
 			t.Parallel()
 			oc, fabCtx, _ := setup(t)
 			resp, err := oc.MatterInvoke(on(fabCtx), 0x07, opcredsdef.UpdateNocRequest{NocValue: []byte{0x15, 0x18}})
-			if nr, ok := resp.(core.NOCResponse); err == nil && ok && nr.StatusCode == opcredsdef.NodeOperationalCertStatusMissingCsr {
+			if nr, ok := nocAnswerOf(resp); err == nil && ok && nr.StatusCode == opcredsdef.NodeOperationalCertStatusMissingCsr {
 				t.Errorf("UpdateNOC from another session of the fabric refused as MissingCsr (%s)", nr.DebugText)
 			}
 		})
@@ -515,11 +515,11 @@ func TestWithInvokeSessionTakesPointersOnly(t *testing.T) {
 	}
 	add := opcredsdef.AddNocRequest{IpkValue: make([]byte, 16), AdminVendorId: 0xFFF1}
 	resp, err := oc.MatterInvoke(core.WithInvokeSession(core.WithInvokeSessionID(overPASE(context.Background()), 8), []byte{2}), 0x06, add)
-	if err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusMissingCsr {
+	if err != nil || nocAnswer(resp).StatusCode != opcredsdef.NodeOperationalCertStatusMissingCsr {
 		t.Errorf("AddNOC from another id: %v, %v; want MissingCsr", resp, err)
 	}
 	resp, err = oc.MatterInvoke(core.WithInvokeSessionID(overPASE(context.Background()), 9), 0x06, add)
-	if err != nil || resp.(core.NOCResponse).StatusCode == opcredsdef.NodeOperationalCertStatusMissingCsr {
+	if err != nil || nocAnswer(resp).StatusCode == opcredsdef.NodeOperationalCertStatusMissingCsr {
 		t.Errorf("AddNOC from the CSR's id: %v, %v; want past the session check", resp, err)
 	}
 }
@@ -542,7 +542,7 @@ func TestOpcreds_RemoveFabric_NotExisting(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RemoveFabric non-existing: %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidFabricIndex {
 		t.Fatalf("StatusCode = %d, want NodeOperationalCertStatusInvalidFabricIndex (%d)", nr.StatusCode, opcredsdef.NodeOperationalCertStatusInvalidFabricIndex)
 	}
@@ -605,7 +605,7 @@ func TestOpcreds_AddNOC_NeedsRootThenCSR(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC (no root): %v", err)
 	}
-	if got := resp.(core.NOCResponse).StatusCode; got != opcredsdef.NodeOperationalCertStatusInvalidNoc {
+	if got := nocAnswer(resp).StatusCode; got != opcredsdef.NodeOperationalCertStatusInvalidNoc {
 		t.Fatalf("StatusCode = %d, want NodeOperationalCertStatusInvalidNoc (%d)", got, opcredsdef.NodeOperationalCertStatusInvalidNoc)
 	}
 
@@ -622,7 +622,7 @@ func TestOpcreds_AddNOC_NeedsRootThenCSR(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC (pre-CSR): %v", err)
 	}
-	if got := resp.(core.NOCResponse).StatusCode; got != opcredsdef.NodeOperationalCertStatusMissingCsr {
+	if got := nocAnswer(resp).StatusCode; got != opcredsdef.NodeOperationalCertStatusMissingCsr {
 		t.Fatalf("StatusCode = %d, want NodeOperationalCertStatusMissingCsr (%d)", got, opcredsdef.NodeOperationalCertStatusMissingCsr)
 	}
 }
@@ -695,7 +695,7 @@ func TestAddNOC_InstallsIPKInGroupKeyManagement(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC StatusCode = %d (%s), want OK", nr.StatusCode, nr.DebugText)
 	}
@@ -757,7 +757,7 @@ func TestAddNOC_RejectsMismatchedCSRSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC (mismatched session): %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusMissingCsr {
 		t.Errorf("AddNOC mismatched session: StatusCode = %d, want NodeOperationalCertStatusMissingCsr (%d)",
 			nr.StatusCode, opcredsdef.NodeOperationalCertStatusMissingCsr)
@@ -775,7 +775,7 @@ func TestAddNOC_RejectsMismatchedCSRSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC (same session): %v", err)
 	}
-	nr2 := resp2.(core.NOCResponse)
+	nr2 := nocAnswer(resp2)
 	// The session-mismatch guard must NOT fire for the same session.
 	if nr2.StatusCode == opcredsdef.NodeOperationalCertStatusMissingCsr {
 		t.Errorf("AddNOC same session: got MissingCsr — session binding incorrectly rejected matching session")
@@ -817,7 +817,7 @@ func TestRemoveFabric_FiresCleanupCallbacks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RemoveFabric: %v", err)
 	}
-	rmNR := rmResp.(core.NOCResponse)
+	rmNR := nocAnswer(rmResp)
 	if rmNR.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("RemoveFabric StatusCode = %d, want OK", rmNR.StatusCode)
 	}
@@ -1042,7 +1042,7 @@ func TestUpdateNOC_FiresOnFabricUpdatedHook(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("UpdateNOC StatusCode = %d (%s), want OK", nr.StatusCode, nr.DebugText)
 	}
@@ -1259,69 +1259,6 @@ func TestOpcreds_VidVerificationCommandsInAcceptedList(t *testing.T) {
 	foundGen := slices.Contains(oc.MatterDescribe().GeneratedCommands, 0x0E)
 	if !foundGen {
 		t.Error("description GeneratedCommands missing SignVidVerificationResponse (0x0E)")
-	}
-}
-
-// TestNOCStruct_VvscFieldPresent verifies that the NOCStruct type carries the
-// Vvsc field and that its zero value is nil (not set).
-func TestNOCStruct_VvscFieldPresent(t *testing.T) {
-	t.Parallel()
-	n := core.NOCStruct{
-		NOC:         []byte{0x01},
-		ICAC:        []byte{0x02},
-		FabricIndex: 1,
-	}
-	if n.Vvsc != nil {
-		t.Errorf("NOCStruct.Vvsc default = %v, want nil", n.Vvsc)
-	}
-
-	n2 := core.NOCStruct{
-		NOC:         []byte{0x01},
-		ICAC:        []byte{0x02},
-		Vvsc:        []byte{0xAA, 0xBB},
-		FabricIndex: 1,
-	}
-	if len(n2.Vvsc) != 2 {
-		t.Errorf("NOCStruct.Vvsc len=%d, want 2", len(n2.Vvsc))
-	}
-}
-
-// TestFabricDescriptorStruct_VidVerificationStatementField verifies that
-// FabricDescriptorStruct carries the VidVerificationStatement field (optional,
-// field 0x06) and that its zero value is nil.
-func TestFabricDescriptorStruct_VidVerificationStatementField(t *testing.T) {
-	t.Parallel()
-
-	// Zero value: VidVerificationStatement must default to nil.
-	f := core.FabricDescriptorStruct{
-		RootPublicKey: []byte{0x04},
-		VendorID:      0x1234,
-		FabricID:      1,
-		NodeID:        2,
-		Label:         "test",
-		FabricIndex:   1,
-	}
-	if f.VidVerificationStatement != nil {
-		t.Errorf("FabricDescriptorStruct.VidVerificationStatement default = %v, want nil", f.VidVerificationStatement)
-	}
-
-	// Non-nil case: field populated correctly.
-	stmt := make([]byte, 85)
-	stmt[0] = 0xAB
-	f2 := core.FabricDescriptorStruct{
-		RootPublicKey:            []byte{0x04},
-		VendorID:                 0x1234,
-		FabricID:                 1,
-		NodeID:                   2,
-		Label:                    "test",
-		VidVerificationStatement: stmt,
-		FabricIndex:              1,
-	}
-	if len(f2.VidVerificationStatement) != 85 {
-		t.Errorf("VidVerificationStatement len=%d, want 85", len(f2.VidVerificationStatement))
-	}
-	if f2.VidVerificationStatement[0] != 0xAB {
-		t.Errorf("VidVerificationStatement[0]=%02X, want 0xAB", f2.VidVerificationStatement[0])
 	}
 }
 
@@ -1561,7 +1498,7 @@ func TestAddNOC_ReportsTheAdminEntryToAccessControl(t *testing.T) {
 		CaseAdminSubject: 112233,
 		AdminVendorId:    0xFFF1,
 	})
-	if err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+	if err != nil || nocAnswer(resp).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC: %v %+v", err, resp)
 	}
 	emitter.mu.Lock()

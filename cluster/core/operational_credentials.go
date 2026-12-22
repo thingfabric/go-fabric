@@ -1272,28 +1272,6 @@ func (o *OperationalCredentials) MatterDataVersion() datatype.DataVersion {
 	return o.dataVersion.Current()
 }
 
-// FabricDescriptorStruct mirrors Matter §11.18.4.5.
-type FabricDescriptorStruct struct {
-	RootPublicKey            []byte
-	VendorID                 datatype.VendorID
-	FabricID                 datatype.FabricID
-	NodeID                   datatype.NodeID
-	Label                    string
-	VidVerificationStatement []byte // optional (field 0x06, max 85 bytes); nil when not set
-	FabricIndex              datatype.FabricIndex
-}
-
-// NOCStruct mirrors Matter §11.18.4.4.
-// Vvsc (Tag 3) is the VID Verification Signed Credential blob; nil when no
-// VID-Verification Statement has been installed for this fabric via
-// SetVidVerificationStatement.
-type NOCStruct struct {
-	NOC         []byte
-	ICAC        []byte
-	Vvsc        []byte // optional; nil when not set
-	FabricIndex datatype.FabricIndex
-}
-
 // readPlain is MatterRead's read with no fabric filter: ctx is the
 // request's (or the caller's), and carries the store I/O only.
 func (o *OperationalCredentials) readPlain(ctx context.Context, attrID datatype.AttributeID) (any, bool) { //nolint:funlen // wire/dispatch table over many attribute/opcode cases
@@ -1303,7 +1281,7 @@ func (o *OperationalCredentials) readPlain(ctx context.Context, attrID datatype.
 		if err != nil {
 			return nil, false
 		}
-		out := make([]NOCStruct, 0, len(fabrics))
+		out := make([]opcredsdef.NOCStruct, 0, len(fabrics))
 		for i := range fabrics {
 			f := &fabrics[i]
 			id, err := o.store.GetIdentity(ctx, f.FabricIndex)
@@ -1328,12 +1306,7 @@ func (o *OperationalCredentials) readPlain(ctx context.Context, attrID datatype.
 				// carries every fabric.
 				return nil, false
 			}
-			out = append(out, NOCStruct{
-				NOC:         id.NOC,
-				ICAC:        id.ICAC,
-				Vvsc:        f.VVSC,
-				FabricIndex: f.FabricIndex,
-			})
+			out = append(out, nocEntry(f, id))
 		}
 		return out, true
 	case opcredsAttrFabrics:
@@ -1341,19 +1314,10 @@ func (o *OperationalCredentials) readPlain(ctx context.Context, attrID datatype.
 		if err != nil {
 			return nil, false
 		}
-		out := make([]FabricDescriptorStruct, 0, len(fabrics))
+		out := make([]opcredsdef.FabricDescriptorStruct, 0, len(fabrics))
 		for i := range fabrics {
 			f := &fabrics[i]
-			out = append(out, FabricDescriptorStruct{
-				RootPublicKey: f.RootPublicKey,
-				VendorID:      f.VendorID,
-				FabricID:      f.FabricID,
-				NodeID:        f.NodeID,
-				Label:         f.Label,
-				FabricIndex:   f.FabricIndex,
-
-				VidVerificationStatement: f.VIDVerificationStatement,
-			})
+			out = append(out, fabricEntry(f))
 		}
 		return out, true
 	case opcredsAttrSupportedFabrics:
@@ -1467,9 +1431,9 @@ func (o *OperationalCredentials) readScoped(ctx context.Context, attrID datatype
 	if fabricIndex == 0 && filtered {
 		switch attrID {
 		case opcredsAttrFabrics:
-			return []FabricDescriptorStruct{}, true
+			return []opcredsdef.FabricDescriptorStruct{}, true
 		case opcredsAttrNOCs:
-			return []NOCStruct{}, true
+			return []opcredsdef.NOCStruct{}, true
 		}
 	}
 	// An unfiltered read, and every attribute that is not fabric-scoped,
@@ -1484,22 +1448,13 @@ func (o *OperationalCredentials) readScoped(ctx context.Context, attrID datatype
 		if err != nil {
 			return nil, false
 		}
-		out := make([]FabricDescriptorStruct, 0, 1)
+		out := make([]opcredsdef.FabricDescriptorStruct, 0, 1)
 		for i := range fabrics {
 			f := &fabrics[i]
 			if f.FabricIndex != fabricIndex {
 				continue // filter to requesting fabric per Matter §11.18.5.2
 			}
-			out = append(out, FabricDescriptorStruct{
-				RootPublicKey: f.RootPublicKey,
-				VendorID:      f.VendorID,
-				FabricID:      f.FabricID,
-				NodeID:        f.NodeID,
-				Label:         f.Label,
-				FabricIndex:   f.FabricIndex,
-
-				VidVerificationStatement: f.VIDVerificationStatement,
-			})
+			out = append(out, fabricEntry(f))
 		}
 		return out, true
 	case opcredsAttrNOCs:
@@ -1507,7 +1462,7 @@ func (o *OperationalCredentials) readScoped(ctx context.Context, attrID datatype
 		if err != nil {
 			return nil, false
 		}
-		out := make([]NOCStruct, 0, 1)
+		out := make([]opcredsdef.NOCStruct, 0, 1)
 		for i := range fabrics {
 			f := &fabrics[i]
 			if f.FabricIndex != fabricIndex {
@@ -1524,12 +1479,7 @@ func (o *OperationalCredentials) readScoped(ctx context.Context, attrID datatype
 			if err != nil {
 				return nil, false
 			}
-			out = append(out, NOCStruct{
-				NOC:         id.NOC,
-				ICAC:        id.ICAC,
-				Vvsc:        f.VVSC,
-				FabricIndex: f.FabricIndex,
-			})
+			out = append(out, nocEntry(f, id))
 		}
 		return out, true
 	default:
@@ -1574,11 +1524,6 @@ type certificateChainRequest struct {
 	CertificateType opcredsdef.CertificateChainTypeEnum
 }
 
-// CertificateChainResponse (Matter §11.18.6.4).
-type CertificateChainResponse struct {
-	Certificate []byte
-}
-
 // csrRequest is the server's reading of CSRRequest (Matter §11.18.6.5).
 type csrRequest struct {
 	CSRNonce       []byte // 32 bytes
@@ -1598,13 +1543,6 @@ type addNOCRequest struct {
 type updateNOCRequest struct {
 	NOCValue  []byte
 	ICACValue []byte
-}
-
-// NOCResponse (Matter §11.18.6.10).
-type NOCResponse struct {
-	StatusCode  opcredsdef.NodeOperationalCertStatusEnum
-	FabricIndex datatype.FabricIndex
-	DebugText   string
 }
 
 // updateFabricLabelRequest is the server's reading of UpdateFabricLabel (Matter §11.18.6.11).
@@ -1642,13 +1580,6 @@ type setVidVerificationStatementRequest struct {
 type signVidVerificationRequest struct {
 	FabricIndex     datatype.FabricIndex
 	ClientChallenge []byte // 32 bytes
-}
-
-// SignVidVerificationResponse (Matter §11.18.6.16, command 0x0E).
-type SignVidVerificationResponse struct {
-	FabricIndex          datatype.FabricIndex
-	FabricBindingVersion uint8
-	Signature            []byte
 }
 
 // MatterInvoke implements [contract.ClusterServer].
@@ -1907,9 +1838,9 @@ func (o *OperationalCredentials) handleCertificateChainRequest(ctx context.Conte
 	o.mu.RUnlock()
 	switch req.CertificateType {
 	case opcredsdef.CertificateChainTypeDacCertificate:
-		return CertificateChainResponse{Certificate: dac}, nil
+		return opcredsdef.CertificateChainResponse{Certificate: dac}, nil
 	case opcredsdef.CertificateChainTypePaiCertificate:
-		return CertificateChainResponse{Certificate: pai}, nil
+		return opcredsdef.CertificateChainResponse{Certificate: pai}, nil
 	default:
 		return nil, fmt.Errorf("%w: CertificateType=%d", errOpcredsInvalidArg, req.CertificateType)
 	}
@@ -2262,7 +2193,7 @@ type addNOCValidated struct {
 // trusted root and CSR, the fabric table's capacity and the
 // CaseAdminSubject, then the certificates ([OperationalCredentials.verifyAddNOCCert]).
 // A rejection answered in band is the NOCResponse; nothing is written.
-func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCRequest) (addNOCValidated, *NOCResponse, error) {
+func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCRequest) (addNOCValidated, *opcredsdef.NocResponse, error) {
 	// Mirrors matter.js effbe2151 packages/node/src/behaviors/
 	// operational-credentials/OperationalCredentialsServer.ts:234-261 and
 	// FailsafeContext.ts:240-244 / Fabric.ts:623-633. Guard order: trust
@@ -2380,7 +2311,7 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 // verifyAddNOCCert is AddNOC's judgement of the certificates: the NOC, its
 // key against the fail-safe's, its chain against the trusted root, and
 // whether its fabric is installed already.
-func verifyAddNOCCert(req addNOCRequest, pendingKey, root, rootDER []byte, existing []store.FabricRecord) (addNOCValidated, *NOCResponse, error) {
+func verifyAddNOCCert(req addNOCRequest, pendingKey, root, rootDER []byte, existing []store.FabricRecord) (addNOCValidated, *opcredsdef.NocResponse, error) {
 	// The NOC is decoded, its CASE Authenticated Tags judged, and its
 	// public key compared with the fail-safe's key pair before the chain
 	// is verified: a NOC for another key is InvalidPublicKey whatever its
@@ -2440,7 +2371,7 @@ type addNOCStaged struct {
 // stageAddNOC writes the fabric uncommitted: the pending row, the identity,
 // the IPK key set, the default ACL entry and the activated key. A failing
 // step rolls the row back and answers the NOCResponse.
-func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequest, v addNOCValidated) (addNOCStaged, *NOCResponse) {
+func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequest, v addNOCValidated) (addNOCStaged, *opcredsdef.NocResponse) {
 	noc, root, rootDER := v.noc, v.root, v.rootDER
 	rec := store.FabricRecord{
 		FabricID:      noc.Subject.MatterFabricID,
@@ -2645,7 +2576,7 @@ func (o *OperationalCredentials) storedKey() []byte {
 // at 043d5633): InvalidPublicKey for a key that is not the pending one,
 // MissingCsr for an incorrect state, InvalidFabricIndex for a fabric
 // without a fitting key, InvalidNOC for any other.
-func (o *OperationalCredentials) activateKey(ctx context.Context, fabricIndex datatype.FabricIndex, nocPublicKey []byte) (refused *NOCResponse) {
+func (o *OperationalCredentials) activateKey(ctx context.Context, fabricIndex datatype.FabricIndex, nocPublicKey []byte) (refused *opcredsdef.NocResponse) {
 	err := o.keystore.Activate(ctx, fabricIndex, nocPublicKey)
 	switch {
 	case err == nil:
@@ -2718,7 +2649,7 @@ func nocVerifier(rcac, rootPublicKey []byte) (*mattercert.Verifier, error) {
 //     InvalidNodeOpId, every other failure InvalidNOC.
 //   - UpdateNOC SHALL NOT move the fabric to a different FabricID
 //     (Matter §11.18.6.9; Fabric.ts:581-585, CertificateError → InvalidNOC).
-func (o *OperationalCredentials) validateUpdateNOCCert(ctx context.Context, fab store.FabricRecord, pendingKey, nocValue, icacValue []byte) (*mattercert.Certificate, *NOCResponse) {
+func (o *OperationalCredentials) validateUpdateNOCCert(ctx context.Context, fab store.FabricRecord, pendingKey, nocValue, icacValue []byte) (*mattercert.Certificate, *opcredsdef.NocResponse) {
 	noc, derr := mattercert.Decode(nocValue)
 	if derr != nil {
 		return nil, refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNoc, derr.Error())
@@ -3348,7 +3279,7 @@ func (o *OperationalCredentials) rollbackFailedNOC(ctx context.Context, fabricIn
 // CertificateError → InvalidNoc branch at :185-194), applied to addNoc
 // (:272-274) and updateNoc (:380-387) alike; the error is thrown by
 // packages/protocol/src/certificate/kinds/Noc.ts:86-88.
-func nocVerificationFailure(err error) *NOCResponse {
+func nocVerificationFailure(err error) *opcredsdef.NocResponse {
 	if errors.Is(err, mattercert.ErrNonOperationalNodeID) {
 		return refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNodeOpId, "NOC node id is not an operational node id: "+err.Error())
 	}

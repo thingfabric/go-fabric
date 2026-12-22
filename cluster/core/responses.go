@@ -7,7 +7,6 @@ import (
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
-	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -20,52 +19,6 @@ import (
 // every response through the one interface case (#121) and no
 // per-type switch outside this package knows a core response. The bytes
 // are the ones the bridge's switch wrote before.
-
-// EncodeTLV implements spec.Encodable: [0] Certificate.
-func (r CertificateChainResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	enc.PutOctets(tlv.ContextTag(0), r.Certificate)
-	_ = enc.EndContainer()
-}
-
-// ResponseCommand implements spec.ResponsePayload.
-func (CertificateChainResponse) ResponseCommand() (datatype.ClusterID, datatype.CommandID) {
-	return opcredsdef.ClusterID, opcredsdef.CmdCertificateChainResponse
-}
-
-// EncodeTLV implements spec.Encodable: [0] StatusCode, [1] FabricIndex
-// (optional, left out at 0), [2] DebugText (optional, left out empty).
-func (r NOCResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	enc.PutUint(tlv.ContextTag(0), uint64(r.StatusCode))
-	if r.FabricIndex != 0 {
-		enc.PutUint(tlv.ContextTag(1), uint64(r.FabricIndex))
-	}
-	if r.DebugText != "" {
-		enc.PutUTF8(tlv.ContextTag(2), r.DebugText)
-	}
-	_ = enc.EndContainer()
-}
-
-// ResponseCommand implements spec.ResponsePayload.
-func (NOCResponse) ResponseCommand() (datatype.ClusterID, datatype.CommandID) {
-	return opcredsdef.ClusterID, opcredsdef.CmdNocResponse
-}
-
-// EncodeTLV implements spec.Encodable: [0] FabricIndex,
-// [1] FabricBindingVersion, [2] Signature.
-func (r SignVidVerificationResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	enc.PutUint(tlv.ContextTag(0), uint64(r.FabricIndex))
-	enc.PutUint(tlv.ContextTag(1), uint64(r.FabricBindingVersion))
-	enc.PutOctets(tlv.ContextTag(2), r.Signature)
-	_ = enc.EndContainer()
-}
-
-// ResponseCommand implements spec.ResponsePayload.
-func (SignVidVerificationResponse) ResponseCommand() (datatype.ClusterID, datatype.CommandID) {
-	return opcredsdef.ClusterID, opcredsdef.CmdSignVidVerificationResponse
-}
 
 // EncodeTLV implements spec.Encodable: [0] GroupKeySetStruct GroupKeySet.
 func (r KeySetReadResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {

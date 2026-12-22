@@ -127,7 +127,7 @@ func pendingCSRAfter(t *testing.T, root *node.RootClusters, expire bool) opcreds
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
 	}
-	resp, ok := raw.(mattercore.NOCResponse)
+	resp, ok := raw.(opcredsdef.NocResponse)
 	if !ok {
 		t.Fatalf("AddNOC returned %T, want NOCResponse", raw)
 	}

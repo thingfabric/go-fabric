@@ -183,6 +183,28 @@
     },
     {
       "case": "default",
+      "type": "[]thingfabric.dev/go-fabric/cluster/spec/operationalcredentials.FabricDescriptorStruct",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x003E/0x0001"
+      ]
+    },
+    {
+      "case": "default",
+      "type": "[]thingfabric.dev/go-fabric/cluster/spec/operationalcredentials.NOCStruct",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x003E/0x0000"
+      ]
+    },
+    {
+      "case": "default",
       "type": "[]thingfabric.dev/go-fabric/cluster/spec/operationalstate.OperationalStateStruct",
       "attributes": 2,
       "wire": {
@@ -1036,17 +1058,6 @@
       }
     },
     {
-      "case": "residualValue: []mattercore.FabricDescriptorStruct",
-      "type": "[]thingfabric.dev/go-fabric/cluster/core.FabricDescriptorStruct",
-      "attributes": 1,
-      "wire": {
-        "unencodable": 1
-      },
-      "paths": [
-        "0x003E/0x0001"
-      ]
-    },
-    {
       "case": "residualValue: []mattercore.GroupInfoMapStruct",
       "type": "[]thingfabric.dev/go-fabric/cluster/core.GroupInfoMapStruct",
       "attributes": 1,
@@ -1066,17 +1077,6 @@
       },
       "paths": [
         "0x0065/0x0000"
-      ]
-    },
-    {
-      "case": "residualValue: []mattercore.NOCStruct",
-      "type": "[]thingfabric.dev/go-fabric/cluster/core.NOCStruct",
-      "attributes": 1,
-      "wire": {
-        "unencodable": 1
-      },
-      "paths": [
-        "0x003E/0x0000"
       ]
     },
     {
@@ -1128,6 +1128,8 @@
     "defaultAttributeValueWriter: rawListValue",
     "defaultAttributeValueWriter: rawListMember",
     "defaultAttributeValueWriter: rawEncodedValue",
+    "residualValue: []mattercore.FabricDescriptorStruct",
+    "residualValue: []mattercore.NOCStruct",
     "residualValue: matterlock.LockOperationEvent",
     "residualValue: mattercore.AccessControlEntryChangedEvent",
     "residualValue: mattercore.AuxiliaryAccessUpdatedEvent",
