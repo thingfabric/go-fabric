@@ -735,7 +735,8 @@ func (w *CommissioningWindow) openOwnWindow(ctx context.Context, timeout time.Du
 		return ErrAdministratorWindowOpen
 	}
 	if w.closeTimer != nil {
-		// A window the node restarts is replaced without closing it.
+		// A restart: the old timer must not close the new window, and no
+		// close is reported.
 		w.closeTimer.Stop()
 	}
 	w.open = true

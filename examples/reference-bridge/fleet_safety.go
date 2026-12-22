@@ -165,7 +165,7 @@ func (a *demoSmokeAlarm) update(ctx context.Context, change func(*smokedef.State
 // DoorLock server serves users with PIN, RFID, finger and face credentials,
 // the three schedule kinds, PINs over the air and Unbolting, with the limits
 // matter.js's CHIP test lock states
-// (support/chip-testing/src/AllClustersTestInstance.ts:704-724 at 862ad75f),
+// (support/chip-testing/src/AllClustersTestInstance.ts:733-768 at effbe2151),
 // and keeps its users, credentials and schedules in the node's store under
 // the lock's StableKey. It emits LockOperation after every successful remote
 // command and LockOperationError for a refused one; the device reports a jam
