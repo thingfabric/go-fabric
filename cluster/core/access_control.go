@@ -1666,8 +1666,11 @@ func validateAccessControlExtensionData(data []byte) error {
 
 // aclAdminFromContext names the actor of an ACL or Extension change for the
 // change events: a CASE session's subject node id, or passcode id 0 for a
-// PASE session (or a change without a session). Mirrors matter.js
-// AccessControlServer.ts #adminDataFromSession.
+// PASE session (or a change without a session). The PASE half mirrors
+// matter.js AccessControlServer.ts #adminDataFromSession; for a CASE session
+// matter.js names the fabric's root node, whoever sent the request, where
+// this module and connectedhomeip name the node that did
+// (BD-Matter-AuxiliaryAccessAdminNode).
 func aclAdminFromContext(ctx context.Context) (adminNode *datatype.NodeID, adminPasscodeID *uint16) {
 	node := contract.SubjectOf(ctx).NodeID
 	if contract.SubjectOf(ctx).IsPASE() || node == 0 {
@@ -1751,9 +1754,13 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry contract.ACLEntry) {
 // AddNOC has not committed (store.FabricPendingAdd): its ACL is AddNOC's
 // until the commit; both answer (false, nil). A store that cannot list
 // fabrics answers an error and stores nothing (fail closed). An entry
-// without a valid fabric index, with an auth mode other than PASE, CASE
-// or Group, or with a privilege outside View (1) to Administer (5) is
-// refused before the lock, and nothing is stored. Equal is equal as a written
+// without a valid fabric index, or one a write of Acl refuses by itself
+// (privilege, auth mode — PASE included —, subjects, targets and their
+// number), is refused before the lock, and nothing is stored: a
+// controller could not write back a list holding it. Only the number of
+// entries per fabric is not held against the local actor, whose entry may
+// be the one past the limit. matter.js checks none of this for a local
+// write (BD-Matter-ACL-EnsureEntryValidates). Equal is equal as a written
 // list compares entries (privilege, auth mode, subjects, targets; position
 // and id ignored).
 //
@@ -1771,15 +1778,11 @@ func (a *AccessControl) EnsureEntry(ctx context.Context, entry contract.ACLEntry
 	if !fabric.IsValid() {
 		return false, fmt.Errorf("core: AccessControl.EnsureEntry: fabric index %d is not valid", fabric)
 	}
-	switch entry.AuthMode {
-	case datatype.AuthModePASE, datatype.AuthModeCASE, datatype.AuthModeGroup:
-	default:
-		return false, fmt.Errorf("core: AccessControl.EnsureEntry: auth mode %v names no access control entry", entry.AuthMode)
+	stored := storeACLEntry(entry)
+	if err := a.validateACLEntry(0, stored); err != nil {
+		return false, fmt.Errorf("core: AccessControl.EnsureEntry: %w", err)
 	}
-	if !entry.Privilege.IsValid() {
-		return false, fmt.Errorf("core: AccessControl.EnsureEntry: privilege %d is not a Matter privilege", entry.Privilege)
-	}
-	added, err = a.ensureEntryLocked(ctx, storeACLEntry(entry))
+	added, err = a.ensureEntryLocked(ctx, stored)
 	if added {
 		a.dataVersion.Bump()
 	}

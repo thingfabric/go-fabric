@@ -343,9 +343,9 @@ func unionKeys(a, b map[datatype.FabricIndex][]store.ACLEntry) map[datatype.Fabr
 
 // adminNodeIDOf names the node behind a change: the CASE subject of the
 // request, none for PASE or a change without a request. matter.js reports
-// the accessing fabric's root node id (`#adminDataFromSession`); the
-// subject of the CASE session is the node that acted, which this module
-// can name without persisting the fabric's CaseAdminSubject.
+// the accessing fabric's root node id (`#adminDataFromSession`), whoever
+// sent the request; the subject of the CASE session is the node that acted
+// (BD-Matter-AuxiliaryAccessAdminNode).
 func adminNodeIDOf(ctx context.Context) *datatype.NodeID {
 	if contract.SubjectOf(ctx).IsPASE() {
 		return nil
