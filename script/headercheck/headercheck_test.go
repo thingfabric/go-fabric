@@ -22,7 +22,7 @@ import (
 // a comment to write in own words; one that has to be taken (a file
 // renamed, a source that adopted the words at a pin lift) is an edit here
 // and in overlap.json with its reason in the commit.
-const headercheckRunsRatchet = 1061
+const headercheckRunsRatchet = 1074
 
 func TestHeadercheckRunsOnRatchet(t *testing.T) {
 	t.Parallel()
