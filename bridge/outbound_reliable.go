@@ -1170,6 +1170,24 @@ type outboundTickResult struct {
 	LastInterval time.Duration
 }
 
+// nextDue is when [outboundReliableTracker.Tick] has an entry to send again
+// or to drop; false without one. What it only forgets (abandoned) waits for
+// the next entry.
+func (t *outboundReliableTracker) nextDue() (at time.Time, ok bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for key, p := range t.pending {
+		due := p.nextSendAt
+		if end := p.trackedAt.Add(unsecuredEntryLifetime); key.sessionID == 0 && end.Before(due) {
+			due = end
+		}
+		if !ok || due.Before(at) {
+			at, ok = due, true
+		}
+	}
+	return at, ok
+}
+
 // Tick walks every entry whose nextSendAt has elapsed: re-sends via
 // `send` (typically `listener.Send`), schedules the next attempt with
 // exponential backoff, and gives up after [mrp.MaxRetransmissions].

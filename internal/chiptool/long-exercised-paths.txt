@@ -171,6 +171,7 @@ internal/outbox/
 internal/pairsignal/
 internal/portbind/
 internal/reportchunk/
+internal/restticker/
 internal/sealseam/
 internal/serialqueue/
 internal/serverlife/

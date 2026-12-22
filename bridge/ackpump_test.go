@@ -791,3 +791,36 @@ func TestUnsecuredStandaloneAckCarriesOneNodeID(t *testing.T) {
 		})
 	}
 }
+
+// TestAckPump_RestsUntilARetransmission: with one reliable message waiting
+// for its acknowledgement the pump's next tick is that message's
+// retransmission, not ackPumpInterval on; an acknowledgement owed meanwhile
+// brings it back to the grid.
+func TestAckPump_RestsUntilARetransmission(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		b, fake, tracker := startIdlePump(t)
+		sent := b.clk().Now()
+		b.outboundReliable.Track(9, 1, 9, []byte{1}, loopbackSrc(), sent)
+		requireTicker(t, fake, "a tracked message")
+		fake.Advance(ackPumpInterval)
+		synctest.Wait()
+		due, ok := b.outboundReliable.nextDue()
+		if !ok {
+			t.Fatal("nothing due with a message in flight")
+		}
+		rest := fake.Armed()[0]
+		if at := fake.Now().Add(rest); at.Before(due) || at.Sub(due) >= ackPumpInterval {
+			t.Fatalf("the next tick at %v, the retransmission due at %v", at.Sub(sent), due.Sub(sent))
+		}
+		if rest <= 2*ackPumpInterval {
+			t.Fatalf("the pump ticks on in %v", rest)
+		}
+		fake.Advance(ackPumpInterval + ackPumpInterval/5)
+		tracker.Owe(mrp.ExchangeKey{SessionID: 1, ExchangeID: 3}, 4, fake.Now())
+		b.wakeAckPump()
+		if got, want := fake.Armed()[0], ackPumpInterval-ackPumpInterval/5; got != want {
+			t.Errorf("woken: the next tick in %v, want the grid's %v", got, want)
+		}
+	})
+}

@@ -260,6 +260,22 @@ func (t *AckTracker) Pending() int {
 	return len(t.pending) + len(t.displaced)
 }
 
+// NextDue is when [AckTracker.Due] has an obligation to hand out: the zero
+// time for one due at once; false when none is owed.
+func (t *AckTracker) NextDue() (at time.Time, ok bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if len(t.displaced) > 0 {
+		return time.Time{}, true
+	}
+	for _, obl := range t.pending {
+		if !ok || obl.DueAt.Before(at) {
+			at, ok = obl.DueAt, true
+		}
+	}
+	return at, ok
+}
+
 // Due returns every obligation whose DueAt has elapsed and removes
 // them from the tracker. The caller is expected to emit a standalone
 // ACK for each (see [AckObligation] doc for the message shape). The
