@@ -75,21 +75,22 @@ const maxCRLPointsPerIssuer = 64
 
 // revocationEntry is DclCertificateService.RevocationEntry
 // (DclCertificateService.ts:2234-2237): one authority's revoked serials
-// (uppercase hex) and the DER of its Name, nil for an installed entry that
-// names no issuer.
+// (uppercase hex) and the DER of its Name: nil for an installed entry that
+// names no issuer, empty for one that states a blank name.
 type revocationEntry struct {
 	serials map[string]struct{}
 	issuer  []byte
 }
 
 // lists reports whether the entry is for the issuer and names the serial
-// (matchRevocation, DclCertificateService.ts:229-247 at effbe2151). Without a
-// name on either side the issuer is not compared.
+// (matchRevocation, DclCertificateService.ts:229-247 at effbe2151). With no name
+// stated on one side, nil, the issuer is not compared. What is stated and is no
+// Name, a blank one among them, is no other's.
 func (e *revocationEntry) lists(serial string, issuer []byte) bool {
 	if _, ok := e.serials[serial]; !ok {
 		return false
 	}
-	return len(issuer) == 0 || len(e.issuer) == 0 || sameName(e.issuer, issuer)
+	return issuer == nil || e.issuer == nil || sameName(e.issuer, issuer)
 }
 
 func anyLists(entries []revocationEntry, serial string, issuer []byte) bool {
@@ -229,7 +230,7 @@ func (c *revocationCache) close() {
 // (DclCertificateService.ts:709-748): the CRLs the ledger names for the
 // authority akid, fetched and validated on first use and cached for an hour,
 // list serial (the DER INTEGER content) under the issuer whose Name has the DER
-// issuer, or under any with an empty one. An offline store, or a lookup that failed, reports not
+// issuer, or under any with a nil one. An offline store, or a lookup that failed, reports not
 // revoked; a lookup that was incomplete is not kept. A ctx that has ended is
 // an error, never "not revoked" (E7): the lookup, shared by every caller
 // asking for akid meanwhile, runs bounded by revocationLookupTimeout but
@@ -765,7 +766,7 @@ type InstalledRevocation struct {
 	// Serials are the revoked serials as canonical uppercase hex, sorted.
 	Serials []string
 	// IssuerDN is uppercase hex of the issuer Name DER; "" when the entry
-	// named none.
+	// states none, or a blank one.
 	IssuerDN string
 }
 
@@ -807,14 +808,14 @@ func statedHex(value, field string, index int) (string, error) {
 
 // statedIssuerName is statedIssuerName and issuerDnOf
 // (DclCertificateService.ts:105-135): the Name DER an entry states as base64,
-// nil when it states none.
+// nil when it states none, empty when it states only whitespace.
 func statedIssuerName(value string, index int) ([]byte, error) {
+	if value == "" {
+		return nil, nil
+	}
 	name, err := forgivingBase64(value)
 	if err != nil {
 		return nil, revocationSetErrorf("Revocation set, entry %d: issuer_name is no base64: %v", index, err)
-	}
-	if len(name) == 0 {
-		return nil, nil
 	}
 	return name, nil
 }
@@ -873,7 +874,9 @@ func (s *CertificateStore) InstallRevocations(entries []RevocationSetEntry) erro
 	c.mu.Lock()
 	for _, r := range reads {
 		installed := c.installed[r.akid]
-		k := slices.IndexFunc(installed, func(e revocationEntry) bool { return bytes.Equal(e.issuer, r.issuer) })
+		k := slices.IndexFunc(installed, func(e revocationEntry) bool {
+			return bytes.Equal(e.issuer, r.issuer) && (e.issuer == nil) == (r.issuer == nil)
+		})
 		if k < 0 {
 			installed = append(installed, revocationEntry{serials: map[string]struct{}{}, issuer: r.issuer})
 			k = len(installed) - 1

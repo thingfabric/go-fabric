@@ -58,6 +58,9 @@ func TestNewStaticStore(t *testing.T) {
 		"root 1": func() (*attestation.StaticStore, error) {
 			return attestation.NewStaticStore([]attestation.PAA{first, {DER: []byte{0x30}}}, nil, false)
 		},
+		"a CD signer has no key identifier": func() (*attestation.StaticStore, error) {
+			return attestation.NewStaticStore(nil, map[attestation.KeyID]*ecdsa.PublicKey{"": &storeKey.PublicKey}, false)
+		},
 		"CD signer 0A has no key": func() (*attestation.StaticStore, error) {
 			return attestation.NewStaticStore(nil, map[attestation.KeyID]*ecdsa.PublicKey{"\n": nil}, false)
 		},

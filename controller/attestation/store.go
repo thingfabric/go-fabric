@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"maps"
 	"time"
@@ -54,7 +55,7 @@ type PAAStore interface {
 	// IsRevoked reports whether a certificate is revoked: the one with
 	// serial, the content of its DER INTEGER, that the authority with the
 	// key identifier akid issued under the name issuer, the DER of its
-	// Name; an empty issuer asks for every name. [Validate] asks about the
+	// Name; a nil issuer asks for every name, one that is no Name for none. [Validate] asks about the
 	// DAC and the PAI (DeviceAttestationValidator.ts:477-498 at
 	// effbe2151). A lookup that ctx ended is an error, never "not
 	// revoked"; a store that checks no revocation embeds
@@ -110,6 +111,9 @@ func NewStaticStore(roots []PAA, signers map[KeyID]*ecdsa.PublicKey, acceptTest 
 		}
 	}
 	for id, key := range signers {
+		if id == "" {
+			return nil, errors.New("attestation: a CD signer has no key identifier")
+		}
 		if key == nil {
 			return nil, fmt.Errorf("attestation: CD signer %s has no key", id)
 		}

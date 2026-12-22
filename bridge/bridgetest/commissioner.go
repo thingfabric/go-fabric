@@ -350,12 +350,12 @@ func (c *Commissioner) ResolveOperational(_ context.Context, compressedFabricID 
 // The flow is controller/commissioner's, matter.js's
 // ControllerCommissioningFlow for an on-network device: PASE, ArmFailSafe,
 // the regulatory configuration (the device's LocationCapability, country
-// "XX"), device attestation against the CSA test trust store (the zero
-// policy: a finding is logged, not fatal), the CSR, AddTrustedRootCertificate,
-// AddNOC, then CASE to the operational record and CommissioningComplete
-// over it. It accepts a device whose attestation has findings, as a test
-// certificate has (attestation.AcceptUnjudged). Its own budgets bound it; ctx may bound it further. A failed
-// handshake wraps [ErrHandshake].
+// "XX"), device attestation against the CSA test trust store, the CSR,
+// AddTrustedRootCertificate, AddNOC, then CASE to the operational record and
+// CommissioningComplete over it. It accepts a device whose attestation has
+// findings, as a test certificate has (attestation.AcceptUnjudged). Its own
+// budgets bound it; ctx may bound it further. A failed handshake wraps
+// [ErrHandshake].
 func (c *Commissioner) Commission(ctx context.Context) (*Session, error) {
 	addr, err := c.commissionableAddr()
 	if err != nil {

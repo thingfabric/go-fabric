@@ -1025,10 +1025,10 @@ controller/attestation/check.go	dbe645afa266	mirrors behaviour	matter.js	package
 controller/attestation/chipvectors_test.go	5603ee4329fd	ported test	matter.js	packages/protocol/test/certificate/AttestationCertificateProfileTest.ts	passages	-
 controller/attestation/doc.go	c6370ce78749	mirrors behaviour	-	-	whole	-
 controller/attestation/nocsr.go	f0f5eba33213	parallel structure	matter.js	packages/protocol/src/certificate/NocsrValidator.ts	whole	-
-controller/attestation/policy.go	0473bd8cd715	mirrors behaviour	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	whole	-
+controller/attestation/policy.go	f646794a4e4a	mirrors behaviour	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	passages	-
 controller/attestation/pqc.go	3832611c9aac	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/CertificateSignature.ts	whole	-
 controller/attestation/profile.go	de5ab9466316	parallel structure	matter.js	packages/protocol/src/certificate/kinds/AttestationCertificates.ts	whole	-
-controller/attestation/store.go	84c390d7cbf8	mirrors behaviour	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts	whole	-
+controller/attestation/store.go	029868cccd87	mirrors behaviour	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts	passages	-
 controller/attestation/trust.go	9282f31ed0a6	mirrors behaviour	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	whole	-
 controller/attestation/trust_facts_test.go	3f1ed8805525	own	-	-	whole	-
 controller/attestation/trust_parity_matterjs_test.go	a8f5df314d6d	mirrors behaviour	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	passages	-
@@ -1214,7 +1214,7 @@ controller/dcl/github.go	293ef17505ec	parallel structure	matter.js	packages/gene
 controller/dcl/harness_node_test.go	6fc4108bf9b7	own	-	-	whole	-
 controller/dcl/helpers_test.go	4d10d2e36d2e	own	-	-	passages	-
 controller/dcl/ledger.go	59e04f2ee6d1	own	-	-	whole	-
-controller/dcl/revocation.go	a11cce519e5a	parallel structure	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	whole	-
+controller/dcl/revocation.go	c9285b737d08	parallel structure	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	whole	-
 controller/dcl/revocation_bounds_test.go	c82df576fb49	own	-	-	whole	-
 controller/dcl/snapshot/snapshot.go	b08c9c5f7340	parallel structure	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	whole	-
 controller/dcl/snapshot/snapshot_test.go	bc7a6cf62b1c	mirrors behaviour	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	whole	-
