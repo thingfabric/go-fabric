@@ -87,6 +87,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `cluster/jointfabric`: the datastore's UpdateGroup refuses a GroupCAT of 0, the Administrator CAT or the Anchor CAT, a GroupCATVersion of 0 and a CAT change that would keep a stored version of 0 (CONSTRAINT_ERROR, nothing changed), and AddGroup a GroupCAT of 0. It stored them, and the group's ACL entries went to the members with that CAT. A group whose key set is replaced now has the old one removed from every member; only the first member was told, and the others kept the key set. Affects a host that serves the Joint Fabric Datastore.
 - `secure/mattercert`: a verifier built from the root certificate (as a node's and a controller's are) refuses an ICAC whose issuer names another matter-rcac-id than the root's, as matter.js does. Such a chain still needs the root's signature, so nobody without the root's key could use it.
 - `secure/mattercert`: `DecodeDER` refuses an extension whose critical flag is not one byte, as matter.js does. A certificate whose name was built by hand without `Order` is signed with all its attributes and in the order `Encode` writes them; it did not verify.
 - `secure/sigma`: a `Responder` without an identity — built with nil and no resolver, or whose resolver answers ok with none — answers a Sigma1 with an error; it panicked. The module's own responders were not affected. A Sigma2 or Sigma3 whose encrypted member is not an octet string is refused, and a Sigma2 that does not decode ends the initiator's handshake.

@@ -279,7 +279,7 @@ func TestAddAndUpdateAdminOwnsFriendlyNameAndIcac(t *testing.T) {
 // TestAddGroupAndUpdateEndpointOwnBufferBackedFriendlyNames is :325-357.
 func TestAddGroupAndUpdateEndpointOwnBufferBackedFriendlyNames(t *testing.T) {
 	d := newStore(t, newTrackingSync())
-	mustOK(t, d.AddGroup(t.Context(), dsdef.AddGroupRequest{GroupId: 10, FriendlyName: "living-room", GroupKeySetId: spec.Nullable[uint16]{Value: 99}, GroupPermission: dsdef.DatastoreAccessControlEntryPrivilegeView}))
+	mustOK(t, d.AddGroup(t.Context(), dsdef.AddGroupRequest{GroupId: 10, FriendlyName: "living-room", GroupKeySetId: spec.Nullable[uint16]{Value: 99}, GroupCat: nullU16(), GroupCatVersion: nullU16(), GroupPermission: dsdef.DatastoreAccessControlEntryPrivilegeView}))
 	if g := d.GroupList(); len(g) != 1 || g[0].FriendlyName != "living-room" {
 		t.Fatalf("GroupList = %+v", g)
 	}

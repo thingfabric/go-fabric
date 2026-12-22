@@ -108,6 +108,7 @@ func TestGroupCommandStatuses(t *testing.T) {
 		{"remove", dsdef.CmdRemoveGroup, dsdef.RemoveGroupRequest{GroupId: 0x0a}, contract.StatusSuccess},
 		{"remove unknown", dsdef.CmdRemoveGroup, dsdef.RemoveGroupRequest{GroupId: 0x0a}, contract.StatusConstraintError},
 		{"add admin CAT", dsdef.CmdAddGroup, addGroup(0x0c, spec.Nullable[uint16]{Value: AdminCATIdentifier}), contract.StatusConstraintError},
+		{"add CAT 0", dsdef.CmdAddGroup, addGroup(0x0e, spec.Nullable[uint16]{}), contract.StatusConstraintError},
 		{"add anchor CAT", dsdef.CmdAddGroup, addGroup(0x0d, spec.Nullable[uint16]{Value: AnchorCATIdentifier}), contract.StatusConstraintError},
 	} {
 		if got := invoke(t, d, c.cmd, c.fields); got != c.want {

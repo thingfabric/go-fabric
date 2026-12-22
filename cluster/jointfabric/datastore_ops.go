@@ -358,6 +358,13 @@ func reservedCAT(cat spec.Nullable[uint16]) bool {
 	return v == AdminCATIdentifier || v == AnchorCATIdentifier
 }
 
+// assignableCAT is a CAT a command may give a group: null, or any but 0 and
+// the administrator and anchor CATs (IsAssignableGroupCat,
+// JointFabricDatastore.cpp:66-70 at 043d5633).
+func assignableCAT(cat spec.Nullable[uint16]) bool {
+	return cat.Null || (cat.Value != 0 && !reservedCAT(cat))
+}
+
 // AddGroup adds a group: a group id already held, or the administrator or
 // anchor CAT, is a ConstraintError; a GroupList at MaxGroups is refused
 // (ErrNoMemory), as the datastore's other lists are — the module's bound
@@ -378,8 +385,8 @@ func (d *Datastore) addGroupLocked(req dsdef.AddGroupRequest, checkCAT bool) err
 	if d.groupIndexLocked(req.GroupId) >= 0 { // :1364-1365, :1392-1393
 		return constraintError("group %d is already in the datastore", req.GroupId)
 	}
-	if checkCAT && reservedCAT(req.GroupCat) { // :1367-1371
-		return constraintError("group %d: the administrator and anchor CATs are reserved", req.GroupId)
+	if checkCAT && !assignableCAT(req.GroupCat) { // JointFabricDatastore.cpp:1948 at 043d5633
+		return constraintError("group %d: CAT 0x%04X is not assignable", req.GroupId, req.GroupCat.Value)
 	}
 	if len(d.t.Groups) >= MaxGroups {
 		return ErrNoMemory
@@ -412,12 +419,22 @@ func (d *Datastore) updateGroupLocked(req dsdef.UpdateGroupRequest, p *[]pushFn)
 		return constraintError("group %d is not in the datastore", req.GroupId)
 	}
 	g := &d.t.Groups[gi]
-	// Mirrors connectedhomeip src/app/server/JointFabricDatastore.cpp:1418-1423
-	// and :1491-1500 at 6170af84: UpdateGroup refuses a group whose stored
-	// CAT is the Administrator or the Anchor CAT, and takes the request's
-	// GroupCAT unchecked (AddGroup, :1367, checks the request's).
-	if reservedCAT(g.GroupCat) { // :1418-1423
+	// connectedhomeip src/app/server/JointFabricDatastore.cpp:1999-2009 and
+	// :2034 at 043d5633: neither a group of the Administrator or Anchor CAT
+	// changes, nor does one become such a group, and no change leaves a CAT
+	// with version 0 — the CAT names the subject of the group's ACL entries
+	// on every member.
+	if reservedCAT(g.GroupCat) {
 		return constraintError("group %d: the administrator and anchor CATs are reserved", req.GroupId)
+	}
+	if !assignableCAT(req.GroupCat) {
+		return constraintError("group %d: CAT 0x%04X is not assignable", req.GroupId, req.GroupCat.Value)
+	}
+	if !req.GroupCatVersion.Null && req.GroupCatVersion.Value == 0 {
+		return constraintError("group %d: CAT version 0", req.GroupId)
+	}
+	if !req.GroupCat.Null && req.GroupCatVersion.Null && !g.GroupCatVersion.Null && g.GroupCatVersion.Value == 0 && !nullEqual(g.GroupCat, req.GroupCat) {
+		return constraintError("group %d: the stored CAT version is 0", req.GroupId)
 	}
 	keySetChanged := !req.GroupKeySetId.Null && (g.GroupKeySetId.Null || g.GroupKeySetId.Value != req.GroupKeySetId.Value)
 	if keySetChanged {
@@ -1038,18 +1055,27 @@ func (d *Datastore) pushNodeKeySet(nodeID datatype.NodeID, e dsdef.DatastoreNode
 	}
 }
 
-// removeNodeKeySetEntryLocked pushes the removal of the first key set entry
-// of ks that a member of the group holds, a zero entry, and erases it once
-// pushed; none is ErrNotFound. Mirrors RemoveNodeKeySetEntry (:2282-2327).
+// removeNodeKeySetEntryLocked marks the key set entry of ks of every member
+// of the group DeletePending and pushes its removal to the member, the
+// entry erased once pushed; no member with one is ErrNotFound. Mirrors
+// RemoveNodeKeySetEntry (JointFabricDatastore.cpp:3272-3289 at 043d5633).
 func (d *Datastore) removeNodeKeySetEntryLocked(groupID datatype.GroupID, ks uint16, p *[]pushFn) error {
 	members := d.groupMembersLocked(groupID)
-	for _, e := range d.t.NodeKeySets {
-		if e.GroupKeySetId == ks && slices.Contains(members, e.NodeId) {
-			*p = append(*p, d.pushNodeKeySetRemoval(e.NodeId, dsdef.DatastoreNodeKeySetEntryStruct{}, e.NodeId, ks))
-			return nil
+	found := false
+	for i := range d.t.NodeKeySets {
+		e := &d.t.NodeKeySets[i]
+		if e.GroupKeySetId != ks || !slices.Contains(members, e.NodeId) {
+			continue
 		}
+		found = true
+		e.StatusEntry.State = stateDeletePending
+		d.markLocked(dsdef.AttrNodeKeySetList)
+		*p = append(*p, d.pushNodeKeySetRemoval(e.NodeId, *e, e.NodeId, ks))
 	}
-	return ErrNotFound
+	if !found {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // ForceAddNodeKeySetEntry adds a Committed key set entry for a node — the

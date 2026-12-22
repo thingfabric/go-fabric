@@ -333,9 +333,9 @@ func TestAddGroupAndMergesAreBounded(t *testing.T) {
 	ctx := t.Context()
 	d := newStore(t, nil)
 	for i := range MaxGroups {
-		mustOK(t, d.AddGroup(ctx, dsdef.AddGroupRequest{GroupId: datatype.GroupID(i + 1)}))
+		mustOK(t, d.AddGroup(ctx, addGroup(uint16(i+1), nullU16())))
 	}
-	if err := d.AddGroup(ctx, dsdef.AddGroupRequest{GroupId: MaxGroups + 1}); !errors.Is(err, ErrNoMemory) {
+	if err := d.AddGroup(ctx, addGroup(MaxGroups+1, nullU16())); !errors.Is(err, ErrNoMemory) {
 		t.Fatalf("AddGroup past MaxGroups: %v", err)
 	}
 	r := &refreshSync{trackingSync: *newTrackingSync()}
