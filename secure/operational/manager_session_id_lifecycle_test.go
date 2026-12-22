@@ -139,7 +139,7 @@ func TestReapIdle_ReclaimsAbandonedPlaceholderIDs(t *testing.T) {
 	// Age every placeholder past the TTL and sweep again.
 	m.mu.Lock()
 	for _, e := range m.sessions {
-		e.allocatedAt = e.allocatedAt.Add(-2 * PlaceholderIDTTL)
+		e.allocatedAtMono -= 2 * PlaceholderIDTTL
 	}
 	m.mu.Unlock()
 	m.reapIdle(time.Minute)
@@ -164,16 +164,16 @@ func TestAllocateID_EvictsOldestPlaceholderWhenExhausted(t *testing.T) {
 	t.Parallel()
 	m := NewManager(newMinimalFakeStore())
 
-	base := time.Now()
+	base := time.Hour
 	const maxID = uint16(0xFFFE)
 	m.mu.Lock()
 	for id := uint16(1); id <= maxID; id++ {
 		// id 7 is the oldest placeholder; every other slot is younger.
 		age := base
 		if id == 7 {
-			age = base.Add(-time.Hour)
+			age = 0
 		}
-		e := &Entry{sessionID: datatype.SessionID(id), allocatedAt: age}
+		e := &Entry{sessionID: datatype.SessionID(id), allocatedAtMono: age}
 		m.sessions[datatype.SessionID(id)] = e
 		// AllocateStake queues each placeholder in allocation order
 		// (Manager.placeholders): the oldest first.

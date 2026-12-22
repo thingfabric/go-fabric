@@ -148,7 +148,7 @@ func TestOpenWithAStakeThatLostItsIDInstallsNothing(t *testing.T) {
 					t.Fatalf("AllocateStake: %v", err)
 				}
 				m.mu.Lock()
-				s.e.allocatedAt = s.e.allocatedAt.Add(-2 * PlaceholderIDTTL)
+				s.e.allocatedAtMono -= 2 * PlaceholderIDTTL
 				m.mu.Unlock()
 				m.reapIdle(time.Minute)
 				if e, err := in.install(m, s, 0x20, closeParityKeys(1)); !errors.Is(err, ErrStakeLost) || e != nil {
