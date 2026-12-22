@@ -152,6 +152,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `cluster/core`: the DebugText of a NOCResponse is at most the 128 bytes its definition allows and names the step that failed, not the store's or the keystore's error, which goes to the node's log (`matter.opcreds.noc.failed`). A failing store handed its error text to the controller whole, and a LabelConflict over a label of control characters answered 161 bytes. The status codes are unchanged.
 - `cluster/core`: GeneralCommissioning reports the reset of the Breadcrumb however the fail-safe ends. A fail-safe ended before its time by a RevokeCommissioning, the close of its PASE session, the removal of its fabric or the node's stop set the Breadcrumb to 0 without telling the subscribers, who kept the old value until their next read; the expiry of its timer already reported it, as connectedhomeip reports every one.
 - `bdx`, `diagevent`, `controller`, `controller/topology`, `thread/brdiscovery`: a panic in an observer's callback is logged (`….observer_panic`) and the other observers still run, as everywhere else in the module; it unwound the goroutine that delivered the event. The callbacks of `Controller.OnCameraSignal` run in the order they were registered; the order was random. `Registry.OnChange` with a nil callback registers nothing.
 - `im`: an InvokeRequest whose DelayReportData is no structure, or has a field that is no unsigned integer, is answered FAILURE, as matter.js answers it; it was INVALID_ACTION.

@@ -2186,7 +2186,7 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	o.adminEntryInstalled.Emit(o.logger(), observerPanic, "admin_entry_installed", contractACLEntry(s.adminEntry))
 	hook := o.commitAddNOC(s.idx)
 	o.notifyAddNOC(ctx, s, hook)
-	return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusOk, FabricIndex: s.idx}, nil
+	return acceptNOC(s.idx), nil
 }
 
 // validateAddNOCRequest is the AddNOC request's own checks, ahead of the
@@ -2304,16 +2304,16 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 	supportedFabrics := o.supportedFabrics
 	o.mu.Unlock()
 	if len(root) == 0 {
-		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: "no trusted root"}, nil
+		return addNOCValidated{}, refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNoc, "no trusted root"), nil
 	}
 	if pendingKey == nil {
-		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusMissingCsr, DebugText: "CSR not issued"}, nil
+		return addNOCValidated{}, refuseNOC(opcredsdef.NodeOperationalCertStatusMissingCsr, "CSR not issued"), nil
 	}
 	// Session mismatch: the AddNOC session must be the CSR's, strictly —
 	// a CSR on one session is consumed from no other, whichever stack
 	// holds either (review II, Fable R2-1).
 	if addNOCSession != pendingCSRSession {
-		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusMissingCsr, DebugText: "CSR not found in failsafe context"}, nil
+		return addNOCValidated{}, refuseNOC(opcredsdef.NodeOperationalCertStatusMissingCsr, "CSR not found in failsafe context"), nil
 	}
 	// A CSR issued with IsForUpdateNOC=true must NOT be consumed by AddNOC
 	// — that would let a commissioner update an existing fabric's NOC via
@@ -2342,10 +2342,8 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 		return addNOCValidated{}, nil, fmt.Errorf("core: AddNOC: list fabrics: %w", lerr)
 	}
 	if uint8(len(existing)) >= supportedFabrics { //nolint:gosec // ListFabrics returns ≤ supportedFabrics by spec; see #20
-		return addNOCValidated{}, &NOCResponse{
-			StatusCode: opcredsdef.NodeOperationalCertStatusTableFull,
-			DebugText:  fmt.Sprintf("fabric table at capacity (%d/%d)", len(existing), supportedFabrics),
-		}, nil
+		return addNOCValidated{}, refuseNOC(opcredsdef.NodeOperationalCertStatusTableFull,
+			fmt.Sprintf("fabric table at capacity (%d/%d)", len(existing), supportedFabrics)), nil
 	}
 	// Validate CaseAdminSubject BEFORE anything is persisted, and before
 	// the certificates (matter.js FailsafeContext.ts:240-244 at effbe2151,
@@ -2374,7 +2372,7 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 	// controller can ever rewrite, because every round-trip of the ACL
 	// attribute rejects it.
 	if !aclIsValidCASESubject(req.CaseAdminSubject) {
-		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidAdminSubject, DebugText: "CaseAdminSubject is not a valid operational node ID or CASE auth tag"}, nil
+		return addNOCValidated{}, refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidAdminSubject, "CaseAdminSubject is not a valid operational node ID or CASE auth tag"), nil
 	}
 	return verifyAddNOCCert(req, pendingKey, root, rootDER, existing)
 }
@@ -2395,16 +2393,16 @@ func verifyAddNOCCert(req addNOCRequest, pendingKey, root, rootDER []byte, exist
 	// ValidationError → InvalidNOC, OperationalCredentialsServer.ts:185-193).
 	noc, err := mattercert.Decode(req.NOCValue)
 	if err != nil {
-		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
+		return addNOCValidated{}, refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNoc, err.Error()), nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
 	}
 	if !noc.IsNOC() {
-		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: "not a NOC"}, nil
+		return addNOCValidated{}, refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNoc, "not a NOC"), nil
 	}
 	if err := noc.CheckCASEAuthTags(); err != nil {
-		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
+		return addNOCValidated{}, refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNoc, err.Error()), nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
 	}
 	if !nocKeyIsPendingKey(noc, pendingKey) {
-		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidPublicKey, DebugText: "NOC public key does not match pending CSR key"}, nil
+		return addNOCValidated{}, refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidPublicKey, "NOC public key does not match pending CSR key"), nil
 	}
 
 	// Verify the NOC chain against the pending trust root. The verifier
@@ -2415,17 +2413,14 @@ func verifyAddNOCCert(req addNOCRequest, pendingKey, root, rootDER []byte, exist
 	// matter.js Fabric.ts:627-633 (icaCert.verify, nocCert.verify).
 	verifier, verr := nocVerifier(rootDER, root)
 	if verr != nil {
-		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: "trust root invalid: " + verr.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
+		return addNOCValidated{}, refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNoc, "trust root invalid: "+verr.Error()), nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
 	}
 	if _, verr := verifier.Verify(req.NOCValue, req.ICACValue); verr != nil {
-		resp := nocVerificationFailure(verr)
-		return addNOCValidated{}, &resp, nil
+		return addNOCValidated{}, nocVerificationFailure(verr), nil
 	}
 	if fabricInstalled(existing, noc.Subject.MatterFabricID, root) {
-		return addNOCValidated{}, &NOCResponse{
-			StatusCode: opcredsdef.NodeOperationalCertStatusFabricConflict,
-			DebugText:  fmt.Sprintf("fabric 0x%016X already commissioned under this root", noc.Subject.MatterFabricID),
-		}, nil
+		return addNOCValidated{}, refuseNOC(opcredsdef.NodeOperationalCertStatusFabricConflict,
+			fmt.Sprintf("fabric 0x%016X already commissioned under this root", noc.Subject.MatterFabricID)), nil
 	}
 	return addNOCValidated{noc: noc, root: root, rootDER: rootDER}, nil, nil
 }
@@ -2480,7 +2475,7 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 	rec.Pending = store.FabricPendingAdd
 	idx, err := o.store.AddFabric(ctx, rec)
 	if err != nil {
-		return addNOCStaged{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusFabricConflict, DebugText: err.Error()}
+		return addNOCStaged{}, o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusFabricConflict, "the fabric could not be stored", err)
 	}
 
 	identity := store.IdentityRecord{
@@ -2492,7 +2487,7 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 	}
 	if err := o.store.UpsertIdentity(ctx, identity); err != nil {
 		o.rollbackFailedNOC(ctx, idx, store.FabricPendingAdd)
-		return addNOCStaged{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}
+		return addNOCStaged{}, o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusInvalidNoc, "the fabric's identity could not be stored", err)
 	}
 
 	// Install the IPK as epoch key in GroupKeyManagement KeySetID=0 per
@@ -2526,11 +2521,8 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 		// The pending row goes with everything it owns, and the answer is
 		// the NOCResponse the store failures around this step give (review
 		// II, R2-P6-err-1004).
-		o.logger().WarnContext(ctx, "matter.opcreds.addnoc.ipk_gkm_write_failed",
-			slog.Int("fabric_index", int(idx)),
-			slog.Any("err", err))
 		o.rollbackFailedNOC(ctx, idx, store.FabricPendingAdd)
-		return addNOCStaged{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}
+		return addNOCStaged{}, o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusInvalidNoc, "the fabric's IPK could not be stored", err)
 	}
 
 	// Per Matter Core §11.18.6.8 the AddNOC implementation MUST
@@ -2551,7 +2543,7 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 	}}
 	if err := o.store.ReplaceACL(ctx, idx, defaultACL); err != nil {
 		o.rollbackFailedNOC(ctx, idx, store.FabricPendingAdd)
-		return addNOCStaged{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}
+		return addNOCStaged{}, o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusInvalidNoc, "the administrator's ACL entry could not be stored", err)
 	}
 
 	// The key signs for the fabric from here, before it is committed:
@@ -2560,9 +2552,9 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 	// (OperationalKeystore.h:87-88, FabricTable.cpp:900 at 043d5633).
 	// It is the last step that can fail, so a failure before it leaves the
 	// key pending and unbound for a retry in this fail-safe.
-	if resp, failed := o.activateKey(ctx, idx, noc.PublicKey); failed {
+	if refused := o.activateKey(ctx, idx, noc.PublicKey); refused != nil {
 		o.rollbackFailedNOC(ctx, idx, store.FabricPendingAdd)
-		return addNOCStaged{}, &resp
+		return addNOCStaged{}, refused
 	}
 	return addNOCStaged{idx: idx, rec: rec, adminEntry: defaultACL[0]}, nil
 }
@@ -2646,27 +2638,26 @@ func (o *OperationalCredentials) storedKey() []byte {
 }
 
 // activateKey activates the fail-safe's pending key for fabricIndex with
-// the NOC's public key ([contract.OperationalKeystore].Activate); failed
-// reports a refusal and the NOCResponse it answers, mapped as
-// connectedhomeip's ConvertToNOCResponseStatus maps the keystore's errors
-// (OperationalCredentialsCluster.cpp:133-177 at 043d5633):
-// InvalidPublicKey for a key that is not the pending one (:139-142),
-// MissingCsr for an incorrect state (:155-158), InvalidFabricIndex for a
-// fabric without a fitting key (:167-170), InvalidNOC for any other
-// (:176).
-func (o *OperationalCredentials) activateKey(ctx context.Context, fabricIndex datatype.FabricIndex, nocPublicKey []byte) (resp NOCResponse, failed bool) {
+// the NOC's public key ([contract.OperationalKeystore].Activate). A refusal
+// is the NOCResponse connectedhomeip's ConvertToNOCResponseStatus gives the
+// keystore's error
+// (src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:133-177
+// at 043d5633): InvalidPublicKey for a key that is not the pending one,
+// MissingCsr for an incorrect state, InvalidFabricIndex for a fabric
+// without a fitting key, InvalidNOC for any other.
+func (o *OperationalCredentials) activateKey(ctx context.Context, fabricIndex datatype.FabricIndex, nocPublicKey []byte) (refused *NOCResponse) {
 	err := o.keystore.Activate(ctx, fabricIndex, nocPublicKey)
 	switch {
 	case err == nil:
-		return NOCResponse{}, false
+		return nil
 	case errors.Is(err, contract.ErrKeystorePublicKey):
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidPublicKey, DebugText: err.Error()}, true
+		return o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusInvalidPublicKey, "operational keystore: the NOC's key is not the pending one", err)
 	case errors.Is(err, contract.ErrKeystoreState):
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusMissingCsr, DebugText: "operational keystore: " + err.Error()}, true
+		return o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusMissingCsr, "operational keystore: incorrect state", err)
 	case errors.Is(err, contract.ErrKeystoreFabric):
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidFabricIndex, DebugText: "operational keystore: " + err.Error()}, true
+		return o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusInvalidFabricIndex, "operational keystore: no key for this fabric", err)
 	default:
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: "operational keystore: " + err.Error()}, true
+		return o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusInvalidNoc, "operational keystore: the key could not be activated", err)
 	}
 }
 
@@ -2727,30 +2718,29 @@ func nocVerifier(rcac, rootPublicKey []byte) (*mattercert.Verifier, error) {
 //     InvalidNodeOpId, every other failure InvalidNOC.
 //   - UpdateNOC SHALL NOT move the fabric to a different FabricID
 //     (Matter §11.18.6.9; Fabric.ts:581-585, CertificateError → InvalidNOC).
-func validateUpdateNOCCert(fab store.FabricRecord, pendingKey, nocValue, icacValue []byte) (*mattercert.Certificate, *NOCResponse) {
+func (o *OperationalCredentials) validateUpdateNOCCert(ctx context.Context, fab store.FabricRecord, pendingKey, nocValue, icacValue []byte) (*mattercert.Certificate, *NOCResponse) {
 	noc, derr := mattercert.Decode(nocValue)
 	if derr != nil {
-		return nil, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: derr.Error()}
+		return nil, refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNoc, derr.Error())
 	}
 	if !noc.IsNOC() {
-		return nil, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: "not a NOC"}
+		return nil, refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNoc, "not a NOC")
 	}
 	if err := noc.CheckCASEAuthTags(); err != nil {
-		return nil, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}
+		return nil, refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNoc, err.Error())
 	}
 	if !nocKeyIsPendingKey(noc, pendingKey) {
-		return nil, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidPublicKey, DebugText: "NOC public key does not match pending CSR key"}
+		return nil, refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidPublicKey, "NOC public key does not match pending CSR key")
 	}
 	verifier, verr := nocVerifier(fab.RootCert, fab.RootPublicKey)
 	if verr != nil {
-		return nil, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: "stored trust root invalid: " + verr.Error()}
+		return nil, o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusInvalidNoc, "the fabric's stored trust root is invalid", verr)
 	}
 	if _, verr := verifier.Verify(nocValue, icacValue); verr != nil {
-		resp := nocVerificationFailure(verr)
-		return nil, &resp
+		return nil, nocVerificationFailure(verr)
 	}
 	if noc.Subject.MatterFabricID != fab.FabricID {
-		return nil, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: "NOC FabricID does not match fabric"}
+		return nil, refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNoc, "NOC FabricID does not match fabric")
 	}
 	return noc, nil
 }
@@ -2794,7 +2784,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// R2-P1-rw-01).
 	settledAdded, settledUpdated, _ = o.rollbackPendingLocked(ctx)
 	if pendingKey == nil {
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusMissingCsr, DebugText: "CSR not issued"}, nil
+		return *refuseNOC(opcredsdef.NodeOperationalCertStatusMissingCsr, "CSR not issued"), nil
 	}
 	// UpdateNOC requires the pending CSR was issued with IsForUpdateNOC=true.
 	// Otherwise the CSR belongs to AddNOC and must not be consumed here. The
@@ -2813,7 +2803,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// work-around for what should be a ConstraintError. Mirrors matter.js
 	// OperationalCredentialsServer.ts:337-345 (`timedOp.rootCertSet`).
 	if rootSet {
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusMissingCsr, DebugText: "AddTrustedRootCertificate was invoked in this FailSafe context"}, nil
+		return *refuseNOC(opcredsdef.NodeOperationalCertStatusMissingCsr, "AddTrustedRootCertificate was invoked in this FailSafe context"), nil
 	}
 	// The session must belong to the fabric the fail-safe was armed for:
 	// another fabric's window (or one armed over PASE) answers
@@ -2847,7 +2837,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	if err != nil {
 		return opcredsFabricReadFailure("UpdateNOC", idx, err, store.ErrFabricNotFound)
 	}
-	noc, rejected := validateUpdateNOCCert(fab, pendingKey, req.NOCValue, req.ICACValue)
+	noc, rejected := o.validateUpdateNOCCert(ctx, fab, pendingKey, req.NOCValue, req.ICACValue)
 	if rejected != nil {
 		return *rejected, nil
 	}
@@ -2876,15 +2866,15 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 		PrivateKey: o.storedKey(),
 		NodeID:     noc.Subject.MatterNodeID,
 	}); err != nil {
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
+		return *o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusInvalidNoc, "the fabric's credentials could not be stored", err), nil
 	}
 	// The new key signs for the fabric from here, as after AddNOC
 	// (OperationalKeystore.h:87-88): after the write, so a keystore that
 	// refuses it leaves nothing — the write is rolled back unannounced —
 	// and a write that fails leaves the key pending for a retry.
-	if resp, failed := o.activateKey(ctx, idx, noc.PublicKey); failed {
+	if refused := o.activateKey(ctx, idx, noc.PublicKey); refused != nil {
 		o.rollbackFailedNOC(ctx, idx, store.FabricPendingUpdate)
-		return resp, nil
+		return *refused, nil
 	}
 	// Track a NodeID change on the operational mDNS instance. The old
 	// <compressedID>-<oldNodeID> record must be withdrawn explicitly — a
@@ -2917,7 +2907,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// callback is registered in test environments and bridge setups that
 	// handle session cleanup elsewhere.
 	o.fabricUpdated.emit(ctx, o.logger(), "fabric_updated", idx)
-	return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusOk, FabricIndex: idx}, nil
+	return acceptNOC(idx), nil
 }
 
 func (o *OperationalCredentials) handleUpdateFabricLabel(ctx context.Context, fields any) (any, error) {
@@ -3002,10 +2992,8 @@ func (o *OperationalCredentials) relabel(ctx context.Context, idx datatype.Fabri
 	for i := range fabrics {
 		f := &fabrics[i]
 		if f.FabricIndex != idx && f.Label == label {
-			return NOCResponse{
-				StatusCode: opcredsdef.NodeOperationalCertStatusLabelConflict,
-				DebugText:  fmt.Sprintf("label %q already used by fabric %d", label, f.FabricIndex),
-			}, false, nil
+			return *refuseNOC(opcredsdef.NodeOperationalCertStatusLabelConflict,
+				fmt.Sprintf("label %q already used by fabric %d", label, f.FabricIndex)), false, nil
 		}
 	}
 	// matter.js Fabric.setLabel persists, and so reports, only a label
@@ -3018,7 +3006,7 @@ func (o *OperationalCredentials) relabel(ctx context.Context, idx datatype.Fabri
 	}
 	// Bump DataVersion after successful label update — fabric list changed.
 	o.dataVersion.Bump()
-	return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusOk, FabricIndex: idx}, relabelled, nil
+	return acceptNOC(idx), relabelled, nil
 }
 
 // opcredsFabricReadFailure answers a store error on the accessing fabric:
@@ -3032,7 +3020,7 @@ func opcredsFabricReadFailure(cmd string, idx datatype.FabricIndex, err, notFoun
 	if !errors.Is(err, notFound) {
 		return nil, spec.Errorf(contract.StatusFailure, "core: %s on fabric %d: %w", cmd, idx, storeFailure(err))
 	}
-	return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidFabricIndex, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
+	return *refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidFabricIndex, fmt.Sprintf("fabric %d is not installed", idx)), nil
 }
 
 func (o *OperationalCredentials) handleRemoveFabric(ctx context.Context, fields any) (any, error) {
@@ -3050,9 +3038,9 @@ func (o *OperationalCredentials) handleRemoveFabric(ctx context.Context, fields 
 		if !errors.Is(err, store.ErrFabricNotFound) {
 			return nil, spec.Errorf(contract.StatusFailure, "core: RemoveFabric %d: %w", req.FabricIndex, storeFailure(err))
 		}
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidFabricIndex, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
+		return *refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidFabricIndex, fmt.Sprintf("fabric %d is not installed", req.FabricIndex)), nil
 	}
-	return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusOk, FabricIndex: req.FabricIndex}, nil
+	return acceptNOC(req.FabricIndex), nil
 }
 
 // RemoveFabric removes fabricIndex as the RemoveFabric command does, for a
@@ -3360,11 +3348,11 @@ func (o *OperationalCredentials) rollbackFailedNOC(ctx context.Context, fabricIn
 // CertificateError → InvalidNoc branch at :185-194), applied to addNoc
 // (:272-274) and updateNoc (:380-387) alike; the error is thrown by
 // packages/protocol/src/certificate/kinds/Noc.ts:86-88.
-func nocVerificationFailure(err error) NOCResponse {
+func nocVerificationFailure(err error) *NOCResponse {
 	if errors.Is(err, mattercert.ErrNonOperationalNodeID) {
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNodeOpId, DebugText: "NOC node id is not an operational node id: " + err.Error()}
+		return refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNodeOpId, "NOC node id is not an operational node id: "+err.Error())
 	}
-	return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: "NOC chain verification failed: " + err.Error()}
+	return refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNoc, "NOC chain verification failed: "+err.Error())
 }
 
 // isOperationalAdminVendorID reports whether v is a Vendor-ID a
