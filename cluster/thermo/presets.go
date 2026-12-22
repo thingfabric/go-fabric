@@ -359,8 +359,12 @@ func (s *ThermostatServer) applyPresets(ctx context.Context, tx *changetx.Tx, pr
 		return err
 	}
 	s.mu.Lock()
+	changed := !presetsTLVEqual(s.presets, presets)
 	s.presets = presets
 	s.mu.Unlock()
+	if !changed {
+		return nil
+	}
 	// Presets is computed from persistedPresets, whose change announces it
 	// (#handlePersistedPresetsChanged, ThermostatServer.ts:1975-1977 at
 	// effbe2151).
