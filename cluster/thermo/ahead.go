@@ -26,7 +26,7 @@ import (
 // BD-chip-Thermostat-Suggestions closed caught up (owner decision 336).
 // MatterScheduleConfiguration ([tdef.FeatureMatterScheduleConfiguration]) is no row either:
 // matter.js released it (#5044; no forward gate in ThermostatServer.ts's
-// initialize at db91886c), and its row BD-chip-Thermostat-Schedules closed
+// initialize at effbe2151), and its row BD-chip-Thermostat-Schedules closed
 // caught up; the ID is no extension any more.
 //
 // The features' attributes, commands and events follow from the feature

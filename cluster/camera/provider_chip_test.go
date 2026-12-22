@@ -4,9 +4,9 @@
 // WebRtcTransportProvider: a port of connectedhomeip
 // src/app/clusters/webrtc-transport-provider-server/tests/
 // TestWebRTCTransportProviderCluster.cpp at 6170af84, by meaning: the
-// attribute and session-table cases. chip has no handler tests; the
-// handler paths are provider_rules_test.go. MockWebRTCTransportProviderDelegate
-// (:39-128) is mockProvider.
+// attribute and session-table cases, all it has at that commit, which the
+// line numbers are of. The handler paths are in provider_rules_test.go.
+// MockWebRTCTransportProviderDelegate (:53-122) is mockProvider.
 package camera_test
 
 import (

@@ -3,12 +3,13 @@
 
 // CameraAvStreamManagement: a port of connectedhomeip
 // src/app/clusters/camera-av-stream-management-server/tests/
-// TestCameraAVStreamManagementCluster.cpp at 6170af84, by meaning. chip's
-// ClusterTester reads, writes and invokes the cluster directly; here the
-// server's MatterRead, MatterWrite and MatterInvoke do. The fixture is
-// MakeInitArguments (:85-125) with InitializeCameraAVSMDefaults
-// (:291-314), the mock delegate MockCameraAVStreamManagementDelegate
-// (:127-282). The 57 cases of TestCameraAVStreamManagementCluster are
+// TestCameraAVStreamManagementCluster.cpp at 6170af84, by meaning; the
+// line numbers of its cases are of that commit. chip's ClusterTester
+// reads, writes and invokes the cluster directly; here the server's
+// MatterRead, MatterWrite and MatterInvoke do. The fixture is
+// MakeInitArguments (:90-125) with InitializeCameraAVSMDefaults
+// (:295-318), the mock delegate MockCameraAVStreamManagementDelegate
+// (:127-287). The 57 cases of TestCameraAVStreamManagementCluster are
 // ported; the seven of TestCodegenCameraAVStreamManagementMigration
 // (:1790-1929) are left out: they test connectedhomeip's move of a stored
 // scalar from its earlier persistence provider to the current one, and
@@ -67,7 +68,7 @@ var supportedStreamUsages = []csdef.StreamUsageEnum{csdef.StreamUsageLiveView, c
 // dummyJPEG is the start of the mock's image (:251-260).
 var dummyJPEG = []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0xFF, 0xD9}
 
-// mockStreams is MockCameraAVStreamManagementDelegate (:127-282): one
+// mockStreams is MockCameraAVStreamManagementDelegate (:127-287): one
 // stream of each kind at a time, the codecs, sample rates and bit depths
 // of the capabilities, ids counting from 1.
 type mockStreams struct {
@@ -178,8 +179,8 @@ func (m *mockStreams) CaptureSnapshot(_ context.Context, _ *uint16, res csdef.Vi
 	return csdef.CaptureSnapshotResponse{Data: slices.Clone(data), ImageCodec: csdef.ImageCodecJpeg, Resolution: res}, nil
 }
 
-// chipAvStreamConfig is MakeInitArguments (:85-125) and
-// InitializeCameraAVSMDefaults (:291-314).
+// chipAvStreamConfig is MakeInitArguments (:90-125) and
+// InitializeCameraAVSMDefaults (:295-318).
 func chipAvStreamConfig(m *mockStreams) camera.AvStreamConfig {
 	return camera.AvStreamConfig{
 		Features: csdef.FeatureVideo | csdef.FeatureAudio | csdef.FeatureSnapshot | csdef.FeatureSpeaker |
@@ -818,7 +819,8 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 		wantCode(t, "allocate", st, contract.StatusSuccess)
 		wantCode(t, "with a stream", set(csdef.StreamUsageLiveView), contract.StatusInvalidInState)
 		// The allocated-streams check comes before the unknown usage
-		// (CameraAVStreamManagementCluster.cpp:2577-2578, :2583-2585).
+		// (CameraAVStreamManagementCluster.cpp:2689-2690, :2695-2698 at
+		// 043d5633).
 		wantCode(t, "with a stream, unknown 0xFF", set(0xFF), contract.StatusInvalidInState)
 		_, st = invokeStream(a, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: 1})
 		wantCode(t, "deallocate", st, contract.StatusSuccess)

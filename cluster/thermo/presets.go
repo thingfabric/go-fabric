@@ -43,7 +43,7 @@ import (
 var ErrPresets = errors.New("thermo: preset configuration refused")
 
 // presetHandleLength is the length of a handle the server issues —
-// matter.js `entropy.randomBytes(16)` (ThermostatServer.ts:1526).
+// matter.js `entropy.randomBytes(16)` (ThermostatServer.ts:1996 at effbe2151).
 const presetHandleLength = 16
 
 // EncodePresets is the TLV encoding of a Presets list a [tdef.PresetStore]
@@ -145,7 +145,7 @@ func (s *ThermostatServer) presetRules() presetRules {
 // admits the handles the application states). issued are the handles this
 // write's normalisation issued. Each appended preset is checked in order:
 // its handle, scenario and name support, then the total and per-scenario
-// counts, then the duplicate name (:1905-1935 at db91886c), so an unknown
+// counts, then the duplicate name (:1904-1927), so an unknown
 // handle in an over-long list is NOT_FOUND and one more unnamed preset for
 // a full scenario RESOURCE_EXHAUSTED.
 func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seeding bool, issued map[string]bool) error {
@@ -199,7 +199,7 @@ func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seedi
 		if name != nil && t.PresetTypeFeatures&tdef.PresetTypeFeaturesSupportsNames == 0 {
 			return spec.Errorf(contract.StatusConstraintError, "Preset names are not supported for scenario %s", scenario)
 		}
-		// Mirrors matter.js ThermostatServer.ts:1911-1924 at db91886c
+		// Mirrors matter.js ThermostatServer.ts:1904-1916 at effbe2151
 		// (#validatePresetWriteRequest): the total and the per-scenario
 		// count, for this appended preset.
 		if index+1 > r.numberOfPresets {
@@ -209,8 +209,8 @@ func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seedi
 			return spec.Errorf(contract.StatusResourceExhausted, "Number of presets (%d) for scenario %s exceeds allowed number (%d)", count+1, scenario, t.NumberOfPresets)
 		}
 		counts[p.PresetScenario]++
-		// The specification counts null — "no name" — as a value that may
-		// not repeat within a scenario (:1934-1943 at db91886c).
+		// Null takes part as a name: a scenario holds one unnamed preset
+		// (ThermostatServer.ts:1918-1927 at effbe2151).
 		if slices.ContainsFunc(names[p.PresetScenario], func(n *string) bool { return equalName(n, name) }) {
 			return spec.Errorf(contract.StatusConstraintError, "Duplicate preset name %s for scenario %s", nameJSON(name), scenario)
 		}
@@ -252,13 +252,12 @@ func nameJSON(n *string) string {
 }
 
 // normalizePresetCommit is matter.js #normalizePresets and
-// #validatePresetCommit (ThermostatServer.ts:1516-1537, :1544-1580), which
-// the stored write runs one after the other (:1310-1311): it issues a
-// handle to every preset
-// lacking one (recorded in issued), resolves a null BuiltIn — false for a
-// seed or a new preset, the stored preset's value otherwise — and refuses
-// the removal of a built-in preset and of the active preset. presets is
-// normalised in place.
+// #validatePresetCommit (ThermostatServer.ts:1985-2009, :2016-2064 at
+// effbe2151), which the stored write runs one after the other (:1774-1775):
+// it issues a handle to every preset lacking one (recorded in issued),
+// resolves a null BuiltIn — false for a seed or a new preset, the stored
+// preset's value otherwise — and refuses the removal of a built-in preset
+// and of the active preset. presets is normalised in place.
 func normalizePresetCommit(presets, old []tdef.PresetStruct, seeding bool, issued map[string]bool, active []byte) error {
 	handles := map[string]bool{}
 	for i := range presets {
@@ -366,18 +365,19 @@ func (s *ThermostatServer) applyPresets(ctx context.Context, tx *changetx.Tx, pr
 	s.presets = presets
 	s.mu.Unlock()
 	// Presets is computed from persistedPresets, whose change announces it
-	// (#handlePersistedPresetsChanged, ThermostatServer.ts:1508-1510).
+	// (#handlePersistedPresetsChanged, ThermostatServer.ts:1975-1977 at
+	// effbe2151).
 	changetx.Or(tx, &s.changes).NotifyFrom(ctx, contract.OriginFrom(ctx), tdef.AttrPresets)
 	return nil
 }
 
 // commitPresets applies the presets an atomic write staged, as matter.js's
 // commit does: its checks before the transaction commits ($AtomicChanging,
-// ThermostatServer.ts:1289-1291, $AtomicChanged, :1500-1502) are
+// ThermostatServer.ts:1744-1746, $AtomicChanged, :1967-1969) are
 // precommitAtomic's; the stored write then validates, normalises and
-// checks them (:1300-1320) — the commit assigns the staged value, which
-// the Presets setter stores for a command (:1687-1690,
-// AtomicWriteHandler.ts:299). The caller holds s.op.
+// checks them (:1758-1787) — the commit assigns the staged value, which
+// the Presets setter stores for a command (:3197-3200,
+// AtomicWriteHandler.ts:307), all at effbe2151. The caller holds s.op.
 func (s *ThermostatServer) commitPresets(ctx context.Context, staged []tdef.PresetStruct) error {
 	return s.applyPresets(ctx, nil, deepcopy.Each(staged), false)
 }

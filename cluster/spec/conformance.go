@@ -62,14 +62,13 @@ type FeatureContext interface {
 // RevisionContext is a [FeatureContext] that also knows the revision of
 // the cluster it judges ([Context] returns one). A revision condition
 // ("Rev >= vN") is decided against it: present at or above revision N,
-// absent below — matter.js's runtime conformance compiler resolves the
-// node "at compile time since the cluster revision is static"
-// (packages/node/src/behavior/state/validation/conformance-compiler.ts:252-256,
-// `revision >= ast.param ? ConformantNode : NonconformantNode`, the
-// schema's revision defaulting to 1). A context without a revision leaves
+// absent below — matter.js's runtime conformance compiler decides the
+// node when it compiles the schema, whose revision defaults to 1
+// (packages/node/src/behavior/state/validation/conformance-compiler.ts:251-255
+// at effbe2151). A context without a revision leaves
 // the condition conditional, as matter.js's model-level
 // computeApplicability does (packages/model/src/aspects/Conformance.ts:995-997,
-// 1004-1006).
+// :1005-1007 at effbe2151).
 type RevisionContext interface {
 	FeatureContext
 	Revision() uint16

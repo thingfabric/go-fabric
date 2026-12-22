@@ -29,10 +29,11 @@ var (
 )
 
 // SetAttributes implements [specserver.AttributeSetter]: the device's own
-// change, all or nothing. The values are held to matter.js's assertions in
-// its initialize order — SupportedMaps, SupportedAreas (against the new
-// maps), SelectedAreas, CurrentArea and Progress (against the new areas)
-// — before any is applied, and reported as one change; EstimatedEndTime
+// change, all or nothing. The values are held to the assertions of
+// matter.js's initialize (ServiceAreaServer.ts:37-52 at effbe2151), in the
+// order SupportedMaps (which matter.js asserts after SupportedAreas),
+// SupportedAreas (against the new maps), SelectedAreas, CurrentArea and
+// Progress (against the new areas) — before any is applied, and reported as one change; EstimatedEndTime
 // follows [Server.SetEstimatedEndTime] (its quiet reporting), and a null
 // CurrentArea makes it null too.
 //

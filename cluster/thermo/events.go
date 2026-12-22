@@ -398,7 +398,7 @@ const defaultLocalTemperatureChangeThreshold = 50
 // [ThermostatServer.SetEndpoint] (started false) a change of
 // LocalTemperature is the configuration: it becomes the reported value
 // and emits nothing, as matter.js takes the configured value as reported
-// when the behavior initializes (:2190).
+// when the behavior initializes (:2182).
 type localTempEvent struct {
 	// threshold is the smallest significant change, > 0 with the event.
 	threshold int16

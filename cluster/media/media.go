@@ -38,10 +38,11 @@
 // conformance makes optional is accepted only when the port implements it
 // — matter.js leaves an unimplemented command out of AcceptedCommandList
 // and answers it UNSUPPORTED_COMMAND (packages/node/src/node/integration/
-// ProtocolService.ts:541-545); one the conformance requires and the port
+// ProtocolService.ts:551-555 at effbe2151); one the conformance requires and the port
 // does not implement is refused at construction ([ErrNotImplemented]), as
 // matter.js's ValidatedElements reports "Implementation missing"
-// (packages/node/src/behavior/cluster/ValidatedElements.ts:357-371).
+// (packages/node/src/behavior/cluster/ValidatedElements.ts:357-371 at
+// effbe2151).
 //
 // A list- or struct-typed attribute the definition states no default for
 // has no value until the host gives one: a server whose selection serves

@@ -426,7 +426,7 @@ func (r *Requestor) readPlain(attrID datatype.AttributeID) (any, bool) {
 // CurrentSessions is a fabric-sensitive list ("R S A"): a peer's read sees
 // the sessions of its own fabric only, whether or not it filters, and a
 // session without a fabric sees none. Mirrors matter.js
-// packages/node/src/behavior/state/managed/values/ListManager.ts:461-478
+// packages/node/src/behavior/state/managed/values/ListManager.ts:608-627 at effbe2151
 // (createProxy: a fabric-sensitive list is filtered for every read of a
 // remote actor).
 func (r *Requestor) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {

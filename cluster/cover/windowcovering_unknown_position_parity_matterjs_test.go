@@ -4,7 +4,7 @@
 // An unknown position reads null on both position attributes of its axis —
 // CurrentPosition…Percent100ths and the deprecated CurrentPosition…Percentage
 // — and its target reads null too, until the host reports a position.
-// Mirrors matter.js at db021da0:
+// Mirrors matter.js at effbe2151:
 //
 //   - the model's defaults: CurrentPositionLiftPercentage and
 //     CurrentPositionLiftPercent100ths are "X N", default null

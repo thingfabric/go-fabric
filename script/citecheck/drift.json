@@ -452,15 +452,6 @@
     "occurrences": 7
   },
   {
-    "file": "cluster/camera/requestor.go",
-    "line": 429,
-    "citation": "packages/node/src/behavior/state/managed/values/ListManager.ts:461-478",
-    "resolved": "packages/node/src/behavior/state/managed/values/ListManager.ts",
-    "identifier": "createProxy",
-    "nearest": 608,
-    "occurrences": 2
-  },
-  {
     "file": "cluster/closure/closurecontrol_payload_shapes_test.go",
     "line": 150,
     "citation": "closure-control.element.ts:80-81",
@@ -609,24 +600,6 @@
     "occurrences": 11
   },
   {
-    "file": "cluster/cover/windowcovering_parity_matterjs_test.go",
-    "line": 347,
-    "citation": "window-covering-cluster.element.ts:72",
-    "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
-    "identifier": "GoToLiftPercentage",
-    "nearest": 92,
-    "occurrences": 1
-  },
-  {
-    "file": "cluster/cover/windowcovering_payload_shapes_test.go",
-    "line": 114,
-    "citation": "window-covering-cluster.element.ts:71",
-    "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
-    "identifier": "LiftPercent100thsValue",
-    "nearest": 95,
-    "occurrences": 1
-  },
-  {
     "file": "cluster/cover/windowcovering_payload_shapes_test.go",
     "line": 199,
     "citation": "window-covering-cluster.element.ts:71",
@@ -638,9 +611,9 @@
   {
     "file": "cluster/cover/windowcovering_server.go",
     "line": 27,
-    "citation": "WindowCoveringServer.ts:123-141",
+    "citation": "WindowCoveringServer.ts:123-132",
     "resolved": "packages/node/src/behaviors/window-covering/WindowCoveringServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "OperationalStatus",
     "nearest": 203,
     "occurrences": 1
@@ -659,7 +632,7 @@
     "line": 954,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "OperationalStatus",
     "nearest": 55,
     "occurrences": 1
@@ -676,7 +649,7 @@
   {
     "file": "cluster/levelcontrol/native.go",
     "line": 275,
-    "citation": "LevelControlServer.ts:186-195",
+    "citation": "LevelControlServer.ts:190-200",
     "resolved": "packages/node/src/behaviors/level-control/LevelControlServer.ts",
     "identifier": "MoveMode",
     "nearest": 457,
@@ -685,50 +658,51 @@
   {
     "file": "cluster/levelcontrol/scenes.go",
     "line": 36,
-    "citation": "LevelControlServer.ts:269-276",
+    "citation": "LevelControlServer.ts:299-306",
     "resolved": "packages/node/src/behaviors/level-control/LevelControlServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "ExecuteIfOff",
-    "nearest": 494,
+    "nearest": 574,
+    "occurrences": 1
+  },
+  {
+    "file": "cluster/light/colorcontrol_issue84_parity_matterjs_test.go",
+    "line": 21,
+    "citation": "Transitions.ts:150-173",
+    "resolved": "packages/node/src/behavior/Transitions.ts",
+    "at": "effbe2151",
+    "identifier": "transitionImmediately",
+    "nearest": 69,
+    "occurrences": 3
+  },
+  {
+    "file": "cluster/light/colorcontrol_set.go",
+    "line": 38,
+    "citation": "packages/node/src/behavior/Transitions.ts:657-749",
+    "resolved": "packages/node/src/behavior/Transitions.ts",
+    "identifier": "RemainingTime",
+    "nearest": 630,
     "occurrences": 1
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 340,
-    "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:610-629",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "#assertSystemModeChanging",
-    "nearest": 1088,
-    "occurrences": 2
-  },
-  {
-    "file": "cluster/matter_negative_write_parity_test.go",
     "line": 353,
-    "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1076-1083",
+    "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1068",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "occupiedHeatingSetpoint",
-    "nearest": 1210,
+    "nearest": 1202,
     "occurrences": 5
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
     "line": 367,
-    "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1096",
+    "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1088",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "systemMode",
-    "nearest": 1225,
+    "nearest": 1217,
     "occurrences": 36
-  },
-  {
-    "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 682,
-    "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:189-193",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "setpointRaiseLower",
-    "nearest": 406,
-    "occurrences": 1
   },
   {
     "file": "cluster/measurement/event_list_parity_matterjs_test.go",
@@ -741,9 +715,10 @@
   },
   {
     "file": "cluster/spec/conformance.go",
-    "line": 71,
+    "line": 70,
     "citation": "packages/model/src/aspects/Conformance.ts:995-997",
     "resolved": "packages/model/src/aspects/Conformance.ts",
+    "at": "effbe2151",
     "identifier": "computeApplicability",
     "nearest": 913,
     "occurrences": 2
@@ -751,9 +726,9 @@
   {
     "file": "cluster/spec/decode_value.go",
     "line": 28,
-    "citation": "packages/protocol/src/action/client/InputChunk.ts:299-303",
+    "citation": "packages/protocol/src/action/client/InputChunk.ts:300-330",
     "resolved": "packages/protocol/src/action/client/InputChunk.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "TlvOfModel",
     "nearest": 139,
     "occurrences": 4
@@ -761,133 +736,71 @@
   {
     "file": "cluster/spec/features.go",
     "line": 235,
-    "citation": "conformance-compiler.ts:857-858",
+    "citation": "conformance-compiler.ts:856-860",
     "resolved": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
+    "at": "effbe2151",
     "identifier": "addEnumMemberValidation",
     "nearest": 762,
     "occurrences": 2
   },
   {
-    "file": "cluster/specserver/value_validator_parity_matterjs_test.go",
-    "line": 58,
-    "citation": "state/validation/ValueValidatorTest.ts:47-52",
-    "resolved": "packages/node/test/behavior/state/validation/ValueValidatorTest.ts",
-    "identifier": "multiA",
-    "nearest": 102,
-    "occurrences": 10
-  },
-  {
-    "file": "cluster/thermo/presets.go",
-    "line": 46,
-    "citation": "ThermostatServer.ts:1526",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "randomBytes",
-    "nearest": 1996,
-    "occurrences": 2
-  },
-  {
     "file": "cluster/thermo/presets.go",
     "line": 202,
-    "citation": "ThermostatServer.ts:1911-1924",
+    "citation": "ThermostatServer.ts:1904-1916",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "#validatePresetWriteRequest",
-    "nearest": 1842,
+    "nearest": 1834,
     "occurrences": 4
-  },
-  {
-    "file": "cluster/thermo/presets.go",
-    "line": 255,
-    "citation": "ThermostatServer.ts:1516-1537",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "#validatePresetCommit",
-    "nearest": 1775,
-    "occurrences": 3
-  },
-  {
-    "file": "cluster/thermo/presets.go",
-    "line": 369,
-    "citation": "ThermostatServer.ts:1508-1510",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "#handlePersistedPresetsChanged",
-    "nearest": 1738,
-    "occurrences": 2
-  },
-  {
-    "file": "cluster/thermo/presets.go",
-    "line": 376,
-    "citation": "ThermostatServer.ts:1289-1291",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "AtomicChanging",
-    "nearest": 1735,
-    "occurrences": 0
-  },
-  {
-    "file": "cluster/thermo/thermostat_payload_shapes_test.go",
-    "line": 32,
-    "citation": "thermostat-cluster.element.ts:322-323",
-    "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
-    "identifier": "SetpointRaiseLower",
-    "nearest": 340,
-    "occurrences": 1
-  },
-  {
-    "file": "cluster/thermo/thermostat_presets_test.go",
-    "line": 25,
-    "citation": "ThermostatServer.ts:281-316",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "SetActivePresetRequest",
-    "nearest": 214,
-    "occurrences": 7
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
     "line": 283,
-    "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1076-1085",
+    "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1068-1077",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "systemMode",
-    "nearest": 1225,
+    "nearest": 1217,
     "occurrences": 36
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
     "line": 335,
-    "citation": "ThermostatServer.ts:440-441",
+    "citation": "ThermostatServer.ts:437-438",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "SetpointRaiseLower",
-    "nearest": 406,
+    "nearest": 403,
     "occurrences": 1
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
     "line": 1294,
-    "citation": "ThermostatServer.ts:1096",
+    "citation": "ThermostatServer.ts:1088",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "systemMode",
-    "nearest": 1225,
+    "nearest": 1217,
     "occurrences": 36
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1726,
-    "citation": "ThermostatServer.ts:440-441",
+    "line": 1728,
+    "citation": "ThermostatServer.ts:437-438",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "SetpointRaiseLower",
-    "nearest": 406,
+    "nearest": 403,
     "occurrences": 1
   },
   {
     "file": "cluster/thermo/thermostat_typed.go",
     "line": 381,
-    "citation": "ThermostatServer.ts:2288-2299",
+    "citation": "ThermostatServer.ts:2280-2291",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "CurrentThermostatSuggestion",
-    "nearest": 2407,
+    "nearest": 2388,
     "occurrences": 4
   },
   {
@@ -1482,20 +1395,11 @@
     "occurrences": 3
   },
   {
-    "file": "script/clustergen/relaxed.go",
-    "line": 209,
-    "citation": "ThermostatServer.ts:1367-1375",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "#validatePresetWriteRequest",
-    "nearest": 1745,
-    "occurrences": 4
-  },
-  {
     "file": "script/devicegen/coverage_test.go",
     "line": 187,
     "citation": "support/codegen/src/endpoints/ClusterRequirements.ts:169-187",
     "resolved": "support/codegen/src/endpoints/ClusterRequirements.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "ingestElement",
     "nearest": 137,
     "occurrences": 2
@@ -1505,7 +1409,7 @@
     "line": 379,
     "citation": "support/codegen/src/endpoints/ClusterRequirements.ts:169-187",
     "resolved": "support/codegen/src/endpoints/ClusterRequirements.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "ingestElement",
     "nearest": 137,
     "occurrences": 2

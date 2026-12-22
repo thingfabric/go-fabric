@@ -684,9 +684,9 @@ var xy = map[string]transition.Property{"currentX": {Min: 0, Max: 0xFEFF}, "curr
 
 // TestStartAllAppliesOneCommandTogether: the transitions of one command
 // started as one — matter.js starts them inside the command's transaction
-// (moveToColorLogic, ColorControlServer.ts:797-813 at db91886c), so the
+// (moveToColorLogic, ColorControlServer.ts:857-861 at effbe2151), so the
 // immediate ones reach the state in one commit; a step applies every
-// property together (Transitions.ts:537-574). Issue #84.
+// property together (Transitions.ts:755-803). Issue #84.
 func TestStartAllAppliesOneCommandTogether(t *testing.T) {
 	t.Run("immediate: one Apply with both values", func(t *testing.T) {
 		a := newAttr(false, xy, map[string]float64{"currentX": 13102, "currentY": 22196})

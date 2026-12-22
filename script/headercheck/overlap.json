@@ -1700,13 +1700,6 @@
     "windows": "6647fe66"
    },
    {
-    "hash": "7be5fa2db65cd3ee",
-    "words": 17,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts",
-    "windows": "f03bf9cbad05ee68591756db93649d70b6367beb6ceddfe20d665cf1c8efda5c"
-   },
-   {
     "hash": "4c8209652a32fe35",
     "words": 12,
     "source": "matter.js",
@@ -1774,13 +1767,6 @@
     "source": "matter.js",
     "file": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "windows": "9d2b2c2a40636b15af1d1cd3e40402bdfce0dc803d3f62e49d5903ee82bc12ce9cf6d8c6"
-   },
-   {
-    "hash": "798e2abdc1b8dcc4",
-    "words": 16,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "windows": "cd2fc4dd27e4e450611e5ffacf5db2988c6b138480bf2c704aeb5f1d"
    },
    {
     "hash": "1039ab91e14eadaf",
@@ -1915,13 +1901,6 @@
    }
   ],
   "cluster/thermo/suggestions.go": [
-   {
-    "hash": "8454a9830f39a54e",
-    "words": 16,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "windows": "4eb5ab5d5583828a7933b5f9a8c3fc8c933caf316033e1f97d34d7b4"
-   },
    {
     "hash": "d50a6927da6599b0",
     "words": 13,
@@ -12114,13 +12093,6 @@
   ],
   "cluster/levelcontrol/held.go": [
    {
-    "hash": "c9053b08b40e42a5",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/color-control/ColorControlServer.ts",
-    "windows": "5acbb415831540fd3e074917"
-   },
-   {
     "hash": "c54d40973451b598",
     "words": 9,
     "source": "matter.js",
@@ -12453,13 +12425,6 @@
    }
   ],
   "cluster/spec/conformance.go": [
-   {
-    "hash": "25b1bae609dde760",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
-    "windows": "73ff9a6cdd81f9572b5e4050"
-   },
    {
     "hash": "feedeedc288f0f0b",
     "words": 7,

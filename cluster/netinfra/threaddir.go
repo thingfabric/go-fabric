@@ -25,7 +25,7 @@ import (
 
 // ThreadNetworkDirectory (0x0453) after connectedhomeip
 // src/app/clusters/thread-network-directory-server/
-// ThreadNetworkDirectoryCluster.cpp at 6170af84, cited below by line; the
+// ThreadNetworkDirectoryCluster.cpp at 043d5633, cited below by line; the
 // store after ThreadNetworkDirectoryStorage.h there.
 
 // ExtendedPanIDLen is the size of a Thread Extended PAN ID
@@ -409,11 +409,11 @@ func datasetError(format string, args ...any) error {
 // parseDataset holds an AddNetwork dataset to chip's checks
 // (ThreadNetworkDirectoryCluster.cpp:231-245) through chip's dataset view
 // ([thread.DatasetView], src/lib/support/ThreadOperationalDataset.cpp:
-// 149-310): it frames as a dataset (IsValid, :152-165) and carries the
+// 150-317): it frames as a dataset (IsValid, :152-165) and carries the
 // sub-TLVs of an active dataset — its timestamp, Channel and Channel Mask,
 // PAN ID and Extended PAN ID, Network Name and Network Key, Mesh-Local
-// Prefix, PKSc and Security Policy — in the sizes chip's getters demand (:193-301), the first of
-// each type (Locate, :173-186). On top it refuses an empty Network Name,
+// Prefix, PKSc and Security Policy — in the sizes chip's getters demand (:209-317), the first of
+// each type (Locate, :174-187). On top it refuses an empty Network Name,
 // which the ThreadNetworkStruct's constraint "1 to 16" could not serve
 // (chip's GetNetworkName checks the maximum only, :273-281).
 func parseDataset(blob []byte) (directoryEntry, error) {
@@ -421,19 +421,19 @@ func parseDataset(blob []byte) (directoryEntry, error) {
 	if err != nil {
 		return directoryEntry{}, datasetError("not a framed dataset of at most %d bytes", maxDatasetLen)
 	}
-	extPANID, err := view.ExtPANID() // :230-237
+	extPANID, err := view.ExtPANID() // :246-253
 	if err != nil {
 		return directoryEntry{}, datasetError("%w", err)
 	}
-	timestamp, err := view.ActiveTimestamp() // :193-200
+	timestamp, err := view.ActiveTimestamp() // :209-216
 	if err != nil {
 		return directoryEntry{}, datasetError("%w", err)
 	}
-	channel, err := view.Channel() // :202-211
+	channel, err := view.Channel() // :218-227
 	if err != nil {
 		return directoryEntry{}, datasetError("%w", err)
 	}
-	name, err := view.NetworkName() // :257-265
+	name, err := view.NetworkName() // :273-281
 	if err != nil {
 		return directoryEntry{}, datasetError("%w", err)
 	}
@@ -441,12 +441,12 @@ func parseDataset(blob []byte) (directoryEntry, error) {
 		return directoryEntry{}, datasetError("an empty Network Name")
 	}
 	for _, check := range []func() error{
-		func() error { _, err := view.ChannelMask(); return err },     // :285-292
-		func() error { _, err := view.NetworkKey(); return err },      // :248-255
-		func() error { _, err := view.MeshLocalPrefix(); return err }, // :239-246
-		func() error { _, err := view.PANID(); return err },           // :267-274
-		func() error { _, err := view.PSKc(); return err },            // :276-283
-		func() error { _, err := view.SecurityPolicy(); return err },  // :294-301
+		func() error { _, err := view.ChannelMask(); return err },     // :301-308
+		func() error { _, err := view.NetworkKey(); return err },      // :264-271
+		func() error { _, err := view.MeshLocalPrefix(); return err }, // :255-262
+		func() error { _, err := view.PANID(); return err },           // :283-290
+		func() error { _, err := view.PSKc(); return err },            // :292-299
+		func() error { _, err := view.SecurityPolicy(); return err },  // :310-317
 	} {
 		if err := check(); err != nil {
 			return directoryEntry{}, datasetError("%w", err)

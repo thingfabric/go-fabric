@@ -280,7 +280,7 @@ func (s *Server) Host() Host {
 // TLSCredentials are what a transport uploads with: its TLS
 // endpoint and the endpoint's root and client certificates, DER
 // (connectedhomeip's SetTLSCerts, PushAVStreamTransportLogic.cpp
-// :920-1011, which runs just before AllocatePushTransport). The
+// :281-314, called at :1103, which runs just before AllocatePushTransport). The
 // certificates are empty without a TLSCertificates lookup.
 type TLSCredentials struct {
 	Endpoint                 tlsclientmanagement.TLSEndpointStruct
@@ -293,7 +293,7 @@ type TLSCredentials struct {
 // PushTransport). Its method set is ported from connectedhomeip's
 // PushAvStreamTransportDelegate (src/app/clusters/
 // push-av-stream-transport-server/
-// push-av-stream-transport-delegate.h:42-348). The kit's server
+// push-av-stream-transport-delegate.h:60-368). The kit's server
 // validates each command before it calls the port, and keeps
 // CurrentConnections. AllocatePushTransport is checked whole — the
 // transport options, the accessing fabric's TLS endpoint, the URL, the

@@ -24,8 +24,8 @@
 // its axis, is refused at construction. An axis without its
 // position-aware feature has no position: UpOrOpen and DownOrClose set
 // its movement in OperationalStatus, StopMotion stops it, as matter.js's
-// WindowCoveringServer does (WindowCoveringServer.ts:123-141, :487-504,
-// :518-560 at db91886c). GoToLiftPercentage and GoToTiltPercentage decode through
+// WindowCoveringServer does (WindowCoveringServer.ts:123-132, :412-446,
+// :487-504, :518-560 at effbe2151). GoToLiftPercentage and GoToTiltPercentage decode through
 // the definition; the position arithmetic and the travel are the server's.
 package cover
 
@@ -186,7 +186,7 @@ type Config struct {
 	// InitialPositionPercent100ths is the starting value for
 	// CurrentPositionLiftPercent100ths and
 	// TargetPositionLiftPercent100ths (0 = fully open, 10000 = fully
-	// closed, per Matter §5.3.6.11). Ignored without the Lift feature.
+	// closed, per Matter §5.3.6.10). Ignored without the Lift feature.
 	InitialPositionPercent100ths uint16
 	// InitialTiltPositionPercent100ths is the starting value for
 	// CurrentPositionTiltPercent100ths and
@@ -951,7 +951,7 @@ func (s *WindowCoveringServer) setPositions(ctx context.Context, lift, tilt *uin
 
 // SetOperationalStatus records the OperationalStatus bitmap the device
 // reports (global in bits 0-1, lift in bits 2-3, tilt in bits 4-5 —
-// window-covering-cluster.element.ts:128-131 at matter.js db91886c),
+// window-covering-cluster.element.ts:128-131 at matter.js effbe2151),
 // stored without the [Mover] and reported through the change notifier.
 // Bits above the attribute's "max 63" (:55-56) are dropped and logged.
 // ctx is the host's, entered as [WindowCoveringServer.SetCurrentPosition]

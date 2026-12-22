@@ -4,8 +4,9 @@
 // CameraAvSettingsUserLevelManagement: a port of connectedhomeip
 // src/app/clusters/camera-av-settings-user-level-management-server/tests/
 // TestCameraAvSettingsUserLevelManagementCluster.cpp at 6170af84, by
-// meaning. chip's fixture (:99-123) is every feature with five presets on
-// a delegate that accepts everything (:55-97, mockPTZ); chip's
+// meaning; the line numbers of its cases are of that commit. chip's
+// fixture (:99-123) is every feature with five presets on a delegate that
+// accepts everything (:55-97, mockPTZ); chip's
 // HandleMPTZ… calls are the server's MatterInvoke, chip's
 // OnPhysicalMovementComplete the server's PhysicalMovementComplete, and a
 // Shutdown and Startup over the same storage a new server built from the
@@ -352,12 +353,13 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 	})
 }
 
-// TestAvSettingsRules holds chip's rules no chip test case reaches: the
-// feature gates and limits of MPTZSetPosition (:733-780), BUSY while a
-// movement runs (:788), the clamp of MPTZRelativeMove (:849-857), the
-// preset id range and RESOURCE_EXHAUSTED (:1044, :1068), the next free
-// preset id (:593-629) and its start past a restored preset
-// (skipTakenPresetID), a failed movement (:1276-1283), the start-up
+// TestAvSettingsRules holds chip's rules no case of that file reaches
+// (CameraAvSettingsUserLevelManagementLogic.cpp at 043d5633): the feature
+// gates and limits of MPTZSetPosition (:739-786), BUSY while a
+// movement runs (:794), the clamp of MPTZRelativeMove (:855-863), the
+// preset id range and RESOURCE_EXHAUSTED (:1054, :1078), the next free
+// preset id (:599-635) and its start past a restored preset
+// (skipTakenPresetID), a failed movement (:1286-1293), the start-up
 // feature check (:59-64) and the ports a feature needs.
 func TestAvSettingsRules(t *testing.T) { //nolint:funlen // one subtest per rule
 	t.Run("MPTZSetPosition", func(t *testing.T) {

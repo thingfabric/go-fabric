@@ -25,10 +25,10 @@ import (
 // taken (a file renamed, a source that adopted the words at a pin lift) goes
 // through make header-accept with its reason.
 const (
-	headercheckRunsRatchet      = 1264
-	headercheckWordsRatchet     = 18540
-	headercheckShortRatchet     = 1642
-	headercheckShortWordRatchet = 12625
+	headercheckRunsRatchet      = 1261
+	headercheckWordsRatchet     = 18491
+	headercheckShortRatchet     = 1640
+	headercheckShortWordRatchet = 12607
 	headercheckTextsRatchet     = 682
 	headercheckTextWordsRatchet = 6179
 )

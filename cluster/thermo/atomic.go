@@ -252,7 +252,7 @@ func (w *atomicWrites) closeAll() {
 func isOperationalNodeID(id uint64) bool { return id != 0 && id <= 0xFFFF_FFEF_FFFF_FFFF }
 
 // atomicPeerOf derives the Atomic Writer of the request ctx belongs to —
-// matter.js #derivePeerAddress (AtomicWriteHandler.ts:474-482): a remote
+// matter.js #derivePeerAddress (AtomicWriteHandler.ts:484-492 at effbe2151): a remote
 // actor whose subject is an operational node, on its fabric. A local
 // caller (no Interaction Model request behind ctx), a subject that is no
 // peer (one nobody stated, or built by hand without a peer's auth mode), a
@@ -285,7 +285,7 @@ func atomicRequest(fields any) (tdef.AtomicRequestRequest, error) {
 }
 
 // handleAtomicRequest is matter.js ThermostatBaseServer.atomicRequest
-// (ThermostatServer.ts:3086-3103 at db91886c): BeginWrite, CommitWrite or
+// (ThermostatServer.ts:3067-3084 at effbe2151): BeginWrite, CommitWrite or
 // RollbackWrite.
 func (s *ThermostatServer) handleAtomicRequest(ctx context.Context, fields any) (any, error) {
 	req, err := atomicRequest(fields)
@@ -522,10 +522,10 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 // previous value is stored and handed to the port again — and its status
 // stands for every attribute. Mirrors matter.js
 // packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts:322-334 at
-// effbe2151: any failure rolls the one transaction back, and a failure
-// while committing "cannot be traced to one attribute, so it stands for
-// each of them" (AtomicWriteHandlerTest.ts:489-515 "discards a valid
-// Presets write when the Schedules write fails"; W3-clua1-02). The
+// effbe2151: any failure rolls the one transaction back, and the status of
+// a failed commit goes to every attribute (AtomicWriteHandlerTest.ts:515-541
+// at effbe2151, "discards a valid Presets write when the Schedules write
+// fails"; W3-clua1-02). The
 // caller holds s.op; unit is the commit's snapshot of the staged values.
 func (s *ThermostatServer) commitAll(ctx context.Context, unit atomicStaged, attrs []datatype.AttributeID, statuses []tdef.AtomicAttributeStatusStruct) bool {
 	s.mu.RLock()

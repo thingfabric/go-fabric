@@ -25,7 +25,7 @@ import (
 // TLV null is nil for every kind. It is the attribute-level counterpart of
 // matter.js TlvOfModel for the values the generated decoders do not cover:
 // matter.js decodes every reported attribute by its model as it arrives
-// (packages/protocol/src/action/client/InputChunk.ts:299-303 at db91886c,
+// (packages/protocol/src/action/client/InputChunk.ts:300-330 at effbe2151,
 // the schema of the attribute's model resolved at :105-124);
 // the controller keeps the node and decodes it here on access. A value of
 // the wrong shape is an error; constraints are not checked.

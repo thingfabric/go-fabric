@@ -522,7 +522,7 @@ type Server struct {
 	veto     specserver.WriteVeto
 	// running counts the commands whose handlers run: the changes made
 	// meanwhile are OriginCommand — the handler moves the state through
-	// the host setters, which take no context. A count, not a flag, so a
+	// the setters the host also calls on its own. A count, not a flag, so a
 	// command that ends does not clear another's (R2-P6-conc-1509); a host
 	// setter on another goroutine while a command runs is still counted
 	// as the command's.
