@@ -45,6 +45,7 @@ connectedhomeip	src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp	2023 P
 connectedhomeip	src/app/clusters/general-commissioning-server/tests/TestGeneralCommissioningCluster.cpp	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/joint-fabric-administrator-server/tests/TestJCMCommissionee.cpp	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/occupancy-sensor-server/tests/TestOccupancySensingCluster.cpp	2025 Project CHIP Authors
+connectedhomeip	src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/push-av-stream-transport-server/tests/TestPushAVStreamTransportCluster.cpp	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/push-av-stream-transport-server/tests/TestURLParsing.cpp	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/thermostat-server/Setpoints.cpp	2026 Project CHIP Authors
@@ -83,3 +84,5 @@ connectedhomeip	src/crypto/tests/TestPersistentStorageOpKeyStore.cpp	2022 Projec
 connectedhomeip	src/setup_payload/tests/TestAdditionalDataPayload.cpp	2021-2022 Project CHIP Authors
 matterjs-server	*	2025-2026 Open Home Foundation
 matterjs-server	packages/ws-controller/.mocharc.cjs	2022-2023 Project CHIP Authors
+zigbee-herdsman-converters	*	2018 Koen Kanters
+aioesphomeapi	*	2018 Otto Winter

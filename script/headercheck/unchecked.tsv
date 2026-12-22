@@ -38,7 +38,7 @@ notes/parity/matter/	header	fixture generators without a header line, which run 
 notes/reads/2026-12-21-gkm-max64-probe.js	header	a probe kept with a dated read; its comments are measured
 script/aheadcheck/caught-up.txt	header,overlap	a list a check reads
 script/citecheck/testdata/sample.go.txt	header	a test fixture whose line numbers a test states; its comments are measured
-script/extract-from-matter-js.ts	header	a script without a header line; its comments are measured
+script/extract-from-matter-js.ts	header	a script without a header line, which copies three rules of matter.js by hand and cites each; its comments are measured
 script/extract-levels-from-matter-js.ts	header	a script without a header line; its comments are measured
 script/headercheck/carried.tsv	header,overlap	a list of paths
 script/headercheck/chip.tsv	header,overlap	a list of paths

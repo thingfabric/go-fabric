@@ -53,7 +53,7 @@ set -euo pipefail
 #
 # The deliberate limit of this measurement: the pin governs the *extract*, and
 # the remedy this script prints regenerates the extract. It does not govern
-# the hand-written port of matter.js's behaviour — packages/protocol/src/
+# the hand-written code that follows matter.js — packages/protocol/src/
 # session, packages/node/src/behaviors and the rest — which carries no
 # recorded pin at all. Commits there are reported below as context and are
 # never counted toward the threshold, because failing on them would demand an

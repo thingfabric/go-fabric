@@ -14,7 +14,7 @@
 // schema.DeviceTypeName's; the module keeps no second label table
 // (review 2026-11 W5-api-15).
 //
-// It is matter.js's support/codegen/src/endpoints translated: matter.js
+// It is a port of matter.js support/codegen/src/endpoints: matter.js
 // generates packages/node/src/devices and packages/node/src/endpoints from
 // the model (EndpointFile.ts, RequirementGenerator.ts,
 // ClusterRequirements.ts); so does this module. See

@@ -47,20 +47,40 @@ const (
 	MatterJS Source = iota
 	CHIP
 	MatterJSServer
+	ZigbeeConverters
+	AioESPHomeAPI
 	// SourceCount is the number of sources.
 	SourceCount
 )
 
-var names = [SourceCount]string{MatterJS: "matter.js", CHIP: "connectedhomeip", MatterJSServer: "matterjs-server"}
+// projects are the sources: a further one is a constant above, an entry
+// here, a statement pattern (select.go) and its notice ([NoticesFile]).
+var projects = [SourceCount]struct {
+	name, licence string
+	// licenceFile is the project's licence text in this repository, for a
+	// project whose files carry no notice of their own: the notice is the
+	// one it states.
+	licenceFile string
+}{
+	MatterJS:         {name: "matter.js", licence: "Apache-2.0"},
+	CHIP:             {name: "connectedhomeip", licence: "Apache-2.0"},
+	MatterJSServer:   {name: "matterjs-server", licence: "Apache-2.0"},
+	ZigbeeConverters: {name: "zigbee-herdsman-converters", licence: "MIT", licenceFile: "licenses/LICENSE-zigbee-herdsman-converters.txt"},
+	AioESPHomeAPI:    {name: "aioesphomeapi", licence: "MIT", licenceFile: "ble/esphome/licenses/LICENSE-aioesphomeapi.txt"},
+}
 
 // String is the project's name.
-func (s Source) String() string { return names[s] }
+func (s Source) String() string { return projects[s].name }
+
+// LicenceFile is the licence text in this repository that states the
+// project's notice, "" for a project whose files state it.
+func (s Source) LicenceFile() string { return projects[s].licenceFile }
 
 // parseSource is the source called name.
 func parseSource(name string) (Source, bool) {
-	for s, n := range names {
-		if n == name {
-			return Source(s), true //nolint:gosec // G115: an index of a three-element array
+	for s, p := range projects {
+		if p.name == name {
+			return Source(s), true //nolint:gosec // G115: an index of the array of sources
 		}
 	}
 	return 0, false
@@ -84,7 +104,7 @@ func (s Sources) List() []Source {
 	var out []Source
 	for i, in := range s {
 		if in {
-			out = append(out, Source(i)) //nolint:gosec // G115: an index of a three-element array
+			out = append(out, Source(i)) //nolint:gosec // G115: an index of a the array of sources
 		}
 	}
 	return out
@@ -99,11 +119,11 @@ func Line(notices [SourceCount][]Notice) string {
 			continue
 		}
 		var claim strings.Builder
-		claim.WriteString(names[s])
+		claim.WriteString(projects[s].name)
 		for _, n := range list {
 			claim.WriteString(", Copyright " + n.String())
 		}
-		out = append(out, claim.String()+", Apache-2.0")
+		out = append(out, claim.String()+", "+projects[s].licence)
 	}
 	if len(out) == 0 {
 		return Copyright

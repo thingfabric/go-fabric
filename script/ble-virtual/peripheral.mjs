@@ -7,7 +7,7 @@
 // btvirt controller, and a Wi-Fi NetworkCommissioning server that accepts
 // the credentials the commissioner sends and "connects".
 //
-// Modelled on matter.js's own BLE example at the pin 0ceb202d,
+// It ports parts of matter.js's own BLE example at the pin 0ceb202d,
 // examples/device-onoff-advanced/src/DeviceNodeFull.ts (the ServerNode with
 // discoveryCapabilities.ble, ble.enable, the Wi-Fi variant behind
 // --ble-fake-wifi) and its cluster/DummyWifiNetworkCommissioningServer.ts

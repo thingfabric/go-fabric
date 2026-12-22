@@ -35,6 +35,9 @@ import (
 // Every tracked file is measured or has a row in unchecked.tsv; one that is
 // neither, or whose comments cannot be read to their end, fails.
 //
+// Measured are the sources with a clone (sources.go): matter.js,
+// connectedhomeip and matterjs-server.
+//
 // The measurement is sufficient, not necessary: it sees no code, no string
 // literal, no text of a file left out, no shorter or reworded run, and
 // nothing of another commit or part of a source. overlap.json names its measure, so another one
@@ -195,7 +198,7 @@ func (c *corpus) runs(named func(file string) fileheader.Sources) []run {
 			r := run{file: b.file, line: b.line, text: strings.Join(b.words[start:start+runWords], " ")}
 			first := true
 			for s, f := range in {
-				src := fileheader.Source(s) //nolint:gosec // G115: an index of a three-element array
+				src := fileheader.Source(s) //nolint:gosec // G115: an index of the array of sources
 				if own := named(b.file)[s]; f != "" && (first || own && !r.named) {
 					r.source, r.from, r.named, first = src, f, own, false
 				}
@@ -315,6 +318,16 @@ func checkNotices(w *bytes.Buffer, root string, heads [fileheader.SourceCount]ma
 	chip, err := fileheader.ReadCHIPSources(root)
 	if err != nil {
 		return nil, err
+	}
+	for i := range heads {
+		src := fileheader.Source(i) //nolint:gosec // G115: an index of the array of sources
+		if file := src.LicenceFile(); file != "" {
+			raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file))) //nolint:gosec // G304: a file of the checkout
+			if err != nil {
+				return nil, err
+			}
+			heads[i] = map[string]string{file: string(raw)}
+		}
 	}
 	now, gone := fileheader.CollectNotices(heads, chip.Files())
 	var out []string

@@ -145,7 +145,8 @@ func TestSnapshotDirections(t *testing.T) {
 }
 
 const notices = "# source\tfile, * for every other one\tcopyright notices of its header\n" +
-	"matter.js\t*\t2022-2026 Matter.js Authors\nmatterjs-server\t*\t2025-2026 Open Home Foundation\n"
+	"matter.js\t*\t2022-2026 Matter.js Authors\nmatterjs-server\t*\t2025-2026 Open Home Foundation\n" +
+	"zigbee-herdsman-converters\t*\t2018 Koen Kanters\naioesphomeapi\t*\t2018 Otto Winter\n"
 
 // fixture is a module and the clones of its three sources, each a git
 // repository.
@@ -195,7 +196,9 @@ func fixture(t *testing.T) (root string, dirs clones, put func(name, text string
 	put(exemptFile, "")
 	put(fileheader.CHIPFile, "")
 	put(fileheader.NoticesFile, notices)
-	put(fileheader.UncheckedFile, "*.json\theader,overlap\tdata\n*.tsv\theader,overlap\tdata\nMakefile\theader\ttest\n")
+	put(fileheader.ZigbeeConverters.LicenceFile(), "Copyright (c) 2018 Koen Kanters\n")
+	put(fileheader.AioESPHomeAPI.LicenceFile(), "Copyright (c) 2018 Otto Winter\n")
+	put(fileheader.UncheckedFile, "*.json\theader,overlap\tdata\n*.tsv\theader,overlap\tdata\n*.txt\theader,overlap\tdata\nMakefile\theader\ttest\n")
 	put(snapshotFile, `{"carriedRuns":{}}`)
 	return root, dirs, put
 }
@@ -237,10 +240,10 @@ func TestOverlapEndToEnd(t *testing.T) {
 	check("a file of an unknown type", false, "a/new.xyz: a file the measurement cannot read", "1 not measured")
 	put("a/new.xyz.ts", "/* no end\n")
 	check("a file that cannot be read", false, "a/new.xyz.ts: its comments cannot be read", "2 not measured")
-	put(fileheader.UncheckedFile, "*.json\theader,overlap\tdata\n*.tsv\toverlap\tdata\n*.xyz\toverlap\ttest\n*.gone\toverlap\ttest\n")
+	put(fileheader.UncheckedFile, "*.json\theader,overlap\tdata\n*.tsv\toverlap\tdata\n*.txt\toverlap\tdata\n*.xyz\toverlap\ttest\n*.gone\toverlap\ttest\n")
 	put("a/new.xyz.ts", "/* an end */\n")
 	check("a row that leaves out nothing", false, "the overlap row *.gone leaves out no file")
-	put(fileheader.UncheckedFile, "*.json\toverlap\tdata\n*.tsv\toverlap\tdata\n*.xyz\toverlap\ttest\n")
+	put(fileheader.UncheckedFile, "*.json\toverlap\tdata\n*.tsv\toverlap\tdata\n*.txt\toverlap\tdata\n*.xyz\toverlap\ttest\n")
 	check("a row for it", false)
 	put(fileheader.CarriedFile, "a/a.go\tmatter.js\tpackages/x/src/Gone.ts\n")
 	check("a listed source file that is not there, for no text", false, "matter.js has no packages/x/src/Gone.ts", "a/a.go carries no text of matter.js")

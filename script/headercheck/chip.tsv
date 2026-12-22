@@ -9,6 +9,7 @@ cluster/camera/avstream_chip_test.go	src/app/clusters/camera-av-stream-managemen
 cluster/camera/chime_chip_test.go	src/app/clusters/chime-server/tests/TestChimeCluster.cpp
 cluster/camera/provider_chip_test.go	src/app/clusters/webrtc-transport-provider-server/tests/TestWebRTCTransportProviderCluster.cpp
 cluster/camera/pushtransport_chip_test.go	src/app/clusters/push-av-stream-transport-server/tests/TestPushAVStreamTransportCluster.cpp,src/app/clusters/push-av-stream-transport-server/tests/TestURLParsing.cpp
+cluster/camera/pushurl.go	src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp
 cluster/camera/zone_chip_test.go	src/app/clusters/zone-management-server/tests/TestZoneManagementCluster.cpp,src/app/clusters/zone-management-server/tests/TestZoneManagementClusterBackwardsCompatibility.cpp,src/app/clusters/zone-management-server/tests/TestZonePolygon.cpp
 cluster/closure/closurecontrol_features_chip_test.go	src/app/clusters/closure-control-server/tests/TestClosureControlCluster.cpp
 cluster/core/diagnostic_logs.go	src/app/clusters/diagnostic-logs-server/BDXDiagnosticLogsProvider.cpp,src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp

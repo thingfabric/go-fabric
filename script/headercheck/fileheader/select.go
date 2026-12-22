@@ -98,6 +98,9 @@ var (
 		MatterJS:       regexp.MustCompile(portPhrase + `(?:matter\.js\b|packages/|support/)`),
 		CHIP:           regexp.MustCompile(portPhrase + `(?:connectedhomeip\b|chip's\b)`),
 		MatterJSServer: regexp.MustCompile(portPhrase + `(?:matterjs-server\b|packages/ws-(?:controller|client)/)`),
+		// A table matter.js takes from there is named by its origin too.
+		ZigbeeConverters: regexp.MustCompile(`(?i)\bfrom zigbee-herdsman-converters\b`),
+		AioESPHomeAPI:    regexp.MustCompile(portPhrase + `aioesphomeapi\b`),
 	}
 
 	// negated is the end of the text before a statement that denies it:
@@ -349,7 +352,7 @@ func stated(text string) origins {
 				continue
 			}
 			sentence := text[m[0]:]
-			if at := portStatements[MatterJSServer].FindStringIndex(sentence); Source(s) == MatterJS && at != nil && at[0] == 0 { //nolint:gosec // G115: an index of a three-element array
+			if at := portStatements[MatterJSServer].FindStringIndex(sentence); Source(s) == MatterJS && at != nil && at[0] == 0 { //nolint:gosec // G115: an index of the array of sources
 				continue // a packages/ path of matterjs-server
 			}
 			if end := sentenceEnd.FindStringIndex(sentence); end != nil {

@@ -21,7 +21,8 @@ import (
 // headers state them at the commit the module follows: for matter.js and
 // matterjs-server the notice nearly every file carries ("*") and each file
 // that carries another, for connectedhomeip, whose notices differ by file,
-// each file [CHIPFile] names. `make header-check` holds it to the sources,
+// each file [CHIPFile] names, for a project without notices in its files the
+// one of its licence text. `make header-check` holds it to the sources,
 // `make header-report` writes it.
 const NoticesFile = "script/headercheck/notices.tsv"
 
@@ -169,7 +170,7 @@ func (n Notices) Text() string {
 			for i, notice := range files[f] {
 				cells[i] = notice.String()
 			}
-			fmt.Fprintf(&b, "%s\t%s\t%s\n", names[s], f, cmp.Or(strings.Join(cells, "; "), noNotice))
+			fmt.Fprintf(&b, "%s\t%s\t%s\n", Source(s), f, cmp.Or(strings.Join(cells, "; "), noNotice))
 		}
 	}
 	return b.String()
@@ -204,6 +205,12 @@ func CollectNotices(heads [SourceCount]map[string]string, chip []string) (Notice
 			} else {
 				out[s][f] = list
 			}
+		}
+	}
+	for s := range out {
+		src := Source(s) //nolint:gosec // G115: an index of the array of sources
+		if file := src.LicenceFile(); file != "" {
+			out[s][everyOther] = HeadNotices(heads[s][file])
 		}
 	}
 	var gone []error
