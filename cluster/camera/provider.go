@@ -663,8 +663,10 @@ func streamIDOf(id *spec.Nullable[uint16]) *spec.Nullable[uint16] {
 
 // provideOffer carries out ProvideOffer. Mirrors chip HandleProvideOffer
 // (:843-1133): the constraints; a session id names the invoker's session
-// (NOT_FOUND otherwise) and a re-offer keeps its id, taking the stream
-// ids (VideoStreamID, AudioStreamID) the request names; a null id is a new session,
+// (NOT_FOUND otherwise) and a re-offer keeps its id, taking of each kind
+// the stream id (VideoStreamID, AudioStreamID) or the list the request names
+// and the session's streams when it names neither
+// (WebRTCTransportProviderCluster.cpp:982-1044 at 043d5633); a null id is a new session,
 // validated as SolicitOffer's but RESOURCE_EXHAUSTED when the camera
 // cannot provide the usage; then the port, and the session it returns is
 // stored.
@@ -708,12 +710,12 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 		args.OriginatingEndpointID = existing.PeerEndpointId
 	}
 	if !req.WebRtcSessionId.Null {
-		args.SessionID = existing.Id // :926-948
-		if req.VideoStreamId != nil {
-			args.VideoStreams = nullableList(req.VideoStreamId)
+		args.SessionID = existing.Id
+		if args.VideoStreams, err = p.reofferedStreams(req.VideoStreamId, req.VideoStreams, true, existing.VideoStreams); err != nil {
+			return nil, err
 		}
-		if req.AudioStreamId != nil {
-			args.AudioStreams = nullableList(req.AudioStreamId)
+		if args.AudioStreams, err = p.reofferedStreams(req.AudioStreamId, req.AudioStreams, false, existing.AudioStreams); err != nil {
+			return nil, err
 		}
 	} else {
 		videos, audios, err := p.checkStreams(r) // :955-1016
@@ -766,6 +768,22 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 		resp.AudioStreamId = streamIDOf(session.AudioStreamId)
 	}
 	return resp, nil
+}
+
+// reofferedStreams are a re-offer's streams of one kind: the deprecated
+// id's, else the validated list, else the session's own, so that the camera
+// goes on using and counting them.
+func (p *Provider) reofferedStreams(id *spec.Nullable[uint16], list *[]uint16, video bool, current *[]uint16) (*[]uint16, error) {
+	if id != nil {
+		return nullableList(id), nil
+	}
+	if list != nil {
+		return p.streamList(list, video, nil)
+	}
+	if current == nil {
+		return nil, nil
+	}
+	return new(slices.Clone(*current)), nil
 }
 
 // nullableList is a re-offer's deprecated stream id as a list: empty for

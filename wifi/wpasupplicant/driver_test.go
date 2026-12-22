@@ -280,7 +280,7 @@ func TestConnect(t *testing.T) {
 		}
 	}
 	args := addNetworkArgs(t, b)
-	if len(args) != 3 || args["ssid"].Value() != "lab" || args["psk"].Value() != testCredential || args["key_mgmt"].Value() != "SAE WPA-PSK" {
+	if len(args) != 4 || args["ieee80211w"].Value() != int32(1) || args["ssid"].Value() != "lab" || args["psk"].Value() != testCredential || args["key_mgmt"].Value() != "SAE WPA-PSK" {
 		t.Errorf("AddNetwork %v", args)
 	}
 }

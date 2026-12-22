@@ -45,6 +45,13 @@ func TestAvStreamConfigRules(t *testing.T) {
 		{"an attribute chip does not take", func(c *camera.AvStreamConfig) {
 			c.Features, c.Attributes = csdef.FeatureVideo, []datatype.AttributeID{csdef.AttrImageRotationDiscreteAngles}
 		}, camera.ErrAvStreamConfig},
+		{"VDO without a Viewport :187-192 at 043d5633", func(c *camera.AvStreamConfig) { c.Features, c.Initial = csdef.FeatureVideo, csdef.Patch{} }, camera.ErrAvStreamConfig},
+		{"a speaker volume below the minimum :202-208 at 043d5633", func(c *camera.AvStreamConfig) {
+			c.Features, c.Initial = csdef.FeatureAudio|csdef.FeatureSpeaker, csdef.Patch{SpeakerMinLevel: new(uint8(10)), SpeakerVolumeLevel: new(uint8(5))}
+		}, camera.ErrAvStreamConfig},
+		{"a microphone volume above the maximum :210-216 at 043d5633", func(c *camera.AvStreamConfig) {
+			c.Features, c.Initial = csdef.FeatureAudio, csdef.Patch{MicrophoneMaxLevel: new(uint8(50)), MicrophoneVolumeLevel: new(uint8(60))}
+		}, camera.ErrAvStreamConfig},
 		{"VDO without its port", func(c *camera.AvStreamConfig) { c.Features, c.Video = csdef.FeatureVideo, nil }, camera.ErrNoStreamPort},
 		{"SNP without the capture", func(c *camera.AvStreamConfig) { c.Features, c.Capture = csdef.FeatureSnapshot, nil }, camera.ErrNoStreamPort},
 	}
@@ -230,6 +237,12 @@ func TestAvStreamHostRules(t *testing.T) {
 		t.Fatalf("streams set by the host: %v", err)
 	}
 	// The aspect ratio (:1150-1167): 1280x960 is 4:3 on a 16:9 sensor.
+	// No area of the 1920x1080 sensor: past its edge, inverted, empty
+	// (IsValidViewport, CameraAVStreamManagementCluster.cpp:1192-1216 at
+	// 043d5633).
+	for _, vp := range []csdef.ViewportStruct{{X1: 640, Y1: 360, X2: 2560, Y2: 1440}, {X1: 65000, Y1: 65000, X2: 1384, Y2: 616}, {X2: 1920}} {
+		wantCode(t, "outside the sensor", writeStream(a, csdef.AttrViewport, vp), contract.StatusConstraintError)
+	}
 	wantCode(t, "4:3", writeStream(a, csdef.AttrViewport, csdef.ViewportStruct{X2: 1280, Y2: 960}), contract.StatusConstraintError)
 	if err := a.SetAttributes(context.Background(), specbase.Values{csdef.AttrViewport: csdef.ViewportStruct{X2: 1280, Y2: 960}}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Fatalf("host 4:3: %v", err)

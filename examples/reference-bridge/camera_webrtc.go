@@ -173,12 +173,21 @@ func (c *demoCamera) acquireStreams(ctx context.Context, id uint16, videos, audi
 // OnTransportReleaseAudioVideoStreams, camera-av-stream-manager.cpp:
 // 1027-1086): the streams the session counted are counted down, once.
 func (c *demoCamera) releaseStreams(ctx context.Context, id uint16) {
+	c.countDown(ctx, id, c.takeStreams(id))
+}
+
+// takeStreams takes what the session counted out of the record.
+func (c *demoCamera) takeStreams(id uint16) camSessionStreams {
 	c.mu.Lock()
-	got, ok := c.sessionStreams[id]
+	defer c.mu.Unlock()
+	got := c.sessionStreams[id]
 	delete(c.sessionStreams, id)
-	c.mu.Unlock()
+	return got
+}
+
+func (c *demoCamera) countDown(ctx context.Context, id uint16, got camSessionStreams) {
 	host := c.camera.CameraAvStreamManagement().Host()
-	if !ok || host == nil {
+	if host == nil {
 		return
 	}
 	for _, a := range got.audios {
@@ -324,27 +333,6 @@ func (c *demoCamera) sendSDP(ctx context.Context, id uint16, what string, send f
 			}
 		}
 	}()
-}
-
-// livestreamPrivacyOn is LiveStreamPrivacyModeChanged(true)
-// (webrtc-provider-manager.cpp:1063-1087): every session ends with End
-// reason PrivacyMode (the End chosen at :990-997 while
-// mSoftLiveStreamPrivacyEnabled) and is cleaned up (:999-1000,
-// CleanupSession: its streams released). The camera-app sends End
-// asynchronously and releases at once; here the release comes first, so
-// a requestor that reads the counts after End sees them released either
-// way. [camera.Provider.End] takes the session out of CurrentSessions.
-func (c *demoCamera) livestreamPrivacyOn(ctx context.Context) {
-	_, provider, ok := c.provider()
-	if !ok {
-		return
-	}
-	for _, s := range provider.Sessions() {
-		c.sessionEnded(ctx, s.Id)
-		if err := provider.End(c.lifeContext(), s.Id, wpdef.WebRTCEndReasonPrivacyMode); err != nil { //nolint:contextcheck // the daemon's life ends the session's end, not the privacy change that asked for it
-			c.logger.Info("camerasim.privacyend", slog.Uint64("session", uint64(s.Id)), slog.Any("err", err))
-		}
-	}
 }
 
 // dtlsFingerprint is the SHA-256 fingerprint of the camera's DTLS

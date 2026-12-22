@@ -354,8 +354,9 @@ const (
 // demoPanel is a closure panel (ClosurePanel, 0x0231): one movable part
 // with a position and a latch, the ClosureDimension of connectedhomeip's
 // closure-app panels — PS, LT, UT, LM, SP, RO; Resolution 1 %, StepValue
-// 10 %, millimetres, rotating about a centred vertical axis with a
-// top-inside overflow, latching and unlatching remotely; it starts fully
+// 10 %, 0 to 360 degrees about a centred vertical axis with a
+// top-inside overflow, as its second panel at 043d5633
+// (ClosureManager.cpp:110-126, :235-241), latching and unlatching remotely; it starts fully
 // closed (100.00 %), latched, speed Auto, with a null target
 // (ClosureDimensionEndpoint.cpp Init :50-71, ClosureManager.cpp
 // SetClosurePanelInitialState :169-207). A command unlatches first when
@@ -380,7 +381,7 @@ func newDemoPanel(name string) *demoPanel { return &demoPanel{name: name} }
 // device builds the ClosurePanel.
 func (p *demoPanel) device(ctx context.Context, opts device.Options) (*device.ClosurePanel, error) {
 	auto := cdim.ThreeLevelAutoAuto
-	resolution, step, unit := uint16(100), panelStepValue, cdim.ClosureUnitMillimeter
+	resolution, step, unit := uint16(100), panelStepValue, cdim.ClosureUnitDegree
 	axis, overflow := cdim.RotationAxisCenteredVertical, cdim.OverflowTopInside
 	latching := cdim.LatchControlModesRemoteLatching | cdim.LatchControlModesRemoteUnlatching
 	// The Descriptor's TagList, which matter.js's ClosurePanel device
@@ -393,7 +394,7 @@ func (p *demoPanel) device(ctx context.Context, opts device.Options) (*device.Cl
 		DimensionHandler: p,
 		Initial: cdim.Patch{
 			Resolution: &resolution, StepValue: &step, Unit: &unit,
-			UnitRange:         new(spec.ValueOf(cdim.UnitRangeStruct{Min: 0, Max: 10000})),
+			UnitRange:         new(spec.ValueOf(cdim.UnitRangeStruct{Min: 0, Max: 360})),
 			LimitRange:        &cdim.RangePercent100thsStruct{Min: 0, Max: percent100thsMax},
 			RotationAxis:      &axis,
 			Overflow:          &overflow,

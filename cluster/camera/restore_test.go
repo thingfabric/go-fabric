@@ -63,3 +63,23 @@ func TestPushTransportRestoresItsConnections(t *testing.T) {
 		t.Fatalf("Connections %+v", got)
 	}
 }
+
+// TestRestorePassesOverAnInvalidViewport: a kept Viewport outside the
+// sensor leaves the configured one and the other kept values are taken
+// (CameraAVStreamManagementCluster.cpp:1481-1505 at 043d5633,
+// TestStartupRejectsInvalidPersistedViewport).
+func TestRestorePassesOverAnInvalidViewport(t *testing.T) {
+	a, _ := newChipAvStream(t)
+	before := readStream[csdef.ViewportStruct](t, a, csdef.AttrViewport)
+	if err := a.RestoreAttributes(context.Background(), specbase.Values{
+		csdef.AttrViewport: csdef.ViewportStruct{X1: 640, Y1: 360, X2: 2560, Y2: 1440}, csdef.AttrMicrophoneMuted: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if vp := readStream[csdef.ViewportStruct](t, a, csdef.AttrViewport); vp != before {
+		t.Errorf("Viewport %+v, want the configured %+v", vp, before)
+	}
+	if !readStream[bool](t, a, csdef.AttrMicrophoneMuted) {
+		t.Error("the other kept values were not taken")
+	}
+}

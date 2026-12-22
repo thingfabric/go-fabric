@@ -6475,8 +6475,11 @@ follows connectedhomeip's `CameraAVStreamManagementCluster.cpp` at
 `6170af84`: the configuration check of `Init` (:76-160), each request in
 chip's order with chip's status codes (:2065-2669), a reused stream
 narrowed to the intersection of both ranges, reference counts that refuse
-to deallocate a stream in use or an Internal one (:486-557), the aspect
-ratio rule of `SetViewport` (:1137-1171), the privacy modes and the image
+to deallocate a stream in use or an Internal one (:486-557), the viewport's
+rule (`IsValidViewport` at `043d5633`, :1192-1216: an area of the sensor in
+its aspect ratio) for a write, for the configuration and for a kept value,
+which is passed over when it breaks the rule (:1481-1505), the start levels
+of speaker and microphone (:202-216 there), the privacy modes and the image
 size bound on capture. The host supplies the encoders through
 `VideoStreamPort`, `AudioStreamPort`, `SnapshotStreamPort` and
 `SnapshotCapturePort`; the ports are called outside the server's lock.
@@ -6892,6 +6895,11 @@ AmbientContextTypeSupported list from the host neither filters the held
 detections nor re-checks ObjectCountConfig: chip's
 `SetAmbientContextTypeSupported` checks the list, copies it and notifies
 (`:190-203`) (R2-C2-fsm-1458).
+
+A closed server (`MatterClose`) ends its detections, the object count and
+the derived attributes without an event, as chip's `Shutdown` (`:91-118` at
+`043d5633`); unlike there the supported types stay, because no application
+start sets them again here.
 
 ObjectCount idles at 0 although the model constrains it to at least 1:
 matter.js's model pairs `constraint: "min 1"` with `default: 0`
@@ -8076,7 +8084,8 @@ interface's `State` `:287-418` with eight retries after an authentication
 timeout `:56-61`), under the Ahead row of
 BD-chip-WiFiNetworkCommissioningServer. Seven things differ. (1) A join that
 does not end in Success removes the network it added; connectedhomeip
-keeps it until the next join removes the current network (`:861-877`).
+disables it and keeps it until the next join removes every network
+(`:965-985`, `:1036-1067` at `043d5633`).
 Owner decision 2026-11-11: the credential lives in the node's store only,
 and wpa_supplicant must not go on trying a network whose join the node
 reported as failed. (2) The committed network is not written into
@@ -8462,7 +8471,7 @@ secrets.
 
 ### BD-Matter-GroupReceptionBoundedPerKey — at most 256 senders per operational group key hold a replay window; a further sender is refused, nobody evicted
 
-matter.js keeps one reception state per operational key and source node without a bound (`packages/protocol/src/groups/MessagingState.ts:19`, `:80-90` at `db91886c`); connectedhomeip caches the senders per fabric — 15 data, 2 control by default (`src/lib/core/CHIPConfig.h:832-844` at `6170af84`) — and replaces the least recently used sender when the table is full (`src/transport/GroupPeerMessageCounter.cpp:59-98`). go-fabric holds at most 256 senders per operational key (`groups/decode.go` `maxGroupSendersPerKey`, chosen from memory: tens of kilobytes per key at most) and refuses a sender beyond them without evicting one, because eviction lets a party without the key replay a recorded datagram of an evicted sender (R2-P0-rv-B01, owner decisions 22 and 133). The cost: a key set with more than 256 group senders over its life — senders that left keep their places until the key goes — drops the later ones; the first refusal per key is logged at warn (`groups.reception.full`). A replay window survives a `ForgetFabric` and the reload that follows it while the reloaded key set keeps the same keys (`groups/manager.go`, parked windows). Review II, phase 6a (N4-bdnotes-2); pinned by `groups:TestReceptionStateIsBoundedPerKey` and `TestReceptionStateSurvivesForgetAndReload`. Register row above; the row closes when matter.js bounds its reception state.
+matter.js keeps one reception state per operational key and source node without a bound (`packages/protocol/src/groups/MessagingState.ts:19`, `:80-90` at `db91886c`); connectedhomeip caches the senders per fabric — 15 data, 2 control by default (`src/lib/core/CHIPConfig.h:832-844` at `6170af84`) — and, when the table is full, replaces the least recently used sender of the key set that holds the most places (`src/transport/GroupPeerMessageCounter.cpp:53-98` at `043d5633`). go-fabric holds at most 256 senders per operational key (`groups/decode.go` `maxGroupSendersPerKey`, chosen from memory: tens of kilobytes per key at most) and refuses a sender beyond them without evicting one, because eviction lets a party without the key replay a recorded datagram of an evicted sender (R2-P0-rv-B01, owner decisions 22 and 133). The cost: a key set with more than 256 group senders over its life — senders that left keep their places until the key goes — drops the later ones; the first refusal per key is logged at warn (`groups.reception.full`). A replay window survives a `ForgetFabric` and the reload that follows it while the reloaded key set keeps the same keys (`groups/manager.go`, parked windows). Review II, phase 6a (N4-bdnotes-2); pinned by `groups:TestReceptionStateIsBoundedPerKey` and `TestReceptionStateSurvivesForgetAndReload`. Register row above; the row closes when matter.js bounds its reception state.
 
 Until review II, phase 6a this entry was `BD-Matter-GroupReceptionUnbounded`. What follows is its record of the unbounded design and of the evicting bound before it. It was not a departure from matter.js: its behaviour, kept against
 connectedhomeip's bound and recorded because this module carried that

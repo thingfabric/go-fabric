@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"math"
 	"slices"
+	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -63,9 +64,9 @@ import (
 //     zoom 75 (camera-app.cpp:43-64, camera-device.h:84-88); ZoneManagement
 //     with TWODCART, PERZONESENS, USERDEFINED and FOCUSZONES, ten zones and
 //     sensitivity 1..10 (camera-app.cpp:65-77, camera-device.h:69-71).
-//   - "chime" is a Chime with the camera-app's three sounds
-//     (chime-manager.h:41-45 at 6170af84). The camera-app serves Chime on its camera
-//     endpoint; the Camera device type lists no Chime, so here it is a
+//   - "chime" is a Chime with the three sounds the camera-app had at
+//     6170af84 (chime-manager.h:41-45), on its camera endpoint; at 043d5633
+//     it serves none. The Camera device type lists no Chime, so here it is a
 //     device of its own, where the CHIME family finds it by device type.
 //
 // The camera's and the chime's state — the allocated streams, the
@@ -168,6 +169,11 @@ type demoCamera struct {
 	// pushEvents carries the push transports' Begin and End to the
 	// server in the order the transitions happened (R2-P6-conc-2608).
 	pushEvents orderedQueue
+	// privacyEvents carries the privacy modes' changes to the sessions and
+	// the push transports in their order.
+	privacyEvents orderedQueue
+	// frameRate serialises syncFrameRate.
+	frameRate sync.Mutex
 	// sessionStreams are the streams each WebRTC session counted
 	// (camera_webrtc.go acquireStreams), fingerprint the camera's DTLS
 	// certificate fingerprint its answers carry.
@@ -200,6 +206,10 @@ type camTransport struct {
 	session   uint64
 	status    padef.TransportStatusEnum
 	streaming bool
+	// usage is the transport's stream usage, paused whether a privacy mode
+	// covers it: it records nothing then, and triggers pass it by.
+	usage  csdef.StreamUsageEnum
+	paused bool
 	// stop ends a triggered recording; a stale end of a recording a newer
 	// begin re-armed does nothing (latestTimer, R2-P6-conc-2607).
 	stop latestTimer
@@ -303,6 +313,7 @@ func (c *demoCamera) adoptAllocations(st csdef.State) {
 // is the camera's again, as the camera-app loads its connections
 // (push-av-stream-manager.cpp LoadCurrentConnections, :630-671).
 func (c *demoCamera) adoptTransports(conns []padef.TransportConfigurationStruct) {
+	modes := c.privacyModes()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for _, conn := range conns {
@@ -311,8 +322,9 @@ func (c *demoCamera) adoptTransports(conns []padef.TransportConfigurationStruct)
 		}
 		t := &camTransport{status: conn.TransportStatus}
 		if conn.TransportOptions != nil {
-			t.trigger = conn.TransportOptions.TriggerOptions
+			t.trigger, t.usage = conn.TransportOptions.TriggerOptions, csdef.StreamUsageEnum(conn.TransportOptions.StreamUsage)
 		}
+		t.paused = modes.covers(t.usage)
 		c.transports[conn.ConnectionId] = t
 	}
 }
@@ -350,16 +362,16 @@ func (c *demoCamera) build(ctx context.Context) error {
 		{Resolution: minViewport, MaxFrameRate: camSnapshotFrameRate, ImageCodec: csdef.ImageCodecJpeg, RequiresEncodedPixels: false},
 		{Resolution: csdef.VideoResolutionStruct{Width: cam720Width, Height: cam720Height}, MaxFrameRate: camSnapshotFrameRate, ImageCodec: csdef.ImageCodecJpeg, RequiresEncodedPixels: true, RequiresHardwareEncoder: &yes},
 	}
-	usages := []csdef.StreamUsageEnum{csdef.StreamUsageLiveView, csdef.StreamUsageRecording}
+	// GetSupportedStreamUsages (camera-device.cpp:2591-2596 at 043d5633).
+	usages := []csdef.StreamUsageEnum{csdef.StreamUsageLiveView, csdef.StreamUsageRecording, csdef.StreamUsageAnalysis}
 	twoWay := csdef.TwoWayTalkSupportTypeFullDuplex
 	maxEncoders, pixelRate, buffer, bandwidth := camMaxConcurrentEncoders, camMaxEncodedPixelRate, camMaxContentBufferSize, camMaxNetworkBandwidthBps
-	frameRate := cam30fps
 	infrared := false
 	avs.MaxConcurrentEncoders, avs.MaxEncodedPixelRate, avs.VideoSensorParams = &maxEncoders, &pixelRate, &sensor
 	avs.NightVisionUsesInfrared, avs.MinViewportResolution, avs.RateDistortionTradeOffPoints = &infrared, &minViewport, &rdt
 	avs.MaxContentBufferSize, avs.MicrophoneCapabilities, avs.SpeakerCapabilities = &buffer, &audioCaps, &speakerCaps
 	avs.TwoWayTalkSupport, avs.SnapshotCapabilities, avs.MaxNetworkBandwidth = &twoWay, &snapshotCaps, &bandwidth
-	avs.CurrentFrameRate, avs.SupportedStreamUsages = &frameRate, &usages
+	avs.CurrentFrameRate, avs.SupportedStreamUsages = new(uint16(0)), &usages // no stream runs yet
 	if avs.StreamUsagePriorities == nil {
 		avs.StreamUsagePriorities = &usages
 	}
@@ -491,15 +503,17 @@ func (c *demoCamera) build(ctx context.Context) error {
 			c.adoptTransports(st.CurrentConnections)
 		}
 	})
-	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/
-	// camera-av-stream-manager.cpp:702-706 at 6170af84: a change of
-	// SoftLivestreamPrivacyModeEnabled reaches the WebRTC manager
-	// (camera-device.cpp:1670-1677), which ends the sessions when it turned
-	// on (webrtc-provider-manager.cpp:1063-1087). Its own goroutine: the
-	// callback runs inside the stream management's change.
+	// A change of a privacy mode reaches the WebRTC sessions and the push
+	// transports it covers (privacyChanged), in the order of the changes and
+	// apart from the write that made it; a change of the allocated streams
+	// moves CurrentFrameRate.
 	cam.CameraAvStreamManagement().OnChanged(func(ctx context.Context, st csdef.State, ch contract.Change) {
-		if st.SoftLivestreamPrivacyModeEnabled && slices.Contains(ch.Attributes, csdef.AttrSoftLivestreamPrivacyModeEnabled) {
-			go c.livestreamPrivacyOn(ctx)
+		if slices.ContainsFunc(ch.Attributes, isPrivacyMode) {
+			modes := camPrivacy{hard: st.HardPrivacyModeOn, recording: st.SoftRecordingPrivacyModeEnabled, livestream: st.SoftLivestreamPrivacyModeEnabled}
+			c.privacyEvents.post(func() { c.privacyChanged(ctx, modes) })
+		}
+		if slices.Contains(ch.Attributes, csdef.AttrAllocatedVideoStreams) {
+			c.syncFrameRate(ctx)
 		}
 	})
 	return nil
@@ -789,27 +803,26 @@ func (p camProviderPort) SolicitOffer(ctx context.Context, args wpdef.OfferArgs)
 // 397-534, SetRemoteDescription and CreateAnswer at :531-532 for a new
 // session and a re-offer alike): a new session counts its streams first
 // (AcquireAudioVideoStreams, :522), and the Answer command follows the
-// response. A re-offer — its id already in CurrentSessions — starts
-// from that session (chip WebRTCTransportProviderCluster.cpp:926 at
-// 6170af84, outSession = *existingSession) and sets what
-// HandleProvideOffer sets (webrtc-provider-manager.cpp:407-445): the
-// peer, the usage, the fabric and the deprecated stream ids, null
-// without one. The session's stream lists stay, so a re-offer that
-// carries no deprecated id still names its streams ("O.a+", which the
-// server holds CurrentSessions to; TC-WEBRTCP-2.30 step 7).
-//
-// A re-offer counts no streams again: the camera-app's acquires the
-// re-offer's streams a second time and releases them once
-// (AcquireAudioVideoStreams at :522 on every offer, CleanupSession once),
-// which would leave a count no session holds.
+// response. A re-offer — its id already in CurrentSessions — keeps what
+// the session has but the peer, the usage and the streams it uses now: the
+// server hands over the streams the re-offer names and, of a kind it does
+// not name, the session's (webrtc-provider-manager.cpp:443-548 at 043d5633;
+// TC-WEBRTCP-2.30 step 7). The new streams are counted before the former
+// ones are released, so one that stays does not become free in between.
 func (p camProviderPort) ProvideOffer(ctx context.Context, args wpdef.OfferArgs) (wpdef.WebRTCSessionStruct, error) {
 	s, reoffer := p.c.currentSession(args.SessionID)
 	if !reoffer {
 		s = camSession(args)
 		p.c.acquireStreams(ctx, s.Id, args.VideoStreams, args.AudioStreams)
 	} else {
-		s.Id, s.PeerNodeId, s.PeerEndpointId, s.StreamUsage, s.FabricIndex = args.SessionID, args.PeerNodeID, args.OriginatingEndpointID, args.StreamUsage, args.FabricIndex
-		s.VideoStreamId, s.AudioStreamId = camFirst(args.VideoStreams), camFirst(args.AudioStreams)
+		metadata := s.MetadataEnabled
+		s = camSession(args)
+		if args.MetadataEnabled == nil {
+			s.MetadataEnabled = metadata
+		}
+		former := p.c.takeStreams(s.Id)
+		p.c.acquireStreams(ctx, s.Id, args.VideoStreams, args.AudioStreams)
+		p.c.countDown(ctx, s.Id, former)
 	}
 	p.c.answerOffer(ctx, s.Id, args.Sdp)
 	return s, nil
@@ -863,9 +876,13 @@ type camPushPort struct{ c *demoCamera }
 // CMAF session.
 
 func (p camPushPort) AllocatePushTransport(_ context.Context, id uint16, _ datatype.FabricIndex, options padef.TransportOptionsStruct, _ padef.TLSCredentials) error {
+	modes := p.c.privacyModes()
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
-	p.c.transports[id] = &camTransport{trigger: options.TriggerOptions, status: padef.TransportStatusInactive}
+	p.c.transports[id] = &camTransport{
+		trigger: options.TriggerOptions, status: padef.TransportStatusInactive,
+		usage: csdef.StreamUsageEnum(options.StreamUsage), paused: modes.covers(csdef.StreamUsageEnum(options.StreamUsage)),
+	}
 	return nil
 }
 
@@ -882,11 +899,25 @@ func (p camPushPort) DeallocatePushTransport(ctx context.Context, id uint16) err
 	return nil
 }
 
-func (p camPushPort) ModifyPushTransport(_ context.Context, id uint16, options padef.TransportOptionsStruct, _ padef.TLSCredentials) error {
+// ModifyPushTransport takes the new trigger and usage. A usage a privacy
+// mode covers pauses the transport at once; one it no longer covers resumes
+// it once the command is through (push-av-stream-manager.cpp:395-406 at
+// 043d5633).
+func (p camPushPort) ModifyPushTransport(ctx context.Context, id uint16, options padef.TransportOptionsStruct, _ padef.TLSCredentials) error {
+	modes := p.c.privacyModes()
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
-	if t, ok := p.c.transports[id]; ok {
-		t.trigger = options.TriggerOptions
+	t, ok := p.c.transports[id]
+	if !ok {
+		return nil
+	}
+	t.trigger, t.usage = options.TriggerOptions, csdef.StreamUsageEnum(options.StreamUsage)
+	switch covered := modes.covers(t.usage); {
+	case covered:
+		p.c.pauseLocked(ctx, id, t)
+	case t.paused:
+		later := context.WithoutCancel(ctx) // runs after the call returned
+		p.c.privacyEvents.post(func() { p.c.privacyChanged(later, p.c.privacyModes()) })
 	}
 	return nil
 }
@@ -938,7 +969,7 @@ func (p camPushPort) ManuallyTriggerTransport(ctx context.Context, id uint16, re
 		p.c.mu.Unlock()
 		return statusErr(contract.StatusNotFound, "connection %d", id)
 	}
-	active := t.status == padef.TransportStatusActive
+	active := t.status == padef.TransportStatusActive && !t.paused
 	d, maxClip := time.Second, time.Second
 	if tc != nil {
 		d = time.Duration(max(tc.InitialDuration, 1)) * time.Second
@@ -962,7 +993,7 @@ func (p camPushPort) ManuallyTriggerTransport(ctx context.Context, id uint16, re
 func (c *demoCamera) beginTransport(ctx context.Context, id uint16, reason *padef.TriggerActivationReasonEnum, d time.Duration) {
 	c.mu.Lock()
 	t, ok := c.transports[id]
-	if !ok {
+	if !ok || t.paused {
 		c.mu.Unlock()
 		return
 	}
@@ -1048,7 +1079,7 @@ func (c *demoCamera) motionTriggered(ctx context.Context) {
 	var ids []uint16
 	var durations []time.Duration
 	for id, t := range c.transports {
-		if t.trigger.TriggerType != padef.TransportTriggerTypeMotion {
+		if t.trigger.TriggerType != padef.TransportTriggerTypeMotion || t.paused {
 			continue
 		}
 		var tc padef.TransportMotionTriggerTimeControlStruct

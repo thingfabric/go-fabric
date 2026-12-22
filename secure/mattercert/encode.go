@@ -99,9 +99,11 @@ func encodeDN(e *tlv.Encoder, tag uint8, dn *DistinguishedName) error {
 	return e.EndContainer()
 }
 
-// canonicalDNOrder lists a DN's present attributes in the spec's tag order
-// for a DistinguishedName built without Order (the Matter ids, then the
-// CATs, then the standard attributes).
+// canonicalDNOrder lists the attributes of a DistinguishedName built
+// without Order in the order this encoder writes them, which is not the
+// order of their tags: the ids from the root's down to the fabric's, the VVS
+// and the firmware signer's, then the CATs and the standard attributes. The
+// bytes of a certificate built so, and its signature, rest on it.
 func canonicalDNOrder(dn *DistinguishedName) []uint8 {
 	var order []uint8
 	if dn.HasRCACID {

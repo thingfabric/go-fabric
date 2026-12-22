@@ -111,9 +111,8 @@ func (s *CommodityMeteringServer) SetMaximumMeteredQuantities(ctx context.Contex
 // kMaxTariffComponentIDsPerMeteredQuantityEntry, :165-172). An equal
 // list changes nothing (:178-181).
 //
-// chip frees the stored list before it checks the new one (:183-186), so
-// a refused list leaves the attribute's storage empty; this server leaves
-// the attribute as it was.
+// A refused list leaves the attribute as it was
+// (CommodityMeteringCluster.cpp:173-200 at 043d5633).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.

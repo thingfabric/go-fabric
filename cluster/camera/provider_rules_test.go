@@ -10,6 +10,7 @@ package camera_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -217,6 +218,28 @@ func TestProvideOfferRules(t *testing.T) {
 	wantCode(t, "re-offer", statusOf(err), contract.StatusSuccess)
 	if a := m.offers[1]; a.SessionID != id || a.StreamUsage != usage || a.OriginatingEndpointID != 1 || (*a.VideoStreams)[0] != 2 {
 		t.Fatalf("re-offer %+v", a)
+	}
+	// It takes a list as named, and the session's streams of a kind it
+	// does not name (WebRTCTransportProviderCluster.cpp:1017-1044 at 043d5633).
+	reoffer := func(videos *[]uint16) error {
+		_, err := p.MatterInvoke(ctx, wpdef.CmdProvideOffer, newOffer(func(r *wpdef.ProvideOfferRequest) {
+			r.WebRtcSessionId, r.VideoStreamId, r.VideoStreams = spec.ValueOf(id), nil, videos
+		}))
+		return err
+	}
+	if err := reoffer(&[]uint16{1}); err != nil {
+		t.Fatalf("re-offer of a list: %v", err)
+	}
+	if a := m.offers[2]; a.VideoStreams == nil || !slices.Equal(*a.VideoStreams, []uint16{1}) {
+		t.Fatalf("re-offer of a list %+v", a)
+	}
+	wantCode(t, "re-offer of an unknown stream", statusOf(reoffer(&[]uint16{99})), contract.StatusDynamicConstraintError)
+	_, err = p.MatterInvoke(ctx, wpdef.CmdProvideOffer, newOffer(func(r *wpdef.ProvideOfferRequest) {
+		r.WebRtcSessionId, r.VideoStreamId, r.AudioStreams = spec.ValueOf(id), nil, &[]uint16{3}
+	}))
+	wantCode(t, "re-offer of audio", statusOf(err), contract.StatusSuccess)
+	if a := m.offers[3]; a.VideoStreams == nil || !slices.Equal(*a.VideoStreams, []uint16{1}) || a.AudioStreams == nil || !slices.Equal(*a.AudioStreams, []uint16{3}) {
+		t.Fatalf("re-offer of audio %+v, want the session's video too", a)
 	}
 	// Another peer's re-offer of the session is NOT_FOUND (:350-369).
 	_, err = p.MatterInvoke(peer(1, 0x66), wpdef.CmdProvideOffer, newOffer(func(r *wpdef.ProvideOfferRequest) { r.WebRtcSessionId = spec.ValueOf(id) }))

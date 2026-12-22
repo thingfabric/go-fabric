@@ -450,10 +450,8 @@ func TestCameraSimWebRTCReOffer(t *testing.T) {
 	saved := resp.(wpdef.ProvideOfferResponse).WebRtcSessionId
 
 	// TC_WEBRTCP_2_30.py:183-197 at 6170af84 (step 7): the re-offer of the
-	// saved id, its streams as VideoStreams/AudioStreams, which a re-offer
-	// does not read (chip WebRTCTransportProviderCluster.cpp:931-951 reads
-	// only the deprecated ids), answers ProvideOfferResponse with the same
-	// id.
+	// saved id, its streams as VideoStreams and AudioStreams, answers
+	// ProvideOfferResponse with the same id.
 	resp, status = simInvoke(provider, wpdef.CmdProvideOffer, offer(spec.Nullable[uint16]{Value: saved}))
 	if status != contract.StatusSuccess {
 		t.Fatalf("the re-offer of session %d: %v, want ProvideOfferResponse", saved, status)
@@ -461,17 +459,30 @@ func TestCameraSimWebRTCReOffer(t *testing.T) {
 	if got := resp.(wpdef.ProvideOfferResponse).WebRtcSessionId; got != saved {
 		t.Fatalf("the re-offer answered session %d, want %d", got, saved)
 	}
-	// Mirrors chip WebRTCTransportProviderCluster.cpp:926 (outSession =
-	// *existingSession) and the camera-app's HandleProvideOffer
-	// (webrtc-provider-manager.cpp:407-445), which sets the deprecated ids
-	// and leaves the session's stream lists: the session keeps its streams.
+	// The session holds the re-offer's streams, the first of each kind as
+	// the former single id (webrtc-provider-manager.cpp:478-548 at
+	// 043d5633), and counts each once.
 	sessions := c.camera.WebRtcTransportProvider().Underlying().(*camera.Provider).Sessions()
 	if len(sessions) != 1 || sessions[0].VideoStreams == nil || !slices.Equal(*sessions[0].VideoStreams, []uint16{video}) ||
 		sessions[0].AudioStreams == nil || !slices.Equal(*sessions[0].AudioStreams, []uint16{audio}) {
 		t.Fatalf("CurrentSessions after the re-offer = %+v, want the session with its streams", sessions)
 	}
-	if s := sessions[0]; s.VideoStreamId == nil || !s.VideoStreamId.Null || s.AudioStreamId == nil || !s.AudioStreamId.Null {
-		t.Fatalf("the re-offered session's deprecated ids = %v, %v; want null (no deprecated id in the re-offer)", s.VideoStreamId, s.AudioStreamId)
+	if s := sessions[0]; s.VideoStreamId == nil || s.VideoStreamId.Null || s.VideoStreamId.Value != video ||
+		s.AudioStreamId == nil || s.AudioStreamId.Null || s.AudioStreamId.Value != audio {
+		t.Fatalf("the re-offered session's single ids = %v, %v; want %d, %d", s.VideoStreamId, s.AudioStreamId, video, audio)
+	}
+	if v, a := simRefCounts(t, c); v != 1 || a != 1 {
+		t.Fatalf("reference counts after the re-offer %d/%d, want 1/1", v, a)
+	}
+	// A null video id takes the video out of the session.
+	audioOnly := offer(spec.Nullable[uint16]{Value: saved})
+	null := spec.NullOf[uint16]()
+	audioOnly.VideoStreams, audioOnly.AudioStreams, audioOnly.VideoStreamId = nil, nil, &null
+	if _, status := simInvoke(provider, wpdef.CmdProvideOffer, audioOnly); status != contract.StatusSuccess {
+		t.Fatalf("the re-offer without video: %v", status)
+	}
+	if v, a := simRefCounts(t, c); v != 0 || a != 1 {
+		t.Fatalf("reference counts after the re-offer without video %d/%d, want 0/1", v, a)
 	}
 }
 
@@ -606,10 +617,14 @@ func TestCameraSimPushTransportLifecycle(t *testing.T) {
 	if !c.camera.CameraAvStreamManagement().Get(ctx).HardPrivacyModeOn {
 		t.Fatal("HardPrivacyModeOn is off after the app-pipe command")
 	}
+	// The recording ends with the mode on and starts a new session with it
+	// off (camera_privacy_test.go has the modes and usages).
+	wantPush(t, rec, padef.EventPushTransportEnd, 1, 2)
 	wantStatus(t, "Active under hard privacy", port.SetTransportStatus(ctx, []uint16{3}, padef.TransportStatusActive), contract.StatusInvalidInState)
 	if err := f.applyCameraPipeCommand(ctx, `{"Name":"SetHardPrivacyModeOn","Value":false}`); err != nil {
 		t.Fatal(err)
 	}
+	wantPush(t, rec, padef.EventPushTransportBegin, 1, 3)
 
 	// A command-triggered transport records only on ManuallyTriggerTransport
 	// while Active (push-av-stream-manager.cpp:287-315 at 6170af84), for

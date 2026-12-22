@@ -643,10 +643,11 @@ func (c *connection) shiftLocked(discovered []discovery.Address) target {
 // Ahead of matter.js and chip: compareDesirability ranks an address by
 // class, health and DNS priority and knows no host
 // (ServerAddressSet.ts:165-184 at db91886c); chip's lookup scores an
-// address by class alone, every IPv6 link-local first, and keeps the
-// DNS-SD interface only for link-local (src/lib/dnssd/IPAddressSorter.cpp:44-50,
-// src/lib/address_resolve/AddressResolve_DefaultImpl.cpp:130-141 at
-// connectedhomeip 6170af84). Neither tells two SRV targets of one instance
+// address by class, every IPv6 link-local first and one without a route as
+// unusable, and keeps the DNS-SD interface only for link-local
+// (src/lib/dnssd/IPAddressSorter.cpp:30-63, :74-81,
+// src/lib/address_resolve/AddressResolve_DefaultImpl.cpp:133-142 at
+// connectedhomeip 043d5633). Neither tells two SRV targets of one instance
 // apart. The session does: the node answered from an address one target
 // owns (issue 478: a border router answered a Thread node's instance with
 // an SRV to its own host, and its link-local address cost every reconnect

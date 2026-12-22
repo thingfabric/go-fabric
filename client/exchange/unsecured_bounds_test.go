@@ -210,11 +210,13 @@ func s0(m *Manager) *Session {
 
 // expectBusy fails unless d is a StatusReport Busy (general code 8,
 // Secure Channel code 4) whose protocol data is the minimum wait time
-// waitMS, little-endian, that acknowledges the Sigma1 it answers.
+// waitMS, little-endian, that acknowledges the Sigma1 it answers and asks
+// for no acknowledgement itself (connectedhomeip TestCASESession.cpp:918,
+// ClientReceivesBusyTest, at 043d5633).
 func expectBusy(t *testing.T, d decoded, waitMS uint16) {
 	t.Helper()
-	if mrp.SCOpcode(d.proto.Opcode) != mrp.SCOpcodeStatusReport || !d.proto.HasAck || d.proto.Initiator {
-		t.Fatalf("answer %+v, want a StatusReport acknowledging the Sigma1", d.proto)
+	if mrp.SCOpcode(d.proto.Opcode) != mrp.SCOpcodeStatusReport || !d.proto.HasAck || d.proto.NeedsAck || d.proto.Initiator {
+		t.Fatalf("answer %+v, want a StatusReport acknowledging the Sigma1 without the R flag", d.proto)
 	}
 	r, ok := mrp.DecodeStatusReport(d.payload)
 	if !ok || r.General != 8 || r.ProtocolID != mrp.SecureChannelProtocolID || r.Protocol != 4 || len(r.Data) != 2 {
