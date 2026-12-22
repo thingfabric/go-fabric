@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock"
@@ -195,11 +196,8 @@ func (c *clientSessions) flushAll(ctx context.Context) {
 // as on a session of the bridge — by the endpoint tree of the moment, under
 // the same gates and bounds.
 //
-// A command finds the session by its identity (core.WithInvokeSession, the
-// *exchange.Session), not by its id: an id names a session the bridge's
-// registry keeps, and a flow that resolves it there finds none for a session
-// of the client stack. A DiagnosticLogs transfer over BDX is such a flow and
-// is denied on one (F-effbe2151-7).
+// A command finds the session itself by its identity (core.WithInvokeSession,
+// the *exchange.Session): the bridge's registry holds none under its id.
 func (n *Node) serveClientSession(ctx context.Context, x *exchange.Exchange, opcode uint8, payload []byte) error {
 	return n.br.ServeRequest(ctx, x.Session().ID(), foreignExchange{x}, opcode, payload)
 }
@@ -264,6 +262,15 @@ func (s foreignSession) Initiate() (bridge.ForeignExchange, error) {
 		return nil, err
 	}
 	return foreignExchange{x}, nil
+}
+
+// InitiateBDX implements [bridge.ForeignSession].
+func (s foreignSession) InitiateBDX() (bdx.Exchange, error) {
+	x, err := s.mgr.Initiate(s.s, bdx.ProtocolID, exchange.Options{})
+	if err != nil {
+		return nil, err
+	}
+	return exchange.NewBDXExchange(x), nil
 }
 
 // foreignExchange is an exchange of a client stack as the bridge's

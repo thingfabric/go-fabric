@@ -37,11 +37,11 @@ import (
 // DiagnosticLogsProviderDelegate — or from a [LogProvider], which hands
 // the whole log over as one byte slice.
 type DiagnosticLogs struct {
-	// collector, exchanges, bootEpoch, clock, utcClock and logger are
+	// collector, bdx, bootEpoch, clock, utcClock and logger are
 	// [DiagnosticLogsConfig]'s, fixed at construction; utcClock nil
 	// stamps clock's time.
 	collector LogCollector
-	exchanges BDXExchangeOpener
+	bdx       bool
 	bootEpoch time.Time
 	clock     clock.Clock
 	utcClock  func() (time.Time, bool)
@@ -115,14 +115,6 @@ type LogSession interface {
 	EndLogCollection(ctx context.Context, err error)
 }
 
-// BDXExchangeOpener opens a new exchange on the secure session a command
-// arrived on, for a BDX transfer this node initiates — chip's
-// exchangeMgr->NewContext(sessionHandle) (BDLP:67-70). *bridge.Bridge
-// implements it.
-type BDXExchangeOpener interface {
-	OpenSessionExchange(ctx context.Context, sessionID datatype.SessionID) (bdx.Exchange, error)
-}
-
 // ErrNoLogs is a [LogCollector]'s "no logs of this intent" (chip's
 // CHIP_ERROR_NOT_FOUND, DLC:92).
 var ErrNoLogs = errors.New("core: no logs")
@@ -192,10 +184,11 @@ type DiagnosticLogsConfig struct {
 	// answers NoLogs, as chip without a delegate (DLC:86, :127-131).
 	Provider  LogProvider
 	Collector LogCollector
-	// Exchanges opens the exchanges a BDX transfer runs on. nil supports no
-	// BDX: a BDX request is answered in the response, Exhausted, as chip
+	// BDX supports the transfer of logs over BDX, on an exchange of the
+	// session the command came on ([WithInvokeBDX]; the bridge stamps it).
+	// Off, a BDX request is answered in the response, Exhausted, as chip
 	// does without BDX log transfer (DLC:141-144, :158-160).
-	Exchanges BDXExchangeOpener
+	BDX bool
 	// UTCClock couples the logs' UTCTimeStamp to the node's
 	// TimeSynchronization: it returns its UTC time, false while it is
 	// null, and a collected log then carries no UTCTimeStamp —
@@ -221,7 +214,7 @@ func NewDiagnosticLogs(cfg DiagnosticLogsConfig) (*DiagnosticLogs, error) {
 	}
 	d := &DiagnosticLogs{
 		clock: clock.Or(cfg.Clock), logger: cfg.Logger, bootEpoch: cfg.BootEpoch,
-		collector: cfg.Collector, exchanges: cfg.Exchanges, utcClock: cfg.UTCClock,
+		collector: cfg.Collector, bdx: cfg.BDX, utcClock: cfg.UTCClock,
 	}
 	if d.logger == nil {
 		d.logger = slog.Default()
@@ -416,7 +409,7 @@ func (d *DiagnosticLogs) logRequestForBdx(ctx context.Context, intent uint8, des
 	case size <= MatterDiagnosticLogsInlineCap:
 		// :137-140: the whole log fits the response — Exhausted, no BDX.
 		return d.responsePayload(ctx, intent, diaglogsdef.StatusExhausted), nil
-	case d.exchanges == nil:
+	case !d.bdx:
 		// :158-160: without BDX the response carries what fits, Exhausted.
 		return d.responsePayload(ctx, intent, diaglogsdef.StatusExhausted), nil
 	}
@@ -426,9 +419,8 @@ func (d *DiagnosticLogs) logRequestForBdx(ctx context.Context, intent uint8, des
 	// it reaches the collector's start (review II, R4-conc-4155). It keeps
 	// the request's values rather than entering (concept v15 A15): the
 	// transfer runs on the command's session to the requesting peer, and
-	// OpenSessionExchange hands the session turn on through
-	// sessionturn.Leave(ctx) (bridge/bdx_responder.go:391), a module key
-	// Enter masks.
+	// the opener ([InvokeBDXFromContext]), a module key Enter masks, hands
+	// the session turn on, another.
 	tctx, end, free := d.claimTransfer(context.WithoutCancel(ctx))
 	if !free {
 		return failure(diaglogsdef.StatusBusy), nil // :146-150
@@ -507,8 +499,8 @@ func (*DiagnosticLogs) MatterStart(context.Context) error { return nil }
 // the exchange run on tctx, the transfer's context; end is called when the
 // started transfer has ended.
 func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, end func(), intent uint8, designator string) (resp diaglogsdef.RetrieveLogsResponse, ok bool) {
-	sessionID := InvokeSessionIDFromContext(ctx)
-	if sessionID == 0 {
+	open := InvokeBDXFromContext(ctx)
+	if open == nil {
 		return resp, false // :51-59: a secure session with a peer
 	}
 	session, ts, err := d.collector.StartLogCollection(tctx, intent) // :65
@@ -516,7 +508,7 @@ func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, end func(
 		d.logger.InfoContext(ctx, "diaglogs.bdx.start_failed", slog.Any("err", err))
 		return resp, false
 	}
-	ex, err := d.exchanges.OpenSessionExchange(tctx, sessionID) // :67-70
+	ex, err := open(tctx) // :67-70
 	if err != nil {
 		session.EndLogCollection(context.WithoutCancel(tctx), err)
 		d.logger.InfoContext(ctx, "diaglogs.bdx.exchange_failed", slog.Any("err", err))

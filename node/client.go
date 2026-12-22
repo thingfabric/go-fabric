@@ -13,10 +13,12 @@ import (
 	"slices"
 	"sync"
 
+	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/bridge"
@@ -149,6 +151,13 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 		return fail(fmt.Errorf("node: client server: %w", err))
 	}
 	srv.Register(cs.exchanges)
+	if n.bdx != nil {
+		// A requestor downloads the image on the session it queried on,
+		// which may be one this stack opened: matter.js's one BdxProtocol
+		// takes the BDX exchanges of every session (BdxProtocol.ts:166-187
+		// at effbe2151).
+		cs.exchanges.SetProtocolHandler(bdx.ProtocolID, serveBDX(hostcall.WithHostValues(n.life, n.handlers), n.bdx))
+	}
 	if cs.names == nil {
 		if cs.names, err = discovery.Open(n.logger); err != nil {
 			return fail(fmt.Errorf("node: client discovery: %w", err))

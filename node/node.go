@@ -547,7 +547,6 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		testEnableKey:           n.testEventTriggerConfig().EnableKey,
 		testEventTriggers:       n.testEventTriggers(),
 		logs:                    ringLogs{n.diagRing},
-		exchanges:               n.br,
 	}); err != nil {
 		return nil, err
 	}

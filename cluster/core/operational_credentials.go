@@ -319,9 +319,9 @@ func (invokeSessionKeyCtxKey) ModuleRequestKey() {}
 // the session the invoke arrived on: a comparable value unique to that
 // session among every session of the node, whichever stack holds it — the
 // bridge stamps its session, a node's client stack its *exchange.Session.
-// It sits beside [WithInvokeSessionID], whose session id names a session of the
-// bridge's registry only: a request on a client-stack session carries the
-// identity and no id. The key is a pointer — always comparable, and stable
+// It sits beside [WithInvokeSessionID], whose session id is unique among the
+// sessions of a node too, but is given to another session once this one
+// ended. The key is a pointer — always comparable, and stable
 // for the session's life when the stack keeps one object per session; nil
 // or any other kind of key stamps nothing, and the request is bound by its
 // id alone (review II, Fable R3-1c).

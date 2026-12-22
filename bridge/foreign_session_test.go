@@ -14,6 +14,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"reflect"
 	"slices"
@@ -23,6 +24,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/cluster/core"
 	acdef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/contract"
@@ -77,8 +79,9 @@ type fakeForeignSession struct {
 	closed bool
 	// onDescribe, when set, runs after the session was described.
 	onDescribe func()
-	// anonymous sessions have no identity.
-	anonymous bool
+	// anonymous sessions have no identity, and unchallenged ones no
+	// attestation challenge.
+	anonymous, unchallenged bool
 	// onSend, when set, runs before a message is taken.
 	onSend func(opcode uint8)
 }
@@ -112,9 +115,20 @@ func (s *fakeForeignSession) Identity() any {
 	}
 	return s
 }
-func (*fakeForeignSession) AttestationChallenge() []byte { return bytes.Repeat([]byte{0xC4}, 16) }
-func (*fakeForeignSession) LargeMessages() bool          { return false }
-func (*fakeForeignSession) MaxPayload() int              { return 0 }
+
+func (s *fakeForeignSession) AttestationChallenge() []byte {
+	if s.unchallenged {
+		return nil
+	}
+	return bytes.Repeat([]byte{0xC4}, 16)
+}
+
+// InitiateBDX opens none; its error names the session asked.
+func (s *fakeForeignSession) InitiateBDX() (bdx.Exchange, error) {
+	return nil, fmt.Errorf("%w: BDX on %d", errFakeSessionClosed, s.id)
+}
+func (*fakeForeignSession) LargeMessages() bool { return false }
+func (*fakeForeignSession) MaxPayload() int     { return 0 }
 
 func (s *fakeForeignSession) Initiate() (ForeignExchange, error) {
 	s.mu.Lock()
@@ -299,6 +313,7 @@ type invokeFacts struct {
 	session   any
 	challenge []byte
 	subject   contract.Subject
+	open      core.BDXExchangeOpener
 }
 
 const wideCluster datatype.ClusterID = 0xFFF1FC01
@@ -319,7 +334,7 @@ func (wideServer) MatterWrite(_ context.Context, id datatype.AttributeID, _ any)
 
 // MatterInvoke notes the session's facts; command 1 fails.
 func (w wideServer) MatterInvoke(ctx context.Context, id datatype.CommandID, _ any) (any, error) {
-	*w.seen = invokeFacts{core.InvokeSessionIDFromContext(ctx), core.InvokeSessionFromContext(ctx), core.InvokeAttestationChallengeFromContext(ctx), contract.SubjectOf(ctx)}
+	*w.seen = invokeFacts{core.InvokeSessionIDFromContext(ctx), core.InvokeSessionFromContext(ctx), core.InvokeAttestationChallengeFromContext(ctx), contract.SubjectOf(ctx), core.InvokeBDXFromContext(ctx)}
 	if id != 0 {
 		return nil, contract.StatusError{Status: contract.StatusFailure}
 	}
@@ -1609,9 +1624,8 @@ func TestInvokeOnEitherStack(t *testing.T) {
 }
 
 // TestInvokeSessionFacts: a command finds the session it came on, whichever
-// stack keeps it: the session's own identity and challenge and the peer's
-// subject. Only a session of the bridge gives it an id, which a server
-// resolves in the bridge's registry.
+// stack keeps it: the session's own id, identity and challenge, the peer's
+// subject and exchanges on that very session.
 func TestInvokeSessionFacts(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -1620,14 +1634,25 @@ func TestInvokeSessionFacts(t *testing.T) {
 		own := *r.seen
 		r.request(t, true, im.OpcodeInvokeRequest, invokePayload(t, nil, 0))
 		other := *r.seen
-		if own.id != stackOwnID || own.session == nil {
+		if own.id != stackOwnID || own.session == nil || own.open == nil {
 			t.Errorf("on the bridge's session: id %d, session %v", own.id, own.session)
 		}
-		if other.id != 0 || other.session != any(r.other) || !bytes.Equal(other.challenge, r.other.AttestationChallenge()) {
-			t.Errorf("on the other stack's session: id %d, session %v, challenge % X; want no id, that session and its challenge", other.id, other.session, other.challenge)
+		if other.id != stackOtherID || other.session != any(r.other) || !bytes.Equal(other.challenge, r.other.AttestationChallenge()) {
+			t.Errorf("on the other stack's session: id %d, session %v, challenge % X; want that session's", other.id, other.session, other.challenge)
 		}
 		if !reflect.DeepEqual(own.subject, other.subject) {
 			t.Errorf("subjects %+v and %+v", own.subject, other.subject)
+		}
+		if _, err := other.open(t.Context()); !errors.Is(err, errFakeSessionClosed) {
+			t.Errorf("a BDX exchange of the command on the other stack's session: %v, want that session asked", err)
+		}
+
+		// A session without a challenge has none: not the one of a session
+		// of the bridge, and a command that signs over it fails.
+		r.other.unchallenged = true
+		r.request(t, true, im.OpcodeInvokeRequest, invokePayload(t, nil, 0))
+		if c := r.seen.challenge; len(c) != 0 {
+			t.Errorf("a session without a challenge gave the command % X", c)
 		}
 	})
 }

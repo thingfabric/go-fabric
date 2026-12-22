@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/client/exchange"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/contract"
@@ -148,6 +149,19 @@ func (n *Node) buildOTAProvider() error {
 	n.otaProvider = p
 	n.br.AttachBDXResponder(n.bdx)
 	return nil
+}
+
+// serveBDX is the BDX protocol handler of a client stack's exchanges: a peer
+// that opens a BDX exchange on a session this node opened reaches the same
+// responder as on a session of the bridge.
+func serveBDX(ctx context.Context, r *BDXResponder) exchange.ProtocolHandler {
+	return func(x *exchange.Exchange, first *exchange.Message) {
+		s := x.Session()
+		ex := exchange.NewBDXExchange(x)
+		defer func() { _ = ex.Close() }()
+		r.HandleExchange(ctx, bdx.Peer{FabricIndex: s.FabricIndex(), NodeID: s.PeerNodeID(), SessionID: s.ID()},
+			bdx.Message{ProtocolID: first.ProtocolID, Opcode: first.Opcode, Payload: first.Payload}, ex)
+	}
 }
 
 // otaProviderStatus is one requestor's update state, as the provider

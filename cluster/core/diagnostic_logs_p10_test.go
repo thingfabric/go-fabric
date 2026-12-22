@@ -11,9 +11,6 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/datatype"
-
-	"thingfabric.dev/go-fabric/bdx"
 	diaglogsdef "thingfabric.dev/go-fabric/cluster/spec/diagnosticlogs"
 )
 
@@ -33,12 +30,6 @@ func (quiesceCollectorP10) StartLogCollection(context.Context, uint8) (LogSessio
 	return nil, LogTimestamps{}, errors.New("no collection")
 }
 
-type quiesceOpenerP10 struct{}
-
-func (quiesceOpenerP10) OpenSessionExchange(context.Context, datatype.SessionID) (bdx.Exchange, error) {
-	return nil, errors.New("no exchange")
-}
-
 // TestDiagLogsRequestWhileQuiescingIsBusy (review II, P10-test-6802): a
 // RetrieveLogsRequest for BDX that arrives while MatterClose waits — the
 // transfer it cancelled has ended (the slot is free) but the quiesce has not
@@ -47,7 +38,7 @@ func (quiesceOpenerP10) OpenSessionExchange(context.Context, datatype.SessionID)
 // the quiesce stays parked while the request is served.
 func TestDiagLogsRequestWhileQuiescingIsBusy(t *testing.T) {
 	t.Parallel()
-	d := mustNew(NewDiagnosticLogs(DiagnosticLogsConfig{Collector: quiesceCollectorP10{}, Exchanges: quiesceOpenerP10{}}))
+	d := mustNew(NewDiagnosticLogs(DiagnosticLogsConfig{Collector: quiesceCollectorP10{}, BDX: true}))
 	_, end, free := d.claimTransfer(context.Background())
 	if !free {
 		t.Fatal("a new server's transfer slot is taken")
