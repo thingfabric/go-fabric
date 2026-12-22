@@ -118,8 +118,8 @@ func derTLV(tag byte, content ...byte) []byte {
 	return append(out, content...)
 }
 
-// editTBS lets edit change the TBSCertificate elements of a certificate;
-// the signature no longer matches (:91-96 at effbe2151).
+// editTBS rebuilds a certificate after edit; nobody signs the result anew
+// (AttestationCertificateProfileTest.ts:91-96 at effbe2151).
 func editTBS(t *testing.T, der []byte, edit func(tbs *[]derNode)) []byte {
 	t.Helper()
 	cert, err := decodeDER(der)
@@ -130,8 +130,8 @@ func editTBS(t *testing.T, der []byte, edit func(tbs *[]derNode)) []byte {
 	return encodeDER(cert)
 }
 
-// editExtensions lets edit change the extension list (:98-106 at
-// effbe2151).
+// editExtensions is editTBS on the extensions alone
+// (AttestationCertificateProfileTest.ts:98-106 at effbe2151).
 func editExtensions(t *testing.T, der []byte, edit func(exts *[]derNode)) []byte {
 	t.Helper()
 	return editTBS(t, der, func(tbs *[]derNode) {
@@ -146,7 +146,7 @@ func editExtensions(t *testing.T, der []byte, edit func(exts *[]derNode)) []byte
 }
 
 // extensionNamed is the index of the extension whose OID content is oidHex
-// (:108-113 at effbe2151).
+// (AttestationCertificateProfileTest.ts:108-113 at effbe2151).
 func extensionNamed(t *testing.T, exts []derNode, oidHex string) int {
 	t.Helper()
 	for i, e := range exts {
@@ -158,8 +158,8 @@ func extensionNamed(t *testing.T, exts []derNode, oidHex string) int {
 	return -1
 }
 
-// withExtensionValue replaces the value of an extension with DER given as
-// hex (:119-124 at effbe2151).
+// withExtensionValue gives an extension the content value, DER in hex
+// (AttestationCertificateProfileTest.ts:119-124 at effbe2151).
 func withExtensionValue(t *testing.T, der []byte, oidHex, valueHex string) []byte {
 	t.Helper()
 	return editExtensions(t, der, func(exts *[]derNode) {

@@ -328,8 +328,8 @@ func newFixture(t *testing.T, s chainSpec, cd cdSpec) fixture {
 	}
 }
 
-// storeKey is a CD signer the store vouches for (a CSA-issued signer as a
-// DCL answer stands for it): neither built in nor the test signer.
+// storeKey signs CDs whose signer only the store can know, as it knows one
+// from the ledger.
 var storeKey, _ = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 
 // storeKeySKID is storeKey's subject key identifier.

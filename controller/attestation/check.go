@@ -19,12 +19,12 @@ const (
 	AttestationSignatureInvalid              Check = "AttestationSignatureInvalid"
 	AttestationNonceMismatch                 Check = "AttestationNonceMismatch"
 	CertificationDeclarationSignatureInvalid Check = "CertificationDeclarationSignatureInvalid"
-	// CertificationDeclarationFieldMismatch: a Certification Declaration
-	// field does not match the device, Matter Core §6.2.3.1. Collected as
-	// a recoverable error finding for the BasicInformation VendorID and
-	// ProductID, which the device reports about itself, also when it did
-	// not report them; a hard failure for a mismatch with the DAC or PAI
-	// (DeviceAttestationValidator.ts:41-48 at effbe2151).
+	// CertificationDeclarationFieldMismatch: the CD is for another product,
+	// Matter Core §6.2.3.1. If the DAC or the PAI says so, [Validate] fails.
+	// If it is BasicInformation, where the device describes itself, the result
+	// has an error finding and the policy decides; a VendorID or ProductID the
+	// device left out counts as another (DeviceAttestationValidator.ts:41-48
+	// at effbe2151).
 	CertificationDeclarationFieldMismatch Check = "CertificationDeclarationFieldMismatch"
 	CertificateRevoked                    Check = "CertificateRevoked"
 	FirmwareInfoMismatch                  Check = "FirmwareInfoMismatch"
@@ -32,38 +32,37 @@ const (
 	CertificationTypeTest                 Check = "CertificationTypeTest"
 	CertificateIDNotVerified              Check = "CertificateIdNotVerified"
 	CertificateUnparseable                Check = "CertificateUnparseable"
-	// DacFormatInvalid: the DAC parses but violates the DAC certificate
-	// profile, Matter Core §6.2.2.3 (DeviceAttestationValidator.ts:56-61 at
-	// effbe2151).
+	// DacFormatInvalid: a certificate, but not one a DAC may be by Matter Core
+	// §6.2.2.3 (DeviceAttestationValidator.ts:56-61 at effbe2151).
 	DacFormatInvalid Check = "DacFormatInvalid"
-	// PaiFormatInvalid: the PAI parses but violates the PAI certificate
-	// profile, Matter Core §6.2.2.4 (DeviceAttestationValidator.ts:63-68 at
-	// effbe2151).
+	// PaiFormatInvalid: a certificate, but not one a PAI may be by Matter Core
+	// §6.2.2.4 (DeviceAttestationValidator.ts:63-68 at effbe2151).
 	PaiFormatInvalid               Check = "PaiFormatInvalid"
 	AttestationElementsUnparseable Check = "AttestationElementsUnparseable"
-	// AttestationElementsTooLong: AttestationElements is longer than
-	// RESP_MAX, Matter Core §11.18.4.1 (DeviceAttestationValidator.ts:71-77
-	// at effbe2151).
+	// AttestationElementsTooLong: more than respMax bytes, Matter Core
+	// §11.18.4.1; they are not decoded (DeviceAttestationValidator.ts:71-77 at
+	// effbe2151).
 	AttestationElementsTooLong          Check = "AttestationElementsTooLong"
 	CertificationDeclarationUnparseable Check = "CertificationDeclarationUnparseable"
-	// CertificationDeclarationFormatInvalid: the CD breaks an encoding rule
-	// of Matter Core §6.3.1 — its CMS envelope, format_version — or has a
-	// reserved certification_type, which CHIP refuses
+	// CertificationDeclarationFormatInvalid: the CD decodes and is not of the
+	// form Matter Core §6.3.1 gives it, in its CMS envelope or its
+	// format_version. A certification_type out of the reserved ones is
+	// reported by it as well, as chip refuses such a CD
 	// (DeviceAttestationValidator.ts:80-84 at effbe2151).
 	CertificationDeclarationFormatInvalid Check = "CertificationDeclarationFormatInvalid"
-	// CdSignerUnknown: the CD's signer is neither a built-in CSA key, the
-	// Matter test CD signer, nor a CSA-issued certificate the trust store
-	// knows (DeviceAttestationValidator.ts:86-90 at effbe2151).
+	// CdSignerUnknown: none of the signers of cdsigners.go signed the CD — it
+	// is not a built-in key, and the trust store has no CSA-issued certificate
+	// for it (DeviceAttestationValidator.ts:86-90 at effbe2151).
 	CdSignerUnknown Check = "CdSignerUnknown"
-	// OfficialCdSignedByTestSigner: a CD of certification_type official is
-	// signed by the Matter test CD signer (DeviceAttestationValidator.ts:
-	// 78-79 at effbe2151).
+	// OfficialCdSignedByTestSigner: the CD claims certification_type official,
+	// and anybody could have made it, since the test signer's key is public
+	// (DeviceAttestationValidator.ts:92-93 at effbe2151).
 	OfficialCdSignedByTestSigner Check = "OfficialCdSignedByTestSigner"
 	PaaTrustStoreTimeMismatch    Check = "PaaTrustStoreTimeMismatch"
 	DclServiceUnavailable        Check = "DclServiceUnavailable"
-	// TrustedAsTestCertificate: a test PAA or the Matter test CD signer
-	// while the trust store does not accept test certificates, collected as
-	// a recoverable error so the policy decides
+	// TrustedAsTestCertificate: the chain ends in a test PAA, or the test
+	// signer signed the CD, and the trust store is not one for tests. It is an
+	// error finding, so the policy decides
 	// (DeviceAttestationValidator.ts:99-103 at effbe2151).
 	TrustedAsTestCertificate Check = "TrustedAsTestCertificate"
 	// ValidationError is an unexpected error during validation (an
@@ -98,9 +97,8 @@ type Error struct {
 	Message string
 	// Err is the cause, when the failure wraps one (a decoder's error).
 	Err error
-	// PrecedingFindings are the findings [Validate] collected before this
-	// failure stopped it, in the order they arose, so a policy can see
-	// them next to the failure — matter.js precedingFindings
+	// PrecedingFindings are what [Validate] had found, oldest first, when this
+	// failure ended it; a policy is shown both — matter.js precedingFindings
 	// (DeviceAttestationValidator.ts:123-127 at effbe2151).
 	PrecedingFindings []Finding
 }

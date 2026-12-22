@@ -4,7 +4,7 @@
 package attestation
 
 // A port of matter.js packages/protocol/test/certificate/CertificatesTest.ts at
-// 862ad75f: the attestation-certificate cases — Paa/Pai/Dac.fromAsn1 (here
+// effbe2151: the attestation-certificate cases — Paa/Pai/Dac.fromAsn1 (here
 // parseAttCert), the Mvid:/Mpid: commonName fallback (parseMatterFallbackVidPid,
 // here fallbackID). The operational-certificate cases are in
 // secure/mattercert/certificates_parity_matterjs_test.go.
@@ -51,7 +51,7 @@ func certificatesID[T ~uint16](t *testing.T, what string, got *T, want T) {
 
 // TestCertificatesFallbackVendorIDProductID is the describe "parses
 // VendorID/ProductID encoded via the fallback method (spec 6.2.2.2)"
-// (CertificatesTest.ts:295). Dac.fromAsn1 and Pai.fromAsn1 are
+// (CertificatesTest.ts:315). Dac.fromAsn1 and Pai.fromAsn1 are
 // parseAttCert with the authorityKeyIdentifier required.
 func TestCertificatesFallbackVendorIDProductID(t *testing.T) {
 	t.Run("parses fallback VendorID and ProductID from a DAC commonName", func(t *testing.T) {
@@ -78,12 +78,12 @@ func TestCertificatesFallbackVendorIDProductID(t *testing.T) {
 }
 
 // TestCertificatesParseMatterFallbackVidPid is the describe
-// "parseMatterFallbackVidPid" (CertificatesTest.ts:357). The vectors
+// "parseMatterFallbackVidPid" (CertificatesTest.ts:378). The vectors
 // matter.js lists are those of connectedhomeip's
 // src/crypto/tests/TestChipCryptoPAL.cpp:3466-3486 and, for the one with the
 // product id first, credentials/development/commissioner_dut/
 // struct_dac_vidpid_fallback_encoding_02 at 043d5633; the four malformed ones
-// are matter.js's shortened forms (CertificatesTest.ts:406-409) of :3476-3479.
+// are matter.js's shortened forms (CertificatesTest.ts:406-409) of TestChipCryptoPAL.cpp:3476-3479.
 func TestCertificatesParseMatterFallbackVidPid(t *testing.T) {
 	t.Run("returns undefined when the prefix is absent", func(t *testing.T) {
 		if id, err := fallbackID("Matter Test Cert", "Mvid:"); id != nil || err != nil {
@@ -93,10 +93,10 @@ func TestCertificatesParseMatterFallbackVidPid(t *testing.T) {
 	t.Run("parses the spec's valid encodings (VID 0xFFF1, PID 0x00B1)", func(t *testing.T) {
 		for _, cn := range []string{
 			"ACME Matter Devel DAC 5CDA9899 Mvid:FFF1 Mpid:00B1",
-			"ACME Matter Devel DAC 5CDA9899 Mpid:00B1 Mvid:FFF1", // order irrelevant
-			"Mpid:00B1,ACME Matter Devel DAC 5CDA9899,Mvid:FFF1", // separators irrelevant
-			"ACME Matter Devel DAC 5CDA9899 Mvid:FFF1Mpid:00B1",  // adjacent
-			"Mvid:FFF1ACME Matter Devel DAC 5CDAMpid:00B19899",   // trailing hex ignored (consume exactly 4)
+			"ACME Matter Devel DAC 5CDA9899 Mpid:00B1 Mvid:FFF1", // the product first
+			"Mpid:00B1,ACME Matter Devel DAC 5CDA9899,Mvid:FFF1", // commas for spaces
+			"ACME Matter Devel DAC 5CDA9899 Mvid:FFF1Mpid:00B1",  // nothing between
+			"Mvid:FFF1ACME Matter Devel DAC 5CDAMpid:00B19899",   // four digits are read, the rest is text
 		} {
 			vid, err := fallbackID(cn, "Mvid:")
 			if err != nil {
@@ -119,10 +119,10 @@ func TestCertificatesParseMatterFallbackVidPid(t *testing.T) {
 	})
 	t.Run("throws on the spec's malformed encodings", func(t *testing.T) {
 		for _, c := range []struct{ cn, prefix string }{
-			{"DAC Mvid:FF1 Mpid:00B1", "Mvid:"},  // 3 digits
-			{"DAC Mvid:fff1 Mpid:00B1", "Mvid:"}, // lowercase
-			{"DAC Mvid:FFF1 Mpid:B1", "Mpid:"},   // 2 digits
-			{"DAC Mpid: Mvid:FFF1", "Mpid:"},     // prefix only
+			{"DAC Mvid:FF1 Mpid:00B1", "Mvid:"},
+			{"DAC Mvid:fff1 Mpid:00B1", "Mvid:"},
+			{"DAC Mvid:FFF1 Mpid:B1", "Mpid:"},
+			{"DAC Mpid: Mvid:FFF1", "Mpid:"},
 		} {
 			if id, err := fallbackID(c.cn, c.prefix); err == nil {
 				t.Errorf("fallbackID(%q, %q) = %v, want an error", c.cn, c.prefix, *id)
@@ -165,7 +165,7 @@ func TestCertificatesPaaFromAsn1(t *testing.T) {
 
 // The fixtures below are matter.js at effbe2151, verbatim:
 // ChipPAAuthorities.ts:20-39 (TestCert_PAA_NoVID_Cert, TestCert_PAA_FFF1_Cert,
-// TestCert_WithoutAuthKeyId, base64) and CertificatesTest.ts:317-322
+// TestCert_WithoutAuthKeyId, base64) and CertificatesTest.ts:318-323
 // (NUKI_DAC_ASN1, NUKI_PAI_ASN1). The two test PAAs are connectedhomeip's
 // credentials/test/attestation/Chip-Test-PAA-*-Cert.pem at 043d5633.
 

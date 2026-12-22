@@ -98,16 +98,15 @@ type extensionEncoding struct {
 // 88-104 at effbe2151) with the basic constraints values
 // (Certificate.ts:496-513 at effbe2151).
 type certEncoding struct {
-	// version is the X.509 version field; 2 means v3, an absent field 0.
+	// version is as encoded, so v3 is 2; 0 stands for none.
 	version *big.Int
 	// extensions are the interpreted extensions in encoding order,
 	// duplicates included.
 	extensions []extensionEncoding
-	// keyUsage holds all key usage bits, bit n as X.509 numbers it, a set
-	// bit beyond 15 as bit 16; nil without the extension.
+	// keyUsage is keyUsageBits of the extension, nil without one.
 	keyUsage *uint32
-	// keyUsageBytes is the length of the key usage BIT STRING without its
-	// padding byte; 0 leaves matter.js's keyUsage value undefined.
+	// keyUsageBytes is the key usage's length without the count of unused
+	// bits; at 0 matter.js's keyUsage value is undefined.
 	keyUsageBytes int
 	// isCA and pathLen are the last basic constraints extension's values;
 	// without one, not a CA.
@@ -215,7 +214,7 @@ func (e *certEncoding) readExtension(ext derNode) error {
 	}
 	value := ext.Elements[valueIndex]
 	if value.Tag != derOctetStringTag {
-		return fmt.Errorf("attestation: extension %x is missing its value octet string", oid)
+		return fmt.Errorf("attestation: extension %x has no value", oid)
 	}
 	e.extensions = append(e.extensions, extensionEncoding{name: name, critical: critical})
 	node, err := decodeDER(value.Bytes)
@@ -224,9 +223,8 @@ func (e *certEncoding) readExtension(ext derNode) error {
 	}
 	switch name {
 	case extBasicConstraints:
-		// RFC 5280 §4.2.1.9: SEQUENCE { cA BOOLEAN DEFAULT FALSE,
-		// pathLenConstraint INTEGER OPTIONAL }; pathLen is read also when
-		// cA is omitted.
+		// BasicConstraints (RFC 5280 §4.2.1.9). A pathLen is kept even beside
+		// a cA that is left out.
 		isCA, i := false, 0
 		var pathLen *big.Int
 		if i < len(node.Elements) && node.Elements[i].Tag == derBooleanTag {
@@ -277,9 +275,9 @@ func derUnsignedInteger(n derNode, field string) (*big.Int, error) {
 	return new(big.Int).SetBytes(n.Bytes), nil
 }
 
-// keyUsageBits is Certificate.ts:408-423 at effbe2151: bit n as X.509
-// numbers it (0 is digitalSignature, 8 decipherOnly), a set bit beyond 15
-// as bit 16.
+// keyUsageBits puts X.509's bit n at 1<<n, digitalSignature at 1<<0. The named
+// bits end at 8; any past 15 are collected in 1<<16, enough to refuse them
+// (Certificate.ts:408-423 at effbe2151).
 func keyUsageBits(bitString []byte) uint32 {
 	var bits uint32
 	for bit := 0; bit < 16 && bit>>3 < len(bitString); bit++ {
@@ -338,9 +336,9 @@ func checkRequiredExtensions(kind certKind, acceptProfileViolation bool, enc *ce
 	return nil
 }
 
-// singleExtensions are DAC_PAI_SINGLE_EXTENSIONS
-// (AttestationCertificates.ts:92-98 at effbe2151), the extensions a DAC or
-// PAI carries at most once, as the CHIP SDK checks.
+// singleExtensions are those of which a DAC or PAI has one or none, never two,
+// by the CHIP SDK's check (DAC_PAI_SINGLE_EXTENSIONS,
+// AttestationCertificates.ts:92-98 at effbe2151).
 var singleExtensions = []string{extBasicConstraints, extKeyUsage, extSubjectKeyID, extAuthorityKeyID}
 
 // hasDuplicateSingleExtension reports whether the DER carries one of the
@@ -354,7 +352,7 @@ func (e *certEncoding) hasDuplicateSingleExtension() bool {
 // and critical, key usage critical.
 func assertCommonProfile(kind certKind, enc *certEncoding) error {
 	if enc.version.Cmp(big.NewInt(2)) != 0 {
-		return profileErrorf("%s version field must be 2 (v3), not %s", kind, enc.version)
+		return profileErrorf("%s is no X.509 v3 certificate, its version field (v3 is 2) reads %s", kind, enc.version)
 	}
 	for _, name := range singleExtensions {
 		if enc.count(name) > 1 {
@@ -362,13 +360,13 @@ func assertCommonProfile(kind certKind, enc *certEncoding) error {
 		}
 	}
 	if !enc.has(extBasicConstraints) {
-		return profileErrorf("%s must carry the basic constraints extension", kind)
+		return profileErrorf("%s without basic constraints", kind)
 	}
 	if !enc.critical(extBasicConstraints) {
-		return profileErrorf("%s basic constraints extension must be marked critical", kind)
+		return profileErrorf("%s with basic constraints that are not critical", kind)
 	}
 	if !enc.critical(extKeyUsage) {
-		return profileErrorf("%s key usage extension must be marked critical", kind)
+		return profileErrorf("%s with a key usage that is not critical", kind)
 	}
 	return nil
 }
@@ -381,13 +379,13 @@ func assertPaiProfile(enc *certEncoding) error {
 		return err
 	}
 	if !enc.isCA {
-		return profileErrorf("PAI basic constraints must have cA set to TRUE")
+		return profileErrorf("the PAI is no CA certificate (cA)")
 	}
 	if enc.pathLen == nil || enc.pathLen.Sign() != 0 {
-		return profileErrorf("PAI basic constraints must have pathLen 0, not %s", pathLenText(enc.pathLen))
+		return profileErrorf("the PAI's pathLen has to be 0 and is %s", pathLenText(enc.pathLen))
 	}
 	if ku := enc.keyUsage; ku == nil || (*ku != 0x0060 && *ku != 0x0061) {
-		return profileErrorf("PAI key usage must have keyCertSign and cRLSign set, may have digitalSignature set, and no other bit")
+		return profileErrorf("the PAI's key usage is not keyCertSign and cRLSign, with or without digitalSignature")
 	}
 	return nil
 }
@@ -400,13 +398,13 @@ func assertDacProfile(enc *certEncoding) error {
 		return err
 	}
 	if enc.isCA {
-		return profileErrorf("DAC basic constraints must have cA set to FALSE")
+		return profileErrorf("the DAC is a CA certificate (cA)")
 	}
 	if enc.pathLen != nil {
-		return profileErrorf("DAC basic constraints must not have a pathLen, found %s", enc.pathLen)
+		return profileErrorf("the DAC states a pathLen, %s", enc.pathLen)
 	}
 	if ku := enc.keyUsage; ku == nil || *ku != 0x0001 {
-		return profileErrorf("DAC key usage must have only digitalSignature set")
+		return profileErrorf("the DAC's key usage is not digitalSignature alone")
 	}
 	return nil
 }

@@ -4,7 +4,7 @@
 package attestation
 
 // A port of matter.js packages/protocol/test/certificate/PqcAttestationCertificatesTest.ts at
-// 862ad75f: the traditional-certificate refusals of its "Annex H examples"
+// effbe2151: the traditional-certificate refusals of its "Annex H examples"
 // and "parsing" groups — parseAttCert (Paa/Pai/Dac.fromAsn1 and
 // Certificate.parseAsn1Certificate), P256Key (publicKey) and VerifySignedBy
 // (verifySignature). The PQC Phase 1 cases are
@@ -219,7 +219,8 @@ func TestPqcAttestationCertificatesParsing(t *testing.T) {
 		}
 	})
 	t.Run("refuses to verify a signature of an unsupported algorithm", func(t *testing.T) {
-		// ecdsa-with-SHA384 declared, while the signature is SHA-256 (:296).
+		// The certificate names another algorithm than it was signed with
+		// (PqcAttestationCertificatesTest.ts:296).
 		pai, paaKey := pqcTraditionalPAI(t)
 		sha384, err := asn1.Marshal(asn1.RawValue{Tag: asn1.TagSequence, IsCompound: true, Bytes: pqcHex(t, "06082a8648ce3d040303")})
 		if err != nil {
@@ -238,7 +239,7 @@ func TestPqcAttestationCertificatesParsing(t *testing.T) {
 			t.Fatal("parseAttCert accepted a signature algorithm tagged INTEGER")
 		}
 	})
-	// rejects ${description} (:316-341).
+	// rejects ${description} (PqcAttestationCertificatesTest.ts:316-341).
 	for _, c := range []struct{ description, from, to string }{
 		{"a public key algorithm that is not an OBJECT IDENTIFIER", "06072a8648ce3d0201", "02072a8648ce3d0201"},
 		{"a curve that is not an OBJECT IDENTIFIER", "06082a8648ce3d030107", "02082a8648ce3d030107"},
@@ -281,7 +282,7 @@ func TestPqcAttestationCertificatesParsing(t *testing.T) {
 		if len(bulky) <= 600 {
 			t.Fatalf("bulky PAI is %d bytes, want more than 600", len(bulky))
 		}
-		if _, err := parseAttCert(bulky, kindPAI, true); err == nil || !strings.Contains(err.Error(), "600 byte limit") {
+		if _, err := parseAttCert(bulky, kindPAI, true); err == nil || !strings.Contains(err.Error(), "at most 600") {
 			t.Fatalf("parseAttCert = %v, want the 600 byte limit", err)
 		}
 	})

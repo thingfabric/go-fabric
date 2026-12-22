@@ -3,21 +3,21 @@
 
 package attestation
 
-// The keys that may sign a Certification Declaration, as CHIP trusts them —
-// matter.js packages/protocol/src/certificate/CdSigners.ts at effbe2151:
+// Whose signature makes a Certification Declaration believable. There are
+// three kinds of signer, and a key of another kind, a PAA's or a PAI's for
+// instance, is none:
 //
-//   - the CSA "Certification Declaration Signing Key" 001 to 005, built in
-//     ([KnownCDSigner]);
-//   - the Matter test CD signer (connectedhomeip's
+//   - the five keys the CSA signs CDs with, built in ([KnownCDSigner]);
+//   - the signer of the test CDs (connectedhomeip's
 //     Chip-Test-CD-Signing-Cert.pem), built in and marked ([KnownCDSigner],
 //     [IsTestCDSigner]); the caller applies its test policy;
-//   - a certificate the CSA "Matter Certification and Testing CA" issued
-//     and signed ([VerifyCDSignerCertificate]), for a DCL answer.
+//   - a key the ledger or the host's store gives, if the CSA's CD root issued
+//     and signed its certificate ([VerifyCDSignerCertificate]).
 //
-// No other key is a CD signer, in particular no PAA or PAI. CHIP ships the
-// same set: gCdSigningKeys and the keys chained to gCdRootCert
-// (src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp
-// :95-270 at 043d5633).
+// Mirrors matter.js packages/protocol/src/certificate/CdSigners.ts at
+// effbe2151 and chip, gCdSigningKeys and the keys chained to gCdRootCert
+// (src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp:95-270
+// at 043d5633).
 
 import (
 	"bytes"
@@ -33,17 +33,16 @@ import (
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 )
 
-// csaCDRootSKID is the subject key identifier of the CSA "Matter
-// Certification and Testing CA", the root every CD signing key chains to
-// (CdSigners.ts:11-12 at effbe2151).
+// csaCDRootSKID names the CSA's CD root, which issues the certificates of the
+// keys that sign CDs (CdSigners.ts:11-12 at effbe2151).
 var csaCDRootSKID = mustHex("97E469D0C50414C26FC701F77E947739098DF6A5")
 
 // csaCDRootPublicKey is that root's key (CdSigners.ts:14-17 at effbe2151).
 var csaCDRootPublicKey = mustHex("04384a3ac3aa5dbecb720fe6211d3cad48626ff711a0a4929fadd860f8e277ffc0de1f3eb6337a34847b5a3a056ea8710e9377eeedee251703fdd9350125cb8e48")
 
-// csaCDSigningKeys are the CSA "Certification Declaration Signing Key" 001
-// to 005 by subject key identifier, as CHIP ships them built in
-// (CdSigners.ts:19-43 at effbe2151).
+// csaCDSigningKeys are the CSA's five keys, numbered 001 to 005 there, under
+// the key identifier a CD names its signer by (CdSigners.ts:19-43 at
+// effbe2151).
 var csaCDSigningKeys = map[string]string{
 	"FE343F959947763B61EE4539131338494FE67D8E": "04cdeee93e44f8b72be3d1a9c07e21968b9afff3b403f05e1669d7b1e5caee6fc7714b42e7e23695e92cd7635473a280ae688f37bb9489e11629b9b94ff7b09929",
 	"DD04DB585B214C1C581587E6568DF487B6DDC701": "04031937e8f94251045df27457bb46253ee3754e8c12ae28557d8027b9d4c356d91b408cff32275017b25f8c8ba20516d5c83af2b724128013dfcc8f95d200a90b",
@@ -52,8 +51,9 @@ var csaCDSigningKeys = map[string]string{
 	"637F2634AD62EAFE6AF662EFB96F6FD2FCBFFC2F": "04438a52c662a2a6d72647f95eb753136ee4ae0fdb3aa9c16931426b3d0867f9103ae7d7a1b887e9f813a6f26f76bbcda93593787c12778ca8f2975dc45a2042f9",
 }
 
-// The CSA CD root's validity in Matter epoch seconds, 2022-07-07T19:28:04Z
-// to 2122-06-13T19:28:04Z (CdSigners.ts:45-47 at effbe2151).
+// The CSA's CD root is valid from 2022-07-07T19:28:04Z to
+// 2122-06-13T19:28:04Z, here in seconds since 2000 (CdSigners.ts:45-47 at
+// effbe2151).
 const (
 	csaCDRootNotBefore int64 = 710537284
 	csaCDRootNotAfter  int64 = 3864137284
@@ -91,15 +91,13 @@ func isCSACDRoot(c *x509.Certificate) bool {
 type CDSigner struct {
 	// PublicKey verifies the CD signature.
 	PublicKey *ecdsa.PublicKey
-	// IsTestSigner marks the Matter test CD signer: it may sign only a CD
-	// of certification_type test or provisional, and only a caller that
-	// accepts test certificates trusts it.
+	// IsTestSigner is for the caller, who has to refuse this key where test
+	// certificates are not accepted, and for every CD that is not a test or a
+	// provisional one.
 	IsTestSigner bool
 }
 
-// The Matter test CD signer (connectedhomeip
-// credentials/test/certification-declaration/Chip-Test-CD-Signing-Cert.pem at
-// 043d5633) as this package's own trust anchor: copies taken at
+// The test signer as this package's own trust anchor: copies taken at
 // initialisation, so a later change to the exported secure/attestation test
 // variables cannot move what this package trusts.
 var (
@@ -116,8 +114,8 @@ var (
 	}()
 )
 
-// KnownCDSigner is CdSigners.known (CdSigners.ts:76-83 at effbe2151): the
-// built-in CSA signing key or the Matter test CD signer skid names. Each
+// KnownCDSigner looks skid up among the built-in signers, the five of the CSA
+// and the test signer (CdSigners.known, CdSigners.ts:76-83 at effbe2151). Each
 // call hands out its own key.
 func KnownCDSigner(skid []byte) (CDSigner, bool) {
 	if IsTestCDSigner(skid) {
@@ -135,14 +133,14 @@ func IsTestCDSigner(skid []byte) bool {
 	return bytes.Equal(skid, testCDSignerSKID)
 }
 
-// VerifyCDSignerCertificate is CdSigners.verifyCertificate (CdSigners.ts:
-// 90-136 at effbe2151): der is a CD signer for skid when its subject key
-// identifier is skid, it is not the CSA CD root itself, its authority key
-// identifier is the root's and the root's key verifies its signature, and
-// the root was valid when the certificate became valid (CHIP validates the
-// chain at the certificate's notBefore). It returns the certificate's EC
-// P-256 key; CHIP's strict X.509 profile checks of the chain are not
-// repeated.
+// VerifyCDSignerCertificate decides whether a certificate from the ledger or a
+// store makes its key a CD signer, and returns that key, an EC P-256 one. The
+// certificate has to have skid as its subject key identifier, and to be issued
+// by the CSA's CD root: by the authority key identifier, by a signature the
+// root's key verifies, and with a notBefore inside the root's validity. The
+// root does not count as a signer. Whether the certificate is still valid is
+// not asked, nor is chip's X.509 profile of the chain. Mirrors
+// CdSigners.verifyCertificate (CdSigners.ts:90-136 at effbe2151).
 func VerifyCDSignerCertificate(der, skid []byte) (*ecdsa.PublicKey, error) {
 	c, err := parseAttCert(der, kindCDSigner, false)
 	if err != nil {
@@ -151,16 +149,16 @@ func VerifyCDSignerCertificate(der, skid []byte) (*ecdsa.PublicKey, error) {
 	x := c.x509
 	switch {
 	case !bytes.Equal(x.SubjectKeyId, skid):
-		return nil, fmt.Errorf("attestation: certificate has subject key identifier %x, not %x", x.SubjectKeyId, skid)
+		return nil, fmt.Errorf("attestation: the certificate is that of key %x, asked for was %x", x.SubjectKeyId, skid)
 	case bytes.Equal(x.SubjectKeyId, csaCDRootSKID):
-		return nil, errors.New("attestation: the CSA CD root certificate is not itself a CD signer")
+		return nil, errors.New("attestation: the CSA's CD root signs certificates, not declarations")
 	case !bytes.Equal(x.AuthorityKeyId, csaCDRootSKID):
-		return nil, fmt.Errorf("attestation: certificate is issued by %x, not the CSA CD root %x", x.AuthorityKeyId, csaCDRootSKID)
+		return nil, fmt.Errorf("attestation: the issuer's key is %x, a CD signer's is the CSA's CD root %x", x.AuthorityKeyId, csaCDRootSKID)
 	case c.notBefore < csaCDRootNotBefore || c.notBefore > csaCDRootNotAfter:
-		return nil, errors.New("attestation: certificate became valid outside the validity period of the CSA CD root")
+		return nil, errors.New("attestation: the CSA's CD root was not valid when the certificate began to be")
 	}
 	if err := VerifySignedBy(x, p256Point(csaCDRootPublicKey)); err != nil {
-		return nil, fmt.Errorf("attestation: certificate signature does not verify against the CSA CD root: %w", err)
+		return nil, fmt.Errorf("attestation: the CSA's CD root did not sign the certificate: %w", err)
 	}
 	return P256Key(x)
 }
