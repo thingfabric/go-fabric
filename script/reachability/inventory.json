@@ -29792,7 +29792,7 @@
       "identifier": "TestImagesOneWriterPerName",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/images_writers_test.go",
-      "line": 26
+      "line": 27
     },
     {
       "package": "controller/softwareupdate",
@@ -29904,14 +29904,14 @@
       "identifier": "TestImagesWriteNeedsTheRecordRemoved",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/images_writers_test.go",
-      "line": 172
+      "line": 151
     },
     {
       "package": "controller/softwareupdate",
       "identifier": "TestImagesWriterWaitHonoursTheContext",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/images_writers_test.go",
-      "line": 213
+      "line": 192
     },
     {
       "package": "controller/softwareupdate",
