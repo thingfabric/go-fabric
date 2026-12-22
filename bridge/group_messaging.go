@@ -83,14 +83,21 @@ func (b *Bridge) AttachGroupMessaging(g GroupMessaging) {
 	}
 	b.mu.Lock()
 	b.groupMessaging = g
+	b.groupMessagingGen++
+	gen := b.groupMessagingGen
 	b.mu.Unlock()
+	attached := func() bool {
+		b.mu.RLock()
+		defer b.mu.RUnlock()
+		return b.groupMessagingGen == gen
+	}
 	g.OnMembershipChanged(func() {
-		if b.groupMessagingPort() == g {
+		if attached() {
 			b.reconcileGroupMemberships()
 		}
 	})
 	g.OnGroupTableChanged(func(datatype.FabricIndex) {
-		if b.groupMessagingPort() == g {
+		if attached() {
 			b.markGroupTableDirty()
 		}
 	})

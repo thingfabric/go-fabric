@@ -166,14 +166,15 @@ func (g *groupMembership) reconcile(h groupHost) {
 // [groupMembership.reconcile] against member, the socket, and
 // joined, the addresses joined when the run began. It reads the wanted
 // addresses from the port and calls the socket with the component lock released,
-// and commits each outcome under it. It reports whether a join failed.
+// and commits each outcome under it. It reports whether the read or a
+// join failed, which the caller retries.
 func (g *groupMembership) reconcileOnce(h groupHost, member multicastMember, joined map[string]net.IP) bool {
 	ctx, cancel := clock.WithTimeout(h.groupContext(), h.clk(), 5*time.Second)
 	defer cancel()
 	memberships, err := h.groupMemberships(ctx)
 	if err != nil {
 		h.groupLogger().WarnContext(ctx, "matter.groups.memberships", slog.Any("err", err))
-		return false
+		return true // retried as a failed join is
 	}
 	wanted := make(map[string]net.IP, len(memberships))
 	for _, m := range memberships {
