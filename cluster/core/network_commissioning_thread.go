@@ -25,7 +25,7 @@ import (
 // Parts of this file are ported from connectedhomeip:
 //   - src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp: the staged network, its backup and its commands;
 //   - src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.h: the rules cited below;
-//   - src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp: the commands' checks.
+//   - src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp: the SSID a scan accepts, and the commit.
 
 // ThreadNetworkCommissioning is the NetworkCommissioning cluster (0x0031)
 // with the Thread feature over a Thread Border Router's
@@ -67,7 +67,9 @@ type ThreadNetworkCommissioningConfig struct {
 	// ScanMaxTimeSeconds and ConnectMaxTimeSeconds; 0 are the Thread
 	// driver's 10 and 20 (GenericNetworkCommissioningThreadDriver.h:87-90).
 	// ConnectMaxTimeSeconds bounds the attach a ConnectNetwork makes: a
-	// border router that has not answered by then fails the command.
+	// border router that has not answered by then fails the command. The
+	// bound is the context SetActiveDataset gets, so one that ignores it is
+	// waited for.
 	ScanMaxTimeSeconds, ConnectMaxTimeSeconds uint8
 }
 

@@ -75,7 +75,7 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 	r.gc = gc
 	r.fs = gcRole.Control()
 	// The host's hook runs before the bridge's session closer
-	// (failSafeExpiryHooksLocked): what it defers past the response runs
+	// (trackRollbackLocked): what it defers past the response runs
 	// before a close the closer defers.
 	gcRole.OnExpiry(func(ctx context.Context, _ core.FailSafeExpiry) {
 		if r.afterRollbackHook != nil {

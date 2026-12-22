@@ -26,6 +26,7 @@ cluster/core/commissioner_control.go	examples/fabric-sync/bridge/CommissionerCon
 cluster/core/diagnostic_logs.go	src/app/clusters/diagnostic-logs-server/BDXDiagnosticLogsProvider.cpp,src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp
 cluster/core/ecosystem_information.go	src/app/clusters/ecosystem-information-server/ecosystem-information-server.cpp
 cluster/core/general_commissioning_tc_chip_test.go	src/app/clusters/general-commissioning-server/tests/TestGeneralCommissioningCluster.cpp
+cluster/core/network_commissioning_core.go	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
 cluster/core/network_commissioning_thread.go	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp,src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp,src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.h
 cluster/core/network_commissioning_thread_test.go	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementCluster.cpp
 cluster/core/network_commissioning_wifi.go	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp

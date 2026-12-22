@@ -538,14 +538,15 @@ cluster/core/fabric_state.go	9e331bbc87b4	own	-	-	whole	-
 cluster/core/fabricless_session_read_test.go	b2d70676a884	mirrors behaviour	matter.js	packages/protocol/src/action/server/AccessControl.ts	passages	-
 cluster/core/facade_seam.go	ca28c8d207c8	own	-	-	whole	-
 cluster/core/facade_seam_internal_test.go	81e3d07d2c1e	own	-	-	whole	-
+cluster/core/failsafe.go	e65e34ea9af6	mirrors behaviour	matter.js	packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts	whole	-
 cluster/core/failsafe_context.go	5b01d8e1d714	mirrors behaviour	matter.js	packages/protocol/src/common/FailsafeContext.ts	whole	-
 cluster/core/failsafe_hooks_test.go	93750c11cdf2	own	-	-	whole	-
 cluster/core/failsafe_pase_close_parity_matterjs_test.go	72491ed97e68	mirrors behaviour	matter.js	packages/protocol/src/common/FailsafeContext.ts	passages	-
 cluster/core/fixed_label.go	5d7131210d78	mirrors behaviour	matter.js	packages/node/src/behaviors/fixed-label/FixedLabelServer.ts	whole	-
-cluster/core/general_commissioning.go	ce4a4100b60b	mirrors behaviour	matter.js	packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts	whole	-
+cluster/core/general_commissioning.go	d423ba9f2d72	mirrors behaviour	matter.js	packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts	passages	-
 cluster/core/general_commissioning_due_window_test.go	e75f2900a57a	mirrors behaviour	matter.js	packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts	whole	-
 cluster/core/general_commissioning_pase_cumulative_test.go	3ccb92f0a56b	mirrors behaviour	connectedhomeip	src/app/FailSafeContext.cpp	passages	-
-cluster/core/general_commissioning_rollback.go	1c8fc0670196	own	-	-	whole	-
+cluster/core/general_commissioning_rollback.go	cf9d0d97bd2d	own	-	-	whole	-
 cluster/core/general_commissioning_rolled_back_test.go	4845beea4834	mirrors behaviour	matter.js	packages/protocol/src/common/FailsafeContext.ts	passages	-
 cluster/core/general_commissioning_tc.go	a90d9ca7dbbc	mirrors behaviour	connectedhomeip	src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp	whole	-
 cluster/core/general_commissioning_tc_chip_test.go	e6f202ccb2c4	ported test	connectedhomeip	src/app/clusters/general-commissioning-server/tests/TestGeneralCommissioningCluster.cpp	whole	-
@@ -574,17 +575,20 @@ cluster/core/messages.go	99abc89e8a95	mirrors behaviour	-	-	whole	-
 cluster/core/messages_flight_test.go	b23ce7586337	own	-	-	whole	-
 cluster/core/messages_r4_test.go	cabee3e61775	own	-	-	whole	-
 cluster/core/network_commissioning.go	e37d24cd603b	mirrors behaviour	matter.js	support/chip-testing/src/BridgeTestInstance.ts	whole	-
+cluster/core/network_commissioning_core.go	82e6ddbb0a73	mirrors behaviour	connectedhomeip	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp	whole	-
 cluster/core/network_commissioning_test.go	579c508d5722	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	passages	-
-cluster/core/network_commissioning_thread.go	8d4467116f08	mirrors behaviour	connectedhomeip	src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp	whole	-
+cluster/core/network_commissioning_thread.go	ee4998dba4e8	mirrors behaviour	connectedhomeip	src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp	passages	-
 cluster/core/network_commissioning_thread_c5b_test.go	26276262d01a	own	-	-	whole	-
 cluster/core/network_commissioning_thread_changes_test.go	3d22f2069262	own	-	-	whole	-
 cluster/core/network_commissioning_thread_p6_test.go	f959481b4b6d	own	-	-	whole	-
-cluster/core/network_commissioning_wifi.go	ded07a75a228	mirrors behaviour	connectedhomeip	src/platform/Linux/NetworkCommissioningWiFiDriver.cpp	whole	-
+cluster/core/network_commissioning_wifi.go	0fe571a5ea9d	mirrors behaviour	connectedhomeip	src/platform/Linux/NetworkCommissioningWiFiDriver.cpp	passages	-
 cluster/core/network_commissioning_wifi_c5b_test.go	1d79d794f7b4	own	-	-	whole	-
 cluster/core/network_commissioning_wifi_link_test.go	548cbc29c488	own	-	-	whole	-
 cluster/core/network_commissioning_wifi_p6_test.go	009e26d6b4fe	own	-	-	whole	-
 cluster/core/network_commissioning_wifi_rejoin_test.go	ae3a3c46916b	own	-	-	whole	-
+cluster/core/opcreds_bridge_types.go	82da402583f4	own	-	-	whole	-
 cluster/core/opcreds_requests.go	c01aa0ab5b58	own	-	-	whole	-
+cluster/core/opcreds_responses.go	94227f32d7de	own	-	-	whole	-
 cluster/core/operational_credentials.go	a8f0f08b56ed	parallel structure	connectedhomeip	src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp	whole	-
 cluster/core/operational_credentials_addnoc_length_cap_test.go	45a60ce20a03	mirrors behaviour	matter.js	packages/model/src/standard/elements/operational-credentials.element.ts	passages	-
 cluster/core/operational_credentials_addnoc_rollback_test.go	72f8a5a05d91	mirrors behaviour	connectedhomeip	src/lib/core/NodeId.h	whole	-

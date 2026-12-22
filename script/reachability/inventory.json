@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12542,
+  "entry_points": 12543,
   "initializers": 421,
   "entry_packages": [
     ".",
@@ -338,9 +338,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29762,
+    "total_exported": 29763,
     "reachable": 22804,
-    "whitelisted": 6940,
+    "whitelisted": 6941,
     "unreachable": 18
   },
   "by_package": [
@@ -41951,14 +41951,14 @@
       "identifier": "TestFailSafeCommitOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/failsafe_order_internal_test.go",
-      "line": 174
+      "line": 176
     },
     {
       "package": "node",
       "identifier": "TestFailSafeExpiryOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/failsafe_order_internal_test.go",
-      "line": 153
+      "line": 155
     },
     {
       "package": "node",
@@ -42078,6 +42078,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/pase_failsafe_refused_internal_test.go",
       "line": 27
+    },
+    {
+      "package": "node",
+      "identifier": "TestPanicInPrepareCommitFailsTheCommand",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/failsafe_order_internal_test.go",
+      "line": 246
     },
     {
       "package": "node",
@@ -42476,7 +42483,7 @@
       "identifier": "TestWiFiRevertsOnceAfterAReassembly",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/failsafe_order_internal_test.go",
-      "line": 200
+      "line": 202
     },
     {
       "package": "node",

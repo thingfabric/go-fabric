@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0.
 
 package core
 
@@ -18,6 +18,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp: the commands' checks and answers, and the expiry.
 
 // netcommCore is the part of a radio's NetworkCommissioning server that
 // does not depend on the radio: whose turn it is on the driver, the

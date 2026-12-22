@@ -26,14 +26,14 @@
 AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	780a4035c1b1	0
+CHANGELOG.md	5d3635f8648b	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
 Makefile	c3238131f99c	0
 NOTICE	074a380a718f	0
 README.md	cec7af1acab5	0
-THIRD-PARTY-NOTICES.md	ec69a00a6bc2	0
+THIRD-PARTY-NOTICES.md	e7e53710702f	0
 bdx/bdx_parity_matterjs_test.go	bdaa862e63a2	0
 bdx/body_sealed_internal_test.go	88f0785c1824	0
 bdx/designator.go	34a71e5a3f31	0
@@ -463,7 +463,7 @@ bridge/pase_close_commissioning_complete_test.go	a010a1e73f05	0
 bridge/pase_close_failsafe_expiry_test.go	747b1b37f921	0
 bridge/pase_close_failsafe_parity_matterjs_test.go	23f0c43f9e2e	0
 bridge/pase_close_revoke_test.go	e185613b39dc	0
-bridge/pase_close_rollback_test.go	259601b02373	0
+bridge/pase_close_rollback_test.go	be6a14bafc8a	0
 bridge/pase_close_test.go	aa6a055f63ca	0
 bridge/pase_deferred_close.go	f9f0fc95cbd0	0
 bridge/pase_deferred_close_test.go	9c4398e617ec	0
@@ -1374,10 +1374,10 @@ cluster/core/missing_subject_read_test.go	5f1541c82959	0
 cluster/core/must_new_internal_test.go	29ad2f578850	0
 cluster/core/must_new_test.go	29ad2f578850	0
 cluster/core/network_commissioning.go	67f7c16d0f18	0
-cluster/core/network_commissioning_core.go	f5c666f7f2d3	0
+cluster/core/network_commissioning_core.go	a88e4f858a6c	0
 cluster/core/network_commissioning_matrix_test.go	20ef2e0a39c6	0
 cluster/core/network_commissioning_test.go	11fe35211f43	0
-cluster/core/network_commissioning_thread.go	3d531dde3958	0
+cluster/core/network_commissioning_thread.go	21bbb626b3fa	0
 cluster/core/network_commissioning_thread_c5b_test.go	b7f2b76ba008	0
 cluster/core/network_commissioning_thread_changes_test.go	44434c4ef1d1	0
 cluster/core/network_commissioning_thread_expiry_probe_test.go	76294e50bb24	0
@@ -4908,10 +4908,10 @@ node/factory_reset_residue_test.go	2280a98356d3	0
 node/factory_reset_scrub_test.go	edaa48828c96	0
 node/factory_reset_stop_failed_test.go	441f8168783b	0
 node/factory_reset_stores_test.go	5719e7d1c896	0
-node/failsafe.go	1a412cba7bef	0
+node/failsafe.go	bbc86749c854	0
 node/failsafe_commissioning_parity_matterjs_test.go	95b70a4c66b0	0
 node/failsafe_fabric_removed_test.go	e8c51b22d47f	0
-node/failsafe_order_internal_test.go	01b7da786d37	0
+node/failsafe_order_internal_test.go	8f2d9f8cc812	0
 node/failsafe_watcher_test.go	91a84f30a8a0	0
 node/faults_test.go	0a395603080d	0
 node/forget_crash_test.go	5f35e12a78f1	0
@@ -5019,7 +5019,7 @@ node/peer_client_internal_test.go	6ef22b82f82e	0
 node/peer_path.go	2b829195302a	0
 node/peer_path_test.go	a7a22780486f	0
 node/pending_fabric_restart_test.go	a28dbc86806a	0
-node/pending_state_paths_test.go	e4ff8de16e33	0
+node/pending_state_paths_test.go	3c8eac00b444	0
 node/persist.go	ef9126f46498	0
 node/persist_atomic_test.go	d0c37f92aaa8	0
 node/persist_internal_test.go	ee057b4b51f2	0
@@ -5040,7 +5040,7 @@ node/restore_read_failure_test.go	4bcdb6ac7f05	0
 node/resumption_update_internal_parity_matterjs_test.go	181d9f369acc	0
 node/retained_test.go	006fe4bc38c1	0
 node/retransmit_interval_internal_test.go	17b25776210f	0
-node/root.go	56934cbfbcc3	0
+node/root.go	31a709176b39	0
 node/rotating_id_test.go	48a01d7db6c7	0
 node/routes.go	50484a4573fe	0
 node/routes_test.go	6844e30badc9	0
@@ -5491,7 +5491,7 @@ notes/handover.md	08178b16299f	0
 notes/manual-test-plan-0.4.0.md	bb4960bca0ee	0
 notes/manual-test-plan-m7-ble-wifi.md	1fe755b45f08	0
 notes/manual-test-plan-mdns-responder.md	bde5ce3e18e7	0
-notes/parity/by_design.md	15dbbd282c29	1
+notes/parity/by_design.md	7ed9bb4a5fae	1
 notes/parity/controller_profiles.md	d1ff0fe3cab6	0
 notes/parity/matter/README.md	fa94525f14cf	0
 notes/parity/matter/extract-conformance-cases.js	a134a656997a	0
@@ -5861,7 +5861,7 @@ script/fixtures/merge.go	0034c56e8e93	0
 script/generate-level.sh	2cb3f71d8e09	0
 script/generate_matter_schema.go	ca111d76d6ff	0
 script/headercheck/carried.tsv	3e23f76f9e18	0
-script/headercheck/chip.tsv	64291ea29c7d	0
+script/headercheck/chip.tsv	e4c856db2dc5	0
 script/headercheck/compared.go	0cb8811d6193	0
 script/headercheck/compared_test.go	320171efe0ba	0
 script/headercheck/decided.tsv	d937ce6ad459	0
@@ -5891,7 +5891,7 @@ script/headercheck/overlap.go	c9ad9a2676ad	0
 script/headercheck/pairs.go	4fc87936d740	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	ca6518a09e9d	0
-script/headercheck/reads.tsv	801267ab67a6	0
+script/headercheck/reads.tsv	dd367f46ad11	0
 script/headercheck/snapshot.go	45f7bd22b68d	0
 script/headercheck/sources.go	c8991de92916	0
 script/headercheck/spectext.go	321842d16653	0
