@@ -1100,7 +1100,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
 				{ID: 0, Name: "PinCode", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 6", Max: &spec.Bound{Int: 6}}, Secret: true},
-				{ID: 1, Name: "BonusTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: float64(300)},
+				{ID: 1, Name: "BonusTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: spec.NumberDefault(300)},
 			},
 			Decode: decodeAddBonusTimeRequest,
 		},

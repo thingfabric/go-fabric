@@ -757,9 +757,9 @@ var VideoStreamStructDef = &spec.Struct{Name: "VideoStreamStruct", Fields: []spe
 	{ID: 7, Name: "MinBitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxBitRate", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxBitRate"}}},
 	{ID: 8, Name: "MaxBitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 9, Name: "KeyFrameInterval", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65500", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65500}}},
-	{ID: 10, Name: "WatermarkEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "WMARK", Op: schema.ConfName, Name: "WMARK"}, Default: false},
-	{ID: 11, Name: "OsdEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "OSD", Op: schema.ConfName, Name: "OSD"}, Default: false},
-	{ID: 12, Name: "ReferenceCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
+	{ID: 10, Name: "WatermarkEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "WMARK", Op: schema.ConfName, Name: "WMARK"}, Default: spec.BoolDefault(false)},
+	{ID: 11, Name: "OsdEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "OSD", Op: schema.ConfName, Name: "OSD"}, Default: spec.BoolDefault(false)},
+	{ID: 12, Name: "ReferenceCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
 }}
 
 // ViewportStruct is the ViewportStruct struct.
@@ -1635,7 +1635,7 @@ var Definition = &spec.Cluster{
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
-			Default:     false,
+			Default:     spec.BoolDefault(false),
 		},
 		{
 			ID: AttrNightVision, Name: "NightVision",
@@ -1723,7 +1723,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[ADO]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "ADO"}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     true,
+			Default:     spec.BoolDefault(true),
 		},
 		{
 			ID: AttrImageRotation, Name: "ImageRotation",
@@ -1739,7 +1739,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[ICTL].b+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "ICTL"}}}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     false,
+			Default:     spec.BoolDefault(false),
 		},
 		{
 			ID: AttrImageFlipVertical, Name: "ImageFlipVertical",
@@ -1747,7 +1747,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[ICTL].b+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "ICTL"}}}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     false,
+			Default:     spec.BoolDefault(false),
 		},
 		{
 			ID: AttrLocalVideoRecordingEnabled, Name: "LocalVideoRecordingEnabled",
@@ -1769,7 +1769,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     true,
+			Default:     spec.BoolDefault(true),
 		},
 		{
 			ID: AttrStatusLightBrightness, Name: "StatusLightBrightness",
@@ -1785,7 +1785,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "0, 90, 180, 270", Parts: []spec.Constraint{{Text: "0", Value: &spec.Bound{Int: 0}}, {Text: "90", Value: &spec.Bound{Int: 90}}, {Text: "180", Value: &spec.Bound{Int: 180}}, {Text: "270", Value: &spec.Bound{Int: 270}}}},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 	},
 	Commands: []spec.Command{

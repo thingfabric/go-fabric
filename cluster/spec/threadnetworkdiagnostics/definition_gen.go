@@ -207,8 +207,8 @@ var NeighborTableStructDef = &spec.Struct{Name: "NeighborTableStruct", Fields: [
 	{ID: 5, Name: "Lqi", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 255", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 255}}},
 	{ID: 6, Name: "AverageRssi", Type: spec.Type{Name: "int8", Kind: spec.KindInt, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "-128 to 0", Min: &spec.Bound{Int: -128}, Max: &spec.Bound{Int: 0}}, Default: spec.NullDefault{}},
 	{ID: 7, Name: "LastRssi", Type: spec.Type{Name: "int8", Kind: spec.KindInt, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "-128 to 0", Min: &spec.Bound{Int: -128}, Max: &spec.Bound{Int: 0}}, Default: spec.NullDefault{}},
-	{ID: 8, Name: "FrameErrorRate", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 100", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 100}}, Default: float64(0)},
-	{ID: 9, Name: "MessageErrorRate", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 100", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 100}}, Default: float64(0)},
+	{ID: 8, Name: "FrameErrorRate", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 100", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 100}}, Default: spec.NumberDefault(0)},
+	{ID: 9, Name: "MessageErrorRate", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 100", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 100}}, Default: spec.NumberDefault(0)},
 	{ID: 10, Name: "RxOnWhenIdle", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 11, Name: "FullThreadDevice", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 12, Name: "FullNetworkData", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -593,7 +593,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "ERRCNT", Op: schema.ConfName, Name: "ERRCNT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrNeighborTable, Name: "NeighborTable",
@@ -656,7 +656,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MLECNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MLECNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrChildRoleCount, Name: "ChildRoleCount",
@@ -664,7 +664,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MLECNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MLECNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRouterRoleCount, Name: "RouterRoleCount",
@@ -672,7 +672,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MLECNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MLECNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrLeaderRoleCount, Name: "LeaderRoleCount",
@@ -680,7 +680,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MLECNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MLECNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrAttachAttemptCount, Name: "AttachAttemptCount",
@@ -688,7 +688,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MLECNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MLECNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrPartitionIdChangeCount, Name: "PartitionIdChangeCount",
@@ -696,7 +696,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MLECNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MLECNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrBetterPartitionAttachAttemptCount, Name: "BetterPartitionAttachAttemptCount",
@@ -704,7 +704,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MLECNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MLECNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrParentChangeCount, Name: "ParentChangeCount",
@@ -712,7 +712,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MLECNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MLECNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTxTotalCount, Name: "TxTotalCount",
@@ -720,7 +720,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTxUnicastCount, Name: "TxUnicastCount",
@@ -728,7 +728,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTxBroadcastCount, Name: "TxBroadcastCount",
@@ -736,7 +736,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTxAckRequestedCount, Name: "TxAckRequestedCount",
@@ -744,7 +744,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTxAckedCount, Name: "TxAckedCount",
@@ -752,7 +752,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTxNoAckRequestedCount, Name: "TxNoAckRequestedCount",
@@ -760,7 +760,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTxDataCount, Name: "TxDataCount",
@@ -768,7 +768,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTxDataPollCount, Name: "TxDataPollCount",
@@ -776,7 +776,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTxBeaconCount, Name: "TxBeaconCount",
@@ -784,7 +784,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTxBeaconRequestCount, Name: "TxBeaconRequestCount",
@@ -792,7 +792,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTxOtherCount, Name: "TxOtherCount",
@@ -800,7 +800,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTxRetryCount, Name: "TxRetryCount",
@@ -808,7 +808,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTxDirectMaxRetryExpiryCount, Name: "TxDirectMaxRetryExpiryCount",
@@ -816,7 +816,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTxIndirectMaxRetryExpiryCount, Name: "TxIndirectMaxRetryExpiryCount",
@@ -824,7 +824,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTxErrCcaCount, Name: "TxErrCcaCount",
@@ -832,7 +832,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTxErrAbortCount, Name: "TxErrAbortCount",
@@ -840,7 +840,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTxErrBusyChannelCount, Name: "TxErrBusyChannelCount",
@@ -848,7 +848,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRxTotalCount, Name: "RxTotalCount",
@@ -856,7 +856,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRxUnicastCount, Name: "RxUnicastCount",
@@ -864,7 +864,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRxBroadcastCount, Name: "RxBroadcastCount",
@@ -872,7 +872,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRxDataCount, Name: "RxDataCount",
@@ -880,7 +880,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRxDataPollCount, Name: "RxDataPollCount",
@@ -888,7 +888,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRxBeaconCount, Name: "RxBeaconCount",
@@ -896,7 +896,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRxBeaconRequestCount, Name: "RxBeaconRequestCount",
@@ -904,7 +904,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRxOtherCount, Name: "RxOtherCount",
@@ -912,7 +912,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRxAddressFilteredCount, Name: "RxAddressFilteredCount",
@@ -920,7 +920,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRxDestAddrFilteredCount, Name: "RxDestAddrFilteredCount",
@@ -928,7 +928,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRxDuplicatedCount, Name: "RxDuplicatedCount",
@@ -936,7 +936,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRxErrNoFrameCount, Name: "RxErrNoFrameCount",
@@ -944,7 +944,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRxErrUnknownNeighborCount, Name: "RxErrUnknownNeighborCount",
@@ -952,7 +952,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRxErrInvalidSrcAddrCount, Name: "RxErrInvalidSrcAddrCount",
@@ -960,7 +960,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRxErrSecCount, Name: "RxErrSecCount",
@@ -968,7 +968,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRxErrFcsCount, Name: "RxErrFcsCount",
@@ -976,7 +976,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRxErrOtherCount, Name: "RxErrOtherCount",
@@ -984,7 +984,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[MACCNT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MACCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrActiveTimestamp, Name: "ActiveTimestamp",
@@ -992,7 +992,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrPendingTimestamp, Name: "PendingTimestamp",
@@ -1000,7 +1000,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrDelay, Name: "Delay",
@@ -1008,7 +1008,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrSecurityPolicy, Name: "SecurityPolicy",

@@ -176,7 +176,7 @@ var MembershipStructDef = &spec.Struct{Name: "MembershipStruct", Fields: []spec.
 	{ID: 1, Name: "Endpoints", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}}}, Conformance: schema.Conformance{Text: "LN", Op: schema.ConfName, Name: "LN"}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}},
 	{ID: 2, Name: "KeySetId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}, FabricSensitive: true},
 	{ID: 3, Name: "HasAuxiliaryAcl", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "LN", Op: schema.ConfName, Name: "LN"}},
-	{ID: 4, Name: "McastAddrPolicy", Type: spec.Type{Name: "MulticastAddrPolicyEnum", Kind: spec.KindEnum, Bits: 8, Enum: MulticastAddrPolicyEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
+	{ID: 4, Name: "McastAddrPolicy", Type: spec.Type{Name: "MulticastAddrPolicyEnum", Kind: spec.KindEnum, Bits: 8, Enum: MulticastAddrPolicyEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
 
@@ -766,7 +766,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
 				{ID: 0, Name: "TestOperation", Type: spec.Type{Name: "GroupcastTestingEnum", Kind: spec.KindEnum, Bits: 8, Enum: GroupcastTestingEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "DurationSeconds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "10 to 1200", Min: &spec.Bound{Int: 10}, Max: &spec.Bound{Int: 1200}}, Default: float64(60)},
+				{ID: 1, Name: "DurationSeconds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "10 to 1200", Min: &spec.Bound{Int: 10}, Max: &spec.Bound{Int: 1200}}, Default: spec.NumberDefault(60)},
 			},
 			Decode: decodeGroupcastTestingRequest,
 		},

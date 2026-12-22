@@ -250,7 +250,7 @@ var Definition = &spec.Cluster{
 			Type:        spec.Type{Name: "SupportedDeviceCategoryBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: SupportedDeviceCategoryBitmapDef},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 	},
 	Commands: []spec.Command{
@@ -274,7 +274,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
 				{ID: 0, Name: "RequestId", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "ResponseTimeoutSeconds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "30 to 120", Min: &spec.Bound{Int: 30}, Max: &spec.Bound{Int: 120}}, Default: float64(30)},
+				{ID: 1, Name: "ResponseTimeoutSeconds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "30 to 120", Min: &spec.Bound{Int: 30}, Max: &spec.Bound{Int: 120}}, Default: spec.NumberDefault(30)},
 			},
 			Decode: decodeCommissionNodeRequest,
 		},

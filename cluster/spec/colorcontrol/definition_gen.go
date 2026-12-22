@@ -1093,7 +1093,7 @@ var Definition = &spec.Cluster{
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Quieter: true},
 			Constraint:    spec.Constraint{Text: "0 to 65535", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65535}},
-			Default:       float64(0),
+			Default:       spec.NumberDefault(0),
 			QuietInterval: time.Second,
 		},
 		{

@@ -641,7 +641,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "P, [OC & OI]", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "OC"}, {Op: schema.ConfName, Name: "OI"}}}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrSimultaneousDetectionLimit, Name: "SimultaneousDetectionLimit",

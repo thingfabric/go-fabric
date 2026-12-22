@@ -311,7 +311,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     operationalstate.ErrorStateStruct{ErrorStateId: 0},
+			Default:     spec.StructDefault{Value: operationalstate.ErrorStateStruct{ErrorStateId: 0}},
 			Decode:      decodeAttrOperationalError,
 		},
 	},

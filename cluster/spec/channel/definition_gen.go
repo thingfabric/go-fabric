@@ -279,7 +279,7 @@ func (v PageTokenStruct) Clone() PageTokenStruct {
 
 // PageTokenStructDef describes PageTokenStruct.
 var PageTokenStructDef = &spec.Struct{Name: "PageTokenStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Limit", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Default: float64(0)},
+	{ID: 0, Name: "Limit", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Default: spec.NumberDefault(0)},
 	{ID: 1, Name: "After", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 8192", Max: &spec.Bound{Int: 8192}}},
 	{ID: 2, Name: "Before", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 8192", Max: &spec.Bound{Int: 8192}}},
 }}

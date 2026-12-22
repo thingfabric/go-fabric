@@ -135,8 +135,8 @@ func (v CapabilityMinimaStruct) Clone() CapabilityMinimaStruct {
 
 // CapabilityMinimaStructDef describes CapabilityMinimaStruct.
 var CapabilityMinimaStructDef = &spec.Struct{Name: "CapabilityMinimaStruct", Fields: []spec.Field{
-	{ID: 0, Name: "CaseSessionsPerFabric", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "3 to 10000", Min: &spec.Bound{Int: 3}, Max: &spec.Bound{Int: 10000}}, Default: float64(3)},
-	{ID: 1, Name: "SubscriptionsPerFabric", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "3 to 10000", Min: &spec.Bound{Int: 3}, Max: &spec.Bound{Int: 10000}}, Default: float64(3)},
+	{ID: 0, Name: "CaseSessionsPerFabric", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "3 to 10000", Min: &spec.Bound{Int: 3}, Max: &spec.Bound{Int: 10000}}, Default: spec.NumberDefault(3)},
+	{ID: 1, Name: "SubscriptionsPerFabric", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "3 to 10000", Min: &spec.Bound{Int: 3}, Max: &spec.Bound{Int: 10000}}, Default: spec.NumberDefault(3)},
 	{ID: 2, Name: "SimultaneousInvocationsSupported", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "Rev >= v6", Op: schema.ConfRevision, Rev: 6}, Constraint: spec.Constraint{Text: "1 to 10000", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10000}}},
 	{ID: 3, Name: "SimultaneousWritesSupported", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "Rev >= v6", Op: schema.ConfRevision, Rev: 6}, Constraint: spec.Constraint{Text: "1 to 10000", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10000}}},
 	{ID: 4, Name: "ReadPathsSupported", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "Rev >= v6", Op: schema.ConfRevision, Rev: 6}, Constraint: spec.Constraint{Text: "9 to 10000", Min: &spec.Bound{Int: 9}, Max: &spec.Bound{Int: 10000}}},
@@ -391,7 +391,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "2", Value: &spec.Bound{Int: 2}},
-			Default:     "XX",
+			Default:     spec.StringDefault("XX"),
 		},
 		{
 			ID: AttrHardwareVersion, Name: "HardwareVersion",
@@ -399,7 +399,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrHardwareVersionString, Name: "HardwareVersionString",
@@ -416,7 +416,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrSoftwareVersionString, Name: "SoftwareVersionString",
@@ -472,14 +472,14 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     false,
+			Default:     spec.BoolDefault(false),
 		},
 		{
 			ID: AttrReachable, Name: "Reachable",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
-			Default:     true,
+			Default:     spec.BoolDefault(true),
 		},
 		{
 			ID: AttrUniqueId, Name: "UniqueId",
@@ -495,7 +495,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
-			Default:     CapabilityMinimaStruct{CaseSessionsPerFabric: 3, SubscriptionsPerFabric: 3},
+			Default:     spec.StructDefault{Value: CapabilityMinimaStruct{CaseSessionsPerFabric: 3, SubscriptionsPerFabric: 3}},
 			Decode:      decodeAttrCapabilityMinima,
 		},
 		{
@@ -513,7 +513,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrMaxPathsPerInvoke, Name: "MaxPathsPerInvoke",
@@ -522,7 +522,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 		{
 			ID: AttrConfigurationVersion, Name: "ConfigurationVersion",
@@ -531,7 +531,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 	},
 	Events: []spec.Event{

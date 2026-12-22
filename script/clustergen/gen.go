@@ -1613,7 +1613,7 @@ func (g *generator) writeAttribute(w *writer, a *element) {
 	if lit := typedDefault(t, v); lit != "" {
 		w.p("\t\t\tDefault: %s,", lit)
 	} else if lit := structDefault(t); lit != "" && !v.Quality["nullable"] {
-		w.p("\t\t\tDefault: %s,", lit)
+		w.p("\t\t\tDefault: spec.StructDefault{Value: %s},", lit)
 	}
 	if v.IsSecret {
 		w.p("\t\t\tSecret: true,")
@@ -2059,14 +2059,14 @@ var numericKinds = map[kind]bool{
 	kindUint: true, kindInt: true, kindFloat32: true, kindFloat64: true, kindEnum: true, kindBitmap: true,
 }
 
-// defaultLiteral renders a stated default: a scalar as itself, null as
-// spec.NullDefault, and a temperature or percentage stated with its unit
+// defaultLiteral renders a stated default as a [spec.Default]: a scalar, null,
+// and a temperature or percentage stated with its unit
 // ({"type":"celsius","value":26}) in the encoding units of the type that
 // carries it, as matter.js restates it (packages/model/src/logic/
 // DefaultValue.ts:37-59 castValue → EncodedValue.ts:21-43 at effbe2151; the
 // scale per type name is FieldValue.ts:227-256 numericValue); the empty
-// list as spec.EmptyListDefault; a reference, an octet string or a
-// non-empty list as spec.UnresolvedDefault. It returns "" only when no
+// list as spec.EmptyListDefault; a reference as spec.ReferenceDefault; an
+// octet string or a non-empty list as spec.UnresolvedDefault. It returns "" only when no
 // default is stated.
 //
 // Any other stated default fails the generation ([renderError], recovered
@@ -2093,32 +2093,36 @@ func defaultLiteral(raw json.RawMessage, typeName, metatype string) string {
 	case nil:
 		return "spec.NullDefault{}"
 	case bool:
-		return strconv.FormatBool(x)
+		return "spec.BoolDefault(" + strconv.FormatBool(x) + ")"
 	case float64:
-		return "float64(" + strconv.FormatFloat(x, 'g', -1, 64) + ")"
+		return numberDefault(x)
 	case string:
-		return strconv.Quote(x)
+		return "spec.StringDefault(" + strconv.Quote(x) + ")"
 	case []any:
 		if len(x) == 0 {
 			return "spec.EmptyListDefault{}"
 		}
-		return `spec.UnresolvedDefault{Kind: "list"}`
+		return "spec.UnresolvedDefault{Kind: spec.KindList}"
 	case map[string]any:
 		if n, ok := encodedUnit(x, typeName, metatype); ok {
-			return "float64(" + strconv.FormatFloat(n, 'g', -1, 64) + ")"
+			return numberDefault(n)
 		}
 		// A field value the runtime does not resolve keeps a marker, so a
 		// stated default is told apart from none (W3-clugen-07).
 		switch x["type"] {
 		case "reference":
 			if name, ok := x["name"].(string); ok && name != "" {
-				return fmt.Sprintf("spec.UnresolvedDefault{Kind: %q, Name: %q}", "reference", name)
+				return fmt.Sprintf("spec.ReferenceDefault{Name: %q}", name)
 			}
 		case "bytes":
-			return `spec.UnresolvedDefault{Kind: "bytes"}`
+			return "spec.UnresolvedDefault{Kind: spec.KindBytes}"
 		}
 	}
 	panic(renderError{fmt.Errorf("default %s on type %q: a form the generator does not render", compactJSON(raw), typeName)})
+}
+
+func numberDefault(n float64) string {
+	return "spec.NumberDefault(" + strconv.FormatFloat(n, 'g', -1, 64) + ")"
 }
 
 // compactJSON is raw without insignificant space, raw itself when it does

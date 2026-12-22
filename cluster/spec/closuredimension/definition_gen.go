@@ -550,7 +550,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "0.01% to 10000", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10000}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 		{
 			ID: AttrStepValue, Name: "StepValue",
@@ -559,7 +559,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "0.01% to 10000", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10000}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 		{
 			ID: AttrUnit, Name: "Unit",
@@ -631,7 +631,7 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "Position", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "max 10000", Max: &spec.Bound{Int: 10000}}},
 				{ID: 1, Name: "Latch", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
-				{ID: 2, Name: "Speed", Type: spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelAutoEnumDef}, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}, Default: float64(0)},
+				{ID: 2, Name: "Speed", Type: spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelAutoEnumDef}, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}, Default: spec.NumberDefault(0)},
 			},
 			Decode: decodeSetTargetRequest,
 		},
@@ -643,7 +643,7 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "Direction", Type: spec.Type{Name: "StepDirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: StepDirectionEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "NumberOfSteps", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-				{ID: 2, Name: "Speed", Type: spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelAutoEnumDef}, Conformance: schema.Conformance{Text: "[SP]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "SP"}}}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: float64(0)},
+				{ID: 2, Name: "Speed", Type: spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelAutoEnumDef}, Conformance: schema.Conformance{Text: "[SP]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "SP"}}}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: spec.NumberDefault(0)},
 			},
 			Decode: decodeStepRequest,
 		},

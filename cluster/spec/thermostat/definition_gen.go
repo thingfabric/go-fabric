@@ -410,9 +410,9 @@ var PresetStructDef = &spec.Struct{Name: "PresetStruct", Fields: []spec.Field{
 	{ID: 0, Name: "PresetHandle", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}},
 	{ID: 1, Name: "PresetScenario", Type: spec.Type{Name: "PresetScenarioEnum", Kind: spec.KindEnum, Bits: 8, Enum: PresetScenarioEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}, Default: spec.NullDefault{}},
-	{ID: 3, Name: "CoolingSetpoint", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "COOL", Op: schema.ConfName, Name: "COOL"}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: float64(2600)},
-	{ID: 4, Name: "HeatingSetpoint", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "HEAT", Op: schema.ConfName, Name: "HEAT"}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: float64(2000)},
-	{ID: 5, Name: "BuiltIn", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: false},
+	{ID: 3, Name: "CoolingSetpoint", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "COOL", Op: schema.ConfName, Name: "COOL"}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: spec.NumberDefault(2600)},
+	{ID: 4, Name: "HeatingSetpoint", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "HEAT", Op: schema.ConfName, Name: "HEAT"}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: spec.NumberDefault(2000)},
+	{ID: 5, Name: "BuiltIn", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.BoolDefault(false)},
 }}
 
 // PresetTypeFeaturesBitmap is the PresetTypeFeaturesBitmap map16.
@@ -458,8 +458,8 @@ func (v *PresetTypeStruct) DecodeTLV(n spec.Node) error {
 // PresetTypeStructDef describes PresetTypeStruct.
 var PresetTypeStructDef = &spec.Struct{Name: "PresetTypeStruct", Fields: []spec.Field{
 	{ID: 0, Name: "PresetScenario", Type: spec.Type{Name: "PresetScenarioEnum", Kind: spec.KindEnum, Bits: 8, Enum: PresetScenarioEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "NumberOfPresets", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
-	{ID: 2, Name: "PresetTypeFeatures", Type: spec.Type{Name: "PresetTypeFeaturesBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: PresetTypeFeaturesBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
+	{ID: 1, Name: "NumberOfPresets", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
+	{ID: 2, Name: "PresetTypeFeatures", Type: spec.Type{Name: "PresetTypeFeaturesBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: PresetTypeFeaturesBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
 }}
 
 // ProgrammingOperationModeBitmap is the ProgrammingOperationModeBitmap map8.
@@ -651,7 +651,7 @@ var ScheduleStructDef = &spec.Struct{Name: "ScheduleStruct", Fields: []spec.Fiel
 	{ID: 2, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 	{ID: 3, Name: "PresetHandle", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}},
 	{ID: 4, Name: "Transitions", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ScheduleTransitionStruct", Kind: spec.KindStruct, Struct: ScheduleTransitionStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfScheduleTransitions", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfScheduleTransitions"}}, Default: spec.EmptyListDefault{}},
-	{ID: 5, Name: "BuiltIn", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: false},
+	{ID: 5, Name: "BuiltIn", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.BoolDefault(false)},
 }}
 
 // SystemModeEnum is the SystemModeEnum enum8.
@@ -817,8 +817,8 @@ func (v *ScheduleTypeStruct) DecodeTLV(n spec.Node) error {
 // ScheduleTypeStructDef describes ScheduleTypeStruct.
 var ScheduleTypeStructDef = &spec.Struct{Name: "ScheduleTypeStruct", Fields: []spec.Field{
 	{ID: 0, Name: "SystemMode", Type: spec.Type{Name: "SystemModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: SystemModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-	{ID: 1, Name: "NumberOfSchedules", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max numberOfSchedules", Max: &spec.Bound{Ref: "numberOfSchedules"}}, Default: float64(0)},
-	{ID: 2, Name: "ScheduleTypeFeatures", Type: spec.Type{Name: "ScheduleTypeFeaturesBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: ScheduleTypeFeaturesBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: float64(0)},
+	{ID: 1, Name: "NumberOfSchedules", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max numberOfSchedules", Max: &spec.Bound{Ref: "numberOfSchedules"}}, Default: spec.NumberDefault(0)},
+	{ID: 2, Name: "ScheduleTypeFeatures", Type: spec.Type{Name: "ScheduleTypeFeaturesBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: ScheduleTypeFeaturesBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: spec.NumberDefault(0)},
 }}
 
 // SetpointChangeSourceEnum is the SetpointChangeSourceEnum enum8.
@@ -1834,7 +1834,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(700),
+			Default:     spec.NumberDefault(700),
 		},
 		{
 			ID: AttrAbsMaxHeatSetpointLimit, Name: "AbsMaxHeatSetpointLimit",
@@ -1843,7 +1843,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(3000),
+			Default:     spec.NumberDefault(3000),
 		},
 		{
 			ID: AttrAbsMinCoolSetpointLimit, Name: "AbsMinCoolSetpointLimit",
@@ -1852,7 +1852,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(1600),
+			Default:     spec.NumberDefault(1600),
 		},
 		{
 			ID: AttrAbsMaxCoolSetpointLimit, Name: "AbsMaxCoolSetpointLimit",
@@ -1861,7 +1861,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(3200),
+			Default:     spec.NumberDefault(3200),
 		},
 		{
 			ID: AttrPiCoolingDemand, Name: "PiCoolingDemand",
@@ -1889,7 +1889,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[!LTNE]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LTNE"}}}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrOccupiedCoolingSetpoint, Name: "OccupiedCoolingSetpoint",
@@ -1898,7 +1898,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(2600),
+			Default:     spec.NumberDefault(2600),
 		},
 		{
 			ID: AttrOccupiedHeatingSetpoint, Name: "OccupiedHeatingSetpoint",
@@ -1907,7 +1907,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(2000),
+			Default:     spec.NumberDefault(2000),
 		},
 		{
 			ID: AttrUnoccupiedCoolingSetpoint, Name: "UnoccupiedCoolingSetpoint",
@@ -1916,7 +1916,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(2600),
+			Default:     spec.NumberDefault(2600),
 		},
 		{
 			ID: AttrUnoccupiedHeatingSetpoint, Name: "UnoccupiedHeatingSetpoint",
@@ -1925,7 +1925,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(2000),
+			Default:     spec.NumberDefault(2000),
 		},
 		{
 			ID: AttrMinHeatSetpointLimit, Name: "MinHeatSetpointLimit",
@@ -1934,7 +1934,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     spec.UnresolvedDefault{Kind: "reference", Name: "AbsMinHeatSetpointLimit"},
+			Default:     spec.ReferenceDefault{Name: "AbsMinHeatSetpointLimit"},
 		},
 		{
 			ID: AttrMaxHeatSetpointLimit, Name: "MaxHeatSetpointLimit",
@@ -1943,7 +1943,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     spec.UnresolvedDefault{Kind: "reference", Name: "AbsMaxHeatSetpointLimit"},
+			Default:     spec.ReferenceDefault{Name: "AbsMaxHeatSetpointLimit"},
 		},
 		{
 			ID: AttrMinCoolSetpointLimit, Name: "MinCoolSetpointLimit",
@@ -1952,7 +1952,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     spec.UnresolvedDefault{Kind: "reference", Name: "AbsMinCoolSetpointLimit"},
+			Default:     spec.ReferenceDefault{Name: "AbsMinCoolSetpointLimit"},
 		},
 		{
 			ID: AttrMaxCoolSetpointLimit, Name: "MaxCoolSetpointLimit",
@@ -1961,7 +1961,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     spec.UnresolvedDefault{Kind: "reference", Name: "AbsMaxCoolSetpointLimit"},
+			Default:     spec.ReferenceDefault{Name: "AbsMaxCoolSetpointLimit"},
 		},
 		{
 			ID: AttrMinSetpointDeadBand, Name: "MinSetpointDeadBand",
@@ -1970,7 +1970,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadOptionalWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "0 to 12.7°C", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 127}},
-			Default:     float64(20),
+			Default:     spec.NumberDefault(20),
 		},
 		{
 			ID: AttrRemoteSensing, Name: "RemoteSensing",
@@ -1978,7 +1978,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrControlSequenceOfOperation, Name: "ControlSequenceOfOperation",
@@ -2002,7 +2002,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "TEVT & AUTO, [AUTO]", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TEVT"}, {Op: schema.ConfName, Name: "AUTO"}}}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTemperatureSetpointHold, Name: "TemperatureSetpointHold",
@@ -2011,7 +2011,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrTemperatureSetpointHoldDuration, Name: "TemperatureSetpointHoldDuration",
@@ -2042,7 +2042,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrSetpointChangeAmount, Name: "SetpointChangeAmount",
@@ -2112,7 +2112,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     float64(255),
+			Default:     spec.NumberDefault(255),
 		},
 		{
 			ID: AttrAcType, Name: "AcType",
@@ -2121,7 +2121,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrAcCapacity, Name: "AcCapacity",
@@ -2129,7 +2129,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrAcRefrigerantType, Name: "AcRefrigerantType",
@@ -2138,7 +2138,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrAcCompressorType, Name: "AcCompressorType",
@@ -2147,14 +2147,14 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrAcErrorCode, Name: "AcErrorCode",
 			Type:        spec.Type{Name: "ACErrorCodeBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: ACErrorCodeBitmapDef},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrAcLouverPosition, Name: "AcLouverPosition",
@@ -2163,7 +2163,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrAcCoilTemperature, Name: "AcCoilTemperature",
@@ -2180,7 +2180,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrPresetTypes, Name: "PresetTypes",
@@ -2432,7 +2432,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
 				{ID: 0, Name: "SystemMode", Type: spec.Type{Name: "SystemModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: SystemModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "heat, cool", Parts: []spec.Constraint{{Text: "heat", Value: &spec.Bound{Ref: "heat"}}, {Text: "cool", Value: &spec.Bound{Ref: "cool"}}}}},
-				{ID: 1, Name: "Occupancy", Type: spec.Type{Name: "OccupancyBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OccupancyBitmapDef}, Conformance: schema.Conformance{Text: "OCC", Op: schema.ConfName, Name: "OCC"}, Default: float64(1)},
+				{ID: 1, Name: "Occupancy", Type: spec.Type{Name: "OccupancyBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OccupancyBitmapDef}, Conformance: schema.Conformance{Text: "OCC", Op: schema.ConfName, Name: "OCC"}, Default: spec.NumberDefault(1)},
 				{ID: 2, Name: "PreviousSetpoint", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 				{ID: 3, Name: "CurrentSetpoint", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},

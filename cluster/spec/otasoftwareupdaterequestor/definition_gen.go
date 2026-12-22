@@ -324,14 +324,14 @@ var Definition = &spec.Cluster{
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
-			Default:     true,
+			Default:     spec.BoolDefault(true),
 		},
 		{
 			ID: AttrUpdateState, Name: "UpdateState",
 			Type:        spec.Type{Name: "UpdateStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: UpdateStateEnumDef},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrUpdateStateProgress, Name: "UpdateStateProgress",
@@ -366,7 +366,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PreviousState", Type: spec.Type{Name: "UpdateStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: UpdateStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
+				{ID: 0, Name: "PreviousState", Type: spec.Type{Name: "UpdateStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: UpdateStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
 				{ID: 1, Name: "NewState", Type: spec.Type{Name: "UpdateStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: UpdateStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "Reason", Type: spec.Type{Name: "ChangeReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: ChangeReasonEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 3, Name: "TargetSoftwareVersion", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},

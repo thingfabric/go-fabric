@@ -107,7 +107,7 @@ var Definition = &spec.Cluster{
 			Type:        spec.Type{Name: "ScheduleProgrammingVisibilityEnum", Kind: spec.KindEnum, Bits: 8, Enum: ScheduleProgrammingVisibilityEnumDef},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 	},
 }

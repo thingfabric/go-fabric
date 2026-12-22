@@ -332,14 +332,14 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "1 to 100", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 100}},
-			Default:     float64(100),
+			Default:     spec.NumberDefault(100),
 		},
 		{
 			ID: AttrValveFault, Name: "ValveFault",
 			Type:        spec.Type{Name: "ValveFaultBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: ValveFaultBitmapDef},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrLevelStep, Name: "LevelStep",
@@ -348,7 +348,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "1 to 50", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 50}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 	},
 	Commands: []spec.Command{

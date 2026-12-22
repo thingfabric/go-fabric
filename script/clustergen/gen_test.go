@@ -212,7 +212,7 @@ func TestLiterals(t *testing.T) {
 		t.Error("intOf fraction")
 	}
 	for in, want := range map[string]string{
-		"null": "spec.NullDefault{}", "true": "true", "3": "float64(3)", `"x"`: `"x"`, "": "",
+		"null": "spec.NullDefault{}", "true": "spec.BoolDefault(true)", "3": "spec.NumberDefault(3)", `"x"`: `spec.StringDefault("x")`, "": "",
 	} {
 		if got := defaultLiteral(raw(in), "uint8", "integer"); got != want {
 			t.Errorf("defaultLiteral(%s) = %q, want %q", in, got, want)
@@ -241,16 +241,16 @@ func TestLiterals(t *testing.T) {
 	// A unit stated with the default is restated in the type's encoding
 	// units (EncodedValue.ts at effbe2151).
 	for _, c := range []struct{ in, typ, want string }{
-		{`{"type":"celsius","value":26}`, "temperature", "float64(2600)"},
-		{`{"type":"celsius","value":25.5}`, "UnsignedTemperature", "float64(255)"},
-		{`{"type":"percent","value":0.07}`, "percent100ths", "float64(7)"},
-		{`{"type":"percent","value":50}`, "percent", "float64(50)"},
+		{`{"type":"celsius","value":26}`, "temperature", "spec.NumberDefault(2600)"},
+		{`{"type":"celsius","value":25.5}`, "UnsignedTemperature", "spec.NumberDefault(255)"},
+		{`{"type":"percent","value":0.07}`, "percent100ths", "spec.NumberDefault(7)"},
+		{`{"type":"percent","value":50}`, "percent", "spec.NumberDefault(50)"},
 		// A field value the runtime does not resolve keeps a marker
 		// (W3-clugen-07).
-		{`{"type":"bytes","value":"00"}`, "octstr", `spec.UnresolvedDefault{Kind: "bytes"}`},
-		{`{"type":"reference","name":"AbsMinHeatSetpointLimit"}`, "temperature", `spec.UnresolvedDefault{Kind: "reference", Name: "AbsMinHeatSetpointLimit"}`},
+		{`{"type":"bytes","value":"00"}`, "octstr", "spec.UnresolvedDefault{Kind: spec.KindBytes}"},
+		{`{"type":"reference","name":"AbsMinHeatSetpointLimit"}`, "temperature", `spec.ReferenceDefault{Name: "AbsMinHeatSetpointLimit"}`},
 		{`[]`, "list", "spec.EmptyListDefault{}"},
-		{`[1]`, "list", `spec.UnresolvedDefault{Kind: "list"}`},
+		{`[1]`, "list", "spec.UnresolvedDefault{Kind: spec.KindList}"},
 	} {
 		if got := defaultLiteral(raw(c.in), c.typ, "integer"); got != c.want {
 			t.Errorf("defaultLiteral(%s, %s) = %q, want %q", c.in, c.typ, got, c.want)

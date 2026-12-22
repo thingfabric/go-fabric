@@ -302,7 +302,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "ERRCNT", Op: schema.ConfName, Name: "ERRCNT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrBeaconRxCount, Name: "BeaconRxCount",
@@ -310,7 +310,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "PKTCNT", Op: schema.ConfName, Name: "PKTCNT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrPacketMulticastRxCount, Name: "PacketMulticastRxCount",
@@ -318,7 +318,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "PKTCNT", Op: schema.ConfName, Name: "PKTCNT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrPacketMulticastTxCount, Name: "PacketMulticastTxCount",
@@ -326,7 +326,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "PKTCNT", Op: schema.ConfName, Name: "PKTCNT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrPacketUnicastRxCount, Name: "PacketUnicastRxCount",
@@ -334,7 +334,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "PKTCNT", Op: schema.ConfName, Name: "PKTCNT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrPacketUnicastTxCount, Name: "PacketUnicastTxCount",
@@ -342,7 +342,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "PKTCNT", Op: schema.ConfName, Name: "PKTCNT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrCurrentMaxRate, Name: "CurrentMaxRate",
@@ -350,7 +350,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrOverrunCount, Name: "OverrunCount",
@@ -358,7 +358,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "ERRCNT", Op: schema.ConfName, Name: "ERRCNT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 	},
 	Commands: []spec.Command{

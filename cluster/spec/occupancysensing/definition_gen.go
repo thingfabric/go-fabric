@@ -240,7 +240,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[HoldTime & (PIR | !PIR & !US & !PHY)], D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIR"}, {Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIR"}}}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PHY"}}}}}}}}}}}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrPirUnoccupiedToOccupiedDelay, Name: "PirUnoccupiedToOccupiedDelay",
@@ -248,7 +248,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "HoldTime & (PIR | !PIR & !US & !PHY) & PirUnoccupiedToOccupiedThreshold, [HoldTime & (PIR | !PIR & !US & !PHY)], D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIR"}, {Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIR"}}}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PHY"}}}}}}}}}, {Op: schema.ConfName, Name: "PirUnoccupiedToOccupiedThreshold"}}}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIR"}, {Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIR"}}}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PHY"}}}}}}}}}}}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrPirUnoccupiedToOccupiedThreshold, Name: "PirUnoccupiedToOccupiedThreshold",
@@ -257,7 +257,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 		{
 			ID: AttrUltrasonicOccupiedToUnoccupiedDelay, Name: "UltrasonicOccupiedToUnoccupiedDelay",
@@ -265,7 +265,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[HoldTime & US], D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrUltrasonicUnoccupiedToOccupiedDelay, Name: "UltrasonicUnoccupiedToOccupiedDelay",
@@ -273,7 +273,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "HoldTime & US & UltrasonicUnoccupiedToOccupiedThreshold, [HoldTime & US], D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "US"}}}, {Op: schema.ConfName, Name: "UltrasonicUnoccupiedToOccupiedThreshold"}}}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrUltrasonicUnoccupiedToOccupiedThreshold, Name: "UltrasonicUnoccupiedToOccupiedThreshold",
@@ -282,7 +282,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 		{
 			ID: AttrPhysicalContactOccupiedToUnoccupiedDelay, Name: "PhysicalContactOccupiedToUnoccupiedDelay",
@@ -290,7 +290,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[HoldTime & PHY], D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "PHY"}}}}}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrPhysicalContactUnoccupiedToOccupiedDelay, Name: "PhysicalContactUnoccupiedToOccupiedDelay",
@@ -298,7 +298,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "HoldTime & PHY & PhysicalContactUnoccupiedToOccupiedThreshold, [HoldTime & PHY], D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "PHY"}}}, {Op: schema.ConfName, Name: "PhysicalContactUnoccupiedToOccupiedThreshold"}}}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "PHY"}}}}}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrPhysicalContactUnoccupiedToOccupiedThreshold, Name: "PhysicalContactUnoccupiedToOccupiedThreshold",
@@ -307,7 +307,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 	},
 	Events: []spec.Event{

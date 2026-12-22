@@ -312,7 +312,7 @@ var GroupKeySetStructDef = &spec.Struct{Name: "GroupKeySetStruct", Fields: []spe
 	{ID: 5, Name: "EpochStartTime1", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 	{ID: 6, Name: "EpochKey2", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
 	{ID: 7, Name: "EpochStartTime2", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-	{ID: 8, Name: "GroupKeyMulticastPolicy", Type: spec.Type{Name: "GroupKeyMulticastPolicyEnum", Kind: spec.KindEnum, Bits: 8, Enum: GroupKeyMulticastPolicyEnumDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Default: float64(0)},
+	{ID: 8, Name: "GroupKeyMulticastPolicy", Type: spec.Type{Name: "GroupKeyMulticastPolicyEnum", Kind: spec.KindEnum, Bits: 8, Enum: GroupKeyMulticastPolicyEnumDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Default: spec.NumberDefault(0)},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
 
@@ -561,7 +561,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrMaxGroupKeysPerFabric, Name: "MaxGroupKeysPerFabric",
@@ -570,7 +570,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "1 to 65535", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 65535}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 		{
 			ID: AttrGroupcastAdoption, Name: "GroupcastAdoption",

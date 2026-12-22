@@ -234,7 +234,7 @@ var CostStructDef = &spec.Struct{Name: "CostStruct", Fields: []spec.Field{
 	{ID: 0, Name: "CostType", Type: spec.Type{Name: "CostTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: CostTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Value", Type: spec.Type{Name: "int32", Kind: spec.KindInt, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "DecimalPoints", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 3, Name: "Currency", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 999", Max: &spec.Bound{Int: 999}}, Default: float64(0)},
+	{ID: 3, Name: "Currency", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 999", Max: &spec.Bound{Int: 999}}, Default: spec.NumberDefault(0)},
 }}
 
 // CostTypeEnum is the CostTypeEnum enum8.

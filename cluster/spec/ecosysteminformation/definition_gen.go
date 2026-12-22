@@ -156,12 +156,12 @@ func (v EcosystemDeviceStruct) Clone() EcosystemDeviceStruct {
 // EcosystemDeviceStructDef describes EcosystemDeviceStruct.
 var EcosystemDeviceStructDef = &spec.Struct{Name: "EcosystemDeviceStruct", Fields: []spec.Field{
 	{ID: 0, Name: "DeviceName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}, FabricSensitive: true},
-	{ID: 1, Name: "DeviceNameLastEdit", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "DeviceName", Op: schema.ConfName, Name: "DeviceName"}, FabricSensitive: true, Default: float64(0)},
+	{ID: 1, Name: "DeviceNameLastEdit", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "DeviceName", Op: schema.ConfName, Name: "DeviceName"}, FabricSensitive: true, Default: spec.NumberDefault(0)},
 	{ID: 2, Name: "BridgedEndpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "desc", Op: schema.ConfDesc}, Constraint: spec.Constraint{Text: "desc", Desc: true}, FabricSensitive: true},
 	{ID: 3, Name: "OriginalEndpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "desc", Op: schema.ConfDesc}, Constraint: spec.Constraint{Text: "desc", Desc: true}, FabricSensitive: true},
 	{ID: 4, Name: "DeviceTypes", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DeviceTypeStruct", Kind: spec.KindStruct, Struct: DeviceTypeStructDef}, FabricSensitive: true}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, FabricSensitive: true},
 	{ID: 5, Name: "UniqueLocationIds", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "string", Kind: spec.KindString}, FabricSensitive: true}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 64[max 64]", Max: &spec.Bound{Int: 64}, Entry: &spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}}, FabricSensitive: true},
-	{ID: 6, Name: "UniqueLocationIdsLastEdit", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true, Default: float64(0)},
+	{ID: 6, Name: "UniqueLocationIdsLastEdit", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true, Default: spec.NumberDefault(0)},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
 
@@ -197,7 +197,7 @@ func (v *EcosystemLocationStruct) DecodeTLV(n spec.Node) error {
 var EcosystemLocationStructDef = &spec.Struct{Name: "EcosystemLocationStruct", Fields: []spec.Field{
 	{ID: 0, Name: "UniqueLocationId", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}, FabricSensitive: true},
 	{ID: 1, Name: "LocationDescriptor", Type: spec.Type{Name: "locationdesc", Kind: spec.KindStruct, Struct: LocationdescDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
-	{ID: 2, Name: "LocationDescriptorLastEdit", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true, Default: float64(0)},
+	{ID: 2, Name: "LocationDescriptorLastEdit", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true, Default: spec.NumberDefault(0)},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
 

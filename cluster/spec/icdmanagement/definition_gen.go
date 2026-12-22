@@ -140,7 +140,7 @@ var MonitoringRegistrationStructDef = &spec.Struct{Name: "MonitoringRegistration
 	{ID: 1, Name: "CheckInNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{NonVolatile: true}, FabricSensitive: true},
 	{ID: 2, Name: "MonitoredSubject", Type: spec.Type{Name: "subject-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{NonVolatile: true}, FabricSensitive: true},
 	{ID: 3, Name: "Key", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "D", Op: schema.ConfDeprecated}, Quality: spec.Quality{NonVolatile: true}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
-	{ID: 4, Name: "ClientType", Type: spec.Type{Name: "ClientTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ClientTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{NonVolatile: true}, FabricSensitive: true, Default: float64(0)},
+	{ID: 4, Name: "ClientType", Type: spec.Type{Name: "ClientTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ClientTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{NonVolatile: true}, FabricSensitive: true, Default: spec.NumberDefault(0)},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
 
@@ -435,7 +435,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "1 to 64800", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 64800}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 		{
 			ID: AttrActiveModeDuration, Name: "ActiveModeDuration",
@@ -443,7 +443,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
-			Default:     float64(300),
+			Default:     spec.NumberDefault(300),
 		},
 		{
 			ID: AttrActiveModeThreshold, Name: "ActiveModeThreshold",
@@ -451,7 +451,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
-			Default:     float64(300),
+			Default:     spec.NumberDefault(300),
 		},
 		{
 			ID: AttrRegisteredClients, Name: "RegisteredClients",
@@ -469,7 +469,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "CIP", Op: schema.ConfName, Name: "CIP"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{NonVolatile: true, ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrClientsSupportedPerFabric, Name: "ClientsSupportedPerFabric",
@@ -478,7 +478,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 		{
 			ID: AttrUserActiveModeTriggerHint, Name: "UserActiveModeTriggerHint",
@@ -487,7 +487,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrUserActiveModeTriggerInstruction, Name: "UserActiveModeTriggerInstruction",
@@ -510,7 +510,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "idleModeDuration to 64800", Min: &spec.Bound{Ref: "idleModeDuration"}, Max: &spec.Bound{Int: 64800}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 	},
 	Commands: []spec.Command{

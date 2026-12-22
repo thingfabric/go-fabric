@@ -218,8 +218,8 @@ func (v ChargingTargetStruct) Clone() ChargingTargetStruct {
 // ChargingTargetStructDef describes ChargingTargetStruct.
 var ChargingTargetStructDef = &spec.Struct{Name: "ChargingTargetStruct", Fields: []spec.Field{
 	{ID: 0, Name: "TargetTimeMinutesPastMidnight", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 1439", Max: &spec.Bound{Int: 1439}}},
-	{ID: 1, Name: "TargetSoC", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "SOC, O.a+", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "SOC"}, {Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}}}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}, Default: float64(0)},
-	{ID: 2, Name: "AddedEnergy", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "[SOC], O.a+", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "SOC"}}}, {Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}}}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}, Default: float64(0)},
+	{ID: 1, Name: "TargetSoC", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "SOC, O.a+", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "SOC"}, {Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}}}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}, Default: spec.NumberDefault(0)},
+	{ID: 2, Name: "AddedEnergy", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "[SOC], O.a+", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "SOC"}}}, {Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}}}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}, Default: spec.NumberDefault(0)},
 }}
 
 // EnergyTransferStoppedReasonEnum is the EnergyTransferStoppedReasonEnum enum8.
@@ -893,7 +893,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRandomizationDelayWindow, Name: "RandomizationDelayWindow",
@@ -902,7 +902,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max 86400", Max: &spec.Bound{Int: 86400}},
-			Default:     float64(600),
+			Default:     spec.NumberDefault(600),
 		},
 		{
 			ID: AttrNextChargeStartTime, Name: "NextChargeStartTime",

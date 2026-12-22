@@ -519,7 +519,7 @@ var Definition = &spec.Cluster{
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
 			Conformance: schema.Conformance{Text: "[Rev >= v2]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfRevision, Rev: 2}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
-			Default:     false,
+			Default:     spec.BoolDefault(false),
 		},
 	},
 	Commands: []spec.Command{

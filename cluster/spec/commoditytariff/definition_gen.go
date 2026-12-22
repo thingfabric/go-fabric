@@ -310,7 +310,7 @@ var DayEntryStructDef = &spec.Struct{Name: "DayEntryStruct", Fields: []spec.Fiel
 	{ID: 1, Name: "StartTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 1499", Max: &spec.Bound{Int: 1499}}},
 	{ID: 2, Name: "Duration", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 1500 - startTime", Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 1500}, {Op: spec.BoundRef, Ref: "startTime"}}}}}},
 	{ID: 3, Name: "RandomizationOffset", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "[RNDM]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "RNDM"}}}},
-	{ID: 4, Name: "RandomizationType", Type: spec.Type{Name: "DayEntryRandomizationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: DayEntryRandomizationTypeEnumDef}, Conformance: schema.Conformance{Text: "[RNDM]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "RNDM"}}}, Default: float64(0)},
+	{ID: 4, Name: "RandomizationType", Type: spec.Type{Name: "DayEntryRandomizationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: DayEntryRandomizationTypeEnumDef}, Conformance: schema.Conformance{Text: "[RNDM]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "RNDM"}}}, Default: spec.NumberDefault(0)},
 }}
 
 // DayPatternDayOfWeekBitmap is the DayPatternDayOfWeekBitmap map8.

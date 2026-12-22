@@ -155,7 +155,7 @@ func (v ErrorStateStruct) Clone() ErrorStateStruct {
 
 // ErrorStateStructDef describes ErrorStateStruct.
 var ErrorStateStructDef = &spec.Struct{Name: "ErrorStateStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ErrorStateId", Type: spec.Type{Name: "ErrorStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ErrorStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
+	{ID: 0, Name: "ErrorStateId", Type: spec.Type{Name: "ErrorStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ErrorStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
 	{ID: 1, Name: "ErrorStateLabel", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "ErrorStateID >= 128 & ErrorStateID <= 191", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfGte, Args: []schema.Conformance{{Op: schema.ConfName, Name: "ErrorStateID"}, {Op: schema.ConfValue, Value: "128"}}}, {Op: schema.ConfLte, Args: []schema.Conformance{{Op: schema.ConfName, Name: "ErrorStateID"}, {Op: schema.ConfValue, Value: "191"}}}}}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 	{ID: 2, Name: "ErrorStateDetails", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 }}
@@ -234,7 +234,7 @@ func (v OperationalStateStruct) Clone() OperationalStateStruct {
 
 // OperationalStateStructDef describes OperationalStateStruct.
 var OperationalStateStructDef = &spec.Struct{Name: "OperationalStateStruct", Fields: []spec.Field{
-	{ID: 0, Name: "OperationalStateId", Type: spec.Type{Name: "OperationalStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationalStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
+	{ID: 0, Name: "OperationalStateId", Type: spec.Type{Name: "OperationalStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationalStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
 	{ID: 1, Name: "OperationalStateLabel", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "OperationalStateID >= 128 & OperationalStateID <= 191", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfGte, Args: []schema.Conformance{{Op: schema.ConfName, Name: "OperationalStateID"}, {Op: schema.ConfValue, Value: "128"}}}, {Op: schema.ConfLte, Args: []schema.Conformance{{Op: schema.ConfName, Name: "OperationalStateID"}, {Op: schema.ConfValue, Value: "191"}}}}}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 }}
 
@@ -513,7 +513,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     ErrorStateStruct{ErrorStateId: 0},
+			Default:     spec.StructDefault{Value: ErrorStateStruct{ErrorStateId: 0}},
 			Decode:      decodeAttrOperationalError,
 		},
 	},

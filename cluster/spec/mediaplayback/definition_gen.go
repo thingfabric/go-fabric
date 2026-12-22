@@ -927,7 +927,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrSeekRangeEnd, Name: "SeekRangeEnd",
@@ -1037,7 +1037,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "VS", Op: schema.ConfName, Name: "VS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AudioAdvanceUnmuted", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "AA", Op: schema.ConfName, Name: "AA"}, Default: false},
+				{ID: 0, Name: "AudioAdvanceUnmuted", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "AA", Op: schema.ConfName, Name: "AA"}, Default: spec.BoolDefault(false)},
 			},
 			Decode: decodeRewindRequest,
 		},
@@ -1047,7 +1047,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "VS", Op: schema.ConfName, Name: "VS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AudioAdvanceUnmuted", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "AA", Op: schema.ConfName, Name: "AA"}, Default: false},
+				{ID: 0, Name: "AudioAdvanceUnmuted", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "AA", Op: schema.ConfName, Name: "AA"}, Default: spec.BoolDefault(false)},
 			},
 			Decode: decodeFastForwardRequest,
 		},
@@ -1134,7 +1134,7 @@ var Definition = &spec.Cluster{
 				{ID: 5, Name: "SeekRangeEnd", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 6, Name: "SeekRangeStart", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 7, Name: "Data", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 900", Max: &spec.Bound{Int: 900}}},
-				{ID: 8, Name: "AudioAdvanceUnmuted", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "AA", Op: schema.ConfName, Name: "AA"}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: false},
+				{ID: 8, Name: "AudioAdvanceUnmuted", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "AA", Op: schema.ConfName, Name: "AA"}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: spec.BoolDefault(false)},
 			},
 			Decode: decodeStateChangedEvent,
 		},

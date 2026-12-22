@@ -81,15 +81,15 @@ func TestDefaultValue(t *testing.T) {
 		want any
 		ok   bool
 	}{
-		{spec.Attribute{Type: spec.Type{Kind: spec.KindEnum, Bits: 8}, Default: float64(2)}, uint8(2), true},
-		{spec.Attribute{Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Default: float64(-1)}, nil, false},
-		{spec.Attribute{Type: spec.Type{Kind: spec.KindInt, Bits: 16}, Default: float64(-5)}, int16(-5), true},
-		{spec.Attribute{Type: spec.Type{Kind: spec.KindFloat32}, Default: float64(0.5)}, float32(0.5), true},
-		{spec.Attribute{Type: spec.Type{Kind: spec.KindString}, Default: float64(1)}, nil, false},
-		{spec.Attribute{Type: spec.Type{Kind: spec.KindBool}, Default: true}, true, true},
-		{spec.Attribute{Type: spec.Type{Kind: spec.KindUint}, Default: true}, nil, false},
-		{spec.Attribute{Type: spec.Type{Kind: spec.KindString}, Default: "XX"}, "XX", true},
-		{spec.Attribute{Type: spec.Type{Kind: spec.KindAny}, Default: "0"}, nil, false},
+		{spec.Attribute{Type: spec.Type{Kind: spec.KindEnum, Bits: 8}, Default: spec.NumberDefault(2)}, uint8(2), true},
+		{spec.Attribute{Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Default: spec.NumberDefault(-1)}, nil, false},
+		{spec.Attribute{Type: spec.Type{Kind: spec.KindInt, Bits: 16}, Default: spec.NumberDefault(-5)}, int16(-5), true},
+		{spec.Attribute{Type: spec.Type{Kind: spec.KindFloat32}, Default: spec.NumberDefault(0.5)}, float32(0.5), true},
+		{spec.Attribute{Type: spec.Type{Kind: spec.KindString}, Default: spec.NumberDefault(1)}, nil, false},
+		{spec.Attribute{Type: spec.Type{Kind: spec.KindBool}, Default: spec.BoolDefault(true)}, true, true},
+		{spec.Attribute{Type: spec.Type{Kind: spec.KindUint}, Default: spec.BoolDefault(true)}, nil, false},
+		{spec.Attribute{Type: spec.Type{Kind: spec.KindString}, Default: spec.StringDefault("XX")}, "XX", true},
+		{spec.Attribute{Type: spec.Type{Kind: spec.KindAny}, Default: spec.StringDefault("0")}, nil, false},
 		{spec.Attribute{Type: spec.Type{Kind: spec.KindUint}, Default: spec.NullDefault{}}, nil, true},
 		{spec.Attribute{Type: spec.Type{Kind: spec.KindUint}}, nil, false},
 	}

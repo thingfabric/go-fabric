@@ -292,17 +292,17 @@ type ctPatchInner struct{ X *uint8 }
 
 func TestPatchBranches(t *testing.T) {
 	t.Parallel()
-	inner := &spec.Struct{Name: "I", Fields: []spec.Field{{ID: 0, Name: "X", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Default: float64(3)}}}
+	inner := &spec.Struct{Name: "I", Fields: []spec.Field{{ID: 0, Name: "X", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Default: spec.NumberDefault(3)}}}
 	s := &spec.Struct{Name: "P", Fields: []spec.Field{
-		{ID: 0, Name: "A", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfOptional}, Default: float64(1)},
+		{ID: 0, Name: "A", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfOptional}, Default: spec.NumberDefault(1)},
 		{ID: 1, Name: "B", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}},
 		{ID: 2, Name: "C", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Default: spec.EmptyListDefault{}},
 		{ID: 3, Name: "D", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Default: spec.NullDefault{}},
-		{ID: 4, Name: "E", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Default: "text"},
-		{ID: 5, Name: "F", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Default: float64(-1)},
+		{ID: 4, Name: "E", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Default: spec.StringDefault("text")},
+		{ID: 5, Name: "F", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Default: spec.NumberDefault(-1)},
 		{ID: 6, Name: "L", Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: inner}}}, Conformance: schema.Conformance{Op: schema.ConfMandatory}},
 		{ID: 7, Name: "N", Type: spec.Type{Kind: spec.KindStruct, Struct: inner}, Conformance: schema.Conformance{Op: schema.ConfMandatory}},
-		{ID: 8, Name: "Absent", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Default: float64(1)},
+		{ID: 8, Name: "Absent", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Default: spec.NumberDefault(1)},
 	}}
 	def := &spec.Cluster{ID: 0xFFF1FC0D, Name: "P", Revision: 1, Attributes: []spec.Attribute{
 		{ID: 0, Name: "V", Type: spec.Type{Kind: spec.KindStruct, Struct: s}, Conformance: schema.Conformance{Op: schema.ConfMandatory}},

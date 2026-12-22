@@ -275,7 +275,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(255),
+			Default:     spec.NumberDefault(255),
 		},
 	},
 	Commands: []spec.Command{
@@ -308,7 +308,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
 				{ID: 0, Name: "TargetList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TargetInfoStruct", Kind: spec.KindStruct, Struct: TargetInfoStructDef}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
-				{ID: 1, Name: "CurrentTarget", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: float64(255)},
+				{ID: 1, Name: "CurrentTarget", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: spec.NumberDefault(255)},
 				{ID: 2, Name: "Data", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 900", Max: &spec.Bound{Int: 900}}},
 			},
 			Decode: decodeTargetUpdatedEvent,

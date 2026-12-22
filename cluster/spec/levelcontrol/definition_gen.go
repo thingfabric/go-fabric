@@ -466,7 +466,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 		{
 			ID: AttrMaxLevel, Name: "MaxLevel",
@@ -475,7 +475,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "minLevel to 254", Min: &spec.Bound{Ref: "minLevel"}, Max: &spec.Bound{Int: 254}},
-			Default:     float64(254),
+			Default:     spec.NumberDefault(254),
 		},
 		{
 			ID: AttrCurrentFrequency, Name: "CurrentFrequency",
@@ -511,7 +511,7 @@ var Definition = &spec.Cluster{
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrOnLevel, Name: "OnLevel",

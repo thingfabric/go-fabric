@@ -793,7 +793,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "UP", Op: schema.ConfName, Name: "UP"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 	},
 	Commands: []spec.Command{
@@ -807,7 +807,7 @@ var Definition = &spec.Cluster{
 				{ID: 1, Name: "AutoPlay", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 2, Name: "Data", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 				{ID: 3, Name: "PlaybackPreferences", Type: spec.Type{Name: "PlaybackPreferencesStruct", Kind: spec.KindStruct, Struct: PlaybackPreferencesStructDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
-				{ID: 4, Name: "UseCurrentContext", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: true},
+				{ID: 4, Name: "UseCurrentContext", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: spec.BoolDefault(true)},
 			},
 			Decode: decodeLaunchContentRequest,
 		},

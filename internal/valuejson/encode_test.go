@@ -27,7 +27,7 @@ func encodeField() *spec.Field {
 		{ID: 4, Name: "Items", Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindUint, Bits: 8}}}, Conformance: m},
 		{ID: 5, Name: "Inner", Type: spec.Type{Kind: spec.KindStruct, Struct: inner}, Conformance: m},
 		{ID: 6, Name: "Time", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: m, Quality: spec.Quality{Nullable: true}},
-		{ID: 7, Name: "Step", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: m, Default: float64(5)},
+		{ID: 7, Name: "Step", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: m, Default: spec.NumberDefault(5)},
 		{ID: 8, Name: "Hint", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: o},
 		{ID: 9, Name: "Note", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: o, Quality: spec.Quality{Nullable: true}},
 	}}}}

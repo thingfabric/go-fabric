@@ -281,7 +281,7 @@ var Definition = &spec.Cluster{
 			Type:        spec.Type{Name: "SensorFaultBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: SensorFaultBitmapDef},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 	},
 	Commands: []spec.Command{

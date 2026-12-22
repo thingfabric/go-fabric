@@ -262,12 +262,8 @@ type Field struct {
 	// passcode or credential the module's logs never carry ([Redact]).
 	// Written by script/clustergen from the snapshot's isSecret.
 	Secret bool
-	// Default is the default value matter.js states: a float64, bool or
-	// string (a temperature or percentage in its type's encoding units),
-	// [NullDefault] for a stated null, [EmptyListDefault] for a stated
-	// empty list, [UnresolvedDefault] for a stated default the runtime
-	// does not resolve, nil when none is stated.
-	Default any
+	// Default is the default the definition states, nil for none.
+	Default Default
 	// Relaxed is the reference line of a relaxation: the server of this
 	// module that serves the cluster judges the field's value itself, so
 	// the definition's checks hold it to its type's width only — not to
@@ -294,24 +290,6 @@ func held(t Type, c Constraint, relaxed string) (Type, Constraint) {
 	}
 	return t, Constraint{}
 }
-
-// UnresolvedDefault marks a stated default that is a field value the
-// generator does not render: a reference to a sibling (Kind "reference",
-// Name the sibling — GeneralCommissioning RegulatoryConfig's
-// LocationCapability, the Thermostat user limits' Abs* limits), an octet
-// string ("bytes") or a non-empty list ("list"). matter.js's model leaves
-// a reference to be resolved by the consumer
-// (packages/model/src/logic/SelectDefaultValue.ts:103-106 at effbe2151);
-// the runtime starts such an element without a value, as it starts one
-// with no stated default, and a hand-written server resolves it. The
-// marker tells the two apart (W3-clugen-07).
-type UnresolvedDefault struct {
-	Kind string
-	Name string
-}
-
-// NullDefault is the default of an element whose stated default is null.
-type NullDefault struct{}
 
 // Mandatory mirrors ValueModel.mandatory (Conformance.isMandatory): the
 // field must be present in a payload.
@@ -391,7 +369,7 @@ type Attribute struct {
 	Access      Access
 	Quality     Quality
 	Constraint  Constraint
-	Default     any
+	Default     Default
 	// Secret is matter.js's isSecret mark on the attribute itself, as
 	// [Field.Secret]: its whole value is redacted in the module's logs.
 	Secret bool
