@@ -9261,7 +9261,7 @@
       "identifier": "TestStopDuringAReportOnTheOtherStacksSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscriber_session_test.go",
-      "line": 1025
+      "line": 1026
     },
     {
       "package": "bridge",
