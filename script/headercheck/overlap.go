@@ -388,10 +388,11 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 	if err != nil {
 		return err
 	}
-	ref := newReference()
+	ref, planted := newReference(), newPlants()
 	heads, err := readSources(w, trees, func(at place, text string) {
 		short.matchTexts(at, c.match(at.source, at.file, text))
 		ref.add(at.source, at.file, text)
+		planted.add(at, text)
 		if isProduction(at.file) {
 			texts.matchTexts(at, fileheader.Literals(at.file, []byte(text)))
 		}
@@ -431,7 +432,11 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 	if err != nil {
 		return err
 	}
-	findings = append(findings, held...)
+	rates, err := planted.hold(w, root, trees, ref, mode)
+	if err != nil {
+		return err
+	}
+	findings = slices.Concat(findings, held, rates)
 	record, err := holdRecord(w, root, found, trees, mode)
 	if err != nil {
 		return err

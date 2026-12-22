@@ -57,9 +57,11 @@ script/headercheck/judging.tsv	header,overlap	own	a list of words
 script/headercheck/licences.tsv	header,overlap	own	the names and licences of projects, data of the check
 script/headercheck/notices.tsv	header,overlap	own	a list of paths and notices
 script/headercheck/parallel.tsv	header,overlap	own	a list of paths
+script/headercheck/plants.tsv	header,overlap	own	a list of rates
 script/headercheck/reads.tsv	header,overlap	own	a list of paths and hashes
 script/headercheck/spectext.tsv	header,overlap	own	a list of paths and hashes
 script/headercheck/unchecked.tsv	header,overlap	own	this list
+script/headercheck/worded.tsv	header,overlap	data	texts written to be found, each with the passage it is of
 script/headercheck/works.tsv	header,overlap	own	a list of works
 script/reachability/testdata/edges/go.mod	header,overlap	own	the module file of a test fixture
 script/reachability/testdata/fixture/go.mod	header,overlap	own	the module file of a test fixture

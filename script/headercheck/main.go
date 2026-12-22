@@ -49,7 +49,9 @@
 // with their sources instead and holds it to the list and to the ratchet
 // overlap.json, the texts of string literals the same way, the structure of
 // the files to parallel.tsv (pairs.go, script/headercheck/structure), and
-// notices.tsv to the headers of the sources; -overlap
+// notices.tsv to the headers of the sources. It measures itself as well: plants
+// made from the sources give the rate at which each kind of takeover is found,
+// and plants.tsv holds it (plants.go). -overlap
 // -update (`make header-report`) lowers the ratchet and writes the notices;
 // -accept (`make header-accept REASON=…`) takes a new run into the record
 // with its reason and prints it with the lines it stands in on both sides

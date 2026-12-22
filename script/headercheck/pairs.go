@@ -32,6 +32,9 @@ type reference struct {
 	files []structure.Source
 	// byBase are the files that are no test, by base name.
 	byBase map[string][]string
+	// index and functions are of all of them, once parallels has run.
+	index     *structure.Index
+	functions map[string][]structure.Function
 }
 
 func newReference() *reference { return &reference{byBase: map[string][]string{}} }
@@ -81,7 +84,7 @@ func (r *reference) parallels(root string, names []string, tree *fileheader.Tree
 		}
 		carried[f][found[i].from.source.String()+"/"+found[i].from.file] = true
 	}
-	index, functions := structure.NewIndex(r.files)
+	r.index, r.functions = structure.NewIndex(r.files)
 	var files []string
 	for _, name := range names {
 		if structure.Readable(name) && tree.Has(name) && !tree.Verdict(name).Generated {
@@ -107,12 +110,12 @@ func (r *reference) parallels(root string, names []string, tree *fileheader.Tree
 				}
 			}
 			for full := range candidates {
-				if structure.ByNames(mine, functions[full]).Parallel() {
+				if structure.ByNames(mine, r.functions[full]).Parallel() {
 					by[full] = append(by[full], "names")
 				}
 			}
 		}
-		for full := range index.ByBodies(mine) {
+		for full := range r.index.ByBodies(mine) {
 			by[full] = append(by[full], "bodies")
 		}
 		for full, measures := range by {
