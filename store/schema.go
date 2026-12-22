@@ -180,25 +180,29 @@ func Upgrade(ctx context.Context, db *sql.DB) error {
 	if err := dropGroupKeyMapKeySetForeignKey(ctx, db); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
-	if err := addMigrationColumns(ctx, db, "v8"); err != nil {
+	tables, err := tableColumns(ctx, db)
+	if err != nil {
+		return fmt.Errorf("store: upgrade: inspect the tables: %w", err)
+	}
+	if err := addMigrationColumns(ctx, db, tables, "v8"); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
 	if err := moveVIDSettings(ctx, db); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
-	if err := addMigrationColumns(ctx, db, "v9"); err != nil {
+	if err := addMigrationColumns(ctx, db, tables, "v9"); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
-	if err := addMigrationColumns(ctx, db, "v10"); err != nil {
+	if err := addMigrationColumns(ctx, db, tables, "v10"); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
-	if err := addMigrationColumns(ctx, db, "v11"); err != nil {
+	if err := addMigrationColumns(ctx, db, tables, "v11"); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
-	if err := addMigrationColumns(ctx, db, "v12"); err != nil {
+	if err := addMigrationColumns(ctx, db, tables, "v12"); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
-	if err := addMigrationColumns(ctx, db, "v13"); err != nil {
+	if err := addMigrationColumns(ctx, db, tables, "v13"); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
 	// After v10: the ICD key's setting is read with its seal mark.
@@ -266,21 +270,12 @@ func stampSchema(ctx context.Context, db *sql.DB) error {
 // earlier release may lack one of the two tables, which the schema's
 // CREATE TABLE IF NOT EXISTS then creates with the columns already in it.
 // The statements run in one transaction, so a failure adds none of them;
-// a table that does not exist is left alone.
-func addMigrationColumns(ctx context.Context, db *sql.DB, version string) error {
+// a table that does not exist is left alone. tables are the tables before any
+// version ran: no version adds a column another one names.
+func addMigrationColumns(ctx context.Context, db *sql.DB, tables map[string]map[string]bool, version string) error {
 	var due []string
 	for _, m := range addColumnRE.FindAllStringSubmatch(mustMigrationFile(version+".up.sql"), -1) {
-		var tables, columns int
-		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, m[2]).Scan(&tables); err != nil {
-			return fmt.Errorf("inspect %s: %w", m[2], err)
-		}
-		if tables == 0 {
-			continue
-		}
-		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, m[2], m[3]).Scan(&columns); err != nil {
-			return fmt.Errorf("inspect %s: %w", m[2], err)
-		}
-		if columns == 0 {
+		if columns := tables[m[2]]; columns != nil && !columns[m[3]] {
 			due = append(due, m[1])
 		}
 	}
@@ -301,6 +296,27 @@ func addMigrationColumns(ctx context.Context, db *sql.DB, version string) error 
 		return fmt.Errorf("add the %s columns: %w", version, err)
 	}
 	return nil
+}
+
+// tableColumns is the database's tables, each with the names of its columns.
+func tableColumns(ctx context.Context, db *sql.DB) (map[string]map[string]bool, error) {
+	rows, err := db.QueryContext(ctx, `SELECT m.name, c.name FROM sqlite_master AS m JOIN pragma_table_info(m.name) AS c WHERE m.type = 'table'`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	tables := map[string]map[string]bool{}
+	for rows.Next() {
+		var table, column string
+		if err := rows.Scan(&table, &column); err != nil {
+			return nil, err
+		}
+		if tables[table] == nil {
+			tables[table] = map[string]bool{}
+		}
+		tables[table][column] = true
+	}
+	return tables, rows.Err()
 }
 
 // addColumnRE matches one ALTER TABLE … ADD COLUMN statement of a
