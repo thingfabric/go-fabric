@@ -173,7 +173,7 @@ func TestTilt_OnlyServerRefusesLiftCommand(t *testing.T) {
 		}
 	}
 	if _, err := tilt.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdGoToTiltPercentage, wcdef.GoToTiltPercentageRequest{TiltPercent100thsValue: 12000}); err == nil {
-		t.Error("tilt 12000 accepted, want CONSTRAINT_ERROR (element :76 max 10000)")
+		t.Error("tilt 12000 accepted, want CONSTRAINT_ERROR, above the maximum of 10000")
 	}
 }
 

@@ -24,9 +24,9 @@ func fromMei(mei uint32) (prefix, suffix uint32, why string) {
 	prefix, suffix = mei>>16, mei&0xffff
 	switch {
 	case prefix > 0xfff4:
-		return 0, 0, fmt.Sprintf("invalid vendor prefix in MEI 0x%08x: the prefix must be 0x0000 - 0xfff4", mei)
+		return 0, 0, fmt.Sprintf("MEI 0x%08x: vendor prefix above 0xfff4", mei)
 	case suffix > 0xfffe:
-		return 0, 0, fmt.Sprintf("invalid type suffix in MEI 0x%08x: the suffix must not be 0xffff", mei)
+		return 0, 0, fmt.Sprintf("MEI 0x%08x: type suffix 0xffff", mei)
 	}
 	return prefix, suffix, ""
 }
@@ -40,9 +40,9 @@ func CheckClusterID(id datatype.ClusterID) error {
 	switch {
 	case why != "":
 	case prefix == 0 && suffix > 0x7fff:
-		why = fmt.Sprintf("invalid cluster ID 0x%08x: a standard cluster suffix must be 0x0000 - 0x7fff", id)
+		why = fmt.Sprintf("invalid cluster ID 0x%08x: suffix outside the standard 0x0000..0x7fff", id)
 	case prefix != 0 && (suffix < 0xfc00 || suffix > 0xfffe):
-		why = fmt.Sprintf("invalid cluster ID 0x%08x: a vendor-specific cluster suffix must be 0xfc00 - 0xfffe", id)
+		why = fmt.Sprintf("invalid cluster ID 0x%08x: suffix outside the vendor-specific 0xfc00..0xfffe", id)
 	}
 	return idError(why)
 }
@@ -56,7 +56,7 @@ func CheckAttributeID(id datatype.AttributeID) error {
 	}
 	_, suffix, why := fromMei(uint32(id))
 	if why == "" && suffix > 0x4fff {
-		why = fmt.Sprintf("invalid attribute ID 0x%08x: the suffix must be 0x0000 - 0x4fff, or the ID must be a global attribute ID 0xf000 - 0xfffe", id)
+		why = fmt.Sprintf("invalid attribute ID 0x%08x: neither a suffix 0x0000..0x4fff nor a global attribute 0xf000..0xfffe", id)
 	}
 	return idError(why)
 }
@@ -67,7 +67,7 @@ func CheckAttributeID(id datatype.AttributeID) error {
 func CheckCommandID(id datatype.CommandID) error {
 	_, suffix, why := fromMei(uint32(id))
 	if why == "" && suffix > 0xff {
-		why = fmt.Sprintf("invalid command ID 0x%08x: the suffix must be 0x00 - 0xff", id)
+		why = fmt.Sprintf("invalid command ID 0x%08x: suffix above 0xff", id)
 	}
 	return idError(why)
 }
@@ -78,7 +78,7 @@ func CheckCommandID(id datatype.CommandID) error {
 func CheckEventID(id datatype.EventID) error {
 	_, suffix, why := fromMei(uint32(id))
 	if why == "" && suffix > 0xff {
-		why = fmt.Sprintf("invalid event ID 0x%08x: the suffix must be 0x00 - 0xff", id)
+		why = fmt.Sprintf("invalid event ID 0x%08x: suffix above 0xff", id)
 	}
 	return idError(why)
 }

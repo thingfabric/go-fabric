@@ -2,17 +2,16 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025-2026 Project CHIP Authors, Apache-2.0.
 
 // ZoneManagement: a port of connectedhomeip
-// src/app/clusters/zone-management-server/tests/TestZoneManagementCluster.cpp
-// at 6170af84, by meaning, with the line numbers of that commit — kept
-// for the cases matter.js's ZoneManagementServerTest.ts at effbe2151 has
-// no counterpart for
-// (zone_parity_matterjs_test.go ports that file; its polygon table
-// contains TestZonePolygon.cpp's and replaces it). chip's ClusterTester
-// reads, writes and invokes the cluster directly; here the server's
-// MatterRead, MatterWrite and MatterInvoke do, the MockDelegate (:47-152)
+// src/app/clusters/zone-management-server/tests/TestZoneManagementCluster.cpp,
+// by meaning — kept for the cases matter.js's ZoneManagementServerTest.ts at
+// effbe2151 has no counterpart for (zone_parity_matterjs_test.go ports that
+// file; its polygon table contains TestZonePolygon.cpp's and replaces it).
+// chip's ClusterTester reads, writes and invokes the cluster directly; here
+// the server's MatterRead, MatterWrite and MatterInvoke do, the MockDelegate
 // is mockZones, chip's attribute storage is the host's (the change
-// notification and ZonesConfig). TestZoneManagementClusterBackwardsCompatibility.cpp
-// tests chip's own storage migration and is left out.
+// notification and ZonesConfig).
+// TestZoneManagementClusterBackwardsCompatibility.cpp tests chip's own
+// storage migration and is left out.
 package camera_test
 
 import (
@@ -28,7 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The fixture's limits (:42-45).
+// The fixture's limits (TestZoneManagementCluster.cpp:43-46).
 const (
 	zoneMaxUserDefined = 5
 	zoneMaxZones       = 8
@@ -37,10 +36,10 @@ const (
 
 var zoneTwoDMax = zmdef.TwoDCartesianVertexStruct{X: 640, Y: 480}
 
-// mockZones is chip's MockDelegate (:47-152): the calls counted, the
-// zone IDs the server assigned kept (chip's delegate assigned them, from
-// 1; the server does since pin lift b25ed960, decision 290), the
-// triggers kept.
+// mockZones is chip's MockDelegate (TestZoneManagementCluster.cpp:48-169):
+// the calls counted, the zone IDs the server assigned kept (chip's delegate
+// assigned them, from 1; the server does since pin lift b25ed960, decision
+// 290), the triggers kept.
 type mockZones struct {
 	mu                         sync.Mutex
 	ids                        []uint16
@@ -102,7 +101,8 @@ func (m *mockZones) RemoveTrigger(_ context.Context, id uint16) error {
 	return nil
 }
 
-// newChipZones is CreateCluster (:161-180) with the fixture's limits.
+// newChipZones is CreateCluster (TestZoneManagementCluster.cpp:177-196) with
+// the fixture's limits.
 func newChipZones(t *testing.T, features zmdef.Feature, edit ...func(*camera.ZonesConfig)) (*camera.Zones, *mockZones) {
 	t.Helper()
 	m := &mockZones{}
@@ -120,12 +120,13 @@ func newChipZones(t *testing.T, features zmdef.Feature, edit ...func(*camera.Zon
 	return z, m
 }
 
-// triangle is MakeTriangle (:187-192).
+// triangle is MakeTriangle (TestZoneManagementCluster.cpp:203-208).
 func triangle(offset uint16) []zmdef.TwoDCartesianVertexStruct {
 	return []zmdef.TwoDCartesianVertexStruct{{X: 10 + offset, Y: 20 + offset}, {X: 30 + offset, Y: 20 + offset}, {X: 20 + offset, Y: 40 + offset}}
 }
 
-// createZoneRequest is MakeCreateZoneRequest (:194-203).
+// createZoneRequest is MakeCreateZoneRequest
+// (TestZoneManagementCluster.cpp:210-219).
 func createZoneRequest(name string, vertices []zmdef.TwoDCartesianVertexStruct) zmdef.CreateTwoDCartesianZoneRequest {
 	return zmdef.CreateTwoDCartesianZoneRequest{Zone: zmdef.TwoDCartesianZoneStruct{Name: name, Use: zmdef.ZoneUseMotion, Vertices: vertices}}
 }
@@ -149,13 +150,13 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 		zmdef.CmdCreateTwoDCartesianZone, zmdef.CmdUpdateTwoDCartesianZone, zmdef.CmdRemoveZone,
 		zmdef.CmdCreateOrUpdateTrigger, zmdef.CmdRemoveTrigger,
 	}
-	t.Run("AcceptedCommandsAppendElementsGrowsBeyondInitialCapacity", func(t *testing.T) { // :208-229
+	t.Run("AcceptedCommandsAppendElementsGrowsBeyondInitialCapacity", func(t *testing.T) {
 		z, _ := newChipZones(t, twoDUser)
 		if !sortedEqual(z.MatterDescribe().AcceptedCommands, allCommands) {
 			t.Fatalf("accepted %v", z.MatterDescribe().AcceptedCommands)
 		}
 	})
-	t.Run("AcceptedCommandsFollowFeatureGates", func(t *testing.T) { // :231-247
+	t.Run("AcceptedCommandsFollowFeatureGates", func(t *testing.T) {
 		// chip builds USERDEFINED without TWODCART; the definition makes
 		// USERDEFINED optional only with TWODCART ([TWODCART]), so the
 		// cluster's model refuses that selection — the gate is held on
@@ -174,7 +175,7 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 			t.Fatalf("no features: accepted %v", none.MatterDescribe().AcceptedCommands)
 		}
 	})
-	t.Run("AttributeListFollowsFeatureGates", func(t *testing.T) { // :249-263
+	t.Run("AttributeListFollowsFeatureGates", func(t *testing.T) {
 		z, _ := newChipZones(t, twoDUser)
 		var got []datatype.AttributeID
 		for _, id := range z.MatterDescribe().Attributes {
@@ -190,14 +191,14 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 			t.Fatalf("attributes %v", got)
 		}
 	})
-	t.Run("FeatureMapAttributeEncodesConfiguredFeatures", func(t *testing.T) { // :265-274
+	t.Run("FeatureMapAttributeEncodesConfiguredFeatures", func(t *testing.T) {
 		f := zmdef.FeatureTwoDimensionalCartesianZone | zmdef.FeatureUserDefined | zmdef.FeatureFocusZones
 		z, _ := newChipZones(t, f)
 		if v, _ := z.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v != uint32(f) {
 			t.Fatalf("FeatureMap %v", v)
 		}
 	})
-	t.Run("SensitivityWritePersistsAndReloadsOnStartup", func(t *testing.T) { // :276-298
+	t.Run("SensitivityWritePersistsAndReloadsOnStartup", func(t *testing.T) {
 		z, _ := newChipZones(t, 0)
 		var persisted any
 		z.OnAttributeChange(func(_ context.Context, c contract.Change) {
@@ -216,19 +217,19 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 			t.Fatalf("reloaded Sensitivity %d", reloaded.Sensitivity())
 		}
 	})
-	t.Run("GeneratedCommandsAppendElementsGrowsBeyondInitialCapacity", func(t *testing.T) { // :300-317
+	t.Run("GeneratedCommandsAppendElementsGrowsBeyondInitialCapacity", func(t *testing.T) {
 		z, _ := newChipZones(t, twoDUser)
 		if !slices.Equal(z.MatterDescribe().GeneratedCommands, []datatype.CommandID{zmdef.CmdCreateTwoDCartesianZoneResponse}) {
 			t.Fatalf("generated %v", z.MatterDescribe().GeneratedCommands)
 		}
 	})
-	t.Run("GeneratedCommandsEmptyWhenCreateIsNotSupported", func(t *testing.T) { // :319-326
+	t.Run("GeneratedCommandsEmptyWhenCreateIsNotSupported", func(t *testing.T) {
 		z, _ := newChipZones(t, zmdef.FeatureTwoDimensionalCartesianZone)
 		if len(z.MatterDescribe().GeneratedCommands) != 0 {
 			t.Fatalf("TWODCART generated %v", z.MatterDescribe().GeneratedCommands)
 		}
 	})
-	t.Run("StartupLoadsPersistedZonesAndTriggersFromDelegate", func(t *testing.T) { // :328-356
+	t.Run("StartupLoadsPersistedZonesAndTriggersFromDelegate", func(t *testing.T) {
 		tri := triangle(0)
 		// A 2D Cartesian zone needs TWODCART (R2-P6-par-1304).
 		z, _ := newChipZones(t, zmdef.FeatureTwoDimensionalCartesianZone, func(cfg *camera.ZonesConfig) {
@@ -245,7 +246,7 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 			t.Fatal("no trigger for zone 55")
 		}
 	})
-	t.Run("InvokeCreateUpdateAndRemoveZoneCommands", func(t *testing.T) { // :358-400
+	t.Run("InvokeCreateUpdateAndRemoveZoneCommands", func(t *testing.T) {
 		z, m := newChipZones(t, twoDUser)
 		resp, st := invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, createZoneRequest("Zone One", triangle(0)))
 		wantCode(t, "create", st, contract.StatusSuccess)
@@ -271,7 +272,7 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 			t.Fatalf("removed %d, zones %d", m.removed, len(z.ZoneList()))
 		}
 	})
-	t.Run("StartupFailsForInvalidConfiguration", func(t *testing.T) { // :402-411
+	t.Run("StartupFailsForInvalidConfiguration", func(t *testing.T) {
 		for _, cfg := range []camera.ZonesConfig{
 			{MaxUserDefinedZones: zoneMaxUserDefined, MaxZones: zoneMaxZones, SensitivityMax: 1, TwoDCartesianMax: zoneTwoDMax},
 			{Features: zmdef.FeatureUserDefined | zmdef.FeatureTwoDimensionalCartesianZone, MaxUserDefinedZones: 4, MaxZones: zoneMaxZones, SensitivityMax: zoneSensitivityMax, TwoDCartesianMax: zoneTwoDMax},
@@ -282,7 +283,7 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 			}
 		}
 	})
-	t.Run("EventGenerationProducesTriggeredAndStoppedEvents", func(t *testing.T) { // :413-444
+	t.Run("EventGenerationProducesTriggeredAndStoppedEvents", func(t *testing.T) {
 		z, _ := newChipZones(t, 0)
 		em := &zoneEvents{}
 		z.SetMatterEventEmitter(em)

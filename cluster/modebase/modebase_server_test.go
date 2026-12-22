@@ -272,7 +272,7 @@ func TestChangeToModeFollowsModeUtils(t *testing.T) {
 	if r := change(t, srv, 0); r != (modeResponse{Status: 0}) || len(c.asked) != 0 {
 		t.Errorf("current mode: %+v, asked %v", r, c.asked)
 	}
-	// An unsupported mode: UnsupportedMode with matter.js's text.
+	// An unsupported mode: UnsupportedMode with the mode in the text.
 	if r := change(t, srv, 9); r != (modeResponse{Status: 1, StatusText: "Unsupported mode: 9"}) || len(c.asked) != 0 {
 		t.Errorf("unsupported mode: %+v", r)
 	}

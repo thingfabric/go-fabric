@@ -31,8 +31,8 @@ import (
 //
 //   - TemperatureDisplayMode, when the host gives none, is Fahrenheit if
 //     the same endpoint's UnitLocalization server reads TemperatureUnit
-//     Fahrenheit, else Celsius (:16-28: `this.agent.has(
-//     UnitLocalizationServer)` asks the TSUIC's own endpoint). The host
+//     Fahrenheit, else Celsius (ThermostatUserInterfaceConfigurationServer.ts:16-28: it asks its own
+//     endpoint for the server). The host
 //     hands that server in as [ThermostatUIConfig.UnitLocalization]; it is
 //     read once, at construction, as matter.js reads it once at initialize.
 //   - KeypadLockout is NoLockout unless the state holds one (:30-32): the

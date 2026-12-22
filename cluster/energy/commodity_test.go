@@ -440,7 +440,8 @@ func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 		t.Error("the days did not move on a 24-hour shift")
 	}
 
-	// GetTariffComponent and GetDayEntry (Server.cpp:1099-1241).
+	// GetTariffComponent and GetDayEntry
+	// (commodity-tariff-server.cpp:1099-1241).
 	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.CmdGetTariffComponent, ct.GetTariffComponentRequest{TariffComponentId: 10})
 	if err != nil {
 		t.Fatal(err)
@@ -490,9 +491,9 @@ func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 	}(), contract.StatusUnsupportedWrite)
 }
 
-// TestCommodityTariffDelayed holds an update whose StartDate lies ahead
-// until SyncTime reaches it (Server.cpp:64-68, :316-328), and refuses a
-// new one meanwhile.
+// TestCommodityTariffDelayed holds an update whose StartDate lies ahead until
+// SyncTime reaches it (commodity-tariff-server.cpp:64-68, :316-328), and
+// refuses a new one meanwhile.
 func TestCommodityTariffDelayed(t *testing.T) {
 	t.Parallel()
 	srv, clock := newTariff(t)
@@ -519,8 +520,9 @@ func TestCommodityTariffDelayed(t *testing.T) {
 	if read(t, srv, ct.AttrTariffInfo) == nil {
 		t.Error("not activated at its StartDate")
 	}
-	// The first calendar period starts with the tariff, so the current
-	// day is found only on the day it starts (FindDay, Server.cpp:704-709).
+	// The first calendar period starts with the tariff, so the current day is
+	// found only on the day it starts (FindDay,
+	// commodity-tariff-server.cpp:704-709).
 	if day, ok := read(t, srv, ct.AttrCurrentDay).(ct.DayStruct); !ok || day.DayType != ct.DayTypeStandard {
 		t.Errorf("CurrentDay %v", read(t, srv, ct.AttrCurrentDay))
 	}

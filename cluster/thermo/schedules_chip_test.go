@@ -17,9 +17,10 @@
 // attribute's "1 to numberOfScheduleTransitions" requires of a schedule
 // the device supplies.
 //
-// Not ported: SetActiveScheduleRequestPropagatesDelegateGetError (:796) —
-// the active handle is the server's state, not read through the port —
-// and AppendPendingScheduleRejectsTooManyTransitionsHardCap (:646), chip's
+// Not ported: SetActiveScheduleRequestPropagatesDelegateGetError
+// (TestThermostatClusterSchedules.cpp:796) — the active handle is the
+// server's state, not read through the port — and
+// AppendPendingScheduleRejectsTooManyTransitionsHardCap (:646), chip's
 // owned-storage capacity rather than a rule.
 package thermo_test
 
@@ -42,8 +43,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 )
 
-// mschConfig is chip's ThermostatSchedulesTestFixture (:81-99) on the
-// module's default limits.
+// mschConfig is chip's ThermostatSchedulesTestFixture
+// (TestThermostatClusterSchedules.cpp:81-99) on the module's default limits.
 func mschConfig(edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
 	cfg := thermo.DefaultThermostatConfig()
 	cfg.Features = tdef.FeatureHeating | tdef.FeatureMatterScheduleConfiguration
@@ -59,8 +60,9 @@ func mschConfig(edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig 
 	return cfg
 }
 
-// heatTransition is chip's MakeScheduleTransition (:42-49): heating to
-// 20.00 °C at minute on day.
+// heatTransition is chip's MakeScheduleTransition
+// (TestThermostatClusterSchedules.cpp:42-49): heating to 20.00 °C at minute
+// on day.
 func heatTransition(minute uint16, day tdef.ScheduleDayOfWeekBitmap) tdef.ScheduleTransitionStruct {
 	heat := int16(2000)
 	return tdef.ScheduleTransitionStruct{DayOfWeek: day, TransitionTime: minute, HeatingSetpoint: &heat}
@@ -154,9 +156,10 @@ func statusOfErr(t *testing.T, err error) contract.Status {
 }
 
 // TestChipSchedulesAttributePresentWhenFeatureEnabled ports
-// SchedulesAttributePresentWhenFeatureEnabled (:101-114), with the rest of
-// the MSCH surface: the six attributes and SetActiveScheduleRequest and
-// AtomicRequest accepted.
+// SchedulesAttributePresentWhenFeatureEnabled
+// (TestThermostatClusterSchedules.cpp:101-114), with the rest of the MSCH
+// surface: the six attributes and SetActiveScheduleRequest and AtomicRequest
+// accepted.
 func TestChipSchedulesAttributePresentWhenFeatureEnabled(t *testing.T) {
 	t.Parallel()
 	srv := newMSCH(t, mschConfig())
@@ -178,8 +181,9 @@ func TestChipSchedulesAttributePresentWhenFeatureEnabled(t *testing.T) {
 }
 
 // TestChipReadNumberOfSchedulesAndTransitions ports
-// ReadNumberOfSchedulesAndTransitions (:116-137); a null per-day limit
-// reads null.
+// ReadNumberOfSchedulesAndTransitions
+// (TestThermostatClusterSchedules.cpp:116-137); a null per-day limit reads
+// null.
 func TestChipReadNumberOfSchedulesAndTransitions(t *testing.T) {
 	t.Parallel()
 	srv := newMSCH(t, mschConfig())
@@ -197,7 +201,8 @@ func TestChipReadNumberOfSchedulesAndTransitions(t *testing.T) {
 }
 
 // TestChipActiveScheduleHandleDefaultsToNull ports
-// ActiveScheduleHandleDefaultsToNull (:139-151).
+// ActiveScheduleHandleDefaultsToNull
+// (TestThermostatClusterSchedules.cpp:139-151).
 func TestChipActiveScheduleHandleDefaultsToNull(t *testing.T) {
 	t.Parallel()
 	srv := newMSCH(t, mschConfig())
@@ -207,12 +212,12 @@ func TestChipActiveScheduleHandleDefaultsToNull(t *testing.T) {
 }
 
 // TestChipSetActiveScheduleRequestSucceedsAndGeneratesEvent ports
-// SetActiveScheduleRequestSucceedsAndGeneratesEvent (:170-197): the port
-// switches the device, the handle is stored and reported (chip's
-// IsAttributeDirty). chip's test enables Events (TEVT), this case
-// does not: without it chip generates no event either
-// (ThermostatClusterEvents.cpp:189-195), so ActiveScheduleChange stays out
-// of the EventList and nothing is emitted.
+// SetActiveScheduleRequestSucceedsAndGeneratesEvent
+// (TestThermostatClusterSchedules.cpp:170-197): the port switches the device,
+// the handle is stored and reported (chip's IsAttributeDirty). chip's test
+// enables Events (TEVT), this case does not: without it chip generates no
+// event either (ThermostatClusterEvents.cpp:189-195), so ActiveScheduleChange
+// stays out of the EventList and nothing is emitted.
 func TestChipSetActiveScheduleRequestSucceedsAndGeneratesEvent(t *testing.T) {
 	t.Parallel()
 	port := &recordingSchedulePort{}
@@ -241,9 +246,9 @@ func TestChipSetActiveScheduleRequestSucceedsAndGeneratesEvent(t *testing.T) {
 }
 
 // TestChipSetActiveScheduleRequestPropagatesDelegateSetError ports
-// SetActiveScheduleRequestPropagatesDelegateSetError (:776-794): the port's
-// refusal answers the command (its status, FAILURE without one) and the
-// handle stays.
+// SetActiveScheduleRequestPropagatesDelegateSetError
+// (TestThermostatClusterSchedules.cpp:776-794): the port's refusal answers
+// the command (its status, FAILURE without one) and the handle stays.
 func TestChipSetActiveScheduleRequestPropagatesDelegateSetError(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -269,7 +274,8 @@ func TestChipSetActiveScheduleRequestPropagatesDelegateSetError(t *testing.T) {
 }
 
 // TestChipReadScheduleTypesReturnsConfiguredTypes ports
-// ReadScheduleTypesReturnsConfiguredTypes (:515-531).
+// ReadScheduleTypesReturnsConfiguredTypes
+// (TestThermostatClusterSchedules.cpp:515-531).
 func TestChipReadScheduleTypesReturnsConfiguredTypes(t *testing.T) {
 	t.Parallel()
 	srv := newMSCH(t, mschConfig())
@@ -280,8 +286,9 @@ func TestChipReadScheduleTypesReturnsConfiguredTypes(t *testing.T) {
 	}
 }
 
-// chipSchedule is chip's MakeSchedule (:57-68) with a null handle and
-// BuiltIn: a new Heat schedule with one transition.
+// chipSchedule is chip's MakeSchedule
+// (TestThermostatClusterSchedules.cpp:57-68) with a null handle and BuiltIn:
+// a new Heat schedule with one transition.
 func chipSchedule(transitions ...tdef.ScheduleTransitionStruct) tdef.ScheduleStruct {
 	if len(transitions) == 0 {
 		transitions = []tdef.ScheduleTransitionStruct{heatTransition(0, tdef.ScheduleDayOfWeekMonday)}

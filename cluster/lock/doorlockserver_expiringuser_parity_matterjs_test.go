@@ -250,8 +250,8 @@ func TestDoorLockServerExpiringUserTimeoutParity(t *testing.T) {
 
 	t.Run("restores deadlines at startup from an overridden auth store", func(t *testing.T) {
 		// The external store holds the user, the lock's own state none
-		// (users: [], :1184); the Go lock reads its records from its
-		// AuthStore and writes the disabled user back to it.
+		// (users: [], DoorLockServerTest.ts:1275); the Go lock reads its
+		// records from its AuthStore and writes the disabled user back to it.
 		external := newMemoryAuth()
 		external.saved["lock"] = store.DoorLockAuth{
 			Users: []store.DoorLockUser{scheduledUser(lockdef.UserTypeExpiringUser, startMs(-time.Minute))},

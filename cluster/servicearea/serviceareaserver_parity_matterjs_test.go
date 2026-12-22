@@ -168,7 +168,7 @@ func TestParityMatterJS_ServiceAreaServerTest(t *testing.T) {
 				locatedArea(4, 2, "Bedroom", 1, tagBedroom),
 			},
 		})
-		if !errors.Is(err, servicearea.ErrInvalidState) || !strings.Contains(err.Error(), "unique AreaInfo") {
+		if !errors.Is(err, servicearea.ErrInvalidState) || !strings.Contains(err.Error(), "same AreaInfo") {
 			t.Fatalf("createNode: %v, want ErrInvalidState for the equal AreaInfo", err)
 		}
 	})

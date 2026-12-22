@@ -292,11 +292,12 @@ func TestCyclicWithoutTargetStartsAtItsBound(t *testing.T) {
 	})
 }
 
-// TestZeroAfterAShortTransitionWhereSomethingWasReported: RemainingTime 0
-// is reported once nothing steps wherever the last reported value is above
-// 0, also at the end of a transition shorter than one second (matter.js
-// #reportEndIfNoStepsLeft :487-492; suppressReportingRemainingTimeOnFinish
-// is no longer read, :1171-1174 at effbe2151).
+// TestZeroAfterAShortTransitionWhereSomethingWasReported: RemainingTime 0 is
+// reported once nothing steps wherever the last reported value is above 0,
+// also at the end of a transition shorter than one second (matter.js
+// #reportEndIfNoStepsLeft Transitions.ts:487-492;
+// suppressReportingRemainingTimeOnFinish is no longer read, :1171-1174 at
+// effbe2151).
 func TestZeroAfterAShortTransitionWhereSomethingWasReported(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0})

@@ -127,14 +127,14 @@ func assertScheduleTypes(types []tdef.ScheduleTypeStruct) error {
 		switch t.SystemMode {
 		case tdef.SystemModeAuto, tdef.SystemModeHeat, tdef.SystemModeCool:
 		default:
-			return fmt.Errorf("thermo: ScheduleTypes may only name Auto, Heat or Cool, not SystemMode %d", t.SystemMode)
+			return fmt.Errorf("thermo: ScheduleTypes names SystemMode %d, which is none of Auto, Heat and Cool", t.SystemMode)
 		}
 		if seen[t.SystemMode] {
-			return fmt.Errorf("thermo: ScheduleTypes names SystemMode %d more than once", t.SystemMode)
+			return fmt.Errorf("thermo: ScheduleTypes has two entries for SystemMode %d", t.SystemMode)
 		}
 		seen[t.SystemMode] = true
 		if t.ScheduleTypeFeatures&(tdef.ScheduleTypeFeaturesSupportsPresets|tdef.ScheduleTypeFeaturesSupportsSetpoints) == 0 {
-			return fmt.Errorf("thermo: ScheduleTypes entry for SystemMode %d supports neither presets nor setpoints", t.SystemMode)
+			return fmt.Errorf("thermo: the schedule type of SystemMode %d has neither SupportsPresets nor SupportsSetpoints", t.SystemMode)
 		}
 	}
 	return nil

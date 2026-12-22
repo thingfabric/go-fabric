@@ -24,7 +24,7 @@ import (
 
 // Parts of this file are ported from connectedhomeip:
 //   - src/app/clusters/tls-client-management-server/TLSClientManagementCluster.cpp: the commands' checks;
-//   - examples/all-clusters-app/all-clusters-common/src/tls-client-management-instance.cpp: the provisioning of an endpoint.
+//   - tls-client-management-instance.cpp of its all-clusters-app: the provisioning of an endpoint.
 
 // The spec's bounds (connectedhomeip TLSClientManagementCluster.cpp:43-45,
 // TLSClientManagementCluster.h:35).
@@ -37,7 +37,7 @@ const (
 // Configuration errors.
 var (
 	// ErrClientConfig reports a configuration chip's constructor refuses
-	// (TLSClientManagementCluster.cpp:59-60).
+	// (TLSClientManagementCluster.cpp:64-65).
 	ErrClientConfig = errors.New("tls: TlsClientManagement configuration outside the cluster's model")
 	// ErrNoEndpoint reports a reference count change of an endpoint the
 	// fabric did not provision.
@@ -54,12 +54,12 @@ var (
 // dependency checker, so no certificate an endpoint names can be removed:
 // [NewClientManagement] installs it, and an error there fails the
 // construction (in chip the TlsCertificateManagement cluster holds the
-// checker — tls-certificate-management-server/TLSCertificateManagementCluster.h:103,
-// consulted at TLSCertificateManagementCluster.cpp:364 and :541, and is not
-// created without one, CodegenIntegration.cpp:103-109; the interface is
+// checker — tls-certificate-management-server/TLSCertificateManagementCluster.h:105,
+// consulted at TLSCertificateManagementCluster.cpp:370 and :547, and is not
+// created without one,
+// tls-certificate-management-server/CodegenIntegration.cpp:103-109; the interface is
 // CertificateTable.h:212-238 and the TlsClientManagement delegate implements
-// it, tls-client-management-server/TLSClientManagementCluster.h:115; at
-// 6170af84).
+// it, tls-client-management-server/TLSClientManagementCluster.h:120).
 type CertificateLookup interface {
 	RootCertificate(fabricIndex datatype.FabricIndex, caid uint16) (tcmdef.TLSCertStruct, bool)
 	ClientCertificate(fabricIndex datatype.FabricIndex, ccdid uint16) (tcmdef.TLSClientCertificateDetailStruct, bool)
@@ -72,11 +72,12 @@ type CertificateLookup interface {
 // ClientManagementConfig carries the construction parameters of a
 // [ClientManagement].
 type ClientManagementConfig struct {
-	// MaxProvisioned is the per-fabric capacity, 5 to 254 (chip :59-60).
+	// MaxProvisioned is the per-fabric capacity, 5 to 254 (chip
+	// TLSClientManagementCluster.cpp:64-65).
 	MaxProvisioned uint8
-	// Certificates are the certificates an endpoint may name; nil names
-	// none, so every ProvisionEndpoint is RootCertificateNotFound (chip
-	// holds the CertificateTable, :53-58).
+	// Certificates are the certificates an endpoint may name; nil names none,
+	// so every ProvisionEndpoint is RootCertificateNotFound (chip holds the
+	// CertificateTable, TLSClientManagementCluster.h:58-59).
 	Certificates CertificateLookup
 	// Store persists the endpoints under Key (the device's StableKey); nil
 	// keeps them in memory.
@@ -87,12 +88,12 @@ type ClientManagementConfig struct {
 // ClientManagement implements [contract.ClusterServer] for
 // TlsClientManagement: connectedhomeip's server logic over the generated
 // server — ProvisionEndpoint, FindEndpoint and RemoveEndpoint with chip's
-// checks and statuses, the per-fabric endpoint table with node-wide ids
-// and reference counts, the removal of a fabric's endpoints — and the
+// checks and statuses, the per-fabric endpoint table with node-wide ids and
+// reference counts, the removal of a fabric's endpoints — and the
 // TlsCertificateManagement server's [tcmdef.DependencyChecker]. Mirrors
 // TLSClientManagementCluster.cpp and the all-clusters example delegate
-// (tls-client-management-instance.cpp) at 6170af84 (matter.js's server is
-// the generated behaviour).
+// (tls-client-management-instance.cpp) (matter.js's server is the generated
+// behaviour).
 type ClientManagement struct {
 	*specserver.Elements
 	specserver.SelfHeld
@@ -149,7 +150,7 @@ var (
 // ([CertificateLookup.SetDependencyChecker]); a refusal is the
 // constructor's error.
 func NewClientManagement(ctx context.Context, cfg ClientManagementConfig) (*ClientManagement, error) {
-	if cfg.MaxProvisioned < 5 || cfg.MaxProvisioned > 254 { // :59-60
+	if cfg.MaxProvisioned < 5 || cfg.MaxProvisioned > 254 {
 		return nil, fmt.Errorf("%w: MaxProvisioned %d", ErrClientConfig, cfg.MaxProvisioned)
 	}
 	m := &ClientManagement{certs: cfg.Certificates, store: cfg.Store, key: settingEndpoints + cfg.Key, cfg: cfg, ids: idAllocator{maxID: 0xFFFF}}
@@ -271,7 +272,7 @@ func (m *ClientManagement) MutateEndpointReferenceCount(ctx context.Context, hol
 			return false, ErrNoEndpoint
 		}
 		e := &m.rec.Endpoints[i]
-		return true, e.hold(holder, max(int(e.Holders[holder])+int(delta), 0)) // :418-426
+		return true, e.hold(holder, max(int(e.Holders[holder])+int(delta), 0))
 	})
 }
 
@@ -337,7 +338,8 @@ func (m *ClientManagement) RootCertificateInUse(fabricIndex datatype.FabricIndex
 }
 
 // ClientCertificateInUse implements [tcmdef.DependencyChecker] for a client
-// certificate (ClientCertCanBeRemoved, :377-389).
+// certificate (ClientCertCanBeRemoved,
+// tls-client-management-instance.cpp:377-389).
 func (m *ClientManagement) ClientCertificateInUse(fabricIndex datatype.FabricIndex, ccdid uint16) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -364,9 +366,9 @@ func (m *ClientManagement) provision(ctx context.Context, fields any) (any, erro
 		return nil, err
 	}
 	switch {
-	case len(req.Hostname) < MinHostnameLength || len(req.Hostname) > MaxHostnameLength: // :182-185
+	case len(req.Hostname) < MinHostnameLength || len(req.Hostname) > MaxHostnameLength:
 		return nil, spec.Errorf(contract.StatusConstraintError, "TlsClientManagement: hostname of %d bytes", len(req.Hostname))
-	case req.Caid > MaxCertificateID: // :187-190
+	case req.Caid > MaxCertificateID:
 		return nil, spec.Errorf(contract.StatusConstraintError, "TlsClientManagement: CAID %d", req.Caid)
 	}
 	fabric := accessingFabric(ctx)
@@ -375,7 +377,7 @@ func (m *ClientManagement) provision(ctx context.Context, fields any) (any, erro
 	if err != nil {
 		return nil, err
 	}
-	m.publish(ctx) // :209
+	m.publish(ctx)
 	return tcldef.ProvisionEndpointResponse{EndpointId: id}, nil
 }
 
@@ -384,10 +386,10 @@ func (m *ClientManagement) provision(ctx context.Context, fields any) (any, erro
 // holds mu. A TlsClientManagement cluster status is FAILURE with the code
 // (chip's ClusterStatusCode::ClusterSpecificFailure).
 func (m *ClientManagement) provisionLocked(ctx context.Context, fabric datatype.FabricIndex, req tcldef.ProvisionEndpointRequest) (uint16, error) {
-	if !m.hasRoot(fabric, req.Caid) { // :193-196
+	if !m.hasRoot(fabric, req.Caid) {
 		return 0, spec.ClusterErrorf(contract.StatusFailure, uint8(tcldef.StatusCodeRootCertificateNotFound), "TlsClientManagement: root certificate %d not found", req.Caid)
 	}
-	if !req.Ccdid.Null && !m.hasClient(fabric, req.Ccdid.Value) { // :197-200
+	if !req.Ccdid.Null && !m.hasClient(fabric, req.Ccdid.Value) {
 		return 0, spec.ClusterErrorf(contract.StatusFailure, uint8(tcldef.StatusCodeClientCertificateNotFound), "TlsClientManagement: client certificate %d not found", req.Ccdid.Value)
 	}
 	inFabric := 0
@@ -396,7 +398,7 @@ func (m *ClientManagement) provisionLocked(ctx context.Context, fabric datatype.
 			continue
 		}
 		inFabric++
-		if bytes.Equal(e.Hostname, req.Hostname) && e.Port == req.Port && (req.EndpointId.Null || req.EndpointId.Value != e.EndpointID) { // :280-288
+		if bytes.Equal(e.Hostname, req.Hostname) && e.Port == req.Port && (req.EndpointId.Null || req.EndpointId.Value != e.EndpointID) {
 			return 0, spec.ClusterErrorf(contract.StatusFailure, uint8(tcldef.StatusCodeEndpointAlreadyInstalled), "TlsClientManagement: the hostname and port are provisioned")
 		}
 	}
@@ -406,22 +408,22 @@ func (m *ClientManagement) provisionLocked(ctx context.Context, fabric datatype.
 		v := req.Ccdid.Value
 		ccdid = &v
 	}
-	entry := endpointEntry{Fabric: fabric, Hostname: bytes.Clone(req.Hostname), Port: req.Port, CAID: req.Caid, CCDID: ccdid} // :315-321
+	entry := endpointEntry{Fabric: fabric, Hostname: bytes.Clone(req.Hostname), Port: req.Port, CAID: req.Caid, CCDID: ccdid}
 	if req.EndpointId.Null {
-		if inFabric >= int(m.cfg.MaxProvisioned) { // :296-297
+		if inFabric >= int(m.cfg.MaxProvisioned) {
 			return 0, spec.Errorf(contract.StatusResourceExhausted, "TlsClientManagement: %d endpoints", inFabric)
 		}
 		id, ok := m.ids.allocate(func(id uint16) bool {
 			return slices.ContainsFunc(m.rec.Endpoints, func(e endpointEntry) bool { return e.EndpointID == id })
 		})
-		if !ok { // :302
+		if !ok {
 			return 0, spec.Errorf(contract.StatusResourceExhausted, "TlsClientManagement: no free endpoint id")
 		}
 		entry.EndpointID = id
 		m.rec.Endpoints = append(m.rec.Endpoints, entry)
 	} else {
 		i := m.index(fabric, req.EndpointId.Value)
-		if i < 0 { // :309-311
+		if i < 0 {
 			return 0, spec.Errorf(contract.StatusNotFound, "TlsClientManagement: endpoint %d not found", req.EndpointId.Value)
 		}
 		entry.EndpointID, entry.Holders = req.EndpointId.Value, m.rec.Endpoints[i].Holders
@@ -450,43 +452,43 @@ func (m *ClientManagement) hasClient(fabric datatype.FabricIndex, ccdid uint16) 
 }
 
 // find carries out FindEndpoint. Mirrors chip HandleFindEndpoint
-// (:217-248).
+// (TLSClientManagementCluster.cpp:243-272).
 func (m *ClientManagement) find(ctx context.Context, fields any) (any, error) {
 	req, err := requestOf[tcldef.FindEndpointRequest](fields, "TlsClientManagement", "FindEndpoint")
 	if err != nil {
 		return nil, err
 	}
-	if req.EndpointId > MaxEndpointID { // :221
+	if req.EndpointId > MaxEndpointID {
 		return nil, spec.Errorf(contract.StatusConstraintError, "TlsClientManagement: endpoint id %d", req.EndpointId)
 	}
 	e, ok := m.ProvisionedEndpoint(accessingFabric(ctx), req.EndpointId)
-	if !ok { // :237
+	if !ok {
 		return nil, spec.Errorf(contract.StatusNotFound, "TlsClientManagement: endpoint %d not found", req.EndpointId)
 	}
 	return tcldef.FindEndpointResponse{Endpoint: e}, nil
 }
 
 // remove carries out RemoveEndpoint. Mirrors chip HandleRemoveEndpoint
-// (:249-271) and the example delegate's RemoveProvisionedEndpointByID
-// (tls-client-management-instance.cpp:341-362): an unknown endpoint is
-// NOT_FOUND, one in use (a reference count above 0) INVALID_IN_STATE (:352;
-// Core §14.5.7.5).
+// (TLSClientManagementCluster.cpp:275-296) and the example delegate's
+// RemoveProvisionedEndpointByID (tls-client-management-instance.cpp:341-362):
+// an unknown endpoint is NOT_FOUND, one in use (a reference count above 0)
+// INVALID_IN_STATE (:352; Core §14.5.7.5).
 func (m *ClientManagement) remove(ctx context.Context, fields any) (any, error) {
 	req, err := requestOf[tcldef.RemoveEndpointRequest](fields, "TlsClientManagement", "RemoveEndpoint")
 	if err != nil {
 		return nil, err
 	}
-	if req.EndpointId > MaxEndpointID { // :254-257
+	if req.EndpointId > MaxEndpointID {
 		return nil, spec.Errorf(contract.StatusConstraintError, "TlsClientManagement: endpoint id %d", req.EndpointId)
 	}
 	fabric := accessingFabric(ctx)
 	m.locked(func() {
 		i := m.index(fabric, req.EndpointId)
 		switch {
-		case i < 0: // :350
+		case i < 0:
 			err = spec.Errorf(contract.StatusNotFound, "TlsClientManagement: endpoint %d not found", req.EndpointId)
 			return
-		case m.rec.Endpoints[i].references() != 0: // :352
+		case m.rec.Endpoints[i].references() != 0:
 			err = spec.Errorf(contract.StatusInvalidInState, "TlsClientManagement: endpoint %d is in use", req.EndpointId)
 			return
 		}
@@ -497,14 +499,15 @@ func (m *ClientManagement) remove(ctx context.Context, fields any) (any, error) 
 	if err != nil {
 		return nil, err
 	}
-	m.publish(ctx) // :266
+	m.publish(ctx)
 	return nil, nil
 }
 
-// MatterDropFabric implements [contract.FabricScopedState], the one way
-// a removed fabric leaves the server: the fabric's endpoints leave; the
-// error is the store's. Mirrors chip OnFabricRemoved (:272-275) and the
-// example delegate's RemoveFabric (tls-client-management-instance.cpp:391-408).
+// MatterDropFabric implements [contract.FabricScopedState], the one way a
+// removed fabric leaves the server: the fabric's endpoints leave; the error
+// is the store's. Mirrors chip OnFabricRemoved
+// (TLSClientManagementCluster.cpp:298-301) and the example delegate's
+// RemoveFabric (tls-client-management-instance.cpp:391-408).
 func (m *ClientManagement) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	var err error
 	changed := false
@@ -555,10 +558,10 @@ func (m *ClientManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return m.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 }
 
-// readScoped is MatterRead's read by its reader: a peer's
-// read of ProvisionedEndpoints sees its own fabric's endpoints only, as
-// chip's EncodeProvisionedEndpoints (:141-146) iterates the accessing
-// fabric's.
+// readScoped is MatterRead's read by its reader: a peer's read of
+// ProvisionedEndpoints sees its own fabric's endpoints only, as chip's
+// EncodeProvisionedEndpoints (TLSClientManagementCluster.cpp:165-170)
+// iterates the accessing fabric's.
 func (m *ClientManagement) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	subject := contract.SubjectOf(ctx)
 	fabric, _, remote := subject.FabricView()

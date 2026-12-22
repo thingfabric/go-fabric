@@ -610,7 +610,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 954,
+    "line": 955,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "at": "effbe2151",
@@ -716,7 +716,7 @@
   },
   {
     "file": "cluster/spec/features.go",
-    "line": 235,
+    "line": 230,
     "citation": "conformance-compiler.ts:856-860",
     "resolved": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
     "at": "effbe2151",
@@ -726,7 +726,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 202,
+    "line": 200,
     "citation": "ThermostatServer.ts:1904-1916",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -756,7 +756,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1245,
+    "line": 1244,
     "citation": "ThermostatServer.ts:1088",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -766,7 +766,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1532,
+    "line": 1530,
     "citation": "ThermostatServer.ts:437-438",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -776,7 +776,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_typed.go",
-    "line": 340,
+    "line": 339,
     "citation": "ThermostatServer.ts:2280-2291",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",

@@ -16,7 +16,7 @@
 //   - createEventCatcher records, from its creation on, the server's events
 //     (through the emitter the bridge injects) and every change of
 //     currentPosition and rawPosition (the observe seam), in delivery order;
-//   - holdingSwitchLock (:98-111) has no counterpart: matter.js applies a
+//   - holdingSwitchLock (SwitchServerTest.ts:98-111) has no counterpart: matter.js applies a
 //     decided position under a lock another transaction may hold, the Go
 //     server in the moment it is decided. Where a case holds the lock while
 //     time passes, time just passes. Where an input comes between a decision
@@ -297,31 +297,31 @@ func createMsAsMslMsmSwitch(t *testing.T) *device {
 
 // The beforeEach of each describe.
 
-func debounceDevice(t *testing.T) *device { // :191-194
+func debounceDevice(t *testing.T) *device {
 	t.Helper()
 	d := createLatchingSwitch(t)
 	d.s.SetDebounceDelay(50 * time.Millisecond)
 	return d
 }
 
-func msMsrMslDevice(t *testing.T) *device { // :816-819
+func msMsrMslDevice(t *testing.T) *device {
 	t.Helper()
 	d := createMsMsrMslSwitch(t)
 	d.s.SetLongPressDelay(100 * time.Millisecond)
 	return d
 }
 
-func msMsrDevice(t *testing.T) *device { // :1039-1041
+func msMsrDevice(t *testing.T) *device {
 	t.Helper()
 	return createMsMsrSwitch(t)
 }
 
-func msDevice(t *testing.T) *device { // :1215-1217
+func msDevice(t *testing.T) *device {
 	t.Helper()
 	return createMsSwitch(t)
 }
 
-func msMsrMslMsmDevice(t *testing.T) *device { // :1284-1289
+func msMsrMslMsmDevice(t *testing.T) *device {
 	t.Helper()
 	d := createMsMsrMslMsmSwitch(t)
 	d.s.SetLongPressDelay(100 * time.Millisecond)
@@ -330,7 +330,7 @@ func msMsrMslMsmDevice(t *testing.T) *device { // :1284-1289
 	return d
 }
 
-func msAsMslMsmDevice(t *testing.T) *device { // :2361-2366
+func msAsMslMsmDevice(t *testing.T) *device {
 	t.Helper()
 	d := createMsAsMslMsmSwitch(t)
 	d.s.SetLongPressDelay(100 * time.Millisecond)
@@ -339,14 +339,14 @@ func msAsMslMsmDevice(t *testing.T) *device { // :2361-2366
 	return d
 }
 
-func msMsrMsmDevice(t *testing.T) *device { // :3221-3224
+func msMsrMsmDevice(t *testing.T) *device {
 	t.Helper()
 	d := createMsMsrMsmSwitch(t)
 	d.s.SetMultiPressDelay(150 * time.Millisecond)
 	return d
 }
 
-func resetStateDevice(t *testing.T) *device { // :3299-3304
+func resetStateDevice(t *testing.T) *device {
 	t.Helper()
 	d := createMsMsrMslMsmSwitch(t)
 	d.s.SetLongPressDelay(100 * time.Millisecond)
@@ -355,7 +355,7 @@ func resetStateDevice(t *testing.T) *device { // :3299-3304
 	return d
 }
 
-// press is the resetState describe's helper (:3310-3314).
+// press is the resetState describe's helper (SwitchServerTest.ts:3310-3314).
 func (d *device) press() {
 	d.set(1)
 	d.advance(50)
@@ -443,8 +443,8 @@ func TestSwitchServerDebounce(t *testing.T) {
 
 		d.advance(30)
 
-		// We need to trick the event loop a bit - but we do not advance time any further so anything is still "not timer based"
-		// (the wait for currentPosition$Changed: the Go server delivered within the advance)
+		// matter.js's case waits here for currentPosition$Changed; the Go
+		// server delivered within the advance.
 
 		events.expect(t,
 			raw(0, 1),
@@ -474,7 +474,6 @@ func TestSwitchServerDebounce(t *testing.T) {
 
 		d.advance(10)
 
-		// After another 10ms set back to 1
 		d.raw(1)
 
 		events.expect(t,
@@ -493,8 +492,8 @@ func TestSwitchServerDebounce(t *testing.T) {
 
 		d.advance(30)
 
-		// We need to trick the event loop a bit - but we do not advance time any further so anything is still "not timer based"
-		// (the wait for currentPosition$Changed: the Go server delivered within the advance)
+		// matter.js's case waits here for currentPosition$Changed; the Go
+		// server delivered within the advance.
 
 		events.expect(t,
 			raw(0, 1),
@@ -526,7 +525,6 @@ func TestSwitchServerDebounce(t *testing.T) {
 
 		d.advance(10)
 
-		// After another 10ms set back to 1
 		d.raw(1)
 
 		events.expect(t,
@@ -537,7 +535,6 @@ func TestSwitchServerDebounce(t *testing.T) {
 
 		d.advance(10)
 
-		// After another 10ms set back to 1
 		d.raw(0)
 
 		events.expect(t,
@@ -557,8 +554,8 @@ func TestSwitchServerDebounce(t *testing.T) {
 
 		d.advance(30)
 
-		// Make sure nothing is left somewhere in event loop
-		// (20 macrotasks: nothing is left to run in the Go server)
+		// matter.js's case runs 20 macrotasks here; the Go server has nothing
+		// left to run.
 
 		events.expect(t,
 			raw(0, 1),
@@ -745,7 +742,7 @@ func TestSwitchServerMSMSRMSL(t *testing.T) {
 		d.advance(50)
 		d.raw(0)
 
-		// Forces the debounced release and then the long press timer to expire before either reaction runs
+		// Debounce and long-press delay both end in this advance.
 		d.advance(150)
 
 		events.expect(t,
@@ -997,7 +994,6 @@ func TestSwitchServerMSMSRMSLMSM(t *testing.T) {
 		}
 		d.advance(160)
 
-		// The fourth press got no InitialPress, so its release reports nothing either
 		events.expectFiltered(t, func(n string) bool { return n != "currentPosition$Changed" },
 			initialPress(1),
 			shortRelease(1),
@@ -1060,7 +1056,6 @@ func TestSwitchServerMSMSRMSLMSM(t *testing.T) {
 		d.s.setNumberOfPositions(3)
 		events := d.catch()
 
-		// Multi-press detection counts "press-release cycles"; a move between pressed positions has no release
 		for _, position := range []uint8{1, 2, 1, 2, 0} {
 			d.set(position)
 			d.advance(20)
@@ -1110,7 +1105,6 @@ func TestSwitchServerMSMSRMSLMSM(t *testing.T) {
 		d.s.setNumberOfPositions(3)
 		events := d.catch()
 
-		// The move generates an InitialPress, and LongPress refers to the previous InitialPress
 		d.set(1)
 		d.advance(60)
 		d.set(2)
@@ -1135,7 +1129,6 @@ func TestSwitchServerMSMSRMSLMSM(t *testing.T) {
 
 		d.set(1)
 		d.advance(150)
-		// A press reported as long stays one press until its release, so the move generates no InitialPress
 		d.set(2)
 		d.advance(50)
 		d.set(0)
@@ -1198,7 +1191,6 @@ func TestSwitchServerMSMSRMSLMSM(t *testing.T) {
 		d := msMsrMslMsmDevice(t)
 		events := d.catch()
 
-		// Forces the long press timer of the second press to expire before the reaction to it runs
 		d.shortThenLongPress(400, 400)
 
 		events.expect(t,
@@ -1242,8 +1234,6 @@ func TestSwitchServerMSMSRMSLMSM(t *testing.T) {
 		d.advance(50)
 		d.raw(1)
 
-		// Forces the further press to be debounced, then the multi press delay counted from the release to end,
-		// before the reaction to either runs
 		d.advance(200)
 		d.raw(0)
 		d.advance(50)
@@ -1423,7 +1413,6 @@ func TestSwitchServerMSASMSLMSM(t *testing.T) {
 		d.s.setNumberOfPositions(3)
 		events := d.catch()
 
-		// Multi-press detection counts "press-release cycles"; a move between pressed positions has no release
 		for _, position := range []uint8{1, 2, 1, 2, 0} {
 			d.set(position)
 			d.advance(20)
@@ -1465,7 +1454,6 @@ func TestSwitchServerMSASMSLMSM(t *testing.T) {
 		d.s.setNumberOfPositions(3)
 		events := d.catch()
 
-		// An action switch generates no InitialPress for the move, so the press keeps its long press timing
 		d.set(1)
 		d.advance(60)
 		d.set(2)
@@ -1489,7 +1477,6 @@ func TestSwitchServerMSASMSLMSM(t *testing.T) {
 
 		d.set(1)
 		d.advance(150)
-		// An action switch generates no InitialPress for the move, so LongRelease refers to the InitialPress of the press
 		d.set(2)
 		d.advance(50)
 		d.set(0)
@@ -1571,12 +1558,10 @@ func TestSwitchServerMSASMSLMSM(t *testing.T) {
 
 		d.set(1)
 
-		// Forces every timer due during the long press to expire before any reaction to them runs
 		d.advance(400)
 
 		d.set(0)
 
-		// Forces every timer due while the switch is released to expire before any reaction to them runs
 		d.advance(400)
 
 		events.expect(t,
@@ -1594,7 +1579,6 @@ func TestSwitchServerMSASMSLMSM(t *testing.T) {
 		d.s.SetMultiPressDelay(150 * time.Millisecond)
 		events := d.catch()
 
-		// Forces the long press timer of the second press to expire before the reaction to it runs
 		d.shortThenLongPress(400, 400)
 
 		events.expect(t,
@@ -1676,7 +1660,6 @@ func TestSwitchServerResetState(t *testing.T) {
 	})
 	t.Run("drops a multi-press cycle in progress, so the next press counts from one", func(t *testing.T) {
 		d := resetStateDevice(t)
-		// Two presses, so the reset has a press count above one to drop
 		d.press()
 		d.advance(50)
 		d.press()
@@ -1698,7 +1681,6 @@ func TestSwitchServerResetState(t *testing.T) {
 	})
 	t.Run("drops a press still being timed, so no long press is reported after the reset", func(t *testing.T) {
 		d := resetStateDevice(t)
-		// Held, but not yet long enough to have been reported as a long press
 		d.set(1)
 		d.advance(50)
 

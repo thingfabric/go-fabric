@@ -363,7 +363,8 @@ func TestSelfTestRequest(t *testing.T) {
 		t.Errorf("GeneratedCommandList = %v, want empty (status response)", got)
 	}
 
-	// Busy while alarming or testing (resource :201-204).
+	// Busy while alarming or testing
+	// (smoke-co-alarm-cluster.resource.ts:201-204).
 	for name, st := range map[string]smokedef.State{
 		"smoke":              {SmokeState: smokedef.AlarmStateWarning},
 		"co":                 {CoState: smokedef.AlarmStateCritical},

@@ -20,8 +20,7 @@
 //   - SupportedModes: no label and no mode value twice
 //     (ModeUtils.assertSupportedModes), plus the derivation's required
 //     tags — RvcRunMode at least one Idle and one Cleaning mode, and no
-//     mode with two or more of Idle, Cleaning and Mapping (the refusal's
-//     text, [ErrExclusiveTags], is matter.js's own); RvcCleanMode at
+//     mode with two or more of Idle, Cleaning and Mapping ([ErrExclusiveTags]); RvcCleanMode at
 //     least one Vacuum or Mop mode; LaundryWasherMode and DishwasherMode
 //     at least one Normal mode; OvenMode at least one Bake mode;
 //     RefrigeratorAndTemperatureControlledCabinetMode at least one Auto
@@ -32,8 +31,8 @@
 //     a NoOptimization, a LocalOptimization and a GridOptimization mode,
 //     and NoOptimization never with an optimization tag;
 //   - CurrentMode is always a supported mode: a change to another one is
-//     refused (ModeUtils.assertMode), and an unsupported initial one is
-//     replaced by the first supported mode, with a warning
+//     refused (ModeUtils.assertMode), and for an unsupported initial one
+//     the server takes the first of SupportedModes, with a warning
 //     (ModeUtils.supportedModeOrFirst);
 //   - ChangeToMode answers UnsupportedMode for a mode not in
 //     SupportedModes and Success for the current one
@@ -238,7 +237,7 @@ var (
 	ErrDuplicateTagSet   = errors.New("modebase: two modes have the same set of tags")
 	ErrNoStandardTag     = errors.New("modebase: a mode needs at least one standard tag")
 	ErrRequiredTag       = errors.New("modebase: supportedModes lacks a tag the cluster requires")
-	ErrExclusiveTags     = errors.New("modebase: provided supportedModes must not have Idle, Cleaning and Mapping mode tags together in one mode")
+	ErrExclusiveTags     = errors.New("modebase: a mode of supportedModes has more than one of the tags Idle, Cleaning and Mapping")
 	ErrTagCombination    = errors.New("modebase: supportedModes combine tags the cluster forbids together")
 	ErrUnsupportedMode   = errors.New("modebase: can not use unsupported mode")
 	ErrInvalidHostStatus = errors.New("modebase: the mode changer answered a reserved status")
@@ -451,7 +450,9 @@ func requireTag(value uint16, name string) func([]ModeOption) error {
 	}
 }
 
-// checkRvcRun mirrors RvcRunModeServer #assertSupportedModes.
+// checkRvcRun is ported from matter.js
+// packages/node/src/behaviors/rvc-run-mode/RvcRunModeServer.ts,
+// #assertSupportedModes.
 func checkRvcRun(modes []ModeOption) error {
 	if err := requireTag(RvcRunTagIdle, "Idle")(modes); err != nil {
 		return err
@@ -487,8 +488,7 @@ func someMode(modes []ModeOption, f func(ModeOption) bool) bool { return slices.
 
 // checkMicrowaveOven mirrors MicrowaveOvenModeServer #assertSupportedModes
 // (packages/node/src/behaviors/microwave-oven-mode/MicrowaveOvenModeServer.ts):
-// "exactly one Normal mode tag", and "must not have Normal and Defrost
-// mode tags together in one mode".
+// one mode has the Normal tag, and it does not have Defrost beside it.
 func checkMicrowaveOven(modes []ModeOption) error {
 	normal := 0
 	for _, m := range modes {
@@ -667,13 +667,13 @@ func newServer(k kind, cfg Config) (*Server, error) {
 	}
 	s.srv, s.inst, s.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	// The mode servers' initialize: an unsupported CurrentMode becomes the
-	// first supported mode, with a warning — SupportedModes is fixed per
-	// firmware, so a stored mode can be unsupported after an update.
-	// checkModes has refused an empty SupportedModes, matter.js's
-	// ImplementationError. Mirrors matter.js
+	// first supported mode, with a warning — an update of the firmware can
+	// drop a mode the store still holds. checkModes has refused an empty
+	// SupportedModes, matter.js's ImplementationError. Mirrors matter.js
 	// packages/node/src/behaviors/mode-base/ModeUtils.ts:supportedModeOrFirst
 	// (:52-62, the warning :90-92 at effbe2151), called by every ModeBase
-	// server's initialize (e.g. dishwasher-mode/DishwasherModeServer.ts:17-24).
+	// server's initialize (e.g.
+	// dishwasher-mode/DishwasherModeServer.ts:17-24).
 	if !s.supports(cfg.CurrentMode) {
 		s.current = modes[0].Mode
 		logger := cfg.Logger
@@ -865,7 +865,7 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 		return s.k.response(Status(rvcrunmode.ModeChangeStatusUnsupportedMode), fmt.Sprintf("Unsupported mode: %d", newMode)), nil
 	}
 	if s.runModeLocked(current, newMode) {
-		return s.k.response(Status(rvcrunmode.ModeChangeStatusInvalidInMode), "Change to a non-idle mode is only allowed from idle"), nil
+		return s.k.response(Status(rvcrunmode.ModeChangeStatusInvalidInMode), "the running mode ends in an Idle mode before another one starts"), nil
 	}
 	status, text, err := s.changer.ChangeToMode(ctx, newMode)
 	if err != nil {
@@ -888,7 +888,7 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 // a change to or from an Idle mode stays the host's. matter.js's
 // RvcRunModeServer.changeToMode does not check it
 // (packages/node/src/behaviors/rvc-run-mode/RvcRunModeServer.ts:75-81 at
-// effbe2151); this mirrors connectedhomeip's robotic vacuum, the
+// effbe2151); this is ported from connectedhomeip's robotic vacuum, the
 // device the CSA case TC_RVCRUNM_2_2 (steps 6-7) runs against
 // (SimulatedRoboticVacuumCleaner.cpp:702-707, :721-726), and its
 // all-clusters app, which asks for the feature too (rvc-modes.cpp:45-54),

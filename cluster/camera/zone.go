@@ -52,20 +52,19 @@ type ZonesConfig struct {
 	// (the model's constraint, zone-management.element.ts:58-59 at
 	// effbe2151); 0 starts at chip's 1 (ZoneManagementCluster.h:139).
 	Sensitivity uint8
-	// Zones and Triggers are the ones the host persisted, chip's
-	// LoadZones and LoadTriggers (:122-181). A zone ID used twice is
-	// refused (ErrZonesConfig).
+	// Zones and Triggers are the ones the host persisted, chip's LoadZones
+	// and LoadTriggers (ZoneManagementCluster.cpp:122-181). A zone ID used
+	// twice is refused (ErrZonesConfig).
 	Zones    []zmdef.ZoneInformationStruct
 	Triggers []zmdef.ZoneTriggerControlStruct
-	// LastZoneID is the ID the server assigned last, as the host
-	// persisted it with Zones: the server gives a new zone the ID after
-	// it, skipping IDs in use, so that the ID of a removed zone is not
-	// reused. nil asks the port ([LastZoneIDSource]) and, without an
-	// answer, continues after the highest ID in use; a value set here wins
-	// over the port's. The host learns each ID the server assigns through
-	// [zmdef.ZonePort]'s CreateTwoDCartesianZone and persists it there; matter.js
-	// keeps it as the server's nonvolatile lastZoneId
-	// (ZoneManagementServer.ts:253-260 at effbe2151).
+	// LastZoneID is where the server's zone IDs go on after a restart: the
+	// last one it assigned, which the host persists with Zones. nil asks the
+	// port ([LastZoneIDSource]) and, without an answer, continues after the
+	// highest ID in use; a value set here wins over the port's. The host
+	// learns each ID the server assigns through [zmdef.ZonePort]'s
+	// CreateTwoDCartesianZone and persists it there; matter.js keeps it as
+	// the server's nonvolatile lastZoneId (ZoneManagementServer.ts:253-260 at
+	// effbe2151).
 	LastZoneID *uint16
 	// Port is the zone and trigger store; required.
 	Port zmdef.ZonePort
@@ -133,18 +132,18 @@ func NewZones(cfg ZonesConfig) (*Zones, error) {
 		return nil, ErrNoZonePort
 	}
 	if cfg.Features&zmdef.FeatureUserDefined != 0 {
-		if cfg.MaxUserDefinedZones < 5 || cfg.MaxZones < cfg.MaxUserDefinedZones { // :98-102
+		if cfg.MaxUserDefinedZones < 5 || cfg.MaxZones < cfg.MaxUserDefinedZones {
 			return nil, fmt.Errorf("%w: MaxUserDefinedZones %d, MaxZones %d", ErrZonesConfig, cfg.MaxUserDefinedZones, cfg.MaxZones)
 		}
-	} else if cfg.MaxZones < 1 { // :106-107
+	} else if cfg.MaxZones < 1 {
 		return nil, fmt.Errorf("%w: MaxZones %d", ErrZonesConfig, cfg.MaxZones)
 	}
-	if cfg.SensitivityMax < 2 || cfg.SensitivityMax > 10 { // :110-112
+	if cfg.SensitivityMax < 2 || cfg.SensitivityMax > 10 {
 		return nil, fmt.Errorf("%w: SensitivityMax %d", ErrZonesConfig, cfg.SensitivityMax)
 	}
 	z := &Zones{port: cfg.Port, cfg: cfg, sensitivity: 1}
 	if cfg.Sensitivity != 0 {
-		if cfg.Sensitivity > cfg.SensitivityMax { // :65-70
+		if cfg.Sensitivity > cfg.SensitivityMax {
 			return nil, fmt.Errorf("%w: Sensitivity %d", ErrZonesConfig, cfg.Sensitivity)
 		}
 		z.sensitivity = cfg.Sensitivity
@@ -227,16 +226,14 @@ func repeatedZoneID(zones []zmdef.ZoneInformationStruct) (uint16, bool) {
 	return 0, false
 }
 
-// maxZoneID is the highest zone ID the server assigns; the next ID after
-// it is 0 (matter.js ZoneManagementServer.ts:24 at effbe2151, MAX_ZONE_ID).
+// maxZoneID is matter.js's MAX_ZONE_ID (ZoneManagementServer.ts:24 at
+// effbe2151).
 const maxZoneID = 0xfffe
 
-// nextZoneID is the ID of a new zone: the one after last, skipping IDs in
-// use, so that a new zone does not take the ID of a zone just removed;
-// without a last ID, the one after the highest ID in use, because
-// manufacturer zones count toward the same sequence; 0 after maxZoneID.
-// Mirrors matter.js ZoneManagementServer.ts:236-250 at effbe2151
-// (#nextZoneId). The caller holds the zone limit, so an ID is free.
+// nextZoneID counts up from last, or from the highest ID of zones when last
+// is nil, and from maxZoneID on to 0, until an ID is free; the caller holds
+// the zone limit, so one is. Mirrors matter.js
+// ZoneManagementServer.ts:236-250 at effbe2151 (#nextZoneId).
 func nextZoneID(zones []zmdef.ZoneInformationStruct, last *uint16) uint16 {
 	used := make(map[uint16]bool, len(zones))
 	id := -1
@@ -287,7 +284,7 @@ func (z *Zones) TriggerList() []zmdef.ZoneTriggerControlStruct {
 }
 
 // TriggerFor returns the trigger of a zone (chip GetTriggerForZone,
-// :203-214).
+// ZoneManagementCluster.cpp:203-214).
 func (z *Zones) TriggerFor(zoneID uint16) (zmdef.ZoneTriggerControlStruct, bool) {
 	z.mu.Lock()
 	defer z.mu.Unlock()
@@ -313,14 +310,14 @@ func (z *Zones) writeRule(_ context.Context, attrID datatype.AttributeID, value 
 	if attrID != zmdef.AttrSensitivity {
 		return nil
 	}
-	if v, _ := value.(uint8); v < 1 || v > z.cfg.SensitivityMax { // :271
+	if v, _ := value.(uint8); v < 1 || v > z.cfg.SensitivityMax {
 		return spec.Errorf(contract.StatusConstraintError, "ZoneManagement: Sensitivity %d outside 1 to %d", v, z.cfg.SensitivityMax)
 	}
 	return nil
 }
 
-// zonesSink takes a written Sensitivity; an unchanged value is stored
-// without a report (chip :273, kWriteSuccessNoOp).
+// zonesSink takes a written Sensitivity; an unchanged value is no change to
+// report (chip ZoneManagementCluster.cpp:273, kWriteSuccessNoOp).
 type zonesSink struct{ z *Zones }
 
 // MatterWriteAttribute implements [specserver.Sink].
@@ -334,9 +331,10 @@ func (k zonesSink) MatterWriteAttribute(_ context.Context, attrID datatype.Attri
 	return nil
 }
 
-// SetSensitivity is chip's SetSensitivity (:216-233): the host's change,
-// 1 to SensitivityMax ([specserver.ErrInvalidValue] otherwise). ctx is
-// the host's, entered as [Zones.SetAttributes] enters it.
+// SetSensitivity is chip's SetSensitivity
+// (ZoneManagementCluster.cpp:216-233): the host's change, 1 to SensitivityMax
+// ([specserver.ErrInvalidValue] otherwise). ctx is the host's, entered as
+// [Zones.SetAttributes] enters it.
 func (z *Zones) SetSensitivity(ctx context.Context, v uint8) error {
 	return z.SetAttributes(ctx, specbase.Values{zmdef.AttrSensitivity: v})
 }
@@ -363,7 +361,7 @@ func (z *Zones) SetAttributes(ctx context.Context, patch specserver.Patch) error
 		return err
 	}
 	s, _ := checked.(uint8)
-	if s < 1 || s > z.cfg.SensitivityMax { // :218-221
+	if s < 1 || s > z.cfg.SensitivityMax {
 		return fmt.Errorf("%w: camera: Sensitivity %d outside 1 to %d", specserver.ErrInvalidValue, s, z.cfg.SensitivityMax)
 	}
 	z.mu.Lock()
@@ -412,18 +410,19 @@ func (z *Zones) change(ctx context.Context, attrID datatype.AttributeID, edit fu
 	return nil
 }
 
-// validateTwoDZone is chip's ValidateTwoDCartesianZone (:454-469): a name
-// of at most 32 characters, a known use, 3 to 12 vertices and a colour of
-// 7 or 9 characters, each CONSTRAINT_ERROR otherwise.
+// validateTwoDZone is chip's ValidateTwoDCartesianZone
+// (ZoneManagementCluster.cpp:454-469): a name of at most 32 characters, a
+// known use, 3 to 12 vertices and a colour of 7 or 9 characters, each
+// CONSTRAINT_ERROR otherwise.
 func validateTwoDZone(zone zmdef.TwoDCartesianZoneStruct) error {
 	switch {
-	case len(zone.Name) > 32: // :456
+	case len(zone.Name) > 32:
 		return spec.Errorf(contract.StatusConstraintError, "ZoneManagement: Name of %d characters", len(zone.Name))
-	case zone.Use > zmdef.ZoneUseFocus: // :457
+	case zone.Use > zmdef.ZoneUseFocus:
 		return spec.Errorf(contract.StatusConstraintError, "ZoneManagement: unknown Use %d", zone.Use)
-	case len(zone.Vertices) < 3 || len(zone.Vertices) > 12: // :459-461
+	case len(zone.Vertices) < 3 || len(zone.Vertices) > 12:
 		return spec.Errorf(contract.StatusConstraintError, "ZoneManagement: %d vertices", len(zone.Vertices))
-	case zone.Color != nil && len(*zone.Color) != 7 && len(*zone.Color) != 9: // :463-466
+	case zone.Color != nil && len(*zone.Color) != 7 && len(*zone.Color) != 9:
 		return spec.Errorf(contract.StatusConstraintError, "ZoneManagement: Color %q", *zone.Color)
 	}
 	return nil
@@ -450,9 +449,9 @@ func (z *Zones) checkVertices(zone zmdef.TwoDCartesianZoneStruct, exclude *uint1
 	return nil
 }
 
-// zoneExists reports a zone other than exclude with the use and the same
-// vertices in the same order (matter.js ZoneManagementServer.ts:218-224,
-// TwoDCartesianGeometry.ts:17-22 at effbe2151, verticesEqual).
+// zoneExists reports a zone other than exclude with the use and the vertices
+// (matter.js ZoneManagementServer.ts:218-224, TwoDCartesianGeometry.ts:17-22
+// at effbe2151, verticesEqual).
 func (z *Zones) zoneExists(use zmdef.ZoneUseEnum, vertices []zmdef.TwoDCartesianVertexStruct, exclude *uint16) bool {
 	z.mu.Lock()
 	defer z.mu.Unlock()
@@ -508,41 +507,41 @@ func (z *Zones) createTwoDCartesianZone(ctx context.Context, fields any) (any, e
 	if err := validateTwoDZone(req.Zone); err != nil {
 		return nil, err
 	}
-	if err := z.assertFocusSupported(req.Zone); err != nil { // :83
+	if err := z.assertFocusSupported(req.Zone); err != nil {
 		return nil, err
 	}
 	z.mu.Lock()
 	users, all := countUserZones(z.zones), len(z.zones)
 	z.mu.Unlock()
-	if users >= int(z.cfg.MaxUserDefinedZones) || all >= int(z.cfg.MaxZones) { // :85-91
+	if users >= int(z.cfg.MaxUserDefinedZones) || all >= int(z.cfg.MaxZones) {
 		return nil, spec.Errorf(contract.StatusResourceExhausted,
-			"ZoneManagement: zone limit reached with %d of %d user-defined zones and %d of %d zones",
+			"ZoneManagement: no room for a zone: %d of %d user-defined, %d of %d in all",
 			users, z.cfg.MaxUserDefinedZones, all, z.cfg.MaxZones)
 	}
-	if err := z.checkVertices(req.Zone, nil); err != nil { // :93
+	if err := z.checkVertices(req.Zone, nil); err != nil {
 		return nil, err
 	}
 	z.mu.Lock()
-	id := nextZoneID(z.zones, z.lastZoneID) // :95
+	id := nextZoneID(z.zones, z.lastZoneID)
 	z.mu.Unlock()
 	if err := z.port.CreateTwoDCartesianZone(ctx, id, req.Zone); err != nil {
 		return nil, portError("CreateTwoDCartesianZone", err)
 	}
 	zone := req.Zone.Clone()
 	if err := z.change(ctx, zmdef.AttrZones, func(t *zoneTables) {
-		t.zones = append(t.zones, zmdef.ZoneInformationStruct{ // :96-104
+		t.zones = append(t.zones, zmdef.ZoneInformationStruct{
 			ZoneId: id, ZoneType: zmdef.ZoneTypeTwoDcartZone, ZoneSource: zmdef.ZoneSourceUser,
 			TwoDCartesianZone: &zone,
 		})
-		t.lastZoneID = &id // :105
+		t.lastZoneID = &id
 	}); err != nil {
 		return nil, undoAtPort(err, func() error { return z.port.RemoveZone(ctx, id) })
 	}
 	return zmdef.CreateTwoDCartesianZoneResponse{ZoneId: id}, nil
 }
 
-// requireUserZone is the zone of id: NOT_FOUND for an unknown zone,
-// CONSTRAINT_ERROR for one that is not user-defined. Mirrors matter.js
+// requireUserZone looks the zone of id up: NOT_FOUND when there is none,
+// CONSTRAINT_ERROR when it is a manufacturer zone. Mirrors matter.js
 // ZoneManagementServer.ts:188-197 at effbe2151 (#requireUserZone).
 func (z *Zones) requireUserZone(id uint16) (zmdef.ZoneInformationStruct, error) {
 	z.mu.Lock()
@@ -571,17 +570,17 @@ func (z *Zones) updateTwoDCartesianZone(ctx context.Context, fields any) (any, e
 	if err := validateTwoDZone(req.Zone); err != nil {
 		return nil, err
 	}
-	found, err := z.requireUserZone(req.ZoneId) // :110
+	found, err := z.requireUserZone(req.ZoneId)
 	if err != nil {
 		return nil, err
 	}
-	if found.ZoneType != zmdef.ZoneTypeTwoDcartZone { // :111-113
+	if found.ZoneType != zmdef.ZoneTypeTwoDcartZone {
 		return nil, spec.Errorf(contract.StatusDynamicConstraintError, "ZoneManagement: zone %d is no 2D Cartesian zone", req.ZoneId)
 	}
-	if err := z.assertFocusSupported(req.Zone); err != nil { // :115
+	if err := z.assertFocusSupported(req.Zone); err != nil {
 		return nil, err
 	}
-	if err := z.checkVertices(req.Zone, &req.ZoneId); err != nil { // :116
+	if err := z.checkVertices(req.Zone, &req.ZoneId); err != nil {
 		return nil, err
 	}
 	if err := z.port.UpdateTwoDCartesianZone(ctx, req.ZoneId, req.Zone); err != nil {
@@ -589,7 +588,7 @@ func (z *Zones) updateTwoDCartesianZone(ctx context.Context, fields any) (any, e
 	}
 	zone := req.Zone.Clone()
 	if err := z.change(ctx, zmdef.AttrZones, func(t *zoneTables) {
-		if i := slices.IndexFunc(t.zones, func(zone zmdef.ZoneInformationStruct) bool { return zone.ZoneId == req.ZoneId }); i >= 0 { // :118-120
+		if i := slices.IndexFunc(t.zones, func(zone zmdef.ZoneInformationStruct) bool { return zone.ZoneId == req.ZoneId }); i >= 0 {
 			t.zones[i].TwoDCartesianZone = &zone
 		}
 	}); err != nil {
@@ -607,13 +606,13 @@ func (z *Zones) removeZone(ctx context.Context, fields any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := z.requireUserZone(req.ZoneId); err != nil { // :124
+	if _, err := z.requireUserZone(req.ZoneId); err != nil {
 		return nil, err
 	}
 	z.mu.Lock()
 	triggered := slices.ContainsFunc(z.triggers, func(t zmdef.ZoneTriggerControlStruct) bool { return t.ZoneId == req.ZoneId })
 	z.mu.Unlock()
-	if triggered { // :125-127
+	if triggered {
 		return nil, spec.Errorf(contract.StatusInvalidInState, "ZoneManagement: zone %d has a trigger", req.ZoneId)
 	}
 	if err := z.port.RemoveZone(ctx, req.ZoneId); err != nil {
@@ -634,11 +633,11 @@ func (z *Zones) removeZone(ctx context.Context, fields any) (any, error) {
 // ZoneManagementServer.ts:133-152 at effbe2151 (createOrUpdateTrigger).
 func (z *Zones) validateTrigger(t zmdef.ZoneTriggerControlStruct) error {
 	switch {
-	case t.InitialDuration < 1, t.AugmentationDuration > t.InitialDuration, t.MaxDuration < t.InitialDuration: // :135-139
+	case t.InitialDuration < 1, t.AugmentationDuration > t.InitialDuration, t.MaxDuration < t.InitialDuration:
 		return spec.Errorf(contract.StatusConstraintError, "ZoneManagement: trigger durations %d/%d/%d", t.InitialDuration, t.AugmentationDuration, t.MaxDuration)
-	case z.HasFeature(zmdef.FeaturePerZoneSensitivity) != (t.Sensitivity != nil): // :141-147
+	case z.HasFeature(zmdef.FeaturePerZoneSensitivity) != (t.Sensitivity != nil):
 		return spec.Errorf(contract.StatusInvalidCommand, "ZoneManagement: trigger Sensitivity does not match PERZONESENS")
-	case t.Sensitivity != nil && (*t.Sensitivity < 1 || *t.Sensitivity > z.cfg.SensitivityMax): // :148-152
+	case t.Sensitivity != nil && (*t.Sensitivity < 1 || *t.Sensitivity > z.cfg.SensitivityMax):
 		return spec.Errorf(contract.StatusConstraintError, "ZoneManagement: trigger Sensitivity %d outside 1 to %d", *t.Sensitivity, z.cfg.SensitivityMax)
 	}
 	return nil
@@ -668,9 +667,9 @@ func (z *Zones) createOrUpdateTrigger(ctx context.Context, fields any) (any, err
 	exists := slices.ContainsFunc(z.triggers, func(x zmdef.ZoneTriggerControlStruct) bool { return x.ZoneId == t.ZoneId })
 	z.mu.Unlock()
 	switch {
-	case i < 0: // :154-157
+	case i < 0:
 		return nil, spec.Errorf(contract.StatusNotFound, "ZoneManagement: zone %d not found", t.ZoneId)
-	case found.TwoDCartesianZone != nil && found.TwoDCartesianZone.Use != zmdef.ZoneUseMotion: // :158-161
+	case found.TwoDCartesianZone != nil && found.TwoDCartesianZone.Use != zmdef.ZoneUseMotion:
 		return nil, spec.Errorf(contract.StatusConstraintError, "ZoneManagement: zone %d is no Motion zone", t.ZoneId)
 	}
 	t = t.Clone()
@@ -681,7 +680,7 @@ func (z *Zones) createOrUpdateTrigger(ctx context.Context, fields any) (any, err
 	} else if err := z.port.CreateTrigger(ctx, t); err != nil {
 		return nil, portError("CreateTrigger", err)
 	}
-	if err := z.change(ctx, zmdef.AttrTriggers, func(tt *zoneTables) { // :163-166
+	if err := z.change(ctx, zmdef.AttrTriggers, func(tt *zoneTables) {
 		if j := slices.IndexFunc(tt.triggers, func(x zmdef.ZoneTriggerControlStruct) bool { return x.ZoneId == t.ZoneId }); j >= 0 {
 			tt.triggers[j] = t
 		} else {
@@ -701,7 +700,7 @@ func (z *Zones) removeTrigger(ctx context.Context, fields any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, ok := z.TriggerFor(req.ZoneId); !ok { // :171-173
+	if _, ok := z.TriggerFor(req.ZoneId); !ok {
 		return nil, spec.Errorf(contract.StatusNotFound, "ZoneManagement: no trigger for zone %d", req.ZoneId)
 	}
 	if err := z.port.RemoveTrigger(ctx, req.ZoneId); err != nil {
@@ -715,17 +714,18 @@ func (z *Zones) removeTrigger(ctx context.Context, fields any) (any, error) {
 	return nil, nil
 }
 
-// ZoneTriggered emits the ZoneTriggered event the host reports for a
-// zone. Mirrors chip GenerateZoneTriggeredEvent (:785-811). ctx is the
-// host's: entered (internal/hostcall.Enter), the event's emitter sees it,
-// and the call is not abortable.
+// ZoneTriggered emits the ZoneTriggered event the host reports for a zone.
+// Mirrors chip GenerateZoneTriggeredEvent
+// (ZoneManagementCluster.cpp:785-811). ctx is the host's: entered
+// (internal/hostcall.Enter), the event's emitter sees it, and the call is not
+// abortable.
 func (z *Zones) ZoneTriggered(ctx context.Context, zoneID uint16, reason zmdef.ZoneEventTriggeredReasonEnum) error {
 	return z.srv.EmitEvent(hostcall.Enter(ctx), zmdef.EventZoneTriggered, zmdef.ZoneTriggeredEvent{Zone: zoneID, Reason: reason})
 }
 
 // ZoneStopped emits the ZoneStopped event the host reports for a zone.
-// Mirrors chip GenerateZoneStoppedEvent (:813-839). ctx is the host's,
-// entered as [Zones.ZoneTriggered] enters it.
+// Mirrors chip GenerateZoneStoppedEvent (ZoneManagementCluster.cpp:813-839).
+// ctx is the host's, entered as [Zones.ZoneTriggered] enters it.
 func (z *Zones) ZoneStopped(ctx context.Context, zoneID uint16, reason zmdef.ZoneEventStoppedReasonEnum) error {
 	return z.srv.EmitEvent(hostcall.Enter(ctx), zmdef.EventZoneStopped, zmdef.ZoneStoppedEvent{Zone: zoneID, Reason: reason})
 }

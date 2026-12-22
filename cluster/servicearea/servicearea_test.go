@@ -251,7 +251,8 @@ func TestSelectAreas(t *testing.T) {
 		t.Errorf("reported %v", *seen)
 	}
 
-	// An empty selection is valid and leaves Progress alone (:200).
+	// An empty selection is valid and leaves Progress alone
+	// (ServiceAreaServer.ts:200).
 	if resp, _ := srv.MatterInvoke(ctx, sa.CmdSelectAreas, sa.SelectAreasRequest{}); resp.(sa.SelectAreasResponse).Status != sa.SelectAreasStatusSuccess {
 		t.Errorf("empty selection: %+v", resp)
 	}
@@ -389,10 +390,11 @@ func TestSetters(t *testing.T) {
 	empty.RemoveSupportedAreasEntry(context.Background(), 1) // no areas: nothing to do
 }
 
-// TestEstimatedEndTime follows matter.js's shouldEmit (:57-71) and the
-// CurrentArea null rule (:162-167): a null CurrentArea nulls it; a change
-// to or from null or 0, or a decrease, reports at once; an increase goes
-// through the quiet throttle; an equal value changes nothing.
+// TestEstimatedEndTime follows matter.js's shouldEmit
+// (ServiceAreaServer.ts:57-71) and the CurrentArea null rule (:162-167): a
+// null CurrentArea nulls it; a change to or from null or 0, or a decrease,
+// reports at once; an increase goes through the quiet throttle; an equal
+// value changes nothing.
 func TestEstimatedEndTime(t *testing.T) {
 	t.Parallel()
 	srv := newServer(t, vacuum(&device{}))
@@ -578,8 +580,8 @@ func TestAreasNameASupportedMap(t *testing.T) {
 		t.Errorf("SelectedAreas %v, want none", got)
 	}
 
-	// An empty maps list takes every area along, null-MapID ones
-	// included (chip ClearSupportedMaps, :944-947).
+	// An empty maps list takes every area along, null-MapID ones included
+	// (chip ClearSupportedMaps, ServiceAreaCluster.cpp:944-947).
 	cfg = vacuum(&device{})
 	cfg.SupportedMaps = []sa.MapStruct{{MapId: 0, Name: "Ground"}}
 	cfg.SupportedAreas = []sa.AreaStruct{area(7, ptr[uint32](0), "Kitchen")}

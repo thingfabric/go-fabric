@@ -403,8 +403,8 @@ func (s *Server) AttachMatterTime(matterTime clock.MatterTime) {
 func (s *Server) MatterTimeChanged() {}
 
 // RequiresMatterTime is false: without a time ResetCondition leaves
-// LastChangedTime as it was, as connectedhomeip does when
-// GetClock_RealTimeMS fails (:379-384).
+// LastChangedTime as it was, as connectedhomeip does when GetClock_RealTimeMS
+// fails (ResourceMonitoringCluster.cpp:376-381).
 func (s *Server) RequiresMatterTime() bool { return false }
 
 // MatterStart implements [contract.Lifecycle]: it starts the

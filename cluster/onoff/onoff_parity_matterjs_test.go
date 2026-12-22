@@ -84,18 +84,19 @@ func TestParityMatterJS_OnOffSnapshot(t *testing.T) {
 func TestParityMatterJS_OnOffServerBehaviour(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, onoffdef.FeatureLighting, onoffdef.Patch{})
-	f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 10, 20)) // :216-224
+	f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 10, 20))
 	f.want(lt{OnOff: true, GSC: true, OnTime: 10, OffWaitTime: 20})
 
-	f.clock.Advance(time.Second) // :245-251: OnTime reaches 0 → off, OffWaitTime 0
+	f.clock.Advance(time.Second) // OnTime reaches 0 → off, OffWaitTime 0
 	f.want(lt{GSC: true})
 
-	// A plain Off with OffWaitTime enters the guard period (:131-137).
+	// A plain Off with OffWaitTime enters the guard period
+	// (OnOffServer.ts:131-137).
 	if _, err := f.srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOffWaitTime, uint64(20)); err != nil {
 		t.Fatal(err)
 	}
 	f.mustInvoke(onoffdef.CmdOn, nil)
-	// On with OnTime 0 clears OffWaitTime (:105-110).
+	// On with OnTime 0 clears OffWaitTime (OnOffServer.ts:105-110).
 	f.want(lt{OnOff: true, GSC: true})
 	if _, err := f.srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOffWaitTime, uint64(20)); err != nil {
 		t.Fatal(err)
@@ -104,7 +105,8 @@ func TestParityMatterJS_OnOffServerBehaviour(t *testing.T) {
 	f.clock.Advance(500 * time.Millisecond)
 	f.want(lt{GSC: true, OffWaitTime: 15})
 
-	// Inside the guard period OnWithTimedOff only lowers OffWaitTime (:203-213).
+	// Inside the guard period OnWithTimedOff only lowers OffWaitTime
+	// (OnOffServer.ts:204-214).
 	f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 50, 5))
 	f.want(lt{GSC: true, OffWaitTime: 5})
 	f.clock.Advance(time.Second)
@@ -204,29 +206,29 @@ func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 		sc := &recScenes{}
 		f.srv.SetScenes(sc)
 		ctx := context.Background()
-		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 2}, 0) // not a boolean (:273)
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 2}, 0) // not a boolean
 		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{}, 0)                      // no OnOff value
 		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 0}, 0) // equals OnOff
 		f.want(lt{})
-		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 0) // :277-281 at once
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 0) // applied at once
 		f.want(lt{OnOff: true, GSC: true})
 
-		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 0}, 1500) // :283-288 delayed
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 0}, 1500) // applied delayed
 		f.clock.Advance(1400 * time.Millisecond)
 		f.want(lt{OnOff: true, GSC: true})
-		f.clock.Advance(100 * time.Millisecond) // :299-309
+		f.clock.Advance(100 * time.Millisecond)
 		f.want(lt{GSC: true})
 
 		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 1000)
-		f.mustInvoke(onoffdef.CmdOn, nil) // OnOff changes: the pending value goes (:62)
+		f.mustInvoke(onoffdef.CmdOn, nil) // OnOff changes: the pending value goes
 		f.mustInvoke(onoffdef.CmdOff, nil)
 		f.clock.Advance(2 * time.Second)
 		f.want(lt{GSC: true})
 
-		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 200) // delayed on (:305-306)
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 200) // delayed on
 		f.clock.Advance(200 * time.Millisecond)
 		f.want(lt{OnOff: true, GSC: true})
-		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 0}, 0) // off at once (:281)
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 0}, 0) // off at once
 		f.want(lt{GSC: true})
 		if want := slices.Repeat([]string{"invalidate"}, 6); !slices.Equal(sc.calls, want) {
 			t.Errorf("scenes calls %v, want %v", sc.calls, want)

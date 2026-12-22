@@ -287,7 +287,7 @@ func (s *Server) Host() Host {
 // BorderRouter; thread/otbr adapts an OpenThread Border Router's
 // REST API to it). Dataset returns the active or the pending
 // dataset, nil when there is none; SetActiveDataset returns once the
-// border router is attached to the network or ctx ends, which the
+// router has joined the network or ctx ends, which the
 // fail-safe's expiry does; CommitActiveDataset and
 // RevertActiveDataset run at CommissioningComplete and at the
 // fail-safe's expiry; Diagnostics is the node's diagnostics. Without
