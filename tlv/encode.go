@@ -515,7 +515,7 @@ func (e *Encoder) writeStringLike(tag Tag, b []byte, t1, t2, t4, t8 ElementType)
 // container. chip's writer refuses more — a context tag in every container
 // other than a Structure or a List, so also outside any container
 // (src/lib/core/TLVWriter.cpp:702-705 at 043d5633), an anonymous tag inside
-// a Structure (:712-714) and a profile tag inside an Array (:723-724). This
+// a Structure (TLVWriter.cpp:712-714) and a profile tag inside an Array (TLVWriter.cpp:723-724). This
 // encoder checks the Array case only and writes the others (see the note
 // below).
 func (e *Encoder) writeControlAndTag(t ElementType, tag Tag) {

@@ -519,7 +519,7 @@ func (rep AttributeReport) marshal(enc *tlv.Encoder, valueWriter AttributeValueW
 			// (internal/reportchunk, resolver.attribute) and as chip
 			// answers an encoder error — checkpoint, rollback,
 			// EncodeAttributeStatus (src/app/reporting/Engine.cpp:449-450,
-			// :487, :498 at 043d5633). matter.js answers no path: its
+			// Engine.cpp:487, Engine.cpp:498 at 043d5633). matter.js answers no path: its
 			// throw aborts the whole report (by_design.md
 			// BD-Matter-UnencodableValueIsAFailure).
 			rewindOrPanic(enc, mark)

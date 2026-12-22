@@ -382,7 +382,7 @@ func TestStatusCodeIsSuccess(t *testing.T) {
 //
 // chip ref:
 //
-//	src/app/CommandHandlerImpl.cpp:883-886, :925-928 at 043d5633 —
+//	src/app/CommandHandlerImpl.cpp:883-886, CommandHandlerImpl.cpp:925-928 at 043d5633 —
 //	CommandRef (tag 0x02) written only when the inbound CommandDataIB
 //	carried one.
 //

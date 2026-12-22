@@ -59,8 +59,8 @@ type FabricScope struct {
 // packages/node/src/behavior/state/managed/values/ListManager.ts:608-618
 // (createProxy filters a fabric-scoped list for a remote reader when the
 // read is fabric-filtered, or for every remote read of a fabric-sensitive
-// list) and the field mask of StructManager.ts:63, :77-79, :109-112 (an
-// entry's owning fabric is its fabricIndex) with :303-306 and :373-378
+// list) and the field mask of StructManager.ts:63, StructManager.ts:77-79, StructManager.ts:109-112 (an
+// entry's owning fabric is its fabricIndex) with StructManager.ts:303-306 and StructManager.ts:373-378
 // (a member access.mayRead refuses reads undefined, its parent stays
 // visible): packages/protocol/src/action/server/AccessControl.ts:342-356
 // refuses a fabric-sensitive member without session.fabric or when the
@@ -68,7 +68,7 @@ type FabricScope struct {
 // encoder leaves the undefined member out
 // (packages/types/src/tlv/TlvObject.ts:128-134;
 // packages/protocol/src/interaction/InteractionMessenger.ts:593-597,
-// :880). An entry without a FabricIndex is the one place it departs:
+// InteractionMessenger.ts:880). An entry without a FabricIndex is the one place it departs:
 // matter.js's FabricFilteredListProxyHandler shows such an entry to every
 // fabric (ListManager.ts:491-497); connectedhomeip's list encoder refuses
 // it with CHIP_ERROR_INVALID_FABRIC_INDEX when its index is
@@ -76,7 +76,7 @@ type FabricScope struct {
 // src/lib/core/DataModelTypes.h:69 at 043d5633), and the report engine
 // answers the path with that error's status (src/app/reporting/Engine.cpp:487-498,
 // with no test of an expanded path), which is FAILURE
-// (src/protocols/interaction_model/StatusCode.cpp:41-63, :62;
+// (src/protocols/interaction_model/StatusCode.cpp:41-63, StatusCode.cpp:62;
 // CHIP_ERROR_INVALID_FABRIC_INDEX is CHIP_CORE_ERROR(0x71),
 // src/lib/core/CHIPError.h:1343) — on a concrete and a wildcard read, a
 // priming and a change report alike. So does this function's caller: the

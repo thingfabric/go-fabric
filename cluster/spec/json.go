@@ -31,12 +31,12 @@ import (
 //
 //   - an unsigned integer, enum or bitmap is a JSON number, or a string in
 //     decimal or "0x" hex (ComplexArgument.h:60-90; an enum or bitmap is its
-//     underlying integer, :105-133). Beyond chip-tool, an enum also takes
+//     underlying integer, ComplexArgument.h:105-133). Beyond chip-tool, an enum also takes
 //     the name of one of its values, and a bitmap an object of member names
 //     ({"onOff": true, "level": 3});
-//   - a signed integer is a JSON number (:92-103); a float or double a JSON
-//     number (:269-291); a boolean a JSON boolean (:293-303);
-//   - a character string is a JSON string (:251-267);
+//   - a signed integer is a JSON number (ComplexArgument.h:92-103); a float or double a JSON
+//     number (ComplexArgument.h:269-291); a boolean a JSON boolean (ComplexArgument.h:293-303);
+//   - a character string is a JSON string (ComplexArgument.h:251-267);
 //   - an octet string is a string: "hex:" followed by hex digits, "str:"
 //     followed by the bytes as text, or bare hex digits (:196-249); beyond
 //     chip-tool's typed parser, "base64:" followed by standard base64
@@ -48,7 +48,7 @@ import (
 //     matches without regard to case; a decimal field id is accepted too,
 //     as CustomArgument.h:134-139 takes it;
 //   - a list is an array (ComplexArgument.h:161-194);
-//   - null is a nullable value's null (:145-159);
+//   - null is a nullable value's null (ComplexArgument.h:145-159);
 //   - a value of KindAny (no definition) follows CustomArgument.h:47-111:
 //     an object is a struct whose keys are context tags, an array an array,
 //     a string an octet string with "hex:", a number with "u:", "s:", "f:"
@@ -442,7 +442,7 @@ func encodeAny(tag tlv.Tag, v any, path string) (Node, error) {
 	return Node{}, jsonErr(path, "unsupported JSON value %v", v)
 }
 
-// encodeAnyString is CustomArgument.h:59-82 (the prefixes :32-36).
+// encodeAnyString is CustomArgument.h:59-82 (the prefixes CustomArgument.h:32-36).
 func encodeAnyString(tag tlv.Tag, s, path string) (Node, error) {
 	switch {
 	case strings.HasPrefix(s, "hex:"), strings.HasPrefix(s, "base64:"):

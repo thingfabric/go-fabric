@@ -61,7 +61,7 @@ func SubjectMatches(subjects []uint64, subjectNodeID datatype.NodeID, subjectCAT
 		// matches no one here and the check goes on to the entry's other
 		// subjects and the other entries. chip ends the whole check instead — its
 		// VerifyOrReturnError(..., CHIP_ERROR_INCORRECT_STATE) at
-		// src/access/AccessControl.cpp:475, :484, :493 (and :500-504 for
+		// src/access/AccessControl.cpp:475, AccessControl.cpp:484, AccessControl.cpp:493 (and AccessControl.cpp:500-504 for
 		// any other subject) at 043d5633 returns an error out of CheckACL,
 		// so no later entry is consulted; the subject grants nothing in
 		// either (R2-P6-doc-0445). The ACL write validation should never

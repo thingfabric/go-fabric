@@ -21,8 +21,8 @@ import (
 )
 
 // TestAvSettingsHostAPI covers the host's side of the camera settings: the
-// limits through SetAttributes (chip's setters, :339-407), the stream
-// bookkeeping (:469-580), the typed Set, and the data version a change
+// limits through SetAttributes (chip's setters, CameraAvSettingsUserLevelManagementLogic.cpp:345-413), the stream
+// bookkeeping (CameraAvSettingsUserLevelManagementLogic.cpp:475-586), the typed Set, and the data version a change
 // moves.
 func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per host call
 	t.Run("limits", func(t *testing.T) {

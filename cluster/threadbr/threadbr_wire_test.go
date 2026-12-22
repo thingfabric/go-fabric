@@ -97,7 +97,7 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 	if st, _ := tbrm.StateFrom(values); st.ActiveDatasetTimestamp == nil || *st.ActiveDatasetTimestamp != 0 || !st.InterfaceEnabled || st.BorderRouterName != "wire OTBR" {
 		t.Errorf("management %+v", st)
 	}
-	// A second activation finds the dataset configured (:246).
+	// A second activation finds the dataset configured (ThreadBorderRouterManagementCluster.cpp:246).
 	if _, err := fabrictest.InvokeTimed(ctx, pair, ep, req); !errors.As(err, &se) || se.Status != contract.StatusInvalidInState {
 		t.Errorf("second SetActiveDatasetRequest: %v, want INVALID_IN_STATE", err)
 	}
@@ -124,7 +124,7 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 
 // TestThreadBorderRouterFailSafeExpiryOverTheWire: an activation that does
 // not attach before the fail-safe expires is answered TIMEOUT and the
-// border router reverted (:380-403) — the node's fail-safe reaches the
+// border router reverted (ThreadBorderRouterManagementCluster.cpp:380-403) — the node's fail-safe reaches the
 // bridged endpoint's server.
 func TestThreadBorderRouterFailSafeExpiryOverTheWire(t *testing.T) {
 	t.Parallel()

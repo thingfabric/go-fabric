@@ -350,9 +350,9 @@ func readStatusIBFields(dec *tlv.Decoder, st *StatusIB) error {
 // packages/protocol/src/interaction/InteractionMessenger.ts:1299 at
 // effbe2151) and copies the path into its result unchecked
 // (packages/protocol/src/action/client/ClientInteraction.ts:596-600,
-// :625-629), the answer matched to its command by position or CommandRef
-// (:557-558, :610-611), never by this path. connectedhomeip refuses the
-// whole response (src/app/CommandSender.cpp:445, :458, :489 at 043d5633).
+// ClientInteraction.ts:625-629), the answer matched to its command by position or CommandRef
+// (ClientInteraction.ts:557-558, ClientInteraction.ts:610-611), never by this path. connectedhomeip refuses the
+// whole response (src/app/CommandSender.cpp:445, CommandSender.cpp:458, CommandSender.cpp:489 at 043d5633).
 // Endpoint 0 stands where matter.js's result holds no endpoint.
 func responsePath(p CommandPath) ConcreteCommandPath {
 	switch p := p.(type) {

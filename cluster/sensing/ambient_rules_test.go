@@ -22,8 +22,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
-// TestAmbientContextConfigRefusals: no detection feature (:52-54), a
-// SimultaneousDetectionLimit outside 1..10 (:389, the model's "1 to 10"),
+// TestAmbientContextConfigRefusals: no detection feature (AmbientContextSensingCluster.cpp:52-54), a
+// SimultaneousDetectionLimit outside 1..10 (AmbientContextSensingCluster.cpp:409, the model's "1 to 10"),
 // a supported list chip's check refuses, and a persisted ObjectCountConfig
 // without the label its MfgCode needs.
 func TestAmbientContextConfigRefusals(t *testing.T) {
@@ -47,8 +47,8 @@ func TestAmbientContextConfigRefusals(t *testing.T) {
 	}
 }
 
-// TestAmbientContextConfigValues: the sanitised limits (:443-449), a
-// persisted HoldTime outside them falls back to their default (:74-85),
+// TestAmbientContextConfigValues: the sanitised limits (AmbientContextSensingCluster.cpp:463-469), a
+// persisted HoldTime outside them falls back to their default (AmbientContextSensingCluster.cpp:74-85),
 // the configured limit and supported list are served.
 func TestAmbientContextConfigValues(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{
@@ -74,10 +74,10 @@ func TestAmbientContextConfigValues(t *testing.T) {
 }
 
 // TestAmbientContextEvents: a new detection emits DetectStarted with its
-// tags (:285-288, :558-564), the same one again does not, its expiry emits
-// DetectEnded with the start as posix-ms and systime-ms (:584-591, :807);
+// tags (AmbientContextSensingCluster.cpp:305-308, AmbientContextSensingCluster.cpp:578-584), the same one again does not, its expiry emits
+// DetectEnded with the start as posix-ms and systime-ms (AmbientContextSensingCluster.cpp:604-611, AmbientContextSensingCluster.cpp:827);
 // an object count emits DetectStarted with the counting tag, the reached
-// flag and the count (:566-582) and DetectEnded when it expires (:812-819).
+// flag and the count (AmbientContextSensingCluster.cpp:586-602) and DetectEnded when it expires (AmbientContextSensingCluster.cpp:832-839).
 func TestAmbientContextEvents(t *testing.T) {
 	clk := newFake()
 	start := clk.Now()
@@ -120,7 +120,7 @@ func TestAmbientContextEvents(t *testing.T) {
 	if err := c.SetObjectCount(context.Background(), 4); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.SetObjectCount(context.Background(), 4); err != nil { // :374: the same count changes nothing
+	if err := c.SetObjectCount(context.Background(), 4); err != nil { // AmbientContextSensingCluster.cpp:394: the same count changes nothing
 		t.Fatal(err)
 	}
 	got = em.all()
@@ -142,7 +142,7 @@ func TestAmbientContextEvents(t *testing.T) {
 
 // TestAmbientContextHoldExtension: the same detection again keeps its
 // start, and its end is the start plus HoldTime, or plus what is left of
-// HoldTimeMax when that is less (:270-284) — chip adds the hold to the
+// HoldTimeMax when that is less (AmbientContextSensingCluster.cpp:290-304) — chip adds the hold to the
 // start, not to now, so a repeated detection does not outlast its first
 // hold.
 func TestAmbientContextHoldExtension(t *testing.T) {
@@ -183,8 +183,8 @@ func TestAmbientContextHoldExtension(t *testing.T) {
 }
 
 // TestAmbientContextEviction: at SimultaneousDetectionLimit the oldest
-// detection makes room, without an end event (:214-233); the list reads
-// newest first (:289).
+// detection makes room, without an end event (AmbientContextSensingCluster.cpp:234-253); the list reads
+// newest first (AmbientContextSensingCluster.cpp:309).
 func TestAmbientContextEviction(t *testing.T) {
 	clk := newFake()
 	c := newACS(t, sensing.AmbientContextConfig{
@@ -214,7 +214,7 @@ func TestAmbientContextEviction(t *testing.T) {
 		t.Fatal(err)
 	}
 	three := []def.Semtag{haFall, oiAdult, audFall}
-	if err := c.AddDetection(context.Background(), def.AmbientContextTypeStruct{AmbientContextSensed: &three}); !errors.Is(err, specserver.ErrInvalidValue) { // :208
+	if err := c.AddDetection(context.Background(), def.AmbientContextTypeStruct{AmbientContextSensed: &three}); !errors.Is(err, specserver.ErrInvalidValue) { // AmbientContextSensingCluster.cpp:228
 		t.Errorf("three tags: %v", err)
 	}
 	if err := c.AddDetection(context.Background(), def.AmbientContextTypeStruct{}); !errors.Is(err, specserver.ErrInvalidValue) {
@@ -223,7 +223,7 @@ func TestAmbientContextEviction(t *testing.T) {
 }
 
 // TestAmbientContextObjectCountRefusals: SetObjectCount needs OC and OI
-// (:371) and a count of at least 1 (:373).
+// (AmbientContextSensingCluster.cpp:391) and a count of at least 1 (AmbientContextSensingCluster.cpp:393).
 func TestAmbientContextObjectCountRefusals(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: def.FeatureObjectCounting, Clock: newFake()})
 	if err := c.SetObjectCount(context.Background(), 3); !errors.Is(err, sensing.ErrNotSupported) {
@@ -236,7 +236,7 @@ func TestAmbientContextObjectCountRefusals(t *testing.T) {
 }
 
 // TestAmbientContextPredictedActivityRules: CheckPredictedActivity
-// (:844-892) and the list bound (:470); PredictedActivity needs PRED.
+// (AmbientContextSensingCluster.cpp:864-912) and the list bound (AmbientContextSensingCluster.cpp:490); PredictedActivity needs PRED.
 func TestAmbientContextPredictedActivityRules(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: def.FeatureHumanActivity | def.FeatureObjectCounting | def.FeaturePredictedActivity, Clock: newFake()})
 	win := func(start, end uint32, tags []def.Semtag, crowd *uint8) def.PredictedActivityStruct {
@@ -309,14 +309,14 @@ func TestAmbientContextServerHeld(t *testing.T) {
 	if _, err := c.MatterInvoke(ctx, 0x00, nil); statusOf(err) != contract.StatusUnsupportedCommand {
 		t.Errorf("a command: %v", err)
 	}
-	if _, err := c.MatterWrite(ctx, def.AttrHoldTime, uint64(sensing.DefaultHoldTimeDefault)); err != nil { // :153
+	if _, err := c.MatterWrite(ctx, def.AttrHoldTime, uint64(sensing.DefaultHoldTimeDefault)); err != nil { // AmbientContextSensingCluster.cpp:173
 		t.Errorf("the same HoldTime: %v", err)
 	}
 }
 
 // TestAmbientContextSupportedDuplicates: a tag beyond chip's table counts
-// as Unknown (TagToIndex, :709-723), so it collides with tag 0; a tag in
-// the table does not; the list holds 1 to 50 tags (:194).
+// as Unknown (TagToIndex, AmbientContextSensingCluster.cpp:729-743), so it collides with tag 0; a tag in
+// the table does not; the list holds 1 to 50 tags (AmbientContextSensingCluster.cpp:214).
 func TestAmbientContextSupportedDuplicates(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: def.FeatureObjectIdentification, Clock: newFake()})
 	dup := []def.Semtag{tag(def.NamespaceIdentifiedObject, 0), tag(def.NamespaceIdentifiedObject, 200)}

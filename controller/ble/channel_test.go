@@ -393,7 +393,7 @@ func sized(t *testing.T, total int) *bletest.Peripheral {
 // BTP message above the module's datagram bound is not delivered — the
 // BTP session closes and the channel ends, as connectedhomeip refuses a
 // message larger than its reassembly buffer
-// (src/ble/BtpEngine.cpp:312-314, :329-331 at 043d5633); one at the bound
+// (src/ble/BtpEngine.cpp:312-314, BtpEngine.cpp:329-331 at 043d5633); one at the bound
 // is delivered (TM R5 5a.5).
 func TestInboundMessageAboveTheDatagramBoundEndsTheChannel(t *testing.T) {
 	for _, tc := range []struct {

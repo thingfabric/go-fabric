@@ -87,13 +87,13 @@ func readOnlyRig(clusterID datatype.ClusterID, attrs []datatype.AttributeID, pri
 // the existence statuses, UNSUPPORTED_WRITE, and only then the write
 // privilege and the DataVersion. matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts at effbe2151:
-// :222 the View pass, :228-236 existence, :238-241 `!limits.writable` →
-// UnsupportedWrite, :243-248 the write privilege, :251-258 timed and the
-// accessing fabric, :261-264 the DataVersion; :338-340 the wildcard path
+// AttributeWriteResponse.ts:222 the View pass, AttributeWriteResponse.ts:228-236 existence, AttributeWriteResponse.ts:238-241 `!limits.writable` →
+// UnsupportedWrite, AttributeWriteResponse.ts:243-248 the write privilege, AttributeWriteResponse.ts:251-258 timed and the
+// accessing fabric, AttributeWriteResponse.ts:261-264 the DataVersion; AttributeWriteResponse.ts:338-340 the wildcard path
 // skips the attribute without a status. chip src/app/WriteHandler.cpp at
-// 043d5633: :776 the View pass, :781-787 existence, :790 no write privilege
-// → UnsupportedWrite, :793 the write privilege, :800-801 timed, :807-811 the
-// fabric-scoped list, :817-825 the DataVersion. So a subject that may view
+// 043d5633: WriteHandler.cpp:776 the View pass, WriteHandler.cpp:781-787 existence, WriteHandler.cpp:790 no write privilege
+// → UnsupportedWrite, WriteHandler.cpp:793 the write privilege, WriteHandler.cpp:800-801 timed, WriteHandler.cpp:807-811 the
+// fabric-scoped list, WriteHandler.cpp:817-825 the DataVersion. So a subject that may view
 // the cluster learns UNSUPPORTED_WRITE whatever else is wrong with its
 // write, in every cluster — review II, W3-clugen-05.
 func TestWriteToReadOnlyAttributeParity(t *testing.T) {

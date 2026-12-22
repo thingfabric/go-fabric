@@ -644,10 +644,10 @@ type CommissionableServiceConfig struct {
 // key (Matter §4.3.1.6): bits 0 to 22, each saying what a user can do to have
 // the device commissionable. matter.js models all 23 bits
 // (packages/protocol/src/advertisement/PairingHintBitmap.ts, the last
-// at :145 at effbe2151). connectedhomeip keeps the hint in 16 bits
+// at PairingHintBitmap.ts:145 at effbe2151). connectedhomeip keeps the hint in 16 bits
 // (src/lib/dnssd/Types.h:240 at 043d5633) and reads a PH value above
 // 65535 as 0 (MakeU16FromAsciiDecimal, src/lib/dnssd/TxtFields.cpp:104-108,
-// called at :195-198, stored at :274-275): a hint with any of bits 16 to
+// called at TxtFields.cpp:195-198, stored at TxtFields.cpp:274-275): a hint with any of bits 16 to
 // 22 set is no hint at all to a commissioner built on chip — not its low
 // 16 bits. Bits 23 to 31 are outside the bitmap and fail
 // [CommissionableServiceConfig.Validate].

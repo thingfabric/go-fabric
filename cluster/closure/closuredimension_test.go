@@ -267,7 +267,7 @@ func TestSetTarget(t *testing.T) {
 	p.failWith = nil
 
 	// Rounding to the grid can leave 100 %: TargetState refuses it, and
-	// chip answers FAILURE (:557).
+	// chip answers FAILURE (ClosureDimensionCluster.cpp:564).
 	coarse := newDimension(t, closure.DimensionConfig{
 		Features: cd.FeaturePositioning | cd.FeatureRotation, Handler: &panel{},
 		Resolution: 6000, StepValue: 6000, CurrentState: &cd.DimensionStateStruct{Position: pos(0)},
@@ -361,7 +361,7 @@ func TestStep(t *testing.T) {
 		t.Errorf("increase into LimitRange: %d", got)
 	}
 
-	// A target off the Resolution grid is FAILURE (chip :659).
+	// A target off the Resolution grid is FAILURE (chip ClosureDimensionCluster.cpp:666).
 	odd := chipPanel(&panel{})
 	odd.StepValue = 150
 	odd.CurrentState = &cd.DimensionStateStruct{Position: pos(5000), Latch: latch(false)}
@@ -382,7 +382,7 @@ func TestStep(t *testing.T) {
 	}
 }
 
-// TestCurrentStateReporting follows chip's rules (:210-324): the first
+// TestCurrentStateReporting follows chip's rules (ClosureDimensionCluster.cpp:217-331): the first
 // change, a change of nullness, reaching the target, and a Latch or Speed
 // change report at once; any other Position change at most every 5 s.
 func TestCurrentStateReporting(t *testing.T) {
