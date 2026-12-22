@@ -46,12 +46,14 @@ func TestRevocationAnchorsInTheCurrentTrustStore(t *testing.T) {
 	}{
 		{"a production PAA", func(*testing.T, *revocationFixture) {}, true},
 		{"a test PAA", func(t *testing.T, x *revocationFixture) {
+			t.Helper()
 			x.s.DeleteCertificate(t.Context(), x.pki.paa.skidHex())
 			if _, err := x.s.AddCertificate(t.Context(), x.pki.paa.der, KindPAA, false); err != nil {
 				t.Fatal(err)
 			}
 		}, true},
 		{"a PAA deleted since the store opened", func(t *testing.T, x *revocationFixture) {
+			t.Helper()
 			x.s.DeleteCertificate(t.Context(), x.pki.paa.skidHex())
 		}, false},
 		{"a certificate of another kind under the PAA's id", func(_ *testing.T, x *revocationFixture) {

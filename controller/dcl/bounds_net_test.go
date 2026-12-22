@@ -147,7 +147,7 @@ func TestCRLDownloadRefusesARedirectFromHTTPSToHTTP(t *testing.T) {
 	}))
 	t.Cleanup(secure.Close)
 	s := &CertificateStore{opts: CertificateOptions{Client: &dcl.Client{HTTPClient: secure.Client()}}}
-	if body, err := s.downloadCRL(t.Context(), secure.URL+"/x.crl", 0); err == nil || plainHits.Load() != 0 {
+	if body, err := newRevocationCache(s).downloadCRL(t.Context(), secure.URL+"/x.crl", 0); err == nil || plainHits.Load() != 0 {
 		t.Fatalf("the CRL download followed a redirect to plain http: %q, err %v, %d plain request(s)", body, err, plainHits.Load())
 	}
 }
@@ -286,17 +286,17 @@ func TestCRLDownloadConnectsToPublicDestinationsOnly(t *testing.T) {
 	}))
 	t.Cleanup(plain.Close)
 	s := &CertificateStore{opts: CertificateOptions{Client: &dcl.Client{}}}
-	if body, err := s.downloadCRL(t.Context(), plain.URL+"/x.crl", 0); !errors.Is(err, dclguard.ErrDestinationRefused) || hits.Load() != 0 {
+	if body, err := newRevocationCache(s).downloadCRL(t.Context(), plain.URL+"/x.crl", 0); !errors.Is(err, dclguard.ErrDestinationRefused) || hits.Load() != 0 {
 		t.Fatalf("the CRL download from loopback: %q, err %v, %d request(s); want the destination refused", body, err, hits.Load())
 	}
 	named := &CertificateStore{opts: CertificateOptions{Client: guardedClient(t, dclguard.GuardConfig{
 		Resolver: stubResolver(map[string][]netip.Addr{"crl.example": {netip.MustParseAddr("192.168.10.10")}}),
 	})}}
-	if _, err := named.downloadCRL(t.Context(), "http://crl.example/x.crl", 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
+	if _, err := newRevocationCache(named).downloadCRL(t.Context(), "http://crl.example/x.crl", 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
 		t.Fatalf("the CRL download from a name resolving to a private address: err %v; want the destination refused", err)
 	}
 	open := &CertificateStore{opts: CertificateOptions{Client: &dcl.Client{AllowPrivateDestinations: true}}}
-	if body, err := open.downloadCRL(t.Context(), plain.URL+"/x.crl", 0); err != nil || string(body) != "crl" {
+	if body, err := newRevocationCache(open).downloadCRL(t.Context(), plain.URL+"/x.crl", 0); err != nil || string(body) != "crl" {
 		t.Fatalf("with AllowPrivateDestinations: %q, err %v; want the CRL", body, err)
 	}
 }
@@ -334,7 +334,7 @@ func TestGuardBehindAProxy(t *testing.T) {
 		Resolver: stubResolver(nil),
 		Proxy:    func(*http.Request) (*url.URL, error) { return proxyURL, nil },
 	})}}
-	body, err := s.downloadCRL(t.Context(), "http://crl.example/x.crl", 0)
+	body, err := newRevocationCache(s).downloadCRL(t.Context(), "http://crl.example/x.crl", 0)
 	if err != nil || string(body) != "crl" || !slices.Equal(seen(), []string{"http://crl.example/x.crl"}) {
 		t.Fatalf("a host name through a loopback proxy: %q, err %v, the proxy was asked for %v; want the CRL through the proxy", body, err, seen())
 	}
@@ -344,14 +344,14 @@ func TestGuardBehindAProxy(t *testing.T) {
 		"http://224.0.0.1/x.crl", "http://0.0.0.0/x.crl", "http://[::]/x.crl", "http://localhost/x.crl", "http://LOCALHOST./x.crl",
 		"https://localhost:8443/x.crl",
 	} {
-		if _, err := s.downloadCRL(t.Context(), u, 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
+		if _, err := newRevocationCache(s).downloadCRL(t.Context(), u, 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
 			t.Fatalf("%s through the proxy: err %v; want it refused before the hand-over", u, err)
 		}
 	}
 	if got := seen(); len(got) != 1 {
 		t.Fatalf("the proxy was asked for %v; want no refused URL handed over", got)
 	}
-	if _, err := s.downloadCRL(t.Context(), "http://crl.example/hop", 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
+	if _, err := newRevocationCache(s).downloadCRL(t.Context(), "http://crl.example/hop", 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
 		t.Fatalf("a redirect to a private literal through the proxy: err %v; want the hop refused", err)
 	}
 	if got := seen(); len(got) != 2 || got[1] != "http://crl.example/hop" {
@@ -469,7 +469,7 @@ func TestGuardJudgesTheHostAsSent(t *testing.T) {
 	}
 	for _, u := range refused {
 		before := len(seen())
-		if _, err := s.downloadCRL(t.Context(), u, 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
+		if _, err := newRevocationCache(s).downloadCRL(t.Context(), u, 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
 			t.Errorf("%s: err %v; want it refused", u, err)
 		}
 		if got := seen()[before:]; len(got) != 0 {
@@ -478,7 +478,7 @@ func TestGuardJudgesTheHostAsSent(t *testing.T) {
 	}
 	for _, to := range []string{"https://１０.０.０.１/x", "http://0x0a000001/x", "http://169.254.169.254./x", "https://ｌｏｃａｌｈｏｓｔ/x"} {
 		before := len(seen())
-		if _, err := s.downloadCRL(t.Context(), "http://crl.example/hop?to="+url.QueryEscape(to), 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
+		if _, err := newRevocationCache(s).downloadCRL(t.Context(), "http://crl.example/hop?to="+url.QueryEscape(to), 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
 			t.Errorf("a redirect to %s: err %v; want the hop refused", to, err)
 		}
 		if got := seen()[before:]; len(got) != 1 {
@@ -488,12 +488,12 @@ func TestGuardJudgesTheHostAsSent(t *testing.T) {
 	// Names stay names: a public-looking name and an all-numeric label that
 	// is no IPv4 spelling.
 	for _, u := range []string{"http://crl.example/x", "http://999.0.0.1/x", "http://1.2.3.4.5/x", "http://08.0.0.1/x"} {
-		if _, err := s.downloadCRL(t.Context(), u, 0); err != nil {
+		if _, err := newRevocationCache(s).downloadCRL(t.Context(), u, 0); err != nil {
 			t.Errorf("%s: err %v; want it handed to the proxy as a name", u, err)
 		}
 	}
 	before := len(seen())
-	if _, err := s.downloadCRL(t.Context(), "http://１２７.０.０.１/x", 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
+	if _, err := newRevocationCache(s).downloadCRL(t.Context(), "http://１２７.０.０.１/x", 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
 		t.Errorf("a host outside ASCII over plain http through the proxy: err %v; want it refused", err)
 	}
 	if got := seen()[before:]; len(got) != 0 {
@@ -504,7 +504,7 @@ func TestGuardJudgesTheHostAsSent(t *testing.T) {
 		Resolver: stubResolver(nil),
 		Proxy:    func(*http.Request) (*url.URL, error) { return url.Parse("socks5://" + proxyURL.Host) },
 	})}}
-	if _, err := socks.downloadCRL(t.Context(), "http://ｃｒｌ.example/x", 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
+	if _, err := newRevocationCache(socks).downloadCRL(t.Context(), "http://ｃｒｌ.example/x", 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
 		t.Errorf("a host outside ASCII through a SOCKS proxy: err %v; want it refused", err)
 	}
 }

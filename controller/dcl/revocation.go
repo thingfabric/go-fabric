@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
@@ -69,10 +70,41 @@ const (
 const maxCRLPointsPerIssuer = 64
 
 // revocationEntry is DclCertificateService.RevocationEntry (:2117-2120):
-// one authority's revoked serials (uppercase hex) and its Name DER as hex.
+// one authority's revoked serials (uppercase hex) and the DER of its Name,
+// nil for an installed entry that names no issuer.
 type revocationEntry struct {
-	serials  map[string]struct{}
-	issuerDN string
+	serials map[string]struct{}
+	issuer  []byte
+}
+
+// issuerQuery is the issuer name a certificate is asked under: stated, and
+// its DER, nil when what was stated is no hex.
+type issuerQuery struct {
+	stated bool
+	name   []byte
+}
+
+// queryIssuer reads the uppercase hex of a Name, "" for no name.
+func queryIssuer(dn string) issuerQuery {
+	name, ok := decodeHex(dn)
+	if !ok {
+		name = nil
+	}
+	return issuerQuery{stated: dn != "", name: name}
+}
+
+// lists reports whether the entry is for the issuer and names the serial
+// (:229-247 at effbe2151): an entry or a query without an issuer name
+// matches any issuer, and a name that is no hex matches no named entry.
+func (e *revocationEntry) lists(serial string, issuer issuerQuery) bool {
+	if _, ok := e.serials[serial]; !ok {
+		return false
+	}
+	return !issuer.stated || len(e.issuer) == 0 || (issuer.name != nil && sameName(e.issuer, issuer.name))
+}
+
+func anyLists(entries []revocationEntry, serial string, issuer issuerQuery) bool {
+	return slices.ContainsFunc(entries, func(e revocationEntry) bool { return e.lists(serial, issuer) })
 }
 
 // revocationLookup is RevocationLookup (:153-156): incomplete when a
@@ -120,12 +152,22 @@ type inflightLookup struct {
 	err    error
 }
 
-// revocationCache is the AsyncCache of lookups by authority key
-// identifier: a value is reused while used within the hour, one fill runs
-// per key, a failed fill is not cached.
+// revocationCache answers which certificates are revoked: from the sets
+// installed from outside the ledger, and from the CRLs the ledger names,
+// each issuer's looked up on first use. A lookup is the AsyncCache's value
+// by authority key identifier: reused while used within the hour, one fill
+// a key, a failed fill not kept.
 type revocationCache struct {
-	s *CertificateStore
-	// mu guards inflight and values.
+	// ledger is the production ledger; nil is an offline store, which asks
+	// nothing.
+	ledger *dcl.Client
+	clock  clock.Clock
+	log    *slog.Logger
+	// trusted is the trust store's certificate under a key identifier, as
+	// the store holds it when it is asked.
+	trusted func(skid string) (storedCertificate, bool)
+
+	// mu guards the fields below.
 	mu       sync.Mutex
 	values   map[string]*cachedLookup
 	inflight map[string]*inflightLookup
@@ -135,10 +177,11 @@ type revocationCache struct {
 	installed map[string][]revocationEntry
 }
 
+// newRevocationCache is the revocation side of the trust store s.
 func newRevocationCache(s *CertificateStore) *revocationCache {
 	return &revocationCache{
-		s: s, values: map[string]*cachedLookup{}, inflight: map[string]*inflightLookup{},
-		installed: map[string][]revocationEntry{},
+		ledger: s.opts.Client, clock: s.clock, log: s.log, trusted: s.lookup,
+		values: map[string]*cachedLookup{}, inflight: map[string]*inflightLookup{}, installed: map[string][]revocationEntry{},
 	}
 }
 
@@ -147,7 +190,7 @@ func newRevocationCache(s *CertificateStore) *revocationCache {
 // not keep its lookup for the life of the store (review II,
 // R2-P6-bound-1904).
 func (c *revocationCache) get(ctx context.Context, akid string) (revocationLookup, error) {
-	now := c.s.clock.Now()
+	now := c.clock.Now()
 	c.mu.Lock()
 	maps.DeleteFunc(c.values, func(_ string, v *cachedLookup) bool { return now.Sub(v.lastUsed) >= revocationCacheExpiry })
 	if v, ok := c.values[akid]; ok {
@@ -160,11 +203,11 @@ func (c *revocationCache) get(ctx context.Context, akid string) (revocationLooku
 		call = &inflightLookup{done: make(chan struct{})}
 		c.inflight[akid] = call
 		c.mu.Unlock()
-		call.lookup, call.err = c.s.fetchAndValidateRevocation(ctx, akid)
+		call.lookup, call.err = c.fetch(ctx, akid)
 		c.mu.Lock()
 		delete(c.inflight, akid)
 		if call.err == nil {
-			c.values[akid] = &cachedLookup{lookup: call.lookup, lastUsed: c.s.clock.Now()}
+			c.values[akid] = &cachedLookup{lookup: call.lookup, lastUsed: c.clock.Now()}
 		}
 		close(call.done)
 		c.mu.Unlock()
@@ -191,21 +234,6 @@ func (c *revocationCache) close() {
 	c.mu.Unlock()
 }
 
-// matchRevocation is :221-233: an entry for the issuer names the serial;
-// an entry or query without an issuer name matches any issuer.
-func matchRevocation(entries []revocationEntry, serial, issuerDN string) bool {
-	for i := range entries {
-		e := &entries[i]
-		if _, ok := e.serials[serial]; !ok {
-			continue
-		}
-		if issuerDN == "" || e.issuerDN == "" || sameNameHex(e.issuerDN, issuerDN) {
-			return true
-		}
-	}
-	return false
-}
-
 // IsRevoked implements attestation.PAAStore — isRevoked (:691-726): the
 // CRLs the ledger names for the authority akid, fetched and validated on
 // first use and cached for an hour, list serial (the DER INTEGER content)
@@ -225,19 +253,24 @@ func (s *CertificateStore) IsRevoked(ctx context.Context, akid, serial []byte, i
 	if s.isClosed() {
 		return false, ErrStoreClosed
 	}
+	return s.revocations.revoked(ctx, akid, serial, queryIssuer(issuerDN))
+}
+
+// revoked is IsRevoked on a store that is not closing.
+func (c *revocationCache) revoked(ctx context.Context, akid, serial []byte, issuer issuerQuery) (bool, error) {
 	id := hexUpper(akid)
 	// An installed set answers first, offline too; it can only add
 	// revocations. Mirrors matter.js
 	// packages/protocol/src/dcl/DclCertificateService.ts:726-728 at effbe2151.
-	if s.revocations.installedMatch(id, canonicalSerial(hexUpper(serial)), issuerDN) {
+	if c.installedLists(id, canonicalSerial(hexUpper(serial)), issuer) {
 		return true, nil
 	}
-	if s.offline() {
+	if c.ledger == nil {
 		return false, nil
 	}
 	lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), revocationLookupTimeout)
 	defer cancel()
-	lookup, err := s.revocations.get(lctx, id)
+	lookup, err := c.get(lctx, id)
 	if cerr := ctx.Err(); cerr != nil {
 		return false, cerr
 	}
@@ -247,25 +280,25 @@ func (s *CertificateStore) IsRevoked(ctx context.Context, akid, serial []byte, i
 		return false, nil //nolint:nilerr // matter.js answers an unreachable CRL with not revoked
 	}
 	if !lookup.complete {
-		s.revocations.delete(id)
+		c.delete(id)
 	}
-	return matchRevocation(lookup.entries, hexUpper(serial), issuerDN), nil
+	return anyLists(lookup.entries, hexUpper(serial), issuer), nil
 }
 
-// fetchAndValidateRevocation is #fetchAndValidateRevocation (:1434-1504):
+// fetch is #fetchAndValidateRevocation (:1434-1504):
 // the issuer's CRL distribution points, each processed; NOT_FOUND is no
 // CRL (cached), a transient failure that left nothing usable an error (not
 // cached).
-func (s *CertificateStore) fetchAndValidateRevocation(ctx context.Context, akid string) (revocationLookup, error) {
+func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLookup, error) {
 	empty := revocationLookup{complete: true}
-	client := withTimeout(s.opts.Client, revocationTimeout)
+	client := withTimeout(c.ledger, revocationTimeout)
 	points, err := client.RevocationPointsByIssuer(ctx, akid)
 	if err != nil {
 		if dcl.IsNotFound(err) {
-			s.log.DebugContext(ctx, "dcl.revocation.none", slog.String("akid", akid))
+			c.log.DebugContext(ctx, "dcl.revocation.none", slog.String("akid", akid))
 			return empty, nil
 		}
-		s.log.WarnContext(ctx, "dcl.revocation.lookup_failed", slog.String("akid", akid), slog.Any("err", err),
+		c.log.WarnContext(ctx, "dcl.revocation.lookup_failed", slog.String("akid", akid), slog.Any("err", err),
 			slog.String("message", "DCL revocation lookup failed for AKID "+akid+" (will retry on next check)"))
 		return revocationLookup{}, err
 	}
@@ -279,7 +312,7 @@ func (s *CertificateStore) fetchAndValidateRevocation(ctx context.Context, akid 
 	if len(crlPoints) == 0 {
 		return empty, nil
 	}
-	crlPoints, perVID, cut := s.boundPoints(akid, crlPoints)
+	crlPoints, perVID, cut := c.boundPoints(akid, crlPoints)
 	// No entry is left out: one issuer's revocations can be spread over more
 	// than one CRL (§6.2.4.1); step 7.b applies to entries sharing VendorID
 	// and IssuerSubjectKeyID (§11.23.11.8).
@@ -307,7 +340,7 @@ func (s *CertificateStore) fetchAndValidateRevocation(ctx context.Context, akid 
 		go func() {
 			defer wg.Done()
 			defer func() { <-slots }()
-			e, err := s.processRevocationPoint(ctx, p, sameVID > 1)
+			e, err := c.processRevocationPoint(ctx, p, sameVID > 1)
 			results[i] = result{e, err}
 		}()
 	}
@@ -328,7 +361,7 @@ func (s *CertificateStore) fetchAndValidateRevocation(ctx context.Context, akid 
 		if rej {
 			verb = "Ignoring"
 		}
-		s.log.WarnContext(ctx, "dcl.revocation.point_failed", slog.String("akid", crlPoints[i].IssuerSubjectKeyID), slog.String("url", crlPoints[i].DataURL),
+		c.log.WarnContext(ctx, "dcl.revocation.point_failed", slog.String("akid", crlPoints[i].IssuerSubjectKeyID), slog.String("url", crlPoints[i].DataURL),
 			slog.Any("err", r.err), slog.String("message", verb+" revocation point for "+crlPoints[i].IssuerSubjectKeyID+" at "+crlPoints[i].DataURL))
 	}
 	if len(lookup.entries) == 0 && transient > 0 {
@@ -341,9 +374,9 @@ func (s *CertificateStore) fetchAndValidateRevocation(ctx context.Context, akid 
 // boundPoints is points up to maxCRLPointsPerIssuer — cut when some were
 // dropped, logged once — and the number of them per vendor, counted once
 // for step 7.b.
-func (s *CertificateStore) boundPoints(akid string, points []dcl.RevocationPoint) (_ []dcl.RevocationPoint, perVID map[datatype.VendorID]int, cut bool) {
+func (c *revocationCache) boundPoints(akid string, points []dcl.RevocationPoint) (_ []dcl.RevocationPoint, perVID map[datatype.VendorID]int, cut bool) {
 	if cut = len(points) > maxCRLPointsPerIssuer; cut {
-		s.log.Warn("dcl.revocation.too_many_points", slog.String("akid", akid), slog.Int("count", len(points)),
+		c.log.Warn("dcl.revocation.too_many_points", slog.String("akid", akid), slog.Int("count", len(points)),
 			slog.Int("max", maxCRLPointsPerIssuer),
 			slog.String("message", fmt.Sprintf("DCL lists %d CRL points for AKID %s; the first %d are used and the lookup is incomplete", len(points), akid, maxCRLPointsPerIssuer)))
 		points = points[:maxCRLPointsPerIssuer]
@@ -357,15 +390,15 @@ func (s *CertificateStore) boundPoints(akid string, points []dcl.RevocationPoint
 
 // processRevocationPoint is #processRevocationPoint (:1510-1565): the
 // signer chain, the CRL download, its size and digest, its authentication.
-func (s *CertificateStore) processRevocationPoint(ctx context.Context, p dcl.RevocationPoint, partitioned bool) (revocationEntry, error) {
-	auth, err := s.anchorCRLSigner(p)
+func (c *revocationCache) processRevocationPoint(ctx context.Context, p dcl.RevocationPoint, partitioned bool) (revocationEntry, error) {
+	auth, err := c.anchorCRLSigner(p)
 	if err != nil {
 		if isRejected(err) {
 			return revocationEntry{}, err
 		}
 		return revocationEntry{}, rejectedBy(err, "CRL signer certificate is unusable")
 	}
-	crl, err := s.downloadCRL(ctx, p.DataURL, p.DataFileSize)
+	crl, err := c.downloadCRL(ctx, p.DataURL, p.DataFileSize)
 	if err != nil {
 		return revocationEntry{}, err
 	}
@@ -379,7 +412,7 @@ func (s *CertificateStore) processRevocationPoint(ctx context.Context, p dcl.Rev
 				return revocationEntry{}, rejected("CRL digest mismatch: expected %s, got %s", p.DataDigest, actual)
 			}
 		} else {
-			s.log.InfoContext(ctx, "dcl.revocation.digest_unsupported", slog.Int("type", int(p.DataDigestType)),
+			c.log.InfoContext(ctx, "dcl.revocation.digest_unsupported", slog.Int("type", int(p.DataDigestType)),
 				slog.String("message", fmt.Sprintf("Skipping CRL digest verification: unsupported digest type %d", p.DataDigestType)))
 		}
 	}
@@ -414,14 +447,14 @@ const maxCRLSize = 1 << 20
 // (DclCertificateService.ts:1639-1648, fetch + arrayBuffer) and rejects a size
 // mismatch afterwards (:1651-1657); the bound keeps that verdict without
 // buffering what a hostile CRL host sends past it.
-func (s *CertificateStore) downloadCRL(ctx context.Context, dataURL string, dataFileSize uint64) ([]byte, error) {
+func (c *revocationCache) downloadCRL(ctx context.Context, dataURL string, dataFileSize uint64) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, revocationTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, dataURL, http.NoBody)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := ledgerURLClient(s.opts.Client).Do(req)
+	resp, err := ledgerURLClient(c.ledger).Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -500,7 +533,7 @@ func authenticateCRL(p dcl.RevocationPoint, crlDER []byte, auth crlAuthority, pa
 	}
 	// Steps 9-10: the revocations belong to the authority, whatever issuer
 	// name an indirect CRL states.
-	return revocationEntry{serials: crl.serials, issuerDN: hexUpper(auth.name)}, nil
+	return revocationEntry{serials: crl.serials, issuer: auth.name}, nil
 }
 
 // oidECDSAWithSHA256 is X962.EcdsaWithSHA256 (1.2.840.10045.4.3.2).
@@ -533,7 +566,7 @@ func verifyCRLSignature(signer *x509.Certificate, tbs, algorithm, value []byte) 
 // anchorCRLSigner is #anchorCrlSigner (:1632-1713): who signs the CRL of a
 // distribution point, and for which authority (Matter Core §6.2.4.1
 // steps 2-5 and 9, §11.23.11.6).
-func (s *CertificateStore) anchorCRLSigner(p dcl.RevocationPoint) (crlAuthority, error) {
+func (c *revocationCache) anchorCRLSigner(p dcl.RevocationPoint) (crlAuthority, error) {
 	entrySKID := normalizeKeyID(p.IssuerSubjectKeyID)
 
 	// Step 2.
@@ -559,7 +592,7 @@ func (s *CertificateStore) anchorCRLSigner(p dcl.RevocationPoint) (crlAuthority,
 	if err := checkSignerForm(p, signer, delegator, selfSigned); err != nil {
 		return crlAuthority{}, err
 	}
-	authority, err := s.crlAuthorityOf(p, signer, signerDER, delegator, selfSigned)
+	authority, err := c.crlAuthorityOf(p, signer, signerDER, delegator, selfSigned)
 	if err != nil {
 		return crlAuthority{}, err
 	}
@@ -610,10 +643,10 @@ func checkSignerForm(p dcl.RevocationPoint, signer, delegator *trustCert, selfSi
 // crlAuthorityOf is :1672-1705, step 5 and the step 9 authority: the
 // approved PAA a self-signed PAA signer must be byte for byte, the PAA
 // that issued a delegated PAA signer, or the PAI a PAI entry names.
-func (s *CertificateStore) crlAuthorityOf(p dcl.RevocationPoint, signer *trustCert, signerDER []byte, delegator *trustCert, selfSigned bool) (*trustCert, error) {
+func (c *revocationCache) crlAuthorityOf(p dcl.RevocationPoint, signer *trustCert, signerDER []byte, delegator *trustCert, selfSigned bool) (*trustCert, error) {
 	switch {
 	case p.IsPAA && selfSigned:
-		approved, err := s.trustedPAADER(hexUpper(signer.X509.SubjectKeyId))
+		approved, err := c.trustedPAADER(hexUpper(signer.X509.SubjectKeyId))
 		if err != nil {
 			return nil, err
 		}
@@ -623,7 +656,7 @@ func (s *CertificateStore) crlAuthorityOf(p dcl.RevocationPoint, signer *trustCe
 		return signer, nil
 	case p.IsPAA:
 		// A PAA-delegated signer: the entry names the PAA, which issued it.
-		paa, err := s.trustedPAA(normalizeKeyID(p.IssuerSubjectKeyID))
+		paa, err := c.trustedPAA(normalizeKeyID(p.IssuerSubjectKeyID))
 		if err != nil {
 			return nil, err
 		}
@@ -646,7 +679,7 @@ func (s *CertificateStore) crlAuthorityOf(p dcl.RevocationPoint, signer *trustCe
 	if len(pai.X509.AuthorityKeyId) == 0 {
 		return nil, rejected("CRL signing PAI names no authority key identifier")
 	}
-	paa, err := s.trustedPAA(hexUpper(pai.X509.AuthorityKeyId))
+	paa, err := c.trustedPAA(hexUpper(pai.X509.AuthorityKeyId))
 	if err != nil {
 		return nil, err
 	}
@@ -657,8 +690,8 @@ func (s *CertificateStore) crlAuthorityOf(p dcl.RevocationPoint, signer *trustCe
 }
 
 // trustedPAA is Paa.fromAsn1 of #trustedPaaDer.
-func (s *CertificateStore) trustedPAA(skid string) (*trustCert, error) {
-	der, err := s.trustedPAADER(skid)
+func (c *revocationCache) trustedPAA(skid string) (*trustCert, error) {
+	der, err := c.trustedPAADER(skid)
 	if err != nil {
 		return nil, err
 	}
@@ -681,8 +714,8 @@ func signsItself(c *trustCert) bool {
 // trustedPAADER is #trustedPaaDer (:1725-1731): the stored PAA with that
 // key identifier, test PAAs honoured; an entry of another kind is a
 // rejection, an absent one an error.
-func (s *CertificateStore) trustedPAADER(skid string) ([]byte, error) {
-	e, ok := s.lookup(skid)
+func (c *revocationCache) trustedPAADER(skid string) ([]byte, error) {
+	e, ok := c.trusted(skid)
 	if ok && e.kind() != KindPAA {
 		return nil, rejected("CRL signer chain names %s, which is not a PAA", skid)
 	}
@@ -767,35 +800,27 @@ func canonicalSerial(serial string) string {
 	return h
 }
 
-// statedHex is statedHex (:60-82): a string field without colons, refused
-// unless it is a non-empty, even number of hex digits.
-func statedHex(value any, field string, index int) (string, error) {
-	str, ok := value.(string)
-	if !ok {
-		return "", revocationSetErrorf("Revocation set entry %d states %s as something other than a string", index, field)
-	}
-	stated := strings.ReplaceAll(str, ":", "")
+// statedHex is statedHex (:82-90): a field without colons, refused unless
+// it is a non-empty, even number of hex digits.
+func statedHex(value, field string, index int) (string, error) {
+	stated := strings.ReplaceAll(value, ":", "")
 	if _, ok := decodeHex(stated); stated == "" || !ok {
 		return "", revocationSetErrorf("Revocation set entry %d states %s as %q, which is not an even number of hex digits", index, field, stated)
 	}
 	return stated, nil
 }
 
-// statedIssuerName is statedIssuerName and issuerDnOf (:93-127): the Name
-// DER an entry states as base64, nil when it states none or an empty one.
-func statedIssuerName(value any, present bool, index int) ([]byte, error) {
-	if !present || value == "" {
-		return nil, nil
-	}
-	str, ok := value.(string)
-	if !ok {
-		return nil, revocationSetErrorf("Revocation set entry %d states issuer_name as something other than a string", index)
-	}
-	der, err := forgivingBase64(str)
+// statedIssuerName is statedIssuerName and issuerDnOf (:105-135): the Name
+// DER an entry states as base64, nil when it states none.
+func statedIssuerName(value string, index int) ([]byte, error) {
+	name, err := forgivingBase64(value)
 	if err != nil {
 		return nil, revocationSetErrorf("Revocation set entry %d states an issuer_name that is not base64: %v", index, err)
 	}
-	return der, nil
+	if len(name) == 0 {
+		return nil, nil
+	}
+	return name, nil
 }
 
 // forgivingBase64 is atob, which Bytes.fromBase64 (packages/general/src/
@@ -823,8 +848,9 @@ func forgivingBase64(s string) ([]byte, error) {
 // matches on its key identifier alone.
 func (s *CertificateStore) InstallRevocations(entries []RevocationSetEntry) error {
 	type read struct {
-		akid, issuerDN string
-		serials        []string
+		akid    string
+		issuer  []byte
+		serials []string
 	}
 	reads := make([]read, 0, len(entries))
 	for i := range entries {
@@ -833,14 +859,11 @@ func (s *CertificateStore) InstallRevocations(entries []RevocationSetEntry) erro
 		if err != nil {
 			return err
 		}
-		name, err := statedIssuerName(e.IssuerName, true, i)
+		issuer, err := statedIssuerName(e.IssuerName, i)
 		if err != nil {
 			return err
 		}
-		r := read{akid: strings.ToUpper(akid), serials: make([]string, len(e.RevokedSerialNumbers))}
-		if name != nil {
-			r.issuerDN = hexUpper(name)
-		}
+		r := read{akid: strings.ToUpper(akid), issuer: issuer, serials: make([]string, len(e.RevokedSerialNumbers))}
 		for j, serial := range e.RevokedSerialNumbers {
 			h, err := statedHex(serial, fmt.Sprintf("revokedSerialNumbers[%d]", j), i)
 			if err != nil {
@@ -854,9 +877,9 @@ func (s *CertificateStore) InstallRevocations(entries []RevocationSetEntry) erro
 	c.mu.Lock()
 	for _, r := range reads {
 		installed := c.installed[r.akid]
-		k := slices.IndexFunc(installed, func(e revocationEntry) bool { return e.issuerDN == r.issuerDN })
+		k := slices.IndexFunc(installed, func(e revocationEntry) bool { return bytes.Equal(e.issuer, r.issuer) })
 		if k < 0 {
-			installed = append(installed, revocationEntry{serials: map[string]struct{}{}, issuerDN: r.issuerDN})
+			installed = append(installed, revocationEntry{serials: map[string]struct{}{}, issuer: r.issuer})
 			k = len(installed) - 1
 			c.installed[r.akid] = installed
 		}
@@ -889,75 +912,107 @@ func (s *CertificateStore) InstalledRevocations() map[string][]InstalledRevocati
 				serials = append(serials, serial)
 			}
 			slices.Sort(serials)
-			list[i] = InstalledRevocation{Serials: serials, IssuerDN: e.issuerDN}
+			list[i] = InstalledRevocation{Serials: serials, IssuerDN: hexUpper(e.issuer)}
 		}
 		out[akid] = list
 	}
 	return out
 }
 
-func (c *revocationCache) installedMatch(akid, serial, issuerDN string) bool {
+func (c *revocationCache) installedLists(akid, serial string, issuer issuerQuery) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return matchRevocation(c.installed[akid], serial, issuerDN)
+	return anyLists(c.installed[akid], serial, issuer)
 }
 
-// ParseRevocationSet is parseRevocationSet (:1767-1800): the per-issuer
+// ParseRevocationSet is parseRevocationSet (:1870-1897): the per-issuer
 // list of revoked serial numbers connectedhomeip's
 // generate_revocation_set.py writes — that tool's format, not a DCL wire
-// format. Fields beyond the ones InstallRevocations needs are ignored.
+// format. Fields beyond the ones InstallRevocations needs are ignored; a
+// key counts as it is spelled.
 func ParseRevocationSet(data []byte) ([]RevocationSetEntry, error) {
-	var parsed any
-	if err := json.Unmarshal(data, &parsed); err != nil {
-		return nil, revocationSetErrorf("Revocation set is not JSON: %v", err)
+	if !json.Valid(data) {
+		var v any
+		return nil, revocationSetErrorf("Revocation set is not JSON: %v", json.Unmarshal(data, &v))
 	}
-	list, ok := parsed.([]any)
+	list, ok := jsonAs[[]json.RawMessage](data, '[')
 	if !ok {
 		return nil, revocationSetErrorf("Revocation set must be an array of entries")
 	}
-	out := make([]RevocationSetEntry, 0, len(list))
+	out := make([]RevocationSetEntry, len(list))
 	for i, item := range list {
-		entry, ok := item.(map[string]any)
+		// A map keeps the keys' case; the fields of a struct would match
+		// another one.
+		fields, ok := jsonAs[map[string]json.RawMessage](item, '{')
 		if !ok {
 			return nil, revocationSetErrorf("Revocation set entry %d is not an object", i)
 		}
-		// statedType (:113-122).
-		if t, ok := entry["type"]; ok && t != "revocation_set" {
-			return nil, revocationSetErrorf("Revocation set entry %d states type %q rather than %q", i, jsString(t), "revocation_set")
-		}
-		akid, err := statedHex(entry["issuer_subject_key_id"], "issuer_subject_key_id", i)
-		if err != nil {
+		var err error
+		if out[i], err = parseRevocationSetEntry(fields, i); err != nil {
 			return nil, err
 		}
-		name, present := entry["issuer_name"]
-		if _, err := statedIssuerName(name, present, i); err != nil {
-			return nil, err
-		}
-		issuerName, _ := name.(string)
-		// statedSerials (:84-91).
-		stated, ok := entry["revoked_serial_numbers"].([]any)
-		if !ok {
-			return nil, revocationSetErrorf("Revocation set entry %d states revoked_serial_numbers as something other than a list", i)
-		}
-		serials := make([]string, len(stated))
-		for j, v := range stated {
-			if serials[j], err = statedHex(v, fmt.Sprintf("revoked_serial_numbers[%d]", j), i); err != nil {
-				return nil, err
-			}
-		}
-		out = append(out, RevocationSetEntry{IssuerSubjectKeyID: akid, IssuerName: issuerName, RevokedSerialNumbers: serials})
 	}
 	return out, nil
 }
 
-// jsString is String(value) for a decoded JSON value.
-func jsString(v any) string {
-	if v == nil {
-		return "null"
+func parseRevocationSetEntry(fields map[string]json.RawMessage, index int) (RevocationSetEntry, error) {
+	const setType = "revocation_set"
+	if stated, ok := fields["type"]; ok {
+		text, isText := jsonAs[string](stated, '"')
+		if !isText {
+			text = string(stated)
+		}
+		if !isText || text != setType {
+			return RevocationSetEntry{}, revocationSetErrorf("Revocation set entry %d states type %q rather than %q", index, text, setType)
+		}
 	}
-	if s, ok := v.(string); ok {
-		return s
+	stated := func(raw json.RawMessage, field string) (string, error) {
+		text, ok := jsonAs[string](raw, '"')
+		if !ok {
+			return "", revocationSetErrorf("Revocation set entry %d states %s as something other than a string", index, field)
+		}
+		return text, nil
 	}
-	b, _ := json.Marshal(v)
-	return string(b)
+	hexField := func(raw json.RawMessage, field string) (string, error) {
+		text, err := stated(raw, field)
+		if err != nil {
+			return "", err
+		}
+		return statedHex(text, field, index)
+	}
+	var e RevocationSetEntry
+	var err error
+	if e.IssuerSubjectKeyID, err = hexField(fields["issuer_subject_key_id"], "issuer_subject_key_id"); err != nil {
+		return RevocationSetEntry{}, err
+	}
+	if name, ok := fields["issuer_name"]; ok {
+		if e.IssuerName, err = stated(name, "issuer_name"); err != nil {
+			return RevocationSetEntry{}, err
+		}
+		if _, err := statedIssuerName(e.IssuerName, index); err != nil {
+			return RevocationSetEntry{}, err
+		}
+	}
+	serials, ok := jsonAs[[]json.RawMessage](fields["revoked_serial_numbers"], '[')
+	if !ok {
+		return RevocationSetEntry{}, revocationSetErrorf("Revocation set entry %d states revoked_serial_numbers as something other than a list", index)
+	}
+	e.RevokedSerialNumbers = make([]string, len(serials))
+	for j, serial := range serials {
+		if e.RevokedSerialNumbers[j], err = hexField(serial, fmt.Sprintf("revoked_serial_numbers[%d]", j)); err != nil {
+			return RevocationSetEntry{}, err
+		}
+	}
+	return e, nil
+}
+
+// jsonAs decodes a value of the JSON type that begins with open; false for
+// any other type, null and an absent value among them.
+func jsonAs[T any](raw json.RawMessage, open byte) (v T, ok bool) {
+	raw = bytes.TrimLeft(raw, " \t\r\n")
+	if len(raw) == 0 || raw[0] != open {
+		return v, false
+	}
+	ok = json.Unmarshal(raw, &v) == nil
+	return v, ok
 }
