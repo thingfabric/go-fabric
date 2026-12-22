@@ -40,6 +40,12 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- **Break:** `mdns`: `ResponderEvent.Reach` is a `Reach` (`ReachAll`, `ReachSome`, `ReachFailed`, `ReachNone`) and `ResponderEvent.Change` an `InterfaceChange`, as are `mdns.ChangeGained` and `mdns.ChangeLost`; all were strings, and the values are the same. Migration: compare with the constants, or convert with `string(…)`.
+- **Break:** `mdns`: `PairingHintDefault` is removed; it was `PairingHintsDefault` as a `uint16`. Migration: use `PairingHintsDefault`.
+- **Break:** `tlv`: `Encoder.PutUTF8WithMax` is removed; `Encoder.PutUTF8Bounded` does the same and is what the servers use. Migration: rename the call. The warning of a trimmed string is `tlv.utf8_truncated`.
+- **Break:** `icd`: `Counter.Advance` takes and returns a `uint32` and has no error; `ErrCounterAdvance` is removed. Migration: convert the argument and drop the error check.
+- **Break:** `client/exchange`: `RetransmissionInterval` and `MaxPeerResponseTime` take the sender's `Pad` as their last argument, as `RetransmissionIntervalPadded` and `MaxPeerResponseTimePadded` did, which are removed. Migration: drop `Padded` from the name, or pass `exchange.Pad{}`.
+- **Break:** `thread/otbr`: a border router's answers are typed where they are read. `Client.Diagnostics` returns `[]thread.DiagnosticResponse` (was `[]any`, to be passed to `Translate` one by one); `Translate`, `NormalizeKeys` and `DetectKeyFormat` are removed. Migration: use the records as returned; the key casing is `Capability.KeyFormat`, from `Probe`. `Client.DiagnosticsCollection`, `Client.Devices` and `Client.Joiners` return `[]json.RawMessage`, each entry as the border router sent it (was `[]any` with the keys rewritten): unmarshal an entry into a struct of your own, encoding/json matches both casings. `Probe` returns `(Capability, bool, error)`: false is an endpoint that is no OTBR or does not answer, which was a nil pointer. `BorderRouter` is no longer comparable.
 - `im/subscription`: a node without a subscription no longer wakes every 250 ms: the report engine stops ticking until one is admitted.
 - **Break:** `core.ACLStoreFacade` includes `core.FabricSource.ListFabrics`, `ListFabrics(ctx) ([]store.FabricRecord, error)`. It was an optional method, and with a store that lacked it a write of Acl or Extension for a fabric already removed was stored under its index. Migration: an ACL store of the host's own adds the method, answering the fabrics it holds; `store.Store` and every `store.Port` have it.
 - **Break:** `bridge.FailSafeExpirer.ExpireFailSafeOfPASESession(ctx, id)` is a new method of the interface; it ends the fail-safe one PASE session armed; `core.FailSafeControl` implements it. Migration: a host with an expirer of its own adds the method; passing the control of its `core.GeneralCommissioning`, as before, needs nothing.
@@ -107,6 +113,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `bdx`, `diagevent`, `controller`, `controller/topology`, `thread/brdiscovery`: a panic in an observer's callback is logged (`….observer_panic`) and the other observers still run, as everywhere else in the module; it unwound the goroutine that delivered the event. The callbacks of `Controller.OnCameraSignal` run in the order they were registered; the order was random. `Registry.OnChange` with a nil callback registers nothing.
 - **Security:** `controller/attestation`: the CSA root of the Certification Declaration signers is refused as a PAA (`PaaNotTrusted`), as connectedhomeip does. The production ledger lists it among the PAAs, so the embedded snapshot and a DCL-backed store hold it (`BD-chip-Attestation-CDRootIsNoPAA`).
 - `cluster/core`: a `GroupcastConfig.TestingTimer` that fires while it is armed, or whose cancellation waits for a running callback, no longer deadlocks the Groupcast server.
 - `bridge`: a `CaseInitiatorProvider` that returns an initiation without an Initiator gets its `OnAbandoned`, so what it reserved is released.

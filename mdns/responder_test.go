@@ -6,6 +6,7 @@ package mdns
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -15,6 +16,44 @@ import (
 
 // The Responder's own contract: the Advertiser surface, the broadcast
 // schedule and its events, re-publishing, and closing.
+
+// TestResponder_ActiveIsInPublishOrder: Active lists the services in the
+// order they were first published; a changed service keeps its place, one
+// withdrawn and published again is the last.
+func TestResponder_ActiveIsInPublishOrder(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	r, _, _ := newWiredResponder(serverAddrs(true))
+	names := []string{"0000000000000007-0000000000000001", "0000000000000003-0000000000000001", "0000000000000009-0000000000000001", "0000000000000001-0000000000000001"}
+	svc := operationalFixture(port1)
+	publish := func(name string, port uint16) {
+		t.Helper()
+		svc.InstanceName, svc.Port = name, port
+		if err := r.Publish(ctx, svc); err != nil {
+			t.Fatal(err)
+		}
+	}
+	active := func() (out []string) {
+		for _, s := range r.Active() {
+			out = append(out, s.InstanceName)
+		}
+		return out
+	}
+	for _, n := range names {
+		publish(n, port1)
+	}
+	publish(names[1], port1+1)
+	if got := active(); !slices.Equal(got, names) {
+		t.Fatalf("active %v, want %v", got, names)
+	}
+	if err := r.Withdraw(ctx, names[0], svc.ServiceType); err != nil {
+		t.Fatal(err)
+	}
+	publish(names[0], port1)
+	if got, want := active(), []string{names[1], names[2], names[3], names[0]}; !slices.Equal(got, want) {
+		t.Fatalf("active %v, want %v", got, want)
+	}
+}
 
 func TestResponder_PublishWithdrawActive(t *testing.T) {
 	t.Parallel()

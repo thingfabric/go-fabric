@@ -85,7 +85,8 @@ func TestCameraPortFansOut(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	got := make(chan CameraSignal, 8)
-	s := &served{listeners: map[uint64]func(context.Context, CameraSignal){1: func(_ context.Context, sig CameraSignal) { got <- sig }}}
+	s := &served{}
+	s.signals.Add(func(_ context.Context, sig CameraSignal) { got <- sig })
 	p := cameraPort{s: s}
 	session := wrdef.WebRTCSessionStruct{Id: 7}
 	p.Offer(ctx, session, wrdef.OfferRequest{Sdp: "offer"})
@@ -129,7 +130,7 @@ func TestCameraPortFansOut(t *testing.T) {
 func TestCameraPortRefusalLevels(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
-	p := cameraPort{s: &served{listeners: map[uint64]func(context.Context, CameraSignal){}}, log: slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))}
+	p := cameraPort{s: &served{log: slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))}}
 	want := map[wrdef.Signal]string{wrdef.SignalOffer: "WARN", wrdef.SignalAnswer: "WARN", wrdef.SignalIceCandidates: "INFO", wrdef.SignalEnd: "INFO"}
 	for signal, level := range want {
 		buf.Reset()

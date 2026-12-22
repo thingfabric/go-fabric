@@ -39,7 +39,7 @@ func TestMRPRetransmissionIntervalOf(t *testing.T) {
 		lo := time.Duration(math.Floor(amp)) * time.Millisecond
 		hi := time.Duration(math.Floor(amp*1.25)) * time.Millisecond
 		for _, r := range []float64{0, 0.5, 0.999} {
-			if got := RetransmissionInterval(0, mrpParams, true, r); got < lo || got > hi {
+			if got := RetransmissionInterval(0, mrpParams, true, r, Pad{}); got < lo || got > hi {
 				t.Errorf("rand %v: interval = %v, want within [%v, %v]", r, got, lo, hi)
 			}
 		}
@@ -63,7 +63,7 @@ func TestMRPMaxRetransmissionIntervalOf(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got, want := RetransmissionInterval(tc.n, mrpParams, tc.active, 1), maximumFor(tc.base, tc.n); got != want {
+			if got, want := RetransmissionInterval(tc.n, mrpParams, tc.active, 1, Pad{}), maximumFor(tc.base, tc.n); got != want {
 				t.Errorf("interval = %v, want %v", got, want)
 			}
 		})
@@ -112,7 +112,7 @@ func TestMRPMaxPeerResponseTimeOf(t *testing.T) {
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				t.Parallel()
-				if got := MaxPeerResponseTime(tc.peer, tc.active, mrpDefaults, DefaultExpectedProcessingTime); got != tc.want {
+				if got := MaxPeerResponseTime(tc.peer, tc.active, mrpDefaults, DefaultExpectedProcessingTime, Pad{}); got != tc.want {
 					t.Errorf("timeout = %v, want %v", got, tc.want)
 				}
 			})

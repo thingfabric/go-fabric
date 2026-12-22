@@ -34,7 +34,7 @@ func TestAddressOverrideAndSetRoute(t *testing.T) {
 	}
 	first := p.decode(t, d.bytes)
 	iv, active := s.timing()
-	clock.Advance(RetransmissionInterval(0, iv, active, 0.5))
+	clock.Advance(RetransmissionInterval(0, iv, active, 0.5, Pad{}))
 	if d := conn.next(t); d.to != other {
 		t.Fatalf("override retransmission went to %v", d.to)
 	}

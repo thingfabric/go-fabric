@@ -470,22 +470,10 @@ func (n *Node) Surface() SurfaceReport {
 		rep.Effective.Root = endpoint.SurfaceEndpoint("", n.root.Servers())
 		rep.Decisions = append(rep.Decisions, policies.ServerInternal(rep.Effective.Root, n.rootCandidates)...)
 	}
-	type entry struct {
-		ep        surface.Endpoint
-		decisions []surface.Decision
-		withheld  []surface.Element
-		// noEndpoint: a withheld endpoint, which serves nothing.
-		noEndpoint bool
-	}
-	var entries []entry
+	var entries []reportEntry
 	if n.aggServers != nil {
 		agg := endpoint.SurfaceEndpoint(AggregatorSurfaceKey, n.aggServers)
-		if topo := n.br.Topology(); topo != nil {
-			if ep := topo.Aggregator(); ep != nil {
-				agg.Number = ep.ID
-			}
-		}
-		entries = append(entries, entry{ep: agg, decisions: policies.ServerInternal(agg, nil)})
+		entries = append(entries, reportEntry{ep: agg, decisions: policies.ServerInternal(agg, nil)})
 	}
 	if n.agg != nil {
 		for _, ep := range n.agg.all() {
@@ -493,12 +481,12 @@ func (n *Node) Surface() SurfaceReport {
 			for i := range own {
 				e := &own[i]
 				if e.reporter == nil {
-					entries = append(entries, entry{ep: plainSurface(e.key, e.spec)})
+					entries = append(entries, reportEntry{ep: plainSurface(e.key, e.spec)})
 					continue
 				}
 				r := e.reporter.Surface()
 				for i, x := range r.Effective.Endpoints {
-					en := entry{ep: x}
+					en := reportEntry{ep: x}
 					if i == 0 {
 						en.decisions, en.withheld = r.Decisions, r.Withheld
 					}
@@ -507,22 +495,7 @@ func (n *Node) Surface() SurfaceReport {
 			}
 		}
 	}
-	n.withheldMu.Lock()
-	for key := range n.withheld {
-		r := n.withheld[key]
-		entries = append(entries, entry{ep: surface.Endpoint{Key: key}, decisions: r.Decisions, withheld: r.Withheld, noEndpoint: true})
-	}
-	n.withheldMu.Unlock()
-	slices.SortStableFunc(entries, func(a, b entry) int { return cmp.Compare(a.ep.Key, b.ep.Key) })
-	for i := range entries {
-		e := &entries[i]
-		if !e.noEndpoint {
-			rep.Effective.Endpoints = append(rep.Effective.Endpoints, e.ep)
-		}
-		rep.Decisions = append(rep.Decisions, e.decisions...)
-		rep.Withheld = append(rep.Withheld, e.withheld...)
-	}
-	return rep
+	return n.withEntries(rep, entries)
 }
 
 // assembledReport completes rep from the assembled topology
@@ -548,23 +521,16 @@ func (n *Node) assembledReport(rep SurfaceReport, topo *endpoint.Topology) Surfa
 			}
 		}
 	}
-	type entry struct {
-		ep        surface.Endpoint
-		decisions []surface.Decision
-		withheld  []surface.Element
-		// noEndpoint: a withheld endpoint, which serves nothing.
-		noEndpoint bool
-	}
-	var entries []entry
+	var entries []reportEntry
 	for _, a := range assembledSurface(topo) {
 		switch {
 		case a.ep.IsRoot():
 			rep.Effective.Root = a.surface
 			rep.Decisions = append(rep.Decisions, policies.ServerInternal(a.surface, n.rootCandidates)...)
 		case a.ep.IsAggregator():
-			entries = append(entries, entry{ep: a.surface, decisions: policies.ServerInternal(a.surface, nil)})
+			entries = append(entries, reportEntry{ep: a.surface, decisions: policies.ServerInternal(a.surface, nil)})
 		default:
-			en := entry{ep: a.surface}
+			en := reportEntry{ep: a.surface}
 			var decided []surface.Element
 			if r, ok := own[a.key]; ok {
 				en.decisions, en.withheld = r.Decisions, r.Withheld
@@ -576,13 +542,28 @@ func (n *Node) assembledReport(rep SurfaceReport, topo *endpoint.Topology) Surfa
 			entries = append(entries, en)
 		}
 	}
+	return n.withEntries(rep, entries)
+}
+
+// reportEntry is one endpoint of a [SurfaceReport].
+type reportEntry struct {
+	ep        surface.Endpoint
+	decisions []surface.Decision
+	withheld  []surface.Element
+	// noEndpoint: a withheld endpoint, which serves nothing.
+	noEndpoint bool
+}
+
+// withEntries is rep with entries and the endpoints the level withheld, in
+// the order of their keys.
+func (n *Node) withEntries(rep SurfaceReport, entries []reportEntry) SurfaceReport {
 	n.withheldMu.Lock()
 	for key := range n.withheld {
 		r := n.withheld[key]
-		entries = append(entries, entry{ep: surface.Endpoint{Key: key}, decisions: r.Decisions, withheld: r.Withheld, noEndpoint: true})
+		entries = append(entries, reportEntry{ep: surface.Endpoint{Key: key}, decisions: r.Decisions, withheld: r.Withheld, noEndpoint: true})
 	}
 	n.withheldMu.Unlock()
-	slices.SortStableFunc(entries, func(a, b entry) int { return cmp.Compare(a.ep.Key, b.ep.Key) })
+	slices.SortStableFunc(entries, func(a, b reportEntry) int { return cmp.Compare(a.ep.Key, b.ep.Key) })
 	for i := range entries {
 		e := &entries[i]
 		if !e.noEndpoint {

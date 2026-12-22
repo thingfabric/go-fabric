@@ -72,6 +72,20 @@ func (m *Map[K, V]) Delete(key K) (value V, ok bool) {
 	return e.value, true
 }
 
+// First returns the entry that comes first, the one held longest; ok is
+// false when the map is empty. Taking it off with [Map.Delete] drains the
+// map as a queue, or keeps a bounded one within its bound.
+func (m *Map[K, V]) First() (key K, value V, ok bool) {
+	if len(m.index) == 0 {
+		return key, value, false
+	}
+	e := m.root.next
+	return e.key, e.value, true
+}
+
+// Clear removes every entry.
+func (m *Map[K, V]) Clear() { *m = Map[K, V]{} }
+
 // All returns the entries in order. The loop may change the map: it visits
 // the entries held when it starts, with the value each has when its turn
 // comes, and leaves out one deleted before that.

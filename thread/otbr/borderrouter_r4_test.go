@@ -85,7 +85,7 @@ func TestActivationOfUnknownOutcomeKeepsTheRevertOwed(t *testing.T) {
 		refuse.Store(false)
 		srv.Fail(http.MethodPut, "/node/dataset/active", 0)
 		br.mu.Lock()
-		configured := br.configured
+		configured := len(br.pending) == 0
 		br.mu.Unlock()
 		if configured {
 			t.Errorf("%s: an activation of unknown outcome left the dataset configured, want the revert owed", name)
@@ -173,7 +173,7 @@ func TestRefusedActivationKeepsAnEarlierUncommittedOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	br.mu.Lock()
-	configured := br.configured
+	configured := len(br.pending) == 0
 	br.mu.Unlock()
 	if configured {
 		t.Error("the refused activation marked the earlier uncommitted one configured")

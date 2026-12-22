@@ -52,7 +52,7 @@ func TestPairingInstructionsParity(t *testing.T) {
 		{"one hint requiring instructions, with it", powerCycle | pressResetForNSecs, "5", ""},
 		{"custom instruction, with it", customInstruction, "Hold the button", ""},
 		{"hints that need no instruction", noInstructionNeeded, "", ""},
-		{"the default hint", mdns.PairingHints(mdns.PairingHintDefault), "", ""},
+		{"the default hint", mdns.PairingHintsDefault, "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

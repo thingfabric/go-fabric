@@ -17,6 +17,7 @@
 package observe
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -68,6 +69,47 @@ func (l *Listeners[T]) Emit(logger *slog.Logger, msg, event string, v T) {
 	for _, fn := range list {
 		Contain(logger, msg, event, func() { (*fn)(v) })
 	}
+}
+
+// Len is the number of registered callbacks: an owner that builds an event
+// only for someone asks it first.
+func (l *Listeners[T]) Len() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.list)
+}
+
+// ContextListeners are [Listeners] whose callbacks take the context of the
+// event first. The event has happened when they run, so they get its
+// context without its cancellation and deadline: its values alone. The
+// zero value is ready for use; it must not be copied after first use and is
+// safe for concurrent use.
+type ContextListeners[T any] struct {
+	l Listeners[contextValue[T]]
+}
+
+type contextValue[T any] struct {
+	ctx context.Context //nolint:containedctx // the event's, for the length of one Emit
+	v   T
+}
+
+// Add is [Listeners.Add].
+func (l *ContextListeners[T]) Add(fn func(context.Context, T)) (stop func()) {
+	if fn == nil {
+		return func() {}
+	}
+	return l.l.Add(func(e contextValue[T]) { fn(e.ctx, e.v) })
+}
+
+// Emit is [Listeners.Emit] with the event's context; a nil ctx is
+// [context.Background].
+//
+//nolint:contextcheck // a nil ctx is the background one; any other is inherited, its cancellation stripped
+func (l *ContextListeners[T]) Emit(ctx context.Context, logger *slog.Logger, msg, event string, v T) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	l.l.Emit(logger, msg, event, contextValue[T]{ctx: context.WithoutCancel(ctx), v: v})
 }
 
 // Contain runs fn and recovers a panic it raises, logging it at error

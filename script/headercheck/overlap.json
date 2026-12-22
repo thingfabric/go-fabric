@@ -1444,41 +1444,6 @@
   ],
   "cluster/switch/server.go": [
    {
-    "hash": "ff558acb88a9a420",
-    "words": 15,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/switch/SwitchServer.ts",
-    "windows": "05796e62a327028bd9928c816a9197284d534a2ecc983c77"
-   },
-   {
-    "hash": "b02032d983ad9914",
-    "words": 15,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/switch/SwitchServer.ts",
-    "windows": "66f41f13a81e07fea3d397c7530bb89141d22339ae33dfb8"
-   },
-   {
-    "hash": "9ca8993ad81d3e6c",
-    "words": 10,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/switch/SwitchServer.ts",
-    "windows": "9ca8993a"
-   },
-   {
-    "hash": "4ce6505548b9410d",
-    "words": 17,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/switch/SwitchServer.ts",
-    "windows": "ae4aed4cb65b961a4672ea9d93a972dd7f94f7531bf2661cba2460c2e4f7827b"
-   },
-   {
-    "hash": "f4d91d0b3dcb386c",
-    "words": 17,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/switch/SwitchServer.ts",
-    "windows": "d4ea7dfd2d7fb08ecd2a176c9975fb3577654e635871218c3ba5df3ba849dbff"
-   },
-   {
     "hash": "5129f63de379b98c",
     "words": 19,
     "source": "matter.js",
@@ -1505,24 +1470,10 @@
     "source": "matter.js",
     "file": "packages/node/src/behaviors/switch/SwitchServer.ts",
     "windows": "7a484161"
-   },
-   {
-    "hash": "316b8ad6fbcb6d59",
-    "words": 35,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/switch/SwitchServer.ts",
-    "windows": "464c85f19d976262e3d97d3b8cbe5fe9a1f89956c13885c79ae940437fd71aef00564b7f3d734c592fa6e0de8b0a3529bd97b3d78d317f3ee8d76a72dd9c4cd85353590f420663c5bee8ac69dab79f9c60f3b33e76aa060822095c8cdc3ac845b1a9b8b432061938"
    }
   ],
   "cluster/switch/switch_parity_matterjs_test.go": [
    {
-    "hash": "eef704bf10a97467",
-    "words": 18,
-    "source": "matter.js",
-    "file": "packages/node/test/behaviors/switch/SwitchServerTest.ts",
-    "windows": "89f9a164078d957ffa723d612af46bddb7225564d40ecedb924d19a7ac88adf719c9715b"
-   },
-   {
     "hash": "a3ff446dac2c47eb",
     "words": 24,
     "source": "matter.js",
@@ -1535,34 +1486,6 @@
     "source": "matter.js",
     "file": "packages/node/test/behaviors/switch/SwitchServerTest.ts",
     "windows": "7f2e52eacdef09c3a9847aa2cc05ca28b22d5765a2c011aa7122640b2177259e90f9bc3cab885e50a109352f3ab943b8ea089f2370148a9abcda8a9a"
-   },
-   {
-    "hash": "288645376d3032f1",
-    "words": 18,
-    "source": "matter.js",
-    "file": "packages/node/test/behaviors/switch/SwitchServerTest.ts",
-    "windows": "7afe0ac3a808e334386fd4364b9453b5c344ce5d69014b54f9e869741b93045fc9cede7f"
-   },
-   {
-    "hash": "88995e02761b19ff",
-    "words": 17,
-    "source": "matter.js",
-    "file": "packages/node/test/behaviors/switch/SwitchServerTest.ts",
-    "windows": "313e6cac2dbeaed24b96ce397e2cd510fb0f7c4ef7ee480310b65eedcf09747f"
-   },
-   {
-    "hash": "182c13beba5ffe2c",
-    "words": 23,
-    "source": "matter.js",
-    "file": "packages/node/test/behaviors/switch/SwitchServerTest.ts",
-    "windows": "3ea4fe057674e9836d58b26f29a0cb7dff1a805a1608e9c5db3c09b21e3b6ea5d7d385efe9815ab64a8857f156dc2e55116b531b1c4cd4d0"
-   },
-   {
-    "hash": "aaa6fccc603c4aad",
-    "words": 19,
-    "source": "matter.js",
-    "file": "packages/node/test/behaviors/switch/SwitchServerTest.ts",
-    "windows": "dbdac34179312b75c0519a4b275dadb31c24ffa6e4c5886f255f87ad8d7b69ab66262ceb087c7de9"
    },
    {
     "hash": "54b35b5c059dacb8",
@@ -1668,20 +1591,6 @@
     "source": "matter.js",
     "file": "packages/node/test/behaviors/switch/SwitchServerTest.ts",
     "windows": "fb88d206cae491e9d5f1bf7dcfb41399ad880e70"
-   },
-   {
-    "hash": "1aea22295868f341",
-    "words": 18,
-    "source": "matter.js",
-    "file": "packages/node/test/behaviors/switch/SwitchServerTest.ts",
-    "windows": "cf809685589d41e8662c58f096c472fef15af6d8329e98f2b4f34d02e9f12da07ea7c19b"
-   },
-   {
-    "hash": "d9cfa81e344fdad1",
-    "words": 15,
-    "source": "matter.js",
-    "file": "packages/node/test/behaviors/switch/SwitchServerTest.ts",
-    "windows": "0455ac2267942ee8247b276da5e50af98fdf4ae5d8fdf692"
    }
   ],
   "cluster/thermo/atomic.go": [
@@ -10175,15 +10084,6 @@
     "windows": "b9992b10"
    }
   ],
-  "bdx/session.go": [
-   {
-    "hash": "b03509fec8307e22",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/protocol/src/bdx/BdxSession.ts",
-    "windows": "050e2e335742d4ca36887cdf"
-   }
-  ],
   "bdx/validation_parity_matterjs_test.go": [
    {
     "hash": "cd696d8326264fb4",
@@ -12515,27 +12415,6 @@
   ],
   "cluster/switch/server.go": [
    {
-    "hash": "81ef2972eba0f200",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/switch/SwitchServer.ts",
-    "windows": "81ef2972"
-   },
-   {
-    "hash": "6947962f3665284a",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/switch/SwitchServer.ts",
-    "windows": "286dd7641f743aed"
-   },
-   {
-    "hash": "6221faf379b1a3de",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/switch/SwitchServer.ts",
-    "windows": "6221faf3"
-   },
-   {
     "hash": "f1d6284aa8e0e7f9",
     "words": 8,
     "source": "matter.js",
@@ -12551,13 +12430,6 @@
    }
   ],
   "cluster/switch/switch_parity_matterjs_test.go": [
-   {
-    "hash": "02167dd3e3285e2b",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/node/test/behaviors/switch/SwitchServerTest.ts",
-    "windows": "02167dd3"
-   },
    {
     "hash": "e0b0bc84d52c75e4",
     "words": 7,
@@ -18676,13 +18548,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/advertisement/PairingHintBitmap.ts",
     "windows": "89752fb2899f8a04"
-   },
-   {
-    "hash": "c4398e4e9fc3f574",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/session/SessionIntervals.ts",
-    "windows": "c4398e4e"
    }
   ],
   "node/attribute_write_response_parity_matterjs_test.go": [
@@ -22426,15 +22291,6 @@
     "windows": "aebd9ff5"
    }
   ],
-  "bdx/outbound.go": [
-   {
-    "hash": "5797279900a36994",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/bdx/flow/Flow.ts",
-    "windows": "f3f2e6836b10a567"
-   }
-  ],
   "bdx/responder.go": [
    {
     "hash": "b7fcae36e26e5046",
@@ -22558,20 +22414,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/bdx/bdx-session-initiator.ts",
     "windows": "28b8d788"
-   },
-   {
-    "hash": "5797279900a36994",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/bdx/flow/Flow.ts",
-    "windows": "f3f2e6836b10a567"
-   },
-   {
-    "hash": "5797279900a36994",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/bdx/flow/Flow.ts",
-    "windows": "f3f2e6836b10a567"
    },
    {
     "hash": "5630236b5f4ff3ed",
@@ -26440,15 +26282,6 @@
     "windows": "51ebd0e247e98e80"
    }
   ],
-  "icd/counter.go": [
-   {
-    "hash": "967a80ead8f705ea",
-    "words": 11,
-    "source": "matter.js",
-    "file": "packages/protocol/src/icd/IcdCounter.ts",
-    "windows": "8e1a89d57ce0b893a885f028382afa9c716df8f91a935206"
-   }
-  ],
   "icd/peer_table.go": [
    {
     "hash": "88dbd0dde017b529",
@@ -27042,76 +26875,11 @@
   ],
   "thread/otbr/client.go": [
    {
-    "hash": "136cc15a8e874f2a",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts",
-    "windows": "136cc15a"
-   },
-   {
     "hash": "5f70fadaa1084ddb",
     "words": 8,
     "source": "matter.js",
     "file": "packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts",
     "windows": "f7a0b7a459259dec62c25a71"
-   },
-   {
-    "hash": "b39bd76a956208eb",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts",
-    "windows": "7a36c802ed90d147"
-   },
-   {
-    "hash": "7abb88964084642c",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts",
-    "windows": "7abb8896"
-   },
-   {
-    "hash": "cb5ff3a990a81919",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts",
-    "windows": "cb5ff3a9"
-   },
-   {
-    "hash": "306a920f720ebabb",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts",
-    "windows": "8fa4ded4b89b66a2a53c86e9ed90d147"
-   },
-   {
-    "hash": "ed90d1472b68dd04",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts",
-    "windows": "ed90d147"
-   }
-  ],
-  "thread/otbr/translate.go": [
-   {
-    "hash": "c6fe750021c0a51a",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/thread-br-client/src/otbr-rest/translation.ts",
-    "windows": "c6fe7500"
-   },
-   {
-    "hash": "ee3afbade132581d",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/thread-br-client/src/otbr-rest/translation.ts",
-    "windows": "ee3afbad"
-   },
-   {
-    "hash": "21d41839a316a686",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/thread-br-client/src/otbr-rest/translation.ts",
-    "windows": "21d41839"
    }
   ],
   "thread/security_policy.go": [

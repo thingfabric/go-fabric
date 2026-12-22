@@ -246,8 +246,7 @@ func (r *Responder) recordsForLocked(ifIndex int, addrs func() []net.IP) *linkRe
 	// an interface left without addresses therefore names the service
 	// records too (BD-Matter-MdnsFollowsAdvertisedAddresses).
 	if addrs := addrs(); len(addrs) > 0 {
-		for _, key := range r.order {
-			e := r.services[key]
+		for key, e := range r.services.All() {
 			var hostAddrs []net.IP
 			if e.ownsHost {
 				hostAddrs = addrs
@@ -275,7 +274,7 @@ func (r *Responder) recordsForLocked(ifIndex int, addrs func() []net.IP) *linkRe
 
 // receiveLocked handles one inbound packet. Caller holds r.mu.
 func (r *Responder) receiveLocked(msg *dns.Msg, ifIndex int, src *net.UDPAddr) {
-	if r.closed || len(r.order) == 0 || r.wire == nil {
+	if r.closed || r.services.Len() == 0 || r.wire == nil {
 		return
 	}
 	// Ignore an interface without records.
@@ -421,7 +420,7 @@ func (r *Responder) processTruncated(key string, query *truncatedQuery, gen uint
 		return
 	}
 	delete(r.answers.truncated, key)
-	if len(t.msg.Question) == 0 || r.closed || r.wire == nil || len(r.order) == 0 {
+	if len(t.msg.Question) == 0 || r.closed || r.wire == nil || r.services.Len() == 0 {
 		return
 	}
 	t.msg.Truncated = false
@@ -468,7 +467,7 @@ func (r *Responder) answerNextLocked(query *dns.Msg, ifIndex int, src *net.UDPAd
 		return q.Qtype != dns.TypeA && q.Qtype != dns.TypeAAAA
 	})
 	allUnicast := !slices.ContainsFunc(query.Question, func(q dns.Question) bool { return q.Qclass&classCacheFlush == 0 })
-	for _, key := range r.order {
+	for key := range r.services.Keys() {
 		if visited[key] {
 			continue
 		}
@@ -511,7 +510,11 @@ func (r *Responder) answerNextLocked(query *dns.Msg, ifIndex int, src *net.UDPAd
 		}
 		l := r.linkLocked(ifIndex)
 		r.sendLocked(splitResponse(query.Id, sendable(sentAnswers, all, unicast), sendable(sentAdditional, all, unicast)), l, dst, sentAnswers)
-		if !slices.ContainsFunc(r.order, func(k string) bool { return !visited[k] }) {
+		more := false
+		for key := range r.services.Keys() {
+			more = more || !visited[key]
+		}
+		if !more {
 			return
 		}
 		// RFC 6762 §6: 20–120 ms between the packets of one answer
@@ -652,19 +655,19 @@ func splitResponse(id uint16, answers, additional []dns.RR) []*dns.Msg {
 // as the records' last multicast), logs a miss, and reports how far the
 // message reached (InterfaceResponder.ts #transmit, #sendFailed and
 // #multicastMissed, :694-789 at effbe2151). Caller holds r.mu.
-func (r *Responder) sendLocked(msgs []*dns.Msg, l link, dst *net.UDPAddr, answered []dns.RR) reach {
+func (r *Responder) sendLocked(msgs []*dns.Msg, l link, dst *net.UDPAddr, answered []dns.RR) Reach {
 	if len(msgs) == 0 {
-		return reachAll
+		return ReachAll
 	}
 	now := r.clock.Load().Now()
-	rc, first := reachNone, true
+	rc, first := ReachNone, true
 	var errs []error
 	for _, m := range msgs {
 		pkt, err := m.Pack()
-		var one reach
+		var one Reach
 		switch {
 		case err != nil:
-			one = reachFailed
+			one = ReachFailed
 		case dst != nil:
 			one, err = r.wire.unicast(pkt, l.index, dst)
 		default:
@@ -683,23 +686,23 @@ func (r *Responder) sendLocked(msgs []*dns.Msg, l link, dst *net.UDPAddr, answer
 	err := errors.Join(errs...)
 	if dst != nil {
 		switch rc {
-		case reachFailed:
+		case ReachFailed:
 			r.logger().Debug("mdns.responder.response_not_sent", slog.String("to", dst.String()), slog.Any("err", err))
-		case reachSome:
+		case ReachSome:
 			r.logger().Debug("mdns.responder.response_part_not_sent", slog.String("to", dst.String()), slog.Any("err", err))
-		case reachNone, reachAll:
+		case ReachNone, ReachAll:
 		}
 		return rc
 	}
 	st := r.linkStateLocked(l.index)
 	switch rc {
-	case reachAll:
+	case ReachAll:
 		st.outage = false
-	case reachSome:
+	case ReachSome:
 		r.multicastMissedLocked(st, l, "mdns.responder.multicast_some_families", err)
-	case reachFailed:
+	case ReachFailed:
 		r.multicastMissedLocked(st, l, "mdns.responder.multicast_not_sent", err)
-	case reachNone:
+	case ReachNone:
 		// No usable family: nothing was tried, no outage (#transmit, :752-754).
 	}
 	return rc

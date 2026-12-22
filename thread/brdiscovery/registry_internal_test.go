@@ -95,7 +95,7 @@ func TestRegistryInstanceCap(t *testing.T) {
 		stub2.discover(t, fmt.Sprintf("br-%04d._meshcop._udp.local", i), txt{"xa": makeXA(i)}, "")
 	}
 	r2.mu.Lock()
-	entries, instances, evicted := len(r2.entries), len(r2.instances), len(r2.evicted)
+	entries, instances, evicted := r2.entries.Len(), len(r2.instances), len(r2.evicted)
 	r2.mu.Unlock()
 	if entries > maxEntries || instances > maxInstances || evicted > maxInstances {
 		t.Fatalf("entries %d, instances %d, tombstones %d; caps %d, %d, %d", entries, instances, evicted, maxEntries, maxInstances, maxInstances)

@@ -50,7 +50,7 @@ cluster/spec/redact.go	matter.js	packages/model/src/logic/SecretRedaction.ts	nam
 cluster/specserver/conformance_parity_matterjs_test.go	matter.js	packages/node/test/behavior/state/validation/conformanceTest.ts	bodies
 cluster/specserver/field_conformance.go	matter.js	packages/node/src/behavior/state/validation/conformance-compiler.ts	bodies
 cluster/specserver/field_conformance.go	matter.js	packages/node/src/behavior/state/validation/conformance-util.ts	names
-cluster/switch/server.go	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts	names, bodies
+cluster/switch/server.go	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts	names
 cluster/switch/switch_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/switch/SwitchServerTest.ts	bodies
 cluster/thermo/events_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/thermostat/ThermostatEventsTest.ts	bodies
 cluster/thermo/schedules_atomic_write_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/thermostat/SchedulesAtomicWriteTest.ts	bodies
@@ -121,6 +121,6 @@ secure/setup/pairing_code_schema_parity_matterjs_test.go	matter.js	packages/type
 thread/dataset_parity_matterjs_test.go	matter.js	packages/protocol/test/thread/OperationalDatasetTest.ts	bodies
 thread/otbr/client.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts	names, bodies
 thread/otbr/client_parity_matterjs_test.go	matter.js	packages/thread-br-client/test/OtbrRestClientTest.ts	bodies
-thread/otbr/translate.go	matter.js	packages/thread-br-client/src/otbr-rest/translation.ts	names, bodies
+thread/otbr/translate.go	matter.js	packages/thread-br-client/src/otbr-rest/translation.ts	bodies
 transport/btp/session.go	matter.js	packages/protocol/src/ble/BtpSessionHandler.ts	bodies
 transport/mrp/messagereceptionstate_parity_matterjs_test.go	matter.js	packages/protocol/test/protocol/MessageReceptionStateTest.ts	bodies

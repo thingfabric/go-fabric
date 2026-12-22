@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"net"
 	"os"
-	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -22,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/clockvar"
 	"thingfabric.dev/go-fabric/internal/netwatch"
 	"thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/ordered"
 )
 
 // Responder is the production [Advertiser]: the module's own mDNS
@@ -87,13 +87,11 @@ type Responder struct {
 
 	// log is the responder's logger, set by [Responder.SetLogger].
 	log atomic.Pointer[slog.Logger]
-	// observers are the [Responder.OnObserve] callbacks, observerCount
-	// their number (an event is built only while one listens), and
-	// observed the events of the current critical section, emitted by
-	// [Responder.unlock] once mu is released.
-	observers     observe.Listeners[ResponderEvent]
-	observerCount atomic.Int32
-	observed      []ResponderEvent
+	// observers are the [Responder.OnObserve] callbacks (an event is built
+	// only while one listens), and observed the events of the current
+	// critical section, emitted by [Responder.unlock] once mu is released.
+	observers observe.Listeners[ResponderEvent]
+	observed  []ResponderEvent
 	// clock paces the broadcast schedule and the answer windows.
 	clock clockvar.Var
 	// random32, when set, replaces the schedule's jitter source (tests).
@@ -109,12 +107,11 @@ type Responder struct {
 	// closing is set when Close begins, before its goodbyes, so a goodbye
 	// that fails then logs at Debug (multicastMissedLocked), as matter.js
 	// sets #isClosing first (InterfaceResponder.ts:309 at effbe2151).
-	closing  bool
-	services map[string]*entry
-	// order is the publish order of the service keys — matter.js's
-	// generator Map iterates in insertion order.
-	order []string
-	links map[int]*linkRecords
+	closing bool
+	// services is in publish order; a replaced service keeps its place
+	// (MdnsServer.ts:149).
+	services ordered.Map[string, *entry]
+	links    map[int]*linkRecords
 	// linkStates is what peers may cache on each interface and its
 	// goodbye retry (publication.go).
 	linkStates map[int]*linkState
@@ -183,10 +180,10 @@ type wire interface {
 	// multicast sends pkt to the mDNS groups on the interface, on the
 	// families it has an address of, and reports how far it reached with
 	// the failure of a family that refused it.
-	multicast(pkt []byte, l link) (reach, error)
+	multicast(pkt []byte, l link) (Reach, error)
 	// unicast sends pkt to dst through the interface and reports whether
 	// it left.
-	unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (reach, error)
+	unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (Reach, error)
 }
 
 // link is one interface of a listing: its index and name, the addresses
@@ -217,7 +214,6 @@ func (l link) addrsFunc() func() []net.IP { return func() []net.IP { return l.ad
 func NewResponder() *Responder {
 	r := &Responder{
 		InterfaceFilter: DefaultInterfaceFilter,
-		services:        map[string]*entry{},
 		links:           map[int]*linkRecords{},
 		linkStates:      map[int]*linkState{},
 		answers:         newAnswerState(),
@@ -325,7 +321,7 @@ func (r *Responder) Publish(_ context.Context, svc Service) error {
 	svc.Addresses = parseHostIPs(ips)
 	txt := svc.MarshalTXT()
 	fp := fingerprintOf(txt, svc, host, ips)
-	prev, replacing := r.services[key]
+	prev, replacing := r.services.Get(key)
 	if replacing {
 		if prev.fingerprint == fp {
 			prev.svc = svc
@@ -344,11 +340,7 @@ func (r *Responder) Publish(_ context.Context, svc Service) error {
 		ownsHost:    r.ownsHostName(host),
 		fingerprint: fp,
 	}
-	r.services[key] = e
-	if !replacing {
-		// A Map keeps a replaced key's position (MdnsServer.ts:149).
-		r.order = append(r.order, key)
-	}
+	r.services.Set(key, e)
 	r.resetLocked()
 	r.startLocked(e, eventStartup)
 	return nil
@@ -382,8 +374,7 @@ func (r *Responder) hostPolicy() *hostNamePolicy {
 // #withdraw, :172-185 at effbe2151). Caller holds r.mu.
 func (r *Responder) removeLocked(e *entry) {
 	r.stopLocked(e)
-	delete(r.services, e.key)
-	r.order = slices.DeleteFunc(r.order, func(k string) bool { return k == e.key })
+	r.services.Delete(e.key)
 	r.resetLocked()
 	r.publishEverywhereLocked(nil, false)
 }
@@ -403,7 +394,7 @@ func (r *Responder) Withdraw(_ context.Context, instanceName, serviceType string
 	defer r.follow()
 	r.mu.Lock()
 	defer r.unlock()
-	e, ok := r.services[noopKey(instanceName, serviceType)]
+	e, ok := r.services.Get(noopKey(instanceName, serviceType))
 	if !ok {
 		return fmt.Errorf("%w: %s/%s", ErrServiceNotFound, instanceName, serviceType)
 	}
@@ -415,9 +406,9 @@ func (r *Responder) Withdraw(_ context.Context, instanceName, serviceType string
 func (r *Responder) Active() []Service {
 	r.mu.Lock()
 	defer r.unlock()
-	out := make([]Service, 0, len(r.order))
-	for _, k := range r.order {
-		out = append(out, r.services[k].svc)
+	out := make([]Service, 0, r.services.Len())
+	for e := range r.services.Values() {
+		out = append(out, e.svc)
 	}
 	return out
 }
@@ -449,7 +440,7 @@ func (r *Responder) TriggerReannounce(context.Context) {
 func (r *Responder) ServiceConnected(instanceName, serviceType string) {
 	r.mu.Lock()
 	defer r.unlock()
-	if e, ok := r.services[noopKey(instanceName, serviceType)]; ok {
+	if e, ok := r.services.Get(noopKey(instanceName, serviceType)); ok {
 		r.stopLocked(e)
 	}
 }
@@ -461,7 +452,7 @@ func (r *Responder) ServiceConnected(instanceName, serviceType string) {
 func (r *Responder) ServiceDisconnected(instanceName, serviceType string) {
 	r.mu.Lock()
 	defer r.unlock()
-	if e, ok := r.services[noopKey(instanceName, serviceType)]; ok {
+	if e, ok := r.services.Get(noopKey(instanceName, serviceType)); ok {
 		r.startLocked(e, eventReconnect)
 	}
 }
@@ -473,7 +464,7 @@ func (r *Responder) ServiceDisconnected(instanceName, serviceType string) {
 func (r *Responder) ServiceRetransmission(instanceName, serviceType string) {
 	r.mu.Lock()
 	defer r.unlock()
-	if e, ok := r.services[noopKey(instanceName, serviceType)]; ok {
+	if e, ok := r.services.Get(noopKey(instanceName, serviceType)); ok {
 		r.startLocked(e, eventRetransmit)
 	}
 }
@@ -502,15 +493,14 @@ func (r *Responder) Close() error {
 		return nil
 	}
 	r.closing = true
-	for _, k := range r.order {
-		r.stopLocked(r.services[k])
+	for e := range r.services.Values() {
+		r.stopLocked(e)
 	}
 	for _, t := range r.answers.truncated {
 		t.timer.Stop()
 	}
 	clear(r.answers.truncated)
-	clear(r.services)
-	r.order = nil
+	r.services.Clear()
 	r.resetLocked()
 	r.publishEverywhereLocked(nil, false)
 	r.stopAllGoodbyeRetriesLocked()

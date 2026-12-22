@@ -20,8 +20,8 @@ import (
 // mdns/MdnsServerTest.ts (:1715-2692), the retry cases of
 // MdnsServerTransportTest.ts (:215-541) and the goodbye-scope cases of
 // MdnsTest.ts (:911-952, :998-1044). The fake wire stands in for the UDP transport;
-// its failure rule is the test network's failing multicast (reachFailed) and
-// its IPv4-failing multicast on an interface with IPv6 (reachSome).
+// its failure rule is the test network's failing multicast (ReachFailed) and
+// its IPv4-failing multicast on an interface with IPv6 (ReachSome).
 
 const (
 	gbHost        = "abcd.local."
@@ -51,10 +51,7 @@ func withTTL(rr dns.RR, ttl uint32) dns.RR {
 func setGen(r *Responder, key string, gen func() []dns.RR) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, ok := r.services[key]; !ok {
-		r.order = append(r.order, key)
-	}
-	r.services[key] = &entry{key: key, gen: gen}
+	r.services.Set(key, &entry{key: key, gen: gen})
 	r.resetLocked()
 }
 
@@ -63,7 +60,7 @@ func withdrawKey(r *Responder, keys ...string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, key := range keys {
-		if e, ok := r.services[key]; ok {
+		if e, ok := r.services.Get(key); ok {
 			r.removeLocked(e)
 		}
 	}
@@ -293,11 +290,11 @@ func TestMdnsServerGoodbye(t *testing.T) {
 	t.Run("keeps answering after a goodbye whose send failed", func(t *testing.T) {
 		t.Parallel()
 		r, w, _ := newGoodbyeFixture(t)
-		w.setFail(func(m *dns.Msg) reach {
+		w.setFail(func(m *dns.Msg) Reach {
 			if len(m.Answer) > 0 && m.Answer[0].Header().Ttl == 0 {
-				return reachFailed
+				return ReachFailed
 			}
-			return reachAll
+			return ReachAll
 		})
 		withdrawKey(r, "window")
 		deliver(t, r, queryMsg([]dns.Question{question(gbOperational, dns.TypeSRV, false)}), 1, dummySource)
@@ -359,7 +356,7 @@ func TestMdnsServerGoodbye(t *testing.T) {
 // :512-547).
 func TestMdnsServerTransport(t *testing.T) {
 	t.Parallel()
-	failAll := func(*dns.Msg) reach { return reachFailed }
+	failAll := func(*dns.Msg) Reach { return ReachFailed }
 	goodbyesOf := func(sent []sentPacket, qname string) []dns.RR {
 		var out []dns.RR
 		for _, rr := range goodbyesIn(sent) {
@@ -409,7 +406,7 @@ func TestMdnsServerTransport(t *testing.T) {
 		t.Parallel()
 		r, w, clk := newGoodbyeFixture(t)
 		var tries int
-		w.setFail(func(*dns.Msg) reach { tries++; return reachFailed })
+		w.setFail(func(*dns.Msg) Reach { tries++; return ReachFailed })
 		withdrawKey(r, "foo", "window")
 		for range 120 {
 			clk.Advance(time.Second)
@@ -464,7 +461,7 @@ func TestMdnsServerTransport(t *testing.T) {
 		broadcastKey(r, "long")
 		clk.Advance(2 * time.Second)
 		var failedAt []time.Time
-		w.setFail(func(*dns.Msg) reach { failedAt = append(failedAt, clk.Now()); return reachFailed })
+		w.setFail(func(*dns.Msg) Reach { failedAt = append(failedAt, clk.Now()); return ReachFailed })
 		withdrawKey(r, "long")
 		for range 2500 {
 			clk.Advance(100 * time.Millisecond)
@@ -480,7 +477,7 @@ func TestMdnsServerTransport(t *testing.T) {
 		t.Parallel()
 		r, w, clk := newGoodbyeFixture(t)
 		var failedAt []time.Time
-		w.setFail(func(*dns.Msg) reach { failedAt = append(failedAt, clk.Now()); return reachFailed })
+		w.setFail(func(*dns.Msg) Reach { failedAt = append(failedAt, clk.Now()); return ReachFailed })
 		withdrawKey(r, "window")
 		clk.Advance(500 * time.Millisecond)
 		withdrawKey(r, "foo")
@@ -522,7 +519,7 @@ func TestMdnsServerTransport(t *testing.T) {
 		t.Parallel()
 		r, w, clk := newGoodbyeFixture(t)
 		var tries int
-		w.setFail(func(*dns.Msg) reach { tries++; return reachFailed })
+		w.setFail(func(*dns.Msg) Reach { tries++; return ReachFailed })
 		withdrawKey(r, "window")
 		if err := r.Close(); err != nil {
 			t.Fatal(err)
@@ -549,7 +546,7 @@ func TestMdnsServerTransport(t *testing.T) {
 			t.Fatal("the first goodbye did not leave")
 		}
 		var tries int
-		w.setFail(func(*dns.Msg) reach { tries++; return reachFailed })
+		w.setFail(func(*dns.Msg) Reach { tries++; return ReachFailed })
 		withdrawKey(r, "foo")
 		n := tries
 		clk.Advance(1500 * time.Millisecond)
@@ -561,7 +558,7 @@ func TestMdnsServerTransport(t *testing.T) {
 	t.Run("says goodbye to records whose announcement left on IPv6 only", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk := newGoodbyeFixture(t)
-		w.setFail(func(*dns.Msg) reach { return reachSome })
+		w.setFail(func(*dns.Msg) Reach { return ReachSome })
 		setRecords(r, "third", gbServiceRecords("third.b.c.d.", recordTTL)...)
 		broadcastKey(r, "third")
 		w.setFail(nil)
@@ -576,7 +573,7 @@ func TestMdnsServerTransport(t *testing.T) {
 	t.Run("tries a goodbye that left on IPv6 only again until it leaves on IPv4", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk := newGoodbyeFixture(t)
-		w.setFail(func(*dns.Msg) reach { return reachSome })
+		w.setFail(func(*dns.Msg) Reach { return ReachSome })
 		withdrawKey(r, "window")
 		if len(goodbyesOf(w.take(), gbWindow)) == 0 {
 			t.Fatal("the goodbye did not leave on IPv6")

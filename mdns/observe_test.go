@@ -70,7 +70,7 @@ func TestResponderObserverReportsAnnouncementsAndQueries(t *testing.T) {
 		t.Fatalf("queries %+v, want one for %s from %s", qs, qname, src)
 	}
 
-	w.setFail(func(*dns.Msg) reach { return reachFailed })
+	w.setFail(func(*dns.Msg) Reach { return ReachFailed })
 	r.ServiceConnected(svc.InstanceName, svc.ServiceType)
 	if err := r.Publish(context.Background(), operationalFixture(port1+1)); err != nil {
 		t.Fatal(err)
@@ -160,7 +160,7 @@ func TestResponderObserverInterfaceChange(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		addrs []string
-		want  string
+		want  InterfaceChange
 	}{
 		{"gained", []string{"10.0.0.2", "2001:db8:1::10", "2001:db8:2::10"}, ChangeGained},
 		{"lost", []string{"10.0.0.2"}, ChangeLost},

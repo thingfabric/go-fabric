@@ -5413,25 +5413,25 @@ The seed-kind cases are `missing` under this entry. Report BH (phase 16,
 By design. Test roots enter through `attestation.Trust`'s own option
 (`BD-Matter-DCL-OptIn`), never through the snapshot a release ships.
 
-### BD-Matter-Switch-LockAsMutexAndOutbox — the switch state lock is a mutex with a deferred apply
+### BD-Matter-Switch-LockAsMutexAndOutbox — a switch input is applied when it is decided
 
-matter.js's `SwitchBaseServer` runs its input reactors synchronously and
-unlocked and applies the decided results (`#applyQueuedResults`) and
-`resetState` under the behavior's transaction lock
-(`behaviors/switch/SwitchServer.ts:88-95`, `:104-105` at `862ad75f`);
-a `state.rawPosition` set while another transaction holds the lock
-waits. `cluster/switch` decides every input under one mutex at the moment
-it occurs and delivers the events and CurrentPosition writes through one
-outbox with no lock held, in input order; the lock is the unexported
-`hold`/`release` seam of the parity tests (SwitchServerTest.ts:98-104
-`holdingSwitchLock`), during which queued results and `ResetState` wait
-while `SetRawPosition` and `SetCurrentPosition` never wait. Delivery is
-synchronous before an input or a timer returns. Report BK (phase 17b,
-2026-10-19).
+matter.js's `SwitchBaseServer` decides an input at once and applies the
+result later: `#applyQueuedResults` and `resetState` take the switch state
+lock, which another transaction may hold
+(`packages/node/src/behaviors/switch/SwitchServer.ts:88-95`, `:104-105`,
+`:192-217` at `effbe2151`). `cluster/switch` decides and applies an input
+under one mutex; its events and position changes leave through one outbox,
+in the order of the inputs, with no lock held.
 
-By design. Observables, microtasks and `MaybePromise` have no Go
-counterpart; the order of what leaves the server is what matter.js's
-tests check, and the 69 cases hold it.
+Two of the 69 cases of `SwitchServerTest.ts` therefore expect something
+else (`TestSwitchServerResetState`): a reset waits for nothing, and it takes
+back no debounced position decided before it, which matter.js drops while
+its write still waits for the lock (`:98-119`, the results cleared). Where
+the test holds the lock to put an input between a decision and its reaction,
+the port puts it into the delivery of the decision's events.
+
+By design: in the Go server no other transaction can hold a switch's state,
+so there is nothing to wait for.
 ### BD-Matter-Identify-TriggerEffectEverywhere — TriggerEffect is accepted on every bridged endpoint
 
 matter.js's `IdentifyServer` withdraws the optional TriggerEffect command

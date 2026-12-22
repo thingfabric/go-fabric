@@ -24,7 +24,8 @@
 //	BdxSession.fromMessage                       Serve
 //	BdxProtocol.ts                               Responder, ServerSession
 //	bdx-session-initiator.ts                     Receive, Send (initiator), Serve (responder)
-//	flow/Flow.ts, flow/InboundFlow.ts            inboundFlow
+//	flow/Flow.ts                                 flow
+//	flow/InboundFlow.ts                          inboundFlow
 //	flow/OutboundFlow.ts                         outboundFlow
 //	flow/DrivingReceivingFlow.ts                 receiver drive, this node receiving
 //	flow/FollowingSendingFlow.ts                 sender drive, this node receiving

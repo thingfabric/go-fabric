@@ -8,7 +8,6 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/miekg/dns"
@@ -43,13 +42,8 @@ type ResponderEvent struct {
 	At        time.Time
 	Kind      ResponderEventKind
 	Interface string
-	// Reach is a send's reach on the interface: "all" (every address
-	// family took it), "some" (some did), "failed" (every family refused
-	// it, or it did not encode) or "none" (the interface has no family the
-	// responder uses) — matter.js's per-interface send result
-	// (packages/general/src/net/dns-sd/MdnsSocket.ts:122-137, :372-441 at
-	// effbe2151).
-	Reach string
+	// Reach is how far a send reached on the interface.
+	Reach Reach
 	// Instances are the instance names of the services announced.
 	Instances []string
 	// Names are a query's question names the responder owns.
@@ -64,13 +58,16 @@ type ResponderEvent struct {
 	// still has an address).
 	// A host-name move is one ChangeGained without an Interface: every
 	// interface is announced again.
-	Change string
+	Change InterfaceChange
 }
 
-// The directions of a [ResponderInterfacesChanged] event.
+// InterfaceChange is the direction of a [ResponderInterfacesChanged] event.
+type InterfaceChange string
+
+// The directions.
 const (
-	ChangeGained = "gained"
-	ChangeLost   = "lost"
+	ChangeGained InterfaceChange = "gained"
+	ChangeLost   InterfaceChange = "lost"
 )
 
 // observeChangeLocked tells the observers ifIndex's change against the
@@ -114,18 +111,7 @@ func ipStrings(ips []net.IP) []string {
 // §1.5, §7.4, §7.5): a responder of its own sees the queries a system
 // responder in front of it would hide.
 func (r *Responder) OnObserve(fn func(ResponderEvent)) (stop func()) {
-	if fn == nil {
-		return func() {}
-	}
-	remove := r.observers.Add(fn)
-	r.observerCount.Add(1)
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			remove()
-			r.observerCount.Add(-1)
-		})
-	}
+	return r.observers.Add(fn)
 }
 
 // maxObservedPending bounds the events one critical section collects
@@ -157,36 +143,22 @@ func (r *Responder) unlock() {
 }
 
 // observing reports whether an observer listens.
-func (r *Responder) observing() bool { return r.observerCount.Load() > 0 }
-
-// String names the reach as a [ResponderEvent] carries it.
-func (a reach) String() string {
-	switch a {
-	case reachAll:
-		return "all"
-	case reachSome:
-		return "some"
-	case reachFailed:
-		return "failed"
-	default:
-		return "none"
-	}
-}
+func (r *Responder) observing() bool { return r.observers.Len() > 0 }
 
 // observePublishLocked reports one publication on l: its goodbyes and
 // its announcement, with the send's reach. Caller holds r.mu.
-func (r *Responder) observePublishLocked(l link, services map[string]bool, all, goodbye, announced bool, rc reach) {
+func (r *Responder) observePublishLocked(l link, services map[string]bool, all, goodbye, announced bool, rc Reach) {
 	var instances []string
-	for _, key := range r.order {
-		if e := r.services[key]; e != nil && (all || services[key]) {
+	for key, e := range r.services.All() {
+		if all || services[key] {
 			instances = append(instances, e.svc.InstanceName)
 		}
 	}
 	if goodbye {
-		r.observeLocked(ResponderEvent{Kind: ResponderGoodbye, Interface: l.name, Reach: rc.String()})
+		r.observeLocked(ResponderEvent{Kind: ResponderGoodbye, Interface: l.name, Reach: rc})
 	}
 	if announced {
-		r.observeLocked(ResponderEvent{Kind: ResponderAnnounced, Interface: l.name, Reach: rc.String(), Instances: instances})
+		r.observeLocked(ResponderEvent{Kind: ResponderAnnounced, Interface: l.name, Reach: rc, Instances: instances})
 	}
 }
 

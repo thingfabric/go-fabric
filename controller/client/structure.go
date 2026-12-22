@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/ordered"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -73,17 +74,15 @@ type structure struct {
 	// N3-finimg-3).
 	bytes int
 
-	// pendingOrder and pending are #pendingChanges, a Map in insertion order.
-	pendingOrder []*Endpoint
-	pending      map[*Endpoint]*pendingChange
+	// pending is #pendingChanges, in the order the changes were scheduled.
+	pending ordered.Map[*Endpoint, *pendingChange]
 
-	// partsOrder and partsListOf are #partsListOf (ClientStructure.ts
+	// partsLists is #partsListOf (ClientStructure.ts
 	// :136-144 at effbe2151): the parts each endpoint's current PartsList
 	// names, the endpoints in the order their first list arrived. Which
 	// endpoint owns a part is derived from them on every apply
 	// ([structure.placeParts]); no claim is stored.
-	partsOrder  []*Endpoint
-	partsListOf map[*Endpoint]*partsList
+	partsLists ordered.Map[*Endpoint, *partsList]
 	// composition is #composition (:157-165), read through
 	// [structure.compositionOf].
 	composition map[*Endpoint]schema.Composition
@@ -132,8 +131,6 @@ func newStructure(mu *sync.RWMutex, log *slog.Logger, p *persister) *structure {
 	s := &structure{
 		mu: mu, log: log, p: p,
 		endpoints:      map[datatype.EndpointNumber]*Endpoint{},
-		pending:        map[*Endpoint]*pendingChange{},
-		partsListOf:    map[*Endpoint]*partsList{},
 		composition:    map[*Endpoint]schema.Composition{},
 		reportedLists:  map[*Endpoint]map[uint32]bool{},
 		keptOffTheNode: map[uint16]bool{},
@@ -209,10 +206,10 @@ func (s *structure) loadCache(stored []StoredEndpoint) error {
 	s.onTheNode = s.findEndpointsOnTheNode()
 	s.checkRootPartsList()
 	s.placeParts()
-	order, changes := s.pendingOrder, s.pending
-	s.pendingOrder, s.pending = nil, map[*Endpoint]*pendingChange{}
-	for _, ep := range order {
-		if ch := changes[ep]; !ch.install || ch.erase || ch.rebuild {
+	changes := s.pending.Clone()
+	s.pending.Clear()
+	for ep, ch := range changes.All() {
+		if !ch.install || ch.erase || ch.rebuild {
 			return fmt.Errorf("%w: unexpected erase or rebuild of endpoint %d during initialization", errCorruptCache, ep.number)
 		}
 		s.install(ep)
@@ -406,7 +403,7 @@ func (s *structure) emitEvent(e *EventData, q *mutateContext) {
 		c = ep.clusters[e.Path.Cluster]
 	}
 	if len(s.delayed) > 0 || ep == nil || !ep.installed || c == nil || c.current == nil ||
-		q.endpointsWithData[e.Path.Endpoint] || s.pending[ep] != nil {
+		q.endpointsWithData[e.Path.Endpoint] || s.pending.Has(ep) {
 		s.delayed = append(s.delayed, *e)
 		return
 	}
@@ -726,19 +723,13 @@ func (s *structure) synchronizePartsList(ep *Endpoint, v spec.Node) {
 		named.order = append(named.order, partNo)
 		s.endpointFor(partNo)
 	}
-	if _, ok := s.partsListOf[ep]; !ok {
-		s.partsOrder = append(s.partsOrder, ep)
-	}
-	s.partsListOf[ep] = named
+	s.partsLists.Set(ep, named)
 }
 
-// forgetPartsList drops ep's PartsList.
-func (s *structure) forgetPartsList(ep *Endpoint) {
-	if _, ok := s.partsListOf[ep]; !ok {
-		return
-	}
-	delete(s.partsListOf, ep)
-	s.partsOrder = slices.DeleteFunc(s.partsOrder, func(x *Endpoint) bool { return x == ep })
+// partsListOf is ep's current PartsList, nil while it has reported none.
+func (s *structure) partsListOf(ep *Endpoint) *partsList {
+	named, _ := s.partsLists.Get(ep)
+	return named
 }
 
 // visitBelow calls f for every installed endpoint below ep, each once:
@@ -839,7 +830,7 @@ func (s *structure) eraseOnce(ep *Endpoint, seen map[*Endpoint]bool) {
 			s.detachCache(c)
 		}
 	}
-	s.forgetPartsList(ep)
+	s.partsLists.Delete(ep)
 	delete(s.composition, ep)
 	delete(s.reportedLists, ep)
 	delete(s.keptOffTheNode, uint16(ep.number))
@@ -929,11 +920,12 @@ func (s *structure) applyPendingChanges() {
 		s.eraseEndpointsOffTheNode(previous, current)
 	}
 	s.placeParts()
-	for len(s.pendingOrder) > 0 {
-		ep := s.pendingOrder[0]
-		s.pendingOrder = s.pendingOrder[1:]
-		ch := s.pending[ep]
-		delete(s.pending, ep)
+	for {
+		ep, ch, ok := s.pending.First()
+		if !ok {
+			return
+		}
+		s.pending.Delete(ep)
 		if ch.erase {
 			s.erase(ep)
 			continue
@@ -963,8 +955,8 @@ func (s *structure) applyPendingChanges() {
 func (s *structure) placeParts() {
 	var parts []*Endpoint
 	claimantsOf := map[*Endpoint][]*Endpoint{}
-	for _, claimant := range s.partsOrder {
-		for _, partNo := range s.partsListOf[claimant].order {
+	for claimant, named := range s.partsLists.All() {
+		for _, partNo := range named.order {
 			part := s.endpoints[partNo]
 			if part == nil || part == claimant {
 				continue
@@ -1035,10 +1027,10 @@ func (s *structure) findEndpointsOnTheNode() map[datatype.EndpointNumber]bool {
 		no := pending[len(pending)-1]
 		pending = pending[:len(pending)-1]
 		ep := s.endpoints[no]
-		if ep == nil || s.partsListOf[ep] == nil {
+		if ep == nil || !s.partsLists.Has(ep) {
 			continue
 		}
-		for _, part := range s.partsListOf[ep].order {
+		for _, part := range s.partsListOf(ep).order {
 			if found[part] || !s.hasReportedDescriptorList(part) {
 				continue
 			}
@@ -1063,7 +1055,7 @@ func (s *structure) rootPartsList() *partsList {
 	if root == nil {
 		return nil
 	}
-	return s.partsListOf[root]
+	return s.partsListOf(root)
 }
 
 // eraseEndpointsOffTheNode schedules the erase of every placed endpoint
@@ -1178,7 +1170,7 @@ func (s *structure) ownerFor(claimants []*Endpoint) (owner *Endpoint, contenders
 		return owner, contenders
 	}
 	for _, c := range fullFamily {
-		if c != owner && !s.partsListOf[c].has[owner.number] {
+		if c != owner && !s.partsListOf(c).has[owner.number] {
 			contenders = append(contenders, c)
 		}
 	}
@@ -1193,7 +1185,7 @@ func (s *structure) ownerFor(claimants []*Endpoint) (owner *Endpoint, contenders
 // (#closestClaimant).
 func (s *structure) closestClaimant(candidates, claimants []*Endpoint) *Endpoint {
 	rank := func(c *Endpoint) [3]int {
-		parts := s.partsListOf[c]
+		parts := s.partsListOf(c)
 		named := 0
 		for _, other := range claimants {
 			if other != c && parts.has[other.number] {
@@ -1216,7 +1208,7 @@ func (s *structure) closestClaimant(candidates, claimants []*Endpoint) *Endpoint
 // waited for. Mirrors matter.js ClientStructure.ts:1668-1680 at effbe2151
 // (#partsAccountedFor).
 func (s *structure) partsAccountedFor(ep *Endpoint) bool {
-	for _, partNo := range s.partsListOf[ep].order {
+	for _, partNo := range s.partsListOf(ep).order {
 		if !s.isNumberOnTheNode(partNo) {
 			continue
 		}
@@ -1224,7 +1216,7 @@ func (s *structure) partsAccountedFor(ep *Endpoint) bool {
 		if part == nil {
 			return false
 		}
-		if _, ok := s.partsListOf[part]; !ok {
+		if !s.partsLists.Has(part) {
 			return false
 		}
 	}
@@ -1258,11 +1250,10 @@ func (s *structure) checkRootDeviceTypes(entries []descriptor.DeviceTypeStruct) 
 
 // schedule queues a structural change (:1745-1752 at effbe2151).
 func (s *structure) schedule(ep *Endpoint, kind string) {
-	ch := s.pending[ep]
-	if ch == nil {
+	ch, ok := s.pending.Get(ep)
+	if !ok {
 		ch = &pendingChange{}
-		s.pending[ep] = ch
-		s.pendingOrder = append(s.pendingOrder, ep)
+		s.pending.Set(ep, ch)
 	}
 	switch kind {
 	case "erase":

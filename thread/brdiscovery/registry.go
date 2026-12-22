@@ -32,6 +32,8 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/ordered"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -132,13 +134,11 @@ type Registry struct {
 	stop func()
 
 	mu        sync.Mutex
-	entries   map[string]*record // by ExtAddress
-	order     []string           // ExtAddress in insertion order
+	entries   ordered.Map[string, *record] // by ExtAddress, as first seen
 	instances map[string]*instance
 	evicted   map[string]uint64 // instance qnames (lower) ignored until gone → when tombstoned (seq)
 	seq       uint64            // orders instances and tombstones
-	observers map[int]func(Event)
-	nextObs   int
+	observers observe.Listeners[Event]
 	pending   []Event
 	emitting  bool
 	closed    bool
@@ -178,8 +178,8 @@ func New(names *discovery.Names, cfg Config) *Registry {
 func newRegistry(w watcher, cfg Config) *Registry {
 	r := &Registry{
 		clk: clock.Or(cfg.Clock), log: cfg.Logger,
-		entries: map[string]*record{}, instances: map[string]*instance{},
-		evicted: map[string]uint64{}, observers: map[int]func(Event){},
+		instances: map[string]*instance{},
+		evicted:   map[string]uint64{},
 	}
 	if r.log == nil {
 		r.log = slog.Default()
@@ -202,9 +202,8 @@ func (r *Registry) Close() {
 		return
 	}
 	r.closed = true
-	r.entries, r.order = map[string]*record{}, nil
+	r.entries.Clear()
 	clear(r.instances)
-	clear(r.observers)
 	r.pending = nil
 	r.mu.Unlock()
 	r.stop()
@@ -219,9 +218,9 @@ func (r *Registry) List() []Entry {
 	}
 	r.mu.Lock()
 	r.pruneLocked()
-	out := make([]Entry, 0, len(r.order))
-	for _, xa := range r.order {
-		out = append(out, r.entries[xa].Entry)
+	out := make([]Entry, 0, r.entries.Len())
+	for rec := range r.entries.Values() {
+		out = append(out, rec.Entry)
 	}
 	r.mu.Unlock()
 	r.deliver()
@@ -237,7 +236,7 @@ func (r *Registry) Get(extAddress string) (Entry, bool) {
 	}
 	r.mu.Lock()
 	r.pruneLocked()
-	rec, ok := r.entries[strings.ToUpper(extAddress)]
+	rec, ok := r.entries.Get(strings.ToUpper(extAddress))
 	var e Entry
 	if ok {
 		e = rec.Entry
@@ -250,31 +249,29 @@ func (r *Registry) Get(extAddress string) (Entry, bool) {
 // OnChange calls fn with every event until the returned function is
 // called. fn runs one call at a time, on the goroutine that caused the
 // event — the DNS-SD cache's loop for an instance, a caller of List or Get
-// for a prune; it may call List and Get, and must not block. The cache's
-// loop is not re-entrant (client/discovery/loop.go:75), so fn must not
-// call [Registry.Close], controller.Controller.Close or anything else
-// that reaches the DNS-SD cache ([discovery.Names]): that deadlocks the
-// cache. On a nil *Registry (the controller's when its registry is
+// for a prune; it may call List and Get, and must not block. A panic in it
+// is logged and keeps the event from no one else. The cache's loop is not
+// re-entrant (client/discovery/loop.go:75), so fn must not call [Registry.Close],
+// controller.Controller.Close or anything else that reaches the DNS-SD cache
+// ([discovery.Names]): that deadlocks the cache. On a nil *Registry (the controller's when its registry is
 // disabled) fn is never called and unsubscribe is a no-op.
 func (r *Registry) OnChange(fn func(Event)) (unsubscribe func()) {
-	if r == nil {
+	if r == nil || fn == nil {
 		return func() {}
 	}
+	return r.observers.Add(func(e Event) {
+		// Close may have run while an earlier observer was called: nobody
+		// is told after it.
+		if !r.isClosed() {
+			fn(e)
+		}
+	})
+}
+
+func (r *Registry) isClosed() bool {
 	r.mu.Lock()
-	id := r.nextObs
-	r.nextObs++
-	if !r.closed {
-		r.observers[id] = fn
-	}
-	r.mu.Unlock()
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			r.mu.Lock()
-			delete(r.observers, id)
-			r.mu.Unlock()
-		})
-	}
+	defer r.mu.Unlock()
+	return r.closed
 }
 
 // emitLocked queues an event for delivery. An update of an entry whose
@@ -284,7 +281,7 @@ func (r *Registry) OnChange(fn func(Event)) (unsubscribe func()) {
 // an update, so without it the queue grows with the observations rather
 // than with the entries (review II, R2-P6-bound-2027).
 func (r *Registry) emitLocked(kind EventKind, rec *record) {
-	if len(r.observers) == 0 {
+	if r.observers.Len() == 0 {
 		return
 	}
 	if kind == EventUpdated {
@@ -303,8 +300,7 @@ func (r *Registry) emitLocked(kind EventKind, rec *record) {
 }
 
 // deliver hands the queued events to the observers, one at a time; a
-// delivery already running (an observer's own List) takes the rest. It
-// checks for Close before each observer call.
+// delivery already running (an observer's own List) takes the rest.
 func (r *Registry) deliver() {
 	r.mu.Lock()
 	if r.emitting {
@@ -315,27 +311,8 @@ func (r *Registry) deliver() {
 	for len(r.pending) > 0 {
 		ev := r.pending[0]
 		r.pending = r.pending[1:]
-		ids := make([]int, 0, len(r.observers))
-		for id := range r.observers {
-			ids = append(ids, id)
-		}
-		slices.Sort(ids)
-		fns := make([]func(Event), 0, len(ids))
-		for _, id := range ids {
-			fns = append(fns, r.observers[id])
-		}
 		r.mu.Unlock()
-		for _, fn := range fns {
-			// Close may have run while an earlier observer was called:
-			// nobody is told after it.
-			r.mu.Lock()
-			closed := r.closed
-			r.mu.Unlock()
-			if closed {
-				break
-			}
-			fn(ev)
-		}
+		r.observers.Emit(r.log, "matter.thread.brdiscovery.observer_panic", "border_router", ev)
 		r.mu.Lock()
 	}
 	r.emitting = false
@@ -348,8 +325,7 @@ func (r *Registry) deliver() {
 // (#pruneExpired) at effbe2151.
 func (r *Registry) pruneLocked() {
 	cutoff := r.clk.Now().Add(-StaleRetention)
-	for _, xa := range slices.Clone(r.order) {
-		rec := r.entries[xa]
+	for xa, rec := range r.entries.All() {
 		if len(rec.sources) == 0 && rec.LastSeen.Before(cutoff) {
 			r.removeLocked(xa)
 		}
@@ -358,10 +334,9 @@ func (r *Registry) pruneLocked() {
 
 // removeLocked deletes an entry and tells the observers.
 func (r *Registry) removeLocked(xa string) {
-	rec := r.entries[xa]
-	delete(r.entries, xa)
-	r.order = slices.DeleteFunc(r.order, func(k string) bool { return k == xa })
-	r.emitLocked(EventRemoved, rec)
+	if rec, ok := r.entries.Delete(xa); ok {
+		r.emitLocked(EventRemoved, rec)
+	}
 }
 
 // observe is the cache's report of one instance.
@@ -415,7 +390,7 @@ func (r *Registry) goneLocked(key, source string) {
 		return
 	}
 	delete(r.instances, key)
-	if rec, ok := r.entries[inst.xa]; ok && inst.xa != "" {
+	if rec, ok := r.entries.Get(inst.xa); ok && inst.xa != "" {
 		rec.sources = slices.DeleteFunc(rec.sources, func(s string) bool { return s == source })
 	}
 }
@@ -436,7 +411,7 @@ func (r *Registry) upsertLocked(st discovery.NameState, inst *instance) {
 		r.log.Debug("brdiscovery: instance without a valid xa skipped", "qname", st.QName, "source", inst.source)
 		return
 	}
-	rec, existing := r.entries[xa]
+	rec, existing := r.entries.Get(xa)
 	if !existing {
 		rec = &record{Entry: Entry{ExtAddress: xa}}
 	}
@@ -469,11 +444,10 @@ func (r *Registry) upsertLocked(st discovery.NameState, inst *instance) {
 	if existing {
 		r.emitLocked(EventUpdated, rec)
 	} else {
-		if len(r.entries) >= maxEntries {
+		if r.entries.Len() >= maxEntries {
 			r.evictOldestLocked()
 		}
-		r.entries[xa] = rec
-		r.order = append(r.order, xa)
+		r.entries.Set(xa, rec)
 		r.emitLocked(EventAdded, rec)
 	}
 	// An instance whose xa changed is repointed without its source leaving
@@ -491,8 +465,7 @@ func (r *Registry) upsertLocked(st discovery.NameState, inst *instance) {
 func (r *Registry) evictOldestLocked() bool {
 	var stale, live string
 	var staleSeen, liveSeen time.Time
-	for _, xa := range r.order {
-		rec := r.entries[xa]
+	for xa, rec := range r.entries.All() {
 		if len(rec.sources) == 0 {
 			if stale == "" || rec.LastSeen.Before(staleSeen) {
 				stale, staleSeen = xa, rec.LastSeen

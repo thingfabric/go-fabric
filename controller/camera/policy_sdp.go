@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
+
+	"thingfabric.dev/go-fabric/internal/ordered"
 )
 
 // ceiling is an upper bound an offer may state: a JavaScript number in
@@ -415,21 +417,17 @@ func parseSdpVideoConstraints(sdp string) sdpVideoConstraints {
 			continue
 		}
 		sections.receiving = true
-		codecsByPayload := map[string]string{}
-		var order []string
+		var codecsByPayload ordered.Map[string, string]
 		for _, entry := range media.rtp {
-			if _, seen := codecsByPayload[entry.payload]; !seen {
-				order = append(order, entry.payload)
-			}
-			codecsByPayload[entry.payload] = strings.ToUpper(entry.codec)
+			codecsByPayload.Set(entry.payload, strings.ToUpper(entry.codec))
 		}
-		for _, payload := range order {
-			if codec := codecsByPayload[payload]; !slices.Contains(sections.codecs, codec) {
+		for codec := range codecsByPayload.Values() {
+			if !slices.Contains(sections.codecs, codec) {
 				sections.codecs = append(sections.codecs, codec)
 			}
 		}
 		if media.mediaType == "video" {
-			out.readVideoFmtp(media.fmtp, codecsByPayload)
+			out.readVideoFmtp(media.fmtp, &codecsByPayload)
 		}
 	}
 	out.video = video.disposition()
@@ -440,9 +438,9 @@ func parseSdpVideoConstraints(sdp string) sdpVideoConstraints {
 // readVideoFmtp folds the a=fmtp records of one receiving video section
 // into the per-codec limits. Mirrors matterjs-server
 // packages/ws-controller/src/camera/sdpConstraints.ts:299-348 at 0bd06f2.
-func (out *sdpVideoConstraints) readVideoFmtp(records []sdpFmtp, codecsByPayload map[string]string) {
+func (out *sdpVideoConstraints) readVideoFmtp(records []sdpFmtp, codecsByPayload *ordered.Map[string, string]) {
 	for _, entry := range records {
-		codec, ok := codecsByPayload[entry.payload]
+		codec, ok := codecsByPayload.Get(entry.payload)
 		// No a=rtpmap for this payload type; every selectable codec is
 		// dynamically mapped.
 		if !ok {

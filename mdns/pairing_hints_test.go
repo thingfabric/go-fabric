@@ -47,7 +47,7 @@ func TestPairingHintsZeroSendsDefault(t *testing.T) {
 	t.Parallel()
 	cfg := commissionableCfg()
 	cfg.Hints = 0
-	if got := txtValue(mdns.BuildCommissionableService(cfg), "PH"); got != strconv.FormatUint(uint64(mdns.PairingHintsDefault), 10) || mdns.PairingHintsDefault != mdns.PairingHints(mdns.PairingHintDefault) {
+	if got := txtValue(mdns.BuildCommissionableService(cfg), "PH"); got != strconv.FormatUint(uint64(mdns.PairingHintsDefault), 10) {
 		t.Errorf("no hint: PH=%q, want the default %d", got, uint32(mdns.PairingHintsDefault))
 	}
 }

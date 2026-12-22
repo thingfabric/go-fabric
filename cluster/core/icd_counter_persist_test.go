@@ -59,9 +59,7 @@ func TestICDCheckInCounterCoveredByTheStore(t *testing.T) {
 		// The counter runs past what a restart's bump covers while the
 		// store refuses it.
 		st.refuse.Store(true)
-		if _, err := s.Counter().Advance(icd.BootBump + 1); err != nil {
-			t.Fatal(err)
-		}
+		s.Counter().Advance(icd.BootBump + 1)
 		s.EnterIdleMode()
 		s.RequestActiveMode()
 		icdWaitFor(t, "the pass to finish", func() bool { return !work.Busy() })
