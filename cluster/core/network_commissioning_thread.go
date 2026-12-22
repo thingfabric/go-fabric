@@ -799,16 +799,21 @@ func (n *ThreadNetworkCommissioning) OnFailSafeExpired(ctx context.Context) {
 		n.lastNetworkID, n.lastConnectErr, n.lastStatus = nil, nil, nil
 	}
 	staging := slices.Clone(n.staging)
+	expiry := n.expiries
 	n.mu.Unlock()
 	if backup != nil {
 		_ = n.br.SetActiveDataset(ctx, backup) // attempted once, see the doc
 	}
 	enabled, connected := n.probe(ctx, staging)
 	n.mu.Lock()
-	if enabled != n.enabled {
-		moved = append(moved, netcommAttrInterfaceEnabled)
+	// A later expiry, or a command of the next fail-safe, knows the link
+	// better than this probe (as reattachReverted).
+	if n.expiries == expiry && n.backup == nil {
+		if enabled != n.enabled {
+			moved = append(moved, netcommAttrInterfaceEnabled)
+		}
+		n.enabled, n.connected = enabled, connected
 	}
-	n.enabled, n.connected = enabled, connected
 	n.dataVersion.Bump()
 	n.mu.Unlock()
 	n.changes.Notify(ctx, moved...)
