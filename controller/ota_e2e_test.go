@@ -41,6 +41,10 @@ type otaRig struct {
 	c      *controller.Controller
 	n      *client.Node
 	images *softwareupdate.Images
+	// version, when not 0, is the SoftwareVersion the device starts with;
+	// prepare, when set, runs with its node before each start.
+	version atomic.Uint32
+	prepare atomic.Pointer[func(*node.Node)]
 
 	mu       sync.Mutex
 	statuses []mattercore.OTAUpdateStatus
@@ -95,6 +99,14 @@ func newOTARigHarness(t *testing.T, edit func(*controller.OTAConfig), devOTA *no
 	}
 	r.dev = r.site.AddDevice(fabrictest.Topology{Configure: func(cfg *node.Config) {
 		cfg.OTA = devOTA
+		if v := r.version.Load(); v != 0 {
+			// The string follows the number (BasicInformationServer.ts:71).
+			cfg.BasicInformation.SoftwareVersion, cfg.BasicInformation.SoftwareVersionString = v, ""
+		}
+	}, Prepare: func(n *node.Node) {
+		if fn := r.prepare.Load(); fn != nil {
+			(*fn)(n)
+		}
 	}})
 	dev.Store(r.dev)
 	ota := &controller.OTAConfig{Images: r.images, AllowTestImages: true}
@@ -204,6 +216,11 @@ func (r *otaRig) peer(t *testing.T) exchange.PeerAddress {
 // ota-utils.ts:183-206).
 func (r *otaRig) storeImage(t *testing.T, version uint32) {
 	t.Helper()
+	r.storeImageAs(t, version, softwareupdate.ModeTest)
+}
+
+func (r *otaRig) storeImageAs(t *testing.T, version uint32, mode softwareupdate.Mode) {
+	t.Helper()
 	image, err := otaimage.Create(otaimage.CreateOptions{
 		VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: version, SoftwareVersionString: "v2.0.0",
 		Payload: bytes.Repeat([]byte{0x5A, 0xA5}, 25*1024),
@@ -211,7 +228,7 @@ func (r *otaRig) storeImage(t *testing.T, version uint32) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.images.Store(context.Background(), image, softwareupdate.ModeTest, nil); err != nil {
+	if _, err := r.images.Store(context.Background(), image, mode, nil); err != nil {
 		t.Fatal(err)
 	}
 }
