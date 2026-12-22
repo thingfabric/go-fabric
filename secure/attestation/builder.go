@@ -37,9 +37,8 @@ var (
 // certificate: a CommonName plus the matter-oid-vid attribute and
 // optionally matter-oid-pid for DAC subjects.
 //
-// crypto/x509 only consults `ExtraNames` (not `Names`) when emitting
-// a fresh DN — `Names` is the parsed surface. ExtraNames is therefore
-// the single source of truth for the encoded order: CN, VID, [PID].
+// The attributes are in ExtraNames, in the order of the encoding: CN, VID,
+// [PID]. crypto/x509 encodes only those; `Names` is what a parse fills.
 func matterAttCertName(cn string, vid datatype.VendorID, pid uint16, includePID bool) pkix.Name {
 	extra := []pkix.AttributeTypeAndValue{
 		{Type: oidCommonName, Value: cn},
@@ -66,7 +65,7 @@ var oidCommonName = attestids.OIDCommonName
 // The exact bytes are fixed by chip's certificate generator, which
 // hashes the P256PublicKey's raw uncompressed point
 // (connectedhomeip/src/credentials/GenerateChipX509Cert.cpp:103
-// EncodeSubjectKeyIdentifierExtension, and :75 for the matching AKI).
+// EncodeSubjectKeyIdentifierExtension, and GenerateChipX509Cert.cpp:75 for the matching AKI).
 // Both suppressions below keep this an exact reproduction of that
 // input.
 func computeSKID(pub *ecdsa.PublicKey) []byte {

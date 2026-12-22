@@ -459,6 +459,7 @@ func (c *Commissioner) runPASE(ctx context.Context, opts *Options) (*exchange.Se
 	var err error
 	if opts.Channel != nil {
 		if session, err = c.establishOverChannel(ctx, opts.Channel, opts.Timeout, opts.Passcode, c.logFor(*opts)); err != nil {
+			err = channelFailure(ctx, opts.Channel, err)
 			_ = opts.Channel.Close(ctx)
 		}
 	} else {
@@ -558,9 +559,10 @@ func (c *Commissioner) closePASE(ctx context.Context, s *exchange.Session, ch Ch
 //     ClosedCause when the channel goes (Ble.ts:17-22), until it closes
 //     (ControllerCommissioner.ts:528-563), so its exchanges end at once.
 //
-// matter.js's other half — a BLE close as an address-local failure among
-// a device's candidates (CommissioningConnection.ts) — has no counterpart:
-// a Channel is the attempt's only address here.
+// In matter.js a BLE address is one of the device's candidates, and its close
+// lets the next one start (CommissioningConnection.ts:180-186). A Channel is the
+// attempt's only address; what is left of that is the class of the error
+// (channelFailure).
 func (c *Commissioner) establishOverChannel(ctx context.Context, ch Channel, timeout time.Duration, passcode uint32, log *slog.Logger) (*exchange.Session, error) {
 	log.InfoContext(ctx, "matter.controller.commissioning.establish_pase", slog.String("peer", ch.Route().String()), slog.String("channel", "ble"))
 	pctx, cancel := clock.WithTimeout(ctx, c.cfg.Clock, timeout)
@@ -611,6 +613,34 @@ func (c *Commissioner) establishOverChannel(ctx context.Context, ch Channel, tim
 		}
 	}()
 	return s, nil
+}
+
+// channelFailure is what a commission reports when PASE over ch, its only
+// address, failed with err: a [PeerCommunicationError], as for a device none of
+// whose UDP addresses answered. That goes for a lost link, a device that did
+// not answer and the budget at its end. The caller's cancel and what the
+// device's PASE messages say, a wrong passcode above all, stay as they are.
+// ctx is the caller's. Mirrors matter.js
+// packages/protocol/src/peer/CommissioningConnection.ts:165-194 at effbe2151,
+// packages/protocol/src/peer/CommissioningConnection.ts:227-244 at effbe2151
+// and packages/protocol/src/peer/ControllerCommissioner.ts:419-427 at
+// effbe2151, where a BLE address is a candidate like any other.
+func channelFailure(ctx context.Context, ch Channel, err error) error {
+	switch {
+	case errors.Is(err, handshake.ErrPasscodeMismatch), errors.Is(err, handshake.ErrUnexpectedData), ctx.Err() != nil:
+		return err
+	case isRetryable(err), errors.Is(err, context.DeadlineExceeded):
+	default:
+		select {
+		case <-ch.Closed():
+		default:
+			return err
+		}
+	}
+	return &PeerCommunicationError{
+		Message: "Could not connect to device",
+		Cause:   &PairRetransmissionLimitReachedError{Message: "PASE over the device's commissioning channel failed", Cause: err},
+	}
 }
 
 // logFor is the logger of one commissioning: opts.Logger, else the
