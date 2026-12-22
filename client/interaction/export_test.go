@@ -173,8 +173,8 @@ func (b *reportEndBlocker) Now() time.Time {
 // anyReadingLocked reports whether a subscription of r is reading; r.mu
 // is held.
 func (r *Subscriptions) anyReadingLocked() bool {
-	for _, forPeer := range r.peers {
-		for _, s := range forPeer {
+	for forPeer := range r.peers.Values() {
+		for s := range forPeer.Values() {
 			s.mu.Lock()
 			reading := s.isReading
 			s.mu.Unlock()
