@@ -78,11 +78,10 @@ var cannotFailLeft = map[string]string{}
 // that excuses no Test G1 counts fails, as a stale row of the other lists
 // does.
 var cannotFailAllowed = map[string]string{
-	"cluster/core/binding_test.go:TestBinding_ConcurrentReadWrite":                                                "race-only",
-	"cluster/core/network_commissioning_test.go:TestNetcomm_Concurrent_Race":                                      "race-only",
-	"controller/client/cache_internal_test.go:TestMemoryStoreConcurrent":                                          "race-only",
-	"endpoint/dispatcher_acl_test.go:TestTopologyDispatcher_ImplementsACLChecker":                                 "compile-time interface assertion",
-	"cluster/measurement/measurement_test.go:TestTemperatureServerDataVersion_ImplementsMatterClusterDataVersion": "compile-time interface assertion",
+	"cluster/core/binding_test.go:TestBinding_ConcurrentReadWrite":                "race-only",
+	"cluster/core/network_commissioning_test.go:TestNetcomm_Concurrent_Race":      "race-only",
+	"controller/client/cache_internal_test.go:TestMemoryStoreConcurrent":          "race-only",
+	"endpoint/dispatcher_acl_test.go:TestTopologyDispatcher_ImplementsACLChecker": "compile-time interface assertion",
 }
 
 // skipInRangeLeft are the G2a sites left, as "<file>:<func>" with the

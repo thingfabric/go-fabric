@@ -215,47 +215,6 @@ func TestTemperatureServerReportable(t *testing.T) {
 	t.Errorf("description Reportable = %v, want to contain 0x0000", attrs)
 }
 
-// --- TemperatureServer DataVersion ---
-
-// TestTemperatureServerDataVersion_NonZeroInitial verifies that a freshly-
-// constructed TemperatureServer carries a non-zero DataVersion. Apple Home
-// treats a constant DataVersion=1 across every cluster as an "uninitialised"
-// signal and refuses to cache those clusters to disk.
-func TestTemperatureServerDataVersion_NonZeroInitial(t *testing.T) {
-	t.Parallel()
-	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 21.0, obs: true}}))
-	if v := s.MatterDataVersion(); v == 0 {
-		t.Errorf("TemperatureServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
-	}
-}
-
-// TestTemperatureServerDataVersion_DistinctAcrossInstances verifies that two
-// freshly-constructed TemperatureServers carry different initial DataVersions
-// — matching the per-cluster random-init that matter.js applies so Apple
-// Home's MTRDevice cache stores each cluster separately.
-func TestTemperatureServerDataVersion_DistinctAcrossInstances(t *testing.T) {
-	t.Parallel()
-	seen := make(map[uint32]struct{}, 50)
-	for i := range 50 {
-		s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: float64(i), obs: true}}))
-		seen[uint32(s.MatterDataVersion())] = struct{}{}
-	}
-	if len(seen) < 45 {
-		t.Errorf("only %d distinct DataVersions in 50 fresh TemperatureServers — random init regressed?", len(seen))
-	}
-}
-
-// TestTemperatureServerDataVersion_ImplementsMatterClusterDataVersion verifies
-// at compile time that TemperatureServer satisfies the
-// contract.ClusterDataVersion capability the IM dispatcher uses.
-func TestTemperatureServerDataVersion_ImplementsMatterClusterDataVersion(t *testing.T) {
-	t.Parallel()
-	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 0, obs: true}}))
-	// The following line fails to compile if TemperatureServer does not implement
-	// the interface — the test verifies the structural contract.
-	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
-}
-
 // --- HumidityServer ---
 
 // TestHumidityServerHappyPath verifies ClusterID, MeasuredValue, and ClusterRevision for a normal reading.
@@ -1803,41 +1762,6 @@ func TestPowerSourceServerFeatureMapHasBATWithoutREPLC(t *testing.T) {
 	}
 }
 
-// --- DataVersion tests for all 9 remaining servers ---
-//
-// Each test verifies that a freshly-constructed server carries a non-zero
-// DataVersion and that MatterDataVersion() satisfies the
-// contract.ClusterDataVersion interface. The random-init rationale
-// is documented in contract.DataVersionTracker; TemperatureServer carries
-// the extended commentary; these are the one-line analogs.
-
-func TestHumidityServer_DataVersion_StartsNonZero(t *testing.T) {
-	t.Parallel()
-	s := mustServer(measurement.NewHumidity(measurement.HumidityConfig{Source: fakeFloat{val: 50.0, obs: true}}))
-	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
-	if v := s.MatterDataVersion(); v == 0 {
-		t.Errorf("HumidityServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
-	}
-}
-
-func TestIlluminanceServer_DataVersion_StartsNonZero(t *testing.T) {
-	t.Parallel()
-	s := mustServer(measurement.NewIlluminance(measurement.IlluminanceConfig{Source: fakeFloat{val: 100.0, obs: true}}))
-	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
-	if v := s.MatterDataVersion(); v == 0 {
-		t.Errorf("IlluminanceServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
-	}
-}
-
-func TestPressureServer_DataVersion_StartsNonZero(t *testing.T) {
-	t.Parallel()
-	s := mustServer(measurement.NewPressure(measurement.PressureConfig{Source: fakeFloat{val: 1013.25, obs: true}}))
-	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
-	if v := s.MatterDataVersion(); v == 0 {
-		t.Errorf("PressureServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
-	}
-}
-
 func TestBooleanStateServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.SourcedBooleanState(fakeBool{val: false, obs: true}))
@@ -1853,60 +1777,6 @@ func TestOccupancySensingServer_DataVersion_StartsNonZero(t *testing.T) {
 	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("OccupancySensing MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
-	}
-}
-
-func TestCO2ConcentrationServer_DataVersion_StartsNonZero(t *testing.T) {
-	t.Parallel()
-	s := mustServer(measurement.NewCO2Concentration(measurement.ConcentrationConfig{Source: fakeFloat{val: 400.0, obs: true}}))
-	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
-	if v := s.MatterDataVersion(); v == 0 {
-		t.Errorf("CO2ConcentrationServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
-	}
-}
-
-func TestPM25ConcentrationServer_DataVersion_StartsNonZero(t *testing.T) {
-	t.Parallel()
-	s := mustServer(measurement.NewPM25Concentration(measurement.ConcentrationConfig{Source: fakeFloat{val: 12.0, obs: true}}))
-	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
-	if v := s.MatterDataVersion(); v == 0 {
-		t.Errorf("PM25ConcentrationServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
-	}
-}
-
-func TestPM10ConcentrationServer_DataVersion_StartsNonZero(t *testing.T) {
-	t.Parallel()
-	s := mustServer(measurement.NewPM10Concentration(measurement.ConcentrationConfig{Source: fakeFloat{val: 20.0, obs: true}}))
-	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
-	if v := s.MatterDataVersion(); v == 0 {
-		t.Errorf("PM10ConcentrationServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
-	}
-}
-
-func TestPowerSourceServer_DataVersion_StartsNonZero(t *testing.T) {
-	t.Parallel()
-	s := mustServer(measurement.NewPowerSource(measurement.PowerSourceConfig{Supply: measurement.BatteryChargeLevel{Source: fakeBool{val: false, obs: true}}}))
-	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
-	if v := s.MatterDataVersion(); v == 0 {
-		t.Errorf("PowerSourceServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
-	}
-}
-
-func TestElectricalPowerServer_DataVersion_StartsNonZero(t *testing.T) {
-	t.Parallel()
-	s := mustServer(measurement.NewElectricalPower(measurement.ElectricalPowerConfig{Source: fakeFloat{val: 1500.0, obs: true}}))
-	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
-	if v := s.MatterDataVersion(); v == 0 {
-		t.Errorf("ElectricalPowerServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
-	}
-}
-
-func TestElectricalEnergyServer_DataVersion_StartsNonZero(t *testing.T) {
-	t.Parallel()
-	s := mustServer(measurement.NewElectricalEnergy(measurement.ElectricalEnergyConfig{Source: fakeFloat{val: 123.4, obs: true}}))
-	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
-	if v := s.MatterDataVersion(); v == 0 {
-		t.Errorf("ElectricalEnergyServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
 }
 

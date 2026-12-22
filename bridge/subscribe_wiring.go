@@ -282,61 +282,76 @@ func runUnsubscribers(unsubs []func()) {
 	}
 }
 
-// wireRootNotifiers subscribes every root cluster server that
-// implements [contract.ChangeNotifier] — today the Groupcast server, whose
-// Membership and counts move with the group state — to its own reportable
-// attributes on endpoint 0: a fire advances the cluster's DataVersion
-// through [endpointpkg.Endpoint.BumpDataVersionOf] — the endpoint-held one
-// of a server that keeps none of its own; a server with a tracker of its
-// own advances that itself, so nothing is advanced twice — and then marks
-// the attributes dirty so subscribers get a report. A fire while a command
+// wireRootNotifiers subscribes every cluster server of the root and the
+// Aggregator that implements [contract.ChangeNotifier] to its own
+// reportable attributes.
+//
+// A server without a DataVersion of its own — a host's measurement server
+// (cluster/measurement) on a battery node's root — is wired as a bridged
+// endpoint's is ([Bridge.wireMeasurementNotifier]): the attributes that
+// moved are reported, under the endpoint-held version the change advanced.
+//
+// A server that keeps its version ([contract.ClusterDataVersion]) —
+// the Groupcast server, whose Membership and counts move with the group
+// state — advances it itself, so nothing is advanced twice
+// ([endpointpkg.Endpoint.BumpDataVersionOf]); its reportable attributes are
+// marked dirty, and so is it with none to mark. A fire while a command
 // runs against the cluster does neither: the command advances the version
 // once when it ends (invokeCommitTable); a fire while a controller's write
-// is applied to the root is held and settled when the write ends
+// is applied to the endpoint is held and settled when the write ends
 // (writeHoldTable). Mirrors the reactive state
 // matter.js keeps for root behaviors. The caller holds no bridge lock.
 func (b *Bridge) wireRootNotifiers(set *listenerSet, mgr *subscription.Manager, topology *endpointpkg.Topology) {
-	root := topology.FindByID(0)
-	if root == nil {
-		return
-	}
-	for _, srv := range endpointpkg.ClusterServers(root) {
-		notifier, ok := srv.(contract.ChangeNotifier)
-		if !ok {
+	for _, ep := range topology.Endpoints {
+		if ep == nil || !ep.IsRoot() && !ep.IsAggregator() {
 			continue
 		}
-		paths := make([]im.ConcreteAttributePath, 0, len(srv.MatterDescribe().Reportable))
-		for _, attr := range srv.MatterDescribe().Reportable {
-			paths = append(paths, im.ConcreteAttributePath{
-				Endpoint: root.ID, Cluster: srv.MatterDescribe().ID, Attribute: attr,
-				HasEndpoint: true, HasCluster: true, HasAttribute: true,
-			})
+		for _, srv := range endpointpkg.ClusterServers(ep) {
+			notifier, ok := srv.(contract.ChangeNotifier)
+			if !ok {
+				continue
+			}
+			if _, named := srv.(contract.AttributeChangeNotifier); named && !ep.IsRoot() {
+				continue // wired by wireAttributeNotifiers
+			}
+			b.wireRootNotifier(set, mgr, ep, srv.MatterDescribe(), srv, notifier)
 		}
-		clusterID := srv.MatterDescribe().ID
-		attrs := srv.MatterDescribe().Reportable
-		// The change's ctx is not read: the version bump and the dirty
-		// marks are the module's and run whatever becomes of it.
-		set.add(notifier.OnMatterValueChanged(func(context.Context) {
-			// A command running against the cluster advances the
-			// version once when it ends (invokeCommitTable).
-			if b.wiring.invokeCommits.hold(root.ID, clusterID, attrs) {
-				return
-			}
-			// A controller's write being applied to the root settles
-			// them when it ends (writeHoldTable): one commit, one
-			// advance (review II, R2-P5-write-03).
-			if len(paths) > 0 && len(b.wiring.writeHolds.holdPaths(root, mgr, paths)) == 0 {
-				return
-			}
-			// The version first, so the report carries the post-change
-			// one: the endpoint-held tracker of a server that keeps none
-			// of its own (review II, decision 46).
-			root.BumpDataVersionOf(clusterID)
-			for _, p := range paths {
-				mgr.OnAttributeChanged(p)
-			}
-		}))
 	}
+}
+
+// wireRootNotifier is [Bridge.wireRootNotifiers] for one server of ep.
+func (b *Bridge) wireRootNotifier(set *listenerSet, mgr *subscription.Manager, ep *endpointpkg.Endpoint, desc contract.ClusterDescription, srv contract.ClusterServer, notifier contract.ChangeNotifier) {
+	clusterID, attrs := desc.ID, desc.Reportable
+	paths := make([]im.ConcreteAttributePath, 0, len(attrs))
+	for _, attr := range attrs {
+		paths = append(paths, im.ConcreteAttributePath{
+			Endpoint: ep.ID, Cluster: clusterID, Attribute: attr,
+			HasEndpoint: true, HasCluster: true, HasAttribute: true,
+		})
+	}
+	if _, own := srv.(contract.ClusterDataVersion); !own && len(paths) > 0 {
+		b.wireMeasurementNotifier(set, mgr, ep, notifier, paths)
+		return
+	}
+	// The change's ctx is not read: the version bump and the dirty
+	// marks are the module's and run whatever becomes of it.
+	set.add(notifier.OnMatterValueChanged(func(context.Context) {
+		// A command running against the cluster advances the
+		// version once when it ends (invokeCommitTable).
+		if b.wiring.invokeCommits.hold(ep.ID, clusterID, attrs) {
+			return
+		}
+		// A controller's write being applied to the endpoint settles
+		// them when it ends (writeHoldTable): one commit, one
+		// advance (review II, R2-P5-write-03).
+		if len(paths) > 0 && len(b.wiring.writeHolds.holdPaths(ep, mgr, paths)) == 0 {
+			return
+		}
+		ep.BumpDataVersionOf(clusterID)
+		for _, p := range paths {
+			mgr.OnAttributeChanged(p)
+		}
+	}))
 }
 
 // wireAttributeNotifiers subscribes every cluster server that

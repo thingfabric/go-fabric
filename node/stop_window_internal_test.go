@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/mdns"
-	"thingfabric.dev/go-fabric/secure/spake2"
 )
 
 // stopTestSalt is a 16-byte SPAKE2+ salt (spake2.PBKDFMinSaltSize).
@@ -23,7 +22,10 @@ var stopTestSalt = []byte("SPAKE2P Key Salt")
 func (h *commissioningHost) activePase() *bridge.PerExchangePaseProvider {
 	h.installMu.Lock()
 	defer h.installMu.Unlock()
-	return h.active
+	if h.active == nil {
+		return nil
+	}
+	return h.active.provider
 }
 
 // TestWindowAPIsAfterStop (review II, R2-P2-stop-02): once the node has
@@ -57,16 +59,7 @@ func TestWindowAPIsAfterStop(t *testing.T) {
 	}
 	// Its verifier, installed once the node's window host stopped, is
 	// refused and starts no reaper.
-	vc, err := spake2.NewVerifierContext(20202020, stopTestSalt, 1000)
-	if err != nil {
-		t.Fatal(err)
-	}
-	l, err := vc.L.Bytes()
-	if err != nil {
-		t.Fatal(err)
-	}
-	verifier := append(vc.W0.FillBytes(make([]byte, spake2.VerifierW0Size)), l...)
-	if restore, err := n.window.InstallVerifier(verifier, 1000, stopTestSalt); err == nil {
+	if restore, err := n.window.InstallVerifier(testVerifier(t), 1000, stopTestSalt); err == nil {
 		restore()
 		t.Error("InstallVerifier after Stop succeeded, want an error")
 	}

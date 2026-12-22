@@ -122,7 +122,7 @@ unit removes the line with the row.
 | BD-chip-WiFiNetworkManagement-RulesInServer | `WiFiNetworkManagementServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/wi-fi-network-management/WiFiNetworkManagementServer.ts` | `"export class WiFiNetworkManagementServer extends WiFiNetworkManagementBehavior {}"` | connectedhomeip `src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.cpp` at `6170af84` (`ClearNetworkCredentials` :62, `SetNetworkCredentials` :74, `ReadAttribute` :105, `InvokeCommand` :123) | no |
 | BD-chip-WiFiNetworkCommissioningServer | `NetworkCommissioningServer.ts:18` is the generated empty subclass (absence: the class line, 18 lines in all) | `packages/node/src/behaviors/network-commissioning/NetworkCommissioningServer.ts` | `"export class NetworkCommissioningServer extends NetworkCommissioningBehavior {}"` | connectedhomeip `src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp` at `6170af84` (the handlers, `Init` :200-214, `OnNetworkingStatusChange` :283-307, `OnCommissioningComplete` :984-990), `src/platform/Linux/NetworkCommissioningWiFiDriver.cpp` (`Init` :77-128, `CommitConfiguration` :135-167) | no |
 | BD-chip-ThreadNetworkDirectory-RulesInServer | `ThreadNetworkDirectoryServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/thread-network-directory/ThreadNetworkDirectoryServer.ts` | `"export class ThreadNetworkDirectoryServer extends ThreadNetworkDirectoryBehavior {}"` | connectedhomeip `src/app/clusters/thread-network-directory-server/ThreadNetworkDirectoryCluster.cpp` at `6170af84` (`WritePreferredExtendedPanId` :139, `ReadThreadNetworks` :153, `HandleAddNetworkRequest` :214, `HandleRemoveNetworkRequest` :278, `HandleOperationalDatasetRequest` :309; `ThreadNetworkDirectoryStorage.h`) | no |
-| BD-Thread-TBRM-ChipLogic | `ThreadBorderRouterManagementServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/thread-border-router-management/ThreadBorderRouterManagementServer.ts` | `"export class ThreadBorderRouterManagementServer extends ThreadBorderRouterManagementBehavior {}"` | connectedhomeip `src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp` at `6170af84` (`ReadAttribute` :32, `InvokeCommand` :148, `OnActivateDatasetComplete` :272, `OnPlatformEventHandler` :297; `ThreadBorderRouterManagementDelegate.h:63-106`), tests `tests/TestThreadBorderRouterManagementCluster.cpp` | no |
+| BD-Thread-TBRM-ChipLogic | `ThreadBorderRouterManagementServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/thread-border-router-management/ThreadBorderRouterManagementServer.ts` | `"export class ThreadBorderRouterManagementServer extends ThreadBorderRouterManagementBehavior {}"` | connectedhomeip `src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp` at `043d5633` (`StatusForDriverError` :38, `HandleGetDataset` :213, `HandleSetActiveDataset` :238, `HandleSetPendingDataset` :268, `OnFailSafeExpired` :381, `OnCommissioningComplete` :405), tests `tests/TestThreadBorderRouterManagementClusterNew.cpp` | no |
 | BD-Thread-TBRM-ChipLogic | `ThreadBorderRouterManagementServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/thread-border-router-management/ThreadBorderRouterManagementServer.ts` | `"export class ThreadBorderRouterManagementServer extends ThreadBorderRouterManagementBehavior {}"` | this module's own, ahead of connectedhomeip (review II, R3-fsm-3350, owner decision 545): the activation flag moves to *not configured* only through an activation of this delegate, and a clear that succeeded returns it (`thread/otbr/borderrouter.go`). chip marker: `src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp:186-212` at `6170af84` — `CommitActiveDataset` saves `IsThreadAttached()` (`:188`) at every CommissioningComplete (`ThreadBorderRouterManagementCluster.cpp:319-322`), `RevertActiveDataset` reverts on the flag (`:201-207`) and saves it `false` again (`:208`); matter.js has no server logic (the row above). Review II, run 4 (R4-fsm-4302, R4-fsm-4303), as corrected in run 5 (R5-fsm-5401): an activation the border router refuses with a 4xx takes only itself off the uncommitted activations, which are counted one by one, and a clear returns the flag only when no activation started while it ran; chip marker `GenericThreadBorderRouterDelegate.cpp:131`, `:136-140` at `6170af84` (the flag saved `false` before the attach and left on every error) | no |
 | BD-Thread-TND-FromBorderRouter | `ThreadNetworkDiagnosticsServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/thread-network-diagnostics/ThreadNetworkDiagnosticsServer.ts` | `"export class ThreadNetworkDiagnosticsServer extends ThreadNetworkDiagnosticsBehavior {}"` | connectedhomeip `src/app/clusters/thread-network-diagnostics-server/DirectThreadNetworkDiagnosticsProvider.cpp` at `6170af84` (`ReadAttribute` :59, the unconfigured nulls :65-92, `RoutingRole` :104-145, OverrunCount :178-182, the tables :184-293, the counts :325-571, the dataset attributes :577-689, `ResetCounts` :735-738), `ThreadNetworkDiagnosticsCluster.cpp` | no |
 | BD-Thread-NetComm-ThreadVariant | `NetworkCommissioningServer.ts:18` is the empty subclass: no network-type branch, no Thread logic (absence: the class line, 18 lines in all) | `packages/node/src/behaviors/network-commissioning/NetworkCommissioningServer.ts` | `"export class NetworkCommissioningServer extends NetworkCommissioningBehavior {}"` | connectedhomeip `src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp` at `6170af84` (the Thread paths: `HandleScanNetworks` :349-367, `HandleAddOrUpdateThreadNetwork` :561-587, `OnFinished` :904-928, `ReadAttribute` :1102-1108) over `src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp` | yes |
@@ -6765,23 +6765,25 @@ documented contract, not a fall-through that deletes other products' images.
 
 matter.js's `ThreadBorderRouterManagementServer.ts:14` at `862ad75f` is the
 empty subclass. `cluster/threadbr.ManagementServer` follows connectedhomeip's
-`ThreadBorderRouterManagementCluster.cpp` at `6170af84`: the reads (:32),
-the command rules of `InvokeCommand` (:148-322: NEEDS_TIMED and
-FAILSAFE_REQUIRED, the pending dataset's sequence, INVALID_IN_STATE, the
-revert on fail-safe expiry), `OnActivateDatasetComplete` (:272) and the
-fail-safe events (:297), with `ThreadBorderRouterManagementDelegate.h:63-106`
-as the port. `thread/otbr.BorderRouter` adapts OTBR's REST API as chip's
-`GenericThreadBorderRouterDelegate` adapts OpenThread; the activation polls
-the node state until attached, bounded by the fail-safe's context. Three
-deliberate differences: the server caches the border router's values (read
-at construction, after each command and on `Refresh`; chip reads the
-delegate on every read), so an agent id that is not 16 bytes fails
-construction rather than the read; `PanChange` is a feature selection, not
-a port method; and the activation flag is held in memory, not persisted as
-chip's `kFailsafeActiveDatasetConfigured`, so there is no revert after a
-reboot. The fail-safe check asks for the accessing fabric's fail-safe, as
-chip's `:212` does (`failSafeArmedFor`,
-`cluster/threadbr/management.go:292-306`, `:359-361`;
+`ThreadBorderRouterManagementCluster.cpp` at `043d5633`, after its rewrite onto
+a driver interface (68b4583b5e8, #75659): one operation at a time — an
+activation, a pending dataset's set, a revert; SetActiveDatasetRequest
+(:238-266) and SetPendingDatasetRequest (:268-290) refuse an incomplete
+dataset with INVALID_COMMAND, answer BUSY and INVALID_IN_STATE in chip's
+order; the border router's error maps to INVALID_COMMAND, INVALID_IN_STATE,
+BUSY or FAILURE (:38-57); the active dataset is hidden while an activation or
+a revert runs; and the fail-safe's expiry and CommissioningComplete act only
+on an uncommitted dataset (:380-413). `thread/otbr.BorderRouter` adapts
+OTBR's REST API as chip's `GenericThreadBorderRouterDelegate` adapts
+OpenThread; the activation polls the node state until attached, bounded by
+the fail-safe's context. Deliberate differences: the server caches the border
+router's values (read at construction, after each command and on `Refresh`,
+where chip's driver pushes its changes), so an agent id that is not 16 bytes
+fails construction; `PanChange` is a feature selection, not a port method;
+and the uncommitted mark is held in memory, not persisted as chip's marker,
+so there is no revert after a restart (chip :153-162). The fail-safe check asks for the accessing fabric's fail-safe, as
+chip's `:242` does (`failSafeArmedFor`,
+`cluster/threadbr/management.go`;
 `BD-chip-FailSafeOfTheAccessingFabric`). The
 revert over REST ends with the interface disabled and the dataset left in
 place when the border router answers `DELETE /node/dataset/active` with
@@ -6792,7 +6794,8 @@ place when the border router answers `DELETE /node/dataset/active` with
 had the route, and chip's empty-dataset attach
 (`GenericThreadBorderRouterDelegate.cpp:191-208`) has no REST equivalent
 (found by the first virtual OTBR run, 2026-10-28). Pinned by
-`management_chip_test.go` (chip's 22 cases) and the `fabrictest` wire tests.
+`management_chip_test.go` (chip's 22 cases for the former delegate),
+`management_driver_chip_test.go` (its cases for the driver interface) and the `fabrictest` wire tests.
 
 Review II, phase 4 (2026-11-14): ot-br-posix's `rest_web_server.cpp` is
 outside the exports the review read and was not re-read; what this entry
@@ -10107,7 +10110,7 @@ Closed. Until `86c0a8427` (#5113) matter.js read the removed entry from the list
 
 ### BD-Matter-Invoke-OversizedResponseResourceExhausted — a lone invoke response too large for a message is answered RESOURCE_EXHAUSTED for its path
 
-An invoke response that does not fit a message on its own — above `reportChunkHardCap`, the datagram size less 200, over UDP (`bridge/reply.go:435`) — is replaced, after the command ran, by a CommandStatusIB RESOURCE_EXHAUSTED for its path (`chunkInvokeResponse`, `oversizedInvokeEntry`, `bridge/receive_dispatch.go:1199-1206`, `:1254-1261`). matter.js has no such answer: it sends the message whatever its size, with a warning over UDP and a `MessageTooLargeError` over TCP (`packages/protocol/src/protocol/MessageChannel.ts:104-116` at `db021da0`); that its invoke path adds no bound of its own before that was the fix agent's reading of `InteractionServer.ts:1123-1151` and was not repeated (unverified). By design (review II, R2-P4-imwrite-13): the UDP listener here refuses a datagram above its cap, so without the replacement the controller would get no answer at all.
+An invoke response that does not fit a message on its own — above `reportchunk.UDPHardCap`, the datagram size less 200, over UDP, or the connection's message limit — is replaced, after the command ran, by a CommandStatusIB RESOURCE_EXHAUSTED for its path (`internal/reportchunk/invoke_split.go`, `SplitInvoke`), in the bridge's server and in the client role's (`client/interaction/server.go`) alike. Below that the split is matter.js's: a chunk ends before the response that would pass the payload size, and a lone response is sent whatever its size (`packages/node/src/node/server/InteractionServer.ts:1121-1204` at `effbe2151`, the split at `:1140`, the lone response at `:1163-1165`). matter.js has no status in its place: it sends the oversized message with a warning over UDP and throws `MessageTooLargeError` over TCP (`packages/protocol/src/protocol/MessageChannel.ts:106-114` at `effbe2151`). By design (review II, R2-P4-imwrite-13): the UDP listener here refuses a datagram above its cap, so without the replacement the controller would get no answer at all.
 
 ### BD-Matter-RequestCheck-RelaxationTable — every relaxation of the model's request and write check is one entry of clustergen's table, written into the definition
 

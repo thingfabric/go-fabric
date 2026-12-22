@@ -12,21 +12,19 @@ import (
 	"testing"
 )
 
-// TestServersKeepTheirDataVersionUnexported holds review #23: a server's
-// DataVersion is its own, reached through MatterDataVersion
-// ([contract.ClusterDataVersion]) alone. No struct type of the package
-// embeds contract.DataVersionTracker — directly, or through an embedded
-// struct of the package, which the scan covers as one of its types — so
-// neither Bump nor Current is in a server's method set, and no caller
-// advances a version the server did not change. The scan reads every
-// non-test file, so a new server is held to it without a list.
-func TestServersKeepTheirDataVersionUnexported(t *testing.T) {
+// TestServersKeepNoDataVersion: no struct type of the package holds a
+// contract.DataVersionTracker. The servers project a source and hold no
+// value to know a change by, so a tracker of theirs would stand still and
+// hide every change from a peer that reads with a version filter; the
+// endpoint keeps the version. The scan reads every non-test file, so a new
+// server is held to it without a list.
+func TestServersKeepNoDataVersion(t *testing.T) {
 	t.Parallel()
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	fields := 0
+	structs := 0
 	for _, name := range files {
 		if strings.HasSuffix(name, "_test.go") {
 			continue
@@ -45,21 +43,17 @@ func TestServersKeepTheirDataVersionUnexported(t *testing.T) {
 			if !ok {
 				return true
 			}
+			structs++
 			for _, fl := range st.Fields.List {
-				if !isSelector(fl.Type, contractName, "DataVersionTracker") {
-					continue
+				if isSelector(fl.Type, contractName, "DataVersionTracker") {
+					t.Errorf("%s: %s holds a contract.DataVersionTracker nothing advances", name, ts.Name.Name)
 				}
-				if len(fl.Names) == 0 {
-					t.Errorf("%s: %s embeds contract.DataVersionTracker: Bump and Current join its method set", name, ts.Name.Name)
-					continue
-				}
-				fields++
 			}
 			return true
 		})
 	}
-	if fields == 0 {
-		t.Fatal("no server keeps a contract.DataVersionTracker field: the scan reads nothing")
+	if structs == 0 {
+		t.Fatal("the scan found no struct type")
 	}
 }
 

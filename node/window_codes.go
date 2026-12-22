@@ -58,12 +58,12 @@ func (n *Node) WindowCodes() (WindowCodes, bool) {
 	}
 	var (
 		snap  WindowSnapshot
-		basic *basicWindow
+		basic *windowPASE
 	)
 	for {
-		basic = n.window.currentBasic()
 		snap = n.window.snapshot(win)
-		if n.window.currentBasic() == basic {
+		basic = n.window.basicOf(snap.Generation)
+		if win.Snapshot().Generation == snap.Generation {
 			break
 		}
 	}

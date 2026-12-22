@@ -459,14 +459,12 @@ const reportChunkPayloadBudget = 1100
 
 // reportChunkHardCap is the absolute ceiling a single AttributeReport
 // or EventReport may reach once it is alone in its own chunk.
-// [udp.MaxDatagramSize] is what [udp.Listener.Send] enforces on the
-// wire; the margin subtracted here covers the message header (~16 B),
-// protocol header (~8 B), and AES-CCM tag (16 B) that wrap the IM
-// payload before it reaches the socket, plus headroom. A value that
+// [udp.MaxDatagramSize], less the margin for what wraps the IM payload, is
+// what [udp.Listener.Send] enforces on the wire. A value that
 // breaches this on its own cannot be sent at all — chunkReportData
 // downgrades it to an AttributeStatusIB/EventStatusIB(ResourceExhausted)
 // instead of shipping (and Send rejecting) an oversized datagram.
-const reportChunkHardCap = udp.MaxDatagramSize - 200
+const reportChunkHardCap = reportchunk.UDPHardCap
 
 // chunkLimits are the per-message budget and the hard ceiling for the
 // chunkers, for one route: the UDP constants, or over a reliable

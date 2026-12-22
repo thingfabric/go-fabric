@@ -129,9 +129,6 @@ func TestSoilMeasurementIsReadOnlyAndHasNoCommands(t *testing.T) {
 	if got := srv.MatterDescribe().Attributes; len(got) != 2 {
 		t.Errorf("attributes = %v", got)
 	}
-	if srv.MatterDataVersion() != srv.dv.Current() {
-		t.Error("data version is not the tracker's")
-	}
 }
 
 // TestSoilMoistureMaterializes checks the registered kind: a source with

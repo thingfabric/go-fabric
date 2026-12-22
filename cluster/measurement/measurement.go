@@ -246,18 +246,12 @@ var errNoCommands = spec.Errorf(contract.StatusUnsupportedCommand, "measurement:
 // boundaries; absent observations surface as `(nil, true)` paired
 // with the spec NULL sentinel (0x8000).
 //
-// TemperatureServer keeps its own [contract.DataVersionTracker] and implements
-// [contract.ClusterDataVersion]: on the root or the Aggregator the IM
-// dispatcher stamps that tracker's version on every AttributeDataIB; on a
-// bridged endpoint, and for a server without a tracker, the endpoint
-// keeps the cluster's version and advances it on every change it sees
-// (endpoint/dispatcher.go clusterDataVersionFor). Either way every
-// cluster has a version of its own. See [contract.DataVersionTracker] for
-// the rationale.
+// TemperatureServer keeps no [contract.DataVersionTracker], as no server of
+// this package does: it holds no value of its own to know a change by. The
+// endpoint keeps the cluster's version, on the root and the Aggregator as
+// on a bridged endpoint, and the bridge advances it when the source
+// notifies ([TemperatureServer.OnMatterValueChanged]).
 type TemperatureServer struct {
-	// dv is the server's own DataVersion ([contract.ClusterDataVersion]);
-	// unexported, so Bump is no method of the server (review #23).
-	dv  contract.DataVersionTracker
 	src contract.FloatMeasurementSource
 }
 
@@ -272,13 +266,22 @@ func NewTemperature(cfg TemperatureConfig) (*TemperatureServer, error) {
 	return &TemperatureServer{src: cfg.Source}, nil
 }
 
-// MatterDataVersion implements [contract.ClusterDataVersion].
-// Returns the current per-cluster monotonic counter so the IM
-// dispatcher stamps non-uniform DataVersions on AttributeDataIBs.
-// Mirrors matter.js InteractionServer.ts DataVersion per-cluster init
-// (packages/protocol/src/interaction/InteractionServer.ts).
-func (s *TemperatureServer) MatterDataVersion() datatype.DataVersion {
-	return s.dv.Current()
+// onSourceChanged subscribes cb to src's notifier: the server of a source
+// that is a [contract.ChangeNotifier] reports the source's changes as its
+// own, on an endpoint that does not know the source — the root, the
+// Aggregator — as well. It returns a no-op unsubscribe when src cannot
+// notify; cb gets the context the source notifies under.
+func onSourceChanged(src any, cb func(ctx context.Context)) func() {
+	if n, ok := src.(contract.ChangeNotifier); ok && n != nil {
+		return n.OnMatterValueChanged(cb)
+	}
+	return func() {}
+}
+
+// OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding
+// the source's notifier.
+func (s *TemperatureServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
+	return onSourceChanged(s.src, cb)
 }
 
 // MatterRead resolves an attribute by ID against the underlying source.
@@ -346,19 +349,12 @@ func celsiusToInt16(c float64) int16 { return thermostatdef.CelsiusToInt16(c) }
 // wire unit: uint16 in 0.01 % per Matter §2.6.5.1. Clamped to
 // [0, 10000] to keep the value valid even when the source DP reports
 // a slightly out-of-range humidity.
-//
-// HumidityServer keeps its own [contract.DataVersionTracker] and implements
-// [contract.ClusterDataVersion]. See TemperatureServer for the
-// DataVersion tracking follows the same pattern as TemperatureServer.
 type HumidityServer struct {
-	// dv is the server's own DataVersion ([contract.ClusterDataVersion]);
-	// unexported, so Bump is no method of the server (review #23).
-	dv  contract.DataVersionTracker
 	src contract.FloatMeasurementSource
 }
 
-// Compile-time assertion: HumidityServer satisfies MatterClusterDataVersion.
-var _ contract.ClusterDataVersion = (*HumidityServer)(nil)
+// Compile-time assertion: HumidityServer forwards its source's notifier.
+var _ contract.ChangeNotifier = (*HumidityServer)(nil)
 
 // HumidityConfig carries the construction parameters of [NewHumidity].
 type HumidityConfig struct {
@@ -371,8 +367,11 @@ func NewHumidity(cfg HumidityConfig) (*HumidityServer, error) {
 	return &HumidityServer{src: cfg.Source}, nil
 }
 
-// MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *HumidityServer) MatterDataVersion() datatype.DataVersion { return s.dv.Current() }
+// OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding
+// the source's notifier.
+func (s *HumidityServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
+	return onSourceChanged(s.src, cb)
+}
 
 // MatterRead resolves an attribute by ID against the underlying source.
 func (s *HumidityServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
@@ -437,19 +436,12 @@ func humidityToUint16(p float64) uint16 {
 // per Matter §2.2.5.1. Sub-lux readings clamp to 1 (the spec's
 // minimum representable non-null value); zero/negative input maps to
 // 1 too. 0 is reserved as "below detection threshold"; 0xFFFF as null.
-//
-// IlluminanceServer keeps its own [contract.DataVersionTracker] and implements
-// [contract.ClusterDataVersion]. See TemperatureServer for the
-// DataVersion tracking follows the same pattern as TemperatureServer.
 type IlluminanceServer struct {
-	// dv is the server's own DataVersion ([contract.ClusterDataVersion]);
-	// unexported, so Bump is no method of the server (review #23).
-	dv  contract.DataVersionTracker
 	src contract.FloatMeasurementSource
 }
 
-// Compile-time assertion: IlluminanceServer satisfies MatterClusterDataVersion.
-var _ contract.ClusterDataVersion = (*IlluminanceServer)(nil)
+// Compile-time assertion: IlluminanceServer forwards its source's notifier.
+var _ contract.ChangeNotifier = (*IlluminanceServer)(nil)
 
 // IlluminanceConfig carries the construction parameters of [NewIlluminance].
 type IlluminanceConfig struct {
@@ -462,8 +454,11 @@ func NewIlluminance(cfg IlluminanceConfig) (*IlluminanceServer, error) {
 	return &IlluminanceServer{src: cfg.Source}, nil
 }
 
-// MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *IlluminanceServer) MatterDataVersion() datatype.DataVersion { return s.dv.Current() }
+// OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding
+// the source's notifier.
+func (s *IlluminanceServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
+	return onSourceChanged(s.src, cb)
+}
 
 // MatterRead resolves an attribute by ID against the underlying source.
 func (s *IlluminanceServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
@@ -536,19 +531,12 @@ func luxToMatter(lux float64) uint16 {
 //
 // Typical atmospheric pressure (950-1050 hPa) maps to 950-1050 wire
 // units, well within int16 range.
-//
-// PressureServer keeps its own [contract.DataVersionTracker] and implements
-// [contract.ClusterDataVersion]. See TemperatureServer for the
-// DataVersion tracking follows the same pattern as TemperatureServer.
 type PressureServer struct {
-	// dv is the server's own DataVersion ([contract.ClusterDataVersion]);
-	// unexported, so Bump is no method of the server (review #23).
-	dv  contract.DataVersionTracker
 	src contract.FloatMeasurementSource
 }
 
-// Compile-time assertion: PressureServer satisfies MatterClusterDataVersion.
-var _ contract.ClusterDataVersion = (*PressureServer)(nil)
+// Compile-time assertion: PressureServer forwards its source's notifier.
+var _ contract.ChangeNotifier = (*PressureServer)(nil)
 
 // PressureConfig carries the construction parameters of [NewPressure].
 type PressureConfig struct {
@@ -561,8 +549,11 @@ func NewPressure(cfg PressureConfig) (*PressureServer, error) {
 	return &PressureServer{src: cfg.Source}, nil
 }
 
-// MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *PressureServer) MatterDataVersion() datatype.DataVersion { return s.dv.Current() }
+// OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding
+// the source's notifier.
+func (s *PressureServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
+	return onSourceChanged(s.src, cb)
+}
 
 // MatterRead resolves an attribute by ID against the underlying source.
 func (s *PressureServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
@@ -709,14 +700,7 @@ func FromMeasurementClass(class contract.MeasurementClass, src any, mc contract.
 // come from the optional readings surface, which a consolidated
 // [generic.ElectricalGroup] supplies; without it those three attributes read
 // as null, which is what a single-parameter source can honestly report.
-//
-// ElectricalPowerServer keeps its own [contract.DataVersionTracker] and
-// implements [contract.ClusterDataVersion]. See TemperatureServer
-// DataVersion tracking follows the same pattern as TemperatureServer.
 type ElectricalPowerServer struct {
-	// dv is the server's own DataVersion ([contract.ClusterDataVersion]);
-	// unexported, so Bump is no method of the server (review #23).
-	dv  contract.DataVersionTracker
 	src contract.FloatMeasurementSource
 	// readings is nil for a single-parameter source; when set it answers
 	// Voltage / ActiveCurrent / Frequency as well.
@@ -740,8 +724,8 @@ func (s *ElectricalPowerServer) inst() *specserver.Elements {
 	return electricalPowerInst
 }
 
-// Compile-time assertion: ElectricalPowerServer satisfies MatterClusterDataVersion.
-var _ contract.ClusterDataVersion = (*ElectricalPowerServer)(nil)
+// Compile-time assertion: ElectricalPowerServer forwards its source's notifier.
+var _ contract.ChangeNotifier = (*ElectricalPowerServer)(nil)
 
 // ElectricalPowerConfig carries the construction parameters of
 // [NewElectricalPower].
@@ -770,9 +754,6 @@ type ElectricalReadingsSource interface {
 	contract.FloatMeasurementSource
 }
 
-// MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *ElectricalPowerServer) MatterDataVersion() datatype.DataVersion { return s.dv.Current() }
-
 // OnMatterValueChanged implements [contract.ChangeNotifier] by
 // forwarding the wrapped source's notifier. On a metering switch the POWER
 // sensor lives on a sibling meter channel and is attached cross-channel, so
@@ -781,10 +762,7 @@ func (s *ElectricalPowerServer) MatterDataVersion() datatype.DataVersion { retur
 // value on a read. Returns a no-op unsubscribe when the source cannot notify.
 // cb gets the context the source notifies under.
 func (s *ElectricalPowerServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
-	if n, ok := s.src.(contract.ChangeNotifier); ok && n != nil {
-		return n.OnMatterValueChanged(cb)
-	}
-	return func() {}
+	return onSourceChanged(s.src, cb)
 }
 
 // MatterRead resolves an attribute by ID against the underlying source.
@@ -936,19 +914,12 @@ func boundedInt64(v float64, lo, hi int64) int64 {
 // ElectricalEnergyServer projects a [contract.FloatMeasurementSource]
 // onto Matter ElectricalEnergyMeasurement. Model unit: Wh; wire unit:
 // int64 in milliwatt-hours per Matter §2.14.6.
-//
-// ElectricalEnergyServer keeps its own [contract.DataVersionTracker] and
-// implements [contract.ClusterDataVersion]. See TemperatureServer
-// DataVersion tracking follows the same pattern as TemperatureServer.
 type ElectricalEnergyServer struct {
-	// dv is the server's own DataVersion ([contract.ClusterDataVersion]);
-	// unexported, so Bump is no method of the server (review #23).
-	dv  contract.DataVersionTracker
 	src contract.FloatMeasurementSource
 }
 
-// Compile-time assertion: ElectricalEnergyServer satisfies MatterClusterDataVersion.
-var _ contract.ClusterDataVersion = (*ElectricalEnergyServer)(nil)
+// Compile-time assertion: ElectricalEnergyServer forwards its source's notifier.
+var _ contract.ChangeNotifier = (*ElectricalEnergyServer)(nil)
 
 // ElectricalEnergyConfig carries the construction parameters of [NewElectricalEnergy].
 type ElectricalEnergyConfig struct {
@@ -961,19 +932,13 @@ func NewElectricalEnergy(cfg ElectricalEnergyConfig) (*ElectricalEnergyServer, e
 	return &ElectricalEnergyServer{src: cfg.Source}, nil
 }
 
-// MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *ElectricalEnergyServer) MatterDataVersion() datatype.DataVersion { return s.dv.Current() }
-
 // OnMatterValueChanged implements [contract.ChangeNotifier] by
 // forwarding the wrapped source's notifier, so an ENERGY_COUNTER push on the
 // sibling meter channel drives a proactive CumulativeEnergyImported report. See
 // [ElectricalPowerServer.OnMatterValueChanged] for the cross-channel rationale.
 // cb gets the context the source notifies under.
 func (s *ElectricalEnergyServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
-	if n, ok := s.src.(contract.ChangeNotifier); ok && n != nil {
-		return n.OnMatterValueChanged(cb)
-	}
-	return func() {}
+	return onSourceChanged(s.src, cb)
 }
 
 // MatterRead resolves an attribute by ID against the underlying source.
@@ -1081,13 +1046,7 @@ func whToMilliWattHours(wh float64) int64 {
 // set. A second listener on the same source would only mark the same
 // path dirty twice. The Electrical* servers differ because they ride on
 // a host endpoint whose notifier is a different source entirely.
-//
-// AirQualityServer keeps its own [contract.DataVersionTracker] and implements
-// [contract.ClusterDataVersion], following TemperatureServer.
 type AirQualityServer struct {
-	// dv is the server's own DataVersion ([contract.ClusterDataVersion]);
-	// unexported, so Bump is no method of the server (review #23).
-	dv  contract.DataVersionTracker
 	src contract.FloatMeasurementSource
 	// class names the pollutant, whose grading scale ([airQualityBands])
 	// is in the source's own unit; a class with no guideline reports
@@ -1099,8 +1058,8 @@ type AirQualityServer struct {
 	inst   *specserver.Elements
 }
 
-// Compile-time assertion: AirQualityServer satisfies MatterClusterDataVersion.
-var _ contract.ClusterDataVersion = (*AirQualityServer)(nil)
+// Compile-time assertion: AirQualityServer forwards its source's notifier.
+var _ contract.ChangeNotifier = (*AirQualityServer)(nil)
 
 // AirQualityConfig carries the construction parameters of
 // [NewAirQuality].
@@ -1119,8 +1078,11 @@ func NewAirQuality(cfg AirQualityConfig) (*AirQualityServer, error) {
 	return &AirQualityServer{src: cfg.Source, class: cfg.Class, levels: levels, inst: airQualityInsts[levels]}, nil
 }
 
-// MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *AirQualityServer) MatterDataVersion() datatype.DataVersion { return s.dv.Current() }
+// OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding
+// the source's notifier.
+func (s *AirQualityServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
+	return onSourceChanged(s.src, cb)
+}
 
 // MatterRead resolves an attribute by ID against the underlying source.
 func (s *AirQualityServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
@@ -1186,15 +1148,7 @@ func (s *AirQualityServer) MatterDescribe() contract.ClusterDescription {
 // CriticalLevel serve LevelValue, PeakMeasurement and AverageMeasurement
 // the peak and average readings with their windows, each from the
 // source's [contract.ConcentrationReadings].
-//
-// concentrationServer keeps its own [contract.DataVersionTracker] and
-// implements [contract.ClusterDataVersion] so the three named
-// wrapper types (CO2, PM2.5, PM10) inherit the tracker. See
-// DataVersion tracking follows the same pattern as TemperatureServer.
 type concentrationServer struct {
-	// dv is the server's own DataVersion ([contract.ClusterDataVersion]);
-	// unexported, so Bump is no method of the server (review #23).
-	dv        contract.DataVersionTracker
 	src       contract.FloatMeasurementSource
 	clusterID datatype.ClusterID
 	unit      uint8 // MeasurementUnit enum (PPM = 0, µg/m³ = 4)
@@ -1222,8 +1176,11 @@ func (s *concentrationServer) bind(src contract.FloatMeasurementSource, def *spe
 	return nil
 }
 
-// MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *concentrationServer) MatterDataVersion() datatype.DataVersion { return s.dv.Current() }
+// OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding
+// the source's notifier.
+func (s *concentrationServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
+	return onSourceChanged(s.src, cb)
+}
 
 // concMinMeasured and concMaxMeasured are the MinMeasuredValue and
 // MaxMeasuredValue a concentration server advertises.
@@ -1318,11 +1275,10 @@ func (s *concentrationServer) MatterDescribe() contract.ClusterDescription {
 // CO2ConcentrationServer projects a [contract.FloatMeasurementSource]
 // onto Matter CarbonDioxideConcentrationMeasurement (0x040D). Model
 // unit: ppm; wire unit: float32 ppm.
-// Its DataVersion is concentrationServer's ([contract.DataVersionTracker]).
 type CO2ConcentrationServer struct{ concentrationServer }
 
-// Compile-time assertion: CO2ConcentrationServer satisfies MatterClusterDataVersion.
-var _ contract.ClusterDataVersion = (*CO2ConcentrationServer)(nil)
+// Compile-time assertion: CO2ConcentrationServer forwards its source's notifier.
+var _ contract.ChangeNotifier = (*CO2ConcentrationServer)(nil)
 
 // NewCO2Concentration constructs a CO2ConcentrationServer backed by
 // cfg.Source; a selection the definition refuses is its error.
@@ -1337,11 +1293,10 @@ func NewCO2Concentration(cfg ConcentrationConfig) (*CO2ConcentrationServer, erro
 // PM25ConcentrationServer projects a [contract.FloatMeasurementSource]
 // onto Matter PM2_5ConcentrationMeasurement (0x042A). Model unit:
 // µg/m³; wire unit: float32 µg/m³.
-// Its DataVersion is concentrationServer's ([contract.DataVersionTracker]).
 type PM25ConcentrationServer struct{ concentrationServer }
 
-// Compile-time assertion: PM25ConcentrationServer satisfies MatterClusterDataVersion.
-var _ contract.ClusterDataVersion = (*PM25ConcentrationServer)(nil)
+// Compile-time assertion: PM25ConcentrationServer forwards its source's notifier.
+var _ contract.ChangeNotifier = (*PM25ConcentrationServer)(nil)
 
 // NewPM25Concentration constructs a PM25ConcentrationServer backed by
 // cfg.Source; a selection the definition refuses is its error.
@@ -1356,11 +1311,10 @@ func NewPM25Concentration(cfg ConcentrationConfig) (*PM25ConcentrationServer, er
 // PM10ConcentrationServer projects a [contract.FloatMeasurementSource]
 // onto Matter PM10ConcentrationMeasurement (0x042D). Model unit:
 // µg/m³; wire unit: float32 µg/m³.
-// Its DataVersion is concentrationServer's ([contract.DataVersionTracker]).
 type PM10ConcentrationServer struct{ concentrationServer }
 
-// Compile-time assertion: PM10ConcentrationServer satisfies MatterClusterDataVersion.
-var _ contract.ClusterDataVersion = (*PM10ConcentrationServer)(nil)
+// Compile-time assertion: PM10ConcentrationServer forwards its source's notifier.
+var _ contract.ChangeNotifier = (*PM10ConcentrationServer)(nil)
 
 // NewPM10Concentration constructs a PM10ConcentrationServer backed by
 // cfg.Source; a selection the definition refuses is its error.
@@ -1406,14 +1360,7 @@ func NewPM10Concentration(cfg ConcentrationConfig) (*PM10ConcentrationServer, er
 // matter.js PowerSourceServer.initialize's defaults for WIRED
 // (packages/node/src/behaviors/power-source/PowerSourceServer.ts:40-46,
 // :57-61 at db91886c).
-//
-// PowerSourceServer keeps its own [contract.DataVersionTracker] and implements
-// [contract.ClusterDataVersion]. See TemperatureServer for the
-// DataVersion tracking follows the same pattern as TemperatureServer.
 type PowerSourceServer struct {
-	// dv is the server's own DataVersion ([contract.ClusterDataVersion]);
-	// unexported, so Bump is no method of the server (review #23).
-	dv       contract.DataVersionTracker
 	src      contract.BoolMeasurementSource
 	floatSrc contract.FloatMeasurementSource
 	// wired is a mains-powered source ([WiredSupply]):
@@ -1430,8 +1377,8 @@ type PowerSourceServer struct {
 	endpoint datatype.EndpointNumber
 }
 
-// Compile-time assertion: PowerSourceServer satisfies MatterClusterDataVersion.
-var _ contract.ClusterDataVersion = (*PowerSourceServer)(nil)
+// Compile-time assertion: PowerSourceServer forwards its source's notifier.
+var _ contract.ChangeNotifier = (*PowerSourceServer)(nil)
 
 // PowerSourceConfig carries the construction parameters of
 // [NewPowerSource].
@@ -1518,10 +1465,7 @@ func (s *PowerSourceServer) OnMatterValueChanged(cb func(ctx context.Context)) f
 	case s.src != nil:
 		src = s.src
 	}
-	if n, ok := src.(contract.ChangeNotifier); ok && n != nil {
-		return n.OnMatterValueChanged(cb)
-	}
-	return func() {}
+	return onSourceChanged(src, cb)
 }
 
 // inst is the definition bound to what this instance serves:
@@ -1540,9 +1484,6 @@ func (s *PowerSourceServer) inst() *specserver.Elements {
 // EndpointList (0x001F) reports it. The endpoint assembler calls this after
 // construction, mirroring the BasicInformation / GeneralDiagnostics pattern.
 func (s *PowerSourceServer) SetEndpoint(endpoint datatype.EndpointNumber) { s.endpoint = endpoint }
-
-// MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *PowerSourceServer) MatterDataVersion() datatype.DataVersion { return s.dv.Current() }
 
 // MatterRead resolves an attribute by ID against the underlying source.
 func (s *PowerSourceServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
@@ -1706,14 +1647,7 @@ const powerTopologyFeatureNode = uint32(ptdef.FeatureNodeTopology)
 //
 // The cluster is stateless under NODE, so it tracks no DataVersion of its own
 // beyond the embedded tracker's initial value.
-type PowerTopologyServer struct {
-	// dv is the server's own DataVersion ([contract.ClusterDataVersion]);
-	// unexported, so Bump is no method of the server (review #23).
-	dv contract.DataVersionTracker
-}
-
-// Compile-time assertion: PowerTopologyServer satisfies MatterClusterDataVersion.
-var _ contract.ClusterDataVersion = (*PowerTopologyServer)(nil)
+type PowerTopologyServer struct{}
 
 // PowerTopologyConfig carries the construction parameters of
 // [NewPowerTopology]; the server serves the NODE topology and takes
@@ -1724,9 +1658,6 @@ type PowerTopologyConfig struct{}
 func NewPowerTopology(PowerTopologyConfig) (*PowerTopologyServer, error) {
 	return &PowerTopologyServer{}, nil
 }
-
-// MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *PowerTopologyServer) MatterDataVersion() datatype.DataVersion { return s.dv.Current() }
 
 // MatterRead answers the cluster's globals; under NODE it has no other
 // conformant attributes.

@@ -158,7 +158,7 @@ func TestServerHandsReportsToItsSubscriptions(t *testing.T) {
 func serverRig(t *testing.T, maxPaths int) (*scripted, *interaction.Subscriptions, *fakeDispatcher) {
 	t.Helper()
 	s, reg, _, _ := handlerRig(t)
-	d := &fakeDispatcher{sizes: map[uint32]int{0: 400, 1: 400, 2: 400, 3: 400, 9: oversized, 20: 10}}
+	d := &fakeDispatcher{sizes: map[uint32]int{0: 400, 1: 400, 2: 400, 3: 400, 9: oversized, 10: 1500, 20: 10}}
 	serve(t, s, reg, interaction.ServerConfig{Dispatcher: d, MaxPathsPerInvoke: maxPaths, Qualities: plainQualities{}})
 	return s, reg, d
 }
@@ -655,6 +655,35 @@ func TestServeInvokeChunked(t *testing.T) {
 		if resp := decodeInvokeResponse(t, expectOpcode(t, s, im.OpcodeInvokeResponse).payload); len(resp.Responses) != 1 {
 			t.Fatalf("response after a refused chunk %+v", resp)
 		}
+	})
+}
+
+// TestServeInvokeLargeResponse: a response above the session's payload size
+// that a datagram still carries is sent whole, alone in its message — as the
+// bridge's server and matter.js send it — and not replaced by
+// ResourceExhausted, whether its command came alone or in a batch.
+func TestServeInvokeLargeResponse(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		s, _, _ := serverRig(t, 8)
+		s.push(t, 0x7251, im.OpcodeInvokeRequest, invokeRequest(t, false, false, 10))
+		m := expectOpcode(t, s, im.OpcodeInvokeResponse)
+		if resp := decodeInvokeResponse(t, m.payload); len(resp.Responses) != 1 || resp.Responses[0].IsStatus || len(m.payload) < 1500 {
+			t.Fatalf("a lone response of 1500 bytes: %d bytes on the wire, %+v", len(m.payload), resp.Responses)
+		}
+		s.ackPushed(t, m)
+
+		s.push(t, 0x7252, im.OpcodeInvokeRequest, invokeRequest(t, false, false, 0, 10))
+		m = expectOpcode(t, s, im.OpcodeInvokeResponse)
+		if resp := decodeInvokeResponse(t, m.payload); !resp.MoreChunkedMessages || len(resp.Responses) != 1 {
+			t.Fatalf("the first message of the batch: %+v", resp)
+		}
+		s.continueOn(t, m, im.OpcodeStatusResponse, statusResponse(t, contract.StatusSuccess))
+		m = expectOpcode(t, s, im.OpcodeInvokeResponse)
+		if resp := decodeInvokeResponse(t, m.payload); resp.MoreChunkedMessages || len(resp.Responses) != 1 || resp.Responses[0].IsStatus {
+			t.Fatalf("the large response of the batch: %+v", resp)
+		}
+		s.ackPushed(t, m)
 	})
 }
 

@@ -94,9 +94,6 @@ func TestFlowServerStaticAttributesAndGlobals(t *testing.T) {
 	if !slices.Equal(srv.MatterDescribe().Reportable, []datatype.AttributeID{attrMeasuredValue}) {
 		t.Errorf("description Reportable = %v", srv.MatterDescribe().Reportable)
 	}
-	if srv.MatterDataVersion() == 0 {
-		t.Error("MatterDataVersion = 0; a DataVersion of zero is reserved")
-	}
 }
 
 func TestFlowServerIsReadOnlyAndCommandless(t *testing.T) {

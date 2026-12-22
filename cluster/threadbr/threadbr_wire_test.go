@@ -96,7 +96,7 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 	if st, _ := tbrm.StateFrom(values); st.ActiveDatasetTimestamp == nil || *st.ActiveDatasetTimestamp != 0 || !st.InterfaceEnabled || st.BorderRouterName != "wire OTBR" {
 		t.Errorf("management %+v", st)
 	}
-	// A second activation finds the dataset configured (:223-230).
+	// A second activation finds the dataset configured (:246).
 	if _, err := fabrictest.InvokeTimed(ctx, pair, ep, req); !errors.As(err, &se) || se.Status != contract.StatusInvalidInState {
 		t.Errorf("second SetActiveDatasetRequest: %v, want INVALID_IN_STATE", err)
 	}
@@ -123,7 +123,7 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 
 // TestThreadBorderRouterFailSafeExpiryOverTheWire: an activation that does
 // not attach before the fail-safe expires is answered TIMEOUT and the
-// border router reverted (:301-317) — the node's fail-safe reaches the
+// border router reverted (:380-403) — the node's fail-safe reaches the
 // bridged endpoint's server.
 func TestThreadBorderRouterFailSafeExpiryOverTheWire(t *testing.T) {
 	t.Parallel()
@@ -149,7 +149,8 @@ func TestThreadBorderRouterFailSafeExpiryOverTheWire(t *testing.T) {
 	if !errors.As(err, &se) || se.Status != contract.StatusTimeout {
 		t.Errorf("SetActiveDatasetRequest past the fail-safe: %v, want TIMEOUT", err)
 	}
-	if fake.Active() != nil || fake.State() != "disabled" {
+	// The request is answered while the revert runs.
+	if err := site.Eventually(ctx, "the revert", func() bool { return fake.Active() == nil && fake.State() == "disabled" }); err != nil {
 		t.Errorf("not reverted: %x, %s", fake.Active(), fake.State())
 	}
 }

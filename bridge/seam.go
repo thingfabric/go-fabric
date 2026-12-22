@@ -12,6 +12,7 @@ package bridge
 // it is.
 
 import (
+	"context"
 	"time"
 
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -60,6 +61,10 @@ func (s seamBridge) OnWindowTransition(fn func(state any)) (stop func()) {
 		return func() {}
 	}
 	return w.onTransitionState(func(st WindowState) { fn(st) })
+}
+
+func (s seamBridge) OpenOwnWindow(ctx context.Context, timeout time.Duration, opened func(generation uint64)) error {
+	return s.br.CommissioningWindow().openOwnWindow(ctx, timeout, opened)
 }
 
 func (s seamBridge) CommissionableInstance() string {

@@ -49,16 +49,13 @@ const (
 // The revision is read from the generated schema rather than restated,
 // so the next snapshot regeneration moves it without a second edit.
 type FlowServer struct {
-	// dv is the server's own DataVersion ([contract.ClusterDataVersion]);
-	// unexported, so Bump is no method of the server (review #23).
-	dv  contract.DataVersionTracker
 	src contract.FloatMeasurementSource
 }
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer      = (*FlowServer)(nil)
-	_ contract.ClusterDataVersion = (*FlowServer)(nil)
+	_ contract.ClusterServer  = (*FlowServer)(nil)
+	_ contract.ChangeNotifier = (*FlowServer)(nil)
 )
 
 // FlowConfig carries the construction parameters of [NewFlow].
@@ -72,15 +69,18 @@ func NewFlow(cfg FlowConfig) (*FlowServer, error) {
 	return &FlowServer{src: cfg.Source}, nil
 }
 
+// OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding
+// the source's notifier.
+func (s *FlowServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
+	return onSourceChanged(s.src, cb)
+}
+
 // FlowRevision returns the FlowMeasurement cluster revision from the
 // generated matter.js schema snapshot.
 func FlowRevision() uint16 {
 	rev, _ := schema.ClusterRevision(flowdef.ClusterID)
 	return rev
 }
-
-// MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *FlowServer) MatterDataVersion() datatype.DataVersion { return s.dv.Current() }
 
 // MatterRead resolves an attribute by ID against the underlying source.
 func (s *FlowServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {

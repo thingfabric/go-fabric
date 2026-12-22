@@ -447,6 +447,14 @@ type WindowState struct {
 	// ([CommissioningWindow.Timing]); zero while none is open.
 	OpenedAt, Deadline time.Time
 	Timeout            time.Duration
+	// SuppliedVerifier: an administrator opened the window with a PASE
+	// verifier of its own ([CommissioningWindow.HasSuppliedVerifier]);
+	// JointFabric: it is a joint commissioning window
+	// ([CommissioningWindow.IsJointFabric]). Discriminator is the one an
+	// administrator's window was opened with, 0 for the node's own
+	// ([CommissioningWindow.Discriminator]). Zero while none is open.
+	SuppliedVerifier, JointFabric bool
+	Discriminator                 uint16
 	// CloseReason is why the last window closed, "" before the first
 	// close and while a window is open.
 	CloseReason WindowCloseReason
@@ -487,8 +495,8 @@ const (
 
 // Snapshot is the window under one read lock: whether it is open and the
 // node's own, its generation (with none open, the last window's), its
-// AdministratorCommissioning view and its timing. Read apart, those four
-// could straddle a transition and describe two windows (issue #657).
+// AdministratorCommissioning view, its timing and what an administrator
+// opened it with. Read apart, those could straddle a transition and describe two windows (issue #657).
 func (w *CommissioningWindow) Snapshot() WindowState {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
@@ -516,6 +524,10 @@ func (w *CommissioningWindow) snapshotLocked() WindowState {
 	}
 	if w.open {
 		st.OpenedAt, st.Deadline, st.Timeout = w.openedAt, w.expiresAt, w.timeout
+		st.SuppliedVerifier, st.JointFabric = w.hasVerifier, w.jointFabric
+		if !w.own {
+			st.Discriminator = w.discriminator
+		}
 	} else {
 		st.CloseReason = w.closeReason
 	}
@@ -644,6 +656,16 @@ func (w *CommissioningWindow) blockedLocked() error {
 // packages/node/src/behavior/system/commissioning/CommissioningServer.ts
 // enterCommissionableMode.
 func (w *CommissioningWindow) OpenOwnWindow(ctx context.Context, timeout time.Duration) error {
+	return w.openOwnWindow(ctx, timeout, nil)
+}
+
+// openOwnWindow is [CommissioningWindow.OpenOwnWindow] that hands opened,
+// when set, the generation of the window it opens, under w.mu where the
+// window opens: whoever reads that generation from the window afterwards
+// finds what opened recorded for it. The node binds a basic window's
+// credentials to its window with it (internal/bridgeseam). opened takes no
+// lock and calls nothing of the window.
+func (w *CommissioningWindow) openOwnWindow(ctx context.Context, timeout time.Duration, opened func(generation uint64)) error {
 	if err := w.openRefusedEarly(); err != nil {
 		return err
 	}
@@ -682,6 +704,9 @@ func (w *CommissioningWindow) OpenOwnWindow(ctx context.Context, timeout time.Du
 	w.open = true
 	w.own = true
 	w.generation++
+	if opened != nil {
+		opened(w.generation)
+	}
 	w.openedAt = w.clock.Load().Now()
 	w.timeout = timeout
 	w.expiresAt = w.openedAt.Add(timeout)
@@ -934,6 +959,7 @@ func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWi
 		runClose(closeHook, restore)
 	})
 	w.closeTimer = timer
+	generation := w.generation
 	w.mu.Unlock()
 	// The open's transition is given back however OpenWindow leaves: by its
 	// hooks when they run, and otherwise here — after a failed install's
@@ -948,7 +974,7 @@ func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWi
 	if replaced != nil {
 		replaced()
 	}
-	if err := w.installSuppliedVerifier(ctx, params); err != nil {
+	if err := w.installSuppliedVerifier(ctx, params, generation); err != nil {
 		return err
 	}
 
@@ -959,8 +985,9 @@ func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWi
 
 // installSuppliedVerifier is OpenWindow's install of the window's PASE
 // acceptor when an administrator supplied a verifier; a failed install
-// revokes the window and returns the error.
-func (w *CommissioningWindow) installSuppliedVerifier(ctx context.Context, params core.OpenWindowParams) error {
+// revokes the window and returns the error. generation names the window
+// the verifier is for.
+func (w *CommissioningWindow) installSuppliedVerifier(ctx context.Context, params core.OpenWindowParams, generation uint64) error {
 	// Enhanced Commissioning Window: install a PASE acceptor built from the
 	// commissioner-supplied PAKE verifier for the window lifetime, so PASE
 	// runs against the passcode the commissioner chose (not the bridge's
@@ -991,9 +1018,10 @@ func (w *CommissioningWindow) installSuppliedVerifier(ctx context.Context, param
 			_ = w.revokeWindow(ctx, WindowClosedOpenFailed)
 			return fmt.Errorf("install PASE verifier: %w", err)
 		}
-		if !w.setRestore(restore) {
-			// Lost the race with the close timer — restore inline so the
-			// verifier acceptor never lingers past the already-closed window.
+		if !w.setRestoreOf(generation, restore) {
+			// The window closed meanwhile, and another may have opened —
+			// restore inline so the verifier acceptor never lingers past
+			// its window.
 			restore()
 		}
 	}
@@ -1012,6 +1040,18 @@ func (w *CommissioningWindow) setRestore(restore func()) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if !w.open {
+		return false
+	}
+	w.restore = restore
+	return true
+}
+
+// setRestoreOf is setRestore for the window generation names: false as well
+// when another window opened since.
+func (w *CommissioningWindow) setRestoreOf(generation uint64, restore func()) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.open || w.generation != generation {
 		return false
 	}
 	w.restore = restore

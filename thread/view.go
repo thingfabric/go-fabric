@@ -115,6 +115,21 @@ func (v DatasetView) IsCommissioned() bool {
 	return v.Has(TLVPANID) && v.Has(TLVNetworkKey) && v.Has(TLVExtPANID) && v.Has(TLVChannel)
 }
 
+// IsComplete is OperationalDatasetView::IsComplete (:194-207 at 043d5633):
+// the dataset carries every sub-TLV an active operational dataset is made
+// of.
+func (v DatasetView) IsComplete() bool {
+	for _, t := range []TLVType{
+		TLVActiveTimestamp, TLVChannel, TLVChannelMask, TLVExtPANID, TLVMeshLocalPrefix,
+		TLVNetworkKey, TLVNetworkName, TLVPANID, TLVPSKc, TLVSecurityPolicy,
+	} {
+		if !v.Has(t) {
+			return false
+		}
+	}
+	return true
+}
+
 // sized is the first sub-TLV of type t when ok accepts its length.
 func (v DatasetView) sized(t TLVType, ok func(n int) bool) ([]byte, error) {
 	value, found := v.Locate(t)
@@ -140,6 +155,15 @@ func tlvName(t TLVType) string {
 // big-endian.
 func (v DatasetView) ActiveTimestamp() (uint64, error) {
 	b, err := v.sized(TLVActiveTimestamp, exactly(8))
+	if err != nil {
+		return 0, err
+	}
+	return binary.BigEndian.Uint64(b), nil
+}
+
+// PendingTimestamp is GetPendingTimestamp: eight bytes, big-endian.
+func (v DatasetView) PendingTimestamp() (uint64, error) {
+	b, err := v.sized(TLVPendingTimestamp, exactly(8))
 	if err != nil {
 		return 0, err
 	}

@@ -4,133 +4,207 @@
 package node
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"errors"
-	"log/slog"
-	"runtime"
-	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/secure/spake2"
 )
 
-// lockedBuffer is a log sink several goroutines write.
-type lockedBuffer struct {
-	mu sync.Mutex
-	b  bytes.Buffer
+// attachedPase is the PASE acceptor attached to the bridge, with the
+// configured one to compare it with.
+func (h *commissioningHost) attachedPase() (attached, baseline *bridge.PerExchangePaseProvider) {
+	h.installMu.Lock()
+	defer h.installMu.Unlock()
+	return h.acceptor, h.baseline
 }
 
-func (l *lockedBuffer) Write(p []byte) (int, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.b.Write(p)
-}
-
-func (l *lockedBuffer) String() string {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.b.String()
-}
-
-// TestBasicWindowRefusedUnderTheInstallLock (review II, R2-P6-conc-2413):
-// a basic window decides against an administrator's window under the
-// lock the acceptor's install takes, so an administrator's window that
-// opens while the basic one waits for that lock refuses the basic one —
-// ErrAdministratorWindowOpen — before it installs an acceptor, which
-// would replace the administrator's.
-func TestBasicWindowRefusedUnderTheInstallLock(t *testing.T) {
-	t.Parallel()
-	n, _, _ := commissionedKeeperNode(t, mdns.NewNoop())
-	ctx := t.Context()
-	var logs lockedBuffer
-	n.window.logger = slog.New(slog.NewTextHandler(&logs, nil))
-	salt := make([]byte, 16)
-	if _, err := rand.Read(salt); err != nil {
-		t.Fatal(err)
-	}
-	creds := WindowCredentials{Passcode: 34567890, Discriminator: 0x123, PBKDFIterations: 1000, Salt: salt}
-
-	n.window.installMu.Lock()
-	done := make(chan error, 1)
-	go func() { done <- n.OpenBasicWindow(ctx, creds) }()
-	// The basic window waits for the install's lock meanwhile.
-	waitBlockedIn(t, "installVerifierContext")
-	if err := n.br.CommissioningWindow().OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Discriminator: 100}); err != nil {
-		n.window.installMu.Unlock()
-		t.Fatalf("administrator OpenWindow: %v", err)
-	}
-	n.window.installMu.Unlock()
-	if err := <-done; !errors.Is(err, bridge.ErrAdministratorWindowOpen) {
-		t.Fatalf("OpenBasicWindow = %v, want ErrAdministratorWindowOpen", err)
-	}
-	if strings.Contains(logs.String(), "pase.window.verifier_installed") {
-		t.Errorf("the refused basic window installed an acceptor:\n%s", logs.String())
-	}
-}
-
-// TestBasicWindowRefusedAfterItsInstallKeepsTheAdministratorsAcceptor
-// (review II, R3-conc-3751): an administrator's basic window that opens
-// after a basic window installed its acceptor and before it recorded its
-// window refuses the basic window (ErrAdministratorWindowOpen), and the
-// refused window's restore leaves the administrator's window with the
-// configured PASE acceptor, not with none.
-func TestBasicWindowRefusedAfterItsInstallKeepsTheAdministratorsAcceptor(t *testing.T) {
-	t.Parallel()
-	n, _, _ := commissionedKeeperNode(t, mdns.NewNoop())
-	ctx := t.Context()
-	salt := make([]byte, 16)
-	if _, err := rand.Read(salt); err != nil {
-		t.Fatal(err)
-	}
-	creds := WindowCredentials{Passcode: 34567890, Discriminator: 0x123, PBKDFIterations: 1000, Salt: salt}
-	var adminErr error
-	n.window.testAfterInstall = func() {
-		// OpenWindow runs the window's transition before it returns.
-		adminErr = n.br.CommissioningWindow().OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true})
-	}
-	if err := n.OpenBasicWindow(ctx, creds); !errors.Is(err, bridge.ErrAdministratorWindowOpen) {
-		t.Fatalf("OpenBasicWindow = %v (administrator OpenWindow: %v), want ErrAdministratorWindowOpen", err, adminErr)
-	}
-	if adminErr != nil {
-		t.Fatalf("administrator OpenWindow: %v", adminErr)
-	}
-	if w := n.br.CommissioningWindow(); !w.IsOpen(context.Background()) || w.IsOwnWindow() {
-		t.Fatal("the administrator's basic window is not open")
-	}
-	n.window.installMu.Lock()
-	acceptor, active, baseline := n.window.acceptor, n.window.active, n.window.baseline
-	n.window.installMu.Unlock()
-	if acceptor == nil || acceptor != baseline || active != nil {
-		t.Errorf("administrator's basic window: acceptor %p (configured %p), window provider %p; want the configured acceptor", acceptor, baseline, active)
-	}
-}
-
-// waitBlockedIn returns once a goroutine waits for a mutex inside fn,
-// read from the goroutines' stacks: no wall-clock wait.
-func waitBlockedIn(t *testing.T, fn string) {
+// windowCreds are credentials of a basic window.
+func windowCreds(t *testing.T) WindowCredentials {
 	t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); runtime.Gosched() {
-		if blockedIn(fn) {
-			return
-		}
+	salt := make([]byte, 16)
+	if _, err := rand.Read(salt); err != nil {
+		t.Fatal(err)
 	}
-	t.Fatalf("no goroutine waits for a lock in %s", fn)
+	return WindowCredentials{Passcode: 34567890, Discriminator: 0x123, PBKDFIterations: 1000, Salt: salt}
 }
 
-// blockedIn reports whether a goroutine waits for a mutex inside fn.
-func blockedIn(fn string) bool {
-	buf := make([]byte, 1<<20)
-	stacks := string(buf[:runtime.Stack(buf, true)])
-	for _, g := range strings.Split(stacks, "\n\n") {
-		if strings.Contains(g, "sync.(*Mutex).Lock") && strings.Contains(g, fn) {
-			return true
+// TestRefusedBasicWindowLeavesTheAdministratorsAcceptor (review II,
+// R2-P6-conc-2413, R3-conc-3751): a basic window's acceptor is attached by
+// the transition of the window it opened, so a basic window refused while
+// an administrator's is open (ErrAdministratorWindowOpen) never touches
+// that window's acceptor: the administrator's verifier, or the configured
+// passcode of its basic window.
+func TestRefusedBasicWindowLeavesTheAdministratorsAcceptor(t *testing.T) {
+	t.Parallel()
+	for name, params := range map[string]core.OpenWindowParams{
+		"enhanced": {CommissioningTimeoutSeconds: 180, Discriminator: 100, PAKEPasscodeVerifier: testVerifier(t), Iterations: 1000, Salt: stopTestSalt},
+		"basic":    {CommissioningTimeoutSeconds: 180, IsBasicWindow: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			n, _, _ := commissionedKeeperNode(t, mdns.NewNoop())
+			ctx := t.Context()
+			if err := n.br.CommissioningWindow().OpenWindow(ctx, params); err != nil {
+				t.Fatalf("administrator OpenWindow: %v", err)
+			}
+			before, baseline := n.window.attachedPase()
+			if before == nil || (before == baseline) != params.IsBasicWindow {
+				t.Fatalf("the administrator's window: acceptor %p, configured %p", before, baseline)
+			}
+			if err := n.OpenBasicWindow(ctx, windowCreds(t)); !errors.Is(err, bridge.ErrAdministratorWindowOpen) {
+				t.Fatalf("OpenBasicWindow = %v, want ErrAdministratorWindowOpen", err)
+			}
+			if after, _ := n.window.attachedPase(); after != before {
+				t.Errorf("the refused basic window changed the acceptor from %p to %p", before, after)
+			}
+			if len(n.window.opening) != 0 {
+				t.Errorf("%d acceptors left of the refused open", len(n.window.opening))
+			}
+		})
+	}
+}
+
+// closingInstaller closes the window before it hands the verifier on.
+type closingInstaller struct {
+	bridge.PaseVerifierInstaller
+	window    *bridge.CommissioningWindow
+	installed func()
+}
+
+func (c closingInstaller) InstallVerifier(verifier []byte, iterations uint32, salt []byte) (func(), error) {
+	c.window.CloseFor(bridge.WindowClosedRevoked)
+	restore, err := c.PaseVerifierInstaller.InstallVerifier(verifier, iterations, salt)
+	c.installed()
+	return restore, err
+}
+
+// TestVerifierOfAClosedWindowIsNotInstalled: an administrator's window
+// closed between its open and the install of its verifier gets no
+// acceptor, not even until the open's own check.
+func TestVerifierOfAClosedWindowIsNotInstalled(t *testing.T) {
+	t.Parallel()
+	n, _, _ := commissionedKeeperNode(t, mdns.NewNoop())
+	w := n.br.CommissioningWindow()
+	installed := false
+	w.SetPaseVerifierInstaller(closingInstaller{PaseVerifierInstaller: n.window, window: w, installed: func() {
+		installed = true
+		if p, _ := n.window.attachedPase(); p != nil {
+			t.Error("the verifier of a closed window was attached")
+		}
+	}})
+	if err := w.OpenWindow(t.Context(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Discriminator: 100, PAKEPasscodeVerifier: testVerifier(t), Iterations: 1000, Salt: stopTestSalt}); err != nil {
+		t.Fatalf("OpenWindow: %v", err)
+	}
+	if !installed {
+		t.Fatal("the verifier was never handed over")
+	}
+	if p, _ := n.window.attachedPase(); p != nil || n.Window().Open {
+		t.Errorf("after the open: acceptor %p, window open %v", p, n.Window().Open)
+	}
+}
+
+// TestOverlappingWindowTransitions opens and closes the window from
+// several goroutines — the node's own, basic ones, administrators' — and
+// asserts after every close of a round that nothing is left: no acceptor,
+// no record.
+func TestOverlappingWindowTransitions(t *testing.T) {
+	t.Parallel()
+	n, _, _ := commissionedKeeperNode(t, mdns.NewNoop())
+	ctx, w := t.Context(), n.br.CommissioningWindow()
+	creds, verifier := windowCreds(t), testVerifier(t)
+	actions := []func(){
+		func() { _ = n.OpenOwnWindow(ctx, 0) },
+		func() { _ = n.OpenBasicWindow(ctx, creds) },
+		func() {
+			_ = w.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true})
+		},
+		func() {
+			_ = w.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Discriminator: 100, PAKEPasscodeVerifier: verifier, Iterations: 1000, Salt: stopTestSalt})
+		},
+		func() { _ = w.RevokeWindow(ctx) },
+		func() { w.CloseFor(bridge.WindowClosedByHost) },
+	}
+	for round := range 50 {
+		var wg sync.WaitGroup
+		for _, act := range actions {
+			wg.Go(act)
+		}
+		wg.Wait()
+		w.CloseFor(bridge.WindowClosedByHost)
+		if p, _ := n.window.attachedPase(); p != nil {
+			t.Fatalf("round %d: an acceptor is attached to the closed window", round)
+		}
+		if s := n.Window(); s.Open || s.CommissioningMode != 0 {
+			t.Fatalf("round %d: window %+v, want closed and not advertised", round, s)
+		}
+		n.window.installMu.Lock()
+		active, opening := n.window.active, len(n.window.opening)
+		n.window.installMu.Unlock()
+		if active != nil || opening != 0 {
+			t.Fatalf("round %d: window acceptor %p, %d opening", round, active, opening)
 		}
 	}
-	return false
+}
+
+// hookAdvertiser runs publish in each commissionable publish.
+type hookAdvertiser struct {
+	*mdns.Noop
+	publish func()
+}
+
+func (a *hookAdvertiser) Publish(ctx context.Context, svc mdns.Service) error {
+	if svc.ServiceType == mdns.ServiceTypeCommissionable && a.publish != nil {
+		a.publish()
+	}
+	return a.Noop.Publish(ctx, svc)
+}
+
+// TestWindowClosedWhileItsRecordIsPublished: a host that closes the window
+// from inside the publish of its record gets its call back, with no
+// acceptor attached, and the record is withdrawn once the publish is
+// through.
+func TestWindowClosedWhileItsRecordIsPublished(t *testing.T) {
+	t.Parallel()
+	adv := &hookAdvertiser{Noop: mdns.NewNoop()}
+	n, _, _ := commissionedKeeperNode(t, adv)
+	ctx := t.Context()
+	published := 0
+	adv.publish = func() {
+		published++
+		if err := n.CloseWindow(ctx); err != nil {
+			t.Errorf("CloseWindow: %v", err)
+		}
+		if p, _ := n.window.attachedPase(); p != nil {
+			t.Error("an acceptor is attached after CloseWindow returned")
+		}
+	}
+	if err := n.OpenOwnWindow(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	if published != 1 {
+		t.Errorf("%d publishes, want one", published)
+	}
+	if s := n.Window(); s.Open || s.CommissioningMode != 0 {
+		t.Errorf("window %+v, want closed and not advertised", s)
+	}
+}
+
+// testVerifier is an administrator's PASE verifier.
+func testVerifier(t *testing.T) []byte {
+	t.Helper()
+	vc, err := spake2.NewVerifierContext(20202020, stopTestSalt, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := vc.L.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return append(vc.W0.FillBytes(make([]byte, spake2.VerifierW0Size)), l...)
 }

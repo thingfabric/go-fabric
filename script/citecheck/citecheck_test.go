@@ -1261,8 +1261,10 @@ func TestCitecheckChipTree(t *testing.T) {
 // TestWriteInteraction and TestFabricTable at the harness commit.
 // 293 / 92: the camera simulation's session descriptions cite the RFCs, no
 // file outside connectedhomeip.
+// 292 / 92 with ThreadBorderRouterManagement re-read at 043d5633: one
+// ambiguous citation gone.
 const (
-	citecheckChipHardRatchet  = 293
+	citecheckChipHardRatchet  = 292
 	citecheckChipDriftRatchet = 92
 )
 
