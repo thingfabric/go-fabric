@@ -263,7 +263,7 @@ func (s *Service) startResolution(found chan struct{}) func() { //nolint:funlen 
 	mainCancel, _ = s.names.solicitor.discover(&solicitation{
 		name:       s.name,
 		types:      []mdns.DNSType{mdns.DNSTypeSRV, mdns.DNSTypeTXT},
-		associated: &associated{fn: hosts.snapshotKeys},
+		associated: &associated{own: hosts.snapshotKeys},
 	}, nil)
 	return stop
 }

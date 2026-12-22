@@ -367,7 +367,7 @@ type Scanner struct {
 	waiters             []*waiter
 	speculative         *omap[string, *speculativeTarget]
 	speculativeObserver *nameObserver
-	cleanupTimer        stopper
+	cleanupTimer        *timer
 	closed              bool
 }
 
@@ -413,14 +413,9 @@ func isCommissionableName(name string) bool {
 }
 
 func (s *Scanner) armCleanup() {
-	s.cleanupTimer = s.names.clock.AfterFunc(speculativeCleanupInterval, func() {
-		s.names.loop.post(func() {
-			if s.closed {
-				return
-			}
-			s.pruneSpeculativeTargets()
-			s.armCleanup()
-		})
+	s.cleanupTimer = s.names.loop.after(s.names.clock, speculativeCleanupInterval, func() {
+		s.pruneSpeculativeTargets()
+		s.armCleanup()
 	})
 }
 
@@ -659,9 +654,7 @@ func (s *Scanner) close() {
 	for _, w := range s.waiters {
 		w.cancel()
 	}
-	if s.cleanupTimer != nil {
-		s.cleanupTimer.Stop()
-	}
+	s.cleanupTimer.stop()
 	for _, key := range s.speculative.snapshotKeys() {
 		t, _ := s.speculative.get(key)
 		t.cancel()

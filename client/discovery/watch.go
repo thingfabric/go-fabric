@@ -39,10 +39,11 @@ func (s NameState) SRVTarget() string {
 // with one of suffixes, compared case-insensitively: when the name is
 // discovered (a name already discovered at once), after each coalesced
 // change of its records, and with Discovered false when its last record
-// went — until the returned stop is called. fn runs on the cache's
-// goroutine, one call at a time; it must not call back into the cache,
-// whose methods wait for that goroutine. Watch admits no record: what is
-// watched must already enter the cache (the ingress filter, a browse).
+// went — until the returned stop is called. fn runs under the rule for
+// callbacks ([Names]). stop is idempotent; once it returned no call of fn
+// starts, and one in progress on another goroutine may still finish. Watch
+// admits no record: what is watched must already enter the cache (the
+// ingress filter, a browse).
 // Mirrors the observers matter.js's border-router registry keeps on the
 // cache: one on names.discovered and one per instance name
 // (packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:133-135,
@@ -59,7 +60,7 @@ func (n *Names) Watch(suffixes []string, fn func(NameState)) (stop func()) {
 	return func() { _ = n.loop.call(w.stop) }
 }
 
-// watch is one [Names.Watch]; its state is the loop's.
+// watch is one [Names.Watch]; loop.mu guards its state.
 type watch struct {
 	n        *Names
 	suffixes []string
@@ -114,8 +115,21 @@ func (w *watch) discovered(nm *Name) {
 	if !nm.notified {
 		// A name the packet in progress discovered has its change batch
 		// queued, which the observer now hears; report the others here.
-		w.fn(w.state(nm))
+		w.tell(w.state(nm))
 	}
+}
+
+// tell puts a call of fn in the outbox; it is dropped when the watch has
+// stopped by the time it is due.
+func (w *watch) tell(st NameState) {
+	w.n.loop.send(func() {
+		w.n.loop.mu.Lock()
+		stopped := w.stopped
+		w.n.loop.mu.Unlock()
+		if !stopped {
+			w.fn(st)
+		}
+	})
 }
 
 // changed reports a watched name's change; a name that lost its last
@@ -129,7 +143,7 @@ func (w *watch) changed(nm *Name, o *nameObserver) {
 		delete(w.names, nm)
 		nm.off(o)
 	}
-	w.fn(st)
+	w.tell(st)
 }
 
 func (w *watch) state(nm *Name) NameState {

@@ -149,6 +149,17 @@ type discoveredObserver struct {
 // and replayed once an SRV names that host — but only from a packet that
 // carried a relevant record, so unrelated LAN announcements cannot attach
 // addresses to a later Matter SRV target.
+//
+// The methods of a Names, and of the views built on it, may be called from
+// any goroutine. Query packets and callbacks ([Names.Watch]'s fn, a
+// [Solicitation]'s AssociatedNames) leave after the cache's lock is
+// released, one at a time and in the order the cache decided them, on the
+// goroutine whose call, packet or timer caused them or on the one that is
+// delivering already. A callback may call every method of the cache, the
+// function that stops it included, except [Names.Close], which waits for
+// the callback in progress. What such a call sends or tells follows once
+// the callback returned; one that waits for an answer from the network
+// belongs in a goroutine of its own.
 type Names struct {
 	conn   mdns.QueryConn
 	logger *slog.Logger
@@ -169,11 +180,12 @@ type Names struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
-	// streams counts the AddressChanges goroutines of every service; Close
-	// waits for them. Added to on the loop only.
+	// streams counts the reader and the AddressChanges goroutines of every
+	// service; Close waits for them. Added to in a turn only, the reader
+	// before the cache is shared.
 	streams sync.WaitGroup
 
-	// Loop-owned state below.
+	// loop.mu guards the state below.
 	names     *omap[string, *Name]
 	stagedIPs *omap[string, []stagedIP]
 	// stagedCount is the number of addresses in stagedIPs; they count
@@ -190,11 +202,9 @@ type Names struct {
 	installed         *list.List
 	resolvedInstalled *list.List
 	inResolved        map[*Record]bool
-	expiryTimer       stopper
+	expiryTimer       *timer
 	expiryAt          time.Time
-	pruneTimer        stopper
 	currentBatch      *[]*Name
-	closed            bool
 }
 
 // namesConfig carries the knobs tests turn; production uses the defaults.
@@ -255,7 +265,9 @@ func newNames(conn mdns.QueryConn, logger *slog.Logger, cfg namesConfig) *Names 
 	n.filters = append(n.filters, &ingressFilter{accept: isAdmittedServiceRecord})
 	n.solicitor = newSolicitor(n)
 	n.armPrune()
-	go n.run()
+	if conn != nil {
+		n.streams.Go(n.receive)
+	}
 	return n
 }
 
@@ -270,24 +282,18 @@ func interfaceNameOf(index int) string {
 	return ifi.Name
 }
 
-func (n *Names) run() {
-	defer close(n.loop.done)
-	var responses <-chan mdns.QueryResponse
-	if n.conn != nil {
-		responses = n.conn.Responses()
-	}
+// receive takes in the connection's responses, each in a turn of its own,
+// until the connection delivers no more or the cache closes.
+func (n *Names) receive() {
+	responses := n.conn.Responses()
 	for {
 		select {
-		case t := <-n.loop.ops:
-			n.loop.exec(t)
 		case r, ok := <-responses:
 			if !ok {
-				responses = nil
-				continue
+				return
 			}
-			n.loop.exec(task{fn: func() { n.handleMessage(r) }})
-		case <-n.loop.closing:
-			n.loop.exec(task{fn: n.shutdown})
+			n.loop.post(func() { n.handleMessage(r) })
+		case <-n.loop.done:
 			return
 		}
 	}
@@ -298,9 +304,7 @@ func (n *Names) run() {
 // returns, the connection closes. Idempotent.
 func (n *Names) Close() error {
 	n.closeOnce.Do(func() {
-		n.cancel()
-		close(n.loop.closing)
-		<-n.loop.done
+		n.loop.close(n.shutdown)
 		n.streams.Wait()
 		if n.conn != nil {
 			_ = n.conn.Close()
@@ -753,14 +757,9 @@ func (n *Names) pruneStagedIPs() {
 }
 
 func (n *Names) armPrune() {
-	n.pruneTimer = n.clock.AfterFunc(stagedIPPruneInterval, func() {
-		n.loop.post(func() {
-			if n.closed {
-				return
-			}
-			n.pruneStagedIPs()
-			n.armPrune()
-		})
+	n.loop.after(n.clock, stagedIPPruneInterval, func() {
+		n.pruneStagedIPs()
+		n.armPrune()
 	})
 }
 
@@ -816,24 +815,16 @@ func (n *Names) reclassify(nm *Name) {
 }
 
 func (n *Names) armExpiry(at time.Time) {
-	if n.closed {
-		return
-	}
 	if n.expiryTimer != nil {
-		n.expiryTimer.Stop()
+		n.expiryTimer.stop()
 	}
 	n.expiryAt = at
-	n.expiryTimer = n.clock.AfterFunc(max(at.Sub(n.clock.Now()), 0), func() {
-		n.loop.post(n.expireDue)
-	})
+	n.expiryTimer = n.loop.after(n.clock, max(at.Sub(n.clock.Now()), 0), n.expireDue)
 }
 
 // expireDue deletes every record whose time has come and re-arms the timer
 // for the next.
 func (n *Names) expireDue() {
-	if n.closed {
-		return
-	}
 	n.expiryTimer = nil
 	now := n.clock.Now()
 	var due []*Record
@@ -863,16 +854,10 @@ func (n *Names) expireDue() {
 	}
 }
 
-// shutdown runs on the loop when Close is called.
+// shutdown is the cache's last turn, when Close is called.
 func (n *Names) shutdown() {
-	n.closed = true
+	n.cancel()
 	n.solicitor.close()
-	if n.expiryTimer != nil {
-		n.expiryTimer.Stop()
-	}
-	if n.pruneTimer != nil {
-		n.pruneTimer.Stop()
-	}
 	n.stagedIPs.clear()
 	n.stagedCount = 0
 	n.discovered = nil

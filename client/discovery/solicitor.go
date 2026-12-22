@@ -162,9 +162,8 @@ type Solicitation struct {
 	RecordTypes []mdns.DNSType
 	// AssociatedNames, when set, returns further names whose records go
 	// into the query as known answers. It is read when the query is built,
-	// so it may change between retries. It runs on the cache's goroutine
-	// and must not call back into the cache — a [Name]'s methods included
-	// — whose methods wait for that goroutine (review II, R3-api-3553).
+	// so it may change between retries. It runs without the cache's lock
+	// under the rule for callbacks ([Names]).
 	AssociatedNames func() []*Name
 }
 
@@ -177,7 +176,13 @@ type Discovery struct {
 	Retries *Retries
 }
 
-type associated struct{ fn func() []*Name }
+// associated is a solicitation's further names: the caller's function,
+// which runs without the cache's lock, or the package's own, which runs
+// with it.
+type associated struct {
+	caller func() []*Name
+	own    func() []*Name
+}
 
 type solicitation struct {
 	name       *Name
@@ -193,7 +198,7 @@ type pendingSolicitation struct {
 
 type activeDiscovery struct {
 	waiting  map[*discoveryHandle]struct{}
-	timer    stopper
+	timer    *timer
 	aborted  bool
 	finished chan struct{}
 }
@@ -260,7 +265,7 @@ func (s *Solicitor) Discover(ctx context.Context, d Discovery) error {
 func solicitationOf(sol Solicitation) *solicitation {
 	so := &solicitation{name: sol.Name, types: slices.Clone(sol.RecordTypes)}
 	if sol.AssociatedNames != nil {
-		so.associated = &associated{fn: sol.AssociatedNames}
+		so.associated = &associated{caller: sol.AssociatedNames}
 	}
 	return so
 }
@@ -327,14 +332,9 @@ func (s *Solicitor) run(so *solicitation, retries *Retries, active *activeDiscov
 			s.finish(active)
 			return
 		}
-		active.timer = s.names.clock.AfterFunc(interval, func() {
-			s.names.loop.post(func() {
-				if active.aborted {
-					return
-				}
-				s.solicit(so)
-				step()
-			})
+		active.timer = s.names.loop.after(s.names.clock, interval, func() {
+			s.solicit(so)
+			step()
 		})
 	}
 	step()
@@ -346,7 +346,7 @@ func (s *Solicitor) abort(active *activeDiscovery) {
 	}
 	active.aborted = true
 	if active.timer != nil {
-		active.timer.Stop()
+		active.timer.stop()
 	}
 	s.finish(active)
 }
@@ -359,31 +359,34 @@ func (s *Solicitor) finish(active *activeDiscovery) {
 	}
 }
 
-// emit sends the pending solicitations as one query whose known answers
-// are the solicited and associated names' records. Mirrors matter.js
-// effbe2151 DnssdSolicitor.ts:213-268.
+// emit puts the pending solicitations in the outbox as one query. Mirrors
+// matter.js effbe2151 DnssdSolicitor.ts:213-268.
 func (s *Solicitor) emit() {
 	s.scheduled = false
-	if s.closed {
-		return
-	}
 	entries := s.toSolicit.values()
 	s.toSolicit.clear()
+	if slices.ContainsFunc(entries, func(e *pendingSolicitation) bool { return len(e.types) > 0 }) {
+		s.names.loop.send(func() { s.query(entries) })
+	}
+}
+
+// query sends one query for entries, whose known answers are the solicited
+// and associated names' records. It runs without the lock.
+func (s *Solicitor) query(entries []*pendingSolicitation) {
 	var questions []mdns.DNSQuestion
-	var answers []mdns.DNSRecord
-	now := s.names.clock.Now()
+	further := make(map[*associated][]*Name)
 	for _, e := range entries {
 		for _, t := range e.types {
 			questions = append(questions, mdns.DNSQuestion{Name: e.name.qname, Type: t})
 		}
-		answers = append(answers, knownAnswersOf(e.name, now)...)
 		for _, a := range e.associated {
-			for _, nm := range a.fn() {
-				answers = append(answers, knownAnswersOf(nm, now)...)
+			if a.caller != nil {
+				further[a] = a.caller()
 			}
 		}
 	}
-	if len(questions) == 0 {
+	answers, open := s.knownAnswers(entries, further)
+	if !open {
 		return
 	}
 	// A query too large for one message is split as matter.js's
@@ -407,6 +410,31 @@ func (s *Solicitor) emit() {
 	if err != nil {
 		s.names.logger.Warn("matter.discovery.solicit", slog.Any("err", err))
 	}
+}
+
+// knownAnswers are the known answers of entries, further the names the
+// callers' functions gave; false on a closed cache.
+func (s *Solicitor) knownAnswers(entries []*pendingSolicitation, further map[*associated][]*Name) ([]mdns.DNSRecord, bool) {
+	s.names.loop.mu.Lock()
+	defer s.names.loop.mu.Unlock()
+	if s.names.loop.closed {
+		return nil, false
+	}
+	var answers []mdns.DNSRecord
+	now := s.names.clock.Now()
+	for _, e := range entries {
+		answers = append(answers, knownAnswersOf(e.name, now)...)
+		for _, a := range e.associated {
+			names := further[a]
+			if a.own != nil {
+				names = a.own()
+			}
+			for _, nm := range names {
+				answers = append(answers, knownAnswersOf(nm, now)...)
+			}
+		}
+	}
+	return answers, true
 }
 
 // knownAnswersOf gives a name's records as known answers: each with its

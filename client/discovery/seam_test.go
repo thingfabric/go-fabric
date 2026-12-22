@@ -6,6 +6,8 @@ package discovery
 import (
 	"errors"
 	"testing"
+
+	"thingfabric.dev/go-fabric/mdns"
 )
 
 // The functions below are the only place in the package's tests that knows
@@ -25,6 +27,12 @@ func inTurn(t *testing.T, n *Names, fn func()) {
 // settled waits until the turns begun so far have ended; on a closed cache
 // they have.
 func settled(n *Names) { _ = n.loop.call(func() {}) }
+
+// receiveNow processes one response as the cache's reader does; a closed
+// cache takes none.
+func receiveNow(n *Names, r mdns.QueryResponse) {
+	n.loop.post(func() { n.handleMessage(r) })
+}
 
 // nameCount is how many names the cache holds, those without a record
 // included.
