@@ -103,7 +103,7 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 
 ```mermaid
 flowchart TD
-  L8["support (65)"]
+  L8["support (66)"]
   L7["facade (3)"]
   L6["roles (24)"]
   L5["endpoints (6)"]
@@ -111,13 +111,13 @@ flowchart TD
   L3["model-and-protocol (169)"]
   L2["security-and-storage (22)"]
   L1["transport (9)"]
-  L0["foundation (29)"]
+  L0["foundation (30)"]
   L8 -->|7| L7
   L8 -->|33| L6
   L8 -->|10| L5
   L8 -->|10| L4
   L8 -->|178| L3
-  L8 -->|13| L2
+  L8 -->|14| L2
   L8 -->|17| L1
   L8 -->|37| L0
   L7 -->|3| L6
@@ -132,7 +132,7 @@ flowchart TD
   L6 -->|266| L3
   L6 -->|39| L2
   L6 -->|20| L1
-  L6 -->|71| L0
+  L6 -->|72| L0
   L5 -->|32| L4
   L5 -->|155| L3
   L5 -->|1| L1
@@ -142,7 +142,7 @@ flowchart TD
   L4 -->|123| L0
   L3 -->|23| L2
   L3 -->|13| L1
-  L3 -->|465| L0
+  L3 -->|466| L0
   L2 -->|7| L1
   L2 -->|39| L0
   L1 -->|12| L0
@@ -150,7 +150,7 @@ flowchart TD
 
 ### support
 
-65 packages.
+66 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -179,6 +179,7 @@ flowchart TD
 | `internal/chiptool` | Package chiptool is this module's real-controller guard: it drives the CSA reference commissioner (chip-tool) and the CSA certification test harness (the YAML runner and the Python TC\_\* cases) against the reference daemon in examples/reference-bridge. |
 | `internal/failsafetest` | Package failsafetest is test support for the fail-safe role of the root's GeneralCommissioning server (\[core.FailSafeContext\]): a role whose hooks a test sets, and the servers built with it. |
 | `internal/paritytest` | Package paritytest is the shared support of the cluster packages' \*\_parity\_matterjs\_test.go files: the cluster entries of parity/schema.json, the matter.js HEAD pin, and one evaluator for the matter.js conformance expressions those tests check a server's attribute, command and event lists against. |
+| `internal/storeimage` | Package storeimage is test support: databases that begin with their schema. |
 | `internal/tracing/tracetest` | Package tracetest is a test's \[contract.Tracer\]: a \[Recorder\] that keeps every span with its parent, links, attributes, events and outcome, and fails the test on anything the port forbids — a span name, an event name or an attribute key outside contract's named sets, a span ended twice, an attribute after the end, a nil failure (concept v16 rules T6, D). |
 | `script/aheadcheck` | Package main implements the Ahead-of-matter.js marker check (issue #274, brief CN, \`make ahead-check\`). |
 | `script/apidiff` | Command apidiff is the API-break guard (ADR 0025 principle 9, concept v6 A.4): it compares the public packages of the module with the last release tag and prints the incompatible changes; with -check it fails when one of them is not named under \[Unreleased\] in CHANGELOG.md — in its Changed, Removed or Deprecated section — the README's rule "a break that is not in the changelog does not ship". |
@@ -538,7 +539,7 @@ flowchart TD
 
 ### foundation
 
-29 packages.
+30 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -561,6 +562,7 @@ flowchart TD
 | `internal/ordered` | Package ordered is the module's map that iterates in the order its keys were added, for the tables whose order is seen: on the wire, in a list a host reads, or in the order callbacks run. |
 | `internal/pairsignal` | Package pairsignal carries the device side's diagnostic signals from where they happen — the bridge's PASE responder and invoke path, the root's GeneralCommissioning fail-safe, the Wi-Fi NetworkCommissioning server, the CASE responder, the subscription reporter, the fabric teardown and the operational advertisement — to the node's diagnostic recorders: the pairing recorder (node/diagreport.go) and the reachability recorder (node/diagreport\_reach.go), which share one sink — and the OTA signals of both roles (cluster/core's provider and requestor, the controller's update manager) to the ota recorders (internal/diagrecord/ota.go). |
 | `internal/portbind` | Package portbind classifies a listen error for the UDP/TCP port pair the bridge and the controller bind: \[Taken\] reports whether the TCP listener failed because its port cannot be bound while another port might be, the condition on which an auto-assigned pair is bound again (bridge openTransports, controller bindTransports). |
+| `internal/restticker` | Package restticker is the ticker of a loop that polls while it has work and rests while it knows when the next work is due: the subscription engine's and the bridge's acknowledgement pump's. |
 | `internal/serialqueue` | Package serialqueue is the serial callback goroutine of the facade's \`…Async\` callbacks: a device's (device) and the node's own (node's OnDiagnosticEventAsync). |
 | `internal/serverlife` | Package serverlife is the background work one cluster server owns: a context of the server's own, which the work a command starts after its answer runs under, and the goroutines that run it. |
 | `internal/sessionturn` | Package sessionturn carries the turn of a session's message through the context its handler runs under: the bridge hands a session's messages to their handlers one at a time, in arrival order (bridge/session\_order.go), and a handler that waits for something other than the session's next message — the peer's answer on the same session, a held WebRTC signal (decision 744, cluster/camera Requestor.HoldUnknownSignals) — hands the turn on first, so the message it waits for is not queued behind it. |
