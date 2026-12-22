@@ -344,3 +344,54 @@ func TestCharacterization_ServiceTellsAPacketOnce(t *testing.T) {
 		}
 	})
 }
+
+// TestCharacterization_GoodbyeWithoutARecord pins that a withdrawal of
+// something the cache does not hold changes nothing: a known name is not
+// told, an unknown one does not stay.
+func TestCharacterization_GoodbyeWithoutARecord(t *testing.T) {
+	t.Parallel()
+	characterize(t, func(l *lan) {
+		t := l.t
+		l.receive(srv(chInstA, chHostA))
+		stop := watchEvents(l, "")
+		defer stop()
+		l.takeEvents()
+		l.receive(goodbye(txt(chInstA, `"D=1"`)), goodbye(srv(chInstB, chHostB)), chHostB+" 0 A 192.0.2.1", chHostA+" 0 A 192.0.2.1")
+		l.advance(10 * time.Second)
+		wantEqual(t, "callbacks", l.takeEvents(), nil)
+		if !l.names.Has(chInstA) || l.names.Has(chInstB) || l.names.Has(chHostB) {
+			t.Fatal("the cache's names changed")
+		}
+	})
+}
+
+// TestCharacterization_AddressesAheadOfTheirService pins addresses that
+// arrive before a service names their host: each waits for its own
+// lifetime, counted from its arrival also once the service has come.
+func TestCharacterization_AddressesAheadOfTheirService(t *testing.T) {
+	t.Parallel()
+	characterize(t, func(l *lan) {
+		t := l.t
+		l.receive(txt(chInstB, `"D=1"`), chHostA+" 20 A 192.0.2.1", chHostA+" 60 A 192.0.2.2", aaaa(chHostA, "fd00::1"))
+		if l.names.Has(chHostA) {
+			t.Fatal("a host no service names is in the cache")
+		}
+		l.advance(30 * time.Second)
+		l.receive(srv(chInstA, chHostA))
+		svc := discovery.NewService(l.names, chInstA)
+		defer svc.Close()
+		held := func() []string {
+			addrs := svc.Addresses()
+			out := make([]string, 0, len(addrs))
+			for _, a := range addrs {
+				out = append(out, a.IP.String())
+			}
+			return out
+		}
+		wantEqual(t, "when the service comes", held(), []string{"fd00::1", "192.0.2.2"})
+		l.advance(33*time.Second - time.Millisecond)
+		wantEqual(t, "before the second end", held(), []string{"fd00::1", "192.0.2.2"})
+		l.advance(time.Millisecond)
+		wantEqual(t, "at the second end", held(), []string{"fd00::1"})
+	})
+}

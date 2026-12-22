@@ -239,3 +239,40 @@ func TestCharacterization_PointedInstanceIsAskedFor(t *testing.T) {
 		wantPackets(t, "known", l.take(), []string{chHostA + " A", chHostA + " AAAA"})
 	})
 }
+
+// TestCharacterization_DeviceThatLeavesAndReturns pins a device a search
+// waits for: gone before it had an address, it is forgotten, and told once
+// it is back with one; told already, its return is not told again.
+func TestCharacterization_DeviceThatLeavesAndReturns(t *testing.T) {
+	t.Parallel()
+	characterize(t, func(l *lan) {
+		t := l.t
+		s := discovery.NewScanner(l.names)
+		defer s.Close()
+		ctx, cancel := context.WithCancel(t.Context())
+		wait := background(func() int {
+			got, _ := s.FindCommissionable(ctx, discovery.AnyCommissionable(), func(_ context.Context, d discovery.Device) { l.event(label(d)) })
+			return len(got)
+		})
+		l.take()
+		gone := func() {
+			l.receive(goodbye(srv(chInstA, chHostA)), goodbye(txt(chInstA, `"D=1" "CM=1"`)), chHostA+" 0 AAAA fd00::a")
+			l.advance(time.Second)
+			if l.names.Has(chInstA) || len(s.Discovered(discovery.AnyCommissionable())) != 0 {
+				t.Fatal("the withdrawn device stayed")
+			}
+			l.takeEvents()
+		}
+		l.receive(srv(chInstA, chHostA), txt(chInstA, `"D=1" "CM=1"`))
+		gone()
+		l.receive(device(chInstA, chHostA, "fd00::a", 1)...)
+		wantEqual(t, "the return", l.takeEvents(), []string{"A:1"})
+		gone()
+		l.receive(device(chInstA, chHostA, "fd00::a", 1)...)
+		wantEqual(t, "a further return", l.takeEvents(), nil)
+		cancel()
+		if n := wait(); n != 1 {
+			t.Fatalf("the search returned %d devices, want 1", n)
+		}
+	})
+}
