@@ -150,6 +150,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - `cluster/core`: one change of a Descriptor list advances the root's or Aggregator's Descriptor DataVersion once. Concurrent reads during a topology change could advance it up to three times, so a controller was sent the unchanged cluster again.
 - `cluster/core`: ScenesManagement reads the scene-able attributes and their bounds from the generated definitions. AddScene keeps a ColorTemperatureMireds above 65279, as matter.js does; it was cut to 65279. StoreScene keeps a value a host's own server answers as a generated enum or a `spec.Nullable`, and logs one it cannot store; such a value was left out of the scene without a word.
 - `cluster/netinfra`: ThreadNetworkDirectory checks a changed network list before it changes the store, and reads the store's capacity once. With a store whose `Capacity` grew while the server ran, AddNetwork stored a network and then answered CONSTRAINT_ERROR, and `ReloadNetworks` served networks ThreadNetworks did not list; both now refuse and change nothing (AddNetwork with RESOURCE_EXHAUSTED).
+- `cluster/media`: a command commits the attributes its port changed. It committed the whole state the port was handed, so a `SetAttributes` of another attribute made while the port ran was lost.
 
 ## [0.45.0] — 2026-12-19
 

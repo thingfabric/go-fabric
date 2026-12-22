@@ -38,7 +38,7 @@
 // conformance makes optional is accepted only when the port implements it
 // — matter.js leaves an unimplemented command out of AcceptedCommandList
 // and answers it UNSUPPORTED_COMMAND (packages/node/src/node/integration/
-// ProtocolService.ts:541-545); one the conformance requires and the port
+// ProtocolService.ts:551-556 at effbe2151); one the conformance requires and the port
 // does not implement is refused at construction ([ErrNotImplemented]), as
 // matter.js's ValidatedElements reports "Implementation missing"
 // (packages/node/src/behavior/cluster/ValidatedElements.ts:357-371).
@@ -52,6 +52,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"sync"
 
@@ -346,24 +347,28 @@ func (s *stateful[S]) State(ctx context.Context) S {
 	return s.clone(s.read(ctx, s.srv))
 }
 
-// transact runs fn on a copy of the state and commits the copy when fn
-// succeeds; a state the definition refuses fails the command with
-// FAILURE. fn — the host port — runs without a lock of the server's: a
-// SetAttributes it makes meanwhile is overwritten by the command's commit
-// (the command wins the overlap). ctx is the command's: the read and the
-// commit run under it.
+// transact runs fn on a copy of the state and, when fn succeeds, commits
+// the attributes it changed on the copy; a state the definition refuses
+// fails the command with FAILURE. fn — the host port — runs without a lock
+// of the server's: of an attribute a SetAttributes sets meanwhile, the
+// command's value stands when it differs from the one fn was handed, the
+// host's otherwise — also when fn assigned the value it was handed. ctx is
+// the command's: the read and the commit run under it.
 func (s *stateful[S]) transact(ctx context.Context, fn func(st *S) (any, error)) (any, error) {
 	tx := s.srv.Begin(ctx)
 	defer tx.Commit() // after op's release: see op
 	s.op.Lock()
 	defer s.op.Unlock()
-	next := s.State(ctx)
+	before := s.State(ctx)
+	next := s.clone(before)
 	resp, err := fn(&next)
 	if err != nil {
 		return nil, err
 	}
 	vals, err := served(s.srv, s.values(next))
 	if err == nil {
+		held := s.values(before)
+		maps.DeleteFunc(vals, func(id datatype.AttributeID, v any) bool { return reflect.DeepEqual(v, held[id]) })
 		err = tx.SetAttributes(contract.OriginCommand, specbase.Values(vals))
 	}
 	if err != nil {
