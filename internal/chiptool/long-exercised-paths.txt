@@ -186,3 +186,4 @@ internal/valueenc/
 internal/valuejson/
 internal/vocabseam/
 internal/wrapseam/
+internal/writetx/

@@ -109,7 +109,7 @@ flowchart TD
   L5["endpoints (6)"]
   L4["servers (34)"]
   L3["model-and-protocol (169)"]
-  L2["security-and-storage (22)"]
+  L2["security-and-storage (23)"]
   L1["transport (9)"]
   L0["foundation (30)"]
   L8 -->|7| L7
@@ -130,7 +130,7 @@ flowchart TD
   L6 -->|6| L5
   L6 -->|12| L4
   L6 -->|266| L3
-  L6 -->|39| L2
+  L6 -->|40| L2
   L6 -->|20| L1
   L6 -->|72| L0
   L5 -->|32| L4
@@ -494,7 +494,7 @@ flowchart TD
 
 ### security-and-storage
 
-22 packages.
+23 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -508,6 +508,7 @@ flowchart TD
 | `internal/sealseam` | Package sealseam carries the one-way seams through which the controller reaches the seal of the two stores it keeps on one database — store's and its node registry's (controller/client/sqlstore) — where one operation must span both: the factory reset drops the registry's seal mark once the registry is empty, and controller.Reseal moves both stores to a new sealer in one transaction (decisions 194 and 195). |
 | `internal/sessionseam` | Package sessionseam carries the one-way seam into the session table of secure/operational that is not public API: the install of a session under a chosen id, which only a test fixture may ask for. |
 | `internal/storeseam` | Package storeseam opens a SQLite store that tells of its calls under way. |
+| `internal/writetx` | Package writetx runs a schema upgrade step under SQLite's write lock: a step that looks before it writes looks again there, so of two upgrades of one database the later one finds the work done. |
 | `secure` | Package secure is the root of the module's security packages and holds no code of its own: the Matter Secure Channel and its handshakes live in the packages below it. |
 | `secure/aesccm` | Package aesccm implements AES-CCM-128 with a 13-byte nonce and a 16-byte tag — the AEAD primitive Matter uses for Secure Channel frame encryption per Matter Core Specification §4.8.1. |
 | `secure/attestation` | Package attestation builds the Device Attestation chain (PAA → PAI → DAC) and the Certification Declaration (CD) the bridge presents to commissioners. |
