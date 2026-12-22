@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	gcdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	ncdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
@@ -40,7 +41,7 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 	defer cancel()
 	fake := otbrtest.New(otbrtest.Options{AttachPolls: 2})
 	defer fake.Close()
-	c, err := otbr.NewClient(otbr.Config{Host: fake.Host(), Port: fake.Port(), Timeout: 2 * time.Second})
+	c, err := otbr.NewClient(otbr.Config{Host: fake.Host(), Port: fake.Port(), Clock: clocktest.New(time.Unix(0, 0))})
 	mustT(t, err)
 	br, err := otbr.NewBorderRouter(c, otbr.BorderRouterConfig{Name: "wire OTBR", ThreadVersion: 5, PollInterval: 5 * time.Millisecond})
 	mustT(t, err)
@@ -131,7 +132,7 @@ func TestThreadBorderRouterFailSafeExpiryOverTheWire(t *testing.T) {
 	defer cancel()
 	fake := otbrtest.New(otbrtest.Options{AttachPolls: 1 << 30})
 	defer fake.Close()
-	c, err := otbr.NewClient(otbr.Config{Host: fake.Host(), Port: fake.Port(), Timeout: 2 * time.Second})
+	c, err := otbr.NewClient(otbr.Config{Host: fake.Host(), Port: fake.Port(), Clock: clocktest.New(time.Unix(0, 0))})
 	mustT(t, err)
 	br, err := otbr.NewBorderRouter(c, otbr.BorderRouterConfig{Name: "wire OTBR", ThreadVersion: 5, PollInterval: 20 * time.Millisecond})
 	mustT(t, err)

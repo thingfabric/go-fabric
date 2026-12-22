@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/thread/otbr/otbrtest"
 )
 
@@ -45,7 +46,7 @@ func newHookedBR(t *testing.T, opts otbrtest.Options, h *hookTransport) (*Border
 	t.Helper()
 	srv := otbrtest.New(opts)
 	t.Cleanup(srv.Close)
-	c, err := NewClient(Config{Host: srv.Host(), Port: srv.Port(), Timeout: 2 * time.Second, HTTPClient: &http.Client{Transport: h}})
+	c, err := NewClient(Config{Host: srv.Host(), Port: srv.Port(), Clock: clocktest.New(time.Unix(0, 0)), HTTPClient: &http.Client{Transport: h}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +211,7 @@ func TestDiagnosticsFailureIsAnError(t *testing.T) {
 		t.Parallel()
 		srv := otbrtest.New(otbrtest.Options{})
 		t.Cleanup(srv.Close)
-		c, err := NewClient(Config{Host: srv.Host(), Port: srv.Port(), Timeout: 2 * time.Second})
+		c, err := NewClient(Config{Host: srv.Host(), Port: srv.Port(), Clock: clocktest.New(time.Unix(0, 0))})
 		if err != nil {
 			t.Fatal(err)
 		}

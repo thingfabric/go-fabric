@@ -49,8 +49,8 @@ type Config struct {
 	// answer points (review II, R2-P6-sec-2028). A host that needs
 	// redirects followed passes its own client, which is used as given.
 	HTTPClient *http.Client
-	// Clock stamps a [Probe]'s Capability.ProbedAt; the system clock when
-	// nil.
+	// Clock measures Timeout and stamps a [Probe]'s Capability.ProbedAt;
+	// the system clock when nil.
 	Clock clock.Clock
 }
 
@@ -64,6 +64,7 @@ type Client struct {
 	baseURL string
 	timeout time.Duration
 	http    *http.Client
+	clock   clock.Clock
 }
 
 // NewClient returns a client of the border router cfg names.
@@ -79,7 +80,7 @@ func NewClient(cfg Config) (*Client, error) {
 	if strings.Contains(host, ":") && !strings.HasPrefix(host, "[") {
 		host = "[" + host + "]"
 	}
-	c := &Client{baseURL: "http://" + host + ":" + strconv.Itoa(port), timeout: cfg.Timeout, http: cfg.HTTPClient}
+	c := &Client{baseURL: "http://" + host + ":" + strconv.Itoa(port), timeout: cfg.Timeout, http: cfg.HTTPClient, clock: cfg.Clock}
 	if c.timeout == 0 {
 		c.timeout = DefaultTimeout
 	}
@@ -134,7 +135,7 @@ func (r response) ok() bool { return r.status >= 200 && r.status < 300 }
 // timeout (OtbrRestClient.ts:790-812, :814-846). A transport failure is
 // [CodeUnreachable].
 func (c *Client) do(ctx context.Context, method, path, accept, contentType string, body []byte) (response, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	ctx, cancel := clock.WithTimeout(ctx, c.clock, c.timeout)
 	defer cancel()
 	var reader io.Reader
 	if body != nil {
