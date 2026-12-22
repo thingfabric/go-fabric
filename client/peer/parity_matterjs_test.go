@@ -104,7 +104,7 @@ func TestParityErrorDelays(t *testing.T) {
 		hasRecord bool
 		delay     time.Duration
 		hasDelay  bool
-		category  string
+		category  failure
 		line      string
 	}{
 		{"busy 1000 ms, jitter 0.5", status(8, 4, []byte{0xE8, 0x03}), false, time.Second + 7500*time.Millisecond, true, "busy", ":678-680"},

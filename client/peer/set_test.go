@@ -291,9 +291,8 @@ func TestInitiateConnectionWithLiveSession(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newHarness(t, nil)
 		p := h.set.Adopt(h.secureSession(t, 0x12, udpAddr("[fd00::1]:5540")))
-		c := p.initiateConnection(ConnectOptions{})
-		if c == nil || c.fatal != nil || !isDone(c.done) {
-			t.Fatalf("connection %+v: want a completed one without error", c)
+		if c, err := p.initiateConnection(ConnectOptions{}); c != nil || err != nil {
+			t.Fatalf("connection %+v, %v: want none, and no error", c, err)
 		}
 		p.mu.Lock()
 		running := p.connecting
@@ -302,15 +301,6 @@ func TestInitiateConnectionWithLiveSession(t *testing.T) {
 			t.Fatal("a connection process started next to a live session")
 		}
 	})
-}
-
-func isDone(c <-chan struct{}) bool {
-	select {
-	case <-c:
-		return true
-	default:
-		return false
-	}
 }
 
 // TestCloseSweepsSessionsAfterWorkers (W4-ctlnet-05): a CASE session an
