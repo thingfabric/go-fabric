@@ -183,6 +183,13 @@ func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, d
 	maps.Copy(epochs, noted)
 	a.mu.Unlock()
 	entries, err := auxiliaryEntries(ctx, src, 0)
+	// The fabrics the events go to are read before anything is applied: a
+	// run that applied the entries and then failed to read them would leave
+	// the next one nothing to report.
+	var known []datatype.FabricIndex
+	if err == nil && emit {
+		known, err = src.Fabrics(ctx)
+	}
 	if err != nil {
 		if f, ok := requestFabricOf(actor); ok {
 			deferred = mergeAuxContexts(map[datatype.FabricIndex]context.Context{f: actor}, deferred)
@@ -219,10 +226,6 @@ func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, d
 	slices.Sort(changed)
 	a.dataVersion.Bump()
 	if !emit || emitter == nil {
-		return
-	}
-	known, err := src.Fabrics(ctx)
-	if err != nil {
 		return
 	}
 	var accessing datatype.FabricIndex

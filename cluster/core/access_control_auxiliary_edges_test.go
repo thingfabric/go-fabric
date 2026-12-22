@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
@@ -119,6 +120,38 @@ func TestAuxiliarySyncOnASourceErrorKeepsTheState(t *testing.T) {
 	}
 	if v, ok := acl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0007); ok {
 		t.Errorf("AuxiliaryAcl with a failing source = %+v, want unreadable", v)
+	}
+}
+
+// fabricsFailOnce is an auxSource whose Fabrics fails while failing is set.
+type fabricsFailOnce struct {
+	auxSource
+	failing atomic.Bool
+}
+
+func (s *fabricsFailOnce) Fabrics(ctx context.Context) ([]datatype.FabricIndex, error) {
+	if s.failing.Load() {
+		return nil, errors.New("source down")
+	}
+	return s.auxSource.Fabrics(ctx)
+}
+
+// TestAuxiliaryEventSurvivesAFailedFabricsRead: when the source cannot list
+// its fabrics, the change is owed whole, and AuxiliaryAccessUpdated comes
+// with the next run instead of never.
+func TestAuxiliaryEventSurvivesAFailedFabricsRead(t *testing.T) {
+	t.Parallel()
+	src := &fabricsFailOnce{auxSource: auxSource{fabrics: []datatype.FabricIndex{1}}}
+	acl, em := newAuxACL(t, src)
+	src.failing.Store(true)
+	src.emit(auxEntry(1, []datatype.EndpointNumber{1}))
+	if got := auxUpdates(em); len(got) != 0 {
+		t.Fatalf("events while the source is down: %+v", got)
+	}
+	src.failing.Store(false)
+	acl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0007) // a read settles what is owed
+	if got := auxUpdates(em); len(got) != 1 || got[0].FabricIndex != 1 {
+		t.Fatalf("events once the source answers: %+v, want one for fabric 1", got)
 	}
 }
 
