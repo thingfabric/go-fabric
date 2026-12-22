@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"sync"
@@ -113,52 +114,59 @@ type Tariff struct {
 }
 
 // tariffAttrs is the attribute of each Tariff field, in chip's
-// CommodityTariffAttrTypeEnum order (commodity-tariff-server.h:103-116),
-// the order the update validates and commits them in.
+// CommodityTariffAttrTypeEnum order (commodity-tariff-server.h:103-116).
 var tariffAttrs = [...]datatype.AttributeID{
 	ct.AttrTariffUnit, ct.AttrStartDate, ct.AttrDefaultRandomizationOffset, ct.AttrDefaultRandomizationType,
 	ct.AttrTariffInfo, ct.AttrDayEntries, ct.AttrDayPatterns, ct.AttrTariffComponents, ct.AttrTariffPeriods,
 	ct.AttrIndividualDays, ct.AttrCalendarPeriods,
 }
 
-// values returns each field's attribute value in the generated server's
-// stored form (an enum as its uint8): nil for a nil field.
-func (t *Tariff) values() [len(tariffAttrs)]any {
-	var v [len(tariffAttrs)]any
+// values is the update as the attributes' values in the generated server's
+// stored form (an enum as its uint8), one for each field that is not nil,
+// each a copy of its own.
+func (t *Tariff) values() map[datatype.AttributeID]any {
+	v := map[datatype.AttributeID]any{}
 	if t.TariffUnit != nil {
-		v[0] = uint8(*t.TariffUnit)
+		v[ct.AttrTariffUnit] = uint8(*t.TariffUnit)
 	}
 	if t.StartDate != nil {
-		v[1] = *t.StartDate
+		v[ct.AttrStartDate] = *t.StartDate
 	}
 	if t.DefaultRandomizationOffset != nil {
-		v[2] = *t.DefaultRandomizationOffset
+		v[ct.AttrDefaultRandomizationOffset] = *t.DefaultRandomizationOffset
 	}
 	if t.DefaultRandomizationType != nil {
-		v[3] = uint8(*t.DefaultRandomizationType)
+		v[ct.AttrDefaultRandomizationType] = uint8(*t.DefaultRandomizationType)
 	}
 	if t.TariffInfo != nil {
-		v[4] = t.TariffInfo.Clone()
+		v[ct.AttrTariffInfo] = t.TariffInfo.Clone()
 	}
 	if t.DayEntries != nil {
-		v[5] = deepcopy.Each(t.DayEntries)
+		v[ct.AttrDayEntries] = deepcopy.Each(t.DayEntries)
 	}
 	if t.DayPatterns != nil {
-		v[6] = deepcopy.Each(t.DayPatterns)
+		v[ct.AttrDayPatterns] = deepcopy.Each(t.DayPatterns)
 	}
 	if t.TariffComponents != nil {
-		v[7] = deepcopy.Each(t.TariffComponents)
+		v[ct.AttrTariffComponents] = deepcopy.Each(t.TariffComponents)
 	}
 	if t.TariffPeriods != nil {
-		v[8] = deepcopy.Each(t.TariffPeriods)
+		v[ct.AttrTariffPeriods] = deepcopy.Each(t.TariffPeriods)
 	}
 	if t.IndividualDays != nil {
-		v[9] = deepcopy.Each(t.IndividualDays)
+		v[ct.AttrIndividualDays] = deepcopy.Each(t.IndividualDays)
 	}
 	if t.CalendarPeriods != nil {
-		v[10] = deepcopy.Each(t.CalendarPeriods)
+		v[ct.AttrCalendarPeriods] = deepcopy.Each(t.CalendarPeriods)
 	}
 	return v
+}
+
+// delayedTariff is a validated update that waits for its StartDate
+// (DelayedTariffUpdateIsActive, Server.cpp:64-68).
+type delayedTariff struct {
+	start  uint32
+	values map[datatype.AttributeID]any
 }
 
 // CommodityTariffConfig carries the construction parameters.
@@ -204,7 +212,7 @@ type CommodityTariffServer struct {
 	// ahead of the node's Matter time.
 	declared bool
 
-	// mu guards active, assigned, pending, syncTimer and quiesced.
+	// mu guards active, pending, syncTimer and quiesced.
 	// Nothing is told under it, so an observer may call the server back
 	// (specserver.AroundStore's rule, server.go): every store under mu
 	// goes through a [specserver.Tx] committed once mu is released.
@@ -216,11 +224,8 @@ type CommodityTariffServer struct {
 	// active is a tariff the current attributes are derived from —
 	// mServerTariffAttrsCtx.mTariffProvider != nullptr (Server.cpp:896-904).
 	active bool
-	// pending is a validated update waiting for its StartDate
-	// (DelayedTariffUpdateIsActive, Server.cpp:64-68).
-	pending *[len(tariffAttrs)]any
-	// assigned marks the fields the pending update carries.
-	assigned [len(tariffAttrs)]bool
+	// pending is the update that waits; nil without one.
+	pending *delayedTariff
 }
 
 // Compile-time assertions.
@@ -366,31 +371,21 @@ func (s *CommodityTariffServer) updateTariff(ctx context.Context, tx *specserver
 	if err := crossValidateTariff(&t, uctx); err != nil {
 		return err
 	}
-	values := t.values()
-	var assigned [len(tariffAttrs)]bool
-	for i, v := range values {
-		assigned[i] = v != nil
-	}
 	if t.StartDate != nil && *t.StartDate > now { // :64-68
-		s.pending, s.assigned = &values, assigned
+		s.pending = &delayedTariff{start: *t.StartDate, values: t.values()}
 		return nil
 	}
-	return s.finishLocked(ctx, tx, values, assigned)
+	return s.finishLocked(ctx, tx, t.values())
 }
 
 // finishLocked is TariffDataUpd_Finish(true) (Server.cpp:290-314): every
 // carried attribute whose value changed is committed and reported, and a
 // change runs TariffDataUpdatedCb.
-func (s *CommodityTariffServer) finishLocked(ctx context.Context, tx *specserver.Tx, values [len(tariffAttrs)]any, assigned [len(tariffAttrs)]bool) error {
-	changed := map[datatype.AttributeID]any{}
-	for i, id := range tariffAttrs {
-		if !assigned[i] || !s.Serves(id) {
-			continue
-		}
-		if !reflect.DeepEqual(s.value(id), values[i]) { // UpdateFinish's HasChanged, DataMgmt.h:820
-			changed[id] = values[i]
-		}
-	}
+func (s *CommodityTariffServer) finishLocked(ctx context.Context, tx *specserver.Tx, values map[datatype.AttributeID]any) error {
+	changed := maps.Clone(values)
+	maps.DeleteFunc(changed, func(id datatype.AttributeID, v any) bool {
+		return !s.Serves(id) || reflect.DeepEqual(s.value(id), v) // UpdateFinish's HasChanged, DataMgmt.h:820
+	})
 	if len(changed) == 0 {
 		return nil
 	}
@@ -493,14 +488,10 @@ func (s *CommodityTariffServer) syncTimeLocked(ctx context.Context, tx *specserv
 	if !ok { // UpdateCurrentAttrs, :928-934
 		return ErrNoTime
 	}
-	if s.pending != nil {
-		start, _ := s.pending[1].(uint32)
-		if now >= start {
-			values, assigned := *s.pending, s.assigned
-			s.pending = nil
-			if err := s.finishLocked(ctx, tx, values, assigned); err != nil {
-				return err
-			}
+	if due := s.pending; due != nil && now >= due.start {
+		s.pending = nil
+		if err := s.finishLocked(ctx, tx, due.values); err != nil {
+			return err
 		}
 	}
 	if !s.active { // UpdateCurrentAttrs answers NOT_FOUND, which :919 ignores
