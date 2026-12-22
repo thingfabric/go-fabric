@@ -57,15 +57,15 @@ type Reach string
 // The reaches.
 
 const (
-	// ReachNone: no address family was usable — the interface has no
+	// ReachNone — no address family was usable — the interface has no
 	// address of a family a socket is bound for; nothing was tried.
 	ReachNone Reach = "none"
-	// ReachFailed: every family it was tried on refused it, or it could
+	// ReachFailed — every family it was tried on refused it, or it could
 	// not be encoded (matter.js's rejected send).
 	ReachFailed Reach = "failed"
-	// ReachSome: it left on some of the interface's address families.
+	// ReachSome — it left on some of the interface's address families.
 	ReachSome Reach = "some"
-	// ReachAll: it left on every address family it was sent on.
+	// ReachAll — it left on every address family it was sent on.
 	ReachAll Reach = "all"
 )
 

@@ -82,7 +82,7 @@ func (f *flow) emit() {
 }
 
 // run moves the blocks, one a step, until a step reports the last
-// (Flow.ts:122-136); the progress before the first and between two is
+// (Flow.ts:125-135); the progress before the first and between two is
 // emitted, the one after the last is the caller's.
 func (f *flow) run(ctx context.Context, step func(context.Context) (done bool, err error)) error {
 	f.emit()
