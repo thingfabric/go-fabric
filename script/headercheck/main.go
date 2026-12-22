@@ -10,8 +10,8 @@
 // script/headercheck/fileheader decides it from the file's comments,
 // never from its name:
 //
-//   - a file script/clustergen or script/devicegen generates is derived
-//     from matter.js; the generator writes the line;
+//   - a file one of the generators writes from an extract of matter.js's
+//     model names matter.js; the generator writes the line;
 //   - a test file that names a test file of a source is derived from it;
 //   - a file whose comments state a port of a source, or whose package
 //     comment does, is derived from it. A denied statement does not count;

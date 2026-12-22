@@ -1933,6 +1933,12 @@
       "kind": "file not found"
     },
     {
+      "file": "script/headercheck/overlap.go",
+      "line": 34,
+      "citation": "overlap.json",
+      "kind": "file not found"
+    },
+    {
       "file": "thread/otbr/borderrouter.go",
       "line": 33,
       "citation": "Delegate.h:78",
@@ -2664,39 +2670,6 @@
       "occurrences": 1
     },
     {
-      "file": "im/invoke_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 24,
-      "citation": "src/app/tests/TestCommandInteraction.cpp:1326",
-      "resolved": "src/app/tests/TestCommandInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestCommandHandlerEncodeSimpleCommandData",
-      "nearest": 1450,
-      "occurrences": 1
-    },
-    {
-      "file": "im/invoke_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 60,
-      "citation": "src/app/tests/TestCommandInteraction.cpp:1403",
-      "resolved": "src/app/tests/TestCommandInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestCommandHandlerEncodeSimpleStatusCode",
-      "nearest": 1527,
-      "occurrences": 1
-    },
-    {
-      "file": "im/invoke_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 190,
-      "citation": "src/app/tests/TestCommandInteraction.cpp:819",
-      "resolved": "src/app/tests/TestCommandInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestCommandInvalidMessage1",
-      "nearest": 926,
-      "occurrences": 2
-    },
-    {
       "file": "im/read.go",
       "tree": "connectedhomeip",
       "line": 290,
@@ -2708,201 +2681,14 @@
       "occurrences": 6
     },
     {
-      "file": "im/read_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 27,
-      "citation": "src/app/tests/TestReadInteraction.cpp:911",
-      "resolved": "src/app/tests/TestReadInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestReadClientGenerateAttributePathList",
-      "nearest": 1005,
-      "occurrences": 4
-    },
-    {
-      "file": "im/read_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 60,
-      "citation": "src/app/tests/TestReadInteraction.cpp:938",
-      "resolved": "src/app/tests/TestReadInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestReadClientGenerateInvalidAttributePathList",
-      "nearest": 1032,
-      "occurrences": 4
-    },
-    {
-      "file": "im/read_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 93,
-      "citation": "src/app/tests/TestReadInteraction.cpp:1746",
-      "resolved": "src/app/tests/TestReadInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestReadInvalidAttributePathRoundtrip",
-      "nearest": 2253,
-      "occurrences": 4
-    },
-    {
-      "file": "im/read_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 125,
-      "citation": "src/app/tests/TestReadInteraction.cpp:1479",
-      "resolved": "src/app/tests/TestReadInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestReadWildcard",
-      "nearest": 1988,
-      "occurrences": 4
-    },
-    {
-      "file": "im/read_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 152,
-      "citation": "src/app/tests/TestReadInteraction.cpp:1249",
-      "resolved": "src/app/tests/TestReadInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestReadRoundtripWithDataVersionFilter",
-      "nearest": 1431,
-      "occurrences": 4
-    },
-    {
-      "file": "im/read_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 183,
-      "citation": "src/app/tests/TestReadInteraction.cpp:1303",
-      "resolved": "src/app/tests/TestReadInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestReadRoundtripWithNoMatchPathDataVersionFilter",
-      "nearest": 1485,
-      "occurrences": 4
-    },
-    {
-      "file": "im/read_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 216,
-      "citation": "src/app/tests/TestReadInteraction.cpp:1788",
-      "resolved": "src/app/tests/TestReadInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestProcessSubscribeRequest",
-      "nearest": 2296,
-      "occurrences": 4
-    },
-    {
-      "file": "im/read_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 270,
-      "citation": "src/app/tests/TestReadInteraction.cpp:1536",
-      "resolved": "src/app/tests/TestReadInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestReadChunking",
-      "nearest": 2044,
-      "occurrences": 6
-    },
-    {
-      "file": "im/read_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 304,
-      "citation": "src/app/tests/TestReadInteraction.cpp:1536",
-      "resolved": "src/app/tests/TestReadInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestReadChunking",
-      "nearest": 2044,
-      "occurrences": 6
-    },
-    {
-      "file": "im/write_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 25,
-      "citation": "src/app/tests/TestWriteInteraction.cpp:422",
-      "resolved": "src/app/tests/TestWriteInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestWriteHandler",
-      "nearest": 1068,
-      "occurrences": 1
-    },
-    {
-      "file": "im/write_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 70,
-      "citation": "src/app/tests/TestWriteInteraction.cpp:462",
-      "resolved": "src/app/tests/TestWriteInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestWriteRoundtripWithClusterObjects",
-      "nearest": 120,
-      "occurrences": 2
-    },
-    {
-      "file": "im/write_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 101,
-      "citation": "src/app/tests/TestWriteInteraction.cpp:556",
-      "resolved": "src/app/tests/TestWriteInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestWriteRoundtripWithClusterObjectsVersionMatch",
-      "nearest": 1644,
-      "occurrences": 1
-    },
-    {
-      "file": "im/write_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 108,
-      "citation": "src/app/tests/TestWriteInteraction.cpp:556",
-      "resolved": "src/app/tests/TestWriteInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestWriteRoundtripWithClusterObjectsVersionMatch",
-      "nearest": 1644,
-      "occurrences": 1
-    },
-    {
-      "file": "im/write_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 138,
-      "citation": "src/app/tests/TestWriteInteraction.cpp:601",
-      "resolved": "src/app/tests/TestWriteInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestWriteRoundtripWithClusterObjectsVersionMismatch",
-      "nearest": 1689,
-      "occurrences": 1
-    },
-    {
-      "file": "im/write_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 173,
-      "citation": "src/app/tests/TestWriteInteraction.cpp:650",
-      "resolved": "src/app/tests/TestWriteInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestWriteRoundtrip",
-      "nearest": 1738,
-      "occurrences": 1
-    },
-    {
-      "file": "im/write_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 262,
-      "citation": "src/app/tests/TestWriteInteraction.cpp:812",
-      "resolved": "src/app/tests/TestWriteInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestWriteHandlerReceiveEmptyWriteRequest",
-      "nearest": 185,
-      "occurrences": 2
-    },
-    {
-      "file": "im/write_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 279,
-      "citation": "src/app/tests/TestWriteInteraction.cpp:856",
-      "resolved": "src/app/tests/TestWriteInteraction.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TestWriteInvalidMessage1",
-      "nearest": 186,
-      "occurrences": 2
-    },
-    {
       "file": "im/write_parity_test.go",
       "tree": "connectedhomeip",
       "line": 401,
-      "citation": "src/app/tests/TestWriteInteraction.cpp:462",
+      "citation": "src/app/tests/TestWriteInteraction.cpp:1551",
       "resolved": "src/app/tests/TestWriteInteraction.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "WriteResponse",
-      "nearest": 574,
+      "nearest": 2013,
       "occurrences": 2
     },
     {
@@ -3129,7 +2915,7 @@
       "file": "store/fabric_parity_test.go",
       "tree": "connectedhomeip",
       "line": 200,
-      "citation": "src/credentials/tests/TestFabricTable.cpp:2470",
+      "citation": "src/credentials/tests/TestFabricTable.cpp:2474-2478",
       "resolved": "src/credentials/tests/TestFabricTable.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "TestFabricLabelChange",
@@ -3140,7 +2926,7 @@
       "file": "store/fabric_parity_test.go",
       "tree": "connectedhomeip",
       "line": 294,
-      "citation": "src/credentials/tests/TestFabricTable.cpp:3244-3246",
+      "citation": "src/credentials/tests/TestFabricTable.cpp:3249",
       "resolved": "src/credentials/tests/TestFabricTable.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "DeleteFabricCallsDelegate",

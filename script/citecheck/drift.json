@@ -2451,7 +2451,7 @@
   },
   {
     "file": "groups/manager_test.go",
-    "line": 42,
+    "line": 44,
     "citation": "GroupSession.ts:430-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "at": "db91886c",
@@ -2461,7 +2461,7 @@
   },
   {
     "file": "groups/manager_test.go",
-    "line": 310,
+    "line": 312,
     "citation": "GroupSession.ts:430-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "at": "db91886c",
@@ -2527,7 +2527,7 @@
   },
   {
     "file": "groups/sender_test.go",
-    "line": 348,
+    "line": 350,
     "citation": "ExchangeManager.ts:736-741",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "ExchangeCounter",
@@ -2545,7 +2545,7 @@
   },
   {
     "file": "groups/session_parity_matterjs_test.go",
-    "line": 62,
+    "line": 64,
     "citation": "SecureSessionTest.ts:190-215",
     "resolved": "packages/protocol/test/session/SecureSessionTest.ts",
     "identifier": "GroupSession",
@@ -2554,7 +2554,7 @@
   },
   {
     "file": "groups/session_parity_matterjs_test.go",
-    "line": 338,
+    "line": 340,
     "citation": "GroupSession.ts:431-433",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "identifier": "GroupKeyMap",
@@ -2908,7 +2908,7 @@
   },
   {
     "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-    "line": 187,
+    "line": 198,
     "citation": "CertificatesTest.ts:494",
     "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
     "identifier": "caseAuthenticatedTags",

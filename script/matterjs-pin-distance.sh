@@ -63,7 +63,7 @@ EXTRACT_INPUTS=(
     "packages/model/src/common/Specification.ts"
     "packages/model/src/elements/"
     # The extractor does not read this directory, it REIMPLEMENTS it:
-    # script/extract-from-matter-js.ts:206-213 hand-copies matter.js's
+    # script/extract-from-matter-js.ts:206-213 restates matter.js's
     # member-identity, response-naming and requirement-keying rules and cite
     # models/Model.ts:195, models/CommandModel.ts:64 and
     # models/RequirementModel.ts:24 for them. A hand-copied rule is exactly

@@ -519,9 +519,10 @@ func TestRunsJoinsTrailingComments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got []string
-	for _, b := range Runs(blocks) {
-		got = append(got, b.Text)
+	joined := Runs(blocks)
+	got := make([]string, len(joined))
+	for i, b := range joined {
+		got[i] = b.Text
 	}
 	if want := []string{"one two", "three"}; !slices.Equal(got, want) {
 		t.Errorf("runs %q, want %q", got, want)

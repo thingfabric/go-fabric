@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12178,
+  "entry_points": 12187,
   "initializers": 416,
   "entry_packages": [
     ".",
@@ -333,9 +333,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29532,
-    "reachable": 22748,
-    "whitelisted": 6765,
+    "total_exported": 29540,
+    "reachable": 22749,
+    "whitelisted": 6772,
     "unreachable": 19
   },
   "by_package": [
@@ -23197,6 +23197,27 @@
     },
     {
       "package": "controller/attestation",
+      "identifier": "PQCExample",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/attestation/pqc_examples_test.go",
+      "line": 55
+    },
+    {
+      "package": "controller/attestation",
+      "identifier": "PQCExampleSpec",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/attestation/pqc_examples_test.go",
+      "line": 33
+    },
+    {
+      "package": "controller/attestation",
+      "identifier": "PQCExamples",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/attestation/pqc_examples_test.go",
+      "line": 42
+    },
+    {
+      "package": "controller/attestation",
       "identifier": "TestAttestationProfileAcceptsSuccessVectors",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/attestation/attestationcertificateprofile_parity_matterjs_test.go",
@@ -23263,28 +23284,28 @@
       "identifier": "TestCertificatesPaaFromAsn1",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/attestation/certificates_parity_matterjs_test.go",
-      "line": 133
+      "line": 136
     },
     {
       "package": "controller/attestation",
       "identifier": "TestCertificatesParseMatterFallbackVidPid",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/attestation/certificates_parity_matterjs_test.go",
-      "line": 83
+      "line": 86
     },
     {
       "package": "controller/attestation",
       "identifier": "TestCertificationDeclarationEnvelope",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/attestation/certificationdeclaration_parity_matterjs_test.go",
-      "line": 166
+      "line": 168
     },
     {
       "package": "controller/attestation",
       "identifier": "TestCertificationDeclarationParse",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/attestation/certificationdeclaration_parity_matterjs_test.go",
-      "line": 48
+      "line": 50
     },
     {
       "package": "controller/attestation",
@@ -23333,14 +23354,14 @@
       "identifier": "TestPqcAttestationCertificatesAnnexHExamples",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/attestation/pqcattestationcertificates_parity_matterjs_test.go",
-      "line": 156
+      "line": 155
     },
     {
       "package": "controller/attestation",
       "identifier": "TestPqcAttestationCertificatesParsing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/attestation/pqcattestationcertificates_parity_matterjs_test.go",
-      "line": 193
+      "line": 188
     },
     {
       "package": "controller/attestation",
@@ -27701,105 +27722,105 @@
       "identifier": "TestDclCertificateServiceAddCertificate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 1009
+      "line": 1013
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceBytesSubjectKeyIDs",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 815
+      "line": 819
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceCertificateDeletion",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 657
+      "line": 661
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceCertificateRetrieval",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 548
+      "line": 552
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceCustomDclConfig",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 864
+      "line": 868
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceCustomGithubConfig",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 928
+      "line": 932
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceErrorHandling",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 475
+      "line": 479
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceFetchGithubCertificatesOption",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 903
+      "line": 907
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceGetOrFetchCertificate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 745
+      "line": 749
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceGitHubRateLimitLogging",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 1617
+      "line": 1621
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceInitialization",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 355
+      "line": 359
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceIsProductionFlag",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 958
+      "line": 962
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceLookupCdSigner",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 1054
+      "line": 1058
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceManualUpdate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 707
+      "line": 711
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServicePeriodicUpdates",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 374
+      "line": 378
     },
     {
       "package": "controller/dcl",
@@ -27820,21 +27841,21 @@
       "identifier": "TestDclCertificateServiceRevocationParseRevocationSet",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/revocation_parity_matterjs_test.go",
-      "line": 316
+      "line": 318
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceRevocationSupport",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 1267
+      "line": 1271
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceTestCertificateVisibility",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 1415
+      "line": 1419
     },
     {
       "package": "controller/dcl",
@@ -28065,7 +28086,7 @@
       "identifier": "TestDclCertificateServiceSeed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/snapshot/seed_parity_matterjs_test.go",
-      "line": 96
+      "line": 98
     },
     {
       "package": "controller/dcl/snapshot",
@@ -29535,14 +29556,14 @@
       "identifier": "TestDclClientRevocationFetchRevocationDistributionPoints",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "dcl/client_revocation_parity_matterjs_test.go",
-      "line": 125
+      "line": 127
     },
     {
       "package": "dcl",
       "identifier": "TestDclClientRevocationFetchRevocationDistributionPointsByIssuer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "dcl/client_revocation_parity_matterjs_test.go",
-      "line": 215
+      "line": 217
     },
     {
       "package": "dcl",
@@ -34449,7 +34470,7 @@
       "identifier": "TestAddEndpointForGroupHonoursMaxGroupsPerFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/manager_test.go",
-      "line": 156
+      "line": 158
     },
     {
       "package": "groups",
@@ -34470,7 +34491,7 @@
       "identifier": "TestConcurrentDecodeAndChanges",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/manager_test.go",
-      "line": 421
+      "line": 423
     },
     {
       "package": "groups",
@@ -34491,21 +34512,21 @@
       "identifier": "TestDecodeRejections",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/manager_test.go",
-      "line": 259
+      "line": 261
     },
     {
       "package": "groups",
       "identifier": "TestDecodeReportsAnInvalidMapping",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/manager_test.go",
-      "line": 315
+      "line": 317
     },
     {
       "package": "groups",
       "identifier": "TestDecodeRoutesAMappedGroupMessage",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/manager_test.go",
-      "line": 235
+      "line": 237
     },
     {
       "package": "groups",
@@ -34554,7 +34575,7 @@
       "identifier": "TestForgetFabricDropsItsGroups",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/manager_test.go",
-      "line": 381
+      "line": 383
     },
     {
       "package": "groups",
@@ -34638,7 +34659,7 @@
       "identifier": "TestGroupSessionIDDerivationParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/crypto_parity_matterjs_test.go",
-      "line": 16
+      "line": 17
     },
     {
       "package": "groups",
@@ -34715,7 +34736,7 @@
       "identifier": "TestKeySetWithoutUsableEpochKeyIsSkipped",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/manager_test.go",
-      "line": 403
+      "line": 405
     },
     {
       "package": "groups",
@@ -34757,21 +34778,21 @@
       "identifier": "TestManagerFabricsListsEveryStoredFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/manager_test.go",
-      "line": 456
+      "line": 458
     },
     {
       "package": "groups",
       "identifier": "TestMembershipFollowsAddAndRemove",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/manager_test.go",
-      "line": 87
+      "line": 89
     },
     {
       "package": "groups",
       "identifier": "TestMembershipSurvivesARestart",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/manager_test.go",
-      "line": 179
+      "line": 181
     },
     {
       "package": "groups",
@@ -34813,14 +34834,14 @@
       "identifier": "TestNewManagerRequiresStore",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/manager_test.go",
-      "line": 73
+      "line": 75
     },
     {
       "package": "groups",
       "identifier": "TestNextExchangeIDWraps",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/sender_test.go",
-      "line": 349
+      "line": 351
     },
     {
       "package": "groups",
@@ -34834,7 +34855,7 @@
       "identifier": "TestOperationalKeyRejectsShortEpochKey",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/manager_test.go",
-      "line": 80
+      "line": 82
     },
     {
       "package": "groups",
@@ -34904,28 +34925,28 @@
       "identifier": "TestReplayWindowPerSenderAndKey",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/manager_test.go",
-      "line": 342
+      "line": 344
     },
     {
       "package": "groups",
       "identifier": "TestSecureSessionGroupKeyMapCheck",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/session_parity_matterjs_test.go",
-      "line": 339
+      "line": 341
     },
     {
       "package": "groups",
       "identifier": "TestSecureSessionGroupPrivacy",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/session_parity_matterjs_test.go",
-      "line": 121
+      "line": 123
     },
     {
       "package": "groups",
       "identifier": "TestSenderCacheIsKeyedByKey",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/sender_test.go",
-      "line": 185
+      "line": 187
     },
     {
       "package": "groups",
@@ -34939,35 +34960,35 @@
       "identifier": "TestSenderDatagramMatchesMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/sender_test.go",
-      "line": 225
+      "line": 227
     },
     {
       "package": "groups",
       "identifier": "TestSenderInvokeAndWrite",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/sender_test.go",
-      "line": 396
+      "line": 398
     },
     {
       "package": "groups",
       "identifier": "TestSenderKeySelection",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/sender_test.go",
-      "line": 92
+      "line": 94
     },
     {
       "package": "groups",
       "identifier": "TestSenderOmitFalseFlags",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/sender_test.go",
-      "line": 479
+      "line": 481
     },
     {
       "package": "groups",
       "identifier": "TestSenderSendsTheGroupMessage",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/sender_test.go",
-      "line": 268
+      "line": 270
     },
     {
       "package": "groups",
@@ -34988,21 +35009,21 @@
       "identifier": "TestSessionManagerGroupDataMessageCounter",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/sessionmanager_parity_matterjs_test.go",
-      "line": 82
+      "line": 84
     },
     {
       "package": "groups",
       "identifier": "TestStoreFailuresSurface",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/manager_test.go",
-      "line": 204
+      "line": 206
     },
     {
       "package": "groups",
       "identifier": "TestStoredFabricsSeesAFabricAddedSince",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/manager_test.go",
-      "line": 470
+      "line": 472
     },
     {
       "package": "groups",
@@ -35030,7 +35051,7 @@
       "identifier": "TestCheckInMessage",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "icd/checkin/checkin_parity_matterjs_test.go",
-      "line": 63
+      "line": 64
     },
     {
       "package": "icd/checkin",
@@ -38524,6 +38545,20 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
       "line": 74
+    },
+    {
+      "package": "internal/paritytest",
+      "identifier": "TestPinnedMatterJSWithoutACheckout",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/paritytest/pinned_test.go",
+      "line": 16
+    },
+    {
+      "package": "internal/paritytest",
+      "identifier": "TestReadAtReadsTheCommit",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/paritytest/pinned_test.go",
+      "line": 32
     },
     {
       "package": "internal/paritytest",
@@ -42156,42 +42191,42 @@
       "identifier": "TestCertificatesCSRParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_der_parity_matterjs_test.go",
-      "line": 274
+      "line": 279
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestCertificatesDecodeicacificate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 224
+      "line": 236
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestCertificatesExtensionEdgesParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_der_parity_matterjs_test.go",
-      "line": 192
+      "line": 197
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestCertificatesExternalParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_der_parity_matterjs_test.go",
-      "line": 105
+      "line": 110
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestCertificatesGeneratesTheCorrectASN1Bytes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 66
+      "line": 67
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestCertificatesOperationalCertDecodeSizeLimits",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 285
+      "line": 297
     },
     {
       "package": "secure/mattercert",
@@ -42202,38 +42237,45 @@
     },
     {
       "package": "secure/mattercert",
+      "identifier": "TestCertificatesPinnedSetParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "secure/mattercert/certificates_pinned_parity_matterjs_test.go",
+      "line": 25
+    },
+    {
+      "package": "secure/mattercert",
       "identifier": "TestCertificatesRecodeParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 373
+      "line": 394
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestCertificatesRootFabricIDParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 410
+      "line": 436
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestCertificatesSpecialNocEncodingCases",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 181
+      "line": 192
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestCertificatesTLVOrderParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_der_parity_matterjs_test.go",
-      "line": 218
+      "line": 223
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestCertificatesVerifiesCertificates",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 100
+      "line": 106
     },
     {
       "package": "secure/mattercert",
@@ -43080,42 +43122,42 @@
       "identifier": "TestAssertValidPayloadIdentityParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/setup/pairing_code_schema_parity_matterjs_test.go",
-      "line": 241
+      "line": 244
     },
     {
       "package": "secure/setup",
       "identifier": "TestBase38SchemaParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/setup/pairing_code_schema_parity_matterjs_test.go",
-      "line": 354
+      "line": 357
     },
     {
       "package": "secure/setup",
       "identifier": "TestDecodeExtra",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/setup/decode_test.go",
-      "line": 153
+      "line": 154
     },
     {
       "package": "secure/setup",
       "identifier": "TestDecodeManualCode_MatterJSVectors",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/setup/decode_test.go",
-      "line": 242
+      "line": 243
     },
     {
       "package": "secure/setup",
       "identifier": "TestDecodeManualCode_Rejects",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/setup/decode_test.go",
-      "line": 294
+      "line": 295
     },
     {
       "package": "secure/setup",
       "identifier": "TestDecodeManualCode_RoundTrip",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/setup/decode_test.go",
-      "line": 273
+      "line": 274
     },
     {
       "package": "secure/setup",
@@ -43136,7 +43178,7 @@
       "identifier": "TestDecode_EveryInvalidPasscode",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/setup/decode_test.go",
-      "line": 314
+      "line": 315
     },
     {
       "package": "secure/setup",
@@ -43150,7 +43192,7 @@
       "identifier": "TestIsValidPasscodeParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/setup/pairing_code_schema_parity_matterjs_test.go",
-      "line": 336
+      "line": 339
     },
     {
       "package": "secure/setup",
@@ -43227,7 +43269,7 @@
       "identifier": "TestManualPairingCodeCodecParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/setup/pairing_code_schema_parity_matterjs_test.go",
-      "line": 261
+      "line": 264
     },
     {
       "package": "secure/setup",
@@ -43318,21 +43360,28 @@
       "identifier": "TestQRCode_TooLong",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/setup/decode_test.go",
-      "line": 210
+      "line": 211
     },
     {
       "package": "secure/setup",
       "identifier": "TestQrCodeTlvDataParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/setup/pairing_code_schema_parity_matterjs_test.go",
-      "line": 170
+      "line": 173
+    },
+    {
+      "package": "secure/setup",
+      "identifier": "TestQrCodeTlvDataPinnedParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "secure/setup/qr_tlv_pinned_parity_matterjs_test.go",
+      "line": 23
     },
     {
       "package": "secure/setup",
       "identifier": "TestQrPairingCodeCodecParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/setup/pairing_code_schema_parity_matterjs_test.go",
-      "line": 31
+      "line": 34
     },
     {
       "package": "secure/setup",
@@ -46174,14 +46223,14 @@
       "identifier": "TestTlvCodecTagsParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "tlv/codec_tags_parity_matterjs_test.go",
-      "line": 18
+      "line": 20
     },
     {
       "package": "tlv",
       "identifier": "TestTlvStringByteSizeParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "tlv/codec_tags_parity_matterjs_test.go",
-      "line": 105
+      "line": 107
     },
     {
       "package": "tlv",

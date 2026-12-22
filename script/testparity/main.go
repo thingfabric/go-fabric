@@ -57,7 +57,7 @@
 // # The second register: matterjs-server
 //
 // matterjs-server (github.com/matter-js/matterjs-server), matter.js's own
-// server on top of it, is the behaviour source of what this module ports
+// server on top of it, is the behaviour source of what this module has
 // from it ahead of matter.js (notes/parity/by_design.md, the Ahead of
 // matter.js register). Its register has the same three artefacts —
 // matterjsserver_tests.json, matterjsserver_register.json and

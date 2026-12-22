@@ -2,7 +2,6 @@
 *.der	header,overlap	binary: a certificate or a signature
 *.json	header,overlap	JSON has no comments; NOTICE and THIRD-PARTY-NOTICES.md name what is derived
 *.md	header	a page has no file header; its text is measured
-*.pem	header,overlap	a certificate or a key
 .github/dependabot.yml	header	configuration of a service; its comments are measured
 .github/workflows/	header	workflow configuration; its comments are measured
 .gitignore	header,overlap	a list of patterns
@@ -65,3 +64,4 @@ wifi/wpasupplicant/LICENSE	header,overlap	the licence text, verbatim
 wifi/wpasupplicant/NOTICE	header,overlap	the notice itself
 wifi/wpasupplicant/go.mod	header,overlap	written by the go command
 wifi/wpasupplicant/go.sum	header,overlap	written by the go command
+wifi/wpasupplicant/licenses/NOTICE-connectedhomeip.txt	header,overlap	a third party's notice, verbatim

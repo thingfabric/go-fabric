@@ -95,8 +95,8 @@ var (
 )
 
 func denied(before string) bool {
-	m := denial.FindStringSubmatch(before)
-	return m != nil && !restriction.MatchString(m[1])
+	at := denial.FindStringSubmatchIndex(before)
+	return at != nil && !restriction.MatchString(before[at[2]:at[3]])
 }
 
 // sentences splits a text at the ends of its sentences.
