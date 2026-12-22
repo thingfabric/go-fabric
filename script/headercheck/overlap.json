@@ -882,15 +882,6 @@
     "windows": "14ab95a2b36013176dd6ac33f35eb9a58001777da50020794af805f6e86388416fabe1dfa3e2f05ef8eb9626d913cda6a513fe84b8f0c75d29aaf308fc2a2fbb"
    }
   ],
-  "cluster/core/general_commissioning.go": [
-   {
-    "hash": "3861c18f70020e27",
-    "words": 12,
-    "source": "connectedhomeip",
-    "file": "src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp",
-    "windows": "1a094e0b9d99dde22cc90a85"
-   }
-  ],
   "cluster/core/groupcast_parity_matterjs_test.go": [
    {
     "hash": "f980c17f7032fa28",
@@ -4615,6 +4606,13 @@
     "windows": "82c39eac2b00405c"
    },
    {
+    "hash": "f6fca5cbd19f5c4d",
+    "words": 14,
+    "source": "matterjs-server",
+    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
+    "windows": "7b74595ab2b48808ce88559ff2e5cb13f93ed3cd"
+   },
+   {
     "hash": "d7c36d3ccbd3908d",
     "words": 11,
     "source": "matterjs-server",
@@ -4671,6 +4669,13 @@
     "windows": "da6ed163277509dcd67ff4656fdf13c0a2bd0aabf38b6a13615c4a99"
    },
    {
+    "hash": "72ac05f1257933a4",
+    "words": 18,
+    "source": "matterjs-server",
+    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
+    "windows": "e14508fcf8a1a8bcadb7c67d6de7d8b9d4d3b54311f0bbbe3d0ebe95f24d87f7de71f0d9"
+   },
+   {
     "hash": "086be96cd8ddd4f7",
     "words": 18,
     "source": "matterjs-server",
@@ -4697,6 +4702,13 @@
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
     "windows": "5a1e4ec3cad0977eabe2798c19a14297b26a15fdcb220add"
+   },
+   {
+    "hash": "ba1472e4de07ed95",
+    "words": 24,
+    "source": "matterjs-server",
+    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
+    "windows": "35b0543488b0ba1d4300693de39a18d1acc68828c4d87c282b7058d621fcbd0f94e692e82aa9aa908f17be1445da1556d1ac9b3e9084aa2d14be314e"
    },
    {
     "hash": "42594448f72b4307",
@@ -4753,27 +4765,6 @@
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
     "windows": "9c631d29f85133cd2fdacf7fd25d0cff9726405106dded6146f033bb71469f99"
-   },
-   {
-    "hash": "f6fca5cbd19f5c4d",
-    "words": 14,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "7b74595ab2b48808ce88559ff2e5cb13f93ed3cd"
-   },
-   {
-    "hash": "72ac05f1257933a4",
-    "words": 18,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "e14508fcf8a1a8bcadb7c67d6de7d8b9d4d3b54311f0bbbe3d0ebe95f24d87f7de71f0d9"
-   },
-   {
-    "hash": "ba1472e4de07ed95",
-    "words": 24,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "35b0543488b0ba1d4300693de39a18d1acc68828c4d87c282b7058d621fcbd0f94e692e82aa9aa908f17be1445da1556d1ac9b3e9084aa2d14be314e"
    }
   ],
   "controller/camera/service.go": [

@@ -23,10 +23,9 @@ import (
 // topology by this interface, a host's own server among them; the root's
 // Wi-Fi NetworkCommissioning is one too.
 //
-// connectedhomeip gives such a server its FailSafeContext and BreadCrumbTracker
-// and the platform events of the fail-safe's two ends
-// (src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp:130-150
-// and :368-379 at 043d5633).
+// connectedhomeip hands its cluster of this kind the state of the fail-safe
+// at construction and both ends as platform events
+// (ThreadBorderRouterManagementCluster.cpp:130-150, :368-379 at 043d5633).
 type FailSafeParticipant interface {
 	// AttachFailSafe hands the participant the fail-safe — armed, and for
 	// which fabric ([core.GeneralCommissioning.FailSafeFabric]), so a command
