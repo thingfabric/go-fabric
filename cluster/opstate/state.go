@@ -185,12 +185,11 @@ func (s *Server) SetOperationalState(ctx context.Context, st State) error {
 	return s.move(hostcall.Enter(ctx), func(next *opState) error { return next.setState(s.states, st) })
 }
 
-// SetOperationalError sets OperationalError. A value other than NoError
-// also sets OperationalState to Error and emits the OperationalError event
-// when the value changed, as matter.js's OperationalStateServer
-// #handleOperationalError; while the server is not in the topology the
-// event is dropped. ctx is the host's, entered as
-// [Server.SetOperationalState] enters it.
+// SetOperationalError sets OperationalError. A new error moves
+// OperationalState to Error, and its event follows the change
+// (matter.js's OperationalStateServer #handleOperationalError); the event is
+// dropped while the server is not in the topology. ctx is the host's,
+// entered as [Server.SetOperationalState] enters it.
 func (s *Server) SetOperationalError(ctx context.Context, e ErrorState) error {
 	return s.move(hostcall.Enter(ctx), func(next *opState) error { return next.setError(s.v, e) })
 }

@@ -27,8 +27,8 @@ import (
 const (
 	headercheckRunsRatchet      = 1279
 	headercheckWordsRatchet     = 18781
-	headercheckShortRatchet     = 1654
-	headercheckShortWordRatchet = 12720
+	headercheckShortRatchet     = 1653
+	headercheckShortWordRatchet = 12712
 	headercheckTextsRatchet     = 682
 	headercheckTextWordsRatchet = 6179
 )

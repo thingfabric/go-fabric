@@ -91,7 +91,7 @@
   {"file":"cluster/camera/avstream.go","noFile":75},
   {"file":"cluster/camera/avstream_chip_test.go","noFile":27},
   {"file":"cluster/camera/avstream_rules_test.go","noFile":11},
-  {"file":"cluster/camera/chime.go","noFile":5},
+  {"file":"cluster/camera/chime.go","noFile":4},
   {"file":"cluster/camera/chime_chip_test.go","noFile":13},
   {"file":"cluster/camera/provider.go","noFile":72},
   {"file":"cluster/camera/provider_cap.go","noFile":1},
@@ -476,5 +476,5 @@
   {"file":"transport/mrp/protocol_status.go","noFile":6},
   {"file":"transport/mrp/protocolstatusmessage_parity_matterjs_test.go","noFile":1},
   {"file":"transport/udp/listener.go","noFile":1},
-  {"file":"wifi/wpasupplicant/driver.go","noFile":4}
+  {"file":"wifi/wpasupplicant/driver.go","noFile":5}
 ]
