@@ -35,7 +35,7 @@ func mustHex(t *testing.T, s string) []byte {
 
 func TestDecodeQRCode_MatterJSVectors(t *testing.T) {
 	t.Parallel()
-	// :105-109.
+	// PairingCodeSchemaTest.ts:105-109.
 	p, err := DecodeQRCode("MT:YNJV7VSC00CMVH7SR00")
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +43,7 @@ func TestDecodeQRCode_MatterJSVectors(t *testing.T) {
 	if p != qrVector {
 		t.Fatalf("decoded %+v, want %+v", p, qrVector)
 	}
-	// :42-46 + :111-115 — a TLV tail 010203 (not a structure, so only the
+	// PairingCodeSchemaTest.ts:42-46 + :111-115 — a TLV tail 010203 (not a structure, so only the
 	// raw bytes round-trip; decodeTlvData is not run by decode in matter.js).
 	if p, err := DecodeQRCode("MT:YNJV7VSC00CMVH7E4810AK00"); err != nil || p.Extra == nil || !bytes.Equal(p.Extra.Raw, []byte{1, 2, 3}) {
 		t.Fatalf("decode with tail: %v %+v", err, p)
@@ -58,7 +58,7 @@ func TestDecodeQRCode_MatterJSVectors(t *testing.T) {
 	if enc != "MT:YNJV7VSC00CMVH7E4810AK00" {
 		t.Fatalf("encoded %s", enc)
 	}
-	// :48-49 + :117-121 — a multi code.
+	// PairingCodeSchemaTest.ts:48-49 + :117-121 — a multi code.
 	ps, err := DecodeQRCodes("MT:YNJV7VSC00CMVH7SR00*YNJV7VSC00CMVH7SR00")
 	if err != nil || len(ps) != 2 || ps[1] != qrVector {
 		t.Fatalf("multi: %v %+v", err, ps)
@@ -66,7 +66,7 @@ func TestDecodeQRCode_MatterJSVectors(t *testing.T) {
 	if _, err := DecodeQRCode("MT:YNJV7VSC00CMVH7SR00*YNJV7VSC00CMVH7SR00"); err == nil {
 		t.Fatal("DecodeQRCode accepted a multi code")
 	}
-	// :206-217 — unspecified vendor and product decode as 0 and re-encode.
+	// PairingCodeSchemaTest.ts:206-217 — unspecified vendor and product decode as 0 and re-encode.
 	p, err = DecodeQRCode("MT:000004KP00KA0648G00")
 	if err != nil {
 		t.Fatal(err)
@@ -82,14 +82,14 @@ func TestDecodeQRCode_MatterJSVectors(t *testing.T) {
 func TestDecodeQRCode_Rejects(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ code, want string }{
-		{"MT:YNJV7VSC00ANG46Y900", "Invalid passcode: zero, above 99999998 or one of the disallowed"},  // :168-171; the value is not rendered
-		{"MT:ZNJV7VSC00CMVH7SR00", "Unsupported onboarding payload version 1"},                         // :186-191
-		{"MT:Y.K904KP00KA0648G00", "An onboarding payload naming vendor ID 65521 must name a product"}, // :200-204
-		{"MT:U34J029Q00KA0648G00", "Invalid vendor ID 65525"},                                          // :219-221
-		{"YNJV7VSC00CMVH7SR00", "should start with MT:"},
+		{"MT:YNJV7VSC00ANG46Y900", "Invalid passcode: zero, above 99999998 or one of the disallowed"}, // PairingCodeSchemaTest.ts:168-171; the value is not rendered
+		{"MT:ZNJV7VSC00CMVH7SR00", "Unsupported onboarding payload version 1"},                        // PairingCodeSchemaTest.ts:186-191
+		{"MT:Y.K904KP00KA0648G00", "the payload has vendor id 65521 and no product id"},               // PairingCodeSchemaTest.ts:200-204
+		{"MT:U34J029Q00KA0648G00", "65525 is not a vendor id"},                                        // PairingCodeSchemaTest.ts:219-221
+		{"YNJV7VSC00CMVH7SR00", "begins with MT:"},
 		{"MT:YNJV7VSC00CMVH7SR0", "Invalid base38 encoded string length"},
 		{"MT:YNJV7VSC00CMVH7SR!0", "Unexpected character"},
-		{"MT:.....", "decodes to more than 3 bytes"},
+		{"MT:.....", "is too large for 3 bytes"},
 		{"MT:00000", "want at least 11"},
 	} {
 		_, err := DecodeQRCode(tc.code)
@@ -103,7 +103,7 @@ func TestQRCode_RoundTrip(t *testing.T) {
 	t.Parallel()
 	for _, p := range []Payload{
 		qrVector,
-		{Passcode: 1, Discriminator: 0}, // :125-134
+		{Passcode: 1, Discriminator: 0}, // PairingCodeSchemaTest.ts:125-134
 		{Passcode: 20202021, Discriminator: 3840, DiscoveryCaps: DiscoveryOnIP, VendorID: 0xFFF1, ProductID: 0x8000},
 		{Passcode: 99999998, Discriminator: 4095, CustomFlow: 2, VendorID: 0xFFF4, ProductID: 0xFFFF, DiscoveryCaps: 0xFF},
 	} {
@@ -123,7 +123,7 @@ func TestQRCode_RoundTrip(t *testing.T) {
 
 func TestQRCode_RoundTripWithTLVTail(t *testing.T) {
 	t.Parallel()
-	// The case of :258-276 — serial number and a vendor-specific field — on
+	// The case of PairingCodeSchemaTest.ts:258-276 — serial number and a vendor-specific field — on
 	// values of this module's own.
 	raw := mustHex(t, "152C81065769646765742C000A3430373138323235363318")
 	p := qrVector
@@ -153,12 +153,12 @@ func TestQRCode_RoundTripWithTLVTail(t *testing.T) {
 
 func TestDecodeExtra(t *testing.T) {
 	t.Parallel()
-	// :244-256 — serial number as an unsigned integer.
+	// PairingCodeSchemaTest.ts:244-256 — serial number as an unsigned integer.
 	e, err := DecodeExtra(mustHex(t, "152600d202964918"))
 	if err != nil || e.SerialNumber != "1234567890" || !e.SerialNumberNumeric {
 		t.Fatalf("numeric serial: %v %+v", err, e)
 	}
-	// :278-289 — both PBKDF parameters.
+	// PairingCodeSchemaTest.ts:278-289 — both PBKDF parameters.
 	e, err = DecodeExtra(mustHex(t, "152501e80330021000112233445566778899aabbccddeeff18"))
 	if err != nil || e.PBKDFIterations != 1000 || len(e.PBKDFSalt) != 16 {
 		t.Fatalf("pbkdf: %v %+v", err, e)
@@ -167,18 +167,18 @@ func TestDecodeExtra(t *testing.T) {
 	if err != nil || e.NumberOfDevices != 5 || !e.HasCommissioningTimeout || e.CommissioningTimeout != 10 {
 		t.Fatalf("devices/timeout: %v %+v", err, e)
 	}
-	// :344-350 — a manufacturer tag in 0x80..0xFF; a nested container too.
+	// PairingCodeSchemaTest.ts:344-350 — a manufacturer tag in 0x80..0xFF; a nested container too.
 	e, err = DecodeExtra(mustHex(t, "1524800735812401011818"))
 	if err != nil || len(e.Vendor) != 2 {
 		t.Fatalf("vendor: %v %+v", err, e)
 	}
 	for _, tc := range []struct{ hex, want string }{
-		{"152501e80318", "both be present"},                               // :303-307
-		{"1530021000112233445566778899aabbccddeeff18", "both be present"}, // :309-313
-		{"1524050118", "Reserved onboarding payload TLV tag"},             // :317-325
-		{"15247f0118", "Reserved onboarding payload TLV tag"},
-		{"154400000118", "context-specific tags"}, // :334-342
-		{"15040118", "context-specific tags"},
+		{"152501e80318", "without the other"},                               // PairingCodeSchemaTest.ts:303-307
+		{"1530021000112233445566778899aabbccddeeff18", "without the other"}, // PairingCodeSchemaTest.ts:309-313
+		{"1524050118", "of the TLV data is reserved"},                       // PairingCodeSchemaTest.ts:317-325
+		{"15247f0118", "of the TLV data is reserved"},
+		{"154400000118", "has no context tag"}, // PairingCodeSchemaTest.ts:334-342
+		{"15040118", "has no context tag"},
 		{"15", "TLV data"},
 		{"0401", "anonymous structure"},
 		{"152800", "Invalid serial number"},
@@ -210,7 +210,7 @@ func TestDecodeExtra(t *testing.T) {
 
 func TestQRCode_TooLong(t *testing.T) {
 	t.Parallel()
-	// :137-159 — 135 bytes of string fit, 136 do not.
+	// PairingCodeSchemaTest.ts:137-159 — 135 bytes of string fit, 136 do not.
 	tail := func(n int) []byte {
 		b := append(mustHex(t, "152c82"), byte(n))
 		b = append(b, bytes.Repeat([]byte("1"), n)...)
@@ -223,7 +223,7 @@ func TestQRCode_TooLong(t *testing.T) {
 		t.Fatalf("135: %v len %d", err, len(code))
 	}
 	p.Extra = &Extra{Raw: tail(136)}
-	if _, err := QRCode(p); err == nil || !strings.Contains(err.Error(), "257 characters (max 255)") {
+	if _, err := QRCode(p); err == nil || !strings.Contains(err.Error(), "257 characters, at most 255") {
 		t.Fatalf("136: %v", err)
 	}
 }
@@ -243,7 +243,7 @@ var manualVectors = []struct {
 func TestDecodeManualCode_MatterJSVectors(t *testing.T) {
 	t.Parallel()
 	for _, v := range manualVectors {
-		// :377-385 — the encoder agrees with matter.js.
+		// PairingCodeSchemaTest.ts:377-385 — the encoder agrees with matter.js.
 		enc, err := ManualCode(v.discriminator, v.passcode)
 		if err != nil {
 			t.Fatal(err)
@@ -252,7 +252,7 @@ func TestDecodeManualCode_MatterJSVectors(t *testing.T) {
 		if enc != digits {
 			t.Errorf("ManualCode(%d,%d) = %s, want %s", v.discriminator, v.passcode, enc, digits)
 		}
-		// :387-394.
+		// PairingCodeSchemaTest.ts:387-394.
 		m, err := DecodeManualCode(v.code)
 		if err != nil {
 			t.Fatal(err)
@@ -261,7 +261,7 @@ func TestDecodeManualCode_MatterJSVectors(t *testing.T) {
 			t.Errorf("%s: %+v", v.code, m)
 		}
 	}
-	// :462-467 — the plan's own 21-digit example.
+	// PairingCodeSchemaTest.ts:462-467 — the plan's own 21-digit example.
 	m, err := DecodeManualCode("749701123365521327694")
 	if err != nil {
 		t.Fatal(err)
@@ -273,7 +273,7 @@ func TestDecodeManualCode_MatterJSVectors(t *testing.T) {
 
 func TestDecodeManualCode_RoundTrip(t *testing.T) {
 	t.Parallel()
-	// :396-415 plus the range bounds.
+	// PairingCodeSchemaTest.ts:396-415 plus the range bounds.
 	for _, tc := range []struct {
 		d uint16
 		p uint32
@@ -295,12 +295,12 @@ func TestDecodeManualCode_RoundTrip(t *testing.T) {
 func TestDecodeManualCode_Rejects(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ code, want string }{
-		{"00852607537", "Invalid passcode: zero, above 99999998 or one of the disallowed"},            // :425-428; the value is not rendered
-		{"80000000000", "Unsupported onboarding payload version"},                                     // :437-439
-		{"349701123365521327696", "A 21-digit manual pairing code must set VID_PID_PRESENT"},          // :443-448
-		{"74970112334", "An 11-digit manual pairing code must not set VID_PID_PRESENT"},               // :450-454
-		{"749701123365521000006", "An onboarding payload naming vendor ID 65521 must name a product"}, // :471-476
-		{"749701123365521655363", "Invalid product ID 65536"},                                         // :482-485
+		{"00852607537", "Invalid passcode: zero, above 99999998 or one of the disallowed"}, // PairingCodeSchemaTest.ts:425-428; the value is not rendered
+		{"80000000000", "is of a later format"},                                            // PairingCodeSchemaTest.ts:437-439
+		{"349701123365521327696", "a code of 21 digits without VID_PID_PRESENT"},           // PairingCodeSchemaTest.ts:443-448
+		{"74970112334", "a code of 11 digits with VID_PID_PRESENT"},                        // PairingCodeSchemaTest.ts:450-454
+		{"749701123365521000006", "the payload has vendor id 65521 and no product id"},     // PairingCodeSchemaTest.ts:471-476
+		{"749701123365521655363", "65536 is not a product id"},                             // PairingCodeSchemaTest.ts:482-485
 		{"26318621096", "Invalid checksum"},
 		{"2631862109", "Invalid pairing code"},
 		{"", "Invalid pairing code"},
@@ -339,6 +339,6 @@ func TestDecode_EveryInvalidPasscode(t *testing.T) {
 		}
 	}
 	if IsValidPasscode(0) || IsValidPasscode(0x5F5E0FF) || !IsValidPasscode(0x5F5E0FE) || !IsValidPasscode(1) {
-		t.Error("range bounds") // :535-545
+		t.Error("range bounds") // PairingCodeSchemaTest.ts:557-573
 	}
 }

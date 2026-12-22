@@ -113,7 +113,6 @@ internal/chipdm/chipxml.go	matter.js	support/codegen/src/chipdm/load-data-model.
 internal/chipdm/chipxml.go	matter.js	support/codegen/src/chipdm/translate-conformance.ts	names
 internal/chipdm/compare.go	matter.js	support/codegen/src/chipdm/compare.ts	names, bodies
 script/ble-virtual/peripheral.mjs	matter.js	examples/device-onoff-advanced/src/cluster/DummyWifiNetworkCommissioningServer.ts	names
-secure/setup/decode_test.go	matter.js	packages/types/test/schema/PairingCodeSchemaTest.ts	bodies
 secure/setup/pairing_code_schema_parity_matterjs_test.go	matter.js	packages/types/test/schema/PairingCodeSchemaTest.ts	bodies
 thread/dataset_parity_matterjs_test.go	matter.js	packages/protocol/test/thread/OperationalDatasetTest.ts	bodies
 thread/otbr/client.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts	names, bodies

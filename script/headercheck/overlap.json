@@ -2252,15 +2252,6 @@
     "windows": "5b94f5c662519425"
    }
   ],
-  "secure/channel/group.go": [
-   {
-    "hash": "f5f215b7e4aa223c",
-    "words": 18,
-    "source": "matter.js",
-    "file": "packages/protocol/src/session/GroupSession.ts",
-    "windows": "385d4799b221e22bf78b44faf4ce0cb917abe4cebd079d383993485b48ad79f7f5d433a2"
-   }
-  ],
   "secure/mattercert/verify_validity_by_design_test.go": [
    {
     "hash": "32092c4238de24ac",
@@ -2314,15 +2305,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/session/SessionManager.ts",
     "windows": "ac23b199"
-   }
-  ],
-  "secure/sessionparams/sessionparams.go": [
-   {
-    "hash": "b966ee1e7f1f5b39",
-    "words": 19,
-    "source": "matter.js",
-    "file": "packages/protocol/src/session/SessionParameters.ts",
-    "windows": "b20dc879b20d5fc9fb1c145e4cc92232395fcbd9ee04188731ed9ee0d4fbf374dcc9cc3a5b73d0b6"
    }
   ],
   "wifi/wpasupplicant/THIRD-PARTY-NOTICES.md": [
@@ -4374,97 +4356,6 @@
     "windows": "4d0437b93f142d31"
    }
   ],
-  "secure/aesccm/aesccm_test.go": [
-   {
-    "hash": "bc8177c161467a70",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/general/test/crypto/StandardCryptoTest.ts",
-    "windows": "bc8177c1"
-   },
-   {
-    "hash": "bc8177c161467a70",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/general/test/crypto/StandardCryptoTest.ts",
-    "windows": "bc8177c1"
-   }
-  ],
-  "secure/attestation/builder.go": [
-   {
-    "hash": "92c86495fe3e29d2",
-    "words": 7,
-    "source": "connectedhomeip",
-    "file": "examples/all-devices-app/all-devices-common/device/capabilities/dimmable-load/DimmableLoad.h",
-    "windows": "92c86495"
-   }
-  ],
-  "secure/attestation/files.go": [
-   {
-    "hash": "1efda15e8d873147",
-    "words": 7,
-    "source": "connectedhomeip",
-    "file": "src/app/clusters/joint-fabric-administrator-server/tests/TestJCMCommissionee.cpp",
-    "windows": "1efda15e"
-   }
-  ],
-  "secure/attestation/product.go": [
-   {
-    "hash": "6ce1a9ab057b01da",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/certificate/kinds/DistinguishedName.ts",
-    "windows": "161b185470594eb3"
-   }
-  ],
-  "secure/attestation/product_test.go": [
-   {
-    "hash": "7c42ace2d69ef19b",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/certificate/kinds/AttestationCertificates.ts",
-    "windows": "7c42ace2"
-   }
-  ],
-  "secure/attestation/testpaa.go": [
-   {
-    "hash": "e07ab3c7155ed46f",
-    "words": 8,
-    "source": "connectedhomeip",
-    "file": "src/credentials/attestation_verifier/TestPAAStore.cpp",
-    "windows": "813ad9d80cf9f6c5"
-   },
-   {
-    "hash": "813ad9d8c7f61f49",
-    "words": 7,
-    "source": "connectedhomeip",
-    "file": "src/credentials/attestation_verifier/TestPAAStore.cpp",
-    "windows": "813ad9d8"
-   },
-   {
-    "hash": "79e2c0e760e484d0",
-    "words": 9,
-    "source": "connectedhomeip",
-    "file": "src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp",
-    "windows": "03c3c8bdf7fe20fd08594f9b"
-   },
-   {
-    "hash": "60cc2eb257492a65",
-    "words": 9,
-    "source": "connectedhomeip",
-    "file": "src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp",
-    "windows": "03c3c8bdf7fe20fd5bc90dee"
-   }
-  ],
-  "secure/channel/group.go": [
-   {
-    "hash": "6db51cea09de450b",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/protocol/src/codec/MessagePrivacy.ts",
-    "windows": "b78aeb42547a853d2a8c243d"
-   }
-  ],
   "secure/mattercert/certificates_der_parity_matterjs_test.go": [
    {
     "hash": "92b7166a4effcc2e",
@@ -4612,45 +4503,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/session/SessionManager.ts",
     "windows": "7e4d7350"
-   }
-  ],
-  "secure/sessionparams/sessionparams.go": [
-   {
-    "hash": "7024199b96c972a2",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/session/SessionParameters.ts",
-    "windows": "91179ca437ce36ab"
-   }
-  ],
-  "secure/setup/decode.go": [
-   {
-    "hash": "3d19c9313f0bdebf",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/types/src/schema/PairingCodeSchema.ts",
-    "windows": "87248362c9b7df4a844567bc"
-   },
-   {
-    "hash": "1ebaabacf9572845",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/types/src/schema/PairingCodeSchema.ts",
-    "windows": "1ebaabac"
-   },
-   {
-    "hash": "5fdbb478d18fd487",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/types/src/schema/PairingCodeSchema.ts",
-    "windows": "5fdbb478"
-   },
-   {
-    "hash": "7bfda24a4dad2c80",
-    "words": 8,
-    "source": "matter.js",
-    "file": "support/chip-testing/test/cert/tc-dd-support.ts",
-    "windows": "1b9b30f2590bda0c"
    }
   ]
  },
@@ -5437,47 +5289,6 @@
     "windows": "45ac48c6"
    }
   ],
-  "secure/attestation/files.go": [
-   {
-    "hash": "ad540114165f5fdf",
-    "words": 14,
-    "source": "matter.js",
-    "file": "packages/protocol/src/certificate/DeviceCertification.ts",
-    "windows": "02c1d312894fe0a96432562359153d2105d6d89e85bd4446b1207509e23612e2368ecddb"
-   }
-  ],
-  "secure/attestation/product.go": [
-   {
-    "hash": "5b025f762a4ac7b8",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/certificate/DeviceCertification.ts",
-    "windows": "07e2cb45bf96017c"
-   },
-   {
-    "hash": "f6fc1f79cb01022b",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/certificate/DeviceCertification.ts",
-    "windows": "d387a64947e33188"
-   },
-   {
-    "hash": "b1c4bac95ae37c01",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/certificate/DeviceCertification.ts",
-    "windows": "d9a57908bf96017c"
-   }
-  ],
-  "secure/channel/group.go": [
-   {
-    "hash": "c5cf59b9ba5d292b",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/protocol/src/codec/MessagePrivacy.ts",
-    "windows": "c5cf59b9"
-   }
-  ],
   "secure/mattercert/decode.go": [
    {
     "hash": "d89426dac209b421",
@@ -5554,94 +5365,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/certificate/kinds/Vvsc.ts",
     "windows": "8925b11d"
-   }
-  ],
-  "secure/setup/decode.go": [
-   {
-    "hash": "6e98287030c5b40f",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/types/src/schema/PairingCodeSchema.ts",
-    "windows": "6e982870"
-   },
-   {
-    "hash": "c461b82bc49846e4",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/types/src/schema/PairingCodeSchema.ts",
-    "windows": "c461b82b"
-   },
-   {
-    "hash": "9693919f74d6c773",
-    "words": 11,
-    "source": "matter.js",
-    "file": "packages/types/src/schema/PairingCodeSchema.ts",
-    "windows": "9f44a227cc800e71c73b979d79a2c9259e185541a2e64554"
-   },
-   {
-    "hash": "39cd6b45f2daff66",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/types/src/schema/PairingCodeSchema.ts",
-    "windows": "4e0a8a6a86140d2c"
-   },
-   {
-    "hash": "8e88df3746561a23",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/types/src/schema/Base38Schema.ts",
-    "windows": "7f6800f01726025f7d7424e3"
-   },
-   {
-    "hash": "b26a32a8c52e32b7",
-    "words": 11,
-    "source": "matter.js",
-    "file": "packages/types/src/schema/PairingCodeSchema.ts",
-    "windows": "e1bd6ca6f477e903050ff75b48ebb02e7bfdbffb89b13376"
-   },
-   {
-    "hash": "5c49175190331b5f",
-    "words": 13,
-    "source": "matter.js",
-    "file": "packages/types/src/schema/PairingCodeSchema.ts",
-    "windows": "4ac8f2636b27d954a56df34102d2a39987ebcfd3e5a2ca0bc9699257457dd377"
-   },
-   {
-    "hash": "f2ccbfd2e9f0bed9",
-    "words": 12,
-    "source": "matter.js",
-    "file": "packages/types/src/schema/PairingCodeSchema.ts",
-    "windows": "e85a61696c989a58fd87e8f76a016a8e07cdae1e4c91071c4f8e7f07"
-   },
-   {
-    "hash": "8af03beb20097d31",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/types/src/schema/PairingCodeSchema.ts",
-    "windows": "8af03beb"
-   },
-   {
-    "hash": "e8989c857c98d7b8",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/types/src/schema/PairingCodeSchema.ts",
-    "windows": "07649127adb002cb2dc3ae6e944c844c"
-   },
-   {
-    "hash": "4fa503c19c00fb22",
-    "words": 10,
-    "source": "matter.js",
-    "file": "packages/types/src/schema/PairingCodeSchema.ts",
-    "windows": "71314ff452715a922d4c91d833afed7801129989"
-   }
-  ],
-  "secure/setup/setup.go": [
-   {
-    "hash": "05b0c9c54c65689e",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/types/src/schema/PairingCodeSchema.ts",
-    "windows": "72f9fba1adaf4f7112aafb77"
    }
   ]
  }

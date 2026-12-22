@@ -54,26 +54,25 @@ const maxServableCertificateSize = 600
 func checkServable(name string, der []byte) error {
 	// Mirrors matter.js packages/protocol/src/certificate/DeviceCertification.ts:87-105 (#assertServable).
 	if len(der) > maxServableCertificateSize {
-		return fmt.Errorf("%w: %s of %d bytes exceeds the %d bytes a device can serve without segmented certificate chain responses",
+		return fmt.Errorf("%w: %s, %d bytes; a node can serve %d",
 			ErrCertificateTooLarge, name, len(der), maxServableCertificateSize)
 	}
 	return nil
 }
 
-// LoadChainFiles reads a vendor attestation chain from f and returns the
-// [Chain] a node serves (DAC key, DAC, PAI in DER) and the Certification
-// Declaration bytes (the CMS structure, DER). Every file accepts PEM
-// (the first block of the expected kind) or DER. It fails on a missing
-// or unreadable file, a certificate that does not parse, a key that is
-// not a P-256 EC key, a key that does not match the DAC
-// ([ErrKeyMismatch]) and a DAC or PAI larger than a device can serve
-// ([ErrCertificateTooLarge]). With every path empty it returns
-// [ErrNoChainConfigured].
+// LoadChainFiles reads what a vendor gives a device: the DAC, its key, the
+// PAI, and the Certification Declaration, a CMS structure. A file is PEM, of
+// which the first block of the expected kind counts, or DER; the results are
+// DER. Without any path the error is [ErrNoChainConfigured].
 //
-// The chain itself is not validated against a PAA here: whether the
-// PAI is rooted at a PAA a commissioner trusts is the commissioner's
-// judgement (matter.js DeviceAttestationValidator.ts), and a vendor's
-// development chain may deliberately use a test PAA.
+// An error is also: a missing or unreadable file, a certificate or a key that
+// does not parse, a key on another curve than P-256 or of another certificate
+// than the DAC ([ErrKeyMismatch]), and a DAC or PAI too large for a device to
+// serve ([ErrCertificateTooLarge]).
+//
+// Whether a commissioner will trust the chain is not asked: that is for the
+// commissioner's trust store (matter.js DeviceAttestationValidator.ts), and in
+// development a chain under a test PAA is what the vendor wants.
 func LoadChainFiles(f ChainFiles) (chain *Chain, cd []byte, err error) {
 	if f.DACPath == "" && f.DACKeyPath == "" && f.PAIPath == "" && f.CDPath == "" {
 		return nil, nil, ErrNoChainConfigured
