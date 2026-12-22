@@ -69,7 +69,7 @@ func (r EventRecord) Report() EventReport {
 
 // ownedBy reports whether an event of the fabric f (while has) is the one of
 // the accessing fabric. 0 is the accessing fabric of a PASE session before
-// AddNOC and no event's fabric.
+// AddNOC and no event's fabric (BD-Matter-Event-FabricZeroOwnsNothing).
 func ownedBy(f datatype.FabricIndex, has bool, accessing datatype.FabricIndex) bool {
 	return has && f != datatype.NoFabric && f == accessing
 }
