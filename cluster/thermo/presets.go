@@ -128,13 +128,13 @@ type presetRules struct {
 // presetRules reads the rules from the server's state; the caller holds
 // s.mu.
 func (s *ThermostatServer) presetRules() presetRules {
-	st := s.setpointState()
-	r := presetRules{heat: st.heat, cool: st.cool, numberOfPresets: int(s.numberOfPresets), types: s.presetTypes}
-	if st.heat {
-		r.heatMin, r.heatMax = st.effectiveLimits(true)
+	st := &s.setpoints
+	r := presetRules{heat: st.heat.served, cool: st.cool.served, numberOfPresets: int(s.numberOfPresets), types: s.presetTypes}
+	if r.heat {
+		r.heatMin, r.heatMax = st.heat.effectiveLimits()
 	}
-	if st.cool {
-		r.coolMin, r.coolMax = st.effectiveLimits(false)
+	if r.cool {
+		r.coolMin, r.coolMax = st.cool.effectiveLimits()
 	}
 	return r
 }
@@ -335,7 +335,7 @@ func (s *ThermostatServer) savePresets(ctx context.Context, presets []tdef.Prese
 // normalised in place. local is a local write: with MSCH, a preset a
 // stored schedule names cannot be removed (#validatePresetCommit,
 // ThermostatServer.ts:2016-2064; its schedules half :2032-2049 at effbe2151); an atomic commit checked
-// that against its own unit's schedules before (atomicChanged).
+// that against its own unit's schedules before ([atomicPresets].changed).
 func (s *ThermostatServer) applyPresets(ctx context.Context, tx *changetx.Tx, presets []tdef.PresetStruct, local bool) error {
 	s.lockPersist()
 	defer s.unlockPersist()
@@ -374,7 +374,7 @@ func (s *ThermostatServer) applyPresets(ctx context.Context, tx *changetx.Tx, pr
 // commitPresets applies the presets an atomic write staged, as matter.js's
 // commit does: its checks before the transaction commits ($AtomicChanging,
 // ThermostatServer.ts:1744-1746, $AtomicChanged, :1967-1969) are
-// precommitAtomic's; the stored write then validates, normalises and
+// [atomicPresets].staged's; the stored write then validates, normalises and
 // checks them (:1758-1787) — the commit assigns the staged value, which
 // the Presets setter stores for a command (:3197-3200,
 // AtomicWriteHandler.ts:307), all at effbe2151. The caller holds s.op.
@@ -632,7 +632,7 @@ func (s *ThermostatServer) activatePreset(ctx context.Context, handle []byte) er
 			}
 		}
 	}
-	st := s.setpointState()
+	st := s.setpoints
 	unoccupied := !s.occupiedLocked()
 	s.mu.RUnlock()
 	if handle != nil && preset == nil {
@@ -642,22 +642,19 @@ func (s *ThermostatServer) activatePreset(ctx context.Context, handle []byte) er
 
 	if preset != nil {
 		next := st
-		var moved []string
 		var set []datatype.AttributeID
-		if st.heat && preset.HeatingSetpoint != nil {
-			lo, hi := st.effectiveLimits(true)
-			next.setSetpoint(true, unoccupied, min(max(int(*preset.HeatingSetpoint), lo), hi))
-			moved = append(moved, setpointKey(true, unoccupied))
-			set = append(set, setpointAttr(true, unoccupied))
+		assign := func(heat bool, v *int16) {
+			if m := next.mode(heat); m.served && v != nil {
+				lo, hi := m.effectiveLimits()
+				id := setpointAttr(heat, unoccupied)
+				*next.at(id) = min(max(int(*v), lo), hi)
+				set = append(set, id)
+			}
 		}
-		if st.cool && preset.CoolingSetpoint != nil {
-			lo, hi := st.effectiveLimits(false)
-			next.setSetpoint(false, unoccupied, min(max(int(*preset.CoolingSetpoint), lo), hi))
-			moved = append(moved, setpointKey(false, unoccupied))
-			set = append(set, setpointAttr(false, unoccupied))
-		}
-		for _, key := range moved {
-			if err := next.reconcile(key); err != nil {
+		assign(true, preset.HeatingSetpoint)
+		assign(false, preset.CoolingSetpoint)
+		for _, id := range set {
+			if err := next.reconcile(id); err != nil {
 				return err
 			}
 		}

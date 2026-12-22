@@ -317,8 +317,7 @@ func (s *Groups) removeGroup(ctx context.Context, fabric datatype.FabricIndex, g
 		return RemoveGroupResponse{Status: contract.StatusNotFound, GroupID: groupID}, nil
 	}
 	if s.scenes != nil {
-		_, err := s.scenes.removeScenesForGroup(ctx, false, fabric, groupID)
-		s.scenes.logConsequence("the removal of a group's scenes", fabric, err)
+		s.scenes.removeScenesForGroup(ctx, fabric, groupID)
 	}
 	return RemoveGroupResponse{Status: contract.StatusSuccess, GroupID: groupID}, nil
 }

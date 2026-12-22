@@ -429,3 +429,34 @@ func TestScenesInfoReadFailsWhileTheTableDoesNotLoad(t *testing.T) {
 		t.Errorf("FabricSceneInfo once the table loads = %+v, %v; want fabric 1 with its stored scene", v, ok)
 	}
 }
+
+// TestScenesReportOneChangeOnce: a command that changes FabricSceneInfo is
+// reported once, one that changes nothing of it not at all.
+func TestScenesReportOneChangeOnce(t *testing.T) {
+	t.Parallel()
+	srv := mustNew(core.NewScenesManagement(core.ScenesConfig{State: mustNew(core.NewScenesState(core.ScenesStateConfig{}))}))
+	reports := 0
+	srv.OnAttributeChange(func(context.Context, contract.Change) { reports++ })
+	for _, c := range []struct {
+		what   string
+		cmd    datatype.CommandID
+		fields any
+		want   int
+	}{
+		{"AddScene", 0x00, scenesdef.AddSceneRequest{SceneId: 1}, 1},
+		{"AddScene of the same scene", 0x00, scenesdef.AddSceneRequest{SceneId: 1, SceneName: "a"}, 0},
+		{"RecallScene", 0x05, scenesdef.RecallSceneRequest{SceneId: 1}, 1},
+		{"RecallScene of the current scene", 0x05, scenesdef.RecallSceneRequest{SceneId: 1}, 0},
+		{"ViewScene", 0x01, scenesdef.ViewSceneRequest{SceneId: 1}, 0},
+		{"RemoveAllScenes", 0x03, scenesdef.RemoveAllScenesRequest{}, 1},
+		{"RemoveAllScenes again", 0x03, scenesdef.RemoveAllScenesRequest{}, 0},
+	} {
+		before := reports
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), c.cmd, c.fields); err != nil {
+			t.Fatalf("%s: %v", c.what, err)
+		}
+		if got := reports - before; got != c.want {
+			t.Errorf("%s: %d reports, want %d", c.what, got, c.want)
+		}
+	}
+}

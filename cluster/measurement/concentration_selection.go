@@ -92,23 +92,26 @@ type concInstKey struct {
 
 // concInsts holds one instance per cluster and selection; the servers are
 // rebuilt on every dispatch, their instances are not.
-var concInsts sync.Map // concInstKey → *specserver.Elements
+var concInsts = struct {
+	sync.Mutex
+	bound map[concInstKey]*specserver.Elements
+}{bound: map[concInstKey]*specserver.Elements{}}
 
 // concInstance is def bound to the selection's features. Every closed
 // selection is one the definition admits: MED and CRI come with LEV, PEA
 // and AVG with MEA.
 func concInstance(def *spec.Cluster, sel contract.ConcentrationSelection) (*specserver.Elements, error) {
 	key := concInstKey{def.ID, concentrationFeatures(sel)}
-	if v, ok := concInsts.Load(key); ok {
-		if inst, isInst := v.(*specserver.Elements); isInst {
-			return inst, nil
-		}
+	concInsts.Lock()
+	defer concInsts.Unlock()
+	if inst := concInsts.bound[key]; inst != nil {
+		return inst, nil
 	}
 	inst, err := specserver.NewElements(def, specserver.Selection{Features: key.features})
 	if err != nil {
 		return nil, fmt.Errorf("measurement: %w", err)
 	}
-	concInsts.Store(key, inst)
+	concInsts.bound[key] = inst
 	return inst, nil
 }
 

@@ -90,7 +90,7 @@ func peerContext() context.Context {
 func atomicAs(t *testing.T, s *ThermostatServer, requestType tdef.AtomicRequestTypeEnum, attrs []datatype.AttributeID) tdef.AtomicResponse {
 	t.Helper()
 	req := tdef.AtomicRequestRequest{RequestType: requestType, AttributeRequests: attrs}
-	if requestType == atomicBeginWrite {
+	if requestType == tdef.AtomicRequestTypeBeginWrite {
 		timeout := uint16(5000)
 		req.Timeout = &timeout
 	}
@@ -164,10 +164,10 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 
 	t.Run("applies every pending write when all of them succeed", func(t *testing.T) {
 		s := presetsAndSchedulesServer(t)
-		atomicAs(t, s, atomicBeginWrite, both)
+		atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
 		stage(t, s, presetsAttr, append(s.Presets(), newUnoccupiedPreset()))
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusSuccess, ok(presetsAttr), ok(schedulesAttr))
+		wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, both), contract.StatusSuccess, ok(presetsAttr), ok(schedulesAttr))
 		presets := s.Presets()
 		if len(presets) != 2 || len(presets[1].PresetHandle.Value) != 16 || presets[1].BuiltIn.Value {
 			t.Errorf("presets %+v, want the added one with a 16-byte handle, not built in", presets)
@@ -179,9 +179,9 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 
 	t.Run("reports an attribute the peer did not write as SUCCESS, in the CommitWrite request's order", func(t *testing.T) {
 		s := presetsAndSchedulesServer(t)
-		atomicAs(t, s, atomicBeginWrite, both)
+		atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, []datatype.AttributeID{schedulesAttr, presetsAttr}), contract.StatusSuccess, ok(schedulesAttr), ok(presetsAttr))
+		wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, []datatype.AttributeID{schedulesAttr, presetsAttr}), contract.StatusSuccess, ok(schedulesAttr), ok(presetsAttr))
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 1 {
 			t.Errorf("presets %d schedules %d, want 1 and 1", len(s.Presets()), len(s.Schedules()))
 		}
@@ -201,20 +201,20 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 
 		// The staged Schedules no longer name preset 02: it goes.
 		s := presetsAndSchedulesServer(t, withPresetSchedules)
-		atomicAs(t, s, atomicBeginWrite, both)
+		atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
 		stage(t, s, presetsAttr, withoutPreset2(s))
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleWithHandle1(360)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusSuccess, ok(presetsAttr), ok(schedulesAttr))
+		wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, both), contract.StatusSuccess, ok(presetsAttr), ok(schedulesAttr))
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 1 || s.Schedules()[0].Transitions[0].PresetHandle != nil {
 			t.Errorf("presets %+v schedules %+v, want preset 02 gone with its reference", s.Presets(), s.Schedules())
 		}
 
 		// The staged Schedules still name it: both refused.
 		s = presetsAndSchedulesServer(t, withPresetSchedules)
-		atomicAs(t, s, atomicBeginWrite, both)
+		atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{usesPreset2()})
 		stage(t, s, presetsAttr, withoutPreset2(s))
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusFailure,
+		wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, both), contract.StatusFailure,
 			tdef.AtomicAttributeStatusStruct{AttributeId: presetsAttr, StatusCode: contract.StatusInvalidInState},
 			tdef.AtomicAttributeStatusStruct{AttributeId: schedulesAttr, StatusCode: contract.StatusConstraintError})
 		if len(s.Presets()) != 2 || len(s.Schedules()) != 1 {
@@ -224,11 +224,11 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 
 	t.Run("discards a valid Schedules write when the Presets write fails", func(t *testing.T) {
 		s := presetsAndSchedulesServer(t)
-		atomicAs(t, s, atomicBeginWrite, both)
+		atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
 		// Removing the built-in preset is refused on CommitWrite, not when staged.
 		stage(t, s, presetsAttr, []tdef.PresetStruct{})
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusFailure,
+		wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, both), contract.StatusFailure,
 			tdef.AtomicAttributeStatusStruct{AttributeId: presetsAttr, StatusCode: contract.StatusConstraintError}, ok(schedulesAttr))
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 0 {
 			t.Errorf("presets %d schedules %d, want 1 and 0", len(s.Presets()), len(s.Schedules()))
@@ -237,14 +237,14 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 
 	t.Run("discards a valid Presets write when the Schedules write fails", func(t *testing.T) {
 		s := presetsAndSchedulesServer(t)
-		atomicAs(t, s, atomicBeginWrite, both)
+		atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
 		stage(t, s, presetsAttr, append(s.Presets(), newUnoccupiedPreset()))
 		// TransitionTime is limited to 1439, the last minute of the day; the
 		// write refuses it, so it is staged on the state as matter.js's
 		// stageAs does.
 		st := s.atomic.forPeer(s.clk.Now(), atomicPeer{fabricIndex: 1, nodeID: 1})
-		st.stage(schedulesAttr, []tdef.ScheduleStruct{scheduleAt(1440)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusFailure,
+		st.stageSchedules([]tdef.ScheduleStruct{scheduleAt(1440)})
+		wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, both), contract.StatusFailure,
 			ok(presetsAttr), tdef.AtomicAttributeStatusStruct{AttributeId: schedulesAttr, StatusCode: contract.StatusConstraintError})
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 0 {
 			t.Errorf("presets %d schedules %d, want 1 and 0", len(s.Presets()), len(s.Schedules()))

@@ -85,11 +85,11 @@ func servedEvents(features tdef.Feature) []datatype.EventID {
 
 // eventState is what the TEVT events report a change of.
 type eventState struct {
-	systemMode   uint8
+	systemMode   tdef.SystemModeEnum
 	localTemp    *int16
 	occupied     bool
-	runningMode  uint8
-	runningState uint16
+	runningMode  tdef.ThermostatRunningModeEnum
+	runningState tdef.RelayStateBitmap
 }
 
 // eventStateLocked reads the evented state; the caller holds s.mu.
@@ -115,8 +115,8 @@ func (s *ThermostatServer) emitChanges(ctx context.Context, before, after eventS
 		return
 	}
 	if before.systemMode != after.systemMode {
-		prev := tdef.SystemModeEnum(before.systemMode)
-		s.emit(ctx, tdef.EventSystemModeChange, tdef.SystemModeChangeEvent{PreviousSystemMode: &prev, CurrentSystemMode: tdef.SystemModeEnum(after.systemMode)})
+		prev := before.systemMode
+		s.emit(ctx, tdef.EventSystemModeChange, tdef.SystemModeChangeEvent{PreviousSystemMode: &prev, CurrentSystemMode: after.systemMode})
 	}
 	if s.features&tdef.FeatureOccupancy != 0 && before.occupied != after.occupied {
 		prev, cur := occupancyBitmap(before.occupied), occupancyBitmap(after.occupied)
@@ -126,12 +126,12 @@ func (s *ThermostatServer) emitChanges(ctx context.Context, before, after eventS
 		s.localTemperatureChanged(ctx, after.localTemp)
 	}
 	if before.runningMode != after.runningMode {
-		prev := tdef.ThermostatRunningModeEnum(before.runningMode)
-		s.emit(ctx, tdef.EventRunningModeChange, tdef.RunningModeChangeEvent{PreviousRunningMode: &prev, CurrentRunningMode: tdef.ThermostatRunningModeEnum(after.runningMode)})
+		prev := before.runningMode
+		s.emit(ctx, tdef.EventRunningModeChange, tdef.RunningModeChangeEvent{PreviousRunningMode: &prev, CurrentRunningMode: after.runningMode})
 	}
 	if before.runningState != after.runningState {
-		prev := tdef.RelayStateBitmap(before.runningState)
-		s.emit(ctx, tdef.EventRunningStateChange, tdef.RunningStateChangeEvent{PreviousRunningState: &prev, CurrentRunningState: tdef.RelayStateBitmap(after.runningState)})
+		prev := before.runningState
+		s.emit(ctx, tdef.EventRunningStateChange, tdef.RunningStateChangeEvent{PreviousRunningState: &prev, CurrentRunningState: after.runningState})
 	}
 }
 
@@ -156,26 +156,18 @@ func (s *ThermostatServer) queueSetpointEventLocked(attrID datatype.AttributeID,
 	if s.features&tdef.FeatureEvents == 0 {
 		return
 	}
-	var (
-		mode     tdef.SystemModeEnum
-		occupied bool
-	)
-	switch attrID {
-	case thermoAttrOccupiedHeatingSetpoint:
-		mode, occupied = tdef.SystemModeHeat, true
-	case thermoAttrUnoccupiedHeatingSetpoint:
-		mode = tdef.SystemModeHeat
-	case thermoAttrOccupiedCoolingSetpoint:
-		mode, occupied = tdef.SystemModeCool, true
-	case thermoAttrUnoccupiedCoolingSetpoint:
-		mode = tdef.SystemModeCool
-	default:
+	role := setpointRoles[attrID]
+	if !role.setpoint() {
 		return
+	}
+	mode := tdef.SystemModeCool
+	if role.heat {
+		mode = tdef.SystemModeHeat
 	}
 	prev := was
 	event := tdef.SetpointChangeEvent{SystemMode: mode, PreviousSetpoint: &prev, CurrentSetpoint: is}
 	if s.features&tdef.FeatureOccupancy != 0 {
-		occ := occupancyBitmap(occupied)
+		occ := occupancyBitmap(role.kind == occupiedSetpoint)
 		event.Occupancy = &occ
 	}
 	s.pendingSetpointEvents = append(s.pendingSetpointEvents, event)
@@ -340,7 +332,7 @@ func (s *ThermostatServer) SetThermostatRunningMode(ctx context.Context, m tdef.
 	}
 	s.mu.Lock()
 	before := s.eventStateLocked()
-	s.runningMode = mode
+	s.runningMode = tdef.ThermostatRunningModeEnum(mode)
 	after := s.eventStateLocked()
 	s.mu.Unlock()
 	if before.runningMode != after.runningMode {
@@ -358,12 +350,12 @@ func (s *ThermostatServer) SetThermostatRunningMode(ctx context.Context, m tdef.
 // matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1645,
 // :1653-1665 at effbe2151 (#handleSystemModeChange on systemMode$Changed;
 // W3-clua1-01).
-func (s *ThermostatServer) followSystemModeLocked(mode uint8) bool {
+func (s *ThermostatServer) followSystemModeLocked(mode tdef.SystemModeEnum) bool {
 	if !s.inst.Serves(tdef.AttrThermostatRunningMode) {
 		return false
 	}
 	var running tdef.ThermostatRunningModeEnum
-	switch tdef.SystemModeEnum(mode) {
+	switch mode {
 	case tdef.SystemModeOff:
 		running = tdef.ThermostatRunningModeOff
 	case tdef.SystemModeHeat:
@@ -373,10 +365,10 @@ func (s *ThermostatServer) followSystemModeLocked(mode uint8) bool {
 	default:
 		return false
 	}
-	if s.runningMode == uint8(running) {
+	if s.runningMode == running {
 		return false
 	}
-	s.runningMode = uint8(running)
+	s.runningMode = running
 	return true
 }
 

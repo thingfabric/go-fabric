@@ -86,9 +86,6 @@ type ColorTemperatureCoupling interface {
 	ReportColorTemperatureNow()
 }
 
-// propCurrentLevel names CurrentLevel in the engine.
-const propCurrentLevel = "currentLevel"
-
 // coupling is what one transition couples to (matter.js
 // LevelControlServer CouplingParticipant).
 type coupling struct {
@@ -124,8 +121,8 @@ func (s *Server) initEngine(cfg Transitions, manage, follows bool) {
 		Manage:       manage,
 		StepInterval: cfg.StepInterval,
 		Clock:        cfg.Clock,
-		Properties: map[string]transition.Property{
-			propCurrentLevel: {Min: float64(s.minLevel()), Max: float64(lvldef.LevelMax)},
+		Properties: []transition.Property{
+			{Attribute: lvldef.AttrCurrentLevel, Min: float64(s.minLevel()), Max: float64(lvldef.LevelMax)},
 		},
 		Read:  s.readLevel,
 		Apply: s.applyLevel,
@@ -144,7 +141,7 @@ func (s *Server) initEngine(cfg Transitions, manage, follows bool) {
 				s.changes.NotifyFrom(s.stepContext(), contract.OriginCommand, lvldef.AttrRemainingTime)
 			}
 		},
-		Settled: func(string) { s.quiet.EmitNow() },
+		Settled: func(datatype.AttributeID) { s.quiet.EmitNow() },
 	})
 	if s.src != nil {
 		s.level, s.levelKnown = s.src.CurrentLevel(context.Background()) // no request: construction
@@ -160,7 +157,7 @@ func (s *Server) remainingTime() uint16 {
 }
 
 // readLevel is the engine's view of CurrentLevel.
-func (s *Server) readLevel(string) (float64, bool) {
+func (s *Server) readLevel(datatype.AttributeID) (float64, bool) {
 	if s.src == nil {
 		return 0, false
 	}
@@ -499,7 +496,7 @@ func (s *Server) transition(ctx context.Context, target, rate float64, rateFrom 
 	// handler.
 	s.stepCtx.Store(&armedContext{ctx: hostcall.Enter(ctx)})
 	t := transition.Transition{
-		Name: propCurrentLevel, Rate: rate, RateFrom: rateFrom, Target: target,
+		Attribute: lvldef.AttrCurrentLevel, Rate: rate, RateFrom: rateFrom, Target: target,
 		OnStep: func(float64) { s.stepCouple(gen, withOnOff, options, target) },
 	}
 	if s.couplesColorTemperature(options) {

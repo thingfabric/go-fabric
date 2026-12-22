@@ -337,18 +337,7 @@ var verdictExempt = map[string]string{
 	"filter.Server":                       exemptDelegates,
 	"jointfabric.Administrator":           exemptDelegates,
 	"jointfabric.Datastore":               exemptDelegates,
-	"measurement.AirQualityServer":        exemptRefuses,
-	"measurement.ElectricalEnergyServer":  exemptRefuses,
-	"measurement.ElectricalPowerServer":   exemptRefuses,
-	"measurement.FlowServer":              exemptRefuses,
-	"measurement.HumidityServer":          exemptRefuses,
-	"measurement.IlluminanceServer":       exemptRefuses,
-	"measurement.PowerSourceServer":       exemptRefuses,
-	"measurement.PowerTopologyServer":     exemptRefuses,
-	"measurement.PressureServer":          exemptRefuses,
-	"measurement.SoilMeasurementServer":   exemptRefuses,
-	"measurement.TemperatureServer":       exemptRefuses,
-	"measurement.concentrationServer":     exemptRefuses,
+	"measurement.readOnly":                exemptRefuses,
 	"modebase.Server":                     exemptRefuses,
 	"modeselect.Server":                   exemptRefuses,
 	"netinfra.WiFiManagementServer":       exemptDelegates,
@@ -433,7 +422,7 @@ func TestEveryWriteVerdictIsInTheTable(t *testing.T) {
 			t.Errorf("%s is a verdict case and declares no MatterWrite", typ)
 		}
 	}
-	if len(declared) < 80 {
+	if len(declared) < 70 {
 		t.Fatalf("found %d types declaring MatterWrite under cluster/, expected the kit's servers", len(declared))
 	}
 }

@@ -351,7 +351,7 @@
     {
       "file": "cluster/core/diagnostic_logs_test.go",
       "tree": "connectedhomeip",
-      "line": 84,
+      "line": 85,
       "citation": "DiagnosticLogsCluster.cpp:44-49",
       "resolved": "src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -560,7 +560,7 @@
     {
       "file": "cluster/energy/commoditytariff.go",
       "tree": "connectedhomeip",
-      "line": 86,
+      "line": 87,
       "citation": "DataMgmt.h:563-566",
       "resolved": "src/app/clusters/commodity-tariff-server/CommodityTariffAttrsDataMgmt.h",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -791,7 +791,7 @@
     {
       "file": "cluster/fan/fancontrol_server.go",
       "tree": "connectedhomeip",
-      "line": 479,
+      "line": 412,
       "citation": "src/app/clusters/fan-control-server/FanControlCluster.cpp:401-411",
       "resolved": "src/app/clusters/fan-control-server/FanControlCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

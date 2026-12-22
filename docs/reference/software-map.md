@@ -108,7 +108,7 @@ flowchart TD
   L6["roles (24)"]
   L5["endpoints (6)"]
   L4["servers (34)"]
-  L3["model-and-protocol (168)"]
+  L3["model-and-protocol (169)"]
   L2["security-and-storage (21)"]
   L1["transport (9)"]
   L0["foundation (29)"]
@@ -137,7 +137,7 @@ flowchart TD
   L5 -->|155| L3
   L5 -->|1| L1
   L5 -->|17| L0
-  L4 -->|284| L3
+  L4 -->|286| L3
   L4 -->|14| L2
   L4 -->|122| L0
   L3 -->|23| L2
@@ -317,7 +317,7 @@ flowchart TD
 
 ### model-and-protocol
 
-168 packages.
+169 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -480,6 +480,7 @@ flowchart TD
 | `internal/dclseam` | Package dclseam carries the one-way seam through which the commissioner's ledger machinery in controller/dcl reaches the internals of the ledger client in package dcl: the guarded client of a ledger-named download, the client of a host-configured request and, for the tests of the CRL and GitHub downloads, the test seam of the destination guard. |
 | `internal/exchangeseam` | Package exchangeseam carries the one-way seams into client/exchange that are not public API. |
 | `internal/metriclabel` | Package metriclabel holds the module's side of the metric attributes (contract.MetricAttributeKeys, concept v17): the precomputed attribute sets the record sites pass to a contract.Metrics, the bookkeeping of a gauge kept per attribute set, the canonical key of a set and the check that a call carries exactly its name's keys. |
+| `internal/outbox` | Package outbox tells what a server decided under its lock once the lock is released, in the order it was decided. |
 | `internal/reportchunk` | Package reportchunk splits a ReportData interaction into messages, generated one report at a time: the chunker the device side (bridge) and the client stack's served reads (client/interaction) share (review II, decision 44: "generated chunk by chunk, as matter.js"; R2-P5-write-08). |
 | `internal/subscriptionseam` | Package subscriptionseam carries the one-way seam through which the module's tests reach a subscription manager's engine tick, which is not public API: a test drives one tick at a time and waits for the reports it started, where production runs the manager's own ticker (review #69). |
 | `internal/surfaceseam` | Package surfaceseam carries the one-way seam through which the surface/surfacetest support package gives a surface.Policies value a controller profile the register (notes/parity/controller\_profiles.md) does not list. |

@@ -450,23 +450,23 @@ func New(cfg Config) (*ColorControlServer, error) {
 		Manage:       cfg.ManageTransitions,
 		StepInterval: cfg.TransitionStepInterval,
 		Clock:        cfg.Clock,
-		Properties: map[string]transition.Property{
-			propHue:              {Min: minHueValue, Max: maxHueValue, Cyclic: true},
-			propEnhancedHue:      {Min: minHueValue, Max: maxEnhancedHueValue, Cyclic: true},
-			propSaturation:       {Min: minSaturationValue, Max: maxSaturationValue},
-			propColorTemperature: {Min: float64(s.minimumMireds()), Max: float64(s.maximumMireds())},
-			propX:                {Min: minCIEXYValue, Max: maxCIEXYValue},
-			propY:                {Min: minCIEXYValue, Max: maxCIEXYValue},
+		Properties: []transition.Property{
+			{Attribute: ccdef.AttrCurrentHue, Min: minHueValue, Max: maxHueValue, Cyclic: true},
+			{Attribute: ccdef.AttrEnhancedCurrentHue, Min: minHueValue, Max: maxEnhancedHueValue, Cyclic: true},
+			{Attribute: ccdef.AttrCurrentSaturation, Min: minSaturationValue, Max: maxSaturationValue},
+			{Attribute: ccdef.AttrColorTemperatureMireds, Min: float64(s.minimumMireds()), Max: float64(s.maximumMireds())},
+			{Attribute: ccdef.AttrCurrentX, Min: minCIEXYValue, Max: maxCIEXYValue},
+			{Attribute: ccdef.AttrCurrentY, Min: minCIEXYValue, Max: maxCIEXYValue},
 		},
-		Read: func(name string) (float64, bool) {
+		Read: func(attr datatype.AttributeID) (float64, bool) {
 			s.mu.Lock()
 			defer s.mu.Unlock()
-			return s.st.property(name)
+			return s.st.property(attr)
 		},
 		Apply:                s.applyChanges,
 		RemainingTimeChanged: func() { s.changes.NotifyFrom(s.stepContext(), contract.OriginCommand, ccdef.AttrRemainingTime) },
-		Settled: func(name string) {
-			if q := s.quiet[propAttribute[name]]; q != nil {
+		Settled: func(attr datatype.AttributeID) {
+			if q := s.quiet[attr]; q != nil {
 				q.EmitNow()
 			}
 		},

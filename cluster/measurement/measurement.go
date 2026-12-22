@@ -19,7 +19,6 @@ package measurement
 import (
 	"context"
 	"errors"
-	"fmt"
 	"math"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -27,17 +26,12 @@ import (
 	co2def "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
 	eemdef "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
-	illdef "thingfabric.dev/go-fabric/cluster/spec/illuminancemeasurement"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	pm10def "thingfabric.dev/go-fabric/cluster/spec/pm10concentrationmeasurement"
 	pm25def "thingfabric.dev/go-fabric/cluster/spec/pm25concentrationmeasurement"
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	ptdef "thingfabric.dev/go-fabric/cluster/spec/powertopology"
-	prsdef "thingfabric.dev/go-fabric/cluster/spec/pressuremeasurement"
-	rhdef "thingfabric.dev/go-fabric/cluster/spec/relativehumiditymeasurement"
 	tmpdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
-	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
-	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -238,402 +232,6 @@ var errReadOnly = spec.Errorf(contract.StatusUnsupportedWrite, "measurement: clu
 // have no Matter commands.
 var errNoCommands = spec.Errorf(contract.StatusUnsupportedCommand, "measurement: cluster has no commands")
 
-// --- TemperatureMeasurement (0x0402) -----------------------------------
-
-// TemperatureServer projects a [contract.FloatMeasurementSource]
-// onto Matter TemperatureMeasurement. The model unit is °C; the wire
-// unit is int16 in 0.01 °C per Matter §2.3.4.1. Saturates at int16
-// boundaries; absent observations surface as `(nil, true)` paired
-// with the spec NULL sentinel (0x8000).
-//
-// TemperatureServer keeps no [contract.DataVersionTracker], as no server of
-// this package does: it holds no value of its own to know a change by. The
-// endpoint keeps the cluster's version, on the root and the Aggregator as
-// on a bridged endpoint, and the bridge advances it when the source
-// notifies ([TemperatureServer.OnMatterValueChanged]).
-type TemperatureServer struct {
-	src contract.FloatMeasurementSource
-}
-
-// TemperatureConfig carries the construction parameters of [NewTemperature].
-type TemperatureConfig struct {
-	// Source is the reading the server projects.
-	Source contract.FloatMeasurementSource
-}
-
-// NewTemperature wraps cfg.Source.
-func NewTemperature(cfg TemperatureConfig) (*TemperatureServer, error) {
-	return &TemperatureServer{src: cfg.Source}, nil
-}
-
-// onSourceChanged subscribes cb to src's notifier: the server of a source
-// that is a [contract.ChangeNotifier] reports the source's changes as its
-// own, on an endpoint that does not know the source — the root, the
-// Aggregator — as well. It returns a no-op unsubscribe when src cannot
-// notify; cb gets the context the source notifies under.
-func onSourceChanged(src any, cb func(ctx context.Context)) func() {
-	if n, ok := src.(contract.ChangeNotifier); ok && n != nil {
-		return n.OnMatterValueChanged(cb)
-	}
-	return func() {}
-}
-
-// OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding
-// the source's notifier.
-func (s *TemperatureServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
-	return onSourceChanged(s.src, cb)
-}
-
-// MatterRead resolves an attribute by ID against the underlying source.
-func (s *TemperatureServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	switch attrID {
-	case attrMeasuredValue:
-		// Value temporarily unavailable (e.g. the host lost the device): return
-		// (nil, true) so the dispatcher encodes TLV null + Success. Apple Home
-		// tolerates null as "transiently unknown" and continues building the HAP
-		// service. (nil, false) would signal UnsupportedAttribute and abort the
-		// HAP build with HAPErrorDomain Code=24. See climate/matter.go for the
-		// full rationale.
-		v, ok := s.src.MatterFloatValue(ctx)
-		if !ok || math.IsNaN(v) { // a NaN reading is no reading (W3-club1-07)
-			return nil, true
-		}
-		return celsiusToInt16(v), true
-	case attrMinMeasuredValue:
-		return int16(-27315), true // -273.15 °C — physical absolute zero
-	case attrMaxMeasuredValue:
-		// chip's `TemperatureMeasurementCluster.cpp:27-28` defines
-		// `kMaxMeasuredValueRange = 32766`. Keep saturated at that
-		// ceiling, not the int16 max. (The null of a nullable int16 is
-		// -32768, the bottom of the range, not 32767.)
-		return int16(32766), true
-	case attrTolerance:
-		return uint16(0), true
-	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return tempInst.ReadGlobal(attrID)
-	}
-	return nil, false
-}
-
-// MatterWrite refuses the write as the definition answers it (see refuseWrite): the Temperature Measurement cluster is read-only at the wire layer.
-func (s *TemperatureServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	return nil, refuseWrite(tempInst, attrID, value)
-}
-
-// MatterInvoke returns errNoCommands — the Matter Temperature Measurement cluster has no commands.
-func (s *TemperatureServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
-	return nil, fmt.Errorf("%w (cmd 0x%02X)", errNoCommands, cmdID)
-}
-
-// MatterDescribe implements [contract.ClusterServer].
-//
-// The description's ID returns the Matter Temperature Measurement cluster ID (0x0402).
-//
-// The description's Reportable returns the attribute IDs that the Matter Temperature Measurement cluster reports on change.
-func (s *TemperatureServer) MatterDescribe() contract.ClusterDescription {
-	d := tempInst.MatterDescribe()
-	d.ID = tmpdef.ClusterID
-	d.Reportable = []datatype.AttributeID{attrMeasuredValue}
-	return d
-}
-
-// celsiusToInt16 converts a Celsius temperature to the Matter wire
-// encoding through [thermostatdef.CelsiusToInt16], the one encoder the
-// thermostat attributes share with this cluster.
-func celsiusToInt16(c float64) int16 { return thermostatdef.CelsiusToInt16(c) }
-
-// --- RelativeHumidityMeasurement (0x0405) ------------------------------
-
-// HumidityServer projects a [contract.FloatMeasurementSource]
-// onto Matter RelativeHumidityMeasurement. Model unit: percent (0-100);
-// wire unit: uint16 in 0.01 % per Matter §2.6.4.1. Clamped to
-// [0, 10000] to keep the value valid even when the source DP reports
-// a slightly out-of-range humidity.
-type HumidityServer struct {
-	src contract.FloatMeasurementSource
-}
-
-// Compile-time assertion: HumidityServer forwards its source's notifier.
-var _ contract.ChangeNotifier = (*HumidityServer)(nil)
-
-// HumidityConfig carries the construction parameters of [NewHumidity].
-type HumidityConfig struct {
-	// Source is the reading the server projects.
-	Source contract.FloatMeasurementSource
-}
-
-// NewHumidity constructs a HumidityServer backed by cfg.Source.
-func NewHumidity(cfg HumidityConfig) (*HumidityServer, error) {
-	return &HumidityServer{src: cfg.Source}, nil
-}
-
-// OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding
-// the source's notifier.
-func (s *HumidityServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
-	return onSourceChanged(s.src, cb)
-}
-
-// MatterRead resolves an attribute by ID against the underlying source.
-func (s *HumidityServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	switch attrID {
-	case attrMeasuredValue:
-		// Value temporarily unavailable — return (nil, true); see TemperatureServer.MatterRead.
-		v, ok := s.src.MatterFloatValue(ctx)
-		if !ok || math.IsNaN(v) { // a NaN reading is no reading (W3-club1-07)
-			return nil, true
-		}
-		return humidityToUint16(v), true
-	case attrMinMeasuredValue:
-		return uint16(0), true
-	case attrMaxMeasuredValue:
-		return uint16(10000), true
-	case attrTolerance:
-		return uint16(0), true
-	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return humidityInst.ReadGlobal(attrID)
-	}
-	return nil, false
-}
-
-// MatterWrite refuses the write as the definition answers it (see refuseWrite): the Relative Humidity Measurement cluster is read-only at the wire layer.
-func (s *HumidityServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	return nil, refuseWrite(humidityInst, attrID, value)
-}
-
-// MatterInvoke returns errNoCommands — the Matter Relative Humidity Measurement cluster has no commands.
-func (s *HumidityServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
-	return nil, fmt.Errorf("%w (cmd 0x%02X)", errNoCommands, cmdID)
-}
-
-// MatterDescribe implements [contract.ClusterServer].
-//
-// The description's ID returns the Matter Relative Humidity Measurement cluster ID (0x0405).
-//
-// The description's Reportable returns the attribute IDs that the Matter Relative Humidity Measurement cluster reports on change.
-func (s *HumidityServer) MatterDescribe() contract.ClusterDescription {
-	d := humidityInst.MatterDescribe()
-	d.ID = rhdef.ClusterID
-	d.Reportable = []datatype.AttributeID{attrMeasuredValue}
-	return d
-}
-
-func humidityToUint16(p float64) uint16 {
-	v := math.Round(p * 100)
-	if v < 0 {
-		return 0
-	}
-	if v > 10000 {
-		return 10000
-	}
-	return uint16(v)
-}
-
-// --- IlluminanceMeasurement (0x0400) -----------------------------------
-
-// IlluminanceServer projects a [contract.FloatMeasurementSource]
-// onto Matter IlluminanceMeasurement. Model unit: lux. Wire unit:
-// uint16 = round(10000 * log10(lux) + 1), bounded to [1, 0xFFFE]
-// per Matter §2.2.5.1. Sub-lux readings clamp to 1 (the spec's
-// minimum representable non-null value); zero/negative input maps to
-// 1 too. 0 is reserved as "below detection threshold"; 0xFFFF as null.
-type IlluminanceServer struct {
-	src contract.FloatMeasurementSource
-}
-
-// Compile-time assertion: IlluminanceServer forwards its source's notifier.
-var _ contract.ChangeNotifier = (*IlluminanceServer)(nil)
-
-// IlluminanceConfig carries the construction parameters of [NewIlluminance].
-type IlluminanceConfig struct {
-	// Source is the reading the server projects.
-	Source contract.FloatMeasurementSource
-}
-
-// NewIlluminance constructs an IlluminanceServer backed by cfg.Source.
-func NewIlluminance(cfg IlluminanceConfig) (*IlluminanceServer, error) {
-	return &IlluminanceServer{src: cfg.Source}, nil
-}
-
-// OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding
-// the source's notifier.
-func (s *IlluminanceServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
-	return onSourceChanged(s.src, cb)
-}
-
-// MatterRead resolves an attribute by ID against the underlying source.
-func (s *IlluminanceServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	switch attrID {
-	case attrMeasuredValue:
-		// Value temporarily unavailable — return (nil, true); see TemperatureServer.MatterRead.
-		v, ok := s.src.MatterFloatValue(ctx)
-		if !ok || math.IsNaN(v) { // a NaN reading is no reading (W3-club1-07)
-			return nil, true
-		}
-		return luxToMatter(v), true
-	case attrMinMeasuredValue:
-		return uint16(1), true
-	case attrMaxMeasuredValue:
-		return uint16(0xFFFE), true
-	case attrTolerance:
-		return uint16(0), true
-	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return illuminanceInst.ReadGlobal(attrID)
-	}
-	return nil, false
-}
-
-// MatterWrite refuses the write as the definition answers it (see refuseWrite): the Illuminance Measurement cluster is read-only at the wire layer.
-func (s *IlluminanceServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	return nil, refuseWrite(illuminanceInst, attrID, value)
-}
-
-// MatterInvoke returns errNoCommands — the Matter Illuminance Measurement cluster has no commands.
-func (s *IlluminanceServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
-	return nil, fmt.Errorf("%w (cmd 0x%02X)", errNoCommands, cmdID)
-}
-
-// MatterDescribe implements [contract.ClusterServer].
-//
-// The description's ID returns the Matter Illuminance Measurement cluster ID (0x0400).
-//
-// The description's Reportable returns the attribute IDs that the Matter Illuminance Measurement cluster reports on change.
-func (s *IlluminanceServer) MatterDescribe() contract.ClusterDescription {
-	d := illuminanceInst.MatterDescribe()
-	d.ID = illdef.ClusterID
-	d.Reportable = []datatype.AttributeID{attrMeasuredValue}
-	return d
-}
-
-func luxToMatter(lux float64) uint16 {
-	if lux <= 1 {
-		return 1
-	}
-	v := math.Round(10000*math.Log10(lux) + 1)
-	if v > 0xFFFE {
-		return 0xFFFE
-	}
-	if v < 1 {
-		return 1
-	}
-	return uint16(v)
-}
-
-// --- PressureMeasurement (0x0403) --------------------------------------
-
-// PressureServer projects a [contract.FloatMeasurementSource]
-// onto Matter PressureMeasurement. Model unit: hPa (= mbar = 100 Pa).
-// Wire unit: int16 deci-kPa — Matter §2.4.5.1 defines
-// `MeasuredValue = 10 x Pressure [kPa]`, so one wire unit is 0.1 kPa =
-// 100 Pa = exactly 1 hPa and the model value passes through rounded.
-// Mirrors matter.js
-// `packages/model/src/standard/resources/pressure-measurement.resource.ts:27`.
-// Saturates at int16 boundaries.
-//
-// Typical atmospheric pressure (950-1050 hPa) maps to 950-1050 wire
-// units, well within int16 range.
-type PressureServer struct {
-	src contract.FloatMeasurementSource
-}
-
-// Compile-time assertion: PressureServer forwards its source's notifier.
-var _ contract.ChangeNotifier = (*PressureServer)(nil)
-
-// PressureConfig carries the construction parameters of [NewPressure].
-type PressureConfig struct {
-	// Source is the reading the server projects.
-	Source contract.FloatMeasurementSource
-}
-
-// NewPressure constructs a PressureServer backed by cfg.Source.
-func NewPressure(cfg PressureConfig) (*PressureServer, error) {
-	return &PressureServer{src: cfg.Source}, nil
-}
-
-// OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding
-// the source's notifier.
-func (s *PressureServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
-	return onSourceChanged(s.src, cb)
-}
-
-// MatterRead resolves an attribute by ID against the underlying source.
-func (s *PressureServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	switch attrID {
-	case attrMeasuredValue:
-		// Value temporarily unavailable — return (nil, true); see TemperatureServer.MatterRead.
-		v, ok := s.src.MatterFloatValue(ctx)
-		if !ok || math.IsNaN(v) { // a NaN reading is no reading (W3-club1-07)
-			return nil, true
-		}
-		return hPaToMatter(v), true
-	case attrMinMeasuredValue:
-		// 0 maps to 0 hPa (vacuum lower bound for atmospheric use).
-		// int16(-32768) is below the physical domain and misleads strict
-		// controllers; 0 is a safe, spec-compliant lower bound.
-		// matter.js `packages/model/src/standard/elements/
-		// pressure-measurement.element.ts:29` — MinMeasuredValue
-		// constraint "max 32766"; chip
-		// `src/app/clusters/pressure-measurement-server/
-		// PressureMeasurementCluster.cpp:26` kMinMeasuredValueMax=32766.
-		return int16(0), true
-	case attrMaxMeasuredValue:
-		// 32766, within MaxMeasuredValue's "minMeasuredValue + 1 to
-		// 32767" (pressure-measurement.element.ts:31-33 at effbe2151).
-		// The null of a nullable int16 is -32768, not 32767.
-		return int16(32766), true
-	case attrTolerance:
-		return uint16(0), true
-	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return pressureInst.ReadGlobal(attrID)
-	}
-	return nil, false
-}
-
-// MatterWrite refuses the write as the definition answers it (see refuseWrite): the Pressure Measurement cluster is read-only at the wire layer.
-func (s *PressureServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	return nil, refuseWrite(pressureInst, attrID, value)
-}
-
-// MatterInvoke returns errNoCommands — the Matter Pressure Measurement cluster has no commands.
-func (s *PressureServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
-	return nil, fmt.Errorf("%w (cmd 0x%02X)", errNoCommands, cmdID)
-}
-
-// MatterDescribe implements [contract.ClusterServer].
-//
-// The description's ID returns the Matter Pressure Measurement cluster ID (0x0403).
-//
-// The description's Reportable returns the attribute IDs that the Matter Pressure Measurement cluster reports on change.
-func (s *PressureServer) MatterDescribe() contract.ClusterDescription {
-	d := pressureInst.MatterDescribe()
-	d.ID = prsdef.ClusterID
-	d.Reportable = []datatype.AttributeID{attrMeasuredValue}
-	return d
-}
-
-// hPaToMatter converts hPa to the wire unit, held to the
-// [MinMeasuredValue, MaxMeasuredValue] the server advertises (0, 32766):
-// MeasuredValue is "minMeasuredValue to maxMeasuredValue"
-// (pressure-measurement.element.ts:24-25 at effbe2151), and a value below
-// it used to reach the wire — -32768 is a nullable int16's null
-// (W3-club1-08).
-func hPaToMatter(hpa float64) int16 {
-	v := math.Round(hpa) // 1 hPa = 0.1 kPa = 1 deci-kPa wire unit
-	if v > pressureMaxMeasured {
-		return pressureMaxMeasured
-	}
-	if v < pressureMinMeasured {
-		return pressureMinMeasured
-	}
-	return int16(v)
-}
-
-// pressureMinMeasured and pressureMaxMeasured are the MinMeasuredValue and
-// MaxMeasuredValue the PressureServer advertises.
-const (
-	pressureMinMeasured = 0
-	pressureMaxMeasured = 32766
-)
-
 // --- OccupancySensing (0x0406) -----------------------------------------
 
 // OccupancyFeatures is the OccupancySensing FeatureMap of a selection:
@@ -701,6 +299,7 @@ func FromMeasurementClass(class contract.MeasurementClass, src any, mc contract.
 // [generic.ElectricalGroup] supplies; without it those three attributes read
 // as null, which is what a single-parameter source can honestly report.
 type ElectricalPowerServer struct {
+	*readOnly
 	src contract.FloatMeasurementSource
 	// readings is nil for a single-parameter source; when set it answers
 	// Voltage / ActiveCurrent / Frequency as well.
@@ -714,14 +313,6 @@ type ElectricalPowerServer struct {
 func directCurrent(src any) bool {
 	c, ok := src.(contract.ElectricalCurrentSource)
 	return ok && c.MatterElectricalCurrent() == contract.WiredCurrentDC
-}
-
-// inst is the server's instance: ALTC, or DIRC for a direct-current meter.
-func (s *ElectricalPowerServer) inst() *specserver.Elements {
-	if s.dc {
-		return electricalPowerInstDC
-	}
-	return electricalPowerInst
 }
 
 // Compile-time assertion: ElectricalPowerServer forwards its source's notifier.
@@ -741,9 +332,27 @@ type ElectricalPowerConfig struct {
 
 // NewElectricalPower wraps cfg.Source, and cfg.Readings when set, so all
 // four ElectricalPowerMeasurement readings the host provides reach the
-// cluster.
+// cluster; [ErrNoSource] without a Source.
+//
+// Every reading it serves is reported on change — Voltage, ActiveCurrent,
+// ActivePower and, for alternating current, Frequency, each of the quieter
+// quality (packages/model/src/standard/elements/electrical-power-measurement.element.ts:54-55,
+// :58-59, :70-71, :94-95 at effbe2151), which the bridge reports through
+// its throttle. A reading the source does not carry reads null and never
+// changes.
 func NewElectricalPower(cfg ElectricalPowerConfig) (*ElectricalPowerServer, error) {
-	return &ElectricalPowerServer{src: cfg.Source, readings: cfg.Readings, dc: directCurrent(cfg.Source)}, nil
+	if cfg.Source == nil {
+		return nil, ErrNoSource
+	}
+	dc := directCurrent(cfg.Source)
+	elements := electricalPowerInst
+	if dc {
+		elements = electricalPowerInstDC
+	}
+	return &ElectricalPowerServer{
+		readOnly: readOnlyServer(elements, attrElPwrVoltage, attrElPwrActiveCurrnt, attrElPwrActivePower, attrElPwrFrequency),
+		src:      cfg.Source, readings: cfg.Readings, dc: dc,
+	}, nil
 }
 
 // ElectricalReadingsSource is a consolidated electrical group: the typed
@@ -780,61 +389,29 @@ func (s *ElectricalPowerServer) MatterRead(ctx context.Context, attrID datatype.
 	case attrElPwrAccuracy:
 		return elPwrAccuracy(s.dc), true
 	case attrElPwrActivePower:
-		// Value temporarily unavailable — return (nil, true); see TemperatureServer.MatterRead.
-		v, ok := s.src.MatterFloatValue(ctx)
-		if !ok || math.IsNaN(v) { // a NaN reading is no reading (W3-club1-07)
-			return nil, true
+		if v, ok := reading(ctx, s.src); ok {
+			return boundedInt64(v*1000, -elPwrReadingBound, elPwrReadingBound), true
 		}
-		return boundedInt64(v*1000, -elPwrReadingBound, elPwrReadingBound), true
+		return nil, true
 	case attrElPwrVoltage:
 		// Null rather than UnsupportedAttribute when the device does not
 		// report the parameter: the attribute is specified for the cluster,
-		// the reading is what is missing. See TemperatureServer.MatterRead.
-		return s.scaled(func() (float64, bool) { return s.readings.Voltage(ctx) }, 1000, -elPwrReadingBound, elPwrReadingBound), true
+		// the reading is what is missing.
+		return s.optional(ctx, contract.ElectricalReadings.Voltage, 1000, -elPwrReadingBound, elPwrReadingBound), true
 	case attrElPwrActiveCurrnt:
 		// CURRENT is reported in milliamperes and the attribute is
 		// milliamperes (spec §2.13.6.5), so no scaling. Verified against the
 		// reference stack, which types it UnitOfElectricCurrent.MILLIAMPERE.
-		return s.scaled(func() (float64, bool) { return s.readings.Current(ctx) }, 1, -elPwrReadingBound, elPwrReadingBound), true
+		return s.optional(ctx, contract.ElectricalReadings.Current, 1, -elPwrReadingBound, elPwrReadingBound), true
 	case attrElPwrFrequency:
 		if s.dc { // "[ALTC]": not served under DIRC
 			return nil, false
 		}
-		return s.scaled(func() (float64, bool) { return s.readings.Frequency(ctx) }, 1000, 0, elPwrFrequencyMax), true
+		return s.optional(ctx, contract.ElectricalReadings.Frequency, 1000, 0, elPwrFrequencyMax), true
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return s.inst().ReadGlobal(attrID)
+		return s.elements.ReadGlobal(attrID)
 	}
 	return nil, false
-}
-
-// MatterWrite refuses the write as the definition answers it (see refuseWrite): the Electrical Power Measurement cluster is read-only at the wire layer.
-func (s *ElectricalPowerServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	return nil, refuseWrite(s.inst(), attrID, value)
-}
-
-// MatterInvoke returns errNoCommands — the Matter Electrical Power Measurement cluster has no commands.
-func (s *ElectricalPowerServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
-	return nil, fmt.Errorf("%w (cmd 0x%02X)", errNoCommands, cmdID)
-}
-
-// Compile-time assertion: ElectricalPowerServer lists its events.
-
-// MatterDescribe implements [contract.ClusterServer].
-//
-// The description's ID returns the Matter Electrical Power Measurement cluster ID (0x0090).
-//
-// The description's Reportable returns the attribute IDs that the Matter Electrical
-// Power Measurement cluster reports on change: every reading it serves —
-// Voltage, ActiveCurrent, ActivePower and Frequency, each of the quieter
-// quality (packages/model/src/standard/elements/electrical-power-measurement.element.ts:54-55,
-// :58-59, :70-71, :94-95 at effbe2151), which the bridge reports through
-// its throttle. A reading the source does not carry reads null and never
-// changes.
-func (s *ElectricalPowerServer) MatterDescribe() contract.ClusterDescription {
-	d := s.inst().MatterDescribe()
-	d.ID = epmdef.ClusterID
-	d.Reportable = []datatype.AttributeID{attrElPwrVoltage, attrElPwrActiveCurrnt, attrElPwrActivePower, attrElPwrFrequency}
-	return d
 }
 
 // elPwrAccuracy is ElectricalPowerMeasurement's Accuracy: one entry per
@@ -878,35 +455,19 @@ const (
 	elPwrFrequencyMax int64 = 1_000_000
 )
 
-// scaled reads one optional attribute from the readings surface and converts
-// it to the attribute's wire unit, held inside the attribute's constraint
-// [lo, hi]. Returns nil — a Matter null — when there is no readings surface,
-// the device does not report the parameter, or the reading is NaN (a NaN
-// reading is no reading, W3-club1-07).
-func (s *ElectricalPowerServer) scaled(read func() (float64, bool), factor float64, lo, hi int64) any {
+// optional reads one attribute from the readings surface in the attribute's
+// wire unit, held inside its constraint [lo, hi]. It is null when there is
+// no readings surface, the device does not report the parameter, or the
+// reading is NaN.
+func (s *ElectricalPowerServer) optional(ctx context.Context, read func(contract.ElectricalReadings, context.Context) (float64, bool), factor float64, lo, hi int64) any {
 	if s.readings == nil {
 		return nil
 	}
-	v, ok := read()
+	v, ok := read(s.readings, ctx)
 	if !ok || math.IsNaN(v) {
 		return nil
 	}
 	return boundedInt64(v*factor, lo, hi)
-}
-
-// boundedInt64 rounds v and holds it inside [lo, hi], so an implausible or
-// infinite reading reads as the attribute's bound and never reaches a
-// float-to-integer conversion outside int64's range. lo and hi must be
-// exact as float64 (a power of two, or below 2^53); v must not be NaN.
-func boundedInt64(v float64, lo, hi int64) int64 {
-	v = math.Round(v)
-	if v >= float64(hi) {
-		return hi
-	}
-	if v <= float64(lo) {
-		return lo
-	}
-	return int64(v)
 }
 
 // --- ElectricalEnergyMeasurement (0x0091) -----------------------------
@@ -915,6 +476,7 @@ func boundedInt64(v float64, lo, hi int64) int64 {
 // onto Matter ElectricalEnergyMeasurement. Model unit: Wh; wire unit:
 // int64 in milliwatt-hours per Matter §2.12.5.2.
 type ElectricalEnergyServer struct {
+	*readOnly
 	src contract.FloatMeasurementSource
 }
 
@@ -927,9 +489,12 @@ type ElectricalEnergyConfig struct {
 	Source contract.FloatMeasurementSource
 }
 
-// NewElectricalEnergy wraps cfg.Source.
+// NewElectricalEnergy wraps cfg.Source; [ErrNoSource] without one.
 func NewElectricalEnergy(cfg ElectricalEnergyConfig) (*ElectricalEnergyServer, error) {
-	return &ElectricalEnergyServer{src: cfg.Source}, nil
+	if cfg.Source == nil {
+		return nil, ErrNoSource
+	}
+	return &ElectricalEnergyServer{readOnly: readOnlyServer(electricalEnergyInst, attrElEnCumulativeImported), src: cfg.Source}, nil
 }
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] by
@@ -966,9 +531,8 @@ func (s *ElectricalEnergyServer) MatterRead(ctx context.Context, attrID datatype
 			}},
 		}, true
 	case attrElEnCumulativeImported:
-		// Value temporarily unavailable — return (nil, true); see TemperatureServer.MatterRead.
-		v, ok := s.src.MatterFloatValue(ctx)
-		if !ok || math.IsNaN(v) { // a NaN reading is no reading (W3-club1-07)
+		v, ok := reading(ctx, s.src)
+		if !ok {
 			return nil, true
 		}
 		// The attribute type is EnergyMeasurementStruct, NOT a bare
@@ -977,31 +541,9 @@ func (s *ElectricalEnergyServer) MatterRead(ctx context.Context, attrID datatype
 		// path's generic logger masked that for a while).
 		return eemdef.EnergyMeasurementStruct{Energy: whToMilliWattHours(v)}, true
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return electricalEnergyInst.ReadGlobal(attrID)
+		return s.elements.ReadGlobal(attrID)
 	}
 	return nil, false
-}
-
-// MatterWrite refuses the write as the definition answers it (see refuseWrite): the Electrical Energy Measurement cluster is read-only at the wire layer.
-func (s *ElectricalEnergyServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	return nil, refuseWrite(electricalEnergyInst, attrID, value)
-}
-
-// MatterInvoke returns errNoCommands — the Matter Electrical Energy Measurement cluster has no commands.
-func (s *ElectricalEnergyServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
-	return nil, fmt.Errorf("%w (cmd 0x%02X)", errNoCommands, cmdID)
-}
-
-// MatterDescribe implements [contract.ClusterServer].
-//
-// The description's ID returns the Matter Electrical Energy Measurement cluster ID (0x0091).
-//
-// The description's Reportable returns the attribute IDs that the Matter Electrical Energy Measurement cluster reports on change.
-func (s *ElectricalEnergyServer) MatterDescribe() contract.ClusterDescription {
-	d := electricalEnergyInst.MatterDescribe()
-	d.ID = eemdef.ClusterID
-	d.Reportable = []datatype.AttributeID{attrElEnCumulativeImported}
-	return d
 }
 
 // maxEnergyMilliWattHours is the Energy field's upper bound, "0 to 2^62"
@@ -1047,15 +589,14 @@ func whToMilliWattHours(wh float64) int64 {
 // path dirty twice. The Electrical* servers differ because they ride on
 // a host endpoint whose notifier is a different source entirely.
 type AirQualityServer struct {
+	*readOnly
 	src contract.FloatMeasurementSource
 	// class names the pollutant, whose grading scale ([airQualityBands])
 	// is in the source's own unit; a class with no guideline reports
 	// Unknown.
 	class contract.MeasurementClass
-	// levels are the optional grades the selection serves, inst the
-	// definition bound to them.
+	// levels are the optional grades the selection serves.
 	levels contract.AirQualityLevels
-	inst   *specserver.Elements
 }
 
 // Compile-time assertion: AirQualityServer forwards its source's notifier.
@@ -1072,10 +613,17 @@ type AirQualityConfig struct {
 
 // NewAirQuality constructs an AirQualityServer that grades cfg.Source's
 // readings on the guideline scale for cfg.Class, into the grades the
-// source's [contract.ConcentrationSelection] serves.
+// source's [contract.ConcentrationSelection] serves; [ErrNoSource] without
+// one.
 func NewAirQuality(cfg AirQualityConfig) (*AirQualityServer, error) {
+	if cfg.Source == nil {
+		return nil, ErrNoSource
+	}
 	levels := concentrationSelectionOf(cfg.Source).AirQuality
-	return &AirQualityServer{src: cfg.Source, class: cfg.Class, levels: levels, inst: airQualityInsts[levels]}, nil
+	return &AirQualityServer{
+		readOnly: readOnlyServer(airQualityInsts[levels], attrAirQualityLevel),
+		src:      cfg.Source, class: cfg.Class, levels: levels,
+	}, nil
 }
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding
@@ -1093,7 +641,7 @@ func (s *AirQualityServer) MatterRead(ctx context.Context, attrID datatype.Attri
 		// source without a reading yet reports Unknown rather than nil.
 		return s.level(ctx), true
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return s.inst.ReadGlobal(attrID)
+		return s.elements.ReadGlobal(attrID)
 	}
 	return nil, false
 }
@@ -1102,33 +650,11 @@ func (s *AirQualityServer) MatterRead(ctx context.Context, attrID datatype.Attri
 // AirQualityEnum member.
 func (s *AirQualityServer) level(ctx context.Context) uint8 {
 	bands, graded := airQualityBands(s.class)
-	v, ok := s.src.MatterFloatValue(ctx)
-	if !ok || !graded || math.IsNaN(v) {
+	v, ok := reading(ctx, s.src)
+	if !ok || !graded {
 		return airQualityUnknown
 	}
 	return airQualityGrade(bands, s.levels, v)
-}
-
-// MatterWrite refuses the write as the definition answers it (see refuseWrite) — AirQuality carries a single "R V" attribute.
-func (s *AirQualityServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	return nil, refuseWrite(s.inst, attrID, value)
-}
-
-// MatterInvoke returns errNoCommands — the Matter Air Quality cluster has no commands.
-func (s *AirQualityServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
-	return nil, fmt.Errorf("%w (cmd 0x%02X)", errNoCommands, cmdID)
-}
-
-// MatterDescribe implements [contract.ClusterServer].
-//
-// The description's ID returns the Matter Air Quality cluster ID (0x005B).
-//
-// The description's Reportable returns the attribute IDs the cluster reports on change.
-func (s *AirQualityServer) MatterDescribe() contract.ClusterDescription {
-	d := s.inst.MatterDescribe()
-	d.ID = aqdef.ClusterID
-	d.Reportable = []datatype.AttributeID{attrAirQualityLevel}
-	return d
 }
 
 // --- Concentration Measurement (CO2 / PM2.5 / PM10) ------------------
@@ -1149,11 +675,10 @@ func (s *AirQualityServer) MatterDescribe() contract.ClusterDescription {
 // the peak and average readings with their windows, each from the
 // source's [contract.ConcentrationReadings].
 type concentrationServer struct {
-	src       contract.FloatMeasurementSource
-	clusterID datatype.ClusterID
-	unit      uint8 // MeasurementUnit enum (PPM = 0, µg/m³ = 4)
-	sel       contract.ConcentrationSelection
-	inst      *specserver.Elements
+	*readOnly
+	src  contract.FloatMeasurementSource
+	unit uint8 // MeasurementUnit enum (PPM = 0, µg/m³ = 4)
+	sel  contract.ConcentrationSelection
 }
 
 // ConcentrationConfig carries the construction parameters of the ten
@@ -1164,15 +689,23 @@ type ConcentrationConfig struct {
 	Source contract.FloatMeasurementSource
 }
 
-// bind binds c to def and src's selection; a selection the definition
-// refuses is the definition's error.
+// bind binds s to def and src's selection; a selection the definition
+// refuses is the definition's error, no src [ErrNoSource]. MeasuredValue
+// and the selection's readings change with the source; the windows are the
+// selection's.
 func (s *concentrationServer) bind(src contract.FloatMeasurementSource, def *spec.Cluster, unit uint8) error {
+	if src == nil {
+		return ErrNoSource
+	}
 	sel := concentrationSelectionOf(src)
-	inst, err := concInstance(def, sel)
+	elements, err := concInstance(def, sel)
 	if err != nil {
 		return err
 	}
-	s.src, s.clusterID, s.unit, s.sel, s.inst = src, def.ID, unit, sel, inst
+	*s = concentrationServer{
+		readOnly: readOnlyServer(elements, attrConcMeasuredValue, attrConcPeakMeasuredValue, attrConcAverageMeasuredValue, attrConcLevelValue),
+		src:      src, unit: unit, sel: sel,
+	}
 	return nil
 }
 
@@ -1192,15 +725,10 @@ const (
 func (s *concentrationServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case attrConcMeasuredValue:
-		// Value temporarily unavailable — return (nil, true); see TemperatureServer.MatterRead.
-		v, ok := s.src.MatterFloatValue(ctx)
-		if !ok || math.IsNaN(v) { // a NaN reading is no reading (W3-club1-07)
-			return nil, true
-		}
 		// Held to the advertised [MinMeasuredValue, MaxMeasuredValue]:
 		// MeasuredValue is "minMeasuredValue to maxMeasuredValue"
 		// (concentration-measurement.element.ts at effbe2151; W3-club1-08).
-		return float32(min(max(v, concMinMeasured), concMaxMeasured)), true
+		return concentrationValue(s.src.MatterFloatValue(ctx)), true
 	case attrConcMinMeasuredValue:
 		return float32(concMinMeasured), true
 	case attrConcMaxMeasuredValue:
@@ -1213,7 +741,7 @@ func (s *concentrationServer) MatterRead(ctx context.Context, attrID datatype.At
 	case attrConcMeasurementMedium:
 		return concMediumAir, true
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return s.inst.ReadGlobal(attrID)
+		return s.elements.ReadGlobal(attrID)
 	}
 	return s.readSelected(ctx, attrID)
 }
@@ -1221,7 +749,7 @@ func (s *concentrationServer) MatterRead(ctx context.Context, attrID datatype.At
 // readSelected reads the attributes the selection gates; the source is
 // read under ctx, the read's.
 func (s *concentrationServer) readSelected(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	if !s.inst.Serves(attrID) {
+	if !s.elements.Serves(attrID) {
 		return nil, false
 	}
 	switch attrID {
@@ -1239,37 +767,6 @@ func (s *concentrationServer) readSelected(ctx context.Context, attrID datatype.
 		return concentrationLevel(s.sel, concentrationReadingsOf(ctx, s.src).Level), true
 	}
 	return nil, false
-}
-
-func (s *concentrationServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	return nil, refuseWrite(s.inst, attrID, value)
-}
-
-func (s *concentrationServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
-	return nil, fmt.Errorf("%w (cmd 0x%02X)", errNoCommands, cmdID)
-}
-
-// The description's Reportable lists MeasuredValue and the selection's readings, which
-// change with the source; the windows are the selection's.
-func (s *concentrationServer) describeReportable() []datatype.AttributeID {
-	ids := []datatype.AttributeID{attrConcMeasuredValue}
-	for _, id := range []datatype.AttributeID{attrConcPeakMeasuredValue, attrConcAverageMeasuredValue, attrConcLevelValue} {
-		if s.inst.Serves(id) {
-			ids = append(ids, id)
-		}
-	}
-	return ids
-}
-
-// MatterDescribe implements [contract.ClusterServer].
-//
-// The description's Reportable lists MeasuredValue and the selection's readings, which
-// change with the source; the windows are the selection's.
-func (s *concentrationServer) MatterDescribe() contract.ClusterDescription {
-	d := s.inst.MatterDescribe()
-	d.ID = s.clusterID
-	d.Reportable = s.describeReportable()
-	return d
 }
 
 // CO2ConcentrationServer projects a [contract.FloatMeasurementSource]
@@ -1361,12 +858,8 @@ func NewPM10Concentration(cfg ConcentrationConfig) (*PM10ConcentrationServer, er
 // (packages/node/src/behaviors/power-source/PowerSourceServer.ts:40-46,
 // :57-61 at effbe2151).
 type PowerSourceServer struct {
-	src      contract.BoolMeasurementSource
-	floatSrc contract.FloatMeasurementSource
-	// wired is a mains-powered source ([WiredSupply]):
-	// feature WIRED, current its WiredCurrentType.
-	wired   bool
-	current contract.WiredCurrent
+	*readOnly
+	supply PowerSupply
 	// replaceability is the battery's ([PowerSourceConfig.Replaceability]);
 	// the zero value is user-replaceable.
 	replaceability contract.BatteryReplaceability
@@ -1396,7 +889,19 @@ type PowerSourceConfig struct {
 // variants that exclude each other: [BatteryChargeLevel],
 // [BatteryPercentRemaining] and [WiredSupply]. It is sealed: no other
 // package implements it.
-type PowerSupply interface{ powerSupply() }
+type PowerSupply interface {
+	// surface is what the cluster serves for the supply; [ErrNoSource]
+	// where it lacks the source it reads.
+	surface() (*readOnly, error)
+	// description is the Description matter.js gives a power source that
+	// states none (packages/node/src/behaviors/power-source/
+	// PowerSourceServer.ts:40-46 at effbe2151).
+	description() string
+	// notifier is the source whose changes are the cluster's.
+	notifier() any
+	// read answers an attribute only this supply has a value for.
+	read(ctx context.Context, attrID datatype.AttributeID) (any, bool)
+}
 
 // BatteryChargeLevel is a battery with a boolean low-battery signal: the
 // server serves BatChargeLevel; BatPercentRemaining is not advertised
@@ -1409,8 +914,8 @@ type BatteryChargeLevel struct {
 // BatteryPercentRemaining is a battery with a derived percentage (e.g. an
 // OperatingVoltageLevelSensor): the server serves BatPercentRemaining from
 // it; BatChargeLevel still reports OK — there is no boolean low-battery
-// signal to derive Warning from, mirroring MatterRead's no-observation
-// fallback for the bool path.
+// signal to derive Warning from, so it answers as a bool source without an
+// observation does.
 type BatteryPercentRemaining struct {
 	Source contract.FloatMeasurementSource
 }
@@ -1422,27 +927,89 @@ type WiredSupply struct {
 	Current contract.WiredCurrent
 }
 
-func (BatteryChargeLevel) powerSupply()      {}
-func (BatteryPercentRemaining) powerSupply() {}
-func (WiredSupply) powerSupply()             {}
+func (b BatteryChargeLevel) surface() (*readOnly, error) {
+	if b.Source == nil {
+		return nil, ErrNoSource
+	}
+	return readOnlyServer(powerSourceInst, attrPwrBatChargeLevel, attrPwrBatReplacementNeeded), nil
+}
+
+func (BatteryChargeLevel) description() string { return batteryPower }
+func (b BatteryChargeLevel) notifier() any     { return b.Source }
+
+func (b BatteryChargeLevel) read(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	low, observed := b.Source.MatterBoolValue(ctx)
+	return batteryLow(attrID, low && observed)
+}
+
+func (b BatteryPercentRemaining) surface() (*readOnly, error) {
+	if b.Source == nil {
+		return nil, ErrNoSource
+	}
+	return readOnlyServer(powerSourceFloatInst, attrPwrBatChargeLevel, attrPwrBatReplacementNeeded, attrPwrBatPercentRemaining), nil
+}
+
+func (BatteryPercentRemaining) description() string { return batteryPower }
+func (b BatteryPercentRemaining) notifier() any     { return b.Source }
+
+func (b BatteryPercentRemaining) read(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if attrID != attrPwrBatPercentRemaining {
+		return batteryLow(attrID, false)
+	}
+	if v, ok := reading(ctx, b.Source); ok {
+		return percentToHalfPercent(v), true
+	}
+	return nil, true // served but unknown: quality X permits null
+}
+
+// surface of a mains-powered device is constant: nothing moves.
+func (WiredSupply) surface() (*readOnly, error) { return readOnlyServer(powerSourceWiredInst), nil }
+func (WiredSupply) description() string         { return "Mains power" }
+func (WiredSupply) notifier() any               { return nil }
+
+func (w WiredSupply) read(_ context.Context, attrID datatype.AttributeID) (any, bool) {
+	if attrID != attrPwrWiredCurrentType {
+		return nil, false
+	}
+	if w.Current == contract.WiredCurrentDC {
+		return uint8(psdef.WiredCurrentTypeDc), true
+	}
+	return uint8(psdef.WiredCurrentTypeAc), true
+}
+
+// batteryPower is a battery's Description.
+const batteryPower = "Battery power"
+
+// batteryLow answers the two attributes a low-battery signal drives. The
+// contract carries no Critical level: a low battery is Warning at most.
+func batteryLow(attrID datatype.AttributeID, low bool) (any, bool) {
+	switch attrID {
+	case attrPwrBatChargeLevel:
+		if low {
+			return batChargeWarning, true
+		}
+		return batChargeOK, true
+	case attrPwrBatReplacementNeeded:
+		return low, true
+	}
+	return nil, false
+}
 
 // ErrNoSupply is [NewPowerSource]'s refusal of a configuration without a
 // Supply.
 var ErrNoSupply = errors.New("measurement: PowerSource needs a Supply")
 
 // NewPowerSource constructs the PowerSource server of cfg.Supply;
-// [ErrNoSupply] without one.
+// [ErrNoSupply] without one, [ErrNoSource] for a battery without a source.
 func NewPowerSource(cfg PowerSourceConfig) (*PowerSourceServer, error) {
-	switch s := cfg.Supply.(type) {
-	case BatteryChargeLevel:
-		return &PowerSourceServer{src: s.Source, replaceability: cfg.Replaceability}, nil
-	case BatteryPercentRemaining:
-		return &PowerSourceServer{floatSrc: s.Source, replaceability: cfg.Replaceability}, nil
-	case WiredSupply:
-		return &PowerSourceServer{wired: true, current: s.Current}, nil
-	default:
+	if cfg.Supply == nil {
 		return nil, ErrNoSupply
 	}
+	surface, err := cfg.Supply.surface()
+	if err != nil {
+		return nil, err
+	}
+	return &PowerSourceServer{readOnly: surface, supply: cfg.Supply, replaceability: cfg.Replaceability}, nil
 }
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding
@@ -1458,26 +1025,7 @@ func NewPowerSource(cfg PowerSourceConfig) (*PowerSourceServer, error) {
 // source cannot notify.
 // cb gets the context the source notifies under.
 func (s *PowerSourceServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
-	var src any
-	switch {
-	case s.floatSrc != nil:
-		src = s.floatSrc
-	case s.src != nil:
-		src = s.src
-	}
-	return onSourceChanged(src, cb)
-}
-
-// inst is the definition bound to what this instance serves:
-// BatPercentRemaining joins the attributes with a percentage source.
-func (s *PowerSourceServer) inst() *specserver.Elements {
-	if s.wired {
-		return powerSourceWiredInst
-	}
-	if s.floatSrc != nil {
-		return powerSourceFloatInst
-	}
-	return powerSourceInst
+	return onSourceChanged(s.supply.notifier(), cb)
 }
 
 // SetEndpoint stamps the endpoint id this power source is mounted on so
@@ -1488,77 +1036,14 @@ func (s *PowerSourceServer) SetEndpoint(endpoint datatype.EndpointNumber) { s.en
 // MatterRead resolves an attribute by ID against the underlying source.
 func (s *PowerSourceServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
+		return s.elements.ReadGlobal(attrID)
 	case attrPwrStatus:
 		return pwrStatusActive, true
 	case attrPwrOrder:
 		return uint8(1), true // primary source
 	case attrPwrDescription:
-		// matter.js PowerSourceServer.initialize's defaults for WIRED and
-		// BAT (packages/node/src/behaviors/power-source/
-		// PowerSourceServer.ts:40-46 at effbe2151).
-		if s.wired {
-			return "Mains power", true
-		}
-		return "Battery power", true
-	case attrPwrWiredCurrentType:
-		if !s.wired {
-			return nil, false
-		}
-		if s.current == contract.WiredCurrentDC {
-			return uint8(psdef.WiredCurrentTypeDc), true
-		}
-		return uint8(psdef.WiredCurrentTypeAc), true
-	case attrPwrBatChargeLevel:
-		if s.wired {
-			return nil, false
-		}
-		// s.src is nil on a float-constructed instance (see
-		// [BatteryPercentRemaining]) — there is no boolean low-battery
-		// signal to derive Warning from, so it falls back to OK the same
-		// way an unobserved bool source does.
-		if s.src == nil {
-			return batChargeOK, true
-		}
-		v, ok := s.src.MatterBoolValue(ctx)
-		if !ok {
-			return batChargeOK, true
-		}
-		if v {
-			return batChargeWarning, true
-		}
-		return batChargeOK, true
-	case attrPwrBatPercentRemaining:
-		// Optional conformance [BAT] — only present on a
-		// float-constructed instance; the bool-only constructor never
-		// reaches here because the description's Attributes()/the description's Reportable()
-		// omit this ID for it, but a wildcard read still calls MatterRead
-		// directly, so guard explicitly rather than relying on that.
-		if s.floatSrc == nil {
-			return nil, false
-		}
-		v, ok := s.floatSrc.MatterFloatValue(ctx)
-		if !ok || math.IsNaN(v) { // a NaN reading is no reading (W3-club1-07)
-			// Present but currently unknown — quality X permits null.
-			return nil, true
-		}
-		return percentToHalfPercent(v), true
-	case attrPwrBatReplacementNeeded:
-		if s.wired {
-			return nil, false
-		}
-		if s.src == nil {
-			return false, true
-		}
-		v, ok := s.src.MatterBoolValue(ctx)
-		if !ok {
-			return false, true
-		}
-		return v, true
-	case attrPwrBatReplaceability:
-		if s.wired {
-			return nil, false
-		}
-		return batReplaceability(s.replaceability), true
+		return s.supply.description(), true
 	case attrPwrEndpointList:
 		// EndpointList names the endpoints this power source feeds. We mount
 		// one power source per bridged device endpoint, so the list is the
@@ -1569,45 +1054,14 @@ func (s *PowerSourceServer) MatterRead(ctx context.Context, attrID datatype.Attr
 			return []datatype.EndpointNumber{}, true
 		}
 		return []datatype.EndpointNumber{s.endpoint}, true
-	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return s.inst().ReadGlobal(attrID)
 	}
-	return nil, false
-}
-
-// MatterWrite refuses the write as the definition answers it (see refuseWrite): the Power Source cluster is read-only at the wire layer.
-func (s *PowerSourceServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	return nil, refuseWrite(s.inst(), attrID, value)
-}
-
-// MatterInvoke returns errNoCommands — the Matter Power Source cluster has no commands.
-func (s *PowerSourceServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
-	return nil, fmt.Errorf("%w (cmd 0x%02X)", errNoCommands, cmdID)
-}
-
-// The description's Reportable returns the attribute IDs that the Matter Power Source cluster reports on change.
-func (s *PowerSourceServer) describeReportable() []datatype.AttributeID {
-	if s.wired {
-		return []datatype.AttributeID{} // a constant surface: nothing moves
+	if !s.elements.Serves(attrID) {
+		return nil, false
 	}
-	if s.floatSrc != nil {
-		return []datatype.AttributeID{attrPwrBatChargeLevel, attrPwrBatReplacementNeeded, attrPwrBatPercentRemaining}
+	if attrID == attrPwrBatReplaceability {
+		return batReplaceability(s.replaceability), true
 	}
-	return []datatype.AttributeID{attrPwrBatChargeLevel, attrPwrBatReplacementNeeded}
-}
-
-// Compile-time assertion: PowerSourceServer lists its events.
-
-// MatterDescribe implements [contract.ClusterServer].
-//
-// The description's ID returns the Matter Power Source cluster ID (0x002F).
-//
-// The description's Reportable returns the attribute IDs that the Matter Power Source cluster reports on change.
-func (s *PowerSourceServer) MatterDescribe() contract.ClusterDescription {
-	d := s.inst().MatterDescribe()
-	d.ID = psdef.ClusterID
-	d.Reportable = s.describeReportable()
-	return d
+	return s.supply.read(ctx, attrID)
 }
 
 // percentToHalfPercent converts a 0-100 battery percentage to Matter's
@@ -1618,14 +1072,7 @@ func (s *PowerSourceServer) MatterDescribe() contract.ClusterDescription {
 // percent before the ceiling clamps it to 200, rather than clamping
 // the percentage to 100 first and losing the distinction.
 func percentToHalfPercent(pct float64) uint8 {
-	half := math.Round(pct * 2)
-	if half < 0 {
-		half = 0
-	}
-	if half > 200 {
-		half = 200
-	}
-	return uint8(half)
+	return uint8(boundedInt64(pct*2, 0, 200)) //nolint:gosec // held to 0..200
 }
 
 // powerTopologyFeatureNode is the NODE (NodeTopology) feature, bit 0: the
@@ -1645,9 +1092,8 @@ const powerTopologyFeatureNode = uint32(ptdef.FeatureNodeTopology)
 // An ElectricalSensor without it is non-conformant, and a strict commissioner
 // reads the mandatory set during pairing.
 //
-// The cluster is stateless under NODE, so it tracks no DataVersion of its own
-// beyond the embedded tracker's initial value.
-type PowerTopologyServer struct{}
+// The cluster is stateless under NODE: nothing in it changes.
+type PowerTopologyServer struct{ *readOnly }
 
 // PowerTopologyConfig carries the construction parameters of
 // [NewPowerTopology]; the server serves the NODE topology and takes
@@ -1656,39 +1102,17 @@ type PowerTopologyConfig struct{}
 
 // NewPowerTopology returns the NODE-topology server.
 func NewPowerTopology(PowerTopologyConfig) (*PowerTopologyServer, error) {
-	return &PowerTopologyServer{}, nil
+	return &PowerTopologyServer{readOnlyServer(powerTopologyInst)}, nil
 }
 
 // MatterRead answers the cluster's globals; under NODE it has no other
 // conformant attributes.
-func (s *PowerTopologyServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+func (s *PowerTopologyServer) MatterRead(_ context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return powerTopologyInst.ReadGlobal(attrID)
+		return s.elements.ReadGlobal(attrID)
 	}
 	return nil, false
-}
-
-// MatterWrite refuses the write as the definition answers it (see refuseWrite): the PowerTopology is read-only at the wire layer.
-func (s *PowerTopologyServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	return nil, refuseWrite(powerTopologyInst, attrID, value)
-}
-
-// MatterInvoke returns errNoCommands — PowerTopology has no commands.
-func (s *PowerTopologyServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
-	return nil, fmt.Errorf("%w (cmd 0x%02X)", errNoCommands, cmdID)
-}
-
-// MatterDescribe implements [contract.ClusterServer].
-//
-// The description's ID returns the Matter PowerTopology cluster ID (0x009C).
-//
-// The description's Reportable returns nil — nothing in the NODE surface changes.
-func (s *PowerTopologyServer) MatterDescribe() contract.ClusterDescription {
-	d := powerTopologyInst.MatterDescribe()
-	d.ID = ptdef.ClusterID
-	d.Reportable = nil
-	return d
 }
 
 // energyOf adapts a consolidated electrical group to the single-value surface
@@ -1711,8 +1135,5 @@ func (e energyOf) MatterMeasurementClass() contract.MeasurementClass {
 // marked dirty when any member updates.
 // cb gets the context the source notifies under.
 func (e energyOf) OnMatterValueChanged(cb func(ctx context.Context)) func() {
-	if n, ok := e.r.(contract.ChangeNotifier); ok && n != nil {
-		return n.OnMatterValueChanged(cb)
-	}
-	return func() {}
+	return onSourceChanged(e.r, cb)
 }

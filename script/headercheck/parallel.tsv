@@ -56,6 +56,7 @@ cluster/thermo/events_parity_matterjs_test.go	matter.js	packages/node/test/behav
 cluster/thermo/schedules_atomic_write_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/thermostat/SchedulesAtomicWriteTest.ts	bodies
 cluster/thermo/setpoints.go	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	names
 cluster/thermo/thermostat_behavior_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts	bodies
+cluster/transition/transition.go	matter.js	packages/node/src/behavior/Transitions.ts	names
 controller/attestation/certificates_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/CertificatesTest.ts	bodies
 controller/ble/channel.go	matter.js	packages/nodejs-ble/src/NobleBleChannel.ts	names
 controller/camera/client_io.go	matterjs-server	packages/ws-controller/src/camera/MatterCameraDeviceIo.ts	names

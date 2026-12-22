@@ -537,6 +537,33 @@ func TestCommodityTariffDelayed(t *testing.T) {
 	}
 }
 
+// TestCommodityTariffDelayedIsACopy: an update that waits is what the host
+// handed over, whatever it does with its lists meanwhile.
+func TestCommodityTariffDelayedIsACopy(t *testing.T) {
+	t.Parallel()
+	srv, clock := newTariff(t)
+	tariff := sample2()
+	start := uint32(1748736000-946684800) + 3600
+	tariff.StartDate = &start
+	tariff.CalendarPeriods[0].StartDate = spec.ValueOf(start)
+	if err := srv.UpdateTariff(context.Background(), tariff); err != nil {
+		t.Fatal(err)
+	}
+	want := tariff.DayEntries[0].DayEntryId
+	tariff.DayEntries[0].DayEntryId, start = 0xFFFF, 0
+	clock.Advance(time.Hour)
+	if err := srv.SyncTime(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	entries, _ := read(t, srv, ct.AttrDayEntries).(spec.List[ct.DayEntryStruct])
+	if len(entries) == 0 || entries[0].DayEntryId != want {
+		t.Errorf("DayEntries %+v, want the first id %d", entries, want)
+	}
+	if got := read(t, srv, ct.AttrStartDate); got != uint32(1748736000-946684800)+3600 {
+		t.Errorf("StartDate %v, want the one of the update", got)
+	}
+}
+
 // TestCommodityTariffRules runs each validation rule against one
 // mutation of the second preset.
 func TestCommodityTariffRules(t *testing.T) { //nolint:funlen // a table

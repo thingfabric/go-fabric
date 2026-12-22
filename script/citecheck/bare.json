@@ -162,7 +162,7 @@
   {"file":"cluster/energy/evse_dem_paths_test.go","noFile":4},
   {"file":"cluster/energy/evse_test.go","noFile":2},
   {"file":"cluster/energy/waterheater.go","noFile":5},
-  {"file":"cluster/fan/fancontrol_server.go","noFile":9,"beyondEnd":2},
+  {"file":"cluster/fan/fancontrol_server.go","noFile":8,"beyondEnd":2},
   {"file":"cluster/fan/fancontrol_server_parity_matterjs_test.go","noFile":2},
   {"file":"cluster/filter/filter.go","noFile":1},
   {"file":"cluster/jointfabric/administrator.go","noFile":14},

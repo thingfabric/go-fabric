@@ -5,8 +5,6 @@ package measurement
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"math"
 	"sync"
 
@@ -69,6 +67,7 @@ type SoilMoistureSource interface {
 // Model unit: percent. The reading is rounded to the attribute's whole
 // percent (type "percent", uint8).
 type SoilMeasurementServer struct {
+	*readOnly
 	src    SoilMoistureSource
 	limits soildef.MeasurementAccuracyStruct
 
@@ -95,17 +94,16 @@ type SoilMeasurementConfig struct {
 	Source SoilMoistureSource
 }
 
-// ErrNoSoilSource is [NewSoilMeasurement]'s refusal of a configuration
-// without a Source: the limits are the source's.
-var ErrNoSoilSource = errors.New("measurement: SoilMeasurement needs a Source")
-
 // NewSoilMeasurement constructs a SoilMeasurementServer backed by
-// cfg.Source, with the limits it states; [ErrNoSoilSource] without one.
+// cfg.Source, with the limits it states; [ErrNoSource] without one.
 func NewSoilMeasurement(cfg SoilMeasurementConfig) (*SoilMeasurementServer, error) {
 	if cfg.Source == nil {
-		return nil, ErrNoSoilSource
+		return nil, ErrNoSource
 	}
-	return &SoilMeasurementServer{src: cfg.Source, limits: cfg.Source.MatterSoilMoistureLimits()}, nil
+	return &SoilMeasurementServer{
+		readOnly: readOnlyServer(soilInst, soildef.AttrSoilMoistureMeasuredValue),
+		src:      cfg.Source, limits: cfg.Source.MatterSoilMoistureLimits(),
+	}, nil
 }
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding
@@ -171,30 +169,13 @@ func (s *SoilMeasurementServer) withinLimits(v float64) (uint8, bool) {
 	return pct, int64(pct) >= s.limits.MinMeasuredValue && int64(pct) <= s.limits.MaxMeasuredValue
 }
 
-// MatterWrite refuses the write as the definition answers it (see
-// refuseWrite) — both attributes are access "R V".
-func (*SoilMeasurementServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	return nil, refuseWrite(soilInst, attrID, value)
-}
-
-// MatterInvoke returns errNoCommands — SoilMeasurement has no commands.
-func (*SoilMeasurementServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
-	return nil, fmt.Errorf("%w (cmd 0x%02X)", errNoCommands, cmdID)
-}
-
 // MatterDescribe implements [contract.ClusterServer].
-//
-// The description's ID returns the SoilMeasurement cluster ID (0x0430).
-//
-// The description's Reportable returns the attribute that moves with the reading.
 //
 // The description's KeepInstance marks the server as one the endpoint keeps across
 // materialisations (contract.ClusterDescription): its last reading inside the
 // limits is state of its own (R2-C2-store-1453).
 func (s *SoilMeasurementServer) MatterDescribe() contract.ClusterDescription {
-	d := soilInst.MatterDescribe()
-	d.ID = soildef.ClusterID
-	d.Reportable = []datatype.AttributeID{soildef.AttrSoilMoistureMeasuredValue}
+	d := s.readOnly.MatterDescribe()
 	d.KeepInstance = true
 	return d
 }
