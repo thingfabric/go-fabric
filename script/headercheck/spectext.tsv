@@ -1166,7 +1166,7 @@ cluster/closure/typed_test.go	ba41b6b9ef65	0
 cluster/coerce.go	530d5a6b22d4	0
 cluster/coerce_test.go	d71124274713	0
 cluster/command_origin_guard_test.go	694c36003b5c	0
-cluster/core/access_control.go	22be014e4367	0
+cluster/core/access_control.go	a6d11c0e04b9	0
 cluster/core/access_control_auxiliary.go	4ed30beab805	0
 cluster/core/access_control_auxiliary_edges_test.go	953612aed94a	0
 cluster/core/access_control_auxiliary_p10_test.go	c36e9eb10f5a	0
