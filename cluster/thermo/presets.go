@@ -142,13 +142,16 @@ func (s *ThermostatServer) presetRules() presetRules {
 // validatePresetWrite is matter.js #validatePresetWriteRequest
 // (ThermostatServer.ts:1834-1959 at effbe2151): the checks of a Presets
 // write, with old the stored presets (seeding — old undefined — admits the
-// handles the application states). issued are the handles this write's
-// normalisation issued. Preset by preset the handle is checked first, then
+// handles the application states). It judges the list as it was
+// written, always before [normalizePresetCommit] issues a handle. matter.js
+// judges a list again in the same transaction once it issued handles, and
+// keeps those apart (#presetsIn, ThermostatServer.ts:1818-1830); no list seen
+// here carries one. Preset by preset the handle is checked first, then
 // the scenario and whether its type takes a name, then the total and
 // per-scenario counts, then the duplicate name (:1897-1919), so an unknown
 // handle in an over-long list is NOT_FOUND and one more unnamed preset for a
 // full scenario RESOURCE_EXHAUSTED.
-func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seeding bool, issued map[string]bool) error {
+func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seeding bool) error {
 	oldByHandle := map[string]tdef.PresetStruct{}
 	for _, p := range old {
 		if !p.PresetHandle.Null {
@@ -179,11 +182,8 @@ func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seedi
 				}
 			case seeding:
 				// The configuration's own handles and BuiltIn values.
-			case !issued[key]:
+			default:
 				return spec.Errorf(contract.StatusNotFound, "no stored preset has the handle %s, and a new one is written with a null handle", key)
-			case builtIn:
-				// key is in issued: the write had a null handle.
-				return spec.Errorf(contract.StatusConstraintError, "a new preset with BuiltIn true")
 			}
 			seen[key] = true
 		} else if builtIn {
@@ -252,11 +252,11 @@ func nameJSON(n *string) string {
 // normalizePresetCommit is matter.js #normalizePresets and
 // #validatePresetCommit (ThermostatServer.ts:1985-2009, :2016-2064 at
 // effbe2151), which the stored write runs one after the other (:1774-1775):
-// it issues a handle to every preset lacking one (recorded in issued),
+// it issues a handle to every preset lacking one,
 // resolves a null BuiltIn — false for a seed or a new preset, the stored
 // preset's value otherwise — and refuses the removal of a built-in preset
 // and of the active preset. presets is normalised in place.
-func normalizePresetCommit(presets, old []tdef.PresetStruct, seeding bool, issued map[string]bool, active []byte) error {
+func normalizePresetCommit(presets, old []tdef.PresetStruct, seeding bool, active []byte) error {
 	handles := map[string]bool{}
 	for i := range presets {
 		p := &presets[i]
@@ -266,7 +266,6 @@ func normalizePresetCommit(presets, old []tdef.PresetStruct, seeding bool, issue
 				return fmt.Errorf("thermo: issue a preset handle: %w", err)
 			}
 			p.PresetHandle = spec.ValueOf(h)
-			issued[handleKey(h)] = true
 		}
 		handles[handleKey(p.PresetHandle.Value)] = true
 		if !p.BuiltIn.Null {
@@ -345,11 +344,10 @@ func (s *ThermostatServer) applyPresets(ctx context.Context, tx *changetx.Tx, pr
 		inUse = s.presetsInUseBySchedules(old, presets, s.schedules)
 	}
 	s.mu.RUnlock()
-	issued := map[string]bool{}
-	if err := rules.validatePresetWrite(presets, old, false, issued); err != nil {
+	if err := rules.validatePresetWrite(presets, old, false); err != nil {
 		return err
 	}
-	if err := normalizePresetCommit(presets, old, false, issued, active); err != nil {
+	if err := normalizePresetCommit(presets, old, false, active); err != nil {
 		return err
 	}
 	if inUse != nil {
@@ -732,11 +730,10 @@ func (s *ThermostatServer) seedPresets(cfg ThermostatConfig) error {
 		if presets == nil {
 			presets = []tdef.PresetStruct{}
 		}
-		issued := map[string]bool{}
-		if err := s.presetRules().validatePresetWrite(presets, nil, true, issued); err != nil {
+		if err := s.presetRules().validatePresetWrite(presets, nil, true); err != nil {
 			return fmt.Errorf("%w: %w", ErrPresets, err)
 		}
-		if err := normalizePresetCommit(presets, nil, true, issued, active); err != nil {
+		if err := normalizePresetCommit(presets, nil, true, active); err != nil {
 			return fmt.Errorf("%w: %w", ErrPresets, err)
 		}
 	}

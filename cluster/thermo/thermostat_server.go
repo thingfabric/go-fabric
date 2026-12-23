@@ -1223,7 +1223,7 @@ func (s *ThermostatServer) writePresets(ctx context.Context, v any) error {
 	s.mu.RLock()
 	old, rules := s.presets, s.presetRules()
 	s.mu.RUnlock()
-	if err := rules.validatePresetWrite(presets, old, false, map[string]bool{}); err != nil {
+	if err := rules.validatePresetWrite(presets, old, false); err != nil {
 		return err
 	}
 	st.stagePresets(presets)
