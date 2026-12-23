@@ -16,7 +16,6 @@ import (
 	"strings"
 	"testing"
 
-
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/idvalue"
 	"thingfabric.dev/go-fabric/internal/valueenc"
