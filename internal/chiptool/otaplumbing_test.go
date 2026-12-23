@@ -141,7 +141,7 @@ func otaPayload() []byte {
 }
 
 // otaProviderKVS is the provider's persistent store every SU case names
-// (TC_SU_2_2.py:43 KVS_PATH, TC_SU_2_4.py:109 provider_kvs_path default:
+// (TC_SU_2_2.py:316 KVS_PATH, TC_SU_2_4.py:109 provider_kvs_path default:
 // /tmp/chip_kvs_provider); the cases remove it by prefix in their
 // teardown (su_support.py:561-579 at 043d5633, clear_kvs).
 const otaProviderKVS = "/tmp/chip_kvs_provider"

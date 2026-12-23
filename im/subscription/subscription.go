@@ -443,8 +443,8 @@ type dueWork struct {
 // effbe2151:
 //
 //   - A report is asked for by an attribute change
-//     (ServerSubscription.ts:380-382) or by an event an urgent path of the
-//     subscriber covers (ServerSubscription.ts:396-398); an event no urgent
+//     (ServerSubscription.ts:383-385) or by an event an urgent path of the
+//     subscriber covers (ServerSubscription.ts:399-401); an event no urgent
 //     path covers is owed and asks for nothing.
 //   - What was asked for waits for max(lastUpdateTime + minIntervalFloor,
 //     deferredUntil) (#prepareDataUpdate, ServerSubscription.ts:458-482) — an

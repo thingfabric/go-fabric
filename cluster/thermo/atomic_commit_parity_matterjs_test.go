@@ -7,7 +7,7 @@
 // (createPresetsAndSchedulesNode, :184-214).
 //
 // matter.js stages each value through AtomicWriteHandler.writeAttribute
-// (stageAs, AtomicWriteHandlerTest.ts:93-101), which checks a Schedules value
+// (stageAs, AtomicWriteHandlerTest.ts:96-103), which checks a Schedules value
 // no further than its schema at commit; the port stages Presets and a valid
 // Schedules list through the server's write (MatterWrite, the peer's context)
 // and the one value the write would refuse — a TransitionTime of 1440 — on
@@ -79,7 +79,7 @@ func presetsAndSchedulesServer(t *testing.T, extra ...func(*ThermostatConfig)) *
 
 // peerContext is the request context of node 1 on fabric 1 with every
 // privilege, invoking on endpoint 1 — matter.js invokeAs
-// (AtomicWriteHandlerTest.ts:126-140).
+// (AtomicWriteHandlerTest.ts:114-129).
 func peerContext() context.Context {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 1, FabricFiltered: true})
 	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {

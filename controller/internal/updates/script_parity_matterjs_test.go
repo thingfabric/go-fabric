@@ -163,7 +163,7 @@ func TestScriptedQueryImage(t *testing.T) {
 // answer by its apply table — refused, two minutes, for an offer whose
 // apply right went with the consent, Proceed for an update that applies
 // already (InProcessControllerAdapter.ts:756-794 at effbe2151;
-// OtaSoftwareUpdateProviderServer.ts:466-470).
+// OtaSoftwareUpdateProviderServer.ts:359-369).
 func TestScriptedApplyUpdate(t *testing.T) {
 	t.Parallel()
 	s := newScriptRig(t)
