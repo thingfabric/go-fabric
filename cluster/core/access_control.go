@@ -414,7 +414,8 @@ func (a *AccessControl) MatterDataVersion() datatype.DataVersion { return a.data
 // none in flight leaves the removed fabric's entry behind in either.
 //
 // A drop that takes Acl rows (a fabric the server saw rows of, whose rows
-// the store no longer holds) or the Extension entry out of the attributes
+// the store no longer holds), the Extension entry or the auxiliary entries
+// last served out of the attributes
 // advances the DataVersion once and reports the attributes that shrank
 // ([AccessControl.OnAttributeChange]). The events of the fabric's stored
 // writes have left when the drop returns, so that clearing the event log
@@ -457,6 +458,11 @@ func (a *AccessControl) dropFabric(ctx context.Context, fabricIndex datatype.Fab
 	// name its administrator (R4-err-4055). So does one an open batch
 	// recorded (#619).
 	f.aux.deferred, f.aux.owed = nil, nil
+	// Its auxiliary entries leave the attribute here: the synchronisation
+	// that would report them gone may be deferred or fail, and the next
+	// fabric at the index would be compared with them.
+	auxHad := len(f.aux.applied) > 0
+	f.aux.applied = nil
 	a.mu.Unlock()
 	if aclHad {
 		// The store is asked under writeMu, as a write asks it; a list that
@@ -476,6 +482,9 @@ func (a *AccessControl) dropFabric(ctx context.Context, fabricIndex datatype.Fab
 	a.mu.Unlock()
 	if len(was.extension) > 0 {
 		moved = append(moved, acldef.AttrExtension)
+	}
+	if auxHad {
+		moved = append(moved, acldef.AttrAuxiliaryAcl)
 	}
 	if len(moved) > 0 {
 		a.dataVersion.Bump()

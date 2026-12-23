@@ -53,8 +53,7 @@ func (c auxChanges) over(older auxChanges) auxChanges {
 // auxFabric is what the Auxiliary feature keeps of one fabric.
 type auxFabric struct {
 	// applied are the fabric's entries the AuxiliaryAcl attribute last
-	// served, so a change can be told from a recomputation. They outlive the
-	// fabric until the next synchronisation, which reports them gone.
+	// served, so a change can be told from a recomputation.
 	applied []store.ACLEntry
 	// deferred is the change a request of the fabric made while a batch is
 	// open: the fabric's event names the node behind its own change, never
