@@ -26,7 +26,7 @@
 AGENTS.md	6b4301ef4791	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	9424c2bfde93	0
+CHANGELOG.md	d9867db399c4	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	7b317bbbfb95	0
@@ -3925,7 +3925,7 @@ docs/guides/linking.md	494bfa51291e	0
 docs/guides/migrating-to-the-facade.md	fc846a067c14	0
 docs/guides/network-infrastructure.md	7ac110cf16ba	0
 docs/guides/observability.md	f331675faf2b	0
-docs/guides/operations.md	2510ac708e6a	0
+docs/guides/operations.md	e1b8c209981c	0
 docs/guides/persistence.md	34d717ccef67	0
 docs/guides/ports.md	899fedf5004a	0
 docs/guides/sensing.md	11d191694154	0
@@ -4341,7 +4341,7 @@ fabrictest/window_test.go	2b578b0e49c1	0
 fabrictest/window_transition_race_test.go	6dc456c3f8a2	0
 fabrictest/wire.go	8eafc92897db	0
 fabrictest/write_hold_access_test.go	a3aea700d1d4	0
-go.mod	133e89f211f3	0
+go.mod	53ca1200346c	0
 groups/counter.go	6ff12d5cdd5b	0
 groups/counter_test.go	4ee2594849c7	0
 groups/crypto_parity_matterjs_test.go	6e71b812a2c5	0
