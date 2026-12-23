@@ -425,9 +425,12 @@ func (a *AccessControl) MatterDataVersion() datatype.DataVersion { return a.data
 // ([AccessControl.OnAttributeChange]). The events of the fabric's stored
 // writes have left when the drop returns, so that clearing the event log
 // after it leaves none to the next fabric at the index: the drop waits for
-// them, and an emitter's hook that makes it does so with the context it was
-// handed. A drop that removes nothing — the
-// second drop of a fabric, the drop at a new fabric's index whose rows
+// them. An emitter's hook that calls this method with the context it was
+// handed does not wait for itself, and the fabric's queued events are not
+// told then. One that removes the fabric through the node (Node.RemoveFabric)
+// does wait for itself, since that call masks what the context carries; it
+// hands the removal on to another goroutine. A drop that removes nothing —
+// the second drop of a fabric, the drop at a new fabric's index whose rows
 // the store holds — moves and reports nothing (review II, R4-par-4051).
 func (a *AccessControl) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	moved, err := a.dropFabric(ctx, fabricIndex)
