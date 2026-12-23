@@ -32,6 +32,7 @@ func TestHeldNotices(t *testing.T) {
 		put("a/"+name+".go", derived+"package a\n\n"+port+body(name))
 	}
 	put("a/own.go", goHead+"package a\n")
+	commit() // the base: the parent of HEAD
 	commit()
 	put("a/kept.go", derived+"package a\n\n"+port+body("kept")+"\nfunc more() {}\n")
 	for _, name := range []string{"lost", "read", "renamed"} {
@@ -44,7 +45,7 @@ func TestHeldNotices(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	put(fileheader.DecidedFile, "a/read.go\tnotice\tmatter.js\tread against X.ts:1-9: no statement of it\n")
+	put(fileheader.DecidedFile, "a/read.go\tnotice\tmatter.js\tread against X.ts:"+"1-9: no statement of it\n")
 	check := func() []string {
 		t.Helper()
 		names, err := fileheader.Tracked(root)

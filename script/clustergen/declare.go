@@ -252,7 +252,7 @@ var ports = map[string]portSet{
 			"overrides matter.js's \"default implementation of the Move commands\",",
 			"moveLogic (LevelControlServer.ts:446-471). Move and MoveWithOnOff call",
 			"MoveLevel after the ExecuteIfOff gate (which matter.js applies in move",
-			"before moveLogic, :351-361) instead of ramping to the bound; the On/Off",
+			"before moveLogic, :416-427) instead of ramping to the bound; the On/Off",
 			"coupling of MoveWithOnOff is then the host's, as an override of",
 			"moveLogic skips transition and its couple (:611-645). A device for",
 			"which a jump to the bound is no reading of a continuous move — a",

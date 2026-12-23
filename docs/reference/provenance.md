@@ -113,7 +113,8 @@ All below `script/headercheck/`:
 | `works.tsv`, `licences.tsv` | the works, their revisions and licences | by hand |
 
 A read holds as long as the code is the one that was read; another comment does
-not end it, any change of the code does.
+not end it, any change of the code does. The row of a changed test is set anew
+without a read when the measures find no new run and no new pair in it.
 
 ## At a pin lift
 

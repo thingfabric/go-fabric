@@ -70,6 +70,7 @@ connectedhomeip	examples/tv-app/tv-common/clusters/wake-on-lan/WakeOnLanManager.
 connectedhomeip	examples/tv-app/tv-common/src/AppTv.cpp	2021-2026 Project CHIP Authors
 connectedhomeip	examples/water-heater-app/water-heater-common/src/WaterHeaterDelegateImpl.cpp	2024 Project CHIP Authors
 connectedhomeip	examples/water-heater-app/water-heater-common/src/WaterHeaterManufacturer.cpp	2024 Project CHIP Authors
+connectedhomeip	src/access/AccessControl.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/InteractionModelEngine.cpp	2020-2021 Project CHIP Authors
 connectedhomeip	src/app/clusters/air-quality-server/tests/TestAirQualityCluster.cpp	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/alarm-base-server/AlarmBaseCluster.cpp	2026 Project CHIP Authors

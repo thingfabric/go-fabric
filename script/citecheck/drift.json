@@ -1068,7 +1068,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 118,
+    "line": 119,
     "citation": "OtaSoftwareUpdateRequestorServer.ts:264-289",
     "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
     "at": "effbe2151",
@@ -1078,7 +1078,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 361,
+    "line": 362,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
     "at": "effbe2151",

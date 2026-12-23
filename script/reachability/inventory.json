@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12923,
+  "entry_points": 12936,
   "initializers": 428,
   "entry_packages": [
     ".",
@@ -345,9 +345,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30071,
-    "reachable": 22845,
-    "whitelisted": 7210,
+    "total_exported": 30077,
+    "reachable": 22848,
+    "whitelisted": 7213,
     "unreachable": 16
   },
   "by_package": [
@@ -14896,7 +14896,7 @@
       "identifier": "TestActionsMatchesTheGeneratedDefinition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/spec_parity_matterjs_test.go",
-      "line": 275
+      "line": 277
     },
     {
       "package": "cluster/core",
@@ -15127,7 +15127,7 @@
       "identifier": "TestEcosystemInformationMatchesTheGeneratedDefinition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/spec_parity_matterjs_test.go",
-      "line": 254
+      "line": 256
     },
     {
       "package": "cluster/core",
@@ -15260,7 +15260,7 @@
       "identifier": "TestGeneralCommissioningMatchesTheGeneratedDefinition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/spec_parity_matterjs_test.go",
-      "line": 186
+      "line": 188
     },
     {
       "package": "cluster/core",
@@ -15295,7 +15295,7 @@
       "identifier": "TestGeneralDiagnosticsMatchesTheGeneratedDefinition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/spec_parity_matterjs_test.go",
-      "line": 149
+      "line": 151
     },
     {
       "package": "cluster/core",
@@ -15869,7 +15869,7 @@
       "identifier": "TestOTARequestorMatchesTheGeneratedDefinition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/spec_parity_matterjs_test.go",
-      "line": 228
+      "line": 230
     },
     {
       "package": "cluster/core",
@@ -16303,14 +16303,14 @@
       "identifier": "TestParityMatterJS_BridgedIdentityIsRefused",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/bridged_device_basic_information_identity_parity_matterjs_test.go",
-      "line": 18
+      "line": 20
     },
     {
       "package": "cluster/core",
       "identifier": "TestParityMatterJS_ClusterIDs",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/parity_matterjs_test.go",
-      "line": 308
+      "line": 310
     },
     {
       "package": "cluster/core",
@@ -16338,7 +16338,7 @@
       "identifier": "TestParityMatterJS_DeviceTypeRevisions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/parity_matterjs_test.go",
-      "line": 420
+      "line": 422
     },
     {
       "package": "cluster/core",
@@ -16366,14 +16366,14 @@
       "identifier": "TestParityMatterJS_MandatoryAttributeCoverage",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/parity_matterjs_test.go",
-      "line": 333
+      "line": 335
     },
     {
       "package": "cluster/core",
       "identifier": "TestParityMatterJS_NoSpuriousAttributes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/parity_matterjs_test.go",
-      "line": 387
+      "line": 389
     },
     {
       "package": "cluster/core",
@@ -16499,7 +16499,7 @@
       "identifier": "TestPowerSourceConfigurationMatchesTheGeneratedDefinition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/spec_parity_matterjs_test.go",
-      "line": 245
+      "line": 247
     },
     {
       "package": "cluster/core",
@@ -16632,7 +16632,7 @@
       "identifier": "TestSmallSystemServersMatchTheGeneratedDefinitions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/spec_parity_matterjs_test.go",
-      "line": 199
+      "line": 201
     },
     {
       "package": "cluster/core",
@@ -32449,6 +32449,13 @@
     },
     {
       "package": "device",
+      "identifier": "TestBridgedUniqueIDDeclaration",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "device/bridged_basic_information_test.go",
+      "line": 64
+    },
+    {
+      "package": "device",
       "identifier": "TestCheckOptedClusters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/settings_internal_test.go",
@@ -34528,6 +34535,13 @@
     },
     {
       "package": "endpoint",
+      "identifier": "TestPartIsRenewedWithItsParentsUniqueID",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "endpoint/instance_r4_test.go",
+      "line": 143
+    },
+    {
+      "package": "endpoint",
       "identifier": "TestPartTakesItsParentsInstance",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/instance_r4_test.go",
@@ -34804,7 +34818,7 @@
       "identifier": "TestSameInstanceOfBareEndpoints",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/instance_r4_test.go",
-      "line": 142
+      "line": 177
     },
     {
       "package": "endpoint",
@@ -45410,6 +45424,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/der_edges_test.go",
       "line": 617
+    },
+    {
+      "package": "secure/mattercert",
+      "identifier": "TestKeyUsageDER",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "secure/mattercert/key_usage_internal_test.go",
+      "line": 13
     },
     {
       "package": "secure/mattercert",

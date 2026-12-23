@@ -176,8 +176,8 @@ func (a *contactAttempt) onReceive() {
 	a.s.mu.Unlock()
 }
 
-// kickBlocker is what keeps a kick from restarting the attempt; it changes
-// nothing. saving is how much sooner Sigma1 would go out again after a
+// kickBlocker is what keeps a kick from restarting the attempt, in the order of
+// InitialContactSchedule.ts:112-127; it changes nothing. saving is how much sooner Sigma1 would go out again after a
 // restart at the first pause. With restartIsDelayedFallback the restarted
 // attempt would begin at the longest pause, which takes that much off the
 // saving.

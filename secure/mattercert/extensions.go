@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mattercert
 
@@ -583,9 +583,12 @@ func keyUsageFromDER(value []byte) (Extension, error) {
 }
 
 // derValue is the flags as a BIT STRING without trailing zero bits, the lowest
-// flag first.
+// flag first. No flag is no octet of bits, as connectedhomeip writes it
+// (src/lib/asn1/ASN1Writer.cpp:189-192 at 043d5633); matter.js writes an octet
+// of eight unused bits, which is no DER
+// (packages/general/src/codec/DerCodec.ts:400-405 at effbe2151).
 func (u KeyUsage) derValue() ([]byte, error) {
-	bits := asn1.BitString{Bytes: []byte{0}}
+	var bits asn1.BitString
 	for i := range 16 {
 		if u&(1<<i) == 0 {
 			continue

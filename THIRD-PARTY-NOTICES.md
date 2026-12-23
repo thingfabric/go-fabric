@@ -232,9 +232,9 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `examples/tv-app/tv-common/src/AppTv.cpp` | 2021-2026 Project CHIP Authors |
 |  | `src/app/clusters/application-launcher-server/CodegenIntegration.cpp` | 2021 Project CHIP Authors |
 | `im/subscription/manager.go` | `src/app/InteractionModelEngine.cpp` | 2020-2021 Project CHIP Authors |
-| `internal/aclrule/aclrule.go` | `src/lib/core/CASEAuthTag.h` | 2021-2022 Project CHIP Authors |
-|  | `src/lib/core/NodeId.h` | 2021 Project CHIP Authors |
+| `internal/aclrule/aclrule.go` | `src/access/AccessControl.cpp` | 2021 Project CHIP Authors |
 | `internal/aclsubject/aclsubject.go` | `src/lib/core/CASEAuthTag.h` | 2021-2022 Project CHIP Authors |
+|  | `src/lib/core/NodeId.h` | 2021 Project CHIP Authors |
 | `mdns/rotating_id.go` | `src/include/platform/CHIPDeviceConfig.h` | 2020 Project CHIP Authors; 2019-2020 Google LLC; 2018 Nest Labs, Inc |
 |  | `src/setup_payload/AdditionalDataPayloadGenerator.cpp` | 2021 Project CHIP Authors |
 |  | `src/setup_payload/AdditionalDataPayloadGenerator.h` | 2021 Project CHIP Authors |

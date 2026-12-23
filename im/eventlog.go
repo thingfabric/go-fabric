@@ -74,8 +74,8 @@ func ownedBy(f datatype.FabricIndex, has bool, accessing datatype.FabricIndex) b
 	return has && f != datatype.NoFabric && f == accessing
 }
 
-// bufferConfig sizes the event buffer. Ported from matter.js HEAD
-// packages/protocol/src/events/OccurrenceManager.ts (BufferConfig): one
+// bufferConfig sizes the event buffer as matter.js's BufferConfig does
+// (packages/protocol/src/events/OccurrenceManager.ts): one
 // buffer across all priorities, harvested down to MinEventAllowance when it
 // grows past MaxEventAllowance, with a floor under the non-critical classes
 // so a burst of Debug traffic cannot starve Info entirely.
