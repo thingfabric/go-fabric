@@ -249,8 +249,8 @@ func (c *completedCase) successReportPending() bool {
 	tr := c.r.b.outboundReliable
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
-	for key, e := range tr.pending {
-		if key.sessionID == 0 && e.exchangeID == datatype.ExchangeID(completedCaseExchange) && e.dest != nil && e.dest.String() == c.controller.conn.LocalAddr().String() {
+	for _, e := range tr.entriesLocked() {
+		if e.exchange.SessionID == 0 && e.exchange.ExchangeID == datatype.ExchangeID(completedCaseExchange) && e.dest != nil && e.dest.String() == c.controller.conn.LocalAddr().String() {
 			return true
 		}
 	}
@@ -399,8 +399,8 @@ func pendingDestsOnUnsecuredExchange(b *Bridge, exchangeID datatype.ExchangeID) 
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
 	var dests []string
-	for key, e := range tr.pending {
-		if key.sessionID == 0 && e.exchangeID == exchangeID {
+	for _, e := range tr.entriesLocked() {
+		if e.exchange.SessionID == 0 && e.exchange.ExchangeID == exchangeID {
 			dests = append(dests, e.dest.String())
 		}
 	}

@@ -76,8 +76,8 @@ func TestSigma2FirstRetransmitFollowsTheInitiatorsActiveInterval(t *testing.T) {
 				after := time.Now()
 				b.outboundReliable.mu.Lock()
 				var entry *outboundEntry
-				for k, p := range b.outboundReliable.pending {
-					if k.sessionID == 0 && p.exchangeID == proto.ExchangeID {
+				for _, p := range b.outboundReliable.entriesLocked() {
+					if p.exchange.SessionID == 0 && p.exchange.ExchangeID == proto.ExchangeID {
 						entry = p
 					}
 				}
@@ -107,9 +107,9 @@ func TestHandshakeRetransmitFallsBackToIdleAfterTheActiveThreshold(t *testing.T)
 	peerTiming := newHandshakePeerTiming(&sessionparams.Parameters{
 		SessionIdleInterval: 2000, SessionActiveInterval: 100, SessionActiveThreshold: 1000,
 	}, rx)
-	tr := newOutboundReliableTracker(nil, nil)
+	tr := newTestTracker(nil, nil)
 	tr.trackUnsecured(7, onExchange(9), []byte{1}, routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}), rx, peerTiming)
-	p := tr.pending[outboundKey{0, 7}]
+	p := tr.findLocked(0, 7)
 	lo, hi := firstWaitRange(100 * time.Millisecond)
 	if w := p.nextSendAt.Sub(rx); w < lo || w > hi {
 		t.Fatalf("first wait %v, want %v to %v", w, lo, hi)

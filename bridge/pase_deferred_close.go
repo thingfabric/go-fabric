@@ -294,11 +294,11 @@ var errNewExchangeOnClosingSession = errors.New("bridge: new exchange on a closi
 // owed: one that leaves this node's unacknowledged message on its exchange
 // unacknowledged ([Bridge.refuseUnacknowledging]), and one that opens a new
 // exchange on a closing PASE session ([Bridge.refuseOnClosingPASE]).
-func (b *Bridge) refuseNewMessage(src peerRoute, hdr *message.Header, proto message.ProtocolHeader) error {
-	if err := b.refuseUnacknowledging(src, hdr, proto); err != nil {
+func (b *Bridge) refuseNewMessage(rx inbound) error {
+	if err := b.refuseUnacknowledging(rx); err != nil {
 		return err
 	}
-	if b.refuseOnClosingPASE(hdr, proto) {
+	if b.refuseOnClosingPASE(rx.hdr, rx.proto) {
 		return errNewExchangeOnClosingSession
 	}
 	return nil
@@ -352,6 +352,6 @@ func (b *Bridge) peerExchangeHeld(sessionID datatype.SessionID, exchangeID datat
 	b.mu.RLock()
 	outbound := b.outboundReliable
 	b.mu.RUnlock()
-	_, pending := outbound.pendingOnExchange(sessionID, exchangeID, exchangeResponder)
+	_, pending := outbound.pendingOnExchange(key)
 	return pending
 }

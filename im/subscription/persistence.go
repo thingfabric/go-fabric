@@ -91,7 +91,7 @@ func (s *Subscription) PeerSubscription(isFabricFiltered bool) PeerSubscription 
 // names a live subscription ([ErrIDInUse]), and refuses while the manager
 // has no report sender ([ErrNoReportSender]). A restored subscription fires
 // the session-subscriptions-changed hook
-// ([Manager.SetOnSessionSubscriptionsChanged]) as Subscribe does. state becomes
+// ([Manager.OnSessionSubscriptionsChanged]) as Subscribe does. state becomes
 // the subscription's ([Subscription.State]); nil for none.
 func (m *Manager) Restore(p PeerSubscription, sessionID datatype.SessionID, state State) (*Subscription, error) {
 	if p.SubscriptionID == 0 {
@@ -111,7 +111,7 @@ func (m *Manager) Restore(p PeerSubscription, sessionID datatype.SessionID, stat
 		m.mu.Unlock()
 		return nil, fmt.Errorf("%w: %d", ErrIDInUse, p.SubscriptionID)
 	}
-	if m.perFabric[p.FabricIndex] >= m.cfg.MaxSubscriptionsPerFabric {
+	if m.countLocked(p.FabricIndex) >= m.cfg.MaxSubscriptionsPerFabric {
 		m.mu.Unlock()
 		return nil, fmt.Errorf("%w: fabric=%d quota=%d", ErrFabricQuotaExceeded, p.FabricIndex, m.cfg.MaxSubscriptionsPerFabric)
 	}
@@ -133,13 +133,10 @@ func (m *Manager) Restore(p PeerSubscription, sessionID datatype.SessionID, stat
 		priming:    true,
 	}
 	m.admitLocked(sub)
-	changed := m.onSessionChanged
 	m.mu.Unlock()
 	// The session carries a subscription now, as after Subscribe (review
 	// II, R2-P2-sess-08).
-	if changed != nil {
-		changed(sessionID)
-	}
+	m.tellSessionChanged(sessionID)
 
 	m.logger.Debug(
 		"im.subscription.restored",
@@ -205,7 +202,7 @@ type attributePathWire struct {
 	ClusterID         *datatype.ClusterID      `json:"clusterId,omitempty"`
 	AttributeID       *datatype.AttributeID    `json:"attributeId,omitempty"`
 	ListIndex         *uint16                  `json:"listIndex,omitempty"`
-	WildcardPathFlags *uint32                  `json:"wildcardPathFlags,omitempty"`
+	WildcardPathFlags *im.WildcardPathFlags    `json:"wildcardPathFlags,omitempty"`
 }
 
 type eventPathWire struct {

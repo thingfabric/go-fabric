@@ -150,13 +150,11 @@ func (b *Bridge) flushSessionAtRollover(localSessionID datatype.SessionID) {
 // must survive a single packet drop — see that method's docstring
 // for the obligation contract.
 func (b *Bridge) sendReply(
-	src peerRoute,
-	requestHdr *message.Header,
-	requestProto message.ProtocolHeader,
+	rx inbound,
 	responseOpcode uint8,
 	responsePayload []byte,
 ) error {
-	return b.sendReplyOpts(src, requestHdr, requestProto, responseOpcode, responsePayload, false)
+	return b.sendReplyOpts(rx, responseOpcode, responsePayload, false)
 }
 
 // sendReplyReliable is the MRP-tracked variant of [Bridge.sendReply].
@@ -174,13 +172,11 @@ func (b *Bridge) sendReply(
 // When the bridge has no AckTracker wired (test paths) the call
 // degrades silently to the best-effort path.
 func (b *Bridge) sendReplyReliable(
-	src peerRoute,
-	requestHdr *message.Header,
-	requestProto message.ProtocolHeader,
+	rx inbound,
 	responseOpcode uint8,
 	responsePayload []byte,
 ) error {
-	return b.sendReplyOpts(src, requestHdr, requestProto, responseOpcode, responsePayload, true)
+	return b.sendReplyOpts(rx, responseOpcode, responsePayload, true)
 }
 
 // sendReplyOpts assembles + (optionally encrypts +) ships a single
@@ -202,57 +198,51 @@ func (b *Bridge) sendReplyReliable(
 // attempting to write — the receive pipeline never invents a src on
 // the response path, so a nil src here is a programming error.
 func (b *Bridge) sendReplyOpts(
-	src peerRoute,
-	requestHdr *message.Header,
-	requestProto message.ProtocolHeader,
+	rx inbound,
 	responseOpcode uint8,
 	responsePayload []byte,
 	reliable bool,
 ) error {
-	return b.sendReplyTimed(src, requestHdr, requestProto, responseOpcode, responsePayload, reliable, nil, 0)
+	return b.sendReplyTimed(rx, responseOpcode, responsePayload, reliable, nil, 0)
 }
 
 // sendHandshakeReplyReliable is [Bridge.sendReplyReliable] for a
 // responder's reply on the unsecured session: peer carries the
 // initiator's stated intervals and activity, which the retransmit
 // schedule uses instead of the idle default
-// ([outboundReliableTracker.trackUnsecured]). The reply is always sent: the
+// ([outboundMessage]). The reply is always sent: the
 // unsecured session's table never refuses one ([unsecuredEntryLimit]).
 func (b *Bridge) sendHandshakeReplyReliable(
-	src peerRoute,
-	requestHdr *message.Header,
-	requestProto message.ProtocolHeader,
+	rx inbound,
 	responseOpcode mrp.SCOpcode,
 	responsePayload []byte,
 	peer *handshakePeerTiming,
 	installed datatype.SessionID,
 ) error {
-	return b.sendReplyTimed(src, requestHdr, requestProto, uint8(responseOpcode), responsePayload, true, peer, installed)
+	return b.sendReplyTimed(rx, uint8(responseOpcode), responsePayload, true, peer, installed)
 }
 
 // sendReplyTimed is [Bridge.sendReplyOpts] with the handshake peer timing
 // a session-0 reply's retransmissions follow; nil keeps the idle default.
 // installed is the secure session a session-0 reply's handshake installed
 // before the peer acknowledged the reply, zero for none
-// ([outboundReliableTracker.trackUnsecuredInstalled]).
+// ([outboundMessage]).
 func (b *Bridge) sendReplyTimed(
-	src peerRoute,
-	requestHdr *message.Header,
-	requestProto message.ProtocolHeader,
+	rx inbound,
 	responseOpcode uint8,
 	responsePayload []byte,
 	reliable bool,
 	peer *handshakePeerTiming,
 	installed datatype.SessionID,
 ) error {
-	if requestProto.ProtocolID == im.InteractionModelProtocolID {
+	if rx.proto.ProtocolID == im.InteractionModelProtocolID {
 		b.load.imSent.Add(1)
-		b.countIMRun(contract.MetricIMSent, requestHdr.SessionID, requestHdr.SessionType == message.SessionGroup)
+		b.countIMRun(contract.MetricIMSent, rx.hdr.SessionID, rx.hdr.SessionType == message.SessionGroup)
 	}
-	if r := foreignOf(src); r != nil {
+	if r := foreignOf(rx.src); r != nil {
 		// A session of another stack: its exchange sends, acknowledges
 		// and retransmits (foreign_session.go).
-		more := b.expectsMore(mrp.ExchangeKey{SessionID: requestHdr.SessionID, ExchangeID: requestProto.ExchangeID, Initiator: !requestProto.Initiator})
+		more := b.expectsMore(mrp.ExchangeKey{SessionID: rx.hdr.SessionID, ExchangeID: rx.proto.ExchangeID, Initiator: !rx.proto.Initiator})
 		return r.reply(responseOpcode, responsePayload, !more)
 	}
 	b.mu.RLock()
@@ -260,10 +250,10 @@ func (b *Bridge) sendReplyTimed(
 	sessions := b.sessions
 	tracker := b.outboundReliable
 	b.mu.RUnlock()
-	if src != nil && listener == nil && src.needsListener() {
+	if rx.src != nil && listener == nil && rx.src.needsListener() {
 		return fmt.Errorf("%w: listener nil", ErrReplySend)
 	}
-	if src == nil {
+	if rx.src == nil {
 		return fmt.Errorf("%w: src nil", ErrReplySend)
 	}
 
@@ -273,19 +263,19 @@ func (b *Bridge) sendReplyTimed(
 	// Over a reliable connection MRP is off altogether: no R flag, no
 	// piggybacked acknowledgement (matter.js MessageExchange.ts:706, :725-732
 	// at effbe2151; transport/mrp UsesMRP).
-	usesMRP := usesMRP(src)
+	usesMRP := usesMRP(rx.src)
 	needsAck := reliable && tracker != nil && usesMRP
 
 	respProto := message.ProtocolHeader{
-		Initiator:  !requestProto.Initiator,
+		Initiator:  !rx.proto.Initiator,
 		HasAck:     usesMRP,
 		Opcode:     responseOpcode,
-		ExchangeID: requestProto.ExchangeID,
-		ProtocolID: requestProto.ProtocolID,
+		ExchangeID: rx.proto.ExchangeID,
+		ProtocolID: rx.proto.ProtocolID,
 		NeedsAck:   needsAck,
 	}
 	if usesMRP {
-		respProto.AckCounter = requestHdr.MessageCounter
+		respProto.AckCounter = rx.hdr.MessageCounter
 	}
 	// Body = ProtocolHeader || responsePayload. Encryption (when
 	// enabled) seals the body with the request's MessageHeader as
@@ -295,9 +285,9 @@ func (b *Bridge) sendReplyTimed(
 		return fmt.Errorf("%w: %w", ErrReplyEncode, err)
 	}
 
-	respHdr := unicastReplyHeader(requestHdr)
+	respHdr := unicastReplyHeader(rx.hdr)
 
-	if requestHdr.SessionID == 0 {
+	if rx.hdr.SessionID == 0 {
 		respHdr.SessionID = 0
 		counter := b.nextUnsecuredCounter()
 		respHdr.MessageCounter = counter
@@ -309,26 +299,28 @@ func (b *Bridge) sendReplyTimed(
 		// handled on another goroutine) before Send returns, and an ack
 		// for an untracked message is lost — the message then goes out
 		// again as a spurious retransmission.
-		// Always: a full table gives up its oldest entry, never this reply
-		// ([unsecuredEntryLimit]).
+		// Never refused: a full table gives up its oldest entry, not this
+		// reply ([unsecuredEntryLimit]).
 		if needsAck {
-			tracker.trackUnsecuredInstalled(counter, handshakeKeyOf(requestHdr, requestProto.ExchangeID), datagram, src, b.clk().Now(), peer, installed)
+			message := handshakeMessage(handshakeKeyOf(rx.hdr, rx.proto.ExchangeID), counter, datagram, rx.src, peer)
+			message.installed = installed
+			_ = tracker.track(message, b.clk().Now())
 		}
-		if err := b.sendRouted(listener, src, 0, datagram); err != nil {
+		if err := b.sendRouted(listener, rx.src, 0, datagram); err != nil {
 			if needsAck {
-				tracker.Untrack(requestHdr.SessionID, counter)
+				tracker.Untrack(rx.hdr.SessionID, counter)
 			}
 			return fmt.Errorf("%w: %w", ErrReplySend, err)
 		}
 		return nil
 	}
 
-	sess, ok := sessions.Lookup(requestHdr.SessionID)
+	sess, ok := sessions.Lookup(rx.hdr.SessionID)
 	if !ok {
 		// Session vanished between request and response (rare; usually
 		// only happens during a fabric removal that races the
 		// in-flight request). Drop the reply.
-		return fmt.Errorf("%w: session=%d", ErrReplySend, requestHdr.SessionID)
+		return fmt.Errorf("%w: session=%d", ErrReplySend, rx.hdr.SessionID)
 	}
 	// Stamp the peer's view of the SessionID — that's what they
 	// expect on inbound. Falls back to requestHdr.SessionID if the
@@ -337,9 +329,9 @@ func (b *Bridge) sendReplyTimed(
 	// frame is structurally valid.
 	respHdr.SessionID = sess.PeerSessionID()
 	if respHdr.SessionID == 0 {
-		respHdr.SessionID = requestHdr.SessionID
+		respHdr.SessionID = rx.hdr.SessionID
 	}
-	enc, err := b.encryptSecureOutbound(sess, requestHdr.SessionID, &respHdr, body)
+	enc, err := b.encryptSecureOutbound(sess, rx.hdr.SessionID, &respHdr, body)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrReplyEncrypt, err)
 	}
@@ -353,15 +345,15 @@ func (b *Bridge) sendReplyTimed(
 	}
 	// Tracked before it is sent, for the reason above — and not sent at
 	// all while an earlier message of the exchange waits for its
-	// acknowledgement ([outboundReliableTracker.TrackOnExchange]; hs 4b).
+	// acknowledgement ([outboundReliableTracker.track]; hs 4b).
 	if needsAck {
-		if err := tracker.TrackOnExchange(counter, requestHdr.SessionID, requestProto.ExchangeID, !requestProto.Initiator, datagram, src, b.clk().Now()); err != nil {
+		if err := tracker.track(outboundMessage{exchange: rx.exchange(), counter: counter, datagram: datagram, dest: rx.src}, b.clk().Now()); err != nil {
 			return fmt.Errorf("%w: %w", ErrReplySend, err)
 		}
 	}
-	if err := b.sendRouted(listener, src, requestHdr.SessionID, datagram); err != nil {
+	if err := b.sendRouted(listener, rx.src, rx.hdr.SessionID, datagram); err != nil {
 		if needsAck {
-			tracker.Untrack(requestHdr.SessionID, counter)
+			tracker.Untrack(rx.hdr.SessionID, counter)
 		}
 		return fmt.Errorf("%w: %w", ErrReplySend, err)
 	}

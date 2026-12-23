@@ -159,29 +159,24 @@ func TestAckClearsOnlyItsExchangesMessage(t *testing.T) {
 }
 
 // TestAckOnExchangeIsExchangeScoped is decision 278 at the tracker: an
-// acknowledgement clears the entry of its counter only for the slot it
-// arrived on — the exchange and this node's role in it — or for the
-// unnamed slot of that exchange id.
+// acknowledgement clears the entry of its counter only on the exchange
+// it went out on, this node's role in it included.
 func TestAckOnExchangeIsExchangeScoped(t *testing.T) {
 	t.Parallel()
-	tr := newOutboundReliableTracker(nil, clock.System{})
+	tr := newTestTracker(nil, clock.System{})
 	dest := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 	now := time.Now()
 	if err := tr.TrackOnExchange(1, 7, 0x10, false, []byte{1}, dest, now); err != nil {
 		t.Fatal(err)
 	}
-	if tr.AckOnExchange(7, 0x11, exchangeResponder, 1) {
+	if tr.AckOnExchange(mrp.ExchangeKey{SessionID: 7, ExchangeID: 0x11}, 1) {
 		t.Fatal("an acknowledgement on exchange 0x11 cleared exchange 0x10's message")
 	}
-	if tr.AckOnExchange(7, 0x10, exchangeInitiator, 1) {
+	if tr.AckOnExchange(mrp.ExchangeKey{SessionID: 7, ExchangeID: 0x10, Initiator: true}, 1) {
 		t.Fatal("an acknowledgement on the other role's exchange of the id cleared the message")
 	}
-	if !tr.AckOnExchange(7, 0x10, exchangeResponder, 1) || tr.Pending() != 0 {
+	if !tr.AckOnExchange(mrp.ExchangeKey{SessionID: 7, ExchangeID: 0x10}, 1) || tr.Pending() != 0 {
 		t.Fatal("the acknowledgement on the message's own exchange did not clear it")
-	}
-	tr.Track(2, 7, 0x12, []byte{2}, dest, now)
-	if !tr.AckOnExchange(7, 0x12, exchangeInitiator, 2) {
-		t.Fatal("an acknowledgement on the exchange id of a message tracked without a role did not clear it")
 	}
 }
 

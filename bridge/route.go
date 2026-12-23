@@ -8,6 +8,7 @@ import (
 	"net"
 
 	"thingfabric.dev/go-fabric/transport"
+	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -185,3 +186,14 @@ func sendVia(listener *udp.Listener, dst peerRoute, datagram []byte) error {
 	}
 	return dst.send(listener, datagram)
 }
+
+// inbound is one message of a peer as its handler has it: the route it came by,
+// which its answers take, and its two headers.
+type inbound struct {
+	src   peerRoute
+	hdr   *message.Header
+	proto message.ProtocolHeader
+}
+
+// exchange is the message's exchange as this node keys it.
+func (rx inbound) exchange() mrp.ExchangeKey { return exchangeOf(rx.hdr, rx.proto) }

@@ -283,9 +283,9 @@ func (r *undeliveredReportRig) pending(t *testing.T) uint32 {
 	settle(t, "a report tracked for retransmission", func() bool {
 		r.outbound.mu.Lock()
 		defer r.outbound.mu.Unlock()
-		for key := range r.outbound.pending {
-			if key.sessionID == r.reportSID {
-				counter = key.counter
+		for _, e := range r.outbound.entriesLocked() {
+			if e.exchange.SessionID == r.reportSID {
+				counter = e.counter
 				return true
 			}
 		}
@@ -407,8 +407,8 @@ func (r *undeliveredReportRig) inFlight() int {
 	r.outbound.mu.Lock()
 	defer r.outbound.mu.Unlock()
 	n := 0
-	for key := range r.outbound.pending {
-		if key.sessionID == r.reportSID {
+	for _, e := range r.outbound.entriesLocked() {
+		if e.exchange.SessionID == r.reportSID {
 			n++
 		}
 	}

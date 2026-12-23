@@ -41,7 +41,7 @@ func TestRefusedReportIsClosedByItsWaiterOnly(t *testing.T) {
 		_, peerAddr := newSubscribeTestPeer(t, nw)
 		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 9}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse, ExchangeID: exch, Initiator: false}
-		_ = b.absorbStatusResponse(peerAddr, hdr, proto, body)
+		_ = b.absorbStatusResponse(inbound{src: peerAddr, hdr: hdr, proto: proto}, body)
 		if answer := <-wait; answer.status != contract.StatusFailure || answer.undecodable {
 			t.Fatalf("the waiting reporter got %+v, want Failure", answer)
 		}

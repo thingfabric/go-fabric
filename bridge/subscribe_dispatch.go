@@ -340,13 +340,25 @@ func (b *Bridge) primingMatches(subCtx context.Context, dispatcher im.Dispatcher
 	return b.primingSourceInPathOrder(subCtx, dispatcher, req).matches()
 }
 
+// errNoPathMatches is [Bridge.registerSubscription]'s refusal at the fabric's
+// quota of a request that could not be established anyway.
+var errNoPathMatches = errors.New("bridge: subscribe: no path matches")
+
 // registerSubscription registers the subscribe request in the subscription
 // manager (the KeepSubscriptions=false teardown ran before, in
-// [Bridge.teardownForSubscribe]), captures the routing
-// subTarget, and stamps HasSubscription + SubscriptionID on initialReport in
-// place. Returns the allocated subID, or 0 with a nil error when no manager
-// is wired (test fixtures — the orchestrator then answers with a synthetic
-// subID=0 reply).
+// [Bridge.teardownForSubscribe]) with the reports' side of it. It returns nil
+// without an error when no manager is wired (test fixtures — the orchestrator
+// then answers with a synthetic subID=0 reply).
+//
+// At its fabric's quota the request takes the place of the fabric's oldest
+// subscription ([subscription.SubscribeArgs.EvictAtQuota]) if matches says that
+// its subject may read one of its paths, and is refused with [errNoPathMatches]
+// if not: connectedhomeip checks the access first — a request whose paths the
+// subject may read none of is InvalidAction
+// (src/app/InteractionModelEngine.cpp:890-897 at 043d5633) — and then makes room
+// (:900-904, :1358-1367; one over its path share first, then the oldest,
+// :1232-1247). A subject that may read nothing takes nobody's place (review II,
+// R2-P3-admin-03, owner decision 53).
 //
 // A Subscribe the manager REJECTS returns the manager's error so the caller
 // answers with a StatusResponse. Answering a rejected Subscribe with a normal
@@ -357,27 +369,7 @@ func (b *Bridge) primingMatches(subCtx context.Context, dispatcher im.Dispatcher
 // Mirrors matter.js
 // packages/protocol/src/action/server/EventReadResponse.ts for the
 // EventPaths wiring.
-func (b *Bridge) registerSubscription(
-	src peerRoute,
-	requestHdr *message.Header,
-	req im.SubscribeRequest,
-	subject contract.Subject,
-	initialReport *im.ReportData,
-) (*subscription.Subscription, error) {
-	return b.registerSubscriptionAt(src, requestHdr, req, subject, initialReport, false)
-}
-
-// registerSubscriptionAt is [Bridge.registerSubscription]; evictAtQuota
-// admits the subscription at its fabric's quota by ending the fabric's
-// oldest ([subscription.SubscribeArgs.EvictAtQuota]).
-func (b *Bridge) registerSubscriptionAt(
-	src peerRoute,
-	requestHdr *message.Header,
-	req im.SubscribeRequest,
-	subject contract.Subject,
-	initialReport *im.ReportData,
-	evictAtQuota bool,
-) (*subscription.Subscription, error) {
+func (b *Bridge) registerSubscription(rx inbound, req im.SubscribeRequest, subject contract.Subject, matches func() bool) (*subscription.Subscription, error) {
 	// Subscribe in the manager so quota + cadence bookkeeping is
 	// centralised there. The report pump is the bridge's report sender,
 	// installed by AttachSubscriptionManager; the manager's engine tick
@@ -386,23 +378,23 @@ func (b *Bridge) registerSubscriptionAt(
 	if m == nil {
 		return nil, nil //nolint:nilnil // without a manager nothing is admitted and nothing refused
 	}
-	d := b.sessionDescriptorOrUnresolvable(requestHdr.SessionID, src)
-	if r := foreignOf(src); r != nil && !b.keeps(r) {
+	d := b.sessionDescriptorOrUnresolvable(rx.hdr.SessionID, rx.src)
+	if r := foreignOf(rx.src); r != nil && !b.keeps(r) {
 		// Its session ended; the subscriptions under the id by now are
 		// another session's, and this request replaces none of them.
-		return nil, fmt.Errorf("%w: %d", ErrForeignSessionUnknown, requestHdr.SessionID)
+		return nil, fmt.Errorf("%w: %d", ErrForeignSessionUnknown, rx.hdr.SessionID)
 	}
 	fabricIndex := d.Fabric
-	peerNodeID := subscriptionPeerNodeID(requestHdr, d.PeerNodeID)
+	peerNodeID := subscriptionPeerNodeID(rx.hdr, d.PeerNodeID)
 	localNodeID := d.localNodeID()
 	undo := func() {}
 	if !req.KeepSubscriptions && fabricIndex != 0 {
-		undo = b.markPeerCancel(m, func(i subscription.Info) bool { return i.SessionID == requestHdr.SessionID })
+		undo = b.markPeerCancel(m, func(i subscription.Info) bool { return i.SessionID == rx.hdr.SessionID })
 	}
-	sub, err := m.Subscribe(subscription.SubscribeArgs{
+	args := subscription.SubscribeArgs{
 		FabricIndex:        fabricIndex,
 		PeerNodeID:         peerNodeID,
-		SessionID:          requestHdr.SessionID,
+		SessionID:          rx.hdr.SessionID,
 		MinIntervalFloor:   req.MinIntervalFloor,
 		MaxIntervalCeiling: req.MaxIntervalCeiling,
 		KeepSubscriptions:  req.KeepSubscriptions,
@@ -451,33 +443,31 @@ func (b *Bridge) registerSubscriptionAt(
 		// packages/node/src/node/server/InteractionServer.ts:657 at effbe2151
 		// (`if (fabric !== undefined && !keepSubscriptions)`).
 		ReplaceSessionDuplicate: !req.KeepSubscriptions && fabricIndex != 0,
-		EvictAtQuota:            evictAtQuota,
 		// The reports' side is there from the admission on: a session
 		// that supersedes the request's, or a close, finds it.
-		State: b.newReportState(m, subscribeTarget(kept(src), requestHdr, subject)),
-	})
+		State: b.newReportState(m, subscribeTarget(rx, subject)),
+	}
+	sub, err := m.Subscribe(args)
+	if errors.Is(err, subscription.ErrFabricQuotaExceeded) {
+		if !matches() {
+			undo()
+			return nil, errNoPathMatches
+		}
+		args.EvictAtQuota = true
+		sub, err = m.Subscribe(args)
+	}
 	undo()
 	if err != nil {
-		// At the quota without eviction the caller decides what
-		// follows — the eviction that admits the request, or the
-		// refusal it logs itself ([Bridge.handleSubscribeRequest]) —
-		// so that first attempt is no refusal of its own.
-		log := b.logger.Warn
-		if !evictAtQuota && errors.Is(err, subscription.ErrFabricQuotaExceeded) {
-			log = b.logger.Debug
-		}
-		log("matter.rx.im.subscribe.manager",
-			slog.String("src", srcString(src)),
+		b.logger.Warn("matter.rx.im.subscribe.manager",
+			slog.String("src", srcString(rx.src)),
 			slog.Any("err", err))
 		return nil, err
 	}
-	initialReport.HasSubscription = true
-	initialReport.SubscriptionID = sub.ID
-	if b.foreignGone(src, sub) {
+	if b.foreignGone(rx.src, sub) {
 		// Its session ended while the request was admitted: the end
 		// closed what it found, which this was not yet part of.
 		_ = m.Release(sub.ID)
-		return nil, fmt.Errorf("%w: %d", ErrForeignSessionUnknown, requestHdr.SessionID)
+		return nil, fmt.Errorf("%w: %d", ErrForeignSessionUnknown, rx.hdr.SessionID)
 	}
 	return sub, nil
 }
@@ -489,14 +479,14 @@ func (b *Bridge) registerSubscriptionAt(
 // effbe2151 runs it before those refusals (F-db021da0-14, review II
 // R2-P2-sess-04). A no-op when the request keeps its subscriptions, its
 // session has no fabric (PASE), or no manager is attached.
-func (b *Bridge) teardownForSubscribe(src peerRoute, requestHdr *message.Header, req im.SubscribeRequest) {
+func (b *Bridge) teardownForSubscribe(rx inbound, req im.SubscribeRequest) {
 	m := b.subscriptionManagerLocked()
 	if m == nil || req.KeepSubscriptions {
 		return
 	}
-	d := b.sessionDescriptorOrUnresolvable(requestHdr.SessionID, src)
+	d := b.sessionDescriptorOrUnresolvable(rx.hdr.SessionID, rx.src)
 	fabricIndex := d.Fabric
-	peerNodeID := subscriptionPeerNodeID(requestHdr, d.PeerNodeID)
+	peerNodeID := subscriptionPeerNodeID(rx.hdr, d.PeerNodeID)
 	// KeepSubscriptions=false teardown — Matter §8.5.2.3: when the
 	// commissioner clears `KeepSubscriptions`, the bridge cancels
 	// every existing subscription owned by the same peer before
@@ -519,7 +509,7 @@ func (b *Bridge) teardownForSubscribe(src peerRoute, requestHdr *message.Header,
 	undo()
 	if cleared > 0 {
 		b.logger.Info("matter.rx.im.subscribe.peer_teardown",
-			slog.String("src", srcString(src)),
+			slog.String("src", srcString(rx.src)),
 			slog.Int("fabric_index", int(fabricIndex)),
 			slog.Uint64("node_id", uint64(peerNodeID)),
 			slog.Int("cleared", cleared))
@@ -603,110 +593,34 @@ func subscribeRejectStatus(err error) contract.Status {
 	}
 }
 
-// streamPrimingChunks sends a priming report chunk by chunk: chunk N+1 is
-// generated only once the peer's StatusResponse answered chunk N (Matter
-// §10.2.3; review II, decision 44), as matter.js's
-// `InteractionMessenger.ts:sendDataReportMessage(_, waitForAck=true)` sends it.
-func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchronisation loop mirrors matter.js sendDataReportMessage; splitting would obscure the atomic arm→send→wait sequence
-	ctx context.Context,
-	abort <-chan struct{},
-	src peerRoute,
-	requestHdr *message.Header,
-	proto message.ProtocolHeader,
-	subID uint32,
-	chunker *reportChunker,
-) error {
-	// Send initial ReportData (opcode 0x05) chunked. Apple Home's
-	// initial subscribe over CASE expands to ~1100 attribute reports
-	// totalling 60+ KB — well past the AES-CCM 64KB plaintext cap
-	// AND the per-datagram budget. The chunker splits on
-	// per-attribute boundaries; each chunk except the last carries
-	// MoreChunkedMessages=true (Matter §10.7.3.2).
-	chunk, have, err := chunker.Next()
-	if err != nil {
-		debugReplyError(b.logger, "chunk_initial_report", src, err)
+// streamPrimingReport sends the priming report of subID chunk by chunk
+// ([Bridge.streamChunks]) on the request's exchange. abort is the subscription's
+// end.
+//
+// Apple Home's initial subscribe over CASE expands to ~1100 attribute reports
+// totalling 60+ KB, well past the AES-CCM 64 KB plaintext cap and the
+// per-datagram budget; its ReadClient emits exactly one StatusResponse per
+// inbound ReportData (src/app/ReadClient.cpp:574) and stays in the per-chunk
+// read state until that is on the wire.
+func (b *Bridge) streamPrimingReport(ctx context.Context, abort <-chan struct{}, rx inbound, chunker *reportChunker) error {
+	leg := b.replyChunkLeg(ctx, "subscribe", rx, im.OpcodeReportData)
+	// The handler handed its session's turn on before the priming began.
+	leg.abort, leg.beforeWait = abort, nil
+	first, have, err := chunker.Next()
+	if err != nil || !have {
+		if err != nil {
+			debugReplyError(b.logger, "chunk_"+leg.op, rx.src, err)
+		}
 		return err
 	}
-	// Subscribe-Initial chunk-streaming pattern (Matter §10.2.3, mirror
-	// of matter.js `InteractionMessenger.ts:sendDataReportMessage(_,
-	// waitForAck=true)`): send one ReportData chunk, block on the
-	// peer's IM:StatusResponse for this exchange, then send the next.
-	//
-	// Apple's ReadClient (`connectedhomeip/src/app/ReadClient.cpp:574`
-	// → `OnMessageReceived`) emits exactly one StatusResponse per
-	// inbound ReportData and stays in the per-chunk read state until
-	// that response is on the wire. matter.js's successful Apple-pair
-	// byte-trace shows ~1 ms ping-pong between every
-	// chunk and Apple's StatusResponse. Earlier go-fabric burst-
-	// fired every chunk without ever syncing on the StatusResponse —
-	// Apple's state-machine collapsed into a path where
-	// `ProcessSubscribeResponse` never triggered (Run 19 of the Apple-pair-diagnose cycle).
-	//
-	// The per-chunk wait is bounded by the exchange timeout
-	// ([Bridge.chunkStatusResponseTimeout]); matter.js's observed round-
-	// trip is sub-millisecond. A chunk that is never answered aborts the
-	// Subscribe instead of releasing the next chunk to a peer that is not
-	// listening.
-	// The handler handed its session's turn on before the priming began.
-	leg := b.replyChunkLeg(ctx, "subscribe", src, requestHdr, proto, im.OpcodeReportData)
-	leg.abort, leg.beforeWait = abort, nil
-	for i := 0; have; i++ {
-		body, err := EncodeReportData(chunk)
-		if err != nil {
-			debugReplyError(b.logger, "encode_initial_report", src, err)
-			return err
-		}
-		// Diagnose hook: one debug line per Subscribe-initial chunk. A byte
-		// dump of the chunk belongs in a test, not in the library.
-		b.logger.DebugContext(ctx, "matter.tx.im.subscribe.chunk",
-			slog.Int("subscription_id", int(subID)),
-			slog.Int("chunk", i),
-			slog.Int("bytes", len(body)),
-			slog.Bool("final", !chunk.MoreChunkedMessages))
-
-		// The wait is armed before the send — Apple can reply faster
-		// than our scheduler returns from the send — and each chunk
-		// piggybacks the latest acknowledgement owed on the exchange
-		// ([Bridge.replyChunkLeg]).
-		//
-		// Every chunk waits until Apple StatusResponse-acks it on the IM
-		// layer, or the timeout expires.
-		//
-		// chip's ReadHandler.cpp:241-271 sends `SendSubscribeResponse`
-		// ONLY AFTER `OnStatusResponse` for the FINAL chunk. Verified
-		// empirically: with the final-chunk-wait, Apple's MTRDevice reached
-		// the `1 => 2` transition (`Subscription established in 14090ms`,
-		// `InitialSubscriptionEstablished`) for the first time; without the
-		// final-wait (Run 22) the cache reverted to 0 sensors and Apple
-		// remained in `Subscribing`. Keep the wait unconditional on all
-		// chunks including final — the `final` flag in the timeout log is
-		// diagnostic only.
-		//
-		// An error status or a missing answer aborts the Subscribe: the
-		// peer is not consuming the priming report, and matter.js's
-		// waitForSuccess throws in both cases (InteractionMessenger.ts:858,
-		// MessageExchange.ts:910-917 at effbe2151).
-		if _, err := b.sendChunk(leg, i, body, chunk, chunkWaitHere); err != nil {
-			if errors.Is(err, errChunkAnswerUndecodable) {
-				// The peer's answer carried no status: the interaction
-				// ends with FAILURE on its own exchange (owner decision
-				// 176; [errChunkAnswerUndecodable]).
-				_ = b.rejectSubscribeStatus(ctx, src, requestHdr, proto, "priming_answer_undecodable", contract.StatusFailure)
-			}
-			return err
-		}
-
-		b.logger.DebugContext(ctx, "matter.rx.im.subscribe.chunk",
-			slog.String("src", srcString(src)),
-			slog.Int("chunk", i),
-			slog.Int("bytes", len(body)),
-			slog.Bool("more", chunk.MoreChunkedMessages))
-		if chunk, have, err = chunker.Next(); err != nil {
-			debugReplyError(b.logger, "chunk_initial_report", src, err)
-			return err
-		}
+	_, err = b.streamChunks(leg, first, chunker)
+	if errors.Is(err, errChunkAnswerUndecodable) {
+		// The peer's answer carried no status: the interaction
+		// ends with FAILURE on its own exchange (owner decision
+		// 176; [errChunkAnswerUndecodable]).
+		_ = b.rejectSubscribeStatus(ctx, rx, "priming_answer_undecodable", contract.StatusFailure)
 	}
-	return nil
+	return err
 }
 
 // sendSubscribeResponse sends the SubscribeResponse (opcode 0x04),
@@ -726,9 +640,7 @@ func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchro
 // counter.
 func (b *Bridge) sendSubscribeResponse(
 	ctx context.Context,
-	src peerRoute,
-	requestHdr *message.Header,
-	proto message.ProtocolHeader,
+	rx inbound,
 	req im.SubscribeRequest,
 	subID uint32,
 	initialReport im.ReportData,
@@ -751,7 +663,7 @@ func (b *Bridge) sendSubscribeResponse(
 		MaxInterval:    maxInt,
 	})
 	if err != nil {
-		debugReplyError(b.logger, "encode_subscribe_response", src, err)
+		debugReplyError(b.logger, "encode_subscribe_response", rx.src, err)
 		return err
 	}
 	// Piggyback the LATEST inbound counter on this exchange — not just
@@ -771,14 +683,14 @@ func (b *Bridge) sendSubscribeResponse(
 	// requestHdr.MessageCounter to that value so sendReplyReliable's
 	// `AckCounter: requestHdr.MessageCounter` piggybacks the freshest
 	// observed counter (cumulative ack per Matter §4.12.2.2).
-	subRespHdr := *requestHdr
-	if counter, ok := b.takeOwedAck(exchangeOf(requestHdr, proto)); ok {
+	subRespHdr := *rx.hdr
+	if counter, ok := b.takeOwedAck(rx.exchange()); ok {
 		subRespHdr.MessageCounter = counter
 	}
 	b.load.subscriptionsSucceeded.Add(1)
 	b.recordSubscriptionsActive(ctx, b.subscriptionManagerLocked())
-	if err := b.sendReplyReliable(src, &subRespHdr, proto, im.OpcodeSubscribeResponse, respBody); err != nil {
-		debugReplyError(b.logger, "send_subscribe_response", src, err)
+	if err := b.sendReplyReliable(inbound{src: rx.src, hdr: &subRespHdr, proto: rx.proto}, im.OpcodeSubscribeResponse, respBody); err != nil {
+		debugReplyError(b.logger, "send_subscribe_response", rx.src, err)
 		return err
 	}
 	b.signalSubscriptionEstablished(subID, req.MaxIntervalCeiling, "")
@@ -838,7 +750,7 @@ func (b *Bridge) sendSubscribeResponse(
 		}
 	}
 	b.logger.Debug("matter.rx.im.subscribe",
-		slog.String("src", srcString(src)),
+		slog.String("src", srcString(rx.src)),
 		slog.Int("subscription_id", int(subID)),
 		slog.Int("paths", len(req.AttributeRequests)),
 		slog.Int("event_paths", len(req.EventRequests)),

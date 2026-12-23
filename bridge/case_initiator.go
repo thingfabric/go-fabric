@@ -702,7 +702,8 @@ func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID datatype.E
 	// Tracked before it is sent, so an ack handled before Send returns is
 	// not lost (bridge/reply.go sendReplyReliable).
 	if tracker != nil {
-		tracker.trackUnsecured(hdr.MessageCounter, HandshakeKey{InitiatorNodeID: ephemeral, ExchangeID: exchangeID}, datagram, routeOf(addr), b.clk().Now(), peer)
+		// Never refused on the unsecured session.
+		_ = tracker.track(handshakeMessage(HandshakeKey{InitiatorNodeID: ephemeral, ExchangeID: exchangeID}, hdr.MessageCounter, datagram, routeOf(addr), peer), b.clk().Now())
 	}
 	if err := listener.Send(addr, datagram); err != nil {
 		if tracker != nil {

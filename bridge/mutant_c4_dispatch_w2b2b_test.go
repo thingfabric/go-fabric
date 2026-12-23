@@ -211,7 +211,7 @@ func TestSubscribeResponseMaxIntervalIsTheSubscriptionsW2B2b(t *testing.T) {
 			c := &fakeConn{}
 			hdr := &message.Header{MessageCounter: 3, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 0x5400, Initiator: true}
-			if err := b.sendSubscribeResponse(context.Background(), &connRoute{conn: c}, hdr, proto, im.SubscribeRequest{MaxIntervalCeiling: 60}, subID, im.ReportData{}); err != nil {
+			if err := b.sendSubscribeResponse(context.Background(), inbound{src: &connRoute{conn: c}, hdr: hdr, proto: proto}, im.SubscribeRequest{MaxIntervalCeiling: 60}, subID, im.ReportData{}); err != nil {
 				t.Fatalf("sendSubscribeResponse: %v", err)
 			}
 			c.mu.Lock()

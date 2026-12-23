@@ -748,7 +748,7 @@ func TestSubscribeTarget(t *testing.T) {
 		HasSourceNodeID: true,
 		SourceNodeID:    0xDEADBEEFCAFEBABE,
 	}
-	target := subscribeTarget(src, hdr, contract.Subject{LargeMessage: true})
+	target := subscribeTarget(inbound{src: src, hdr: hdr}, contract.Subject{LargeMessage: true})
 	if target.subject.LargeMessage {
 		t.Error("the request's transport is taken for the reports'")
 	}

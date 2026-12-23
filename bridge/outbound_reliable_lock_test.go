@@ -15,7 +15,7 @@ import (
 // entry acknowledged after the sweep picked it is not retransmitted.
 func TestOutboundReliable_TickSendsWithoutTheLock(t *testing.T) {
 	t.Parallel()
-	tr := newOutboundReliableTracker(nil, nil)
+	tr := newTestTracker(nil, nil)
 	dest := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 2), Port: 5151}}
 	now := time.Unix(0, 0)
 	tr.Track(7, 0, 0, []byte{0xAA}, dest, now)

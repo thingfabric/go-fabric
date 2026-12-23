@@ -1065,7 +1065,7 @@ func (b *Bridge) nextOutboundExchangeID() datatype.ExchangeID {
 // (packages/protocol/src/interaction/InteractionMessenger.ts:484
 // sendDataReport at effbe2151).
 //
-// Like [Bridge.streamPrimingChunks] it waits for the peer's IM
+// Like [Bridge.streamChunks] it waits for the peer's IM
 // StatusResponse to each chunk but the last before sending the next — the
 // Matter chunking handshake (§10.2.3), and what matter.js does for an
 // ongoing report too (InteractionMessenger.ts sendDataReport →
@@ -1098,7 +1098,7 @@ func (b *Bridge) sendReportChunksNotify(target reportSend, report im.ReportData,
 	}
 	leg := chunkLeg{
 		op: op, src: target.src,
-		sessionID: target.sessionID, exchangeID: target.exchangeID, role: true, opcode: im.OpcodeReportData,
+		exchange: reportExchangeKey(target.sessionID, target.exchangeID), opcode: im.OpcodeReportData,
 		send: func(i int, body []byte) (datatype.MessageCounter, error) {
 			if i > 0 {
 				// Chunk N+1 piggybacks the ack of the peer's StatusResponse
@@ -1367,12 +1367,12 @@ func (b *Bridge) sendUnsolicitedIM(target reportSend, opcode uint8, payload []by
 	// sendDataReportMessage sets for a closed subscription's report
 	// (InteractionMessenger.ts:813-858, `disableMrpLogic: !waitForAck`).
 	// The peer's ack then finds no
-	// entry, a no-op ([outboundReliableTracker.Ack]).
+	// entry, a no-op ([outboundReliableTracker.AckOnExchange]).
 	track := tracker != nil && respProto.NeedsAck && !target.flush
 	if track {
 		// Not sent while an earlier message of the exchange waits for its
-		// acknowledgement ([outboundReliableTracker.TrackOnExchange]; hs 4b).
-		if err := tracker.TrackOnExchange(counter, target.sessionID, target.exchangeID, true, datagram, dest, b.clk().Now()); err != nil {
+		// acknowledgement ([outboundReliableTracker.track]; hs 4b).
+		if err := tracker.track(outboundMessage{exchange: reportExchangeKey(target.sessionID, target.exchangeID), counter: counter, datagram: datagram, dest: dest}, b.clk().Now()); err != nil {
 			return 0, err
 		}
 	}

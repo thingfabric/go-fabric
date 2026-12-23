@@ -68,45 +68,35 @@ func (b *Bridge) AttachAckTracker(t *mrp.AckTracker) error {
 	}
 	b.ackTracker = t
 	if b.outboundReliable == nil {
-		b.outboundReliable = newOutboundReliableTracker(b.outboundBaseInterval, b.clk())
-		b.outboundReliable.wake = b.wakeAckPump
-		b.outboundReliable.evicted = b.unsecuredEntryEvicted
-		b.outboundReliable.secureEvicted = b.secureEntryEvicted
-		b.outboundReliable.fixedBackoff.Store(b.icd.fixedBackoff.Load())
+		b.outboundReliable = newOutboundReliableTracker(outboundConfig{
+			clock:        b.clk(),
+			baseInterval: b.outboundBaseInterval,
+			fixedBackoff: b.LocalFixedMRPBackoff,
+			tracked:      b.wakeAckPump,
+			evicted:      b.outboundEvicted,
+		})
 	}
 	b.mu.Unlock()
 	return nil
 }
 
-// unsecuredEntryEvicted is the outbound tracker's report of an
-// unsecured-session message that lost its place — and with it its
-// retransmissions, nothing else — to a newer one ([unsecuredEntryLimit]).
-// Sixteen handshake messages waiting for an acknowledgement at once is not
-// what a home's controllers produce; a line of this kind per datagram is
-// what a flood of handshake openers looks like.
-func (b *Bridge) unsecuredEntryEvicted(exchangeID datatype.ExchangeID, counter datatype.MessageCounter) {
-	b.logger.Warn("matter.tx.reliable.unsecured_evicted",
-		slog.Int("exchange_id", int(exchangeID)),
-		slog.Uint64("counter", uint64(counter)),
-		slog.Int("max", unsecuredEntryLimit))
-}
-
-// secureEntryEvicted is the outbound tracker's report of a secure-session
-// message that lost its retransmissions ([secureExchangeLimit]): to a newer
-// message of its exchange, which an exchange that waits for one
-// acknowledgement at a time does not produce, or to a newer exchange past
-// thirty of the session's — what a peer that never acknowledges looks like.
-func (b *Bridge) secureEntryEvicted(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, counter datatype.MessageCounter, superseded bool) {
-	level := slog.LevelWarn
-	if superseded {
-		level = slog.LevelDebug
+// outboundEvicted is the outbound tracker's report of a message that lost its
+// place, and with it its retransmissions, nothing else, to a newer one of its
+// session. On the unsecured session ([unsecuredEntryLimit]) sixteen handshake
+// messages waiting for an acknowledgement at once is not what a home's
+// controllers produce; a line of this kind per datagram is what a flood of
+// handshake openers looks like. On a secure one ([secureExchangeLimit]) it is
+// what a peer that never acknowledges looks like.
+func (b *Bridge) outboundEvicted(m outboundMessage) {
+	attrs := []any{
+		slog.Int("exchange_id", int(m.exchange.ExchangeID)),
+		slog.Uint64("counter", uint64(m.counter)),
 	}
-	b.logger.Log(context.Background(), level, "matter.tx.reliable.secure_evicted",
-		slog.Int("session_id", int(sessionID)),
-		slog.Int("exchange_id", int(exchangeID)),
-		slog.Uint64("counter", uint64(counter)),
-		slog.Bool("superseded", superseded),
-		slog.Int("max", secureExchangeLimit))
+	if sid := m.exchange.SessionID; sid != 0 {
+		b.logger.Warn("matter.tx.reliable.secure_evicted", append(attrs, slog.Int("session_id", int(sid)), slog.Int("max", secureExchangeLimit))...)
+		return
+	}
+	b.logger.Warn("matter.tx.reliable.unsecured_evicted", append(attrs, slog.Int("max", unsecuredEntryLimit))...)
 }
 
 // outboundBaseInterval resolves the peer-appropriate MRP base
@@ -116,7 +106,7 @@ func (b *Bridge) secureEntryEvicted(sessionID datatype.SessionID, exchangeID dat
 // the capability or an unknown session returns 0 and the tracker falls
 // back to the spec idle default. A responder's handshake reply on session
 // 0 does not come here: it carries the initiator's own timing
-// ([outboundReliableTracker.trackUnsecured]); the bridge's own handshakes
+// ([outboundMessage]); the bridge's own handshakes
 // as initiator stay on the idle default, as matter.js assumes an idle
 // peer for them (UnsecuredSession.ts:36 at effbe2151).
 func (b *Bridge) outboundBaseInterval(sessionID datatype.SessionID, now time.Time) time.Duration {
@@ -203,11 +193,11 @@ func exchangeOf(hdr *message.Header, proto message.ProtocolHeader) mrp.ExchangeK
 // then degrades to "no MRP". Peers retransmit until their max-retry
 // cap, which is fine for unit tests but burns bandwidth in
 // production; daemons should always wire a tracker.
-func (b *Bridge) owedInboundAck(src peerRoute, hdr *message.Header, proto message.ProtocolHeader) {
+func (b *Bridge) owedInboundAck(rx inbound) {
 	// Over a reliable connection the R flag is ignored and no
 	// acknowledgement is owed (matter.js MessageExchange.ts:492-496 at
 	// effbe2151; transport/mrp UsesMRP).
-	if !usesMRP(src) {
+	if !usesMRP(rx.src) {
 		return
 	}
 	tracker := b.acknowledgements()
@@ -224,24 +214,24 @@ func (b *Bridge) owedInboundAck(src peerRoute, hdr *message.Header, proto messag
 	// route. Mirrors matter.js ExchangeManager.ts:400 at effbe2151
 	// (session-scoped resolution, `this.#exchanges.get(session)?.get(exchangeIndex)`)
 	// and :397-399, :171 (role folded into the exchange key, `exchangeId | 0x10000`).
-	key := exchangeOf(hdr, proto)
+	key := rx.exchange()
 	b.routing.ackRouteMu.Lock()
-	if src != nil {
+	if rx.src != nil {
 		target := exchangeReplyTarget{
-			src:                 src,
-			hasPeerSourceNodeID: hdr.HasSourceNodeID,
-			peerSourceNodeID:    datatype.NodeID(hdr.SourceNodeID),
-			hasPeerDestNodeID:   hdr.DestSize == message.DestNodeID,
-			peerDestNodeID:      datatype.NodeID(hdr.DestNodeID),
-			sessionID:           hdr.SessionID,
-			owedCounter:         hdr.MessageCounter,
+			src:                 rx.src,
+			hasPeerSourceNodeID: rx.hdr.HasSourceNodeID,
+			peerSourceNodeID:    datatype.NodeID(rx.hdr.SourceNodeID),
+			hasPeerDestNodeID:   rx.hdr.DestSize == message.DestNodeID,
+			peerDestNodeID:      datatype.NodeID(rx.hdr.DestNodeID),
+			sessionID:           rx.hdr.SessionID,
+			owedCounter:         rx.hdr.MessageCounter,
 		}
 		// An obligation still pending for another counter is displaced by
 		// this one and keeps needing the route until the pump took it.
 		displaced := false
 		if prev, ok := b.replyRoute(key); ok {
 			owes := tracker.Owes(key)
-			if hdr.SessionID == 0 && prev.initiator() != target.initiator() && (prev.displaced || owes) {
+			if rx.hdr.SessionID == 0 && prev.initiator() != target.initiator() && (prev.displaced || owes) {
 				// The unsecured session's exchange ids are each
 				// initiator's own: another initiator's message on an
 				// exchange whose route still serves the first one's
@@ -252,13 +242,13 @@ func (b *Bridge) owedInboundAck(src peerRoute, hdr *message.Header, proto messag
 				// :400 at effbe2151); review II, R2-P3-lan-dev-07.
 				b.routing.ackRouteMu.Unlock()
 				b.emitStandaloneAck(mrp.AckObligation{
-					AckCounter: hdr.MessageCounter,
-					ExchangeID: proto.ExchangeID,
-					Initiator:  !proto.Initiator,
+					AckCounter: rx.hdr.MessageCounter,
+					ExchangeID: rx.proto.ExchangeID,
+					Initiator:  !rx.proto.Initiator,
 				}, target)
 				return
 			}
-			displaced = prev.displaced || (prev.owedCounter != hdr.MessageCounter && owes)
+			displaced = prev.displaced || (prev.owedCounter != rx.hdr.MessageCounter && owes)
 		}
 		target.displaced = displaced
 		b.routing.exchangeSrcs.Store(key, target)
@@ -274,7 +264,7 @@ func (b *Bridge) owedInboundAck(src peerRoute, hdr *message.Header, proto messag
 	// src/messaging/ExchangeContext.cpp:384 at 043d5633; matter.js states the
 	// role rule at packages/protocol/src/protocol/MessageExchange.ts:218-233
 	// at effbe2151), leaving the peer to retransmit until its cap fires.
-	tracker.Owe(key, hdr.MessageCounter, b.clk().Now())
+	tracker.Owe(key, rx.hdr.MessageCounter, b.clk().Now())
 	b.routing.ackRouteMu.Unlock()
 	b.wakeAckPump()
 }
@@ -441,7 +431,7 @@ func (b *Bridge) kickForLiveness(hdr *message.Header, proto message.ProtocolHead
 	if !ok || threshold <= 0 {
 		threshold = mrp.SessionActiveThresholdDefault
 	}
-	kicked := tracker.kickForLiveness(hdr.SessionID, proto.ExchangeID, !proto.Initiator, hdr.MessageCounter, b.clk().Now(), active, threshold,
+	kicked := tracker.kickForLiveness(exchangeOf(hdr, proto), hdr.MessageCounter, b.clk().Now(), active, threshold,
 		func(dest peerRoute, datagram []byte) error { return sendVia(listener, dest, datagram) })
 	if kicked {
 		// The message has a new schedule, which may be the earlier one.
@@ -667,9 +657,9 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 	for _, r := range results {
 		if r.Err == nil {
 			// A retransmission sent.
-			b.countRetransmit(r.SessionID)
-			if r.SessionID != 0 {
-				fabricIndex := b.resolveSessionFabric(r.SessionID)
+			b.countRetransmit(r.exchange.SessionID)
+			if r.exchange.SessionID != 0 {
+				fabricIndex := b.resolveSessionFabric(r.exchange.SessionID)
 				if fabricIndex != 0 && fabricIndex != endpointpkg.FabricIndexUnresolvable && !slices.Contains(retransmitted, fabricIndex) {
 					retransmitted = append(retransmitted, fabricIndex)
 				}
@@ -677,14 +667,14 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 			continue
 		}
 		givenUp := errors.Is(r.Err, mrp.ErrMaxRetransmissionsReached)
-		if r.SessionID == 0 && (givenUp || errors.Is(r.Err, errUnsecuredEntryExpired)) {
+		if r.exchange.SessionID == 0 && (givenUp || errors.Is(r.Err, errUnsecuredEntryExpired)) {
 			// A handshake reply given up, or dropped after
 			// [unsecuredEntryLifetime]: a resumed session waiting for
 			// its Success fails here, and a Sigma2's final wait begins
 			// ([Bridge.unsecuredReplyGivenUp]).
-			b.unsecuredReplyGivenUp(HandshakeKey{InitiatorNodeID: r.Initiator, ExchangeID: r.ExchangeID}, r.LastInterval)
-			if r.Installed != 0 {
-				b.closeUnacknowledgedResume(r.Installed)
+			b.unsecuredReplyGivenUp(HandshakeKey{InitiatorNodeID: r.initiator, ExchangeID: r.exchange.ExchangeID}, r.LastInterval)
+			if r.installed != 0 {
+				b.closeUnacknowledgedResume(r.installed)
 			}
 		}
 		if givenUp {
@@ -692,16 +682,17 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 			// session waiting for it may be idle now (matter.js
 			// MessageExchange.ts:995-1006 at effbe2151, the budget spent
 			// while closing).
-			gaveUpOn = append(gaveUpOn, r.SessionID)
-			b.noteReportUndelivered(r.SessionID, r.ExchangeID, r.Counter)
+			gaveUpOn = append(gaveUpOn, r.exchange.SessionID)
+			b.noteReportUndelivered(r.exchange.SessionID, r.exchange.ExchangeID, r.counter)
 			// Exchange ids are the initiator's: a message given up ends
-			// the exchange of its role only; one tracked without a role
-			// is looked for in both.
-			if r.Role != exchangeResponder {
-				b.handleInitiatedPeerLoss(r.SessionID, r.ExchangeID)
-			}
-			if r.Role != exchangeInitiator {
-				b.failRespondedExchange(r.SessionID, r.ExchangeID)
+			// the exchange of its role only (review II, phase 7,
+			// R2-P7-req-04).
+			switch {
+			case r.exchange.SessionID == 0:
+			case r.exchange.Initiator:
+				b.handleInitiatedPeerLoss(r.exchange.SessionID, r.exchange.ExchangeID)
+			default:
+				b.failRespondedExchange(r.exchange.SessionID, r.exchange.ExchangeID)
 			}
 			continue
 		}
@@ -711,7 +702,7 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 		// PASE slot's timeout, the CASE responder's reaper or record
 		// (above), the context of a handshake this node opened.
 		b.logger.Debug("matter.tx.reliable.retransmit",
-			slog.Int("counter", int(r.Counter)),
+			slog.Int("counter", int(r.counter)),
 			slog.Any("err", r.Err))
 	}
 	if len(retransmitted) > 0 {

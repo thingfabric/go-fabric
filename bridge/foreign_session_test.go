@@ -441,7 +441,7 @@ func (r *stackRig) converseOn(t *testing.T, on ownEnd, exchangeID datatype.Excha
 			if m.meanwhile != nil {
 				m.meanwhile()
 			}
-			_ = r.b.handleIMOpcode(t.Context(), on.addr, hdr, message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: m.opcode, ExchangeID: exchangeID, Initiator: true}, m.payload)
+			_ = r.b.handleIMOpcode(t.Context(), inbound{src: on.addr, hdr: hdr, proto: message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: m.opcode, ExchangeID: exchangeID, Initiator: true}}, m.payload)
 		}
 	}()
 	var got []stackMessage

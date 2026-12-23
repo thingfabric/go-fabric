@@ -273,9 +273,9 @@ func (p *chunkedReportPeer) firstChunk(t *testing.T) (key mrp.ExchangeKey, count
 	})
 	p.outbound.mu.Lock()
 	defer p.outbound.mu.Unlock()
-	for k := range p.outbound.pending {
-		if k.sessionID == p.reportSID {
-			return key, k.counter
+	for _, e := range p.outbound.entriesLocked() {
+		if e.exchange.SessionID == p.reportSID {
+			return key, e.counter
 		}
 	}
 	t.Fatal("the first chunk is not tracked for retransmission")

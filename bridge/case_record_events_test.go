@@ -376,8 +376,8 @@ func unsecuredEntryInterval(b *Bridge, key HandshakeKey) (time.Duration, bool) {
 	tr := b.outboundReliable
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
-	for k, e := range tr.pending {
-		if k.sessionID == 0 && e.exchangeID == key.ExchangeID && e.initiator == key.InitiatorNodeID {
+	for _, e := range tr.entriesLocked() {
+		if e.exchange.SessionID == 0 && e.exchange.ExchangeID == key.ExchangeID && e.initiator == key.InitiatorNodeID {
 			return e.interval, true
 		}
 	}

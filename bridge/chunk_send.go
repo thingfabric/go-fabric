@@ -4,6 +4,9 @@
 package bridge
 
 import (
+	"errors"
+	"fmt"
+	"log/slog"
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -26,11 +29,8 @@ type chunkLeg struct {
 	// op names the leg in the log ("read", "subscribe", "invoke", …).
 	op  string
 	src peerRoute
-	// sessionID, exchangeID and role key the StatusResponse wait: role
-	// is this node's initiator flag on the exchange.
-	sessionID  datatype.SessionID
-	exchangeID datatype.ExchangeID
-	role       bool
+	// exchange is the one the chunks go out on and the answers come on.
+	exchange mrp.ExchangeKey
 	// opcode is the chunks' message type on a session of another stack
 	// ([Bridge.sendForeignChunk]); send knows it on one of the bridge.
 	opcode uint8
@@ -82,7 +82,7 @@ type chunkSent struct {
 // armed before the send — the answer can arrive before the send returns —
 // and disarmed when the send fails. With chunkWaitHere it waits for the
 // answer: a status other than Success, a missing answer, done, abort or
-// the session's close end it with an error ([Bridge.awaitChunkStatusResponseWithin]).
+// the session's close end it with an error ([Bridge.awaitChunkAnswer]).
 // With chunkWaitCaller it returns the armed wait. On a session of another
 // stack the exchange does the arming ([Bridge.sendForeignChunk]).
 func (b *Bridge) sendChunk(leg chunkLeg, i int, body []byte, chunk im.ReportData, wait chunkWait) (chunkSent, error) {
@@ -91,12 +91,12 @@ func (b *Bridge) sendChunk(leg chunkLeg, i int, body []byte, chunk im.ReportData
 	}
 	var waitCh <-chan statusAnswer
 	if wait != chunkNoWait {
-		waitCh = b.armStatusResponseWait(mrp.ExchangeKey{SessionID: leg.sessionID, ExchangeID: leg.exchangeID, Initiator: leg.role})
+		waitCh = b.armStatusResponseWait(leg.exchange)
 	}
 	counter, err := leg.send(i, body)
 	if err != nil {
 		if waitCh != nil {
-			b.disarmStatusResponseWait(mrp.ExchangeKey{SessionID: leg.sessionID, ExchangeID: leg.exchangeID, Initiator: leg.role})
+			b.disarmStatusResponseWait(leg.exchange)
 		}
 		return chunkSent{}, err
 	}
@@ -110,7 +110,61 @@ func (b *Bridge) sendChunk(leg chunkLeg, i int, body []byte, chunk im.ReportData
 	}
 	timeout := leg.timeout
 	if timeout <= 0 {
-		timeout = b.chunkStatusResponseTimeout(leg.src, leg.sessionID)
+		timeout = b.chunkStatusResponseTimeout(leg.src, leg.exchange.SessionID)
 	}
-	return out, b.awaitChunkStatusResponseWithin(timeout, leg.done, leg.abort, waitCh, leg.op, leg.src, leg.sessionID, leg.exchangeID, leg.role, i, chunk)
+	return out, b.awaitChunkAnswer(leg, timeout, waitCh, i, !chunk.MoreChunkedMessages)
+}
+
+// errChunkUnsent marks an error of [Bridge.streamChunks] whose chunk did not go
+// out: the send failed, not the wait for its answer.
+var errChunkUnsent = errors.New("bridge: chunk not sent")
+
+// streamChunks sends what is left of a report on leg, first and then what
+// chunker generates, and returns how many chunks went out and were answered. A
+// chunk is generated only once the peer's StatusResponse answered the one
+// before (Matter §10.2.3; review II, decision 44), as matter.js sends them
+// (packages/protocol/src/interaction/InteractionMessenger.ts:484-811 at
+// effbe2151, sendDataReport over :813-859, sendDataReportMessage).
+//
+// Every chunk is waited for but the one that suppresses the answer, a plain
+// read's last ([im.HandleReadRequest]): the peer acknowledges that one by MRP
+// alone (InteractionMessenger.ts:838-859, expectAckOnly), and its delivery is
+// the retransmission's.
+//
+// The last chunk of a priming report is waited for like the others:
+// connectedhomeip sends its SubscribeResponse only after the StatusResponse to
+// the final chunk (src/app/ReadHandler.cpp:241-271), and Apple's MTRDevice
+// reached the established state only once this module did the same.
+//
+// An error status or no answer ends the stream: the peer is not consuming the
+// report ([Bridge.awaitChunkAnswer]).
+func (b *Bridge) streamChunks(leg chunkLeg, first im.ReportData, chunker *reportChunker) (sent int, err error) {
+	for chunk, more := first, true; more; sent++ {
+		body, err := EncodeReportData(chunk)
+		if err != nil {
+			debugReplyError(b.logger, "encode_"+leg.op+"_chunk", leg.src, err)
+			return sent, err
+		}
+		wait := chunkWaitHere
+		if chunk.SuppressResponse {
+			wait = chunkNoWait
+		}
+		b.logger.Debug("matter.tx."+leg.op+".chunk",
+			slog.String("src", srcString(leg.src)),
+			slog.Int("exchange_id", int(leg.exchange.ExchangeID)),
+			slog.Int("chunk", sent),
+			slog.Int("bytes", len(body)),
+			slog.Bool("more", chunk.MoreChunkedMessages))
+		if res, err := b.sendChunk(leg, sent, body, chunk, wait); err != nil {
+			if !res.sent {
+				err = fmt.Errorf("%w: %w", errChunkUnsent, err)
+			}
+			return sent, err
+		}
+		if chunk, more, err = chunker.Next(); err != nil {
+			debugReplyError(b.logger, "chunk_"+leg.op, leg.src, err)
+			return sent + 1, err
+		}
+	}
+	return sent, nil
 }

@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/restticker"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -133,18 +134,16 @@ type Manager struct {
 	// seconds; zero for a node that is no such ICD.
 	icdIdleMax atomic.Uint32
 
-	// mu guards byID, sender, eventSource,
-	// nextID and perFabric.
-	mu        sync.RWMutex
-	byID      map[uint32]*Subscription
-	perFabric map[datatype.FabricIndex]int
-	nextID    uint32
+	// mu guards byID, sender, eventSource and nextID.
+	mu     sync.RWMutex
+	byID   map[uint32]*Subscription
+	nextID uint32
 	// admissions counts the subscriptions admitted, the source of
 	// [Subscription.admitted].
 	admissions uint64
-	// onSessionChanged observes a change of one session's subscription
+	// sessionChanged hears of a change of one session's subscription
 	// set: a subscription added to it or closed on it.
-	onSessionChanged func(sessionID datatype.SessionID)
+	sessionChanged observe.Listeners[datatype.SessionID]
 
 	// ticker is the engine's, nil before it runs ([Manager.wake]).
 	ticker atomic.Pointer[restticker.Ticker]
@@ -179,18 +178,23 @@ func (m *Manager) eventSourceOf() EventSource {
 	return m.eventSource
 }
 
-// SetOnSessionSubscriptionsChanged registers a callback fired after a
+// OnSessionSubscriptionsChanged registers fn, called after a
 // session's set of subscriptions changed — a subscription added on it, or
 // one closed on it by any close path — with the session's id, outside the
-// manager's lock. matter.js's SessionManager raises subscriptionsChanged
-// for both (packages/protocol/src/session/SessionManager.ts:315-325 at
+// manager's lock; stop ends that. matter.js's SessionManager raises
+// subscriptionsChanged for both
+// (packages/protocol/src/session/SessionManager.ts:315-325 at
 // effbe2151), which SessionsBehavior observes
 // (packages/node/src/behavior/system/sessions/SessionsBehavior.ts:55,
-// :76-95). Pass nil to detach.
-func (m *Manager) SetOnSessionSubscriptionsChanged(fn func(sessionID datatype.SessionID)) {
-	m.mu.Lock()
-	m.onSessionChanged = fn
-	m.mu.Unlock()
+// :76-95).
+func (m *Manager) OnSessionSubscriptionsChanged(fn func(sessionID datatype.SessionID)) (stop func()) {
+	return m.sessionChanged.Add(fn)
+}
+
+// tellSessionChanged tells the listeners that sessionID's subscriptions
+// changed. Called without m.mu.
+func (m *Manager) tellSessionChanged(sessionID datatype.SessionID) {
+	m.sessionChanged.Emit(m.logger, "im.subscription.session_listener_panic", "session_subscriptions_changed", sessionID)
 }
 
 // State is what the side that sends a subscription's reports keeps with it: its
@@ -230,17 +234,12 @@ type State interface {
 // terminated says whether the close ends the subscription for good
 // ([State.Ended]).
 func (m *Manager) finishClose(victims []*Subscription, terminated bool) {
-	m.mu.RLock()
-	changed := m.onSessionChanged
-	m.mu.RUnlock()
 	for _, sub := range victims {
 		sub.close()
 		if sub.State != nil {
 			sub.State.Ended(sub, terminated)
 		}
-		if changed != nil {
-			changed(sub.sessionID)
-		}
+		m.tellSessionChanged(sub.sessionID)
 	}
 }
 
@@ -270,11 +269,10 @@ func NewManager(cfg Config, logger *slog.Logger) *Manager {
 		logger = slog.Default()
 	}
 	return &Manager{
-		cfg:       cfg,
-		logger:    logger,
-		inflight:  inflight.Of(cfg.Clock),
-		byID:      make(map[uint32]*Subscription),
-		perFabric: make(map[datatype.FabricIndex]int),
+		cfg:      cfg,
+		logger:   logger,
+		inflight: inflight.Of(cfg.Clock),
+		byID:     make(map[uint32]*Subscription),
 		// SubscriptionId is a uint32 carried on every ReportData chunk
 		// and on the SubscribeResponse. matter.js Sample uses a random
 		// uint32 (observed: 1561508961 / 5f7d1e3c hex) — Apple's
@@ -351,7 +349,7 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 
 	m.mu.Lock()
 	var evicted []*Subscription
-	if m.perFabric[req.FabricIndex] >= m.cfg.MaxSubscriptionsPerFabric {
+	if m.countLocked(req.FabricIndex) >= m.cfg.MaxSubscriptionsPerFabric {
 		if !req.EvictAtQuota {
 			m.mu.Unlock()
 			return nil, fmt.Errorf("%w: fabric=%d quota=%d", ErrFabricQuotaExceeded, req.FabricIndex, m.cfg.MaxSubscriptionsPerFabric)
@@ -441,12 +439,9 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 		priming:    req.Priming,
 	}
 	m.admitLocked(sub)
-	changed := m.onSessionChanged
 	m.mu.Unlock()
 	m.finishClose(evicted, true)
-	if changed != nil {
-		changed(req.SessionID)
-	}
+	m.tellSessionChanged(req.SessionID)
 
 	m.logger.Debug(
 		"im.subscription.added",
@@ -466,7 +461,6 @@ func (m *Manager) admitLocked(sub *Subscription) {
 	m.admissions++
 	sub.admitted = m.admissions
 	m.byID[sub.ID] = sub
-	m.perFabric[sub.FabricIndex]++
 	m.wake()
 }
 
@@ -493,7 +487,7 @@ func (m *Manager) evictOldestLocked(fabricIndex datatype.FabricIndex) []*Subscri
 	if oldest == nil {
 		return nil
 	}
-	m.removeLocked(oldest)
+	delete(m.byID, oldest.ID)
 	m.logger.Debug("im.subscription.evicted",
 		slog.Uint64("subscription_id", uint64(oldest.ID)),
 		slog.Int("fabric_index", int(fabricIndex)))
@@ -531,15 +525,16 @@ func (m *Manager) Release(id uint32) error {
 	return m.closeOne(id, false)
 }
 
-// removeLocked takes sub out of the tables: the one place an entry leaves
-// byID, so perFabric always counts the entries of each fabric. Caller holds
-// m.mu.
-func (m *Manager) removeLocked(sub *Subscription) {
-	delete(m.byID, sub.ID)
-	m.perFabric[sub.FabricIndex]--
-	if m.perFabric[sub.FabricIndex] <= 0 {
-		delete(m.perFabric, sub.FabricIndex)
+// countLocked is how many subscriptions fabric holds: the entries themselves are
+// counted, a few per fabric at most. Caller holds m.mu.
+func (m *Manager) countLocked(fabric datatype.FabricIndex) int {
+	n := 0
+	for _, sub := range m.byID {
+		if sub.FabricIndex == fabric {
+			n++
+		}
 	}
+	return n
 }
 
 // take removes the subscriptions of which match holds and returns them, for
@@ -551,7 +546,7 @@ func (m *Manager) take(match func(*Subscription) bool) []*Subscription {
 	for _, sub := range m.byID {
 		if match(sub) {
 			victims = append(victims, sub)
-			m.removeLocked(sub)
+			delete(m.byID, sub.ID)
 		}
 	}
 	return victims
@@ -564,7 +559,7 @@ func (m *Manager) closeOne(id uint32, terminated bool) error {
 		m.mu.Unlock()
 		return ErrNotFound
 	}
-	m.removeLocked(sub)
+	delete(m.byID, id)
 	m.mu.Unlock()
 	m.finishClose([]*Subscription{sub}, terminated)
 	return nil
@@ -587,8 +582,8 @@ func (m *Manager) CloseSession(sessionID datatype.SessionID) {
 // id, its request and its intervals, and reports on newerID from its next
 // report on; one still priming moves too, and reports on newerID once
 // established. Nothing is sent and nothing closes: the older session's
-// close no longer reaches the moved subscriptions. Both sessions' change
-// hook fires ([Manager.SetOnSessionSubscriptionsChanged]) when anything
+// close no longer reaches the moved subscriptions. Both sessions'
+// change is told ([Manager.OnSessionSubscriptionsChanged]) when anything
 // moved, outside the manager's lock.
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts
@@ -613,16 +608,13 @@ func (m *Manager) MoveSession(olderID, newerID datatype.SessionID) []uint32 {
 			moved = append(moved, id)
 		}
 	}
-	changed := m.onSessionChanged
 	m.mu.Unlock()
 	if len(moved) == 0 {
 		return nil
 	}
 	slices.Sort(moved)
-	if changed != nil {
-		changed(olderID)
-		changed(newerID)
-	}
+	m.tellSessionChanged(olderID)
+	m.tellSessionChanged(newerID)
 	m.logger.Debug("im.subscription.session_moved",
 		slog.Int("from_session_id", int(olderID)),
 		slog.Int("to_session_id", int(newerID)),
@@ -839,43 +831,11 @@ func (m *Manager) Active() int {
 func (m *Manager) CountByFabric() map[datatype.FabricIndex]int {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	out := make(map[datatype.FabricIndex]int, len(m.perFabric))
+	out := make(map[datatype.FabricIndex]int)
 	for _, sub := range m.byID {
-		if sub == nil {
-			continue
-		}
 		out[sub.FabricIndex]++
 	}
 	return out
-}
-
-// SubjectHasActiveSubscription reports whether the given (fabricIndex,
-// peerNodeID) pair holds at least one active subscription. A "subject"
-// in the Matter sense is the (fabric, subject/peer) identity — the same
-// concept used by the AccessControl cluster's SubjectID field.
-//
-// Mirrors connectedhomeip's predicate of the same name
-// (src/app/InteractionModelEngine.cpp:494 at 043d5633), which its ICD manager
-// asks before it sends a Check-In (src/app/icd/server/ICDManager.cpp:341,
-// :366, :391).
-func (m *Manager) SubjectHasActiveSubscription(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) bool {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	for _, sub := range m.byID {
-		if sub.FabricIndex == fabricIndex && sub.PeerNodeID == peerNodeID {
-			return true
-		}
-	}
-	return false
-}
-
-// FabricHasAtLeastOneActiveSubscription reports whether fabricIndex
-// holds any active subscription. Mirrors connectedhomeip's predicate of the
-// same name (src/app/InteractionModelEngine.cpp:549 at 043d5633).
-func (m *Manager) FabricHasAtLeastOneActiveSubscription(fabricIndex datatype.FabricIndex) bool {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	return m.perFabric[fabricIndex] > 0
 }
 
 // OnAttributeChanged notifies every subscription whose path-set
@@ -883,31 +843,7 @@ func (m *Manager) FabricHasAtLeastOneActiveSubscription(fabricIndex datatype.Fab
 // report on the next tick once MinInterval has elapsed; the events the
 // subscription owes go out in it.
 func (m *Manager) OnAttributeChanged(path im.ConcreteAttributePath) {
-	// A changesOmitted ("C") attribute is never reported on change, however
-	// the change was made — a write, a command, the server itself (matter.js
-	// ProtocolService.addCluster leaves it out of the changed set). It still
-	// appears in priming reports and reads. TC-ACE-1.6 counts the
-	// GroupKeyMap reports a subscription receives and expects none.
-	if path.HasCluster && path.HasAttribute && schema.AttributeChangesOmitted(path.Cluster, path.Attribute) {
-		return
-	}
-	m.mu.RLock()
-	matches := make([]*Subscription, 0)
-	for _, sub := range m.byID {
-		for _, p := range sub.AttributePaths {
-			if pathMatches(p, path) {
-				matches = append(matches, sub)
-				break
-			}
-		}
-	}
-	m.mu.RUnlock()
-	for _, sub := range matches {
-		sub.markDirty(path)
-	}
-	if len(matches) > 0 {
-		m.wake()
-	}
+	m.attributesChanged([]im.ConcreteAttributePath{path})
 }
 
 // OnAttributesChangedLinked is [Manager.OnAttributeChanged] for every path
@@ -918,43 +854,32 @@ func (m *Manager) OnAttributeChanged(path im.ConcreteAttributePath) {
 // attached) calls OnAttributeChanged per path; the dirty marks are the
 // same.
 func (m *Manager) OnAttributesChangedLinked(link context.Context, paths []im.ConcreteAttributePath) {
-	// A changesOmitted attribute is never reported on change
-	// ([Manager.OnAttributeChanged]).
+	m.attributesChanged(paths, link)
+}
+
+// attributesChanged marks the paths of one change dirty on every subscription
+// that covers them, links kept for the report.
+//
+// A changesOmitted ("C") attribute is never reported on change, however
+// the change was made — a write, a command, the server itself (matter.js
+// ProtocolService.addCluster leaves it out of the changed set). It still
+// appears in priming reports and reads. TC-ACE-1.6 counts the
+// GroupKeyMap reports a subscription receives and expects none.
+func (m *Manager) attributesChanged(paths []im.ConcreteAttributePath, links ...context.Context) {
 	reported := make([]im.ConcreteAttributePath, 0, len(paths))
 	for _, path := range paths {
-		if path.HasCluster && path.HasAttribute && schema.AttributeChangesOmitted(path.Cluster, path.Attribute) {
-			continue
-		}
-		reported = append(reported, path)
-	}
-	if len(reported) == 0 {
-		return
-	}
-	type match struct {
-		sub   *Subscription
-		paths []im.ConcreteAttributePath
-	}
-	m.mu.RLock()
-	var matches []match
-	for _, sub := range m.byID {
-		var covered []im.ConcreteAttributePath
-		for _, path := range reported {
-			for _, p := range sub.AttributePaths {
-				if pathMatches(p, path) {
-					covered = append(covered, path)
-					break
-				}
-			}
-		}
-		if len(covered) > 0 {
-			matches = append(matches, match{sub: sub, paths: covered})
+		if !path.HasCluster || !path.HasAttribute || !schema.AttributeChangesOmitted(path.Cluster, path.Attribute) {
+			reported = append(reported, path)
 		}
 	}
-	m.mu.RUnlock()
-	for _, mt := range matches {
-		mt.sub.markDirtyLinked(link, mt.paths)
+	marked := false
+	for _, sub := range m.snapshot() {
+		if covered := sub.covered(reported); len(covered) > 0 {
+			sub.markDirty(covered, links...)
+			marked = true
+		}
 	}
-	if len(matches) > 0 {
+	if marked {
 		m.wake()
 	}
 }
@@ -1186,7 +1111,7 @@ func (m *Manager) Snapshot() []Info {
 	subs := m.snapshot()
 	out := make([]Info, 0, len(subs))
 	for _, sub := range subs {
-		if sub == nil || sub.IsClosed() {
+		if sub.IsClosed() {
 			continue
 		}
 		out = append(out, Info{
@@ -1214,9 +1139,6 @@ func (m *Manager) CountBySession() map[datatype.SessionID]int {
 	defer m.mu.RUnlock()
 	out := make(map[datatype.SessionID]int, len(m.byID))
 	for _, sub := range m.byID {
-		if sub == nil {
-			continue
-		}
 		out[sub.sessionID]++
 	}
 	return out

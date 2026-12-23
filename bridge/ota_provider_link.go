@@ -702,7 +702,7 @@ func (e *initiatedSecureExchange) Reliable() bool {
 // effbe2151 (send sets #sentMessageToAck and does not return before its
 // acknowledgement; a send while one is set throws, :715-719, which the
 // tracker's refusal keeps for a concurrent send —
-// [outboundReliableTracker.trackKickable]; the give-up rejects the
+// [outboundReliableTracker.track]; the give-up rejects the
 // ack wait and leaves #sentMessageToAck set, :995-1000); review II, phase 7,
 // decisions 276, 283. While it waits, the responder is through with the message
 // it answers ([initiatedSecureExchange.through]), so the session's next message — the
@@ -735,7 +735,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 		}
 		// The counter is taken after the wait: the encryption below
 		// allocates it.
-		if err := tracker.waitExchangeFree(ctx, e.sessionID, e.exchangeID, roleOf(!e.responder), e.done, e.through); err != nil {
+		if err := tracker.waitExchangeFree(ctx, e.key(), e.done, e.through); err != nil {
 			if e.ended() {
 				return e.closedErr()
 			}
@@ -813,7 +813,8 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 // liveness kick reads of the exchange ([exchangeKick]).
 func (e *initiatedSecureExchange) track(tracker *outboundReliableTracker, proto message.ProtocolHeader, counter datatype.MessageCounter, datagram []byte, dest peerRoute, at time.Time) error {
 	kick := &exchangeKick{bdx: e.isBDX(), hasAck: proto.HasAck, ackCounter: proto.AckCounter, ended: e.ended}
-	if err := tracker.trackKickable(counter, e.sessionID, e.exchangeID, !e.responder, datagram, dest, at, time.Duration(e.peerMargin.Load()), kick); err != nil {
+	message := outboundMessage{exchange: e.key(), counter: counter, datagram: datagram, dest: dest, margin: time.Duration(e.peerMargin.Load()), kick: kick}
+	if err := tracker.track(message, at); err != nil {
 		// A concurrent send on the exchange took its place since the
 		// wait: this message is not sent.
 		return err

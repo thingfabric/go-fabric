@@ -11,10 +11,6 @@ package bridge
 func (w *changeWiring) commitTable() *invokeCommitTable { return &w.invokeCommits }
 func (w *changeWiring) holdTable() *writeHoldTable      { return &w.writeHolds }
 
-// setRewireQueuedHook installs the hook a wiring calls when it waits for
-// another.
-func (w *changeWiring) setRewireQueuedHook(hook func()) { w.rewireQueuedForTest = hook }
-
 // setListenerGeneration and setMeasurementUnsubscribers seed the state of
 // an installed wiring.
 func (w *changeWiring) setListenerGeneration(g uint64) {

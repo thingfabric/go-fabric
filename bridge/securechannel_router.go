@@ -641,7 +641,7 @@ const (
 // direction is left out (includeMaximumSendingTime undefined,
 // MessageChannel.ts:240), and the additional delay is zero as the
 // unsecured session's replies are tracked without a margin
-// ([outboundReliableTracker.trackUnsecured]); over TCP the 30 s base or the
+// ([outboundMessage]); over TCP the 30 s base or the
 // expected processing time, whichever is longer, plus the buffer
 // (MRP.ts:90-92).
 func (b *Bridge) caseSigma3Wait(overConn bool) time.Duration {

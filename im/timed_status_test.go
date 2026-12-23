@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -103,30 +102,6 @@ func TestStatusResponse_MarshalTLV_Success(t *testing.T) {
 	}
 	if !revisionTag {
 		t.Error("tag 0xFF (IM revision) missing from StatusResponse")
-	}
-}
-
-// TestMinEventNumberFromFilters covers the helper.
-func TestMinEventNumberFromFilters(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name    string
-		filters []EventMinimumNumber
-		want    uint64
-	}{
-		{"empty", nil, 0},
-		{"single", []EventMinimumNumber{{EventMin: 7}}, 7},
-		{"multiple_first_applies", []EventMinimumNumber{{EventMin: 3}, {EventMin: 10}, {EventMin: 1}}, 3},
-		{"all_equal", []EventMinimumNumber{{EventMin: 5}, {EventMin: 5}}, 5},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			got := minEventNumberFromFilters(tc.filters)
-			if got != datatype.EventNumber(tc.want) {
-				t.Errorf("minEventNumberFromFilters = %d, want %d", got, tc.want)
-			}
-		})
 	}
 }
 

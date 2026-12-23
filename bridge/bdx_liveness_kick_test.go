@@ -59,7 +59,7 @@ func newKickRig(t *testing.T, threshold time.Duration, protocolBDX bool) *kickRi
 	r.b.clock = r.clk
 	r.b.listener = listener
 	r.b.sessions = kickLookup{sid: datatype.SessionID(r.sessID), threshold: threshold}
-	r.b.outboundReliable = newOutboundReliableTracker(r.b.outboundBaseInterval, r.clk)
+	r.b.outboundReliable = newTestTracker(r.b.outboundBaseInterval, r.clk)
 	r.sent = []byte{0xB0, 0x0D, 0x0A}
 	kick := &exchangeKick{bdx: protocolBDX, hasAck: true, ackCounter: 10, ended: func() bool { return r.ended }}
 	now := r.clk.Now()
@@ -67,7 +67,7 @@ func newKickRig(t *testing.T, threshold time.Duration, protocolBDX bool) *kickRi
 		t.Fatal(err)
 	}
 	r.b.outboundReliable.markSent(datatype.SessionID(r.sessID), r.counter, now)
-	r.entry = r.b.outboundReliable.pending[outboundKey{datatype.SessionID(r.sessID), r.counter}]
+	r.entry = r.b.outboundReliable.findLocked(datatype.SessionID(r.sessID), r.counter)
 	return r
 }
 

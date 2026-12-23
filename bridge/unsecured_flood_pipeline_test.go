@@ -134,8 +134,8 @@ func pendingOnUnsecuredExchange(b *Bridge, exchangeID datatype.ExchangeID) int {
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
 	n := 0
-	for key, e := range tr.pending {
-		if key.sessionID == 0 && e.exchangeID == exchangeID {
+	for _, e := range tr.entriesLocked() {
+		if e.exchange.SessionID == 0 && e.exchange.ExchangeID == exchangeID {
 			n++
 		}
 	}

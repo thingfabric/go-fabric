@@ -585,32 +585,30 @@ func (b *Bridge) settleWrite(ctx context.Context, scope writeScope, rec writeRec
 	for epID, h := range held {
 		// The clusters of this endpoint advanced already, per attribute
 		// data; phase 0 holds those of the whole record.
-		advanced := make(map[uint64]map[datatype.ClusterID]struct{}, 1)
-		advancedIn := func(phase uint64) map[datatype.ClusterID]struct{} {
-			m, ok := advanced[phase]
+		advanced := make(map[uint64]*versionAdvances, 1)
+		advancedIn := func(phase uint64) *versionAdvances {
+			a, ok := advanced[phase]
 			if !ok {
-				m = make(map[datatype.ClusterID]struct{}, 1)
-				advanced[phase] = m
+				a = &versionAdvances{}
+				advanced[phase] = a
 			}
-			return m
+			return a
 		}
 		for _, p := range h.record.changed {
 			if p.Endpoint == epID {
-				advancedIn(0)[p.Cluster] = struct{}{}
+				advancedIn(0).note(p.Cluster)
 			}
 		}
 		for pc := range h.changedIn {
-			advancedIn(pc.phase)[pc.cluster] = struct{}{}
+			advancedIn(pc.phase).note(pc.cluster)
 		}
 		marks := make([]heldPath, 0, len(h.paths))
 		for _, hp := range h.paths {
 			if h.record.changedAt(hp.path) {
 				continue
 			}
-			in := advancedIn(hp.phase)
-			if _, done := in[hp.path.Cluster]; !done && !hp.markOnly {
-				hp.ep.BumpDataVersionOf(hp.path.Cluster)
-				in[hp.path.Cluster] = struct{}{}
+			if !hp.markOnly {
+				advancedIn(hp.phase).advance(hp.ep, hp.path.Cluster)
 			}
 			if !hp.advanceOnly && !slices.ContainsFunc(marks, func(m heldPath) bool { return m.path == hp.path && m.mgr == hp.mgr }) {
 				marks = append(marks, hp)
@@ -639,7 +637,7 @@ func (b *Bridge) settleWrite(ctx context.Context, scope writeScope, rec writeRec
 // advance its cluster when there is one, else against the first — a second
 // check could not see the change the first one stored (Fable's read of sub
 // round 2, F56-3). A path the write changed is read again instead.
-func settleQuiet(ctx context.Context, h *heldWrite, advancedIn func(uint64) map[datatype.ClusterID]struct{}) {
+func settleQuiet(ctx context.Context, h *heldWrite, advancedIn func(uint64) *versionAdvances) {
 	done := make(map[*quietPath]struct{}, len(h.quiet))
 	for _, hq := range h.quiet {
 		if _, ok := done[hq.qp]; ok {
@@ -647,7 +645,7 @@ func settleQuiet(ctx context.Context, h *heldWrite, advancedIn func(uint64) map[
 		}
 		done[hq.qp] = struct{}{}
 		if h.record.changedAt(hq.qp.path) {
-			hq.qp.refresh()
+			hq.qp.values.refresh(hq.qp.path)
 			continue
 		}
 		phase := hq.phase
@@ -655,7 +653,7 @@ func settleQuiet(ctx context.Context, h *heldWrite, advancedIn func(uint64) map[
 			if other.qp != hq.qp {
 				continue
 			}
-			if _, advanced := advancedIn(other.phase)[hq.qp.path.Cluster]; !advanced {
+			if !advancedIn(other.phase).has(hq.qp.path.Cluster) {
 				phase = other.phase
 				break
 			}
@@ -665,7 +663,7 @@ func settleQuiet(ctx context.Context, h *heldWrite, advancedIn func(uint64) map[
 }
 
 // rememberWritten reads every path of written the wiring remembers again
-// into its memory: an endpoint's last values ([pathMemory]) and a quiet
+// into its memory: an endpoint's last values ([valueMemory]) and a quiet
 // path's ([quietPath]). A nil wiring remembers nothing.
 func (l *listenerSet) rememberWritten(written []im.ConcreteAttributePath) {
 	if l == nil {
@@ -676,7 +674,7 @@ func (l *listenerSet) rememberWritten(written []im.ConcreteAttributePath) {
 			mem.refresh(p)
 		}
 		if qp := l.quiet[p]; qp != nil {
-			qp.refresh()
+			qp.values.refresh(p)
 		}
 	}
 }

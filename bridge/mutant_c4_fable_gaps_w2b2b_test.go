@@ -239,7 +239,7 @@ func TestPrimingReportWithAValueThatCannotBeEncodedEstablishesTheSubscriptionW2B
 			c := &udpLikeConnW2B2b{b: b, exchange: datatype.ExchangeID(exchange)}
 			hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: datatype.MessageCounter(300 + i)}
 			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: datatype.ExchangeID(exchange), Initiator: true}
-			err := b.handleSubscribeRequest(context.Background(), &connRoute{conn: c}, hdr, proto, im.SubscribeRequest{AttributeRequests: tc.paths, MaxIntervalCeiling: 60})
+			err := b.handleSubscribeRequest(context.Background(), inbound{src: &connRoute{conn: c}, hdr: hdr, proto: proto}, im.SubscribeRequest{AttributeRequests: tc.paths, MaxIntervalCeiling: 60})
 			if err != nil {
 				t.Errorf("case %d: a priming report with a value that cannot be encoded failed: %v", i, err)
 			}

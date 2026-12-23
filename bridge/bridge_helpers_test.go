@@ -452,31 +452,31 @@ func TestEndpointCount_StartedBridgeWithoutSources_IsZero(t *testing.T) {
 	})
 }
 
-// ─── replyTimedStatus ────────────────────────────────────────────────────────
+// ─── replyStatus ────────────────────────────────────────────────────────
 
-// TestReplyTimedStatus_NilSrc_DoesNotPanic verifies that replyTimedStatus
+// TestReplyStatus_NilSrc_DoesNotPanic verifies that replyStatus
 // does not panic when src is nil (send fails; error is returned).
-func TestReplyTimedStatus_NilSrc_DoesNotPanic(t *testing.T) {
+func TestReplyStatus_NilSrc_DoesNotPanic(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		hdr := &message.Header{SessionID: 0, MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 		proto := message.ProtocolHeader{ExchangeID: 1}
 		// nil src → sendReply will fail; function must not panic.
-		_ = b.replyTimedStatus(nil, hdr, proto, "test", contract.StatusSuccess)
+		_ = b.replyStatus(inbound{src: nil, hdr: hdr, proto: proto}, "test", contract.StatusSuccess)
 	})
 }
 
-// TestReplyTimedStatus_WithSrc_DoesNotPanic verifies that replyTimedStatus
+// TestReplyStatus_WithSrc_DoesNotPanic verifies that replyStatus
 // returns without panicking when src is a valid loopback address (reply goes
 // out on the wire; session=0 so no encryption needed).
-func TestReplyTimedStatus_WithSrc_DoesNotPanic(t *testing.T) {
+func TestReplyStatus_WithSrc_DoesNotPanic(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		hdr := &message.Header{SessionID: 0, MessageCounter: 2, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 		proto := message.ProtocolHeader{ExchangeID: 2}
-		_ = b.replyTimedStatus(loopbackSrc(), hdr, proto, "test", contract.StatusSuccess)
+		_ = b.replyStatus(inbound{src: loopbackSrc(), hdr: hdr, proto: proto}, "test", contract.StatusSuccess)
 	})
 }
 
