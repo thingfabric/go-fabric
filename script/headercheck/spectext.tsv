@@ -1955,7 +1955,7 @@ cluster/must_server_test.go	e71fda5bb1b2	0
 cluster/netinfra/doc.go	c63860b55ebb	0
 cluster/netinfra/helpers_test.go	3fe96a35a3fc	0
 cluster/netinfra/netinfra_test.go	7febc085cc0e	0
-cluster/netinfra/netinfra_wire_test.go	52f2046eb02b	0
+cluster/netinfra/netinfra_wire_test.go	333fde4e718c	0
 cluster/netinfra/reentry_test.go	6b7e717816ec	0
 cluster/netinfra/set_one_commit_test.go	947ec3ca2d4f	0
 cluster/netinfra/threaddir.go	3939d2e1e373	0
@@ -5318,7 +5318,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	3a2411a006fe	0
 node/window_salt_internal_test.go	52f4b92216e1	0
 node/wiring_internal_test.go	e45a7156ccc9	0
-notes/parity/by_design.md	175dd47487f9	0
+notes/parity/by_design.md	4a3ce53599b3	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
@@ -5602,7 +5602,7 @@ script/headercheck/overlap.go	9586efa124ff	0
 script/headercheck/pairs.go	0410775fea01	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	ca6518a09e9d	0
-script/headercheck/reads.tsv	7a89876f562b	0
+script/headercheck/reads.tsv	3cd1dac38a66	0
 script/headercheck/sample.go	3d20184fb0de	0
 script/headercheck/sample_test.go	3a5eef1b118f	0
 script/headercheck/snapshot.go	035567aed3c3	0

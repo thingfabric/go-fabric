@@ -168,7 +168,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 563,
+    "line": 561,
     "citation": "InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -178,7 +178,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 643,
+    "line": 641,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "effbe2151",
