@@ -469,9 +469,6 @@ func (m *Manager) OnEstablished(fn func(Resolution)) (stop func()) {
 	if fn == nil {
 		return func() {}
 	}
-	if fn == nil {
-		return func() {}
-	}
 	stop = m.established.Add(m.handler(fn))
 	m.post(m.wakeAll) // nothing to do unless this handler is the first
 	return stop
