@@ -167,6 +167,18 @@
 // says of single citations which file they mean and where they were read.
 //
 //	go run ./script/citecheck -chip ../connectedhomeip -before <old pin>,<old harness> -moves <file> [-apply]
+//
+// # What the sentence names
+//
+// -constructs <dir> replaces the check: it reads every citation of the Go
+// files, docs/, the documents of the root and the parity registers against
+// the constructs its sentence names (constructs.go) — a function, a type, a
+// test title, a quoted line — in an outline of the cited file at the commit
+// the citation is of (outline.go), and writes one list per class of finding
+// to dir. -sample <n> -seed <s> adds as many rows of each class with the
+// lines they cite, for a reader to judge. It holds no ratchet.
+//
+//	go run ./script/citecheck -chip ../connectedhomeip -constructs <dir> [-sample 60 -seed 1]
 package main
 
 import (
@@ -214,6 +226,11 @@ func main() {
 		before = flag.String("before", "", "with -moves: the commits followed before, newest first, comma-separated; a citation without a commit is looked for there")
 		apply  = flag.Bool("apply", false, "with -moves: rewrite the Go files")
 	)
+	var (
+		byName = flag.String("constructs", "", "instead of the check: judge every citation by the constructs its sentence names and write one list per class to this directory (constructs.go)")
+		sample = flag.Int("sample", 0, "with -constructs: also write this many rows of each class with the lines they cite")
+		seed   = flag.Int64("seed", 1, "with -sample: the seed the rows are drawn with")
+	)
 	flag.Parse()
 	if *driftFrom != "" {
 		to := *driftTo
@@ -246,6 +263,13 @@ func main() {
 			fmt.Fprintln(os.Stderr, "citecheck:", err)
 		}
 		os.Exit(code)
+	}
+	if *byName != "" {
+		if err := runConstructs(*root, sources{matter: dir, server: serverDir, chip: *chip, serverPin: serverPin, before: earlier}, *byName, *sample, *seed, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "citecheck:", err)
+			os.Exit(2)
+		}
+		return
 	}
 	code, err := run(*root, dir, serverDir, *chip, filepath.Join(*root, *out), *fixFile)
 	if err != nil {
