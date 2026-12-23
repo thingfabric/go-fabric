@@ -1003,7 +1003,7 @@ func (b *Bridge) handlePase(
 	// these replies reliably (MessageExchange.ts:706 at effbe2151);
 	// the Sigma3/Pake3 piggyback ack (or a standalone ack) stops the
 	// retransmit via the universal inbound Ack path (receive.go).
-	if err := b.sendHandshakeReplyReliable(src, requestHdr, proto, reply.Opcode, reply.Payload, handshakePeerTimingOf(res.peer, rxAt), 0); err != nil {
+	if err := b.sendHandshakeReplyReliable(inbound{src: src, hdr: requestHdr, proto: proto}, reply.Opcode, reply.Payload, handshakePeerTimingOf(res.peer, rxAt), 0); err != nil {
 		debugReplyError(b.logger, "send_"+stage.String(), src, err)
 		return err
 	}
@@ -1136,7 +1136,7 @@ func (b *Bridge) handleCase(
 	if stage == caseAwaitSigma3 && res.outcome == stepEstablished {
 		establisher = res.adapter
 	}
-	if err := b.sendHandshakeReplyReliable(src, requestHdr, proto, reply.Opcode, reply.Payload, handshakePeerTimingOf(res.peer, rxAt), tracked); err != nil {
+	if err := b.sendHandshakeReplyReliable(inbound{src: src, hdr: requestHdr, proto: proto}, reply.Opcode, reply.Payload, handshakePeerTimingOf(res.peer, rxAt), tracked); err != nil {
 		debugReplyError(b.logger, "send_"+stage.String(), src, err)
 		if installed != 0 {
 			// matter.js closes the session when the Sigma2_Resume cannot
@@ -1220,7 +1220,7 @@ func (b *Bridge) sendHandshakeFailureReport(
 		b.endHandshakeUnreported(key, "failure_report")
 		return nil
 	}
-	if err := b.sendHandshakeReplyReliable(src, requestHdr, proto, mrp.SCOpcodeStatusReport, body, peer, 0); err != nil {
+	if err := b.sendHandshakeReplyReliable(inbound{src: src, hdr: requestHdr, proto: proto}, mrp.SCOpcodeStatusReport, body, peer, 0); err != nil {
 		return err
 	}
 	// The report carried the acknowledgement of the request.

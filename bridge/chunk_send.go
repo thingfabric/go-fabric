@@ -26,11 +26,8 @@ type chunkLeg struct {
 	// op names the leg in the log ("read", "subscribe", "invoke", …).
 	op  string
 	src peerRoute
-	// sessionID, exchangeID and role key the StatusResponse wait: role
-	// is this node's initiator flag on the exchange.
-	sessionID  datatype.SessionID
-	exchangeID datatype.ExchangeID
-	role       bool
+	// exchange is the one the chunks go out on and the answers come on.
+	exchange mrp.ExchangeKey
 	// opcode is the chunks' message type on a session of another stack
 	// ([Bridge.sendForeignChunk]); send knows it on one of the bridge.
 	opcode uint8
@@ -82,7 +79,7 @@ type chunkSent struct {
 // armed before the send — the answer can arrive before the send returns —
 // and disarmed when the send fails. With chunkWaitHere it waits for the
 // answer: a status other than Success, a missing answer, done, abort or
-// the session's close end it with an error ([Bridge.awaitChunkStatusResponseWithin]).
+// the session's close end it with an error ([Bridge.awaitChunkAnswer]).
 // With chunkWaitCaller it returns the armed wait. On a session of another
 // stack the exchange does the arming ([Bridge.sendForeignChunk]).
 func (b *Bridge) sendChunk(leg chunkLeg, i int, body []byte, chunk im.ReportData, wait chunkWait) (chunkSent, error) {
@@ -91,12 +88,12 @@ func (b *Bridge) sendChunk(leg chunkLeg, i int, body []byte, chunk im.ReportData
 	}
 	var waitCh <-chan statusAnswer
 	if wait != chunkNoWait {
-		waitCh = b.armStatusResponseWait(mrp.ExchangeKey{SessionID: leg.sessionID, ExchangeID: leg.exchangeID, Initiator: leg.role})
+		waitCh = b.armStatusResponseWait(leg.exchange)
 	}
 	counter, err := leg.send(i, body)
 	if err != nil {
 		if waitCh != nil {
-			b.disarmStatusResponseWait(mrp.ExchangeKey{SessionID: leg.sessionID, ExchangeID: leg.exchangeID, Initiator: leg.role})
+			b.disarmStatusResponseWait(leg.exchange)
 		}
 		return chunkSent{}, err
 	}
@@ -110,7 +107,7 @@ func (b *Bridge) sendChunk(leg chunkLeg, i int, body []byte, chunk im.ReportData
 	}
 	timeout := leg.timeout
 	if timeout <= 0 {
-		timeout = b.chunkStatusResponseTimeout(leg.src, leg.sessionID)
+		timeout = b.chunkStatusResponseTimeout(leg.src, leg.exchange.SessionID)
 	}
-	return out, b.awaitChunkStatusResponseWithin(timeout, leg.done, leg.abort, waitCh, leg.op, leg.src, leg.sessionID, leg.exchangeID, leg.role, i, chunk)
+	return out, b.awaitChunkAnswer(leg, timeout, waitCh, i, !chunk.MoreChunkedMessages)
 }

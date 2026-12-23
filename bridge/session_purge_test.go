@@ -52,9 +52,7 @@ func TestSessionClosedPurgesTheSessionsState(t *testing.T) {
 	for _, sid := range []uint16{closing, other} {
 		b.outboundReliable.Track(100, datatype.SessionID(sid), exchangeID, []byte{0x01}, routeOf(peer), now)
 		b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: datatype.SessionID(sid), ExchangeID: exchangeID}, now.Add(time.Minute))
-		b.owedInboundAck(routeOf(peer),
-			&message.Header{SessionID: datatype.SessionID(sid), MessageCounter: 700},
-			message.ProtocolHeader{ProtocolID: mrp.SecureChannelProtocolID, ExchangeID: exchangeID, Initiator: true, NeedsAck: true})
+		b.owedInboundAck(inbound{src: routeOf(peer), hdr: &message.Header{SessionID: datatype.SessionID(sid), MessageCounter: 700}, proto: message.ProtocolHeader{ProtocolID: mrp.SecureChannelProtocolID, ExchangeID: exchangeID, Initiator: true, NeedsAck: true}})
 	}
 	b.SessionClosed(datatype.SessionID(closing))
 

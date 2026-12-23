@@ -44,7 +44,7 @@ func TestUndecodableAnswerToAReportIsAFailedUpdate(t *testing.T) {
 		})
 		hdr := &message.Header{SessionID: key.SessionID}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse, ExchangeID: key.ExchangeID}
-		if err := r.dev.br.absorbStatusResponse(nil, hdr, proto, undecodableStatusResponse); err != nil {
+		if err := r.dev.br.absorbStatusResponse(inbound{src: nil, hdr: hdr, proto: proto}, undecodableStatusResponse); err != nil {
 			t.Fatalf("absorbStatusResponse: %v", err)
 		}
 		settle(t, "the failed update", func() bool {
@@ -82,7 +82,9 @@ func TestUndecodableAnswerToThePrimingReportFails(t *testing.T) {
 			MaxIntervalCeiling: 60,
 		}
 		done := make(chan error, 1)
-		go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
+		go func() {
+			done <- b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req)
+		}()
 
 		chunkHdr, chunk, err := readSubscribeReply(b, peerConn, 3*time.Second)
 		if err != nil {
@@ -93,7 +95,7 @@ func TestUndecodableAnswerToThePrimingReportFails(t *testing.T) {
 		}
 		answerHdr := &message.Header{SessionID: chunkHdr.SessionID, MessageCounter: 103}
 		answer := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse, ExchangeID: chunk.ExchangeID, Initiator: !chunk.Initiator}
-		if err := b.absorbStatusResponse(peerAddr, answerHdr, answer, undecodableStatusResponse); err != nil {
+		if err := b.absorbStatusResponse(inbound{src: peerAddr, hdr: answerHdr, proto: answer}, undecodableStatusResponse); err != nil {
 			t.Fatalf("absorbStatusResponse: %v", err)
 		}
 		if err := <-done; !errors.Is(err, errChunkAnswerUndecodable) {
@@ -163,12 +165,12 @@ func TestUndecodableAnswerToAReadChunkFails(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 		defer cancel()
 		done := make(chan error, 1)
-		go func() { done <- b.dispatchReadRequest(ctx, peerAddr, hdr, proto, d, req) }()
+		go func() { done <- b.dispatchReadRequest(ctx, inbound{src: peerAddr, hdr: hdr, proto: proto}, d, req) }()
 
 		chunkHdr, chunk, _, _ := readReportChunk(t, peerConn, peerSess)
 		answerHdr := &message.Header{SessionID: chunkHdr.SessionID, MessageCounter: 5001}
 		answer := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse, ExchangeID: chunk.ExchangeID, Initiator: true}
-		if err := b.absorbStatusResponse(peerAddr, answerHdr, answer, undecodableStatusResponse); err != nil {
+		if err := b.absorbStatusResponse(inbound{src: peerAddr, hdr: answerHdr, proto: answer}, undecodableStatusResponse); err != nil {
 			t.Fatalf("absorbStatusResponse: %v", err)
 		}
 		if err := <-done; !errors.Is(err, errChunkAnswerUndecodable) {

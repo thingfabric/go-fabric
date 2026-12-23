@@ -159,7 +159,7 @@ func TestReadEventPathNamingAnotherNode(t *testing.T) {
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: 0x2203, Initiator: true}
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
-		if err := b.dispatchReadRequest(ctx, peerAddr, hdr, proto, d, req); err != nil {
+		if err := b.dispatchReadRequest(ctx, inbound{src: peerAddr, hdr: hdr, proto: proto}, d, req); err != nil {
 			t.Fatalf("dispatchReadRequest: %v", err)
 		}
 		rd := readEventReport(t, peerConn, peerSess)

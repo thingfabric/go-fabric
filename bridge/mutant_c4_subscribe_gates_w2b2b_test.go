@@ -36,7 +36,7 @@ func subscribeOnConnW2B2b(t *testing.T, b *Bridge, exchange datatype.ExchangeID,
 	c := &fakeConn{}
 	hdr := &message.Header{SessionID: 0, MessageCounter: datatype.MessageCounter(exchange), HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: exchange, Initiator: true}
-	err := b.handleSubscribeRequest(context.Background(), &connRoute{conn: c}, hdr, proto, req)
+	err := b.handleSubscribeRequest(context.Background(), inbound{src: &connRoute{conn: c}, hdr: hdr, proto: proto}, req)
 	return c, err
 }
 
@@ -187,7 +187,7 @@ func TestRejectSubscribeStatusDischargesTheOwedAckW2B2b(t *testing.T) {
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: exchange, Initiator: true}
 
 		tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange, Initiator: false}, 7, time.Now())
-		if err := b.rejectSubscribeStatus(context.Background(), &connRoute{conn: &fakeConn{}}, hdr, proto, "test", contract.StatusInvalidAction); err != nil {
+		if err := b.rejectSubscribeStatus(context.Background(), inbound{src: &connRoute{conn: &fakeConn{}}, hdr: hdr, proto: proto}, "test", contract.StatusInvalidAction); err != nil {
 			t.Fatalf("rejectSubscribeStatus: %v", err)
 		}
 		if tracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange, Initiator: false}) {
@@ -198,7 +198,7 @@ func TestRejectSubscribeStatusDischargesTheOwedAckW2B2b(t *testing.T) {
 		// acknowledgement stays owed.
 		tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange + 1, Initiator: false}, 8, time.Now())
 		proto.ExchangeID = exchange + 1
-		if err := b.rejectSubscribeStatus(context.Background(), nil, hdr, proto, "test", contract.StatusInvalidAction); err == nil {
+		if err := b.rejectSubscribeStatus(context.Background(), inbound{src: nil, hdr: hdr, proto: proto}, "test", contract.StatusInvalidAction); err == nil {
 			t.Error("a refusal with no route to the peer returned no error")
 		}
 		if !tracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange + 1, Initiator: false}) {
@@ -301,7 +301,7 @@ func TestSubscribeResponseNotSentAbandonsTheSubscriptionW2B2b(t *testing.T) {
 		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 103}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: exchange, Initiator: true}
 		req := im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}, MaxIntervalCeiling: 60}
-		if err := b.handleSubscribeRequest(context.Background(), &connRoute{conn: c}, hdr, proto, req); err == nil {
+		if err := b.handleSubscribeRequest(context.Background(), inbound{src: &connRoute{conn: c}, hdr: hdr, proto: proto}, req); err == nil {
 			t.Fatal("handleSubscribeRequest returned no error for an unsent SubscribeResponse")
 		}
 		c.mu.Lock()

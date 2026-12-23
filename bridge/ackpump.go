@@ -203,11 +203,11 @@ func exchangeOf(hdr *message.Header, proto message.ProtocolHeader) mrp.ExchangeK
 // then degrades to "no MRP". Peers retransmit until their max-retry
 // cap, which is fine for unit tests but burns bandwidth in
 // production; daemons should always wire a tracker.
-func (b *Bridge) owedInboundAck(src peerRoute, hdr *message.Header, proto message.ProtocolHeader) {
+func (b *Bridge) owedInboundAck(rx inbound) {
 	// Over a reliable connection the R flag is ignored and no
 	// acknowledgement is owed (matter.js MessageExchange.ts:492-496 at
 	// effbe2151; transport/mrp UsesMRP).
-	if !usesMRP(src) {
+	if !usesMRP(rx.src) {
 		return
 	}
 	tracker := b.acknowledgements()
@@ -224,24 +224,24 @@ func (b *Bridge) owedInboundAck(src peerRoute, hdr *message.Header, proto messag
 	// route. Mirrors matter.js ExchangeManager.ts:400 at effbe2151
 	// (session-scoped resolution, `this.#exchanges.get(session)?.get(exchangeIndex)`)
 	// and :397-399, :171 (role folded into the exchange key, `exchangeId | 0x10000`).
-	key := exchangeOf(hdr, proto)
+	key := rx.exchange()
 	b.routing.ackRouteMu.Lock()
-	if src != nil {
+	if rx.src != nil {
 		target := exchangeReplyTarget{
-			src:                 src,
-			hasPeerSourceNodeID: hdr.HasSourceNodeID,
-			peerSourceNodeID:    datatype.NodeID(hdr.SourceNodeID),
-			hasPeerDestNodeID:   hdr.DestSize == message.DestNodeID,
-			peerDestNodeID:      datatype.NodeID(hdr.DestNodeID),
-			sessionID:           hdr.SessionID,
-			owedCounter:         hdr.MessageCounter,
+			src:                 rx.src,
+			hasPeerSourceNodeID: rx.hdr.HasSourceNodeID,
+			peerSourceNodeID:    datatype.NodeID(rx.hdr.SourceNodeID),
+			hasPeerDestNodeID:   rx.hdr.DestSize == message.DestNodeID,
+			peerDestNodeID:      datatype.NodeID(rx.hdr.DestNodeID),
+			sessionID:           rx.hdr.SessionID,
+			owedCounter:         rx.hdr.MessageCounter,
 		}
 		// An obligation still pending for another counter is displaced by
 		// this one and keeps needing the route until the pump took it.
 		displaced := false
 		if prev, ok := b.replyRoute(key); ok {
 			owes := tracker.Owes(key)
-			if hdr.SessionID == 0 && prev.initiator() != target.initiator() && (prev.displaced || owes) {
+			if rx.hdr.SessionID == 0 && prev.initiator() != target.initiator() && (prev.displaced || owes) {
 				// The unsecured session's exchange ids are each
 				// initiator's own: another initiator's message on an
 				// exchange whose route still serves the first one's
@@ -252,13 +252,13 @@ func (b *Bridge) owedInboundAck(src peerRoute, hdr *message.Header, proto messag
 				// :400 at effbe2151); review II, R2-P3-lan-dev-07.
 				b.routing.ackRouteMu.Unlock()
 				b.emitStandaloneAck(mrp.AckObligation{
-					AckCounter: hdr.MessageCounter,
-					ExchangeID: proto.ExchangeID,
-					Initiator:  !proto.Initiator,
+					AckCounter: rx.hdr.MessageCounter,
+					ExchangeID: rx.proto.ExchangeID,
+					Initiator:  !rx.proto.Initiator,
 				}, target)
 				return
 			}
-			displaced = prev.displaced || (prev.owedCounter != hdr.MessageCounter && owes)
+			displaced = prev.displaced || (prev.owedCounter != rx.hdr.MessageCounter && owes)
 		}
 		target.displaced = displaced
 		b.routing.exchangeSrcs.Store(key, target)
@@ -274,7 +274,7 @@ func (b *Bridge) owedInboundAck(src peerRoute, hdr *message.Header, proto messag
 	// src/messaging/ExchangeContext.cpp:384 at 043d5633; matter.js states the
 	// role rule at packages/protocol/src/protocol/MessageExchange.ts:218-233
 	// at effbe2151), leaving the peer to retransmit until its cap fires.
-	tracker.Owe(key, hdr.MessageCounter, b.clk().Now())
+	tracker.Owe(key, rx.hdr.MessageCounter, b.clk().Now())
 	b.routing.ackRouteMu.Unlock()
 	b.wakeAckPump()
 }

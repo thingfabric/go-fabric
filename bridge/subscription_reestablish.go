@@ -365,7 +365,7 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 func (b *Bridge) sendPrimingReport(target reportSend, chunker *reportChunker) error {
 	leg := chunkLeg{
 		op: "subscribe.reestablish", src: target.src,
-		sessionID: target.sessionID, exchangeID: target.exchangeID, role: true,
+		exchange: reportExchangeKey(target.sessionID, target.exchangeID),
 		send: func(_ int, body []byte) (datatype.MessageCounter, error) {
 			chunkTarget := target
 			if counter, ok := b.takeOwedAck(reportExchangeKey(target.sessionID, target.exchangeID)); ok {

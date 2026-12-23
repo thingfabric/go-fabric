@@ -198,7 +198,7 @@ func TestReadResponseIsGeneratedChunkByChunk(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 		defer cancel()
 		done := make(chan error, 1)
-		go func() { done <- b.dispatchReadRequest(ctx, peerAddr, hdr, proto, d, req) }()
+		go func() { done <- b.dispatchReadRequest(ctx, inbound{src: peerAddr, hdr: hdr, proto: proto}, d, req) }()
 
 		assertChunksStreamed(t, b, d, peerConn, peerSess)
 		if err := <-done; err == nil {
@@ -225,7 +225,7 @@ func TestPrimingReportIsGeneratedChunkByChunk(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 		defer cancel()
 		done := make(chan error, 1)
-		go func() { done <- b.subscribeWith(ctx, d, peerAddr, hdr, proto, req) }()
+		go func() { done <- b.subscribeWith(ctx, d, inbound{src: peerAddr, hdr: hdr, proto: proto}, req) }()
 
 		assertChunksStreamed(t, b, d, peerConn, peerSess)
 		if err := <-done; err == nil {

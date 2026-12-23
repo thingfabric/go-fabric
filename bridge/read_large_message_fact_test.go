@@ -87,7 +87,7 @@ func TestReadStatesWhetherTheSessionCarriesLargeMessages(t *testing.T) {
 				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: 0x2211, Initiator: true}
 				ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 				defer cancel()
-				if err := b.dispatchReadRequest(ctx, routeOf(src), hdr, proto, d, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{largeMessageReadPath}}); err != nil {
+				if err := b.dispatchReadRequest(ctx, inbound{src: routeOf(src), hdr: hdr, proto: proto}, d, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{largeMessageReadPath}}); err != nil {
 					t.Fatalf("dispatchReadRequest: %v", err)
 				}
 				if got := srv.fact.Load(); got != tc.want {
@@ -132,7 +132,7 @@ func TestSubscriptionReportsStateWhetherTheirRouteCarriesLargeMessages(t *testin
 				// Nobody answers the priming report: the subscription is
 				// abandoned once the wait ends. What is measured is the
 				// read that built the report.
-				_ = b.handleSubscribeRequest(context.Background(), routeOf(src), hdr, proto, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{path}, MaxIntervalCeiling: 60})
+				_ = b.handleSubscribeRequest(context.Background(), inbound{src: routeOf(src), hdr: hdr, proto: proto}, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{path}, MaxIntervalCeiling: 60})
 				if got := srv.fact.Load(); got != tc.want {
 					t.Errorf("priming fact %d, want %d", got, tc.want)
 				}

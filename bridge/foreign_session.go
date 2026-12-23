@@ -292,7 +292,7 @@ func (b *Bridge) ServeRequest(ctx context.Context, sessionID datatype.SessionID,
 	// told, and a sweep collects it.
 	defer b.endForeignExchange(key)
 	for {
-		if err := b.handleIMOpcode(ctx, route, hdr, proto, payload); err != nil || !b.expectsMore(key) {
+		if err := b.handleIMOpcode(ctx, inbound{src: route, hdr: hdr, proto: proto}, payload); err != nil || !b.expectsMore(key) {
 			return err
 		}
 		var err error
@@ -437,7 +437,7 @@ func (b *Bridge) sendForeignChunk(r *foreignRoute, leg chunkLeg, i int, body []b
 		return chunkSent{}, ErrUnsolicitedSessionMissing
 	}
 	b.load.imSent.Add(1)
-	b.countIMRun(contract.MetricIMSent, leg.sessionID, false)
+	b.countIMRun(contract.MetricIMSent, leg.exchange.SessionID, false)
 	// A chunk nobody waits for is answered with its acknowledgement only.
 	if err := r.exchange.send(leg.opcode, body, ForeignSendOptions{Last: wait == chunkNoWait, Once: r.exchange.once, Abort: leg.abort}); err != nil {
 		if leg.ended() {
@@ -451,13 +451,13 @@ func (b *Bridge) sendForeignChunk(r *foreignRoute, leg chunkLeg, i int, body []b
 	}
 	opcode, payload, err := r.exchange.receive(leg.timeout, leg.abort)
 	if err != nil && leg.ended() {
-		return out, fmt.Errorf("%w: exchange %d chunk %d", errChunkWaitAborted, leg.exchangeID, i)
+		return out, fmt.Errorf("%w: exchange %d chunk %d", errChunkWaitAborted, leg.exchange.ExchangeID, i)
 	}
 	if err != nil {
 		b.logger.Debug("matter.tx."+leg.op+".chunk_unanswered",
 			slog.String("src", srcString(r)),
 			slog.Int("chunk", i),
-			slog.Int("exchange_id", int(leg.exchangeID)),
+			slog.Int("exchange_id", int(leg.exchange.ExchangeID)),
 			slog.Any("err", err))
 	}
 	if wait == chunkWaitCaller {
@@ -471,11 +471,11 @@ func (b *Bridge) sendForeignChunk(r *foreignRoute, leg chunkLeg, i int, body []b
 		return out, nil
 	}
 	if err != nil {
-		return out, fmt.Errorf("%w: exchange %d chunk %d: %w", errChunkUnanswered, leg.exchangeID, i, err)
+		return out, fmt.Errorf("%w: exchange %d chunk %d: %w", errChunkUnanswered, leg.exchange.ExchangeID, i, err)
 	}
 	switch answer := statusAnswerOf(opcode, payload); {
 	case answer.undecodable:
-		return out, fmt.Errorf("%w: exchange %d chunk %d", errChunkAnswerUndecodable, leg.exchangeID, i)
+		return out, fmt.Errorf("%w: exchange %d chunk %d", errChunkAnswerUndecodable, leg.exchange.ExchangeID, i)
 	case !answer.status.IsSuccess():
 		return out, &chunkRejectedError{status: answer.status}
 	}

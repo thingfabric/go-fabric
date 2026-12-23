@@ -62,7 +62,7 @@ func TestSubscribeClosedBeforeItsTargetLeavesNoTarget(t *testing.T) {
 		path := im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: 0x001D, HasAttribute: true, Attribute: 0}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 77, Initiator: true, NeedsAck: true}
 		req := im.SubscribeRequest{KeepSubscriptions: true, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{path}}
-		_ = b.handleSubscribeRequest(context.Background(), peerAddr, &message.Header{SessionID: datatype.SessionID(sess)}, proto, req)
+		_ = b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: &message.Header{SessionID: datatype.SessionID(sess)}, proto: proto}, req)
 
 		if n := len(mgr.Snapshot()); n != 0 {
 			t.Fatalf("%d subscriptions live; the session's close should have taken it", n)

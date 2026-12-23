@@ -65,7 +65,7 @@ func TestDuplicateAckRouteIsTheExchangesW2B2b(t *testing.T) {
 	b.routing.exchangeSrcs.Store(mrp.ExchangeKey{SessionID: 5, ExchangeID: 9, Initiator: false}, exchangeReplyTarget{src: exchangeRoute})
 	b.routes.storePeer(datatype.SessionID(5), sessionRoute)
 
-	got := b.inboundAckRoute(routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 3333}), &message.Header{SessionID: 5}, message.ProtocolHeader{ExchangeID: 9, Initiator: true}, true)
+	got := b.inboundAckRoute(inbound{src: routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 3333}), hdr: &message.Header{SessionID: 5}, proto: message.ProtocolHeader{ExchangeID: 9, Initiator: true}}, true)
 	if got != exchangeRoute {
 		t.Fatalf("duplicate acknowledged at %v, want the exchange's route %v", got, exchangeRoute)
 	}
@@ -105,7 +105,7 @@ func TestHandshakeFailureReportAckAndHoldW2B2b(t *testing.T) {
 		b.outboundReliable = newOutboundReliableTracker(nil, nil)
 		b.mu.Unlock()
 		proto.ExchangeID = 0x5202
-		if err := b.sendHandshakeReplyReliable(peerAddr, hdr, proto, mrp.SCOpcodeSigma2, []byte{0x15, 0x18}, nil, 0); err != nil {
+		if err := b.sendHandshakeReplyReliable(inbound{src: peerAddr, hdr: hdr, proto: proto}, mrp.SCOpcodeSigma2, []byte{0x15, 0x18}, nil, 0); err != nil {
 			t.Fatalf("sendHandshakeReplyReliable: %v", err)
 		}
 		c := &fakeConn{}

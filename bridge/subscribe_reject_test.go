@@ -43,7 +43,7 @@ func dispatchSubscribeTestRequest(t *testing.T, b *Bridge, nw *memnet.Network, h
 	t.Helper()
 	peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 
-	if err := b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req); err != nil {
+	if err := b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req); err != nil {
 		t.Fatalf("handleSubscribeRequest: %v", err)
 	}
 
@@ -248,7 +248,7 @@ func TestHandleSubscribeRequest_NoMatchingPaths_TerminatesNothing(t *testing.T) 
 			MaxIntervalCeiling: 60,
 		}
 		_, peerAddr := newSubscribeTestPeer(t, nw)
-		_ = b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req)
+		_ = b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req)
 		if n := mgr.Active(); n != 0 {
 			t.Fatalf("mgr.Active() = %d, want 0", n)
 		}

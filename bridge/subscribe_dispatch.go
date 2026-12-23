@@ -610,9 +610,7 @@ func subscribeRejectStatus(err error) contract.Status {
 func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchronisation loop mirrors matter.js sendDataReportMessage; splitting would obscure the atomic arm→send→wait sequence
 	ctx context.Context,
 	abort <-chan struct{},
-	src peerRoute,
-	requestHdr *message.Header,
-	proto message.ProtocolHeader,
+	rx inbound,
 	subID uint32,
 	chunker *reportChunker,
 ) error {
@@ -624,7 +622,7 @@ func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchro
 	// MoreChunkedMessages=true (Matter §10.7.3.2).
 	chunk, have, err := chunker.Next()
 	if err != nil {
-		debugReplyError(b.logger, "chunk_initial_report", src, err)
+		debugReplyError(b.logger, "chunk_initial_report", rx.src, err)
 		return err
 	}
 	// Subscribe-Initial chunk-streaming pattern (Matter §10.2.3, mirror
@@ -648,12 +646,12 @@ func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchro
 	// Subscribe instead of releasing the next chunk to a peer that is not
 	// listening.
 	// The handler handed its session's turn on before the priming began.
-	leg := b.replyChunkLeg(ctx, "subscribe", src, requestHdr, proto, im.OpcodeReportData)
+	leg := b.replyChunkLeg(ctx, "subscribe", rx, im.OpcodeReportData)
 	leg.abort, leg.beforeWait = abort, nil
 	for i := 0; have; i++ {
 		body, err := EncodeReportData(chunk)
 		if err != nil {
-			debugReplyError(b.logger, "encode_initial_report", src, err)
+			debugReplyError(b.logger, "encode_initial_report", rx.src, err)
 			return err
 		}
 		// Diagnose hook: one debug line per Subscribe-initial chunk. A byte
@@ -691,18 +689,18 @@ func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchro
 				// The peer's answer carried no status: the interaction
 				// ends with FAILURE on its own exchange (owner decision
 				// 176; [errChunkAnswerUndecodable]).
-				_ = b.rejectSubscribeStatus(ctx, src, requestHdr, proto, "priming_answer_undecodable", contract.StatusFailure)
+				_ = b.rejectSubscribeStatus(ctx, rx, "priming_answer_undecodable", contract.StatusFailure)
 			}
 			return err
 		}
 
 		b.logger.DebugContext(ctx, "matter.rx.im.subscribe.chunk",
-			slog.String("src", srcString(src)),
+			slog.String("src", srcString(rx.src)),
 			slog.Int("chunk", i),
 			slog.Int("bytes", len(body)),
 			slog.Bool("more", chunk.MoreChunkedMessages))
 		if chunk, have, err = chunker.Next(); err != nil {
-			debugReplyError(b.logger, "chunk_initial_report", src, err)
+			debugReplyError(b.logger, "chunk_initial_report", rx.src, err)
 			return err
 		}
 	}
@@ -726,9 +724,7 @@ func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchro
 // counter.
 func (b *Bridge) sendSubscribeResponse(
 	ctx context.Context,
-	src peerRoute,
-	requestHdr *message.Header,
-	proto message.ProtocolHeader,
+	rx inbound,
 	req im.SubscribeRequest,
 	subID uint32,
 	initialReport im.ReportData,
@@ -751,7 +747,7 @@ func (b *Bridge) sendSubscribeResponse(
 		MaxInterval:    maxInt,
 	})
 	if err != nil {
-		debugReplyError(b.logger, "encode_subscribe_response", src, err)
+		debugReplyError(b.logger, "encode_subscribe_response", rx.src, err)
 		return err
 	}
 	// Piggyback the LATEST inbound counter on this exchange — not just
@@ -771,14 +767,14 @@ func (b *Bridge) sendSubscribeResponse(
 	// requestHdr.MessageCounter to that value so sendReplyReliable's
 	// `AckCounter: requestHdr.MessageCounter` piggybacks the freshest
 	// observed counter (cumulative ack per Matter §4.12.2.2).
-	subRespHdr := *requestHdr
-	if counter, ok := b.takeOwedAck(exchangeOf(requestHdr, proto)); ok {
+	subRespHdr := *rx.hdr
+	if counter, ok := b.takeOwedAck(rx.exchange()); ok {
 		subRespHdr.MessageCounter = counter
 	}
 	b.load.subscriptionsSucceeded.Add(1)
 	b.recordSubscriptionsActive(ctx, b.subscriptionManagerLocked())
-	if err := b.sendReplyReliable(src, &subRespHdr, proto, im.OpcodeSubscribeResponse, respBody); err != nil {
-		debugReplyError(b.logger, "send_subscribe_response", src, err)
+	if err := b.sendReplyReliable(inbound{src: rx.src, hdr: &subRespHdr, proto: rx.proto}, im.OpcodeSubscribeResponse, respBody); err != nil {
+		debugReplyError(b.logger, "send_subscribe_response", rx.src, err)
 		return err
 	}
 	b.signalSubscriptionEstablished(subID, req.MaxIntervalCeiling, "")
@@ -838,7 +834,7 @@ func (b *Bridge) sendSubscribeResponse(
 		}
 	}
 	b.logger.Debug("matter.rx.im.subscribe",
-		slog.String("src", srcString(src)),
+		slog.String("src", srcString(rx.src)),
 		slog.Int("subscription_id", int(subID)),
 		slog.Int("paths", len(req.AttributeRequests)),
 		slog.Int("event_paths", len(req.EventRequests)),

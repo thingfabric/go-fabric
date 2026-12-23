@@ -334,7 +334,7 @@ func TestSessionCloseLeavesNoExchangeState(t *testing.T) {
 		}
 	}
 	for _, sid := range []datatype.SessionID{7, 8} {
-		b.owedInboundAck(loopbackSrc(), &message.Header{SessionID: sid, MessageCounter: 7}, message.ProtocolHeader{ExchangeID: gateExchange, Initiator: true, NeedsAck: true})
+		b.owedInboundAck(inbound{src: loopbackSrc(), hdr: &message.Header{SessionID: sid, MessageCounter: 7}, proto: message.ProtocolHeader{ExchangeID: gateExchange, Initiator: true, NeedsAck: true}})
 		b.routing.writeTransaction(mrp.ExchangeKey{SessionID: sid, ExchangeID: gateExchange}, true, time.Second)
 		b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: sid, ExchangeID: gateExchange}, at.Add(time.Hour))
 		b.armStatusResponseWait(mrp.ExchangeKey{SessionID: sid, ExchangeID: gateExchange})

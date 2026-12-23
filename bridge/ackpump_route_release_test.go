@@ -62,7 +62,7 @@ func TestPiggybackedAckReleasesTheReplyRoute(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			b, peerAddr := start(t)
 			const exchangeID datatype.ExchangeID = 21
-			b.owedInboundAck(peerAddr, buildMsgHdr(700), buildNeedsAckProto(exchangeID, 700))
+			b.owedInboundAck(inbound{src: peerAddr, hdr: buildMsgHdr(700), proto: buildNeedsAckProto(exchangeID, 700)})
 			if n := routesOfExchange(b, 0, exchangeID); n != 1 {
 				t.Fatalf("routes after the inbound message = %d, want 1", n)
 			}
@@ -81,7 +81,7 @@ func TestPiggybackedAckReleasesTheReplyRoute(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			b, peerAddr := start(t)
 			const exchangeID datatype.ExchangeID = 22
-			b.owedInboundAck(peerAddr, buildMsgHdr(701), buildNeedsAckProto(exchangeID, 701))
+			b.owedInboundAck(inbound{src: peerAddr, hdr: buildMsgHdr(701), proto: buildNeedsAckProto(exchangeID, 701)})
 			got := b.piggybackOwedAck(reportSend{subTarget: subTarget{sessionID: 0}, exchangeID: exchangeID})
 			if !got.hasAck || got.ackCounter != 701 {
 				t.Fatalf("piggyback = (%v, %d), want (true, 701)", got.hasAck, got.ackCounter)
