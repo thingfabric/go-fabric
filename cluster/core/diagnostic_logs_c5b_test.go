@@ -20,7 +20,7 @@ type dlStartHoldA2 struct {
 	startErr chan error
 }
 
-func (c *dlStartHoldA2) StartLogCollection(ctx context.Context, intent uint8) (core.LogSession, core.LogTimestamps, error) {
+func (c *dlStartHoldA2) StartLogCollection(ctx context.Context, intent diaglogsdef.IntentEnum) (core.LogSession, core.LogTimestamps, error) {
 	close(c.entered)
 	<-c.release
 	err := ctx.Err()
