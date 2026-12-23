@@ -448,7 +448,6 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 	if !didRead {
 		part.BootstrapRead = func(ctx context.Context) error { return n.bootstrapRead(ctx, req, isCurrent()) }
 	}
-	sustainForNode(sustain, part)
 	// Once d is not the node's any more, its callbacks do nothing
 	// (NetworkClient.ts:164-237 at effbe2151).
 	alive := func(ctx context.Context) {
@@ -492,7 +491,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 	}
 	n.defaultSub = d
 	n.mu.Unlock()
-	s, err := n.subscribe(ctx, sreq, isCurrent)
+	s, err := n.subscribe(interactionseam.WithNode(ctx, part), sreq, isCurrent)
 	if err != nil {
 		// Never adopted, so there is nothing to announce.
 		n.mu.Lock()
@@ -945,11 +944,6 @@ func (n *Node) Seeded() bool {
 	defer n.mu.RUnlock()
 	return n.seeded
 }
-
-// sustainForNode gives a sustained subscription the node's part in it.
-//
-//nolint:errcheck,forcetypeassert // the seam names the type; a mismatch fails at package start
-var sustainForNode = interactionseam.SustainForNode.(func(*interaction.SustainOptions, interactionseam.SustainNode))
 
 // icdSustainPart is the node's part in the ICD branches of the sustained
 // default subscription (ClientNodeInteraction.ts:174, :178).

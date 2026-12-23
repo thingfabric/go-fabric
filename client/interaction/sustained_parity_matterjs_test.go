@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -361,13 +362,14 @@ func TestSustainedSubscriptionEventNumbers(t *testing.T) {
 		t.Parallel()
 		r := ssNewRig(t)
 		states := newSSStates()
-		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
+		sub, err := r.c.Subscribe(interactionseam.WithNode(context.Background(), interactionseam.SustainNode{
+			Refresh: func(x interactionseam.Selection) interactionseam.Selection {
+				x.EventFilters = []im.EventMinimumNumber{{EventMin: 1}}
+				return x
+			},
+		}), interaction.SubscribeRequest{
 			Events: ssAllEvents, Sustain: &interaction.SustainOptions{
 				ActiveChanged: states.record,
-				RefreshRequest: func(req interaction.SubscribeRequest) interaction.SubscribeRequest {
-					req.EventFilters = []im.EventMinimumNumber{{EventMin: 1}}
-					return req
-				},
 			}, Updated: consume,
 		})
 		if err != nil {

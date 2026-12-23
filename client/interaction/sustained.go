@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
@@ -74,8 +75,10 @@ type lossRetries struct {
 // Subscription.
 type sustainedState struct {
 	// opts are the request's Sustain; the Subscription's own request is
-	// without it, as every attempt's is.
+	// without it, as every attempt's is. node is what a client node takes part
+	// with, zero for any other caller.
 	opts     SustainOptions
+	node     interactionseam.SustainNode
 	finished chan struct{}
 
 	// mu guards failureLogged, hasEvent, maxEvent, inner, active, trusted
@@ -147,10 +150,10 @@ func (st *sustainedState) deliver(ctx context.Context, r *Report, consumer func(
 	}
 	number := st.maxEvent
 	st.mu.Unlock()
-	if !raised || st.opts.MaxEventNumberChanged == nil {
+	if !raised || st.node.MaxEventNumberChanged == nil {
 		return nil
 	}
-	if err := st.opts.MaxEventNumberChanged(ctx, number); err != nil {
+	if err := st.node.MaxEventNumberChanged(ctx, number); err != nil {
 		st.logLocalFailure("telling the highest event number", err)
 	}
 	return nil
@@ -234,11 +237,11 @@ func (s *Subscription) Active() bool {
 // effbe2151 with SustainedSubscription: the subscription is returned at once
 // and its loop ([Interaction.runSustained]) establishes the underlying one,
 // with a connection that does not time out (ClientInteraction.ts:1161-1163).
-func (c *Interaction) sustain(peer exchange.PeerAddress, req SubscribeRequest) (*Subscription, error) {
+func (c *Interaction) sustain(peer exchange.PeerAddress, req SubscribeRequest, node interactionseam.SustainNode) (*Subscription, error) {
 	opts := *req.Sustain
 	req.Sustain = nil
 	outer := c.subs.newSubscription(peer, req, c.log)
-	outer.sustained = &sustainedState{opts: opts, finished: make(chan struct{}), trusted: true, log: c.log}
+	outer.sustained = &sustainedState{opts: opts, node: node, finished: make(chan struct{}), trusted: true, log: c.log}
 	err := c.register(outer, c.subs.addActive)
 	go c.runSustained(outer)
 	if err != nil {
@@ -316,7 +319,7 @@ func (c *Interaction) runSustained(outer *Subscription) {
 		outer.setActive(false)
 		close(st.finished)
 	}()
-	bootstrap := st.opts.node.BootstrapRead
+	bootstrap := st.node.BootstrapRead
 	updated := st.delivering(outer.request.Updated)
 	// needRefresh is false only for the very first attempt
 	// (SustainedSubscription.ts:127, :205-208).
@@ -456,10 +459,10 @@ func (c *Interaction) afterEstablishment(ctx context.Context, outer *Subscriptio
 // peer registered or flipped SIT⇄LIT later is honoured
 // (SustainedSubscription.ts:160-162); nil for a peer that is no ICD.
 func (s *Subscription) wakefulness() *icd.PeerWakefulness {
-	if s.sustained.opts.node.Wakefulness == nil {
+	if s.sustained.node.Wakefulness == nil {
 		return nil
 	}
-	return s.sustained.opts.node.Wakefulness()
+	return s.sustained.node.Wakefulness()
 }
 
 // innerRequest is one attempt's request (SustainedSubscription.ts:141-158):
@@ -587,7 +590,7 @@ func tearDownForRecreate(outer *Subscription) {
 // came first. Mirrors SustainedSubscription.ts:459-508.
 func (c *Interaction) awaitClosedOrModeFlip(ctx context.Context, outer *Subscription, w *icd.PeerWakefulness, closed <-chan struct{}) bool {
 	if w == nil {
-		fed := outer.sustained.opts.node.PeerFed
+		fed := outer.sustained.node.PeerFed
 		if fed == nil {
 			select {
 			case <-closed:
@@ -693,18 +696,19 @@ func (c *Interaction) tracedAttempt(ctx context.Context, peer exchange.PeerAddre
 	return c.subscribeOnce(ctx, sp, peer, req, opts, c.subs.addPeer)
 }
 
-// refreshed is the attempt's request as [SustainOptions].RefreshRequest
-// rewrites it, the interval bounds and the attempt's own callbacks kept;
-// without the hook the request as it is.
+// refreshed is the attempt's request with the paths and filters the node's
+// Refresh gives it; without one the request as it is.
 func (st *sustainedState) refreshed(req SubscribeRequest) SubscribeRequest {
-	if st.opts.RefreshRequest == nil {
+	if st.node.Refresh == nil {
 		return req
 	}
-	out := st.opts.RefreshRequest(req)
-	out.Sustain = nil
-	out.Updated, out.KeepaliveReceived, out.Closed = req.Updated, req.KeepaliveReceived, req.Closed
-	out.MinIntervalFloor, out.MaxIntervalCeiling = req.MinIntervalFloor, req.MaxIntervalCeiling
-	return out
+	x := st.node.Refresh(interactionseam.Selection{
+		Attributes: req.Attributes, Events: req.Events,
+		DataVersionFilters: req.DataVersionFilters, EventFilters: req.EventFilters, NoFabricFilter: req.NoFabricFilter,
+	})
+	req.Attributes, req.Events = x.Attributes, x.Events
+	req.DataVersionFilters, req.EventFilters, req.NoFabricFilter = x.DataVersionFilters, x.EventFilters, x.NoFabricFilter
+	return req
 }
 
 // sleep waits d on the interaction's clock; false when ctx ended first.

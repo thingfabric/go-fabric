@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -35,6 +36,13 @@ func (c *ssChanges) record(_ context.Context, n datatype.EventNumber) error {
 	defer c.mu.Unlock()
 	c.numbers = append(c.numbers, uint64(n))
 	return nil
+}
+
+// told is a context whose subscription tells c its highest event number.
+func (c *ssChanges) told() context.Context { return onMaxEventNumber(c.record) }
+
+func onMaxEventNumber(fn func(context.Context, datatype.EventNumber) error) context.Context {
+	return interactionseam.WithNode(context.Background(), interactionseam.SustainNode{MaxEventNumberChanged: fn})
 }
 
 func (c *ssChanges) get() []uint64 {
@@ -91,9 +99,9 @@ func TestSustainedSubscriptionMaxEventNumberChanged(t *testing.T) {
 		r := ssNewRig(t)
 		states := newSSStates()
 		changes := &ssChanges{}
-		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
+		sub, err := r.c.Subscribe(changes.told(), interaction.SubscribeRequest{
 			Events: ssAllEvents, EventFilters: []im.EventMinimumNumber{{EventMin: 3}},
-			Sustain: &interaction.SustainOptions{ActiveChanged: states.record, MaxEventNumberChanged: changes.record}, Updated: consume,
+			Sustain: &interaction.SustainOptions{ActiveChanged: states.record}, Updated: consume,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -123,8 +131,8 @@ func TestSustainedSubscriptionMaxEventNumberChanged(t *testing.T) {
 		r := ssNewRig(t)
 		states := newSSStates()
 		changes := &ssChanges{}
-		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
-			Events: ssAllEvents, Sustain: &interaction.SustainOptions{ActiveChanged: states.record, MaxEventNumberChanged: changes.record}, Updated: consume,
+		sub, err := r.c.Subscribe(changes.told(), interaction.SubscribeRequest{
+			Events: ssAllEvents, Sustain: &interaction.SustainOptions{ActiveChanged: states.record}, Updated: consume,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -154,8 +162,8 @@ func TestSustainedSubscriptionMaxEventNumberChanged(t *testing.T) {
 		r := ssNewRig(t)
 		states := newSSStates()
 		changes := &ssChanges{}
-		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
-			Events: ssAllEvents, Sustain: &interaction.SustainOptions{ActiveChanged: states.record, MaxEventNumberChanged: changes.record}, Updated: consume,
+		sub, err := r.c.Subscribe(changes.told(), interaction.SubscribeRequest{
+			Events: ssAllEvents, Sustain: &interaction.SustainOptions{ActiveChanged: states.record}, Updated: consume,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -190,14 +198,13 @@ func TestSustainedSubscriptionMaxEventNumberChanged(t *testing.T) {
 		states := newSSStates()
 		entered := make(chan uint64, 1)
 		release := make(chan struct{})
-		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
+		sub, err := r.c.Subscribe(onMaxEventNumber(func(_ context.Context, n datatype.EventNumber) error {
+			entered <- uint64(n)
+			<-release
+			return nil
+		}), interaction.SubscribeRequest{
 			Events: ssAllEvents, Sustain: &interaction.SustainOptions{
 				ActiveChanged: states.record,
-				MaxEventNumberChanged: func(_ context.Context, n datatype.EventNumber) error {
-					entered <- uint64(n)
-					<-release
-					return nil
-				},
 			}, Updated: consume,
 		})
 		if err != nil {
@@ -231,10 +238,9 @@ func TestSustainedSubscriptionMaxEventNumberChanged(t *testing.T) {
 		})
 		r := &ssRig{s: s, reg: reg, c: c}
 		states := newSSStates()
-		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
+		sub, err := r.c.Subscribe(onMaxEventNumber(func(context.Context, datatype.EventNumber) error { return errors.New("storing the number failed") }), interaction.SubscribeRequest{
 			Events: ssAllEvents, Sustain: &interaction.SustainOptions{
-				ActiveChanged:         states.record,
-				MaxEventNumberChanged: func(context.Context, datatype.EventNumber) error { return errors.New("storing the number failed") },
+				ActiveChanged: states.record,
 			}, Updated: consume,
 		})
 		if err != nil {

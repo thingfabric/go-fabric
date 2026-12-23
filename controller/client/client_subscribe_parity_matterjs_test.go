@@ -118,14 +118,14 @@ func primingClustersOf(t *testing.T, cp *clientPair, req client.SubscribeRequest
 // persists them, so the port loses the underlying subscriptions to the
 // controller's registry instead (interaction.Subscriptions.CloseForPeer, as
 // TestLiveClientNode does) and keeps the device's versions.
-func resubscribedClusters(t *testing.T, req interaction.SubscribeRequest) map[uint32]uint32 {
+func resubscribedClusters(t *testing.T, req client.SubscribeRequest) map[uint32]uint32 {
 	t.Helper()
-	return resubscribedClustersOf(t, req)
+	return resubscribedClustersOf(t, req, interactionseam.SustainNode{})
 }
 
-// resubscribedClustersOf is resubscribedClusters over a node subscription
-// request.
-func resubscribedClustersOf(t *testing.T, req client.SubscribeRequest) map[uint32]uint32 {
+// resubscribedClustersOf is resubscribedClusters of a subscription node takes
+// part in.
+func resubscribedClustersOf(t *testing.T, req client.SubscribeRequest, node interactionseam.SustainNode) map[uint32]uint32 {
 	t.Helper()
 	cp := newClientPair(t, clientPairOptions{})
 	req.Attributes = []im.ConcreteAttributePath{rootPath()}
@@ -151,7 +151,7 @@ func resubscribedClustersOf(t *testing.T, req client.SubscribeRequest) map[uint3
 	var s *interaction.Subscription
 	cp.run(t, func(ctx context.Context) error {
 		var err error
-		s, err = cp.node.Subscribe(ctx, req)
+		s, err = cp.node.Subscribe(interactionseam.WithNode(ctx, node), req)
 		return err
 	})
 	defer s.Close()
@@ -343,7 +343,7 @@ func TestClientSubscribeDataVersionFiltersParity(t *testing.T) {
 	// ClientSubscribeTest.ts:340-346.
 	t.Run("keeps includeKnownVersions when a sustained subscription replaces a lost one", func(t *testing.T) {
 		t.Parallel()
-		if !has(resubscribedClustersOf(t, client.SubscribeRequest{IncludeKnownVersions: true}), basicinfo.ClusterID) {
+		if !has(resubscribedClusters(t, client.SubscribeRequest{IncludeKnownVersions: true}), basicinfo.ClusterID) {
 			t.Fatal("the replacement's priming report lacks BasicInformation")
 		}
 	})
@@ -359,22 +359,22 @@ func TestClientSubscribeDataVersionFiltersParity(t *testing.T) {
 		t.Parallel()
 		var mu sync.Mutex
 		var refreshed [][]im.DataVersionFilter
-		clusters := resubscribedClusters(t, interaction.SubscribeRequest{Sustain: &interaction.SustainOptions{
-			RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
+		clusters := resubscribedClustersOf(t, client.SubscribeRequest{}, interactionseam.SustainNode{
+			Refresh: func(r interactionseam.Selection) interactionseam.Selection {
 				mu.Lock()
 				refreshed = append(refreshed, r.DataVersionFilters)
 				mu.Unlock()
 				return r
 			},
-		}})
+		})
 		mu.Lock()
 		defer mu.Unlock()
 		if len(refreshed) == 0 {
-			t.Fatal("the caller's RefreshRequest never ran")
+			t.Fatal("the caller's Refresh never ran")
 		}
 		for _, f := range refreshed {
 			if f != nil {
-				t.Fatalf("the caller's RefreshRequest saw filters %+v, want the caller's own (none)", f)
+				t.Fatalf("the caller's Refresh saw filters %+v, want the caller's own (none)", f)
 			}
 		}
 		if has(clusters, basicinfo.ClusterID) {
@@ -393,17 +393,17 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 		// matter.js's case bootstraps with a read, which only the node's own
 		// subscription does here (interactionseam.SustainNode): the request
 		// is refreshed after it, before the first subscribe.
-		sustain := &interaction.SustainOptions{RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
-			r.NoFabricFilter = false
-			return r
-		}}
-		interactionseam.SustainForNode.(func(*interaction.SustainOptions, interactionseam.SustainNode))(sustain, interactionseam.SustainNode{ //nolint:forcetypeassert // the seam names the type
+		node := interactionseam.SustainNode{
 			BootstrapRead: func(context.Context) error { return nil },
-		})
+			Refresh: func(r interactionseam.Selection) interactionseam.Selection {
+				r.NoFabricFilter = false
+				return r
+			},
+		}
 		req := interaction.SubscribeRequest{
 			Attributes:     []im.ConcreteAttributePath{clusterPath(cp.lightEP, onoffdef.ClusterID)},
 			NoFabricFilter: true,
-			Sustain:        sustain,
+			Sustain:        &interaction.SustainOptions{},
 			Updated: func(_ context.Context, r *interaction.Report) error {
 				for _, a := range r.Attributes {
 					if a.Path.Attribute == onoffdef.AttrOnOff && a.Value.El.Bool {
@@ -416,7 +416,7 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 		var s *interaction.Subscription
 		cp.run(t, func(ctx context.Context) error {
 			var err error
-			s, err = cp.node.Subscribe(ctx, req)
+			s, err = cp.node.Subscribe(interactionseam.WithNode(ctx, node), req)
 			return err
 		})
 		defer s.Close()
