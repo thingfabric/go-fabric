@@ -88,10 +88,8 @@ func TestParityMatterJS_BridgedServer_UniqueIDIsMandatory(t *testing.T) {
 // TestParityMatterJS_BridgedServer_UniqueIDRejectsEmptyConfig verifies
 // that NewBridgedDeviceBasicInformation rejects an empty UniqueID at
 // construction time. That is this module's own: matter.js creates an id when
-// none is given (packages/node/src/behaviors/bridged-device-basic-
-// information/BridgedDeviceBasicInformationServer.ts:39-43,
-// createUniqueId), which would be
-// another one after every restart of a host that states none.
+// none is given (BridgedDeviceBasicInformationServer.ts:39-43,
+// createUniqueId), which would be another one after every restart of a host that states none.
 func TestParityMatterJS_BridgedServer_UniqueIDRejectsEmptyConfig(t *testing.T) {
 	t.Parallel()
 	cfg := validBridgedConfig()
@@ -123,8 +121,7 @@ func TestParityMatterJS_BridgedServer_ReachableIsMandatory(t *testing.T) {
 // SetReachable emits the ReachableChanged event (id 0x0003) at priority
 // Info.
 //
-// Mirrors matter.js packages/node/src/behaviors/bridged-device-basic-
-// information/BridgedDeviceBasicInformationServer.ts:37 (the reaction to
+// Mirrors matter.js BridgedDeviceBasicInformationServer.ts:37 (the reaction to
 // reachable$Changed) and packages/model/src/standard/
 // elements/bridged-device-basic-information.element.ts:55 (ReachableChanged
 // event, priority Info).
