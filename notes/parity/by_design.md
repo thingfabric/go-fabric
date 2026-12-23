@@ -4545,7 +4545,7 @@ By design (ADR 0020). The controller sends through its own socket;
 the narrower ACL is what the group needs; a device before Matter 1.5 has
 no Groupcast.
 
-### BD-Matter-LevelControl-NativeSource — the native-ramp source switches off when the level arrives and couples no colour temperature
+### BD-Matter-LevelControl-NativeSource — the native-ramp source switches the device with its ramp, off when the level arrives, and couples no colour temperature
 
 matter.js's `LevelControlServer` runs the ramp itself and, for a
 `*WithOnOff` command, turns the On/Off cluster on once, at the start of
@@ -4553,9 +4553,17 @@ its transition (`#turnOnForLevel`, `LevelControlServer.ts:703-716` at
 `effbe2151`), and off at most once, when a step's commit leaves the
 level at the minimum (`#coupleOnCommit` / `#turnOffAtMinLevel`,
 `:722-757`). `levelcontrol.NewNativeSource` hands
-the ramp to the device (`NativeRamp.Ramp(level, duration, withOnOff)`):
-it switches the light on before a ramp up from off in matter.js's order,
-and switches off when the level reaches the minimum — at once for a
+the ramp to the device (`NativeRamp.Ramp(level, duration, withOnOff)`),
+and that one call also switches it. matter.js calls `OnOffServer.on()`
+before the transition (`:617-619`) and `off()` at its last commit, both in
+state only its own process sees; a host told in that order, through the
+OnOff server's Sink and then the ramp, comes on at its last or full
+brightness first. So the ramp is asked in the Sink's place
+(`internal/onoffseam`): the On logic — OnOff, GlobalSceneControl, OnTime,
+OffWaitTime, the scenes — runs once the device took the ramp, and a refusal
+changes nothing, where matter.js rolls its transaction back. The listeners
+hear OnOff before the level, as from matter.js's order. The Off logic runs
+when the level reaches the minimum, without a further call — at once for a
 ramp without duration, on the device's change notification, and at the
 latest when the ramp is due to end, reported or not (v0.5.2, v0.5.3,
 #129, #131); a later command cancels the pending switch-off. It reports
@@ -4564,8 +4572,17 @@ RemainingTime 0 and couples no colour temperature (the engine's
 Stop is gated by ExecuteIfOff and StopWithOnOff is not
 (`LevelControlServer.ts:561-580` at `effbe2151`). Report AV (#120).
 
+A scene recall is joined the same way where it is at once and switches the
+device on above the minimum: matter.js applies the clusters side by side
+(`packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:918-922`
+at `effbe2151`). Over a time OnOff follows at the end, as in matter.js
+(`packages/node/src/behaviors/on-off/OnOffServer.ts:268-290`), and the two
+stay two calls. With the engine (`Transitions`) the host gets steps, and the
+switch-on before the first one stays a call of its own.
+
 By design. A device that ramps natively reports its level when it gets
-there; the server cannot step what it does not drive.
+there; the server cannot step what it does not drive. Tests:
+`device/level_joined_test.go`.
 
 ### BD-Matter-SqliteStore-WrapOrder — after a wrap the store takes the lowest free number and starts at 2
 
@@ -4588,15 +4605,15 @@ matter.js couples On/Off and the level transition in one transaction
 against local state (`transition`, `LevelControlServer.ts:611-643`:
 `couple` → `#turnOnForLevel` → the transition; the switch-off on commit,
 `#coupleOnCommit` `:722-737`, at `effbe2151`),
-so a device sees one consistent change. A bridged device that takes
-"start at level X" and "stop" as one write each would see two writes —
-on at the old level, then the new level — and an audible or visible
-moment in between. `levelcontrol.NativeSwitcher` (optional on a
+so a device sees one consistent change. A bridged device whose OnOff is its
+own feedback — a player that starts at a volume and stops — has to say
+itself when it is on. `levelcontroldef.NativeSwitcher` (optional on a
 `NativeRamp`) receives `SwitchOn(level, d)` when a "with On/Off" command
 turns the device on and `SwitchOff(d)` when one ends at the minimum,
-instead of the source's SetOnOff + Ramp sequence; the source then leaves
+instead of the ramp; the source then leaves
 the OnOff attribute to the host's OnOff, which reflects the device. A
-device without the interface keeps matter.js's order; `NativeMover`
+device without the interface gets one ramp that switches it, and the module
+sets OnOff (BD-Matter-LevelControl-NativeSource); `NativeMover`
 still takes Move. Issue #131.
 
 By design. No matter.js behaviour changes for a device that does not

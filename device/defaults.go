@@ -55,6 +55,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/onoffseam"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -639,6 +640,49 @@ func (p onOffPort) SetOnOff(ctx context.Context, on bool) error {
 		return sw.Switch(ctx, on)
 	}
 	return err
+}
+
+// SwitchJoined implements [onoffseam.Joiner]: the On or Off logic of
+// [onOffPort.SetOnOff], with device in the place of the server's sink. A
+// handler the host registered for the command does not run either: it would
+// switch the device a second time. A server that is not the module's own has
+// no such logic; device runs first and the OnOff attribute follows, as a
+// command's change, or by the server's command where the attribute cannot be
+// set.
+func (p onOffPort) SwitchJoined(ctx context.Context, on bool, device func(ctx context.Context) error) error {
+	if srv, ok := p.srv.(switcher); ok {
+		asked := false
+		err := srv.Switch(onoffseam.With(ctx, func(ctx context.Context) error {
+			asked = true
+			if device == nil {
+				return nil
+			}
+			return device(ctx)
+		}), on)
+		if err != nil || asked || device == nil {
+			return err
+		}
+		return device(ctx) // a host's own Switch, which knows no device
+	}
+	if device != nil {
+		if err := device(ctx); err != nil {
+			return err
+		}
+	}
+	values := specbase.Values{onoffdef.AttrOnOff: on}
+	if srv, ok := p.srv.(originSetter); ok {
+		return srv.SetAttributesFrom(ctx, contract.OriginCommand, values)
+	}
+	if srv, ok := p.srv.(specserver.AttributeSetter); ok {
+		return srv.SetAttributes(ctx, values)
+	}
+	return p.SetOnOff(ctx, on)
+}
+
+// originSetter is an OnOff server that reports a set with the origin it is
+// given (a held spec server).
+type originSetter interface {
+	SetAttributesFrom(ctx context.Context, origin contract.Origin, patch specserver.Patch) error
 }
 
 // switcher is an On/Off server that runs the On or Off command's logic

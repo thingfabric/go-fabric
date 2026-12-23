@@ -107,7 +107,7 @@ flowchart TD
   L7["facade (3)"]
   L6["roles (25)"]
   L5["endpoints (6)"]
-  L4["servers (34)"]
+  L4["servers (35)"]
   L3["model-and-protocol (171)"]
   L2["security-and-storage (22)"]
   L1["transport (9)"]
@@ -133,11 +133,11 @@ flowchart TD
   L6 -->|40| L2
   L6 -->|22| L1
   L6 -->|83| L0
-  L5 -->|32| L4
+  L5 -->|33| L4
   L5 -->|155| L3
   L5 -->|1| L1
   L5 -->|17| L0
-  L4 -->|289| L3
+  L4 -->|290| L3
   L4 -->|14| L2
   L4 -->|128| L0
   L3 -->|25| L2
@@ -279,7 +279,7 @@ flowchart TD
 
 ### servers
 
-34 packages.
+35 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -317,6 +317,7 @@ flowchart TD
 | `cluster/valve` | Package valve contains the Matter ValveConfigurationAndControl cluster server (0x0081): a valve that opens and closes, with the Level (LVL) and TimeSync (TS) features where the host selects them. |
 | `internal/coreseam` | Package coreseam carries the one-way seams through which the module's tests reach what a cluster/core server does without a public knob: the SpecificationVersion a BasicInformation server reports — a test stands in for a node of an older release with it, as matter.js's IcdClientTest sets basicInformation.specificationVersion (IcdClientTest.ts:567-582 at effbe2151); a release node always reports the release the module implements. |
 | `internal/facadeseam` | Package facadeseam carries the one-way seam through which the node facade reaches into the root servers and the bridge where no public method serves it: it lets the node deliver the owed fabric events OperationalCredentials' run-time rollback lands (\[SetOwedFabricEvent\]) and tells the bridge that the node drops a removed fabric's state (\[OwnFabricState\]). |
+| `internal/onoffseam` | Package onoffseam joins a level command that also switches the device to one call of the host. |
 
 ### model-and-protocol
 
