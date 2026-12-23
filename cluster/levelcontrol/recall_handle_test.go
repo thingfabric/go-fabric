@@ -53,7 +53,7 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 		ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{ClusterId: lvldef.ClusterID, AttributeValueList: []scenesdef.AttributeValuePairStruct{
 			{AttributeId: lvldef.AttrCurrentLevel, ValueUnsigned8: new(uint8(200))},
 		}}},
-	}).(core.SceneStatusResponse)
+	}).(scenesdef.AddSceneResponse)
 	if add.Status != contract.StatusSuccess {
 		t.Fatalf("AddScene: %v", add.Status)
 	}

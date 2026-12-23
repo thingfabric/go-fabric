@@ -175,6 +175,9 @@ type CommissioningWindow struct {
 	// onStateChanged reports the AdministratorCommissioning attributes to
 	// subscribers, before the transition's callbacks.
 	onStateChanged func()
+	// administrator are the callbacks of a change of what CurrentWindow
+	// answers ([CommissioningWindow.OnWindowChange]), run before both.
+	administrator observe.Listeners[struct{}]
 	// sessionOwner closes the bridge's PASE sessions at the start of a
 	// revoke; lateSessions those of the window through names and the ones
 	// before it once the window is closed, with the fail-safe each armed.
@@ -313,6 +316,17 @@ func (w *CommissioningWindow) setStateChanged(fn func()) {
 	w.mu.Lock()
 	w.onStateChanged = fn
 	w.mu.Unlock()
+}
+
+// OnWindowChange implements [core.WindowController]: fn runs after every
+// change of what [CommissioningWindow.CurrentWindow] answers — not for the
+// node's own window, which it does not show —, inline, without the window's
+// lock and before anybody else hears of the transition.
+func (w *CommissioningWindow) OnWindowChange(fn func()) (stop func()) {
+	if fn == nil {
+		return func() {}
+	}
+	return w.administrator.Add(func(struct{}) { fn() })
 }
 
 // setLogger sets the logger a transition callback's panic is logged to.
@@ -493,10 +507,10 @@ func (w *CommissioningWindow) OpenWindow(_ context.Context, params core.OpenWind
 		adminFabric:   params.AdminFabricIndex,
 		adminVendor:   params.AdminVendorID,
 	}
-	switch {
-	case params.IsBasicWindow:
+	switch params.Kind {
+	case core.WindowKindBasic:
 		next.kind = windowAdminBasic
-	case params.JointFabric:
+	case core.WindowKindJointFabric:
 		next.kind = windowJointFabric
 	}
 	if err := w.openRefused(next.kind); err != nil {
@@ -604,12 +618,13 @@ func (w *CommissioningWindow) openLocked(next windowState, keepLockout bool) (re
 	if w.state.open() && !next.own() {
 		closed = w.closeLocked(WindowClosedReplaced)
 	}
+	before := w.state.administrator()
 	replaced := w.replaceLocked(next)
 	if !keepLockout {
 		w.openedLast = next.generation
 	}
 	w.timer = w.clock.Load().AfterFunc(next.timeout, func() { w.closeOnly(WindowClosedTimeout, next.generation) })
-	told := w.transitionLocked()
+	told := w.transitionLocked(before)
 	return func() {
 		// Deferred, so a callback that panics leaves none of the others out.
 		defer told()
@@ -674,21 +689,26 @@ func (w *CommissioningWindow) replaceLocked(next windowState) (after func()) {
 // for the caller to run without the lock: the pairing in progress ends, then
 // the transition is told. Caller holds w.mu.
 func (w *CommissioningWindow) closeLocked(reason WindowCloseReason) (rest func()) {
+	before := w.state.administrator()
 	after := w.replaceLocked(windowState{generation: w.state.generation, closeReason: reason})
-	told := w.transitionLocked()
+	told := w.transitionLocked(before)
 	return func() {
 		defer told()
 		after()
 	}
 }
 
-// transitionLocked returns what tells the state as it is now — the bridge's
+// transitionLocked returns what tells the state as it is now, before being the
+// administrator's window there was — the cluster's DataVersion, the bridge's
 // attribute reporting, then the [CommissioningWindow.OnTransition] callbacks
 // in registration order (the node facade's first) — for the caller to run once
 // it released w.mu. Caller holds w.mu.
-func (w *CommissioningWindow) transitionLocked() func() {
+func (w *CommissioningWindow) transitionLocked(before core.WindowStatusSnapshot) func() {
 	changed, state := w.onStateChanged, w.state.public()
 	return func() {
+		if state.Administrator != before {
+			w.administrator.Emit(w.log.Load(), "matter.window.observer.panic", "window_change", struct{}{})
+		}
 		if changed != nil {
 			changed()
 		}
@@ -895,10 +915,9 @@ func (w *CommissioningWindow) FabricRemoved(fabricIndex datatype.FabricIndex) {
 		w.mu.Unlock()
 		return
 	}
-	next := w.state
-	next.adminFabric = 0
-	w.state = next
-	told := w.transitionLocked()
+	before := w.state.administrator()
+	w.state.adminFabric = 0
+	told := w.transitionLocked(before)
 	w.mu.Unlock()
 	told()
 }

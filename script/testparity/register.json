@@ -9583,10 +9583,10 @@
       "path": "packages/protocol/test/icd/FabricIcdTest.ts",
       "status": "ported",
       "go": [
-        "icd:TestFabricIcdDeviceRole",
+        "cluster/core:TestFabricIcdDeviceRole",
         "icd:TestFabricIcdControllerRole"
       ],
-      "reason": "Go splits matter.js's FabricIcd by role: the device's registrations are icd.Registrations, the controller's peers icd.PeerTable — trial decryption under the current and the pending key, the replay drop, the promotion counted modulo 2^32, ConfirmKey, RefreshNeeded and the peers' wakefulness on the fake clock; the thrown handler error is a handler panic, the broken crypto a peer key the codec cannot use, which ProcessCheckIn returns (icd/fabricicd_parity_matterjs_test.go, icd/fabricicd_controller_parity_matterjs_test.go).",
+      "reason": "Go splits matter.js's FabricIcd by role: the device's registrations are the ICDManagement server's, the controller's peers icd.PeerTable — trial decryption under the current and the pending key, the replay drop, the promotion counted modulo 2^32, ConfirmKey, RefreshNeeded and the peers' wakefulness on the fake clock; the thrown handler error is a handler panic, the broken crypto a peer key the codec cannot use, which ProcessCheckIn returns (cluster/core/icd_registrations_parity_matterjs_test.go, icd/fabricicd_controller_parity_matterjs_test.go).",
       "snapshotSha": "887aa640d481599b87d43448937cc99621716dd6"
     },
     {

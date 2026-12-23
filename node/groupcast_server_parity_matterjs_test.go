@@ -682,7 +682,7 @@ func TestGroupcastAuxiliaryAccessUpdatedAdminParityMatterJS(t *testing.T) {
 		}
 		root := g.pair.Controller.Fabric().RootNodeID
 		for _, a := range admins {
-			if a.AdminNodeID == nil || *a.AdminNodeID != root {
+			if a.AdminNodeId.Null || a.AdminNodeId.Value != root {
 				t.Errorf("AuxiliaryAccessUpdated %+v, want AdminNodeID %d", a, root)
 			}
 		}
@@ -691,10 +691,10 @@ func TestGroupcastAuxiliaryAccessUpdatedAdminParityMatterJS(t *testing.T) {
 
 // auxiliaryAccessUpdated is every AuxiliaryAccessUpdated event in the
 // node's event log, oldest first.
-func auxiliaryAccessUpdated(n *node.Node) []core.AuxiliaryAccessUpdatedEvent {
-	var out []core.AuxiliaryAccessUpdatedEvent
+func auxiliaryAccessUpdated(n *node.Node) []acldef.AuxiliaryAccessUpdatedEvent {
+	var out []acldef.AuxiliaryAccessUpdatedEvent
 	for _, rec := range n.Bridge().EventLog().Query(0, 0x001F, 0x0003, 0) {
-		if ev, ok := rec.Payload.(core.AuxiliaryAccessUpdatedEvent); ok {
+		if ev, ok := rec.Payload.(acldef.AuxiliaryAccessUpdatedEvent); ok {
 			out = append(out, ev)
 		}
 	}

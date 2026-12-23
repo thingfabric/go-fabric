@@ -23,7 +23,7 @@ on separate paths since ADR 0020.
 ## Decision
 
 1. **Two tables, one codec.** The device's registrations, ICDCounter and keys
-   are the `store.ICD` area (`icd.Registrations`, `store/icd.go`); the
+   are the `store.ICD` area (`core.ICDManagement`, `store/icd.go`); the
    controller's registrations are `icd.PeerTable` in the client store under a
    pseudo-cluster. The Check-In codec (`icd/checkin`, on `secure/aesccm`) is
    shared, and is the only thing shared.

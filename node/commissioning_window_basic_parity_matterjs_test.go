@@ -60,7 +60,7 @@ func TestCommissioningWindowLifetime_AdministratorBasicWindow(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if cluster.Status != admdef.CommissioningWindowStatusBasicWindowOpen || cluster.AdminFabricIsNull {
+	if cluster.Status != admdef.CommissioningWindowStatusBasicWindowOpen || cluster.AdminFabricIndex == 0 {
 		t.Errorf("cluster window %+v, want BasicWindowOpen by the administrator's fabric", cluster)
 	}
 	// The facade names it so, not WindowEnhanced (issue 539).

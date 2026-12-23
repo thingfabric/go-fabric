@@ -102,12 +102,6 @@ type leaveGroupRequest struct {
 	HasEndpoints bool
 }
 
-// LeaveGroupResponse is Groupcast LeaveGroupResponse (core§11.27.7.3).
-type LeaveGroupResponse struct {
-	GroupID   datatype.GroupID
-	Endpoints []datatype.EndpointNumber
-}
-
 // updateGroupKeyRequest is the server's reading of Groupcast UpdateGroupKey (core§11.27.7.4).
 type updateGroupKeyRequest struct {
 	GroupID  datatype.GroupID
@@ -804,12 +798,12 @@ func (g *Groupcast) leaveGroup(ctx context.Context, fabric datatype.FabricIndex,
 		removed = r
 	}
 	if req.GroupID == 0 {
-		return LeaveGroupResponse{GroupID: 0, Endpoints: []datatype.EndpointNumber{}}, nil
+		return groupcastdef.LeaveGroupResponse{Endpoints: []datatype.EndpointNumber{}}, nil
 	}
 	if removed == nil {
 		removed = []datatype.EndpointNumber{}
 	}
-	return LeaveGroupResponse{GroupID: req.GroupID, Endpoints: removed}, nil
+	return groupcastdef.LeaveGroupResponse{GroupId: req.GroupID, Endpoints: removed}, nil
 }
 
 // leave takes endpoints out of one group. Without an endpoint list all go,

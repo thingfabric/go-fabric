@@ -18,23 +18,23 @@ import (
 func TestSceneableAttributesParityMatterJS(t *testing.T) {
 	t.Parallel()
 	want := map[datatype.ClusterID][]sceneAttr{
-		0x0006: {{id: 0x0000, tag: 1, boolean: true, max: 1}},
+		0x0006: {{id: 0x0000, boolean: true, max: 1}},
 		0x0008: {
-			{id: 0x0000, tag: 1, nullable: true, max: 254},
-			{id: 0x0004, tag: 3, max: 0xFFFF},
+			{id: 0x0000, nullable: true, max: 254},
+			{id: 0x0004, wide: true, max: 0xFFFF},
 		},
 		0x0300: {
-			{id: 0x0001, tag: 1, max: 254},
-			{id: 0x0003, tag: 3, max: 65279},
-			{id: 0x0004, tag: 3, max: 65279},
+			{id: 0x0001, max: 254},
+			{id: 0x0003, wide: true, max: 65279},
+			{id: 0x0004, wide: true, max: 65279},
 			// "colorTempPhysicalMinMireds to colorTempPhysicalMaxMireds"
 			// (color-control.element.ts:56-58): no number, so the type's.
-			{id: 0x0007, tag: 3, max: 0xFFFF},
-			{id: 0x4000, tag: 3, max: 0xFFFF},
-			{id: 0x4001, tag: 1, max: 0xFF},
-			{id: 0x4002, tag: 1, max: 1},
-			{id: 0x4003, tag: 1, max: 0xFF},
-			{id: 0x4004, tag: 3, max: 0xFFFF},
+			{id: 0x0007, wide: true, max: 0xFFFF},
+			{id: 0x4000, wide: true, max: 0xFFFF},
+			{id: 0x4001, max: 0xFF},
+			{id: 0x4002, max: 1},
+			{id: 0x4003, max: 0xFF},
+			{id: 0x4004, wide: true, max: 0xFFFF},
 		},
 	}
 	if !reflect.DeepEqual(sceneableAttributes, want) {

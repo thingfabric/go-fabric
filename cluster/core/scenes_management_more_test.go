@@ -150,11 +150,11 @@ func TestScenesCaptureAndRecallLevelAndColor(t *testing.T) {
 	color := &sceneColor{mode: 2, mired: 300}
 	s, _ := scenesWith(t, &sceneOnOff{on: true}, level, color)
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
-	if r, _ := s.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{SceneId: 1}); r.(core.SceneStatusResponse).Status != contract.StatusSuccess {
+	if r, _ := s.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{SceneId: 1}); r.(scenesdef.StoreSceneResponse).Status != contract.StatusSuccess {
 		t.Fatalf("StoreScene: %+v", r)
 	}
 	view, _ := s.MatterInvoke(ctx, 0x01, scenesdef.ViewSceneRequest{SceneId: 1})
-	if sets := view.(core.ViewSceneResponse).ExtensionFieldSets; len(sets) != 3 {
+	if sets := *view.(scenesdef.ViewSceneResponse).ExtensionFieldSetStructs; len(sets) != 3 {
 		t.Fatalf("stored %d extension sets, want OnOff, LevelControl and ColorControl", len(sets))
 	}
 	tt := uint32(1500)
@@ -233,7 +233,7 @@ func TestScenesRecallDrivesAForeignLevelControlThroughMoveToLevel(t *testing.T) 
 	}
 	s, _ := scenesWith(t, level)
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
-	if r, _ := s.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{SceneId: 1}); r.(core.SceneStatusResponse).Status != contract.StatusSuccess {
+	if r, _ := s.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{SceneId: 1}); r.(scenesdef.StoreSceneResponse).Status != contract.StatusSuccess {
 		t.Fatalf("StoreScene: %+v", r)
 	}
 	tt := uint32(1500)
@@ -278,9 +278,9 @@ func TestScenesKeepEveryValueOfAForeignServer(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := map[datatype.AttributeID]uint64{}
-		for _, set := range r.(core.ViewSceneResponse).ExtensionFieldSets {
+		for _, set := range *r.(scenesdef.ViewSceneResponse).ExtensionFieldSetStructs {
 			for _, pair := range set.AttributeValueList {
-				got[pair.AttributeID] = pair.Unsigned
+				got[pair.AttributeId] = pairNumber(pair)
 			}
 		}
 		return got
@@ -293,7 +293,7 @@ func TestScenesKeepEveryValueOfAForeignServer(t *testing.T) {
 	}
 	if r, err := s.MatterInvoke(ctx, 0x00, scenesdef.AddSceneRequest{SceneId: 2, ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{
 		ClusterId: 0x0300, AttributeValueList: []scenesdef.AttributeValuePairStruct{{AttributeId: 0x0007, ValueUnsigned16: new(uint16(65300))}},
-	}}}); err != nil || r.(core.SceneStatusResponse).Status != contract.StatusSuccess {
+	}}}); err != nil || r.(scenesdef.AddSceneResponse).Status != contract.StatusSuccess {
 		t.Fatalf("AddScene: %+v, %v", r, err)
 	}
 	if got := view(2)[0x0007]; got != 65300 {
@@ -320,35 +320,35 @@ func TestScenesRemoveAndCopy(t *testing.T) {
 		call(0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: id})
 	}
 	// Copy all of 0x0101 to 0x0202, then one scene to a new id.
-	if r := call(0x40, scenesdef.CopySceneRequest{Mode: scenesdef.CopyModeCopyAllScenes, GroupIdentifierFrom: 0x0101, GroupIdentifierTo: 0x0202}).(core.CopySceneResponse); r.Status != contract.StatusSuccess {
+	if r := call(0x40, scenesdef.CopySceneRequest{Mode: scenesdef.CopyModeCopyAllScenes, GroupIdentifierFrom: 0x0101, GroupIdentifierTo: 0x0202}).(scenesdef.CopySceneResponse); r.Status != contract.StatusSuccess {
 		t.Fatalf("CopyScene all: %+v", r)
 	}
-	if r := call(0x40, scenesdef.CopySceneRequest{GroupIdentifierFrom: 0x0101, SceneIdentifierFrom: 9, GroupIdentifierTo: 0x0202, SceneIdentifierTo: 7}).(core.CopySceneResponse); r.Status != contract.StatusNotFound {
+	if r := call(0x40, scenesdef.CopySceneRequest{GroupIdentifierFrom: 0x0101, SceneIdentifierFrom: 9, GroupIdentifierTo: 0x0202, SceneIdentifierTo: 7}).(scenesdef.CopySceneResponse); r.Status != contract.StatusNotFound {
 		t.Fatalf("CopyScene of a missing scene: %+v, want NOT_FOUND", r)
 	}
-	if r := call(0x40, scenesdef.CopySceneRequest{GroupIdentifierFrom: 0x0999}).(core.CopySceneResponse); r.Status != contract.StatusInvalidCommand {
+	if r := call(0x40, scenesdef.CopySceneRequest{GroupIdentifierFrom: 0x0999}).(scenesdef.CopySceneResponse); r.Status != contract.StatusInvalidCommand {
 		t.Fatalf("CopyScene from an unknown group: %+v, want INVALID_COMMAND", r)
 	}
-	m := call(0x06, scenesdef.GetSceneMembershipRequest{GroupId: 0x0202}).(core.GetSceneMembershipResponse)
-	if len(m.SceneList) != 3 {
-		t.Fatalf("membership of 0x0202 after the copy: %v", m.SceneList)
+	m := call(0x06, scenesdef.GetSceneMembershipRequest{GroupId: 0x0202}).(scenesdef.GetSceneMembershipResponse)
+	if len(*m.SceneList) != 3 {
+		t.Fatalf("membership of 0x0202 after the copy: %v", *m.SceneList)
 	}
-	if r := call(0x02, scenesdef.RemoveSceneRequest{GroupId: 0x0101, SceneId: 3}).(core.SceneStatusResponse); r.Status != contract.StatusSuccess {
+	if r := call(0x02, scenesdef.RemoveSceneRequest{GroupId: 0x0101, SceneId: 3}).(scenesdef.RemoveSceneResponse); r.Status != contract.StatusSuccess {
 		t.Fatalf("RemoveScene: %+v", r)
 	}
-	if r := call(0x02, scenesdef.RemoveSceneRequest{GroupId: 0x0101, SceneId: 3}).(core.SceneStatusResponse); r.Status != contract.StatusNotFound {
+	if r := call(0x02, scenesdef.RemoveSceneRequest{GroupId: 0x0101, SceneId: 3}).(scenesdef.RemoveSceneResponse); r.Status != contract.StatusNotFound {
 		t.Fatalf("RemoveScene twice: %+v, want NOT_FOUND", r)
 	}
-	if r := call(0x02, scenesdef.RemoveSceneRequest{GroupId: 0x0101, SceneId: 255}).(core.SceneStatusResponse); r.Status != contract.StatusConstraintError {
+	if r := call(0x02, scenesdef.RemoveSceneRequest{GroupId: 0x0101, SceneId: 255}).(scenesdef.RemoveSceneResponse); r.Status != contract.StatusConstraintError {
 		t.Fatalf("RemoveScene 255: %+v", r)
 	}
-	if r := call(0x03, scenesdef.RemoveAllScenesRequest{GroupId: 0x0101}).(core.RemoveAllScenesResponse); r.Status != contract.StatusSuccess {
+	if r := call(0x03, scenesdef.RemoveAllScenesRequest{GroupId: 0x0101}).(scenesdef.RemoveAllScenesResponse); r.Status != contract.StatusSuccess {
 		t.Fatalf("RemoveAllScenes: %+v", r)
 	}
-	if r := call(0x03, scenesdef.RemoveAllScenesRequest{GroupId: 0x0999}).(core.RemoveAllScenesResponse); r.Status != contract.StatusInvalidCommand {
+	if r := call(0x03, scenesdef.RemoveAllScenesRequest{GroupId: 0x0999}).(scenesdef.RemoveAllScenesResponse); r.Status != contract.StatusInvalidCommand {
 		t.Fatalf("RemoveAllScenes of an unknown group: %+v", r)
 	}
-	if m := call(0x06, scenesdef.GetSceneMembershipRequest{GroupId: 0x0999}).(core.GetSceneMembershipResponse); m.Status != contract.StatusInvalidCommand {
+	if m := call(0x06, scenesdef.GetSceneMembershipRequest{GroupId: 0x0999}).(scenesdef.GetSceneMembershipResponse); m.Status != contract.StatusInvalidCommand {
 		t.Fatalf("membership of an unknown group: %+v", m)
 	}
 
@@ -511,7 +511,7 @@ func TestScenesGroupZeroIsRefusedInAGroupSession(t *testing.T) {
 		s.Group = contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{1}}
 		return s
 	}())
-	if r, err := s.MatterInvoke(unicast, 0x04, scenesdef.StoreSceneRequest{SceneId: 1}); err != nil || r.(core.SceneStatusResponse).Status != contract.StatusSuccess {
+	if r, err := s.MatterInvoke(unicast, 0x04, scenesdef.StoreSceneRequest{SceneId: 1}); err != nil || r.(scenesdef.StoreSceneResponse).Status != contract.StatusSuccess {
 		t.Fatalf("StoreScene on group 0 over unicast: %+v, %v", r, err)
 	}
 	light.on = false
@@ -543,10 +543,10 @@ func TestScenesGroupZeroIsRefusedInAGroupSession(t *testing.T) {
 		t.Error("a refused RecallScene applied the scene")
 	}
 	r, _ := s.MatterInvoke(unicast, 0x06, scenesdef.GetSceneMembershipRequest{})
-	if m := r.(core.GetSceneMembershipResponse); len(m.SceneList) != 1 || m.SceneList[0] != 1 {
-		t.Errorf("group 0 holds scenes %v after the refused commands, want [1]", m.SceneList)
+	if m := r.(scenesdef.GetSceneMembershipResponse); len(*m.SceneList) != 1 || (*m.SceneList)[0] != 1 {
+		t.Errorf("group 0 holds scenes %v after the refused commands, want [1]", *m.SceneList)
 	}
-	if r, err := s.MatterInvoke(group, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 5}); err != nil || r.(core.SceneStatusResponse).Status != contract.StatusSuccess {
+	if r, err := s.MatterInvoke(group, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 5}); err != nil || r.(scenesdef.StoreSceneResponse).Status != contract.StatusSuccess {
 		t.Errorf("StoreScene on a known group in a group message: %+v, %v", r, err)
 	}
 }
@@ -577,4 +577,15 @@ func TestLoadScenesStateTakesItsConfig(t *testing.T) {
 	if !strings.Contains(buf.String(), "stored scene table held to the rules") {
 		t.Errorf("the duplicate the restore dropped was not logged through cfg.Logger; got %q", buf.String())
 	}
+}
+
+// pairNumber is the number an unsigned 8- or 16-bit pair carries.
+func pairNumber(p scenesdef.AttributeValuePairStruct) uint64 {
+	switch {
+	case p.ValueUnsigned8 != nil:
+		return uint64(*p.ValueUnsigned8)
+	case p.ValueUnsigned16 != nil:
+		return uint64(*p.ValueUnsigned16)
+	}
+	return 0
 }

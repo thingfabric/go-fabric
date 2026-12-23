@@ -25,7 +25,6 @@ import (
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/contract"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	"thingfabric.dev/go-fabric/datatype"
@@ -226,13 +225,13 @@ func checkGroupsFixture(t *testing.T, f groupWireFixture) {
 			t.Fatalf("decoded %+v", got)
 		}
 	case "AddGroupResponse":
-		encoded(mattercore.AddGroupResponse{Status: status, GroupID: fx.GroupID})
+		encoded(groupsdef.AddGroupResponse{Status: status, GroupId: fx.GroupID})
 	case "ViewGroupResponse":
-		encoded(mattercore.ViewGroupResponse{Status: status, GroupID: fx.GroupID, GroupName: fx.GroupName})
+		encoded(groupsdef.ViewGroupResponse{Status: status, GroupId: fx.GroupID, GroupName: fx.GroupName})
 	case "GetGroupMembershipResponse":
-		encoded(mattercore.GetGroupMembershipResponse{Capacity: fx.Capacity, GroupList: fx.GroupList})
+		encoded(groupsdef.GetGroupMembershipResponse{Capacity: spec.ValueOf(fx.Capacity), GroupList: fx.GroupList})
 	case "RemoveGroupResponse":
-		encoded(mattercore.RemoveGroupResponse{Status: status, GroupID: fx.GroupID})
+		encoded(groupsdef.RemoveGroupResponse{Status: status, GroupId: fx.GroupID})
 	default:
 		t.Fatalf("fixture %s: no parity check for command %s", f.Label, f.Command)
 	}

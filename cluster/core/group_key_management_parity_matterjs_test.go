@@ -489,7 +489,7 @@ func TestParityMatterJS_GroupTableNameOfAJoinedGroup(t *testing.T) {
 		t.Errorf("joined group after a second JoinGroup: name %s, want none", show(name))
 	}
 	resp, err := f.ep3.MatterInvoke(admin, 0x01, groupsdef.ViewGroupRequest{GroupId: 0x0103})
-	if r, ok := resp.(core.ViewGroupResponse); err != nil || !ok || r.Status != contract.StatusSuccess || r.GroupName != "" {
+	if r, ok := resp.(groupsdef.ViewGroupResponse); err != nil || !ok || r.Status != contract.StatusSuccess || r.GroupName != "" {
 		t.Errorf("ViewGroup of the joined group = %+v, %v; want Success with \"\"", resp, err)
 	}
 

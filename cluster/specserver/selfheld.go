@@ -102,6 +102,15 @@ func (e *Events) SetEndpoint(endpoint datatype.EndpointNumber) {
 	e.mu.Unlock()
 }
 
+// Endpoint is the endpoint the server is mounted on, 0 before
+// [Events.SetEndpoint]: the one [Events.Emit] is handed by a server that
+// emits for itself.
+func (e *Events) Endpoint() datatype.EndpointNumber {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.endpoint
+}
+
 // EmitEvent emits eventID with data on the endpoint the server is mounted
 // on at the priority inst's definition gives it, as [Server.EmitEvent]: an
 // event outside inst's EventList is [ErrNotEmitted], one while the server

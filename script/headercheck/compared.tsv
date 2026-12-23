@@ -439,7 +439,7 @@ groups/sender.go	matter.js	packages/protocol/src/groups/KeySets.ts	108-135	porti
 groups/sender.go	matter.js	packages/protocol/src/session/SessionManager.ts	854-886	mirrors behaviour	the order and the outcomes of the steps
 icd/peer_wakefulness.go	matter.js	packages/protocol/src/icd/IcdPeerWakefulness.ts	36-48, 56-66, 95-104, 110-117, 123-138, 141-144, 147-150, 153-156, 159-162, 168-179, 185-191, 194-200, 203-207, 213-215, 221-244, 246-252, 254-259, 261-271	portion	the statements of the lines
 icd/registrations.go	matter.js	packages/model/src/standard/elements/icd-management.element.ts	132-136	protocol layout	laid down in Core §9.16.5
-icd/registrations.go	matter.js	packages/protocol/src/icd/FabricIcd.ts	44-60, 281-286	portion	the statements of the lines
+icd/registrations.go	matter.js	packages/protocol/src/icd/FabricIcd.ts	281-286	portion	the statements of the lines
 icd/suppression.go	matter.js	packages/protocol/src/icd/IcdCheckInSuppression.ts	13-16, 24-36	portion	the statements of the lines
 icd/suppression.go	matter.js	packages/protocol/src/interaction/subjectMatches.ts	18-31	portion	the statements of the lines
 im/invoke.go	matter.js	packages/protocol/src/action/server/CommandInvokeResponse.ts	131-173, 240-296, 330-361, 363-398, 439-472, 474-547	mirrors behaviour	the order and the outcomes of the steps

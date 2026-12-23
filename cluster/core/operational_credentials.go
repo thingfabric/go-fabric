@@ -13,7 +13,6 @@ import (
 	hkdfPkg "crypto/hkdf"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/asn1"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -150,12 +149,6 @@ type OperationalCredentials struct {
 	// the host brought its own.
 	keystore  contract.OperationalKeystore
 	storeKeys *storeKeystore
-	// nocContended, when set, runs when the rollback finds nocMu held by
-	// a NOC command and is about to wait for it: a test's observation
-	// point (export_test.go), so a race test decides on the wait itself
-	// rather than on a timeout (review II, R2-P1-dr-sec-05).
-	nocContended func()
-
 	// rolledBack are the fabrics construction rolled back: the rows an
 	// AddNOC installed that no CommissioningComplete committed before the
 	// node went down ([OperationalCredentials.RolledBackFabrics]).
@@ -165,10 +158,8 @@ type OperationalCredentials struct {
 	// ([OperationalCredentials.RolledBackUpdates]).
 	rolledBackUpdates []store.FabricRecord
 
-	// changeListeners receive [OperationalCredentials.OnMatterValueChanged]
-	// notifications.
-	changeListeners    map[uint64]func(context.Context)
-	nextChangeListener uint64
+	// changed are the listeners of [OperationalCredentials.OnMatterValueChanged].
+	changed observe.ContextListeners[struct{}]
 
 	// failSafe is the control of [GeneralCommissioning]'s fail-safe —
 	// armed, for which fabric, and AddNOC's re-stamp — given at
@@ -1041,7 +1032,7 @@ func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updat
 // The node's [FailSafeContext].FailSafeExpired reaches it through the
 // control. It is idempotent and acquires its own lock.
 func (o *OperationalCredentials) onFailSafeExpiry(ctx context.Context, _ datatype.FabricIndex) {
-	o.lockNOCForRollback()
+	o.nocMu.Lock()
 	o.mu.Lock()
 	o.clearPendingState()
 	o.mu.Unlock()
@@ -1192,21 +1183,6 @@ func (o *OperationalCredentials) reportUpdateRolledBack(ctx context.Context, bef
 	o.fabricUpdated.emit(ctx, o.logger(), "fabric_updated", before.FabricIndex)
 }
 
-// lockNOCForRollback takes nocMu for the fail-safe's rollback, running
-// the nocContended hook first when a NOC command holds it.
-func (o *OperationalCredentials) lockNOCForRollback() {
-	if o.nocMu.TryLock() {
-		return
-	}
-	o.mu.RLock()
-	contended := o.nocContended
-	o.mu.RUnlock()
-	if contended != nil {
-		contended()
-	}
-	o.nocMu.Lock()
-}
-
 // OnMatterValueChanged implements [contract.ChangeNotifier]: cb fires when
 // the cluster's lists change outside a command on this cluster — a
 // fail-safe expiry or disarm (an ArmFailSafe command) rolling back an
@@ -1217,37 +1193,17 @@ func (o *OperationalCredentials) lockNOCForRollback() {
 // (TC-OPCREDS-3.8 step 24 waits for the reverted Fabrics). cb gets the
 // context of the change without its cancellation: the ArmFailSafe
 // command's or the fail-safe timer's for a rollback, the caller's for a
-// removal.
+// removal. The callbacks run in registration order, without the server's
+// locks; one that panics is logged and the next still runs.
 func (o *OperationalCredentials) OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe func()) {
 	if cb == nil {
 		return func() {}
 	}
-	o.mu.Lock()
-	if o.changeListeners == nil {
-		o.changeListeners = map[uint64]func(context.Context){}
-	}
-	o.nextChangeListener++
-	id := o.nextChangeListener
-	o.changeListeners[id] = cb
-	o.mu.Unlock()
-	return func() {
-		o.mu.Lock()
-		delete(o.changeListeners, id)
-		o.mu.Unlock()
-	}
+	return o.changed.Add(func(ctx context.Context, _ struct{}) { cb(ctx) })
 }
 
 func (o *OperationalCredentials) notifyChanged(ctx context.Context) {
-	ctx = committed(ctx)
-	o.mu.RLock()
-	fns := make([]func(context.Context), 0, len(o.changeListeners))
-	for _, fn := range o.changeListeners {
-		fns = append(fns, fn)
-	}
-	o.mu.RUnlock()
-	for _, fn := range fns {
-		fn(ctx)
-	}
+	o.changed.Emit(ctx, o.logger(), observerPanic, "fabrics_changed", struct{}{})
 }
 
 // errOpcredsFailsafeRequired is returned when AddNOC, UpdateNOC, or
@@ -2010,10 +1966,6 @@ func encodeNOCSRElements(csr, nonce []byte) []byte {
 	out, _ := enc.Bytes()
 	return out
 }
-
-// _ swallow unused-import false-positives when only specific helpers
-// from `asn1` get exercised in tests.
-var _ = asn1.NullBytes
 
 // computeCompressedFabricID derives the 8-byte compressed fabric ID
 // per Matter §4.3.2.2. salt = fabricID big-endian, IKM = rootPubKey

@@ -249,12 +249,8 @@ func (rec *pairRecorder) window(win *bridge.CommissioningWindow, st bridge.Windo
 		w.Kind, w.TimeoutS, w.Transports = "basic", uint32(st.Timeout/time.Second), []string{"ip"} //nolint:gosec // the bridge bounds a window to 48 h (MaxCommissioningTimeout)
 		w.OpenerFabric, w.OpenerVendorID, w.Discriminator = 0, 0, nil
 		if !st.Own {
-			if !st.Administrator.AdminFabricIsNull {
-				w.OpenerFabric = uint8(st.Administrator.AdminFabricIndex)
-			}
-			if !st.Administrator.AdminVendorIsNull {
-				w.OpenerVendorID = uint16(st.Administrator.AdminVendorID)
-			}
+			w.OpenerFabric = uint8(st.Administrator.AdminFabricIndex)
+			w.OpenerVendorID = uint16(st.Administrator.AdminVendorID)
 			if st.SuppliedVerifier {
 				w.Kind = "enhanced"
 				w.Discriminator = new(st.Discriminator)

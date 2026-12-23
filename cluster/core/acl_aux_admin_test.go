@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -53,9 +55,9 @@ type deferAuxEvents struct {
 }
 
 func (e *deferAuxEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
-	if ev, ok := data.(core.AuxiliaryAccessUpdatedEvent); ok {
+	if ev, ok := data.(acldef.AuxiliaryAccessUpdatedEvent); ok {
 		e.mu.Lock()
-		e.got[uint8(ev.FabricIndex)] = ev.AdminNodeID
+		e.got[uint8(ev.FabricIndex)] = nodeOrNil(ev.AdminNodeId)
 		e.mu.Unlock()
 	}
 }
@@ -116,4 +118,12 @@ func TestAuxiliaryChangeWithoutARequestKeepsTheBatchsNode(t *testing.T) {
 	if a := ev.got[1]; a == nil || *a != adminA {
 		t.Errorf("fabric 1's event names %v, want the command's node %#x", a, adminA)
 	}
+}
+
+// nodeOrNil is a nullable node id as a pointer, nil for null.
+func nodeOrNil(n spec.Nullable[datatype.NodeID]) *datatype.NodeID {
+	if n.Null {
+		return nil
+	}
+	return &n.Value
 }

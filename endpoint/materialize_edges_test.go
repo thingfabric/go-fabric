@@ -213,7 +213,7 @@ func TestScenesOfAGroupNeedTheGroupKeyMapping(t *testing.T) {
 		if err != nil {
 			t.Fatalf("AddScene for group %#x: %v", tc.group, err)
 		}
-		if got := r.(mattercore.SceneStatusResponse).Status; got != tc.want {
+		if got := r.(scenesdef.AddSceneResponse).Status; got != tc.want {
 			t.Errorf("AddScene for group %#x: status %v, want %v", tc.group, got, tc.want)
 		}
 	}

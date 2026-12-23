@@ -146,9 +146,6 @@ type Server struct {
 	// (SmokeCoAlarmServer.ts:20-41 at effbe2151): everything Normal, nothing
 	// in progress or faulted.
 	last sdef.State
-	// endpoint is the one the events of a Refresh are addressed to; 0
-	// before [Server.SetEndpoint].
-	endpoint atomic.Uint32
 
 	// admitted holds, per enum attribute, the last defined value the host
 	// reported, served in place of an undefined one (R2-C2-wire-1553);
@@ -552,10 +549,7 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) { s.events
 
 // SetEndpoint stamps the endpoint the events are addressed to; the
 // bridge calls it at reassembly.
-func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
-	s.endpoint.Store(uint32(endpoint))
-	s.events.SetEndpoint(endpoint) // EmitEvent, the typed Record<Event>
-}
+func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) { s.events.SetEndpoint(endpoint) }
 
 // EmitEvent emits eventID on the endpoint the server is mounted on
 // ([specserver.Events.EmitEvent]) — the call the typed Record<Event> makes.
@@ -605,7 +599,7 @@ func (s *Server) refreshUnder(ctx context.Context) {
 	was, now := s.last, s.state(ctx)
 	s.last = now
 	ctx = context.WithoutCancel(ctx)
-	endpoint := datatype.EndpointNumber(s.endpoint.Load()) //nolint:gosec // a stored endpoint number
+	endpoint := s.events.Endpoint()
 	for _, t := range s.transitions(was, now) {
 		if t.happened && s.inst.Emits(t.event) {
 			_ = s.events.Emit(ctx, s.inst, endpoint, t.event, t.data) // refuses an event it does not emit, nothing else

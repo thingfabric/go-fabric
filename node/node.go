@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	diaglogsdef "thingfabric.dev/go-fabric/cluster/spec/diagnosticlogs"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
@@ -2242,8 +2243,8 @@ var ringLogsOwnDetail = map[string]bool{
 }
 
 // Logs implements [mattercore.LogProvider].
-func (r ringLogs) Logs(ctx context.Context, intent uint8) ([]byte, error) {
-	if intent == mattercore.IntentCrashLogs {
+func (r ringLogs) Logs(ctx context.Context, intent diaglogsdef.IntentEnum) ([]byte, error) {
+	if intent == diaglogsdef.IntentCrashLogs {
 		return nil, nil
 	}
 	accessing := ""

@@ -27,10 +27,9 @@ func TestAdmCommMatchesTheGeneratedDefinition(t *testing.T) {
 	spectest.CheckServer(t, core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{FailSafeArmed: neverArmed}), admdef.Definition, 0)
 }
 
-// TestAdmCommTakesTheGeneratedOpenWindowRequest pins that an in-process
-// caller may hand OpenCommissioningWindow the generated request: it
-// reaches the same PAKE checks as the OpenWindowParams the bridge
-// decodes.
+// TestAdmCommTakesTheGeneratedOpenWindowRequest: OpenCommissioningWindow takes
+// its generated request, by value or pointer, to the PAKE checks; anything
+// else, the port's own OpenWindowParams included, is INVALID_COMMAND.
 func TestAdmCommTakesTheGeneratedOpenWindowRequest(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
@@ -45,7 +44,7 @@ func TestAdmCommTakesTheGeneratedOpenWindowRequest(t *testing.T) {
 			t.Errorf("%T: %v, want PAKEParameterError", fields, err)
 		}
 	}
-	for _, fields := range []any{nil, (*admdef.OpenCommissioningWindowRequest)(nil), (*core.OpenWindowParams)(nil)} {
+	for _, fields := range []any{nil, (*admdef.OpenCommissioningWindowRequest)(nil), core.OpenWindowParams{}} {
 		_, err := ac.MatterInvoke(ctx, admdef.CmdOpenCommissioningWindow, fields)
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusInvalidCommand {
 			t.Errorf("%T: %v, want INVALID_COMMAND", fields, err)

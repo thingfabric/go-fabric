@@ -6,6 +6,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -166,39 +167,101 @@ type failSafeRefusal struct {
 
 // armFailSafe starts the fail-safe for a, or extends the one it already
 // holds. A refusal or an error leaves the fail-safe as it was.
-func (g *GeneralCommissioning) armFailSafe(ctx context.Context, a failSafeArm) (*failSafeRefusal, error) {
-	signal, refused, err := func() (func(), *failSafeRefusal, error) {
-		g.mu.Lock()
-		defer g.mu.Unlock()
-		return g.armFailSafeLocked(ctx, a)
-	}()
-	if signal != nil {
-		signal()
-	}
-	return refused, err
-}
-
-// armFailSafeLocked is armFailSafe under mu, which it frees while it waits
-// for a rollback and while the role starts a new fail-safe. It answers the
-// recorder's signal of the arm, to run once mu is free.
+//
+// What an earlier fail-safe left is settled first
+// ([GeneralCommissioning.settled]). An arm for a session that exists is
+// refused when a rollback it settled ended that session, on this goroutine or
+// another (errGencommArmRolledBack). A closed server arms nothing, whether it
+// closed before or meanwhile.
 //
 // The arm is judged before the role's start, so a refused one rolls nothing
 // back, and again after it, since the lock was free. Only an arm that finds
 // the fail-safe disarmed starts one: what a commissioner did under its
 // fail-safe outlives a re-arm.
-func (g *GeneralCommissioning) armFailSafeLocked(ctx context.Context, a failSafeArm) (signal func(), refused *failSafeRefusal, err error) {
-	if err := g.settleArmLocked(ctx, a); err != nil {
-		return nil, nil, err
+func (g *GeneralCommissioning) armFailSafe(ctx context.Context, a failSafeArm) (refused *failSafeRefusal, err error) {
+	seen, err := g.watchRollbacks()
+	if err != nil {
+		return nil, err
+	}
+	defer g.unwatchRollbacks(seen)
+	signal := func() {}
+	var starting FailSafeContext
+	err = g.settled(ctx, func() error {
+		switch {
+		case g.failSafe.closed:
+			return errGencommClosed
+		case seen.endedSessionOf(a):
+			return errGencommArmRolledBack
+		}
+		if refused = g.judgeArmLocked(a); refused != nil {
+			return nil
+		}
+		if g.failSafe.window != nil {
+			signal, refused = g.armLocked(ctx, a)
+			return nil
+		}
+		// The start is in flight from this hold on, and only what ends from
+		// here counts for it.
+		starting = g.failSafeCtx
+		g.failSafe.rollbacks.begin()
+		*seen = rollbackOutcome{}
+		return nil
+	})
+	if err != nil || refused != nil {
+		return refused, err
+	}
+	if starting != nil {
+		signal, refused, err = g.armStarted(ctx, a, seen, g.runFailSafeStart(ctx, starting))
+		if err != nil || refused != nil {
+			return refused, err
+		}
+	}
+	signal()
+	return nil, nil
+}
+
+// watchRollbacks collects for an arm what the rollbacks do that end while it
+// is under way; errGencommClosed once the server is closed.
+func (g *GeneralCommissioning) watchRollbacks() (*rollbackOutcome, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.failSafe.closed {
+		return nil, errGencommClosed
+	}
+	return g.failSafe.rollbacks.watch(), nil
+}
+
+func (g *GeneralCommissioning) unwatchRollbacks(seen *rollbackOutcome) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.failSafe.rollbacks.unwatch(seen)
+}
+
+// armStarted arms for a in the hold that ends the role's start, which did
+// this. An arm for the session of a fabric that went meanwhile, or whose row
+// stayed pending, is errGencommArmFabricUnsettled: the window would be armed
+// for a row no command of it wrote.
+func (g *GeneralCommissioning) armStarted(ctx context.Context, a failSafeArm, seen *rollbackOutcome, did rollbackOutcome) (signal func(), refused *failSafeRefusal, err error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.failSafe.rollbacks.end(did)
+	switch {
+	case g.failSafe.closed: // while the lock was free
+		return nil, nil, errGencommClosed
+	case a.forSession() && a.fabric != 0 && slices.Contains(seen.fabrics, a.fabric):
+		return nil, nil, errGencommArmFabricUnsettled
 	}
 	if refused := g.judgeArmLocked(a); refused != nil {
 		return nil, refused, nil
 	}
-	if err := g.startFailSafeLocked(ctx, a); err != nil {
-		return nil, nil, err
-	}
-	if refused := g.judgeArmLocked(a); refused != nil {
-		return nil, refused, nil
-	}
+	signal, refused = g.armLocked(ctx, a)
+	return signal, refused, nil
+}
+
+// armLocked arms a window for a, or moves the deadline of the one there is,
+// and answers the recorder's signal of it, to run once mu is free. Caller
+// holds mu and has judged a.
+func (g *GeneralCommissioning) armLocked(ctx context.Context, a failSafeArm) (signal func(), refused *failSafeRefusal) {
 	now := g.clock.Now()
 	w := g.failSafe.window
 	extends := w != nil
@@ -214,7 +277,7 @@ func (g *GeneralCommissioning) armFailSafeLocked(ctx context.Context, a failSafe
 		}
 		g.failSafe.window = w
 	case a.via == failSafeByCommand && now.After(w.cumulativeDeadline):
-		return nil, &failSafeRefusal{text: fmt.Sprintf("cumulative fail-safe cap of %d s exceeded", g.failSafe.maxCumulative/time.Second)}, nil
+		return nil, &failSafeRefusal{text: fmt.Sprintf("cumulative fail-safe cap of %d s exceeded", g.failSafe.maxCumulative/time.Second)}
 	}
 	w.setDeadline(now.Add(time.Duration(a.seconds) * time.Second))
 	if a.breadcrumb != nil && g.setBreadcrumbLocked(*a.breadcrumb) {
@@ -225,7 +288,7 @@ func (g *GeneralCommissioning) armFailSafeLocked(ctx context.Context, a failSafe
 		g.sessions.TrackFailSafeAttempt(ctx, true)
 	}
 	g.watchFailSafeLocked(ctx)
-	return g.failSafeArmSignalLocked(string(a.via), extends, a.seconds), nil, nil
+	return g.failSafeArmSignalLocked(string(a.via), extends, a.seconds), nil
 }
 
 // disarmFailSafe is ArmFailSafe with the length 0: it ends the fail-safe a
