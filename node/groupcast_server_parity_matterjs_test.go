@@ -91,7 +91,7 @@ func fabricOf(t *testing.T, p *fabrictest.Pair) datatype.FabricIndex {
 // key when it creates the set, the IanaAddr policy.
 func ianaJoin(groupID datatype.GroupID, endpoints []datatype.EndpointNumber, withKey bool) groupcast.JoinGroupRequest {
 	policy := groupcast.MulticastAddrPolicyIanaAddr
-	req := groupcast.JoinGroupRequest{GroupId: groupID, Endpoints: endpoints, KeySetId: 1, McastAddrPolicy: new(groupcast.MulticastAddrPolicyEnum(policy))}
+	req := groupcast.JoinGroupRequest{GroupId: groupID, Endpoints: endpoints, KeySetId: 1, McastAddrPolicy: new(policy)}
 	if withKey {
 		req.Key = new(gcTestKey)
 	}
@@ -565,7 +565,7 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 		perGroup := groupcast.MulticastAddrPolicyPerGroup
 		g.join(t, g.fabric, groupcast.JoinGroupRequest{
 			GroupId: 0x0203, Endpoints: []datatype.EndpointNumber{1, 2}, KeySetId: 1, Key: new(gcTestKey),
-			UseAuxiliaryAcl: &[]bool{true}[0], McastAddrPolicy: new(groupcast.MulticastAddrPolicyEnum(perGroup)),
+			UseAuxiliaryAcl: &[]bool{true}[0], McastAddrPolicy: new(perGroup),
 		})
 		g.join(t, g.fabric, ianaJoin(0x0205, []datatype.EndpointNumber{1}, false))
 		g.join(t, g.fabric, ianaJoin(0x0204, []datatype.EndpointNumber{1}, false))

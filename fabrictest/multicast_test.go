@@ -55,7 +55,7 @@ func TestDeviceMulticastGroups(t *testing.T) {
 				return contract.StatusSuccess
 			})
 		_, err := n.Root().Groupcast.MatterInvoke(admin, 0x00, groupcastdef.JoinGroupRequest{
-			GroupId: 1, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 1, Key: new(make([]byte, 16)), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(policy)),
+			GroupId: 1, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 1, Key: new(make([]byte, 16)), McastAddrPolicy: new(policy),
 		})
 		return err
 	}); err != nil {
@@ -106,7 +106,7 @@ func TestDeviceGroupSend(t *testing.T) {
 				return contract.StatusSuccess
 			})
 		_, err := n.Root().Groupcast.MatterInvoke(admin, 0x00, groupcastdef.JoinGroupRequest{
-			GroupId: 1, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 1, Key: new(make([]byte, 16)), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(policy)),
+			GroupId: 1, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 1, Key: new(make([]byte, 16)), McastAddrPolicy: new(policy),
 		})
 		return err
 	}); err != nil {
