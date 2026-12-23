@@ -117,8 +117,11 @@ func (th *goTH) runPrompted(s promptScript) error {
 		// the cause then.
 		return fmt.Errorf("%w\nthe script's output: %s\n%s", err, log, verdictLines(run.output))
 	}
-	if !pass || exit != nil {
-		return fmt.Errorf("the script did not pass (%v): %+v\nfull output: %s\n%s", exit, counts, log, verdictLines(run.output))
+	if exit != nil {
+		return fmt.Errorf("the script did not pass: %w: %+v\nfull output: %s\n%s", exit, counts, log, verdictLines(run.output))
+	}
+	if !pass {
+		return fmt.Errorf("the script did not pass: %+v\nfull output: %s\n%s", counts, log, verdictLines(run.output))
 	}
 	if len(run.answered) == 0 {
 		return fmt.Errorf("the script passed without a prompt, so nothing was put to the DUT; full output: %s", log)

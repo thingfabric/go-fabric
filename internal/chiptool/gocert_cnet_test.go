@@ -65,6 +65,7 @@ func caseCNET421() goCertCase {
 	return goCertCase{
 		tc: "TC-CNET-4.21", line: 9, pics: []string{"CNET.C.F01"}, declare: cnetThreadDeclare,
 		companion: func(t *testing.T) []string {
+			t.Helper()
 			agent := otbrtest.New(otbrtest.Options{})
 			t.Cleanup(agent.Close)
 			return []string{"--otbr", "http://" + net.JoinHostPort(agent.Host(), strconv.Itoa(agent.Port()))}

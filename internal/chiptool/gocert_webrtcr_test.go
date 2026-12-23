@@ -106,7 +106,7 @@ func (r *record[T]) add(v T) {
 }
 
 // from are the entries from index at on, and a channel closed by the next.
-func (r *record[T]) from(at int) ([]T, <-chan struct{}) {
+func (r *record[T]) from(at int) (entries []T, next <-chan struct{}) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.more == nil {
@@ -350,8 +350,8 @@ func (r *rtcRun) refused(signal wrdef.Signal, open func(context.Context) (*camer
 			return promptAnswer{}, err
 		}
 		all, _ := r.signals.from(0)
-		for _, sig := range all {
-			if sig.Kind == signalKinds[signal] && sig.Session.Id == ref.Session.Id {
+		for i := range all {
+			if sig := &all[i]; sig.Kind == signalKinds[signal] && sig.Session.Id == ref.Session.Id {
 				return promptAnswer{}, fmt.Errorf("the DUT also accepted the %s for session %d, which it had refused", signal, ref.Session.Id)
 			}
 		}
@@ -614,8 +614,9 @@ var reSDPMid = regexp.MustCompile(`(?m)^a=mid:(\S+)`)
 
 // sdpMids are the media sections of a description, in its order.
 func sdpMids(sdp string) []string {
-	var out []string
-	for _, m := range reSDPMid.FindAllStringSubmatch(sdp, -1) {
+	found := reSDPMid.FindAllStringSubmatch(sdp, -1)
+	out := make([]string, 0, len(found))
+	for _, m := range found {
 		out = append(out, m[1])
 	}
 	return out
