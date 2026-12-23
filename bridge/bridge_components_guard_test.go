@@ -40,7 +40,7 @@ const bridgeFieldCountRatchet = 76
 
 // bridgeFileLinesRatchet is the line count of the largest non-test file
 // of this package, measured; held as bridgeFieldCountRatchet is.
-const bridgeFileLinesRatchet = 1535
+const bridgeFileLinesRatchet = 1500
 
 // TestBridgeComponentStateIsPrivate is the standing guard of ADR 0005's
 // ownership rule: the fields of a component type are touched only in the

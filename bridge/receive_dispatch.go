@@ -506,21 +506,6 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, rx inbound, dispatche
 	return b.applyWrite(ctx, rx, dispatcher, req, txKey)
 }
 
-// writeContinues reports whether key's exchange has a chunked write in
-// progress — a previous chunk announced more and the interaction has not
-// lapsed ([writeTxTTL]) — so the chunk that arrives on it continues that
-// write.
-func (b *Bridge) writeContinues(key mrp.ExchangeKey) bool {
-	w, ok := b.routing.writeTxs.Load(key)
-	return ok && w.idle(clock.MonotonicOf(b.clk())) <= writeTxTTL
-}
-
-// chunkWriteTransaction is [exchangeRouting.writeTransaction] at the
-// bridge clock's monotonic reading.
-func (b *Bridge) chunkWriteTransaction(key mrp.ExchangeKey, more bool) *im.WriteTransaction {
-	return b.routing.writeTransaction(key, more, clock.MonotonicOf(b.clk()))
-}
-
 // applyWrite runs a WriteRequest that passed the interaction's checks —
 // a first message, or a chunk that continues one — and answers it.
 func (b *Bridge) applyWrite(ctx context.Context, rx inbound, dispatcher im.Dispatcher, req im.WriteRequest, txKey mrp.ExchangeKey) error {
@@ -562,6 +547,12 @@ func (b *Bridge) applyWrite(ctx context.Context, rx inbound, dispatcher im.Dispa
 		b.signalRefused(pairsignal.OpWrite, rx.hdr.SessionID, contract.StatusBusy, pairsignal.OriginMessage, func() []uint16 { return writeEndpoints(req) }, 0)
 		return b.replyStatusUnlessSuppressed(ctx, req.SuppressResponse, rx, "write_chunked_open", contract.StatusBusy)
 	}
+	ended := false
+	defer func() {
+		if !ended { // a panic on the way: the write ends with its chunk
+			b.endWriteInteraction(txKey)
+		}
+	}()
 	writeCtx = im.WithWriteTransaction(writeCtx, tx)
 	// The device side's command report: the origin of each status and
 	// the value before each written scalar ([Bridge.signalWrite]).
@@ -586,6 +577,7 @@ func (b *Bridge) applyWrite(ctx context.Context, rx inbound, dispatcher im.Dispa
 	// reported, and the controller gets the StatusResponse — matter.js's
 	// handleWriteRequest leaves with the error, the messenger answers it
 	// (InteractionMessenger.ts:439-474 at effbe2151).
+	ended = true
 	if !resp.Status.IsSuccess() {
 		b.endWriteInteraction(txKey)
 		b.reportWrittenAttributes(ctx, outcome.Results)
@@ -863,16 +855,6 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, rx inbound, dispatch
 		slog.String("req_paths", strings.Join(reqPaths, ",")),
 		slog.String("resp", strings.Join(respStatuses, ",")))
 	return nil
-}
-
-// endWriteInteraction ends the Write interaction of key: its transaction
-// leaves the exchange's table and gives back every hold, as matter.js's
-// handleWriteRequest releases its held paths whichever way it leaves
-// (packages/node/src/node/server/InteractionServer.ts:465-474 at effbe2151,
-// the disposal of `_held`). A transaction no longer in the table is a
-// fresh one, whose release is a no-op.
-func (b *Bridge) endWriteInteraction(key mrp.ExchangeKey) {
-	b.chunkWriteTransaction(key, false).Release()
 }
 
 // dispatchTimedRequest handles a decoded TimedRequest.
@@ -1455,23 +1437,6 @@ func (b *Bridge) rootHoldsFabric(fabric datatype.FabricIndex) bool {
 		return false
 	}
 	return false
-}
-
-// endWriteChunk is [exchangeRouting.endWriteChunk] for a chunk of the
-// session key names, then ends the session's chunked writes when the
-// session is gone: a chunk that announces more and stored its transaction
-// after the session's close dropped the table's entries
-// ([exchangeRouting.dropSessionWriteTxs]) would otherwise keep its hold
-// until a later write's sweep (N-req3-1). Without a session registry
-// nothing is known to be gone.
-func (b *Bridge) endWriteChunk(key mrp.ExchangeKey, tx *im.WriteTransaction, more bool) {
-	b.routing.endWriteChunk(key, tx, more)
-	if !more {
-		return
-	}
-	if !b.sessionLive(key.SessionID) {
-		b.routing.dropSessionWriteTxs(key.SessionID)
-	}
 }
 
 // lookupSession is the live session of the id, nil for none (or the
