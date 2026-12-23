@@ -66,7 +66,12 @@ func TestExtensionLoadFailureWarnsOnce(t *testing.T) {
 		t.Errorf("%d warnings for a failing settings store, want 1", h.count)
 	}
 	a.mu.Lock()
-	n := len(a.extLoadErr)
+	n := 0
+	for _, f := range a.fabrics {
+		if f.extLoadErr != nil {
+			n++
+		}
+	}
 	a.mu.Unlock()
 	if n != 254 {
 		t.Errorf("%d load-error records, want 254", n)

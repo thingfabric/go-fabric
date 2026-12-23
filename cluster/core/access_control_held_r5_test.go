@@ -59,29 +59,29 @@ func TestAccessControlHeldMarkFromReadAndWrite(t *testing.T) {
 	t.Run("written", func(t *testing.T) {
 		t.Parallel()
 		a, st, heard := setup(t)
-		if _, err := a.MatterWrite(wctx, accessControlAttrACL, rows); err != nil {
+		if _, err := a.MatterWrite(wctx, acldef.AttrAcl, rows); err != nil {
 			t.Fatal(err)
 		}
 		st.removeFabric(uint8(f))
-		dropReports(t, a, heard, []datatype.AttributeID{accessControlAttrACL})
+		dropReports(t, a, heard, []datatype.AttributeID{acldef.AttrAcl})
 	})
 
 	t.Run("emptied, then written again", func(t *testing.T) {
 		t.Parallel()
 		a, st, heard := setup(t)
-		if _, err := a.MatterWrite(wctx, accessControlAttrACL, rows); err != nil {
+		if _, err := a.MatterWrite(wctx, acldef.AttrAcl, rows); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := a.MatterWrite(wctx, accessControlAttrACL, []acldef.AccessControlEntryStruct{}); err != nil {
+		if _, err := a.MatterWrite(wctx, acldef.AttrAcl, []acldef.AccessControlEntryStruct{}); err != nil {
 			t.Fatal(err)
 		}
 		// The empty list cleared the mark: nothing shrinks at a drop.
 		dropReports(t, a, heard, nil)
-		if _, err := a.MatterWrite(wctx, accessControlAttrACL, rows); err != nil {
+		if _, err := a.MatterWrite(wctx, acldef.AttrAcl, rows); err != nil {
 			t.Fatal(err)
 		}
 		st.removeFabric(uint8(f))
-		dropReports(t, a, heard, []datatype.AttributeID{accessControlAttrACL})
+		dropReports(t, a, heard, []datatype.AttributeID{acldef.AttrAcl})
 	})
 
 	t.Run("read only", func(t *testing.T) {
@@ -92,11 +92,11 @@ func TestAccessControlHeldMarkFromReadAndWrite(t *testing.T) {
 			t.Fatal(err)
 		}
 		heard := threadChangeListener(t, a)
-		if _, ok := a.MatterRead(wctx, accessControlAttrACL); !ok {
+		if _, ok := a.MatterRead(wctx, acldef.AttrAcl); !ok {
 			t.Fatal("the Acl read failed")
 		}
 		inner.removeFabric(uint8(f))
-		dropReports(t, a, heard, []datatype.AttributeID{accessControlAttrACL})
+		dropReports(t, a, heard, []datatype.AttributeID{acldef.AttrAcl})
 	})
 
 	t.Run("read only, unread", func(t *testing.T) {

@@ -569,11 +569,10 @@ func (p *atomicPresets) staged() error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	next := deepcopy.Each(p.u.presets)
-	issued := map[string]bool{}
-	if err := s.presetRules().validatePresetWrite(next, s.presets, false, issued); err != nil {
+	if err := s.presetRules().validatePresetWrite(next, s.presets, false); err != nil {
 		return err
 	}
-	return normalizePresetCommit(next, s.presets, false, issued, s.activePresetHandle)
+	return normalizePresetCommit(next, s.presets, false, s.activePresetHandle)
 }
 
 // changed refuses, with MSCH, a list that drops a preset a schedule of the

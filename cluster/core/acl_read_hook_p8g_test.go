@@ -26,16 +26,15 @@ type aclReadingEmitterP8G struct {
 }
 
 func (e *aclReadingEmitterP8G) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, _ any, _ contract.EventPriority) {
-	if _, ok := e.a.MatterRead(e.ctx, accessControlAttrACL); ok {
+	if _, ok := e.a.MatterRead(e.ctx, acldef.AttrAcl); ok {
 		e.reads.Add(1)
 	}
 }
 
 // TestAccessControlEventHookReadsAclDuringAWriteP8G (decision 681, gate
-// a-B1 of R5-conc-5004): an Acl write emits AccessControlEntryChanged
-// while it holds writeMu; a hook that reads Acl from inside that emit
-// returns, and the write with it. Before, the read took writeMu on the
-// goroutine that held it and the write never returned. Not parallel:
+// a-B1 of R5-conc-5004): a hook that reads Acl from inside the emit of an
+// Acl write's AccessControlEntryChanged returns, and the write with it. Not
+// parallel:
 // WaitParkedOnMutexA1 reads every goroutine's stack.
 func TestAccessControlEventHookReadsAclDuringAWriteP8G(t *testing.T) {
 	ctx := context.Background()
@@ -58,10 +57,10 @@ func TestAccessControlEventHookReadsAclDuringAWriteP8G(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, werr = a.MatterWrite(wctx, accessControlAttrACL, rows)
+		_, werr = a.MatterWrite(wctx, acldef.AttrAcl, rows)
 	}()
 	if WaitParkedOnMutexA1(t, done, "listACLMarking") {
-		t.Fatal("the hook's Acl read waits for writeMu, which the emitting write holds: the write never returns")
+		t.Fatal("the hook's Acl read waits for the lock of the emitting write: the write never returns")
 	}
 	<-done
 	if werr != nil {

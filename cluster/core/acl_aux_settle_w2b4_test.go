@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 
@@ -30,7 +32,7 @@ func TestAccessControlFilteredReadSettlesOnceW2B4(t *testing.T) {
 	for _, attr := range []uint32{
 		uint32(spec.AttrClusterRevision),
 		uint32(spec.AttrFeatureMap),
-		uint32(accessControlAttrSubjectsPerAccessControl),
+		uint32(acldef.AttrSubjectsPerAccessControlEntry),
 	} {
 		src.reads.Store(0)
 		if _, ok := a.MatterRead(rctx, datatype.AttributeID(attr)); !ok {
@@ -56,7 +58,7 @@ func TestAccessControlFailingSourceWarnsOncePerDebtW2B4(t *testing.T) {
 	src.failing.Store(true)
 	a.syncAuxiliary(ctx, true, nil, nil) // a change whose synchronisation fails
 	for range 5 {
-		for _, attr := range []uint32{uint32(accessControlAttrACL), uint32(spec.AttrClusterRevision), uint32(accessControlAttrAuxiliaryACL)} {
+		for _, attr := range []uint32{uint32(acldef.AttrAcl), uint32(spec.AttrClusterRevision), uint32(acldef.AttrAuxiliaryAcl)} {
 			a.MatterRead(rctx, datatype.AttributeID(attr))
 		}
 	}

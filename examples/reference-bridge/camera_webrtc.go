@@ -21,6 +21,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -148,14 +149,14 @@ func (c *demoCamera) acquireStreams(ctx context.Context, id uint16, videos, audi
 	}
 	var got camSessionStreams
 	for _, a := range deref(audios) {
-		if err := host.UpdateAudioStreamRefCount(ctx, a, true); err != nil {
+		if err := host.AcquireStream(ctx, csdef.StreamKindAudio, a); err != nil {
 			c.logger.Info("camerasim.acquire", slog.Uint64("session", uint64(id)), slog.Uint64("audio", uint64(a)), slog.Any("err", err))
 			continue
 		}
 		got.audios = append(got.audios, a)
 	}
 	for _, v := range deref(videos) {
-		if err := host.UpdateVideoStreamRefCount(ctx, v, true); err != nil {
+		if err := host.AcquireStream(ctx, csdef.StreamKindVideo, v); err != nil {
 			c.logger.Info("camerasim.acquire", slog.Uint64("session", uint64(id)), slog.Uint64("video", uint64(v)), slog.Any("err", err))
 			continue
 		}
@@ -191,12 +192,12 @@ func (c *demoCamera) countDown(ctx context.Context, id uint16, got camSessionStr
 		return
 	}
 	for _, a := range got.audios {
-		if err := host.UpdateAudioStreamRefCount(ctx, a, false); err != nil {
+		if err := host.ReleaseStream(ctx, csdef.StreamKindAudio, a); err != nil {
 			c.logger.Info("camerasim.release", slog.Uint64("session", uint64(id)), slog.Uint64("audio", uint64(a)), slog.Any("err", err))
 		}
 	}
 	for _, v := range got.videos {
-		if err := host.UpdateVideoStreamRefCount(ctx, v, false); err != nil {
+		if err := host.ReleaseStream(ctx, csdef.StreamKindVideo, v); err != nil {
 			c.logger.Info("camerasim.release", slog.Uint64("session", uint64(id)), slog.Uint64("video", uint64(v)), slog.Any("err", err))
 		}
 	}

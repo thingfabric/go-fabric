@@ -5,6 +5,7 @@ package closure_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -69,6 +70,27 @@ func TestACommandKeepsATargetFieldTheHostSetMeanwhile(t *testing.T) {
 				t.Errorf("TargetState %+v: the command's Position is missing", got)
 			}
 		})
+	}
+}
+
+// TestDimensionTellsTheHostsChangeFromTheCommands: while SetTarget is with
+// the device, a state set without the command's context is the host's; the
+// command's own target is the command's.
+func TestDimensionTellsTheHostsChangeFromTheCommands(t *testing.T) {
+	t.Parallel()
+	p := &latchingPanel{}
+	cfg := chipPanel(&p.panel)
+	cfg.Handler = p
+	cfg.CurrentState = &cd.DimensionStateStruct{Position: pos(4000), Latch: latch(false)}
+	srv := newDimension(t, cfg)
+	p.srv = srv
+	var got []contract.Origin
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) { got = append(got, c.Origin) })
+	if _, err := srv.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), cd.CmdSetTarget, cd.SetTargetRequest{Position: ptrTo(uint16(5000))}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []contract.Origin{contract.OriginHostSet, contract.OriginCommand}; !slices.Equal(got, want) {
+		t.Errorf("origins %v, want %v", got, want)
 	}
 }
 

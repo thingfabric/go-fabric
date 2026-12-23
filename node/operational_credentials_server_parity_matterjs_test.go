@@ -407,11 +407,11 @@ func newGroupDevice(t *testing.T) *groupDevice {
 		t.Fatalf("fabrics %v, %v", fabrics, err)
 	}
 	g.fabric, g.nodeID = fabrics[0].FabricIndex, fabrics[0].NodeID
-	policy := groups.PolicyIanaAddr
+	policy := groupcastdef.MulticastAddrPolicyIanaAddr
 	if err := dev.Act(func(n *node.Node) error {
 		_, err := n.Root().Groupcast.MatterInvoke(adminContext(g.fabric), 0x00, groupcastdef.JoinGroupRequest{
 			GroupId: updateNOCGroup, Endpoints: []datatype.EndpointNumber{ep}, KeySetId: 1, Key: new(make([]byte, 16)),
-			UseAuxiliaryAcl: &[]bool{true}[0], McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(policy)),
+			UseAuxiliaryAcl: &[]bool{true}[0], McastAddrPolicy: new(policy),
 		})
 		return err
 	}); err != nil {

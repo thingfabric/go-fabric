@@ -44,7 +44,7 @@ func (p *extensionSettingProbe) SetSetting(context.Context, store.SettingKey, st
 // removed fabric's entry behind (review II, phase 4, R2-P4-fr-ver-05).
 func TestDropFabricClearsTheExtensionUnderTheWriteMutex(t *testing.T) {
 	t.Parallel()
-	a := &AccessControl{extensions: map[datatype.FabricIndex][]acldef.AccessControlExtensionStruct{1: {{FabricIndex: 1}}}}
+	a := &AccessControl{fabrics: map[datatype.FabricIndex]*aclFabric{1: {extension: []acldef.AccessControlExtensionStruct{{FabricIndex: 1}}}}}
 	probe := &extensionSettingProbe{a: a}
 	a.store = probe
 	if err := a.MatterDropFabric(context.Background(), 1); err != nil {
@@ -56,7 +56,7 @@ func TestDropFabricClearsTheExtensionUnderTheWriteMutex(t *testing.T) {
 	if !probe.heldAtWrite {
 		t.Error("the Extension's setting was cleared without the write mutex held")
 	}
-	if _, held := a.extensions[1]; held {
+	if len(a.heldOf(1).extension) != 0 {
 		t.Error("the entry stayed in memory after the removal")
 	}
 	if !a.writeMu.TryLock() {

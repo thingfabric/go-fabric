@@ -386,7 +386,7 @@ device/lifecycle.go	matter.js	packages/node/src/behaviors/bridged-device-basic-i
 endpoint/assembler.go	matter.js	packages/node/src/behaviors/descriptor/DescriptorServer.ts	227-254	portion	the statements of the lines
 endpoint/devicetype_model.go	matter.js	packages/model/src/logic/RequirementApplicability.ts	20-29	portion	the statements of the lines
 endpoint/devicetype_model.go	matter.js	packages/model/src/logic/RequirementResolver.ts	41-55, 166-171, 292-324	portion	the statements of the lines
-endpoint/devicetype_model.go	matter.js	packages/model/src/logic/device-types/ConditionAssertions.ts	343-363, 369-373, 513, 759-776	portion	the statements of the lines
+endpoint/devicetype_model.go	matter.js	packages/model/src/logic/device-types/ConditionAssertions.ts	369-373, 513, 759-776	portion	the statements of the lines
 endpoint/devicetype_model.go	matter.js	packages/model/src/logic/device-types/DeviceTypeConformance.ts	477-490	portion	the statements of the lines
 endpoint/devicetype_model.go	matter.js	packages/model/src/logic/device-types/ModelLookups.ts	111-117, 161-178	portion	the statements of the lines
 endpoint/devicetype_subject.go	matter.js	packages/model/src/logic/device-types/DeviceTypeFacts.ts	16-69	portion	the statements of the lines
@@ -525,7 +525,6 @@ schema/devicetype_requirements.go	matter.js	packages/model/src/common/DeviceClas
 schema/devicetype_requirements.go	matter.js	packages/model/src/common/EndpointComposition.ts	16-31	portion	the statements of the lines
 schema/devicetype_requirements.go	matter.js	packages/model/src/elements/ClusterElement.ts	71-75	portion	the statements of the lines
 schema/devicetype_requirements.go	matter.js	packages/model/src/elements/RequirementElement.ts	60-70, 77-93	portion	the statements of the lines
-schema/devicetype_requirements.go	matter.js	packages/model/src/logic/RequirementResolver.ts	292-324	portion	the statements of the lines
 schema/devicetype_requirements.go	matter.js	packages/model/src/logic/device-types/ModelLookups.ts	181-188	portion	the statements of the lines
 schema/devicetype_requirements.go	matter.js	packages/model/src/models/RequirementModel.ts	170-180	portion	the statements of the lines
 script/clustergen/ports_jointfabric.go	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp	46-69	portion	the statements of the lines

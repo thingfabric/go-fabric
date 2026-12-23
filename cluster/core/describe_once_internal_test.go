@@ -7,6 +7,8 @@ import (
 	"slices"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -29,11 +31,11 @@ func TestCoreDescriptionsAreBuiltOnce(t *testing.T) {
 			t.Errorf("%s.MatterDescribe allocates %v times per call, want 0", name, n)
 		}
 	}
-	if slices.Contains(acl.MatterDescribe().Attributes, accessControlAttrAuxiliaryACL) {
+	if slices.Contains(acl.MatterDescribe().Attributes, acldef.AttrAuxiliaryAcl) {
 		t.Error("AccessControl without an auxiliary source lists AuxiliaryACL")
 	}
 	acl.auxSource = struct{ AuxiliaryACLSource }{}
-	if d := acl.MatterDescribe(); !slices.Contains(d.Attributes, accessControlAttrAuxiliaryACL) || !slices.Contains(d.Events, accessControlEventAuxiliaryAccessUpd) {
+	if d := acl.MatterDescribe(); !slices.Contains(d.Attributes, acldef.AttrAuxiliaryAcl) || !slices.Contains(d.Events, acldef.EventAuxiliaryAccessUpdated) {
 		t.Errorf("AccessControl with an auxiliary source: attributes %v, events %v", d.Attributes, d.Events)
 	}
 }

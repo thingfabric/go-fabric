@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -194,14 +196,14 @@ func parityCases() []parityCase {
 			},
 		},
 		{
-			jsID:          uint32(accessControlClusterID), // 0x001F
-			codeClusterID: accessControlClusterID,
+			jsID:          uint32(acldef.ClusterID), // 0x001F
+			codeClusterID: acldef.ClusterID,
 			codeAttrIDs: []datatype.AttributeID{
-				accessControlAttrACL, accessControlAttrExtension,
-				accessControlAttrSubjectsPerAccessControl,
-				accessControlAttrTargetsPerAccessControl,
-				accessControlAttrAccessControlEntriesPerFabric,
-				accessControlAttrAuxiliaryACL, // AUX, with Groupcast mounted
+				acldef.AttrAcl, acldef.AttrExtension,
+				acldef.AttrSubjectsPerAccessControlEntry,
+				acldef.AttrTargetsPerAccessControlEntry,
+				acldef.AttrAccessControlEntriesPerFabric,
+				acldef.AttrAuxiliaryAcl, // AUX, with Groupcast mounted
 			},
 		},
 		{

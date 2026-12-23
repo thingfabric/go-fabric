@@ -14,6 +14,7 @@ import (
 	rvcopdef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The OperationalState derivations' server ([opstate]) on the declared
@@ -24,10 +25,11 @@ import (
 // from the declaration's Initial, the commands, CountdownTime and the
 // OperationCompletion event from the selection.
 
-func init() {
-	selfHeldDefaults[opdef.ClusterID] = opstateServer(opstate.NewOperationalState, opstateHandler)
-	selfHeldDefaults[rvcopdef.ClusterID] = opstateServer(opstate.NewRvcOperationalState, rvcOpstateHandler)
-	selfHeldDefaults[ovendef.ClusterID] = opstateServer(opstate.NewOvenCavityOperationalState, ovenOpstateHandler)
+// opstateDefaults are the OperationalState derivations' servers ([selfHeldDefaults]).
+var opstateDefaults = map[datatype.ClusterID]serverFactory{
+	opdef.ClusterID:    opstateServer(opstate.NewOperationalState, opstateHandler),
+	rvcopdef.ClusterID: opstateServer(opstate.NewRvcOperationalState, rvcOpstateHandler),
+	ovendef.ClusterID:  opstateServer(opstate.NewOvenCavityOperationalState, ovenOpstateHandler),
 }
 
 // opstateHandler is the OperationalState declaration's CommandHandler as

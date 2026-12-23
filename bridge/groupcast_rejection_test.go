@@ -74,9 +74,9 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 			key    []byte
 			policy uint8
 		}{
-			{0x0101, 0x0042, kitchenKey, groups.PolicyIanaAddr},
-			{0x0202, 0x0043, hallKey, groups.PolicyPerGroup},
-			{0x0303, 0x0044, bytes.Repeat([]byte{0x7C}, 16), groups.PolicyPerGroup},
+			{0x0101, 0x0042, kitchenKey, uint8(groupcastdef.MulticastAddrPolicyIanaAddr)},
+			{0x0202, 0x0043, hallKey, uint8(groupcastdef.MulticastAddrPolicyPerGroup)},
+			{0x0303, 0x0044, bytes.Repeat([]byte{0x7C}, 16), uint8(groupcastdef.MulticastAddrPolicyPerGroup)},
 		} {
 			if st := gh.gcStatus(t, 0x00, joinGroupFields(j.group, []datatype.EndpointNumber{lamps[0]}, j.keySet, j.key, bptr(true), nil, u8ptr(j.policy))); st != contract.StatusSuccess {
 				t.Fatalf("fabric 1 JoinGroup 0x%04X: %v", j.group, st)
@@ -94,8 +94,8 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 		keyY := bytes.Repeat([]byte{0x9E}, 16)
 		keyZ := bytes.Repeat([]byte{0xAF}, 16)
 		for _, req := range []groupcastdef.JoinGroupRequest{
-			{GroupId: 0x0505, Endpoints: []datatype.EndpointNumber{lamps[1]}, KeySetId: 0x0052, Key: new(keyY), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(*u8ptr(groups.PolicyIanaAddr)))},
-			{GroupId: 0x0101, Endpoints: []datatype.EndpointNumber{lamps[1]}, KeySetId: 0x0051, Key: new(bytes.Repeat([]byte{0x8D}, 16)), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(*u8ptr(groups.PolicyPerGroup)))},
+			{GroupId: 0x0505, Endpoints: []datatype.EndpointNumber{lamps[1]}, KeySetId: 0x0052, Key: new(keyY), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(*u8ptr(uint8(groupcastdef.MulticastAddrPolicyIanaAddr))))},
+			{GroupId: 0x0101, Endpoints: []datatype.EndpointNumber{lamps[1]}, KeySetId: 0x0051, Key: new(bytes.Repeat([]byte{0x8D}, 16)), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(*u8ptr(uint8(groupcastdef.MulticastAddrPolicyPerGroup))))},
 		} {
 			if _, err := gh.groupcast.MatterInvoke(admin2, 0x00, req); err != nil {
 				t.Fatalf("fabric 2 JoinGroup 0x%04X: %v", req.GroupId, err)

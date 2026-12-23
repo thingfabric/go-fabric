@@ -3495,7 +3495,7 @@ delegate model (ports called under the state lock, the host must not
 call the server from them — `cluster/energy/evse.go`, `EvseEnergyMeter`) and is the
 one documented exception until gate 2.
 
-Since review II, phase 6a a command that stores after its port call re-reads the state under the lock and re-checks or merges: thermo SetActiveScheduleRequest, BooleanStateConfiguration's EnableDisableAlarm and SuppressAlarm, ServiceArea's SelectAreas, ClosureDimension's SetTarget and Step (R2-P6-conc-1510, -1585); the command still wins the attribute it sets, and a host change to anything else survives. ClosureControl's commands run one at a time (R2-P6-conc-1511); the wait takes no context, so a second command waits as long as the mover holds the first. The command's origin is `BD-Matter-CommandOrigin-PerServerFlag`.
+Since review II, phase 6a a command that stores after its port call re-reads the state under the lock and re-checks or merges: thermo SetActiveScheduleRequest, BooleanStateConfiguration's EnableDisableAlarm and SuppressAlarm, ServiceArea's SelectAreas, ClosureDimension's SetTarget and Step (R2-P6-conc-1510, -1585); the command still wins the attribute it sets, and a host change to anything else survives. ClosureControl's commands run one at a time (R2-P6-conc-1511); the wait takes no context, so a second command waits as long as the mover holds the first.
 
 ### BD-Matter-Thermostat-CompanionsAfterSink — the thermostat re-runs the reconcile after the Sink and logs companions that moved
 
@@ -5675,9 +5675,6 @@ Reasoning: a queue without an owner that stops it is a goroutine leak; a
 change before the device is part of a node has no controller and no
 report, and the inline `OnChanged` still sees it (phase 20c, brief BU-a).
 
-### BD-Matter-CommandOrigin-PerServerFlag — a change made while a server runs a command is reported as the command's (a count of running commands since review II, phase 6a), a concurrent host `Set` included
-
-matter.js knows a change's origin from the transaction that commits it: a command runs under an `ActionContext` that carries the transaction every state change needs (`packages/node/src/behavior/context/ActionContext.ts:25` at `862ad75f`), and the `$Changed` notification is pushed with that transaction's session (`packages/node/src/behavior/state/managed/Datasource.ts:1488-1491` at `db021da0`, `[newval, oldval, this.#session]`), so a host's handler override writes state as the command, and a write from elsewhere commits in its own transaction with its own session (inferred). connectedhomeip carries no origin at all: a change is `NotifyAttributeChanged(attributeId, type)` (`src/app/server-cluster/DefaultServerCluster.cpp:98-103` at `6170af84`). A host setter's context says nothing of the command it is called from: `internal/hostcall.Enter` masks the origin with every other value of the request (owner decision K1), also on the context a handler hands back. So a self-held server counts the commands whose handlers run (`running` in `cluster/opstate/opstate_server.go`, `commands` in `cluster/servicearea` and in `cluster/closure`'s ClosureDimension; `cluster/energy`'s DeviceEnergyManagement and `cluster/light`'s ColorControl still keep a per-server `cause`; the dispatcher stamps `contract.OriginCommand` on the context, `endpoint/dispatcher.go`), and every change reported while the count is above zero — the handler's own `Set`, which matter.js reports the same way, and a host `Set` racing a command from another goroutine, which matter.js would report as the host's — carries `contract.OriginCommand`. A count, not a flag, since review II, phase 6a: a command that ends no longer clears another's origin (R2-P6-conc-1509, held by `cluster/command_origin_guard_test.go`). What remains is visible to the host alone: no controller sees it — the bridge separates `OriginControllerWrite` from every other origin and treats `OriginHostSet` and `OriginCommand` alike (`bridge/subscribe.go`) — but a host listener that filters on `OriginHostSet` (`examples/host-view/main.go`) takes its own racing `Set` for the command's. Reasoning: the alternative is a request value that survives `Enter`, for one racing case seen only by the host that raced; a host that needs its own origin for a concurrent `Set` serialises it with the command through `OnChangedAsync`'s per-device queue (phase 20c, brief BU-b).
 ### BD-Matter-Quieter-ClockMovedBack — a quieter whose clock moved back reports at once
 
 matter.js's `QuietObservable` throttles on readings of one global clock:
@@ -5706,9 +5703,11 @@ and learns of a change through the port's `ChangeNotifier`, which carries
 no session; the server labels such a change `contract.OriginCommand`
 while a command is with the port and `contract.OriginHostSet` otherwise
 (`cluster/levelcontrol` `forwarding`, `sourceOrigin`). Reasoning: the call
-that is running is the best evidence of the cause the port has; a host
-that moves the level on its own during a command is the same race
-BD-Matter-CommandOrigin-PerServerFlag names (brief BY-1).
+that is running is the best evidence of the cause the port has: the port's
+notifier names no caller, so a host that moves the level on its own during
+a command is told as the command (brief BY-1). A server that keeps its own
+state tells the two apart by the context the command handed the host
+(`internal/hostcall.ForCommand`).
 
 ### BD-Matter-Controller-PairRejectsFailedAttestation — `controller.Pair` rejects a node whose attestation fails unless the host decides otherwise
 

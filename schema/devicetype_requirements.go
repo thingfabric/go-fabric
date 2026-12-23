@@ -5,7 +5,6 @@ package schema
 
 import (
 	"slices"
-	"strings"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -250,79 +249,6 @@ func DeviceTypeConditions(id datatype.DeviceTypeID) []Condition {
 		return nil
 	}
 	return slices.Clone(dt.Conditions)
-}
-
-// DeviceTypeConditionScope returns every condition the requirements of a
-// device type may name unqualified: its own, those of the device types it
-// derives from, and the Base device type's — each spelled as declared, the
-// nearest declaration winning. Nil for an unknown device type.
-//
-// Mirrors matter.js RequirementResolver.conditionsOf, without its qualified
-// ("Declarer.Condition") keys (packages/model/src/logic/
-// RequirementResolver.ts).
-func DeviceTypeConditionScope(id datatype.DeviceTypeID) []Condition {
-	dt, ok := deviceTypeDefinitions[id]
-	if !ok {
-		return nil
-	}
-	return conditionScopeOf(dt)
-}
-
-// conditionScopeOf is DeviceTypeConditionScope for a definition (the Base
-// device type included, which has no id).
-func conditionScopeOf(dt *DeviceTypeDefinition) []Condition {
-	byKey := map[string]Condition{}
-	var order []string
-	add := func(name Condition) {
-		key := strings.ToLower(string(name))
-		if _, seen := byKey[key]; !seen {
-			order = append(order, key)
-		}
-		byKey[key] = name
-	}
-	for _, b := range baseDeviceTypeDefinitions {
-		for _, c := range b.Conditions {
-			add(c)
-		}
-	}
-	var lineage []*DeviceTypeDefinition
-	seen := map[string]bool{}
-	for cur := dt; cur != nil && !seen[cur.Name]; cur = deviceTypeNamed(cur.Base) {
-		seen[cur.Name] = true
-		lineage = append(lineage, cur)
-	}
-	// From the base down, so the last declaration to be written is the
-	// nearest.
-	for i := len(lineage) - 1; i >= 0; i-- {
-		for _, c := range lineage[i].Conditions {
-			add(c)
-		}
-	}
-	out := make([]Condition, 0, len(order))
-	for _, key := range order {
-		out = append(out, byKey[key])
-	}
-	return out
-}
-
-// ConditionScopeOf is [DeviceTypeConditionScope] for a definition, so the
-// Base device type (no id) answers too.
-func ConditionScopeOf(dt *DeviceTypeDefinition) []Condition {
-	if dt == nil {
-		return nil
-	}
-	return conditionScopeOf(dt)
-}
-
-// deviceTypeNamed returns the device type named name, or nil — for the
-// empty name too. A device type derives only from another with an id.
-func deviceTypeNamed(name string) *DeviceTypeDefinition {
-	for _, dt := range deviceTypeDefinitions {
-		if dt.Name == name {
-			return dt
-		}
-	}
-	return nil
 }
 
 // DeviceTypeClusterRequirement returns a device type's requirement of
