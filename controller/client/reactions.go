@@ -119,24 +119,20 @@ func (r *Registry) fabricForDescriptor(f fabricDescriptor) *commissioner.Fabric 
 	return nil
 }
 
-// onLeave is Peers.#onLeave (Peers.ts:842-892 at effbe2151): a closing
-// node, or one under decommission, is left alone
-// (:843-850); the peer's fabric entry of the event's index (:852-856), the
-// node's peer address (:858-861) and our fabric for that entry, of the
-// address's index (:863-867), must all exist; a leave without an active
-// subscription may be stale and is ignored (:869-881); then the peer has
-// left: the node is decommissioned (:883-884), its sessions given up
-// (:885-889) and the node deleted (:890).
+// onLeave decommissions and deletes a node whose device says that it left our
+// fabric ([Registry.peerLeft]), unless the node is closing or a decommission
+// has it. The observers hear of it, then the sessions go, then the node.
+// Mirrors matter.js Peers.#onLeave (Peers.ts:842-892 at effbe2151).
 //
 // live is whether the subscription was active when the event's report
 // arrived. The reaction runs on a goroutine of its own, after the report's
 // hooks ran on the node's job queue, so a Leave of the priming report can
-// reach the check below after the subscription became established; read
-// then, the subscription is active and the stale Leave would delete the
-// node it was just commissioned as (issue #628). The leave counts only
-// when the subscription was active at both points — the rule matter.js
-// states (:869-873), independent of scheduling; notes/parity/by_design.md
-// records the difference.
+// reach the check after the subscription became established; read then, the
+// subscription is active and the stale Leave would delete the node it was
+// just commissioned as (issue #628). The leave counts only when the
+// subscription was active at both points, independent of scheduling;
+// matter.js ignores one without an active subscription for the same reason
+// (Peers.ts:869-881). notes/parity/by_design.md records the difference.
 func (r *Registry) onLeave(n *Node, fabricIndex datatype.FabricIndex, live bool) {
 	r.mu.Lock()
 	h := r.heldLocked(n)

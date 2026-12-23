@@ -452,6 +452,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
+	decl.KitOnly = d.ProviderPort != nil || d.MaxSessions != 0 || d.MaxSessionsPerFabric != 0 || d.EvictIdle != 0 || d.EvictAcrossFabrics
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
 	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	if d.HandleSolicitOffer != nil {

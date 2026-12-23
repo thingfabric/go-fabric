@@ -31,7 +31,7 @@ func threadDiagAttributes(t *testing.T, key string, decl tndef.Declare) []dataty
 // at effbe2151 (:11-36), on ExtAddress (0x3F) and Rloc16 (0x40): absent by
 // default, served with a value. Here the value is a declaration's Initial, null as in the matter.js
 // case (:32). The provisional term makes the mandatory one optional
-// (spec.Conformance's applicability, after
+// (schema.Conformance's applicability, after
 // packages/model/src/aspects/Conformance.ts), and an optional attribute with a
 // value is served (ValidatedElements.ts:251-252).
 func TestParityMatterJS_ThreadNetworkDiagnosticsProvisional(t *testing.T) {

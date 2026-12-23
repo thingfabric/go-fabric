@@ -41,7 +41,7 @@ func (s *settings) declareBridgedBasicInformation(d Declaration, decl specserver
 	case *bdbidef.Declare:
 		o = *v // a typed nil is refused before (declare)
 	}
-	if o.OnWrite != nil || o.HandleKeepActive != nil || o.NoFeatures || decl.Server != nil || decl.HasFeatures || hasPorts(decl.Ports) ||
+	if o.OnWrite != nil || o.HandleKeepActive != nil || o.NoFeatures || decl.Server != nil || decl.HasFeatures || decl.KitOnly ||
 		len(decl.Elements.Attributes)+len(decl.Elements.Commands)+len(decl.Elements.Events) > 0 {
 		return fmt.Errorf("%w: the endpoint assembler mounts BridgedDeviceBasicInformation (0x0039) itself; its declaration takes Initial only", ErrConfiguration)
 	}

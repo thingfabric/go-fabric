@@ -113,9 +113,17 @@ func scKey(exchangeID datatype.ExchangeID) HandshakeKey {
 // instead of dropping it.
 func beginPase(t *testing.T, b *Bridge, key HandshakeKey) {
 	t.Helper()
+	beginPaseAt(t, b, key, paseAwaitPake1)
+}
+
+// beginPaseAt is beginPase for a pairing that takes the message of stage
+// next.
+func beginPaseAt(t *testing.T, b *Bridge, key HandshakeKey, stage paseStage) {
+	t.Helper()
 	if !b.claimPaseInFlight(key) {
 		t.Fatalf("the PASE claim for %+v is held by another handshake", key)
 	}
+	b.sc.setPaseStage(stage)
 }
 
 // ─── Default-noop cases (4) ───────────────────────────────────────────────────
@@ -211,7 +219,7 @@ func TestDispatchSC_Pake3NoReplyOnNilPayload(t *testing.T) {
 		b := newStartedBridge(t)
 		h := &recordingPaseHandler{} // zero value: (0, nil, nil) for all methods
 		b.attachSharedPaseHandler(h)
-		beginPase(t, b, scKey(7))
+		beginPaseAt(t, b, scKey(7), paseAwaitPake3)
 		proto := scProto(mrp.SCOpcodePake3, 7, false, 0)
 		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x02})
 		if err != nil {

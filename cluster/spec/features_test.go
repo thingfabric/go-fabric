@@ -120,10 +120,10 @@ func TestEnumSupportedRanges(t *testing.T) {
 	t.Parallel()
 	e := &spec.Enum{Name: "E", Bits: 8, Values: []spec.EnumValue{
 		{Value: 0, Name: "Zero"},
-		{Value: 130, Name: "Named", Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed}},
+		{Value: 130, Name: "Named", Conformance: schema.Conformance{Text: "X", Op: schema.ConfDisallowed}},
 	}, Ranges: []spec.EnumRange{
 		{Name: "Mfg", Min: 128, Max: 191},
-		{Name: "Gone", Min: 200, Max: 210, Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed}},
+		{Name: "Gone", Min: 200, Max: 210, Conformance: schema.Conformance{Text: "X", Op: schema.ConfDisallowed}},
 	}}
 	ctx := spec.Context(rvcrunmode.Definition, 0)
 	for v, want := range map[uint64]bool{0: true, 127: false, 128: true, 191: true, 192: false, 130: false, 205: false} {
@@ -144,12 +144,12 @@ func TestEnumSupportedRanges(t *testing.T) {
 var testCluster = &spec.Cluster{
 	ID: 0xFFF1_FC01, Name: "Test", Revision: 3,
 	Features: []spec.Feature{
-		{Name: "AA", Title: "Alpha", Bit: 0, Conformance: spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true}, Args: []spec.Conformance{op(schema.ConfOptional)}}},
-		{Name: "BB", Title: "Beta", Bit: 1, Conformance: spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true}, Args: []spec.Conformance{op(schema.ConfOptional)}}},
+		{Name: "AA", Title: "Alpha", Bit: 0, Conformance: schema.Conformance{Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true}, Args: []schema.Conformance{op(schema.ConfOptional)}}},
+		{Name: "BB", Title: "Beta", Bit: 1, Conformance: schema.Conformance{Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true}, Args: []schema.Conformance{op(schema.ConfOptional)}}},
 		{Name: "CC", Title: "Gamma", Bit: 2, Conformance: op(schema.ConfOptionalIf, name("AA"))},
 		{Name: "DD", Title: "Delta", Bit: 3, Conformance: op(schema.ConfDisallowed)},
-		{Name: "EE", Title: "Epsilon", Bit: 4, Conformance: spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1}, Args: []spec.Conformance{op(schema.ConfOptional)}}},
-		{Name: "FF", Title: "Zeta", Bit: 5, Conformance: spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1}, Args: []spec.Conformance{op(schema.ConfOptional)}}},
+		{Name: "EE", Title: "Epsilon", Bit: 4, Conformance: schema.Conformance{Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1}, Args: []schema.Conformance{op(schema.ConfOptional)}}},
+		{Name: "FF", Title: "Zeta", Bit: 5, Conformance: schema.Conformance{Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1}, Args: []schema.Conformance{op(schema.ConfOptional)}}},
 	},
 	Attributes: []spec.Attribute{
 		{ID: 0, Name: "Mandatory", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfMandatory), Access: spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView}},

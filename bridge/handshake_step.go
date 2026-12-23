@@ -55,6 +55,9 @@ type stepResult struct {
 	// adapter is the [CaseAdapter] a CASE step ran on, nil for a host's own
 	// handler.
 	adapter *CaseAdapter
+	// span is the span of the PASE pairing the step ended, for the router to
+	// end with the outcome; nil without a tracer.
+	span *handshakeTrace
 }
 
 // began reports whether the step left a handshake in progress or
@@ -72,8 +75,10 @@ func (s paseStage) String() string {
 		return "pbkdf_param_req"
 	case paseAwaitPake1:
 		return "pake1"
-	default:
+	case paseAwaitPake3:
 		return "pake3"
+	default:
+		return "busy"
 	}
 }
 

@@ -61,7 +61,7 @@ func ips(d *discovery.Device) []string {
 func TestRemoteDescriptorRoundtripParityMatterJS(t *testing.T) {
 	t.Parallel()
 
-	// :18-32.
+	// RemoteDescriptorTest.ts:18-32.
 	t.Run("preserves addresses", func(t *testing.T) {
 		t.Parallel()
 		back := toLongForm(discovery.Device{InstanceID: "abc", Addresses: []discovery.Address{rdAddr("fd00::1"), rdAddr("fd00::2")}, D: 1234, CM: 1}, nil).device()
@@ -70,7 +70,7 @@ func TestRemoteDescriptorRoundtripParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :34-46.
+	// RemoteDescriptorTest.ts:34-46.
 	t.Run("preserves deviceIdentifier", func(t *testing.T) {
 		t.Parallel()
 		back := toLongForm(discovery.Device{InstanceID: "test-device-123", Addresses: []discovery.Address{rdAddr("fd00::1")}, D: 100, CM: 1}, nil).device()
@@ -79,7 +79,7 @@ func TestRemoteDescriptorRoundtripParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :48-62.
+	// RemoteDescriptorTest.ts:48-62.
 	t.Run("preserves hostname", func(t *testing.T) {
 		t.Parallel()
 		long := toLongForm(discovery.Device{InstanceID: "d", Hostname: "0011223344550000", Addresses: []discovery.Address{rdAddr("fd00::1")}, D: 100, CM: 1}, nil)
@@ -88,7 +88,7 @@ func TestRemoteDescriptorRoundtripParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :64-81. A device whose SRV expired reports no host.
+	// RemoteDescriptorTest.ts:64-81. Without an SRV record there is no host.
 	t.Run("clears a hostname the device no longer names, rather than keeping the last one", func(t *testing.T) {
 		t.Parallel()
 		long := toLongForm(discovery.Device{InstanceID: "d", Hostname: "0011223344550000", Addresses: []discovery.Address{rdAddr("fd00::1")}, D: 100, CM: 1}, nil)
@@ -98,7 +98,7 @@ func TestRemoteDescriptorRoundtripParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :83-97. Bare discovery data names no host.
+	// RemoteDescriptorTest.ts:83-97. Bare discovery data names no host.
 	t.Run("leaves a known host alone for a caller that carries no host at all", func(t *testing.T) {
 		t.Parallel()
 		long := toLongForm(discovery.Device{InstanceID: "d", Hostname: "0011223344550000", Addresses: []discovery.Address{rdAddr("fd00::1")}, D: 100, CM: 1}, nil)
@@ -108,7 +108,7 @@ func TestRemoteDescriptorRoundtripParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :99-112.
+	// RemoteDescriptorTest.ts:99-112.
 	t.Run("preserves discriminator (D field)", func(t *testing.T) {
 		t.Parallel()
 		back := toLongForm(discovery.Device{InstanceID: "d", Addresses: []discovery.Address{rdAddr("fd00::1")}, D: 3840, CM: 2}, nil).device()
@@ -117,7 +117,7 @@ func TestRemoteDescriptorRoundtripParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :114-127.
+	// RemoteDescriptorTest.ts:114-127.
 	t.Run("preserves vendor/product from VP field", func(t *testing.T) {
 		t.Parallel()
 		d := discovery.Device{InstanceID: "vp", Addresses: []discovery.Address{rdAddr("fd00::1")}, D: 0, CM: 1}
@@ -128,7 +128,7 @@ func TestRemoteDescriptorRoundtripParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :129-132.
+	// RemoteDescriptorTest.ts:129-132.
 	t.Run("returns empty object for all-undefined input", func(t *testing.T) {
 		t.Parallel()
 		var r Record
@@ -140,7 +140,7 @@ func TestRemoteDescriptorRoundtripParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :134-158.
+	// RemoteDescriptorTest.ts:134-158.
 	t.Run("minimal CommissionableDevice with only required fields roundtrips correctly", func(t *testing.T) {
 		t.Parallel()
 		long := toLongForm(discovery.Device{InstanceID: "minimal", Addresses: []discovery.Address{rdAddr("10.0.0.1")}, D: 1000, CM: 1}, nil)
@@ -163,7 +163,7 @@ func TestRemoteDescriptorSessionIntervalsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	reported := sessionparams.Parameters{SessionIdleInterval: uint32(2 * time.Hour / time.Millisecond), SessionActiveInterval: 400, SessionActiveThreshold: 5000}
 
-	// :162-184.
+	// RemoteDescriptorTest.ts:162-184.
 	t.Run("stores advertised intervals apart from the session parameters", func(t *testing.T) {
 		t.Parallel()
 		p := reported
@@ -178,7 +178,7 @@ func TestRemoteDescriptorSessionIntervalsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :186-199.
+	// RemoteDescriptorTest.ts:186-199.
 	t.Run("reports only advertised intervals as SII/SAI/SAT", func(t *testing.T) {
 		t.Parallel()
 		p := reported
@@ -188,7 +188,7 @@ func TestRemoteDescriptorSessionIntervalsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :201-205.
+	// RemoteDescriptorTest.ts:201-205.
 	t.Run("ignores intervals beyond what DNS-SD can advertise", func(t *testing.T) {
 		t.Parallel()
 		var long Record
@@ -198,7 +198,7 @@ func TestRemoteDescriptorSessionIntervalsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :207-219.
+	// RemoteDescriptorTest.ts:207-219.
 	t.Run("drops stored intervals DNS-SD cannot advertise", func(t *testing.T) {
 		t.Parallel()
 		dd := (&Record{AdvertisedIntervals: &AdvertisedIntervals{IdleInterval: rdMs(500.5), ActiveInterval: rdMs(300), ActiveThreshold: rdMs(0)}}).txt()
@@ -207,7 +207,7 @@ func TestRemoteDescriptorSessionIntervalsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :221-227.
+	// RemoteDescriptorTest.ts:221-227.
 	t.Run("clears advertised intervals a node no longer advertises", func(t *testing.T) {
 		t.Parallel()
 		var long Record

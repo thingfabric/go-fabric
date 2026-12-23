@@ -84,14 +84,15 @@ func TestClusterShape(t *testing.T) {
 		t.Fatalf("version %d %v", v, ok)
 	}
 
-	// An empty AttributeList falls back to the ids received; a revision
-	// below 1 is none, so the model's stands (:779-795, PeerBehavior.ts:426-434).
+	// An empty AttributeList falls back to the ids received
+	// (ClientStructure.ts:922-932); a revision below 1 is none, so the
+	// model's stands (PeerBehavior.ts:429-434).
 	e := shaped(uint32(onoff.ClusterID), map[datatype.AttributeID]spec.Node{onoff.AttrOnOff: boolNode(false), spec.AttrAttributeList: listNode(), spec.AttrClusterRevision: uintNode(0)})
 	if rev, _ := schema.ClusterRevision(onoff.ClusterID); e.AttributeListReported() || !reflect.DeepEqual(e.AttributeList(), []datatype.AttributeID{0, 0xFFFB, 0xFFFD}) || e.Revision() != rev {
 		t.Fatalf("fallback %v revision %d", e.AttributeList(), e.Revision())
 	}
 
-	// Nothing useful: no shape (:810-817).
+	// Nothing useful: no shape (ClientStructure.ts:945-953).
 	n := shaped(uint32(onoff.ClusterID), nil)
 	attrs, cmds = n.Extra()
 	if n.Ready() || n.Revision() != 0 || n.FeatureMap() != 0 || n.Features() != nil || n.AttributeList() != nil || n.AttributeListReported() ||

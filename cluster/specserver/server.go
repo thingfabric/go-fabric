@@ -1059,21 +1059,18 @@ func (i *Elements) CheckSet(attrID datatype.AttributeID, value any, peers Siblin
 
 // defaultValue is the attribute's model default in its stored form: what
 // matter.js starts a behavior's state with (packages/model/src/logic/
-// DefaultValue.ts, SelectDefaultValue.ts). The generator renders a
-// default as a float64, bool or string, [spec.NullDefault] for null, or — for a
-// struct whose fields state defaults — the generated struct value
-// (script/clustergen/gen.go defaultLiteral, structDefault); one it does
-// not render (a list) or one that does not fit the attribute's kind leaves
-// the attribute without a value.
+// DefaultValue.ts, SelectDefaultValue.ts). A default without a value of its
+// own (a reference, a list, octets) and one that does not fit the
+// attribute's kind leave the attribute without one.
 func defaultValue(a *spec.Attribute) (any, bool) { return defaultOf(a.Type, a.Default) }
 
 // defaultOf is the stated default d of an element of type t in its stored
-// form ([defaultValue]); false for a default it does not render.
-func defaultOf(t spec.Type, d any) (any, bool) {
+// form ([defaultValue]); false for one without a value.
+func defaultOf(t spec.Type, d spec.Default) (any, bool) {
 	switch d := d.(type) {
 	case spec.NullDefault:
 		return nil, true
-	case float64:
+	case spec.NumberDefault:
 		switch t.Kind {
 		case spec.KindUint, spec.KindEnum, spec.KindBitmap:
 			if d >= 0 {
@@ -1082,24 +1079,22 @@ func defaultOf(t spec.Type, d any) (any, bool) {
 		case spec.KindInt:
 			return stored(t, int64(d)), true
 		case spec.KindFloat32, spec.KindFloat64:
-			return stored(t, d), true
+			return stored(t, float64(d)), true
 		default:
 		}
-	case bool:
+	case spec.BoolDefault:
 		if t.Kind == spec.KindBool {
-			return d, true
+			return bool(d), true
 		}
-	case string:
+	case spec.StringDefault:
 		if t.Kind == spec.KindString {
-			return d, true
+			return string(d), true
 		}
-	case spec.UnresolvedDefault:
+	case spec.StructDefault:
+		if t.Kind == spec.KindStruct {
+			return d.Value, true
+		}
 	default:
-		// A struct default the generator built from its fields' defaults
-		// (script/clustergen structDefault): the generated struct value.
-		if t.Kind == spec.KindStruct && d != nil && reflect.TypeOf(d).Kind() == reflect.Struct {
-			return d, true
-		}
 	}
 	return nil, false
 }

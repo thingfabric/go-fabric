@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"slices"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -134,7 +135,6 @@ func TestPerExchangePaseProvider_ResetClearsAll(t *testing.T) {
 	})
 }
 
-// TestPerExchangePaseProvider_ReapBefore_EvictsStale verifies that
 // TestPerExchangePaseProviderEndsWithThePairingsMinute: an adapter goes when
 // the minute the bridge's claim runs for ran out, counted from its first
 // Resolve, and gives its staked id back. The minute is matter.js's
@@ -216,5 +216,69 @@ func TestPerExchangePaseProvider_StaleTimerSparesTheNextHandshake(t *testing.T) 
 	clk.fns[1]()
 	if n := p.Active(); n != 0 {
 		t.Errorf("Active = %d after the entry's own timer, want 0", n)
+	}
+}
+
+// TestPerExchangePaseProviderAfterAPairingsEnd: a pairing that ended — a
+// message refused at any stage — leaves the next one under its key an adapter
+// of its own, with its own minute, and its staked id goes back.
+func TestPerExchangePaseProviderAfterAPairingsEnd(t *testing.T) {
+	t.Parallel()
+	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
+	next, released := datatype.SessionID(0x3000), []datatype.SessionID(nil)
+	p := NewPerExchangePaseProvider(func() *PaseAdapter {
+		next++
+		return NewPaseAdapter(PaseConfig{SessionID: next, OnUnfinished: func(id datatype.SessionID) { released = append(released, id) }})
+	})
+	p.SetClock(clk)
+	first := p.Resolve(onExchange(1))
+	clk.Advance(pasePairingTimeout / 2)
+	if _, err := first.ProcessPBKDFParamRequest(nil); err == nil {
+		t.Fatal("an empty PBKDFParamRequest was taken")
+	}
+	second := p.Resolve(onExchange(1))
+	if second == first || !slices.Equal(released, []datatype.SessionID{0x3001}) {
+		t.Fatalf("after the first pairing's end: the same adapter %v, ids returned %v", second == first, released)
+	}
+	clk.Advance(pasePairingTimeout / 2)
+	if p.Resolve(onExchange(1)) != second {
+		t.Error("the second pairing's adapter went with the first one's minute")
+	}
+	clk.Advance(pasePairingTimeout / 2)
+	if n := p.Active(); n != 0 || len(released) != 2 {
+		t.Errorf("after the second pairing's minute: %d adapters, ids returned %v", n, released)
+	}
+}
+
+// TestPerExchangePaseProviderTakesNothingOnceClosed: a Resolve that comes
+// after the acceptor's window makes no adapter, which nobody would end.
+func TestPerExchangePaseProviderTakesNothingOnceClosed(t *testing.T) {
+	t.Parallel()
+	made := 0
+	p := NewPerExchangePaseProvider(func() *PaseAdapter { made++; return NewPaseAdapter(PaseConfig{}) })
+	p.SetClock(clocktest.New(time.UnixMilli(1_700_000_000_000)))
+	p.Resolve(onExchange(1))
+	p.Close()
+	if h := p.Resolve(onExchange(1)); h != nil || p.Active() != 0 || made != 1 {
+		t.Errorf("after Close: handler %v, %d adapters, %d made; want none, 0, 1", h, p.Active(), made)
+	}
+}
+
+// TestPerExchangePaseProviderNamesItsWindow: a host reads off the provider
+// which window its sessions came from ([PaseSessionCloser]).
+func TestPerExchangePaseProviderNamesItsWindow(t *testing.T) {
+	t.Parallel()
+	w := NewDisarmedWindowForTest()
+	for range 2 {
+		p := NewPerExchangePaseProvider(nil)
+		if p.Window() != 0 {
+			t.Errorf("window %d before the open, want 0", p.Window())
+		}
+		if err := w.OpenOwnWindowWith(t.Context(), 0, p); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := p.Window(), w.Snapshot().Generation; got != want {
+			t.Errorf("window %d, want %d", got, want)
+		}
 	}
 }

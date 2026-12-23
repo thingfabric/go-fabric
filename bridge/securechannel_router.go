@@ -150,6 +150,10 @@ func (b *Bridge) firstBusyOfClaim() bool {
 // DeviceCommissioner.ts:251); review II, R2-P6-sec-0304 (decision 65).
 func (b *Bridge) endRepeatedPairing(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader) {
 	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
+	t, ended := b.sc.releasePase(key)
+	if !ended {
+		return // another of its messages ended the pairing meanwhile
+	}
 	b.logger.Info("matter.rx.sc.pase_request_repeated",
 		slog.String("src", srcString(src)),
 		slog.Int("exchange_id", int(key.ExchangeID)))
@@ -159,10 +163,8 @@ func (b *Bridge) endRepeatedPairing(src net.Addr, requestHdr *message.Header, pr
 	if err := b.sendHandshakeFailureReport(src, requestHdr, proto, body, handshakePeerTimingOf(nil, b.clk().Now())); err != nil {
 		b.logger.Debug("matter.rx.sc.pase_request_repeated.status_report_send_failed", slog.Any("err", err))
 	}
-	t := b.sc.takePaseTrace(key)
 	b.recordFailedAttempt(t.context(b.runValues()), attemptPASEPairing)
 	t.end(errPASERepeated)
-	b.releasePaseInFlight(key)
 	b.releaseHandshake(src, key)
 }
 
@@ -170,15 +172,6 @@ func (b *Bridge) endRepeatedPairing(src net.Addr, requestHdr *message.Header, pr
 // held, within [pasePairingTimeout], by a handshake other than key's.
 func (b *Bridge) paseHandshakeOfAnother(key HandshakeKey) bool {
 	return b.sc.paseClaimOfAnother(key, b.clk().Now())
-}
-
-// releasePaseInFlight clears the single-active-PASE claim held by the
-// handshake key. A claim held by a DIFFERENT handshake — another exchange,
-// or another initiator on the same exchange id — stays untouched. A span
-// the claim still holds ends failed: an established handshake or a failed
-// step ended it before ([Bridge.endPaseTrace]).
-func (b *Bridge) releasePaseInFlight(key HandshakeKey) {
-	b.sc.releasePase(key).end(errPASEEnded)
 }
 
 // markSigma1Replied records that we have produced a Sigma2 reply for

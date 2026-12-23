@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"runtime"
 	"testing"
-	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/clock"
@@ -169,11 +168,7 @@ func TestICDAnnouncementsOfTwoCommitsAreOrdered(t *testing.T) {
 	second := make(chan struct{})
 	c.OnRegistered(func(context.Context) {
 		go func() { commit(nil); close(second) }()
-		select {
-		case <-second:
-		case <-time.After(10 * time.Second): // names the failure only: the second commit waits for nobody
-			t.Error("the second commit waits for the first one's listener")
-		}
+		<-second // the second commit waits for nobody
 		told <- "registered"
 	})
 	c.OnUnregistered(func(context.Context) { told <- "unregistered" })

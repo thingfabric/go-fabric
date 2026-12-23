@@ -28,11 +28,13 @@ ble/bluez/peripheral_linux.go	connectedhomeip	src/platform/Linux/bluez/BluezConn
 ble/bluez/peripheral_linux.go	connectedhomeip	src/platform/Linux/bluez/BluezEndpoint.cpp	98-137, 107-114, 117-120, 124-132, 148-197, 384-539, 502-531	portion	the statements of the lines
 ble/esphome/gatt.go	matter.js	packages/nodejs-ble/src/NobleBleChannel.ts	44-60, 780-789	mirrors behaviour	the order and the outcomes of the steps
 ble/esphome/gatt.go	matter.js	packages/nodejs-ble/src/NobleBleChannel.ts	34-38, 571-590	portion	the statements of the lines
+bridge/attempt_counter.go	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	181-186, 293	mirrors behaviour	one count per window, started at its open
 bridge/bridge.go	matter.js	packages/protocol/src/fabric/Fabric.ts	441-448, 456-463, 456-466, 473-497	mirrors behaviour	the order and the outcomes of the steps
 bridge/bridge_lifecycle.go	matter.js	packages/node/src/behavior/system/network/ServerNetworkRuntime.ts	336-378, 456-490	mirrors behaviour	the order and the outcomes of the steps
 bridge/bridge_lifecycle.go	matter.js	packages/protocol/src/protocol/MessageCounter.ts	57-60	portion	the statements of the lines
 bridge/bridge_lifecycle.go	matter.js	packages/protocol/src/session/SessionManager.ts	1189-1200	mirrors behaviour	the order and the outcomes of the steps
-bridge/commissioning_attempts.go	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	181-199	portion	the statements of the lines
+bridge/commissioning_attempts.go	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	186-198	portion	the statements of the lines
+bridge/commissioning_window.go	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	213-262, 269-301, 318-334	mirrors behaviour	the order of an open and a close
 bridge/conn.go	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	724-740	portion	the statements of the lines
 bridge/handlers.go	matter.js	packages/protocol/src/session/pase/PaseServer.ts	144-203	mirrors behaviour	the order and the outcomes of the steps
 bridge/ota_provider_link.go	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	622-652	portion	the statements of the lines
@@ -53,12 +55,14 @@ bridge/receive_dispatch.go	matter.js	packages/protocol/src/interaction/Interacti
 bridge/receive_dispatch.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	813-860	portion	the statements of the lines
 bridge/receive_dispatch.go	matter.js	packages/protocol/src/protocol/MessageExchange.ts	1088-1106	portion	the statements of the lines
 bridge/receive_dispatch.go	connectedhomeip	src/app/InteractionModelEngine.cpp	1121-1125, 1141-1144	portion	the statements of the lines
+bridge/sc_router.go	matter.js	packages/protocol/src/session/pase/PaseServer.ts	86-120	mirrors behaviour	one pairing at a time, one failure per pairing
 bridge/securechannel_router.go	matter.js	packages/protocol/src/protocol/MRP.ts	79-120	portion	the statements of the lines
 bridge/subscribe_wiring.go	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	1672-1686	mirrors behaviour	the order and the outcomes of the steps
 bridge/subscribe_wiring.go	matter.js	packages/node/src/behaviors/power-source/PowerSourceServer.ts	25-34	portion	the statements of the lines
 bridge/subscription_reestablish.go	matter.js	packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts	252-289, 268-272, 290-365, 366-376	portion	the statements of the lines
 bridge/subscription_reestablish.go	matter.js	packages/node/src/node/server/InteractionServer.ts	232-234, 733, 857-943	portion	the statements of the lines
 bridge/subscription_reestablish.go	matter.js	packages/node/src/node/server/ServerSubscription.ts	727-731	mirrors behaviour	the order and the outcomes of the steps
+bridge/window_state.go	matter.js	packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts	99-112	mirrors behaviour	the cluster's view exists for an administrator's window only
 client/discovery/identity.go	matter.js	packages/node/src/behavior/system/controller/discovery/CommissioningDiscovery.ts	123-141	portion	the statements of the lines
 client/discovery/session_kinds.go	matter.js	packages/node/src/behavior/system/controller/discovery/CommissioningDiscovery.ts	44-46, 62-67, 80-91	portion	the statements of the lines
 client/discovery/session_kinds.go	matter.js	packages/node/src/behavior/system/controller/discovery/ContinuousDiscovery.ts	35-40, 42-44	portion	the statements of the lines
@@ -490,7 +494,7 @@ node/client.go	matter.js	packages/protocol/src/fabric/Fabric.ts	487-497	mirrors 
 node/client.go	matter.js	packages/protocol/src/session/SessionManager.ts	309-312, 583-597	mirrors behaviour	the order and the outcomes of the steps
 node/commissionable_device_type.go	matter.js	packages/node/src/behavior/system/product-description/ProductDescriptionServer.ts	43-63	mirrors behaviour	the order and the outcomes of the steps
 node/commissionable_device_type.go	matter.js	packages/node/src/behavior/system/product-description/ProductDescriptionServer.ts	93-126	portion	the statements of the lines
-node/commissioning.go	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	108-136, 121-136, 269-301, 318-334	mirrors behaviour	the order and the outcomes of the steps
+node/commissioning.go	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	269-287, 318-334	mirrors behaviour	the order and the outcomes of the steps
 node/commissioning.go	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	351-359	portion	the statements of the lines
 node/icd.go	matter.js	packages/model/src/standard/elements/icd-management.element.ts	138-141	protocol layout	laid down in Core §9.16.5.2
 node/icd.go	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	231-237, 255-257, 300-304, 356-393, 482-495, 518-523, 632-700, 813-820	portion	the statements of the lines
@@ -502,7 +506,8 @@ node/nonvolatile.go	matter.js	packages/node/src/behavior/state/managed/Datasourc
 node/reserve.go	matter.js	packages/node/src/storage/server/ServerEndpointStores.ts	20	portion	the statements of the lines
 node/root.go	matter.js	packages/protocol/src/certificate/DeviceCertification.ts	42-79	mirrors behaviour	the order and the outcomes of the steps
 node/session_events.go	matter.js	packages/node/src/behavior/system/sessions/SessionsBehavior.ts	50-95	portion	the statements of the lines
-schema/devicetype_requirements.go	matter.js	packages/model/src/aspects/Conformance.ts	209-272, 275-309	portion	the statements of the lines
+node/window_acceptor.go	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	108-136	mirrors behaviour	the PASE server of a window: a supplied verifier, or the passcode under a fresh salt
+schema/conformance.go	matter.js	packages/model/src/aspects/Conformance.ts	209-272, 275-309	portion	the statements of the lines
 schema/devicetype_requirements.go	matter.js	packages/model/src/common/DeviceClassification.ts	12-48	portion	the statements of the lines
 schema/devicetype_requirements.go	matter.js	packages/model/src/common/EndpointComposition.ts	16-31	portion	the statements of the lines
 schema/devicetype_requirements.go	matter.js	packages/model/src/elements/ClusterElement.ts	71-75	portion	the statements of the lines

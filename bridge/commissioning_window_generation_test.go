@@ -23,24 +23,18 @@ func openAdmin(t *testing.T, w *CommissioningWindow) uint64 {
 }
 
 // TestLateEndOfAWindowLeavesTheNextOne: what is left to do to a window
-// after it closed — the revoke of its failed open, the close of its failed
-// attempts, its opener's restore — leaves the window opened since alone.
+// after it closed — the close of its failed attempts, its timer — leaves the
+// window opened since alone.
 func TestLateEndOfAWindowLeavesTheNextOne(t *testing.T) {
 	t.Parallel()
 	w := NewDisarmedWindowForTest()
-	evicted := 0
-	w.setSessionOwner(func(context.Context) { evicted++ }, nil)
 	first := openAdmin(t, w)
 	w.CloseFor(WindowClosedByHost)
 	second := openAdmin(t, w)
 
-	w.closeFailedOpen(t.Context(), first)
 	w.closeOnly(WindowClosedFailedAttempts, first)
-	if w.setRestoreOf(first, func() { t.Error("the first window's restore ran at the second's close") }) {
-		t.Error("the first window's restore was recorded for the second")
-	}
-	if st := w.Snapshot(); !st.Open || st.Generation != second || evicted != 0 {
-		t.Fatalf("window %+v, %d evictions; want the second window %d open and none", st, evicted, second)
+	if st := w.Snapshot(); !st.Open || st.Generation != second {
+		t.Fatalf("window %+v, want the second window %d open", st, second)
 	}
 	w.closeOnly(WindowClosedFailedAttempts, second)
 	if st := w.Snapshot(); st.Open || st.CloseReason != WindowClosedFailedAttempts {
@@ -138,21 +132,21 @@ func reachCap(t *testing.T, b *Bridge) {
 	}
 }
 
-// TestLockoutKeptByTheCapsCloseOnly: the acceptors attached because the cap
-// closed the window — by its restore, or for the node's own window coming
-// back — leave the lockout in force. A window opened by somebody, while
+// TestLockoutKeptByTheCapsCloseOnly: an acceptor a host attaches because the
+// cap closed the window — its standing one, or one for the node's own window
+// coming back — leaves the lockout in force. A window opened by somebody, while
 // that close is still handled or after a close that panicked, lifts it.
 func TestLockoutKeptByTheCapsCloseOnly(t *testing.T) {
 	t.Parallel()
 	acceptor := func(HandshakeKey) PaseHandler { return noopPaseHandler{} }
-	t.Run("restore and reopen", func(t *testing.T) {
+	t.Run("standing acceptor and reopen", func(t *testing.T) {
 		t.Parallel()
 		b := newUnstartedBridge(t)
 		w := openedWindow(t, b)
-		w.setRestoreOf(w.Snapshot().Generation, func() { b.AttachPaseHandlerProvider(acceptor) })
 		stop := w.OnTransition(func(WindowState) {
 			if !w.isOpen() {
-				if err := w.openOwnWindow(t.Context(), 0, true, nil); err != nil {
+				b.AttachPaseHandlerProvider(acceptor)
+				if err := w.openOwnWindow(t.Context(), 0, nil, true); err != nil {
 					t.Error(err)
 				}
 				b.AttachPaseHandlerProvider(acceptor)
@@ -175,10 +169,12 @@ func TestLockoutKeptByTheCapsCloseOnly(t *testing.T) {
 		b := newUnstartedBridge(t)
 		w := openedWindow(t, b)
 		closing, opened := make(chan struct{}), make(chan struct{})
-		w.setRestoreOf(w.Snapshot().Generation, func() {
-			close(closing)
-			<-opened
-			b.AttachPaseHandlerProvider(acceptor)
+		w.OnTransition(func(st WindowState) {
+			if !st.Open {
+				close(closing)
+				<-opened
+				b.AttachPaseHandlerProvider(acceptor)
+			}
 		})
 		go func() {
 			defer close(opened)
@@ -197,16 +193,20 @@ func TestLockoutKeptByTheCapsCloseOnly(t *testing.T) {
 		t.Parallel()
 		b := newUnstartedBridge(t)
 		w := openedWindow(t, b)
-		w.setRestoreOf(w.Snapshot().Generation, func() { panic("restore") })
+		w.CloseFor(WindowClosedByHost)
+		w.SetPaseAcceptorSource(acceptorSource(func(WindowOpening) (PaseAcceptor, error) {
+			return &testAcceptor{closed: func() { panic("close") }}, nil
+		}))
+		openAdmin(t, w)
 		func() {
 			defer func() { _ = recover() }()
 			reachCap(t, b)
 		}()
+		w.SetPaseAcceptorSource(acceptorSource(accepting))
 		if !b.paseLockedOut() {
 			t.Error("the panicking close lifted the lockout")
 		}
 		openAdmin(t, w)
-		b.AttachPaseHandlerProvider(acceptor)
 		if b.paseLockedOut() {
 			t.Error("the window opened after a panicking close is locked out")
 		}

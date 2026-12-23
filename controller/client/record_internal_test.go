@@ -261,7 +261,8 @@ func TestRecordDevice(t *testing.T) {
 	if len(r.Addresses) != 1 || !r.Addresses[0].DiscoveredAt.Equal(now) || r.Addresses[0].TTL != 0 {
 		t.Fatalf("addresses %+v", r.Addresses)
 	}
-	// A device without addresses keeps the known ones (:199-201).
+	// A device without addresses keeps the known ones
+	// (RemoteDescriptor.ts:215-217).
 	r.applyDevice(&discovery.Device{InstanceID: "CAFE"}, now.Add(time.Minute))
 	if len(r.Addresses) != 1 || !r.DiscoveredAt.Equal(now.Add(time.Minute)) {
 		t.Fatalf("after a device without addresses %+v", r)
@@ -273,7 +274,8 @@ func TestRecordDevice(t *testing.T) {
 		*dev.SII != 500*time.Millisecond || dev.SAI != nil || !dev.T.TCPServer || *dev.ICD != 0 || len(dev.Addresses) != 2 || dev.Hostname != "host" {
 		t.Fatalf("device %+v", dev)
 	}
-	// An operational record carries no commissionable keys (:145-162).
+	// An operational record carries no commissionable keys
+	// (RemoteDescriptor.ts:145-162).
 	if op := fullRecord().device(); op.D != 0 || op.CM != 0 {
 		t.Fatalf("operational device %+v", op)
 	}

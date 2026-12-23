@@ -646,20 +646,6 @@ func (g *GroupKeyManagement) MatterDataVersion() datatype.DataVersion {
 	return g.dataVersion.Current()
 }
 
-// GroupInfoMapStruct is a GroupTable entry in a form of its own, which only
-// bridge's value writer still takes; the server serves the generated one.
-type GroupInfoMapStruct struct {
-	GroupID   datatype.GroupID
-	Endpoints []datatype.EndpointNumber
-	// GroupName is optional (conformance O,
-	// group-key-management.element.ts:146 at effbe2151): nil leaves the
-	// field out of the entry, as matter.js does for a group without a name
-	// such as one Groupcast JoinGroup created
-	// (GroupKeyManagementServer.ts:610-615 at effbe2151).
-	GroupName   *string
-	FabricIndex datatype.FabricIndex
-}
-
 // readPlain is MatterRead's read with no request behind it.
 //
 // A read without an IM request behind it is a local one: GroupKeyMap and

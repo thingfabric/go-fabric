@@ -7,7 +7,9 @@ package bridge
 // handshake key, as [PaseHandlerProvider] allows: the same resets as any
 // [Bridge.AttachPaseHandlerProvider].
 func (b *Bridge) attachSharedPaseHandler(h PaseHandler) {
-	b.AttachPaseHandlerProvider(func(HandshakeKey) PaseHandler { return h })
+	if err := b.AttachPaseHandlerProvider(func(HandshakeKey) PaseHandler { return h }); err != nil {
+		panic(err)
+	}
 }
 
 // attachSharedCaseHandler wires a provider that returns h for every

@@ -481,6 +481,9 @@ func TestUnfinishedDecommissionIsTheHosts(t *testing.T) {
 		if err := r.Start(ctx); err != nil || n.isStarted() {
 			t.Fatalf("Start = %v, started %v", err, n.isStarted())
 		}
+		if !h.logs.has("matter.controller.client.registry.not_started") {
+			t.Fatal("the skipped node was not logged")
+		}
 	})
 	t.Run("decommissioned again", func(t *testing.T) {
 		t.Parallel()

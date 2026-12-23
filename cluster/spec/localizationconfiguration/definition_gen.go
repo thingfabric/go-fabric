@@ -39,7 +39,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrActiveLocale, Name: "ActiveLocale",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "in supportedLocales", In: "supportedLocales"},
@@ -47,7 +47,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrSupportedLocales, Name: "SupportedLocales",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "string", Kind: spec.KindString}}},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 32[max 35]", Max: &spec.Bound{Int: 32}, Entry: &spec.Constraint{Text: "max 35", Max: &spec.Bound{Int: 35}}},

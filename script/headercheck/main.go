@@ -18,7 +18,9 @@
 //   - a test file with a test that a register of script/testparity records as
 //     the port of a source's test file names the source;
 //   - carried.tsv lists the files with portions of a source that do not
-//     say so, each with its source file.
+//     say so, each with its source file;
+//   - kept.tsv lists the files that keep the notice of a package comment that
+//     no longer states a port, until their code is read against the source.
 //
 // What none of them decides fails: a sentence with a verb of taking over and a
 // source the file does not name, and a production file annotated line by line,

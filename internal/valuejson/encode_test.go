@@ -15,10 +15,10 @@ import (
 // optional member that is not nullable and one that is.
 func encodeField() *spec.Field {
 	inner := &spec.Struct{Fields: []spec.Field{
-		{ID: 0, Name: "Depth", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
+		{ID: 0, Name: "Depth", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}},
 	}}
-	m := spec.Conformance{Op: schema.ConfMandatory}
-	o := spec.Conformance{Op: schema.ConfOptional}
+	m := schema.Conformance{Op: schema.ConfMandatory}
+	o := schema.Conformance{Op: schema.ConfOptional}
 	return &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{
 		{ID: 0, Name: "Level", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: m},
 		{ID: 1, Name: "On", Type: spec.Type{Kind: spec.KindBool}, Conformance: m},
@@ -27,7 +27,7 @@ func encodeField() *spec.Field {
 		{ID: 4, Name: "Items", Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindUint, Bits: 8}}}, Conformance: m},
 		{ID: 5, Name: "Inner", Type: spec.Type{Kind: spec.KindStruct, Struct: inner}, Conformance: m},
 		{ID: 6, Name: "Time", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: m, Quality: spec.Quality{Nullable: true}},
-		{ID: 7, Name: "Step", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: m, Default: float64(5)},
+		{ID: 7, Name: "Step", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: m, Default: spec.NumberDefault(5)},
 		{ID: 8, Name: "Hint", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: o},
 		{ID: 9, Name: "Note", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: o, Quality: spec.Quality{Nullable: true}},
 	}}}}
@@ -90,18 +90,33 @@ func TestEncodeWithoutFill(t *testing.T) {
 // stated null default is null.
 func TestEncodeEnumHasNoFallback(t *testing.T) {
 	t.Parallel()
-	enum := spec.Field{ID: 0, Name: "Mode", Type: spec.Type{Kind: spec.KindEnum, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}}
+	enum := spec.Field{ID: 0, Name: "Mode", Type: spec.Type{Kind: spec.KindEnum, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}}
 	f := &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{
 		enum,
-		{ID: 1, Name: "Sub", Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{enum}}}, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
-		{ID: 2, Name: "Untyped", Type: spec.Type{Kind: spec.KindStruct}, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
-		{ID: 3, Name: "Flags", Type: spec.Type{Kind: spec.KindBitmap, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
+		{ID: 1, Name: "Sub", Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{enum}}}, Conformance: schema.Conformance{Op: schema.ConfMandatory}},
+		{ID: 2, Name: "Untyped", Type: spec.Type{Kind: spec.KindStruct}, Conformance: schema.Conformance{Op: schema.ConfMandatory}},
+		{ID: 3, Name: "Flags", Type: spec.Type{Kind: spec.KindBitmap, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
 	}}}}
 	if _, err := valuejson.Encode(f, []byte(`{}`), true); err == nil {
 		t.Fatal("an enum without a fallback was filled")
 	}
 	got := encodeRoundTrip(t, f, `{"mode":1,"sub":{"mode":2},"untyped":{}}`, true)
 	if want := `{"flags":null,"mode":1,"sub":{"mode":2},"untyped":{}}`; got != want {
+		t.Fatalf("filled %s, want %s", got, want)
+	}
+}
+
+// TestEncodeFillsStatedDefaults: a mandatory member left out takes the
+// default its definition states, of every kind that has a JSON form.
+func TestEncodeFillsStatedDefaults(t *testing.T) {
+	t.Parallel()
+	m := schema.Conformance{Op: schema.ConfMandatory}
+	f := &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{
+		{ID: 0, Name: "Level", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: m, Default: spec.NumberDefault(7)},
+		{ID: 1, Name: "Active", Type: spec.Type{Kind: spec.KindBool}, Conformance: m, Default: spec.BoolDefault(true)},
+		{ID: 2, Name: "Region", Type: spec.Type{Kind: spec.KindString}, Conformance: m, Default: spec.StringDefault("XX")},
+	}}}}
+	if got, want := encodeRoundTrip(t, f, `{}`, true), `{"active":true,"level":7,"region":"XX"}`; got != want {
 		t.Fatalf("filled %s, want %s", got, want)
 	}
 }

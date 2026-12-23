@@ -96,7 +96,7 @@ var areaKeys = []string{
 	"general_code", "github", "grace", "hint", "holds", "host",
 	"icac_bytes", "ideal", "ids", "iface", "ignored", "in",
 	"incoming", "initial_events", "initial_reports", "instance", "interval",
-	"invoke_fabric_index", "invokes", "ipk_len", "ipv4", "ipv6", "iterations",
+	"invoke_fabric_index", "invokes", "ipk_len", "ipv4", "ipv6",
 	"key", "key_set", "keys", "kind", "label", "last_counter", "left",
 	"listen", "location", "lockout", "max", "max_attempts", "max_bytes",
 	"max_errors", "max_interval", "measurement_seen", "message",

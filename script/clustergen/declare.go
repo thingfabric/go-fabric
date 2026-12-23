@@ -619,6 +619,9 @@ func (g *generator) declaration(w *writer, cmds []hullCommand) {
 	w.p("\tif d.OnWrite != nil {")
 	w.p("\t\tdecl.Attach = d.attach")
 	w.p("\t}")
+	if stated := kitOnly(ps); stated != "" {
+		w.p("\tdecl.KitOnly = %s", stated)
+	}
 	if len(c.Features) > 0 {
 		w.p("\tdecl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures")
 	}
@@ -666,6 +669,25 @@ func (g *generator) declaration(w *writer, cmds []hullCommand) {
 	}
 	w.p("\treturn errors.Join(errs...)")
 	w.p("}")
+}
+
+// kitOnly is the expression that a Declare states a port or a setting of
+// ps, "" for a cluster without either.
+func kitOnly(ps portSet) string {
+	var stated []string
+	for _, p := range ps.ports {
+		if !p.optional {
+			stated = append(stated, "d."+p.fieldName()+" != nil")
+		}
+	}
+	for _, o := range ps.options {
+		if o.typ == "bool" {
+			stated = append(stated, "d."+o.name)
+			continue
+		}
+		stated = append(stated, "d."+o.name+" != 0")
+	}
+	return strings.Join(stated, " || ")
 }
 
 // elementSets renders Commands and Events, the optional commands and

@@ -23,10 +23,10 @@ var (
 	ErrUnreachable = errors.New("client: address unreachable")
 )
 
-// pingMaxRetransmissions caps a ping's MRP transmissions — matter.js
-// PROBE_MAX_RETRANSMISSIONS, "A liveness probe does not need the full MRP
-// retransmission budget" (packages/protocol/src/peer/PeerAddressMonitor.ts:26-27
-// at effbe2151), the cap of the probe's only caller there.
+// pingMaxRetransmissions caps a ping's MRP transmissions: whether the peer
+// answers shows after a few — matter.js PROBE_MAX_RETRANSMISSIONS
+// (packages/protocol/src/peer/PeerAddressMonitor.ts:26-27 at effbe2151), the
+// cap of the probe's only caller there.
 const pingMaxRetransmissions = 2
 
 // PingAddress probes one operational address of the node over the session

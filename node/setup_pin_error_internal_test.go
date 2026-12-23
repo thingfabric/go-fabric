@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/bridge"
 )
 
 // TestSetupPINErrorsDoNotRenderThePasscode: no passcode check of this
@@ -46,7 +48,7 @@ func TestSetupPINErrorsDoNotRenderThePasscode(t *testing.T) {
 		creds := WindowCredentials{Passcode: pin}
 		check("WindowCredentials.validate", creds.validate())
 
-		_, err = buildPaseAdapter(nil, nil, paseParams{passcode: pin}, nil)
-		check("buildPaseAdapter", err)
+		_, err = (&commissioningHost{passcode: pin}).PaseAcceptor(bridge.WindowOpening{Own: true})
+		check("PaseAcceptor", err)
 	}
 }

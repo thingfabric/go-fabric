@@ -299,9 +299,9 @@ func TestReactionStartUp(t *testing.T) {
 	})
 }
 
-// TestReactionShutDown: Peers.#onShutdown — every session with the peer is
-// lost (SessionManager.handlePeerShutdown, :624-631); the subscription
-// stays registered (keepSubscriptions, :629).
+// TestReactionShutDown: a ShutDown loses every session with the peer; the
+// subscription stays registered (SessionManager.handlePeerShutdown,
+// SessionManager.ts:722-735 at effbe2151).
 func TestReactionShutDown(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

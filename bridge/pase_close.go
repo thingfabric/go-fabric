@@ -126,8 +126,8 @@ func (p commissioningSessions) TrackFailSafeAttempt(ctx context.Context, started
 // stays ([commissioningGate.endsWithCommissioning]).
 func (p commissioningSessions) EndCommissioning() {
 	if w := p.b.gate.attemptWin(); w != nil {
-		w.closeIf(WindowClosedCommissioned, func() bool {
-			return p.b.gate.endsWithCommissioning(w.own, w.generation)
+		w.closeIf(WindowClosedCommissioned, func(st windowState) bool {
+			return p.b.gate.endsWithCommissioning(st.own(), st.generation)
 		})
 	}
 }

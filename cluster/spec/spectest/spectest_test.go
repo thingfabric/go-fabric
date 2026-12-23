@@ -205,17 +205,17 @@ func (f *fake) MatterDescribe() contract.ClusterDescription {
 
 var serverDef = &spec.Cluster{
 	ID: 0xFFF1_FC03, Name: "Server", Revision: 2,
-	Features: []spec.Feature{{Name: "F", Title: "Feat", Bit: 0, Conformance: spec.Conformance{Op: schema.ConfOptional}}},
+	Features: []spec.Feature{{Name: "F", Title: "Feat", Bit: 0, Conformance: schema.Conformance{Op: schema.ConfOptional}}},
 	Attributes: []spec.Attribute{
-		{ID: 0, Name: "RO", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}, Access: spec.Access{RW: spec.RWRead}},
-		{ID: 1, Name: "RW", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}, Access: spec.Access{RW: spec.RWReadWrite, Write: datatype.PrivilegeManage}},
-		{ID: 2, Name: "Never", Conformance: spec.Conformance{Op: schema.ConfDisallowed}},
+		{ID: 0, Name: "RO", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Access: spec.Access{RW: spec.RWRead}},
+		{ID: 1, Name: "RW", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Access: spec.Access{RW: spec.RWReadWrite, Write: datatype.PrivilegeManage}},
+		{ID: 2, Name: "Never", Conformance: schema.Conformance{Op: schema.ConfDisallowed}},
 	},
 	Commands: []spec.Command{
-		{ID: 0, Name: "Do", Direction: spec.Request, Response: "DoResponse", Conformance: spec.Conformance{Op: schema.ConfMandatory}},
-		{ID: 1, Name: "DoResponse", Direction: spec.Response, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
+		{ID: 0, Name: "Do", Direction: spec.Request, Response: "DoResponse", Conformance: schema.Conformance{Op: schema.ConfMandatory}},
+		{ID: 1, Name: "DoResponse", Direction: spec.Response, Conformance: schema.Conformance{Op: schema.ConfMandatory}},
 	},
-	Events: []spec.Event{{ID: 0, Name: "Happened", Conformance: spec.Conformance{Op: schema.ConfMandatory}}},
+	Events: []spec.Event{{ID: 0, Name: "Happened", Conformance: schema.Conformance{Op: schema.ConfMandatory}}},
 }
 
 func TestCheckServer(t *testing.T) {

@@ -4,11 +4,12 @@
 package endpoint
 
 import (
+	"iter"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -74,98 +75,116 @@ func (m *dtModel) all() []*schema.DeviceTypeDefinition {
 
 // dtLookups holds the lookups shared by every validation in one model.
 type dtLookups struct {
-	m *dtModel
-	// scopes resolves a condition's name in a device type's requirements
-	// (RequirementResolver.conditionsOf), in lower case: a type sees its own
-	// and its lineage's conditions, and any other type's as "declarer.name".
-	scopes map[*schema.DeviceTypeDefinition]map[string]dtCondition
-	// unqualified are the declared spellings reachable without a qualifier:
-	// KnownNames.all without the cluster's features.
-	unqualified map[*schema.DeviceTypeDefinition]map[string]bool
-	// conformances caches the evaluable tree of each requirement.
-	conformances map[*schema.DeviceTypeRequirement]spec.Conformance
-	byName       map[string]*schema.DeviceTypeDefinition
-	aggregator   *schema.DeviceTypeDefinition
-	bridgedNode  *schema.DeviceTypeDefinition
+	m           *dtModel
+	byName      map[string]*schema.DeviceTypeDefinition
+	aggregator  *schema.DeviceTypeDefinition
+	bridgedNode *schema.DeviceTypeDefinition
+	// common are the conditions every device type's requirements may name:
+	// each as "Declarer.Condition", those of the Base device type by their
+	// name alone as well.
+	common conditionNames
+	// scopes are the conditions of each device type of the model.
+	scopes map[*schema.DeviceTypeDefinition]*dtScope
 }
 
-var (
-	dtLookupsOnce sync.Once
-	dtShared      *dtLookups
-)
+// conditionNames are conditions by the name an expression gives them, in
+// lower case.
+type conditionNames map[string]dtCondition
+
+func (n conditionNames) add(name string, c dtCondition) { n[strings.ToLower(name)] = c }
+
+// dtScope is what a device type's requirements may name beside the common
+// conditions.
+type dtScope struct {
+	// lineage are the conditions the type and those it derives from
+	// declare, by name; they go before a common one of the same name.
+	lineage conditionNames
+	// unqualified are the declared spellings reachable by name alone.
+	unqualified map[string]bool
+}
 
 // deviceTypeLookups returns the lookups of the schema's model, built on
 // first use.
-func deviceTypeLookups() *dtLookups {
-	dtLookupsOnce.Do(func() { dtShared = buildDeviceTypeLookups(standardDTModel()) })
-	return dtShared
-}
+var deviceTypeLookups = sync.OnceValue(func() *dtLookups { return buildDeviceTypeLookups(standardDTModel()) })
 
 func buildDeviceTypeLookups(m *dtModel) *dtLookups {
-	l := &dtLookups{
-		m:           m,
-		scopes:      map[*schema.DeviceTypeDefinition]map[string]dtCondition{},
-		unqualified: map[*schema.DeviceTypeDefinition]map[string]bool{},
-
-		conformances: map[*schema.DeviceTypeRequirement]spec.Conformance{},
-	}
 	all := m.all()
-	byName := map[string]*schema.DeviceTypeDefinition{}
-	for _, dt := range all {
-		byName[dt.Name] = dt
+	l := &dtLookups{
+		m: m, byName: make(map[string]*schema.DeviceTypeDefinition, len(all)),
+		common: conditionNames{}, scopes: make(map[*schema.DeviceTypeDefinition]*dtScope, len(all)),
 	}
-	l.byName = byName
-	l.aggregator, l.bridgedNode = byName["Aggregator"], byName["BridgedNode"]
-
-	// conditionsIn: every condition keyed qualified, the Base device type's
-	// unqualified as well.
-	common := map[string]dtCondition{}
-	for _, declarer := range all {
-		for _, cond := range declarer.Conditions {
-			name := string(cond)
-			c := dtCondition{declarer: declarer.Name, name: name}
-			common[strings.ToLower(declarer.Name+"."+name)] = c
-			if declarer.Classification == schema.DeviceClassBase {
-				common[strings.ToLower(name)] = c
+	for _, dt := range all {
+		l.byName[dt.Name] = dt
+		for _, name := range dt.Conditions {
+			c := dtCondition{declarer: dt.Name, name: string(name)}
+			l.common.add(dt.Name+"."+c.name, c)
+			if dt.Classification == schema.DeviceClassBase {
+				l.common.add(c.name, c)
 			}
 		}
 	}
+	l.aggregator, l.bridgedNode = l.byName["Aggregator"], l.byName["BridgedNode"]
 	for _, dt := range all {
-		scope := make(map[string]dtCondition, len(common))
-		for k, v := range common {
-			scope[k] = v
-		}
-		// Base first, so that the device type's own declaration has the last
-		// word.
-		var lineage []*schema.DeviceTypeDefinition
-		seen := map[string]bool{}
-		for cur := dt; cur != nil && !seen[cur.Name]; cur = byName[cur.Base] {
-			seen[cur.Name] = true
-			lineage = append(lineage, cur)
-		}
-		for i := len(lineage) - 1; i >= 0; i-- {
-			for _, cond := range lineage[i].Conditions {
-				name := string(cond)
-				c := dtCondition{declarer: lineage[i].Name, name: name}
-				scope[strings.ToLower(name)] = c
-				scope[strings.ToLower(lineage[i].Name+"."+name)] = c
-			}
-		}
-		l.scopes[dt] = scope
-		names := map[string]bool{}
-		for key, c := range scope {
-			if !strings.Contains(key, ".") {
-				names[c.name] = true
-			}
-		}
-		l.unqualified[dt] = names
-	}
-	for _, dt := range all {
-		walkRequirements(dt.Requirements, func(r *schema.DeviceTypeRequirement) {
-			l.conformances[r] = spec.ConformanceFromSchema(r.Conformance)
-		})
+		l.scopes[dt] = l.scopeOf(dt)
 	}
 	return l
+}
+
+// scopeOf builds the scope of dt: its own declaration of a name wins over
+// that of a type it derives from.
+func (l *dtLookups) scopeOf(dt *schema.DeviceTypeDefinition) *dtScope {
+	s := &dtScope{lineage: conditionNames{}, unqualified: map[string]bool{}}
+	var lineage []*schema.DeviceTypeDefinition
+	for cur := dt; cur != nil && !slices.Contains(lineage, cur); cur = l.byName[cur.Base] {
+		lineage = append(lineage, cur)
+	}
+	for _, d := range slices.Backward(lineage) {
+		for _, name := range d.Conditions {
+			s.lineage.add(string(name), dtCondition{declarer: d.Name, name: string(name)})
+		}
+	}
+	for name, c := range l.conditionsOf(s) {
+		if !strings.Contains(name, ".") {
+			s.unqualified[c.name] = true
+		}
+	}
+	return s
+}
+
+// conditionsOf are the conditions in scope s by name, a common one that a
+// condition of the lineage hides left out; none for a type outside the
+// model.
+func (l *dtLookups) conditionsOf(s *dtScope) iter.Seq2[string, dtCondition] {
+	return func(yield func(string, dtCondition) bool) {
+		if s == nil {
+			return
+		}
+		for name, c := range s.lineage {
+			if !yield(name, c) {
+				return
+			}
+		}
+		for name, c := range l.common {
+			if _, hidden := s.lineage[name]; !hidden && !yield(name, c) {
+				return
+			}
+		}
+	}
+}
+
+// condition is the condition name names in the scope of dt, whatever its
+// case.
+func (l *dtLookups) condition(dt *schema.DeviceTypeDefinition, name string) (dtCondition, bool) {
+	s := l.scopes[dt]
+	if s == nil {
+		return dtCondition{}, false
+	}
+	name = strings.ToLower(name)
+	c, ok := s.lineage[name]
+	if !ok {
+		c, ok = l.common[name]
+	}
+	return c, ok
 }
 
 // walkRequirements visits every requirement of a tree, depth first.
@@ -174,12 +193,6 @@ func walkRequirements(reqs []schema.DeviceTypeRequirement, visit func(*schema.De
 		visit(&reqs[i])
 		walkRequirements(reqs[i].Requirements, visit)
 	}
-}
-
-// conformanceOf returns a requirement of the model's device types as
-// cluster/spec evaluates it; the lookups converted every one up front.
-func (l *dtLookups) conformanceOf(r *schema.DeviceTypeRequirement) spec.Conformance {
-	return l.conformances[r]
 }
 
 // componentOf resolves a component requirement to its device type, nil for
@@ -214,17 +227,14 @@ func (l *dtLookups) knownNames(dt *schema.DeviceTypeDefinition, cluster datatype
 			features[f.Name] = true
 		}
 	}
-	all = make(map[string]bool, len(features)+len(l.unqualified[dt]))
-	for n := range features {
-		all[n] = true
-	}
-	for n := range l.unqualified[dt] {
-		all[n] = true
+	all = maps.Clone(features)
+	if scope := l.scopes[dt]; scope != nil {
+		maps.Copy(all, scope.unqualified)
 	}
 	return all, features
 }
 
-// nameSet answers spec.FeatureContext from two name sets.
+// nameSet answers schema.FeatureContext from two name sets.
 type nameSet struct {
 	defined, supported map[string]bool
 }
@@ -236,23 +246,23 @@ func (n nameSet) Supported(name string) bool { return n.supported[name] }
 // (packages/model/src/logic/RequirementApplicability.ts): the conformance
 // evaluated with the true names as supported features and the known names
 // as defined ones, so an unknown name leaves it conditional.
-func (l *dtLookups) requirementApplicability(r *schema.DeviceTypeRequirement, trueNames, known map[string]bool) spec.Applicability {
-	return l.conformanceOf(r).Applicability(nameSet{defined: known, supported: trueNames})
+func (l *dtLookups) requirementApplicability(r *schema.DeviceTypeRequirement, trueNames, known map[string]bool) schema.Applicability {
+	return r.Conformance.Applicability(nameSet{defined: known, supported: trueNames})
 }
 
 // applicabilityOf is DeviceTypeConformance.ts applicabilityOf: a condition
 // alone never disallows — None is answered only when the features of the
 // conformance forbid the element whatever the conditions; otherwise it is
 // Conditional, which is not judged.
-func (l *dtLookups) applicabilityOf(r *schema.DeviceTypeRequirement, trueNames map[string]bool, s reqScope) spec.Applicability {
+func (l *dtLookups) applicabilityOf(r *schema.DeviceTypeRequirement, trueNames map[string]bool, s reqScope) schema.Applicability {
 	all, features := l.knownNames(s.dt, s.cluster, s.hasCluster)
 	for n := range s.unknown {
 		delete(all, n)
 		delete(features, n)
 	}
 	a := l.requirementApplicability(r, trueNames, all)
-	if a == spec.ApplicabilityNone && l.requirementApplicability(r, trueNames, features) != spec.ApplicabilityNone {
-		return spec.ApplicabilityConditional
+	if a == schema.ApplicabilityNone && l.requirementApplicability(r, trueNames, features) != schema.ApplicabilityNone {
+		return schema.ApplicabilityConditional
 	}
 	return a
 }
@@ -276,7 +286,7 @@ type reqScope struct {
 // (ConditionAssertions.ts ScopeConditions #assertionsOf).
 func (l *dtLookups) scopeNames(dt *schema.DeviceTypeDefinition) map[string]bool {
 	names := map[string]bool{}
-	for _, c := range l.scopes[dt] {
+	for _, c := range l.conditionsOf(l.scopes[dt]) {
 		names[c.name] = true
 	}
 	return names
@@ -289,7 +299,7 @@ func (l *dtLookups) scopeNames(dt *schema.DeviceTypeDefinition) map[string]bool 
 // suggestion.
 func (l *dtLookups) resolveStated(scopes []*schema.DeviceTypeDefinition, name string) (resolved, suggestion string) {
 	for _, dt := range scopes {
-		c, ok := l.scopes[dt][strings.ToLower(name)]
+		c, ok := l.condition(dt, name)
 		if !ok {
 			continue
 		}

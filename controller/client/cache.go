@@ -142,7 +142,7 @@ func (c *cache) versionPtr() *datatype.DataVersion {
 }
 
 // discard disables the cache without touching the store
-// (DatasourceCache.ts:210-214).
+// (DatasourceCache.ts:348-353).
 func (c *cache) discard() {
 	c.erased = true
 	clear(c.dirty)
@@ -215,6 +215,10 @@ type persister struct {
 	dirty   []*cache
 	timer   clock.Timer
 	stopped bool
+	// flushing: a flush waits for its writes. What gets dirty meanwhile is
+	// written by the next one, which starts when they ended: a store that
+	// hangs has one flush waiting, however long. again asks for it at once.
+	flushing, again bool
 }
 
 // saveJob is one unbuffered write, encoded under the node's lock.
@@ -326,15 +330,14 @@ func (c *cache) encode(keys []datatype.AttributeID) (map[datatype.AttributeID][]
 }
 
 // markDirty records a cache with unflushed changes and arms the flush timer
-// (ClientCacheBuffer.markDirty, :64-66; the timer of #timerLoop,
-// :159-173). The caller holds the node's lock.
+// (ClientCacheBuffer.ts:64-66, the timer of ClientCacheBuffer.ts:166-180). The caller holds the node's lock.
 func (p *persister) markDirty(c *cache) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if !slices.Contains(p.dirty, c) {
 		p.dirty = append(p.dirty, c)
 	}
-	if p.timer == nil && !p.stopped {
+	if p.timer == nil && !p.stopped && !p.flushing {
 		p.armLocked()
 	}
 }
@@ -354,15 +357,36 @@ type flushJob struct {
 }
 
 // flush writes every dirty cache in one pass and returns once that is done
-// — #doFlush (ClientCacheBuffer.ts:103-153).
+// (ClientCacheBuffer.ts:110-160 at effbe2151). Beside another flush it leaves
+// the work to that one and waits for the writes under way.
 func (p *persister) flush() {
-	p.addFlush()
-	_ = p.writes.drain(context.Background())
+	p.mu.Lock()
+	if p.flushing {
+		p.again = true
+		p.mu.Unlock()
+		_ = p.writes.drain(context.Background())
+		return
+	}
+	p.flushing = true
+	p.mu.Unlock()
+	for more := true; more; {
+		p.addFlush()
+		_ = p.writes.drain(context.Background())
+		p.mu.Lock()
+		more, p.again = p.again, false
+		if !more {
+			p.flushing = false
+			if len(p.dirty) > 0 && p.timer == nil && !p.stopped && p.interval > 0 {
+				p.armLocked()
+			}
+		}
+		p.mu.Unlock()
+	}
 }
 
-// addFlush adds the writes of a flush, DatasourceCache.flush (:243-306): a
-// cache that fails keeps its dirty keys and is retried next cycle
-// (:297-303, ClientCacheBuffer.ts:122-130). The writes take their place
+// addFlush adds the writes of a flush (DatasourceCache.ts:382-445 at
+// effbe2151): a cache whose write fails keeps its dirty keys for the next
+// one (ClientCacheBuffer.ts:129-137). The writes take their place
 // under the node's lock, so an older flush lands before a newer one, and
 // the erase of a cluster behind the flush that still wrote it (review II,
 // R2-P6-store-2307, W4-ctlim-06).
@@ -417,8 +441,7 @@ func (p *persister) writeFlush(io context.Context, j flushJob) error {
 	return err
 }
 
-// remove drops a cache from the dirty set (ClientCacheBuffer.removeDirty,
-// :71-73). The caller holds the node's lock.
+// remove drops a cache from the dirty set (ClientCacheBuffer.ts:71-73). The caller holds the node's lock.
 func (p *persister) remove(c *cache) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -426,7 +449,7 @@ func (p *persister) remove(c *cache) {
 }
 
 // stop halts the timer, flushes what is dirty and waits within ctx for the
-// node's writes to end (ClientCacheBuffer.close, :94-101); restart re-arms
+// node's writes to end (ClientCacheBuffer.ts:101-108); restart re-arms
 // on the next change. When ctx ends first the writes go on.
 func (p *persister) stop(ctx context.Context) error {
 	p.halt()

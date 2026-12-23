@@ -429,3 +429,46 @@ func TestFlushesAreSerialised(t *testing.T) {
 	}
 	_ = p.stop(context.Background())
 }
+
+// TestHungStoreHasOneFlushWaiting: while the store hangs in a flush no timer
+// is armed and nothing more is queued, however much changes; the next flush
+// writes it all.
+func TestHungStoreHasOneFlushWaiting(t *testing.T) {
+	t.Parallel()
+	st := &blockingStore{entered: make(chan struct{}), release: make(chan struct{})}
+	clk := newManualClock()
+	p, image := newTestPersister(st, time.Minute, clk)
+	image.Lock()
+	c := newCache(p, 1, 6, nil, nil)
+	image.Unlock()
+	set := func(v uint64) {
+		image.Lock()
+		c.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(uintNode(v))}, nil)
+		image.Unlock()
+	}
+	set(1)
+	flushed := make(chan struct{})
+	go func() { defer close(flushed); clk.Advance(time.Minute) }()
+	<-st.entered
+	for v := uint64(2); v < 7; v++ {
+		set(v)
+		if clk.Pending() != 0 {
+			t.Fatal("a timer is armed beside the flush that waits")
+		}
+	}
+	p.writes.queue.mu.Lock()
+	queued := len(p.writes.queue.jobs)
+	p.writes.queue.mu.Unlock()
+	if queued != 0 {
+		t.Fatalf("%d writes queued behind the hung one", queued)
+	}
+	close(st.release)
+	<-flushed
+	if clk.Pending() != 1 {
+		t.Fatalf("%d timers armed after the flush, want 1", clk.Pending())
+	}
+	clk.Advance(time.Minute)
+	if values, _, _ := stored(t, &st.MemoryStore, 1, 6); values[0].El.Uint != 6 {
+		t.Fatalf("stored %v", values)
+	}
+}
