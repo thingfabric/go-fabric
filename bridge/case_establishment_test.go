@@ -10,7 +10,10 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/tracing/tracetest"
+	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -339,6 +342,43 @@ func TestCASEResumeGiveUpClosesByEntryOnly(t *testing.T) {
 			}
 		})
 	})
+	for name, over := range map[string]bool{"its own record": false, "the record of another handshake": true} {
+		t.Run(name+" ends while the Sigma1 is judged", func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				rr, sigma1 := newResumeRig(t, true)
+				rec, tracer := &completions{}, tracetest.New(t)
+				rr.r.b.AttachTracer(tracer)
+				setResumeCompletion(t, rr, rec)
+				key := HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}
+				if over {
+					rr.r.b.markSigma1Replied(key, [32]byte{1})
+				}
+				a, _ := rr.r.b.resolveCaseHandler(key).(*CaseAdapter)
+				a.setOnEstablished(func(sigma.Established) error {
+					rr.r.b.forgetSigma1Replied(key)
+					return nil
+				})
+				if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
+					t.Fatal(err)
+				}
+				if rr.r.b.outboundReliable.holdsUnsecuredExchange(key) {
+					t.Error("a Sigma2_Resume went out for the closed session")
+				}
+				rr.p.none(time.Second, "a Sigma2_Resume for the closed session")
+				if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || got[0].completed {
+					t.Errorf("completions %+v, want session 0x2001 failed once", got)
+				}
+				if n := rr.r.b.sc.resumeWaits(); n != 0 || rr.r.b.sigma1RecordHeld(key) {
+					t.Errorf("%d waits, record held %v; want neither", n, rr.r.b.sigma1RecordHeld(key))
+				}
+				if a.heldByProvider() {
+					t.Error("the adapter stays with its provider")
+				}
+				expectEnded(t, oneSpan(t, tracer, contract.SpanCASE), errResumeUnrecorded)
+			})
+		})
+	}
 	t.Run("the wait ends with its record", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {

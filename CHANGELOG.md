@@ -288,6 +288,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - `cluster/light`: a report of ColorControl a throttle held back names the origin of that attribute's own last change; it named that of the last change of any colour attribute.
 - `secure/sigma`: the initiator answers while its verifier or signer runs — they run without its lock —, and one that panics leaves a handshake that has failed.
 - `bridge`: the factories of `PerExchangeCaseProvider` and `PerExchangePaseProvider` run without the provider's lock: one that blocks no longer holds up the other handshakes, and one may ask its provider.
+- `bridge`: a resumed session that waits for the initiator's Success is closed as soon as its handshake's state in the bridge ends, not at its deadline. Another Sigma1 on the exchange of an acknowledged resumption ends that wait and the record with it. The Sigma2_Resume of a resumption whose state ended while its Sigma1 was judged is not sent.
 - `bridge`: a Sigma3 whose handshake the bridge ends while it is judged installs no session, as a Sigma1 did before.
 - `bridge`: the pairing report names a message that arrived over Bluetooth `ble`. It was reported as `ip`, because the transport was read off the peer address and not off the connection.
 - `bridge`: on a session of another stack that runs over TCP (`bridge.ForeignSession`), a chunk or a report waits for its answer as on any TCP session, without the MRP retransmission times in the bound: MRP is off there.

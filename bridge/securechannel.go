@@ -1072,6 +1072,10 @@ func (b *Bridge) caseFailed(m handshakeRequest, stage caseStage, res stepResult,
 	b.answerFailed(m, stage.String(), code, res.peer)
 }
 
+// errResumeUnrecorded is the outcome of a Sigma1 that resumed a session whose
+// handshake's record ended meanwhile ([Bridge.answerResume]).
+var errResumeUnrecorded = errors.New("bridge: the resumption's record ended while its Sigma1 was judged")
+
 // answerResume sends the Sigma2_Resume of the step res, which installed a
 // session. One installed establishing waits for the initiator's Success from
 // before the send ([Bridge.awaitResume]), and is closed by entry on every
@@ -1086,6 +1090,9 @@ func (b *Bridge) caseFailed(m handshakeRequest, stage caseStage, res stepResult,
 // ([CaseAdapter.completesEstablishment]). The retransmit entry names it: its
 // give-up, expiry or abandonment closes the session by id
 // ([Bridge.closeUnacknowledgedResume]), as a failed send does here.
+//
+// It sends nothing and answers [errResumeUnrecorded] when the handshake's record
+// ended while the Sigma1 was judged: the session is closed.
 func (b *Bridge) answerResume(m handshakeRequest, stage caseStage, res stepResult) error {
 	if !res.adapter.completesEstablishment() {
 		_, err := b.answerStep(m, stage.String(), res, res.session)
@@ -1096,7 +1103,7 @@ func (b *Bridge) answerResume(m handshakeRequest, stage caseStage, res stepResul
 	}
 	w := b.awaitResume(m.key, res.adapter, res.session, connectionOf(m.src) != nil)
 	if w == nil {
-		return nil // the handshake is over, and so is its answer
+		return errResumeUnrecorded
 	}
 	_, err := b.answerStep(m, stage.String(), res, 0)
 	if err != nil {
@@ -1253,6 +1260,14 @@ func (b *Bridge) handleSigma1(rx inbound, payload []byte, hash [32]byte, overRec
 		err = b.answerCase(m, caseAwaitSigma1, stepResult{}, errSigma1OverCompleted)
 	} else {
 		err = b.answerCase(m, caseAwaitSigma1, res, err)
+	}
+	if errors.Is(err, errResumeUnrecorded) {
+		// Its session is closed: there is no handshake to record, and the
+		// Sigma1 is acknowledged and no more.
+		tr.endStep(err)
+		tr.end(err)
+		b.endUnrecordedHandshake(key, res.adapter, true)
+		return b.dropHandshakeNotBegun(m.inbound)
 	}
 	established := res.outcome == stepEstablished
 	var stepErr error

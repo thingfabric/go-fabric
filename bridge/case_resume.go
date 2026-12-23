@@ -71,7 +71,8 @@ func endsAwaitedResume(opcode mrp.SCOpcode) bool {
 // its place in the retransmit table still ends the wait.
 //
 // It returns nil, and the session is closed, when the handshake's record ended
-// while its Sigma1 was judged: a Success would find nothing.
+// while its Sigma1 was judged ([errResumeUnrecorded]): a Success would find
+// nothing.
 func (b *Bridge) awaitResume(key HandshakeKey, a *CaseAdapter, session datatype.SessionID, overConn bool) *resumeWait {
 	w := &resumeWait{adapter: a, session: session}
 	replaced, held := b.sc.awaitSuccess(key, w)
