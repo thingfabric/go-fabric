@@ -774,12 +774,13 @@ func (s *Session) sendAckTimeoutTriggered() {
 
 // sendImmediateAckIfWindowLowLocked acknowledges at once when the local
 // receive window runs low, unless queued data will carry the ack
-// (§4.19.4.8, BtpSessionHandler.ts:603-608).
+// (§4.19.4.8, BtpSessionHandler.ts:603-608), and when the send-ack timer ran out
+// while another packet was being written.
 func (s *Session) sendImmediateAckIfWindowLowLocked() error {
 	if len(s.queue) > 0 || s.sendInProgress {
 		return nil
 	}
-	if s.localWindowFreeSlots() > ImmediateAckWindowThreshold {
+	if s.localWindowFreeSlots() > ImmediateAckWindowThreshold && s.sendAckTimer.running {
 		return nil
 	}
 	return s.sendStandaloneAckLocked()
@@ -810,6 +811,10 @@ func (s *Session) sendStandaloneAckLocked() error {
 		return err
 	}
 	s.prevAckedSeq = ack
+	// Stopped with the ack taken, not after the write, where matter.js stops it
+	// (BtpSessionHandler.ts:651 at effbe2151): a packet that arrives meanwhile
+	// has started it again for itself (BD-Matter-BTP-AckDuringAckWrite).
+	s.sendAckTimer.stop()
 	s.mu.Unlock()
 	werr := s.cb.Write(packet)
 	s.mu.Lock()
@@ -818,14 +823,16 @@ func (s *Session) sendStandaloneAckLocked() error {
 		s.sendInProgress = false
 		return err
 	}
-	s.sendAckTimer.stop()
 	if s.active && !s.ackReceiveTimer.running {
 		s.ackReceiveTimer.start()
 	}
 	s.sendInProgress = false
 	// Send may have been called during the write
 	// (BtpSessionHandler.ts:659-660).
-	return s.processSendQueueLocked()
+	if err := s.processSendQueueLocked(); err != nil {
+		return err
+	}
+	return s.sendImmediateAckIfWindowLowLocked()
 }
 
 // ackTimeoutTriggered is the acknowledgement-received timer: the session

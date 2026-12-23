@@ -4,6 +4,7 @@
 package btp
 
 import (
+	"bytes"
 	"context"
 	"testing"
 	"time"
@@ -58,5 +59,34 @@ func TestSession_RepeatedAckIsRefused(t *testing.T) {
 	case <-f.Disconnected():
 	case <-ctx.Done():
 		t.Fatal("the connection was kept after a repeated ack number")
+	}
+}
+
+// TestSession_AcksWhatArrivedWhileAnAckWasWritten: a packet that arrives while
+// a stand-alone acknowledgement is being written is acknowledged itself, at the
+// latest one [SendAckTimeout] later. The peer closes a session whose packet
+// stays unacknowledged.
+func TestSession_AcksWhatArrivedWhileAnAckWasWritten(t *testing.T) {
+	t.Parallel()
+	f := newMMH(t)
+	f.message = func([]byte) error { return nil }
+	var acks recorder
+	f.write = func(b []byte) error {
+		if acks.add(b) == 1 {
+			return f.s.HandleIncoming(singleSegment(t, nil, 1, []byte{2}))
+		}
+		return nil
+	}
+	if err := f.s.HandleIncoming(singleSegment(t, u8(0), 0, []byte{1})); err != nil {
+		t.Fatal(err)
+	}
+	f.clock.Advance(SendAckTimeout)
+	waitFor(t, func() bool { return acks.len() == 1 })
+	f.clock.Advance(SendAckTimeout)
+	waitFor(t, func() bool { return acks.len() == 2 })
+	for i, want := range [][]byte{{0x08, 0, 1}, {0x08, 1, 2}} {
+		if got := acks.at(i); !bytes.Equal(got, want) {
+			t.Errorf("ack %d is % x, want % x", i, got, want)
+		}
 	}
 }
