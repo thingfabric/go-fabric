@@ -513,7 +513,7 @@
     {
       "file": "cluster/core/spec_parity_matterjs_test.go",
       "tree": "connectedhomeip",
-      "line": 216,
+      "line": 218,
       "citation": "DiagnosticLogsCluster.cpp:44-49",
       "resolved": "src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -920,7 +920,7 @@
     {
       "file": "im/eventlog.go",
       "tree": "connectedhomeip",
-      "line": 482,
+      "line": 483,
       "citation": "src/app/EventManagement.cpp:433-439",
       "resolved": "src/app/EventManagement.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1173,7 +1173,7 @@
     {
       "file": "node/config.go",
       "tree": "connectedhomeip",
-      "line": 500,
+      "line": 501,
       "citation": "Linux/NetworkCommissioningDriver.h:61",
       "resolved": "src/platform/Linux/NetworkCommissioningDriver.h",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

@@ -396,7 +396,7 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 			lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeUp, Rate: nullable(u8(10))}); err != nil {
 			t.Fatal(err)
 		}
-		wantLog(t, d, "on", "ramp 254 20.3s true")
+		wantLog(t, d, "on", "ramp 254 20.3s false")
 		sleep(21 * time.Second)
 
 		// MoveToLevelWithOnOff to the minimum over 1 s: the device stays
@@ -405,7 +405,7 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 			lvldef.MoveToLevelWithOnOffRequest{Level: 0, TransitionTime: nullable(u16(10))}); err != nil {
 			t.Fatal(err)
 		}
-		wantLog(t, d, "ramp 1 1s true")
+		wantLog(t, d, "ramp 1 1s false")
 		sleep(500 * time.Millisecond)
 		if !d.OnOff() {
 			t.Fatal("switched off before the ramp arrived")
@@ -428,7 +428,7 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 			lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeUp, StepSize: 20, TransitionTime: nullable(u16(20))}); err != nil {
 			t.Fatal(err)
 		}
-		wantLog(t, d, "on", "ramp 21 3s true")
+		wantLog(t, d, "on", "ramp 21 3s false")
 		sleep(4 * time.Second)
 
 		// MoveWithOnOff down, then StopWithOnOff part-way: the pending
@@ -437,7 +437,7 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 			lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(10))}); err != nil {
 			t.Fatal(err)
 		}
-		wantLog(t, d, "ramp 1 2s true")
+		wantLog(t, d, "ramp 1 2s false")
 		sleep(time.Second)
 		if _, err := srv.MatterInvoke(ctx, lvldef.CmdStopWithOnOff, lvldef.StopWithOnOffRequest{}); err != nil {
 			t.Fatal(err)
@@ -481,7 +481,7 @@ func TestNativeSourceOwedOffAfterHostSwitchedOff(t *testing.T) {
 			lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(10))}); err != nil {
 			t.Fatal(err)
 		}
-		wantLog(t, d, "ramp 1 1s true")
+		wantLog(t, d, "ramp 1 1s false")
 		if err := d.SetOnOff(ctx, false); err != nil {
 			t.Fatal(err)
 		}
@@ -619,7 +619,7 @@ func TestNativeSourceWithoutOnOff(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if want := []string{"ramp 0 0s false", "ramp 0 300ms true", "stop"}; !slices.Equal(dev.log, want) {
+	if want := []string{"ramp 0 0s false", "ramp 0 300ms false", "stop"}; !slices.Equal(dev.log, want) {
 		t.Errorf("device saw %q, want %q", dev.log, want)
 	}
 }

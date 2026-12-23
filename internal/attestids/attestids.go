@@ -27,9 +27,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// Parts of this file are ported from matter.js:
-//   - packages/protocol/src/certificate/kinds/DistinguishedName.ts: the fallback encoding of the ids, with its expression and error texts;
-//   - packages/protocol/src/certificate/kinds/Certificate.ts: an error text.
+// The fallback encoding of the ids is matter.js's, its expression and error
+// texts included (packages/protocol/src/certificate/kinds/DistinguishedName.ts),
+// and one more error text is (packages/protocol/src/certificate/kinds/Certificate.ts).
 
 // The Matter attestation DN attributes: matter-oid-vid and matter-oid-pid
 // (matter.js names them VendorID and ProductID, DistinguishedName.ts:244

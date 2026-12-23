@@ -270,7 +270,8 @@ func deniedInSentence(before string) bool {
 // and a source, or [annotatedKey] and the number of code lines and
 // declarations annotated with a source's lines, [namedKey], or
 // [wordingKey] and the hash of a sentence; the sentence's first words, or the
-// source's name; the reason with what was read, a file and its lines. A
+// source's name; the reason with what was read, a file and its lines. With
+// [noticeKey] the row ends the notice of a source. A
 // row holds for its words, or up to its number, only.
 const DecidedFile = "script/headercheck/decided.tsv"
 
@@ -280,6 +281,10 @@ const openingWords = 8
 // namedKey is the key of a decision that a test file names a test file of the
 // source, which its row gives, and ports no case of it.
 const namedKey = "names a test"
+
+// noticeKey is the key of a decision that the code of a file, which had the
+// notice of the source its row gives, was read and has no portion of it.
+const noticeKey = "notice"
 
 type decision struct{ path, key, opening string }
 
@@ -306,6 +311,28 @@ func (d *Decisions) withoutPorts(name string, o origins) origins {
 		}
 	}
 	return o
+}
+
+// NoticeEnded reports whether a read found that name has no portion of s: a
+// row of [DecidedFile], or a comparison in [ComparedFile] that is none.
+func (t *Tree) NoticeEnded(name string, s Source) bool {
+	for _, key := range []string{noticeKey, namedKey} {
+		if slices.Contains(t.decided.rows, decision{name, key, s.String()}) {
+			return true
+		}
+	}
+	return slices.ContainsFunc(t.compared.Rows, func(r ComparedRow) bool { return r.Path == name && r.Source == s })
+}
+
+// useEnded marks the rows of name that end a notice it does not have.
+func (t *Tree) useEnded(name string) {
+	have := t.Verdict(name).Sources()
+	for s := range have {
+		row := decision{name, noticeKey, Source(s).String()} //nolint:gosec // G115: an index of the array of sources
+		if !have[s] && slices.Contains(t.decided.rows, row) {
+			t.decided.use(row)
+		}
+	}
 }
 
 // ReadDecisions reads the list of the module at root.

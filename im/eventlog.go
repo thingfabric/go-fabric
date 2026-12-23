@@ -74,8 +74,8 @@ func ownedBy(f datatype.FabricIndex, has bool, accessing datatype.FabricIndex) b
 	return has && f != datatype.NoFabric && f == accessing
 }
 
-// bufferConfig sizes the event buffer. Ported from matter.js HEAD
-// packages/protocol/src/events/OccurrenceManager.ts (BufferConfig): one
+// bufferConfig sizes the event buffer as matter.js's BufferConfig does
+// (packages/protocol/src/events/OccurrenceManager.ts): one
 // buffer across all priorities, harvested down to MinEventAllowance when it
 // grows past MaxEventAllowance, with a floor under the non-critical classes
 // so a burst of Debug traffic cannot starve Info entirely.
@@ -379,8 +379,9 @@ func (l *EventLog) DropFabric(fabricIndex datatype.FabricIndex) int {
 // below that threshold, so the cost is paid once per MaxEventAllowance -
 // MinEventAllowance appends rather than on every one.
 //
-// Ported from matter.js HEAD
-// packages/protocol/src/events/OccurrenceManager.ts #dropOldOccurrences.
+// Follows matter.js
+// packages/protocol/src/events/OccurrenceManager.ts:347-426 at effbe2151,
+// #dropOldOccurrences, statement by statement.
 // Two rules carry the behaviour:
 //
 //   - Classes are harvested in the order Debug, Info, Critical, so a

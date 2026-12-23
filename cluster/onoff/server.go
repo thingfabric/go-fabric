@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
@@ -55,7 +56,8 @@ const hold = 0xFFFF
 // server takes: it may confirm the change through [Server.Set] before it
 // returns, on its own goroutine or from any other, and it may read the
 // server. Commands, writes and the countdown ticks stay serialised behind
-// it — the next one waits until it returned. A Set that lands while the
+// it — the next one waits until it returned, so one the Sink itself sends
+// is refused ([ErrInCommand]). A Set that lands while the
 // Sink runs is stored and reported at once; when the Sink consents, the
 // command stores its own OnOff over it (see [Server.Set]).
 type Sink interface {
@@ -401,6 +403,9 @@ func (s *Server) store(ctx context.Context, st state) {
 // the Sink fn calls runs outside s.mu.
 func (s *Server) command(fn func(ctx context.Context, st *state, fields any) error) specserver.CommandHandler {
 	return func(ctx context.Context, fields any) (any, error) {
+		if s.runningIn(ctx) != nil {
+			return nil, ErrInCommand
+		}
 		s.op.Lock()
 		defer s.op.Unlock()
 		st := s.load()
@@ -421,8 +426,12 @@ func (s *Server) command(fn func(ctx context.Context, st *state, fields any) err
 // recall inside OnWithRecallGlobalScene) is not undone. Only OnOff can
 // have moved: the host's setter changes nothing else, and every other
 // change waits in the queue (s.op) the caller holds. The caller holds
-// neither s.mu nor anything [Server.Set] takes.
+// neither s.mu nor anything [Server.Set] takes. The host's call runs under a
+// context that names it, so what it sends this server is refused instead of
+// waiting for it ([ErrInCommand]).
 func (s *Server) setOnOff(ctx context.Context, st *state, on bool) error {
+	ctx, end := s.within(ctx, nil)
+	defer end()
 	switch {
 	case st.device != nil:
 		if err := st.device.Call(ctx); err != nil {
@@ -545,7 +554,9 @@ func (s *Server) onWithRecallGlobalScene(ctx context.Context, st *state, _ any) 
 	wasOn := st.onOff
 	if sc := s.scenesPort(); sc != nil {
 		if fabric := accessingFabric(ctx); fabric != 0 {
-			sc.RecallGlobalScene(context.WithValue(ctx, inCommandKey{}, &inCommand{srv: s, st: st}), datatype.FabricIndex(fabric))
+			recall, end := s.within(ctx, st)
+			sc.RecallGlobalScene(recall, datatype.FabricIndex(fabric))
+			end()
 		}
 	}
 	st.globalSceneControl = true
@@ -582,19 +593,46 @@ func (s *Server) scenesPort() Scenes {
 	return s.scenes
 }
 
-// inCommandKey marks a context that carries the state of a command this
-// server is running (under s.op), so a scene value applied from inside it
-// — OnWithRecallGlobalScene's recall — changes that state instead of
-// waiting for the lock the command holds.
+// ErrInCommand is the refusal of a command, a write, a [Server.Switch] or a
+// scene's values that a host sends the server from inside the call the server
+// makes for a command it is running: the [Sink]'s, or the
+// levelcontroldef.NativeRamp's in its place. It would wait for that command,
+// which waits for the call. The server knows it by the call's context; under
+// another one it does wait, and neither returns.
+var ErrInCommand = errors.New("onoff: sent from inside the host's call of a running OnOff command, which it would wait for")
+
+// inCommandKey marks a context as inside a command this server is running
+// (under s.op).
 type inCommandKey struct{}
 
 // ModuleRequestKey marks inCommandKey as a module-owned context key
 // (internal/hostcall.RequestKey): a host call's entry masks it.
 func (inCommandKey) ModuleRequestKey() {}
 
+// inCommand is one stretch of a command of srv. st is its state while the
+// recall of OnWithRecallGlobalScene runs, whose scene values change that state
+// instead of waiting for the lock the command holds; nil while the host's call
+// does, which changes nothing of the command's. over is set when the stretch
+// ended: a context the host kept says nothing any more.
 type inCommand struct {
-	srv *Server
-	st  *state
+	srv  *Server
+	st   *state
+	over atomic.Bool
+}
+
+// within is ctx inside the running command, until end.
+func (s *Server) within(ctx context.Context, st *state) (inside context.Context, end func()) {
+	in := &inCommand{srv: s, st: st}
+	return context.WithValue(ctx, inCommandKey{}, in), func() { in.over.Store(true) }
+}
+
+// runningIn returns the command of this server ctx is inside of, nil for none.
+func (s *Server) runningIn(ctx context.Context) *inCommand {
+	in, _ := ctx.Value(inCommandKey{}).(*inCommand)
+	if in == nil || in.srv != s || in.over.Load() {
+		return nil
+	}
+	return in
 }
 
 // timerContext is the context a timer armed under ctx runs its sink calls
@@ -621,8 +659,11 @@ func timerContext(ctx context.Context) context.Context {
 // drops the pending value (:63, :292-296). An immediate On or Off that
 // fails is the error.
 func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error {
-	if ic, ok := ctx.Value(inCommandKey{}).(*inCommand); ok && ic != nil && ic.srv == s {
-		_, err := s.applySceneValues(ctx, ic.st, values, transitionMs)
+	if in := s.runningIn(ctx); in != nil {
+		if in.st == nil {
+			return ErrInCommand
+		}
+		_, err := s.applySceneValues(ctx, in.st, values, transitionMs)
 		return err
 	}
 	s.op.Lock()
@@ -821,6 +862,9 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 //
 // It names the attributes the generated server's write changed.
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	if s.runningIn(ctx) != nil {
+		return nil, ErrInCommand
+	}
 	s.op.Lock()
 	defer s.op.Unlock()
 	changed, err := s.srv.MatterWrite(ctx, attrID, value)
@@ -879,8 +923,8 @@ func (s *Server) Switch(ctx context.Context, on bool) error {
 	}
 	// Inside a command of this server — the recall of
 	// OnWithRecallGlobalScene — the switch is that command's.
-	if ic, ok := ctx.Value(inCommandKey{}).(*inCommand); ok && ic != nil && ic.srv == s {
-		return run(ctx, ic.st, nil)
+	if in := s.runningIn(ctx); in != nil && in.st != nil {
+		return run(ctx, in.st, nil)
 	}
 	_, err := s.command(run)(ctx, nil)
 	return err
