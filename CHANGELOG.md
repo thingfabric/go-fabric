@@ -49,6 +49,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- `cluster/core`: an AuxiliaryAccessUpdated event for two changes of a fabric names the administrator of the later one, also when the source could not be read after the first; it named the first one's then, unless the second was made by a Groupcast command.
 - `controller/commissioner`: an observer of `FabricAuthority.OnFabricAdded` that panics is logged and the others still run; the panic left `CreateFabric`.
 - `cluster/core`: the operations of a zero `FailSafeControl`, which no server made, panic; they were an error, nothing or disarmed, one by one. `NewOperationalCredentials` refuses it as before.
 - **Break:** `client/interaction` (also `controller/client`): what keeps a subscription alive is one value, `SubscribeRequest.Sustain *SustainOptions`; nil is a subscription that ends with its loss. `SustainOptions` has the fields only a sustained subscription read: `Retries`, `BootstrapRead`, `RefreshRequest`, `ActiveChanged`, `MaxEventNumberChanged`, `Wakefulness`, `PeerFed`. Migration: `Sustain: &client.SustainOptions{ActiveChanged: …}` for `Sustain: true, ActiveChanged: …`. openccu-loom (0a386c9e), go-ha2fabric (fc8ace1), go-fabric-ui (3b6f76c) and go-fabric-server (4e5a9e4) sustain no subscription of their own.

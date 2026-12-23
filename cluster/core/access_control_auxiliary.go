@@ -105,15 +105,16 @@ func (a *AccessControl) registerAuxiliaryProvider(ctx context.Context, src Auxil
 		// under the context of the command that runs the reload, and that
 		// command's node is no administrator of the changed fabric (review
 		// II, R2-P7-acl-01).
-		if own, ok := made[fabric]; batched && ok {
-			if a.auxDeferred == nil {
-				a.auxDeferred = auxChanges{}
-			}
-			a.auxDeferred[fabric] = own
+		var change auxChanges
+		if own, ok := made[fabric]; ok {
+			change = auxChanges{fabric: own}
+		}
+		if batched {
+			a.auxDeferred = change.over(a.auxDeferred)
 		}
 		a.mu.Unlock()
 		if !batched {
-			a.syncAuxiliary(changeCtx, true, nil, made)
+			a.syncAuxiliary(changeCtx, true, change, made)
 		}
 	})
 }
@@ -179,18 +180,22 @@ func (a *AccessControl) settleOwedAuxiliary(ctx context.Context) {
 // fabric's event never names a node of another fabric's request (review II,
 // R2-P6-conc-1007).
 //
-// Which change that is, when several are known of a fabric: the one a batch
-// deferred, else the one an earlier, failed synchronisation owes, else that
-// of the request that runs this one (own). So a later change by another
-// administrator is reported with the failed one's node, unless it was made
-// in a batch.
+// Of several changes of a fabric it names the latest: changes are the new
+// ones, a later one in the place of an earlier, and they count before those
+// an earlier, failed synchronisation owes. So does matter.js, where a later
+// writer of a transaction takes the place of an earlier
+// (packages/node/src/behaviors/groupcast/GroupcastServer.ts:632-634,
+// :785-802 at effbe2151) and one run names one context
+// (AccessControlServer.ts:524-526, :534). request is that of the command
+// behind this run, which signalled no change of its own fabric: it is named
+// only where nothing else is known, never for a change another left owed.
 //
 // A read of the source that fails applies nothing and owes the whole
 // synchronisation (auxOwed), but for the changes of fabrics dropped
 // meanwhile (review II, R4-err-4055). The failure is logged at Warn when
 // nothing was owed before the run and at Debug when the run failed to settle
 // a debt already owed (#621).
-func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, deferred, own auxChanges) {
+func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, changes, request auxChanges) {
 	a.mu.RLock()
 	src := a.auxSource
 	a.mu.RUnlock()
@@ -201,7 +206,7 @@ func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, deferred, 
 	a.mu.Lock()
 	owed := a.auxOwed
 	a.auxOwed = nil
-	changes := own
+	known := request
 	if owed != nil {
 		// What is owed was made by fabrics that are still there: a drop
 		// takes theirs out. From here on it cannot, so the epoch tells.
@@ -209,17 +214,17 @@ func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, deferred, 
 			c.epoch = a.aclDropEpoch[f]
 			owed.changes[f] = c
 		}
-		changes = owed.changes.over(changes)
+		known = owed.changes.over(known)
 	}
-	changes = deferred.over(changes)
+	changes = changes.over(known)
 	a.mu.Unlock()
 	entries, err := auxiliaryEntries(ctx, src, 0)
 	// The fabrics the events go to are read before anything is applied: a
 	// run that applied the entries and then failed to read them would leave
 	// the next one nothing to report.
-	var known []datatype.FabricIndex
+	var fabrics []datatype.FabricIndex
 	if err == nil && emit {
-		known, err = src.Fabrics(ctx)
+		fabrics, err = src.Fabrics(ctx)
 	}
 	if err != nil {
 		a.mu.Lock()
@@ -256,7 +261,7 @@ func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, deferred, 
 		return
 	}
 	for _, fabric := range changed {
-		if !slices.Contains(known, fabric) {
+		if !slices.Contains(fabrics, fabric) {
 			continue
 		}
 		change, made := changes[fabric]

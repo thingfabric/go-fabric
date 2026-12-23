@@ -74,10 +74,10 @@ func (r *twoChangesRig) named(t *testing.T, fabric uint8, want datatype.NodeID) 
 	}
 }
 
-// TestAuxiliaryTwoChangesOfOneFabric holds which administrator one event for
-// two changes of a fabric names. Inside a batch it is the later one's, also
-// after a change whose synchronisation failed; outside a batch the failed
-// change's stays.
+// TestAuxiliaryTwoChangesOfOneFabric: one event for two changes of a fabric
+// names the later one's administrator, inside a batch and outside, also when
+// the synchronisation of the first failed. A command that closes a batch and
+// signalled no change of the fabric takes no one's place.
 func TestAuxiliaryTwoChangesOfOneFabric(t *testing.T) {
 	t.Parallel()
 	const first, second = 0xA1, 0xA2
@@ -104,14 +104,13 @@ func TestAuxiliaryTwoChangesOfOneFabric(t *testing.T) {
 		r := newTwoChangesRig(t)
 		r.owe(admin(1, first), 1)
 		r.src.add(admin(1, second), 1, true)
-		r.named(t, 1, first)
+		r.named(t, 1, second)
 	})
-	t.Run("a failed one, then the closer of a batch", func(t *testing.T) {
+	t.Run("a failed one, then a batch without one", func(t *testing.T) {
 		t.Parallel()
 		r := newTwoChangesRig(t)
 		r.owe(admin(1, first), 1)
 		r.ac.BeginAuxiliaryBatch()
-		r.src.add(context.Background(), 1, false)
 		r.ac.EndAuxiliaryBatch(admin(1, second))
 		r.named(t, 1, first)
 	})
