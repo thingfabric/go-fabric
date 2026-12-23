@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+//
+// Structure: parallel to support/chip-testing/test/cert/tc-dd-support.ts (matter.js) — pin lifts are followed function by function.
 
 //go:build chiptool
 

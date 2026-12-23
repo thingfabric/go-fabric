@@ -353,7 +353,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/script/fixtures", min: 84, why: "the merge row by row, and run against a repository and artefacts built in the test; main (flags, the exit) and the errors of the file system are exercised by make chiptool-fixtures-apply"},
 	{pkg: "thingfabric.dev/go-fabric/script/headercheck", min: 85, why: "the measurement, the record, the lists and the rewriting run against a fixture module and clones built in the test; main (flags, the exit) and the errors of git are exercised by make header-check"},
 	{pkg: "thingfabric.dev/go-fabric/script/headercheck/fileheader", min: 82, why: "the rules are tested case by case; the check of the whole tree runs in the root package's TestLicenseHeaderOnEveryGoFile, which this package's coverage does not see"},
-	{pkg: "thingfabric.dev/go-fabric/script/headercheck/structure", min: 81, why: "the readers and both measures are tested on small sources; Render, which writes the plants, runs from the tests of the command"},
+	{pkg: "thingfabric.dev/go-fabric/script/headercheck/structure", min: 87, why: "the readers and both measures are tested on small sources; Render, which writes the plants, runs from the tests of the command"},
 	{pkg: "thingfabric.dev/go-fabric/script/slogkeys", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/refusalcheck", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/schemaconst", min: 94, why: "the constant and identifier readers run against fixture files"},

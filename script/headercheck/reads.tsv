@@ -2160,7 +2160,7 @@ script/clustergen/quiet.go	025ff473f7be	mirrors behaviour	matter.js	packages/gen
 script/clustergen/relaxed.go	eaa2044632e6	mirrors behaviour	-	-	whole	-
 script/clustergen/relaxed_test.go	954aef135f42	own	-	-	whole	-
 script/clustergen/snapshot.go	e4d1b8838c05	own	-	-	whole	-
-script/coverfloor/floors.go	506b72af309a	own	-	-	whole	-
+script/coverfloor/floors.go	9017049437cd	own	-	-	whole	-
 script/coverfloor/main.go	0be0acfd8f4b	own	-	-	whole	-
 script/dclsnapshot/main.go	365d7b81d0de	own	-	-	whole	-
 script/devicegen/configfill.go	bba7c2f1f12a	own	-	-	whole	-
