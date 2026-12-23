@@ -10,7 +10,6 @@ client/exchange/exchange.go	matter.js	packages/protocol/src/protocol/MessageExch
 client/exchange/session.go	matter.js	packages/protocol/src/session/NodeSession.ts	names
 client/exchange/session.go	matter.js	packages/protocol/src/session/Session.ts	names
 client/interaction/input_chunk_timestamps_parity_matterjs_test.go	matter.js	packages/protocol/test/action/client/InputChunkTest.ts	bodies
-client/interaction/provider.go	matter.js	packages/protocol/src/peer/PeerExchangeProvider.ts	names
 client/interaction/provider.go	matter.js	packages/protocol/src/protocol/ExchangeProvider.ts	names
 client/interaction/report.go	matter.js	packages/protocol/src/action/client/InputChunk.ts	names
 client/interaction/subscriptions.go	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	names
