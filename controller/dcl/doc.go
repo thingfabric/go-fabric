@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package dcl is the controller's use of the CSA Distributed Compliance
-// Ledger: the port of matter.js packages/protocol/src/dcl/ at 0ceb202d
+// Ledger, with the behaviour of matter.js packages/protocol/src/dcl/ at 0ceb202d
 // (ADR 0020 stage 6) — [CertificateStore] the parts of
 // DclCertificateService.ts the attestation check consults (the PAA and CD
 // signer trust store, refreshed daily, and the CRL revocation check of
