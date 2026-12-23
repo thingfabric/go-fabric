@@ -58,6 +58,7 @@ func (c *countedConn) Disconnect() error {
 // effbe2151, by meaning: three attempts, one right after the other, and what
 // ends them early.
 func TestDialAttemptsParityMatterJS(t *testing.T) { //nolint:gocognit // one subtest per case
+	t.Parallel()
 	refused := errors.New("the radio refuses")
 	peripheral := func() *bletest.Peripheral { return &bletest.Peripheral{Address: "AA"} }
 	dial := func(ctx context.Context, c *attemptsCentral, o ble.DialOptions) (*ble.Channel, error) {
