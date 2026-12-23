@@ -71,7 +71,7 @@ func pbkdfRequestWith(t *testing.T, overrides ...pbkdfRequestField) []byte {
 // rethrows it as UnexpectedDataError
 // (packages/protocol/src/securechannel/SecureChannelMessenger.ts:123-137),
 // read inside handlePairingRequest
-// (packages/protocol/src/session/pase/PaseServer.ts:150,
+// (packages/protocol/src/session/pase/PaseServer.ts:124-150,
 // packages/protocol/src/session/pase/PaseMessenger.ts:37), whose throw is
 // answered (PaseServer.ts:102-108, cancelPairing) and counted as a failed
 // attempt of the window (PaseServer.ts:118-120, pairingFailed;

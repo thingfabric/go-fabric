@@ -731,3 +731,8 @@ func (p *rtcPeer) close() {
 	_ = p.in.Close()
 	_ = p.cmd.Wait()
 }
+
+// typed is an answer whose text is a value.
+func typed(value string, o observation) (promptAnswer, error) {
+	return promptAnswer{value, o}, nil
+}

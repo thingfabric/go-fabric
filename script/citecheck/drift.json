@@ -88,7 +88,7 @@
   },
   {
     "file": "bridge/case_sigma3_after_completion_test.go",
-    "line": 315,
+    "line": 314,
     "citation": "packages/protocol/src/protocol/MessageExchange.ts:514-524",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "at": "effbe2151",
@@ -910,7 +910,7 @@
   },
   {
     "file": "examples/reference-bridge/main.go",
-    "line": 614,
+    "line": 611,
     "citation": "OtaRequestorTestInstance.ts:65",
     "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
     "at": "effbe2151",

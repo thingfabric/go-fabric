@@ -121,7 +121,7 @@ func (g *groupMembership) start(h groupHost, member multicastMember) {
 
 // stop detaches the socket and leaves every address it joined, before the
 // socket closes, as matter.js does
-// (packages/node/src/behavior/system/network/ServerGroupNetworking.ts:232-247 at
+// (packages/node/src/behavior/system/network/ServerGroupNetworking.ts:233-247 at
 // effbe2151).
 func (g *groupMembership) stop() {
 	g.mu.Lock()

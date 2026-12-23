@@ -1,4 +1,8 @@
 # path	source	source file
+bridge/handshake_retransmit_parity_matterjs_test.go	matter.js	packages/protocol/src/session/case/CaseServer.ts
+bridge/outbound_reliable_unsecured_bound_test.go	matter.js	packages/protocol/src/session/SessionIntervals.ts
+bridge/reply.go	matter.js	packages/protocol/src/session/NodeSession.ts
+bridge/supersession.go	matter.js	packages/node/src/node/server/ServerSubscription.ts
 controller/client/client_structure_jobs_parity_matterjs_test.go	matter.js	packages/node/src/node/client/ClientStructure.ts
 controller/client/cluster.go	matter.js	packages/node/src/node/client/ClientStructure.ts
 controller/client/config.go	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts

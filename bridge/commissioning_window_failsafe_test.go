@@ -31,7 +31,7 @@ func windowOverGC(t *testing.T) (*bridge.CommissioningWindow, *core.GeneralCommi
 // (review II, R2-P2-comm-08): opening a commissioning window arms no
 // fail-safe — the commissioner's ArmFailSafe, or the 60 s arm of its PASE
 // session, does, as in matter.js at effbe2151
-// (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:99-112,
+// (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:70-113,
 // openCommissioningWindow opens the window;
 // packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:57-67,
 // #handleAddedPaseSessions arms 60 s per PASE session).
