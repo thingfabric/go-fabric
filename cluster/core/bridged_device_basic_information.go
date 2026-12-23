@@ -207,7 +207,8 @@ var ErrConfigurationVersionNotEnabled = errors.New("core: this bridged device se
 
 // NewBridgedDeviceBasicInformation constructs the cluster from cfg. It
 // refuses a VendorID, ProductID or UniqueID that is no device identity
-// ([ErrBridgedIdentity]).
+// ([ErrBridgedIdentity]), and a stated value or a UniqueID beyond its
+// attribute's constraint.
 //
 // No attribute is derived from another: a SerialNumber equal to UniqueID is
 // what matter.js warns about (basic-information-validators.ts:42-44 at
@@ -239,7 +240,23 @@ func checkBridgedConfig(cfg BridgedConfig) error {
 			return err
 		}
 	}
-	return CheckBridgedUniqueID(cfg.uniqueID(), true)
+	if err := CheckBridgedUniqueID(cfg.uniqueID(), true); err != nil {
+		return err
+	}
+	// The served attributes, each to its constraint in the generated
+	// definition, as a controller's write is held to it.
+	values := st.AttributeValues()
+	values[bridgedBasicInfoAttrUniqueID] = cfg.uniqueID()
+	for _, id := range append([]datatype.AttributeID{bridgedBasicInfoAttrUniqueID, bridgedBasicInfoAttrNodeLabel}, bridgedDescribed...) {
+		v, stated := values[id]
+		if !stated {
+			continue
+		}
+		if err := specserver.CheckWrite(bdbidef.Definition, 0, id, v, nil); err != nil {
+			return fmt.Errorf("core: BridgedDeviceBasicInformation %s: %w", bdbidef.Definition.Attribute(id).Name, err)
+		}
+	}
+	return nil
 }
 
 // uniqueID is the UniqueID cfg describes.

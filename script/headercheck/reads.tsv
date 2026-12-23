@@ -529,7 +529,7 @@ cluster/core/basic_information_parity_test.go	e60cc6a65fa8	mirrors behaviour	mat
 cluster/core/basic_information_validators_parity_matterjs_test.go	beb5b29d78bf	ported test	matter.js	packages/node/test/behaviors/basic-information/BasicInformationValidatorsTest.ts	passages	-
 cluster/core/binding.go	6bf44e5ac390	mirrors behaviour	matter.js	packages/node/src/behaviors/binding/BindingServer.ts	whole	-
 cluster/core/binding_endpoint_zero_test.go	2e954139708a	mirrors behaviour	matter.js	packages/model/src/standard/elements/binding.element.ts	passages	-
-cluster/core/bridged_device_basic_information.go	bd29e6705ef2	mirrors behaviour	matter.js	packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts	whole	-
+cluster/core/bridged_device_basic_information.go	2db1306758c8	mirrors behaviour	matter.js	packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts	whole	-
 cluster/core/bridged_device_basic_information_identity_parity_matterjs_test.go	dd801e5858c1	mirrors behaviour	matter.js	packages/node/src/behaviors/basic-information/basic-information-validators.ts	whole	-
 cluster/core/bridged_device_basic_information_parity_test.go	a64ec46ca5ed	mirrors behaviour	matter.js	packages/model/src/standard/elements/bridged-device-basic-information.element.ts	passages	-
 cluster/core/capability_minima_parity_matterjs_test.go	9482ce12e788	ported test	matter.js	packages/node/test/behaviors/basic-information/CapabilityMinimaTest.ts	passages	-
@@ -1478,7 +1478,7 @@ eligibility/eligibility_test.go	ed2cbb56fdfb	own	-	-	whole	-
 eligibility/vendor_name.go	657f228e5675	own	-	-	whole	-
 endpoint/aggregator_role_parity_matterjs_test.go	433c8e0c6370	mirrors behaviour	matter.js	packages/node/src/storage/server/ServerEndpointStores.ts	passages	-
 endpoint/allocate.go	e1e89b7b78aa	mirrors behaviour	matter.js	packages/node/src/storage/server/ServerEndpointStores.ts	whole	-
-endpoint/assembler.go	fc434d72bfed	mirrors behaviour	matter.js	packages/node/src/behaviors/descriptor/DescriptorServer.ts	whole	-
+endpoint/assembler.go	9a14e54bcdaf	mirrors behaviour	matter.js	packages/node/src/behaviors/descriptor/DescriptorServer.ts	whole	-
 endpoint/assembler_concurrent_w2b5_test.go	4a067f9af04b	own	-	-	whole	-
 endpoint/binding_mount.go	ab44a7a2a73a	mirrors behaviour	matter.js	packages/node/src/node/server/DeviceTypeConformanceService.ts	whole	-
 endpoint/bridged_info_check.go	685fc281c06f	mirrors behaviour	matter.js	packages/node/src/behavior/state/validation/constraint.ts	whole	-

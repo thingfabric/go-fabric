@@ -76,7 +76,8 @@ type Spec struct {
 	// bridged endpoint's of the node ([ErrUniqueIDShared]). nil serves a
 	// hash of StableKey, the same after every restart. The value holds for
 	// the endpoint's life: another one under the same StableKey is a new
-	// instance ([Spec.Instance]).
+	// instance ([Spec.Instance]), of the endpoint and of its Parts. A part
+	// serves none; one it states is not read.
 	BridgedBasicInformation bdbidef.Patch
 	// FriendlyName is the finished BridgedDeviceBasicInformation
 	// NodeLabel. The assembly caps it at the Matter 32-byte maximum but

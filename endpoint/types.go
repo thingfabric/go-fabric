@@ -442,7 +442,8 @@ type endpointState struct {
 	// instance is the [Spec.Instance] the state was bound for; assembled
 	// is set on a state the registry bound (never on a bare endpoint's
 	// private one). The registry's mu guards instance.
-	// uniqueID is the UniqueID it was bound for; it never changes.
+	// uniqueID is the UniqueID it was bound for, a part's that of its
+	// bridged endpoint; it never changes.
 	instance  any
 	uniqueID  string
 	assembled bool
