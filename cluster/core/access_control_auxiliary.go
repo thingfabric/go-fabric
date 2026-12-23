@@ -29,6 +29,53 @@ func (a *AccessControl) featureMap() uint32 {
 	return accessControlFeatureExtension
 }
 
+// auxChange is a change of a fabric's auxiliary entries by a request of that
+// fabric: what is kept of the request until the event that names its node.
+type auxChange struct {
+	// admin is the node behind the request, nil for a PASE session.
+	admin *datatype.NodeID
+	// epoch is the fabric's drop epoch (aclDropEpoch) the change was noted
+	// at: once it moved, the fabric that made the change is gone (#619).
+	epoch uint64
+}
+
+// auxChanges are the last known change of each fabric.
+type auxChanges map[datatype.FabricIndex]auxChange
+
+// over is c laid over older: where both know a change of a fabric, c's
+// counts. It changes neither.
+func (c auxChanges) over(older auxChanges) auxChanges {
+	out := make(auxChanges, len(older)+len(c))
+	maps.Copy(out, older)
+	maps.Copy(out, c)
+	return out
+}
+
+// auxDebt is a synchronisation whose read of the source failed.
+type auxDebt struct {
+	// emit is whether it fires events.
+	emit bool
+	// changes are the ones it was for: its events name the nodes behind
+	// them (review II, R4-err-4055).
+	changes auxChanges
+}
+
+// changesOfLocked are the changes the request behind ctx stands for: the one
+// of its own fabric, and none without a request or a fabric. In a batch the
+// fabric is the one that was there when the batch was opened for it. Called
+// with mu held.
+func (a *AccessControl) changesOfLocked(ctx context.Context) auxChanges {
+	f, ok := requestFabricOf(ctx)
+	if !ok {
+		return nil
+	}
+	epoch, noted := a.auxBatchEpochs[f]
+	if !noted {
+		epoch = a.aclDropEpoch[f]
+	}
+	return auxChanges{f: {admin: adminNodeIDOf(ctx), epoch: epoch}}
+}
+
 func (a *AccessControl) auxiliaryEnabled() bool {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
@@ -45,38 +92,39 @@ func (a *AccessControl) registerAuxiliaryProvider(ctx context.Context, src Auxil
 	a.mu.Lock()
 	a.auxSource = src
 	a.mu.Unlock()
-	a.syncAuxiliary(ctx, false)
+	a.syncAuxiliary(ctx, false, nil, nil)
 	src.OnGroupcastChanged(func(changeCtx context.Context, fabric datatype.FabricIndex) {
 		a.mu.Lock()
+		made := a.changesOfLocked(changeCtx)
 		batched := a.auxBatch > 0
 		// Only a change a request made names a node: a change without one
 		// — GroupKeyManagement's retry of a stale group state, a forget —
-		// neither records a context nor displaces the one a request
-		// recorded (review II, R2-P6-err-1701 R3-1). Nor does a request of
+		// neither records one nor displaces the one a request recorded
+		// (review II, R2-P6-err-1701 R3-1). Nor does a request of
 		// another fabric: GroupKeyManagement reloads every stale fabric
 		// under the context of the command that runs the reload, and that
 		// command's node is no administrator of the changed fabric (review
 		// II, R2-P7-acl-01).
-		if f, _, request := contract.SubjectOf(changeCtx).FabricView(); batched && request && f == fabric {
+		if own, ok := made[fabric]; batched && ok {
 			if a.auxDeferred == nil {
-				a.auxDeferred = make(map[datatype.FabricIndex]context.Context)
+				a.auxDeferred = auxChanges{}
 			}
-			a.auxDeferred[fabric] = changeCtx
+			a.auxDeferred[fabric] = own
 		}
 		a.mu.Unlock()
 		if !batched {
-			a.syncAuxiliary(changeCtx, true)
+			a.syncAuxiliary(changeCtx, true, nil, made)
 		}
 	})
 }
 
 // beginAuxiliaryBatch defers the synchronisation of source changes until
 // the matching endAuxiliaryBatch. It notes the drop epoch of the fabric of
-// the request behind ctx, the first one per fabric while batches are open:
-// the request that closes the batch is the synchronisation's actor, and a
-// drop of its fabric during the batch is seen there (#619).
+// the request behind ctx, the first one per fabric while batches are open
+// (auxBatchEpochs).
 func (a *AccessControl) beginAuxiliaryBatch(ctx context.Context) {
 	a.mu.Lock()
+	defer a.mu.Unlock()
 	a.auxBatch++
 	if f, ok := requestFabricOf(ctx); ok {
 		if a.auxBatchEpochs == nil {
@@ -86,85 +134,63 @@ func (a *AccessControl) beginAuxiliaryBatch(ctx context.Context) {
 			a.auxBatchEpochs[f] = a.aclDropEpoch[f]
 		}
 	}
-	a.mu.Unlock()
 }
 
 // endAuxiliaryBatch closes a batch and, once no batch is open,
 // synchronises once: a change of the closing command's own fabric names
-// the node of ctx, a change another source signalled meanwhile the node
-// of its own context (auxDeferred).
+// the node of ctx, a change another request signalled meanwhile the node
+// of its own (auxDeferred).
 func (a *AccessControl) endAuxiliaryBatch(ctx context.Context) {
 	a.mu.Lock()
 	if a.auxBatch > 0 {
 		a.auxBatch--
 	}
-	open := a.auxBatch > 0
-	var (
-		deferred map[datatype.FabricIndex]context.Context
-		noted    map[datatype.FabricIndex]uint64
-	)
-	if !open {
-		deferred, a.auxDeferred = a.auxDeferred, nil
-		// The drop epochs of the taken contexts, noted in the hold that
-		// takes them: a drop before the synchronisation's own take is
-		// seen there too (#619).
-		noted = a.dropEpochsLocked(deferred)
-		// The epochs the batch's openers noted at its begin are older and
-		// win: a drop during the batch is seen for the closer's own fabric
-		// too, which the synchronisation notes only at its take.
-		maps.Copy(noted, a.auxBatchEpochs)
-		a.auxBatchEpochs = nil
+	if a.auxBatch > 0 {
+		a.mu.Unlock()
+		return
 	}
+	closer, deferred := a.changesOfLocked(ctx), a.auxDeferred
+	a.auxDeferred, a.auxBatchEpochs = nil, nil
 	a.mu.Unlock()
-	if !open {
-		a.syncAuxiliaryAs(ctx, ctx, true, deferred, noted)
-	}
-}
-
-// syncAuxiliary recomputes the auxiliary entries and, for every fabric whose
-// entries changed, bumps the DataVersion and — with emit — fires
-// AuxiliaryAccessUpdated naming the administering node: the node of the
-// change's own context a batch deferred (endAuxiliaryBatch, owed contexts),
-// else the node of ctx when ctx is a
-// request of that fabric, else none — a fabric's event never names a node
-// of another fabric's request (review II, R2-P6-conc-1007). A fabric that
-// no longer exists gets no event. Mirrors matter.js AccessControlServer
-// #syncAuxAcl.
-func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool) {
-	a.syncAuxiliaryAs(ctx, ctx, emit, nil, nil)
+	a.syncAuxiliary(ctx, true, deferred, closer)
 }
 
 // settleOwedAuxiliary runs the synchronisation a failed read of the source
-// owes (auxOwed), before a read of the cluster serves its attributes
+// owes, before a read of the cluster serves its attributes
 // (review II, R4-err-4055). The dispatcher takes a read's DataVersion
 // before its value, so the read that settles reports the version from
 // before the run with the value after it; the next read reports the
-// version the run moved to. The reader made no change, so the run has no
-// actor: each event names the node of its own failed change (auxOwedCtx)
-// or none, never the reader's.
+// version the run moved to. The reader made no change, so none of the run's
+// events names it.
 func (a *AccessControl) settleOwedAuxiliary(ctx context.Context) {
 	a.mu.RLock()
-	owed, emit := a.auxOwed, a.auxOwedEmit
+	owed := a.auxOwed
 	a.mu.RUnlock()
-	if owed {
-		a.syncAuxiliaryAs(ctx, nil, emit, nil, nil)
+	if owed != nil {
+		a.syncAuxiliary(ctx, owed.emit, nil, nil)
 	}
 }
 
-// syncAuxiliaryAs is syncAuxiliary whose source reads run under ctx and
-// whose events name the node of actor (nil: no actor). It first takes the
-// synchronisation a failed read owes, with its contexts — a context in
-// deferred is newer and wins; an owed context wins over actor for its
-// fabric, so a later change by another administrator of that fabric is
-// reported with the earlier failed change's node — and a read of the
-// source that fails owes
-// the whole synchronisation again, its contexts and actor's own fabric's
-// kept, rather than dropping them (review II, R4-err-4055). noted is the
-// drop epoch of each context in deferred as the caller took it (#619);
-// it overrides the epoch noted at this run's own take. The failure is
-// logged at Warn when nothing was owed before the run and at Debug when
-// the run failed to settle a debt already owed (#621).
-func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, deferred map[datatype.FabricIndex]context.Context, noted map[datatype.FabricIndex]uint64) { //nolint:funlen // one sequence: take the owed contexts, read, apply, emit per changed fabric
+// syncAuxiliary recomputes the auxiliary entries under ctx and, for every
+// fabric whose entries changed, bumps the DataVersion and — with emit —
+// fires AuxiliaryAccessUpdated. A fabric that no longer exists gets no
+// event. It mirrors matter.js AccessControlServer #syncAuxAcl but for the
+// node an event names: the one behind that fabric's own change, or none — a
+// fabric's event never names a node of another fabric's request (review II,
+// R2-P6-conc-1007).
+//
+// Which change that is, when several are known of a fabric: the one a batch
+// deferred, else the one an earlier, failed synchronisation owes, else that
+// of the request that runs this one (own). So a later change by another
+// administrator is reported with the failed one's node, unless it was made
+// in a batch.
+//
+// A read of the source that fails applies nothing and owes the whole
+// synchronisation (auxOwed), but for the changes of fabrics dropped
+// meanwhile (review II, R4-err-4055). The failure is logged at Warn when
+// nothing was owed before the run and at Debug when the run failed to settle
+// a debt already owed (#621).
+func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, deferred, own auxChanges) {
 	a.mu.RLock()
 	src := a.auxSource
 	a.mu.RUnlock()
@@ -173,14 +199,19 @@ func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, d
 	}
 	a.auxSyncMu.Lock()
 	a.mu.Lock()
-	wasOwed := a.auxOwed
-	deferred = mergeAuxContexts(a.auxOwedCtx, deferred)
-	a.auxOwed, a.auxOwedEmit, a.auxOwedCtx = false, false, nil
-	// The drop epoch of each fabric whose context the run holds, noted in
-	// the hold of mu that takes the contexts: a fabric dropped while the
-	// source is read gets no context back from a failure (#619).
-	epochs := a.auxEpochsLocked(actor, deferred)
-	maps.Copy(epochs, noted)
+	owed := a.auxOwed
+	a.auxOwed = nil
+	changes := own
+	if owed != nil {
+		// What is owed was made by fabrics that are still there: a drop
+		// takes theirs out. From here on it cannot, so the epoch tells.
+		for f, c := range owed.changes {
+			c.epoch = a.aclDropEpoch[f]
+			owed.changes[f] = c
+		}
+		changes = owed.changes.over(changes)
+	}
+	changes = deferred.over(changes)
 	a.mu.Unlock()
 	entries, err := auxiliaryEntries(ctx, src, 0)
 	// The fabrics the events go to are read before anything is applied: a
@@ -191,16 +222,12 @@ func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, d
 		known, err = src.Fabrics(ctx)
 	}
 	if err != nil {
-		if f, ok := requestFabricOf(actor); ok {
-			deferred = mergeAuxContexts(map[datatype.FabricIndex]context.Context{f: actor}, deferred)
-		}
 		a.mu.Lock()
-		a.auxOwed = true
-		a.auxOwedEmit = a.auxOwedEmit || emit
-		a.auxOwedCtx = mergeAuxContexts(a.undroppedLocked(deferred, epochs), a.auxOwedCtx)
+		maps.DeleteFunc(changes, func(f datatype.FabricIndex, c auxChange) bool { return a.aclDropEpoch[f] != c.epoch })
+		a.auxOwed = &auxDebt{emit: emit, changes: changes}
 		a.mu.Unlock()
 		a.auxSyncMu.Unlock()
-		a.logger().Log(ctx, auxSyncFailLevel(wasOwed), "matter.access_control.auxiliary_sync", slog.Any("err", err))
+		a.logger().Log(ctx, auxSyncFailLevel(owed != nil), "matter.access_control.auxiliary_sync", slog.Any("err", err))
 		return
 	}
 	next := make(map[datatype.FabricIndex][]store.ACLEntry)
@@ -228,35 +255,25 @@ func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, d
 	if !emit || emitter == nil {
 		return
 	}
-	var accessing datatype.FabricIndex
-	if actor != nil {
-		accessing, _, _ = contract.SubjectOf(actor).FabricView()
-	}
 	for _, fabric := range changed {
 		if !slices.Contains(known, fabric) {
 			continue
 		}
-		var admin *datatype.NodeID
-		switch own, ok := deferred[fabric]; {
-		case ok:
-			admin = adminNodeIDOf(own) //nolint:contextcheck // own is the deferred change's request context, read for its subject only
-		case accessing == fabric:
-			admin = adminNodeIDOf(actor)
-		case prev == nil:
+		change, made := changes[fabric]
+		if !made && prev == nil {
 			// A nil prev is the baseline no run has applied yet (the
-			// initial synchronisation failed): a fabric no context names
-			// is taken as the registration's state — a change without a
-			// request context in this window is indistinguishable from
-			// it — and emits no event (P10-err-6102). A fabric a context
-			// names takes the two cases above even here, also when that
-			// context changed nothing for it (the closer of an auxiliary
-			// batch is the actor for its own fabric): against the nil
-			// baseline it emits one event whose entries are as they were
-			// (P10S-err-7301, kept).
+			// initial synchronisation failed): a fabric without a known
+			// change is taken as the registration's state — a change
+			// without a request in this window is indistinguishable from
+			// it — and emits no event (P10-err-6102). A fabric with one
+			// emits its event even here, also when the change moved nothing
+			// for it (the closer of a batch stands for its own fabric):
+			// against the nil baseline it is one event whose entries are as
+			// they were (P10S-err-7301, kept).
 			continue
 		}
 		emitter.MatterEmitEvent(ctx, endpoint, accessControlClusterID, accessControlEventAuxiliaryAccessUpd,
-			AuxiliaryAccessUpdatedEvent{AdminNodeID: admin, FabricIndex: fabric}, contract.EventPriorityInfo)
+			AuxiliaryAccessUpdatedEvent{AdminNodeID: change.admin, FabricIndex: fabric}, contract.EventPriorityInfo)
 	}
 }
 
@@ -273,64 +290,11 @@ func auxSyncFailLevel(wasOwed bool) slog.Level {
 	return slog.LevelWarn
 }
 
-// requestFabricOf is the fabric of the request behind actor; false for a
-// nil actor, a context without a request and a session without a fabric.
-func requestFabricOf(actor context.Context) (datatype.FabricIndex, bool) {
-	if actor == nil {
-		return 0, false
-	}
-	f, _, request := contract.SubjectOf(actor).FabricView()
+// requestFabricOf is the fabric of the request behind ctx; false for a
+// context without a request and a session without a fabric.
+func requestFabricOf(ctx context.Context) (datatype.FabricIndex, bool) {
+	f, _, request := contract.SubjectOf(ctx).FabricView()
 	return f, request && f != 0
-}
-
-// auxEpochsLocked notes the drop epoch (aclDropEpoch) of every fabric
-// deferred names and of actor's own fabric. Called with mu held.
-func (a *AccessControl) auxEpochsLocked(actor context.Context, deferred map[datatype.FabricIndex]context.Context) map[datatype.FabricIndex]uint64 {
-	out := a.dropEpochsLocked(deferred)
-	if f, ok := requestFabricOf(actor); ok {
-		out[f] = a.aclDropEpoch[f]
-	}
-	return out
-}
-
-// dropEpochsLocked notes the drop epoch (aclDropEpoch) of every fabric
-// ctxs names. Called with mu held.
-func (a *AccessControl) dropEpochsLocked(ctxs map[datatype.FabricIndex]context.Context) map[datatype.FabricIndex]uint64 {
-	out := make(map[datatype.FabricIndex]uint64, len(ctxs)+1)
-	for f := range ctxs {
-		out[f] = a.aclDropEpoch[f]
-	}
-	return out
-}
-
-// undroppedLocked is ctxs without the fabrics whose drop epoch moved since
-// epochs was noted: a context of a fabric dropped meanwhile goes with the
-// fabric, as dropFabric deletes it from auxOwedCtx. A fabric epochs does
-// not name is dropped too. Called with mu held.
-func (a *AccessControl) undroppedLocked(ctxs map[datatype.FabricIndex]context.Context, epochs map[datatype.FabricIndex]uint64) map[datatype.FabricIndex]context.Context {
-	var out map[datatype.FabricIndex]context.Context
-	for f, c := range ctxs {
-		if e, ok := epochs[f]; !ok || a.aclDropEpoch[f] != e {
-			continue
-		}
-		if out == nil {
-			out = make(map[datatype.FabricIndex]context.Context, len(ctxs))
-		}
-		out[f] = c
-	}
-	return out
-}
-
-// mergeAuxContexts is older with newer laid over it: a fabric newer names
-// keeps newer's context. Nil when both are empty.
-func mergeAuxContexts(older, newer map[datatype.FabricIndex]context.Context) map[datatype.FabricIndex]context.Context {
-	if len(older) == 0 {
-		return newer
-	}
-	out := make(map[datatype.FabricIndex]context.Context, len(older)+len(newer))
-	maps.Copy(out, older)
-	maps.Copy(out, newer)
-	return out
 }
 
 func unionKeys(a, b map[datatype.FabricIndex][]store.ACLEntry) map[datatype.FabricIndex]struct{} {
