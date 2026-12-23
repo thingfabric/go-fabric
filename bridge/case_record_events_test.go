@@ -1084,4 +1084,8 @@ func (r hookedResolver) ResolveSigma1Destination(destinationID [32]byte, initiat
 	return r.inner.ResolveSigma1Destination(destinationID, initiatorRandom)
 }
 
+func (r hookedResolver) ResolveFabricIndex(index datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) {
+	return r.inner.ResolveFabricIndex(index)
+}
+
 func (r hookedResolver) CommitResolution() { r.inner.CommitResolution() }

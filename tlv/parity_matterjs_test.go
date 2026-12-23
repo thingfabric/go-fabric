@@ -88,7 +88,7 @@ func encode(t *testing.T, label string) []byte {
 	case "uint32_explicit_1":
 		enc.PutUint32(AnonymousTag(), 1)
 	case "uint64_explicit_1":
-		enc.PutUint64(AnonymousTag(), 1)
+		enc.PutUint(AnonymousTag(), 1)
 
 	// Signed ints.
 	case "int_anon_minus1":

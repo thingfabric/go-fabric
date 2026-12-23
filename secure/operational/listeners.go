@@ -16,14 +16,14 @@ import (
 // lists, which anyone joins, and slots, which hold one function each. All
 // are called without a lock of the session table.
 type listeners struct {
-	closed  observe.Listeners[datatype.SessionID]
-	evicted observe.Listeners[eviction]
+	closed     observe.Listeners[datatype.SessionID]
+	evicted    observe.Listeners[eviction]
+	superseded observe.Listeners[supersession]
+	peerGone   observe.Listeners[departedPeer]
 
 	paseClosed slot[func(datatype.SessionID)]
 	notice     slot[func(datatype.SessionID, *channel.Session)]
 	reannounce slot[func(datatype.FabricIndex)]
-	peerGone   slot[func(datatype.FabricIndex, datatype.NodeID, PeerGoneCause)]
-	superseded slot[func(olderID, newerID datatype.SessionID)]
 	reapExempt slot[func(datatype.SessionID) bool]
 }
 
@@ -52,6 +52,9 @@ type eviction struct {
 	cause EvictionCause
 }
 
+// supersession is an older session and the one that takes its place.
+type supersession struct{ older, newer datatype.SessionID }
+
 func (l *listeners) tellEvicted(sessions []*Entry, cause EvictionCause) {
 	for _, e := range sessions {
 		l.evicted.Emit(nil, "operational.session_evicted.observer_panic", "session_evicted", eviction{id: e.sessionID, cause: cause})
@@ -71,12 +74,8 @@ func (l *listeners) tellClosed(entries []*Entry) {
 }
 
 func (l *listeners) tellSuperseded(older []*Entry, newer *Entry) {
-	superseded, ok := l.superseded.get()
-	if !ok {
-		return
-	}
 	for _, e := range older {
-		superseded(e.sessionID, newer.sessionID)
+		l.superseded.Emit(nil, "operational.session_superseded.observer_panic", "session_superseded", supersession{e.sessionID, newer.sessionID})
 	}
 }
 
@@ -141,7 +140,7 @@ func (m *Manager) SetReannounceTrigger(fn func(fabricIndex datatype.FabricIndex)
 }
 
 // PeerGoneCause is why a peer has no live session left
-// ([Manager.SetOnPeerGone]).
+// ([Manager.OnPeerGone]).
 type PeerGoneCause uint8
 
 const (
@@ -166,15 +165,19 @@ func (c PeerGoneCause) String() string {
 	}
 }
 
-// SetOnPeerGone sets the function called with each peer a close left without
-// a live session, and why. It is called where
-// [Manager.SetReannounceTrigger]'s function is, after it; a closed PASE
-// session is not reported here. A session a newer one supersedes
-// leaves that one, so its peer is not gone. The node ends a camera's WebRTC
-// sessions of a lost peer on it (#590 item 2, owner decisions 611, 612). fn
-// may call back into the manager. nil clears it.
-func (m *Manager) SetOnPeerGone(fn func(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, cause PeerGoneCause)) {
-	m.on.peerGone.set(fn, fn != nil)
+// OnPeerGone registers fn, called with each peer a close left without a live
+// session and why, and returns the function that removes it. It is called where
+// [Manager.SetReannounceTrigger]'s function is, after it; a closed PASE session
+// is not reported here. A session a newer one supersedes leaves that one, so
+// its peer is not gone. The node ends a camera's WebRTC sessions of a lost peer
+// on it (#590 item 2, owner decisions 611, 612). fn may call back into the
+// manager; one that panics is logged, and the others still run. A nil fn
+// registers nothing.
+func (m *Manager) OnPeerGone(fn func(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, cause PeerGoneCause)) (stop func()) {
+	if fn == nil {
+		return func() {}
+	}
+	return m.on.peerGone.Add(func(p departedPeer) { fn(p.fabric, p.peer, p.cause) })
 }
 
 // EvictionCause is why the manager closed a session on its own initiative
@@ -230,8 +233,8 @@ func (m *Manager) SetReapExemption(fn func(sessionID datatype.SessionID) bool) {
 	m.on.reapExempt.set(fn, fn != nil)
 }
 
-// SetOnSessionSuperseded sets the function called when a CASE session is
-// established, once per older session it supersedes and in the order of their
+// OnSessionSuperseded registers fn, called when a CASE session is
+// established, and returns the function that removes it: once per older session it supersedes and in the order of their
 // creation, with both ids. A session supersedes an older established one of
 // the same fabric, peer node and set of CASE Authenticated Tags, whoever
 // initiated either. It closes nothing: the older session stays open until it
@@ -247,7 +250,11 @@ func (m *Manager) SetReapExemption(fn func(sessionID datatype.SessionID) bool) {
 //
 // matter.js: packages/protocol/src/session/SessionManager.ts:750-769 and
 // :1233-1250 at effbe2151; connectedhomeip:
-// src/transport/SecureSessionTable.h:100-120 at 043d5633. nil clears it.
-func (m *Manager) SetOnSessionSuperseded(fn func(olderID, newerID datatype.SessionID)) {
-	m.on.superseded.set(fn, fn != nil)
+// src/transport/SecureSessionTable.h:100-120 at 043d5633. One that panics is
+// logged, and the others still run. A nil fn registers nothing.
+func (m *Manager) OnSessionSuperseded(fn func(olderID, newerID datatype.SessionID)) (stop func()) {
+	if fn == nil {
+		return func() {}
+	}
+	return m.on.superseded.Add(func(s supersession) { fn(s.older, s.newer) })
 }

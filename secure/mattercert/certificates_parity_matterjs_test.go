@@ -152,7 +152,7 @@ func certificatesVerifyCases(t *testing.T, sets []certificatesSet) {
 			nocIssuerKey := func(t *testing.T, icac, noc *Certificate) {
 				t.Helper()
 				issuer := rootKey
-				if bytes.Equal(noc.Extensions.AuthorityKeyID, icac.Extensions.SubjectKeyID) {
+				if bytes.Equal(noc.Extensions.AuthorityKeyID(), icac.Extensions.SubjectKeyID()) {
 					if issuer, err = icac.PublicKeyECDSA(); err != nil {
 						t.Fatalf("ICAC key: %v", err)
 					}
@@ -236,7 +236,7 @@ type certificatesICAC struct {
 	serial, pub, ski, aki, sig []byte
 	notBefore, notAfter        uint64
 	rcacID, icacID             uint64
-	keyUsage                   uint16
+	keyUsage                   KeyUsage
 }
 
 // TestCertificatesDecodeicacificate is the describe "decodeicacificate"
@@ -291,17 +291,19 @@ func certificatesICACCase(t *testing.T, icacTLV string, want certificatesICAC) {
 			t.Errorf("subject = %+v", s)
 		}
 		ext := c.Extensions
+		constraints, _ := ext.BasicConstraints()
+		usage, _ := ext.KeyUsage()
 		switch {
-		case !ext.HasBasicConstraints || !ext.BasicConstraintsIsCA || ext.BasicConstraintsHasPathLen:
+		case constraints != BasicConstraints{IsCA: true}:
 			t.Errorf("basicConstraints = %+v, want { isCa: true }", ext)
-		case !ext.HasKeyUsage || ext.KeyUsage != want.keyUsage:
-			t.Errorf("keyUsage = %#04x, want %#04x", ext.KeyUsage, want.keyUsage)
-		case ext.HasExtendedKeyUsage || len(ext.FutureExtensions) != 0:
+		case usage != want.keyUsage:
+			t.Errorf("keyUsage = %#04x, want %#04x", uint16(usage), uint16(want.keyUsage))
+		case len(ext) != 4:
 			t.Errorf("unexpected extensions: %+v", ext)
-		case !bytes.Equal(ext.SubjectKeyID, want.ski):
-			t.Errorf("subjectKeyIdentifier = %x", ext.SubjectKeyID)
-		case !bytes.Equal(ext.AuthorityKeyID, want.aki):
-			t.Errorf("authorityKeyIdentifier = %x", ext.AuthorityKeyID)
+		case !bytes.Equal(ext.SubjectKeyID(), want.ski):
+			t.Errorf("subjectKeyIdentifier = %x", ext.SubjectKeyID())
+		case !bytes.Equal(ext.AuthorityKeyID(), want.aki):
+			t.Errorf("authorityKeyIdentifier = %x", ext.AuthorityKeyID())
 		}
 	})
 }

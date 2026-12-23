@@ -38,6 +38,10 @@ func (missingFabricResolver) ResolveSigma1Destination([32]byte, [sigma.RandomSiz
 	return nil, nil, false
 }
 
+func (missingFabricResolver) ResolveFabricIndex(datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) {
+	return nil, nil, false
+}
+
 func (missingFabricResolver) CommitResolution() {}
 
 // TestCaseAdapter_UnknownFabricSigma1_AnswersNoSharedTrustRoots pins the
@@ -221,7 +225,7 @@ func TestCaseAdapter_SecondResumeWithFreshSessionIDFiresOnEstablished(t *testing
 	a := NewCaseAdapter(CaseConfig{Responder: responder})
 	var seenIDs []uint16
 	a.setOnEstablished(func(sigma.Established) error {
-		seenIDs = append(seenIDs, uint16(a.responder.SessionID()))
+		seenIDs = append(seenIDs, uint16(a.staked))
 		return nil
 	})
 

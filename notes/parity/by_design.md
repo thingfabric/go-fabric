@@ -1652,12 +1652,11 @@ when Actions or another optional cluster lands.
   `TlvUInt64` (`TlvNumber.ts:295-300`; `encodeTlvInternal`, `:118-122` at
   `db91886c`) uses smallest-fit width
   for any schema-declared `uint64` field (e.g. `BigInt(1)` → 1 byte via
-  `TlvLength.OneByte`). go-fabric's `PutUint64` emits the smallest width
-  too: it is `e.PutUint(tag, v)` (`tlv/encode.go:130-132`); chip reads
+  `TlvLength.OneByte`). go-fabric's `PutUint`, the one writer of unsigned
+  fields of any width, emits the smallest width too (`tlv/encode.go`); chip reads
   every width (`TLVReader::Get(uint64_t&)`, `src/lib/core/TLVReader.cpp:240-255` at `6170af84`). **Implemented helper in
   Run #02:** `PutUintWidth(tag, value, widthBytes)` allows callers to emit
-  any exact fixed width. (Corrected 2026-12-11, review #26: this entry said
-  `PutUint64` continues to emit 8 bytes, which the code does not.)
+  any exact fixed width.
 
 - **L3-D7 TlvObject.injectField not implemented:** matter.js
   TlvObject.ts:279-294 provides `injectField` for IM-layer DataVersion
@@ -8525,8 +8524,8 @@ refuses it, and a Sigma3 with no callback; a value `CaseConfig.OnEstablished`
 installs is the host's record (`bridge/handlers.go`, `dropEstablished`;
 review II, C5-h1-n3, decision 658; pinned by
 `bridge:TestUninstalledResumeClearsItsSecret` and
-`TestDroppedSessionValuesClearTheirSecret`); the value types `Keys` and
-`ResumeKeys` of a dropped value are not overwritten. Best effort in any
+`TestDroppedSessionValuesClearTheirSecret`); the value type `Keys`
+of a dropped value is not overwritten. Best effort in any
 case: Go gives no guarantee against copies (stack growth, values passed by
 value, `math/big`, `crypto/ecdh`, `crypto/aes` key schedules, `crypto/hkdf`,
 `hmac`), stated at `secure/sigma/zero.go` and `spake2.zero`. Two behaviour
@@ -10819,6 +10818,10 @@ matter.js stores every certificate of an answer that passes its checks — a `su
 `ValidateRCAC` (`secure/mattercert/verify.go`) refuses what both references refuse in a root: an icac-id, a fabric id of 0 and CATs in the subject (chip `src/credentials/CHIPCert.cpp:1129`, `ChipDN::GetCertType` `:606-687` at `6170af84`; matter.js `packages/protocol/src/certificate/kinds/Rcac.ts:69-71`, `:74-76`, `:84-86` at `db91886c`), and a subjectKeyIdentifier or authorityKeyIdentifier that is absent or not 20 bytes (matter.js `Rcac.ts:112-126`; chip `CHIPCert.cpp:143-144`, `src/lib/core/TLVReader.h:481`, `src/credentials/CHIPCert.h:50`), besides is-CA (chip `:1135`; matter.js `:94-96`). It keeps two leniencies: a root subject with a firmware-signing-id is admitted, as matter.js admits it (`packages/protocol/src/certificate/kinds/definitions/operational.ts:59`; `Rcac.verify`, `:55-136`, has no test for it), where chip refuses it (`:648-650`); and the key usage needs keyCertSign only, as chip (`:1141`), where matter.js refuses a key usage other than 0x0060 or 0x0061 (`Rcac.ts:100-105`) — so a root with keyCertSign and without cRLSign is accepted (`secure/mattercert:TestValidateRCAC_CRLSignAbsent`). The self-signature test compares the RCAC-IDs where chip compares the whole subject and issuer DN (`:1131`): an issuer DN that carries an icac-id or CATs beside the matching rcac-id passes here, refused by chip through that comparison; matter.js's `Rcac.verify` has no issuer test either. An extendedKeyUsage extension on a root is refused, as matter.js refuses it (`packages/protocol/src/certificate/kinds/Rcac.ts:107-110` at `db91886c`), where chip's `ValidateChipRCAC` (`src/credentials/CHIPCert.cpp:1116-1144` at `6170af84`) reads none (decision 539). Reason: owner decisions 516 and 523 — the refusals both references share are taken; for the two leniencies the owner chose the reference named with each, with no further reason recorded; decision 539 takes matter.js's extendedKeyUsage refusal. Review II, R2-C2-par-0150. Pinned by `secure/mattercert:TestValidateRCACRefusesARootSubjectOfAnotherKindParityMatterJS`, `TestValidateRCACRefusesAKeyIdentifierOfAnotherLengthParityMatterJS`, `TestValidateRCACRefusesAnExtendedKeyUsageParityMatterJS` and `TestValidateRCACRefusals`.
 
 Review II, run 3 (R3-par-3405, decision 538): `DecodeDER` keeps a subject or authority key identifier of any length, as matter.js's DER parser does (`packages/protocol/src/certificate/kinds/Certificate.ts:573-574`, `:577-583` at `db91886c`); chip's X.509 converter refuses a length other than `kKeyIdentifierLength` for every certificate (`src/credentials/CHIPCertFromX509.cpp:213`, `:232` at `6170af84`; `kKeyIdentifierLength` = `kSHA1_Hash_Length`, `src/credentials/CHIPCert.h:50`, `src/crypto/CHIPCryptoPAL.h:55`; its value, 20, was not read at the pin). The length is refused per kind where matter.js refuses it (`Rcac.ts:112-126`; `Icac.ts:139-152`, `Noc.ts:159-172`): `ValidateRCAC`, `checkNOCShape`, `checkICACShape` (`secure/mattercert/verify.go`).
+
+### BD-Matter-DERExtensionOnce — an X.509 certificate that has an extension twice is refused
+
+matter.js reads the extensions of an X.509 certificate one after the other into one object, without a check for a second of the same kind, so the last counts (`packages/protocol/src/certificate/kinds/Certificate.ts:449-590` at `effbe2151`); in the TLV form it refuses a member given twice (`packages/types/src/tlv/TlvObject.ts:230-232`). connectedhomeip converts each extension as it comes, without such a check, in both directions (`src/credentials/CHIPCertFromX509.cpp:155-392`, `src/credentials/CHIPCertToX509.cpp:342-440` at `043d5633`); of an attestation certificate it refuses a second of the four it reads (`src/crypto/CHIPCryptoPALOpenSSL.cpp:1403`, `:1424`, `:1444`, `:1451`). `mattercert.DecodeDER` (`derExtensions`, `secure/mattercert/extensions.go`) refuses a second basic constraints, key usage, extended key usage, subject or authority key identifier, also when the first says nothing the module reads. Reason: the certificate and its TLV form say the same then; a certificate read with one of the two has a TLV form that `mattercert.Decode` refuses or that its signature does not cover. Pinned by `secure/mattercert:TestDecodeDERRefusesEachMalformedPart`. Retire when matter.js refuses it.
 
 ### BD-Matter-Bridge-IdentifyOnEveryBridgedEndpoint — Identify is mounted on every bridged endpoint that is no part, whatever its device type
 

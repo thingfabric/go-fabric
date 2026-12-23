@@ -14,7 +14,7 @@ import (
 // SessionSuperseded tells the bridge that secure session newerID, just
 // established, supersedes olderID: a CASE session of the same subscriber
 // with the same CASE Authenticated Tags. The host calls it from the session
-// registry's supersession hook (operational.Manager.SetOnSessionSuperseded),
+// registry's supersession hook (operational.Manager.OnSessionSuperseded),
 // which fires before the eviction that establishment causes closes
 // anything. The subscriptions of olderID move onto newerID in the attached
 // subscription manager ([subscription.Manager.MoveSession]) and their

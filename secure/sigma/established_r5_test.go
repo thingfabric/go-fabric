@@ -36,9 +36,9 @@ func TestProcessSigma3EstablishedReturnsTheStepsSession(t *testing.T) {
 		t.Fatalf("ProcessSigma3: %v, %v", est, err)
 	}
 	keys, _ := responder.sessionKeysForTest()
-	fi, nid, ok := responder.SessionIdentity()
-	params, paramsOK := responder.PeerSessionParameters()
-	if est.Keys != keys || est.SessionID != responder.SessionID() || est.PeerSessionID != 0x1111 ||
+	fi, nid, ok := responder.identityForTest()
+	params, paramsOK := responder.peerParamsForTest()
+	if est.Keys != keys || est.SessionID != responder.sessionIDForTest() || est.PeerSessionID != 0x1111 ||
 		est.PeerNodeID != responder.peerNodeIDForTest() || est.FabricIndex != fi || est.LocalNodeID != nid || est.IdentityOK != ok ||
 		est.PeerSessionParams != params || est.PeerSessionParamsOK != paramsOK || est.Resume.Resumed {
 		t.Fatalf("the value %+v is not the step's session", est)
@@ -93,7 +93,7 @@ func TestSigma3RetransmissionIsTheSentinelAndChangesNothing(t *testing.T) {
 		}
 	}
 	keys, ok := responder.sessionKeysForTest()
-	if !ok || keys != est.Keys || responder.SessionID() != est.SessionID || responder.peerNodeIDForTest() != est.PeerNodeID ||
+	if !ok || keys != est.Keys || responder.sessionIDForTest() != est.SessionID || responder.peerNodeIDForTest() != est.PeerNodeID ||
 		!bytes.Equal(responder.ecdhSharedSecretForTest(), est.SharedSecret) {
 		t.Fatal("a retransmitted Sigma3 changed the finished handshake")
 	}

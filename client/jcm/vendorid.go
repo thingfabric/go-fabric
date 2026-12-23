@@ -155,7 +155,7 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 	if lookup == nil {
 		return ErrNoTrustAnchor
 	}
-	root, err := lookup(ctx, info.AdminVendorID, rcac.Extensions.SubjectKeyID) // CHIPCryptoPAL.cpp:110-114
+	root, err := lookup(ctx, info.AdminVendorID, rcac.Extensions.SubjectKeyID()) // CHIPCryptoPAL.cpp:110-114
 	if err != nil {
 		return err
 	}
@@ -201,7 +201,7 @@ func verifyStatement(ctx context.Context, info *Info, binding attestation.Vendor
 	if err != nil {
 		return fmt.Errorf("%w: VVSC: %w", ErrStatement, err)
 	}
-	if !bytes.Equal(vvsc.Extensions.SubjectKeyID, skid) {
+	if !bytes.Equal(vvsc.Extensions.SubjectKeyID(), skid) {
 		return fmt.Errorf("%w: the signer key identifier is not the VVSC's", ErrStatement)
 	}
 	key, err := vvsc.PublicKeyECDSA()
@@ -219,7 +219,7 @@ func verifyStatement(ctx context.Context, info *Info, binding attestation.Vendor
 	if lookup == nil {
 		return ErrNoTrustAnchor
 	}
-	anchor, err := lookup(ctx, info.AdminVendorID, vvsc.Extensions.AuthorityKeyID)
+	anchor, err := lookup(ctx, info.AdminVendorID, vvsc.Extensions.AuthorityKeyID())
 	if err != nil {
 		return err
 	}

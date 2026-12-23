@@ -51,26 +51,29 @@ func TestParityCertificateFields(t *testing.T) {
 		name     string
 		raw      []byte
 		isCA     bool
-		keyUsage uint16
-		eku      []uint8
+		keyUsage mattercert.KeyUsage
+		eku      mattercert.ExtendedKeyUsage
 	}{
 		{"RCAC", c.RootCert(), true, mattercert.KeyUsageKeyCertSign | mattercert.KeyUsageCRLSign, nil},
 		{"ICAC", c.ICACCert(), true, mattercert.KeyUsageKeyCertSign | mattercert.KeyUsageCRLSign, nil},
-		{"NOC", noc, false, 0x0001 /* digitalSignature, definitions/base.ts:11 */, []uint8{2, 1}},
+		{"NOC", noc, false, 0x0001 /* digitalSignature, definitions/base.ts:11 */, mattercert.ExtendedKeyUsage{2, 1}},
 	}
 	for _, r := range rows {
 		cert := decode(t, r.raw)
 		ext := cert.Extensions
+		constraints, _ := ext.BasicConstraints()
+		usage, _ := ext.KeyUsage()
+		purposes, hasPurposes := ext.ExtendedKeyUsage()
 		switch {
 		case cert.SignatureAlgorithm != 1 || cert.PublicKeyAlgorithm != 1 || cert.EllipticCurveID != 1:
 			t.Errorf("%s: algorithms %d/%d/%d, want 1/1/1", r.name, cert.SignatureAlgorithm, cert.PublicKeyAlgorithm, cert.EllipticCurveID)
-		case ext.BasicConstraintsIsCA != r.isCA || ext.BasicConstraintsHasPathLen:
-			t.Errorf("%s: basicConstraints isCa %v pathLen %v", r.name, ext.BasicConstraintsIsCA, ext.BasicConstraintsHasPathLen)
-		case ext.KeyUsage != r.keyUsage:
-			t.Errorf("%s: keyUsage 0x%04X, want 0x%04X", r.name, ext.KeyUsage, r.keyUsage)
-		case !slices.Equal(ext.ExtendedKeyUsage, r.eku) || ext.HasExtendedKeyUsage != (r.eku != nil):
-			t.Errorf("%s: extendedKeyUsage %v, want %v", r.name, ext.ExtendedKeyUsage, r.eku)
-		case !bytes.Equal(ext.SubjectKeyID, ca.KeyIdentifier(cert.PublicKey)):
+		case constraints.IsCA != r.isCA || constraints.HasPathLen:
+			t.Errorf("%s: basicConstraints isCa %v pathLen %v", r.name, constraints.IsCA, constraints.HasPathLen)
+		case usage != r.keyUsage:
+			t.Errorf("%s: keyUsage 0x%04X, want 0x%04X", r.name, usage, r.keyUsage)
+		case !slices.Equal(purposes, r.eku) || hasPurposes != (r.eku != nil):
+			t.Errorf("%s: extendedKeyUsage %v, want %v", r.name, purposes, r.eku)
+		case !bytes.Equal(ext.SubjectKeyID(), ca.KeyIdentifier(cert.PublicKey)):
 			t.Errorf("%s: subjectKeyIdentifier is not SHA-1 of the key", r.name)
 		}
 	}

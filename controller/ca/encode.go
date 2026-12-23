@@ -21,14 +21,6 @@ import (
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
-// The key purposes of a NOC, as matter.js's CA lists them
-// (packages/protocol/src/certificate/CertificateAuthority.ts:313 at
-// effbe2151).
-const (
-	keyPurposeServerAuth = 1
-	keyPurposeClientAuth = 2
-)
-
 // matterEpochOffset is the Unix time of the Matter epoch, 2000-01-01
 // 00:00:00 UTC (matter.js MATTER_EPOCH_OFFSET_S).
 const matterEpochOffset int64 = 946684800
@@ -91,18 +83,18 @@ func (c *CA) issueCert(a authority, id uint64, subject mattercert.DistinguishedN
 		PublicKeyAlgorithm: mattercert.PubKeyAlgoEC,
 		EllipticCurveID:    mattercert.CurvePrime256v1,
 		PublicKey:          pub,
-		Extensions: mattercert.CertificateExtensions{
-			HasBasicConstraints: true, BasicConstraintsIsCA: isCA,
-			HasKeyUsage: true, KeyUsage: mattercert.KeyUsageKeyCertSign | mattercert.KeyUsageCRLSign,
-			HasSubjectKeyID: true, SubjectKeyID: KeyIdentifier(pub),
-			HasAuthorityKeyID: true, AuthorityKeyID: a.keyID,
-		},
 	}
-	if !isCA {
-		cert.Extensions.KeyUsage = mattercert.KeyUsageDigitalSignature
-		cert.Extensions.HasExtendedKeyUsage = true
-		cert.Extensions.ExtendedKeyUsage = []uint8{keyPurposeClientAuth, keyPurposeServerAuth}
+	cert.Extensions = mattercert.Extensions{mattercert.BasicConstraints{IsCA: isCA}}
+	if isCA {
+		cert.Extensions = append(cert.Extensions, mattercert.KeyUsageKeyCertSign|mattercert.KeyUsageCRLSign)
+	} else {
+		// The purposes in the order matter.js's CA lists them
+		// (packages/protocol/src/certificate/CertificateAuthority.ts:313 at
+		// effbe2151).
+		cert.Extensions = append(cert.Extensions, mattercert.KeyUsageDigitalSignature,
+			mattercert.ExtendedKeyUsage{mattercert.KeyPurposeClientAuth, mattercert.KeyPurposeServerAuth})
 	}
+	cert.Extensions = append(cert.Extensions, mattercert.SubjectKeyID(KeyIdentifier(pub)), mattercert.AuthorityKeyID(a.keyID))
 	return signCert(cert, a.key, c.cfg.Rand)
 }
 

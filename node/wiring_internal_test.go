@@ -29,7 +29,7 @@ func TestCaseInitiatorProviderNeedsALoadedIdentity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := testStore(t)
-	sessions := operational.NewManager(st)
+	sessions := operational.NewManager()
 	before := sessions.Occupancy()
 	provider := caseInitiatorProvider(st, sessions, newCaseIdentities(slog.Default(), nil), slog.Default(), nil)
 	if init, err := provider(ctx, 1, 0xC0FFEE); err == nil || init != nil {

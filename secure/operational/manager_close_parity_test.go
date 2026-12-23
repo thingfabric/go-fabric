@@ -101,7 +101,7 @@ func closeParityKeys(seed byte) sigma.SessionKeys {
 // the live keys) and only then zeroises + cascades the close hook.
 func TestReapIdle_NotifiesPeerBeforeKeyZeroise(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000)) // the stamps the reaper judges
 	m.SetClock(clk)
 	rec := &closeRecorder{}
@@ -143,7 +143,7 @@ func TestReapIdle_NotifiesPeerBeforeKeyZeroise(t *testing.T) {
 // broadcast.
 func TestReapIdle_ReannounceSkippedWhilePeerKeepsAnotherSession(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000)) // the stamps the reaper judges
 	m.SetClock(clk)
 	rec := &closeRecorder{}
@@ -190,7 +190,7 @@ func TestReapIdle_ReannounceSkippedWhilePeerKeepsAnotherSession(t *testing.T) {
 // DeviceAdvertiser.ts:138.
 func TestPeerCapEviction_ForceClosesWithoutCloseSessionOrReannounce(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	rec := &closeRecorder{}
 	rec.wire(m)
 
@@ -253,7 +253,7 @@ func TestPeerCapEviction_ForceClosesWithoutCloseSessionOrReannounce(t *testing.T
 // each; two sessions of one pair fire once.
 func TestReapIdle_ReannouncePerFabricPeerPair(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000)) // the stamps the reaper judges
 	m.SetClock(clk)
 	rec := &closeRecorder{}
@@ -292,7 +292,7 @@ func TestReapIdle_ReannouncePerFabricPeerPair(t *testing.T) {
 // subscription cascade and the conditional broadcast resume still run.
 func TestClose_PeerInitiated_DoesNotEchoGracefulClose(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	rec := &closeRecorder{}
 	rec.wire(m)
 
@@ -328,7 +328,7 @@ func TestClose_PeerInitiated_DoesNotEchoGracefulClose(t *testing.T) {
 // effbe2151).
 func TestCloseAllGraceful_NotifiesEveryPeerWithoutReannounce(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	rec := &closeRecorder{}
 	rec.wire(m)
 
@@ -382,7 +382,7 @@ func TestCloseAllGraceful_NotifiesEveryPeerWithoutReannounce(t *testing.T) {
 // path can never stall daemon shutdown.
 func TestCloseAllGraceful_DeadlinePastSkipsNotifications(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	rec := &closeRecorder{}
 	rec.wire(m)
 
@@ -418,7 +418,7 @@ func TestCloseAllGraceful_DeadlinePastSkipsNotifications(t *testing.T) {
 // (DeviceAdvertiser.ts:138 hasSessionForPeer).
 func TestClosePeerLost_ForceClosesWithoutCloseSession(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000)) // the stamps the reaper judges
 	m.SetClock(clk)
 	rec := &closeRecorder{}

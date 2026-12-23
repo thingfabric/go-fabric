@@ -144,7 +144,7 @@ type Observers struct {
 	//
 	// Given in [Config] or through [Node.Observe], the hook runs on the
 	// goroutine of the event; for a session replaced under its id by a new one, that is inside the session table's
-	// establishment order ([thingfabric.dev/go-fabric/secure/operational.Manager.SetOnSessionSuperseded]):
+	// establishment order ([thingfabric.dev/go-fabric/secure/operational.Manager.OnSessionSuperseded]):
 	// it must not block on, or take a lock held across, anything that
 	// establishes a CASE session on this node (F-b25ed960-40).
 	// [Node.ObserveAsync] has no such rule.
@@ -157,7 +157,7 @@ type Observers struct {
 	// Given in [Config] or through [Node.Observe], the hook runs on the
 	// goroutine of the event; for a subscription moved by a supersession (a newer session of the
 	// same subject), that is inside the session table's
-	// establishment order ([thingfabric.dev/go-fabric/secure/operational.Manager.SetOnSessionSuperseded]):
+	// establishment order ([thingfabric.dev/go-fabric/secure/operational.Manager.OnSessionSuperseded]):
 	// it must not block on, or take a lock held across, anything that
 	// establishes a CASE session on this node (F-b25ed960-40).
 	// [Node.ObserveAsync] has no such rule.

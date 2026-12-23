@@ -716,7 +716,7 @@ func buildCertWithExtensions(t *testing.T, priv *ecdsa.PrivateKey) []byte {
 	// key-usage (context tag 2)
 	enc.PutUint(tlv.ContextTag(2), uint64(0x0001)) // digitalSignature
 	// extended-key-usage array (context tag 3) — include all 6 EKU values
-	// so that mapEKU exercises all switch cases.
+	// so that every purpose is written.
 	enc.StartArray(tlv.ContextTag(3))
 	enc.PutUint(tlv.AnonymousTag(), uint64(1)) // serverAuth
 	enc.PutUint(tlv.AnonymousTag(), uint64(2)) // clientAuth
@@ -797,9 +797,7 @@ func TestDecode_NotAfterBeforeNotBefore(t *testing.T) {
 }
 
 // TestDecode_WithExtensions verifies that a cert with BasicConstraints and
-// ExtendedKeyUsage extensions decodes and round-trips through TBSToDER,
-// exercising decodeBasicConstraints, decodeExtensions, mapEKU, and
-// buildExtensions.
+// ExtendedKeyUsage extensions decodes and is written as X.509 by TBSToDER.
 func TestDecode_WithExtensions(t *testing.T) {
 	t.Parallel()
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -813,29 +811,20 @@ func TestDecode_WithExtensions(t *testing.T) {
 		t.Fatalf("Decode: %v", err)
 	}
 
-	if !cert.Extensions.HasBasicConstraints {
-		t.Error("HasBasicConstraints should be true")
+	if constraints, _ := cert.Extensions.BasicConstraints(); !constraints.IsCA {
+		t.Error("the certificate is not an authority's")
 	}
-	if !cert.Extensions.BasicConstraintsIsCA {
-		t.Error("BasicConstraintsIsCA should be true")
+	if purposes, _ := cert.Extensions.ExtendedKeyUsage(); len(purposes) != 6 {
+		t.Errorf("ExtendedKeyUsage: got %d, want 6", len(purposes))
 	}
-	if !cert.Extensions.HasExtendedKeyUsage {
-		t.Error("HasExtendedKeyUsage should be true")
+	if _, ok := cert.Extensions.KeyUsage(); !ok {
+		t.Error("no key usage")
 	}
-	if len(cert.Extensions.ExtendedKeyUsage) != 6 {
-		t.Errorf("ExtendedKeyUsage: got %d, want 6", len(cert.Extensions.ExtendedKeyUsage))
-	}
-	if !cert.Extensions.HasKeyUsage {
-		t.Error("HasKeyUsage should be true")
-	}
-	if !cert.Extensions.HasSubjectKeyID {
-		t.Error("HasSubjectKeyID should be true")
-	}
-	if !cert.Extensions.HasAuthorityKeyID {
-		t.Error("HasAuthorityKeyID should be true")
+	if cert.Extensions.SubjectKeyID() == nil || cert.Extensions.AuthorityKeyID() == nil {
+		t.Error("a key identifier is missing")
 	}
 
-	// TBSToDER exercises buildExtensions + mapEKU.
+	// Every kind of extension and every purpose.
 	tbs, err := mattercert.TBSToDER(cert)
 	if err != nil {
 		t.Fatalf("TBSToDER: %v", err)
@@ -1543,8 +1532,8 @@ func TestDecode_BasicConstraintsUnknownContainer(t *testing.T) {
 	if decErr != nil {
 		t.Fatalf("Decode: expected nil error for cert with unknown bc container, got %v", decErr)
 	}
-	if !cert.Extensions.HasBasicConstraints {
-		t.Error("HasBasicConstraints should be true")
+	if _, ok := cert.Extensions.BasicConstraints(); !ok {
+		t.Error("no basic constraints")
 	}
 }
 
@@ -1879,9 +1868,7 @@ func TestBuildTBS_ZeroSerial(t *testing.T) {
 	}
 }
 
-// TestEncodeKeyUsageBits_ZeroFlags verifies the `flags == 0` early-return
-// path in encodeKeyUsageBits via buildExtensions. We build a cert with
-// KeyUsage set to 0 and call TBSToDER.
+// TestEncodeKeyUsageBits_ZeroFlags: a key usage without a flag is written.
 func TestEncodeKeyUsageBits_ZeroFlags(t *testing.T) {
 	t.Parallel()
 	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -1934,10 +1921,9 @@ func TestEncodeKeyUsageBits_ZeroFlags(t *testing.T) {
 	}
 }
 
-// TestMapEKU_UnknownValue verifies that mapEKU returns ErrUnsupportedAlgorithm
-// for an EKU value outside the 1..6 range. This exercises the default branch
-// in mapEKU. We call TBSToDER on a cert where we manually set the EKU slice.
-func TestMapEKU_UnknownValue(t *testing.T) {
+// TestTBSToDER_UnknownKeyPurpose: a purpose outside 1..6 has no object
+// identifier and is refused as ErrUnsupportedAlgorithm.
+func TestTBSToDER_UnknownKeyPurpose(t *testing.T) {
 	t.Parallel()
 	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	raw := buildCertWithExtensions(t, priv)
@@ -1947,7 +1933,8 @@ func TestMapEKU_UnknownValue(t *testing.T) {
 	}
 
 	// Inject an unknown EKU value (99) directly.
-	cert.Extensions.ExtendedKeyUsage = append(cert.Extensions.ExtendedKeyUsage, 99)
+	purposes, _ := cert.Extensions.ExtendedKeyUsage()
+	cert.Extensions = cert.Extensions.With(append(purposes, 99))
 
 	_, err = mattercert.TBSToDER(cert)
 	if !errors.Is(err, mattercert.ErrUnsupportedAlgorithm) {
@@ -2035,11 +2022,9 @@ func TestVerify_ICAC_Expired(t *testing.T) {
 	}
 }
 
-// TestBuildExtensions_BadFutureExtension verifies that buildExtensions
-// returns an error when FutureExtensions contains a malformed DER byte
-// sequence that asn1.Unmarshal cannot parse. This exercises the
-// `future-extension: unmarshal` error branch.
-func TestBuildExtensions_BadFutureExtension(t *testing.T) {
+// TestTBSToDER_BadFutureExtension: a future extension that is no DER is
+// refused.
+func TestTBSToDER_BadFutureExtension(t *testing.T) {
 	t.Parallel()
 	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	raw := buildCertWithExtensions(t, priv)
@@ -2048,9 +2033,8 @@ func TestBuildExtensions_BadFutureExtension(t *testing.T) {
 		t.Fatalf("Decode: %v", err)
 	}
 
-	// Inject a malformed DER byte into FutureExtensions — asn1.Unmarshal
-	// will fail on this because 0xFF is not a valid BER/DER tag.
-	cert.Extensions.FutureExtensions = [][]byte{{0xFF}}
+	// 0xFF is no DER tag.
+	cert.Extensions = cert.Extensions.With(mattercert.FutureExtension{0xFF})
 
 	_, err = mattercert.TBSToDER(cert)
 	if err == nil {

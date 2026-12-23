@@ -51,7 +51,7 @@ func AttachRequiredPortsUnenforcedACL(b *bridge.Bridge) (RequiredPorts, error) {
 	}
 	errs := make([]error, 0, 6)
 	errs = append(errs, b.AttachACLLister(endpoint.UnenforcedACL{}))
-	sessions := operational.NewManager(nil)
+	sessions := operational.NewManager()
 	sessions.SetClock(b.Clock())
 	lookup, err := bridge.NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
 		e, err := sessions.Get(id)

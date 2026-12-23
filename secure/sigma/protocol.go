@@ -155,9 +155,9 @@ type Sigma1ProcessResult struct {
 	Sigma2 *Sigma2
 	// Sigma2Resume is non-nil when the fast-path resume was performed.
 	Sigma2Resume *Sigma2Resume
-	// ResumeKeys holds the derived session keys after a Sigma2_Resume.
-	// Populated only when Sigma2Resume != nil.
-	ResumeKeys SessionKeys
+	// FabricIndex is the fabric the handshake answers under
+	// ([Identity.FabricIndex]).
+	FabricIndex datatype.FabricIndex
 	// Claim, set on a resume, is the [ResumptionStore]'s claim of the
 	// presented resumption id. A caller that installs no session for
 	// the resume — it re-announces a session the caller holds already —
@@ -211,7 +211,7 @@ type Established struct {
 	PeerNodeID datatype.NodeID
 	PeerCATs   []uint32
 	// FabricIndex and LocalNodeID are the identity the handshake ran
-	// under ([Responder.SessionIdentity]); IdentityOK is false when the
+	// under; IdentityOK is false when the
 	// responder held none.
 	FabricIndex datatype.FabricIndex
 	LocalNodeID datatype.NodeID
@@ -356,46 +356,19 @@ type ResumeInfo struct {
 	SessionIDAfter  datatype.SessionID
 }
 
-// PeerSessionParameters returns the initiator's MRP tuning hints from
-// Sigma1 (tag 5) and whether the initiator supplied any. Session-open
-// callers copy them onto the operational entry so the retransmission
-// backoff honours the peer's advertised idle/active intervals
-// (matter.js MRP.ts:162-190 at effbe2151, retransmissionIntervalOf).
-func (r *Responder) PeerSessionParameters() (sessionparams.Parameters, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.peerSessionParams == nil {
-		return sessionparams.Parameters{}, false
-	}
-	return *r.peerSessionParams, true
-}
-
-// SessionIdentity returns the (FabricIndex, NodeID) the multi-fabric
-// destination resolver landed on for the current exchange. ok==false
-// before Sigma1 has been processed. Bridge callers feed these values
-// into [operational.Manager.OpenEstablishing] so the secure session
-// is registered under the actually-selected fabric — without this, a
-// Sigma1 that the resolver routed to fabric #1 would still be tagged
-// with the factory-time fabric #2 (the bridge's last-installed default),
-// and Apple's reads under fabric #1 would target a session table entry
-// scoped to the wrong fabric.
-//
-// The fabric_index is read from [Identity.FabricIndex]; daemons that
-// don't stamp it leave a zero (which is also the pre-resolver
-// fallback). Returns the operational FabricIndex (0 = unknown / not
-// set by daemon) and NodeID. Callers tolerant of fabric_index==0
-// fall back to their factory-time default fabric. A resumption never
-// lands there with a stamped record: without a [FabricIndexResolver],
-// a record whose FabricIndex is set resumes only under a baseline
-// identity of the same FabricIndex — under an unstamped one (0) or none
-// (nil) it is a miss and the peer runs a full handshake (R2-C2-sec-0101).
-func (r *Responder) SessionIdentity() (fabricIndex datatype.FabricIndex, nodeID datatype.NodeID, ok bool) {
+// Fabric is the fabric the handshake in progress, or the last one that
+// finished, answers under ([Identity.FabricIndex]); ok is false until a Sigma1
+// was accepted. Everything else a step decides is in what it returns
+// ([Sigma1ProcessResult], [Established]). This is not only there, because who
+// ends the handshakes of a fabric that is removed must not miss one whose step
+// has not returned: the call waits for a step in progress.
+func (r *Responder) Fabric() (index datatype.FabricIndex, ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.identity == nil || r.state == responderStateInit {
-		return 0, 0, false
+		return 0, false
 	}
-	return r.identity.FabricIndex, r.identity.NodeID, true
+	return r.identity.FabricIndex, true
 }
 
 type responderState uint8
@@ -462,17 +435,6 @@ func NewResponder(cfg ResponderConfig) *Responder {
 		cfg: cfg, identity: cfg.Identity, verifier: cfg.Verifier,
 		sessionID: cfg.SessionID, idPending: cfg.SessionID == 0,
 	}
-}
-
-// SessionID returns the local session id the responder announces in
-// Sigma2 for the handshake it is currently serving. Callers that open
-// the operational session after Sigma3 MUST read it here rather than
-// remember the id the responder was constructed with: a second Sigma1
-// on the same exchange renews it ([ResponderConfig.RenewSessionID]).
-func (r *Responder) SessionID() datatype.SessionID {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.sessionID
 }
 
 // commitResolutionLocked tells the resolver, when there is one, that the
@@ -591,7 +553,7 @@ func (r *Responder) ProcessSigma1(sigma1Bytes []byte) (Sigma1ProcessResult, erro
 	if err != nil {
 		return Sigma1ProcessResult{}, err
 	}
-	return Sigma1ProcessResult{Sigma2: &sigma2}, nil
+	return Sigma1ProcessResult{Sigma2: &sigma2, FabricIndex: r.fabricIndexLocked()}, nil
 }
 
 // tryResume attempts the Sigma2_Resume path for a Sigma1 that carries
@@ -660,28 +622,17 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	// removed after the record was written; treat like an unknown id
 	// and fall through to Full Sigma.
 	identity, verifier := r.identity, r.verifier
-	byIndex := false
 	if r.cfg.Resolver != nil {
-		if fir, ok := r.cfg.Resolver.(FabricIndexResolver); ok {
-			id, ver, found := fir.ResolveFabricIndex(rec.FabricIndex)
-			if !found {
-				return Sigma1ProcessResult{}, false, nil
-			}
-			identity, verifier = id, ver
-			byIndex = true
+		var found bool
+		if identity, verifier, found = r.cfg.Resolver.ResolveFabricIndex(rec.FabricIndex); !found || identity == nil {
+			return Sigma1ProcessResult{}, false, nil
 		}
-	}
-	// Without the lookup by fabric index the baseline identity stands in
-	// only for a record of its own fabric: a record naming another fabric
-	// would resume that fabric's peer under the baseline's fabric
-	// (SessionIdentity) — fail closed, a miss (R2-C2-sec-0101). An
-	// unstamped baseline (fabric index 0) proves no fabric either: its
-	// caller falls back to its default fabric, so a stamped record under
-	// it is a miss too and an unstamped host pays one Full Sigma
-	// (decision 517). A nil baseline (no Identity, with an
-	// identity-only resolver) proves none and is a miss for a stamped
-	// record as well. Only an unstamped record (0) is not compared.
-	if !byIndex && rec.FabricIndex != 0 && (identity == nil || identity.FabricIndex != rec.FabricIndex) {
+	} else if rec.FabricIndex != 0 && (identity == nil || identity.FabricIndex != rec.FabricIndex) {
+		// Without a resolver the responder's own identity takes only a record
+		// of its own fabric, or it would resume another fabric's peer under it
+		// (R2-C2-sec-0101). One without a fabric index proves none, and is a
+		// miss for a record that names a fabric; only a record that names
+		// none is not compared (decision 517).
 		return Sigma1ProcessResult{}, false, nil
 	}
 
@@ -762,7 +713,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	r.sigma3Digest = nil
 
 	// Adopt the resumed session's identity so the step's [Established]
-	// value and [Responder.SessionIdentity] describe THIS session, exactly
+	// value and [Responder.Fabric] describe THIS session, exactly
 	// as they would after a full Sigma3. matter.js CaseServer.ts:186-199
 	// (at effbe2151) creates the secure session from `peerNodeId`,
 	// `peerSessionId: cx.peerSessionId`, `sharedSecret` and
@@ -804,10 +755,19 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	}
 	return Sigma1ProcessResult{
 		Sigma2Resume: &s2r,
-		ResumeKeys:   keys,
+		FabricIndex:  r.fabricIndexLocked(),
 		Claim:        &ResumeClaim{release: release},
 		Established:  r.establishedLocked(),
 	}, true, nil
+}
+
+// fabricIndexLocked is the fabric of the identity the responder answers under,
+// 0 without one. Caller holds r.mu.
+func (r *Responder) fabricIndexLocked() datatype.FabricIndex {
+	if r.identity == nil {
+		return 0
+	}
+	return r.identity.FabricIndex
 }
 
 // verifyResumeMIC checks the initiator's 16-byte AES-CCM MIC: encrypt

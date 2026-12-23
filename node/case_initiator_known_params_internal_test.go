@@ -25,12 +25,12 @@ func TestCaseInitiatorProviderHandsTheRecordsParameters(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
 	st := fabricStore(t, fx)
-	sessions := operational.NewManager(st)
+	sessions := operational.NewManager()
 	fx.ids.resumptions = st
 	ctx := context.Background()
 	id := make([]byte, 16)
 	_, _ = rand.Read(id)
-	if err := sessions.PersistResumption(ctx, store.ResumptionRecord{
+	if err := st.UpsertResumption(ctx, store.ResumptionRecord{
 		FabricIndex: 1, PeerNodeID: fx.peer.NodeID, ResumptionID: id, SharedSecret: make([]byte, 32),
 		SessionParameters: sessionparams.Parameters{SessionIdleInterval: 7000},
 	}); err != nil {

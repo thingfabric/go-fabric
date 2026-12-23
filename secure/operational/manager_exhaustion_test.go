@@ -21,7 +21,7 @@ import (
 // at effbe2151); review II, R2-P3-admin-05.
 func TestAllocateIDAtAFullTableOfLiveSessionsClosesTheLeastRecentlyActive(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	keys := lifecycleKeys(1)
 	sess, err := channel.New(channel.Config{EncryptKey: keys.R2IKey[:], DecryptKey: keys.I2RKey[:], LocalNodeID: 1, PeerNodeID: 2})
 	if err != nil {
@@ -75,7 +75,7 @@ func TestAllocateIDAtAFullTableOfLiveSessionsClosesTheLeastRecentlyActive(t *tes
 // rest. The id comes from fabric 1, and fabric 2 loses nothing.
 func TestAllocateIDAtAFullTableEvictsInsideTheFabricHoldingTheMost(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	keys := lifecycleKeys(1)
 	sess, err := channel.New(channel.Config{EncryptKey: keys.R2IKey[:], DecryptKey: keys.I2RKey[:], LocalNodeID: 1, PeerNodeID: 2})
 	if err != nil {

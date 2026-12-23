@@ -494,6 +494,10 @@ type CaseAdapter struct {
 	// clamped to the unauthenticated bounds ([handshakePeerTimingOf];
 	// R5-conc-5104).
 	stepPeer *sessionparams.Parameters
+	// staked is the session id the host set aside for the adapter's handshake:
+	// the one the responder was built with, then the one each accepted Sigma1
+	// is answered with.
+	staked datatype.SessionID
 	// releasedStaked is set once the staked id went back
 	// ([CaseConfig.OnUnfinished]).
 	releasedStaked bool
@@ -685,12 +689,20 @@ func (a *CaseAdapter) establishedUnderLocked(id datatype.SessionID) bool {
 // the adapter. Caller holds a.mu.
 func (a *CaseAdapter) begunLocked() bool { return a.session != 0 || a.lastSigma2 != nil }
 
+// stakeLocked notes id, which the reply to an accepted Sigma1 announces, as the
+// one to return to the host if no session comes of it. Caller holds a.mu.
+func (a *CaseAdapter) stakeLocked(id datatype.SessionID) {
+	if id != a.staked {
+		a.staked, a.releasedStaked = id, false
+	}
+}
+
 // releaseStakedID calls [CaseConfig.OnUnfinished] with the
-// session id the responder announces, unless a session was established
+// staked session id, unless a session was established
 // under it or the id was returned already.
 func (a *CaseAdapter) releaseStakedID() {
-	id := a.responder.SessionID()
 	a.mu.Lock()
+	id := a.staked
 	release := a.cfg.OnUnfinished != nil && !a.releasedStaked && !a.establishedUnderLocked(id)
 	a.releasedStaked = a.releasedStaked || release
 	a.mu.Unlock()
@@ -732,7 +744,7 @@ func (a *CaseAdapter) endHandshake(completed bool) {
 		return
 	}
 	a.stage = caseEnded
-	id := a.responder.SessionID()
+	id := a.staked
 	release := !completed && a.cfg.OnUnfinished != nil && !a.releasedStaked && !a.establishedUnderLocked(id)
 	a.releasedStaked = a.releasedStaked || release
 	a.mu.Unlock()
@@ -768,9 +780,9 @@ func (a *CaseAdapter) heldByProvider() bool {
 // and [CaseAdapter.endHandshake] are not one step, the commit after it and
 // the end are, under a.mu. The caller holds a.mu; on true it is released,
 // and id, the session id the step staked, goes back unless a session was
-// established under it: [CaseAdapter.endHandshake] returned the id the
-// responder held before the step. The host's hook releases only its
-// handshake's own stake, so a second release of one id is a no-op.
+// established under it: [CaseAdapter.endHandshake] returned the id staked
+// before the step. The host's hook releases only its handshake's own stake, so
+// a second release of one id, when the step kept it, is a no-op.
 func (a *CaseAdapter) endedDuringStepLocked(id datatype.SessionID) bool {
 	if a.stage != caseEnded {
 		return false
@@ -829,7 +841,7 @@ func NewCaseAdapter(cfg CaseConfig) *CaseAdapter {
 		p := DefaultSessionParameters()
 		cfg.Responder.SessionParameters = &p
 	}
-	return &CaseAdapter{cfg: cfg, responder: sigma.NewResponder(cfg.Responder)}
+	return &CaseAdapter{cfg: cfg, responder: sigma.NewResponder(cfg.Responder), staked: cfg.Responder.SessionID}
 }
 
 // SessionParametersFor is [DefaultSessionParameters] with the node's
@@ -876,17 +888,18 @@ func DefaultSessionParameters() sessionparams.Parameters {
 // Specification.ts DATA_MODEL_REVISION for 1.6.x).
 const defaultDataModelRevision uint16 = 21
 
-// PeerSessionParams returns the initiator's SessionParameters from the
-// Sigma1 the adapter's responder processed, or nil when it stated none or
-// no Sigma1 was processed yet. The bridge paces the Sigma2 /
-// Sigma2_Resume retransmissions by them (matter.js CaseServer.ts:145-155 at
-// effbe2151, #adoptPeerTimingParameters).
+// PeerSessionParams returns the SessionParameters the initiator stated in the
+// Sigma1 of the adapter's handshake, or nil when it stated none or there was
+// none yet. The bridge paces the Sigma2 / Sigma2_Resume retransmissions by them
+// (matter.js CaseServer.ts:145-155 at effbe2151, #adoptPeerTimingParameters).
 func (a *CaseAdapter) PeerSessionParams() *sessionparams.Parameters {
-	p, ok := a.responder.PeerSessionParameters()
-	if !ok {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.stepPeer == nil {
 		return nil
 	}
-	return &p
+	own := *a.stepPeer
+	return &own
 }
 
 // dropEstablished drops a step's session value that nobody holds: its
@@ -999,6 +1012,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
 			a.dropEstablished(result.Established)
 			return endedRefusal(peer), nil
 		}
+		a.stakeLocked(sessionID)
 		install, step := a.resumeLocked(sessionID, peer)
 		a.mu.Unlock()
 		resumed := false
@@ -1052,7 +1066,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
 		return stepResult{
 			reply:   mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2Resume, Payload: out},
 			outcome: stepEstablished, session: sessionID, resumed: resumed,
-			peer: peer, fabric: a.resolvedFabric(),
+			peer: peer, fabric: result.FabricIndex,
 		}, nil
 	}
 
@@ -1073,6 +1087,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
 		// No Sigma2 goes out.
 		return endedRefusal(peer), nil
 	}
+	a.stakeLocked(result.Sigma2.ResponderSessionID)
 	if !bytes.Equal(out, a.lastSigma2) {
 		a.stage, a.session = caseAwaitSigma3, 0
 		a.last = nil
@@ -1083,7 +1098,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
 	a.sigma1BeganHandshake()
 	return stepResult{
 		reply:   mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: out},
-		outcome: stepAdvanced, peer: peer, fabric: a.resolvedFabric(),
+		outcome: stepAdvanced, peer: peer, fabric: result.FabricIndex,
 	}, nil
 }
 
@@ -1091,7 +1106,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
 // fabricIndex and has not established its session
 // ([Bridge.abortFabricHandshakes]).
 func (a *CaseAdapter) pendingOnFabric(fabricIndex datatype.FabricIndex) bool {
-	fi, _, ok := a.responder.SessionIdentity()
+	fi, ok := a.responder.Fabric()
 	if !ok || fi != fabricIndex {
 		return false
 	}

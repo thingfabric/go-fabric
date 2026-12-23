@@ -75,19 +75,6 @@ var (
 	oidEcdsaWithSHA256 = asn1.ObjectIdentifier{1, 2, 840, 10045, 4, 3, 2}
 	oidEcPublicKey     = asn1.ObjectIdentifier{1, 2, 840, 10045, 2, 1}
 	oidPrime256v1      = asn1.ObjectIdentifier{1, 2, 840, 10045, 3, 1, 7}
-
-	oidExtBasicConstraints = asn1.ObjectIdentifier{2, 5, 29, 19}
-	oidExtKeyUsage         = asn1.ObjectIdentifier{2, 5, 29, 15}
-	oidExtSubjectKeyID     = asn1.ObjectIdentifier{2, 5, 29, 14}
-	oidExtAuthorityKeyID   = asn1.ObjectIdentifier{2, 5, 29, 35}
-	oidExtExtendedKeyUsage = asn1.ObjectIdentifier{2, 5, 29, 37}
-
-	oidEKUServerAuth      = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 3, 1}
-	oidEKUClientAuth      = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 3, 2}
-	oidEKUCodeSigning     = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 3, 3}
-	oidEKUEmailProtection = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 3, 4}
-	oidEKUTimeStamping    = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 3, 8}
-	oidEKUOCSPSigning     = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 3, 9}
 )
 
 // TBSToDER reconstructs the X.509 TBSCertificate bytes for c: the bytes
@@ -235,14 +222,10 @@ func buildTBS(c *Certificate, serial []byte) (tbsCertificate, error) {
 	if err != nil {
 		return tbs, fmt.Errorf("pubkey params: %w", err)
 	}
-	var pkParamsRaw asn1.RawValue
-	if _, err := asn1.Unmarshal(pkParams, &pkParamsRaw); err != nil {
-		return tbs, fmt.Errorf("pubkey params unmarshal: %w", err)
-	}
 	tbs.PublicKey = subjectPublicKeyInfo{
 		Algorithm: algorithmIdentifier{
 			Algorithm:  oidEcPublicKey,
-			Parameters: pkParamsRaw,
+			Parameters: asn1.RawValue{FullBytes: pkParams},
 		},
 		SubjectPublicKey: asn1.BitString{
 			Bytes:     append([]byte(nil), c.PublicKey...),
@@ -250,247 +233,10 @@ func buildTBS(c *Certificate, serial []byte) (tbsCertificate, error) {
 		},
 	}
 
-	exts, err := buildExtensions(&c.Extensions)
+	exts, err := buildExtensions(c.Extensions)
 	if err != nil {
 		return tbs, fmt.Errorf("extensions: %w", err)
 	}
 	tbs.Extensions = exts
 	return tbs, nil
-}
-
-// extension is one X.509 v3 Extension SEQUENCE.
-type extension struct {
-	ID       asn1.ObjectIdentifier
-	Critical bool `asn1:"optional"`
-	Value    []byte
-}
-
-// buildExtensions encodes the Matter cert extensions as the X.509
-// extension list (Matter §6.5.11 → RFC 5280 §4.2) in the order they
-// arrived in the TLV (ext.Order). This mirrors matter.js's
-// `extensionsToAsn1` (packages/protocol/src/certificate/kinds/Certificate.ts:199),
-// which walks Object.entries(extensions) in insertion order — the wire
-// order TlvObject.decodeTlvInternalValue assigned the fields in. The
-// order is part of the signed bytes: Amazon's and SmartThings' roots
-// carry basic-constraints, subject-key-id, key-usage, authority-key-id,
-// and emitting them in tag order fails their self-signature.
-//
-// An ext without Order (built by hand, not decoded) is emitted in tag
-// order: basic-constraints, key-usage, extended-key-usage,
-// subject-key-id, authority-key-id, future-extensions.
-func buildExtensions(ext *CertificateExtensions) ([]asn1.RawValue, error) {
-	order := ext.Order
-	if len(order) == 0 {
-		order = canonicalExtensionOrder(ext)
-	}
-	out := make([]asn1.RawValue, 0, len(order))
-	futureIdx := 0
-	for _, tag := range order {
-		var (
-			raw asn1.RawValue
-			err error
-		)
-		switch tag {
-		case extTagBasicConstraints:
-			raw, err = buildBasicConstraints(ext)
-		case extTagKeyUsage:
-			raw, err = buildKeyUsage(ext)
-		case extTagExtendedKeyUsage:
-			raw, err = buildExtendedKeyUsage(ext)
-		case extTagSubjectKeyID:
-			raw, err = buildSubjectKeyID(ext)
-		case extTagAuthorityKeyID:
-			raw, err = buildAuthorityKeyID(ext)
-		case extTagFutureExtension:
-			if futureIdx >= len(ext.FutureExtensions) {
-				return nil, fmt.Errorf("%w: future-extension order entry without value", ErrMalformed)
-			}
-			raw, err = buildFutureExtension(ext.FutureExtensions[futureIdx])
-			futureIdx++
-		default:
-			return nil, fmt.Errorf("%w: unknown extension tag %d in order", ErrMalformed, tag)
-		}
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, raw)
-	}
-	return out, nil
-}
-
-// canonicalExtensionOrder lists the present extensions in tag order,
-// for an ext constructed without Order.
-func canonicalExtensionOrder(ext *CertificateExtensions) []uint8 {
-	var order []uint8
-	if ext.HasBasicConstraints {
-		order = append(order, extTagBasicConstraints)
-	}
-	if ext.HasKeyUsage {
-		order = append(order, extTagKeyUsage)
-	}
-	if ext.HasExtendedKeyUsage {
-		order = append(order, extTagExtendedKeyUsage)
-	}
-	if ext.HasSubjectKeyID {
-		order = append(order, extTagSubjectKeyID)
-	}
-	if ext.HasAuthorityKeyID {
-		order = append(order, extTagAuthorityKeyID)
-	}
-	for range ext.FutureExtensions {
-		order = append(order, extTagFutureExtension)
-	}
-	return order
-}
-
-func buildBasicConstraints(ext *CertificateExtensions) (asn1.RawValue, error) {
-	// BasicConstraints (RFC 5280 §4.2.1.9) is signed as it was encoded, so two
-	// details count. A cA that is false is left out (matter.js X509.ts:156-160
-	// deletes it). A pathLen is written whenever the TLV carried it, and that
-	// includes 0: the ICACs of Amazon and SmartThings have the `02 01 00`
-	// under their signature, and an `optional` int, which drops the zero,
-	// fails them. matter.js encodes the number through DerCodec
-	// (DerCodec.ts:224-225 at effbe2151); chip's
-	// DecodeConvertBasicConstraintsExtension (CHIPCertToX509.cpp:243-249 at
-	// 043d5633) goes by the tag as well.
-	var (
-		val []byte
-		err error
-	)
-	if ext.BasicConstraintsHasPathLen {
-		val, err = asn1.Marshal(struct {
-			IsCA       bool `asn1:"optional"`
-			MaxPathLen int
-		}{IsCA: ext.BasicConstraintsIsCA, MaxPathLen: int(ext.BasicConstraintsPathLen)})
-	} else {
-		val, err = asn1.Marshal(struct {
-			IsCA bool `asn1:"optional"`
-		}{IsCA: ext.BasicConstraintsIsCA})
-	}
-	if err != nil {
-		return asn1.RawValue{}, fmt.Errorf("basic-constraints: %w", err)
-	}
-	return marshalExt(oidExtBasicConstraints, true, val)
-}
-
-func buildKeyUsage(ext *CertificateExtensions) (asn1.RawValue, error) {
-	// KeyUsage is a BIT STRING; Matter's uint16 maps directly to
-	// RFC 5280 §4.2.1.3 bit positions (digitalSignature=0, …).
-	val, err := asn1.Marshal(encodeKeyUsageBits(ext.KeyUsage))
-	if err != nil {
-		return asn1.RawValue{}, fmt.Errorf("key-usage: %w", err)
-	}
-	return marshalExt(oidExtKeyUsage, true, val)
-}
-
-func buildExtendedKeyUsage(ext *CertificateExtensions) (asn1.RawValue, error) {
-	oids, err := mapEKU(ext.ExtendedKeyUsage)
-	if err != nil {
-		return asn1.RawValue{}, err
-	}
-	val, err := asn1.Marshal(oids)
-	if err != nil {
-		return asn1.RawValue{}, fmt.Errorf("extended-key-usage: %w", err)
-	}
-	return marshalExt(oidExtExtendedKeyUsage, true, val)
-}
-
-func buildSubjectKeyID(ext *CertificateExtensions) (asn1.RawValue, error) {
-	val, err := asn1.Marshal(ext.SubjectKeyID)
-	if err != nil {
-		return asn1.RawValue{}, fmt.Errorf("subject-key-id: %w", err)
-	}
-	return marshalExt(oidExtSubjectKeyID, false, val)
-}
-
-func buildAuthorityKeyID(ext *CertificateExtensions) (asn1.RawValue, error) {
-	// AuthorityKeyIdentifier ::= SEQUENCE { keyIdentifier [0] OCTET STRING OPTIONAL, … }.
-	aki := struct {
-		KeyIdentifier []byte `asn1:"tag:0,optional"`
-	}{KeyIdentifier: ext.AuthorityKeyID}
-	val, err := asn1.Marshal(aki)
-	if err != nil {
-		return asn1.RawValue{}, fmt.Errorf("authority-key-id: %w", err)
-	}
-	return marshalExt(oidExtAuthorityKeyID, false, val)
-}
-
-// buildFutureExtension re-emits one future extension verbatim: it rides
-// as raw DER, per matter.js's `RawBytes(Bytes.concat(...future))`.
-func buildFutureExtension(fe []byte) (asn1.RawValue, error) {
-	var raw asn1.RawValue
-	if _, err := asn1.Unmarshal(fe, &raw); err != nil {
-		return asn1.RawValue{}, fmt.Errorf("future-extension: unmarshal: %w", err)
-	}
-	return raw, nil
-}
-
-// marshalExt wraps val into an [asn1.RawValue] holding the X.509
-// extension SEQUENCE { id, critical?, value OCTET STRING }.
-func marshalExt(id asn1.ObjectIdentifier, critical bool, val []byte) (asn1.RawValue, error) {
-	e := extension{ID: id, Critical: critical, Value: val}
-	body, err := asn1.Marshal(e)
-	if err != nil {
-		return asn1.RawValue{}, fmt.Errorf("extension %v: %w", id, err)
-	}
-	var raw asn1.RawValue
-	if _, err := asn1.Unmarshal(body, &raw); err != nil {
-		return asn1.RawValue{}, fmt.Errorf("extension %v unmarshal: %w", id, err)
-	}
-	return raw, nil
-}
-
-// encodeKeyUsageBits turns the Matter UINT16 KeyUsage value into a
-// minimum-length BIT STRING per RFC 5280. Bit 0 (digitalSignature) is
-// the most significant bit of byte 0; matter.js's bit assignment is
-// the same.
-func encodeKeyUsageBits(flags uint16) asn1.BitString {
-	if flags == 0 {
-		return asn1.BitString{Bytes: []byte{0}, BitLength: 0}
-	}
-	// Find the highest set bit to size the BIT STRING tightly.
-	highest := -1
-	for i := range 16 {
-		if flags&(1<<i) != 0 {
-			highest = i
-		}
-	}
-	bytes := []byte{0, 0}
-	for i := 0; i <= highest; i++ {
-		if flags&(1<<i) != 0 {
-			byteIdx := i / 8
-			bitIdx := i % 8
-			// RFC 5280: bit i is the (7-i mod 8)-th bit (MSB) of byte (i div 8).
-			bytes[byteIdx] |= 1 << (7 - bitIdx)
-		}
-	}
-	if highest < 8 {
-		bytes = bytes[:1]
-	}
-	return asn1.BitString{Bytes: bytes, BitLength: highest + 1}
-}
-
-// mapEKU translates the Matter ExtendedKeyUsage enum (1..6) to the
-// standard X.509 EKU OIDs (RFC 5280 §4.2.1.12).
-func mapEKU(values []uint8) ([]asn1.ObjectIdentifier, error) {
-	out := make([]asn1.ObjectIdentifier, 0, len(values))
-	for _, v := range values {
-		switch v {
-		case 1:
-			out = append(out, oidEKUServerAuth)
-		case 2:
-			out = append(out, oidEKUClientAuth)
-		case 3:
-			out = append(out, oidEKUCodeSigning)
-		case 4:
-			out = append(out, oidEKUEmailProtection)
-		case 5:
-			out = append(out, oidEKUTimeStamping)
-		case 6:
-			out = append(out, oidEKUOCSPSigning)
-		default:
-			return nil, fmt.Errorf("%w: extended-key-usage value %d", ErrUnsupportedAlgorithm, v)
-		}
-	}
-	return out, nil
 }

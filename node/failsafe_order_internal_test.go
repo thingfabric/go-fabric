@@ -116,7 +116,7 @@ func failSafeOrderNode(t *testing.T) (n *Node, admin datatype.FabricIndex, take 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := n.sec.sessions.OpenFromPase(stake, 1, 2, 7, []byte("pase-shared-secret"), nil); err != nil {
+	if _, err := n.sec.sessions.OpenFromPase(stake, operational.PASESession{LocalNodeID: 1, PeerNodeID: 2, PeerSessionID: 7, SharedSecret: []byte("pase-shared-secret")}); err != nil {
 		t.Fatal(err)
 	}
 	admin, err = n.st.AddFabric(ctx, store.FabricRecord{FabricID: 1, NodeID: 2, VendorID: 0xFFF1, RootPublicKey: make([]byte, 65)})

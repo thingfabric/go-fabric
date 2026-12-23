@@ -63,7 +63,7 @@ func (m *Manager) HoldStake(s Stake) error {
 
 // EstablishHeld says that the session the held stake s stands for is
 // established, and whose it is. From now on the supersession rule covers it
-// in both directions ([Manager.SetOnSessionSuperseded]): it supersedes the
+// in both directions ([Manager.OnSessionSuperseded]): it supersedes the
 // peer's older sessions, this manager's and the held ones, now, in the
 // establishment order of this manager's own sessions; and a session
 // established later, whichever table keeps it, supersedes it. It takes no

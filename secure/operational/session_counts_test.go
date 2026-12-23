@@ -19,7 +19,7 @@ import (
 // group.
 func TestSessionCounts(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	if got := m.SessionCounts(); len(got) != 0 {
 		t.Fatalf("SessionCounts on an empty table = %v, want none", got)
 	}

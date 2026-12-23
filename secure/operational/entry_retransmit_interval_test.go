@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
@@ -19,7 +20,7 @@ import (
 // default (500ms) once the active threshold is over.
 func TestEntry_RetransmitBaseInterval_FreshCountsThePeerActive(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 	m.SetClock(clk)
 	e, err := openSigmaFresh(m, 1, 10, 20, testKeys())
@@ -43,7 +44,7 @@ func TestEntry_RetransmitBaseInterval_FreshCountsThePeerActive(t *testing.T) {
 // peer's advertised active interval.
 func TestEntry_RetransmitBaseInterval_ActiveAfterMarkActiveRx(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	e, err := openSigmaAdvertised(m, 1, 10, 20, testKeys(), &sessionparams.Parameters{SessionIdleInterval: 5000, SessionActiveInterval: 1000, SessionActiveThreshold: 2000})
 	if err != nil {
 		t.Fatalf("OpenEstablishing: %v", err)
@@ -60,7 +61,7 @@ func TestEntry_RetransmitBaseInterval_ActiveAfterMarkActiveRx(t *testing.T) {
 // passed since the session's creation.
 func TestEntry_RetransmitBaseInterval_IdleWithoutRx(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 	m.SetClock(clk)
 	e, err := openSigmaAdvertised(m, 1, 10, 20, testKeys(), &sessionparams.Parameters{SessionIdleInterval: 5000, SessionActiveInterval: 1000, SessionActiveThreshold: 2000})
@@ -83,7 +84,7 @@ func TestEntry_RetransmitBaseInterval_IdleWithoutRx(t *testing.T) {
 // timestamp (Rx+Tx) used for idle-session eviction.
 func TestEntry_RetransmitBaseInterval_MarkActiveTxDoesNotFlipToActive(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 	m.SetClock(clk)
 	e, err := openSigmaAdvertised(m, 1, 10, 20, testKeys(), &sessionparams.Parameters{SessionIdleInterval: 5000, SessionActiveInterval: 1000, SessionActiveThreshold: 2000})

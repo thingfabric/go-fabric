@@ -30,7 +30,7 @@ func newRegistryObserverRig(t *testing.T) *registryObserverRig {
 	}
 	return &registryObserverRig{
 		b:    b,
-		mgr:  operational.NewManager(nil),
+		mgr:  operational.NewManager(),
 		addr: &net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540},
 	}
 }
@@ -102,7 +102,7 @@ func TestAttachSessionRegistryReleasesItsObserver(t *testing.T) {
 		release func(r *registryObserverRig)
 	}{
 		{"detach", func(r *registryObserverRig) { r.b.AttachSessionRegistry(nil) }},
-		{"replace", func(r *registryObserverRig) { r.b.AttachSessionRegistry(operational.NewManager(nil)) }},
+		{"replace", func(r *registryObserverRig) { r.b.AttachSessionRegistry(operational.NewManager()) }},
 		{"Stop", func(r *registryObserverRig) {
 			_ = r.b.Stop(context.Background())
 		}},

@@ -113,14 +113,14 @@ func TestCertificatesExternalParityMatterJS(t *testing.T) {
 	rcac := certificatesDecodeDER(t, certificatesExternalDER(t, "RCAC"))
 	icac := certificatesDecodeDER(t, certificatesExternalDER(t, "ICAC"))
 	noc := certificatesDecodeDER(t, certificatesExternalDER(t, "NOC"))
-	if !rcac.Subject.Has(DNRCACID) || !rcac.Extensions.BasicConstraintsIsCA || len(rcac.Signature) != 64 {
-		t.Fatalf("RCAC: rcacId %v, isCa %v", rcac.Subject.Has(DNRCACID), rcac.Extensions.BasicConstraintsIsCA)
+	if !rcac.Subject.Has(DNRCACID) || !isCA(rcac) || len(rcac.Signature) != 64 {
+		t.Fatalf("RCAC: rcacId %v, isCa %v", rcac.Subject.Has(DNRCACID), isCA(rcac))
 	}
-	if !icac.Subject.Has(DNICACID) || !icac.Extensions.BasicConstraintsIsCA {
-		t.Fatalf("ICAC: icacId %v, isCa %v", icac.Subject.Has(DNICACID), icac.Extensions.BasicConstraintsIsCA)
+	if !icac.Subject.Has(DNICACID) || !isCA(icac) {
+		t.Fatalf("ICAC: icacId %v, isCa %v", icac.Subject.Has(DNICACID), isCA(icac))
 	}
-	if !noc.Subject.Has(DNNodeID) || !noc.Subject.Has(DNFabricID) || noc.Extensions.BasicConstraintsIsCA {
-		t.Fatalf("NOC: nodeId %v, fabricId %v, isCa %v", noc.Subject.Has(DNNodeID), noc.Subject.Has(DNFabricID), noc.Extensions.BasicConstraintsIsCA)
+	if !noc.Subject.Has(DNNodeID) || !noc.Subject.Has(DNFabricID) || isCA(noc) {
+		t.Fatalf("NOC: nodeId %v, fabricId %v, isCa %v", noc.Subject.Has(DNNodeID), noc.Subject.Has(DNFabricID), isCA(noc))
 	}
 	for kind, c := range map[string]*Certificate{"RCAC": rcac, "ICAC": icac, "NOC": noc} {
 		der, err := EncodeDER(c)
@@ -134,9 +134,9 @@ func TestCertificatesExternalParityMatterJS(t *testing.T) {
 	if icac.Issuer.RCACID() != rcac.Subject.RCACID() || noc.Issuer.ICACID() != icac.Subject.ICACID() {
 		t.Fatal("the issuer ids do not name the parents")
 	}
-	if !bytes.Equal(rcac.Extensions.AuthorityKeyID, rcac.Extensions.SubjectKeyID) ||
-		!bytes.Equal(icac.Extensions.AuthorityKeyID, rcac.Extensions.SubjectKeyID) ||
-		!bytes.Equal(noc.Extensions.AuthorityKeyID, icac.Extensions.SubjectKeyID) {
+	if !bytes.Equal(rcac.Extensions.AuthorityKeyID(), rcac.Extensions.SubjectKeyID()) ||
+		!bytes.Equal(icac.Extensions.AuthorityKeyID(), rcac.Extensions.SubjectKeyID()) ||
+		!bytes.Equal(noc.Extensions.AuthorityKeyID(), icac.Extensions.SubjectKeyID()) {
 		t.Fatal("the authority key identifiers do not name the parents' subject key identifiers")
 	}
 	if err := ValidateRCAC(rcac); err != nil {
@@ -207,7 +207,7 @@ func TestCertificatesExtensionEdgesParityMatterJS(t *testing.T) {
 	// matter.
 	opaque := certificatesHex(t, "300a"+"0603551d63"+"0403ffffff")
 	c, err := DecodeDER(certificatesWithExtension(t, rcac, opaque))
-	if err != nil || !c.Subject.Has(DNRCACID) || !c.Extensions.BasicConstraintsIsCA {
+	if err != nil || !c.Subject.Has(DNRCACID) || !isCA(c) {
 		t.Errorf("opaque unrecognised extension: err = %v", err)
 	}
 	for _, kind := range []string{"Noc", "Rcac", "Icac"} {
@@ -239,14 +239,14 @@ func TestCertificatesTLVOrderParityMatterJS(t *testing.T) {
 		PublicKeyAlgorithm: PubKeyAlgoEC,
 		EllipticCurveID:    CurvePrime256v1,
 		PublicKey:          certificatesHex(t, "047a13da11a960c91abdbe002c6f969f03b88f7f5c58f36f6755c6dce7e1ddd460ab4b2df33f8ed1da1ff5ebf21c3a293c3251241c445b208a22bea0abec369740"),
-		Extensions: CertificateExtensions{
-			HasBasicConstraints: true, BasicConstraintsIsCA: false,
-			HasKeyUsage: true, KeyUsage: KeyUsageDigitalSignature,
-			HasExtendedKeyUsage: true, ExtendedKeyUsage: []uint8{2, 1},
-			HasSubjectKeyID: true, SubjectKeyID: certificatesHex(t, "50a7b210085872f47492e9442ccb2bfec82097da"),
-			HasAuthorityKeyID: true, AuthorityKeyID: certificatesHex(t, "9f833bc968b9c7ce347b1d10f046ebda0aeb0b3e"),
-			Order: []uint8{extTagBasicConstraints, extTagKeyUsage, extTagExtendedKeyUsage, extTagSubjectKeyID, extTagAuthorityKeyID},
+		Extensions: Extensions{
+			BasicConstraints{},
+			KeyUsageDigitalSignature,
+			ExtendedKeyUsage{KeyPurposeClientAuth, KeyPurposeServerAuth},
+			SubjectKeyID(certificatesHex(t, "50a7b210085872f47492e9442ccb2bfec82097da")),
+			AuthorityKeyID(certificatesHex(t, "9f833bc968b9c7ce347b1d10f046ebda0aeb0b3e")),
 		},
+
 		Signature: certificatesHex(t, "3fcd56cf81d769100934b32f6a8b07afddfbf6c32f01e97385f251b8c71bc631a876c56fac76dd3c81449b71a0a450d28d9eaf314ccd3a166b61cddd965829f1"),
 	}
 	nocASN1, err := TBSToDER(nocJSON)
@@ -311,4 +311,10 @@ func TestCertificatesCSRParityMatterJS(t *testing.T) {
 	if !ecdsa.VerifyASN1(&key.PublicKey, digest[:], sig.Bytes) {
 		t.Fatal("the CSR signature does not verify")
 	}
+}
+
+// isCA is whether c's basic constraints name an authority.
+func isCA(c *Certificate) bool {
+	constraints, _ := c.Extensions.BasicConstraints()
+	return constraints.IsCA
 }

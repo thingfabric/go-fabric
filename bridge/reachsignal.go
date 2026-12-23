@@ -84,17 +84,6 @@ func (b *Bridge) signalSubscription(kind pairsignal.Kind, subID uint32, cause st
 	b.pairSignal(pairsignal.Event{Kind: kind, SubscriptionID: subID, Cause: cause, Count: count})
 }
 
-// resolvedFabric is the fabric the adapter's responder resolved the
-// Sigma1's destination identifier to, 0 for none (a Sigma1 it refused
-// leaves the responder without an identity).
-func (a *CaseAdapter) resolvedFabric() datatype.FabricIndex {
-	fi, _, ok := a.responder.SessionIdentity()
-	if !ok {
-		return 0
-	}
-	return fi
-}
-
 // markPeerCancel names the subscriber's replacement as the end reason of
 // every subscription of m that match selects, before a call that may end
 // them for good (a KeepSubscriptions=false teardown, a same-session

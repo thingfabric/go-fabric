@@ -6,6 +6,7 @@ package operational_test
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -18,7 +19,7 @@ import (
 // Administer grant on exactly that (FabricAccessControl.ts:189-191).
 func TestEntryIsPASE_SurvivesAdoptFabricIndex(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	secret := make([]byte, 16)
 	for i := range secret {
 		secret[i] = byte(i + 3)

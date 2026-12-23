@@ -582,7 +582,7 @@ func (m *Manager) CloseSession(sessionID datatype.SessionID) {
 
 // MoveSession moves every subscription that reports on olderID onto
 // newerID, a session of the same subscriber that supersedes it
-// (operational.Manager.SetOnSessionSuperseded), and returns the moved
+// (operational.Manager.OnSessionSuperseded), and returns the moved
 // subscriptions' ids in ascending order. A moved subscription keeps its
 // id, its request and its intervals, and reports on newerID from its next
 // report on; one still priming moves too, and reports on newerID once

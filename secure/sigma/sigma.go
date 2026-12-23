@@ -20,6 +20,7 @@ import (
 	"math/big"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -150,7 +151,7 @@ type Identity struct {
 	IPK [16]byte
 	// FabricIndex is the local 1..254 fabric table slot. Optional from
 	// the sigma layer's point of view (signatures don't carry it), but
-	// the node sets it so [Responder.SessionIdentity] can
+	// the node sets it so [Established] and [Responder.Fabric] can
 	// report which fabric the multi-fabric resolver landed on without
 	// a second FabricID-to-index lookup.
 	FabricIndex datatype.FabricIndex
@@ -199,56 +200,32 @@ type PeerVerifier interface {
 	Verify(noc, icac []byte) (PeerIdentity, error)
 }
 
-// IdentityResolver picks the per-fabric operational identity that a
-// Sigma1 datagram is addressed to. Apple Home's Multi-Admin pairing
-// installs two fabrics in quick succession (primary Hub then iCloud
-// system commissioner); after pair the iPhone reconnects under
-// fabric #1 while the iCloud Hub uses fabric #2, both targeting the
-// same bridge over the same UDP listener. Sigma1 carries a
-// `DestinationID = HMAC-SHA256(opIPK, random || rootPubKey ||
-// fabricID || nodeID)` (Matter Core §4.14.2.4) that uniquely
-// identifies which fabric the initiator means to address. A
-// single-identity Responder that signs Sigma2 with whichever fabric
-// happened to be installed last produces a NOC the commissioner
-// cannot verify — Apple responds with StatusReport(SecureChannel,
-// INVALID_PARAMETER) and the post-pair ongoing CASE never lands,
-// surfacing as an unsupported-device error in Home.
-//
-// Implementations iterate every installed fabric, compute the
-// candidate destinationID, and return the matching (Identity,
-// PeerVerifier) tuple. Returning (_, _, false) makes the responder
-// refuse the Sigma1 ([ErrNoSharedTrustRoots]); it never answers a resolver's
-// miss with its own identity, which serves a responder without a resolver.
-// Mirrors matter.js packages/protocol/src/fabric/FabricManager.ts:
-// `findFabricFromDestinationId`.
+// IdentityResolver chooses the operational identity a handshake answers under,
+// for a node on more than one fabric: a Sigma2 signed with another fabric's NOC
+// than the initiator addressed is one it cannot verify. Its methods run under
+// the responder's lock and must not call back into it.
 type IdentityResolver interface {
+	// ResolveSigma1Destination is the identity, with its verifier, of the
+	// fabric a Sigma1's destination id names: the one whose
+	// [ComputeDestinationID] over the Sigma1's random is that id. ok false
+	// refuses the Sigma1 ([ErrNoSharedTrustRoots]); the responder never answers
+	// with its own identity instead. Mirrors matter.js
+	// FabricManager.findFabricFromDestinationId
+	// (packages/protocol/src/fabric/FabricManager.ts).
 	ResolveSigma1Destination(destinationID [32]byte, initiatorRandom [RandomSize]byte) (*Identity, PeerVerifier, bool)
+	// ResolveFabricIndex is the identity of the fabric a resumption record
+	// names. A resumption has no Sigma3 that would prove the fabric, so the
+	// record alone says it, as in matter.js
+	// (packages/protocol/src/session/case/CaseServer.ts:162 at effbe2151). ok
+	// false — the fabric is gone since the record was made — gives the
+	// resumption up for a full handshake.
+	ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*Identity, PeerVerifier, bool)
 	// CommitResolution says that the Sigma1 the last resolution served was
 	// accepted: from here on the handshake answers under that resolution. A
 	// resolution for a Sigma1 the responder then refuses — a bad ephemeral
-	// key, no session id — is never committed (review II, decision 244). It
-	// runs under the responder's lock and must not call back into it. A
+	// key, no session id — is never committed (review II, decision 244). A
 	// resolver that keeps nothing between the two does nothing here.
 	CommitResolution()
-}
-
-// FabricIndexResolver is the optional companion to [IdentityResolver]
-// used on the Sigma2_Resume path. A resuming Sigma1 carries no
-// DestinationID worth trusting for identity selection — the fabric is
-// authoritative from the stored [ResumptionRecord] instead (matter.js
-// CaseServer.ts:162 destructures `fabric` from the record). Resolvers
-// that manage multiple fabric identities should implement this so the
-// resumed session is registered under the record's fabric; without it
-// (no resolver, or one that only implements [IdentityResolver]) the
-// responder resumes under its baseline identity only a record of the
-// baseline's own fabric — a record whose FabricIndex is set resumes only
-// under a baseline whose [Identity.FabricIndex] is the same — an
-// unstamped baseline (0) included; only an unstamped record (0) is not
-// compared — and otherwise falls through to Full Sigma. Returning
-// (_, _, false) means the record's fabric no longer has an installed
-// identity — the responder then falls through to Full Sigma.
-type FabricIndexResolver interface {
-	ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*Identity, PeerVerifier, bool)
 }
 
 // --- Sigma1 ---
@@ -292,192 +269,56 @@ type Sigma1 struct {
 // previous deterministic raw-concat format made the responder reject
 // every real-world Sigma1 with `bad sigma1 length=174`.
 func (s Sigma1) Marshal() []byte {
-	enc := sigmaTLVEncoder()
-	enc.startStruct()
-	enc.putOctets(1, s.InitiatorRandom[:])
-	enc.putUint(2, uint64(s.InitiatorSessionID))
-	enc.putOctets(3, s.DestinationID[:])
-	enc.putOctets(4, s.InitiatorEphPubKey)
-	// Optional initiator session parameters (tag 5): the MRP hints the
-	// responder copies onto the operational entry. Emitted when set, in
-	// tag order ahead of the resumption pair.
-	if s.InitiatorSessionParams != nil {
-		encodeSessionParameters(enc, 5, *s.InitiatorSessionParams)
-	}
-	// Optional resumption fields (tags 6 + 7) — emitted asymmetrically
-	// only when set. The decoder enforces the all-or-nothing pairing
-	// rule (chip CASESession.cpp:2571-2582 at 043d5633); tests rely on this
-	// permissive encoder to construct malformed inputs.
-	if len(s.ResumptionID) > 0 {
-		enc.putOctets(6, s.ResumptionID)
-	}
-	if len(s.InitiatorResumeMIC) > 0 {
-		enc.putOctets(7, s.InitiatorResumeMIC)
-	}
-	enc.endContainer()
-	return enc.bytes()
+	return encodeStruct(func(e *tlv.Encoder) {
+		e.PutOctets(tlv.ContextTag(1), s.InitiatorRandom[:])
+		e.PutUint(tlv.ContextTag(2), uint64(s.InitiatorSessionID))
+		e.PutOctets(tlv.ContextTag(3), s.DestinationID[:])
+		e.PutOctets(tlv.ContextTag(4), s.InitiatorEphPubKey)
+		if s.InitiatorSessionParams != nil {
+			s.InitiatorSessionParams.Encode(e, tlv.ContextTag(5))
+		}
+		// Each of the two resumption members is written when it is set: a test
+		// builds a Sigma1 with one of them that way, which the decoder refuses.
+		if len(s.ResumptionID) > 0 {
+			e.PutOctets(tlv.ContextTag(6), s.ResumptionID)
+		}
+		if len(s.InitiatorResumeMIC) > 0 {
+			e.PutOctets(tlv.ContextTag(7), s.InitiatorResumeMIC)
+		}
+	})
 }
 
-// UnmarshalSigma1 parses a Matter TLV-encoded Sigma1. Mandatory fields
-// 1-4 are decoded; optional fields 5 (sessionParams container), 6
-// (resumptionId) and 7 (resumeMic) are decoded into the matching struct
-// fields — the responder uses them to attempt the Sigma2_Resume fast
-// path (Matter §4.14.2.3 / §4.13.2.4).
-// Mirrors matter.js packages/protocol/src/session/case/CaseMessages.ts::TlvCaseSigma1.
+// UnmarshalSigma1 decodes a Sigma1. A refusal is [ErrSessionState], which the
+// responder answers with InvalidParam
+// (packages/protocol/src/session/case/CaseServer.ts:90-97 at effbe2151).
+//
+// The random, the session id, the destination id and the ephemeral key are
+// mandatory, as in matter.js
+// (packages/protocol/src/session/case/CaseMessages.ts:29-33). The resumption id
+// and its MIC come both or not at all: one alone is refused, as connectedhomeip
+// refuses it (src/protocols/secure_channel/CASESession.cpp:2571-2582 at
+// 043d5633), and does not turn a resumption into a full handshake.
 func UnmarshalSigma1(b []byte) (Sigma1, error) {
 	var s Sigma1
-	// Tags 1-4 are TlvField (mandatory) in matter.js
-	// CaseMessages.ts:29-33; a Sigma1 missing one is a decode error, which
-	// the responder answers with InvalidParam (CaseServer.ts:90-97).
-	var hasRandom, hasSessionID, hasDestination bool
-	dec := sigmaTLVDecoder(b)
-	if err := dec.openStruct(); err != nil {
-		return s, fmt.Errorf("%w: %w / first16=%x", ErrSessionState, err, peek(b, 16))
+	if err := decodeStruct(b,
+		octets32(1, "initiatorRandom", &s.InitiatorRandom),
+		sessionID(2, "initiatorSessionId", &s.InitiatorSessionID),
+		octets32(3, "destinationId", &s.DestinationID),
+		octetsN(4, "initiatorEphPubKey", EphPubKeySize, &s.InitiatorEphPubKey),
+		sessionParams(5, &s.InitiatorSessionParams),
+		opt(octetsN(6, "resumptionId", ResumptionIDSize, &s.ResumptionID)),
+		opt(octetsN(7, "initiatorResumeMic", aesccm.TagSize, &s.InitiatorResumeMIC)),
+	); err != nil {
+		return s, fmt.Errorf("%w: sigma1: %w", ErrSessionState, err)
 	}
-	for {
-		tag, val, end, err := dec.next()
-		if err != nil {
-			return s, fmt.Errorf("%w: %w", ErrSessionState, err)
-		}
-		if end {
-			break
-		}
-		switch tag {
-		case 1:
-			if len(val.octets) != RandomSize {
-				return s, fmt.Errorf("%w: random length=%d (type=%d) / first32=%x", ErrSessionState, len(val.octets), val.elemType, peek(b, 32))
-			}
-			copy(s.InitiatorRandom[:], val.octets)
-			hasRandom = true
-		case 2:
-			id, err := sessionIDOf(val)
-			if err != nil {
-				return s, fmt.Errorf("%w: initiatorSessionId: %w", ErrSessionState, err)
-			}
-			s.InitiatorSessionID = id
-			hasSessionID = true
-		case 3:
-			if len(val.octets) != 32 {
-				return s, fmt.Errorf("%w: destinationID length=%d", ErrSessionState, len(val.octets))
-			}
-			copy(s.DestinationID[:], val.octets)
-			hasDestination = true
-		case 4:
-			if len(val.octets) != EphPubKeySize {
-				return s, fmt.Errorf("%w: ephPub length=%d", ErrSessionState, len(val.octets))
-			}
-			s.InitiatorEphPubKey = append([]byte(nil), val.octets...)
-		case 5:
-			// initiatorSessionParams container — the initiator's MRP
-			// tuning hints; retained so the responder's retransmission
-			// backoff can honour them (matter.js MRP.ts:129).
-			sp, err := sessionParamsOf(dec, val)
-			if err != nil {
-				return s, fmt.Errorf("%w: sessionParams (tag=5): %w", ErrSessionState, err)
-			}
-			s.InitiatorSessionParams = &sp
-		case 6:
-			// resumptionId — 16 bytes; present only on a resume attempt.
-			if len(val.octets) != 16 {
-				return s, fmt.Errorf("%w: resumptionId length=%d (want 16)", ErrSessionState, len(val.octets))
-			}
-			s.ResumptionID = append([]byte(nil), val.octets...)
-		case 7:
-			// initiatorResumeMic — 16 bytes; present only on a resume attempt.
-			if len(val.octets) != 16 {
-				return s, fmt.Errorf("%w: initiatorResumeMic length=%d (want 16)", ErrSessionState, len(val.octets))
-			}
-			s.InitiatorResumeMIC = append([]byte(nil), val.octets...)
-		default:
-			// Unknown future optional field; drain containers to keep cursor aligned.
-			if val.container {
-				if err := dec.skipContainer(); err != nil {
-					return s, fmt.Errorf("%w: skip optional field tag=%d: %w", ErrSessionState, tag, err)
-				}
-			}
-		}
-	}
-	if s.InitiatorEphPubKey == nil {
-		return s, fmt.Errorf("%w: sigma1 missing ephPub", ErrSessionState)
-	}
-	if !hasRandom || !hasSessionID || !hasDestination {
-		return s, fmt.Errorf("%w: sigma1 missing a mandatory field (initiatorRandom=%t, initiatorSessionId=%t, destinationId=%t)",
-			ErrSessionState, hasRandom, hasSessionID, hasDestination)
-	}
-	// Resumption-tag all-or-nothing rule (chip CASESession.cpp:2571-2582
-	// at 043d5633, `CHIP_ERROR_UNEXPECTED_TLV_ELEMENT`). Matter Core §4.14.2.3
-	// pairs tag 6 (resumptionId) and tag 7 (initiatorResumeMic) — a
-	// commissioner that sends one without the other is non-spec and
-	// chip's strict parser rejects the entire Sigma1. Mirror the
-	// rejection so a malformed commissioner surfaces the same error
-	// as chip rather than silently downgrading to a fresh CASE.
-	if (len(s.ResumptionID) > 0) != (len(s.InitiatorResumeMIC) > 0) {
-		return s, fmt.Errorf("%w: sigma1 resumption-tags must be all-or-nothing (resumptionId=%d bytes, initiatorResumeMic=%d bytes)",
+	if (s.ResumptionID == nil) != (s.InitiatorResumeMIC == nil) {
+		return s, fmt.Errorf("%w: sigma1: a resumptionId (%d bytes) and an initiatorResumeMic (%d bytes) come together or not at all",
 			ErrSessionState, len(s.ResumptionID), len(s.InitiatorResumeMIC))
 	}
 	return s, nil
 }
 
-func peek(b []byte, n int) []byte {
-	if len(b) <= n {
-		return b
-	}
-	return b[:n]
-}
-
-// Per-element Sigma1 TLV iteration debug logging was removed here.
-// The calls (sigma1.start, sigma1.iter.end, sigma1.iter) were
-// flagged for removal once the parser was stable; they produced
-// verbose output at every CASE handshake even at the default INFO
-// log level. The slog import and slogDefaultDebug indirection have
-// been dropped along with the helper.
-
 // --- Sigma2 ---
-
-// The SessionParameters structure carries the responder's MRP tuning hints emitted
-// inside Sigma2 (and Sigma2_Resume) as context-tag 5. Mirrors matter.js
-// `packages/protocol/src/session/SessionParameters.ts` and chip
-// `src/protocols/secure_channel/Constants.h` `SessionParameters`. The
-// initiator merges these into its post-CASE retransmit budget.
-//
-// All three numeric fields are *optional* per matter.js
-// `TlvSessionParameters`. When a zero value is passed, the field is
-// omitted (the peer falls back to the spec default for that field —
-// 500 ms / 300 ms / 4000 ms).
-//
-// Width is fixed by the spec — matter.js's `TlvSessionParameters`
-// (packages/protocol/src/session/pase/PaseMessages.ts:28-55 at effbe2151) and
-// chip's CASESession.cpp::EncodeSigma2 SessionParameters fields:
-//
-//	[1] uint32  SessionIdleInterval
-//	[2] uint32  SessionActiveInterval
-//	[3] uint16  SessionActiveThreshold
-//	[4] uint16  DataModelRevision
-//	[5] uint16  InteractionModelRevision
-//	[6] uint32  SpecificationVersion
-//	[7] uint16  MaxPathsPerInvoke
-//
-// All fields are optional on the wire — a zero value omits the
-// corresponding tag so the peer falls back to its own defaults.
-// SessionParameters is the handshake's SessionParameters structure,
-// shared with the PASE path: [sessionparams.Parameters] (tags 1-9,
-// PaseMessages.ts:28-55; CaseMessages.ts:34, :46, :55 reuse the schema).
-
-// parseSessionParameters reads a SessionParameters container the
-// decoder has just entered (Sigma1 initiatorSessionParams, Sigma2 and
-// Sigma2_Resume responderSessionParams) with the one decoder the PASE
-// messages use: decoded strictly, unknown tags skipped
-// ([sessionparams.DecodeFields]).
-func parseSessionParameters(dec *sigmaDecoder) (sessionparams.Parameters, error) {
-	return sessionparams.DecodeFields(dec.dec)
-}
-
-// encodeSessionParameters writes sp into `enc` as a context-tag-`outerTag`
-// sub-struct (Sigma2 uses 5; Sigma2_Resume uses 4 — Matter §4.14.2.3 /
-// §4.14.2.4). Widths and the tag-9 rule are [sessionparams.Parameters.Encode].
-func encodeSessionParameters(enc *sigmaEncoder, outerTag uint8, sp sessionparams.Parameters) {
-	sp.Encode(enc.enc, tlv.ContextTag(outerTag))
-}
 
 // Sigma2 is the second message. ResponderRandom + ResponderSessionId
 // + ResponderEphPubKey ride in the clear; the rest is wrapped in
@@ -518,17 +359,15 @@ type Sigma2 struct {
 // the tag entirely so the wire is byte-identical to the pre-fix
 // shape — only callers that supply non-empty hints emit the new field.
 func (s Sigma2) Marshal() []byte {
-	enc := sigmaTLVEncoder()
-	enc.startStruct()
-	enc.putOctets(1, s.ResponderRandom[:])
-	enc.putUint16(2, uint16(s.ResponderSessionID))
-	enc.putOctets(3, s.ResponderEphPubKey)
-	enc.putOctets(4, s.Encrypted2)
-	if s.SessionParams != nil && !s.SessionParams.IsEmpty() {
-		encodeSessionParameters(enc, 5, *s.SessionParams)
-	}
-	enc.endContainer()
-	return enc.bytes()
+	return encodeStruct(func(e *tlv.Encoder) {
+		e.PutOctets(tlv.ContextTag(1), s.ResponderRandom[:])
+		e.PutUint16(tlv.ContextTag(2), uint16(s.ResponderSessionID))
+		e.PutOctets(tlv.ContextTag(3), s.ResponderEphPubKey)
+		e.PutOctets(tlv.ContextTag(4), s.Encrypted2)
+		if s.SessionParams != nil && !s.SessionParams.IsEmpty() {
+			s.SessionParams.Encode(e, tlv.ContextTag(5))
+		}
+	})
 }
 
 // TBE2Plaintext is the cleartext form of the Sigma2 encrypted payload.
@@ -544,76 +383,30 @@ type TBE2Plaintext struct {
 // §4.14.2.3): anonymous TLV structure with the responder NOC, optional
 // ICAC, the operational signature, and a 16-byte resumption id.
 func marshalTBE2(p TBE2Plaintext) []byte {
-	enc := sigmaTLVEncoder()
-	enc.startStruct()
-	enc.putOctets(1, p.ResponderNOC)
-	if len(p.ResponderICAC) > 0 {
-		enc.putOctets(2, p.ResponderICAC)
-	}
-	enc.putOctets(3, p.Signature)
-	enc.putOctets(4, p.ResumptionID)
-	enc.endContainer()
-	return enc.bytes()
+	return encodeStruct(func(e *tlv.Encoder) {
+		e.PutOctets(tlv.ContextTag(1), p.ResponderNOC)
+		if len(p.ResponderICAC) > 0 {
+			e.PutOctets(tlv.ContextTag(2), p.ResponderICAC)
+		}
+		e.PutOctets(tlv.ContextTag(3), p.Signature)
+		e.PutOctets(tlv.ContextTag(4), p.ResumptionID)
+	})
 }
 
-// unmarshalTBE2 is the inverse of [marshalTBE2]. The responder's NOC
-// (tag 1), its transcript signature (tag 3, 64 bytes) and the resumption
-// id (tag 4, 16 bytes) are mandatory octet strings, the ICAC (tag 2) an
-// optional one: a TBE2 that lacks one or carries one of another type or
-// length is refused here, before the initiator keeps a resumption id the
-// store would refuse later (R2-P6-wire-0102). Mirrors matter.js
-// packages/protocol/src/session/case/CaseMessages.ts:78-83 at effbe2151,
-// decoded with validation (CaseClient.ts:273): another
-// TLV type is refused (packages/types/src/tlv/TlvString.ts:67), a missing
-// mandatory member (TlvObject.ts:257-261), a wrong length
-// (TlvString.ts:92-100). connectedhomeip makes the same refusals
-// (src/protocols/secure_channel/CASESession.cpp:1751-1792 at 043d5633).
+// unmarshalTBE2 is the inverse of [marshalTBE2]. What it refuses it refuses
+// before the initiator keeps a resumption id its store would refuse later
+// (R2-P6-wire-0102). The members are matter.js's
+// (packages/protocol/src/session/case/CaseMessages.ts:78-83 at effbe2151),
+// decoded with validation (packages/protocol/src/session/case/CaseClient.ts:273).
 func unmarshalTBE2(b []byte) (TBE2Plaintext, error) {
 	var p TBE2Plaintext
-	var hasNOC, hasSignature, hasResumptionID bool
-	dec := sigmaTLVDecoder(b)
-	if err := dec.openStruct(); err != nil {
-		return p, fmt.Errorf("tbe2 open struct: %w", err)
-	}
-	for {
-		tag, val, end, err := dec.next()
-		if err != nil {
-			return p, fmt.Errorf("tbe2 next: %w", err)
-		}
-		if end {
-			break
-		}
-		switch tag {
-		case 1:
-			if p.ResponderNOC, err = octetsOf(val, anyLength); err != nil {
-				return p, fmt.Errorf("tbe2 responderNoc: %w", err)
-			}
-			hasNOC = true
-		case 2:
-			if p.ResponderICAC, err = octetsOf(val, anyLength); err != nil {
-				return p, fmt.Errorf("tbe2 responderIcac: %w", err)
-			}
-		case 3:
-			if p.Signature, err = octetsOf(val, transcriptSignatureSize); err != nil {
-				return p, fmt.Errorf("tbe2 signature: %w", err)
-			}
-			hasSignature = true
-		case 4:
-			if p.ResumptionID, err = octetsOf(val, ResumptionIDSize); err != nil {
-				return p, fmt.Errorf("tbe2 resumptionId: %w", err)
-			}
-			hasResumptionID = true
-		default:
-			if val.container {
-				if err := dec.skipContainer(); err != nil {
-					return p, fmt.Errorf("tbe2 skip tag=%d: %w", tag, err)
-				}
-			}
-		}
-	}
-	if !hasNOC || !hasSignature || !hasResumptionID {
-		return p, fmt.Errorf("sigma: tbe2 missing a mandatory field (responderNoc=%t, signature=%t, resumptionId=%t)",
-			hasNOC, hasSignature, hasResumptionID)
+	if err := decodeStruct(b,
+		octets(1, "responderNoc", &p.ResponderNOC),
+		opt(octets(2, "responderIcac", &p.ResponderICAC)),
+		octetsN(3, "signature", transcriptSignatureSize, &p.Signature),
+		octetsN(4, "resumptionId", ResumptionIDSize, &p.ResumptionID),
+	); err != nil {
+		return p, fmt.Errorf("sigma: tbe2: %w", err)
 	}
 	return p, nil
 }
@@ -632,46 +425,19 @@ type Sigma3 struct {
 
 // Marshal returns Sigma3 wire bytes (TLV-encoded).
 func (s Sigma3) Marshal() []byte {
-	enc := sigmaTLVEncoder()
-	enc.startStruct()
-	enc.putOctets(1, s.Encrypted3)
-	enc.endContainer()
-	return enc.bytes()
+	return encodeStruct(func(e *tlv.Encoder) { e.PutOctets(tlv.ContextTag(1), s.Encrypted3) })
 }
 
-// UnmarshalSigma3 extracts the encrypted3 octets from Apple's
-// TLV-wrapped Sigma3 payload.
+// UnmarshalSigma3 decodes a Sigma3; a refusal is [ErrSessionState]. One whose
+// payload is empty is refused as one without it.
 func UnmarshalSigma3(b []byte) (Sigma3, error) {
 	var s Sigma3
-	dec := sigmaTLVDecoder(b)
-	if err := dec.openStruct(); err != nil {
-		return s, fmt.Errorf("%w: sigma3 open struct: %w", ErrSessionState, err)
+	err := decodeStruct(b, octets(1, "encrypted3", &s.Encrypted3))
+	if err == nil && len(s.Encrypted3) == 0 {
+		err = errors.New("encrypted3 is empty")
 	}
-	for {
-		tag, val, end, err := dec.next()
-		if err != nil {
-			return s, fmt.Errorf("%w: sigma3 next: %w", ErrSessionState, err)
-		}
-		if end {
-			break
-		}
-		switch tag {
-		case 1:
-			enc, err := octetsOf(val, anyLength)
-			if err != nil {
-				return s, fmt.Errorf("%w: sigma3 encrypted3: %w", ErrSessionState, err)
-			}
-			s.Encrypted3 = enc
-		default:
-			if val.container {
-				if err := dec.skipContainer(); err != nil {
-					return s, fmt.Errorf("%w: sigma3 skip tag=%d: %w", ErrSessionState, tag, err)
-				}
-			}
-		}
-	}
-	if len(s.Encrypted3) == 0 {
-		return s, fmt.Errorf("%w: sigma3 missing encrypted3", ErrSessionState)
+	if err != nil {
+		return s, fmt.Errorf("%w: sigma3: %w", ErrSessionState, err)
 	}
 	return s, nil
 }
@@ -688,63 +454,27 @@ type TBE3Plaintext struct {
 // §4.14.2.3): anonymous TLV with the initiator NOC, optional ICAC,
 // and the operational signature.
 func marshalTBE3(p TBE3Plaintext) []byte {
-	enc := sigmaTLVEncoder()
-	enc.startStruct()
-	enc.putOctets(1, p.InitiatorNOC)
-	if len(p.InitiatorICAC) > 0 {
-		enc.putOctets(2, p.InitiatorICAC)
-	}
-	enc.putOctets(3, p.Signature)
-	enc.endContainer()
-	return enc.bytes()
+	return encodeStruct(func(e *tlv.Encoder) {
+		e.PutOctets(tlv.ContextTag(1), p.InitiatorNOC)
+		if len(p.InitiatorICAC) > 0 {
+			e.PutOctets(tlv.ContextTag(2), p.InitiatorICAC)
+		}
+		e.PutOctets(tlv.ContextTag(3), p.Signature)
+	})
 }
 
-// unmarshalTBE3 is the inverse of [marshalTBE3]. The initiator's NOC
-// (tag 1) and its transcript signature (tag 3, 64 bytes) are mandatory
-// octet strings, the ICAC (tag 2) an optional one; a TBE3 that lacks one
-// or carries one of another type or length is refused (R2-P6-wire-0102).
-// Mirrors matter.js CaseMessages.ts:87-91 at effbe2151, decoded with
-// validation (CaseServer.ts:298) and refused as for TBE2; connectedhomeip the same (CASESession.cpp:2173-2203 at 043d5633).
+// unmarshalTBE3 is the inverse of [marshalTBE3] (R2-P6-wire-0102). The members
+// are matter.js's (packages/protocol/src/session/case/CaseMessages.ts:87-91 at
+// effbe2151), decoded with validation
+// (packages/protocol/src/session/case/CaseServer.ts:298).
 func unmarshalTBE3(b []byte) (TBE3Plaintext, error) {
 	var p TBE3Plaintext
-	var hasNOC, hasSignature bool
-	dec := sigmaTLVDecoder(b)
-	if err := dec.openStruct(); err != nil {
-		return p, fmt.Errorf("tbe3 open struct: %w", err)
-	}
-	for {
-		tag, val, end, err := dec.next()
-		if err != nil {
-			return p, fmt.Errorf("tbe3 next: %w", err)
-		}
-		if end {
-			break
-		}
-		switch tag {
-		case 1:
-			if p.InitiatorNOC, err = octetsOf(val, anyLength); err != nil {
-				return p, fmt.Errorf("tbe3 initiatorNoc: %w", err)
-			}
-			hasNOC = true
-		case 2:
-			if p.InitiatorICAC, err = octetsOf(val, anyLength); err != nil {
-				return p, fmt.Errorf("tbe3 initiatorIcac: %w", err)
-			}
-		case 3:
-			if p.Signature, err = octetsOf(val, transcriptSignatureSize); err != nil {
-				return p, fmt.Errorf("tbe3 signature: %w", err)
-			}
-			hasSignature = true
-		default:
-			if val.container {
-				if err := dec.skipContainer(); err != nil {
-					return p, fmt.Errorf("tbe3 skip tag=%d: %w", tag, err)
-				}
-			}
-		}
-	}
-	if !hasNOC || !hasSignature {
-		return p, fmt.Errorf("sigma: tbe3 missing a mandatory field (initiatorNoc=%t, signature=%t)", hasNOC, hasSignature)
+	if err := decodeStruct(b,
+		octets(1, "initiatorNoc", &p.InitiatorNOC),
+		opt(octets(2, "initiatorIcac", &p.InitiatorICAC)),
+		octetsN(3, "signature", transcriptSignatureSize, &p.Signature),
+	); err != nil {
+		return p, fmt.Errorf("sigma: tbe3: %w", err)
 	}
 	return p, nil
 }
@@ -796,16 +526,14 @@ type Sigma2Resume struct {
 // (SessionParams==nil OR SessionParams.IsEmpty()) still omits the tag
 // entirely so the wire is byte-identical to the pre-fix shape.
 func MarshalSigma2Resume(s Sigma2Resume) []byte {
-	enc := sigmaTLVEncoder()
-	enc.startStruct()
-	enc.putOctets(1, s.ResumptionID)
-	enc.putOctets(2, s.Sigma2ResumeMIC)
-	enc.putUint16(3, uint16(s.ResponderSessionID))
-	if s.SessionParams != nil && !s.SessionParams.IsEmpty() {
-		encodeSessionParameters(enc, 4, *s.SessionParams)
-	}
-	enc.endContainer()
-	return enc.bytes()
+	return encodeStruct(func(e *tlv.Encoder) {
+		e.PutOctets(tlv.ContextTag(1), s.ResumptionID)
+		e.PutOctets(tlv.ContextTag(2), s.Sigma2ResumeMIC)
+		e.PutUint16(tlv.ContextTag(3), uint16(s.ResponderSessionID))
+		if s.SessionParams != nil && !s.SessionParams.IsEmpty() {
+			s.SessionParams.Encode(e, tlv.ContextTag(4))
+		}
+	})
 }
 
 // --- Helpers ---
@@ -861,16 +589,14 @@ func ComputeDestinationID(opIPK [16]byte, initiatorRandom [RandomSize]byte, root
 // peer sees them: for Sigma2 the responder signs (respEph, initEph);
 // for Sigma3 the initiator signs (initEph, respEph).
 func signedDataBytes(noc, icac, selfEph, peerEph []byte) []byte {
-	enc := sigmaTLVEncoder()
-	enc.startStruct()
-	enc.putOctets(1, noc)
-	if len(icac) > 0 {
-		enc.putOctets(2, icac)
-	}
-	enc.putOctets(3, selfEph)
-	enc.putOctets(4, peerEph)
-	enc.endContainer()
-	return enc.bytes()
+	return encodeStruct(func(e *tlv.Encoder) {
+		e.PutOctets(tlv.ContextTag(1), noc)
+		if len(icac) > 0 {
+			e.PutOctets(tlv.ContextTag(2), icac)
+		}
+		e.PutOctets(tlv.ContextTag(3), selfEph)
+		e.PutOctets(tlv.ContextTag(4), peerEph)
+	})
 }
 
 // checkSigner refuses a missing signer and one whose Public is not a

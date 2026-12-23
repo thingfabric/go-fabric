@@ -80,11 +80,11 @@ func vvscSignedBy(t *testing.T, key, issuer *ecdsa.PrivateKey, keyUsage uint16) 
 		Subject:   mattercert.DistinguishedName{{Tag: mattercert.DNVVSID, ID: 3}},
 		NotBefore: 1, NotAfter: 0x7FFF_FFFF,
 		PublicKeyAlgorithm: mattercert.PubKeyAlgoEC, EllipticCurveID: mattercert.CurvePrime256v1, PublicKey: pub,
-		Extensions: mattercert.CertificateExtensions{
-			HasBasicConstraints: true,
-			HasKeyUsage:         true, KeyUsage: keyUsage,
-			HasSubjectKeyID: true, SubjectKeyID: skid[:],
-			HasAuthorityKeyID: true, AuthorityKeyID: akid[:],
+		Extensions: mattercert.Extensions{
+			mattercert.BasicConstraints{},
+			mattercert.KeyUsage(keyUsage),
+			mattercert.SubjectKeyID(skid[:]),
+			mattercert.AuthorityKeyID(akid[:]),
 		},
 	}
 	tbs, err := mattercert.TBSToDER(c)
@@ -109,12 +109,13 @@ func anchorCert(t *testing.T, key *ecdsa.PrivateKey) []byte {
 		Subject:   mattercert.DistinguishedName{{Tag: mattercert.DNRCACID, ID: 1}},
 		NotBefore: 1, NotAfter: 0x7FFF_FFFF,
 		PublicKeyAlgorithm: mattercert.PubKeyAlgoEC, EllipticCurveID: mattercert.CurvePrime256v1, PublicKey: pubOf(t, key),
-		Extensions: mattercert.CertificateExtensions{
-			HasBasicConstraints: true, BasicConstraintsIsCA: true, HasKeyUsage: true, KeyUsage: 0x0060,
+		Extensions: mattercert.Extensions{
+			mattercert.BasicConstraints{IsCA: true},
+			mattercert.KeyUsageKeyCertSign | mattercert.KeyUsageCRLSign,
 			// The key identifiers every certificate carries
 			// (mattercert.Decode); equal on a self-signed anchor.
-			HasSubjectKeyID: true, SubjectKeyID: bytes.Repeat([]byte{0xA5}, 20),
-			HasAuthorityKeyID: true, AuthorityKeyID: bytes.Repeat([]byte{0xA5}, 20),
+			mattercert.SubjectKeyID(bytes.Repeat([]byte{0xA5}, 20)),
+			mattercert.AuthorityKeyID(bytes.Repeat([]byte{0xA5}, 20)),
 		},
 		Signature: make([]byte, 64),
 	})

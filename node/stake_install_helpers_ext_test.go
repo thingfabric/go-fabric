@@ -14,5 +14,5 @@ func openPaseFresh(m *operational.Manager, localNodeID, peerNodeID datatype.Node
 	if err != nil {
 		return nil, err
 	}
-	return m.OpenFromPase(s, localNodeID, peerNodeID, peerSessionID, sharedSecret, nil)
+	return m.OpenFromPase(s, operational.PASESession{LocalNodeID: localNodeID, PeerNodeID: peerNodeID, PeerSessionID: peerSessionID, SharedSecret: sharedSecret})
 }

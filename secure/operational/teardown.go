@@ -117,10 +117,11 @@ func (m *Manager) sendNotices(sessions []*Entry, deadline time.Time) {
 	}
 }
 
-// departedPeer is a (fabric, peer) pair that has no session left.
+// departedPeer is a (fabric, peer) pair that has no session left, and why.
 type departedPeer struct {
 	fabric datatype.FabricIndex
 	peer   datatype.NodeID
+	cause  PeerGoneCause
 }
 
 // tellDepartures reports each peer of the closed sessions once, when no
@@ -129,7 +130,7 @@ type departedPeer struct {
 // nothing; a PASE session is announced as fabric 0 and has no peer to report.
 func (m *Manager) tellDepartures(sessions []*Entry, cause PeerGoneCause) {
 	reannounce, announces := m.on.reannounce.get()
-	peerGone, reports := m.on.peerGone.get()
+	reports := m.on.peerGone.Len() > 0
 	if !announces && !reports {
 		return
 	}
@@ -138,7 +139,7 @@ func (m *Manager) tellDepartures(sessions []*Entry, cause PeerGoneCause) {
 	m.mu.RUnlock()
 	var departed []departedPeer
 	for _, e := range established {
-		p := departedPeer{e.FabricIndex(), e.session.PeerNodeID()}
+		p := departedPeer{e.FabricIndex(), e.session.PeerNodeID(), cause}
 		if !slices.Contains(departed, p) && !m.hasSessionForPeer(p.fabric, p.peer) {
 			departed = append(departed, p)
 		}
@@ -148,11 +149,9 @@ func (m *Manager) tellDepartures(sessions []*Entry, cause PeerGoneCause) {
 			reannounce(p.fabric)
 		}
 	}
-	if reports {
-		for _, p := range departed {
-			if p.fabric != 0 && p.peer != 0 {
-				peerGone(p.fabric, p.peer, cause)
-			}
+	for _, p := range departed {
+		if p.fabric != 0 && p.peer != 0 {
+			m.on.peerGone.Emit(nil, "operational.peer_gone.observer_panic", "peer_gone", p)
 		}
 	}
 }

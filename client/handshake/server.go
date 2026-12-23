@@ -345,7 +345,7 @@ func (r *responderFabrics) ResolveSigma1Destination(destinationID [32]byte, init
 // was resolved only after the Sigma1 was accepted.
 func (*responderFabrics) CommitResolution() {}
 
-// ResolveFabricIndex implements sigma.FabricIndexResolver for the resume
+// ResolveFabricIndex implements sigma.IdentityResolver for the resume
 // path: the record's fabric (CaseServer.ts:162 at effbe2151).
 func (r *responderFabrics) ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) {
 	f, ok := r.fabrics.FabricByIndex(fabricIndex)
@@ -525,7 +525,7 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, fabrics *
 		return fmt.Errorf("%w: resumption record of an unknown fabric", ErrUnexpectedData)
 	}
 	fabric := fabrics.chosen
-	keys := result.ResumeKeys
+	keys := result.Established.Keys
 	s, err := sessionID.registered(c.newEstablishingSession(exchange.SecureSessionConfig{
 		ID:    result.Established.SessionID,
 		Route: x.Session().Route(),

@@ -54,14 +54,10 @@ func TestMarkPeerCancel(t *testing.T) {
 	}
 }
 
-// TestMarkPeerCancelWithoutRecorder does nothing without a recorder, and
-// an adapter without a handshake resolved no fabric.
+// TestMarkPeerCancelWithoutRecorder does nothing without a recorder.
 func TestMarkPeerCancelWithoutRecorder(t *testing.T) {
 	t.Parallel()
 	b := newStartedBridge(t)
 	m := subscription.NewManager(subscription.Config{}, nil)
 	b.markPeerCancel(m, func(subscription.Info) bool { t.Fatal("a snapshot was taken without a recorder"); return false })()
-	if fi := NewCaseAdapter(CaseConfig{}).resolvedFabric(); fi != 0 {
-		t.Fatalf("an adapter without a handshake resolved fabric %d", fi)
-	}
 }

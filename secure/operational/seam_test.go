@@ -14,7 +14,7 @@ import (
 // refuses a nil manager (decision 160).
 func TestSessionSeamOpenAtInstallsUnderTheChosenID(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	for i, initiator := range []bool{false, true} {
 		id := uint16(0x0A01 + i)
 		e, err := openAt(m, datatype.SessionID(id), initiator, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(byte(i)))
@@ -38,7 +38,7 @@ func TestSessionSeamOpenAtInstallsUnderTheChosenID(t *testing.T) {
 // holds that id by then (decision 159, Fable Q1 record).
 func TestManagerCloseEntryClosesOnlyThatEntry(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	var closed closedIDs
 	m.OnSessionClose(closed.add)
 	s, err := m.AllocateStake()

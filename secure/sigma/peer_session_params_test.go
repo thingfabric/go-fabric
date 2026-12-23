@@ -21,7 +21,7 @@ func TestPeerSessionParametersFollowSigma1(t *testing.T) {
 	verifier := testVerifier{}
 
 	resp := NewResponder(ResponderConfig{Identity: id, Verifier: verifier, SessionID: 0x3001})
-	if _, ok := resp.PeerSessionParameters(); ok {
+	if _, ok := resp.peerParamsForTest(); ok {
 		t.Fatal("a responder that saw no Sigma1 reported peer session parameters")
 	}
 
@@ -45,7 +45,7 @@ func TestPeerSessionParametersFollowSigma1(t *testing.T) {
 	if _, err := sigma2Of(resp.ProcessSigma1(sigma1.Marshal())); err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
-	got, ok := resp.PeerSessionParameters()
+	got, ok := resp.peerParamsForTest()
 	if !ok {
 		t.Fatal("initiator supplied session parameters; PeerSessionParameters reported none")
 	}
