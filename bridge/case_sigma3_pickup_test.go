@@ -60,7 +60,7 @@ func TestSigma3PickupFailureEndsTheAdapter(t *testing.T) {
 	if len(released) != 1 || released[0] != 0x2001 {
 		t.Errorf("staked ids released %v, want [0x2001]", released)
 	}
-	a.releaseStakedID() // a later drop by the provider returns nothing twice
+	a.returnStake() // a later drop by the provider returns nothing twice
 	if len(released) != 1 {
 		t.Errorf("staked ids released %v after a second release, want one", released)
 	}

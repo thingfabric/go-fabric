@@ -4,7 +4,11 @@
 package bridge
 
 import (
+	"errors"
+	"strings"
+
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -85,4 +89,59 @@ func namingCaseStep(h CaseHandler, stage caseStage, payload []byte) (stepResult,
 		res.session = namedSession(h)
 	}
 	return res, err
+}
+
+// Active reports how many adapters the provider holds.
+func (p *PerExchangeCaseProvider) Active() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return len(p.entries)
+}
+
+// Active reports how many adapters the provider holds.
+func (p *PerExchangePaseProvider) Active() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return len(p.entries)
+}
+
+// fixedRandom is a [PaseConfig].Rand that yields the same ResponderRandom every
+// time.
+type fixedRandom [spake2.PBKDFRandomSize]byte
+
+func (r fixedRandom) Read(b []byte) (int, error) { return copy(b, r[:]), nil }
+
+// closedVerifier reports whether v was closed ([spake2.Verifier.Close]).
+func closedVerifier(v *spake2.Verifier) bool {
+	err := v.ProcessPake3(nil)
+	return errors.Is(err, spake2.ErrSessionState) && strings.Contains(err.Error(), "closed")
+}
+
+// watchedResponder keeps the session values its responder built.
+type watchedResponder struct {
+	caseResponder
+	built []*sigma.Established
+}
+
+// watchResponder keeps the session values a's responder builds from now on.
+func watchResponder(a *CaseAdapter) *watchedResponder {
+	w := &watchedResponder{caseResponder: a.responder}
+	a.responder = w
+	return w
+}
+
+func (w *watchedResponder) ProcessSigma1(payload []byte) (sigma.Sigma1ProcessResult, error) {
+	res, err := w.caseResponder.ProcessSigma1(payload)
+	if res.Established != nil {
+		w.built = append(w.built, res.Established)
+	}
+	return res, err
+}
+
+func (w *watchedResponder) ProcessSigma3(payload []byte) (*sigma.Established, error) {
+	est, err := w.caseResponder.ProcessSigma3(payload)
+	if est != nil {
+		w.built = append(w.built, est)
+	}
+	return est, err
 }

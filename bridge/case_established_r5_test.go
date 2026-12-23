@@ -205,7 +205,9 @@ func TestSigma3WithoutStepValueIsNoEstablishment(t *testing.T) {
 	// returns the responder's id, once each (C5-h1b-A).
 	detached := 0
 	var released []uint16
-	a.bindProvider(func(bool) { detached++ }, nil)
+	p := NewPerExchangeCaseProvider(func() *CaseAdapter { return a })
+	p.OnEvict(func(HandshakeKey) { detached++ })
+	p.Resolve(HandshakeKey{InitiatorNodeID: 1, ExchangeID: 1})
 	a.setOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
 	taken, err := a.processSigma3(s3)
 	reply3 := taken.reply
@@ -228,8 +230,8 @@ func TestSigma3WithoutStepValueIsNoEstablishment(t *testing.T) {
 	if established || id != 0 {
 		t.Fatalf("adapter reads established %v (session %#x) after a step without a value", established, id)
 	}
-	if detached != 1 || len(released) != 1 || datatype.SessionID(released[0]) != a.staked {
-		t.Fatalf("the failed step: detached %d times, released %#x; want once each, the responder's id %#x",
-			detached, released, a.staked)
+	if detached != 1 || len(released) != 1 || released[0] != 0x2001 {
+		t.Fatalf("the failed step: detached %d times, released %#x; want once each, the responder's id 0x2001",
+			detached, released)
 	}
 }

@@ -4,48 +4,42 @@
 package bridge
 
 import (
+	"bytes"
+	"io"
 	"testing"
+
+	"thingfabric.dev/go-fabric/secure/spake2"
 )
 
-// ─── randPBKDFRandom ─────────────────────────────────────────────────────────
-
-// TestRandPBKDFRandom_NonZero verifies that randPBKDFRandom returns a
-// fixed-size array of crypto/rand bytes (in practice non-zero on any sane OS).
-func TestRandPBKDFRandom_NonZero(t *testing.T) {
+// TestPaseResponderRandomIsRand: a pairing's ResponderRandom comes from
+// [PaseConfig].Rand, crypto/rand without one, and a source that fails refuses
+// the request.
+func TestPaseResponderRandomIsRand(t *testing.T) {
 	t.Parallel()
-	r := randPBKDFRandom()
-	// The returned value must be exactly spake2.PBKDFRandomSize bytes (the
-	// function returns a fixed-size array, so len is always correct by type).
-	allZero := true
-	for _, b := range r {
-		if b != 0 {
-			allZero = false
-			break
+	respond := func(source io.Reader) ([]byte, error) {
+		a := NewPaseAdapter(PaseConfig{Iterations: 1000, Salt: []byte("SPAKE2P Key Salt"), SessionID: 1, Rand: source})
+		_, raw, err := replyParts(a.ProcessPBKDFParamRequest(freshPBKDFParamRequest(t)))
+		if err != nil {
+			return nil, err
 		}
+		resp, err := spake2.DecodePBKDFParamResponse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.ResponderRandom, nil
 	}
-	// crypto/rand on Linux virtually never produces all-zero output.
-	// Call it 3 times so a fluke zero-array becomes astronomically unlikely.
-	if allZero {
-		r2 := randPBKDFRandom()
-		r3 := randPBKDFRandom()
-		allZero = true
-		for _, b := range r2 {
-			if b != 0 {
-				allZero = false
-				break
-			}
-		}
-		if allZero {
-			allZero = true
-			for _, b := range r3 {
-				if b != 0 {
-					allZero = false
-					break
-				}
-			}
-		}
+	if got, err := respond(fixedRandom{0x11}); err != nil || got[0] != 0x11 {
+		t.Errorf("ResponderRandom %x, %v; want the source's", got, err)
 	}
-	if allZero {
-		t.Error("randPBKDFRandom: all three results were all-zero (crypto/rand broken?)")
+	first, err := respond(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := respond(nil)
+	if err != nil || bytes.Equal(first, second) {
+		t.Errorf("two pairings without a source: %x, %x, %v; want two values", first, second, err)
+	}
+	if got, err := respond(bytes.NewReader(make([]byte, spake2.PBKDFRandomSize-1))); err == nil {
+		t.Errorf("a source that ends early yields %x", got)
 	}
 }

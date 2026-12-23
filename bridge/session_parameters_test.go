@@ -25,7 +25,7 @@ import (
 // MaxPathsPerInvoke from the CASE session parameters.
 func TestNewCaseAdapterDefaultsSessionParameters(t *testing.T) {
 	t.Parallel()
-	p := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 1}}).responder.SessionParameters()
+	p := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 1}}).responder.(*sigma.Responder).SessionParameters()
 	if p == nil {
 		t.Fatal("NewCaseAdapter left the responder without session parameters")
 	}
@@ -63,7 +63,7 @@ func TestNewCaseAdapterDefaultsSessionParameters(t *testing.T) {
 
 	own := &sessionparams.Parameters{MaxPathsPerInvoke: 3}
 	r2 := sigma.ResponderConfig{SessionID: 2, SessionParameters: own}
-	if got := NewCaseAdapter(CaseConfig{Responder: r2}).responder.SessionParameters(); got == nil || *got != *own {
+	if got := NewCaseAdapter(CaseConfig{Responder: r2}).responder.(*sigma.Responder).SessionParameters(); got == nil || *got != *own {
 		t.Error("NewCaseAdapter replaced the host's own session parameters")
 	}
 }

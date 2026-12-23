@@ -768,7 +768,7 @@ func TestCASESharedHandlerEndEndsOneKey(t *testing.T) {
 		if err := c.controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(completedCaseExchange), nil, &c.sigma2Counter); err != nil {
 			t.Fatal(err)
 		}
-		shared.bindProvider(nil, nil)
+		shared.place = nil
 		stepTo(clk, clk.Now().Add(c.r.b.caseSigma3Wait(false)))
 		if c.recordHeld() {
 			t.Fatal("the key's record outlived its Sigma3 wait")
@@ -971,7 +971,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 			cfg.SessionID = 0
 			cfg.RenewSessionID = func(datatype.SessionID) (datatype.SessionID, bool) {
 				a.mu.Lock()
-				a.stage, a.releasedStaked = caseEnded, true
+				a.stage, a.staked = caseEnded, 0
 				a.mu.Unlock()
 				return renewed, true
 			}

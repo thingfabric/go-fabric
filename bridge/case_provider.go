@@ -26,16 +26,16 @@ import (
 //
 // The factory MUST return a fully-configured CaseAdapter (sigma
 // responder seeded from the current operational identity, fabric
-// verifier, CaseConfig.OnEstablished set). It runs under the provider's
-// lock: it must not call the provider, nor block, as every other
-// handshake's Resolve waits for it. Operators rotate
+// verifier, CaseConfig.OnEstablished set). Of two messages of one
+// handshake that ask at once, the adapter of one may go unused; its staked id
+// goes back ([CaseConfig.OnUnfinished]). Operators rotate
 // the underlying identity by replacing the factory closure.
 //
 // Memory model: one adapter per handshake, for the handshake's lifetime.
 // The bridge ends an adapter whose Sigma1 began a handshake with the
 // handshake, by its own events — the success report acknowledged or given
 // up, the wait for Sigma3 run out, a resumption's wait for the initiator's
-// Success ended — through the adapter's provider hook, as one CASE server
+// Success ended — through the adapter's place, as one CASE server
 // run ends in matter.js: the run's state is its locals, the server object
 // holds only #sessions and #fabrics, and every end goes through
 // the run's finally (packages/protocol/src/session/case/CaseServer.ts:54-55,
@@ -56,9 +56,11 @@ import (
 // a failed step take.
 type PerExchangeCaseProvider struct {
 	clock clockvar.Var // see SetClock
-	// mu guards cancel and entries.
+	// mu guards cancel, entries and era: how often the provider was reset. An
+	// adapter made before a reset is not entered after it.
 	mu       sync.Mutex
 	entries  map[HandshakeKey]*caseEntry
+	era      uint64
 	factory  func() *CaseAdapter
 	cancel   context.CancelFunc
 	reaperWG sync.WaitGroup
@@ -67,13 +69,18 @@ type PerExchangeCaseProvider struct {
 	evictObservers observe.Listeners[HandshakeKey]
 }
 
+// caseEntry is the place of an adapter in its provider: the adapter's from the
+// moment it is made ([CaseAdapter].place), whether the provider still holds it
+// or not. The provider's lock guards lastTouched and begun.
 type caseEntry struct {
-	adapter *CaseAdapter
+	provider *PerExchangeCaseProvider
+	key      HandshakeKey
+	adapter  *CaseAdapter
 	// lastTouched is when the adapter was made, then when a Sigma1 last
 	// began a handshake on it: the reaper's and the bound's age.
 	lastTouched time.Time
 	// begun is set once a Sigma1 began a handshake on the adapter
-	// ([PerExchangeCaseProvider.began]); only such an entry counts toward
+	// ([caseEntry.began]); only such an entry counts toward
 	// [maxCaseHandshakes] and can lose its place.
 	begun bool
 }
@@ -109,112 +116,128 @@ func NewPerExchangeCaseProvider(factory func() *CaseAdapter) *PerExchangeCasePro
 // does not extend the adapter's lifetime: that runs from the Sigma1 that
 // began its handshake (U4-fr-sec-1).
 func (p *PerExchangeCaseProvider) Resolve(key HandshakeKey) CaseHandler {
-	p.mu.Lock()
-	if e, ok := p.entries[key]; ok {
+	for {
+		p.mu.Lock()
+		e, era := p.entries[key], p.era
 		p.mu.Unlock()
-		return e.adapter
+		if e != nil {
+			return e.adapter
+		}
+		if p.factory == nil {
+			return nil
+		}
+		a := p.factory()
+		if a == nil {
+			return nil
+		}
+		if p.enter(key, a, era) {
+			return a
+		}
+		a.returnStake()
 	}
-	if p.factory == nil {
-		p.mu.Unlock()
-		return nil
-	}
-	a := p.factory()
-	if a == nil {
-		p.mu.Unlock()
-		return nil
-	}
-	a.bindProvider(func(evict bool) { p.drop(key, a, evict) }, func() { p.began(key, a) })
-	p.entries[key] = &caseEntry{adapter: a, lastTouched: p.clock.Load().Now()}
-	p.mu.Unlock()
-	return a
 }
 
-// began follows a Sigma1 that began a handshake on a, key's adapter: the
-// entry counts toward the bound from now, its lifetime restarts, and the
-// least recently begun entries other than key's go while more than
-// [maxCaseHandshakes] are begun.
-func (p *PerExchangeCaseProvider) began(key HandshakeKey, a *CaseAdapter) {
+// enter makes a, made in era, key's adapter. It reports false when another
+// adapter was entered since, or the provider let go of all of them.
+func (p *PerExchangeCaseProvider) enter(key HandshakeKey, a *CaseAdapter, era uint64) bool {
+	e := &caseEntry{provider: p, key: key, adapter: a, lastTouched: p.clock.Load().Now()}
+	a.place = e
 	p.mu.Lock()
-	e, ok := p.entries[key]
-	if !ok || e.adapter != a {
+	defer p.mu.Unlock()
+	if p.entries[key] != nil || p.era != era {
+		return false
+	}
+	p.entries[key] = e
+	return true
+}
+
+// heldLocked reports whether e is its key's entry. Caller holds the provider's
+// lock.
+func (e *caseEntry) heldLocked() bool { return e.provider.entries[e.key] == e }
+
+// held reports whether the provider holds the adapter.
+func (e *caseEntry) held() bool {
+	e.provider.mu.Lock()
+	defer e.provider.mu.Unlock()
+	return e.heldLocked()
+}
+
+// began follows a Sigma1 that began a handshake on the adapter: the
+// entry counts toward the bound from now, its lifetime restarts, and the
+// least recently begun other entries go while more than
+// [maxCaseHandshakes] are begun.
+func (e *caseEntry) began() {
+	p := e.provider
+	p.mu.Lock()
+	if !e.heldLocked() {
 		p.mu.Unlock()
 		return
 	}
 	e.begun = true
 	e.lastTouched = p.clock.Load().Now()
-	var begun []leaving
-	for k, e := range p.entries {
-		if e.begun && k != key {
-			begun = append(begun, leaving{k, e})
+	var begun []*caseEntry
+	for _, other := range p.entries {
+		if other.begun && other != e {
+			begun = append(begun, other)
 		}
 	}
-	var gone []leaving
+	var gone []*caseEntry
 	if over := len(begun) + 1 - maxCaseHandshakes; over > 0 {
-		slices.SortFunc(begun, func(x, y leaving) int { return x.entry.lastTouched.Compare(y.entry.lastTouched) })
+		slices.SortFunc(begun, func(x, y *caseEntry) int { return x.lastTouched.Compare(y.lastTouched) })
 		gone = begun[:over]
-		for _, l := range gone {
-			delete(p.entries, l.key)
+		for _, o := range gone {
+			delete(p.entries, o.key)
 		}
 	}
 	p.mu.Unlock()
 	p.release(gone)
 }
 
-// leaving is an entry the provider lets go, out of its map already.
-type leaving struct {
-	key   HandshakeKey
-	entry *caseEntry
+// leave takes the adapter out of the provider, if that still holds it — its
+// handshake failed or the router ended it — and, when evict, reports the
+// eviction. The router's end ([CaseAdapter.endHandshake]) does not: it ended
+// the record itself, and a by-key forget after the entry went could reach the
+// record of a fresh adapter of the same key.
+func (e *caseEntry) leave(evict bool) {
+	p := e.provider
+	p.mu.Lock()
+	held := e.heldLocked()
+	if held {
+		delete(p.entries, e.key)
+	}
+	p.mu.Unlock()
+	if held && evict {
+		p.evicted(e.key)
+	}
 }
 
 // letGo ends every handshake match picks from outside: its entry goes under
 // the lock, so a Resolve from then on meets a fresh adapter, and is released
 // after it.
-func (p *PerExchangeCaseProvider) letGo(match func(key HandshakeKey, e *caseEntry) bool) {
-	var gone []leaving
+func (p *PerExchangeCaseProvider) letGo(match func(e *caseEntry) bool) {
+	var gone []*caseEntry
 	p.mu.Lock()
 	for k, e := range p.entries {
-		if match(k, e) {
+		if match(e) {
 			delete(p.entries, k)
-			gone = append(gone, leaving{k, e})
+			gone = append(gone, e)
 		}
 	}
 	p.mu.Unlock()
 	p.release(gone)
 }
 
-// release ends the adapters of gone. Each is marked as left
-// ([CaseAdapter.markLeft]) before any observer hears of it: the bridge's
-// drops the router's record only of an adapter its provider no longer holds
-// ([CaseAdapter.heldByProvider]). Its staked session id goes back
+// release ends the adapters of gone, which left the table already: the bridge's
+// observer drops the router's record only of an adapter its provider no longer
+// holds ([CaseAdapter.heldByProvider]). Its staked session id goes back
 // ([CaseConfig.OnUnfinished]). The observers run last and without the
 // provider's lock, since the bridge's takes the bridge's own.
-func (p *PerExchangeCaseProvider) release(gone []leaving) {
-	for _, l := range gone {
-		l.entry.adapter.markLeft()
-		l.entry.adapter.releaseStakedID()
+func (p *PerExchangeCaseProvider) release(gone []*caseEntry) {
+	for _, e := range gone {
+		e.adapter.returnStake()
 	}
-	for _, l := range gone {
-		p.evicted(l.key)
-	}
-}
-
-// drop removes key's entry when it still holds a — the adapter's handshake
-// failed ([CaseConfig.OnUnfinished]) or the router ended it — and, when
-// evict, reports the eviction. The router's end ([CaseAdapter.endHandshake])
-// does not: it ended the record itself, and a by-key forget after the entry
-// went could reach the record of a fresh adapter of the same key.
-func (p *PerExchangeCaseProvider) drop(key HandshakeKey, a *CaseAdapter, evict bool) {
-	p.mu.Lock()
-	e, ok := p.entries[key]
-	if !ok || e.adapter != a {
-		p.mu.Unlock()
-		return
-	}
-	delete(p.entries, key)
-	p.mu.Unlock()
-	a.markLeft()
-	if evict {
-		p.evicted(key)
+	for _, e := range gone {
+		p.evicted(e.key)
 	}
 }
 
@@ -249,7 +272,7 @@ func (p *PerExchangeCaseProvider) evicted(key HandshakeKey) {
 // unsecured window, a connection's hold — goes with it (review II,
 // N3-findev-2).
 func (p *PerExchangeCaseProvider) Forget(key HandshakeKey) {
-	p.letGo(func(k HandshakeKey, _ *caseEntry) bool { return k == key })
+	p.letGo(func(e *caseEntry) bool { return e.key == key })
 }
 
 // Reset drops every per-exchange adapter. Operators call this when
@@ -258,16 +281,10 @@ func (p *PerExchangeCaseProvider) Forget(key HandshakeKey) {
 // are called for every dropped entry so the Bridge's sigma1Replied map
 // is also cleared.
 func (p *PerExchangeCaseProvider) Reset() {
-	p.letGo(func(HandshakeKey, *caseEntry) bool { return true })
-}
-
-// Active reports the count of in-flight per-exchange adapters. Test
-// helper.
-func (p *PerExchangeCaseProvider) Active() int {
 	p.mu.Lock()
-	n := len(p.entries)
+	p.era++
 	p.mu.Unlock()
-	return n
+	p.letGo(func(*caseEntry) bool { return true })
 }
 
 // StartReaper spawns a background goroutine that drops adapters
@@ -313,5 +330,5 @@ func (p *PerExchangeCaseProvider) StopReaper() {
 // reap lets go of the entries not stamped for ttl.
 func (p *PerExchangeCaseProvider) reap(ttl time.Duration) {
 	cutoff := p.clock.Load().Now().Add(-ttl)
-	p.letGo(func(_ HandshakeKey, e *caseEntry) bool { return e.lastTouched.Before(cutoff) })
+	p.letGo(func(e *caseEntry) bool { return e.lastTouched.Before(cutoff) })
 }

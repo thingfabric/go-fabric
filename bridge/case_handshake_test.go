@@ -98,7 +98,7 @@ func pairedCaseAdapter(t *testing.T) (*CaseAdapter, *sigma.Initiator, *sigma.Res
 	verifier := caseTestVerifier{}
 	initiator := newFixtureInitiator(t, initID, verifier, 0x1001)
 	a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Identity: respID, Verifier: verifier, SessionID: 0x2001}})
-	return a, initiator, a.responder
+	return a, initiator, a.responder.(*sigma.Responder)
 }
 
 // ─── Malformed-payload guards ────────────────────────

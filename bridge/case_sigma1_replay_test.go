@@ -112,7 +112,7 @@ func TestCaseProviderEvictsOnlyForAHandshakeThatBegan(t *testing.T) {
 	}
 	for i := range maxCaseHandshakes {
 		clk.Advance(time.Millisecond)
-		p.Resolve(key(i)).(*CaseAdapter).sigma1BeganHandshake()
+		p.Resolve(key(i)).(*CaseAdapter).place.began()
 	}
 	// A Sigma1 that begins nothing: its adapter is judged and leaves.
 	clk.Advance(time.Millisecond)
@@ -126,7 +126,7 @@ func TestCaseProviderEvictsOnlyForAHandshakeThatBegan(t *testing.T) {
 	}
 	// One that begins a handshake takes the least recently used place.
 	clk.Advance(time.Millisecond)
-	p.Resolve(key(maxCaseHandshakes + 1)).(*CaseAdapter).sigma1BeganHandshake()
+	p.Resolve(key(maxCaseHandshakes + 1)).(*CaseAdapter).place.began()
 	if got := p.Active(); got != maxCaseHandshakes || len(evicted) != 2 || evicted[1] != key(0) {
 		t.Fatalf("after a Sigma1 that began a handshake: %d adapters, evictions %v; want %d and the oldest gone", got, evicted, maxCaseHandshakes)
 	}
@@ -145,7 +145,7 @@ func TestCaseProviderLifetimeRunsFromTheHandshake(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	p.SetClock(clk)
 	k := HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}
-	p.Resolve(k).(*CaseAdapter).sigma1BeganHandshake()
+	p.Resolve(k).(*CaseAdapter).place.began()
 	for range 5 {
 		clk.Advance(20 * time.Second)
 		p.Resolve(k)
