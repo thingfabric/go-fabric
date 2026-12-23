@@ -626,21 +626,15 @@ func (g *GeneralCommissioning) handleCommissioningComplete(ctx context.Context) 
 	//
 	// A window past its deadline whose watcher has not run yet is expired
 	// first, its rollback run by this command, as an arm does
-	// (settleExpiryLocked): CommissioningComplete judges the fail-safe as
+	// ([GeneralCommissioning.settled]): CommissioningComplete judges the fail-safe as
 	// FailSafeFabric reports it, armed and not due (review II,
 	// R2-P2-comm-09). The settle runs before the commit's hold, which the
 	// rollback takes itself.
-	// The settle releases and re-takes the lock around the rollback it
-	// runs, and holds it again on a panic of that rollback: the deferred
-	// unlock frees it on every path (review II, R2-P2-rr-dev-03).
-	role, err := func() (FailSafeContext, error) {
-		g.mu.Lock()
-		defer g.mu.Unlock()
-		if err := g.settleExpiryLocked(ctx); err != nil {
-			return nil, err
-		}
-		return g.failSafeCtx, nil
-	}()
+	var role FailSafeContext
+	err = g.settled(ctx, func() error {
+		role = g.failSafeCtx
+		return nil
+	})
 	if err != nil {
 		return nil, nil, err
 	}
