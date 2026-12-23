@@ -407,16 +407,17 @@ func (r *sustainRun) failed(req SubscribeRequest, retries *clock.RetryIntervals,
 // closes. It ends by a loss or by a change of the peer's operating mode.
 func (r *sustainRun) live(closed <-chan struct{}) sustainPhase {
 	return func(ctx context.Context) sustainPhase {
-		// One read of the wakefulness decides what is held and what is watched:
-		// a registration that lands after it is seen by awaitEnd, and the
-		// subscription recreated for it takes the hold.
-		w := r.sub.wakefulness()
-		if w != nil {
+		// One read of the wakefulness decides what is held and what is watched,
+		// from before the host is told: a registration that lands after it is
+		// seen by awaitEnd, and the subscription recreated for it takes the hold.
+		var modeChange <-chan struct{}
+		if w := r.sub.wakefulness(); w != nil {
+			modeChange = w.ModeSignal()
 			r.releaseHold = w.HoldSubscription()
 		}
 		since := r.c.clock.Now()
 		r.sub.setActive(true)
-		modeChanged := r.awaitEnd(ctx, w, closed)
+		modeChanged := r.awaitEnd(ctx, modeChange, closed)
 		if ctx.Err() != nil {
 			return nil
 		}
@@ -441,12 +442,10 @@ func (r *sustainRun) live(closed <-chan struct{}) sustainPhase {
 
 // awaitEnd waits until the live subscription closes or ctx ends, or the peer's
 // operating mode changes, which it reports. For a peer without a wakefulness
-// the start of its registration is the change (SustainedSubscription.ts:459-508).
-func (r *sustainRun) awaitEnd(ctx context.Context, w *icd.PeerWakefulness, closed <-chan struct{}) (modeChanged bool) {
-	var change <-chan struct{} // nil: there is none to wait for
-	if fed := r.st.node.PeerFed; w != nil {
-		change = w.ModeSignal()
-	} else if fed != nil {
+// modeChange is nil, and the start of its registration is the change
+// (SustainedSubscription.ts:459-508).
+func (r *sustainRun) awaitEnd(ctx context.Context, modeChange, closed <-chan struct{}) (modeChanged bool) {
+	if fed := r.st.node.PeerFed; modeChange == nil && fed != nil {
 		signal := make(chan struct{}, 1)
 		defer fed(func(id datatype.NodeID) {
 			if id == r.sub.peer.NodeID {
@@ -458,10 +457,10 @@ func (r *sustainRun) awaitEnd(ctx context.Context, w *icd.PeerWakefulness, close
 		if r.sub.wakefulness() != nil {
 			return true
 		}
-		change = signal
+		modeChange = signal
 	}
 	select {
-	case <-change:
+	case <-modeChange:
 		return true
 	case <-closed:
 	case <-ctx.Done():

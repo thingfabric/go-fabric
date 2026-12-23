@@ -150,3 +150,31 @@ func TestSustainedAttemptRequests(t *testing.T) {
 		}
 	})
 }
+
+// TestSustainedSeesAModeChangeWhileTellingActive: a change of the peer's
+// operating mode while the host is told that the subscription is active
+// recreates the subscription, as one a moment later does.
+func TestSustainedSeesAModeChangeWhileTellingActive(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		r := newICDRig(t, nil)
+		w := sitWakefulness(r.fake)
+		w.NoteActive()
+		told := false
+		node := interactionseam.SustainNode{Wakefulness: fixed(w)}
+		sub, err := r.c.Subscribe(interactionseam.WithNode(context.Background(), node), SubscribeRequest{
+			Attributes: []im.ConcreteAttributePath{{}},
+			Sustain: &SustainOptions{ActiveChanged: func(context.Context, bool) {
+				if !told {
+					told = true
+					w.SetOperatingMode(true, true)
+				}
+			}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { sub.Close(); <-sub.Done() }()
+		r.wantAttempts(2)
+	})
+}

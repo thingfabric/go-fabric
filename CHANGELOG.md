@@ -282,6 +282,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `client/interaction`: a peer's change between SIT and LIT that comes while `ActiveChanged` is told of a new subscription recreates that subscription. It went unseen until the next change.
 - `client/interaction`: a sustained subscription to a peer that stopped requiring its wake to be awaited right after a failed attempt is kept once it is established. It was given up for a new one again and again, without a pause and also after `Close`. The next attempt now follows after `SITRetryInterval`.
 - `client/interaction`: a sustained subscription the peer drops the moment it is established leaves no subscription id and no hold on the peer's wakefulness while the next one is made; the hold kept a due Check-In from being reported.
 - `transport/btp`: a packet that arrives while a stand-alone acknowledgement is being written is acknowledged within the send-ack timeout. The end of the write stopped the timer the packet had started, so its acknowledgement waited for the next packet, and the peer could close the session.
