@@ -93,7 +93,7 @@ func newEventReportBench(t *testing.T, args subscription.SubscribeArgs, takePath
 
 // emit appends an event to the log and fans it out, as the bridge does.
 func (b *eventReportBench) emit(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, priority im.EventPriority) datatype.EventNumber {
-	n := b.log.AppendRecord(im.EventRecord{Priority: priority, Endpoint: endpoint, Cluster: cluster, EventID: event, Payload: uint8(1)}).Number
+	n := appended(b.log, im.EventRecord{Priority: priority, Endpoint: endpoint, Cluster: cluster, EventID: event, Payload: uint8(1)}).Number
 	b.m.OnEventFired(subscription.EventFiring{Path: mkEventPath(endpoint, cluster, event), Number: n, Priority: priority})
 	return n
 }
