@@ -108,7 +108,7 @@ flowchart TD
   L6["roles (24)"]
   L5["endpoints (6)"]
   L4["servers (34)"]
-  L3["model-and-protocol (170)"]
+  L3["model-and-protocol (171)"]
   L2["security-and-storage (23)"]
   L1["transport (9)"]
   L0["foundation (31)"]
@@ -116,7 +116,7 @@ flowchart TD
   L8 -->|33| L6
   L8 -->|10| L5
   L8 -->|10| L4
-  L8 -->|180| L3
+  L8 -->|183| L3
   L8 -->|14| L2
   L8 -->|17| L1
   L8 -->|38| L0
@@ -132,7 +132,7 @@ flowchart TD
   L6 -->|264| L3
   L6 -->|40| L2
   L6 -->|20| L1
-  L6 -->|75| L0
+  L6 -->|76| L0
   L5 -->|32| L4
   L5 -->|155| L3
   L5 -->|1| L1
@@ -142,7 +142,7 @@ flowchart TD
   L4 -->|126| L0
   L3 -->|23| L2
   L3 -->|13| L1
-  L3 -->|472| L0
+  L3 -->|473| L0
   L2 -->|7| L1
   L2 -->|41| L0
   L1 -->|13| L0
@@ -319,7 +319,7 @@ flowchart TD
 
 ### model-and-protocol
 
-170 packages.
+171 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -487,6 +487,7 @@ flowchart TD
 | `internal/reportchunk` | Package reportchunk splits a ReportData interaction into messages, generated one report at a time: the chunker the device side (bridge) and the client stack's served reads (client/interaction) share (review II, decision 44: "generated chunk by chunk, as matter.js"; R2-P5-write-08). |
 | `internal/subscriptionseam` | Package subscriptionseam carries the one-way seam through which the module's tests reach a subscription manager's engine tick, which is not public API: a test drives one tick at a time and waits for the reports it started, where production runs the manager's own ticker (review #69). |
 | `internal/surfaceseam` | Package surfaceseam carries the one-way seam through which the surface/surfacetest support package gives a surface.Policies value a controller profile the register (notes/parity/controller\_profiles.md) does not list. |
+| `internal/thobserve` | Package thobserve lets a certification test harness see the commands a node serves with their fields, as the Interaction Model decoded and answered them. |
 | `internal/tracing` | Package tracing is the module's side of the tracing port (\[contract.Tracer\], concept v16): a \[Port\] each component holds, which costs a nil check and nothing else when no tracer is attached (rule T5), and the context rule of every span it begins (rule T2): of the context the tracer hands back only the values count, and a module request value is always the module's (\[hostcall.WithHostValues\]). |
 | `internal/valuejson` | Package valuejson renders a decoded TLV value as JSON in matterjs-server's forms — the decode half of controller/client's JSON codec (client.DecodeJSON), shared with the node facade (node.AttributeValue.JSON, node.Event.JSON) so a node and a controller render one value alike. |
 | `internal/vocabseam` | Package vocabseam carries the one-way seam through which the server runtime, cluster/specserver, reaches the unexported helpers of the model vocabulary, cluster/spec, that it shares with it (ADR 0033 decision 6): the held type of a relaxed constraint, the stored form of a value, the element-id check of a definition, the features-only view of a context and the probe of a Nullable. |

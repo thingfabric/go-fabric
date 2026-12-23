@@ -321,12 +321,14 @@ func renderCertifiability(g docGolden, ts matterJSCertCases) string {
 			}
 			if expr, na := g.NotApplicable[id]; na {
 				if _, ex := fam.gapFor(n); !ex {
-					counts[classNotSupported]++
-					why := ""
-					if g, ok := controllerRoleCases[id]; ok {
-						why = "; " + g.reason
+					class, why := classNotSupported, ""
+					if gp, ok := controllerRoleCases[id]; ok {
+						why = "; " + gp.reason
+					} else if gp, ok := matterJSCasesNotRun[id]; ok {
+						class, why = gp.class, "; "+gp.reason
 					}
-					r.gaps = append(r.gaps, fmt.Sprintf("| %s | %s | not applicable: the case's PICS %s%s%s is false for the reference DUT%s |", id, classNotSupported, "`", mdCell(expr), "`", mdCell(why)))
+					counts[class]++
+					r.gaps = append(r.gaps, fmt.Sprintf("| %s | %s | not applicable: the case's PICS %s%s%s is false for the reference DUT%s |", id, class, "`", mdCell(expr), "`", mdCell(why)))
 					continue
 				}
 			}
@@ -544,7 +546,7 @@ func renderMatterJSNotRun(b *strings.Builder, g docGolden, ts matterJSCertCases)
 		}
 	}
 	fmt.Fprintf(b, "and %d are not run yet: the module is unmeasured against them, and each names what a port needs. %d of them\n", len(matterJSCasesNotRun), notPorted)
-	b.WriteString("are not ported yet: the module could run them now. The others wait for what their row names. Those a family\n")
+	b.WriteString("are not ported yet: the module could run them now, or has a port whose first run is pending. The others wait for what their row names. Those a family\n")
 	b.WriteString("lists carry the same row under \"Cases not run\"; this table lists the others.\n\n")
 	b.WriteString("| Case | Class | Reason |\n| --- | --- | --- |\n")
 	ids := make([]string, 0, len(matterJSCasesNotRun))

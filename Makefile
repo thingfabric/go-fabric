@@ -550,7 +550,7 @@ chiptool-test: chiptool-build ## commission the reference daemon and run the chi
 # skipped, each for a measured reason (2026-11-13, main 95e03096): the
 # group toggle of TestChipToolSuite/groups never arrives in the container
 # (the cause — presumably multicast on the bridge network — is not
-# established), and CAMERA-GO needs Docker inside the container. The
+# established), and the Go-TH cases against the harness image need Docker inside the container. The
 # certification families and the BLE legs need the harness image and stay
 # in CI. CHIPTOOL_CONTAINER_RUN narrows the run, e.g.
 # CHIPTOOL_CONTAINER_RUN='^TestChipToolCommissionsReferenceBridge$$'.
@@ -562,7 +562,7 @@ CHIPTOOL_CONTAINER_IMAGE   ?= gofabric-chiptool-container:local
 CHIPTOOL_CONTAINER_NETWORK ?= gofabric-chiptool
 CHIPTOOL_CONTAINER_SUBNET  ?= fd00:6f66:6162:c7::/64
 CHIPTOOL_CONTAINER_RUN     ?= .
-CHIPTOOL_CONTAINER_SKIP    ?= ^(TestChipCertificationFamilies|TestChipToolBLEWiFi|TestChipToolBLECases)$$|^TestChipToolSuite$$/^groups$$|^TestGoCertificationCases$$/^CAMERA-GO$$
+CHIPTOOL_CONTAINER_SKIP    ?= ^(TestChipCertificationFamilies|TestChipToolBLEWiFi|TestChipToolBLECases)$$|^TestChipToolSuite$$/^groups$$|^TestGoCertificationCases$$/^(CAMERA-GO|WEBRTCR)$$|^TestGoCertificationCases$$/^DA$$/^1\.[489]$$|^TestGoCertificationCases$$/^SC$$/^3\.5$$
 GO_MOD_VERSION := $(shell sed -n 's/^go //p' go.mod)
 # The Go image of chiptool-container, by tag and digest (R2-P5-sup-07; the
 # index digest of golang:1.27.4 on 2026-11-18). The target refuses a GO_IMAGE
@@ -616,12 +616,13 @@ chiptool-ble-cases: ## chip's Python certification cases that commission over BL
 chiptool-gocert: chiptool-build ## run the Go-TH leg alone: matter.js's cert cases with the Go controller as TH (read mirrored) and as DUT (GOFABRIC_GOCERT=DD,ICDM narrows, -CADMIN leaves a family out)
 	@# Part of chiptool-test's scope as well; needs the daemon binary and
 	@# the host's multicast, and Docker with the CHIP harness image for
-	@# CAMERA-GO alone (gocert_camera_test.go pulls CHIP_TEST_IMAGE).
+	@# the cases of chiptool.yml's gocert-image group (goCertCase.image).
 	@# GOFABRIC_GOCERT takes families and case ids, comma-separated; an
 	@# entry with a leading - excludes, and an entry that names no
-	@# registered case fails the test.
+	@# registered case fails the test. GOCERT_ARGS=-update-chip-cases
+	@# writes the counts of the cases that pass into the golden file.
 	$(GO) test -tags=chiptool -count=1 -timeout=$(CHIPTOOL_TIMEOUT) -v \
-		-run '^TestGoCertificationCases$$' ./internal/chiptool/...
+		-run '^TestGoCertificationCases$$' ./internal/chiptool/... $(if $(GOCERT_ARGS),-args $(GOCERT_ARGS))
 
 .PHONY: chiptool-families
 chiptool-families: chiptool-build ## run the CSA certification families in the CHIP harness image (GOFABRIC_CHIP_FAMILIES=IDM,ACL narrows)

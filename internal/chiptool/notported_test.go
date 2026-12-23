@@ -56,17 +56,20 @@ type statusTables struct {
 	role     map[string]gap // controllerRoleCases
 	families []family       // chipFamilies
 	pending  map[string]pendingRun
+	awaiting map[string]gap // portsAwaitingRun
 }
 
 func currentStatusTables() statusTables {
-	return statusTables{notRun: matterJSCasesNotRun, role: controllerRoleCases, families: chipFamilies, pending: runPendingEvidence}
+	return statusTables{notRun: matterJSCasesNotRun, role: controllerRoleCases, families: chipFamilies, pending: runPendingEvidence, awaiting: portsAwaitingRun}
 }
 
 // checkNotPortedYet holds the rows of status "not ported yet" (owner
 // decision 82). A row of matterJSCasesNotRun names a matter.js
 // certification case at the snapshot's pin (ts), and that case's TS file,
 // and no registered Go-TH port runs it (ports, nil in a build without the
-// chiptool tag, and the golden file's goCert). A row of a family's exclude
+// chiptool tag, and the golden file's goCert) — or, for a row whose port waits
+// for its first run (portsAwaitingRun), a port is registered and the golden file has
+// no entry of it. A row of a family's exclude
 // is a run-pending one: one case, with runPendingEvidence naming a unit
 // test that exists under root, names the case and is named by the row, and
 // no counts of the case in the last run — a case that passed leaves the
@@ -91,7 +94,14 @@ func checkNotPortedYet(tb testing.TB, g docGolden, ts matterJSCertCases, ports m
 		if !strings.Contains(st.notRun[id].reason, "("+file+":") {
 			tb.Errorf("%s is not ported yet, but its row does not name %s, the case's file at %s", id, file, ts.Commit)
 		}
-		if src, ok := ports[id]; ok {
+		src, ok := ports[id]
+		if _, awaits := st.awaiting[id]; awaits {
+			if ports != nil && !ok {
+				tb.Errorf("%s has a port waiting for its first run, but no Go-TH port of it is registered", id)
+			}
+			ok = false
+		}
+		if ok {
 			tb.Errorf("%s is not ported yet, but the registered Go-TH port %s runs it: the row leaves the status", id, src)
 		} else if gc, ok := g.GoCert[id]; ok {
 			tb.Errorf("%s is not ported yet, but testdata/%s's goCert runs it (%s): the row leaves the status", id, chipCasesGoldenFile, gc.Source)
@@ -211,6 +221,9 @@ func TestNotPortedYetRowsAreHeld(t *testing.T) {
 	if ported == "" {
 		t.Fatal("the golden file's goCert names no matter.js case")
 	}
+	for id := range portsAwaitingRun {
+		ports[id] = "registered"
+	}
 
 	// A run-pending row of PAVST/2.3 with its evidence, set here so the
 	// test does not depend on which rows the family table carries — nor on
@@ -224,6 +237,7 @@ func TestNotPortedYetRowsAreHeld(t *testing.T) {
 		st.notRun = maps.Clone(st.notRun)
 		st.role = maps.Clone(st.role)
 		st.pending = maps.Clone(st.pending)
+		st.awaiting = maps.Clone(st.awaiting)
 		st.pending["PAVST/2.3"] = pendingRun{"cluster/camera", "TestPushTransportCertificationSteps"}
 		st.families = withExclude(t, st.families, "PAVST", "2.3", pendingRow)
 		return st
@@ -248,6 +262,14 @@ func TestNotPortedYetRowsAreHeld(t *testing.T) {
 		{"a case a registered port runs", func(_ *docGolden, st *statusTables) {
 			st.notRun[ported] = portableNow(ports[ported]+":1", "nothing")
 		}, ported + " is not ported yet, but the registered Go-TH port"},
+		{"a port waiting for its first run that is not registered", func(_ *docGolden, st *statusTables) {
+			st.notRun["CHANNEL/5.8"] = awaitsRun("TC-CHANNEL-5.8.test.ts:24", "nothing")
+			st.awaiting["CHANNEL/5.8"] = st.notRun["CHANNEL/5.8"]
+		}, "CHANNEL/5.8 has a port waiting for its first run, but no Go-TH port"},
+		{"a port waiting for its first run that ran", func(_ *docGolden, st *statusTables) {
+			st.notRun[ported] = awaitsRun(ports[ported]+":1", "nothing")
+			st.awaiting[ported] = st.notRun[ported]
+		}, ported + " is not ported yet, but testdata/" + chipCasesGoldenFile + "'s goCert runs it"},
 		{"the TS file of another case", func(_ *docGolden, st *statusTables) {
 			st.notRun["OO/3.2"] = portableNow("TC-WNCV-6.1.test.ts:25", "nothing")
 		}, "OO/3.2 is not ported yet, but its row does not name TC-OO-3.2.test.ts"},

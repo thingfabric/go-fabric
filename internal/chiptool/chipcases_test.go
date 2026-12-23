@@ -449,8 +449,11 @@ var (
 	goldenUpdates = map[string]caseCounts{}
 	familyUpdates = map[string][]string{}
 	naUpdates     = map[string]string{}
-	envUpdates    = map[string]string{}
-	failUpdates   = map[string]caseCounts{}
+	// uncommissionedUpdates are the cases of the families run that the
+	// descriptor marks startUncommissioned.
+	uncommissionedUpdates []string
+	envUpdates            = map[string]string{}
+	failUpdates           = map[string]caseCounts{}
 	// reachedCounts is what each Python case of the run reached, passed or
 	// not.
 	reachedCounts = map[string]caseCounts{}
@@ -511,7 +514,7 @@ func writeGolden(t *testing.T, h *harness) {
 	defer goldenMu.Unlock()
 	g.recordFamilyRun(familyRun{
 		image: h.image, families: familyUpdates, passed: goldenUpdates, failed: failUpdates,
-		notApplicable: naUpdates, hostSkipped: envUpdates,
+		notApplicable: naUpdates, hostSkipped: envUpdates, startUncommissioned: uncommissionedUpdates,
 	})
 	saveGolden(t, g)
 }

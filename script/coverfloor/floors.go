@@ -289,6 +289,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/metriclabel", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/tracing", min: 98},
 	{pkg: "thingfabric.dev/go-fabric/internal/tracing/tracetest", min: 92},
+	{pkg: "thingfabric.dev/go-fabric/internal/thobserve", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/idvalue", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/serverlife", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionturn", min: 100},

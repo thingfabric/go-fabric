@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/thobserve"
 	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/tlv"
@@ -855,7 +856,35 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 		ir.Responses = append(ir.Responses, resultEntry(inv, res))
 		pairsignal.Answered(ctx, 1)
 	}
+	if sink := thobserve.From(ctx); sink != nil {
+		observeAnswers(sink, subject, req, ir)
+	}
 	return ir
+}
+
+// observeAnswers hands each answer of ir to a test harness's sink
+// (internal/thobserve) with the command it answers: the one of its command
+// path, which a batch names once ([ValidateInvokeBatch]). A command answered
+// with nothing is not seen.
+func observeAnswers(sink func(thobserve.Invoke), subject contract.Subject, req InvokeRequest, ir InvokeResponse) {
+	for i := range ir.Responses {
+		ent := &ir.Responses[i]
+		for _, inv := range req.Invokes {
+			if inv.Path == nil || inv.HasCommandRef != ent.HasCommandRef || inv.CommandRef != ent.CommandRef {
+				continue
+			}
+			seen := thobserve.Invoke{
+				Subject: subject, Endpoint: ent.Path.Endpoint, Cluster: inv.Path.ClusterID(), Command: inv.Path.CommandID(), Request: inv.Fields,
+			}
+			if ent.IsStatus {
+				seen.Status = ent.Status.Status
+			} else {
+				seen.Response = ent.Response
+			}
+			sink(seen)
+			break
+		}
+	}
 }
 
 // undecodedWildcardEntries answers a wildcard-endpoint command whose fields

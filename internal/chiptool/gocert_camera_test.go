@@ -134,7 +134,7 @@ type cameraRun struct {
 func caseCameraGo() goCertCase {
 	r := &cameraRun{}
 	return goCertCase{
-		tc: "CAMERA-GO-1.1", role: roleDUT, origin: cameraGoOrigin, noDaemon: true, finalize: r.finalize, failureLog: r.failureLog,
+		tc: "CAMERA-GO-1.1", role: roleDUT, origin: cameraGoOrigin, noDaemon: true, image: true, finalize: r.finalize, failureLog: r.failureLog,
 		steps: []goStep{
 			{n: "1", title: "TH_SERVER chip-camera-app starts on its test video source and serves Matter over TCP", run: r.start},
 			{n: "2", title: "DUT commissions the camera with outgoing TCP and starts the camera service", run: r.commission},
