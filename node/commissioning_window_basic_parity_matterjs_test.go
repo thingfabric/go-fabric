@@ -33,8 +33,7 @@ func (r openBasicWindowRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 var openBasicCommissioningWindowPath = im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x003C, Command: 0x01}
 
 // TestCommissioningWindowLifetime_AdministratorBasicWindow ports
-// CommissioningWindowLifetimeTest.ts "replaces a window the node opened
-// itself with an administrator's basic window" (:157-176 at effbe2151): on a
+// CommissioningWindowLifetimeTest.ts:157-176 at effbe2151: on a
 // node with the Basic feature (BasicCapableRootEndpoint there,
 // node.Commissioning.BasicCommissioning here) the administrator's
 // OpenBasicCommissioningWindow replaces the node's own window, the window

@@ -69,8 +69,8 @@ func TestAttributeWriteResponseParity(t *testing.T) {
 			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: contract.StatusUnsupportedAccess}},
 		},
 		{
-			// BasicInformation.LocalConfigDisabled (0x10): optional, absent
-			// here, write privilege Manage.
+			// LocalConfigDisabled is not on this node's BasicInformation; a
+			// write of it would need Manage.
 			name: "writes model-known absent high-privilege attribute as unsupported attribute for view-only subject", privilege: datatype.PrivilegeView,
 			write: interaction.WriteRequest{Path: attrPath(0, basicinfo.ClusterID, basicinfo.AttrLocalConfigDisabled), Value: boolVal(true)},
 			want:  []interaction.WriteStatus{{Path: attrPath(0, basicinfo.ClusterID, basicinfo.AttrLocalConfigDisabled), Status: contract.StatusUnsupportedAttribute}},

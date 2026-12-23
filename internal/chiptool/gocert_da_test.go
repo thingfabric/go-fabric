@@ -434,7 +434,7 @@ func (r *daRun) presents(th *goTH, n *client.Node, set *certificateSet) error {
 	return nil
 }
 
-// caseDA14 mirrors TC-DA-1.4 (certTest TC-DA-1.4.test.ts:458).
+// caseDA14 mirrors TC-DA-1.4 (certTest, TC-DA-1.4.test.ts:458).
 func caseDA14() goCertCase {
 	r := &daRun{}
 	return goCertCase{
@@ -479,7 +479,7 @@ func caseDA14() goCertCase {
 	}
 }
 
-// caseDA18 mirrors TC-DA-1.8 (certTest TC-DA-1.8.test.ts:200).
+// caseDA18 mirrors TC-DA-1.8 (certTest, TC-DA-1.8.test.ts:200).
 func caseDA18() goCertCase {
 	r := &daRun{}
 	return goCertCase{

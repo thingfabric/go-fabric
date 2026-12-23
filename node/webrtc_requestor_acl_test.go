@@ -156,8 +156,7 @@ func TestWebRTCRequestorACLWithdrawnGrantKeepsTheEntry(t *testing.T) {
 // Start or CommissioningComplete (F-db91886c-8). matter.js's initialize
 // runs #nodeOnline at once for a requestor endpoint added to a node that
 // is online (WebRtcTransportRequestorServer.ts:125-127 → :142-180 at
-// effbe2151; WebRtcTransportRequestorServerTest.ts:1484-1503, "installs
-// the entry when the node is already online").
+// effbe2151; its test WebRtcTransportRequestorServerTest.ts:1484-1503).
 func TestWebRTCRequestorACLOnEndpointAddedAfterStart(t *testing.T) {
 	ctx := context.Background()
 	s := newRequestorACLSite(t)

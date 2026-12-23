@@ -22,8 +22,8 @@ import (
 // TLSConfig mounts TlsCertificateManagement and TlsClientManagement on
 // endpoint 0 (brief 26-A3, owner decision 2026-10-28): connectedhomeip
 // serves both on the root endpoint only (its example delegates refuse any
-// other, examples/all-clusters-app/all-clusters-common/src/
-// tls-certificate-management-instance.cpp:261 at 043d5633), and RootNode
+// other, tls-certificate-management-instance.cpp:261 of the
+// all-clusters-app at 043d5633), and RootNode
 // lists them as optional. The node hands their lookups to every
 // PushAvStreamTransport server of its topology whose declaration names
 // none (cluster/camera PushTransport.AttachTLS), as chip's codegen wires the two
@@ -40,8 +40,8 @@ type TLSConfig struct {
 	MaxRootCertificates   uint8
 	MaxClientCertificates uint8
 	// MaxProvisioned is the per-fabric endpoint capacity, 5 to 254; 0 is
-	// chip's 5 (CHIP_CONFIG_TLS_MAX_PROVISIONED_ENDPOINTS,
-	// CHIPConfig.h:2063).
+	// chip's 5 (CHIP_CONFIG_TLS_MAX_PROVISIONED_ENDPOINTS, CHIPConfig.h:2063
+	// at 043d5633).
 	MaxProvisioned uint8
 	// CertificateStore and EndpointStore persist the tables; nil is the
 	// node's store.

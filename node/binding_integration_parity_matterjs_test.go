@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/binding/BindingIntegrationTest.ts
-// at 862ad75f: the group kind of "Binding integration" and the describe
+// (the lines here are those of effbe2151): the group kind of "Binding integration" and the describe
 // "Binding integration, group sends". The client kind written by an
 // administrator and the self-binding are node:TestLiveBinding and
 // binding:TestDormantThenWoken.
@@ -10,9 +10,9 @@
 // The describe "kind=client with a default subscription of one attribute"
 // (BindingIntegrationTest.ts:353-510) commissions a switch (OnOffLightSwitchDevice on a root with
 // ControllerBehavior) and a light onto one controller, grants any CASE
-// subject of the fabric Operate on the light, binds the switch's endpoint
-// to the light's and sets a sustained default subscription of the light's
-// onOff on the bound ClientNode (boundLight :62-175, subscribeToOnOff
+// subject of the fabric Operate on the light, puts the light's endpoint into
+// the switch's Binding list and sets a sustained default subscription of the
+// light's onOff on the bound ClientNode (boundLight :62-175, subscribeToOnOff
 // :181-221). The port does the same on fabrictest: the switch is a
 // bqSwitch whose node runs its client stack on the site (node.Client), the
 // light a second device commissioned by the switch's controller, and the
@@ -127,7 +127,7 @@ func (b *bqSwitch) sentInvokes(t *testing.T, g *groupDatagrams) []im.InvokeReque
 	return out
 }
 
-// groupSwitch is the describe's switchNode (BindingIntegrationTest.ts:649-659):
+// groupSwitch is the describe's switchNode (BindingIntegrationTest.ts:647-660):
 // OnOffLightSwitchDevice.withClientClusters(GroupsClient), its established
 // observer attached.
 func groupSwitch(t *testing.T) (*bqSwitch, *bqHost) {
@@ -312,9 +312,9 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// BindingIntegrationTest.ts:857-873. GroupKeySetMissingError "No group key set found for
-	// groupId 5" is groups.ErrNoKey with that text; the Go sender fails
-	// when it is asked for, before anything is sent.
+	// BindingIntegrationTest.ts:857-873. matter.js's GroupKeySetMissingError
+	// for group 5 is groups.ErrNoKey here; the Go sender fails when it is
+	// asked for, before anything is sent.
 	t.Run("fails a group send for which the sender holds no key", func(t *testing.T) {
 		b, _ := groupSwitch(t)
 		sent := recordGroupDatagrams(t, b.site)
@@ -327,8 +327,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// BindingIntegrationTest.ts:875-893. "Invoking a concrete command on a group address is not
-	// supported." Here a group invoke cannot name an endpoint at all:
+	// BindingIntegrationTest.ts:875-893. Here a group invoke cannot name an endpoint at all:
 	// GroupTarget.Invoke takes the request alone, which names the cluster
 	// and the command (review #48), so the refusal is the compiler's.
 	t.Run("refuses a group invoke that names an endpoint", func(t *testing.T) {
@@ -575,7 +574,7 @@ func TestBindingDefaultSubscriptionParityMatterJS(t *testing.T) {
 		sub := s.subscribeToOnOff(t)
 		mark := s.sw.log.mark()
 		s.switchLight(t, true)
-		// A power loss: the light goes away without a word to the switch.
+		// As a light that is unplugged: no CloseSession reaches the switch.
 		s.isolate(true)
 		stopCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()

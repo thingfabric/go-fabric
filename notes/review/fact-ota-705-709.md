@@ -228,8 +228,8 @@ Opus prüft, ob die Reihenfolge dort schon steht (unverifiziert).
     `SUM.ts:884`, daraus `includeNonProductionImages: isProduction !== true`
     `DCL.ts:318-324`;
   - Filter `includeNonProductionImages || mode === "prod"` `DCL.ts:394-401`;
-  - Doc: „Stored test-net and local images are only offered while it is true"
-    `SUM.ts:224-226`; State `allowTestOtaImages = false` `SUM.ts:2143-2144`.
+  - Doc: ohne das Flag kein gespeichertes
+    Test-Net- oder lokales Image, `SUM.ts:224-226`; State `allowTestOtaImages = false` `SUM.ts:2143-2144`.
 - Aufräumen: lokale Dateien bleiben immer („user-managed"), Test-Dateien gehen, wenn
   der Schalter aus ist `SUM.ts:728-733`, `:754`, `:762`.
 - Einen eigenen Schalter für lokale Images hat matter.js am Pin **nicht**.

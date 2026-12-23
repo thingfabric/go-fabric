@@ -698,8 +698,7 @@ func TestOtaBusyParityMatterJS(t *testing.T) {
 		if len(at) != 2 {
 			t.Fatalf("%d answers, want 2", len(at))
 		}
-		// The provider asked for 60 s; the minimum query interval of 120 s
-		// is longer.
+		// Not the provider's 60 s: the requestor waits its own minimum.
 		if gap := at[1].Sub(at[0]); gap < 120*time.Second || gap > 130*time.Second {
 			t.Errorf("the second query %v after the first, want 120-130 s", gap)
 		}
@@ -722,7 +721,7 @@ func TestOtaBusyParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// OtaTest.ts:864-887. updatePossible = false is the requestor's SetUpdatePossible.
+	// OtaTest.ts:864-886. updatePossible = false is the requestor's SetUpdatePossible.
 	t.Run("returns to Idle when updates are disabled while it waits", func(t *testing.T) {
 		s, busy := newBusySite(t)
 		s.eventually(t, "DelayedOnQuery", into(s, otadef.UpdateStateDelayedOnQuery, 1))

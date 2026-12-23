@@ -65,8 +65,8 @@ PIN, user, schedule and lockout changes upstream do not apply. Four do:
 
 - **UnboltDoor ends Unlocked and reports Unlock.**
   `packages/node/src/behaviors/door-lock/DoorLockServer.ts:208-217`
-  ("Unbolting retracts the bolt without pulling the latch, so the lock
-  ends up Unlocked and reports an Unlock", § 5.2.10.25, § 5.2.11.3) and
+  (an unbolt leaves the latch alone; state Unlocked,
+  event Unlock, § 5.2.10.25, § 5.2.11.3) and
   `:1024-1025` (`operationType = locking ? Lock : Unlock`), `:1040`
   (`lockState = locking ? Locked : Unlocked`). Go reports **Unlatch**
   (`doorlock_server.go:288-291`, citing the old `:140-142`). Change the

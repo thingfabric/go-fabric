@@ -24,8 +24,9 @@
 // TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen and
 // TestCommissioningWindow_RevokeWindow_OnOpenWindow_StatusReturnsToClosed.
 //
-// "replaces a window the node opened itself with an administrator's basic
-// window" is commissioning_window_basic_parity_matterjs_test.go (phase 36:
+// The case of an administrator's basic window
+// (CommissioningWindowLifetimeTest.ts:157-176) is in
+// commissioning_window_basic_parity_matterjs_test.go (phase 36:
 // the Basic feature is node.Commissioning.BasicCommissioning).
 // Missing (register): "refuses a window the node opens while an
 // administrator's window is still opening" and "opens no window once the

@@ -300,7 +300,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%v: seen %v", err, seen)
 			}
-			// NOCs carries the "changes omitted" quality, so its path stays silent.
+			// NOCs has the quality C: no report of a change names it.
 			if slices.Contains(seen, psAttrNOCs) {
 				t.Errorf("reported %v; NOCs reported", seen)
 			}
@@ -420,7 +420,8 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 			})
 
 			t.Run("refuses an undefined enum value also when an earlier field has an error that only gets a warning", func(t *testing.T) {
-				// UpdateFlags carries a reserved bit, and Action is undefined.
+				// UpdateFlags 0x11 has a bit the bitmap does not define, which
+				// is only logged; Action 3 is none, which refuses the command.
 				var ran atomic.Bool
 				features := ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop
 				srv, err := specserver.New(ccdef.Definition, specserver.Selection{Features: uint32(features)}, specserver.Config{

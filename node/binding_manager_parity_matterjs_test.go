@@ -430,9 +430,8 @@ func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// BindingManagerTest.ts:822-853. "A session established before UpdateNOC still holds the
-	// previous Fabric object", through which matter.js provisions the key.
-	// The Go node keeps one group state per fabric index (groups.Manager)
+	// BindingManagerTest.ts:822-853. matter.js provisions the key through the
+	// Fabric that a session older than the UpdateNOC refers to. The Go node keeps one group state per fabric index (groups.Manager)
 	// and closes the fabric's sessions on UpdateNOC, so nothing holds a
 	// superseded fabric: the key goes in the way an administrator's session
 	// reaches the fabric, KeySetWrite and GroupKeyMap over CASE — the path

@@ -335,8 +335,8 @@ func (c ctlBDX) Close() error        { c.x.Close(); return nil }
 // TestLiveDiagnosticLogsBDX: RetrieveLogsRequest(BDX, "logs.txt") on a
 // node holding more than 5 KiB of logs — its diagnostic ring, which the
 // root DiagnosticLogs serves — is answered Success once the controller's
-// BDX receiver accepted the node's SendInit, which arrived on a new
-// exchange of the same CASE session (connectedhomeip
+// BDX receiver accepted the node's SendInit, for which the node opened an
+// exchange of its own on that CASE session (connectedhomeip
 // BDXDiagnosticLogsProvider.cpp:67-79, :167-174 at 043d5633); the
 // receiver gets the whole log. The response path of a log that fits
 // (DiagnosticLogsCluster.cpp:137-140 at 043d5633) is cluster/core's

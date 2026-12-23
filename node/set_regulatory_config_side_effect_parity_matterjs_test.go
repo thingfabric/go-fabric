@@ -46,8 +46,8 @@ func TestSetRegulatoryConfigSideEffectParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// Outdoor is invalid for an Indoor-only capability; DE differs from
-		// the default to exercise the location write.
+		// Refused for the location type, which the Indoor capability does not
+		// allow; with DE a location that is written nevertheless shows.
 		res, err := fabrictest.Invoke(ctx, p, cmdPath(0, gencomm.ClusterID, gencomm.CmdSetRegulatoryConfig).Endpoint, spec.CustomRequest{Cluster: cmdPath(0, gencomm.ClusterID, gencomm.CmdSetRegulatoryConfig).Cluster, Command: cmdPath(0, gencomm.ClusterID, gencomm.CmdSetRegulatoryConfig).Command, Fields: gencomm.SetRegulatoryConfigRequest{
 			NewRegulatoryConfig: gencomm.RegulatoryLocationTypeOutdoor, CountryCode: "DE", Breadcrumb: 2,
 		}})

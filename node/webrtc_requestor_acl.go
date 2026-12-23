@@ -104,8 +104,8 @@ func (n *Node) ensureRequestorACL(ctx context.Context) {
 }
 
 // ensureRequestorACLOn adds the requestor's Operate/CASE entry to
-// fabricIndex's ACL unless it is there (the duplicate check WebRtcTransportRequestorServer.ts:153-166, the
-// entry :167-176) through AccessControl.EnsureEntry
+// fabricIndex's ACL unless it is there (the duplicate check
+// WebRtcTransportRequestorServer.ts:153-166, the entry :167-176) through AccessControl.EnsureEntry
 // (addLocalOperateEntry).
 func (n *Node) ensureRequestorACLOn(ctx context.Context, fabricIndex datatype.FabricIndex, epID datatype.EndpointNumber) {
 	if !n.addLocalOperateEntry(ctx, fabricIndex, epID, webrtctransportrequestor.ClusterID, "webrtc.requestor.acl") {

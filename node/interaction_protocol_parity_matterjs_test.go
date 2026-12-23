@@ -8,7 +8,7 @@
 // port speaks over the wire from a commissioned fabrictest pair. The Go
 // node's composition differs from the mock's where the rows say so:
 // endpoint 1 is the Aggregator (the mock has none), so the mock's
-// "unsupported endpoint" paths address an endpoint the node does not have,
+// "unsupported endpoint" paths address a number no endpoint has here,
 // and data versions are seeded at random (the mock's are 0x80808081), so
 // the version cases read the version first. The cases that need a mocked
 // command server, a group or more than one message on one exchange are in
@@ -339,7 +339,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 	})
 
 	// InteractionProtocolTest.ts:2870-2887 with INVOKE_COMMAND_REQUEST_TIMED_REQUIRED (:829-845): a
-	// command that requires a timed interaction succeeds inside one.
+	// command with the timed access flag succeeds inside a timed interaction.
 	// matter.js's root serves the Basic feature and opens a basic window;
 	// the Go root does not (AdministratorCommissioning without BC), so the
 	// port revokes a window the node opened — RevokeCommissioning requires

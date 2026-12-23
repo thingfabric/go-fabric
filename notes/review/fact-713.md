@@ -30,8 +30,8 @@ R1 connectedhomeip src/access/AccessControl.h:136 `CHIP_ERROR GetAuthMode(AuthMo
    `AuthMode authMode = AuthMode::kNone;` (Include AuthMode.h :21). Aussage stimmt, Beleg der zweiten Hälfte fehlt.
 R2 src/access/AuthMode.h:28-35 enum AuthMode (kNone, kInternalDeviceAccess, kPase, kCase, kGroup) — stimmt.
 R3 matter.js packages/protocol/src/interaction/FabricAccessControl.ts:148-173 #addGrantedPrivilege: ProxyView -> +View; Operate -> +View;
-   Manage -> +Operate,View; Administer -> +Manage,Operate,View. Kein Zweig fügt ProxyView hinzu. Kommentar :153-156: "Formally removed in Spec
-   in 1.4.2 but SDK and tests still implement it". Doku contract.PrivilegeProxyView und grantedBy stimmen.
+   Manage -> +Operate,View; Administer -> +Manage,Operate,View. Kein Zweig fügt ProxyView hinzu. Kommentar :153-156: seit 1.4.2 nicht mehr in
+   der Spezifikation, im SDK noch vorhanden. Doku contract.PrivilegeProxyView und grantedBy stimmen.
 R4 matter.js packages/node/src/behaviors/access-control/AccessControlServer.ts:119-140 addDefaultCaseAcl: Administer/Case-Eintrag, emit
    accessControlEntryChanged (Added, adminNodeId null, adminPasscodeId 0). Doku contract.AdminEntryReporter stimmt (verschobener Text).
 R5 Keine weitere neue Mirrors-/"as matter.js"-Aussage im Diff (grep über `+`-Zeilen: nur contract/acl.go und wave-plan I713-2).

@@ -379,7 +379,7 @@ client/interaction/report.go	b0d42150de3a	parallel structure	matter.js	packages/
 client/interaction/report_interruption_parity_matterjs_test.go	f1a5f02ab6ce	ported test	matter.js	packages/protocol/test/interaction/InteractionClientMessengerTest.ts	passages	-
 client/interaction/server.go	7820898d7662	mirrors behaviour	matter.js	packages/node/src/node/server/InteractionServer.ts	passages	-
 client/interaction/server_large_message_parity_matterjs_test.go	becefb0632f1	mirrors behaviour	matter.js	packages/protocol/test/action/InvokeLargeMessageTest.ts	passages	-
-client/interaction/subscribe.go	41b05cc6546c	mirrors behaviour	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	passages	-
+client/interaction/subscribe.go	1f3059d76661	mirrors behaviour	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	passages	-
 client/interaction/subscriptions.go	2c98aa6df112	parallel structure	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	passages	-
 client/interaction/sustained.go	9727bbf0b50f	mirrors behaviour	matter.js	packages/protocol/src/action/client/subscription/SustainedSubscription.ts	whole	-
 client/interaction/tracing.go	b57ca29e47b6	own	-	-	whole	-
@@ -456,7 +456,7 @@ cluster/boolcfg/test_event_triggers.go	88a27b75b0cb	mirrors behaviour	connectedh
 cluster/boolcfg/typed.go	9c504a185c8a	mirrors behaviour	connectedhomeip	src/app/clusters/boolean-state-configuration-server/BooleanStateConfigurationCluster.cpp	whole	-
 cluster/camera/avsettings.go	d12a460d63f1	mirrors behaviour	connectedhomeip	src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementLogic.cpp	whole	-
 cluster/camera/avsettings_chip_test.go	5b597a152183	ported test	connectedhomeip	src/app/clusters/camera-av-settings-user-level-management-server/tests/TestCameraAvSettingsUserLevelManagementCluster.cpp	whole	-
-cluster/camera/avstream.go	a11324c288d4	parallel structure	connectedhomeip	examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp	whole	-
+cluster/camera/avstream.go	837dea15e76f	parallel structure	connectedhomeip	examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp	whole	-
 cluster/camera/avstream_chip_test.go	eaba8753ba42	ported test	connectedhomeip	src/app/clusters/camera-av-stream-management-server/tests/TestCameraAVStreamManagementCluster.cpp	whole	-
 cluster/camera/avstream_rules_test.go	e5f1ddae25e1	mirrors behaviour	connectedhomeip	src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp	whole	-
 cluster/camera/chime.go	df2e55bb9ec4	mirrors behaviour	connectedhomeip	src/app/clusters/chime-server/ChimeCluster.cpp	whole	-
@@ -583,7 +583,7 @@ cluster/core/localization_configuration.go	0bf9011d6b36	mirrors behaviour	matter
 cluster/core/messages.go	99abc89e8a95	mirrors behaviour	-	-	whole	-
 cluster/core/messages_flight_test.go	b23ce7586337	own	-	-	whole	-
 cluster/core/messages_r4_test.go	cabee3e61775	own	-	-	whole	-
-cluster/core/network_commissioning.go	e37d24cd603b	mirrors behaviour	matter.js	support/chip-testing/src/BridgeTestInstance.ts	whole	-
+cluster/core/network_commissioning.go	85144f898e45	mirrors behaviour	matter.js	support/chip-testing/src/BridgeTestInstance.ts	whole	-
 cluster/core/network_commissioning_core.go	82e6ddbb0a73	mirrors behaviour	connectedhomeip	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp	whole	-
 cluster/core/network_commissioning_test.go	579c508d5722	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	passages	-
 cluster/core/network_commissioning_thread.go	ee4998dba4e8	mirrors behaviour	connectedhomeip	src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp	passages	-
@@ -1202,7 +1202,7 @@ controller/commissioner/network_test.go	cc96c29f053a	mirrors behaviour	matter.js
 controller/commissioner/noc_update.go	429d1da674a4	parallel structure	matter.js	packages/protocol/src/peer/OperationalCertificateUpdate.ts	whole	-
 controller/commissioner/noc_update_fabric_changed_test.go	fde7269f95e2	mirrors behaviour	matter.js	packages/protocol/src/peer/PeerCommunicationError.ts	passages	-
 controller/commissioner/node_test.go	f460dc302551	mirrors behaviour	matter.js	packages/protocol/src/peer/ControllerCommissioner.ts	whole	-
-controller/commissioner/progress.go	e7c9a64f4d7e	mirrors behaviour	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	whole	-
+controller/commissioner/progress.go	9e7ab2f29e1f	mirrors behaviour	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	whole	-
 controller/commissioner/progress_test.go	f54fad54c26a	mirrors behaviour	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	whole	-
 controller/commissioner/reconnect_probe.go	7d4c370730f0	own	-	-	whole	-
 controller/commissioner/reported.go	ef789ac9964f	mirrors behaviour	matter.js	packages/protocol/src/action/client/InputChunk.ts	whole	-
@@ -1416,9 +1416,9 @@ diagreport/classify_commissionee.go	4458336d8716	own	-	-	whole	-
 diagreport/classify_composition.go	cc41d5b02398	own	-	-	whole	-
 diagreport/classify_ota.go	62ba9cb5fecb	own	-	-	whole	-
 diagreport/classify_ota_test.go	121176d96fc4	mirrors behaviour	matter.js	packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts	whole	-
-diagreport/classify_reachability.go	542f876f880a	own	-	-	whole	-
-diagreport/classify_reachability_test.go	a0169c9891a4	own	-	-	whole	-
-diagreport/classify_startup.go	61320cc05764	own	-	-	whole	-
+diagreport/classify_reachability.go	43a5afb43533	own	-	-	whole	-
+diagreport/classify_reachability_test.go	e059fa91684d	own	-	-	whole	-
+diagreport/classify_startup.go	3338ec917358	own	-	-	whole	-
 diagreport/code.go	a6e6bd15dc8a	own	-	-	whole	-
 diagreport/code_camera.go	928c93fc404b	own	-	-	whole	-
 diagreport/code_command.go	ea7ba482b470	own	-	-	whole	-
@@ -1433,7 +1433,7 @@ diagreport/doc.go	ed89756f082e	own	-	-	whole	-
 diagreport/error.go	afb3a88a309b	own	-	-	whole	-
 diagreport/fit.go	9f15d338438e	own	-	-	whole	-
 diagreport/ota.go	82a24867cbbf	own	-	-	whole	-
-diagreport/reachability.go	4ed969ed6e74	own	-	-	whole	-
+diagreport/reachability.go	2ad46bd132e6	own	-	-	whole	-
 diagreport/redact.go	d9780fa77d59	own	-	-	whole	-
 diagreport/redact_ota.go	c16f98e866d4	own	-	-	whole	-
 diagreport/redact_record.go	5343244beca2	own	-	-	whole	-
@@ -1442,10 +1442,10 @@ diagreport/render.go	d0e550427d17	own	-	-	whole	-
 diagreport/render_ota.go	4591f8588bac	own	-	-	whole	-
 diagreport/render_reachability.go	8a97e38055a7	own	-	-	whole	-
 diagreport/render_record.go	f1407b8de97a	own	-	-	whole	-
-diagreport/render_startup.go	9546bd907314	own	-	-	whole	-
+diagreport/render_startup.go	dc7b73ddcc98	own	-	-	whole	-
 diagreport/render_test.go	73afbe038d95	own	-	-	whole	-
 diagreport/report.go	e0709318897d	own	-	-	whole	-
-diagreport/startup.go	3431f130f463	own	-	-	whole	-
+diagreport/startup.go	4b5ea90a5bf4	own	-	-	whole	-
 diagreport/troubleshooting_doc_test.go	23663c1a664f	own	-	-	whole	-
 doc.go	9a75a7275fb5	own	-	-	whole	-
 eligibility/compat.go	be8a398c3d05	own	-	-	whole	-
@@ -1637,7 +1637,7 @@ groups/decode.go	338040a623c7	mirrors behaviour	matter.js	packages/protocol/src/
 groups/decode_forget_inflight_test.go	12dbbf3061c0	own	-	-	whole	-
 groups/decode_index_test.go	4c53538b18a5	own	-	-	whole	-
 groups/doc.go	61c68df49c7c	mirrors behaviour	-	-	whole	-
-groups/events.go	521f40733497	mirrors behaviour	matter.js	packages/protocol/src/session/GroupSession.ts	whole	-
+groups/events.go	ae9dc00af57d	mirrors behaviour	matter.js	packages/protocol/src/session/GroupSession.ts	whole	-
 groups/groupcast.go	2c394bcc09c7	mirrors behaviour	matter.js	packages/node/src/behaviors/groupcast/GroupcastServer.ts	whole	-
 groups/helpers_test.go	c74e9a9bd728	mirrors behaviour	matter.js	packages/protocol/src/session/GroupSession.ts	whole	-
 groups/ipk.go	9b2a1b14734f	mirrors behaviour	matter.js	packages/protocol/src/groups/KeySets.ts	whole	-
@@ -1657,7 +1657,7 @@ icd/counter.go	c4e8d3428f69	parallel structure	matter.js	packages/protocol/src/i
 icd/doc.go	0e84aef20e1e	mirrors behaviour	matter.js	packages/protocol/src/icd/index.ts	whole	-
 icd/mode.go	b1cda5fbabf1	parallel structure	matter.js	packages/node/src/behaviors/icd-management/IcdMode.ts	whole	-
 icd/peer_schedule.go	23783ba40e56	parallel structure	matter.js	packages/protocol/src/icd/IcdPeerSchedule.ts	whole	-
-icd/peer_table.go	3bef6f6428c3	parallel structure	matter.js	packages/protocol/src/icd/FabricIcd.ts	whole	-
+icd/peer_table.go	9a85ca14eb48	parallel structure	matter.js	packages/protocol/src/icd/FabricIcd.ts	whole	-
 icd/peer_wakefulness.go	ac341e38d56e	mirrors behaviour	matter.js	packages/protocol/src/icd/IcdPeerWakefulness.ts	whole	-
 icd/registrations.go	bc59d9d5daf9	mirrors behaviour	matter.js	packages/protocol/src/icd/FabricIcd.ts	whole	-
 icd/registrations_alias_test.go	e418d12af79b	own	-	-	whole	-
@@ -1804,7 +1804,7 @@ internal/diagrecord/capture_test.go	73b7649476c9	own	-	-	whole	-
 internal/diagrecord/keep.go	a34541c77c6d	own	-	-	whole	-
 internal/diagrecord/ota.go	7239d765bb0c	own	-	-	whole	-
 internal/diagrecord/probe.go	2f88b2962edd	own	-	-	whole	-
-internal/diagrecord/startup.go	476dfa525f5f	own	-	-	whole	-
+internal/diagrecord/startup.go	cb0fd9833a77	own	-	-	whole	-
 internal/diagrecord/startup_probe.go	b904e5e4049d	own	-	-	whole	-
 internal/exchangeseam/exchangeseam.go	2740e306e8f3	own	-	-	whole	-
 internal/fabrictestseam/fabrictestseam.go	4bbeeb1e42cc	own	-	-	whole	-
@@ -1947,7 +1947,7 @@ node/diagreport_cmd.go	d4f8bfa5e5e5	mirrors behaviour	connectedhomeip	src/messag
 node/diagreport_commands.go	368cf3230eb8	own	-	-	whole	-
 node/diagreport_comp.go	7567bac776cd	own	-	-	whole	-
 node/diagreport_ota.go	a7d88196e001	own	-	-	whole	-
-node/diagreport_reach.go	68e633f676bc	own	-	-	passages	-
+node/diagreport_reach.go	a60f03a00d7e	own	-	-	passages	-
 node/diagreport_reach_report.go	a069541665bb	own	-	-	whole	-
 node/diagreport_reach_test.go	dfd15f5209e6	own	-	-	whole	-
 node/diagreport_startup.go	386b75eb1b8a	own	-	-	whole	-
@@ -1977,7 +1977,7 @@ node/header_bytes_ext_test.go	dc4b95962d41	own	-	-	whole	-
 node/health.go	5298009118fe	own	-	-	whole	-
 node/health_test.go	f34e49dcc33c	own	-	-	whole	-
 node/heap_sample_internal_test.go	b5bdcabd19e5	mirrors behaviour	connectedhomeip	src/python_testing/TC_DGSW_2_3.py	whole	-
-node/icd.go	7bcb20fb4a4b	mirrors behaviour	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	whole	-
+node/icd.go	8a85da1877cb	mirrors behaviour	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	whole	-
 node/inspect.go	9bd1906b4028	mirrors behaviour	matter.js	packages/node/src/behavior/system/commissioning/CommissioningServer.ts	whole	-
 node/jointfabric.go	b13ed99fd842	mirrors behaviour	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp	whole	-
 node/jointfabric_reuse_test.go	7336e8c165bd	own	-	-	whole	-
@@ -2063,7 +2063,7 @@ node/webrtc_requestor_acl.go	ff1392a48297	mirrors behaviour	matter.js	packages/n
 node/webrtc_requestor_acl_test.go	d1ce7f00d89d	ported test	-	-	passages	-
 node/wifi_driver.go	e7f9d2b5ba0d	mirrors behaviour	matter.js	examples/device-onoff-advanced/src/cluster/DummyWifiNetworkCommissioningServer.ts	whole	-
 node/window_acceptor.go	6647c4d4f34d	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	passages	-
-node/window_codes.go	cec1955ffaec	own	-	-	whole	-
+node/window_codes.go	42e40ba68c29	own	-	-	whole	-
 notes/briefs/reports/BX3-scripts/bx3-mutex.go	ea86e5ef960e	own	-	-	whole	-
 parity/parity.go	857c4d59f652	mirrors behaviour	matter.js	packages/model/src/decoration/decorators/element.ts	whole	-
 parity/parity_test.go	390969fce12a	own	-	-	whole	-
@@ -2337,16 +2337,16 @@ thread/doc.go	17a4832b4710	own	-	-	whole	-
 thread/errors.go	135b500532ec	mirrors behaviour	matter.js	packages/protocol/src/thread/BasicTlvCodec.ts	whole	-
 thread/meshcop.go	529785b85c56	mirrors behaviour	matter.js	packages/protocol/src/thread/meshcopTlvTypes.ts	whole	-
 thread/otbr/borderrouter.go	832e12dfc8f3	mirrors behaviour	connectedhomeip	src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp	whole	-
-thread/otbr/client.go	87d366335e18	parallel structure	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts	whole	-
+thread/otbr/client.go	8b35153070c0	parallel structure	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts	whole	-
 thread/otbr/client_transport_test.go	bbf603c487d6	own	-	-	whole	-
 thread/otbr/doc.go	bf8c672ed461	own	-	-	whole	-
 thread/otbr/errors.go	6a0576de42f0	mirrors behaviour	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestError.ts	whole	-
-thread/otbr/json.go	be8711f83e3f	parallel structure	matter.js	packages/thread-br-client/src/otbr-rest/caseNormalizer.ts	whole	-
+thread/otbr/json.go	9b2681d882d1	mirrors behaviour	matter.js	packages/thread-br-client/src/otbr-rest/parseHexBytes.ts	passages	-
 thread/otbr/otbrtest/fixtures.go	dfc21211a9b8	mirrors behaviour	-	-	whole	-
 thread/otbr/otbrtest/otbrtest.go	1d6709305816	mirrors behaviour	matter.js	packages/thread-br-client/test/OtbrRestClientTest.ts	whole	-
 thread/otbr/probe.go	ed02282425c2	parallel structure	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestProbe.ts	whole	-
 thread/otbr/probe_parity_matterjs_test.go	e7c23bdaf77f	ported test	matter.js	packages/thread-br-client/test/OtbrRestProbeTest.ts	passages	-
-thread/otbr/translate.go	4004e9efbdcc	parallel structure	matter.js	packages/thread-br-client/src/otbr-rest/translation.ts	whole	-
+thread/otbr/translate.go	34a2316e57b4	parallel structure	matter.js	packages/thread-br-client/src/otbr-rest/translation.ts	whole	-
 thread/otbr/translate_parity_matterjs_test.go	88705bd3edb1	ported test	matter.js	packages/thread-br-client/test/TranslationTest.ts	passages	-
 thread/security_policy.go	984f3daa3d0a	parallel structure	matter.js	packages/protocol/src/thread/SecurityPolicy.ts	whole	-
 thread/tlv.go	2376d339ba3a	parallel structure	matter.js	packages/protocol/src/thread/BasicTlvCodec.ts	whole	-

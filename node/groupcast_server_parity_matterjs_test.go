@@ -173,8 +173,9 @@ func holdsGroup(d *fabrictest.Device, group net.IP) bool {
 	return slices.ContainsFunc(d.MulticastGroups(), group.Equal)
 }
 
-// watchMemberships is recordMembershipChanges (multicast-helpers.ts): the
-// joins and leaves from now on, as "join <ip>" / "leave <ip>".
+// watchMemberships is recordMembershipChanges (multicast-helpers.ts): it
+// returns a function that lists the groups joined and left since the call,
+// each written by [fabrictest.MembershipChange.String].
 func watchMemberships(t *testing.T, site *fabrictest.Site) func() []string {
 	t.Helper()
 	var (

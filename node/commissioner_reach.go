@@ -113,7 +113,8 @@ func (r commissionerReach) ReadAdministratorFabricIndex(ctx context.Context, p j
 	return datatype.FabricIndex(idx.Value), idx.Null, nil
 }
 
-// ReadFabrics reads the commissioner's Fabrics (JCMCommissionee.cpp:226-268).
+// ReadFabrics reads the commissioner's Fabrics
+// (JCMCommissionee.cpp:226-268).
 func (r commissionerReach) ReadFabrics(ctx context.Context, p jfadef.Peer) ([]opcreds.FabricDescriptorStruct, error) {
 	v, err := r.read(ctx, p, opCredsPath(opcreds.AttrFabrics))
 	if err != nil {

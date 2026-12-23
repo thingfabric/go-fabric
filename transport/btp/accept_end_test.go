@@ -41,12 +41,14 @@ func TestAcceptEndIsReportedOnceWithItsReason(t *testing.T) {
 			f.goneOnce.Do(func() { close(f.gone) })
 		}, CloseRemoteDisconnected},
 		"this side closes": {true, func(t *testing.T, _ *fakeClock, _ *fakeGATT, o *opened) {
+			t.Helper()
 			if err := o.conn(t).Close(); err != nil {
 				t.Error(err)
 			}
 		}, CloseAppClosed},
 		"no acknowledgement": {true, func(_ *testing.T, clk *fakeClock, _ *fakeGATT, _ *opened) { clk.Advance(AckTimeout) }, CloseAckTimeout},
 		"a sequence number out of order": {true, func(t *testing.T, _ *fakeClock, f *fakeGATT, _ *opened) {
+			t.Helper()
 			f.write(mustEncode(t, Packet{
 				Header:  Header{IsBeginningSegment: true, IsEndingSegment: true},
 				Payload: Payload{SequenceNumber: 7, MessageLength: u16(1), SegmentPayload: []byte{1}},

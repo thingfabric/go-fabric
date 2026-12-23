@@ -113,7 +113,7 @@ func (lp *labelPair) path(cluster datatype.ClusterID) im.ConcreteAttributePath {
 // write is labelDevice.write (UserLabelServerTest.ts:55-59): the controller's write of value,
 // as one REPLACE_ALL with chunking off (replaceAll, :87-89) or as an
 // empty REPLACE_ALL followed by one ADD per entry (replaceAllThenAppend,
-// :92-94); it returns the status of each write path in order.
+// :92-94); it returns the statuses as the device answered them.
 func (lp *labelPair) write(t *testing.T, cluster datatype.ClusterID, value spec.Encodable, chunkLists bool) interaction.WriteStatuses {
 	t.Helper()
 	ctx := parityCtx(t)
@@ -141,7 +141,7 @@ func (lp *labelPair) replaceAllThenAppend(t *testing.T, value []userlabeldef.Lab
 	return lp.write(t, userlabeldef.ClusterID, spec.List[userlabeldef.LabelStruct](value), true)
 }
 
-// rawWrite is rawWrite (UserLabelServerTest.ts:103-117): write paths with hand-made TLV, past
+// rawWrite is rawWrite (UserLabelServerTest.ts:107-117): write paths with hand-made TLV, past
 // the controller's own formulation; an element of writes is a REPLACE_ALL
 // of a rawLabels list or an ADD of one rawLabel.
 func (lp *labelPair) rawWrite(t *testing.T, writes ...spec.Encodable) []contract.Status {
@@ -335,7 +335,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		}
 	})
 
-	// "LabelStruct constraints" (UserLabelServerTest.ts:225-304): a 17-character label or value
+	// "LabelStruct constraints" (UserLabelServerTest.ts:226-304): a 17-character label or value
 	// is CONSTRAINT_ERROR in a REPLACE_ALL and in an ADD.
 	for _, c := range []struct {
 		name  string
@@ -369,7 +369,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 	})
 
 	// Value is mandatory: matter.js refuses an entry without it, where chip
-	// decodes it as empty (UserLabelServerTest.ts:265-266).
+	// decodes it as empty (UserLabelServerTest.ts:265-276).
 	t.Run("rejects an entry without value in a REPLACE_ALL", func(t *testing.T) {
 		lp := userLabelPair(t, 0)
 		expectStatuses(t, lp.rawWrite(t, rawLabels{{label: &labelOnly}}), []contract.Status{contract.StatusConstraintError})
@@ -416,7 +416,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		expectLabels(t, "stored", lp.stored(), nil)
 	})
 
-	// "persistence" (UserLabelServerTest.ts:343-367): LabelList is nonvolatile. As matter.js
+	// "persistence" (UserLabelServerTest.ts:344-367): LabelList is nonvolatile. As matter.js
 	// does, the restarted node on the same store serves a new light of the
 	// same key, whose list must come back from the store.
 	for _, c := range []struct {
@@ -477,7 +477,7 @@ func TestFixedLabelServerParity(t *testing.T) { //nolint:tparallel // each subte
 		}
 	})
 
-	// "R V" has no write privilege (FixedLabelServerTest.ts:58-87): every write path is
+	// No one may write the attribute (FixedLabelServerTest.ts:58-87): every write path is
 	// UNSUPPORTED_WRITE, the REPLACE_ALL and each ADD alike.
 	for _, c := range []struct {
 		name  string
@@ -511,8 +511,8 @@ func TestFixedLabelServerParity(t *testing.T) { //nolint:tparallel // each subte
 		}
 	})
 
-	// Nothing writes the application's labels to storage, so a changed
-	// application value wins after a restart (FixedLabelServerTest.ts:89-91).
+	// The labels of the configuration are never stored, so the ones the node
+	// is started with count (FixedLabelServerTest.ts:89-91).
 	t.Run("takes the labels from the application after a restart", func(t *testing.T) {
 		lp := fixedLabelPair(t)
 		ctx := parityCtx(t)

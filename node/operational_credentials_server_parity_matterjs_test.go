@@ -231,7 +231,7 @@ func TestOperationalCredentialsAddNOCAdminVendor(t *testing.T) {
 
 // TestOperationalCredentialsAddNOCCertificateChecks ports the describe
 // "addNoc certificate checks" (OperationalCredentialsServerTest.ts:86-154):
-// over a PASE session to an uncommissioned device, ArmFailSafe, CSRRequest,
+// a device without a fabric gets, in a PASE session, ArmFailSafe, CSRRequest,
 // AddTrustedRootCertificate with the authority's root and AddNOC with the
 // authority's NOC for the CSR key. A NOC node ID outside the operational
 // range answers InvalidNodeOpId, a CAT admin subject of version 0
@@ -353,7 +353,8 @@ func (g groupState) equal(o groupState) bool {
 		g.operate == o.operate && g.manage == o.manage
 }
 
-// expectedGroupState is the describe's expectedGroupState (OperationalCredentialsServerTest.ts:263-268) for
+// expectedGroupState is the describe's expectedGroupState
+// (OperationalCredentialsServerTest.ts:263-268) for
 // the group on ep.
 func expectedGroupState(endpoints ...datatype.EndpointNumber) groupState {
 	return groupState{keySetID: 1, endpoints: endpoints, address: groups.IANAGroupcastAddress.String(), operate: true}
@@ -427,7 +428,8 @@ func adminContext(fabric datatype.FabricIndex) context.Context {
 	})
 }
 
-// updateNOC is the describe's updateNoc (OperationalCredentialsServerTest.ts:195-221): ArmFailSafe, CSRRequest
+// updateNOC is the describe's updateNoc
+// (OperationalCredentialsServerTest.ts:195-221): ArmFailSafe, CSRRequest
 // for UpdateNOC, UpdateNOC with the controller's NOC for the CSR key on
 // fabricID and the device's node id.
 func updateNOC(t *testing.T, p *fabrictest.Pair, fabricID datatype.FabricID, nodeID datatype.NodeID) uint64 {

@@ -116,7 +116,7 @@ Kein Treffer in Code, `by_design.md`, `CHANGELOG.md`, `docs/`. Kein Handlungsbed
   `this.#internals.values = this.#values;` :1488. Benachrichtigt wird hier nicht.
 - DS:1494-1534 `postCommit`: Doc :1492 „Emit "changed" events"; `this.#internals.onChange?.([...changeList])` :1527
   **vor** `emitChanged` (:1530/:1533); das einzelne Emit `event.emit(...params)` :1520.
-- DS:1499-1500: „The store may write in its own phase two, and a failure there skips post-commit".
+- DS:1499-1500: scheitert der Store in Phase zwei, entfällt Post-Commit.
 - DS:1539-1550 `rollback`: `this.#values = this.#internals.values;` :1540 — die Arbeitswerte werden verworfen,
   die kanonischen bleiben.
 - TX:681-737 `#executeCommit`: `#executeCommit1` dann `#executeCommit2` (:685-689) innerhalb `#finalize` (:727),

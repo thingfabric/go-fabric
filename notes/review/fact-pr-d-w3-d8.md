@@ -8,8 +8,8 @@ Gelesen sind nur die zitierten Zeilen; **[U]** = nicht gelesen. Pfade relativ zu
 
 - **Welche Schlüssel.** `packages/node/src/behavior/supervision/RootSupervisor.ts:160-175` `persistentKeys`: ein
   Member ist persistent, wenn `member.effectiveQuality.nonvolatile` (`:166`) **oder** es ein Attribut ist mit
-  `effectiveAccess.writable || effectiveAccess.fabricScoped` (`:168-169`; Kommentar `:167` "Persist all writable
-  attributes in addition to those officially marked as nonvolatile"). Kein weiteres Kriterium in der Schleife
+  `effectiveAccess.writable || effectiveAccess.fabricScoped` (`:168-169`; Kommentar `:167`: die schreibbaren zusätzlich
+  zu denen mit Qualität N). Kein weiteres Kriterium in der Schleife
   `:163-173`. Was `#members` umfasst (nur Attribute/Felder?) **[U]**.
 - **Wer schreibt, spielt keine Rolle.** `Datasource.ts:765` `storeFields = supervisor.persistentKeys(primaryKey)`.
   `#computeStoredChanges` `:1651-1686` läuft über alle `#values` (`:1662`), nimmt jedes geänderte Feld, das in
@@ -40,7 +40,7 @@ Gelesen sind nur die zitierten Zeilen; **[U]** = nicht gelesen. Pfade relativ zu
 - **Laden bei unverändertem Features-Schlüssel.** Gespeicherte Werte werden ohne Validierung über die Defaults gelegt
   (`:746-756`). Immer läuft nur `shortenStoredStrings` (`:657`, Funktion `:134`): zu lange Strings werden auf das
   numerische Constraint-Maximum in UTF-8-Bytes gekürzt, auch in Listen und Structs. Dessen Doc `:126-127` sagt, ohne
-  diesen Schritt "the value fails validation after initialization and the behavior does not start" — das ist ein
+  diesen Schritt scheitere der Wert an der Validierung und das Behavior starte nicht — das ist ein
   Kommentar; die Stelle, an der diese Validierung nach der Initialisierung läuft, **[U]**. Ein Wert mit falschem Typ
   oder verletztem Constraint wird bei unverändertem Features-Schlüssel an den gelesenen Stellen **nicht** verworfen.
   `options.migrate` (`:652-654`) **[U]**.

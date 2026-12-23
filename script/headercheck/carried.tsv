@@ -1,5 +1,1 @@
 # path	source	source file
-node/client.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts
-node/ota_provider.go	matter.js	packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts
-node/reserve.go	matter.js	packages/node/src/storage/server/ServerEndpointStores.ts
-node/surface_stability.go	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts

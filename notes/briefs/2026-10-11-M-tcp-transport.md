@@ -15,9 +15,9 @@ Owner: Fable. Implementer: Opus. Branch `wave5/tcp`, pushed, **no PR**.
 - `TcpTransport.ts` (238 lines): `MAX_CONNECTIONS_PER_PEER_IP = 3` (:27-28),
   `NEW_CONNECTION_IDLE_TIMEOUT = Seconds(10)` for the first byte of an
   inbound connection (:30-31), server and client roles in one transport
-  a connection registry (:45-50), "each connection is 1:1 with a
-  session; when the session on a connection is closed, the connection is
-  closed by that layer" (:47-48).
+  a connection registry (:45-50) with one
+  session per connection, whose close
+  takes the connection down (:47-48).
 - `packages/protocol/src/protocol/ExchangeManager.ts:628-655`: a dropped TCP
   connection evicts every session whose channel is that connection and
   closes their exchanges ("Mimics CHIP SDK behavior"); `#sessionsOnChannel`

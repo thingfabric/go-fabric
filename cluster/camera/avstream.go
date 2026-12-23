@@ -663,8 +663,14 @@ func (a *AvStream) RestoreAttributes(ctx context.Context, patch specserver.Patch
 		streams   []datatype.AttributeID
 	)
 	for _, id := range slices.Sorted(maps.Keys(values)) {
-		var ok bool
+		var err error
 		switch id {
+		case csdef.AttrStreamUsagePriorities:
+			// The stored list has no generated decoder and comes entry by
+			// entry ([spec.DecodeValue]).
+			if rest[id], err = restoredAs[[]csdef.StreamUsageEnum](id, values[id]); err != nil {
+				return err
+			}
 		case csdef.AttrAllocatedVideoStreams, csdef.AttrAllocatedAudioStreams, csdef.AttrAllocatedSnapshotStreams:
 			v, err := a.CheckSet(id, values[id], nil)
 			if err != nil {
@@ -672,14 +678,14 @@ func (a *AvStream) RestoreAttributes(ctx context.Context, patch specserver.Patch
 			}
 			switch id {
 			case csdef.AttrAllocatedVideoStreams:
-				ok = spec.Assign(&videos, v)
+				videos, err = restoredAs[[]csdef.VideoStreamStruct](id, v)
 			case csdef.AttrAllocatedAudioStreams:
-				ok = spec.Assign(&audios, v)
+				audios, err = restoredAs[[]csdef.AudioStreamStruct](id, v)
 			default:
-				ok = spec.Assign(&snapshots, v)
+				snapshots, err = restoredAs[[]csdef.SnapshotStreamStruct](id, v)
 			}
-			if !ok {
-				return fmt.Errorf("%w: camera: attribute 0x%04X %T", specserver.ErrInvalidValue, id, v)
+			if err != nil {
+				return err
 			}
 			streams = append(streams, id)
 		default:
@@ -731,6 +737,15 @@ func (a *AvStream) RestoreAttributes(ctx context.Context, patch specserver.Patch
 		set[id] = held[id]
 	}
 	return tx.SetAttributes(contract.OriginHostSet, specbase.Values(a.served(set)))
+}
+
+// restoredAs is v, a value of attribute id a restore gives, as a T.
+func restoredAs[T any](id datatype.AttributeID, v any) (T, error) {
+	var out T
+	if !spec.Assign(&out, v) {
+		return out, fmt.Errorf("%w: camera: attribute 0x%04X %T", specserver.ErrInvalidValue, id, v)
+	}
+	return out, nil
 }
 
 // checkViewportWith is checkViewport against the sensor and the minimum
