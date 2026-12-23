@@ -126,9 +126,8 @@ func (b *Bridge) reportSubscription(ctx context.Context, sub *subscription.Subsc
 	// answer ends the subscription and a keep-alive left unanswered is a
 	// failed update. Mirrors matter.js
 	// packages/node/src/node/server/ServerSubscription.ts:951-952 at
-	// effbe2151 (the keep-alive's `suppressResponse: false`, "Requested so
-	// the peer's INVALID_SUBSCRIPTION answer (Core § 8.5) is read on every
-	// transport") and :976-988 (an error status ends it).
+	// effbe2151 (the keep-alive's `suppressResponse: false`) and :976-988
+	// (an error status ends it).
 	freshExch, sent := b.deliverOngoingReport(ctx, sub, send, report, &owedReport{paths: paths, generated: generated}, "report")
 	if !sent {
 		return
@@ -457,9 +456,7 @@ func (b *Bridge) subscriptionAttributeReports(ctx context.Context, dispatcher im
 // An error status the peer answers to any chunk of the flush report
 // terminates the subscription — its persisted record forgotten — also
 // during the shutdown flush ([Bridge.closeRefusedFlush]): matter.js
-// ServerSubscription.ts:976-989 at effbe2151 ("The peer refused the report,
-// which ends the subscription even during a shutdown close"), every
-// chunk's answer awaited (InteractionMessenger.ts:523-524, :808-810). A
+// ServerSubscription.ts:976-989 at effbe2151, every chunk's answer awaited (InteractionMessenger.ts:523-524, :808-810). A
 // flush report left unanswered for [flushStatusResponseTimeout] ends
 // nothing (ServerSubscription.ts:980, :564-567).
 func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.Subscription, events []im.EventReport, paths []im.ConcreteAttributePath) {

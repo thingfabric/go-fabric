@@ -112,8 +112,9 @@ func (s *reportState) live() (target subTarget, ok bool) {
 // differs, and starts the count of failed updates again; it reports whether it
 // did. The session is read under the state's lock: of two supersessions at once
 // the one that follows last finds the last session, not the one it moved sub
-// onto. Failures on the former session say nothing about the new one
-// (matter.js ServerSubscription.ts:830-831 at effbe2151).
+// onto. The count starts at zero because it measures one session's
+// reachability (matter.js
+// packages/node/src/node/server/ServerSubscription.ts:830-831 at effbe2151).
 func (s *reportState) follow(sub *subscription.Subscription) bool {
 	if s == nil {
 		return false
