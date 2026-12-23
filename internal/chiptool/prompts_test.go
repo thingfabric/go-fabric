@@ -287,20 +287,37 @@ func (b *aheadBuffer) take() string {
 	return b.buf.String()
 }
 
+// openOutput is the output of a script that has printed its parts and runs on.
+// A reader that comes back for more has stored what it got before, so taken is
+// closed when all parts are: a pipe's Write returns earlier, once they are read.
+type openOutput struct {
+	parts      []string
+	taken, end chan struct{}
+}
+
+func (o *openOutput) Read(p []byte) (int, error) {
+	if len(o.parts) == 0 {
+		close(o.taken)
+		<-o.end
+		return 0, io.EOF
+	}
+	n := copy(p, o.parts[0])
+	if o.parts[0] = o.parts[0][n:]; o.parts[0] == "" {
+		o.parts = o.parts[1:]
+	}
+	return n, nil
+}
+
 // TestDrivePromptsKeepsWhatTheScriptPrintedDuringTheWait: a handler that finds
 // no answer leaves the script's output up to that moment, an unfinished line
 // included, and the script still open.
 func TestDrivePromptsKeepsWhatTheScriptPrintedDuringTheWait(t *testing.T) {
 	t.Parallel()
-	out, script := io.Pipe()
-	defer func() { _ = script.Close() }()
-	printed := make(chan struct{})
-	go func() {
-		_, _ = fmt.Fprintf(script, "%s0 =========\n%sgo%s\n", promptMarker, promptLead, promptTail)
-		_, _ = fmt.Fprintln(script, appLogPrefix+" nothing to send")
-		_, _ = fmt.Fprint(script, "unfinished")
-		close(printed)
-	}()
+	out := &openOutput{taken: make(chan struct{}), end: make(chan struct{}), parts: []string{
+		fmt.Sprintf("%s0 =========\n%sgo%s\n", promptMarker, promptLead, promptTail),
+		appLogPrefix + " nothing to send\n", "unfinished",
+	}}
+	defer close(out.end)
 	var in strings.Builder
 	run, err := drivePrompts(t.Context(), out, struct {
 		io.Writer
@@ -308,7 +325,7 @@ func TestDrivePromptsKeepsWhatTheScriptPrintedDuringTheWait(t *testing.T) {
 	}{&in, io.NopCloser(nil)}, []promptHandler{{
 		step: "go", match: regexp.MustCompile("^go"), min: 1, max: 1,
 		answer: func(context.Context, string) (promptAnswer, error) {
-			<-printed
+			<-out.taken
 			return promptAnswer{}, errors.New("no answer")
 		},
 	}})
