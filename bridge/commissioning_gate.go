@@ -100,9 +100,9 @@ type commissioningGate struct {
 	paseDeferred  map[datatype.SessionID]*paseDeferredClose
 	paseDeferredN atomic.Int32
 	// sessionTurns counts the handler turns running per secure session
-	// ([Bridge.enterSessionTurn]): session id → *atomic.Int32, the entry
+	// ([Bridge.enterSessionTurn]), the entry
 	// dropped when the session closes ([Bridge.SessionClosed]).
-	sessionTurns sessionMap
+	sessionTurns table[datatype.SessionID, *atomic.Int32]
 }
 
 // setAttemptWindow records w, the attached window, for the attempt count
@@ -372,21 +372,19 @@ func (g *commissioningGate) takeDeferred(sessionID datatype.SessionID) *paseDefe
 // turnCounter returns sessionID's turn counter, made on first use
 // ([Bridge.enterSessionTurn]).
 func (g *commissioningGate) turnCounter(sessionID datatype.SessionID) *atomic.Int32 {
-	v, ok := g.sessionTurns.Load(sessionID)
+	turn, ok := g.sessionTurns.Load(sessionID)
 	if !ok {
-		v, _ = g.sessionTurns.LoadOrStore(sessionID, new(atomic.Int32))
+		turn, _ = g.sessionTurns.LoadOrStore(sessionID, new(atomic.Int32))
 	}
-	turn, _ := v.(*atomic.Int32)
 	return turn
 }
 
 // turnsOf is the number of handler turns running on sessionID.
 func (g *commissioningGate) turnsOf(sessionID datatype.SessionID) int32 {
-	v, ok := g.sessionTurns.Load(sessionID)
+	turn, ok := g.sessionTurns.Load(sessionID)
 	if !ok {
 		return 0
 	}
-	turn, _ := v.(*atomic.Int32)
 	return turn.Load()
 }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021-2022 Project CHIP Authors, Apache-2.0.
 
 // Package aclsubject is the match of one access-control subject against a
 // requester: a node id, or a CASE Authenticated Tag (CAT) written as a

@@ -16,6 +16,8 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/wire"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -279,7 +281,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// effbe2151 (*process, a generator) and its consumer,
 	// InteractionMessenger.ts:484-811 (sendDataReport, which pulls the next
 	// report at :569).
-	reports := im.NewReadReports(im.WithElementQualities(readCtx, specElementQualities{}), dispatcher, readSubject, req)
+	reports := im.NewReadReports(readCtx, dispatcher, readSubject, req)
 	attributeReports := 0
 	attributes := func() (im.AttributeReport, bool) {
 		rep, ok := reports.Next()
@@ -857,7 +859,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	b.observeCommissioningInvoke(invokeSubject, req, resp)
 	b.signalInvoke(trace, invokeSubject, requestHdr.SessionID, req, resp, targets)
 	for i := range resp.Responses {
-		rewriteInvokeResponseCommand(&resp.Responses[i])
+		wire.ResponseCommandOf(&resp.Responses[i])
 	}
 	// Every command of the request was answered with nothing — a handler
 	// returned [im.NoResponse], which leaves its command out: no

@@ -448,14 +448,14 @@ im/subscription/manager.go	connectedhomeip	src/app/InteractionModelEngine.cpp	11
 im/subscription/manager.go	connectedhomeip	src/app/InteractionModelEngine.cpp	494-519, 549-570	portion	the statements of the lines
 im/subscription/subscription.go	matter.js	packages/node/src/node/server/ServerSubscription.ts	404-412, 629-644	mirrors behaviour	the order and the outcomes of the steps
 im/subscription/subscription.go	matter.js	packages/node/src/node/server/ServerSubscription.ts	72, 74, 273-296, 388-402, 435-441, 464-489, 494-499, 508-514, 541-555, 569-577, 612-624	portion	the statements of the lines
-im/wildcard_path_flags.go	matter.js	packages/node/src/node/integration/ProtocolService.ts	429-432	mirrors behaviour	the order and the outcomes of the steps
-im/wildcard_path_flags.go	matter.js	packages/node/src/node/integration/ProtocolService.ts	475-500	portion	the statements of the lines
-im/wildcard_path_flags.go	matter.js	packages/protocol/src/action/server/AttributeReadResponse.ts	137-144, 164-178	portion	the statements of the lines
+im/wildcard_path_flags.go	matter.js	packages/node/src/node/integration/ProtocolService.ts	429-432, 475-500	mirrors behaviour	the order and the outcomes of the steps
+im/wildcard_path_flags.go	matter.js	packages/protocol/src/action/server/AttributeReadResponse.ts	137-144, 164-178	mirrors behaviour	the order and the outcomes of the steps
 im/wildcard_path_flags.go	matter.js	packages/types/src/globals/WildcardPathFlags.ts	18-60	protocol layout	laid down in Core §8.9.2.5
 internal/aclrule/aclrule.go	matter.js	packages/protocol/src/interaction/FabricAccessControl.ts	148-173	portion	the statements of the lines
 internal/aclrule/aclrule.go	connectedhomeip	src/access/AccessControl.cpp	512-541	mirrors behaviour	the order and the outcomes of the steps
 internal/aclrule/aclrule.go	connectedhomeip	src/lib/core/CASEAuthTag.h	32-34, 184-200	portion	the statements of the lines
 internal/aclrule/aclrule.go	connectedhomeip	src/lib/core/NodeId.h	47-49	portion	the statements of the lines
+internal/aclsubject/aclsubject.go	connectedhomeip	src/lib/core/CASEAuthTag.h	184-200	portion	the statements of the lines
 internal/chipdm/acknowledged.go	matter.js	support/codegen/src/chipdm/by-design.ts	33-46, 48-308, 310-329, 344-356	portion	the statements of the lines
 internal/chipdm/chipxml.go	matter.js	support/codegen/src/chipdm/load-data-model.ts	100-141, 143-151, 153-172, 174-185, 187-192, 194-228, 230-249, 251-264, 266-280, 319-334, 336-342, 344-354	portion	the statements of the lines
 internal/chipdm/chipxml.go	matter.js	support/codegen/src/chipdm/translate-aspects.ts	11-16, 18-27, 29-32, 40-78, 85-109, 111-123	portion	the statements of the lines

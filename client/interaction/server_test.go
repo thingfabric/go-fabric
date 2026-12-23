@@ -91,12 +91,6 @@ func (d *fakeDispatcher) Invoke(ctx context.Context, subject contract.Subject, p
 	return im.InvokeResult{Path: p, Response: blob(d.sizes[uint32(p.Command)])}
 }
 
-// plainQualities marks no cluster Diagnostics and no attribute Fixed.
-type plainQualities struct{}
-
-func (plainQualities) DiagnosticsCluster(datatype.ClusterID) bool                   { return false }
-func (plainQualities) AttributeFixed(datatype.ClusterID, datatype.AttributeID) bool { return false }
-
 // serve builds the server of cfg over reg and installs it on s's manager.
 func serve(t *testing.T, s *scripted, reg *interaction.Subscriptions, cfg interaction.ServerConfig) {
 	t.Helper()
@@ -132,7 +126,7 @@ func TestServerHandsReportsToItsSubscriptions(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		s, reg, c, _ := handlerRig(t)
-		serve(t, s, reg, interaction.ServerConfig{Dispatcher: &fakeDispatcher{sizes: map[uint32]int{20: 10}}, Qualities: plainQualities{}})
+		serve(t, s, reg, interaction.ServerConfig{Dispatcher: &fakeDispatcher{sizes: map[uint32]int{20: 10}}})
 		updates := make(chan *interaction.Report, 4)
 		subscribed(t, s, c, interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{onOff},
@@ -163,7 +157,7 @@ func serverRig(t *testing.T, maxPaths int) (*scripted, *interaction.Subscription
 	t.Helper()
 	s, reg, _, _ := handlerRig(t)
 	d := &fakeDispatcher{sizes: map[uint32]int{0: 400, 1: 400, 2: 400, 3: 400, 9: oversized, 10: 1500, 20: 10}}
-	serve(t, s, reg, interaction.ServerConfig{Dispatcher: d, MaxPathsPerInvoke: maxPaths, Qualities: plainQualities{}})
+	serve(t, s, reg, interaction.ServerConfig{Dispatcher: d, MaxPathsPerInvoke: maxPaths})
 	return s, reg, d
 }
 
@@ -603,7 +597,7 @@ func TestServeBlockedAndAwaited(t *testing.T) {
 				entered:        make(chan struct{}),
 				release:        make(chan struct{}),
 			}
-			serve(t, s, reg, interaction.ServerConfig{Dispatcher: d, MaxPathsPerInvoke: 1, Qualities: plainQualities{}})
+			serve(t, s, reg, interaction.ServerConfig{Dispatcher: d, MaxPathsPerInvoke: 1})
 			s.push(t, 0x7253, im.OpcodeInvokeRequest, invokeRequest(t, false, false, 20))
 			<-d.entered
 			blocked := make(chan error, 1)
@@ -794,7 +788,7 @@ func TestServeReadGeneratesChunkByChunk(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s, reg, _, _ := handlerRig(t)
 		d := &lazyDispatcher{fakeDispatcher: &fakeDispatcher{sizes: map[uint32]int{0: 400, 1: 400, 2: 400, 3: 400, 4: 400, 5: 400}}}
-		serve(t, s, reg, interaction.ServerConfig{Dispatcher: d, Qualities: plainQualities{}})
+		serve(t, s, reg, interaction.ServerConfig{Dispatcher: d})
 		s.push(t, 0x7401, im.OpcodeReadRequest, readRequest(t, 0, 1, 2, 3, 4, 5))
 		reports := 0
 		for chunk := 0; ; chunk++ {
@@ -854,7 +848,7 @@ func testServeRefusesOn(t *testing.T, session string, fabric datatype.FabricInde
 				reg.Register(s.mgr)
 				t.Cleanup(func() { s.mgr.SetProtocolHandler(im.InteractionModelProtocolID, nil) })
 				d := &fakeDispatcher{sizes: map[uint32]int{20: 10}}
-				serve(t, s, reg, interaction.ServerConfig{Dispatcher: d, Qualities: plainQualities{}})
+				serve(t, s, reg, interaction.ServerConfig{Dispatcher: d})
 				s.push(t, 0x7301, req.opcode, req.payload(t))
 				expectStatus(t, s, contract.StatusUnsupportedAccess)
 				d.mu.Lock()

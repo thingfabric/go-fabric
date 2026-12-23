@@ -301,7 +301,7 @@ func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChec
 		refused = true
 		return st
 	})
-	exp := im.NewAttributeExpansion(im.WithElementQualities(attrCtx, specElementQualities{}), dispatcher, target.subject, sub.AttributePaths)
+	exp := im.NewAttributeExpansion(attrCtx, dispatcher, target.subject, sub.AttributePaths)
 	for !granted {
 		_, rr, ok := exp.Next()
 		if !ok {
@@ -1411,7 +1411,6 @@ func (b *Bridge) unskippedChangedPaths(ctx context.Context, dispatcher im.Dispat
 	if !flagged {
 		return paths
 	}
-	qctx := im.WithElementQualities(ctx, specElementQualities{})
 	// A flagged path with a WildcardFilterConfigurationVersion reads the
 	// node's ConfigurationVersion each time its flags are asked; one
 	// report asks once per (changed path × covering subscribed path), so
@@ -1424,7 +1423,7 @@ func (b *Bridge) unskippedChangedPaths(ctx context.Context, dispatcher im.Dispat
 			continue
 		}
 		for _, sp := range sub.AttributePaths {
-			if subscribedPathCovers(sp, p) && !im.WildcardPathFlagsSkip(qctx, reads, contract.SubjectOf(ctx), sp, p) {
+			if subscribedPathCovers(sp, p) && !im.WildcardPathFlagsSkip(ctx, reads, contract.SubjectOf(ctx), sp, p) {
 				out = append(out, p)
 				break
 			}

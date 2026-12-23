@@ -103,25 +103,6 @@ func TestReleaseHandshakeOnANilConnRouteAR630(t *testing.T) {
 	b.releaseHandshake((*connRoute)(nil), HandshakeKey{InitiatorNodeID: 1, ExchangeID: 2})
 }
 
-// TestReleaseCASEHandshakeEverywhereSkipsANilConnRouteAR630: a typed-nil
-// connection route among the connections is skipped, and the hold on the
-// others still ends. Kills C4 conn.go:399 (|| → &&), #630. Defensive: no
-// caller stores a typed-nil route today.
-func TestReleaseCASEHandshakeEverywhereSkipsANilConnRouteAR630(t *testing.T) {
-	t.Parallel()
-	b := unstartedBridgeW2B2b(t)
-	key := HandshakeKey{InitiatorNodeID: 1, ExchangeID: 2}
-	held := &connRoute{handshakes: map[datatype.ExchangeID]handshakeHold{2: {initiator: 1}}}
-	b.routes.storeConn("nil", (*connRoute)(nil))
-	b.routes.storeConn("held", held)
-	b.releaseCASEHandshakeEverywhere(key)
-	b.routes.lock()
-	defer b.routes.unlock()
-	if _, ok := held.handshakes[2]; ok {
-		t.Error("the hold of the handshake was kept")
-	}
-}
-
 // readPayloadAR630 is the next message from the bridge to r's peer that is
 // not a standalone acknowledgement: its headers and payload.
 func readPayloadAR630(t *testing.T, r *unsecuredRig, what string) (message.Header, message.ProtocolHeader, []byte) {

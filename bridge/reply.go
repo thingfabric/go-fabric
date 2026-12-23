@@ -979,8 +979,6 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		}
 		enc.PutUint(tlv.ContextTag(254), uint64(x.FabricIndex))
 		_ = enc.EndContainer()
-	case []mattercore.SceneInfoStruct:
-		encodeSceneInfoList(enc, tag, x)
 	default:
 		return false
 	}
