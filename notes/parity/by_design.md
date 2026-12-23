@@ -6590,6 +6590,18 @@ false) and keeps the model's default where it names one
 (MicrophoneAGCEnabled and StatusLightEnabled `true`, chip `false`), since
 schema values come from matter.js verbatim. Owner decision 2026-10-27.
 
+Two of them follow what the host states instead of chip's value. A
+configuration with video and no Viewport starts with the whole sensor of
+its VideoSensorParams: chip's default is empty, and its server does not
+start with it
+(`src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.h:396-410`,
+`CameraAVStreamManagementCluster.cpp:186-191` at `043d5633`), so its camera
+app states one. A volume level that is not stated starts within the stated
+minimum and maximum. Reason: a host that states its sensor has said what
+the Viewport can be, and the value is one connectedhomeip accepts; a stated
+Viewport or level that breaks the rule is refused as there
+(`TestUnstatedValuesFollowTheStatedOnes`).
+
 ### BD-chip-CameraAvStream-SnapshotBound — the capture size bound is the TCP message size less chip's margin, configurable
 
 chip bounds a captured snapshot by its platform packet buffer

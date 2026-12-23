@@ -194,6 +194,9 @@ func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
 			return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
 		}
 	}
+	if err := srv.SetAttributes(ctx, specbase.Values(a.unstated(cfg))); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
+	}
 	if err := a.checkInitial(cfg); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
 	}
@@ -257,6 +260,33 @@ func chipDefaults() map[datatype.AttributeID]any {
 		}
 	}
 	return all
+}
+
+// unstated are the starting values that follow what cfg states, for those it
+// leaves out: the Viewport is the whole sensor, a volume level within its
+// bounds. Without a sensor there is no such Viewport, and checkInitial refuses
+// the configuration. This is the module's own; connectedhomeip refuses a
+// Viewport of zeroes, its default (CameraAVStreamManagementCluster.h:396-410
+// at 043d5633), and its camera app states one of the sensor's size.
+func (a *AvStream) unstated(cfg AvStreamConfig) map[datatype.AttributeID]any {
+	stated := cfg.Initial.AttributeValues()
+	values := map[datatype.AttributeID]any{}
+	if _, ok := stated[csdef.AttrViewport]; !ok && cfg.Features&csdef.FeatureVideo != 0 {
+		sensor := stored[csdef.VideoSensorParamsStruct](a, csdef.AttrVideoSensorParams)
+		values[csdef.AttrViewport] = csdef.ViewportStruct{X2: sensor.SensorWidth, Y2: sensor.SensorHeight}
+	}
+	level := func(minID, levelID, maxID datatype.AttributeID) {
+		if _, ok := stated[levelID]; !ok {
+			values[levelID] = max(stored[uint8](a, minID), min(stored[uint8](a, levelID), stored[uint8](a, maxID)))
+		}
+	}
+	if cfg.Features&csdef.FeatureSpeaker != 0 {
+		level(csdef.AttrSpeakerMinLevel, csdef.AttrSpeakerVolumeLevel, csdef.AttrSpeakerMaxLevel)
+	}
+	if cfg.Features&csdef.FeatureAudio != 0 {
+		level(csdef.AttrMicrophoneMinLevel, csdef.AttrMicrophoneVolumeLevel, csdef.AttrMicrophoneMaxLevel)
+	}
+	return values
 }
 
 // checkInitial holds the values the server starts with to the rules a

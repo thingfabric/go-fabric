@@ -418,7 +418,10 @@ Each schema ships three ways:
   `v2`, …), each with `Up` and `Down`, for a host that runs its own
   migration tool. A released step never changes. Pin
   `len(Migrations())` and the last version, so the next release's new step
-  fails the pin at the dependency bump instead of at a live write. `v3`'s
+  fails the pin at the dependency bump instead of at a live write. The
+  last step is stamped into the database (`store.SchemaVersion`); a release
+  whose own is lower refuses it (`store.ErrSchemaNewer`), so take a
+  [backup](#backup) before the update. `v3`'s
   `Down` is lossy; `v8`'s rolls every pending fabric back first (an
   uncommitted AddNOC's fabric is deleted, which needs the foreign-key
   pragma for its cascade) and writes the VID data back into the settings.
