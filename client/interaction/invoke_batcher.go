@@ -58,9 +58,9 @@ func batchable(path im.ConcreteCommandPath, opts InvokeOptions) bool {
 }
 
 // batchLane is the commands queued for one network — matter.js BatchLane
-// (ClientInteraction.ts:160-169): each network flushes and sends its
-// batches on its own, so a command for a prioritized network never waits
-// behind another network's batch.
+// (ClientInteraction.ts:160-169): it has its own timer and sends one batch
+// after the other. What waits in one lane delays none of another, which
+// counts most in the short window a sleeping peer listens.
 type batchLane struct {
 	network string
 	// pending is the queue in call order (matter.js's Map keeps insertion
@@ -109,16 +109,17 @@ func (p *pendingCommand) finish(res Result, answered bool, err error) {
 // (ClientInteraction.ts:754-833 at effbe2151):
 //
 //   - a closed interaction refuses, and an already-aborted ctx fails
-//     before anything is queued (:755-761);
-//   - the peer is connected first, where a command addressed to an
-//     unreachable peer spends its time (:763-773); a close during the
-//     connect rejects with the close reason;
-//   - the command takes a CommandRef unique in its lane (:844-857) and
-//     waits for the lane's timer: BatchDuration, 0 Instant (:806); a timer
-//     already running restarts with the shorter duration when the new
-//     command needs a faster flush (:808-815);
-//   - an abort of ctx rejects this command only and leaves the batch to
-//     the others (:791-804).
+//     before anything is queued (ClientInteraction.ts:755-761);
+//   - the peer is connected before the command is queued, so a peer that
+//     does not answer costs no other command any time
+//     (ClientInteraction.ts:763-773); a close during the connect rejects with
+//     the close reason;
+//   - the command takes a CommandRef unique in its lane
+//     (ClientInteraction.ts:844-857) and waits for the lane's timer:
+//     BatchDuration, 0 Instant (ClientInteraction.ts:806); a timer with more
+//     than that left starts again with it (ClientInteraction.ts:808-815);
+//   - an abort of ctx rejects this command; the rest of its batch goes out
+//     (ClientInteraction.ts:792-804).
 func (c *Interaction) invokeBatched(ctx context.Context, cmd CommandRequest, opts InvokeOptions) (Result, bool, error) {
 	c.closeMu.Lock()
 	closed := c.closed
@@ -360,15 +361,17 @@ func partitionBatch(cmds []*pendingCommand) [][]*pendingCommand {
 // matter.js #executeBatch (ClientInteraction.ts:918-1016):
 //
 //   - commands aborted between the snapshot and the send are dropped
-//     (:922-926);
-//   - the batch's exchange stops only once every command in it has been
-//     abandoned — it outlives the caller of any one command (:936-966);
+//     (ClientInteraction.ts:922-926);
+//   - the exchange goes on while a single caller still waits for its
+//     answer, and stops with the last one's abort
+//     (ClientInteraction.ts:937-966);
 //   - a batch above the peer's MaxPathsPerInvoke is split as an invoke of
-//     several commands is (:973-977), each part on an exchange of its own
-//     and a part of one command without its CommandRef;
-//   - the answers are demultiplexed by CommandRef (:979-999); a command
-//     left without an answer resolves unanswered (:1001-1006), and an
-//     exchange error rejects the commands of its part (:1007-1012).
+//     several commands is (ClientInteraction.ts:973-977), each part on an
+//     exchange of its own and a part of one command without its CommandRef;
+//   - the answers are demultiplexed by CommandRef
+//     (ClientInteraction.ts:979-999); a command left without an answer
+//     resolves unanswered (ClientInteraction.ts:1001-1006), and an exchange
+//     error rejects the commands of its part (ClientInteraction.ts:1007-1012).
 func (c *Interaction) executeBatch(batch []*pendingCommand, network string) {
 	c.batchMu.Lock()
 	live := batch[:0:0]

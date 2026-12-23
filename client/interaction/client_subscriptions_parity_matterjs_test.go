@@ -128,8 +128,9 @@ func TestClientSubscriptionsReportStarted(t *testing.T) {
 	t.Run("contains an observer that throws", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// Go has one callback, not a list of observers: a panic in it must
-			// not abort the report being read (ClientSubscriptionsTest.ts:131-133).
+			// Go has one callback, not a list of observers: the report is read
+			// to its end although it panics (ClientSubscriptionsTest.ts:162 at
+			// effbe2151).
 			s := newScripted(t)
 			reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock, ReportStarted: func(context.Context, *exchange.Session) {
 				panic("observer is broken")

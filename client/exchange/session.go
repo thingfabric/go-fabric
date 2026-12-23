@@ -530,9 +530,9 @@ func (s *Session) deferClose() bool {
 // exchange once that exchange ended (NodeSession.ts:455-462 at effbe2151):
 // a lost session at once, without a CloseSession; any other with a
 // CloseSession first ([Manager.CloseSession]), as matter.js's close emits
-// the graceful close only for a peer not lost (:490-495). The CloseSession
-// goes out on a goroutine of the manager: this runs on the stack of the
-// exchange that ended or of the send that consumed the counter.
+// the graceful close only for a peer not lost (NodeSession.ts:490-496).
+// The manager sends the CloseSession on a goroutine of its own: the caller is
+// an exchange that is ending, or a send still under way.
 func (s *Session) closeIfDeferred() {
 	s.mu.Lock()
 	ready := s.deferredClose && len(s.exchanges) == 0

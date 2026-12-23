@@ -84,7 +84,7 @@ func (c *Interaction) InvokeBatch(ctx context.Context, cmds []CommandRequest, ma
 		return nil, ErrNoCommands
 	}
 	if maxPaths < 1 {
-		return nil, fmt.Errorf("interaction: cannot split an invoke into batches of %d paths", maxPaths)
+		return nil, fmt.Errorf("interaction: a limit of %d paths leaves no room for a command", maxPaths)
 	}
 	// The inference covers the whole request before it is split, so every
 	// part carries it (ClientInteraction.ts:726-745).
@@ -136,7 +136,7 @@ func (c *Interaction) InvokeBatch(ctx context.Context, cmds []CommandRequest, ma
 		results = nil
 	}
 	if len(errs) > 0 {
-		return results, fmt.Errorf("interaction: one or more invoke batches failed: %w", errors.Join(errs...))
+		return results, fmt.Errorf("interaction: not every part of the invoke succeeded: %w", errors.Join(errs...))
 	}
 	return results, nil
 }
