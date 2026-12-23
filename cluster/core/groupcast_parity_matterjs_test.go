@@ -1673,6 +1673,25 @@ func TestGroupcastTestingDurationParityMatterJS(t *testing.T) {
 		}
 	}
 
+	t.Run("ends testing with the fabric under test", func(t *testing.T) { // no case of matter.js
+		t.Parallel()
+		f, clk := withClock(t)
+		runTesting(t, f, 1, nil)
+		if err := f.gc.MatterDropFabric(t.Context(), 2); err != nil || underTest(t, f) != 1 || !slices.Equal(f.gc.MatterHeldFabrics(), []datatype.FabricIndex{1}) {
+			t.Fatalf("after another fabric's drop: under test %d, held %v, %v", underTest(t, f), f.gc.MatterHeldFabrics(), err)
+		}
+		if err := f.gc.MatterDropFabric(t.Context(), 1); err != nil || underTest(t, f) != 0 || len(f.gc.MatterHeldFabrics()) != 0 {
+			t.Fatalf("after the drop: under test %d, held %v, %v", underTest(t, f), f.gc.MatterHeldFabrics(), err)
+		}
+		// The dropped period's timer does not end the next one.
+		clk.Advance(30 * time.Second)
+		runTesting(t, f, 1, nil)
+		clk.Advance(45 * time.Second)
+		if got := underTest(t, f); got != 1 {
+			t.Errorf("FabricUnderTest 45 s into the next period %d, want 1", got)
+		}
+	})
+
 	t.Run("ends testing after 60 seconds when the request omits the duration", func(t *testing.T) {
 		t.Parallel()
 		f, clk := withClock(t)
