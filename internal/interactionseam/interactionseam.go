@@ -46,6 +46,10 @@ func NodeOf(ctx context.Context) SustainNode {
 
 type nodeKey struct{}
 
+// ModuleRequestKey marks the key for hostcall.Enter: a call into the host does not
+// carry the node's part.
+func (nodeKey) ModuleRequestKey() {}
+
 // SustainNode is what a client node takes part with in a subscription it
 // sustains. Each may be nil.
 type SustainNode struct {
