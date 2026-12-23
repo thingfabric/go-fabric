@@ -199,15 +199,15 @@ type GroupWriteOutcome struct {
 // A path with a null ListIndex (ADD) is applied on every member endpoint
 // as an append, as connectedhomeip applies a group write's list operation
 // per mapped endpoint with no rule about the attribute before it
-// (src/app/WriteHandler.cpp:436 ProcessGroupAttributeDataIBs, :561
+// (src/app/WriteHandler.cpp:436 ProcessGroupAttributeDataIBs, WriteHandler.cpp:561
 // WriteClusterData at 043d5633; its Busy rule for an ADD that does not
-// follow its attribute is in the unicast loop only, :366-373). matter.js
+// follow its attribute is in the unicast loop only, WriteHandler.cpp:366-373). matter.js
 // does not write it: its ADD rule accepts an ADD only after a concrete
 // path to the same attribute
 // (packages/node/src/node/server/InteractionServer.ts:516-536 at
-// effbe2151, the marker set for concrete paths only, :541-542), a group
+// effbe2151, the marker set for concrete paths only, InteractionServer.ts:541-542), a group
 // path is never concrete, so a group ADD is answered Busy, which a group
-// session never sends (:555-558), and nothing is written. This follows
+// session never sends (InteractionServer.ts:555-563), and nothing is written. This follows
 // connectedhomeip (owner decision 63): a list a controller chunks into a
 // REPLACE and ADDs, as matter.js's own client does by default, would
 // otherwise be left empty.

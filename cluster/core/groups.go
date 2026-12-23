@@ -271,7 +271,7 @@ func (s *Groups) viewGroup(ctx context.Context, fabric datatype.FabricIndex, gro
 }
 
 // getGroupMembership mirrors GroupsServer.getGroupMembership: an empty
-// GroupList asks for every group of the endpoint, a non-empty one for the
+// GroupList is answered with all groups of the endpoint, a non-empty one with the
 // listed groups the endpoint is in (in request order); Capacity is 0xFE
 // minus the endpoint's group count. A listed group id 0 violates the
 // model's "all[min 1]" constraint, which this command keeps.

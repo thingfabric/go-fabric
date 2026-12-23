@@ -16,7 +16,7 @@ import "math"
 // Mirrors matter.js packages/model/src/standard/elements/
 // temperature-measurement.element.ts:19-22 at effbe2151 and
 // connectedhomeip src/app/clusters/temperature-measurement-server/
-// TemperatureMeasurementCluster.cpp:26, :28 at 043d5633
+// TemperatureMeasurementCluster.cpp:26, TemperatureMeasurementCluster.cpp:28 at 043d5633
 // (kMinMeasuredValueRange, kMaxMeasuredValueRange).
 //
 // One encoder for the thermostat setpoints and limits and the

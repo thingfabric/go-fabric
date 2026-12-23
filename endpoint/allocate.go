@@ -37,21 +37,21 @@ var ErrEndpointsExhausted = errors.New("endpoint: no endpoint numbers left below
 // matter.js packages/node/src/storage/server/ServerEndpointStores.ts at
 // effbe2151:
 //
-//   - the counter is the persisted next number (:13, :37-43), lifted past
+//   - the counter is the persisted next number (ServerEndpointStores.ts:13, ServerEndpointStores.ts:37-43), lifted past
 //     the highest number a row holds — matter.js reserves every persisted
-//     number at load (:52-60) and lifts the counter past each it claims
-//     (:156-158), so a row above the counter is never reissued;
+//     number at load (ServerEndpointStores.ts:52-60) and lifts the counter past each it claims
+//     (ServerEndpointStores.ts:156-158), so a row above the counter is never reissued;
 //   - from the counter, the first number no row holds, wrapping to
 //     FirstBridgedEndpoint after LastBridgedEndpoint (#nextFreeNumber
-//     :169-181, which goes from 0xFFFE to 1 and passes over numbers held;
+//     ServerEndpointStores.ts:169-181, which goes from 0xFFFE to 1 and passes over numbers held;
 //     1 is the Aggregator here);
-//   - [ErrEndpointsExhausted] only when a full pass finds none (:183).
+//   - [ErrEndpointsExhausted] only when a full pass finds none (ServerEndpointStores.ts:183).
 //
 // Until the top of the range is reached a removed row's number is not
 // reissued. Once a row holds the top number, the lift puts the counter
 // past it on every allocation, so the pass wraps and takes the lowest free
 // number from FirstBridgedEndpoint; matter.js keeps its in-memory counter
-// after the number it last assigned (:178) and walks on from there.
+// after the number it last assigned (ServerEndpointStores.ts:178) and walks on from there.
 func AllocateNumber(counter, highest datatype.EndpointNumber, firstFree func(lo, hi datatype.EndpointNumber) (datatype.EndpointNumber, error)) (datatype.EndpointNumber, error) {
 	next := max(counter, FirstBridgedEndpoint)
 	if highest < LastBridgedEndpoint+1 {

@@ -161,7 +161,7 @@ func TestTimeSyncStartEventFirstOnFirstUse(t *testing.T) {
 
 // TestTimeSyncStartKeepsAStoredValueThatDoesNotLoad (decision A42): the
 // start reports a stored DST value that does not load as an empty list but
-// leaves it stored — chip deletes it (ClearDSTOffset :827); here the next
+// leaves it stored — chip deletes it (ClearDSTOffset TimeSynchronizationCluster.cpp:829); here the next
 // start reads it as empty again and reports it again, which is what chip's
 // next start does with the key gone, and SetDSTOffset replaces it.
 func TestTimeSyncStartKeepsAStoredValueThatDoesNotLoad(t *testing.T) {

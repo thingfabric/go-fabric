@@ -15,7 +15,7 @@ import (
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 )
 
-// change is the summary of a LockUserChange (:1705-1712).
+// change is the summary of a LockUserChange (DoorLockServerTest.ts:1796-1803).
 type change struct {
 	lockDataType      lockdef.LockDataTypeEnum
 	dataOperationType lockdef.DataOperationTypeEnum

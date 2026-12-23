@@ -161,14 +161,21 @@ cluster/core/group_key_management.go	matter.js	packages/node/src/behaviors/group
 cluster/core/groupcast.go	matter.js	packages/node/src/behaviors/groupcast/GroupcastServer.ts	226-241, 243-343, 345-373, 378-419, 421-440, 442-453, 455-476, 508-571, 809-824, 847-853	portion	the statements of the lines
 cluster/core/groups.go	matter.js	packages/node/src/behaviors/groups/GroupsServer.ts	94-126, 128-149, 151-176, 178-202, 204-217, 219-231	portion	the statements of the lines
 cluster/core/icd_management.go	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	418-441	portion	the statements of the lines
+cluster/core/icd_management_test.go	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	57-61, 756-763	portion	the outcome for a VerificationKey of another length
 cluster/core/identify.go	matter.js	packages/node/src/behaviors/identify/IdentifyServer.ts	118-123, 134-138, 149-180, 187-191	portion	the statements of the lines
 cluster/core/network_commissioning_core.go	connectedhomeip	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp	143-153, 603-632, 848-906, 997-1019	portion	the statements of the lines
 cluster/core/network_commissioning_thread.go	connectedhomeip	src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp	112-154, 156-176, 178-191, 193-203, 205-250, 284-299, 301-315	portion	the statements of the lines
 cluster/core/network_commissioning_wifi.go	connectedhomeip	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp	82-89, 318-346, 380-446, 411-431, 949-964	portion	the statements of the lines
 cluster/core/network_commissioning_wifi.go	connectedhomeip	src/platform/Linux/NetworkCommissioningWiFiDriver.cpp	223-230	mirrors behaviour	the order and the outcomes of the steps
+cluster/core/operational_credentials.go	connectedhomeip	src/controller/CHIPDeviceController.cpp	4219-4224	portion	the outcome for a node id that is not operational
+cluster/core/operational_credentials.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	241-253, 330-336	portion	the statements of the lines
 cluster/core/operational_credentials_keystore.go	connectedhomeip	src/crypto/PersistentStorageOperationalKeystore.cpp	170-198, 200-238, 239-253, 254-269, 277-296, 297-304, 305-328	portion	the pending-key state machine: the methods in the source's order (HasPending, Has, New, Activate, Commit, Remove, RevertPending, Sign; Go :118-262), the three state members (pending key, its fabric, active flag; Go :39-56) and each method's guards in the source's order
+cluster/core/ota_provider_test.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	1928-1931	portion	the outcome for a token of an ended attempt
+cluster/core/ota_provider_test.go	matter.js	packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts	353-358	portion	the rounding and the bound of the delay
+cluster/core/ota_standalone.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	1733-1741, 1763-1800, 2022-2035	portion	the statements of the lines
 cluster/core/time_synchronization_client.go	connectedhomeip	src/app/clusters/time-synchronization-server/DefaultTimeSyncDelegate.cpp	42-58	mirrors behaviour	the order and the outcomes of the steps
 cluster/core/time_synchronization_client.go	connectedhomeip	src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp	401-428, 436-493, 527-541, 543-556	portion	the statements of the lines
+cluster/core/user_label.go	matter.js	packages/node/src/behaviors/user-label/UserLabelServer.ts	22-31	portion	the outcome for a list that is too long
 cluster/core/utf8.go	matter.js	packages/general/src/util/Bytes.ts	156-159	portion	the statements of the lines
 cluster/core/vid_verification.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	505-524	mirrors behaviour	the order and the outcomes of the steps
 cluster/core/vid_verification.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	478-503	portion	not read since the file was rewritten, in doubt a portion
@@ -238,9 +245,13 @@ cluster/spec/model.go	matter.js	packages/model/src/models/FieldModel.ts	23-35	po
 cluster/spec/model.go	matter.js	packages/protocol/src/action/server/AccessControl.ts	529-532	mirrors behaviour	the order and the outcomes of the steps
 cluster/spec/model.go	matter.js	packages/protocol/src/action/server/AccessControl.ts	521-523	portion	the statements of the lines
 cluster/spec/spectest/spectest.go	matter.js	packages/node/src/behavior/cluster/ValidatedElements.ts	227-345, 373-429	mirrors behaviour	the order and the outcomes of the steps
+cluster/specserver/field_conformance.go	matter.js	packages/node/src/behavior/state/validation/conformance-compiler.ts	86-219, 762-862	portion	the statements of the lines
 cluster/specserver/markchanged.go	matter.js	packages/node/src/behavior/internal/ServerBehaviorBacking.ts	179-204, 207-209	portion	the statements of the lines
 cluster/specserver/quiet.go	matter.js	packages/node/src/behavior/internal/ServerBehaviorBacking.ts	178-210, 227-267	portion	the statements of the lines
 cluster/specserver/server.go	matter.js	packages/node/src/behavior/cluster/ValidatedElements.ts	357-372	mirrors behaviour	the order and the outcomes of the steps
+cluster/specserver/server.go	matter.js	packages/node/src/behavior/state/validation/constraint.ts	157-168	portion	the outcome for a value the constraint does not list
+cluster/specserver/write.go	matter.js	packages/node/src/behavior/state/validation/ValueValidator.ts	162-185, 199-304	portion	the statements of the lines
+cluster/specserver/written.go	matter.js	packages/node/src/behavior/state/validation/constraint.ts	157-168	portion	the outcome for a value the constraint does not list
 cluster/thermo/schedules.go	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	314-356, 572-577, 2639-2661	portion	the statements of the lines
 cluster/thermo/temperaturecontrol.go	connectedhomeip	src/app/clusters/temperature-control-server/TemperatureControlCluster.cpp	41-56, 116-129, 131-140, 166-220	mirrors behaviour	the order and the outcomes of the steps
 cluster/thermo/temperaturecontrol.go	connectedhomeip	src/app/clusters/temperature-control-server/TemperatureControlCluster.cpp	185-191	portion	the statements of the lines
@@ -505,6 +516,8 @@ secure/channel/group.go	matter.js	packages/protocol/src/codec/MessagePrivacy.ts	
 secure/channel/group.go	matter.js	packages/protocol/src/session/GroupSession.ts	301-311, 320-324	portion	the statements of the lines
 secure/mattercert/decode.go	matter.js	packages/protocol/src/certificate/kinds/OperationalBase.ts	61-89	mirrors behaviour	the order and the outcomes of the steps
 secure/mattercert/decode.go	matter.js	packages/protocol/src/certificate/kinds/definitions/operational.ts	37-50, 129-151	protocol layout	laid down in Core §6.5.2; laid down in Core §6.5.11
+secure/mattercert/decode.go	connectedhomeip	src/controller/CHIPDeviceController.cpp	4219-4224	portion	the outcome for a node id that is not operational
+secure/mattercert/decode.go	matter.js	packages/protocol/src/certificate/kinds/OperationalBase.ts	19-28	portion	the statements of the lines
 secure/mattercert/der.go	matter.js	packages/general/src/codec/DerCodec.ts	288-318	portion	the statements of the lines
 secure/mattercert/der.go	matter.js	packages/general/src/crypto/EcdsaSignature.ts	23-37	mirrors behaviour	the order and the outcomes of the steps
 secure/mattercert/der.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	400-406, 431-493, 494-596, 667-837, 698-705, 742-776	portion	the statements of the lines
@@ -516,6 +529,7 @@ secure/mattercert/tbs_der.go	matter.js	packages/general/src/crypto/X520.ts	46-75
 secure/mattercert/verify.go	matter.js	packages/protocol/src/certificate/kinds/Icac.ts	119-152	portion	the statements of the lines
 secure/mattercert/verify.go	matter.js	packages/protocol/src/certificate/kinds/Noc.ts	137-172	portion	the statements of the lines
 secure/mattercert/verify.go	connectedhomeip	src/credentials/CHIPCert.cpp	1118-1146	portion	the statements of the lines
+secure/mattercert/verify_validity_by_design_test.go	matter.js	packages/protocol/src/certificate/kinds/OperationalBase.ts	99-106	portion	the outcome for the two dates
 secure/mattercert/vvsc.go	matter.js	packages/protocol/src/certificate/kinds/Vvsc.ts	53-79	portion	the statements of the lines
 secure/operational/manager.go	matter.js	packages/protocol/src/fabric/Fabric.ts	422-429	portion	the statements of the lines
 secure/operational/manager.go	matter.js	packages/protocol/src/session/NodeSession.ts	241-251	portion	the statements of the lines

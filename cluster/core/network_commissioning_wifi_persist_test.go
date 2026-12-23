@@ -7,10 +7,10 @@ package core
 // the harness pin (043d5633): the Linux driver stores SSID and credentials
 // at CommitConfiguration and loads them at Init
 // (src/platform/Linux/NetworkCommissioningWiFiDriver.cpp:135-168,
-// :77-128); the cluster starts with the last status, network id and
+// NetworkCommissioningWiFiDriver.cpp:77-128); the cluster starts with the last status, network id and
 // connect error null (NetworkCommissioningCluster.cpp:200-214) and records
-// the link's return as OnNetworkingStatusChange does (:283-307). The
-// failsafe revert restores the committed list (:997-1019).
+// the link's return as OnNetworkingStatusChange does (NetworkCommissioningCluster.cpp:283-307). The
+// failsafe revert restores the committed list (NetworkCommissioningCluster.cpp:997-1019).
 
 import (
 	"context"
@@ -74,7 +74,7 @@ func TestWiFiNetworkCommissioningPersistsAndReconnects(t *testing.T) {
 	first.OnCommissioningComplete(ctx, 0)
 
 	// The restart: the network is back, not connected, the last values
-	// null (Init :200-214); Start rejoins it with the stored credentials.
+	// null (Init NetworkCommissioningCluster.cpp:200-214); Start rejoins it with the stored credentials.
 	d := &simDriver{}
 	w := wifiOn(t, st, d)
 	if n := wifiNetworks(t, w); len(n) != 1 || string(n[0].NetworkId) != "lab" || n[0].Connected {

@@ -11,13 +11,12 @@ import (
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
-// A freshly-opened Entry counts its peer active from creation: matter.js
-// sets the active timestamp of every secure session when it is created
-// (NodeSession.ts:130 at effbe2151, "We always set the active timestamp for
-// Secure sessions") and chip initialises mLastPeerActivityTime to now
-// (SecureSession.h:349 at 043d5633). Without advertised hints the base is
-// the spec SESSION_ACTIVE_INTERVAL default (300ms) within the active
-// threshold, the idle default (500ms) after it.
+// The peer of a new Entry counts as active, though nothing came from it yet:
+// in matter.js every secure session has an active timestamp from the start
+// (NodeSession.ts:130 at effbe2151), and chip's mLastPeerActivityTime starts
+// at now (SecureSession.h:349 at 043d5633). So without advertised hints the
+// base is the spec SESSION_ACTIVE_INTERVAL default (300ms), and the idle
+// default (500ms) once the active threshold is over.
 func TestEntry_RetransmitBaseInterval_FreshCountsThePeerActive(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()

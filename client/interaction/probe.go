@@ -22,10 +22,9 @@ type ProbeOptions struct {
 	// medium profile (`options?.network ?? this.#network`,
 	// ClientInteraction.ts:388; [ExchangeOptions].Network).
 	Network string
-	// AddressOverride sends the probe to this address instead of the
-	// session's, without changing the session's address or any other
-	// exchange on it (ClientRequest.ts:34-40); the zero route is the
-	// session's.
+	// AddressOverride is where the probe goes, the session's address when it
+	// is the zero route. The session keeps its address, and so do its other
+	// exchanges (ClientRequest.ts:34-40).
 	AddressOverride route.Route
 	// SuppressPeerLoss waives the peer-loss report of a failed probe, so
 	// the session stays alive.

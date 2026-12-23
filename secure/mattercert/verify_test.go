@@ -1285,7 +1285,7 @@ func TestVerify_ICAC_BadSignature(t *testing.T) {
 
 	// Tamper with the ICAC bytes.
 	tamperedICAC := append([]byte(nil), chain.icacRaw...)
-	// Flip a byte near the end (in the signature area).
+	// Five bytes from the end is within the signature.
 	if len(tamperedICAC) > 10 {
 		tamperedICAC[len(tamperedICAC)-5] ^= 0x01
 	}

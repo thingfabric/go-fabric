@@ -20,7 +20,8 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// vendorNameRead is the test's vendorName read (:20-23): BasicInformation
+// vendorNameRead is the test's vendorName read
+// (ClientRequireExistingSessionTest.ts:21-24): BasicInformation
 // VendorName on the root endpoint, over an existing session only.
 func vendorNameRead() interaction.ReadRequest {
 	return interaction.ReadRequest{
@@ -49,7 +50,7 @@ func TestClientRequireExistingSession(t *testing.T) {
 
 	t.Run("fails without a session instead of establishing one", func(t *testing.T) {
 		lv := newLive(t)
-		// :48-50: every session of the controller closed.
+		// ClientRequireExistingSessionTest.ts:50-52: every session of the controller closed.
 		for _, s := range lv.peer.Sessions() {
 			s.Close()
 		}

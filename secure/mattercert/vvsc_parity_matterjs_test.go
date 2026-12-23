@@ -21,7 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
-// vvscCert is matter.js's vvscCert (:160-178): issuer rcac-id 1, subject
+// vvscCert is matter.js's vvscCert (OperationalCertificateVerifyTest.ts:160-178): issuer rcac-id 1, subject
 // vvs-id 3, not a CA, digitalSignature, 160-bit key identifiers. Its
 // signature is not checked: matter.js verifies no VVSC chain (Vvsc.ts:43).
 func vvscCert(mutate func(c *mattercert.Certificate)) *mattercert.Certificate {
@@ -47,7 +47,7 @@ func vvscCert(mutate func(c *mattercert.Certificate)) *mattercert.Certificate {
 	return c
 }
 
-// verifyVVSC encodes c and decodes it as a VVSC (:378-380).
+// verifyVVSC encodes c and decodes it as a VVSC (OperationalCertificateVerifyTest.ts:378-380).
 func verifyVVSC(t *testing.T, c *mattercert.Certificate) error {
 	t.Helper()
 	raw, err := mattercert.Encode(c)

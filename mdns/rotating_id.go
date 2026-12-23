@@ -35,7 +35,7 @@ const rotatingIDSuffixLength = 16
 // (generateRotatingDeviceIdAsBinary): the identifier is the 2-byte
 // lifetime counter followed by the last 16 bytes of SHA-256(unique id ‖
 // counter, little-endian); the TXT value RI is those 18 bytes as 36
-// uppercase hex characters (:113-127). It is the `RI` TXT key of the
+// uppercase hex characters (AdditionalDataPayloadGenerator.cpp:113-127). It is the `RI` TXT key of the
 // `_matterc._udp` commissionable record.
 //
 // uniqueID must be at least [RotatingIDUniqueIDLength] bytes; the

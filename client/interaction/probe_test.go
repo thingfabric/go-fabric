@@ -43,13 +43,13 @@ func TestProbe(t *testing.T) {
 			req := s.next(t)
 			rr, err := im.UnmarshalReadRequestTLV(tlv.NewDecoder(req.payload))
 			if err != nil || req.proto.Opcode != im.OpcodeReadRequest || len(rr.AttributeRequests) != 0 || len(rr.EventRequests) != 0 || rr.FabricFiltered {
-				t.Fatalf("probe request opcode 0x%02X %+v (%v), want an empty ReadRequest without fabric filter (:383)", req.proto.Opcode, rr, err)
+				t.Fatalf("probe request opcode 0x%02X %+v (%v), want an empty ReadRequest without fabric filter (ClientInteraction.ts:401)", req.proto.Opcode, rr, err)
 			}
 			if d := s.conn.destinations(); len(d) != 1 || !d[0].IP.Equal(alternate.IP) {
-				t.Fatalf("probe sent to %v, want the override %v (:372)", d, alternate)
+				t.Fatalf("probe sent to %v, want the override %v (ClientInteraction.ts:390)", d, alternate)
 			}
 			// A chunk with more to come is acknowledged with a Success and
-			// the next one read (:388, InteractionMessenger.readDataReports).
+			// the next one read (ClientInteraction.ts:406 at effbe2151).
 			s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeReportData, reportChunk(t, true, false))
 			st := s.next(t)
 			if st.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, st.payload) != contract.StatusSuccess {

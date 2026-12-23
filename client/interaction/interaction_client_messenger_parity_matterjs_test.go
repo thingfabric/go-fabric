@@ -158,7 +158,8 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 		if res.sub.ID() != 1 || res.sub.MaxInterval() != 10*time.Second {
 			t.Fatalf("subscription %d, %v", res.sub.ID(), res.sub.MaxInterval())
 		}
-		// allDataVersionFiltersSent (:233-234): every filter was sent, so the
+		// allDataVersionFiltersSent (InteractionClientMessengerTest.ts:239-240 at
+		// effbe2151): every filter was sent, so the
 		// wildcard subscription primes compactly — an unacknowledged final
 		// report status closes it (ClientInteraction.ts:82-99).
 		interaction.ReportInterrupted(res.sub, "final-unacknowledged")
@@ -172,8 +173,8 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 		t.Parallel()
 		// The shortening itself is im's
 		// TestMessengerParity_SubscribeRequestWithManyDataVersionFilters;
-		// this case holds allDataVersionFiltersSent false (:282-283 at
-		// effbe2151) through the compact-priming estimate.
+		// this case holds allDataVersionFiltersSent false
+		// (InteractionClientMessengerTest.ts:288-289 at effbe2151) through the compact-priming estimate.
 		s := newScripted(t)
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg})
@@ -275,8 +276,9 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 
 	t.Run("refuses a timed write whose statuses would not fit one WriteResponse", func(t *testing.T) {
 		t.Parallel()
-		// smallValuesFitting (:613-622): as many boolean writes as fit one
-		// request; their worst statuses do not fit one WriteResponse.
+		// smallValuesFitting (InteractionClientMessengerTest.ts:647-655 at
+		// effbe2151): booleans until the WriteRequest is full; their worst
+		// statuses do not fit one WriteResponse.
 		small := func(n int) []im.AttributeWrite {
 			out := make([]im.AttributeWrite, 0, n)
 			for i := range n {
@@ -344,7 +346,8 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 
 	t.Run("sends a timed versioned list write that fits one message unchanged", func(t *testing.T) {
 		t.Parallel()
-		// versionedList(2) (:733-741): a REPLACE with the empty list and two
+		// versionedList(2) (InteractionClientMessengerTest.ts:766-774 at
+		// effbe2151): a REPLACE with the empty list and two
 		// ADDs, every IB at DataVersion 7; Go builds it from the list value.
 		s := newScripted(t)
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})

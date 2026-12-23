@@ -238,7 +238,7 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 	// (`vendorId === 0 || vendorId > 0xfff4` → ImplementationError); 0xFFF5-0xFFFF
 	// are reserved test/anchor IDs that are not valid product identities.
 	if cfg.VendorID == 0 || cfg.VendorID > 0xFFF4 {
-		return nil, fmt.Errorf("core: BasicInformationConfig.VendorID 0x%04X is not a valid device identity; it must be in 0x0001-0xFFF4", cfg.VendorID)
+		return nil, fmt.Errorf("core: BasicInformationConfig.VendorID 0x%04X names no vendor a device can have, 0x0001 to 0xFFF4", cfg.VendorID)
 	}
 	if cfg.ProductID == 0 {
 		return nil, errors.New("core: BasicInformationConfig.ProductID must be non-zero")
@@ -1155,8 +1155,8 @@ func (b *BasicInformation) EmitLeave(ctx context.Context, fabricIndex datatype.F
 // (id 0x0003, priority Info) when the Reachable attribute transitions.
 // The event conformance is "Reachable", meaning it is defined whenever the
 // Reachable attribute is present. For the Root endpoint and BDBI clusters
-// Reachable is always exposed, so this method should be called whenever
-// the reachability state of the bridge or a bridged device changes.
+// Reachable is always exposed, so the host calls this at each change of the
+// reachability of the bridge or of a bridged device.
 // No-op when the emitter has not been wired yet.
 // ctx is the host's, entered as [BasicInformation.EmitStartUp] enters it.
 func (b *BasicInformation) EmitReachableChanged(ctx context.Context, reachable bool) {

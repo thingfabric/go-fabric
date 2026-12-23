@@ -17,14 +17,13 @@ import (
 // (notes/parity/by_design.md): a NOC or an ICAC outside its validity
 // period verifies, on either bound; the verifier carries no clock at all.
 //
-// matter.js's verification of an operational certificate ends with "notBefore
-// date should be already reached, notAfter is not checked right now": a
-// notBefore in the future is a warning whose throw is commented out, and
-// notAfter is compared with nothing
+// matter.js checks an operational certificate's dates and does nothing about
+// them: a notBefore in the future is a warning, whose throw is commented out,
+// and notAfter is compared with nothing
 // (packages/protocol/src/certificate/kinds/OperationalBase.ts:99-106 at
 // effbe2151). TestVerify_Expired, …_ICAC_Expired and
-// TestCheckValidity_NotYetValid hold three of the four cases one by one;
-// this test holds all four against one reference instant.
+// TestCheckValidity_NotYetValid hold three of the four cases one by one; this
+// test holds all four against one reference instant.
 func TestCertValidityNotEnforced(t *testing.T) {
 	t.Parallel()
 	// The reference instant: 2026-11-13T00:00:00Z, as Matter-epoch seconds

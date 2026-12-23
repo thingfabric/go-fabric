@@ -44,7 +44,7 @@ const (
 // CriticalLevel imply LevelIndication
 // (src/app/clusters/concentration-measurement-server/ConcentrationMeasurementCluster.cpp:77-89
 // at 043d5633). A window beyond the attribute's maximum is held to it,
-// where the setter refuses one with CONSTRAINT_ERROR (:198): the
+// where the setter refuses one with CONSTRAINT_ERROR (ConcentrationMeasurementCluster.cpp:198): the
 // projection has no caller to refuse.
 func concentrationSelectionOf(src contract.FloatMeasurementSource) contract.ConcentrationSelection {
 	var sel contract.ConcentrationSelection

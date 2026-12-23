@@ -191,7 +191,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 	t.Run("refuses a report that names no attribute", func(t *testing.T) {
 		c := newComputedServer(t)
 		before := c.srv.MatterDataVersion()
-		if err := c.srv.MarkChanged(context.Background()); !errors.Is(err, specserver.ErrNotReportable) || !refusedWith(err, "without naming an attribute") {
+		if err := c.srv.MarkChanged(context.Background()); !errors.Is(err, specserver.ErrNotReportable) || !refusedWith(err, "no attribute named") {
 			t.Fatalf("MarkChanged() = %v, want ErrNotReportable without naming an attribute", err)
 		}
 		if c.srv.MatterDataVersion() != before {
@@ -202,7 +202,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 	t.Run("refuses an attribute the behavior does not support", func(t *testing.T) {
 		c := newComputedServer(t)
 		// OnTime is optional (LT) and not served without the Lighting feature.
-		if err := c.srv.MarkChanged(context.Background(), onoffdef.AttrOnTime); !errors.Is(err, specserver.ErrNotServed) || !refusedWith(err, "not an attribute") {
+		if err := c.srv.MarkChanged(context.Background(), onoffdef.AttrOnTime); !errors.Is(err, specserver.ErrNotServed) || !refusedWith(err, "does not serve attribute") {
 			t.Fatalf("MarkChanged(OnTime) = %v, want ErrNotServed, not an attribute", err)
 		}
 	})
@@ -211,7 +211,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 		c := newComputedServer(t)
 		// The Source's own state has no attribute id; an id OnOff does not
 		// define is the nearest the Go surface can name.
-		if err := c.srv.MarkChanged(context.Background(), 0x00F0); !errors.Is(err, specserver.ErrNotServed) || !refusedWith(err, "not an attribute") {
+		if err := c.srv.MarkChanged(context.Background(), 0x00F0); !errors.Is(err, specserver.ErrNotServed) || !refusedWith(err, "does not serve attribute") {
 			t.Fatalf("MarkChanged(0x00F0) = %v, want ErrNotServed, not an attribute", err)
 		}
 		if got := c.seen(); len(got) != 0 {
@@ -228,7 +228,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 
 	t.Run("refuses an attribute the specification omits change reporting for", func(t *testing.T) {
 		srv := serverOf(t, gendiagdef.Definition)
-		if err := srv.MarkChanged(context.Background(), gendiagdef.AttrUpTime); !errors.Is(err, specserver.ErrNotReportable) || !refusedWith(err, "omits change reporting") {
+		if err := srv.MarkChanged(context.Background(), gendiagdef.AttrUpTime); !errors.Is(err, specserver.ErrNotReportable) || !refusedWith(err, "never reports a change") {
 			t.Fatalf("MarkChanged(UpTime) = %v, want ErrNotReportable, omits change reporting", err)
 		}
 	})

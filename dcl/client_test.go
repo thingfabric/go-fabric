@@ -39,11 +39,11 @@ func TestClientRoots(t *testing.T) {
 	if blk, _ := pem.Decode([]byte(certs[0].PEMCert)); blk == nil || !bytes.Equal(blk.Bytes, pki.paa.der) {
 		t.Fatalf("PEM %q", certs[0].PEMCert)
 	}
-	// Another subject's answer is not the root asked for (:157-167).
+	// Another subject's answer is not the root asked for (DclClient.ts:157-167).
 	if _, err := c.RootCertificateBySubject(ctx, SubjectReference{Subject: refs[0].Subject, SubjectKeyID: "00:11"}); err == nil {
 		t.Fatal("an unknown root was found")
 	}
-	// By key identifier, colons or not, either case (:141-143).
+	// By key identifier, colons or not, either case (DclClient.ts:141-143).
 	for _, id := range []string{pki.pai.skidHex(), strings.ToLower(colonHex(pki.pai.skid()))} {
 		got, err := c.CertificatesBySubjectKeyID(ctx, id)
 		if err != nil || len(got) != 1 || got[0].SubjectKeyID != colonHex(pki.pai.skid()) {
@@ -190,7 +190,7 @@ func TestClientRevocationPointsPaginated(t *testing.T) {
 
 // TestClientFailures: a request slower than the timeout, an error body
 // that is not JSON and a body that does not decode are ResponseErrors of
-// code 500 carrying the cause (:109-119); an unreachable ledger too.
+// code 500 carrying the cause (DclClient.ts:109-119); an unreachable ledger too.
 func TestClientFailures(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)

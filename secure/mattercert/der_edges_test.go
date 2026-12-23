@@ -188,7 +188,7 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 		{"two root elements", derSeq(t, p.tbs(t), p.alg), "expected 3 root elements", ErrMalformed},
 		{"five TBS fields", derSeq(t, derSeq(t, p.fields[:5]...), p.alg, p.sig), "invalid TBSCertificate structure", ErrMalformed},
 		{"TBS content unreadable", derSeq(t, garbageSeq, p.alg, p.sig), "invalid TBSCertificate structure", ErrMalformed},
-		{"algorithm differs inside and outside", derSeq(t, p.tbs(t), sha384, p.sig), "signature algorithm differs", ErrMalformed},
+		{"algorithm differs inside and outside", derSeq(t, p.tbs(t), sha384, p.sig), "two signature algorithms", ErrMalformed},
 		{"unsupported algorithm", p.certWithAlg(t, sha384), "signature algorithm", ErrUnsupportedAlgorithm},
 		{"algorithm without an OID", p.certWithAlg(t, derSeq(t, derMust(t, 1))), "invalid signature algorithm structure", ErrMalformed},
 		{"algorithm OID unreadable", p.certWithAlg(t, derSeq(t, badOID)), "invalid signature algorithm structure", ErrMalformed},
@@ -202,7 +202,7 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 		{"public key algorithm OID unreadable", p.with(5, keyAlg(badOID, derMust(t, oidPrime256v1))).cert(t), "public key algorithm: ", ErrMalformed},
 		{"public key curve OID unreadable", p.with(5, keyAlg(derMust(t, oidEcPublicKey), badOID)).cert(t), "public key curve: ", ErrMalformed},
 		{"public key on another curve", p.with(5, keyAlg(derMust(t, oidEcPublicKey), derMust(t, asn1.ObjectIdentifier{1, 3, 132, 0, 34}))).cert(t), "public key", ErrUnsupportedAlgorithm},
-		{"public key with unused bits", p.with(5, derSeq(t, spki[0], derMust(t, asn1.BitString{Bytes: []byte{1, 2, 3}, BitLength: 23}))).cert(t), "without unused bits", ErrMalformed},
+		{"public key with unused bits", p.with(5, derSeq(t, spki[0], derMust(t, asn1.BitString{Bytes: []byte{1, 2, 3}, BitLength: 23}))).cert(t), "has unused bits", ErrMalformed},
 		{"extensions field absent", p.with(6, derSeq(t)).cert(t), "missing required extensions", ErrMalformed},
 		{"extensions of two sequences", p.with(6, derCtx3(t, derSeq(t), derSeq(t))).cert(t), "invalid extensions structure", ErrMalformed},
 		{"extensions list unreadable", p.with(6, derCtx3(t, garbageSeq)).cert(t), "invalid extensions structure", ErrMalformed},
@@ -222,9 +222,9 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 		// r or s wider than 32 bytes: a certificate arrives before it is
 		// trusted, so this is an error and never a panic (review II,
 		// R2-P1-sec-01).
-		{"signature r wider than 32 bytes", derSeq(t, p.tbs(t), p.alg, derSigValue(t, wide, one)), "too many bytes", ErrMalformed},
-		{"signature s wider than 32 bytes", derSeq(t, p.tbs(t), p.alg, derSigValue(t, one, wide)), "too many bytes", ErrMalformed},
-		{"signature r of 300 bits", derSeq(t, p.tbs(t), p.alg, derSigValue(t, new(big.Int).Lsh(big.NewInt(1), 300), one)), "too many bytes", ErrMalformed},
+		{"signature r wider than 32 bytes", derSeq(t, p.tbs(t), p.alg, derSigValue(t, wide, one)), "longer than 32 bytes", ErrMalformed},
+		{"signature s wider than 32 bytes", derSeq(t, p.tbs(t), p.alg, derSigValue(t, one, wide)), "longer than 32 bytes", ErrMalformed},
+		{"signature r of 300 bits", derSeq(t, p.tbs(t), p.alg, derSigValue(t, new(big.Int).Lsh(big.NewInt(1), 300), one)), "longer than 32 bytes", ErrMalformed},
 		// Values the TLV form cannot carry: pathLen is a TlvUInt8, the
 		// validity times TlvUInt32 (operational.ts:42, :138-139 at
 		// effbe2151; review II, R2-P1-sec-04).
@@ -517,7 +517,7 @@ func TestEncodeDERRefusals(t *testing.T) {
 	huge := *base
 	huge.TBSDER = nil
 	huge.Subject = DistinguishedName{{Tag: DNRCACID, ID: base.Subject.RCACID()}, {Tag: 3, Text: strings.Repeat("x", 600)}}
-	if _, err := EncodeDER(&huge); err == nil || !strings.Contains(err.Error(), "600 byte limit") {
+	if _, err := EncodeDER(&huge); err == nil || !strings.Contains(err.Error(), "more than 600") {
 		t.Fatalf("EncodeDER(over 600 bytes) = %v", err)
 	}
 }

@@ -161,7 +161,7 @@ var floors = []packageFloor{
 	{
 		pkg: "thingfabric.dev/go-fabric/client/interaction",
 		min: 93,
-		why: "measured 93.9-94.0 across three local runs and CI on 2026-11-20 (pin lift b25ed960 wave P2b, after P2b-E's subscription closes, whose new lines are covered); the tenth that moves is timing-dependent branches of the invoke batcher (invoke_batcher.go:178, :184, :448) and the abandon path's status send (subscribe.go:320), so the floor sits one point under the measurement, as client/exchange's",
+		why: "measured 93.9-94.0 across three local runs and CI on 2026-11-20 (pin lift b25ed960 wave P2b, after P2b-E's subscription closes, whose new lines are covered); the tenth that moves is timing-dependent branches of the invoke batcher (invoke_batcher.go:178, invoke_batcher.go:184, invoke_batcher.go:448) and the abandon path's status send (subscribe.go:320), so the floor sits one point under the measurement, as client/exchange's",
 	},
 	{pkg: "thingfabric.dev/go-fabric/client/handshake", min: 89},
 	{

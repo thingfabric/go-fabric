@@ -255,7 +255,7 @@ DELETE FROM matter_resumption WHERE fabric_index = ? AND peer_node_id = ?`,
 // resumption state for a fabric that was just removed via RemoveFabric;
 // mirrors the fabric delegate of chip's server, which deletes the
 // fabric's resumption state on that event (src/app/server/Server.h:650-653,
-// :707-718 at 043d5633). Independent of the matter_fabrics FK so callers don't have
+// Server.h:707-718 at 043d5633). Independent of the matter_fabrics FK so callers don't have
 // to rely on SQLite's CASCADE behaviour for defense-in-depth.
 func (s *Store) RemoveResumptionsByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if _, err := s.db.ExecContext(ctx, `

@@ -135,15 +135,15 @@ func TestHelpFlagDiscovery(t *testing.T) {
 //   - the Linux logging backend writes, per line, a colour escape, then
 //     "[<secs>.<millis>] ", then "[<pid>:<tid>] ", then "[<module>] ", then
 //     the message, then the reset escape
-//     (src/platform/logging/impl/Stdio.cpp:53, :63, :72, :76, :78).
+//     (src/platform/logging/impl/Stdio.cpp:53, Stdio.cpp:63, Stdio.cpp:72, Stdio.cpp:76, Stdio.cpp:78).
 //   - the chipTool module renders as TOO, hence "[TOO] "
 //     (src/lib/support/logging/Constants.h:41, `X(chipTool, "TOO")`).
 //   - inside the message, ComputePrefix writes two spaces per indent level,
 //     the label, ":" and one space
 //     (examples/chip-tool/commands/clusters/DataModelLogger.h:268-282).
 //   - a list prints "<n> entries" then one "[i]: <value>" line per element
-//     at indent+1 (:122-131); a cluster-id list appends " (<name>)" to each
-//     element (:167-176); booleans print TRUE/FALSE (:43).
+//     at indent+1 (DataModelLogger.h:122-131); a cluster-id list appends " (<name>)" to each
+//     element (DataModelLogger.h:167-176); booleans print TRUE/FALSE (DataModelLogger.h:43).
 //
 // The colour escapes matter: that backend emits them unconditionally, with
 // no TERM or NO_COLOR check anywhere in the file, so stripANSI is the

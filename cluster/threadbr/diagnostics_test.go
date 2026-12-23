@@ -22,7 +22,7 @@ import (
 )
 
 // What each ThreadNetworkDiagnostics attribute reads follows connectedhomeip's
-// DirectThreadNetworkDiagnosticsProvider.cpp at 043d5633 (DTNDP); the
+// DirectThreadNetworkDiagnosticsProvider.cpp at 043d5633; the
 // border router's records are the shapes of matter.js thread-br-client's
 // OTBR fixtures (test/fixtures/otbr-rest/diagnostics.json.ts at effbe2151):
 // a router 0x4800 whose Route64 lists routers 5, 18 (itself), 29, 55 and
@@ -71,7 +71,7 @@ func read(t *testing.T, s *threadbr.DiagnosticsServer, id uint32) any {
 	return v
 }
 
-// DTNDP :98-176, :295-323, :606-689: a commissioned border router.
+// DirectThreadNetworkDiagnosticsProvider.cpp:98-176, DirectThreadNetworkDiagnosticsProvider.cpp:295-323, DirectThreadNetworkDiagnosticsProvider.cpp:606-689: a commissioned border router.
 func TestDiagnosticsReadsTheBorderRouter(t *testing.T) {
 	t.Parallel()
 	br := newFake()
@@ -117,7 +117,7 @@ func TestDiagnosticsReadsTheBorderRouter(t *testing.T) {
 	}
 }
 
-// DTNDP :184-293: the tables from the border router's own record.
+// DirectThreadNetworkDiagnosticsProvider.cpp:184-293: the tables from the border router's own record.
 func TestDiagnosticsTables(t *testing.T) {
 	t.Parallel()
 	br := newFake()
@@ -149,7 +149,7 @@ func TestDiagnosticsTables(t *testing.T) {
 	}
 }
 
-// DTNDP :104-145: the role as chip maps otDeviceRole.
+// DirectThreadNetworkDiagnosticsProvider.cpp:104-145: the role as chip maps otDeviceRole.
 func TestDiagnosticsRoutingRole(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -177,7 +177,7 @@ func TestDiagnosticsRoutingRole(t *testing.T) {
 	}
 }
 
-// DTNDP :65-92: without a configured dataset the nullable attributes are
+// DirectThreadNetworkDiagnosticsProvider.cpp:65-92: without a configured dataset the nullable attributes are
 // null; a border router that does not answer reads so too, and Refresh
 // returns its error.
 func TestDiagnosticsUnconfigured(t *testing.T) {
@@ -217,9 +217,9 @@ func TestDiagnosticsUnconfigured(t *testing.T) {
 }
 
 // ADR 0027 owner decision 2: MleCounts and MacCounts, from the record's
-// MLE and MAC counters (DTNDP :325-371, :379-389, :481-491); PacketCounts,
-// and ErrorCounts with chip's constant OverrunCount (:178-182) and
-// ResetCounts (:735-738), since phase 34.
+// MLE and MAC counters (DirectThreadNetworkDiagnosticsProvider.cpp:325-371, DirectThreadNetworkDiagnosticsProvider.cpp:379-389, DirectThreadNetworkDiagnosticsProvider.cpp:481-491); PacketCounts,
+// and ErrorCounts with chip's constant OverrunCount (DirectThreadNetworkDiagnosticsProvider.cpp:178-182) and
+// ResetCounts (DirectThreadNetworkDiagnosticsProvider.cpp:735-738), since phase 34.
 func TestDiagnosticsCounters(t *testing.T) {
 	t.Parallel()
 	br := newFake()
@@ -242,7 +242,7 @@ func TestDiagnosticsCounters(t *testing.T) {
 	if slices.Contains(s.MatterDescribe().Attributes, tnd.AttrTxTotalCount) {
 		t.Error("TxTotalCount, which the record does not carry, is served")
 	}
-	// A record without counters reads 0, as chip's fallback (:733-736).
+	// A record without counters reads 0, as chip's fallback (DirectThreadNetworkDiagnosticsProvider.cpp:733-736).
 	br.set(func(f *fakeBorderRouter) { f.diag.Self = nil })
 	mustT(t, s.Refresh(context.Background()))
 	if got := read(t, s, uint32(tnd.AttrRxUnicastCount)); got != uint32(0) {

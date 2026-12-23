@@ -345,7 +345,7 @@ const (
 	panelTick         = time.Second
 	panelPositionStep = uint16(2000)
 	// panelStepValue is the panel's StepValue, 10 %
-	// (ClosureManager.cpp:41, :121).
+	// (ClosureManager.cpp:41, ClosureManager.cpp:121).
 	panelStepValue = uint16(1000)
 	// percent100thsMax is 100.00 %.
 	percent100thsMax = uint16(10000)
@@ -356,9 +356,9 @@ const (
 // closure-app panels — PS, LT, UT, LM, SP, RO; Resolution 1 %, StepValue
 // 10 %, 0 to 360 degrees about a centred vertical axis with a
 // top-inside overflow, as its second panel at 043d5633
-// (examples/closure-app/linux/ClosureManager.cpp:110-126, :235-241), latching and unlatching remotely; it starts fully
+// (examples/closure-app/linux/ClosureManager.cpp:110-126, ClosureManager.cpp:235-241), latching and unlatching remotely; it starts fully
 // closed (100.00 %), latched, speed Auto, with a target of null position and latch
-// (ClosureManager.cpp SetClosurePanelInitialState :209-256). A command unlatches first when
+// (ClosureManager.cpp SetClosurePanelInitialState, ClosureManager.cpp:209-256). A command unlatches first when
 // it must, moves a tick at a time, latches last when asked, and then
 // takes the target's fields as current (HandlePanelUnlatchAction,
 // HandlePanelSetTargetAction, UpdateCurrentStateFromTargetState).

@@ -242,7 +242,7 @@ func (s *DoorLockServer) getUserLocked(req lockdef.GetUserRequest) (any, error) 
 // the creation, and the last modifier only when the last modification,
 // came through Matter IM
 // (src/app/clusters/door-lock-server/CodegenIntegration.cpp:570-578,
-// :975-982 at 043d5633).
+// CodegenIntegration.cpp:975-982 at 043d5633).
 func fabricThroughMatter(throughMatter bool, fabricIndex datatype.FabricIndex) spec.Nullable[datatype.FabricIndex] {
 	if !throughMatter {
 		return spec.NullOf[datatype.FabricIndex]()
