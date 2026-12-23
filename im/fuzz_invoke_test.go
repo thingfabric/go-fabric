@@ -12,7 +12,7 @@ import (
 )
 
 // FuzzUnmarshalInvokeRequest exercises the Invoke decoder against
-// random byte slices. The decoder MUST NOT panic on any input —
+// random byte slices. The decoder must not panic on any input —
 // truncated payloads, malformed containers, oversized integers, etc.
 // all need to surface as a returned error. Originated from the
 // Welle-7 nil-fieldsReader-panic bug (ADR 0013 §2).

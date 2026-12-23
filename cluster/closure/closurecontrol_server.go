@@ -379,7 +379,7 @@ func (s *ControlServer) invoke(ctx context.Context, cmdID datatype.CommandID, fi
 // ignored rather than refused; with Positioning, an absent Position falls
 // back to OverallTargetState.Position when the request carries no served
 // Latch or Speed and the closure is not latched, and with that null too the
-// closure does not change its position; a Position outside the advertised set is CONSTRAINT_ERROR.
+// closure stays where it is; a Position outside the advertised set is CONSTRAINT_ERROR.
 // matter.js has no ClosureControl logic
 // (notes/parity/by_design.md BD-chip-ClosureControl-RulesInServer):
 // connectedhomeip's HandleMoveTo is the authority for the state rules — a

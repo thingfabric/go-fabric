@@ -170,7 +170,7 @@ func TestClusterServersBothNilReturnsNil(t *testing.T) {
 func TestBridgedNodeRevisionFromSchema(t *testing.T) {
 	t.Parallel()
 	// matter.js HEAD `bridged-node.element.ts` defaults revision = 3
-	// at Matter 1.5.1. The codegen'd schema lookup MUST match.
+	// at Matter 1.5.1. The codegen'd schema lookup must match.
 	got := deviceTypeRevision(matterDeviceTypeBridgedNode)
 	if got == 1 {
 		// `deviceTypeRevision` falls back to 1 when the schema entry

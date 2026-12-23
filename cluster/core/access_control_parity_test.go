@@ -97,7 +97,7 @@ func TestParityMatterJS_AccessControl_ACLAttributePresent(t *testing.T) {
 }
 
 // TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix pins the
-// Bug M fix: ACL reads MUST be filtered by the FabricFilter from the
+// Bug M fix: ACL reads must be filtered by the FabricFilter from the
 // IM context, not the locally-stamped currentFabric. An unscoped read
 // returns entries for all fabrics, causing Apple's commissioner to
 // reject the subscription with "no Administer privilege for this

@@ -415,7 +415,7 @@ func TestHeaderMessageExtensionRoundTrip(t *testing.T) {
 
 // TestHeaderExtensionThenProtocolHeader is the regression for the decode
 // gap in issue #6: when the extension block is present, the protocol
-// header MUST be located after it, not at the extension's first byte.
+// header must be located after it, not at the extension's first byte.
 func TestHeaderExtensionThenProtocolHeader(t *testing.T) {
 	hdr := Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 1, HasExtension: true, MessageExtension: []byte{0x01, 0x02}}
 	proto := ProtocolHeader{Opcode: 0x42, ExchangeID: 0x1234, ProtocolID: 0x0001}

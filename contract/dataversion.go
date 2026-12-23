@@ -13,7 +13,7 @@ import (
 
 // DataVersionTracker is a per-cluster monotonic counter satisfying the
 // [ClusterDataVersion] contract. Every attribute write that changed a
-// value SHOULD call [DataVersionTracker.Bump] so subscribers see a fresh
+// value should call [DataVersionTracker.Bump] so subscribers see a fresh
 // version number in their cached state; a write that changed nothing
 // leaves it, and the server's [ClusterServer.MatterWrite] answers it
 // with an empty changed.

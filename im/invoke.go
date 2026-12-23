@@ -205,7 +205,7 @@ type CommandInvocation struct {
 // out-of-band cluster registry.
 //
 // Implementations that don't recognise the (cluster, command)
-// pair MUST drain the container via the decoder's skip helper and
+// pair must drain the container via the decoder's skip helper and
 // return (nil, nil); the IM layer treats that as "fields skipped"
 // and propagates path-only Invoke to the cluster server.
 //
@@ -631,8 +631,7 @@ type InvokeResponseEntry struct {
 //     new StatusResponseError(..., Status.InvalidAction)`);
 //   - a wildcard-endpoint path is illegal in a batch (matter.js "Wildcard path
 //     must not be used with multiple invokes");
-//   - every concrete path in a batch MUST carry a CommandRef ("The CommandRef
-//     field must be specified for all commands in a batch invoke");
+//   - every concrete path in a batch carries a CommandRef;
 //   - duplicate concrete (endpoint, cluster, command) paths are rejected
 //     ("Duplicate concrete command path on batch invoke");
 //   - duplicate CommandRefs are rejected ("Duplicate commandRef on batch

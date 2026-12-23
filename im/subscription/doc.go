@@ -8,7 +8,7 @@
 //
 //   - A commissioner sends SubscribeRequest with a path list, a
 //     MinIntervalFloor (lower-bound seconds between reports) and a
-//     MaxIntervalCeiling (upper-bound; the bridge MUST report at
+//     MaxIntervalCeiling (upper-bound; the bridge must report at
 //     least this often as a keep-alive).
 //   - The bridge accepts or rejects the subscription. On accept it
 //     allocates a SubscriptionID and emits an initial ReportData

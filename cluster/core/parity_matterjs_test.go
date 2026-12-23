@@ -86,7 +86,7 @@ func clusterByID(s *matterSchema, id uint32) (matterCluster, bool) {
 	return matterCluster{}, false
 }
 
-// mandatoryAttrIDs returns the IDs every implementor MUST expose for a
+// mandatoryAttrIDs returns the IDs every implementor must expose for a
 // cluster — `conformance: "M"` (and `"P, M"`, the provisional-mandatory
 // shape matter.js uses for mid-spec additions like ConfigurationVersion).
 // Global attributes (FeatureMap, ClusterRevision, AttributeList,
@@ -121,7 +121,7 @@ type parityCase struct {
 }
 
 // parityCases enumerates every cluster go-fabric exposes on its root
-// or bridged endpoints. New cluster servers added to the bridge MUST
+// or bridged endpoints. New cluster servers added to the bridge must
 // land here so the matter.js diff is visible at PR time. `codeAttrIDs`
 // mirrors the `case` arms inside each cluster's MatterRead switch — it
 // is the wire-level contract go-fabric honours.

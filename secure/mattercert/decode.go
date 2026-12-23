@@ -52,7 +52,7 @@ var (
 	// Matter §6.5 cert schema (missing mandatory fields, wrong types).
 	ErrMalformed = errors.New("mattercert: malformed certificate")
 	// ErrNonOperationalNodeID is returned, alongside [ErrMalformed], when a
-	// NOC's matter-node-id lies outside the operational node ID range
+	// NOC names no operational node: the range is
 	// 0x0000_0000_0000_0001 .. 0xFFFF_FFEF_FFFF_FFFF. AddNOC and UpdateNOC
 	// answer it with NOCResponse InvalidNodeOpId instead of InvalidNOC.
 	// Mirrors matter.js
@@ -136,7 +136,7 @@ func (c *Certificate) PublicKeyECDSA() (*ecdsa.PublicKey, error) {
 
 // Decode parses raw TLV bytes into a [Certificate]. The supplied
 // buffer is retained on Certificate.Raw for downstream signature
-// verification — callers MUST NOT mutate it after Decode returns.
+// verification — callers must not mutate it after Decode returns.
 func Decode(raw []byte) (*Certificate, error) {
 	// Mirrors matter.js packages/protocol/src/certificate/kinds/OperationalBase.ts:19-28
 	// (assertTlvSize, called first by Noc/Rcac/Icac/Vvsc.fromTlv): §6.1.3

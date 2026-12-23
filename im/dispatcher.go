@@ -203,13 +203,13 @@ type CommandPathChecker interface {
 //
 // Implementations:
 //
-//   - MUST return [contract.StatusUnsupportedEndpoint] for endpoints the bridge
+//   - must return [contract.StatusUnsupportedEndpoint] for endpoints the bridge
 //     does not advertise.
-//   - MUST return [contract.StatusUnsupportedCluster] when the endpoint exists
+//   - must return [contract.StatusUnsupportedCluster] when the endpoint exists
 //     but the requested cluster is absent.
-//   - MUST return [contract.StatusUnsupportedAttribute] / [contract.StatusUnsupportedCommand]
+//   - must return [contract.StatusUnsupportedAttribute] / [contract.StatusUnsupportedCommand]
 //     when the cluster exists but the requested ID is missing.
-//   - SHOULD return [contract.StatusBusy] when a transient backend condition
+//   - should return [contract.StatusBusy] when a transient backend condition
 //     prevents servicing the request.
 //
 // Wildcards: when a path field has its Has* flag false, the

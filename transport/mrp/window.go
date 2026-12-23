@@ -39,7 +39,7 @@ const maxCounter32 = int64(0xFFFFFFFF)
 //     no-rollover variant, mirroring matter.js
 //     MessageReceptionStateEncryptedWithoutRollover. Diffs are plain
 //     subtraction: a counter that appears to roll over is rejected as a
-//     duplicate, because a secure session MUST re-establish before its
+//     duplicate, because a secure session must re-establish before its
 //     counter wraps rather than reuse a nonce. A secure unicast session
 //     uses [NewWindowNoRolloverAt] with counter 0, as matter.js
 //     constructs it (packages/protocol/src/session/NodeSession.ts:133

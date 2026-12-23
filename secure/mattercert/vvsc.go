@@ -33,7 +33,7 @@ func DecodeVVSC(raw []byte) (*Certificate, error) {
 // Certificate (Matter Core §6.5.12): at most five RDNs in its subject and
 // in its issuer (generalVerify, OperationalBase.ts:61-107, the RDN rule
 // :91-97), basic
-// constraints with is-ca false (Vvsc.ts:25-30 validateFields: is-ca SHALL be
+// constraints with is-ca false (Vvsc.ts:25-30 validateFields: is-ca shall be
 // false), a key
 // usage of exactly digitalSignature, an unnamed bit counted as set
 // (:53-58), a matter-vvs-id (:61-64) and no matter-node-id (:66-69),

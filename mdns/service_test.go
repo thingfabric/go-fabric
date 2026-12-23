@@ -589,7 +589,7 @@ func hasTXTKey(svc mdns.Service, key string) bool {
 }
 
 // TestBuildOperationalService_SII_SAI_Floor pins Bug O: the
-// operational `_matter._tcp` TXT record MUST never emit `SII=0` or
+// operational `_matter._tcp` TXT record must never emit `SII=0` or
 // `SAI=0` on the wire. Matter §4.3.1.6 treats those as the MRP
 // retransmission tuning hints; Apple Home reads them post-
 // CommissioningComplete to size its CASE retry budget — a zero

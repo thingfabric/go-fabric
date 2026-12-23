@@ -84,7 +84,7 @@ func TestCommandPathRoundTrip(t *testing.T) {
 }
 
 // TestCommandPathRejectsMissingCluster catches the spec invariant —
-// CommandPathIB MUST carry both cluster and command.
+// CommandPathIB must carry both cluster and command.
 func TestCommandPathRejectsMissingCluster(t *testing.T) {
 	enc := tlv.NewEncoder()
 	enc.StartList(tlv.AnonymousTag())
@@ -275,7 +275,7 @@ func TestHandleInvokeRequestSuccessWithResponse(t *testing.T) {
 }
 
 // TestHandleInvokeRequestStatusOnlySuccess covers the "command with
-// no payload" path — the IM layer SHOULD synthesise a Success
+// no payload" path — the IM layer should synthesise a Success
 // CommandStatusIB so the controller knows the command landed.
 func TestHandleInvokeRequestStatusOnlySuccess(t *testing.T) {
 	d := &fakeDispatcher{invokeStat: contract.StatusSuccess}

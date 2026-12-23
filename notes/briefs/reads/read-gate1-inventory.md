@@ -192,7 +192,7 @@ Method: struct-field scan of `sync.Mutex`/`sync.RWMutex` (type, file:line); 'com
 - cluster/core/descriptor.go:49 Descriptor.versionMu (Mu): "version is the cluster's DataVersion, bumped whenever an observed ServerList / P..."
 - cluster/core/general_diagnostics.go:132 GeneralDiagnostics.opMu (Mu): "opSession is the operational time this process counted up to the checkpoint opLa..."
 - cluster/core/groupcast.go:220 Groupcast.cmdMu (Mu): "cmdMu serialises the commands: each one reads Membership, checks it and then cha..."
-- cluster/core/identify.go:78 Identify.timerMu (Mu): "Countdown-Timer state. Spec §1.2.5.1: "The IdentifyTime attribute … SHALL decrem..."
+- cluster/core/identify.go:78 Identify.timerMu (Mu): countdown-timer state (Application Cluster §1.2.5.1); the comment quoted here is no longer in identify.go
 - cluster/cover/windowcovering_server.go:187 WindowCoveringServer.op (Mu): "op serialises the commands while a Mover runs, so a command restoring its target..."
 - cluster/energy/commodityprice.go:94 CommodityPriceServer.mu (Mu): "mu guards the full prices — the attributes are served without their descriptions..."
 - cluster/energy/devicemanagement.go:234 DeviceEnergyManagementServer.mu (Mu): "mu serialises the delegate state, as chip's single-threaded stack does; it is he..."

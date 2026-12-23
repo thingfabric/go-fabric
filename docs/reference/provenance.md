@@ -87,10 +87,43 @@ a finding names the file, its line, the number of words and the section. The
 environment variable `MATTER_SPEC_TEXT` names a directory with its four
 documents as text files. Without them the check does not run, and says so.
 
+A **run** is eight words of the specification in a row; it is reworded, or has a
+row in `exempt.tsv` with its reason.
+
+A keyword of an obligation in capitals fails in every tracked text, by `make ci`:
+a rule of this module is in lower case, and what the specification asks stands in
+the module's own words with its section. Only a sentence of an RFC in quotation
+marks may have one, where the text names the RFC, and a licence kept verbatim.
+
 `spectext.tsv` records the result by file, bound to the words of the file. A
 changed text therefore needs `make spectext-report` before the pull request. A
 contributor without the specification leaves that to the maintainer, who runs it
 before the merge.
+
+A sentence told again in another order has no such run. `make spectext-sense`
+measures that by the **clause**: what stands between two marks, or between two
+commas of it. Its score is the share of its content words, their order aside,
+that stand close together in one sentence of the specification that obliges. From
+0.6 up the clause is listed, unless it is in `specread.tsv`, the record of those
+somebody read. This is no gate but a list for a reader, run before a release and
+at a pin lift: nearly every clause listed is harmless, as a statement about
+commissioning has the terms of commissioning. The reader rewords what says the
+specification's sentence in its way and records the rest with
+`make spectext-sense READ=1`.
+
+| Score | Clauses | Read | Too close, reworded |
+| --- | --- | --- | --- |
+| 0.8 and more | 2,024 | all | about 20 |
+| 0.6 to 0.8 | 2,929 | all | 9 |
+| above 0, below 0.6 | 15,005 | 100, drawn at random | 0 |
+| all below 0.6 | 278,507 | 100, drawn at random | 0 |
+
+What it finds and what not, measured with a stand-in text (`senseRates` in
+`script/headercheck/specsense_test.go`): a sentence with its words in another
+order is found every time; one that keeps the terms and has other words around
+them, six times in eight. A clause of fewer than five content words is not
+measured, nor is a sentence that obliges to nothing. A paraphrase with other terms
+is found by reading only.
 
 ### Records and lists
 
@@ -102,6 +135,7 @@ All below `script/headercheck/`:
 | `parallel.tsv` | the pairs of files the structure measures find | `make header-report` |
 | `plants.tsv` | the rate at which each kind of takeover is found | `make header-report` |
 | `spectext.tsv` | the runs of the specification's words, by file | `make spectext-report` |
+| `specread.tsv` | the clauses close to a sentence of the specification that somebody read and left, by the hash of their words | `make spectext-sense READ=1` |
 | `notices.tsv` | the copyright notices of the sources | `make header-report` |
 | `compared.tsv` | functions compared with a source's: a portion, the behaviour, or a protocol layout with its section | `make compared FROM=…` |
 | `reads.tsv` | the class a read found, by the hash of the code that was read, and why a file that follows a source declares nothing | by hand |
@@ -118,7 +152,8 @@ without a read when the measures find no new run and no new pair in it.
 
 ## At a pin lift
 
-`make header-check` at the new pin, then `make header-report`. Read the diff of
+`make header-check` at the new pin, then `make header-report`, and
+`make spectext-sense` with the specification at hand. Read the diff of
 `overlap.json`, `parallel.tsv`, `notices.tsv` and `plants.tsv`; read every
 declared file, and every row of `compared.tsv` and `reads.tsv` whose source file
 moved, again; record the result in `notes/parity/pin-lifts.md`. Put the commit

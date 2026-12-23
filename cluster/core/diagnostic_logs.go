@@ -70,7 +70,7 @@ type logTransfer struct {
 // simplest host port. Return nil or empty for "no logs" (NoLogs); an error
 // is answered Denied, as chip answers a delegate's failure (DiagnosticLogsCluster.cpp:93).
 //
-// Implementations MUST be safe for concurrent calls. The returned slice
+// Implementations must be safe for concurrent calls. The returned slice
 // may be retained by the server; do not mutate it after surrender.
 type LogProvider interface {
 	Logs(ctx context.Context, intent diaglogsdef.IntentEnum) ([]byte, error)
@@ -89,7 +89,7 @@ type LogTimestamps struct {
 // (src/app/clusters/diagnostic-logs-server/DiagnosticLogsProviderDelegate.h:
 // 37-123) in Go form: the size of an intent's logs, the newest of them
 // for a response, and a collection session that streams them for BDX.
-// Implementations MUST be safe for concurrent calls.
+// Implementations must be safe for concurrent calls.
 type LogCollector interface {
 	// LogSize returns the size of the intent's logs in bytes, 0
 	// for none (DiagnosticLogsProviderDelegate.h:102-110). An error is answered Denied.

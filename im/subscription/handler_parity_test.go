@@ -36,7 +36,7 @@ import (
 // (case "#determineSendingIntervals — half-interval under 1 min → 0.8×max")
 //
 // For min=0, max=60 s: half=30 s < 60 s → sendInterval = max(0, 0.8×60) = 48 s.
-// Heartbeat must NOT fire at 47 s but MUST fire at 49 s.
+// Heartbeat must NOT fire at 47 s but must fire at 49 s.
 func TestHandlerParity_SendInterval_HalfUnder60s_Uses80Percent(t *testing.T) {
 	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:282-287 (case "#determineSendingIntervals half<60s branch")
 	t.Parallel()

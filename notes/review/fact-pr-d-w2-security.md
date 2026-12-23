@@ -31,7 +31,7 @@
   geht über `Delete` (`FT:2068`). Go: `reportFabricDeleted` (`operational_credentials.go:1010-1021`) führt nur den
   Removal-Fan-out, `RemoveFabric` dagegen `fabricLeaving` vor dem Löschen (`:3166`). Sicherheit: keine Folge — der
   Fan-out räumt Sitzungen/Subscriptions (`:3203-3212` Kommentar, `node/node.go:1128-1144`), ACL geht mit der Zeile.
-  Leave ist „SHOULD" (`OC:1361`). Der AddNOC-Rollback lässt es ebenso aus (`:1128-1146`, dort wie matter.js
+  Leave ist eine Empfehlung (`OC:1361`). Der AddNOC-Rollback lässt es ebenso aus (`:1128-1146`, dort wie matter.js
   `delete()` ohne `leave`).
 - **(b) Fehlerabbildung — Befund low (B3).** chip `ConvertToNOCResponseStatus` (`OC:133-177`):
   `INVALID_PUBLIC_KEY`→InvalidPublicKey (`:139-142`), `INCORRECT_STATE`→MissingCsr (`:155-158`),

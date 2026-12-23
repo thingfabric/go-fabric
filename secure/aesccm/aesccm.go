@@ -38,7 +38,7 @@ var (
 	// ErrNonceSize is returned for nonces of an unexpected length.
 	ErrNonceSize = errors.New("aesccm: nonce must be 13 bytes")
 	// ErrAuthFailed is returned by [CCM.Open] when the recomputed tag
-	// does not match the sealed tag — the caller MUST treat this as a
+	// does not match the sealed tag — the caller must treat this as a
 	// possible tampering event and discard the message.
 	ErrAuthFailed = errors.New("aesccm: authentication failed")
 	// ErrSealedTooShort is returned by [CCM.Open] when the sealed

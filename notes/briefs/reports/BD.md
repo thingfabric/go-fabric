@@ -76,7 +76,7 @@ recomputed on every read:
   live closure on the root Descriptor (0x001D) through the duck-typed
   `SetPartsListProvider`.
 - `node/root.go:457-473`, `attachPartsListProviders`, wires two closures:
-  - the root's lists every endpoint except the root itself;
+  - the root's is flat: all but endpoint 0;
   - the aggregator's lists every endpoint except the root, the aggregator
     and the root's direct children (the OTA provider; see
     `node/ota_provider.go:112`, `isRootChild`).

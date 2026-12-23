@@ -243,7 +243,7 @@ Taken 2026-12-21 14:30 (coordinator, Opus), each: question → choice; reason; c
 
 - **D20** (FAN/4.1, Fable FAN-fable.md) Fan↔OnOff coupling → host behaviour in the reference daemon, no
   module change: matter.js has none (FanControlServer.ts:13-19), chip implements it in the app delegate, not
-  the cluster server (LoggingFanDelegate.cpp:55-80), the Device Library text has no SHALL. Rich model, dumb
+  the cluster server (LoggingFanDelegate.cpp:55-80), the Device Library requires none. Rich model, dumb
   bridge: the currents are the host's `StateSource`. Cost: none.
 - **D21** testparity ratchets re-summed after U5+U6 (measured by `go test ./script/testparity`): planned 2,
   ported 187, missing 876, left 873 — D4's target ≤ 760 missing is not reached (U5 left 66 controller OTA
@@ -325,7 +325,7 @@ Taken 2026-12-21 14:30 (coordinator, Opus), each: question → choice; reason; c
   `group_name_absent`, server schema pin, go-fabric-ui#161 on `controller/link`).
 - **W1b, 2026-12-21 14:45** (wizard after U0(f), Fable note in the session scratchpad
   `reports/U0f-spec-verdicts.md`): **TLSCERT/2.2+2.9 follow the specification** (Core §14.4.4.3/.4,
-  §14.4.5.2/.4 SHALL NOT; ADR 0037 instance, reverses the 2026-10-28 decision; the read subject carries
+  §14.4.5.2/.4; ADR 0037 instance, reverses the 2026-10-28 decision; the read subject carries
   `LargeMessage`); **SU/2.2 follow the specification** (Core §11.20.3.5, BDX idle ≥ 5 min, reason TimeOut;
   ADR 0037 instance, Fable: borderline on condition 1, medium confidence); **SU/2.5 chip's shape (c)** —
   after a failed ApplyUpdateRequest the image is dropped and the download starts over, never applied without

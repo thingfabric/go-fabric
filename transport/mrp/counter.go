@@ -68,7 +68,7 @@ func (c *Counter) Next() datatype.MessageCounter {
 
 // NextNoRollover returns the current value and advances by 1, refusing
 // to wrap: once the counter has reached 0xFFFFFFFF every further call
-// returns [ErrCounterExhausted]. Secure sessions MUST use this variant
+// returns [ErrCounterExhausted]. Secure sessions must use this variant
 // — a wrapped counter reuses an AES-CCM nonce under the same session
 // key (Matter §4.6.6 forbids rollover for encrypted sessions).
 // matter.js ends the session ahead of the rollover instead

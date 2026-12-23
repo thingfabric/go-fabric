@@ -28,7 +28,7 @@ ZIZMOR                ?= zizmor
 
 # govulncheck is deliberately NOT pinned (setup installs @latest, and so does
 # the nightly workflow). The inverse of the lint argument: a newly published
-# advisory SHOULD turn the scan red without a commit, because the code it
+# advisory should turn the scan red without a commit, because the code it
 # indicts has not changed but its risk has.
 
 # Fuzz smoke budget. Iteration-based (`<n>x`) on purpose: a wall-clock budget
@@ -397,6 +397,10 @@ spectext-check: no-untracked-go ## fail when a tracked text has a run of the Mat
 .PHONY: spectext-report
 spectext-report: no-untracked-go ## as spectext-check, and write script/headercheck/spectext.tsv; commit it with the text that moved
 	$(GO) run ./script/headercheck -spectext -update
+
+.PHONY: spectext-sense
+spectext-sense: no-untracked-go ## list the clauses close to one sentence of the Matter specification that nobody read, before a release and at a pin lift (needs MATTER_SPEC_TEXT); READ=1 records them as read
+	$(GO) run ./script/headercheck -sense $(if $(READ),-update)
 
 .PHONY: compared
 compared: no-untracked-go ## take the final rows of a table of reads (FROM) into script/headercheck/compared.tsv, and write the notices, the copyright lines and the lists that follow; `make header-report` afterwards

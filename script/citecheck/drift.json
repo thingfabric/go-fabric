@@ -698,7 +698,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1244,
+    "line": 1243,
     "citation": "ThermostatServer.ts:1088",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -708,7 +708,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1530,
+    "line": 1529,
     "citation": "ThermostatServer.ts:437-438",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",

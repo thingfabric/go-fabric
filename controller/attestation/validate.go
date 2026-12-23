@@ -439,9 +439,9 @@ func checkDeclaration(cd cdContent, testSigner bool, data Data, dac, pai, paa *a
 	case CertificationOfficial:
 	}
 
-	// The declaration's vendor id is BasicInformation's VendorID, and its
-	// product ids include BasicInformation's ProductID: an error finding
-	// for each that is not so, not a hard failure, also when the device did not
+	// The declaration's vendor id is held against BasicInformation's
+	// VendorID and its list of product ids against the ProductID (Core
+	// §6.2.3.1): an error finding each, not a hard failure, also when the device did not
 	// report the value, so the policy decides and the checks after them
 	// still run. Mirrors matter.js
 	// packages/protocol/src/certificate/DeviceAttestationValidator.ts:

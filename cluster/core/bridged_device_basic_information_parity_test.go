@@ -68,7 +68,7 @@ func TestParityMatterJS_BridgedServer_ClusterRevision6(t *testing.T) {
 // TestParityMatterJS_BridgedServer_UniqueIDIsMandatory asserts that
 // UniqueID (0x0012) is mandatory — this is the key difference between
 // BridgedDeviceBasicInformation and BasicInformation (where UniqueID is
-// optional). Bridged devices MUST have a unique ID to avoid the
+// optional). Bridged devices must have a unique ID to avoid the
 // "all endpoints share same UniqueID" root cause of the Apple pair-abort
 // bug (2026-05 audit).
 //
@@ -212,7 +212,7 @@ func TestParityMatterJS_BridgedServer_ReachableChangedPayload(t *testing.T) {
 }
 
 // TestParityMatterJS_BridgedServer_BridgeMakesChildrenBridged pins the
-// device-type list contract that every bridged endpoint MUST include
+// device-type list contract that every bridged endpoint must include
 // BridgedNode (0x0013) as a secondary device type alongside the primary
 // application type.
 //

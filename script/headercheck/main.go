@@ -76,7 +76,8 @@
 //
 // -spectext (`make spectext-check`, `make spectext-report`) compares the
 // tracked text with that of the Matter specification, which is not in the
-// repository (spectext.go).
+// repository (spectext.go). -sense (`make spectext-sense`) lists the clauses
+// close to one of its sentences that nobody read (specsense.go).
 //
 // Exit status: 0; 1 for a finding of -overlap or a failed run; 2 when a
 // source's clone or commit is missing.
@@ -104,9 +105,10 @@ func main() {
 		reason  = flag.String("reason", "", "with -structures: only the declarations whose reason contains this text")
 		sample  = flag.Uint64("sample", 0, "print the files of the sample of this seed (above 0), for a read that judges them")
 		spec    = flag.Bool("spectext", false, "compare the tracked text with the specification's, whose text files $"+specEnv+" names")
+		sense   = flag.Bool("sense", false, "list the clauses close to a sentence of the specification that nobody read; needs $"+specEnv+" too")
 		from    = flag.String("compared", "", "write compared.tsv from the final rows of this table of reads")
 		at      = flag.String("upstream", "", "measure against this revision of every clone and report what the next lift brings; writes nothing")
-		update  = flag.Bool("update", false, "with -overlap: write the notices and take what is gone out of the record; with -spectext: write the record")
+		update  = flag.Bool("update", false, "with -overlap: write the notices and take what is gone out of the record; with -spectext: write the record; with -sense: the clauses listed are read")
 		accept  = flag.String("accept", "", "with -overlap: also take new runs into the record, with this reason")
 		matter  = flag.String("matterjs", "../matter.js", "matter.js clone holding the schema pin")
 		chip    = flag.String("chip", "../connectedhomeip", "connectedhomeip clone holding the Makefile's CHIP_TEST_IMAGE_COMMIT")
@@ -129,6 +131,8 @@ func main() {
 		err = runSample(&out, *root, *sample)
 	case *spec:
 		err = runSpecText(&out, *root, os.Getenv(specEnv), *update)
+	case *sense:
+		err = runSense(&out, *root, os.Getenv(specEnv), *update)
 	case *overlap:
 		err = runOverlap(&out, *root, dirs, overlapMode{update: *update, accept: *accept})
 	default:

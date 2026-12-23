@@ -184,7 +184,7 @@ type EventLog struct {
 
 	// persistCeiling / persistEpoch / persistFn implement the
 	// crash-safe monotonic EventNumber (Matter §7.14.1.1: event
-	// numbers SHALL be monotonic and SHALL NOT reset on reboot —
+	// numbers shall be monotonic and shall not reset on reboot —
 	// controllers use EventMin filters keyed on the last number they
 	// saw, so a reset makes them silently drop every fresh event).
 	// Whenever the counter reaches persistCeiling, a new ceiling

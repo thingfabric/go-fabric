@@ -97,8 +97,8 @@ const ExternalTimeUnit = 100 * time.Millisecond
 
 // reportFloor is the remaining time, in tenths, a command must exceed to
 // be reported, and the change it must exceed (matter.js
-// #updateRemainingTime and start: under one second it SHALL NOT be
-// reported, Application Cluster §1.6.6.3).
+// #updateRemainingTime and start: a change of less than a second is not
+// told, Application Cluster §1.6.6.3).
 const reportFloor = 10
 
 // Property is one transitionable attribute and its bounds (matter.js

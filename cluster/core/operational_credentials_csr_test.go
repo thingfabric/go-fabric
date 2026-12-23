@@ -112,7 +112,7 @@ func TestCSRRequest_AttestationChallengeBound(t *testing.T) {
 	r := new(big.Int).SetBytes(sig[:32])
 	s := new(big.Int).SetBytes(sig[32:])
 
-	// ADR-0013 D#7 invariant: the signature MUST verify against
+	// ADR-0013 D#7 invariant: the signature must verify against
 	// (NOCSRElements || knownChallenge). If the challenge was not bound
 	// into the signed digest, ecdsa.Verify returns false.
 	if !ecdsa.Verify(&dacKey.PublicKey, digest, r, s) {

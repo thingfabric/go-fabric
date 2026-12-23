@@ -113,7 +113,7 @@ func (m *Manager) peerSessionsLocked(fabricIndex datatype.FabricIndex, peerNodeI
 }
 
 // supersededByLocked returns the established sessions newer supersedes,
-// oldest first. Caller MUST hold m.mu for writing and MUST call it only once newer, a
+// oldest first. Caller must hold m.mu for writing and must call it only once newer, a
 // CASE session, is installed and established. Mirrors matter.js
 // packages/protocol/src/session/SessionManager.ts:757-763 at effbe2151
 // (the loop over the established sessions) and :1242-1250 (supersedes).
@@ -594,7 +594,7 @@ func (e *Entry) CreatedAtMonotonic() time.Duration {
 // FabricIndex returns the fabric this session currently belongs to.
 // Safe to call concurrently with [Manager.AdoptFabricIndex] — callers
 // that resolve a fabric off an [Entry] captured earlier (e.g. via
-// [Manager.Get]) MUST go through this accessor rather than reading a
+// [Manager.Get]) must go through this accessor rather than reading a
 // struct field, since AdoptFabricIndex can rewrite the value after the
 // Entry pointer has already been handed out.
 func (e *Entry) FabricIndex() datatype.FabricIndex {
@@ -1505,8 +1505,8 @@ const MaxSessionsPerPeer = 5
 // evictExcessPeerSessionsLocked takes the sessions of added's peer that are
 // over [MaxSessionsPerPeer] out of the live map, the least recently active
 // first, and returns them for the caller to close OUTSIDE the lock
-// (Session.Close acquires its own privacy mutex). Caller MUST hold m.mu in
-// write mode and MUST have installed added.
+// (Session.Close acquires its own privacy mutex). Caller must hold m.mu in
+// write mode and must have installed added.
 //
 // added stays, whatever its activity: it was opened just now, and a peer that
 // opens many at once would otherwise lose the one it is about to use. It has

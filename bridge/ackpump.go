@@ -434,7 +434,7 @@ func (b *Bridge) kickForLiveness(hdr *message.Header, proto message.ProtocolHead
 // the Subscribe-Initial chunk-streaming loop in [bridge/subscribe.go]
 // to synchronise with Apple's ReadClient between chunks — see
 // [exchangeRouting.statusResponseWaits] for the full rationale. The caller
-// MUST [Bridge.disarmStatusResponseWait] the same exchange on the
+// must [Bridge.disarmStatusResponseWait] the same exchange on the
 // exit path so a delayed StatusResponse cannot panic on a closed
 // channel.
 //

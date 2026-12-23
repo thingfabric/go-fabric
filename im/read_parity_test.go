@@ -291,11 +291,9 @@ func TestReadParity_ChunkingSessionNotRequired(t *testing.T) {
 // floods the controller's IM receive queue; Apple Home drops chunks when its
 // MRP layer sees a datagram before it has processed the previous one.
 //
-// The invariant this test pins: when MoreChunkedMessages=true, the
-// SuppressResponse field of that chunk MUST be false (because the sender
-// requires the per-chunk StatusResponse). When MoreChunkedMessages=false (final
-// chunk), SuppressResponse MUST be true (the sender does not wait for one more
-// ack after the last chunk — the exchange closes).
+// The invariant this test pins: a chunk that announces more chunks always asks
+// for a response, its SuppressResponse is false. The final chunk's is true: the
+// sender does not wait for one more ack after it — the exchange closes.
 //
 // Note: end-to-end enforcement requires the secure-session layer. This test
 // covers only the structural encoding rule; the session-layer wait is tested

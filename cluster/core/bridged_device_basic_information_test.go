@@ -346,7 +346,7 @@ func TestBridgedBasicInfo_SetReachableEmitsReachableChanged(t *testing.T) {
 }
 
 // TestBridgedBasicInfo_SetReachableNoEmitOnSameValue verifies the
-// idempotent path: re-setting the same reachable value MUST NOT
+// idempotent path: re-setting the same reachable value must not
 // trigger an event. Apple HAP otherwise sees double "Reachable=true"
 // reports and incorrectly debounces the next real change.
 func TestBridgedBasicInfo_SetReachableNoEmitOnSameValue(t *testing.T) {

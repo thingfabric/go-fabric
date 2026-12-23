@@ -39,7 +39,7 @@ No high or medium findings. Three low, three notes.
 
 **Claim:** With an ICAC present, a NOC whose AKID is absent is verified against the ICAC key, and a NOC whose AKID is present but does **not** equal the ICAC SKID is verified against the **root** key instead of being rejected. The ICAC's AKID is not checked at all. No trust bypass results — the ECDSA verification still binds the NOC to the root or to a root-signed ICAC — but chains matter.js rejects are accepted here, and the issuer choice is made by a mismatch rather than a match.
 
-**Reference:** matter.js `Noc.ts:163-181` — AKID SHALL be present and 20 bytes; issuer is chosen by `AKID == root SKID` or `AKID == ICA SKID`, otherwise `CertificateError`. `Icac.ts:152-162` — ICA AKID SHALL be present and equal the root SKID.
+**Reference:** matter.js `Noc.ts:163-181` — AKID shall be present and 20 bytes; issuer is chosen by `AKID == root SKID` or `AKID == ICA SKID`, otherwise `CertificateError`. `Icac.ts:152-162` — ICA AKID shall be present and equal the root SKID.
 
 **Fix:** Require the AKID on NOC and ICAC; select the issuer by AKID match (root SKID is derivable from the root public key the `Verifier` already holds, or pass the root cert's SKID into `NewVerifier`); reject when neither matches.
 

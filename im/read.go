@@ -221,7 +221,7 @@ func readPathArray(dec *tlv.Decoder) ([]ConcreteAttributePath, error) {
 	var later laterErrors
 	for {
 		// Peek the next element via Next; if it's the array's end,
-		// return. Otherwise the element MUST be a List opener — the
+		// return. Otherwise the element must be a List opener — the
 		// path decoder consumes it.
 		el, err := dec.Next()
 		if err != nil {

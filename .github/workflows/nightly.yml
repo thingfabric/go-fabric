@@ -102,7 +102,7 @@ jobs:
           go-version-file: go.mod
           cache: true
       # Deliberately unpinned, which is the inverse of the lint-tool argument
-      # in ci.yml: a newly published advisory SHOULD turn this red without a
+      # in ci.yml: a newly published advisory should turn this red without a
       # commit. That is also why it is nightly and not a PR check — its input
       # is a database that moves on its own, so it does not belong on a gate
       # that is supposed to report on the diff.

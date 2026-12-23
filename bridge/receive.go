@@ -288,7 +288,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src peerRoute) error 
 	// handler when the original arrived. Re-running would corrupt
 	// fabric-scoped state (e.g. AddNOC twice) — but the peer is
 	// retransmitting because it never saw our previous ack, so we
-	// MUST send a fresh StandaloneAck for THIS counter, and
+	// must send a fresh StandaloneAck for THIS counter, and
 	// immediately: the obligation owedInboundAck registered above
 	// carries the piggyback grace window, behind which a duplicate
 	// ack must not hide (the peer would retransmit again meanwhile).

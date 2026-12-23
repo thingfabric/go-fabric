@@ -97,7 +97,7 @@ type AckObligation struct {
 	// I flag always describes the sender's own role, and a peer drops
 	// an ACK whose flag does not invert its own.
 	Initiator bool
-	// DueAt is the wall-clock time after which the obligation MUST be
+	// DueAt is the wall-clock time after which the obligation must be
 	// emitted as a standalone ACK if it hasn't been piggybacked yet.
 	DueAt time.Time
 }
@@ -203,7 +203,7 @@ func (t *AckTracker) Owe(key ExchangeKey, ackCounter datatype.MessageCounter, no
 // Subscribe-Initial flow registers an obligation on the
 // SubscribeRequest counter, but chip-tool's commissioner then sends
 // an IM:StatusResponse acking the initial-report mid-flow; the
-// follow-up SubscribeResponse SHOULD piggyback the StatusResponse
+// follow-up SubscribeResponse should piggyback the StatusResponse
 // counter rather than the stale SubscribeRequest counter, otherwise
 // chip-tool's ReliableMessaging drops the reply with
 // `Dropping message without piggyback ack when we are waiting for

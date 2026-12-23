@@ -1109,7 +1109,7 @@ func TestOpcreds_TrustedRootCertificates_ServesFullRCAC(t *testing.T) {
 	if !bytes.Equal(list[0], fullRCAC) {
 		t.Errorf("TrustedRootCertificates[0] = %x, want %x (must serve RootCert, NOT RootPublicKey)", list[0], fullRCAC)
 	}
-	// Bug-I guard: list[0] MUST NOT be the EC pubkey, even when
+	// Bug-I guard: list[0] must not be the EC pubkey, even when
 	// RootCert and RootPublicKey are both populated.
 	if bytes.Equal(list[0], pubKey) {
 		t.Errorf("TrustedRootCertificates[0] = RootPublicKey — Bug-I regression: Apple silently drops the Subscribe stream when entries aren't Matter Certificate TLV")

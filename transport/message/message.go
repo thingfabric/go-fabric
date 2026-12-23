@@ -91,7 +91,7 @@ type Header struct {
 	// §4.4.1.7) when HasExtension is set. The block is reserved in Matter
 	// 1.x, but it is part of the message header and therefore part of the
 	// AEAD additional authenticated data ([Header.AAD] feeds the AAD in
-	// channel.Session.Decrypt), so it MUST round-trip through encode/decode
+	// channel.Session.Decrypt), so it must round-trip through encode/decode
 	// or authentication of any frame that carries it would fail.
 	MessageExtension []byte
 

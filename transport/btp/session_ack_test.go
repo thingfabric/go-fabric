@@ -10,8 +10,7 @@ import (
 	"time"
 )
 
-// TestSession_RepeatedAckIsRefused: an acknowledgement is valid only for a
-// packet sent and not yet acknowledged, so an ack number already received
+// TestSession_RepeatedAckIsRefused: an ack number the peer has sent before
 // is a protocol error that closes the session and drops the connection —
 // it is no progress and does not restart the ack-received timer.
 // connectedhomeip refuses it the same way (src/ble/BtpEngine.cpp:142-162

@@ -156,8 +156,8 @@ var ErrInvalidConfig = errors.New("onoff: configuration outside the cluster's mo
 // The DeadFrontBehavior feature has no logic here, as it has none in
 // matter.js (OnOffServer.ts:27-28). With a [Scenes] port the scene paths are
 // matter.js's: a change of OnOff by a command invalidates the current scene
-// (:98-101, :116-118, :120-123), OffWithEffect stores the global scene while
-// GlobalSceneControl is true (:160-166), OnWithRecallGlobalScene recalls it
+// (:98-101, :116-118, :120-123), with GlobalSceneControl OffWithEffect stores
+// the global scene (:160-166), OnWithRecallGlobalScene recalls it
 // (:176-185), and a scene's OnOff value is applied by the server itself — at
 // once without a transition time, after it otherwise
 // ([Server.MatterApplySceneValues], :268-309).

@@ -583,7 +583,7 @@ func (a *AccessControl) readSettled(attrID datatype.AttributeID) (any, bool) {
 
 // readScoped is MatterRead's read by its reader.
 // AccessControl.ACL is a fabric-scoped attribute per Matter §9.10.6.3
-// — every entry carries a FabricIndex and the wire MUST return only
+// — every entry carries a FabricIndex and the wire must return only
 // entries for the requesting fabric when FabricFiltered=true. Apple
 // Home reads ACL on the CASE session immediately after Subscribe-
 // Initial; a list without the session's own entries is "this subject
@@ -1022,7 +1022,7 @@ func validateACLTargets(i int, e store.ACLEntry) error {
 // stageACL is the list the ACL write stores: every entry under the
 // accessing fabric, at its position in the written list.
 func stageACL(entries []store.ACLEntry, fabric datatype.FabricIndex) []store.ACLEntry {
-	// Per spec §9.10.5 every ACL entry is fabric-scoped — we MUST
+	// Per spec §9.10.5 every ACL entry is fabric-scoped — we must
 	// stamp the caller's fabric on every entry before persisting.
 	out := make([]store.ACLEntry, 0, len(entries))
 	for i, e := range entries {
@@ -1482,7 +1482,7 @@ func aclIsValidCASESubject(id uint64) bool {
 		return true
 	}
 	// CASE Auth Tag: upper 32 bits == 0xFFFF_FFFD. The low 16 bits carry
-	// the CAT version, which MUST NOT be 0 — a version-0 CAT is rejected
+	// the CAT version, which must not be 0 — a version-0 CAT is rejected
 	// with ConstraintError. Mirrors matter.js
 	// packages/node/src/behaviors/access-control/AccessControlServer.ts:205-212 at effbe2151
 	// (CaseAuthenticatedTag.getVersion(cat) === 0 → ConstraintError) and

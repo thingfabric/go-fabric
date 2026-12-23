@@ -74,6 +74,7 @@ script/headercheck/overlap.json	header	generated	a list its guard writes from th
 script/headercheck/parallel.tsv	header,overlap	generated	a list of paths
 script/headercheck/plants.tsv	header,overlap	generated	a list of rates
 script/headercheck/reads.tsv	header,overlap	own	a list of paths and hashes
+script/headercheck/specread.tsv	header,overlap	own	a list of hashes
 script/headercheck/spectext.tsv	header,overlap	generated	a list of paths and hashes
 script/headercheck/unchecked.tsv	header,overlap	own	this list
 script/headercheck/worded.tsv	header,overlap	data	texts written to be found, each with the passage it is of

@@ -102,7 +102,7 @@ func (b *Bridge) SetOnFabricRemoved(fn func(fabricIndex datatype.FabricIndex)) {
 
 // AttachACLLister wires the Matter ACL source the IM dispatcher enforces
 // against (Matter §9.10), a port [Bridge.Start] requires
-// ([ErrACLListerMissing]). Production daemons MUST pass a store-backed
+// ([ErrACLListerMissing]). Production daemons must pass a store-backed
 // lister — core.StoredACL over the store the AccessControl server writes,
 // which lists the entries as contract.ACLEntry values — so operational
 // (CASE) reads / writes / invokes are gated by the AccessControl cluster's

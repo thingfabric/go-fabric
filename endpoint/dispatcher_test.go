@@ -406,7 +406,7 @@ func TestRead_WildcardAttributeReturnsGlobals(t *testing.T) {
 			t.Errorf("global 0x%04X status = %v, want Success", id, r.Status)
 		}
 	}
-	// EventList (0xFFFA) MUST NOT appear in the wildcard expansion —
+	// EventList (0xFFFA) must not appear in the wildcard expansion —
 	// it triggers Apple's iOS Matter SDK schema-mismatch reject.
 	if _, present := byAttr[uint32(spec.AttrEventList)]; present {
 		t.Error("EventList (0xFFFA) should be omitted from wildcard expansion to keep Apple Home pair viable")
@@ -521,7 +521,7 @@ func TestRead_WildcardAttribute_ListerWithoutGlobalsStillGetsThem(t *testing.T) 
 			t.Errorf("missing cluster attribute 0x%04X from wildcard expansion", want)
 		}
 	}
-	// Dispatcher MUST synthesise FeatureMap + ClusterRevision even
+	// Dispatcher must synthesise FeatureMap + ClusterRevision even
 	// though the lister omits them.
 	for _, want := range []datatype.AttributeID{spec.AttrFeatureMap, spec.AttrClusterRevision} {
 		if !byAttr[uint32(want)] {

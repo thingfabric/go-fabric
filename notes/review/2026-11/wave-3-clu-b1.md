@@ -15,7 +15,7 @@ No high findings. Two medium, six low, two notes.
 
 **Claim:** `invokeMoveTo` never reads `s.mainState` and never checks the current state for null. A MoveTo with `Position = MoveToFullyOpen` sent while MainState is `Error`, `SetupRequired`, `Protected`, `Disengaged` or `Calibrating` calls `Mover.MoveTo` and then forces MainState to `Moving` (`:350`), overwriting an Error/Disengaged state the host set. connectedhomeip answers INVALID_IN_STATE in every state except Moving, WaitingForMotion and Stopped, and also when OverallCurrentState is null. matter.js has no ClosureControl logic (`packages/node/src/behaviors/closure-control/ClosureControlServer.ts:17`, empty subclass), so chip is the authority.
 
-**Reference:** connectedhomeip `src/app/clusters/closure-control-server/ClosureControlCluster.cpp:560-562` (null OverallCurrentState → `Status::InvalidInState`), `:600-605` (a MoveTo SHALL be answered INVALID_IN_STATE unless the closure is Moving, WaitingForMotion or Stopped; Application Cluster §5.4.8.2.4).
+**Reference:** connectedhomeip `src/app/clusters/closure-control-server/ClosureControlCluster.cpp:560-562` (null OverallCurrentState → `Status::InvalidInState`), `:600-605` (a MoveTo outside Moving, WaitingForMotion and Stopped is answered INVALID_IN_STATE; Application Cluster §5.4.8.2.4).
 
 **Fix:** After the field checks, return INVALID_IN_STATE unless MainState is Moving, WaitingForMotion or Stopped, and when the current Position is unknown in the way chip's null OverallCurrentState is; add the chip cases as parity tests.
 

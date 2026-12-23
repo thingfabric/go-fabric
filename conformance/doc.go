@@ -8,7 +8,7 @@
 // Three layers:
 //
 //   - **Golden vectors** (vectors.go + *_vectors_test.go): fixed
-//     byte-arrays the bridge MUST round-trip. These act as
+//     byte-arrays the bridge must round-trip. These act as
 //     spec-anchored regression detectors — drift in a wire codec
 //     fails a known-good payload deterministically. Run on every PR.
 //

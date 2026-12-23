@@ -342,8 +342,8 @@ type PBKDFParamRequest struct {
 	// HasPBKDFParameters reports whether the commissioner already
 	// knows the bridge's PBKDF salt + iterations (e.g. carried in
 	// the QR code or Manual Pairing Code). When true, the
-	// responder omits the [PBKDFParamResponse.PBKDFParameters]
-	// field; when false, the responder MUST include it.
+	// response leaves [PBKDFParamResponse.PBKDFParameters] out; when
+	// false it carries them (Core §4.14.1.2).
 	HasPBKDFParameters bool
 	// InitiatorSessionParams is the commissioner's SessionParameters
 	// (tag 5, nil when absent): the MRP intervals, the revisions,
@@ -448,7 +448,7 @@ func DecodePBKDFParamRequest(payload []byte) (PBKDFParamRequest, error) {
 // caller fills in fields and calls [PBKDFParamResponse.Marshal] to
 // get the wire bytes.
 type PBKDFParamResponse struct {
-	// InitiatorRandom MUST equal the value from the inbound
+	// InitiatorRandom must equal the value from the inbound
 	// PBKDFParamRequest — Matter §4.14.1.2 ties the request /
 	// response into the verifier's transcript hash.
 	InitiatorRandom []byte
@@ -515,7 +515,7 @@ func (p PBKDFParameters) Validate() error {
 // Marshal encodes resp as a Matter PBKDFParamResponse TLV payload.
 // Caller is expected to populate every required field; missing
 // InitiatorRandom / ResponderRandom (wrong length) produces a
-// well-formed but invalid payload — callers SHOULD validate before
+// well-formed but invalid payload — callers should validate before
 // shipping. (We keep Marshal infallible to match the
 // EncodePake1/2/3 pattern that already discards encoder errors.)
 func (resp PBKDFParamResponse) Marshal() []byte {

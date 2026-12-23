@@ -138,8 +138,7 @@ dev, err := device.NewElectricalSensor(ctx, device.Options{
   measurement applies to the endpoint itself, is the smallest choice that
   conforms.
 - ElectricalPowerMeasurement needs AC or DC, and the host states its
-  `Accuracy` (an entry for ActivePower and one for every other measurement
-  type it serves) and its `NumberOfMeasurementTypes`.
+  `Accuracy` (ActivePower first, then whatever else it measures) and its `NumberOfMeasurementTypes`.
   matter.js has no defaults for either.
 - PowerSource's `EndpointList` names the device's own endpoint. The kit
   fills it, together with Status, Description and BatChargeLevel. The host

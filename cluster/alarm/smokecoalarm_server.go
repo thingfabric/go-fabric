@@ -569,8 +569,8 @@ func (s *Server) EmitEvent(ctx context.Context, eventID datatype.EventID, data a
 // Each rule is the specification's, as matter.js carries it in
 // smoke-co-alarm-cluster.resource.ts (at effbe2151): SmokeAlarm / CoAlarm /
 // LowBattery when the attribute becomes Warning or Critical (:124, :133,
-// :142-143); the Interconnect events stand for a smoke or CO alarm an
-// interconnected sensor passed on (:174-176, :184-186), which connectedhomeip maps
+// :142-143); the Interconnect events belong to the two
+// Interconnect attributes (:174-176, :184-186), which connectedhomeip maps
 // onto the Interconnect attribute's change to Warning or Critical
 // (SmokeCoAlarmCluster.cpp:189-194, :212-216 at 043d5633), as here;
 // HardwareFault when

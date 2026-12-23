@@ -847,7 +847,7 @@ func (s *Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, val
 // OperationalCommandResponse. Each command is first checked against the
 // current state as matter.js OperationalStateUtils checks it; a command
 // that finds the device in its target state already answers NoError and
-// "take[s] no further action" (operational-state.resource.ts: Pause :176,
+// does nothing (operational-state.resource.ts: Pause :176,
 // Stop :213, Start :241, Resume :266; rvc-operational-state.resource.ts
 // GoHome); every other one is the handler's. A host handler registered
 // with [Server.Handle] takes the command instead.

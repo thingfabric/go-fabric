@@ -53,8 +53,8 @@ var devicePorts = map[string]portSet{
 			doc: []string{
 				"StateSource is the alarm: SmokeCOState reports its state, read on",
 				"every attribute read; the kit's server derives ExpressedState from",
-				"it by the priority order — an ExpressedState of Inoperative is the",
-				"host's \"the sensor cannot detect\" — and emits the events of each",
+				"it by the priority order — Inoperative is for a host whose sensor",
+				"is out of order — and emits the events of each",
 				"change when the source, a contract.ChangeNotifier, reports one. A",
 				"source that also implements SelfTester takes SelfTestRequest, one",
 				"that implements SensitivitySetter the SmokeSensitivityLevel write",

@@ -55,7 +55,7 @@ type WiFiReporter interface {
 	PacketUnicastRxCount(ctx context.Context) (uint32, bool)
 	// PacketUnicastTxCount is the PKTCNT counter of unicast frames sent.
 	PacketUnicastTxCount(ctx context.Context) (uint32, bool)
-	// CurrentMaxRate is the current maximum PHY rate in bits per second
+	// CurrentMaxRate is how fast the PHY can send now, in bit/s
 	// (optional attribute).
 	CurrentMaxRate(ctx context.Context) (uint64, bool)
 	// OverrunCount is the ERRCNT counter of dropped packets.

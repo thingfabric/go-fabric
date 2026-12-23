@@ -1157,7 +1157,7 @@ func (d *TopologyDispatcher) resolveEndpoints(path im.ConcreteAttributePath) []*
 	// All endpoints, root first so wildcard reports surface
 	// device-identity attributes (VendorID/ProductID/UniqueID on the
 	// root) before the bridged endpoints. The aggregator endpoint
-	// (EP 1) MUST be included between root and the bridged endpoints:
+	// (EP 1) must be included between root and the bridged endpoints:
 	// Apple Home reads Aggregator.Descriptor.{DeviceTypeList, PartsList,
 	// ServerList} from the Subscribe-Initial cache during HAP service
 	// rebuild — a missing aggregator report makes
@@ -1415,7 +1415,7 @@ func fabricScopedReadFailed(ctx context.Context, srv contract.ClusterServer, att
 //
 // AttributeList includes both the cluster's own attributes (via
 // The description's Attributes / the description's Reportable) and the six global IDs, per
-// Matter §7.13.3: AttributeList SHALL name every attribute the server
+// Matter §7.13.3: AttributeList shall name every attribute the server
 // supports. That the global attributes are among them is this module's
 // reading.
 func synthesizeGlobalRead(srv contract.ClusterServer, attrID datatype.AttributeID) (any, bool) {

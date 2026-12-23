@@ -4,7 +4,7 @@
 // Package sqlitestore is a persistent [endpoint.Store] over SQLite.
 //
 // It exists because endpoint identity is the one piece of bridge state that
-// MUST survive a restart. A controller keys its accessory list on the
+// must survive a restart. A controller keys its accessory list on the
 // endpoint number and is never told to re-read it, so a bridge that forgets
 // its numbers either loses every accessory on every commissioned controller
 // or — worse — hands a new device the number a removed one held. An

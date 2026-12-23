@@ -481,8 +481,8 @@ func (i *Initiator) SessionKeys() (SessionKeys, bool) {
 
 // InitiatorResult is what a finished initiator hands to the session layer.
 type InitiatorResult struct {
-	// Keys are the session keys. The initiator encrypts with I2RKey and
-	// decrypts with R2IKey.
+	// Keys are the session keys. I2RKey is for what this side sends,
+	// R2IKey for what it receives.
 	Keys SessionKeys
 	// PeerSessionID is the responder's session id (Sigma2 tag 2 or
 	// Sigma2_Resume tag 3).

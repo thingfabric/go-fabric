@@ -149,7 +149,7 @@ func paseHandshakeToPake3(t *testing.T, a *PaseAdapter) []byte {
 	}
 
 	// 3. Build the SPAKE2+ context from the captured wire bytes —
-	//    this MUST match what the adapter computed internally.
+	//    this must match what the adapter computed internally.
 	h := sha256.New()
 	h.Write([]byte(spake2.MatterContext))
 	h.Write(reqBytes)
@@ -252,7 +252,7 @@ func TestPaseAdapter_CallbackInvokedOnSuccess(t *testing.T) {
 
 // TestPaseAdapter_OnEstablishedRunsOutsideAdapterLock — the daemon's
 // production pickup callback reads adapter state (PeerSessionParams)
-// while handling OnSessionEstablished, so the callback MUST run
+// while handling OnSessionEstablished, so the callback must run
 // outside the adapter mutex. Invoked under a.mu it self-deadlocks
 // the PASE receive goroutine: the commissioner never receives the
 // closing SESSION_ESTABLISHMENT_SUCCESS StatusReport and times out

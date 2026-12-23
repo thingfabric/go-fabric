@@ -28,7 +28,7 @@ proxy); the go-fabric tree beyond the concept, `controller/commissioner/errors.g
 
 **Suggested §F wording:** "matter.js logs the flow and raises typed errors (plus structured attestation findings); it bundles no attempt and assigns no responsibility or steps; on the device side it only counts failed attempts."
 
-### 1.2 matterjs-server — the concept does not name it; it MUST, and "hat keiner" needs narrowing
+### 1.2 matterjs-server — the concept does not name it; it has to, and "hat keiner" needs narrowing
 
 - matterjs-server **does classify commissioning failures for the client**: `CommissionFailureReason = "not-discovered" | "passcode-mismatch" | "invalid-payload" | "attestation-rejected" | "timeout" | "other"` (`packages/ws-client/src/models/model.ts:1756-1763`), sent as `reason` on the error result beside `status` / `cluster_status` (`:1765-1772`).
 - The mapping is `commissionFailureOf` (`packages/ws-controller/src/controller/ControllerCommandHandler.ts:320-347`): `PasscodeMismatchError` → `passcode-mismatch` with a user sentence (`:331-335`); `TimeoutError | CommissioningTimeoutError | DiscoveryIncompleteError` → `timeout` (`:337-338`); `DiscoveryError` → `not-discovered` (`:343-344`); else `other`.

@@ -357,6 +357,8 @@ func (s *standing) specification(name string) (cell, error) {
 	switch {
 	case !ok:
 		return cell{notApplicable, "no text of the module"}, nil
+	case len(capitals(texts)) > 0:
+		return cell{open, fmt.Sprintf("line %d has a keyword in capitals: %s", capitals(texts)[0], inLowerCase)}, nil
 	case !compared || held.hash != specHash(texts):
 		return cell{open, "its words were not compared: run `make spectext-report`"}, nil
 	case held.runs > 0:

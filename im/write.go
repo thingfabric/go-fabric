@@ -69,7 +69,7 @@ type AttributeWrite struct {
 	Path  ConcreteAttributePath
 	Value AttributeValue
 	// DataVersion is optional per spec; when present (HasDataVersion,
-	// 0 included) the device MUST surface DataVersionMismatch if its
+	// 0 included) the device must surface DataVersionMismatch if its
 	// current version differs.
 	DataVersion    datatype.DataVersion
 	HasDataVersion bool
@@ -538,7 +538,7 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	if otherNode && (!w.Path.HasEndpoint || !w.Path.HasCluster || !w.Path.HasAttribute) {
 		return elementDone
 	}
-	// A write path MUST name a concrete cluster and attribute. Matter
+	// A write path must name a concrete cluster and attribute. Matter
 	// reserves wildcards for Read/Subscribe; a wildcard-attribute write
 	// has no per-attribute privilege to gate on, so it would apply one
 	// value — under one flat Operate check — to every attribute the
@@ -699,8 +699,7 @@ func (h *writeHandler) record(w AttributeWrite, results []WriteResult) {
 		h.lastWritten = &p
 	}
 	for _, res := range results {
-		// When a cluster-specific status is conveyed, the outer global
-		// status MUST be FAILURE (not a more specific global code).
+		// With a code of the cluster's own the general part is FAILURE.
 		// Mirrors matter.js
 		// packages/protocol/src/action/server/AttributeWriteResponse.ts:394-397
 		// at effbe2151 (#3988, Matter §7.10.7).

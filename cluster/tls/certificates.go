@@ -86,7 +86,7 @@ type CertificateManagementConfig struct {
 // session that carries Large Messages ([contract.Subject.LargeMessage]);
 // over any other transport an entry carries its id and fabric alone, the
 // certificate fields omitted. The specification forbids them there (Core
-// §14.4.4.3, §14.4.4.4, §14.4.5.2, §14.4.5.4: a SHALL NOT),
+// §14.4.4.3, §14.4.4.4, §14.4.5.2, §14.4.5.4),
 // TC_TLSCERT_2_2.py:126-132 and TC_TLSCERT_2_9.py:174-181 at 043d5633
 // check it, and chip encodes the id-only struct
 // (TLSCertificateManagementCluster.cpp:114, :151-155, :170-171 at

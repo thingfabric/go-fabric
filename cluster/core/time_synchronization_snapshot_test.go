@@ -19,8 +19,8 @@ import (
 )
 
 // TestTimeSnapshotPosixFollowsTimeSynchronization mirrors matter.js
-// GeneralDiagnosticsServer.timeSnapshot: PosixTimeMs is set only when the
-// node has a TimeSynchronization cluster whose UTCTime is not null — and
+// GeneralDiagnosticsServer.timeSnapshot: PosixTimeMs is the
+// UTCTime the TimeSynchronization server holds, or nothing — and
 // TC-DGGEN-2.4 fails a node that reports one without it.
 func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 	t.Parallel()

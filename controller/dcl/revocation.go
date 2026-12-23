@@ -440,7 +440,7 @@ const maxCRLSize = 1 << 20
 // effbe2151): a client error is a rejection; statuses of 500 and above, 408
 // and 429 are transient. The point's URL may be http or https: matter.js
 // fetches it without a scheme check (DclCertificateService.ts:1639-1641), and
-// the schema text it carries names both schemes, one of which a URL SHALL use
+// the schema text it carries allows both schemes for the URL
 // (Core §11.23.11.8;
 // packages/types/src/dcl/device-attestation-revocation.ts:98-101 at
 // effbe2151); either way the destination is guarded

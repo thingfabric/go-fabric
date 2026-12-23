@@ -342,9 +342,9 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields) // a host's handler first ([specserver.SelfHeld.Handle])
 }
 
-// resetCondition carries out ResetCondition: the host resets the
-// resource, then Condition shows full availability and ChangeIndication
-// Ok. Full availability is 100 % for a condition that degrades downwards
+// resetCondition carries out ResetCondition: the host is asked
+// first, then Condition goes to its best value and ChangeIndication to
+// Ok. The best value is 100 % for a condition that degrades downwards
 // and 0 % for one whose value rises as it wears
 // (DegradationDirectionEnum Up). The command answers with a status only.
 func (s *Server) resetCondition(ctx context.Context, _ any) (any, error) {

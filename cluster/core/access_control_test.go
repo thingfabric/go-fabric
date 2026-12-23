@@ -571,7 +571,7 @@ func TestAccessControl_ACLWriteEmitsEntryChanged(t *testing.T) {
 // TestAccessControl_FabricScopedRead_ReturnsCallerFabricACL pins the
 // Bug M fix: AccessControl.ACL is a fabric-scoped attribute. When the
 // IM dispatcher hands a fabric-filter context (CASE session post-
-// AddNOC), MatterReadFiltered MUST return ACL entries for THAT fabric,
+// AddNOC), MatterReadFiltered must return ACL entries for THAT fabric,
 // not whatever was last stamped via SetCurrentFabric (only ever set
 // by ACL writes — zero on fresh CASE).
 //
@@ -609,7 +609,7 @@ func TestAccessControl_FabricScopedRead_ReturnsCallerFabricACL(t *testing.T) {
 	// seededACLStore.ListACL filters by fabricIndex parameter — see
 	// helpers above. Implementation note: the fake's ListACL ignores
 	// the fabric arg and returns the full list, so the cluster-level
-	// filter applies AFTER the store call. Either way, the wire MUST
+	// filter applies AFTER the store call. Either way, the wire must
 	// produce a non-empty list when fabric is provided.
 	if len(got) == 0 {
 		t.Fatalf("ACL list is empty — Bug M regression: Apple reads empty list on CASE Subscribe and rejects fabric")

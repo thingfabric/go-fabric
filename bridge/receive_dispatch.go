@@ -491,8 +491,8 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, rx inbound, dispatche
 	// A write inside a running timed window may not be chunked, whatever
 	// its own Timed flag says, and this is judged before the timed gate —
 	// matter.js InteractionServer.ts:422-429 at effbe2151
-	// (`receivedWithinTimedInteraction && moreChunkedMessages`): a timed
-	// write SHALL NOT be chunked (Core §10.7.6.2). The window goes with the refusal, as the exchange does
+	// (`receivedWithinTimedInteraction && moreChunkedMessages`): Core
+	// §10.7.6.2 rules out chunking for a write inside a timed interaction. The window goes with the refusal, as the exchange does
 	// in matter.js.
 	if req.MoreChunkedMessages && b.timedWindowRunning(rx.hdr.SessionID, rx.proto.ExchangeID) {
 		b.routing.timedDeadlines.Delete(mrp.ExchangeKey{SessionID: rx.hdr.SessionID, ExchangeID: rx.proto.ExchangeID})
@@ -586,7 +586,7 @@ func (b *Bridge) applyWrite(ctx context.Context, rx inbound, dispatcher im.Dispa
 	b.endWriteChunk(txKey, tx, req.MoreChunkedMessages)
 	b.reportWrittenAttributes(ctx, outcome.Results)
 	// Honor SuppressResponse=true per Matter §10.7.6.1: when the
-	// initiator opts out of the WriteResponse the server MUST
+	// initiator opts out of the WriteResponse the server must
 	// elide it. matter.js InteractionServer.ts and chip
 	// WriteHandler.cpp both gate the reply on this flag. We still
 	// drive the side-effects (cluster writes already happened

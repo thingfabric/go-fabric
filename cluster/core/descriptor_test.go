@@ -295,7 +295,7 @@ func TestDescriptor_ServerListProvider_Overrides(t *testing.T) {
 			t.Errorf("ServerList[%d]=0x%04X, want 0x%04X", i, id, want[i])
 		}
 	}
-	// Bug-K guard: the static 0xDEAD entry MUST NOT leak through when
+	// Bug-K guard: the static 0xDEAD entry must not leak through when
 	// a provider is set. Re-derivation per read is the matter.js
 	// contract — drift between mounted set and advertised list is
 	// rejected by Apple's HAP mapper as schematic inconsistency.

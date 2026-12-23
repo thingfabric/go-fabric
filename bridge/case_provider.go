@@ -24,7 +24,7 @@ import (
 // gets stuck in `Finished` after the first successful Sigma3 and
 // rejects every subsequent Sigma1 with `ProcessSigma1 already called`.
 //
-// The factory MUST return a fresh, fully-configured CaseAdapter on every call (sigma
+// The factory must return a fresh, fully-configured CaseAdapter on every call (sigma
 // responder seeded from the current operational identity, fabric
 // verifier, CaseConfig.OnEstablished set). Of two messages of one
 // handshake that ask at once, the adapter of one may go unused; its staked id

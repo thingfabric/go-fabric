@@ -36,7 +36,7 @@ import (
 // Withdraw removes the service from the active set.
 //
 // Mirrors matter.js MdnsServer.ts::close — after a goodbye the record
-// MUST NOT be served any longer; Active() reflects this immediately.
+// must not be served any longer; Active() reflects this immediately.
 func TestParityMatterJS_Goodbye_WithdrawRemovesFromActive(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

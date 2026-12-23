@@ -161,3 +161,7 @@ run ends. When you move or add a package the reference daemon links,
 module's tag (`ble/bluez/vX.Y.Z`) gets no GitHub release; the workflow
 checks that the module builds against the versions it requires
 (`script/nested-release-check.sh`).
+
+Before a release pull request a maintainer who has the specification's text runs
+`make spectext-sense` and reads what it lists
+([provenance.md](docs/reference/provenance.md), "The specification's text").

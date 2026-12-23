@@ -356,7 +356,7 @@ func unicastReplyHeader(requestHdr *message.Header) message.Header {
 	// Mirror node-id routing: peer is ALWAYS the destination, we
 	// (the bridge) are the source. chip-tool's commissioner sets
 	// HasSourceNodeID=true on inbound PASE messages with a random
-	// non-zero ephemeral NodeID; the bridge's reply MUST echo it as
+	// non-zero ephemeral NodeID; the bridge's reply must echo it as
 	// DestNodeID with DestSize=DestNodeID, otherwise chip-tool drops
 	// the datagram with "malformed unsecure packet with source
 	// 0x...0 destination 0x...0". Per Matter §4.13.2.1.

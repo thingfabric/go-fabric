@@ -5,7 +5,7 @@ package bridge
 
 // White-box reproducers for the wrong-passcode PASE brute-force gap: a
 // Pake3 key-confirmation mismatch (the on-wire symptom of a wrong
-// setup passcode) MUST count toward the PASE brute-force cap, exactly
+// setup passcode) must count toward the PASE brute-force cap, exactly
 // as matter.js counts every PASE pairing failure that established no session
 // toward the cap of the window (packages/protocol/src/session/pase/
 // PaseServer.ts:102-103, :118-120, :185-188 at effbe2151). Previously the

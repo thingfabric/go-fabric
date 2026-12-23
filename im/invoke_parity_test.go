@@ -206,7 +206,7 @@ func TestInvokeParity_CommandSender_InvalidMessage(t *testing.T) {
 // (TestCommandSender_ExtendableCallbackBuildingBatchCommandSuccess).
 //
 // Invariant: when CommandRef is present in the InvokeRequest entry, the
-// same CommandRef MUST be echoed in the InvokeResponseIB (both
+// same CommandRef must be echoed in the InvokeResponseIB (both
 // CommandData and CommandStatus branches).
 func TestInvokeParity_CommandSender_ExtendableCallbackBatchCommandRefEcho(t *testing.T) {
 	t.Parallel()
@@ -249,7 +249,7 @@ func TestInvokeParity_CommandSender_ExtendableCallbackBatchCommandRefEcho(t *tes
 // does NOT set a CommandRef on the outgoing CommandDataIB.
 //
 // Invariant: when HasCommandRef=false on the CommandInvocation, the
-// response entry MUST also have HasCommandRef=false — the bridge must not
+// response entry must also have HasCommandRef=false — the bridge must not
 // fabricate a CommandRef that was not present in the request.
 func TestInvokeParity_CommandSender_CommandRefAbsent(t *testing.T) {
 	// Mirrors chip src/app/tests/TestCommandInteraction.cpp:1450

@@ -1581,7 +1581,7 @@ func caseDD35() goCertCase {
 		tc: "TC-DD-3.5", line: 153, role: roleDUT, pics: []string{"MCORE.ROLE.COMMISSIONER"},
 		finalize: d.finalize,
 		steps: []goStep{
-			{n: "1", line: 154, title: "Commissioner has regulatory and fabric information and accurate date, time and timezone", run: func(*goTH) error {
+			{n: "1", line: 154, title: "The DUT knows the region, its fabric, and the date and time", run: func(*goTH) error {
 				return goSkip("the date, time and timezone on the DUT need a person in front of the DUT; no adapter reads them (TC-DD-3.5.test.ts:158-163)")
 			}},
 			{n: "2", line: 167, title: "Commissioner and Commissionee discover each other and connect", run: func(th *goTH) error {
@@ -1624,7 +1624,7 @@ func caseDD35() goCertCase {
 			{n: "7", line: 207, title: "Commissioner configures operational credentials", run: stage("trustedRoot", "the TH installed the trusted root certificate")},
 			{n: "8", line: 213, title: "Commissioner configures itself as administrator in ACL", run: stage("adminAcl", "the TH created the administrator ACL entry")},
 			{n: "9", line: 219, title: "Commissioner configures operational network on TH", na: onEthernet},
-			{n: "10", line: 223, title: "Commissioner instructs Commissionee to connect to operational network", na: onEthernet},
+			{n: "10", line: 223, title: "The DUT sends the TH to the operational network", na: onEthernet},
 			{n: "12", line: 229, title: "Commissioner starts discovery of TH using Operational Discovery", run: func(th *goTH) error {
 				if d.node == nil {
 					return errors.New("the DUT holds no node; step 2 must run first")

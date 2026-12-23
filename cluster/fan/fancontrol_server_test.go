@@ -557,7 +557,7 @@ func TestStepAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 
 // TestWriteAdvancesTheDataVersionOnlyOnAChange: a write that leaves every
 // attribute as it was — a setting written over itself, a null
-// PercentSetting or SpeedSetting, which SHALL leave the value —
+// PercentSetting or SpeedSetting, which shall leave the value —
 // leaves the DataVersion; a write that changed the fan advances it once,
 // as Step does. Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 and

@@ -1004,7 +1004,7 @@ gives up after three immediate attempts with Failure. TC-SU-2.5 waits for a
 new download after a failed ApplyUpdateRequest: the requestor drops the
 image and starts over, and applies an image only after the provider's
 Proceed (`BD-Matter-OTARequestor-NoApplyWithoutProceed`, an owner decision
-on a security path; Core §11.20.3.6 asks no more than a SHOULD here, so it
+on a security path; Core §11.20.3.6 only recommends it, so it
 is no ADR 0037 instance). TC-SU-2.2 step 6 lets a query go unanswered and
 wants the return to Idle with reason Failure; matter.js reports Success
 (Core §11.20.7, ADR 0037, `BD-Spec-OTARequestor-QueryFailureReason`).

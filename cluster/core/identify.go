@@ -85,11 +85,11 @@ type Identify struct {
 	// pointer, created on first use, so Identify stays comparable.
 	changes atomic.Pointer[cluster.AttributeChanges]
 
-	// Countdown-Timer state: a running IdentifyTime SHALL go down by one
-	// each second (Application Cluster §1.2.5.1). One goroutine per Identify cluster decrements every
+	// Countdown state: while it runs, IdentifyTime counts down once a
+	// second (Application Cluster §1.2.5.1). One goroutine per Identify cluster decrements every
 	// second until either zero is reached or a write/command sets a
 	// new non-zero value (in which case the existing goroutine
-	// continues with the new value). The instance MUST therefore
+	// continues with the new value). The instance must therefore
 	// outlive a single dispatch — a per-call instance both loses the
 	// state and strands one ticker goroutine per invoke.
 	//

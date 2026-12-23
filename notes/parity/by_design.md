@@ -2990,10 +2990,10 @@ and a file found in the download location when a query begins is deleted,
 not applied (`queryForUpdate`, `validateApplyUpdate` in
 `cluster/core/ota_requestor_query.go`). An image is therefore applied only
 after the provider's Proceed. The specification does not require this:
-Core §11.20.3.6 makes the re-query a SHOULD and allows the unapproved apply
-as a MAY after at least 3 attempts or 24 hours, so this is no ADR 0037
+Core §11.20.3.6 recommends the re-query and allows the unapproved apply
+after at least 3 attempts or 24 hours, so this is no ADR 0037
 instance but an owner-decided divergence on a security path (wizard W1b,
-2026-12-21), stricter than the specification's MAY. Reason: a requestor
+2026-12-21), stricter than the specification. Reason: a requestor
 never runs an image its provider has not released. Cost: an answer lost in
 transit costs a new download, and an image downloaded before a restart is
 downloaded again. Pinned by `TestOTARequestor_FailedApplyRequestDropsTheImage`
@@ -7051,9 +7051,8 @@ Review II, phase 6a (R2-P6-conc-1109): a removal that will be refused because th
 
 *Spec over matter.js* (ADR 0037; owner wizard W1b, 2026-12-21, reversing
 the decision of 2026-10-28 to serve the full certificates on every read).
-Core §14.4.4.3 and §14.4.5.2 say the Certificate field of a TLSCertStruct
-read over a transport that is not Large-Message capable "SHALL NOT be
-included"; §14.4.4.4 and §14.4.5.4 say the same of ClientCertificate and
+Core §14.4.4.3 and §14.4.5.2 leave the Certificate field of a TLSCertStruct
+out of a read over a transport without large messages; §14.4.4.4 and §14.4.5.4 say the same of ClientCertificate and
 IntermediateCertificates in TLSClientCertificateDetailStruct.
 `TC_TLSCERT_2_2.py:126-132` (step 5; again at step 8, :141-147) and
 `TC_TLSCERT_2_9.py:174-181` (step 13) at `043d5633` assert the field
@@ -7066,7 +7065,7 @@ subclass; the requirement is documentation text only,
 adaptation is in play. `cluster/tls.CertificateManagement.readScoped`
 (`cluster/tls/certificates.go`, `rootStructOver`, `clientStructOver`) gives
 a peer each entry's id and fabric alone unless `contract.Subject.LargeMessage`
-is set; a NULL ClientCertificate (CSR pending), which the SHALL NOT does not
+is set; a NULL ClientCertificate (CSR pending), which the sections do not
 cover, is omitted too, as chip omits it. The bridge sets `LargeMessage` on
 the subject of a Read and of a subscription's priming report from the route
 the request came on, and on every later report from the route that report
@@ -7085,8 +7084,8 @@ the module preferred matter.js's generated default over chip for an
 ### BD-Spec-OTARequestor-BDXIdleTimeOut — a BDX download whose provider falls silent is held for the idle window and ends in TimeOut
 
 *Spec over matter.js* (ADR 0037; owner wizard W1b, 2026-12-21). Core
-§11.20.3.5 lists BDX constraints that SHALL be followed, among them an idle
-time-out of no less than 5 minutes before a transfer is aborted; the bullet
+§11.20.3.5 sets limits for the BDX transfer, one of them that an idle
+transfer is given at least five minutes; the bullet
 names no role, so it binds the requestor too. `TC_SU_2_2.py` at `043d5633`
 kills the provider (`:877-880`), asserts at least 300 s until Idle (`:898`),
 a DownloadError with BytesDownloaded above 0 (`:947`) and a StateTransition
@@ -7136,9 +7135,9 @@ diff read SU-fable, 2026-12-21. Pinned by
 ### BD-Spec-OTARequestor-QueryFailureReason — a query that fails returns to Idle with reason Failure
 
 *Spec over matter.js* (ADR 0037; owner wizard W1b, 2026-12-21: on TC-SU-2.2
-the requestor follows the specification). The StateTransition event's Reason
-SHALL be the reason the event was generated for, and Success is defined as
-the success, Failure as the failure of a prior operation (Core §11.20.7.4,
+the requestor follows the specification). The StateTransition event
+carries a Reason; Success and Failure refer to the outcome of the
+operation before it (Core §11.20.7.4,
 §11.20.7.7); the two together, no single sentence, require Failure here.
 `TC_SU_2_2.py` step 6 at `043d5633` kills the provider before the
 announcement (`:1213-1214`) and requires a StateTransition Querying → Idle
@@ -10357,7 +10356,7 @@ matter.js writes the requestor's Operate/CASE entry into the ACL of `fabricAutho
 
 ### BD-chip-WiFiInterfaceEnabled-DriverSwitch — a Wi-Fi InterfaceEnabled write switches the interface through an optional driver capability; without it false is INVALID_ACTION, and true succeeds
 
-Under the Ahead row of `BD-chip-WiFiNetworkCommissioningServer`. connectedhomeip hands a write of InterfaceEnabled to the driver's `SetEnabled` and answers INVALID_ACTION when that returns `CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE`, applying the rule that writing false SHALL fail with INVALID_ACTION where disabling is not supported to every interface; Core §11.9.6.5 states it for Ethernet interfaces (`src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:1120-1132`; `NetworkCommissioningCluster.h:134`, `:144` at `6170af84`); the base driver's `SetEnabled` returns that error and its `GetEnabled` true (`src/include/platform/NetworkCommissioning.h:225-234`), and no file under `src/platform/Linux` names either (searched). The module follows it through the optional `contract.WiFiInterfaceSwitcher` (`contract/wifi.go:49-60`; owner decision 80; review II, R2-P4-cert-04): a write that changes the value asks the driver to switch, and the attribute takes the value once it did; without the capability, or when the driver answers `errors.ErrUnsupported`, the write is INVALID_ACTION (`switchInterface`, `cluster/core/network_commissioning_wifi.go:746-769`). Two differences from connectedhomeip follow from one rule, that a write of the value already held changes nothing (`:752-754`; matter.js's rule for every attribute, `packages/node/src/behavior/state/managed/Datasource.ts:1456-1457`, `:1476-1481` at `db021da0`): a write of true to a driver without the switch succeeds — the attribute reads true there — where connectedhomeip's base driver refuses `SetEnabled(true)` as well and the write answers INVALID_ACTION; and an unchanged write calls no driver and advances no DataVersion, where connectedhomeip calls `SetEnabled` on every write (`:1124`). By design (owner decision 80): true is accepted as it is. A false an earlier version stored without a switch is not restored, InterfaceEnabled reads true (`:716-728`). Who sees it: a controller that writes true to a node whose driver cannot switch its interface. Pinned by `cluster/core:TestWiFiInterfaceEnabledWithoutASwitch`, `TestWiFiInterfaceEnabledSwitchesTheInterface` and `TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange`.
+Under the Ahead row of `BD-chip-WiFiNetworkCommissioningServer`. connectedhomeip hands a write of InterfaceEnabled to the driver's `SetEnabled` and answers INVALID_ACTION when that returns `CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE`, applying to every interface the rule that an interface that cannot be disabled refuses a write of false; Core §11.9.6.5 states it for Ethernet interfaces (`src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:1120-1132`; `NetworkCommissioningCluster.h:134`, `:144` at `6170af84`); the base driver's `SetEnabled` returns that error and its `GetEnabled` true (`src/include/platform/NetworkCommissioning.h:225-234`), and no file under `src/platform/Linux` names either (searched). The module follows it through the optional `contract.WiFiInterfaceSwitcher` (`contract/wifi.go:49-60`; owner decision 80; review II, R2-P4-cert-04): a write that changes the value asks the driver to switch, and the attribute takes the value once it did; without the capability, or when the driver answers `errors.ErrUnsupported`, the write is INVALID_ACTION (`switchInterface`, `cluster/core/network_commissioning_wifi.go:746-769`). Two differences from connectedhomeip follow from one rule, that a write of the value already held changes nothing (`:752-754`; matter.js's rule for every attribute, `packages/node/src/behavior/state/managed/Datasource.ts:1456-1457`, `:1476-1481` at `db021da0`): a write of true to a driver without the switch succeeds — the attribute reads true there — where connectedhomeip's base driver refuses `SetEnabled(true)` as well and the write answers INVALID_ACTION; and an unchanged write calls no driver and advances no DataVersion, where connectedhomeip calls `SetEnabled` on every write (`:1124`). By design (owner decision 80): true is accepted as it is. A false an earlier version stored without a switch is not restored, InterfaceEnabled reads true (`:716-728`). Who sees it: a controller that writes true to a node whose driver cannot switch its interface. Pinned by `cluster/core:TestWiFiInterfaceEnabledWithoutASwitch`, `TestWiFiInterfaceEnabledSwitchesTheInterface` and `TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange`.
 
 ### BD-Matter-FailedReadAnswersItsPath — a read that fails in a server answers FAILURE for its path, where matter.js fails the interaction
 
@@ -10421,7 +10420,7 @@ matter.js holds a peer's sessions in one set over one exchange layer: the peer's
 
 ### BD-Matter-Controller-DclDownloadDestination — a URL a ledger names is fetched from public addresses only, an OTA record's over https only
 
-matter.js hands a ledger record's OTA URL to the platform's `fetch` with the method and a timeout and no redirect option (`packages/protocol/src/dcl/DclOtaUpdateService.ts:690-693` at `db021da0`), so redirects are the platform fetch's default, and a CRL distribution point's URL the same way (`packages/protocol/src/dcl/DclCertificateService.ts:1639-1641`), with no check of the scheme in that file; the schema text it carries allows either scheme for a distribution point: a URL SHALL use http or https (Core §11.23.11.8; `packages/types/src/dcl/device-attestation-revocation.ts:98-101`). connectedhomeip's revocation-set script fetches a distribution point with no scheme check either (`credentials/generate_revocation_set.py:356`, `:459` at `6170af84`). Here, in `controller/dcl`, without a host `Client.HTTPClient`: a URL a ledger record names (an OTA image, or a CRL distribution point over http or https) and a URL the GitHub development-certificate mirror's API answers name connect to public addresses only. Loopback, private, link-local, unspecified and multicast destinations (IPv4, IPv6, IPv4-mapped) are refused at the dial, for the URL and every redirect hop. Behind the environment's proxy, a URL or redirect hop whose host is `localhost` or such an IP address is refused before it is handed over; the host is judged as net/http sends it, lower-cased, without a trailing dot, an IPv4 address in any inet_aton-style spelling counts, a host outside ASCII is not handed to a proxy, and a host name behind a proxy is the proxy's to resolve. Other special-use ranges (100.64.0.0/10, 64:ff9b::/96, 2002::/16) are not refused. A ledger record's OTA URL is fetched over `https:` only. A URL the host supplies itself (`OTAVersions.DownloadHostURL`, which `softwareupdate.Images.UpdateInfoFromURL` uses) keeps http and any address. `Client.AllowPrivateDestinations` admits the refused destinations, read from the client of the download (the `TestClient` for a test-net record); a host `HTTPClient` is the host's policy and is not guarded. By design (owner decisions 116 and 116a): these URLs come from ledger data, not from the host; a distribution point keeps http, as the schema allows and both references fetch it. Who sees it: a lab whose ledger names hosts on its local network, which sets `AllowPrivateDestinations`; a ledger record whose OTA URL is `http:`, whose download fails. Pinned by `controller/dcl:TestPublicDestination`, `TestOTADownloadConnectsToPublicDestinationsOnly`, `TestOTADownloadByURLSchemesAndDestinations` and `TestGuardJudgesTheHostAsSent`, and by `controller/softwareupdate:TestImagesDownloadByOrigin`.
+matter.js hands a ledger record's OTA URL to the platform's `fetch` with the method and a timeout and no redirect option (`packages/protocol/src/dcl/DclOtaUpdateService.ts:690-693` at `db021da0`), so redirects are the platform fetch's default, and a CRL distribution point's URL the same way (`packages/protocol/src/dcl/DclCertificateService.ts:1639-1641`), with no check of the scheme in that file; the schema text it carries allows either scheme for a distribution point (Core §11.23.11.8 allows http and https for the URL; `packages/types/src/dcl/device-attestation-revocation.ts:98-101`). connectedhomeip's revocation-set script fetches a distribution point with no scheme check either (`credentials/generate_revocation_set.py:356`, `:459` at `6170af84`). Here, in `controller/dcl`, without a host `Client.HTTPClient`: a URL a ledger record names (an OTA image, or a CRL distribution point over http or https) and a URL the GitHub development-certificate mirror's API answers name connect to public addresses only. Loopback, private, link-local, unspecified and multicast destinations (IPv4, IPv6, IPv4-mapped) are refused at the dial, for the URL and every redirect hop. Behind the environment's proxy, a URL or redirect hop whose host is `localhost` or such an IP address is refused before it is handed over; the host is judged as net/http sends it, lower-cased, without a trailing dot, an IPv4 address in any inet_aton-style spelling counts, a host outside ASCII is not handed to a proxy, and a host name behind a proxy is the proxy's to resolve. Other special-use ranges (100.64.0.0/10, 64:ff9b::/96, 2002::/16) are not refused. A ledger record's OTA URL is fetched over `https:` only. A URL the host supplies itself (`OTAVersions.DownloadHostURL`, which `softwareupdate.Images.UpdateInfoFromURL` uses) keeps http and any address. `Client.AllowPrivateDestinations` admits the refused destinations, read from the client of the download (the `TestClient` for a test-net record); a host `HTTPClient` is the host's policy and is not guarded. By design (owner decisions 116 and 116a): these URLs come from ledger data, not from the host; a distribution point keeps http, as the schema allows and both references fetch it. Who sees it: a lab whose ledger names hosts on its local network, which sets `AllowPrivateDestinations`; a ledger record whose OTA URL is `http:`, whose download fails. Pinned by `controller/dcl:TestPublicDestination`, `TestOTADownloadConnectsToPublicDestinationsOnly`, `TestOTADownloadByURLSchemesAndDestinations` and `TestGuardJudgesTheHostAsSent`, and by `controller/softwareupdate:TestImagesDownloadByOrigin`.
 
 ### BD-Matter-OwedFabricEvents — a fabric's rolled-back add or update is recorded in the store until the fabric hooks have heard it
 

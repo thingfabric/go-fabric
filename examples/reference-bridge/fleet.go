@@ -187,7 +187,7 @@ const thermometerCelsius = 21.5
 //   - The head travels for [valveTravel]. Open and Close set TargetState
 //     and report CurrentState Transitioning; when the head arrives,
 //     CurrentState reads the new position and TargetState goes back to
-//     null — the specification's "no target is set, the change is done"
+//     null: the valve is where it was sent
 //     (TC-VALCC-3.1 waits for exactly that pair of reports).
 //   - The timer is real. A timed opening stores its deadline and arms a
 //     timer for it; when it fires the valve closes itself and notifies, so

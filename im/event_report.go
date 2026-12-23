@@ -271,7 +271,7 @@ func (rep EventReport) marshal(enc *tlv.Encoder, valueWriter EventDataWriter) {
 		_ = enc.EndContainer()
 	} else {
 		enc.StartStruct(tlv.ContextTag(tagEventReportData))
-		// IsUrgent is a SubscribeRequest path qualifier; it MUST NOT appear in
+		// IsUrgent is a SubscribeRequest path qualifier; it must not appear in
 		// an EventDataIB path. Mirrors matter.js
 		// packages/protocol/src/interaction/AttributeDataEncoder.ts:137 at
 		// effbe2151 (#3988, Matter §8.9.3.4), which deletes isUrgent before

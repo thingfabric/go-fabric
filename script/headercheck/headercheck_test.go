@@ -286,6 +286,7 @@ func fixture(t *testing.T) (root string, dirs clones, put func(name, text string
 	put(fileheader.ReadsFile, "")
 	put(fileheader.WordsFile, "")
 	put(specFile, "")
+	put(senseFile, "")
 	put(fileheader.NoticesPage, noticesPage)
 	put(fileheader.CHIPFile, "")
 	put(fileheader.NoticesFile, notices)

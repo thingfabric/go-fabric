@@ -222,8 +222,8 @@ type ICDAdvertisement struct {
 	Mode icddef.OperatingModeEnum
 	// ActiveThreshold is ActiveModeThreshold, the SAT key.
 	ActiveThreshold time.Duration
-	// OmitIdleInterval is true for a LIT ICD, which SHOULD NOT advertise
-	// SII.
+	// OmitIdleInterval is true for a LIT ICD, whose record leaves the SII
+	// key out (Core §9.15.1.6.2).
 	OmitIdleInterval bool
 }
 

@@ -543,7 +543,7 @@ type OpcredsConfig struct {
 	//
 	// A successful AddNOC re-stamps the fail-safe with the fabric it
 	// installed ([FailSafeControl.SetCurrentFabric]). The
-	// fail-safe SHALL then belong to that fabric (Core §11.18.6.8). Both
+	// fail-safe shall then belong to that fabric (Core §11.18.6.8). Both
 	// references do it inside the cluster — chip
 	// OperationalCredentialsCluster.cpp:558 SetAddNocCommandInvoked at
 	// 043d5633 and matter.js packages/protocol/src/common/
@@ -1385,7 +1385,7 @@ func (o *OperationalCredentials) readScoped(ctx context.Context, attrID datatype
 		return o.readPlain(ctx, attrID)
 	}
 	// CurrentFabricIndex per Matter §11.18.5.6 is the FabricIndex of
-	// the requesting session. On CASE (fabricIndex > 0) we MUST return
+	// the requesting session. On CASE (fabricIndex > 0) we must return
 	// the session-fabric — Apple Multi-Admin Hub#1 reads on its CASE
 	// session 1 and expects `1`, not Hub#2's `2` (which the global
 	// `o.currentFabric` would leak after a second AddNOC). Apple's Hub#1
@@ -2401,7 +2401,7 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 		return addNOCStaged{}, o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusInvalidNoc, "the fabric's IPK could not be stored", err)
 	}
 
-	// Per Matter Core §11.18.6.8 the AddNOC implementation MUST
+	// Per Matter Core §11.18.6.8 the AddNOC implementation must
 	// install a default Access Control entry granting the
 	// CaseAdminSubject Administer privilege on every cluster of every
 	// endpoint. Without it the freshly-paired controller's first read
@@ -2592,7 +2592,7 @@ func nocVerifier(rcac, rootPublicKey []byte) (*mattercert.Verifier, error) {
 //     fabricIdToValidate from the existing fabric fed into
 //     ValidateIncomingNOCChain). A non-operational node id is
 //     InvalidNodeOpId, every other failure InvalidNOC.
-//   - UpdateNOC SHALL NOT move the fabric to a different FabricID
+//   - UpdateNOC shall not move the fabric to a different FabricID
 //     (Matter §11.18.6.9; Fabric.ts:590-594, CertificateError → InvalidNOC).
 func (o *OperationalCredentials) validateUpdateNOCCert(ctx context.Context, fab store.FabricRecord, pendingKey, nocValue, icacValue []byte) (*mattercert.Certificate, *opcredsdef.NocResponse) {
 	noc, derr := mattercert.Decode(nocValue)
@@ -2692,7 +2692,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 		return nil, spec.Errorf(contract.StatusConstraintError, "core: UpdateNOC: session fabric %d does not match the FailSafe context's fabric %d", sessionFabric, armedFabric)
 	}
 	// UpdateNOC is fabric-scoped (Matter §11.18.6.9 — the NOC update
-	// SHALL target the fabric of the invoking session). Read the
+	// shall target the fabric of the invoking session). Read the
 	// FabricIndex from the IM context, NOT a globally stamped
 	// currentFabric (only ever set on a successful AddNOC). Mirrors
 	// matter.js OperationalCredentialsServer.ts:#updateNoc which reads
@@ -2803,7 +2803,7 @@ func (o *OperationalCredentials) handleUpdateFabricLabel(ctx context.Context, fi
 		// that names ConstraintError (OperationalCredentialsCluster.cpp:711-717).
 		return nil, spec.Errorf(contract.StatusConstraintError, "UpdateFabricLabel: label exceeds 32 UTF-8 bytes")
 	}
-	// Fabric-scoped command (Matter §11.18.6.11): SHALL target the
+	// Fabric-scoped command (Matter §11.18.6.11): shall target the
 	// fabric of the session that issued the Invoke, NOT a globally
 	// stamped `currentFabric` (which is only ever set on a successful
 	// AddNOC and on ACL writes — zero on every other CASE session
@@ -3258,7 +3258,7 @@ func (o *OperationalCredentials) rollbackFailedNOC(ctx context.Context, fabricIn
 }
 
 // nocVerificationFailure maps a failed NOC chain verification to its
-// NOCResponse: a matter-node-id outside the operational range is
+// NOCResponse: a node id that no operational node can have is
 // InvalidNodeOpId, every other certificate failure InvalidNOC. Mirrors
 // matter.js effbe2151 packages/node/src/behaviors/operational-credentials/
 // OperationalCredentialsServer.ts:180-184 (#mapNocErrors:

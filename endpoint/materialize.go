@@ -139,7 +139,7 @@ func (ep *Endpoint) innerClusterServers() ([]contract.ClusterServer, bool) {
 //
 //nolint:contextcheck // assembly-time: the availability probe is read and set with no request behind it
 func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contract.ClusterServer {
-	// Spec §9.5 + §9.13: every bridged endpoint MUST advertise both
+	// Spec §9.5 + §9.13: every bridged endpoint must advertise both
 	// the Descriptor cluster (DeviceTypeList containing BridgedNode +
 	// the primary type, plus a populated ServerList) and the
 	// BridgedDeviceBasicInformation cluster (NodeLabel + Reachable +

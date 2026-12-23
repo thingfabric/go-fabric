@@ -524,8 +524,12 @@ var (
 // TextWords are the words of a comment without its citations and numbers, so
 // neither parts a text in two.
 func TextWords(text string) []string {
-	text = reference.ReplaceAllString(citation.ReplaceAllString(text, " "), " ")
-	return slices.DeleteFunc(Words(text), func(w string) bool { return w[0] >= '0' && w[0] <= '9' })
+	return slices.DeleteFunc(Words(WithoutReferences(text)), func(w string) bool { return w[0] >= '0' && w[0] <= '9' })
+}
+
+// WithoutReferences is a comment without its citations.
+func WithoutReferences(text string) string {
+	return reference.ReplaceAllString(citation.ReplaceAllString(text, " "), " ")
 }
 
 // HashWords is the hash of words, for a list that names a text without

@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS matter_fabrics (
 );
 
 -- (fabric_id, root_public_key) is unique per Matter §11.18.4.5: the same
--- root MAY NOT add the same fabric twice.
+-- root may not add the same fabric twice.
 CREATE UNIQUE INDEX IF NOT EXISTS matter_fabrics_id_root
     ON matter_fabrics(fabric_id, root_public_key);
 

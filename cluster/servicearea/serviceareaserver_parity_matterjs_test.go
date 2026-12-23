@@ -132,8 +132,8 @@ func TestParityMatterJS_ServiceAreaServerTest(t *testing.T) {
 		// matter.js's case puts area 2 on map 3, which supportedMaps does
 		// not list, and accepts it: #assertSupportedAreas does not check
 		// map membership (ServiceAreaServer.ts:94-147). This module
-		// follows connectedhomeip there and refuses it: a MapID SHALL name
-		// a SupportedMaps entry (Application Cluster §1.17.5.4.2;
+		// follows connectedhomeip there and refuses it: a MapID outside
+		// SupportedMaps is refused (Application Cluster §1.17.5.4.2;
 		// ServiceAreaCluster.cpp:506-512 at 043d5633; R2-P6-fsm-1593, a
 		// divergence): the case runs with area 2 on map 1, and the
 		// map-3 form is refused.

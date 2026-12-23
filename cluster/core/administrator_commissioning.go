@@ -577,7 +577,7 @@ func statusCodeError(err error) im.StatusCodeError {
 }
 
 // Matter §11.19.8.1 OpenCommissioningWindow argument ranges. Values
-// outside these bounds MUST be rejected with PakeParameterError per
+// outside these bounds must be rejected with PakeParameterError per
 // the spec table 11.19.8.1.2.
 const (
 	pakeIterationsMin uint32 = 1000   // spec lower bound (Matter §3.10)

@@ -222,7 +222,7 @@ func TestParityMatterJS_BasicInfoServer_CapabilityMinimaFloorAt3(t *testing.T) {
 }
 
 // TestParityMatterJS_BasicInfoServer_ReachableAlwaysTrue pins the Reachable
-// attribute on the Root endpoint. The root BasicInformation MUST emit
+// attribute on the Root endpoint. The root BasicInformation must emit
 // Reachable=true so Apple Home's HMAccessory.Reachable signal stays true
 // after the bridge is added. matter.js bridge sample emits it as a
 // constant true.

@@ -762,8 +762,8 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 		// and its closer will not run. A callback's panic is contained by
 		// the emission and logged (review of PR A, low 2 of Fable's read).
 		//
-		// Step 4 of the commissioning's completion: the PASE sessions
-		// still established are cleared, at once and before the response
+		// Step 4 of the commissioning's completion: what PASE sessions
+		// there are end, at once and before the response
 		// goes out, after the window ended (onCommissioned) — through
 		// the closer the bridge wired
 		// (contract.GeneralCommissioningServer).

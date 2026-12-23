@@ -494,8 +494,8 @@ type OperationalServiceConfig struct {
 	// record: the node's ICD operating mode, 0 SIT or 1 LIT (matter.js
 	// MdnsAdvertisement.ts:217-219). nil for a node that is no ICD.
 	ICD *uint8
-	// OmitSessionIdleInterval leaves the SII key out: a LIT ICD SHOULD
-	// NOT advertise it (Core §9.15.1.6.2; matter.js
+	// OmitSessionIdleInterval leaves the SII key out, which Core
+	// §9.15.1.6.2 recommends for a LIT ICD (matter.js
 	// IcdManagementServer.ts:490-494 sets no idleInterval for LIT).
 	OmitSessionIdleInterval bool
 	// Logger receives the builder's diagnostics; nil is slog.Default().

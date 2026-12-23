@@ -236,7 +236,7 @@ func TestCaseAdapter_FullHandshake_HappyPath(t *testing.T) {
 // TestCaseAdapter_ProcessSigma3_OnEstablishedFiresExactlyOnce locks the
 // idempotent-retransmit guard: Apple Home's MRP layer resends Sigma3
 // when our StatusReport ACK is in flight. The responder treats the
-// second invocation as a no-op success — the adapter MUST NOT fire
+// second invocation as a no-op success — the adapter must not fire
 // onEstablished again, otherwise opMgr.openStaked would
 // register the same session id twice.
 func TestCaseAdapter_ProcessSigma3_OnEstablishedFiresExactlyOnce(t *testing.T) {
@@ -433,8 +433,8 @@ func buildResumeSigma1(t *testing.T) (sigma1Bytes, sharedSecret, resumptionID []
 
 // TestCaseAdapter_ProcessSigma1_ResumeFastPath drives a Sigma1 with
 // valid resume fields against a CaseAdapter whose responder has a
-// matching ResumptionStore wired. The reply opcode MUST be
-// SCOpcodeSigma2Resume (0x33) and the onEstablished callback MUST
+// matching ResumptionStore wired. The reply opcode must be
+// SCOpcodeSigma2Resume (0x33) and the onEstablished callback must
 // fire with the derived resume keys.
 func TestCaseAdapter_ProcessSigma1_ResumeFastPath(t *testing.T) {
 	t.Parallel()

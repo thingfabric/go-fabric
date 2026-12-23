@@ -49,7 +49,7 @@ var (
 	ErrInvalidPoint = errors.New("spake2: peer point is invalid")
 	// ErrConfirmationFailed is returned when a peer's confirmation
 	// tag does not match the locally-derived expectation. The caller
-	// MUST treat this as a fatal session-establishment error and
+	// must treat this as a fatal session-establishment error and
 	// reset the exchange — it is the canonical "wrong passcode" or
 	// "tampered transcript" signal.
 	ErrConfirmationFailed = errors.New("spake2: peer confirmation tag mismatch")

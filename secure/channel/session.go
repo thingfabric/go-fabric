@@ -19,7 +19,7 @@ import (
 var (
 	// ErrUnauthenticated is returned when the AES-CCM authentication
 	// tag does not validate. Indicates either a wrong key or
-	// tampering — the caller MUST drop the message.
+	// tampering — the caller must drop the message.
 	ErrUnauthenticated = errors.New("channel: authentication failed")
 
 	// ErrSessionInactive surfaces from outbound calls when the
@@ -56,7 +56,7 @@ type Session struct {
 	peerCATs []uint32
 
 	// peerSessionID is the SessionID the peer has assigned for
-	// inbound traffic on its side — i.e. what we MUST stamp into
+	// inbound traffic on its side — i.e. what we must stamp into
 	// outbound Header.SessionID so the peer can resolve the session.
 	// In PASE this is the InitiatorSessionID from PBKDFParamRequest;
 	// in CASE this is Sigma1.InitiatorSessionID. Distinct from the
