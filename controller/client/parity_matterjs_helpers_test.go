@@ -115,7 +115,7 @@ func newClientPair(t *testing.T, o clientPairOptions) *clientPair {
 		}
 		cp.lightEP = ep
 	}
-	if o.commission.AutoSubscribe == nil || *o.commission.AutoSubscribe {
+	if o.commission.AutoSubscribe != client.AutoSubscribeOff {
 		cp.eventually(t, "the default subscription", n.SubscriptionActive)
 	}
 	return cp
@@ -181,9 +181,6 @@ func clustersOf(r *interaction.Report, into map[uint32]uint32) {
 		into[uint32(r.Attributes[i].Path.Cluster)] = uint32(r.Attributes[i].DataVersion)
 	}
 }
-
-// boolPtr is a *bool.
-func boolPtr(v bool) *bool { return &v }
 
 // newLight is an OnOffLight on the site's clock.
 func newLight(site *fabrictest.Site, key string) (*device.OnOffLight, error) {

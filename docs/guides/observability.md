@@ -274,7 +274,7 @@ What the module guarantees:
 | `matter.im.write` | server | a Write request (a group write too) → the response | the session's, `paths`, `timed`, `suppress_response`, `group_id`, `status` |
 | `matter.im.invoke` | server | an Invoke request (a group invoke too) → the response | as the write |
 | `matter.im.subscribe` | server | a Subscribe request → the SubscribeResponse, priming report included | the session's, `paths`, `event_paths`, `fabric_filtered`, `subscription_id`, `min_interval`, `max_interval`, `status` |
-| `matter.im.report` | client | a subscription report the node pushes → its acknowledgement; links to the host changes that caused it (at most 8) | `subscription_id`, `attribute_reports`, `event_reports`, `chunks`, `session_id`, `exchange_id` |
+| `matter.im.report` | client | a subscription report the node pushes → its acknowledgement; links to the changes that caused it: a host change, a write or a command (at most 8) | `subscription_id`, `attribute_reports`, `event_reports`, `chunks`, `session_id`, `exchange_id` |
 | `matter.cluster.invoke` | internal | one command path, around the cluster server's handler | `endpoint`, `cluster`, `command`, `status` |
 | `matter.cluster.write` | internal | one attribute path, around the cluster server's write | `endpoint`, `cluster`, `attribute`, `status` |
 | `matter.pase` | server | the PBKDFParamRequest claimed → the session established or the attempt ended; events `pbkdf_param_request`, `pake1`, `pake3` | `session_type` |

@@ -8,7 +8,10 @@
 
 - **Status**: accepted. Note (2026-11-18, review II, R2-P6-doc-3012): the
   style template it names was OpenCCU-Loom's ADR 0031, which is
-  [ADR 0002](./0002-im-opcode-dispatch-seam.md) here.
+  [ADR 0002](./0002-im-opcode-dispatch-seam.md) here. Note (2026-12-22):
+  helpers 1 and 3 are gone; a priming report is generated and sent chunk by
+  chunk (`newPrimingSource`, `streamPrimingChunks`), and only tests drain
+  it whole.
 - **Date**: 2026-06-16
 - **Related**:
   `bridge/subscribe.go` (`handleSubscribeRequest`),

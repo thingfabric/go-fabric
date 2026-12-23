@@ -166,7 +166,7 @@ func decodeNetworks(n spec.Node) ([]netcomm.NetworkInfoStruct, error) {
 }
 
 // rootNetwork is what was collected of the root endpoint's network: the
-// features and the networks (ControllerCommissioningFlow.ts:1711-1716).
+// features and the networks (ControllerCommissioningFlow.ts:1703-1708).
 func (f *flow) rootNetwork() (featureMap uint32, networks []netcomm.NetworkInfoStruct) {
 	for _, n := range f.data.networkFeatures {
 		if n.endpoint == rootEndpoint {

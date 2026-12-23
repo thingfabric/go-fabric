@@ -108,6 +108,7 @@ func TestDialRunsExchangesWithoutMRP(t *testing.T) {
 // silent is a connection whose peripheral never answers the handshake.
 type silent struct {
 	gone chan struct{}
+	once sync.Once
 }
 
 func (s *silent) ATTMTU() int                                     { return 0 }
@@ -115,15 +116,28 @@ func (s *silent) WriteC1(context.Context, []byte) error           { return nil }
 func (s *silent) SubscribeC2(context.Context, func([]byte)) error { return nil }
 func (s *silent) UnsubscribeC2(context.Context) error             { return nil }
 func (s *silent) ReadC3(context.Context) ([]byte, error)          { return nil, errors.New("none") }
-func (s *silent) Disconnect() error                               { return nil }
 func (s *silent) Disconnected() <-chan struct{}                   { return s.gone }
+func (s *silent) Disconnect() error {
+	s.once.Do(func() { close(s.gone) })
+	return nil
+}
 
-type silentCentral struct{ conn *silent }
+// silentCentral connects to a silent peripheral, a new link each time; dropped
+// says that every link is down as it opens.
+type silentCentral struct {
+	conn     *silent
+	connects int
+	dropped  bool
+}
 
 func (c *silentCentral) SetDiscoveryCallback(func(ble.Peripheral, []byte)) {}
 func (c *silentCentral) StartScanning(context.Context) error               { return nil }
 func (c *silentCentral) StopScanning(context.Context) error                { return nil }
 func (c *silentCentral) Connect(context.Context, ble.Peripheral) (ble.Connection, error) {
+	c.connects++
+	if c.connects > 1 && !c.dropped {
+		c.conn = &silent{gone: make(chan struct{})}
+	}
 	return c.conn, nil
 }
 
@@ -136,19 +150,21 @@ func TestDialHandshakeTimeoutAndDisconnect(t *testing.T) {
 			_, err := ble.Dial(context.Background(), c, ble.Peripheral{Address: "x"}, ble.DialOptions{Clock: clock})
 			errc <- err
 		}()
-		// The handshake arms its response timeout; nothing answers, so it
-		// expires once the clock passes btp.ConnRspTimeout.
-		synctest.Wait() // the handshake has armed what it waits on
-		if !slices.Contains(clock.Armed(), btp.ConnRspTimeout) {
-			t.Fatalf("no %v handshake timeout armed (armed %v)", btp.ConnRspTimeout, clock.Armed())
+		// The handshake of each attempt arms its response timeout; nothing
+		// answers, so it expires once the clock passes btp.ConnRspTimeout.
+		for range 3 {
+			synctest.Wait() // the handshake has armed what it waits on
+			if !slices.Contains(clock.Armed(), btp.ConnRspTimeout) {
+				t.Fatalf("no %v handshake timeout armed (armed %v)", btp.ConnRspTimeout, clock.Armed())
+			}
+			clock.Advance(btp.ConnRspTimeout)
 		}
-		clock.Advance(btp.ConnRspTimeout)
 		if err := <-errc; !errors.Is(err, ble.ErrHandshakeTimeout) {
 			t.Fatalf("Dial = %v", err)
 		}
 		// A connection that drops during the handshake.
-		c2 := &silentCentral{conn: &silent{gone: make(chan struct{})}}
-		close(c2.conn.gone)
+		c2 := &silentCentral{conn: &silent{gone: make(chan struct{})}, dropped: true}
+		_ = c2.conn.Disconnect()
 		if _, err := ble.Dial(context.Background(), c2, ble.Peripheral{Address: "y"}, ble.DialOptions{}); !errors.Is(err, btp.ErrDisconnected) {
 			t.Fatalf("Dial on a dropped connection = %v", err)
 		}

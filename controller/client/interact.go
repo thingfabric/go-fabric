@@ -205,31 +205,34 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 		sentMu.Lock()
 		sent, sentIn = sc, in
 		sentMu.Unlock()
-		n.observeRequest(x)
 		return x
 	}
 	ia, err := n.interaction()
 	if err != nil {
 		return nil, err
 	}
-	n.observeRequest(r)
 	n.mu.RLock()
-	intercept := n.subscribeInterceptor
+	out := n.requests
 	n.mu.RUnlock()
-	if intercept != nil {
-		return intercept(r, func() (*Subscription, error) { return ia.Subscribe(ctx, r) })
-	}
+	return out.subscribe(ctx, ia, r)
+}
+
+// requests sends a node's subscriptions, and the RemoveFabric that ends its
+// membership, to its peer.
+type requests interface {
+	subscribe(ctx context.Context, ia *interaction.Interaction, r SubscribeRequest) (*Subscription, error)
+	removeFabric(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) (Result, error)
+}
+
+// peerRequests sends over the node's interaction.
+type peerRequests struct{}
+
+func (peerRequests) subscribe(ctx context.Context, ia *interaction.Interaction, r SubscribeRequest) (*Subscription, error) {
 	return ia.Subscribe(ctx, r)
 }
 
-// observeRequest hands a subscription request to the test seam.
-func (n *Node) observeRequest(r SubscribeRequest) {
-	n.mu.RLock()
-	f := n.requestObserver
-	n.mu.RUnlock()
-	if f != nil {
-		f(r)
-	}
+func (peerRequests) removeFabric(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) (Result, error) {
+	return n.Invoke(ctx, 0, removeFabricRequest(fabricIndex), InvokeOptions{})
 }
 
 // Read, Subscribe, Write and Invoke fail with [ErrNotCommissioned] on a

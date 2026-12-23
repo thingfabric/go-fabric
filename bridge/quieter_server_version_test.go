@@ -137,11 +137,11 @@ func TestQuieterServerAttributeAdvancesAtTheChange(t *testing.T) {
 			h.bridge.wiring.commitTable().begin(key)
 			srv.ChangedFrom(context.Background(), contract.OriginCommand, ccdef.AttrCurrentHue)
 			step("a change while a command runs", 3)
-			held, advance := h.bridge.wiring.commitTable().end(key)
-			if len(held) != 0 || !advance {
-				t.Fatalf("the command's commit holds %v, advance %v; want nothing reported and the advance owed", held, advance)
+			end := h.bridge.wiring.commitTable().end(key)
+			if len(end.changed) != 0 || !end.advance {
+				t.Fatalf("the command's commit holds %+v; want nothing reported and the advance owed", end)
 			}
-			reportCommandChange(h.bridge.Topology(), mgr, key, held, advance)
+			h.bridge.reportCommandChange(t.Context(), h.bridge.Topology(), mgr, key, end)
 			step("the command's end", 4)
 			srv.ReportFrom(context.Background(), contract.OriginCommand, ccdef.AttrCurrentHue)
 			step("its report after the command", 4)

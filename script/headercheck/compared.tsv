@@ -309,11 +309,16 @@ controller/camera/types.go	matterjs-server	packages/ws-client/src/models/model.t
 controller/camera/types.go	matterjs-server	packages/ws-controller/src/camera/cameraTypes.ts	14-17, 23-33, 36-39, 41-47, 50-63, 65-74, 80-94, 138-144, 146-157	portion	the statements of the lines
 controller/camera/types.go	matterjs-server	packages/ws-controller/src/camera/streamPolicy.ts	131-133, 248-250	portion	the statements of the lines
 controller/camera/wire_names.go	matterjs-server	packages/ws-controller/src/camera/wireNames.ts	16-21, 23-26, 28-31, 33-42, 44-46, 48-54, 56-58, 60-62, 64-66, 69-73, 80-82, 85-87, 89-91	portion	the statements of the lines
+controller/client/addresses.go	matter.js	packages/node/src/node/client/Peers.ts	661-680, 712-752	portion	the statements of the lines
+controller/client/addresses.go	matter.js	packages/node/src/node/client/Peers.ts	377-396, 682-695	mirrors behaviour	the order and the outcomes of the steps
 controller/client/cache.go	matter.js	packages/node/src/storage/client/ClientCacheBuffer.ts	71-73	mirrors behaviour	the order and the outcomes of the steps
 controller/client/cache.go	matter.js	packages/node/src/storage/client/ClientCacheBuffer.ts	64-66, 101-108, 110-160	portion	the statements of the lines
 controller/client/cache.go	matter.js	packages/node/src/storage/client/DatasourceCache.ts	78-89	mirrors behaviour	the order and the outcomes of the steps
 controller/client/cache.go	matter.js	packages/node/src/storage/client/DatasourceCache.ts	161-167, 178-215, 321-323, 325-339, 348-353, 358-361, 367-374, 382-445	portion	the statements of the lines
 controller/client/complete.go	matter.js	packages/node/src/node/client/Peers.ts	242-250, 251-278, 282-283, 284-347, 348-360, 362-363	portion	the statements of the lines
+controller/client/fabricops.go	matter.js	packages/node/src/behavior/system/commissioning/CommissioningClient.ts	397-417, 426-437, 442-473	portion	the statements of the lines
+controller/client/fabricops.go	matter.js	packages/node/src/node/ClientNode.ts	200-210	mirrors behaviour	the order and the outcomes of the steps
+controller/client/held.go	matter.js	packages/node/src/node/client/Peers.ts	513-532, 638-656	mirrors behaviour	the order and the outcomes of the steps
 controller/client/icd_errors.go	matter.js	packages/node/src/behavior/system/icd/IcdMultiAdminError.ts	16-27, 37-41, 56-73, 67-69	portion	the statements of the lines
 controller/client/icd_errors.go	matter.js	packages/node/src/behavior/system/icd/IcdPeerAsleepError.ts	17-25	portion	the statements of the lines
 controller/client/icd_errors.go	matter.js	packages/node/src/behavior/system/icd/holdUntilIcdPeerAwake.ts	21-69	portion	the statements of the lines
@@ -323,6 +328,12 @@ controller/client/opcreds.go	matter.js	packages/node/src/behavior/system/commiss
 controller/client/opcreds.go	matter.js	packages/protocol/src/fabric/FabricManager.ts	395-403	mirrors behaviour	the order and the outcomes of the steps
 controller/client/ping.go	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	1396-1411	portion	the statements of the lines
 controller/client/ping.go	matter.js	packages/protocol/src/peer/PeerAddressMonitor.ts	26-27, 202-211, 229-237	portion	the statements of the lines
+controller/client/reactions.go	matter.js	packages/node/src/node/client/Peers.ts	852-881, 894-915, 921-948	portion	the statements of the lines
+controller/client/reactions.go	matter.js	packages/node/src/node/client/Peers.ts	883-890	mirrors behaviour	the order and the outcomes of the steps
+controller/client/record.go	matter.js	packages/node/src/behavior/system/commissioning/CommissioningClient.ts	475-479	portion	the statements of the lines
+controller/client/registry.go	matter.js	packages/node/src/node/ClientNode.ts	251-263	mirrors behaviour	the order and the outcomes of the steps
+controller/client/registry.go	matter.js	packages/node/src/node/client/Peers.ts	170-185	portion	the statements of the lines
+controller/client/registry.go	matter.js	packages/node/src/node/client/Peers.ts	150-167, 187-192, 463-504, 534-545	mirrors behaviour	the order and the outcomes of the steps
 controller/client/window.go	matter.js	packages/node/src/behavior/system/commissioning/CommissioningClient.ts	579-590, 610-659, 663-674, 913-926	portion	the statements of the lines
 controller/client/window.go	matter.js	packages/protocol/src/session/pase/PaseClient.ts	33, 50-53, 55-67, 69-71	portion	the statements of the lines
 controller/code.go	matter.js	packages/matter.js/src/CommissioningController.ts	922	portion	the statements of the lines

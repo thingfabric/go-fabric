@@ -72,13 +72,11 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 		r.sub = sub
 		// Routed to a session the lookup does not know: every send fails
 		// before a datagram leaves.
-		r.b.reports.targetMap().Store(sub.ID, subTarget{
+		r.b.plantTarget(sub.ID, subTarget{
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          21,
 			sessionID:           sessionID + 100,
-			peerInitiator:       true,
 			subject:             contract.Subject{AuthMode: datatype.AuthModePASE},
 		})
 		return r
@@ -192,7 +190,7 @@ func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dev.br.reports.targetMap().Store(r.sub.ID, subTarget{
+	dev.br.plantTarget(r.sub.ID, subTarget{
 		src:       peerAddr,
 		sessionID: r.reportSID,
 		subject:   contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: resumeFabricIndex, NodeID: datatype.NodeID(resumeCtrlNode)},
@@ -380,12 +378,12 @@ func TestDeliveredReportRestartsTheFailedUpdateCount(t *testing.T) {
 			t.Fatal("the report's acknowledgement found no entry")
 		}
 		r.dev.br.releaseReportCounter(r.reportSID, datatype.MessageCounter(counter))
-		if raw, _ := r.dev.br.reports.sendErrorCountMap().Load(r.sub.ID); raw != 2 {
+		if raw, _ := r.dev.br.failedUpdatesOf(r.sub.ID); raw != 2 {
 			t.Fatalf("failed updates after the acknowledgement: %v, want still 2 — an acknowledgement delivers nothing", raw)
 		}
 		r.answer(t, contract.StatusSuccess)
 		settle(t, "the delivered update", func() bool {
-			_, counted := r.dev.br.reports.sendErrorCountMap().Load(r.sub.ID)
+			_, counted := r.dev.br.failedUpdatesOf(r.sub.ID)
 			return !counted
 		})
 		r.report(t)
@@ -480,7 +478,7 @@ func TestRefusedReportEndsTheSubscriptionParity(t *testing.T) {
 					_, err := r.dev.subs.Get(r.sub.ID)
 					return err != nil
 				})
-				if _, counted := r.dev.br.reports.sendErrorCountMap().Load(r.sub.ID); counted {
+				if _, counted := r.dev.br.failedUpdatesOf(r.sub.ID); counted {
 					t.Error("a refused report counted as a failed update")
 				}
 				r.sessionsKept(t, "after the refusal")

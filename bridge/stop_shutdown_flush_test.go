@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/secure/operational"
 )
 
@@ -49,10 +50,12 @@ func TestStopFlushesTheSubscriptionsBeforeTheSessionsEnd(t *testing.T) {
 			record("session closed")
 			mgr.CloseSession(sessionID)
 		})
-		mgr.SetOnSubscriptionTerminated(func(id uint32, _ datatype.FabricIndex) {
-			mu.Lock()
-			terminated = append(terminated, id)
-			mu.Unlock()
+		b.gate.setPairingSink(func(e pairsignal.Event) {
+			if e.Kind == pairsignal.SubscriptionClosed && e.Cause == "terminated" {
+				mu.Lock()
+				terminated = append(terminated, e.SubscriptionID)
+				mu.Unlock()
+			}
 		})
 
 		fabrics := []uint8{1, 2}
@@ -67,6 +70,7 @@ func TestStopFlushesTheSubscriptionsBeforeTheSessionsEnd(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			b.plantTarget(sub.ID, subTarget{sessionID: sub.CurrentSessionID()})
 			subIDs = append(subIDs, sub.ID)
 		}
 		mgr.OnAttributeChanged(path)

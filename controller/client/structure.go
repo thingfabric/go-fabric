@@ -845,9 +845,7 @@ func (s *structure) eraseOnce(ep *Endpoint, seen map[*Endpoint]bool) {
 	for _, c := range ep.clusters {
 		c.cache.discard()
 	}
-	if err := s.p.store.EraseEndpoint(s.p.storeIO(), s.p.nodeID, ep.number); err != nil {
-		s.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(ep.number)), slog.Any("err", err))
-	}
+	s.p.eraseEndpoint(ep.number)
 }
 
 // rebuild replaces or deletes clusters of an installed endpoint (:1272-1323

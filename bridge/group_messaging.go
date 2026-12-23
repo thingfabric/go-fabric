@@ -285,7 +285,7 @@ func (b *Bridge) serveGroupRequest(ctx context.Context, msg *groups.Message, pro
 			outcome = im.HandleGroupWrite(gctx, dispatcher, subject, req)
 			return outcome.Results
 		})
-		b.reportWrittenAttributes(outcome.Results)
+		b.reportWrittenAttributes(ctx, outcome.Results)
 		status = outcome.Status
 	default:
 		return nil
