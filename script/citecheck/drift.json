@@ -168,7 +168,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 579,
+    "line": 580,
     "citation": "InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -178,7 +178,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 662,
+    "line": 663,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "effbe2151",
@@ -444,7 +444,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 548,
+    "line": 550,
     "citation": "GroupcastServer.ts:313-328",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "at": "effbe2151",
@@ -514,7 +514,7 @@
   },
   {
     "file": "cluster/core/scenes_management.go",
-    "line": 741,
+    "line": 742,
     "citation": "ScenesManagementServer.ts:85-89",
     "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
     "at": "effbe2151",
@@ -815,7 +815,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 946,
+    "line": 948,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "at": "effbe2151",
@@ -890,7 +890,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1394,
+    "line": 1396,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -1010,7 +1010,7 @@
   },
   {
     "file": "im/read.go",
-    "line": 587,
+    "line": 589,
     "citation": "packages/protocol/src/action/server/AttributeReadResponse.ts:238-274",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "effbe2151",
@@ -1158,7 +1158,7 @@
   },
   {
     "file": "script/devicegen/gen.go",
-    "line": 377,
+    "line": 379,
     "citation": "support/codegen/src/endpoints/ClusterRequirements.ts:169-187",
     "resolved": "support/codegen/src/endpoints/ClusterRequirements.ts",
     "at": "effbe2151",
