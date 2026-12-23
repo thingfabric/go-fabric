@@ -216,11 +216,11 @@ func TestResumption_RemoveIdempotent(t *testing.T) {
 	})
 
 	// First remove should succeed.
-	if err := s.RemoveResumption(ctx, 1, 0xFF); err != nil {
+	if _, err := s.RemoveResumption(ctx, 1, 0xFF); err != nil {
 		t.Fatalf("RemoveResumption (first): %v", err)
 	}
 	// Second remove (idempotent) should also succeed.
-	if err := s.RemoveResumption(ctx, 1, 0xFF); err != nil {
+	if _, err := s.RemoveResumption(ctx, 1, 0xFF); err != nil {
 		t.Fatalf("RemoveResumption (second, idempotent): %v", err)
 	}
 	// Get should miss.
@@ -425,7 +425,7 @@ func TestResumption_FullRoundTrip(t *testing.T) {
 	}
 
 	// RemoveResumption then verify miss
-	if err := s.RemoveResumption(ctx, 1, 0xBEEF); err != nil {
+	if _, err := s.RemoveResumption(ctx, 1, 0xBEEF); err != nil {
 		t.Fatalf("RemoveResumption: %v", err)
 	}
 	_, err = s.GetResumptionByPeer(ctx, 1, 0xBEEF)

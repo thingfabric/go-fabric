@@ -59,7 +59,8 @@ type Store interface {
 	NodeIDs(ctx context.Context) ([]string, error)
 }
 
-// StoredEndpoint is one endpoint of a node as a [Store] holds it.
+// StoredEndpoint is an endpoint number with the clusters a [Store] keeps for
+// it.
 type StoredEndpoint struct {
 	Number   datatype.EndpointNumber
 	Clusters []StoredCluster

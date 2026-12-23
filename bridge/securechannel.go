@@ -45,11 +45,13 @@ var (
 // bridge's session manager picks up the new session in a separate
 // hook).
 //
-// A pairing takes each message once and in order, and the handler keeps
-// that order: it answers a message the pairing does not take next with an
-// error and forgets the pairing, as [PaseAdapter] does. Any error but
-// [ErrPaseHandlerMissing] ends the pairing in the bridge, which sends one
-// failure report and counts a failed attempt.
+// The bridge hands a handler each message of a pairing once and in order:
+// the PBKDFParamRequest that took the one slot for a pairing, then one Pake1,
+// then one Pake3, the next only once the one before was answered. A message
+// out of that order never reaches the handler; it ends the pairing, as an
+// error the handler returns does (but [ErrPaseHandlerMissing]) and a failure
+// report it answers with: one failed attempt is counted, and, unless the
+// handler sent its own, a failure report goes out.
 //
 // Method naming mirrors the spec opcode names. The bridge's router
 // fans out by opcode → method, so adding a new PASE opcode is a
@@ -161,23 +163,55 @@ func handshakeKeyOf(hdr *message.Header, exchangeID datatype.ExchangeID) Handsha
 // commissioner retries.
 type PaseHandlerProvider func(key HandshakeKey) PaseHandler
 
-// AttachPaseHandlerProvider wires a per-exchange PASE provider, whose
-// handlers take the PBKDFParamRequest that begins a pairing and its Pake1 and
-// Pake3. Without one (nil clears it) a PBKDFParamRequest is answered
-// InvalidParameter and begins nothing. A provider that returns no handler for
-// a key leaves its message unanswered ([ErrPaseHandlerMissing]). The call
-// ends a pairing in progress, whichever way: its next
-// message begins nothing, what it sent is not retransmitted, and a session
-// its last message establishes while the call runs is closed.
-func (b *Bridge) AttachPaseHandlerProvider(p PaseHandlerProvider) {
-	// A fresh acceptor marks a commissioning-window boundary; give the new
-	// window its own PASE brute-force budget and a free
-	// single-active-PASE slot.
+// AttachPaseHandlerProvider attaches p as the bridge's standing PASE acceptor,
+// which answers every PASE opcode until the host detaches it. nil attaches
+// none: every opcode then reaches the noop handler, which refuses
+// ([ErrPaseHandlerMissing]). Either ends a pairing in progress: its next
+// message begins nothing, what it sent is not retransmitted, and a session its
+// last message establishes while the call runs is closed.
+//
+// It is for a bridge without a commissioning window, or whose window has no
+// acceptor of its own. A window with a [PaseAcceptorSource] attaches and
+// detaches its acceptor itself, and the call is refused there, nil included:
+// it returns [ErrWindowPaseAcceptor] and changes nothing.
+func (b *Bridge) AttachPaseHandlerProvider(p PaseHandlerProvider) error {
+	after := func() {}
+	attach := func() {
+		after = b.attachPase(p, p != nil)
+	}
+	// Under b.mu, so no window is attached between the question and the
+	// attach ([Bridge.AttachCommissioningWindow]).
+	b.mu.RLock()
+	if w := b.commissioningWindow; w == nil {
+		attach()
+	} else if err := w.attachStanding(attach); err != nil {
+		b.mu.RUnlock()
+		return err
+	}
+	b.mu.RUnlock()
+	// A fresh acceptor has its own budget of failed attempts.
 	b.resetPaseFailures()
-	ended, held, tr := b.sc.attachPase(p)
-	tr.end(errPASEEnded)
-	if held {
-		b.abandonHandshakeReplies(ended)
+	after()
+	return nil
+}
+
+// setPaseAcceptor makes p the PASE acceptor of the commissioning window (nil:
+// none); see [Bridge.attachPase].
+func (b *Bridge) setPaseAcceptor(p PaseHandlerProvider) (after func()) {
+	return b.attachPase(p, false)
+}
+
+// attachPase makes p the PASE acceptor, standing or the window's, and ends the
+// pairing in progress: its next message begins nothing. It returns what is left
+// to do of that pairing — its span ends, its replies are no longer retransmitted
+// — for the caller to run without a lock; it takes the router's lock alone.
+func (b *Bridge) attachPase(p PaseHandlerProvider, standing bool) (after func()) {
+	ended, held, span := b.sc.attachPase(p, standing)
+	return func() {
+		span.end(errPASEEnded)
+		if held {
+			b.abandonHandshakeReplies(ended)
+		}
 	}
 }
 
@@ -666,7 +700,7 @@ func (b *Bridge) dispatchPase(
 	payload []byte,
 ) error {
 	op := mrp.SCOpcode(proto.Opcode)
-	if b.paseWindowAndSessionGates(src, requestHdr, proto, false) {
+	if b.paseWindowAndSessionGates(src, requestHdr, proto) {
 		return nil
 	}
 	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
@@ -686,16 +720,6 @@ func (b *Bridge) dispatchPase(
 	}
 	switch op {
 	case mrp.SCOpcodePBKDFParamRequest:
-		// After the window, session and other-handshake gates and before
-		// the claim: a request that meets a window whose open is visible
-		// before its hooks attached the PASE acceptor waits for them (#721,
-		// #720). The gates are read again: the window may have closed
-		// meanwhile, or a pairing completed on the acceptor attached
-		// meanwhile, or none was attached.
-		b.awaitPaseAcceptorOfOpening()
-		if b.paseWindowAndSessionGates(src, requestHdr, proto, true) {
-			return nil
-		}
 		claim := b.claimPase(key)
 		if claim == paseClaimRepeated {
 			// The handshake asks again on its live claim: an error of
@@ -734,14 +758,14 @@ func (b *Bridge) dispatchPase(
 		}
 		b.holdHandshake(src, key, true)
 		h := b.resolvePaseHandler(key)
-		return b.handlePase(src, requestHdr, proto, payload, paseAwaitRequest, b.inPaseStep(key, paseAwaitRequest, h))
+		return b.handlePase(src, requestHdr, proto, payload, paseAwaitRequest, b.inPaseStep(src, key, paseAwaitRequest, h))
 	case mrp.SCOpcodePake1:
 		h, begun := b.resolvePaseContinuation(key)
 		if !begun {
 			return b.dropHandshakeNotBegun(src, proto)
 		}
 		b.paseTraceOf(key).event(contract.SpanEventPake1)
-		return b.handlePase(src, requestHdr, proto, payload, paseAwaitPake1, b.inPaseStep(key, paseAwaitPake1, h))
+		return b.handlePase(src, requestHdr, proto, payload, paseAwaitPake1, b.inPaseStep(src, key, paseAwaitPake1, h))
 	case mrp.SCOpcodePake3:
 		h, begun := b.resolvePaseContinuation(key)
 		if !begun {
@@ -755,21 +779,14 @@ func (b *Bridge) dispatchPase(
 		// whether the Pake2 was unacknowledged before (F-db021da0-7). A
 		// Pake3 that fails drops nothing: an unacknowledged Pake2 goes on
 		// being retransmitted (owner decision 173).
-		take := b.inPaseStep(key, paseAwaitPake3, h)
-		err := b.handlePase(src, requestHdr, proto, payload, paseAwaitPake3, func(p []byte) (stepResult, error) {
+		take := b.inPaseStep(src, key, paseAwaitPake3, h)
+		return b.handlePase(src, requestHdr, proto, payload, paseAwaitPake3, func(p []byte) (stepResult, error) {
 			res, err := take(p)
 			if res.outcome == stepEstablished {
 				b.abandonHandshakeReplies(key)
 			}
 			return res, err
 		})
-		// Pake3 terminates the handshake either way (success installs
-		// the session, failure aborts the attempt) — release the
-		// single-active-PASE claim so the next commissioner can start.
-		// matter.js clears #pairingMessenger in the finally block of
-		// onNewExchange (PaseServer.ts:109-116 at effbe2151).
-		b.releasePaseInFlight(key)
-		return err
 	default:
 		return nil
 	}
@@ -902,24 +919,14 @@ func (b *Bridge) handlePase(
 		b.pairingAborted(src, key, stage)
 		return nil
 	}
-	if stage == paseAwaitPake3 && err == nil {
-		// The session is established: free the single-active-PASE slot
-		// before the reply goes out. A commissioner that reads the reply
-		// may close the session and open the next PASE at once (PASE, then
-		// a fresh one to commission); released only after the send, the
-		// slot was still held when that PBKDFParamRequest arrived on
-		// another dispatch goroutine, which answered it pase_busy — dropped
-		// after the MRP ack, so the commissioner waited out its whole
-		// timeout. matter.js clears #pairingMessenger when the pairing
-		// completes (PaseServer.ts:109-116 at effbe2151), before its event
-		// loop handles the next exchange. The handshake's span ends with it:
-		// established, unless the handler answered with a failure report.
-		if res.outcome == stepEstablished {
-			b.endPaseTrace(key, nil)
-		} else {
-			b.endPaseTrace(key, errHandshakeRefused)
-		}
-		b.releasePaseInFlight(key)
+	// The step ended the pairing or left it in progress; its slot is free
+	// already ([Bridge.inPaseStep]), before any reply goes out. A commissioner
+	// that reads the reply may close the session and open the next pairing at
+	// once, whose PBKDFParamRequest must not find the slot held. matter.js
+	// clears #pairingMessenger before its event loop handles the next exchange
+	// (PaseServer.ts:109-116 at effbe2151).
+	if res.outcome == stepEstablished {
+		res.span.end(nil)
 	}
 	b.settleHandshake(src, key, res, err)
 	if err != nil {
@@ -960,20 +967,11 @@ func (b *Bridge) handlePase(
 					slog.String("stage", stage.String()),
 					slog.Any("err", sendErr))
 			}
-			// Brute-force protection: a genuine pairing failure (bad Pake1
-			// decode, confirmation mismatch, …). Count it and lock PASE
-			// once too many accumulate — under the handshake's span.
-			b.recordFailedAttempt(b.paseTraceOf(key).context(b.runValues()), attemptPASEPairing)
+			// One failed attempt of the pairing, under its span: the cap
+			// closes the window and refuses PASE for a while.
+			b.recordFailedAttempt(res.span.context(b.runValues()), attemptPASEPairing)
 		}
-		// The handshake is over: it died before Pake3, so the Pake3
-		// branch's release never runs and the single-active-PASE slot
-		// would stay held for the full pasePairingTimeout — an operator
-		// retrying immediately after a failed attempt would be refused
-		// with pase_busy for up to a minute. Mirrors matter.js
-		// PaseServer.ts:109-116 at effbe2151, where the finally block clears
-		// #pairingMessenger on every termination, not only on success.
-		b.endPaseTrace(key, err)
-		b.releasePaseInFlight(key)
+		res.span.end(err)
 		// Its replies go on waiting for their acknowledgement (owner
 		// decision 173); only a failure for want of a handler drops
 		// them — nobody is left to answer.
@@ -986,6 +984,14 @@ func (b *Bridge) handlePase(
 		// Handler completed without producing a wire reply (Pake3
 		// happy-path, for instance). Nothing more to do.
 		return nil
+	}
+	if res.outcome == stepRefused {
+		// A host's own handler refused with a report of its own instead of an
+		// error: the pairing ended, and counts, all the same.
+		defer func() {
+			b.recordFailedAttempt(res.span.context(b.runValues()), attemptPASEPairing)
+			res.span.end(errHandshakeRefused)
+		}()
 	}
 	if replyUnacked && failureReport(reply) {
 		b.endHandshakeUnreported(key, stage.String())

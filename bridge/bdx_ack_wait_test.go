@@ -85,7 +85,7 @@ func dispatchBDXFrom(ctx context.Context, t *testing.T, dev *resumeDevice, peer 
 	if err != nil {
 		t.Fatalf("peer encrypt: %v", err)
 	}
-	return dev.br.dispatch(ctx, append(headerBytes(hdr), enc.Ciphertext...), peer.addr)
+	return dev.br.dispatch(ctx, append(headerBytes(hdr), enc...), peer.addr)
 }
 
 // pendingOnBDXExchange is the counter of the device's message on exchange

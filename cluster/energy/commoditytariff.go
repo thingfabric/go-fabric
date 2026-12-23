@@ -85,7 +85,7 @@ var (
 	// ErrTariffUpdatePending is CHIP_ERROR_INCORRECT_STATE: a new value while
 	// a delayed update waits for its StartDate
 	// (CommodityTariffAttrsDataMgmt.h:563-566,
-	// CommodityTariffAttrsDataMgmt.cpp:612-617).
+	// CommodityTariffAttrsDataMgmt.h:612-615).
 	ErrTariffUpdatePending = errors.New("energy: CommodityTariff: a delayed update is pending")
 	// ErrNoTime: the node has no time, the update and the sync need one
 	// (commodity-tariff-server.cpp:928-934 at 043d5633, CHIP_ERROR_INVALID_TIME).

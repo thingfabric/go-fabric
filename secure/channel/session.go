@@ -183,24 +183,20 @@ func (s *Session) PeerSessionID() datatype.SessionID { return s.peerSessionID }
 // message header (Matter §4.4.1).
 const securityFlagsOffset = 3
 
-// EncryptResult bundles the wire-ready bytes plus the counter the
-// session consumed — the caller writes the counter into the outbound
-// Message Header and concatenates Header || ciphertext for the wire.
-type EncryptResult struct {
-	Counter    datatype.MessageCounter
-	Ciphertext []byte // ciphertext || 16-byte MIC
-}
-
 // Encrypt seals plaintext under the next outbound counter, which it writes
-// into header. The header as it encodes then ([message.Header.MarshalPacket])
-// goes on the wire in front of the ciphertext: its bytes are what the tag
-// covers, and its Security Flags byte is the nonce's, so a caller states the
-// flags in one place, the header. A header still carrying the bytes it was
-// received with ([message.Header.Raw]) is sealed as it encodes.
+// into header, and returns the ciphertext with its 16-byte tag. The header
+// as it encodes then ([message.Header.MarshalPacket]) goes on the wire in
+// front of the ciphertext: its bytes are what the tag covers, and its
+// Security Flags byte is the nonce's, so a caller states the flags in one
+// place, the header. A header still carrying the bytes it was received with
+// ([message.Header.Raw]) is sealed as it encodes.
 //
 // The nonce names this node's id; the header does not carry it and is not
 // given it.
-func (s *Session) Encrypt(header *message.Header, plaintext []byte) (*EncryptResult, error) {
+//
+// A counter it took is never used again, also when it fails after that: the
+// next call takes the next one.
+func (s *Session) Encrypt(header *message.Header, plaintext []byte) (sealed []byte, err error) {
 	if s.closed.Load() {
 		return nil, ErrSessionInactive
 	}
@@ -234,11 +230,10 @@ func (s *Session) Encrypt(header *message.Header, plaintext []byte) (*EncryptRes
 	if encCipher == nil {
 		return nil, ErrSessionInactive
 	}
-	sealed, err := encCipher.Seal(nil, nonce, plaintext, aad)
-	if err != nil {
+	if sealed, err = encCipher.Seal(nil, nonce, plaintext, aad); err != nil {
 		return nil, fmt.Errorf("channel: seal: %w", err)
 	}
-	return &EncryptResult{Counter: counter, Ciphertext: sealed}, nil
+	return sealed, nil
 }
 
 // Decrypt verifies and unseals a frame the caller has already split

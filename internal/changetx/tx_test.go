@@ -140,9 +140,10 @@ func TestNowAndOr(t *testing.T) {
 	tx.Close()
 }
 
-// TestClosePanicTellsTheRest: a listener or hook that panics does not drop
-// the steps after it — the other origins' changes, the reports, the After
-// functions — and its panic goes on once every step has run.
+// TestClosePanicTellsTheRest: a hook that panics does not drop the steps
+// after it — the changes, the reports, the After functions — and its panic
+// goes on once every step has run; a listener's panic is contained and
+// keeps the change from nobody.
 func TestClosePanicTellsTheRest(t *testing.T) {
 	t.Parallel()
 	var c cluster.AttributeChanges
@@ -163,15 +164,13 @@ func TestClosePanicTellsTheRest(t *testing.T) {
 	func() {
 		defer func() {
 			if p := recover(); p != "hook" {
-				t.Errorf("Close raised %v, want the first panic (the Before hook's)", p)
+				t.Errorf("Close raised %v, want the hook's panic", p)
 			}
 		}()
 		tx.Close()
 	}()
-	// The panicking listener was registered first, so the host change's
-	// own dispatch ends there; every later step ran.
 	want := []string{
-		fmt.Sprintf("change %v [2]", cmd),
+		fmt.Sprintf("change %v [1]", h), fmt.Sprintf("change %v [2]", cmd),
 		fmt.Sprintf("report %v [1]", h), fmt.Sprintf("report %v [2]", cmd), "throttle",
 	}
 	if got := r.take(); !slices.Equal(got, want) {

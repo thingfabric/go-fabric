@@ -135,7 +135,7 @@ func TestHelpFlagDiscovery(t *testing.T) {
 //   - the Linux logging backend writes, per line, a colour escape, then
 //     "[<secs>.<millis>] ", then "[<pid>:<tid>] ", then "[<module>] ", then
 //     the message, then the reset escape
-//     (src/platform/logging/impl/Stdio.cpp:53, Stdio.cpp:63, Stdio.cpp:72, Stdio.cpp:76, Stdio.cpp:78).
+//     (src/platform/logging/impl/Stdio.cpp:53, Stdio.cpp:63, Stdio.cpp:73, Stdio.cpp:76, Stdio.cpp:78).
 //   - the chipTool module renders as TOO, hence "[TOO] "
 //     (src/lib/support/logging/Constants.h:41, `X(chipTool, "TOO")`).
 //   - inside the message, ComputePrefix writes two spaces per indent level,

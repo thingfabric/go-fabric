@@ -256,7 +256,7 @@ func (sr *scriptedRegistry) sendOn(t *testing.T, ch *channel.Session, id uint16,
 	if err != nil {
 		t.Fatal(err)
 	}
-	sr.mgr.HandleMessage(append(headerBytes(hdr), sealed.Ciphertext...), route.FromUDPAddr(peerAddr))
+	sr.mgr.HandleMessage(append(headerBytes(hdr), sealed...), route.FromUDPAddr(peerAddr))
 }
 
 // TestReactionStartUp: Peers.#onStartUp — the sessions registered before
@@ -299,9 +299,9 @@ func TestReactionStartUp(t *testing.T) {
 	})
 }
 
-// TestReactionShutDown: Peers.#onShutdown — every session with the peer is
-// lost (SessionManager.handlePeerShutdown, :624-631); the subscription
-// stays registered (keepSubscriptions, :629).
+// TestReactionShutDown: a ShutDown loses every session with the peer; the
+// subscription stays registered (SessionManager.handlePeerShutdown,
+// SessionManager.ts:722-735 at effbe2151).
 func TestReactionShutDown(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

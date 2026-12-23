@@ -71,3 +71,25 @@ func (r *scRouter) lockFree() bool {
 	r.mu.Unlock()
 	return true
 }
+
+// paseClaimNamed reports whether the claim names the handshake key,
+// whatever its age.
+func (r *scRouter) paseClaimNamed(key HandshakeKey) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return !r.paseInFlightSince.IsZero() && r.paseInFlight == key
+}
+
+// setPaseStage sets the message the claimed pairing takes next.
+func (r *scRouter) setPaseStage(stage paseStage) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.paseClaimStage = stage
+}
+
+// paseStepsRunning is the number of PASE messages in their handlers.
+func (r *scRouter) paseStepsRunning() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.paseSteps)
+}

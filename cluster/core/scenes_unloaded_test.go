@@ -151,7 +151,7 @@ func TestScenesRecallGlobalSceneLoadsFirst(t *testing.T) {
 		t.Fatal("RecallGlobalScene on an unloaded table applied nothing")
 	}
 	v, _ := s.MatterRead(fabric1, 0x0002)
-	si := v.([]core.SceneInfoStruct)
+	si := v.([]scenesdef.SceneInfoStruct)
 	if len(si) != 1 || si[0].CurrentScene != 0 || si[0].CurrentGroup != 0 || !si[0].SceneValid {
 		t.Errorf("FabricSceneInfo after the recall: %+v", si)
 	}

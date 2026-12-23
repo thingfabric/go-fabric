@@ -113,7 +113,7 @@ func assertOneCloseSession(t *testing.T, got []peerDatagram, peerSID datatype.Se
 // silent close of every fabric-0 session on the bridge's own manager.
 type facadePaseCloser struct{ sessions *operational.Manager }
 
-func (c facadePaseCloser) ClosePaseSessions(context.Context, PaseSessionScope) ([]datatype.SessionID, error) {
+func (c facadePaseCloser) ClosePaseSessions(context.Context, uint64) ([]datatype.SessionID, error) {
 	c.sessions.CloseFabric(0)
 	return nil, nil
 }

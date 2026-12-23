@@ -41,7 +41,7 @@ func (s *settings) declareIdentify(d Declaration, decl specserver.ClusterDeclara
 	case *identifydef.Declare:
 		o = *v // a typed nil is refused before (declare)
 	}
-	if o.OnWrite != nil || decl.Server != nil || decl.HasFeatures || o.Initial.IdentifyTime != nil || hasPorts(decl.Ports) ||
+	if o.OnWrite != nil || decl.Server != nil || decl.HasFeatures || o.Initial.IdentifyTime != nil || decl.KitOnly ||
 		len(decl.Elements.Attributes)+len(decl.Elements.Events) > 0 {
 		return fmt.Errorf("%w: the endpoint assembler mounts Identify (0x0003) itself; its declaration takes HandleIdentify, HandleTriggerEffect and Initial.IdentifyType only", ErrConfiguration)
 	}

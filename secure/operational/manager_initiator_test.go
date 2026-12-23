@@ -56,7 +56,7 @@ func TestOpenFromSigmaAsInitiator_TalksToResponderSession(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, _, err := to.Decrypt(&hdr, out.Ciphertext)
+		got, _, err := to.Decrypt(&hdr, out)
 		if err != nil {
 			t.Fatalf("decrypt: %v", err)
 		}

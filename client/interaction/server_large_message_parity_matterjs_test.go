@@ -70,7 +70,7 @@ func TestServeInvokeLargeMessageGateParity(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			s, reg, _, _ := handlerRig(t)
 			d := &factDispatcher{}
-			serve(t, s, reg, interaction.ServerConfig{Dispatcher: d, Qualities: plainQualities{}})
+			serve(t, s, reg, interaction.ServerConfig{Dispatcher: d})
 			s.push(t, 0x7301, im.OpcodeInvokeRequest, provideOffer(t))
 			m := expectOpcode(t, s, im.OpcodeInvokeResponse)
 			resp := decodeInvokeResponse(t, m.payload)
@@ -89,7 +89,7 @@ func TestServeInvokeLargeMessageGateParity(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			s, reg, _, _ := handlerRig(t)
 			d := &factDispatcher{}
-			serve(t, s, reg, interaction.ServerConfig{Dispatcher: d, Qualities: plainQualities{}})
+			serve(t, s, reg, interaction.ServerConfig{Dispatcher: d})
 			key := bytes.Repeat([]byte{0x44}, 16)
 			ch := &tcpChannel{closed: make(chan struct{})}
 			t.Cleanup(func() { close(ch.closed) })
@@ -109,7 +109,7 @@ func TestServeInvokeLargeMessageGateParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			s.mgr.HandleChannelMessage(ch, append(headerBytes(hdr), sealed.Ciphertext...))
+			s.mgr.HandleChannelMessage(ch, append(headerBytes(hdr), sealed...))
 			synctest.Wait()
 			if ran := d.ran(); len(ran) != 1 || !ran[0] {
 				t.Errorf("over TCP the command ran %v, want once with the session stated as carrying large messages", ran)

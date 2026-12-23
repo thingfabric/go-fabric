@@ -437,7 +437,8 @@ refuses the note, `Decommission` returns `client.ErrNotPersisted` and the
 node is not told. A host that stops before the outcome is stored finds the
 node again at its next start with `Node.DecommissionUnfinished()`: still
 commissioned, with its address, but not started. Ask for such nodes once
-after start with `Registry.UnfinishedDecommissions()` and decide:
+after start with `Controller.UnfinishedDecommissions()` (`Inventory` marks
+them too) and decide, with the methods of `Controller.Registry()`:
 
 - `Registry.Decommission` asks the node again,
 - `Registry.Forget` drops a node you know to be off the fabric,

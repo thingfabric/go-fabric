@@ -9,12 +9,9 @@ import (
 	"fmt"
 	"log/slog"
 
+	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 )
-
-// nocStatusLabelConflict is NodeOperationalCertStatusEnum LabelConflict
-// (parity/schema.json, OperationalCredentials).
-const nocStatusLabelConflict uint8 = 10
 
 // latchLabel sets the node's once-per-start latch of the fabric-label
 // reconciliation; false when it was set already (NetworkClient.ts:429-433
@@ -29,15 +26,15 @@ func (n *Node) latchLabel() bool {
 	return true
 }
 
-// reconcileLabel pushes our fabric label to the peer once per start, on
-// the first SubscriptionAlive — NetworkClient.#reconcileFabricLabel
-// (NetworkClient.ts:419-467): nothing without a peer address or an
-// OperationalCredentials cluster in the image (:275-278) or without a
-// label of our fabric (:280-288); the peer's entry for our fabric is the
-// one of its CurrentFabricIndex — the device-side index, never our
-// peerAddress.FabricIndex (:450-454); nothing when there is none or its
-// label is ours (:295-297); else UpdateFabricLabel, a non-Ok status and an
-// error each noted (:299-306). It is not retried within the start.
+// reconcileLabel sets our fabric's label on the peer when the peer has
+// another one. It runs with the first SubscriptionAlive after a start and is
+// not tried again before the next. Our entry on the peer is the one its
+// CurrentFabricIndex names; the index in our peerAddress counts the fabrics
+// on our side. What cannot be compared — no address, no
+// OperationalCredentials in the image, no label of ours, no such entry — is
+// left alone, and a refusal is logged. Mirrors matter.js
+// NetworkClient.#reconcileFabricLabel (NetworkClient.ts:428-467 at
+// effbe2151).
 func (r *Registry) reconcileLabel(n *Node) {
 	if err := r.pushLabel(r.ctx, n); err != nil {
 		var se *nocStatusError
@@ -51,18 +48,20 @@ func (r *Registry) reconcileLabel(n *Node) {
 
 // nocStatusError is an UpdateFabricLabel answered with a NOCResponse
 // status other than Ok.
-type nocStatusError struct{ status uint8 }
+type nocStatusError struct {
+	status operationalcredentials.NodeOperationalCertStatusEnum
+}
 
 func (e *nocStatusError) Error() string {
-	if e.status == nocStatusLabelConflict {
-		return "client: cannot set the fabric label because another fabric on this device already uses this name"
+	if e.status == operationalcredentials.NodeOperationalCertStatusLabelConflict {
+		return "client: the fabric label is taken by another fabric of the device"
 	}
 	return fmt.Sprintf("client: UpdateFabricLabel answered NOCResponse status %d", e.status)
 }
 
 // Unwrap is commissioner.ErrFabricLabelConflict for LabelConflict.
 func (e *nocStatusError) Unwrap() error {
-	if e.status == nocStatusLabelConflict {
+	if e.status == operationalcredentials.NodeOperationalCertStatusLabelConflict {
 		return commissioner.ErrFabricLabelConflict
 	}
 	return nil
@@ -97,7 +96,7 @@ func (r *Registry) pushLabel(ctx context.Context, n *Node) error {
 	if own == nil || own.Label == label {
 		return nil
 	}
-	res, err := n.Invoke(ctx, 0, updateFabricLabelRequest(label), InvokeOptions{})
+	res, err := n.Invoke(ctx, 0, operationalcredentials.UpdateFabricLabelRequest{Label: label}, InvokeOptions{})
 	if err != nil {
 		return err
 	}
@@ -105,10 +104,10 @@ func (r *Registry) pushLabel(ctx context.Context, n *Node) error {
 	if err != nil {
 		return err
 	}
-	if nr.status == nocStatusOk {
+	if nr.StatusCode == operationalcredentials.NodeOperationalCertStatusOk {
 		return nil
 	}
-	return &nocStatusError{status: nr.status}
+	return &nocStatusError{status: nr.StatusCode}
 }
 
 // SetFabricLabel sets the label of our fabrics, persists it with each

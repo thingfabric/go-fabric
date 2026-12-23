@@ -251,7 +251,7 @@ requests and written values.
   AdministratorCommissioning, Groups, GroupKeyManagement, Groupcast and
   ScenesManagement — are read into a node, held to their definition's
   request check and then handed to the hand-written reader
-  (`bridge/fields_reader.go`, `heldByDefinition`). This narrows a sentence
+  (`bridge/fields_definition.go`, `heldByDefinition`). This narrows a sentence
   of the amendment of 2026-10-25: the requests of OperationalCredentials
   and GroupKeyManagement still never decode *into* the generated structs,
   but they are checked by the definitions.

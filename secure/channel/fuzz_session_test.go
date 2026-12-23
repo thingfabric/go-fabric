@@ -57,7 +57,7 @@ func FuzzSessionDecrypt(f *testing.F) {
 		if err != nil {
 			f.Fatalf("seed encrypt: %v", err)
 		}
-		f.Add(append(headerBytes(hdr), out.Ciphertext...))
+		f.Add(append(headerBytes(hdr), out...))
 	}
 
 	// Deliberately malformed: no header at all, a header with no body, a
@@ -108,12 +108,12 @@ func FuzzSessionEncryptDecryptRoundTrip(f *testing.F) {
 		if err != nil {
 			t.Fatalf("Encrypt: %v", err)
 		}
-		got, duplicate, err := bob.Decrypt(&hdr, out.Ciphertext)
+		got, duplicate, err := bob.Decrypt(&hdr, out)
 		if err != nil {
 			t.Fatalf("Decrypt of a freshly sealed frame failed: %v", err)
 		}
 		if duplicate {
-			t.Fatalf("first frame of a fresh session flagged as a duplicate (counter=%d)", out.Counter)
+			t.Fatalf("first frame of a fresh session flagged as a duplicate (counter=%d)", hdr.MessageCounter)
 		}
 		if !bytes.Equal(got, plaintext) {
 			t.Fatalf("round-trip: got %x, want %x", got, plaintext)

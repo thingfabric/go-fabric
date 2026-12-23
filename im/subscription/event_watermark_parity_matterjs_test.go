@@ -21,7 +21,7 @@ func TestEventWatermarkParity(t *testing.T) {
 	t.Parallel()
 	path := im.ConcreteEventPath{HasEndpoint: true, HasCluster: true, HasEvent: true, Endpoint: 1, Cluster: 0x003B, Event: 0x01}
 	// The subscriber asks for its events urgently, so each asks for a
-	// report (ServerSubscription.ts:396-409).
+	// report (ServerSubscription.ts:399-411).
 	urgentPath := path
 	urgentPath.IsUrgent = true
 	subscribe := func(t *testing.T, floor uint16) (*Manager, *im.EventLog, *Subscription) {

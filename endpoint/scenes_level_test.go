@@ -75,7 +75,7 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	valid := func() bool {
 		v, _ := scenes.MatterRead(ctx, 0x0002)
-		si, _ := v.([]mattercore.SceneInfoStruct)
+		si, _ := v.([]scenesdef.SceneInfoStruct)
 		return len(si) == 1 && si[0].SceneValid
 	}
 	currentLevel := func() any {

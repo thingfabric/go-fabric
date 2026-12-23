@@ -248,6 +248,35 @@ func TestVerdict(t *testing.T) {
 	}
 }
 
+// TestKeptNotice: a file of a package whose comment no longer states a port
+// keeps its notice while kept.tsv has it, the others lose it; a row beside
+// another rule, or of a file that is gone, keeps nothing.
+func TestKeptNotice(t *testing.T) {
+	t.Parallel()
+	kept, err := ParseList("p/gone.go	matter.js	packages/x/src\np/kept.go	matter.js	packages/x/src\np/stated.go	matter.js	packages/x/src\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree := newTree("", nil, &List{})
+	tree.kept = kept
+	tree.add("p/doc.go", []byte(head+"// Package p behaves as matter.js's packages/x does.\npackage p\n"))
+	tree.add("p/kept.go", []byte(head+"package p\n"))
+	tree.add("p/own.go", []byte(head+"package p\n"))
+	tree.add("p/stated.go", []byte(head+"package p\n\n// f is a port of matter.js X.ts:1-9.\nfunc f() {}\n"))
+	for name, want := range map[string]Sources{"p/doc.go": {}, "p/kept.go": sources(MatterJS), "p/own.go": {}, "p/stated.go": sources(MatterJS)} {
+		if got := tree.Verdict(name).Sources(); got != want {
+			t.Errorf("%s: sources %v, want %v", name, got.List(), want.List())
+		}
+	}
+	var unkept []string
+	for _, r := range tree.Unkept() {
+		unkept = append(unkept, r.Path)
+	}
+	if !slices.Equal(unkept, []string{"p/gone.go", "p/stated.go"}) {
+		t.Fatalf("rows that keep nothing: %v", unkept)
+	}
+}
+
 // TestPackageStatement: a port statement in the package comment holds for
 // the package's files, its tests and generated files excepted.
 func TestPackageStatement(t *testing.T) {

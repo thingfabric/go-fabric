@@ -154,8 +154,8 @@ Wave v0.36.0, review findings E1 and E20, owner decision C-O3.
   panic in one is contained and logged and the others run
   (`internal/observe`). The root servers (`GeneralCommissioning`,
   `OperationalCredentials`), `secure/operational.Manager`'s session-close
-  observers, `controller/client`, `client/exchange`, `client/peer` and
-  `controller.SoftwareUpdates` follow it; a single replaceable slot or a
+  observers, `controller/client`, `client/exchange`, `client/peer`,
+  `controller.SoftwareUpdates` and `cluster.AttributeChanges` follow it; a single replaceable slot or a
   `Hooks` struct fixed at construction is a defect under principle 2.
   The containment of a panic is the module's own rule
   (`docs/guides/concurrency.md`), not a statement about how matter.js

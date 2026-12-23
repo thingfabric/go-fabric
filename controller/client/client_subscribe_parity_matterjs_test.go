@@ -109,14 +109,14 @@ func primingClustersOf(t *testing.T, cp *clientPair, req client.SubscribeRequest
 	return maps(got)
 }
 
-// resubscribedClusters is ClientSubscribeTest.ts:103-131
-// resubscribedClusters: a sustained subscription of endpoint 0 through one
-// loss of its peer, and the clusters of the replacement's priming report.
+// resubscribedClusters is resubscribedClusters
+// (ClientSubscribeTest.ts:103-131): the clusters of the priming report a
+// sustained subscription of endpoint 0 gets when it is established anew.
 // matter.js stops and starts the device; the Go node draws new random data
 // versions at every start (contract.DataVersionTracker) where matter.js
 // persists them, so the port loses the underlying subscriptions to the
-// controller's registry instead (interaction.Subscriptions.CloseForPeer,
-// as TestLiveClientNode does) and keeps the device's versions.
+// controller's registry instead (interaction.Subscriptions.CloseForPeer, as
+// TestLiveClientNode does) and keeps the device's versions.
 func resubscribedClusters(t *testing.T, req interaction.SubscribeRequest) map[uint32]uint32 {
 	t.Helper()
 	return resubscribedClustersOf(t, req)

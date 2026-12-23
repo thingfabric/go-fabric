@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/commissionbound"
@@ -43,7 +44,7 @@ var (
 	// (protocol/src/fabric/Fabric.ts:493-497). A host that drops its fabric
 	// closes the peers' sessions with it (peer.Peer.Disconnect); a
 	// RemoveFabric that fails with it counts as delivered.
-	ErrFabricRemoved = errors.New("client: this node is no longer a member of the fabric")
+	ErrFabricRemoved = errors.New("client: our node has left the fabric")
 )
 
 type peerShutdownError struct{}
@@ -55,7 +56,7 @@ func (peerShutdownError) Is(target error) bool { return target == exchange.ErrTr
 
 // inProgress refuses an operation of kind on n while running is one.
 func inProgress(kind operationKind, n *Node, running operationKind) error {
-	return fmt.Errorf("%w: cannot %s %s because a %s attempt is already in progress", ErrFabricOperationInProgress, kind.verb(), n.ID(), running)
+	return fmt.Errorf("%w: cannot %s %s: a %s of it is running", ErrFabricOperationInProgress, kind.verb(), n.ID(), running)
 }
 
 func (n *Node) isClosing() bool {
@@ -96,10 +97,10 @@ type CommissionOptions struct {
 	// from its start on.
 	AutoSubscribe AutoSubscribe
 	// DefaultSubscription narrows the default subscription; nil is the
-	// wildcard (:309).
+	// wildcard.
 	DefaultSubscription *SubscribeOptions
-	// NoInitialRead skips the initial read of the newly commissioned node
-	// (autoStateInitialize false, :312).
+	// NoInitialRead starts the node without the read that fills the image of
+	// a newly commissioned one.
 	NoInitialRead bool
 	// OnboardingCode, when set, is the QR or manual pairing code the
 	// passcode came from; it is kept with the node when the commissioning
@@ -173,7 +174,7 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	if opts.Fabric == nil {
 		opts.Fabric = r.cfg.Fabrics[0]
 	} else if !slices.Contains(r.cfg.Fabrics, opts.Fabric) {
-		return fmt.Errorf("%w: cannot commission %s into fabric %d because we do not control it", ErrForeignFabric, n.ID(), opts.Fabric.FabricIndex)
+		return fmt.Errorf("%w: cannot commission %s into fabric %d, which is not ours", ErrForeignFabric, n.ID(), opts.Fabric.FabricIndex)
 	}
 	rec := n.Record()
 	if opts.Addresses == nil {
@@ -236,14 +237,7 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	d := p.Descriptor()
 	perr = errors.Join(perr, n.updateRecord(ctx, func(rec *Record) { rec.applyPeer(d) }))
 	r.bindPeer(h, p) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-	n.mu.Lock()
-	n.settings.defaultSubscription = o.DefaultSubscription.clone()
-	n.settings.autoSubscribe = o.AutoSubscribe.on()
-	n.cfg.NoInitialRead = o.NoInitialRead
-	n.newlyCommissioned = true
-	w := n.saveSettingsLocked()
-	n.mu.Unlock()
-	perr = errors.Join(perr, n.settingsSaved(ctx, w))
+	perr = errors.Join(perr, n.newlyCommission(ctx, o.AutoSubscribe, o.DefaultSubscription, o.NoInitialRead))
 	if o.OnboardingCode != "" {
 		n.keepPairedCode(o.OnboardingCode, rec.CommissioningMode) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	}
@@ -259,6 +253,19 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	}
 	commissioner.ReportSubscribe(ctx, o.Progress, commissioner.StepSucceeded, nil)
 	return perr
+}
+
+// newlyCommission gives the node a commission's choices, which it saves with
+// its settings, before the start that follows a commissioning.
+func (n *Node) newlyCommission(ctx context.Context, auto AutoSubscribe, o *SubscribeOptions, noInitialRead bool) error {
+	n.mu.Lock()
+	n.settings.defaultSubscription = o.clone()
+	n.settings.autoSubscribe = auto.on()
+	n.noInitialRead = noInitialRead
+	n.newlyCommissioned = true
+	w := n.saveSettingsLocked()
+	n.mu.Unlock()
+	return n.settingsSaved(ctx, w)
 }
 
 // commissionedGone ends a commission whose node was deleted under it: the
@@ -378,39 +385,35 @@ func (e *NodeGoneError) Is(target error) bool { return target == ErrClosed }
 // (packages/node/src/behavior/system/commissioning/CommissioningClient.ts:931-941
 // at effbe2151); the abort is the call's context.
 type CertificateUpdateOptions struct {
-	// Failsafe is the fail-safe armed for the whole update, including the
-	// CASE reconnect with the new certificate: 0 is one minute
-	// ([commissioner.DefaultCertificateUpdateFailsafe]); it must lie
-	// between 30 s and 65535 s. The node ends the fail-safe early at its
-	// MaxCumulativeFailsafeSeconds.
+	// Failsafe arms the node's fail-safe for the update, which takes in the
+	// reconnect under the new certificate; 0 is
+	// [commissioner.DefaultCertificateUpdateFailsafe]. 30 s to 65535 s are
+	// accepted. A node with a lower MaxCumulativeFailsafeSeconds lets it run
+	// out at that.
 	Failsafe time.Duration
 }
 
-// UpdateOperationalCertificate replaces the node operational certificate
-// of the commissioned node with one for a freshly generated key pair, as
-// the node's fabric operation: its node id, fabric, CASE Authenticated
-// Tags and fabric-scoped data stay. Mirrors matter.js ClientNode
-// .updateOperationalCertificate (packages/node/src/node/ClientNode.ts:218-224
-// at effbe2151) under Peers.runOperationalCertificateUpdate
-// (Peers.ts:630-632), over CommissioningClient.updateOperationalCertificate
-// (CommissioningClient.ts:519-570), which hands the update to
-// [commissioner.Commissioner.UpdateOperationalCertificate] (the sequence,
-// the failure table and what ctx ends are documented there).
+// UpdateOperationalCertificate renews the operational key pair and
+// certificate of a commissioned node, as its fabric operation; the node stays
+// who it is on the fabric.
+// [commissioner.Commissioner.UpdateOperationalCertificate] runs it and
+// documents the steps, the failures and what ctx ends. Mirrors matter.js
+// CommissioningClient.updateOperationalCertificate
+// (packages/node/src/behavior/system/commissioning/CommissioningClient.ts:519-571
+// at effbe2151), reached through Peers.runOperationalCertificateUpdate
+// (packages/node/src/node/client/Peers.ts:630-632).
 //
-// A node without a peer address is [ErrNotCommissioned] (:520-525). The
-// update reads the node's CurrentFabricIndex first; once that read
-// succeeded, the read index replaces [Record].FabricIndexOnPeer — with a
-// warning when another one was stored (:562-570) — also when the update
-// fails afterwards: a [*commissioner.CertificateUpdateError] that carries
-// an index stores it and is returned unchanged; a failing record save is
-// logged and does not replace the update's error (:533-537, :544-555).
-// While the update runs, a commission, decommission or second update of
-// the node is [ErrFabricOperationInProgress].
+// A node without a peer address is [ErrNotCommissioned]. The fabric index the
+// node reported at the start becomes [Record].FabricIndexOnPeer, with a
+// warning when that held another one. A failed update stores it too, when its
+// [*commissioner.CertificateUpdateError] carries one; the update's error is
+// returned as it is, and a save that fails beside it is logged. Another
+// fabric operation of the node meanwhile is [ErrFabricOperationInProgress].
 func (r *Registry) UpdateOperationalCertificate(ctx context.Context, n *Node, o CertificateUpdateOptions) error {
 	return r.runFabricOperation(ctx, n, opCertificateUpdate, func(ctx context.Context, _ *held) error {
 		addr, ok := n.commissionedAddress()
 		if !ok {
-			return fmt.Errorf("%w: cannot update the operational certificate of %s because it is not commissioned", ErrNotCommissioned, n.ID())
+			return fmt.Errorf("%w: %s has no operational certificate to renew", ErrNotCommissioned, n.ID())
 		}
 		var fabric *commissioner.Fabric
 		for _, f := range r.cfg.Fabrics {
@@ -420,7 +423,7 @@ func (r *Registry) UpdateOperationalCertificate(ctx context.Context, n *Node, o 
 			}
 		}
 		if fabric == nil {
-			return fmt.Errorf("%w: cannot update the operational certificate of %s in fabric %d because we do not control it", ErrForeignFabric, n.ID(), addr.FabricIndex)
+			return fmt.Errorf("%w: the certificate of %s belongs to fabric %d, which is not ours", ErrForeignFabric, n.ID(), addr.FabricIndex)
 		}
 		res, err := r.cfg.Commissioner.UpdateOperationalCertificate(ctx, commissioner.CertificateUpdateOptions{Address: addr, Fabric: fabric, Failsafe: o.Failsafe})
 		if err != nil {
@@ -505,7 +508,9 @@ func (r *Registry) decommission(ctx context.Context, h *held) (former *PeerAddre
 	noted := rec.leaving
 	kept := func(err error) error {
 		// Also when ctx is what ended the attempt.
-		if perr := n.updateRecord(context.WithoutCancel(ctx), func(rec *Record) { rec.leaving = noted }); perr != nil {
+		bound, cancel := n.storeBound(ctx)
+		defer cancel()
+		if perr := n.updateRecord(bound, func(rec *Record) { rec.leaving = noted }); perr != nil {
 			return errors.Join(err, perr)
 		}
 		return err
@@ -523,12 +528,12 @@ func (r *Registry) decommission(ctx context.Context, h *held) (former *PeerAddre
 		if derr != nil {
 			return nil, nil, kept(derr)
 		}
-		if nr.status != nocStatusOk {
+		if nr.StatusCode != operationalcredentials.NodeOperationalCertStatusOk {
 			var text string
-			if nr.debugText != nil {
-				text = *nr.debugText
+			if nr.DebugText != nil {
+				text = *nr.DebugText
 			}
-			return nil, nil, kept(fmt.Errorf("client: removing node %s failed with status %d %q", peerName, nr.status, text))
+			return nil, nil, kept(fmt.Errorf("client: removing node %s failed with status %d %q", peerName, nr.StatusCode, text))
 		}
 	} else {
 		seen := latch.seen.Load()

@@ -40,7 +40,7 @@ func TestBoundIsInt(t *testing.T) {
 		{"nil", nil, false},
 		{"number", &spec.Bound{Int: 3}, true},
 		{"reference", &spec.Bound{Ref: "maxMeasuredValue"}, false},
-		{"expression", &spec.Bound{Expr: "a - 1"}, false},
+		{"expression", &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundRef, Ref: "a"}}, false},
 	} {
 		if got := c.b.IsInt(); got != c.want {
 			t.Errorf("%s: IsInt = %v, want %v", c.name, got, c.want)

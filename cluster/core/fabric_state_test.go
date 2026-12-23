@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -65,10 +67,10 @@ func TestScenesDropFabricForgetsTheSceneInfo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	info := func(fabric datatype.FabricIndex) core.SceneInfoStruct {
+	info := func(fabric datatype.FabricIndex) scenesdef.SceneInfoStruct {
 		t.Helper()
 		v, _ := srv.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x0002)
-		list, _ := v.([]core.SceneInfoStruct)
+		list, _ := v.([]scenesdef.SceneInfoStruct)
 		if len(list) != 1 {
 			t.Fatalf("FabricSceneInfo of fabric %d: %v", fabric, v)
 		}

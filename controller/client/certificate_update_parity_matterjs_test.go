@@ -35,9 +35,9 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// staleFabricIndex is STALE_FABRIC_INDEX (:106): an index the device never
-// assigns, stored before an update to show whether the update replaces
-// it.
+// staleFabricIndex is STALE_FABRIC_INDEX
+// (OperationalCertificateUpdateTest.ts:106): no fabric of the device has it,
+// so a node that still holds it after an update took no index from that.
 const staleFabricIndex = 200
 
 // updateCertificate runs the registry's update of the pair's node.
@@ -103,8 +103,8 @@ func (w *warnings) has(msg string) bool {
 }
 
 // failingStore fails every save while failing is set — matter.js
-// FabricIndexFailingStorage (:157-177), which fails the write of the
-// fabric index.
+// FabricIndexFailingStorage (OperationalCertificateUpdateTest.ts:157-177),
+// which fails the write of the fabric index.
 type failingStore struct {
 	client.Store
 	failing atomic.Bool
@@ -191,11 +191,12 @@ func TestOperationalCertificateUpdateFacade(t *testing.T) {
 	})
 }
 
-// TestOperationalCertificateUpdateInteractionClose is :2255-2271: an
-// interaction's Close closes only the subscriptions it established, so
-// closing another registry-bound interaction with the node's peer — the
-// one Commissioner.Interaction hands out — leaves the node's default
-// subscription open and its reports flowing.
+// TestOperationalCertificateUpdateInteractionClose is
+// OperationalCertificateUpdateTest.ts:2255-2271: an interaction's Close
+// closes only the subscriptions it established, so closing another
+// registry-bound interaction with the node's peer — the one
+// Commissioner.Interaction hands out — leaves the node's default subscription
+// open and its reports flowing.
 func TestOperationalCertificateUpdateInteractionClose(t *testing.T) {
 	t.Parallel()
 	t.Run("closing one interaction leaves the subscriptions of another to the same peer open", func(t *testing.T) {
@@ -212,7 +213,9 @@ func TestOperationalCertificateUpdateInteractionClose(t *testing.T) {
 		}
 		cp.pair.Controller.Commissioner().Interaction(pr).Close(nil)
 		cp.settle(t)
-		// The same subscription objects stay (:2269), not re-established ones.
+		// The same subscription objects stay
+		// (OperationalCertificateUpdateTest.ts:2269), not re-established
+		// ones.
 		after := subs.Active()
 		if len(after) != len(before) || !cp.node.SubscriptionActive() {
 			t.Fatalf("%d active subscriptions, were %d", len(after), len(before))
@@ -237,8 +240,10 @@ func TestOperationalCertificateUpdateInteractionClose(t *testing.T) {
 
 // TestCertificateUpdateStoresIndexOfFailedUpdate: the index read before an
 // update that then fails replaces a stale stored one (matter.js
-// expectFabricIndexReported after updateFailure, :179-183 with :108-120).
-// A Go case, not a port: the facade half of the rejected updates.
+// expectFabricIndexReported after updateFailure,
+// OperationalCertificateUpdateTest.ts:179-183 with
+// OperationalCertificateUpdateTest.ts:108-120). A Go case, not a port: the
+// facade half of the rejected updates.
 func TestCertificateUpdateStoresIndexOfFailedUpdate(t *testing.T) {
 	t.Parallel()
 	cp := newClientPair(t, clientPairOptions{})

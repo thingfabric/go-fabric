@@ -182,8 +182,8 @@ func TestServerNodeParity(t *testing.T) {
 		// commissioning failed on CI (#721, "expected message missing after
 		// 11.229s") with nothing logged; the kept log of a reproduction
 		// showed its PBKDFParamRequest meeting the reopened window before
-		// the node attached its PASE acceptor ("PASE handler not wired"),
-		// which the bridge now waits for (Bridge.awaitPaseAcceptorOfOpening).
+		// the node attached its PASE acceptor ("PASE handler not wired");
+		// the window now opens together with it.
 		site := loggedSite(t)
 		p := site.CommissionedPair(fabrictest.PairOptions{})
 		ctx := parityCtx(t)

@@ -61,8 +61,8 @@ func TestCheckResponseAsWritten(t *testing.T) {
 		ID: 1, Name: "Resp", Direction: spec.Response, Conformance: op(schema.ConfMandatory),
 		Fields: []spec.Field{
 			{ID: 0, Name: "Code", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfMandatory)},
-			{ID: 1, Name: "Detail", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{
-				Text: "Req.Enable", Op: schema.ConfDot, Args: []spec.Conformance{name("Req"), name("Enable")},
+			{ID: 1, Name: "Detail", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{
+				Text: "Req.Enable", Op: schema.ConfDot, Args: []schema.Conformance{name("Req"), name("Enable")},
 			}},
 		},
 		Decode: func(n spec.Node) (any, error) {

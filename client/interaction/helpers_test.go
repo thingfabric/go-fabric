@@ -215,7 +215,7 @@ func (s *scripted) send(t *testing.T, proto message.ProtocolHeader, payload []by
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.mgr.HandleMessage(append(headerBytes(hdr), sealed.Ciphertext...), route.FromUDPAddr(peerAddr))
+	s.mgr.HandleMessage(append(headerBytes(hdr), sealed...), route.FromUDPAddr(peerAddr))
 }
 
 // attachRoute attaches ch to mgr and returns its route; a refusal fails

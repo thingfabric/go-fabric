@@ -67,10 +67,10 @@ type confCase struct {
 
 // specConformance parses text with matter.js's grammar into the tree the
 // spec package evaluates.
-func specConformance(t *testing.T, text string) spec.Conformance {
+func specConformance(t *testing.T, text string) schema.Conformance {
 	t.Helper()
 	if text == "" {
-		return spec.Conformance{}
+		return schema.Conformance{}
 	}
 	c, err := chipdm.ParseConformance(text)
 	if err != nil {
@@ -83,18 +83,18 @@ func specConformance(t *testing.T, text string) spec.Conformance {
 	return out
 }
 
-func toSpecConformance(c *chipdm.Conf) spec.Conformance {
+func toSpecConformance(c *chipdm.Conf) schema.Conformance {
 	if c == nil {
-		return spec.Conformance{}
+		return schema.Conformance{}
 	}
-	out := spec.Conformance{Op: schema.ConformanceOp(c.Op), Rev: c.Rev}
+	out := schema.Conformance{Op: schema.ConformanceOp(c.Op), Rev: c.Rev}
 	switch c.Op {
 	case "name":
 		out.Name = c.Atom
 	case "value":
 		out.Value = c.Atom
 	case "choice":
-		out.Choice = &spec.Choice{Name: c.Choice, Num: c.ChoiceNum, OrMore: c.OrMore, OrLess: c.OrLess}
+		out.Choice = &schema.ConformanceChoice{Name: c.Choice, Num: c.ChoiceNum, OrMore: c.OrMore, OrLess: c.OrLess}
 	}
 	for _, a := range c.Args {
 		out.Args = append(out.Args, toSpecConformance(a))
@@ -226,10 +226,10 @@ func confCluster(t *testing.T, features []struct{ Name, Title string }, fields [
 	}
 	def := &spec.Cluster{
 		ID: 0xFFF1FC01, Name: "Test", Revision: 1,
-		Attributes: []spec.Attribute{{ID: 0, Name: "Record", Conformance: spec.Conformance{Op: schema.ConfMandatory}, Type: spec.Type{Name: "Test", Kind: spec.KindStruct, Struct: s}}},
+		Attributes: []spec.Attribute{{ID: 0, Name: "Record", Conformance: schema.Conformance{Op: schema.ConfMandatory}, Type: spec.Type{Name: "Test", Kind: spec.KindStruct, Struct: s}}},
 	}
 	for i, f := range features {
-		def.Features = append(def.Features, spec.Feature{Name: f.Name, Title: f.Title, Bit: uint(i), Conformance: spec.Conformance{Op: schema.ConfOptional}})
+		def.Features = append(def.Features, spec.Feature{Name: f.Name, Title: f.Title, Bit: uint(i), Conformance: schema.Conformance{Op: schema.ConfOptional}})
 	}
 	if extra != nil {
 		extra(def)
@@ -358,7 +358,7 @@ func TestConformanceParityMatterJS(t *testing.T) {
 		// counterpart of outerResolve is the cluster's attribute ExtValue,
 		// read through peers.
 		def := confCluster(t, nil, []confField{{Name: "Dependent", Type: "uint8", Conformance: "ExtValue"}}, func(def *spec.Cluster) {
-			def.Attributes = append(def.Attributes, spec.Attribute{ID: 1, Name: "ExtValue", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfOptional}})
+			def.Attributes = append(def.Attributes, spec.Attribute{ID: 1, Name: "ExtValue", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfOptional}})
 		})
 		extValue := func(v any, ok bool) specserver.Siblings {
 			return func(attrID datatype.AttributeID) (any, bool) {

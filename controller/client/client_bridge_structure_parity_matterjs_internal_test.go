@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// A port of matter.js packages/node/test/node/ClientBridgeStructureTest.ts
-// at effbe2151, the cases that feed the client structure Descriptor reports:
-// how the controller builds the tree of a bridge peer — across two
-// interactions, with an endpoint no PartsList on the node names, with a
-// root that names only its aggregator, with lists that change, with an
-// aggregator below an aggregator, with bridged devices of several
-// endpoints and claimants to rank. matter.js mutates the structure of a
-// commissioned peer of MockSite's pair device, the root and an OnOffLight
-// on endpoint 1; the port applies the same reports to a node whose image
-// holds the root alone (Node.apply), one apply per interaction, and holds
-// the light too where a case depends on it ([pairPeer]). The case over a
-// real bridge is in client_bridge_structure_parity_matterjs_test.go.
+// A port of matter.js packages/node/test/node/ClientBridgeStructureTest.ts at
+// effbe2151, the cases that feed the client structure Descriptor reports: the
+// tree the controller builds of a bridge — over two interactions, from a root
+// whose list is too short, with an endpoint nobody lists, with lists that
+// change, with an aggregator below an aggregator, with composed bridged
+// devices and several claimants for one part. matter.js mutates the structure
+// of a commissioned peer of MockSite's pair device, the root and an
+// OnOffLight on endpoint 1; the port applies the same reports to a node whose
+// image holds the root alone (Node.apply), one apply per interaction, and
+// holds the light too where a case depends on it ([pairPeer]). The case over
+// a real bridge is in client_bridge_structure_parity_matterjs_test.go.
 package client
 
 import (
@@ -266,8 +265,8 @@ func TestClientBridgeStructureTwoInteractionsParity(t *testing.T) {
 			bsDescriptor(datatype.EndpointNumber(dropped), one(dtTemperature, 2), nil, 11),
 		).r, true)
 
-		// The composed device the dropped sensor hangs from still names it,
-		// so it is still on the node.
+		// The root dropped the sensor; its composed device lists it, which is
+		// enough.
 		treeIs(t, n, "/ep20", "/ep20/ep21", "/ep20/ep21/ep22", "/ep20/ep21/ep23")
 	})
 
@@ -664,8 +663,8 @@ func TestClientBridgeStructureSeveralEndpointsParity(t *testing.T) {
 			bsDescriptor(2, one(dtLight, 3), nil, 10))
 	})
 
-	// Each light claims the other, so neither can be placed below the
-	// other first.
+	// The two lights list one another: each one's owner waits for its own
+	// place.
 	t.Run("stops on PartsLists that name each other", func(t *testing.T) {
 		t.Parallel()
 		expect(t, map[uint16]uint16{1: 0},
@@ -728,7 +727,7 @@ func TestClientBridgeStructureSeveralEndpointsParity(t *testing.T) {
 		// matter.js: "Taking ep10 as the parent of ep12: the peer also named
 		// it a part of ep11, …"; the Go warning carries the same as attributes.
 		w := logs.severalParents()
-		if len(w) != 1 || w[0] != "parent=10 part=12 also_named_by=[11] reason=an endpoint has a single parent " {
+		if len(w) != 1 || w[0] != "parent=10 part=12 also_named_by=[11] reason=one endpoint only can be the parent " {
 			t.Fatalf("warnings %q", w)
 		}
 	})
@@ -745,10 +744,10 @@ func TestClientBridgeStructureSeveralEndpointsParity(t *testing.T) {
 		if w := logs.warnings(""); !slices.Equal(w, []string{incompleteRootMsg, "matter.controller.client.several_parents"}) {
 			t.Fatalf("warnings %q", w)
 		}
-		if w := logs.warnings(incompleteRootMsg); len(w) != 1 || w[0] != "endpoints=[12] reason=the root must list every endpoint; other endpoints name them, so they are on the node " {
+		if w := logs.warnings(incompleteRootMsg); len(w) != 1 || w[0] != "endpoints=[12] reason=the root's PartsList has to be complete; these are taken from the lists of other endpoints " {
 			t.Fatalf("incomplete root warning %q", w)
 		}
-		if w := logs.severalParents(); len(w) != 1 || w[0] != "parent=10 part=12 also_named_by=[11] reason=an endpoint has a single parent " {
+		if w := logs.severalParents(); len(w) != 1 || w[0] != "parent=10 part=12 also_named_by=[11] reason=one endpoint only can be the parent " {
 			t.Fatalf("several parents %q", w)
 		}
 	})
@@ -773,8 +772,7 @@ func TestClientBridgeStructureSeveralEndpointsParity(t *testing.T) {
 	})
 }
 
-// incompleteRootMsg is ClientStructure's warning for a root PartsList that
-// does not name every endpoint on the node.
+// incompleteRootMsg is our warning for a root PartsList that is too short.
 const incompleteRootMsg = "matter.controller.client.root_parts_list_incomplete"
 
 // pairPeer is peerOf of describe("a peer whose root names only its
@@ -837,7 +835,7 @@ func TestClientBridgeStructureRootNamesOnlyAggregatorParity(t *testing.T) {
 		}
 	}
 	all := append([]uint16{aggregatorEP}, lights...)
-	const incompleteRoot = "endpoints=[2 3] reason=the root must list every endpoint; other endpoints name them, so they are on the node "
+	const incompleteRoot = "endpoints=[2 3] reason=the root's PartsList has to be complete; these are taken from the lists of other endpoints "
 
 	t.Run("places the devices the aggregator names and warns once", func(t *testing.T) {
 		t.Parallel()
@@ -908,8 +906,8 @@ func TestClientBridgeStructureRootNamesOnlyAggregatorParity(t *testing.T) {
 		t.Parallel()
 		const unplacedEP = 5
 		n, logs := pairPeer(t, &MemoryStore{})
-		// The root claims endpoint 5 by a full-family list, which waits for
-		// endpoint 5's own PartsList.
+		// The root's list holds all descendants, so endpoint 5 may still
+		// belong to one of them; its own PartsList settles that.
 		n.apply(wildcard, &oneInteraction(
 			partsAttr(0, 10, aggregatorEP, unplacedEP),
 			bsDescriptor(aggregatorEP, one(dtAggregator, 2), nil, 10),

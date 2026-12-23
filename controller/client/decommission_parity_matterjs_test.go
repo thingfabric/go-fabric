@@ -9,15 +9,15 @@
 //
 // matter.js patches the peer's OperationalCredentials client so that
 // removeFabric throws a chosen error or emits a leave first
-// (patchRemoveFabric, :36-47); the port reaches the same outcomes on the
-// wire where it can — RemoveFabric never acknowledged is every datagram to
-// the device dropped, a non-Ok status the device's answer for an index it
-// does not hold — and patches the call where it cannot
-// (client.PatchRemoveFabric: an answer lost after the acknowledgement, a
-// leave timed inside the call, client.EmitLeave). matter.js's
-// node delete is the registry's Decommission in Go (a deleted node is
-// closed: client.ErrClosed where matter.js throws DestroyedDependencyError
-// "is closing or being deleted"); a held commission or decommission is
+// (patchRemoveFabric, DecommissionTest.ts:48-58 at effbe2151); the port
+// reaches the same outcomes on the wire where it can — RemoveFabric never
+// acknowledged is every datagram to the device dropped, a non-Ok status the
+// device's answer for an index it does not hold — and patches the call where
+// it cannot (client.PatchRemoveFabric: an answer lost after the
+// acknowledgement, a leave timed inside the call, client.EmitLeave).
+// matter.js's node delete is the registry's Decommission in Go (a deleted
+// node is closed: client.ErrClosed where matter.js throws
+// DestroyedDependencyError); a held commission or decommission is
 // client.HoldOperation, matter.js's peers.runCommissioning.
 package client_test
 
@@ -181,11 +181,12 @@ func TestDecommissionParity(t *testing.T) {
 
 	t.Run("removes the node when removeFabric is delivered but the response is lost", func(t *testing.T) {
 		t.Parallel()
-		// :146-170: the device tore the session down before its NOCResponse
-		// arrived — the request was acknowledged, the answer is missing.
-		// The Go device acknowledges RemoveFabric only with its answer, so
-		// no drop on the wire leaves the request acknowledged and the
-		// answer missing; the patch throws the error as matter.js's does.
+		// DecommissionTest.ts:154-178: the device tore the session down
+		// before its NOCResponse arrived — the request was acknowledged, the
+		// answer is missing. The Go device acknowledges RemoveFabric only
+		// with its answer, so no drop on the wire leaves the request
+		// acknowledged and the answer missing; the patch throws the error as
+		// matter.js's does.
 		cp := newClientPair(t, clientPairOptions{})
 		addr, _ := cp.node.PeerAddress()
 		called := false
@@ -205,9 +206,9 @@ func TestDecommissionParity(t *testing.T) {
 
 	t.Run("removes the node when a matching leave event arrives even if removeFabric rejects", func(t *testing.T) {
 		t.Parallel()
-		// :216-247: the leave of our fabric arrives inside the call, then
-		// RemoveFabric is never acknowledged (every datagram to the device
-		// dropped): the leave confirms the removal.
+		// DecommissionTest.ts:224-255: the leave of our fabric arrives inside
+		// the call, then RemoveFabric is never acknowledged (every datagram
+		// to the device dropped): the leave confirms the removal.
 		cp := newClientPair(t, clientPairOptions{})
 		addr, _ := cp.node.PeerAddress()
 		reg := cp.pair.Controller.Registry()
@@ -229,9 +230,9 @@ func TestDecommissionParity(t *testing.T) {
 
 	t.Run("does not treat a leave for a different fabric as confirmation", func(t *testing.T) {
 		t.Parallel()
-		// :249-271: a leave of another fabric index inside the call does
-		// not confirm the removal; RemoveFabric unacknowledged keeps the
-		// node.
+		// DecommissionTest.ts:257-279: a leave of another fabric index inside
+		// the call does not confirm the removal; RemoveFabric unacknowledged
+		// keeps the node.
 		cp := newClientPair(t, clientPairOptions{})
 		reg := cp.pair.Controller.Registry()
 		restore := client.PatchRemoveFabric(reg, func(fi datatype.FabricIndex, invoke func(fabricIndex datatype.FabricIndex) (client.Result, error)) (client.Result, error) {
@@ -246,10 +247,10 @@ func TestDecommissionParity(t *testing.T) {
 
 	t.Run("keeps the node and throws when removeFabric returns a non-Ok status, even if a leave arrives", func(t *testing.T) {
 		t.Parallel()
-		// :273-299: the leave of our fabric arrives inside the call, then
-		// the device answers InvalidFabricIndex — RemoveFabric of an index
-		// the device does not hold (handleRemoveFabric answers it with
-		// that status): the refusal stands.
+		// DecommissionTest.ts:281-307: the leave of our fabric arrives inside
+		// the call, then the device answers InvalidFabricIndex — RemoveFabric
+		// of an index the device does not hold (handleRemoveFabric answers it
+		// with that status): the refusal stands.
 		cp := newClientPair(t, clientPairOptions{})
 		reg := cp.pair.Controller.Registry()
 		restore := client.PatchRemoveFabric(reg, func(fi datatype.FabricIndex, invoke func(fabricIndex datatype.FabricIndex) (client.Result, error)) (client.Result, error) {
@@ -298,7 +299,7 @@ func TestDecommissionParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		err = cp.decommission(t)
-		if !errors.Is(err, client.ErrFabricOperationInProgress) || !strings.Contains(err.Error(), "a decommission attempt is already in progress") {
+		if !errors.Is(err, client.ErrFabricOperationInProgress) || !strings.Contains(err.Error(), "a decommission of it is running") {
 			t.Fatalf("second decommission: %v", err)
 		}
 		release()
@@ -346,7 +347,7 @@ func TestDecommissionParity(t *testing.T) {
 		o := client.CommissionOptions{OnAttestationFailure: unjudged}
 		o.Passcode = cp.pair.Device.Passcode()
 		err = reg.Commission(parityCtx(t), cp.node, o)
-		if !errors.Is(err, client.ErrFabricOperationInProgress) || !strings.Contains(err.Error(), "a decommission attempt is already in progress") {
+		if !errors.Is(err, client.ErrFabricOperationInProgress) || !strings.Contains(err.Error(), "a decommission of it is running") {
 			t.Fatalf("commission during a decommission: %v", err)
 		}
 		release()
@@ -386,9 +387,9 @@ func TestDecommissionParity(t *testing.T) {
 
 	t.Run("waits for a running decommission before handing out a node (removed)", func(t *testing.T) {
 		t.Parallel()
-		// :418-474 with PeerMessageMissingError: ForDevice asked while
-		// RemoveFabric is out waits for the decommission, and hands out a
-		// new node once the old one is removed.
+		// DecommissionTest.ts:432-482 with PeerMessageMissingError: ForDevice
+		// asked while RemoveFabric is out waits for the decommission, and
+		// hands out a new node once the old one is removed.
 		cp := newClientPair(t, clientPairOptions{})
 		reg := cp.pair.Controller.Registry()
 		id := cp.node.Record().DeviceIdentifier
@@ -440,7 +441,7 @@ func TestDecommissionParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		err = cp.decommission(t)
-		if !errors.Is(err, client.ErrFabricOperationInProgress) || !strings.Contains(err.Error(), "a commission attempt is already in progress") {
+		if !errors.Is(err, client.ErrFabricOperationInProgress) || !strings.Contains(err.Error(), "a commission of it is running") {
 			t.Fatalf("decommission during a commission: %v", err)
 		}
 		release()

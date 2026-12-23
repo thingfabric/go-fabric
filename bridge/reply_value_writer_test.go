@@ -299,8 +299,8 @@ func TestDefaultAttributeValueWriter_GroupKeyMapStructSlice(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_GroupInfoMapStructSlice(t *testing.T) {
 	t.Parallel()
-	v := []mattercore.GroupInfoMapStruct{
-		{GroupID: 1, Endpoints: []datatype.EndpointNumber{2, 3}, GroupName: new("lights"), FabricIndex: 1},
+	v := []gkmdef.GroupInfoMapStruct{
+		{GroupId: 1, Endpoints: []datatype.EndpointNumber{2, 3}, GroupName: new("lights"), FabricIndex: 1},
 	}
 	verifyNonEmpty(t, "[]GroupInfoMapStruct", callAttributeWriter(im.AttributeValue{Value: v}))
 }

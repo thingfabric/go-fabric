@@ -377,11 +377,7 @@ func (b *Bridge) deliverInitiatedSecureChannel(hdr *message.Header, proto messag
 	if proto.Initiator || hdr.SessionID != 0 || op == mrp.StandaloneAckOpcode {
 		return false
 	}
-	raw, ok := b.resumption.initiated.Load(handshakeKeyOf(hdr, proto.ExchangeID))
-	if !ok {
-		return false
-	}
-	ex, ok := raw.(*initiatedExchange)
+	ex, ok := b.resumption.handshakes.Load(handshakeKeyOf(hdr, proto.ExchangeID))
 	if !ok {
 		return false
 	}
@@ -421,8 +417,8 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 	}
 	key := HandshakeKey{InitiatorNodeID: ephemeral, ExchangeID: exchangeID}
 	ex := &initiatedExchange{ch: make(chan initiatedMessage, 4)}
-	b.resumption.initiated.Store(key, ex)
-	defer b.resumption.initiated.Delete(key)
+	b.resumption.handshakes.Store(key, ex)
+	defer b.resumption.handshakes.Delete(key)
 	// A handshake that completes takes what it sent and the peer has not
 	// acknowledged with it, before its own last message goes out. One that
 	// fails drops nothing: a Sigma1 or Sigma3 still unacknowledged goes on

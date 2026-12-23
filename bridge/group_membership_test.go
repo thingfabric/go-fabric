@@ -62,11 +62,11 @@ func TestGroupMembershipHostCallbacksOutsideItsLock(t *testing.T) {
 	underWriterPressure(t, b, func() {
 		b.groups.start(h, member)
 		port.add(net.ParseIP("ff35:40:fd00::100:2"))
-		b.groups.reconcile(h)
+		b.groups.reconcile()
 		if got := len(member.addresses()); got != 2 {
 			t.Errorf("joined %d addresses, want 2", got)
 		}
-		b.groups.stop(h)
+		b.groups.stop()
 	})
 	if got := len(member.addresses()); got != 0 {
 		t.Errorf("%d addresses still joined after stop", got)

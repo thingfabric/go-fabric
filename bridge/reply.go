@@ -72,9 +72,8 @@ func (b *Bridge) nextUnsecuredCounter() datatype.MessageCounter {
 // for the activity lookup. The graceful CloseSession farewell
 // deliberately bypasses this helper — it seals for a session that is
 // being torn down, whose entry has already left the manager's table.
-func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID datatype.SessionID, hdr *message.Header, body []byte) (*channel.EncryptResult, error) {
-	enc, err := sess.Encrypt(hdr, body)
-	if err != nil {
+func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID datatype.SessionID, hdr *message.Header, body []byte) (sealed []byte, err error) {
+	if sealed, err = sess.Encrypt(hdr, body); err != nil {
 		if errors.Is(err, mrp.ErrCounterExhausted) && sess.RolloverDue() {
 			b.endSessionAtRollover(localSessionID, sess)
 		}
@@ -84,7 +83,7 @@ func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID dat
 	if sess.RolloverDue() {
 		b.endSessionAtRollover(localSessionID, sess)
 	}
-	return enc, nil
+	return sealed, nil
 }
 
 // endSessionAtRollover ends the secure session localSessionID whose
@@ -349,7 +348,7 @@ func (b *Bridge) sendReplyTimed(
 	// counter; read it back so the retransmit tracker stores the
 	// canonical value the peer will see.
 	counter := respHdr.MessageCounter
-	datagram, err := packetBytes(respHdr, enc.Ciphertext)
+	datagram, err := packetBytes(respHdr, enc)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrReplyEncode, err)
 	}
@@ -832,30 +831,6 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		// "Nil supported link layer types" and tears the fabric down via
 		// RemoveFabric ~5 s after Subscribe-Initial.
 		mattercore.NetworkInterfaceList(x).EncodeTLV(enc, tag)
-	case []mattercore.GroupInfoMapStruct:
-		// GroupKeyManagement.GroupTable (Matter §11.2.6.2).
-		// fabric-sensitive list of struct{ GroupId u16, Endpoints
-		// list<u16>, GroupName string (optional: left out when nil, as
-		// matter.js leaves it out for a group without a name), FabricIndex
-		// u8 }, every integer
-		// at its smallest width as matter.js writes it (group_table
-		// fixture).
-		enc.StartArray(tag)
-		for _, m := range x {
-			enc.StartStruct(tlv.AnonymousTag())
-			enc.PutUint(tlv.ContextTag(1), uint64(m.GroupID))
-			enc.StartArray(tlv.ContextTag(2))
-			for _, ep := range m.Endpoints {
-				enc.PutUint(tlv.AnonymousTag(), uint64(ep))
-			}
-			_ = enc.EndContainer()
-			if m.GroupName != nil {
-				enc.PutUTF8(tlv.ContextTag(3), *m.GroupName)
-			}
-			enc.PutUint(tlv.ContextTag(254), uint64(m.FabricIndex))
-			_ = enc.EndContainer()
-		}
-		_ = enc.EndContainer()
 	case matterlock.LockOperationEvent:
 		// DoorLock §5.2.11.3 LockOperation. Field tags per matter.js
 		// door-lock-cluster.element.ts:181-195:
@@ -962,8 +937,6 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		}
 		enc.PutUint(tlv.ContextTag(254), uint64(x.FabricIndex))
 		_ = enc.EndContainer()
-	case []mattercore.SceneInfoStruct:
-		encodeSceneInfoList(enc, tag, x)
 	default:
 		return false
 	}

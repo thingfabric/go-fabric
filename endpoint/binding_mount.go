@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
@@ -69,7 +68,7 @@ func baseMandatesBinding(deviceTypes []datatype.DeviceTypeID, clients []datatype
 			if r.Element != schema.RequirementServerCluster || !r.Referent.Resolved || r.Referent.ID != uint32(bindingClusterID) {
 				continue
 			}
-			if l.requirementApplicability(r, conds, all) == spec.ApplicabilityMandatory {
+			if l.requirementApplicability(r, conds, all) == schema.ApplicabilityMandatory {
 				return true
 			}
 		}

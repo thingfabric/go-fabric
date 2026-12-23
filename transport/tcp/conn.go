@@ -322,6 +322,19 @@ func (c *Conn) close(reason error) {
 	})
 }
 
+// startServing marks the reader started, or answers that the connection
+// closed before it: [Conn.Wait] is told by close then, and no reader runs
+// after it returned.
+func (c *Conn) startServing() bool {
+	c.serveMu.Lock()
+	defer c.serveMu.Unlock()
+	if c.isClosed() {
+		return false
+	}
+	c.serveStarted = true
+	return true
+}
+
 // markServed closes served, once: by serve when it returned, or by close
 // for a connection whose reader never started.
 func (c *Conn) markServed() {
@@ -352,9 +365,9 @@ func (c *Conn) String() string {
 // message and returns once the connection is closed and every one of
 // them returned; then served closes.
 func (c *Conn) serve(handler Handler) {
-	c.serveMu.Lock()
-	c.serveStarted = true
-	c.serveMu.Unlock()
+	if !c.startServing() {
+		return
+	}
 	var handlers sync.WaitGroup
 	defer func() {
 		// Defence in depth: the read loop frames untrusted bytes, and

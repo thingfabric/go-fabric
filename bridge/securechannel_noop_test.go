@@ -151,8 +151,10 @@ func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
 					wiring.attach(b)
 					const exchange = uint16(5)
 					switch tc.opcode {
-					case mrp.SCOpcodePake1, mrp.SCOpcodePake3:
-						beginPase(t, b, scKey(datatype.ExchangeID(exchange)))
+					case mrp.SCOpcodePake1:
+						beginPaseAt(t, b, scKey(datatype.ExchangeID(exchange)), paseAwaitPake1)
+					case mrp.SCOpcodePake3:
+						beginPaseAt(t, b, scKey(datatype.ExchangeID(exchange)), paseAwaitPake3)
 					case mrp.SCOpcodeSigma3:
 						b.markSigma1Replied(scKey(datatype.ExchangeID(exchange)), sha256.Sum256([]byte("Sigma1")))
 					default:

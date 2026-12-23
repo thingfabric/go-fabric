@@ -244,10 +244,11 @@ func (b *Bridge) abortPaseOnStatusReport(src net.Addr, requestHdr *message.Heade
 		return false
 	}
 	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
-	ours := b.sc.paseClaimNamed(key)
+	span, ours := b.sc.releasePase(key)
 	if !ours {
 		return false
 	}
+	span.end(errPASEEnded)
 	b.pairSignal(pairsignal.Event{Kind: pairsignal.PASEPeerStatus, General: uint16(r.General), Code: r.Protocol, Peer: srcString(src), Transport: transportOf(src)})
 	b.logger.Info("matter.rx.sc.pase_aborted_by_peer",
 		slog.String("src", srcString(src)),
@@ -255,7 +256,6 @@ func (b *Bridge) abortPaseOnStatusReport(src net.Addr, requestHdr *message.Heade
 		slog.Int("general_code", int(r.General)),
 		slog.Int("protocol_code", int(r.Protocol)))
 	b.recordFailedAttempt(b.runValues(), attemptPASEPairing)
-	b.releasePaseInFlight(key)
 	b.abandonHandshakeReplies(key)
 	// The report itself is acked by the pump, like any reliable message
 	// that elicits no reply ([Bridge.AttachAckTracker]).
@@ -487,7 +487,7 @@ func (b *Bridge) sendCloseSessionReport(sessionID datatype.SessionID, sess *chan
 			slog.Any("err", err))
 		return
 	}
-	datagram, err := packetBytes(hdr, enc.Ciphertext)
+	datagram, err := packetBytes(hdr, enc)
 	if err != nil {
 		b.logger.Debug("matter.tx.sc.close_session.encode",
 			slog.Int("session_id", int(sessionID)),

@@ -18,11 +18,10 @@ import (
 )
 
 // TestBlockingHookDoesNotDelayStatusResponse (W4-ctlim-04): a subscription
-// report's final StatusResponse goes out before the image, the store and
-// the host hooks see the report, so a blocking OnChanged does not hold
-// it. Mirrors matter.js ClientStructure.ts:417-439 ("Serial FIFO for
-// deferred persist/emit so Status.Success is not gated on internal and
-// consumer data processing") and InteractionMessenger.ts:1020-1045.
+// report's final StatusResponse goes out before the image, the store and the
+// host hooks see the report, so a blocking OnChanged does not hold it.
+// Mirrors matter.js ClientStructure.ts:417-513 and
+// InteractionMessenger.ts:1020-1045 at effbe2151.
 func TestBlockingHookDoesNotDelayStatusResponse(t *testing.T) {
 	t.Parallel()
 	var armed atomic.Bool

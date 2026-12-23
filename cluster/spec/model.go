@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // RW is an element's stated read and write access, the snapshot's "rw".
@@ -134,22 +135,58 @@ type Quality struct {
 	Atomic         bool // T
 }
 
-// Bound is one side of a constraint: a number, the name of a sibling
-// element whose value bounds this one ("minMeasuredValue"), or an
-// expression tree (Expr, matter.js's Constraint.Expression as JSON) the
-// runtime computes — arithmetic, maxOf / minOf and qualified references
-// over the sibling attributes. An expression naming a value that does not
-// resolve, or a unit value the generator could not restate in the type's
-// units, admits every value, as matter.js's does when it cannot compute
-// one.
+// Bound is one side of a constraint, in one of three forms: a number
+// (Int, also the zero value, and exact over the whole range of an int64,
+// where a number inside an expression is a float64), the value of a sibling element (Ref, named
+// as the constraint names it: "minMeasuredValue", or a member of its value,
+// "holdTimeLimits.holdTimeMin"), or an expression over such values (Expr).
+// A bound without a number — one that names what does not resolve —
+// admits every value, as matter.js's does.
 type Bound struct {
 	Int  int64
 	Ref  string
-	Expr string
+	Expr *BoundExpr
 }
 
 // IsInt reports whether the bound is a number.
-func (b *Bound) IsInt() bool { return b != nil && b.Ref == "" && b.Expr == "" }
+func (b *Bound) IsInt() bool { return b != nil && b.Ref == "" && b.Expr == nil }
+
+// BoundOp is what a node of a [BoundExpr] computes.
+type BoundOp uint8
+
+// The nodes of a bound's expression.
+const (
+	// BoundUnresolved has no number: a value stated in a unit the element's
+	// type does not scale. The zero BoundOp is no node, and a definition with
+	// one is refused.
+	BoundUnresolved BoundOp = iota + 1
+	// BoundNumber is Num.
+	BoundNumber
+	// BoundRef is the value Ref names, as [Bound.Ref].
+	BoundRef
+	// BoundAdd, BoundSub, BoundMul and BoundDiv compute their two operands;
+	// they have a number when both have one.
+	BoundAdd
+	BoundSub
+	BoundMul
+	BoundDiv
+	// BoundPow raises its first operand to its second; the sign stays
+	// outside the power, so -2 and 62 are -(2^62).
+	BoundPow
+	// BoundMax and BoundMin choose among the operands that have a number.
+	BoundMax
+	BoundMin
+)
+
+// BoundExpr is the expression of a [Bound], a tree: numbers and references
+// are its leaves. Written by script/clustergen; specserver.Elements computes
+// it beside the values of the sibling attributes.
+type BoundExpr struct {
+	Op   BoundOp
+	Num  float64
+	Ref  string
+	Args []BoundExpr
+}
 
 // Constraint is an element's effective constraint, the fields of matter.js's
 // Constraint aspect: a single value, a range, a set ("in"), list entries,
@@ -217,7 +254,7 @@ type Field struct {
 	ID          uint32
 	Name        string
 	Type        Type
-	Conformance Conformance
+	Conformance schema.Conformance
 	Quality     Quality
 	Constraint  Constraint
 	// FabricSensitive is access "S": the field is withheld from other
@@ -227,12 +264,8 @@ type Field struct {
 	// passcode or credential the module's logs never carry ([Redact]).
 	// Written by script/clustergen from the snapshot's isSecret.
 	Secret bool
-	// Default is the default value matter.js states: a float64, bool or
-	// string (a temperature or percentage in its type's encoding units),
-	// [NullDefault] for a stated null, [EmptyListDefault] for a stated
-	// empty list, [UnresolvedDefault] for a stated default the runtime
-	// does not resolve, nil when none is stated.
-	Default any
+	// Default is the default the definition states, nil for none.
+	Default Default
 	// Relaxed is the reference line of a relaxation: the server of this
 	// module that serves the cluster judges the field's value itself, so
 	// the definition's checks hold it to its type's width only — not to
@@ -260,33 +293,55 @@ func held(t Type, c Constraint, relaxed string) (Type, Constraint) {
 	return t, Constraint{}
 }
 
-// UnresolvedDefault marks a stated default that is a field value the
-// generator does not render: a reference to a sibling (Kind "reference",
-// Name the sibling — GeneralCommissioning RegulatoryConfig's
-// LocationCapability, the Thermostat user limits' Abs* limits), an octet
-// string ("bytes") or a non-empty list ("list"). matter.js's model leaves
-// a reference to be resolved by the consumer
-// (packages/model/src/logic/SelectDefaultValue.ts:103-106 at effbe2151);
-// the runtime starts such an element without a value, as it starts one
-// with no stated default, and a hand-written server resolves it. The
-// marker tells the two apart (W3-clugen-07).
-type UnresolvedDefault struct {
-	Kind string
-	Name string
-}
-
-// NullDefault is the default of an element whose stated default is null.
-type NullDefault struct{}
-
 // Mandatory mirrors ValueModel.mandatory (Conformance.isMandatory): the
 // field must be present in a payload.
 func (f *Field) Mandatory() bool { return f.Conformance.IsMandatory() }
+
+// Default is the default an element's definition states: one of the types
+// below, nil when it states none. The set is closed. A server starts an
+// element with the value of its default; one of [ReferenceDefault] or
+// [UnresolvedDefault] starts without a value, as an element without a
+// default does, and the hand-written server gives it one.
+type Default interface{ isDefault() }
+
+type (
+	// NumberDefault is a number, a temperature or percentage in the encoding
+	// units of the element's type.
+	NumberDefault float64
+	// BoolDefault is a truth value.
+	BoolDefault bool
+	// StringDefault is a character string.
+	StringDefault string
+	// NullDefault is the null of a nullable element.
+	NullDefault struct{}
+	// EmptyListDefault is the empty list. A mandatory list field with this
+	// default that a host leaves nil is patched to an empty list.
+	EmptyListDefault struct{}
+	// StructDefault is a struct built from the defaults of its fields: Value
+	// is the generated struct.
+	StructDefault struct{ Value any }
+	// ReferenceDefault is the value of the sibling element Name, as the
+	// Thermostat's user limits state their Abs counterparts.
+	ReferenceDefault struct{ Name string }
+	// UnresolvedDefault is a stated value of the kind Kind — octets or a
+	// list with entries — that the definition does not carry.
+	UnresolvedDefault struct{ Kind Kind }
+)
+
+func (NumberDefault) isDefault()     {}
+func (BoolDefault) isDefault()       {}
+func (StringDefault) isDefault()     {}
+func (NullDefault) isDefault()       {}
+func (EmptyListDefault) isDefault()  {}
+func (StructDefault) isDefault()     {}
+func (ReferenceDefault) isDefault()  {}
+func (UnresolvedDefault) isDefault() {}
 
 // EnumValue is one value of an enum.
 type EnumValue struct {
 	Value       uint64
 	Name        string
-	Conformance Conformance
+	Conformance schema.Conformance
 }
 
 // EnumRange is a range of values an enum reserves as a whole, such as
@@ -298,7 +353,7 @@ type EnumValue struct {
 type EnumRange struct {
 	Name        string
 	Min, Max    uint64
-	Conformance Conformance
+	Conformance schema.Conformance
 }
 
 // Contains reports whether v lies in the range, both ends included.
@@ -319,7 +374,7 @@ type BitmapMember struct {
 	Name string
 	// Bit is the first bit; Width the number of bits (1 for a flag).
 	Bit, Width  uint
-	Conformance Conformance
+	Conformance schema.Conformance
 }
 
 // Mask is the member's bits within the bitmap.
@@ -352,11 +407,11 @@ type Attribute struct {
 	ID          datatype.AttributeID
 	Name        string
 	Type        Type
-	Conformance Conformance
+	Conformance schema.Conformance
 	Access      Access
 	Quality     Quality
 	Constraint  Constraint
-	Default     any
+	Default     Default
 	// Secret is matter.js's isSecret mark on the attribute itself, as
 	// [Field.Secret]: its whole value is redacted in the module's logs.
 	Secret bool
@@ -399,7 +454,7 @@ type Command struct {
 	// Response names the response command of a request, or "status" for
 	// one answered with a status only; empty on a response.
 	Response    string
-	Conformance Conformance
+	Conformance schema.Conformance
 	Access      Access
 	Fields      []Field
 	// Check is how a request's fields are held to the model before the
@@ -464,7 +519,7 @@ type Event struct {
 	ID          datatype.EventID
 	Name        string
 	Priority    Priority
-	Conformance Conformance
+	Conformance schema.Conformance
 	Access      Access
 	Fields      []Field
 	// Decode decodes the payload into the generated payload type.
@@ -479,7 +534,7 @@ type Feature struct {
 	// Title is the long name ("ConstantPressure").
 	Title       string
 	Bit         uint
-	Conformance Conformance
+	Conformance schema.Conformance
 }
 
 // Mask is the feature's FeatureMap bit.

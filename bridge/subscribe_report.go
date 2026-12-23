@@ -301,7 +301,7 @@ func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChec
 		refused = true
 		return st
 	})
-	exp := im.NewAttributeExpansion(im.WithElementQualities(attrCtx, specElementQualities{}), dispatcher, target.subject, sub.AttributePaths)
+	exp := im.NewAttributeExpansion(attrCtx, dispatcher, target.subject, sub.AttributePaths)
 	for !granted {
 		_, rr, ok := exp.Next()
 		if !ok {
@@ -1358,7 +1358,7 @@ func (b *Bridge) sendUnsolicitedIM(target reportSend, opcode uint8, payload []by
 		// Tx counter — read it back from the encoded header so the
 		// retransmit tracker stores the canonical value.
 		counter = respHdr.MessageCounter
-		if datagram, err = packetBytes(respHdr, enc.Ciphertext); err != nil {
+		if datagram, err = packetBytes(respHdr, enc); err != nil {
 			return 0, err
 		}
 	}
@@ -1411,7 +1411,6 @@ func (b *Bridge) unskippedChangedPaths(ctx context.Context, dispatcher im.Dispat
 	if !flagged {
 		return paths
 	}
-	qctx := im.WithElementQualities(ctx, specElementQualities{})
 	// A flagged path with a WildcardFilterConfigurationVersion reads the
 	// node's ConfigurationVersion each time its flags are asked; one
 	// report asks once per (changed path × covering subscribed path), so
@@ -1424,7 +1423,7 @@ func (b *Bridge) unskippedChangedPaths(ctx context.Context, dispatcher im.Dispat
 			continue
 		}
 		for _, sp := range sub.AttributePaths {
-			if subscribedPathCovers(sp, p) && !im.WildcardPathFlagsSkip(qctx, reads, contract.SubjectOf(ctx), sp, p) {
+			if subscribedPathCovers(sp, p) && !im.WildcardPathFlagsSkip(ctx, reads, contract.SubjectOf(ctx), sp, p) {
 				out = append(out, p)
 				break
 			}

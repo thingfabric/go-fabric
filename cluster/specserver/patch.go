@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // PatchDefaults returns value — what the host hands attrID as its initial
@@ -59,7 +60,7 @@ func (i *Elements) PatchDefaults(attrID datatype.AttributeID, value any) (any, e
 
 // patchValue patches v of type t, returning the patched copy and whether
 // anything changed.
-func (i *Elements) patchValue(ctx spec.FeatureContext, name string, t spec.Type, v reflect.Value) (reflect.Value, bool, error) {
+func (i *Elements) patchValue(ctx schema.FeatureContext, name string, t spec.Type, v reflect.Value) (reflect.Value, bool, error) {
 	if v.Kind() == reflect.Interface && !v.IsNil() {
 		v = v.Elem()
 	}
@@ -128,7 +129,7 @@ func structGoNames(_ reflect.Type, s *spec.Struct) (goName func(*spec.Field) str
 }
 
 // patchStruct patches a struct value, or a pointer to one, field by field.
-func (i *Elements) patchStruct(ctx spec.FeatureContext, name string, s *spec.Struct, v reflect.Value) (reflect.Value, bool, error) {
+func (i *Elements) patchStruct(ctx schema.FeatureContext, name string, s *spec.Struct, v reflect.Value) (reflect.Value, bool, error) {
 	if s == nil {
 		return v, false, nil
 	}
@@ -174,7 +175,7 @@ func (i *Elements) patchStruct(ctx spec.FeatureContext, name string, s *spec.Str
 			continue
 		}
 		if fv.Kind() == reflect.Slice && fv.IsNil() {
-			if _, empty := f.Default.(spec.EmptyListDefault); empty && f.Conformance.Applicability(ctx) == spec.ApplicabilityMandatory {
+			if _, empty := f.Default.(spec.EmptyListDefault); empty && f.Conformance.Applicability(ctx) == schema.ApplicabilityMandatory {
 				fv.Set(reflect.MakeSlice(fv.Type(), 0, 0))
 				changed = true
 			}
@@ -216,8 +217,8 @@ func (i *Elements) patchStruct(ctx spec.FeatureContext, name string, s *spec.Str
 // of the Go type t: matter.js StoredDefaultValue (SelectDefaultValue.ts:46-65
 // at effbe2151) — nothing unless f is mandatory under the features, then
 // the stated default, else the null of a nullable f.
-func (i *Elements) storedDefault(ctx spec.FeatureContext, f *spec.Field, t reflect.Type) (reflect.Value, bool) {
-	if f.Conformance.Applicability(ctx) != spec.ApplicabilityMandatory {
+func (i *Elements) storedDefault(ctx schema.FeatureContext, f *spec.Field, t reflect.Type) (reflect.Value, bool) {
+	if f.Conformance.Applicability(ctx) != schema.ApplicabilityMandatory {
 		return reflect.Value{}, false
 	}
 	switch d := f.Default.(type) {

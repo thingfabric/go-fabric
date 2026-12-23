@@ -268,7 +268,7 @@ func (p *securePeer) sendFrom(t *testing.T, src route.Route, sessionID datatype.
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := append(headerBytes(hdr), sealed.Ciphertext...)
+	b := append(headerBytes(hdr), sealed...)
 	p.m.HandleMessage(b, src)
 	return b
 }

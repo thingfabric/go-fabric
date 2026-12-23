@@ -104,7 +104,7 @@ func TestScenesAddAndRecallOnOff(t *testing.T) {
 		t.Fatal("RecallScene did not switch the light on")
 	}
 	info, _ := s.MatterRead(fabric1, 0x0002)
-	si := info.([]core.SceneInfoStruct)
+	si := info.([]scenesdef.SceneInfoStruct)
 	if len(si) != 1 || si[0].CurrentScene != 1 || si[0].CurrentGroup != 0x0101 || !si[0].SceneValid || si[0].SceneCount != 1 {
 		t.Fatalf("FabricSceneInfo after recall: %+v", si)
 	}
@@ -242,7 +242,7 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 	}
 	remaining := func(fabric datatype.FabricIndex) uint8 {
 		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x0002)
-		return v.([]core.SceneInfoStruct)[0].RemainingCapacity
+		return v.([]scenesdef.SceneInfoStruct)[0].RemainingCapacity
 	}
 	for f := uint8(1); f <= 2; f++ {
 		for i := range uint8(63) {
@@ -329,10 +329,10 @@ func TestScenesRefusedStoreRestoresSceneInfo(t *testing.T) {
 		t.Fatalf("StoreScene: %v", r.Status)
 	}
 	invoke(t, s, 0x05, scenesdef.RecallSceneRequest{GroupId: 0x0101, SceneId: 1})
-	info := func() core.SceneInfoStruct {
+	info := func() scenesdef.SceneInfoStruct {
 		t.Helper()
 		v, _ := s.MatterRead(fabric1, 0x0002)
-		si, _ := v.([]core.SceneInfoStruct)
+		si, _ := v.([]scenesdef.SceneInfoStruct)
 		if len(si) != 1 {
 			t.Fatalf("FabricSceneInfo = %+v", v)
 		}
@@ -424,7 +424,7 @@ func TestScenesInfoReadFailsWhileTheTableDoesNotLoad(t *testing.T) {
 		t.Fatalf("MatterStart once the table loads: %v", err)
 	}
 	v, ok := s.MatterRead(fabric1, 0x0002)
-	si, _ := v.([]core.SceneInfoStruct)
+	si, _ := v.([]scenesdef.SceneInfoStruct)
 	if !ok || len(si) != 1 || si[0].SceneCount != 1 {
 		t.Errorf("FabricSceneInfo once the table loads = %+v, %v; want fabric 1 with its stored scene", v, ok)
 	}

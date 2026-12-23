@@ -100,8 +100,17 @@ type Node struct {
 	// land after the erase and bring the node back into the store (the
 	// TestRegistryDecommission flake, brief CG §3).
 	erased bool
-	// newlyCommissioned is Internal.isNewlyCommissioned (NetworkClient.ts:570-576).
+	// newlyCommissioned makes the next start read the node first
+	// (NetworkClient.ts:570-576).
 	newlyCommissioned bool
+	// noInitialRead leaves out the read a newly commissioned node starts
+	// with ([CommissionOptions].NoInitialRead).
+	noInitialRead bool
+	// boundPeer is the remote node and ia the interaction with it, nil while
+	// the node is not commissioned ([Node.bind]). Without a peer the
+	// connection state follows the subscription alone (NetworkClient.ts:223).
+	boundPeer *peer.Peer
+	ia        *interaction.Interaction
 	// defaultSub is the default subscription being established or held, nil
 	// for none — matter.js internal.subscriptionOwner and
 	// activeSubscription (NetworkClient.ts:165-167, :207, :245, :380-382).
@@ -155,7 +164,7 @@ func newNode(ctx context.Context, cfg nodeSpec) (*Node, error) {
 
 // unloadedNode is the node cfg describes, its store not read yet.
 func unloadedNode(ctx context.Context, cfg nodeSpec) *Node {
-	n := &Node{requests: peerRequests{}, base: context.WithoutCancel(ctx), cfg: cfg, log: cfg.Logger, clock: cfg.Clock, rand: cfg.Rand, store: cfg.Store, connState: Disconnected, newlyCommissioned: cfg.NewlyCommissioned, warned: map[[2]uint64]bool{}, owner: cfg.owner, all: &noRegistry}
+	n := &Node{requests: peerRequests{}, base: context.WithoutCancel(ctx), cfg: cfg, log: cfg.Logger, clock: cfg.Clock, rand: cfg.Rand, store: cfg.Store, connState: Disconnected, warned: map[[2]uint64]bool{}, owner: cfg.owner, all: &noRegistry}
 	if cfg.owner != nil {
 		n.all = &cfg.owner.on
 	}
@@ -197,16 +206,6 @@ func (n *Node) load(ctx context.Context) error {
 	n.s.maxImageBytes = n.cfg.maxImageBytes
 	if err := n.s.loadCache(stored); err != nil { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		return fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
-	}
-	changed := false
-	if cfg.AutoSubscribe && !n.settings.autoSubscribe {
-		n.settings.autoSubscribe, changed = true, true
-	}
-	if cfg.DefaultSubscription != nil {
-		n.settings.defaultSubscription, changed = cfg.DefaultSubscription.clone(), true
-	}
-	if changed {
-		n.warnUnsaved(n.settingsSaved(ctx, n.saveSettingsLocked()))
 	}
 	_ = n.persist.writes.drain(ctx) // what the load dropped from the store; a failure is logged
 	n.s.recordedFabricFiltered = n.settings.cacheFabricFiltered
@@ -549,7 +548,7 @@ func (n *Node) start(ctx context.Context) (started bool, err error) {
 	n.mu.Unlock()
 	n.persist.restart() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	if n.icd != nil {
-		// The peer coming online is proof it is awake (IcdClient.ts:156-158).
+		// A started node counts as heard from (IcdClient.ts:156-158).
 		n.icd.noteActive()
 	}
 	stop := n.observePeer() //nolint:contextcheck // the observation outlives Start's ctx; Stop ends it
@@ -734,16 +733,15 @@ func (n *Node) AutoSubscribe() bool {
 // Disable takes the node offline and keeps it so, persisted —
 // ClientNode.disable (ClientNode.ts:274-288 at effbe2151).
 //
-// As there, the node is marked disabled, and the mark saved, only after it
-// is stopped (:283-286). While the stop is under way the node is
-// disabling: a Start that runs then — the registry's AutoStart, a host's
-// Start on another goroutine, a hook — is refused with [ErrDisabled]
-// instead of bringing back online a node that ends up persisted as
-// disabled (review II, R2-C2-conc-2353). An [Node.Enable] in that window
-// finds the node not yet disabled and returns without starting it
-// (:295-302), so the node ends disabled. A Stop that fails returns its
-// error and leaves the node enabled as before. A mark that could not be
-// saved leaves the node disabled and returns [ErrNotPersisted].
+// The mark is set and saved once the node is stopped. While the stop is under
+// way the node is disabling: a Start that runs then — the registry's
+// AutoStart, a host's Start on another goroutine, a hook — is refused with
+// [ErrDisabled] instead of bringing back online a node that ends up persisted
+// as disabled (review II, R2-C2-conc-2353). An [Node.Enable] in that window
+// finds the node not yet disabled and returns without starting it, so the
+// node ends disabled. A Stop that fails returns its error and leaves the node
+// enabled as before. A mark that could not be saved leaves the node disabled
+// and returns [ErrNotPersisted].
 func (n *Node) Disable(ctx context.Context) error {
 	n.mu.Lock()
 	if n.settings.disabled {
@@ -874,7 +872,7 @@ func (n *Node) ID() string { return n.cfg.ID }
 func (n *Node) bind(p *peer.Peer, ia *interaction.Interaction) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	n.cfg.Peer, n.cfg.Interaction = p, ia
+	n.boundPeer, n.ia = p, ia
 }
 
 // interaction is the node's interaction; [ErrNotCommissioned] while the
@@ -882,10 +880,10 @@ func (n *Node) bind(p *peer.Peer, ia *interaction.Interaction) {
 func (n *Node) interaction() (*interaction.Interaction, error) {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
-	if n.cfg.Interaction == nil {
+	if n.ia == nil {
 		return nil, ErrNotCommissioned
 	}
-	return n.cfg.Interaction, nil
+	return n.ia, nil
 }
 
 // values is the context of the node's observers when no host operation
@@ -906,5 +904,5 @@ func (n *Node) values() context.Context {
 func (n *Node) peer() *peer.Peer {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
-	return n.cfg.Peer
+	return n.boundPeer
 }

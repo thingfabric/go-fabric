@@ -60,7 +60,7 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 	valid := func() bool {
 		t.Helper()
 		info, _ := scenes.MatterRead(ctx, 0x0002)
-		si, _ := info.([]core.SceneInfoStruct)
+		si, _ := info.([]scenesdef.SceneInfoStruct)
 		return len(si) == 1 && si[0].CurrentScene == 1 && si[0].SceneValid
 	}
 	run(0x05, scenesdef.RecallSceneRequest{GroupId: 0, SceneId: 1})

@@ -125,7 +125,7 @@ func TestResumption_GetByPeer_ClosedDB(t *testing.T) {
 func TestResumption_Remove_ClosedDB(t *testing.T) {
 	t.Parallel()
 	s := closedStore(t)
-	err := s.RemoveResumption(context.Background(), 1, 0x1234)
+	_, err := s.RemoveResumption(context.Background(), 1, 0x1234)
 	if err == nil {
 		t.Error("RemoveResumption on closed DB: want error, got nil")
 	}

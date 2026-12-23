@@ -1688,7 +1688,7 @@ func (m *Manager) seal(s *Session, proto message.ProtocolHeader, payload []byte,
 	if err != nil {
 		return nil, 0, err
 	}
-	return append(hdrBytes, sealed.Ciphertext...), sealed.Counter, nil
+	return append(hdrBytes, sealed...), hdr.MessageCounter, nil
 }
 
 // endSessionAtRollover ends the secure session s whose outbound counter

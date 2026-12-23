@@ -69,16 +69,6 @@ func TestFieldsAs(t *testing.T) {
 	}
 }
 
-// TestServedQualities marks no Diagnostics cluster and no Fixed
-// attribute of a cluster or attribute without a definition.
-func TestServedQualities(t *testing.T) {
-	t.Parallel()
-	q := servedQualities{}
-	if q.DiagnosticsCluster(wrdef.ClusterID) || q.AttributeFixed(0xFFF1FC00, 0) || q.AttributeFixed(wrdef.ClusterID, 0xFFF0) {
-		t.Fatal("served qualities")
-	}
-}
-
 // TestCameraPortFansOut: every requestor signal reaches each listener
 // with its kind and payload.
 func TestCameraPortFansOut(t *testing.T) {

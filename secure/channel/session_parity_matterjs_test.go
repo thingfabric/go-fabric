@@ -103,10 +103,10 @@ func TestSecureSessionEncrypt(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res.Counter != 12519906 {
-			t.Fatalf("counter = %d", res.Counter)
+		if hdr.MessageCounter != 12519906 {
+			t.Fatalf("counter = %d", hdr.MessageCounter)
 		}
-		if got := hex.EncodeToString(res.Ciphertext); got != secureSessionEncryptedBytes {
+		if got := hex.EncodeToString(res); got != secureSessionEncryptedBytes {
 			t.Fatalf("applicationPayload = %s\nwant               %s", got, secureSessionEncryptedBytes)
 		}
 	})

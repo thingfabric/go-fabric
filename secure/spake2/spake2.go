@@ -53,8 +53,10 @@ var (
 	// reset the exchange — it is the canonical "wrong passcode" or
 	// "tampered transcript" signal.
 	ErrConfirmationFailed = errors.New("spake2: peer confirmation tag mismatch")
-	// ErrInvalidPasscode is reserved for future use when the passcode
-	// is outside the allowed range (1..99999998 per Matter §5.1.1.6).
+	// ErrInvalidPasscode refuses what a verifier is made of: an iteration
+	// count outside [IterationsMin] to [IterationsMax], and a w0 that is none
+	// — missing, of another length, or zero modulo the group order. The
+	// passcode itself is not checked here (setup.IsValidSetupPIN).
 	ErrInvalidPasscode = errors.New("spake2: passcode out of range")
 	// ErrSessionState surfaces when methods are invoked out of order
 	// (e.g., calling [Verifier.Finish] before [Verifier.Pake1]).

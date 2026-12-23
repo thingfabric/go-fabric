@@ -193,9 +193,6 @@ func TestKitOptionsAndPorts(t *testing.T) {
 		_ = o.ClusterID()
 		_ = o.ClusterDeclaration()
 	}
-	if hasPorts(nil) || hasPorts(3) {
-		t.Error("a non-struct carries a port")
-	}
 	if v, ok := consume(map[datatype.AttributeID]any{1: int64(5)}, 1); !ok || v != 5 {
 		t.Errorf("consume int64: %d, %v", v, ok)
 	}

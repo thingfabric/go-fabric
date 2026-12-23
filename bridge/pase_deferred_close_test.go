@@ -104,7 +104,7 @@ func (r *deferredRevokeRig) fromPeer(t *testing.T, proto message.ProtocolHeader,
 	if err != nil {
 		t.Fatalf("peer Encrypt: %v", err)
 	}
-	return append(headerBytes(hdr), enc.Ciphertext...)
+	return append(headerBytes(hdr), enc...)
 }
 
 // ackResponse has the commissioner acknowledge the tracked response with

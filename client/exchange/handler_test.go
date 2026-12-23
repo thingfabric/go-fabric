@@ -297,7 +297,7 @@ func TestPeerOpenedExchangeOnClosingSessionDeclined(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			return append(headerBytes(hdr), sealed.Ciphertext...)
+			return append(headerBytes(hdr), sealed...)
 		}()
 		s.handlePeerLoss(errors.New("peer gone"), ours)
 		if !s.IsPeerLost() || !s.IsClosing() || s.IsClosed() {
