@@ -5,11 +5,9 @@ package bridge
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -150,7 +148,7 @@ func TestLateSessionGoesWithItsWindow(t *testing.T) {
 					return r.fs.ArmOnPaseSession(t.Context(), id)
 				}}
 				r.b.attachSharedPaseHandler(h)
-				beginPase(t, r.b, scKey(1))
+				beginPaseAt(t, r.b, scKey(1), paseAwaitPake3)
 				tc.run(t, r.w, h, func() {
 					if err := r.b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake3, 1, false, 0), nil); err != nil {
 						t.Errorf("Pake3: %v", err)
@@ -192,7 +190,7 @@ func TestUnnamedSessionGoesWithItsWindow(t *testing.T) {
 		h := &lastStep{id: 0x22, establish: func() error { r.reg.open(0x22); return nil }}
 		h.after = func() { r.b.AttachPaseHandlerProvider(nil) }
 		r.b.attachSharedPaseHandler(unnamedStep{h})
-		beginPase(t, r.b, scKey(1))
+		beginPaseAt(t, r.b, scKey(1), paseAwaitPake3)
 		r.pake3(t, 1)
 		open := r.reg.Sessions()
 		if !h.established || len(open) != 1 || open[0].SessionID != 0x11 {
@@ -238,7 +236,7 @@ func (r *laterWindow) pair(t *testing.T, id datatype.SessionID, exchange datatyp
 	t.Helper()
 	openAdmin(t, r.w)
 	r.b.attachSharedPaseHandler(r.step(id))
-	beginPase(t, r.b, scKey(exchange))
+	beginPaseAt(t, r.b, scKey(exchange), paseAwaitPake3)
 	r.pake3(t, exchange)
 }
 
@@ -251,102 +249,6 @@ func (r *laterWindow) wantPaired(t *testing.T, id datatype.SessionID) {
 		t.Errorf("sessions %v, fail-safe %v, window %v; want session %#x with its fail-safe in an open window",
 			open, r.gc.FailSafeArmed(), r.w.isOpen(), id)
 	}
-}
-
-// failingInstaller fails the install of a window's verifier.
-type failingInstaller struct{ then func() }
-
-func (f failingInstaller) InstallVerifier(uint64, []byte, uint32, []byte) (restore func(), err error) {
-	if f.then != nil {
-		f.then()
-	}
-	return nil, errors.New("malformed verifier")
-}
-
-// failOpen opens an administrator's window whose verifier does not install.
-func (r *laterWindow) failOpen(t *testing.T) {
-	t.Helper()
-	if err := r.w.OpenWindow(context.Background(), core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 180, Discriminator: 0xABC, PAKEPasscodeVerifier: []byte{1},
-	}); err == nil {
-		t.Error("a window whose verifier does not install opened")
-	}
-}
-
-// TestFailedOpenLeavesTheNextWindowsSession: an administrator's open fails
-// after its window opened. Another administrator revokes that window, opens
-// its own and its commissioner completes a pairing, all of it before the
-// failed open first asks for a session to close: that pairing keeps its
-// session and its fail-safe.
-func TestFailedOpenLeavesTheNextWindowsSession(t *testing.T) {
-	t.Parallel()
-	inBubble(t, func(t *testing.T) {
-		r := newLaterWindow(t)
-		var others int
-		other := func() {
-			others++
-			if others > 1 {
-				return
-			}
-			if err := r.w.RevokeWindow(t.Context()); err != nil {
-				t.Error(err)
-			}
-			r.pair(t, 0x22, 2)
-		}
-		r.w.setSessionOwner(func(ctx context.Context) {
-			other()
-			r.b.closePASESessionsOnRevoke(ctx)
-		}, func(ctx context.Context, scope PaseSessionScope) {
-			other()
-			r.b.closePASESessionsOf(ctx, scope)
-		})
-		r.w.SetPaseVerifierInstaller(failingInstaller{})
-		r.failOpen(t)
-		if others == 0 {
-			t.Fatal("the failed open asked for no session")
-		}
-		r.wantPaired(t, 0x22)
-	})
-}
-
-// TestFailedOpenEndsItsOwnPairing: a pairing completed in the window before
-// its open failed goes with it, and its fail-safe.
-func TestFailedOpenEndsItsOwnPairing(t *testing.T) {
-	t.Parallel()
-	inBubble(t, func(t *testing.T) {
-		r := newLaterWindow(t)
-		r.w.SetPaseVerifierInstaller(failingInstaller{then: func() {
-			r.b.attachSharedPaseHandler(r.step(0x11))
-			beginPase(t, r.b, scKey(1))
-			r.pake3(t, 1)
-		}})
-		r.failOpen(t)
-		if st := r.w.Snapshot(); len(r.reg.Sessions()) != 0 || r.gc.FailSafeArmed() || st.Open || st.CloseReason != WindowClosedOpenFailed {
-			t.Errorf("sessions %v, fail-safe %v, window %+v; want nothing left of the failed open", r.reg.Sessions(), r.gc.FailSafeArmed(), st)
-		}
-	})
-}
-
-// TestFailedOpenBesideTheNextWindow is TestFailedOpenLeavesTheNextWindowsSession
-// in whatever order the scheduler gives the two.
-func TestFailedOpenBesideTheNextWindow(t *testing.T) {
-	t.Parallel()
-	inBubble(t, func(t *testing.T) {
-		r := newLaterWindow(t)
-		done := make(chan struct{})
-		r.w.SetPaseVerifierInstaller(failingInstaller{then: func() {
-			go func() {
-				defer close(done)
-				if err := r.w.RevokeWindow(context.Background()); err != nil {
-					t.Error(err)
-				}
-				r.pair(t, 0x22, 2)
-			}()
-		}})
-		r.failOpen(t)
-		<-done
-		r.wantPaired(t, 0x22)
-	})
 }
 
 // TestAbortedStepLeavesTheNextWindowsFailSafe: the window of a pairing
@@ -365,7 +267,7 @@ func TestAbortedStepLeavesTheNextWindowsFailSafe(t *testing.T) {
 			r.pair(t, 0x22, 2)
 		}
 		r.b.attachSharedPaseHandler(late)
-		beginPase(t, r.b, scKey(1))
+		beginPaseAt(t, r.b, scKey(1), paseAwaitPake3)
 		r.pake3(t, 1)
 		if !late.established {
 			t.Fatal("the late pairing established no session")
@@ -374,114 +276,28 @@ func TestAbortedStepLeavesTheNextWindowsFailSafe(t *testing.T) {
 	})
 }
 
-// TestFailedOpenEndsItsPairingBesideTheNextWindows: a window's open fails
-// after a pairing completed in it, and the next window's pairing completes
-// while the failed one runs its close hooks. The failed window's session
-// goes all the same; the next window keeps its own, with its fail-safe.
-func TestFailedOpenEndsItsPairingBesideTheNextWindows(t *testing.T) {
-	t.Parallel()
-	inBubble(t, func(t *testing.T) {
-		r := newLaterWindow(t)
-		var paired bool
-		r.w.OnTransition(func(WindowState) {
-			if !paired || r.w.isOpen() {
-				return
-			}
-			paired = false
-			// The failed window's session is on its way out, so that the
-			// next window takes a pairing.
-			r.b.gate.markClosing([]datatype.SessionID{0x11})
-			r.pair(t, 0x22, 2)
-			r.b.gate.unmarkClosing(0x11)
-		})
-		r.w.SetPaseVerifierInstaller(failingInstaller{then: func() {
-			// No fail-safe armed yet: the next open is not Busy.
-			r.b.attachSharedPaseHandler(&lastStep{id: 0x11, establish: func() error {
-				r.reg.open(0x11)
-				return nil
-			}})
-			beginPase(t, r.b, scKey(1))
-			r.pake3(t, 1)
-			paired = true
-		}})
-		r.failOpen(t)
-		r.wantPaired(t, 0x22)
-	})
-}
-
 // hostSessions is a host's own registry of PASE sessions, each with the
 // window that established it, and its PaseSessionCloser.
 type hostSessions struct {
 	sessions map[datatype.SessionID]uint64
-	scopes   []PaseSessionScope
+	through  []uint64
 	err      error
 	// closing, when set, runs before the sessions are looked at.
 	closing func()
 }
 
-func (h *hostSessions) ClosePaseSessions(_ context.Context, scope PaseSessionScope) (closed []datatype.SessionID, err error) {
-	h.scopes = append(h.scopes, scope)
+func (h *hostSessions) ClosePaseSessions(_ context.Context, through uint64) (closed []datatype.SessionID, err error) {
+	h.through = append(h.through, through)
 	if h.closing != nil {
 		h.closing()
 	}
 	for id, window := range h.sessions {
-		if scope.Includes(window) {
+		if window <= through {
 			delete(h.sessions, id)
 			closed = append(closed, id)
 		}
 	}
 	return closed, h.err
-}
-
-// TestHostsPaseSessionsOfAFailedOpen: the PASE session a host keeps itself
-// goes with the window whose open failed, and the fail-safe it armed ends,
-// also when the next window opened before the host was asked: the scope names
-// the failed window alone.
-func TestHostsPaseSessionsOfAFailedOpen(t *testing.T) {
-	t.Parallel()
-	for _, next := range []bool{false, true} {
-		inBubble(t, func(t *testing.T) {
-			r := newLaterWindow(t)
-			host := &hostSessions{sessions: map[datatype.SessionID]uint64{}, err: errors.New("one session did not close")}
-			r.w.SetPaseSessionCloser(host)
-			before := openAdmin(t, r.w)
-			host.sessions[0x10] = before
-			r.w.CloseFor(WindowClosedTimeout)
-			var failed uint64
-			var opened bool
-			if next {
-				r.w.OnTransition(func(WindowState) {
-					if failed == 0 || opened || r.w.isOpen() {
-						return
-					}
-					opened = true
-					host.sessions[0x22] = openAdmin(t, r.w)
-				})
-			}
-			r.w.SetPaseVerifierInstaller(failingInstaller{then: func() {
-				failed = r.w.Snapshot().Generation
-				host.sessions[0x11] = failed
-				if !next {
-					if err := r.fs.ArmOnPaseSession(context.Background(), 0x11); err != nil {
-						t.Error(err)
-					}
-				}
-			}})
-			r.failOpen(t)
-			if want := []PaseSessionScope{{Generation: failed}}; !slices.Equal(host.scopes, want) {
-				t.Errorf("next window %v: closes for %+v, want %+v", next, host.scopes, want)
-			}
-			if _, open := host.sessions[0x11]; open || r.gc.FailSafeArmed() {
-				t.Errorf("next window %v: session open %v, fail-safe %v; want nothing left of the failed open", next, open, r.gc.FailSafeArmed())
-			}
-			if _, open := host.sessions[0x10]; !open {
-				t.Errorf("next window %v: the session of the window before was closed", next)
-			}
-			if _, open := host.sessions[0x22]; open != next {
-				t.Errorf("next window %v: its session open %v", next, open)
-			}
-		})
-	}
 }
 
 // TestHostsPaseSessionsOfARevoke: a revoke has the host close the sessions of
@@ -510,8 +326,8 @@ func TestHostsPaseSessionsOfARevoke(t *testing.T) {
 		if err := r.w.RevokeWindow(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		if want := []PaseSessionScope{{Generation: revoked, Earlier: true}}; !slices.Equal(host.scopes, want) {
-			t.Errorf("closes for %+v, want %+v", host.scopes, want)
+		if want := []uint64{revoked}; !slices.Equal(host.through, want) {
+			t.Errorf("closes through windows %v, want %v", host.through, want)
 		}
 		if _, open := host.sessions[0x22]; !open || len(host.sessions) != 1 || !r.gc.FailSafeArmed() {
 			t.Errorf("sessions %v, fail-safe %v; want session 0x22 alone with its fail-safe", host.sessions, r.gc.FailSafeArmed())

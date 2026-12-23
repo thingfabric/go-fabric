@@ -691,8 +691,11 @@ func resumptionCase(ctx context.Context, t *testing.T, p store.Port) {
 	wantEqual(t, "GetResumptionByID", got, rec2)
 
 	must(t, p.UpsertResumption(ctx, resumptionRec(f, 6, 5)))
-	must(t, p.RemoveResumption(ctx, f, 5))
-	must(t, p.RemoveResumption(ctx, f, 5))
+	for _, want := range []bool{true, false} {
+		removed, err := p.RemoveResumption(ctx, f, 5)
+		must(t, err)
+		wantEqual(t, "RemoveResumption", removed, want)
+	}
 	if _, err := p.GetResumptionByPeer(ctx, f, 5); !errors.Is(err, store.ErrResumptionNotFound) {
 		t.Fatalf("GetResumptionByPeer after RemoveResumption = %v", err)
 	}

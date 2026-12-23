@@ -61,11 +61,6 @@ type Bridge interface {
 	// hands it the commissionee side's signals (internal/pairsignal);
 	// nil removes it.
 	SetPairingSink(sink pairsignal.Sink)
-	// OpenOwnWindow is the attached commissioning window's OpenOwnWindow
-	// that hands opened the generation of the window it opens, under the
-	// window's lock where it opens: opened stores it and returns. A window
-	// is attached (the node facade attaches one at construction).
-	OpenOwnWindow(ctx context.Context, timeout time.Duration, opened func(generation uint64)) error
 	// ReopenOwnWindow is the attached commissioning window's
 	// OpenOwnWindow for the default time that leaves a PASE lockout in
 	// force: the node brings its window back after too many failed

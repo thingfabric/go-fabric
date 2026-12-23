@@ -8,6 +8,8 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -106,9 +108,9 @@ func (*unopenedResumption) GetResumptionByPeer(context.Context, datatype.FabricI
 	return store.ResumptionRecord{}, store.ErrUnseal
 }
 
-func (u *unopenedResumption) RemoveResumption(context.Context, datatype.FabricIndex, datatype.NodeID) error {
+func (u *unopenedResumption) RemoveResumption(context.Context, datatype.FabricIndex, datatype.NodeID) (bool, error) {
 	u.removed++
-	return nil
+	return true, nil
 }
 
 // TestStoreResumptionDeletesARecordThatDoesNotOpen: forgetting a peer
@@ -149,5 +151,40 @@ func TestStoreResumptionLookupReportsAStoreError(t *testing.T) {
 	}
 	if _, ok, err := empty.FindByResumptionID(context.Background(), make([]byte, 16)); ok || err != nil {
 		t.Errorf("missing by id = %v, %v; want false, nil", ok, err)
+	}
+}
+
+// TestStoreResumptionDeleteReportsPresence: a delete says whether there was a
+// record, and of several at once one says so.
+func TestStoreResumptionDeleteReportsPresence(t *testing.T) {
+	t.Parallel()
+	ctx, st := t.Context(), memstore.New()
+	key := make([]byte, 65)
+	key[0] = 0x04
+	fi, err := st.AddFabric(ctx, store.FabricRecord{FabricID: 0x1002, NodeID: 0x2002, RootPublicKey: key, RootCert: []byte{0x15, 0x18}, VendorID: 0xFFF1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rs, peer := handshake.NewStoreResumption(st), exchange.PeerAddress{FabricIndex: fi, NodeID: 0xABCD}
+	if removed, err := rs.DeleteResumptionRecord(ctx, peer); removed || err != nil {
+		t.Errorf("without a record: %v, %v; want false, nil", removed, err)
+	}
+	if err := rs.SaveResumptionRecord(ctx, handshake.ResumptionRecord{Peer: peer, ResumptionID: make([]byte, 16), SharedSecret: make([]byte, 32)}); err != nil {
+		t.Fatal(err)
+	}
+	var reported atomic.Int32
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			if removed, err := rs.DeleteResumptionRecord(ctx, peer); err != nil {
+				t.Error(err)
+			} else if removed {
+				reported.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if n := reported.Load(); n != 1 {
+		t.Errorf("%d deletes report the one record, want 1", n)
 	}
 }

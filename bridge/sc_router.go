@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -38,8 +39,10 @@ import (
 type scRouter struct {
 	mu sync.Mutex
 	// paseProvider is the PASE acceptor: optional; without one every PASE
-	// opcode is refused.
+	// opcode is refused. paseStanding: the host attached it standing, not the
+	// commissioning window.
 	paseProvider PaseHandlerProvider
+	paseStanding bool
 	// paseInFlight / paseInFlightSince implement the
 	// single-active-PASE invariant (Matter §5.5): while one PASE
 	// handshake is in progress the bridge accepts no other —
@@ -55,10 +58,15 @@ type scRouter struct {
 	// pairing timer.
 	paseInFlight      HandshakeKey
 	paseInFlightSince time.Time
-	// paseClaimWindow is the generation of the window the claim was taken
-	// in, paseSteps are the PASE messages in their handlers, and
+	// paseClaimID numbers the claims: a step ends the claim it began under,
+	// never one the same handshake key took since. paseClaimStage is the
+	// message the claimed pairing takes next, paseBusy while one is with its
+	// handler ([scRouter.beginPaseStep]). paseClaimWindow is the
+	// generation of the window the claim was taken in, paseSteps are the PASE messages in their handlers, and
 	// paseEstablished are the PASE sessions established, each with its
 	// window, the last of each window (pase_step.go). Guarded by mu.
+	paseClaimID     uint64
+	paseClaimStage  paseStage
 	paseClaimWindow uint64
 	paseSteps       []*paseStep
 	paseEstablished []paseSessionOf
@@ -130,24 +138,29 @@ func (r *scRouter) init() {
 	r.sigma1Replied = make(map[HandshakeKey]sigma1Record)
 }
 
-// attachPase installs p as the PASE acceptor (nil: none) and frees the
+// hasStandingPase reports that the PASE acceptor is one the host attached
+// standing ([Bridge.AttachPaseHandlerProvider]).
+func (r *scRouter) hasStandingPase() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.paseStanding
+}
+
+// attachPase installs p as the PASE acceptor (nil: none), standing or the
+// commissioning window's, and frees the
 // single-active-PASE claim ([Bridge.AttachPaseHandlerProvider]), which ends
 // the handshake that held it, its messages in their handlers included. It
 // returns that handshake, if there was one, and its span, for the caller to
 // end.
-func (r *scRouter) attachPase(p PaseHandlerProvider) (ended HandshakeKey, held bool, _ *handshakeTrace) {
+func (r *scRouter) attachPase(p PaseHandlerProvider, standing bool) (ended HandshakeKey, held bool, _ *handshakeTrace) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, s := range r.paseSteps {
 		s.aborted = true
 	}
 	ended, held = r.paseInFlight, !r.paseInFlightSince.IsZero()
-	r.paseInFlight = HandshakeKey{}
-	r.paseInFlightSince = time.Time{}
-	r.paseProvider = p
-	t := r.paseTrace
-	r.paseTrace = nil
-	return ended, held, t
+	r.paseProvider, r.paseStanding = p, standing
+	return ended, held, r.freeClaimLocked()
 }
 
 // paseHandlerProvider returns the PASE acceptor, nil when none is attached.
@@ -175,14 +188,6 @@ func (r *scRouter) paseClaimOfAnother(key HandshakeKey, now time.Time) bool {
 		now.Sub(r.paseInFlightSince) <= pasePairingTimeout
 }
 
-// paseClaimNamed reports whether the claim names the handshake key,
-// whatever its age.
-func (r *scRouter) paseClaimNamed(key HandshakeKey) bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return !r.paseInFlightSince.IsZero() && r.paseInFlight == key
-}
-
 // claimPase takes the claim for key at now unless a claim younger than
 // [pasePairingTimeout] holds it — key's own ([paseClaimRepeated]) or
 // another's ([paseClaimBusy]). Taken, it reports whether it took the place
@@ -203,6 +208,8 @@ func (r *scRouter) claimPase(key HandshakeKey, now time.Time, window uint64) (cl
 	expired = r.paseInFlight
 	r.paseInFlight = key
 	r.paseInFlightSince = now
+	r.paseClaimID++
+	r.paseClaimStage = paseAwaitRequest
 	r.paseClaimWindow = window
 	r.paseBusyRecorded = false
 	old = r.paseTrace
@@ -275,19 +282,6 @@ func (r *scRouter) paseTraceOf(key HandshakeKey) *handshakeTrace {
 	return r.paseTrace
 }
 
-// takePaseTrace is [scRouter.paseTraceOf] that takes the span off the
-// claim, which stays.
-func (r *scRouter) takePaseTrace(key HandshakeKey) *handshakeTrace {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.paseInFlightSince.IsZero() || r.paseInFlight != key {
-		return nil
-	}
-	t := r.paseTrace
-	r.paseTrace = nil
-	return t
-}
-
 // takeAnyPaseTrace takes the claim's span, whichever handshake holds it
 // ([Bridge.endSigma1RecordsForStop]).
 func (r *scRouter) takeAnyPaseTrace() *handshakeTrace {
@@ -298,38 +292,60 @@ func (r *scRouter) takeAnyPaseTrace() *handshakeTrace {
 	return t
 }
 
-// beginPaseStep enters a step of the handshake key; nil when that handshake
-// does not hold the claim, which an acceptor's end takes from it
+// beginPaseStep enters the step of stage of the handshake key; nil when that
+// handshake does not hold the claim, which an acceptor's end takes from it
 // ([scRouter.attachPase]).
-func (r *scRouter) beginPaseStep(key HandshakeKey) *paseStep {
+//
+// This is where a pairing's order is kept, for every handler: the claim takes
+// the message its stage names and no other, and none while one is with its
+// handler. A message it does not take ends the pairing here —
+// [errPaseStepOutOfOrder], with the pairing's span for the caller to end —
+// and reaches no handler.
+func (r *scRouter) beginPaseStep(key HandshakeKey, stage paseStage) (step *paseStep, span *handshakeTrace, err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.paseInFlightSince.IsZero() || r.paseInFlight != key {
-		return nil
+		return nil, nil, errPairingAborted
 	}
-	s := &paseStep{window: r.paseClaimWindow}
-	r.paseSteps = append(r.paseSteps, s)
-	return s
+	if r.paseClaimStage != stage {
+		return nil, r.freeClaimLocked(), fmt.Errorf("%w: %s", errPaseStepOutOfOrder, stage)
+	}
+	r.paseClaimStage = paseBusy
+	step = &paseStep{claim: r.paseClaimID, stage: stage, window: r.paseClaimWindow}
+	r.paseSteps = append(r.paseSteps, step)
+	return step, nil, nil
 }
 
 // endPaseStep leaves step, which established the session id (0: none), and
-// reports whether the pairing was aborted meanwhile. The session of one that
-// was not is recorded for a revoke of its window
-// ([Bridge.closePASESessionsOf]): whichever of the acceptor's end and the
-// step's end comes first, one of the two closes a session that outlived its
-// window's revoke. open names the PASE sessions open now; the record of any
-// other is dropped.
-func (r *scRouter) endPaseStep(step *paseStep, id datatype.SessionID, open []datatype.SessionID) (aborted bool) {
+// reports whether its pairing was over by then: its acceptor went, another
+// message ended it, or its time ran out and another pairing took the slot. A
+// step that ends its pairing (ends) — refused, or established — ends it here,
+// so one of several messages in their handlers does, and gets the pairing's
+// span to end.
+//
+// The session of a pairing that was not over is recorded for a revoke of its
+// window ([Bridge.closePASESessionsOf]): whichever of the acceptor's end and
+// the step's end comes first, one of the two closes a session that outlived
+// its window's revoke. open names the PASE sessions open now; the record of
+// any other is dropped.
+func (r *scRouter) endPaseStep(step *paseStep, id datatype.SessionID, ends bool, open []datatype.SessionID) (span *handshakeTrace, over bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.paseSteps = slices.DeleteFunc(r.paseSteps, func(s *paseStep) bool { return s == step })
-	if !step.aborted && id != 0 {
+	if step.aborted || r.paseInFlightSince.IsZero() || r.paseClaimID != step.claim {
+		return nil, true
+	}
+	if id != 0 {
 		r.paseEstablished = slices.DeleteFunc(r.paseEstablished, func(s paseSessionOf) bool {
 			return s.id == id || s.window == step.window || !slices.Contains(open, s.id)
 		})
 		r.paseEstablished = append(r.paseEstablished, paseSessionOf{id: id, window: step.window})
 	}
-	return step.aborted
+	if ends {
+		return r.freeClaimLocked(), false
+	}
+	r.paseClaimStage = step.stage + 1
+	return nil, false
 }
 
 // paseSessionRecorded reports whether id is a session a step established
@@ -340,17 +356,18 @@ func (r *scRouter) paseSessionRecorded(id datatype.SessionID) bool {
 	return slices.ContainsFunc(r.paseEstablished, func(s paseSessionOf) bool { return s.id == id })
 }
 
-// takePaseSessions removes the PASE sessions established in the scope's
-// windows from the record and returns them, for the caller to close.
-func (r *scRouter) takePaseSessions(scope PaseSessionScope) (taken []paseSessionOf) {
+// takePaseSessions removes the PASE sessions of the window through names and
+// of every window before it from the record and returns them, for the caller to
+// close.
+func (r *scRouter) takePaseSessions(through uint64) (taken []paseSessionOf) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.paseEstablished = slices.DeleteFunc(r.paseEstablished, func(s paseSessionOf) bool {
-		in := scope.Includes(s.window)
-		if in {
-			taken = append(taken, s)
+		if s.window > through {
+			return false
 		}
-		return in
+		taken = append(taken, s)
+		return true
 	})
 	return taken
 }
@@ -368,19 +385,22 @@ func (r *scRouter) firstBusyOfClaim() bool {
 	return true
 }
 
-// releasePase frees the claim if the handshake key holds it
-// ([Bridge.releasePaseInFlight]) and returns the claim's span, for the
-// caller to end.
-func (r *scRouter) releasePase(key HandshakeKey) *handshakeTrace {
+// releasePase frees the claim if the handshake key holds it, reports whether
+// it did, and returns the claim's span for the caller to end.
+func (r *scRouter) releasePase(key HandshakeKey) (span *handshakeTrace, held bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.paseInFlight != key {
-		return nil
+	if r.paseInFlightSince.IsZero() || r.paseInFlight != key {
+		return nil, false
 	}
-	r.paseInFlight = HandshakeKey{}
-	r.paseInFlightSince = time.Time{}
+	return r.freeClaimLocked(), true
+}
+
+// freeClaimLocked frees the claim and returns its span. The caller holds
+// r.mu.
+func (r *scRouter) freeClaimLocked() *handshakeTrace {
 	t := r.paseTrace
-	r.paseTrace = nil
+	r.paseInFlight, r.paseInFlightSince, r.paseTrace = HandshakeKey{}, time.Time{}, nil
 	return t
 }
 

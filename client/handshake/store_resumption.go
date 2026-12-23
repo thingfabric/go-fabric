@@ -79,18 +79,11 @@ func (s *StoreResumption) SaveResumptionRecord(ctx context.Context, rec Resumpti
 	})
 }
 
-// DeleteResumptionRecord implements [ResumptionStore]. Only a missing
-// record is none: a stored record that does not read — one a sealed store
-// cannot open ([store.ErrUnseal]), or any other read error — is removed
-// and reported as one.
+// DeleteResumptionRecord implements [ResumptionStore]. The record is not
+// read: one that a sealed store cannot open ([store.ErrUnseal]) is removed and
+// reported too.
 func (s *StoreResumption) DeleteResumptionRecord(ctx context.Context, peer exchange.PeerAddress) (bool, error) {
-	if _, err := s.st.GetResumptionByPeer(ctx, peer.FabricIndex, peer.NodeID); errors.Is(err, store.ErrResumptionNotFound) {
-		return false, nil
-	}
-	if err := s.st.RemoveResumption(ctx, peer.FabricIndex, peer.NodeID); err != nil {
-		return false, err
-	}
-	return true, nil
+	return s.st.RemoveResumption(ctx, peer.FabricIndex, peer.NodeID)
 }
 
 // recordFromStore is the client's form of a stored record.

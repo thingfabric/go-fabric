@@ -274,7 +274,7 @@ func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 // countingPaseCloser is a host's PaseSessionCloser that closes nothing.
 type countingPaseCloser struct{ calls int }
 
-func (c *countingPaseCloser) ClosePaseSessions(context.Context, PaseSessionScope) ([]datatype.SessionID, error) {
+func (c *countingPaseCloser) ClosePaseSessions(context.Context, uint64) ([]datatype.SessionID, error) {
 	c.calls++
 	return nil, nil
 }

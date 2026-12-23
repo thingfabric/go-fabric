@@ -1128,7 +1128,6 @@
     "defaultAttributeValueWriter: rawListValue",
     "defaultAttributeValueWriter: rawListMember",
     "defaultAttributeValueWriter: rawEncodedValue",
-    "residualValue: []mattercore.GroupInfoMapStruct",
     "residualValue: matterlock.LockOperationEvent",
     "residualValue: mattercore.AccessControlEntryChangedEvent",
     "residualValue: mattercore.AuxiliaryAccessUpdatedEvent",

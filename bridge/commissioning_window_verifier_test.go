@@ -7,47 +7,44 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"sync/atomic"
 	"testing"
-
-	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/core"
 )
 
-// ─── fakePaseVerifierInstaller ───────────────────────────────────────────────
-
-// fakePaseVerifierInstaller records every InstallVerifier call so tests can
-// assert the Enhanced Commissioning Window path wires the commissioner's
-// verifier bytes through unmodified, and that the returned restore closure
-// fires exactly once per window close.
-type fakePaseVerifierInstaller struct {
-	calls      atomic.Int32
-	restored   atomic.Int32
-	generation uint64
-	verifier   []byte
-	iterations uint32
-	salt       []byte
-	err        error
+// fakeAcceptorSource records what it is asked for and hands out acceptors that
+// record what becomes of them.
+type fakeAcceptorSource struct {
+	asked []bridge.WindowOpening
+	made  []*fakeAcceptor
+	err   error
 }
 
-func (f *fakePaseVerifierInstaller) InstallVerifier(generation uint64, verifier []byte, iterations uint32, salt []byte) (func(), error) {
-	f.calls.Add(1)
-	f.generation = generation
-	f.verifier = verifier
-	f.iterations = iterations
-	f.salt = salt
+func (f *fakeAcceptorSource) PaseAcceptor(opening bridge.WindowOpening) (bridge.PaseAcceptor, error) {
+	f.asked = append(f.asked, opening)
 	if f.err != nil {
 		return nil, f.err
 	}
-	return func() { f.restored.Add(1) }, nil
+	a := &fakeAcceptor{}
+	f.made = append(f.made, a)
+	return a, nil
 }
+
+type fakeAcceptor struct {
+	window uint64
+	closes int
+}
+
+func (*fakeAcceptor) Resolve(bridge.HandshakeKey) bridge.PaseHandler { return nil }
+
+func (a *fakeAcceptor) Opened(generation uint64) { a.window = generation }
+
+func (a *fakeAcceptor) Close() { a.closes++ }
 
 // newTestVerifier returns a dummy 97-byte Matter PAKE passcode verifier
 // (w0 || L per Matter §3.10.5). CommissioningWindow.OpenWindow does not
-// length-validate the verifier itself — that is buildPaseAdapterFromVerifier's
-// job in the host — so any non-empty byte slice exercises the wiring
+// length-validate the verifier itself — that is its acceptor source's job — so any non-empty byte slice exercises the wiring
 // path under test here.
 func newTestVerifier() []byte {
 	return bytes.Repeat([]byte{0x42}, 97)
@@ -57,156 +54,82 @@ func newTestSalt() []byte {
 	return bytes.Repeat([]byte{0x07}, 16)
 }
 
-// ─── PaseVerifierInstaller wiring ────────────────────────────────────────────
-
-// TestCommissioningWindow_EnhancedWindow_InstallsVerifier verifies that
-// opening an Enhanced Commissioning Window with a commissioner-supplied
-// PAKE verifier calls InstallVerifier exactly once with the verifier,
-// iteration count, and salt taken verbatim from OpenWindowParams.
-func TestCommissioningWindow_EnhancedWindow_InstallsVerifier(t *testing.T) {
+// TestWindowAsksForItsAcceptor: the source makes the acceptor of every window
+// — of the administrator's with the verifier it supplied, taken over as it is
+// — and the acceptor learns its window and is closed once, when that window
+// closed or another took its place.
+func TestWindowAsksForItsAcceptor(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
-	installer := &fakePaseVerifierInstaller{}
-	w.SetPaseVerifierInstaller(installer)
-
-	verifier := newTestVerifier()
-	salt := newTestSalt()
-	const iterations uint32 = 1000
-
-	err := w.OpenWindow(context.Background(), core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 600,
-		PAKEPasscodeVerifier:        verifier,
-		Iterations:                  iterations,
-		Salt:                        salt,
-		IsBasicWindow:               false,
-	})
-	if err != nil {
-		t.Fatalf("OpenWindow: unexpected error: %v", err)
+	src := &fakeAcceptorSource{}
+	w.SetPaseAcceptorSource(src)
+	enhanced := core.OpenWindowParams{CommissioningTimeoutSeconds: 600, PAKEPasscodeVerifier: newTestVerifier(), Iterations: 1000, Salt: newTestSalt()}
+	basic := enhanced
+	basic.IsBasicWindow = true
+	for i, step := range []struct {
+		open     func() error
+		own      bool
+		supplied bool
+	}{
+		{func() error { return w.OpenOwnWindow(t.Context(), 0) }, true, false},
+		{func() error { return w.OpenOwnWindow(t.Context(), 0) }, true, false}, // a restart
+		{func() error { return w.OpenWindow(t.Context(), enhanced) }, false, true},
+		{func() error { w.CloseFor(bridge.WindowClosedByHost); return w.OpenWindow(t.Context(), basic) }, false, false},
+	} {
+		if err := step.open(); err != nil {
+			t.Fatalf("open %d: %v", i, err)
+		}
+		if len(src.asked) != i+1 {
+			t.Fatalf("open %d: the source was asked %d times", i, len(src.asked))
+		}
+		asked := src.asked[i]
+		if asked.Own != step.own || (asked.Verifier != nil) != step.supplied {
+			t.Errorf("open %d: asked for %+v", i, asked)
+		}
+		if v := asked.Verifier; v != nil && (!bytes.Equal(v.Value, enhanced.PAKEPasscodeVerifier) || v.Iterations != enhanced.Iterations || !bytes.Equal(v.Salt, enhanced.Salt)) {
+			t.Errorf("open %d: verifier %+v, want the administrator's", i, v)
+		}
+		if got, want := src.made[i].window, w.Snapshot().Generation; got != want {
+			t.Errorf("open %d: the acceptor was told window %d, want %d", i, got, want)
+		}
+		for j, a := range src.made {
+			want := 1
+			if j == i {
+				want = 0
+			}
+			if a.closes != want {
+				t.Errorf("open %d: acceptor %d closed %d times, want %d", i, j, a.closes, want)
+			}
+		}
 	}
-
-	if n := installer.calls.Load(); n != 1 {
-		t.Fatalf("InstallVerifier call count = %d, want 1", n)
+	if err := w.RevokeWindow(t.Context()); err != nil {
+		t.Fatal(err)
 	}
-	if !bytes.Equal(installer.verifier, verifier) {
-		t.Errorf("InstallVerifier verifier = %x, want %x", installer.verifier, verifier)
-	}
-	if want := w.Snapshot().Generation; installer.generation != want {
-		t.Errorf("InstallVerifier generation = %d, want %d", installer.generation, want)
-	}
-	if installer.iterations != iterations {
-		t.Errorf("InstallVerifier iterations = %d, want %d", installer.iterations, iterations)
-	}
-	if !bytes.Equal(installer.salt, salt) {
-		t.Errorf("InstallVerifier salt = %x, want %x", installer.salt, salt)
+	if got := src.made[3].closes; got != 1 {
+		t.Errorf("the revoked window's acceptor closed %d times, want once", got)
 	}
 }
 
-// TestCommissioningWindow_RevokeFiresVerifierRestore verifies that revoking
-// an Enhanced Commissioning Window opened with a verifier fires the restore
-// closure InstallVerifier returned, re-installing the bridge's configured
-// long-lived PASE acceptor.
-func TestCommissioningWindow_RevokeFiresVerifierRestore(t *testing.T) {
+// TestRefusedAcceptorLeavesTheOpenWindow: a verifier the source refuses opens
+// no window and changes nothing of the one that is open: the node's own stays,
+// its acceptor with it, and nobody is told anything.
+func TestRefusedAcceptorLeavesTheOpenWindow(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
-	installer := &fakePaseVerifierInstaller{}
-	w.SetPaseVerifierInstaller(installer)
-
-	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 600,
-		PAKEPasscodeVerifier:        newTestVerifier(),
-		Iterations:                  1000,
-		Salt:                        newTestSalt(),
-	}); err != nil {
-		t.Fatalf("OpenWindow: unexpected error: %v", err)
+	src := &fakeAcceptorSource{}
+	w.SetPaseAcceptorSource(src)
+	if err := w.OpenOwnWindow(t.Context(), 0); err != nil {
+		t.Fatal(err)
 	}
-	if n := installer.calls.Load(); n != 1 {
-		t.Fatalf("InstallVerifier call count before revoke = %d, want 1", n)
+	before, told := w.Snapshot(), 0
+	w.OnTransition(func(bridge.WindowState) { told++ })
+	src.err = errors.New("malformed verifier")
+	err := w.OpenWindow(t.Context(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600, PAKEPasscodeVerifier: newTestVerifier(), Iterations: 1000, Salt: newTestSalt()})
+	if !errors.Is(err, src.err) {
+		t.Errorf("OpenWindow = %v, want the source's error", err)
 	}
-	if n := installer.restored.Load(); n != 0 {
-		t.Fatalf("restore call count before revoke = %d, want 0", n)
-	}
-
-	if err := w.RevokeWindow(context.Background()); err != nil {
-		t.Fatalf("RevokeWindow: unexpected error: %v", err)
-	}
-
-	if n := installer.restored.Load(); n != 1 {
-		t.Errorf("restore call count after revoke = %d, want 1", n)
-	}
-}
-
-// TestCommissioningWindow_BasicWindow_DoesNotInstall verifies that
-// InstallVerifier is not called on the Basic Commissioning Window path
-// (IsBasicWindow=true), nor when no verifier was supplied at all — both
-// leave the bridge's configured PASE acceptor untouched.
-func TestCommissioningWindow_BasicWindow_DoesNotInstall(t *testing.T) {
-	t.Parallel()
-
-	t.Run("IsBasicWindow", func(t *testing.T) {
-		t.Parallel()
-		w := bridge.NewDisarmedWindowForTest()
-		installer := &fakePaseVerifierInstaller{}
-		w.SetPaseVerifierInstaller(installer)
-
-		if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
-			CommissioningTimeoutSeconds: 600,
-			PAKEPasscodeVerifier:        newTestVerifier(),
-			Iterations:                  1000,
-			Salt:                        newTestSalt(),
-			IsBasicWindow:               true,
-		}); err != nil {
-			t.Fatalf("OpenWindow: unexpected error: %v", err)
-		}
-		if n := installer.calls.Load(); n != 0 {
-			t.Errorf("InstallVerifier call count for basic window = %d, want 0", n)
-		}
-	})
-
-	t.Run("EmptyVerifier", func(t *testing.T) {
-		t.Parallel()
-		w := bridge.NewDisarmedWindowForTest()
-		installer := &fakePaseVerifierInstaller{}
-		w.SetPaseVerifierInstaller(installer)
-
-		if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
-			CommissioningTimeoutSeconds: 600,
-			IsBasicWindow:               false,
-		}); err != nil {
-			t.Fatalf("OpenWindow: unexpected error: %v", err)
-		}
-		if n := installer.calls.Load(); n != 0 {
-			t.Errorf("InstallVerifier call count for empty verifier = %d, want 0", n)
-		}
-	})
-}
-
-// TestCommissioningWindow_InstallError_RevokesAndReturnsError verifies that
-// a PaseVerifierInstaller error aborts the open: OpenWindow returns a
-// non-nil error wrapping the installer's error, and the window is left
-// closed rather than dangling half-open with no PASE acceptor able to
-// service it.
-func TestCommissioningWindow_InstallError_RevokesAndReturnsError(t *testing.T) {
-	t.Parallel()
-	w := bridge.NewDisarmedWindowForTest()
-	installErr := errors.New("malformed verifier")
-	installer := &fakePaseVerifierInstaller{err: installErr}
-	w.SetPaseVerifierInstaller(installer)
-
-	err := w.OpenWindow(context.Background(), core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 600,
-		PAKEPasscodeVerifier:        newTestVerifier(),
-		Iterations:                  1000,
-		Salt:                        newTestSalt(),
-	})
-	if err == nil {
-		t.Fatal("OpenWindow: want error when InstallVerifier fails, got nil")
-	}
-	if !errors.Is(err, installErr) {
-		t.Errorf("OpenWindow error = %v, want wrapping %v", err, installErr)
-	}
-
-	if snap := w.CurrentWindow(context.Background()); snap.Status != admdef.CommissioningWindowStatusWindowNotOpen {
-		t.Errorf("Status after install error = %v, want Closed", snap.Status)
+	if after := w.Snapshot(); after != before || told != 0 || src.made[0].closes != 0 {
+		t.Errorf("window %+v, told %d times, acceptor closed %d times; want %+v, untouched", after, told, src.made[0].closes, before)
 	}
 }
 
@@ -230,7 +153,6 @@ func TestEnhancedWindowIsNotJointFabricUnlessAsked(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			w := bridge.NewDisarmedWindowForTest()
-			w.SetPaseVerifierInstaller(&fakePaseVerifierInstaller{})
 			p := core.OpenWindowParams{CommissioningTimeoutSeconds: 600, IsBasicWindow: c.basic, JointFabric: c.joint}
 			if !c.basic {
 				p.PAKEPasscodeVerifier, p.Iterations, p.Salt = newTestVerifier(), 1000, newTestSalt()

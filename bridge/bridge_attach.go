@@ -184,7 +184,8 @@ func (b *Bridge) clk() clock.Clock { return clock.Or(b.clock) }
 // CommissioningSessions port is: the same window again is a no-op that
 // touches nothing, another window — or nil — is refused
 // ([ErrCommissioningWindowAttached], [ErrNilCommissioningWindow]) and the
-// first stays. From [Bridge.Start] on every call returns
+// first stays. So is a window with a [PaseAcceptorSource] while the host's
+// standing acceptor is attached ([ErrStandingPaseAcceptor]). From [Bridge.Start] on every call returns
 // [ErrRequiredPortFixed] and changes nothing. So no caller that reaches
 // the bridge replaces or detaches the window GeneralCommissioning's
 // CASE-steal guard, the end of the window after CommissioningComplete,
@@ -216,6 +217,7 @@ func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) error {
 	// PASE sessions, whether or not the host wired a [PaseSessionCloser]
 	// (pase_close.go).
 	w.setSessionOwner(b.closePASESessionsOnRevoke, b.closePASESessionsOf)
+	w.setAcceptorSlot(b.setPaseAcceptor, b.sc.hasStandingPase)
 	// A window that opens, times out, is revoked or ends with a
 	// commissioning changes WindowStatus, AdminFabricIndex and
 	// AdminVendorId; subscribers learn of it like of any attribute change
@@ -250,6 +252,8 @@ func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) error {
 		return nil
 	case b.commissioningWindow != nil:
 		err = ErrCommissioningWindowAttached
+	case w.ownsAcceptor() && b.sc.hasStandingPase():
+		err = ErrStandingPaseAcceptor
 	default:
 		b.commissioningWindow = w
 		b.gate.setAttemptWindow(w)
@@ -264,6 +268,7 @@ func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) error {
 	}
 	// w is not the attached window: undo the wiring on it alone.
 	w.setSessionOwner(nil, nil)
+	w.setAcceptorSlot(nil, nil)
 	w.setStateChanged(nil)
 	return err
 }

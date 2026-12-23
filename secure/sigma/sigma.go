@@ -150,7 +150,7 @@ type Identity struct {
 	IPK [16]byte
 	// FabricIndex is the local 1..254 fabric table slot. Optional from
 	// the sigma layer's point of view (signatures don't carry it), but
-	// the daemon attaches it so [Responder.SessionFabricIndex] can
+	// the node sets it so [Responder.SessionIdentity] can
 	// report which fabric the multi-fabric resolver landed on without
 	// a second FabricID-to-index lookup.
 	FabricIndex datatype.FabricIndex
@@ -217,7 +217,8 @@ type PeerVerifier interface {
 // Implementations iterate every installed fabric, compute the
 // candidate destinationID, and return the matching (Identity,
 // PeerVerifier) tuple. Returning (_, _, false) makes the responder
-// fall through to its baseline identity (single-fabric / test path).
+// refuse the Sigma1 ([ErrNoSharedTrustRoots]); it never answers a resolver's
+// miss with its own identity, which serves a responder without a resolver.
 // Mirrors matter.js packages/protocol/src/fabric/FabricManager.ts:
 // `findFabricFromDestinationId`.
 type IdentityResolver interface {
