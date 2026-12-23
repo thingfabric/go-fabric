@@ -148,7 +148,27 @@ func (k *kept[T]) notStored() error {
 // the caller to run once m.mu is released; nil when there is nothing to save.
 // m.mu is held.
 func (k *kept[T]) takeSaveLocked() func() {
-	if !k.dirty || !k.loaded || k.save == nil || k.m.closed {
+	if k.m.closed {
+		return nil // saveLast has what is left
+	}
+	return k.snapshotLocked()
+}
+
+// saveLast saves what no save has stored as the manager closed: the change a save
+// under way then was refused, and one that came as Close began. Nothing changes the
+// set any more. Called without m.mu.
+func (k *kept[T]) saveLast() {
+	k.m.mu.Lock()
+	save := k.snapshotLocked()
+	k.m.mu.Unlock()
+	if save != nil {
+		save()
+	}
+}
+
+// snapshotLocked is takeSaveLocked for a closed manager too. m.mu is held.
+func (k *kept[T]) snapshotLocked() func() {
+	if !k.dirty || !k.loaded || k.save == nil {
 		return nil
 	}
 	k.dirty = false

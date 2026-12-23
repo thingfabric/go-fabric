@@ -775,6 +775,7 @@ func TestConsentsReadLate(t *testing.T) {
 	r.store.setLoadErr(errors.New("unreadable"))
 	m := r.start(t)
 	r.clock.Advance(storeRetryFirst) // fails again
+	m.work.Wait()
 	r.store.setLoadErr(nil)
 	if m.HasConsent(testPeer, 0) {
 		t.Fatal("restored from an unreadable store")
@@ -864,6 +865,34 @@ func TestConsentsRemovalSavedByAnotherOperation(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestConsentsSaveUnderWayAtClose: a save the store refuses while the manager
+// closes is tried once more before Close returns, although it was still under way
+// as Close began.
+func TestConsentsSaveUnderWayAtClose(t *testing.T) {
+	t.Parallel()
+	r := newPersistRig()
+	m := r.start(t)
+	addConsent(t, m, 2)
+	m.work.Wait()
+	block, entered := make(chan struct{}), make(chan struct{}, 8)
+	r.store.failNext(1)
+	r.store.mu.Lock()
+	r.store.block, r.store.entered = block, entered
+	r.store.mu.Unlock()
+	removed := make(chan struct{})
+	go func() { defer close(removed); _ = m.RemoveConsent(testPeer, 0) }()
+	<-entered
+	closed := make(chan struct{})
+	go func() { defer close(closed); m.Close() }()
+	eventually(t, "Close did not begin", func() bool { return m.closedErr() != nil })
+	close(block)
+	<-closed
+	if stored, _ := r.store.snapshot(); len(stored) != 0 {
+		t.Errorf("stored %+v after Close, want the consent gone", stored)
+	}
+	<-removed
 }
 
 // TestConsentsStoreThatStaysBroken: a store that refuses for good is tried less and

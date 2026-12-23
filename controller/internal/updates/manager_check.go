@@ -421,9 +421,9 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 		m.touchLocked(t.peer)
 		if m.suppress {
 			// The check began unsuppressed (suppressed above), so this is
-			// Close: the withdrawal's pending event and knownKept.dirty may stay
-			// behind, harmless, since the closed observers drop every later
-			// event and knownKept.takeSaveLocked saves nothing once closed.
+			// Close: the withdrawal's pending event may stay behind, as the closed
+			// observers drop every later one, and what changed is saved once Close
+			// has waited for this check (knownKept.saveLast).
 			m.mu.Unlock()
 			break
 		}

@@ -600,8 +600,9 @@ func (m *Manager) scheduleCheck() {
 // cancelled — its download included — and waited for, so nothing is
 // stored after Close returns.
 //
-// A store that failed is tried once more, before anything stops: a removed
-// consent it still holds would come back with the next start.
+// A store that failed is tried once more before anything stops, and what it has not
+// taken is saved once everything has stopped: a removed consent it still holds would
+// come back with the next start.
 func (m *Manager) Close() {
 	m.consentsKept.tryAgain()
 	m.knownKept.tryAgain()
@@ -632,6 +633,8 @@ func (m *Manager) Close() {
 	}
 	m.work.Wait()
 	m.saves.Wait()
+	m.consentsKept.saveLast()
+	m.knownKept.saveLast()
 	m.obs.close()
 }
 
