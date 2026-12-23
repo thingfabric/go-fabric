@@ -27,7 +27,7 @@ extraction — give both to one agent. C2 and H7 are the same defect.
 > to 10000. Wire-shape reproducer tests cover each server. Left below for
 > provenance.
 
-- **Go:** `bridge/fields_reader.go:83` returns `decodeGenericTagMap(dec)` (which returns `map[uint8]any`, `bridge/fields_reader.go:221`) for every non-ColorControl command. The mounted extractors only accept string-keyed/typed shapes:
+- **Go:** `bridge/fields_definition.go` returns `decodeGenericTagMap(dec)` (which returns `map[uint8]any`, `bridge/fields_definition.go`) for every non-ColorControl command. The mounted extractors only accept string-keyed/typed shapes:
   - `internal/model/custom/cover/matter.go:531` `extractGoToPercentage` accepts only `uint16` / `map[string]any` → default error branch.
   - `internal/model/custom/light/matter_color.go:600` `extractColorTempMireds` lacks the `wire.MoveToColorTemperatureRequest` case the reader delivers.
   - `internal/model/custom/light/matter.go:570` `extractStepSize` keys on `map[string]any` `"step_size"`.
@@ -199,7 +199,7 @@ extraction — give both to one agent. C2 and H7 are the same defect.
 > All with tests. **Skipped with reason:** SetRegulatoryConfig CountryCode → the
 > Go decoder deliberately leaves CountryCode empty because a non-empty value was
 > observed to make Apple Home send RemoveFabric ~80 s after Subscribe-Initial
-> (documented in `bridge/fields_reader.go`); applying it needs the same
+> (documented in `bridge/fields_definition.go`); applying it needs the same
 > real-controller interop validation as C6, so it is deferred, not
 > forgotten. The bullets below are the remaining Tier-2 backlog.
 >
@@ -280,7 +280,7 @@ extraction — give both to one agent. C2 and H7 are the same defect.
 
 ## Matter 1.6.1 pin — open items
 
-- **A request field outside its constraint is answered by the handler, not refused on the wire.** matter.js's request TLV schema refuses it before the behavior runs (`CommandInvokeResponse.ts:484-487` at `862ad75f`, CONSTRAINT_ERROR); the Go generic server passes it to the handler, and the OnOff, DoorLock, EVSE, WaterHeater and CommodityPrice ports pin the handler's status. Route: a request-constraint check in `spec.Server`'s invoke path, with those ports' expectations re-read against the pin; brief CT report, question 2. (Triage 2026-10-29: wave H1, the device IM and write path.) Closed 2026-11-14 (review II, owner decision 64, `27cf0e19`, `2561b260`, `84d092cc`) for every request of a cluster with a generated definition: the definition's request decoder holds the fields to matter.js's request schema — bounds, lengths, counts and mandatory fields; an enum by its type only, `packages/types/src/tlv/TlvOfModel.ts:221-223` at `db91886c` — before the server runs, and the bridge's hand-decoded commissioning, group and scene requests pass it first (`heldByDefinition`, `bridge/fields_reader.go:88-101`). A server's departure is an entry of `script/clustergen/relaxed.go`, written into the definition (`BD-Matter-RequestCheck-RelaxationTable`), and written values are held in the dispatcher before the server (`spec.CheckWritten`). What it left open is F-db021da0-20 (DoorLock) and the response row of the open register. Pinned by `cluster/spec:TestRequestCheckParityMatterJS` and `bridge:TestHandDecodedRequestsAreHeldByTheirDefinition`.
+- **A request field outside its constraint is answered by the handler, not refused on the wire.** matter.js's request TLV schema refuses it before the behavior runs (`CommandInvokeResponse.ts:484-487` at `862ad75f`, CONSTRAINT_ERROR); the Go generic server passes it to the handler, and the OnOff, DoorLock, EVSE, WaterHeater and CommodityPrice ports pin the handler's status. Route: a request-constraint check in `spec.Server`'s invoke path, with those ports' expectations re-read against the pin; brief CT report, question 2. (Triage 2026-10-29: wave H1, the device IM and write path.) Closed 2026-11-14 (review II, owner decision 64, `27cf0e19`, `2561b260`, `84d092cc`) for every request of a cluster with a generated definition: the definition's request decoder holds the fields to matter.js's request schema — bounds, lengths, counts and mandatory fields; an enum by its type only, `packages/types/src/tlv/TlvOfModel.ts:221-223` at `db91886c` — before the server runs, and the bridge's hand-decoded commissioning, group and scene requests pass it first (`heldByDefinition`, `bridge/fields_definition.go`). A server's departure is an entry of `script/clustergen/relaxed.go`, written into the definition (`BD-Matter-RequestCheck-RelaxationTable`), and written values are held in the dispatcher before the server (`spec.CheckWritten`). What it left open is F-db021da0-20 (DoorLock) and the response row of the open register. Pinned by `cluster/spec:TestRequestCheckParityMatterJS` and `bridge:TestHandDecodedRequestsAreHeldByTheirDefinition`.
 
 ## matter.js pin 862ad75f — open items (pin lift 2026-10-18)
 

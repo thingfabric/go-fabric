@@ -121,7 +121,6 @@ bridge/devicetype_validation.go	cfe708f22177	mirrors behaviour	matter.js	package
 bridge/diag_session_fabric.go	13b2b991d7a2	own	-	-	whole	-
 bridge/diagsecret.go	3a7990dd3cff	own	-	-	whole	-
 bridge/dormant_wiring_test.go	8cb69d914878	mirrors behaviour	matter.js	packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts	passages	-
-bridge/element_qualities.go	f1a2dac2ae4a	mirrors behaviour	matter.js	packages/node/src/node/integration/ProtocolService.ts	whole	-
 bridge/empty_snapshotter_test.go	519ac2d1587c	own	-	-	whole	-
 bridge/encodable_slice_test.go	3dc7874e6762	own	-	-	whole	-
 bridge/energy_measured_event_test.go	a963a6f04346	mirrors behaviour	matter.js	packages/model/src/standard/elements/electrical-energy-measurement.element.ts	passages	-
@@ -133,10 +132,8 @@ bridge/fabric_scope_test.go	a7cef87eb988	own	-	-	whole	-
 bridge/facade_seam.go	49e4d883b446	own	-	-	whole	-
 bridge/fields_array_tag_test.go	e3b15bfff1d7	mirrors behaviour	matter.js	packages/types/src/tlv/TlvArray.ts	passages	-
 bridge/fields_definition.go	775fcff9bf70	mirrors behaviour	matter.js	packages/types/src/tlv/TlvObject.ts	whole	-
-bridge/fields_reader.go	89fc3f06c38b	mirrors behaviour	matter.js	packages/types/src/tlv/TlvArray.ts	whole	-
 bridge/fields_reader_held_test.go	9daac3ddc41e	mirrors behaviour	matter.js	packages/protocol/src/action/server/CommandInvokeResponse.ts	passages	-
 bridge/fields_reader_range_test.go	d3d059f189b3	mirrors behaviour	matter.js	packages/protocol/src/action/server/CommandInvokeResponse.ts	passages	-
-bridge/fields_reader_scenes.go	fab20ec3e9db	mirrors behaviour	matter.js	packages/model/src/standard/elements/scenes-management.element.ts	whole	-
 bridge/flush_after_aborted_report_test.go	242d3cd25a7a	own	-	-	whole	-
 bridge/flush_untracked_test.go	d980c4d5bc59	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	passages	-
 bridge/foreign_session.go	2acfe50b82e1	own	-	-	passages	-
@@ -239,7 +236,6 @@ bridge/server_notifier_test.go	da1d6391726b	mirrors behaviour	matter.js	packages
 bridge/session_activity_test.go	1537e1043097	mirrors behaviour	matter.js	packages/protocol/src/session/Session.ts	passages	-
 bridge/session_close.go	93f6f59cce00	mirrors behaviour	matter.js	packages/protocol/src/securechannel/SecureChannelProtocol.ts	whole	-
 bridge/session_descriptor.go	762e4b10aad3	mirrors behaviour	connectedhomeip	src/access/SubjectDescriptor.h	passages	-
-bridge/session_map.go	ac33734df821	own	-	-	whole	-
 bridge/session_miss_burst.go	95c76024ffde	own	-	-	whole	-
 bridge/session_miss_burst_test.go	2c6746b37171	own	-	-	whole	-
 bridge/session_order.go	cfece1e2dfb5	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	whole	-
