@@ -30,10 +30,11 @@ func firstWaitRange(base time.Duration) (lo, hi time.Duration) {
 // The responder's Sigma2 retransmits at the initiator's stated active
 // interval: matter.js creates the responder's unsecured session with the
 // peer active (UnsecuredSession.ts:36 `setActiveTimestamp:
-// !isInitiator`), adopts the Sigma1 initiatorSessionParams before Sigma2
-// once Sigma1 names a local fabric or its resume MIC verified
-// (CaseServer.ts #adoptPeerTimingParameters :145-155, the params stored
-// from Sigma1 at :419, called at :181 and :247), as the bridge does in
+// !isInitiator`), and paces Sigma2 by the initiatorSessionParams of a Sigma1
+// it accepted — a resumption it can prove, or a fabric it is on
+// (packages/protocol/src/session/case/CaseServer.ts:145-155,
+// #adoptPeerTimingParameters, called at CaseServer.ts:181 and
+// CaseServer.ts:247) —, as the bridge does in
 // processSigma1 (bridge/handlers.go), and retransmissionIntervalOf picks
 // activeInterval for an active peer (MRP.ts:181, all at effbe2151). An initiator that
 // states none still counts active, so the spec default active interval
@@ -69,7 +70,7 @@ func TestSigma2FirstRetransmitFollowsTheInitiatorsActiveInterval(t *testing.T) {
 					return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: []byte{0x15, 0x18}}, nil
 				}
 				before := time.Now()
-				if err := b.handleCase(peer.LocalAddr(), hdr, proto, nil, caseAwaitSigma1, stepOf(process, tc.handler)); err != nil {
+				if err := b.handleCase(routeOf(peer.LocalAddr()), hdr, proto, nil, caseAwaitSigma1, stepOf(process, tc.handler)); err != nil {
 					t.Fatalf("handleCase: %v", err)
 				}
 				after := time.Now()
@@ -107,14 +108,14 @@ func TestHandshakeRetransmitFallsBackToIdleAfterTheActiveThreshold(t *testing.T)
 		SessionIdleInterval: 2000, SessionActiveInterval: 100, SessionActiveThreshold: 1000,
 	}, rx)
 	tr := newOutboundReliableTracker(nil, nil)
-	tr.trackUnsecured(7, onExchange(9), []byte{1}, &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, rx, peerTiming)
+	tr.trackUnsecured(7, onExchange(9), []byte{1}, routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}), rx, peerTiming)
 	p := tr.pending[outboundKey{0, 7}]
 	lo, hi := firstWaitRange(100 * time.Millisecond)
 	if w := p.nextSendAt.Sub(rx); w < lo || w > hi {
 		t.Fatalf("first wait %v, want %v to %v", w, lo, hi)
 	}
 	late := rx.Add(1500 * time.Millisecond)
-	tr.Tick(late, func(net.Addr, []byte) error { return nil })
+	tr.Tick(late, func(peerRoute, []byte) error { return nil })
 	lo, hi = firstWaitRange(2000 * time.Millisecond)
 	if w := p.nextSendAt.Sub(late); w < lo || w > hi {
 		t.Fatalf("wait after the threshold %v, want the idle range %v to %v", w, lo, hi)

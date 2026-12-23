@@ -148,11 +148,11 @@ func TestSigma3EventNamesTheSessionItsStepEstablished(t *testing.T) {
 		r.b.mu.Unlock()
 		r.b.attachSharedCaseHandler(resumedBetweenHandler{sid: sid, other: other, reads: new(atomic.Int32)})
 		hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5009)
-		if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
+		if err := r.b.dispatchSecureChannel(routeOf(r.peer.LocalAddr()), hdr, proto, []byte{0x15, 0x18}); err != nil {
 			t.Fatalf("Sigma1: %v", err)
 		}
 		hdr, proto = r.request(mrp.SCOpcodeSigma3, 0x5009)
-		if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
+		if err := r.b.dispatchSecureChannel(routeOf(r.peer.LocalAddr()), hdr, proto, []byte{0x15, 0x18}); err != nil {
 			t.Fatalf("Sigma3: %v", err)
 		}
 		evs := sessionEvents(ring)

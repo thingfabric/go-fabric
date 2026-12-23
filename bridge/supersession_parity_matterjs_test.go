@@ -50,7 +50,7 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 		defer flag.Store(false)
 		b.SessionSuperseded(datatype.SessionID(former), datatype.SessionID(newer))
 	}
-	peerAddr := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
+	peerAddr := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 
 	// setup attaches a manager to a started bridge with one subscription
 	// on former, routed there. The lookup knows every session, but each one
@@ -200,9 +200,8 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 				defer mu.Unlock()
 				return len(sends)
 			}
-			// The first send fails after the subscriber set up a newer session,
-			// the next two on that one: three failures, of which two count —
-			// one short of giving up.
+			// Three failures, of which two count, one short of giving up: the
+			// first send's session was superseded while it failed.
 			t0 := time.Now()
 			for i := 0; i < 5 && sent() < 3; i++ {
 				m.OnAttributeChanged(attrPath)

@@ -54,7 +54,7 @@ func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 			NeedsAck: true, HasAck: true, AckCounter: datatype.MessageCounter(outstanding + 1),
 		})
 		datagram := secureTestDatagram(t, b, wrong, payload)
-		err := b.dispatch(context.Background(), datagram, p.conn.LocalAddr())
+		err := b.dispatch(context.Background(), datagram, routeOf(p.conn.LocalAddr()))
 		if !errors.Is(err, errIncorrectAck) {
 			t.Fatalf("dispatch: %v, want errIncorrectAck", err)
 		}
@@ -73,7 +73,7 @@ func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 
 		// Its retransmission — the same datagram — is a duplicate: acknowledged
 		// at once, not processed.
-		if err := b.dispatch(context.Background(), datagram, p.conn.LocalAddr()); err != nil {
+		if err := b.dispatch(context.Background(), datagram, routeOf(p.conn.LocalAddr())); err != nil {
 			t.Fatalf("dispatch of the retransmission: %v", err)
 		}
 		if n := srv.writes(); n != 0 {
@@ -85,7 +85,7 @@ func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 			ProtocolID: mrp.SecureChannelProtocolID, Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: x, Initiator: true,
 			HasAck: true, AckCounter: datatype.MessageCounter(outstanding + 1),
 		})
-		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, ack, nil), p.conn.LocalAddr()); err != nil {
+		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, ack, nil), routeOf(p.conn.LocalAddr())); err != nil {
 			t.Fatalf("dispatch of a standalone ack of another counter: %v, want it passed on", err)
 		}
 		if c, ok := pendingCounterOfExchange(b, paseTestSessionID, x); !ok || c != outstanding {
@@ -97,7 +97,7 @@ func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 			ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: x, Initiator: true,
 			NeedsAck: true, HasAck: true, AckCounter: datatype.MessageCounter(outstanding),
 		})
-		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, right, payload), p.conn.LocalAddr()); err != nil {
+		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, right, payload), routeOf(p.conn.LocalAddr())); err != nil {
 			t.Fatalf("dispatch of the acknowledging Write: %v", err)
 		}
 		if n := srv.writes(); n != 1 {
@@ -140,7 +140,7 @@ func TestAckClearsOnlyItsExchangesMessage(t *testing.T) {
 				ProtocolID: mrp.SecureChannelProtocolID, Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: datatype.ExchangeID(ex), Initiator: true,
 				HasAck: true, AckCounter: counter,
 			})
-			if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, nil), p.conn.LocalAddr()); err != nil {
+			if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, nil), routeOf(p.conn.LocalAddr())); err != nil {
 				t.Fatalf("dispatch of a standalone ack on %#x: %v", ex, err)
 			}
 		}
@@ -165,7 +165,7 @@ func TestAckClearsOnlyItsExchangesMessage(t *testing.T) {
 func TestAckOnExchangeIsExchangeScoped(t *testing.T) {
 	t.Parallel()
 	tr := newOutboundReliableTracker(nil, clock.System{})
-	dest := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
+	dest := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 	now := time.Now()
 	if err := tr.TrackOnExchange(1, 7, 0x10, false, []byte{1}, dest, now); err != nil {
 		t.Fatal(err)

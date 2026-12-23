@@ -128,7 +128,7 @@ func (r *traceRun) read() {
 		}
 		r.got <- raw
 		if proto.Opcode == im.OpcodeReportData && !r.silent.Load() {
-			r.b.signalStatusResponseRX(hdr.SessionID, proto.ExchangeID, proto.Initiator, contract.StatusSuccess)
+			r.b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: proto.ExchangeID, Initiator: proto.Initiator}, contract.StatusSuccess)
 		}
 	}
 }
@@ -138,7 +138,7 @@ func (r *traceRun) read() {
 func (r *traceRun) send(exchange datatype.ExchangeID, opcode uint8, payload []byte, n int) [][]byte {
 	r.t.Helper()
 	proto := headerBytes(message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: opcode, ExchangeID: exchange, Initiator: true})
-	if err := r.b.dispatch(context.Background(), secureTestDatagram(r.t, r.b, proto, payload), r.conn.LocalAddr()); err != nil {
+	if err := r.b.dispatch(context.Background(), secureTestDatagram(r.t, r.b, proto, payload), routeOf(r.conn.LocalAddr())); err != nil {
 		r.t.Fatalf("dispatch opcode 0x%02X: %v", opcode, err)
 	}
 	return r.take(n)
@@ -443,7 +443,7 @@ func TestIMServerSpanStatusRule(t *testing.T) {
 		// A Read whose struct is never closed: dispatch returns the decode
 		// error, the peer gets its status.
 		proto := headerBytes(message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: 0x32, Initiator: true})
-		if err := run.b.dispatch(context.Background(), secureTestDatagram(t, run.b, proto, []byte{0x15}), run.conn.LocalAddr()); err == nil {
+		if err := run.b.dispatch(context.Background(), secureTestDatagram(t, run.b, proto, []byte{0x15}), routeOf(run.conn.LocalAddr())); err == nil {
 			t.Fatal("an undecodable Read dispatched without an error")
 		}
 		run.take(1)

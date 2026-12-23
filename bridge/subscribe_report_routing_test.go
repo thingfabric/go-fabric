@@ -182,7 +182,7 @@ func TestOngoingReportsFollowThePeerAddressOfLaterInboundTraffic(t *testing.T) {
 		datagram := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
 			Opcode: im.OpcodeStatusResponse, ExchangeID: 0x1234,
 		}, status)
-		if err := b.dispatch(context.Background(), datagram, newAddr); err != nil {
+		if err := b.dispatch(context.Background(), datagram, routeOf(newAddr)); err != nil {
 			t.Fatalf("dispatch: %v", err)
 		}
 

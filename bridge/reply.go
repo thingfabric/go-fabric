@@ -95,10 +95,9 @@ func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID dat
 // handler context, which Stop cancels. Mirrors matter.js
 // packages/protocol/src/session/NodeSession.ts:469-483
 // #scheduleRolloverClose — initiateClose with `closeSubscriptions(true)`,
-// a flush through the session (:476-482, :383-395, at effbe2151) — which runs
-// on a timer rather than on the stack of the send that consumed the counter;
-// here it runs on its own goroutine for the same reason (the sender may
-// hold locks the close hooks take). Without a registry the session is
+// a flush through the session (:476-482, :383-395, at effbe2151) — which a timer
+// runs, off the sender's stack. Here a goroutine of its own does: the sender
+// may hold locks the close hooks take. Without a registry the session is
 // closed locally.
 func (b *Bridge) endSessionAtRollover(localSessionID datatype.SessionID, sess *channel.Session) {
 	b.mu.RLock()
@@ -151,7 +150,7 @@ func (b *Bridge) flushSessionAtRollover(localSessionID datatype.SessionID) {
 // must survive a single packet drop — see that method's docstring
 // for the obligation contract.
 func (b *Bridge) sendReply(
-	src net.Addr,
+	src peerRoute,
 	requestHdr *message.Header,
 	requestProto message.ProtocolHeader,
 	responseOpcode uint8,
@@ -175,7 +174,7 @@ func (b *Bridge) sendReply(
 // When the bridge has no AckTracker wired (test paths) the call
 // degrades silently to the best-effort path.
 func (b *Bridge) sendReplyReliable(
-	src net.Addr,
+	src peerRoute,
 	requestHdr *message.Header,
 	requestProto message.ProtocolHeader,
 	responseOpcode uint8,
@@ -203,7 +202,7 @@ func (b *Bridge) sendReplyReliable(
 // attempting to write — the receive pipeline never invents a src on
 // the response path, so a nil src here is a programming error.
 func (b *Bridge) sendReplyOpts(
-	src net.Addr,
+	src peerRoute,
 	requestHdr *message.Header,
 	requestProto message.ProtocolHeader,
 	responseOpcode uint8,
@@ -220,7 +219,7 @@ func (b *Bridge) sendReplyOpts(
 // ([outboundReliableTracker.trackUnsecured]). The reply is always sent: the
 // unsecured session's table never refuses one ([unsecuredEntryLimit]).
 func (b *Bridge) sendHandshakeReplyReliable(
-	src net.Addr,
+	src peerRoute,
 	requestHdr *message.Header,
 	requestProto message.ProtocolHeader,
 	responseOpcode mrp.SCOpcode,
@@ -237,7 +236,7 @@ func (b *Bridge) sendHandshakeReplyReliable(
 // before the peer acknowledged the reply, zero for none
 // ([outboundReliableTracker.trackUnsecuredInstalled]).
 func (b *Bridge) sendReplyTimed(
-	src net.Addr,
+	src peerRoute,
 	requestHdr *message.Header,
 	requestProto message.ProtocolHeader,
 	responseOpcode uint8,
@@ -250,7 +249,7 @@ func (b *Bridge) sendReplyTimed(
 		b.load.imSent.Add(1)
 		b.countIMRun(contract.MetricIMSent, requestHdr.SessionID, requestHdr.SessionType == message.SessionGroup)
 	}
-	if r, ok := src.(*foreignRoute); ok {
+	if r := foreignOf(src); r != nil {
 		// A session of another stack: its exchange sends, acknowledges
 		// and retransmits (foreign_session.go).
 		more := b.expectsMore(mrp.ExchangeKey{SessionID: requestHdr.SessionID, ExchangeID: requestProto.ExchangeID, Initiator: !requestProto.Initiator})
@@ -261,10 +260,10 @@ func (b *Bridge) sendReplyTimed(
 	sessions := b.sessions
 	tracker := b.outboundReliable
 	b.mu.RUnlock()
-	if listener == nil && !isConnRoute(src) {
+	if src != nil && listener == nil && src.needsListener() {
 		return fmt.Errorf("%w: listener nil", ErrReplySend)
 	}
-	if isNilRoute(src) {
+	if src == nil {
 		return fmt.Errorf("%w: src nil", ErrReplySend)
 	}
 
@@ -274,7 +273,7 @@ func (b *Bridge) sendReplyTimed(
 	// Over a reliable connection MRP is off altogether: no R flag, no
 	// piggybacked acknowledgement (matter.js MessageExchange.ts:706, :725-732
 	// at effbe2151; transport/mrp UsesMRP).
-	usesMRP := routeUsesMRP(src)
+	usesMRP := usesMRP(src)
 	needsAck := reliable && tracker != nil && usesMRP
 
 	respProto := message.ProtocolHeader{
@@ -382,9 +381,9 @@ func unicastReplyHeader(requestHdr *message.Header) message.Header {
 		// requestHdr.SessionID carries — peer sent that to address
 		// us) results in chip-tool dropping the reply silently.
 		// No P bit: a unicast message never carries privacy
-		// enhancements. Mirrors matter.js MessageExchange.ts:748
-		// (`hasPrivacyEnhancements: false, // Not supported on unicast, as
-		// in the CHIP SDK`); a request that carried the bit was dropped
+		// enhancements, as matter.js sends it
+		// (packages/protocol/src/protocol/MessageExchange.ts:748 at
+		// effbe2151, `hasPrivacyEnhancements: false`); a request that carried the bit was dropped
 		// before it reached here (bridge/privacy.go maybeUnmaskPrivacy, as
 		// matter.js refuses hasPrivacyEnhancements off a group session,
 		// MessageCodec.ts:250-253).
@@ -497,8 +496,8 @@ type SessionTransportResolver interface {
 // Over a connection both stay within its message limit: a limit above the
 // UDP hard cap is the budget and the cap, a smaller one caps the UDP
 // budget and is the hard cap.
-func (b *Bridge) chunkLimitsFor(dst net.Addr, sessionID datatype.SessionID) chunkLimits {
-	if r, ok := dst.(*foreignRoute); ok {
+func (b *Bridge) chunkLimitsFor(dst peerRoute, sessionID datatype.SessionID) chunkLimits {
+	if r := foreignOf(dst); r != nil {
 		return r.limits()
 	}
 	size, ok := b.connMessageLimit(dst, sessionID)
@@ -523,39 +522,28 @@ func connChunkLimits(n int) chunkLimits {
 const maxUDPMessageSize = 1280 - 48
 
 // connMessageLimit is the largest Matter message — headers and MIC
-// included — one send on route may carry for sessionID; ok is false for a
-// UDP route and for a connection that names no maximum of its own, whose
-// replies keep the UDP limits. Over TCP it is the connection's maximum
-// bounded by the peer's: matter.js MessageChannel.maxPayloadSize takes
-// Math.min(channelMax, session.peerMaxTcpMessageSize) on TCP and the
-// channel's maximum otherwise (packages/protocol/src/protocol/MessageChannel.ts:86-92),
-// and peerMaxTcpMessageSize is max(maxTcpMessageSize ?? 64000,
+// included — one send on dst may carry for sessionID; ok is false where the
+// UDP limits hold ([peerRoute]). The peer's size over TCP is the one its
+// session states ([SessionTransportResolver]), else matter.js's fallback:
+// peerMaxTcpMessageSize is max(maxTcpMessageSize ?? 64000,
 // MAX_UDP_MESSAGE_SIZE) (packages/protocol/src/session/Session.ts:237-239,
-// SessionParameters.ts:187) at effbe2151. The peer's size is the one its
-// session states ([SessionTransportResolver]); a session that states none
-// takes the 64000 fallback.
-func (b *Bridge) connMessageLimit(route net.Addr, sessionID datatype.SessionID) (int, bool) {
-	r, ok := route.(*connRoute)
-	if !ok || r == nil || r.conn == nil || !r.conn.Reliable() {
+// packages/protocol/src/session/SessionParameters.ts:187 at effbe2151).
+func (b *Bridge) connMessageLimit(dst peerRoute, sessionID datatype.SessionID) (int, bool) {
+	if dst == nil {
 		return 0, false
 	}
-	channelMax := r.conn.MaxMessageSize()
-	if channelMax <= 0 {
-		return 0, false
-	}
-	if connNetwork(r.conn) != "tcp" {
-		return channelMax, true
-	}
-	peer := int(sessionparams.DefaultMaxTCPMessageSize)
-	b.mu.RLock()
-	lookup := b.sessions
-	b.mu.RUnlock()
-	if res, ok := lookup.(SessionTransportResolver); ok {
-		if _, stated, known := res.TransportParametersFor(sessionID); known && stated > 0 {
-			peer = int(stated)
+	return dst.messageLimit(func() int {
+		peer := int(sessionparams.DefaultMaxTCPMessageSize)
+		b.mu.RLock()
+		lookup := b.sessions
+		b.mu.RUnlock()
+		if res, ok := lookup.(SessionTransportResolver); ok {
+			if _, stated, known := res.TransportParametersFor(sessionID); known && stated > 0 {
+				peer = int(stated)
+			}
 		}
-	}
-	return min(channelMax, max(peer, maxUDPMessageSize)), true
+		return max(peer, maxUDPMessageSize)
+	})
 }
 
 // sendRouted is [sendVia] for a message of the bridge on the session
@@ -566,8 +554,8 @@ func (b *Bridge) connMessageLimit(route net.Addr, sessionID datatype.SessionID) 
 // cut. matter.js MessageChannel.send throws MessageTooLargeError for an
 // encoded message above maxPayloadSize on a TCP channel, before the write
 // (packages/protocol/src/protocol/MessageChannel.ts:104-112 at effbe2151).
-func (b *Bridge) sendRouted(listener *udp.Listener, dst net.Addr, sessionID datatype.SessionID, datagram []byte) error {
-	if r, ok := dst.(*connRoute); ok && r != nil && connNetwork(r.conn) == "tcp" {
+func (b *Bridge) sendRouted(listener *udp.Listener, dst peerRoute, sessionID datatype.SessionID, datagram []byte) error {
+	if connectionOf(dst) != nil && dst.largeMessages() {
 		if limit, ok := b.connMessageLimit(dst, sessionID); ok && len(datagram) > limit {
 			return fmt.Errorf("%w: %d bytes exceed the limit of %d for session %d", tcp.ErrMessageTooLarge, len(datagram), limit, sessionID)
 		}

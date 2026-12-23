@@ -534,7 +534,7 @@ func TestRandomDiscriminator_InRange(t *testing.T) {
 }
 
 // TestRandomPasscode_NotInvalidSet verifies that no invalid passcode
-// (spec §5.1.1.1.1) is returned across a sufficient number of samples.
+// (Matter §5.1.7.1) is returned across a sufficient number of samples.
 func TestRandomPasscode_NotInvalidSet(t *testing.T) {
 	t.Parallel()
 	invalid := map[uint32]bool{

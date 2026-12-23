@@ -67,7 +67,7 @@ func TestChunkStatusResponseTimeoutOverAConnection(t *testing.T) {
 	if got := b.chunkStatusResponseTimeout(b.routeFor(c), 1); got != 35*time.Second {
 		t.Fatalf("bound over a connection = %v, want 35s", got)
 	}
-	if got := b.chunkStatusResponseTimeout(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, 1); got == 35*time.Second {
+	if got := b.chunkStatusResponseTimeout(routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}), 1); got == 35*time.Second {
 		t.Fatal("a UDP peer took the connection's bound")
 	}
 }

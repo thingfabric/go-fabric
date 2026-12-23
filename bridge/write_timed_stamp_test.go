@@ -44,7 +44,7 @@ func TestDispatchWriteRequest_StampsTheTimedWindow(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		d := &timedStampDispatcher{}
-		src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9}
+		src := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9}}
 		req := im.WriteRequest{Writes: []im.AttributeWrite{{Path: im.ConcreteAttributePath{
 			Endpoint: 1, Cluster: 0x0006, Attribute: 0x4001, HasEndpoint: true, HasCluster: true, HasAttribute: true,
 		}, Value: im.AttributeValue{Value: uint16(5)}}}}

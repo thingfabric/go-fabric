@@ -37,7 +37,7 @@ func subscribeAndCapture(t *testing.T, b *Bridge, m *subscription.Manager, sessi
 	if err != nil {
 		t.Fatalf("Subscribe: %v", err)
 	}
-	b.plantTarget(sub.ID, subscribeTarget(&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5555}, &message.Header{SessionID: datatype.SessionID(sessionID)}, contract.Subject{}))
+	b.plantTarget(sub.ID, subscribeTarget(routeOf(&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5555}), &message.Header{SessionID: datatype.SessionID(sessionID)}, contract.Subject{}))
 	return sub.ID
 }
 

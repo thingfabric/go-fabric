@@ -179,7 +179,7 @@ func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 		if _, err := openAt(dev.sessions, datatype.SessionID(sid), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), datatype.SessionID(sid+0x100), nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
-		dev.br.routes.storePeer(datatype.SessionID(sid), peerAddr)
+		dev.br.routes.storePeer(datatype.SessionID(sid), routeOf(peerAddr))
 	}
 	var err error
 	r.sub, err = dev.subs.Subscribe(subscription.SubscribeArgs{
@@ -191,7 +191,7 @@ func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 		t.Fatal(err)
 	}
 	dev.br.plantTarget(r.sub.ID, subTarget{
-		src:       peerAddr,
+		src:       routeOf(peerAddr),
 		sessionID: r.reportSID,
 		subject:   contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: resumeFabricIndex, NodeID: datatype.NodeID(resumeCtrlNode)},
 	})
@@ -250,7 +250,7 @@ func (r *undeliveredReportRig) answer(t *testing.T, status contract.Status) {
 		key, found = r.dev.br.routing.reportWait(r.reportSID)
 		return found
 	})
-	if !r.dev.br.signalStatusResponseRX(key.SessionID, key.ExchangeID, true, status) {
+	if !r.dev.br.signalStatusResponseRX(mrp.ExchangeKey{SessionID: key.SessionID, ExchangeID: key.ExchangeID, Initiator: true}, status) {
 		t.Fatal("the StatusResponse found no waiting report")
 	}
 }
@@ -459,8 +459,8 @@ func TestOneReportInFlightUntilItsStatusResponseParity(t *testing.T) {
 	})
 }
 
-// TestRefusedReportEndsTheSubscriptionParity: a report the peer answers
-// with an error status ends the subscription at once, without a retry,
+// TestRefusedReportEndsTheSubscriptionParity: an error status in answer to a
+// report ends the subscription at once, without a retry,
 // and leaves its sessions. matter.js ServerSubscription.ts:976-988 at
 // effbe2151: every error status marks the subscription terminated and
 // #closeFromUpdate cancels it.

@@ -4,8 +4,6 @@
 package bridge
 
 import (
-	"net"
-
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	"thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
@@ -33,12 +31,12 @@ func (b *Bridge) pairSignal(e pairsignal.Event) {
 // building an event nobody reads.
 func (b *Bridge) pairSignalsOn() bool { return b.gate.pairingSink() != nil }
 
-// transportOf is "ble" for a BTP route, else "ip".
-func transportOf(src net.Addr) string {
-	if _, ok := src.(btp.Addr); ok {
-		return "ble"
+// transportOf is the transport src names in a report, "ip" without a route.
+func transportOf(src peerRoute) string {
+	if src == nil {
+		return bearerIP
 	}
-	return "ip"
+	return src.bearer()
 }
 
 // commissioningCluster reports the root clusters whose commands the

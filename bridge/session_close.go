@@ -5,7 +5,6 @@ package bridge
 
 import (
 	"log/slog"
-	"net"
 	"strconv"
 	"time"
 
@@ -235,7 +234,7 @@ type PASECloseNotifierSetter interface {
 // pasePairingTimeout, every retry in that minute was dropped as busy, and
 // the twenty wrong-passcode attempts of TC-CADMIN-1.9 timed out instead
 // of failing. Returns whether the report belonged to the PASE handshake.
-func (b *Bridge) abortPaseOnStatusReport(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte) bool {
+func (b *Bridge) abortPaseOnStatusReport(src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte) bool {
 	if requestHdr.SessionID != 0 {
 		return false
 	}
@@ -298,7 +297,7 @@ func onSecureChannel(r mrp.StatusReport) bool {
 // packages/protocol/src/protocol/ProtocolStatusMessage.ts:50-66), and so
 // does connectedhomeip (src/protocols/secure_channel/
 // UnsolicitedStatusHandler.cpp:52 at 043d5633).
-func (b *Bridge) handleSecureChannelStatusReport(src net.Addr, requestHdr *message.Header, payload []byte) error {
+func (b *Bridge) handleSecureChannelStatusReport(src peerRoute, requestHdr *message.Header, payload []byte) error {
 	r, ok := mrp.DecodeStatusReport(payload)
 	isClose := ok &&
 		r.General == mrp.GeneralStatusSuccess &&
@@ -382,17 +381,17 @@ func (b *Bridge) handleSecureChannelStatusReport(src net.Addr, requestHdr *messa
 // Returns nil when the peer address was never observed; the caller
 // skips the notification (best-effort, matching the try/catch around
 // matter.js ExchangeManager.ts:790-800 #sendCloseSession at effbe2151).
-func (b *Bridge) resolveSessionPeerAddr(sessionID datatype.SessionID) net.Addr {
-	if addr, ok := b.routes.peerAddr(sessionID); ok && !isNilRoute(addr) {
+func (b *Bridge) resolveSessionPeerAddr(sessionID datatype.SessionID) peerRoute {
+	if addr, ok := b.routes.peerAddr(sessionID); ok && addr != nil {
 		return addr
 	}
 	for t := range b.reports.targets() {
-		if t.sessionID == sessionID && !isNilRoute(t.src) {
+		if t.sessionID == sessionID && t.src != nil {
 			return t.src
 		}
 	}
 	for _, t := range onSession(&b.routing.exchangeSrcs, sessionID) {
-		if !isNilRoute(t.src) {
+		if t.src != nil {
 			return t.src
 		}
 	}
@@ -436,10 +435,10 @@ func (b *Bridge) sendCloseSessionReport(sessionID datatype.SessionID, sess *chan
 		return
 	}
 	dst := b.resolveSessionPeerAddr(sessionID)
-	if listener == nil && !isConnRoute(dst) {
+	if dst != nil && listener == nil && dst.needsListener() {
 		return
 	}
-	if isNilRoute(dst) {
+	if dst == nil {
 		b.logger.Debug("matter.tx.sc.close_session.no_peer_addr",
 			slog.Int("session_id", int(sessionID)))
 		return

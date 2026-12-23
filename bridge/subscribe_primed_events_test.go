@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // TestEventInThePrimingReportIsNotReportedAgain (review II,
@@ -136,7 +137,7 @@ func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *t
 				}
 				rproto, _, err := message.UnmarshalProtocolHeader(plain)
 				if err == nil && rproto.Opcode == im.OpcodeReportData {
-					b.signalStatusResponseRX(hdr.SessionID, rproto.ExchangeID, rproto.Initiator, contract.StatusSuccess)
+					b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: rproto.ExchangeID, Initiator: rproto.Initiator}, contract.StatusSuccess)
 				}
 			}
 		}()

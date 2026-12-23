@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net"
 	"slices"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -54,7 +53,7 @@ type paseSessionOf struct {
 //
 // A handler that panics ends the pairing as a refused step does, unanswered:
 // the panic goes on to the transport, which contains it.
-func (b *Bridge) inPaseStep(src net.Addr, key HandshakeKey, stage paseStage, h PaseHandler) func(payload []byte) (stepResult, error) {
+func (b *Bridge) inPaseStep(src peerRoute, key HandshakeKey, stage paseStage, h PaseHandler) func(payload []byte) (stepResult, error) {
 	return func(payload []byte) (stepResult, error) {
 		before := b.listPASESessions()
 		running, span, err := b.sc.beginPaseStep(key, stage)
@@ -96,7 +95,7 @@ var errPaseHandlerPanicked = errors.New("bridge: the PASE handler panicked")
 
 // endPanickedStep ends the pairing key, over src, whose handler panicked in
 // step: its slot is free, and it counts as one failed attempt.
-func (b *Bridge) endPanickedStep(src net.Addr, key HandshakeKey, step *paseStep) {
+func (b *Bridge) endPanickedStep(src peerRoute, key HandshakeKey, step *paseStep) {
 	span, over := b.sc.endPaseStep(step, 0, true, b.listPASESessions())
 	if over {
 		return
@@ -108,7 +107,7 @@ func (b *Bridge) endPanickedStep(src net.Addr, key HandshakeKey, step *paseStep)
 
 // pairingAborted ends the handling of a message of the pairing key, over
 // src, whose acceptor went: the message is acknowledged and no more.
-func (b *Bridge) pairingAborted(src net.Addr, key HandshakeKey, stage paseStage) {
+func (b *Bridge) pairingAborted(src peerRoute, key HandshakeKey, stage paseStage) {
 	b.logger.Info("matter.rx.sc.pase_aborted",
 		slog.String("stage", stage.String()),
 		slog.String("src", srcString(src)),

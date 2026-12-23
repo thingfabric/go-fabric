@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
-	"net"
 	"slices"
 	"strconv"
 	"strings"
@@ -86,7 +85,7 @@ func (e *chunkRejectedError) Is(target error) bool { return target == errChunkRe
 // retransmits its previous request indefinitely after pairing,
 // which Apple eventually surfaces as "device added" → immediate
 // disconnect.
-func (b *Bridge) absorbStatusResponse(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte) error {
+func (b *Bridge) absorbStatusResponse(src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte) error {
 	// Decode the carried status: the peer's answer is only a go-ahead
 	// when it is Success. matter.js reads it on every inbound
 	// StatusResponse (InteractionMessenger.ts:273-286 at effbe2151,
@@ -132,9 +131,9 @@ func (b *Bridge) absorbStatusResponse(src net.Addr, requestHdr *message.Header, 
 	// own exchange (owner decision 176; [errChunkAnswerUndecodable]).
 	var waited bool
 	if undecodable {
-		waited = b.signalUndecodableStatusResponseRX(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
+		waited = b.signalUndecodableStatusResponseRX(exchangeOf(requestHdr, proto))
 	} else {
-		waited = b.signalStatusResponseRX(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator, status)
+		waited = b.signalStatusResponseRX(exchangeOf(requestHdr, proto), status)
 	}
 	// A StatusResponse that opens an exchange — the peer speaks as the
 	// initiator and no exchange of ours waits for it — is no answer to
@@ -154,7 +153,7 @@ func (b *Bridge) absorbStatusResponse(src net.Addr, requestHdr *message.Header, 
 	// pump's cadence, the peer's MRP layer holds the exchange open for the
 	// grace window and retransmits past it.
 	if !waited && !proto.Initiator {
-		b.expediteDuplicateAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
+		b.expediteDuplicateAck(exchangeOf(requestHdr, proto))
 		b.runAckPumpOnce(b.clk().Now())
 	}
 	// An error status answering an ongoing subscription report — a
@@ -192,7 +191,7 @@ func (b *Bridge) absorbStatusResponse(src net.Addr, requestHdr *message.Header, 
 // non-group exchange). A responder-role message no exchange waits for,
 // and any such message on a group session, is dropped with
 // ErrUnsupportedOpcode.
-func (b *Bridge) rejectUnsupportedOpcode(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader) error {
+func (b *Bridge) rejectUnsupportedOpcode(src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader) error {
 	err := fmt.Errorf("%w: opcode=0x%02X", ErrUnsupportedOpcode, proto.Opcode)
 	b.logger.Debug("matter.rx.im.unsupported",
 		slog.String("src", srcString(src)),
@@ -210,7 +209,7 @@ func (b *Bridge) rejectUnsupportedOpcode(src net.Addr, requestHdr *message.Heade
 		debugReplyError(b.logger, "send_unsupported_reject", src, sendErr)
 		return sendErr
 	}
-	b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
+	b.dischargeOwedAck(exchangeOf(requestHdr, proto))
 	return nil
 }
 
@@ -218,7 +217,7 @@ func (b *Bridge) rejectUnsupportedOpcode(src net.Addr, requestHdr *message.Heade
 // dispatcher nil-check are done by the caller (handleIMOpcode); this method
 // receives the already-decoded req and runs fabric-context stamping, event
 // merging, chunked report encoding, and the per-chunk IM:StatusResponse wait.
-func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, dispatcher im.Dispatcher, req im.ReadRequest) error {
+func (b *Bridge) dispatchReadRequest(ctx context.Context, src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader, dispatcher im.Dispatcher, req im.ReadRequest) error {
 	// Diagnostic: dump every requested attribute path so we can
 	// identify which spec-conformance probe Apple Home runs
 	// post-CommissioningComplete. The 27/28-byte read requests
@@ -253,7 +252,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 			debugReplyError(b.logger, "send_read_path_reject", src, err)
 			return err
 		}
-		b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
+		b.dischargeOwedAck(exchangeOf(requestHdr, proto))
 		return nil
 	}
 	// Stamp the FabricFiltered flag + the requesting FabricIndex
@@ -361,7 +360,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 			return err
 		}
 	}
-	b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
+	b.dischargeOwedAck(exchangeOf(requestHdr, proto))
 	b.logger.DebugContext(ctx, "matter.rx.im.read",
 		slog.String("src", srcString(src)),
 		slog.Int("attribute_reports", attributeReports),
@@ -371,7 +370,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 
 // sendReadChunk sends chunk i of a read's response and, unless the chunk
 // suppresses the answer, waits for the peer's StatusResponse to it.
-func (b *Bridge) sendReadChunk(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, i int, chunk im.ReportData) error {
+func (b *Bridge) sendReadChunk(ctx context.Context, src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader, i int, chunk im.ReportData) error {
 	body, err := EncodeReportData(chunk)
 	if err != nil {
 		debugReplyError(b.logger, "encode_report", src, err)
@@ -449,13 +448,13 @@ func readWaitsForChunks(chunks []im.ReportData) bool {
 // ("Dropping message without piggyback ack when we are waiting for an
 // ack", python-matter-server's ReliableMessaging) — and the wait for its
 // answer ends with ctx, after the handler handed its session's turn on.
-func (b *Bridge) replyChunkLeg(ctx context.Context, op string, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, opcode uint8) chunkLeg {
+func (b *Bridge) replyChunkLeg(ctx context.Context, op string, src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader, opcode uint8) chunkLeg {
 	return chunkLeg{
 		op: op, src: src,
 		sessionID: requestHdr.SessionID, exchangeID: proto.ExchangeID, role: !proto.Initiator, opcode: opcode,
 		send: func(_ int, body []byte) (datatype.MessageCounter, error) {
 			chunkHdr := *requestHdr
-			b.refreshAckCounter(&chunkHdr, proto.ExchangeID, !proto.Initiator)
+			b.refreshAckCounter(&chunkHdr, exchangeOf(requestHdr, proto))
 			if err := b.sendReplyReliable(src, &chunkHdr, proto, opcode, body); err != nil {
 				debugReplyError(b.logger, "send_"+op+"_chunk", src, err)
 				return 0, err
@@ -486,18 +485,18 @@ var errChunkWaitAborted = errors.New("bridge: chunk wait aborted")
 // and when the wait is disarmed by another hand: the close of its session
 // ([Bridge.SessionClosed]; [errChunkWaitDisarmed] too). Review II,
 // R2-P1-req2-01.
-func (b *Bridge) awaitChunkStatusResponseWithin(timeout time.Duration, done, abort <-chan struct{}, waitCh <-chan statusAnswer, op string, src net.Addr, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, chunkIdx int, chunk im.ReportData) error {
+func (b *Bridge) awaitChunkStatusResponseWithin(timeout time.Duration, done, abort <-chan struct{}, waitCh <-chan statusAnswer, op string, src peerRoute, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, chunkIdx int, chunk im.ReportData) error {
 	timer := b.clk().NewTimer(timeout)
 	defer timer.Stop()
 	select {
 	case <-done:
-		b.disarmStatusResponseWait(sessionID, exchangeID, initiator)
+		b.disarmStatusResponseWait(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator})
 		return fmt.Errorf("%w: exchange %d chunk %d", errChunkWaitAborted, exchangeID, chunkIdx)
 	case <-abort:
-		b.disarmStatusResponseWait(sessionID, exchangeID, initiator)
+		b.disarmStatusResponseWait(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator})
 		return fmt.Errorf("%w: exchange %d chunk %d", errChunkWaitAborted, exchangeID, chunkIdx)
 	case answer, ok := <-waitCh:
-		b.disarmStatusResponseWait(sessionID, exchangeID, initiator)
+		b.disarmStatusResponseWait(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator})
 		if !ok {
 			// Disarmed without an answer: the zero status would read
 			// as Success and release the next chunk to a session that
@@ -522,7 +521,7 @@ func (b *Bridge) awaitChunkStatusResponseWithin(timeout time.Duration, done, abo
 			slog.String("status", status.String()))
 		return &chunkRejectedError{status: status}
 	case <-timer.C():
-		b.disarmStatusResponseWait(sessionID, exchangeID, initiator)
+		b.disarmStatusResponseWait(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator})
 		b.logger.Debug("matter.tx."+op+".chunk_ack_timeout",
 			slog.String("src", srcString(src)),
 			slog.Int("chunk", chunkIdx),
@@ -535,7 +534,7 @@ func (b *Bridge) awaitChunkStatusResponseWithin(timeout time.Duration, done, abo
 
 // dispatchWriteRequest handles a decoded WriteRequest. The TLV decode and
 // dispatcher nil-check are done by the caller (handleIMOpcode).
-func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, dispatcher im.Dispatcher, req im.WriteRequest) error {
+func (b *Bridge) dispatchWriteRequest(ctx context.Context, src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader, dispatcher im.Dispatcher, req im.WriteRequest) error {
 	for _, w := range req.Writes {
 		b.logger.DebugContext(ctx, "matter.rx.im.write_path",
 			slog.String("src", srcString(src)),
@@ -544,7 +543,7 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, request
 			slog.Any("attribute", w.Path.Attribute),
 			slog.String("value_type", fmt.Sprintf("%T", w.Value.Value)))
 	}
-	txKey := mrp.ExchangeKey{SessionID: requestHdr.SessionID, ExchangeID: proto.ExchangeID, Initiator: !proto.Initiator}
+	txKey := exchangeOf(requestHdr, proto)
 	// A chunk that continues a chunked write is not judged as a new
 	// request: of it matter.js reads only its writes, MoreChunkedMessages
 	// and SuppressResponse (packages/node/src/node/server/InteractionServer.ts:592-594
@@ -606,7 +605,7 @@ func (b *Bridge) chunkWriteTransaction(key mrp.ExchangeKey, more bool) *im.Write
 
 // applyWrite runs a WriteRequest that passed the interaction's checks —
 // a first message, or a chunk that continues one — and answers it.
-func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, dispatcher im.Dispatcher, req im.WriteRequest, txKey mrp.ExchangeKey) error {
+func (b *Bridge) applyWrite(ctx context.Context, src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader, dispatcher im.Dispatcher, req im.WriteRequest, txKey mrp.ExchangeKey) error {
 	// The session's subject — its fabric above all — goes with the write
 	// so fabric-scoped writes (AccessControl.ACL above all) resolve the
 	// caller's fabric the same way reads do. Without it the write has no
@@ -706,7 +705,7 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 		debugReplyError(b.logger, "send_write", src, err)
 		return err
 	}
-	b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
+	b.dischargeOwedAck(exchangeOf(requestHdr, proto))
 	b.logger.DebugContext(ctx, "matter.rx.im.write",
 		slog.String("src", srcString(src)),
 		slog.Int("attribute_statuses", len(resp.Responses)))
@@ -752,7 +751,7 @@ func allConcreteInvokes(invokes []im.CommandInvocation) bool {
 // timed interaction answers NEEDS_TIMED_INTERACTION for its own path in the
 // InvokeResponse (CommandInvokeResponse.ts:292-295), via
 // [contract.Subject.Timed].
-func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, dispatcher im.Dispatcher, req im.InvokeRequest) error { //nolint:funlen // the invoke path's gates in their wire order, read top to bottom
+func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader, dispatcher im.Dispatcher, req im.InvokeRequest) error { //nolint:funlen // the invoke path's gates in their wire order, read top to bottom
 	if status, gated, lateBy := b.checkTimedGateLate(req.TimedRequest, requestHdr.SessionID, proto.ExchangeID); gated {
 		b.signalRefused(pairsignal.OpInvoke, requestHdr.SessionID, status, pairsignal.OriginTimed, func() []uint16 { return invokeEndpoints(req) }, lateBy)
 		return b.replyStatusUnlessSuppressed(ctx, req.SuppressResponse, src, requestHdr, proto, "invoke", status)
@@ -782,7 +781,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 			debugReplyError(b.logger, "send_invoke_batch_reject", src, err)
 			return err
 		}
-		b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
+		b.dischargeOwedAck(exchangeOf(requestHdr, proto))
 		b.logger.DebugContext(ctx, "matter.rx.im.invoke.batch_reject",
 			slog.String("src", srcString(src)),
 			slog.Int("invokes", len(req.Invokes)),
@@ -815,16 +814,16 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// Only a PASE session moves, and one another stack keeps is none: its
 	// command gets id 0, not an id the bridge would look up as its own.
 	commissioning := requestHdr.SessionID
-	if _, foreign := src.(*foreignRoute); foreign {
+	if foreignOf(src) != nil {
 		commissioning = 0
 	}
 	invokeDispatcher := b.withCommissioningSession(dispatcher, commissioning)
 	// The gate above passed, so a set Timed flag means a valid window.
 	invokeSubject.Timed = req.TimedRequest
 	// Whether the session carries Large Messages: it does exactly over a
-	// TCP connection ([routeCarriesLargeMessages]); the invoke path refuses
+	// TCP connection ([carriesLargeMessages]); the invoke path refuses
 	// a Large Message command otherwise ([contract.Subject.LargeMessage]).
-	invokeSubject.LargeMessage = routeCarriesLargeMessages(src)
+	invokeSubject.LargeMessage = carriesLargeMessages(src)
 	// A server that sizes its response by the exchange (GeneralDiagnostics
 	// PayloadTestRequest) reads the largest payload one message of it
 	// carries ([Bridge.invokeMaxPayloadSize]).
@@ -919,7 +918,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	body := chunks[len(chunks)-1]
 	if len(chunks) > 1 {
 		lastHdr := *requestHdr
-		b.refreshAckCounter(&lastHdr, proto.ExchangeID, !proto.Initiator)
+		b.refreshAckCounter(&lastHdr, exchangeOf(requestHdr, proto))
 		requestHdr = &lastHdr
 	}
 	// Reliable: a lost InvokeResponse surfaces to the controller as
@@ -933,7 +932,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 		debugReplyError(b.logger, "send_invoke", src, err)
 		return err
 	}
-	b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
+	b.dischargeOwedAck(exchangeOf(requestHdr, proto))
 	// Diagnose: capture Endpoint/Cluster/Command per InvokeRequest +
 	// Status per InvokeResponse. Apple retransmit-loops on Invokes
 	// whose response is malformed or contains an unexpected status,
@@ -983,7 +982,7 @@ func (b *Bridge) endWriteInteraction(key mrp.ExchangeKey) {
 // on the same exchange can be checked against it; expired
 // or missing-prior-TimedRequest cases are rejected via
 // StatusResponse with the spec-mandated codes.
-func (b *Bridge) dispatchTimedRequest(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, req im.TimedRequest) error {
+func (b *Bridge) dispatchTimedRequest(src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader, req im.TimedRequest) error {
 	now := b.clk().Now()
 	// A session that already has [maxPendingTimedRequests] timed
 	// interactions waiting gets Busy and no deadline: without the bound
@@ -1029,7 +1028,7 @@ func (b *Bridge) dispatchTimedRequest(src net.Addr, requestHdr *message.Header, 
 		debugReplyError(b.logger, "send_status", src, err)
 		return err
 	}
-	b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
+	b.dischargeOwedAck(exchangeOf(requestHdr, proto))
 	b.logger.Debug("matter.rx.im.timed",
 		slog.String("src", srcString(src)),
 		slog.Int("timeout_ms", int(req.TimeoutMs)))
@@ -1610,10 +1609,10 @@ func (b *Bridge) sessionAttestationChallenge(sessionID datatype.SessionID) ([]by
 	return reg.AttestationChallengeFor(sessionID)
 }
 
-// deferReportsFor holds off the next report of every subscription that
-// selects an endpoint the invoke dispatches to, by DelayMinMs plus a
-// random jitter below DelayJitterWindowMs: matter.js InteractionServer
-// #deferReports, run before dispatch whether or not the commands succeed.
+// deferReportsFor delays, before the dispatch, the subscriptions that could
+// report on what the invoke touches ([subscription.Manager.DeferReports]), by
+// DelayMinMs and a random part below DelayJitterWindowMs, as matter.js
+// packages/node/src/node/server/InteractionServer.ts:953-975 at effbe2151.
 // The endpoints are those a command passes its checks on — access, fabric
 // scope, timed quality, existence — and those a wildcard-endpoint command
 // expands to ([im.DispatchEndpoints]); a command that fails its checks

@@ -148,13 +148,13 @@ func TestResumeAwaitsItsOwnInstalledSession(t *testing.T) {
 			var err1 error
 			step1, err1 = a.step(caseAwaitSigma1, p)
 			// The second resume's goroutine settles before this one does.
-			if err := r.b.handleCase(r.peer.LocalAddr(), hdr2, proto2, nil, caseAwaitSigma1,
+			if err := r.b.handleCase(routeOf(r.peer.LocalAddr()), hdr2, proto2, nil, caseAwaitSigma1,
 				func([]byte) (stepResult, error) { return step2, err2 }); err != nil {
 				t.Errorf("handleCase (second): %v", err)
 			}
 			return step1, err1
 		}
-		if err := r.b.handleCase(r.peer.LocalAddr(), hdr1, proto1, first, caseAwaitSigma1, process1); err != nil {
+		if err := r.b.handleCase(routeOf(r.peer.LocalAddr()), hdr1, proto1, first, caseAwaitSigma1, process1); err != nil {
 			t.Fatalf("handleCase (first): %v", err)
 		}
 		if step2.reply.Opcode != mrp.SCOpcodeSigma2Resume || err2 != nil {

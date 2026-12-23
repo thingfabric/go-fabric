@@ -71,7 +71,7 @@ func encodeWriteChunkedTestRequest(t *testing.T, suppressResponse, timedRequest,
 func dispatchWriteChunkedTestRequest(t *testing.T, b *Bridge, nw *memnet.Network, buf []byte) []byte {
 	t.Helper()
 	peerConn := memPeer(t, nw)
-	peerAddr := peerConn.UDPAddr()
+	peerAddr := udpRoute{peerConn.UDPAddr()}
 
 	if err := b.dispatch(context.Background(), buf, peerAddr); err != nil {
 		t.Fatalf("dispatch: %v", err)
@@ -132,7 +132,7 @@ func TestDispatchWriteRequest_ChunkedSuppressResponse_RejectsSilently(t *testing
 		buf := secureTestDatagram(t, b, proto, payload)
 
 		peerConn := memPeer(t, nw)
-		if err := b.dispatch(context.Background(), buf, peerConn.UDPAddr()); err != nil {
+		if err := b.dispatch(context.Background(), buf, routeOf(peerConn.UDPAddr())); err != nil {
 			t.Fatalf("dispatch: %v", err)
 		}
 		_ = peerConn.SetReadDeadline(time.Now().Add(500 * time.Millisecond))

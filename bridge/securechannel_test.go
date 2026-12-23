@@ -1031,7 +1031,7 @@ func TestSigma3EstablisherNamesTheStepsSession(t *testing.T) {
 		var completed []datatype.SessionID
 		a.setOnCompletion(func(id datatype.SessionID, ok bool) bool { completed = append(completed, id); return ok })
 		hdr, proto := r.request(mrp.SCOpcodeSigma3, 0x3303)
-		if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, caseAwaitSigma3, func([]byte) (stepResult, error) {
+		if err := r.b.handleCase(routeOf(r.peer.LocalAddr()), hdr, proto, nil, caseAwaitSigma3, func([]byte) (stepResult, error) {
 			return stepResult{
 				reply:   mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: caseEstablishedReport()},
 				outcome: stepEstablished, session: sid, adapter: a,

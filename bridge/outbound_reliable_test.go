@@ -23,7 +23,7 @@ import (
 func TestOutboundReliable_TrackAck(t *testing.T) {
 	t.Parallel()
 	tr := newOutboundReliableTracker(nil, nil)
-	dest := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 4242}
+	dest := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 4242}}
 	tr.Track(101, 0, 0, []byte{0xDE, 0xAD}, dest, time.Now())
 	if tr.Pending() != 1 {
 		t.Errorf("Pending after Track: got %d, want 1", tr.Pending())
@@ -53,12 +53,12 @@ func TestOutboundReliable_TrackAck(t *testing.T) {
 func TestOutboundReliable_TickRetransmits(t *testing.T) {
 	t.Parallel()
 	tr := newOutboundReliableTracker(nil, nil)
-	dest := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 2), Port: 5151}
+	dest := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 2), Port: 5151}}
 	now := time.Unix(0, 0)
 	tr.Track(7, 0, 0, []byte{0xAA}, dest, now)
 
 	calls := 0
-	send := func(addr net.Addr, payload []byte) error {
+	send := func(addr peerRoute, payload []byte) error {
 		calls++
 		if addr != dest {
 			t.Errorf("send: dest = %v, want %v", addr, dest)
@@ -98,11 +98,11 @@ func TestOutboundReliable_TickRetransmits(t *testing.T) {
 func TestOutboundReliable_TickGivesUp(t *testing.T) {
 	t.Parallel()
 	tr := newOutboundReliableTracker(nil, nil)
-	tr.Track(3, 0, 0, []byte{0x01}, &net.UDPAddr{}, time.Unix(0, 0))
+	tr.Track(3, 0, 0, []byte{0x01}, routeOf(&net.UDPAddr{}), time.Unix(0, 0))
 
 	// Drive past every retry: keep advancing time and ticking.
 	now := time.Unix(0, 0)
-	send := func(net.Addr, []byte) error { return nil }
+	send := func(peerRoute, []byte) error { return nil }
 	for i := range mrp.MaxRetransmissions {
 		now = now.Add(10 * time.Second) // way past any backoff window
 		results := tr.Tick(now, send)
@@ -134,7 +134,7 @@ func TestOutboundReliable_AbandonExchange(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		tr := newOutboundReliableTracker(nil, nil)
-		dest := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 3), Port: 5353}
+		dest := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 3), Port: 5353}}
 		const targetExchange = uint16(0xABCD)
 		const otherExchange = uint16(0x1234)
 
@@ -194,14 +194,14 @@ func TestOutboundReliable_PerSessionBaseInterval(t *testing.T) {
 		return 0 // unresolved → tracker falls back to the spec idle default (500ms)
 	}
 	tr := newOutboundReliableTracker(baseFor, nil)
-	dest := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 4040}
+	dest := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 4040}}
 	t0 := time.Unix(0, 0)
 
 	tr.Track(701, datatype.SessionID(sessionFast), 0, []byte{0x01}, dest, t0)
 	tr.Track(702, datatype.SessionID(sessionSlow), 0, []byte{0x02}, dest, t0)
 
 	var fired []uint32
-	send := func(_ net.Addr, payload []byte) error {
+	send := func(_ peerRoute, payload []byte) error {
 		fired = append(fired, uint32(payload[0]))
 		return nil
 	}
@@ -255,7 +255,7 @@ func TestOutboundReliable_PerSessionBaseInterval(t *testing.T) {
 func TestOutboundReliable_AckIsSessionScoped(t *testing.T) {
 	t.Parallel()
 	tr := newOutboundReliableTracker(nil, nil)
-	dest := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 4141}
+	dest := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 4141}}
 	const sessionA = uint16(11)
 	const sessionB = uint16(22)
 	const sharedCounter = uint32(555)
@@ -391,12 +391,12 @@ func TestSubscription_ReleaseCounterOnPeerAck(t *testing.T) {
 func TestOutboundReliable_TickSendError(t *testing.T) {
 	t.Parallel()
 	tr := newOutboundReliableTracker(nil, nil)
-	dest := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5353}
+	dest := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5353}}
 	now := time.Unix(0, 0)
 	tr.Track(42, 0, 0, []byte{0xAA}, dest, now)
 
 	sendErr := errors.New("simulated send failure")
-	failSend := func(net.Addr, []byte) error { return sendErr }
+	failSend := func(peerRoute, []byte) error { return sendErr }
 
 	// 700ms clears the 687.5ms jitter ceiling of the 500ms idle-default
 	// base a session-0 (unknown) entry falls back to.
@@ -422,8 +422,8 @@ func TestArmStatusResponseWait_OrphanPreviousWaiter(t *testing.T) {
 		b := newStartedBridge(t)
 		const exch = uint16(13)
 
-		ch1 := b.armStatusResponseWait(0, datatype.ExchangeID(exch), true)
-		ch2 := b.armStatusResponseWait(0, datatype.ExchangeID(exch), true) // second arm → ch1 is orphaned
+		ch1 := b.armStatusResponseWait(mrp.ExchangeKey{SessionID: 0, ExchangeID: datatype.ExchangeID(exch), Initiator: true})
+		ch2 := b.armStatusResponseWait(mrp.ExchangeKey{SessionID: 0, ExchangeID: datatype.ExchangeID(exch), Initiator: true}) // second arm → ch1 is orphaned
 
 		// ch1 must be closed by the second arm (orphan path).
 		select {
@@ -442,7 +442,7 @@ func TestArmStatusResponseWait_OrphanPreviousWaiter(t *testing.T) {
 		}
 
 		// Clean up.
-		b.disarmStatusResponseWait(0, datatype.ExchangeID(exch), true)
+		b.disarmStatusResponseWait(mrp.ExchangeKey{SessionID: 0, ExchangeID: datatype.ExchangeID(exch), Initiator: true})
 	})
 }
 
@@ -499,7 +499,7 @@ func TestReport_PeerUnreachable_ClosesSubscriptionWithoutMRP(t *testing.T) {
 		// Plant a subTarget whose SessionID (55) is not in the session manager —
 		// sendUnsolicitedIM will return ErrUnsolicitedSessionMissing.
 		b.plantTarget(sub.ID, subTarget{
-			src:       &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540},
+			src:       routeOf(&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}),
 			sessionID: 55,
 		})
 
@@ -558,7 +558,7 @@ func TestReport_PeerUnreachable_RetriesBeforeEviction(t *testing.T) {
 			t.Fatalf("Subscribe: %v", err)
 		}
 		b.plantTarget(sub.ID, subTarget{
-			src:       &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540},
+			src:       routeOf(&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}),
 			sessionID: 55,
 		})
 		paths := []im.ConcreteAttributePath{

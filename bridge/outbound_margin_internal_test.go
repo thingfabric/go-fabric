@@ -21,7 +21,7 @@ import (
 func TestOutboundTrackerMarginJoinsTheBaseInterval(t *testing.T) {
 	t.Parallel()
 	const base = 300 * time.Millisecond
-	dest := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
+	dest := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 	now := time.Unix(1_000_000, 0)
 	for name, margin := range map[string]time.Duration{"without": 0, "with": 2 * time.Second} {
 		t.Run(name, func(t *testing.T) {
@@ -38,7 +38,7 @@ func TestOutboundTrackerMarginJoinsTheBaseInterval(t *testing.T) {
 			// from the same sum.
 			due := p.nextSendAt
 			sent := 0
-			tr.Tick(due, func(net.Addr, []byte) error { sent++; return nil })
+			tr.Tick(due, func(peerRoute, []byte) error { sent++; return nil })
 			if sent != 1 {
 				t.Fatalf("sent %d, want 1", sent)
 			}
@@ -58,12 +58,12 @@ func TestOutboundTrackerMarginJoinsTheBaseInterval(t *testing.T) {
 func TestOutboundTrackerFailedSendFollowsTheBackoffSchedule(t *testing.T) {
 	t.Parallel()
 	const base = 300 * time.Millisecond
-	dest := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
+	dest := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 	now := time.Unix(1_000_000, 0)
 	tr := newOutboundReliableTracker(func(datatype.SessionID, time.Time) time.Duration { return base }, nil)
 	tr.Track(7, 1, 9, []byte{1}, dest, now)
 	p := tr.pending[outboundKey{1, 7}]
-	fail := func(net.Addr, []byte) error { return errors.New("network is unreachable") }
+	fail := func(peerRoute, []byte) error { return errors.New("network is unreachable") }
 
 	tick := 50 * time.Millisecond // the pump's cadence
 	first := p.nextSendAt

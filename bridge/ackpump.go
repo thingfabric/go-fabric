@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net"
 	"slices"
 	"time"
 
@@ -140,7 +139,7 @@ func (b *Bridge) outboundBaseInterval(sessionID datatype.SessionID, now time.Tim
 // replies that don't echo the value (Matter §4.13.2.1). Same constraint
 // as [Bridge.sendReply].
 type exchangeReplyTarget struct {
-	src                 net.Addr
+	src                 peerRoute
 	hasPeerSourceNodeID bool
 	peerSourceNodeID    datatype.NodeID
 	// hasPeerDestNodeID / peerDestNodeID is the node id the peer
@@ -180,6 +179,20 @@ func (t exchangeReplyTarget) initiator() datatype.NodeID {
 	return 0
 }
 
+// acknowledgements is the attached tracker of the acknowledgements owed, nil
+// for a bridge without one.
+func (b *Bridge) acknowledgements() *mrp.AckTracker {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	return b.ackTracker
+}
+
+// exchangeOf names the exchange of a peer's message as this node keys it: the
+// role is the inverse of the message's own.
+func exchangeOf(hdr *message.Header, proto message.ProtocolHeader) mrp.ExchangeKey {
+	return mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: proto.ExchangeID, Initiator: !proto.Initiator}
+}
+
 // owedInboundAck registers an obligation for an inbound Reliable
 // message. Caller is the receive pipeline; src plus the peer's
 // SourceNodeID (when set) are captured per exchange-id so the pump
@@ -190,16 +203,14 @@ func (t exchangeReplyTarget) initiator() datatype.NodeID {
 // then degrades to "no MRP". Peers retransmit until their max-retry
 // cap, which is fine for unit tests but burns bandwidth in
 // production; daemons should always wire a tracker.
-func (b *Bridge) owedInboundAck(src net.Addr, hdr *message.Header, proto message.ProtocolHeader) {
+func (b *Bridge) owedInboundAck(src peerRoute, hdr *message.Header, proto message.ProtocolHeader) {
 	// Over a reliable connection the R flag is ignored and no
 	// acknowledgement is owed (matter.js MessageExchange.ts:492-496 at
 	// effbe2151; transport/mrp UsesMRP).
-	if !routeUsesMRP(src) {
+	if !usesMRP(src) {
 		return
 	}
-	b.mu.RLock()
-	tracker := b.ackTracker
-	b.mu.RUnlock()
+	tracker := b.acknowledgements()
 	if tracker == nil {
 		return
 	}
@@ -213,9 +224,9 @@ func (b *Bridge) owedInboundAck(src net.Addr, hdr *message.Header, proto message
 	// route. Mirrors matter.js ExchangeManager.ts:400 at effbe2151
 	// (session-scoped resolution, `this.#exchanges.get(session)?.get(exchangeIndex)`)
 	// and :397-399, :171 (role folded into the exchange key, `exchangeId | 0x10000`).
-	key := mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: proto.ExchangeID, Initiator: !proto.Initiator}
+	key := exchangeOf(hdr, proto)
 	b.routing.ackRouteMu.Lock()
-	if !isNilRoute(src) {
+	if src != nil {
 		target := exchangeReplyTarget{
 			src:                 src,
 			hasPeerSourceNodeID: hdr.HasSourceNodeID,
@@ -289,7 +300,7 @@ func (b *Bridge) releaseReplyRouteLocked(tracker *mrp.AckTracker, key mrp.Exchan
 }
 
 // refreshAckCounter rewrites requestHdr.MessageCounter to the latest
-// pending inbound ack-counter for exchangeID, so a subsequent
+// pending inbound ack-counter for key, so a subsequent
 // sendReplyReliable's `AckCounter: requestHdr.MessageCounter`
 // piggybacks the most-recent peer-sent counter rather than the
 // stale original-request counter. Atomically discharges the
@@ -309,14 +320,14 @@ func (b *Bridge) releaseReplyRouteLocked(tracker *mrp.AckTracker, key mrp.Exchan
 // branch but generalises it for every chunk in the burst. No-op when
 // the tracker is not wired (test paths) or when no obligation exists
 // (e.g. before the peer has acked any chunk yet).
-func (b *Bridge) refreshAckCounter(requestHdr *message.Header, exchangeID datatype.ExchangeID, initiator bool) {
-	if counter, ok := b.takeOwedAck(requestHdr.SessionID, exchangeID, initiator); ok {
+func (b *Bridge) refreshAckCounter(requestHdr *message.Header, key mrp.ExchangeKey) {
+	if counter, ok := b.takeOwedAck(key); ok {
 		requestHdr.MessageCounter = counter
 	}
 }
 
-// takeOwedAck returns the ack counter the bridge owes on the (session,
-// exchange, role) triple and discharges the obligation, for a message
+// takeOwedAck returns the ack counter the bridge owes on the exchange
+// key and discharges the obligation, for a message
 // that is about to piggyback it ([mrp.AckTracker.Discharge]).
 // The exchange's reply route goes with the obligation — it exists for
 // the pump's standalone ack and nothing is owed any more — unless a
@@ -329,16 +340,13 @@ func (b *Bridge) refreshAckCounter(requestHdr *message.Header, exchangeID dataty
 // Before, only [Bridge.dischargeOwedAck] and the pump released the
 // route: every path that took the ack here left it behind until its
 // session was evicted (review II, W1-conc-08).
-func (b *Bridge) takeOwedAck(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) (datatype.MessageCounter, bool) {
-	b.mu.RLock()
-	tracker := b.ackTracker
-	b.mu.RUnlock()
+func (b *Bridge) takeOwedAck(key mrp.ExchangeKey) (datatype.MessageCounter, bool) {
+	tracker := b.acknowledgements()
 	if tracker == nil {
 		return 0, false
 	}
 	b.routing.ackRouteMu.Lock()
 	defer b.routing.ackRouteMu.Unlock()
-	key := mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
 	counter, ok := tracker.Discharge(key)
 	b.releaseReplyRouteLocked(tracker, key)
 	return counter, ok
@@ -351,16 +359,13 @@ func (b *Bridge) takeOwedAck(sessionID datatype.SessionID, exchangeID datatype.E
 //
 // Safe to call when no obligation exists for the pair — the tracker
 // silently no-ops.
-func (b *Bridge) dischargeOwedAck(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) {
-	b.mu.RLock()
-	tracker := b.ackTracker
-	b.mu.RUnlock()
+func (b *Bridge) dischargeOwedAck(key mrp.ExchangeKey) {
+	tracker := b.acknowledgements()
 	if tracker == nil {
 		return
 	}
 	b.routing.ackRouteMu.Lock()
 	defer b.routing.ackRouteMu.Unlock()
-	key := mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
 	tracker.Discharge(key)
 	b.releaseReplyRouteLocked(tracker, key)
 }
@@ -371,9 +376,7 @@ func (b *Bridge) dischargeOwedAck(sessionID datatype.SessionID, exchangeID datat
 // a reply to one initiator does not take the acknowledgement another
 // initiator is owed on the same exchange id ([Bridge.owedInboundAck]).
 func (b *Bridge) dischargeOwedHandshakeAck(key HandshakeKey, initiator bool) {
-	b.mu.RLock()
-	tracker := b.ackTracker
-	b.mu.RUnlock()
+	tracker := b.acknowledgements()
 	if tracker == nil {
 		return
 	}
@@ -395,21 +398,19 @@ func (b *Bridge) dischargeOwedReplyAck(requestHdr *message.Header, proto message
 		b.dischargeOwedHandshakeAck(handshakeKeyOf(requestHdr, proto.ExchangeID), !proto.Initiator)
 		return
 	}
-	b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
+	b.dischargeOwedAck(exchangeOf(requestHdr, proto))
 }
 
 // expediteDuplicateAck rewrites the just-registered obligation for a
 // duplicate to due-now so the caller's immediate pump pass emits the
 // StandaloneAck without waiting out the piggyback grace window. No-op
 // when no tracker is wired or no obligation exists.
-func (b *Bridge) expediteDuplicateAck(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) {
-	b.mu.RLock()
-	tracker := b.ackTracker
-	b.mu.RUnlock()
+func (b *Bridge) expediteDuplicateAck(key mrp.ExchangeKey) {
+	tracker := b.acknowledgements()
 	if tracker == nil {
 		return
 	}
-	tracker.ExpediteDue(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator})
+	tracker.ExpediteDue(key)
 	b.wakeAckPump()
 }
 
@@ -441,7 +442,7 @@ func (b *Bridge) kickForLiveness(hdr *message.Header, proto message.ProtocolHead
 		threshold = mrp.SessionActiveThresholdDefault
 	}
 	kicked := tracker.kickForLiveness(hdr.SessionID, proto.ExchangeID, !proto.Initiator, hdr.MessageCounter, b.clk().Now(), active, threshold,
-		func(dest net.Addr, datagram []byte) error { return sendVia(listener, dest, datagram) })
+		func(dest peerRoute, datagram []byte) error { return sendVia(listener, dest, datagram) })
 	if kicked {
 		// The message has a new schedule, which may be the earlier one.
 		b.wakeAckPump()
@@ -468,9 +469,8 @@ func (b *Bridge) kickForLiveness(hdr *message.Header, proto message.ProtocolHead
 // the wait was disarmed without an answer. Keyed on (session, exchange) so
 // a StatusResponse from another controller sharing the exchange ID
 // cannot release this waiter.
-func (b *Bridge) armStatusResponseWait(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) <-chan statusAnswer {
+func (b *Bridge) armStatusResponseWait(key mrp.ExchangeKey) <-chan statusAnswer {
 	ch := make(chan statusAnswer, 1)
-	key := mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
 	if prev, loaded := b.routing.statusResponseWaits.Swap(key, ch); loaded {
 		// Pathological: caller armed a second waiter on the same
 		// exchange without disarming the first. Close the orphan
@@ -487,8 +487,7 @@ func (b *Bridge) armStatusResponseWait(sessionID datatype.SessionID, exchangeID 
 // [Bridge.armStatusResponseWait] on the caller's exit path (success
 // or timeout) so a late StatusResponse arrival cannot panic on a
 // closed channel that a goroutine has already abandoned.
-func (b *Bridge) disarmStatusResponseWait(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) {
-	key := mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
+func (b *Bridge) disarmStatusResponseWait(key mrp.ExchangeKey) {
 	if ch, armed := b.routing.statusResponseWaits.LoadAndDelete(key); armed {
 		close(ch)
 	}
@@ -501,22 +500,21 @@ func (b *Bridge) disarmStatusResponseWait(sessionID datatype.SessionID, exchange
 // peer answered with. Safe to call when no wait is registered — no-op.
 // waited reports whether a waiter took the status: a chunk loop that
 // sends the exchange's next message, which piggybacks the ack.
-func (b *Bridge) signalStatusResponseRX(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, status contract.Status) (waited bool) {
-	return b.signalStatusAnswer(sessionID, exchangeID, initiator, statusAnswer{status: status})
+func (b *Bridge) signalStatusResponseRX(key mrp.ExchangeKey, status contract.Status) (waited bool) {
+	return b.signalStatusAnswer(key, statusAnswer{status: status})
 }
 
 // signalUndecodableStatusResponseRX is [Bridge.signalStatusResponseRX] for
 // a StatusResponse whose Status could not be decoded: the waiter learns
 // that the peer answered, but not with a status it can act on (review
 // II, R2-P6-wire-0503, owner decision 176; [errChunkAnswerUndecodable]).
-func (b *Bridge) signalUndecodableStatusResponseRX(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) (waited bool) {
-	return b.signalStatusAnswer(sessionID, exchangeID, initiator, statusAnswer{status: contract.StatusFailure, undecodable: true})
+func (b *Bridge) signalUndecodableStatusResponseRX(key mrp.ExchangeKey) (waited bool) {
+	return b.signalStatusAnswer(key, statusAnswer{status: contract.StatusFailure, undecodable: true})
 }
 
 // signalStatusAnswer hands answer to the wait armed on the exchange, if
 // any, and reports whether one took it.
-func (b *Bridge) signalStatusAnswer(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, answer statusAnswer) (waited bool) {
-	key := mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
+func (b *Bridge) signalStatusAnswer(key mrp.ExchangeKey, answer statusAnswer) (waited bool) {
 	ch, armed := b.routing.statusResponseWaits.LoadAndDelete(key)
 	if armed {
 		ch <- answer // the one answer it has room for
@@ -656,7 +654,7 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 	b.dropExpiredPaseReplies(outbound, now)
 	// A retransmission repeats a message its first send let through, and
 	// MRP does not run over a connection (routeUsesMRP).
-	results := outbound.Tick(now, func(dest net.Addr, datagram []byte) error {
+	results := outbound.Tick(now, func(dest peerRoute, datagram []byte) error {
 		return sendVia(listener, dest, datagram)
 	})
 	var retransmitted []datatype.FabricIndex // the distinct fabrics of the re-sent sessions
@@ -751,9 +749,7 @@ func (b *Bridge) retransmissionBroadcast(fabrics []datatype.FabricIndex) {
 // bridgetest.AckPumpTick is the tests' entry to the whole tick
 // (review #57).
 func (b *Bridge) runAckPumpOnce(now time.Time) int {
-	b.mu.RLock()
-	tracker := b.ackTracker
-	b.mu.RUnlock()
+	tracker := b.acknowledgements()
 	if tracker == nil {
 		return 0
 	}
@@ -768,50 +764,63 @@ func (b *Bridge) runAckPumpOnce(now time.Time) int {
 // it later — and the displaced mark goes with the obligations it stood
 // for. Two displaced obligations of one exchange in the same pass are
 // both routed; before, the first took the route with it.
+//
+// It returns how many acknowledgements went out: an obligation without a route,
+// or one whose send failed, is drained and not counted.
 func (b *Bridge) emitDueAcks(tracker *mrp.AckTracker, now time.Time) int {
-	b.routing.ackRouteMu.Lock()
-	due := tracker.Due(now)
-	targets := make([]exchangeReplyTarget, len(due))
-	routed := make([]bool, len(due))
-	for i, obl := range due {
-		key := mrp.ExchangeKey{SessionID: obl.SessionID, ExchangeID: obl.ExchangeID, Initiator: obl.Initiator}
-		targets[i], routed[i] = b.replyRoute(key)
+	type dueAck struct {
+		obligation mrp.AckObligation
+		key        mrp.ExchangeKey
+		target     exchangeReplyTarget
+		routed     bool
 	}
-	for i, obl := range due {
-		if !routed[i] {
+	b.routing.ackRouteMu.Lock()
+	var due []dueAck
+	for _, obl := range tracker.Due(now) {
+		ack := dueAck{obligation: obl, key: mrp.ExchangeKey{SessionID: obl.SessionID, ExchangeID: obl.ExchangeID, Initiator: obl.Initiator}}
+		ack.target, ack.routed = b.replyRoute(ack.key)
+		due = append(due, ack)
+	}
+	// Only after every obligation of the pass has its route: two of one
+	// exchange go by the same.
+	for _, ack := range due {
+		if !ack.routed {
 			continue
 		}
-		key := mrp.ExchangeKey{SessionID: obl.SessionID, ExchangeID: obl.ExchangeID, Initiator: obl.Initiator}
-		if !tracker.Owes(key) {
-			b.routing.exchangeSrcs.Delete(key)
+		if !tracker.Owes(ack.key) {
+			b.routing.exchangeSrcs.Delete(ack.key)
 			continue
 		}
-		if current, ok := b.replyRoute(key); ok && current.displaced {
+		if current, ok := b.replyRoute(ack.key); ok && current.displaced {
 			current.displaced = false
-			b.routing.exchangeSrcs.Store(key, current)
+			b.routing.exchangeSrcs.Store(ack.key, current)
 		}
 	}
 	b.routing.ackRouteMu.Unlock()
-	for i, obl := range due {
-		if !routed[i] {
+	emitted := 0
+	for _, ack := range due {
+		if !ack.routed {
 			b.logger.Debug("matter.tx.ack_pump.no_src",
-				slog.Int("exchange_id", int(obl.ExchangeID)),
-				slog.Int("session_id", int(obl.SessionID)))
+				slog.Int("exchange_id", int(ack.key.ExchangeID)),
+				slog.Int("session_id", int(ack.key.SessionID)))
 			continue
 		}
-		b.emitStandaloneAck(obl, targets[i])
+		if b.emitStandaloneAck(ack.obligation, ack.target) {
+			emitted++
+		}
 	}
-	return len(due)
+	return emitted
 }
 
 // emitStandaloneAck synthesises a StandaloneAck datagram for obl and
 // ships it via the bridge's listener to target, the reply route
 // [Bridge.owedInboundAck] recorded for the exchange. An obligation
 // without a route — added out-of-band (tests), or its session evicted —
-// is logged and dropped by the caller.
-func (b *Bridge) emitStandaloneAck(obl mrp.AckObligation, target exchangeReplyTarget) {
-	if isNilRoute(target.src) {
-		return
+// is logged and dropped by the caller. It reports whether the datagram went
+// out.
+func (b *Bridge) emitStandaloneAck(obl mrp.AckObligation, target exchangeReplyTarget) (sent bool) {
+	if target.src == nil {
+		return false
 	}
 
 	b.mu.RLock()
@@ -819,7 +828,7 @@ func (b *Bridge) emitStandaloneAck(obl mrp.AckObligation, target exchangeReplyTa
 	sessions := b.sessions
 	b.mu.RUnlock()
 	if listener == nil {
-		return
+		return false
 	}
 
 	proto := message.ProtocolHeader{
@@ -862,14 +871,14 @@ func (b *Bridge) emitStandaloneAck(obl mrp.AckObligation, target exchangeReplyTa
 			b.logger.Warn("matter.tx.ack_pump.encode",
 				slog.Int("exchange_id", int(obl.ExchangeID)),
 				slog.Any("err", err))
-			return
+			return false
 		}
 	} else {
 		if sessions == nil {
 			b.logger.Debug("matter.tx.ack_pump.no_sessions",
 				slog.Int("exchange_id", int(obl.ExchangeID)),
 				slog.Int("session_id", int(target.sessionID)))
-			return
+			return false
 		}
 		sess, ok := sessions.Lookup(target.sessionID)
 		if !ok {
@@ -880,7 +889,7 @@ func (b *Bridge) emitStandaloneAck(obl mrp.AckObligation, target exchangeReplyTa
 			b.logger.Debug("matter.tx.ack_pump.session_gone",
 				slog.Int("exchange_id", int(obl.ExchangeID)),
 				slog.Int("session_id", int(target.sessionID)))
-			return
+			return false
 		}
 		// Stamp the peer's view of the SessionID so their inbound
 		// dispatcher resolves the right session — same rule as
@@ -895,7 +904,7 @@ func (b *Bridge) emitStandaloneAck(obl mrp.AckObligation, target exchangeReplyTa
 			b.logger.Warn("matter.tx.ack_pump.encode",
 				slog.Int("exchange_id", int(obl.ExchangeID)),
 				slog.Any("err", err))
-			return
+			return false
 		}
 		enc, err := b.encryptSecureOutbound(sess, target.sessionID, &hdr, body)
 		if err != nil {
@@ -903,14 +912,14 @@ func (b *Bridge) emitStandaloneAck(obl mrp.AckObligation, target exchangeReplyTa
 				slog.Int("exchange_id", int(obl.ExchangeID)),
 				slog.Int("session_id", int(target.sessionID)),
 				slog.Any("err", err))
-			return
+			return false
 		}
 		datagram, err = packetBytes(hdr, enc)
 		if err != nil {
 			b.logger.Warn("matter.tx.ack_pump.encode",
 				slog.Int("exchange_id", int(obl.ExchangeID)),
 				slog.Any("err", err))
-			return
+			return false
 		}
 	}
 
@@ -919,10 +928,11 @@ func (b *Bridge) emitStandaloneAck(obl mrp.AckObligation, target exchangeReplyTa
 			slog.Int("exchange_id", int(obl.ExchangeID)),
 			slog.String("src", target.src.String()),
 			slog.Any("err", err))
-		return
+		return false
 	}
 	b.logger.Debug("matter.tx.ack_pump.emitted",
 		slog.Int("exchange_id", int(obl.ExchangeID)),
 		slog.Int("ack_counter", int(obl.AckCounter)),
 		slog.Int("session_id", int(target.sessionID)))
+	return true
 }

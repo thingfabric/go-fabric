@@ -95,7 +95,7 @@ func TestSigma3ThatEstablishedNothingCompletesNothingW2B2a(t *testing.T) {
 				return completed
 			})
 			hdr, proto := r.request(mrp.SCOpcodeSigma3, 0x3302)
-			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, caseAwaitSigma3, func([]byte) (stepResult, error) {
+			if err := r.b.handleCase(routeOf(r.peer.LocalAddr()), hdr, proto, nil, caseAwaitSigma3, func([]byte) (stepResult, error) {
 				return stepResult{reply: mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: caseSigma3Refusal()}, outcome: outcome, adapter: a}, nil
 			}); err != nil {
 				t.Fatal(err)
@@ -163,7 +163,7 @@ func TestForeignSigma3AnsweringResumeIsToleratedW2B2a(t *testing.T) {
 				t.Fatalf("handleCase panicked on a foreign Sigma3's Sigma2_Resume: %v", p)
 			}
 		}()
-		if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, caseAwaitSigma3, func(p []byte) (stepResult, error) { return h.step(caseAwaitSigma3, p) }); err != nil {
+		if err := r.b.handleCase(routeOf(r.peer.LocalAddr()), hdr, proto, nil, caseAwaitSigma3, func(p []byte) (stepResult, error) { return h.step(caseAwaitSigma3, p) }); err != nil {
 			t.Fatalf("handleCase: %v", err)
 		}
 	})

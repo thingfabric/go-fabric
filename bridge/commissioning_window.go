@@ -25,9 +25,8 @@ import (
 
 // FailSafeChecker is the pre-open guard CommissioningWindow consults
 // before opening a new commissioning window; a window requires one
-// ([NewCommissioningWindow]). Matter §11.19.7.1
-// requires that OpenCommissioningWindow returns BUSY when a FailSafe is
-// already armed by a different commissioner. The bridge wires this to
+// ([NewCommissioningWindow]). While a fail-safe is armed a window is refused as
+// Busy (Matter §11.19.8.1). The bridge wires this to
 // GeneralCommissioning so OpenWindow can reject immediately rather than
 // overwriting an active commissioning session.
 //
@@ -356,10 +355,11 @@ func (w *CommissioningWindow) SetFabricCounter(fn func(context.Context) (int, er
 	w.mu.Unlock()
 }
 
-// Timeouts of a window the node opens itself, matter.js
-// DeviceCommissioner.ts #ownWindowTimeout: MAXIMUM_COMMISSIONING_TIMEOUT
-// (48 h, Extended Announcement) while the node has no fabric,
-// STANDARD_COMMISSIONING_TIMEOUT (15 min) once it has one (Matter §5.4.2.3).
+// How long [CommissioningWindow.OpenOwnWindow] opens for without a timeout,
+// before and after the node's first fabric (Matter §5.4.2.3). matter.js:
+// packages/protocol/src/protocol/DeviceCommissioner.ts:344-349 at effbe2151
+// (#ownWindowTimeout: MAXIMUM_COMMISSIONING_TIMEOUT,
+// STANDARD_COMMISSIONING_TIMEOUT).
 const (
 	OwnWindowTimeoutUncommissioned = 48 * time.Hour
 	OwnWindowTimeoutCommissioned   = 15 * time.Minute
@@ -474,7 +474,7 @@ func (w *CommissioningWindow) ownWindowTimeout(ctx context.Context) time.Duratio
 // enhanced with the verifier params carries, or basic with the node's own
 // passcode. The node's own window gives way to it; beside another
 // administrator's, or under an armed fail-safe, it is Busy (Matter
-// §11.19.7.1).
+// §11.19.8.1).
 //
 // The acceptor is made before anything changes: one the source refuses
 // leaves the window that is open as it is, as matter.js builds the PASE server

@@ -181,9 +181,9 @@ func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscrip
 	}
 
 	var ok []uint32
-	// Newest first: an older record is likelier the one the peer dropped,
-	// and InvalidSubscription ends this peer's loop. recs is in the
-	// store's order, least recently saved first. Mirrors matter.js
+	// From the last saved record to the first, the reverse of the store's
+	// order: the loop stops at the first record the peer refuses, and the
+	// chance that it still knows one falls with the record's age. As matter.js
 	// SubscriptionsServer.ts:323-325 at effbe2151
 	// (`peerSubscriptions.reverse()`); review II, R2-P2-sess-01.
 	for _, rec := range slices.Backward(recs) {
@@ -210,17 +210,16 @@ func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscrip
 		var rejected *chunkStatusError
 		switch {
 		case errors.Is(err, errPeerGone):
-			// Report sends do not declare peer loss, so nothing else would
-			// stop this loop from spending a full MRP window on each of the
-			// peer's remaining subscriptions.
+			// Nobody else ends the peer here (a report given up closes no
+			// session), and each further record would wait its
+			// retransmissions out.
 			return ok
 		case errors.Is(err, errChunkWaitAborted):
 			// The bridge stopped while a chunk's answer was awaited.
 			return ok
 		case errors.As(err, &rejected) && rejected.status == contract.StatusInvalidSubscription:
-			// The peer dropped its state for us; another of its
-			// subscriptions surviving is too unlikely to spend a priming
-			// report finding out.
+			// The peer refused this one as unknown: its older ones are not
+			// tried.
 			return ok
 		}
 	}
@@ -369,7 +368,7 @@ func (b *Bridge) sendPrimingReport(target reportSend, chunker *reportChunker) er
 		sessionID: target.sessionID, exchangeID: target.exchangeID, role: true,
 		send: func(_ int, body []byte) (datatype.MessageCounter, error) {
 			chunkTarget := target
-			if counter, ok := b.takeOwedAck(target.sessionID, target.exchangeID, true); ok {
+			if counter, ok := b.takeOwedAck(reportExchangeKey(target.sessionID, target.exchangeID)); ok {
 				chunkTarget.hasAck, chunkTarget.ackCounter = true, counter
 			}
 			return b.sendUnsolicitedIM(chunkTarget, im.OpcodeReportData, body)

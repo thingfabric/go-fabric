@@ -125,9 +125,8 @@ type ForeignSendOptions struct {
 	Abort <-chan struct{}
 }
 
-// foreignRoute is the route of a [ForeignSession]: it stands wherever
-// the bridge names where a message goes, as a *net.UDPAddr or a [connRoute]
-// does for a session of its own. The one a subscription keeps names the
+// foreignRoute is the route of a [ForeignSession]: the [peerRoute]
+// of a session another stack keeps. The one a subscription keeps names the
 // session; the one a request or a report runs on carries its exchange too.
 type foreignRoute struct {
 	session ForeignSession
@@ -147,7 +146,7 @@ type foreignLeg struct {
 	once bool
 }
 
-var _ net.Addr = (*foreignRoute)(nil)
+var _ peerRoute = (*foreignRoute)(nil)
 
 // Network implements [net.Addr].
 func (r *foreignRoute) Network() string { return "session" }
@@ -188,16 +187,6 @@ func (r *foreignRoute) reply(opcode uint8, payload []byte, last bool) error {
 		return fmt.Errorf("%w: %w", ErrReplySend, err)
 	}
 	return nil
-}
-
-// reportRoute is the route a subscription made over src keeps for its
-// reports: a [foreignRoute] without the request's exchange, src itself
-// otherwise.
-func reportRoute(src net.Addr) net.Addr {
-	if r, ok := src.(*foreignRoute); ok {
-		return &foreignRoute{session: r.session, added: r.added}
-	}
-	return src
 }
 
 // AddForeignSession makes s, a session another stack of the node keeps,
@@ -256,9 +245,9 @@ func (b *Bridge) AddForeignSession(s ForeignSession) (remove func(), err error) 
 // sub or this look finds the table without the session. A session of the
 // bridge needs none of it: its turn keeps its close behind the request. A
 // subscription that moved to a newer session since is that session's.
-func (b *Bridge) foreignGone(src net.Addr, sub *subscription.Subscription) bool {
-	r, ok := src.(*foreignRoute)
-	return ok && sub.CurrentSessionID() == r.session.ID() && !b.keeps(r)
+func (b *Bridge) foreignGone(src peerRoute, sub *subscription.Subscription) bool {
+	r := foreignOf(src)
+	return r != nil && sub.CurrentSessionID() == r.session.ID() && !b.keeps(r)
 }
 
 // keeps reports whether the bridge still knows the session of r, a request's or
@@ -354,12 +343,12 @@ func (b *Bridge) endForeignExchange(key mrp.ExchangeKey) {
 // from the registry, for one of another stack from the session itself. The
 // ids are of one space, so the id names one session of the node whichever
 // stack keeps it.
-func (b *Bridge) withInvokeSession(ctx context.Context, src net.Addr, sessionID datatype.SessionID) context.Context {
+func (b *Bridge) withInvokeSession(ctx context.Context, src peerRoute, sessionID datatype.SessionID) context.Context {
 	// The operational session id, so OperationalCredentials.handleAddNOC can
 	// verify it matches the session that issued the CSRRequest (matter.js
 	// OperationalCredentialsServer.ts session-ID binding guard).
 	ctx = core.WithInvokeSessionID(ctx, sessionID)
-	if r, ok := src.(*foreignRoute); ok {
+	if r := foreignOf(src); r != nil {
 		// Its stack hands the messages of one exchange on past a handler
 		// that waits on another: there is no turn to leave.
 		ctx = core.WithInvokeBDX(ctx, func(context.Context) (bdx.Exchange, error) { return r.session.InitiateBDX() })
@@ -407,12 +396,12 @@ func (b *Bridge) logSharedSessionID(sessionID datatype.SessionID) {
 // sessionID from the route former: the session's own when another stack
 // keeps it, else the address the peer last used on it — and while the peer
 // has sent nothing on it yet, the address it had on the session before.
-func (b *Bridge) routeOnSession(sessionID datatype.SessionID, former net.Addr) net.Addr {
+func (b *Bridge) routeOnSession(sessionID datatype.SessionID, former peerRoute) peerRoute {
 	if r := b.routes.foreignSession(sessionID); r != nil {
 		return r
 	}
-	if r, ok := former.(*foreignRoute); ok {
-		former = r.session.PeerAddr()
+	if r := foreignOf(former); r != nil {
+		former = routeOf(r.session.PeerAddr())
 	}
 	return b.currentPeerAddr(sessionID, former)
 }

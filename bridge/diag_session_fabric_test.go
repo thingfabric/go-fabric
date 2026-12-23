@@ -77,11 +77,11 @@ func TestSessionEventsNameTheirFabric(t *testing.T) {
 				}
 				r.b.attachSharedCaseHandler(establishedSuccessHandler{sid: sid})
 				hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5009)
-				if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
+				if err := r.b.dispatchSecureChannel(routeOf(r.peer.LocalAddr()), hdr, proto, []byte{0x15, 0x18}); err != nil {
 					t.Fatalf("Sigma1: %v", err)
 				}
 				hdr, proto = r.request(mrp.SCOpcodeSigma3, 0x5009)
-				if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
+				if err := r.b.dispatchSecureChannel(routeOf(r.peer.LocalAddr()), hdr, proto, []byte{0x15, 0x18}); err != nil {
 					t.Fatalf("Sigma3: %v", err)
 				}
 				check(t, ring, want)
@@ -120,7 +120,7 @@ func TestSessionEventsNameTheirFabric(t *testing.T) {
 					b.sessions = table
 					b.mu.Unlock()
 				}
-				b.evictSession(sid, &connRoute{})
+				b.evictSession(sid, &connRoute{conn: &fakeConn{}})
 				check(t, ring, want)
 			})
 		})

@@ -162,7 +162,7 @@ func TestRegisterSubscription_NoManager_ReturnsZeroSubID(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		// No manager wired on a fresh bridge.
-		src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}
+		src := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}}
 		hdr := &message.Header{SessionID: 0}
 		req := im.SubscribeRequest{}
 		report := im.ReportData{}

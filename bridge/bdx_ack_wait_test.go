@@ -85,7 +85,7 @@ func dispatchBDXFrom(ctx context.Context, t *testing.T, dev *resumeDevice, peer 
 	if err != nil {
 		t.Fatalf("peer encrypt: %v", err)
 	}
-	return dev.br.dispatch(ctx, append(headerBytes(hdr), enc...), peer.addr)
+	return dev.br.dispatch(ctx, append(headerBytes(hdr), enc...), routeOf(peer.addr))
 }
 
 // pendingOnBDXExchange is the counter of the device's message on exchange
@@ -312,7 +312,7 @@ func TestBDXInitiatedExchangeWaitsAndRefuses(t *testing.T) {
 func TestWaitExchangeFreeEndsOnGiveUpAndExchangeEnd(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1_700_000_000, 0)
-	dest := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
+	dest := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 	wait := func(tr *outboundReliableTracker, done chan struct{}) chan error {
 		out := make(chan error, 1)
 		blocked := make(chan struct{})
@@ -349,7 +349,7 @@ func TestWaitExchangeFreeEndsOnGiveUpAndExchangeEnd(t *testing.T) {
 		e.retries = mrp.MaxRetransmissions
 	}
 	tr.mu.Unlock()
-	tr.Tick(now.Add(time.Hour), func(net.Addr, []byte) error { return nil })
+	tr.Tick(now.Add(time.Hour), func(peerRoute, []byte) error { return nil })
 	if err := result(out); !errors.Is(err, mrp.ErrMaxRetransmissionsReached) {
 		t.Fatalf("a wait whose message was given up: %v, want ErrMaxRetransmissionsReached", err)
 	}
@@ -478,7 +478,7 @@ func TestBDXSendAfterAGiveUpBeforeTheExchangeEndsSendsNothing(t *testing.T) {
 			e.nextSendAt = due
 		}
 		tr.mu.Unlock()
-		tr.Tick(due, func(net.Addr, []byte) error { return nil })
+		tr.Tick(due, func(peerRoute, []byte) error { return nil })
 		if ex.(*initiatedSecureExchange).ended() {
 			t.Fatal("the exchange ended; the test needs the window before its end")
 		}

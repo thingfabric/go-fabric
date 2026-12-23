@@ -44,7 +44,7 @@ func TestRequestWithoutAckOfAnOutstandingReplyIsNotProcessed(t *testing.T) {
 		payload := writeRequestBytes(t, im.WriteRequest{TimedRequest: true, Writes: []im.AttributeWrite{
 			{Path: onTimePath(), Value: im.AttributeValue{Value: uint16(7)}},
 		}})
-		err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, payload), p.conn.LocalAddr())
+		err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, payload), routeOf(p.conn.LocalAddr()))
 		if !p.silent(300 * time.Millisecond) {
 			t.Error("the bridge answered a request that does not acknowledge its outstanding reply")
 		}
@@ -70,7 +70,7 @@ func TestRequestWithoutAckOfAnOutstandingReplyIsNotProcessed(t *testing.T) {
 			ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: x, Initiator: true,
 			HasAck: true, AckCounter: datatype.MessageCounter(ackFor),
 		})
-		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, payload), p.conn.LocalAddr()); err != nil {
+		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, payload), routeOf(p.conn.LocalAddr())); err != nil {
 			t.Fatalf("dispatch of the acknowledging Write: %v", err)
 		}
 		if reply, _, ok := p.next(2 * time.Second); !ok || reply.Opcode != im.OpcodeWriteResponse {

@@ -20,11 +20,13 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 )
 
-// The node's own commissioning window, matter.js DeviceCommissioner.ts
-// (9397828d, #4602): a window the node opens itself is open — the ArmFailSafe
-// guard and RevokeCommissioning see it — but WindowStatus reads WindowNotOpen;
-// an administrator's window replaces it instead of answering Busy;
-// CommissioningComplete, RevokeCommissioning and its timer close it.
+// The node's own commissioning window. The ArmFailSafe guard and
+// RevokeCommissioning see it, WindowStatus reads WindowNotOpen; an
+// administrator's window takes its place and is not Busy for it;
+// CommissioningComplete, RevokeCommissioning and its timer close it. matter.js:
+// packages/protocol/src/protocol/DeviceCommissioner.ts:213-259 at effbe2151
+// (#open replaces a window no administrator opened) and
+// DeviceCommissioner.ts:289-300 (the timer).
 
 func TestOwnWindow_OpenReadsNotOpenButIsOpen(t *testing.T) {
 	t.Parallel()

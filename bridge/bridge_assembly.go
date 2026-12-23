@@ -309,9 +309,8 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// decisions 592, 595). Judged once per reassembly, against the topology
 	// this one replaces. Mirrors matter.js
 	// packages/node/src/node/integration/ProtocolService.ts:290-296 at
-	// effbe2151 (addCluster: "Cluster added, emit all attributes as
-	// changed", the readable attributes without changes-omitted ones —
-	// OnAttributeChanged drops those).
+	// effbe2151 (addCluster: the readable attributes without changes-omitted
+	// ones — OnAttributeChanged drops those).
 	if prevTopology != nil {
 		b.announceNewEndpoints(ctx, prevTopology, topology, dispatcher)
 	}

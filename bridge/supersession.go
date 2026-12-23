@@ -26,8 +26,7 @@ import (
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts
 // :819-834 at effbe2151 (#follow: the session changes, the subscription
-// joins the newer session, #sendUpdateErrorCounter = 0 — "Failures on the
-// former session say nothing about the new one") and :569-577 (a failure on
+// joins the newer session, #sendUpdateErrorCounter = 0) and :569-577 (a failure on
 // the session it left is no error count, the update is resent at once).
 // Calling it for sessions that carry no subscription is a no-op.
 //

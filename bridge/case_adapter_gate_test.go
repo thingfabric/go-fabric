@@ -117,7 +117,7 @@ func TestHandleCase_ErrorMapsToSecureChannelStatusCode(t *testing.T) {
 				src := peer.UDPAddr()
 				b.attachSharedCaseHandler(erroringCaseHandler{err: tc.err})
 
-				_ = b.dispatchSecureChannel(src, scHdr(), scProto(mrp.SCOpcodeSigma1, 9, false, 0), []byte{0x15, 0x18})
+				_ = b.dispatchSecureChannel(routeOf(src), scHdr(), scProto(mrp.SCOpcodeSigma1, 9, false, 0), []byte{0x15, 0x18})
 
 				_ = peer.SetReadDeadline(time.Now().Add(2 * time.Second))
 				buf := make([]byte, 1500)

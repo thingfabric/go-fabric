@@ -79,7 +79,7 @@ func TestSendUnsolicitedIM_EncryptedRoundTrip(t *testing.T) {
 		})
 		b.outboundReliable = newOutboundReliableTracker(nil, nil)
 
-		target := reportSend{subTarget: subTarget{src: peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: peerNodeID, sessionID: sessionID}, exchangeID: 7}
+		target := reportSend{subTarget: subTarget{src: routeOf(peerAddr), hasPeerSourceNodeID: true, peerSourceNodeID: peerNodeID, sessionID: sessionID}, exchangeID: 7}
 
 		payload := []byte{0xDE, 0xAD, 0xBE, 0xEF, 0x42}
 		counter, err := b.sendUnsolicitedIM(target, im.OpcodeReportData, payload)

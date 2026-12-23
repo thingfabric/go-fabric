@@ -45,7 +45,7 @@ func newIMPeer(t *testing.T, b *Bridge, n *memnet.Network) *imPeer {
 func (p *imPeer) send(exchange datatype.ExchangeID, opcode uint8, payload []byte) {
 	p.t.Helper()
 	proto := headerBytes(message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: opcode, ExchangeID: exchange, Initiator: true})
-	if err := p.b.dispatch(context.Background(), secureTestDatagram(p.t, p.b, proto, payload), p.conn.LocalAddr()); err != nil {
+	if err := p.b.dispatch(context.Background(), secureTestDatagram(p.t, p.b, proto, payload), routeOf(p.conn.LocalAddr())); err != nil {
 		p.t.Fatalf("dispatch: %v", err)
 	}
 }
@@ -158,9 +158,8 @@ func onTimePath() im.ConcreteAttributePath {
 
 // TestWriteWildcardPathFlagsEndsTheInteractionParity: a path with
 // WildcardPathFlags ends the write with StatusResponse(INVALID_ACTION) when
-// it is reached — the check is the first step of each element of
-// AttributeWriteResponse.process (:59-66 at effbe2151), so the elements before
-// it have been written.
+// its turn comes (packages/protocol/src/action/server/AttributeWriteResponse.ts:66-73
+// at effbe2151), so the elements before it have been written.
 func TestWriteWildcardPathFlagsEndsTheInteractionParity(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -239,7 +238,7 @@ func TestWriteOtherNodeParity(t *testing.T) {
 func (p *imPeer) sendReliable(exchange datatype.ExchangeID, opcode uint8, initiator bool, payload []byte) error {
 	p.t.Helper()
 	proto := headerBytes(message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: opcode, ExchangeID: exchange, Initiator: initiator, NeedsAck: true})
-	return p.b.dispatch(context.Background(), secureTestDatagram(p.t, p.b, proto, payload), p.conn.LocalAddr())
+	return p.b.dispatch(context.Background(), secureTestDatagram(p.t, p.b, proto, payload), routeOf(p.conn.LocalAddr()))
 }
 
 // received collects what the bridge sends within wait: the number of
@@ -367,7 +366,8 @@ func TestChunkedWriteInTimedWindowParity(t *testing.T) {
 // write only its writes, MoreChunkedMessages and SuppressResponse are read
 // (InteractionServer.ts:592-594 at effbe2151): its Timed flag is not judged
 // again, and a SuppressResponse on it ends the interaction with
-// INVALID_ACTION, itself suppressed, the chunk not applied (:604-609).
+// INVALID_ACTION, itself suppressed, the chunk not applied
+// (InteractionServer.ts:604-609).
 func TestWriteContinuationChunkParity(t *testing.T) {
 	t.Parallel()
 	chunk := func(v uint16, more, suppress, timed bool) im.WriteRequest {

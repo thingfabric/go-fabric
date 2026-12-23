@@ -179,7 +179,7 @@ func TestR2P6Sec3320Ends(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			rr := resumed(t)
 			for i := range unsecuredEntryLimit {
-				rr.r.b.outboundReliable.trackUnsecured(datatype.MessageCounter(0x9000+i), HandshakeKey{InitiatorNodeID: 0xE00E, ExchangeID: datatype.ExchangeID(0x7000 + i)}, []byte{1}, rr.p.conn.LocalAddr(), rr.clk.Now(), nil)
+				rr.r.b.outboundReliable.trackUnsecured(datatype.MessageCounter(0x9000+i), HandshakeKey{InitiatorNodeID: 0xE00E, ExchangeID: datatype.ExchangeID(0x7000 + i)}, []byte{1}, routeOf(rr.p.conn.LocalAddr()), rr.clk.Now(), nil)
 			}
 			rr.giveUp()
 			if got := rr.closed(); len(got) != 0 {
@@ -195,7 +195,7 @@ func TestR2P6Sec3320Ends(t *testing.T) {
 			proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: uint8(mrp.SCOpcodeSigma1), ExchangeID: 0x0400, ProtocolID: mrp.SecureChannelProtocolID}
 			datagram := append(append(headerBytes(hdr), headerBytes(proto)...), sigma1...)
 			// A route the bridge cannot send on: the reply's send fails.
-			_ = rr.r.b.dispatch(t.Context(), datagram, &net.IPAddr{IP: net.IPv6loopback})
+			_ = rr.r.b.dispatch(t.Context(), datagram, routeOf(&net.IPAddr{IP: net.IPv6loopback}))
 			if got := rr.closed(); !slices.Equal(got, []datatype.SessionID{0x2001}) {
 				t.Fatalf("closed %v after the Sigma2_Resume's send failed, want [0x2001]", got)
 			}

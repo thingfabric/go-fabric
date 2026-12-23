@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // failingValueW625 is a host value whose EncodeTLV fails the way kind
@@ -176,7 +177,7 @@ func answerAndDecodeW625(t *testing.T, b *Bridge, peerConn deadlineConn) <-chan 
 				if s.report, err = im.UnmarshalReportDataTLV(tlv.NewDecoder(got[hdrLen+protoLen:]), nil, nil); err != nil {
 					return
 				}
-				b.signalStatusResponseRX(hdr.SessionID, proto.ExchangeID, proto.Initiator, contract.StatusSuccess)
+				b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: proto.ExchangeID, Initiator: proto.Initiator}, contract.StatusSuccess)
 			}
 			out <- s
 		}

@@ -74,7 +74,7 @@ func TestSessionSupersededGuards(t *testing.T) {
 			t.Fatal(err)
 		}
 		b.plantTarget(sub.ID, subTarget{
-			src:       &net.UDPAddr{IP: net.IPv6loopback, Port: 5540},
+			src:       routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}),
 			sessionID: datatype.SessionID(former),
 			subject:   contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: subject},
 		})

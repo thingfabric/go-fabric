@@ -207,8 +207,7 @@ func TestFailSafeExpiredAfterItsInteractionClosesAtOnce(t *testing.T) {
 // to the bridge closes the PASE sessions when it is revoked, for a host
 // that wired no PaseSessionCloser. Mirrors matter.js
 // packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:143-147
-// at effbe2151 (revokeCommissioning, "Step 1: Regardless of window state —
-// terminate PASE sessions" → getPaseSession().initiateClose()).
+// at effbe2151 (revokeCommissioning: getPaseSession().initiateClose()).
 func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 	t.Parallel()
 	t.Run("no closer wired", func(t *testing.T) {

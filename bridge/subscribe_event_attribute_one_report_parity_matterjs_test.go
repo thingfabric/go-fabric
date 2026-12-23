@@ -42,7 +42,7 @@ func answerOngoingReport(t *testing.T, b *Bridge, sessionID datatype.SessionID, 
 		key, found = b.routing.reportWait(sessionID)
 		return found
 	})
-	if !b.signalStatusResponseRX(key.SessionID, key.ExchangeID, true, status) {
+	if !b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: key.SessionID, ExchangeID: key.ExchangeID, Initiator: true}, status) {
 		t.Fatal("the StatusResponse found no waiting report")
 	}
 }

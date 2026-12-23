@@ -4,12 +4,12 @@
 package bridge
 
 import (
-	"net"
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // chunkLeg is how one interaction's chunks go out and how the wait for
@@ -25,7 +25,7 @@ import (
 type chunkLeg struct {
 	// op names the leg in the log ("read", "subscribe", "invoke", …).
 	op  string
-	src net.Addr
+	src peerRoute
 	// sessionID, exchangeID and role key the StatusResponse wait: role
 	// is this node's initiator flag on the exchange.
 	sessionID  datatype.SessionID
@@ -86,17 +86,17 @@ type chunkSent struct {
 // With chunkWaitCaller it returns the armed wait. On a session of another
 // stack the exchange does the arming ([Bridge.sendForeignChunk]).
 func (b *Bridge) sendChunk(leg chunkLeg, i int, body []byte, chunk im.ReportData, wait chunkWait) (chunkSent, error) {
-	if r, ok := leg.src.(*foreignRoute); ok {
+	if r := foreignOf(leg.src); r != nil {
 		return b.sendForeignChunk(r, leg, i, body, wait)
 	}
 	var waitCh <-chan statusAnswer
 	if wait != chunkNoWait {
-		waitCh = b.armStatusResponseWait(leg.sessionID, leg.exchangeID, leg.role)
+		waitCh = b.armStatusResponseWait(mrp.ExchangeKey{SessionID: leg.sessionID, ExchangeID: leg.exchangeID, Initiator: leg.role})
 	}
 	counter, err := leg.send(i, body)
 	if err != nil {
 		if waitCh != nil {
-			b.disarmStatusResponseWait(leg.sessionID, leg.exchangeID, leg.role)
+			b.disarmStatusResponseWait(mrp.ExchangeKey{SessionID: leg.sessionID, ExchangeID: leg.exchangeID, Initiator: leg.role})
 		}
 		return chunkSent{}, err
 	}

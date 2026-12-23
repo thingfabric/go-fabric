@@ -15,7 +15,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"testing"
 	"time"
 
@@ -99,7 +98,7 @@ func newStartedBridgeWithSnapshotterNet(t *testing.T, snap Snapshotter) (*Bridge
 // chunkTestPeer wires a CASE session pair plus a peer UDP socket onto
 // b and returns the peer socket, the peer's session (for decrypting
 // what the bridge sends) and the peer address.
-func chunkTestPeer(t *testing.T, b *Bridge, n *memnet.Network, sessionID datatype.SessionID) (*memnet.Conn, *channel.Session, *net.UDPAddr) {
+func chunkTestPeer(t *testing.T, b *Bridge, n *memnet.Network, sessionID datatype.SessionID) (*memnet.Conn, *channel.Session, udpRoute) {
 	t.Helper()
 	bridgeKey := bytes.Repeat([]byte{0x33}, 16)
 	peerKey := bytes.Repeat([]byte{0x44}, 16)
@@ -135,7 +134,7 @@ func chunkTestPeer(t *testing.T, b *Bridge, n *memnet.Network, sessionID datatyp
 	}))
 	peerConn := memPeer(t, n)
 	addr := peerConn.UDPAddr()
-	return peerConn, peerSess, addr
+	return peerConn, peerSess, udpRoute{addr}
 }
 
 // drainReportDataChunks reads every datagram the bridge sent until the
@@ -214,7 +213,7 @@ func drainReportDataChunks(t *testing.T, peerConn deadlineConn, peerSess *channe
 			answer[0].b.ackTracker.Owe(mrp.ExchangeKey{SessionID: answer[0].sessionID, ExchangeID: proto.ExchangeID, Initiator: proto.Initiator}, datatype.MessageCounter(0x5000+len(reportCounts)), time.Now())
 		}
 		if more && len(answer) > 0 {
-			answer[0].b.signalStatusResponseRX(answer[0].sessionID, proto.ExchangeID, proto.Initiator, contract.StatusSuccess)
+			answer[0].b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: answer[0].sessionID, ExchangeID: proto.ExchangeID, Initiator: proto.Initiator}, contract.StatusSuccess)
 		}
 	}
 }

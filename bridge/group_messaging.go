@@ -70,8 +70,8 @@ func (noopGroupMessaging) ReportGroupMessage(groups.GroupMessageEvent)    {}
 
 // AttachGroupMessaging wires group communication: the bridge then
 // authenticates group messages through g and routes a group Invoke or
-// Write to the member endpoints, joins the multicast address of every
-// group with a member endpoint (and leaves it when the group goes),
+// Write to the member endpoints, keeps the socket in the multicast groups
+// that have a member endpoint,
 // reports GroupKeyManagement.GroupTable changes to subscribers, and hands
 // a removed fabric to g. Pass the *groups.Manager GroupKeyManagement was
 // configured with. nil reverts to the noop, which drops every group
@@ -165,11 +165,11 @@ func isGroupDatagram(buf []byte) bool {
 // SessionManager.groupSessionFromPacket, InteractionMessenger
 // .handleRequest and InteractionServer.handleInvokeRequest /
 // handleWriteRequest for a group session.
-func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.UDPAddr) error {
+func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src peerRoute) error {
 	port := b.groupMessagingPort()
 	var srcIP net.IP
-	if src != nil {
-		srcIP = src.IP
+	if peer, ok := src.(udpRoute); ok {
+		srcIP = peer.IP
 	}
 	msg, err := port.Decode(ctx, buf)
 	if err != nil {
@@ -238,7 +238,7 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 
 // serveGroupRequest decodes a group Invoke or Write that passed
 // dispatchGroupMessage's gates and runs it against dispatcher as subject.
-func (b *Bridge) serveGroupRequest(ctx context.Context, msg *groups.Message, proto message.ProtocolHeader, bodyOffset int, srcIP net.IP, src *net.UDPAddr, port GroupMessaging, dispatcher im.GroupDispatcher, subject contract.Subject) error {
+func (b *Bridge) serveGroupRequest(ctx context.Context, msg *groups.Message, proto message.ProtocolHeader, bodyOffset int, srcIP net.IP, src peerRoute, port GroupMessaging, dispatcher im.GroupDispatcher, subject contract.Subject) error {
 	t := b.imTraceOf(ctx)
 	dec := tlv.NewDecoder(msg.Payload[bodyOffset:])
 	var status contract.Status

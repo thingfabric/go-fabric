@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // logBufferW2B2b is a log sink safe for the bridge's goroutines.
@@ -187,7 +188,7 @@ func (*udpLikeConnW2B2b) Remote() net.Addr { return &net.UDPAddr{IP: net.IPv6loo
 
 func (c *udpLikeConnW2B2b) Send(msg []byte) error {
 	_ = c.fakeConn.Send(msg)
-	c.b.signalStatusResponseRX(paseTestSessionID, c.exchange, false, contract.StatusSuccess)
+	c.b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: paseTestSessionID, ExchangeID: c.exchange}, contract.StatusSuccess)
 	return nil
 }
 

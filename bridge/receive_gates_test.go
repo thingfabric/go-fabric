@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
-	"net"
 	"testing"
 	"time"
 
@@ -31,7 +30,7 @@ type gateRig struct {
 	peer *channel.Session
 	acks *mrp.AckTracker
 	conn *memnet.Conn
-	src  *net.UDPAddr
+	src  udpRoute
 }
 
 func newGateRig(t *testing.T) *gateRig {
@@ -338,7 +337,7 @@ func TestSessionCloseLeavesNoExchangeState(t *testing.T) {
 		b.owedInboundAck(loopbackSrc(), &message.Header{SessionID: sid, MessageCounter: 7}, message.ProtocolHeader{ExchangeID: gateExchange, Initiator: true, NeedsAck: true})
 		b.routing.writeTransaction(mrp.ExchangeKey{SessionID: sid, ExchangeID: gateExchange}, true, time.Second)
 		b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: sid, ExchangeID: gateExchange}, at.Add(time.Hour))
-		b.armStatusResponseWait(sid, gateExchange, false)
+		b.armStatusResponseWait(mrp.ExchangeKey{SessionID: sid, ExchangeID: gateExchange})
 		b.bindSessionRoute(sid, loopbackSrc())
 	}
 	b.SessionClosed(7)

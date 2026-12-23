@@ -32,7 +32,7 @@ type chunkWaitPeer struct {
 	id   uint16
 	conn deadlineConn
 	sess *channel.Session
-	addr *net.UDPAddr
+	addr udpRoute
 }
 
 // pasePeersLookup resolves every session it holds and marks each one
@@ -386,8 +386,8 @@ func TestEndSessionChunkWaitsEndsOnlyItsOwn(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		mine := b.armStatusResponseWait(1, 0x10, false)
-		theirs := b.armStatusResponseWait(2, 0x10, false)
+		mine := b.armStatusResponseWait(mrp.ExchangeKey{SessionID: 1, ExchangeID: 0x10})
+		theirs := b.armStatusResponseWait(mrp.ExchangeKey{SessionID: 2, ExchangeID: 0x10})
 		b.endSessionChunkWaits(1)
 		if _, open := <-mine; open {
 			t.Fatal("session 1's wait was not ended")

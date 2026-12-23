@@ -30,7 +30,7 @@ func TestFabricUpdateAbortsPendingInitiation(t *testing.T) {
 		silent := silentPeer(t, nw)
 		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
-			br.AttachOperationalResolver(staticResolver{addr: silent})
+			br.AttachOperationalResolver(staticResolver{addr: silent.UDPAddr})
 		})
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()

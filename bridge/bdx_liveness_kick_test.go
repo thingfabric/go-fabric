@@ -63,7 +63,7 @@ func newKickRig(t *testing.T, threshold time.Duration, protocolBDX bool) *kickRi
 	r.sent = []byte{0xB0, 0x0D, 0x0A}
 	kick := &exchangeKick{bdx: protocolBDX, hasAck: true, ackCounter: 10, ended: func() bool { return r.ended }}
 	now := r.clk.Now()
-	if err := r.b.outboundReliable.trackKickable(r.counter, datatype.SessionID(r.sessID), datatype.ExchangeID(r.xchgID), false, r.sent, peer.LocalAddr(), now, 0, kick); err != nil {
+	if err := r.b.outboundReliable.trackKickable(r.counter, datatype.SessionID(r.sessID), datatype.ExchangeID(r.xchgID), false, r.sent, routeOf(peer.LocalAddr()), now, 0, kick); err != nil {
 		t.Fatal(err)
 	}
 	r.b.outboundReliable.markSent(datatype.SessionID(r.sessID), r.counter, now)
@@ -102,8 +102,8 @@ func (r *kickRig) duplicate(t *testing.T, gap time.Duration, dup uint32) bool {
 // effbe2151 (describe "liveness kick on duplicate") onto the bridge's
 // reliable tracker: the duplicate's verdict, the retransmission of the
 // outstanding message through the listener, its schedule restarted. As in
-// matter.js, the 7 s base puts the backoff above the BDX cap, so the armed
-// wait is exactly 7.4 s (capBDXWait).
+// matter.js, the peer's intervals are 7 s: with the margin every wait would
+// exceed [bdxMaxRetransmissionInterval], and capBDXWait makes it 7.4 s.
 func TestBDXLivenessKickOnDuplicate(t *testing.T) {
 	t.Parallel()
 	const gap = 7100 * time.Millisecond

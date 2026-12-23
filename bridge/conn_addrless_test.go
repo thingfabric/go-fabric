@@ -32,7 +32,7 @@ func TestRouteWithoutPeerAddress(t *testing.T) {
 	if err := b.sendRouted(nil, r, 1, make([]byte, 4000)); err != nil || c.sent != 1 {
 		t.Errorf("sendRouted = %v (sent %d); want the message sent", err, c.sent)
 	}
-	if routeCarriesLargeMessages(r) {
+	if carriesLargeMessages(r) {
 		t.Error("an address-less route carries Large Messages")
 	}
 	if got := r.Network(); got != "" {
@@ -45,8 +45,7 @@ func TestRouteWithoutPeerAddress(t *testing.T) {
 	if got := s.transport(); got != "" {
 		t.Errorf("transport = %q, want empty", got)
 	}
-	var none *connRoute
-	if got := (&PeerSession{link: peerLink{addr: none}}).transport(); got != "" {
-		t.Errorf("transport of a typed nil route = %q, want empty", got)
+	if got := (&PeerSession{}).transport(); got != "" {
+		t.Errorf("transport without a route = %q, want empty", got)
 	}
 }

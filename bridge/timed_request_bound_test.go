@@ -5,7 +5,6 @@ package bridge
 
 import (
 	"context"
-	"net"
 	"testing"
 	"time"
 
@@ -39,7 +38,7 @@ func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 
 		// send drives one TimedRequest of session on exchange through the
 		// receive path.
-		send := func(sess *channel.Session, session uint16, exchange datatype.ExchangeID, addr *net.UDPAddr) {
+		send := func(sess *channel.Session, session uint16, exchange datatype.ExchangeID, addr udpRoute) {
 			t.Helper()
 			datagram := encryptIMFromPeer(t, sess, datatype.SessionID(session), message.ProtocolHeader{
 				Opcode: im.OpcodeTimedRequest, ExchangeID: exchange, Initiator: true,
