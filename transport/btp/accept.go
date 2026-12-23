@@ -126,7 +126,10 @@ const (
 	gattEnded
 )
 
-// gattServer serves one central's connection.
+// gattServer serves one central's connection. It runs no loop of its own:
+// the platform's callbacks are answered on their goroutines, a write only
+// once it is delivered, so a loop would be asked and waited for at each and
+// be no more than the lock.
 type gattServer struct {
 	c     GATTConnection
 	open  func(conn *Conn) (handle func(msg []byte))
