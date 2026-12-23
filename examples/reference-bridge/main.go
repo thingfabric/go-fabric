@@ -102,6 +102,7 @@ type flags struct {
 	otaProvider, media, mediaMessages, lightSwitch bool
 	icdLIT, bridgeSim                              bool
 	tlsSim, cameraSim, jointFabricSim              bool
+	fabricSyncSim                                  bool
 	camera                                         cameraOptions
 	icdIdleSeconds, icdActiveMillis                uint
 	thermostatSchedules, metricsAnyAddress         bool
@@ -166,6 +167,7 @@ func parseFlags() flags {
 	flag.BoolVar(&f.camera.testVideoSource, "camera-test-videosrc", false, "TESTING ONLY, with --camera-sim: capture snapshots from a test pattern, as chip's camera-app does with the same switch (without it the simulated camera has no video device); see camera.go")
 	flag.BoolVar(&f.camera.testAudioSource, "camera-test-audiosrc", false, "TESTING ONLY, with --camera-sim: chip's camera-app switch to a test audio source; accepted, nothing observable changes (no audio is captured); see camera.go")
 	flag.BoolVar(&f.jointFabricSim, "jointfabric-sim", false, "TESTING ONLY: add a JointFabricAdministrator endpoint (Joint Fabric Datastore and Administrator) whose member-node synchronisation is simulated, and turn on the node's client stack for its commissioner reach, for the Joint Fabric certification families; see jointfabric.go")
+	flag.BoolVar(&f.fabricSyncSim, "fabric-sync-sim", false, "TESTING ONLY: act as a fabric-synchronizing administrator — CommissionerControl on the Aggregator, and a controller in this process whose nodes are bridged — driven by the app-pipe commands FabricSyncApprove, FabricSyncPairDevice, FabricSyncAddBridge, FabricSyncSyncFrom and FabricSyncRemoveDevice, for the CCTRL, ECOINFO and MCORE_FS certification cases; its fabric lives in memory; see fabric_sync.go")
 	flag.BoolVar(&f.dumpSurface, "dump-surface", false, "print the node's served surface — the assembled effective surface of the root, the Aggregator and every endpoint, the clusters the endpoint assembler mounts included, the surface policies' digest, the selected profiles, the effective level and its origin (explicit, profile <name> or pin) and every decision (package surface) — as JSON on stdout and exit, composed as the other flags say on an in-memory store and assembled by starting the node on a loopback UDP port the system assigns, then stopping it: no mDNS record is published and the --db store is not opened; see surface.go")
 	flag.Parse()
 	if err := passcodeFromEnv(flag.CommandLine); err != nil {
@@ -254,6 +256,15 @@ func run() error { //nolint:funlen // the composition root: one sequential pass,
 
 	if err := serveMetrics(ctx, f.metricsExpvar, f.metricsAnyAddress, logger); err != nil {
 		return fmt.Errorf("--metrics-expvar: %w", err)
+	}
+	if devices.fabricSync != nil {
+		// The simulated administrator's own controller, beside the node.
+		ctrl, stopController, err := openFabricSyncController(ctx, logger)
+		if err != nil {
+			return fmt.Errorf("--fabric-sync-sim: %w", err)
+		}
+		defer stopController()
+		devices.fabricSync.use(ctrl)
 	}
 	if err := n.Start(ctx); err != nil {
 		return err
@@ -421,6 +432,12 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 		devices.jointFabric = newDemoJointFabric(policies, logger)
 		applyJointFabric(&cfg)
 	}
+	if f.fabricSyncSim {
+		// The fabric-synchronizing administrator (fabric_sync.go), TESTING
+		// ONLY.
+		devices.fabricSync = newDemoFabricSync(devices, logger)
+		devices.fabricSync.configure(&cfg)
+	}
 	if f.tlsSim {
 		// The root's TLS clusters over a software key store (tls.go),
 		// TESTING ONLY.
@@ -510,6 +527,9 @@ func assemble(ctx context.Context, devices *fleet, cfg node.Config, applier *ota
 	}
 	if devices.jointFabric != nil {
 		devices.jointFabric.attach(n.Store())
+	}
+	if devices.fabricSync != nil {
+		devices.fabricSync.attach(n)
 	}
 	devices.thermostat.attachStore(store.NewThermostatPresetStore(n.Store(), thermostatStoreKey), n.Store())
 
