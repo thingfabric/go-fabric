@@ -1,0 +1,688 @@
+Base: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+Base: resolved 138 f238c8759ea11567
+Base: serverCluster Descriptor "M" 3/3
+Base: feature TAGLIST "Duplicate" 0/3
+Base: serverCluster Binding "Simple & Client" 0/3
+DoorLock: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+DoorLock: resolved 138 f238c8759ea11567
+DoorLock: condition AclExtensionCond "M" 3/3
+DoorLock: serverCluster Identify "M" 3/3
+DoorLock: serverCluster Groups "X" 0/0
+DoorLock: serverCluster ScenesManagement "X" 0/0
+DoorLock: serverCluster DoorLock "M" 3/3
+DoorLockController: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+DoorLockController: resolved 138 f238c8759ea11567
+DoorLockController: clientCluster DoorLock "M" 3/3
+Aggregator: known 27 3ce60c3f2515170b, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+Aggregator: resolved 140 2f7a27588ad97028
+Aggregator: serverCluster CommissionerControl "FabricSynchronization" 0/3
+GenericSwitch: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+GenericSwitch: resolved 138 f238c8759ea11567
+GenericSwitch: serverCluster Identify "M" 3/3
+GenericSwitch: serverCluster Switch "M" 3/3
+PowerSource: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+PowerSource: resolved 138 f238c8759ea11567
+PowerSource: serverCluster PowerSource "M" 3/3
+OtaRequestor: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+OtaRequestor: resolved 138 f238c8759ea11567
+OtaRequestor: clientCluster OtaSoftwareUpdateProvider "M" 3/3
+OtaRequestor: serverCluster OtaSoftwareUpdateRequestor "M" 3/3
+BridgedNode: known 27 5aa0193773a5c952, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+BridgedNode: resolved 140 f10eb568dbdb0c11
+BridgedNode: serverCluster PowerSourceConfiguration "BridgedPowerSourceInfo, D" 0/3
+BridgedNode: serverCluster PowerSource "BridgedPowerSourceInfo" 0/3
+BridgedNode: serverCluster BridgedDeviceBasicInformation "M" 3/3
+BridgedNode: serverCluster AdministratorCommissioning "FabricSynchronizedNode" 0/3
+BridgedNode: serverCluster EcosystemInformation "FabricSynchronizedNode, O" 1/3
+OtaProvider: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+OtaProvider: resolved 138 f238c8759ea11567
+OtaProvider: serverCluster OtaSoftwareUpdateProvider "M" 3/3
+ContactSensor: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+ContactSensor: resolved 138 f238c8759ea11567
+ContactSensor: serverCluster Identify "M" 3/3
+ContactSensor: serverCluster BooleanState "M" 3/3
+RootNode: known 38 2f100246093aed12, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+RootNode: resolved 162 1aa68479ed1de731
+RootNode: serverCluster AccessControl "M" 3/3
+RootNode: feature MNGD "[ManagedAclAllowed]" 0/1
+RootNode: feature AUX "GroupcastListenerCond" 0/3
+RootNode: attribute Extension "AclExtensionCond" 0/3
+RootNode: serverCluster BasicInformation "M" 3/3
+RootNode: serverCluster LocalizationConfiguration "LanguageLocale" 0/3
+RootNode: serverCluster TimeFormatLocalization "TimeLocale" 0/3
+RootNode: serverCluster UnitLocalization "UnitLocale" 0/3
+RootNode: serverCluster GeneralCommissioning "M" 3/3
+RootNode: serverCluster NetworkCommissioning "!CustomNetworkConfig" 3/0
+RootNode: serverCluster GeneralDiagnostics "M" 3/3
+RootNode: serverCluster ThreadNetworkDiagnostics "[Thread]" 0/1
+RootNode: serverCluster WiFiNetworkDiagnostics "[WiFi]" 0/1
+RootNode: serverCluster EthernetNetworkDiagnostics "[Ethernet]" 0/1
+RootNode: serverCluster TimeSynchronization "TimeSyncCond, TimeSyncWithClientCond, TimeSyncWithNtpcCond, TimeSyncWithTzCond, TlsClientCond, TlsCertificatesCond, O" 1/3
+RootNode: feature TSC "TimeSyncWithClientCond, [TlsCertificatesCond | TlsClientCond].a+, O" 1/3
+RootNode: feature NTPC "TimeSyncWithNtpcCond, [TlsCertificatesCond | TlsClientCond].a+, O" 1/3
+RootNode: feature TZ "TimeSyncWithTzCond, O" 1/3
+RootNode: clientCluster TimeSynchronization "TimeSyncWithClientCond, O" 1/3
+RootNode: feature TSC "TimeSyncWithClientCond, [TlsCertificatesCond | TlsClientCond].a+, O" 1/3
+RootNode: feature NTPC "TimeSyncWithNtpcCond, [TlsCertificatesCond | TlsClientCond].a+, O" 1/3
+RootNode: feature TZ "TimeSyncWithTzCond, O" 1/3
+RootNode: serverCluster AdministratorCommissioning "M" 3/3
+RootNode: serverCluster OperationalCredentials "M" 3/3
+RootNode: serverCluster GroupKeyManagement "M" 3/3
+RootNode: feature GCAST "GroupcastListenerCond | GroupcastSenderCond, O" 1/3
+RootNode: serverCluster IcdManagement "Sit | Lit" 0/3
+RootNode: feature LITS "Lit" 0/3
+RootNode: serverCluster Groupcast "GroupcastListenerCond, GroupcastSenderCond, O" 1/3
+RootNode: feature LN "GroupcastListenerCond, O" 1/3
+RootNode: feature SD "GroupcastSenderCond, O" 1/3
+RootNode: serverCluster TlsCertificateManagement "TlsCertificatesCond, O" 1/3
+RootNode: serverCluster TlsClientManagement "TlsClientCond, O" 1/3
+RootNode: deviceType PowerSource "PowerSourceCond, O" 1/3
+SolarPower: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+SolarPower: resolved 138 f238c8759ea11567
+SolarPower: deviceType PowerSource "M" 3/3
+SolarPower: feature WIRED "M" 3/3
+SolarPower: feature TAGLIST "M" 3/3
+SolarPower: feature TAGLIST "M" 3/3
+SolarPower: deviceType DeviceEnergyManagement "desc" 2/2
+SolarPower: feature PA "M" 3/3
+SolarPower: deviceType ElectricalSensor "M" 3/3
+SolarPower: serverCluster UserLabel "desc" 2/2
+SolarPower: serverCluster ElectricalPowerMeasurement "M" 3/3
+SolarPower: attribute Voltage "M" 3/3
+SolarPower: attribute ActiveCurrent "M" 3/3
+SolarPower: serverCluster ElectricalEnergyMeasurement "M" 3/3
+SolarPower: feature EXPE "M" 3/3
+BatteryStorage: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+BatteryStorage: resolved 138 f238c8759ea11567
+BatteryStorage: deviceType ElectricalSensor "M" 3/3
+BatteryStorage: serverCluster ElectricalPowerMeasurement "M" 3/3
+BatteryStorage: feature ALTC "M" 3/3
+BatteryStorage: attribute Voltage "M" 3/3
+BatteryStorage: attribute ActiveCurrent "M" 3/3
+BatteryStorage: serverCluster ElectricalEnergyMeasurement "M" 3/3
+BatteryStorage: feature EXPE "M" 3/3
+BatteryStorage: feature TAGLIST "M" 3/3
+BatteryStorage: deviceType ElectricalSensor "M" 3/3
+BatteryStorage: serverCluster ElectricalPowerMeasurement "M" 3/3
+BatteryStorage: feature DIRC "M" 3/3
+BatteryStorage: attribute Voltage "M" 3/3
+BatteryStorage: attribute ActiveCurrent "M" 3/3
+BatteryStorage: serverCluster ElectricalEnergyMeasurement "M" 3/3
+BatteryStorage: feature EXPE "M" 3/3
+BatteryStorage: feature TAGLIST "M" 3/3
+BatteryStorage: deviceType PowerSource "M" 3/3
+BatteryStorage: feature TAGLIST "M" 3/3
+BatteryStorage: feature WIRED "M" 3/3
+BatteryStorage: deviceType PowerSource "M" 3/3
+BatteryStorage: feature TAGLIST "M" 3/3
+BatteryStorage: feature BAT "M" 3/3
+BatteryStorage: attribute BatVoltage "M" 3/3
+BatteryStorage: attribute BatPercentRemaining "M" 3/3
+BatteryStorage: attribute BatTimeRemaining "M" 3/3
+BatteryStorage: attribute ActiveBatFaults "M" 3/3
+BatteryStorage: attribute BatCapacity "M" 3/3
+BatteryStorage: attribute BatTimeToFullCharge "M" 3/3
+BatteryStorage: attribute BatChargingCurrent "M" 3/3
+BatteryStorage: attribute ActiveBatChargeFaults "M" 3/3
+BatteryStorage: feature TAGLIST "M" 3/3
+BatteryStorage: deviceType DeviceEnergyManagement "M" 3/3
+BatteryStorage: feature PA "M" 3/3
+SecondaryNetworkInterface: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+SecondaryNetworkInterface: resolved 138 f238c8759ea11567
+SecondaryNetworkInterface: serverCluster NetworkCommissioning "M" 3/3
+SecondaryNetworkInterface: serverCluster ThreadNetworkDiagnostics "[Thread]" 0/1
+SecondaryNetworkInterface: serverCluster WiFiNetworkDiagnostics "[WiFi]" 0/1
+SecondaryNetworkInterface: serverCluster EthernetNetworkDiagnostics "[Ethernet]" 0/1
+Speaker: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+Speaker: resolved 138 f238c8759ea11567
+Speaker: serverCluster OnOff "M" 3/3
+Speaker: serverCluster LevelControl "M" 3/3
+CastingVideoPlayer: known 28 be94c4442b329a0b, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+CastingVideoPlayer: resolved 142 9a27d8b456e7901d
+CastingVideoPlayer: serverCluster OnOff "M" 3/3
+CastingVideoPlayer: serverCluster Messages "[Rev >= v2]" 2/2
+CastingVideoPlayer: serverCluster MediaPlayback "M" 3/3
+CastingVideoPlayer: serverCluster MediaInput "PhysicalInputs" 0/3
+CastingVideoPlayer: serverCluster KeypadInput "M" 3/3
+CastingVideoPlayer: serverCluster ContentLauncher "M" 3/3
+CastingVideoPlayer: serverCluster ApplicationLauncher "ContentAppPlatform" 0/3
+CastingVideoPlayer: feature AP "M" 3/3
+CastingVideoPlayer: serverCluster ContentControl "P, [Rev >= v2]" 2/2
+ContentApp: known 27 eecf43eaf36a6d15, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+ContentApp: resolved 140 a8dbf16645755e12
+ContentApp: serverCluster KeypadInput "M" 3/3
+ContentApp: serverCluster ApplicationLauncher "M" 3/3
+ContentApp: feature AP "X" 0/0
+ContentApp: serverCluster ApplicationBasic "M" 3/3
+ContentApp: clientCluster ContentAppObserver "ObserverClient" 0/3
+ModeSelect: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+ModeSelect: resolved 138 f238c8759ea11567
+ModeSelect: serverCluster ModeSelect "M" 3/3
+BasicVideoPlayer: known 27 8ebbaf5a57b5abfc, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+BasicVideoPlayer: resolved 140 03889cd7197e99b2
+BasicVideoPlayer: serverCluster OnOff "M" 3/3
+BasicVideoPlayer: serverCluster Messages "[Rev >= v2]" 2/2
+BasicVideoPlayer: serverCluster MediaPlayback "M" 3/3
+BasicVideoPlayer: serverCluster MediaInput "PhysicalInputs" 0/3
+BasicVideoPlayer: serverCluster KeypadInput "M" 3/3
+BasicVideoPlayer: serverCluster ContentControl "P, [Rev >= v2]" 2/2
+CastingVideoClient: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+CastingVideoClient: resolved 138 f238c8759ea11567
+CastingVideoClient: clientCluster OnOff "M" 3/3
+CastingVideoClient: clientCluster KeypadInput "M" 3/3
+CastingVideoClient: clientCluster ContentLauncher "M" 3/3
+CastingVideoClient: clientCluster ApplicationBasic "M" 3/3
+VideoRemoteControl: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+VideoRemoteControl: resolved 138 f238c8759ea11567
+VideoRemoteControl: clientCluster OnOff "M" 3/3
+VideoRemoteControl: clientCluster MediaPlayback "M" 3/3
+VideoRemoteControl: clientCluster KeypadInput "M" 3/3
+Fan: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+Fan: resolved 138 f238c8759ea11567
+Fan: condition GroupcastListenerCond "M" 3/3
+Fan: serverCluster Identify "M" 3/3
+Fan: serverCluster Groups "M" 3/3
+Fan: serverCluster FanControl "M" 3/3
+AirQualitySensor: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+AirQualitySensor: resolved 138 f238c8759ea11567
+AirQualitySensor: serverCluster Identify "M" 3/3
+AirQualitySensor: serverCluster AirQuality "M" 3/3
+AirPurifier: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+AirPurifier: resolved 138 f238c8759ea11567
+AirPurifier: serverCluster Identify "M" 3/3
+AirPurifier: serverCluster FanControl "M" 3/3
+IrrigationSystem: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+IrrigationSystem: resolved 138 f238c8759ea11567
+IrrigationSystem: deviceType WaterValve "M" 3/3
+WaterFreezeDetector: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+WaterFreezeDetector: resolved 138 f238c8759ea11567
+WaterFreezeDetector: serverCluster Identify "M" 3/3
+WaterFreezeDetector: serverCluster BooleanState "M" 3/3
+WaterFreezeDetector: event StateChange "M" 3/3
+WaterFreezeDetector: feature CHGEVENT "Rev >= v2" 2/2
+WaterValve: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+WaterValve: resolved 138 f238c8759ea11567
+WaterValve: serverCluster Identify "M" 3/3
+WaterValve: serverCluster ValveConfigurationAndControl "M" 3/3
+WaterLeakDetector: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+WaterLeakDetector: resolved 138 f238c8759ea11567
+WaterLeakDetector: serverCluster Identify "M" 3/3
+WaterLeakDetector: serverCluster BooleanState "M" 3/3
+WaterLeakDetector: event StateChange "M" 3/3
+WaterLeakDetector: feature CHGEVENT "Rev >= v2" 2/2
+RainSensor: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+RainSensor: resolved 138 f238c8759ea11567
+RainSensor: serverCluster Identify "M" 3/3
+RainSensor: serverCluster BooleanState "M" 3/3
+RainSensor: event StateChange "M" 3/3
+RainSensor: feature CHGEVENT "Rev >= v2" 2/2
+SoilSensor: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+SoilSensor: resolved 138 f238c8759ea11567
+SoilSensor: serverCluster Identify "M" 3/3
+SoilSensor: serverCluster SoilMeasurement "M" 3/3
+Refrigerator: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+Refrigerator: resolved 138 f238c8759ea11567
+Refrigerator: condition Cooler "M" 3/3
+Refrigerator: feature DEPONOFF "X" 0/0
+Refrigerator: attribute StartUpMode "X" 0/0
+Refrigerator: serverCluster ActivatedCarbonFilterMonitoring "[Rev >= v3]" 2/2
+Refrigerator: deviceType TemperatureControlledCabinet "M" 3/3
+TemperatureControlledCabinet: known 28 30258ad0869cbe96, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+TemperatureControlledCabinet: resolved 142 cfd8e9cd1bd7d2f9
+TemperatureControlledCabinet: serverCluster TemperatureControl "M" 3/3
+TemperatureControlledCabinet: feature TN "M" 3/3
+TemperatureControlledCabinet: feature TL "X" 0/0
+TemperatureControlledCabinet: serverCluster RefrigeratorAndTemperatureControlledCabinetMode "[Cooler]" 0/1
+TemperatureControlledCabinet: attribute StartUpMode "X" 0/0
+TemperatureControlledCabinet: feature DEPONOFF "X" 0/0
+TemperatureControlledCabinet: serverCluster OvenMode "[Heater]" 0/1
+TemperatureControlledCabinet: attribute StartUpMode "X" 0/0
+TemperatureControlledCabinet: feature DEPONOFF "X" 0/0
+TemperatureControlledCabinet: serverCluster OvenCavityOperationalState "[Heater]" 0/1
+TemperatureControlledCabinet: command Pause "X" 0/0
+TemperatureControlledCabinet: command Resume "X" 0/0
+TemperatureControlledCabinet: event OperationCompletion "M" 3/3
+RoomAirConditioner: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+RoomAirConditioner: resolved 138 f238c8759ea11567
+RoomAirConditioner: serverCluster Identify "M" 3/3
+RoomAirConditioner: serverCluster OnOff "M" 3/3
+RoomAirConditioner: feature DF "M" 3/3
+RoomAirConditioner: serverCluster Thermostat "M" 3/3
+LaundryWasher: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+LaundryWasher: resolved 138 f238c8759ea11567
+LaundryWasher: feature DF "M" 3/3
+LaundryWasher: feature DEPONOFF "X" 0/0
+LaundryWasher: attribute StartUpMode "X" 0/0
+LaundryWasher: serverCluster OperationalState "M" 3/3
+LaundryWasher: event OperationCompletion "M" 3/3
+RoboticVacuumCleaner: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+RoboticVacuumCleaner: resolved 138 f238c8759ea11567
+RoboticVacuumCleaner: serverCluster Identify "M" 3/3
+RoboticVacuumCleaner: serverCluster RvcRunMode "M" 3/3
+RoboticVacuumCleaner: serverCluster RvcOperationalState "M" 3/3
+RoboticVacuumCleaner: event OperationCompletion "M" 3/3
+Dishwasher: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+Dishwasher: resolved 138 f238c8759ea11567
+Dishwasher: feature DF "M" 3/3
+Dishwasher: attribute StartUpMode "X" 0/0
+Dishwasher: feature DEPONOFF "X" 0/0
+Dishwasher: serverCluster OperationalState "M" 3/3
+Dishwasher: event OperationCompletion "M" 3/3
+SmokeCoAlarm: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+SmokeCoAlarm: resolved 138 f238c8759ea11567
+SmokeCoAlarm: serverCluster Identify "M" 3/3
+SmokeCoAlarm: serverCluster SmokeCoAlarm "M" 3/3
+SmokeCoAlarm: deviceType PowerSource "M" 3/3
+CookSurface: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+CookSurface: resolved 138 f238c8759ea11567
+CookSurface: feature OFFONLY "M" 3/3
+CookSurface: feature TL "M" 3/3
+CookSurface: feature TN "X" 0/0
+Cooktop: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+Cooktop: resolved 138 f238c8759ea11567
+Cooktop: serverCluster OnOff "M" 3/3
+Cooktop: feature OFFONLY "M" 3/3
+MicrowaveOven: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+MicrowaveOven: resolved 138 f238c8759ea11567
+MicrowaveOven: serverCluster OperationalState "M" 3/3
+MicrowaveOven: attribute CountdownTime "M" 3/3
+MicrowaveOven: event OperationCompletion "M" 3/3
+MicrowaveOven: feature WND "X" 0/0
+MicrowaveOven: feature DIR "X" 0/0
+MicrowaveOven: serverCluster MicrowaveOvenMode "M" 3/3
+MicrowaveOven: serverCluster MicrowaveOvenControl "M" 3/3
+ExtractorHood: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+ExtractorHood: resolved 138 f238c8759ea11567
+ExtractorHood: serverCluster FanControl "M" 3/3
+ExtractorHood: feature RCK "X" 0/0
+ExtractorHood: feature WND "X" 0/0
+ExtractorHood: feature DIR "X" 0/0
+Oven: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+Oven: resolved 138 f238c8759ea11567
+Oven: condition Heater "M" 3/3
+Oven: deviceType TemperatureControlledCabinet "M" 3/3
+LaundryDryer: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+LaundryDryer: resolved 138 f238c8759ea11567
+LaundryDryer: feature DEPONOFF "X" 0/0
+LaundryDryer: attribute StartUpMode "X" 0/0
+LaundryDryer: feature DF "M" 3/3
+LaundryDryer: serverCluster OperationalState "M" 3/3
+LaundryDryer: event OperationCompletion "M" 3/3
+NetworkInfrastructureManager: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+NetworkInfrastructureManager: resolved 138 f238c8759ea11567
+NetworkInfrastructureManager: condition Ip "M" 3/3
+NetworkInfrastructureManager: condition IPv4 "M" 3/3
+NetworkInfrastructureManager: condition IPv6 "M" 3/3
+NetworkInfrastructureManager: condition Ethernet "M" 3/3
+NetworkInfrastructureManager: condition WiFi "M" 3/3
+NetworkInfrastructureManager: condition Thread "M" 3/3
+NetworkInfrastructureManager: serverCluster ThreadNetworkDiagnostics "M" 3/3
+NetworkInfrastructureManager: serverCluster WiFiNetworkManagement "M" 3/3
+NetworkInfrastructureManager: serverCluster ThreadBorderRouterManagement "M" 3/3
+NetworkInfrastructureManager: serverCluster ThreadNetworkDirectory "M" 3/3
+ThreadBorderRouter: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+ThreadBorderRouter: resolved 138 f238c8759ea11567
+ThreadBorderRouter: serverCluster ThreadNetworkDiagnostics "M" 3/3
+ThreadBorderRouter: serverCluster ThreadBorderRouterManagement "M" 3/3
+OnOffLight: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+OnOffLight: resolved 138 f238c8759ea11567
+OnOffLight: condition GroupcastListenerCond "M" 3/3
+OnOffLight: serverCluster Identify "M" 3/3
+OnOffLight: command TriggerEffect "M" 3/3
+OnOffLight: serverCluster Groups "M" 3/3
+OnOffLight: serverCluster OnOff "M" 3/3
+OnOffLight: feature LT "M" 3/3
+OnOffLight: feature OO "M" 3/3
+OnOffLight: feature LT "M" 3/3
+OnOffLight: serverCluster ScenesManagement "M" 3/3
+OnOffLight: command CopyScene "M" 3/3
+DimmableLight: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+DimmableLight: resolved 138 f238c8759ea11567
+DimmableLight: condition GroupcastListenerCond "Rev >= v4" 2/2
+DimmableLight: serverCluster Identify "M" 3/3
+DimmableLight: command TriggerEffect "M" 3/3
+DimmableLight: serverCluster Groups "M" 3/3
+DimmableLight: serverCluster OnOff "M" 3/3
+DimmableLight: feature LT "M" 3/3
+DimmableLight: serverCluster LevelControl "M" 3/3
+DimmableLight: feature LT "M" 3/3
+DimmableLight: feature OO "M" 3/3
+DimmableLight: serverCluster ScenesManagement "M" 3/3
+DimmableLight: command CopyScene "M" 3/3
+OnOffLightSwitch: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+OnOffLightSwitch: resolved 138 f238c8759ea11567
+OnOffLightSwitch: serverCluster Identify "M" 3/3
+OnOffLightSwitch: clientCluster Identify "M" 3/3
+OnOffLightSwitch: clientCluster OnOff "M" 3/3
+DimmerSwitch: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+DimmerSwitch: resolved 138 f238c8759ea11567
+DimmerSwitch: serverCluster Identify "M" 3/3
+DimmerSwitch: clientCluster Identify "M" 3/3
+DimmerSwitch: clientCluster OnOff "M" 3/3
+DimmerSwitch: clientCluster LevelControl "M" 3/3
+ColorDimmerSwitch: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+ColorDimmerSwitch: resolved 138 f238c8759ea11567
+ColorDimmerSwitch: serverCluster Identify "M" 3/3
+ColorDimmerSwitch: clientCluster Identify "M" 3/3
+ColorDimmerSwitch: clientCluster OnOff "M" 3/3
+ColorDimmerSwitch: clientCluster LevelControl "M" 3/3
+ColorDimmerSwitch: clientCluster ColorControl "M" 3/3
+LightSensor: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+LightSensor: resolved 138 f238c8759ea11567
+LightSensor: serverCluster Identify "M" 3/3
+LightSensor: serverCluster IlluminanceMeasurement "M" 3/3
+OccupancySensor: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+OccupancySensor: resolved 138 f238c8759ea11567
+OccupancySensor: serverCluster Identify "M" 3/3
+OccupancySensor: serverCluster OccupancySensing "M" 3/3
+OnOffPlugInUnit: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+OnOffPlugInUnit: resolved 138 f238c8759ea11567
+OnOffPlugInUnit: condition GroupcastListenerCond "M" 3/3
+OnOffPlugInUnit: serverCluster Identify "M" 3/3
+OnOffPlugInUnit: command TriggerEffect "M" 3/3
+OnOffPlugInUnit: serverCluster Groups "M" 3/3
+OnOffPlugInUnit: serverCluster OnOff "M" 3/3
+OnOffPlugInUnit: feature LT "M" 3/3
+OnOffPlugInUnit: feature OO "M" 3/3
+OnOffPlugInUnit: feature LT "M" 3/3
+OnOffPlugInUnit: serverCluster ScenesManagement "M" 3/3
+OnOffPlugInUnit: command CopyScene "M" 3/3
+DimmablePlugInUnit: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+DimmablePlugInUnit: resolved 138 f238c8759ea11567
+DimmablePlugInUnit: condition GroupcastListenerCond "M" 3/3
+DimmablePlugInUnit: serverCluster Identify "M" 3/3
+DimmablePlugInUnit: command TriggerEffect "M" 3/3
+DimmablePlugInUnit: serverCluster Groups "M" 3/3
+DimmablePlugInUnit: serverCluster OnOff "M" 3/3
+DimmablePlugInUnit: feature LT "M" 3/3
+DimmablePlugInUnit: serverCluster LevelControl "M" 3/3
+DimmablePlugInUnit: feature OO "M" 3/3
+DimmablePlugInUnit: feature LT "M" 3/3
+DimmablePlugInUnit: serverCluster ScenesManagement "M" 3/3
+DimmablePlugInUnit: command CopyScene "M" 3/3
+ColorTemperatureLight: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+ColorTemperatureLight: resolved 138 f238c8759ea11567
+ColorTemperatureLight: condition GroupcastListenerCond "Rev >= v5" 2/2
+ColorTemperatureLight: serverCluster Identify "M" 3/3
+ColorTemperatureLight: command TriggerEffect "M" 3/3
+ColorTemperatureLight: serverCluster Groups "M" 3/3
+ColorTemperatureLight: serverCluster OnOff "M" 3/3
+ColorTemperatureLight: feature LT "M" 3/3
+ColorTemperatureLight: serverCluster LevelControl "M" 3/3
+ColorTemperatureLight: feature OO "M" 3/3
+ColorTemperatureLight: feature LT "M" 3/3
+ColorTemperatureLight: serverCluster ScenesManagement "M" 3/3
+ColorTemperatureLight: command CopyScene "M" 3/3
+ColorTemperatureLight: serverCluster ColorControl "M" 3/3
+ColorTemperatureLight: feature CT "M" 3/3
+ColorTemperatureLight: attribute RemainingTime "M" 3/3
+ExtendedColorLight: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+ExtendedColorLight: resolved 138 f238c8759ea11567
+ExtendedColorLight: condition GroupcastListenerCond "Rev >= v5" 2/2
+ExtendedColorLight: serverCluster Identify "M" 3/3
+ExtendedColorLight: command TriggerEffect "M" 3/3
+ExtendedColorLight: serverCluster Groups "M" 3/3
+ExtendedColorLight: serverCluster OnOff "M" 3/3
+ExtendedColorLight: feature LT "M" 3/3
+ExtendedColorLight: serverCluster LevelControl "M" 3/3
+ExtendedColorLight: feature OO "M" 3/3
+ExtendedColorLight: feature LT "M" 3/3
+ExtendedColorLight: serverCluster ScenesManagement "M" 3/3
+ExtendedColorLight: command CopyScene "M" 3/3
+ExtendedColorLight: serverCluster ColorControl "M" 3/3
+ExtendedColorLight: feature XY "M" 3/3
+ExtendedColorLight: feature CT "M" 3/3
+ExtendedColorLight: attribute RemainingTime "M" 3/3
+MountedOnOffControl: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+MountedOnOffControl: resolved 138 f238c8759ea11567
+MountedOnOffControl: condition GroupcastListenerCond "M" 3/3
+MountedOnOffControl: serverCluster Identify "M" 3/3
+MountedOnOffControl: command TriggerEffect "M" 3/3
+MountedOnOffControl: serverCluster Groups "M" 3/3
+MountedOnOffControl: serverCluster OnOff "M" 3/3
+MountedOnOffControl: feature LT "M" 3/3
+MountedOnOffControl: feature OO "M" 3/3
+MountedOnOffControl: feature LT "M" 3/3
+MountedOnOffControl: serverCluster ScenesManagement "M" 3/3
+MountedOnOffControl: command CopyScene "M" 3/3
+MountedDimmableLoadControl: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+MountedDimmableLoadControl: resolved 138 f238c8759ea11567
+MountedDimmableLoadControl: condition GroupcastListenerCond "M" 3/3
+MountedDimmableLoadControl: serverCluster Identify "M" 3/3
+MountedDimmableLoadControl: command TriggerEffect "M" 3/3
+MountedDimmableLoadControl: serverCluster Groups "M" 3/3
+MountedDimmableLoadControl: serverCluster OnOff "M" 3/3
+MountedDimmableLoadControl: feature LT "M" 3/3
+MountedDimmableLoadControl: serverCluster LevelControl "M" 3/3
+MountedDimmableLoadControl: feature OO "M" 3/3
+MountedDimmableLoadControl: feature LT "M" 3/3
+MountedDimmableLoadControl: serverCluster ScenesManagement "M" 3/3
+MountedDimmableLoadControl: command CopyScene "M" 3/3
+JointFabricAdministrator: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+JointFabricAdministrator: resolved 138 f238c8759ea11567
+JointFabricAdministrator: serverCluster JointFabricDatastore "M" 3/3
+JointFabricAdministrator: serverCluster JointFabricAdministrator "M" 3/3
+Intercom: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+Intercom: resolved 138 f238c8759ea11567
+Intercom: condition TlsCertificatesCond "M" 3/3
+Intercom: condition PowerSourceCond "M" 3/3
+Intercom: condition TimeSyncWithNtpcCond "M" 3/3
+Intercom: condition TimeSyncWithClientCond "M" 3/3
+Intercom: condition TimeSyncWithTzCond "M" 3/3
+Intercom: serverCluster CameraAvStreamManagement "M" 3/3
+Intercom: feature ADO "M" 3/3
+Intercom: feature SNP "X" 0/0
+Intercom: serverCluster WebRtcTransportProvider "M" 3/3
+Intercom: clientCluster WebRtcTransportProvider "M" 3/3
+Intercom: serverCluster WebRtcTransportRequestor "M" 3/3
+Intercom: clientCluster WebRtcTransportRequestor "M" 3/3
+Intercom: deviceType GenericSwitch "M" 3/3
+Intercom: feature MS "M" 3/3
+AudioDoorbell: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+AudioDoorbell: resolved 138 f238c8759ea11567
+AudioDoorbell: condition TlsCertificatesCond "M" 3/3
+AudioDoorbell: condition PowerSourceCond "M" 3/3
+AudioDoorbell: serverCluster Identify "M" 3/3
+AudioDoorbell: serverCluster Switch "M" 3/3
+AudioDoorbell: serverCluster CameraAvStreamManagement "M" 3/3
+AudioDoorbell: feature ADO "M" 3/3
+AudioDoorbell: feature SNP "X" 0/0
+AudioDoorbell: feature VDO "X" 0/0
+AudioDoorbell: serverCluster WebRtcTransportProvider "M" 3/3
+AudioDoorbell: clientCluster WebRtcTransportRequestor "M" 3/3
+AudioDoorbell: clientCluster Chime "M" 3/3
+Camera: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+Camera: resolved 138 f238c8759ea11567
+Camera: condition TlsCertificatesCond "M" 3/3
+Camera: condition PowerSourceCond "M" 3/3
+Camera: condition TimeSyncWithNtpcCond "M" 3/3
+Camera: condition TimeSyncWithClientCond "M" 3/3
+Camera: condition TimeSyncWithTzCond "M" 3/3
+Camera: condition TlsClientCond "M" 3/3
+Camera: serverCluster CameraAvStreamManagement "M" 3/3
+Camera: feature VDO "M" 3/3
+Camera: feature ADO "M" 3/3
+Camera: feature SNP "M" 3/3
+Camera: serverCluster WebRtcTransportProvider "M" 3/3
+Camera: clientCluster WebRtcTransportRequestor "M" 3/3
+Camera: feature TWODCART "M" 3/3
+VideoDoorbell: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+VideoDoorbell: resolved 138 f238c8759ea11567
+VideoDoorbell: deviceType Camera "M" 3/3
+VideoDoorbell: deviceType Doorbell "M" 3/3
+FloodlightCamera: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+FloodlightCamera: resolved 138 f238c8759ea11567
+FloodlightCamera: deviceType OnOffLight "M" 3/3
+FloodlightCamera: deviceType Camera "M" 3/3
+SnapshotCamera: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+SnapshotCamera: resolved 138 f238c8759ea11567
+SnapshotCamera: condition PowerSourceCond "M" 3/3
+SnapshotCamera: condition TimeSyncWithTzCond "M" 3/3
+SnapshotCamera: feature TWODCART "M" 3/3
+SnapshotCamera: serverCluster CameraAvStreamManagement "M" 3/3
+SnapshotCamera: feature SNP "M" 3/3
+SnapshotCamera: feature VDO "X" 0/0
+SnapshotCamera: feature ADO "X" 0/0
+Chime: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+Chime: resolved 138 f238c8759ea11567
+Chime: serverCluster Chime "M" 3/3
+CameraController: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+CameraController: resolved 138 f238c8759ea11567
+CameraController: clientCluster WebRtcTransportProvider "M" 3/3
+CameraController: serverCluster WebRtcTransportRequestor "M" 3/3
+Doorbell: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+Doorbell: resolved 138 f238c8759ea11567
+Doorbell: serverCluster Identify "M" 3/3
+Doorbell: serverCluster Switch "M" 3/3
+Doorbell: feature MS "M" 3/3
+Doorbell: clientCluster Chime "M" 3/3
+WindowCovering: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+WindowCovering: resolved 138 f238c8759ea11567
+WindowCovering: condition GroupcastListenerCond "Active, O" 1/3
+WindowCovering: serverCluster Identify "M" 3/3
+WindowCovering: serverCluster Groups "Active, O" 1/3
+WindowCovering: serverCluster WindowCovering "M" 3/3
+WindowCovering: serverCluster ClosureControl "X" 0/0
+WindowCovering: serverCluster ClosureDimension "X" 0/0
+WindowCoveringController: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+WindowCoveringController: resolved 138 f238c8759ea11567
+WindowCoveringController: condition GroupcastSenderCond "Active, O" 1/3
+WindowCoveringController: clientCluster Groups "Active, O" 1/3
+WindowCoveringController: clientCluster WindowCovering "M" 3/3
+Closure: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+Closure: resolved 138 f238c8759ea11567
+Closure: feature TAGLIST "M" 3/3
+Closure: serverCluster Identify "M" 3/3
+Closure: serverCluster WindowCovering "X" 0/0
+Closure: serverCluster ClosureControl "M" 3/3
+Closure: serverCluster ClosureDimension "X" 0/0
+ClosurePanel: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+ClosurePanel: resolved 138 f238c8759ea11567
+ClosurePanel: feature TAGLIST "M" 3/3
+ClosurePanel: serverCluster WindowCovering "X" 0/0
+ClosurePanel: serverCluster ClosureControl "X" 0/0
+ClosurePanel: serverCluster ClosureDimension "M" 3/3
+ClosureController: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+ClosureController: resolved 138 f238c8759ea11567
+ClosureController: clientCluster ClosureControl "M" 3/3
+Thermostat: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+Thermostat: resolved 138 f238c8759ea11567
+Thermostat: condition GroupcastListenerCond "Active" 0/3
+Thermostat: serverCluster Identify "M" 3/3
+Thermostat: serverCluster Groups "Active" 0/3
+Thermostat: serverCluster Thermostat "M" 3/3
+Thermostat: clientCluster AmbientContextSensing "P, [Rev >= v6]" 2/2
+TemperatureSensor: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+TemperatureSensor: resolved 138 f238c8759ea11567
+TemperatureSensor: serverCluster TemperatureMeasurement "M" 3/3
+TemperatureSensor: serverCluster Identify "M" 3/3
+Pump: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+Pump: resolved 138 f238c8759ea11567
+Pump: serverCluster Identify "M" 3/3
+Pump: serverCluster OnOff "M" 3/3
+Pump: serverCluster PumpConfigurationAndControl "M" 3/3
+PumpController: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+PumpController: resolved 138 f238c8759ea11567
+PumpController: serverCluster Identify "M" 3/3
+PumpController: clientCluster OnOff "M" 3/3
+PumpController: clientCluster PumpConfigurationAndControl "M" 3/3
+PressureSensor: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+PressureSensor: resolved 138 f238c8759ea11567
+PressureSensor: serverCluster Identify "M" 3/3
+PressureSensor: serverCluster PressureMeasurement "M" 3/3
+FlowSensor: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+FlowSensor: resolved 138 f238c8759ea11567
+FlowSensor: serverCluster Identify "M" 3/3
+FlowSensor: serverCluster FlowMeasurement "M" 3/3
+HumiditySensor: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+HumiditySensor: resolved 138 f238c8759ea11567
+HumiditySensor: serverCluster Identify "M" 3/3
+HumiditySensor: serverCluster RelativeHumidityMeasurement "M" 3/3
+HeatPump: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+HeatPump: resolved 138 f238c8759ea11567
+HeatPump: deviceType PowerSource "M" 3/3
+HeatPump: feature WIRED "M" 3/3
+HeatPump: feature TAGLIST "M" 3/3
+HeatPump: serverCluster UserLabel "M" 3/3
+HeatPump: feature TAGLIST "M" 3/3
+HeatPump: feature TAGLIST "M" 3/3
+HeatPump: deviceType DeviceEnergyManagement "M" 3/3
+HeatPump: feature PA "M" 3/3
+HeatPump: deviceType ElectricalSensor "M" 3/3
+HeatPump: serverCluster ElectricalPowerMeasurement "M" 3/3
+HeatPump: feature ALTC "M" 3/3
+HeatPump: attribute Voltage "M" 3/3
+HeatPump: attribute ActiveCurrent "M" 3/3
+HeatPump: serverCluster ElectricalEnergyMeasurement "M" 3/3
+ThermostatController: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+ThermostatController: resolved 138 f238c8759ea11567
+ThermostatController: clientCluster Thermostat "M" 3/3
+EnergyEvse: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+EnergyEvse: resolved 138 f238c8759ea11567
+EnergyEvse: serverCluster EnergyEvse "M" 3/3
+EnergyEvse: serverCluster EnergyEvseMode "M" 3/3
+EnergyEvse: deviceType PowerSource "M" 3/3
+EnergyEvse: deviceType DeviceEnergyManagement "M" 3/3
+EnergyEvse: feature PFR "M" 3/3
+EnergyEvse: feature PA "desc" 2/2
+EnergyEvse: deviceType ElectricalSensor "M" 3/3
+EnergyEvse: serverCluster ElectricalPowerMeasurement "M" 3/3
+EnergyEvse: serverCluster ElectricalEnergyMeasurement "M" 3/3
+DeviceEnergyManagement: known 27 5de481b65b15ad51, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+DeviceEnergyManagement: resolved 140 14cb182969115596
+DeviceEnergyManagement: serverCluster DeviceEnergyManagement "M" 3/3
+DeviceEnergyManagement: feature PA "[ControllableEsa].a+" 0/1
+DeviceEnergyManagement: feature STA "[ControllableEsa].a+" 0/1
+DeviceEnergyManagement: feature PAU "[ControllableEsa].a+" 0/1
+DeviceEnergyManagement: feature FA "[ControllableEsa].a+" 0/1
+DeviceEnergyManagement: feature CON "[ControllableEsa].a+" 0/1
+DeviceEnergyManagement: serverCluster DeviceEnergyManagementMode "ControllableEsa, O" 1/3
+WaterHeater: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+WaterHeater: resolved 138 f238c8759ea11567
+WaterHeater: serverCluster WaterHeaterManagement "M" 3/3
+WaterHeater: serverCluster WaterHeaterMode "M" 3/3
+WaterHeater: serverCluster Thermostat "M" 3/3
+WaterHeater: feature HEAT "M" 3/3
+WaterHeater: feature PFR "M" 3/3
+WaterHeater: deviceType ElectricalSensor "desc" 2/2
+WaterHeater: serverCluster ElectricalPowerMeasurement "M" 3/3
+WaterHeater: serverCluster ElectricalEnergyMeasurement "M" 3/3
+ElectricalSensor: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+ElectricalSensor: resolved 138 f238c8759ea11567
+ElectricalSensor: serverCluster PowerTopology "M" 3/3
+ElectricalUtilityMeter: known 27 20ddba7a38e56e10, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+ElectricalUtilityMeter: resolved 140 314dae5a470db45d
+ElectricalUtilityMeter: condition TimeSyncCond "M" 3/3
+ElectricalUtilityMeter: serverCluster MeterIdentification "M" 3/3
+MeterReferencePoint: known 27 20ddba7a38e56e10, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+MeterReferencePoint: resolved 140 314dae5a470db45d
+MeterReferencePoint: condition TimeSyncCond "M" 3/3
+MeterReferencePoint: serverCluster Identify "M" 3/3
+MeterReferencePoint: deviceType ElectricalEnergyTariff "[ElectricalEnergy].a+" 0/1
+MeterReferencePoint: attribute TariffUnit "M" 3/3
+MeterReferencePoint: deviceType ElectricalMeter "[ElectricalEnergy].a+" 0/1
+ElectricalEnergyTariff: known 27 b0ae3d0a6aa59418, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+ElectricalEnergyTariff: resolved 140 2b64eecfdffcbd0b
+ElectricalEnergyTariff: feature TAGLIST "M" 3/3
+ElectricalEnergyTariff: serverCluster CommodityPrice "[ActiveTariff].a+" 0/1
+ElectricalMeter: known 27 b0ae3d0a6aa59418, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+ElectricalMeter: resolved 140 2b64eecfdffcbd0b
+ElectricalMeter: serverCluster ElectricalPowerMeasurement "M" 3/3
+ElectricalMeter: serverCluster ElectricalEnergyMeasurement "M" 3/3
+ElectricalMeter: deviceType ElectricalSensor "M" 3/3
+ControlBridge: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+ControlBridge: resolved 138 f238c8759ea11567
+ControlBridge: condition GroupcastSenderCond "M" 3/3
+ControlBridge: serverCluster Identify "M" 3/3
+ControlBridge: clientCluster Identify "M" 3/3
+ControlBridge: clientCluster Groups "M" 3/3
+ControlBridge: clientCluster OnOff "M" 3/3
+ControlBridge: clientCluster LevelControl "M" 3/3
+ControlBridge: clientCluster ScenesManagement "M" 3/3
+ControlBridge: clientCluster ColorControl "M" 3/3
+OnOffSensor: known 26 eba43483312dbc0c, features 3 0ed0bb6ceb1819cd, in scope 45 2efa6c0961952b77
+OnOffSensor: resolved 138 f238c8759ea11567
+OnOffSensor: serverCluster Identify "M" 3/3
+OnOffSensor: clientCluster Identify "M" 3/3
+OnOffSensor: clientCluster OnOff "M" 3/3
+no type: known 3 0ed0bb6ceb1819cd

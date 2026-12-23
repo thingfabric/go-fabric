@@ -30,10 +30,6 @@ type ServerConfig struct {
 	// over the role's tree, with its ACL lister set. It is also the
 	// [im.ACLChecker] the handlers consult.
 	Dispatcher im.Dispatcher
-	// Qualities answers the wildcard-read path flags for the served
-	// clusters; nil skips no Diagnostics cluster and knows no Fixed
-	// attribute beyond the globals.
-	Qualities im.ElementQualities
 	// MaxPathsPerInvoke bounds the invokes of one InvokeRequest
 	// (InteractionServer.ts:1022-1027); 0 is 1, the Matter default.
 	MaxPathsPerInvoke int
@@ -396,13 +392,10 @@ func requestSubject(x *exchange.Exchange, fabricFiltered, timed bool) contract.S
 	}
 }
 
-// requestContext is the context a served request runs under: with the
-// wildcard-read qualities when configured and the role's facts of the session
+// requestContext is the context a served request runs under: with the role's
+// facts of the session
 // ([ServerConfig].RequestContext).
 func (s *Server) requestContext(ctx context.Context, x *exchange.Exchange) context.Context {
-	if s.cfg.Qualities != nil {
-		ctx = im.WithElementQualities(ctx, s.cfg.Qualities)
-	}
 	if s.cfg.RequestContext != nil {
 		ctx = s.cfg.RequestContext(ctx, x.Session())
 	}

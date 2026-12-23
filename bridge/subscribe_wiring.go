@@ -19,6 +19,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // wireMeasurementListeners binds every bridged endpoint whose
@@ -386,6 +387,7 @@ func (b *Bridge) wireAttributeNotifiers(set *listenerSet, mgr *subscription.Mana
 			r, reports := srv.(contract.AttributeReportNotifier)
 			if !reports {
 				set.add(notifier.OnAttributeChange(func(ctx context.Context, change contract.Change) {
+					observe.LogTo(ctx, b.logger)
 					b.reportServerChange(ctx, mgr, ep, clusterID, change, true)
 				}))
 				continue
@@ -394,12 +396,14 @@ func (b *Bridge) wireAttributeNotifiers(set *listenerSet, mgr *subscription.Mana
 			// once advances the version before its report marks it dirty.
 			// The report advances nothing ([Bridge.quieterChanged]).
 			settle := set.settlerFor(ep, clusterID)
-			// The change listener takes nothing from the change's ctx:
-			// the version advance is the module's.
-			set.add(notifier.OnAttributeChange(func(_ context.Context, change contract.Change) {
+			// The version advance is the module's and takes nothing from the
+			// change's ctx.
+			set.add(notifier.OnAttributeChange(func(ctx context.Context, change contract.Change) {
+				observe.LogTo(ctx, b.logger)
 				b.quieterChanged(ep, clusterID, change, settle)
 			}))
 			set.add(r.OnAttributeReport(func(ctx context.Context, change contract.Change) {
+				observe.LogTo(ctx, b.logger)
 				b.reportServerChange(ctx, mgr, ep, clusterID, change, false)
 			}))
 		}

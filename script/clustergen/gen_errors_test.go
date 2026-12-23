@@ -48,7 +48,7 @@ func TestGenerateRejects(t *testing.T) {
 		// A bound the runtime could not compute is no expression that
 		// admits every value (R2-P0-par-B05).
 		{"unknown bound node", `{"id":1,"name":"A","attributes":[{"id":0,"name":"X","effective":{"type":"uint8","metatype":"integer","primitive":"uint8","constraint":{"text":"max sqrt(4)","max":{"type":"sqrt","args":[4]}}}}],"commands":[],"events":[]}`, `unknown bound node type "sqrt"`},
-		{"unknown bound node in a struct field", `{"id":1,"name":"A","attributes":[],"commands":[],"events":[],"datatypes":[{"name":"S","type":"struct","metatype":"object","primitive":"struct","fields":[{"id":0,"name":"F","type":"uint8","metatype":"integer","primitive":"uint8","constraint":{"text":"min ?","min":{"type":"-","lhs":1}}}]}]}`, `without both operands`},
+		{"unknown bound node in a struct field", `{"id":1,"name":"A","attributes":[],"commands":[],"events":[],"datatypes":[{"name":"S","type":"struct","metatype":"object","primitive":"struct","fields":[{"id":0,"name":"F","type":"uint8","metatype":"integer","primitive":"uint8","constraint":{"text":"min ?","min":{"type":"-","lhs":1}}}]}]}`, `without its operands`},
 		// A form the generator does not render is refused, not dropped
 		// (wizard-6b §2 gen Q1): a stated default it cannot carry
 		// (R2-P6-par-2703), a privilege letter (R2-P6-acl-2704), an event
@@ -141,7 +141,7 @@ func TestGenerateShapes(t *testing.T) {
 	src := string(o.Source)
 	for _, want := range []string{
 		"type AnonEntry struct", "spec.DecodeIntIn[int8](8, -5, 5)", "[]spec.Nullable[uint8]", "spec.DecodeBytesIn(4, 4)",
-		"Single float32", "Double float64", "Struct: PairDef", "float64(1.5)", "PairResponseCommand", "EncodeTLVField",
+		"Single float32", "Double float64", "Struct: PairDef", "spec.NumberDefault(1.5)", "PairResponseCommand", "EncodeTLVField",
 		"spec.DecodeUintIn[uint8](8, 50, 255)", "spec.DecodeStringIn(0, 8)", "spec.PriorityDebug", `Base: "Base"`,
 		"spec.DecodeOptional(spec.DecodeNullable(spec.DecodeStruct[Pair]))", "decodeAttrRec", "spec.DecodeInt[int16](16)",
 		"type Inline struct", "spec.DecodeBytes)",

@@ -2,7 +2,6 @@
   {"file":"bridge/commissioning_attempt_limit_parity_matterjs_test.go","noFile":6},
   {"file":"bridge/dormant_wiring_test.go","beyondEnd":1},
   {"file":"bridge/fields_reader_held_test.go","noFile":2},
-  {"file":"bridge/group_membership.go","noFile":1},
   {"file":"bridge/imwrite_parity_matterjs_test.go","noFile":1},
   {"file":"bridge/interaction_protocol_parity_matterjs_test.go","noFile":3},
   {"file":"bridge/is1_write_bound_parity_matterjs_test.go","noFile":1},

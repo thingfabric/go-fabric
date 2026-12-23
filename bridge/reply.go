@@ -849,30 +849,6 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 			_ = enc.EndContainer()
 		}
 		_ = enc.EndContainer()
-	case []mattercore.GroupInfoMapStruct:
-		// GroupKeyManagement.GroupTable (Matter §11.2.6.2).
-		// fabric-sensitive list of struct{ GroupId u16, Endpoints
-		// list<u16>, GroupName string (optional: left out when nil, as
-		// matter.js leaves it out for a group without a name), FabricIndex
-		// u8 }, every integer
-		// at its smallest width as matter.js writes it (group_table
-		// fixture).
-		enc.StartArray(tag)
-		for _, m := range x {
-			enc.StartStruct(tlv.AnonymousTag())
-			enc.PutUint(tlv.ContextTag(1), uint64(m.GroupID))
-			enc.StartArray(tlv.ContextTag(2))
-			for _, ep := range m.Endpoints {
-				enc.PutUint(tlv.AnonymousTag(), uint64(ep))
-			}
-			_ = enc.EndContainer()
-			if m.GroupName != nil {
-				enc.PutUTF8(tlv.ContextTag(3), *m.GroupName)
-			}
-			enc.PutUint(tlv.ContextTag(254), uint64(m.FabricIndex))
-			_ = enc.EndContainer()
-		}
-		_ = enc.EndContainer()
 	case matterlock.LockOperationEvent:
 		// DoorLock §5.2.11.3 LockOperation. Field tags per matter.js
 		// door-lock-cluster.element.ts:181-195:
@@ -979,8 +955,6 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		}
 		enc.PutUint(tlv.ContextTag(254), uint64(x.FabricIndex))
 		_ = enc.EndContainer()
-	case []mattercore.SceneInfoStruct:
-		encodeSceneInfoList(enc, tag, x)
 	default:
 		return false
 	}

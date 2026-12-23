@@ -302,7 +302,7 @@ func TestSecureChannelRefusalOrder(t *testing.T) {
 				}
 				beginPase(t, r.b, HandshakeKey{InitiatorNodeID: tc.claim, ExchangeID: stepExchange})
 				if tc.lockedOut {
-					r.b.engagePaseLockout(0)
+					r.b.gate.lockOut(r.b.clk().Now())
 				}
 				p := newPipelinePeer(t, r.b, r.net, ours)
 				// The continuations first: none of them ends the pairing here.

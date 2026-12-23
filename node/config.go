@@ -1067,11 +1067,10 @@ type OTAConfig struct {
 	// :748-754 ignores the update, :864 sends requestorCanConsent only
 	// with it; at effbe2151).
 	CanConsent bool
-	// AnnouncedUpdateQueryDelay, when set, replaces the random 1-600 s wait
-	// between an UpdateAvailable or Urgent announcement and the query it
-	// schedules — matter.js's announcedUpdateQueryDelay
-	// (OtaSoftwareUpdateRequestorServer.ts:419, :1323).
-	AnnouncedUpdateQueryDelay *time.Duration
+	// AnnouncedUpdateQueryDelay is the wait between an UpdateAvailable or Urgent
+	// announcement and the query it schedules; 0 is a random 1-600 s
+	// (OtaSoftwareUpdateRequestorServer.ts:419, :1358-1367 at effbe2151).
+	AnnouncedUpdateQueryDelay time.Duration
 	// TransferProtocols are the download protocols the requestor announces
 	// (mattercore.OTARequestorConfig.TransferProtocols); empty is BDX
 	// alone. Add [OTADownloadHTTPS] only where the node reaches the image
@@ -1363,8 +1362,8 @@ func (c *Config) boundErrors() []error {
 		if o.HTTPSIdleTimeout < 0 {
 			errs = append(errs, fmt.Errorf("node: OTA.HTTPSIdleTimeout %v is negative", o.HTTPSIdleTimeout))
 		}
-		if d := o.AnnouncedUpdateQueryDelay; d != nil && *d < 0 {
-			errs = append(errs, fmt.Errorf("node: OTA.AnnouncedUpdateQueryDelay %v is negative", *d))
+		if o.AnnouncedUpdateQueryDelay < 0 {
+			errs = append(errs, fmt.Errorf("node: OTA.AnnouncedUpdateQueryDelay %v is negative", o.AnnouncedUpdateQueryDelay))
 		}
 	}
 	if dt := c.ProductDescription.DeviceType; dt != 0 {

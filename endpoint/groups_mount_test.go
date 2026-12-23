@@ -327,7 +327,7 @@ func TestScenesMountWiresOnOffScenesPort(t *testing.T) {
 	}
 	valid := func() bool {
 		v, _ := scenes.MatterRead(ctx, 0x0002)
-		si, _ := v.([]mattercore.SceneInfoStruct)
+		si, _ := v.([]scenesdef.SceneInfoStruct)
 		return len(si) == 1 && si[0].SceneValid
 	}
 	if !valid() {
@@ -382,7 +382,7 @@ func TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne(t *testing.T) {
 		}
 		valid := func() bool {
 			v, _ := scenes.MatterRead(ctx, 0x0002)
-			si, _ := v.([]mattercore.SceneInfoStruct)
+			si, _ := v.([]scenesdef.SceneInfoStruct)
 			return len(si) == 1 && si[0].SceneValid
 		}
 		if !valid() {

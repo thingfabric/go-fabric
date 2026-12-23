@@ -242,7 +242,7 @@ import (
 // were read at to effbe2151.
 // Lower with the reading of the rows -moves left: ranges corrected at the
 // pin, unit by unit.
-const citecheckDriftRatchet = 130
+const citecheckDriftRatchet = 128
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -447,7 +447,7 @@ const citecheckDriftRatchet = 130
 // comparing commits, a citation recorded as wrong.
 // Lower with that reading. What stays off the pin says where a test port
 // was taken from, compares commits, or waits for a change of the code.
-const citecheckOffPinRatchet = 39
+const citecheckOffPinRatchet = 29
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

@@ -52,11 +52,11 @@ func TestScenesFabricSceneInfoWithoutFabrics(t *testing.T) {
 		t.Fatal(err)
 	}
 	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 3, FabricFiltered: true}), 0x0002)
-	if info := v.([]core.SceneInfoStruct); len(info) != 1 || info[0].FabricIndex != 3 {
+	if info := v.([]scenesdef.SceneInfoStruct); len(info) != 1 || info[0].FabricIndex != 3 {
 		t.Fatalf("FabricSceneInfo for fabric 3: %+v, want its own entry", info)
 	}
 	v, _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
-	if info := v.([]core.SceneInfoStruct); len(info) != 0 {
+	if info := v.([]scenesdef.SceneInfoStruct); len(info) != 0 {
 		t.Fatalf("FabricSceneInfo without an accessing fabric: %+v, want none", info)
 	}
 }

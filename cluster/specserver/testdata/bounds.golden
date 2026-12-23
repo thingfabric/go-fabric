@@ -1,0 +1,381 @@
+LevelControl.CurrentLevel min of "minLevel to maxLevel": numbers=17|17 structs=-|- none=-|-
+LevelControl.CurrentLevel max of "minLevel to maxLevel": numbers=24|24 structs=-|- none=-|-
+LevelControl.MaxLevel min of "minLevel to 254": numbers=17|17 structs=-|- none=-|-
+LevelControl.CurrentFrequency min of "minFrequency to maxFrequency": numbers=38|38 structs=-|- none=-|-
+LevelControl.CurrentFrequency max of "minFrequency to maxFrequency": numbers=45|45 structs=-|- none=-|-
+LevelControl.MaxFrequency min of "min minFrequency": numbers=38|38 structs=-|- none=-|-
+LevelControl.OnLevel min of "minLevel to maxLevel": numbers=17|17 structs=-|- none=-|-
+LevelControl.OnLevel max of "minLevel to maxLevel": numbers=24|24 structs=-|- none=-|-
+AccessControl.AccessControlEntryStruct.Subjects max of "max subjectsPerAccessControlEntry": numbers=17|17 structs=-|- none=-|-
+AccessControl.AccessControlEntryStruct.Targets max of "max targetsPerAccessControlEntry": numbers=24|24 structs=-|- none=-|-
+NetworkCommissioning.Networks max of "max maxNetworks": numbers=3|3 structs=-|- none=-|-
+NetworkCommissioning.NetworkConfigResponse.NetworkIndex max of "max maxNetworks - 1": numbers=2|2 structs=-|- none=-|-
+Switch.CurrentPosition max of "max numberOfPositions - 1": numbers=2|2 structs=-|- none=-|-
+Switch.SwitchLatched.NewPosition max of "0 to numberOfPositions - 1": numbers=2|2 structs=-|- none=-|-
+Switch.InitialPress.NewPosition max of "0 to numberOfPositions - 1": numbers=2|2 structs=-|- none=-|-
+Switch.LongPress.NewPosition max of "0 to numberOfPositions - 1": numbers=2|2 structs=-|- none=-|-
+Switch.ShortRelease.PreviousPosition max of "0 to numberOfPositions - 1": numbers=2|2 structs=-|- none=-|-
+Switch.LongRelease.PreviousPosition max of "0 to numberOfPositions - 1": numbers=2|2 structs=-|- none=-|-
+Switch.MultiPressOngoing.NewPosition max of "0 to numberOfPositions - 1": numbers=2|2 structs=-|- none=-|-
+Switch.MultiPressOngoing.CurrentNumberOfPressesCounted max of "2 to multiPressMax": numbers=17|17 structs=-|- none=-|-
+Switch.MultiPressComplete.PreviousPosition max of "0 to numberOfPositions - 1": numbers=2|2 structs=-|- none=-|-
+Switch.MultiPressComplete.TotalNumberOfPressesCounted max of "max multiPressMax": numbers=17|17 structs=-|- none=-|-
+OperationalCredentials.Nocs max of "max supportedFabrics": numbers=17|17 structs=-|- none=-|-
+OperationalCredentials.Fabrics max of "max supportedFabrics": numbers=17|17 structs=-|- none=-|-
+OperationalCredentials.CommissionedFabrics max of "max supportedFabrics": numbers=17|17 structs=-|- none=-|-
+OperationalCredentials.TrustedRootCertificates max of "max supportedFabrics[max 400]": numbers=17|17 structs=-|- none=-|-
+IcdManagement.MaximumCheckInBackoff min of "idleModeDuration to 64800": numbers=3|3 structs=-|- none=-|-
+TemperatureControl.TemperatureSetpoint min of "minTemperature to maxTemperature": numbers=10|10 structs=-|- none=-|-
+TemperatureControl.TemperatureSetpoint max of "minTemperature to maxTemperature": numbers=17|17 structs=-|- none=-|-
+TemperatureControl.MinTemperature max of "max maxTemperature - 1": numbers=16|16 structs=-|- none=-|-
+TemperatureControl.Step max of "1 to maxTemperature - minTemperature": numbers=7|7 structs=-|- none=-|-
+MicrowaveOvenControl.CookTime max of "1 to maxCookTime": numbers=10|10 structs=-|- none=-|-
+MicrowaveOvenControl.MaxPower min of "minPower + 1 to 100": numbers=25|25 structs=-|- none=-|-
+MicrowaveOvenControl.SetCookingParameters.CookTime max of "1 to maxCookTime": numbers=10|10 structs=-|- none=-|-
+MicrowaveOvenControl.SetCookingParameters.PowerSetting min of "minPower to maxPower": numbers=24|24 structs=-|- none=-|-
+MicrowaveOvenControl.SetCookingParameters.PowerSetting max of "minPower to maxPower": numbers=31|31 structs=-|- none=-|-
+MicrowaveOvenControl.AddMoreTime.TimeToAdd max of "1 to maxCookTime": numbers=10|10 structs=-|- none=-|-
+TemperatureAlarm.CriticalOverTemperatureThreshold min of "min maxOf(criticalUnderTemperatureThreshold, majorOverTemperatureThreshold, minorOverTemperatureThreshold) + 1": numbers=935|935 structs=-|- none=-|-
+TemperatureAlarm.MajorOverTemperatureThreshold min of "min maxOf(majorUnderTemperatureThreshold, minorOverTemperatureThreshold) + 1": numbers=928|928 structs=-|- none=-|-
+TemperatureAlarm.MinorOverTemperatureThreshold min of "min minorUnderTemperatureThreshold + 1": numbers=921|921 structs=-|- none=-|-
+TemperatureAlarm.MinorUnderTemperatureThreshold max of "max minorOverTemperatureThreshold - 1": numbers=912|912 structs=-|- none=-|-
+TemperatureAlarm.MajorUnderTemperatureThreshold max of "max minOf(majorOverTemperatureThreshold, minorUnderTemperatureThreshold) - 1": numbers=905|905 structs=-|- none=-|-
+TemperatureAlarm.CriticalUnderTemperatureThreshold max of "max minOf(criticalOverTemperatureThreshold, majorUnderTemperatureThreshold, minorUnderTemperatureThreshold) - 1": numbers=898|898 structs=-|- none=-|-
+TemperatureAlarm.SetTemperatureAlarmThresholds.CriticalOverTemperatureThreshold min of "min maxOf(criticalUnderTemperatureThreshold, majorOverTemperatureThreshold, minorOverTemperatureThreshold) + 1": numbers=935|935 structs=-|- none=-|-
+TemperatureAlarm.SetTemperatureAlarmThresholds.MajorOverTemperatureThreshold min of "min maxOf(majorUnderTemperatureThreshold, minorOverTemperatureThreshold) + 1": numbers=928|928 structs=-|- none=-|-
+TemperatureAlarm.SetTemperatureAlarmThresholds.MinorOverTemperatureThreshold min of "min minorUnderTemperatureThreshold + 1": numbers=921|921 structs=-|- none=-|-
+TemperatureAlarm.SetTemperatureAlarmThresholds.MinorUnderTemperatureThreshold max of "max minorOverTemperatureThreshold - 1": numbers=912|912 structs=-|- none=-|-
+TemperatureAlarm.SetTemperatureAlarmThresholds.MajorUnderTemperatureThreshold max of "max minOf(majorOverTemperatureThreshold, minorUnderTemperatureThreshold) - 1": numbers=905|905 structs=-|- none=-|-
+TemperatureAlarm.SetTemperatureAlarmThresholds.CriticalUnderTemperatureThreshold max of "max minOf(criticalOverTemperatureThreshold, majorUnderTemperatureThreshold, minorUnderTemperatureThreshold) - 1": numbers=898|898 structs=-|- none=-|-
+BooleanStateConfiguration.CurrentSensitivityLevel max of "max supportedSensitivityLevels - 1": numbers=9|9 structs=-|- none=-|-
+BooleanStateConfiguration.DefaultSensitivityLevel max of "max supportedSensitivityLevels - 1": numbers=9|9 structs=-|- none=-|-
+ElectricalPowerMeasurement.Accuracy max of "1 to numberOfMeasurementTypes": numbers=10|10 structs=-|- none=-|-
+ElectricalPowerMeasurement.MeasurementAccuracyStruct.MinMeasuredValue min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalPowerMeasurement.MeasurementAccuracyStruct.MinMeasuredValue max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalPowerMeasurement.MeasurementAccuracyStruct.MaxMeasuredValue min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalPowerMeasurement.MeasurementAccuracyStruct.MaxMeasuredValue max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalPowerMeasurement.MeasurementAccuracyRangeStruct.RangeMin min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalPowerMeasurement.MeasurementAccuracyRangeStruct.RangeMin max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalPowerMeasurement.MeasurementAccuracyRangeStruct.RangeMax min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalPowerMeasurement.MeasurementAccuracyRangeStruct.RangeMax max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalPowerMeasurement.MeasurementAccuracyRangeStruct.PercentMin max of "max percentTypical": numbers=-|- structs=-|- none=-|-
+ElectricalPowerMeasurement.MeasurementAccuracyRangeStruct.PercentTypical min of "percentMin to percentMax": numbers=-|- structs=-|- none=-|-
+ElectricalPowerMeasurement.MeasurementAccuracyRangeStruct.PercentTypical max of "percentMin to percentMax": numbers=-|- structs=-|- none=-|-
+ElectricalPowerMeasurement.MeasurementAccuracyRangeStruct.FixedMax max of "max (2^62) - 1": numbers=4.611686018427388e+18|4611686018427387903 structs=4.611686018427388e+18|4611686018427387903 none=4.611686018427388e+18|4611686018427387903
+ElectricalPowerMeasurement.MeasurementAccuracyRangeStruct.FixedMin max of "max fixedMax": numbers=-|- structs=-|- none=-|-
+ElectricalPowerMeasurement.MeasurementAccuracyRangeStruct.FixedTypical min of "fixedMin to fixedMax": numbers=-|- structs=-|- none=-|-
+ElectricalPowerMeasurement.MeasurementAccuracyRangeStruct.FixedTypical max of "fixedMin to fixedMax": numbers=-|- structs=-|- none=-|-
+ElectricalPowerMeasurement.Ranges max of "0 to numberOfMeasurementTypes": numbers=10|10 structs=-|- none=-|-
+ElectricalPowerMeasurement.MeasurementRangeStruct.Min min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalPowerMeasurement.MeasurementRangeStruct.Min max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalPowerMeasurement.MeasurementRangeStruct.Max min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalPowerMeasurement.MeasurementRangeStruct.Max max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalPowerMeasurement.MeasurementRangeStruct.EndTimestamp min of "min startTimestamp + 1": numbers=-|- structs=-|- none=-|-
+ElectricalPowerMeasurement.MeasurementRangeStruct.MaxTimestamp min of "min minTimestamp + 1": numbers=-|- structs=-|- none=-|-
+ElectricalPowerMeasurement.MeasurementRangeStruct.EndSystime min of "min startSystime + 1": numbers=-|- structs=-|- none=-|-
+ElectricalPowerMeasurement.MeasurementRangeStruct.MaxSystime min of "min minSystime + 1": numbers=-|- structs=-|- none=-|-
+ElectricalPowerMeasurement.Voltage min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalPowerMeasurement.Voltage max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalPowerMeasurement.ActiveCurrent min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalPowerMeasurement.ActiveCurrent max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalPowerMeasurement.ReactiveCurrent min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalPowerMeasurement.ReactiveCurrent max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalPowerMeasurement.ApparentCurrent min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalPowerMeasurement.ApparentCurrent max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalPowerMeasurement.ActivePower min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalPowerMeasurement.ActivePower max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalPowerMeasurement.ReactivePower min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalPowerMeasurement.ReactivePower max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalPowerMeasurement.ApparentPower min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalPowerMeasurement.ApparentPower max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalPowerMeasurement.RmsVoltage min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalPowerMeasurement.RmsVoltage max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalPowerMeasurement.RmsCurrent min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalPowerMeasurement.RmsCurrent max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalPowerMeasurement.RmsPower min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalPowerMeasurement.RmsPower max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalPowerMeasurement.HarmonicMeasurementStruct.Measurement min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalPowerMeasurement.HarmonicMeasurementStruct.Measurement max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalPowerMeasurement.NeutralCurrent min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalPowerMeasurement.NeutralCurrent max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalPowerMeasurement.MeasurementPeriodRanges.Ranges max of "1 to numberOfMeasurementTypes": numbers=10|10 structs=-|- none=-|-
+ElectricalEnergyMeasurement.MeasurementAccuracyStruct.MinMeasuredValue min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalEnergyMeasurement.MeasurementAccuracyStruct.MinMeasuredValue max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalEnergyMeasurement.MeasurementAccuracyStruct.MaxMeasuredValue min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalEnergyMeasurement.MeasurementAccuracyStruct.MaxMeasuredValue max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalEnergyMeasurement.MeasurementAccuracyRangeStruct.RangeMin min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalEnergyMeasurement.MeasurementAccuracyRangeStruct.RangeMin max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalEnergyMeasurement.MeasurementAccuracyRangeStruct.RangeMax min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+ElectricalEnergyMeasurement.MeasurementAccuracyRangeStruct.RangeMax max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalEnergyMeasurement.MeasurementAccuracyRangeStruct.PercentMin max of "max percentTypical": numbers=-|- structs=-|- none=-|-
+ElectricalEnergyMeasurement.MeasurementAccuracyRangeStruct.PercentTypical min of "percentMin to percentMax": numbers=-|- structs=-|- none=-|-
+ElectricalEnergyMeasurement.MeasurementAccuracyRangeStruct.PercentTypical max of "percentMin to percentMax": numbers=-|- structs=-|- none=-|-
+ElectricalEnergyMeasurement.MeasurementAccuracyRangeStruct.FixedMax max of "max (2^62) - 1": numbers=4.611686018427388e+18|4611686018427387903 structs=4.611686018427388e+18|4611686018427387903 none=4.611686018427388e+18|4611686018427387903
+ElectricalEnergyMeasurement.MeasurementAccuracyRangeStruct.FixedMin max of "max fixedMax": numbers=-|- structs=-|- none=-|-
+ElectricalEnergyMeasurement.MeasurementAccuracyRangeStruct.FixedTypical min of "fixedMin to fixedMax": numbers=-|- structs=-|- none=-|-
+ElectricalEnergyMeasurement.MeasurementAccuracyRangeStruct.FixedTypical max of "fixedMin to fixedMax": numbers=-|- structs=-|- none=-|-
+ElectricalEnergyMeasurement.EnergyMeasurementStruct.Energy max of "0 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalEnergyMeasurement.EnergyMeasurementStruct.EndTimestamp min of "min startTimestamp + 1": numbers=-|- structs=-|- none=-|-
+ElectricalEnergyMeasurement.EnergyMeasurementStruct.EndSystime min of "min startSystime + 1": numbers=-|- structs=-|- none=-|-
+ElectricalEnergyMeasurement.EnergyMeasurementStruct.ApparentEnergy max of "0 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+ElectricalEnergyMeasurement.EnergyMeasurementStruct.ReactiveEnergy max of "0 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+WaterHeaterManagement.WaterHeaterBoostInfoStruct.TargetReheat max of "max targetPercentage": numbers=-|- structs=-|- none=-|-
+CommodityPrice.CommodityPriceStruct.PeriodEnd min of "min periodStart + 1": numbers=-|- structs=-|- none=-|-
+DeviceEnergyManagement.AbsMaxPower min of "min absMinPower": numbers=24|24 structs=-|- none=-|-
+DeviceEnergyManagement.PowerAdjustStruct.MaxPower min of "min minPower": numbers=-|- structs=-|- none=-|-
+DeviceEnergyManagement.PowerAdjustStruct.MaxDuration min of "min minDuration": numbers=-|- structs=-|- none=-|-
+ElectricalGridConditions.ElectricalGridConditionsStruct.PeriodEnd min of "min periodStart + 1": numbers=-|- structs=-|- none=-|-
+DoorLock.SetWeekDaySchedule.WeekDayIndex max of "1 to numberOfWeekDaySchedulesSupportedPerUser": numbers=143|143 structs=-|- none=-|-
+DoorLock.SetWeekDaySchedule.UserIndex max of "1 to numberOfTotalUsersSupported": numbers=122|122 structs=-|- none=-|-
+DoorLock.GetWeekDaySchedule.WeekDayIndex max of "1 to numberOfWeekDaySchedulesSupportedPerUser": numbers=143|143 structs=-|- none=-|-
+DoorLock.GetWeekDaySchedule.UserIndex max of "1 to numberOfTotalUsersSupported": numbers=122|122 structs=-|- none=-|-
+DoorLock.GetWeekDayScheduleResponse.WeekDayIndex max of "1 to numberOfWeekDaySchedulesSupportedPerUser": numbers=143|143 structs=-|- none=-|-
+DoorLock.GetWeekDayScheduleResponse.UserIndex max of "1 to numberOfTotalUsersSupported": numbers=122|122 structs=-|- none=-|-
+DoorLock.ClearWeekDaySchedule.WeekDayIndex#0 max of "1 to numberOfWeekDaySchedulesSupportedPerUser": numbers=143|143 structs=-|- none=-|-
+DoorLock.ClearWeekDaySchedule.UserIndex max of "1 to numberOfTotalUsersSupported": numbers=122|122 structs=-|- none=-|-
+DoorLock.SetYearDaySchedule.YearDayIndex max of "1 to numberOfYearDaySchedulesSupportedPerUser": numbers=150|150 structs=-|- none=-|-
+DoorLock.SetYearDaySchedule.UserIndex max of "1 to numberOfTotalUsersSupported": numbers=122|122 structs=-|- none=-|-
+DoorLock.GetYearDaySchedule.YearDayIndex max of "1 to numberOfYearDaySchedulesSupportedPerUser": numbers=150|150 structs=-|- none=-|-
+DoorLock.GetYearDaySchedule.UserIndex max of "1 to numberOfTotalUsersSupported": numbers=122|122 structs=-|- none=-|-
+DoorLock.GetYearDayScheduleResponse.YearDayIndex max of "1 to numberOfYearDaySchedulesSupportedPerUser": numbers=150|150 structs=-|- none=-|-
+DoorLock.GetYearDayScheduleResponse.UserIndex max of "1 to numberOfTotalUsersSupported": numbers=122|122 structs=-|- none=-|-
+DoorLock.ClearYearDaySchedule.YearDayIndex#0 max of "1 to numberOfYearDaySchedulesSupportedPerUser": numbers=150|150 structs=-|- none=-|-
+DoorLock.ClearYearDaySchedule.UserIndex max of "1 to numberOfTotalUsersSupported": numbers=122|122 structs=-|- none=-|-
+DoorLock.SetHolidaySchedule.HolidayIndex max of "1 to numberOfHolidaySchedulesSupported": numbers=157|157 structs=-|- none=-|-
+DoorLock.GetHolidaySchedule.HolidayIndex max of "1 to numberOfHolidaySchedulesSupported": numbers=157|157 structs=-|- none=-|-
+DoorLock.GetHolidayScheduleResponse.HolidayIndex max of "1 to numberOfHolidaySchedulesSupported": numbers=157|157 structs=-|- none=-|-
+DoorLock.ClearHolidaySchedule.HolidayIndex#0 max of "1 to numberOfHolidaySchedulesSupported": numbers=157|157 structs=-|- none=-|-
+DoorLock.SetUser.OperationType#0 value of "add": numbers=-|- structs=-|- none=-|-
+DoorLock.SetUser.OperationType#1 value of "modify": numbers=-|- structs=-|- none=-|-
+DoorLock.SetUser.UserIndex max of "1 to numberOfTotalUsersSupported": numbers=122|122 structs=-|- none=-|-
+DoorLock.SetUser.UserStatus#0 value of "occupiedEnabled": numbers=-|- structs=-|- none=-|-
+DoorLock.SetUser.UserStatus#1 value of "occupiedDisabled": numbers=-|- structs=-|- none=-|-
+DoorLock.SetUser.UserType#0 value of "unrestrictedUser": numbers=-|- structs=-|- none=-|-
+DoorLock.SetUser.UserType#1 value of "nonAccessUser": numbers=-|- structs=-|- none=-|-
+DoorLock.SetUser.UserType#2 value of "forcedUser": numbers=-|- structs=-|- none=-|-
+DoorLock.SetUser.UserType#3 value of "disposableUser": numbers=-|- structs=-|- none=-|-
+DoorLock.SetUser.UserType#4 value of "expiringUser": numbers=-|- structs=-|- none=-|-
+DoorLock.SetUser.UserType#5 value of "scheduleRestrictedUser": numbers=-|- structs=-|- none=-|-
+DoorLock.SetUser.UserType#6 value of "remoteOnlyUser": numbers=-|- structs=-|- none=-|-
+DoorLock.GetUser.UserIndex max of "1 to numberOfTotalUsersSupported": numbers=122|122 structs=-|- none=-|-
+DoorLock.GetUserResponse.UserIndex max of "1 to numberOfTotalUsersSupported": numbers=122|122 structs=-|- none=-|-
+DoorLock.GetUserResponse.Credentials max of "0 to numberOfCredentialsSupportedPerUser": numbers=199|199 structs=-|- none=-|-
+DoorLock.GetUserResponse.NextUserIndex max of "1 to numberOfTotalUsersSupported": numbers=122|122 structs=-|- none=-|-
+DoorLock.ClearUser.UserIndex#0 max of "1 to numberOfTotalUsersSupported": numbers=122|122 structs=-|- none=-|-
+DoorLock.SetCredential.OperationType#0 value of "add": numbers=-|- structs=-|- none=-|-
+DoorLock.SetCredential.OperationType#1 value of "modify": numbers=-|- structs=-|- none=-|-
+DoorLock.SetCredential.UserIndex max of "1 to numberOfTotalUsersSupported": numbers=122|122 structs=-|- none=-|-
+DoorLock.SetCredential.UserStatus#0 value of "occupiedEnabled": numbers=-|- structs=-|- none=-|-
+DoorLock.SetCredential.UserStatus#1 value of "occupiedDisabled": numbers=-|- structs=-|- none=-|-
+DoorLock.SetCredential.UserType#0 value of "unrestrictedUser": numbers=-|- structs=-|- none=-|-
+DoorLock.SetCredential.UserType#1 value of "programmingUser": numbers=-|- structs=-|- none=-|-
+DoorLock.SetCredential.UserType#2 value of "nonAccessUser": numbers=-|- structs=-|- none=-|-
+DoorLock.SetCredential.UserType#3 value of "forcedUser": numbers=-|- structs=-|- none=-|-
+DoorLock.SetCredential.UserType#4 value of "disposableUser": numbers=-|- structs=-|- none=-|-
+DoorLock.SetCredential.UserType#5 value of "expiringUser": numbers=-|- structs=-|- none=-|-
+DoorLock.SetCredential.UserType#6 value of "remoteOnlyUser": numbers=-|- structs=-|- none=-|-
+DoorLock.SetCredentialResponse.UserIndex max of "1 to numberOfTotalUsersSupported": numbers=122|122 structs=-|- none=-|-
+DoorLock.GetCredentialStatusResponse.UserIndex max of "1 to numberOfTotalUsersSupported": numbers=122|122 structs=-|- none=-|-
+DoorLock.LockOperation.Credentials max of "1 to numberOfCredentialsSupportedPerUser": numbers=199|199 structs=-|- none=-|-
+DoorLock.LockOperationError.Credentials max of "1 to numberOfCredentialsSupportedPerUser": numbers=199|199 structs=-|- none=-|-
+DoorLock.LockUserChange.OperationSource#0 value of "aliro": numbers=-|- structs=-|- none=-|-
+DoorLock.LockUserChange.OperationSource#1 value of "unspecified": numbers=-|- structs=-|- none=-|-
+DoorLock.LockUserChange.OperationSource#2 value of "keypad": numbers=-|- structs=-|- none=-|-
+DoorLock.LockUserChange.OperationSource#3 value of "remote": numbers=-|- structs=-|- none=-|-
+ClosureDimension.UnitRangeStruct.Max min of "Min to 32767": numbers=-|- structs=-|- none=-|-
+ClosureDimension.RangePercent100thsStruct.Max min of "Min to 100%": numbers=-|- structs=-|- none=-|-
+Thermostat.OccupiedSetback min of "occupiedSetbackMin to occupiedSetbackMax": numbers=374|374 structs=-|- none=-|-
+Thermostat.OccupiedSetback max of "occupiedSetbackMin to occupiedSetbackMax": numbers=381|381 structs=-|- none=-|-
+Thermostat.OccupiedSetbackMin max of "max occupiedSetbackMax": numbers=381|381 structs=-|- none=-|-
+Thermostat.OccupiedSetbackMax min of "occupiedSetbackMin to 254": numbers=374|374 structs=-|- none=-|-
+Thermostat.UnoccupiedSetback min of "unoccupiedSetbackMin to unoccupiedSetbackMax": numbers=395|395 structs=-|- none=-|-
+Thermostat.UnoccupiedSetback max of "unoccupiedSetbackMin to unoccupiedSetbackMax": numbers=402|402 structs=-|- none=-|-
+Thermostat.UnoccupiedSetbackMin max of "max unoccupiedSetbackMax": numbers=402|402 structs=-|- none=-|-
+Thermostat.UnoccupiedSetbackMax min of "unoccupiedSetbackMin to 254": numbers=395|395 structs=-|- none=-|-
+Thermostat.ScheduleTypeStruct.NumberOfSchedules max of "max numberOfSchedules": numbers=528|528 structs=-|- none=-|-
+Thermostat.Presets max of "max numberOfPresets": numbers=521|521 structs=-|- none=-|-
+Thermostat.Schedules max of "max numberOfSchedules": numbers=528|528 structs=-|- none=-|-
+Thermostat.ScheduleStruct.Transitions max of "1 to numberOfScheduleTransitions": numbers=535|535 structs=-|- none=-|-
+Thermostat.ThermostatSuggestions max of "max maxThermostatSuggestions": numbers=584|584 structs=-|- none=-|-
+Thermostat.SetpointChange.SystemMode#0 value of "heat": numbers=-|- structs=-|- none=-|-
+Thermostat.SetpointChange.SystemMode#1 value of "cool": numbers=-|- structs=-|- none=-|-
+FanControl.SpeedSetting max of "max speedMax": numbers=31|31 structs=-|- none=-|-
+FanControl.SpeedCurrent max of "max speedMax": numbers=31|31 structs=-|- none=-|-
+ColorControl.ColorTemperatureMireds min of "colorTempPhysicalMinMireds to colorTempPhysicalMaxMireds": numbers=114768|114768 structs=-|- none=-|-
+ColorControl.ColorTemperatureMireds max of "colorTempPhysicalMinMireds to colorTempPhysicalMaxMireds": numbers=114775|114775 structs=-|- none=-|-
+ColorControl.CoupleColorTempToLevelMinMireds min of "colorTempPhysicalMinMireds to colorTemperatureMireds": numbers=114768|114768 structs=-|- none=-|-
+ColorControl.CoupleColorTempToLevelMinMireds max of "colorTempPhysicalMinMireds to colorTemperatureMireds": numbers=52|52 structs=-|- none=-|-
+IlluminanceMeasurement.MeasuredValue#1 min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+IlluminanceMeasurement.MeasuredValue#1 max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+IlluminanceMeasurement.MaxMeasuredValue min of "min minMeasuredValue + 1": numbers=11|11 structs=-|- none=-|-
+TemperatureMeasurement.MeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+TemperatureMeasurement.MeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+TemperatureMeasurement.MaxMeasuredValue min of "min minMeasuredValue + 1": numbers=11|11 structs=-|- none=-|-
+PressureMeasurement.MeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+PressureMeasurement.MeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+PressureMeasurement.MaxMeasuredValue min of "minMeasuredValue + 1 to 32767": numbers=11|11 structs=-|- none=-|-
+PressureMeasurement.ScaledValue min of "minScaledValue to maxScaledValue": numbers=122|122 structs=-|- none=-|-
+PressureMeasurement.ScaledValue max of "minScaledValue to maxScaledValue": numbers=129|129 structs=-|- none=-|-
+PressureMeasurement.MaxScaledValue min of "minScaledValue + 1 to 32767": numbers=123|123 structs=-|- none=-|-
+FlowMeasurement.MeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+FlowMeasurement.MeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+FlowMeasurement.MaxMeasuredValue min of "min minMeasuredValue + 1": numbers=11|11 structs=-|- none=-|-
+RelativeHumidityMeasurement.MeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+RelativeHumidityMeasurement.MeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+RelativeHumidityMeasurement.MaxMeasuredValue min of "minMeasuredValue + 1 to 10000": numbers=11|11 structs=-|- none=-|-
+OccupancySensing.HoldTime min of "holdTimeLimits.holdTimeMin to holdTimeLimits.holdTimeMax": numbers=-|- structs=15|15 none=-|-
+OccupancySensing.HoldTime max of "holdTimeLimits.holdTimeMin to holdTimeLimits.holdTimeMax": numbers=-|- structs=94|94 none=-|-
+OccupancySensing.HoldTimeLimitsStruct.HoldTimeMax min of "min maxOf(holdTimeMin, 10)": numbers=10|10 structs=10|10 none=10|10
+OccupancySensing.HoldTimeLimitsStruct.HoldTimeDefault min of "holdTimeMin to holdTimeMax": numbers=-|- structs=-|- none=-|-
+OccupancySensing.HoldTimeLimitsStruct.HoldTimeDefault max of "holdTimeMin to holdTimeMax": numbers=-|- structs=-|- none=-|-
+CarbonMonoxideConcentrationMeasurement.MeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+CarbonMonoxideConcentrationMeasurement.MeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+CarbonMonoxideConcentrationMeasurement.MaxMeasuredValue min of "min minMeasuredValue": numbers=10|10 structs=-|- none=-|-
+CarbonMonoxideConcentrationMeasurement.PeakMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+CarbonMonoxideConcentrationMeasurement.PeakMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+CarbonMonoxideConcentrationMeasurement.AverageMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+CarbonMonoxideConcentrationMeasurement.AverageMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+CarbonDioxideConcentrationMeasurement.MeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+CarbonDioxideConcentrationMeasurement.MeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+CarbonDioxideConcentrationMeasurement.MaxMeasuredValue min of "min minMeasuredValue": numbers=10|10 structs=-|- none=-|-
+CarbonDioxideConcentrationMeasurement.PeakMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+CarbonDioxideConcentrationMeasurement.PeakMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+CarbonDioxideConcentrationMeasurement.AverageMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+CarbonDioxideConcentrationMeasurement.AverageMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+NitrogenDioxideConcentrationMeasurement.MeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+NitrogenDioxideConcentrationMeasurement.MeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+NitrogenDioxideConcentrationMeasurement.MaxMeasuredValue min of "min minMeasuredValue": numbers=10|10 structs=-|- none=-|-
+NitrogenDioxideConcentrationMeasurement.PeakMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+NitrogenDioxideConcentrationMeasurement.PeakMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+NitrogenDioxideConcentrationMeasurement.AverageMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+NitrogenDioxideConcentrationMeasurement.AverageMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+OzoneConcentrationMeasurement.MeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+OzoneConcentrationMeasurement.MeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+OzoneConcentrationMeasurement.MaxMeasuredValue min of "min minMeasuredValue": numbers=10|10 structs=-|- none=-|-
+OzoneConcentrationMeasurement.PeakMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+OzoneConcentrationMeasurement.PeakMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+OzoneConcentrationMeasurement.AverageMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+OzoneConcentrationMeasurement.AverageMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+Pm25ConcentrationMeasurement.MeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+Pm25ConcentrationMeasurement.MeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+Pm25ConcentrationMeasurement.MaxMeasuredValue min of "min minMeasuredValue": numbers=10|10 structs=-|- none=-|-
+Pm25ConcentrationMeasurement.PeakMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+Pm25ConcentrationMeasurement.PeakMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+Pm25ConcentrationMeasurement.AverageMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+Pm25ConcentrationMeasurement.AverageMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+FormaldehydeConcentrationMeasurement.MeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+FormaldehydeConcentrationMeasurement.MeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+FormaldehydeConcentrationMeasurement.MaxMeasuredValue min of "min minMeasuredValue": numbers=10|10 structs=-|- none=-|-
+FormaldehydeConcentrationMeasurement.PeakMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+FormaldehydeConcentrationMeasurement.PeakMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+FormaldehydeConcentrationMeasurement.AverageMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+FormaldehydeConcentrationMeasurement.AverageMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+Pm1ConcentrationMeasurement.MeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+Pm1ConcentrationMeasurement.MeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+Pm1ConcentrationMeasurement.MaxMeasuredValue min of "min minMeasuredValue": numbers=10|10 structs=-|- none=-|-
+Pm1ConcentrationMeasurement.PeakMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+Pm1ConcentrationMeasurement.PeakMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+Pm1ConcentrationMeasurement.AverageMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+Pm1ConcentrationMeasurement.AverageMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+Pm10ConcentrationMeasurement.MeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+Pm10ConcentrationMeasurement.MeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+Pm10ConcentrationMeasurement.MaxMeasuredValue min of "min minMeasuredValue": numbers=10|10 structs=-|- none=-|-
+Pm10ConcentrationMeasurement.PeakMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+Pm10ConcentrationMeasurement.PeakMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+Pm10ConcentrationMeasurement.AverageMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+Pm10ConcentrationMeasurement.AverageMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+TotalVolatileOrganicCompoundsConcentrationMeasurement.MeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+TotalVolatileOrganicCompoundsConcentrationMeasurement.MeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+TotalVolatileOrganicCompoundsConcentrationMeasurement.MaxMeasuredValue min of "min minMeasuredValue": numbers=10|10 structs=-|- none=-|-
+TotalVolatileOrganicCompoundsConcentrationMeasurement.PeakMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+TotalVolatileOrganicCompoundsConcentrationMeasurement.PeakMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+TotalVolatileOrganicCompoundsConcentrationMeasurement.AverageMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+TotalVolatileOrganicCompoundsConcentrationMeasurement.AverageMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+RadonConcentrationMeasurement.MeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+RadonConcentrationMeasurement.MeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+RadonConcentrationMeasurement.MaxMeasuredValue min of "min minMeasuredValue": numbers=10|10 structs=-|- none=-|-
+RadonConcentrationMeasurement.PeakMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+RadonConcentrationMeasurement.PeakMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+RadonConcentrationMeasurement.AverageMeasuredValue min of "minMeasuredValue to maxMeasuredValue": numbers=10|10 structs=-|- none=-|-
+RadonConcentrationMeasurement.AverageMeasuredValue max of "minMeasuredValue to maxMeasuredValue": numbers=17|17 structs=-|- none=-|-
+SoilMeasurement.MeasurementAccuracyStruct.MinMeasuredValue min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+SoilMeasurement.MeasurementAccuracyStruct.MinMeasuredValue max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+SoilMeasurement.MeasurementAccuracyStruct.MaxMeasuredValue min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+SoilMeasurement.MeasurementAccuracyStruct.MaxMeasuredValue max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+SoilMeasurement.MeasurementAccuracyRangeStruct.RangeMin min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+SoilMeasurement.MeasurementAccuracyRangeStruct.RangeMin max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+SoilMeasurement.MeasurementAccuracyRangeStruct.RangeMax min of "-2^62 to 2^62": numbers=-4.611686018427388e+18|-4611686018427387904 structs=-4.611686018427388e+18|-4611686018427387904 none=-4.611686018427388e+18|-4611686018427387904
+SoilMeasurement.MeasurementAccuracyRangeStruct.RangeMax max of "-2^62 to 2^62": numbers=4.611686018427388e+18|4611686018427387904 structs=4.611686018427388e+18|4611686018427387904 none=4.611686018427388e+18|4611686018427387904
+SoilMeasurement.MeasurementAccuracyRangeStruct.PercentMin max of "max percentTypical": numbers=-|- structs=-|- none=-|-
+SoilMeasurement.MeasurementAccuracyRangeStruct.PercentTypical min of "percentMin to percentMax": numbers=-|- structs=-|- none=-|-
+SoilMeasurement.MeasurementAccuracyRangeStruct.PercentTypical max of "percentMin to percentMax": numbers=-|- structs=-|- none=-|-
+SoilMeasurement.MeasurementAccuracyRangeStruct.FixedMax max of "max (2^62) - 1": numbers=4.611686018427388e+18|4611686018427387903 structs=4.611686018427388e+18|4611686018427387903 none=4.611686018427388e+18|4611686018427387903
+SoilMeasurement.MeasurementAccuracyRangeStruct.FixedMin max of "max fixedMax": numbers=-|- structs=-|- none=-|-
+SoilMeasurement.MeasurementAccuracyRangeStruct.FixedTypical min of "fixedMin to fixedMax": numbers=-|- structs=-|- none=-|-
+SoilMeasurement.MeasurementAccuracyRangeStruct.FixedTypical max of "fixedMin to fixedMax": numbers=-|- structs=-|- none=-|-
+SoilMeasurement.SoilMoistureMeasuredValue min of "soilMoistureMeasurementLimits.minMeasuredValue to soilMoistureMeasurementLimits.maxMeasuredValue": numbers=-|- structs=-5|-5 none=-|-
+SoilMeasurement.SoilMoistureMeasuredValue max of "soilMoistureMeasurementLimits.minMeasuredValue to soilMoistureMeasurementLimits.maxMeasuredValue": numbers=-|- structs=60|60 none=-|-
+AmbientContextSensing.AmbientContextType max of "1 to simultaneousDetectionLimit": numbers=59|59 structs=-|- none=-|-
+AmbientContextSensing.HoldTime min of "holdTimeLimits.holdTimeMin to holdTimeLimits.holdTimeMax": numbers=-|- structs=21|21 none=-|-
+AmbientContextSensing.HoldTime max of "holdTimeLimits.holdTimeMin to holdTimeLimits.holdTimeMax": numbers=-|- structs=100|100 none=-|-
+AmbientContextSensing.HoldTimeLimitsStruct.HoldTimeMax min of "min maxOf(holdTimeMin, 10)": numbers=10|10 structs=10|10 none=10|10
+AmbientContextSensing.HoldTimeLimitsStruct.HoldTimeDefault min of "holdTimeMin to holdTimeMax": numbers=-|- structs=-|- none=-|-
+AmbientContextSensing.HoldTimeLimitsStruct.HoldTimeDefault max of "holdTimeMin to holdTimeMax": numbers=-|- structs=-|- none=-|-
+AmbientContextSensing.PredictedActivityStruct.StartTimestamp max of "max endTimestamp - 1": numbers=-|- structs=-|- none=-|-
+AmbientContextSensing.PredictedActivityStruct.EndTimestamp min of "min startTimestamp + 1": numbers=-|- structs=-|- none=-|-
+ThreadNetworkDirectory.ThreadNetworks max of "max threadNetworkTableSize": numbers=17|17 structs=-|- none=-|-
+ZoneManagement.Zones max of "0 to maxZones": numbers=10|10 structs=-|- none=-|-
+ZoneManagement.Triggers max of "0 to maxZones": numbers=10|10 structs=-|- none=-|-
+ZoneManagement.ZoneTriggerControlStruct.AugmentationDuration max of "max initialDuration": numbers=-|- structs=-|- none=-|-
+ZoneManagement.ZoneTriggerControlStruct.MaxDuration min of "min initialDuration": numbers=-|- structs=-|- none=-|-
+ZoneManagement.ZoneTriggerControlStruct.Sensitivity max of "1 to sensitivityMax": numbers=31|31 structs=-|- none=-|-
+ZoneManagement.Sensitivity max of "1 to sensitivityMax": numbers=31|31 structs=-|- none=-|-
+CameraAvStreamManagement.VideoSensorParamsStruct.MaxHdrfps max of "1 to maxFps": numbers=-|- structs=-|- none=-|-
+CameraAvStreamManagement.VideoStreamStruct.MinFrameRate max of "1 to maxFrameRate": numbers=-|- structs=-|- none=-|-
+CameraAvStreamManagement.VideoStreamStruct.MinBitRate max of "1 to maxBitRate": numbers=-|- structs=-|- none=-|-
+CameraAvStreamManagement.SpeakerVolumeLevel min of "speakerMinLevel to speakerMaxLevel": numbers=199|199 structs=-|- none=-|-
+CameraAvStreamManagement.SpeakerVolumeLevel max of "speakerMinLevel to speakerMaxLevel": numbers=192|192 structs=-|- none=-|-
+CameraAvStreamManagement.SpeakerMaxLevel min of "speakerMinLevel to 254": numbers=199|199 structs=-|- none=-|-
+CameraAvStreamManagement.SpeakerMinLevel max of "max speakerMaxLevel": numbers=192|192 structs=-|- none=-|-
+CameraAvStreamManagement.MicrophoneVolumeLevel min of "microphoneMinLevel to microphoneMaxLevel": numbers=227|227 structs=-|- none=-|-
+CameraAvStreamManagement.MicrophoneVolumeLevel max of "microphoneMinLevel to microphoneMaxLevel": numbers=220|220 structs=-|- none=-|-
+CameraAvStreamManagement.MicrophoneMaxLevel min of "microphoneMinLevel to 254": numbers=227|227 structs=-|- none=-|-
+CameraAvStreamManagement.MicrophoneMinLevel max of "max microphoneMaxLevel": numbers=220|220 structs=-|- none=-|-
+CameraAvStreamManagement.AudioStreamAllocate.StreamUsage#0 value of "recording": numbers=-|- structs=-|- none=-|-
+CameraAvStreamManagement.AudioStreamAllocate.StreamUsage#1 value of "analysis": numbers=-|- structs=-|- none=-|-
+CameraAvStreamManagement.AudioStreamAllocate.StreamUsage#2 value of "liveView": numbers=-|- structs=-|- none=-|-
+CameraAvStreamManagement.VideoStreamAllocate.StreamUsage#0 value of "recording": numbers=-|- structs=-|- none=-|-
+CameraAvStreamManagement.VideoStreamAllocate.StreamUsage#1 value of "analysis": numbers=-|- structs=-|- none=-|-
+CameraAvStreamManagement.VideoStreamAllocate.StreamUsage#2 value of "liveView": numbers=-|- structs=-|- none=-|-
+CameraAvStreamManagement.VideoStreamAllocate.MinFrameRate max of "1 to maxFrameRate": numbers=-|- structs=-|- none=-|-
+CameraAvStreamManagement.VideoStreamAllocate.MinBitRate max of "1 to maxBitRate": numbers=-|- structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MPTZStruct.Pan min of "panMin to panMax": numbers=52|52 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MPTZStruct.Pan max of "panMin to panMax": numbers=59|59 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MPTZStruct.Tilt min of "tiltMin to tiltMax": numbers=38|38 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MPTZStruct.Tilt max of "tiltMin to tiltMax": numbers=45|45 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MPTZStruct.Zoom max of "1 to zoomMax": numbers=31|31 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MptzPresets max of "max maxPresets": numbers=10|10 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MPTZPresetStruct.PresetId max of "1 to maxPresets": numbers=10|10 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MptzSetPosition.Pan min of "panMin to panMax": numbers=52|52 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MptzSetPosition.Pan max of "panMin to panMax": numbers=59|59 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MptzSetPosition.Tilt min of "tiltMin to tiltMax": numbers=38|38 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MptzSetPosition.Tilt max of "tiltMin to tiltMax": numbers=45|45 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MptzSetPosition.Zoom max of "1 to zoomMax": numbers=31|31 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MptzRelativeMove.PanDelta min of "-1 * (panMax - panMin) to panMax - panMin": numbers=-7|-7 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MptzRelativeMove.PanDelta max of "-1 * (panMax - panMin) to panMax - panMin": numbers=7|7 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MptzRelativeMove.TiltDelta min of "-1 * (tiltMax - tiltMin) to tiltMax - tiltMin": numbers=-7|-7 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MptzRelativeMove.TiltDelta max of "-1 * (tiltMax - tiltMin) to tiltMax - tiltMin": numbers=7|7 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MptzRelativeMove.ZoomDelta min of "-1 * (zoomMax - 1) to zoomMax - 1": numbers=-30|-30 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MptzRelativeMove.ZoomDelta max of "-1 * (zoomMax - 1) to zoomMax - 1": numbers=30|30 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MptzMoveToPreset.PresetId max of "1 to maxPresets": numbers=10|10 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MptzSavePreset.PresetId max of "1 to maxPresets": numbers=10|10 structs=-|- none=-|-
+CameraAvSettingsUserLevelManagement.MptzRemovePreset.PresetId max of "1 to maxPresets": numbers=10|10 structs=-|- none=-|-
+PushAvStreamTransport.TransportMotionTriggerTimeControlStruct.MaxDuration min of "min initialDuration": numbers=-|- structs=-|- none=-|-
+PushAvStreamTransport.CMAFContainerOptionsStruct.ChunkDuration max of "max segmentDuration / 2": numbers=-|- structs=-|- none=-|-
+CommodityTariff.DayEntryStruct.Duration max of "max 1500 - startTime": numbers=-|- structs=-|- none=-|-
+CommodityTariff.CalendarPeriodStruct.StartDate min of "min startDate": numbers=17|17 structs=-|- none=-|-
+TlsCertificateManagement.ProvisionedRootCertificates max of "max maxRootCertificates": numbers=3|3 structs=-|- none=-|-
+TlsCertificateManagement.ProvisionedClientCertificates max of "max maxClientCertificates": numbers=17|17 structs=-|- none=-|-
+TlsCertificateManagement.FindRootCertificateResponse.CertificateDetails max of "1 to maxRootCertificates": numbers=3|3 structs=-|- none=-|-
+TlsCertificateManagement.FindClientCertificateResponse.CertificateDetails max of "1 to maxClientCertificates": numbers=17|17 structs=-|- none=-|-
+CommodityMetering.MeteredQuantity max of "max maximumMeteredQuantities": numbers=24|24 structs=-|- none=-|-

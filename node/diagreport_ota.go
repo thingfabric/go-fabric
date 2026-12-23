@@ -104,7 +104,7 @@ func (rec *otaRecorder) report(ctx context.Context, book *diagrecord.OTABook, k 
 	extra := func(*diagreport.OTARecord) {}
 	if book == rec.req {
 		if bi := rec.n.root.BasicInformation; bi != nil {
-			info := bi.OtaNodeInformation()
+			info := bi.OTANodeInformation()
 			v, p := uint16(info.VendorID), info.ProductID
 			vid, pid = &v, &p
 			extra = func(o *diagreport.OTARecord) {

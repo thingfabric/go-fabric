@@ -212,13 +212,13 @@ func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 		applier := &e2eApplier{applied: make(chan []byte, 1)}
 		quick := 10 * time.Millisecond
 		r, err := core.NewOTASoftwareUpdateRequestor(core.OTARequestorConfig{
-			NodeInformation: func() core.OtaNodeInformation {
-				return core.OtaNodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, HardwareVersion: 1, Location: "XX"}
+			NodeInformation: func() core.OTANodeInformation {
+				return core.OTANodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, HardwareVersion: 1, Location: "XX"}
 			},
 			Connector:                 initiatorOtaConnector{dev.br},
 			Applier:                   applier,
 			DownloadDir:               t.TempDir(),
-			AnnouncedUpdateQueryDelay: &quick,
+			AnnouncedUpdateQueryDelay: quick,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -256,7 +256,7 @@ func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 }
 
 // peerListingRegistry adds the peer's session list to the fake registry,
-// so ConnectOtaProvider finds the harness's session as the provider's.
+// so ConnectOTAProvider finds the harness's session as the provider's.
 type peerListingRegistry struct {
 	*fakeSessionRegistry
 	ids []datatype.SessionID
@@ -327,13 +327,13 @@ func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 	applier := &e2eApplier{applied: make(chan []byte, 1)}
 	quick := 10 * time.Millisecond
 	r, err := core.NewOTASoftwareUpdateRequestor(core.OTARequestorConfig{
-		NodeInformation: func() core.OtaNodeInformation {
-			return core.OtaNodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, HardwareVersion: 1, Location: "XX"}
+		NodeInformation: func() core.OTANodeInformation {
+			return core.OTANodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, HardwareVersion: 1, Location: "XX"}
 		},
 		Connector:                 initiatorOtaConnector{h.bridge},
 		Applier:                   applier,
 		DownloadDir:               t.TempDir(),
-		AnnouncedUpdateQueryDelay: &quick,
+		AnnouncedUpdateQueryDelay: quick,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -190,7 +190,7 @@ func (b *OTABook) signalLocked(k OTAKey, e pairsignal.Event) bool {
 // only its newest query.
 func (p *otaPeer) endedBy(side string, e pairsignal.Event) bool {
 	switch {
-	case e.Kind == pairsignal.OTARequestorEvent && (e.Cause == "version-applied" || e.Cause == "apply-failed-startup"):
+	case e.Kind == pairsignal.OTARequestorEvent && (e.Cause == pairsignal.OTAVersionApplied || e.Cause == pairsignal.OTAVersionNotTaken):
 		return true
 	case side == diagreport.OTASideRequestor && e.Kind == pairsignal.OTAState && e.To == 1:
 		if p.attempted() {
@@ -309,9 +309,9 @@ func (p *otaPeer) download(e pairsignal.Event) {
 		Result: diagreport.TransferFailed, Error: e.DebugText,
 	}
 	switch {
-	case e.Cause == "finished":
+	case e.Cause == pairsignal.OTADownloadFinished:
 		t.Result = diagreport.TransferFinished
-	case e.Cause == "timeout":
+	case e.Cause == pairsignal.OTADownloadTimeout:
 		t.Error = "no message from the provider within the idle bound"
 	case e.HasStatus:
 		c := e.Code
@@ -320,7 +320,7 @@ func (p *otaPeer) download(e pairsignal.Event) {
 		c := e.Code
 		t.Status, t.StatusBy = &c, "own"
 	}
-	if e.Cause == "timeout" {
+	if e.Cause == pairsignal.OTADownloadTimeout {
 		// The idle bound passed: the last block came that long before.
 		t.LastBlock = e.At.Add(-bdx.TransferIdleTimeout)
 		t.Start = t.LastBlock
@@ -332,29 +332,29 @@ func (p *otaPeer) download(e pairsignal.Event) {
 func (p *otaPeer) requestorEvent(e pairsignal.Event) {
 	ev := diagreport.OTAEvent{At: e.At, Version: e.Version, Text: e.DebugText}
 	switch e.Cause {
-	case "download-error":
+	case pairsignal.OTADownloadError:
 		ev.Kind = diagreport.OTAEventDownloadError
 		b := e.Bytes
 		ev.Bytes, ev.Code = &b, e.PlatformCode
-	case "version-applied":
+	case pairsignal.OTAVersionApplied:
 		ev.Kind = diagreport.OTAEventVersionApplied
-	case "apply-failed-startup":
+	case pairsignal.OTAVersionNotTaken:
 		ev.Kind = diagreport.OTAEventAppliedBelowStartUp
 		if e.TargetVersion != 0 {
 			v := e.TargetVersion
 			p.rec.TargetVersion = &v
 		}
-	case "image-invalid":
+	case pairsignal.OTAImageInvalid:
 		ev.Kind = diagreport.OTAEventImageInvalid
-	case "storage-failed":
+	case pairsignal.OTAStorageFailed:
 		ev.Kind = diagreport.OTAEventStorageFailed
-	case "consent-asked":
+	case pairsignal.OTAConsentAsked:
 		ev.Kind = diagreport.OTAEventConsentAsked
 		p.rec.Consent = "asked"
-	case "consent-denied":
+	case pairsignal.OTAConsentDenied:
 		ev.Kind = diagreport.OTAEventConsentChanged
 		p.rec.Consent = "denied"
-	default:
+	case pairsignal.OTARefusedProtocol, pairsignal.OTARefusedIncomplete, pairsignal.OTARefusedURINode, pairsignal.OTARefusedVersion, pairsignal.OTARefusedNoConsent:
 		// A refusal of the answer: the reason of the last query.
 		if items := p.queries.Items(); len(items) > 0 {
 			q := items[len(items)-1]
@@ -362,6 +362,8 @@ func (p *otaPeer) requestorEvent(e pairsignal.Event) {
 			p.queries.replaceLast(q)
 		}
 		ev.Kind = e.Cause
+	default:
+		ev.Kind = e.Cause // one this recorder does not know says nothing of the query
 	}
 	p.events.Add(ev)
 }

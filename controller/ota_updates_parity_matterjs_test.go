@@ -97,7 +97,7 @@ func TestOTAForgetsANodeHoweverItLeaves(t *testing.T) {
 			// The device answers the announcement and queries an hour later,
 			// so its update stays announced while it leaves.
 			later := time.Hour
-			r := newOTARigHarness(t, nil, &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota"), AnnouncedUpdateQueryDelay: &later}, true)
+			r := newOTARigHarness(t, nil, &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota"), AnnouncedUpdateQueryDelay: later}, true)
 			r.storeImage(t, 2)
 			p := r.peer(t)
 			mgr := r.c.SoftwareUpdates()
@@ -141,7 +141,7 @@ func (r *otaRig) subscriptionIDs() []uint32 {
 func applyThenRestart(t *testing.T, persistSubscriptions bool) (r *otaRig, before *exchange.Session, subscriptions []uint32) {
 	t.Helper()
 	soon := time.Second
-	r = newOTARigWith(t, nil, &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota"), AnnouncedUpdateQueryDelay: &soon})
+	r = newOTARigWith(t, nil, &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota"), AnnouncedUpdateQueryDelay: soon})
 	r.storeImage(t, 2)
 	r.forceUpdate(t, 2)
 	r.eventually(t, "the device applying", func() bool {

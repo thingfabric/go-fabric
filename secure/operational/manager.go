@@ -227,7 +227,6 @@ type ResumptionStore interface {
 	UpsertResumption(ctx context.Context, rec store.ResumptionRecord) error
 	GetResumptionByID(ctx context.Context, resumptionID []byte) (store.ResumptionRecord, error)
 	GetResumptionByPeer(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (store.ResumptionRecord, error)
-	RemoveResumption(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) error
 }
 
 // SessionIdleTimeout is the inactivity after which the idle reaper

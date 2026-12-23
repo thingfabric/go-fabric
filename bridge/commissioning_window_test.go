@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -29,7 +28,7 @@ type fakePaseSessionCloser struct {
 	err   error
 }
 
-func (f *fakePaseSessionCloser) ClosePaseSessions(context.Context, bridge.PaseSessionScope) ([]datatype.SessionID, error) {
+func (f *fakePaseSessionCloser) ClosePaseSessions(context.Context, uint64) ([]datatype.SessionID, error) {
 	f.calls.Add(1)
 	return nil, f.err
 }
@@ -246,64 +245,6 @@ func TestCommissioningWindow_OnTransitionAddsAndContainsPanics(t *testing.T) {
 	defer mu.Unlock()
 	if want := []string{"first", "second", "first"}; !slices.Equal(got, want) {
 		t.Fatalf("callbacks ran %v, want %v", got, want)
-	}
-}
-
-// ─── CommissioningWindowOpener unit tests ────────────────────────────────────
-
-func TestCommissioningWindowOpener_NoPasscode_ReturnsNotConfigured(t *testing.T) {
-	t.Parallel()
-	w := bridge.NewDisarmedWindowForTest()
-	opener := bridge.NewCommissioningWindowOpener(w, 0xF00, 0 /* passcode = 0 */, 0x1234, 0x5678)
-	_, err := opener.OpenCommissioningWindow(context.Background(), 600)
-	if !errors.Is(err, bridge.ErrCommissioningWindowNotConfigured) {
-		t.Errorf("want ErrCommissioningWindowNotConfigured, got %v", err)
-	}
-}
-
-func TestCommissioningWindowOpener_ValidPasscode_ReturnsArtifacts(t *testing.T) {
-	t.Parallel()
-	const (
-		discriminator uint16            = 0xF00
-		passcode      uint32            = 20202021
-		vendorID      datatype.VendorID = 0x1234
-		productID     uint16            = 0x5678
-		durationSec   uint16            = 600
-	)
-	w := bridge.NewDisarmedWindowForTest()
-	opener := bridge.NewCommissioningWindowOpener(w, discriminator, passcode, vendorID, productID)
-	result, err := opener.OpenCommissioningWindow(context.Background(), durationSec)
-	if err != nil {
-		t.Fatalf("OpenCommissioningWindow: unexpected error: %v", err)
-	}
-
-	// QR code must start with "MT:".
-	if !strings.HasPrefix(result.QRCode, "MT:") {
-		t.Errorf("QRCode = %q; want prefix \"MT:\"", result.QRCode)
-	}
-
-	// Manual code must be 11 characters (10 digits + Verhoeff check digit).
-	if len(result.ManualCode) != 11 {
-		t.Errorf("ManualCode = %q (len=%d), want 11 characters", result.ManualCode, len(result.ManualCode))
-	}
-
-	// Duration must be echoed back.
-	if result.DurationSeconds != durationSec {
-		t.Errorf("DurationSeconds = %d, want %d", result.DurationSeconds, durationSec)
-	}
-}
-
-func TestCommissioningWindowOpener_SecondOpen_ReturnsAlreadyOpen(t *testing.T) {
-	t.Parallel()
-	w := bridge.NewDisarmedWindowForTest()
-	opener := bridge.NewCommissioningWindowOpener(w, 0xF00, 20202021, 0x1234, 0x5678)
-
-	if _, err := opener.OpenCommissioningWindow(context.Background(), 600); err != nil {
-		t.Fatalf("first OpenCommissioningWindow: unexpected error: %v", err)
-	}
-	_, err := opener.OpenCommissioningWindow(context.Background(), 600)
-	if !errors.Is(err, bridge.ErrCommissioningWindowAlreadyOpen) {
-		t.Errorf("second OpenCommissioningWindow: want ErrCommissioningWindowAlreadyOpen, got %v", err)
 	}
 }
 

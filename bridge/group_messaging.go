@@ -133,7 +133,7 @@ func (b *Bridge) groupLogger() *slog.Logger { return b.logger }
 
 // reconcileGroupMemberships runs the membership reconciler
 // ([groupMembership.reconcile]).
-func (b *Bridge) reconcileGroupMemberships() { b.groups.reconcile(b) }
+func (b *Bridge) reconcileGroupMemberships() { b.groups.reconcile() }
 
 // startGroupNetworking hands the started socket to the reconciler and
 // joins the current memberships.
@@ -141,7 +141,7 @@ func (b *Bridge) startGroupNetworking(member multicastMember) { b.groups.start(b
 
 // stopGroupNetworking leaves every joined address and detaches the
 // socket ([groupMembership.stop]).
-func (b *Bridge) stopGroupNetworking() { b.groups.stop(b) }
+func (b *Bridge) stopGroupNetworking() { b.groups.stop() }
 
 // joinedGroupAddresses returns the addresses currently joined (tests).
 func (b *Bridge) joinedGroupAddresses() []string { return b.groups.joinedAddresses() }

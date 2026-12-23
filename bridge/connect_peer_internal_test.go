@@ -25,11 +25,11 @@ func connectPeerForTest(ctx context.Context, b *Bridge, fabricIndex datatype.Fab
 	return &PeerSession{b: b, link: link}, nil
 }
 
-// initiatorOtaConnector is a [core.OtaProviderConnector] over
+// initiatorOtaConnector is a [core.OTAProviderConnector] over
 // [connectPeerForTest].
 type initiatorOtaConnector struct{ b *Bridge }
 
-func (c initiatorOtaConnector) ConnectOtaProvider(ctx context.Context, fabricIndex datatype.FabricIndex, providerNodeID datatype.NodeID) (core.OtaProviderSession, error) {
+func (c initiatorOtaConnector) ConnectOTAProvider(ctx context.Context, fabricIndex datatype.FabricIndex, providerNodeID datatype.NodeID) (core.OTAProviderSession, error) {
 	s, err := connectPeerForTest(ctx, c.b, fabricIndex, providerNodeID)
 	if err != nil {
 		return nil, err

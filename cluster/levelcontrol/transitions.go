@@ -372,9 +372,8 @@ func (s *Server) currentLevel(ctx context.Context) (uint8, error) {
 
 // runMoveToLevel is matter.js moveToLevel / moveToLevelWithOnOff and
 // moveToLevelLogic: the level cropped to MinLevel..MaxLevel, a rate from
-// TransitionTime (none for a null or zero TransitionTime — no
-// OnOffTransitionTime is served), and the plain command gated by
-// ExecuteIfOff.
+// TransitionTime (none for a null or zero one; [Server.transitionTimeOr] has
+// filled in OnOffTransitionTime), and the plain command gated by ExecuteIfOff.
 func (s *Server) runMoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest, withOnOff bool) error {
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
@@ -393,8 +392,8 @@ func (s *Server) runMoveToLevel(ctx context.Context, req lvldef.MoveToLevelReque
 
 // runMove is matter.js move / moveWithOnOff and moveLogic: towards the
 // bound in the direction of MoveMode at Rate per second, at once for a
-// null Rate (no DefaultMoveRate is served). The zero Rate was refused
-// before.
+// null Rate ([Server.moveRateOr] has filled in DefaultMoveRate). The zero Rate
+// was refused before.
 func (s *Server) runMove(ctx context.Context, req lvldef.MoveRequest, withOnOff bool) error {
 	s.cmd.Lock()
 	defer s.cmd.Unlock()

@@ -824,8 +824,8 @@ const identifyFieldIdentifyTime uint8 = 0
 // The bridge decodes a real Identify into the generated IdentifyRequest
 // (a missing or out-of-range IdentifyTime is answered INVALID_COMMAND /
 // CONSTRAINT_ERROR there, as matter.js's request schema answers it); the
-// tag-keyed map of the generic salvage path (bridge/fields_reader.go
-// decodeGenericTagMap) with IdentifyTime under tag 0 and a bare uint64 /
+// tag-keyed map of the generic salvage path (cluster/wire
+// DecodeGenericTagMap) with IdentifyTime under tag 0 and a bare uint64 /
 // uint32 / uint16 are what a host that decoded the payload itself hands
 // over. nil is 0, the spec's "clear identify"; a value out of range or of
 // another type is refused with the status below, for the attribute write

@@ -17,7 +17,7 @@ import (
 
 // r4RefusingOtaStore refuses SaveOTARequestorState while refuse is set.
 type r4RefusingOtaStore struct {
-	OtaRequestorStore
+	OTARequestorStore
 	refuse atomic.Bool
 }
 
@@ -25,7 +25,7 @@ func (s *r4RefusingOtaStore) SaveOTARequestorState(ctx context.Context, b []byte
 	if s.refuse.Load() {
 		return errors.New("store refused")
 	}
-	return s.OtaRequestorStore.SaveOTARequestorState(ctx, b)
+	return s.OTARequestorStore.SaveOTARequestorState(ctx, b)
 }
 
 // TestOTARequestorDropRefusedSaveStaysOwed: a fabric's drop whose save the
@@ -35,7 +35,7 @@ func (s *r4RefusingOtaStore) SaveOTARequestorState(ctx context.Context, b []byte
 func TestOTARequestorDropRefusedSaveStaysOwed(t *testing.T) {
 	var st *r4RefusingOtaStore
 	h := newOtaHarness(t, func(c *OTARequestorConfig) {
-		st = &r4RefusingOtaStore{OtaRequestorStore: c.Store}
+		st = &r4RefusingOtaStore{OTARequestorStore: c.Store}
 		c.Store = st
 	})
 	ctx := context.Background()
@@ -77,7 +77,7 @@ func TestOTARequestorDropRefusedSaveStaysOwed(t *testing.T) {
 func TestOTARequestorLaterSaveSettlesAnOwedDrop(t *testing.T) {
 	var st *r4RefusingOtaStore
 	h := newOtaHarness(t, func(c *OTARequestorConfig) {
-		st = &r4RefusingOtaStore{OtaRequestorStore: c.Store}
+		st = &r4RefusingOtaStore{OTARequestorStore: c.Store}
 		c.Store = st
 	})
 	ctx := context.Background()

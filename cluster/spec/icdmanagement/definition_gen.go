@@ -78,8 +78,8 @@ const (
 
 // ClientTypeEnumDef describes ClientTypeEnum.
 var ClientTypeEnumDef = &spec.Enum{Name: "ClientTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Permanent", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Ephemeral", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "Permanent", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Ephemeral", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // MonitoringRegistrationStruct is the MonitoringRegistrationStruct struct.
@@ -137,11 +137,11 @@ func (v MonitoringRegistrationStruct) Clone() MonitoringRegistrationStruct {
 
 // MonitoringRegistrationStructDef describes MonitoringRegistrationStruct.
 var MonitoringRegistrationStructDef = &spec.Struct{Name: "MonitoringRegistrationStruct", Fields: []spec.Field{
-	{ID: 1, Name: "CheckInNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{NonVolatile: true}, FabricSensitive: true},
-	{ID: 2, Name: "MonitoredSubject", Type: spec.Type{Name: "subject-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{NonVolatile: true}, FabricSensitive: true},
-	{ID: 3, Name: "Key", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "D", Op: schema.ConfDeprecated}, Quality: spec.Quality{NonVolatile: true}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
-	{ID: 4, Name: "ClientType", Type: spec.Type{Name: "ClientTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ClientTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{NonVolatile: true}, FabricSensitive: true, Default: float64(0)},
-	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
+	{ID: 1, Name: "CheckInNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{NonVolatile: true}, FabricSensitive: true},
+	{ID: 2, Name: "MonitoredSubject", Type: spec.Type{Name: "subject-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{NonVolatile: true}, FabricSensitive: true},
+	{ID: 3, Name: "Key", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "D", Op: schema.ConfDeprecated}, Quality: spec.Quality{NonVolatile: true}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
+	{ID: 4, Name: "ClientType", Type: spec.Type{Name: "ClientTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ClientTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{NonVolatile: true}, FabricSensitive: true, Default: spec.NumberDefault(0)},
+	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
 
 // OperatingModeEnum is the OperatingModeEnum enum8.
@@ -155,8 +155,8 @@ const (
 
 // OperatingModeEnumDef describes OperatingModeEnum.
 var OperatingModeEnumDef = &spec.Enum{Name: "OperatingModeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Sit", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Lit", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "Sit", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Lit", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // UserActiveModeTriggerBitmap is the UserActiveModeTriggerBitmap map32.
@@ -185,23 +185,23 @@ const (
 
 // UserActiveModeTriggerBitmapDef describes UserActiveModeTriggerBitmap.
 var UserActiveModeTriggerBitmapDef = &spec.Bitmap{Name: "UserActiveModeTriggerBitmap", Bits: 32, Members: []spec.BitmapMember{
-	{Name: "PowerCycle", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "SettingsMenu", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "CustomInstruction", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "DeviceManual", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "ActuateSensor", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "ActuateSensorSeconds", Bit: 5, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "ActuateSensorTimes", Bit: 6, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "ActuateSensorLightsBlink", Bit: 7, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "ResetButton", Bit: 8, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "ResetButtonLightsBlink", Bit: 9, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "ResetButtonSeconds", Bit: 10, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "ResetButtonTimes", Bit: 11, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "SetupButton", Bit: 12, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "SetupButtonSeconds", Bit: 13, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "SetupButtonLightsBlink", Bit: 14, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "SetupButtonTimes", Bit: 15, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "AppDefinedButton", Bit: 16, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "PowerCycle", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "SettingsMenu", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "CustomInstruction", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "DeviceManual", Bit: 3, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "ActuateSensor", Bit: 4, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "ActuateSensorSeconds", Bit: 5, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "ActuateSensorTimes", Bit: 6, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "ActuateSensorLightsBlink", Bit: 7, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "ResetButton", Bit: 8, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "ResetButtonLightsBlink", Bit: 9, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "ResetButtonSeconds", Bit: 10, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "ResetButtonTimes", Bit: 11, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "SetupButton", Bit: 12, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "SetupButtonSeconds", Bit: 13, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "SetupButtonLightsBlink", Bit: 14, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "SetupButtonTimes", Bit: 15, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "AppDefinedButton", Bit: 16, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // RegisterClientRequest is the RegisterClient command payload.
@@ -422,41 +422,41 @@ func decodeAttrRegisteredClients(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "CIP", Title: "CheckInProtocolSupport", Bit: 0, Conformance: spec.Conformance{Text: "LITS, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LITS"}, {Op: schema.ConfOptional}}}},
-		{Name: "UAT", Title: "UserActiveModeTrigger", Bit: 1, Conformance: spec.Conformance{Text: "LITS, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LITS"}, {Op: schema.ConfOptional}}}},
-		{Name: "LITS", Title: "LongIdleTimeSupport", Bit: 2, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "DSLS", Title: "DynamicSitLitSupport", Bit: 3, Conformance: spec.Conformance{Text: "[LITS]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LITS"}}}},
+		{Name: "CIP", Title: "CheckInProtocolSupport", Bit: 0, Conformance: schema.Conformance{Text: "LITS, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LITS"}, {Op: schema.ConfOptional}}}},
+		{Name: "UAT", Title: "UserActiveModeTrigger", Bit: 1, Conformance: schema.Conformance{Text: "LITS, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LITS"}, {Op: schema.ConfOptional}}}},
+		{Name: "LITS", Title: "LongIdleTimeSupport", Bit: 2, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "DSLS", Title: "DynamicSitLitSupport", Bit: 3, Conformance: schema.Conformance{Text: "[LITS]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LITS"}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrIdleModeDuration, Name: "IdleModeDuration",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "1 to 64800", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 64800}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 		{
 			ID: AttrActiveModeDuration, Name: "ActiveModeDuration",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
-			Default:     float64(300),
+			Default:     spec.NumberDefault(300),
 		},
 		{
 			ID: AttrActiveModeThreshold, Name: "ActiveModeThreshold",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
-			Default:     float64(300),
+			Default:     spec.NumberDefault(300),
 		},
 		{
 			ID: AttrRegisteredClients, Name: "RegisteredClients",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MonitoringRegistrationStruct", Kind: spec.KindStruct, Struct: MonitoringRegistrationStructDef}}},
-			Conformance: spec.Conformance{Text: "CIP", Op: schema.ConfName, Name: "CIP"},
+			Conformance: schema.Conformance{Text: "CIP", Op: schema.ConfName, Name: "CIP"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -466,33 +466,33 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrIcdCounter, Name: "IcdCounter",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "CIP", Op: schema.ConfName, Name: "CIP"},
+			Conformance: schema.Conformance{Text: "CIP", Op: schema.ConfName, Name: "CIP"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{NonVolatile: true, ChangesOmitted: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrClientsSupportedPerFabric, Name: "ClientsSupportedPerFabric",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "CIP", Op: schema.ConfName, Name: "CIP"},
+			Conformance: schema.Conformance{Text: "CIP", Op: schema.ConfName, Name: "CIP"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 		{
 			ID: AttrUserActiveModeTriggerHint, Name: "UserActiveModeTriggerHint",
 			Type:        spec.Type{Name: "UserActiveModeTriggerBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: UserActiveModeTriggerBitmapDef},
-			Conformance: spec.Conformance{Text: "UAT", Op: schema.ConfName, Name: "UAT"},
+			Conformance: schema.Conformance{Text: "UAT", Op: schema.ConfName, Name: "UAT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrUserActiveModeTriggerInstruction, Name: "UserActiveModeTriggerInstruction",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc},
+			Conformance: schema.Conformance{Text: "desc", Op: schema.ConfDesc},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}},
@@ -500,70 +500,70 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrOperatingMode, Name: "OperatingMode",
 			Type:        spec.Type{Name: "OperatingModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperatingModeEnumDef},
-			Conformance: spec.Conformance{Text: "LITS", Op: schema.ConfName, Name: "LITS"},
+			Conformance: schema.Conformance{Text: "LITS", Op: schema.ConfName, Name: "LITS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrMaximumCheckInBackoff, Name: "MaximumCheckInBackoff",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "CIP", Op: schema.ConfName, Name: "CIP"},
+			Conformance: schema.Conformance{Text: "CIP", Op: schema.ConfName, Name: "CIP"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "idleModeDuration to 64800", Min: &spec.Bound{Ref: "idleModeDuration"}, Max: &spec.Bound{Int: 64800}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 	},
 	Commands: []spec.Command{
 		{
 			ID: CmdRegisterClient, Name: "RegisterClient", Direction: spec.Request,
 			Response:    "RegisterClientResponse",
-			Conformance: spec.Conformance{Text: "CIP", Op: schema.ConfName, Name: "CIP"},
+			Conformance: schema.Conformance{Text: "CIP", Op: schema.ConfName, Name: "CIP"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CheckInNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "MonitoredSubject", Type: spec.Type{Name: "subject-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "Key", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
-				{ID: 3, Name: "VerificationKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true, Relaxed: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-69 at effbe2151"},
-				{ID: 4, Name: "ClientType", Type: spec.Type{Name: "ClientTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ClientTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "CheckInNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "MonitoredSubject", Type: spec.Type{Name: "subject-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "Key", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
+				{ID: 3, Name: "VerificationKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true, Relaxed: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-69 at effbe2151"},
+				{ID: 4, Name: "ClientType", Type: spec.Type{Name: "ClientTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ClientTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeRegisterClientRequest,
 		},
 		{
 			ID: CmdRegisterClientResponse, Name: "RegisterClientResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "CIP", Op: schema.ConfName, Name: "CIP"},
+			Conformance: schema.Conformance{Text: "CIP", Op: schema.ConfName, Name: "CIP"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "IcdCounter", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "IcdCounter", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeRegisterClientResponse,
 		},
 		{
 			ID: CmdUnregisterClient, Name: "UnregisterClient", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "CIP", Op: schema.ConfName, Name: "CIP"},
+			Conformance: schema.Conformance{Text: "CIP", Op: schema.ConfName, Name: "CIP"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CheckInNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "VerificationKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true, Relaxed: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-74 at effbe2151"},
+				{ID: 0, Name: "CheckInNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "VerificationKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true, Relaxed: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-74 at effbe2151"},
 			},
 			Decode: decodeUnregisterClientRequest,
 		},
 		{
 			ID: CmdStayActiveRequest, Name: "StayActiveRequest", Direction: spec.Request,
 			Response:    "StayActiveResponse",
-			Conformance: spec.Conformance{Text: "LITS, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LITS"}, {Op: schema.ConfOptional}}},
+			Conformance: schema.Conformance{Text: "LITS, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LITS"}, {Op: schema.ConfOptional}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StayActiveDuration", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "StayActiveDuration", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeStayActiveRequestRequest,
 		},
 		{
 			ID: CmdStayActiveResponse, Name: "StayActiveResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "LITS, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LITS"}, {Op: schema.ConfOptional}}},
+			Conformance: schema.Conformance{Text: "LITS, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LITS"}, {Op: schema.ConfOptional}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PromisedActiveDuration", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "PromisedActiveDuration", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeStayActiveResponse,
 		},

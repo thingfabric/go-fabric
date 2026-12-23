@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // AttributeChanges is the listener set behind
@@ -46,51 +47,41 @@ import (
 // a listener's work outlives nothing of a request's but its values, and a
 // cancelled request never keeps a committed change from its listeners.
 type AttributeChanges struct {
-	// mu guards next, listeners and reporters.
-	mu        sync.Mutex
-	next      int
-	listeners map[int]func(context.Context, contract.Change)
-	reporters map[int]func(context.Context, contract.Change)
+	// listeners are both sets in one registration order; a listener passes
+	// over the notices that are not for its set.
+	listeners observe.ContextListeners[changeNotice]
+}
+
+// changeNotice is one notification: the change and the sets it is for.
+type changeNotice struct {
+	change           contract.Change
+	changes, reports bool
 }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: cb
 // sees every change at once.
 func (c *AttributeChanges) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
-	return c.add(false, cb)
+	return c.listen(cb, func(n changeNotice) bool { return n.changes })
 }
 
 // OnAttributeReport implements [contract.AttributeReportNotifier]: cb
 // sees the changes that go on the wire — a quieter attribute's by its
 // throttle.
 func (c *AttributeChanges) OnAttributeReport(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
-	return c.add(true, cb)
+	return c.listen(cb, func(n changeNotice) bool { return n.reports })
 }
 
-// add registers cb as a report listener when report, as a change
-// listener otherwise, and returns its idempotent unsubscribe.
-func (c *AttributeChanges) add(report bool, cb func(context.Context, contract.Change)) (unsubscribe func()) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.listeners == nil {
-		c.listeners = map[int]func(context.Context, contract.Change){}
-		c.reporters = map[int]func(context.Context, contract.Change){}
+// listen registers cb for the notices concerns admits, each with its own
+// copy of the attribute ids. A nil cb registers nothing.
+func (c *AttributeChanges) listen(cb func(context.Context, contract.Change), concerns func(changeNotice) bool) (unsubscribe func()) {
+	if cb == nil {
+		return func() {}
 	}
-	id := c.next
-	c.next++
-	if report {
-		c.reporters[id] = cb
-	} else {
-		c.listeners[id] = cb
-	}
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			c.mu.Lock()
-			delete(c.listeners, id)
-			delete(c.reporters, id)
-			c.mu.Unlock()
-		})
-	}
+	return c.listeners.Add(func(ctx context.Context, n changeNotice) {
+		if concerns(n) {
+			cb(ctx, contract.Change{Attributes: slices.Clone(n.change.Attributes), Origin: n.change.Origin})
+		}
+	})
 }
 
 // Notify tells every listener that attrIDs changed, without saying where
@@ -124,45 +115,20 @@ func (c *AttributeChanges) ReportFrom(ctx context.Context, origin contract.Origi
 	c.notify(ctx, origin, attrIDs, false, true)
 }
 
-// notify calls the change listeners when changes and the report listeners
-// when reports, outside the lock, in registration order, under ctx
-// without its cancellation and deadline — the one place the module strips
-// them for a change's listeners (concept v15 §D).
-//
-//nolint:contextcheck // a nil ctx is the background one; any other is inherited, its cancellation stripped
+// notify tells the change listeners when changes and the report listeners
+// when reports. A listener that panics is logged and the others still run
+// (internal/observe, which strips the context's cancellation too): the line
+// goes to the logger of the bridge that serves the server, which listens
+// like every other, and to slog.Default() for a server nothing serves.
+// matter.js's $Changed observers are contained and logged as well
+// (packages/node/src/behavior/internal/ClusterDerivation.ts:263-267, OnlineEvent
+// at packages/node/src/behavior/Events.ts:161-163, effbe2151).
 func (c *AttributeChanges) notify(ctx context.Context, origin contract.Origin, attrIDs []datatype.AttributeID, changes, reports bool) {
 	if len(attrIDs) == 0 {
 		return
 	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	ctx = context.WithoutCancel(ctx)
-	c.mu.Lock()
-	ids := make([]int, 0, len(c.listeners)+len(c.reporters))
-	if changes {
-		for id := range c.listeners {
-			ids = append(ids, id)
-		}
-	}
-	if reports {
-		for id := range c.reporters {
-			ids = append(ids, id)
-		}
-	}
-	slices.Sort(ids)
-	cbs := make([]func(context.Context, contract.Change), 0, len(ids))
-	for _, id := range ids {
-		if cb, ok := c.listeners[id]; ok && changes {
-			cbs = append(cbs, cb)
-		} else if cb, ok := c.reporters[id]; ok && reports {
-			cbs = append(cbs, cb)
-		}
-	}
-	c.mu.Unlock()
-	for _, cb := range cbs {
-		cb(ctx, contract.Change{Attributes: slices.Clone(attrIDs), Origin: origin})
-	}
+	c.listeners.Emit(ctx, nil, "cluster.attribute_changes.listener_panic", "attribute_changed",
+		changeNotice{change: contract.Change{Attributes: attrIDs, Origin: origin}, changes: changes, reports: reports})
 }
 
 // QuietMinimumInterval is the minimum time between two reports of a

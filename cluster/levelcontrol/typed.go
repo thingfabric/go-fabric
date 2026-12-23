@@ -44,8 +44,8 @@ var (
 // (:926-957 #instrumentProperty), which the engine does not mirror. OnLevel
 // and Options go to the port (the held state of [New]) first — a write the
 // port refuses undoes the port's writes before it, so the set stays all or
-// nothing —, StartUpCurrentLevel is the server's, and MinLevel and
-// MaxLevel accept their fixed values only.
+// nothing —, StartUpCurrentLevel, OnOffTransitionTime and DefaultMoveRate are
+// the server's, and MinLevel and MaxLevel accept their fixed values only.
 // RemainingTime is derived: [specserver.ErrNotHeld].
 //
 // ctx is the host's: the call enters it (internal/hostcall.Enter) — its
@@ -96,13 +96,8 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 		case lvldef.AttrCurrentLevel:
 			s.held.setLevel(setUint8(c.v))
 			level = true
-		case lvldef.AttrStartUpCurrentLevel:
-			next := setUint8(c.v)
-			s.mu.Lock()
-			differs := !equalLevel(s.startUp, next)
-			s.startUp = next
-			s.mu.Unlock()
-			if differs {
+		case lvldef.AttrStartUpCurrentLevel, lvldef.AttrOnOffTransitionTime, lvldef.AttrDefaultMoveRate:
+			if s.setHeldValue(c.id, c.v) {
 				changed = append(changed, c.id)
 			}
 		}

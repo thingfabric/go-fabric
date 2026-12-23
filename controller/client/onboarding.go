@@ -327,7 +327,9 @@ func (n *Node) SetOnboardingCode(code string) (OnboardingCode, error) {
 }
 
 // ClearOnboardingCode removes the node's stored onboarding code — from
-// the store also when the stored one could not be read.
+// the store also when the stored one could not be read. A store that does
+// not answer in ten seconds is an error; the removal still happens when it
+// goes on.
 func (n *Node) ClearOnboardingCode() error {
 	n.mu.Lock()
 	if n.erased {
@@ -339,7 +341,9 @@ func (n *Node) ClearOnboardingCode() error {
 		return n.onboardingStored(nil, err)
 	})
 	n.mu.Unlock()
-	return w.wait(context.Background())
+	ctx, cancel := n.ownWait()
+	defer cancel()
+	return w.wait(ctx)
 }
 
 // onboardingStored makes c the node's code once the store has it, in the
@@ -450,7 +454,9 @@ func (n *Node) storeOnboarding(c OnboardingCode) error {
 		return n.onboardingStored(&c, err)
 	})
 	n.mu.Unlock()
-	return w.wait(context.Background())
+	ctx, cancel := n.ownWait()
+	defer cancel()
+	return w.wait(ctx)
 }
 
 // encode is the code's stored form, one TLV element per field.

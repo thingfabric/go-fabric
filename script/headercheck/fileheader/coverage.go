@@ -292,6 +292,9 @@ func CheckHeaders(root string) (*Coverage, []string, error) {
 	for _, p := range unchecked.Unused() {
 		wrong = append(wrong, fmt.Sprintf("%s: the header row %s leaves out no file", UncheckedFile, p))
 	}
+	for _, r := range tree.Unkept() {
+		wrong = append(wrong, fmt.Sprintf("%s: the row of %s keeps nothing: another rule names %s there, or the file is gone", KeptFile, r.Path, r.Source))
+	}
 	for _, r := range tree.Redundant() {
 		wrong = append(wrong, fmt.Sprintf("%s: the row of %s is redundant: the file says so itself, or is gone", CarriedFile, r.Path))
 	}

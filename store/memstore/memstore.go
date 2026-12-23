@@ -831,12 +831,14 @@ func (s *Store) GetResumptionByPeer(_ context.Context, fabricIndex datatype.Fabr
 }
 
 // RemoveResumption implements [store.Resumption].
-func (s *Store) RemoveResumption(_ context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) error {
+func (s *Store) RemoveResumption(_ context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (removed bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	delete(s.resumption, resumptionKey{fabricIndex, peerNodeID})
-	delete(s.resumptionWritten, resumptionKey{fabricIndex, peerNodeID})
-	return nil
+	key := resumptionKey{fabricIndex, peerNodeID}
+	_, removed = s.resumption[key]
+	delete(s.resumption, key)
+	delete(s.resumptionWritten, key)
+	return removed, nil
 }
 
 // RemoveResumptionsByFabric implements [store.Resumption].

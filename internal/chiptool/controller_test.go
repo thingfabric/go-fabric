@@ -515,24 +515,3 @@ func listAfter(out, marker string) []uint32 {
 	}
 	return ids
 }
-
-// stripANSI removes ECMA-48 colour escape sequences, so a runner that reads
-// TERM differently than expected cannot break a substring match.
-func stripANSI(s string) string {
-	var b strings.Builder
-	b.Grow(len(s))
-	for i := 0; i < len(s); i++ {
-		if s[i] == 0x1B && i+1 < len(s) && s[i+1] == '[' {
-			j := i + 2
-			for j < len(s) && (s[j] < 0x40 || s[j] > 0x7E) {
-				j++
-			}
-			if j < len(s) {
-				i = j
-			}
-			continue
-		}
-		b.WriteByte(s[i])
-	}
-	return b.String()
-}

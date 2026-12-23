@@ -1628,7 +1628,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 			verb string
 		}{{second, "update the operational certificate of"}, {commission, "commission"}} {
 			if !errors.Is(c.err, client.ErrFabricOperationInProgress) || !strings.Contains(c.err.Error(), "cannot "+c.verb+" ") ||
-				!strings.HasSuffix(c.err.Error(), "because a certificate update attempt is already in progress") {
+				!strings.HasSuffix(c.err.Error(), "a certificate update of it is running") {
 				t.Fatalf("got %v", c.err)
 			}
 		}
@@ -1644,7 +1644,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 			return next(f)
 		})
 		p.update()
-		if !errors.Is(decommission, client.ErrFabricOperationInProgress) || !strings.Contains(decommission.Error(), "a certificate update attempt is already in progress") {
+		if !errors.Is(decommission, client.ErrFabricOperationInProgress) || !strings.Contains(decommission.Error(), "a certificate update of it is running") {
 			t.Fatalf("got %v", decommission)
 		}
 	})

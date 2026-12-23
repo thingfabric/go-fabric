@@ -97,7 +97,7 @@ var unitTestingDefinition = unitTestingCluster()
 // no privilege stated, so View to read and Operate to write — and not
 // nonvolatile.
 func unitTestingCluster() *spec.Cluster {
-	mandatory := spec.Conformance{Text: "M", Op: schema.ConfMandatory}
+	mandatory := schema.Conformance{Text: "M", Op: schema.ConfMandatory}
 	rw := spec.Access{RW: spec.RWReadWrite}
 	u8 := spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}
 	octets := spec.Type{Name: "octstr", Kind: spec.KindBytes}

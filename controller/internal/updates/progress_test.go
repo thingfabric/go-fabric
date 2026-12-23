@@ -282,9 +282,9 @@ func TestTransferProgressNoObserver(t *testing.T) {
 			r.m.transferProgress(testPeer, &fakeTransfer{}, uint64(i)*100, i == 9)
 		}
 		synctest.Wait()
-		r.m.obs.mu.Lock()
-		queued := len(r.m.obs.queue)
-		r.m.obs.mu.Unlock()
+		r.m.untapped().mu.Lock()
+		queued := len(r.m.untapped().queue)
+		r.m.untapped().mu.Unlock()
 		if progress != 0 || queued != 0 {
 			t.Fatalf("%d progress events emitted, %d events queued, want none", progress, queued)
 		}

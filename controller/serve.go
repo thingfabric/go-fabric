@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
@@ -165,7 +164,7 @@ func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 	// The tree's server takes the protocol from the registry's report-only
 	// handler (commissioner.New registered it) and hands the reports on.
 	srv, err := interaction.NewServer(c.subs, interaction.ServerConfig{
-		Dispatcher: s.dispatcher, Qualities: servedQualities{},
+		Dispatcher: s.dispatcher,
 		// What the served clusters read of the session a command came on, as
 		// the bridge stamps it on a node.
 		RequestContext: func(ctx context.Context, s *exchange.Session) context.Context {
@@ -251,21 +250,6 @@ func (a servedACL) ListACL(_ context.Context, fabricIndex datatype.FabricIndex) 
 		operate(provdef.ClusterID, OTAProviderEndpoint)
 	}
 	return entries, nil
-}
-
-// servedQualities answers the wildcard-read qualities from the generated
-// definitions, as the bridge does (bridge/element_qualities.go).
-type servedQualities struct{}
-
-func (servedQualities) DiagnosticsCluster(datatype.ClusterID) bool { return false }
-
-func (servedQualities) AttributeFixed(cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
-	def := spec.Lookup(cluster)
-	if def == nil {
-		return false
-	}
-	a := def.Attribute(attribute)
-	return a != nil && a.Quality.Fixed
 }
 
 // cameraPort is the requestor's port: every signal, and every refusal,

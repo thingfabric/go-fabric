@@ -208,12 +208,6 @@ func errOr(err, def error) error {
 	return def
 }
 
-// endPaseTrace ends the span of the PASE handshake key names: established
-// when err is nil, failed with err otherwise. The claim stays as it is.
-func (b *Bridge) endPaseTrace(key HandshakeKey, err error) {
-	b.sc.takePaseTrace(key).end(err)
-}
-
 // paseTraceOf returns the span of the PASE handshake key names, nil when
 // none is held.
 func (b *Bridge) paseTraceOf(key HandshakeKey) *handshakeTrace {

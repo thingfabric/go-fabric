@@ -227,7 +227,9 @@ type Resumption interface {
 	// [ErrResumptionNotFound] on a miss.
 	GetResumptionByID(ctx context.Context, resumptionID []byte) (ResumptionRecord, error)
 	GetResumptionByPeer(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (ResumptionRecord, error)
-	RemoveResumption(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) error
+	// RemoveResumption removes the peer's record and reports whether there
+	// was one, in one step: of two removals of a record one reports it.
+	RemoveResumption(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (removed bool, err error)
 	RemoveResumptionsByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 }
 

@@ -347,7 +347,7 @@ func (b *Bridge) peerExchangeHeld(sessionID datatype.SessionID, exchangeID datat
 	if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: sessionID, exchangeID: exchangeID}); ok {
 		return true
 	}
-	if _, ok := b.bdx.exchanges.Load(secureExchangeKey{sessionID: sessionID, exchangeID: exchangeID}); ok {
+	if _, ok := b.bdx.exchanges.Load(key); ok {
 		return true
 	}
 	b.mu.RLock()

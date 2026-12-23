@@ -225,10 +225,9 @@ func (n *Node) OnEvent(fn func(ctx context.Context, e RecordedEvent)) (stop func
 	return own(&n.on.event, fn)
 }
 
-// OnSeeded registers fn for the moment the structure is known, once —
-// BasicInformation is present and every endpoint the root's PartsList
-// names is installed, more than the root when no PartsList was reported
-// (Peers.ts:760-797, ClientNodeLifecycle.ts:51-75).
+// OnSeeded registers fn for the moment the structure is known, once: the
+// root's BasicInformation and every part it lists are in the image; without a
+// list, a second endpoint is (Peers.ts:784-816 at effbe2151).
 func (n *Node) OnSeeded(fn func(ctx context.Context)) (stop func()) {
 	return ownSignal(&n.on.seeded, fn)
 }

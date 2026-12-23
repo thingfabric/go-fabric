@@ -15,42 +15,30 @@ import (
 )
 
 // commissioningGate is the state of the commissioning gate, a state
-// component of the Bridge (ADR 0005, amendment of 2026-12-11): the count of
-// failed commissioning attempts with the window it belongs to, the timed
-// PASE lockout, and the closes of the PASE sessions the bridge schedules
-// with the handler turns that hold a deferred close. Its fields are touched
+// component of the Bridge (ADR 0005, amendment of 2026-12-11): the budget of
+// failed commissioning attempts ([attemptCounter]), the window the fail-safe
+// in force was armed in, and the closes of the PASE sessions the bridge
+// schedules with the handler turns that hold a deferred close. Its fields are touched
 // only in this file and its test-access file
 // (TestBridgeComponentStateIsPrivate); the Bridge reaches them through its
 // methods. The commissioning window stays a port slot of the Bridge
 // (commissioningWindow); attemptWindow is its copy for the attempt count.
 //
-// mu guards paseLockoutUntil, paseLockoutStreak, paseClosing and
-// paseDeferred with each entry's timers. It is a leaf lock, taken alone or
+// mu guards paseClosing and paseDeferred with each entry's timers. It is a leaf lock, taken alone or
 // under the Bridge's mu (lock order b.mu → mu, never the reverse): nothing
 // of the Bridge, no port and no session registry is called under it; a
 // timer handed in is stored, and stopped by the caller after mu is
-// released. failedAttemptsMu guards failedAttemptsWindow, in the lock order
-// failedAttemptsMu → the window's mu (read); nothing holding the window's
-// mu takes it, and mu and failedAttemptsMu are never held together. The
-// atomics stand alone.
+// released. The counter has a lock of its own, never held together with mu.
+// The atomics stand alone.
 type commissioningGate struct {
 	mu sync.Mutex
 	// signals is the node's pairing recorder's sink (internal/pairsignal),
 	// set through internal/bridgeseam; nil records nothing.
 	signals atomic.Pointer[pairsignal.Sink]
-	// failedAttempts counts the failed commissioning attempts — PASE
-	// pairings that failed, fail-safes that ended without commissioning in
-	// the window they were armed in — so the bridge closes the window at
-	// [paseMaxErrors], as matter.js counts a window's failedAttempts
-	// (packages/protocol/src/protocol/DeviceCommissioner.ts:181-199 at
-	// effbe2151). Reset when a window opens (failedAttemptsWindow), when a
-	// new PASE acceptor is installed and when the cap fires. See
-	// [Bridge.recordFailedAttempt].
-	failedAttempts atomic.Int32
-	// failedAttemptsMu guards failedAttemptsWindow: the generation of the
-	// window the count belongs to ([CommissioningWindow.windowGeneration]).
-	failedAttemptsMu     sync.Mutex
-	failedAttemptsWindow uint64
+	// counter counts the failed commissioning attempts — PASE pairings that
+	// failed, fail-safes that ended without commissioning in the window they
+	// were armed in ([Bridge.recordFailedAttempt]).
+	counter attemptCounter
 	// attemptWindow is commissioningWindow for the attempt count, read
 	// without b.mu: the fail-safe's start is recorded, and the window asked
 	// for, under the GeneralCommissioning server's lock
@@ -65,29 +53,6 @@ type commissioningGate struct {
 	// fail-safe contexts, so failSafeWindow 0 says none was open.
 	failSafeTracked atomic.Bool
 
-	// paseLockoutUntil / paseLockoutStreak implement the timed half of
-	// the brute-force cap: reaching [paseMaxErrors] refuses PASE until
-	// paseLockoutUntil, and each further lockout without an operator
-	// intervention doubles the cooldown up to [paseLockoutMaxCooldown].
-	// The cooldown is what makes the refusal recoverable — an
-	// uncommissioned bridge keeps its configured-passcode acceptor armed
-	// with no window open, so a permanent latch would let any LAN host
-	// disable pairing for the daemon's lifetime. Guarded by mu; a zero
-	// paseLockoutUntil means "never locked out". See
-	// [Bridge.recordFailedAttempt] and [Bridge.paseLockedOut].
-	paseLockoutUntil  time.Time
-	paseLockoutStreak int
-
-	// paseLockoutWindow is the generation of the window whose attempts
-	// engaged the lockout (0: before the first), and paseLockoutCloses
-	// says that the cap closes that window. The lockout ends when a window
-	// is opened after it ([commissioningGate.liftLocked]). Until then an
-	// acceptor attached by the handling of that close — the opener's
-	// restore, the node's own window coming back — keeps it: cleared
-	// there, the guessing would go on at full rate. Guarded by mu.
-	paseLockoutWindow uint64
-	paseLockoutCloses bool
-
 	// paseClosing names the PASE sessions whose close the bridge has
 	// scheduled and not yet run ([Bridge.paseSessionsCloser]): they are
 	// closing, and do not keep a new PASE exchange out
@@ -100,9 +65,9 @@ type commissioningGate struct {
 	paseDeferred  map[datatype.SessionID]*paseDeferredClose
 	paseDeferredN atomic.Int32
 	// sessionTurns counts the handler turns running per secure session
-	// ([Bridge.enterSessionTurn]): session id → *atomic.Int32, the entry
+	// ([Bridge.enterSessionTurn]), the entry
 	// dropped when the session closes ([Bridge.SessionClosed]).
-	sessionTurns sessionMap
+	sessionTurns table[datatype.SessionID, *atomic.Int32]
 }
 
 // setAttemptWindow records w, the attached window, for the attempt count
@@ -113,99 +78,19 @@ func (g *commissioningGate) setAttemptWindow(w *CommissioningWindow) { g.attempt
 // without the Bridge's lock.
 func (g *commissioningGate) attemptWin() *CommissioningWindow { return g.attemptWindow.Load() }
 
-// countAttempt counts one failed commissioning attempt for the window open
-// now — the count starts again at the first attempt after a window opened
-// — and returns the count with that window's generation
-// ([Bridge.recordFailedAttempt]).
-func (g *commissioningGate) countAttempt() (n int32, window uint64) {
-	g.failedAttemptsMu.Lock()
-	defer g.failedAttemptsMu.Unlock()
-	// The generation is read under failedAttemptsMu, so attempts racing a
-	// window open are ordered with the read: the count starts again once,
-	// not once per interleaving. Lock order failedAttemptsMu → w.mu (read);
-	// nothing holding w.mu takes failedAttemptsMu.
-	var generation uint64
-	if w := g.attemptWindow.Load(); w != nil {
-		generation, _ = w.windowGeneration()
-	}
-	if generation != g.failedAttemptsWindow {
-		// A window opened since the last attempt: its count starts at 0.
-		g.failedAttemptsWindow = generation
-		g.failedAttempts.Store(0)
-	}
-	return g.failedAttempts.Add(1), generation
+// countAttempt counts one failed commissioning attempt at now
+// ([attemptCounter.fail]).
+func (g *commissioningGate) countAttempt(now time.Time) failedAttemptCount {
+	return g.counter.fail(g.attemptWin(), now)
 }
 
-// engageLockout refuses PASE for a cooldown from now that doubles with each
-// lockout of the streak, up to [paseLockoutMaxCooldown], starts the count
-// over and returns the cooldown ([Bridge.engagePaseLockout]). window is the
-// generation the attempts were counted for.
-func (g *commissioningGate) engageLockout(now time.Time, window uint64) time.Duration {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	g.liftLocked()
-	g.paseLockoutStreak++
-	cooldown := paseLockoutCooldown
-	for range g.paseLockoutStreak - 1 {
-		if cooldown >= paseLockoutMaxCooldown {
-			break
-		}
-		cooldown *= 2
-	}
-	cooldown = min(cooldown, paseLockoutMaxCooldown)
-	g.paseLockoutUntil = now.Add(cooldown)
-	g.paseLockoutWindow, g.paseLockoutCloses = window, false
-	if w := g.attemptWindow.Load(); w != nil {
-		current, open := w.windowGeneration()
-		g.paseLockoutCloses = open && current == window
-	}
-	g.failedAttempts.Store(0)
-	return cooldown
-}
+// lockoutUntil returns the end of the PASE lockout, zero for none
+// ([Bridge.paseLockedOut]).
+func (g *commissioningGate) lockoutUntil() time.Time { return g.counter.lockedUntil(g.attemptWin()) }
 
-// lockoutUntil returns the end of the lockout, zero when none is in force
-// or a window was opened since ([Bridge.paseLockedOut]).
-func (g *commissioningGate) lockoutUntil() time.Time {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	g.liftLocked()
-	return g.paseLockoutUntil
-}
-
-// clearCount starts the count of failed attempts over.
-func (g *commissioningGate) clearCount() { g.failedAttempts.Store(0) }
-
-// clearLockout clears the lockout and its streak for a fresh acceptor
-// ([Bridge.resetPaseFailures]), unless the cap closed a window for it and
-// none was opened since: that acceptor comes of the close.
-func (g *commissioningGate) clearLockout() {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	g.liftLocked()
-	if !g.paseLockoutCloses {
-		g.endLockoutLocked()
-	}
-}
-
-// liftLocked ends the lockout once a window was opened after the one whose
-// attempts engaged it. The window the node brings back by itself after the
-// cap's close does not count ([CommissioningWindow.lastOpened]). Caller
-// holds mu; the window's lock is taken under it.
-func (g *commissioningGate) liftLocked() {
-	if g.paseLockoutUntil.IsZero() {
-		return
-	}
-	if w := g.attemptWindow.Load(); w != nil && w.lastOpened() > g.paseLockoutWindow {
-		g.endLockoutLocked()
-	}
-}
-
-// endLockoutLocked ends the lockout and its streak. Caller holds mu.
-func (g *commissioningGate) endLockoutLocked() {
-	g.paseLockoutUntil = time.Time{}
-	g.paseLockoutStreak = 0
-	g.paseLockoutWindow, g.paseLockoutCloses = 0, false
-}
+// resetAttempts gives a fresh acceptor its own budget
+// ([Bridge.resetPaseFailures]).
+func (g *commissioningGate) resetAttempts() { g.counter.reset(g.attemptWin()) }
 
 // trackFailSafe records the generation of the window open when a fail-safe
 // starts (none: 0), and forgets it when the server closes
@@ -372,21 +257,19 @@ func (g *commissioningGate) takeDeferred(sessionID datatype.SessionID) *paseDefe
 // turnCounter returns sessionID's turn counter, made on first use
 // ([Bridge.enterSessionTurn]).
 func (g *commissioningGate) turnCounter(sessionID datatype.SessionID) *atomic.Int32 {
-	v, ok := g.sessionTurns.Load(sessionID)
+	turn, ok := g.sessionTurns.Load(sessionID)
 	if !ok {
-		v, _ = g.sessionTurns.LoadOrStore(sessionID, new(atomic.Int32))
+		turn, _ = g.sessionTurns.LoadOrStore(sessionID, new(atomic.Int32))
 	}
-	turn, _ := v.(*atomic.Int32)
 	return turn
 }
 
 // turnsOf is the number of handler turns running on sessionID.
 func (g *commissioningGate) turnsOf(sessionID datatype.SessionID) int32 {
-	v, ok := g.sessionTurns.Load(sessionID)
+	turn, ok := g.sessionTurns.Load(sessionID)
 	if !ok {
 		return 0
 	}
-	turn, _ := v.(*atomic.Int32)
 	return turn.Load()
 }
 

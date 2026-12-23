@@ -214,7 +214,7 @@ func TestInitiatedExchangeReceivePeerLoss(t *testing.T) {
 		t.Parallel()
 		reg, ex := open(t)
 		ex.received.Add(1) // as noteInitiatedReceived counts it
-		if !ex.enqueue(bdxTestMessage()) {
+		if !ex.enqueue(bdxTestMessage(), nil) {
 			t.Fatal("not queued")
 		}
 		if _, err := ex.Receive(context.Background()); err != nil {

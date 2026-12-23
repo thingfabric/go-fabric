@@ -58,7 +58,7 @@ func (n *Node) WindowCodes() (WindowCodes, bool) {
 	}
 	var (
 		snap  WindowSnapshot
-		basic *windowPASE
+		basic *basicWindow
 	)
 	for {
 		snap = n.window.snapshot(win)

@@ -47,12 +47,12 @@ import (
 type peerPath struct{ n *Node }
 
 var (
-	_ mattercore.OtaProviderConnector = peerPath{}
+	_ mattercore.OTAProviderConnector = peerPath{}
 	_ camera.PeerConnector            = peerPath{}
 )
 
-// ConnectOtaProvider implements [mattercore.OtaProviderConnector].
-func (p peerPath) ConnectOtaProvider(_ context.Context, fabricIndex datatype.FabricIndex, providerNodeID datatype.NodeID) (mattercore.OtaProviderSession, error) {
+// ConnectOTAProvider implements [mattercore.OTAProviderConnector].
+func (p peerPath) ConnectOTAProvider(_ context.Context, fabricIndex datatype.FabricIndex, providerNodeID datatype.NodeID) (mattercore.OTAProviderSession, error) {
 	return p.to(fabricIndex, providerNodeID), nil
 }
 
@@ -66,7 +66,7 @@ func (p peerPath) to(fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) *
 }
 
 // peerPathSession is the peer a [peerPath] reaches; it implements
-// [mattercore.OtaProviderSession] and [camera.PeerSession].
+// [mattercore.OTAProviderSession] and [camera.PeerSession].
 type peerPathSession struct {
 	n    *Node
 	addr exchange.PeerAddress
@@ -145,7 +145,7 @@ func (s *peerPathSession) clientPeer(ctx context.Context, req bridge.PeerSession
 	return pr, nil
 }
 
-// Invoke implements [mattercore.OtaProviderSession] and
+// Invoke implements [mattercore.OTAProviderSession] and
 // [camera.PeerSession]: one command on the session the path chooses for
 // it. A command answered with data returns its fields, one answered with
 // Success nil, any other status an error carrying it
@@ -174,7 +174,7 @@ func (s *peerPathSession) Invoke(ctx context.Context, endpoint datatype.Endpoint
 	return &n, nil
 }
 
-// OpenExchange implements [mattercore.OtaProviderSession]: a new exchange
+// OpenExchange implements [mattercore.OTAProviderSession]: a new exchange
 // for a BDX transfer on the newest live session with the peer, else on one
 // the client stack establishes. On a client-stack session the exchange is
 // an [exchange.BDXExchange], reliable over TCP.

@@ -186,12 +186,12 @@ func (r *Registry) createFor(ctx context.Context, id string, d Device) (*Node, e
 	return h.node, perr
 }
 
-// find is Factory.find with RemoteDescriptor.is: the first node (not
-// closing, not on its way out) whose record has the non-empty device
-// identifier. For a node under decommission, or one the cull looks at, it
-// answers with the end of that instead. The peer-address branch of
-// RemoteDescriptor.is (:38-40) needs both sides to have one, and a Device
-// has none, so it never applies here.
+// find is the first node, not closing and not on its way out, whose record
+// has the non-empty device identifier. For a node under decommission, or one
+// the cull looks at, it answers with the end of that instead. Mirrors
+// matter.js Factory.find (packages/node/src/node/client/Peers.ts:997-1007 at
+// effbe2151) without the comparison of peer addresses
+// (RemoteDescriptor.ts:38-40): a Device has none.
 func (r *Registry) find(deviceIdentifier string) (n *Node, undecided <-chan struct{}) {
 	if deviceIdentifier == "" {
 		return nil, nil

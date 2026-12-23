@@ -259,7 +259,7 @@ func TestServedRequestSpans(t *testing.T) {
 		reg.Register(s.mgr)
 		t.Cleanup(func() { s.mgr.SetProtocolHandler(im.InteractionModelProtocolID, nil) })
 		d := &fakeDispatcher{sizes: map[uint32]int{0: 400, 1: 400, 20: 10}}
-		serve(t, s, reg, interaction.ServerConfig{Dispatcher: d, Qualities: plainQualities{}})
+		serve(t, s, reg, interaction.ServerConfig{Dispatcher: d})
 
 		s.push(t, 0x7301, im.OpcodeInvokeRequest, invokeRequest(t, false, false, 20))
 		s.ackPushed(t, expectOpcode(t, s, im.OpcodeInvokeResponse))
@@ -303,7 +303,7 @@ func TestServedRequestSpanFailsWhenUnanswered(t *testing.T) {
 		reg.Register(s.mgr)
 		t.Cleanup(func() { s.mgr.SetProtocolHandler(im.InteractionModelProtocolID, nil) })
 		d := &fakeDispatcher{sizes: map[uint32]int{20: 10}}
-		serve(t, s, reg, interaction.ServerConfig{Dispatcher: d, Qualities: plainQualities{}})
+		serve(t, s, reg, interaction.ServerConfig{Dispatcher: d})
 
 		s.push(t, 0x7311, im.OpcodeInvokeRequest, invokeRequest(t, false, false, 20))
 		expectOpcode(t, s, im.OpcodeInvokeResponse)

@@ -17,78 +17,17 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// paseAcceptorMissing reports that no PASE acceptor is attached and none is
-// on its way: matter.js's PASE server is set and removed with the window the
-// same way (packages/protocol/src/protocol/DeviceCommissioner.ts:242-249, :327
-// at effbe2151). While the window opens, its transition is about to attach
-// one ([Bridge.awaitPaseAcceptorOfOpening]); settled says that this wait is
-// over.
-func (b *Bridge) paseAcceptorMissing(settled bool) bool {
-	if b.sc.paseHandlerProvider() != nil {
-		return false
-	}
-	b.mu.RLock()
-	win := b.commissioningWindow
-	b.mu.RUnlock()
-	return settled || win == nil || !win.isOpen()
-}
-
-// paseWindowSettleBound bounds [Bridge.awaitPaseAcceptorOfOpening]: a
-// transition hook that does not return — a host observer blocking — delays
-// the one waiting PBKDFParamRequest by at most this, well inside the
-// commissioner's wait for the PBKDFParamResponse, and it is then judged
-// as before. The bound runs on the bridge's clock: on a fake clock nobody
-// advances it does not fire, and the wait lasts until the bridge stops
-// (its handler context) — one goroutine, as only one waits per
-// transition.
-const paseWindowSettleBound = 2 * time.Second
-
-// awaitPaseAcceptorOfOpening is the wait for the gap between a window's
-// open and the PASE acceptor its transition hook attaches. The window's
-// state changes under its lock and its hooks run after it is released
-// ([CommissioningWindow.transitionHooks]); the node facade attaches the
-// acceptor in its hook. A PBKDFParamRequest in between meets an open
-// window and no acceptor, and is refused like one that meets a closed window.
-// matter.js has no such gap: it sets the PASE commissioner and then opens
-// the window in one synchronous step
-// (packages/protocol/src/protocol/DeviceCommissioner.ts:249-250 at
-// effbe2151). The node cannot attach first: an acceptor attached to a
-// window that then fails to open would run PASE on a closed window
-// ([Bridge.paseAcceptorMissing] asks for the acceptor only), and an
-// attach under the window's lock inverts the facade's lock order.
+// paseWindowAndSessionGates are the first gates of [Bridge.dispatchPase]. It
+// reports whether the request was handled here.
 //
-// It waits only in that state — no acceptor attached, the window open, a
-// transition of it running — and only one request per transition
-// ([CommissioningWindow.claimSettleWait]): a second request of the same
-// transition, and every request after one wait of it ran out its bound,
-// is judged at once, as before. A flood of PBKDFParamRequests thus holds
-// at most one dispatch slot for at most the bound.
-//
-// The caller then reads the acceptor and PASE-session gates again
-// ([Bridge.paseWindowAndSessionGates]).
-func (b *Bridge) awaitPaseAcceptorOfOpening() {
-	attached := b.sc.paseHandlerProvider() != nil
-	b.mu.RLock()
-	win := b.commissioningWindow
-	b.mu.RUnlock()
-	if win == nil || attached || !win.isOpen() || !win.claimSettleWait() {
-		return
-	}
-	timer := b.clk().NewTimer(paseWindowSettleBound)
-	defer timer.Stop()
-	if !win.awaitSettled(b.handlerContext().Done(), timer.C()) {
-		// One per transition: only one request waits per transition.
-		b.logger.Warn("matter.rx.sc.pase_window_unsettled",
-			slog.Duration("timeout", paseWindowSettleBound))
-	}
-}
-
-// paseWindowAndSessionGates are the first gates of [Bridge.dispatchPase],
-// read again once an opening window has its acceptor (settled,
-// [Bridge.awaitPaseAcceptorOfOpening]). It reports whether the request was
-// handled here.
-func (b *Bridge) paseWindowAndSessionGates(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, settled bool) (handled bool) {
-	if mrp.SCOpcode(proto.Opcode) == mrp.SCOpcodePBKDFParamRequest && b.paseAcceptorMissing(settled) {
+// A PBKDFParamRequest is refused while no PASE acceptor is attached. The
+// commissioning window attaches and detaches its acceptor as it opens and
+// closes, in one step with its state ([CommissioningWindow]); matter.js's PASE
+// server is set and removed with the window the same way
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:242-249, :327 at
+// effbe2151).
+func (b *Bridge) paseWindowAndSessionGates(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader) (handled bool) {
+	if mrp.SCOpcode(proto.Opcode) == mrp.SCOpcodePBKDFParamRequest && b.sc.paseHandlerProvider() == nil {
 		// Before the PASE-session gate: the window's timer closes the
 		// window without closing a PASE session that is still alive
 		// (CommissioningWindow.closeLocked), and with no PASE server set
@@ -118,7 +57,7 @@ func (b *Bridge) paseWindowAndSessionGates(src net.Addr, requestHdr *message.Hea
 }
 
 // refusePaseWindowClosed answers a PBKDFParamRequest that meets no PASE
-// acceptor ([Bridge.paseAcceptorMissing]) with a failure report
+// acceptor with a failure report
 // (GeneralFailure, InvalidParameter); the pairing report names it
 // window-closed, which is what leaves a node without one. matter.js sends InvalidParam when no
 // PASE server is set (SecureChannelProtocol.ts:122-130 at effbe2151; review
@@ -237,21 +176,17 @@ func (b *Bridge) recordFailedAttempt(ctx context.Context, reason failedAttempt) 
 	if reason == attemptPASEPairing {
 		b.count(ctx, contract.MetricPASEFailures)
 	}
-	n, generation := b.gate.countAttempt()
+	counted := b.gate.countAttempt(b.clk().Now())
 	if b.logger != nil {
 		b.logger.Info("matter.commissioning.attempt_failed",
-			slog.Int("attempt", int(n)),
+			slog.Int("attempt", counted.n),
 			slog.Int("max", paseMaxErrors),
 			slog.String("reason", reason.String()))
 	}
-	if n != paseMaxErrors {
-		// Below the cap, or a straggler arriving between the cap and the
-		// lockout taking effect. Only the transition to exactly
-		// paseMaxErrors engages the lockout, so the close + diagnostic
-		// fire once per batch.
+	cooldown := counted.cooldown
+	if cooldown == 0 {
 		return
 	}
-	cooldown := b.engagePaseLockout(generation)
 	b.count(ctx, contract.MetricPASELockouts)
 	win := b.CommissioningWindow()
 	b.logger.Warn("matter.rx.sc.pase_bruteforce",
@@ -272,26 +207,12 @@ func (b *Bridge) recordFailedAttempt(ctx context.Context, reason failedAttempt) 
 	})
 	if win != nil {
 		// The window the attempts were counted for, not one opened since
-		// (DeviceCommissioner.ts:198 at effbe2151). The close runs the
-		// window's restore and hooks, which attach the configured PASE
-		// acceptor again or bring the node's own window back: the lockout
-		// stays through both ([commissioningGate.clearLockout]).
-		win.closeOnly(WindowClosedFailedAttempts, generation)
+		// (DeviceCommissioner.ts:198 at effbe2151). A host's
+		// callback of the close may attach a standing acceptor or bring the
+		// node's own window back: the lockout stays through both
+		// ([attemptCounter.reset]).
+		win.closeOnly(WindowClosedFailedAttempts, counted.window)
 	}
-}
-
-// engagePaseLockout refuses PASE for a bounded cooldown and returns the
-// cooldown that was applied. Consecutive lockouts without an operator
-// intervention double it, up to [paseLockoutMaxCooldown], so a host that
-// keeps guessing pays an ever-growing price while a genuine operator
-// waits the base cooldown at worst.
-//
-// The failure counter starts over: from here on the cooldown — not the
-// counter — is what keeps PASE closed, and the next budget must be a
-// full [paseMaxErrors] once it expires. window is the generation of the
-// window whose attempts reached the cap.
-func (b *Bridge) engagePaseLockout(window uint64) time.Duration {
-	return b.gate.engageLockout(b.clk().Now(), window)
 }
 
 // paseLockedOut reports whether PASE is currently refused because the
@@ -301,7 +222,7 @@ func (b *Bridge) engagePaseLockout(window uint64) time.Duration {
 // refusal the guessing continues after the cap.
 //
 // The refusal expires by itself after the cooldown
-// ([Bridge.engagePaseLockout]) — a permanent latch would hand any LAN
+// ([attemptCounter.fail]) — a permanent latch would hand any LAN
 // host a pairing kill switch for the daemon's lifetime. Opening a pairing
 // window clears it immediately, which is the operator-visible way back.
 func (b *Bridge) paseLockedOut() bool {
@@ -309,18 +230,10 @@ func (b *Bridge) paseLockedOut() bool {
 	return !until.IsZero() && b.clk().Now().Before(until)
 }
 
-// resetPaseFailures clears the per-window PASE state — the failure counter,
-// any active lockout and its backoff streak. Called when a fresh PASE
-// acceptor is installed ([Bridge.AttachPaseHandlerProvider]) — a
-// commissioning-window boundary — so each window gets its own
-// [paseMaxErrors] budget and an unlocked PASE path. The unsecured duplicate-detection windows are not window state:
-// each lives with its handshake ([unsecuredWindowTable]).
-//
-// Exception: an in-force lockout and its streak outlive the acceptors
-// attached because the cap closed the window ([commissioningGate.clearLockout]).
-// Otherwise the lockout would be cleared the instant it was engaged — see
-// [Bridge.recordFailedAttempt].
+// resetPaseFailures gives a fresh PASE acceptor
+// ([Bridge.AttachPaseHandlerProvider]) its own [paseMaxErrors] budget and an
+// unlocked PASE path, but for one attached because the lockout closed the
+// window ([attemptCounter.reset]).
 func (b *Bridge) resetPaseFailures() {
-	b.gate.clearCount()
-	b.gate.clearLockout()
+	b.gate.resetAttempts()
 }

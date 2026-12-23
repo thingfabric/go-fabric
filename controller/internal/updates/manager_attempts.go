@@ -7,7 +7,6 @@ package updates
 
 import (
 	"log/slog"
-	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -51,17 +50,15 @@ func (m *Manager) linkAttemptLocked(a *mattercore.OTAUpdateAttempt) *queueEntry 
 	return e
 }
 
-// reportAttemptStatusLocked records a status of the attempt and moves the
-// queue entry linked to it: Cancelled resets it for a retry, Applying arms
+// statusRecordedLocked moves the queue entry linked to an attempt whose status
+// went from previous to status: Cancelled resets it for a retry, Applying arms
 // the restart's fast resubscription and reports the update applying once.
 // Every status is also reported as [softwareupdate.UpdateStatus]. m.mu is
 // held.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2037-2066 at effbe2151
 // (#reportAttemptStatus).
-func (m *Manager) reportAttemptStatusLocked(a *mattercore.OTAUpdateAttempt, status mattercore.OTAUpdateStatus, applyDelay time.Duration) {
-	wasApplying := a.Status() == mattercore.OTAUpdateApplying
-	m.attempts.SetStatus(a, status, applyDelay)
+func (m *Manager) statusRecordedLocked(a *mattercore.OTAUpdateAttempt, previous, status mattercore.OTAUpdateStatus) {
 	p := peerOf(a.Peer())
 	version, _ := a.Version()
 	m.postStatusLocked(p, status, version)
@@ -93,9 +90,9 @@ func (m *Manager) reportAttemptStatusLocked(a *mattercore.OTAUpdateAttempt, stat
 		// Armed under m.mu with the entry still queued, so a NodeDeleted
 		// that removes it disarms after (review II, R2-P6-bound-1914).
 		if m.cfg.Armer != nil {
-			m.cfg.Armer.Arm(p, applyDelay)
+			m.cfg.Armer.Arm(p, a.ApplyDelay())
 		}
-		if !wasApplying {
+		if previous != mattercore.OTAUpdateApplying {
 			m.postApplyingLocked(p, target)
 		}
 		e.progressEnded = true

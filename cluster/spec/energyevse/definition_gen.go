@@ -139,8 +139,8 @@ func (v ChargingTargetScheduleStruct) Clone() ChargingTargetScheduleStruct {
 
 // ChargingTargetScheduleStructDef describes ChargingTargetScheduleStruct.
 var ChargingTargetScheduleStructDef = &spec.Struct{Name: "ChargingTargetScheduleStruct", Fields: []spec.Field{
-	{ID: 0, Name: "DayOfWeekForSequence", Type: spec.Type{Name: "TargetDayOfWeekBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: TargetDayOfWeekBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "ChargingTargets", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChargingTargetStruct", Kind: spec.KindStruct, Struct: ChargingTargetStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}, Relaxed: "connectedhomeip src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp:633-634 at 043d5633 (owner decision 2026-11-03, BD-chip-EVSE-TargetsServerHeld)"},
+	{ID: 0, Name: "DayOfWeekForSequence", Type: spec.Type{Name: "TargetDayOfWeekBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: TargetDayOfWeekBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "ChargingTargets", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChargingTargetStruct", Kind: spec.KindStruct, Struct: ChargingTargetStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}, Relaxed: "connectedhomeip src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp:633-634 at 043d5633 (owner decision 2026-11-03, BD-chip-EVSE-TargetsServerHeld)"},
 }}
 
 // TargetDayOfWeekBitmap is the TargetDayOfWeekBitmap map8.
@@ -159,13 +159,13 @@ const (
 
 // TargetDayOfWeekBitmapDef describes TargetDayOfWeekBitmap.
 var TargetDayOfWeekBitmapDef = &spec.Bitmap{Name: "TargetDayOfWeekBitmap", Bits: 8, Members: []spec.BitmapMember{
-	{Name: "Sunday", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Monday", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Tuesday", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Wednesday", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Thursday", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Friday", Bit: 5, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Saturday", Bit: 6, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Sunday", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Monday", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Tuesday", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Wednesday", Bit: 3, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Thursday", Bit: 4, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Friday", Bit: 5, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Saturday", Bit: 6, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ChargingTargetStruct is the ChargingTargetStruct struct.
@@ -217,9 +217,9 @@ func (v ChargingTargetStruct) Clone() ChargingTargetStruct {
 
 // ChargingTargetStructDef describes ChargingTargetStruct.
 var ChargingTargetStructDef = &spec.Struct{Name: "ChargingTargetStruct", Fields: []spec.Field{
-	{ID: 0, Name: "TargetTimeMinutesPastMidnight", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 1439", Max: &spec.Bound{Int: 1439}}},
-	{ID: 1, Name: "TargetSoC", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "SOC, O.a+", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "SOC"}, {Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}}}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}, Default: float64(0)},
-	{ID: 2, Name: "AddedEnergy", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "[SOC], O.a+", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "SOC"}}}, {Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}}}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}, Default: float64(0)},
+	{ID: 0, Name: "TargetTimeMinutesPastMidnight", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 1439", Max: &spec.Bound{Int: 1439}}},
+	{ID: 1, Name: "TargetSoC", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "SOC, O.a+", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "SOC"}, {Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}}}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}, Default: spec.NumberDefault(0)},
+	{ID: 2, Name: "AddedEnergy", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "[SOC], O.a+", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "SOC"}}}, {Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}}}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}, Default: spec.NumberDefault(0)},
 }}
 
 // EnergyTransferStoppedReasonEnum is the EnergyTransferStoppedReasonEnum enum8.
@@ -234,9 +234,9 @@ const (
 
 // EnergyTransferStoppedReasonEnumDef describes EnergyTransferStoppedReasonEnum.
 var EnergyTransferStoppedReasonEnumDef = &spec.Enum{Name: "EnergyTransferStoppedReasonEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "EvStopped", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "EvseStopped", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "Other", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "EvStopped", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "EvseStopped", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Other", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // FaultStateEnum is the FaultStateEnum enum8.
@@ -265,23 +265,23 @@ const (
 
 // FaultStateEnumDef describes FaultStateEnum.
 var FaultStateEnumDef = &spec.Enum{Name: "FaultStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "NoError", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "MeterFailure", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "OverVoltage", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "UnderVoltage", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 4, Name: "OverCurrent", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 5, Name: "ContactWetFailure", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 6, Name: "ContactDryFailure", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 7, Name: "GroundFault", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 8, Name: "PowerLoss", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 9, Name: "PowerQuality", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 10, Name: "PilotShortCircuit", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 11, Name: "EmergencyStop", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 12, Name: "EvDisconnected", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 13, Name: "WrongPowerSupply", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 14, Name: "LiveNeutralSwap", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 15, Name: "OverTemperature", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 255, Name: "Other", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "NoError", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "MeterFailure", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "OverVoltage", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "UnderVoltage", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "OverCurrent", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "ContactWetFailure", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "ContactDryFailure", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 7, Name: "GroundFault", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 8, Name: "PowerLoss", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 9, Name: "PowerQuality", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 10, Name: "PilotShortCircuit", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 11, Name: "EmergencyStop", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 12, Name: "EvDisconnected", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 13, Name: "WrongPowerSupply", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 14, Name: "LiveNeutralSwap", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 15, Name: "OverTemperature", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 255, Name: "Other", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // StateEnum is the StateEnum enum8.
@@ -300,13 +300,13 @@ const (
 
 // StateEnumDef describes StateEnum.
 var StateEnumDef = &spec.Enum{Name: "StateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "NotPluggedIn", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "PluggedInNoDemand", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "PluggedInDemand", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "PluggedInCharging", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 4, Name: "PluggedInDischarging", Conformance: spec.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"}},
-	{Value: 5, Name: "SessionEnding", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 6, Name: "Fault", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "NotPluggedIn", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "PluggedInNoDemand", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "PluggedInDemand", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "PluggedInCharging", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "PluggedInDischarging", Conformance: schema.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"}},
+	{Value: 5, Name: "SessionEnding", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "Fault", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // SupplyStateEnum is the SupplyStateEnum enum8.
@@ -324,12 +324,12 @@ const (
 
 // SupplyStateEnumDef describes SupplyStateEnum.
 var SupplyStateEnumDef = &spec.Enum{Name: "SupplyStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Disabled", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "ChargingEnabled", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "DischargingEnabled", Conformance: spec.Conformance{Text: "[V2X]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "V2X"}}}},
-	{Value: 3, Name: "DisabledError", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 4, Name: "DisabledDiagnostics", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 5, Name: "Enabled", Conformance: spec.Conformance{Text: "[V2X]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "V2X"}}}},
+	{Value: 0, Name: "Disabled", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "ChargingEnabled", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "DischargingEnabled", Conformance: schema.Conformance{Text: "[V2X]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "V2X"}}}},
+	{Value: 3, Name: "DisabledError", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "DisabledDiagnostics", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "Enabled", Conformance: schema.Conformance{Text: "[V2X]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "V2X"}}}},
 }}
 
 // GetTargetsResponse is the GetTargetsResponse command payload.
@@ -814,50 +814,50 @@ func decodeRfidEvent(n spec.Node) (any, error) { return spec.DecodeStruct[RfidEv
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "PREF", Title: "ChargingPreferences", Bit: 0, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-		{Name: "SOC", Title: "SoCReporting", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "PNC", Title: "PlugAndCharge", Bit: 2, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "RFID", Title: "Rfid", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "V2X", Title: "V2X", Bit: 4, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "PREF", Title: "ChargingPreferences", Bit: 0, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+		{Name: "SOC", Title: "SoCReporting", Bit: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "PNC", Title: "PlugAndCharge", Bit: 2, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "RFID", Title: "Rfid", Bit: 3, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "V2X", Title: "V2X", Bit: 4, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrState, Name: "State",
 			Type:        spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: StateEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 		},
 		{
 			ID: AttrSupplyState, Name: "SupplyState",
 			Type:        spec.Type{Name: "SupplyStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: SupplyStateEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrFaultState, Name: "FaultState",
 			Type:        spec.Type{Name: "FaultStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: FaultStateEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrChargingEnabledUntil, Name: "ChargingEnabledUntil",
 			Type:        spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 		},
 		{
 			ID: AttrDischargingEnabledUntil, Name: "DischargingEnabledUntil",
 			Type:        spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"},
+			Conformance: schema.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 		},
 		{
 			ID: AttrCircuitCapacity, Name: "CircuitCapacity",
 			Type:        spec.Type{Name: "amperage-mA", Kind: spec.KindInt, Bits: 64},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}},
@@ -865,7 +865,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMinimumChargeCurrent, Name: "MinimumChargeCurrent",
 			Type:        spec.Type{Name: "amperage-mA", Kind: spec.KindInt, Bits: 64},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}},
@@ -873,7 +873,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMaximumChargeCurrent, Name: "MaximumChargeCurrent",
 			Type:        spec.Type{Name: "amperage-mA", Kind: spec.KindInt, Bits: 64},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}},
@@ -881,7 +881,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMaximumDischargeCurrent, Name: "MaximumDischargeCurrent",
 			Type:        spec.Type{Name: "amperage-mA", Kind: spec.KindInt, Bits: 64},
-			Conformance: spec.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"},
+			Conformance: schema.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}},
@@ -889,39 +889,39 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrUserMaximumChargeCurrent, Name: "UserMaximumChargeCurrent",
 			Type:        spec.Type{Name: "amperage-mA", Kind: spec.KindInt, Bits: 64},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrRandomizationDelayWindow, Name: "RandomizationDelayWindow",
 			Type:        spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max 86400", Max: &spec.Bound{Int: 86400}},
-			Default:     float64(600),
+			Default:     spec.NumberDefault(600),
 		},
 		{
 			ID: AttrNextChargeStartTime, Name: "NextChargeStartTime",
 			Type:        spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "PREF", Op: schema.ConfName, Name: "PREF"},
+			Conformance: schema.Conformance{Text: "PREF", Op: schema.ConfName, Name: "PREF"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 		},
 		{
 			ID: AttrNextChargeTargetTime, Name: "NextChargeTargetTime",
 			Type:        spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "PREF", Op: schema.ConfName, Name: "PREF"},
+			Conformance: schema.Conformance{Text: "PREF", Op: schema.ConfName, Name: "PREF"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 		},
 		{
 			ID: AttrNextChargeRequiredEnergy, Name: "NextChargeRequiredEnergy",
 			Type:        spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64},
-			Conformance: spec.Conformance{Text: "PREF", Op: schema.ConfName, Name: "PREF"},
+			Conformance: schema.Conformance{Text: "PREF", Op: schema.ConfName, Name: "PREF"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}},
@@ -929,7 +929,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrNextChargeTargetSoC, Name: "NextChargeTargetSoC",
 			Type:        spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "PREF", Op: schema.ConfName, Name: "PREF"},
+			Conformance: schema.Conformance{Text: "PREF", Op: schema.ConfName, Name: "PREF"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}},
@@ -937,7 +937,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrApproximateEvEfficiency, Name: "ApproximateEvEfficiency",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "[PREF]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PREF"}}},
+			Conformance: schema.Conformance{Text: "[PREF]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PREF"}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -946,7 +946,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrStateOfCharge, Name: "StateOfCharge",
 			Type:        spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "SOC", Op: schema.ConfName, Name: "SOC"},
+			Conformance: schema.Conformance{Text: "SOC", Op: schema.ConfName, Name: "SOC"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}},
@@ -954,7 +954,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrBatteryCapacity, Name: "BatteryCapacity",
 			Type:        spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64},
-			Conformance: spec.Conformance{Text: "SOC", Op: schema.ConfName, Name: "SOC"},
+			Conformance: schema.Conformance{Text: "SOC", Op: schema.ConfName, Name: "SOC"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}},
@@ -962,7 +962,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrVehicleId, Name: "VehicleId",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "PNC", Op: schema.ConfName, Name: "PNC"},
+			Conformance: schema.Conformance{Text: "PNC", Op: schema.ConfName, Name: "PNC"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}},
@@ -970,14 +970,14 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrSessionId, Name: "SessionId",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 		},
 		{
 			ID: AttrSessionDuration, Name: "SessionDuration",
 			Type:          spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32},
-			Conformance:   spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance:   schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, NonVolatile: true, Quieter: true},
 			QuietInterval: time.Second,
@@ -985,7 +985,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrSessionEnergyCharged, Name: "SessionEnergyCharged",
 			Type:          spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64},
-			Conformance:   spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance:   schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, NonVolatile: true, Quieter: true},
 			Constraint:    spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}},
@@ -994,7 +994,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrSessionEnergyDischarged, Name: "SessionEnergyDischarged",
 			Type:          spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64},
-			Conformance:   spec.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"},
+			Conformance:   schema.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, NonVolatile: true, Quieter: true},
 			Constraint:    spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}},
@@ -1004,71 +1004,71 @@ var Definition = &spec.Cluster{
 	Commands: []spec.Command{
 		{
 			ID: CmdGetTargetsResponse, Name: "GetTargetsResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "PREF", Op: schema.ConfName, Name: "PREF"},
+			Conformance: schema.Conformance{Text: "PREF", Op: schema.ConfName, Name: "PREF"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ChargingTargetSchedules", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChargingTargetScheduleStruct", Kind: spec.KindStruct, Struct: ChargingTargetScheduleStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}}},
+				{ID: 0, Name: "ChargingTargetSchedules", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChargingTargetScheduleStruct", Kind: spec.KindStruct, Struct: ChargingTargetScheduleStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}}},
 			},
 			Decode: decodeGetTargetsResponse,
 		},
 		{
 			ID: CmdDisable, Name: "Disable", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Timed: true},
 			Decode:      decodeDisableRequest,
 		},
 		{
 			ID: CmdEnableCharging, Name: "EnableCharging", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ChargingEnabledUntil", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 1, Name: "MinimumChargeCurrent", Type: spec.Type{Name: "amperage-mA", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
-				{ID: 2, Name: "MaximumChargeCurrent", Type: spec.Type{Name: "amperage-mA", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
+				{ID: 0, Name: "ChargingEnabledUntil", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 1, Name: "MinimumChargeCurrent", Type: spec.Type{Name: "amperage-mA", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
+				{ID: 2, Name: "MaximumChargeCurrent", Type: spec.Type{Name: "amperage-mA", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
 			},
 			Decode: decodeEnableChargingRequest,
 		},
 		{
 			ID: CmdEnableDischarging, Name: "EnableDischarging", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"},
+			Conformance: schema.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "DischargingEnabledUntil", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 1, Name: "MaximumDischargeCurrent", Type: spec.Type{Name: "amperage-mA", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
+				{ID: 0, Name: "DischargingEnabledUntil", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 1, Name: "MaximumDischargeCurrent", Type: spec.Type{Name: "amperage-mA", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
 			},
 			Decode: decodeEnableDischargingRequest,
 		},
 		{
 			ID: CmdStartDiagnostics, Name: "StartDiagnostics", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Timed: true},
 			Decode:      decodeStartDiagnosticsRequest,
 		},
 		{
 			ID: CmdSetTargets, Name: "SetTargets", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "PREF", Op: schema.ConfName, Name: "PREF"},
+			Conformance: schema.Conformance{Text: "PREF", Op: schema.ConfName, Name: "PREF"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ChargingTargetSchedules", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChargingTargetScheduleStruct", Kind: spec.KindStruct, Struct: ChargingTargetScheduleStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}}},
+				{ID: 0, Name: "ChargingTargetSchedules", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChargingTargetScheduleStruct", Kind: spec.KindStruct, Struct: ChargingTargetScheduleStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}}},
 			},
 			Decode: decodeSetTargetsRequest,
 		},
 		{
 			ID: CmdGetTargets, Name: "GetTargets", Direction: spec.Request,
 			Response:    "GetTargetsResponse",
-			Conformance: spec.Conformance{Text: "PREF", Op: schema.ConfName, Name: "PREF"},
+			Conformance: schema.Conformance{Text: "PREF", Op: schema.ConfName, Name: "PREF"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Timed: true},
 			Decode:      decodeGetTargetsRequest,
 		},
 		{
 			ID: CmdClearTargets, Name: "ClearTargets", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "PREF", Op: schema.ConfName, Name: "PREF"},
+			Conformance: schema.Conformance{Text: "PREF", Op: schema.ConfName, Name: "PREF"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Timed: true},
 			Decode:      decodeClearTargetsRequest,
 		},
@@ -1076,69 +1076,69 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventEvConnected, Name: "EvConnected", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "SessionId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "SessionId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeEvConnectedEvent,
 		},
 		{
 			ID: EventEvNotDetected, Name: "EvNotDetected", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "SessionId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "State", Type: spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: StateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "SessionDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 3, Name: "SessionEnergyCharged", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
-				{ID: 4, Name: "SessionEnergyDischarged", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
+				{ID: 0, Name: "SessionId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "State", Type: spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: StateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "SessionDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 3, Name: "SessionEnergyCharged", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
+				{ID: 4, Name: "SessionEnergyDischarged", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
 			},
 			Decode: decodeEvNotDetectedEvent,
 		},
 		{
 			ID: EventEnergyTransferStarted, Name: "EnergyTransferStarted", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "SessionId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "State", Type: spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: StateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "MaximumCurrent", Type: spec.Type{Name: "amperage-mA", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
-				{ID: 3, Name: "MaximumDischargeCurrent", Type: spec.Type{Name: "amperage-mA", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
+				{ID: 0, Name: "SessionId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "State", Type: spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: StateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "MaximumCurrent", Type: spec.Type{Name: "amperage-mA", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
+				{ID: 3, Name: "MaximumDischargeCurrent", Type: spec.Type{Name: "amperage-mA", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
 			},
 			Decode: decodeEnergyTransferStartedEvent,
 		},
 		{
 			ID: EventEnergyTransferStopped, Name: "EnergyTransferStopped", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "SessionId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "State", Type: spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: StateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "Reason", Type: spec.Type{Name: "EnergyTransferStoppedReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: EnergyTransferStoppedReasonEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 4, Name: "EnergyTransferred", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
-				{ID: 5, Name: "EnergyDischarged", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
+				{ID: 0, Name: "SessionId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "State", Type: spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: StateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "Reason", Type: spec.Type{Name: "EnergyTransferStoppedReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: EnergyTransferStoppedReasonEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 4, Name: "EnergyTransferred", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
+				{ID: 5, Name: "EnergyDischarged", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
 			},
 			Decode: decodeEnergyTransferStoppedEvent,
 		},
 		{
 			ID: EventFault, Name: "Fault", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "SessionId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 1, Name: "State", Type: spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: StateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "FaultStatePreviousState", Type: spec.Type{Name: "FaultStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: FaultStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 4, Name: "FaultStateCurrentState", Type: spec.Type{Name: "FaultStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: FaultStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "SessionId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 1, Name: "State", Type: spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: StateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "FaultStatePreviousState", Type: spec.Type{Name: "FaultStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: FaultStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 4, Name: "FaultStateCurrentState", Type: spec.Type{Name: "FaultStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: FaultStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeFaultEvent,
 		},
 		{
 			ID: EventRfid, Name: "Rfid", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "[RFID]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "RFID"}}},
+			Conformance: schema.Conformance{Text: "[RFID]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "RFID"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Uid", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
+				{ID: 0, Name: "Uid", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
 			},
 			Decode: decodeRfidEvent,
 		},

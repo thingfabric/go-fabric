@@ -127,7 +127,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	paseFailureSettled(t, b, 3, "after BLE")
 
 	// The last failure of the budget arrives over UDP and engages the
-	// lockout, which starts the counter over (engagePaseLockout).
+	// lockout, which starts the counter over (attemptCounter.fail).
 	for b.gate.attempts() < paseMaxErrors-1 {
 		b.recordFailedAttempt(context.Background(), attemptPASEPairing)
 	}

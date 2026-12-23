@@ -136,9 +136,11 @@
 //     SetSubscriptionPersistence (false) switches recording and
 //     re-establishment off altogether — matter.js's `persistenceEnabled`;
 //     on by default.
-//   - AttachPaseHandlerProvider — optional on purpose: it accepts PASE,
-//     so a host attaches it while a commissioning window is open and
-//     detaches it when the window closes; node does so. Without one the
+//   - AttachPaseHandlerProvider — optional on purpose: a standing PASE
+//     acceptor, for a bridge whose commissioning window has no
+//     [PaseAcceptorSource]. The host attaches it while a window is open and
+//     detaches it when the window closes; a window with a source, as
+//     node's, does both itself. Without an acceptor the
 //     noop returns ErrPaseHandlerMissing for all three PASE opcodes, so
 //     no commissioning begins.
 //
@@ -184,10 +186,11 @@
 //     commissionable record does not depend on it:
 //     [Bridge.AnnounceCommissioning] publishes it from its own argument.
 //     The window by itself gates no PASE: the bridge refuses a
-//     PASE handshake only while no PASE acceptor is attached, so a host
-//     without the node facade detaches its acceptor when its window
-//     closes, or PASE stays open after the window (review II,
-//     R2-P6-doc-0311).
+//     PASE handshake only while no PASE acceptor is attached. A host
+//     without the node facade gives its window a [PaseAcceptorSource], and
+//     the acceptor comes and goes with the window; a standing acceptor
+//     ([Bridge.AttachPaseHandlerProvider]) keeps PASE open after it
+//     (review II, R2-P6-doc-0311).
 //     The window is attached once: the same window again is a no-op,
 //     another one or nil is refused, and from Start on the call returns
 //     ErrRequiredPortFixed.

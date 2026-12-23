@@ -11,32 +11,13 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TimedRequestMessage tag numbers per Matter Core Spec §10.7.8.
+// Tag numbers of the TimedRequestMessage (Matter Core Spec §10.7.8) and the
+// StatusResponseMessage (§10.7.1). Both carry the InteractionModelRevision
+// under [tagInteractionModelRevision].
 const (
-	tagTimedReqTimeout                  uint8 = 0
-	tagTimedReqInteractionModelRevision uint8 = 0xFF
+	tagTimedReqTimeout      uint8 = 0
+	tagStatusResponseStatus uint8 = 0
 )
-
-// StatusResponseMessage tag numbers per Matter Core Spec §10.7.1.
-const (
-	tagStatusResponseStatus                   uint8 = 0
-	tagStatusResponseInteractionModelRevision uint8 = 0xFF
-)
-
-// InteractionModelRevision is the revision [StatusResponse.MarshalTLV]
-// writes. Use [MatterInteractionModelRevision] (defined in subscribe.go)
-// for new code.
-//
-// It is the IM protocol revision the bridge advertises in TimedRequest
-// replies and StatusResponses (Matter §10.2.2.2) and always equals
-// [MatterInteractionModelRevision]: 12, matter.js
-// packages/model/src/common/Specification.ts:127 INTERACTION_MODEL_REVISION
-// at effbe2151. matter.js caps the value at 12 because
-// revision 13's only delta is the provisional
-// WildcardFilterConfigurationVersion (§8.2.1.7.1). The value 11 once made
-// Apple Home treat subscribe transactions as stale-protocol; 12 is what
-// matter.js ships to every ecosystem.
-const InteractionModelRevision uint8 = MatterInteractionModelRevision
 
 // Errors.
 var (
@@ -199,6 +180,6 @@ func UnmarshalStatusResponseTLV(dec *tlv.Decoder) (StatusResponse, error) {
 func (sr StatusResponse) MarshalTLV(enc *tlv.Encoder) {
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutUint(tlv.ContextTag(tagStatusResponseStatus), uint64(sr.Status))
-	enc.PutUint(tlv.ContextTag(tagStatusResponseInteractionModelRevision), uint64(InteractionModelRevision))
+	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
 	_ = enc.EndContainer()
 }

@@ -449,6 +449,7 @@ func TestWorkflowLongOnBaseReleaseShapePathScoped(t *testing.T) {
 		"Go-TH certification cases (gocert-cadmin)",
 		"Go-TH certification cases (gocert-dd)",
 		"Go-TH certification cases (gocert-rest)",
+		"Go-TH certification cases (gocert-image)",
 		familiesJobName(t, wf, "core-su", false),
 	}
 	data, err := os.ReadFile(longPathsFile)

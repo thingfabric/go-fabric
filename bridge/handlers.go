@@ -70,6 +70,8 @@ type PaseAdapter struct {
 	// once the staked id went back ([PaseConfig.OnUnfinished]).
 	established    bool
 	releasedStaked bool
+	// spent: the last pairing it took is over ([PaseAdapter.isSpent]).
+	spent bool
 }
 
 // PaseConfig is what a [PaseAdapter] pairs with, fixed at [NewPaseAdapter].
@@ -113,6 +115,10 @@ type PaseConfig struct {
 // (packages/protocol/src/session/pase/PaseServer.ts:150, :179, :185 at
 // effbe2151), and connectedhomeip compares each with mNextExpectedMsg
 // (src/protocols/secure_channel/PASESession.cpp:929-931 at 043d5633).
+//
+// The bridge keeps the order of a pairing it runs, for every handler
+// ([scRouter.beginPaseStep]). The adapter keeps its own for a program that
+// hands it messages without a bridge.
 type paseStage uint8
 
 const (
@@ -122,6 +128,8 @@ const (
 	paseAwaitPake1
 	// paseAwaitPake3: the Pake1 was answered.
 	paseAwaitPake3
+	// paseBusy: a message is with its handler; the bridge's claim only.
+	paseBusy
 )
 
 // errPaseStepOutOfOrder refuses a PASE message the pairing does not take
@@ -170,6 +178,14 @@ func (a *PaseAdapter) dropped() {
 	a.endHandshakeLocked()
 	a.mu.Unlock()
 	a.releaseStakedID()
+}
+
+// isSpent reports that the last pairing the adapter took is over: its provider
+// gives the next one under the same key an adapter of its own.
+func (a *PaseAdapter) isSpent() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.spent
 }
 
 // releaseStakedID calls [PaseConfig.OnUnfinished] with the
@@ -225,6 +241,7 @@ func (a *PaseAdapter) ProcessPBKDFParamRequest(payload []byte) (reply mrp.Handsh
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.endHandshakeLocked()
+	defer func() { a.spent = err != nil }()
 	if a.cfg.Iterations == 0 || len(a.cfg.Salt) == 0 {
 		return mrp.HandshakeReply{}, ErrPBKDFParamsMissing
 	}
@@ -325,6 +342,7 @@ func (a *PaseAdapter) pake2Locked(payload []byte) ([]byte, error) {
 // PBKDFParamResponse go, so no later message runs against it. The next
 // pairing starts with a PBKDFParamRequest of its own. Caller holds a.mu.
 func (a *PaseAdapter) endHandshakeLocked() {
+	a.spent = a.spent || a.stage != paseAwaitRequest
 	a.stage = paseAwaitRequest
 	a.closeVerifierLocked()
 	a.request = nil

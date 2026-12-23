@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -41,6 +42,14 @@ type HeldConfig struct {
 	// unless the boot reason is SoftwareUpdateCompleted or the server is
 	// Bridged (matter.js LevelControlServer.ts:222-245).
 	StartUpCurrentLevel *uint8
+	// OnOffTransitionTime and DefaultMoveRate, when not nil, are the values the
+	// two optional attributes start with; nil leaves the attribute out. The
+	// first, in tenths of a second, is the TransitionTime of a MoveToLevel that
+	// gives none, the second the Rate of a Move that gives none
+	// (LevelControlServer.ts:340, :395 at effbe2151); a controller may write
+	// both, and neither is kept over a restart.
+	OnOffTransitionTime *uint16
+	DefaultMoveRate     *spec.Nullable[uint8]
 	// BootReason is the node's GeneralDiagnostics BootReason
 	// (BootReasonEnum); SoftwareUpdateCompleted (5) skips
 	// StartUpCurrentLevel, and the zero value, Unspecified, applies it.
@@ -89,7 +98,10 @@ func newHeldServer(cfg HeldConfig) (*Server, error) {
 	h := &heldLevel{options: cfg.Options}
 	h.level, h.levelKnown = levelOf(cfg.CurrentLevel)
 	h.onLevel = clonePtr(cfg.OnLevel)
-	s := newServer(h, cfg.Features)
+	s, err := newServer(h, cfg.Features, cfg.OnOffTransitionTime, cfg.DefaultMoveRate)
+	if err != nil {
+		return nil, err
+	}
 	s.held = h
 	if s.lighting {
 		s.startUp = clonePtr(cfg.StartUpCurrentLevel)
@@ -195,7 +207,7 @@ func levelOf(p *uint8) (uint8, bool) {
 	return *p, true
 }
 
-func clonePtr(p *uint8) *uint8 {
+func clonePtr[T any](p *T) *T {
 	if p == nil {
 		return nil
 	}

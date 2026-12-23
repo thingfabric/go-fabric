@@ -162,14 +162,14 @@ const (
 
 // AlarmCodeEnumDef describes AlarmCodeEnum.
 var AlarmCodeEnumDef = &spec.Enum{Name: "AlarmCodeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "LockJammed", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "LockFactoryReset", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 3, Name: "LockRadioPowerCycled", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 4, Name: "WrongCodeEntryLimit", Conformance: spec.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "USR"}}}},
-	{Value: 5, Name: "FrontEsceutcheonRemoved", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 6, Name: "DoorForcedOpen", Conformance: spec.Conformance{Text: "[DPS]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "DPS"}}}},
-	{Value: 7, Name: "DoorAjar", Conformance: spec.Conformance{Text: "[DPS]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "DPS"}}}},
-	{Value: 8, Name: "ForcedUser", Conformance: spec.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "USR"}}}},
+	{Value: 0, Name: "LockJammed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "LockFactoryReset", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 3, Name: "LockRadioPowerCycled", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 4, Name: "WrongCodeEntryLimit", Conformance: schema.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "USR"}}}},
+	{Value: 5, Name: "FrontEsceutcheonRemoved", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 6, Name: "DoorForcedOpen", Conformance: schema.Conformance{Text: "[DPS]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "DPS"}}}},
+	{Value: 7, Name: "DoorAjar", Conformance: schema.Conformance{Text: "[DPS]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "DPS"}}}},
+	{Value: 8, Name: "ForcedUser", Conformance: schema.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "USR"}}}},
 }}
 
 // AlarmMaskBitmap is the AlarmMaskBitmap map16.
@@ -187,12 +187,12 @@ const (
 
 // AlarmMaskBitmapDef describes AlarmMaskBitmap.
 var AlarmMaskBitmapDef = &spec.Bitmap{Name: "AlarmMaskBitmap", Bits: 16, Members: []spec.BitmapMember{
-	{Name: "LockJammed", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "LockFactoryReset", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Name: "LockRadioPowerCycled", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Name: "WrongCodeEntryLimit", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "PIN | RID", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PIN"}, {Op: schema.ConfName, Name: "RID"}}}},
-	{Name: "FrontEscutcheonRemoved", Bit: 5, Width: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Name: "DoorForcedOpen", Bit: 6, Width: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Name: "LockJammed", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "LockFactoryReset", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Name: "LockRadioPowerCycled", Bit: 3, Width: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Name: "WrongCodeEntryLimit", Bit: 4, Width: 1, Conformance: schema.Conformance{Text: "PIN | RID", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIN"}, {Op: schema.ConfName, Name: "RID"}}}},
+	{Name: "FrontEscutcheonRemoved", Bit: 5, Width: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Name: "DoorForcedOpen", Bit: 6, Width: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // ConfigurationRegisterBitmap is the ConfigurationRegisterBitmap map16.
@@ -210,12 +210,12 @@ const (
 
 // ConfigurationRegisterBitmapDef describes ConfigurationRegisterBitmap.
 var ConfigurationRegisterBitmapDef = &spec.Bitmap{Name: "ConfigurationRegisterBitmap", Bits: 16, Members: []spec.BitmapMember{
-	{Name: "LocalProgramming", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "KeypadInterface", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "RemoteInterface", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "SoundVolume", Bit: 5, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "AutoRelockTime", Bit: 6, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "LedSettings", Bit: 7, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "LocalProgramming", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "KeypadInterface", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "RemoteInterface", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "SoundVolume", Bit: 5, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "AutoRelockTime", Bit: 6, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "LedSettings", Bit: 7, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // CredentialRuleEnum is the CredentialRuleEnum enum8.
@@ -230,9 +230,9 @@ const (
 
 // CredentialRuleEnumDef describes CredentialRuleEnum.
 var CredentialRuleEnumDef = &spec.Enum{Name: "CredentialRuleEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Single", Conformance: spec.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"}},
-	{Value: 1, Name: "Dual", Conformance: spec.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "USR"}}}},
-	{Value: 2, Name: "Tri", Conformance: spec.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "USR"}}}},
+	{Value: 0, Name: "Single", Conformance: schema.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"}},
+	{Value: 1, Name: "Dual", Conformance: schema.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "USR"}}}},
+	{Value: 2, Name: "Tri", Conformance: schema.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "USR"}}}},
 }}
 
 // CredentialRulesBitmap is the CredentialRulesBitmap map8.
@@ -247,9 +247,9 @@ const (
 
 // CredentialRulesBitmapDef describes CredentialRulesBitmap.
 var CredentialRulesBitmapDef = &spec.Bitmap{Name: "CredentialRulesBitmap", Bits: 8, Members: []spec.BitmapMember{
-	{Name: "Single", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Dual", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Tri", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Single", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Dual", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Tri", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // CredentialStruct is the CredentialStruct struct.
@@ -276,8 +276,8 @@ func (v *CredentialStruct) DecodeTLV(n spec.Node) error {
 
 // CredentialStructDef describes CredentialStruct.
 var CredentialStructDef = &spec.Struct{Name: "CredentialStruct", Fields: []spec.Field{
-	{ID: 0, Name: "CredentialType", Type: spec.Type{Name: "CredentialTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: CredentialTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "CredentialIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 0, Name: "CredentialType", Type: spec.Type{Name: "CredentialTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: CredentialTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "CredentialIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // CredentialTypeEnum is the CredentialTypeEnum enum8.
@@ -298,15 +298,15 @@ const (
 
 // CredentialTypeEnumDef describes CredentialTypeEnum.
 var CredentialTypeEnumDef = &spec.Enum{Name: "CredentialTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "ProgrammingPin", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 1, Name: "Pin", Conformance: spec.Conformance{Text: "PIN", Op: schema.ConfName, Name: "PIN"}},
-	{Value: 2, Name: "Rfid", Conformance: spec.Conformance{Text: "RID", Op: schema.ConfName, Name: "RID"}},
-	{Value: 3, Name: "Fingerprint", Conformance: spec.Conformance{Text: "FGP", Op: schema.ConfName, Name: "FGP"}},
-	{Value: 4, Name: "FingerVein", Conformance: spec.Conformance{Text: "FGP", Op: schema.ConfName, Name: "FGP"}},
-	{Value: 5, Name: "Face", Conformance: spec.Conformance{Text: "FACE", Op: schema.ConfName, Name: "FACE"}},
-	{Value: 6, Name: "AliroCredentialIssuerKey", Conformance: spec.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"}},
-	{Value: 7, Name: "AliroEvictableEndpointKey", Conformance: spec.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"}},
-	{Value: 8, Name: "AliroNonEvictableEndpointKey", Conformance: spec.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"}},
+	{Value: 0, Name: "ProgrammingPin", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 1, Name: "Pin", Conformance: schema.Conformance{Text: "PIN", Op: schema.ConfName, Name: "PIN"}},
+	{Value: 2, Name: "Rfid", Conformance: schema.Conformance{Text: "RID", Op: schema.ConfName, Name: "RID"}},
+	{Value: 3, Name: "Fingerprint", Conformance: schema.Conformance{Text: "FGP", Op: schema.ConfName, Name: "FGP"}},
+	{Value: 4, Name: "FingerVein", Conformance: schema.Conformance{Text: "FGP", Op: schema.ConfName, Name: "FGP"}},
+	{Value: 5, Name: "Face", Conformance: schema.Conformance{Text: "FACE", Op: schema.ConfName, Name: "FACE"}},
+	{Value: 6, Name: "AliroCredentialIssuerKey", Conformance: schema.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"}},
+	{Value: 7, Name: "AliroEvictableEndpointKey", Conformance: schema.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"}},
+	{Value: 8, Name: "AliroNonEvictableEndpointKey", Conformance: schema.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"}},
 }}
 
 // DataOperationTypeEnum is the DataOperationTypeEnum enum8.
@@ -321,9 +321,9 @@ const (
 
 // DataOperationTypeEnumDef describes DataOperationTypeEnum.
 var DataOperationTypeEnumDef = &spec.Enum{Name: "DataOperationTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Add", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Clear", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "Modify", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "Add", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Clear", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Modify", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // DaysMaskBitmap is the DaysMaskBitmap map8.
@@ -342,13 +342,13 @@ const (
 
 // DaysMaskBitmapDef describes DaysMaskBitmap.
 var DaysMaskBitmapDef = &spec.Bitmap{Name: "DaysMaskBitmap", Bits: 8, Members: []spec.BitmapMember{
-	{Name: "Sunday", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Monday", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Tuesday", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Wednesday", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Thursday", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Friday", Bit: 5, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Saturday", Bit: 6, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Sunday", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Monday", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Tuesday", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Wednesday", Bit: 3, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Thursday", Bit: 4, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Friday", Bit: 5, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Saturday", Bit: 6, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // DoorStateEnum is the DoorStateEnum enum8.
@@ -366,12 +366,12 @@ const (
 
 // DoorStateEnumDef describes DoorStateEnum.
 var DoorStateEnumDef = &spec.Enum{Name: "DoorStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "DoorOpen", Conformance: spec.Conformance{Text: "DPS", Op: schema.ConfName, Name: "DPS"}},
-	{Value: 1, Name: "DoorClosed", Conformance: spec.Conformance{Text: "DPS", Op: schema.ConfName, Name: "DPS"}},
-	{Value: 2, Name: "DoorJammed", Conformance: spec.Conformance{Text: "[DPS]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "DPS"}}}},
-	{Value: 3, Name: "DoorForcedOpen", Conformance: spec.Conformance{Text: "[DPS]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "DPS"}}}},
-	{Value: 4, Name: "DoorUnspecifiedError", Conformance: spec.Conformance{Text: "[DPS]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "DPS"}}}},
-	{Value: 5, Name: "DoorAjar", Conformance: spec.Conformance{Text: "[DPS]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "DPS"}}}},
+	{Value: 0, Name: "DoorOpen", Conformance: schema.Conformance{Text: "DPS", Op: schema.ConfName, Name: "DPS"}},
+	{Value: 1, Name: "DoorClosed", Conformance: schema.Conformance{Text: "DPS", Op: schema.ConfName, Name: "DPS"}},
+	{Value: 2, Name: "DoorJammed", Conformance: schema.Conformance{Text: "[DPS]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "DPS"}}}},
+	{Value: 3, Name: "DoorForcedOpen", Conformance: schema.Conformance{Text: "[DPS]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "DPS"}}}},
+	{Value: 4, Name: "DoorUnspecifiedError", Conformance: schema.Conformance{Text: "[DPS]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "DPS"}}}},
+	{Value: 5, Name: "DoorAjar", Conformance: schema.Conformance{Text: "[DPS]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "DPS"}}}},
 }}
 
 // EventTypeEnum is the EventTypeEnum enum8.
@@ -386,9 +386,9 @@ const (
 
 // EventTypeEnumDef describes EventTypeEnum.
 var EventTypeEnumDef = &spec.Enum{Name: "EventTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Operation", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Programming", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "Alarm", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "Operation", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Programming", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Alarm", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // LEDSettingEnum is the LEDSettingEnum enum8.
@@ -403,9 +403,9 @@ const (
 
 // LEDSettingEnumDef describes LEDSettingEnum.
 var LEDSettingEnumDef = &spec.Enum{Name: "LEDSettingEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "NoLedSignal", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "NoLedSignalAccessAllowed", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "LedSignalAll", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "NoLedSignal", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "NoLedSignalAccessAllowed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "LedSignalAll", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // LocalProgrammingFeaturesBitmap is the LocalProgrammingFeaturesBitmap map8.
@@ -421,10 +421,10 @@ const (
 
 // LocalProgrammingFeaturesBitmapDef describes LocalProgrammingFeaturesBitmap.
 var LocalProgrammingFeaturesBitmapDef = &spec.Bitmap{Name: "LocalProgrammingFeaturesBitmap", Bits: 8, Members: []spec.BitmapMember{
-	{Name: "AddUsersCredentialsSchedules", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "ModifyUsersCredentialsSchedules", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "ClearUsersCredentialsSchedules", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "AdjustSettings", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "AddUsersCredentialsSchedules", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "ModifyUsersCredentialsSchedules", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "ClearUsersCredentialsSchedules", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "AdjustSettings", Bit: 3, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // LockDataTypeEnum is the LockDataTypeEnum enum8.
@@ -450,20 +450,20 @@ const (
 
 // LockDataTypeEnumDef describes LockDataTypeEnum.
 var LockDataTypeEnumDef = &spec.Enum{Name: "LockDataTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 1, Name: "ProgrammingCode", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 2, Name: "UserIndex", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "WeekDaySchedule", Conformance: spec.Conformance{Text: "WDSCH", Op: schema.ConfName, Name: "WDSCH"}},
-	{Value: 4, Name: "YearDaySchedule", Conformance: spec.Conformance{Text: "YDSCH", Op: schema.ConfName, Name: "YDSCH"}},
-	{Value: 5, Name: "HolidaySchedule", Conformance: spec.Conformance{Text: "HDSCH", Op: schema.ConfName, Name: "HDSCH"}},
-	{Value: 6, Name: "Pin", Conformance: spec.Conformance{Text: "PIN", Op: schema.ConfName, Name: "PIN"}},
-	{Value: 7, Name: "Rfid", Conformance: spec.Conformance{Text: "RID", Op: schema.ConfName, Name: "RID"}},
-	{Value: 8, Name: "Fingerprint", Conformance: spec.Conformance{Text: "FGP", Op: schema.ConfName, Name: "FGP"}},
-	{Value: 9, Name: "FingerVein", Conformance: spec.Conformance{Text: "FGP", Op: schema.ConfName, Name: "FGP"}},
-	{Value: 10, Name: "Face", Conformance: spec.Conformance{Text: "FACE", Op: schema.ConfName, Name: "FACE"}},
-	{Value: 11, Name: "AliroCredentialIssuerKey", Conformance: spec.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"}},
-	{Value: 12, Name: "AliroEvictableEndpointKey", Conformance: spec.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"}},
-	{Value: 13, Name: "AliroNonEvictableEndpointKey", Conformance: spec.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"}},
+	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 1, Name: "ProgrammingCode", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 2, Name: "UserIndex", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "WeekDaySchedule", Conformance: schema.Conformance{Text: "WDSCH", Op: schema.ConfName, Name: "WDSCH"}},
+	{Value: 4, Name: "YearDaySchedule", Conformance: schema.Conformance{Text: "YDSCH", Op: schema.ConfName, Name: "YDSCH"}},
+	{Value: 5, Name: "HolidaySchedule", Conformance: schema.Conformance{Text: "HDSCH", Op: schema.ConfName, Name: "HDSCH"}},
+	{Value: 6, Name: "Pin", Conformance: schema.Conformance{Text: "PIN", Op: schema.ConfName, Name: "PIN"}},
+	{Value: 7, Name: "Rfid", Conformance: schema.Conformance{Text: "RID", Op: schema.ConfName, Name: "RID"}},
+	{Value: 8, Name: "Fingerprint", Conformance: schema.Conformance{Text: "FGP", Op: schema.ConfName, Name: "FGP"}},
+	{Value: 9, Name: "FingerVein", Conformance: schema.Conformance{Text: "FGP", Op: schema.ConfName, Name: "FGP"}},
+	{Value: 10, Name: "Face", Conformance: schema.Conformance{Text: "FACE", Op: schema.ConfName, Name: "FACE"}},
+	{Value: 11, Name: "AliroCredentialIssuerKey", Conformance: schema.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"}},
+	{Value: 12, Name: "AliroEvictableEndpointKey", Conformance: schema.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"}},
+	{Value: 13, Name: "AliroNonEvictableEndpointKey", Conformance: schema.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"}},
 }}
 
 // LockOperationTypeEnum is the LockOperationTypeEnum enum8.
@@ -480,11 +480,11 @@ const (
 
 // LockOperationTypeEnumDef describes LockOperationTypeEnum.
 var LockOperationTypeEnumDef = &spec.Enum{Name: "LockOperationTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Lock", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Unlock", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "NonAccessUserEvent", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 3, Name: "ForcedUserEvent", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 4, Name: "Unlatch", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "Lock", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Unlock", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "NonAccessUserEvent", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 3, Name: "ForcedUserEvent", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 4, Name: "Unlatch", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // LockStateEnum is the LockStateEnum enum8.
@@ -500,10 +500,10 @@ const (
 
 // LockStateEnumDef describes LockStateEnum.
 var LockStateEnumDef = &spec.Enum{Name: "LockStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "NotFullyLocked", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Locked", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "Unlocked", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "Unlatched", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 0, Name: "NotFullyLocked", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Locked", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Unlocked", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Unlatched", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // LockTypeEnum is the LockTypeEnum enum8.
@@ -527,18 +527,18 @@ const (
 
 // LockTypeEnumDef describes LockTypeEnum.
 var LockTypeEnumDef = &spec.Enum{Name: "LockTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "DeadBolt", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Magnetic", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "Other", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "Mortise", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 4, Name: "Rim", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 5, Name: "LatchBolt", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 6, Name: "CylindricalLock", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 7, Name: "TubularLock", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 8, Name: "InterconnectedLock", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 9, Name: "DeadLatch", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 10, Name: "DoorFurniture", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 11, Name: "Eurocylinder", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "DeadBolt", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Magnetic", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Other", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Mortise", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Rim", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "LatchBolt", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "CylindricalLock", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 7, Name: "TubularLock", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 8, Name: "InterconnectedLock", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 9, Name: "DeadLatch", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 10, Name: "DoorFurniture", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 11, Name: "Eurocylinder", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // OperatingModeEnum is the OperatingModeEnum enum8.
@@ -555,11 +555,11 @@ const (
 
 // OperatingModeEnumDef describes OperatingModeEnum.
 var OperatingModeEnumDef = &spec.Enum{Name: "OperatingModeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Normal", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Vacation", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 2, Name: "Privacy", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 3, Name: "NoRemoteLockUnlock", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 4, Name: "Passage", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 0, Name: "Normal", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Vacation", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 2, Name: "Privacy", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 3, Name: "NoRemoteLockUnlock", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Passage", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // OperatingModesBitmap is the OperatingModesBitmap map16.
@@ -577,12 +577,12 @@ const (
 
 // OperatingModesBitmapDef describes OperatingModesBitmap.
 var OperatingModesBitmapDef = &spec.Bitmap{Name: "OperatingModesBitmap", Bits: 16, Members: []spec.BitmapMember{
-	{Name: "Normal", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Vacation", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Name: "Privacy", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Name: "NoRemoteLockUnlock", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Passage", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Name: "AlwaysSet", Bit: 5, Width: 11, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Normal", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Vacation", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Name: "Privacy", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Name: "NoRemoteLockUnlock", Bit: 3, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Passage", Bit: 4, Width: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Name: "AlwaysSet", Bit: 5, Width: 11, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // OperationErrorEnum is the OperationErrorEnum enum8.
@@ -599,11 +599,11 @@ const (
 
 // OperationErrorEnumDef describes OperationErrorEnum.
 var OperationErrorEnumDef = &spec.Enum{Name: "OperationErrorEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 1, Name: "InvalidCredential", Conformance: spec.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"}},
-	{Value: 2, Name: "DisabledUserDenied", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "Restricted", Conformance: spec.Conformance{Text: "WDSCH | YDSCH", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "WDSCH"}, {Op: schema.ConfName, Name: "YDSCH"}}}},
-	{Value: 4, Name: "InsufficientBattery", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 1, Name: "InvalidCredential", Conformance: schema.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"}},
+	{Value: 2, Name: "DisabledUserDenied", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Restricted", Conformance: schema.Conformance{Text: "WDSCH | YDSCH", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "WDSCH"}, {Op: schema.ConfName, Name: "YDSCH"}}}},
+	{Value: 4, Name: "InsufficientBattery", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // OperationSourceEnum is the OperationSourceEnum enum8.
@@ -626,17 +626,17 @@ const (
 
 // OperationSourceEnumDef describes OperationSourceEnum.
 var OperationSourceEnumDef = &spec.Enum{Name: "OperationSourceEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 1, Name: "Manual", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 2, Name: "ProprietaryRemote", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 3, Name: "Keypad", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 4, Name: "Auto", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 5, Name: "Button", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 6, Name: "Schedule", Conformance: spec.Conformance{Text: "HDSCH", Op: schema.ConfName, Name: "HDSCH"}},
-	{Value: 7, Name: "Remote", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 8, Name: "Rfid", Conformance: spec.Conformance{Text: "RID", Op: schema.ConfName, Name: "RID"}},
-	{Value: 9, Name: "Biometric", Conformance: spec.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "USR"}}}},
-	{Value: 10, Name: "Aliro", Conformance: spec.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"}},
+	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 1, Name: "Manual", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 2, Name: "ProprietaryRemote", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 3, Name: "Keypad", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 4, Name: "Auto", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 5, Name: "Button", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 6, Name: "Schedule", Conformance: schema.Conformance{Text: "HDSCH", Op: schema.ConfName, Name: "HDSCH"}},
+	{Value: 7, Name: "Remote", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 8, Name: "Rfid", Conformance: schema.Conformance{Text: "RID", Op: schema.ConfName, Name: "RID"}},
+	{Value: 9, Name: "Biometric", Conformance: schema.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "USR"}}}},
+	{Value: 10, Name: "Aliro", Conformance: schema.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"}},
 }}
 
 // SoundVolumeEnum is the SoundVolumeEnum enum8.
@@ -652,10 +652,10 @@ const (
 
 // SoundVolumeEnumDef describes SoundVolumeEnum.
 var SoundVolumeEnumDef = &spec.Enum{Name: "SoundVolumeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Silent", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Low", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "High", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "Medium", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "Silent", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Low", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "High", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Medium", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // StatusCodeEnum is the StatusCodeEnum enum8.
@@ -669,8 +669,8 @@ const (
 
 // StatusCodeEnumDef describes StatusCodeEnum.
 var StatusCodeEnumDef = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 2, Name: "Duplicate", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "Occupied", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Duplicate", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Occupied", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // UserStatusEnum is the UserStatusEnum enum8.
@@ -685,9 +685,9 @@ const (
 
 // UserStatusEnumDef describes UserStatusEnum.
 var UserStatusEnumDef = &spec.Enum{Name: "UserStatusEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Available", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "OccupiedEnabled", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "OccupiedDisabled", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 0, Name: "Available", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "OccupiedEnabled", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "OccupiedDisabled", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // UserTypeEnum is the UserTypeEnum enum8.
@@ -709,16 +709,16 @@ const (
 
 // UserTypeEnumDef describes UserTypeEnum.
 var UserTypeEnumDef = &spec.Enum{Name: "UserTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "UnrestrictedUser", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "YearDayScheduleUser", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 2, Name: "WeekDayScheduleUser", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 3, Name: "ProgrammingUser", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 4, Name: "NonAccessUser", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 5, Name: "ForcedUser", Conformance: spec.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "USR"}}}},
-	{Value: 6, Name: "DisposableUser", Conformance: spec.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "USR"}}}},
-	{Value: 7, Name: "ExpiringUser", Conformance: spec.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "USR"}}}},
-	{Value: 8, Name: "ScheduleRestrictedUser", Conformance: spec.Conformance{Text: "WDSCH | YDSCH", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "WDSCH"}, {Op: schema.ConfName, Name: "YDSCH"}}}},
-	{Value: 9, Name: "RemoteOnlyUser", Conformance: spec.Conformance{Text: "USR & COTA & PIN", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "USR"}, {Op: schema.ConfName, Name: "COTA"}}}, {Op: schema.ConfName, Name: "PIN"}}}},
+	{Value: 0, Name: "UnrestrictedUser", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "YearDayScheduleUser", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 2, Name: "WeekDayScheduleUser", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 3, Name: "ProgrammingUser", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 4, Name: "NonAccessUser", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 5, Name: "ForcedUser", Conformance: schema.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "USR"}}}},
+	{Value: 6, Name: "DisposableUser", Conformance: schema.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "USR"}}}},
+	{Value: 7, Name: "ExpiringUser", Conformance: schema.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "USR"}}}},
+	{Value: 8, Name: "ScheduleRestrictedUser", Conformance: schema.Conformance{Text: "WDSCH | YDSCH", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "WDSCH"}, {Op: schema.ConfName, Name: "YDSCH"}}}},
+	{Value: 9, Name: "RemoteOnlyUser", Conformance: schema.Conformance{Text: "USR & COTA & PIN", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "USR"}, {Op: schema.ConfName, Name: "COTA"}}}, {Op: schema.ConfName, Name: "PIN"}}}},
 }}
 
 // LockDoorRequest is the LockDoor command payload.
@@ -2190,25 +2190,25 @@ func decodeLockUserChangeEvent(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "PIN", Title: "PinCredential", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "RID", Title: "RfidCredential", Bit: 1, Conformance: spec.Conformance{Text: "P, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptional}}}},
-		{Name: "FGP", Title: "FingerCredentials", Bit: 2, Conformance: spec.Conformance{Text: "P, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptional}}}},
-		{Name: "WDSCH", Title: "WeekDayAccessSchedules", Bit: 4, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "DPS", Title: "DoorPositionSensor", Bit: 5, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "FACE", Title: "FaceCredentials", Bit: 6, Conformance: spec.Conformance{Text: "P, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptional}}}},
-		{Name: "COTA", Title: "CredentialOverTheAirAccess", Bit: 7, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "USR", Title: "User", Bit: 8, Conformance: spec.Conformance{Text: "PIN | RID | FGP | FACE | ALIRO", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PIN"}, {Op: schema.ConfName, Name: "RID"}}}, {Op: schema.ConfName, Name: "FGP"}}}, {Op: schema.ConfName, Name: "FACE"}}}, {Op: schema.ConfName, Name: "ALIRO"}}}},
-		{Name: "YDSCH", Title: "YearDayAccessSchedules", Bit: 10, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "HDSCH", Title: "HolidaySchedules", Bit: 11, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "UBOLT", Title: "Unbolting", Bit: 12, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "ALIRO", Title: "AliroProvisioning", Bit: 13, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "ALBU", Title: "AliroBleuwb", Bit: 14, Conformance: spec.Conformance{Text: "[ALIRO]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ALIRO"}}}},
+		{Name: "PIN", Title: "PinCredential", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "RID", Title: "RfidCredential", Bit: 1, Conformance: schema.Conformance{Text: "P, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptional}}}},
+		{Name: "FGP", Title: "FingerCredentials", Bit: 2, Conformance: schema.Conformance{Text: "P, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptional}}}},
+		{Name: "WDSCH", Title: "WeekDayAccessSchedules", Bit: 4, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "DPS", Title: "DoorPositionSensor", Bit: 5, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "FACE", Title: "FaceCredentials", Bit: 6, Conformance: schema.Conformance{Text: "P, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptional}}}},
+		{Name: "COTA", Title: "CredentialOverTheAirAccess", Bit: 7, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "USR", Title: "User", Bit: 8, Conformance: schema.Conformance{Text: "PIN | RID | FGP | FACE | ALIRO", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIN"}, {Op: schema.ConfName, Name: "RID"}}}, {Op: schema.ConfName, Name: "FGP"}}}, {Op: schema.ConfName, Name: "FACE"}}}, {Op: schema.ConfName, Name: "ALIRO"}}}},
+		{Name: "YDSCH", Title: "YearDayAccessSchedules", Bit: 10, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "HDSCH", Title: "HolidaySchedules", Bit: 11, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "UBOLT", Title: "Unbolting", Bit: 12, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "ALIRO", Title: "AliroProvisioning", Bit: 13, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "ALBU", Title: "AliroBleuwb", Bit: 14, Conformance: schema.Conformance{Text: "[ALIRO]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "ALIRO"}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrLockState, Name: "LockState",
 			Type:        spec.Type{Name: "LockStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: LockStateEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -2216,20 +2216,20 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrLockType, Name: "LockType",
 			Type:        spec.Type{Name: "LockTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: LockTypeEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrActuatorEnabled, Name: "ActuatorEnabled",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrDoorState, Name: "DoorState",
 			Type:        spec.Type{Name: "DoorStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: DoorStateEnumDef},
-			Conformance: spec.Conformance{Text: "DPS", Op: schema.ConfName, Name: "DPS"},
+			Conformance: schema.Conformance{Text: "DPS", Op: schema.ConfName, Name: "DPS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -2237,46 +2237,46 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrDoorOpenEvents, Name: "DoorOpenEvents",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "[DPS]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "DPS"}}},
+			Conformance: schema.Conformance{Text: "[DPS]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "DPS"}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 		},
 		{
 			ID: AttrDoorClosedEvents, Name: "DoorClosedEvents",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "[DPS]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "DPS"}}},
+			Conformance: schema.Conformance{Text: "[DPS]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "DPS"}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 		},
 		{
 			ID: AttrOpenPeriod, Name: "OpenPeriod",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "[DPS]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "DPS"}}},
+			Conformance: schema.Conformance{Text: "[DPS]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "DPS"}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 		},
 		{
 			ID: AttrNumberOfTotalUsersSupported, Name: "NumberOfTotalUsersSupported",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
+			Conformance: schema.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrNumberOfPinUsersSupported, Name: "NumberOfPinUsersSupported",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "PIN", Op: schema.ConfName, Name: "PIN"},
+			Conformance: schema.Conformance{Text: "PIN", Op: schema.ConfName, Name: "PIN"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrNumberOfRfidUsersSupported, Name: "NumberOfRfidUsersSupported",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "RID", Op: schema.ConfName, Name: "RID"},
+			Conformance: schema.Conformance{Text: "RID", Op: schema.ConfName, Name: "RID"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrNumberOfWeekDaySchedulesSupportedPerUser, Name: "NumberOfWeekDaySchedulesSupportedPerUser",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "WDSCH", Op: schema.ConfName, Name: "WDSCH"},
+			Conformance: schema.Conformance{Text: "WDSCH", Op: schema.ConfName, Name: "WDSCH"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 253", Max: &spec.Bound{Int: 253}},
@@ -2284,7 +2284,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrNumberOfYearDaySchedulesSupportedPerUser, Name: "NumberOfYearDaySchedulesSupportedPerUser",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "YDSCH", Op: schema.ConfName, Name: "YDSCH"},
+			Conformance: schema.Conformance{Text: "YDSCH", Op: schema.ConfName, Name: "YDSCH"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 253", Max: &spec.Bound{Int: 253}},
@@ -2292,7 +2292,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrNumberOfHolidaySchedulesSupported, Name: "NumberOfHolidaySchedulesSupported",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "HDSCH", Op: schema.ConfName, Name: "HDSCH"},
+			Conformance: schema.Conformance{Text: "HDSCH", Op: schema.ConfName, Name: "HDSCH"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 253", Max: &spec.Bound{Int: 253}},
@@ -2300,173 +2300,173 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMaxPinCodeLength, Name: "MaxPinCodeLength",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "PIN", Op: schema.ConfName, Name: "PIN"},
+			Conformance: schema.Conformance{Text: "PIN", Op: schema.ConfName, Name: "PIN"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrMinPinCodeLength, Name: "MinPinCodeLength",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "PIN", Op: schema.ConfName, Name: "PIN"},
+			Conformance: schema.Conformance{Text: "PIN", Op: schema.ConfName, Name: "PIN"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrMaxRfidCodeLength, Name: "MaxRfidCodeLength",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "RID", Op: schema.ConfName, Name: "RID"},
+			Conformance: schema.Conformance{Text: "RID", Op: schema.ConfName, Name: "RID"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrMinRfidCodeLength, Name: "MinRfidCodeLength",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "RID", Op: schema.ConfName, Name: "RID"},
+			Conformance: schema.Conformance{Text: "RID", Op: schema.ConfName, Name: "RID"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrCredentialRulesSupport, Name: "CredentialRulesSupport",
 			Type:        spec.Type{Name: "CredentialRulesBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: CredentialRulesBitmapDef},
-			Conformance: spec.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
+			Conformance: schema.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrNumberOfCredentialsSupportedPerUser, Name: "NumberOfCredentialsSupportedPerUser",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
+			Conformance: schema.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrLanguage, Name: "Language",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadOptionalWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Constraint:  spec.Constraint{Text: "max 3", Max: &spec.Bound{Int: 3}},
 		},
 		{
 			ID: AttrLedSettings, Name: "LedSettings",
 			Type:        spec.Type{Name: "LEDSettingEnum", Kind: spec.KindEnum, Bits: 8, Enum: LEDSettingEnumDef},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadOptionalWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrAutoRelockTime, Name: "AutoRelockTime",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadOptionalWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 		},
 		{
 			ID: AttrSoundVolume, Name: "SoundVolume",
 			Type:        spec.Type{Name: "SoundVolumeEnum", Kind: spec.KindEnum, Bits: 8, Enum: SoundVolumeEnumDef},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadOptionalWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrOperatingMode, Name: "OperatingMode",
 			Type:        spec.Type{Name: "OperatingModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperatingModeEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadOptionalWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrSupportedOperatingModes, Name: "SupportedOperatingModes",
 			Type:        spec.Type{Name: "OperatingModesBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: OperatingModesBitmapDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrDefaultConfigurationRegister, Name: "DefaultConfigurationRegister",
 			Type:        spec.Type{Name: "ConfigurationRegisterBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: ConfigurationRegisterBitmapDef},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrEnableLocalProgramming, Name: "EnableLocalProgramming",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadOptionalWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeAdminister},
-			Default:     true,
+			Default:     spec.BoolDefault(true),
 		},
 		{
 			ID: AttrEnableOneTouchLocking, Name: "EnableOneTouchLocking",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
-			Default:     false,
+			Default:     spec.BoolDefault(false),
 		},
 		{
 			ID: AttrEnableInsideStatusLed, Name: "EnableInsideStatusLed",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
-			Default:     false,
+			Default:     spec.BoolDefault(false),
 		},
 		{
 			ID: AttrEnablePrivacyModeButton, Name: "EnablePrivacyModeButton",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
-			Default:     false,
+			Default:     spec.BoolDefault(false),
 		},
 		{
 			ID: AttrLocalProgrammingFeatures, Name: "LocalProgrammingFeatures",
 			Type:        spec.Type{Name: "LocalProgrammingFeaturesBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: LocalProgrammingFeaturesBitmapDef},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadOptionalWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeAdminister},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrWrongCodeEntryLimit, Name: "WrongCodeEntryLimit",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "PIN | RID", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PIN"}, {Op: schema.ConfName, Name: "RID"}}},
+			Conformance: schema.Conformance{Text: "PIN | RID", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIN"}, {Op: schema.ConfName, Name: "RID"}}},
 			Access:      spec.Access{RW: spec.RWReadOptionalWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeAdminister},
 			Constraint:  spec.Constraint{Text: "1 to 255", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 255}},
 		},
 		{
 			ID: AttrUserCodeTemporaryDisableTime, Name: "UserCodeTemporaryDisableTime",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "PIN | RID", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PIN"}, {Op: schema.ConfName, Name: "RID"}}},
+			Conformance: schema.Conformance{Text: "PIN | RID", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIN"}, {Op: schema.ConfName, Name: "RID"}}},
 			Access:      spec.Access{RW: spec.RWReadOptionalWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeAdminister},
 			Constraint:  spec.Constraint{Text: "1 to 255", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 255}},
 		},
 		{
 			ID: AttrSendPinOverTheAir, Name: "SendPinOverTheAir",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "[!USR & PIN]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "USR"}}}, {Op: schema.ConfName, Name: "PIN"}}}}},
+			Conformance: schema.Conformance{Text: "[!USR & PIN]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "USR"}}}, {Op: schema.ConfName, Name: "PIN"}}}}},
 			Access:      spec.Access{RW: spec.RWReadOptionalWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeAdminister},
-			Default:     false,
+			Default:     spec.BoolDefault(false),
 		},
 		{
 			ID: AttrRequirePinForRemoteOperation, Name: "RequirePinForRemoteOperation",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "COTA & PIN", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "COTA"}, {Op: schema.ConfName, Name: "PIN"}}},
+			Conformance: schema.Conformance{Text: "COTA & PIN", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "COTA"}, {Op: schema.ConfName, Name: "PIN"}}},
 			Access:      spec.Access{RW: spec.RWReadOptionalWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeAdminister},
 		},
 		{
 			ID: AttrSecurityLevel, Name: "SecurityLevel",
 			Type:        spec.Type{Name: "", Kind: spec.KindAny},
-			Conformance: spec.Conformance{Text: "D", Op: schema.ConfDeprecated},
+			Conformance: schema.Conformance{Text: "D", Op: schema.ConfDeprecated},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
-			Default:     "0",
+			Default:     spec.StringDefault("0"),
 		},
 		{
 			ID: AttrExpiringUserTimeout, Name: "ExpiringUserTimeout",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "USR"}}},
+			Conformance: schema.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "USR"}}},
 			Access:      spec.Access{RW: spec.RWReadOptionalWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeAdminister},
 			Constraint:  spec.Constraint{Text: "1 to 2880", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 2880}},
 		},
 		{
 			ID: AttrAliroReaderVerificationKey, Name: "AliroReaderVerificationKey",
 			Type:        spec.Type{Name: "octstr", Kind: spec.KindBytes},
-			Conformance: spec.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"},
+			Conformance: schema.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "65", Value: &spec.Bound{Int: 65}},
@@ -2474,7 +2474,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrAliroReaderGroupIdentifier, Name: "AliroReaderGroupIdentifier",
 			Type:        spec.Type{Name: "octstr", Kind: spec.KindBytes},
-			Conformance: spec.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"},
+			Conformance: schema.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}},
@@ -2482,7 +2482,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrAliroReaderGroupSubIdentifier, Name: "AliroReaderGroupSubIdentifier",
 			Type:        spec.Type{Name: "octstr", Kind: spec.KindBytes},
-			Conformance: spec.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"},
+			Conformance: schema.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}},
@@ -2490,7 +2490,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrAliroExpeditedTransactionSupportedProtocolVersions, Name: "AliroExpeditedTransactionSupportedProtocolVersions",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}}},
-			Conformance: spec.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"},
+			Conformance: schema.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 16[2]", Max: &spec.Bound{Int: 16}, Entry: &spec.Constraint{Text: "2", Value: &spec.Bound{Int: 2}}},
@@ -2498,7 +2498,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrAliroGroupResolvingKey, Name: "AliroGroupResolvingKey",
 			Type:        spec.Type{Name: "octstr", Kind: spec.KindBytes},
-			Conformance: spec.Conformance{Text: "ALBU", Op: schema.ConfName, Name: "ALBU"},
+			Conformance: schema.Conformance{Text: "ALBU", Op: schema.ConfName, Name: "ALBU"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}},
@@ -2507,7 +2507,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrAliroSupportedBleuwbProtocolVersions, Name: "AliroSupportedBleuwbProtocolVersions",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}}},
-			Conformance: spec.Conformance{Text: "ALBU", Op: schema.ConfName, Name: "ALBU"},
+			Conformance: schema.Conformance{Text: "ALBU", Op: schema.ConfName, Name: "ALBU"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 16[2]", Max: &spec.Bound{Int: 16}, Entry: &spec.Constraint{Text: "2", Value: &spec.Bound{Int: 2}}},
@@ -2515,21 +2515,21 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrAliroBleAdvertisingVersion, Name: "AliroBleAdvertisingVersion",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "ALBU", Op: schema.ConfName, Name: "ALBU"},
+			Conformance: schema.Conformance{Text: "ALBU", Op: schema.ConfName, Name: "ALBU"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrNumberOfAliroCredentialIssuerKeysSupported, Name: "NumberOfAliroCredentialIssuerKeysSupported",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"},
+			Conformance: schema.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrNumberOfAliroEndpointKeysSupported, Name: "NumberOfAliroEndpointKeysSupported",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"},
+			Conformance: schema.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
@@ -2538,54 +2538,54 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdLockDoor, Name: "LockDoor", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PinCode", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "[COTA & PIN]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "COTA"}, {Op: schema.ConfName, Name: "PIN"}}}}}, Secret: true},
+				{ID: 0, Name: "PinCode", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "[COTA & PIN]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "COTA"}, {Op: schema.ConfName, Name: "PIN"}}}}}, Secret: true},
 			},
 			Decode: decodeLockDoorRequest,
 		},
 		{
 			ID: CmdUnlockDoor, Name: "UnlockDoor", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PinCode", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "[COTA & PIN]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "COTA"}, {Op: schema.ConfName, Name: "PIN"}}}}}, Secret: true},
+				{ID: 0, Name: "PinCode", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "[COTA & PIN]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "COTA"}, {Op: schema.ConfName, Name: "PIN"}}}}}, Secret: true},
 			},
 			Decode: decodeUnlockDoorRequest,
 		},
 		{
 			ID: CmdToggle, Name: "Toggle", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed},
+			Conformance: schema.Conformance{Text: "X", Op: schema.ConfDisallowed},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Timed: true},
 			Decode:      decodeToggleRequest,
 		},
 		{
 			ID: CmdUnlockWithTimeout, Name: "UnlockWithTimeout", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Timeout", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "PinCode", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "[COTA & PIN]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "COTA"}, {Op: schema.ConfName, Name: "PIN"}}}}}, Secret: true},
+				{ID: 0, Name: "Timeout", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "PinCode", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "[COTA & PIN]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "COTA"}, {Op: schema.ConfName, Name: "PIN"}}}}}, Secret: true},
 			},
 			Decode: decodeUnlockWithTimeoutRequest,
 		},
 		{
 			ID: CmdSetWeekDaySchedule, Name: "SetWeekDaySchedule", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "WDSCH", Op: schema.ConfName, Name: "WDSCH"},
+			Conformance: schema.Conformance{Text: "WDSCH", Op: schema.ConfName, Name: "WDSCH"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "WeekDayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfWeekDaySchedulesSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfWeekDaySchedulesSupportedPerUser"}}},
-				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
-				{ID: 2, Name: "DaysMask", Type: spec.Type{Name: "DaysMaskBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: DaysMaskBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 3, Name: "StartHour", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 23", Max: &spec.Bound{Int: 23}}},
-				{ID: 4, Name: "StartMinute", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 59", Max: &spec.Bound{Int: 59}}},
-				{ID: 5, Name: "EndHour", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 23", Max: &spec.Bound{Int: 23}}},
-				{ID: 6, Name: "EndMinute", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 59", Max: &spec.Bound{Int: 59}}},
+				{ID: 0, Name: "WeekDayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfWeekDaySchedulesSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfWeekDaySchedulesSupportedPerUser"}}},
+				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
+				{ID: 2, Name: "DaysMask", Type: spec.Type{Name: "DaysMaskBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: DaysMaskBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 3, Name: "StartHour", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 23", Max: &spec.Bound{Int: 23}}},
+				{ID: 4, Name: "StartMinute", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 59", Max: &spec.Bound{Int: 59}}},
+				{ID: 5, Name: "EndHour", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 23", Max: &spec.Bound{Int: 23}}},
+				{ID: 6, Name: "EndMinute", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 59", Max: &spec.Bound{Int: 59}}},
 			},
 			Check:  spec.RequestCheck{Refusal: 0x85, Ref: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at effbe2151"},
 			Decode: decodeSetWeekDayScheduleRequest,
@@ -2593,39 +2593,39 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdGetWeekDaySchedule, Name: "GetWeekDaySchedule", Direction: spec.Request,
 			Response:    "GetWeekDayScheduleResponse",
-			Conformance: spec.Conformance{Text: "WDSCH", Op: schema.ConfName, Name: "WDSCH"},
+			Conformance: schema.Conformance{Text: "WDSCH", Op: schema.ConfName, Name: "WDSCH"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "WeekDayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfWeekDaySchedulesSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfWeekDaySchedulesSupportedPerUser"}}, Relaxed: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at effbe2151"},
-				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}, Relaxed: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at effbe2151"},
+				{ID: 0, Name: "WeekDayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfWeekDaySchedulesSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfWeekDaySchedulesSupportedPerUser"}}, Relaxed: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at effbe2151"},
+				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}, Relaxed: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at effbe2151"},
 			},
 			Check:  spec.RequestCheck{Refusal: 0x85, Ref: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at effbe2151"},
 			Decode: decodeGetWeekDayScheduleRequest,
 		},
 		{
 			ID: CmdGetWeekDayScheduleResponse, Name: "GetWeekDayScheduleResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "WDSCH", Op: schema.ConfName, Name: "WDSCH"},
+			Conformance: schema.Conformance{Text: "WDSCH", Op: schema.ConfName, Name: "WDSCH"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "WeekDayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfWeekDaySchedulesSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfWeekDaySchedulesSupportedPerUser"}}},
-				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
-				{ID: 2, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 3, Name: "DaysMask", Type: spec.Type{Name: "DaysMaskBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: DaysMaskBitmapDef}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-				{ID: 4, Name: "StartHour", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 23", Max: &spec.Bound{Int: 23}}},
-				{ID: 5, Name: "StartMinute", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 59", Max: &spec.Bound{Int: 59}}},
-				{ID: 6, Name: "EndHour", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 23", Max: &spec.Bound{Int: 23}}},
-				{ID: 7, Name: "EndMinute", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 59", Max: &spec.Bound{Int: 59}}},
+				{ID: 0, Name: "WeekDayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfWeekDaySchedulesSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfWeekDaySchedulesSupportedPerUser"}}},
+				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
+				{ID: 2, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "DaysMask", Type: spec.Type{Name: "DaysMaskBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: DaysMaskBitmapDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 4, Name: "StartHour", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 23", Max: &spec.Bound{Int: 23}}},
+				{ID: 5, Name: "StartMinute", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 59", Max: &spec.Bound{Int: 59}}},
+				{ID: 6, Name: "EndHour", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 23", Max: &spec.Bound{Int: 23}}},
+				{ID: 7, Name: "EndMinute", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 59", Max: &spec.Bound{Int: 59}}},
 			},
 			Decode: decodeGetWeekDayScheduleResponse,
 		},
 		{
 			ID: CmdClearWeekDaySchedule, Name: "ClearWeekDaySchedule", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "WDSCH", Op: schema.ConfName, Name: "WDSCH"},
+			Conformance: schema.Conformance{Text: "WDSCH", Op: schema.ConfName, Name: "WDSCH"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "WeekDayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfWeekDaySchedulesSupportedPerUser, 254", Parts: []spec.Constraint{{Text: "1 to numberOfWeekDaySchedulesSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfWeekDaySchedulesSupportedPerUser"}}, {Text: "254", Value: &spec.Bound{Int: 254}}}}},
-				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
+				{ID: 0, Name: "WeekDayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfWeekDaySchedulesSupportedPerUser, 254", Parts: []spec.Constraint{{Text: "1 to numberOfWeekDaySchedulesSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfWeekDaySchedulesSupportedPerUser"}}, {Text: "254", Value: &spec.Bound{Int: 254}}}}},
+				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
 			},
 			Check:  spec.RequestCheck{Refusal: 0x85, Ref: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at effbe2151"},
 			Decode: decodeClearWeekDayScheduleRequest,
@@ -2633,13 +2633,13 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdSetYearDaySchedule, Name: "SetYearDaySchedule", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "YDSCH", Op: schema.ConfName, Name: "YDSCH"},
+			Conformance: schema.Conformance{Text: "YDSCH", Op: schema.ConfName, Name: "YDSCH"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "YearDayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfYearDaySchedulesSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfYearDaySchedulesSupportedPerUser"}}},
-				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
-				{ID: 2, Name: "LocalStartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 3, Name: "LocalEndTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "YearDayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfYearDaySchedulesSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfYearDaySchedulesSupportedPerUser"}}},
+				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
+				{ID: 2, Name: "LocalStartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 3, Name: "LocalEndTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Check:  spec.RequestCheck{Refusal: 0x85, Ref: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at effbe2151"},
 			Decode: decodeSetYearDayScheduleRequest,
@@ -2647,36 +2647,36 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdGetYearDaySchedule, Name: "GetYearDaySchedule", Direction: spec.Request,
 			Response:    "GetYearDayScheduleResponse",
-			Conformance: spec.Conformance{Text: "YDSCH", Op: schema.ConfName, Name: "YDSCH"},
+			Conformance: schema.Conformance{Text: "YDSCH", Op: schema.ConfName, Name: "YDSCH"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "YearDayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfYearDaySchedulesSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfYearDaySchedulesSupportedPerUser"}}, Relaxed: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at effbe2151"},
-				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}, Relaxed: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at effbe2151"},
+				{ID: 0, Name: "YearDayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfYearDaySchedulesSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfYearDaySchedulesSupportedPerUser"}}, Relaxed: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at effbe2151"},
+				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}, Relaxed: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at effbe2151"},
 			},
 			Check:  spec.RequestCheck{Refusal: 0x85, Ref: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at effbe2151"},
 			Decode: decodeGetYearDayScheduleRequest,
 		},
 		{
 			ID: CmdGetYearDayScheduleResponse, Name: "GetYearDayScheduleResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "YDSCH", Op: schema.ConfName, Name: "YDSCH"},
+			Conformance: schema.Conformance{Text: "YDSCH", Op: schema.ConfName, Name: "YDSCH"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "YearDayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfYearDaySchedulesSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfYearDaySchedulesSupportedPerUser"}}},
-				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
-				{ID: 2, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 3, Name: "LocalStartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-				{ID: 4, Name: "LocalEndTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 0, Name: "YearDayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfYearDaySchedulesSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfYearDaySchedulesSupportedPerUser"}}},
+				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
+				{ID: 2, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "LocalStartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 4, Name: "LocalEndTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodeGetYearDayScheduleResponse,
 		},
 		{
 			ID: CmdClearYearDaySchedule, Name: "ClearYearDaySchedule", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "YDSCH", Op: schema.ConfName, Name: "YDSCH"},
+			Conformance: schema.Conformance{Text: "YDSCH", Op: schema.ConfName, Name: "YDSCH"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "YearDayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfYearDaySchedulesSupportedPerUser, 254", Parts: []spec.Constraint{{Text: "1 to numberOfYearDaySchedulesSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfYearDaySchedulesSupportedPerUser"}}, {Text: "254", Value: &spec.Bound{Int: 254}}}}},
-				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
+				{ID: 0, Name: "YearDayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfYearDaySchedulesSupportedPerUser, 254", Parts: []spec.Constraint{{Text: "1 to numberOfYearDaySchedulesSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfYearDaySchedulesSupportedPerUser"}}, {Text: "254", Value: &spec.Bound{Int: 254}}}}},
+				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
 			},
 			Check:  spec.RequestCheck{Refusal: 0x85, Ref: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at effbe2151"},
 			Decode: decodeClearYearDayScheduleRequest,
@@ -2684,13 +2684,13 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdSetHolidaySchedule, Name: "SetHolidaySchedule", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "HDSCH", Op: schema.ConfName, Name: "HDSCH"},
+			Conformance: schema.Conformance{Text: "HDSCH", Op: schema.ConfName, Name: "HDSCH"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "HolidayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfHolidaySchedulesSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfHolidaySchedulesSupported"}}},
-				{ID: 1, Name: "LocalStartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "LocalEndTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 3, Name: "OperatingMode", Type: spec.Type{Name: "OperatingModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperatingModeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "HolidayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfHolidaySchedulesSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfHolidaySchedulesSupported"}}},
+				{ID: 1, Name: "LocalStartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "LocalEndTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 3, Name: "OperatingMode", Type: spec.Type{Name: "OperatingModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperatingModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Check:  spec.RequestCheck{Refusal: 0x85, Ref: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at effbe2151"},
 			Decode: decodeSetHolidayScheduleRequest,
@@ -2698,34 +2698,34 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdGetHolidaySchedule, Name: "GetHolidaySchedule", Direction: spec.Request,
 			Response:    "GetHolidayScheduleResponse",
-			Conformance: spec.Conformance{Text: "HDSCH", Op: schema.ConfName, Name: "HDSCH"},
+			Conformance: schema.Conformance{Text: "HDSCH", Op: schema.ConfName, Name: "HDSCH"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "HolidayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfHolidaySchedulesSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfHolidaySchedulesSupported"}}, Relaxed: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at effbe2151"},
+				{ID: 0, Name: "HolidayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfHolidaySchedulesSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfHolidaySchedulesSupported"}}, Relaxed: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at effbe2151"},
 			},
 			Check:  spec.RequestCheck{Refusal: 0x85, Ref: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at effbe2151"},
 			Decode: decodeGetHolidayScheduleRequest,
 		},
 		{
 			ID: CmdGetHolidayScheduleResponse, Name: "GetHolidayScheduleResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "HDSCH", Op: schema.ConfName, Name: "HDSCH"},
+			Conformance: schema.Conformance{Text: "HDSCH", Op: schema.ConfName, Name: "HDSCH"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "HolidayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfHolidaySchedulesSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfHolidaySchedulesSupported"}}},
-				{ID: 1, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 2, Name: "LocalStartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
-				{ID: 3, Name: "LocalEndTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
-				{ID: 4, Name: "OperatingMode", Type: spec.Type{Name: "OperatingModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperatingModeEnumDef}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
+				{ID: 0, Name: "HolidayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfHolidaySchedulesSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfHolidaySchedulesSupported"}}},
+				{ID: 1, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 2, Name: "LocalStartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
+				{ID: 3, Name: "LocalEndTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
+				{ID: 4, Name: "OperatingMode", Type: spec.Type{Name: "OperatingModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperatingModeEnumDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
 			},
 			Decode: decodeGetHolidayScheduleResponse,
 		},
 		{
 			ID: CmdClearHolidaySchedule, Name: "ClearHolidaySchedule", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "HDSCH", Op: schema.ConfName, Name: "HDSCH"},
+			Conformance: schema.Conformance{Text: "HDSCH", Op: schema.ConfName, Name: "HDSCH"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "HolidayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfHolidaySchedulesSupported, 254", Parts: []spec.Constraint{{Text: "1 to numberOfHolidaySchedulesSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfHolidaySchedulesSupported"}}, {Text: "254", Value: &spec.Bound{Int: 254}}}}},
+				{ID: 0, Name: "HolidayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfHolidaySchedulesSupported, 254", Parts: []spec.Constraint{{Text: "1 to numberOfHolidaySchedulesSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfHolidaySchedulesSupported"}}, {Text: "254", Value: &spec.Bound{Int: 254}}}}},
 			},
 			Check:  spec.RequestCheck{Refusal: 0x85, Ref: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at effbe2151"},
 			Decode: decodeClearHolidayScheduleRequest,
@@ -2733,16 +2733,16 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdSetUser, Name: "SetUser", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
+			Conformance: schema.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "OperationType", Type: spec.Type{Name: "DataOperationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: DataOperationTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "add, modify", Parts: []spec.Constraint{{Text: "add", Value: &spec.Bound{Ref: "add"}}, {Text: "modify", Value: &spec.Bound{Ref: "modify"}}}}},
-				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
-				{ID: 2, Name: "UserName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
-				{ID: 3, Name: "UserUniqueId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 4, Name: "UserStatus", Type: spec.Type{Name: "UserStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: UserStatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "occupiedEnabled, occupiedDisabled", Parts: []spec.Constraint{{Text: "occupiedEnabled", Value: &spec.Bound{Ref: "occupiedEnabled"}}, {Text: "occupiedDisabled", Value: &spec.Bound{Ref: "occupiedDisabled"}}}}},
-				{ID: 5, Name: "UserType", Type: spec.Type{Name: "UserTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: UserTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "unrestrictedUser, nonAccessUser, forcedUser, disposableUser, expiringUser, scheduleRestrictedUser, remoteOnlyUser", Parts: []spec.Constraint{{Text: "unrestrictedUser", Value: &spec.Bound{Ref: "unrestrictedUser"}}, {Text: "nonAccessUser", Value: &spec.Bound{Ref: "nonAccessUser"}}, {Text: "forcedUser", Value: &spec.Bound{Ref: "forcedUser"}}, {Text: "disposableUser", Value: &spec.Bound{Ref: "disposableUser"}}, {Text: "expiringUser", Value: &spec.Bound{Ref: "expiringUser"}}, {Text: "scheduleRestrictedUser", Value: &spec.Bound{Ref: "scheduleRestrictedUser"}}, {Text: "remoteOnlyUser", Value: &spec.Bound{Ref: "remoteOnlyUser"}}}}},
-				{ID: 6, Name: "CredentialRule", Type: spec.Type{Name: "CredentialRuleEnum", Kind: spec.KindEnum, Bits: 8, Enum: CredentialRuleEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 0, Name: "OperationType", Type: spec.Type{Name: "DataOperationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: DataOperationTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "add, modify", Parts: []spec.Constraint{{Text: "add", Value: &spec.Bound{Ref: "add"}}, {Text: "modify", Value: &spec.Bound{Ref: "modify"}}}}},
+				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
+				{ID: 2, Name: "UserName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
+				{ID: 3, Name: "UserUniqueId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 4, Name: "UserStatus", Type: spec.Type{Name: "UserStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: UserStatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "occupiedEnabled, occupiedDisabled", Parts: []spec.Constraint{{Text: "occupiedEnabled", Value: &spec.Bound{Ref: "occupiedEnabled"}}, {Text: "occupiedDisabled", Value: &spec.Bound{Ref: "occupiedDisabled"}}}}},
+				{ID: 5, Name: "UserType", Type: spec.Type{Name: "UserTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: UserTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "unrestrictedUser, nonAccessUser, forcedUser, disposableUser, expiringUser, scheduleRestrictedUser, remoteOnlyUser", Parts: []spec.Constraint{{Text: "unrestrictedUser", Value: &spec.Bound{Ref: "unrestrictedUser"}}, {Text: "nonAccessUser", Value: &spec.Bound{Ref: "nonAccessUser"}}, {Text: "forcedUser", Value: &spec.Bound{Ref: "forcedUser"}}, {Text: "disposableUser", Value: &spec.Bound{Ref: "disposableUser"}}, {Text: "expiringUser", Value: &spec.Bound{Ref: "expiringUser"}}, {Text: "scheduleRestrictedUser", Value: &spec.Bound{Ref: "scheduleRestrictedUser"}}, {Text: "remoteOnlyUser", Value: &spec.Bound{Ref: "remoteOnlyUser"}}}}},
+				{ID: 6, Name: "CredentialRule", Type: spec.Type{Name: "CredentialRuleEnum", Kind: spec.KindEnum, Bits: 8, Enum: CredentialRuleEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 			},
 			Check:  spec.RequestCheck{Refusal: 0x85, Ref: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at effbe2151"},
 			Decode: decodeSetUserRequest,
@@ -2750,39 +2750,39 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdGetUser, Name: "GetUser", Direction: spec.Request,
 			Response:    "GetUserResponse",
-			Conformance: spec.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
+			Conformance: schema.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
+				{ID: 0, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
 			},
 			Check:  spec.RequestCheck{Refusal: 0x85, Ref: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at effbe2151"},
 			Decode: decodeGetUserRequest,
 		},
 		{
 			ID: CmdGetUserResponse, Name: "GetUserResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
+			Conformance: schema.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
-				{ID: 1, Name: "UserName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
-				{ID: 2, Name: "UserUniqueId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 3, Name: "UserStatus", Type: spec.Type{Name: "UserStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: UserStatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 4, Name: "UserType", Type: spec.Type{Name: "UserTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: UserTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 5, Name: "CredentialRule", Type: spec.Type{Name: "CredentialRuleEnum", Kind: spec.KindEnum, Bits: 8, Enum: CredentialRuleEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 6, Name: "Credentials", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CredentialStruct", Kind: spec.KindStruct, Struct: CredentialStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "0 to numberOfCredentialsSupportedPerUser", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Ref: "numberOfCredentialsSupportedPerUser"}}},
-				{ID: 7, Name: "CreatorFabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 8, Name: "LastModifiedFabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 9, Name: "NextUserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
+				{ID: 0, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
+				{ID: 1, Name: "UserName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
+				{ID: 2, Name: "UserUniqueId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 3, Name: "UserStatus", Type: spec.Type{Name: "UserStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: UserStatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 4, Name: "UserType", Type: spec.Type{Name: "UserTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: UserTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 5, Name: "CredentialRule", Type: spec.Type{Name: "CredentialRuleEnum", Kind: spec.KindEnum, Bits: 8, Enum: CredentialRuleEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 6, Name: "Credentials", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CredentialStruct", Kind: spec.KindStruct, Struct: CredentialStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "0 to numberOfCredentialsSupportedPerUser", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Ref: "numberOfCredentialsSupportedPerUser"}}},
+				{ID: 7, Name: "CreatorFabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 8, Name: "LastModifiedFabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 9, Name: "NextUserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
 			},
 			Decode: decodeGetUserResponse,
 		},
 		{
 			ID: CmdClearUser, Name: "ClearUser", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
+			Conformance: schema.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported, 65534", Parts: []spec.Constraint{{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}, {Text: "65534", Value: &spec.Bound{Int: 65534}}}}},
+				{ID: 0, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported, 65534", Parts: []spec.Constraint{{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}, {Text: "65534", Value: &spec.Bound{Int: 65534}}}}},
 			},
 			Check:  spec.RequestCheck{Refusal: 0x85, Ref: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at effbe2151"},
 			Decode: decodeClearUserRequest,
@@ -2790,62 +2790,62 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdSetCredential, Name: "SetCredential", Direction: spec.Request,
 			Response:    "SetCredentialResponse",
-			Conformance: spec.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
+			Conformance: schema.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "OperationType", Type: spec.Type{Name: "DataOperationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: DataOperationTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "add, modify", Parts: []spec.Constraint{{Text: "add", Value: &spec.Bound{Ref: "add"}}, {Text: "modify", Value: &spec.Bound{Ref: "modify"}}}}},
-				{ID: 1, Name: "Credential", Type: spec.Type{Name: "CredentialStruct", Kind: spec.KindStruct, Struct: CredentialStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "CredentialData", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Secret: true},
-				{ID: 3, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
-				{ID: 4, Name: "UserStatus", Type: spec.Type{Name: "UserStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: UserStatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "occupiedEnabled, occupiedDisabled", Parts: []spec.Constraint{{Text: "occupiedEnabled", Value: &spec.Bound{Ref: "occupiedEnabled"}}, {Text: "occupiedDisabled", Value: &spec.Bound{Ref: "occupiedDisabled"}}}}},
-				{ID: 5, Name: "UserType", Type: spec.Type{Name: "UserTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: UserTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "unrestrictedUser, programmingUser, nonAccessUser, forcedUser, disposableUser, expiringUser, remoteOnlyUser", Parts: []spec.Constraint{{Text: "unrestrictedUser", Value: &spec.Bound{Ref: "unrestrictedUser"}}, {Text: "programmingUser", Value: &spec.Bound{Ref: "programmingUser"}}, {Text: "nonAccessUser", Value: &spec.Bound{Ref: "nonAccessUser"}}, {Text: "forcedUser", Value: &spec.Bound{Ref: "forcedUser"}}, {Text: "disposableUser", Value: &spec.Bound{Ref: "disposableUser"}}, {Text: "expiringUser", Value: &spec.Bound{Ref: "expiringUser"}}, {Text: "remoteOnlyUser", Value: &spec.Bound{Ref: "remoteOnlyUser"}}}}},
+				{ID: 0, Name: "OperationType", Type: spec.Type{Name: "DataOperationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: DataOperationTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "add, modify", Parts: []spec.Constraint{{Text: "add", Value: &spec.Bound{Ref: "add"}}, {Text: "modify", Value: &spec.Bound{Ref: "modify"}}}}},
+				{ID: 1, Name: "Credential", Type: spec.Type{Name: "CredentialStruct", Kind: spec.KindStruct, Struct: CredentialStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "CredentialData", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Secret: true},
+				{ID: 3, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
+				{ID: 4, Name: "UserStatus", Type: spec.Type{Name: "UserStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: UserStatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "occupiedEnabled, occupiedDisabled", Parts: []spec.Constraint{{Text: "occupiedEnabled", Value: &spec.Bound{Ref: "occupiedEnabled"}}, {Text: "occupiedDisabled", Value: &spec.Bound{Ref: "occupiedDisabled"}}}}},
+				{ID: 5, Name: "UserType", Type: spec.Type{Name: "UserTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: UserTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "unrestrictedUser, programmingUser, nonAccessUser, forcedUser, disposableUser, expiringUser, remoteOnlyUser", Parts: []spec.Constraint{{Text: "unrestrictedUser", Value: &spec.Bound{Ref: "unrestrictedUser"}}, {Text: "programmingUser", Value: &spec.Bound{Ref: "programmingUser"}}, {Text: "nonAccessUser", Value: &spec.Bound{Ref: "nonAccessUser"}}, {Text: "forcedUser", Value: &spec.Bound{Ref: "forcedUser"}}, {Text: "disposableUser", Value: &spec.Bound{Ref: "disposableUser"}}, {Text: "expiringUser", Value: &spec.Bound{Ref: "expiringUser"}}, {Text: "remoteOnlyUser", Value: &spec.Bound{Ref: "remoteOnlyUser"}}}}},
 			},
 			Check:  spec.RequestCheck{Refusal: 0x85, Ref: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at effbe2151"},
 			Decode: decodeSetCredentialRequest,
 		},
 		{
 			ID: CmdSetCredentialResponse, Name: "SetCredentialResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
+			Conformance: schema.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
-				{ID: 2, Name: "NextCredentialIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
+				{ID: 2, Name: "NextCredentialIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeSetCredentialResponse,
 		},
 		{
 			ID: CmdGetCredentialStatus, Name: "GetCredentialStatus", Direction: spec.Request,
 			Response:    "GetCredentialStatusResponse",
-			Conformance: spec.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
+			Conformance: schema.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Credential", Type: spec.Type{Name: "CredentialStruct", Kind: spec.KindStruct, Struct: CredentialStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Credential", Type: spec.Type{Name: "CredentialStruct", Kind: spec.KindStruct, Struct: CredentialStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Check:  spec.RequestCheck{Refusal: 0x85, Ref: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at effbe2151"},
 			Decode: decodeGetCredentialStatusRequest,
 		},
 		{
 			ID: CmdGetCredentialStatusResponse, Name: "GetCredentialStatusResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
+			Conformance: schema.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CredentialExists", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
-				{ID: 2, Name: "CreatorFabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 3, Name: "LastModifiedFabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 4, Name: "NextCredentialIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 5, Name: "CredentialData", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "[ALIRO]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ALIRO"}}}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "CredentialExists", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
+				{ID: 2, Name: "CreatorFabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 3, Name: "LastModifiedFabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 4, Name: "NextCredentialIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 5, Name: "CredentialData", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "[ALIRO]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "ALIRO"}}}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeGetCredentialStatusResponse,
 		},
 		{
 			ID: CmdClearCredential, Name: "ClearCredential", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
+			Conformance: schema.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Credential", Type: spec.Type{Name: "CredentialStruct", Kind: spec.KindStruct, Struct: CredentialStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Credential", Type: spec.Type{Name: "CredentialStruct", Kind: spec.KindStruct, Struct: CredentialStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Check:  spec.RequestCheck{Refusal: 0x85, Ref: "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at effbe2151"},
 			Decode: decodeClearCredentialRequest,
@@ -2853,30 +2853,30 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdUnboltDoor, Name: "UnboltDoor", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "UBOLT", Op: schema.ConfName, Name: "UBOLT"},
+			Conformance: schema.Conformance{Text: "UBOLT", Op: schema.ConfName, Name: "UBOLT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PinCode", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "[COTA & PIN]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "COTA"}, {Op: schema.ConfName, Name: "PIN"}}}}}, Secret: true},
+				{ID: 0, Name: "PinCode", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "[COTA & PIN]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "COTA"}, {Op: schema.ConfName, Name: "PIN"}}}}}, Secret: true},
 			},
 			Decode: decodeUnboltDoorRequest,
 		},
 		{
 			ID: CmdSetAliroReaderConfig, Name: "SetAliroReaderConfig", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"},
+			Conformance: schema.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "SigningKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "32", Value: &spec.Bound{Int: 32}}, Secret: true},
-				{ID: 1, Name: "VerificationKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "65", Value: &spec.Bound{Int: 65}}},
-				{ID: 2, Name: "GroupIdentifier", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}},
-				{ID: 3, Name: "GroupResolvingKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "ALBU", Op: schema.ConfName, Name: "ALBU"}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
+				{ID: 0, Name: "SigningKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "32", Value: &spec.Bound{Int: 32}}, Secret: true},
+				{ID: 1, Name: "VerificationKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "65", Value: &spec.Bound{Int: 65}}},
+				{ID: 2, Name: "GroupIdentifier", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}},
+				{ID: 3, Name: "GroupResolvingKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "ALBU", Op: schema.ConfName, Name: "ALBU"}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
 			},
 			Decode: decodeSetAliroReaderConfigRequest,
 		},
 		{
 			ID: CmdClearAliroReaderConfig, Name: "ClearAliroReaderConfig", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"},
+			Conformance: schema.Conformance{Text: "ALIRO", Op: schema.ConfName, Name: "ALIRO"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Timed: true},
 			Decode:      decodeClearAliroReaderConfigRequest,
 		},
@@ -2884,63 +2884,63 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventDoorLockAlarm, Name: "DoorLockAlarm", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AlarmCode", Type: spec.Type{Name: "AlarmCodeEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmCodeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "AlarmCode", Type: spec.Type{Name: "AlarmCodeEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmCodeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeDoorLockAlarmEvent,
 		},
 		{
 			ID: EventDoorStateChange, Name: "DoorStateChange", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "DPS", Op: schema.ConfName, Name: "DPS"},
+			Conformance: schema.Conformance{Text: "DPS", Op: schema.ConfName, Name: "DPS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "DoorState", Type: spec.Type{Name: "DoorStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: DoorStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "DoorState", Type: spec.Type{Name: "DoorStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: DoorStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeDoorStateChangeEvent,
 		},
 		{
 			ID: EventLockOperation, Name: "LockOperation", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "LockOperationType", Type: spec.Type{Name: "LockOperationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: LockOperationTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "OperationSource", Type: spec.Type{Name: "OperationSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationSourceEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 3, Name: "FabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 4, Name: "SourceNode", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 5, Name: "Credentials", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CredentialStruct", Kind: spec.KindStruct, Struct: CredentialStructDef}}}, Conformance: spec.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "USR"}}}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to numberOfCredentialsSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfCredentialsSupportedPerUser"}}},
+				{ID: 0, Name: "LockOperationType", Type: spec.Type{Name: "LockOperationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: LockOperationTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "OperationSource", Type: spec.Type{Name: "OperationSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationSourceEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 3, Name: "FabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 4, Name: "SourceNode", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 5, Name: "Credentials", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CredentialStruct", Kind: spec.KindStruct, Struct: CredentialStructDef}}}, Conformance: schema.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "USR"}}}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to numberOfCredentialsSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfCredentialsSupportedPerUser"}}},
 			},
 			Decode: decodeLockOperationEvent,
 		},
 		{
 			ID: EventLockOperationError, Name: "LockOperationError", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "LockOperationType", Type: spec.Type{Name: "LockOperationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: LockOperationTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "OperationSource", Type: spec.Type{Name: "OperationSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationSourceEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "OperationError", Type: spec.Type{Name: "OperationErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationErrorEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 3, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 4, Name: "FabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 5, Name: "SourceNode", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 6, Name: "Credentials", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CredentialStruct", Kind: spec.KindStruct, Struct: CredentialStructDef}}}, Conformance: spec.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "USR"}}}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to numberOfCredentialsSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfCredentialsSupportedPerUser"}}},
+				{ID: 0, Name: "LockOperationType", Type: spec.Type{Name: "LockOperationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: LockOperationTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "OperationSource", Type: spec.Type{Name: "OperationSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationSourceEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "OperationError", Type: spec.Type{Name: "OperationErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationErrorEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 3, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 4, Name: "FabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 5, Name: "SourceNode", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 6, Name: "Credentials", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CredentialStruct", Kind: spec.KindStruct, Struct: CredentialStructDef}}}, Conformance: schema.Conformance{Text: "[USR]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "USR"}}}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to numberOfCredentialsSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfCredentialsSupportedPerUser"}}},
 			},
 			Decode: decodeLockOperationErrorEvent,
 		},
 		{
 			ID: EventLockUserChange, Name: "LockUserChange", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
+			Conformance: schema.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "LockDataType", Type: spec.Type{Name: "LockDataTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: LockDataTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "DataOperationType", Type: spec.Type{Name: "DataOperationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: DataOperationTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "OperationSource", Type: spec.Type{Name: "OperationSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationSourceEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "aliro, unspecified, keypad, remote", Parts: []spec.Constraint{{Text: "aliro", Value: &spec.Bound{Ref: "aliro"}}, {Text: "unspecified", Value: &spec.Bound{Ref: "unspecified"}}, {Text: "keypad", Value: &spec.Bound{Ref: "keypad"}}, {Text: "remote", Value: &spec.Bound{Ref: "remote"}}}}},
-				{ID: 3, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 4, Name: "FabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 5, Name: "SourceNode", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 6, Name: "DataIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 0, Name: "LockDataType", Type: spec.Type{Name: "LockDataTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: LockDataTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "DataOperationType", Type: spec.Type{Name: "DataOperationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: DataOperationTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "OperationSource", Type: spec.Type{Name: "OperationSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationSourceEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "aliro, unspecified, keypad, remote", Parts: []spec.Constraint{{Text: "aliro", Value: &spec.Bound{Ref: "aliro"}}, {Text: "unspecified", Value: &spec.Bound{Ref: "unspecified"}}, {Text: "keypad", Value: &spec.Bound{Ref: "keypad"}}, {Text: "remote", Value: &spec.Bound{Ref: "remote"}}}}},
+				{ID: 3, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 4, Name: "FabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 5, Name: "SourceNode", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 6, Name: "DataIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 			},
 			Decode: decodeLockUserChangeEvent,
 		},

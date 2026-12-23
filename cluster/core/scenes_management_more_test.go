@@ -355,9 +355,9 @@ func TestScenesRemoveAndCopy(t *testing.T) {
 	// The current scene loses its validity on a state-changing command,
 	// and a fabric's removal takes its scenes and info along.
 	call(0x05, scenesdef.RecallSceneRequest{GroupId: 0x0202, SceneId: 1})
-	info := func() []core.SceneInfoStruct {
+	info := func() []scenesdef.SceneInfoStruct {
 		v, _ := s.MatterRead(ctx, 0x0002)
-		return v.([]core.SceneInfoStruct)
+		return v.([]scenesdef.SceneInfoStruct)
 	}
 	if !info()[0].SceneValid {
 		t.Fatal("the recalled scene is not valid")
@@ -464,7 +464,7 @@ func TestScenesRecallGoesOnPastARefusedApply(t *testing.T) {
 		t.Fatalf("LevelControl applied %v, want the scene's level past the refused ColorControl", level.applied)
 	}
 	v, _ := s.MatterRead(ctx, 0x0002)
-	if info := v.([]core.SceneInfoStruct); len(info) != 1 || !info[0].SceneValid || info[0].CurrentScene != 1 {
+	if info := v.([]scenesdef.SceneInfoStruct); len(info) != 1 || !info[0].SceneValid || info[0].CurrentScene != 1 {
 		t.Fatalf("SceneInfo %+v, want scene 1 current and valid", info)
 	}
 	if !strings.Contains(logs.String(), "level=WARN") || !strings.Contains(logs.String(), "writer refused") {

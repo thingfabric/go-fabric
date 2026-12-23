@@ -309,7 +309,7 @@ func TestJSONRejects(t *testing.T) {
 		}
 	}
 	// A mandatory struct field: chip-tool's EnsureMemberExist message.
-	st := &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{{ID: 0, Name: "GroupKeySetID", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Op: schema.ConfMandatory}}}}}}
+	st := &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{{ID: 0, Name: "GroupKeySetID", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Op: schema.ConfMandatory}}}}}}
 	if _, err := spec.EncodeJSON(st, json.RawMessage(`{}`)); err == nil || !strings.Contains(err.Error(), `no GroupKeySetID; its key is "groupKeySetID"`) {
 		t.Errorf("missing member: %v", err)
 	}

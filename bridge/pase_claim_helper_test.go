@@ -8,3 +8,10 @@ package bridge
 func (b *Bridge) claimPaseInFlight(key HandshakeKey) bool {
 	return b.claimPase(key) != paseClaimBusy
 }
+
+// releasePaseInFlight frees the slot the handshake key holds; a claim of
+// another handshake stays.
+func (b *Bridge) releasePaseInFlight(key HandshakeKey) {
+	span, _ := b.sc.releasePase(key)
+	span.end(errPASEEnded)
+}

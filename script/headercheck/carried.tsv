@@ -7,8 +7,6 @@ bridge/reply.go	matter.js	packages/protocol/src/session/NodeSession.ts
 bridge/subscribe_wiring.go	matter.js	packages/node/src/behaviors/power-source/PowerSourceServer.ts
 bridge/subscription_reestablish.go	matter.js	packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts
 bridge/supersession.go	matter.js	packages/node/src/node/server/ServerSubscription.ts
-controller/client/client_structure_jobs_parity_matterjs_test.go	matter.js	packages/node/src/node/client/ClientStructure.ts
-controller/client/export_test.go	matter.js	packages/node/src/node/client/ClientStructure.ts
 node/client.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts
 node/ota_provider.go	matter.js	packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts
 node/reserve.go	matter.js	packages/node/src/storage/server/ServerEndpointStores.ts

@@ -33,7 +33,6 @@ import (
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
-	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/store"
@@ -433,7 +432,7 @@ func (c *caseIdentities) dropIfReplaced(ctx context.Context, gen uint64, rec sto
 	if err != nil || !bytes.Equal(cur.ResumptionID, rec.ResumptionID) {
 		return
 	}
-	if err := c.resumptions.RemoveResumption(ctx, rec.FabricIndex, rec.PeerNodeID); err != nil {
+	if _, err := c.resumptions.RemoveResumption(ctx, rec.FabricIndex, rec.PeerNodeID); err != nil {
 		c.logger.WarnContext(ctx, "case.resumption.remove_failed", slog.Int("fabric_index", int(rec.FabricIndex)), slog.Any("err", err))
 	}
 }
@@ -602,8 +601,6 @@ type security struct {
 	// lookup is the session lookup the bridge reads every session through.
 	lookup *bridge.OperationalSessionLookup
 	subs   *subscription.Manager
-	pase   *bridge.PerExchangePaseProvider
-	salts  *windowSalt
 	casep  *bridge.PerExchangeCaseProvider
 	// br is the node's bridge, whose CASE handshake lifetime sizes the CASE
 	// provider's reaper TTL at start ([caseAdapterTTL]).
@@ -651,18 +648,13 @@ func responderSessionParams(tcp bridge.TCPConfig, maxPathsPerInvoke uint16, inte
 
 // wireSecurity attaches everything between an inbound datagram and a served
 // Interaction Model request: session lookup, MRP acknowledgement,
-// subscriptions, PASE (commissioning) and CASE (post-commissioning).
-//
-// None of it is optional for a bridge meant to be commissioned and then
-// read. The bridge accepts a missing piece silently — a nil PASE handler
-// drops every PBKDFParamRequest at debug level and the commissioner just
-// times out.
+// subscriptions and CASE. PASE comes with the commissioning window
+// (window_acceptor.go). life is the node's lifetime.
 func wireSecurity(
+	life context.Context,
 	br *Bridge,
 	st StorePort,
-	root *RootClusters,
 	ids *caseIdentities,
-	pase paseParams,
 	responderParams *sessionparams.Parameters,
 	limits Limits,
 	logger *slog.Logger,
@@ -720,7 +712,7 @@ func wireSecurity(
 	// The attach installs the bridge's report sender: every report of
 	// the manager goes out through it (review II, R2-P6-api-0508).
 	subs := subscription.NewManager(limits.subscriptionConfig(br.Clock()), logger)
-	attachErrs = append(attachErrs, br.AttachSubscriptionManager(subs))
+	attachErrs = append(attachErrs, br.AttachSubscriptionManager(subs)) //nolint:contextcheck // a report runs under the subscription's own lifetime
 	// Three close observers, run in the order they are registered: the
 	// session's subscriptions fall with it; then the bridge forgets its
 	// route — closing a TCP connection whose last session it was — which
@@ -732,29 +724,10 @@ func wireSecurity(
 	attachErrs = append(attachErrs, br.AttachSessionRegistry(sessions))
 	sessions.OnSessionClose(events.closed)
 
-	// PASE, one adapter per exchange. The session id has to be allocated
-	// before the adapter is built: it rides out in PBKDFParamResponse and
-	// the commissioner echoes it on every later datagram, so a bridge that
-	// announces one id and registers the session under another drops
-	// everything the commissioner sends after Pake3.
-	//nolint:contextcheck // the factory signature is fixed by the provider; the adapters it builds carry no ctx of their own
-	paseProvider := bridge.NewPerExchangePaseProvider(func() *bridge.PaseAdapter {
-		adapter, err := buildPaseAdapter(sessions, root, pase, responderParams)
-		if err != nil {
-			logger.Warn("pase.build_failed", slog.Any("err", err))
-			return nil
-		}
-		return adapter
-	})
-	paseProvider.SetClock(br.Clock())
-	// Not attached here: it accepts PASE only while the node's own
-	// commissioning window is open (commissioning.go), as matter.js sets
-	// its PASE commissioner per window (DeviceCommissioner).
-
-	// CASE, likewise per exchange. A single responder lands in `Finished`
+	// CASE, one adapter per exchange, as PASE has (window_acceptor.go). A single responder lands in `Finished`
 	// after the first Sigma3 and rejects every later Sigma1.
 	caseProvider := bridge.NewPerExchangeCaseProvider(func() *bridge.CaseAdapter { //nolint:contextcheck // the adapter outlives this call; its callbacks run per handshake
-		adapter, err := buildCaseAdapter(pase.life, sessions, ids, responderParams, logger, events.opened)
+		adapter, err := buildCaseAdapter(life, sessions, ids, responderParams, logger, events.opened)
 		if err != nil {
 			logger.Warn("case.build_failed", slog.Any("err", err))
 			return nil
@@ -782,7 +755,7 @@ func wireSecurity(
 	if err := errors.Join(attachErrs...); err != nil {
 		return nil, fmt.Errorf("node: security ports: %w", err)
 	}
-	return &security{sessions: sessions, lookup: lookup, subs: subs, pase: paseProvider, salts: pase.salts, casep: caseProvider, br: br, responderParams: responderParams}, nil
+	return &security{sessions: sessions, lookup: lookup, subs: subs, casep: caseProvider, br: br, responderParams: responderParams}, nil
 }
 
 // start runs the subscription engine and the session and CASE reapers
@@ -843,13 +816,7 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 			logger.WarnContext(ctx, "case.resumption.lookup_failed", slog.String("role", "initiator"), slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", rerr))
 		}
 		if rerr == nil {
-			resumption = &sigma.ResumptionRecord{
-				SharedSecret: rec.SharedSecret,
-				ResumptionID: rec.ResumptionID,
-				FabricIndex:  fabricIndex,
-				PeerNodeID:   peerNodeID,
-				PeerCATs:     rec.CASEAuthTags,
-			}
+			resumption = sigmaResumption(rec)
 			recordParams = &rec.SessionParameters
 		}
 		initiator, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
@@ -899,11 +866,10 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 				// would move it under the client's cap of 1024, which any
 				// subscriber could then fill (review II, Fable read of
 				// R2-P7-sec-01; BD-Matter-ResumptionRecordsPerFabric).
-				rec := store.ResumptionRecord{
+				rec := storedResumption(sigma.ResumptionRecord{
 					FabricIndex: fabricIndex, PeerNodeID: res.PeerNodeID, ResumptionID: res.ResumptionID,
-					SharedSecret: res.SharedSecret, CASEAuthTags: res.PeerCATs,
-				}
-				rec.SessionParameters = initiatorRecordParameters(res, recordParams, known)
+					SharedSecret: res.SharedSecret, PeerCATs: res.PeerCATs,
+				}, initiatorRecordParameters(res, recordParams, known))
 				if err := ids.persistAdmitted(ctx, sessions, gen, rec); err != nil {
 					logger.DebugContext(ctx, "case.initiator.resumption_persist", slog.Any("err", err))
 				}
@@ -1011,118 +977,14 @@ func peerScheduleOf(sessions *operational.Manager) func(datatype.SessionID) (tim
 	}
 }
 
-// paseParams is the commissioning secret in the shape the SPAKE2+ verifier
-// needs it.
-type paseParams struct {
-	passcode   uint32
-	iterations int
-	// salts is the salt of the basic window open now ([windowSalt]).
-	salts *windowSalt
-	// life is the node's lifetime: the fail-safe a PASE session arms
-	// lives under it, so Stop ends its watcher.
-	life context.Context
-}
-
-// buildPaseAdapter wires one PASE exchange end to end: PBKDF parameters out,
-// SPAKE2+ verifier in, and on success an operational session registered under
-// the pre-allocated id with the attestation challenge handed to
-// OperationalCredentials.
-func buildPaseAdapter(sessions *operational.Manager, root *RootClusters, p paseParams, responderParams *sessionparams.Parameters) (*bridge.PaseAdapter, error) {
-	if !setup.IsValidSetupPIN(p.passcode) {
-		return nil, errSetupPIN
-	}
-	salt, vc, err := p.salts.current()
-	if err != nil {
-		return nil, err
-	}
-	return buildPaseAdapterFromContext(p.life, sessions, root, vc, salt, p.iterations, responderParams)
-}
-
-// windowSalt is the PBKDF salt of the node's basic commissioning window
-// — its own window and an administrator's basic window, both answered
-// with the configured passcode — with the verifier context built from it.
-// A fresh 32-byte salt is drawn per window open, as matter.js draws one
-// for the PASE server of every window it opens
-// (packages/protocol/src/protocol/DeviceCommissioner.ts:128-135, :246 at
-// effbe2151); nothing stores it, a commissioner learns it from the
-// PBKDFParamResponse of the window it uses (review II, decision 251).
-// connectedhomeip answers every basic window with the provisioned salt
-// (src/app/server/CommissioningWindowManager.cpp:343-346 at 043d5633);
-// the node follows matter.js.
-type windowSalt struct {
-	passcode   uint32
-	iterations int
-
-	mu       sync.Mutex
-	openedAt time.Time
-	salt     []byte
-	vc       *spake2.VerifierContext
-	// ended: the window the salt was drawn for is no longer open.
-	ended bool
-}
-
-// renew draws the salt of the window opened at openedAt, unless it was
-// drawn for that open already: the same open instant and no close since.
-func (w *windowSalt) renew(openedAt time.Time) error {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.salt != nil && !w.ended && w.openedAt.Equal(openedAt) {
-		return nil
-	}
-	return w.drawLocked(openedAt)
-}
-
-// end marks the window the salt was drawn for as no longer open, so the
-// next open draws a fresh one even at the same instant.
-func (w *windowSalt) end() {
-	if w == nil {
-		return
-	}
-	w.mu.Lock()
-	w.ended = true
-	w.mu.Unlock()
-}
-
-// current is the salt of the window open now and its verifier context;
-// the first call before any window drew one draws it.
-func (w *windowSalt) current() ([]byte, *spake2.VerifierContext, error) {
-	if w == nil {
-		return nil, nil, errors.New("node: no PBKDF salt source")
-	}
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.salt == nil {
-		if err := w.drawLocked(time.Time{}); err != nil {
-			return nil, nil, err
-		}
-	}
-	if w.vc == nil {
-		// Derived on the first exchange of the window, not in the window's
-		// transition, which keeps the transition hook short: one
-		// PBKDFParamRequest that arrives before the hook attached the
-		// acceptor waits for it (Bridge.awaitPaseAcceptorOfOpening), at
-		// most paseWindowSettleBound.
-		vc, err := spake2.NewVerifierContext(w.passcode, w.salt, w.iterations)
-		if err != nil {
-			return nil, nil, fmt.Errorf("spake2 verifier context: %w", err)
-		}
-		w.vc = vc
-	}
-	return w.salt, w.vc, nil
-}
-
-func (w *windowSalt) drawLocked(openedAt time.Time) error {
-	salt, err := bridge.RandomSalt()
-	if err != nil {
-		return err
-	}
-	w.openedAt, w.salt, w.vc, w.ended = openedAt, salt, nil, false
-	return nil
-}
-
-// buildPaseAdapterFromContext is the passcode-independent half of
-// buildPaseAdapter, shared with the enhanced commissioning window, whose
-// verifier arrives precomputed from the commissioner (commissioning.go).
+// buildPaseAdapterFromContext wires one PASE exchange end to end: PBKDF
+// parameters out, SPAKE2+ verifier in, and on success an operational session
+// registered under the pre-allocated id with the attestation challenge handed
+// to OperationalCredentials. The session id has to be allocated before the
+// adapter is built: it rides out in PBKDFParamResponse and the commissioner
+// echoes it on every later datagram, so a bridge that announces one id and
+// registers the session under another drops everything the commissioner sends
+// after Pake3.
 //
 // life is the node's lifetime, under which the PASE auto-armed fail-safe's
 // expiry watcher runs (cluster/core GeneralCommissioning
@@ -1427,10 +1289,10 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 					params = prev.SessionParameters
 				}
 			}
-			pending.rec = store.ResumptionRecord{
-				FabricIndex: fabricIndex, PeerNodeID: peerNodeID, ResumptionID: id, SharedSecret: secret,
-				CASEAuthTags: peerCATs, SessionParameters: params,
-			}
+			pending.rec = storedResumption(sigma.ResumptionRecord{
+				FabricIndex: fabricIndex, PeerNodeID: peerNodeID, ResumptionID: id,
+				SharedSecret: secret, PeerCATs: peerCATs,
+			}, params)
 			pending.hasRec = true
 		}
 		establishing.put(pending)
@@ -1711,13 +1573,29 @@ func (l resumptionLookup) GetByID(resumptionID []byte) (*sigma.ResumptionRecord,
 		}
 		return nil, err
 	}
+	return sigmaResumption(rec), nil
+}
+
+// sigmaResumption is what a handshake resumes from of a stored record;
+// [storedResumption] is the way back.
+func sigmaResumption(rec store.ResumptionRecord) *sigma.ResumptionRecord {
 	return &sigma.ResumptionRecord{
 		SharedSecret: rec.SharedSecret,
 		ResumptionID: rec.ResumptionID,
 		FabricIndex:  rec.FabricIndex,
 		PeerNodeID:   rec.PeerNodeID,
 		PeerCATs:     rec.CASEAuthTags,
-	}, nil
+	}
+}
+
+// storedResumption is the record the node keeps of a session, with what it
+// knows of the peer's parameters. Its role is the responder's.
+func storedResumption(rec sigma.ResumptionRecord, params sessionparams.Parameters) store.ResumptionRecord {
+	return store.ResumptionRecord{
+		FabricIndex: rec.FabricIndex, PeerNodeID: rec.PeerNodeID,
+		ResumptionID: rec.ResumptionID, SharedSecret: rec.SharedSecret,
+		CASEAuthTags: rec.PeerCATs, SessionParameters: params,
+	}
 }
 
 // rejectingVerifier stands in before the first fabric exists. It fails every

@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/wire"
+
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	"thingfabric.dev/go-fabric/contract"
 
@@ -66,7 +68,7 @@ func moreChunked(t *testing.T, body []byte) bool {
 	if _, err := dec.Next(); err != nil {
 		t.Fatal(err)
 	}
-	m, err := decodeGenericTagMap(dec)
+	m, err := wire.DecodeGenericTagMap(dec)
 	if err != nil {
 		t.Fatal(err)
 	}

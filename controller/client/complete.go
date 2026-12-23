@@ -132,14 +132,7 @@ func (r *Registry) complete(ctx context.Context, h *held, addr PeerAddress, o Co
 		pd := p.Descriptor()
 		perr = n.updateRecord(ctx, func(rec *Record) { rec.applyPeer(pd) })
 	}
-	n.mu.Lock()
-	n.settings.defaultSubscription = o.DefaultSubscription.clone()
-	n.settings.autoSubscribe = o.AutoSubscribe.on()
-	n.cfg.NoInitialRead = o.NoInitialRead
-	n.newlyCommissioned = true
-	w := n.saveSettingsLocked()
-	n.mu.Unlock()
-	perr = errors.Join(perr, n.settingsSaved(ctx, w))
+	perr = errors.Join(perr, n.newlyCommission(ctx, o.AutoSubscribe, o.DefaultSubscription, o.NoInitialRead))
 	if err := n.Start(ctx); err != nil {
 		return nil, err
 	}

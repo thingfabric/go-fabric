@@ -363,7 +363,7 @@ func main() {
 	// -root runs the generator over another tree holding parity/schema.json
 	// and schema/ (schema/generator_test.go: a synthetic snapshot); the
 	// default is this module. The schema constants the snapshot values are
-	// stated as (schema/devicetype_requirements.go) and the identifiers a
+	// stated as (schema/devicetype_requirements.go, conformance.go) and the identifiers a
 	// condition constant must not take are always read from this module,
 	// never from -root: they are the generator's vocabulary, not the
 	// tree's input.
@@ -1573,17 +1573,20 @@ var locationConst = map[string]string{"Root": "LocationRoot", "Self": "LocationS
 // deviceClassConst, clusterClassConst and conformanceOpConst name the
 // schema constant of every value the snapshot may carry, read from the
 // constants themselves in this module's schema/devicetype_requirements.go
-// ([loadSchemaConsts]): a value missing there fails the generation (#125),
+// and schema/conformance.go ([loadSchemaConsts]): a value missing there fails the generation (#125),
 // so a new value of the snapshot is a decision, not a string that slips
 // through, and no second table restates the constants (wave C, N1/N2).
 var deviceClassConst, clusterClassConst, conformanceOpConst map[string]string
 
-// schemaConstsFile is the hand-written schema file that declares them.
-const schemaConstsFile = "schema/devicetype_requirements.go"
+// The hand-written schema files that declare them.
+const (
+	classConstsFile       = "schema/devicetype_requirements.go"
+	conformanceConstsFile = "schema/conformance.go"
+)
 
 // loadSchemaConsts reads the three tables from the module at modRoot.
 func loadSchemaConsts(modRoot string) error {
-	path := filepath.Join(modRoot, schemaConstsFile)
+	path := filepath.Join(modRoot, classConstsFile)
 	var err error
 	if deviceClassConst, err = schemaconst.Of(path, "DeviceClass"); err != nil {
 		return err
@@ -1591,7 +1594,7 @@ func loadSchemaConsts(modRoot string) error {
 	if clusterClassConst, err = schemaconst.Of(path, "ClusterClass"); err != nil {
 		return err
 	}
-	if conformanceOpConst, err = schemaconst.Of(path, "ConformanceOp"); err != nil {
+	if conformanceOpConst, err = schemaconst.Of(filepath.Join(modRoot, conformanceConstsFile), "ConformanceOp"); err != nil {
 		return err
 	}
 	schemaDeclared, err = schemaconst.Declared(filepath.Join(modRoot, schemaDir), func(file string) bool {

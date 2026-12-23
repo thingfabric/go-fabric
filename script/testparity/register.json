@@ -1785,42 +1785,42 @@
         {
           "it": "computes an expression of numbers",
           "class": "js-runtime-only",
-          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/spec evaluates a bound at run time (evalBound, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
+          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/specserver computes a bound at run time (bound_expr.go, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
         },
         {
           "it": "computes nothing from a name",
           "class": "js-runtime-only",
-          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/spec evaluates a bound at run time (evalBound, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
+          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/specserver computes a bound at run time (bound_expr.go, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
         },
         {
           "it": "computes nothing from a unit",
           "class": "js-runtime-only",
-          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/spec evaluates a bound at run time (evalBound, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
+          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/specserver computes a bound at run time (bound_expr.go, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
         },
         {
           "it": "computes nothing that is no number",
           "class": "js-runtime-only",
-          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/spec evaluates a bound at run time (evalBound, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
+          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/specserver computes a bound at run time (bound_expr.go, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
         },
         {
           "it": "compares a bigint with a number in a function",
           "class": "js-runtime-only",
-          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/spec evaluates a bound at run time (evalBound, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
+          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/specserver computes a bound at run time (bound_expr.go, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
         },
         {
           "it": "multiplies a bigint",
           "class": "js-runtime-only",
-          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/spec evaluates a bound at run time (evalBound, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
+          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/specserver computes a bound at run time (bound_expr.go, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
         },
         {
           "it": "computes a fractional power beyond the safe integers as a number",
           "class": "js-runtime-only",
-          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/spec evaluates a bound at run time (evalBound, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
+          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/specserver computes a bound at run time (bound_expr.go, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
         },
         {
           "it": "leaves a number as stated",
           "class": "js-runtime-only",
-          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/spec evaluates a bound at run time (evalBound, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
+          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/specserver computes a bound at run time (bound_expr.go, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
         },
         {
           "it": "states a code point maximum as a number",
@@ -1903,7 +1903,7 @@
           "reason": "introspection of a parsed Constraint's names for matter.js's model validator; cluster/spec resolves a bound's names at run time (resolveName)"
         }
       ],
-      "reason": "The value tests of the plain constraints (a value, min, max, a range) on cluster/spec CheckValue and the computed bounds on evalBound. Missing: bounds and values beyond 2^53 (findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact).",
+      "reason": "The value tests of the plain constraints (a value, min, max, a range) on cluster/spec CheckValue and the computed bounds on specserver.Elements (bound_expr.go). Missing: bounds and values beyond 2^53 (findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact).",
       "snapshotSha": "fe22e5457953cb80626eb01a4fcd359662f47b3e"
     },
     {
@@ -4335,7 +4335,7 @@
     },
     {
       "path": "packages/node/test/behaviors/level-control/LevelControlServerTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "cluster/transition:TestStepCadenceRoundingAndFinish",
         "cluster/transition:TestRemainingTimeReportsOnCommandChanges",
@@ -4354,10 +4354,6 @@
         "cluster/levelcontrol:TestParityMatterJS_LevelControlStartUpCurrentLevel",
         "cluster/levelcontrol:TestParityMatterJS_LevelControlAsynchronousApply",
         "cluster/levelcontrol:TestParityMatterJS_LevelControlOffOnce"
-      ],
-      "missing": [
-        "takes the OnOffTransitionTime where the command gives no transition time",
-        "sets the level at once on MoveToLevel with OnOffTransitionTime while CurrentLevel is null"
       ],
       "left": [
         {
@@ -4396,7 +4392,7 @@
           "reason": "by_design BD-Matter-Transitions-NoFeedbackWait: the engine ends a transition that reached its target after the step's Apply, without waiting for the device's feedback (cluster/transition/transition.go:53-59); the HardwareTransitions fixture's waiting state has no Go form."
         }
       ],
-      "reason": "The six it cases are ported: the transition to off, RemainingTime on command changes and the two stop cases locally, the timer teardown on a fabrictest node's Stop (the server's own fake clock counts the transition and deferred-report timers) and the anonymous-class server on a fabrictest DimmableLight. Not counted (no `it` at the pin): the case matter.js keeps commented out as non-deterministic (:24-53); its vector reports the first CurrentLevel 300 ms after RemainingTime, the Go server at the first step (100 ms), so every later level is sampled at another phase of the quiet interval. Pin lift effbe2151: 53 case(s) added; the StepSize 0, null CurrentLevel (FAILURE even when the options check would skip it), start-up range and OnOff dependency cases are ported (cluster/levelcontrol:TestStepMoveAndStartup, TestOnOffCouplingOfTheLevel, TestOnOffWithoutTheOOFeature, TestNewServerCouplesToOnOffWithoutTheFeature); the null-level cases that name the error or take a null rate stay missing, as do the timing cases (TestStepCadenceRoundingAndFinish covers \"transitions to off with correct events\" only). Certification wave U5: 28 cases ported (cluster/levelcontrol/levelcontrol_u5_parity_matterjs_test.go: the transition times, the stop while off, the On/Off coupling edges, GlobalSceneControl and OnTime on the device kit's dimmable light, the speaker without OO, the null CurrentLevel cases, the asynchronous host write as the Go form of applyUpdates, StartUpCurrentLevel), two left as js-runtime-only; Certification wave U4 (U5 findings): the off() called once (cluster/levelcontrol:TestParityMatterJS_LevelControlOffOnce; commit consumes the coupling's turnsOff at the minimum, LevelControlServer.ts:744-757) and the two speaker cases with an ExecuteIfOff override (TestParityMatterJS_LevelControlWithoutTheOnOffFeature; ExecuteIfOff honoured without features, :846-863) are ported; the five hardware-feedback cases are left by-design (BD-Matter-Transitions-NoFeedbackWait); two stay missing: the OnOffTransitionTime cases, findings F-effbe2151-1 (the optional OnOffTransitionTime and DefaultMoveRate are not offered, cluster/levelcontrol/levelcontrol_server.go:47-51).",
+      "reason": "The six it cases are ported: the transition to off, RemainingTime on command changes and the two stop cases locally, the timer teardown on a fabrictest node's Stop (the server's own fake clock counts the transition and deferred-report timers) and the anonymous-class server on a fabrictest DimmableLight. Not counted (no `it` at the pin): the case matter.js keeps commented out as non-deterministic (:24-53); its vector reports the first CurrentLevel 300 ms after RemainingTime, the Go server at the first step (100 ms), so every later level is sampled at another phase of the quiet interval. Pin lift effbe2151: 53 case(s) added; the StepSize 0, null CurrentLevel (FAILURE even when the options check would skip it), start-up range and OnOff dependency cases are ported (cluster/levelcontrol:TestStepMoveAndStartup, TestOnOffCouplingOfTheLevel, TestOnOffWithoutTheOOFeature, TestNewServerCouplesToOnOffWithoutTheFeature); the null-level cases that name the error or take a null rate stay missing, as do the timing cases (TestStepCadenceRoundingAndFinish covers \"transitions to off with correct events\" only). Certification wave U5: 28 cases ported (cluster/levelcontrol/levelcontrol_u5_parity_matterjs_test.go: the transition times, the stop while off, the On/Off coupling edges, GlobalSceneControl and OnTime on the device kit's dimmable light, the speaker without OO, the null CurrentLevel cases, the asynchronous host write as the Go form of applyUpdates, StartUpCurrentLevel), two left as js-runtime-only; Certification wave U4 (U5 findings): the off() called once (cluster/levelcontrol:TestParityMatterJS_LevelControlOffOnce; commit consumes the coupling's turnsOff at the minimum, LevelControlServer.ts:744-757) and the two speaker cases with an ExecuteIfOff override (TestParityMatterJS_LevelControlWithoutTheOnOffFeature; ExecuteIfOff honoured without features, :846-863) are ported; the five hardware-feedback cases are left by-design (BD-Matter-Transitions-NoFeedbackWait); the two OnOffTransitionTime cases are ported with the attribute (TestParityMatterJS_LevelControlTransitionTimes, TestParityMatterJS_LevelControlNullCurrentLevel).",
       "snapshotSha": "35f1ce84d4fbc17700ec9dfbf97224daa5779b2a"
     },
     {
@@ -5125,7 +5121,7 @@
       "go": [
         "device:TestParityMatterJS_ThreadNetworkDiagnosticsProvisional"
       ],
-      "reason": "Both cases run on a ThreadBorderRouter built by the device kit: ExtAddress and Rloc16 (\"P, M\") are optional to spec.Conformance, absent from the AttributeList of the generated server by default and listed once the declaration's Initial supplies them, null as in the matter.js case (device/threaddiag_parity_matterjs_test.go).",
+      "reason": "Both cases run on a ThreadBorderRouter built by the device kit: ExtAddress and Rloc16 (\"P, M\") are optional to schema.Conformance, absent from the AttributeList of the generated server by default and listed once the declaration's Initial supplies them, null as in the matter.js case (device/threaddiag_parity_matterjs_test.go).",
       "snapshotSha": "b7c1de35767659dbb9969e8df122c54dc799b4f3"
     },
     {

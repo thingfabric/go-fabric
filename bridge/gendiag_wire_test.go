@@ -6,6 +6,8 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/wire"
+
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -44,7 +46,7 @@ func TestGeneralDiagnosticsResponsesCrossTheWire(t *testing.T) {
 	}
 	for _, tc := range cases {
 		ent := im.InvokeResponseEntry{Path: im.ConcreteCommandPath{Cluster: 0x0033, Command: 0x01}, Response: tc.resp, HasResponse: true}
-		rewriteInvokeResponseCommand(&ent)
+		wire.ResponseCommandOf(&ent)
 		if ent.Path.Command != datatype.CommandID(tc.wantCmd) {
 			t.Errorf("%T: response command 0x%02X, want 0x%02X", tc.resp, ent.Path.Command, tc.wantCmd)
 		}
@@ -58,7 +60,7 @@ func TestGeneralDiagnosticsResponsesCrossTheWire(t *testing.T) {
 		if _, err := dec.Next(); err != nil {
 			t.Fatal(err)
 		}
-		m, err := decodeGenericTagMap(dec)
+		m, err := wire.DecodeGenericTagMap(dec)
 		if err != nil {
 			t.Fatal(err)
 		}

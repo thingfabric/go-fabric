@@ -457,8 +457,7 @@ func (w bindingWriter) apply(before, list []bindingdef.TargetStruct) ([]bindingd
 // decode is a written value as the server's entries, each of the writer's
 // fabric, checked against the definition.
 func (w bindingWriter) decode(value any) ([]bindingdef.TargetStruct, error) {
-	// The generated decoder hands the list as spec.List (decodeAttrBinding);
-	// the bridge's write path delivers it that way.
+	// The generated decoder hands the list as spec.List (decodeAttrBinding).
 	if l, ok := value.(spec.List[bindingdef.TargetStruct]); ok {
 		value = []bindingdef.TargetStruct(l)
 	}

@@ -338,7 +338,7 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 			first := f.p.mgr.AttemptFor(context.Background(), otaTestPeer, *r.UpdateToken)
 			if tc.attemptEnded {
 				mgr.mu.Lock()
-				mgr.set.End(first)
+				mgr.set.EndAttempt(first)
 				mgr.mu.Unlock()
 			}
 			second := f.query(t, datatype.SessionID(tc.querySession), bdxQuery())

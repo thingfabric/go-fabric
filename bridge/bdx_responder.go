@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"context"
+	"iter"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -14,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 
 	"thingfabric.dev/go-fabric/bdx"
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -31,13 +31,16 @@ type BDXResponder interface {
 	HandleExchange(ctx context.Context, peer bdx.Peer, first bdx.Message, ex bdx.Exchange)
 }
 
-// bdxRouting is the attached responder and the exchanges peers opened on
-// it, keyed by session and exchange id.
+// bdxRouting is the attached responder and the exchanges of the secure sessions
+// that are not the receive path's own: the ones a peer opened for BDX, which the
+// responder answers, and the ones this node opened.
 type bdxRouting struct {
 	// mu guards responder and active.
 	mu        sync.RWMutex
 	responder BDXResponder
-	exchanges sync.Map // secureExchangeKey → *initiatedSecureExchange (responder role)
+	// exchanges holds every one under its session, exchange id and role: a
+	// peer and this node may use the same id.
+	exchanges table[mrp.ExchangeKey, *initiatedSecureExchange]
 	// active counts the responder goroutines running an exchange; idle,
 	// on mu, signals it reached zero, which Stop waits for
 	// (waitBDXResponders).
@@ -46,6 +49,17 @@ type bdxRouting struct {
 	// activity numbers the messages of every secure exchange in the order
 	// they pass ([initiatedSecureExchange.touch]).
 	activity atomic.Uint64
+}
+
+// onSession yields the exchanges of sessionID.
+func (r *bdxRouting) onSession(sessionID datatype.SessionID) iter.Seq[*initiatedSecureExchange] {
+	return func(yield func(*initiatedSecureExchange) bool) {
+		for key, ex := range r.exchanges.All() {
+			if key.SessionID == sessionID && !yield(ex) {
+				return
+			}
+		}
+	}
 }
 
 // maxExchangesPerSession bounds the open exchanges of one secure session
@@ -59,8 +73,8 @@ const maxExchangesPerSession = 30
 
 // boundSessionExchanges ends the least recently active exchanges of
 // sessionID, never keep — the one just opened — while the session holds
-// more than [maxExchangesPerSession] open exchanges in the two tables
-// (peer-opened BDX exchanges and the ones this node opened). An ended
+// more than [maxExchangesPerSession] open exchanges, the ones the peer opened
+// for BDX and the ones this node opened. An ended
 // exchange's Receive and Send return [ErrExchangeClosed].
 func (b *Bridge) boundSessionExchanges(sessionID datatype.SessionID, keep *initiatedSecureExchange) {
 	for {
@@ -68,20 +82,15 @@ func (b *Bridge) boundSessionExchanges(sessionID datatype.SessionID, keep *initi
 			open   int
 			oldest *initiatedSecureExchange
 		)
-		visit := func(k, v any) bool {
-			key, ok := k.(secureExchangeKey)
-			ex, isEx := v.(*initiatedSecureExchange)
-			if !ok || !isEx || key.sessionID != sessionID || ex.ended() {
-				return true
+		for ex := range b.bdx.onSession(sessionID) {
+			if ex.ended() {
+				continue
 			}
 			open++
 			if ex != keep && (oldest == nil || ex.lastActive.Load() < oldest.lastActive.Load()) {
 				oldest = ex
 			}
-			return true
 		}
-		b.bdx.exchanges.Range(visit)
-		b.resumption.initiated.Range(visit)
 		if open <= maxExchangesPerSession || oldest == nil {
 			return
 		}
@@ -94,23 +103,12 @@ func (b *Bridge) boundSessionExchanges(sessionID datatype.SessionID, keep *initi
 	}
 }
 
-// endSessionExchanges ends every exchange of the secure session sessionID
-// in the two tables, the session having closed: a pending Receive and every
+// endSessionExchanges ends every exchange of the secure session sessionID, the
+// session having closed: a pending Receive and every
 // later Send return [ErrExchangeClosed], and a later session given the same
 // id finds none of them (review II, R2-P6-sec-0302).
 func (b *Bridge) endSessionExchanges(sessionID datatype.SessionID) {
-	var gone []*initiatedSecureExchange
-	visit := func(k, v any) bool {
-		if key, ok := k.(secureExchangeKey); ok && key.sessionID == sessionID {
-			if ex, ok := v.(*initiatedSecureExchange); ok {
-				gone = append(gone, ex)
-			}
-		}
-		return true
-	}
-	b.bdx.exchanges.Range(visit)
-	b.resumption.initiated.Range(visit)
-	for _, ex := range gone {
+	for ex := range b.bdx.onSession(sessionID) {
 		ex.fail(errExchangeSessionGone)
 	}
 }
@@ -121,10 +119,8 @@ func (b *Bridge) endSessionExchanges(sessionID datatype.SessionID) {
 // timeout, as one this node opened does ([Bridge.handleInitiatedPeerLoss]);
 // review II, R2-P6-bound-0307.
 func (b *Bridge) failRespondedExchange(sessionID datatype.SessionID, exchangeID datatype.ExchangeID) {
-	if raw, ok := b.bdx.exchanges.Load(secureExchangeKey{sessionID: sessionID, exchangeID: exchangeID}); ok {
-		if ex, ok := raw.(*initiatedSecureExchange); ok {
-			ex.fail(mrp.ErrMaxRetransmissionsReached)
-		}
+	if ex, ok := b.bdx.exchanges.Load(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID}); ok {
+		ex.fail(mrp.ErrMaxRetransmissionsReached)
 	}
 }
 
@@ -206,24 +202,21 @@ func (b *Bridge) deliverRespondedBDX(ctx context.Context, hdr *message.Header, p
 	if isStandaloneAck(proto) {
 		return false
 	}
-	key := secureExchangeKey{sessionID: hdr.SessionID, exchangeID: proto.ExchangeID}
+	key := mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: proto.ExchangeID}
 	msg := bdx.Message{ProtocolID: proto.ProtocolID, Opcode: proto.Opcode, Payload: append([]byte(nil), payload...)}
 	sess, live := b.sessionNow(hdr.SessionID)
-	if raw, ok := b.bdx.exchanges.Load(key); ok {
-		// An exchange of a session that closed, whose id names another
-		// session now, ends here; the message is that session's
-		// (R2-P6-sec-0302).
-		if ex, ok := raw.(*initiatedSecureExchange); ok && ex.boundTo(sess, live) {
-			k := ex.turn.deliver()
-			switch {
-			case ex.enqueue(msg):
-				ex.turn.await(k, ex.done)
-			case !ex.ended():
-				b.logger.DebugContext(ctx, "matter.exchange.bdx.overflow",
-					slog.Int("session_id", int(hdr.SessionID)), slog.Int("exchange_id", int(proto.ExchangeID)))
-			}
-			return true
+	// An exchange of a session that closed, whose id names another session now,
+	// is not this message's; the message is that session's (R2-P6-sec-0302).
+	if ex, ok := b.bdx.exchanges.Load(key); ok && ex.boundTo(sess, live) {
+		turn := make(chan struct{})
+		switch {
+		case ex.enqueue(msg, turn):
+			ex.awaitTurn(turn)
+		case !ex.ended():
+			b.logger.DebugContext(ctx, "matter.exchange.bdx.overflow",
+				slog.Int("session_id", int(hdr.SessionID)), slog.Int("exchange_id", int(proto.ExchangeID)))
 		}
+		return true
 	}
 	if proto.ProtocolID != bdx.ProtocolID || (proto.HasVendorID && proto.VendorID != 0) {
 		return false
@@ -242,8 +235,10 @@ func (b *Bridge) deliverRespondedBDX(ctx context.Context, hdr *message.Header, p
 	}
 	ex := &initiatedSecureExchange{
 		b: b, sessionID: hdr.SessionID, addr: b.currentPeerAddr(hdr.SessionID, nil), exchangeID: proto.ExchangeID, session: sess,
-		createdAt: b.clk().Now(), responder: true, turn: newResponderTurn(b.clk()), in: make(chan bdx.Message, 16), done: make(chan struct{}),
+		createdAt: b.clk().Now(), responder: true, in: make(chan receivedMessage, 16), done: make(chan struct{}),
 	}
+	turn := make(chan struct{})
+	ex.begins(turn) // the *Init, which the responder gets with the exchange
 	ex.protocol.Store(uint32(bdx.ProtocolID) + 1)
 	ex.touch()
 	if _, loaded := b.bdx.exchanges.LoadOrStore(key, ex); loaded {
@@ -256,98 +251,52 @@ func (b *Bridge) deliverRespondedBDX(ctx context.Context, hdr *message.Header, p
 		defer func() { _ = ex.Close() }()
 		responder.HandleExchange(ctx, peer, msg, ex)
 	})
-	// The *Init is message 0: the responder has answered it once it waits
-	// for the next.
-	ex.turn.await(0, ex.done)
+	ex.awaitTurn(turn)
 	return true
 }
 
 // responderTurnBound is the longest a session's next message waits for the
-// BDX responder to finish with the previous one ([responderTurn]).
+// BDX responder to finish with the previous one ([initiatedSecureExchange.awaitTurn]).
 const responderTurnBound = 2 * time.Second
 
-// responderTurn keeps a session's messages in order across the responder's
-// goroutine. matter.js handles a BDX message on its event loop: the flow
-// resumes on it and runs to its next await before the session's next
-// message is looked at (ExchangeManager #receiveMessage, the flow's
-// `await this.messenger.read…`). So an OTA requestor's BlockAckEof
-// completes the transfer — WaitForApply — before its ApplyUpdateRequest,
-// sent right after on the same session, is handled
+// receivedMessage is a message on its way to an exchange's Receive. turn, on an
+// exchange the peer opened, is closed once the reader is through with it.
+type receivedMessage struct {
+	bdx.Message
+	turn chan struct{}
+}
+
+// awaitTurn waits until the responder is through with the message turn is of, the
+// exchange ended, or [responderTurnBound] passed.
+//
+// It keeps a session's messages in order across the responder's goroutine:
+// matter.js handles a BDX message on its event loop, where the flow runs to its
+// next await before the session's next message is looked at. So an OTA requestor's
+// BlockAckEof completes the transfer — WaitForApply — before its
+// ApplyUpdateRequest, sent right after on the same session, is handled
 // (OtaSoftwareUpdateProviderServer.ts:286, :423-430, and :338-347, at
-// effbe2151). Here the responder runs on a goroutine of its own; the dispatch
-// of a message to it waits, bounded, until the responder has taken it and is
-// waiting for the next one or has finished. The session order (transport/udp
+// effbe2151). The session order (transport/udp
 // ServeOrdered, message.SessionOrderKey) and the flow's finish at the
 // BlockAckEof's arrival (bdx.ReceiveNotifier) now carry that guarantee for
 // BDX; the turn remains for the order of the responder's own replies.
-type responderTurn struct {
-	// mu guards changed, delivered, idleAt and taken.
-	mu        sync.Mutex
-	delivered int64
-	taken     int64
-	// idleAt is how many messages the responder had taken when it last
-	// waited for one; -1 before it first waited.
-	idleAt  int64
-	changed chan struct{}
-	// clock bounds await.
-	clock clock.Clock
-}
-
-func newResponderTurn(clk clock.Clock) *responderTurn {
-	return &responderTurn{idleAt: -1, changed: make(chan struct{}), clock: clock.Or(clk)}
-}
-
-// waiting records that the responder waits for its next message, having
-// taken all it took.
-func (t *responderTurn) waiting() {
-	if t == nil {
-		return
+func (e *initiatedSecureExchange) awaitTurn(turn <-chan struct{}) {
+	bound := e.b.clk().NewTimer(responderTurnBound)
+	defer bound.Stop()
+	select {
+	case <-turn:
+	case <-e.done:
+	case <-bound.C():
 	}
-	t.mu.Lock()
-	t.idleAt = t.taken
-	close(t.changed)
-	t.changed = make(chan struct{})
-	t.mu.Unlock()
 }
 
-// took records that the responder took a message.
-func (t *responderTurn) took() {
-	if t == nil {
-		return
-	}
-	t.mu.Lock()
-	t.taken++
-	t.mu.Unlock()
-}
+// begins makes turn the message the reader works on.
+func (e *initiatedSecureExchange) begins(turn chan struct{}) { e.reading.Store(&turn) }
 
-// deliver numbers the next message handed to the responder; the first,
-// handed over with the exchange, is message 0.
-func (t *responderTurn) deliver() int64 {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.delivered++
-	return t.delivered
-}
-
-// await waits until the responder took message k and waits again, the
-// exchange ended, or [responderTurnBound] passed.
-func (t *responderTurn) await(k int64, done <-chan struct{}) {
-	timer := t.clock.NewTimer(responderTurnBound)
-	defer timer.Stop()
-	for {
-		t.mu.Lock()
-		reached, ch := t.idleAt >= k, t.changed
-		t.mu.Unlock()
-		if reached {
-			return
-		}
-		select {
-		case <-ch:
-		case <-done:
-			return
-		case <-timer.C():
-			return
-		}
+// through ends the turn of the message the reader worked on: it waits for the
+// next one, or, in a Send, for the peer.
+func (e *initiatedSecureExchange) through() {
+	if turn := e.reading.Swap(nil); turn != nil && *turn != nil {
+		close(*turn)
 	}
 }
 

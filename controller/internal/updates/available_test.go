@@ -111,7 +111,7 @@ func (r *availableRig) start(t *testing.T) (*Manager, *kindLog) {
 	m.seams().announce = func(context.Context, exchange.PeerAddress, datatype.EndpointNumber) error { return nil }
 	t.Cleanup(m.Close)
 	l := &kindLog{}
-	m.seams().emitted = l.add
+	m.tap(l.add)
 	m.Start()
 	return m, l
 }
@@ -676,9 +676,9 @@ func TestAvailableUpdatesOlderSnapshotNeverOverwritesANewer(t *testing.T) {
 	_, base := r.available.snapshot()
 	m.mu.Lock()
 	m.foundLocked(testPeer, softwareupdate.SoftwareUpdateInfo{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 2}, 0, true)
-	older := m.takeAvailableSaveLocked()
+	older := m.knownKept.takeSaveLocked()
 	m.foundLocked(testPeer, softwareupdate.SoftwareUpdateInfo{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 3}, 0, true)
-	newer := m.takeAvailableSaveLocked()
+	newer := m.knownKept.takeSaveLocked()
 	m.mu.Unlock()
 	newer()
 	older()
