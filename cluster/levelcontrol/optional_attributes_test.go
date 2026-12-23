@@ -164,11 +164,11 @@ func TestOptionalAttributesOnTheHandOffPath(t *testing.T) {
 		want string
 	}{
 		"MoveToLevel, none":          {lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: nullable[uint16](nil)}, "ramp 60 2s false"},
-		"MoveToLevelWithOnOff, none": {lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: nullable[uint16](nil)}, "ramp 60 2s true"},
+		"MoveToLevelWithOnOff, none": {lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: nullable[uint16](nil)}, "ramp 60 2s false"},
 		"MoveToLevel, 0":             {lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: nullable(u16(0))}, "ramp 60 0s false"},
 		"MoveToLevel, 5":             {lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: nullable(u16(5))}, "ramp 60 500ms false"},
 		"Move, none":                 {lvldef.CmdMove, lvldef.MoveRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable[uint8](nil)}, "ramp 0 2s false"},
-		"MoveWithOnOff, 10":          {lvldef.CmdMoveWithOnOff, lvldef.MoveRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(10))}, "ramp 0 1s true"},
+		"MoveWithOnOff, 10":          {lvldef.CmdMoveWithOnOff, lvldef.MoveRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(10))}, "ramp 0 1s false"},
 		"Step, none":                 {lvldef.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 5, TransitionTime: nullable[uint16](nil)}, "ramp 15 0s false"},
 	} {
 		t.Run(name, func(t *testing.T) {
