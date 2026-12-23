@@ -48,7 +48,7 @@ func TestBridgedListenerMayCallTheServer(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			cfg := validBridgedConfig()
-			cfg.Reachable, cfg.NodeLabelStated = true, true
+			cfg.Reachable, cfg.Stated.NodeLabel = true, new("")
 			b, err := core.NewBridgedDeviceBasicInformation(cfg)
 			if err != nil {
 				t.Fatal(err)

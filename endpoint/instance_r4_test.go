@@ -137,6 +137,41 @@ func TestPartTakesItsParentsInstance(t *testing.T) {
 	}
 }
 
+// TestPartIsRenewedWithItsParentsUniqueID: another UniqueID of a bridged
+// endpoint is another device, its parts with it, for a host that names no
+// Instance; the same one keeps the parts' state.
+func TestPartIsRenewedWithItsParentsUniqueID(t *testing.T) {
+	t.Parallel()
+	a := c3Assembler(t)
+	build := func(uid *string) (part *Endpoint) {
+		inner := flowSpec(StringKey("a-part"), "Part")
+		inner.Parts = []Spec{flowSpec(StringKey("a-part-part"), "Inner part")}
+		s := flowSpec(StringKey("a"), "Flow")
+		s.BridgedBasicInformation.UniqueId, s.Parts = uid, []Spec{inner}
+		topo, err := a.Assemble(context.Background(), []Snapshot{{Scope: "s", Endpoints: []Spec{s}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, ep := range topo.Endpoints {
+			if ep.SourceKey != nil && ep.SourceKey.String() == "a-part-part" {
+				return ep
+			}
+		}
+		t.Fatal("no part")
+		return nil
+	}
+	first, same, other := build(new("one")), build(new("one")), build(new("two"))
+	if !same.SameInstance(first) {
+		t.Error("the part is a new instance under the same UniqueID")
+	}
+	if other.SameInstance(first) || other.ClusterDataVersion(instanceCluster) == first.ClusterDataVersion(instanceCluster) {
+		t.Error("the part kept its state under its parent's new UniqueID")
+	}
+	if derived := build(nil); derived.SameInstance(other) {
+		t.Error("the part kept its state when its parent's UniqueID went back to the derived one")
+	}
+}
+
 // TestSameInstanceOfBareEndpoints: endpoints the assembler did not bind to
 // a key are never a new instance.
 func TestSameInstanceOfBareEndpoints(t *testing.T) {

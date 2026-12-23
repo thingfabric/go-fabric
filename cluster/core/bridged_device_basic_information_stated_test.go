@@ -6,11 +6,13 @@ package core_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -44,7 +46,7 @@ func TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated(t *testing
 		t.Errorf("NodeLabel write when not served: %v, want UNSUPPORTED_ATTRIBUTE", err)
 	}
 
-	stated, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{UniqueID: "0123456789abcdef0123456789abcdef", NodeLabelStated: true, SerialNumber: "SN-1"})
+	stated, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{UniqueID: "0123456789abcdef0123456789abcdef", Stated: bdbidef.Patch{NodeLabel: new(""), SerialNumber: new("SN-1")}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,5 +55,46 @@ func TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated(t *testing
 	}
 	if v, ok := stated.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bdbidef.AttrSerialNumber); !ok || v != "SN-1" {
 		t.Errorf("stated SerialNumber = %v, %v", v, ok)
+	}
+}
+
+// TestBridgedBasicInfoRefusesValuesBeyondTheirConstraint: a description with
+// a value its attribute does not admit is refused, at construction and when
+// the server is described anew, which then keeps what it served.
+func TestBridgedBasicInfoRefusesValuesBeyondTheirConstraint(t *testing.T) {
+	t.Parallel()
+	long := func(n int) *string { return new(strings.Repeat("x", n)) }
+	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{UniqueID: "u", Stated: bdbidef.Patch{SerialNumber: new("SN-1")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, cfg := range map[string]core.BridgedConfig{
+		"UniqueId stated":       {UniqueID: "u", Stated: bdbidef.Patch{UniqueId: long(33)}},
+		"UniqueId":              {UniqueID: *long(33)},
+		"ManufacturingDate":     {UniqueID: "u", Stated: bdbidef.Patch{ManufacturingDate: new("2026")}},
+		"HardwareVersionString": {UniqueID: "u", Stated: bdbidef.Patch{HardwareVersionString: new("")}},
+		"SoftwareVersionString": {UniqueID: "u", Stated: bdbidef.Patch{SoftwareVersionString: long(65)}},
+		"VendorName":            {UniqueID: "u", Stated: bdbidef.Patch{VendorName: long(33)}},
+		"ProductName":           {UniqueID: "u", Stated: bdbidef.Patch{ProductName: long(33)}},
+		"ProductLabel":          {UniqueID: "u", Stated: bdbidef.Patch{ProductLabel: long(65)}},
+		"PartNumber":            {UniqueID: "u", Stated: bdbidef.Patch{PartNumber: long(33)}},
+		"ProductUrl":            {UniqueID: "u", Stated: bdbidef.Patch{ProductUrl: long(257)}},
+		"SerialNumber":          {UniqueID: "u", Stated: bdbidef.Patch{SerialNumber: long(33)}},
+		"NodeLabel":             {UniqueID: "u", Stated: bdbidef.Patch{NodeLabel: long(33)}},
+		"ProductAppearance":     {UniqueID: "u", Stated: bdbidef.Patch{ProductAppearance: &bidef.ProductAppearanceStruct{Finish: 200}}},
+	} {
+		attribute, _, _ := strings.Cut(name, " ")
+		if _, err := core.NewBridgedDeviceBasicInformation(cfg); err == nil || !strings.Contains(err.Error(), attribute) {
+			t.Errorf("%s: construction: %v, want a refusal naming the attribute", name, err)
+		}
+		if err := b.Describe(cfg); err == nil {
+			t.Errorf("%s: Describe took it", name)
+		}
+	}
+	if v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bdbidef.AttrSerialNumber); v != "SN-1" {
+		t.Errorf("SerialNumber %v after the refused descriptions, want the one served before", v)
+	}
+	if _, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{UniqueID: *long(32), Stated: bdbidef.Patch{ManufacturingDate: long(8), ProductUrl: long(256)}}); err != nil {
+		t.Errorf("values at their bounds: %v", err)
 	}
 }

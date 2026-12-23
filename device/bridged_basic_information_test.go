@@ -57,3 +57,27 @@ func TestBridgedBasicInformationDeclaration(t *testing.T) {
 		}
 	}
 }
+
+// TestBridgedUniqueIDDeclaration: New takes a UniqueID the host states and
+// hands a copy to the assembler; an empty one and one over 32 bytes are
+// refused.
+func TestBridgedUniqueIDDeclaration(t *testing.T) {
+	t.Parallel()
+	declare := func(uid *string) (*Device, error) {
+		return New(context.Background(), OnOffLightType(), testOptions("lamp-uid"), bdbidef.Declare{Initial: bdbidef.Patch{UniqueId: uid}})
+	}
+	uid := "the device's own"
+	d, err := declare(&uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	uid = "changed"
+	if got := d.Spec().BridgedBasicInformation.UniqueId; got == nil || *got != "the device's own" {
+		t.Errorf("Spec UniqueId %v, want the declared one", got)
+	}
+	for _, bad := range []string{"", strings.Repeat("u", 33)} {
+		if _, err := declare(&bad); !errors.Is(err, ErrConfiguration) || !strings.Contains(err.Error(), "UniqueId") {
+			t.Errorf("UniqueID %q: %v, want ErrConfiguration naming it", bad, err)
+		}
+	}
+}

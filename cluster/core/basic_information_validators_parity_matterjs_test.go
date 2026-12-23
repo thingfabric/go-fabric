@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -30,13 +31,13 @@ import (
 // when VendorID/ProductID are absent (optional on bridged devices)"
 // (BasicInformationValidatorsTest.ts:40-42): a state with uniqueId "abc"
 // and serialNumber "def" and no vendorId/productId passes. On a Go bridged
-// device an absent VendorID/ProductID is the zero value; the constructor
+// device an absent VendorID/ProductID is one not stated; the constructor
 // accepts it and the two attributes are not served. NodeLabel is set
 // because the Go constructor requires it.
 func TestBasicInformationValidatorsSkipsAbsentIdentity(t *testing.T) {
 	t.Parallel()
 	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{
-		UniqueID: "abc", SerialNumber: "def", NodeLabel: "bridged", Reachable: true,
+		UniqueID: "abc", Stated: bdbidef.Patch{SerialNumber: new("def")}, NodeLabel: "bridged", Reachable: true,
 	})
 	if err != nil {
 		t.Fatalf("NewBridgedDeviceBasicInformation without VendorID/ProductID: %v, want no error", err)
