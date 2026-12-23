@@ -42,13 +42,13 @@ func (r *Registry) manageExpiration() {
 		return
 	}
 	if r.timer != nil {
-		if len(r.held) == 0 {
+		if r.held.Len() == 0 {
 			r.timer.Stop()
 			r.timer = nil
 		}
 		return
 	}
-	if len(r.held) == 0 {
+	if r.held.Len() == 0 {
 		return
 	}
 	r.timer = r.clock.AfterFunc(ExpirationInterval, r.onExpirationIntervalElapsed)
