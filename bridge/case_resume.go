@@ -20,7 +20,7 @@ import (
 // (waitForSuccess, then completeEstablishmentOf; a failure force-closes the
 // session) and SecureChannelMessenger.ts:251-276 (what counts as Success).
 func (b *Bridge) settleAwaitedResume(key HandshakeKey, payload []byte) {
-	w := b.sc.takeResume(key)
+	w := b.sc.takeResume(key, nil)
 	if w == nil {
 		return
 	}
@@ -69,9 +69,18 @@ func endsAwaitedResume(opcode mrp.SCOpcode) bool {
 // it first covers the reply's whole time on the unsecured session
 // ([unsecuredEntryLifetime]) as well, so a Sigma2_Resume whose entry lost
 // its place in the retransmit table still ends the wait.
+//
+// It returns nil, and the session is closed, when the handshake's record ended
+// while its Sigma1 was judged ([errResumeUnrecorded]): a Success would find
+// nothing.
 func (b *Bridge) awaitResume(key HandshakeKey, a *CaseAdapter, session datatype.SessionID, overConn bool) *resumeWait {
 	w := &resumeWait{adapter: a, session: session}
-	if replaced := b.sc.awaitSuccess(key, w); replaced != nil && replaced.session != session {
+	replaced, held := b.sc.awaitSuccess(key, w)
+	if !held {
+		w.fail()
+		return nil
+	}
+	if replaced != nil && replaced.session != session {
 		replaced.fail()
 	}
 	d := b.caseSigma3Wait(overConn)
@@ -105,7 +114,7 @@ func (b *Bridge) armResume(key HandshakeKey, w *resumeWait, d time.Duration) {
 // ([resumeWait.fail]). Nothing waits on key: nothing happens. It returns the
 // session it closed, 0 for none.
 func (b *Bridge) endAwaitedResume(key HandshakeKey) datatype.SessionID {
-	w := b.sc.takeResume(key)
+	w := b.sc.takeResume(key, nil)
 	if w == nil {
 		return 0
 	}
@@ -119,8 +128,12 @@ func (b *Bridge) endAwaitedResume(key HandshakeKey) datatype.SessionID {
 // before it was established: through its adapter's host hook, which closes the
 // installed session itself and not whatever holds its id by then (decision
 // 159) — a force close, no CloseSession (matter.js CaseServer.ts:216-219 at
-// effbe2151).
-func (w *resumeWait) fail() { w.adapter.completeEstablishment(w.session, false) }
+// effbe2151). A nil wait has none.
+func (w *resumeWait) fail() {
+	if w != nil {
+		w.adapter.completeEstablishment(w.session, false)
+	}
+}
 
 // closeUnacknowledgedResume closes the secure session a resumption installed
 // whose Sigma2_Resume the initiator did not acknowledge: its

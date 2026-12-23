@@ -211,14 +211,14 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 			r := newUnsecuredRig(t)
 			r.b.attachSharedCaseHandler(sigma2ThenSuccessHandler{})
 			hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5007)
-			if err := r.b.dispatchSecureChannel(routeOf(r.peer.LocalAddr()), hdr, proto, []byte{0x15, 0x18}); err != nil {
+			if err := r.b.dispatchSecureChannel(inbound{src: routeOf(r.peer.LocalAddr()), hdr: hdr, proto: proto}, []byte{0x15, 0x18}); err != nil {
 				t.Fatalf("Sigma1: %v", err)
 			}
 			if got := r.tracked(t, 0x5007); len(got) != 1 || got[0] != mrp.SCOpcodeSigma2 {
 				t.Fatalf("entries after Sigma1: opcodes %#x, want Sigma2", got)
 			}
 			hdr, proto = r.request(mrp.SCOpcodeSigma3, 0x5007)
-			if err := r.b.dispatchSecureChannel(routeOf(r.peer.LocalAddr()), hdr, proto, []byte{0x15, 0x18}); err != nil {
+			if err := r.b.dispatchSecureChannel(inbound{src: routeOf(r.peer.LocalAddr()), hdr: hdr, proto: proto}, []byte{0x15, 0x18}); err != nil {
 				t.Fatalf("Sigma3: %v", err)
 			}
 			// Sigma2 is gone, the success report waits for its acknowledgement.
@@ -232,11 +232,11 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 			// [CaseAdapter] hands a refusal back as a reply, not as an error.
 			r.b.attachSharedCaseHandler(sigma2ThenRefusalHandler{})
 			hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5008)
-			if err := r.b.dispatchSecureChannel(routeOf(r.peer.LocalAddr()), hdr, proto, []byte{0x15, 0x18}); err != nil {
+			if err := r.b.dispatchSecureChannel(inbound{src: routeOf(r.peer.LocalAddr()), hdr: hdr, proto: proto}, []byte{0x15, 0x18}); err != nil {
 				t.Fatalf("Sigma1: %v", err)
 			}
 			hdr, proto = r.request(mrp.SCOpcodeSigma3, 0x5008)
-			if err := r.b.dispatchSecureChannel(routeOf(r.peer.LocalAddr()), hdr, proto, []byte{0x15, 0x18}); err != nil {
+			if err := r.b.dispatchSecureChannel(inbound{src: routeOf(r.peer.LocalAddr()), hdr: hdr, proto: proto}, []byte{0x15, 0x18}); err != nil {
 				t.Fatalf("Sigma3: %v", err)
 			}
 			// Sigma3 did not acknowledge Sigma2: unreported, Sigma2 retransmitted
@@ -329,7 +329,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 			beginPaseAt(t, r.b, handshakeKeyOf(hdr, 0x5006), paseAwaitPake3)
 			// No PASE handler is wired, so Pake3 is answered by nothing: the
 			// unacknowledged Pake2 is all there was.
-			if err := r.b.dispatchPase(routeOf(r.peer.LocalAddr()), hdr, proto, nil); !errors.Is(err, ErrPaseHandlerMissing) {
+			if err := r.b.dispatchPase(inbound{src: routeOf(r.peer.LocalAddr()), hdr: hdr, proto: proto}, nil); !errors.Is(err, ErrPaseHandlerMissing) {
 				t.Fatalf("dispatchPase(Pake3): %v, want ErrPaseHandlerMissing", err)
 			}
 			if got := r.pending(); got != 0 {

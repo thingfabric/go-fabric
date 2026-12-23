@@ -19,7 +19,7 @@ import (
 
 // icdLookup resolves session 7 to fabric 1 and subject 0x1234, session 8
 // to fabric 2.
-type icdLookup struct{}
+type icdLookup struct{ *OperationalSessionLookup }
 
 func (icdLookup) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 

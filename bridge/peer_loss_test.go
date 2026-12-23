@@ -356,6 +356,8 @@ func TestChunkedReportLaterChunkUnacknowledged(t *testing.T) {
 
 // lostPeerLookup holds one session, sid, with peer node and fabric.
 type lostPeerLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	sid    datatype.SessionID
 	sess   *channel.Session
 	fabric datatype.FabricIndex

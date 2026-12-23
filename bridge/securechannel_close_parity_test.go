@@ -189,7 +189,7 @@ func TestInboundCloseSessionStatusReport_ClosesSession(t *testing.T) {
 		hdr := &message.Header{SessionID: 9, MessageCounter: 1}
 		proto := scProto(mrp.SCOpcodeStatusReport, 5, false, 0)
 
-		if err := b.dispatchSecureChannel(loopbackSrc(), hdr, proto, closeSessionStatusReportBody()); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: hdr, proto: proto}, closeSessionStatusReportBody()); err != nil {
 			t.Fatalf("dispatchSecureChannel(CloseSession): %v", err)
 		}
 		if got := reg.closedSessions(); len(got) != 1 || got[0] != 9 {
@@ -198,16 +198,16 @@ func TestInboundCloseSessionStatusReport_ClosesSession(t *testing.T) {
 
 		// A failure StatusReport must NOT close anything.
 		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
-		if err := b.dispatchSecureChannel(loopbackSrc(), &message.Header{SessionID: 9, MessageCounter: 2}, proto, failure); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: &message.Header{SessionID: 9, MessageCounter: 2}, proto: proto}, failure); err != nil {
 			t.Fatalf("dispatchSecureChannel(failure report): %v", err)
 		}
 		// A CloseSession on the unsecured session 0 is meaningless and
 		// must be ignored.
-		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, closeSessionStatusReportBody()); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: proto}, closeSessionStatusReportBody()); err != nil {
 			t.Fatalf("dispatchSecureChannel(session 0): %v", err)
 		}
 		// A truncated report must not panic nor close.
-		if err := b.dispatchSecureChannel(loopbackSrc(), &message.Header{SessionID: 9, MessageCounter: 3}, proto, []byte{0x00, 0x00}); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: &message.Header{SessionID: 9, MessageCounter: 3}, proto: proto}, []byte{0x00, 0x00}); err != nil {
 			t.Fatalf("dispatchSecureChannel(truncated): %v", err)
 		}
 		if got := reg.closedSessions(); len(got) != 1 {
@@ -258,7 +258,7 @@ func TestSendCloseSessionReport_WireShapeMatchesMatterJS(t *testing.T) {
 		// Teach the bridge the peer's address the same way production
 		// does: an authenticated Secure-Channel datagram on the session.
 		ackProto := scProto(mrp.StandaloneAckOpcode, 3, true, 1)
-		if err := b.dispatchSecureChannel(peerAddr, &message.Header{SessionID: localSessionID, MessageCounter: 1}, ackProto, nil); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: peerAddr, hdr: &message.Header{SessionID: localSessionID, MessageCounter: 1}, proto: ackProto}, nil); err != nil {
 			t.Fatalf("dispatchSecureChannel(StandaloneAck): %v", err)
 		}
 
@@ -404,7 +404,7 @@ func TestStop_DrainsSessionsGracefully(t *testing.T) {
 
 		// Teach the bridge the peer's address via the SC receive path.
 		ackProto := scProto(mrp.StandaloneAckOpcode, 3, true, 1)
-		if err := b.dispatchSecureChannel(peerAddr, &message.Header{SessionID: entry.SessionID(), MessageCounter: 1}, ackProto, nil); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: peerAddr, hdr: &message.Header{SessionID: entry.SessionID(), MessageCounter: 1}, proto: ackProto}, nil); err != nil {
 			t.Fatalf("dispatchSecureChannel(StandaloneAck): %v", err)
 		}
 
@@ -560,7 +560,7 @@ func TestDiagnosticEventsRecordSessionAndDiscoveryKinds(t *testing.T) {
 		closeBody := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession)
 		hdr := scHdr()
 		hdr.SessionID = 42
-		if err := b.dispatchSecureChannel(loopbackSrc(), hdr, scProto(mrp.SCOpcodeStatusReport, 3, false, 0), closeBody); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: hdr, proto: scProto(mrp.SCOpcodeStatusReport, 3, false, 0)}, closeBody); err != nil {
 			t.Fatalf("dispatchSecureChannel(CloseSession): %v", err)
 		}
 

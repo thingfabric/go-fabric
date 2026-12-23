@@ -68,12 +68,11 @@
 //     from; a deployment that means to run unguarded passes
 //     [endpoint.UnenforcedACL] — the explicit spelling of no enforcement.
 //   - AttachSessionLookup — required ([ErrSessionLookupMissing]). It turns
-//     a datagram's session id into its keys. It must describe a session as
-//     well ([SessionDescriptorResolver];
-//     [ErrSessionDescriptorResolverMissing]): its auth mode, fabric, peer
+//     a datagram's session id into its keys and describes the session: its
+//     auth mode, fabric, peer
 //     node and CATs and this node's id on the fabric, from one read of the
-//     session ([SessionDescriptor]). Without it no session has a subject,
-//     and every request is refused. [NewOperationalSessionLookup] is the
+//     session ([SessionDescriptor]). A session it does not describe has no
+//     subject, and every request on it is refused. [NewOperationalSessionLookup] is the
 //     lookup over the module's session table.
 //   - AttachCaseHandlerProvider — required
 //     ([ErrCaseHandlerProviderMissing]). The provider gives each exchange
@@ -337,12 +336,6 @@ var (
 	// ErrSessionLookupMissing: no [Bridge.AttachSessionLookup]. Without it
 	// every encrypted datagram is dropped.
 	ErrSessionLookupMissing = fmt.Errorf("%w: AttachSessionLookup", ErrPortMissing)
-	// ErrSessionDescriptorResolverMissing: the attached session lookup does
-	// not describe a session ([SessionDescriptorResolver]; an
-	// [OperationalSessionLookup] without a session table). Without it no
-	// session has a subject — no commissioning session and no CASE session —
-	// and every request is refused.
-	ErrSessionDescriptorResolverMissing = fmt.Errorf("%w: AttachSessionLookup with a SessionDescriptorResolver", ErrPortMissing)
 	// ErrSessionRegistryMissing: no [Bridge.AttachSessionRegistry].
 	// Without it no session closes on CloseSession, the bridge learns of no
 	// close, and commissioning stops at the attestation step.
@@ -1089,13 +1082,12 @@ func (b *Bridge) closeFabricSessionsGracefully(reg SessionRegistry, fabricIndex 
 // session of fabricIndex the bridge has a route for, except
 // exceptSessionID, while its keys are still live. A session the bridge
 // never routed a message of has no address to tell; it closes silently.
-// The fabric of a session is read from the [SessionLookup]'s
-// [SessionDescriptorResolver]; without one nothing is sent.
+// The fabric of a session is the one its descriptor names.
 func (b *Bridge) notifyFabricSessionsClosing(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
 	b.mu.RLock()
 	lookup := b.sessions
 	b.mu.RUnlock()
-	if !descriptorResolutionWired(lookup) || fabricIndex == 0 {
+	if fabricIndex == 0 {
 		return
 	}
 	var sids []datatype.SessionID

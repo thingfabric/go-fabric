@@ -30,6 +30,8 @@ func localNodeOf(l SessionLookup, id datatype.SessionID) datatype.NodeID {
 // countingDescriber answers one descriptor for one session and counts
 // every port call the bridge makes on it.
 type countingDescriber struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	id        datatype.SessionID
 	d         SessionDescriptor
 	known     bool
@@ -148,11 +150,10 @@ func TestSessionSubjectFromTheDescriptor(t *testing.T) {
 	}
 }
 
-// TestSessionSubjectWithoutAWiredResolver: an adapter not built by its
-// constructor (the zero value) describes nothing, and every session on it
-// has the zero subject — fail-closed (Start refuses it besides,
-// ErrSessionDescriptorResolverMissing).
-func TestSessionSubjectWithoutAWiredResolver(t *testing.T) {
+// TestSessionSubjectWithoutASessionTable: a lookup without a session table
+// describes nothing, and every session on it
+// has the zero subject — fail-closed (AttachSessionLookup refuses it besides).
+func TestSessionSubjectWithoutASessionTable(t *testing.T) {
 	t.Parallel()
 	b := newACLTestBridge(t, &aclStoreFake{})
 	b.mu.Lock()
@@ -200,6 +201,8 @@ func noDescriptor(datatype.SessionID) (SessionDescriptor, bool) { return Session
 
 // funcSessionLookup is a [SessionLookup] of two functions.
 type funcSessionLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	get      func(datatype.SessionID) (*channel.Session, bool)
 	describe func(datatype.SessionID) (SessionDescriptor, bool)
 }
@@ -212,7 +215,7 @@ func (l funcSessionLookup) DescriptorFor(id datatype.SessionID) (SessionDescript
 
 func mustSessionLookup(tb testing.TB, get func(datatype.SessionID) (*channel.Session, bool), describe func(datatype.SessionID) (SessionDescriptor, bool)) SessionLookup {
 	tb.Helper()
-	return funcSessionLookup{get, describe}
+	return funcSessionLookup{get: get, describe: describe}
 }
 
 // TestOperationalSessionLookup: a session of the table answers every
@@ -234,9 +237,6 @@ func TestOperationalSessionLookup(t *testing.T) {
 	}
 	mgr.CompleteEstablishment(e)
 	l := NewOperationalSessionLookup(mgr)
-	if !descriptorResolutionWired(l) {
-		t.Error("the lookup reports no descriptor resolver")
-	}
 	if got, ok := l.Lookup(e.SessionID()); !ok || got != e.Session() {
 		t.Errorf("Lookup = %v, %v", got, ok)
 	}
@@ -269,9 +269,6 @@ func TestOperationalSessionLookup(t *testing.T) {
 		}
 		none.l.MarkActiveRx(id)
 		none.l.MarkActiveTx(id)
-		if wired := descriptorResolutionWired(none.l); wired != (none.l == l) {
-			t.Errorf("%s: descriptor resolver wired %v", none.name, wired)
-		}
 	}
 }
 

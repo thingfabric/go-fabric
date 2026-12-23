@@ -62,19 +62,19 @@ func TestPaseRefusalEndsTheTranscript(t *testing.T) {
 				var built atomic.Int32
 				a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, &built)})
 				a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-				a.cfg.Rand = fixedRandom{0x11}
+				a.rand = fixedRandom{0x11}
 				b.AttachPaseHandlerProvider(func(HandshakeKey) PaseHandler { return a })
 				const exchangeID = uint16(7)
-				if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchangeID), false, 0), request); err != nil {
+				if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchangeID), false, 0)}, request); err != nil {
 					t.Fatalf("PBKDFParamRequest: %v", err)
 				}
 				for _, s := range tc.refusal {
-					_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(s.opcode, datatype.ExchangeID(exchangeID), false, 0), s.payload)
+					_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(s.opcode, datatype.ExchangeID(exchangeID), false, 0)}, s.payload)
 				}
 				if got := b.gate.attempts(); got != 1 {
 					t.Fatalf("failedAttempts = %d after the refusal, want 1", got)
 				}
-				_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, datatype.ExchangeID(exchangeID), false, 0), goodPake1)
+				_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePake1, datatype.ExchangeID(exchangeID), false, 0)}, goodPake1)
 				if got := built.Load(); got != tc.wantPake {
 					t.Fatalf("verifiers built = %d, want %d: the Pake1 after the refusal was computed against the ended handshake's transcript", got, tc.wantPake)
 				}

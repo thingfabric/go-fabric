@@ -57,13 +57,13 @@ func TestPeerCloseSessionOnPASEEndsTheFailSafe(t *testing.T) {
 		}
 		fs.armed.Store(true)
 		proto := scProto(mrp.SCOpcodeStatusReport, 5, false, 0)
-		if err := b.dispatchSecureChannel(loopbackSrc(), &message.Header{SessionID: 7, MessageCounter: 1}, proto, closeSessionStatusReportBody()); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: &message.Header{SessionID: 7, MessageCounter: 1}, proto: proto}, closeSessionStatusReportBody()); err != nil {
 			t.Fatal(err)
 		}
 		if !fs.armed.Load() {
 			t.Fatal("a CASE session's CloseSession ended the fail-safe")
 		}
-		if err := b.dispatchSecureChannel(loopbackSrc(), &message.Header{SessionID: 9, MessageCounter: 1}, proto, closeSessionStatusReportBody()); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: &message.Header{SessionID: 9, MessageCounter: 1}, proto: proto}, closeSessionStatusReportBody()); err != nil {
 			t.Fatal(err)
 		}
 		if fs.armed.Load() {

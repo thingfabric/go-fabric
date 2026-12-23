@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
-	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -25,19 +24,19 @@ import (
 // server is set and removed with the window the same way
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:242-249, :327 at
 // effbe2151).
-func (b *Bridge) paseWindowAndSessionGates(src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader) (handled bool) {
-	if mrp.SCOpcode(proto.Opcode) == mrp.SCOpcodePBKDFParamRequest && b.sc.paseHandlerProvider() == nil {
+func (b *Bridge) paseWindowAndSessionGates(rx inbound) (handled bool) {
+	if mrp.SCOpcode(rx.proto.Opcode) == mrp.SCOpcodePBKDFParamRequest && b.sc.paseHandlerProvider() == nil {
 		// Before the PASE-session gate: the window's timer closes the
 		// window without closing a PASE session that is still alive
 		// (CommissioningWindow.closeLocked), and with no PASE server set
 		// matter.js answers whatever sessions remain
 		// (SecureChannelProtocol.ts:122-130 at effbe2151).
-		b.refusePaseWindowClosed(src, requestHdr, proto)
+		b.refusePaseWindowClosed(rx)
 		return true
 	}
 	if b.paseSessionExists() {
-		if mrp.SCOpcode(proto.Opcode) == mrp.SCOpcodePBKDFParamRequest {
-			b.pairSignal(pairsignal.Event{Kind: pairsignal.PASERefused, Cause: "session-exists", Peer: srcString(src), Transport: transportOf(src)})
+		if mrp.SCOpcode(rx.proto.Opcode) == mrp.SCOpcodePBKDFParamRequest {
+			b.pairSignal(pairsignal.Event{Kind: pairsignal.PASERefused, Cause: "session-exists", Peer: srcString(rx.src), Transport: transportOf(rx.src)})
 		}
 		// An established PASE session that is not closing: no new PASE
 		// exchange is accepted until it ends. matter.js ignores the
@@ -47,9 +46,9 @@ func (b *Bridge) paseWindowAndSessionGates(src peerRoute, requestHdr *message.He
 		// :611-612 at 043d5633). Nothing is resolved or counted; the MRP
 		// layer has already acknowledged the datagram.
 		b.logger.Info("matter.rx.sc.pase_session_exists",
-			slog.String("src", srcString(src)),
-			slog.Int("opcode", int(proto.Opcode)),
-			slog.Int("exchange_id", int(proto.ExchangeID)))
+			slog.String("src", srcString(rx.src)),
+			slog.Int("opcode", int(rx.proto.Opcode)),
+			slog.Int("exchange_id", int(rx.proto.ExchangeID)))
 		return true
 	}
 	return false
@@ -62,13 +61,13 @@ func (b *Bridge) paseWindowAndSessionGates(src peerRoute, requestHdr *message.He
 // PASE server is set (SecureChannelProtocol.ts:122-130 at effbe2151; review
 // II, owner decision 97). It begins no handshake: the single-active-PASE claim
 // is not taken and no PASE failure is counted.
-func (b *Bridge) refusePaseWindowClosed(src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader) {
-	b.pairSignal(pairsignal.Event{Kind: pairsignal.PASERefused, Cause: "window-closed", Peer: srcString(src), Transport: transportOf(src)})
+func (b *Bridge) refusePaseWindowClosed(rx inbound) {
+	b.pairSignal(pairsignal.Event{Kind: pairsignal.PASERefused, Cause: "window-closed", Peer: srcString(rx.src), Transport: transportOf(rx.src)})
 	b.logger.Info("matter.rx.sc.pase_window_closed",
-		slog.String("src", srcString(src)),
-		slog.Int("exchange_id", int(proto.ExchangeID)))
+		slog.String("src", srcString(rx.src)),
+		slog.Int("exchange_id", int(rx.proto.ExchangeID)))
 	body := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
-	if err := b.sendHandshakeFailureReport(src, requestHdr, proto, body, handshakePeerTimingOf(nil, b.clk().Now())); err != nil {
+	if err := b.sendHandshakeFailureReport(rx, body, handshakePeerTimingOf(nil, b.clk().Now())); err != nil {
 		b.logger.Debug("matter.rx.sc.pase_window_closed.status_report_send_failed", slog.Any("err", err))
 	}
 }

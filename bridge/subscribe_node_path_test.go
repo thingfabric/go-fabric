@@ -22,6 +22,8 @@ import (
 // fabricSessionLookup resolves one CASE session on fabric 1 whose local
 // operational node id is the session's.
 type fabricSessionLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	id   uint16
 	sess *channel.Session
 }

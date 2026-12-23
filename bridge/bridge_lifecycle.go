@@ -88,8 +88,6 @@ func (b *Bridge) missingRequiredPorts() error {
 	}
 	if _, detached := b.sessions.(noopSessionLookup); b.sessions == nil || detached {
 		missing = append(missing, ErrSessionLookupMissing)
-	} else if !descriptorResolutionWired(b.sessions) {
-		missing = append(missing, ErrSessionDescriptorResolverMissing)
 	}
 	if b.sessionRegistry == nil {
 		missing = append(missing, ErrSessionRegistryMissing)

@@ -47,6 +47,9 @@ var (
 // pairing an adapter of its own.
 type PaseAdapter struct {
 	cfg PaseConfig
+	// rand is where a pairing's ResponderRandom comes from: crypto/rand. One
+	// that fails refuses the pairing.
+	rand io.Reader
 
 	// mu guards the fields below and is held across the key exchange.
 	mu sync.Mutex
@@ -99,12 +102,6 @@ type PaseConfig struct {
 	// Manager.ReleaseStake). matter.js reserves no id ahead of the session
 	// (packages/protocol/src/session/SessionManager.ts:627-644 at effbe2151).
 	OnUnfinished func(sessionID datatype.SessionID)
-
-	// Rand is a test's source of a pairing's ResponderRandom. In production it
-	// is nil, which is crypto/rand: a source that is not a cryptographic one
-	// takes the responder's freshness out of the context the pairing is bound
-	// to. One that fails refuses the pairing.
-	Rand io.Reader
 }
 
 // paseStage is the message a PASE pairing takes next. A pairing takes each
@@ -163,10 +160,7 @@ func NewPaseAdapter(cfg PaseConfig) *PaseAdapter {
 		own := DefaultSessionParameters()
 		cfg.SessionParameters = &own
 	}
-	if cfg.Rand == nil {
-		cfg.Rand = rand.Reader
-	}
-	return &PaseAdapter{cfg: cfg, staked: true}
+	return &PaseAdapter{cfg: cfg, rand: rand.Reader, staked: true}
 }
 
 // dropped ends the adapter's handshake when its provider lets the adapter
@@ -254,7 +248,7 @@ func (a *PaseAdapter) ProcessPBKDFParamRequest(payload []byte) (reply mrp.Handsh
 		return mrp.HandshakeReply{}, fmt.Errorf("%w: %d", ErrUnsupportedPasscodeID, req.PasscodeID)
 	}
 	respRand := make([]byte, spake2.PBKDFRandomSize)
-	if _, err := io.ReadFull(a.cfg.Rand, respRand); err != nil {
+	if _, err := io.ReadFull(a.rand, respRand); err != nil {
 		return mrp.HandshakeReply{}, fmt.Errorf("bridge: ResponderRandom: %w", err)
 	}
 	resp := spake2.PBKDFParamResponse{

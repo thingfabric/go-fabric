@@ -95,7 +95,7 @@ func TestPaseAdapter_PBKDFParamRequestWithoutMandatoryFieldRejected(t *testing.T
 	adapter := func() *PaseAdapter {
 		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-		a.cfg.Rand = fixedRandom{0x11}
+		a.rand = fixedRandom{0x11}
 		return a
 	}
 	// The control: the well-formed request is answered.
@@ -134,7 +134,7 @@ func TestPaseAdapter_PBKDFParamRequestWithoutMandatoryFieldRejected(t *testing.T
 			b := newStartedBridge(t)
 			b.attachSharedPaseHandler(adapter())
 			req := pbkdfRequestWith(t, absent(3), absent(4))
-			_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, 7, false, 0), req)
+			_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePBKDFParamRequest, 7, false, 0)}, req)
 			if got := b.gate.attempts(); got != 1 {
 				t.Fatalf("failedAttempts = %d, want 1", got)
 			}

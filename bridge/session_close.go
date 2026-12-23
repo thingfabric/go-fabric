@@ -221,24 +221,24 @@ func (b *Bridge) releaseSessionRegistry() {
 // pasePairingTimeout, every retry in that minute was dropped as busy, and
 // the twenty wrong-passcode attempts of TC-CADMIN-1.9 timed out instead
 // of failing. Returns whether the report belonged to the PASE handshake.
-func (b *Bridge) abortPaseOnStatusReport(src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte) bool {
-	if requestHdr.SessionID != 0 {
+func (b *Bridge) abortPaseOnStatusReport(rx inbound, payload []byte) bool {
+	if rx.hdr.SessionID != 0 {
 		return false
 	}
 	r, ok := mrp.DecodeStatusReport(payload)
 	if !ok || r.General == mrp.GeneralStatusSuccess {
 		return false
 	}
-	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
+	key := handshakeKeyOf(rx.hdr, rx.proto.ExchangeID)
 	span, ours := b.sc.releasePase(key)
 	if !ours {
 		return false
 	}
 	span.end(errPASEEnded)
-	b.pairSignal(pairsignal.Event{Kind: pairsignal.PASEPeerStatus, General: uint16(r.General), Code: r.Protocol, Peer: srcString(src), Transport: transportOf(src)})
+	b.pairSignal(pairsignal.Event{Kind: pairsignal.PASEPeerStatus, General: uint16(r.General), Code: r.Protocol, Peer: srcString(rx.src), Transport: transportOf(rx.src)})
 	b.logger.Info("matter.rx.sc.pase_aborted_by_peer",
-		slog.String("src", srcString(src)),
-		slog.Int("exchange_id", int(proto.ExchangeID)),
+		slog.String("src", srcString(rx.src)),
+		slog.Int("exchange_id", int(rx.proto.ExchangeID)),
 		slog.Int("general_code", int(r.General)),
 		slog.Int("protocol_code", int(r.Protocol)))
 	b.recordFailedAttempt(b.runValues(), attemptPASEPairing)
@@ -284,18 +284,18 @@ func onSecureChannel(r mrp.StatusReport) bool {
 // packages/protocol/src/protocol/ProtocolStatusMessage.ts:50-66), and so
 // does connectedhomeip (src/protocols/secure_channel/
 // UnsolicitedStatusHandler.cpp:52 at 043d5633).
-func (b *Bridge) handleSecureChannelStatusReport(src peerRoute, requestHdr *message.Header, payload []byte) error {
+func (b *Bridge) handleSecureChannelStatusReport(rx inbound, payload []byte) error {
 	r, ok := mrp.DecodeStatusReport(payload)
 	isClose := ok &&
 		r.General == mrp.GeneralStatusSuccess &&
 		r.Protocol == uint16(mrp.SecureChannelStatusCloseSession)
-	if !isClose || requestHdr.SessionID == 0 {
+	if !isClose || rx.hdr.SessionID == 0 {
 		// matter.js ignores unexpected initial StatusReports with a
 		// debug log (SecureChannelProtocol.ts:71-77); an unsecured
 		// CloseSession is meaningless (session 0 has no keys to drop).
 		b.logger.Debug("matter.rx.sc.status_report",
-			slog.String("src", srcString(src)),
-			slog.Int("session_id", int(requestHdr.SessionID)),
+			slog.String("src", srcString(rx.src)),
+			slog.Int("session_id", int(rx.hdr.SessionID)),
 			slog.Int("payload_bytes", len(payload)))
 		return nil
 	}
@@ -303,27 +303,27 @@ func (b *Bridge) handleSecureChannelStatusReport(src peerRoute, requestHdr *mess
 	// last route a TCP connection — matter.js closes the channel from
 	// #deleteSession, after the session left the table
 	// (ExchangeManager.ts:770-788 at effbe2151).
-	defer b.unbindSessionRoute(requestHdr.SessionID)
+	defer b.unbindSessionRoute(rx.hdr.SessionID)
 	// Every exchange the session carried dies with it, so any timed
 	// deadline it registered can never be consumed. [Bridge.SessionClosed]
 	// drops them again when the host's close hook reaches it; this call is
 	// the only drop for a host that does not wire that hook, so it stays
 	// (review II, N-sess-2).
-	b.routing.dropSessionTimedDeadlines(requestHdr.SessionID)
+	b.routing.dropSessionTimedDeadlines(rx.hdr.SessionID)
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
 	if reg == nil {
 		b.logger.Debug("matter.rx.sc.close_session.no_registry",
-			slog.Int("session_id", int(requestHdr.SessionID)))
+			slog.Int("session_id", int(rx.hdr.SessionID)))
 		return nil
 	}
-	pase := b.sessionIsPASE(requestHdr.SessionID)
-	b.pairSignal(pairsignal.Event{Kind: pairsignal.PeerClosedSession, PASE: pase, SessionID: uint16(requestHdr.SessionID), Peer: srcString(src), Transport: transportOf(src)})
+	pase := b.sessionIsPASE(rx.hdr.SessionID)
+	b.pairSignal(pairsignal.Event{Kind: pairsignal.PeerClosedSession, PASE: pase, SessionID: uint16(rx.hdr.SessionID), Peer: srcString(rx.src), Transport: transportOf(rx.src)})
 	// The fabric is read before the close takes the session away.
-	detail := b.sessionEventDetail(requestHdr.SessionID, map[string]string{
-		diagevent.DetailPeer:      srcString(src),
-		diagevent.DetailSessionID: strconv.Itoa(int(requestHdr.SessionID)),
+	detail := b.sessionEventDetail(rx.hdr.SessionID, map[string]string{
+		diagevent.DetailPeer:      srcString(rx.src),
+		diagevent.DetailSessionID: strconv.Itoa(int(rx.hdr.SessionID)),
 	})
 	if pase {
 		// Before the session goes, as matter.js emits closedByPeer — and
@@ -334,18 +334,18 @@ func (b *Bridge) handleSecureChannelStatusReport(src peerRoute, requestHdr *mess
 		// that, meets no rollback still in flight.
 		b.expireFailSafeOnPASEClosed()
 	}
-	if err := reg.Close(requestHdr.SessionID); err != nil && !pase {
+	if err := reg.Close(rx.hdr.SessionID); err != nil && !pase {
 		// Already gone — racing a local reap / fabric teardown. A PASE
 		// session the fail-safe's rollback above closed is the peer's
 		// close all the same, and is reported below.
 		b.logger.Debug("matter.rx.sc.close_session.miss",
-			slog.Int("session_id", int(requestHdr.SessionID)),
+			slog.Int("session_id", int(rx.hdr.SessionID)),
 			slog.Any("err", err))
 		return nil
 	}
 	b.logger.Info("matter.rx.sc.close_session",
-		slog.String("src", srcString(src)),
-		slog.Int("session_id", int(requestHdr.SessionID)))
+		slog.String("src", srcString(rx.src)),
+		slog.Int("session_id", int(rx.hdr.SessionID)))
 	b.diagRing().Record(b.runValues(), diagevent.Event{
 		Kind:     diagevent.KindSession,
 		Severity: diagevent.SeverityInfo,

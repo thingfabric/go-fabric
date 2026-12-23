@@ -21,7 +21,7 @@ import (
 // PASE and names no fabric in 1..254 or no peer node, has no subject: the
 // zero value, which every gate refuses.
 //
-// Every part comes from one [SessionDescriptorResolver.DescriptorFor]
+// Every part comes from one [SessionLookup].DescriptorFor
 // call, so the subject is one state the session had — not a fabric read
 // before AddNOC adopted the session and a mode read after, nor a peer
 // read after it closed. connectedhomeip returns the whole descriptor from
@@ -51,7 +51,7 @@ func (b *Bridge) sessionSubjectOn(sessionID datatype.SessionID, fabricFiltered b
 	d, ok := b.describeRequestSession(sessionID, route)
 	if !ok {
 		// Session 0, a lookup without a wired resolver ([Bridge.Start]
-		// refuses one, [ErrSessionDescriptorResolverMissing]) or a session
+		// refuses a bridge without one, [ErrSessionLookupMissing]) or a session
 		// the resolver does not know: what is known is "not resolvable",
 		// not "before AddNOC" — a PASE subject with fabric 0 would claim
 		// the latter.

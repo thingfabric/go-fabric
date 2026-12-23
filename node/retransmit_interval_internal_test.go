@@ -21,7 +21,7 @@ import (
 // idle, the active one once it was heard within its active threshold —
 // and the spec default for a peer that advertised none. The bridge's
 // outbound tracker sizes every retransmission of a secure session from
-// it (bridge.SessionPeerScheduleResolver); before the node wired it,
+// it (bridge.SessionLookup.PeerMRPSchedule); before the node wired it,
 // each one ran on the 500 ms idle default. Mirrors matter.js
 // MessageChannel.ts:268-275 and MRP.ts:181 at effbe2151.
 func TestRetransmitIntervalFollowsThePeer(t *testing.T) {

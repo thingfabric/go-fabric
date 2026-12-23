@@ -143,6 +143,9 @@ func TestResumeAwaitsItsOwnInstalledSession(t *testing.T) {
 		})
 
 		hdr1, proto1 := r.request(mrp.SCOpcodeSigma1, 0x7001)
+		for i, key := range []HandshakeKey{handshakeKeyOf(hdr1, proto1.ExchangeID), handshakeKeyOf(hdr2, proto2.ExchangeID)} {
+			r.b.markSigma1Replied(key, [32]byte{byte(i + 1)})
+		}
 		var step1 stepResult
 		process1 := func(p []byte) (stepResult, error) {
 			var err1 error

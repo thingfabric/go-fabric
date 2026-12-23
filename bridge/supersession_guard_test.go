@@ -19,6 +19,8 @@ import (
 // supersessionRegistry is a session lookup that knows the live sessions and
 // their subjects, as the node's registry adapter does.
 type supersessionRegistry struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	mu       sync.Mutex
 	live     map[uint16]bool
 	subjects map[uint16]datatype.NodeID

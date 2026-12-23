@@ -150,7 +150,7 @@ func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
 						b.markSigma1Replied(scKey(datatype.ExchangeID(exchange)), sha256.Sum256([]byte("Sigma1")))
 					default:
 					}
-					err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(tc.opcode, datatype.ExchangeID(exchange), false, 0), []byte{0x15, 0x18})
+					err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(tc.opcode, datatype.ExchangeID(exchange), false, 0)}, []byte{0x15, 0x18})
 					if !errors.Is(err, tc.want) {
 						t.Fatalf("dispatch %v, want %v", err, tc.want)
 					}
@@ -181,7 +181,7 @@ func TestSigma3WithoutABegunRecordAsksNoProvider(t *testing.T) {
 		var asked int
 		b.AttachCaseHandlerProvider(caseHandlerFunc(func(HandshakeKey) CaseHandler { asked++; return h }))
 		const exchange = uint16(6)
-		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma3, datatype.ExchangeID(exchange), false, 0), []byte{0x15, 0x18}); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodeSigma3, datatype.ExchangeID(exchange), false, 0)}, []byte{0x15, 0x18}); err != nil {
 			t.Fatalf("dispatch %v, want nil", err)
 		}
 		if asked != 0 || h.sigma3Calls.Load() != 0 {
