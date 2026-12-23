@@ -277,6 +277,15 @@ func (r *exchangeRouting) writeContinues(key mrp.ExchangeKey, at time.Duration) 
 	return true
 }
 
+// writeOpen reports what [exchangeRouting.writeContinues] does and changes
+// nothing: for a question that no chunk stands behind.
+func (r *exchangeRouting) writeOpen(key mrp.ExchangeKey, at time.Duration) bool {
+	r.writeTxMu.Lock()
+	defer r.writeTxMu.Unlock()
+	w, ok := r.writeTxs.Load(key)
+	return ok && !w.lapsed(at)
+}
+
 // writeTransaction returns the write transaction of the exchange key
 // names: the one a previous chunk of the same Write interaction started,
 // or a fresh one. more is the chunk's MoreChunkedMessages; the final
