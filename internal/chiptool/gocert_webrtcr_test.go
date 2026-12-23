@@ -83,6 +83,8 @@ type rtcRun struct {
 	// its definition reaches no server and is only there.
 	signals record[gocontroller.CameraSignal]
 	invokes record[thobserve.Invoke]
+	// output is what the script and the camera printed.
+	output  lineRecord
 	started int
 	// established is the session of TC-WEBRTCR-2.5.
 	established *camera.Session
@@ -152,7 +154,7 @@ func webrtcrCase(n string, line int, manualCode bool, handlers func(r *rtcRun) [
 				return err
 			}
 			return th.runPrompted(promptScript{
-				file: "TC_WEBRTCR_2_" + n + ".py", test: "test_TC_WebRTCR_2_" + n, app: "chip-camera-app", timeout: 5 * time.Minute,
+				file: "TC_WEBRTCR_2_" + n + ".py", test: "test_TC_WebRTCR_2_" + n, app: "chip-camera-app", timeout: 5 * time.Minute, output: &r.output,
 				args:     []string{"--string-arg", "th_server_app_path:/bin/chip-camera-app"},
 				handlers: append([]promptHandler{r.commissionPrompt(manualCode)}, handlers(r)...),
 			})
@@ -271,6 +273,25 @@ func (r *rtcRun) provide(ctx context.Context) (*camera.Session, error) {
 	return r.open(ctx, cameraGoOffer, camera.DeclineAudio())
 }
 
+// offerCandidates sends the DUT's candidates once the camera has one of its
+// own for the session. The camera sends its candidates once for each
+// ProvideICECandidates — at once, or after its Answer where that is not out yet
+// — and once for a ProvideAnswer (webrtc-provider-manager.cpp:710-720,
+// :654-655 at 043d5633). When none has reached its Matter thread by then it
+// sends nothing, although it answered SUCCESS, and nothing later makes up for
+// it (SendICECandidatesCommand, :1377-1381). Its log says when it has one
+// (WebrtcTransport::AddLocalCandidate, webrtc-transport.cpp:308-311).
+func (r *rtcRun) offerCandidates(ctx context.Context, s *camera.Session, candidates []wpdef.ICECandidateStruct) error {
+	gathered := fmt.Sprintf("ICE Candidate received for sessionID: %d", s.ID)
+	if _, ok := r.output.wait(ctx, 0, webrtcrSignal, func(line string) bool { return strings.HasSuffix(strings.TrimSpace(line), gathered) }); !ok {
+		return fmt.Errorf("the camera gathered no candidate for session %d within %v", s.ID, webrtcrSignal)
+	}
+	if err := s.ProvideICECandidates(ctx, candidates); err != nil {
+		return fmt.Errorf("ProvideICECandidates: %w", err)
+	}
+	return nil
+}
+
 // provideWithCandidate is provide with a candidate of the DUT, without which
 // the camera sends none of its own.
 func (r *rtcRun) provideWithCandidate(ctx context.Context) (*camera.Session, error) {
@@ -280,8 +301,8 @@ func (r *rtcRun) provideWithCandidate(ctx context.Context) (*camera.Session, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, webrtcrInvoke)
 	defer cancel()
-	if err := s.ProvideICECandidates(ctx, []wpdef.ICECandidateStruct{cameraGoCandidate}); err != nil {
-		return nil, fmt.Errorf("ProvideICECandidates: %w", err)
+	if err := r.offerCandidates(ctx, s, []wpdef.ICECandidateStruct{cameraGoCandidate}); err != nil {
+		return nil, err
 	}
 	return s, nil
 }
@@ -379,8 +400,8 @@ func (r *rtcRun) constraintRefused(ctx context.Context, _ string) (promptAnswer,
 	from := r.invokes.len()
 	ictx, cancel := context.WithTimeout(ctx, webrtcrInvoke)
 	defer cancel()
-	if err := s.ProvideICECandidates(ictx, []wpdef.ICECandidateStruct{cameraGoCandidate}); err != nil {
-		return promptAnswer{}, fmt.Errorf("ProvideICECandidates: %w", err)
+	if err := r.offerCandidates(ictx, s, []wpdef.ICECandidateStruct{cameraGoCandidate}); err != nil {
+		return promptAnswer{}, err
 	}
 	isCandidates := func(in thobserve.Invoke) bool {
 		return in.Cluster == wrdef.ClusterID && in.Command == wrdef.CmdIceCandidates
@@ -600,8 +621,8 @@ func (r *rtcRun) connect(ctx context.Context, s *camera.Session, offers bool) (s
 					// states that.
 					ours = append(ours, wpdef.ICECandidateStruct{Candidate: c.Candidate, SdpMid: spec.Nullable[string]{Value: c.Mid}, SdpmLineIndex: spec.Nullable[uint16]{Null: true}})
 				}
-				if err := s.ProvideICECandidates(ctx, ours); err != nil {
-					return settled, fmt.Errorf("ProvideICECandidates: %w", err)
+				if err := r.offerCandidates(ctx, s, ours); err != nil {
+					return settled, err
 				}
 			}
 		case <-ctx.Done():

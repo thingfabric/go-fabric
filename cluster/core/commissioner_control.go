@@ -413,12 +413,14 @@ func (c *CommissionerControl) approve(ctx context.Context, release context.Cance
 		c.step, c.request = ccIdle, CommissioningApprovalRequest{}
 	}
 	c.mu.Unlock()
-	c.log.InfoContext(ctx, "matter.commissioner_control.approval_result", slog.Uint64("request_id", request.RequestID), slog.Int("status", int(status)))
 	if err := c.EmitEvent(ctx, commctrldef.EventCommissioningRequestResult, commctrldef.CommissioningRequestResultEvent{
 		RequestId: request.RequestID, ClientNodeId: request.ClientNodeID, StatusCode: status, FabricIndex: request.FabricIndex,
 	}); err != nil && !errors.Is(err, specserver.ErrNotMounted) { // not in the topology: no event log
 		c.log.WarnContext(ctx, "matter.commissioner_control.event_failed", slog.Any("err", err))
 	}
+	// After the event, so that whoever waits for this line finds the event
+	// already emitted.
+	c.log.InfoContext(ctx, "matter.commissioner_control.approval_result", slog.Uint64("request_id", request.RequestID), slog.Int("status", int(status)))
 }
 
 // reset is chip's ResetDelegateState (CommissionerControlDelegate.cpp:47-70)

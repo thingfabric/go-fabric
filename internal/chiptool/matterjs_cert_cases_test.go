@@ -265,26 +265,13 @@ func notPorted(class gapClass, at, why string) gap {
 // "not ported yet" (owner decision 82), held by checkNotPortedYet.
 func portableNow(at, how string) gap { return notPorted(classNotPortedYet, at, "portable now: "+how) }
 
-// webrtcrTH is what the WEBRTCR ports run against.
-const webrtcrTH = "chip's script with chip-camera-app as its TH, its prompts answered by what the DUT did"
-
 // portsAwaitingRun are the cases with a registered Go-TH port that the harness
 // has not run yet, in matter.js's own direction (the Go controller the DUT). The
-// golden file,
-// which only a run writes, has no entry of them; the run that records one
-// removes its row here. They are rows of matterJSCasesNotRun, of status "not
-// ported yet".
-var portsAwaitingRun = map[string]gap{
-	"DA/1.9":      awaitsRun("TC-DA-1.9.test.ts:32", "TC_DA_1_9.py, its prompts answered by what the DUT did"),
-	"SC/3.5":      awaitsRun("TC-SC-3.5.test.ts:43", "TC_SC_3_5.py, its prompts answered by what the DUT did"),
-	"WEBRTCR/2.1": awaitsRun("TC-WEBRTCR-2.1.test.ts:18", webrtcrTH),
-	"WEBRTCR/2.2": awaitsRun("TC-WEBRTCR-2.2.test.ts:18", webrtcrTH),
-	"WEBRTCR/2.3": awaitsRun("TC-WEBRTCR-2.3.test.ts:11", webrtcrTH),
-	"WEBRTCR/2.4": awaitsRun("TC-WEBRTCR-2.4.test.ts:11", webrtcrTH),
-	"WEBRTCR/2.5": awaitsRun("TC-WEBRTCR-2.5.test.ts:30", webrtcrTH),
-	"WEBRTCR/2.6": awaitsRun("TC-WEBRTCR-2.6.test.ts:19", webrtcrTH),
-	"WEBRTCR/2.7": awaitsRun("TC-WEBRTCR-2.7.test.ts:18", webrtcrTH),
-}
+// golden file, which only a run writes, has no entry of them; the run that
+// records one removes its row here. They are rows of matterJSCasesNotRun, of
+// status "not ported yet". None waits now: DA/1.9, SC/3.5 and WEBRTCR/2.1 to
+// 2.7 were recorded by fixture run 51294538382.
+var portsAwaitingRun = map[string]gap{}
 
 // awaitsRun is a row of portsAwaitingRun; how is what the Go controller runs
 // against.

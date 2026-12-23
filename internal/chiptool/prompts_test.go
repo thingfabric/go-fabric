@@ -170,14 +170,27 @@ func drivePrompts(ctx context.Context, out io.Reader, stdin io.WriteCloser, hand
 	defer func() { _ = stdin.Close() }()
 	fired := make([]int, len(handlers))
 	var scan promptScanner
-	sc := bufio.NewScanner(readAhead(out))
-	sc.Buffer(make([]byte, 0, 64<<10), 16<<20)
+	ahead := readAhead(out)
+	lines := bufio.NewReader(ahead)
 	fail := func(err error) (promptRun, error) {
+		if err != nil {
+			// What the script printed while the handler waited is not read
+			// yet, and the cause may stand there.
+			rest := make([]byte, lines.Buffered())
+			_, _ = io.ReadFull(lines, rest)
+			text.WriteString(stripANSI(string(rest) + ahead.take()))
+		}
 		run.output = text.String()
 		return run, err
 	}
-	for sc.Scan() {
-		line := stripANSI(sc.Text())
+	var end error
+	for end == nil {
+		var line string
+		line, end = lines.ReadString('\n')
+		if line == "" {
+			continue
+		}
+		line = stripANSI(strings.TrimRight(line, "\r\n"))
 		text.WriteString(line + "\n")
 		if strings.Contains(line, promptEOF) {
 			return fail(errors.New("the script read the end of its stdin"))
@@ -211,8 +224,8 @@ func drivePrompts(ctx context.Context, out io.Reader, stdin io.WriteCloser, hand
 			return fail(fmt.Errorf("step %s: the script takes no answer: %w", h.step, err))
 		}
 	}
-	if err := sc.Err(); err != nil {
-		return fail(err)
+	if !errors.Is(end, io.EOF) {
+		return fail(end)
 	}
 	if scan.open {
 		return fail(errors.New("the script ended inside a prompt"))
@@ -227,8 +240,8 @@ func drivePrompts(ctx context.Context, out io.Reader, stdin io.WriteCloser, hand
 
 // readAhead reads r to its end on a goroutine of its own and returns what it
 // read, held until it is asked for.
-func readAhead(r io.Reader) io.Reader {
-	b := &aheadBuffer{}
+func readAhead(r io.Reader) *aheadBuffer {
+	b := new(aheadBuffer)
 	b.more.L = &b.mu
 	go func() {
 		_, err := io.Copy(b, r)
@@ -237,7 +250,7 @@ func readAhead(r io.Reader) io.Reader {
 		b.end = cmp.Or(err, io.EOF)
 		b.more.Broadcast()
 	}()
-	return struct{ io.Reader }{b}
+	return b
 }
 
 type aheadBuffer struct {
@@ -264,6 +277,44 @@ func (b *aheadBuffer) Read(p []byte) (int, error) {
 		b.more.Wait()
 	}
 	return b.buf.Read(p)
+}
+
+// take is what was read ahead and not asked for, without a wait for more.
+func (b *aheadBuffer) take() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	defer b.buf.Reset()
+	return b.buf.String()
+}
+
+// TestDrivePromptsKeepsWhatTheScriptPrintedDuringTheWait: a handler that finds
+// no answer leaves the script's output up to that moment, an unfinished line
+// included, and the script still open.
+func TestDrivePromptsKeepsWhatTheScriptPrintedDuringTheWait(t *testing.T) {
+	t.Parallel()
+	out, script := io.Pipe()
+	defer func() { _ = script.Close() }()
+	printed := make(chan struct{})
+	go func() {
+		_, _ = fmt.Fprintf(script, "%s0 =========\n%sgo%s\n", promptMarker, promptLead, promptTail)
+		_, _ = fmt.Fprintln(script, appLogPrefix+" nothing to send")
+		_, _ = fmt.Fprint(script, "unfinished")
+		close(printed)
+	}()
+	var in strings.Builder
+	run, err := drivePrompts(t.Context(), out, struct {
+		io.Writer
+		io.Closer
+	}{&in, io.NopCloser(nil)}, []promptHandler{{
+		step: "go", match: regexp.MustCompile("^go"), min: 1, max: 1,
+		answer: func(context.Context, string) (promptAnswer, error) {
+			<-printed
+			return promptAnswer{}, errors.New("no answer")
+		},
+	}})
+	if err == nil || !strings.HasSuffix(run.output, appLogPrefix+" nothing to send\nunfinished") {
+		t.Errorf("error %v, output:\n%s", err, run.output)
+	}
 }
 
 // TestDrivePromptsReadsOnWhileAnswering: a script that prints on during a

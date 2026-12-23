@@ -89,6 +89,7 @@ var daemonVariants = map[string][]string{
 	// camera-app serves both on its root (camera-app.matter endpoint 0).
 	variantCamera:       {"--camera-sim", "--tls-sim"},
 	variantJointFabric:  {"--jointfabric-sim"},
+	variantFabricSync:   {"--fabric-sync-sim"},
 	variantThread:       {"--otbr", otbrURL},
 	variantTC:           {"--tc-required"},
 	variantTimeSyncFull: {"--timesync-full"},

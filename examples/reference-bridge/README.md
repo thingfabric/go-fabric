@@ -309,6 +309,21 @@ the same two mechanisms CHIP's own example apps take (`control.go`):
   JointFabricAdministrator with a software administrator key kept in
   `--db`; the flag turns on the node's client stack for the commissioner
   reach.
+- `--fabric-sync-sim` (TESTING ONLY) makes the daemon a
+  fabric-synchronizing administrator (`fabric_sync.go`), for the CCTRL,
+  ECOINFO and MCORE_FS certification cases: CommissionerControl on the
+  Aggregator, and a controller in the same process, with a fabric of its own
+  in memory, whose nodes are bridged. The app pipe is the operator:
+  `{"Name": "FabricSyncApprove"}` approves the commissioning request that
+  waits; `FabricSyncPairDevice` with `"SetupCode"` commissions a device and
+  adds one Bridged Node endpoint with the device's own information, an
+  AdministratorCommissioning that opens the device's own window and shows
+  it, and EcosystemInformation; `FabricSyncRemoveDevice` (`"EndpointId"`,
+  the newest without one) removes it again; `FabricSyncAddBridge` with
+  `"SetupCode"` commissions another administrator's bridge, and
+  `FabricSyncSyncFrom` with `"EndpointId"` takes over the device behind an
+  endpoint of it. The module has the servers and the controller; the logic
+  between them is this file's.
 - `--otbr` serves, besides ThreadBorderRouterManagement, the border
   router's ThreadNetworkDiagnostics with the packet, error, MLE and MAC
   counts and a ThreadNetworkDirectory over the kit's memory store.

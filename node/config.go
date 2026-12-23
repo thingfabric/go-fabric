@@ -146,8 +146,7 @@ type Config struct {
 	// ([WebRTCRequestorConfig].GrantFabric). nil grants none.
 	WebRTCRequestor *WebRTCRequestorConfig
 	// CommissionerControl mounts the CommissionerControl server on the
-	// Aggregator (ADR 0020 stage 6); nil mounts none. The reference daemon
-	// mounts none.
+	// Aggregator (ADR 0020 stage 6); nil mounts none.
 	CommissionerControl *CommissionerControlConfig
 	// FixedLabels is the root FixedLabel list; nil serves an empty list.
 	FixedLabels []fixedlabeldef.LabelStruct

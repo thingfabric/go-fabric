@@ -1118,6 +1118,9 @@ type fleet struct {
 	// jointFabric is the administrator of --jointfabric-sim
 	// (jointfabric.go); nil without.
 	jointFabric *demoJointFabric
+	// fabricSync is the fabric-synchronizing administrator of
+	// --fabric-sync-sim (fabric_sync.go); nil without.
+	fabricSync *demoFabricSync
 
 	// configChange raises the ConfigurationVersion of every bridged device
 	// (the app pipe's SimulateConfigurationVersionChange); wired by main.

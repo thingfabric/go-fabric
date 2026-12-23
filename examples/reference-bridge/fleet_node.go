@@ -7,6 +7,7 @@ import (
 	"context"
 	"log/slog"
 	"sync"
+	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	actionsdef "thingfabric.dev/go-fabric/cluster/spec/actions"
@@ -165,6 +166,10 @@ func (a *demoActions) HandleAction(ctx context.Context, req node.ActionRequest) 
 // fabric reads the directory empty (filtered) or redacted (unfiltered).
 const demoEcosystemFabric datatype.FabricIndex = 1
 
+// demoEcosystemEdited is when the ecosystem's names and places were last
+// edited, an epoch-us: 2026-01-01.
+var demoEcosystemEdited = matterMicros(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+
 // demoEcosystem is a static [node.EcosystemDirectory]: the air
 // quality sensor as the ecosystem behind the bridge knows it, in one room.
 type demoEcosystem struct{ name string }
@@ -177,14 +182,16 @@ func (e demoEcosystem) EcosystemDevices(context.Context) []ecodef.EcosystemDevic
 	original := datatype.EndpointNumber(1)
 	airQuality := contract.MeasurementClassDeviceType(contract.MeasurementCO2)
 	return []ecodef.EcosystemDeviceStruct{{
-		DeviceName:       &name,
-		OriginalEndpoint: &original,
+		DeviceName:         &name,
+		DeviceNameLastEdit: &demoEcosystemEdited,
+		OriginalEndpoint:   &original,
 		DeviceTypes: []ecodef.DeviceTypeStruct{{
 			DeviceType: airQuality,
 			Revision:   deviceTypeRevision(airQuality),
 		}},
-		UniqueLocationIds: []string{"living-room"},
-		FabricIndex:       demoEcosystemFabric,
+		UniqueLocationIds:         []string{"living-room"},
+		UniqueLocationIdsLastEdit: demoEcosystemEdited,
+		FabricIndex:               demoEcosystemFabric,
 	}}
 }
 
@@ -197,6 +204,7 @@ func (demoEcosystem) EcosystemLocations(context.Context) []ecodef.EcosystemLocat
 			FloorNumber:  spec.Nullable[int16]{Value: 0},
 			AreaType:     spec.Nullable[uint8]{Null: true},
 		},
-		FabricIndex: demoEcosystemFabric,
+		LocationDescriptorLastEdit: demoEcosystemEdited,
+		FabricIndex:                demoEcosystemFabric,
 	}}
 }

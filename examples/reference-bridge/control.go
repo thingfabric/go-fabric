@@ -86,6 +86,9 @@ type pipeCommand struct {
 	// Command is SendOnOffToBindings' "on" or "off" (light_switch.go;
 	// matter.js backchannel.ts:182-186 at effbe2151).
 	Command string `json:"Command"`
+	// SetupCode is the QR or manual code of FabricSyncPairDevice and
+	// FabricSyncAddBridge (fabric_sync.go).
+	SetupCode string `json:"SetupCode"`
 	// Type is ModeChange's (ToggleFailTransition, TC-DISHM-2.1).
 	Type string `json:"Type"`
 	// AmbientContextType and ObjectCount are the ACS commands'
@@ -411,6 +414,9 @@ func (f *fleet) applyPipeCommand(ctx context.Context, cmd pipeCommand) error {
 		return f.bridgeSim.add(ctx)
 	case "removeBridgedLight":
 		return f.bridgeSim.remove(ctx)
+	// --- the fabric-synchronizing administrator (--fabric-sync-sim, fabric_sync.go) ---
+	case "FabricSyncApprove", "FabricSyncPairDevice", "FabricSyncAddBridge", "FabricSyncSyncFrom", "FabricSyncRemoveDevice":
+		return f.fabricSync.pipe(ctx, cmd)
 	case "OtaProviderConsent":
 		// The test OTA provider of --ota-provider (ota_provider.go).
 		return f.otaImages.pipeCommand(cmd)

@@ -212,6 +212,10 @@ const (
 	// JointFabricAdministrator endpoint
 	// (examples/reference-bridge/jointfabric.go).
 	variantJointFabric = "jointfabric-sim"
+	// variantFabricSync is the daemon with --fabric-sync-sim: a
+	// fabric-synchronizing administrator with CommissionerControl on the
+	// Aggregator (examples/reference-bridge/fabric_sync.go).
+	variantFabricSync = "fabric-sync-sim"
 	// variantThread is the daemon with --otbr against the virtual OTBR
 	// agent (script/otbr-virtual-test.sh): the ThreadBorderRouter endpoint
 	// with ThreadNetworkDirectory and the root's ThreadNetworkDiagnostics
@@ -234,6 +238,9 @@ const (
 	// dtJointFabricAdministrator is the --jointfabric-sim administrator:
 	// JointFabricAdministrator and JointFabricDatastore.
 	dtJointFabricAdministrator = 0x0130
+	// dtAggregator is the node's Aggregator, which serves
+	// CommissionerControl with --fabric-sync-sim only.
+	dtAggregator = 0x000E
 	// dtThreadBorderRouter is the --otbr border router:
 	// ThreadBorderRouterManagement, ThreadNetworkDiagnostics and
 	// ThreadNetworkDirectory.
@@ -246,6 +253,7 @@ const (
 var variantDeviceTypes = map[string][]uint32{
 	variantCamera:      {dtCamera, dtChime},
 	variantJointFabric: {dtJointFabricAdministrator},
+	variantFabricSync:  {dtAggregator},
 	variantThread:      {dtThreadBorderRouter},
 }
 
@@ -296,24 +304,6 @@ type recordedFailure struct {
 // startUpOnBridged classifies the cases that power-cycle the bridge and
 // expect a bridged light's start-up attribute applied.
 const startUpOnBridged = "the case reboots the DUT and expects the light's StartUpOnOff / StartUpColorTemperatureMireds applied; matter.js applies the start-up attributes only on an endpoint no Aggregator owns (OnOffServer.ts and ColorControlServer.ts initialize: !endpoint.ownerOfType(AggregatorEndpoint)) — a bridge restart is not the bridged device's power cycle — and every light here is bridged"
-
-// The causes of the absent entries (family.absent), measured in the
-// harness image of chip 6170af84 (/etc/chip-version 6170af84) on
-// 2026-11-24: that image's /bin/generate-test-descriptor, byte-identical to
-// matter.js 862ad75f's support/chip/support/generate-test-descriptor,
-// imports every src/python_testing/*.py and skips a file whose import
-// raises (lines 290-296 at 862ad75f, 282-285 at effbe2151, the matter.js commit
-// of the 043d5633 base image); re-run in the image it writes the shipped
-// /lib/test-descriptor.json and names each skipped file with its error on
-// stderr. In the 043d5633 image the cause is not re-measured, nor is it
-// measured that the image's generator is effbe2151's (the image lift's
-// plan, risk 6): an entry whose case the image's descriptor files after
-// all fails TestChipPythonCasesCovered once the family run's golden file
-// lists it, and the case is then classified from its run.
-const (
-	// absentNoNDEF: the case file imports matter.testing.nfc, which imports ndef (NFC).
-	absentNoNDEF = "not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, and generate-test-descriptor skips a file whose import raises (:290-296 at matter.js 862ad75f). Measured in the chip 6170af84 image (generate-test-descriptor re-run there: No module named 'ndef'); in the 043d5633 image not re-measured — TestChipPythonCasesCovered fails on this row once a family run's golden file lists the case"
-)
 
 // Device types of the reference daemon's bridged endpoints
 // (examples/reference-bridge/fleet*.go), named for the family table.
@@ -631,15 +621,14 @@ var chipFamilies = []family{
 	},
 	{
 		name: "DD",
-		absent: map[string]gap{
-			"1.5":  {classHarness, absentNoNDEF, false},
-			"3.23": {classHarness, absentNoNDEF, false},
-			"3.24": {classHarness, absentNoNDEF, false},
-			// New at chip 043d5633, NFC commissioning cases importing
-			// matter.testing.nfc as 3.23 and 3.24 do (TC_DD_3_25.py:25).
-			"3.25": {classHarness, absentNoNDEF, false},
-			"3.26": {classHarness, absentNoNDEF, false},
-			"3.27": {classHarness, absentNoNDEF, false},
+		// The NFC cases name no PICS; TC-DD-1.5 does (MCORE.DD.NFC) and is
+		// not applicable by it.
+		exclude: map[string]gap{
+			"3.23": {classHarness, "TC_DD_3_23.py asks an operator to hold the DUT's NFC interface to an NFC reader (:106) and reads the tag through that reader (:113); the daemon has no NFC interface (MCORE.DD.NFC=0) and a harness runner no reader", false},
+			"3.24": {classHarness, "TC_DD_3_24.py asks an operator to hold the DUT's NFC interface to an NFC reader (:72) and reads the tag through that reader (:79); the daemon has no NFC interface (MCORE.DD.NFC=0) and a harness runner no reader", false},
+			"3.25": {classHarness, "TC_DD_3_25.py asks an operator to hold the DUT's NFC interface to an NFC reader (:81) and reads the tag through that reader (:88); the daemon has no NFC interface (MCORE.DD.NFC=0) and a harness runner no reader", false},
+			"3.26": {classHarness, "TC_DD_3_26.py asks an operator to hold the DUT's NFC interface to an NFC reader (:83) and reads the tag through that reader (:90); the daemon has no NFC interface (MCORE.DD.NFC=0) and a harness runner no reader", false},
+			"3.27": {classHarness, "TC_DD_3_27.py asks an operator to hold the DUT's NFC interface to an NFC reader (:111) and reads the tag through that reader (:118); the daemon has no NFC interface (MCORE.DD.NFC=0) and a harness runner no reader", false},
 		},
 		// TC_DD_1_16_17.py is a MatterTestUncommissionedDevice case: it
 		// parses the onboarding payload and checks the commissionable
@@ -693,8 +682,8 @@ var chipFamilies = []family{
 	{name: "GRPKEY"},
 	{
 		name: "IDM",
-		absent: map[string]gap{
-			"10.7": {classHarness, absentNoNDEF, false},
+		exclude: map[string]gap{
+			"10.7": {classHarness, "TC_IDM_10_7.py asks an operator to hold the DUT's NFC interface to an NFC reader (:39) and reads the tag through that reader (:56); the daemon has no NFC interface (MCORE.DD.NFC=0) and a harness runner no reader", false},
 		},
 		args: map[string][]string{
 			// The bridge mounts Identify on every bridged endpoint, including
@@ -885,17 +874,19 @@ var chipFamilies = []family{
 	// Test_TC_PSCFG_2_1.yaml reads Sources (config endpoint: 0).
 	{name: "ACT"},
 	{name: "PSCFG"},
+	// ECOINFO, CCTRL and MCORE_FS: chip's CI runs them against its own
+	// fabric-sync apps, whose console it writes to. Here they take the path of
+	// a test lab: the DUT is the daemon as a fabric-synchronizing
+	// administrator, and the operator's part of each prompt is carried out
+	// through its app pipe (fabricsync_test.go casePrompts).
+	{name: "ECOINFO", variant: variantFabricSync, labPath: map[string]bool{"2.1": true, "2.2": true}},
 	{
-		// EcosystemInformation is on the air quality sensor, but both CHIP
-		// cases bring their own DUT: a fabric-sync admin and bridge pair the
-		// runner starts itself (fabric-sync-app.py, in the CI arguments of
-		// TC_ECOINFO_2_1.py and TC_ECOINFO_2_2.py, header lines 24-27 at
-		// 043d5633).
-		name: "ECOINFO",
-		exclude: map[string]gap{
-			"2.1": {classHarness, "TC_ECOINFO_2_1.py runs against the fabric-sync app it starts itself (CI arguments, header lines 24-27: app: examples/fabric-admin/scripts/fabric-sync-app.py), not against a commissioned DUT", false},
-			"2.2": {classHarness, "TC_ECOINFO_2_2.py runs against the fabric-sync app it starts itself (CI arguments, header lines 24-27: app: examples/fabric-admin/scripts/fabric-sync-app.py), not against a commissioned DUT", false},
-		},
+		name: "CCTRL", deviceType: dtAggregator, variant: variantFabricSync,
+		labPath: map[string]bool{"2.1": true, "2.2": true, "2.3": true},
+	},
+	{
+		name: "MCORE_FS", variant: variantFabricSync,
+		labPath: map[string]bool{"1.1": true, "1.2": true, "1.3": true, "1.4": true, "1.5": true},
 	},
 	// --- application clusters ----------------------------------------------
 	{name: "ACFREMON", deviceType: dtAirPurifier},
