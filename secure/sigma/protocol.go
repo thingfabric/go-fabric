@@ -562,7 +562,7 @@ func (r *Responder) ProcessSigma1(sigma1Bytes []byte) (Sigma1ProcessResult, erro
 // (caller should fall through to Full Sigma), or (_, false, err) on a
 // hard failure.
 //
-// KDF / MIC logic mirrors matter.js CaseServer.ts::#resume lines 139-213.
+// KDF / MIC logic mirrors matter.js CaseServer.ts:157-229 (#resume).
 func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) { //nolint:funlen // single-purpose resumption: judge on locals, then commit
 	// Captured before anything can change it so [ResumeInfo] can report
 	// what the fast path did with the session id rather than only what
@@ -593,7 +593,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 
 	// KDFSR1: peerResumeKey = HKDF(sharedSecret,
 	//     initiatorRandom || peerResumptionId, "Sigma1_Resume", 16)
-	// matter.js CaseServer.ts line 146-149.
+	// matter.js CaseServer.ts:164-168.
 	sr1Salt := make([]byte, 0, RandomSize+ResumptionIDSize)
 	sr1Salt = append(sr1Salt, sigma1.InitiatorRandom[:]...)
 	sr1Salt = append(sr1Salt, sigma1.ResumptionID...)
@@ -608,7 +608,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	// matter.js uses crypto.decrypt which verifies the tag on decrypt.
 	// We verify by re-encrypting and comparing — equivalent since AES-CCM
 	// with empty plaintext is deterministic under a fixed key+nonce.
-	// matter.js CaseServer.ts line 153.
+	// matter.js CaseServer.ts:170-179, the decrypt CaseServer.ts:171.
 	if !verifyResumeMIC(peerResumeKey, sigma1.InitiatorResumeMIC, nonceResume1MIC) {
 		// Bad MIC → fall through to Full Sigma per spec §4.14.2.3.
 		return Sigma1ProcessResult{}, false, nil
@@ -644,7 +644,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 
 	// KDFSR2: resumeKey = HKDF(sharedSecret,
 	//     initiatorRandom || localResumptionId, "Sigma2_Resume", 16)
-	// matter.js CaseServer.ts line 182-183.
+	// matter.js CaseServer.ts:202-203.
 	sr2Salt := make([]byte, 0, RandomSize+ResumptionIDSize)
 	sr2Salt = append(sr2Salt, sigma1.InitiatorRandom[:]...)
 	sr2Salt = append(sr2Salt, freshResumptionID...)
@@ -655,7 +655,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	sc.add("resume.s2rk", resumeKey)
 
 	// Sigma2ResumeMIC = AES-CCM-Encrypt(resumeKey, empty,
-	//     nonce="NCASE_SigmaS2"). matter.js CaseServer.ts line 184.
+	//     nonce="NCASE_SigmaS2"). matter.js CaseServer.ts:204.
 	sigma2ResumeMIC, err := sealResumeMIC(resumeKey, nonceResume2MIC)
 	if err != nil {
 		return Sigma1ProcessResult{}, false, fmt.Errorf("sigma resume: Sigma2ResumeMIC: %w", err)
@@ -664,7 +664,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	// Derive operational session keys via HKDF(sharedSecret,
 	//     initiatorRandom || peerResumptionId, "SessionResumptionKeys", 48).
 	// Salt uses the PEER's resumption id (the one they presented in Sigma1),
-	// mirroring matter.js CaseServer.ts line 165:
+	// mirroring matter.js CaseServer.ts:185:
 	// `secureSessionSalt = Bytes.concat(peerRandom, peerResumptionId)`.
 	keySalt := make([]byte, 0, RandomSize+ResumptionIDSize)
 	keySalt = append(keySalt, sigma1.InitiatorRandom[:]...)

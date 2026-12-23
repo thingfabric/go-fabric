@@ -4469,12 +4469,16 @@ to the delegate to compare (`CommissionerControlCluster.cpp:207`,
 no line of the cluster's directory — the delegate under `examples/fabric-sync`
 was not read (unverified); an approval has no timeout. `core.CommissionerControl`
 mints passcode, discriminator and salt from `crypto/rand` per request,
-compares node id *and* accessing fabric index, and takes
-`ApprovalTimeout`/`ApprovalValidity` (0 = chip's wait-forever and
-never-expire); the TIMEOUT and FAILURE result codes for a timed-out or
+compares node id *and* accessing fabric index, and bounds both waits,
+`ApprovalTimeout` and `ApprovalValidity`, with 300 s each, where the
+example has no timer on the waiting state
+(`CommissionerControlDelegate.cpp:117-121`, `:142-147` at `043d5633`): the
+node has one slot for the clients of all fabrics, and without an end one of
+them can keep it. The length is the window's own, the longest time the
+cluster's exchange has; `core.NoApprovalLimit` sets no end; the TIMEOUT and FAILURE result codes for a timed-out or
 denied approval are this module's choice. The vid/pid of the request is
 not checked by the server, as chip checks it at discovery
-(`src/controller/SetUpCodePairer.cpp:690-707`): the port exposes
+(`src/controller/SetUpCodePairer.cpp:700-744` at `043d5633`): the port exposes
 `CommissioningApprovalRequest.Matches` for the host's commissioner.
 Report AS.
 
@@ -4487,7 +4491,7 @@ Review II, phase 4 (2026-11-14): connectedhomeip's
 exports the review read and was not re-read; what this entry says of it is
 unverified.
 
-Review II, phase 6a (R2-P6-sup-1009, owner decision 150): the node holds one request slot, freed only by the approving client's CommissionNode — used, or past `ApprovalValidity` — or by a restart; neither the clock nor a fabric's removal frees it, as chip's example delegate: the idle check (`examples/fabric-sync/bridge/CommissionerControlDelegate.cpp:77` at `6170af84`), the validation of a CommissionNode (`:139-147`), the slot freed at the end of `HandleCommissionNode` (`:201`, `ResetDelegateState`) and when the event cannot be generated (`:126`); the file has no clock and no fabric-removal path (read `:45-203`). Mirrored though a request nobody approves keeps the slot until a restart.
+Review II, phase 6a (R2-P6-sup-1009, owner decision 150), changed since: the slot is freed by the approving client's CommissionNode, by the end of either wait, by the removal of the request's fabric, or by a restart. connectedhomeip's example frees it at the end of `HandleCommissionNode` (`examples/fabric-sync/bridge/CommissionerControlDelegate.cpp:201` at `043d5633`) and when the event cannot be generated (`:126`).
 
 ### BD-Matter-ControllerFabric-OneRecord — the controller keeps one fabric per database, with its key and NOC, and resumes sessions from memory only
 

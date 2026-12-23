@@ -348,7 +348,7 @@
     {
       "file": "cluster/core/commissioner_control.go",
       "tree": "connectedhomeip",
-      "line": 36,
+      "line": 37,
       "citation": "examples/fabric-sync/bridge/CommissionerControlDelegate.cpp:33-35",
       "resolved": "examples/fabric-sync/bridge/CommissionerControlDelegate.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -832,7 +832,7 @@
     {
       "file": "controller/commissioner/flow_test.go",
       "tree": "connectedhomeip",
-      "line": 478,
+      "line": 508,
       "citation": "src/controller/CHIPDeviceController.cpp:2302-2330",
       "resolved": "src/controller/CHIPDeviceController.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

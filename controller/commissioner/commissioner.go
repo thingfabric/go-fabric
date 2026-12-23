@@ -524,7 +524,8 @@ func (c *Commissioner) giveUpPASE(ctx context.Context) func(*exchange.Session, e
 
 // closePASE closes the PASE session and the channel it ran over, as
 // closing a BLE session's MessageChannel closes its BLE channel
-// (matter.js packages/protocol/src/protocol/MessageChannel.ts:179-191). The
+// (matter.js packages/protocol/src/protocol/MessageChannel.ts:191-206, the
+// channel's close MessageChannel.ts:199-201). The
 // session is given up without a CloseSession on the wire, as matter.js's
 // initiateForceClose does (NodeSession.ts:450-453), so a close that fails
 // never masks the error that ended the commissioning.
@@ -658,7 +659,8 @@ func (c *Commissioner) logFor(opts Options) *slog.Logger {
 // Mirrors matter.js ControllerCommissioner.establishPase (ControllerCommissioner.ts:370-394): the
 // candidates, the connection, then ContinueAfterPASE's decision; a session
 // it refuses is disarmed (disarmPASE) before it is closed, ahead of
-// matter.js, which only force-closes it (:368-373 at effbe2151).
+// matter.js, which only force-closes it (ControllerCommissioner.ts:386-391
+// at effbe2151).
 func (c *Commissioner) EstablishPASE(ctx context.Context, opts PASEOptions) (*exchange.Session, *discovery.Device, error) {
 	if opts.Timeout == 0 {
 		opts.Timeout = DefaultPASETimeout

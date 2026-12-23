@@ -69,11 +69,10 @@ func sendGiveUpBudget(t *testing.T, pr *peer.Peer, s *exchange.Session) time.Dur
 // longer knows. The first interaction on it fails as unresponsive within
 // the MRP budget of the session's parameters and drops the session (every
 // session of the peer created before the exchange — matter.js
-// MessageExchange.ts:643-650 → ExchangeManager.ts:622-644 →
+// MessageExchange.ts:656-667 → ExchangeManager.ts:622-644 →
 // SessionManager.ts:727-746); the next one establishes CASE again by
-// itself (PeerExchangeProvider.ts:74-83, Peer.ts:423-453), as matter.js
-// retries no failed interaction (ClientInteraction.ts:1247-1264,
-// InteractionMessenger.ts:1096-1100). A sustained subscription comes back
+// itself (PeerExchangeProvider.ts:74-83, Peer.ts:423-453); the failed
+// interaction itself is not sent again. A sustained subscription comes back
 // on a new session by itself (ClientInteraction.ts:1156-1159,
 // PeerAddressMonitor.ts:258-260). Owner decision 49.
 func TestControllerRecoversFromASilentRestart(t *testing.T) {

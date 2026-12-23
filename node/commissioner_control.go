@@ -29,7 +29,8 @@ type CommissionerControlConfig struct {
 	// bridge states FabricSynchronization.
 	SupportedDeviceCategories commctrldef.SupportedDeviceCategoryBitmap
 	// ApprovalTimeout and ApprovalValidity are
-	// mattercore.CommissionerControlConfig's.
+	// mattercore.CommissionerControlConfig's: 0 takes the default of five
+	// minutes, mattercore.NoApprovalLimit sets no end.
 	ApprovalTimeout, ApprovalValidity time.Duration
 }
 

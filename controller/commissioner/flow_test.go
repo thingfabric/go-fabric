@@ -41,6 +41,16 @@ type failsafeDevice struct {
 	arms []uint16
 }
 
+// commissioningInfoWithoutMaximum is a BasicCommissioningInfo that states the
+// default fail-safe length alone.
+type commissioningInfoWithoutMaximum struct{ expiry uint16 }
+
+func (v commissioningInfoWithoutMaximum) EncodeTLV(e *tlv.Encoder, tag tlv.Tag) {
+	e.StartStruct(tag)
+	e.PutUint(tlv.ContextTag(0), uint64(v.expiry))
+	_ = e.EndContainer()
+}
+
 func (d *failsafeDevice) armed() []uint16 {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -188,6 +198,26 @@ func TestFlowRearmsBelowHalf(t *testing.T) {
 	}
 	if got := dev.armed(); got[len(got)-1] != 900 {
 		t.Fatalf("capped arm %v", got)
+	}
+}
+
+// TestFlowRefusesAnInfoWithoutTheMaximum: a BasicCommissioningInfo without
+// MaxCumulativeFailsafeSeconds ends the step. Read as 0 it capped the length to
+// 0, and an ArmFailSafe of 0 seconds ends the fail-safe instead of arming it.
+func TestFlowRefusesAnInfoWithoutTheMaximum(t *testing.T) {
+	t.Parallel()
+	dev := &failsafeDevice{}
+	f, _ := newTestFlow(t, func(req imRequest) (uint8, []byte, bool) {
+		if req.opcode == im.OpcodeReadRequest {
+			return im.OpcodeReportData, reportOf(gencomm.ClusterID, gencomm.AttrBasicCommissioningInfo, commissioningInfoWithoutMaximum{expiry: 60}), true
+		}
+		return dev.handle(req)
+	})
+	if _, err := f.armFailsafe(context.Background(), 0); !errors.Is(err, errUnexpectedResponse) || !strings.Contains(err.Error(), "MaxCumulativeFailsafeSeconds") {
+		t.Errorf("error %v, want the missing field refused", err)
+	}
+	if got := dev.armed(); len(got) != 0 {
+		t.Errorf("ArmFailSafe expiries %v, want none", got)
 	}
 }
 

@@ -378,8 +378,9 @@ func (a *AccessControl) OnAttributeChange(cb func(ctx context.Context, change co
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Returns the current per-cluster monotonic counter bumped on every
-// successful ACL replace. Mirrors matter.js AccessControlServer.ts
-// DataVersion tracking on ACL attribute mutations.
+// successful ACL replace. matter.js advances a cluster's version when a
+// transaction changed a value
+// (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673).
 func (a *AccessControl) MatterDataVersion() datatype.DataVersion { return a.dataVersion.Current() }
 
 // MatterDropFabric implements [contract.FabricScopedState]. It purges

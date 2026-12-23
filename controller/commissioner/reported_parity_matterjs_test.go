@@ -172,10 +172,9 @@ func TestReportedValueDecodedByShapeParityMatterjs(t *testing.T) {
 	})
 }
 
-// TestArmFailsafeTakesBasicCommissioningInfoByShape: the flow arms with a
-// BasicCommissioningInfo that lacks MaxCumulativeFailsafeSeconds (the
-// commissioning expiry left undefined), and refuses one whose shape does
-// not decode as no BasicCommissioningInfo — matter.js dereferences the
+// TestArmFailsafeTakesBasicCommissioningInfoByShape: the flow refuses a
+// BasicCommissioningInfo whose shape does not decode as no
+// BasicCommissioningInfo — matter.js dereferences the
 // value it could not decode and fails there too
 // (ControllerCommissioningFlow.ts:894-905 at effbe2151). Review II,
 // F-db021da0-15.
@@ -190,20 +189,6 @@ func TestArmFailsafeTakesBasicCommissioningInfoByShape(t *testing.T) {
 			return dev.handle(req)
 		}
 	}
-	t.Run("without MaxCumulativeFailsafeSeconds", func(t *testing.T) {
-		t.Parallel()
-		f, _ := newTestFlow(t, device(encodableFunc(func(e *tlv.Encoder, tag tlv.Tag) {
-			e.StartStruct(tag)
-			e.PutUint(tlv.ContextTag(0), 60)
-			_ = e.EndContainer()
-		})))
-		if _, err := f.armFailsafe(context.Background(), 0); err != nil {
-			t.Fatal(err)
-		}
-		if _, expiry := f.failsafeTimes(); !expiry.IsZero() {
-			t.Fatalf("commissioning expiry %v, want undefined", expiry)
-		}
-	})
 	t.Run("of the wrong shape", func(t *testing.T) {
 		t.Parallel()
 		f, _ := newTestFlow(t, device(encodableFunc(func(e *tlv.Encoder, tag tlv.Tag) { e.PutUint(tag, 7) })))

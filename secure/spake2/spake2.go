@@ -284,10 +284,12 @@ func NewVerifierFromValue(w0Bytes, lBytes []byte) (*VerifierContext, error) {
 	// against a verifier that proves nothing. The verifier is
 	// commissioner-supplied (OpenCommissioningWindow carries the
 	// PAKEPasscodeVerifier verbatim), so the degenerate value has to be
-	// rejected here rather than reaching the Pake1 arithmetic. Every
-	// verifier a conformant commissioner derives lands in [1, n-1]
-	// (chip Spake2p::ComputeW0W1 reduces mod n-1 and adds 1), so this
-	// rejects only malformed input.
+	// rejected here rather than reaching the Pake1 arithmetic. A
+	// commissioner derives w0 as the PBKDF output modulo the group order
+	// (connectedhomeip src/crypto/CHIPCryptoPAL.cpp:548-551 with FELoad,
+	// src/crypto/CHIPCryptoPALOpenSSL.cpp:1182-1194; [PBKDF] here), which
+	// is zero only with negligible probability, so this rejects malformed
+	// input.
 	if new(big.Int).Mod(w0, curve().Params().N).Sign() == 0 {
 		return nil, fmt.Errorf("%w: w0 is zero modulo the group order", ErrInvalidPasscode)
 	}

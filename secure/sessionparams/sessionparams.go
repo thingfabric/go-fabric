@@ -24,11 +24,9 @@ import (
 // matter.js packages/protocol/src/common/SupportedTransportsBitmap.ts:9-22:
 // bit 0 is reserved, tcpClient is BitFlag(1), tcpServer is BitFlag(2).
 const (
-	// TransportTCPClient: TCP client mode; the node MAY open a connection
-	// to a TCP server (Core §4.3.4).
+	// TransportTCPClient: the node can act as a TCP client (Core §4.3.4).
 	TransportTCPClient uint16 = 1 << 1
-	// TransportTCPServer: TCP server mode; the node SHALL listen for
-	// connections (Core §4.3.4).
+	// TransportTCPServer: the node accepts TCP connections (Core §4.3.4).
 	TransportTCPServer uint16 = 1 << 2
 )
 
@@ -39,7 +37,7 @@ const MinTCPSpecificationVersion uint32 = 0x01050000
 
 // DefaultMaxTCPMessageSize is matter.js's fallback for
 // MaxTCPMessageSize when a TCP-capable node states none
-// (SessionParameters.ts:152, PaseMessages.ts:54 "default: 64000").
+// (SessionParameters.ts:187, PaseMessages.ts:54 "default: 64000").
 const DefaultMaxTCPMessageSize uint32 = 64000
 
 // Parameters is one SessionParameters structure. A zero field is "not

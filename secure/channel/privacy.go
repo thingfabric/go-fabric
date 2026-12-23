@@ -81,11 +81,9 @@ func DerivePrivacyKey(sessionKey []byte) ([]byte, error) {
 //	mask    = AES-Encrypt(PrivacyKey, 0x01 || nonce || 0x0001)
 //
 // Header privacy is AES-CTR (expressed as AES-CCM with L=2 and empty
-// AAD). The protected header region never exceeds one AES block, so a
-// single keystream block suffices: the AES-CCM counter block for the
-// first payload block is 0x01 || nonce || 0x0001 (flags = L-1 = 1,
-// counter = 1). XORing that keystream over the region both masks and
-// unmasks. Mirrors matter.js
+// AAD). The keystream block for counter 1 is 0x01 || nonce || 0x0001; a
+// region longer than one block needs [PrivacyKeystream]. XORing the
+// keystream over the region both masks and unmasks. Mirrors matter.js
 // packages/protocol/src/codec/MessagePrivacy.ts:38-56 (buildNonce +
 // obfuscate) and chip src/transport/CryptoContext.cpp:168-176.
 //
@@ -165,11 +163,11 @@ func PrivacyKeystream(privacyKey []byte, sessionID datatype.SessionID, mic []byt
 // end would otherwise stay masked while the caller believes the whole
 // region was handled.
 //
-// The caller is responsible for selecting the correct slice: per
-// Spec §4.4.1.1 + §4.4.3.1, the privacy-protected portion is the
-// portion of the message header AFTER the Message Flags byte, up to
-// (but not including) the Security Flags byte — i.e., the Session
-// ID + Message Counter + optional Source/Destination Node IDs.
+// The caller selects the region: the header from byte 4, behind Message
+// Flags, Session ID and Security Flags, which stay clear, to its end —
+// the Message Counter and the optional Source and Destination Node IDs
+// (matter.js packages/protocol/src/session/GroupSession.ts:322-324;
+// connectedhomeip src/transport/raw/MessageHeader.h:232-233).
 //
 // Privacy mode is XOR-symmetric: the same call recovers the
 // plaintext when applied to a previously-masked slice.

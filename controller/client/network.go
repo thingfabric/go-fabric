@@ -616,7 +616,7 @@ func (n *Node) adoptDefaultSubscription(s *Subscription, d *defaultSub) bool {
 }
 
 // bootstrapRead is the read a sustained default subscription performs
-// before its first attempt — SustainedSubscription.ts:187-204 reading the
+// before its first attempt — SustainedSubscription.ts:209-223 reading the
 // subscription's request, its version filters and event minimum, and
 // handing the result to the request's updated (here: the image).
 func (n *Node) bootstrapRead(ctx context.Context, req SubscribeRequest, emitEvents bool) error {

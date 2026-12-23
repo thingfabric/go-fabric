@@ -164,9 +164,11 @@ func TestCASEAndResumption(t *testing.T) {
 // the session and the record take the peer's CATs from its NOC, not the
 // stale record's — then a resumption carries the same CATs. Ports matter.js
 // CaseSessionCatsTest.ts "replaces the CATs of a rejected resumption with
-// the peer's CATs in full CASE", "uses the peer's CATs on a session we
-// initiate with full CASE" and "… with resumption", with and without CATs
-// in the device NOC (:24-148 at effbe2151; CaseClient.ts:355-366).
+// the peer's CATs in full CASE" (CaseSessionCatsTest.ts:150-181), "uses the
+// peer's CATs on a session we initiate with full CASE"
+// (CaseSessionCatsTest.ts:101-123) and "… with resumption"
+// (CaseSessionCatsTest.ts:125-148), with and without CATs in the device NOC,
+// at effbe2151 (CaseClient.ts:355-366).
 func TestCASEStaleRecordFallsBackToFullHandshake(t *testing.T) {
 	t.Parallel()
 	for _, deviceCATs := range [][]uint32{{0x0002_0001}, nil} {

@@ -109,18 +109,26 @@ func TestDefaultProviderIsWrittenDaily(t *testing.T) {
 		}
 		return err
 	})
-	advance(23*time.Hour + 30*time.Minute)
-	if n := strings.Count(log.String(), written); n != 2 {
-		t.Fatalf("%d writes within the day, want 2", n)
-	}
-	// A round takes the nodes subscribed when it begins. One whose subscription
-	// has just lapsed, in these long strides, has its turn a day later.
-	advance(time.Hour)
-	for day := 0; strings.Count(log.String(), written) == 2 && day < 5; day++ {
+	// Over 22 hours the site takes steps of more than twenty minutes, in which a
+	// device's report and the controller's timeout for it both come due: the
+	// subscriptions lapse and are made again after up to an hour, and a round
+	// leaves out a node that has none when it begins. So the last hours go in
+	// steps the subscriptions outlive, and each minute in which the round may
+	// begin starts with both nodes subscribed.
+	const earliest = 23*time.Hour + 50*time.Minute
+	first := site.Fake().Monotonic()
+	advance(22 * time.Hour)
+	subscribed()
+	var after time.Duration
+	for strings.Count(log.String(), written) == 2 && after < 25*time.Hour {
+		if after = site.Fake().Monotonic() - first; after < earliest {
+			advance(min(10*time.Minute, earliest-after))
+			continue
+		}
 		subscribed()
-		advance(24 * time.Hour)
+		advance(time.Minute)
 	}
-	if n := strings.Count(log.String(), written); n != 3 || provider(nodes[1]) != "ours" {
-		t.Fatalf("%d writes after the next rounds, the second node has %q; want it written once more", n, provider(nodes[1]))
+	if n := strings.Count(log.String(), written); n != 3 || after < earliest || provider(nodes[1]) != "ours" {
+		t.Fatalf("%d writes %v after the first round, the second node has %q; want it written once more, in the round a day later", n, after, provider(nodes[1]))
 	}
 }

@@ -102,11 +102,10 @@ type Chain struct {
 }
 
 // BuildTestChain returns a fresh DAC + PAI rooted at the embedded
-// CSA Test PAA (VID 0xFFF1). The PAI is generated once per call with
+// CSA test PAA without a vendor id (see [BuildTestChainAt]). The PAI is generated once per call with
 // a random key and the requested vendor ID; the DAC is generated
 // from a freshly-minted P-256 key with the given (vendor, product)
-// pair. Apple Home, Google Home, and chip-tool all accept this chain
-// without operator-supplied attestation material.
+// pair.
 //
 // The returned PAI key is discarded — only the certificate ships;
 // signing capability stays with the bridge via the DAC key.
@@ -189,11 +188,10 @@ func BuildTestChainAt(vid datatype.VendorID, pid uint16, now time.Time) (*Chain,
 		NotBefore:    notBefore,
 		NotAfter:     notAfter,
 		KeyUsage:     x509.KeyUsageDigitalSignature,
-		// Matter §6.2.2.1 mandates Extended Key Usage = clientAuth on
-		// the DAC. chip's DefaultDeviceAttestationVerifier verifies it
-		// strictly in 2026; Apple's verifier currently tolerates the
-		// absence but logs the gap. Mirror the spec to stay future-
-		// proof against strict-mode controllers.
+		// Extended Key Usage is optional on a DAC (Core §6.2.2.3); clientAuth
+		// is set here. connectedhomeip's format check does not look at it
+		// (src/crypto/CHIPCryptoPALOpenSSL.cpp:1385-1462) and matter.js's DAC
+		// has none.
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 		BasicConstraintsValid: true,
 		IsCA:                  false,
