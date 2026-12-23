@@ -76,7 +76,7 @@ bridge/bridge.go	d15f7aefbd02	mirrors behaviour	matter.js	packages/protocol/src/
 bridge/bridge_advertise.go	5263bf2bd244	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceAdvertiser.ts	whole	-
 bridge/bridge_assembly.go	1a10af00a0da	mirrors behaviour	matter.js	packages/node/src/node/integration/ProtocolService.ts	whole	-
 bridge/bridge_attach.go	741606133ad0	own	-	-	passages	-
-bridge/bridge_components_guard_test.go	a20c1da26511	own	-	-	whole	-
+bridge/bridge_components_guard_test.go	a66666310a30	own	-	-	whole	-
 bridge/bridge_helpers_test.go	b684bf9b2e42	own	-	-	passages	-
 bridge/bridge_lifecycle.go	b7dc99ce8f5c	mirrors behaviour	matter.js	packages/node/src/behavior/system/network/ServerNetworkRuntime.ts	whole	-
 bridge/bridgetest/bridgetest.go	59c4036301e7	own	-	-	whole	-
@@ -1284,8 +1284,8 @@ controller/internal/updates/deps.go	df2e85552862	mirrors behaviour	-	-	whole	-
 controller/internal/updates/diag.go	66398d50d2a4	own	-	-	whole	-
 controller/internal/updates/doc.go	78c61df8f9bf	own	-	-	whole	-
 controller/internal/updates/images_checksum_test.go	2fbf51d387b3	own	-	-	whole	-
-controller/internal/updates/kept.go	ff189de70be8	own	-	-	whole	-
-controller/internal/updates/manager.go	5fdf9ee0d6d9	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
+controller/internal/updates/kept.go	5c3f8a01bb9b	own	-	-	whole	-
+controller/internal/updates/manager.go	1651c8d7b8ba	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/internal/updates/manager_attempts.go	51d6f625b8a1	parallel structure	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/internal/updates/manager_check.go	e0d6c828486c	parallel structure	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/internal/updates/manager_consent.go	d364df8ffe74	parallel structure	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
@@ -2222,7 +2222,7 @@ script/statuscheck/testdata/cluster/fixture/fixture.go	8f00a754ff4d	own	-	-	whol
 script/surfacecheck/main.go	cc6138886f56	own	-	-	whole	-
 script/testparity/main.go	e35f72e1adc3	own	-	-	whole	-
 script/testparity/register.go	8cc043fbb906	own	-	-	whole	-
-script/testparity/register_test.go	3ed016405c0e	own	-	-	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
+script/testparity/register_test.go	9bddf47981db	own	-	-	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 script/testparity/render.go	809636a1fec6	own	-	-	whole	-
 secure/aesccm/aesccm.go	fd36fb474ad5	own	-	-	whole	-
 secure/aesccm/ccm_parity_matterjs_test.go	7c3d16ed2c9b	ported test	matter.js	packages/general/test/crypto/aes/CcmTest.ts	passages	-
