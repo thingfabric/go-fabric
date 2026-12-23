@@ -428,12 +428,12 @@ func addressOf(n *Node) *PeerAddress {
 	return nil
 }
 
-// noteLeave is the latch's listener: a leave of the fabric index being
-// removed, while the subscription is active, confirms the removal
-// (:430-436, the guard :433). matter.js's listener runs inside the
-// report's awaited emit, so a Leave of the priming report finds the
-// subscription inactive; live — whether it was active when the report
-// arrived — gives the Go listener the same answer (onLeave).
+// noteLeave shows a decommission's latch a Leave event. It counts for the
+// fabric index being removed, on an active subscription. live says whether
+// the subscription was active when the report arrived: the event may be
+// handled later than that, and a Leave in the priming report must not count
+// (onLeave). Mirrors matter.js CommissioningClient.ts:426-437 at effbe2151,
+// whose listener runs while the report is being processed.
 func (r *Registry) noteLeave(n *Node, fabricIndex datatype.FabricIndex, live bool) {
 	var l *leaveLatch
 	r.mu.Lock()

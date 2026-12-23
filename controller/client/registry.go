@@ -74,10 +74,10 @@ type RegistryConfig struct {
 
 // Errors of a [Registry].
 var (
-	// ErrFabricOperationInProgress: a commission, decommission or
-	// certificate update of the node is already running — matter.js
-	// FabricOperationInProgressError (packages/node/src/node/client/Peers.ts:88-92,
-	// :642-647 at effbe2151).
+	// ErrFabricOperationInProgress: the node has a fabric operation running,
+	// and takes one at a time — matter.js FabricOperationInProgressError
+	// (packages/node/src/node/client/Peers.ts:92, thrown at Peers.ts:642-647,
+	// effbe2151).
 	ErrFabricOperationInProgress = errors.New("client: a commission, decommission or certificate update of the node is already in progress")
 	// ErrNotCommissioned: the node has no peer address
 	// (CommissioningClient.ts:343-345); an unbound node's interactions
@@ -89,9 +89,9 @@ var (
 	// ErrNotLocated: a commission without an address
 	// (CommissioningClient.ts:220-223).
 	ErrNotLocated = errors.New("client: node has not been located")
-	// ErrForeignFabric: a peer address of a fabric we do not belong to
+	// ErrForeignFabric: a peer address of a fabric that is not ours
 	// (Peers.ts:446-448).
-	ErrForeignFabric = errors.New("client: peer address of a fabric we do not belong to")
+	ErrForeignFabric = errors.New("client: the peer address names a fabric that is not ours")
 )
 
 // idPrefix is the prefix of an allocated local id — matter.js
@@ -229,9 +229,9 @@ func (r *Registry) reserveID(id string) {
 	}
 }
 
-// allocateIDLocked is ClientNodeStores.allocateId (:77-81), past any id
-// a node already holds or is being created with (review II, R2-P1-ctl-01).
-// The caller holds mu.
+// allocateIDLocked is the counter's next "peerN" (ClientNodeStores.ts:77-81
+// at effbe2151), past any id a node already holds or is being created with
+// (review II, R2-P1-ctl-01). The caller holds mu.
 func (r *Registry) allocateIDLocked() string {
 	for {
 		id := idPrefix + strconv.Itoa(r.nextID)
@@ -471,7 +471,8 @@ func (r *Registry) bindPeer(h *held, p *peer.Peer) {
 	}
 }
 
-// unbindPeer stops following the peer of h's node (#unbindPeer, :746-763).
+// unbindPeer stops following the peer of h's node
+// (CommissioningClient.ts:871-888 at effbe2151).
 func (r *Registry) unbindPeer(h *held) {
 	r.mu.Lock()
 	stop := h.unfollow

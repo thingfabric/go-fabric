@@ -19,12 +19,11 @@ import (
 )
 
 // TestPeersLoadFailureParity ports matter.js's PeersLoadFailureTest
-// (packages/node/test/node/client/PeersLoadFailureTest.ts at 862ad75f):
-// a stored node whose peer names a fabric the controller does not have —
-// a peer store and a fabric store restored from different backups — is
-// kept, unavailable with the cause (Peers.ts:150-167 at effbe2151), the
-// warning logged once and naming it; the fabric's other node loads and is
-// the one commissioned node.
+// (packages/node/test/node/client/PeersLoadFailureTest.ts at effbe2151): the
+// controller has no fabric for the address of a stored node, as after a
+// restore of half the data. The node is kept, unavailable with the cause
+// (Peers.ts:150-167 at effbe2151), the warning logged once and naming it; the
+// fabric's other node loads and is the one commissioned node.
 func TestPeersLoadFailureParity(t *testing.T) {
 	t.Parallel()
 	log := &msgLog{}
@@ -158,16 +157,17 @@ func expectFailedNodeKept(t *testing.T, sr *scriptedRegistry, broken *client.Nod
 	}
 }
 
-// TestCompleteCommissioningOnNodeThatFailedToLoad: CompleteCommissioning
-// on the address of a stored node that failed to load fails with its load
-// error and erases nothing. Mirrors matter.js at effbe2151, read, not a
-// ported case: the already-commissioned check passes (Peers.ts:269-272,
-// lifecycle.isCommissioned false), forAddress returns the failed node
-// through its stored peerAddress (:278, :468-470), and runCommissioning
-// rejects it before the operation runs (#runFabricOperation, :638-656,
-// assertNotGone at :641; EndpointLifecycle.ts:146-175 CrashedDependencyError
-// with the construction error), so the node.delete() of the operation's
-// catch (:348-360) is never reached.
+// TestCompleteCommissioningOnNodeThatFailedToLoad: CompleteCommissioning on
+// the address of a stored node that failed to load fails with its load error
+// and erases nothing. Mirrors matter.js at effbe2151, read, not a ported
+// case: the already-commissioned check passes (Peers.ts:269-272,
+// lifecycle.isCommissioned false), forAddress returns the failed node through
+// its stored peerAddress (Peers.ts:278, Peers.ts:468-470), and
+// runCommissioning rejects it before the operation runs (#runFabricOperation,
+// Peers.ts:638-656, assertNotGone at Peers.ts:641;
+// EndpointLifecycle.ts:146-175 CrashedDependencyError with the construction
+// error), so the node.delete() of the operation's catch (Peers.ts:348-360) is
+// never reached.
 func TestCompleteCommissioningOnNodeThatFailedToLoad(t *testing.T) {
 	t.Parallel()
 	sr, broken := failedToLoad(t)

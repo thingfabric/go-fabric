@@ -41,8 +41,9 @@ import (
 // is an OnOff change of the light.
 
 // recordingStore wraps the controller's store: it can refuse the record of
-// the cache's fabric filter (refusingRecord, :631-656) and a version's
-// forgetting (refusingStorage, :744-764).
+// the cache's fabric filter (refusingRecord, ClientSubscribeTest.ts:633-658)
+// and a version's forgetting (refusingStorage,
+// ClientSubscribeTest.ts:745-764).
 type recordingStore struct {
 	client.Store
 	refuseRecord atomic.Bool
@@ -179,8 +180,9 @@ func (fp *filterPair) setAuto(t *testing.T, on bool) {
 	fp.run(t, func(ctx context.Context) error { return fp.node.SetAutoSubscribe(ctx, on) })
 }
 
-// restarted is restartedPeer (:356-361): the controller restarts, the
-// node is restored from the store and started (controller.start()).
+// restarted is restartedPeer (ClientSubscribeTest.ts:358-363): the controller
+// restarts, the node is restored from the store and started
+// (controller.start()).
 func (fp *filterPair) restarted(t *testing.T) *client.Node {
 	t.Helper()
 	id := fp.node.ID()
@@ -321,8 +323,8 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		if len(onOffOf(fp.node, true)) != 1 {
 			t.Fatal("no OnOff version before the switch")
 		}
-		// As loading a cluster with unlisted values does: the stored
-		// version stays.
+		// Memory forgets the version and the store keeps it, as after a load
+		// that found values outside the AttributeList.
 		client.InvalidateVersion(fp.node, fp.lightEP, onoffdef.ClusterID)
 		fp.setDefault(t, &client.SubscribeOptions{NoFabricFilter: true})
 		if f := onOffOf(fp.restarted(t), false); len(f) != 0 {
@@ -685,8 +687,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		fp.eventually(t, "the default subscription", fp.node.SubscriptionActive)
 		r := first()
 		fp.hooksSeen()
-		// Ends as an abort that lands before the subscription reported
-		// itself not live would.
+		// The end an abort brings when it comes first.
 		r.Closed(context.Background())
 		fp.eventually(t, "the status hooks", func() bool {
 			fp.mu.Lock()

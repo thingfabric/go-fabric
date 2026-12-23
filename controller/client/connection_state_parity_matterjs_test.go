@@ -72,7 +72,7 @@ func connectedPair(t *testing.T) (*clientPair, *stateLog) {
 	return cp, log
 }
 
-// loseSubscription is loseSubscription (:20-27).
+// loseSubscription is loseSubscription (ConnectionStateTest.ts:20-27).
 func (cp *clientPair) loseSubscription(t *testing.T) {
 	t.Helper()
 	if err := cp.site.Run(parityCtx(t), cp.pair.Device.Stop); err != nil {
@@ -87,7 +87,7 @@ func (cp *clientPair) state() client.ConnectionState { return cp.node.Connection
 // TestConnectionStateParityMatterJS ports the describe "ConnectionState"
 // (ConnectionStateTest.ts:29-207).
 func TestConnectionStateParityMatterJS(t *testing.T) {
-	// :34-41.
+	// ConnectionStateTest.ts:61-68.
 	t.Run("reports Connected with an active subscription", func(t *testing.T) {
 		cp, _ := connectedPair(t)
 		if cp.state() != client.Connected {
@@ -95,7 +95,7 @@ func TestConnectionStateParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :43-52.
+	// ConnectionStateTest.ts:70-79.
 	t.Run("transitions to Reconnecting when the subscription is lost", func(t *testing.T) {
 		cp, _ := connectedPair(t)
 		cp.loseSubscription(t)
@@ -104,7 +104,7 @@ func TestConnectionStateParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :54-67.
+	// ConnectionStateTest.ts:81-94.
 	t.Run("transitions to WaitingForDeviceDiscovery on an establishment-unresponsive signal", func(t *testing.T) {
 		cp, _ := connectedPair(t)
 		cp.loseSubscription(t)
@@ -114,7 +114,7 @@ func TestConnectionStateParityMatterJS(t *testing.T) {
 		cp.eventually(t, "WaitingForDeviceDiscovery", func() bool { return cp.state() == client.WaitingForDeviceDiscovery })
 	})
 
-	// :69-90.
+	// ConnectionStateTest.ts:96-117.
 	t.Run("emits connectionStateChanged once per transition and is idempotent under repeated signals", func(t *testing.T) {
 		cp, log := connectedPair(t)
 		mark := log.mark()
@@ -135,7 +135,7 @@ func TestConnectionStateParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :92-115.
+	// ConnectionStateTest.ts:119-142.
 	t.Run("recovers WaitingForDeviceDiscovery -> Reconnecting -> Connected", func(t *testing.T) {
 		cp, log := connectedPair(t)
 		cp.loseSubscription(t)
@@ -159,7 +159,7 @@ func TestConnectionStateParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :117-132.
+	// ConnectionStateTest.ts:144-159.
 	t.Run("transitions to Disconnected when disabled", func(t *testing.T) {
 		cp, log := connectedPair(t)
 		mark := log.mark()
@@ -172,7 +172,7 @@ func TestConnectionStateParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :134-144.
+	// ConnectionStateTest.ts:161-171.
 	t.Run("transitions to Disconnected when the node is stopped", func(t *testing.T) {
 		cp, _ := connectedPair(t)
 		cp.run(t, func(ctx context.Context) error { return cp.node.Stop(ctx) })
@@ -181,7 +181,7 @@ func TestConnectionStateParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :146-154.
+	// ConnectionStateTest.ts:173-181.
 	t.Run("transitions to Disconnected when its controller goes offline", func(t *testing.T) {
 		cp, _ := connectedPair(t)
 		cp.run(t, func(context.Context) error {
@@ -193,8 +193,8 @@ func TestConnectionStateParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :156-171. The controller restarts on its stores; the registry
-	// restores the node without starting it (no AutoStart).
+	// ConnectionStateTest.ts:183-198. The controller restarts on its stores;
+	// the registry restores the node without starting it (no AutoStart).
 	t.Run("reports Disconnected for a known peer that has not been started", func(t *testing.T) {
 		cp, _ := connectedPair(t)
 		id := cp.node.ID()
@@ -210,9 +210,9 @@ func TestConnectionStateParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :173-189. matter.js deletes the protocol peer's sessions without a
-	// word on the wire; the Go peer's are given up with a cause
-	// (Peer.Disconnect, matter.js Peer.disconnect's force close). The
+	// ConnectionStateTest.ts:200-216. matter.js deletes the protocol peer's
+	// sessions without a word on the wire; the Go peer's are given up with a
+	// cause (Peer.Disconnect, matter.js Peer.disconnect's force close). The
 	// state falls on the session loss alone; the sustained subscription
 	// re-establishes afterwards, so the assertion is the first transition.
 	t.Run("drops out of Connected when the last operational session is lost", func(t *testing.T) {

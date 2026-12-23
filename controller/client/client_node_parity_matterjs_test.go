@@ -219,8 +219,8 @@ func TestClientNodeParity(t *testing.T) {
 		if reg.Size() != 1 {
 			t.Fatalf("registry size %d, want 1", reg.Size())
 		}
-		// "Currently we only store 'last known good' address": one, the
-		// device's.
+		// One address is kept, the one last reached: the device's
+		// (ClientNodeTest.ts:231).
 		rec := cp.node.Record()
 		if len(rec.Addresses) != 1 || rec.Addresses[0].UDPAddr().String() != cp.pair.Device.Addr().String() {
 			t.Fatalf("addresses %v, want the device's %v", rec.Addresses, cp.pair.Device.Addr())

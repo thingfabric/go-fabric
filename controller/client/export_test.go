@@ -142,8 +142,8 @@ func KnownVersions(n *Node, req interaction.ReadRequest) []im.DataVersionFilter 
 	return n.s.withKnownVersions(newScope(req.Attributes, req.NoFabricFilter), req.DataVersionFilters, false)
 }
 
-// CacheFabricFiltered is the fabric filter of the interactions the cache
-// takes data from — matter.js clientStructureOf(peer).cacheFabricFiltered.
+// CacheFabricFiltered is matter.js's
+// clientStructureOf(peer).cacheFabricFiltered.
 func CacheFabricFiltered(n *Node) bool {
 	n.mu.RLock()
 	defer n.mu.RUnlock()

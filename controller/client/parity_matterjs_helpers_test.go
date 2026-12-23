@@ -171,8 +171,8 @@ func attributePath(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr 
 	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
-// clustersOf is ClientSubscribeTest.ts:75-84 clustersOf: the data
-// version of each cluster with attribute data in r.
+// clustersOf is clustersOf (ClientSubscribeTest.ts:75-83): the clusters r
+// reports attributes of, with their versions.
 func clustersOf(r *interaction.Report, into map[uint32]uint32) {
 	if r == nil {
 		return

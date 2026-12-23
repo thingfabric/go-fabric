@@ -120,7 +120,7 @@ var (
 	// ErrLoadFailed: a stored node that failed to load — [Node.LoadError]
 	// and its Start; the registry keeps it so its id stays visible
 	// (Peers.ts:150-167 at effbe2151).
-	ErrLoadFailed = errors.New("client: node is unavailable because it failed to load")
+	ErrLoadFailed = errors.New("client: the node could not be loaded from the store")
 	// ErrNotPersisted: a change of the node's record or settings took
 	// effect, but saving it failed; the error wraps the store's. The node
 	// works on with the change, and a restart loads what was saved before.

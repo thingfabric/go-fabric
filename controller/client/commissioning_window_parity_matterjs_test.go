@@ -114,7 +114,7 @@ func (r removeFabric) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // "CommissioningClient commissioning-window helpers"
 // (CommissioningWindowTest.ts:65-209).
 func TestCommissioningWindowParityMatterJS(t *testing.T) {
-	// :71-95.
+	// CommissioningWindowTest.ts:71-95.
 	t.Run("opens a window with a generated verifier and returns pairing codes", func(t *testing.T) {
 		wp := newWindowPair(t)
 		w := wp.openEnhanced(t, client.DefaultWindowTimeout)
@@ -137,9 +137,9 @@ func TestCommissioningWindowParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :97-130. The window takes whole seconds, so Seconds(300.5) arrives
-	// as 300; the verifier is proven by a second administrator
-	// commissioning with the returned passcode.
+	// CommissioningWindowTest.ts:97-130. The window takes whole seconds, so
+	// Seconds(300.5) arrives as 300; the verifier is proven by a second
+	// administrator commissioning with the returned passcode.
 	t.Run("returns the values it sent to the device and encoded in the pairing codes", func(t *testing.T) {
 		wp := newWindowPair(t)
 		w := wp.openEnhanced(t, 300500*time.Millisecond)
@@ -176,15 +176,16 @@ func TestCommissioningWindowParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :132-142. No window was ever open: the pre-emptive revoke meets
-	// WindowNotOpen.
+	// CommissioningWindowTest.ts:132-140. No window was ever open: the
+	// pre-emptive revoke meets WindowNotOpen.
 	t.Run("tolerates a WindowNotOpen error on the pre-emptive revoke (enhanced)", func(t *testing.T) {
 		wp := newWindowPair(t)
 		wp.openEnhanced(t, 0)
 	})
 
-	// :144-150. matter.js throws ImplementationError; the Go window
-	// refuses with ErrNoBasicWindow before sending anything.
+	// CommissioningWindowTest.ts:144-150. matter.js throws
+	// ImplementationError; the Go window refuses with ErrNoBasicWindow before
+	// sending anything.
 	t.Run("throws ImplementationError when the peer does not support the basic feature", func(t *testing.T) {
 		wp := newWindowPair(t)
 		err := wp.site.Run(windowCtx(t), func(ctx context.Context) error {
@@ -199,12 +200,12 @@ func TestCommissioningWindowParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :187-197. matter.js replaces the admin fabric's Fabric object first
-	// (FabricManager.replaceFabric), the regression being a removal
-	// callback on the replaced object; the Go window keys AdminFabricIndex
-	// on the index (CommissioningWindow.FabricRemoved), so the removal of
-	// the admin fabric — the administrator decommissioning itself — is the
-	// observable.
+	// CommissioningWindowTest.ts:187-197. matter.js replaces the admin
+	// fabric's Fabric object first (FabricManager.replaceFabric), the
+	// regression being a removal callback on the replaced object; the Go
+	// window keys AdminFabricIndex on the index
+	// (CommissioningWindow.FabricRemoved), so the removal of the admin fabric
+	// — the administrator decommissioning itself — is the observable.
 	t.Run("clears AdminFabricIndex when the admin fabric is removed after its Fabric object was replaced", func(t *testing.T) {
 		wp := newWindowPair(t)
 		wp.openEnhanced(t, 0)
@@ -230,10 +231,10 @@ func TestCommissioningWindowParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :199-207. The other fabric is a second administrator commissioned
-	// through a first window (matter.js adds a TestFabric directly); the
-	// window under test is opened afterwards, and the other administrator
-	// removes its own fabric.
+	// CommissioningWindowTest.ts:199-207. The other fabric is a second
+	// administrator commissioned through a first window (matter.js adds a
+	// TestFabric directly); the window under test is opened afterwards, and
+	// the other administrator removes its own fabric.
 	t.Run("keeps AdminFabricIndex when another fabric is removed", func(t *testing.T) {
 		wp := newWindowPair(t)
 		first := wp.openEnhanced(t, 0)

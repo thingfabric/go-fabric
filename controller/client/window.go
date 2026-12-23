@@ -40,7 +40,7 @@ const (
 // AdministratorCommissioning lacks the Basic (BC) feature — matter.js's
 // ImplementationError of openBasicCommissioningWindow
 // (CommissioningClient.ts:580-582 at effbe2151).
-var ErrNoBasicWindow = errors.New("client: the node does not support the basic commissioning method")
+var ErrNoBasicWindow = errors.New("client: the node has no Basic commissioning window")
 
 // WindowOptions configure [Node.OpenCommissioningWindow]; the zero value
 // opens an enhanced window.
@@ -87,10 +87,11 @@ type CommissioningWindow struct {
 //
 // matter.js takes those ids from the node's seeded state and refuses an
 // unseeded node; a node whose image lacks them reads them first. With
-// opts.Basic it is openBasicCommissioningWindow (:579-590): the Basic
-// feature of the image's AdministratorCommissioning (read when the image
-// lacks it), the stale window revoked, OpenBasicCommissioningWindow.
-// AdministratorCommissioning's commands are timed.
+// opts.Basic it is openBasicCommissioningWindow
+// (CommissioningClient.ts:579-590): the Basic feature of the image's
+// AdministratorCommissioning (read when the image lacks it), the stale window
+// revoked, OpenBasicCommissioningWindow. AdministratorCommissioning's
+// commands are timed.
 func (n *Node) OpenCommissioningWindow(ctx context.Context, timeout time.Duration, opts WindowOptions) (CommissioningWindow, error) {
 	if timeout == 0 {
 		timeout = DefaultWindowTimeout

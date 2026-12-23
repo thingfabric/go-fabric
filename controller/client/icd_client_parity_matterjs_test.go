@@ -183,7 +183,7 @@ func (p *icdPair) register(t *testing.T, o client.ICDRegisterOptions) {
 func subject(s uint64) *uint64 { return &s }
 
 // uncovered is the monitored subject IcdClientTest registers under so the
-// device's suppression does not fire (:165-173, 0xabcd).
+// device's suppression does not fire (IcdClientTest.ts:166-173, 0xabcd).
 var uncovered = client.ICDRegisterOptions{MonitoredSubject: subject(0xabcd)}
 
 func (p *icdPair) device() *node.Node { return p.pair.Device.Node() }
@@ -744,12 +744,12 @@ func TestIcdClientParity(t *testing.T) {
 		})
 		t.Run("has no nextExpectedCheckin while subscribed", func(t *testing.T) {
 			p := litOperatingPair(t)
-			// Let the subscription recreated for the registration establish:
-			// ten awaited 200 ms advances (IcdClientTest.ts:2272-2276), each
-			// one a Step that waits for the site to go quiet, so the
-			// recreate's exchanges finish between the clock moves. One 2 s
-			// step fired the timers in a row and the assertion saw the gap
-			// between the released and the new hold.
+			// The registration recreates the subscription; ten awaited 200 ms
+			// advances bring it up (IcdClientTest.ts:2272-2276), each one a
+			// Step that waits for the site to go quiet, so the recreate's
+			// exchanges finish between the clock moves. One 2 s step fired
+			// the timers in a row and the assertion saw the gap between the
+			// released and the new hold.
 			for range 10 {
 				p.advance(t, 200*time.Millisecond)
 			}
@@ -984,9 +984,8 @@ func containsVendor(vs []datatype.VendorID, v datatype.VendorID) bool {
 	return false
 }
 
-// requestRefreshOnNextCheckIn pulls the baseline back by 2^31 so the next
-// Check-In asks for a key refresh (IcdClientTest.ts:188-194); it returns
-// the pulled-back counter start.
+// requestRefreshOnNextCheckIn sets the counter start 2^31 lower, which makes
+// a refresh due (IcdClientTest.ts:188-194); it returns the lowered start.
 func (p *icdPair) requestRefreshOnNextCheckIn(t *testing.T) uint32 {
 	t.Helper()
 	start := p.fedPeer(t).CounterStart - 0x80000000
@@ -994,7 +993,8 @@ func (p *icdPair) requestRefreshOnNextCheckIn(t *testing.T) uint32 {
 	return start
 }
 
-// deviceKey is the key the device holds for the controller (IcdClientTest.ts:209-212).
+// deviceKey is the device's side of the shared key
+// (IcdClientTest.ts:209-212).
 func (p *icdPair) deviceKey(t *testing.T) []byte {
 	t.Helper()
 	regs := p.deviceServerRegistrations(t)

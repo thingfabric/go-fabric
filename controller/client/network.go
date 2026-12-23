@@ -47,14 +47,12 @@ func (n *Node) defaultRequest() SubscribeRequest {
 	return r
 }
 
-// endDefaultSubscription ends the default subscription and reports it not
-// subscribed if it was reported subscribed. Mirrors matter.js
+// endDefaultSubscription closes the default subscription and announces its
+// end when its start had been announced: one that closes before its adoption
+// ends without a word, whatever its ActiveChanged latched. Mirrors matter.js
 // NetworkClient.#endDefaultSubscription
 // (packages/node/src/behavior/system/network/NetworkClient.ts:243-252 at
-// effbe2151). A subscription that closes before it was adopted was never
-// reported subscribed — matter.js's subscriptionActive reads false while
-// activeSubscription is unset (NetworkClient.ts:362-367) — so it ends
-// without an announcement, whatever its ActiveChanged latched.
+// effbe2151).
 //
 // only, when not nil, is the subscription to end: another one that took its
 // place meanwhile stays.
@@ -283,20 +281,20 @@ func sameSubscribeOptions(a, b *SubscribeOptions) bool {
 	return errA == nil && errB == nil && bytes.Equal(ea, eb)
 }
 
-// adoptDefaultFabricFilter makes the fabric filter the default
-// subscription sends the filter of the node's cache. The node still starts
-// and subscribes after a storage failure: when the cache keeps the other
-// filter, it takes no data from that subscription until the switch
-// succeeds at the next start or the next change of the default
-// subscription. Mirrors matter.js NetworkClient.#adoptFabricFilter
-// (packages/node/src/behavior/system/network/NetworkClient.ts:274-298 at
-// effbe2151): a record that failed while the filter is already the cache's
-// is a warning, a failed switch an error. The caller holds subSync.
+// adoptDefaultFabricFilter switches the cache to the default subscription's
+// fabric filter before that subscription starts. A store that refuses the
+// switch does not keep the node from starting: the cache then passes over
+// what the subscription reports, and the next start or the next
+// SetDefaultSubscription tries again. It is logged as an error; as a warning
+// when the cache had that filter and only the record failed. Mirrors
+// matter.js NetworkClient.#adoptFabricFilter
+// (packages/node/src/behavior/system/network/NetworkClient.ts:280-298 at
+// effbe2151). The caller holds subSync.
 //
-// Its error is ctx's and nothing else: ctx ended while the node's report
-// jobs were still queued, the adoption did not begin, and the caller
-// answers with it — a storage failure is logged here and is no error of
-// the caller's, so the two are never taken for each other.
+// Its error is ctx's and nothing else: ctx ended while the node's report jobs
+// were still queued, the adoption did not begin, and the caller answers with
+// it — a storage failure is logged here and is no error of the caller's, so
+// the two are never taken for each other.
 func (n *Node) adoptDefaultFabricFilter(ctx context.Context) error {
 	n.mu.RLock()
 	filtered := !n.defaultRequest().NoFabricFilter
@@ -319,25 +317,24 @@ func (n *Node) adoptDefaultFabricFilter(ctx context.Context) error {
 	return nil
 }
 
-// adoptFabricFilter makes filtered the fabric filter of the cache; calls
-// run one after the other. Data versions do not depend on the fabric
-// filter, but cached values of fabric-scoped data do: when the cache was
-// filled under the other filter every cached data version becomes unknown,
-// in memory and in the store, while the values stay, and the next full
-// report refreshes them. A cache without a recorded filter is trusted to
-// hold data of the first filter adopted, which is recorded, its versions
-// kept. Each change starts a new epoch, so an interaction that began
-// before it records no data version. A failed store write is returned and
-// the old record stays — written last, so the next attempt forgets the
-// versions again. Mirrors matter.js ClientStructure.adoptFabricFilter
-// (packages/node/src/node/client/ClientStructure.ts:357-404 at effbe2151).
+// adoptFabricFilter records filtered as the cache's fabric filter. Under
+// another filter than before, the cached fabric-scoped values may be another
+// view of the same data version, so the versions of all clusters are
+// forgotten, here and in the store, and the peer sends the clusters again;
+// the values stay readable until then. The first filter ever recorded forgets
+// nothing. The record is written behind the forgotten versions: when a write
+// fails the old filter stands, and a later call does it all again.
+// Interactions that began before the change belong to an older epoch and
+// leave no version. One call runs at a time. Mirrors matter.js
+// ClientStructure.adoptFabricFilter
+// (packages/node/src/node/client/ClientStructure.ts:371-404 at effbe2151).
 //
 // The drain it starts with ends with ctx, and it is the adoption's first
-// step: when ctx ends while jobs are still queued (a hook that blocks),
-// begun is false, err is ctx's and nothing was adopted — no version
-// forgotten, no filter recorded, no epoch started. With begun true err is
-// the store's. The callers (Start, SetDefaultSubscription) tell the two
-// apart by begun, never by the error's value.
+// step: when ctx ends while jobs are still queued (a hook that blocks), begun
+// is false, err is ctx's and nothing was adopted — no version forgotten, no
+// filter recorded, no epoch started. With begun true err is the store's. The
+// callers (Start, SetDefaultSubscription) tell the two apart by begun, never
+// by the error's value.
 func (n *Node) adoptFabricFilter(ctx context.Context, filtered bool) (begun bool, err error) {
 	n.adoptMu.Lock()
 	defer n.adoptMu.Unlock()
@@ -371,8 +368,8 @@ func (n *Node) adoptFabricFilterDrained(ctx context.Context, filtered bool) erro
 		for _, epNo := range slices.Sorted(maps.Keys(s.endpoints)) {
 			ep := s.endpoints[epNo]
 			for _, id := range slices.Sorted(maps.Keys(ep.clusters)) {
-				// Also when unknown in memory only: the store can still hold a
-				// version of the old filter (:381).
+				// A version this cache does not know may be in the store all
+				// the same.
 				if c := ep.clusters[id]; c.cache != nil {
 					forgets = append(forgets, c.cache.forgetVersion())
 				}
@@ -441,9 +438,8 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 	if !didRead {
 		sreq.BootstrapRead = func(ctx context.Context) error { return n.bootstrapRead(ctx, req, isCurrent()) }
 	}
-	// The callbacks act only while this is the node's default
-	// subscription, so a replaced or ended one never acts for its
-	// successor (NetworkClient.ts:166-167, :179-205, :208-237 at effbe2151).
+	// Once d is not the node's any more, its callbacks do nothing
+	// (NetworkClient.ts:164-237 at effbe2151).
 	alive := func(ctx context.Context) {
 		if !isCurrent() {
 			return
@@ -496,9 +492,9 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 		n.mu.Unlock()
 		return err
 	}
-	// Ended or replaced while it was being established — Stop cleared the
-	// owner: the new subscription closes instead of running on a stopped
-	// node (NetworkClient.ts:219-223 at effbe2151, W4-ctlim-09).
+	// A Stop or a replacement took d away during the establishment: nobody
+	// would close s later (NetworkClient.ts:219-223 at effbe2151,
+	// W4-ctlim-09).
 	if !n.adoptDefaultSubscription(s, d) { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		s.Close()
 	}
@@ -750,11 +746,10 @@ func connectionStateFor(active, hasSession, offline, waiting bool) ConnectionSta
 	return Reconnecting
 }
 
-// deliverEvent hands an event to the Event hook — ClientEventEmitter
-// (node/client/ClientEventEmitter.ts:41-91): dropped while the node closes
-// (:47-53); decoded through the event's definition; an unknown cluster or
-// event noted once (:156-175) and delivered raw; the event cursor raised
-// and persisted (:70-76).
+// deliverEvent hands an event to the Event hook and stores its number as the
+// cursor; a closing node drops it. A known event is decoded, any other
+// delivered raw and logged once ([Node.noteUnknown]). Mirrors matter.js
+// packages/node/src/node/client/ClientEventEmitter.ts:40-75 at effbe2151.
 func (n *Node) deliverEvent(ctx context.Context, e *EventData) {
 	n.mu.RLock()
 	closing := n.closing
@@ -849,15 +844,12 @@ func (n *Node) noteUnknown(cluster datatype.ClusterID, event datatype.EventID, i
 	n.log.Info("matter.controller.client.unknown_cluster_events", slog.Uint64("cluster", uint64(cluster)))
 }
 
-// evaluateSeeded marks the node seeded once its structure is known.
-// Mirrors matter.js packages/node/src/node/client/Peers.ts:778-816
-// (#evaluateSeeded at effbe2151): BasicInformation is present and every
-// endpoint the root's reported PartsList names (the valid endpoint
-// numbers) is installed — an empty PartsList is a node of its root only;
-// a node whose PartsList was not reported needs an endpoint beyond the
-// root. A root-only node whose reported DeviceTypeList names nothing but
-// Root Node is logged as offering no function beyond node management
-// (:805-815).
+// evaluateSeeded marks the node seeded when its image holds the root's
+// BasicInformation and all the parts the root listed; without a list, as soon
+// as there is a second endpoint. It logs a node that turns out to be a root
+// and nothing else, a Root Node by its device types. Mirrors matter.js
+// Peers.#evaluateSeeded (packages/node/src/node/client/Peers.ts:784-816 at
+// effbe2151).
 func (n *Node) evaluateSeeded(ctx context.Context) {
 	n.mu.Lock()
 	if n.seeded || n.s.root == nil || readyCluster(n.s.root, basicinformation.ClusterID) == nil {
@@ -894,7 +886,7 @@ func (n *Node) evaluateSeeded(ctx context.Context) {
 	if rootOnly {
 		n.log.Warn("matter.controller.client.root_only",
 			slog.String("node", n.cfg.ID),
-			slog.String("reason", "has no endpoint besides its root and no device type besides Root Node, so it offers no function beyond node management"))
+			slog.String("reason", "a root endpoint of type Root Node is all the node has: there is nothing to operate"))
 	}
 	fire(ctx, n, "seeded", &n.on.seeded, &n.all.seeded, struct{}{})
 }
