@@ -607,7 +607,7 @@ cluster/core/network_commissioning_wifi_rejoin_test.go	f9e9ae8a21f3	own	-	-	whol
 cluster/core/network_commissioning_wifi_store_test.go	45b3d76d0233	own	-	-	whole	-
 cluster/core/opcreds_requests.go	7c6b2561181e	own	-	-	whole	-
 cluster/core/opcreds_responses.go	94227f32d7de	own	-	-	whole	-
-cluster/core/operational_credentials.go	969001fa95eb	mirrors behaviour	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	passages	a passage only, OperationalCredentialsServer.ts:218-261; the rest of the file is own
+cluster/core/operational_credentials.go	f37a99976323	mirrors behaviour	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	passages	a passage only, OperationalCredentialsServer.ts:218-261; the rest of the file is own
 cluster/core/operational_credentials_addnoc_length_cap_test.go	f1dec7154633	mirrors behaviour	matter.js	packages/model/src/standard/elements/operational-credentials.element.ts	passages	-
 cluster/core/operational_credentials_addnoc_rollback_test.go	4d225bc67f6d	mirrors behaviour	connectedhomeip	src/lib/core/NodeId.h	whole	-
 cluster/core/operational_credentials_fabricfilter_test.go	75c859c856c6	own	-	-	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case

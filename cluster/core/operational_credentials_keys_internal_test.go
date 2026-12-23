@@ -26,3 +26,14 @@ func TestComputeCompressedFabricIDRefusesAMalformedRootKey(t *testing.T) {
 		t.Error("a 64-byte key was accepted")
 	}
 }
+
+// TestAttestationElementsBytes: the timestamp 0 takes one octet, as matter.js
+// writes it (packages/protocol/src/common/OperationalCredentialsTypes.ts:13,
+// packages/types/src/tlv/TlvNumber.ts:289-294 at effbe2151).
+func TestAttestationElementsBytes(t *testing.T) {
+	t.Parallel()
+	want := []byte{0x15, 0x30, 0x01, 0x01, 0xAA, 0x30, 0x02, 0x01, 0xBB, 0x24, 0x03, 0x00, 0x18}
+	if got := encodeAttestationElements([]byte{0xAA}, []byte{0xBB}); !bytes.Equal(got, want) {
+		t.Errorf("attestation elements % x, want % x", got, want)
+	}
+}

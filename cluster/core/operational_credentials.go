@@ -1669,7 +1669,7 @@ func (o *OperationalCredentials) handleAttestationRequest(ctx context.Context, f
 //
 //	[1] CertificationDeclaration (octets)
 //	[2] AttestationNonce         (octets, 32 bytes)
-//	[3] Timestamp                (uint32, fixed-width 4 bytes; 0 per matter.js
+//	[3] Timestamp                (uint32, in its shortest width; 0 per matter.js
 //	                              OperationalCredentialsServer.ts:111)
 //	[4] FirmwareInformation      (octets, optional — omitted when empty per
 //	                              matter.js protocol/src/common/
@@ -1684,11 +1684,11 @@ func encodeAttestationElements(cd, nonce []byte) []byte {
 	enc.PutOctets(tlv.ContextTag(1), cd)
 	enc.PutOctets(tlv.ContextTag(2), nonce)
 	// Matter §11.18.4.7 — Timestamp is uint32 epoch-seconds, 0 as in
-	// matter.js (OperationalCredentialsServer.ts:111), written here in 4
-	// bytes. matter.js writes the shortest width, 1 byte for 0
+	// matter.js (OperationalCredentialsServer.ts:111), written in the
+	// shortest width as there, 1 byte for 0
 	// (packages/types/src/tlv/TlvNumber.ts:289-294 at effbe2151); chip reads
 	// any width (src/lib/core/TLVReader.cpp:231-258 at 043d5633).
-	enc.PutUint32(tlv.ContextTag(3), 0)
+	enc.PutUint(tlv.ContextTag(3), 0)
 	// FirmwareInformation (field 4) is TlvOptionalField per matter.js
 	// OperationalCredentialsTypes.ts:14. matter.js omits it when empty;
 	// emitting an empty octstr produces a spurious TLV field that some
