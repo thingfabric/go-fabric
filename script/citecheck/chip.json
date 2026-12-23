@@ -205,7 +205,7 @@
     {
       "file": "cluster/camera/avstream.go",
       "tree": "connectedhomeip",
-      "line": 616,
+      "line": 646,
       "citation": "CameraAVStreamManagementCluster.cpp:1946-1950",
       "resolved": "src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
