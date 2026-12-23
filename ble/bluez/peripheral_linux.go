@@ -460,7 +460,7 @@ func (p *peripheral) dropAll(disconnect bool) {
 
 // Advertise implements contract.GATTPeripheral: an LEAdvertisement1 of
 // type peripheral with the Matter service UUID, the service data of the
-// payload, Discoverable (so BlueZ sets "BR/EDR not supported"), the name
+// payload, Discoverable, the name
 // MATTER-<discriminator>, no appearance and the interval as both minimum
 // and maximum (chip BluezAdvertisement.cpp:43-90, :144-189;
 // Linux/BLEManagerImpl.cpp:379 for the name). The first registers it
@@ -471,6 +471,10 @@ func (p *peripheral) dropAll(disconnect bool) {
 // structures as they are and sets no name (BlenoBleServer.ts:372-407 at
 // effbe2151); BlueZ composes the advertisement from properties, so it gets
 // the service data as one of them.
+//
+// With Discoverable set, bluetoothd puts "BR/EDR not supported" into the flags
+// where the adapter itself is not discoverable or is LE only (set_flags in
+// BlueZ's src/advertising.c at 5.88).
 func (p *peripheral) Advertise(ctx context.Context, adv contract.BLEAdvertisement) error {
 	sd, ok := matterServiceData(adv.Data)
 	if !ok || len(sd) < 3 {
@@ -1798,8 +1802,9 @@ func (c *pconn) setWrite(f *os.File) bool {
 // NotifyHandlerCallback, BluezConnection.cpp:213-241). Its end is the end
 // of the subscription: bluetoothd frees a client's notify socket when the
 // central writes 0 to C2's CCC descriptor, and when the link goes
-// (src/gatt-database.c ccc_write_cb, BlueZ's documented AcquireNotify
-// contract). connectedhomeip does not report that end — its
+// (src/gatt-database.c:2964 ccc_write_cb and gatt-database.c:4882
+// att_disconnect_cb at BlueZ 5.88, as org.bluez.GattCharacteristic.rst has it
+// for AcquireNotify). connectedhomeip does not report that end — its
 // HandleTXCharCCCDWrite posts an unsubscription only for a connection
 // without NotifyAcquired (BLEManagerImpl.cpp:710-723), which no caller at
 // the pin produces — but matter.js closes on the unsubscription

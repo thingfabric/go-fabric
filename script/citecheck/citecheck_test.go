@@ -1285,7 +1285,7 @@ func TestCitecheckChipTree(t *testing.T) {
 // time: each new row was read, and its lines hold the statement although no
 // name of the sentence stands near them.
 const (
-	citecheckChipHardRatchet  = 19
+	citecheckChipHardRatchet  = 18
 	citecheckChipDriftRatchet = 107
 )
 

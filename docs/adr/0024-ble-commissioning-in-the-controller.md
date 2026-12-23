@@ -94,6 +94,6 @@ BSD-2-Clause); CoreBluetooth and WinRT need cgo or COM.
   non-goal 2) name the device-side boundary and this ADR.
 - The sub-module has its own release tags (`ble/bluez/vX.Y.Z`) and
   `THIRD-PARTY-NOTICES.md`; its version moves with the main module's.
-- BlueZ needs system-bus rights (the `bluetooth` group or a polkit rule);
+- BlueZ needs system-bus rights (the bus's policy for `org.bluez`);
   the reference controller's README says so, and the adapter's errors
   name the D-Bus cause.

@@ -117,18 +117,30 @@ func TestBorderRouterActivationAndRevert(t *testing.T) {
 	}
 }
 
-// A border router without the DELETE route (ot-br-posix at main answers
-// 405): the revert disables the interface and leaves the dataset in place.
+// A border router without the DELETE route — ot-br-posix answers 405, its
+// builds from 2a0ea49 to before c07d31c 404: the revert disables the interface
+// and leaves the dataset in place.
 func TestBorderRouterRevertWithoutDeleteRoute(t *testing.T) {
 	t.Parallel()
-	br, srv := newBR(t, otbrtest.Options{AttachPolls: 3, NoDelete: true})
+	for _, status := range []int{http.StatusMethodNotAllowed, http.StatusNotFound} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			t.Parallel()
+			revertWithoutDeleteRoute(t, status)
+		})
+	}
+}
+
+func revertWithoutDeleteRoute(t *testing.T, status int) {
+	t.Helper()
+	br, srv := newBR(t, otbrtest.Options{AttachPolls: 3})
+	srv.Fail(http.MethodDelete, "/node/dataset/active", status)
 	ctx := context.Background()
 	ds := fakeDataset(t)
 	if err := br.SetActiveDataset(ctx, ds); err != nil {
 		t.Fatal(err)
 	}
 	if err := br.RevertActiveDataset(ctx); err != nil {
-		t.Fatalf("revert against a 405: %v", err)
+		t.Fatalf("revert against a %d: %v", status, err)
 	}
 	if srv.State() != "disabled" || !bytes.Equal(srv.Active(), ds) {
 		t.Errorf("after the revert: %s, %x, want disabled with the dataset in place", srv.State(), srv.Active())

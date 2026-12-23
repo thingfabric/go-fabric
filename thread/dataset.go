@@ -154,8 +154,10 @@ func fieldOf(typ TLVType) *datasetField {
 	return nil
 }
 
-// decodeChannel accepts the three-byte CHANNEL (page:1, channel:2) and the
-// one-byte form real OpenThread datasets carry.
+// decodeChannel accepts the three-byte CHANNEL (page:1, channel:2),
+// below whose size OpenThread refuses a dataset (src/core/meshcop/dataset.cpp:159-161 at
+// bc967cb5ef3f), and the one-byte form matter.js reads as well
+// (packages/protocol/src/thread/OperationalDataset.ts:314-327 at effbe2151).
 func decodeChannel(v []byte) (uint16, error) {
 	switch len(v) {
 	case 1:

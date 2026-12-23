@@ -11,8 +11,8 @@ import (
 	"sync"
 )
 
-// The framing errors. The texts follow aioesphomeapi's, so a log reads the
-// same as Home Assistant's.
+// The framing errors. aioesphomeapi has an error for each of these cases; the
+// texts are this module's.
 var (
 	// ErrRequiresEncryption is a plaintext client answered with the Noise
 	// preamble: the device has an API key (_frame_helper/plain_text.py:153-158).

@@ -115,13 +115,6 @@
       "citation": "DBusWpaInterface.xml",
       "kind": "ambiguous",
       "candidates": 2
-    },
-    {
-      "file": "wifi/wpasupplicant/driver.go",
-      "line": 47,
-      "citation": "DBusWpaInterface.xml",
-      "kind": "ambiguous",
-      "candidates": 2
     }
   ],
   "drift": [

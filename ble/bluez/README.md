@@ -95,11 +95,11 @@ peripheral shares it with every other BlueZ client.
 
 ## Rights
 
-BlueZ answers only callers its D-Bus policy admits. On most distributions
-that is root and members of the `bluetooth` group
-(`/usr/share/dbus-1/system.d/bluetooth.conf`); elsewhere a polkit rule or a
-policy file for `org.bluez` grants it. Without the right the first call fails
-with `org.freedesktop.DBus.Error.AccessDenied`, and the error says so:
+The system bus's policy for `org.bluez` decides who may call BlueZ. The one
+BlueZ installs admits every local user (`src/bluetooth.conf`, the policy of
+context `default`, at 5.88); a distribution can narrow it, for instance to root
+and a group. Then join that group or add a policy file of your own. Without the
+right the first call fails with `org.freedesktop.DBus.Error.AccessDenied`, and the error says so:
 
 ```
 bluez: org.freedesktop.DBus.ObjectManager.GetManagedObjects on /: org.freedesktop.DBus.Error.AccessDenied: …

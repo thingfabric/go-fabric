@@ -65,8 +65,9 @@ func cipherSuite() noise.CipherSuite {
 }
 
 // DecodeKey decodes an API key: standard base64 of exactly 32 bytes
-// (noise_encryption.py:51-65; whitespace is ignored as binascii.a2b_base64
-// ignores it).
+// (noise_encryption.py:51-65). Whitespace is ignored as binascii.a2b_base64
+// ignores it; any other character outside the alphabet, which that ignores
+// too, is refused here.
 func DecodeKey(key string) ([]byte, error) {
 	k, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(key), ""))
 	if err != nil || len(k) != 32 {
@@ -177,9 +178,12 @@ func ClientHandshake(rw io.ReadWriter, psk []byte, rng io.Reader) (*Noise, Serve
 		return nil, hello, fmt.Errorf("%w: %q", ErrHandshake, msg2[1:])
 	}
 	_, enc, dec, err := hs.ReadMessage(nil, msg2[1:])
+	if errors.Is(err, noise.ErrShortMessage) {
+		return nil, hello, fmt.Errorf("%w: %w", ErrHandshake, err)
+	}
 	if err != nil {
-		// A response that fails authentication is a wrong key
-		// (noise.py:336-352).
+		// A response that fails authentication is a wrong key, one that
+		// cannot be read at all is not (noise.py:334-357).
 		return nil, hello, fmt.Errorf("%w: %w", ErrInvalidKey, err)
 	}
 	if enc == nil || dec == nil {

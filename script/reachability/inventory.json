@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12995,
+  "entry_points": 12996,
   "initializers": 429,
   "entry_packages": [
     ".",
@@ -346,9 +346,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30110,
+    "total_exported": 30111,
     "reachable": 22865,
-    "whitelisted": 7229,
+    "whitelisted": 7230,
     "unreachable": 16
   },
   "by_package": [
@@ -27000,7 +27000,7 @@
       "identifier": "TestCheckInDuringAFailedDeleteIsTakenOnce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
-      "line": 646
+      "line": 687
     },
     {
       "package": "controller/client",
@@ -27088,6 +27088,13 @@
     },
     {
       "package": "controller/client",
+      "identifier": "TestClosedBeforeTheDeviceIsTold",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/delete_internal_test.go",
+      "line": 535
+    },
+    {
+      "package": "controller/client",
       "identifier": "TestClusterDecoded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/cluster_internal_test.go",
@@ -27119,7 +27126,7 @@
       "identifier": "TestConnectionStateTransitionsInOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
-      "line": 713
+      "line": 754
     },
     {
       "package": "controller/client",
@@ -27140,7 +27147,7 @@
       "identifier": "TestCullGoesOnAfterAFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
-      "line": 690
+      "line": 731
     },
     {
       "package": "controller/client",
@@ -27154,35 +27161,35 @@
       "identifier": "TestDecommissionNeedsItsNoteStored",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
-      "line": 323
+      "line": 324
     },
     {
       "package": "controller/client",
       "identifier": "TestDecommissionRestartBetweenAnyTwoSteps",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
-      "line": 368
+      "line": 369
     },
     {
       "package": "controller/client",
       "identifier": "TestDecommissionRetryAfterFailedDelete",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
-      "line": 263
+      "line": 264
     },
     {
       "package": "controller/client",
       "identifier": "TestDecommissionSaveFailureThenRestart",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
-      "line": 288
+      "line": 289
     },
     {
       "package": "controller/client",
       "identifier": "TestDecommissionThatErasedTheRowsSucceeds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
-      "line": 307
+      "line": 308
     },
     {
       "package": "controller/client",
@@ -27203,21 +27210,21 @@
       "identifier": "TestDeleteNodeCloseFailureLeaves",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
-      "line": 181
+      "line": 182
     },
     {
       "package": "controller/client",
       "identifier": "TestDeleteNodeEraseFailureLeavesAndRetries",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
-      "line": 221
+      "line": 222
     },
     {
       "package": "controller/client",
       "identifier": "TestDeleteNodeStepOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
-      "line": 147
+      "line": 148
     },
     {
       "package": "controller/client",
@@ -27252,7 +27259,7 @@
       "identifier": "TestEraseDropsANodeItCannotDelete",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
-      "line": 672
+      "line": 713
     },
     {
       "package": "controller/client",
@@ -27385,7 +27392,7 @@
       "identifier": "TestICDReopensWhenTheDeleteFails",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
-      "line": 564
+      "line": 605
     },
     {
       "package": "controller/client",
@@ -27511,7 +27518,7 @@
       "identifier": "TestNoCheckInIsTakenTwiceAcrossARestart",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
-      "line": 595
+      "line": 636
     },
     {
       "package": "controller/client",
@@ -27700,7 +27707,7 @@
       "identifier": "TestPeerIsDeletedWhenCloseFails",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
-      "line": 206
+      "line": 207
     },
     {
       "package": "controller/client",
@@ -27847,7 +27854,7 @@
       "identifier": "TestRefusedDecommissionKeepsTheNode",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
-      "line": 347
+      "line": 348
     },
     {
       "package": "controller/client",
@@ -27945,7 +27952,7 @@
       "identifier": "TestRestartAfterFailedEraseRestoresTheNode",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
-      "line": 246
+      "line": 247
     },
     {
       "package": "controller/client",
@@ -28127,7 +28134,7 @@
       "identifier": "TestUnfinishedDecommissionIsTheHosts",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
-      "line": 474
+      "line": 475
     },
     {
       "package": "controller/client",
@@ -48126,7 +48133,7 @@
       "identifier": "TestBorderRouterFailures",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 187
+      "line": 199
     },
     {
       "package": "thread/otbr",
@@ -48140,21 +48147,21 @@
       "identifier": "TestBorderRouterReplaceAndClear",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 144
+      "line": 156
     },
     {
       "package": "thread/otbr",
       "identifier": "TestBorderRouterRevertWithoutDeleteRoute",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 122
+      "line": 123
     },
     {
       "package": "thread/otbr",
       "identifier": "TestBorderRouterVersionFromItsRecord",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 256
+      "line": 268
     },
     {
       "package": "thread/otbr",
@@ -48189,7 +48196,7 @@
       "identifier": "TestDefaultClientRefusesRedirects",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 389
+      "line": 401
     },
     {
       "package": "thread/otbr",
@@ -48210,7 +48217,7 @@
       "identifier": "TestFailedActivationReenablesTheInterface",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 339
+      "line": 351
     },
     {
       "package": "thread/otbr",
@@ -48224,7 +48231,7 @@
       "identifier": "TestNumOfRouterIsAByteCount",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 316
+      "line": 328
     },
     {
       "package": "thread/otbr",
@@ -48399,21 +48406,21 @@
       "identifier": "TestResponseBodyBoundIsOneMiB",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 294
+      "line": 306
     },
     {
       "package": "thread/otbr",
       "identifier": "TestResponseBodyBounded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 271
+      "line": 283
     },
     {
       "package": "thread/otbr",
       "identifier": "TestRevertTouchesOnlyAnUncommittedActivation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 449
+      "line": 461
     },
     {
       "package": "thread/otbr",

@@ -58,10 +58,11 @@ const matterServiceDataLength = 8
 // system bus, which it does not interrupt, and bounds the signal
 // subscriptions and the read of BlueZ's objects (which objectsTimeout
 // bounds as well); it does not bound the central, which lives until its
-// Close. A ctx found ended fails NewCentral with ctx's error. Reaching org.bluez needs system-bus rights:
-// membership in the bluetooth group on most distributions, or a polkit
-// rule; without them the first call fails with
-// org.freedesktop.DBus.Error.AccessDenied.
+// Close. A ctx found ended fails NewCentral with ctx's error. The system bus's policy
+// decides who may call org.bluez: the one BlueZ installs admits every local
+// user (src/bluetooth.conf, policy context "default", at 5.88), a
+// distribution can narrow it. Where it refuses the caller the first call fails
+// with org.freedesktop.DBus.Error.AccessDenied.
 func NewCentral(ctx context.Context, adapter string) (*Central, error) {
 	if adapter == "" {
 		adapter = DefaultAdapter

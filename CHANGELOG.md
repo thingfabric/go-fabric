@@ -298,6 +298,8 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `thread/otbr`: `BorderRouter.RevertActiveDataset` and the clear of the active dataset end well at an ot-br-posix build that answers `DELETE /node/dataset/active` with 404 (built from 2025-06 to 2026-08), as they did at one that answers 405; before, they failed and the revert stayed owed.
+- `ble/esphome`: a handshake answer too short to be read is an error of the handshake and no longer `ErrInvalidKey`.
 - `controller/commissioner`: a device whose BasicCommissioningInfo has no MaxCumulativeFailsafeSeconds is refused, as one without FailSafeExpiryLengthSeconds is; the missing value was read as 0, and the commissioner went on after an ArmFailSafe of 0 seconds, which ends the fail-safe.
 - `onoff`: a change listener that sends the OnOff server a command, a write or a `Switch` from inside the change it is told of no longer waits for ever: every change is told after the server released its queue, in the order the changes were stored, `Server.Set` included, which two goroutines could tell in the other order; the server's data version advances with the store. A restore with StartUpOnOff is told as one change. While another goroutine is telling, a `Set` leaves its change to that one and returns. `Server.MatterClose` from inside the `Sink`, under its context, no longer waits for the command either; the countdowns stop when the call returned.
 - `secure/mattercert`: a certificate whose key usage has no flag is written in DER with an empty BIT STRING (`03 01 00`), as connectedhomeip writes it, no longer with an octet of unused bits.

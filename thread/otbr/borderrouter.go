@@ -173,6 +173,12 @@ func (b *BorderRouter) Dataset(ctx context.Context, pending bool) ([]byte, error
 // R4-fsm-4302, R5-fsm-5401; decision 545); a transport failure or a 5xx
 // leaves the revert owed, as chip leaves the flag on every error
 // (GenericThreadBorderRouterDelegate.cpp:137-146).
+//
+// ot-br-posix does not store the TLVs of the PUT as they are: it lays them
+// over the active dataset, or over one it draws for a new network when there
+// is none (src/rest/rest_web_server.cpp:934-986 at 9e1af51c44fe). A TLV the
+// request lacks keeps the value it had there, so ActiveDataset can return more
+// than was set, where chip replaces the dataset.
 func (b *BorderRouter) SetActiveDataset(ctx context.Context, dataset []byte) error {
 	current, err := b.c.ActiveDataset(ctx)
 	if err != nil {
@@ -272,8 +278,8 @@ func (b *BorderRouter) awaitAttached(ctx context.Context) error {
 }
 
 // clear disables the Thread interface and deletes the active dataset; on
-// success nothing is left armed: the dataset is deleted or, at a 405,
-// left in place with the interface disabled. An activation that started
+// success nothing is left armed: the dataset is deleted or, without that
+// route, left in place with the interface disabled. An activation that started
 // while the clear ran keeps its flag (review II, R4-doc-4304,
 // R4-fsm-4303).
 func (b *BorderRouter) clear(ctx context.Context) error {
@@ -284,21 +290,21 @@ func (b *BorderRouter) clear(ctx context.Context) error {
 		return err
 	}
 	if err := b.c.deleteActiveDataset(ctx); err != nil {
-		// ot-br-posix at main registers only GET and PUT on
-		// /node/dataset/active (rest_web_server.cpp, RegisterGet/RegisterPut
-		// of OT_REST_RESOURCE_PATH_NODE_DATASET_ACTIVE) and answers DELETE
-		// with 405; matter.js's deleteActiveDataset (OtbrRestClient.ts:428-433)
-		// sends the same request. chip's revert attaches an
+		// ot-br-posix has GET and PUT on /node/dataset/active and no DELETE,
+		// which matter.js's deleteActiveDataset (OtbrRestClient.ts:428-433)
+		// sends. It answers 405 (src/rest/rest_web_server.cpp:175-176,
+		// rest_web_server.cpp:1550-1570 at 9e1af51c44fe), a build from
+		// 2a0ea49 (2025-06) to before c07d31c (2026-08) 404. chip's revert attaches an
 		// empty dataset (GenericThreadBorderRouterDelegate.cpp:201-218), which
 		// REST cannot express, so the revert ends with the interface disabled
 		// and the dataset left in place.
 		var oe *Error
-		if !errors.As(err, &oe) || oe.Code != CodeNotAllowed {
+		if !errors.As(err, &oe) || oe.Code != CodeNotAllowed && oe.Code != CodeUnsupported {
 			return err
 		}
 	}
-	// Nothing is left armed: the dataset is deleted or, at a 405, left
-	// in place with the interface disabled.
+	// Nothing is left armed: the dataset is deleted or, without the route,
+	// left in place with the interface disabled.
 	b.settle(since)
 	return nil
 }

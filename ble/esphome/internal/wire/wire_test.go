@@ -367,22 +367,27 @@ func TestNoiseRefusals(t *testing.T) {
 		t.Fatalf("Noise at a plaintext device: %v", err)
 	}
 	// Malformed server answers.
-	for _, frames := range [][]byte{
-		{0x01, 0x00, 0x00},                         // an empty server hello
-		{0x01, 0x00, 0x01, 0x02},                   // an unknown protocol
-		{0x01, 0x00, 0x01, 0x01, 0x01, 0x00, 0x00}, // an empty handshake frame
-		append([]byte{0x01, 0x00, 0x01, 0x01, 0x01, 0x00, 0x04, 0x01}, "bad"...),
-		{0x01, 0x00, 0x01, 0x01, 0x01, 0x00, 0x02, 0x00, 0x01}, // a message that does not authenticate
-		{0x07, 0x00, 0x00},
+	hello := []byte{0x01, 0x00, 0x01, 0x01}
+	for _, tc := range []struct {
+		frames []byte
+		want   error
+	}{
+		{[]byte{0x01, 0x00, 0x00}, ErrHandshake},                     // an empty server hello
+		{[]byte{0x01, 0x00, 0x01, 0x02}, ErrHandshake},               // an unknown protocol
+		{append(bytes.Clone(hello), 0x01, 0x00, 0x00), ErrHandshake}, // an empty handshake frame
+		{append(append(bytes.Clone(hello), 0x01, 0x00, 0x04, 0x01), "bad"...), ErrHandshake},
+		{append(bytes.Clone(hello), 0x01, 0x00, 0x02, 0x00, 0x01), ErrHandshake},                                    // a message shorter than its key
+		{append(append(bytes.Clone(hello), 0x01, 0x00, 0x31, 0x00), bytes.Repeat([]byte{9}, 48)...), ErrInvalidKey}, // one that does not authenticate
+		{[]byte{0x07, 0x00, 0x00}, ErrProtocol},
 	} {
 		a, b := net.Pipe()
 		go func() {
 			_, _ = io.ReadFull(b, make([]byte, 3+3+1+48))
-			_, _ = b.Write(frames)
+			_, _ = b.Write(tc.frames)
 			_ = b.Close()
 		}()
-		if _, _, err := ClientHandshake(a, psk, nil); err == nil {
-			t.Errorf("%x: no error", frames)
+		if _, _, err := ClientHandshake(a, psk, nil); !errors.Is(err, tc.want) {
+			t.Errorf("%x: %v, want %v", tc.frames, err, tc.want)
 		}
 	}
 	if _, err := DecodeKey("c2hvcnQ="); !errors.Is(err, ErrMalformedKey) {

@@ -44,8 +44,10 @@ const (
 	sigScanDone     = ifaceInterface + ".ScanDone"
 )
 
-// The interface states the connect follows (DBusWpaInterface.xml's State;
-// wpa_supplicant's doc/dbus.doxygen lists them).
+// The interface states the connect follows (DBusWpaInterface.xml's State):
+// wpa_supplicant's own state names in lower case (hostap
+// wpa_supplicant/dbus/dbus_new_handlers.c:3588-3617 at 6d3d778). Its
+// doc/dbus.doxygen:927 does not list "interface_disabled".
 const (
 	stateAssociating       = "associating"
 	stateCompleted         = "completed"
@@ -1017,8 +1019,9 @@ func (d *Driver) addNetwork(ctx context.Context, ssid, credentials []byte, ssidA
 
 // refused reports whether err is wpa_supplicant's own answer to a call —
 // a D-Bus error reply other than the bus daemon's NoReply — taken to mean
-// the call was not carried out. That premise is unverified: hostap's
-// error paths of the call were not read for it (review II, R5-err-5403;
+// the call was not carried out: AddNetwork removes the network it had added
+// before it answers an error (hostap
+// wpa_supplicant/dbus/dbus_new_handlers.c:2170-2229 at 6d3d778;
 // BD-chip-WpaSupplicantDriver).
 // A context error, NoReply, a closed connection or an answer the driver
 // cannot read leaves open whether it was.
@@ -1204,7 +1207,7 @@ const rawPSKHexLength = 64
 // A quoted psk is a passphrase of 8 to 63 characters, an unquoted one
 // 64 hex digits, the raw PSK (wpa_supplicant/config.c:620-695,
 // wpa_config_parse_psk; wpa_supplicant/wpa_supplicant.conf:1171-1175); an
-// ssid is a quoted string or a hex string of its octets
+// ssid is a quoted string, a hex string of its octets or an escaped string
 // (wpa_supplicant.conf:971-974). So:
 //
 //   - the SSID goes as a string when it is valid UTF-8 without NUL —

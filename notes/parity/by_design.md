@@ -5129,9 +5129,7 @@ counterpart (it reaches BLE through a local adapter only), so the discovery
 is this module's own, pinned by `ble/esphome`'s discovery tests and
 `fabrictest.Device.BLE()`.
 
-Review II, phase 4 (2026-11-14): aioesphomeapi at `3b2a4a2d` and ESPHome at
-`1cc6c9d1` are outside the exports the review read and were not re-read;
-what this entry says of them is unverified.
+aioesphomeapi was read at `3b2a4a2d` and ESPHome at `1cc6c9d1` (2026-12-23).
 
 Review II, phase 6b: a discovered proxy is used only with a key, unless `DiscoverOptions.AllowPlaintext` (owner decision 196). The test kit (`ble/esphome/esphometest`) ends the earlier link when a second connect arrives for its address; that is the kit's own rule, and the firmware's answer to it is not modelled (R2-P6-test-2055).
 
@@ -6903,22 +6901,24 @@ chip's `:242` does (`failSafeArmedFor`,
 `cluster/threadbr/management.go`;
 `BD-chip-FailSafeOfTheAccessingFabric`). The
 revert over REST ends with the interface disabled and the dataset left in
-place when the border router answers `DELETE /node/dataset/active` with
-405: ot-br-posix at main registers only GET and PUT on that path
-(`rest_web_server.cpp`, the `RegisterGet`/`RegisterPut` of
-`OT_REST_RESOURCE_PATH_NODE_DATASET_ACTIVE`), matter.js's
-`deleteActiveDataset` (`OtbrRestClient.ts:428-433`) targets a firmware that
-had the route, and chip's empty-dataset attach
+place when the border router has no `DELETE /node/dataset/active`:
+ot-br-posix has had only GET and PUT there since the path came with `21c5b67`
+(2023-05), and answers DELETE with 405 (`src/rest/rest_web_server.cpp:175-176`,
+`:1550-1570` at `9e1af51c44fe`), a build from `2a0ea49` (2025-06) to before
+`c07d31c` (2026-08) with 404; both count as "no such route". matter.js's
+`deleteActiveDataset` (`OtbrRestClient.ts:428-433`) sends it, and chip's empty-dataset attach
 (`GenericThreadBorderRouterDelegate.cpp:191-208`) has no REST equivalent
 (found by the first virtual OTBR run, 2026-10-28). Pinned by
 `management_chip_test.go` (chip's 22 cases for the former delegate),
 `management_driver_chip_test.go` (its cases for the driver interface) and the `fabrictest` wire tests.
 
-Review II, phase 4 (2026-11-14): ot-br-posix's `rest_web_server.cpp` is
-outside the exports the review read and was not re-read; what this entry
-says of it is unverified.
+ot-br-posix lays the TLVs of a `PUT /node/dataset/active` over the active
+dataset, or over a new network's when there is none
+(`src/rest/rest_web_server.cpp:934-986` at `9e1af51c44fe`): a TLV the request
+lacks stays or is drawn, and GetActiveDataset then returns more than was set,
+where chip replaces the dataset. The REST surface has no call that replaces it.
 
-Review II, run 3 (R3-fsm-3350, owner decision 545), a fourth deliberate difference, ahead of connectedhomeip: the activation flag moves to *not configured* only through an activation of this delegate, and a clear that succeeded returns it (`thread/otbr/borderrouter.go`, `CommitActiveDataset`, `clear`). chip saves `IsThreadAttached()` at every CommissioningComplete (`src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp:186-189`, the save `:188`; `ThreadBorderRouterManagementCluster.cpp:319-322`) and reverts on the flag at every fail-safe expiry (`GenericThreadBorderRouterDelegate.cpp:191-212`; `ThreadBorderRouterManagementCluster.cpp:301-322`), and after the revert it saves the flag `false` again (`GenericThreadBorderRouterDelegate.cpp:208`), so every later expiry (`ThreadBorderRouterManagementCluster.cpp:309`) and every `Init` (`GenericThreadBorderRouterDelegate.cpp:62`) attaches the empty dataset again — all at `6170af84`. There the delegate drives the process's own OpenThread instance. Over REST the border router has other writers, so a commit that finds it not attached must not let an unrelated fail-safe expiry disable it and delete a dataset no activation of this node set. What stays chip's: an own activation followed by a CommissioningComplete that finds the border router not attached keeps the flag `false` with no bound in time, and a later, unrelated expiry then clears a dataset this node set and the commissioner completed (`GenericThreadBorderRouterDelegate.cpp:188`). At a border router that answers DELETE with 405 the dataset the activation wrote stays in place with the interface disabled, and the flag returns all the same. What ot-br-posix does on the two requests is unverified. Pinned by `thread/otbr:TestRevertTouchesOnlyAnUncommittedActivation`. *Ahead* register row above.
+Review II, run 3 (R3-fsm-3350, owner decision 545), a fourth deliberate difference, ahead of connectedhomeip: the activation flag moves to *not configured* only through an activation of this delegate, and a clear that succeeded returns it (`thread/otbr/borderrouter.go`, `CommitActiveDataset`, `clear`). chip saves `IsThreadAttached()` at every CommissioningComplete (`src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp:186-189`, the save `:188`; `ThreadBorderRouterManagementCluster.cpp:319-322`) and reverts on the flag at every fail-safe expiry (`GenericThreadBorderRouterDelegate.cpp:191-212`; `ThreadBorderRouterManagementCluster.cpp:301-322`), and after the revert it saves the flag `false` again (`GenericThreadBorderRouterDelegate.cpp:208`), so every later expiry (`ThreadBorderRouterManagementCluster.cpp:309`) and every `Init` (`GenericThreadBorderRouterDelegate.cpp:62`) attaches the empty dataset again — all at `6170af84`. There the delegate drives the process's own OpenThread instance. Over REST the border router has other writers, so a commit that finds it not attached must not let an unrelated fail-safe expiry disable it and delete a dataset no activation of this node set. What stays chip's: an own activation followed by a CommissioningComplete that finds the border router not attached keeps the flag `false` with no bound in time, and a later, unrelated expiry then clears a dataset this node set and the commissioner completed (`GenericThreadBorderRouterDelegate.cpp:188`). At a border router that answers DELETE with 405 the dataset the activation wrote stays in place with the interface disabled, and the flag returns all the same. ot-br-posix writes nothing before it answers a 4xx to the PUT (`src/rest/rest_web_server.cpp:899-1105` at `9e1af51c44fe`). Pinned by `thread/otbr:TestRevertTouchesOnlyAnUncommittedActivation`. *Ahead* register row above.
 
 Review II, run 4 (R4-fsm-4302, R4-fsm-4303, under decision 545's row, ahead of connectedhomeip): an activation whose `PUT /node/dataset/active` the border router refuses with a 4xx wrote nothing and takes only that activation off the uncommitted ones; a transport failure, a timeout or a 5xx leaves the revert owed, as chip leaves the flag on every error (`GenericThreadBorderRouterDelegate.cpp:131`, `:136-140` at 6170af84). A clear returns the flag only when no activation started while it ran, and takes off the activations numbered before it began (`thread/otbr/borderrouter.go`). chip has no overlapping activation and revert (one event loop), so the count has no counterpart there. Left as it was (decision 603): a cancelled activation is not waited for, so its PUT can land after the revert's DELETE. Pinned by `thread/otbr:TestRevertTouchesOnlyAnUncommittedActivation` (case (d)), `TestActivationOfUnknownOutcomeKeepsTheRevertOwed`, `TestRefusedActivationKeepsAnEarlierUncommittedOne`, `TestClearKeepsAnActivationThatOverlapsIt` and `TestTwoOverlappingRefusedActivationsLeaveNothingArmed`. Reason: a 4xx is the border router's own answer that nothing was written; any other failure may have written.
 
@@ -8264,9 +8264,10 @@ Not carried over: PDC, AP mode and Wi-Fi PAF. Pinned by `TestConnect`,
 (`wifi/wpasupplicant/driver_test.go`). Retire a point when connectedhomeip's
 driver takes it; reconcile onto matter.js when it ships a driver.
 
-Review II, phase 4 (2026-11-14): hostap at `6d3d778` is outside the exports
-the review read and was not re-read; what this entry says of it is
-unverified.
+hostap was read at `6d3d778` (2026-12-23). Its AddNetwork removes the network
+it had added before it answers an error
+(`wpa_supplicant/dbus/dbus_new_handlers.c:2170-2229`), so an error reply leaves
+nothing to settle.
 
 Review II, run 4 (R4-err-4351, owner decision 625), within departure (1): an `AddNetwork` that ends without wpa_supplicant's answer — the join's timeout or context, the bus daemon's NoReply — is settled by diffing the interface's `Networks` before the call against a later read: right after the call, or, when wpa_supplicant does not answer that read, before the next join or at Close; every new path is removed. Until that later read every network that appears in `Networks` and was not handed to the driver is removed — another client's included, and after a wpa_supplicant restart whatever comes back under a path not in the earlier list — so the window is bounded by the next join or Close, not by the one call; a Close whose read fails leaves the network behind. A join whose `Networks` read before `AddNetwork` stalls or fails — a timeout, the bus daemon's NoReply, a closed bus, any error name other than `org.freedesktop.DBus.Error.UnknownProperty` — ends there: no credential is sent that the driver could not settle (decision 625, fail-closed). A wpa_supplicant that answers that read with `org.freedesktop.DBus.Error.UnknownProperty` serves no such property — connectedhomeip's test mock does (`matter/testing/linux/wifi.py:665-695` at `6170af84` declares no `Networks`; the name measured over `dbus-send` in the CHIP harness image, sdbus 0.14.3) — and is joined without the list, as chip's join is; there an unanswered `AddNetwork` cannot be settled and the network it may have added stays (decision 637). chip's join (`_ConnectWiFiNetworkAsync`, `ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:850-905` at `6170af84`) reads no `Networks` before `AddNetwork` (`:881-882`) and has no settlement of an unanswered call: a failed `AddNetwork` is logged and fails the join, nothing removed (`:880-888`); so where the `Networks` read stalls or fails chip's join proceeds and this one fails. That wpa_supplicant carries out an `AddNetwork` whose caller stopped waiting, and that a later read on the same connection is answered after it, is unverified (hostap and dbus-daemon not pinned). Unverified as well (review II, run 5, R5-err-5403; not performable, hostap not pinned and not read): that an `AddNetwork` answered with an error reply other than the bus daemon's NoReply added nothing — the premise on which such a join settles nothing and looks for no network afterwards (`refused`, `wifi/wpasupplicant/driver.go`). Settling after such an answer too would remove another client's network in the case `TestAnAddNetworkNobodyAnsweredIsRemoved` ("an answered refusal owes nothing") holds, so the premise stays and is labelled. Reason: the credential lives in the node's store only, as in (1). Pinned by `TestAnAddNetworkNobodyAnsweredIsRemoved`, `TestAJoinWithTheNetworksUnreadableSendsNoCredential`, `TestAJoinWithoutANetworksPropertyAddsTheNetwork` and `TestUnknownProperty` (`wifi/wpasupplicant/driver_test.go`).
 
