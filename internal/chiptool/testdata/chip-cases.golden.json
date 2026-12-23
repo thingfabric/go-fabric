@@ -1,5 +1,5 @@
 {
-  "image": "ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a1299146f3de2e8142b7da98d965593cf8f8aa71d7ee8",
+  "image": "ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8aca1f9247811fbae63ccc825488ffde23a157cb900b",
   "cases": {
     "ACE/1.1": {
       "steps": 38,
@@ -536,6 +536,21 @@
       "steps": 39,
       "stepsSkipped": 0
     },
+    "CCTRL/2.1": {
+      "tests": 1,
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "CCTRL/2.2": {
+      "tests": 1,
+      "steps": 27,
+      "stepsSkipped": 0
+    },
+    "CCTRL/2.3": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 0
+    },
     "CDOCONC/2.1": {
       "steps": 11,
       "stepsSkipped": 1
@@ -1025,6 +1040,16 @@
     "DT/1.1": {
       "tests": 1,
       "steps": 3,
+      "stepsSkipped": 0
+    },
+    "ECOINFO/2.1": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "ECOINFO/2.2": {
+      "tests": 1,
+      "steps": 14,
       "stepsSkipped": 0
     },
     "EEM/2.1": {
@@ -1790,6 +1815,31 @@
     "LWM/2.1": {
       "steps": 9,
       "stepsSkipped": 5
+    },
+    "MCORE_FS/1.1": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "MCORE_FS/1.2": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "MCORE_FS/1.3": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "MCORE_FS/1.4": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "MCORE_FS/1.5": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 0
     },
     "MEDIAINPUT/3.10": {
       "steps": 2,
@@ -3264,6 +3314,11 @@
       "9.4.Simulated",
       "10.1"
     ],
+    "CCTRL": [
+      "2.1",
+      "2.2",
+      "2.3"
+    ],
     "CDOCONC": [
       "2.1"
     ],
@@ -3426,6 +3481,7 @@
       "1.13"
     ],
     "DD": [
+      "1.5",
       "1.6",
       "1.7",
       "1.8",
@@ -3455,7 +3511,12 @@
       "3.19",
       "3.20",
       "3.21",
-      "3.22"
+      "3.22",
+      "3.23",
+      "3.24",
+      "3.25",
+      "3.26",
+      "3.27"
     ],
     "DEM": [
       "2.1",
@@ -3702,6 +3763,7 @@
       "10.4",
       "10.5",
       "10.6",
+      "10.7",
       "11.1",
       "12.1",
       "13.1",
@@ -3758,6 +3820,13 @@
     "LWM": [
       "1.2",
       "2.1"
+    ],
+    "MCORE_FS": [
+      "1.1",
+      "1.2",
+      "1.3",
+      "1.4",
+      "1.5"
     ],
     "MEDIAINPUT": [
       "3.10",
@@ -4330,6 +4399,7 @@
     "DA/1.13": "MCORE.ROLE.COMMISSIONER",
     "DA/1.9": "MCORE.ROLE.COMMISSIONER",
     "DD/1.11": "MCORE.DD.CTRL_CONCATENATED_QR_CODE_1",
+    "DD/1.5": "MCORE.ROLE.COMMISSIONEE & MCORE.DD.NFC",
     "DD/3.11": "MCORE.ROLE.COMMISSIONER & MCORE.DD.QR_COMMISSIONING & MCORE.DD.STANDARD_COMM_FLOW",
     "DEM/2.11": "DEM.S.F07",
     "DEM/2.9": "DEM.S.F01 & DEM.S.F02",
@@ -4660,6 +4730,13 @@
       "source": "TC-DA-1.8.test.ts",
       "role": "dut"
     },
+    "DA/1.9": {
+      "steps": 7,
+      "stepsSkipped": 0,
+      "source": "TC-DA-1.9.test.ts",
+      "prompts": 7,
+      "role": "dut"
+    },
     "DD/1.8": {
       "steps": 7,
       "stepsSkipped": 0,
@@ -4889,6 +4966,13 @@
       "stepsSkipped": 0,
       "source": "TC-S-3.1.test.ts"
     },
+    "SC/3.5": {
+      "steps": 17,
+      "stepsSkipped": 0,
+      "source": "TC-SC-3.5.test.ts",
+      "prompts": 5,
+      "role": "dut"
+    },
     "SC/4.2": {
       "steps": 3,
       "stepsSkipped": 0,
@@ -5023,6 +5107,55 @@
       "steps": 3,
       "stepsSkipped": 0,
       "source": "TC-TSTAT-3.2.test.ts"
+    },
+    "WEBRTCR/2.1": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.1.test.ts",
+      "prompts": 2,
+      "role": "dut"
+    },
+    "WEBRTCR/2.2": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.2.test.ts",
+      "prompts": 2,
+      "role": "dut"
+    },
+    "WEBRTCR/2.3": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.3.test.ts",
+      "prompts": 2,
+      "role": "dut"
+    },
+    "WEBRTCR/2.4": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.4.test.ts",
+      "prompts": 2,
+      "role": "dut"
+    },
+    "WEBRTCR/2.5": {
+      "steps": 8,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.5.test.ts",
+      "prompts": 6,
+      "role": "dut"
+    },
+    "WEBRTCR/2.6": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.6.test.ts",
+      "prompts": 2,
+      "role": "dut"
+    },
+    "WEBRTCR/2.7": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.7.test.ts",
+      "prompts": 2,
+      "role": "dut"
     },
     "WNCV/6.1": {
       "steps": 4,

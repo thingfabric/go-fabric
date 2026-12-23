@@ -623,7 +623,7 @@ func TestWorkflowRunsEveryFamily(t *testing.T) {
 	}
 	// The groups are the `"<group>=<FAMILY,FAMILY,…>"` entries of the
 	// `groups` step in the workflow's `code touched` job.
-	entry := regexp.MustCompile(`^"([a-z-]+)=([A-Za-z0-9,]+)"$`)
+	entry := regexp.MustCompile(`^"([a-z-]+)=([A-Za-z0-9_,]+)"$`)
 	seen := map[string]int{}
 	long := map[string]bool{}
 	groups := 0

@@ -577,12 +577,20 @@ var reTopologyLine = regexp.MustCompile(`(?m)^\s*endpoint\s+(\d+)\s+device types
 // (examples/reference-bridge/control.go).
 func (b *bridgeProcess) pipe(t *testing.T, command map[string]any) {
 	t.Helper()
+	if _, err := b.apply(command, 10*time.Second); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// apply is pipe for a caller with a time limit and an error path of its own;
+// it returns what the daemon logged from the command to its end.
+func (b *bridgeProcess) apply(command map[string]any, limit time.Duration) (string, error) {
 	if b.opts.appPipe == "" {
-		t.Fatalf("app-pipe command %v: the daemon was started without --app-pipe", command)
+		return "", fmt.Errorf("app-pipe command %v: the daemon was started without --app-pipe", command)
 	}
 	line, err := json.Marshal(command)
 	if err != nil {
-		t.Fatal(err)
+		return "", err
 	}
 	name, _ := command["Name"].(string)
 	b.controlMu.Lock()
@@ -590,28 +598,28 @@ func (b *bridgeProcess) pipe(t *testing.T, command map[string]any) {
 	offset := len(b.snapshotStderr())
 	w, err := os.OpenFile(b.opts.appPipe, os.O_WRONLY, 0) //nolint:gosec // the daemon's own FIFO
 	if err != nil {
-		t.Fatalf("open the daemon's app pipe: %v", err)
+		return "", fmt.Errorf("open the daemon's app pipe: %w", err)
 	}
 	_, err = w.Write(append(line, '\n'))
 	_ = w.Close()
 	if err != nil {
-		t.Fatalf("write to the daemon's app pipe: %v", err)
+		return "", fmt.Errorf("write to the daemon's app pipe: %w", err)
 	}
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(limit)
 	for time.Now().Before(deadline) {
 		logs := b.snapshotStderr()
 		if offset <= len(logs) {
 			tail := logs[offset:]
-			if strings.Contains(tail, "msg=apppipe.applied name="+name) {
-				return
+			if i := strings.Index(tail, "msg=apppipe.applied name="+name); i >= 0 {
+				return tail[:i], nil
 			}
 			if i := strings.Index(tail, "msg=apppipe.error"); i >= 0 {
-				t.Fatalf("app-pipe command %s refused: %s", line, strings.SplitN(tail[i:], "\n", 2)[0])
+				return "", fmt.Errorf("app-pipe command %s refused: %s", line, strings.SplitN(tail[i:], "\n", 2)[0])
 			}
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	t.Fatalf("app-pipe command %s: the daemon logged no apppipe.applied within 10s", line)
+	return "", fmt.Errorf("app-pipe command %s: the daemon logged no apppipe.applied within %v", line, limit)
 }
 
 // drain copies one of the daemon's streams into a buffer line by line, so a

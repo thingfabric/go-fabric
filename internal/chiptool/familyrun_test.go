@@ -239,6 +239,7 @@ func devicePICS(ctx context.Context, t *testing.T, h *harness, bin string, flags
 	if err != nil {
 		t.Fatal(err)
 	}
+	maps.Copy(overrides, variantPICSCodes[daemonVariant])
 	for k, v := range overrides {
 		if reGeneratedCode.MatchString(k) {
 			t.Errorf("testdata/reference-bridge.pics sets %s, a code the device-generated slices decide; remove the line", k)
@@ -737,7 +738,13 @@ func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c 
 	rctx, rcancel := context.WithTimeout(ctx, timeout)
 	defer rcancel()
 	current, stopMonitor := monitorRestartFlag(t, br, filepath.Join(work, "restart.flag"))
-	out, err := h.execIn(rctx, work, args...)
+	var out string
+	var err error
+	if prompts, ok := casePrompts[c.ID]; ok {
+		out, err = runCasePrompts(rctx, &dutOperator{t: t, h: h, work: work, dut: current}, prompts, args)
+	} else {
+		out, err = h.execIn(rctx, work, args...)
+	}
 	stopMonitor()
 	// A case the runner cut short keeps running in the container: killing
 	// `docker exec` does not reach it (runYamlCase's chip-tool server, the

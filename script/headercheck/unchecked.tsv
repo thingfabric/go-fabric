@@ -37,6 +37,7 @@ go.mod	header,overlap	own	written by the go command
 go.sum	header,overlap	generated	written by the go command
 internal/chiptool/long-exercised-paths.txt	header,overlap	own	a list of paths a test reads
 internal/chiptool/testdata/pics-camera-sim/	header,overlap	generated	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics-fabric-sync-sim/	header,overlap	generated	PICS slices make generates from the running daemon
 internal/chiptool/testdata/pics-icd/	header,overlap	generated	PICS slices make generates from the running daemon
 internal/chiptool/testdata/pics-jointfabric-sim/	header,overlap	generated	PICS slices make generates from the running daemon
 internal/chiptool/testdata/pics-tc/	header,overlap	generated	PICS slices make generates from the running daemon

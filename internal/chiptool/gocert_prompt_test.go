@@ -53,6 +53,26 @@ type promptScript struct {
 	app      string
 	handlers []promptHandler
 	timeout  time.Duration
+	// output, when set, takes every line of the script and of the app it
+	// starts as it is printed, also while a handler waits.
+	output io.Writer
+}
+
+// lineRecord is a record of the lines written to it.
+type lineRecord struct {
+	record[string]
+	open strings.Builder
+}
+
+func (r *lineRecord) Write(p []byte) (int, error) {
+	r.open.Write(p)
+	lines := strings.Split(r.open.String(), "\n")
+	for _, l := range lines[:len(lines)-1] {
+		r.add(stripANSI(l))
+	}
+	r.open.Reset()
+	r.open.WriteString(lines[len(lines)-1])
+	return len(p), nil
 }
 
 // runPrompted runs a script to its verdict. The case passes when the script
@@ -82,34 +102,13 @@ func (th *goTH) runPrompted(s promptScript) error {
 	// outlives it.
 	ctx, cancel := context.WithTimeout(th.ctx, s.timeout+time.Minute)
 	defer cancel()
-	// Unbuffered: a prompt that waits in the script's buffer is never seen.
-	cmd := exec.CommandContext(ctx, "docker", append([]string{"exec", "-i", "-e", "PYTHONUNBUFFERED=1", "-w", work, h.container}, argv...)...) //nolint:gosec // argv is the suite's own
-	stdin, err := cmd.StdinPipe()
-	if err != nil {
-		return err
-	}
-	out, in := io.Pipe()
-	cmd.Stdout, cmd.Stderr = in, in
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("start %s: %w", s.file, err)
-	}
-	exited := make(chan error, 1)
-	go func() {
-		err := cmd.Wait()
-		_ = in.Close()
-		exited <- err
-	}()
 	// Whatever ends the run, nothing of the script stays in the container:
 	// killing `docker exec` does not reach it.
 	defer func() {
 		_, _ = h.exec(context.Background(), "pkill", "-f", s.file)
 		_, _ = h.exec(context.Background(), "pkill", "-f", s.app+" ")
 	}()
-	run, err := drivePrompts(ctx, out, stdin, s.handlers)
-	if err != nil {
-		cancel()
-	}
-	exit := <-exited
+	run, exit, err := h.execPrompted(ctx, work, s.output, s.handlers, argv...)
 	log := saveCaseLog(goCertID(th.c.tc), run.output)
 	counts, pass := parsePython(run.output)
 	if err != nil {
@@ -131,6 +130,39 @@ func (th *goTH) runPrompted(s promptScript) error {
 		th.note("step %s answered %q — %s", a.step, a.answer.line, a.answer.seen)
 	}
 	return nil
+}
+
+// execPrompted runs a script in the container from dir and answers its prompts;
+// output, when not nil, takes its lines as they are printed. exit is how the
+// script ended, err what kept a prompt from an answer.
+func (h *harness) execPrompted(ctx context.Context, dir string, output io.Writer, handlers []promptHandler, argv ...string) (run promptRun, exit, err error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	// Unbuffered: a prompt that waits in the script's buffer is never seen.
+	cmd := exec.CommandContext(ctx, "docker", append([]string{"exec", "-i", "-e", "PYTHONUNBUFFERED=1", "-w", dir, h.container}, argv...)...) //nolint:gosec // argv is the suite's own
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return run, nil, err
+	}
+	out, in := io.Pipe()
+	cmd.Stdout, cmd.Stderr = in, in
+	if err := cmd.Start(); err != nil {
+		return run, nil, fmt.Errorf("start %v: %w", argv, err)
+	}
+	exited := make(chan error, 1)
+	go func() {
+		err := cmd.Wait()
+		_ = in.Close()
+		exited <- err
+	}()
+	var read io.Reader = out
+	if output != nil {
+		read = io.TeeReader(out, output)
+	}
+	if run, err = drivePrompts(ctx, read, stdin, handlers); err != nil {
+		cancel()
+	}
+	return run, <-exited, err
 }
 
 // --- the DUT's commissioning ---------------------------------------------------

@@ -26,13 +26,13 @@
 AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	973e4651aafc	0
+CHANGELOG.md	f14d2c652c38	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
 Makefile	2b6740fd342e	0
 NOTICE	074a380a718f	0
-README.md	ce189e12a78d	0
+README.md	10c51d017298	0
 THIRD-PARTY-NOTICES.md	f9cc251bad3b	0
 bdx/bdx_parity_matterjs_test.go	c4e404952daf	0
 bdx/body_sealed_internal_test.go	88f0785c1824	0
@@ -1550,7 +1550,7 @@ cluster/core/responses_definition_test.go	499f926340bd	0
 cluster/core/responses_wire_test.go	55fa2f0c78b2	0
 cluster/core/same_port.go	11f10e4b51ac	0
 cluster/core/same_port_internal_test.go	b4f6326f58d2	0
-cluster/core/scenes_attributes.go	c106e304b8e1	0
+cluster/core/scenes_attributes.go	475ab86e2f12	0
 cluster/core/scenes_attributes_internal_test.go	09cf9714d006	0
 cluster/core/scenes_bytes_parity_matterjs_test.go	5f826ad9b421	0
 cluster/core/scenes_fabric_list_error_test.go	13e62fc9d632	0
@@ -1741,7 +1741,7 @@ cluster/levelcontrol/config_test.go	dc98653e999a	0
 cluster/levelcontrol/endpoint_version_test.go	ea4948326b8a	0
 cluster/levelcontrol/export_test.go	f690e08dbfac	0
 cluster/levelcontrol/held.go	ae9c077a400d	0
-cluster/levelcontrol/host_notify_ctx_test.go	399e66ad31a2	0
+cluster/levelcontrol/host_notify_ctx_test.go	b4473cfb8f6d	0
 cluster/levelcontrol/levelcontrol_server.go	7ca74703d136	0
 cluster/levelcontrol/levelcontrol_server_test.go	0e3e4c991023	0
 cluster/levelcontrol/levelcontrol_spec_parity_matterjs_test.go	8f62d693ca0b	0
@@ -1752,20 +1752,20 @@ cluster/levelcontrol/lifecycle_internal_test.go	a9b0be44cd55	0
 cluster/levelcontrol/must_new_test.go	29ad2f578850	0
 cluster/levelcontrol/must_server_internal_test.go	e71fda5bb1b2	0
 cluster/levelcontrol/must_server_test.go	e71fda5bb1b2	0
-cluster/levelcontrol/native.go	fd5d1851849b	0
-cluster/levelcontrol/native_parity_matterjs_test.go	de41794ba31f	0
+cluster/levelcontrol/native.go	79221b14330e	0
+cluster/levelcontrol/native_parity_matterjs_test.go	4c119298d2e8	0
 cluster/levelcontrol/newserver_onoff_feature_parity_matterjs_test.go	b720a86bbf8a	0
 cluster/levelcontrol/off_cancel_test.go	fecca308dcd2	0
 cluster/levelcontrol/onoff_step_test.go	ebfc489daac1	0
 cluster/levelcontrol/onoffcoupling_parity_matterjs_test.go	b5c6ceb68bb1	0
-cluster/levelcontrol/optional_attributes_test.go	b745c7cfb63c	0
+cluster/levelcontrol/optional_attributes_test.go	2ba6e2c8eb79	0
 cluster/levelcontrol/origin_test.go	a0afab80293c	0
 cluster/levelcontrol/parity_matterjs_helpers_test.go	bd8bdae7b800	0
 cluster/levelcontrol/port.go	0620efbb51d2	0
 cluster/levelcontrol/recall_handle_test.go	170017406148	0
 cluster/levelcontrol/remainingtime_parity_matterjs_test.go	42ea1a4765af	0
 cluster/levelcontrol/restore_test.go	923b4010f842	0
-cluster/levelcontrol/scenes.go	a9c6c7a47419	0
+cluster/levelcontrol/scenes.go	ee12f55bdba3	0
 cluster/levelcontrol/scenes_parity_matterjs_test.go	3d2961e94d4e	0
 cluster/levelcontrol/set_one_commit_test.go	1370dfd01b33	0
 cluster/levelcontrol/startup_level_parity_matterjs_test.go	d60f86375c91	0
@@ -1964,6 +1964,7 @@ cluster/netinfra/wifimgmt_chip_test.go	fb06b3cdb1ee	0
 cluster/netinfra/wifimgmt_internal_test.go	50e4fa4c1e79	0
 cluster/netinfra/wifimgmt_lock_test.go	d327ec32c337	0
 cluster/onoff/export_test.go	8779dc0f3dae	0
+cluster/onoff/in_command_test.go	36e5b6712e39	0
 cluster/onoff/onoff.go	67bab38b6bea	0
 cluster/onoff/onoff_lock_test.go	aed22ecfac1b	0
 cluster/onoff/onoff_parity_matterjs_test.go	f57c0e1f3c2b	0
@@ -1973,7 +1974,7 @@ cluster/onoff/onoffserver_parity_matterjs_test.go	777006ff2da7	0
 cluster/onoff/origin_test.go	f2f253e07730	0
 cluster/onoff/reentry_test.go	8a0abc002716	0
 cluster/onoff/restore_test.go	29fb611b7314	0
-cluster/onoff/server.go	3ea8d1436baa	0
+cluster/onoff/server.go	b01721eab53e	0
 cluster/onoff/server_internal_test.go	780e14f77d7d	0
 cluster/onoff/set_one_commit_test.go	bf3a75fa7578	0
 cluster/onoff/switch_test.go	486c3500e447	0
@@ -2267,7 +2268,7 @@ cluster/spec/laundrywashermode/definition_gen_test.go	5203ca71b73a	0
 cluster/spec/laundrywashermode/server_gen.go	1bfac8de020d	0
 cluster/spec/levelcontrol/definition_gen.go	62633a255759	0
 cluster/spec/levelcontrol/definition_gen_test.go	dc4f494d1d1f	0
-cluster/spec/levelcontrol/server_gen.go	cbbb68ecc0fd	0
+cluster/spec/levelcontrol/server_gen.go	56f8ae8f401c	0
 cluster/spec/levelcontrol/server_typed_test.go	473db1b29cee	0
 cluster/spec/levelcontrol/values.go	52a332a16f08	0
 cluster/spec/levelcontrol/values_parity_matterjs_test.go	ea8c044e3dcc	0
@@ -3628,7 +3629,7 @@ device/declare_test.go	042028363c72	0
 device/declared_command_handler_test.go	a556402fdcd1	0
 device/declared_coverage_test.go	4fb442ad3f62	0
 device/default_selection_internal_test.go	8520f8d07394	0
-device/defaults.go	571fb7adc2c3	0
+device/defaults.go	f1b76ca7bf7d	0
 device/defaults_appliance.go	a9cd944a6da1	0
 device/defaults_camera.go	f26558ceb681	0
 device/defaults_camera_test.go	18b38b4eece7	0
@@ -3707,6 +3708,7 @@ device/joint_fabric_administrator_gen.go	d7aaa5df1201	0
 device/kit_settings_internal_test.go	974af42db85c	0
 device/laundry_dryer_gen.go	6a17cb1f2822	0
 device/laundry_washer_gen.go	5cce7d925481	0
+device/level_joined_test.go	0c1a6af71af1	0
 device/level_optional_attributes_test.go	e494e1e1c8b4	0
 device/lifecycle.go	20c3806af804	0
 device/lifecycle_internal_test.go	0a1c378f8c14	0
@@ -3920,7 +3922,7 @@ docs/guides/network-infrastructure.md	fd6571c96f27	0
 docs/guides/observability.md	f331675faf2b	0
 docs/guides/operations.md	4628edd3fef6	0
 docs/guides/persistence.md	34d717ccef67	0
-docs/guides/ports.md	f21ee51eabfd	0
+docs/guides/ports.md	899fedf5004a	0
 docs/guides/sensing.md	11d191694154	0
 docs/guides/testing-in-process.md	3c4cf2b303f8	0
 docs/guides/thermostat.md	efb3e61ec8aa	0
@@ -3948,7 +3950,7 @@ docs/matterjs-comparison.md	bb9fe64efa93	0
 docs/reference/device-types.md	2184c5041a35	0
 docs/reference/glossary.md	44058bcccc2e	0
 docs/reference/provenance.md	6c3d38c1190f	0
-docs/reference/software-map.md	6c4ff8156762	0
+docs/reference/software-map.md	911dba705b60	0
 docs/reference/spec-levels.md	b83a68ec2331	0
 docs/requirements.in	d1edf0e42661	0
 docs/roadmap.md	55b479eee0ec	0
@@ -4680,7 +4682,7 @@ internal/chiptool/harness_test.go	3275bfff11e3	0
 internal/chiptool/image/Dockerfile	d186f5aa3c1a	0
 internal/chiptool/image_pin_test.go	4b7dae420021	0
 internal/chiptool/interactive_test.go	93fccf770db4	0
-internal/chiptool/long-exercised-paths.txt	3d9853bb5ede	0
+internal/chiptool/long-exercised-paths.txt	486123560963	0
 internal/chiptool/matterjs_cert_cases_test.go	f0ca787fd5cc	0
 internal/chiptool/matterjs_test.go	256c2f3a68cf	0
 internal/chiptool/notported_test.go	3530c052dfe7	0
@@ -4771,6 +4773,8 @@ internal/netwatch/netwatch_parity_matterjs_test.go	5a9ff0f1ecd9	0
 internal/nodeseam/nodeseam.go	9ba591a1e56c	0
 internal/observe/observe.go	b8cceb39a80c	0
 internal/observe/observe_test.go	078f1ee0ba6d	0
+internal/onoffseam/onoffseam.go	af83816df9cd	0
+internal/onoffseam/onoffseam_test.go	951af4e3f9b2	0
 internal/ordered/ordered.go	6643e79bb88b	0
 internal/ordered/ordered_test.go	836b3f31ee46	0
 internal/outbox/outbox.go	77a533643f11	0
@@ -5672,7 +5676,7 @@ notes/handover.md	fc04136411c6	0
 notes/manual-test-plan-0.4.0.md	bb4960bca0ee	0
 notes/manual-test-plan-m7-ble-wifi.md	1fe755b45f08	0
 notes/manual-test-plan-mdns-responder.md	bde5ce3e18e7	0
-notes/parity/by_design.md	11ced592cf2c	0
+notes/parity/by_design.md	19e945a08dce	0
 notes/parity/controller_profiles.md	d1ff0fe3cab6	0
 notes/parity/matter/README.md	084dda365d40	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
@@ -5929,7 +5933,7 @@ script/apidiff/typing_test.go	dd91192888aa	0
 script/archcheck/aliases_test.go	9d15143ac90d	0
 script/archcheck/archcheck_test.go	0b7d601ab072	0
 script/archcheck/doc.go	a6567feb8181	0
-script/archcheck/layers.json	13f14032de9c	0
+script/archcheck/layers.json	a0c4aa8578d2	0
 script/archcheck/race_off_test.go	cd9a7c37d73d	0
 script/archcheck/race_on_test.go	cd9a7c37d73d	0
 script/archcheck/reexports_test.go	ba909275639e	0
@@ -5971,7 +5975,7 @@ script/clustergen/bound_runtime_test.go	b140e8b60e15	0
 script/clustergen/clusters.go	a421e2ae3672	0
 script/clustergen/compile_test.go	eab699569146	0
 script/clustergen/ctx_rule_test.go	577415281806	0
-script/clustergen/declare.go	36793b953137	0
+script/clustergen/declare.go	37143b6bcb10	0
 script/clustergen/default_value_parity_matterjs_test.go	0343e9c101f5	0
 script/clustergen/format.go	a4ee981a3e19	0
 script/clustergen/gen.go	bbc597daaa76	0
@@ -6086,7 +6090,7 @@ script/headercheck/overlap.go	1e045620adee	0
 script/headercheck/pairs.go	4fc87936d740	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	ca6518a09e9d	0
-script/headercheck/reads.tsv	90274822983d	0
+script/headercheck/reads.tsv	ffc83b719072	0
 script/headercheck/snapshot.go	035567aed3c3	0
 script/headercheck/sources.go	c8991de92916	0
 script/headercheck/spectext.go	321842d16653	0

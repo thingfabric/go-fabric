@@ -433,8 +433,9 @@ CHIPTOOL_BIN_DIR     ?= bin
 # (CHIP_BASE_IMAGE, ../matter.js/support/chip: chip-tool, the YAML and Python
 # certification cases and the CHIP reference apps at one CHIP commit) plus
 # chip's jf-admin-app, jf-control-app and Push AV server at that commit
-# (phase 34), and since wave 28c chip-tool-ble and all-clusters-app-ble
-# (BLE and Wi-Fi on) with bluezoo for the BLE-Wi-Fi leg; the Dockerfile lists
+# (phase 34), its all-devices-app, fabric-admin, fabric-bridge-app and
+# lighting app without a UniqueID (2026-12), and since wave 28c
+# chip-tool-ble and all-clusters-app-ble (BLE and Wi-Fi on) with bluezoo for the BLE-Wi-Fi leg; the Dockerfile lists
 # the rest. Both pinned by digest, never a floating tag; the CHIP commit
 # is in the images' org.opencontainers.image.revision label and
 # /etc/chip-version, recorded below; `make chiptool-setup` checks the CHIP
@@ -442,7 +443,7 @@ CHIPTOOL_BIN_DIR     ?= bin
 # digest is a new commissioner and a new case set — lift CHIP_BASE_IMAGE and
 # the commit, dispatch chip-image.yml, then pin the digest it prints here.
 CHIP_BASE_IMAGE        ?= ghcr.io/matter-js/chip@sha256:85ca8edc32a3e0659b31059f38b67b2554a7f66f1a5ec99632a4a2cfbfd57d57
-CHIP_TEST_IMAGE        ?= ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a1299146f3de2e8142b7da98d965593cf8f8aa71d7ee8
+CHIP_TEST_IMAGE        ?= ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8aca1f9247811fbae63ccc825488ffde23a157cb900b
 CHIP_TEST_IMAGE_COMMIT ?= 043d5633caf595cf69465d9fe9ae69d58b729ab9
 
 # The CHIP data model directory the snapshot is cross-checked against
