@@ -8,6 +8,7 @@ bleno	project	-	-	open	cited
 BlueZ	project	-	-	open	cited
 bluezoo	project	-	-	run	a program the workflows or the harness run
 cenkalti/backoff	project	-	go.mod	linked	a dependency; its code is not in the tree
+cie-rgb-converter	project	-	matter.js at its commit	read	formulas matter.js takes from there, by way of matter.js
 connectedhomeip	project	-	Makefile, CHIP_TEST_IMAGE_COMMIT	measured	followed and ported
 crudini	project	-	-	run	a program the workflows or the harness run
 dustin/go-humanize	project	-	go.mod	linked	a dependency; its code is not in the tree

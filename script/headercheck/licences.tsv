@@ -8,6 +8,7 @@ bleno	@stoprocent/bleno,@abandonware/bleno	MIT
 BlueZ	bluez/bluez	GPL-2.0
 bluezoo	-	unread
 cenkalti/backoff	-	MIT
+cie-rgb-converter	usolved/cie-rgb-converter	MIT
 connectedhomeip	project-chip/connectedhomeip	Apache-2.0
 crudini	pixelb/crudini	GPL-2.0
 dustin/go-humanize	-	MIT

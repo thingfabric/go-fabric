@@ -55,8 +55,9 @@ var (
 		MatterJS:       statement(matterJSName),
 		CHIP:           statement(chipName),
 		MatterJSServer: statement(serverName),
-		// A table matter.js takes from there is named by its origin too.
+		// What matter.js takes from the two is named by its origin too.
 		ZigbeeConverters: regexp.MustCompile(`(?i)\bfrom zigbee-herdsman-converters\b`),
+		CIERGBConverter:  regexp.MustCompile(`(?i)\bfrom cie-rgb-converter\b`),
 		AioESPHomeAPI:    statement(`aioesphomeapi\b`),
 	}
 
@@ -66,6 +67,7 @@ var (
 		CHIP:             regexp.MustCompile(`(?i)\bconnectedhomeip\b|\bchip\b|\bthe SDK\b|\w\.(?:cpp|hpp|mm|h)\b`),
 		MatterJSServer:   regexp.MustCompile(`(?i)\bmatterjs-server\b`),
 		ZigbeeConverters: regexp.MustCompile(`(?i)\bzigbee-herdsman-converters\b`),
+		CIERGBConverter:  regexp.MustCompile(`(?i)\bcie-rgb-converter\b`),
 		AioESPHomeAPI:    regexp.MustCompile(`(?i)\baioesphomeapi\b`),
 	}
 
@@ -99,6 +101,7 @@ var (
 		CHIP:             {"connectedhomeip", "chip", "sdk", ".cpp", ".hpp", ".h", ".mm"},
 		MatterJSServer:   {"matterjs-server", "packages/ws-"},
 		ZigbeeConverters: {"zigbee-herdsman-converters"},
+		CIERGBConverter:  {"cie-rgb-converter"},
 		AioESPHomeAPI:    {"aioesphomeapi"},
 	}
 )
@@ -147,11 +150,17 @@ func sentences(text string) []string {
 
 func plain(text string) string { return strings.ReplaceAll(text, "`", "") }
 
+// namesOrigin reports that text names a project whose content came by way of
+// matter.js.
+func namesOrigin(text string) bool {
+	return containsAny(text, sourceHints[ZigbeeConverters]) || containsAny(text, sourceHints[CIERGBConverter])
+}
+
 // stated are the sources text states a port of, with the files and
 // directories the sentence of the statement names.
 func (t *Tree) stated(text string) origins {
 	var out origins
-	if lower := strings.ToLower(text); !containsAny(lower, verbHints) && !containsAny(lower, sourceHints[ZigbeeConverters]) {
+	if lower := strings.ToLower(text); !containsAny(lower, verbHints) && !namesOrigin(lower) {
 		return out
 	}
 	for _, sentence := range sentences(plain(text)) {
@@ -167,7 +176,7 @@ func (t *Tree) stated(text string) origins {
 // denies.
 func (t *Tree) statedIn(sentence string) (out origins, classified Sources) {
 	lower := strings.ToLower(sentence)
-	if !containsAny(lower, verbHints) && !containsAny(lower, sourceHints[ZigbeeConverters]) {
+	if !containsAny(lower, verbHints) && !namesOrigin(lower) {
 		return out, classified
 	}
 	for s, re := range statements {

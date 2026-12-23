@@ -34,7 +34,7 @@ func testNotices(t *testing.T) Notices {
 		"connectedhomeip\tsrc/b-cpp\t2021 Project CHIP Authors\n" +
 		"connectedhomeip\tsrc/c-cpp\tnone\n" +
 		"matterjs-server\t*\t2025-2026 Open Home Foundation\n" +
-		"zigbee-herdsman-converters\t*\t2018 Koen Kanters\naioesphomeapi\t*\t2018 Otto Winter\n")
+		"zigbee-herdsman-converters\t*\t2018 Koen Kanters\ncie-rgb-converter\t*\t2017 www.usolved.net\naioesphomeapi\t*\t2018 Otto Winter\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,6 +79,10 @@ func TestWant(t *testing.T) {
 		{
 			"a table by its origin", "a/x.go", "A port of matter.js X.ts, which takes it from zigbee-herdsman-converters src/x.ts.",
 			derivedFrom(usualClaim + "; from zigbee-herdsman-converters, Copyright 2018 Koen Kanters, MIT"),
+		},
+		{
+			"formulas by their origin", "a/x.go", "The formulas come from cie-rgb-converter x.js.",
+			derivedFrom("cie-rgb-converter, Copyright 2017 www.usolved.net, MIT"),
 		},
 		{
 			"two sources", "a/x.go", "A port of matterjs-server's service. A port of matter.js X.ts.",
@@ -133,6 +137,7 @@ func TestNotices(t *testing.T) {
 		CHIP:             {"a-cpp": chip, "b-cpp": "x", "c-cpp": chip},
 		MatterJSServer:   {"a.ts": "// Copyright 2025 Open Home Foundation\n"},
 		ZigbeeConverters: {ZigbeeConverters.LicenceFile(): "MIT License\n\nCopyright (c) 2018 Koen Kanters\n"},
+		CIERGBConverter:  {CIERGBConverter.LicenceFile(): "MIT License\n\nCopyright (c) 2017 www.usolved.net\n"},
 	}
 	n, err := CollectNotices(heads, []string{"a-cpp", "b-cpp", "gone-cpp"})
 	if err == nil || !strings.Contains(err.Error(), "gone-cpp") {
@@ -140,7 +145,7 @@ func TestNotices(t *testing.T) {
 	}
 	const want = "matter.js\t*\t2022-2026 Matter.js Authors\nmatter.js\tc.ts\t2025 Project CHIP Authors\n" +
 		"connectedhomeip\ta-cpp\t2025 Project CHIP Authors\nconnectedhomeip\tb-cpp\tnone\nmatterjs-server\t*\t2025 Open Home Foundation\n" +
-		"zigbee-herdsman-converters\t*\t2018 Koen Kanters\naioesphomeapi\t*\tnone\n"
+		"zigbee-herdsman-converters\t*\t2018 Koen Kanters\ncie-rgb-converter\t*\t2017 www.usolved.net\naioesphomeapi\t*\tnone\n"
 	if _, rows, _ := strings.Cut(n.Text(), "\n"); rows != want {
 		t.Errorf("collected\n%s\nwant\n%s", rows, want)
 	}
@@ -630,7 +635,7 @@ func testProjects(t *testing.T) *Projects {
 	return p
 }
 
-const sourceRows = "matter.js\t-\tApache-2.0\nconnectedhomeip\t-\tApache-2.0\nmatterjs-server\t-\tApache-2.0\nzigbee-herdsman-converters\t-\tMIT\naioesphomeapi\t-\tMIT\n"
+const sourceRows = "matter.js\t-\tApache-2.0\nconnectedhomeip\t-\tApache-2.0\nmatterjs-server\t-\tApache-2.0\nzigbee-herdsman-converters\t-\tMIT\ncie-rgb-converter\t-\tMIT\naioesphomeapi\t-\tMIT\n"
 
 func TestParseProjectsRefuses(t *testing.T) {
 	t.Parallel()
@@ -652,7 +657,7 @@ func TestParseProjectsRefuses(t *testing.T) {
 // this table says the same.
 var projectLicences = map[string]string{
 	"Apache-2.0": "connectedhomeip, ESP-IDF, OpenSSL, Home Assistant, home-assistant-matter-bridge, matter.js, matterjs-server, pigweed, python-matter-server",
-	"MIT": "actionlint, zizmor, aioesphomeapi, aiohomematic, bleak-esphome, bleno, cenkalti/backoff, dustin/go-humanize, grandcat/zeroconf, mattn/go-isatty, " +
+	"MIT": "actionlint, zizmor, aioesphomeapi, aiohomematic, bleak-esphome, bleno, cenkalti/backoff, cie-rgb-converter, dustin/go-humanize, grandcat/zeroconf, mattn/go-isatty, " +
 		"ncruces/go-strftime, noble, zigbee-herdsman-converters",
 	"BSD-2-Clause": "godbus/dbus",
 	"BSD-3-Clause": "filippo.io/nistec, flynn/noise, golang.org/x, google/uuid, miekg/dns, modernc.org/sqlite, OpenThread, ot-br-posix, " +

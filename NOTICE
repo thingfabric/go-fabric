@@ -45,6 +45,12 @@ matter.js, from zigbee-herdsman-converters
 Koen Kanters, licensed under the MIT License, reproduced in
 licenses/LICENSE-zigbee-herdsman-converters.txt.
 
+The conversion between RGB and CIE x/y of cluster/spec/colorcontrol is derived,
+through matter.js, from cie-rgb-converter
+(https://github.com/usolved/cie-rgb-converter), Copyright (c) 2017
+www.usolved.net, licensed under the MIT License, reproduced in
+licenses/LICENSE-cie-rgb-converter.txt.
+
 The files concerned name their source. THIRD-PARTY-NOTICES.md lists the
 parts of each project and the attribution of every Go module.
 
