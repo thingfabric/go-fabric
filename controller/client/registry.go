@@ -136,10 +136,13 @@ type Registry struct {
 	// out of each other's way.
 	mu sync.Mutex
 	// held are the nodes in the order they joined; joined counts them.
-	held     ordered.Map[string, *held] // by local id, in the order they joined
-	joined   uint64
-	creating []*creation
-	nextID   int
+	held   ordered.Map[string, *held] // by local id, in the order they joined
+	joined uint64
+	// addresses finds the nodes of held by their peer address. It has a lock
+	// of its own, taken under mu or a node's.
+	addresses addressIndex
+	creating  []*creation
+	nextID    int
 	// work counts the reactions, the removals and the creations.
 	work activity
 	// operations counts the fabric operations.
@@ -489,6 +492,10 @@ func (r *Registry) unbindPeer(h *held) {
 func (r *Registry) add(h *held) {
 	r.mu.Lock()
 	r.held.Set(h.node.ID(), h)
+	r.mu.Unlock()
+	h.node.enterIndex(&r.addresses)
+	// Counted once the address is found, for claimPeer.
+	r.mu.Lock()
 	r.joined++
 	r.mu.Unlock()
 	r.manageExpiration()
@@ -503,6 +510,7 @@ func (r *Registry) drop(n *Node) bool {
 	if h != nil {
 		h.dropped = true
 		r.held.Delete(n.ID())
+		r.addresses.leave(n)
 	}
 	r.mu.Unlock()
 	r.manageExpiration()
@@ -625,7 +633,7 @@ func (r *Registry) claimPeer(n *Node, addr PeerAddress) chan struct{} {
 		r.mu.Lock()
 		joined := r.joined
 		r.mu.Unlock()
-		if slices.ContainsFunc(r.Nodes(), func(x *Node) bool { a, ok := x.PeerAddress(); return x != n && ok && a == addr }) {
+		if r.addresses.find(addr, n) != nil {
 			return nil
 		}
 		r.mu.Lock()
@@ -841,12 +849,7 @@ func (r *Registry) Get(id string) *Node {
 // packages/node/src/node/client/Peers.ts:421-445 at effbe2151 (Peers.get by
 // address, through ClientNode.peerAddress).
 func (r *Registry) GetByAddress(addr PeerAddress) *Node {
-	for _, n := range r.Nodes() {
-		if a, ok := n.PeerAddress(); ok && a == addr {
-			return n
-		}
-	}
-	return nil
+	return r.addresses.find(addr, nil)
 }
 
 // Size is the number of nodes.

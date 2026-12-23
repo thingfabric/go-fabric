@@ -810,6 +810,7 @@ func (n *Node) Erase(ctx context.Context) error {
 	n.settings = settings{}
 	n.record = Record{}
 	n.storedAddr = nil
+	n.readdressedLocked()
 	n.onboarding = nil
 	for _, ep := range n.s.endpoints {
 		for _, c := range ep.clusters {

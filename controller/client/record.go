@@ -756,14 +756,18 @@ func (n *Node) Record() Record {
 func (n *Node) PeerAddress() (addr PeerAddress, ok bool) {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
-	a := n.record.PeerAddress
-	if n.loadErr != nil {
-		a = n.storedAddr
-	}
+	a := n.peerAddressLocked()
 	if a == nil {
 		return PeerAddress{}, false
 	}
 	return *a, true
+}
+
+func (n *Node) peerAddressLocked() *PeerAddress {
+	if n.loadErr != nil {
+		return n.storedAddr
+	}
+	return n.record.PeerAddress
 }
 
 // IsCommissioned reports whether the node is commissioned: it loaded and
@@ -817,6 +821,7 @@ func (n *Node) changeRecord(f func(r *Record)) *storeWrite {
 	}
 	before := n.record.Addresses
 	f(&n.record)
+	n.readdressedLocked()
 	after := n.record.Addresses
 	var addr string
 	if n.record.PeerAddress != nil {
