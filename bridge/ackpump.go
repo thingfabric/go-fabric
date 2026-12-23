@@ -169,8 +169,8 @@ func (b *Bridge) acknowledgements() *mrp.AckTracker {
 	return b.ackTracker
 }
 
-// exchangeOf names the exchange of a peer's message as this node keys it: the
-// role is the inverse of the message's own.
+// exchangeOf names the exchange of a peer's message as this node keys it: we
+// initiated it when the peer did not.
 func exchangeOf(hdr *message.Header, proto message.ProtocolHeader) mrp.ExchangeKey {
 	return mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: proto.ExchangeID, Initiator: !proto.Initiator}
 }

@@ -185,7 +185,7 @@ func (b *Bridge) bdxResponder() BDXResponder {
 // [bdx.ReceiveNotifier], which acts on a message before this returns: an OTA
 // requestor's BlockAckEof has completed the transfer when its
 // ApplyUpdateRequest, sent right after it, is dispatched, as on matter.js's
-// event loop
+// event loop, where progressFinished has set WaitForApply by then
 // (packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:286,
 // :338-347, :423-430 at effbe2151).
 func (b *Bridge) deliverRespondedBDX(ctx context.Context, hdr *message.Header, proto message.ProtocolHeader, payload []byte) bool {
